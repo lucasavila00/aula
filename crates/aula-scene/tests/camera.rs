@@ -91,14 +91,14 @@ fn chapter_with(camera: &str, late: bool) -> Scene {
 fn off_gives_the_scene_of_a_chapter_with_no_camera() {
     let off = chapter_scene("off");
     assert!(off.camera.is_empty());
-    let moving = chapter_scene("push-in");
+    let moving = chapter_scene("breathe");
     assert!(moving.camera.len() > 1);
     assert_eq!(off.layers, moving.layers, "the camera changes no layer");
 }
 
 #[test]
 fn a_mode_moves_the_content_and_not_the_chrome() {
-    let scene = chapter_scene("push-in");
+    let scene = chapter_scene("breathe");
     let chrome: Vec<bool> = scene.layers.iter().map(|l| l.chrome).collect();
     // The bar of the chrome, the box and the label: only the bar is chrome.
     assert_eq!(chrome.iter().filter(|&&c| c).count(), 1, "{chrome:?}");
@@ -107,7 +107,7 @@ fn a_mode_moves_the_content_and_not_the_chrome() {
 
 #[test]
 fn a_member_that_the_card_adds_to_its_chrome_late_does_not_move() {
-    let scene = chapter_with("push-in", true);
+    let scene = chapter_with("breathe", true);
     // The two bars of the chrome, the box and the label.
     assert_eq!(scene.layers.iter().filter(|l| l.chrome).count(), 2);
 }

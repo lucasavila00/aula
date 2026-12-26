@@ -36,7 +36,7 @@ export default AulaChapter({
   heading: say`Code draws each note`,
   metaphor:
     "amber plugs fill the empty sockets of the timeline column, and each plug draws one picture into a video frame beside it.",
-  camera: "push-in",
+  camera: "breathe",
   timeline: () => {
     const main = columnAt(COLUMN_X);
     const [plug0] = main.plugs;

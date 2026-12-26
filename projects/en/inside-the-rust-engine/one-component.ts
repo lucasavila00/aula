@@ -40,7 +40,7 @@ export default AulaChapter({
   heading: say`One component`,
   metaphor:
     "a sealed violet engine box with a WIT tag on its edge as the only door: calls go in and out only through that door. The blue renderer box beside it has no door: it is native code that gets a finished scene.",
-  camera: "push-in",
+  camera: "breathe",
   timeline: () => {
     const engine = frameBox(3.4, 2.0, ENGINE, 0.16).moveTo([-0.5, y(0)]);
     const engineName = label("engine", ENGINE).nextTo(engine, m.UP, { buff: 0.12 });

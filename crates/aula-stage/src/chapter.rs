@@ -4,7 +4,7 @@
 //! gives it the items of a chapter module and, after each `show`, the calls of its move:
 //!
 //! ```ignore
-//! c.header(Header { heading: "A square and a circle", metaphor: "…", camera: "push-in" });
+//! c.header(Header { heading: "A square and a circle", metaphor: "…", camera: "breathe" });
 //! c.paragraph(vec![]);
 //! c.say("Picture a square. Next to it,");
 //! c.show("a square appears on the left", Some("25%"));
@@ -755,7 +755,7 @@ impl Chapter {
     ) {
         let place = self.here(place);
         let hint = format!(
-            "give the chapter a camera mode, one of {}: AulaChapter({{ heading, metaphor, camera: \"push-in\", timeline }}); see Camera modes in the Chapters page",
+            "give the chapter a camera mode, one of {}: AulaChapter({{ heading, metaphor, camera: \"breathe\", timeline }}); see Camera modes in the Chapters page",
             CameraMode::names()
         );
         match camera.map(|name| (name, CameraMode::named(name))) {

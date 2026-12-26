@@ -4,7 +4,7 @@ export default AulaChapter({
   id: "a-dot-appears",
   heading: say`A dot appears`,
   metaphor: "a dot",
-  camera: "push-in",
+  camera: "breathe",
   timeline: () => [
     paragraph(),
     say`A dot appears.`,

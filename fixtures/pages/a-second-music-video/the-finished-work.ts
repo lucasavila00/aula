@@ -4,7 +4,7 @@ export default AulaChapter({
   id: "the-finished-work",
   heading: say`The finished work`,
   metaphor: "the finished work standing square at the end.",
-  camera: "push-in",
+  camera: "breathe",
   timeline: () => {
     const squares = [-3, -1.8, -0.6, 0.6, 1.8, 3].map((x, i) =>
       m

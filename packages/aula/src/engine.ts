@@ -3636,12 +3636,11 @@ export interface Untimed {
  * time since the start of the chapter, not on its length, its moves or its holds. It moves the
  * content; the chrome (the card and the docked heading) does not move.
  *
- * - `"push-in"`: the content grows from 1.00 to 1.04 and back, in 48 seconds.
- * - `"drift"`: the content moves 0.11 units to the right, back, to the left and back, in 64
+ * - `"breathe"`: the content grows from 1.00 to 1.02 and back, in 48 seconds.
+ * - `"drift"`: the content moves 0.11 units to the right, back, to the left and back, in 128
  *   seconds.
- * - `"breathe"`: the content grows from 1.00 to 1.02 and back, in 32 seconds.
  * - `"off"`: no motion. */
-export type CameraMode = "push-in" | "drift" | "breathe" | "off";
+export type CameraMode = "breathe" | "drift" | "off";
 
 /** The fields of `AulaChapter`: one chapter of a project. */
 export interface AulaChapterFields {
@@ -3656,9 +3655,8 @@ export interface AulaChapterFields {
   metaphor: string;
   /** How the camera moves the picture while the chapter plays. Each chapter chooses one: `"off"` is a
    * choice too. The camera moves the content (not the chrome) slowly:
-   * - `"push-in"`: scale 1 → 1.04 → 1 in 48 s. One picture in the centre, with room at the edges.
-   * - `"drift"`: ±0.11 units side to side in 64 s. A wide picture, or one that reads left to right.
-   * - `"breathe"`: scale 1 → 1.02 → 1 in 32 s. A picture that fills more of the frame.
+   * - `"breathe"`: scale 1 → 1.02 → 1 in 48 s. One picture in the centre. The usual choice.
+   * - `"drift"`: ±0.11 units side to side in 128 s. A wide picture, or one that reads left to right.
    * - `"off"`: no motion. Code, a table, or a chapter with its own continuous motion. */
   camera: CameraMode;
   /** Makes the objects of the chapter and returns its items in time order. aula calls it for

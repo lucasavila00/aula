@@ -64,7 +64,7 @@ notes/words.ts
 notes: 1 error, 0 warnings, 0 open moves, 4 notes
 camera/none.ts
   6:12 error[chapter-no-camera]: AulaChapter: the chapter has no camera mode
-       fix: give the chapter a camera mode, one of `push-in`, `drift`, `breathe`, `off`: AulaChapter({ heading, metaphor, camera: "push-in", timeline }); see Camera modes in the Chapters page
+       fix: give the chapter a camera mode, one of `breathe`, `drift`, `off`: AulaChapter({ heading, metaphor, camera: "breathe", timeline }); see Camera modes in the Chapters page
 camera: 1 error, 0 warnings, 0 open moves, 0 notes
 held-picture/held.ts
   5:12 warning[test-clock]: the chapter speaks 22 words

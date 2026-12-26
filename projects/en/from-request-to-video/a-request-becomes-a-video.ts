@@ -19,7 +19,7 @@ export default AulaChapter({
   heading: say`A request becomes a video`,
   metaphor:
     "the chain: a person at the left, a browser window at the right, and four asset tiles in a row between them, each made from the one before and held by a check.",
-  camera: "push-in",
+  camera: "breathe",
   timeline: () => {
     const Y = 0.65;
     const who = person([-6.2, Y]);

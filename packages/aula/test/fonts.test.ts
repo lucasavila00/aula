@@ -244,7 +244,7 @@ describe("the font of a text", () => {
       checkChapter({ ...p, theme: { ...p.theme, rules: { measured } } }, 1, { host });
       return Math.max(...seen);
     };
-    const safe = m.FRAME_WIDTH - 2 * 0.27;
+    const safe = m.FRAME_WIDTH - 2 * 0.14;
     expect(await width(undefined)).toBeLessThan(safe);
     expect(await width("Monospace")).toBeGreaterThan(safe);
   });

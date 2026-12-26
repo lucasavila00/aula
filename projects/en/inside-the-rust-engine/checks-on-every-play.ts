@@ -86,7 +86,7 @@ export default AulaChapter({
   heading: say`Checks on every play`,
   metaphor:
     "a frame under inspection: each text on it gets a grey measuring box, and a box that breaks a rule turns red and points a red line at its chapter line; where a text would break a rule, a grey text bar of its size takes its place.",
-  camera: "push-in",
+  camera: "breathe",
   timeline: () => {
     const frame = frameOutline(7, 3.8, [0.8, -0.4]);
     const total = measured("total", [-0.9, 0.6]);

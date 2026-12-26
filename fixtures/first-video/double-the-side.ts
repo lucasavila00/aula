@@ -7,7 +7,7 @@ export default AulaChapter({
   id: "double-the-side",
   heading: say`Double the side`,
   metaphor: "a square tiled with unit squares.",
-  camera: "push-in",
+  camera: "breathe",
   timeline: () => {
     const first = tile([-0.5, 0.5]);
     const more = [tile([0.5, 0.5]), tile([-0.5, -0.5]), tile([0.5, -0.5])];

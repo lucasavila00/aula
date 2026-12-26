@@ -62,7 +62,7 @@ The check of the script and the storyboard. Read the output of `aula timeline` a
    4. Does each note say what changes, and where each new object comes from (Storyboards 2 and 6)?
    5. Is a note a slide (Storyboards 3, Pictures 10)?
    6. Can the kit or `m` build it, and can a viewer read it at 480p?
-   7. Does the `camera` of the chapter fit its metaphor (Storyboards 8)? `aula timeline` gives it in the `Camera:` line of the chapter. One mode on every chapter of the video is a finding. Do not choose `"off"` because the content is near the edges: move the content into the safe area (Pictures 11).
+   7. Does the `camera` of the chapter fit its metaphor (Storyboards 8)? `aula timeline` gives it in the `Camera:` line of the chapter. `"breathe"` on a wide picture, or on one that reads from left to right, is a finding: it needs `"drift"`. Do not choose `"off"` because the content is near the edges: move the content into the safe area (Pictures 11).
 4. **The video:** Does the video module set `music` to a seed of its own, or to `false` only when the request asks for no music (Scripts 13)? The brief gives the `music` line of the video module. Is the frame correct (Scripts 9)? Does the recap only repeat (Scripts 10)? Does each symbol, word and colour keep one meaning (Storyboards 5)? Do two meanings differ only in colour (Storyboards 5)?
 5. **Verdict:** `PASS`, or the list of findings.
 
