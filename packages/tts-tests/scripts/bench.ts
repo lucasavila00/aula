@@ -11,7 +11,7 @@ import { readFile } from "node:fs/promises";
 
 import { videoRun } from "@beff/aula";
 import { importTex, memoryStorage } from "aula-engine";
-import { diskFiles } from "aula-engine/test";
+import { diskFiles, highlight } from "aula-engine/test";
 import * as ort from "onnxruntime-web";
 
 import { load, options, type Call } from "../src/narrator.ts";
@@ -28,6 +28,7 @@ const bag = {
   },
   runStorage: memoryStorage(),
   tex: importTex,
+  highlight,
 };
 await using _run = await videoRun(bag);
 const weights = new Uint8Array(await readFile(weightsPath));

@@ -5,6 +5,7 @@ import { expect, test } from "vitest";
 import { Capabilities } from "@beff/diy";
 import {
   type AssetsCapability,
+  type HighlightCapability,
   type EngineFilesCapability,
   getEngine,
   memoryStorage,
@@ -19,7 +20,9 @@ import { type FetchLatest, LATEST_URL, refreshLatest } from "../src/update.ts";
 const CACHE = "/repository/node_modules/.cache/aula/update.json";
 /** The files of the engine. */
 const disk = new Map<string, Uint8Array>();
-const files = Capabilities.create<AssetsCapability | EngineFilesCapability | RunStorageCapability | TexCapability>({
+const files = Capabilities.create<
+  AssetsCapability | EngineFilesCapability | HighlightCapability | RunStorageCapability | TexCapability
+>({
   ...(await pageEngine()),
   runStorage: memoryStorage(),
   engineFiles: {

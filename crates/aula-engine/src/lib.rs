@@ -50,10 +50,10 @@ use bindings::aula::engine::types::Diagnostic;
 use bindings::exports::aula::engine::engine::{
     AnimationBorrow, BarChartLayoutInfo, BooleanOp, CircumscribeFrame, CircumscribeSettings,
     CodeSettings, ExpandDirection, FieldRange, FlashSettings, Glyph, GraphLayout, Guest,
-    GuestAnimation, HostName, InputSampleType, LayoutOptions, MarkedText, Mismatches, PackageParts,
-    PolarLabel, PolarPlaneSettings, Rate, RateName, RiemannRectangle, RiemannSamples,
-    SecantSettings, StreamLine as StreamLineRecord, StyleOptions, TableGridOptions, TextSettings,
-    TracedPathState,
+    GuestAnimation, HighlightedCode, HostName, InputSampleType, LayoutOptions, MarkedText,
+    Mismatches, PackageParts, PolarLabel, PolarPlaneSettings, Rate, RateName, RiemannRectangle,
+    RiemannSamples, SecantSettings, StreamLine as StreamLineRecord, StyleOptions, TableGridOptions,
+    TextSettings, TracedPathState,
 };
 
 /// The component.
@@ -722,7 +722,10 @@ impl Guest for Component {
             )),
         }
     }
-    fn code(code: String, settings: CodeSettings) -> Result<mobject::Handle, Diagnostic> {
+    fn expand_tabs(code: String, width: u32) -> String {
+        aula_mobject::code::expand_tabs(&code, width as usize)
+    }
+    fn code(code: HighlightedCode, settings: CodeSettings) -> Result<mobject::Handle, Diagnostic> {
         mobject::code(code, settings)
     }
     fn tex(

@@ -8,8 +8,9 @@ publish.workspace = true
 license.workspace = true
 
 [dependencies]
-# bat's syntaxes and themes for syntect, with the pure-Rust regex engine (fancy-regex): it
-# compiles to wasm32.
+serde = { version = "1", features = ["derive"] }
+# bat's syntaxes and themes for syntect, with the pure-Rust regex engine (fancy-regex): the static program needs
+# no C library for it.
 syntect = { version = "5.3", default-features = false, features = ["parsing", "regex-fancy", "dump-load"] }
 two-face = { version = "0.5", default-features = false, features = ["syntect-fancy"] }
 

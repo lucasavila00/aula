@@ -7,6 +7,7 @@ import type { Capabilities } from "@beff/diy";
 import { resolveChapters, videoRun } from "@beff/aula";
 import {
   type AssetsCapability,
+  type HighlightCapability,
   type CommandName,
   type Diagnostic,
   diagnosticsOf,
@@ -70,7 +71,9 @@ type CommandCapability =
 /** Runs `task` in the aula run of `capabilities`. An error that stops it goes to the log, and the
  * exit code is 1. */
 export async function withErrors(
-  capabilities: Capabilities<AssetsCapability | FsCapability | LogCapability | RunStorageCapability | TexCapability>,
+  capabilities: Capabilities<
+    AssetsCapability | FsCapability | HighlightCapability | LogCapability | RunStorageCapability | TexCapability
+  >,
   cwd: string,
   task: () => Promise<number>,
 ): Promise<number> {

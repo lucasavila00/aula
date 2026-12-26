@@ -25,8 +25,12 @@
 //! the files of these folders from it.
 //! [The contract](../../docs/contracts/build-play.md#the-variable-aula_server) has the variable.
 //!
-//! `aula --commit` prints the hash of the commit that the program is made from. It is the only argument
-//! that this crate reads.
+//! This crate reads two arguments, and gives all the others to the JavaScript:
+//!
+//! | Command | What it does |
+//! | --- | --- |
+//! | `aula --commit` | Prints the hash of the commit that the program is made from |
+//! | `aula --highlight` | Reads the argument of `host.highlight` as JSON on stdin, and prints its answer. The tests of `m.Code` that run in Node get their colours from it. |
 //!
 //! ## Systems
 //!
@@ -212,6 +216,11 @@ fn environment() -> io::Result<Env> {
 fn aula(args: &[String]) -> Result<i32, Box<dyn std::error::Error>> {
     if args == ["--commit"] {
         println!("{}", env!("AULA_COMMIT"));
+        return Ok(0);
+    }
+    if args == ["--highlight"] {
+        let source = serde_json::from_reader(io::stdin().lock())?;
+        println!("{}", serde_json::to_string(&aula_runtime::highlight(&source))?);
         return Ok(0);
     }
     if getpriority_process(None)? < LOW_PRIORITY {

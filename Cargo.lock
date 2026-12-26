@@ -419,7 +419,6 @@ dependencies = [
  "aula-cdn",
  "aula-contract",
  "aula-diagnostic",
- "aula-highlight",
  "aula-media",
  "aula-mobject",
  "aula-scene",
@@ -457,6 +456,7 @@ dependencies = [
 name = "aula-highlight"
 version = "0.1.0"
 dependencies = [
+ "serde",
  "syntect",
  "two-face",
 ]
@@ -513,6 +513,7 @@ version = "0.1.0"
 dependencies = [
  "aula-contract",
  "aula-diagnostic",
+ "aula-highlight",
  "aula-media",
  "aula-mobject",
  "aula-render",

@@ -1,11 +1,13 @@
 //! Syntax highlighting of the source code that `m.Code` shows. It uses syntect with the syntaxes
-//! and themes of bat, and a regex engine in pure Rust, so that it builds for WebAssembly.
+//! and themes of bat, and a regex engine in pure Rust.
 //!
-//! It is a separate crate to keep a large dependency and its data apart from the engine. The
-//! engine component calls it, and no other crate needs it.
+//! It runs in the `aula` program, in native code: `aula-runtime` gives it to `m.Code` (`host.highlight`), and
+//! `m.Code` gives the coloured lines to the engine, which draws them. The first use of a language compiles the
+//! regular expressions of its grammar. The process keeps them, and all its isolates use them.
 
 use std::sync::OnceLock;
 
+use serde::Deserialize;
 use syntect::easy::HighlightLines;
 use syntect::highlighting::{Color, Theme};
 use syntect::parsing::{SyntaxReference, SyntaxSet};
@@ -19,7 +21,8 @@ pub type Rgb = [u8; 3];
 pub type Line = Vec<(String, Rgb)>;
 
 /// A colour theme of `m.Code` (Manim's `formatter_style`).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "lowercase")]
 pub enum Style {
     /// bat's One Half Dark: light code on a dark panel.
     Dark,

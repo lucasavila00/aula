@@ -514,16 +514,22 @@ interface engine {
   /// SVG): the engine reads its header (crates/aula-media). A file that aula cannot draw is the
   /// error `asset-file`, with no place: the host puts it at the line of the call.
   image: func(path: string, bytes: list<u8>) -> result<mobject, diagnostic>;
-  /// The colour theme of `code` (Manim's `formatter_style`).
-  enum code-style { dark, light }
+  /// Source code with its colours, from the highlighter of the `aula` program (crates/aula-highlight).
+  record highlighted-code {
+    /// Each line as runs of text, each in one colour.
+    lines: list<list<tuple<string, color>>>,
+    /// The colour of the line numbers.
+    numbers: color,
+    /// The fill of the panel, and its border.
+    panel: color,
+    border: color,
+  }
+  /// `code` with each tab replaced by spaces up to the next multiple of `width` columns.
+  expand-tabs: func(code: string, width: u32) -> string;
   /// The background of `code`.
   enum code-background { rectangle, window }
-  /// The settings of `code` (Manim's `Code`). A colour that is none is the style's.
+  /// The settings of `code` (Manim's `Code`). A colour that is none is that of the highlighted code.
   record code-settings {
-    /// A language name or file extension; none for plain text.
-    language: option<string>,
-    formatter-style: code-style,
-    tab-width: u32,
     add-line-numbers: bool,
     line-numbers-from: s64,
     background: code-background,
@@ -539,9 +545,8 @@ interface engine {
     face: face-style,
   }
   /// Highlighted source code: the children are the background, the line numbers (when
-  /// asked) and the code lines; each line's children are its glyphs. A language with no
-  /// grammar is an error.
-  code: func(code: string, settings: code-settings) -> result<mobject, diagnostic>;
+  /// asked) and the code lines; each line's children are its glyphs.
+  code: func(code: highlighted-code, settings: code-settings) -> result<mobject, diagnostic>;
   /// A group of `children`. A group nested deeper than the limit of the engine is an error.
   v-group: func(children: list<borrow<mobject>>) -> result<mobject, diagnostic>;
   polygon: func(points: list<point>) -> result<mobject, diagnostic>;

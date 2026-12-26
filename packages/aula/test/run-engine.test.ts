@@ -1,6 +1,7 @@
 import { Capabilities } from "@beff/diy";
 import {
   type AssetsCapability,
+  type HighlightCapability,
   type RunStorageCapability,
   Lazy,
   type TexCapability,
@@ -38,7 +39,10 @@ test("a run of a second engine while a run is open is a fault", async () => {
   await using _run = await videoRun(bag);
   await using _lazies = Lazy.scope();
   await using runStorage = memoryStorage();
-  const other = Capabilities.create<AssetsCapability | RunStorageCapability | TexCapability>({ ...bag, runStorage });
+  const other = Capabilities.create<AssetsCapability | HighlightCapability | RunStorageCapability | TexCapability>({
+    ...bag,
+    runStorage,
+  });
   await expect(videoRun(other)).rejects.toThrow("a second engine");
 });
 
@@ -46,7 +50,7 @@ test("a run awaits its tex when it opens, and its formulas use that client", asy
   const bag = await pageEngine();
   await using runStorage = memoryStorage();
   let loads = 0;
-  const counted = Capabilities.create<AssetsCapability | RunStorageCapability | TexCapability>({
+  const counted = Capabilities.create<AssetsCapability | HighlightCapability | RunStorageCapability | TexCapability>({
     ...bag,
     runStorage,
     tex: (capabilities) => {

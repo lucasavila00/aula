@@ -29,8 +29,12 @@ has only its folders, the servers that it needs, and its limits, and it starts n
 the files of these folders from it.
 [The contract](../../docs/contracts/build-play.md#the-variable-aula_server) has the variable.
 
-`aula --commit` prints the hash of the commit that the program is made from. It is the only argument
-that this crate reads.
+This crate reads two arguments, and gives all the others to the JavaScript:
+
+| Command | What it does |
+| --- | --- |
+| `aula --commit` | Prints the hash of the commit that the program is made from |
+| `aula --highlight` | Reads the argument of `host.highlight` as JSON on stdin, and prints its answer. The tests of `m.Code` that run in Node get their colours from it. |
 
 ### Systems
 

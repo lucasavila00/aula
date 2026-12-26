@@ -9,6 +9,7 @@ import { fileURLToPath } from "node:url";
 import { Capabilities } from "@beff/diy";
 import {
   type AssetsCapability,
+  type HighlightCapability,
   getEngine,
   narrationScript,
   type RunStorageCapability,
@@ -28,7 +29,9 @@ import { pageEngine } from "aula-engine/test";
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const tested = await pageEngine();
 /** The root bag of the tests. */
-const capabilities = Capabilities.create<AssetsCapability | FsCapability | RunStorageCapability | TexCapability>({
+const capabilities = Capabilities.create<
+  AssetsCapability | FsCapability | HighlightCapability | RunStorageCapability | TexCapability
+>({
   ...tested,
   fs: { ...fs, existsSync, statSync, readFileSync, realpathSync },
 });

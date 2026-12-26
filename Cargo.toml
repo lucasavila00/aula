@@ -9,7 +9,7 @@
 # aula-site (the paths of a site: its pages, its bundle and its hosted files).
 # aula-contract (the contract between aula and a host of its videos, in Rust and in TypeScript),
 # aula-typescript (writes Rust types and constants as a TypeScript file).
-# aula-highlight (syntax highlighting of m.Code),
+# aula-highlight (syntax highlighting of m.Code, in the aula program),
 # aula-kernels (the shared float kernels of the narrator and the neural G2P), aula-voice-g2p
 # (text -> phonemes), aula-voice-tts (the narrator's inference engine: tokens -> audio),
 # aula-browser-voice (that engine as a small core wasm module for the live player),

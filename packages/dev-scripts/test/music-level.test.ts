@@ -27,6 +27,7 @@ import {
   getEngine,
   type TexCapability,
   type AssetsCapability,
+  type HighlightCapability,
   type RunStorageCapability,
 } from "aula-engine";
 import { expect, test } from "vitest";
@@ -47,7 +48,9 @@ const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 /** The seed of the bed. */
 const SEED = "warm-field";
 
-const capabilities = Capabilities.create<AssetsCapability | FsCapability | RunStorageCapability | TexCapability>({
+const capabilities = Capabilities.create<
+  AssetsCapability | FsCapability | HighlightCapability | RunStorageCapability | TexCapability
+>({
   ...tested,
   fs: { ...fs, existsSync, statSync, readFileSync, realpathSync },
 });

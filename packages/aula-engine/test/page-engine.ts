@@ -1,8 +1,9 @@
 // `aula-engine/test`: how the tests and the private tools of this repository load the engine.
 // `pageEngine()` is a bag with
-// the engine, the G2P of English and of Portuguese, and MathJax. The files of this package come from the disk, and the hosted
+// the engine, the G2P of English and of Portuguese, MathJax, and the highlighter of the aula program. The files of this package come from the disk, and the hosted
 // files from aula's asset cache (`AULA_CACHE`, or `~/.cache/aula/assets`): a missing file is
 // downloaded into it.
+import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
@@ -12,7 +13,7 @@ import path from "node:path";
 import { Capabilities } from "@beff/diy";
 
 import type { BuildBuilt, MissingSpeech } from "../src/contract.ts";
-import type { Assets, AssetsCapability } from "../src/files.ts";
+import type { Assets, AssetsCapability, Highlight, HighlightCapability } from "../src/files.ts";
 import type { PinnedFile } from "../src/generated/site.ts";
 import type { Sentence } from "../src/index.ts";
 import { getEngine, getEngineMemoized, textEngine } from "../src/load.ts";
@@ -47,16 +48,34 @@ export async function hostedFile(file: PinnedFile): Promise<Uint8Array> {
   return readFile(cached);
 }
 
-/** The bag of `pageEngine`. */
-type PageBag = Capabilities<AssetsCapability | RunStorageCapability | TexCapability>;
+/** The program of this checkout, which `pnpm build:aula` makes. */
+const PROGRAM = path.join(import.meta.dirname, "../../../target/aula");
 
-const bag: PageBag = Capabilities.create<AssetsCapability | RunStorageCapability | TexCapability>({
+/** The highlighter, from `aula --highlight`. */
+export const highlight: Highlight = (source) => {
+  const { status, stdout, stderr, error } = spawnSync(PROGRAM, ["--highlight"], {
+    input: JSON.stringify(source),
+    encoding: "utf8",
+  });
+  if (status !== 0)
+    throw new Error(`${PROGRAM} --highlight failed (pnpm build:aula makes it): ${stderr}`, { cause: error });
+  return JSON.parse(stdout);
+};
+
+/** What `pageEngine` gives. */
+type PageCapability = AssetsCapability | HighlightCapability | RunStorageCapability | TexCapability;
+
+/** The bag of `pageEngine`. */
+type PageBag = Capabilities<PageCapability>;
+
+const bag: PageBag = Capabilities.create<PageCapability>({
   runStorage: memoryStorage(),
   assets: {
     ...diskFiles,
     hosted: async (file) => ({ _tag: "Right" as const, right: await hostedFile(file) }),
   },
   tex: importTex,
+  highlight,
 });
 
 /** The bag of a page, with the G2P of each language in its engine: each call of a process or a Vitest worker

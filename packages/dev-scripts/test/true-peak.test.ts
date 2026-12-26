@@ -19,6 +19,7 @@ import {
   getEngine,
   type TexCapability,
   type AssetsCapability,
+  type HighlightCapability,
   type RunStorageCapability,
 } from "aula-engine";
 import { expect, test } from "vitest";
@@ -43,7 +44,9 @@ const SEED = "warm-field";
 const TRACK = "major-125";
 const LANGUAGE = "pt-BR";
 
-const capabilities = Capabilities.create<AssetsCapability | FsCapability | RunStorageCapability | TexCapability>({
+const capabilities = Capabilities.create<
+  AssetsCapability | FsCapability | HighlightCapability | RunStorageCapability | TexCapability
+>({
   ...tested,
   fs: { ...fs, existsSync, statSync, readFileSync, realpathSync },
 });
