@@ -1,222 +1,147 @@
 import { AulaChapter, m, say, show } from "@beff/aula";
-
 import { paragraph } from "@beff/aula-method";
 
-import { kit } from "example-kit";
+import {
+  bubble,
+  comeOut,
+  goAround,
+  laptop,
+  magnifier,
+  mark,
+  moon,
+  person,
+  robot,
+  speaker,
+  steps,
+  sun,
+  time,
+  voice,
+} from "./assets.ts";
 
-import { NAMES } from "./names.ts";
-
-const { agent, browser, chain, chapterTimeLine, person, request } = kit.request;
-const { GREY, TEXT } = kit.aula;
-
-const SITE = "../../packages/aula-method/reference/site.md";
-const SHARE = "../../packages/aula-homepage/docs/share.html";
 const START = "../../packages/aula-homepage/docs/index.html";
+const WATCH = "../../packages/aula-homepage/docs/watch.html";
 const METHOD = "../../packages/aula-method/METHOD.md";
-const SKILL = "../../packages/aula-method/skills/aula-video/SKILL.md";
-const NARRATION = "../../packages/aula-method/reference/narration.md";
-
-/** The lane under the chain, above the browser, where the agent and the request travel. */
-const LANE_Y = 1.02;
-/** The height of the chain at the top: its lifted checks stay under the docked heading. */
-const TOP_Y = 1.9;
-/** The height of the person and the agent. */
-const ACTORS_Y = -0.5;
-const PERSON_X = -6.0;
-const AGENT_X = -3.9;
-/** The height of the request while it rests between the person and the agent. */
-const REQUEST_Y = 0.2;
-/** The x of the end of the chain, where the file starts. */
-const END_X = 5.4;
+const CHAPTERS = "../../packages/aula-method/reference/chapters.md";
+const CLOCKS = "../../docs/adr/59-speech-is-one-sentence.md";
 
 export default AulaChapter({
   id: "watch-then-ask",
   heading: say`Watch, then ask`,
-  metaphor:
-    "the chain of four tiles at the top and the browser window below it: a change request travels back along the chain to the tile that it rejects, and the tiles after it fill again.",
-  camera: "breathe",
+  metaphor: "the laptop, and the row of the five steps: a request for a change goes to one step, and the rest stays.",
+  camera: "drift",
   timeline: () => {
-    const top = chain({ names: NAMES, center: [0, TOP_Y], scale: 0.65, made: 4, lifted: 4 });
-    const [, , storyboard, animation] = top.tiles;
-    const [, , check2, check3] = top.checks;
-    if (storyboard == null || animation == null || check2 == null || check3 == null) throw new Error("four tiles");
-    const user = person([PERSON_X, ACTORS_Y], 1.2);
-    const helper = agent([AGENT_X, ACTORS_Y], 0.6);
-    const link = m.Line([AGENT_X - 0.55, ACTORS_Y], [AGENT_X - 0.95, ACTORS_Y]).setStroke(GREY, { width: 5 });
-    const win = browser([1.2, -0.65], 3.2);
-    const [wx0, wy] = win.bar.getStart();
-    const [wx1] = win.bar.getEnd();
-    /** The play bar from fraction `a` to fraction `b`, in a color. */
-    const part = (a: number, b: number, color: m.Color): m.Mobject =>
-      m.Line([wx0 + a * (wx1 - wx0), wy], [wx0 + b * (wx1 - wx0), wy]).setStroke(color, { width: 4 });
-    const watched = part(0, 0.4, kit.aula.INK);
-    const through = part(0, 0.85, kit.aula.INK);
-    const rest = part(0.85, 1, kit.aula.INK);
-    /** The new section: a short teal line at the Animation tile, then a thick section of the play bar. */
-    const newSection = part(0.5, 0.8, TEXT).setStroke(TEXT, { width: 14 });
-    const rebuilt = m
-      .Line([animation.center[0] - 0.35, TOP_Y], [animation.center[0] + 0.35, TOP_Y])
-      .setStroke(TEXT, { width: 8 });
-    const words = request([-5.1, REQUEST_Y], 0.8);
-    const file = m
-      .RoundedRectangle({ width: 0.45, height: 0.58, cornerRadius: 0.06 })
-      .setStroke(GREY, { width: 3 })
-      .setFill(GREY, { opacity: 0.3 })
-      .moveTo([END_X, TOP_Y]);
-    // The recap: the chain on the left half, the time line on the right half.
-    const left = chain({ names: NAMES, center: [-2.75, 0.9], scale: 0.65 });
-    const clock = chapterTimeLine(2.4, 6.4, 0.9, {
-      spoken: [
-        [2.5, 4.2],
-        [4.5, 6.2],
-      ],
-      ticks: [2.5, 3.0, 3.5, 3.9, 4.5, 5.0, 5.5, 5.9],
-      moves: [
-        [2.4, 3.2],
-        [4.4, 5.2],
-      ],
-    });
-    const request2 = request([-5.1, REQUEST_Y], 0.8);
+    const watcher = person(2.6).moveTo([-5, 0.3]);
+    const computer = laptop(5).moveTo([2.3, 0.6]);
+    const yellow = sun(1.1);
+    const ask = bubble(yellow).moveTo([-2.5, 1.5]);
+    const orange = sun(1.1, "orange").moveTo(yellow.getCenter());
+    const row = steps().shift([0, -0.2]);
+    const markX = [-5.05, -2.5, 0.65, 3.2, 6.2];
+    const marks = (y: number) => markX.map((x) => mark(true, 0.6).moveTo([x, y]));
+    const ticks = marks(0.6);
+    const [objectsTick, animationTick] = [ticks.slice(2, 3), ticks.slice(4)];
+    const objectsSun = sun(row.drawnSun.height, "orange").moveTo(row.drawnSun.getCenter());
+    const screen = row.screen;
+    const screenSun = sun(screen.sun.height, "orange").moveTo(screen.sun.getCenter());
+    const glass = magnifier(1).moveTo([4.2, 0]);
+    const recapTicks = marks(1);
+    const y = -1.15;
+    const loud = speaker(0.9).moveTo([-5, y]);
+    const bars = voice(8, 0.95, true).moveTo([0.3, y]);
+    const line = time(1.3).moveTo([-3.7, y]);
+    const asker = person(2.6).moveTo([-5, 0.3]);
+    const agent = robot(2.6).moveTo([5, 0.3]);
+    const request = bubble(moon(0.9)).moveTo([-2.7, 1.3]);
 
     return [
-      paragraph`when the checks pass, the agent builds a site with aula build, and the person watches it and asks for changes in plain words.`(
-        {
-          sources: [METHOD],
-        },
-      ),
-      say`When the checks pass, the agent builds a web site with aula build, and gives the person its link.`,
-      show`the chain sits at the top with every check bar lifted; the person figure at the left and the agent beside it; the agent hands a short grey link line to the person``40%`(
+      paragraph`the person watches the video, and asks for a change in plain words.`({ sources: [WATCH, METHOD] }),
+      say`The person watches the video, and asks for a change in plain words.`,
+      show`the laptop fades in at the centre with the Moon on its way, and the person at the left; a bubble comes out of the person``70%`(
         (s) => {
-          s.play(m.FadeIn(top.group, ...top.checks.map((k) => k.bar), user.group, helper.group));
-          s.add(link);
-          s.play(helper.group.animate.shift([-0.9, 0]), link.animate.shift([-0.9, 0]), { rateFunc: m.linear });
-          s.play(helper.group.animate.shift([0.9, 0]), { rateFunc: m.linear });
+          s.play(m.FadeIn(computer), m.FadeIn(watcher), { runTime: 0.7 });
+          s.play(goAround(computer.screen, 0.9, m.PI), { runTime: 1.8 });
+          s.play(comeOut(ask, watcher), { runTime: 0.8 });
         },
       ),
-      say`The person watches the video there, and asks for changes in plain words.`,
-      show`the blue browser window grows in the center and its playhead runs; then a teal line of words travels from the person to the agent``60%`(
-        (s) => {
-          s.play(m.FadeOut(link));
-          s.play(m.GrowFromCenter(win.group, { runTime: 0.5 }));
-          s.add(words);
-          s.play(
-            win.progress(0.4),
-            m.Create(watched, { rateFunc: m.linear }),
-            words.animate.moveTo([AGENT_X, REQUEST_Y]),
-            { rateFunc: m.linear, runTime: 3 },
-          );
-        },
-      ),
-
-      paragraph`a change goes back to the latest asset that is wrong, and the agent makes that asset and the ones after it again.`(
-        {
-          sources: [SKILL, METHOD],
-        },
-      ),
-      say`A request for a change goes back to the latest asset that is wrong.`,
-      show`the teal line of words leaves the agent and runs along the chain from the right, and stops at the Storyboard tile``60%`(
-        (s) => {
-          const path: m.Point[] = [[AGENT_X, LANE_Y], [END_X, LANE_Y], [END_X, TOP_Y], storyboard.center];
-          for (const p of path) s.play(words.animate.moveTo(p), { rateFunc: m.linear });
-          s.play(m.FadeOut(words));
-        },
-      ),
-      say`For new pictures, the agent makes the storyboard and the animation again, and keeps the script.`,
-      show`the agent steps under the Storyboard tile; the Storyboard and Animation tiles empty to outlines, and the agent fills them again one at a time; the Sources and Script tiles stay filled``100%`(
-        (s) => {
-          s.play(helper.group.animate.moveTo([AGENT_X, LANE_Y]), { rateFunc: m.linear });
-          s.play(helper.group.animate.moveTo([storyboard.center[0], LANE_Y]), { rateFunc: m.linear });
-          s.play(...storyboard.empty(), ...animation.empty(), check2.drop(), check3.drop());
-          s.play(...storyboard.fill(), check2.lift());
-          s.play(helper.group.animate.moveTo([animation.center[0], LANE_Y]), { rateFunc: m.linear });
-          s.play(...animation.fill(), check3.lift());
-        },
-      ),
-
-      paragraph`the site changes only when the agent builds it again, and the person then reloads the page.`({
-        sources: [METHOD, SITE],
-      }),
-      say`The agent then builds the site again.`,
-      show`a short teal line comes out of the Animation tile, drops past the agent into the browser, and becomes one section of the play bar``60%`(
-        (s) => {
-          s.play(m.Create(rebuilt));
-          s.play(rebuilt.animate.moveTo([animation.center[0] - 0.8, LANE_Y]), { rateFunc: m.linear });
-          s.play(m.Transform(rebuilt, newSection));
-        },
-      ),
-      say`The person reloads the page, and sees the change.`,
-      show`the play bar empties and the playhead jumps back to its start; then the playhead runs through the new section``80%`(
-        (s) => {
-          s.play(m.FadeOut(watched), win.progress(0), { runTime: 0.4 });
-          s.add(through);
-          s.play(m.Create(through, { rateFunc: m.linear }), win.progress(0.85), { rateFunc: m.linear });
-        },
-      ),
-
-      paragraph`when the person likes the video the work is done, and the agent exports one MP4 file to send it.`({
-        sources: [SHARE, METHOD],
-      }),
-      say`When the person likes the video, the work is done.`,
-      show`the playhead runs to the end of the play bar``40%`((s) => {
-        s.add(rest);
-        s.play(m.Create(rest, { rateFunc: m.linear }), win.progress(1), { rateFunc: m.linear });
-      }),
-      say`To send it to other people, the agent exports one MP4 file.`,
-      show`the agent carries a small grey file tile from the end of the chain to the person``40%`((s) => {
-        s.play(m.FadeIn(file));
-        s.play(helper.group.animate.moveTo([END_X, LANE_Y]), { rateFunc: m.linear });
-        s.play(file.animate.moveTo([END_X - 0.55, LANE_Y]));
-        s.play(helper.group.animate.moveTo([AGENT_X, LANE_Y]), file.animate.moveTo([AGENT_X - 0.55, LANE_Y]), {
-          rateFunc: m.linear,
-        });
-        s.play(helper.group.animate.moveTo([AGENT_X, ACTORS_Y]), file.animate.moveTo([PERSON_X + 0.9, ACTORS_Y]));
+      say`This person wants an orange Sun.`,
+      show`in the bubble, a yellow Sun becomes orange``50%`((s) => {
+        s.play(m.FadeOut(yellow), m.FadeIn(orange));
+        ask.remove(yellow).add(orange);
       }),
 
-      paragraph`recap: a request becomes four checked assets in a chain, the voice keeps the clock, and a change goes back only as far as it must.`(
-        {
-          sources: [METHOD, START, NARRATION],
+      paragraph`a change goes back to the step that it rejects, and the rest stays.`({ sources: [METHOD, WATCH] }),
+      say`The change goes back to the step that made the Sun.`,
+      show`the person fades out; the laptop shrinks and goes up to the right; the five steps come out of it, each with its tick; the bubble goes to the third step, Objects, and the tick of that step goes away``100%`(
+        (s) => {
+          s.play(m.FadeOut(watcher), { runTime: 0.5 });
+          s.play(computer.animate.scale(0.36).moveTo([5.6, 2.2]), ask.animate.scale(0.75).moveTo([-0.2, 2.1]), {
+            runTime: 1,
+          });
+          s.play(comeOut(row, computer), { runTime: 0.8 });
+          s.play(...ticks.map((tick) => m.FadeIn(tick)), { runTime: 0.5 });
+          s.play(ask.animate.shift([0, -0.25]), m.FadeOut(...objectsTick), { runTime: 0.6 });
         },
       ),
-      say`A request becomes four assets in a chain, and each one passes its check.`,
-      show`the browser and the file leave; the chain moves to the left half and fills again tile by tile, each check bar lifting``100%`(
+      say`The agent draws that Sun again, and checks the pictures that show it.`,
+      show`the Sun of the third step becomes orange and its tick comes back; the tick of the fifth step goes away, its Sun becomes orange, the magnifier passes over the panel, and the tick comes back``100%`(
         (s) => {
-          s.play(
-            m.FadeOut(win.group, through, rest, rebuilt, file, helper.group),
-            ...top.tiles.flatMap((t) => t.empty()),
-            ...top.checks.map((k) => k.drop()),
-          );
-          s.play(
-            m.ReplacementTransform(top.group, left.group),
-            m.ReplacementTransform(
-              m.VGroup(...top.checks.map((k) => k.bar)),
-              m.VGroup(...left.checks.map((k) => k.bar)),
-            ),
-          );
-          for (const [i, t] of left.tiles.entries()) {
-            s.play(...t.fill(), left.checks[i]?.lift() ?? m.Wait());
-          }
+          s.play(m.FadeOut(row.drawnSun), m.FadeIn(objectsSun), { runTime: 0.8 });
+          // The orange Sun is now a part of the row: it moves with it, and the yellow one does not come back.
+          row.items[2]?.remove(row.drawnSun).add(objectsSun);
+          s.play(m.FadeIn(...objectsTick), m.FadeOut(...animationTick), { runTime: 0.6 });
+          s.play(m.FadeOut(screen.sun), m.FadeIn(screenSun), { runTime: 0.8 });
+          screen.picture.remove(screen.sun).add(screenSun);
+          s.play(m.FadeIn(glass), { runTime: 0.4 });
+          s.play(glass.animate.moveTo([6, 0]), { runTime: 0.9 });
+          s.play(m.FadeOut(glass), m.FadeIn(...animationTick), { runTime: 0.5 });
         },
       ),
-      say`The voice keeps the clock, so each picture moves on its words.`,
-      show`at the right half, a small time line returns with its green bars and white ticks, and its amber bars drop in under their first ticks``60%`(
+      say`The facts, the plan and the words stay.`,
+      show`on the laptop, the Sun becomes orange, and nothing else in the frame moves``60%`((s) => {
+        const laptopSun = sun(computer.screen.sun.height, "orange").moveTo(computer.screen.sun.getCenter());
+        s.play(m.FadeOut(computer.screen.sun), m.FadeIn(laptopSun), { runTime: 1 });
+        computer.screen.picture.remove(computer.screen.sun).add(laptopSun);
+      }),
+
+      paragraph`recap: five checked steps, pictures that follow the voice, and a request that starts it all.`({
+        sources: [METHOD, CHAPTERS, CLOCKS, START],
+      }),
+      say`A request becomes a video in five steps,`,
+      show`the laptop, the bubble and the ticks fade out, and the row of the five steps goes to the middle of the frame``80%`(
         (s) => {
-          s.play(m.FadeIn(clock.line, ...clock.bars, ...clock.ticks));
-          s.play(m.LaggedStart(...clock.moves.map((x) => m.FadeIn(x, { shift: [0, 0.3] })), { lagRatio: 0.5 }));
+          s.play(m.FadeOut(computer), m.FadeOut(ask), ...ticks.map((tick) => m.FadeOut(tick)), { runTime: 0.6 });
+          s.play(row.animate.shift([0, 0.4]), { runTime: 0.8 });
         },
       ),
-      say`The person watches, and a change goes back only as far as it must.`,
-      show`a teal line runs from the person back along the chain to the Storyboard tile, and the last two tiles empty and fill again``60%`(
+      say`and each one has its own check.`,
+      show`each step gets its tick, from left to right``80%`((s) => {
+        s.play(m.LaggedStart(...recapTicks.map((tick) => m.GrowFromCenter(tick)), { lagRatio: 0.4 }));
+      }),
+      say`The pictures move with the voice,`,
+      show`the first four steps leave; the panel grows in the centre, and the green bars come up under it, above the caption band``80%`(
         (s) => {
-          s.add(request2);
-          const path: m.Point[] = [[1.85, REQUEST_Y], [1.85, 0.9], left.tiles[2]?.center ?? [0, 0]];
-          for (const p of path) s.play(request2.animate.moveTo(p), { rateFunc: m.linear });
-          s.play(m.FadeOut(request2));
-          const [, , storyboard2, animation2] = left.tiles;
-          const [, , c2, c3] = left.checks;
-          if (storyboard2 == null || animation2 == null || c2 == null || c3 == null) throw new Error("four tiles");
-          s.play(...storyboard2.empty(), ...animation2.empty(), c2.drop(), c3.drop());
-          s.play(...storyboard2.fill(), c2.lift());
-          s.play(...animation2.fill(), c3.lift());
+          s.play(m.FadeOut(...row.items.slice(0, 4), ...row.names, ...row.arrows, ...recapTicks), { runTime: 0.5 });
+          s.play(screen.animate.scale(2.55).moveTo([0.3, 1.15]), m.FadeIn(loud), comeOut(bars, [-5, y]), {
+            runTime: 1.1,
+          });
+        },
+      ),
+      say`and each one starts with its words.`,
+      show`the white line runs over the bars, and the Moon goes around the Earth``100%`((s) => {
+        s.play(m.FadeIn(line), { runTime: 0.4 });
+        s.play(
+          line.animate({ rateFunc: m.linear }).moveTo([4.3, y]),
+          goAround(screen, 0.9, m.TAU, { rateFunc: m.linear }),
+          { runTime: 2.4 },
+        );
+      }),
+      say`Your own video starts when you ask an AI agent, in plain words.`,
+      show`the panel and the bars fade out, and the person and the robot of the first chapter come in; the bubble with the Moon comes out of the person and goes to the robot``80%`(
+        (s) => {
+          s.play(m.FadeOut(screen, loud, bars, line), { runTime: 0.6 });
+          s.play(m.FadeIn(asker), m.FadeIn(agent), { runTime: 0.7 });
+          s.play(comeOut(request, asker), { runTime: 0.8 });
+          s.play(request.animate.moveTo([2.2, 1.1]), { runTime: 1.4 });
         },
       ),
     ];
