@@ -4,10 +4,7 @@ import { pageEngine } from "aula-engine/test";
 import { expect, test } from "vitest";
 
 import { m, videoRun } from "../src/index.ts";
-import { sceneOf } from "./scene.ts";
-
-/** The most that a point of a key shape can be from the shape that the code drew, in pixels: 0.1, and the scene rounds. */
-const ERROR = 0.102;
+import { KEY_ERROR, sceneOf } from "./scene.ts";
 
 /** Two boxes that move by `left` and `right` in one play, and an arrow from one to the other. */
 const arrow =
@@ -38,7 +35,7 @@ test("a shape that follows a straight move has two key shapes, for a move of any
     const { keys, error } = await sceneOf(arrow([0, 2], [0, 2], runTime, m.smooth));
     // The line of the arrow and its tip.
     expect(keys.map((of) => of.length)).toEqual([2, 2]);
-    expect(error).toBeLessThan(ERROR);
+    expect(error).toBeLessThan(KEY_ERROR);
   }
 });
 
@@ -57,7 +54,7 @@ test("a shape that turns has the key shapes that its movement needs", async () =
     expect(of.length).toBeGreaterThan(2);
     expect(of.length).toBeLessThan(30);
   }
-  expect(error).toBeLessThan(ERROR);
+  expect(error).toBeLessThan(KEY_ERROR);
 });
 
 test("a number that changes its digits changes in steps", async () => {
@@ -66,7 +63,7 @@ test("a number that changes its digits changes in steps", async () => {
   const { keys, error } = await sceneOf(drawn(9, (value) => m.Integer(Math.round(value))));
   const steps = keys.flat().filter((key) => key.step);
   expect(steps).toHaveLength(9);
-  expect(error).toBeLessThan(ERROR);
+  expect(error).toBeLessThan(KEY_ERROR);
 });
 
 test("a jump of the function is a move of one step", async () => {

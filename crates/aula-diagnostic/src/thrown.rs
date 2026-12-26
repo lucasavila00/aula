@@ -1,8 +1,8 @@
 //! A thrown JS value as a diagnostic: the frames of a stack (V8, SpiderMonkey, JavaScriptCore),
 //! and the diagnostic of an error and its causes at its line in the chapter file.
 //!
-//! The host reads the stack of each error with [`stack_frames`], maps each frame (a bundle's
-//! source map), names its file and leaves out the frames that are not user code. Then
+//! The host reads the stack of each error with [`stack_frames`], maps each frame to its
+//! file, names the file and leaves out the frames that are not user code. Then
 //! [`thrown_diagnostic`] makes the diagnostic.
 
 use crate::{Diagnostic, Frame, Location};

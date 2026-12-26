@@ -135,10 +135,10 @@ export default AulaPlaylist({ id: "all", title: "All", videos: [${ids.map((_, i)
       no-file: 1 error, 0 warnings, 0 open moves, 0 notes
       not-a-module/chapter.ts
         1:18 error[import-kind]: "./notes.txt" is not a module or a file that aula loads
-             fix: import a module (.ts, .mts, .cts, .js, .mjs, .cjs, .json) or a file with one of these extensions: mp4, webm, wav, mp3, png, jpg, jpeg, webp, gif, svg, ttf, otf
+             fix: import a module (.ts, .mts, .js, .mjs, .json) or a file with one of these extensions: mp4, webm, wav, mp3, png, jpg, jpeg, webp, gif, svg, ttf, otf
       not-a-module: 1 error, 0 warnings, 0 open moves, 0 notes
       not-parsed/chapter.ts
-        15:3 error[bundle-error]: Expected \`,\` or \`)\` but found \`;\`
+        15:3 error[module-error]: Expected \`,\` or \`)\` but found \`;\`
       not-parsed: 1 error, 0 warnings, 0 open moves, 0 notes
       static/chapter.ts
         2:16 error[chapter-static-import]: video static: the chapter module static/chapter.ts loads with the entry of the site: an import statement in static/index.ts imports it
@@ -192,7 +192,7 @@ test(
       "no-metaphor.ts": CHAPTER.replace('  metaphor: "a square",\n', ""),
       "option.ts": CHAPTER.replace("m.Square()", "m.Square({ sideLenght: 2 })"),
       "name.ts": CHAPTER.replace("m.Square()", "m.Sqare()"),
-      // The bundler has the error of the import: it shows one time.
+      // Its import has no file, so aula does not check its types.
       "no-file.ts": `import { gone } from "./gone.ts";\nexport const text: string = 1;\nexport const used = gone;\n${CHAPTER}`,
       // No video imports it.
       "not-imported.ts": "export const text: string = 1;\n",
@@ -212,10 +212,6 @@ test(
     expect(checked).toMatchInlineSnapshot(`
       "name.ts
         12:25 error[TS2551]: Property 'Sqare' does not exist on type 'typeof import("@beff/aula")'. Did you mean 'Square'?
-      no-file.ts
-        1:22 error[import-missing]: no file "./gone.ts" (looked for gone.ts)
-             fix: add the file, or correct the path: it starts at the folder of this file, like "./pictures/shot.png"
-        2:14 error[TS2322]: Type 'number' is not assignable to type 'string'.
       no-metaphor.ts
         2:28 error[TS2741]: Property 'metaphor' is missing in type '{ id: string; heading: SayTimelineItem; camera: "off"; timeline: () => TimelineItem[]; }' but required in type 'AulaChapterFields'.
       option.ts
@@ -224,6 +220,15 @@ test(
       "
     `);
     expect(said(await typed.run(["build", typed.out]))).toBe(checked);
+    expect(said(await typed.run(["check", "4"]))).toMatchInlineSnapshot(`
+      "no-file.ts
+        1:22 error[import-missing]: no file "./gone.ts" (looked for gone.ts)
+             fix: add the file, or correct the path: it starts at the folder of this file, like "./pictures/shot.png"
+      one: 1 error, 0 warnings, 0 open moves, 0 notes
+      next: fix the first error of each file, then run aula check --video one
+      exit 1
+      "
+    `);
     const metadata = path.join(typed.out, "aula-build.json");
     const { files, stderr } = await typed.run(["build", path.join(typed.out, "site"), "--for-server", metadata]);
     // The output has the errors also when the metadata file has them.

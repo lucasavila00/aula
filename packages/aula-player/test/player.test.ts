@@ -131,7 +131,7 @@ interface Parts {
 }
 
 /** Fake videos, a fake audio clock and a view that records what it shows. */
-function setup(parts?: Parts | null | undefined) {
+function setup(real?: Parts | null | undefined) {
   /** The videos' end of their port, and the number of the watch. */
   let port: MessagePort | null | undefined = null;
   let watch = 0;
@@ -348,7 +348,7 @@ function setup(parts?: Parts | null | undefined) {
         listener(OUT);
       },
       now: () => time,
-      heard: (at) => parts?.heard(at) ?? Math.max(0, time - audio.latency),
+      heard: (at) => real?.heard(at) ?? Math.max(0, time - audio.latency),
       running: () => clock === "running",
       send: (message) => {
         sent.push(message);
@@ -376,7 +376,7 @@ function setup(parts?: Parts | null | undefined) {
       // In 1/60 seconds.
       frames.push(seconds * 60);
       cameras.push(camera * 60);
-      if (index === 0) parts?.show(seconds, camera);
+      if (index === 0) real?.show(seconds, camera);
     },
     clear: () => undefined,
     chapters: (chapters, duration) => {
@@ -399,12 +399,12 @@ function setup(parts?: Parts | null | undefined) {
   };
   const player = createPlayer(capabilities, view);
   /** The position of each play command. */
-  const plays = (): number[] => sent.flatMap((m) => (m.kind === "play" ? [m.at] : []));
+  const plays = (): number[] => sent.flatMap((message) => (message.kind === "play" ? [message.at] : []));
   /** The audio messages that change the pieces: the first message of a video has none. */
   const audios = (): Extract<ToProcessor, { kind: "audio" }>[] =>
     sent.filter(
-      (m): m is Extract<ToProcessor, { kind: "audio" }> =>
-        m.kind === "audio" && (m.pieces.length > 0 || m.drop.length > 0),
+      (message): message is Extract<ToProcessor, { kind: "audio" }> =>
+        message.kind === "audio" && (message.pieces.length > 0 || message.drop.length > 0),
     );
   return {
     player,
@@ -458,24 +458,30 @@ const captioned = (text: string): Part => ({
   ],
 });
 
-/** The scene of a chapter that starts with a move of 3 seconds: two boxes, and a red arrow from one to the other. */
+/** A move of 3 seconds: two boxes, and a red arrow from one to the other. */
+const arrowMove = (s: m.Scene): void => {
+  const a = m.Square({ sideLength: 1 }).shift([-4, 0]);
+  const b = m.Square({ sideLength: 1 }).shift([0, 0]);
+  const arrow = m.alwaysRedraw(() => m.Arrow(a.getRight(), b.getLeft(), { color: "#ff0000" }));
+  s.add(a, b, arrow);
+  s.play(a.animate.shift([3, 0]), b.animate.shift([3, 0]), { runTime: 3, rateFunc: m.linear });
+};
+
+/** A chapter with no play. */
+const quiet = () => [paragraph({}, {}), say`A shape moves.`, show`nothing``50%`(() => undefined)];
+
+/** The scene of a chapter that starts with `arrowMove`. */
 async function arrowScene(): Promise<SceneFile> {
-  const move = (s: m.Scene): void => {
-    const a = m.Square({ sideLength: 1 }).shift([-4, 0]);
-    const b = m.Square({ sideLength: 1 }).shift([0, 0]);
-    const arrow = m.alwaysRedraw(() => m.Arrow(a.getRight(), b.getLeft(), { color: "#ff0000" }));
-    s.add(a, b, arrow);
-    s.play(a.animate.shift([3, 0]), b.animate.shift([3, 0]), { runTime: 3, rateFunc: m.linear });
-  };
-  const timeline = () => [paragraph({}, {}), say`A shape moves.`, show`nothing``50%`(() => undefined)];
   const project = await resolvedVideo(
     AulaVideo({
       thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
       id: "move",
       music: false,
       title: say`Move`,
-      theme: { picture: { card: move } },
-      chapters: [lazy(AulaChapter({ id: "move", heading: say`Move`, metaphor: "a move", camera: "off", timeline }))],
+      theme: { picture: { card: arrowMove } },
+      chapters: [
+        lazy(AulaChapter({ id: "move", heading: say`Move`, metaphor: "a move", camera: "off", timeline: quiet })),
+      ],
     }),
   );
   const read = readChapter(project, 1, {});
@@ -552,11 +558,8 @@ function blockAudio() {
       return { contextTime: block / 100 - 0.03 + 0.002 * Math.sin(block * 2.4), performanceTime: block * 10 };
     },
   };
-  const node = (): never => {
-    throw new Error("the test sends no sound");
-  };
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- plain fake of the AudioContext subset that `heard` uses
-  const audio = webAudio(() => context as unknown as AudioContext, { url: "", node }, "Chrome");
+  const audio = webAudio(() => context as unknown as AudioContext, { url: "", node: unused }, "Chrome");
   return { at, audio };
 }
 
@@ -584,7 +587,7 @@ describe("the player", () => {
       });
       const { at, audio: sound } = blockAudio();
       const { player, publish, audio } = setup({
-        heard: sound.heard,
+        heard: (time) => sound.heard(time),
         show: (seconds, camera) => client.show({ kind: "show", index: 0, seconds, camera }),
       });
       player.choose("a", true);
@@ -1018,7 +1021,7 @@ describe("the player", () => {
     expect(plays()).toEqual([]);
     publish([4, 10, 4], [null, done(10), heard(4, 1)]);
     expect(plays()).toEqual([13]);
-    expect(audios().map((m) => m.generation)).toEqual([1, 1]);
+    expect(audios().map((sent) => sent.generation)).toEqual([1, 1]);
   });
 
   test("a wait names the first step that blocks the sound: the times of the video, a picture, the sound", async () => {
@@ -1139,7 +1142,7 @@ describe("the player", () => {
     audio.advance(0.5);
     player.tick(0, 0);
     publish([4], [done(4)]);
-    expect(audios().map((m) => [m.generation, m.pieces.map((piece) => piece.index), m.limit])).toEqual([
+    expect(audios().map((sent) => [sent.generation, sent.pieces.map((piece) => piece.index), sent.limit])).toEqual([
       [1, Array.from({ length: 12 }, (_, i) => i), 3],
       [1, [12, 13, 14, 15], 4],
     ]);

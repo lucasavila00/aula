@@ -67,6 +67,10 @@ function places(frame: FrameCommands): number[] {
 /** The timeline of a chapter in which no play is. */
 const timeline = () => [paragraph({}, {}), say`A shape moves.`, show`nothing``50%`(() => undefined)];
 
+/** The most that a point of a shape that code draws again can be from the shape that the code drew, in pixels: 0.1, and
+ * the scene rounds. */
+export const KEY_ERROR = 0.102;
+
 /** What the engine stores for the plays of `move`, which draw alone on the screen: `kinds` has each kind of segment
  * of the scene one time, and `error` is the largest distance, in pixels, between a point of a frame of the scene and
  * the same point of a recording that stores each step. `halfway` is the largest distance, in pixels, between a point

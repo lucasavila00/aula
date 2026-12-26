@@ -14,9 +14,9 @@ import {
   type RunStorageCapability,
   type SceneFile,
 } from "aula-engine";
-import type { DeclaredRepository, RepositoryBundle } from "aula-engine/site";
+import type { DeclaredRepository } from "aula-engine/site";
 
-import { loadEntry, type LoadFile, type StdinCode, videoInputs } from "./loaded-repository.ts";
+import { loadEntry, type LoadEntry, type StdinCode, videoInputs } from "./loaded-repository.ts";
 import { thumbnailModule, thumbnailScene } from "./thumbnail.ts";
 
 const HINT = "write `export default () => m.Circle()`: a function that gives one object, and m.VGroup(a, b) for more";
@@ -31,17 +31,16 @@ function defaultExport(text: string): { line: number; col: number } {
   return { line: before.length, col: (before.at(-1)?.length ?? 0) + 1 };
 }
 
-/** The scene of the object that `code` gives, one frame, from the bundle `bundled` of its `drawingEntry` in
+/** The scene of the object that `code` gives, one frame. `load` imports its `drawingEntry` in
  * the repository `declared`. A Left has the errors. Call it in an open `videoRun`. */
 export async function drawingScene(
   capabilities: Capabilities<RunStorageCapability>,
-  bundled: Pick<RepositoryBundle, "entry">,
   declared: DeclaredRepository,
   code: StdinCode,
   host: Host,
-  load: LoadFile,
+  load: LoadEntry,
 ): Promise<Either<Diagnostic[], SceneFile>> {
-  const loaded = await loadEntry(capabilities, bundled, host, load);
+  const loaded = await loadEntry(capabilities, host, load);
   if (loaded._tag === "Left") return loaded;
   const inputs = videoInputs(declared, loaded.right, host);
   if (inputs._tag === "Left") return inputs;

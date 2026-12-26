@@ -5,14 +5,16 @@ import type { Rendered, ToRender } from "../../src/render/protocol.ts";
 import { videoRun } from "@beff/aula";
 import { pageEngine } from "aula-engine/test";
 
+/** The refreshes that paint number `count` takes: less than one. */
+const quick = (_count: number): number => 0.5;
+
 test("a worker that needs more than one refresh for each picture gets every second refresh, and each refresh again when it is fast", async () => {
   await using _run = await videoRun(await pageEngine());
   let refresh = 0;
   const asked: number[] = [];
   /** The paints that are not done, with the time when each one ends, in refreshes. */
   const paints: { ends: number; done: () => void }[] = [];
-  /** The refreshes that a paint takes, one after the other. */
-  let takes: (count: number) => number = () => 0.5;
+  let takes = quick;
   const client = renderClient((message) => {
     if (message.kind !== "show") throw new Error("only pictures");
     asked.push(message.seconds);
@@ -41,7 +43,7 @@ test("a worker that needs more than one refresh for each picture gets every seco
   takes = (count) => (count % 2 === 0 ? 1.3 : 0.8);
   await play(120);
   expect(new Set(await play(60))).toEqual(new Set([2]));
-  takes = () => 0.5;
+  takes = quick;
   await play(120);
   expect(new Set(await play(60))).toEqual(new Set([1]));
 });

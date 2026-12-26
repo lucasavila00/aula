@@ -211,7 +211,7 @@ test(
         4:33 error[TS2561]: Object literal may only specify known properties, but 'radios' does not exist in type 'ShapeStyle & { radius?: number | null | undefined; }'. Did you mean to write 'radius'?
 
       <stdin>.ts
-        4:31 error[bundle-error]: Unexpected token
+        4:31 error[module-error]: Unexpected token
 
       <stdin>.ts
         4:1 error[drawing-invalid]: the function does not give an object of m

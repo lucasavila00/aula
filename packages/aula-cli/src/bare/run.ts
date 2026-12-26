@@ -25,7 +25,6 @@ import {
   texClientOf,
 } from "aula-engine";
 import type { ClockCapability, HttpCapability, Log, LogCapability } from "aula-engine/capability";
-import type { BundleCapability } from "aula-project";
 import type { FsCapability, SiteCapability } from "aula-project/program";
 import type { NarratorCapability, Narrators } from "aula-voice";
 
@@ -63,6 +62,9 @@ declare const WebAssembly: { compile(bytes: Uint8Array): Promise<object> };
 /** The scheme of the modules of `@beff/aula` and `@beff/aula-method` for the videos. */
 const PROVIDED = "aula-provided:";
 
+/** The start of the URL of a module of the repository, before its path. */
+const TREE = "tree:///";
+
 /** The types of the packages that aula provides to the videos (scripts/build-bare.ts). */
 const TYPES = fileURLToPath(new URL("types/node_modules", import.meta.url));
 
@@ -85,7 +87,6 @@ type HostCapability =
   | LogCapability
   | NarratorCapability
   | NativeVoiceCapability
-  | BundleCapability
   | RepositoryModulesCapability
   | RunStorageCapability
   | SiteCapability
@@ -136,8 +137,8 @@ function bagOf(host: Host, provided: Provided, log: Log, runStorage: RunStorage)
       return made;
     },
   };
+  /** The text of the module of a package that aula provides. */
   const source = (url: string): string => {
-    if (!url.startsWith(PROVIDED)) return fs.readFileSync(fileURLToPath(url), "utf8");
     const name = url.slice(PROVIDED.length);
     return providedModule(name, Object.keys(provided[name] ?? fault(`aula provides no ${name}`, "report it")));
   };
@@ -166,15 +167,14 @@ function bagOf(host: Host, provided: Provided, log: Log, runStorage: RunStorage)
     stdin: host.stdin,
     stopping: host.stopping,
     tex: () => texClientOf(capabilities, require("aula-engine/mathjax").texClient()),
-    bundle: host.bundle,
     repositoryModules: {
-      folder: temp,
-      provided: Object.fromEntries(Object.keys(provided).map((name) => [name, `${PROVIDED}${name}`])),
-      load: (url) => host.importModule(url, source),
+      open: (input) => host.modules.open({ ...input, provided: Object.keys(provided) }),
+      load: (file) => host.importModule(`${TREE}${file}`, source),
+      original: host.modules.original,
+      graph: host.modules.graph,
     },
     typeCheck: {
       start: (input) => host.types.start({ ...input, types: TYPES, provided: Object.keys(provided) }),
-      bundled: (bundle) => host.types.bundled(bundle),
     },
     clock: {
       now: () => performance.now(),

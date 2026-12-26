@@ -578,13 +578,33 @@ impl Recording {
         if self.bytes + self.outlines.bytes() > RECORDING_BYTES {
             self.stop(Breach {
                 message: format!(
-                    "the recording of this chapter is over 1 GiB at this move: it has {} outlines",
-                    grouped(self.outlines.len())
+                    "the recording of this chapter is over 1 GiB at this move: {}",
+                    self.stored()
                 ),
                 hint: "use fewer objects or fewer points in this move, or make the move shorter; an animation of `m` stores no outline for each step",
                 code: "limit-recording",
             });
         }
+    }
+
+    /// What the recording keeps, for the error of its limit: the shapes that code changes in the play that runs, and
+    /// their outlines. Outside such a play, the outlines of the chapter.
+    fn stored(&self) -> String {
+        let changed = self.spans.iter().filter_map(|s| s.thinning.as_ref()).map(|(_, t)| t.keys());
+        let (shapes, outlines) = changed
+            .filter(|&keys| keys > 1)
+            .fold((0, 0), |(shapes, outlines), keys| (shapes + 1, outlines + keys));
+        let of = |count: usize, what: &str| {
+            format!("{} {what}{}", grouped(count), if count == 1 { "" } else { "s" })
+        };
+        if shapes == 0 {
+            return format!("the chapter has {}", of(self.outlines.len(), "outline"));
+        }
+        format!(
+            "code changes {}, and the move keeps {}",
+            of(shapes, "shape"),
+            of(outlines, "outline")
+        )
     }
 
     /// Records frame `f` of a stage whose structure did not change from only the `written`
@@ -1234,13 +1254,44 @@ mod tests {
         let breach = r.breach.take().unwrap();
         assert_eq!(
             breach.message,
-            "the recording of this chapter is over 1 GiB at this move: it has 1 outlines"
+            "the recording of this chapter is over 1 GiB at this move: the chapter has 1 outline"
         );
         assert_eq!(breach.code, "limit-recording");
         let spans = r.spans.len();
         line.shift([1.0, 1.0]);
         r.frame(std::slice::from_ref(&line));
         assert_eq!((r.spans.len(), r.breach.is_none(), r.frames()), (spans, true, 2));
+    }
+
+    /// The error of a play names the shapes that code changes in it, and how many of their outlines the recording keeps.
+    #[test]
+    fn a_play_that_goes_over_the_limit_names_the_shapes_that_code_changes() {
+        let mut r = Recording::default();
+        let points: Vec<aula_mobject::P> = (0..1000).map(|i| [i as f64 * 0.01, 0.0]).collect();
+        let line = aula_mobject::shapes::polyline(&points);
+        let still = aula_mobject::shapes::circle(1.0);
+        let stage = [still, line.clone()];
+        r.frame(&stage);
+        r.steps(400, None);
+        // The recording is near its limit: a hundred more outlines of 999 curves go over it.
+        r.bytes = RECORDING_BYTES - 5_000_000;
+        for _ in 0..400 {
+            line.rotate(0.1);
+            r.record(&stage, None);
+        }
+        let breach = r.breach.take().unwrap();
+        let start = "the recording of this chapter is over 1 GiB at this move: code changes 1 shape, and the move keeps ";
+        let outlines =
+            breach.message.strip_prefix(start).and_then(|rest| rest.strip_suffix(" outlines"));
+        assert!(
+            outlines.is_some_and(|n| n.parse::<u32>().is_ok_and(|n| n > 50)),
+            "{}",
+            breach.message
+        );
+        assert_eq!(
+            breach.hint,
+            "use fewer objects or fewer points in this move, or make the move shorter; an animation of `m` stores no outline for each step"
+        );
     }
 
     /// Layers that show for the whole chapter are in a few nodes of the index, not in each block

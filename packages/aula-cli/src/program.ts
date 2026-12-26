@@ -19,7 +19,6 @@ import {
   type TexCapability,
 } from "aula-engine";
 import type { ClockCapability, HttpCapability, LogCapability } from "aula-engine/capability";
-import type { BundleCapability } from "aula-project";
 import type { FsCapability, SiteCapability } from "aula-project/program";
 import { targetChapters } from "aula-video";
 import type { NarratorCapability } from "aula-voice";
@@ -59,7 +58,6 @@ type CommandCapability =
   | LogCapability
   | NarratorCapability
   | NativeVoiceCapability
-  | BundleCapability
   | RepositoryModulesCapability
   | RunStorageCapability
   | SiteCapability
@@ -206,7 +204,7 @@ export async function runCommand(
   if (command === "mix") {
     const { mix } = await import("./mix.ts");
     const place = (at: number): string => resolve(cwd, argumentAt(args, at));
-    await mix(capabilities, repositoryOf(cwd, args), place(0), place(1));
+    await mix(capabilities, cwd, repositoryOf(cwd, args), place(0), place(1));
     return 0;
   }
   if (command === "draw") {

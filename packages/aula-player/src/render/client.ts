@@ -48,7 +48,7 @@ const PAINTS = 32;
 /** The refreshes of the screen for each picture: the number in which 3 of 4 of the last paints ended. So a few late
  * paints do not halve the rate, and a computer that is too slow for each refresh gets a lower rate that is regular. */
 function pace() {
-  const paints = new Array<number>(PAINTS).fill(1);
+  const paints = Array.from({ length: PAINTS }, () => 1);
   let every = 1;
   return {
     every: () => every,

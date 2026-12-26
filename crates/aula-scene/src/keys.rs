@@ -149,6 +149,11 @@ impl Thinning {
         self.keys
     }
 
+    /// The number of its keys.
+    pub(crate) fn keys(&self) -> usize {
+        self.keys.len()
+    }
+
     /// The bytes of its keys and its buffers.
     pub(crate) fn bytes(&self) -> usize {
         size_of::<ShapeKey>() * self.keys.len()

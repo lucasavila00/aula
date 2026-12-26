@@ -15,8 +15,7 @@
     "@beff/diy": "^0.0.39",
     "aula-engine": "workspace:*",
     "aula-voice": "workspace:*",
-    "aula-music": "workspace:*",
-    "@jridgewell/trace-mapping": "^0.3.31"
+    "aula-music": "workspace:*"
   },
   "devDependencies": {}
 }

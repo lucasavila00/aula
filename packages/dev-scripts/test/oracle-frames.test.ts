@@ -33,7 +33,7 @@ import { expect, test } from "vitest";
 
 import type { FsCapability } from "aula-project/program";
 import { texts } from "../../aula-video/src/chapters.ts";
-import { loadFixtures } from "../../aula-project/test/bundled-repository.ts";
+import { loadFixtures } from "../../aula-project/test/loaded-fixture.ts";
 import { pageEngine } from "aula-engine/test";
 
 /** The root bag of a test. */

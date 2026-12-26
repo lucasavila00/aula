@@ -24,16 +24,23 @@ import {
 } from "@beff/aula";
 import { host } from "../src/program.ts";
 
-import { loadBuiltVideos, loadProject, localProject, bundledRepositoryHost } from "../src/loaded-repository.ts";
+import { loadBuiltVideos, loadProject, localProject } from "../src/loaded-repository.ts";
 import { pageEngine } from "aula-engine/test";
 
 /** The root bag of a test. */
 const tested = await pageEngine();
 
+const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
+
+const files = Capabilities.create<AssetsCapability | FsCapability | RunStorageCapability | TexCapability>({
+  ...tested,
+  fs: { ...fs, existsSync, statSync, readFileSync, realpathSync },
+});
+
 /** The engine as a capability. */
 const engineCapabilities = await pageEngine();
 
-/** The repository of the bundle. */
+/** The repository of the entry. */
 const declared: DeclaredRepository = {
   entry: "./main.ts",
   theme: "./theme.ts",
@@ -48,49 +55,38 @@ const declared: DeclaredRepository = {
   entryName: "main.ts",
 };
 
-/** The exports of a bundle of a repository whose entry module exports `value`. */
+/** The exports of the entry of a repository whose entry module exports `value`. */
 const rooted = (value: unknown) => ({ default: value, __aulaTheme: {} });
 
 describe("loadBuiltVideos", () => {
-  test("loads the entry file of a built RepositoryBundle without invoking any bundler", async () => {
+  test("gives the site and the videos of the entry", async () => {
     await using _run = await videoRun(await pageEngine());
-    const bundle = { entry: "course-abc.js" };
-    const seen: string[] = [];
-    const loaded = await loadBuiltVideos(
-      engineCapabilities,
-      bundle,
-      declared,
-      bundledRepositoryHost(() => []),
-      (file) => {
-        seen.push(file);
-        return Promise.resolve({
-          url: "blob:test",
-          exports: rooted(
-            AulaLibrary({
-              id: "course",
-              title: "Course",
-              description: "All of it.",
-              playlists: [
-                AulaPlaylist({
-                  id: "basics",
-                  title: "Basics",
-                  videos: [
-                    AulaVideo({
-                      thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
-                      id: "intro",
-                      music: false,
-                      title: say`Intro`,
-                      chapters: [],
-                    }),
-                  ],
-                }),
-              ],
-            }),
-          ),
-        });
-      },
+    const loaded = await loadBuiltVideos(engineCapabilities, declared, host(files, ROOT, []), () =>
+      Promise.resolve(
+        rooted(
+          AulaLibrary({
+            id: "course",
+            title: "Course",
+            description: "All of it.",
+            playlists: [
+              AulaPlaylist({
+                id: "basics",
+                title: "Basics",
+                videos: [
+                  AulaVideo({
+                    thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
+                    id: "intro",
+                    music: false,
+                    title: say`Intro`,
+                    chapters: [],
+                  }),
+                ],
+              }),
+            ],
+          }),
+        ),
+      ),
     );
-    expect(seen).toEqual(["course-abc.js"]);
     expect(loaded._tag).toBe("Right");
     if (loaded._tag !== "Right") return;
     expect(loaded.right).toMatchObject({ root: "library", title: "Course", description: "All of it." });
@@ -143,12 +139,7 @@ describe("localProject", () => {
         { repositoryTheme: {}, language: "en", warningsAreErrors: false },
       ),
     );
-    const root = fileURLToPath(new URL("../../..", import.meta.url));
-    const files = Capabilities.create<AssetsCapability | FsCapability | RunStorageCapability | TexCapability>({
-      ...tested,
-      fs: { ...fs, existsSync, statSync, readFileSync, realpathSync },
-    });
-    const project = localProject(files, video, host(files, root, []));
+    const project = localProject(files, video, host(files, ROOT, []));
     const expected = ["halfEditedSymbol is not defined", "halfEditedSymbol is not defined"];
     const text = project.text();
     if (text._tag === "Right") throw new Error("the read did not fail");
@@ -170,11 +161,7 @@ describe("loadProject", () => {
       }),
       { repositoryTheme: {}, language: "en", warningsAreErrors: false },
     );
-    const loaded = await loadProject(
-      tested,
-      video,
-      bundledRepositoryHost(() => []),
-    );
+    const loaded = await loadProject(tested, video, host(files, ROOT, []));
     if (loaded._tag !== "Right") throw new Error("the video loads");
     const text = loaded.right.text();
     if (text._tag !== "Left") throw new Error("its chapter does not read");
