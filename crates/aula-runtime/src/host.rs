@@ -84,10 +84,9 @@ pub fn object<'s>(scope: &mut v8::PinScope<'s, '_>) -> v8::Local<'s, v8::Object>
     let at_once = state.jobs.at_once(state.free_memory());
     let at_once = v8::Integer::new_from_unsigned(scope, at_once);
     set(scope, voice, "atOnce", at_once.into());
-    method(scope, voice, "loadG2p", voice::load_g2p);
-    method(scope, voice, "readG2p", voice::read_g2p);
     set(scope, host, "voice", voice.into());
     if State::of(scope).isolates.is_some() {
+        method(scope, voice, "script", voice::script);
         method(scope, voice, "speak", voice::speak);
         method(scope, voice, "measure", voice::measure);
         method(scope, voice, "predict", voice::predict);

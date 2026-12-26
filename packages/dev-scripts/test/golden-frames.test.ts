@@ -23,7 +23,6 @@ import { fileURLToPath } from "node:url";
 
 import { renderChapter, videoRun } from "@beff/aula";
 import {
-  narrationScript,
   type AssetsCapability,
   type HighlightCapability,
   type RunStorageCapability,
@@ -31,6 +30,7 @@ import {
   type SentenceSpeech,
   type TexCapability,
   type SceneFile,
+  videoText,
 } from "aula-engine";
 import { cueSpeech, narratedChapter } from "aula-voice";
 import { texts } from "aula-video";
@@ -41,7 +41,7 @@ import { expect, test } from "vitest";
 
 import { drawFrame } from "./draw-frames.ts";
 import { type Bitmap, decodePng, diff, encodePng } from "../../aula-cli/test/png.ts";
-import { pageEngine } from "aula-engine/test";
+import { narrationScript, pageEngine } from "aula-engine/test";
 
 /** The root bag of a test. */
 const tested = await pageEngine();
@@ -105,7 +105,7 @@ async function sceneOf(example: string, chapter: number): Promise<SceneFile> {
   const loaded = await loadFixture(capabilities, path.join(ROOT, "fixtures"), example);
   const project = loaded.project;
   const disk = loaded.host;
-  const cues = narrationScript(tested, project, texts(project, disk))[chapter] ?? [];
+  const cues = (await narrationScript(project.language, videoText(project, texts(project, disk), disk)))[chapter] ?? [];
   const speeches = await Promise.all(cues.map((cue) => cueSpeech(tested, cue, speak)));
   const { narration } = narratedChapter(tested, cues, speeches);
   const drawn = renderChapter(project, chapter, { host: disk, narration });

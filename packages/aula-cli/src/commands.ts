@@ -23,7 +23,6 @@ import {
   definedAt,
   type CheckLines,
   Problems,
-  narrationScript,
   type DrawnTimeline,
   type Sheet,
   type Narration,
@@ -45,9 +44,10 @@ import {
   getEngineMemoized,
   type SceneFile,
   wrongArgument,
+  videoText,
 } from "aula-engine";
 import { playlistChecks } from "aula-music";
-import { type NarratedChapter, projectNarrator, type NarratorCapability } from "aula-voice";
+import { type NarratedChapter, projectNarrator, projectScript, type NarratorCapability } from "aula-voice";
 import {
   type ChapterWork,
   checkTimed,
@@ -593,6 +593,7 @@ export async function preview(
   const {
     checked,
     cues,
+    unclear,
     timed: clocked,
   } = await checkTimed(
     capabilities,
@@ -616,11 +617,7 @@ export async function preview(
   }
   const n = clocked.narrations;
   const scope = only == null ? undefined : Uint32Array.from(only);
-  const notes = engine.engine.wordNotes(
-    cues,
-    scope,
-    clocked.unclear.map((chapter) => chapter.map((cue) => [...cue])),
-  );
+  const notes = engine.engine.wordNotes(cues, scope, unclear);
   const jobPlan = planned(capabilities, () => engine.engine.previewJobs(names, [...given], checked.texts));
   const jobs = jobPlan.jobs.map((job) => ({
     ...job,
@@ -799,7 +796,7 @@ export async function exportVideo(
   await ffmpeg(capabilities, ["-version"]);
 
   return withWork(capabilities, async (temporary) => {
-    const cues = narrationScript(capabilities, project, texts(project, files));
+    const cues = await projectScript(capabilities, project.language, videoText(project, texts(project, files), files));
     const narrator = await projectNarrator(capabilities, project, files);
     const narrated = await narrate(capabilities, narrator, cues);
     const scenes = engine.engine.exportScenes(temporary, [...names]);

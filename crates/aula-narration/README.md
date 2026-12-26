@@ -8,8 +8,11 @@ the speech that the model gives.
 | Module | What it has |
 | --- | --- |
 | `lexicon` | The words that the G2P reads badly: those of aula, and those of a project |
-| `text` | The phonemes of a text, and the words that the G2P guesses |
+| `text` | The phonemes of a text |
+| `say` | The written and the spoken text of a `say` |
+| `script` | The narration script of a video from its written text, and the problems of the text |
 | `speech` | The speech and the predicted time of one sentence ([ADR 59](../../docs/adr/59-speech-is-one-sentence.md)) |
+| `unclear` | The words of a cue whose reading is not clear |
 | `cue` | The sentences of a cue one after the other, with their pauses |
 | `stored` | The name and the bytes of a stored speech, and the files of the asset cache |
 | `sentences` | The longest sentence for each voice |
@@ -21,6 +24,6 @@ WebAssembly interface, it opens no file, and it runs no voice model. The caller 
 - The voice model is a function that gets the tokens of a sentence (`speech::speak`, `speech::predict`).
 - The caller reads and writes the files. `stored` says where they are.
 
-`src/bin/narration-types.rs` gives the types of the answers to TypeScript.
+`src/bin/narration-types.rs` gives the types of the calls and of their answers to TypeScript.
 
 <!-- cargo-rdme end -->

@@ -178,9 +178,9 @@ test("check says why a download failed", { tags: ["program"], timeout: 10_000 },
   await using made = await online();
   const { server } = made;
   const failed = async (): Promise<string> => {
-    const { code, stderr } = await made.run(["check"], made.cold, {});
+    const { code, stdout } = await made.run(["check"], made.cold, {});
     expect(code).toBe(1);
-    return stderr;
+    return stdout;
   };
   server.mode = "wrong";
   expect(await failed()).toMatch(/error\[voice-download\]: .*the download has the wrong SHA-256/);

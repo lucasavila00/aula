@@ -18,7 +18,6 @@
 use aula_contract::{NarrationLanguage, SpokenSentence};
 use aula_diagnostic::Diagnostic;
 use aula_script::pace::{SentenceSound, speech_by_level};
-use aula_voice_g2p::neural::Doubt;
 use aula_voice_tts::tokens::{self, MAX_CALL_PHONEMES};
 use aula_voice_tts::{G2p, HOP, Phone, align_words};
 use serde::{Deserialize, Serialize};
@@ -73,18 +72,7 @@ pub enum SentenceTime {
         words: Vec<u32>,
         /// The number of words that the narrator speaks: a number is its words.
         spoken: u32,
-        /// The words that the G2P guesses.
-        guesses: Vec<Guess>,
     },
-}
-
-/// A word that the G2P guesses.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-pub struct Guess {
-    /// The word.
-    pub word: String,
-    /// True for a word that the G2P knows, but is not sure of.
-    pub unsure: bool,
 }
 
 /// What a model gives for one call: the samples of the speech, cut to its sound with its margins and equalized, where that
@@ -114,22 +102,13 @@ struct Read {
     phonemes: String,
     ids: Vec<u32>,
     known: Vec<char>,
-    guesses: Vec<Guess>,
 }
 
 /// The number of `phonemes`, the phonemes of a sentence, when they are more than one call of the
 /// model takes ([`MAX_CALL_PHONEMES`]).
-fn over_limit(phonemes: &str) -> Option<usize> {
+pub(crate) fn over_limit(phonemes: &str) -> Option<usize> {
     let count = phonemes.chars().count();
     (count > MAX_CALL_PHONEMES).then_some(count)
-}
-
-/// The number of phonemes of the sentence `words` when it is too long for one call of the model.
-pub fn too_many_phonemes(
-    reader: &mut Reader<'_>,
-    words: &[String],
-) -> Result<Option<usize>, Diagnostic> {
-    Ok(over_limit(&tokens::keep_vocab(&reader.phonemes(&words.join(" "))?)))
 }
 
 /// What the model reads of `sentence`, or `NoPhonemes` or `NoSpoken`. A sentence that is too long for one call of the model
@@ -139,8 +118,7 @@ fn read(
     sentence: &SpokenSentence,
 ) -> Result<Result<Read, SentenceTime>, Diagnostic> {
     let text = sentence.words.join(" ");
-    let reading = reader.read(&text)?;
-    let phonemes = tokens::keep_vocab(&reading.phonemes);
+    let phonemes = tokens::keep_vocab(&reader.phonemes(&text)?);
     if let Some(count) = over_limit(&phonemes) {
         let written = crate::lexicon::written_words(&text);
         let written = aula_stage::words(&written);
@@ -153,13 +131,8 @@ fn read(
     if !known.iter().any(|&c| tokens::is_sound(c)) {
         return Ok(Err(SentenceTime::NoSpoken));
     }
-    let guess = |guess: aula_voice_g2p::neural::Guess| Guess {
-        word: guess.word,
-        unsure: guess.doubt == Doubt::Unsure,
-    };
-    let guesses = reading.guesses.into_iter().map(guess).collect();
     let ids = [&[tokens::PAD], &ids[..], &[tokens::PAD]].concat();
-    Ok(Ok(Read { phonemes, ids, known, guesses }))
+    Ok(Ok(Read { phonemes, ids, known }))
 }
 
 /// The samples of each sound of one call: phoneme i is token i + 1 of the call, after the first pad. The voice
@@ -277,7 +250,6 @@ pub fn predict(
         samples: clock.samples as u32,
         words: starts(clock.words),
         spoken: tokens::spoken_words(&read.phonemes) as u32,
-        guesses: read.guesses,
     })
 }
 
@@ -375,7 +347,7 @@ mod tests {
         // The predicted sound is six tokens: its two edges are equal.
         let samples = lead + 6 * 2 * hop + trail;
         let words = vec![lead, lead + (3 * 2 - EDGE_FRAMES as u32) * hop];
-        assert_eq!(time, SentenceTime::Spoken { samples, words, spoken: 2, guesses: vec![] });
+        assert_eq!(time, SentenceTime::Spoken { samples, words, spoken: 2 });
     }
 
     #[test]

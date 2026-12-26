@@ -16,15 +16,8 @@ import { type EngineHost, engineHost } from "./host.ts";
 import { CORE } from "./core-files.ts";
 import { diagnosticErrors, EngineStop } from "./engine-errors.ts";
 import { AulaError, fault, parseJson } from "./errors.ts";
-import {
-  type AssetsCapability,
-  browserFiles,
-  browserG2p,
-  type EngineFiles,
-  type EngineG2p,
-  type NativeG2p,
-} from "./files.ts";
-import type { NarrationCatalog, NarrationLanguage } from "./generated/site.ts";
+import { type AssetsCapability, browserFiles, type EngineFiles } from "./files.ts";
+import type { NarrationCatalog } from "./generated/site.ts";
 import type { Diagnostic } from "./generated/interfaces/aula-engine-types.js";
 import { once, type RunStorageCapability } from "./run-storage.ts";
 
@@ -95,8 +88,7 @@ export interface EngineClient {
 }
 
 /** The capabilities that load the engine: its own files, and, in the bag of the program, `engineFiles`
- * for its `files` import and `nativeG2p` for its `g2p` import. A browser has none of the two: these imports only return
- * errors. */
+ * for its `files` import. In a browser this import only returns errors. */
 type EngineCapabilities = Capabilities<AssetsCapability | RunStorageCapability>;
 
 /** Whether the bag has the files of the engine: only that of the program has. */
@@ -107,23 +99,15 @@ function hasEngineFiles(capabilities: EngineCapabilities): capabilities is Engin
   return "engineFiles" in capabilities;
 }
 
-/** Whether the bag has a G2P in native code: only that of the program has. */
-// diy-ignore-next-line -- checks the optional nativeG2p capability outside the declared union
-function hasNativeG2p(capabilities: EngineCapabilities): capabilities is EngineCapabilities & {
-  readonly nativeG2p: NativeG2p;
-} {
-  return "nativeG2p" in capabilities;
-}
-
 /** The compiled core modules of the engine, by the `href` of each file (`getEngineModulesMemoized`). A
  * `WebAssembly.Module` can be posted to a thread: a worker gets them from its parent, and does not
  * compile them again. */
 export type EngineModules = Readonly<Record<string, unknown>>;
 
 /** A new instance of the engine from its compiled core modules (`getEngineModulesMemoized`) and its
- * `files` and `g2p` imports. It keeps no state outside the client.
+ * `files` import. It keeps no state outside the client.
  */
-export async function engineClient(modules: EngineModules, files: EngineFiles, g2p: EngineG2p): Promise<EngineClient> {
+export async function engineClient(modules: EngineModules, files: EngineFiles): Promise<EngineClient> {
   const coreModule = (name: string): CoreModule => {
     const module = modules[CORE[name]?.href ?? name];
     if (!(module instanceof WebAssembly.Module)) fault(`the engine has no compiled core module ${name}`);
@@ -140,7 +124,6 @@ export async function engineClient(modules: EngineModules, files: EngineFiles, g
         async (path) => coreModule(path),
         {
           "aula:engine/files": files,
-          "aula:engine/g2p": g2p,
           "aula:engine/host": host.imports,
           "aula:engine/types": {},
         },
@@ -199,8 +182,7 @@ export function getEngineMemoized(capabilities: EngineCapabilities): Promise<Eng
   return once(capabilities, "engine", async () => {
     const modules = await getEngineModulesMemoized(capabilities);
     const files = hasEngineFiles(capabilities) ? capabilities.engineFiles : browserFiles;
-    const g2p = hasNativeG2p(capabilities) ? capabilities.nativeG2p : browserG2p;
-    const client = await engineClient(modules, files, g2p);
+    const client = await engineClient(modules, files);
     capabilities.runStorage.set("engine:loaded", client);
     return client;
   });
@@ -217,38 +199,4 @@ export function getEngine(capabilities: Capabilities<RunStorageCapability>): Eng
     );
   }
   return client;
-}
-
-/** The error of a model file that could not be had. */
-const downloadError = (message: string): AulaError =>
-  new AulaError({
-    severity: "error",
-    code: "voice-download",
-    message,
-    hint: "check the network, and try again",
-    stack: [],
-    related: [],
-  });
-
-/** The engine with what it reads the text of `language` with: the neural G2P of the
- * language, which the engine runs, or the program in native code (`nativeG2p`). The model file of the G2P is on the asset host, and loads one time, on the first call for the language. The engine's G2P functions of
- * the language fail without it. Call this where text of the language is first read (the load of a
- * repository, a narrator). */
-export function textEngine(capabilities: EngineCapabilities, language: NarrationLanguage): Promise<EngineClient> {
-  return once(capabilities, `text-engine:${language}`, async () => {
-    const client = await getEngineMemoized(capabilities);
-    // The model is the first file of the row; its license files come after it.
-    const [model] = client.catalog.textModels.find((one) => one.language === language)?.files ?? [];
-    if (model == null) fault(`the catalog has no text model of ${language}`);
-    if (hasNativeG2p(capabilities)) {
-      const symbols = await capabilities.nativeG2p.load(language, model);
-      if (symbols._tag === "Left") throw downloadError(symbols.left);
-      client.engine.hostG2p(language, [...symbols.right]);
-      return client;
-    }
-    const bytes = await capabilities.assets.hosted(model);
-    if (bytes._tag === "Left") throw downloadError(bytes.left);
-    client.engine.loadG2p(language, bytes.right);
-    return client;
-  });
 }

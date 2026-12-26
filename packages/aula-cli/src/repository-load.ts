@@ -44,7 +44,6 @@ import {
   type Diagnostic,
   type Either,
   fault,
-  textEngine,
   getEngineMemoized,
   Lazy,
   Problems,
@@ -219,8 +218,8 @@ async function builtHost(
   return repositoryHost(capabilities, repository, folder, { frames, treeRoot, glue: [fileURLToPath(import.meta.url)] });
 }
 
-/** The videos of `copy`, in another isolate than the one that opened the repository, with their host and with the text
- * data of their language. The first isolate reported each error of this load. */
+/** The videos of `copy`, in another isolate than the one that opened the repository, with their host. The first isolate
+ * reported each error of this load. */
 export async function loadCopy(
   capabilities: Capabilities<AssetsCapability | FsCapability | RepositoryModulesCapability | RunStorageCapability>,
   copy: RepositoryCopy,
@@ -230,7 +229,6 @@ export async function loadCopy(
   const load = loadWritten(copy.bundle.folder, capabilities.repositoryModules.load);
   const loaded = await loadBuiltVideos(capabilities, copy.bundle, copy.declared, host, load, copy.rules);
   if (loaded._tag === "Left") throw new Problems(loaded.left);
-  await textEngine(capabilities, copy.declared.language);
   return { videos: loaded.right.videos, host };
 }
 
@@ -383,8 +381,6 @@ export async function withRepository<T>(
       await prepared.close();
       return loaded;
     }
-    // The script of a video comes from the text of its chapters, which needs the text data of its language.
-    await textEngine(capabilities, declared.language);
     const ids = planned(capabilities, () =>
       engine.engine.runVideos(
         {

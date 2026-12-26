@@ -150,9 +150,9 @@ describe("localProject", () => {
     });
     const project = localProject(files, video, host(files, root, []));
     const expected = ["halfEditedSymbol is not defined", "halfEditedSymbol is not defined"];
-    const script = project.script();
-    if (script._tag === "Right") throw new Error("the script did not fail");
-    expect(script.left.map((d) => d.message)).toEqual(expected);
+    const text = project.text();
+    if (text._tag === "Right") throw new Error("the read did not fail");
+    expect(text.left.map((d) => d.message)).toEqual(expected);
   });
 });
 
@@ -176,8 +176,8 @@ describe("loadProject", () => {
       bundledRepositoryHost(() => []),
     );
     if (loaded._tag !== "Right") throw new Error("the video loads");
-    const script = loaded.right.script();
-    if (script._tag !== "Left") throw new Error("its chapter does not read");
-    expect(script.left.map((d) => d.message)).toEqual(["the chapter module has no AulaChapter as its default export"]);
+    const text = loaded.right.text();
+    if (text._tag !== "Left") throw new Error("its chapter does not read");
+    expect(text.left.map((d) => d.message)).toEqual(["the chapter module has no AulaChapter as its default export"]);
   });
 });

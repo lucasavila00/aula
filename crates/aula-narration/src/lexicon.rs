@@ -5,8 +5,7 @@
 //! language, so no digit gets to a G2P or a voice. This lexicon then keeps only pronunciations:
 //! for English, a word of `WORDS` (any case) or of `CASED` (this case only) gets the
 //! inline form `[word](/phonemes/)`. The match is the whole word. A plural of a word that ends in
-//! a capital letter (`IDEs`) gets the phonemes of the word and `s`. The CLI and the
-//! browser read the same lexicon ([`Reader`]).
+//! a capital letter (`IDEs`) gets the phonemes of the word and `s`.
 //!
 //! A text that the lexicon changes has one space between its words. Each text has round brackets in place
 //! of square ones (the inline form would take them).
@@ -15,9 +14,12 @@
 //! the same phonemizer (`timesOfWords`), so the lexicon gives it the same phonemes there.
 
 use aula_contract::NarrationLanguage;
-use aula_diagnostic::Diagnostic;
+use aula_diagnostic::{Diagnostic, Location};
 use aula_voice_g2p::spoken::{self, Language, OPENING, Said, Sure, is_end_mark, marks};
+use serde::Deserialize;
+use ts_rs::TS;
 
+use crate::say::{SayPart, SpokenPart};
 use crate::text::Reader;
 
 /// The symbols of the phonemes of a language: those that its neural G2P writes. Each is of the token
@@ -424,7 +426,7 @@ pub(crate) fn plain(words: &[String], front_end: FrontEnd) -> Vec<String> {
 }
 
 /// The middle of a token: the token with no marks around it and no possessive `'s`.
-pub fn middle(t: &str, front_end: FrontEnd) -> &str {
+pub(crate) fn middle(t: &str, front_end: FrontEnd) -> &str {
     let core = marks(t).1;
     if !front_end.has_possessive() {
         return core;
@@ -436,7 +438,7 @@ pub fn middle(t: &str, front_end: FrontEnd) -> &str {
 /// The words of the reading of token `t`, when it is a word with two readings and this lexicon gives it one (issue
 /// #495): the maths functions `sin` and `cos` ("sine", "koz"), or the English word "sin" and "cosine". `aula check`
 /// gives a note for each one, as for a number or a sign that the spoken step guesses.
-pub fn ambiguous(t: &str) -> Option<&'static str> {
+pub(crate) fn ambiguous(t: &str) -> Option<&'static str> {
     match middle(t, FrontEnd::British).to_ascii_lowercase().as_str() {
         "sin" => Some("sine"),
         "cos" => Some("koz"),
@@ -446,7 +448,7 @@ pub fn ambiguous(t: &str) -> Option<&'static str> {
 
 /// The words of a cue, each with how sure the spoken step of `front_end` is of it. A word of the tables of this file
 /// is read.
-pub fn read(words: &[&str], front_end: FrontEnd) -> Vec<Said> {
+pub(crate) fn read(words: &[&str], front_end: FrontEnd) -> Vec<Said> {
     let mut read = spoken::read(words, front_end.language());
     for (word, said) in words.iter().zip(&mut read) {
         if front_end == FrontEnd::British && entry(middle(word, front_end)).is_some() {
@@ -456,17 +458,8 @@ pub fn read(words: &[&str], front_end: FrontEnd) -> Vec<Said> {
     read
 }
 
-/// A part of a `say`: plain text, or a word with a reading (`pronounce`).
-#[derive(Clone, Debug)]
-pub struct SayPart {
-    /// The text as the author wrote it.
-    pub text: String,
-    /// The words of its reading.
-    pub say: Option<String>,
-}
-
 /// An entry of the project lexicon.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Deserialize, TS)]
 pub struct LexiconEntry {
     /// The written word.
     pub word: String,
@@ -476,7 +469,7 @@ pub struct LexiconEntry {
 
 /// The project lexicon (`theme.narration.lexicon`, issue #483): each written word of the
 /// project and its reading. The narrator speaks a word of it as a `pronounce` word: the
-/// chapter splits each `say` at its words (`Project::split`), so the written word keeps its
+/// script splits each `say` at its words (`Project::split`), so the written word keeps its
 /// word time. It comes before the tables of this file, which do not read a word in the
 /// inline form.
 ///
@@ -485,13 +478,11 @@ pub struct LexiconEntry {
 /// starts with a lowercase letter also matches the word with a capital first letter (the start
 /// of a sentence).
 #[derive(Clone, Debug, Default)]
-pub struct Project {
+pub(crate) struct Project {
     /// Each key and its reading.
     words: Vec<(String, Reading)>,
     /// True when a word can have a possessive `'s` ([`FrontEnd::has_possessive`]).
     possessive: bool,
-    /// True when [`say_parts`] keeps the written words and makes no reading.
-    written: bool,
 }
 
 /// The reading of a word of the project lexicon.
@@ -518,24 +509,10 @@ fn capital(word: &str) -> String {
 }
 
 impl Project {
-    /// The lexicon of a chapter that is only drawn.
-    pub fn written() -> Self {
-        Self { written: true, ..Self::default() }
-    }
-
-    /// True for a chapter that is only drawn ([`Project::written`]).
-    pub fn is_written(&self) -> bool {
-        self.written
-    }
-
     /// The lexicon of `words` (a key and its reading), for text of `front_end`. A later key replaces
     /// an earlier one, as in a JavaScript object.
     fn new(words: Vec<(String, Reading)>, front_end: FrontEnd) -> Project {
-        Project {
-            words: words.into_iter().rev().collect(),
-            possessive: front_end.has_possessive(),
-            written: false,
-        }
+        Project { words: words.into_iter().rev().collect(), possessive: front_end.has_possessive() }
     }
 
     /// The reading of `word`: its key, or the key in lower case of a word with a capital first
@@ -603,17 +580,6 @@ impl Project {
         }
         out
     }
-
-    /// `text` with each word of the lexicon in the inline form `[word](/phonemes/)`.
-    pub fn apply(&self, text: &str) -> String {
-        self.split(text)
-            .into_iter()
-            .map(|(t, reading)| match reading {
-                Some(Reading { phonemes, .. }) => format!("[{t}](/{phonemes}/)"),
-                None => t,
-            })
-            .collect()
-    }
 }
 
 /// The front end of a narration language: the G2P that reads its words. Each export that reads
@@ -664,67 +630,59 @@ fn reading(say: &str, reader: &mut Reader<'_>) -> Result<Reading, Diagnostic> {
     Ok(Reading { said: say.trim().to_string(), phonemes: phonemes.trim().to_string() })
 }
 
-/// The engine parts of the parts of a `say` (a `say` item, the title or a heading). The words of a
+/// The spoken parts of one part of a `say` (a `say` item, the title or a heading). The words of a
 /// reading become phonemes here (`reading`). So the spoken text has one inline form for
 /// the written word, and the word times keep the written word as one word. Plain text is split at
 /// the words of the project lexicon: each is a `pronounce` word. A reading that the front end cannot
-/// read is the error. With a `written` lexicon, each part is its written text.
-pub fn say_parts(
-    parts: Vec<SayPart>,
+/// read is the error.
+pub(crate) fn spoken_parts(
+    part: &SayPart,
     lexicon: &Project,
     reader: &mut Reader<'_>,
-) -> Result<Vec<aula_stage::SayPart>, Diagnostic> {
-    if lexicon.written {
-        return Ok(parts.into_iter().map(|part| aula_stage::SayPart::Text(part.text)).collect());
+) -> Result<Vec<SpokenPart>, Diagnostic> {
+    let pronounce =
+        |written, Reading { said, phonemes }| SpokenPart::Pronounce { written, phonemes, said };
+    if let Some(say) = &part.say {
+        return Ok(vec![pronounce(part.text.clone(), reading(say, reader)?)]);
     }
-    let pronounce = |written, Reading { said, phonemes }| aula_stage::SayPart::Pronounce {
-        written,
-        phonemes,
-        said,
-    };
-    let mut out = Vec::new();
-    for SayPart { text, say } in parts {
-        match say {
-            Some(say) => out.push(pronounce(text, reading(&say, reader)?)),
-            None => {
-                out.extend(lexicon.split(&text).into_iter().map(|(text, reading)| match reading {
-                    Some(reading) => pronounce(text, reading),
-                    None => aula_stage::SayPart::Text(text),
-                }))
-            }
-        }
-    }
-    Ok(out)
+    let parts = lexicon.split(&part.text).into_iter().map(|(text, reading)| match reading {
+        Some(reading) => pronounce(text, reading),
+        None => SpokenPart::Text(text),
+    });
+    Ok(parts.collect())
 }
 
-/// The project lexicon of `entries` and the problems of its entries, each a code, a message and
-/// a hint, with the readings of `reader`. An entry with a problem is left out of the lexicon.
-pub fn project(
-    entries: Vec<LexiconEntry>,
+/// The project lexicon of `entries` with the readings of `reader`, and the problems of its entries, at `place`. An entry
+/// with a problem is left out of the lexicon.
+pub(crate) fn project(
+    entries: &[LexiconEntry],
+    place: &Location,
     reader: &mut Reader<'_>,
-) -> (Project, Vec<(String, String, String)>) {
+) -> (Project, Vec<Diagnostic>) {
     let mut words = Vec::new();
     let mut problems = Vec::new();
     for LexiconEntry { word, say } in entries {
-        if !is_project_key(&word) {
-            problems.push((
-                "lexicon-key".into(),
-                format!("lexicon: the key {word:?} is not one word"),
-                "write one word with no space, no square bracket and no mark at its start or end: the match finds the marks around the word and a possessive `'s`".into(),
+        let error = |code: &str, message: String| {
+            Diagnostic::error(format!("lexicon: {message}")).code(code).at(place.clone())
+        };
+        if !is_project_key(word) {
+            problems.push(error("lexicon-key", format!("the key {word:?} is not one word")).hint(
+                "write one word with no space, no square bracket and no mark at its start or end: the match finds the marks around the word and a possessive `'s`",
             ));
             continue;
         }
-        match reading(&say, reader) {
-            Ok(reading) if reading.phonemes.is_empty() => problems.push((
-                "lexicon-empty-reading".into(),
-                format!("lexicon: the reading of {word:?} has no spoken words"),
-                "give the words that the narrator must say: { say: \"…\" }".into(),
-            )),
-            Ok(reading) => words.push((word, reading)),
-            Err(e) => problems.push((
-                e.code.unwrap_or_else(|| "lexicon-reading".to_string()),
-                format!("lexicon: the reading of {word:?}: {}", e.message),
-                String::new(),
+        match reading(say, reader) {
+            Ok(reading) if reading.phonemes.is_empty() => problems.push(
+                error(
+                    "lexicon-empty-reading",
+                    format!("the reading of {word:?} has no spoken words"),
+                )
+                .hint("give the words that the narrator must say: { say: \"…\" }"),
+            ),
+            Ok(reading) => words.push((word.clone(), reading)),
+            Err(e) => problems.push(error(
+                e.code.as_deref().unwrap_or("lexicon-reading"),
+                format!("the reading of {word:?}: {}", e.message),
             )),
         }
     }
@@ -801,6 +759,15 @@ mod project_tests {
         Project::new(words, FrontEnd::British)
     }
 
+    /// `text` with each word of `lexicon` in the inline form `[word](/phonemes/)`.
+    fn apply(lexicon: &Project, text: &str) -> String {
+        let part = |(t, reading): (String, Option<Reading>)| match reading {
+            Some(Reading { phonemes, .. }) => format!("[{t}](/{phonemes}/)"),
+            None => t,
+        };
+        lexicon.split(text).into_iter().map(part).collect()
+    }
+
     fn project() -> Project {
         lexicon(&[
             ("aula", "ˈaʊlə"),
@@ -813,47 +780,47 @@ mod project_tests {
     #[test]
     fn a_word_of_the_project_becomes_the_inline_form() {
         let p = project();
-        assert_eq!(p.apply("I like aula."), "I like [aula](/ˈaʊlə/).");
-        assert_eq!(p.apply("the Mobject class"), "the [Mobject](/ˈɛm ˈɒbʤɪkt/) class");
-        assert_eq!(p.apply("in GB, then"), "in [GB](/ɡɹˈeɪt bɹˈɪtən/), then");
-        assert_eq!(p.apply("Node.js."), "[Node.js](/nˈəʊd ʤˈeɪɛs/).");
+        assert_eq!(apply(&p, "I like aula."), "I like [aula](/ˈaʊlə/).");
+        assert_eq!(apply(&p, "the Mobject class"), "the [Mobject](/ˈɛm ˈɒbʤɪkt/) class");
+        assert_eq!(apply(&p, "in GB, then"), "in [GB](/ɡɹˈeɪt bɹˈɪtən/), then");
+        assert_eq!(apply(&p, "Node.js."), "[Node.js](/nˈəʊd ʤˈeɪɛs/).");
         // The spaces of the text stay as they are.
-        assert_eq!(p.apply("a\n  aula  b "), "a\n  [aula](/ˈaʊlə/)  b ");
-        assert_eq!(p.apply(""), "");
+        assert_eq!(apply(&p, "a\n  aula  b "), "a\n  [aula](/ˈaʊlə/)  b ");
+        assert_eq!(apply(&p, ""), "");
         // A `pronounce` word stays as it is, also with spaces in its phonemes.
-        assert_eq!(p.apply("[aula](/æ b/) aula"), "[aula](/æ b/) [aula](/ˈaʊlə/)");
+        assert_eq!(apply(&p, "[aula](/æ b/) aula"), "[aula](/æ b/) [aula](/ˈaʊlə/)");
     }
 
     #[test]
     fn the_match_has_marks_around_the_word_and_a_possessive() {
         let p = project();
-        assert_eq!(p.apply("(aula)"), "([aula](/ˈaʊlə/))");
-        assert_eq!(p.apply("“aula”,"), "“[aula](/ˈaʊlə/)”,");
-        assert_eq!(p.apply("aula's engine"), "[aula's](/ˈaʊləz/) engine");
-        assert_eq!(p.apply("aula’s"), "[aula’s](/ˈaʊləz/)");
-        assert_eq!(p.apply("Mobject's"), "[Mobject's](/ˈɛm ˈɒbʤɪkts/)");
+        assert_eq!(apply(&p, "(aula)"), "([aula](/ˈaʊlə/))");
+        assert_eq!(apply(&p, "“aula”,"), "“[aula](/ˈaʊlə/)”,");
+        assert_eq!(apply(&p, "aula's engine"), "[aula's](/ˈaʊləz/) engine");
+        assert_eq!(apply(&p, "aula’s"), "[aula’s](/ˈaʊləz/)");
+        assert_eq!(apply(&p, "Mobject's"), "[Mobject's](/ˈɛm ˈɒbʤɪkts/)");
         // Only the whole word.
         for text in ["aulas", "x(aula", "aula-based", "a/aula", "aula'll", "Mobjects"] {
-            assert_eq!(p.apply(text), text);
+            assert_eq!(apply(&p, text), text);
         }
     }
 
     #[test]
     fn the_case_is_the_same_or_a_capital_first_letter_of_a_lowercase_key() {
         let p = project();
-        assert_eq!(p.apply("Aula is"), "[Aula](/ˈaʊlə/) is");
+        assert_eq!(apply(&p, "Aula is"), "[Aula](/ˈaʊlə/) is");
         for text in ["AULA", "aUla", "mobject", "MOBJECT", "gb", "Gb"] {
-            assert_eq!(p.apply(text), text);
+            assert_eq!(apply(&p, text), text);
         }
         // A key with the capital letter comes before the lowercase key.
         let both = lexicon(&[("aula", "a"), ("Aula", "b")]);
-        assert_eq!(both.apply("aula Aula"), "[aula](/a/) [Aula](/b/)");
+        assert_eq!(apply(&both, "aula Aula"), "[aula](/a/) [Aula](/b/)");
     }
 
     #[test]
     fn a_later_key_replaces_an_earlier_one() {
         let p = lexicon(&[("aula", "a"), ("aula", "b")]);
-        assert_eq!(p.apply("aula"), "[aula](/b/)");
+        assert_eq!(apply(&p, "aula"), "[aula](/b/)");
     }
 
     #[test]
@@ -877,7 +844,7 @@ mod project_tests {
     fn a_word_has_a_possessive_only_in_english() {
         let words = vec![("Felix".to_string(), reading("fee-lix", "fˈilɪks"))];
         let portuguese = Project::new(words.clone(), FrontEnd::Portuguese);
-        assert_eq!(portuguese.apply("Felix's Felix"), "Felix's [Felix](/fˈilɪks/)");
+        assert_eq!(apply(&portuguese, "Felix's Felix"), "Felix's [Felix](/fˈilɪks/)");
         assert_eq!(
             Project::new(words, FrontEnd::British).split("Felix's"),
             vec![("Felix's".to_string(), Some(reading("fee-lix's", "fˈilɪksɪz")))]
@@ -888,7 +855,7 @@ mod project_tests {
     fn a_word_before_each_end_mark_is_the_word() {
         let p = project();
         for end in [".", "?", "!", "…", "?!", "!\"", "!)", "]…"] {
-            assert_eq!(p.apply(&format!("aula{end}")), format!("[aula](/ˈaʊlə/){end}"));
+            assert_eq!(apply(&p, &format!("aula{end}")), format!("[aula](/ˈaʊlə/){end}"));
         }
     }
 

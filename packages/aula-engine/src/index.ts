@@ -24,7 +24,6 @@ export type { Listing, Playlist, Video } from "./site.ts";
 export type {
   Animation,
   Chapter,
-  ProjectLexicon,
   Mobject,
   Tracker,
   ArrowFact,
@@ -55,7 +54,6 @@ export type {
   Glyph,
   GraphLayout,
   JointType,
-  LexiconEntry,
   LoadedFont,
   Narration,
   HighlightedCode,
@@ -129,9 +127,8 @@ export { Lazy } from "./lazy.ts";
 export type { LazyScope } from "./lazy.ts";
 export { once, memoryStorage } from "./run-storage.ts";
 export type { RunStorage, RunStorageCapability } from "./run-storage.ts";
-export { getCatalogMemoized, getLexiconMemoized, getWrittenLexiconMemoized } from "./run-engine.ts";
-export type { LexiconOf } from "./run-engine.ts";
-export { getEngine, getEngineMemoized, engineClient, getEngineModulesMemoized, textEngine } from "./load.ts";
+export { getCatalogMemoized } from "./run-engine.ts";
+export { getEngine, getEngineMemoized, engineClient, getEngineModulesMemoized } from "./load.ts";
 export type { CoreModule, EngineClient } from "./load.ts";
 export type {
   Assets,
@@ -142,12 +139,10 @@ export type {
   Highlight,
   HighlightCapability,
   SourceCode,
-  NativeG2p,
-  NativeG2pCapability,
 } from "./files.ts";
 export type { BedPick } from "./generated/interfaces/aula-engine-music.js";
-export type { CueSpeech, Sentence, SentenceSpeech, TokenBatch } from "./generated/interfaces/aula-engine-tts.js";
-export type { CueTime, MeasuredCue } from "./generated/narration.ts";
+export type { CueSpeech, Sentence, SentenceSpeech } from "./generated/interfaces/aula-engine-tts.js";
+export type { CueTime, MeasuredCue, Script, VideoText } from "./generated/narration.ts";
 export type { DownloadFailure, ViewName } from "./generated/interfaces/aula-engine-site.js";
 export type {
   BedDucks,
@@ -234,16 +229,14 @@ export type { TexCapability, TexClient } from "./tex.ts";
 export {
   chapterNarration,
   estimateNarration,
-  narrationScript,
   paragraphFrames,
-  phonemize,
+  scriptCues,
   scriptMarkdown,
   timeline,
-  unclearWords,
-  unclearWordsFrom,
   videoMarkdown,
   videoPace,
+  videoText,
 } from "./text.ts";
-export type { NarrationScript } from "./text.ts";
+export type { NarratedVideo, NarrationScript } from "./text.ts";
 export { importUserModule, runUserCode } from "./user-code.ts";
 export { catalogLanguage, catalogVoice } from "./voices.ts";

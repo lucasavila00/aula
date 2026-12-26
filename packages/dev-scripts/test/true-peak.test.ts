@@ -14,12 +14,12 @@ import { Capabilities } from "@beff/diy";
 import { renderChapter, videoRun } from "@beff/aula";
 import {
   Lazy,
-  narrationScript,
   getEngine,
   type TexCapability,
   type AssetsCapability,
   type HighlightCapability,
   type RunStorageCapability,
+  videoText,
 } from "aula-engine";
 import { expect, test } from "vitest";
 
@@ -32,7 +32,7 @@ import { exportAudio } from "../../aula-video/src/export.ts";
 import { loadFixture } from "../../aula-project/test/bundled-repository.ts";
 import { loudness, truePeak } from "./loudness.ts";
 import { programSpeech } from "./program-voice.ts";
-import { pageEngine } from "aula-engine/test";
+import { narrationScript, pageEngine } from "aula-engine/test";
 
 /** The root bag of a test. */
 const tested = await pageEngine();
@@ -61,7 +61,7 @@ test(
     const loaded = await loadFixture(capabilities, path.join(ROOT, "fixtures/language-pt-br"), "language-pt-br");
     const project = loaded.project;
     const hosted = loaded.host;
-    const script = narrationScript(tested, project, texts(project, hosted));
+    const script = await narrationScript(LANGUAGE, videoText(project, texts(project, hosted), hosted));
     const speak = await programSpeech(tested, LANGUAGE, script.flat());
     const chapters = [];
     for (const [index, cues] of script.entries()) {

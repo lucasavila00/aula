@@ -751,18 +751,17 @@ impl Chapter {
     /// once, before the chapter body. The engine draws no card: in the render pass, the runner
     /// draws it after this header, with [`Chapter::heading_cue`] and [`Chapter::set_chrome`].
     pub fn header(&mut self, place: &Place, header: Header) {
-        let heading = [SayPart::Text(header.heading.to_string())];
-        self.header_parts(place, &heading, header.metaphor, Some(header.camera));
+        let heading = vec![SayPart::plain(header.heading)];
+        self.header_parts(place, heading, header.metaphor, Some(header.camera));
     }
 
-    /// [`Chapter::header`] with a heading that is a `say`: its parts, with the rules of a
-    /// `say` item ([`crate::say_texts`]). The cards show the written text, and the narrator
-    /// speaks the spoken text. `camera` is the name of the camera mode: none, or a name that is not
+    /// [`Chapter::header`] with a heading that is a `say`: its parts. The cards show the written
+    /// text, and the narrator reads the parts. `camera` is the name of the camera mode: none, or a name that is not
     /// a mode, is a problem, and the chapter has no camera.
     pub fn header_parts(
         &mut self,
         place: &Place,
-        heading: &[SayPart],
+        heading: Vec<SayPart>,
         metaphor: &str,
         camera: Option<&str>,
     ) {
@@ -786,11 +785,8 @@ impl Chapter {
             ),
             Some((_, Some(mode))) => self.camera = mode,
         }
-        let texts = crate::text::say_texts(heading);
-        for (code, message, hint) in texts.problems {
-            self.problem(code, message, &place, hint);
-        }
-        if texts.text.trim().is_empty() {
+        let text = crate::text::written(&heading);
+        if text.trim().is_empty() {
             self.problem(
                 "empty-heading",
                 "AulaChapter: empty heading".into(),
@@ -799,9 +795,8 @@ impl Chapter {
             );
         }
         self.written.place = Some(place);
-        self.written.heading = texts.text;
-        self.written.heading_spoken = texts.spoken;
-        self.written.heading_plain = texts.plain;
+        self.written.heading = text;
+        self.written.heading_parts = heading;
         self.written.metaphor = metaphor.to_string();
     }
 
@@ -872,20 +867,15 @@ impl Chapter {
     /// The next words of the narration, on one line. The move after it starts on its
     /// first word.
     pub fn say(&mut self, place: &Place, text: &str) -> Result<(), Diagnostic> {
-        self.say_parts(place, &[SayPart::Text(text.to_string())])
+        self.say_parts(place, vec![SayPart::plain(text)])
     }
 
-    /// A `say` with `pronounce` words: the written text is each part as written, and the
-    /// spoken text has each `pronounce` word in the inline form `[word](/phonemes/)`.
-    /// A written word that is not one word, or a reading with no words, is a problem.
-    pub fn say_parts(&mut self, place: &Place, parts: &[SayPart]) -> Result<(), Diagnostic> {
+    /// A `say` with `pronounce` words: the written text is each part as written. The narrator reads the parts.
+    pub fn say_parts(&mut self, place: &Place, parts: Vec<SayPart>) -> Result<(), Diagnostic> {
         self.end_move()?;
         let place = self.here(place);
-        let texts = crate::text::say_texts(parts);
-        for (code, message, hint) in texts.problems {
-            self.problem(code, message, &place, hint);
-        }
-        let text = texts.text.as_str();
+        let written = crate::text::written(&parts);
+        let text = written.as_str();
         if text.trim().is_empty() {
             self.problem(
                 "empty-say",
@@ -913,12 +903,7 @@ impl Chapter {
         // it: in the written text it is a mistake, also when it starts in the say before.
         let before = p.text();
         let inline = !has_inline_form(&before) && has_inline_form(&format!("{before} {text}"));
-        p.says.push(Say {
-            place: place.clone(),
-            text: text.to_string(),
-            spoken: texts.spoken,
-            plain: texts.plain,
-        });
+        p.says.push(Say { place: place.clone(), text: text.to_string(), parts });
         if inline {
             self.problem(
                 "say-inline-form",

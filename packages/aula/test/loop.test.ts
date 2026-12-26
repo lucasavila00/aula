@@ -28,7 +28,6 @@ import {
   getEngine,
   getSamplerMemoized,
   type Host,
-  narrationScript,
   readScene,
   type SceneInfo,
   stackFrames,
@@ -133,7 +132,7 @@ async function framesOf(project: Awaited<ReturnType<typeof projectOf>>, host?: H
   const engine = await pageEngine();
   const read = readChapter(project, 1, {});
   if (read.value == null) throw new Error("the chapter did not read");
-  const narration = estimateNarration(engine, narrationScript(engine, project, [read.value])[1] ?? [], "en");
+  const narration = estimateNarration(engine, project, [read.value], 1);
   const run = renderChapter(project, 1, { narration, ...(host == null ? {} : { host }) });
   if (run.value == null) throw new Error(run.diagnostics.map((d) => d.message).join("\n"));
   const { scene, timeline } = run.value;

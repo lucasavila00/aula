@@ -6,7 +6,6 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use crate::speech::{RATE, SentenceTime, SpokenSpeech};
-use crate::text::{UnclearKind, UnclearWord};
 
 /// The predicted clock of a cue, near the clock of its speech.
 #[derive(Clone, Debug, PartialEq, Serialize, TS)]
@@ -19,8 +18,6 @@ pub struct CueTime {
     pub sentences: Vec<u32>,
     /// The number of words that the narrator speaks: a number is its words.
     pub spoken: u32,
-    /// The words that the G2P guesses, for the notes of `aula check`.
-    pub guesses: Vec<UnclearWord>,
 }
 
 /// The speech of a cue with no samples, measured in its audio.
@@ -71,25 +68,20 @@ pub fn measured(sentences: Vec<SpokenSpeech>, pause: f64) -> MeasuredCue {
     }
 }
 
-/// The predicted time of a cue from the time of each of its sentences, with `pause` seconds between them. `None`: a sentence
-/// has nothing to say.
+/// The predicted time of a cue from the time of each of its sentences, with `pause` seconds between them. `None`: a
+/// sentence has nothing to say.
 #[must_use]
-pub fn time(sentences: Vec<SentenceTime>, pause: f64) -> Option<CueTime> {
-    if sentences.is_empty() {
+pub fn time(times: Vec<SentenceTime>, pause: f64) -> Option<CueTime> {
+    if times.is_empty() {
         return None;
     }
-    let (mut clocks, mut all, mut guesses) = (vec![], 0, vec![]);
-    for sentence in sentences {
-        let SentenceTime::Spoken { samples, words, spoken, guesses: own } = sentence else {
+    let (mut clocks, mut all) = (vec![], 0);
+    for time in times {
+        let SentenceTime::Spoken { samples, words, spoken } = time else {
             return None;
         };
         clocks.push(clock(samples as usize, &words));
         all += spoken;
-        guesses.extend(own.into_iter().map(|guess| UnclearWord {
-            word: guess.word,
-            kind: if guess.unsure { UnclearKind::Unsure } else { UnclearKind::Unknown },
-            reading: None,
-        }));
     }
     let clock = pace::pace_cue(&clocks, pause, RATE);
     Some(CueTime {
@@ -97,6 +89,5 @@ pub fn time(sentences: Vec<SentenceTime>, pause: f64) -> Option<CueTime> {
         words: places(clock.words),
         sentences: places(clock.sentences),
         spoken: all,
-        guesses,
     })
 }

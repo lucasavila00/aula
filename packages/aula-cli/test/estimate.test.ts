@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 
 import { AulaChapter, AulaThumbnail, AulaVideo, m, paragraph, readChapter, say, show, videoRun } from "@beff/aula";
-import { estimateNarration, narrationScript } from "aula-engine";
+import { estimateNarration } from "aula-engine";
 import type { ThemePart } from "@beff/aula";
 import { lazy, resolvedVideo } from "@beff/aula/test";
 import { pageEngine } from "aula-engine/test";
@@ -55,9 +55,7 @@ test("the estimated narration pauses after each cue as the narration does", asyn
   // The estimate is from the text only.
   const { value: text } = readChapter(project, 1, {});
   if (text == null) throw new Error("the chapter did not read");
-  const chapters = narrationScript(tested, { titleParts: [{ text: "Banks" }], theme: m.theme, language: "en" }, [
-    text,
-  ]).map((cues) => estimateNarration(tested, cues, "en").cues);
+  const chapters = [0, 1].map((index) => estimateNarration(tested, project, [text], index).cues);
   expect(chapters.map((cues) => cues.map((c) => `${String(c.startFrame)}-${String(c.endFrame)} ${c.text}`)))
     .toMatchInlineSnapshot(`
       [
@@ -104,8 +102,7 @@ test("the estimate of a paragraph cue speaks at the rate of its language", async
     ["pt-BR", 118],
     ["es", 114],
   ] as const) {
-    const chapters = narrationScript(tested, { titleParts: [{ text: "Banks" }], theme: m.theme, language }, [text]);
-    const estimate = estimateNarration(tested, chapters[1] ?? [], language);
+    const estimate = estimateNarration(tested, { ...project, language }, [text], 1);
     const paragraphCue = estimate.cues[1];
     if (paragraphCue == null) throw new Error(`no paragraph cue in ${language}`);
     expect(paragraphCue.text).toBe("A bank owns loans.");

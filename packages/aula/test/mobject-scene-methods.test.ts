@@ -4,7 +4,7 @@
 import { expect, test } from "vitest";
 
 import { AulaThumbnail, AulaVideo, m, renderChapter, say, videoRun } from "../src/index.ts";
-import { estimateNarration, narrationScript, readScene, type SceneFile } from "aula-engine";
+import { estimateNarration, readScene, type SceneFile } from "aula-engine";
 import { KIND, LAYER, SLOT } from "./scene.ts";
 import { resolvedVideo } from "./test-inputs.ts";
 import { pageEngine } from "aula-engine/test";
@@ -38,7 +38,7 @@ async function runMove(move: (s: m.Scene) => void): Promise<SceneFile> {
       chapters: [],
     }),
   );
-  const narration = estimateNarration(tested, narrationScript(tested, project, [])[0] ?? [], "en");
+  const narration = estimateNarration(tested, project, [], 0);
   const render = renderChapter(project, 0, { narration });
   if (!render.ok || render.value == null) throw new Error(render.diagnostics.map((d) => d.message).join("\n"));
   return render.value.scene;

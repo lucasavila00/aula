@@ -21,16 +21,17 @@ import {
   chapterNarration,
   FPS,
   type Narration,
-  narrationScript,
   type SceneLayer,
   readScene,
   type ScriptCue,
   type TimedMove,
   type SceneFile,
+  stackHost,
+  videoText,
 } from "aula-engine";
 import { KIND, LAYER, SLOT } from "./scene.ts";
 import { resolvedVideo, lazy } from "./test-inputs.ts";
-import { pageEngine } from "aula-engine/test";
+import { narrationScript, pageEngine } from "aula-engine/test";
 
 /** The root bag of the tests. */
 const tested = await pageEngine();
@@ -78,7 +79,9 @@ async function draw(timeline: () => TimelineItem[]) {
   );
   const read = readChapter(project, 1, {});
   if (read.value == null) throw new Error("the chapter did not read");
-  const narration = narrate(narrationScript(tested, project, [read.value])[1] ?? []);
+  const narration = narrate(
+    (await narrationScript("en", videoText(project, [read.value], stackHost(tested))))[1] ?? [],
+  );
   return { project, narration, run: renderChapter(project, 1, { narration }), moves };
 }
 

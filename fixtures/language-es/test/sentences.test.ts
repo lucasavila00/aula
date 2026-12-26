@@ -3,11 +3,11 @@
 // the cue. The script of this example has both.
 import { expect, test } from "vitest";
 import { resolveChapters, readChapter, resolveVideo, videoRun } from "@beff/aula";
-import { narrationScript } from "aula-engine";
+import { stackHost, videoText } from "aula-engine";
 
 import video from "../index.ts";
 import theme from "../theme.ts";
-import { pageEngine } from "aula-engine/test";
+import { narrationScript, pageEngine } from "aula-engine/test";
 
 /** The root bag of the tests. */
 const tested = await pageEngine();
@@ -27,7 +27,8 @@ test("¿ and ¡ stay with the first word of their sentence", async () => {
     return value;
   });
   const opened: string[] = [];
-  for (const cue of narrationScript(tested, project, texts).flat()) {
+  const script = await narrationScript("es", videoText(project, texts, stackHost(tested)));
+  for (const cue of script.flat()) {
     for (const [index, word] of cue.words.entries()) {
       if (!/[¿¡]/u.test(word)) continue;
       // The mark is the first character of its word, and that word starts a sentence of the cue.

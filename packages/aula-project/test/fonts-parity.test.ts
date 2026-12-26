@@ -21,11 +21,11 @@ import { fileURLToPath } from "node:url";
 import { Capabilities } from "@beff/diy";
 import { checkChapter, checkFonts, m, type ResolvedVideo, renderChapter, withProjectFonts, videoRun } from "@beff/aula";
 import {
+  chapterNames,
   estimateNarration,
   fileAsset,
   type Host,
   type Narration,
-  narrationScript,
   type TexCapability,
   type AssetsCapability,
   type HighlightCapability,
@@ -149,8 +149,8 @@ test(
     // card and the plain texts too.
     const { headingFont, bodyFont, monoFont } = project.theme.picture;
     expect([headingFont, bodyFont, monoFont]).toEqual(["Noto Serif", "Noto Serif", "Noto Sans Mono"]);
-    const narrations = narrationScript(tested, project, texts(project, disk)).map((cues) =>
-      estimateNarration(tested, cues, project.language),
+    const narrations = chapterNames(project).map((_, index) =>
+      estimateNarration(tested, project, texts(project, disk), index),
     );
     const exported = exportScenes(project, disk, narrations);
     const builtIn = withPicture(project, BUILT_IN);

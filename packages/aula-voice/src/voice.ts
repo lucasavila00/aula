@@ -1,8 +1,8 @@
 // The narrator of a project: the live voice of its language. A file of the voice that cannot be had is
 // `voice-download`.
 
-import type { ResolvedVideo } from "@beff/aula";
-import { definedAt, type Host, error, Problems } from "aula-engine";
+import type { NarrationLanguage, ResolvedVideo } from "@beff/aula";
+import { definedAt, type Host, error, isError, type NarrationScript, Problems, type VideoText } from "aula-engine";
 import type { Capabilities } from "@beff/diy";
 import type { Narrator, NarratorCapability } from "./narrator.ts";
 
@@ -31,4 +31,16 @@ export async function projectNarrator(
     ]);
   }
   return capabilities.narrator.of(project.language);
+}
+
+/** The narration script of the written text `text` of a video in `language`. It throws the errors of the text. */
+export async function projectScript(
+  capabilities: Capabilities<NarratorCapability>,
+  language: NarrationLanguage,
+  text: VideoText,
+): Promise<NarrationScript> {
+  const { cues, lexicon, texts } = await capabilities.narrator.of(language).script(text);
+  const errors = [...lexicon, ...texts.flat()].filter(isError);
+  if (errors.length > 0) throw new Problems(errors);
+  return cues;
 }

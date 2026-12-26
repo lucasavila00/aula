@@ -515,7 +515,6 @@ impl Guest for Component {
     type Animation = AnimationRes;
     type Tracker = mobject::TrackerRes;
     type Chapter = chapter::ChapterRes;
-    type ProjectLexicon = chapter::LexiconRes;
     type CheckRun = check::CheckRunRes;
 
     // shapes, animations and constants: see mobject.rs; text rules: text.rs
@@ -2668,38 +2667,12 @@ impl Guest for Component {
     ) -> String {
         aula_stage::markdown::video(&title, &chapters, notice.as_deref())
     }
-    fn narration_script(
-        language: crate::bindings::aula::engine::types::NarrationLanguage,
-        title: Vec<bindings::exports::aula::engine::engine::SayPart>,
-        lexicon: Vec<bindings::exports::aula::engine::engine::LexiconEntry>,
-        texts: Vec<bindings::aula::engine::types::ChapterText>,
-        paragraph_pause: f64,
-        sentence_pause: f64,
-    ) -> Result<Vec<Vec<bindings::exports::aula::engine::engine::ScriptCue>>, Diagnostic> {
-        let pauses = aula_script::narration::Pauses {
-            paragraphs: paragraph_pause,
-            sentences: sentence_pause,
-        };
-        text::narration_script(
-            title,
-            lexicon,
-            texts,
-            pauses,
-            aula_narration::lexicon::FrontEnd::of(language.into()),
-        )
-    }
     fn chapter_narration(
         cues: Vec<bindings::exports::aula::engine::engine::ScriptCue>,
         spoken: Vec<bindings::exports::aula::engine::engine::SpokenCue>,
         sample_rate: f64,
     ) -> Result<bindings::exports::aula::engine::engine::Narration, Diagnostic> {
         text::chapter_narration(cues, spoken, sample_rate)
-    }
-    fn check(
-        language: bindings::aula::engine::types::NarrationLanguage,
-        t: bindings::aula::engine::types::ChapterText,
-    ) -> Vec<Diagnostic> {
-        text::check(t, aula_narration::lexicon::FrontEnd::of(language.into()))
     }
     fn timeline(
         narration: Option<bindings::exports::aula::engine::engine::Narration>,
@@ -2722,12 +2695,17 @@ impl Guest for Component {
     }
     fn estimate_narration(
         language: crate::bindings::aula::engine::types::NarrationLanguage,
-        cues: Vec<bindings::exports::aula::engine::engine::ScriptCue>,
-    ) -> bindings::exports::aula::engine::engine::Narration {
-        text::estimate_narration(cues, aula_narration::lexicon::FrontEnd::of(language.into()))
-    }
-    fn words(text: String) -> Vec<String> {
-        text::words(&text)
+        title: String,
+        texts: Vec<bindings::aula::engine::types::ChapterText>,
+        paragraph_pause: f64,
+        sentence_pause: f64,
+    ) -> Vec<bindings::exports::aula::engine::engine::Narration> {
+        let pauses = aula_script::narration::Pauses {
+            paragraphs: paragraph_pause,
+            sentences: sentence_pause,
+        };
+        let front_end = aula_narration::lexicon::FrontEnd::of(language.into());
+        text::estimate_narration(&title, texts, pauses, front_end)
     }
     fn render_diagnostics(findings: Vec<Diagnostic>) -> String {
         check::render_diagnostics_text(&findings)
@@ -2837,51 +2815,6 @@ impl Guest for Component {
     }
     fn timeline_json(v: bindings::exports::aula::engine::engine::CheckedVideo) -> String {
         check::timeline_json(v)
-    }
-    fn phonemize(
-        text: String,
-        lexicon: Vec<bindings::exports::aula::engine::engine::LexiconEntry>,
-    ) -> Result<String, Diagnostic> {
-        text::phonemize(&text, lexicon)
-    }
-    fn load_g2p(
-        language: crate::bindings::aula::engine::types::NarrationLanguage,
-        model: Vec<u8>,
-    ) -> Result<(), Diagnostic> {
-        text::load_g2p(aula_narration::lexicon::FrontEnd::of(language.into()), &model)
-    }
-    fn host_g2p(
-        language: crate::bindings::aula::engine::types::NarrationLanguage,
-        symbols: Vec<String>,
-    ) -> Result<(), Diagnostic> {
-        text::host_g2p(language, &symbols)
-    }
-    fn check_title(
-        language: crate::bindings::aula::engine::types::NarrationLanguage,
-        at: bindings::aula::engine::types::Location,
-        parts: Vec<bindings::exports::aula::engine::engine::SayPart>,
-        lexicon: Vec<bindings::exports::aula::engine::engine::LexiconEntry>,
-    ) -> Vec<Diagnostic> {
-        text::check_title(
-            crate::convert::place(&at),
-            parts,
-            lexicon,
-            aula_narration::lexicon::FrontEnd::of(language.into()),
-        )
-    }
-    fn unclear_words(
-        language: crate::bindings::aula::engine::types::NarrationLanguage,
-        words: Vec<String>,
-    ) -> Result<Vec<bindings::exports::aula::engine::engine::UnclearWord>, Diagnostic> {
-        text::unclear_words(&words, aula_narration::lexicon::FrontEnd::of(language.into()))
-    }
-    fn unclear_words_from(
-        language: crate::bindings::aula::engine::types::NarrationLanguage,
-        words: Vec<String>,
-        guesses: Vec<bindings::exports::aula::engine::engine::UnclearWord>,
-    ) -> Vec<bindings::exports::aula::engine::engine::UnclearWord> {
-        let front_end = aula_narration::lexicon::FrontEnd::of(language.into());
-        text::unclear_words_from(&words, &guesses, front_end)
     }
     fn update_notice(
         command: bindings::exports::aula::engine::engine::CommandName,

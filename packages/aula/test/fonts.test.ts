@@ -6,7 +6,7 @@ import path from "node:path";
 
 import { describe, expect, test } from "vitest";
 
-import { estimateNarration, fileAsset, type Host, narrationScript, stackFrames } from "aula-engine";
+import { estimateNarration, fileAsset, type Host, stackFrames } from "aula-engine";
 import {
   checkChapter,
   checkFonts,
@@ -159,7 +159,7 @@ async function scene(t: ThemePart): Promise<Uint8Array> {
   const p = await project(() => m.Text("Hamburg"), SERIF, t);
   const read = readChapter(p, 1, { host });
   if (read.value == null) throw new Error("the chapter did not read");
-  const narration = estimateNarration(tested, narrationScript(tested, p, [read.value])[1] ?? [], "en");
+  const narration = estimateNarration(tested, p, [read.value], 1);
   const run = renderChapter(p, 1, { host, narration });
   if (run.value == null) throw new Error(run.diagnostics.map((d) => d.message).join("\n"));
   return run.value.scene.bytes;
