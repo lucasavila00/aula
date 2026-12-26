@@ -2,7 +2,19 @@
 // `example-kit/request-video`. The `storyboard` of index.ts gives the meaning of each one, and asset-examples.ts draws
 // all of them in one picture. Nothing here is added to a scene: a move does it.
 import { m } from "@beff/aula";
-import { code, GREY, INK, INSIDE, panel, SOUND, type Panel, voice, WORDS, words } from "example-kit/request-video";
+import {
+  code,
+  goInto,
+  GREY,
+  INK,
+  INSIDE,
+  panel,
+  SOUND,
+  type Panel,
+  voice,
+  WORDS,
+  words,
+} from "example-kit/request-video";
 
 import folderBackSvg from "./pictures/folder-back.svg";
 import folderFrontSvg from "./pictures/folder-front.svg";
@@ -10,16 +22,22 @@ import gearSvg from "./pictures/gear.svg";
 import rulerSvg from "./pictures/ruler.svg";
 import sceneSheetSvg from "./pictures/scene-sheet.svg";
 import sheetSvg from "./pictures/sheet.svg";
+import soundSheetSvg from "./pictures/sound-sheet.svg";
 import tagSvg from "./pictures/tag.svg";
 
 /** The sentence of the example, and its speech by the English voice of aula, measured: its length in seconds, the start
- * of each word as a share of it, the three sounds of "Moon" with their lengths in frames, and the end of that word. */
+ * of each word as a share of it, and the sounds of "The" and of "Moon" with their lengths in frames of 12.5 ms. The
+ * frames of "The" are the time from the start of the sentence to the start of "Moon". */
 export const EXAMPLE = {
   text: "The Moon goes around the Earth.",
   seconds: 1.69,
   starts: [0, 0.089, 0.274, 0.481, 0.682, 0.8],
-  moon: { signs: ["m", "uː", "n"], frames: [5, 12, 7], end: 0.267 },
+  the: { signs: ["ð", "ə"], frames: [3, 9] },
+  moon: { signs: ["m", "uː", "n"], frames: [5, 12, 7] },
 } as const;
+
+/** The start of each word of the sentence after the example, which has no words on the screen. */
+export const NEXT_STARTS = [0, 0.11, 0.3, 0.52, 0.66, 0.83];
 
 /** Amber: code, and the time that it uses. */
 export const CODE = "#EBB24C";
@@ -51,6 +69,10 @@ export function chapterFile(
   });
   return Object.assign(m.VGroup(sheet, ...says, ...shows), { sheet, says, shows });
 }
+
+/** Words that are too many for one sentence: the dashes of two sentences in one row. */
+export const longWords = (width: number, thickness: number): m.Mobject =>
+  m.VGroup(words(width * 0.485, thickness), words(width * 0.485, thickness)).arrange(m.RIGHT, { buff: width * 0.03 });
 
 /** The lines of a real chapter, in a dark panel. */
 export const codePanel = (codeString: string, fontSize = 28): m.CodeMobject =>
@@ -142,6 +164,23 @@ export function scene(height: number, angle = 0.9): m.Mobject & { sheet: m.Mobje
   return Object.assign(m.VGroup(sheet, screen, time), { sheet, screen, time });
 }
 
+/** Sound that aula made before the page opens: a green file with the bars of the voice. */
+export const soundFile = (height: number): m.Mobject =>
+  m.VGroup(m.Image(soundSheetSvg, { height }), voice(height * 0.52, height * 0.3, true).moveTo([0, -height * 0.08]));
+
+/** The player on a screen, before a scene is there: a play button. */
+export const playButton = (height: number): m.Mobject =>
+  m.VGroup(
+    m
+      .Circle({ radius: height / 2 })
+      .setStroke(GREY, { width: 5 })
+      .setFill(INSIDE, { opacity: 1 }),
+    m
+      .Polygon([-height * 0.14, height * 0.22], [-height * 0.14, -height * 0.22], [height * 0.24, 0])
+      .setStroke({ width: 0 })
+      .setFill(INK, { opacity: 1 }),
+  );
+
 /** The automatic check of aula: it measures, and it does not look at a picture. */
 export const ruler = (width: number): m.Mobject => m.Image(rulerSvg, { width });
 
@@ -170,6 +209,10 @@ export function folder(width: number, ...contents: m.Mobject[]): m.Mobject & { b
 /** A row or a tile of a file comes forward: it grows from its left end, so the left ends stay in one line. */
 export const forward = (part: m.Mobject, scale = 1.15): m.Animation =>
   part.animate.scale(scale, { aboutPoint: [part.left(), part.getCenter()[1]] });
+
+/** `object` goes over the edge of `target` bright, to `inside`, and only then into it. */
+export const enter = (object: m.Mobject, inside: m.Point, target: m.Mobject | m.Point, runTime = 0.9): m.Animation =>
+  m.Succession(object.animate({ runTime: runTime * 0.65 }).moveTo(inside), goInto(object, target, runTime * 0.35));
 
 /** The gears of `machine` turn, one against the other. */
 export const turn = (machine: { gears: m.Mobject[] }, runTime = 1): m.Animation =>

@@ -19,9 +19,9 @@ The chapters, each with its idea and its central object:
 
 The objects (heights in units, largest to smallest). assets.ts draws the first group:
 - The chapter file: a dark sheet with rows of teal words and amber tiles of code, one tile below its words. The tiles are dim while nothing runs them. 5 to 0.9.
-- The code panel: the real lines of the chapter, only in chapter 1.
+- The code panel: the real lines of the chapter, only in chapter 1. A small Moon goes around a small Earth beside it.
 - The reader: a white frame around the row that aula reads.
-- The sounds: one teal tile for each sound of the word "Moon". The tiles have one width before the voice speaks, and the length of the sound after it.
+- The sounds: one teal tile for each sound of the word "Moon". The tiles have one width before the voice speaks, and the length of the sound after it. The tiles of "The" stand before them for the sum: a white line under them adds up their lengths and stops at the start of "Moon".
 - The speech: the green bars of the voice, with a white tick at the start of each word. Widths 10 to 1.6.
 - The time of a move: an amber bar while the picture changes, then a thin grey line while it stays. A dashed green line is the silence of a voice that waits.
 - The engine: a violet machine with two gears and a window. The window is empty, or it has the Moon, or the Sun and the Earth with the Moon on its orbit. Widths 6 to 1.2.
@@ -30,6 +30,8 @@ The objects (heights in units, largest to smallest). assets.ts draws the first g
 - The ruler: the rules that aula checks. It measures, and it does not look. The narration says what it is in chapter 6. Widths 2.5 to 0.9.
 - The contact sheet: six small pictures of the chapter in the order of time. In one state, the wrong half of one Moon is lit. Widths 9 to 1.4.
 - The site: a grey folder, empty or with scenes. Widths 4 to 1.2.
+- The sound file: a green sheet with bars, the sound that aula made before the page opens. Only in chapter 7.
+- The play button: the player on the laptop before it has a scene.
 From example-kit/request-video, with the meaning that they have there: the person, the agent (a robot), the magnifier (an agent checks), the mark (a tick or a cross), the panel, the Sun, the Earth and the Moon, the speaker, the laptop.
 
 Colours: teal is the words of the script and their sounds; amber is code and the time that it uses; green is sound; violet is the engine and what it makes; white is an actor, a mark or a start of a word; red, always with a cross, is a finding; grey is structure. The Sun, the Earth and the Moon have their own colours.
