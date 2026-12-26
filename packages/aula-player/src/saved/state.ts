@@ -81,6 +81,8 @@ export interface VideoState {
   markdown: string;
   /** Each chapter whose scene is loaded, by index. */
   chapters: (LoadedChapter | undefined | null)[];
+  /** The number of the scene of its thumbnail (as `LoadedChapter.scene`), when it and the times of the video are loaded. */
+  thumbnail: number | null | undefined;
   /** The sound around the position that is made, in order. */
   pieces: HeardPiece[];
 }

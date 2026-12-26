@@ -20,7 +20,7 @@ import type { LoadedChapter, PlayedCaption, TimelineChapter, VideoState } from "
 import { fill, type UiStrings } from "./ui-catalog/index.ts";
 import type { PlayerPage } from "./capabilities.ts";
 import type { RenderLike } from "./render/client.ts";
-import type { ShapedCaptions, ToRender } from "./render/protocol.ts";
+import { type ShapedCaptions, THUMBNAIL, type ToRender } from "./render/protocol.ts";
 import type { WaitReason } from "./playback.ts";
 import type { CaptionPlace, Clip, Moment, Player, Transcribed, View } from "./player.ts";
 import { barStep, chapterAt, clock } from "./timeline.ts";
@@ -101,6 +101,9 @@ export function placeState(moment: Pick<Moment, "ready" | "making">, at: number,
   return strings.place.notMadeYet;
 }
 
+/** The name of chapter `index` in the marks of the canvas. */
+const sceneName = (index: number): string => (index === THUMBNAIL ? "thumbnail" : String(index));
+
 /** True when the caption block `b` is the block `old`: the same times, lines and words. */
 const sameBlock = (b: PlayedCaption, old: PlayedCaption | undefined | null): boolean =>
   b.start.sample === old?.start.sample &&
@@ -172,7 +175,7 @@ export class Page implements View {
    * its value. The Narrator row opens the dialog of the voices (#934). The Captions row opens its submenu in the same menu: it shows or hides the captions,
    * and sets their size. */
   readonly settings: HTMLButtonElement;
-  /** The center play button of touch. */
+  /** The play button in the middle of the picture: the large one, then the one of touch. */
   readonly centerPlay: HTMLButtonElement;
   /** What the side column shows (src/pages/side.tsx). */
   readonly side: Store<SideState>;
@@ -285,7 +288,7 @@ export class Page implements View {
    * draws the frame of the clock at once, at the size of the stage. */
   showView(view: PageView): void {
     const hidden = view !== "video";
-    if (this.box.hidden && !hidden) this.shown = -1;
+    if (this.box.hidden && !hidden) this.seconds = -1;
     this.box.hidden = hidden;
     this.main.dataset["view"] = view;
   }
@@ -349,12 +352,6 @@ export class Page implements View {
     else return;
     event.stopImmediatePropagation();
     if (key !== "Tab") event.preventDefault();
-  }
-
-  /** True when the viewer wants playback now. */
-  wantsPlayback(): boolean {
-    const { playback } = this.main.dataset;
-    return playback === "playing" || playback === "starting";
   }
 
   /** Names the voice that speaks the video in the Info dialog. */
@@ -523,13 +520,16 @@ export class Page implements View {
   }
 
   /** Marks the canvas with the loaded chapters and the number of each scene ("0:1 1:4"), and the
-   * textures that the worker made for each one ("1:5"): the canvas shows the chapter of its `data-index`. The web
+   * textures that the worker made for each one ("1:5"): the canvas shows the chapter of its `data-index`. The
+   * thumbnail has the name "thumbnail" in place of an index. The web
    * tests read these marks, and `data-textures-ready` (in `startRenderer`): no texture waits to be made. */
   private mark(): void {
-    this.canvas.dataset["scenes"] = [...this.loaded].map(([index, id]) => `${String(index)}:${String(id)}`).join(" ");
+    this.canvas.dataset["scenes"] = [...this.loaded]
+      .map(([index, id]) => `${sceneName(index)}:${String(id)}`)
+      .join(" ");
     this.canvas.dataset["textures"] = [...this.textures]
       .filter(([index]) => this.loaded.has(index))
-      .map(([index, ready]) => `${String(index)}:${String(ready)}`)
+      .map(([index, ready]) => `${sceneName(index)}:${String(ready)}`)
       .join(" ");
   }
 
@@ -550,6 +550,15 @@ export class Page implements View {
   ): void {
     // The picture takes the aspect ratio of the scene.
     this.writes.style(this.main, "--aula-ratio", `${String(width)} / ${String(height)}`);
+    this.load(index, scene, captions);
+  }
+
+  thumbnail(scene: number): void {
+    this.load(THUMBNAIL, scene, { outlines: new Int32Array(), blocks: [] });
+  }
+
+  /** The paint worker loads the scene `scene` as chapter `index`. */
+  private load(index: number, scene: number, captions: ShapedCaptions): void {
     this.post({ kind: "add", index, id: scene, captions });
     this.loaded.set(index, scene);
     this.textures.delete(index);
@@ -575,7 +584,7 @@ export class Page implements View {
     if (shown !== this.shown) {
       this.canvas.hidden = shown == null;
       if (shown == null) delete this.canvas.dataset["index"];
-      else this.canvas.dataset["index"] = String(shown);
+      else this.canvas.dataset["index"] = sceneName(shown);
     }
     if (shown !== this.shown || at !== this.seconds || view !== this.camera) {
       this.post({ kind: "show", index: shown, seconds: at, camera: view });
@@ -916,6 +925,7 @@ export class Page implements View {
     this.paintTip();
     this.writes.text(this.time, time);
     this.writes.attribute(this.main, "data-playback", playback);
+    this.writes.attribute(this.box, "data-center", moment.center);
     // The name of the play button says what a press does, as its icon shows.
     const press =
       playback === "playing" || playback === "starting" ? this.strings.controls.pause : this.strings.controls.play;

@@ -7,7 +7,8 @@
 //
 // The player is the picture with the controls over it: the stage (with the loading indicator,
 // which is empty when nothing loads, and the toast), the
-// center buttons of touch, the control bar (the seek bar with its ready parts, the part that is
+// buttons in the middle (the large play button, which takes a click at any place of the picture; after the first play,
+// the buttons of touch), the control bar (the seek bar with its ready parts, the part that is
 // being made and the label of a place, then a row of buttons with the comment button
 // (only on aula-cloud: it takes the place of the link to aula at less than 360 px), the settings button, the aula
 // link (aula's mark, #1532) and full screen), the player's own context menu (whose item opens
@@ -24,7 +25,8 @@ export const AULA_URL = "https://lucasavila00.github.io/aula/";
 /** The classes of a button of the control bar over the picture. */
 const CONTROL_BUTTON =
   "grid size-control flex-none cursor-pointer place-items-center rounded-m border-0 bg-transparent p-0 text-inherit hover:enabled:bg-menu-hover disabled:cursor-default disabled:opacity-40";
-/** The classes of a button in the middle of the picture (touch). */
+/** The classes of a button in the middle of the picture. The large play button takes the clicks of the full picture with
+ * its `::after`, whose box is the one of `.center`: a `filter` or a `transform` on the button makes it small. */
 const CENTER_BUTTON =
   "grid size-12 flex-none cursor-pointer place-items-center rounded-full border-0 bg-caption-bg p-0 text-inherit hover:enabled:bg-menu-hover disabled:cursor-default disabled:opacity-40";
 /** The classes of the loading status line and of the toast: the pill with the ring before it. */
@@ -47,15 +49,15 @@ export function markup(strings: UiStrings): string {
             <p class="toast ${BUSY}" role="alert"></p>
           </div>
         </div>
-        <div class="center absolute left-1/2 top-1/2 z-4 hidden -translate-x-1/2 -translate-y-1/2 items-center gap-aula-6 [transition:opacity_150ms] group-data-[input=touch]/player:flex group-data-[loading]/player:invisible group-data-[controls=hidden]/player:pointer-events-none group-data-[controls=hidden]/player:opacity-0 motion-reduce:[transition:none]">
-          <button class="back10 ${CENTER_BUTTON}" aria-label="${controls.back10}" disabled>
+        <div class="center absolute inset-0 z-4 m-auto hidden size-fit items-center justify-center gap-aula-6 [transition:opacity_150ms] group-data-[center=start]/player:flex group-data-[center=start]/player:size-full group-data-[center=start]/player:animate-late group-data-[center=controls]/player:group-data-[input=touch]/player:flex group-data-[loading]/player:invisible group-data-[controls=hidden]/player:pointer-events-none group-data-[controls=hidden]/player:opacity-0 motion-reduce:[transition:none]">
+          <button class="back10 ${CENTER_BUTTON} group-data-[center=start]/player:hidden" aria-label="${controls.back10}" disabled>
             ${iconHtml("back10", "size-7 fill-current")}
           </button>
-          <button class="center-play ${CENTER_BUTTON} size-16" aria-label="${controls.play}" disabled>
-            ${iconHtml("play", "icon-play size-9 fill-current group-data-[playback=playing]/main:hidden group-data-[playback=starting]/main:hidden")}
+          <button class="center-play ${CENTER_BUTTON} size-16 group-data-[center=start]/player:size-20 group-data-[center=start]/player:bg-accent-fill group-data-[center=start]/player:hover:enabled:bg-[color-mix(in_srgb,var(--aula-accent-fill),black_15%)] group-data-[center=start]/player:after:absolute group-data-[center=start]/player:after:inset-0 group-data-[center=start]/player:after:content-['']" aria-label="${controls.play}" disabled>
+            ${iconHtml("play", "icon-play size-9 fill-current group-data-[center=start]/player:size-12 group-data-[playback=playing]/main:hidden group-data-[playback=starting]/main:hidden")}
             ${iconHtml("pause", "icon-pause hidden size-9 fill-current group-data-[playback=playing]/main:block group-data-[playback=starting]/main:block")}
           </button>
-          <button class="forward10 ${CENTER_BUTTON}" aria-label="${controls.forward10}" disabled>
+          <button class="forward10 ${CENTER_BUTTON} group-data-[center=start]/player:hidden" aria-label="${controls.forward10}" disabled>
             ${iconHtml("forward10", "size-7 fill-current")}
           </button>
         </div>

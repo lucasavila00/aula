@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import type { SiteList } from "aula-engine";
+import type { SavedSite } from "aula-engine/contract";
 
 import { FIXTURES_SITE } from "./sites.ts";
 
@@ -34,6 +35,15 @@ export function fixtureSiteList(): { name: string; list: SiteList } {
   const name = readdirSync(FIXTURES_SITE).find((file) => /^site-[0-9a-f]+\.json$/.test(file));
   if (name == null) throw new Error(`the site in ${FIXTURES_SITE} has no site list`);
   return { name, list: JSON.parse(readFileSync(join(FIXTURES_SITE, name), "utf8")) };
+}
+
+/** The saved files of the site in `folder`, from the data of its page. */
+export function savedIn(folder: string): SavedSite {
+  const page = readFileSync(join(folder, "index.html"), "utf8");
+  const data: unknown = JSON.parse(
+    /<script id="aula-page" type="application\/json">(.*?)<\/script>/.exec(page)?.[1] ?? "",
+  );
+  return Reflect.get(Object(Reflect.get(Object(data), "host")), "saved");
 }
 
 /** Gets the text at a URL. */

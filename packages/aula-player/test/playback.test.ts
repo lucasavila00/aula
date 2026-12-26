@@ -1,6 +1,17 @@
 import { describe, expect, test } from "vitest";
 
-import { DELAY, type Event, type Facts, IDLE, next, position, type State, shown, wants } from "../src/playback.ts";
+import {
+  DELAY,
+  type Event,
+  type Facts,
+  IDLE,
+  next,
+  position,
+  type State,
+  shown,
+  showsThumbnail,
+  wants,
+} from "../src/playback.ts";
 
 /** Three chapters of 4 s. `ready` is the end of the ready part from any second: by default, all of
  * chapter 0 is ready. `played`, the position of the sound, is at `now` by default: a video that
@@ -38,6 +49,7 @@ const events = (known: Facts): Event[] => [
   { type: "pause", facts: known },
   { type: "toggle", facts: known },
   { type: "seek", to: 6, facts: known },
+  { type: "start", to: 6, facts: known },
   { type: "chapter", to: 8, facts: known },
   { type: "clock", facts: known },
   { type: "shift", by: 1 },
@@ -51,9 +63,9 @@ const states = (): State[] => {
   const asked = { at: 0, chapter: 0 };
   return [
     IDLE,
-    { kind: "paused", at: 1, asked, sounded: true },
-    { kind: "waiting", at: 1, asked, sounded: true, since: 0, wait: { kind: "video" } },
-    { kind: "held", at: 1, asked, sounded: true },
+    { kind: "paused", at: 1, asked, seen: "sound" },
+    { kind: "waiting", at: 1, asked, seen: "sound", since: 0, wait: { kind: "video" } },
+    { kind: "held", at: 1, asked, seen: "sound" },
     { kind: "playing", at: 1, asked },
     { kind: "ended", at: 12, asked },
   ];
@@ -118,6 +130,17 @@ describe("the loading indicator", () => {
   });
 });
 
+/** Whether the thumbnail shows, and what is in the middle of the picture. */
+const looks = (state: State) => [showsThumbnail(state), shown(state, 0).center];
+
+test("the thumbnail stays after the click until the sound starts, with no large button over it (#3326)", () => {
+  const paused = next(IDLE, { type: "choose", play: false, facts: facts({}) });
+  expect(looks(paused)).toEqual([true, "start"]);
+  const waiting = next(paused, { type: "toggle", facts: facts({ ready: () => 0 }) });
+  expect(looks(waiting)).toEqual([true, null]);
+  expect(looks(next(waiting, { type: "changed", facts: facts({}) }))).toEqual([false, "controls"]);
+});
+
 describe("events in an unusual order", () => {
   test("a state of the video after a seek: the wait goes on for the new place", () => {
     const seek = next(playing(), { type: "seek", to: 9, facts: facts({ now: 1, ready: (from) => from }) });
@@ -138,7 +161,7 @@ describe("events in an unusual order", () => {
   test("the end of the ready part during playback is a wait; the end of the video is the end", () => {
     // The sound stalls at the end of chapter 0, and chapter 1 is not ready.
     const waiting = next(playing(), { type: "stalled", at: 4, facts: facts({ now: 4.5 }) });
-    expect(waiting).toMatchObject({ kind: "waiting", at: 4, sounded: true });
+    expect(waiting).toMatchObject({ kind: "waiting", at: 4, seen: "sound" });
     expect(shown(waiting, 4.5).playback).toBe("playing");
     // The ready part grew while the stall was on its way: the processor has the new limit, and
     // it plays on. Also with less than the buffer of a start ready.

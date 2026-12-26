@@ -18,7 +18,7 @@ export interface UiDom {
   stage: HTMLElement;
   bar: HTMLElement;
   seek: HTMLInputElement;
-  /** The center buttons of touch: play or pause, back 10 s and forward 10 s. */
+  /** The buttons in the middle: play or pause (also the large play button), and back 10 s and forward 10 s of touch. */
   center: HTMLElement;
   centerPlay: HTMLButtonElement;
   back: HTMLButtonElement;

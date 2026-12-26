@@ -42,6 +42,7 @@ const moment = (changes: Partial<Moment>): Moment => ({
   now: 3,
   duration: 40,
   playback: "playing",
+  center: "controls",
   caption: null,
   waiting: false,
   loading: false,

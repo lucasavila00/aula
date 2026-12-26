@@ -292,6 +292,7 @@ const at = (now: number, duration: number, chapter: number, caption: Moment["cap
   now,
   duration,
   playback: "playing",
+  center: "controls",
   caption,
   waiting: false,
   loading: false,

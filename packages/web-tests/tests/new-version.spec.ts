@@ -189,7 +189,7 @@ test(
     );
     const loads = countLoads(page);
     await page.goto(`${site.url}${VIDEO}/`);
-    await page.getByRole("button", { name: "Play", exact: true }).click();
+    await page.locator(".center-play").click();
     await expect.poll(loads, { timeout: 30_000 }).toBe(2);
     await expect(page).toHaveURL(`${site.url}${VIDEO}/`);
     await built(page);
@@ -210,7 +210,7 @@ test(
     });
     const loads = countLoads(page);
     await page.goto(`${site.url}${VIDEO}/`);
-    await page.getByRole("button", { name: "Play", exact: true }).click();
+    await page.locator(".center-play").click();
     await expect.poll(loads, { timeout: 30_000 }).toBe(2);
     await built(page);
     expect(await versionOf(page)).toBe(NEW_VERSION);
