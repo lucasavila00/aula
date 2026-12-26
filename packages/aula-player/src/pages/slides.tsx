@@ -92,6 +92,7 @@ export function Slides({ shell }: { shell: Pick<Shell, SlidesViewShell> }) {
     <div className={`${SLIDES_PLACE} ${PAGE_PART}`}>
       <section
         className={`slides ${SLIDES}`}
+        tabIndex={-1}
         aria-label={shell.strings.views.slides}
         data-slide={current.id}
         data-settled={settled ?? ""}
