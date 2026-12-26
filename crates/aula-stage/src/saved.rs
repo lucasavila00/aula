@@ -1,40 +1,52 @@
-//! A saved video: what `aula mix` makes of a video by a prebuilt voice (ADR 63), in a player. Each chapter has a file of its
-//! scene, the files of its pictures and a file of its final sound. The player loads the files around its position
-//! ([`crate::loader`]). A [`SavedVideo`] gives it each scene and each picture as a whole file ([`SavedVideo::take`]), and
-//! makes its sound from the loaded parts of the sounds. It knows no sentence, no pause and no level: there is nothing to
-//! draw and nothing to mix.
+//! A saved video: what `aula build` and `aula mix` make of a video by a voice, in a player. Each chapter has a file of
+//! its scene and the files of its pictures. The player loads the files around its position ([`crate::loader`]). A
+//! [`SavedVideo`] gives it each scene and each picture as a whole file ([`SavedVideo::take`]), and makes its sound. There is
+//! nothing to draw.
+//!
+//! The sound has one of two sources:
+//!
+//! - The files of a prebuilt voice: a file for each chapter, with the speech and the music.
+//! - The sentences that the browser speaks at the saved places ([`crate::spoken`]). [`SavedVideo::next`] gives the
+//!   sentence to speak, and [`SavedVideo::speech`] takes its speech.
 //!
 //! The file of a sound ([`crate::sound`]) has the mix at the rate of the narration and at speed 1: the chapter, then the
-//! tail of its music, which goes into the next chapter. A part is 0.2 seconds of one file: [`WARM`] packets.
+//! tail of its music, which goes into the next chapter. A part is 0.2 seconds of one file: [`WARM`] packets. The files are
+//! one sound on the timeline of the video: each tail is added to the start of the next chapter.
 //!
 //! The parts of a file are decoded in their order, by one decoder. After a seek, a new decoder reads the part before the
 //! first one that the player needs. So the player loads each part also for the time of the part after it.
 //!
-//! The files are one sound on the timeline of the video: each tail is added to the start of the next chapter. The sound
-//! of the player is this sound at the rate of the device ([`crate::resample`]) and at the speed
+//! The sound of the player is the sound of the source at the rate of the device ([`crate::resample`]) and at the speed
 //! ([`crate::stretch`]). It is made in pieces of 16 blocks of the stretch. A piece reads a few milliseconds of the
-//! pieces next to it, so it needs the parts of these too, and it goes on from the frame where the piece before it
+//! pieces next to it, so it needs the source there too, and it goes on from the frame where the piece before it
 //! ended. So the pieces have the same bits as the sound made at one time: no edge of a part, of a request or of a chapter is in it.
 //! After a seek to a place with no piece before it, the decoder and the stretch start there. When a later seek makes the piece before
-//! it, and the frames do not meet, the piece is made again.
+//! it, and the frames do not meet, the piece is made again. The music of a spoken video is added after the stretch.
 
 use std::collections::BTreeMap;
 use std::collections::btree_map::Entry;
 use std::ops::Range;
 
+use aula_kernels::decibels;
+
 use crate::chapter::FPS;
 use crate::clock::Clock;
 use crate::loader::{AHEAD, BEHIND, Kind, Loader, Part, Plan};
-use crate::music::RATE;
+use crate::mix::GAIN_DB;
+use crate::music::{Bed, RATE};
 use crate::resample::Resampler;
 use crate::sound::{BYTES, Decoder, LEAD, PACKET, WARM, packets};
+use crate::spoken::{Script, Sentence, Spoken};
 use crate::stretch::Stretch;
-use crate::timeline::{sound_start, spans};
+use crate::timeline::spans;
 
 /// The clock of the times and of the final sounds of a saved video.
 pub const CLOCK: Clock = Clock { rate: RATE, fps: FPS };
 /// The blocks of the stretch in a piece: about a quarter of a second of sound.
 const BLOCKS: usize = 16;
+/// A piece that starts fewer seconds after the position is not made again: the player can have it in its sound.
+const AGAIN: f64 = 3.0;
+
 /// The samples of the file of a chapter.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Chapter {
@@ -77,9 +89,18 @@ struct Output {
     resampled: usize,
     /// The centers of the first frame of each piece that is made, and of the frame after it.
     pieces: BTreeMap<usize, (isize, isize)>,
+    /// The pieces that do not have the music of the chapter before, which was not spoken then, by the index of their
+    /// chapter.
+    partial: BTreeMap<usize, usize>,
 }
 
 impl Output {
+    /// Drops the pieces that are made.
+    fn clear(&mut self) {
+        self.pieces.clear();
+        self.partial.clear();
+    }
+
     /// The samples of a piece.
     fn piece(&self) -> usize {
         self.stretch.span(BLOCKS)
@@ -147,17 +168,28 @@ struct Reader {
     parts: BTreeMap<u32, Vec<f32>>,
 }
 
+/// The files of the sound of a video.
+struct Files {
+    /// The samples of the sound of each chapter, with its tail: the file of chapter `n` is file `n`.
+    sounds: Vec<usize>,
+    /// The reader of each file near the last piece.
+    readers: BTreeMap<u32, Reader>,
+}
+
+/// Where the sound of a video comes from.
+enum Source {
+    Files(Files),
+    Spoken(Box<Spoken>),
+}
+
 /// A saved video, for the player.
 pub struct SavedVideo {
-    /// The sample of the video where the sound of each chapter starts: the file of chapter `n` is file `n`.
+    /// The sample of the video where each chapter starts.
     starts: Vec<usize>,
-    /// The samples of the sound of each chapter, with its tail.
-    sounds: Vec<usize>,
     /// The samples of the video.
     length: usize,
     loader: Loader,
-    /// The reader of each file of a sound near the last piece.
-    readers: BTreeMap<u32, Reader>,
+    source: Source,
     /// The position of the player, in seconds of the video.
     at: f64,
     speed: f64,
@@ -165,57 +197,102 @@ pub struct SavedVideo {
     output: Option<Output>,
 }
 
+/// The parts of the files of the sounds `chapters`, whose chapters start at `starts`.
+fn sounds(chapters: &[Chapter], starts: &[usize]) -> Vec<Part> {
+    let mut sounds = Vec::new();
+    for ((file, chapter), &start) in (0..).zip(chapters).zip(starts) {
+        let own = chapter.samples as usize + chapter.tail as usize;
+        let count = packets(own);
+        for first in (0..count).step_by(WARM) {
+            let after = (first + WARM).min(count);
+            // The decoder also reads the part for the samples of the part after it.
+            let needed = (sample(first).max(0) as usize, (sample(after + WARM) as usize).min(own));
+            sounds.push(Part {
+                kind: Kind::Sound,
+                file,
+                first: (first * BYTES) as u32,
+                after: (after * BYTES) as u32,
+                places: vec![(second(start + needed.0), second(start + needed.1))],
+            });
+        }
+    }
+    sounds
+}
+
 impl SavedVideo {
     /// The video with the sounds `chapters` and the scenes and pictures `files`, with the player at its start and at
     /// speed 1. The sound of chapter `n` is file `n`, and `files` are the files after the sounds. An error when a file is
     /// empty or its chapter is not there.
     pub fn new(chapters: &[Chapter], files: &[File]) -> Result<SavedVideo, String> {
-        let spans = spans(&CLOCK, chapters.iter().map(|chapter| chapter.samples.into()));
+        let samples = chapters.iter().map(|one| one.samples as usize);
+        let lengths = chapters.iter().map(|one| one.samples as usize + one.tail as usize);
+        let source = Source::Files(Files { sounds: lengths.collect(), readers: BTreeMap::new() });
+        SavedVideo::open(samples.collect(), source, files, |starts| sounds(chapters, starts))
+    }
+
+    /// The video with the chapters `chapters`, whose sentences the browser speaks, and the scenes and pictures `files`.
+    /// It has no file of a sound: `files` start at file 0. With `music`, it waits for the stems ([`SavedVideo::bed`]). An
+    /// error as in [`SavedVideo::new`], or when the places of a cue are not those of its sentences.
+    pub fn spoken(
+        chapters: Vec<Script>,
+        music: bool,
+        files: &[File],
+    ) -> Result<SavedVideo, String> {
+        let samples = chapters.iter().map(|one| one.samples).collect();
+        let source = Source::Spoken(Box::new(Spoken::new(chapters, music)?));
+        SavedVideo::open(samples, source, files, |_| Vec::new())
+    }
+
+    fn open(
+        samples: Vec<usize>,
+        source: Source,
+        files: &[File],
+        sounds: impl FnOnce(&[usize]) -> Vec<Part>,
+    ) -> Result<SavedVideo, String> {
+        let spans = spans(&CLOCK, samples.iter().map(|&samples| samples as i64));
         let starts: Vec<usize> = spans.iter().map(|(start, _)| start.sample as usize).collect();
         let length = spans.last().map_or(0, |(_, end)| end.sample as usize);
-        let lengths = chapters.iter().map(|one| one.samples as usize + one.tail as usize).collect();
-        let mut sounds = Vec::new();
-        for ((file, chapter), &start) in (0..).zip(chapters).zip(&starts) {
-            let own = chapter.samples as usize + chapter.tail as usize;
-            let count = packets(own);
-            for first in (0..count).step_by(WARM) {
-                let after = (first + WARM).min(count);
-                // The decoder also reads the part for the samples of the part after it.
-                let needed =
-                    (sample(first).max(0) as usize, (sample(after + WARM) as usize).min(own));
-                sounds.push(Part {
-                    kind: Kind::Sound,
-                    file,
-                    first: (first * BYTES) as u32,
-                    after: (after * BYTES) as u32,
-                    places: vec![(second(start + needed.0), second(start + needed.1))],
-                });
-            }
-        }
         let place = |&chapter: &u32| {
             let (start, end) = spans.get(chapter as usize)?;
             Some((start.seconds, end.seconds))
         };
+        let first =
+            if let Source::Files(Files { sounds, .. }) = &source { sounds.len() } else { 0 };
         // The scenes and the pictures come before the sound of the same second.
         let mut parts = Vec::new();
-        for (file, one) in (chapters.len() as u32..).zip(files) {
+        for (file, one) in (first as u32..).zip(files) {
             let places = one.chapters.iter().map(place).collect::<Option<Vec<_>>>();
             let places = places.filter(|_| one.bytes > 0);
             let places = places.ok_or_else(|| format!("the file {file} of the video is wrong"))?;
             parts.push(Part { kind: one.kind, file, first: 0, after: one.bytes, places });
         }
-        parts.extend(sounds);
+        parts.extend(sounds(&starts));
         let loader = Loader::new(parts);
-        Ok(SavedVideo {
-            starts,
-            sounds: lengths,
-            length,
-            loader,
-            readers: BTreeMap::new(),
-            at: 0.0,
-            speed: 1.0,
-            output: None,
-        })
+        Ok(SavedVideo { starts, length, loader, source, at: 0.0, speed: 1.0, output: None })
+    }
+
+    /// Takes the stems of the music of a spoken video: the pieces are made again with it.
+    pub fn bed(&mut self, bed: Bed) {
+        if let Source::Spoken(spoken) = &mut self.source {
+            spoken.bed(bed);
+        }
+        if let Some(output) = &mut self.output {
+            output.clear();
+        }
+    }
+
+    /// The sentence that the voice speaks next: None when each one is spoken, or when the sound is in files.
+    pub fn next(&self) -> Option<Sentence> {
+        let Source::Spoken(spoken) = &self.source else { return None };
+        spoken.next(CLOCK.samples(self.at) as usize)
+    }
+
+    /// Takes the speech `samples` of the sentence `one` ([`Spoken::put`]).
+    pub fn speech(&mut self, one: Sentence, samples: &[f32]) -> Result<(), String> {
+        match &mut self.source {
+            Source::Spoken(spoken) => spoken.put(one, samples),
+            Source::Files(_) => Err("the sound of the video is in files".to_owned()),
+        }
     }
 
     /// The player plays at `rate` samples per second. An error when the sound cannot be resampled to it.
@@ -224,7 +301,8 @@ impl SavedVideo {
             if f64::from(rate) == RATE { None } else { Some(Resampler::new(RATE as u32, rate)?) };
         let resampled = resampler.as_ref().map_or(self.length, |one| one.length(self.length));
         let stretch = Stretch::new(rate, self.speed)?;
-        self.output = Some(Output { rate, resampler, stretch, resampled, pieces: BTreeMap::new() });
+        let (pieces, partial) = (BTreeMap::new(), BTreeMap::new());
+        self.output = Some(Output { rate, resampler, stretch, resampled, pieces, partial });
         Ok(())
     }
 
@@ -233,18 +311,10 @@ impl SavedVideo {
     pub fn speed(&mut self, speed: f64) -> Result<(), String> {
         if let Some(output) = &mut self.output {
             output.stretch = Stretch::new(output.rate, speed)?;
-            output.pieces.clear();
+            output.clear();
         }
         self.speed = speed;
         Ok(())
-    }
-
-    /// The sample of the sound of the player where each chapter starts, at its rate and its speed. 0 before the player
-    /// gives its rate.
-    pub fn starts(&self) -> Vec<u32> {
-        let rate = self.output.as_ref().map_or(0, |output| output.rate);
-        let start = |&start: &usize| sound_start(start as i64, RATE, rate.into(), self.speed);
-        self.starts.iter().map(|one| start(one) as u32).collect()
     }
 
     /// The player is at video second `at`: drops the parts and the pieces that are far from it. The end of the video is in
@@ -253,8 +323,17 @@ impl SavedVideo {
         let at = at.min(second(self.length.saturating_sub(1)));
         self.at = at;
         self.loader.place(at);
-        if let Some(Output { rate, stretch, pieces, .. }) = &mut self.output {
+        if let Some(Output { rate, stretch, pieces, partial, .. }) = &mut self.output {
             let piece = stretch.span(BLOCKS) as f64 * stretch.speed() / f64::from(*rate);
+            // A piece that the player does not play now gets the music of the chapter before, when that is spoken.
+            partial.retain(|index, chapter| {
+                let Source::Spoken(spoken) = &self.source else { return false };
+                let again = *index as f64 * piece > at + AGAIN && spoken.complete(*chapter - 1);
+                if again {
+                    pieces.remove(index);
+                }
+                !again && pieces.contains_key(index)
+            });
             pieces.retain(|&index, _| {
                 (index + 1) as f64 * piece > at - BEHIND && index as f64 * piece < at + AHEAD
             });
@@ -300,14 +379,18 @@ impl SavedVideo {
         let Some(output) = &self.output else { return Ok(None) };
         let Some(index) = output.next(self.at) else { return Ok(None) };
         let (from, to) = output.needs(index);
-        if !self
-            .loader
-            .has(second(from.max(0) as usize), second((to.max(0) as usize).min(self.length)))
-        {
+        let end = second((to.max(0) as usize).min(self.length));
+        if !self.loader.has(second(from.max(0) as usize), end) {
             return Ok(None);
         }
-        self.read(from, to)?;
-        let input = self.joined(from, to);
+        let input = match &mut self.source {
+            Source::Files(files) => {
+                files.read(&self.loader, &self.starts, from, to)?;
+                files.joined(&self.starts, self.length, from, to)
+            }
+            Source::Spoken(spoken) if spoken.has(from, to) => spoken.speech(from, to),
+            Source::Spoken(_) => return Ok(None),
+        };
         let Some(output) = &self.output else { return Ok(None) };
         let reads = output.reads(index);
         let inside = output.inside(reads);
@@ -326,7 +409,21 @@ impl SavedVideo {
         };
         let start = index * output.piece();
         samples.truncate(output.stretch.length(output.resampled) - start);
+        let mut whole = true;
+        if let Source::Spoken(spoken) = &self.source {
+            let player = (output.rate, output.stretch.speed());
+            let music = spoken.music(&mut samples, start, player, output.resampler.as_ref());
+            let Some(music) = music else { return Ok(None) };
+            whole = music;
+            let gain = decibels(GAIN_DB) as f32;
+            samples.iter_mut().for_each(|sample| *sample *= gain);
+        }
         let Some(output) = &mut self.output else { return Ok(None) };
+        if !whole {
+            let at = output.second(index);
+            let chapter = self.starts.partition_point(|&start| second(start) <= at).max(2) - 1;
+            output.partial.insert(index, chapter);
+        }
         if output.pieces.get(&(index + 1)).is_some_and(|&(next, _)| next != end) {
             output.pieces.remove(&(index + 1));
         }
@@ -339,21 +436,28 @@ impl SavedVideo {
         let pieces = self.output.iter().flat_map(|output| output.pieces.keys());
         pieces.map(|&index| index as u32).collect()
     }
+}
 
+impl Files {
     /// Decodes the loaded parts of the samples of the video from `from` to `to`, and drops the samples before them.
-    fn read(&mut self, from: isize, to: isize) -> Result<(), String> {
-        let start = |file: u32, first: u32| {
-            self.starts[file as usize] as isize + sample(first as usize / BYTES)
-        };
+    fn read(
+        &mut self,
+        loader: &Loader,
+        starts: &[usize],
+        from: isize,
+        to: isize,
+    ) -> Result<(), String> {
+        let start =
+            |file: u32, first: u32| starts[file as usize] as isize + sample(first as usize / BYTES);
         self.readers.retain(|&file, reader| {
             reader.parts.retain(|&first, own| start(file, first) + own.len() as isize >= from);
             !reader.parts.is_empty()
         });
         let mut before: Option<(&Part, &[u8])> = None;
-        for (part, bytes) in self.loader.sound() {
+        for (part, bytes) in loader.sound() {
             let own = start(part.file, part.first);
             // The last packet has silence after the sound.
-            let sound = self.starts[part.file as usize] + self.sounds[part.file as usize];
+            let sound = starts[part.file as usize] + self.sounds[part.file as usize];
             let end = (own + (bytes.len() / BYTES * PACKET) as isize).min(sound as isize);
             let last = before.replace((part, bytes));
             if own >= to || end <= from {
@@ -381,14 +485,14 @@ impl SavedVideo {
         Ok(())
     }
 
-    /// The samples of the video from `from` to `to`, from the parts that [`SavedVideo::read`] decoded: the sum of the files
+    /// The samples of the video from `from` to `to`, from the parts that [`Files::read`] decoded: the sum of the files
     /// there. It is 0 out of the video.
-    fn joined(&self, from: isize, to: isize) -> Vec<f32> {
+    fn joined(&self, starts: &[usize], length: usize, from: isize, to: isize) -> Vec<f32> {
         let mut out = vec![0.0; (to - from) as usize];
         for (&file, reader) in &self.readers {
             let file = file as usize;
-            let begin = self.starts[file] as isize;
-            let stop = (begin + self.sounds[file] as isize).min(self.length as isize).min(to);
+            let begin = starts[file] as isize;
+            let stop = (begin + self.sounds[file] as isize).min(length as isize).min(to);
             for (&first, own) in &reader.parts {
                 let start = begin + sample(first as usize / BYTES);
                 let (first, end) =

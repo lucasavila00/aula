@@ -1,12 +1,11 @@
 import type { Locator, Page } from "@playwright/test";
 
 import { expect, test } from "@playwright/test";
-import { clickBrowser } from "../click-browser.ts";
-import { fakeNarrator } from "../narrator-swap.ts";
+import { clickToHear } from "../click-browser.ts";
 import { press } from "../controls.ts";
 
 // The settings menu of the player keeps each row on one line (#1026), on the site of
-// the fixtures. The narrator is a fake that answers at once, so CI
+// the fixtures. The voice is a fake that speaks at once, so CI
 // downloads no model. The
 // values of the rows come from a kept setting: the values, their names and their tooltips are
 // tested with no browser (src/ui/ of aula-player, #1049). Only the layout needs a browser.
@@ -100,7 +99,7 @@ test.beforeAll(async ({ browser }) => {
   const [narrowest] = WIDTHS;
   if (!narrowest) throw new Error("no width");
   await page.setViewportSize(narrowest.viewport);
-  await fakeNarrator(page, clickBrowser, 0);
+  await clickToHear(page);
   await page.goto("/bank-funding-and-solvency/");
 });
 

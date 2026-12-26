@@ -243,7 +243,7 @@ export async function runCommand(
       json: options.json,
       videoId: options.video,
       site: false,
-      snapshot: options.snapshot != null,
+      keeps: options.snapshot == null ? "timeline" : "files",
       prebuilt: false,
     });
     if (checked._tag === "Left") throw new Problems(checked.left);
@@ -277,7 +277,7 @@ export async function runCommand(
       const targets = command === "preview" ? args.positional.slice(1) : args.positional;
       const only = command === "export" ? null : targetChapters(capabilities, picked, targets, command === "preview");
       const video = await resolveChapters(picked, only);
-      using work = chapterIsolates(capabilities, built, only, false);
+      using work = chapterIsolates(capabilities, built, only);
       const { positional, flags, values } = args;
       const ok = await run(capabilities, cwd, command, video, positional, flags, values, built.host, work);
       return { _tag: "Right", right: ok };

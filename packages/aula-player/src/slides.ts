@@ -1,7 +1,7 @@
 // The slides of a video (#1262): the slides page asks for one chapter at a time (what it shows
-// of it: build/protocol.ts), and the render task paints the current slide, live, on the page's
-// canvas (render/render-task.ts). The chapter's scene bytes go from the build worker straight
-// to the render worker (#1324); the page carries none of them. Nothing is painted or kept for
+// of it: saved/protocol.ts), and the render task paints the current slide, live, on the page's
+// canvas (render/render-task.ts). The chapter's scene stays in the paint worker (#1324);
+// the page carries no bytes of it. Nothing is painted or kept for
 // slides the viewer has not reached: a chapter is asked for once, when navigation needs a
 // chapter first (or ahead of time, when the page asks for the chapter before and after one settled),
 // and kept until the files change, as the stills of the article are.
@@ -25,39 +25,19 @@
 import { createStore, type Readable } from "@tanstack/store";
 
 import type { Capabilities } from "@beff/diy";
-import { once, settled, type Either, type RunStorageCapability } from "aula-engine";
-import type { HttpCapability, LogCapability } from "aula-engine/capability";
+import { once, settled, type Either } from "aula-engine";
 
 import { SLIDE_MOVE_SECONDS, slideMoveFrame, slideRefs, type SlideRef } from "./slide-list.ts";
-import { getBuildClientMemoized } from "./build/page-build.ts";
-import { type ChapterSlidesMeta, slideChapterKey } from "./build/protocol.ts";
-import type {
-  DocumentCapability,
-  FilesCapability,
-  PageAssetsCapability,
-  PageCapability,
-  PageNarratorCapability,
-  ThreadCapability,
-} from "./capabilities.ts";
 import { getSideMemoized } from "./page-views.ts";
 import { DELAY } from "./playback.ts";
 import { paintSlide } from "./render/client.ts";
+import { getVideosMemoized, type VideosIo } from "./saved/page-videos.ts";
+import { type ChapterSlidesMeta, slideChapterKey } from "./saved/protocol.ts";
 import type { ToSlide } from "./render/protocol.ts";
 import type { Place } from "./route.ts";
 import { getSplashMemoized } from "./splash/splash.ts";
 
-/** What the slides use: the build of the videos and the render worker. */
-type SlidesCapabilities = Capabilities<
-  | DocumentCapability
-  | FilesCapability
-  | HttpCapability
-  | LogCapability
-  | PageAssetsCapability
-  | PageCapability
-  | PageNarratorCapability
-  | RunStorageCapability
-  | ThreadCapability
->;
+type SlidesCapabilities = Capabilities<VideosIo>;
 
 /** What the slides view shows of the navigation. */
 interface SlidesState {
@@ -145,8 +125,8 @@ function inTextField(target: EventTarget | null | undefined): boolean {
 /** The slide last painted on the canvas (its chapter's key included). */
 type Shown = { slide: SlideRef; frame: number; key: string; textFrame: number | null | undefined };
 
-/** The slides of the videos, made on their first use: the build draws a chapter's slides
- * on demand (build/client.ts), and the slide task of the render worker paints the current slide
+/** The slides of the videos, made on their first use: the paint worker loads a chapter's slides
+ * on demand (saved/client.ts), and its slide task paints the current slide
  * live. The slides are the `slideRefs` of the `paragraphs` of the side column (view.ts). A move
  * between slides is timed by the animation frames (`page.frame`). A slide that settled
  * ends the loading splash. */
@@ -154,14 +134,14 @@ export function getSlidesMemoized(capabilities: SlidesCapabilities): Slides {
   return once(capabilities, "slides", () => videoSlides(capabilities));
 }
 
-/** What the build gives of timeline chapter `at` of the video `name`, asked for one time. */
+/** What the page shows of timeline chapter `at` of the video `name`, asked for one time. */
 function getSlidesChapterMemoized(
   capabilities: SlidesCapabilities,
   name: string,
   at: number,
 ): Promise<ChapterSlidesMeta | null | undefined> {
   return once(capabilities, `slides-chapter:${String(at)}/${name}`, async () =>
-    getBuildClientMemoized(capabilities).slides(name, at, slideChapterKey(name, at)),
+    getVideosMemoized(capabilities).slides(name, at, slideChapterKey(name, at)),
   );
 }
 

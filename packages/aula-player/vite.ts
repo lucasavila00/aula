@@ -9,13 +9,12 @@ import { basename, dirname, join, parse } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { AULA_VOICE_RELEASE } from "aula-voice";
-import { BROWSER_TARGETS, BROWSERS } from "aula-project";
 import compat from "core-js-compat";
 import { type HtmlTagDescriptor, type Manifest, type Plugin, type UserConfig } from "vite";
 
 import { buildTag } from "./src/build-tag.ts";
+import { BROWSER_TARGETS, BROWSERS } from "./browsers.ts";
 import { versionScript, voiceScript } from "./early.ts";
-import { CARD_STYLE, cardMarkup } from "./src/splash/card-markup.ts";
 import { splashScript } from "./src/splash/markup.ts";
 import { SKELETONS, skeletonMarkup, skeletonStyle } from "./src/splash/skeleton.ts";
 import { faviconHref, PAGE_DATA_ID, PAGE_STYLE, VIDEO_PAGE_MARK } from "aula-engine";
@@ -25,8 +24,7 @@ import { KUMO_BODY } from "aula-ui/kumo";
 
 const here = (path: string): string => fileURLToPath(new URL(path, import.meta.url));
 
-/** The version of `@beff/aula` from its package.json, for the web app footer and the check of a
- * video bundle. */
+/** The version of `@beff/aula` from its package.json, for the bug report and the Info dialog. */
 function aulaPackageVersion(): string {
   const raw: unknown = JSON.parse(readFileSync(here("../aula/package.json"), "utf8"));
   if (typeof raw !== "object" || raw == null) throw new Error("packages/aula/package.json is not an object");
@@ -43,12 +41,9 @@ const commitSha = (): string => execFileSync("git", ["rev-parse", "HEAD"], { cwd
 /** The hash of `bytes` in the name of a file: 8 hex digits of its SHA-256. */
 const contentHash = (bytes: Uint8Array): string => createHash("sha256").update(bytes).digest("hex").slice(0, 8);
 
-/** The name of the file `name` (an entry chunk, or `PROVIDED`) in the code while Rolldown writes the
+/** The name of the file `name` (an entry chunk) in the code while Rolldown writes the
  * chunks: the code makes the URL of the file at run time, and `nameFiles` puts its last name. */
 const fileSlot = (name: string): string => `{{aula-file:${name}}}`;
-
-/** The list of the modules that the player provides (`providedModules`). */
-const PROVIDED = "provided";
 
 /** The source of aula's mark (#1532): the favicon derives its form from it. */
 const MARK = readFileSync(createRequire(import.meta.url).resolve("aula-engine/mark.svg"), "utf8");
@@ -86,17 +81,8 @@ const screen = (name: string, children: string): HtmlTagDescriptor => ({
   injectTo: "body-prepend",
 });
 
-/** The style `children` of the card or of the skeletons. */
-const screenStyle = (name: "card" | "skeleton", children: string): HtmlTagDescriptor => ({
-  tag: "style",
-  attrs: { "data-aula-screen": name },
-  children,
-  injectTo: "head-prepend",
-});
-
 /** The loading screens (src/splash/): their style, their error script and their markup go into the
- * page's HTML, so they paint on the first response, before the script bundle. `index.html` has the card of a page whose
- * browser speaks and the skeleton of each kind of prebuilt page, each marked with `data-aula-screen`: `player_page` of
+ * page's HTML, so they paint on the first response, before the script bundle. `index.html` has the skeleton of each kind of page, each marked with `data-aula-screen`: `player_page` of
  * aula-site keeps one. With them go the
  * page's favicon (aula's mark), the page's data element (src/page-data.ts), and two scripts of
  * early.ts: the check of the version of the site, and the request for the weight file, which
@@ -145,10 +131,8 @@ function splash(): Plugin {
         // the loading screens (and, later, the one stylesheet, which maps them to Tailwind theme values)
         // use them.
         { tag: "style", children: PAGE_STYLE, injectTo: "head-prepend" },
-        ...(lite ? [] : [screenStyle("card", CARD_STYLE)]),
-        screenStyle("skeleton", skeletonStyle(skeletonCss())),
+        { tag: "style", children: skeletonStyle(skeletonCss()), injectTo: "head-prepend" },
         { tag: "link", attrs: { rel: "icon", type: "image/svg+xml", href: faviconHref(MARK) }, injectTo: "head" },
-        ...(lite ? [] : [screen("card", cardMarkup())]),
         ...(lite ? (["box"] as const) : SKELETONS).map((name) => screen(name, skeletonMarkup(name))),
       ];
     },
@@ -157,7 +141,7 @@ function splash(): Plugin {
 
 /** Asks for the sampler (`SAMPLER` of aula-engine) in the head of each page: each page draws with it, and it is the
  * largest file that the first picture needs. So it loads while the script loads. The `fetch` of the page takes this
- * answer (src/pool/page-pool.ts). */
+ * answer (src/workers/page-workers.ts). */
 function samplerRequest(): Plugin {
   return {
     name: "aula-sampler-request",
@@ -198,11 +182,26 @@ export const __vitePreload = (load, files, importer) => playerFile(new URL(files
   };
 }
 
+/** Leaves out each WebAssembly file that no chunk names: Vite writes the file of each `new URL()` that it reads, also of
+ * code that the page does not use (the engine of aula-engine). */
+function usedWasm(): Plugin {
+  return {
+    name: "aula-used-wasm",
+    apply: "build",
+    generateBundle(_, bundle) {
+      const code = Object.values(bundle).flatMap((file) => (file.type === "chunk" ? [file.code] : []));
+      for (const name of Object.keys(bundle))
+        // oxlint-disable-next-line typescript/no-dynamic-delete -- the way to drop a file of a bundle
+        if (name.endsWith(".wasm") && !code.some((text) => text.includes(basename(name)))) delete bundle[name];
+    },
+  };
+}
+
 /** The module `virtual:polyfills`: an import of each core-js module of the language (`es.*`) that a
  * supported browser needs (`BROWSERS`, #1051), as Babel's `useBuiltIns: "entry"` does. It has no
  * module of the web APIs (`web.*`): they replace the browser's own (`structuredClone`), and they
  * stop the audio worklet. The first import of each realm's
- * entry (the page, the worker of the pool, the audio worklet) is this module, so the polyfills,
+ * entry (the page, each worker, the audio worklet) is this module, so the polyfills,
  * `Symbol.dispose` with them (#1047), are there before the app's code runs. */
 function polyfills(): Plugin {
   const ID = "virtual:polyfills";
@@ -232,36 +231,29 @@ const LICENSES = "third-party-licenses.md";
 /** The folder of the notices of the third-party code and data (`thirdPartyNotices`). */
 const NOTICES = "third-party-licenses";
 
-/** The modules that only a dynamic page loads, by their keys in the manifest: the engine and the live voice on the
- * page, the worker with the build, and the packages that the code of a video imports. */
-const DYNAMIC_MODULES = [
-  "src/narrator/live-voices.ts",
-  "src/pool/pool-worker.ts",
-  "../aula/src/index.ts",
-  "../aula-method/src/index.ts",
-];
+/** The workers of the page, by their keys in the manifest. */
+const PAINT_WORKER = "src/workers/paint-worker.ts";
+const VOICE_WORKER = "src/workers/voice-worker.ts";
 
-/** The files of the build that only a dynamic page loads, from its manifest: the files that a
- * page reaches only through `DYNAMIC_MODULES`. */
-function dynamicFiles(manifest: Manifest): string[] {
-  const keyOf = new Map(Object.entries(manifest).map(([key, { file }]) => [file, key]));
-  const reached = (from: readonly string[], stop: readonly string[]): Set<string> => {
+/** The files of the build that only a page whose browser speaks loads, from its manifest: the files that a page reaches
+ * only through the voice worker. */
+function liveFiles(manifest: Manifest): string[] {
+  const reached = (from: readonly string[]): Set<string> => {
     const files = new Set<string>();
     const wanted = [...from];
     for (let key = wanted.pop(); key != null; key = wanted.pop()) {
       const chunk = manifest[key];
-      if (chunk == null || files.has(chunk.file) || stop.includes(key)) continue;
+      if (chunk == null || files.has(chunk.file)) continue;
       files.add(chunk.file);
+      for (const file of chunk.assets ?? []) files.add(file);
       wanted.push(...(chunk.imports ?? []), ...(chunk.dynamicImports ?? []));
-      // The script of a worker is an asset with imports of its own.
-      wanted.push(...(chunk.assets ?? []).flatMap((file) => keyOf.get(file) ?? []));
     }
     return files;
   };
-  for (const key of DYNAMIC_MODULES) if (manifest[key] == null) throw new Error(`the build has no chunk ${key}`);
-  const entries = Object.keys(manifest).filter((key) => manifest[key]?.isEntry === true);
-  const plain = reached(entries, DYNAMIC_MODULES);
-  return [...reached(DYNAMIC_MODULES, [])].filter((file) => !plain.has(file)).toSorted();
+  if (manifest[VOICE_WORKER] == null) throw new Error(`the build has no chunk ${VOICE_WORKER}`);
+  const others = Object.keys(manifest).filter((key) => key !== VOICE_WORKER && manifest[key]?.isEntry === true);
+  const plain = reached(others);
+  return [...reached([VOICE_WORKER])].filter((file) => !plain.has(file)).toSorted();
 }
 
 /** The names of the files of the player that the CLI looks for (`PlayerFiles` of
@@ -277,13 +269,13 @@ async function hashName(folder: string, name: string): Promise<string> {
   return hashed;
 }
 
-/** The page of the player full that a host shows (`full.html`), from the page template `index`: the page of a prebuilt
- * video, with no slot. The host adds the element `aula-full` and a `<base>` (`AulaPlayer.full` of the contract), and
+/** The page of the player full that a host shows (`full.html`), from the page template `index`: the page of a
+ * video whose sounds are files, with no slot. The host adds the element `aula-full` and a `<base>` (`AulaPlayer.full` of the contract), and
  * src/main.ts fills the data and the language. */
 const hostPage = (index: string): string =>
   index
     .replace(
-      /<(script|style|section)\b[^>]*\bdata-aula-(?:host="static"|voice|screen="(?:card|list|article|slides)")[^>]*>.*?<\/\1>/gs,
+      /<(script|section)\b[^>]*\bdata-aula-(?:host="static"|voice|screen="(?:list|article|slides)")[^>]*>.*?<\/\1>/gs,
       "",
     )
     .replace("{{aula:data}}", "")
@@ -295,7 +287,7 @@ const hostPage = (index: string): string =>
  *
  * Then no file of the player changes, so the page of a host (`hostPage`), the player lite and the licenses
  * get the hash of their bytes in their names. `PLAYER_FILES`
- * names the two pages, the list of the provided modules and the files that only a dynamic page loads. */
+ * names the two pages and the files of the voice worker. */
 function npmFolder(): Plugin {
   return {
     name: "aula-npm-folder",
@@ -304,19 +296,14 @@ function npmFolder(): Plugin {
     async writeBundle(output, bundle) {
       if (output.dir == null) this.error("the build has no output folder");
       const out = output.dir;
-      const list = Object.values(bundle).find(
-        (file) => file.type === "asset" && file.names.includes(`${PROVIDED}.json`),
-      );
-      if (list == null) this.error("the build has no list of the provided modules");
-      const slots = new Map([[fileSlot(PROVIDED), basename(list.fileName)]]);
+      const slots = new Map<string, string>();
       for (const file of Object.values(bundle))
         if (file.type === "chunk" && file.isEntry) slots.set(fileSlot(file.name), basename(file.fileName));
-      const names = await nameFiles(
+      await nameFiles(
         join(out, "assets"),
         [...PAGES, MANIFEST].map((file) => join(out, file)),
         slots,
       );
-      const provided = `assets/${names.get(basename(list.fileName)) ?? this.error("the list has no name")}`;
       const keep = new Set(["index.html", basename(PLAYER_FOLDER)]);
       const npm = join(output.dir, PLAYER_FOLDER);
       await fs.mkdir(npm, { recursive: true });
@@ -335,32 +322,8 @@ function npmFolder(): Plugin {
         await fs.writeFile(file, text.replaceAll("./assets/", `./${PLAYER_FOLDER}assets/`));
       }
       const manifest: Manifest = JSON.parse(await fs.readFile(join(output.dir, MANIFEST), "utf8"));
-      const dynamic = dynamicFiles(manifest).map((file) => `${PLAYER_FOLDER}${file}`);
-      await fs.writeFile(join(output.dir, PLAYER_FILES), JSON.stringify({ full, lite, provided, dynamic }));
-    },
-  };
-}
-
-/** The packages that the player provides to the code of a video bundle, by the name of their
- * entry chunk. */
-const PROVIDED_CHUNKS: Readonly<Record<string, string>> = { "@beff/aula": "aula", "@beff/aula-method": "aula-method" };
-
-/** Writes `assets/provided-<hash>.json`: for each package that the player provides, the file of its
- * entry chunk beside it and the names that it exports. `aula build` writes a module of
- * each video bundle from it, and the build worker puts each module on `globalThis` from it. */
-function providedModules(): Plugin {
-  return {
-    name: "aula-provided-modules",
-    apply: "build",
-    generateBundle(_, bundle) {
-      const chunks = Object.values(bundle).flatMap((file) => (file.type === "chunk" && file.isEntry ? [file] : []));
-      const provided = Object.fromEntries(
-        Object.entries(PROVIDED_CHUNKS).map(([name, chunk]) => {
-          const found = chunks.find((one) => one.name === chunk) ?? this.error(`no entry chunk ${chunk}`);
-          return [name, { file: fileSlot(chunk), exports: found.exports }];
-        }),
-      );
-      this.emitFile({ type: "asset", name: `${PROVIDED}.json`, source: JSON.stringify(provided) });
+      const live = liveFiles(manifest).map((file) => `${PLAYER_FOLDER}${file}`);
+      await fs.writeFile(join(output.dir, PLAYER_FILES), JSON.stringify({ full, lite, live }));
     },
   };
 }
@@ -390,16 +353,12 @@ function thirdPartyNotices(): Plugin {
 }
 
 /** A build of the app from the package in `root` (its index.html and entry file) into
- * `outDir`. The engine and the framework package are entry chunks of their own,
- * `aula` and `aula-method`, so the repository's bundles import the
- * very modules that the build task runs (aula-project). The worker of the pool is an entry
- * chunk too, `pool-worker` (`saved-worker` on a prebuilt page), not a Vite worker bundle: so it shares those modules with
- * the bundles, and the projects' code calls the engine that the worker loaded. The page's entry
+ * `outDir`. The two workers are entry chunks, `paint-worker` and `voice-worker`, not Vite worker bundles: so they share
+ * their code with the page. The page's entry
  * is `index`; the entry of the player lite (`lite.html`, src/main-lite.ts) is `lite`.
  *
  * Each chunk and asset is in `assets/`, with a hash of its content in its name (`nameFiles`). The
- * code gets the names of the entry chunks that it loads by URL, and of the list of the provided
- * modules, as constants (`AULA_FILE_*`). The page of a host, the player lite and the licenses have one too (`npmFolder`). Thus a browser that has an old copy of a file in its cache
+ * code gets the names of the entry chunks that it loads by URL as constants (`AULA_FILE_*`). The page of a host, the player lite and the licenses have one too (`npmFolder`). Thus a browser that has an old copy of a file in its cache
  * never mixes it with the files of a new build (#504). The build copies the one Tailwind CSS file of the repository (#2156). The React
  * part of the page (src/pages/, #1281) goes through the React Compiler (Babel, before Oxc strips
  * the types and makes the JSX calls of the automatic runtime). The base is `./`: each page of a site
@@ -416,11 +375,8 @@ export function appBuild(options: { root: string; outDir: string }): UserConfig 
     define: {
       "import.meta.env.AULA_BUILD_TAG": JSON.stringify(buildTag(aulaPackageVersion(), AULA_VOICE_RELEASE)),
       "import.meta.env.AULA_COMMIT_SHA": JSON.stringify(commitSha()),
-      // The version of aula that the page plays: it plays a video bundle of this version only.
-      "import.meta.env.AULA_VERSION": JSON.stringify(aulaPackageVersion()),
-      AULA_FILE_POOL_WORKER: JSON.stringify(`./${fileSlot("pool-worker")}`),
-      AULA_FILE_SAVED_WORKER: JSON.stringify(`./${fileSlot("saved-worker")}`),
-      AULA_FILE_PROVIDED: JSON.stringify(`./${fileSlot(PROVIDED)}`),
+      AULA_FILE_PAINT_WORKER: JSON.stringify(`./${fileSlot("paint-worker")}`),
+      AULA_FILE_VOICE_WORKER: JSON.stringify(`./${fileSlot("voice-worker")}`),
     },
     plugins: [
       reactCompiler(),
@@ -430,7 +386,7 @@ export function appBuild(options: { root: string; outDir: string }): UserConfig 
       kumoBody,
       polyfills(),
       importHelper(),
-      providedModules(),
+      usedWasm(),
       npmFolder(),
       thirdPartyNotices(),
     ],
@@ -444,10 +400,10 @@ export function appBuild(options: { root: string; outDir: string }): UserConfig 
       target: [...BROWSER_TARGETS],
       chunkSizeWarningLimit: 4096,
       // `.vite/manifest.json`: the chunks of each page and their imports. test/vite.test.ts reads it
-      // (which files only a dynamic page has). `aula build` copies no hidden
+      // (which files only a page whose browser speaks has). `aula build` copies no hidden
       // file, and the CLI package leaves it out (packages/aula-cli/scripts/bundle.ts).
       manifest: true,
-      // The license texts of the packages that the build inlines (MathJax, React, …): `aula build`
+      // The license texts of the packages that the build inlines (React, …): `aula build`
       // copies them into each site with the page, and `thirdPartyNotices` the rest (#1603).
       license: { fileName: LICENSES },
       modulePreload: {
@@ -460,12 +416,9 @@ export function appBuild(options: { root: string; outDir: string }): UserConfig 
         input: {
           index: `${options.root}/index.html`,
           lite: `${options.root}/lite.html`,
-          aula: here("../aula/src/index.ts"),
-          "aula-method": here("../aula-method/src/index.ts"),
-          "pool-worker": here("src/pool/pool-worker.ts"),
-          "saved-worker": here("src/saved/saved-worker.ts"),
+          "paint-worker": here(PAINT_WORKER),
+          "voice-worker": here(VOICE_WORKER),
         },
-        preserveEntrySignatures: "exports-only",
         output: {
           entryFileNames: "assets/[name]-[hash].js",
         },

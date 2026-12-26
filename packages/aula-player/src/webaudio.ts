@@ -48,7 +48,7 @@ export interface WorkletLike {
  * before 164 can stop for ever in `outputLatency`, and in `getOutputTimestamp`, which reads it: the
  * page's thread waits for the audio thread, which waits for the page's thread
  * (https://bugzilla.mozilla.org/show_bug.cgi?id=2087988). It happens when the sound starts, for
- * example at the first click, and then the tab is dead. Remove this when `BROWSERS` of aula-project
+ * example at the first click, and then the tab is dead. Remove this when `BROWSERS` (browsers.ts)
  * starts at Firefox 164. */
 const givesOutputLatency = (userAgent: string): boolean => {
   const firefox = /\bFirefox\/([0-9]+)/.exec(userAgent)?.[1];

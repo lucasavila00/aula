@@ -6,7 +6,7 @@
 // store `side`; the side column reads the UI state from its one store (`ui.store`). The island never starts again: a move to
 // another video or view keeps it, and another view than the player hides it.
 //
-// The pictures are on one canvas on the stage, which the render worker (src/render/) controls: the
+// The pictures are on one canvas on the stage, which the paint worker (src/render/) controls: the
 // page gives it the scene of each chapter and, on each animation frame, the frame to show. The
 // worker samples and paints it off the page's thread.
 
@@ -14,18 +14,10 @@ import { createStore, type Store } from "@tanstack/store";
 
 import { copyScene, type Either, FRAME_HEIGHT, type Listing, NOTICE_BAND } from "aula-engine";
 
-import type { ShownDiagnostic } from "./build/protocol.ts";
-
 import type { NarrationCatalog, NarrationLanguage } from "@beff/aula";
-import {
-  type BuildState,
-  type BuiltChapter,
-  type PlayedCaption,
-  readyEnd,
-  type Span,
-  type TimelineChapter,
-} from "aula-project";
-import { fill, plural, type UiStrings } from "./ui-catalog/index.ts";
+import { readyEnd, type Span } from "./ready.ts";
+import type { LoadedChapter, PlayedCaption, TimelineChapter, VideoState } from "./saved/state.ts";
+import { fill, type UiStrings } from "./ui-catalog/index.ts";
 import type { PlayerPage } from "./capabilities.ts";
 import type { RenderLike } from "./render/client.ts";
 import type { ShapedCaptions, ToRender } from "./render/protocol.ts";
@@ -91,32 +83,17 @@ interface ShownClip {
   failed: boolean;
 }
 
-/** `done/total`, after a space; nothing when the total is not known. */
-const count = ({ done, total }: { done: number; total: number }, unit: string): string =>
-  total > 0 ? ` ${String(done)}/${String(total)}${unit}` : "";
-
-/** The text of the loading indicator for `wait`: the step that the player waits for, with its
- * progress when the player knows it. The slides page uses it for its own indicator (#1324):
- * the same words, "Drawing chapter <n>…", when it waits for a chapter to draw. */
-export function waitText(wait: WaitReason, strings: UiStrings): string {
-  const waits = strings.waits;
-  if (wait.kind === "build") return waits.build;
-  if (wait.kind === "music") return fill(waits.music, { count: count(wait, "") });
-  if (wait.kind === "speak") {
-    const part = count(wait, plural(waits.cue, wait.total, strings.language));
-    return wait.chapter === 0
-      ? fill(waits.speakTitleCard, { count: part })
-      : fill(waits.speakChapter, { chapter: wait.chapter, count: part });
-  }
-  if (wait.kind === "draw")
-    return wait.chapter === 0 ? waits.drawTitleCard : fill(waits.drawChapter, { chapter: wait.chapter });
-  if (wait.kind === "sound")
-    return wait.chapter === 0 ? waits.soundTitleCard : fill(waits.soundChapter, { chapter: wait.chapter });
-  return fill(waits.narration, { count: count(wait, waits.sentences) });
+/** The text of the loading indicator for `wait`: the step that the player waits for. The slides page uses it for its own
+ * indicator (#1324). */
+export function waitText(wait: WaitReason, { waits }: UiStrings): string {
+  if (wait.kind === "video") return waits.video;
+  const { chapter } = wait;
+  if (wait.kind === "picture") return chapter === 0 ? waits.pictureTitleCard : fill(waits.pictureChapter, { chapter });
+  return chapter === 0 ? waits.soundTitleCard : fill(waits.soundChapter, { chapter });
 }
 
 /** The state of video second `at` in words, for the tooltip of the seek bar: "Ready" in a ready
- * part, what the build makes in the part that it makes now, else "Not made yet". */
+ * part, what loads in the part that loads now, else "Not made yet". */
 export function placeState(moment: Pick<Moment, "ready" | "making">, at: number, strings: UiStrings): string {
   if (readyEnd(moment.ready, at) > at) return strings.place.ready;
   const { making } = moment;
@@ -136,7 +113,6 @@ const sameBlock = (b: PlayedCaption, old: PlayedCaption | undefined | null): boo
 const sameChapter = (chapter: Transcribed, old: Transcribed | undefined | null): boolean =>
   chapter.title === old?.title &&
   chapter.start === old.start &&
-  chapter.timed === old.timed &&
   chapter.blocks.length === old.blocks.length &&
   chapter.blocks.every((b, j) => sameBlock(b, old.blocks[j]));
 
@@ -174,7 +150,7 @@ export class Page implements View {
   /** The played part of the seek bar, and its head: the position that shows. */
   readonly played: HTMLElement;
   readonly head: HTMLElement;
-  /** The ready parts on the seek bar, the part that the build makes now, and the tooltip of the
+  /** The ready parts on the seek bar, the part that loads now, and the tooltip of the
    * place under the pointer (#1025). */
   readonly ready: HTMLElement;
   readonly making: HTMLElement;
@@ -182,7 +158,7 @@ export class Page implements View {
   readonly ticks: HTMLElement;
   readonly time: HTMLElement;
   readonly mute: HTMLButtonElement;
-  /** The text of the caption for a screen reader: visually hidden, as the render worker draws
+  /** The text of the caption for a screen reader: visually hidden, as the paint worker draws
    * the caption on the canvas (the engine's commands, as the export draws it). */
   readonly captionText: HTMLElement;
   /** The loading indicator on the stage: a status line, empty when nothing loads. */
@@ -193,7 +169,7 @@ export class Page implements View {
   /** The comment button: it shows only on aula-cloud (`takesComment`), for a video with a paragraph. */
   readonly comment: HTMLButtonElement;
   /** The settings button (a cog) and its menu (#987): a main panel with a row for each setting and
-   * its value. The Narrator row opens the dialog of the prebuilt voices (#934). The Captions row opens its submenu in the same menu: it shows or hides the captions,
+   * its value. The Narrator row opens the dialog of the voices (#934). The Captions row opens its submenu in the same menu: it shows or hides the captions,
    * and sets their size. */
   readonly settings: HTMLButtonElement;
   /** The center play button of touch. */
@@ -215,7 +191,7 @@ export class Page implements View {
    * the voice setting and its dialog, the toast, and the tab of the side column. Its store is the one copy of the state. */
   readonly ui: Ui;
   /** The voice that speaks the video, in the Info dialog (pages/dialogs.tsx):
-   * null before its first build. */
+   * null before its times came. */
   readonly voiceInUse = createStore<string | null | undefined>(null);
   /** The chapters of the transcript, with their caption blocks. */
   private transcribed: readonly Transcribed[] = [];
@@ -230,7 +206,7 @@ export class Page implements View {
   private word = -1;
   /** The latest caption from the player; shown when captions are on. */
   private captionNow: CaptionPlace | null | undefined = null;
-  /** The caption that the render worker draws now: the key of its message. */
+  /** The caption that the paint worker draws now: the key of its message. */
   private drawnCaption = "";
   /** The writes of the DOM that change something: on each animation frame the page writes the DOM
    * only through it. */
@@ -247,15 +223,15 @@ export class Page implements View {
   private moment: Moment | null | undefined = null;
   /** The position and the playback state of the last frame, and the time text that shows. */
   private last = { now: 0, playback: "", time: "" };
-  /** The canvas of the pictures, which the render worker paints. */
+  /** The canvas of the pictures, which the paint worker paints. */
   readonly canvas: HTMLCanvasElement;
-  /** The render worker, once the canvas is its own. */
+  /** The paint worker, once the canvas is its own. */
   private renderer: RenderLike | null | undefined = null;
-  /** The id of the last scene given to the render worker. */
+  /** The id of the last scene given to the paint worker. */
   private scenes = 0;
   /** The loaded chapters, and the id of the scene of each. */
   private loaded = new Map<number, number>();
-  /** The textures that the render worker made for each loaded chapter, the ones it made again
+  /** The textures that the paint worker made for each loaded chapter, the ones it made again
    * too. */
   private textures = new Map<number, number>();
   /** The chapter and the second shown last. */
@@ -276,9 +252,9 @@ export class Page implements View {
   /** Called on a chapter click with its start. */
   onChapter: (start: number) => void = () => undefined;
   /** Called when the page has something to show in place of the loading splash: a picture on the
-   * stage, an error or a failed build. */
+   * stage, or an error. */
   onSettled: () => void = () => undefined;
-  /** Called when the page shows an error of the video or of a clip (`fail`). */
+  /** Called when the page shows an error of a clip (`fail`). */
   onFail: () => void = () => undefined;
   /** Called on a click of the comment button. Null: the page has no such button. */
   private onComment: (() => void) | null | undefined = null;
@@ -307,7 +283,7 @@ export class Page implements View {
   }
 
   /** Shows the view `view` of the URL: the player shows in its own view only. While it is hidden,
-   * the render worker gets no frame and no size (`show`, `startRenderer`); when it shows again, it
+   * the paint worker gets no frame and no size (`show`, `startRenderer`); when it shows again, it
    * draws the frame of the clock at once, at the size of the stage. */
   showView(view: PageView): void {
     const hidden = view !== "video";
@@ -344,7 +320,7 @@ export class Page implements View {
       stills: app.stills,
       slides: app.slides,
       splash: app.splash,
-      build: { voice: this.voiceInUse },
+      voice: this.voiceInUse,
     };
   }
 
@@ -388,8 +364,8 @@ export class Page implements View {
     if (this.voiceInUse.state !== voice) this.voiceInUse.setState(() => voice);
   }
 
-  /** Names the voice of the build of the video `name`, and shows its theme and its notice. */
-  watched(name: string, state: BuildState): void {
+  /** Names the voice of the video `name`, and shows its theme and its notice. */
+  watched(name: string, state: VideoState): void {
     this.playingVoice(state.voice);
     this.send({ type: "video", name, theme: state.theme });
     this.notice(state.theme?.notice);
@@ -404,6 +380,7 @@ export class Page implements View {
     language: NarrationLanguage,
     page: PlayerPage,
     mode: PageModeSource,
+    speaks: boolean,
   ) {
     this.strings = strings;
     this.document = document;
@@ -451,7 +428,7 @@ export class Page implements View {
         this.focus(target);
       },
     });
-    this.ui = createUi(dom, edge, startState(language, page, null, mode.ofHost));
+    this.ui = createUi(dom, edge, startState(language, page, null, mode.ofHost, speaks));
     // A page with no hover is touch until the first pointer says otherwise. A browser that does
     // not allow full screen (an iPhone) has no full screen button.
     this.send({
@@ -558,14 +535,14 @@ export class Page implements View {
       .join(" ");
   }
 
-  /** Posts `message` to the render worker, if there is one. */
+  /** Posts `message` to the paint worker, if there is one. */
   private post(message: ToRender): void {
     this.renderer?.post(message);
   }
 
   add(
     index: number,
-    { scene, width, height }: Pick<BuiltChapter, "scene" | "width" | "height">,
+    { scene, width, height }: Pick<LoadedChapter, "scene" | "width" | "height">,
     captions: ShapedCaptions,
   ): void {
     const id = ++this.scenes;
@@ -591,7 +568,7 @@ export class Page implements View {
   show(index: number | null | undefined, seconds: number, camera: number): void {
     if (this.box.hidden) return;
     const shown = index != null && this.loaded.has(index) ? index : null;
-    // The render worker finds the frame of the scene at the second, and the frame of the camera
+    // The paint worker finds the frame of the scene at the second, and the frame of the camera
     // at its second (#1247): the camera is drawn as at 1×.
     const at = shown == null ? 0 : seconds;
     const view = shown == null ? 0 : camera;
@@ -614,20 +591,19 @@ export class Page implements View {
     this.clipUrl = url;
   }
 
-  /** The notice of the video that the build loaded (`BuildState.theme.notice`, null for none):
+  /** The notice of the video (`VideoState.theme.notice`, null for none):
    * the side column shows it. The clips of the video always stop above the reserved notice band. */
   notice(text: string | null | undefined): void {
     if (text !== this.side.state.notice) this.publish({ notice: text });
   }
 
-  /** Shows the failure `reason` of the clip `clip`, once: the error the page shows for a build
-   * failure (`fail`), naming the clip file. Later failures of the same clip — its `error` event and
+  /** Shows the failure `reason` of the clip `clip`, once (`fail`), naming the clip file. Later failures of the same clip — its `error` event and
    * its rejected `play()` can both report one undecodable file — show nothing again, and `embed`
    * asks `play()` no more for a clip that has failed. */
   private failClip(clip: ShownClip, reason: string): void {
     if (clip.failed) return;
     clip.failed = true;
-    this.fail(fill(this.strings.clip.failed, { path: clip.path, reason }), []);
+    this.fail(fill(this.strings.clip.failed, { path: clip.path, reason }));
   }
 
   embed(clip: Clip | null | undefined): void {
@@ -763,7 +739,7 @@ export class Page implements View {
   }
 
   /** The chapters, and their gaps on the seek bar: each chapter is a segment of the bar. The side
-   * column has a row for each (src/pages/side.tsx). While the build runs, the starts and the
+   * column has a row for each (src/pages/side.tsx). With another voice, the starts and the
    * lengths change: React keeps the element of each row, so the focus on a row stays. */
   chapters(chapters: readonly TimelineChapter[], duration: number): void {
     this.timeline = chapters;
@@ -777,8 +753,7 @@ export class Page implements View {
     this.ticks.replaceChildren(...marks);
   }
 
-  /** The text of the transcript: the caption blocks of each chapter, with their times (a chapter
-   * that is not drawn has none, #1252). The side column shows it (src/pages/side.tsx). A transcript
+  /** The text of the transcript: the caption blocks of each chapter, with their times. The side column shows it (src/pages/side.tsx). A transcript
    * that does not change is not shown again: React keeps the elements of a chapter whose text does
    * not change, so the focus in it stays (#1231). */
   transcript(chapters: readonly Transcribed[]): void {
@@ -857,23 +832,19 @@ export class Page implements View {
     return this.player;
   }
 
-  /** Shows `message`, and the text of each diagnostic under it. */
-  fail(message: string, diagnostics: readonly ShownDiagnostic[]): void {
-    this.publish({ error: { message, diagnostics } });
+  /** Shows the error `message`. */
+  private fail(message: string): void {
+    this.publish({ error: message });
     this.onSettled();
     this.onFail();
   }
 
-  recover(): void {
-    this.publish({ error: null });
+  /** The web tests wait for the end of the work. */
+  working(working: boolean): void {
+    this.writes.attribute(this.main, "data-working", String(working));
   }
 
-  build(state: "running" | "failed" | "done"): void {
-    this.writes.attribute(this.main, "data-build", state);
-    if (state === "failed") this.onSettled();
-  }
-
-  /** Shows the caption of the latest text and the captions of the UI state: the render worker
+  /** Shows the caption of the latest text and the captions of the UI state: the paint worker
    * draws it over the frame, as the engine lays it out, and the hidden live region says its text.
    * With the Highlight spoken word setting on (#1198), the word at the position is marked. While
    * the controls show, the caption goes up above the seek bar. */
@@ -911,19 +882,17 @@ export class Page implements View {
 
   /** Shows the loading indicator of `moment` (null: none): the step that the player waits for
    * (`waitText`) and the spinner on the chapter that it waits for (where the ready part ends, the
-   * chapter that the text names), else on the chapter at the position, or the error of a failed
-   * build. The status line says it to a screen reader. The page keeps
+   * chapter that the text names), else on the chapter at the position. The status line says it to a screen reader. The page keeps
    * no flag of its own: each call sets every mark from `moment`, and changes only what is different
    * in the DOM. */
   private indicate(moment: Moment | null | undefined): void {
     const wait = moment?.loading ? moment.wait : null;
     const chapter = wait ? ("chapter" in wait ? wait.chapter : moment?.chapter) : null;
     if (chapter !== this.side.state.busy) this.publish({ busy: chapter });
-    const error = moment?.error;
-    this.writes.text(this.busy, error ?? (wait ? waitText(wait, this.strings) : ""));
-    this.writes.attribute(this.busy, "data-wait", error == null ? wait?.kind : "failed");
+    this.writes.text(this.busy, wait ? waitText(wait, this.strings) : "");
+    this.writes.attribute(this.busy, "data-wait", wait?.kind);
     // The center buttons hide while the indicator shows.
-    this.writes.attribute(this.box, "data-loading", error != null || wait ? "true" : null);
+    this.writes.attribute(this.box, "data-loading", wait ? "true" : null);
   }
 
   /** The controls at one animation frame, only from `moment`. While `moment.loading`, the page
@@ -953,7 +922,7 @@ export class Page implements View {
     this.writes.attribute(this.playButton, "aria-label", press);
     this.writes.attribute(this.centerPlay, "aria-label", press);
     // The controls can hide while the video plays: the UI state changes only when that changes.
-    const playing = playback === "playing" && !moment.waiting && moment.error == null;
+    const playing = playback === "playing" && !moment.waiting;
     if (playing !== this.ui.state.controls.playing) this.send({ type: "playing", playing });
     this.paintCurrent(moment.chapter);
     this.paintBlock(moment.caption);
@@ -980,8 +949,8 @@ export class Page implements View {
   }
 
   /** Shows the ready parts of `moment` on the seek bar (only when the list or the length changes),
-   * and the part that the build makes now; null: none. The ready parts are one gradient, and the
-   * part that is being made a clip of its stripes, so a change needs no layout: the bar changes
+   * and the part that loads now; null: none. The ready parts are one gradient, and the
+   * part that loads a clip of its stripes, so a change needs no layout: the bar changes
    * while the video plays. Each one keeps its parts in seconds in `data-span` ("start-end", the
    * parts apart with a space). */
   private paintReady(moment: Moment | null | undefined): void {

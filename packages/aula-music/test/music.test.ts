@@ -245,11 +245,11 @@ test("the mix of a chapter is its music with each sound at its place", async () 
   const bed = loadMusicBed(tested, "major-125", stems, MIX);
   const sound = new Float32Array(RATE).fill(0.25);
   const music = bed.chapter(timeline, [sound], 1, 3);
-  using mixer = chapterMixer(tested, bed, timeline, [sound], 1, 3, 24_000);
-  const out = mixer.mix([sound], 1);
+  using mixer = chapterMixer(tested, bed, timeline, [sound], 1, 3);
+  const out = mixer.mix([sound]);
   // With no music: the sounds in silence, at the gain of the mix, and no tail.
   const two = [new Float32Array([0.5, 1])];
-  const silent = chapterMixer(tested, null, oneCue(narration, 1, 2), two, 1, 3, 24_000).mix(two, 1);
+  const silent = chapterMixer(tested, null, oneCue(narration, 1, 2), two, 1, 3).mix(two);
   expect(silent.length).toBe(narration.endFrame);
   const gain = silent[2] ?? 0;
   // The gain of the mix is -2 dB (crates/aula-stage/src/mix.rs).
@@ -282,12 +282,12 @@ test("an error in the scope of a mixer frees its music in the engine", async () 
   for (const bed of [loadMusicBed(tested, "major-125", stems, MIX), null]) {
     let kept: ChapterMixer | undefined | null;
     expect(() => {
-      using mixer = chapterMixer(tested, bed, timeline, sound, 1, 3, 24_000);
+      using mixer = chapterMixer(tested, bed, timeline, sound, 1, 3);
       kept = mixer;
-      mixer.mix(sound, 1);
+      mixer.mix(sound);
       throw new Error("stopped");
     }).toThrow("stopped");
     // The engine has no music for a freed mixer.
-    expect(() => kept?.mix(sound, 1)).toThrow('Not a valid "ChapterMix" resource');
+    expect(() => kept?.mix(sound)).toThrow('Not a valid "ChapterMix" resource');
   }
 });

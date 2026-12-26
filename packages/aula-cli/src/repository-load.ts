@@ -24,7 +24,6 @@ import {
   noAulaJson,
   SOURCE_PREFIX,
   type DeclaredModules,
-  type DrawnThumbnail,
   type BundleCapability,
   loadBuiltVideos,
   type LoadedRepository,
@@ -57,6 +56,7 @@ import {
   once,
   type AssetsCapability,
   type RunStorageCapability,
+  type SceneFile,
 } from "aula-engine";
 
 import type { RepositoryModulesCapability, TypeCheckCapability } from "./capabilities.ts";
@@ -416,7 +416,7 @@ export function selectVideo(built: Pick<BuiltRepository, "loaded" | "ids">): Laz
 /** What the lazy parts of a video give a check: their findings, and the thumbnail (null with an error in it). */
 interface CheckedParts {
   findings: Diagnostic[];
-  thumbnail: DrawnThumbnail | null | undefined;
+  thumbnail: SceneFile | null | undefined;
 }
 
 /** The lazy parts of the listed videos `ids` of an open repository, by id (ADR 16): the `chapter-static-import` errors of
@@ -438,7 +438,6 @@ export async function repositoryPartsOf(
   );
   const engine = await getEngineMemoized(capabilities);
   const partFindingsOf = await partFindings(capabilities, built.bundle, projects);
-  // Every module loads before the first drawing: a formula that a module makes when it loads counts for each video.
   const modules = await Promise.all(
     projects.map(async (project) => ({ project, module: await project.thumbnailModule() })),
   );

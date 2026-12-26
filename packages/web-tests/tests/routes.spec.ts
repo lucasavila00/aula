@@ -1,9 +1,8 @@
 import type { Locator, Page } from "@playwright/test";
 
 import { expect, test } from "@playwright/test";
-import { fastNarrators } from "../fast-narrator.ts";
 import { BASE_PATH } from "../sites.ts";
-import { fakeNarrator } from "../narrator-swap.ts";
+import { fakeVoice, quietVoice } from "../fake-voice.ts";
 import { playlistItems, views, waitForPage } from "../test.ts";
 
 // The URL of each video (#904), on the site of fixtures/playlist that `aula build --base` made,
@@ -12,12 +11,12 @@ import { playlistItems, views, waitForPage } from "../test.ts";
 // videos, and the view switch of a video opens its article and back — deep-links.spec.ts checks
 // those moves (it also runs on this base group), with no load of the page. The rules of the URL
 // and the title are in aula-player's repository-state.test.ts: the tests here check them with the real
-// history and base path. A fake narrator speaks silence at once (fast-narrator.ts).
+// history and base path. A fake voice speaks silence at once (fake-voice.ts).
 
 const SPEAK_MS = 50;
 
 test.beforeEach(async ({ page }) => {
-  await fakeNarrator(page, fastNarrators, SPEAK_MS);
+  await fakeVoice(page, quietVoice, SPEAK_MS);
 });
 
 // The views of a video (#1260, #1261): the switch of a video whose theme turns its article off is
@@ -611,7 +610,7 @@ test("stepping into a chapter whose bytes are in the render worker shows no load
   const seen = await page.evaluate(
     () => document.querySelector<HTMLElement>(".slides-frame .busy")?.dataset["seen"] ?? "",
   );
-  expect(seen.split("|")).not.toContain("Drawing chapter 1…");
+  expect(seen.split("|")).not.toContain("Loading chapter 1…");
   await expect(slides(page).locator(".slides-frame .busy")).toBeHidden();
   await expect(slides(page).locator(".slides-frame")).not.toHaveAttribute("aria-busy", "true");
 });
@@ -649,8 +648,7 @@ test("toggling the views away and back while its chapter is still drawing (#1386
   // the slides. The first page unmounts with its paint still in flight; the second mounts fresh, gives its
   // canvas, and paints. Before the fix the unmounted page's `show` reached the render
   // worker ahead of the new page's canvas and took the app to the error screen ("the slide
-  // canvas is not given yet", then "PoolFailure: the worker pool is closed" as the crash
-  // stopped the pool).
+  // canvas is not given yet").
   await waitForPage(
     page,
     () =>
@@ -686,10 +684,9 @@ test("toggling the views away and back while its chapter is still drawing (#1386
 test("walking across a chapter boundary moves no chapter bytes over the page's thread (#1324)", async ({ page }) => {
   // The binary bytes of every message that the page's thread posts to a worker or a port, or
   // gets from one: the byteLength of each ArrayBuffer and view in the message and in its transfer
-  // list. A chapter's scene and text scenes go from the build worker to the render worker over
-  // their own port: the page posts and gets only small messages, so a
+  // list. A chapter's scene stays in the paint worker: the page posts and gets only small messages, so a
   // walk across a chapter boundary moves no bytes over its thread. Bytes do not stretch with the
-  // load of the machine, as a time does. The narrator swap (narrator-swap.ts) makes `Worker` of
+  // load of the machine, as a time does. The swap of the voice (fake-voice.ts) makes `Worker` of
   // the window fixed, so the incoming messages are counted on the prototypes of the receivers.
   await page.addInitScript(() => {
     const tally = { counting: false, bytes: 0, messages: [] as string[] };
@@ -762,10 +759,10 @@ test("walking across a chapter boundary moves no chapter bytes over the page's t
   });
   await page.goto("start-here/slides/");
   await settled(page, "c0");
-  // The count starts once the build is done: during the cold build the hidden player takes each
-  // chapter's scene and sound as they come, so the video plays at once. The walk measures the
+  // The count starts once the sound is made: before, the hidden player takes the
+  // sound as it comes, so the video plays at once. The walk measures the
   // slides' own path.
-  await expect(page.locator("main")).toHaveAttribute("data-build", "done", { timeout: 60_000 });
+  await expect(page.locator("main")).toHaveAttribute("data-working", "false", { timeout: 60_000 });
   await page.evaluate(() => {
     Reflect.set(Reflect.get(window, "aulaBytes"), "counting", true);
   });

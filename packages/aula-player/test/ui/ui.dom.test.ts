@@ -15,7 +15,7 @@ import type { LockWindow } from "../../src/fill-screen.ts";
 import { uiStrings } from "../../src/ui-catalog/index.ts";
 import { browserEdge, type FullscreenDocument, type Outside } from "../../src/ui/edge.ts";
 import { listen, uiDom } from "../../src/ui/render.ts";
-import { AWAKE_MS, rowShown, prebuiltVoice, setting, TURN_MS, type UiEvent } from "../../src/ui/state.ts";
+import { AWAKE_MS, shownVoice, setting, TURN_MS, type UiEvent } from "../../src/ui/state.ts";
 import { CATALOG, spokenBy, started } from "../fixtures/catalog.ts";
 import { createUi, type Ui } from "../../src/ui/ui.ts";
 
@@ -43,11 +43,10 @@ const memory = (): SettingStore & { entries: Map<string, string> } => {
 /** The fields of the theme of a video with the default captions. */
 const THEME: VideoTheme = {
   captions: { on: true, size: "medium", colors: "white-on-dark" },
-  pauses: { paragraphPauseSeconds: 2, sentencePauseSeconds: 1 },
 };
 
-/** The prebuilt voices of a video that starts with Maeve. */
-const MAEVE: Offered = { initial: "phonon/maeve", prebuilt: spokenBy("en") };
+/** The voices of a video that starts with Maeve. */
+const MAEVE: Offered = { initial: "phonon/maeve", voices: spokenBy("en") };
 
 /** What the app and the page give the UI, as plain fakes on the store `settings`. They record what
  * the UI asks: the calls of the voice, the output levels and the calls of the full screen API. They
@@ -76,8 +75,8 @@ const fakeEdge = (settings: SettingStore) => {
     useSpeed: (speed) => {
       calls.push(`speed ${String(speed)}`);
     },
-    useTuning: (tuning) => {
-      calls.push(`tune ${JSON.stringify(tuning)}`);
+    useMix: (mix) => {
+      calls.push(`mix ${JSON.stringify(mix)}`);
     },
   };
   return { outside, calls, timers, levels, screen, clock, player, window };
@@ -128,14 +127,14 @@ const mountDialogs = (props: Parameters<typeof PlayerControls>[0]): void => {
   });
 };
 
-/** Opens a video with the prebuilt voices `offered`, as the app does, with the choice that `store` keeps. */
+/** Opens a video with the voices `offered`, as the app does, with the choice that `store` keeps. */
 const offer = (ui: { send: (event: UiEvent) => void }, store: SettingStore, offered: Offered): void => {
-  ui.send({ type: "offer narrators", offered, narrator: readSettings(store, offered.prebuilt).narrator });
+  ui.send({ type: "offer narrators", offered, narrator: readSettings(store, offered.voices).narrator });
 };
 
 /** A UI on a new page with `fake`, as the app makes it: it reads the kept settings one time. The
  * edge is the browser's on happy-dom, with the fakes. `full` is the element in full screen;
- * `offered`, the voices of a prebuilt page. */
+ * `offered`, the voices of the video. */
 const open = (fake: Fake, full: Element | null | undefined, offered?: Offered | null | undefined): Ui => {
   unmountDialogs();
   document.body.innerHTML = markup(ENGLISH);
@@ -182,7 +181,7 @@ const open = (fake: Fake, full: Element | null | undefined, offered?: Offered | 
     shell: {
       mounts: { main, player: dom.player, dialogs: dom.player.querySelector<HTMLElement>(".dialogs") ?? main },
       strings: uiStrings("en"),
-      build: { voice: createStore<string | null | undefined>("aula/george") },
+      voice: createStore<string | null | undefined>("aula/george"),
       ui: { state: ui.store, send },
     },
   });
@@ -308,7 +307,6 @@ test("the captions with no key are the video's value: the captions of its theme,
     name: "quiet",
     theme: {
       captions: { on: false, size: "large", colors: "white-on-dark" },
-      pauses: { paragraphPauseSeconds: 2, sentencePauseSeconds: 1 },
     },
   });
   expect(rowValue()).toBe("Auto · Off");
@@ -322,7 +320,6 @@ test("the captions with no key are the video's value: the captions of its theme,
     name: "quiet",
     theme: {
       captions: { on: false, size: "large", colors: "white-on-dark" },
-      pauses: { paragraphPauseSeconds: 2, sentencePauseSeconds: 1 },
     },
   });
   expect(setting(again.state, "captions")).toEqual({ on: true, size: "large" });
@@ -339,7 +336,6 @@ test("the caption colours (#1159): the theme's with no key; a pick keeps the vie
     name: "credits",
     theme: {
       captions: { on: true, size: "medium", colors: "yellow-on-dark" },
-      pauses: { paragraphPauseSeconds: 2, sentencePauseSeconds: 1 },
     },
   } as const;
   const ui = open(fakeEdge(store), null);
@@ -411,7 +407,7 @@ test("a pick keeps the voice; a new page on the same store starts with it, and s
   expect(calls).toEqual(["expect aula/george", "use aula/george"]);
   const again = fakeEdge(store);
   const ui = open(again, null, MAEVE);
-  expect(prebuiltVoice(ui.state)).toBe("aula/george");
+  expect(shownVoice(ui.state)).toBe("aula/george");
   expect(again.calls).toEqual([]);
   expect(currentVoice()).toBe("George (male)");
   expect(document.body.querySelector("[data-open=narrator] .value")?.textContent).toBe("George");
@@ -431,7 +427,7 @@ test("kept values that do not parse here: each setting is its default, with no t
     store.setItem(SETTINGS.narrator.key, value);
     store.setItem(SETTINGS.captions.key, '{"on":false,"size":"huge"}');
     const ui = open(fakeEdge(store), null, MAEVE);
-    expect(prebuiltVoice(ui.state)).toBe("phonon/maeve");
+    expect(shownVoice(ui.state)).toBe("phonon/maeve");
     expect(setting(ui.state, "captions")).toEqual({ on: true, size: "medium" });
     expect(toast()).toBe("");
     expect(currentVoice()).toBe("Use initial (Maeve)");
@@ -505,7 +501,6 @@ test("the live region of the caption says nothing while the captions are off, an
       title: "One",
       start: 0,
       blocks: [captionBlock(0, "A dot appears."), captionBlock(1, "Then a line.")],
-      timed: true,
     },
   ]);
   const line = page.captionText;
@@ -625,15 +620,15 @@ test("the Narrator row closes the menu and opens the dialog of the voices, whose
 const rows = (): (string | null | undefined)[] =>
   [...document.body.querySelectorAll(".voices-list [data-voice]")].map((row) => row.getAttribute("data-voice"));
 
-test("the dialog has only the prebuilt voices of the video, each in its group, after 'Use initial'", () => {
-  open(fakeEdge(memory()), null, { initial: "phonon/zoey", prebuilt: ["phonon/zoey", "aula/george"] });
+test("the dialog has only the voices of the video, each in its group, after 'Use initial'", () => {
+  open(fakeEdge(memory()), null, { initial: "phonon/zoey", voices: ["phonon/zoey", "aula/george"] });
   settingsButton().click();
   menuItem("narrator").click();
   expect(rows()).toEqual(["", "aula/george", "phonon/zoey"]);
   expect(voiceRow("Use initial (Zoey)").getAttribute("data-voice")).toBe("");
 });
 
-test("a page whose browser speaks has no Narrator row", () => {
+test("a page that does not know its video has no Narrator row", () => {
   open(fakeEdge(memory()), null);
   expect(rowShows()).toBe(false);
 });
@@ -647,15 +642,15 @@ const rowShows = (): boolean => {
   return row != null && !row.hidden;
 };
 
-test("on a prebuilt page, a video with one prebuilt voice has no Narrator row and plays with that voice, not with the voice that the browser kept; with two prebuilt voices the row shows", () => {
+test("a video with one voice has no Narrator row and plays with that voice, not with the voice that the browser kept; with two voices the row shows", () => {
   const zoey = "phonon/zoey";
-  const mix = { thumbnail: { scene: { name: "a", bytes: 1 }, pictures: [] }, times: {} };
-  const prebuilt = {
+  const files = { thumbnail: { scene: { name: "a", bytes: 1 }, pictures: [] }, times: {} };
+  const saved = {
     mixFolder: "https://videos.example/aula-mix/",
     videos: {
-      one: { narrator: zoey, prebuiltVoices: [zoey], mix },
-      two: { narrator: zoey, prebuiltVoices: [zoey, "aula/george"], mix },
-      three: { narrator: zoey, prebuiltVoices: [zoey, "aula/george"], mix },
+      one: { narrator: zoey, voices: [zoey], ...files },
+      two: { narrator: zoey, voices: [zoey, "aula/george"], ...files },
+      three: { narrator: zoey, voices: [zoey, "aula/george"], ...files },
     },
   };
   const store = memory();
@@ -663,26 +658,23 @@ test("on a prebuilt page, a video with one prebuilt voice has no Narrator row an
   const ui = open(fake, null);
   /** Opens `video`, as the app does. */
   const choose = (video: string): void => {
-    offer(ui, store, offeredNarrators(prebuilt, video));
+    offer(ui, store, offeredNarrators(saved, video));
     ui.send({ type: "video", name: video, theme: THEME });
   };
   choose("two");
   expect(rowShows()).toBe(true);
   voiceRow("George (male)").click();
-  expect(prebuiltVoice(ui.state)).toBe("aula/george");
+  expect(shownVoice(ui.state)).toBe("aula/george");
   const kept = store.entries.get(SETTINGS.narrator.key);
   expect(kept).toContain("aula/george");
   choose("one");
   expect(rowShows()).toBe(false);
-  expect(prebuiltVoice(ui.state)).toBe(zoey);
-  // The page plays final sounds: it has no setting of the pauses and of the music.
-  expect(rowShown(ui.state, "pauses")).toBe(false);
-  expect(rowShown(ui.state, "mix")).toBe(false);
+  expect(shownVoice(ui.state)).toBe(zoey);
   expect(store.entries.get(SETTINGS.narrator.key)).toBe(kept);
   // The kept voice is the setting again on a video that offers it.
   choose("three");
   expect(rowShows()).toBe(true);
-  expect(prebuiltVoice(ui.state)).toBe("aula/george");
+  expect(shownVoice(ui.state)).toBe("aula/george");
 });
 
 test("the Info row of the settings menu and Info of the player's context menu open the Info dialog with the name of the voice; Close and Escape close it", () => {
@@ -851,75 +843,36 @@ test("full screen on a phone held upright: the page asks for landscape, and a to
   expect(toast()).toBe("");
 });
 
-test("the Pauses row: 'Auto · <value>', a typed pause keeps the viewer's value and makes the video again; the reset removes its key", () => {
-  const store = memory();
-  const fake = fakeEdge(store);
-  const ui = open(fake, null);
-  ui.send({
-    type: "video",
-    name: "slow",
-    theme: { ...THEME, pauses: { paragraphPauseSeconds: 3, sentencePauseSeconds: 0.5 } },
-  });
-  const row = menuItem("pauses");
-  expect(row.querySelector(".value")?.textContent).toBe("Auto · 3 s · 0.5 s");
-  expect(row.getAttribute("data-choice")).toBe("video");
-  settingsButton().click();
-  menuItem("advanced").click();
-  row.click();
-  expect(focused()).toBe("pause:paragraph");
-  const field = menuItem("pause:sentence");
-  if (!(field instanceof HTMLInputElement)) throw new Error("the sentence pause is not an input");
-  expect(field.value).toBe("0.5");
-  expect(menuItem("reset:pauses").textContent).toBe("Auto: the video's value (3 s · 0.5 s)");
-  typeIn(field, "0.25");
-  leave(field);
-  expect(row.querySelector(".value")?.textContent).toBe("3 s · 0.25 s");
-  expect(row.getAttribute("data-choice")).toBe("viewer");
-  expect(store.getItem(SETTINGS.pauses.key)).toBe('{"paragraphPauseSeconds":3,"sentencePauseSeconds":0.25}');
-  expect(fake.calls.at(-1)).toBe(
-    `tune ${JSON.stringify({ pauses: { paragraphPauseSeconds: 3, sentencePauseSeconds: 0.25 }, mix: CATALOG.mix })}`,
-  );
-  // A pause under 0 changes nothing: the field shows the pause again when it loses the focus.
-  typeIn(field, "-1");
-  leave(field);
-  expect(store.getItem(SETTINGS.pauses.key)).toBe('{"paragraphPauseSeconds":3,"sentencePauseSeconds":0.25}');
-  menuItem("reset:pauses").click();
-  expect(field.value).toBe("0.5");
-  expect(row.querySelector(".value")?.textContent).toBe("Auto · 3 s · 0.5 s");
-  expect(store.getItem(SETTINGS.pauses.key)).toBeNull();
-  expect(fake.calls.at(-1)).toBe(`tune ${JSON.stringify({ pauses: null, mix: CATALOG.mix })}`);
-});
-
 test("a number field keeps the typed text until the viewer leaves it or presses Enter; a step applies at once", () => {
   const store = memory();
   const fake = fakeEdge(store);
   open(fake, null);
   settingsButton().click();
   menuItem("advanced").click();
-  menuItem("pauses").click();
-  const field = menuItem("pause:sentence");
-  if (!(field instanceof HTMLInputElement)) throw new Error("the sentence pause is not an input");
-  expect(field.value).toBe("1");
+  menuItem("mix").click();
+  const field = menuItem("mix:hold");
+  if (!(field instanceof HTMLInputElement)) throw new Error("the hold is not an input");
+  expect(field.value).toBe("4");
   // Typed text shows, and changes nothing yet.
   typeIn(field, "0.2");
   expect(field.value).toBe("0.2");
-  expect(store.getItem(SETTINGS.pauses.key)).toBeNull();
+  expect(store.getItem(SETTINGS.mix.key)).toBeNull();
   // Enter applies it.
   flushSync(() => {
     field.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
   });
-  expect(JSON.parse(store.getItem(SETTINGS.pauses.key) ?? "null")).toMatchObject({ sentencePauseSeconds: 0.2 });
+  expect(JSON.parse(store.getItem(SETTINGS.mix.key) ?? "null")).toMatchObject({ holdSeconds: 0.2 });
   expect(field.value).toBe("0.2");
   // A step (an `input` event with no `inputType`) applies at once, with no blur.
   putIn(field, "0.3", false);
-  expect(JSON.parse(store.getItem(SETTINGS.pauses.key) ?? "null")).toMatchObject({ sentencePauseSeconds: 0.3 });
+  expect(JSON.parse(store.getItem(SETTINGS.mix.key) ?? "null")).toMatchObject({ holdSeconds: 0.3 });
   expect(field.value).toBe("0.3");
   // Text that is not a number shows while typed, and leaving the field shows the number again.
   typeIn(field, "");
   expect(field.value).toBe("");
   leave(field);
   expect(field.value).toBe("0.3");
-  expect(JSON.parse(store.getItem(SETTINGS.pauses.key) ?? "null")).toMatchObject({ sentencePauseSeconds: 0.3 });
+  expect(JSON.parse(store.getItem(SETTINGS.mix.key) ?? "null")).toMatchObject({ holdSeconds: 0.3 });
 });
 
 test("the Music row: a typed duck keeps the viewer's mix, and a new page reads it; the reset removes its key", () => {
@@ -938,7 +891,7 @@ test("the Music row: a typed duck keeps the viewer's mix, and a new page reads i
   typeIn(bass, "-9");
   leave(bass);
   const mix = { ...CATALOG.mix, ducksDb: { ...CATALOG.mix.ducksDb, bass: -9 } };
-  expect(fake.calls.at(-1)).toBe(`tune ${JSON.stringify({ pauses: null, mix })}`);
+  expect(fake.calls.at(-1)).toBe(`mix ${JSON.stringify(mix)}`);
   expect(row.getAttribute("data-choice")).toBe("viewer");
   const again = open(fakeEdge(store), null);
   expect(setting(again.state, "mix")).toEqual(mix);

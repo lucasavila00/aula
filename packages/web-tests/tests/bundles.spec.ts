@@ -25,7 +25,7 @@ function sendJson(response: ServerResponse, json: unknown): void {
 /** Waits until the build of the page is done, and plays. */
 async function plays(page: Page): Promise<void> {
   const main = page.locator("main");
-  await expect(main).toHaveAttribute("data-build", "done", { timeout: 120_000 });
+  await expect(main).toHaveAttribute("data-working", "false", { timeout: 120_000 });
   await page.locator("main .play").click();
   await expect(main).toHaveAttribute("data-playback", "playing", { timeout: 60_000 });
   await expect(page.getByRole("alert")).toBeHidden();
@@ -81,6 +81,5 @@ for (const [change, message] of [
     const alert = page.getByRole("alert");
     await expect(alert).toContainText(message, { timeout: 120_000 });
     await expect(alert).toContainText("aula build");
-    await expect(page.locator("main")).toHaveAttribute("data-build", "failed");
   });
 }

@@ -1,34 +1,13 @@
-// The skeletons of a prebuilt page (packages/aula-player/src/splash/skeleton.ts): the empty shape of each kind of page, and
+// The loading screens of the page (packages/aula-player/src/splash/skeleton.ts): the empty shape of each kind of page, and
 // the box of the video alone, which the card in a chat and the embed show. The spinner appears after its delay. The
 // toolbar sets the mode and the viewport.
 import type { Meta, StoryObj } from "@storybook/react-vite";
 
-import {
-  SKELETONS,
-  skeletonMarkup,
-  type SkeletonName,
-  skeletonStyle,
-} from "../../../aula-player/src/splash/skeleton.ts";
-
-/** The skeleton `name` in `language`. `failed`: a script of the page did not load. */
-function Skeleton({ name, language, failed }: { name: SkeletonName; language: string; failed: boolean }) {
-  return (
-    <>
-      {/* The stylesheet of the Storybook has the classes of the layout. */}
-      <style>{skeletonStyle("")}</style>
-      <section
-        id="splash"
-        data-aula-screen={name}
-        data-failed={failed ? "" : undefined}
-        lang={language}
-        dangerouslySetInnerHTML={{ __html: skeletonMarkup(name) }}
-      />
-    </>
-  );
-}
+import { SKELETONS } from "../../../aula-player/src/splash/skeleton.ts";
+import { Skeleton } from "./skeleton.tsx";
 
 const meta = {
-  title: "Splash/Skeleton of a prebuilt page",
+  title: "Loading screen",
   component: Skeleton,
   args: { name: "video", language: "en", failed: false },
   argTypes: {

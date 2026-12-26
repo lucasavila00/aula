@@ -1,12 +1,11 @@
-// The saved videos of a prebuilt page, in its worker. They take the place of the build (build/host.ts) for the page, with
-// the same messages: the page does not know if a video is drawn or saved.
+// The videos of the page, in its paint worker.
 //
-// `aula mix` drew each chapter with each prebuilt voice, and mixed its sound (packages/aula-cli/src/mix.ts). The file of the
-// times of a video by a voice has all that the player shows of it but the scenes, the pictures and the sounds. So the
-// timeline, the captions, the text of the article and the length are there after one small file. The loader (loader.ts) loads the rest around
-// the position. The article, the slides and the thumbnails read the scenes that they show.
+// `aula build` and `aula mix` drew each chapter with each voice (packages/aula-cli/src/mix.ts). The file of the
+// times of a video by a voice has all that the player shows of it but the scenes, the pictures and the sound. So the
+// timeline, the captions, the text of the article and the length are there after one small file. The loader (loader.ts)
+// loads the rest around the position, and makes the sound: from files, or with the voice of the page. The article, the slides and the thumbnails read the scenes that they show.
 
-import type { Capabilities } from "@beff/diy";
+import type { Capabilities, Capability } from "@beff/diy";
 import {
   type AssetsCapability,
   fault,
@@ -17,23 +16,29 @@ import {
   type Time,
 } from "aula-engine";
 import type { ClockCapability, HttpCapability } from "aula-engine/capability";
-import type { ChapterTimes, PrebuiltSite, PrebuiltVideo, VideoTimes } from "aula-engine/contract";
-import type { BuildState, BuiltChapter, Place, PlayedVideo } from "aula-project";
+import type { ChapterTimes, SavedSite, VideoFiles, VideoTimes } from "aula-engine/contract";
+import type { MusicMix } from "aula-music";
 
-import type { FromBuild, ToBuild } from "../build/protocol.ts";
-import { statePost } from "../build/state-post.ts";
-import { transferables } from "../pool/transfer.ts";
+import { assetResponse, type AssetStore, checkedFile } from "../asset-cache.ts";
 import type { SlideChapterBytes } from "../render/protocol.ts";
-import { getTimesMemoized, readScene } from "./files.ts";
+import type { Voice } from "../voice/protocol.ts";
+import { transferables } from "../workers/transfer.ts";
+import { getTimesMemoized, readScene, type TimesFile } from "./files.ts";
 import { type VideoLoader, videoLoader } from "./loader.ts";
+import type { FromVideos, ToVideos } from "./protocol.ts";
+import type { LoadedChapter, Place, PlayedVideo, VideoState } from "./state.ts";
+import { statePost } from "./state-post.ts";
 
-/** The bag of the worker of a prebuilt page. */
-export type SavedIo = AssetsCapability | ClockCapability | HttpCapability | RunStorageCapability;
+/** The copies of the files of a host that the browser keeps (asset-cache.ts). */
+type KeptFilesCapability = Capability<"kept", AssetStore>;
+
+/** The bag of the paint worker. */
+export type PaintIo = AssetsCapability | ClockCapability | HttpCapability | KeptFilesCapability | RunStorageCapability;
 
 /** The start of a video. */
 const START: Time = { sample: 0, seconds: 0 };
 
-/** The timeline of the video with the times `times`, as the engine gives it for a drawn video. The module of the sampler
+/** The timeline of the video with the times `times`, as the player reads it. The module of the sampler
  * makes each second (ADR 13). */
 function playedVideo(module: SamplerModule, { outlines, chapters }: VideoTimes): PlayedVideo {
   const samples = chapters.flatMap(({ cues, clips, captions }) => [
@@ -74,49 +79,66 @@ interface Open {
   video: PlayedVideo;
   loader: VideoLoader;
   /** What the page shows of each chapter whose scene is loaded. */
-  shown: Map<number, BuiltChapter>;
+  shown: Map<number, LoadedChapter>;
 }
 
-/** The saved videos of `site`: `post` posts a message to
- * the page, and `sendSlides` sends the scenes of a slide straight to the render task. Give it each message of the page. */
-export function savedHost(
-  capabilities: Capabilities<SavedIo>,
-  site: PrebuiltSite,
-  post: (message: FromBuild, transfer: Transferable[]) => void,
-  sendSlides: (message: SlideChapterBytes, transfer: Transferable[]) => void,
-): (message: ToBuild) => void {
+/** What the videos have besides the bag. */
+export interface VideosOptions {
+  site: SavedSite;
+  /** The voice of the page. Null: each sound is a file. */
+  voice: Voice | null | undefined;
+  /** The absolute URL of each hosted file of the site (the stems of the music), by its SHA-256. */
+  hosted: ReadonlyMap<string, string>;
+  /** Posts a message to the page. */
+  post: (message: FromVideos, transfer: Transferable[]) => void;
+  /** Gives the scenes of a slide to the render task. */
+  slides: (chapter: SlideChapterBytes) => void;
+}
+
+/** The videos of `site`. Give it each message of the page. */
+export function videosHost(
+  capabilities: Capabilities<PaintIo>,
+  { site, voice, hosted, post, slides: sendSlides }: VideosOptions,
+): (message: ToVideos) => void {
   const states = statePost(post);
   /** The voice that the viewer picked: null for the initial narrator. */
   let picked: string | null | undefined = null;
   let rate: number | null | undefined = null;
+  let mix: MusicMix | null | undefined = null;
   let speed = 1;
   let place: Place = { chapter: 0, seconds: 0 };
   /** The video that the page watches, with the number of the watch: null before the first one. */
   let watched: { watch: number; name: string } | null | undefined = null;
   let open: Open | null | undefined = null;
   /** The chapters of the voice before a change of it: the player shows each one until the new one is loaded. */
-  let held: (BuiltChapter | undefined | null)[] = [];
+  let held: (LoadedChapter | undefined | null)[] = [];
   /** The number of the last `load`: an older one that ends is dropped. */
   let loads = 0;
 
-  const videoOf = (name: string): PrebuiltVideo =>
+  /** The WAV file of a stem of the music. */
+  const stem = (sha256: string): Promise<Uint8Array> => {
+    const url = hosted.get(sha256) ?? fault(`the site has no file of the music (${sha256})`, "build the site again");
+    const { kept, http } = capabilities;
+    return checkedFile(kept, url, assetResponse(kept, url, http), sha256);
+  };
+  const videoOf = (name: string): VideoFiles =>
     (Object.hasOwn(site.videos, name) ? site.videos[name] : null) ??
     fault(`the page has no saved video ${name}`, "build the site again");
-  const voiceOf = (video: PrebuiltVideo): string => picked ?? video.narrator;
+  const voiceOf = (video: VideoFiles): string => picked ?? video.narrator;
   /** The times of the video `name` by the voice of the setting. */
-  const timesOf = (name: string): Promise<VideoTimes> => {
+  const timesOf = (name: string): Promise<TimesFile> => {
     const video = videoOf(name);
-    const voice = voiceOf(video);
-    const file = video.mix.times[voice] ?? fault(`no times of ${name} by ${voice}`, "build the site again");
+    const spoken = voiceOf(video);
+    const file = video.times[spoken] ?? fault(`no times of ${name} by ${spoken}`, "build the site again");
     return getTimesMemoized(capabilities, site.mixFolder, file);
   };
   /** The chapter `chapter` of the video `name`: 0 is the title card. */
   const chapterOf = async (name: string, chapter: number): Promise<ChapterTimes> =>
-    (await timesOf(name)).chapters[chapter] ?? fault(`${name} has no chapter ${String(chapter)}`, "report it");
+    (await timesOf(name)).times.chapters[chapter] ?? fault(`${name} has no chapter ${String(chapter)}`, "report it");
   const read = (scene: ChapterTimes["scene"]): Promise<SceneFile> => readScene(capabilities, site.mixFolder, scene);
 
   /** Chapter `index` as the page shows it: loaded, held from the voice before, or not there. */
-  const chapterNow = ({ loader, shown, times }: Open, index: number): BuiltChapter | null | undefined => {
+  const chapterNow = ({ loader, shown, times }: Open, index: number): LoadedChapter | null | undefined => {
     const scene = loader.scene(index);
     const chapter = times.chapters[index];
     if (scene == null || chapter == null) {
@@ -125,18 +147,8 @@ export function savedHost(
     }
     const known = shown.get(index);
     if (known?.scene === scene) return known;
-    const { width, height, background, cues } = chapter;
-    const made: BuiltChapter = {
-      scene,
-      width,
-      height,
-      // Its sound is in the pieces.
-      soundRate: 0,
-      sound: undefined,
-      cues: cues.map(({ sentences }) => ({ spoken: true, sentences })),
-      background,
-      stale: false,
-    };
+    const { width, height, background } = chapter;
+    const made: LoadedChapter = { scene, width, height, background, stale: false };
     shown.set(index, made);
     return made;
   };
@@ -145,39 +157,28 @@ export function savedHost(
    * keeps the state that it has. */
   const changed = (): void => {
     if (watched == null || (open == null && held.length > 0)) return;
-    const none = { stems: null, errors: [], warnings: [], place: { ...place }, speed };
+    const player = { place: { ...place }, speed };
     if (open == null) {
       const video = { sampleRate: 1, end: START, chapters: [], outlines: new Int32Array() };
-      const empty = { timeline: [], duration: 0, soundStarts: [], paragraphs: [], chapters: [], speeches: [] };
-      const state = { ...none, ...empty, building: true, video, voice: "", theme: null, markdown: "", pieces: [] };
-      states.send(watched.watch, state, []);
+      const empty = { timeline: [], duration: 0, paragraphs: [], chapters: [], pieces: [], markdown: "" };
+      states.send(watched.watch, { ...player, ...empty, working: true, video, voice: "", theme: null });
       return;
     }
-    const { loader, times, video, voice } = open;
-    const { narrator, prebuiltVoices } = videoOf(watched.name);
-    const state: BuildState = {
-      ...none,
-      building: loader.working(),
+    const { loader, times, video, voice: spoken } = open;
+    const state: VideoState = {
+      ...player,
+      working: loader.working(),
       video,
       timeline: times.chapters.map(({ title }, i) => ({ title, start: video.chapters[i]?.start.seconds ?? 0 })),
       duration: video.end.seconds,
-      soundStarts: loader.starts(),
-      voice,
-      theme: {
-        narrator,
-        prebuiltVoices,
-        language: times.language,
-        captions: times.captions,
-        pauses: null,
-        notice: times.notice,
-      },
+      voice: spoken,
+      theme: { language: times.language, captions: times.captions, notice: times.notice },
       paragraphs: times.chapters.map(({ paragraphs }) => paragraphs.map(({ text }) => text)),
       markdown: times.markdown,
       chapters: times.chapters.map((_, index) => (open == null ? null : chapterNow(open, index))),
       pieces: loader.pieces(),
-      speeches: times.chapters.map(() => null),
     };
-    states.send(watched.watch, state, []);
+    states.send(watched.watch, state);
   };
 
   /** The second of the video at the position of the player. */
@@ -190,8 +191,8 @@ export function savedHost(
   const load = async (): Promise<void> => {
     if (watched == null) return;
     const { name } = watched;
-    const voice = voiceOf(videoOf(name));
-    if (open?.voice === voice) {
+    const spoken = voiceOf(videoOf(name));
+    if (open?.voice === spoken) {
       open.loader.place(position(open.video));
       changed();
       return;
@@ -201,31 +202,34 @@ export function savedHost(
       const before = open;
       held = before.times.chapters.map((_, index) => {
         const chapter = chapterNow(before, index);
-        return chapter && { ...chapter, stale: true, cues: chapter.cues.map((cue) => ({ ...cue, spoken: false })) };
+        return chapter && { ...chapter, stale: true };
       });
       before.loader[Symbol.dispose]();
     }
     open = null;
-    const [times, module] = await Promise.all([timesOf(name), getSamplerMemoized(capabilities)]);
+    const [file, module] = await Promise.all([timesOf(name), getSamplerMemoized(capabilities)]);
     if (number !== loads) return;
+    const { times } = file;
     const video = playedVideo(module, times);
     const { seconds } = video.end;
-    const loader = videoLoader(capabilities, module, site.mixFolder, times.chapters, seconds, position(video), () => {
+    const tell = (): void => {
       if (number === loads) changed();
-    });
+    };
+    const { mixFolder } = site;
+    const loader = videoLoader(capabilities, module, mixFolder, file, seconds, position(video), voice, stem, tell);
     if (speed !== 1) loader.speed(speed);
     if (rate != null) loader.rate(rate);
-    open = { voice, times, video, loader, shown: new Map() };
-    post({ kind: "stage", stage: "project" }, []);
+    if (mix != null) loader.mix(mix);
+    open = { voice: spoken, times, video, loader, shown: new Map() };
     changed();
   };
 
-  /** The slides of a chapter: its scenes go to the render task under `key`, and the page gets what it shows. */
-  const slides = async ({ id, name, chapter, key }: Extract<ToBuild, { kind: "slides" }>): Promise<void> => {
+  /** The slides of a chapter: the render task gets its scenes under `key`, and the page gets what it shows. */
+  const slides = async ({ id, name, chapter, key }: Extract<ToVideos, { kind: "slides" }>): Promise<void> => {
     const { scene, slideTexts, cardFrame, paragraphs } = await chapterOf(name, chapter);
     const [picture, texts] = await Promise.all([read(scene), slideTexts == null ? null : read(slideTexts)]);
-    const bytes: SlideChapterBytes = { kind: "chapter", key, scene: picture, texts };
-    sendSlides(bytes, transferables(bytes));
+    const bytes: SlideChapterBytes = { key, scene: picture, texts };
+    sendSlides(bytes);
     const shown = {
       key,
       cardFrame,
@@ -239,7 +243,7 @@ export function savedHost(
   };
 
   /** The stills of a chapter for the article. A chapter with no paragraph has none. */
-  const stills = async ({ id, name, chapter }: Extract<ToBuild, { kind: "stills" }>): Promise<void> => {
+  const stills = async ({ id, name, chapter }: Extract<ToVideos, { kind: "stills" }>): Promise<void> => {
     const { scene, paragraphs } = await chapterOf(name, chapter + 1);
     if (paragraphs.length === 0) {
       post({ kind: "stilled", id, stills: null }, []);
@@ -251,11 +255,10 @@ export function savedHost(
   };
 
   const thumbnail = async (id: number, name: string): Promise<void> => {
-    const scene = await read(videoOf(name).mix.thumbnail);
-    post({ kind: "thumbnailed", id, scene, problem: null }, transferables(scene));
+    const scene = await read(videoOf(name).thumbnail);
+    post({ kind: "thumbnailed", id, scene }, transferables(scene));
   };
 
-  post({ kind: "stage", stage: "engine" }, []);
   return (message) => {
     switch (message.kind) {
       case "watch":
@@ -300,10 +303,10 @@ export function savedHost(
       case "thumbnail":
         void thumbnail(message.id, message.name);
         return;
-      // A saved video has no narrator to wait for, no code to read, and its pauses and its music are in its sound.
-      case "playing":
-      case "files":
-      case "tune":
+      case "mix":
+        mix = message.mix;
+        open?.loader.mix(mix);
+        changed();
         return;
     }
   };

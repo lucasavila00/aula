@@ -16,10 +16,8 @@ const facts = (over: Partial<Facts>): Facts => ({
   ],
   duration: 12,
   last: false,
-  failed: false,
-  stems: null,
   ready: () => 4,
-  wait: () => ({ kind: "draw", chapter: 1 }),
+  wait: () => ({ kind: "picture", chapter: 1 }),
   ...over,
 });
 
@@ -43,7 +41,7 @@ const events = (known: Facts): Event[] => [
   { type: "chapter", to: 8, facts: known },
   { type: "clock", facts: known },
   { type: "shift", by: 1 },
-  { type: "built", facts: known },
+  { type: "changed", facts: known },
   { type: "stalled", at: 3, facts: known },
   { type: "frame", facts: known },
 ];
@@ -54,10 +52,8 @@ const states = (): State[] => {
   return [
     IDLE,
     { kind: "paused", at: 1, asked, sounded: true },
-    { kind: "loading", at: 1, asked, sounded: false, since: 0, wait: { kind: "music", done: 0, total: 2 } },
-    { kind: "waiting", at: 1, asked, sounded: true, since: 0, wait: { kind: "build" } },
+    { kind: "waiting", at: 1, asked, sounded: true, since: 0, wait: { kind: "video" } },
     { kind: "held", at: 1, asked, sounded: true },
-    { kind: "failed", at: 1, asked, sounded: true },
     { kind: "playing", at: 1, asked },
     { kind: "ended", at: 12, asked },
   ];
@@ -78,13 +74,13 @@ describe("the start", () => {
 
 describe("the loading indicator", () => {
   test("it shows only after a wait of DELAY, and goes at once when the sound starts (#771)", () => {
-    // A click on a chapter that is not drawn.
+    // A click on a chapter that is not loaded.
     let state = next(playing(), { type: "chapter", to: 8, facts: f(1, 8) });
     expect(state).toMatchObject({ kind: "waiting", since: 1 });
     expect(shown(state, 1 + DELAY / 2).loading).toBe(false);
     expect(shown(state, 1 + DELAY).loading).toBe(true);
-    // The drawing comes and changes the timeline, and the sound is ready in the same message.
-    state = run(state, { type: "shift", by: 0.5 }, { type: "built", facts: f(2, 12) });
+    // Another voice moves the timeline, and the sound is ready in the same message.
+    state = run(state, { type: "shift", by: 0.5 }, { type: "changed", facts: f(2, 12) });
     expect(state).toMatchObject({ kind: "playing", at: 8.5 });
     expect(shown(state, 2)).toMatchObject({ playback: "playing", waiting: false, loading: false });
   });
@@ -94,18 +90,17 @@ describe("the loading indicator", () => {
     expect(state).toMatchObject({ kind: "waiting", since: 1 });
     state = next(state, { type: "seek", to: 9, facts: facts({ now: 2, ready: (from) => from }) });
     expect(state).toMatchObject({ kind: "waiting", since: 1 });
-    state = next(state, { type: "built", facts: facts({ now: 3, ready: () => 12 }) });
+    state = next(state, { type: "changed", facts: facts({ now: 3, ready: () => 12 }) });
     state = next(state, { type: "seek", to: 6, facts: facts({ now: 4, ready: () => 6.5 }) });
     expect(state).toMatchObject({ kind: "waiting", since: 4 });
   });
 
-  test("paused, ended, held and failed show no indicator; a failed build shows its error", () => {
+  test("paused, ended and held show no indicator", () => {
     for (const state of states()) {
       const show = shown(state, 100);
-      const waits = state.kind === "waiting" || state.kind === "loading";
+      const waits = state.kind === "waiting";
       expect(show.loading).toBe(waits);
       expect(show.wait).toEqual(waits ? state.wait : null);
-      expect(show.failed).toBe(state.kind === "failed");
     }
   });
 
@@ -113,21 +108,21 @@ describe("the loading indicator", () => {
     let state = next(IDLE, {
       type: "choose",
       play: true,
-      facts: facts({ wait: () => ({ kind: "build" }), ready: () => 0 }),
+      facts: facts({ wait: () => ({ kind: "video" }), ready: () => 0 }),
     });
-    expect(state).toMatchObject({ kind: "waiting", wait: { kind: "build" } });
-    const speech = { kind: "speech", done: 1, total: 2 } as const;
-    state = next(state, { type: "frame", facts: facts({ now: 1, wait: () => speech, ready: () => 0 }) });
-    expect(state).toMatchObject({ kind: "waiting", since: 0, wait: speech });
-    expect(shown(state, 1).wait).toEqual(speech);
+    expect(state).toMatchObject({ kind: "waiting", wait: { kind: "video" } });
+    const sound = { kind: "sound", chapter: 0 } as const;
+    state = next(state, { type: "frame", facts: facts({ now: 1, wait: () => sound, ready: () => 0 }) });
+    expect(state).toMatchObject({ kind: "waiting", since: 0, wait: sound });
+    expect(shown(state, 1).wait).toEqual(sound);
   });
 });
 
 describe("events in an unusual order", () => {
-  test("a message of the build after a seek: the wait goes on for the new place", () => {
+  test("a state of the video after a seek: the wait goes on for the new place", () => {
     const seek = next(playing(), { type: "seek", to: 9, facts: facts({ now: 1, ready: (from) => from }) });
-    // The build gives the chapter of the old place: nothing is ready at the new one.
-    const after = next(seek, { type: "built", facts: facts({ now: 1.2, ready: (from) => from }) });
+    // The state has the chapter of the old place: nothing is ready at the new one.
+    const after = next(seek, { type: "changed", facts: facts({ now: 1.2, ready: (from) => from }) });
     expect(after).toMatchObject({ kind: "waiting", at: 9, since: 1 });
     expect(after.kind !== "idle" && after.asked).toBe(seek.kind !== "idle" && seek.asked);
   });
@@ -136,7 +131,7 @@ describe("events in an unusual order", () => {
     const waiting = next(playing(), { type: "seek", to: 9, facts: facts({ ready: (from) => from }) });
     const paused = next(waiting, { type: "pause", facts: facts({}) });
     expect(paused).toMatchObject({ kind: "paused", at: 9 });
-    expect(next(paused, { type: "built", facts: facts({ ready: () => 12 }) })).toBe(paused);
+    expect(next(paused, { type: "changed", facts: facts({ ready: () => 12 }) })).toBe(paused);
     expect(next(paused, { type: "frame", facts: facts({ ready: () => 12 }) }).kind).toBe("paused");
   });
 
@@ -150,7 +145,7 @@ describe("events in an unusual order", () => {
     const before = playing();
     expect(next(before, { type: "stalled", at: 4, facts: facts({ now: 4.5, ready: () => 12 }) })).toBe(before);
     expect(next(before, { type: "stalled", at: 4, facts: facts({ now: 4.5, ready: () => 4.3 }) })).toBe(before);
-    // All drawn: the sound stalls at the end of the video.
+    // All loaded: the sound stalls at the end of the video.
     const end = next(playing(), { type: "stalled", at: 12, facts: facts({ now: 13, last: true, ready: () => 12 }) });
     expect(end).toMatchObject({ kind: "ended", at: 12 });
     expect(shown(end, 13)).toMatchObject({ playback: "ended", loading: false });
@@ -172,22 +167,6 @@ describe("events in an unusual order", () => {
   test("the clock stops while it plays: it holds at the position", () => {
     const held = next(playing(), { type: "clock", facts: facts({ now: 2.1, played: 2, clock: false }) });
     expect(held).toMatchObject({ kind: "held", at: 2 });
-  });
-
-  test("a build that fails during a wait: no indicator; it waits again when the errors go", () => {
-    const waiting = next(playing(), { type: "seek", to: 9, facts: facts({ ready: (from) => from }) });
-    const failed = next(waiting, {
-      type: "built",
-      facts: facts({ failed: true, ready: (from) => from }),
-    });
-    expect(failed.kind).toBe("failed");
-    expect(shown(failed, 10).loading).toBe(false);
-    // A failed build does not stop what is ready.
-    expect(next(failed, { type: "built", facts: facts({ failed: true, ready: () => 12 }) }).kind).toBe("playing");
-    expect(next(failed, { type: "built", facts: facts({ now: 3, ready: (from) => from }) })).toMatchObject({
-      kind: "waiting",
-      since: 3,
-    });
   });
 
   test("a click on a chapter while the video is paused or ended plays from its start", () => {
@@ -213,10 +192,10 @@ describe("the hold (#1022)", () => {
   });
 });
 
-describe("the sound and the build", () => {
-  test("a new state of the build does not change playback: the worklet plays the new sound", () => {
+describe("the sound and the video", () => {
+  test("a new state of the video does not change playback: the worklet plays the new sound", () => {
     const same = playing();
-    expect(next(same, { type: "built", facts: facts({ now: 1.1 }) })).toBe(same);
+    expect(next(same, { type: "changed", facts: facts({ now: 1.1 }) })).toBe(same);
   });
 });
 
@@ -224,7 +203,7 @@ describe("every state with every event", () => {
   test("the indicator shows only while it waits, a pause never wants playback, and idle stays idle", () => {
     /** Each rule that a transition breaks. */
     const broken: string[] = [];
-    const all = [facts({}), facts({ clock: false }), facts({ ready: (from) => from }), facts({ failed: true })];
+    const all = [facts({}), facts({ clock: false }), facts({ ready: (from) => from })];
     for (const [k, known] of all.entries()) {
       for (const state of states()) {
         for (const event of events(known)) {
@@ -235,7 +214,7 @@ describe("every state with every event", () => {
             ["idle stays idle", state.kind !== "idle" || event.type === "choose" || after === state],
             ["a pause does not want playback", event.type !== "pause" || !wants(after)],
             ["no clock: held", known.clock || event.type === "shift" || !wants(after) || after.kind === "held"],
-            ["the indicator only in a wait", show.loading === (after.kind === "waiting" || after.kind === "loading")],
+            ["the indicator only in a wait", show.loading === (after.kind === "waiting")],
             ["the clock runs only while it plays", show.running === (after.kind === "playing")],
             ["a position", Number.isFinite(position(after, known.played + 1))],
           ];

@@ -1,4 +1,3 @@
-import type { Offered } from "../host-data.ts";
 // The UI state of the player (#1049): what the controls show, with no DOM, no browser and no time.
 // `reduce` is the one place that changes it: an event in, the new state and the effects out. The
 // render (render.ts) shows a state, and the loop (ui.ts) runs the effects through the edge
@@ -7,11 +6,11 @@ import type { Offered } from "../host-data.ts";
 import type { NarrationCatalog, NarrationLanguage } from "@beff/aula";
 import { catalogVoice } from "aula-engine";
 import type { InstrumentName, MusicMix } from "aula-music";
-import type { Pauses, Tuning } from "aula-project";
 import { uiStrings } from "../ui-catalog/index.ts";
 
 import type { CaptionColors, CaptionSize } from "aula-engine";
 import type { PlayerPage } from "../capabilities.ts";
+import type { Offered } from "../host-data.ts";
 import type { KeptCaptions } from "../parsers.ts";
 import {
   type Choice,
@@ -51,8 +50,6 @@ export const TABS: readonly ListPanel[] = ["chapters", "transcript"];
 
 /** How long the controls show after the last move of a mouse, the last touch or a key. */
 export const AWAKE_MS = 3000;
-
-/** How long a toast shows. */
 
 /** The seconds of a jump of the center buttons and of the Left and Right keys. */
 export const JUMP = 10;
@@ -99,19 +96,20 @@ export interface UiState {
   };
   /** The choice of each setting of the player (#1158): the video's value, or the viewer's value.
    * The captions are shown or not, with their size; the speed is that of the player (#1151); the
-   * narrator is the prebuilt voice (#934). */
+   * narrator is the voice (#934). */
   settings: Choices;
-  /** The video's value of each setting, from the theme of the video that the build said last
+  /** The video's value of each setting, from the theme of the video whose times came last
    * (`videoValues`); the mode's is the mode of the browser or of the host (src/page-mode.ts). */
   videoValues: SettingValues;
   /** The language of the narration of the current video (#1429), from its theme: the dialog of the
    * voices groups the voices by its locales. */
   language: NarrationLanguage;
-  /** The voices of the current video on a prebuilt page. Null on a dynamic page, where the browser speaks with
-   * the one voice of the language. */
+  /** The voices of the current video. Null before the page chose a video. */
   offered: Offered | null | undefined;
   /** The host has the setting of the mode (aula-cloud): the menu has no Appearance row. */
   hostMode: boolean;
+  /** The browser speaks on this page: it mixes the music too. */
+  speaks: boolean;
   /** The player of the page. */
   page: PlayerPage;
   /** The engine's catalog, from the site list: the names and the groups of the voices.
@@ -124,8 +122,8 @@ export interface UiState {
   /** The player's own context menu (a right-click or a long press on the player), at its point
    * in the player, in CSS pixels; null when it is closed. */
   context: { x: number; y: number } | null | undefined;
-  /** The video that the build watches, and the fields of its theme that give the video's value of
-   * a setting: null before the build loads it. */
+  /** The video that plays, and the fields of its theme that give the video's value of
+   * a setting: null before its times came. */
   video: { name: string; theme: VideoTheme | null | undefined } | null | undefined;
   /** The toast: its id, and its text. */
   toast: { id: number; text: string } | null | undefined;
@@ -164,10 +162,8 @@ type SpeedId = `speed:${Speed}`;
  * "Auto: the browser's mode"). */
 type ResetId = `reset:${SettingRow}`;
 
-/** A number field of the Pauses or the Music submenu (#1115): an input in the markup. */
+/** A number field of the Music submenu (#1115): an input in the markup. */
 export type FieldId =
-  | "pause:paragraph"
-  | "pause:sentence"
   | "mix:level"
   | `mix:${InstrumentName}`
   | "mix:card"
@@ -212,7 +208,6 @@ const PANELS: Record<Panel, readonly ItemId[]> = {
   colors: ["back:colors", "reset:colors", ...optionItems("colors")],
   words: ["back:words", "reset:words", ...optionItems("words")],
   speed: ["back:speed", "reset:speed", ...optionItems("speed")],
-  pauses: ["back:pauses", "reset:pauses", "pause:paragraph", "pause:sentence"],
   mix: [
     "back:mix",
     "reset:mix",
@@ -230,36 +225,18 @@ const PANELS: Record<Panel, readonly ItemId[]> = {
   mode: ["back:mode", "reset:mode", ...optionItems("mode")],
 };
 
-/** A number field: its setting, its lowest value (null: none), and its number in a value of the
- * setting. */
-type Field =
-  | {
-      setting: "pauses";
-      min: number | null | undefined;
-      get(value: Pauses): number;
-      set(value: Pauses, n: number): Pauses;
-    }
-  | {
-      setting: "mix";
-      min: number | null | undefined;
-      get(value: MusicMix): number;
-      set(value: MusicMix, n: number): MusicMix;
-    };
-
-/** A field of a pause, in seconds: 0 or more. */
-const pause = (key: keyof Pauses): Field => ({
-  setting: "pauses",
-  min: 0,
-  get: (value) => value[key],
-  set: (value, n) => ({ ...value, [key]: n }),
-});
+/** A number field of the mix: its lowest value (null: none), and its number in a mix. */
+interface Field {
+  min: number | null | undefined;
+  get(value: MusicMix): number;
+  set(value: MusicMix, n: number): MusicMix;
+}
 
 /** A field of the mix: the distance under the voice in LU or a time in seconds (both 0 or more),
  * or decibels. */
 const mixField = (
   key: "underVoiceLu" | "cardDuckDb" | "holdSeconds" | "duckLeadSeconds" | "releaseDelaySeconds" | "duckReleaseSeconds",
 ): Field => ({
-  setting: "mix",
   min: key.endsWith("Db") ? null : 0,
   get: (value) => value[key],
   set: (value, n) => ({ ...value, [key]: n }),
@@ -267,16 +244,13 @@ const mixField = (
 
 /** The field of the duck of an instrument, in decibels. */
 const duck = (name: InstrumentName): Field => ({
-  setting: "mix",
   min: null,
   get: (value) => value.ducksDb[name],
   set: (value, n) => ({ ...value, ducksDb: { ...value.ducksDb, [name]: n } }),
 });
 
-/** The number fields of the Pauses and the Music submenus. */
+/** The number fields of the Music submenu. */
 const FIELDS: Record<FieldId, Field> = {
-  "pause:paragraph": pause("paragraphPauseSeconds"),
-  "pause:sentence": pause("sentencePauseSeconds"),
   "mix:level": mixField("underVoiceLu"),
   "mix:pulse": duck("pulse"),
   "mix:piano": duck("piano"),
@@ -294,8 +268,7 @@ export const isField = (item: ItemId): item is FieldId => item in FIELDS;
 
 /** The number of the field `id` in `state`. */
 export function fieldValue(state: UiState, id: FieldId): number {
-  const field = FIELDS[id];
-  return field.setting === "pauses" ? field.get(setting(state, "pauses")) : field.get(setting(state, "mix"));
+  return FIELDS[id].get(setting(state, "mix"));
 }
 
 /** The speed of each item of the Speed submenu. */
@@ -324,7 +297,6 @@ export const ITEMS: readonly ItemId[] = [
   ...PANELS.colors,
   ...PANELS.words,
   ...PANELS.speed,
-  ...PANELS.pauses,
   ...PANELS.mix,
   ...PANELS.mode,
 ];
@@ -370,14 +342,13 @@ export type UiEvent =
   // The app.
   /** The mode of the browser or of the host (src/page-mode.ts), at the start and at each change. */
   | { type: "scheme"; mode: Mode }
-  /** The prebuilt voices of the video that opens, and the kept choice of one of them. */
+  /** The voices of the video that opens, and the kept choice of one of them. */
   | { type: "offer narrators"; offered: Offered; narrator: Choice<string> }
   /** The kept settings, read one time at the start. */
   | { type: "kept"; settings: Choices }
   /** The engine's catalog, from the site list. */
   | { type: "catalog"; catalog: NarrationCatalog }
-  /** The build watches the video `name`, with the fields `theme` of its theme (null before the
-   * build loads it). */
+  /** The video `name` plays, with the fields `theme` of its theme (null before its times came). */
   | { type: "video"; name: string; theme: VideoTheme | null | undefined }
   /** The time of the toast `id` ended. */
   | { type: "toast expired"; id: number }
@@ -387,7 +358,7 @@ export type UiEvent =
   | { type: "browser"; touch: boolean; fullscreen: boolean }
   /** A video is chosen. */
   | { type: "chosen" }
-  /** The video plays, or not (it is paused, it waits, it ended, it failed). */
+  /** The video plays, or not (it is paused, it waits, it ended). */
   | { type: "playing"; playing: boolean }
   /** A pointer went down on the player: `control` when it is on a control. */
   | { type: "pointer down"; input: Input; control: boolean; at: number }
@@ -426,17 +397,17 @@ export type UiEffect =
   | { kind: "keep"; setting: SettingName }
   /** The player plays at the state's speed. */
   | { kind: "speed" }
-  /** The build makes the video again with the state's pauses and mix (`tuning`). */
-  | { kind: "tune" }
+  /** The music plays with the state's mix. */
+  | { kind: "mix" }
   /** Move the focus to `target`. */
   | { kind: "focus"; target: FocusTarget }
   /** The sound plays at the state's volume (`level`). */
   | { kind: "volume" }
   /** Go into full screen, or out of it. */
   | { kind: "fullscreen" }
-  /** The player waits for the first sound of the prebuilt voice `voice` at its place (`Player.expect`). */
+  /** The player waits for the first sound of the voice `voice` at its place (`Player.expect`). */
   | { kind: "expect"; voice: string }
-  /** The video plays the prebuilt voice `voice`, from the place that plays. */
+  /** The video plays the voice `voice`, from the place that plays. */
   | { kind: "use voice"; voice: string }
   /** The toast `id` hides after `ms`. */
   | { kind: "toast timer"; id: number; ms: number }
@@ -462,6 +433,7 @@ export function start(
   page: PlayerPage,
   catalog: NarrationCatalog | null | undefined,
   hostMode: boolean,
+  speaks: boolean,
 ): UiState {
   return {
     menu: { open: false },
@@ -472,7 +444,6 @@ export function start(
       captionWords: VIDEO,
       speed: VIDEO,
       volume: VIDEO,
-      pauses: VIDEO,
       mix: VIDEO,
       mode: VIDEO,
     },
@@ -480,6 +451,7 @@ export function start(
     language,
     offered: null,
     hostMode,
+    speaks,
     page,
     catalog,
     dialog: false,
@@ -529,24 +501,17 @@ export const setting = <K extends SettingName>(state: UiState, name: K): Setting
 /** The mode of the page (#1214): the mode of the host, else the mode setting (Auto: the browser's mode). */
 export const pageMode = (state: UiState): Mode => (state.hostMode ? state.videoValues.mode : setting(state, "mode"));
 
-/** The voice of the viewer in `state` on a prebuilt page: the host knows its times (ADR 57). Null on each other page, and
- * before the page has the voices of the video. */
-export const prebuiltVoice = (state: UiState): string | null | undefined =>
+/** The voice of the viewer in `state`: the host knows its times (ADR 57). Null before the page has the voices of the
+ * video. */
+export const shownVoice = (state: UiState): string | null | undefined =>
   state.offered == null ? null : setting(state, "narrator");
 
-/** The player's pauses and mix in `state`, as the build takes them (#1115): the video's pauses
- * are null, so the build uses the pauses of the theme of each video. */
-export const tuning = (state: UiState): Tuning => {
-  const { pauses } = state.settings;
-  return { pauses: pauses._tag === "video" ? null : pauses.value, mix: setting(state, "mix") };
-};
-
 /** True when the row `item` of the menu shows: the Narrator row when the video has two or
- * more prebuilt voices, the Pauses and the Music mix rows when the page makes the sound (a prebuilt page plays
- * final sounds), the Appearance row when the host does not set the mode. */
+ * more voices, the Music row when the browser speaks (on another page the music is in the files of the sound), the
+ * Appearance row when the host does not set the mode. */
 export function rowShown(state: UiState, item: ItemId): boolean {
-  if (item === "narrator") return state.offered != null && state.offered.prebuilt.length > 1;
-  if (item === "pauses" || item === "mix") return state.offered == null;
+  if (item === "narrator") return state.offered != null && state.offered.voices.length > 1;
+  if (item === "mix") return state.speaks;
   return item !== "mode" || !state.hostMode;
 }
 
@@ -578,18 +543,17 @@ const withChoice = <K extends SettingName>(state: UiState, name: K, choice: Choi
 });
 
 /** The settings that a submenu changes, and the volume. */
-type Changed = "captions" | "captionColors" | "captionWords" | "speed" | "volume" | "pauses" | "mix" | "mode";
+type Changed = "captions" | "captionColors" | "captionWords" | "speed" | "volume" | "mix" | "mode";
 
 /** The effect of a change of each of these settings, after it is kept: the player plays at a new
- * speed or volume, and the build makes the video again with new pauses or a new mix. */
+ * speed or volume, and the music at a new mix. */
 const AFTER: Record<Changed, readonly UiEffect[]> = {
   captions: [],
   captionColors: [],
   captionWords: [],
   speed: [{ kind: "speed" }],
   volume: [{ kind: "volume" }],
-  pauses: [{ kind: "tune" }],
-  mix: [{ kind: "tune" }],
+  mix: [{ kind: "mix" }],
   mode: [],
 };
 
@@ -605,9 +569,7 @@ const change = <K extends Changed>(state: UiState, name: K, choice: Choices[K]):
 function fieldChange(state: UiState, id: FieldId, value: number): Step {
   const field = FIELDS[id];
   if (!Number.isFinite(value) || (field.min != null && value < field.min)) return same(state);
-  return field.setting === "pauses"
-    ? change(state, "pauses", viewer(field.set(setting(state, "pauses"), value)))
-    : change(state, "mix", viewer(field.set(setting(state, "mix"), value)));
+  return change(state, "mix", viewer(field.set(setting(state, "mix"), value)));
 }
 
 /** The captions after the viewer sets them to `value`. */
@@ -651,7 +613,6 @@ const FOCUS: Record<Row, (state: UiState) => ItemId> = {
   colors: (state) => `colors:${setting(state, "captionColors")}`,
   words: (state) => (setting(state, "captionWords") ? "words:on" : "words:off"),
   speed: (state) => `speed:${setting(state, "speed")}`,
-  pauses: () => "pause:paragraph",
   mix: () => "mix:level",
   mode: (state) => `mode:${setting(state, "mode")}`,
   advanced: () => "words",
@@ -667,7 +628,6 @@ const PARENT: Record<Row, Panel> = {
   advanced: "main",
   words: "advanced",
   colors: "advanced",
-  pauses: "advanced",
   mix: "advanced",
   mode: "advanced",
 };
@@ -728,7 +688,6 @@ function menuClick(state: UiState, item: ItemId): Step {
     case "colors":
     case "words":
     case "speed":
-    case "pauses":
     case "mix":
     case "mode":
     case "advanced":
@@ -741,8 +700,6 @@ function menuClick(state: UiState, item: ItemId): Step {
       return back(state, "words");
     case "back:speed":
       return back(state, "speed");
-    case "back:pauses":
-      return back(state, "pauses");
     case "back:mix":
       return back(state, "mix");
     case "back:mode":
@@ -767,8 +724,6 @@ function menuClick(state: UiState, item: ItemId): Step {
       return change(state, "captionWords", viewer(item === "words:on"));
     case "reset:speed":
       return change(state, "speed", VIDEO);
-    case "reset:pauses":
-      return change(state, "pauses", VIDEO);
     case "reset:mix":
       return change(state, "mix", VIDEO);
     case "reset:mode":
@@ -923,7 +878,7 @@ type ControlsEventType =
 export const shownName = (state: Pick<UiState, "catalog">, id: string): string =>
   state.catalog == null ? "" : catalogVoice(state.catalog, id).name;
 
-/** The viewer chose the prebuilt voice `picked` for the video: the browser keeps it, and the video plays it. From the
+/** The viewer chose the voice `picked` for the video: the browser keeps it, and the video plays it. From the
  * pick to the first sound of the new voice, the player waits once, at its place. */
 function pick(state: UiState, picked: Choice<string>): Step {
   const next = withChoice(state, "narrator", picked);
@@ -1003,7 +958,7 @@ export function reduce(state: UiState, event: UiEvent): Step {
     case "scheme":
       return same({ ...state, videoValues: { ...state.videoValues, mode: event.mode } });
     case "video":
-      // A video that the build has not loaded keeps the video's values of the last one.
+      // A video whose times did not come keeps the video's values of the last one.
       return same({
         ...state,
         language: event.theme?.language ?? state.language,

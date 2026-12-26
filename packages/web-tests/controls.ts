@@ -22,23 +22,6 @@ export async function pickSetting(page: Page, rows: readonly (RegExp | string)[]
   await page.keyboard.press("Escape");
 }
 
-/** Writes the numbers `fields`, by their labels, in the panel `row` of Settings, Advanced of `page`, and closes the
- * menu. */
-export async function setNumbers(page: Page, row: RegExp, fields: Readonly<Record<string, number>>): Promise<void> {
-  await press(page.getByRole("button", { name: "Settings" }));
-  await page.getByRole("menuitem", { name: "Advanced" }).click();
-  await page.getByRole("menuitem", { name: row }).click();
-  for (const [name, value] of Object.entries(fields)) {
-    const field = page.getByRole("spinbutton", { name });
-    await field.fill(String(value));
-    await field.press("Enter");
-  }
-  await page.keyboard.press("Escape");
-}
-
-/** Two pauses that are longer than those of a theme, for `setNumbers`. */
-export const LONG_PAUSES = { "Between sentences (s)": 1.5, "Between paragraphs (s)": 2.5 };
-
 /** Checks the voice that speaks the video, as the Info dialog names it: opens Info from the settings menu,
  * waits for the text, and closes it. `frame` is the iframe of the player, when it is in one. */
 export async function expectPlayingVoice(

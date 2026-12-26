@@ -36,9 +36,9 @@ export interface Site {
     module: string,
     specifiers: readonly string[],
   ) => readonly (Diagnostic | null | undefined)[];
-  /** `code`, a file of a bundle, with each package that the player provides linked to its module: `player`
+  /** `code`, a file of a bundle, with each package that the program provides linked to its module: `provided`
    * gives the name and the URL of each one. Each line stays at its place, for the source map. */
-  readonly linkBundle: (code: string, player: readonly (readonly [name: string, url: string])[]) => string;
+  readonly linkBundle: (code: string, provided: readonly (readonly [name: string, url: string])[]) => string;
   /** The files of the site of `videos`. `page` is the built page, and `pageFiles` are its files. `media`
    * has the path and the bytes of each file that a scene imports. */
   readonly siteFiles: (

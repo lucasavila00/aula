@@ -8,7 +8,7 @@ import { keepChoice } from "../settings.ts";
 import { Writes } from "../writes.ts";
 import type { UiEdge } from "./edge.ts";
 import { render, type UiDom } from "./render.ts";
-import { level, type UiEffect, reduce, setting, tuning, type UiEvent, type UiState } from "./state.ts";
+import { level, type UiEffect, reduce, setting, type UiEvent, type UiState } from "./state.ts";
 
 export interface Ui {
   /** The state that shows: the one copy, which the side column reads too (src/pages/side.tsx). */
@@ -33,8 +33,8 @@ export function createUi(dom: UiDom, edge: UiEdge, state: UiState): Ui {
       case "speed":
         edge.useSpeed(setting(shown, "speed"));
         return;
-      case "tune":
-        edge.useTuning(tuning(shown));
+      case "mix":
+        edge.useMix(setting(shown, "mix"));
         return;
       case "focus":
         edge.focus(effect.target);

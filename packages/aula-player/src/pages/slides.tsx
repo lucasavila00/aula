@@ -124,7 +124,7 @@ export function Slides({ shell }: { shell: Pick<Shell, SlidesViewShell> }) {
               role="status"
               aria-live="polite"
             >
-              {showWaiting && waiting != null ? waitText({ kind: "draw", chapter: waiting }, shell.strings) : ""}
+              {showWaiting && waiting != null ? waitText({ kind: "picture", chapter: waiting }, shell.strings) : ""}
             </p>
           </div>
         </div>

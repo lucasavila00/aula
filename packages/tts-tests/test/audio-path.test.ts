@@ -78,24 +78,21 @@ test(
     const start = RATE / 5;
     const end = start + b.length;
     const cue = { text: TEXT, startFrame: start, speechStartFrame: start, endFrame: end, words: [], sentences: [] };
-    const mixer = getEngine(tested).music.ChapterMix.silent(
-      {
-        sampleRate: RATE,
-        samples: end + start,
-        frames: 0,
-        narration: { sampleRate: RATE, endFrame: end + start, cues: [cue] },
-        cues: [{ at: start, samples: b.length, pieces: [{ from: 0, at: start, samples: b.length }] }],
-        clips: [],
-        moves: new Uint32Array(),
-        width: 854,
-        height: 480,
-        cardFrame: 0,
-        stills: [],
-        paragraphs: [],
-      },
-      RATE,
-    );
-    const c = new Float32Array(mixer.mix([b], 1));
+    const mixer = getEngine(tested).music.ChapterMix.silent({
+      sampleRate: RATE,
+      samples: end + start,
+      frames: 0,
+      narration: { sampleRate: RATE, endFrame: end + start, cues: [cue] },
+      cues: [{ at: start, samples: b.length, pieces: [{ from: 0, at: start, samples: b.length }] }],
+      clips: [],
+      moves: new Uint32Array(),
+      width: 854,
+      height: 480,
+      cardFrame: 0,
+      stills: [],
+      paragraphs: [],
+    });
+    const c = new Float32Array(mixer.mix([b]));
     mixer[Symbol.dispose]();
     const gain = Math.fround(10 ** (-2 / 20));
     const want = new Float32Array(c.length);

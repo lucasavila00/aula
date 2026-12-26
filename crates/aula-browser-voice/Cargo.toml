@@ -1,0 +1,21 @@
+[package]
+name = "aula-browser-voice"
+description = "The voice of a live player as a small core WebAssembly module: a sentence in tokens, with the length of each token, to its speech."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+aula-script.workspace = true
+aula-voice-tts.workspace = true
+
+[lints]
+workspace = true
+
+[dev-dependencies]
+aula-voice-tts = { workspace = true, features = ["test-support"] }

@@ -2,7 +2,7 @@ import { expect, test } from "vitest";
 
 import { webAppOf } from "../src/frame-host.ts";
 import { viewer } from "../src/settings.ts";
-import { prebuiltVoice, reduce } from "../src/ui/state.ts";
+import { shownVoice, reduce } from "../src/ui/state.ts";
 import { started } from "./fixtures/catalog.ts";
 
 const HOST = { app: "https://app.test" };
@@ -51,16 +51,16 @@ test("the messages before the origin is known count, and a message of another or
   expect(heard.at(-1)).toBe("comment");
 });
 
-test("the player has a voice for the page only when it is a prebuilt voice", () => {
+test("the player has a voice for the page when the video is known: the kept voice, or the initial one", () => {
   const { state } = reduce(started("en"), {
     type: "offer narrators",
-    offered: { prebuilt: ["aula/george", "phonon/zoey"], initial: "aula/george" },
+    offered: { voices: ["aula/george", "phonon/zoey"], initial: "aula/george" },
     narrator: { _tag: "video" },
   });
   const having = (settings: Partial<typeof state.settings>) => ({
     ...state,
     settings: { ...state.settings, ...settings },
   });
-  expect(prebuiltVoice(state)).toBe("aula/george");
-  expect(prebuiltVoice(having({ narrator: viewer("phonon/zoey") }))).toBe("phonon/zoey");
+  expect(shownVoice(state)).toBe("aula/george");
+  expect(shownVoice(having({ narrator: viewer("phonon/zoey") }))).toBe("phonon/zoey");
 });

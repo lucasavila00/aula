@@ -45,21 +45,21 @@ test("every registered catalog covers the English keys, with the same placeholde
 
 test("the resolver: exact tag, then base subtag, then English; unknown languages get English", () => {
   expect(uiStrings("pt-BR").language).toBe("pt-BR");
-  expect(uiStrings("pt-BR").splash.loadingAula).toBe("Carregando o aula…");
+  expect(uiStrings("pt-BR").splash.loading).toBe("Carregando");
   expect(uiStrings("en-US").language).toBe("en");
   expect(uiStrings("es").language).toBe("es");
-  expect(uiStrings("es").splash.loadingAula).toBe("Cargando aula…");
+  expect(uiStrings("es").splash.loading).toBe("Cargando");
   expect(uiStrings("es-AR").language).toBe("es");
   expect(uiStrings("de").controls.settings).toBe("Settings");
 });
 
 test("a missing key or plural form falls back to the English text", () => {
-  const merged = mergeCatalog(ENGLISH_CATALOG, { splash: { loadingAula: "Carregando" } });
-  expect(merged.splash.loadingAula).toBe("Carregando");
-  expect(merged.splash.waiting).toBe("Waiting");
+  const merged = mergeCatalog(ENGLISH_CATALOG, { splash: { loading: "Carregando" } });
+  expect(merged.splash.loading).toBe("Carregando");
+  expect(merged.splash.appDidNotLoad).toBe("The app did not load.");
   expect(merged.controls.settings).toBe("Settings");
-  const forms = mergeCatalog(ENGLISH_CATALOG, { splash: { videosCount: { other: "{count} vídeos" } } });
-  expect(forms.splash.videosCount).toEqual({ one: "{count} video", other: "{count} vídeos" });
+  const forms = mergeCatalog(ENGLISH_CATALOG, { library: { videosCount: { other: "{count} vídeos" } } });
+  expect(forms.library.videosCount).toEqual({ one: "{count} video", other: "{count} vídeos" });
 });
 
 test("fill puts each param in the template's word order, and a missing param is an error", () => {
@@ -81,5 +81,5 @@ test("plural picks the form of Intl.PluralRules of the given locale, falling bac
 
 test("uiStrings merges a registered catalog over English (a typed UiCatalog)", () => {
   const catalog: UiCatalog = UI_CATALOGS["pt-BR"] ?? ENGLISH_CATALOG;
-  expect(catalog.splash.loadingAula).toBe("Carregando o aula…");
+  expect(catalog.splash.loading).toBe("Carregando");
 });

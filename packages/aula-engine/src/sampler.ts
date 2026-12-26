@@ -32,15 +32,7 @@ import type { CoreModule } from "./load.ts";
 import * as engineConstants from "./generated/constants.ts";
 import type { CaptionColors, CaptionSize, SceneFile, ScenePicture } from "./generated/interfaces/aula-engine-engine.js";
 import type { SamplerExports } from "./generated/sampler-exports.ts";
-import {
-  problemOf,
-  type SavedTimeline,
-  savedTimeline,
-  SavedVideo,
-  type SavedVideoFile,
-  type SavedVideoSound,
-  stage,
-} from "./saved-video.ts";
+import { problemOf, type SavedTimeline, savedTimeline, SavedVideo, stage } from "./saved-video.ts";
 
 /** The ops of the commands. */
 export const { OP } = engineConstants;
@@ -147,9 +139,9 @@ export class SamplerModule {
     return savedTimeline(this.#exports, lengths, samples);
   }
 
-  /** Opens the saved video with the sounds `sounds` and the scenes and pictures `files`, in place of the one before it. */
-  openVideo(sounds: readonly SavedVideoSound[], files: readonly SavedVideoFile[]): SavedVideo {
-    return new SavedVideo(this.#exports, sounds, files);
+  /** Opens the saved video of the file `times` (`VideoTimes` of the contract), in place of the one before it. */
+  openVideo(times: Uint8Array): SavedVideo {
+    return new SavedVideo(this.#exports, times);
   }
 
   /** The commands of `caption` over a frame, in the pixels of the scene: one box in the caption band

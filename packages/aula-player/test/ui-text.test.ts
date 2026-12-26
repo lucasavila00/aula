@@ -9,7 +9,7 @@ import { fill, uiStrings } from "../src/ui-catalog/index.ts";
 import { expect, test } from "vitest";
 
 import { MENU_OPTIONS, MENU_ROWS } from "../src/settings.ts";
-import { cardMarkup } from "../src/splash/card-markup.ts";
+import { screenBox } from "../src/splash/markup.ts";
 
 test("the English strings are the labels and notes of MENU_ROWS and MENU_OPTIONS", () => {
   const english = uiStrings("en");
@@ -46,10 +46,8 @@ test("a pt-BR repository gets the Portuguese player, settings and splash text", 
   expect(strings.controls.play).toBe("Reproduzir");
   expect(strings.menu.rows.captions).toBe("Legendas");
   expect(fill(strings.menu.resetBrowser, { value: "Dark" })).toBe("Automático: o modo do navegador (Dark)");
-  expect(fill(strings.waits.speakChapter, { chapter: 2, count: " 1/3 falas" })).toBe(
-    "Preparando a fala do capítulo 2… 1/3 falas",
-  );
-  expect(strings.splash.loadingAula).toBe("Carregando o aula…");
+  expect(fill(strings.waits.soundChapter, { chapter: 2 })).toBe("Preparando o som do capítulo 2…");
+  expect(strings.splash.loading).toBe("Carregando");
   expect(strings.splash.appDidNotLoad).toBe("O aplicativo não carregou.");
 });
 
@@ -57,15 +55,12 @@ test("an es repository gets the Spanish player, settings and splash text (#1418)
   const strings = uiStrings("es");
   expect(strings.controls.settings).toBe("Configuración");
   expect(strings.menu.rows.captions).toBe("Subtítulos");
-  expect(strings.splash.loadingAula).toBe("Cargando aula…");
+  expect(strings.splash.loading).toBe("Cargando");
   expect(strings.splash.appDidNotLoad).toBe("La aplicación no cargó.");
 });
 
-test("the splash that the build writes has each string in each language, and no slot (#1943)", () => {
-  const markup = cardMarkup();
-  expect(markup).toContain(
-    'role="status"><span lang="en">Loading aula…</span><span lang="pt-BR">Carregando o aula…</span><span lang="es">Cargando aula…</span></p>',
-  );
+test("the box of a loading screen has each string in each language, and no slot (#1943)", () => {
+  const markup = screenBox("", "");
   expect(markup).not.toContain("{{aula:");
   for (const language of ["en", "pt-BR", "es"])
     expect(markup).toContain(`<span lang="${language}">${uiStrings(language).splash.appDidNotLoad}</span>`);
@@ -76,5 +71,5 @@ test("the English strings are the strings every page showed", () => {
   expect(english.controls.settings).toBe("Settings");
   expect(english.menu.rows.captions).toBe("Captions");
   expect(fill(english.menu.resetVideo, { value: "On · Medium" })).toBe("Auto: the video's value (On · Medium)");
-  expect(english.splash.loadingAula).toBe("Loading aula…");
+  expect(english.splash.loading).toBe("Loading");
 });

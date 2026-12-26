@@ -31,7 +31,7 @@ import { SAMPLER } from "aula-engine/capability";
 import { beforeAll, expect, test } from "vitest";
 import { lazy, resolvedVideo } from "../test-inputs.ts";
 import { pageEngine } from "aula-engine/test";
-import { scenePort, slide, slidePort, take } from "../../src/render/render-task.ts";
+import { scenePort, slide, slideChapter, take } from "../../src/render/render-task.ts";
 
 /** The root bag of a test. */
 const tested = await pageEngine();
@@ -153,9 +153,7 @@ test("the player's texture task fails with the decode message, and fails again i
 test("a slide show before any canvas is given paints nothing instead of failing (#1386)", async () => {
   await using _run = await videoRun(await pageEngine());
   if (bad == null) throw new Error("the bad scene was not made");
-  const channel = new MessageChannel();
-  await slidePort(taskCapabilities, { port: channel.port2 });
-  channel.port1.postMessage({ kind: "chapter", key: "chapter-early", scene: copyScene(bad), texts: null });
+  slideChapter(taskCapabilities, { key: "chapter-early", scene: copyScene(bad), texts: null });
   await expect(
     slide(taskCapabilities, {
       kind: "show",
@@ -166,22 +164,16 @@ test("a slide show before any canvas is given paints nothing instead of failing 
       textFrame: null,
     }),
   ).resolves.toEqual({ frame: 0 });
-  channel.port1.close();
-  channel.port2.close();
 });
 
 test("a slide whose picture does not decode fails the slide task with the decode message (#1326)", async () => {
   await using _run = await videoRun(await pageEngine());
   if (bad == null) throw new Error("the bad scene was not made");
-  const channel = new MessageChannel();
-  await slidePort(taskCapabilities, { port: channel.port2 });
   await slide(taskCapabilities, { kind: "canvas", canvas: fakeCanvas(), width: 1280, height: 720 });
-  channel.port1.postMessage({ kind: "chapter", key: "chapter-1", scene: copyScene(bad), texts: null });
+  slideChapter(taskCapabilities, { key: "chapter-1", scene: copyScene(bad), texts: null });
   await expect(
     slide(taskCapabilities, { kind: "show", key: "chapter-1", frame: 0, camera: 0, chrome: false, textFrame: null }),
   ).rejects.toThrow(/^picture 0: PNG:/);
-  channel.port1.close();
-  channel.port2.close();
 });
 
 test("the take task loads the sampler module one time, kept in the runStorage of their worker", async () => {

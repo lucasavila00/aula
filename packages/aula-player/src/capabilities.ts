@@ -1,40 +1,27 @@
 // The DIY capabilities of the page: only I/O. The entry (src/services.ts) makes the bag one time
 // (`PageCapabilities`), from the `platform` (`window`) and the files of the site; every other value
-// of the page (the worker pool, the build, the stills, the slides) is a function of the bag, and
+// of the page (the workers, the videos, the stills, the slides) is a function of the bag, and
 // tests replace only the I/O with plain fakes.
 //
-// `files` is the site that the entry injects: the site list (`site-<hash>.json`) and the
-// bundle of each video (`<video>/`), as `aula build` writes them
-// (src/site-bundle.ts). The browser never bundles code.
+// `files` is the site that the entry injects (src/site-bundle.ts), as `aula build` writes it. The browser runs no code of
+// a video.
 
 import type { Capabilities, Capability } from "@beff/diy";
 import type { NarrationLanguage } from "@beff/aula";
-import type { Assets, Either, Listing, NarrationCatalog, PinnedFile, RunStorageCapability } from "aula-engine";
+import type { Assets, Either, Listing, NarrationCatalog, RunStorageCapability } from "aula-engine";
 import type { HttpCapability, LogCapability } from "aula-engine/capability";
-import type { PrebuiltSite } from "aula-engine/contract";
-import type { SiteBundles } from "aula-project";
+import type { SavedSite } from "aula-engine/contract";
+import type { PageWeights } from "aula-engine/site";
 import type { Crash } from "aula-ui/crash";
 import type { AssetStore } from "./asset-cache.ts";
-import type { PageVoice } from "./narrator/serve.ts";
 import type { Card, WebApp } from "./frame-host.ts";
 import type { PageModeSource } from "./page-mode.ts";
 import type { PlayerEventHandler } from "./player-events.ts";
 import type { SettingStore } from "./settings.ts";
 import type { FromProcessor, ToProcessor } from "./worklet.ts";
 
-/** The site for the app (`aula build`): its list, and a built bundle for each
- * video. */
+/** The site for the app (`aula build`): its list, and the files of each video. */
 export interface FilesLike {
-  /** The URL of the site root: the code of each video bundle is read from it. */
-  root: string;
-  /** The videos of the site list, each with the folder of its bundle, and the version of aula of
-   * this page: the build worker reads the manifest of a bundle and plays a bundle of this version
-   * only. */
-  videos(): Promise<SiteBundles>;
-  /** The bytes of `path` of the bundle of the video `video` (a path from the folder of the bundle:
-   * `aula-bundle-<hash>.json`, `code/…`, `media/a-<hash>.mp4`). A read that fails (no such file) is
-   * a Left. */
-  file(video: string, path: string): Promise<Either<unknown, Uint8Array>>;
   /** The bytes of the file that a scene of the video `video` imports from `path` (a path from the
    * repository, as the scene has it): the manifest of the bundle gives its file. */
   media(video: string, path: string): Promise<Either<unknown, Uint8Array>>;
@@ -43,14 +30,11 @@ export interface FilesLike {
   /** What the site lists (its title, its playlists and their videos), from the site list, so the
    * list shows before the engine loads. */
   listing(): Promise<Listing>;
-  /** The speech that the page has (`prebuiltSite` of src/host-data.ts): of its host data, or of its own site
-   * (`aula build --prebuilt`); null when only the browser speaks. Host data that is not of the type rejects
-   * with its one line. */
-  prebuilt(): Promise<PrebuiltSite | null | undefined>;
-  /** The absolute URL of the hosted file `file`, found by its SHA-256 in the hosted files of the
-   * paths. A file that the site does not
-   * list rejects with an error that names it. */
-  hostedUrl(file: Pick<PinnedFile, "name" | "sha256">): Promise<string>;
+  /** The voices and the saved files of each video (`savedSite` of src/host-data.ts): of the host data of the page, or of
+   * the data of the page. Host data that is not of the type rejects with its one line. */
+  saved(): Promise<SavedSite>;
+  /** The absolute URL of each hosted file of the site, by its SHA-256. */
+  hosted(): Promise<ReadonlyMap<string, string>>;
   /** The engine's catalog (`SiteList.catalog` of aula-engine): the voices and the narration
    * languages, for the page, which has no engine on its main thread. */
   catalog(): Promise<NarrationCatalog>;
@@ -60,11 +44,6 @@ export interface FilesLike {
 export interface FilesModule {
   /** The repository's source; null while there is none. */
   files(): FilesLike | null | undefined;
-  /** Loads the code that only a dynamic page has. Only `liveVoices` (src/narrator/live.ts) calls it. The
-   * entry has the `import()`: that code imports the code that the entries share, and with the `import()` in the shared
-   * code, the two files name each other. A prebuilt site has only one of them, so its name does not agree with the
-   * files of the site (ADR 44). */
-  voices(): Promise<typeof import("./narrator/live-voices.ts")>;
 }
 
 /** Sound on one audio clock (Web Audio). */
@@ -108,40 +87,33 @@ export type AudioCapability = Capability<"audio", AudioLike>;
 export type DocumentCapability = Capability<"document", Document>;
 
 /** The store of the player's settings (src/settings.ts, #1024): the page's `localStorage`. */
-export type SettingsCapability = Capability<"settings", SettingStore>;
+type SettingsCapability = Capability<"settings", SettingStore>;
 
-/** The Web Workers of the page. `start` starts a worker of the pool, named `name` in the browser's
- * tools: the entry chunk `pool-worker` (vite.ts), whose URL is `script`.
- * `cores` and `memory` (in GiB) are what the browser tells of the device
- * (`navigator.hardwareConcurrency`, `navigator.deviceMemory`): absent when it tells nothing. */
+/** The Web Workers of the page (src/workers/). `start` starts the worker at `url` (an entry chunk of vite.ts), named `name`
+ * in the browser's tools. */
 interface Threads {
-  start(name: string): Worker;
-  script: string;
-  cores: number | null | undefined;
-  memory: number | null | undefined;
+  start: (url: URL, name: string) => Worker;
+  /** The paint worker. */
+  paint: URL;
+  /** The voice worker. Null: the browser does not speak on this page. */
+  voice: URL | null | undefined;
 }
 export type ThreadCapability = Capability<"thread", Threads>;
-
-/** The narrator of the page (src/narrator/live-voices.ts). */
-export type PageNarratorCapability = Capability<"narrator", PageVoice>;
 
 /** The source of the files of the site (the entry injects it). */
 export type FilesCapability = Capability<"files", FilesModule>;
 
-/** aula's own files on the page: the compiled files of its packages, aula-voice's weight file of the page
- * (`hosted`: a worker asks for the other hosted files), and the page's Cache Storage, with
+/** aula's own files on the page: the compiled files of its packages, the request for the weight file of the voice (null on a
+ * page whose browser does not speak), and the page's Cache Storage, with
  * SubtleCrypto to check what it keeps (`cache`, src/asset-cache.ts). */
 export type PageAssetsCapability = Capability<
   "assets",
-  Omit<Assets, "hosted"> & {
-    hosted(file: PinnedFile): Promise<Either<string, Uint8Array<ArrayBuffer>>>;
-    cache: AssetStore;
-  }
+  Pick<Assets, "wasm"> & { voice: (() => Promise<Response>) | null | undefined; cache: AssetStore }
 >;
 
 /** The two pages of the player, from one code (packages/aula-player/README.md): the player full
  * is the page of a site (`index.html`, every feature); the player lite is the page of the card of
- * aula-cloud (`lite-<hash>.html`): only the prebuilt voices of the video, no list and no
+ * aula-cloud (`lite-<hash>.html`): only the final sounds of the video, no list and no
  * article. */
 export type PlayerPage = "full" | "lite";
 
@@ -191,7 +163,6 @@ export type PageIo =
   | FilesCapability
   | HttpCapability
   | LogCapability
-  | PageNarratorCapability
   | PageAssetsCapability
   | PageCapability
   | RunStorageCapability
@@ -204,10 +175,10 @@ export type PageCapabilities = Capabilities<PageIo>;
 export interface Site {
   /** The language of the repository (#1459): the text of the whole app is resolved from it. */
   language: NarrationLanguage;
-  /** Who makes the sound. `dynamic`: the browser speaks (`PageData.live`). `weights` is the weight file of
-   * the live voice of the language of the repository, which the app reads when it opens a video.
-   * `prebuilt`: the page only plays files. */
-  narration: { mode: "dynamic"; weights: PinnedFile } | { mode: "prebuilt"; prebuilt: PrebuiltSite };
+  /** The voices and the saved files of each video. */
+  saved: SavedSite;
+  /** The weight file of the voice of the page. Null: the browser does not speak, and each sound is a file. */
+  weights: PageWeights | null | undefined;
   /** The browser, for the bug report. */
   browser: string;
 }

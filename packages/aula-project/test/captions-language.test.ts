@@ -1,4 +1,4 @@
-// The captions of a pt-BR or es video break at the grammatical boundaries of its language: the build
+// The captions of a pt-BR or es video break at the grammatical boundaries of its language: the timeline
 // of fixtures/language-pt-br and fixtures/language-es, with a fake narrator and no hosted file.
 
 import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
@@ -9,24 +9,21 @@ import { fileURLToPath } from "node:url";
 import { Capabilities } from "@beff/diy";
 import {
   type AssetsCapability,
+  getEngine,
+  narrationScript,
   type RunStorageCapability,
   type TexCapability,
   type Sentence,
   type SentenceSpeech,
 } from "aula-engine";
-import type { ClockCapability } from "aula-engine/capability";
 import { expect, test } from "vitest";
 
 import type { FsCapability } from "aula-voice/program";
-import type { BuildState, VoiceCapability } from "../src/video-types.ts";
 import { loadFixture } from "./bundled-repository.ts";
-import { videoBuild } from "../src/videos.ts";
-import { localProject } from "../src/loaded-repository.ts";
-import { listedOf } from "./listed.ts";
-import { videoRun } from "@beff/aula";
+import { renderChapter, videoRun } from "@beff/aula";
+import { texts } from "aula-video";
+import { narrateScript } from "aula-voice";
 import { pageEngine } from "aula-engine/test";
-
-import { fakeClock } from "./clock.ts";
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const tested = await pageEngine();
@@ -46,30 +43,22 @@ const speak = ({ words }: Sentence): SentenceSpeech => {
   };
 };
 
-/** The lines of each caption block of chapter 1 of the fixture `folder`, when its build is idle. */
+/** The lines of each caption block of chapter 1 of the fixture `folder`. */
 async function chapterLines(folder: string): Promise<string[][]> {
-  const loaded = await loadFixture(capabilities, path.join(ROOT, folder));
-  const local = localProject(capabilities, loaded.project, loaded.host);
-  const built = videoBuild(
-    Capabilities.create<AssetsCapability | ClockCapability | RunStorageCapability | TexCapability | VoiceCapability>({
-      ...capabilities,
-      clock: fakeClock(() => 0),
-      voice: { speak: (sentence) => Promise.resolve(speak(sentence)), workers: 1 },
-    }),
-    () => Promise.resolve(listedOf([local])),
-    () => Promise.reject(new Error("the video has no music")),
+  const { project, host } = await loadFixture(capabilities, path.join(ROOT, folder));
+  const narrated = await narrateScript(
+    capabilities,
+    (sentence) => Promise.resolve(speak(sentence)),
+    narrationScript(capabilities, project, texts(project, host)),
+    () => undefined,
   );
-  built.rate(RATE);
-  const last: { state: BuildState | null | undefined } = { state: null };
-  built.build.watch(local.id, {
-    changed: (state) => {
-      last.state = state;
-    },
+  const drawn = narrated.map(({ narration }, index) => {
+    const { value } = renderChapter(project, index, { host, narration });
+    if (value == null) throw new Error(`chapter ${String(index)} did not draw`);
+    return { tag: "drawn" as const, val: value.timeline };
   });
-  built.build.seek(local.id, { chapter: 1, seconds: 0 });
-  await built.idle();
-  for (let i = 0; i < 100; i++) await Promise.resolve();
-  return (last.state?.video.chapters[1]?.captions ?? []).map((block) => block.lines);
+  const video = getEngine(capabilities).engine.videoTimeline(drawn, 60, project.language);
+  return (video.chapters[1]?.captions ?? []).map((block) => block.lines);
 }
 
 // Before the verb `guarda`, and before the link `e` or `con`: by length alone, each would break

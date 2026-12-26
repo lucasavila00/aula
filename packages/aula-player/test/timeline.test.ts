@@ -1,6 +1,6 @@
-import { readyEnd, readyParts } from "aula-project";
 import { describe, expect, test } from "vitest";
 
+import { readyEnd, readyParts } from "../src/ready.ts";
 import { barStep, clock, chapterAt, makingAt, paragraphAt, paragraphStart } from "../src/timeline.ts";
 
 describe("timeline", () => {
@@ -56,106 +56,53 @@ describe("timeline", () => {
 });
 
 /** Four chapters of 4 s: a 16 s video. */
-const CHAPTERS = [0, 4, 8, 12].map((start) => ({ title: "", start }));
-/** A drawn chapter: its audio, and each cue as [start s, length s, spoken]. */
-interface Drawn {
-  sound: unknown;
-  cues: [number, number, boolean][];
-}
-/** A drawn chapter with audio. */
-const drawn = (...cues: [number, number, boolean][]): Drawn => ({ sound: true, cues });
-/** A chapter of 4 s with two cues of 2 s. */
-const halves = (first: boolean, second: boolean): Drawn => drawn([0, 2, first], [2, 2, second]);
+const STARTS = [0, 4, 8, 12];
+const CHAPTERS = STARTS.map((start) => ({ title: "", start }));
 
-/** A time of the video at 10 samples a second. */
-const time = (seconds: number) => ({ sample: seconds * 10, seconds });
-
-/** The ready parts of a video of `loaded.length` chapters of 4 s (`CHAPTERS`), each drawn as in
- * `loaded` (undefined: not drawn), on a video timeline at 10 samples a second. */
-const partsOf = (loaded: readonly (Drawn | null | undefined)[], none: boolean) => {
-  const video = {
-    end: time(4 * loaded.length),
-    chapters: loaded.map((chapter, i) => ({
-      start: time(4 * i),
-      cues: (chapter?.cues ?? []).map(([at, length]) => ({ start: time(4 * i + at), end: time(4 * i + at + length) })),
-    })),
-  };
-  const ready = loaded.map((chapter) =>
-    chapter ? { sound: chapter.sound, cues: chapter.cues.map(([, , spoken]) => ({ spoken })) } : undefined,
+/** The ready parts of the video when the scene of each chapter of `loaded` is loaded, and the pieces of the sound of 0.5 s
+ * from each start to each end of `heard` are made. */
+const partsOf = (loaded: readonly boolean[], heard: readonly [number, number][]) =>
+  readyParts(
+    STARTS.map((start) => ({ start: { seconds: start }, end: { seconds: start + 4 } })),
+    loaded.map((is) => (is ? {} : null)),
+    heard.flatMap(([from, to]) =>
+      Array.from({ length: (to - from) * 2 }, (_, i) => ({
+        part: { start: from + i / 2, end: from + (i + 1) / 2 },
+      })),
+    ),
   );
-  return readyParts(video, ready, none);
-};
 
 describe("the ready parts (#1025)", () => {
-  test("a drawn chapter with audio is ready; a chapter with no drawing is not; ready chapters next to each other make one part", () => {
-    const loaded = [halves(true, true), halves(true, true), undefined, halves(true, true)];
-    expect(partsOf(loaded, false)).toEqual([
+  test("a part is ready when its scene is loaded and its sound is made; loaded chapters next to each other make one part", () => {
+    const all: [number, number][] = [[0, 16]];
+    expect(partsOf([true, true, false, true], all)).toEqual([
       { start: 0, end: 8 },
       { start: 12, end: 16 },
     ]);
+    expect(partsOf([true, true, true, true], [[1, 6]])).toEqual([{ start: 1, end: 6 }]);
+    expect(partsOf([true, true, true, true], [])).toEqual([]);
   });
 
-  test("a cue with no sound is not ready; the silence around the cues is", () => {
-    const loaded = [drawn([0.5, 1, true], [2, 1, false]), halves(false, true)];
-    expect(partsOf(loaded, false)).toEqual([
-      { start: 0, end: 2 },
-      { start: 3, end: 4 },
-      { start: 6, end: 8 },
-    ]);
-  });
-
-  test("a chapter with no audio (the stems of the music load) is not ready", () => {
-    const loaded = [halves(true, true), { ...halves(true, true), sound: undefined }];
-    expect(partsOf(loaded, false)).toEqual([{ start: 0, end: 4 }]);
-  });
-
-  test("a chapter that the build dropped is not ready any more", () => {
-    const before = [halves(true, true), halves(true, true), halves(true, true), halves(true, true)];
-    expect(partsOf(before, false)).toEqual([{ start: 0, end: 16 }]);
-    const dropped = [undefined, halves(true, true), halves(true, true), halves(true, true)];
-    expect(partsOf(dropped, false)).toEqual([{ start: 4, end: 16 }]);
-  });
-
-  test("after a pick of a voice that the build does not have yet, no part is ready", () => {
-    expect(partsOf([halves(true, true)], true)).toEqual([]);
-  });
-
-  test("a cue with no sound and no length ends a part: a start before it waits for it", () => {
-    const parts = partsOf([drawn([0, 2, true], [2, 0, false], [2, 2, true])], false);
-    expect(readyEnd(parts, 1)).toBe(2);
-    expect(readyEnd(parts, 2)).toBe(4);
-  });
-
-  test("the ready part from a position: before and after it, in a part and out of one", () => {
-    // Chapter 0 is ready; chapter 1 has its second cue with no sound; chapter 2 has no drawing;
-    // chapter 3 is ready (a seek back to it after the build made it).
-    const loaded = [halves(true, true), halves(true, false), undefined, halves(true, true)];
-    const parts = partsOf(loaded, false);
+  test("the ready part from a position, and the part that loads for it: to the next ready part, in one chapter", () => {
+    const parts = partsOf(
+      [true, true, false, true],
+      [
+        [0, 6],
+        [12, 16],
+      ],
+    );
     expect(parts).toEqual([
       { start: 0, end: 6 },
       { start: 12, end: 16 },
     ]);
-    expect(readyEnd(parts, 1)).toBe(6);
-    expect(readyEnd(parts, 5.5)).toBe(6);
-    // In the cue with no sound, and in the chapter with no drawing: nothing is ready.
-    expect(readyEnd(parts, 6)).toBe(6);
-    expect(readyEnd(parts, 9)).toBe(9);
-    expect(readyEnd(parts, 13)).toBe(16);
-    expect(readyEnd(parts, 16)).toBe(16);
-  });
-
-  test("the part that the build makes for a position: from the end of its ready part to the next ready part, in one chapter", () => {
-    const loaded = [halves(true, true), halves(true, false), undefined, halves(true, true)];
-    const parts = partsOf(loaded, false);
-    // From a ready position: the cue with no sound after it.
+    expect([1, 5.5, 6, 9, 13, 16].map((at) => readyEnd(parts, at))).toEqual([6, 6, 6, 9, 16, 16]);
+    // From a ready position, and from the part with no sound after it.
     expect(makingAt(CHAPTERS, parts, 16, 1)).toEqual({ start: 6, end: 8 });
-    // From a position in that cue: the whole cue.
     expect(makingAt(CHAPTERS, parts, 16, 7)).toEqual({ start: 6, end: 8 });
-    // From a chapter with no drawing: that chapter.
+    // From a chapter that is not loaded: that chapter.
     expect(makingAt(CHAPTERS, parts, 16, 9)).toEqual({ start: 8, end: 12 });
     // The rest of the video is ready: nothing.
     expect(makingAt(CHAPTERS, parts, 16, 13)).toBeNull();
-    // No chapter is drawn: the first chapter.
     expect(makingAt(CHAPTERS, [], 16, 0)).toEqual({ start: 0, end: 4 });
   });
 });

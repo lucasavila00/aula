@@ -5,8 +5,8 @@ use crate::Component;
 use crate::bindings::aula::engine::types::Diagnostic;
 use crate::bindings::aula::engine::types::NarrationLanguage;
 use crate::bindings::exports::aula::engine::site::{
-    BundleRead, BundledContent, BundledFile, DownloadFailure, Formulas, Guest, HostedFile,
-    NamedFile, PageWeights, PinnedFile, PlayerPageData, PlayerPageOptions,
+    BundledContent, BundledFile, DownloadFailure, Guest, HostedFile, NamedFile, PageWeights,
+    PinnedFile, PlayerPageData, PlayerPageOptions,
 };
 use aula_site::catalog;
 
@@ -40,7 +40,11 @@ fn hosted(file: aula_site::HostedFile) -> HostedFile {
 
 impl Guest for Component {
     fn player_page(template: String, options: PlayerPageOptions) -> Result<String, Diagnostic> {
-        let PlayerPageData { list, language, live } = options.data;
+        let PlayerPageData { list, language, live, saved } = options.data;
+        let saved = serde_json::from_str(&saved).map_err(|error| {
+            let message = format!("the files of the videos are not of the contract: {error}");
+            crate::convert::err_code(message, None, "site-page")
+        })?;
         let page = aula_site::PlayerPage {
             title: options.title,
             video: options.video.map(|video| (video, aula_site::View::Video)),
@@ -50,22 +54,10 @@ impl Guest for Component {
                 list,
                 language: language.into(),
                 live: live.map(weights),
-                prebuilt: None,
+                saved,
             },
         };
         aula_site::player_page(&template, &page).map_err(|error| crate::convert::diagnostic(&error))
-    }
-
-    fn read_bundle(id: String, manifest: String, aula: String) -> Result<BundleRead, Diagnostic> {
-        let read = aula_site::read_bundle(&id, &manifest, &aula)
-            .map_err(|error| crate::convert::diagnostic(&error))?;
-        let aula_site::Formulas { chapters, thumbnail } = read.formulas;
-        Ok(BundleRead {
-            formulas: Formulas { chapters, thumbnail },
-            script: read.script,
-            entry: read.entry,
-            media: read.media,
-        })
     }
 
     fn hosted_files(files: Vec<PinnedFile>, cloud: Option<String>) -> Vec<HostedFile> {

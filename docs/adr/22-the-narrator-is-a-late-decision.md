@@ -20,8 +20,9 @@ A viewer of a prebuilt player can change the voice with no change to the video a
 | --- | --- |
 | The video | `theme.narration.narrator` sets the initial voice, by default the voice of the language. `theme.narration.prebuiltVoices` lists the prebuilt voices: a host, or `aula build --prebuilt`, makes their speech. By default, it has only the initial voice. |
 | `aula check`, `aula timeline`, `aula preview` | None. |
+| A plain `aula build` | The live voice of the language: the site has its times. |
 | `aula export` | The initial voice. It must be the [live voice](../contracts/voices.md#who-speaks-a-voice) of the language, or `--host-url` gives the speech. |
-| The player | [The mode of the player](64-a-player-is-dynamic-or-prebuilt.md) gives it. A dynamic player has the live voice of the language. A prebuilt player offers the prebuilt voices in the Narrator row. |
+| The player | [The mode of the player](64-a-player-is-dynamic-or-prebuilt.md) gives it. A dynamic page has the live voice of the language. A prebuilt page offers the prebuilt voices in the Narrator row. |
 
 A host makes the speech of the [prebuilt voices](32-the-host-makes-the-speech-once.md) that the source names. See [ADR 03](03-voices.md) for voice ids and word times.
 

@@ -6,7 +6,7 @@ import { assetModule, isAssetFile } from "aula-engine";
 import type { RepositoryBundle } from "aula-engine/site";
 import { build } from "rolldown";
 
-import { PROVIDED_IMPORTS, type RepositoryEntry, SOURCE_PREFIX } from "../src/bundle.ts";
+import { PROVIDED, type RepositoryEntry, SOURCE_PREFIX } from "../src/bundle.ts";
 
 /** Bundles the module `entry` of the folder `root`. An error in the code rejects. */
 export async function nodeBundle(
@@ -37,8 +37,8 @@ export async function nodeBundle(
       {
         name: "aula",
         resolveId: (id) => {
-          const url = PROVIDED_IMPORTS[id];
-          return id === input ? id : url == null ? null : { id: url, external: true };
+          if (PROVIDED.includes(id)) return { id, external: true };
+          return id === input ? id : null;
         },
         load: (id) => {
           if (id === input) return text;

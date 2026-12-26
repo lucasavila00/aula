@@ -15,8 +15,8 @@ export interface ExportedChapter {
 
 /** The audio of `export`: the audio of each chapter, mixed by the engine (the music of `bed`, or
  * none when it is null, and the speech of each cue at its place on the timeline of the chapter),
- * and the chapters joined. The web app mixes each chapter with the same mixer on the same
- * timeline. */
+ * and the chapters joined. A page whose browser speaks mixes with the same
+ * mixer. */
 export function exportAudio(
   capabilities: Capabilities<RunStorageCapability>,
   bed: LoadedBed | null | undefined,
@@ -24,13 +24,9 @@ export function exportAudio(
 ): { chapters: Float32Array<ArrayBuffer>[]; samples: Float32Array<ArrayBuffer>; sampleRate: number } {
   const parts = chapters.map(({ timeline, ...chapter }, index) => {
     const speeches = chapter.speeches.map((s) => s.samples);
-    // At the rate of the narration: the export resamples the video's audio once (media.ts).
-    using mixer = chapterMixer(capabilities, bed, timeline, speeches, index, chapters.length, timeline.sampleRate);
-    // The export is at 1×: the player's speed (#1151) is for the page only.
-    return {
-      samples: mixer.mix(speeches, 1),
-      length: timeline.samples,
-    };
+    // At the rate of the narration: the export resamples the audio of the video one time (media.ts).
+    using mixer = chapterMixer(capabilities, bed, timeline, speeches, index, chapters.length);
+    return { samples: mixer.mix(speeches), length: timeline.samples };
   });
   const sampleRate = chapters.find((c) => c.timeline.sampleRate > 0)?.timeline.sampleRate ?? 0;
   return { chapters: parts.map((p) => p.samples), samples: joinChapters(capabilities, parts), sampleRate };

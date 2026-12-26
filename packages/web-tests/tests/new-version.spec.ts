@@ -3,8 +3,7 @@ import { join } from "node:path";
 
 import { expect, type Page } from "@playwright/test";
 
-import { fastNarrators } from "../fast-narrator.ts";
-import { fakeNarrator } from "../narrator-swap.ts";
+import { fakeVoice, quietVoice } from "../fake-voice.ts";
 import { manifestUrl, playerChunk } from "../site-names.ts";
 import { fileHeaders, sendFile, siteServer } from "../site-server.ts";
 import { PAGES_SITE } from "../sites.ts";
@@ -103,13 +102,13 @@ const versionOf = (page: Page): Promise<string> =>
 
 const main = (page: Page) => page.locator("main");
 const seconds = (page: Page) => page.getByRole("slider", { name: "Seek" }).inputValue().then(Number);
-/** Waits until the page shows the built video. */
-const built = (page: Page) => expect(main(page)).toHaveAttribute("data-build", "done", { timeout: 60_000 });
+/** Waits until the page shows the video with its sound. */
+const built = (page: Page) => expect(main(page)).toHaveAttribute("data-working", "false", { timeout: 60_000 });
 
 const noFile = (): boolean => false;
 
 test.beforeEach(async ({ page }) => {
-  await fakeNarrator(page, fastNarrators, 0);
+  await fakeVoice(page, quietVoice, 0);
 });
 
 for (const change of ["player", "video"] as const) {
@@ -228,9 +227,9 @@ test(
   "a new version of the player: a file that a worker needs loads the page again",
   { tag: "@chromium" },
   async ({ page }) => {
-    let tasks = 0;
+    let scripts = 0;
     await using site = await versions("player", noFile, (path, deploy) => {
-      if (path.endsWith(playerChunk("build-task")) && tasks++ === 0) deploy();
+      if (path.endsWith(playerChunk("paint-worker")) && scripts++ === 0) deploy();
     });
     const loads = countLoads(page);
     await page.goto(`${site.url}${VIDEO}/`);
@@ -266,12 +265,12 @@ test(
   "a file that is missing in the same version: the error screen names it, and the page does not load again",
   { tag: "@chromium" },
   async ({ page }) => {
-    await using site = await versions("player", (path) => path.endsWith(playerChunk("build-task")));
+    await using site = await versions("player", (path) => path.endsWith(playerChunk("paint-worker")));
     const loads = countLoads(page);
     await page.goto(`${site.url}${VIDEO}/`);
     const alert = page.getByRole("alert");
     await expect(alert.locator(".message")).toContainText(
-      `${site.url}${playerChunk("build-task")} did not load\ncaused by: `,
+      `${site.url}${playerChunk("paint-worker")} did not load\ncaused by: `,
     );
     await expect(alert).not.toContainText("window");
     expect(loads()).toBe(1);
@@ -284,7 +283,7 @@ test(
   async ({ page }) => {
     // A load of the page always gets the old page, and the question of the page the new one.
     await using site = await siteServer(PAGES_SITE, (path, response, request) => {
-      if (path.endsWith(playerChunk("build-task"))) {
+      if (path.endsWith(playerChunk("paint-worker"))) {
         response.writeHead(404);
         response.end();
         return true;
@@ -297,7 +296,7 @@ test(
     });
     const loads = countLoads(page);
     await page.goto(`${site.url}${VIDEO}/`);
-    await expect(page.getByRole("alert")).toContainText(`/${playerChunk("build-task")} did not load`, {
+    await expect(page.getByRole("alert")).toContainText(`/${playerChunk("paint-worker")} did not load`, {
       timeout: 30_000,
     });
     expect(loads()).toBe(2);

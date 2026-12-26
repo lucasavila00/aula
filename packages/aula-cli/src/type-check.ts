@@ -13,7 +13,7 @@ import type { CompilerHost } from "typescript";
 import ts from "typescript";
 
 import { type Diagnostic, error, parseJson } from "aula-engine";
-import { PROVIDED_IMPORTS } from "aula-project";
+import { PROVIDED } from "aula-project";
 import type { Capabilities } from "@beff/diy";
 import type { FsCapability } from "aula-voice/program";
 
@@ -62,7 +62,7 @@ function compilerHost(
       literals.map(({ text }) =>
         ts.resolveModuleName(
           text,
-          PROVIDED_IMPORTS[text] == null ? from : path.join(TYPES, "index.ts"),
+          PROVIDED.includes(text) ? path.join(TYPES, "index.ts") : from,
           options,
           host,
           cache,

@@ -1,7 +1,7 @@
 // The browser, behind one interface (#1049): the UI loop (ui.ts) does each effect of the state
 // (state.ts) only through a `UiEdge`. Tests give a plain fake.
 
-import type { Tuning } from "aula-project";
+import type { MusicMix } from "aula-music";
 
 import { fillScreen, type LockWindow } from "../fill-screen.ts";
 import type { SettingStore, Speed } from "../settings.ts";
@@ -9,18 +9,17 @@ import type { UiDom } from "./render.ts";
 import type { FocusTarget } from "./state.ts";
 
 /** What the app gives the page: the store of the kept settings (the page's `localStorage`), the
- * voice, the speed, and the pauses and the mix. */
+ * voice, the speed, and the mix of the music. */
 export interface Outside {
   settings: SettingStore;
-  /** The player waits for the first sound of the prebuilt voice `voice` at its place. */
+  /** The player waits for the first sound of the voice `voice` at its place. */
   expect(voice: string): void;
-  /** The video plays the prebuilt voice `voice`, from the place that plays. */
+  /** The video plays the voice `voice`, from the place that plays. */
   useVoice(voice: string): void;
-  /** The player and the build play at `speed` (#1151). */
+  /** The video plays at `speed` (#1151). */
   useSpeed(speed: Speed): void;
-  /** The build makes the video again with the pauses and the mix `tuning` (#1115), from the place
-   * that plays. */
-  useTuning(tuning: Tuning): void;
+  /** The music plays with the mix `mix` (#1115). */
+  useMix(mix: MusicMix): void;
 }
 
 export interface UiEdge extends Outside {
@@ -89,8 +88,8 @@ export function browserEdge(
     useSpeed: (speed) => {
       outside.useSpeed(speed);
     },
-    useTuning: (value) => {
-      outside.useTuning(value);
+    useMix: (mix) => {
+      outside.useMix(mix);
     },
   };
 }

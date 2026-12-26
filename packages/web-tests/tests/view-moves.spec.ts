@@ -2,19 +2,18 @@ import type { Locator, Page } from "@playwright/test";
 
 import { openPlaylist, playlistItems, views, waitForPage } from "../test.ts";
 import { expect, test } from "@playwright/test";
-import { fastNarrators } from "../fast-narrator.ts";
-import { fakeNarrator } from "../narrator-swap.ts";
+import { fakeVoice, quietVoice } from "../fake-voice.ts";
 import { press } from "../controls.ts";
 
 // The moves between the videos and their views on the fixtures site (#1281): the page is one app,
-// so the player keeps its place and its build across the views, and a hidden player (another view)
+// so the player keeps its place and its sound across the views, and a hidden player (another view)
 // holds no wake lock and paints nothing, and paints at its size when it shows again. A fake
-// narrator speaks silence at once (fast-narrator.ts).
+// voice speaks silence at once (fake-voice.ts).
 
 const SPEAK_MS = 50;
 
 test.beforeEach(async ({ page }) => {
-  await fakeNarrator(page, fastNarrators, SPEAK_MS);
+  await fakeVoice(page, quietVoice, SPEAK_MS);
 });
 
 /** The path of the site root on its host. */
@@ -133,7 +132,7 @@ test("a video, its article, the article of another video, that video, its articl
   const seek = page.getByRole("slider", { name: "Seek" });
   // Short Formula, then Short Dot: the two videos of the playlist "Short".
   await page.goto("short-formula/");
-  await expect(main).toHaveAttribute("data-build", "done", { timeout: 60_000 });
+  await expect(main).toHaveAttribute("data-working", "false", { timeout: 60_000 });
   await views(page).getByRole("tab", { name: "Article" }).click();
   await expect(page).toHaveURL((url) => url.pathname === `${root}short-formula/article/`);
   await openPlaylist(page);
@@ -144,19 +143,19 @@ test("a video, its article, the article of another video, that video, its articl
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Short Dot");
   await views(page).getByRole("tab", { name: "Video" }).click();
   await expect(page).toHaveURL((url) => url.pathname === `${root}short-dot/`);
-  await expect(main).toHaveAttribute("data-build", "done", { timeout: 60_000 });
+  await expect(main).toHaveAttribute("data-working", "false", { timeout: 60_000 });
   const target = Number(await seek.getAttribute("max")) * 0.5;
   await seek.fill(String(target));
   const place = Number(await seek.inputValue());
-  // From here, each state of the build is kept: the moves give none.
+  // From here, each change of `data-working` is kept: the moves give none.
   await page.evaluate(() => {
     const states: string[] = [];
-    Reflect.set(window, "aulaBuilds", states);
+    Reflect.set(window, "aulaWork", states);
     const shown = document.querySelector("main");
     if (shown == null) throw new Error("no main");
     new MutationObserver(() => {
-      states.push(shown.dataset["build"] ?? "");
-    }).observe(shown, { attributes: true, attributeFilter: ["data-build"] });
+      states.push(shown.dataset["working"] ?? "");
+    }).observe(shown, { attributes: true, attributeFilter: ["data-working"] });
   });
   await views(page).getByRole("tab", { name: "Article" }).click();
   await expect(page).toHaveURL((url) => url.pathname === `${root}short-dot/article/`);
@@ -169,8 +168,8 @@ test("a video, its article, the article of another video, that video, its articl
   await page.goForward();
   await expect(page).toHaveURL((url) => url.pathname === `${root}short-dot/article/`);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Short Dot");
-  expect(await page.evaluate(() => Reflect.get(window, "aulaBuilds"))).toEqual([]);
-  await expect(main).toHaveAttribute("data-build", "done");
+  expect(await page.evaluate(() => Reflect.get(window, "aulaWork"))).toEqual([]);
+  await expect(main).toHaveAttribute("data-working", "false");
 });
 
 test("a hidden player holds no wake lock and paints nothing, also when the window changes size; it shows again at the size of its stage", async ({
@@ -205,7 +204,7 @@ test("a hidden player holds no wake lock and paints nothing, also when the windo
   const locks = () => page.evaluate(() => Number(Reflect.get(window, "aulaLocks")));
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.goto("image-scene/");
-  await expect(main).toHaveAttribute("data-build", "done", { timeout: 60_000 });
+  await expect(main).toHaveAttribute("data-working", "false", { timeout: 60_000 });
   // While it plays, the player holds a lock; another view pauses it, and the lock goes.
   await press(page.locator("main .play"));
   await expect(main).toHaveAttribute("data-playback", "playing", { timeout: 60_000 });

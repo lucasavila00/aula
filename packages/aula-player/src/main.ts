@@ -1,8 +1,8 @@
 // The entry file of the player full, the page of `aula build` (ADR 04) and the page of a video on aula-cloud, whose
 // `aula-full` element has the start data (src/host-data.ts): the app with the files of the
-// site root (the site list that the page's data names, and the bundle of each video). The page is one app (#1281):
+// site root (the site list and the saved files that the page's data names). The page is one app (#1281):
 // its router (aula-player's src/pages/router.tsx) gives each view of each video its URL, and a move
-// between them does not load the page again, so the engine and the narrator start one time.
+// between them does not load the page again, so the workers start one time.
 
 // oxlint-disable-next-line import/no-unassigned-import -- the polyfills of the supported browsers (vite.ts), first
 import "virtual:polyfills";
@@ -10,7 +10,7 @@ import "virtual:polyfills";
 import { PAGE_DATA_ID, settled, VIDEO_PAGE_MARK } from "aula-engine";
 import { FileError } from "aula-ui/crash";
 
-import { fullStart, pageHost, prebuiltSite } from "./host-data.ts";
+import { fullStart, pageHost, savedSite } from "./host-data.ts";
 import { pageData, putPageData } from "./page-data.ts";
 import { frameHost, webAppOf } from "./frame-host.ts";
 import { browserMode } from "./page-mode.ts";
@@ -48,10 +48,8 @@ const files = siteFiles(
   async (url) => new Uint8Array(await (await download(new URL(url, root))).arrayBuffer()),
   // The name of the site list, from the page's data.
   data.list,
-  // The version of aula of this page (vite.ts): it plays a video bundle of this version only.
-  typeof import.meta.env.AULA_VERSION === "string" ? import.meta.env.AULA_VERSION : "",
   root,
-  () => prebuiltSite(data.host, host, root),
+  () => savedSite(data.host, host, root),
   // A page on aula-cloud plays its one video: the web app around it has the lists.
   data.host.kind === "cloud" ? data.host.video : null,
 );
@@ -65,19 +63,16 @@ const handlerOf = async (): Promise<PlayerEventHandler | null | undefined> => {
 };
 
 // The app reads no URL: it makes the bag of capabilities of the page, and starts at the place of the URL. The React part
-// of the page (src/pages/, with the router of the site) is not in the script of the page: the page of a prebuilt
+// of the page (src/pages/, with the router of the site) is not in the script of the page: the page of a
 // video loads it after its first picture.
 // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the window is the platform; its audio constructors take no null, the platform's callers pass null for absent options, which the constructors read as absent
 const platform = window as unknown as Platform;
 const webApp = host == null ? null : webAppAt(await host);
 const app = await createApp(platform, {
   page: "full",
-  files: { files: () => files, voices: () => import("./narrator/live-voices.ts") },
-  // A worker of the pool: the entry chunk `pool-worker`, or `saved-worker` on a prebuilt page (vite.ts).
-  worker: new URL(
-    /* @vite-ignore */ data.live == null ? AULA_FILE_SAVED_WORKER : AULA_FILE_POOL_WORKER,
-    import.meta.url,
-  ),
+  files: { files: () => files },
+  paintWorker: new URL(/* @vite-ignore */ AULA_FILE_PAINT_WORKER, import.meta.url),
+  voiceWorker: new URL(/* @vite-ignore */ AULA_FILE_VOICE_WORKER, import.meta.url),
   startWorker: (url, name) => new Worker(url, { type: "module", name }),
   settings: localStorage,
   // undefined when the page is not a secure context.

@@ -121,7 +121,7 @@ test.for(["en", "pt-BR", "es"] as const)(
       const speech = await narrator.speak(sentence);
       const time = await narrator.predict(sentence);
       if (time.tag !== "time") throw new Error(`no time of ${plain}`);
-      expect(speech.samples.length).toBe(time.val.samples);
+      expect(speech.samples.length).toBe(time.val.speech.samples);
       expect([...speech.words]).toEqual([...time.val.words]);
       // The kept samples are those of the raw audio, but for the fades: their outer 10 ms.
       const audio = audioOf(plain);

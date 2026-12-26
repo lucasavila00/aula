@@ -241,10 +241,7 @@ describe("webAudio", () => {
     const heard: unknown[] = [];
     audio.listen((message) => heard.push(message));
     const samples = new Float32Array(4);
-    audio.send(
-      { kind: "audio", generation: 1, rate: 24_000, speed: 1, shift: 0, chapters: [], drop: [], limit: 2 },
-      [],
-    );
+    audio.send({ kind: "audio", generation: 1, rate: 24_000, speed: 1, shift: 0, pieces: [], drop: [], limit: 2 }, []);
     audio.send({ kind: "play", id: 1, at: 0, limit: 2 }, [samples.buffer]);
     expect(fake.modules.map((m) => m.url)).toEqual(["/assets/player-worklet.js"]);
     expect(nodes).toEqual([]);

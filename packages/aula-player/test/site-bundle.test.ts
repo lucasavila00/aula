@@ -1,29 +1,16 @@
 import { expect, test } from "vitest";
 
 import type { Listing, NarrationCatalog, SiteList, Video } from "aula-engine";
+import type { BundleManifest } from "aula-engine/site";
 
-import type { PageHost } from "../src/host-data.ts";
 import { siteFiles } from "../src/site-bundle.ts";
-import { manifestText } from "./fixtures/manifest.ts";
 import { FileError } from "aula-ui/crash";
-
-/** The version of aula of the page. */
-const AULA = "0.34.0";
 
 /** The list's URL from the site root: `site-<hash>.json`, as the page's data names it. */
 const LIST_URL = "site-0123abcd.json";
 
 /** The site root. */
 const ROOT = new URL("https://example.org/site/");
-
-/** The videos of the site and the folder of each bundle. */
-const BUNDLES = {
-  aula: AULA,
-  videos: [
-    { id: "a", bundle: "a/", manifest: "aula-bundle-0a1b2c3d.json" },
-    { id: "b c", bundle: "b%20c/", manifest: "aula-bundle-4e5f6a7b.json" },
-  ],
-};
 
 /** The hosted files of the site: one from the site root, one on its host. */
 const HOSTED: SiteList["hosted"] = [
@@ -112,14 +99,34 @@ const withVideo = (video: Record<string, unknown>): Record<string, unknown> => (
   playlists: [{ id: "s", title: "S", description: null, videos: [video] }],
 });
 
-/** A site that serves the list `list` and a file of the bundle of each video, by URL: the files
+/** The manifest of the bundle of a video, whose clip `path` is the file `file`. */
+const manifestText = (path: string, file: string): string =>
+  JSON.stringify({
+    aula: "0.34.0",
+    id: "demo",
+    title: "Demo",
+    description: null,
+    language: "en",
+    narrator: "aula/george",
+    prebuiltVoices: ["aula/george"],
+    music: null,
+    chapters: 1,
+    media: { [path]: file },
+    files: [],
+  } satisfies BundleManifest);
+
+/** What the data of the page says of the saved files. */
+const SAVED = { videos: {}, mixFolder: "aula-mix/" };
+
+/** A site that serves the list `list` and a clip of each video, by URL: the files
  * and the URLs asked. */
-function site(list: SiteList | string, host: Promise<PageHost | null | undefined>, only?: string | null | undefined) {
+function site(list: SiteList | string, only: string | null | undefined) {
   const text = new TextEncoder();
   const served: Record<string, string> = {
     [LIST_URL]: typeof list === "string" ? list : JSON.stringify(list),
-    "a/aula-bundle-0a1b2c3d.json": manifestText({ media: { "clips/demo.mp4": "media/clips/demo.mp4" } }),
+    "a/aula-bundle-0a1b2c3d.json": manifestText("clips/demo.mp4", "media/clips/demo.mp4"),
     "a/media/clips/demo.mp4": "mp4-bytes",
+    "b%20c/aula-bundle-4e5f6a7b.json": manifestText("my photo.png", "media/my photo.png"),
     "b%20c/media/my%20photo.png": "png-bytes",
   };
   const asked: string[] = [];
@@ -130,9 +137,8 @@ function site(list: SiteList | string, host: Promise<PageHost | null | undefined
       return body == null ? Promise.reject(new Error(`404 ${url}`)) : Promise.resolve(text.encode(body));
     },
     LIST_URL,
-    AULA,
     ROOT,
-    async () => (await host)?.prebuilt,
+    () => Promise.resolve(SAVED),
     only,
   );
   return { files, asked };
@@ -140,85 +146,54 @@ function site(list: SiteList | string, host: Promise<PageHost | null | undefined
 
 const bytes = (text: string): Uint8Array => new TextEncoder().encode(text);
 
-test("the videos and the folder of each bundle come from the site list, and a file of a bundle from its folder", async () => {
-  const { files, asked } = site(SITE, Promise.resolve(null));
-  expect(await files.videos()).toEqual(BUNDLES);
-  expect(await files.file("a", "media/clips/demo.mp4")).toEqual({ _tag: "Right", right: bytes("mp4-bytes") });
-  expect(await files.file("b c", "media/my photo.png")).toEqual({ _tag: "Right", right: bytes("png-bytes") });
-  // The code is not downloaded here: the build worker imports its files.
-  expect(asked).toEqual([LIST_URL, "a/media/clips/demo.mp4", "b%20c/media/my%20photo.png"]);
-});
-
-test("a file that a scene imports is the file that the manifest of the bundle names", async () => {
-  const { files, asked } = site(SITE, Promise.resolve(null));
-  expect(await files.media("a", "clips/demo.mp4")).toEqual({ _tag: "Right", right: bytes("mp4-bytes") });
+test("a file that a scene imports is the file that the manifest of the bundle names, downloaded one time", async () => {
+  const { files, asked } = site(SITE, null);
+  const [one, two] = await Promise.all([files.media("a", "clips/demo.mp4"), files.media("a", "clips/demo.mp4")]);
+  expect(one).toEqual({ _tag: "Right", right: bytes("mp4-bytes") });
+  expect(two).toEqual(one);
   expect(asked).toEqual([LIST_URL, "a/aula-bundle-0a1b2c3d.json", "a/media/clips/demo.mp4"]);
+  expect(await files.media("b c", "my photo.png")).toEqual({ _tag: "Right", right: bytes("png-bytes") });
   // The error names the path of the author.
   const missing = await files.media("a", "clips/other.mp4");
   expect(missing._tag === "Left" ? String(missing.left) : missing).toBe(
     "Error: the bundle of the video a has no file clips/other.mp4",
   );
-});
-
-test("repeated and concurrent reads download each file one time", async () => {
-  const { files, asked } = site(SITE, Promise.resolve(null));
-  const [b1, b2, m1, m2] = await Promise.all([
-    files.videos(),
-    files.videos(),
-    files.file("a", "media/clips/demo.mp4"),
-    files.file("a", "media/clips/demo.mp4"),
-  ]);
-  expect(b1).toEqual(BUNDLES);
-  expect(b2).toEqual(b1);
-  expect(m1).toEqual(m2);
-  expect(asked).toEqual([LIST_URL, "a/media/clips/demo.mp4"]);
-});
-
-test("a file of a video that the site does not have, or that its folder does not have, is a Left", async () => {
-  const { files } = site(SITE, Promise.resolve(null));
-  const other = await files.file("z", "code/a.js");
+  const other = await files.media("z", "clips/demo.mp4");
   expect(other._tag === "Left" ? String(other.left) : other).toBe("Error: the site has no video z");
-  const missing = await files.file("a", "media/missing.mp4");
-  expect(missing._tag === "Left" ? String(missing.left) : missing).toBe("Error: 404 a/media/missing.mp4");
 });
 
 test("the listing is the site's root, title, description and playlists, with no code and no media request", async () => {
-  const { files, asked } = site(SITE, Promise.resolve(null));
+  const { files, asked } = site(SITE, null);
   expect(await files.listing()).toEqual(LISTING);
   expect(asked).toEqual([LIST_URL]);
 });
 
 test("a page of one video has the site of that video: its root is the video, and it has no other", async () => {
-  const { files, asked } = site(SITE, Promise.resolve(null), "a");
+  const { files, asked } = site(SITE, "a");
   expect(await files.listing()).toEqual({
     root: "video",
     title: "A",
     description: "The text of a.",
     playlists: [{ ...LISTING.playlists[0], videos: [VIDEOS[0]] }],
   });
-  expect(await files.videos()).toEqual({ aula: AULA, videos: [BUNDLES.videos[0]] });
-  const other = await files.file("b c", "media/my photo.png");
+  const other = await files.media("b c", "my photo.png");
   expect(other._tag === "Left" ? String(other.left) : other).toBe("Error: the site has no video b c");
   expect(asked).toEqual([LIST_URL]);
-  const missing = site(SITE, Promise.resolve(null), "z");
+  const missing = site(SITE, "z");
   await expect(missing.files.listing()).rejects.toThrow("the site has no video z");
 });
 
-test("a hosted file's URL is found by its SHA-256 in the list, absolute from the site root", async () => {
-  const { files, asked } = site(SITE, Promise.resolve(null));
-  expect(await files.hostedUrl({ name: "voice.bin", sha256: "aaa" })).toBe(
-    "https://example.org/site/aula-assets/aaa/voice.bin",
-  );
-  expect(await files.hostedUrl({ name: "stem.wav", sha256: "bbb" })).toBe("https://stems.example/bbb/stem.wav");
-  // A file that the site does not host is an error that names it: there is no other place.
-  await expect(files.hostedUrl({ name: "other.bin", sha256: "ccc" })).rejects.toThrow(
-    "the site has no hosted file other.bin (ccc)",
-  );
+test("the hosted files are in a map by their SHA-256, each URL absolute from the site root", async () => {
+  const { files, asked } = site(SITE, null);
+  expect([...(await files.hosted())]).toEqual([
+    ["aaa", "https://example.org/site/aula-assets/aaa/voice.bin"],
+    ["bbb", "https://stems.example/bbb/stem.wav"],
+  ]);
   expect(asked).toEqual([LIST_URL]);
 });
 
 test("closing the files closes their downloads", async () => {
-  const { files } = site(SITE, Promise.resolve(null));
+  const { files } = site(SITE, null);
   expect(await files.listing()).toEqual(LISTING);
   await files[Symbol.asyncDispose]();
   await expect(files.listing()).rejects.toThrow("Lazy value used after its scope closed");
@@ -226,14 +201,7 @@ test("closing the files closes their downloads", async () => {
 
 test("a list that is not JSON, or not the shape of a site list, did not load", async () => {
   for (const body of ["not json", '{"name":"x"}', "[]"]) {
-    const files = siteFiles(
-      () => Promise.resolve(bytes(body)),
-      LIST_URL,
-      AULA,
-      ROOT,
-      () => Promise.resolve(null),
-      null,
-    );
+    const { files } = site(body, null);
     await expect(files.listing()).rejects.toBeInstanceOf(FileError);
   }
 });
@@ -258,14 +226,7 @@ test("a malformed list did not load, naming the parser's failure path", async ()
     [shaped({ ...LISTING, files: [3] }), "(files[0]) expected string, received: 3"],
   ] as const;
   for (const [body, place] of bodies) {
-    const files = siteFiles(
-      () => Promise.resolve(bytes(body)),
-      LIST_URL,
-      AULA,
-      ROOT,
-      () => Promise.resolve(null),
-      null,
-    );
+    const { files } = site(body, null);
     await expect(files.listing()).rejects.toMatchObject({
       cause: new Error(`the site list does not match this page (${place})`),
     });

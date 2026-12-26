@@ -3,14 +3,14 @@
 // - the engine: crates/aula-engine -> packages/aula-engine/src/generated, as an `instantiate` function
 //   that does nothing at import time: src/load.ts compiles its core wasm files and passes the
 //   host (src/host.ts) in `engineClient()`.
-// It also builds the sampler of the scene (crates/aula-sampler) as a plain core module, with no
-// component: packages/aula-engine/src/generated/sampler.wasm. The render worker of the web app
-// loads it (src/sampler.ts). The native `constants` binary of the engine
+// It also builds the plain core modules (CORE_MODULES), with no component: generated/sampler.wasm, the sampler of the
+// scene (crates/aula-sampler), which the paint worker of the web app loads (src/sampler.ts), and
+// generated/browser-voice.wasm, the voice (crates/aula-browser-voice), which the voice worker loads (src/browser-voice.ts). The native `constants` binary of the engine
 // (crates/aula-engine/src/bin/constants.rs) gives generated/constants.ts. The programs
 // of three crates give their Rust types as TypeScript: crates/aula-contract gives generated/contract.ts,
 // crates/aula-site gives generated/site.ts, and crates/aula-cloud-contract gives packages/aula-cloud-client/src/generated/contract.ts. Beff then makes the
 // validators of the types of this package (src/parsers.ts): generated/parsers. Last, the license
-// texts of the Rust crates in the two wasm files: generated/rust-crates-LICENSES.txt
+// texts of the Rust crates in the wasm files: generated/rust-crates-LICENSES.txt
 // (rust-licenses.ts).
 // `pnpm build:engine` and the package's `prepare` run it. A published package ships the built
 // components.
@@ -111,7 +111,7 @@ function wasmType(byte: number): string {
     case 0x7e:
       return "bigint";
     default:
-      throw new Error(`sampler.wasm has an unknown value type 0x${byte.toString(16)}`);
+      throw new Error(`a core module has an unknown value type 0x${byte.toString(16)}`);
   }
 }
 
@@ -126,9 +126,21 @@ interface WasmExport {
   index: number;
 }
 
-/** The TypeScript interface of the exports of the sampler core module `bytes`, from its type,
+/** A core module: its crate, the name of its file, and the name of the TypeScript interface of its exports. */
+interface CoreModule {
+  crate: string;
+  file: string;
+  type: string;
+}
+
+const CORE_MODULES: readonly CoreModule[] = [
+  { crate: "aula-sampler", file: "sampler", type: "SamplerExports" },
+  { crate: "aula-browser-voice", file: "browser-voice", type: "BrowserVoiceExports" },
+];
+
+/** The TypeScript interface of the exports of the core module `bytes`, from its type,
  * function and export sections. */
-function samplerExportsSource(bytes: Uint8Array): string {
+function exportsSource({ crate, file, type: interfaceName }: CoreModule, bytes: Uint8Array): string {
   let types: WasmFunctionType[] = [];
   const importedFunctions: number[] = [];
   let functionTypes: number[] = [];
@@ -145,7 +157,7 @@ function samplerExportsSource(bytes: Uint8Array): string {
       const count = readUleb(section);
       for (let i = 0; i < count; i++) {
         const form = bytes[section.at++] ?? 0;
-        if (form !== 0x60) throw new Error(`sampler.wasm has a type that is not a function (0x${form.toString(16)})`);
+        if (form !== 0x60) throw new Error(`the module has a type that is not a function (0x${form.toString(16)})`);
         const params = Array.from({ length: readUleb(section) }, () => wasmType(bytes[section.at++] ?? 0));
         const results = Array.from({ length: readUleb(section) }, () => wasmType(bytes[section.at++] ?? 0));
         types.push({ params, results });
@@ -156,7 +168,7 @@ function samplerExportsSource(bytes: Uint8Array): string {
         wasmString(section);
         wasmString(section);
         const kind = bytes[section.at++] ?? 0;
-        if (kind !== 0) throw new Error(`sampler.wasm imports a non-function kind ${String(kind)}`);
+        if (kind !== 0) throw new Error(`the module imports a non-function kind ${String(kind)}`);
         importedFunctions.push(readUleb(section));
       }
     } else if (id === 3) {
@@ -173,23 +185,23 @@ function samplerExportsSource(bytes: Uint8Array): string {
     const typeIndex =
       index < importedFunctions.length ? importedFunctions[index] : functionTypes[index - importedFunctions.length];
     const type = typeIndex == null ? undefined : types[typeIndex];
-    if (type == null) throw new Error(`sampler.wasm has no type for function ${String(index)}`);
+    if (type == null) throw new Error(`the module has no type for function ${String(index)}`);
     return type;
   };
   const lines = exports.map((one) => {
     if (one.kind === 2) return `  ${one.name}: { buffer: ArrayBuffer };`;
-    if (one.kind !== 0) throw new Error(`sampler.wasm exports ${one.name} with kind ${String(one.kind)}`);
+    if (one.kind !== 0) throw new Error(`the module exports ${one.name} with kind ${String(one.kind)}`);
     const type = typeOf(one.index);
     const params = type.params.map((param, i) => `arg${String(i)}: ${param}`).join(", ");
     const result = type.results.length === 0 ? "void" : type.results.join(", ");
     return `  ${one.name}(${params}): ${result};`;
   });
   return [
-    "// Written by scripts/engine-build.ts from the type, function and export sections of sampler.wasm.",
+    `// Written by scripts/engine-build.ts from the type, function and export sections of ${file}.wasm.`,
     "// Do not edit: `pnpm build:engine` replaces it.",
     "",
-    "/** The exports of crates/aula-sampler. */",
-    "export interface SamplerExports {",
+    `/** The exports of crates/${crate}. */`,
+    `export interface ${interfaceName} {`,
     ...lines,
     "}",
     "",
@@ -423,24 +435,18 @@ async function buildEngine(): Promise<void> {
   }
 }
 
-/** Builds the sampler's core module into the engine's folder (after the engine, which clears
- * that folder), and its TypeScript exports from the module. */
-function buildSampler(): void {
-  const args = [
-    "build",
-    "--release",
-    "--locked",
-    "--quiet",
-    "--target",
-    "wasm32-unknown-unknown",
-    "-p",
-    "aula-sampler",
-  ];
-  cargo(args, "build crates/aula-sampler");
-  const wasm = join(ROOT, "target/wasm32-unknown-unknown/release/aula_sampler.wasm");
-  const bytes = stripNames(readFileSync(wasm));
-  writeFileSync(join(ENGINE, "sampler.wasm"), bytes);
-  writeFileSync(join(ENGINE, "sampler-exports.ts"), samplerExportsSource(bytes));
+/** Builds each core module into the engine's folder (after the engine, which clears that folder), and its TypeScript
+ * exports from the module. */
+function buildCoreModules(): void {
+  const crates = CORE_MODULES.flatMap(({ crate }) => ["-p", crate]);
+  const args = ["build", "--release", "--locked", "--quiet", "--target", "wasm32-unknown-unknown", ...crates];
+  cargo(args, "build the core modules");
+  for (const module of CORE_MODULES) {
+    const wasm = join(ROOT, "target/wasm32-unknown-unknown/release", `${module.crate.replaceAll("-", "_")}.wasm`);
+    const bytes = stripNames(readFileSync(wasm));
+    writeFileSync(join(ENGINE, `${module.file}.wasm`), bytes);
+    writeFileSync(join(ENGINE, `${module.file}-exports.ts`), exportsSource(module, bytes));
+  }
 }
 
 /** What the native program `bin` of the crate `crate` prints. */
@@ -476,6 +482,6 @@ writeSccacheConfig(ROOT, process.env);
 await buildEngine();
 writeConstants();
 writeTypes();
-buildSampler();
+buildCoreModules();
 // The licenses of the Rust crates in the two wasm files (rust-licenses.ts).
 writeRustLicenses(ROOT, join(ENGINE, RUST_LICENSES_FILE), WASM);

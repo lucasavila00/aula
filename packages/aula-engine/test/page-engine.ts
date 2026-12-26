@@ -1,5 +1,5 @@
-// `aula-engine/test`: how the tests and the private tools of this repository load the browser code.
-// `pageEngine()` is the bag of a worker of the page (packages/aula-player/src/pool/pool-worker.ts):
+// `aula-engine/test`: how the tests and the private tools of this repository load the engine.
+// `pageEngine()` is a bag with
 // the engine, the G2P of English and of Portuguese, and MathJax. The files of this package come from the disk, and the hosted
 // files from aula's asset cache (`AULA_CACHE`, or `~/.cache/aula/assets`): a missing file is
 // downloaded into it.
@@ -47,7 +47,7 @@ export async function hostedFile(file: PinnedFile): Promise<Uint8Array> {
   return readFile(cached);
 }
 
-/** The bag of a page. */
+/** The bag of `pageEngine`. */
 type PageBag = Capabilities<AssetsCapability | RunStorageCapability | TexCapability>;
 
 const bag: PageBag = Capabilities.create<AssetsCapability | RunStorageCapability | TexCapability>({

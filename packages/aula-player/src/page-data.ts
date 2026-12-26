@@ -7,13 +7,12 @@
 // The JSON of that element comes from the CLI, so it is data this build did not write: it is
 // parsed with `Parsers.PageData` of aula-engine, and a failure is one error of its failures.
 
-import type { PrebuiltSite } from "aula-engine/contract";
+import type { SavedSite } from "aula-engine/contract";
 import { Parsers } from "aula-engine/parsers";
 import type { PageData, PageHost } from "aula-engine/site";
 import { fault, PAGE_DATA_ID, parseJson } from "aula-engine";
 import { printErrors } from "@beff/client";
 import type { Capabilities } from "@beff/diy";
-import type { NarrationLanguage } from "@beff/aula";
 
 import type { DocumentCapability, PageCapability, Site } from "./capabilities.ts";
 
@@ -53,25 +52,9 @@ export function putPageData(
   return { ...data, host };
 }
 
-/** The language of the repository, from the page's data. */
-export const pageLanguage = (capabilities: Capabilities<DocumentCapability>): NarrationLanguage =>
-  pageData(capabilities.document).language;
-
-/** What the page's data and the browser say of the site, read one time when the page opens. `prebuilt` is the data of a prebuilt page (`FilesLike.prebuilt`). */
-export function readSite(
-  capabilities: Capabilities<DocumentCapability | PageCapability>,
-  prebuilt: PrebuiltSite | null | undefined,
-): Site {
-  const data = pageData(capabilities.document);
-  return {
-    language: data.language,
-    narration:
-      prebuilt == null
-        ? {
-            mode: "dynamic",
-            weights: data.live ?? fault("the page has no voice and no final sounds", "build the site again"),
-          }
-        : { mode: "prebuilt", prebuilt },
-    browser: capabilities.page.userAgent,
-  };
+/** What the page's data and the browser say of the site, read one time when the page opens. `saved` has the voices and the
+ * files of its videos (`FilesLike.saved`). */
+export function readSite(capabilities: Capabilities<DocumentCapability | PageCapability>, saved: SavedSite): Site {
+  const { language, live } = pageData(capabilities.document);
+  return { language, saved, weights: live, browser: capabilities.page.userAgent };
 }

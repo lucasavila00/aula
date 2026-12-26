@@ -9,7 +9,7 @@ export const BROWSER_NAMES: readonly Browser[] = ["chromium", "firefox", "webkit
 
 // The spec files that run in more than Chromium: where the browser engine changes the result for
 // aula. The player from click to sound with the audio interruptions (pages), the embed clips
-// (landing), the pool worker and Cache Storage (workers),
+// (landing), Cache Storage (workers),
 // the full load of a new version of the site (new-version), the real
 // narrator in WebAssembly (offline), the stream of the final sound (sound-stream), the audio processor at each sample rate (audio-render), and
 // in WebKit the pixels (golden) and the missing `Symbol.dispose` (no-dispose). Routes, layouts,
@@ -66,7 +66,6 @@ export const GROUPS: readonly Group[] = [
       "landing.spec.ts",
       "first-play.spec.ts",
       "spanish.spec.ts",
-      "pool.spec.ts",
       "settings-menu.spec.ts",
       "responsive.spec.ts",
       "splash-layout.spec.ts",

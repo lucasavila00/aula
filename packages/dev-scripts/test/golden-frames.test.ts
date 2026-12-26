@@ -5,8 +5,8 @@
 // fails here.
 //
 // fixtures/golden-frames/frames.json lists the frames: the example, the chapter (0 is the title
-// card) and the frame (60 a second). Each chapter is drawn on the clock of the fast narrator of
-// the web tests (packages/web-tests/fast-narrator.ts): word i of a sentence starts at 0.3·i seconds
+// card) and the frame (60 a second). Each chapter is drawn on the clock of the golden site of
+// the web tests (packages/web-tests/hosted-speech.ts): word i of a sentence starts at 0.3·i seconds
 // of the sentence, and the engine joins the sentences with the pauses of the theme.
 // So packages/web-tests/tests/golden.spec.ts shows the same frames in the web player, and
 // compares them with these files.
@@ -90,14 +90,14 @@ const listed: unknown = JSON.parse(readFileSync(path.join(GOLDEN, "frames.json")
 if (!Array.isArray(listed) || !listed.every(isGolden)) throw new Error("frames.json is not a list of golden frames");
 const FRAMES: Golden[] = listed;
 
-/** The speech of a sentence by the fast narrator of the web tests (fast-narrator.ts). */
+/** The speech of a sentence of the golden site of the web tests. */
 const speak = ({ words }: Sentence): Promise<SentenceSpeech> =>
   Promise.resolve({
     samples: new Float32Array(Math.round(24_000 * 0.3 * Math.max(1, words.length))),
     words: Uint32Array.from({ length: words.length }, (_, i) => i * 7200),
   });
 
-/** The scene of chapter `chapter` of the example `example`, on the clock of the fast narrator. */
+/** The scene of chapter `chapter` of the example `example`, on that clock. */
 async function sceneOf(example: string, chapter: number): Promise<SceneFile> {
   const loaded = await loadFixture(capabilities, path.join(ROOT, "fixtures"), example);
   const project = loaded.project;

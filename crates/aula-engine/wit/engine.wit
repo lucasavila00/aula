@@ -1335,8 +1335,9 @@ interface engine {
     /// entry with a problem (`problems`) is left out.
     of: static func(language: narration-language, entries: list<lexicon-entry>) -> project-lexicon;
     /// The lexicon of a chapter that is only drawn: each `say` is its written words, and no reading of a word
-    /// is made. A reading in words needs the G2P, and a player that has the saved script of the video
-    /// (`saved-script`) draws with no G2P. The chapter has no `text`.
+    /// is made. A reading in words needs the G2P, and a chapter that
+    /// `aula build` draws has the words of its narration.
+    /// The chapter has no `text`.
     written: static func() -> project-lexicon;
     /// The problems of the entries, at `place` (the `AulaVideo` call): a key that is not one
     /// word, and a reading with no spoken words.
@@ -1536,12 +1537,6 @@ interface engine {
   /// project). The rules that read a `say` follow `language`, the language of the narration: the
   /// lexicon of the language and the plain text of a text voice.
   narration-script: func(language: narration-language, title: list<say-part>, lexicon: list<lexicon-entry>, texts: list<chapter-text>, paragraph-pause: f64, sentence-pause: f64) -> result<list<list<script-cue>>, diagnostic>;
-  /// A cue of the saved script of a video (`VideoCue` of the contract): the fields of a `script-cue` that do not
-  /// depend on the pauses.
-  record saved-cue { kind: cue-kind, text: string, words: list<string>, plain: list<string>, sentences: list<u32> }
-  /// The cues of the saved script `chapters` of a video, as `narration-script` gives them for these pauses. A
-  /// cue has no `place`.
-  saved-script: func(chapters: list<list<saved-cue>>, paragraph-pause: f64, sentence-pause: f64) -> list<list<script-cue>>;
   /// The clock of the speech of one cue, in samples from its start: its length, the start of
   /// each word of the cue's `words` (none for a clock with no word times: an estimate), the start
   /// of the samples of each sentence (before its first sound, with its margin), and the number of
@@ -1554,10 +1549,6 @@ interface engine {
   /// to the frame of the next start. The captions break their lines with the grammar of
   /// `language`, the language of the narration.
   video-timeline: func(chapters: list<chapter-source>, fps: f64, language: narration-language) -> timed-video;
-  /// The sample of the player's sound (at `sound-rate`, played at `speed`) where a chapter that
-  /// starts at sample `start` of a video at `sample-rate` starts.
-  sound-start: func(start: u32, sample-rate: f64, sound-rate: u32, speed: f64) -> u32;
-
   /// What a command runs on: `command` is its name (`check`, `preview`), `entry` the entry file of
   /// the repository as the messages name it, `playlist` true when the repository lists a playlist, `only` the
   /// `--video <id>`, and `one` true when the command needs one video (every command but `check`
@@ -2184,15 +2175,18 @@ interface tts {
   record cue-speech { samples: list<f32>, sample-rate: f64, seconds: f64, words: list<u32>, sentences: list<u32> }
   /// Why a sentence has no speech: no phonemes, or phonemes with no sound.
   enum no-speech { no-phonemes, no-spoken }
-  /// The predicted clock of one sentence, as the clock of its speech, the number of words that the
-  /// narrator speaks, and the words that the G2P guesses (`unknown` or `unsure`), for the notes of
-  /// `aula check`.
-  record spoken-time { samples: u32, words: list<u32>, spoken: u32, guesses: list<unclear-word> }
+  /// What the voice of the browser speaks for a sentence (`SpeechSentence` of the contract): the samples of its speech, the
+  /// first sample of its sound in the audio of the model call and the sample after its last one, the tokens of the call,
+  /// with the pads, and the frames of each token.
+  record timed-speech { samples: u32, sound: tuple<u32, u32>, tokens: list<u32>, frames: list<u32> }
+  /// The predicted time of one sentence: its speech, the sample where each of its words starts, the number of words that
+  /// the narrator speaks, and the words that the G2P guesses (`unknown` or `unsure`), for the notes of `aula check`.
+  record spoken-time { speech: timed-speech, words: list<u32>, spoken: u32, guesses: list<unclear-word> }
   /// The predicted time of one sentence, or why it has no speech.
   variant sentence-time { time(spoken-time), no-speech(no-speech) }
-  /// The predicted clock of a cue (`spoken-cue`), the samples a second, and the words that the G2P
-  /// guesses.
-  record cue-timing { samples: u32, sample-rate: f64, words: list<u32>, sentences: list<u32>, spoken: u32, guesses: list<unclear-word> }
+  /// The predicted clock of a cue (`spoken-cue`), the samples a second, the words that the G2P guesses, the samples of
+  /// silence between two sentences, and the speech of each sentence.
+  record cue-timing { samples: u32, sample-rate: f64, words: list<u32>, sentences: list<u32>, spoken: u32, guesses: list<unclear-word>, gap: u32, speech: list<timed-speech> }
   /// The predicted time of a cue, or why it has no speech.
   variant cue-time { timing(cue-timing), no-speech(no-speech) }
   /// The phonemes of a text, and their token ids without the pads.
@@ -2207,12 +2201,6 @@ interface tts {
   /// The predicted time of a cue from the time of each of its sentences, with the pauses of
   /// `join-speech`.
   join-times: func(times: list<sentence-time>, pause: f64) -> cue-time;
-  /// The clock of a cue (`spoken-cue`), and the samples a second.
-  record cue-clock { samples: u32, sample-rate: f64, words: list<u32>, sentences: list<u32> }
-  /// The clock of a cue from the clock of the speech of each of its sentences, with the pauses of
-  /// `join-speech`: the clock that `join-speech` gives, with no samples.
-  join-clocks: func(sentences: list<speech-clock>, pause: f64) -> cue-clock;
-
   /// The name of the speech of `sentence` by `voice` in `language`, in each store (`speech_hash` of
   /// the contract). It has the cache number of the voice. `voice-unknown` when `voice` is not a voice.
   speech-hash: func(voice: string, language: narration-language, sentence: sentence) -> result<string, diagnostic>;
@@ -2224,8 +2212,6 @@ interface tts {
   /// prebuilt voice of its video, one time for each name. `prebuilt-voices` has the voices of each video by its
   /// id, and a cue is the id of its video and its sentences. `voice-unknown` when a voice is not one.
   site-speech: func(language: narration-language, prebuilt-voices: list<tuple<string, list<string>>>, cues: list<tuple<string, list<sentence>>>) -> result<list<missing-speech>, diagnostic>;
-  /// The clock of the speech of a sentence (`SpeechClock` of the contract).
-  record speech-clock { samples: u32, words: list<u32> }
   /// The bytes of a stored speech: its clock and its samples (16-bit).
   speech-bytes: func(speech: sentence-speech) -> list<u8>;
   /// The speech of `bytes` (`speech-bytes`). Other bytes are an error.
@@ -2308,40 +2294,27 @@ interface music {
     /// `speeches`, the speech of each cue as `chapter-mix.mix` takes them.
     chapter: func(chapter: drawn-timeline, speeches: list<option<list<f32>>>, index: u32, count: u32) -> result<list<f32>, diagnostic>;
     /// The mixer of chapter `index` of `count` (0 is the title card) with the music of this bed
-    /// under `speeches` (crates/aula-stage/src/mix.rs). It gives the audio at `rate` samples per
-    /// second. An error when it cannot resample to `rate`.
-    mixer: func(chapter: drawn-timeline, speeches: list<option<list<f32>>>, index: u32, count: u32, rate: u32) -> result<chapter-mix, diagnostic>;
+    /// under `speeches` (crates/aula-stage/src/mix.rs).
+    mixer: func(chapter: drawn-timeline, speeches: list<option<list<f32>>>, index: u32, count: u32) -> result<chapter-mix, diagnostic>;
   }
 
   /// One chapter of a video: its audio (with its tail) and its length without the tail.
   record mix-part { samples: list<f32>, length: u32 }
 
   /// The mixer of one chapter (crates/aula-stage/src/mix.rs): it keeps the music of the chapter,
-  /// and adds the sounds of the cues to it. The CLI and the web app mix with it.
+  /// and adds the sounds of the cues to it.
   resource chapter-mix {
-    /// The mixer of a chapter with no music, which gives the audio at `rate` samples per second.
-    /// An error when it cannot resample to `rate`.
-    silent: static func(chapter: drawn-timeline, rate: u32) -> result<chapter-mix, diagnostic>;
-    /// The audio of the chapter at the mixer's rate: its music (or silence), with the speech of
-    /// each spoken cue (`speeches[i]` of cue `i`, at the rate of the narration; none: not
-    /// spoken) placed by its pieces, stretched to `speed` with the same pitch
-    /// (crates/aula-stage/src/stretch.rs: 1 / speed as long; speed 1 is the audio as it is). At speed 1 it is 2 seconds longer than the chapter
-    /// when the music has a tail. An error when a speech does not have the samples of its place, or when the speed
-    /// is not above 0.
-    mix: func(speeches: list<option<list<f32>>>, speed: f64) -> result<list<f32>, diagnostic>;
-    /// The mix of `mix` in steps: `start` takes the speeches and the speed, each `step` resamples
-    /// and stretches up to `seconds` of the output and gives true when the mix is done, and
-    /// `finish` gives the audio. A started mix that a new `start` replaces is dropped.
-    /// The web app's worker takes its messages between two steps.
-    start: func(speeches: list<option<list<f32>>>, speed: f64) -> result<_, diagnostic>;
-    step: func(seconds: f64) -> result<bool, diagnostic>;
-    finish: func() -> result<list<f32>, diagnostic>;
+    /// The mixer of a chapter with no music.
+    silent: static func(chapter: drawn-timeline) -> chapter-mix;
+    /// The audio of the chapter at the rate of the narration: its music (or silence), with the speech of
+    /// each spoken cue (`speeches[i]` of cue `i`; none: not spoken) placed by its pieces. It is 2 seconds longer than
+    /// the chapter when the music has a tail. An error when a speech does not have the samples of its place.
+    mix: func(speeches: list<option<list<f32>>>) -> result<list<f32>, diagnostic>;
   }
 
   /// A file that `aula mix` makes (`MIX_FOLDER` of the contract): its name and its bytes.
   record mixed-file { name: string, bytes: list<u8> }
-  /// The file of the final sound of a chapter: `samples` (`chapter-mix.mix` at the rate of the narration and at
-  /// speed 1) as Opus packets (crates/aula-stage/src/sound.rs). An error when the encoder refuses them.
+  /// The file of the final sound of a chapter: `samples` (`chapter-mix.mix`) as Opus packets (crates/aula-stage/src/sound.rs). An error when the encoder refuses them.
   sound-file: func(samples: list<f32>) -> result<mixed-file, diagnostic>;
   /// The file of the times of a video by a voice, from their JSON (`VideoTimes` of the contract). An error when the
   /// JSON is not of the contract.
@@ -2407,12 +2380,13 @@ interface site {
   /// root, or absolute) and its pin.
   record page-weights { url: string, host: string, name: string, bytes: u32, sha256: string }
   /// The data of a page of a static host (`PageData` of crates/aula-site): the URL of its site list (from the site
-  /// root, or absolute), its language and the weight file of its live voice (none: the page is
-  /// prebuilt).
+  /// root, or absolute), its language, the weight file of its live voice (none: the browser does not speak) and the JSON of
+  /// the files of its videos (`SavedSite` of the contract).
   record player-page-data {
     %list: string,
     language: narration-language,
     live: option<page-weights>,
+    saved: string,
   }
   /// A page of a player: its title, the id of the video that it plays (none: a page of the list), its `<base href>` (the site root;
   /// none: no base), the tags of its head after the title and its data.
@@ -2427,17 +2401,6 @@ interface site {
   /// page has the version of the site (a hash of `template` and of the URL of
   /// the site list) and the script of the template that compares it with the server. An error (`site-page`) when the template is not one of this version.
   player-page: func(template: string, options: player-page-options) -> result<string, diagnostic>;
-  /// What the player reads of the manifest of a video bundle, with each path from the folder of the
-  /// bundle: the parts that draw a formula, its narration script (`VideoScript` of the contract), its
-  /// entry file, and the file of each path that a scene imports.
-  record bundle-read { formulas: formulas, script: string, entry: string, media: list<tuple<string, string>> }
-  /// The parts of a video that draw a formula: its chapters (with the title card), and its thumbnail. The
-  /// player loads MathJax only for these.
-  record formulas { chapters: bool, thumbnail: bool }
-  /// The manifest `manifest` (the text of an `aula-bundle-<hash>.json`) of the bundle of the video `id`,
-  /// as a player of the version `aula` reads it. An error (`bundle-version`) when it is not a
-  /// manifest, or when another version of aula made it.
-  read-bundle: func(id: string, manifest: string, aula: string) -> result<bundle-read, diagnostic>;
   /// The message and hint of a failed download of `url`: `cannot download <file> from <url>:
   /// <reason>`, where `<file>` is the last part of the URL path.
   record download-failure { message: string, hint: string }

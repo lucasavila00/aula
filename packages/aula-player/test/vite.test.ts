@@ -1,10 +1,10 @@
 // The chunks of the player build (vite.ts), from its manifest (`.vite/manifest.json` in
-// packages/aula-cli/web/site/, which `pnpm install` builds): a page loads the engine and the code of the
-// voices only with a dynamic import, and the list of its files is complete. And the names of the built files:
+// packages/aula-cli/web/site/, which `pnpm install` builds): only a page whose browser speaks
+// loads the voice, and the list of its files is complete. And the names of the built files:
 // the two pages of the player on npm and the licenses have the hash of their bytes. The files of
 // `aula-npm/assets/` are in the test of the names of a site (packages/aula-cli/test/build.test.ts).
 import { createHash } from "node:crypto";
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -22,31 +22,21 @@ const SITE = fileURLToPath(new URL("../../aula-cli/web/site/", import.meta.url))
 // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the manifest of the build of this package
 const manifest = JSON.parse(readFileSync(join(SITE, ".vite/manifest.json"), "utf8")) as Record<string, Chunk>;
 
-/** What the build gives to `aula build`: `dynamic` is each file that only a dynamic page loads. */
-const player: { full: string; lite: string; provided: string; dynamic: string[] } = JSON.parse(
+/** What the build gives to `aula build`: `live` is each file that only a page whose browser speaks loads. */
+const player: { full: string; lite: string; live: string[] } = JSON.parse(
   readFileSync(join(SITE, ".player.json"), "utf8"),
 );
 
-test("the files that only a dynamic page loads: no other chunk has one as a static import", () => {
-  const names = player.dynamic.map((file) => file.replace(/-[0-9a-f]{8}(\.\w+)$/, "$1"));
+test("the files that only a page whose browser speaks loads: no other chunk has one as a static import", () => {
+  const names = player.live.map((file) => file.replace(/-[0-9a-f]{8}(\.\w+)$/, "$1"));
   expect([...new Set(names)].toSorted()).toEqual([
-    "aula-npm/assets/aula-method.js",
-    "aula-npm/assets/aula.core.wasm",
-    "aula-npm/assets/aula.js",
-    "aula-npm/assets/build-task.js",
-    "aula-npm/assets/frames.js",
-    "aula-npm/assets/live-voices.js",
-    "aula-npm/assets/load.js",
-    "aula-npm/assets/pool-worker.js",
-    "aula-npm/assets/render-task.js",
-    "aula-npm/assets/sentence-task.js",
-    "aula-npm/assets/src.js",
-    "aula-npm/assets/tex-mathjax.js",
+    "aula-npm/assets/browser-voice.wasm",
+    "aula-npm/assets/voice-worker.js",
   ]);
-  const others = Object.values(manifest).filter(({ file }) => !player.dynamic.includes(file));
+  const others = Object.values(manifest).filter(({ file }) => !player.live.includes(file));
   const imported = others.flatMap(({ imports }) => (imports ?? []).map((key) => manifest[key]?.file));
   expect(imported.length).toBeGreaterThan(0);
-  expect(imported.filter((file) => file != null && player.dynamic.includes(file))).toEqual([]);
+  expect(imported.filter((file) => file != null && player.live.includes(file))).toEqual([]);
 });
 
 /** The manifest keys of each chunk that the page `page` loads at its start: its static imports. */
@@ -95,9 +85,4 @@ test("the two pages of the player on npm and the licenses have the hash of their
   const full = readFileSync(join(SITE, "aula-npm", player.full), "utf8");
   expect(full).toContain("<head>");
   expect(full).not.toMatch(/\{\{aula:|(?:src|href)="(?!\.\/assets\/|data:|https:)/);
-  // `aula build` reads the list of the modules that the player provides: each is a file beside it.
-  const list = join(SITE, "aula-npm", player.provided);
-  const provided: Record<string, { file: string }> = JSON.parse(readFileSync(list, "utf8"));
-  expect(Object.keys(provided)).toEqual(["@beff/aula", "@beff/aula-method"]);
-  expect(Object.values(provided).filter(({ file }) => !existsSync(join(list, "..", file)))).toEqual([]);
 });

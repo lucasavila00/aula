@@ -329,9 +329,6 @@ importers:
       aula-ui:
         specifier: workspace:*
         version: link:../aula-ui
-      aula-video:
-        specifier: workspace:*
-        version: link:../aula-video
       aula-voice:
         specifier: workspace:*
         version: link:../aula-voice
@@ -353,9 +350,6 @@ importers:
       aula-engine:
         specifier: workspace:*
         version: link:../aula-engine
-      aula-music:
-        specifier: workspace:*
-        version: link:../aula-music
       aula-video:
         specifier: workspace:*
         version: link:../aula-video
@@ -506,9 +500,6 @@ importers:
       aula-music:
         specifier: workspace:*
         version: link:../aula-music
-      aula-project:
-        specifier: workspace:*
-        version: link:../aula-project
       aula-ui:
         specifier: workspace:*
         version: link:../aula-ui
@@ -549,12 +540,6 @@ importers:
       aula-engine:
         specifier: workspace:*
         version: link:../aula-engine
-      aula-project:
-        specifier: workspace:*
-        version: link:../aula-project
-      aula-voice:
-        specifier: workspace:*
-        version: link:../aula-voice
     devDependencies:
       '@modelcontextprotocol/conformance':
         specifier: 0.2.0

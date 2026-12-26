@@ -2,11 +2,11 @@ import type { Page } from "@playwright/test";
 
 import { openPlaylist, playlistItems, waitForPage } from "../test.ts";
 import { expect, test } from "@playwright/test";
-import { fakeNarrator } from "../narrator-swap.ts";
+import { fakeVoice, toneVoice } from "../fake-voice.ts";
 import { press } from "../controls.ts";
 
 // The speed of the player (#1151), on the site of the fixtures: the Speed row of the settings menu,
-// the kept setting, and a video at 2×. A fake narrator speaks each word as a tone of 220 Hz (at
+// the kept setting, and a video at 2×. A fake voice says tones of 220 Hz (at
 // once, so the player never waits for it), and an audio worklet records what the page plays. At
 // 2× the time of the video goes 2 seconds for each second of the audio clock, and the tone keeps
 // its pitch: the engine stretches the sound with no change of pitch (crates/aula-stage/src/
@@ -26,36 +26,12 @@ declare global {
 /** A video of the fixtures with no music. */
 const VIDEO = "Bank Funding and Solvency";
 
-/** The tone of the fake narrator. */
+/** The tone of the fake voice (`toneVoice`), in hertz. */
 const TONE = 220;
 
-/** The fake narrator: each word is a tone of `hertz` for 0.25 s, with edges of 20 ms, then 0.05 s
- * of silence. And the recorder of the sound. */
-function toneAndRecorder(hertz: number): void {
+/** Records the sound. */
+function recordSound(): void {
   window.played = [];
-  window.aulaNarrator = (port) => {
-    port.addEventListener(
-      "message",
-      ({ data: { id, sentence } }: MessageEvent<{ id: number; sentence: { words: string[] } }>) => {
-        const tones = sentence.words.map((_, i) => ({ start: i * 0.3, end: i * 0.3 + 0.25 }));
-        const rate = 24_000;
-        const samples = new Float32Array(Math.round(rate * 0.3 * Math.max(1, tones.length)));
-        const edge = 0.02 * rate;
-        for (const word of tones) {
-          const from = Math.round(word.start * rate);
-          const to = Math.round(word.end * rate);
-          for (let i = from; i < to; i++) {
-            const envelope = Math.min(1, (i - from) / edge, (to - 1 - i) / edge);
-            samples[i] = 0.3 * envelope * Math.sin((2 * Math.PI * hertz * (i - from)) / rate);
-          }
-        }
-        // The sample where each word starts.
-        const words = Uint32Array.from(tones, (word) => Math.round(word.start * rate));
-        port.postMessage({ kind: "speech", id, speech: { samples, words } }, [samples.buffer]);
-      },
-    );
-    port.start();
-  };
   // An audio worklet on the audio thread gets each block that the graph renders, with its frame.
   const TAP = `registerProcessor("tap", class extends AudioWorkletProcessor {
     process(inputs) {
@@ -159,7 +135,8 @@ test("the Speed row of the settings menu: 2× is kept, and the video plays 2 sec
   page,
 }) => {
   test.setTimeout(120_000);
-  await fakeNarrator(page, toneAndRecorder, TONE);
+  await fakeVoice(page, toneVoice, 0);
+  await page.addInitScript(recordSound);
   await page.goto("/bank-funding-and-solvency/");
   const main = page.locator("main");
   await expect(main).toHaveAttribute("data-playback", /^(paused|idle)$/);
@@ -189,8 +166,8 @@ test("the Speed row of the settings menu: 2× is kept, and the video plays 2 sec
   await test.step("at 2× the video plays 2 seconds for each second of the audio clock", async () => {
     await press(main.locator("button.play"));
     await expect(main).toHaveAttribute("data-playback", "playing", { timeout: 30_000 });
-    // The build has made the sound of the next minutes at 2×: the player does not wait for it.
-    await expect(main).toHaveAttribute("data-build", "done", { timeout: 60_000 });
+    // The sound of the next minute is made at 2×: the player does not wait for it.
+    await expect(main).toHaveAttribute("data-working", "false", { timeout: 60_000 });
     const before = await moment(page);
     await expect
       .poll(async () => Number(await page.locator(".seek").inputValue()), { timeout: 30_000 })
@@ -225,11 +202,12 @@ test("the Speed row of the settings menu: 2× is kept, and the video plays 2 sec
   });
 });
 
-test("a pick of 2× during play, away from the start, with the build done: playback goes on at the same place, with no error screen (#1219)", async ({
+test("a pick of 2× during play, away from the start, with the sound made: playback goes on at the same place, with no error screen (#1219)", async ({
   page,
 }) => {
   test.setTimeout(120_000);
-  await fakeNarrator(page, toneAndRecorder, TONE);
+  await fakeVoice(page, toneVoice, 0);
+  await page.addInitScript(recordSound);
   await page.goto("/bank-funding-and-solvency/");
   const main = page.locator("main");
   await expect(main).toHaveAttribute("data-playback", /^(paused|idle)$/);
@@ -240,10 +218,8 @@ test("a pick of 2× during play, away from the start, with the build done: playb
   const target = Number(await seek.getAttribute("max")) * 0.5;
   await seek.fill(String(target));
   await expect(main).toHaveAttribute("data-playback", "playing", { timeout: 30_000 });
-  // The build has made the window at 1×, and stopped: the pick comes to a build that does not work.
-  await expect(main).toHaveAttribute("data-build", "done", { timeout: 60_000 });
-  // The drawn chapters replace the estimated lengths, and the position keeps its place in its
-  // chapter: it is near the target, far from the start.
+  // The sound around the position is made at 1×: the pick comes when nothing is in work.
+  await expect(main).toHaveAttribute("data-working", "false", { timeout: 60_000 });
   const before = Number(await seek.inputValue());
   expect(before).toBeGreaterThan(target / 2);
 
@@ -252,8 +228,8 @@ test("a pick of 2× during play, away from the start, with the build done: playb
   await page.getByRole("menu", { name: "Speed" }).getByRole("menuitemradio", { name: "2×" }).click();
   await page.keyboard.press("Escape");
 
-  // The build mixes the window again at 2×, and the player goes on from its place.
-  await expect(main).toHaveAttribute("data-build", "done", { timeout: 60_000 });
+  // The sound is made again at 2×, and the player goes on from its place.
+  await expect(main).toHaveAttribute("data-working", "false", { timeout: 60_000 });
   await expect(main).toHaveAttribute("data-playback", "playing", { timeout: 30_000 });
   await expect.poll(async () => Number(await seek.inputValue()), { timeout: 30_000 }).toBeGreaterThan(before + 4);
   await expect(main).toHaveAttribute("data-playback", "playing");

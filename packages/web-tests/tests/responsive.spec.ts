@@ -2,11 +2,10 @@ import { views } from "../test.ts";
 import type { Locator, Page } from "@playwright/test";
 
 import { expect, test } from "@playwright/test";
-import { clickBrowser } from "../click-browser.ts";
-import { fakeNarrator } from "../narrator-swap.ts";
+import { clickToHear } from "../click-browser.ts";
 
 // The layout of the page on a phone, a tablet and a desktop (#1039), on the site of the fixtures with a
-// fake narrator that answers at once (narrator-swap.ts), so CI downloads no model. Only what needs
+// fake voice that speaks at once (fake-voice.ts), so CI downloads no model. Only what needs
 // the layout of a real browser is here: the four layouts at their sizes, the controls over
 // the picture, the place of the settings menu and of the voice dialog, and the safe areas. The rules
 // of the controls (when they show, the taps, the keys, the tabs, the orientation lock) have tests
@@ -45,7 +44,7 @@ const chapterRows = (page: Page): Locator => page.locator(".chapters button");
 
 /** Opens the player of the first video of the fixtures, with its first picture drawn. */
 async function open(page: Page): Promise<void> {
-  await fakeNarrator(page, clickBrowser, 0);
+  await clickToHear(page);
   await page.goto("/bank-funding-and-solvency/");
   await expect(page.locator("main")).toHaveAttribute("data-playback", /^(paused|idle)$/);
   await expect(picture(page)).toBeVisible({ timeout: 60_000 });

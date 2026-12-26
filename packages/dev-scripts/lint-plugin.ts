@@ -9,7 +9,7 @@
 // rule reports any `oxlint-disable` of `aula/no-catch` or `aula/no-swallow`. The rule also
 // reports the catches that are not a `catch`: `.then(onDone, onFail)` and `Promise.allSettled`.
 //
-// `aula/no-own-error-check`: checking aula's own errors (`Problems` and `PoolFailure`) with
+// `aula/no-own-error-check`: checking aula's own errors (`Problems`) with
 // `instanceof` turns a thrown failure into a value somewhere other than the top handler that
 // reports it. Only the files of the rule's `files` option may check them.
 //
@@ -321,7 +321,7 @@ const SWALLOW = "do not swallow an error: handle it, or let it go up to the top-
 const DISABLE_COMMENT =
   "do not disable aula/no-catch or aula/no-swallow: add the file or function to the files option of aula/no-catch instead (AGENTS.md#errors)";
 
-const OWN_ERRORS = new Set(["Problems", "PoolFailure"]);
+const OWN_ERRORS = new Set(["Problems"]);
 
 const OWN_ERROR_CHECK =
   "do not check aula's own errors with instanceof outside the top handler files: let the error go up, or return an Either (AGENTS.md#errors)";

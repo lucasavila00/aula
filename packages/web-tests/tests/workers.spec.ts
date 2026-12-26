@@ -1,49 +1,11 @@
 import { type BrowserContext, expect, type Page } from "@playwright/test";
 import { CATALOG, ENGLISH_WEIGHTS, SITE_WEIGHTS } from "../hosts.ts";
 import { press } from "../controls.ts";
-import { fastNarrators } from "../fast-narrator.ts";
-import { idleNarrators } from "../idle-narrator.ts";
-import { fakeNarrator } from "../narrator-swap.ts";
+import { fakeVoice, idleVoice, quietVoice } from "../fake-voice.ts";
 import { profileContext } from "../profile.ts";
-import { playerChunk } from "../site-names.ts";
 import { test } from "../test.ts";
 
 const STEMS = CATALOG.tracks.find((track) => track.id === "major-125")?.instruments.length ?? 0;
-
-// The worker of the pool of the Pages build: the entry chunk `aula-npm/assets/pool-worker-<hash>.js`. The
-// pool posts a task as soon as the worker says that it is ready, but a page or a test can post
-// before. A worker that is not ready to take a message when its module starts (a top-level await
-// under its imports, #384) loses it, and the page waits for ever. The test posts a task at once,
-// of a task module that the pool does not have: the worker must answer that its task failed.
-
-/** The worker of the pool. */
-const poolWorker = (): string => `/${playerChunk("pool-worker")}`;
-
-test("the worker of the pool reads a task posted when it starts", async ({ page }) => {
-  // Only the origin matters here: the worker module comes from the site, not from the app.
-  await page.goto("/", { waitUntil: "commit" });
-  const answer: unknown = await page.evaluate(
-    async (url) =>
-      new Promise((resolve) => {
-        const made = new Worker(url, { type: "module" });
-        made.addEventListener(
-          "message",
-          (
-            event: MessageEvent<{ kind: string; id?: number | null | undefined; message?: string | null | undefined }>,
-          ) => {
-            if (event.data.kind === "fail" && event.data.id === 1) resolve(event.data.message);
-          },
-        );
-        // oxlint-disable-next-line unicorn/require-post-message-target-origin -- a worker's postMessage has no target origin
-        made.postMessage({ kind: "task", id: 1, module: "none", name: "nothing", arg: null });
-        setTimeout(() => {
-          resolve("no answer");
-        }, 60_000);
-      }),
-    poolWorker(),
-  );
-  expect(answer).toBe("the player's pool has no task module none");
-});
 
 // The page downloads aula-voice's weight file and the stems of the first video's music from the
 // site's copy (`aula build --copy-cdn`), one time, and checks their SHA-256. It keeps them in
@@ -62,7 +24,7 @@ test("the page keeps aula-voice's weight file and the stems in Cache Storage, an
   const asked: string[] = [];
   const stems: string[] = [];
   const visit = async (context: BrowserContext, speaks: boolean): Promise<Page> => {
-    // A route sees the requests of the page's workers too: the stems load in the build's worker.
+    // A route sees the requests of the page's workers too: the stems load in the paint worker.
     await context.route(
       (url) => url.pathname.endsWith(".wav"),
       async (route) => {
@@ -71,8 +33,8 @@ test("the page keeps aula-voice's weight file and the stems in Cache Storage, an
       },
     );
     const opened = await context.newPage();
-    if (speaks) await fakeNarrator(opened, fastNarrators, 50);
-    else await fakeNarrator(opened, idleNarrators, 0);
+    if (speaks) await fakeVoice(opened, quietVoice, 50);
+    else await fakeVoice(opened, idleVoice, 0);
     opened.on("request", (request) => {
       if (request.url() === weights) asked.push(request.url());
     });
@@ -85,13 +47,6 @@ test("the page keeps aula-voice's weight file and the stems in Cache Storage, an
       const copy = await (await caches.open("aula-assets")).match(url);
       return copy ? (await copy.arrayBuffer()).byteLength : 0;
     }, weights);
-  await test.step("the page downloads aula-voice's weight file one time", async () => {
-    await expect(page.locator('#splash li[data-stage="voice"] .splash-detail')).toHaveText("Downloaded", {
-      timeout: 120_000,
-    });
-    expect(asked).toEqual([weights]);
-    await expect(page.getByRole("alert")).toHaveCount(0);
-  });
   await expect.poll(kept, { timeout: 120_000 }).toBe(ENGLISH_WEIGHTS.bytes);
   expect(asked).toEqual([weights]);
   /** The URLs of the stems in Cache Storage. */
@@ -104,9 +59,6 @@ test("the page keeps aula-voice's weight file and the stems in Cache Storage, an
   // The later visit speaks, so that it can play: a video plays only when all the stems of its bed
   // are loaded (ADR 06).
   const later = await visit(await profile.reopen(), true);
-  await expect(later.locator('#splash li[data-stage="voice"] .splash-detail')).toHaveText("Downloaded", {
-    timeout: 120_000,
-  });
   await press(later.locator("main button.play"));
   await expect(later.locator("main")).toHaveAttribute("data-playback", "playing", { timeout: 120_000 });
   expect(asked).toEqual([weights]);

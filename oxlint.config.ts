@@ -318,16 +318,10 @@ export default defineConfig({
           "packages/aula-player/src/splash/markup.ts",
           "packages/aula-voice/src/program.ts",
           "packages/aula-project/src/program.ts",
-          "packages/aula-project/src/pool.ts#serveTasks",
           "packages/aula-project/src/update.ts",
-          "packages/aula-player/src/narrator/download.ts",
-          "packages/aula-player/src/narrator/serve.ts",
           "packages/aula-player/src/wake.ts",
           "packages/aula-player/src/fill-screen.ts",
           "packages/aula-player/src/view.ts#embed",
-          "packages/aula-player/src/narrator/voice-request.ts#startVoiceRequest",
-          "packages/web-tests/pool-harness/tasks.ts",
-          "packages/web-tests/pool-harness/page.ts",
           "packages/aula-inertia/src/index.ts#decode",
         ],
       },
@@ -340,10 +334,8 @@ export default defineConfig({
           "packages/aula-engine/src/run.ts",
           "packages/aula-engine/src/load.ts",
           "packages/aula-player/src/services.ts",
-          "packages/aula-project/src/pool.ts",
           "packages/aula-cli/src/commands.ts",
           "packages/aula-cli/src/problems.ts",
-          "packages/aula-player/src/narrator/serve.ts",
           "packages/aula-project/test/repository.test.ts",
           "packages/aula-project/test/versions.test.ts",
         ],
@@ -380,92 +372,92 @@ export default defineConfig({
           {
             name: "process",
             message:
-              "Take it as a DIY capability or from the Platform that the entry file passes to createApp; only the build package (aula-player) and the worker entry file of the pool touch the browser's globals.",
+              "Take it as a DIY capability or from the Platform that the entry file passes to createApp; only the build package (aula-player) and the entry files of the workers touch the browser's globals.",
           },
           {
             name: "globalThis",
             message:
-              "Take it as a DIY capability or from the Platform that the entry file passes to createApp; only the build package (aula-player) and the worker entry file of the pool touch the browser's globals.",
+              "Take it as a DIY capability or from the Platform that the entry file passes to createApp; only the build package (aula-player) and the entry files of the workers touch the browser's globals.",
           },
           {
             name: "Date",
             message:
-              "Take it as a DIY capability or from the Platform that the entry file passes to createApp; only the build package (aula-player) and the worker entry file of the pool touch the browser's globals.",
+              "Take it as a DIY capability or from the Platform that the entry file passes to createApp; only the build package (aula-player) and the entry files of the workers touch the browser's globals.",
           },
           {
             name: "performance",
             message:
-              "Take it as a DIY capability or from the Platform that the entry file passes to createApp; only the build package (aula-player) and the worker entry file of the pool touch the browser's globals.",
+              "Take it as a DIY capability or from the Platform that the entry file passes to createApp; only the build package (aula-player) and the entry files of the workers touch the browser's globals.",
           },
           {
             name: "window",
             message:
-              "Take it as a DIY capability or from the Platform that the entry file passes to createApp; only the build package (aula-player) and the worker entry file of the pool touch the browser's globals.",
+              "Take it as a DIY capability or from the Platform that the entry file passes to createApp; only the build package (aula-player) and the entry files of the workers touch the browser's globals.",
           },
           {
             name: "document",
             message:
-              "Take it as a DIY capability or from the Platform that the entry file passes to createApp; only the build package (aula-player) and the worker entry file of the pool touch the browser's globals.",
+              "Take it as a DIY capability or from the Platform that the entry file passes to createApp; only the build package (aula-player) and the entry files of the workers touch the browser's globals.",
           },
           {
             name: "fetch",
             message:
-              "Take it as a DIY capability or from the Platform that the entry file passes to createApp; only the build package (aula-player) and the worker entry file of the pool touch the browser's globals.",
+              "Take it as a DIY capability or from the Platform that the entry file passes to createApp; only the build package (aula-player) and the entry files of the workers touch the browser's globals.",
           },
           {
             name: "requestAnimationFrame",
             message:
-              "Take it as a DIY capability or from the Platform that the entry file passes to createApp; only the build package (aula-player) and the worker entry file of the pool touch the browser's globals.",
+              "Take it as a DIY capability or from the Platform that the entry file passes to createApp; only the build package (aula-player) and the entry files of the workers touch the browser's globals.",
           },
           {
             name: "setTimeout",
             message:
-              "Take it as a DIY capability or from the Platform that the entry file passes to createApp; only the build package (aula-player) and the worker entry file of the pool touch the browser's globals.",
+              "Take it as a DIY capability or from the Platform that the entry file passes to createApp; only the build package (aula-player) and the entry files of the workers touch the browser's globals.",
           },
           {
             name: "setInterval",
             message:
-              "Take it as a DIY capability or from the Platform that the entry file passes to createApp; only the build package (aula-player) and the worker entry file of the pool touch the browser's globals.",
+              "Take it as a DIY capability or from the Platform that the entry file passes to createApp; only the build package (aula-player) and the entry files of the workers touch the browser's globals.",
           },
           {
             name: "AudioContext",
             message:
-              "Take it as a DIY capability or from the Platform that the entry file passes to createApp; only the build package (aula-player) and the worker entry file of the pool touch the browser's globals.",
+              "Take it as a DIY capability or from the Platform that the entry file passes to createApp; only the build package (aula-player) and the entry files of the workers touch the browser's globals.",
           },
           {
             name: "navigator",
             message:
-              "Take it as a DIY capability or from the Platform that the entry file passes to createApp; only the build package (aula-player) and the worker entry file of the pool touch the browser's globals.",
+              "Take it as a DIY capability or from the Platform that the entry file passes to createApp; only the build package (aula-player) and the entry files of the workers touch the browser's globals.",
           },
           {
             name: "location",
             message:
-              "Take it as a DIY capability or from the Platform that the entry file passes to createApp; only the build package (aula-player) and the worker entry file of the pool touch the browser's globals.",
+              "Take it as a DIY capability or from the Platform that the entry file passes to createApp; only the build package (aula-player) and the entry files of the workers touch the browser's globals.",
           },
           {
             name: "localStorage",
             message:
-              "Take it as a DIY capability or from the Platform that the entry file passes to createApp; only the build package (aula-player) and the worker entry file of the pool touch the browser's globals.",
+              "Take it as a DIY capability or from the Platform that the entry file passes to createApp; only the build package (aula-player) and the entry files of the workers touch the browser's globals.",
           },
           {
             name: "Worker",
             message:
-              "Take it as a DIY capability or from the Platform that the entry file passes to createApp; only the build package (aula-player) and the worker entry file of the pool touch the browser's globals.",
+              "Take it as a DIY capability or from the Platform that the entry file passes to createApp; only the build package (aula-player) and the entry files of the workers touch the browser's globals.",
           },
           {
             name: "indexedDB",
             message:
-              "Take it as a DIY capability or from the Platform that the entry file passes to createApp; only the build package (aula-player) and the worker entry file of the pool touch the browser's globals.",
+              "Take it as a DIY capability or from the Platform that the entry file passes to createApp; only the build package (aula-player) and the entry files of the workers touch the browser's globals.",
           },
           {
             name: "crypto",
             message:
-              "Take it as a DIY capability or from the Platform that the entry file passes to createApp; only the build package (aula-player) and the worker entry file of the pool touch the browser's globals.",
+              "Take it as a DIY capability or from the Platform that the entry file passes to createApp; only the build package (aula-player) and the entry files of the workers touch the browser's globals.",
           },
           {
             name: "self",
             message:
-              "Take it as a DIY capability or from the Platform that the entry file passes to createApp; only the build package (aula-player) and the worker entry file of the pool touch the browser's globals.",
+              "Take it as a DIY capability or from the Platform that the entry file passes to createApp; only the build package (aula-player) and the entry files of the workers touch the browser's globals.",
           },
         ],
       },
@@ -589,12 +581,10 @@ export default defineConfig({
         "packages/tts-tests/scripts/*.ts",
         "packages/web-tests/playwright.config.ts",
         "packages/web-tests/build-sites.ts",
-        "packages/web-tests/tests/pool.spec.ts",
         "packages/web-tests/tests/cloud.spec.ts",
         "packages/web-tests/tests/cloud-sign-in.spec.ts",
         "packages/web-tests/tests/cloud-lock.spec.ts",
         "packages/web-tests/cloud-setup.ts",
-        "packages/web-tests/pool-harness/page.ts",
         "packages/aula-player/src/main.ts",
         "packages/aula-player/src/main-lite.ts",
         // The script of the MCP card of aula-cloud: its entry.
@@ -603,9 +593,9 @@ export default defineConfig({
         "packages/aula-cloud-client/src/main.tsx",
         "packages/aula-homepage/build.ts",
         "packages/aula-player/vite.ts",
-        "packages/aula-player/src/pool/pool-worker.ts",
-        "packages/aula-player/src/pool/worker-scope.ts",
-        "packages/aula-player/src/saved/saved-worker.ts",
+        "packages/aula-player/src/workers/paint-worker.ts",
+        "packages/aula-player/src/workers/voice-worker.ts",
+        "packages/aula-player/src/workers/worker-scope.ts",
       ],
       rules: {
         "no-restricted-globals": "off",
@@ -714,38 +704,6 @@ export default defineConfig({
         "no-restricted-imports": [
           "error",
           { paths: [NO_REACT_CONTEXT, NO_MANUAL_MEMO, NO_AULA_METHOD], patterns: NO_AULA_METHOD_PATTERNS },
-        ],
-      },
-    },
-    {
-      files: [
-        "packages/aula-voice/src/sentence-task.ts",
-        "packages/aula-player/src/build/build-task.ts",
-        "packages/aula-player/src/render/render-task.ts",
-      ],
-      rules: {
-        "no-restricted-imports": [
-          "error",
-          {
-            paths: [
-              NO_REACT_EFFECTS,
-              NO_REACT_CONTEXT,
-              NO_MANUAL_MEMO,
-              {
-                name: "aula-project",
-                message:
-                  "A task never puts a task on the worker pool and waits for it (#938): a task module does not import the pool.",
-                allowTypeImports: true,
-              },
-            ],
-            patterns: [
-              {
-                group: ["**/pool.ts", "**/pool-browser.ts"],
-                message:
-                  "A task never puts a task on the worker pool and waits for it (#938): a task module does not import the pool.",
-              },
-            ],
-          },
         ],
       },
     },

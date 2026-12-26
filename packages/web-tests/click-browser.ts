@@ -1,11 +1,7 @@
-// An init script (`fakeNarrator(page, clickBrowser)`, narrator-swap.ts) for the tests that play a
-// video in a new page. It puts two fakes in the page:
+// An init script (`clickToHear(page)`) for the tests that play a video in a new page. It puts a fake voice in the page
+// that gives each speech at once (`quietVoice` of fake-voice.ts), and a browser that starts the sound only in a click:
 //
-// - The narrator (narrator-swap.ts): a fake that answers each speech
-//   at once with silence and even word times, and each clock (`time`) with the length and the
-//   word times of its speech. CI downloads no model. The build worker is real.
-// - The sound: a browser that starts the sound only in a click, as Safari does, and as Chrome does
-//   before the first click on the page. Each audio context starts "suspended". A `resume()`
+// - Safari does so, and Chrome before the first click on the page. Each audio context starts "suspended". A `resume()`
 //   during a click (a trusted click, pointer or key event, until the end of its task) starts it,
 //   in a later task.
 //   A `resume()` at another time stays pending until the context runs. Playwright gives a user
@@ -14,6 +10,10 @@
 // It records each sound of the page in `window.videoSounds`: the count of the sounds that
 // started. Playwright serializes the function into the page: it uses nothing from this module.
 
+import type { Page } from "@playwright/test";
+
+import { fakeVoice, quietVoice } from "./fake-voice.ts";
+
 declare global {
   interface Window {
     /** The count of the sounds of the video that the page started. */
@@ -21,30 +21,13 @@ declare global {
   }
 }
 
-export function clickBrowser(): void {
-  class FakeNarrator extends EventTarget {
-    postMessage({ port }: { port?: MessagePort | null | undefined }): void {
-      // The page's second message is the weight file: the fake needs no model.
-      if (!port) return;
-      port.addEventListener("message", (event: MessageEvent<{ id: number; sentence: { words: string[] } }>) => {
-        const { id, sentence } = event.data;
-        const { words } = sentence;
-        const times = Uint32Array.from({ length: words.length }, (_, i) => Math.round(24_000 * 0.3 * i));
-        const length = Math.round(24_000 * 0.3 * Math.max(1, words.length));
-        const samples = new Float32Array(length);
-        port.postMessage({ kind: "speech", id, speech: { samples, words: times } }, [samples.buffer]);
-      });
-      port.start();
-    }
-    terminate(): void {
-      // The real worker stops: nothing to stop in the fake.
-    }
-  }
-  window.aulaNarrator = (port) => {
-    // oxlint-disable-next-line unicorn/require-post-message-target-origin -- the method of the fake
-    new FakeNarrator().postMessage({ port });
-  };
+/** Puts the voice and the browser in the page. */
+export async function clickToHear(page: Page): Promise<void> {
+  await fakeVoice(page, quietVoice, 0);
+  await page.addInitScript(clickBrowser);
+}
 
+function clickBrowser(): void {
   /** True during a click: from a trusted event to the end of its task. */
   let clicking = false;
   for (const type of ["click", "pointerdown", "pointerup", "keydown"]) {

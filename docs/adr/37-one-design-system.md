@@ -10,7 +10,7 @@ aula has one shared component library, `aula-ui`, and one stylesheet, its `app.c
 | The parts that both apps show (`packages/aula-ui`: the head of a page, the playlist, the error screen) | Yes, where Kumo has the part | One component for the two apps. |
 | The pages of the player: the panel beside the video, the article, the slides, all videos, a playlist, the dialogs | Yes | A person goes from aula-cloud to the player and back. The two must look and behave as one product. |
 | The box of the video (`src/markup.ts` and the settings menu) | No | Its controls are over a picture, dark in both modes, and have their own checked palette. |
-| The loading card of a dynamic page, the skeleton of a prebuilt page, and the box of a page that did not load (`src/splash/`) | The look only | They show before the stylesheet and the scripts, so they are plain HTML and CSS with the page tokens. The skeleton has the layout classes of the page (`src/layout.ts`). |
+| The skeleton of a page that loads, and the box of a page that did not load (`src/splash/`) | The look only | They show before the stylesheet and the scripts, so they are plain HTML and CSS with the page tokens. The skeleton has the layout classes of the page (`src/layout.ts`). |
 | The MCP card | No | It uses the style variables of its host. |
 
 ### One owner of state and focus

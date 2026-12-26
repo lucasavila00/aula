@@ -42,7 +42,6 @@ impl Repository {
             "entry": "aula-entry.ts",
             "text": format!("import * as entry from \"./{index}\";\nexport default entry.default;\n"),
             "provided": ["@beff/aula", "@beff/aula-method"],
-            "browsers": ["chrome132", "edge132", "firefox134", "safari18.2", "ios18.2"],
         });
         let folders = Folders::open([&self.root]).expect("the folder opens");
         let text = text_in(&format!("return JSON.stringify(await host.bundle({input}))"), folders);

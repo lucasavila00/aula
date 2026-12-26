@@ -15,7 +15,7 @@ export interface ShapedCaptions {
 }
 
 /** The key in `runStorage` of the milliseconds of each paint of the render worker: its entry
- * (pool-worker.ts) gives them to a benchmark as `aulaPaintTimes`. */
+ * (paint-worker.ts) gives them to a benchmark as `aulaPaintTimes`. */
 export const PAINT_TIMES = "paint-times";
 
 /** A message from the page to the render worker. */
@@ -55,8 +55,7 @@ export type ToRender =
 
 /** The player's scene `id` with its pictures (a copy, transferred), from the page to the render worker
  * over a `MessagePort` of their own (the scene port of render-task.ts), posted at once when the
- * page gets the scene: a task of the pool waits on the page while the render worker is busy, and
- * the bytes would wait there with it and cross the page's thread later (#1324). The `add` task
+ * page gets the scene: a call waits for the call before it, and the bytes can cross the page's thread before (#1324). The `add` task
  * of the same `id` waits in the worker for them. */
 export interface RenderScene {
   id: number;
@@ -67,9 +66,8 @@ export interface RenderScene {
  * painter as the player, on the slides page's own canvas, one slide at a time. `show` paints
  * frame `frame` of the picture scene `key`, with the chrome when `chrome` (a chapter slide),
  * and frame `textFrame` of the scene of the texts of the chapter over it (null: no text). The page sends no chapter bytes: the
- * scene and the scene of the texts arrive in the render worker from the build worker, under the same
- * keys (`SlideChapterBytes`, #1324), and a `show` for a chapter whose bytes have not arrived
- * yet waits for them in the worker. */
+ * videos (src/saved/host.ts) give the scene and the scene of the texts under the same
+ * keys (`SlideChapterBytes`, #1324). */
 export type ToSlide =
   | { kind: "canvas"; canvas: OffscreenCanvas; width: number; height: number }
   | { kind: "size"; width: number; height: number }
@@ -82,12 +80,9 @@ export type ToSlide =
       textFrame: number | null | undefined;
     };
 
-/** A chapter's bytes from the build worker straight to the render worker (#1324), over the
- * `MessagePort` between the two (installed by the slide port task of render-task.ts): its
- * picture scene under `key`, and the scene of the texts of its slides (null for the title card), with their
- * `ArrayBuffer`s transferred. The page never holds them. */
+/** The bytes of a chapter for its slides, in the paint worker: its picture scene under `key`, and the scene of the
+ * texts of its slides (null for the title card). The page never holds them. */
 export interface SlideChapterBytes {
-  kind: "chapter";
   key: string;
   scene: SceneFile;
   texts: SceneFile | null | undefined;

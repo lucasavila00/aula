@@ -20,6 +20,13 @@ export const HOSTED_SPEECH = here("site/hosted-speech");
 /** The final sounds and the times of the videos of `HOSTED_SITE`: `aula mix`. */
 export const HOSTED_MIX = here("site/hosted-mix");
 
+/** The fixture videos as a host has them, on the clock of the golden frames (golden.spec.ts): `aula build --for-server`,
+ * its metadata, the speech and `aula mix`. */
+export const GOLDEN_SITE = here("site/golden");
+export const GOLDEN_METADATA = here("site/golden.json");
+export const GOLDEN_SPEECH = here("site/golden-speech");
+export const GOLDEN_MIX = here("site/golden-mix");
+
 /** The fixture videos, as fixtures/index.ts lists them: `aula build` in fixtures. */
 export const FIXTURES_SITE = here("site/fixtures");
 

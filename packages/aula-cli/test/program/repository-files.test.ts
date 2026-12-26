@@ -173,10 +173,9 @@ export default AulaPlaylist({ id: "all", title: "All", videos: [one, two] });
 
     const built = await written.run(["build", written.out]);
     expect(built.code).toBe(0);
-    const files = [...built.files].filter(([file]) => file.startsWith("one/"));
-    // The site has the code of the chapter, and its picture.
-    const modules = files.filter(([file]) => file.endsWith(".js")).map(([, bytes]) => bytes.toString());
-    expect(modules.filter((text) => text.includes("A square fades in."))).toHaveLength(1);
-    expect(files.filter(([file]) => /\/photo-[0-9a-f]+\.svg$/.test(file))).toHaveLength(1);
+    // The site has the video of the package, and the picture of its chapter.
+    const files = [...built.files];
+    expect(files.filter(([file]) => file === "one/index.html")).toHaveLength(1);
+    expect(files.filter(([file, bytes]) => file.startsWith("aula-mix/") && bytes.toString() === SVG)).toHaveLength(1);
   },
 );

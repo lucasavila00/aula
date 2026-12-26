@@ -1,11 +1,9 @@
-// The two loading screens of a page, as plain HTML and CSS: the app's build (vite.ts) writes them into the page's
-// `index.html`, so they paint on the first response, before the stylesheet and the script. The code that writes a page
-// (`player_page` of aula-site) keeps one of them:
-// - the card of a page whose browser speaks (card-markup.ts): the state of the four loads of the engine and the voice;
-// - the skeleton of a prebuilt page (skeleton.ts): the empty shape of the page. The player lite is always prebuilt.
+// The loading screens of a page, as plain HTML and CSS: the app's build (vite.ts) writes them into the page's
+// `index.html`, so they paint on the first response, before the stylesheet and the script. Each kind of page has the
+// skeleton of its shape (skeleton.ts), and the code that writes a page (`player_page` of aula-site) keeps one of them.
 //
 // A loading screen is a layer over the page, not a part of its layout. The app's markup (src/markup.ts) goes into the
-// body beside it and lays out as it always does, so when the screen goes nothing moves. This file has what the two have
+// body beside it and lays out as it always does, so when the screen goes nothing moves. This file has what they have
 // in common: the text in each language, the box that says that the app did not load, and the script of the head.
 //
 // The page has the text of each language (`UI_CATALOGS` of src/ui-catalog/): each text is one
@@ -15,7 +13,7 @@
 //
 // The attributes of `#splash`, which splash.ts and the script of the head change:
 // - `data-live`: the page's script started (the screen is the page's, not the HTML's);
-// - `data-state="done"`: the first picture is drawn (or the load failed, and the page shows why): the screen goes away;
+// - `data-state="done"`: the page shows its content: the screen goes away;
 // - `data-failed`: a script of the page did not load. The box says it, with a button that loads the page again.
 
 import { MODE_FRAME } from "aula-engine/contract";
@@ -47,7 +45,7 @@ export function screenBox(content: string, hidden: string): string {
 /** The CSS that shows the text of the page's language only: the spans of `splashMarkup`. */
 const LANGUAGE_STYLE = `#splash [lang]{display:none}\n${TAGS.map((tag) => `#splash:lang(${tag}) [lang="${tag}"]`).join(",")}{display:inline}`;
 
-/** The CSS of `screenBox` and of the languages: the two loading screens have it. It uses the tokens of `PAGE_STYLE`, and
+/** The CSS of `screenBox` and of the languages: each loading screen has it. It uses the tokens of `PAGE_STYLE`, and
  * has no colour of its own. The sizes are those of Kumo's dialog and button. */
 export const SCREEN_STYLE = `
 #splash .splash-card{box-sizing:border-box;width:100%;max-width:448px;padding:6px;border-radius:12px;background:var(--aula-page-elevated);box-shadow:0 0 0 1px var(--aula-page-line),0 10px 15px -3px rgb(0 0 0/.1),0 4px 6px -4px rgb(0 0 0/.1)}

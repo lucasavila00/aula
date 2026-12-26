@@ -5,14 +5,13 @@
 use aula_contract::{
     AulaPlayer, BuildMetadata, CONTRACT, FullStart, HOST_FILE, HostData, LiteStart, MIX_FILE,
     MIX_FOLDER, MODE_FRAME, MissingSpeech, PLAYER_FOLDER, PageMessage, PlayerMessage,
-    SPEECH_FOLDER, SiteMix, VideoScript, VideoTimes,
+    SPEECH_FOLDER, SiteMix, VideoTimes,
 };
 use aula_typescript::File;
 
 fn main() {
     let mut file = File::default();
     file.add::<BuildMetadata>();
-    file.add::<VideoScript>();
     file.add::<MissingSpeech>();
     file.add::<SiteMix>();
     file.add::<VideoTimes>();

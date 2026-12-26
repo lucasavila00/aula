@@ -63,7 +63,7 @@ const outside: Outside = {
   expect: noVoice,
   useVoice: noVoice,
   useSpeed: noVoice,
-  useTuning: noVoice,
+  useMix: noVoice,
 };
 
 /** The text of a loaded video that the stills of the fixture paint: the titles of its timeline
@@ -124,7 +124,7 @@ export function pageShell(
   let clock = 0;
   const capabilities = fakePageBag({
     document,
-    build: {
+    videos: {
       stills: (name, chapter) => {
         stilled.push(`${name}/${String(chapter)}`);
         const paragraphs = loaded[name]?.paragraphs[chapter + 1] ?? [];
@@ -132,7 +132,7 @@ export function pageShell(
         const scene = { bytes: new Uint8Array(0), pictures: [] };
         return Promise.resolve({ scene, frames: at, alts: at.map((p) => `notes of ${String(chapter)}.${String(p)}`) });
       },
-      thumbnail: () => Promise.resolve({ scene: { bytes: new Uint8Array(0), pictures: [] }, problem: null }),
+      thumbnail: () => Promise.resolve({ bytes: new Uint8Array(0), pictures: [] }),
       slides: async (name, chapter, key) => {
         slid.asked.push(`${name}/${String(chapter)}`);
         const gate = gates.get(chapter);
@@ -178,6 +178,7 @@ export function pageShell(
     language,
     "full",
     browserMode(view),
+    true,
   );
   page.catalog(CATALOG);
   page.wire(fakePlayer, () => undefined);

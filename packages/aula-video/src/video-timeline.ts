@@ -23,6 +23,7 @@ import {
   type Diagnostic,
   planned,
   type RunStorageCapability,
+  type SceneFile,
 } from "aula-engine";
 import {
   checkedChapter,
@@ -33,9 +34,9 @@ import {
   NO_FINDINGS,
   type Working,
 } from "./check.ts";
-import { type ChapterDraw, type ChapterWork, inChapterOrder } from "./chapter-work.ts";
+import { type ChapterDraw, type ChapterWork, type DrawKeeps, inChapterOrder } from "./chapter-work.ts";
 
-import type { NarratorCapability } from "aula-voice";
+import type { NarratorCapability, Timing } from "aula-voice";
 
 /** What the model of a video uses: aula's files, the values of the run and the narrators. */
 type TimelineCapabilities = Capabilities<AssetsCapability | NarratorCapability | RunStorageCapability>;
@@ -76,12 +77,19 @@ export interface SnapshotVideoData {
   chapters: SnapshotChapterData[];
 }
 
+/** A chapter that the check drew, on the clock of the live voice. */
+export interface DrawnChapter {
+  scene: SceneFile;
+  timeline: DrawnTimeline;
+  /** The time of each cue. */
+  timings: readonly Timing[];
+}
+
 /** What one check of a video gives: a step after the check reads it here and draws nothing again. */
 export interface VideoCheck {
   model: VideoTimeline;
-  /** True when a chapter that the check drew has a formula. The check draws every chapter and the title card when it
-   * has no target and finds no error. */
-  formula: boolean;
+  /** Each chapter, the title card first, when the caller asks for the scenes: none after an error. */
+  drawn: DrawnChapter[] | null | undefined;
   /** The data of the snapshot: none when the caller does not ask for it, and after an error. */
   snapshot: SnapshotVideoData | null | undefined;
 }
@@ -91,6 +99,7 @@ export interface VideoCheck {
  * stops the clock, and then there are no runs. */
 interface Clock {
   runs: Map<number, ChapterDraw>;
+  timings: ReadonlyMap<number, readonly Timing[]>;
   unclear: readonly (readonly (readonly UnclearWord[])[])[] | null | undefined;
   unspoken: ReadonlyMap<number, Diagnostic[]>;
 }
@@ -130,22 +139,27 @@ async function clockRuns(
   cues: readonly ScriptCue[][],
   drawn: readonly number[],
   clocked: Clocked | null | undefined,
-  snapshot: boolean,
+  keeps: DrawKeeps,
   working: Working,
 ): Promise<Clock> {
   if (clocked == null)
-    return { runs: new Map(), unclear: cues.map((chapter) => chapter.map(() => [])), unspoken: new Map() };
-  const { narrations, unclear, unspoken } = clocked;
-  if (unspoken.size > 0) return { runs: new Map(), unclear: null, unspoken };
+    return {
+      runs: new Map(),
+      timings: new Map(),
+      unclear: cues.map((chapter) => chapter.map(() => [])),
+      unspoken: new Map(),
+    };
+  const { narrations, timings, unclear, unspoken } = clocked;
+  if (unspoken.size > 0) return { runs: new Map(), timings, unclear: null, unspoken };
   let done = 0;
   const runs = drawn.map(async (index): Promise<[number, ChapterDraw]> => {
     const narration = narrationAt(narrations, index);
-    const run = await work.draw(project.id, index, narration, snapshot ? "files" : "timeline");
+    const run = await work.draw(project.id, index, narration, keeps);
     done += 1;
     working?.(`drew ${String(done)}/${String(drawn.length)} chapters`);
     return [index, run];
   });
-  return { runs: new Map(await inChapterOrder(runs)), unclear, unspoken };
+  return { runs: new Map(await inChapterOrder(runs)), timings, unclear, unspoken };
 }
 
 /** The model of `project`, for the targets `given` (`<chapter>` or `<chapter>:<line>`; every
@@ -176,13 +190,14 @@ export async function videoTimeline(
       parts,
       warningsAreErrors,
       openMovesAreErrors,
-      false,
+      "timeline",
       null,
     )
   ).model;
 }
 
-/** The check of `project`, with the snapshot data of the same run when `snapshot` is true. */
+/** The check of `project`: `keeps` is what it keeps of each chapter that it draws. With "files", it gives the data of the
+ * snapshot. */
 async function checkTimelineOf(
   capabilities: TimelineCapabilities,
   project: ResolvedVideo,
@@ -192,9 +207,10 @@ async function checkTimelineOf(
   parts: readonly Diagnostic[],
   warningsAreErrors: boolean,
   openMovesAreErrors: boolean,
-  snapshot: boolean,
+  keeps: DrawKeeps,
   working: Working,
 ): Promise<VideoCheck> {
+  const snapshot = keeps === "files";
   const engine = await getEngineMemoized(capabilities);
   const { targets, chapters: wanted } = planned(capabilities, () =>
     engine.engine.runTargets(chapterNames(project), [...given]),
@@ -215,7 +231,7 @@ async function checkTimelineOf(
     parts,
     working,
   );
-  const timed = clocked == null ? null : await clockRuns(project, work, cues, drawn, clocked, snapshot, working);
+  const timed = clocked == null ? null : await clockRuns(project, work, cues, drawn, clocked, keeps, working);
   const unspoken = timed?.unspoken ?? new Map<number, Diagnostic[]>();
   const indexes = [...new Set(targets.map((t) => t.chapter).filter((i) => i > 0))];
   const chapters: CheckedChapter[] = indexes.map((index) => {
@@ -237,7 +253,6 @@ async function checkTimelineOf(
   });
   const unclear = timed?.unclear;
   const titleRun = timed?.runs.get(0);
-  const formula = [...(timed?.runs.values() ?? [])].some((run) => run.formula);
   const model = engine.engine.videoCheck(chapters, {
     name: project.id,
     title: project.title,
@@ -258,11 +273,19 @@ async function checkTimelineOf(
     warningsAreErrors,
     openMovesAreErrors,
   });
-  if (!snapshot || model.errors > 0) return { model, formula, snapshot: null };
+  if (model.errors > 0) return { model, drawn: null, snapshot: null };
+  if (keeps === "scene") {
+    const scenes = drawn.flatMap((index): DrawnChapter[] => {
+      const { scene, timeline } = timed?.runs.get(index) ?? {};
+      return scene == null || timeline == null ? [] : [{ scene, timeline, timings: timed?.timings.get(index) ?? [] }];
+    });
+    return { model, drawn: scenes.length === drawn.length ? scenes : null, snapshot: null };
+  }
+  if (!snapshot) return { model, drawn: null, snapshot: null };
   const snapshotChapters: SnapshotChapterData[] = [];
   for (const index of indexes) {
     const run = timed?.runs.get(index);
-    if (run?.scene == null || run.files == null) return { model, formula, snapshot: null };
+    if (run?.scene == null || run.files == null) return { model, drawn: null, snapshot: null };
     snapshotChapters.push({
       scene: run.scene.bytes,
       script: cues[index] ?? [],
@@ -270,11 +293,11 @@ async function checkTimelineOf(
       files: run.files,
     });
   }
-  if (titleRun?.scene == null || titleRun.timeline == null) return { model, formula, snapshot: null };
+  if (titleRun?.scene == null || titleRun.timeline == null) return { model, drawn: null, snapshot: null };
   const description = cues.flat().find((cue) => cue.kind === "paragraph")?.text;
   return {
     model,
-    formula,
+    drawn: null,
     snapshot: {
       description,
       narrator: project.theme.narration.narrator,
@@ -306,8 +329,8 @@ export function checkModel(
   return videoTimeline(capabilities, project, host, work, given, parts, project.warningsAreErrors, openMovesAreErrors);
 }
 
-/** The check of one video of a repository, for the targets `given` (every chapter when none): its model, whether it
- * draws a formula and, with `snapshot`, the data of its snapshot. Each scene, script and file comes from the timed run
+/** The check of one video of a repository, for the targets `given` (every chapter when none): its model and, as `keeps`
+ * says, each drawn chapter or the data of its snapshot. Each scene, script and file comes from the timed run
  * of its chapter: no chapter is drawn a second time. `working` gets a line for each part that ended. */
 export function checkVideo(
   capabilities: TimelineCapabilities,
@@ -316,7 +339,7 @@ export function checkVideo(
   work: ChapterWork,
   given: readonly string[],
   parts: readonly Diagnostic[],
-  snapshot: boolean,
+  keeps: DrawKeeps,
   working: Working,
 ): Promise<VideoCheck> {
   return checkTimelineOf(
@@ -328,7 +351,7 @@ export function checkVideo(
     parts,
     project.warningsAreErrors,
     false,
-    snapshot,
+    keeps,
     working,
   );
 }

@@ -26,21 +26,17 @@ export type RunCapabilities = Capabilities<AssetsCapability | RunStorageCapabili
 
 /** One pass over the code of a chapter or of a thumbnail. */
 interface Pass {
-  /** True when its code made a formula (`m.MathTex`, `m.Tex` and what uses them), or a module did when it loaded. */
-  formula: boolean;
   /** The numbers of `randomColor` (seed 0): each pass has its own, so a chapter gets the same colours with and without
    * the other chapters. */
   readonly random: () => number;
 }
 
-/** The open run: its bag, its engine, its project lexicons, the pass that runs now, whether a module made a formula
- * when it loaded, how many `videoRun` calls hold it, and the numbers of `randomColor` outside a pass (seed 0). */
+/** The open run: its bag, its engine, its project lexicons, the pass that runs now, how many `videoRun` calls hold it, and the numbers of `randomColor` outside a pass (seed 0). */
 interface OpenRun {
   readonly capabilities: RunCapabilities;
   readonly engine: ReturnType<typeof getEngine>;
   readonly lexicon: (video: LexiconOf) => ProjectLexicon;
   pass: Pass | undefined | null;
-  formula: boolean;
   open: number;
   readonly random: () => number;
 }
@@ -50,27 +46,22 @@ let run: OpenRun | undefined | null;
 const OUTSIDE_HINT = "call it in the code of a chapter, which aula runs";
 
 /** Opens an aula run on the engine and the MathJax of `capabilities` (it awaits
- * both before it opens; with `mathjax` "later", the caller loads MathJax with `getTexMemoized` before a
- * part that draws a formula): the authoring API (`m.*`) and the run functions (`readChapter`,
+ * both before it opens): the authoring API (`m.*`) and the run functions (`readChapter`,
  * `checkChapter`, `renderChapter`, …) work only while it is open. Close it with
  * `await using run = await videoRun(capabilities)`. A run inside a run of the same engine is
  * permitted; a run of another engine while one is open is a fault. */
-export async function videoRun(
-  capabilities: RunCapabilities,
-  mathjax?: "later" | null | undefined,
-): Promise<AsyncDisposable> {
+export async function videoRun(capabilities: RunCapabilities): Promise<AsyncDisposable> {
   const given = await getEngineMemoized(capabilities);
   if (run != null && run.engine !== given) {
     fault("an aula run started with a second engine while a run of another engine is open", "report it");
   }
-  if (mathjax !== "later") await getTexMemoized(capabilities);
+  await getTexMemoized(capabilities);
   run ??= {
     // diy-ignore-next-line -- the open run stores the bag of its entry for the authoring API
     capabilities,
     engine: given,
     lexicon: (video) => getLexiconMemoized(capabilities, video),
     pass: null,
-    formula: false,
     open: 0,
     random: seededRandom(0),
   };
@@ -110,18 +101,13 @@ export const runLexicon = (video: LexiconOf): ProjectLexicon => currentRun().lex
 /** The lexicon of a chapter that is only drawn (`getWrittenLexiconMemoized`). */
 export const writtenLexicon = (): ProjectLexicon => getWrittenLexiconMemoized(currentRun().capabilities);
 
-/** The MathJax client of the open run, for a formula of the pass that runs now. */
-export function runTex(): TexClient {
-  const open = currentRun();
-  (open.pass ?? open).formula = true;
-  return getTex(open.capabilities);
-}
+/** The MathJax client of the open run. */
+export const runTex = (): TexClient => getTex(currentRun().capabilities);
 
 /** Opens a pass: the code that runs until the end of the scope (`using`) is its code. */
 export function openPass(): Pass & Disposable {
   const open = currentRun();
   const pass = {
-    formula: open.formula,
     random: seededRandom(0),
     [Symbol.dispose]: () => {
       open.pass = null;

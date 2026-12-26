@@ -37,7 +37,7 @@ const WAITS =
 export function markup(strings: UiStrings): string {
   const controls = strings.controls;
   return `
-    <main data-build="idle" data-playback="idle" class="${MAIN}">
+    <main data-working="true" data-playback="idle" class="${MAIN}">
       <div class="player ${PLAYER} ${PLAYER_FOCUS}" data-controls="shown" data-input="mouse">
         <div class="stage ${STAGE}">
           <p class="hint absolute inset-0 m-0 grid place-items-center text-fg-2">${controls.hint}</p>

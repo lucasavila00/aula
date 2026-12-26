@@ -20,7 +20,7 @@ interface ManifestChunk {
   isDynamicEntry?: boolean | null | undefined;
 }
 
-/** The path in a site of the player's chunk `name` (`pool-worker`), from the manifest of its build. */
+/** The path in a site of the player's chunk `name` (`paint-worker`), from the manifest of its build. */
 export function playerChunk(name: string): string {
   const manifest: Record<string, ManifestChunk> = JSON.parse(readFileSync(join(PLAYER, ".vite/manifest.json"), "utf8"));
   const chunk = Object.values(manifest).find(

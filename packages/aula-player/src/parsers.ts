@@ -7,8 +7,7 @@ import type { Captions } from "@beff/aula";
 
 import parse from "../generated/parser.js";
 
-/** The kept narrator: the id of a voice (#1040). An id that is not a voice of the site in its
- * language (`PageData.live`) is not valid here (src/settings.ts). */
+/** The kept narrator: the id of a voice (#1040). An id that is not a voice of the video is not valid here (src/settings.ts). */
 export interface KeptNarrator {
   narrator: string;
 }
@@ -40,12 +39,6 @@ export interface KeptVolume {
   muted: boolean;
 }
 
-/** The kept pauses of the narration (#1115), in seconds: as the fields of `theme.narration`. */
-export interface KeptPauses {
-  paragraphPauseSeconds: number;
-  sentencePauseSeconds: number;
-}
-
 /** The kept mix of the music (#1115): as `MusicMix` of `aula-voice`. */
 export interface KeptMix {
   underVoiceLu: number;
@@ -69,7 +62,6 @@ export const Parsers = parse.buildParsers<{
   KeptCaptionWords: KeptCaptionWords;
   KeptSpeed: KeptSpeed;
   KeptVolume: KeptVolume;
-  KeptPauses: KeptPauses;
   KeptMix: KeptMix;
   KeptMode: KeptMode;
 }>();

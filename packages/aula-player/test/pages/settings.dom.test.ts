@@ -53,14 +53,14 @@ const fakeOutside = (settings: SettingStore) => {
     useSpeed: (speed: Speed) => {
       calls.push(`speed ${String(speed)}`);
     },
-    useTuning: () => undefined,
+    useMix: () => undefined,
   };
   return { outside, calls };
 };
 type Fake = ReturnType<typeof fakeOutside>;
 
 /** The page at intro of an English site, with the kept settings of `store`, and its fake outside.
- * `offered` are the voices of a prebuilt video; null: the browser speaks. */
+ * `offered` are the voices of the video. */
 async function settingsPage(
   store: SettingStore & { entries: Map<string, string> },
   offered: Offered | null | undefined,
@@ -75,13 +75,12 @@ async function settingsPage(
   return { page, fake, store };
 }
 
-/** The prebuilt voices of a video that starts with Maeve. */
-const MAEVE: Offered = { initial: "phonon/maeve", prebuilt: spokenBy("en") };
+/** The voices of a video that starts with Maeve. */
+const MAEVE: Offered = { initial: "phonon/maeve", voices: spokenBy("en") };
 
 /** The theme of a video with the default captions. */
 const THEME = {
   captions: { on: true, size: "medium", colors: "white-on-dark" },
-  pauses: { paragraphPauseSeconds: 2, sentencePauseSeconds: 1 },
 } as const;
 
 /** The item `id` of the menu; a missing one fails the test. */
@@ -288,7 +287,7 @@ test("the menu closed, open on its main panel, open on the Captions submenu, clo
 
 test("each row that opens a submenu is described by the note at the top of its submenu (#1266); the Narrator row has none", async () => {
   const { page } = await settingsPage(memory(), null);
-  const submenus = ["captions", "speed", "advanced", "words", "colors", "pauses", "mix", "mode"] as const;
+  const submenus = ["captions", "speed", "advanced", "words", "colors", "mix", "mode"] as const;
   // The list is each row of the table with a note.
   expect(submenus).toHaveLength(Object.values(MENU_ROWS).filter((entry) => "note" in entry).length);
   for (const id of submenus) {
@@ -322,7 +321,7 @@ test("the open menu is described by the note of the panel that shows (#1266); th
     return menu().getAttribute("aria-describedby");
   };
   expect(showing("main")).toBeNull();
-  for (const panelId of ["advanced", "captions", "colors", "words", "speed", "pauses", "mix", "mode"] as const)
+  for (const panelId of ["advanced", "captions", "colors", "words", "speed", "mix", "mode"] as const)
     expect(showing(panelId)).toBe(`settings-note-${panelId}`);
   shown(() => {
     page.send({ type: "settings click" });
@@ -434,7 +433,7 @@ test("the Narrator row shows the setting: 'Auto · <initial>', or the name of th
   shown(() => {
     page.send({
       type: "offer narrators",
-      offered: { initial: "aula/george", prebuilt: ["aula/george", "phonon/zoey"] },
+      offered: { initial: "aula/george", voices: ["aula/george", "phonon/zoey"] },
       narrator: VIDEO,
     });
   });
@@ -509,32 +508,18 @@ test("the Appearance row says 'Auto · <mode>', and picks keep the viewer's mode
   expect(item("mode").getAttribute("data-choice")).toBe("viewer");
 });
 
-test("the Pauses and Music panels: each field has its number, its lowest value and its step, and is not a radio item", async () => {
-  const { page } = await settingsPage(memory(), null);
-  shown(() => {
-    page.send({
-      type: "video",
-      name: "slow",
-      theme: { ...THEME, pauses: { paragraphPauseSeconds: 3, sentencePauseSeconds: 0.5 } },
-    });
-  });
-  expect(item("pauses").querySelector(".value")?.textContent).toBe("Auto · 3 s · 0.5 s");
+test("the Music panel: each field has its number, its lowest value and its step, and is not a radio item", async () => {
+  await settingsPage(memory(), null);
   expect(item("mix").querySelector(".value")?.textContent).toBe("Auto · 28 LU under the voice");
   const field = (id: string): HTMLInputElement => {
     const found = item(id);
     if (!(found instanceof HTMLInputElement)) throw new Error(`the ${id} field is not an input`);
     return found;
   };
-  expect([field("pause:paragraph").value, field("pause:sentence").value]).toEqual(["3", "0.5"]);
-  expect([field("pause:paragraph").min, field("pause:paragraph").step, field("pause:paragraph").tabIndex]).toEqual([
-    "0",
-    "0.1",
-    -1,
-  ]);
   expect([field("mix:level").value, field("mix:bass").value, field("mix:hold").value]).toEqual(["28", "-6", "4"]);
   expect(field("mix:level").min).toBe("0");
+  expect(field("mix:level").tabIndex).toBe(-1);
   expect(field("mix:bass").hasAttribute("min")).toBe(false);
   expect(field("mix:hold").min).toBe("0");
-  expect(item("reset:pauses").textContent).toBe("Auto: the video's value (3 s · 0.5 s)");
   expect(item("reset:mix").textContent).toBe("Auto: the video's value (28 LU under the voice)");
 });

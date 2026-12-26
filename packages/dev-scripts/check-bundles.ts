@@ -7,12 +7,12 @@ import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
-import { BROWSERS } from "aula-project";
+import { BROWSERS } from "../aula-player/browsers.ts";
 
 const SITE = fileURLToPath(new URL("../aula-cli/web/site", import.meta.url));
 
 /** The features above the list that the app uses on purpose, each with its reason.
- * - `TopLevelAwait`: only the chunk `pool-worker` has one, and no module imports it. Safari before 27
+ * - `TopLevelAwait`: only the entry of each page has one, and no module imports it. Safari before 27
  *   fails only when several modules import a module with a top-level await (WebKit bug 242740). */
 const IGNORE = ["TopLevelAwait"];
 

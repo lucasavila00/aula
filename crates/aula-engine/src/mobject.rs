@@ -424,7 +424,6 @@ pub fn constants() -> serde_json::Value {
                 ((*extension).to_owned(), json!(aula_site::content_type(&format!("clip.{extension}"))))
             }).collect::<serde_json::Map<_, _>>(),
             "VIEWS": View::ALL.map(|view| json!({ "name": view, "path": view.folder() })),
-            "PROVIDE": aula_site::PROVIDE,
         },
     })
 }

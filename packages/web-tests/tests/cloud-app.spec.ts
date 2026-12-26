@@ -36,6 +36,7 @@ import {
   PREBUILT,
   VIDEO,
 } from "../hosted-media.ts";
+import { HOSTED_SITE } from "../sites.ts";
 import { FULL_PLAYER, playerChunk, PREBUILT_PLAYER, withNoHash } from "../site-names.ts";
 import { fileHeaders, sendFile, siteServer } from "../site-server.ts";
 
@@ -702,7 +703,7 @@ test("a link to a paragraph of a video: each visit loads the player one time, an
   const links = page.locator('main a[href*="?at="]').filter({ hasText: /^\d+:\d\d$/, visible: true });
   /** The player is there, and the URL of its document has the query `place`. */
   const shows = async (place: string): Promise<void> => {
-    await expect(player.locator("main")).toHaveAttribute("data-build", "done");
+    await expect(player.locator("main")).toHaveAttribute("data-working", "false");
     await expect(page).toHaveURL(new URL(VIDEO_PAGE, server.url).href);
     expect(await player.locator("html").evaluate((html) => new URL(html.ownerDocument.URL).search)).toBe(place);
   };
@@ -754,7 +755,7 @@ test("with a prebuilt voice, each setting of the player uses the sounds that the
   );
   await page.goto(`${media.url}${VIDEO}/`);
   const main = page.locator("main");
-  const done = () => expect(main).toHaveAttribute("data-build", "done", { timeout: 60_000 });
+  const done = () => expect(main).toHaveAttribute("data-working", "false", { timeout: 60_000 });
   await done();
   // One request for each 10 seconds of the first minute, and one more where a chapter ends.
   const before = asked;
@@ -830,7 +831,7 @@ test("a jump to a comment before the narration is there stays at its paragraph w
   await expect.poll(position).toBeGreaterThan(0);
   const before = { position: await position(), length: await length() };
   narration.resolve(undefined);
-  await expect(main).toHaveAttribute("data-build", "done", { timeout: 60_000 });
+  await expect(main).toHaveAttribute("data-working", "false", { timeout: 60_000 });
   await expect(main).toHaveAttribute("data-playback", "paused");
   // The video has its exact length before its sound loads.
   expect({ position: await position(), length: await length() }).toEqual(before);
@@ -864,7 +865,7 @@ test("the player has the comment button for the published video and an open draf
   const player = page.frameLocator("main iframe");
   for (const { path, has } of cases) {
     await page.goto(new URL(path, server.url).href);
-    await expect(player.locator("main")).toHaveAttribute("data-build", "done", { timeout: 60_000 });
+    await expect(player.locator("main")).toHaveAttribute("data-working", "false", { timeout: 60_000 });
     await expect(player.locator("button.comment")).toBeVisible({ visible: has });
   }
 });
@@ -1071,7 +1072,7 @@ async function openChat(
 /** What `watch` answers for the video of the site at `media`. */
 const watched = (media: string): Watched => ({
   state: "ready",
-  player: `${media}${playerPagePath("lite")}`,
+  player: `${media}${playerPagePath("lite", HOSTED_SITE)}`,
   start: { site: media, video: VIDEO, page: pageDataPath(), comment: false, fills: false },
   paragraphs: [],
 });
@@ -1121,7 +1122,7 @@ test("the card: a video plays its saved scenes and sounds, and its player asks f
   const { card } = await openChat(page, media.url, () => watched(media.url));
   const player = card.frameLocator("iframe");
   const main = player.locator("main");
-  await expect(main).toHaveAttribute("data-build", "done", { timeout: 60_000 });
+  await expect(main).toHaveAttribute("data-working", "false", { timeout: 60_000 });
   await press(main.locator(".play"), player);
   await expect(main.locator(".caption-text")).toHaveText(/\S/u, { timeout: 60_000 });
   expect(sounds).toBeGreaterThan(0);
@@ -1152,7 +1153,7 @@ test("the full player plays the saved scenes and sounds, and asks for no other f
   await page.goto(new URL(VIDEO_PAGE, server.url).href);
   const player = page.frameLocator("iframe");
   const main = player.locator("main");
-  await expect(main).toHaveAttribute("data-build", "done", { timeout: 60_000 });
+  await expect(main).toHaveAttribute("data-working", "false", { timeout: 60_000 });
   await press(main.locator(".play"), player);
   await expect(main).toHaveAttribute("data-playback", "playing", { timeout: 60_000 });
   await expect(player.getByRole("alert")).toBeHidden();

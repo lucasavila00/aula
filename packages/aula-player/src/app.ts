@@ -1,30 +1,25 @@
-// The app of a site: the player and its page, the build of the repository's videos
-// on the worker pool, and the narrator of the build (cue tasks on the same pool). `pageApp` takes the bag of the
+// The app of a site: the player and its page. `pageApp` takes the bag of the
 // page (src/services.ts) and what the page's data says of the site (`Site`).
 //
 // The list of videos, the chosen video and the video and the view of the URL are one state
 // (src/repository-state.ts): each event goes through its function `next`, and `send` here runs the effects
 // that it gives. The app starts one time for each load of the page (#1281): a move to another video
-// or view changes the URL and the state, and the engine and the narrator stay. `pageApp` reads no
+// or view changes the URL and the state, and the workers stay. `pageApp` reads no
 // URL: it gives the React part of the page (src/pages/) its props (`Shell`), and `start` takes the
 // router. The code that reads or changes the URL runs in `start`.
 //
 // The page opens with the first video of the list (or the video of its URL) chosen and
-// paused at 0:00, or at the paragraph of the URL (`startOf` of src/route.ts): its build runs, so the
-// first-use work (the engine, the narrator) is done
+// paused at 0:00, or at the paragraph of the URL (`startOf` of src/route.ts): its files load and its sound is made,
 // before the first click. A click on a video goes to the player at once. The page lists the videos one time.
 //
-// The page's thread keeps only the DOM, the frame clock and the scheduling of the sound (the render
-// worker, src/render/, samples and paints the frames): the
-// build bundles, asks the narrator for the clock of each cue, draws the chapters on
-// it with the engine, asks for the speech of each cue, and gives each drawing and each cue sound
-// to the page (src/build/).
+// The page's thread keeps only the DOM, the frame clock and the scheduling of the sound. The paint worker (src/workers/)
+// loads the files of the videos, makes the sound (src/saved/) and paints the frames (src/render/). On a page whose browser
+// speaks, the voice worker speaks (src/voice/).
 
 import type { Capabilities } from "@beff/diy";
 import { once } from "aula-engine";
 
 import { offeredNarrators } from "./host-data.ts";
-import { getBuildClientMemoized } from "./build/page-build.ts";
 import type { PageIo, Site } from "./capabilities.ts";
 import { getClipUrlMemoized } from "./clip-url.ts";
 import type { Listing } from "aula-engine";
@@ -36,8 +31,6 @@ import type { LoadReact } from "./shell.ts";
 import type { Paragraph } from "aula-engine/contract";
 import { bugReport } from "./report.ts";
 import type { Place, Router } from "./route.ts";
-import { getPoolMemoized } from "./pool/page-pool.ts";
-import { tellCard } from "./narrator/live.ts";
 import { createPlayer } from "./player.ts";
 import type { Start } from "./timeline.ts";
 import { playerEvents } from "./player-events.ts";
@@ -45,9 +38,12 @@ import { getSplashMemoized } from "./splash/splash.ts";
 import { getSideMemoized } from "./page-views.ts";
 import { getSlidesMemoized } from "./slides.ts";
 import { getStillsMemoized } from "./stills.ts";
-import { poolRenderer } from "./render/client.ts";
+import { pageRenderer } from "./render/client.ts";
+import { getVideosMemoized } from "./saved/page-videos.ts";
+import { getVoiceStartedMemoized } from "./voice/start.ts";
+import { stopWorkers } from "./workers/page-workers.ts";
 import { readSettings } from "./settings.ts";
-import { opensPart, prebuiltVoice, setting, tuning, type UiState } from "./ui/state.ts";
+import { opensPart, setting, shownVoice, type UiState } from "./ui/state.ts";
 import { Page } from "./view.ts";
 import {
   type RepositoryEffect,
@@ -65,7 +61,7 @@ type PageCapabilities = Capabilities<PageIo>;
 interface Opening {
   /** The video and the view of the URL. */
   place: Place;
-  /** The page plays a video: on a prebuilt page, React then loads after the first picture. Else it shows a list, or another
+  /** The page plays a video: React then loads after the first picture. Else it shows a list, or another
    * view, which React renders: React loads at once. */
   player: boolean;
   /** The first video plays. */
@@ -104,7 +100,7 @@ export function pageApp(capabilities: PageCapabilities, site: Site, loadReact: L
   let firstPlays = false;
   let firstAt: Start | null | undefined = null;
   const current = () => (state.kind === "open" ? capabilities.files.files() : null);
-  // The UI (src/ui/) does the effects of the settings through the app: for a pick of a prebuilt voice, the player's
+  // The UI (src/ui/) does the effects of the settings through the app: for a pick of a voice, the player's
   // wait for the new voice, and the video with it.
   const page = new Page(
     capabilities.document,
@@ -114,36 +110,36 @@ export function pageApp(capabilities: PageCapabilities, site: Site, loadReact: L
         player.expect(voice);
       },
       useVoice: (voice) => {
-        built.voice(voice, player.place());
+        videos.voice(voice, player.place());
       },
       useSpeed: (speed) => {
         playAt(speed);
       },
-      useTuning: (value) => {
-        built.tune(value, player.place());
+      useMix: (mix) => {
+        videos.mix(mix);
       },
     },
     getSideMemoized(capabilities),
-    () => poolRenderer(capabilities),
+    () => pageRenderer(capabilities),
     strings,
     site.language,
     capabilities.page.player,
     capabilities.page.mode,
+    site.weights != null,
   );
   page.showView("video");
-  // The kept settings (#1024), read once before the first build.
+  // The kept settings (#1024), read once before the first video.
   page.send({
     type: "kept",
     settings: readSettings(capabilities.settings, []),
   });
-  // The build starts now.
-  const built = getBuildClientMemoized(capabilities);
-  // The build mixes the sound at the rate of the audio context (#1110): it gets the rate when the
+  const videos = getVideosMemoized(capabilities);
+  // The sound is at the rate of the audio context (#1110): the videos get the rate when the
   // page makes the context, on its first use.
   capabilities.audio.made((rate) => {
-    built.rate(rate);
+    videos.rate(rate);
   });
-  // The first video is drawn, or the load failed and the page shows why: the loading screen ends, and React loads.
+  // The first picture shows, or an error: the loading screen ends, and React loads.
   page.onSettled = () => {
     splash.end();
     void react();
@@ -160,12 +156,11 @@ export function pageApp(capabilities: PageCapabilities, site: Site, loadReact: L
       return files == null || chosen == null ? { _tag: "Right", right: null } : await files.media(chosen, path);
     }),
   );
-  const player = createPlayer(capabilities, page, strings);
-  /** The player and the build play at `speed` (#1151): the player waits at its place until the
-   * build's sound is at it. */
+  const player = createPlayer(capabilities, page);
+  /** The video plays at `speed` (#1151): the player waits at its place until the sound is at it. */
   const playAt = (speed: number): void => {
     player.speed(speed);
-    built.speed(speed);
+    videos.speed(speed);
   };
   // The kept speed, before the first video.
   playAt(setting(page.ui.state, "speed"));
@@ -205,14 +200,13 @@ export function pageApp(capabilities: PageCapabilities, site: Site, loadReact: L
         show(effect.listing);
         return;
       case "choose":
-        // A page whose browser speaks reads the weight file of the live voice now. A failed download goes up to
-        // the page's handler. A prebuilt page downloads no voice.
-        if (site.narration.mode === "prebuilt") {
-          const offered = offeredNarrators(site.narration.prebuilt, effect.name);
-          const { narrator } = readSettings(capabilities.settings, offered.prebuilt);
+        {
+          const offered = offeredNarrators(site.saved, effect.name);
+          const { narrator } = readSettings(capabilities.settings, offered.voices);
           page.send({ type: "offer narrators", offered, narrator });
-          built.voice(setting(page.ui.state, "narrator"), player.place());
-        } else void capabilities.assets.hosted(site.narration.weights);
+        }
+        videos.voice(setting(page.ui.state, "narrator"), player.place());
+        if (site.weights != null) void getVoiceStartedMemoized(capabilities, site.weights);
         page.pick(effect.name);
         player.choose(effect.name, effect.play || firstPlays, firstAt);
         firstPlays = false;
@@ -233,11 +227,11 @@ export function pageApp(capabilities: PageCapabilities, site: Site, loadReact: L
         reported?.();
         return;
       default: {
-        // An error went up: playback, the builds and the frame loop stop, and the error screen takes
+        // An error went up: playback, the workers and the frame loop stop, and the error screen takes
         // the place of the page. The first error wins.
         player.pause();
-        built.stop();
-        void getPoolMemoized(capabilities).close();
+        videos.stop();
+        stopWorkers(capabilities);
         splash.fail();
         void showError(effect.crash);
       }
@@ -263,8 +257,7 @@ export function pageApp(capabilities: PageCapabilities, site: Site, loadReact: L
   capabilities.page.onError((crash) => {
     events.crashed(crash);
   });
-  /** The code of a chapter or a clip that does not load is an error in the player, as each error of a
-   * video, and the browser does not say why the import of a module fails. A new version of a video
+  /** A clip that does not load is an error in the player, and the browser does not say why. A new version of a video
    * has a manifest with another name: when the manifest is not on the server, its files are not. */
   const checkVideo = async (): Promise<void> => {
     const video = openVideo();
@@ -288,7 +281,7 @@ export function pageApp(capabilities: PageCapabilities, site: Site, loadReact: L
     /** The voice of the last message. */
     let told: string | null | undefined;
     page.ui.store.subscribe((shown: UiState) => {
-      const narrator = prebuiltVoice(shown);
+      const narrator = shownVoice(shown);
       // The host did not give the voices of the video yet.
       if (narrator == null || narrator === told) return;
       told = narrator;
@@ -323,7 +316,7 @@ export function pageApp(capabilities: PageCapabilities, site: Site, loadReact: L
     if (moment) page.render(moment);
   };
   capabilities.page.frame(tick);
-  /** Lists the videos, from the site list: so the list shows at once and no chapter loads. With no
+  /** Lists the videos, from the site list: so the list shows at once. With no
    * files, the list is empty. A list that does not decode (#1314) goes up to the page's one
    * handler. */
   async function list(): Promise<void> {
@@ -332,20 +325,15 @@ export function pageApp(capabilities: PageCapabilities, site: Site, loadReact: L
     // The catalog of the voices comes with the list, from the same site list: the settings name
     // the voices from it.
     if (bundle != null) page.catalog(await bundle.catalog());
-    // The kept pauses and mix (#1115), from the catalog, before the first video. A prebuilt page has neither.
-    if ((await bundle?.prebuilt()) == null) built.tune(tuning(page.ui.state), player.place());
+    // The mix of the music (#1115): the kept one, or the catalog's.
+    if (site.weights != null) videos.mix(setting(page.ui.state, "mix"));
     send({ type: "listed", listing, site: listing.title });
     // Only the video that the page opens with starts there: each other one starts at 0:00.
     firstAt = null;
   }
   /** Shows the list that came. */
   function show(listing: Listing): void {
-    const count = listedVideos(listing).length;
-    if (site.narration.mode === "dynamic")
-      void tellCard(capabilities, (rows) => {
-        rows.videos(count);
-      });
-    if (count === 0) splash.end();
+    if (listedVideos(listing).length === 0) splash.end();
     page.videos(listing);
   }
   /** The URL is at `place`: the state of the repository and the slides follow it. */
@@ -394,8 +382,7 @@ export function pageApp(capabilities: PageCapabilities, site: Site, loadReact: L
       firstAt = first;
       shown = place;
       placed(shown);
-      // The first picture of a page whose browser speaks waits for the engine: React shows the rest of the page before it.
-      if (!plain || site.narration.mode === "dynamic") void react();
+      if (!plain) void react();
       webApp?.onGo((at) => {
         player.go(at);
         // The article and the slides hide the player.

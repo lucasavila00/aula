@@ -9,13 +9,13 @@ import { fullStart, liteStart, offeredNarrators, pageHost } from "../src/host-da
 const ROOT = new URL("https://videos.example/s/abc/");
 
 /** The files of a video. */
-const MIX = { thumbnail: { scene: { name: "a0", bytes: 1 }, pictures: [] }, times: { "phonon/zoey": "a1" } };
+const FILES = { thumbnail: { scene: { name: "a0", bytes: 1 }, pictures: [] }, times: { "phonon/zoey": "a1" } };
 
 const HOST = {
   app: "https://videos.example",
-  prebuilt: {
+  saved: {
     videos: {
-      "two-columns": { narrator: "phonon/zoey", prebuiltVoices: ["phonon/zoey"], mix: MIX },
+      "two-columns": { narrator: "phonon/zoey", voices: ["phonon/zoey"], ...FILES },
     },
     mixFolder: "aula-mix/",
   },
@@ -33,11 +33,11 @@ function serving(body: string) {
   };
 }
 
-test("the host data gives the app and the folder of the final sounds, each URL absolute from aula-host.json", async () => {
+test("the host data gives the app and the folder of the saved files, each URL absolute from aula-host.json", async () => {
   const host = serving(JSON.stringify(HOST));
   expect(await pageHost(host.download, "aula-host.json", ROOT)).toEqual({
     app: "https://videos.example",
-    prebuilt: { ...HOST.prebuilt, mixFolder: "https://videos.example/s/abc/aula-mix/" },
+    saved: { ...HOST.saved, mixFolder: "https://videos.example/s/abc/aula-mix/" },
   });
   expect(host.asked).toEqual(["https://videos.example/s/abc/aula-host.json"]);
 });
@@ -79,22 +79,22 @@ test("the full player reads its site and the data of its page from the aula-full
   );
 });
 
-test("a video with one prebuilt voice offers only that voice; with two, only these, each one time", () => {
+test("a video with one voice offers only that voice; with two, only these, each one time", () => {
   const george = "aula/george";
-  const prebuilt = {
-    ...HOST.prebuilt,
+  const saved = {
+    ...HOST.saved,
     videos: {
-      intro: { narrator: george, prebuiltVoices: [george, george], mix: MIX },
-      "two-columns": { narrator: "phonon/zoey", prebuiltVoices: ["phonon/zoey", george], mix: MIX },
+      intro: { narrator: george, voices: [george, george], ...FILES },
+      "two-columns": { narrator: "phonon/zoey", voices: ["phonon/zoey", george], ...FILES },
     },
   };
-  expect(offeredNarrators(prebuilt, "intro")).toEqual({ initial: george, prebuilt: [george] });
-  expect(offeredNarrators(prebuilt, "two-columns")).toEqual({
+  expect(offeredNarrators(saved, "intro")).toEqual({ initial: george, voices: [george] });
+  expect(offeredNarrators(saved, "two-columns")).toEqual({
     initial: "phonon/zoey",
-    prebuilt: ["phonon/zoey", george],
+    voices: ["phonon/zoey", george],
   });
 });
 
 test("a video with no initial narrator fails without a substitute", () => {
-  expect(() => offeredNarrators(HOST.prebuilt, "missing")).toThrow("no initial prebuilt voice");
+  expect(() => offeredNarrators(HOST.saved, "missing")).toThrow("no initial voice");
 });

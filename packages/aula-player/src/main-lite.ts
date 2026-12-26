@@ -13,14 +13,11 @@
 // It is the app of src/main.ts with other capabilities. The page has an opaque origin: it reads no `localStorage`, no
 // `sessionStorage` and no Cache Storage, and has no history. So:
 //
-// - The page's data is a file of the site: the entry puts it in this page (`putPageData`). The page is prebuilt, as each page of aula-cloud.
+// - The page's data is a file of the site: the entry puts it in this page (`putPageData`). Each sound is a file, as on each page of aula-cloud.
 // - The settings are in memory (a card keeps no setting): the player starts with the narrator.
-// - Each worker of the pool starts from a classic `blob:` script that imports the worker of the
-//   player with `import()`: an opaque origin starts no worker by a URL of another origin, and
-//   Chromium starts no module worker from a `blob:` URL of an opaque origin. The page shares
-//   copies of its bytes with the workers.
-// - The files of the site are read from the site root, and the saved scenes and final
-//   sounds from the URL of the host data; the files cache in the HTTP cache only (they are `immutable`).
+// - The paint worker starts from a classic `blob:` script that imports it with `import()`: an opaque origin starts no worker by a URL of another origin, and
+//   Chromium starts no module worker from a `blob:` URL of an opaque origin. It has no voice worker.
+// - The files of the site are read from the site root, and the saved files from the URL of the host data; the files cache in the HTTP cache only (they are `immutable`).
 // - It plays the one video: no router, no list, no article. Its React part is only the settings
 //   menu and its dialogs.
 //
@@ -32,7 +29,7 @@
 // oxlint-disable-next-line import/no-unassigned-import -- the polyfills of the supported browsers (vite.ts), first
 import "virtual:polyfills";
 
-import { fault, settled } from "aula-engine";
+import { settled } from "aula-engine";
 import { crashOf, FileError, placeText } from "aula-ui/crash";
 
 import { cardOf, frameHost } from "./frame-host.ts";
@@ -108,9 +105,8 @@ await host;
 const files = siteFiles(
   async (url) => new Uint8Array(await (await download(new URL(url, root))).arrayBuffer()),
   data.list,
-  typeof import.meta.env.AULA_VERSION === "string" ? import.meta.env.AULA_VERSION : "",
   root,
-  async () => (await host).prebuilt,
+  async () => (await host).saved,
   start.video,
 );
 
@@ -129,7 +125,7 @@ const settings: SettingStore = {
   },
 };
 
-/** The classic `blob:` script that imports the worker of the pool, made on the first start. */
+/** The classic `blob:` script that imports the paint worker, made on the first start. */
 let workerBlob: string | null | undefined = null;
 
 // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the window is the platform, as in main.ts
@@ -137,13 +133,13 @@ const platform = window as unknown as Platform;
 const app = await createApp(platform, {
   page: "lite",
   card: start.comment ? cardOf(window.parent) : null,
-  files: { files: () => files, voices: () => fault("the card has no voice of the browser", "report it") },
-  // A worker of the pool: the entry chunk `saved-worker` (vite.ts).
-  worker: new URL(/* @vite-ignore */ AULA_FILE_SAVED_WORKER, import.meta.url),
-  // A classic `blob:` worker that imports the worker of the pool with `import()`. Chromium fails a
+  files: { files: () => files },
+  paintWorker: new URL(/* @vite-ignore */ AULA_FILE_PAINT_WORKER, import.meta.url),
+  voiceWorker: null,
+  // A classic `blob:` worker that imports the paint worker with `import()`. Chromium fails a
   // module worker from a `blob:` URL of an opaque origin before it runs; the CSP of Claude has no
-  // `data:` in `worker-src`. The pool sends a task only after the worker says it is ready. An
-  // import that fails is thrown again as an error of the worker: the pool sees that it did not load.
+  // `data:` in `worker-src`. The page sends a call only after the worker says that it is ready. An
+  // import that fails is thrown again as an error of the worker: the page sees that it did not load.
   startWorker: (url, name) => {
     workerBlob ??= URL.createObjectURL(
       new Blob(

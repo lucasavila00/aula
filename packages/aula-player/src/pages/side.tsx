@@ -1,6 +1,6 @@
 // The side column of the page (#1202, #1281, #1393): one panel for each view, beside the player or
 // the view, and under it on a narrow screen (the article has the panel first). It has the link up to the
-// page of the playlist, the title of the video, its notice when it has one (`BuildState.theme.notice`), the view
+// page of the playlist, the title of the video, its notice when it has one (`VideoState.theme.notice`), the view
 // switch and the errors, then the parts of the video: in the player, the tabs (Chapters, Transcript)
 // and the panel of the selected tab; in another view, the list of the chapters, each a button to its
 // section or its slide. The other videos of the playlist are on its page (library.tsx), not here. The
@@ -29,7 +29,6 @@ import { fill, type UiStrings } from "../ui-catalog/index.ts";
 import type { Shell } from "../shell.ts";
 import type { Transcribed } from "../player.ts";
 import { clock } from "../timeline.ts";
-import { diagnosticText } from "../build/protocol.ts";
 import { type ListPanel, TABS, type UiState } from "../ui/state.ts";
 import { slideRefs } from "../slide-list.ts";
 import { PAGE_PART } from "../focus.ts";
@@ -241,8 +240,7 @@ function Chapters({ shell, hidden }: { shell: Pick<Shell, "side" | "strings" | "
 
 /** A chapter of the transcript: its title as a heading, then a paragraph for each of its caption
  * blocks, which starts with the start of the block as a button (a click plays from there), then
- * the text of the block, a span for each word. A chapter with no times (not drawn) has grey rows
- * (`untimed`) with no time (#1252). `block` is the block at the position in this chapter (-1:
+ * the text of the block, a span for each word. `block` is the block at the position in this chapter (-1:
  * none; `cueRef` gets its paragraph), and `word` its word at the position. */
 function TranscriptChapter({
   shell,
@@ -264,29 +262,27 @@ function TranscriptChapter({
           {chapter.title}
         </Text>
       </div>
-      {chapter.blocks.map((one, j) => {
-        const block = chapter.timed ? one : null;
+      {chapter.blocks.map((block, j) => {
         const here = j === at;
         return (
           <p
             key={j}
             ref={here ? cueRef : undefined}
-            className={`cue m-0 grid grid-cols-[2.25rem_minmax(0,1fr)] gap-x-2 rounded-md px-2 py-1 leading-[22px] aria-[current]:bg-kumo-tint ${block ? "" : "untimed text-kumo-subtle"}`}
+            className="cue m-0 grid grid-cols-[2.25rem_minmax(0,1fr)] gap-x-2 rounded-md px-2 py-1 leading-[22px] aria-[current]:bg-kumo-tint"
             aria-current={here ? "true" : undefined}
           >
             <button
               type="button"
               className="at cursor-pointer self-start rounded-s border-0 bg-transparent p-0 text-left text-[13px] leading-[22px] text-kumo-subtle tabular-nums hover:text-kumo-default hover:underline"
-              hidden={!block}
-              aria-label={block ? fill(shell.strings.side.playFrom, { clock: clock(block.start.seconds) }) : undefined}
+              aria-label={fill(shell.strings.side.playFrom, { clock: clock(block.start.seconds) })}
               onClick={() => {
-                if (block) shell.playback.seek(block.start.seconds);
+                shell.playback.seek(block.start.seconds);
               }}
             >
-              {block ? clock(block.start.seconds) : ""}
+              {clock(block.start.seconds)}
             </button>
             <span className="text col-start-2">
-              {one.words.map((word, k) => (
+              {block.words.map((word, k) => (
                 <Fragment key={k}>
                   {k > 0 ? " " : null}
                   <span
@@ -521,27 +517,12 @@ function ViewChapters({
   );
 }
 
-/** The errors under the title: the message, and the text of each diagnostic. */
-function Errors({ shell }: { shell: Pick<Shell, "side"> }) {
+/** The error of a clip, under the title. */
+function ClipError({ shell }: { shell: Pick<Shell, "side"> }) {
   const error = useSelector(shell.side, (side) => side.error);
   return (
     <div className="error" role="alert" hidden={error == null}>
-      {error == null ? null : (
-        <Banner
-          variant="error"
-          size="sm"
-          title={error.message}
-          {...(error.diagnostics.length > 0
-            ? {
-                description: (
-                  <span className="diagnostics block font-code text-[12px] wrap-anywhere whitespace-pre-wrap">
-                    {error.diagnostics.map((d) => diagnosticText(d)).join("\n")}
-                  </span>
-                ),
-              }
-            : {})}
-        />
-      )}
+      {error == null ? null : <Banner variant="error" size="sm" title={error} />}
     </div>
   );
 }
@@ -602,7 +583,7 @@ export function Side({ shell }: { shell: Pick<Shell, SideColumnShell> }) {
             )}
           </div>
           {video == null ? null : <ViewSwitch shell={shell} video={video} view={view} />}
-          <Errors shell={shell} />
+          <ClipError shell={shell} />
         </header>
         {view === "video" ? (
           <Lists shell={shell} />

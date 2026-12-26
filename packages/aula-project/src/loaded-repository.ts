@@ -1,6 +1,6 @@
-// The videos of a tree of files, as the web app runs them: the entry module of its repository, a video
+// The videos of a tree of files: the entry module of its repository, a video
 // (`AulaVideo`) or a playlist (`AulaPlaylist`), in the order of `videos`. Each load imports the built
-// bundle with the caller's `LoadFile`, and runs the chapters on the engine with the same functions as the CLI.
+// bundle with the caller's `LoadFile`, and runs the chapters on the engine.
 
 import { printErrors } from "@beff/client";
 import type { Capabilities } from "@beff/diy";
@@ -25,21 +25,18 @@ import {
   type Narration,
   type DrawnTimeline,
   narrationScript,
-  savedScript,
   type NarrationScript,
   type AssetsCapability,
   type RunStorageCapability,
   type SceneFile,
 } from "aula-engine";
-import type { VideoScript } from "aula-engine/contract";
 import { withProjectFonts } from "@beff/aula";
 import type { RepositoryBundle } from "aula-engine/site";
 import { dirname, ENTRY_HINT, type RepositoryEntry } from "./bundle.ts";
 
-import type { Pauses, PlayerTheme } from "./video-types.ts";
 import { Parsers } from "./parsers.ts";
 import { slideTextScene } from "./slide-text.ts";
-import { type DrawnThumbnail, placeOf, thumbnailModule, thumbnailScene } from "./thumbnail.ts";
+import { placeOf, thumbnailModule, thumbnailScene } from "./thumbnail.ts";
 
 /** Imports an output file of a bundle: the host has written them (`linkBundle` of `Site` gives each its
  * URLs of the provided packages). It imports the file `path` (a path from the folder of the
@@ -47,8 +44,7 @@ import { type DrawnThumbnail, placeOf, thumbnailModule, thumbnailScene } from ".
  * file's source map). */
 export type LoadFile = (path: string) => Promise<{ url: string; exports: unknown }>;
 
-/** One project of the repository, as the engine runs it. `walk`, `script`, `render`,
- * `thumbnail` and `slideTexts` run the code of the video: call them in an open `videoRun`. */
+/** One project of the repository, as the engine runs it. `script`, `render`, `thumbnail` and `slideTexts` run the code of the video: call them in an open `videoRun`. */
 export interface LocalVideo {
   /** The id of the video (`AulaVideo({ id })`): its URL. */
   id: string;
@@ -72,8 +68,8 @@ export interface LocalVideo {
   language: Engine.NarrationLanguage;
   /** The captions of the theme of the video: the video's value of the player's captions setting. */
   captions: Engine.Theme["captions"];
-  /** The pauses of the theme of the video: the video's value of the player's pauses setting. */
-  pauses: Pauses;
+  /** The background of its theme: the clips of its `embed` items sit on it. */
+  background: string;
   /** The text of the notice of the video (`theme.picture.notice`), for the Markdown of the article and `llms.txt`:
    * null or undefined for none. */
   notice: string | null | undefined;
@@ -83,23 +79,14 @@ export interface LocalVideo {
   titles: string[];
   /** The name of each chapter: `title`, then the id of each chapter (`chapterNames`). */
   names: string[];
-  /** Reads the files that chapter `index` asks for (the clips of the `embed` items, and the pictures
-   * of `m.Image`: a move makes them), before `render` draws it. `walk` finds them. A host
-   * with synchronous files has none. */
-  readChapter?: ((index: number) => Promise<void>) | null | undefined;
-  /** Runs the moves of chapter `index` with no clock and no frames, so that the host sees the files
-   * that they ask for. `readChapter` calls it. */
-  walk?: ((index: number) => void) | null | undefined;
-  /** The narration script with the pauses `pauses` (the pauses of the theme by default): from the
-   * script file of the bundle of the video, or, in a command, from the chapters' texts. A Left has the
-   * diagnostics of the texts. The project makes the script with the pauses of the theme one time and keeps it: each
-   * caller gets the same value, so its type is read-only. */
-  script(pauses?: Pauses | null | undefined): Either<Diagnostic[], { script: NarrationScript }>;
+  /** The narration script, from the texts of the chapters. A Left has the diagnostics of the texts. The project makes it
+   * one time and keeps it: each caller gets the same value, so its type is read-only. */
+  script(): Either<Diagnostic[], { script: NarrationScript }>;
   /** The files that the video plays: the clip and the picture of each `embed`, by their paths from the repository. A
    * Left has the diagnostics of the chapters. */
   clips(): Either<Diagnostic[], string[]>;
   /** Chapter `index` drawn against its narration: a Left has the diagnostics. */
-  render(index: number, narration: Narration): Either<Diagnostic[], DrawnChapter>;
+  render(index: number, narration: Narration): Either<Diagnostic[], RenderedChapter>;
   /** The place of the `AulaChapter` call of each loaded chapter: the entry of the site must not load
    * its module (`chapter-static-import`). */
   chapterPlaces: Location[];
@@ -109,19 +96,17 @@ export interface LocalVideo {
   thumbnailModule(): Promise<Either<Diagnostic[], unknown>>;
   /** The thumbnail of `module` (the module of `thumbnailModule`): the scene of one frame; a Left
    * has the diagnostics. */
-  thumbnail(module: unknown): Either<Diagnostic[], DrawnThumbnail>;
+  thumbnail(module: unknown): Either<Diagnostic[], SceneFile>;
   /** The scene of the texts of the slides of a chapter, whose paragraphs are `paragraphs` (slide-text.ts). */
   slideTexts(paragraphs: readonly string[]): SceneFile;
 }
 
 /** A chapter drawn against its narration. */
-interface DrawnChapter {
+interface RenderedChapter {
   /** The scene, with its pictures. */
   scene: SceneFile;
   /** The timeline of the chapter (`ChapterRun.timeline`). */
   timeline: DrawnTimeline;
-  /** The background of its theme: the clips of its `embed` items sit on it. */
-  background: string;
   /** A warning at each move that the narration waits for 1 second or more. */
   warnings: Diagnostic[];
 }
@@ -321,19 +306,6 @@ export function firstParagraph(project: Pick<LocalVideo, "script">): string | nu
   return null;
 }
 
-/** The fields of the theme of `project` that the player reads (`BuildState.theme`, #1158): the
- * build sends them when it loads the video, and the article has them in its data. */
-export const playerTheme = (
-  project: Pick<LocalVideo, "narrator" | "prebuiltVoices" | "language" | "captions" | "pauses" | "notice">,
-): PlayerTheme => ({
-  narrator: project.narrator,
-  prebuiltVoices: project.prebuiltVoices,
-  language: project.language,
-  captions: project.captions,
-  pauses: project.pauses,
-  notice: project.notice,
-});
-
 /** `video` with its chapters (`resolveChapters`); a Left has the error of an import or of a chapter
  * module. */
 export async function loadedVideo(
@@ -347,29 +319,23 @@ export async function loadedVideo(
   return loaded;
 }
 
-/** `video` with its chapters, run on the engine, on `host`, with the script file `script` of its bundle
- * (`localProject`); a Left has the error of an import or of a chapter module. */
+/** `video` with its chapters, run on the engine, on `host` (`localProject`); a Left has the error of an import or of a chapter module. */
 export async function loadProject(
   capabilities: Capabilities<AssetsCapability | RunStorageCapability>,
   video: Engine.LazyVideo,
   host: Host,
-  script?: VideoScript | null | undefined,
 ): Promise<Either<Diagnostic[], LocalVideo>> {
   await getEngineMemoized(capabilities);
   const loaded = await loadedVideo(capabilities, video, host);
-  return loaded._tag === "Left"
-    ? loaded
-    : { _tag: "Right", right: localProject(capabilities, loaded.right, host, script) };
+  return loaded._tag === "Left" ? loaded : { _tag: "Right", right: localProject(capabilities, loaded.right, host) };
 }
 
-/** One resolved video, run on the engine, on `host`. Its narration script is the file `script` of its bundle: a
- * player never makes it again. With no `script` (a command) it comes from the text of the chapters, which needs
- * the text data of the language (`textEngine`). The drawing of a chapter needs none. */
+/** One resolved video, run on the engine, on `host`. Its narration script comes from the text of the chapters, which needs the
+ * text data of the language (`textEngine`). The drawing of a chapter needs none. */
 export function localProject(
   capabilities: Capabilities<RunStorageCapability>,
   definition: Engine.ResolvedVideo,
   host: Host,
-  saved?: VideoScript | null | undefined,
 ): LocalVideo {
   const count = definition.chapters.length + 1;
   /** The text of each chapter that the engine reads, or the diagnostics of every chapter that it
@@ -388,25 +354,20 @@ export function localProject(
    * engine's `slideLayout` of all its paragraphs in the body face of the theme, computed for the
    * first chapter and kept for the rest. */
   let slideLayout: { size: number; lines: Map<string, string[]> } | undefined | null;
-  const scriptWith = (narration: Engine.Theme["narration"]): ReturnType<LocalVideo["script"]> => {
-    if (saved != null) return { _tag: "Right", right: { script: savedScript(capabilities, saved, narration) } };
+  const makeScript = (): ReturnType<LocalVideo["script"]> => {
     const read = reads();
     if (read._tag === "Left") return read;
+    const { titleParts, theme, language } = definition;
     const made = narrationScript(
       capabilities,
-      { titleParts: definition.titleParts, theme: { narration }, language: definition.language },
+      { titleParts, theme: { narration: theme.narration }, language },
       read.right,
     );
     return { _tag: "Right", right: { script: made } };
   };
-  /** The script with the pauses of the theme, after its first use. */
-  let themeScript: ReturnType<LocalVideo["script"]> | null | undefined;
-  const script: LocalVideo["script"] = (pauses) => {
-    const { narration } = definition.theme;
-    if (pauses != null) return scriptWith({ ...narration, ...pauses });
-    themeScript ??= scriptWith(narration);
-    return themeScript;
-  };
+  /** The script, after its first use. */
+  let made: ReturnType<LocalVideo["script"]> | null | undefined;
+  const script: LocalVideo["script"] = () => (made ??= makeScript());
   const place = definedAt(definition, host);
   return {
     id: definition.id,
@@ -420,10 +381,7 @@ export function localProject(
     prebuiltVoices: definition.theme.narration.prebuiltVoices ?? [definition.theme.narration.narrator],
     language: definition.language,
     captions: definition.theme.captions,
-    pauses: {
-      paragraphPauseSeconds: definition.theme.narration.paragraphPauseSeconds,
-      sentencePauseSeconds: definition.theme.narration.sentencePauseSeconds,
-    },
+    background: definition.theme.picture.background,
     notice: Engine.noticeText(definition.theme.picture.notice),
     chapters: count,
     titles: [definition.title, ...definition.chapters.map((c) => c.heading)],
@@ -434,9 +392,6 @@ export function localProject(
       const failed = read.flatMap(({ value, diagnostics }) => (value == null ? diagnostics : []));
       if (failed.length > 0) return { _tag: "Left", left: failed };
       return { _tag: "Right", right: read.flatMap(({ value }) => value?.clips ?? []) };
-    },
-    walk: (index) => {
-      Engine.walkChapter(definition, index, { host });
     },
     slideTexts: (own) =>
       withProjectFonts(definition, host, () => {
@@ -470,7 +425,6 @@ export function localProject(
         right: {
           scene,
           timeline,
-          background: definition.theme.picture.background,
           warnings: diagnostics,
         },
       };

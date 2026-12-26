@@ -8,8 +8,7 @@ import { expect } from "@playwright/test";
 import { CATALOG, isSiteWeights } from "../hosts.ts";
 import { playerChunk } from "../site-names.ts";
 import { PAGES_SITE } from "../sites.ts";
-import { idleNarrators } from "../idle-narrator.ts";
-import { fakeNarrator, narratorSwap } from "../narrator-swap.ts";
+import { fakeVoice, idleVoice } from "../fake-voice.ts";
 import { indicatorOnStage } from "../on-stage.ts";
 import { press } from "../controls.ts";
 
@@ -17,21 +16,16 @@ const STEMS = CATALOG.tracks.find((track) => track.id === "major-125")?.instrume
 
 // The pages fixture site (`aula build` in fixtures/pages, see sites.ts), served as static files.
 // The page lists the fixture videos of `fixtures/pages/` from the built site list
-// (`site-<hash>.json`) that the command wrote, and opens one: it narrates and plays it.
-// The page
-// narrates with aula-voice. The test puts a fake in place of the narrator worker: CI downloads no model. It answers each speech with silence and even word
-// times, or with an error that stops the app. It answers each clock (`time`) at once, with the
-// length and the word times of the speech: the clock of a fake is the clock of its speech.
+// (`site-<hash>.json`) that the command wrote, and opens one: it speaks and plays it.
+// The test puts a fake in place of the voice worker (fake-voice.ts): it gives silence, or an error that stops the app.
 declare global {
   interface Window {
-    /** The fake narrator of the tests: the time of each of the words of a cue and the number of
-     * silent samples, or the error of a failed speech. */
-    fakeNarrator(words: string[]): Promise<{ words: number[]; samples: number } | { error: string }>;
+    /** Resolves when the fake voice gives the next speech: null, or the error of a failed speech. */
+    speak(): Promise<string | null | undefined>;
     /** The page's audio, as a browser stops it in the background. */
     fakeAudio: FakeAudio;
-    /** The time (`window.performance.now()`) of each speech request to the fake narrator, and of each
-     * answer. */
-    speakTimes: { asked: number[]; answered: number[] };
+    /** The time (`window.performance.now()`) of each speech request to the fake voice. */
+    speakTimes: number[];
     /** Each start of the sound of the page: the time (`performance.now()`) when the page hears
      * of it, and when it starts to play. */
     soundStarts: { scheduled: number; plays: number }[];
@@ -79,32 +73,25 @@ let page: Page;
 /** Request pathnames observed on the main `page`. */
 const siteRequests: string[] = [];
 
-/** The texts the page asked the fake narrator to speak: the words of each cue, joined with one
- * space. */
-const spoken: string[] = [];
+/** The count of the sentences that the page asked the fake voice to speak. */
+let spoken = 0;
 
-/** While set, the fake narrator holds every text until the test releases it. `waiting` counts
- * the texts that it holds. */
+/** While set, the fake voice holds each sentence until the test releases it. `waiting` counts
+ * the sentences that it holds. */
 let gate: { released: Promise<void>; release: () => void; waiting: number } | null | undefined = null;
 const holding = (): { released: Promise<void>; release: () => void; waiting: number } => {
   const { promise, resolve } = Promise.withResolvers<void>();
   return { released: promise, release: resolve, waiting: 0 };
 };
 
-/** While set, the fake narrator answers `left` more texts, and holds each text after them until
- * the test releases it. A text that it holds already does not count. */
+/** While set, the fake voice speaks `left` more sentences, and holds each one after them until
+ * the test releases it. A sentence that it holds already does not count. */
 let allowance: { left: number; released: Promise<void>; release: () => void } | null | undefined = null;
 
-/** While set, the allowance counts only from the text with this cue: every text before it is a
- * speech of the video before the click, answered at once and not counted. The first text of the
- * new video is its title, and the build posts no speech of the new video before it: the old
- * build stops (its halt) before the new one starts, and the port posts the speeches in order. */
-let allowanceFrom: string | null | undefined = null;
-
-/** While set, the fake narrator fails each speech with this error. */
+/** While set, the fake voice fails each speech with this error. */
 let failure: string | null | undefined = null;
 
-/** Milliseconds that the fake narrator takes for each speech. */
+/** Milliseconds that the fake voice takes for each speech. */
 let speakMs = 0;
 
 /** The count of chapters of each fixture video of `fixtures/pages/`, as its rows show it. */
@@ -120,7 +107,7 @@ const VIDEO = { name: "a-second-music-video", title: "A Second Music Video" };
 /** The long fixture video of `fixtures/pages/`, with a long last chapter (about 1 minute). */
 const SEEK_VIDEO = "A Long Music Video";
 
-/** A fixture video of `fixtures/pages/` that no test before the test of a late narrator builds. */
+/** A fixture video of `fixtures/pages/` that no test before the test of a late voice plays. */
 const LATE_VIDEO = "A Late Video Arrives Slowly";
 
 test.beforeAll(async ({ browser }) => {
@@ -128,11 +115,9 @@ test.beforeAll(async ({ browser }) => {
   page.on("request", (request) => {
     siteRequests.push(new URL(request.url()).pathname);
   });
-  await page.exposeFunction("fakeNarrator", async (given: string[]) => {
-    const text = given.join(" ");
-    // The first text of a video is its title cue, with the period of its sentence.
-    if (allowance && (allowanceFrom == null || text === allowanceFrom || text.startsWith(`${allowanceFrom}.`))) {
-      allowanceFrom = null;
+  await page.exposeFunction("speak", async () => {
+    spoken++;
+    if (allowance) {
       if (allowance.left > 0) allowance.left--;
       else await allowance.released;
     }
@@ -140,57 +125,21 @@ test.beforeAll(async ({ browser }) => {
       gate.waiting++;
       await gate.released;
     }
-    if (failure != null) return { error: failure };
-    if (speakMs > 0) await new Promise((resolve) => setTimeout(resolve, speakMs));
-    spoken.push(text);
-    const words = given.map((_, i) => Math.round(24_000 * 0.3 * i));
-    return { words, samples: Math.round(24_000 * 0.3 * Math.max(1, words.length)) };
+    if (failure == null && speakMs > 0) await new Promise((resolve) => setTimeout(resolve, speakMs));
+    return failure;
   });
-  await page.addInitScript(narratorSwap);
+  await fakeVoice(
+    page,
+    () => {
+      window.speakTimes = [];
+      window.testVoice = async (length) => {
+        window.speakTimes.push(window.performance.now());
+        return (await window.speak()) ?? new Float32Array(length);
+      };
+    },
+    0,
+  );
   await page.addInitScript(() => {
-    // The narrator is a fake that calls `fakeNarrator` (narrator-swap.ts); the build is real. The
-    // fake gets the port of the build: the requests come on it, and the fake posts its answers
-    // there.
-    class FakeNarrator extends EventTarget {
-      port: MessagePort | null | undefined = null;
-      /** The messages before the port. */
-      early: unknown[] = [];
-      post(data: unknown, transfer: Transferable[]): void {
-        if (this.port) this.port.postMessage(data, transfer);
-        else this.early.push(data);
-      }
-      postMessage({ port }: { port?: MessagePort | null | undefined }): void {
-        // The page's second message is the weight file: the fake needs no model.
-        if (!port) return;
-        this.port = port;
-        port.addEventListener("message", (event: MessageEvent<{ id: number; sentence: { words: string[] } }>) => {
-          this.speak(event.data);
-        });
-        port.start();
-        for (const data of this.early.splice(0)) port.postMessage(data);
-      }
-      speak({ id, sentence }: { id: number; sentence: { words: string[] } }): void {
-        window.speakTimes.asked.push(window.performance.now());
-        void window.fakeNarrator(sentence.words).then((answer) => {
-          window.speakTimes.answered.push(window.performance.now());
-          if ("error" in answer) {
-            this.post({ kind: "error", message: answer.error, stack: "" }, []);
-            return;
-          }
-          const samples = new Float32Array(answer.samples);
-          const speech = { samples, words: Uint32Array.from(answer.words) };
-          this.post({ kind: "speech", id, speech }, [samples.buffer]);
-        });
-      }
-      terminate(): void {
-        // The real worker stops: nothing to stop in the fake.
-      }
-    }
-    window.aulaNarrator = (port) => {
-      // oxlint-disable-next-line unicorn/require-post-message-target-origin -- the method of the fake
-      new FakeNarrator().postMessage({ port });
-    };
-    window.speakTimes = { asked: [], answered: [] };
     window.soundStarts = [];
     window.soundSegments = [];
     // Each start of the sound: a segment of the clock of the player's worklet where the position
@@ -350,11 +299,9 @@ const expectListed = async () => {
   }
 };
 
-test("the page lists the fixture videos; one click narrates a video and plays it without loading a source", async () => {
+test("the page lists the fixture videos; one click speaks a video and plays it without loading a source", async () => {
   await test.step("the page lists the fixture videos in the order of videos in fixtures/pages/index.ts, with numbers and their counts of chapters", async () => {
     await expectListed();
-    // Cold visit: the list needs no MathJax: no fixture of this site has a formula.
-    expect(siteRequests.filter((p) => /mathjax/i.test(p))).toEqual([]);
   });
   await expect(videos().filter({ hasText: VIDEO.title })).toHaveCount(1);
   await videos().filter({ hasText: VIDEO.title }).click();
@@ -362,25 +309,23 @@ test("the page lists the fixture videos; one click narrates a video and plays it
   await expect(page.locator("main")).toHaveAttribute("data-playback", "playing", { timeout: 60_000 });
   const position = () => page.getByRole("slider", { name: "Seek" }).inputValue().then(Number);
   await expect.poll(position, { timeout: 10_000 }).toBeGreaterThan(1);
-  await expect(page.locator("main")).toHaveAttribute("data-build", "done", { timeout: 3 * 60_000 });
+  await expect(page.locator("main")).toHaveAttribute("data-working", "false", { timeout: 3 * 60_000 });
   await expect(page.getByRole("alert")).toBeHidden();
-  expect(spoken).not.toEqual([]);
+  expect(spoken).toBeGreaterThan(0);
   expect(siteRequests.some((p) => /^\/site-[0-9a-f]+\.json$/.test(p))).toBe(true);
   expect(siteRequests).not.toContain("/site.json");
   expect(siteRequests.filter((p) => p.endsWith(".ts"))).toEqual([]);
-  expect(siteRequests.filter((p) => p.startsWith("/tree/"))).toEqual([]);
 });
 
-test("a seek into a chapter that is not drawn: its sound starts after the speeches of that chapter", async () => {
-  // A narrator that takes 150 ms for each speech. The page has at most 2 speeches in work (the
-  // narrator workers, #1517), so the 17 speeches of the last chapter take about 9 rounds: about 1.4 s.
+test("a seek into a chapter with no speech: its sound starts after the first sentences of that chapter", async () => {
+  // A voice that takes 150 ms for each sentence. It speaks one at a time.
   speakMs = 150;
   try {
     await page.evaluate(() => {
       window.soundStarts.length = 0;
     });
-    // The narrator answers the first speech (the title), and holds the next ones: the build fills
-    // its window fast, so it must not be done before the seek.
+    // The voice speaks the first sentence (the title), and holds the next ones: the sound of the next minute is made
+    // fast, and it must not be made before the seek.
     allowance = { left: 1, ...holding() };
     await openPlaylist(page);
     await videos().filter({ hasText: SEEK_VIDEO }).click();
@@ -389,14 +334,13 @@ test("a seek into a chapter that is not drawn: its sound starts after the speech
     await expect(main).toHaveAttribute("data-playback", "playing", { timeout: 60_000 });
     // The title plays: its sound started.
     await waitForPage(page, () => window.soundStarts.length > 0, null, { timeout: 60_000 });
-    // The seek comes while the build waits for a speech: the narrator holds the next speeches. So
-    // the build is not done at the seek.
+    // The seek comes while the voice holds a sentence.
     gate = holding();
     const first = allowance;
     allowance = null;
     first.release();
     await expect.poll(() => gate?.waiting ?? 0, { timeout: 30_000 }).toBeGreaterThan(0);
-    await expect(main).toHaveAttribute("data-build", "running");
+    await expect(main).toHaveAttribute("data-working", "true");
     // The start of the last chapter, in whole seconds, from its button.
     await chaptersTab(page);
     const last = main.locator(".chapters button").last();
@@ -415,30 +359,29 @@ test("a seek into a chapter that is not drawn: its sound starts after the speech
       },
       minutes * 60 + seconds,
     );
-    // The page posted the seek to the build worker before the narrator answers the speeches in
-    // progress.
+    // The paint worker has the seek before the voice gives the sentence that it held.
     gate.release();
     gate = null;
     await expect
       .poll(() => page.evaluate(() => window.soundStarts.length), {
-        message: "the sound starts after the speeches of the chapter",
+        message: "the sound starts after the first sentences at the seek",
         timeout: 30_000,
       })
       .toBeGreaterThan(0);
     const { sound, speeches } = await page.evaluate((seekAt) => {
       const { scheduled, plays } = window.soundStarts[0] ?? { scheduled: Infinity, plays: Infinity };
-      // The speeches that the narrator got from the seek until the page scheduled the sound.
-      const asked = window.speakTimes.asked.filter((t) => t >= seekAt && t <= scheduled);
+      // The sentences that the voice got from the seek until the page scheduled the sound.
+      const asked = window.speakTimes.filter((t) => t >= seekAt && t <= scheduled);
       return { sound: plays - seekAt, speeches: asked.length };
     }, at);
     const line = `A seek to second ${to.toFixed(1)} of ${max.toFixed(1)}: the sound starts ${String(Math.round(sound))} ms after the seek, after ${String(speeches)} speeches.`;
     console.log(line);
     test.info().annotations.push({ type: "seek to sound", description: line });
-    // The last chapter has 17 speeches; a seek that waits for the narration of the other chapters
-    // (52 more speeches) asks for them before the sound.
-    expect(speeches).toBeLessThanOrEqual(17);
+    // The sound starts when the 2 seconds after the seek are made: it waits for a few sentences, not for the whole chapter
+    // (17 sentences).
+    expect(speeches).toBeLessThanOrEqual(4);
     await expect(page.getByRole("alert")).toBeHidden();
-    // A click on another video while the narrator holds each speech: the player waits, and the
+    // A click on another video while the voice holds each sentence: the player waits, and the
     // loading indicator shows inside the stage (#992). This step has no time limit.
     gate = holding();
     await openPlaylist(page);
@@ -457,7 +400,7 @@ test("a seek into a chapter that is not drawn: its sound starts after the speech
 /** The picture on the stage, if any: the canvas, when it shows a chapter. */
 const picture = () => page.locator(".stage > canvas[data-index]:not([hidden])");
 
-test("the player of a video opens with it chosen and paused at 0:00, and builds it", async () => {
+test("the player of a video opens with it chosen and paused at 0:00, and shows its picture", async () => {
   // The URL of the first video: a test before this one chose another video.
   await page.goto("/a-long-music-video/");
   const main = page.locator("main");
@@ -475,23 +418,20 @@ test("the player of a video opens with it chosen and paused at 0:00, and builds 
 /** Whether a request of the page, a worker's included, asks for a stem of a music bed. */
 const isStem = (url: URL): boolean => url.pathname.endsWith(".wav");
 
-test("a click on another video starts its sound without waiting for the rest of its build, and its stems load at the same time", async () => {
+test("a click on another video starts its sound without waiting for the rest of its speech, and its stems load at the same time", async () => {
   const main = page.locator("main");
   await openPlaylist(page);
   await videos().first().click();
   await expect(main).toHaveAttribute("data-playback", "playing", { timeout: 60_000 });
-  // The click comes when the build of this video is done. A build that runs can be in the middle
-  // of the drawing of a chapter, which the worker cannot stop: the new video then waits for it
-  // (up to 1.5 s for a chapter of this video). That wait changes from run to run, and this test
-  // measures the click.
-  await expect(main).toHaveAttribute("data-build", "done", { timeout: 60_000 });
+  // The click comes when the sound of this video is made: each sentence after the click is of the new video.
+  await expect(main).toHaveAttribute("data-working", "false", { timeout: 60_000 });
   await openPlaylist(page);
   // This test held the two waits apart with the wall clock, from the click to "playing", which a
   // busy shared machine broke with no fault in the page (#1484). It holds the waits themselves
-  // instead, and reads the order from the page's own state (`data-playback`, `data-build`,
+  // instead, and reads the order from the page's own state (`data-playback`, `data-working`,
   // `soundStarts`), the trace the tests above already read:
   //
-  // - The stems of the new video's music load at the same time (aula-player build/stems.ts, asks for
+  // - The stems of the new video's music load at the same time (aula-player saved/loader.ts asks for
   //   all of them at once), and the player does not sound before they are loaded. The route below
   //   holds each stem answer until the test releases it, so reaching every stem while none is
   //   answered proves they overlap: asked one after the other, the count would stay at the first
@@ -502,11 +442,10 @@ test("a click on another video starts its sound without waiting for the rest of 
   //   proof on its own; the count kept is logged, never asserted.
   //   The page keeps the stems that it decoded (#1101), but since the load of the page above it has
   //   decoded only the bed of the first video, which has no take of this video's bed.
-  // - The sound does not wait for the rest of the build. The fake narrator answers the first 3
-  //   speeches of this video (its title and the first speeches after it fill the buffer playback
-  //   starts with) and holds each speech after them, so the build cannot be done while the gate
-  //   is shut. The first sound must start, with `data-build` still `running`, before the test
-  //   releases a held speech: a click that waited for the whole build would not sound at all.
+  // - The sound does not wait for the rest of the speech. The fake voice speaks the first 3
+  //   sentences of this video (its title and the sentences after it fill the buffer playback
+  //   starts with) and holds each one after them. The first sound must start, with `data-working` still
+  //   `true`, before the test releases a held sentence.
   //
   // The waits are in-page checks and held promises, as in `playFromTheStart()` below: the limit
   // of the test is their only guard, and no duration decides the result.
@@ -528,7 +467,6 @@ test("a click on another video starts its sound without waiting for the rest of 
   };
   await page.route(isStem, holdStem);
   allowance = { left: 3, ...holding() };
-  allowanceFrom = VIDEO.title;
   try {
     const soundsBefore = await page.evaluate(() => window.soundStarts.length);
     await videos().filter({ hasText: VIDEO.title }).click();
@@ -536,15 +474,15 @@ test("a click on another video starts its sound without waiting for the rest of 
     await allAsked.released;
     expect(askedStems).toHaveLength(STEMS);
     expect(new Set(askedStems).size).toBe(STEMS);
-    // The player waits for the stems: it is starting, not playing, and the build is running.
+    // The player waits for the stems: it is starting, not playing, and the paint worker works.
     // Held as they are, the stems hold both states, so the snapshot is stable until released.
     const heldState = await page.evaluate(
       () =>
-        new Promise<{ playback: string; build: string }>((resolve) => {
+        new Promise<{ playback: string; working: string }>((resolve) => {
           const shown = document.querySelector("main");
           const check = (): void => {
-            if (shown?.dataset["playback"] === "starting" && shown?.dataset["build"] === "running") {
-              resolve({ playback: shown.dataset["playback"], build: shown.dataset["build"] });
+            if (shown?.dataset["playback"] === "starting" && shown?.dataset["working"] === "true") {
+              resolve({ playback: shown.dataset["playback"], working: shown.dataset["working"] });
               return;
             }
             setTimeout(check, 100);
@@ -552,16 +490,16 @@ test("a click on another video starts its sound without waiting for the rest of 
           check();
         }),
     );
-    expect(heldState).toEqual({ playback: "starting", build: "running" });
+    expect(heldState).toEqual({ playback: "starting", working: "true" });
     stemsHeld.release();
-    // The first sound of the new video, with the build state at that moment.
+    // The first sound of the new video, with the state of the paint worker at that moment.
     const atSound = await page.evaluate(
       (sounds) =>
-        new Promise<{ build: string; sounds: number }>((resolve) => {
+        new Promise<{ working: string; sounds: number }>((resolve) => {
           const shown = document.querySelector("main");
           const check = (): void => {
             if (shown?.dataset["playback"] === "playing" && window.soundStarts.length > sounds) {
-              resolve({ build: shown.dataset["build"] ?? "", sounds: window.soundStarts.length - sounds });
+              resolve({ working: shown.dataset["working"] ?? "", sounds: window.soundStarts.length - sounds });
               return;
             }
             setTimeout(check, 100);
@@ -570,24 +508,22 @@ test("a click on another video starts its sound without waiting for the rest of 
         }),
       soundsBefore,
     );
-    // The sound started while later speeches were still held (the allowance is spent, and the
-    // fake answers no speech past it until released) and the build was still running.
+    // The sound started while later sentences were still held.
     expect(allowance.left).toBe(0);
     expect(atSound.sounds).toBeGreaterThan(0);
-    expect(atSound.build).toBe("running");
-    const line = `Click on "${VIDEO.title}": ${String(STEMS)} stems asked before any was answered (${String(kept.gone)} kept copies evicted first); the sound started with data-build=${atSound.build} while later speeches were held.`;
+    expect(atSound.working).toBe("true");
+    const line = `Click on "${VIDEO.title}": ${String(STEMS)} stems asked before any was answered (${String(kept.gone)} kept copies evicted first); the sound started with data-working=${atSound.working} while later sentences were held.`;
     console.log(line);
     test.info().annotations.push({ type: "click to sound", description: line });
     allowance.release();
     allowance = null;
-    allowanceFrom = null;
-    // Released, the held speeches answer and the build finishes.
+    // Released, the voice speaks the rest.
     await page.evaluate(
       () =>
         new Promise<void>((resolve) => {
           const shown = document.querySelector("main");
           const check = (): void => {
-            if (shown?.dataset["build"] === "done") {
+            if (shown?.dataset["working"] === "false") {
               resolve();
               return;
             }
@@ -601,7 +537,6 @@ test("a click on another video starts its sound without waiting for the rest of 
     stemsHeld.release();
     allowance?.release();
     allowance = null;
-    allowanceFrom = null;
     await page.unroute(isStem, holdStem);
   }
 });
@@ -619,20 +554,16 @@ test("a click on another video starts its sound without waiting for the rest of 
  * (the player reads its position from the same segments), a stopped one holds the position
  * at the limit, and one check in the page on a timer needs no round trip per read. The
  * limit of the test is the only guard of the waits, as in `playFromTheStart()`. */
-test("one click plays a video while it narrates, stops where the narration is late, and goes on when the speech comes", async () => {
+test("one click plays a video while the voice speaks, stops where the voice is late, and goes on when the speech comes", async () => {
   const main = page.locator("main");
-  // A slow narrator: it speaks the first 3 sentences of this video, and holds the next one until the
-  // test releases it. The build of the video before this test may still have speeches in work
-  // when the click comes: it stops at the click, after the request in progress, and those
-  // speeches reach the fake before the first cue of this video, its title. So the allowance
-  // counts from that title (allowanceFrom): waiting for that build to be done first made this
-  // test wait for a whole window of another video, which on a slow browser took over a minute.
+  // The sound of the video before this test is made: each sentence after the click is of this video. The voice is slow:
+  // it speaks the first 3 sentences, and holds the next one until the test releases it.
+  await expect(main).toHaveAttribute("data-working", "false", { timeout: 60_000 });
   allowance = { left: 3, ...holding() };
-  allowanceFrom = LATE_VIDEO;
   await openPlaylist(page);
   const before = await page.evaluate(() => window.soundSegments.length);
   await videos().filter({ hasText: LATE_VIDEO }).click();
-  // Playback starts before the late cue is narrated.
+  // Playback starts before the late sentence is spoken.
   await expect(main).toHaveAttribute("data-playback", "playing", { timeout: 60_000 });
   await page.evaluate(
     (goal) =>
@@ -659,7 +590,7 @@ test("one click plays a video while it narrates, stops where the narration is la
       }),
     { segments: before, title: LATE_VIDEO },
   );
-  // It stops at the start of the late cue, with no special state: a stopped segment past 1 s
+  // It stops at the start of the late sentence, with no special state: a stopped segment past 1 s
   // that holds the same position for a second (a moving segment would move it).
   const stopped = await page.evaluate(
     (count) =>
@@ -683,7 +614,7 @@ test("one click plays a video while it narrates, stops where the narration is la
   );
   await expect(main).toHaveAttribute("data-playback", "playing");
   expect(allowance.left).toBe(0);
-  // It goes on once the cue has its sound. The wait is in the page before the release, so no
+  // It goes on once the sentence has its sound. The wait is in the page before the release, so no
   // read of the test lands in the burst that the speech starts.
   const resumed = page.evaluate(
     (goal) =>
@@ -705,7 +636,6 @@ test("one click plays a video while it narrates, stops where the narration is la
   );
   allowance.release();
   allowance = null;
-  allowanceFrom = null;
   await resumed;
   await expect(page.getByRole("alert")).toBeHidden();
 });
@@ -883,12 +813,12 @@ test(
   },
 );
 
-test("an error in the narrator worker stops the app with the error screen", async () => {
+test("an error in the voice worker stops the app with the error screen", async () => {
   failure = "the GPU device was lost";
   await page.reload();
   const screen = page.getByRole("alert");
   await expect(screen).toContainText("The app stopped because of an error.", { timeout: 30_000 });
-  await expect(screen).toContainText("the narrator stopped: the GPU device was lost");
+  await expect(screen).toContainText("the GPU device was lost");
   await expect(screen.getByRole("button", { name: "Reload" })).toBeVisible();
   // The error screen is the whole page: no player, no list.
   await expect(page.locator("main")).toHaveCount(0);
@@ -934,7 +864,7 @@ test(
     await expectListed();
     await page.goBack();
     await expect(page.locator(".video-title")).toHaveText("A Long Music Video");
-    // The first video builds: its title card shows.
+    // The title card of the first video shows.
     await expect(picture()).toHaveCount(1, { timeout: 60_000 });
     page.off("request", listen);
     expect(asked).toEqual([]);
@@ -964,11 +894,11 @@ const oldPage = (): string =>
  * fixtures/pages is a playlist. */
 const playlistItem = (other: Page) => other.locator(`.playlist-page ol.videos .item[data-id="${VIDEO.name}"]`);
 
-/** A new page with an idle narrator. It counts its document requests, and the answers to the
+/** A new page with an idle voice. It counts its document requests, and the answers to the
  * inline script's fetch of the page (`checks`). */
 async function countingPage(browser: Browser): Promise<{ other: Page; documents: Request[]; checks: string[] }> {
   const other = await browser.newPage();
-  await fakeNarrator(other, idleNarrators, 0);
+  await fakeVoice(other, idleVoice, 0);
   const documents: Request[] = [];
   const checks: string[] = [];
   other.on("request", (request) => {
@@ -1019,11 +949,11 @@ test("a current page does not load again", { tag: "@chromium" }, async ({ browse
   expect(documents).toHaveLength(1);
 });
 
-test("one held load: the splash paints before any script, the voice downloads from the HTML, the sidebar renders from the site list before the engine, and the pool workers start from the script that the page names", async ({
+test("one held load: the skeleton paints before any script, the voice downloads from the HTML, the side column shows from the site list before a picture, and each worker starts from the script that the page names", async ({
   browser,
 }) => {
   await using other = await browser.newPage();
-  // The real narrator: the workers of the pool, by name.
+  // The real voice: the workers of the page, by name.
   await other.addInitScript(() => {
     const names: string[] = [];
     window.workerUrls = names;
@@ -1037,16 +967,15 @@ test("one held load: the splash paints before any script, the voice downloads fr
     });
   });
   const requests: string[] = [];
-  other.on("request", (request) => {
-    requests.push(new URL(request.url()).pathname);
-  });
   const weights: string[] = [];
   other.on("request", (request) => {
+    requests.push(new URL(request.url()).pathname);
     if (isSiteWeights(request.url())) weights.push(request.url());
   });
-  const started = other.waitForEvent("worker", (worker) => worker.url().includes("/pool-worker-"));
-  // Held: the entry script and the wasm files. Only the inline script of the HTML can ask for the
-  // voice file, and only the HTML paints the splash.
+  const scriptsOfWorkers: string[] = [];
+  other.on("worker", (worker) => scriptsOfWorkers.push(new URL(worker.url()).pathname));
+  // Held: the scripts and the wasm files. Only the inline script of the HTML can ask for the
+  // voice file, and only the HTML paints the skeleton.
   const scripts = holding();
   await other.route("**/assets/**/*.js", async (route) => {
     await scripts.released;
@@ -1058,93 +987,39 @@ test("one held load: the splash paints before any script, the voice downloads fr
     await route.continue();
   });
   await other.goto("/a-long-music-video/", { waitUntil: "commit" });
-  // No script has run: the HTML alone shows the splash, over the whole window, with its rows.
+  // No script has run: the HTML alone shows the skeleton, over the whole window.
   const splash = other.locator("#splash");
   await expect(splash).toBeVisible();
-  // The page has the text of each language, and shows the text of its `lang` only (#1943).
-  await expect(other.locator("#splash .splash-status")).toHaveText("Loading aula…", { useInnerText: true });
-  expect(
-    await other
-      .locator("#splash li")
-      .evaluateAll((items) =>
-        items.map((item) =>
-          [...item.querySelectorAll<HTMLElement>(".splash-label, .splash-detail")].map((one) => one.innerText).join(""),
-        ),
-      ),
-  ).toEqual(["AppLoading…", "EngineWaiting", "VideosWaiting", "VoiceWaiting"]);
-  const viewport = other.viewportSize();
-  expect(await splash.boundingBox()).toMatchObject({ x: 0, y: 0, ...viewport });
+  // The page has the text of each language, and gives a screen reader the text of its `lang` only (#1943).
+  await expect(splash.getByRole("status")).toHaveText("Loading", { useInnerText: true });
+  expect(await splash.boundingBox()).toMatchObject({ x: 0, y: 0, ...other.viewportSize() });
   await expect(other.locator("main")).toHaveCount(0);
-  // The voice download starts from the HTML, before the scripts and the engine.
+  // The voice download starts from the HTML, before the scripts.
   await expect.poll(() => weights.length, { timeout: 30_000 }).toBe(1);
-  await expect(other.locator('#splash li[data-stage="app"]')).not.toHaveAttribute("data-mode", "done");
 
-  // The script runs, and the engine's wasm is in flight: each stage says what it waits for.
+  // The scripts run: the side column shows the title from the site list while the wasm files are held.
   scripts.release();
-  await expect(other.locator("#splash .splash-status")).toHaveText("Loading the engine…");
-  await expect(other.locator('#splash li[data-stage="app"]')).toHaveAttribute("data-mode", "done");
-  await expect(other.locator('#splash li[data-stage="engine"] .splash-detail')).toHaveText("Loading the engine…");
-  await expect(other.locator('#splash li[data-stage="videos"] .splash-detail')).toHaveText("3 videos");
-  // The page's script reads the request in flight: the splash shows the download while the engine
-  // has not loaded.
-  await expect(other.locator('#splash li[data-stage="voice"] .splash-detail')).toHaveText(/^Downloaded$|^Downloading/, {
-    timeout: 60_000,
-  });
-  // The side column shows the title from the site list while the engine wasm is held, and no worker of the cues
-  // may start until loadBuiltVideos() finishes: only the build and the render run.
   await expect(other.locator(".video-title")).toHaveText("A Long Music Video");
-  const before = await other.evaluate(() => window.workerUrls ?? []);
-  expect(before).toEqual(["aula-pool", "aula-pool"]);
-  // No fixture of this site has a formula: no MathJax.
-  expect(requests.filter((p) => /tex-mathjax|mathjax/i.test(p))).toEqual([]);
-  // The page starts the workers of its pool from the script of this build.
-  expect(new URL((await started).url()).pathname).toBe(`/${playerChunk("pool-worker")}`);
-  // The page behind the splash is laid out already: the player and the side column do not move
-  // when the splash goes. (The side column is as high as the viewport, #1202, and the first scene
-  // gives the player its height: #1039. The player is centred in its column, #1204: its middle
-  // stays.)
-  const laidOut = other.locator("main .player, main .side");
-  const boxes = (): Promise<{ x: number; middle: number; width: number }[]> =>
-    laidOut.evaluateAll((all) =>
-      all.map((element) => {
-        const { x, y, width, height } = element.getBoundingClientRect();
-        return { x, middle: y + height / 2, width };
-      }),
-    );
-  const laidOutBefore = await boxes();
-  expect(laidOutBefore).toHaveLength(2);
   await expect(splash).not.toHaveAttribute("data-state", "done");
-
   wasmGate.release();
-  // The first cues of the build start more workers: one for each cue in work, up to the size of
-  // the pool.
-  await expect
-    .poll(() => other.evaluate(() => (window.workerUrls ?? []).length), { timeout: 60_000 })
-    .toBeGreaterThan(before.length);
-  expect((await other.evaluate(() => window.workerUrls ?? [])).slice(0, before.length)).toEqual(before);
-  // The splash goes when the first picture shows, and the layout behind it did not move.
+
+  // The skeleton goes when the first picture shows.
   await expect(other.locator(".stage > canvas[data-index]:not([hidden])")).toHaveCount(1, { timeout: 60_000 });
   await expect(splash).toHaveAttribute("data-state", "done");
   await expect(splash).toBeHidden();
-  expect(await boxes()).toEqual(laidOutBefore);
-  // The engine is ready, and the voice download happened once.
-  await expect(other.locator('#splash li[data-stage="engine"] .splash-detail')).toHaveText("Ready", {
-    timeout: 60_000,
-  });
-  // With the real narrator the voice stage goes on from Downloaded to Ready, when its worker has
-  // the model: the download is still the one request above.
-  await expect(other.locator('#splash li[data-stage="voice"] .splash-detail')).toHaveText("Ready", {
-    timeout: 60_000,
-  });
+  // One worker paints and one speaks, each from the script of this build.
+  await expect.poll(() => scriptsOfWorkers.length, { timeout: 60_000 }).toBe(2);
+  expect(scriptsOfWorkers.toSorted()).toEqual([`/${playerChunk("paint-worker")}`, `/${playerChunk("voice-worker")}`]);
+  expect((await other.evaluate(() => window.workerUrls ?? [])).toSorted()).toEqual(["aula-paint", "aula-voice"]);
+  // The voice download happened once.
   expect(weights).toHaveLength(1);
   // The one site list request is at the name that the page gives (#1314).
   expect(requests.filter((p) => /^\/site-[0-9a-f]{8}\.json$/.test(p))).toHaveLength(1);
   expect(requests).not.toContain("/site.json");
   expect(requests.filter((p) => p.endsWith(".ts"))).toEqual([]);
-  expect(requests.filter((p) => p.startsWith("/tree/"))).toEqual([]);
 });
 
-test("the Markdown button of the view switch shows the Markdown of the video, made in the browser, in the article at 360px", async () => {
+test("the Markdown button of the view switch shows the Markdown of the video, in the article at 360px", async () => {
   await page.goto("/a-long-music-video/");
   await page.setViewportSize({ width: 360, height: 640 });
   const markdown = views(page).getByRole("tab", { name: "Markdown" });
@@ -1152,7 +1027,7 @@ test("the Markdown button of the view switch shows the Markdown of the video, ma
   const box = await markdown.boundingBox();
   expect(Math.round(box?.height ?? 0)).toBeGreaterThanOrEqual(44);
   // From the player, it opens the article with the Markdown in place of its sections. The site has no
-  // file of it: the build made it from the running video.
+  // file of it: the page has it from the build.
   await markdown.click();
   await expect(page).toHaveURL(/\/a-long-music-video\/article\/$/);
   await expect(markdown).toHaveAttribute("aria-selected", "true");

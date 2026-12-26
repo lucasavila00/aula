@@ -236,21 +236,38 @@ pub(crate) fn speak(
     Ok(Ok(Speech { samples, words: sound.clock(&words, RATE).words }))
 }
 
-/// The clock of `sentence` from the lengths of the tokens alone, and the number of words that the
-/// voice speaks: the samples and the words of [`speak`].
+/// The time of a sentence, with no sound.
+#[derive(Debug, PartialEq)]
+pub(crate) struct Time {
+    /// The samples and the words of its [`speak`].
+    pub(crate) clock: SentenceClock,
+    /// The number of words that the voice speaks.
+    pub(crate) spoken: usize,
+    /// Its sound in the audio of the model call.
+    pub(crate) sound: SentenceSound,
+    /// The tokens of its model call, with the pads.
+    pub(crate) tokens: Vec<u32>,
+    /// The frames of each token.
+    pub(crate) frames: Vec<u32>,
+}
+
+/// The time of `sentence` from the lengths of the tokens alone.
 pub(crate) fn time(
     voice: &mut dyn Voice,
     reader: &mut dyn Reader,
     sentence: &Sentence,
-) -> Result<Result<(SentenceClock, usize), NoSpeech>, Diagnostic> {
+) -> Result<Result<Time, NoSpeech>, Diagnostic> {
     let read = match read(reader, sentence)? {
         Ok(read) => read,
         Err(no) => return Ok(Err(no)),
     };
-    let timed = phones(&read.known, &voice.durations(&padded(&read.ids))?, voice.hop());
+    let tokens = padded(&read.ids);
+    let frames = voice.durations(&tokens)?;
+    let timed = phones(&read.known, &frames, voice.hop());
     let (sound, words) = sound_and_words(reader, &sentence.words, &timed)?;
     let clock = sound.clock(&words, RATE);
-    Ok(Ok((clock, tokens::spoken_words(&read.phonemes))))
+    let spoken = tokens::spoken_words(&read.phonemes);
+    Ok(Ok(Time { clock, spoken, sound, tokens, frames }))
 }
 
 /// The speech of a voice with no durations: `audio` is its audio of the sentence `text`. The start of each
@@ -348,7 +365,11 @@ mod tests {
         let sentence = sentence("Hi you.");
         let mut voice = Tones { frames: 2, calls: 0 };
         let speech = speak(&mut voice, &mut Letters, &sentence).unwrap().unwrap();
-        let (clock, spoken) = time(&mut voice, &mut Letters, &sentence).unwrap().unwrap();
+        let time = time(&mut voice, &mut Letters, &sentence).unwrap().unwrap();
+        let (clock, spoken) = (time.clock, time.spoken);
+        // The pads, "hi you" and the period.
+        assert_eq!(time.tokens.len(), 9);
+        assert_eq!(time.frames, [2; 9]);
         assert_eq!(speech.words, clock.words);
         assert_eq!(speech.samples.len() as i64, clock.samples);
         assert_eq!(spoken, 2);

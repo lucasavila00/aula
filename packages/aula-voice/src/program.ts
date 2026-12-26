@@ -276,7 +276,7 @@ export async function keptSpeech(
 }
 
 /** The predicted time of `sentence` in `language` in the cache `cache`
- * (`<cache>/aula-times/<version>/<name>.json`): the kept file, or the time of `make`, which it then keeps.
+ * (`<cache>/aula-sentence-times/<version>/<name>.json`): the kept file, or the time of `make`, which it then keeps.
  * `version` is that of aula: each version reads only its own times. Its name is that of the speech. */
 export async function keptTime(
   capabilities: KeptCapabilities,

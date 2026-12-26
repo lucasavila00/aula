@@ -17,6 +17,10 @@ import {
   BASE_PATH,
   BASE_SITE,
   FIXTURES_SITE,
+  GOLDEN_METADATA,
+  GOLDEN_MIX,
+  GOLDEN_SITE,
+  GOLDEN_SPEECH,
   HOSTED_METADATA,
   HOSTED_MIX,
   HOSTED_SITE,
@@ -29,12 +33,13 @@ import {
 
 const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 
-type Site = "pages" | "hosted" | "fixtures" | "spanish" | "base" | "offline" | "prebuilt";
+type Site = "pages" | "hosted" | "golden" | "fixtures" | "spanish" | "base" | "offline" | "prebuilt";
 
 /** The repository of each site, and the arguments of `aula build` in it. */
 const BUILDS: readonly (readonly [Site, string, readonly string[]])[] = [
   ["pages", "fixtures/pages", [PAGES_SITE, "--copy-cdn"]],
   ["hosted", "fixtures/pages", [HOSTED_SITE, "--copy-cdn", "--for-server", HOSTED_METADATA]],
+  ["golden", "fixtures", [GOLDEN_SITE, "--for-server", GOLDEN_METADATA]],
   ["fixtures", "fixtures", [FIXTURES_SITE, "--copy-cdn"]],
   ["spanish", "fixtures/language-es", [SPANISH_SITE, "--copy-cdn"]],
   ["base", "fixtures/playlist", [BASE_SITE, "--base", BASE_PATH, "--copy-cdn"]],
@@ -45,7 +50,7 @@ const BUILDS: readonly (readonly [Site, string, readonly string[]])[] = [
 /** The sites that each group of tests reads. */
 const SITE_OF_GROUP: Readonly<Record<string, readonly Site[]>> = {
   pages: ["pages"],
-  site: ["fixtures"],
+  site: ["fixtures", "golden"],
   player: ["fixtures", "spanish"],
   base: ["base"],
   offline: ["offline", "prebuilt", "hosted"],
@@ -67,12 +72,20 @@ const aula = (repository: string, args: readonly string[]): Promise<string | nul
     );
   });
 
+/** The sites of a host: the metadata, the speech and the seconds of a word in it, and the folder of the final sounds. */
+const HOSTED: Readonly<Partial<Record<Site, readonly [string, string, number, string]>>> = {
+  hosted: [HOSTED_METADATA, HOSTED_SPEECH, 1, HOSTED_MIX],
+  golden: [GOLDEN_METADATA, GOLDEN_SPEECH, 0.3, GOLDEN_MIX],
+};
+
 /** Builds a site. A host also mixes the final sounds of its site. */
 const build = async ([site, repository, args]: (typeof BUILDS)[number]): Promise<string | null | undefined> => {
   const failure = await aula(repository, ["build", ...args]);
-  if (failure != null || site !== "hosted") return failure;
-  await writeHostedSpeech();
-  return aula(repository, ["mix", HOSTED_SPEECH, HOSTED_MIX]);
+  const hosted = HOSTED[site];
+  if (failure != null || hosted == null) return failure;
+  const [metadata, speech, seconds, mix] = hosted;
+  await writeHostedSpeech(metadata, speech, seconds);
+  return aula(repository, ["mix", speech, mix]);
 };
 
 const started = performance.now();

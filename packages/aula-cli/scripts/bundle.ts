@@ -28,7 +28,7 @@ if (proxy.errors.length > 0) throw new Error(proxy.errors.map((one) => one.messa
 writeFileSync(join(DIST, "proxy.js"), proxy.code, { mode: 0o755 });
 
 // The page of `aula build` (packages/aula-player's build, made by `pnpm build`),
-// without the files that only a dynamic page loads (`dynamic`) and without the manifest of the build
+// without the files of the voice worker (`live`) and without the manifest of the build
 // (`.vite/`), which only its tests read.
 const SITE = join(DIST, "web/site");
 const PLAYER = join(PACKAGE, "web/site");
@@ -37,7 +37,7 @@ cpSync(PLAYER, SITE, {
   recursive: true,
   filter: (from) => {
     const file = relative(PLAYER, from).split(sep).join("/");
-    return file !== ".vite" && !page.dynamic.includes(file);
+    return file !== ".vite" && !page.live.includes(file);
   },
 });
 

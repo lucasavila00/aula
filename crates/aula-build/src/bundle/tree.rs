@@ -35,7 +35,7 @@ struct Manifest {
 pub enum Named {
     /// A file, by its path in the tree.
     File(String),
-    /// A package that the player provides, by its name.
+    /// A package that the program provides, by its name.
     Provided,
 }
 

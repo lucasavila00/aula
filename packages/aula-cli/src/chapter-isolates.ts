@@ -17,7 +17,6 @@ import {
   settled,
 } from "aula-engine";
 import type { LogCapability } from "aula-engine/capability";
-import { thumbnailModule } from "aula-project";
 import { type ChapterWork, chapterWork } from "aula-video";
 import type { NarratorCapability } from "aula-voice";
 import type { FsCapability } from "aula-voice/program";
@@ -32,9 +31,6 @@ export interface ChapterStart {
   videos: readonly string[];
   /** The chapters (from 1) whose modules load: all when null. */
   only: readonly number[] | null | undefined;
-  /** True when the command loads the modules of the thumbnails too: a formula that a module makes when it loads counts
-   * for each video. */
-  thumbnails: boolean;
 }
 
 /** A call of one step of `ChapterWork`. */
@@ -68,9 +64,8 @@ export function chapterIsolates(
   capabilities: Capabilities<IsolatesCapability | LogCapability>,
   built: Pick<BuiltRepository, "copy" | "ids">,
   only: readonly number[] | null | undefined,
-  thumbnails: boolean,
 ): ChapterIsolates {
-  const run = capabilities.isolates({ repository: built.copy, videos: built.ids, only, thumbnails });
+  const run = capabilities.isolates({ repository: built.copy, videos: built.ids, only });
   const written: { place: readonly number[]; message: boolean; text: string }[] = [];
   const print = (): void => {
     const inPlace = written.splice(0).toSorted((a, b) => {
@@ -119,7 +114,7 @@ export async function serveChapters(
   capabilities: Capabilities<
     AssetsCapability | FsCapability | NarratorCapability | RepositoryModulesCapability | RunStorageCapability
   >,
-  { repository, videos: ids, only, thumbnails }: ChapterStart,
+  { repository, videos: ids, only }: ChapterStart,
 ): Promise<(call: ChapterCall) => Promise<ChapterAnswer>> {
   const { videos, host } = await loadCopy(capabilities, repository);
   const loads = await Promise.all(
@@ -129,13 +124,6 @@ export async function serveChapters(
     }),
   );
   const loaded = new Map(loads);
-  if (thumbnails) {
-    await Promise.all(
-      loads.map(async ([, video]) => {
-        if (video._tag === "Right") await thumbnailModule(capabilities, video.right, host);
-      }),
-    );
-  }
   const projectOf = (id: string): ResolvedVideo => {
     const video = loaded.get(id) ?? fault(`no video ${id}`);
     if (video._tag === "Left") throw video.left;

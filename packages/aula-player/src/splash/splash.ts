@@ -1,6 +1,5 @@
-// The loading screen of the page (the card or the skeleton: markup.ts), as the page's script sees it: it starts, and it
-// ends when the first picture is drawn, or when the load failed and the page shows why. What the card says while the page
-// loads is in card.ts. A page with no loading screen (a document that did not come from the build) has none: every call
+// The loading screen of the page (skeleton.ts), as the page's script sees it: it starts, and it
+// ends when the page shows its content. A page with no loading screen (a document that did not come from the build) has none: every call
 // does nothing.
 
 import type { Capabilities } from "@beff/diy";
@@ -30,7 +29,7 @@ export class Splash {
     this.root?.setAttribute("data-failed", "");
   }
 
-  /** The first picture is drawn, or the load failed and the page shows why: the loading screen goes away. */
+  /** The page shows its content: the loading screen goes away. */
   end(): void {
     this.root?.setAttribute("data-state", "done");
   }

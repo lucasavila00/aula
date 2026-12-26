@@ -1,18 +1,18 @@
 // The article of a video (#1261), a route of the app (#1281): it reads the loaded video, as
 // the player does (#1283) — the title and the headings from its timeline, the text of each
-// paragraph from the build (`BuildState.paragraphs`), in the side state of the page. It shows
-// nothing until the build has loaded the video: the loading splash stays until then. The title of
+// paragraph (`VideoState.paragraphs`), in the side state of the page. It shows
+// nothing until the times of the video came: the loading splash stays until then. The title of
 // the video is its one `h1` (id `c0`, as the title card); each chapter
 // is a section with its `h2` (id `c<n>`) and for each paragraph its text, then its still below
 // its text (#1265), both in an element with the id `c<n>p<m>`: the text is
 // first, as a chapter has its `say` rows before its `show` rows. A click on a chapter of the side
 // column scrolls the page to its heading (side.tsx), and the URL stays the same (ADR 48). The
 // figure of a still keeps its 16:9 box while its picture is painted (stills.ts), so the text
-// below it does not move. The notice of the video (`BuildState.theme.notice`) is in the title block
+// below it does not move. The notice of the video (`VideoState.theme.notice`) is in the title block
 // of the side column and at the top of the article before its title, on the
 // screen and in a print (a print leaves the side column out). In the Markdown view (the last tab of
 // the view switch, `UiState.article`), the article shows the text of the video as Markdown in place
-// of its sections: the build makes it in the browser with the engine (`BuildState.markdown`), from the
+// of its sections: `aula build` made it (`VideoState.markdown`), from the
 // same chapter texts. The player is hidden and paused here, and `main` has
 // `data-view="article"`.
 
@@ -67,7 +67,7 @@ export function Article({ shell }: { shell: Pick<Shell, ArticleShell> }) {
     ({ article }) => article?.video === video && article?.markdown === true,
   );
   // The loaded video of the URL: its timeline and its paragraphs are there together, from the
-  // same state of the build (`BuildState`), and the chosen video is this one.
+  // same state of the video (`VideoState`), and the chosen video is this one.
   const ready = video != null && chosen === video && chapters.length > 0 && paragraphs.length === chapters.length;
   // The view shows its content: the loading splash goes. A plain ref callback (#1554) that does its
   // work one time for each article element.

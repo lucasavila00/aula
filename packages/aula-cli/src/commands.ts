@@ -53,6 +53,8 @@ import { playlistChecks } from "aula-music";
 import { type NarratedChapter, projectNarrator, type NarratorCapability } from "aula-voice";
 import {
   type ChapterWork,
+  type DrawKeeps,
+  type DrawnChapter,
   checkTimed,
   checkedChapter,
   clockPredicted,
@@ -68,8 +70,7 @@ import {
   type VideoTimeline,
   videoTimeline,
 } from "aula-video";
-import { type DrawnThumbnail, type BundleCapability, thumbnailModule, thumbnailScene } from "aula-project";
-import type { Formulas } from "aula-engine/site";
+import { type BundleCapability, thumbnailModule, thumbnailScene } from "aula-project";
 import { diskPath, type SiteCapability } from "aula-project/program";
 import type { FsCapability } from "aula-voice/program";
 import type {
@@ -133,8 +134,8 @@ export const loadFindings = (left: readonly Diagnostic[]): CheckFinding[] => fin
 
 /** What the check drew of a video, for the steps after it: they draw nothing on the clock of the check again. */
 export interface VideoDraws {
-  /** The parts that draw a formula. */
-  formulas: Formulas;
+  /** Each chapter, the title card first, on the clock of the live voice: with `keeps` "scene". */
+  chapters: readonly DrawnChapter[] | null | undefined;
   /** The scene of its thumbnail. */
   thumbnail: SceneFile;
 }
@@ -151,7 +152,7 @@ export type RepositoryCheck =
       findings: CheckFinding[];
       /** Each video that was checked whole, by its id. */
       drawn: ReadonlyMap<string, VideoDraws>;
-      /** The JSON of the snapshot, with the option `snapshot`. */
+      /** The JSON of the snapshot, with `keeps` "files". */
       snapshot: string | null | undefined;
     };
 
@@ -164,8 +165,9 @@ export interface RepositoryCheckOptions {
   videoId?: string | null | undefined;
   /** True for the check of a plain `aula build`, which prints no `next:` line. */
   site: boolean;
-  /** Make the snapshot of the checked videos. */
-  snapshot: boolean;
+  /** What the check keeps of each chapter that it draws: "scene" for a site whose sentences the browser speaks, and
+   * "files" for the snapshot of the videos. */
+  keeps: DrawKeeps;
   /** Each prebuilt voice must be one that this computer speaks (`aula build --prebuilt`). */
   prebuilt: boolean;
 }
@@ -343,7 +345,7 @@ export async function checkRepository(
     | TypeCheckCapability
   >,
   cwd: string,
-  { folder, only, json, videoId, site, snapshot, prebuilt }: RepositoryCheckOptions,
+  { folder, only, json, videoId, site, keeps, prebuilt }: RepositoryCheckOptions,
 ): Promise<Either<Diagnostic[], RepositoryCheck>> {
   capabilities.log.progress?.("loading the repository");
   return await withRepository(
@@ -364,7 +366,7 @@ export async function checkRepository(
       // The videos of the check (`run-videos` of the run that loaded the repository): with
       // `--video <id>` only that one, as the commands of one video pick theirs.
       const videos = built.ids.map((id) => listed.find((video) => video.id === id) ?? fault(`no listed video ${id}`));
-      // The snapshot data of each video that the check makes, by id (with `snapshot`).
+      // The snapshot data of each video that the check makes, by id (with `keeps` "files").
       const snapshots = new Map<
         string,
         { checked: VideoTimeline; snapshot: SnapshotVideoData; thumbnail: SceneFile }
@@ -384,7 +386,7 @@ export async function checkRepository(
       const askedChapters = async () => (first == null ? null : targetChapters(capabilities, first, only, false));
       const targets = await settled(askedChapters());
       const asked = targets._tag === "Right" ? targets.right : null;
-      using work = chapterIsolates(capabilities, built, asked, only.length === 0);
+      using work = chapterIsolates(capabilities, built, asked);
       // The chapters of a video load one time, when its check starts (a keyed lazy, ADR 17).
       await using lazies = Lazy.scope();
       const chapters = lazies.keyed(async (id: string): Promise<Either<Error, ResolvedVideo>> => {
@@ -435,17 +437,16 @@ export async function checkRepository(
             work,
             only,
             [...(link == null ? [] : [link]), ...(own?.findings ?? [])],
-            snapshot,
+            keeps,
             working == null ? null : (line) => working(`${video.id}: ${line}`),
           );
           collected.push(...findingsOfModel(video.id, made.model));
           if (own?.thumbnail != null) {
-            const { scene, formula } = own.thumbnail;
-            drawn.set(video.id, { formulas: { chapters: made.formula, thumbnail: formula }, thumbnail: scene });
+            drawn.set(video.id, { chapters: made.drawn, thumbnail: own.thumbnail });
           }
           if (made.snapshot != null) {
             const thumbnail = own?.thumbnail ?? (await snapshotThumbnail(capabilities, chapterLoad.right, built.host));
-            snapshots.set(video.id, { checked: made.model, snapshot: made.snapshot, thumbnail: thumbnail.scene });
+            snapshots.set(video.id, { checked: made.model, snapshot: made.snapshot, thumbnail });
           }
           return () => showProgress(capabilities, checks.checked(index, made.model));
         } catch (error: unknown) {
@@ -485,7 +486,7 @@ export async function checkRepository(
       printCheckLines(capabilities, end.lines);
       if (!end.ok) return { _tag: "Right", right: { ok: false, findings } };
       let text: string | null | undefined = null;
-      if (snapshot) {
+      if (keeps === "files") {
         const checked = built.ids.map((id) => {
           const made = snapshots.get(id) ?? fault(`the snapshot of ${id} was not made`, "report it");
           return {
@@ -680,7 +681,7 @@ async function nativeThumbnail(
   capabilities: Capabilities<RunStorageCapability>,
   project: ResolvedVideo,
   files: Host,
-): Promise<Either<Diagnostic[], DrawnThumbnail>> {
+): Promise<Either<Diagnostic[], SceneFile>> {
   const module = await thumbnailModule(capabilities, project, files);
   if (module._tag === "Left") return module;
   return thumbnailScene(project, module.right, files);
@@ -691,7 +692,7 @@ async function snapshotThumbnail(
   capabilities: Capabilities<RunStorageCapability>,
   project: ResolvedVideo,
   files: Host,
-): Promise<DrawnThumbnail> {
+): Promise<SceneFile> {
   const drawn = await nativeThumbnail(capabilities, project, files);
   if (drawn._tag === "Left") throw new Problems(drawn.left);
   return drawn.right;
@@ -712,7 +713,7 @@ async function thumbnailFile(
   const file = engine.engine.previewThumbnailFile(out);
   await capabilities.fs.mkdir(path.dirname(file), { recursive: true });
   const scene = path.join(work, "thumbnail.scene");
-  await writeScene(capabilities, scene, drawn.right.scene);
+  await writeScene(capabilities, scene, drawn.right);
   await capabilities.fs.writeFile(file, await capabilities.draw.firstFrame(scene));
   return { _tag: "Right", right: file };
 }

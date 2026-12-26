@@ -1,6 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
-import { fastNarrators } from "../fast-narrator.ts";
-import { fakeNarrator } from "../narrator-swap.ts";
+import { fakeVoice, quietVoice } from "../fake-voice.ts";
 import { expectPlayingVoice, press, twiceSpeed } from "../controls.ts";
 import { plays } from "../host-page.ts";
 import { siteServer } from "../site-server.ts";
@@ -37,7 +36,7 @@ test("videos with an embed clip, an m.Image and a voice of the speech server pla
   page,
   baseURL,
 }) => {
-  await fakeNarrator(page, fastNarrators, 20);
+  await fakeVoice(page, quietVoice, 20);
   const others = otherOrigins(page, baseURL ?? "");
   for (const video of ["embed-clip", "image-scene", "server-voice"]) {
     await page.goto(`/${video}/`);
@@ -70,7 +69,7 @@ test("a video plays with the real narrator in a frame of a page of another origi
 });
 
 test("a video with no formula plays with no MathJax", async ({ page }) => {
-  await fakeNarrator(page, fastNarrators, 20);
+  await fakeVoice(page, quietVoice, 20);
   const requests: string[] = [];
   page.on("request", (request) => {
     requests.push(new URL(request.url()).pathname);
@@ -86,7 +85,7 @@ test("a video with no formula plays with no MathJax", async ({ page }) => {
 });
 
 test("a video with m.MathTex loads MathJax and plays to its end", async ({ page }) => {
-  await fakeNarrator(page, fastNarrators, 20);
+  await fakeVoice(page, quietVoice, 20);
   const requests: string[] = [];
   page.on("request", (request) => {
     requests.push(new URL(request.url()).pathname);

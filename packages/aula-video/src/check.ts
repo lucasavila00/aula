@@ -81,10 +81,12 @@ async function timeCues(
 
 /** The result of the predicted clock: the narrations and the unclear words of each cue (one list
  * per chapter, one list per cue). The unclear lists come from the guesses of the G2P on each
- * `Timing`. `aula check` gives `unclear` to the engine's model of the check. A cue with no spoken
+ * `Timing`. `aula check` gives `unclear` to the engine's model of the check, and `aula build` saves the speech of the
+ * timings of the cues of each chapter. A cue with no spoken
  * words stops the clock: `unspoken` has its finding, by chapter, and there are no narrations. */
 export interface Clocked {
   narrations: ReadonlyMap<number, Narration>;
+  timings: ReadonlyMap<number, readonly Timing[]>;
   unclear: readonly (readonly (readonly UnclearWord[])[])[];
   unspoken: ReadonlyMap<number, Diagnostic[]>;
 }
@@ -121,7 +123,7 @@ export async function clockPredicted(
   const { timings, unspoken } = await timeCues(capabilities, work, id, chapters, only, working);
   const narrations = new Map<number, Narration>();
   const unclear: UnclearWord[][][] = chapters.map((cues) => cues.map(() => []));
-  if (unspoken.size > 0) return { narrations, unclear, unspoken };
+  if (unspoken.size > 0) return { narrations, timings, unclear, unspoken };
   for (const [index, cues] of chapters.entries()) {
     if (only != null && !only.includes(index)) continue;
     const chapterTimings = timings.get(index) ?? [];
@@ -131,7 +133,7 @@ export async function clockPredicted(
       return timing == null ? [] : unclearFromTiming(capabilities, language, cue.words, timing);
     });
   }
-  return { narrations, unclear, unspoken };
+  return { narrations, timings, unclear, unspoken };
 }
 
 /** The narration of chapter `index`. */

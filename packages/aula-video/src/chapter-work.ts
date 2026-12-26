@@ -35,8 +35,6 @@ export interface ChapterDraw {
   diagnostics: Diagnostic[];
   timeline?: DrawnTimeline | null | undefined;
   pace?: Pace | null | undefined;
-  /** True when it drew a formula. */
-  formula: boolean;
   /** Its scene, when the caller asks for it. */
   scene?: SceneFile | null | undefined;
   /** The bytes of the pictures and the clips that it shows, when the caller asks for them. */
@@ -44,7 +42,7 @@ export interface ChapterDraw {
 }
 
 /** What `draw` gives next to the timeline: nothing, the scene, or the scene and the files that it shows. */
-type DrawKeeps = "timeline" | "scene" | "files";
+export type DrawKeeps = "timeline" | "scene" | "files";
 
 /** The steps of the work on a chapter. A video is its id, and a chapter its index: 0 is the title card. */
 export interface ChapterWork {
@@ -111,13 +109,12 @@ export function chapterWork(
         narration,
       });
       const value = run.ok ? run.value : null;
-      if (value == null) return { diagnostics: run.diagnostics, formula: false };
-      const { timeline, pace, formula, scene } = value;
+      if (value == null) return { diagnostics: run.diagnostics };
+      const { timeline, pace, scene } = value;
       return {
         diagnostics: run.diagnostics,
         timeline,
         pace,
-        formula,
         ...(keeps === "timeline" ? {} : { scene: { bytes: scene.bytes, pictures: scene.pictures } }),
         ...(keeps === "files" ? { files: [...media.values()].map((source) => new Uint8Array(source.read())) } : {}),
       };

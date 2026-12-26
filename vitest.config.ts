@@ -1,5 +1,5 @@
 import { readFileSync, statSync } from "node:fs";
-import { join, relative } from "node:path";
+import { relative } from "node:path";
 
 import { defineConfig, type Plugin, type TestProjectInlineConfiguration, type ViteUserConfig } from "vitest/config";
 import { BaseSequencer, type TestSpecification } from "vitest/node";
@@ -120,14 +120,6 @@ export function testsIn(folder?: string): ViteUserConfig {
     // The workspace root, also when Vitest runs in a package folder.
     root: import.meta.dirname,
     plugins: [rawText(), aulaFiles()],
-    // The packages that a host provides to the bundle of a repository (`PROVIDED_IMPORTS` of
-    // aula-project): the bundle and the test have one engine.
-    resolve: {
-      alias: {
-        "aula-provide:@beff/aula": join(import.meta.dirname, "packages/aula/src/index.ts"),
-        "aula-provide:@beff/aula-method": join(import.meta.dirname, "packages/aula-method/src/index.ts"),
-      },
-    },
     test: {
       exclude: EXCLUDE,
       tags: [

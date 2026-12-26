@@ -1,82 +1,50 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
 import { expect, type Page, test } from "@playwright/test";
+import type { SavedScene, SavedSite, VideoTimes } from "aula-engine/contract";
 import { press } from "../controls.ts";
-import { controlledNarrator } from "../controlled-narrator.ts";
-import { fastNarrators } from "../fast-narrator.ts";
-import { fakeNarrator } from "../narrator-swap.ts";
-import { isG2pFile, isSiteWeights } from "../hosts.ts";
-import { manifestUrl } from "../site-names.ts";
+import { fakeVoice, quietVoice } from "../fake-voice.ts";
+import { isSiteWeights } from "../hosts.ts";
+import { FIXTURES_SITE } from "../sites.ts";
 
 // The pages of the list of a library (#1642), on the site that `aula build` made of fixtures/ (an
 // AulaLibrary, see sites.ts): the page of a playlist at `<site>/<playlist>/`, and the way
 // up from a video. A page of the list hides the player and builds
 // no video. landing.spec.ts checks the landing page, and routes.spec.ts the page of a
-// root playlist. Only a page that plays a video downloads the voice. A fake narrator speaks silence
-// at once (fast-narrator.ts).
+// root playlist. Only a page that plays a video downloads the voice. A fake voice speaks silence
+// at once (fake-voice.ts).
 
 test.beforeEach(async ({ page }) => {
-  await fakeNarrator(page, fastNarrators, 50);
+  await fakeVoice(page, quietVoice, 50);
 });
 
-/** The text of the code file at `path`. The bundler names the file of an `import()` by a hash
- * only, so a test tells a file by what it holds: a chapter file calls `AulaChapter`, the file of a
- * thumbnail module calls `AulaThumbnail`. */
-async function codeText(page: Page, path: string): Promise<string> {
-  return await (await page.request.get(path)).text();
-}
-const isChapter = (text: string): boolean => /\bAulaChapter\d*\(/.test(text);
-const isThumbnail = (text: string): boolean => /\bAulaThumbnail\d*\(/.test(text);
+/** The names of the files of the saved scene `scene`. */
+const namesOf = ({ scene, pictures }: SavedScene): string[] => [scene, ...pictures].map(({ name }) => name);
 
-/** The modules of the tree in the code file at `path`, from its source map. */
-async function modulesIn(page: Page, path: string): Promise<string[]> {
-  const name = /^\/\/# sourceMappingURL=(.*)$/m.exec(await codeText(page, path))?.[1];
-  if (name == null) return [];
-  const map: unknown = await (await page.request.get(path.replace(/[^/]*$/, name))).json();
-  const sources: unknown = Reflect.get(Object(map), "sources");
-  if (!Array.isArray(sources)) return [];
-  return sources.flatMap((source) =>
-    typeof source === "string" && source.startsWith("tree:") ? [source.slice(5)] : [],
+/** The saved files of the site, from the data of its page. */
+function savedSite(): SavedSite {
+  const page = readFileSync(join(FIXTURES_SITE, "index.html"), "utf8");
+  const data: unknown = JSON.parse(
+    /<script id="aula-page" type="application\/json">(.*?)<\/script>/.exec(page)?.[1] ?? "",
   );
+  return Reflect.get(Object(Reflect.get(Object(data), "host")), "saved");
 }
 
-/** The paths of the code files that the page asked for among `requests`, and that its workers
- * imported. The build worker imports the code, and WebKit does not report the requests of a
- * worker to Playwright: the resource entries of each worker have them in every browser. */
-async function codeFiles(page: Page, requests: readonly string[]): Promise<string[]> {
-  const asked = [...requests];
-  for (const worker of page.workers()) {
-    const names = await worker.evaluate(() => self.performance.getEntriesByType("resource").map((entry) => entry.name));
-    asked.push(...names.map((name) => new URL(name).pathname));
-  }
-  return [...new Set(asked.filter((path) => /^\/[^/]+\/code\/.+\.js$/.test(path)))];
-}
-
-/** The path of the entry file of the code of the video `id` (`/<id>/code/<name>-<hash>.js`), from
- * the manifest of its bundle. */
-async function codeOf(page: Page, id: string): Promise<string> {
-  const get = (url: string): Promise<string> => codeText(page, url);
-  const manifest: unknown = JSON.parse(await get(await manifestUrl(new URL(`/${id}/`, page.url()).href, get)));
-  const entry: unknown = Reflect.get(Object(Reflect.get(Object(manifest), "code")), "entry");
-  if (typeof entry !== "string") throw new Error(`the bundle of ${id} names no entry`);
-  return `/${id}/${entry}`;
-}
-
-// The page imports the entry file of the code and calls the thunk of each thumbnail (ADR 16): the
-// bundler split the code at each `import()`, so the page loads the thumbnail files and the chunks
-// that they share, and no chapter file. The thumbnails of the first screen show together because
-// of how they are made, which the test checks in place of a clock: their modules are asked for
-// together, before the first thumbnail shows (up to the asks in flight of stills.ts), and each is
-// one bitmap of the render task, painted on one canvas, with no PNG.
-test("the landing page draws its thumbnails from the entry and the thumbnail files, together, with no chapter file", async ({
-  page,
-}) => {
-  /** The requests of the page and the first show of each thumbnail, in their order. */
-  const events: ({ request: string } | { shown: string })[] = [];
+/** The names of the saved files that `page` and its workers ask for from now. */
+function savedFilesOf(page: Page): Set<string> {
+  const asked = new Set<string>();
   page.context().on("request", (request) => {
-    events.push({ request: new URL(request.url()).pathname });
+    const name = /^\/aula-mix\/(.+)$/.exec(new URL(request.url()).pathname)?.[1];
+    if (name != null) asked.add(name);
   });
-  await page.exposeFunction("thumbnailShown", (video: string) => {
-    events.push({ shown: video });
-  });
+  return asked;
+}
+
+// The thumbnails of the first screen show together
+// because of how they are made, which the test checks in place of a clock: each is
+// one bitmap of the paint worker, painted on one canvas, with no PNG.
+test("the landing page draws each thumbnail one time, with no picture file", async ({ page }) => {
   // Each canvas that a thumbnail adds, by its video, the time of the frame that first shows it,
   // and the blob URLs of the page.
   await page.addInitScript(() => {
@@ -97,8 +65,6 @@ test("the landing page draws its thumbnails from the entry and the thumbnail fil
           if (video == null) continue;
           canvases[video] = (canvases[video] ?? 0) + 1;
           if (!(video in shown)) {
-            const call: unknown = Reflect.get(window, "thumbnailShown");
-            if (typeof call === "function") call(video);
             requestAnimationFrame((time) => {
               shown[video] ??= time;
             });
@@ -150,32 +116,12 @@ test("the landing page draws its thumbnails from the entry and the thumbnail fil
     .locator(".thumbnail canvas")
     .evaluateAll((all) => all.map((canvas) => (canvas instanceof HTMLCanvasElement ? canvas.width : 0)));
   expect(new Set(sizes)).toEqual(new Set([640]));
-  // The page imports the entry file and the thumbnail files, together, before the first thumbnail
-  // shows. No file of the code that it loads is a chapter file.
-  const requests = events.flatMap((event) => ("request" in event ? [event.request] : []));
-  const loaded = await codeFiles(page, requests);
-  for (const id of firstScreen) expect(loaded).toContain(await codeOf(page, id));
-  const texts = new Map(await Promise.all(loaded.map(async (path) => [path, await codeText(page, path)] as const)));
-  expect(loaded.filter((path) => isChapter(texts.get(path) ?? ""))).toEqual([]);
-  const firstShown = events.findIndex((event) => "shown" in event);
-  const before = events.slice(0, firstShown).flatMap((event) => ("request" in event ? [event.request] : []));
-  const thumbnails = new Set(before.filter((path) => isThumbnail(texts.get(path) ?? "")));
-  expect(thumbnails.size).toBeGreaterThanOrEqual(Math.min(8, firstScreen.length));
 });
 
-// A thumbnail needs no text: the build draws it from the entry file and the thumbnail module, with
-// no read pass, no narration script and no G2P. A read pass or a script runs the chapters (their
-// files) and reads the words of the language (the G2P, whose file the page reads
-// for the worker): the test counts both, on the landing page and on the page of a playlist, after
-// every thumbnail is drawn, and expects none. The fixtures are in English. MathJax loads only for the
-// thumbnail of the formula video, which is not on the page of the playlist.
-test("the landing page and the page of a playlist draw every thumbnail with no chapter file and no G2P", async ({
+test("the landing page and the page of a playlist draw every thumbnail from its saved scene, and ask for no other saved file", async ({
   page,
 }) => {
-  const requests: string[] = [];
-  page.context().on("request", (request) => {
-    requests.push(new URL(request.url()).pathname);
-  });
+  const asked = savedFilesOf(page);
   for (const [path, boxes] of [
     ["basics/", ".playlist-page .thumbnail"],
     ["", ".landing .thumbnail"],
@@ -192,67 +138,24 @@ test("the landing page and the page of a playlist draw every thumbnail with no c
         timeout: 30_000,
       });
     }
-    const loaded = await codeFiles(page, requests);
-    const chapters: string[] = [];
-    for (const file of loaded) if (isChapter(await codeText(page, file))) chapters.push(file);
-    expect(chapters, path).toEqual([]);
-    expect(requests.filter(isG2pFile), path).toEqual([]);
-    expect(
-      requests.some((one) => /tex-mathjax/i.test(one)),
-      path,
-    ).toBe(path === "");
   }
+  const { videos } = savedSite();
+  const scenes = new Set(Object.values(videos).flatMap(({ thumbnail }) => namesOf(thumbnail)));
+  expect(asked.size).toBeGreaterThan(1);
+  expect([...asked].filter((name) => !scenes.has(name))).toEqual([]);
 });
 
-// The script of a video is a file of its bundle, with the reading of each word: a page needs the G2P only to speak.
-// The words of this video have readings in words: `GB` is "Great Britain" in the lexicon of the theme, and "gigabytes"
-// in one `pronounce`.
-test("the article, the slides and the player of a video open with no G2P, and the voice gets the readings of its words", async ({
-  page,
-}) => {
-  const requests: string[] = [];
-  page.context().on("request", (request) => {
-    requests.push(new URL(request.url()).pathname);
-  });
-  // The words that the page of the player asks for. The slides ask for speech too, until the browser leaves them.
-  const said: string[] = [];
-  await page.exposeBinding("narrate", ({ frame }, words: string[]) => {
-    if (new URL(frame.url()).pathname === "/video-lexicon/") said.push(...words);
-    return { samples: 7200 * words.length, words: words.map((_, i) => 7200 * i) };
-  });
-  await page.addInitScript(controlledNarrator);
-  await page.goto("video-lexicon/article/");
-  await expect(page.locator("main")).toContainText("here the file is 4 GB.", { timeout: 30_000 });
-  await page.goto("video-lexicon/slides/");
-  const last = page.locator(".slide-dot").last();
-  await last.click();
-  await expect(page.locator(".slides")).toHaveAttribute("data-settled", (await last.getAttribute("data-slide")) ?? "", {
-    timeout: 30_000,
-  });
-  await page.goto("video-lexicon/");
-  await expect(page.locator("main")).toHaveAttribute("data-build", "done", { timeout: 60_000 });
-  await expect(page.getByRole("alert")).toBeHidden();
-  expect(said.filter((word) => word.includes("GB"))).toEqual(["[GB](/ɡɹˈeɪt bɹˈɪtən/)", "[GB](/ɡˈɪɡəbˌaɪts/)."]);
-  expect(requests.filter(isG2pFile)).toEqual([]);
-});
-
-// The player of one video calls the thunks of its chapters (ADR 16): the page loads the chapter
-// files of that video only. The source map of a chapter file names its module, in the folder of
-// its video.
-test("the player of one video loads the chapter files of that video only", async ({ page }) => {
-  const requests: string[] = [];
-  page.on("request", (request) => {
-    requests.push(new URL(request.url()).pathname);
-  });
+test("the player of one video loads the saved files of that video only", async ({ page }) => {
+  const asked = savedFilesOf(page);
   await page.goto("bank-funding-and-solvency/");
   await press(page.locator("main button.play"));
   await expect(page.locator("main")).toHaveAttribute("data-playback", "playing", { timeout: 60_000 });
-  const chapters: string[] = [];
-  for (const path of await codeFiles(page, requests)) {
-    if (isChapter(await codeText(page, path))) chapters.push(...(await modulesIn(page, path)));
-  }
-  expect(chapters.length).toBeGreaterThan(0);
-  expect(chapters.filter((module) => !module.startsWith("bank-funding-and-solvency/"))).toEqual([]);
+  const own = Object.values(savedSite().videos["bank-funding-and-solvency"]?.times ?? {});
+  const [name = ""] = own;
+  const times: VideoTimes = JSON.parse(readFileSync(join(FIXTURES_SITE, "aula-mix", name), "utf8"));
+  const files = new Set([...own, ...times.chapters.flatMap(({ scene }) => namesOf(scene))]);
+  expect(asked.size).toBeGreaterThan(1);
+  expect([...asked].filter((file) => !files.has(file))).toEqual([]);
 });
 
 test("the page of a playlist: a link up to the page of all videos, its thumbnails, its title and counts, Play, the numbered list of its videos, and a link to the next playlist", async ({
@@ -297,7 +200,7 @@ test("the way up from a video: its link opens the page of the playlist, whose li
 }) => {
   await page.goto("equity-formula/");
   const main = page.locator("main");
-  await expect(main).toHaveAttribute("data-build", "done", { timeout: 60_000 });
+  await expect(main).toHaveAttribute("data-working", "false", { timeout: 60_000 });
   await press(main.locator("button.play"));
   await expect(main).toHaveAttribute("data-playback", "playing", { timeout: 60_000 });
   const documents: string[] = [];
@@ -356,7 +259,7 @@ test("the page of a video downloads the voice one time", async ({ page }) => {
   const weights = weightRequests(page);
   await page.goto("equity-formula/");
   const main = page.locator("main");
-  await expect(main).toHaveAttribute("data-build", "done", { timeout: 60_000 });
+  await expect(main).toHaveAttribute("data-working", "false", { timeout: 60_000 });
   await press(main.locator("button.play"));
   await expect(main).toHaveAttribute("data-playback", "playing", { timeout: 60_000 });
   await expect.poll(() => weights.length).toBe(1);

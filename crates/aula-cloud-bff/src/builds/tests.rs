@@ -493,13 +493,15 @@ async fn a_push_gives_a_video_that_a_signed_in_person_watches() {
     let (_, headers, host) = install.get(&format!("{root}aula-host.json"), &cookie).await;
     assert_eq!(headers[header::CACHE_CONTROL], "no-store");
     let host: Value = serde_json::from_slice(&host).unwrap();
-    let mix = &host["prebuilt"]["videos"]["one"]["mix"];
-    let times = mix["times"][VOICE].as_str().unwrap();
-    let prebuilt = json!({
-        "videos": { "one": { "narrator": VOICE, "prebuiltVoices": [VOICE], "mix": mix } },
+    let video = &host["saved"]["videos"]["one"];
+    let times = video["times"][VOICE].as_str().unwrap();
+    let saved = json!({
+        "videos": {
+            "one": { "narrator": VOICE, "voices": [VOICE], "times": video["times"], "thumbnail": video["thumbnail"] },
+        },
         "mixFolder": "aula-mix/",
     });
-    assert_eq!(host["prebuilt"], prebuilt);
+    assert_eq!(host["saved"], saved);
     // The times name the scene and the final sound of each chapter, and the site has no speech of a sentence.
     let (_, _, times) = install.get(&format!("{root}aula-mix/{times}"), &cookie).await;
     let times: Value = serde_json::from_slice(&times).unwrap();
@@ -509,12 +511,14 @@ async fn a_push_gives_a_video_that_a_signed_in_person_watches() {
         let scene = chapter["scene"]["scene"]["name"].as_str().unwrap();
         let (status, _, scene) = install.get(&format!("{root}aula-mix/{scene}"), &cookie).await;
         assert_eq!((status, &scene[..2]), (StatusCode::OK, &b"\x1f\x8b"[..]));
-        let sound = chapter["sound"].as_str().unwrap();
+        assert_eq!(chapter["sound"]["kind"], "saved");
+        let sound = chapter["sound"]["file"].as_str().unwrap();
         let url = format!("{root}aula-mix/{sound}");
         let (status, _, sound) = install.get(&url, &cookie).await;
         assert_eq!(status, StatusCode::OK);
         // Opus packets of 480 samples and 240 bytes, after a pre-skip of 156 samples.
-        let samples = chapter["samples"].as_u64().unwrap() + chapter["tail"].as_u64().unwrap();
+        let samples =
+            chapter["samples"].as_u64().unwrap() + chapter["sound"]["tail"].as_u64().unwrap();
         assert_eq!(sound.len() as u64, (156 + samples).div_ceil(480) * 240);
         assert_eq!(install.get(&url, &[]).await.0, StatusCode::FORBIDDEN);
         // The player asks for a part.
@@ -685,7 +689,7 @@ async fn a_repository_that_names_no_voice_needs_no_speech_server() {
             .fetch_one(&install.server.store.database)
             .await
             .unwrap();
-    assert_eq!((&*narrator, &player["prebuiltVoices"]), (GEORGE, &json!([GEORGE])));
+    assert_eq!((&*narrator, &player["voices"]), (GEORGE, &json!([GEORGE])));
     let items = video["chapters"][0]["items"].as_array().unwrap();
     let says = |item: &Value| item["text"].as_str().unwrap().contains("a square. It is new.");
     assert!(video["id"] == "one" && items.iter().any(says), "{video}");
@@ -700,7 +704,7 @@ async fn a_repository_that_names_no_voice_needs_no_speech_server() {
         assert_eq!(hash, format!("{:x}", Sha256::digest(&bytes)), "{path}");
         assert!(path.strip_prefix("aula-mix/").is_none_or(|name| name == hash), "{path}");
     }
-    let times = player["mix"]["times"][GEORGE].as_str().unwrap();
+    let times = player["times"][GEORGE].as_str().unwrap();
     assert!(files.contains_key(&format!("aula-mix/{times}")));
     let times = install.server.store.bucket.text(&format!("files/{times}")).await.unwrap();
     let times: Value = serde_json::from_str(&times).unwrap();

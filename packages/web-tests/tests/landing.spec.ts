@@ -1,10 +1,8 @@
 import { openPlaylist, playlistItems, test } from "../test.ts";
 import { expect } from "@playwright/test";
-import { clickBrowser } from "../click-browser.ts";
+import { clickToHear } from "../click-browser.ts";
 import { FIXTURES } from "../fixtures.ts";
-import { idleNarrators } from "../idle-narrator.ts";
-import { fakeNarrator } from "../narrator-swap.ts";
-import { fastNarrators } from "../fast-narrator.ts";
+import { fakeVoice, idleVoice, quietVoice } from "../fake-voice.ts";
 import { manifestUrl } from "../site-names.ts";
 
 // The landing page of the site of the fixtures, and the media files in the page of a video. The
@@ -26,7 +24,7 @@ test(
   "the landing page of the library: its title, Play the first video, a row for each playlist with a card for each video; a card plays its video at its URL",
   { tag: "@chromium" },
   async ({ page }) => {
-    await fakeNarrator(page, fastNarrators, 50);
+    await fakeVoice(page, quietVoice, 50);
     await page.goto("/");
     await expect(page).toHaveTitle(SITE_TITLE);
     const landing = page.locator(".landing");
@@ -117,7 +115,7 @@ test(
   { tag: "@chromium" },
   async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
-    await fakeNarrator(page, idleNarrators, 0);
+    await fakeVoice(page, idleVoice, 0);
     await page.goto("/");
     const layouts = page
       .locator(".playlist-row")
@@ -137,7 +135,7 @@ test(
 test("a video plays the clips of its embed rows and the file of its kit, and the page fetches no .ts source", async ({
   page,
 }) => {
-  await fakeNarrator(page, clickBrowser, 0);
+  await clickToHear(page);
   const read: { path: string; status: number }[] = [];
   page.on("response", (response) => {
     read.push({ path: new URL(response.url()).pathname, status: response.status() });

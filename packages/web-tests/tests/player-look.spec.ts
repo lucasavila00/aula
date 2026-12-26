@@ -2,8 +2,7 @@ import type { Page } from "@playwright/test";
 
 import { chaptersTab, openPlaylist, playlistItems } from "../test.ts";
 import { expect, test } from "@playwright/test";
-import { fastNarrators } from "../fast-narrator.ts";
-import { fakeNarrator } from "../narrator-swap.ts";
+import { fakeVoice, quietVoice } from "../fake-voice.ts";
 import { press } from "../controls.ts";
 
 // The look of the player (#987), on a fixture video of the pages site, in Chromium:
@@ -17,7 +16,7 @@ import { press } from "../controls.ts";
 // - its cost while it plays, from the performance metrics of Chromium (the DevTools protocol): 2
 //   layouts a second or fewer while it plays, none while it is paused, and none when the settings
 //   menu opens or closes.
-// The narrator is a fake in place of the narrator workers (fast-narrator.ts), so CI downloads no
+// The voice is a fake (fake-voice.ts), so CI downloads no
 // model. The colors are the same in each browser, and only Chromium has the metrics.
 
 /** The long fixture video of `fixtures/pages/`, with chapters and captions. */
@@ -39,13 +38,13 @@ test.afterAll(async () => {
 
 /** Opens the video; it plays. */
 async function open(target: Page): Promise<void> {
-  await fakeNarrator(target, fastNarrators, 50);
+  await fakeVoice(target, quietVoice, 50);
   await target.goto("/a-long-music-video/");
   await openPlaylist(target);
   await playlistItems(target).filter({ hasText: VIDEO }).click();
   const main = target.locator("main");
   await expect(main).toHaveAttribute("data-playback", "playing", { timeout: 60_000 });
-  await expect(main).toHaveAttribute("data-build", "done", { timeout: 60_000 });
+  await expect(main).toHaveAttribute("data-working", "false", { timeout: 60_000 });
 }
 
 /** A pair of colors to check: what shows, on what, and the least contrast it needs. */
@@ -182,27 +181,10 @@ test("the colors of the player and of the page have the contrast of WCAG 2.2 AA"
     },
     { name: "link up", fg: [".up-link", "color"], bg: ".side", least: text },
     { name: "Info: voice", fg: [".dialogs .playing-voice", "color"], bg: ".dialogs .playing-voice", least: text },
-    // The splash (#1270): its text is the page tokens (`PAGE_TOKENS` of markup.ts), checked here
-    // in the light mode and, below, in the dark mode. It has faded out by now, but its computed
-    // colours are the ones it painted with; a row is put back to waiting, as it starts.
-    { name: "splash: error", fg: ["#splash .splash-error", "color"], bg: "#splash", least: text },
-    { name: "splash: status", fg: ["#splash .splash-status", "color"], bg: "#splash", least: text },
-    {
-      name: "splash: waiting label",
-      fg: ['#splash li[data-mode="waiting"] .splash-label', "color"],
-      bg: "#splash",
-      least: text,
-    },
-    {
-      name: "splash: waiting detail",
-      fg: ['#splash li[data-mode="waiting"] .splash-detail', "color"],
-      bg: "#splash",
-      least: text,
-    },
+    // The text of the loading screen when a script does not load. It does not show, but its computed colours are the ones
+    // that it paints with: the tokens of the page (`PAGE_TOKENS`), checked here in the light mode and, below, in the dark mode.
+    { name: "splash: error", fg: ["#splash .splash-error", "color"], bg: "#splash .splash-box", least: text },
   ];
-  await page.evaluate(() =>
-    document.querySelector('#splash li[data-stage="engine"]')?.setAttribute("data-mode", "waiting"),
-  );
   // The Info dialog, for the text in it.
   await press(page.getByRole("button", { name: "Settings" }));
   await page.locator("#settings-menu [data-item=info]").click();
@@ -216,20 +198,7 @@ test("the colors of the player and of the page have the contrast of WCAG 2.2 AA"
   await expect(page.locator("html")).toHaveAttribute("data-mode", "dark", { timeout: 10_000 });
   found.push(
     ...(await contrasts(page, [
-      { name: "splash (dark): error", fg: ["#splash .splash-error", "color"], bg: "#splash", least: text },
-      { name: "splash (dark): status", fg: ["#splash .splash-status", "color"], bg: "#splash", least: text },
-      {
-        name: "splash (dark): waiting label",
-        fg: ['#splash li[data-mode="waiting"] .splash-label', "color"],
-        bg: "#splash",
-        least: text,
-      },
-      {
-        name: "splash (dark): waiting detail",
-        fg: ['#splash li[data-mode="waiting"] .splash-detail', "color"],
-        bg: "#splash",
-        least: text,
-      },
+      { name: "splash (dark): error", fg: ["#splash .splash-error", "color"], bg: "#splash .splash-box", least: text },
     ])),
   );
   await page.emulateMedia({ colorScheme: "light" });

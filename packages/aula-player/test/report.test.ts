@@ -15,7 +15,7 @@ test("the report of a crash with a cause has the build, the page, the voice, the
       stack: ["at build (phonon_tts.js:10:4)", "at start (pool.js:2:1)"],
     },
     later: [
-      { message: "PoolFailure: the worker pool stopped\ncaused by: a worker crashed", place: null, stack: [] },
+      { message: "Error: the voice stopped\ncaused by: a worker crashed", place: null, stack: [] },
       { message: "the narrator stopped", place: null, stack: [] },
     ],
   });
@@ -40,7 +40,7 @@ test("the report of a crash with a cause has the build, the page, the voice, the
       "",
       "### Errors after the first one",
       "",
-      "- PoolFailure: the worker pool stopped / caused by: a worker crashed",
+      "- Error: the voice stopped / caused by: a worker crashed",
       "- the narrator stopped",
       "",
     ].join("\n"),

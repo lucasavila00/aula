@@ -17,14 +17,13 @@ use aula_site::bundle::{
     BundleGraph, BundleInput, BundlePart, ModuleImport, ModuleImports, OUTSIDE, RepositoryBundle,
     in_package,
 };
-use itertools::Either::Right;
 use rolldown::plugin::Plugin;
 use rolldown::{
     BundleFactory, BundleFactoryOptions, BundlerOptions, ChunkOptimizationOption,
     ExperimentalOptions, InputItem, OutputFormat, Platform, ResolveOptions, SourceMapType,
     TsConfig,
 };
-use rolldown_common::{BundlerTransformOptions, Output, SourceMapPathTransform};
+use rolldown_common::{Output, SourceMapPathTransform};
 use rolldown_fs::MemoryFileSystem;
 use rolldown_resolver::Resolver;
 
@@ -127,10 +126,6 @@ async fn build(
         }))),
         // The default is to look for a file.
         tsconfig: Some(TsConfig::Auto(false)),
-        transform: Some(BundlerTransformOptions {
-            target: Some(Right(input.browsers.clone())),
-            ..Default::default()
-        }),
         experimental: Some(ExperimentalOptions {
             // The default puts the code that two lazy parts share into the file of one of them, and the
             // other one then loads that part.

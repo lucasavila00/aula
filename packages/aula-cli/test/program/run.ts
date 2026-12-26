@@ -88,7 +88,7 @@ export async function newCache(folder: string): Promise<string> {
   const kept = assetCache(process.env, os.homedir());
   await fs.mkdir(folder);
   for (const name of await fs.readdir(kept))
-    if (name !== "aula-speech" && name !== "aula-times")
+    if (name !== "aula-speech" && name !== "aula-sentence-times")
       await fs.symlink(path.join(kept, name), path.join(folder, name));
   return folder;
 }
@@ -116,9 +116,9 @@ export async function aula(
   return { code, stdout: stdout.replaceAll(out, "<out>"), stderr: stderr.replaceAll(out, "<out>"), files };
 }
 
-/** The files of the player that only a dynamic page loads: the engine, the build and the voices. */
-export async function dynamicFiles(): Promise<string[]> {
+/** The files of the player that only a page whose browser speaks loads: the voice and its worker. */
+export async function liveFiles(): Promise<string[]> {
   const list = path.join(ROOT, "packages/aula-cli/web/site/.player.json");
-  const { dynamic }: { dynamic: string[] } = JSON.parse(await fs.readFile(list, "utf8"));
-  return dynamic;
+  const { live }: { live: string[] } = JSON.parse(await fs.readFile(list, "utf8"));
+  return live;
 }

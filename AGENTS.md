@@ -47,7 +47,7 @@ An error is one of two kinds:
 | Kind | What to do |
 | --- | --- |
 | A failure that goes up to the top | Throw it where it happens, with its fix (`fault(message, fix)` of `aula-engine`), or let the library error go. Nothing catches or wraps it on the way, except `inStep(name, run)`. |
-| A failure that a caller handles | Return an `Either` (of `aula-engine`), or `null` when it needs no message. The caller branches. `tryRun(task, arg)` on the worker pool gives a task's result as an `Either<Error, R>`. |
+| A failure that a caller handles | Return an `Either` (of `aula-engine`), or `null` when it needs no message. The caller branches. |
 
 - Each process has one top-level handler: the CLI entry, the player (`packages/aula-player/src/services.ts`) and the aula-cloud web app (`packages/aula-cloud-client/src/main.tsx`). The player and the web app show the same error screen and bug report (`packages/aula-ui/src/crash-screen.tsx`).
 - `parseJson(text)` (`packages/aula-engine/src/errors.ts`) is the one adapter of `JSON.parse` in `packages/*/src`.

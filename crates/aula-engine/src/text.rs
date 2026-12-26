@@ -8,7 +8,7 @@ use aula_script::storyboard;
 
 use crate::bindings::aula::engine::types::{ChapterText, Diagnostic, Note};
 use crate::bindings::exports::aula::engine::engine::{
-    CueKind, ItemClip, ItemKind, LexiconEntry, Narration, SavedCue, SayPart, ScriptCue, SpokenCue,
+    CueKind, ItemClip, ItemKind, LexiconEntry, Narration, SayPart, ScriptCue, SpokenCue,
     TimelineEntry, UnclearKind, UnclearWord,
 };
 use crate::convert::{chapter_text, diagnostic, narration_record};
@@ -352,43 +352,6 @@ pub(crate) fn narration_script(
                 .collect()
         })
         .collect())
-}
-
-/// The cues of the saved script `chapters` of a video with the pauses `pauses`. A saved cue has no place:
-/// only the commands of the author use it.
-pub(crate) fn saved_script(
-    chapters: Vec<Vec<SavedCue>>,
-    pauses: narration::Pauses,
-) -> Vec<Vec<ScriptCue>> {
-    let mut plain = Vec::new();
-    let mut lines: Vec<Vec<narration::Line>> = chapters
-        .into_iter()
-        .map(|chapter| {
-            let cue = |SavedCue { kind, text, words, plain: said, sentences }| {
-                plain.push(said);
-                line(ScriptCue {
-                    text,
-                    words,
-                    kind,
-                    place: None,
-                    pause: 0.0,
-                    plain: Vec::new(),
-                    sentences,
-                    sentence_pause: 0.0,
-                })
-            };
-            chapter.into_iter().map(cue).collect()
-        })
-        .collect();
-    narration::pace(&mut lines, pauses);
-    let mut plain = plain.into_iter();
-    lines
-        .into_iter()
-        .map(|chapter| {
-            let cue = |line| script_cue(line, plain.next().unwrap_or_default());
-            chapter.into_iter().map(cue).collect()
-        })
-        .collect()
 }
 
 /// The narration of a chapter from its script cues and the speech of each cue.

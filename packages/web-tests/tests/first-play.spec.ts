@@ -3,14 +3,11 @@ import type { Page, Route } from "@playwright/test";
 import { chaptersTab, openPlaylist, playlistItems } from "../test.ts";
 import { expect, test } from "@playwright/test";
 import { FIXTURES } from "../fixtures.ts";
-import { idleNarrators } from "../idle-narrator.ts";
-import { fakeNarrator } from "../narrator-swap.ts";
-import { playerChunk } from "../site-names.ts";
+import { fakeVoice, idleVoice } from "../fake-voice.ts";
 import { twiceSpeed } from "../controls.ts";
 import { SITE_WEIGHTS } from "../hosts.ts";
 
-// The first play of a video, on the site of the fixtures: the page builds the video from scratch and
-// narrates with the real aula-voice worker, with its weight file from the site.
+// The first play of a video, on the site of the fixtures: the page speaks with the real voice worker, with its weight file from the site.
 /** The path of the weight file on the site. */
 const SERVER_WEIGHTS_PATH = `/${SITE_WEIGHTS}`;
 
@@ -25,8 +22,7 @@ const requestedPaths: string[] = [];
 
 /** The paths of the requests of the weight file of `page`. */
 const weightRequests: string[] = [];
-/** Holds the weight file of `page` until the seek test releases it: so the narrator is not ready,
- * and the seek comes before the narration. */
+/** Holds the weight file of `page` until the seek test releases it: so the seek comes before the speech. */
 const weightsHeld = Promise.withResolvers<void>();
 
 test.beforeAll(async ({ browser }) => {
@@ -54,25 +50,20 @@ const playing = () => expect(page.locator("main")).toHaveAttribute("data-playbac
 const shownIndex = () => page.locator(".stage > canvas:not([hidden])").getAttribute("data-index").then(Number);
 const chapters = () => page.getByRole("navigation", { name: "Chapters" }).getByRole("button");
 
-test("one click plays; a seek into an unbuilt chapter builds and plays it", async () => {
-  await test.step("the page narrates with the aula-voice worker, and gets its weight file from the site", async () => {
-    // The build waits for the narrator, which waits for its download (33.5 MB). The weight file is
-    // held: the splash covers the page, and says so, until it comes.
-    await expect.poll(() => weightRequests, { timeout: 60_000 }).toEqual([SERVER_WEIGHTS_PATH]);
-    await expect(page.locator("#splash .splash-status")).toHaveText("Loading the voice…");
-    await expect(page.locator("#splash")).not.toHaveAttribute("data-state", "done");
-  });
-  weightsHeld.resolve();
-  await expect(page.locator("#splash")).toBeHidden({ timeout: 3 * 60_000 });
-  // The first picture shows; the rest of the video is not narrated yet, and the seek comes first.
+test("one click plays; a seek into a chapter with no speech speaks and plays it", async () => {
+  // The weight file is held: the first picture shows with no voice, and a click waits for the sound.
+  await expect.poll(() => weightRequests, { timeout: 60_000 }).toEqual([SERVER_WEIGHTS_PATH]);
+  await expect(page.locator("#splash")).toBeHidden({ timeout: 60_000 });
   await openPlaylist(page);
   await playlistItems(page).filter({ hasText: title }).first().click();
-  // The chapters show at once, with estimated times; seek into the last one.
+  await expect(page.locator("main .player .busy")).toHaveText("Preparing the sound of the title card…");
+  // Seek into the last chapter, then the voice comes.
   await chaptersTab(page);
   await expect(chapters()).not.toHaveCount(0);
   const target = (await chapters().count()) - 1;
   expect(target).toBeGreaterThan(0);
   await chapters().nth(target).click();
+  weightsHeld.resolve();
   await playing();
   await expect.poll(shownIndex).toBe(target);
   await expect(page.getByRole("button", { name: "Mute" })).toHaveAttribute("aria-pressed", "false");
@@ -90,11 +81,11 @@ test("seeking back to 0 waits for the title, then plays it", async () => {
 
 test("a clean finish: the video plays to the end, with no build internals shown", async () => {
   await twiceSpeed(page);
-  await expect(page.locator("main")).toHaveAttribute("data-build", "done", { timeout: 3 * 60_000 });
+  await expect(page.locator("main")).toHaveAttribute("data-working", "false", { timeout: 3 * 60_000 });
   await expect(page.locator("main")).toHaveAttribute("data-playback", "ended", { timeout: 3 * 60_000 });
   await expect(page.getByRole("alert")).toBeHidden();
   // The player, the title of the video, the chapters and the build tag. ("Video 3 of 5" under the
-  // title is the place of the video in the list, not the build.)
+  // title is the place of the video in the list.)
   for (const part of await page
     .locator("main .player, main .video-title, main .error, main .chapters, main .build-tag")
     .all())
@@ -112,38 +103,24 @@ const crashScreen = async (other: Page, message: string) => {
   return screen;
 };
 
-test("an error thrown in a build step stops the app with the error screen and its place", async ({ browser }) => {
-  // A page of its own, where the build worker cannot ask the narrator for a cue: it posts each
-  // request on a port. Its narrator worker is a fake that does nothing.
+test("an error thrown in the paint worker stops the app with the error screen and its place", async ({ browser }) => {
+  // A page of its own, where the paint worker cannot answer the page: it posts the state of the video on a port.
   await using other = await browser.newPage();
-  await fakeNarrator(other, idleNarrators, 0);
-  // The first two workers of the pool lose `postMessage` on their ports: the build's worker is one
-  // of them (the render task uses no port).
-  const changed: Promise<unknown>[] = [];
-  other.on("worker", (worker) => {
-    // The first two: the build and the render. A later worker (a cue) may start while the page
-    // closes.
-    if (changed.length === 2 || !worker.url().endsWith(`/${playerChunk("pool-worker")}`)) return;
-    changed.push(
-      worker.evaluate(() => {
-        Object.defineProperty(MessagePort.prototype, "postMessage", { value: undefined });
-      }),
-    );
-  });
-  // The engine (the .wasm file) waits until the test changes the build worker: the build asks for
-  // no cue before it.
-  const engine = Promise.withResolvers<void>();
+  await fakeVoice(other, idleVoice, 0);
+  const changed = other.waitForEvent("worker").then((worker) =>
+    worker.evaluate(() => {
+      Object.defineProperty(MessagePort.prototype, "postMessage", { value: undefined });
+    }),
+  );
+  // The .wasm file waits until the test changes the worker: it posts no state before it.
+  const sampler = Promise.withResolvers<void>();
   await other.route("**/*.wasm", async (route) => {
-    await engine.promise;
+    await sampler.promise;
     await route.continue();
   });
   await other.goto("/two-columns/");
-  // With no `postMessage` on the ports, the build worker's code throws. The page builds the first
-  // video of its URL when it opens: its first cue throws, with no click.
-  // The build and the render start when the page opens.
-  await expect.poll(() => changed.length, { timeout: 60_000 }).toBe(2);
-  await Promise.all(changed);
-  engine.resolve();
+  await changed;
+  sampler.resolve();
   const screen = await crashScreen(other, "postMessage is not a function");
   await expect(screen.locator(".place")).toHaveText(/^at \S+:\d+:\d+$/);
   await expect(screen.locator(".stack")).toContainText(/assets\/\S+\.js:\d+:\d+/);
