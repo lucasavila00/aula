@@ -26,7 +26,8 @@ type Result<T> = { readonly ok: true; readonly value: T } | { readonly ok: false
 
 const usedAfterClose = (): Error => new Error("Lazy value used after its scope closed");
 
-async function closeValue(value: unknown): Promise<void> {
+/** Closes `value` with its `[Symbol.asyncDispose]`, or its `[Symbol.dispose]`. A value with none stays as it is. */
+export async function closeValue(value: unknown): Promise<void> {
   if ((typeof value !== "object" && typeof value !== "function") || value == null) return;
   const closable: Partial<AsyncDisposable & Disposable> = value;
   const asyncDispose = closable[Symbol.asyncDispose];

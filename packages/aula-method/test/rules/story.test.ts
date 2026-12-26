@@ -24,7 +24,7 @@ import { stackFrames } from "aula-engine";
 
 import { rules } from "../../src/rules/index.ts";
 import { embedNoSentence } from "../../src/rules/story.ts";
-import { lazy, resolvedVideo } from "../test-inputs.ts";
+import { lazy, resolvedVideo } from "@beff/aula/test";
 import { pageEngine } from "aula-engine/test";
 
 /** The root bag of the tests. */

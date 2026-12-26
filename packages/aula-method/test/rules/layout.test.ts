@@ -8,7 +8,7 @@ import { method } from "../../src/index.ts";
 import { rules } from "../../src/rules/index.ts";
 import fixtureChapter from "../fixture/chapter.ts";
 import fixtureTheme from "../fixture/theme.ts";
-import { lazy, resolvedVideo } from "../test-inputs.ts";
+import { lazy, resolvedVideo } from "@beff/aula/test";
 import { pageEngine } from "aula-engine/test";
 
 const theme: m.ThemePart = {

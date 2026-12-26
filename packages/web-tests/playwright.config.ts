@@ -71,10 +71,7 @@ const SERVERS: Readonly<Record<string, { port: number | string; path?: string | 
 };
 
 /** The groups that the run selects: only the servers that their projects read start. */
-const SELECTED = selectedGroups([
-  ...process.argv.slice(2),
-  ...(process.env.SELECT?.split(/\s+/).filter(Boolean) ?? []),
-]);
+const SELECTED = selectedGroups(process.argv.slice(2));
 const usesServerOf = (...groups: readonly string[]): boolean =>
   SELECTED == null || groups.some((group) => SELECTED.has(group));
 

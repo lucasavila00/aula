@@ -1,6 +1,5 @@
-// `node packages/dev-scripts/types-pack-check.ts`: packs @beff/aula and @beff/aula-method (or
-// reuses AULA_TGZ / METHOD_TGZ) and checks their types as a user gets them (#1070). pack-check.sh
-// runs it in CI and before a publish.
+// Checks the types of the tarballs of @beff/aula and @beff/aula-method (AULA_TGZ and METHOD_TGZ) as a user gets them
+// (#1070). pack-check.sh makes them and runs it, in CI and before a publish.
 // - The names that `dist/index.d.ts` exports are the names that `src/index.ts` exports, values
 //   and types.
 // - `dist/index.d.ts` documents as many of its names (the names of the index and of `m`) as
@@ -56,20 +55,13 @@ import {
 
 const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 const AULA = join(ROOT, "packages/aula");
-const METHOD = join(ROOT, "packages/aula-method");
 using tempFolder = mkdtempDisposableSync(join(tmpdir(), "aula-types-"));
 const temp = tempFolder.path;
 
-const tgz = process.env.AULA_TGZ ?? join(temp, "aula.tgz");
-if (process.env.AULA_TGZ == null) {
-  execFileSync("pnpm", ["--filter", "@beff/aula", "build"], { cwd: ROOT, stdio: "inherit" });
-  execFileSync("pnpm", ["pack", "--out", tgz], { cwd: AULA, stdio: ["ignore", "ignore", "inherit"] });
-}
-const methodTgz = process.env.METHOD_TGZ ?? join(temp, "aula-method.tgz");
-if (process.env.METHOD_TGZ == null) {
-  execFileSync("pnpm", ["--filter", "@beff/aula-method", "build"], { cwd: ROOT, stdio: "inherit" });
-  execFileSync("pnpm", ["pack", "--out", methodTgz], { cwd: METHOD, stdio: ["ignore", "ignore", "inherit"] });
-}
+const tgz = process.env.AULA_TGZ;
+const methodTgz = process.env.METHOD_TGZ;
+if (tgz == null || methodTgz == null)
+  throw new Error("set AULA_TGZ and METHOD_TGZ to their tarballs: pack-check.sh does it");
 
 // A user project: the packed @beff/aula and @beff/aula-method in node_modules, and the example kits.
 const app = join(temp, "app");
