@@ -718,13 +718,14 @@ async fn a_repository_that_names_no_voice_needs_no_speech_server() {
     // The times are those of the drawn chapters. The times of the check are predicted: each sentence of the audio is
     // at most about 0.17 s longer or shorter, and this video has few sentences.
     let seconds = |of: &Value| of.as_f64().unwrap();
-    let predicted = seconds(&video["titleSeconds"]) + seconds(&video["chapters"][0]["seconds"]);
     let starts = &starts[GEORGE];
     let length = |chapter: &Value| seconds(&chapter["samples"]) / 24_000.0;
     let real: f64 = times["chapters"].as_array().unwrap().iter().map(length).sum();
     assert!((seconds(&starts["end"]) - real).abs() < 1e-9, "{starts}, not {real}");
     let [chapter, said, end] =
         [&starts["chapters"][0], &starts["paragraphs"][0][0], &starts["end"]].map(seconds);
+    // The first chapter starts when the title card ends.
+    let predicted = chapter + seconds(&video["chapters"][0]["seconds"]);
     assert!(0.0 < chapter && chapter < said && said < end, "{starts}");
     assert!((end - predicted).abs() < 0.5, "{starts}, not {predicted}");
 }

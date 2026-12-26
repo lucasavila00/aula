@@ -331,7 +331,7 @@ impl Install {
         .bind(i64::try_from(count).unwrap())
         .bind(starts["nova"]["end"].as_f64())
         .bind(PICTURE)
-        .bind(json!({ "id": "bonds", "title": "Bonds", "head": "h", "titleSeconds": 2.5, "chapters": chapters }))
+        .bind(json!({ "id": "bonds", "title": "Bonds", "head": "h", "chapters": chapters }))
         .bind(&starts)
         .execute(&self.server.store.database)
         .await
@@ -527,7 +527,7 @@ async fn a_project_with_a_version_and_a_draft() {
     assert_eq!(props["bar"]["user"], ANA);
     assert_eq!(props["bar"]["up"], json!(null));
     let video = json!({
-        "video": "bonds", "title": "Bonds", "description": null, "chapters": 1,
+        "video": "bonds", "title": "Bonds", "description": null, "chapters": 1, "seconds": 7,
         "link": format!("http://app.test{video_link}"),
         "still": format!("/stills/finance/{PICTURE}"), "lostComments": 0,
     });

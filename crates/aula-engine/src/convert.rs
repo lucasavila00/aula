@@ -201,6 +201,7 @@ pub(crate) fn wit_text(x: &t::ChapterText) -> ChapterText {
                     .iter()
                     .map(|(key, values)| Note { key: key.clone(), values: values.clone() })
                     .collect(),
+                pause: p.pause,
                 says: p
                     .says
                     .iter()
@@ -254,6 +255,7 @@ pub(crate) fn chapter_text(x: ChapterText) -> t::ChapterText {
             .map(|p| t::ParagraphText {
                 place: p.place.as_ref().map(place),
                 notes: p.notes.into_iter().map(|n| (n.key, n.values)).collect(),
+                pause: p.pause,
                 says: p
                     .says
                     .into_iter()

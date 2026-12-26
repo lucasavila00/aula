@@ -183,7 +183,7 @@ Each path starts at the folder of `aula.json`. A module of a package, or out of 
 
 ### Check the sources
 
-A chapter of the method writes ``paragraph`mechanism`({ sources })`` in place of `paragraph()`. A source with no space and no `://`, and with a `/` or a `.`, is a path from the repository. `aula check` warns when the path is not a file (`method-missing-source`). The web app does not check paths.
+A chapter of the method writes ``paragraph`mechanism`({ sources })`` in place of `paragraph()`. It can also give [`paragraphPauseSeconds`](./narration.md#pauses). A source with no space and no `://`, and with a `/` or a `.`, is a path from the repository. `aula check` warns when the path is not a file (`method-missing-source`). The web app does not check paths.
 
 ## Themes
 

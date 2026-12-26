@@ -37,7 +37,7 @@ export default AulaChapter({
 
 | Item | Rule |
 | --- | --- |
-| `paragraph(notes?, { lead }?)` | One narration cue, one visual idea, one `show` or more. |
+| `paragraph(notes?, { lead, paragraphPauseSeconds }?)` | One narration cue, one visual idea, one `show` or more. |
 | ``say`text` `` | The next words. The only `${…}` is `pronounce(...)` ([Narration](./narration.md#a-reading-that-depends-on-the-context)). |
 | ``` show`note``25%`((s) => { … }) ``` | A move under the `say` above it. A `say` has a maximum of one `show`. |
 | ``` show`note``25%` ``` | An open move: no animation yet. It runs as a hold. |

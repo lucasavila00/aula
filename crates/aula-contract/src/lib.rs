@@ -762,8 +762,6 @@ pub struct SnapshotVideo {
     pub title: String,
     /// The hash of what is not in a chapter: its title card, its thumbnail and its settings.
     pub head: String,
-    /// The length of its title card in seconds.
-    pub title_seconds: f64,
     /// Each chapter.
     pub chapters: Vec<SnapshotChapter>,
 }
