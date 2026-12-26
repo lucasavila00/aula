@@ -1,7 +1,7 @@
 // The work on the chapters of a command in other isolates, at the same time (ADR 02). The first isolate of the run loads
 // the repository, and has what counts over chapters: their order, the findings of a video, the output and the requests.
 // `chapterIsolates` gives each step (`ChapterWork`) to an isolate that waits, and `serveChapters` does it there: that
-// isolate loads the same videos from the files of the bundle, which are on the disk.
+// isolate loads the same videos: the isolates of a run share the text of the modules.
 
 import { resolveChapters, type ResolvedVideo } from "@beff/aula";
 import type { Capabilities } from "@beff/diy";

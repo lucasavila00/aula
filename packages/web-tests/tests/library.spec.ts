@@ -2,10 +2,11 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { expect, type Page, test } from "@playwright/test";
-import type { SavedScene, SavedSite, VideoTimes } from "aula-engine/contract";
+import type { SavedScene, VideoTimes } from "aula-engine/contract";
 import { press } from "../controls.ts";
 import { fakeVoice, quietVoice } from "../fake-voice.ts";
 import { isSiteWeights } from "../hosts.ts";
+import { savedIn } from "../site-names.ts";
 import { FIXTURES_SITE } from "../sites.ts";
 
 // The pages of the list of a library (#1642), on the site that `aula build` made of fixtures/ (an
@@ -21,15 +22,6 @@ test.beforeEach(async ({ page }) => {
 
 /** The names of the files of the saved scene `scene`. */
 const namesOf = ({ scene, pictures }: SavedScene): string[] => [scene, ...pictures].map(({ name }) => name);
-
-/** The saved files of the site, from the data of its page. */
-function savedSite(): SavedSite {
-  const page = readFileSync(join(FIXTURES_SITE, "index.html"), "utf8");
-  const data: unknown = JSON.parse(
-    /<script id="aula-page" type="application\/json">(.*?)<\/script>/.exec(page)?.[1] ?? "",
-  );
-  return Reflect.get(Object(Reflect.get(Object(data), "host")), "saved");
-}
 
 /** The names of the saved files that `page` and its workers ask for from now. */
 function savedFilesOf(page: Page): Set<string> {
@@ -159,7 +151,7 @@ test("the landing page and the page of a playlist draw every thumbnail from its 
       });
     }
   }
-  const { videos } = savedSite();
+  const { videos } = savedIn(FIXTURES_SITE);
   const scenes = new Set(Object.values(videos).flatMap(({ thumbnail }) => namesOf(thumbnail)));
   expect(asked.size).toBeGreaterThan(1);
   expect([...asked].filter((name) => !scenes.has(name))).toEqual([]);
@@ -170,10 +162,16 @@ test("the player of one video loads the saved files of that video only", async (
   await page.goto("bank-funding-and-solvency/");
   await press(page.locator("main button.play"));
   await expect(page.locator("main")).toHaveAttribute("data-playback", "playing", { timeout: 60_000 });
-  const own = Object.values(savedSite().videos["bank-funding-and-solvency"]?.times ?? {});
+  const video = savedIn(FIXTURES_SITE).videos["bank-funding-and-solvency"];
+  if (video == null) throw new Error("the site has no video bank-funding-and-solvency");
+  const own = Object.values(video.times);
   const [name = ""] = own;
   const times: VideoTimes = JSON.parse(readFileSync(join(FIXTURES_SITE, "aula-mix", name), "utf8"));
-  const files = new Set([...own, ...times.chapters.flatMap(({ scene }) => namesOf(scene))]);
+  const files = new Set([
+    ...own,
+    ...namesOf(video.thumbnail),
+    ...times.chapters.flatMap(({ scene }) => namesOf(scene)),
+  ]);
   expect(asked.size).toBeGreaterThan(1);
   expect([...asked].filter((file) => !files.has(file))).toEqual([]);
 });

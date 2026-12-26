@@ -2,8 +2,8 @@
 // as a lazy part (ADR 16): `AulaVideo({ thumbnail: () => import("./thumbnail.ts") })`, a module
 // whose default export is `AulaThumbnail((theme) => m.Mobject)`. aula puts the one mobject on the
 // background of the theme in the 16:9 frame of a chapter and draws one frame. The function gets
-// no scene: a thumbnail has no move, no narration and no heading. The page imports the entry of
-// the bundle, calls the thunk, draws it with the theme of the video, and the browser paints the frame on
+// no scene: a thumbnail has no move, no narration and no heading. A command calls the thunk and
+// draws it with the theme of the video, and the browser paints the frame on
 // demand (the stills of the article, aula-player); `aula preview` writes it.
 import { AulaError, ownModule } from "aula-engine";
 
@@ -15,7 +15,7 @@ import type { Theme } from "./theme.ts";
 // A frame of this module is never the line of a use: an error is at the `AulaThumbnail` call.
 ownModule(new Error("thumbnail.ts"));
 
-/** A lazy part: write `() => import("./file.ts")`. The bundler splits the code there (ADR 16). */
+/** A lazy part: write `() => import("./file.ts")`. aula loads the file when it needs the part (ADR 16). */
 export type Lazy<T> = () => Promise<{ readonly default: T }>;
 
 /** The thumbnail of a video: the default export of the module that `AulaVideo({ thumbnail })`

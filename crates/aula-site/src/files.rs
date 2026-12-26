@@ -129,24 +129,6 @@ pub struct SiteSource {
     pub playlists: Vec<SiteSourcePlaylist>,
 }
 
-/// A file of the code of the repository's bundle.
-#[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize, TS)]
-pub struct CodeOutput {
-    /// Its path in the bundle.
-    pub path: String,
-    /// The module of the repository whose `import()` it is the entry of; none for the entry file and
-    /// for a chunk of shared code.
-    pub module: Option<String>,
-    /// The files of the bundle that it imports with an `import` statement.
-    pub imports: Vec<String>,
-    /// The modules of the repository in it: an imported file of a scene is one.
-    pub inputs: Vec<String>,
-    /// Its text, as the bundler wrote it.
-    pub code: String,
-    /// Its source map.
-    pub map: String,
-}
-
 /// The program that serves a site. The player reads it in the data of its page, and does for each
 /// host what the host needs (ADR 43).
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize, TS)]
@@ -868,22 +850,6 @@ fn video_media(
     Ok(media)
 }
 
-/// The scheme of the name by which the code of a bundle imports a package that the program
-/// provides: `aula-provide:@beff/aula`.
-pub const PROVIDE: &str = "aula-provide:";
-
-/// `code`, a file of the code of a bundle, with each package that the program provides linked to
-/// its module: `provided` gives the name of each package and the URL of its module. A package that
-/// `provided` does not name stays as it is. Neither string has a line break, so the lines of the
-/// source map stay where they are.
-pub fn link_bundle(code: &str, provided: &[(String, String)]) -> String {
-    let mut out = code.to_owned();
-    for (package, target) in provided {
-        out = out.replace(&json(&format!("{PROVIDE}{package}")), &json(target));
-    }
-    out
-}
-
 /// The sections of `llms.txt`: the videos, each linking its article page, under the title of each
 /// playlist in a library, else in one list.
 fn llms_sections(source: &SiteSource, projects: &[SiteSourceVideo]) -> Vec<markdown::LlmsSection> {
@@ -1269,17 +1235,6 @@ mod tests {
         ] {
             assert!(text(&site.files, list).contains(&media), "{media}");
         }
-    }
-
-    #[test]
-    fn a_linked_file_imports_the_packages_of_the_player_and_keeps_its_lines() {
-        // A text of the video that names the package stays as it is.
-        let code = "import { m } from \"aula-provide:@beff/aula\";\nimport x from \"aula-provide:@beff/aula-method\";\nvar a = 'from \"@beff/aula\"';\n";
-        let player = [("@beff/aula".to_owned(), "../assets/1/aula.js".to_owned())];
-        assert_eq!(
-            link_bundle(code, &player),
-            "import { m } from \"../assets/1/aula.js\";\nimport x from \"aula-provide:@beff/aula-method\";\nvar a = 'from \"@beff/aula\"';\n"
-        );
     }
 
     #[test]

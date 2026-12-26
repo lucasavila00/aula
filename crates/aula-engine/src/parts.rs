@@ -1,7 +1,7 @@
 //! The lazy parts of a video (ADR 16): each chapter and the thumbnail is `() => import()`, and
-//! the bundler splits the code at each. The page imports the entry of the bundle to list the
+//! a command loads each one only when it needs it. It loads the entry to list the
 //! videos and draw the thumbnails, so no chapter module may load with the entry or with the file
-//! of another lazy part (a thumbnail). The host reads the graph from the bundler's metafile.
+//! of another lazy part (a thumbnail). The host gives the graph of the modules that it loaded.
 
 use std::collections::{HashMap, HashSet};
 
@@ -9,13 +9,13 @@ use aula_diagnostic as d;
 
 use crate::bindings::aula::engine::types::{Diagnostic, Location};
 use crate::bindings::exports::aula::engine::engine::{
-    BundleGraph, BundleVideo, RepositoryFacts, RepositoryFile, RepositoryImport, RepositoryInfo,
-    RepositoryModule, RepositoryVideo,
+    LoadedVideo, ModuleGraph, ModuleImport, RepositoryFacts, RepositoryFile, RepositoryImport,
+    RepositoryInfo, RepositoryModule, RepositoryVideo,
 };
 use aula_site::paths::{relative, resolve};
 
 /// The error `chapter-static-import` of each of `videos` (see `static-chapters` in the WIT).
-pub(crate) fn static_chapters(graph: &BundleGraph, videos: &[BundleVideo]) -> Vec<Vec<Diagnostic>> {
+pub(crate) fn static_chapters(graph: &ModuleGraph, videos: &[LoadedVideo]) -> Vec<Vec<Diagnostic>> {
     let chapters: HashSet<&str> =
         videos.iter().flat_map(|v| v.chapters.iter().map(|c| c.file.as_str())).collect();
     let loaded: HashSet<&str> = graph
@@ -37,12 +37,35 @@ pub(crate) fn static_chapters(graph: &BundleGraph, videos: &[BundleVideo]) -> Ve
         .collect()
 }
 
+/// The modules that the entry, the theme and the checked videos of `videos` load: not those that only another video loads.
+fn modules_of_checked<'a>(
+    graph: &'a ModuleGraph,
+    videos: &'a [LoadedVideo],
+    info: &'a RepositoryInfo,
+) -> HashSet<&'a str> {
+    let statements: HashMap<&str, &Vec<ModuleImport>> =
+        graph.imports.iter().map(|m| (m.module.as_str(), &m.imports)).collect();
+    let other: HashSet<&str> =
+        videos.iter().filter(|video| !video.checked).map(|video| video.file.as_str()).collect();
+    // A command loads the lazy parts of the checked videos only.
+    let lazy = graph.parts.iter().filter_map(|part| part.module.as_deref());
+    let mut waiting: Vec<&str> = lazy.chain([info.entry.as_str(), info.theme.as_str()]).collect();
+    let mut found = HashSet::new();
+    while let Some(module) = waiting.pop() {
+        if !other.contains(module) && found.insert(module) {
+            let imports = statements.get(module).into_iter().copied().flatten();
+            waiting.extend(imports.map(|one| one.module.as_str()));
+        }
+    }
+    found
+}
+
 /// The facts of the repository `info` for the rules of the theme (see `repository-facts` in the WIT).
 pub(crate) fn repository_facts(
-    graph: &BundleGraph,
-    videos: &[BundleVideo],
+    graph: &ModuleGraph,
+    videos: &[LoadedVideo],
     info: &RepositoryInfo,
-    files: Vec<String>,
+    files: Option<Vec<String>>,
 ) -> RepositoryFacts {
     let folder = resolve(&info.tree_root, &info.root);
     // A path from the folder of `aula.json`: what a rule reads.
@@ -52,7 +75,9 @@ pub(crate) fn repository_facts(
     let named =
         |place: &Location| Location { file: name(&place.file), line: place.line, col: place.col };
     let start = |file: String| Location { file, line: 1, col: 1 };
-    let own = || graph.imports.iter().filter(|m| !m.package_module);
+    let checked = files.is_none().then(|| modules_of_checked(graph, videos, info));
+    let is_checked = |module: &str| checked.as_ref().is_none_or(|all| all.contains(module));
+    let own = || graph.imports.iter().filter(|m| !m.package_module && is_checked(&m.module));
     let modules: HashSet<&str> = own().map(|m| m.module.as_str()).collect();
     let mut imports = Vec::new();
     let mut first: HashMap<&str, &Location> = HashMap::new();
@@ -88,6 +113,7 @@ pub(crate) fn repository_facts(
         entry: path(&info.entry),
         theme: path(&info.theme),
         files: files
+            .unwrap_or_else(|| modules.iter().map(|module| module.path.clone()).collect())
             .into_iter()
             .map(|path| RepositoryFile {
                 place: start(relative(&info.cwd, &resolve(&folder, &path))),
@@ -114,7 +140,7 @@ pub(crate) fn repository_facts(
 
 /// The error `chapter-static-import` of the chapter at `place`: a module that loads with the
 /// entry imports it with an `import` statement.
-fn static_chapter(graph: &BundleGraph, video: &BundleVideo, place: &Location) -> Diagnostic {
+fn static_chapter(graph: &ModuleGraph, video: &LoadedVideo, place: &Location) -> Diagnostic {
     let importers: Vec<&str> = graph
         .imports
         .iter()
@@ -154,7 +180,7 @@ fn relative_to(from: &str, file: &str) -> String {
     format!("{start}{}", parts[same..].join("/"))
 }
 
-/// The findings of the lazy parts of one video (`part-findings`): `parts` from its bundle at
+/// The findings of the lazy parts of one video (`part-findings`): `parts` from its modules at
 /// `tree_root`, `module` and `scene` of its thumbnail at `host_repository`, all named from
 /// `folder`.
 /// The thumbnail findings come first: the module's when it has any, else the scene's; then

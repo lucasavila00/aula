@@ -65,7 +65,7 @@ import {
   type VideoTimeline,
   videoTimeline,
 } from "aula-video";
-import { type BundleCapability, thumbnailModule, thumbnailScene } from "aula-project";
+import { thumbnailModule, thumbnailScene } from "aula-project";
 import { diskPath, type SiteCapability, type FsCapability } from "aula-project/program";
 import type {
   DrawCapability,
@@ -335,7 +335,6 @@ export async function checkRepository(
     | FsCapability
     | RunStorageCapability
     | LogCapability
-    | BundleCapability
     | EnvCapability
     | IsolatesCapability
     | RepositoryModulesCapability
@@ -397,8 +396,8 @@ export async function checkRepository(
           return { _tag: "Left", left: error };
         }
       });
-      // A check of whole videos reads the lazy parts from the bundle of the repository, as `aula build`
-      // does (ADR 16): the one bundle of the repository. It draws each thumbnail, so it finds a thumbnail
+      // A check of whole videos reads the lazy parts of the repository, as `aula build`
+      // does (ADR 16). It draws each thumbnail, so it finds a thumbnail
       // that throws. A video whose chapters do not resolve fails in its own check.
       if (only.length === 0) capabilities.log.progress?.("drawing the thumbnails");
       const parts = only.length > 0 ? null : await repositoryPartsOf(capabilities, built, built.ids);
@@ -703,7 +702,6 @@ async function thumbnailFile(
  * thumbnail is drawn, and prints its path. `cwd` is the folder of the code, and `folder` has the `aula.json`. */
 export async function draw(
   capabilities: Capabilities<
-    | BundleCapability
     | DrawCapability
     | EnvCapability
     | FsCapability

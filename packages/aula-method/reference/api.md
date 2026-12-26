@@ -46,6 +46,7 @@ const picture = m.Image(photo, { height: 3 });
 | `import-missing` | No file at the path of an import. |
 | `import-outside` | The path of an import goes out of the folder of `aula.json`, or is absolute ([Repository layout](./cli.md#repository-layout)). |
 | `import-kind` | An import of a file that aula does not load. |
+| `module-error` | A module that aula cannot load: a syntax error, a package that is not in `node_modules`, an import of a name that the module does not export, or a CommonJS module. |
 | `asset-path` | A value that is not an imported file, for example a string. |
 | `asset-kind` | The wrong kind for the call. |
 | `asset-missing` | The file is gone since the import. |
@@ -121,7 +122,7 @@ export default AulaThumbnail((theme) => m.Circle({ radius: 2, color: theme.pictu
 - `music` is required: `{ seed }` or `false`.
 - `theme` is optional: only what this video changes. The look of the kit comes from the repository ([Themes](./kits.md#themes)).
 - `chapters` lists the chapter modules in order, each as `() => import("./chapter.ts")`. Do not import a chapter module with an `import` statement: the page then loads it to list the videos (`chapter-static-import`).
-- `thumbnail` is required: `() => import("./thumbnail.ts")`, the picture of the video in the lists of the site. The module exports `AulaThumbnail((theme) => m.Mobject)` as its default. It imports only what it draws, never a chapter: move the shapes that both use to a module of their own. aula puts the one mobject (`m.VGroup` for more) on `theme.picture.background` in the 16:9 frame and draws one frame in the browser. It gets no scene: no `play`, no `wait`, no narration. Do not write the title in it. `aula check` runs it with the whole video, not with one chapter.
+- `thumbnail` is required: `() => import("./thumbnail.ts")`, the picture of the video in the lists of the site, and in the player before the first play, with a large play button over its middle. The module exports `AulaThumbnail((theme) => m.Mobject)` as its default. It imports only what it draws, never a chapter: move the shapes that both use to a module of their own. aula puts the one mobject (`m.VGroup` for more) on `theme.picture.background` in the 16:9 frame and draws one frame in the browser. It gets no scene: no `play`, no `wait`, no narration. Do not write the title in it. `aula check` runs it with the whole video, not with one chapter.
 - `title` and `heading` are a ``say`…` ``, not a string.
 - Each chapter `id` is unique in the video.
 

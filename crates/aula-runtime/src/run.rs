@@ -1,7 +1,7 @@
 //! The code of an isolate: its start, the call of a function, and the loop that runs its promises and timers.
 
 use std::collections::BTreeMap;
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 use std::time::Instant;
 
 use v8::script_compiler::CompileOptions;
@@ -12,6 +12,7 @@ use crate::isolates::Isolates;
 use crate::jobs::Jobs;
 use crate::kept::Kept;
 use crate::limits::{Own, StepClock, Watch};
+use crate::load::Loader;
 use crate::modules::{self, Modules};
 use crate::outside::Outside;
 use crate::platform::Arrival;
@@ -55,6 +56,8 @@ pub struct State {
     /// The last line of the run, for the messages.
     pub notice: Option<String>,
     pub modules: Modules,
+    /// The modules of the repository, from `modules.open` on: the same ones in all the isolates of the run.
+    pub repository: Arc<OnceLock<Arc<Loader>>>,
     /// The waiting timers, by their time and their id.
     pub timers: BTreeMap<(Instant, u32), Timer>,
     pub last_timer: u32,
@@ -115,6 +118,7 @@ pub struct Start {
     pub start: Instant,
     pub host: Box<dyn Host>,
     pub modules: Modules,
+    pub repository: Arc<OnceLock<Arc<Loader>>>,
     pub isolates: Option<Isolates>,
     pub kept: Arc<Kept>,
     /// The version of aula.
@@ -143,7 +147,7 @@ pub fn in_isolate<T>(
         isolate.set_host_initialize_import_meta_object_callback(modules::fill_import_meta);
         isolate.set_promise_reject_callback(keep_rejection);
         isolate.add_message_listener(keep_uncaught);
-        let Start { start, host, modules, isolates, kept, version } = start;
+        let Start { start, host, modules, repository, isolates, kept, version } = start;
         let env = host.env();
         isolate.set_slot(State {
             start,
@@ -162,6 +166,7 @@ pub fn in_isolate<T>(
             notice: None,
             host,
             modules,
+            repository,
             timers: BTreeMap::new(),
             last_timer: 0,
             uncaught: None,
@@ -191,10 +196,12 @@ pub fn in_isolate<T>(
 pub fn run(program: &Program<'_>, args: &[String], host: Box<dyn Host>) -> Result<i32, RunError> {
     let start = Instant::now();
     let own = Own::new(program.kept.new_run(), program.memory, program.step, program.stop.clone());
+    let repository = Arc::default();
     let first = Start {
         start,
         modules: Modules::new(program.modules),
-        isolates: Some(Isolates::new(program, &*host, start, &own)),
+        isolates: Some(Isolates::new(program, &*host, start, &own, Arc::clone(&repository))),
+        repository,
         kept: Arc::clone(&program.kept),
         version: program.version.into(),
         host,

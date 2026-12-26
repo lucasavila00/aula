@@ -100,6 +100,10 @@ codegen-units = 16
 lto = "thin"
 
 [profile.dev]
+# Only the file and the line of each function of our crates, for the backtrace of a panic. The names and the types of the
+# variables are for a debugger, and they are a third of each test program.
+debug = "line-tables-only"
+
 # Only the dependencies below, which do the work of the tests, are optimized. Most of the others run only while Cargo
 # builds (the macros, bindgen), and their optimization doubles the time of a cold build.
 [profile.dev.package]

@@ -28,6 +28,14 @@ pub enum How {
 /// A place in a text: the line and the column, from 1. A column counts UTF-16 units.
 pub type Place = (u32, u32);
 
+/// The place of the byte `at` of `text`.
+pub fn place_in(text: &str, at: u32) -> Place {
+    let before = &text[..at as usize];
+    let line = before.rfind('\n').map_or(0, |at| at + 1);
+    let col = before[line..].encode_utf16().count();
+    (before.matches('\n').count() as u32 + 1, col as u32 + 1)
+}
+
 /// One import in the text of a module.
 #[derive(Clone, Debug)]
 pub struct Written {
@@ -63,10 +71,7 @@ struct Imports<'t> {
 
 impl Imports<'_> {
     fn place(&self, at: u32) -> Place {
-        let before = &self.source[..at as usize];
-        let line = before.rfind('\n').map_or(0, |at| at + 1);
-        let col = before[line..].encode_utf16().count();
-        (before.matches('\n').count() as u32 + 1, col as u32 + 1)
+        place_in(self.source, at)
     }
 
     fn add(&mut self, name: &StringLiteral<'_>, how: How, whole: Span) {

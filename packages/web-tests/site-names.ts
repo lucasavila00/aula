@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import type { SiteList } from "aula-engine";
+import type { SavedSite } from "aula-engine/contract";
 
 import { FIXTURES_SITE } from "./sites.ts";
 
@@ -36,6 +37,15 @@ export function fixtureSiteList(): { name: string; list: SiteList } {
   return { name, list: JSON.parse(readFileSync(join(FIXTURES_SITE, name), "utf8")) };
 }
 
+/** The saved files of the site in `folder`, from the data of its page. */
+export function savedIn(folder: string): SavedSite {
+  const page = readFileSync(join(folder, "index.html"), "utf8");
+  const data: unknown = JSON.parse(
+    /<script id="aula-page" type="application\/json">(.*?)<\/script>/.exec(page)?.[1] ?? "",
+  );
+  return Reflect.get(Object(Reflect.get(Object(data), "host")), "saved");
+}
+
 /** Gets the text at a URL. */
 type Get = (url: string) => Promise<string>;
 
@@ -56,7 +66,6 @@ export const FIRST_LOAD: Readonly<Record<string, number>> = {
   "": 8204,
   "aula-npm/assets/app.css": 36_284,
   "aula-npm/assets/asset-cache.js": 9287,
-  "aula-npm/assets/constants.js": 888,
   "aula-npm/assets/crash.js": 522,
   "aula-npm/assets/errors.js": 360,
   "aula-npm/assets/index.js": 1482,
@@ -64,6 +73,7 @@ export const FIRST_LOAD: Readonly<Record<string, number>> = {
   "aula-npm/assets/player-file.js": 247,
   "aula-npm/assets/player-worklet.js": 24_236,
   "aula-npm/assets/preload-helper.js": 2385,
+  "aula-npm/assets/protocol.js": 918,
   "aula-npm/assets/rolldown-runtime.js": 450,
   "aula-npm/assets/route.js": 355,
   "aula-npm/assets/runtime.js": 6096,

@@ -20,7 +20,7 @@ import {
 import { expect, test } from "vitest";
 
 import type { FsCapability } from "../src/fs.ts";
-import { loadFixture } from "./bundled-repository.ts";
+import { loadFixture } from "./loaded-fixture.ts";
 import { renderChapter, videoRun } from "@beff/aula";
 import { texts } from "aula-video";
 import { narrateScript } from "aula-voice";

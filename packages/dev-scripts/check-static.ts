@@ -15,12 +15,14 @@
 // - DIY and knip.
 // Each group keeps the output of its checks and prints it when the group ends, so the output of two
 // groups does not mix.
+// Cargo never deletes the files of old builds. So, outside CI, the command ends with `cargo clean` when `target/` is
+// larger than 30 GB. sccache keeps most of the compiled crates, and `pnpm build:aula` makes the aula program again.
 // The root is the current folder (`pnpm` runs scripts in the folder of the package.json). The
 // Rust checks run only when the root has a Cargo.toml.
 // The types, the lint, knip and the aula program read the engine component (`pnpm install`
 // or `pnpm build:engine` makes them). Without them, these checks would report false errors: outside
 // CI they are skipped, with a message. In CI the setup always makes the components.
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { existsSync, readdirSync } from "node:fs";
 import path from "node:path";
 
@@ -179,3 +181,24 @@ if (skipped.length > 0) {
 }
 if (failures.size > 0) console.error(`\nThese checks failed:\n${inOrder(failures).join("\n")}`);
 process.exitCode = failures.size > 0 ? 1 : 0;
+
+const MAX_TARGET_GB = 30;
+const target = path.join(root, "target");
+if (hasCargo && (process.env["CI"] ?? "") === "" && existsSync(target)) {
+  const gb = Number.parseInt(spawnSync("du", ["-sk", target], { encoding: "utf8" }).stdout, 10) / 1e6;
+  if (gb > MAX_TARGET_GB) {
+    // `cargo clean` does not wait for a build. Each compiler, linker and test of this folder has its path in its command.
+    // The daemon of aula and its TypeScript stay open between commands: they do not count.
+    const running = spawnSync("ps", ["-axww", "-o", "command="], { encoding: "utf8", maxBuffer: 2 ** 28 }).stdout;
+    const inUse = running
+      .split("\n")
+      .filter((line) => !line.startsWith(`${target}/aula daemon `) && !line.startsWith(`${target}/typescript/`))
+      .some((line) => line.includes(`${target}/`));
+    console.log(`\ntarget/ has ${gb.toFixed(0)} GB of build files.`);
+    if (inUse) console.log("A program uses it now: the next check deletes it.");
+    else {
+      spawnSync("cargo", ["clean"], { cwd: root, stdio: "inherit" });
+      console.log("Run pnpm build:aula to make the aula program again.");
+    }
+  }
+}

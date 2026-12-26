@@ -164,7 +164,7 @@ export interface CheckedAndTimed<T> {
  * null. A chapter that does not load is an error finding and is not run. The findings are those
  * of chapters `only`; the engine joins and counts them. With every chapter, the findings of the
  * video have `parts` too: the diagnostics of the lazy parts (the thumbnail, and a
- * chapter that loads with the entry), which the caller runs from the bundle (ADR 16). */
+ * chapter that loads with the entry), which the caller runs (ADR 16). */
 export async function checkTimed<T>(
   capabilities: Capabilities<NarratorCapability>,
   project: ResolvedVideo,
