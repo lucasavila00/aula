@@ -511,14 +511,12 @@ const build: BuildRow = {
   state: "passed",
   place: null,
   step: null,
-  site: null,
   error: null,
   warningCount: 0,
   person: ANA,
   platform: "mcp",
   milliseconds: 60_000,
   createdAt: TIME,
-  queuedAt: TIME,
   endedAt: "2026-12-19T14:06:00Z",
   time: "1 h ago",
   version: null,
@@ -562,7 +560,6 @@ export const draft: BranchProps = {
   retryable: true,
   commits: commitRows,
   commitCount: commitRows.length,
-  videos: [],
   current: videosOf(HEAD, TIME, draftLink),
   changes: changesWith(draftLink),
   base: VERSION_2,
@@ -680,7 +677,7 @@ export const videoOfDraft = (frame: string): VideoProps => {
 
 /** The page of the playlist of the video. */
 export const playlist: PlaylistProps = {
-  ...inProject(projectHref),
+  ...page({ project: PROJECT_NAME, href: projectHref, level: null }),
   title: firstPlaylist.title,
   description: "What a bank does with your money, in six short videos.",
   share: null,

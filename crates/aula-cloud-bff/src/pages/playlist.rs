@@ -76,7 +76,6 @@ async fn page(
     Ok(PlaylistProps {
         head: head(&[&playlist.title, &project.name]),
         bar: bar_of(view, &project, &build, commit).await?,
-        address: project.address.to_string(),
         title: playlist.title.clone(),
         description: playlist.description.clone(),
         share: match commit {

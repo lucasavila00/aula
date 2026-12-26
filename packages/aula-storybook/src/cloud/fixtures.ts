@@ -499,26 +499,18 @@ const buildRow = (
   state,
   place: state === "queued" ? 1 : null,
   step,
-  site: null,
   error,
   warningCount: 0,
   person: "ana@acme.test",
   platform: "mcp",
   milliseconds: state === "queued" ? null : 110_000,
   createdAt: "2026-12-18T14:05:00Z",
-  queuedAt: state === "refused" ? null : "2026-12-18T14:05:00Z",
   endedAt: state === "queued" || state === "running" ? null : "2026-12-18T14:07:00Z",
   time,
   version: null,
 });
 
 // The Branch page.
-const branchVideos = [
-  {
-    ...makeVideo("intro", "Introducing the video catalog", 8, "A short tour of the published videos."),
-    main: "about:blank",
-  },
-];
 /** The videos of the passed build 1 of `commit`, each with its chapter headings. Each chapter
  * plays from a start 30 s after the one before. */
 const draftCurrent = (
@@ -610,7 +602,6 @@ export const branchEmptyWriter: BranchProps = {
   branch: "feature/add-docs",
   commit: DEMO_FEATURE,
   check: passed,
-  videos: [],
   current: null,
   state: "open",
   name: "Add the docs page and its screenshots",
@@ -632,7 +623,6 @@ const branchTypicalWriter: BranchProps = {
   branch: "feature/add-docs",
   commit: DEMO_FEATURE,
   check: passed,
-  videos: branchVideos,
   current: typicalCurrent,
   state: "open",
   name: "Add the docs page and its screenshots",
@@ -654,12 +644,6 @@ export const branchLongNames: BranchProps = {
   branch: LONG_BRANCH,
   commit: LONG_FEATURE,
   check: passed,
-  videos: [
-    {
-      ...makeVideo("long-video", longTitle, 24, longTitle),
-      main: "about:blank",
-    },
-  ],
   current: draftCurrent(LONG_FEATURE, [
     {
       id: "long-video",
@@ -687,7 +671,6 @@ export const branchPublishRefused: BranchProps = {
   branch: "feature/add-docs",
   commit: DEMO_FEATURE,
   check: passed,
-  videos: branchVideos,
   current: typicalCurrent,
   state: "open",
   name: "Add the docs page and its screenshots",
@@ -1391,7 +1374,6 @@ export const videoLongNames: VideoProps = {
 // The page of a playlist.
 export const playlistTypical: PlaylistProps = {
   ...page(inVideos("demo-videos"), { codeMode: false }),
-  address: "demo-videos",
   title: "Getting started",
   description: "The first videos to watch: what the catalog is, and how a video gets there.",
   share: null,
@@ -1407,7 +1389,6 @@ export const playlistOfDraft: PlaylistProps = { ...playlistTypical, bar: videoOf
 export const playlistLongNames: PlaylistProps = {
   bar: videoLongNames.bar,
   head: videoLongNames.head,
-  address: LONG_ADDRESS,
   title: LONG_PLAYLIST,
   description: `${longTitle}. ${longTitle}.`,
   share: null,
@@ -1546,7 +1527,6 @@ const liquidityDraft = (count: number, codeMode: boolean): BranchProps => ({
   retryable: true,
   commits: liquidityRows,
   commitCount: liquidityRows.length,
-  videos: [],
   current: liquidityVideos(LIQUIDITY_HEAD, count, "2026-12-21T14:04:00Z"),
   changes: scriptChanges,
   base: { kind: "version", number: 2, commit: DEMO_MAIN },
