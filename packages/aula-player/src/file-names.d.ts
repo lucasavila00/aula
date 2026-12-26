@@ -3,5 +3,7 @@
 
 /** The entry chunk workers/paint-worker.ts. */
 declare const AULA_FILE_PAINT_WORKER: string;
+/** The entry chunk workers/bitmap-worker.ts. */
+declare const AULA_FILE_BITMAP_WORKER: string;
 /** The entry chunk workers/voice-worker.ts. */
 declare const AULA_FILE_VOICE_WORKER: string;

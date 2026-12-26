@@ -5,7 +5,7 @@ import { expect, test } from "vitest";
 import { renderClient } from "../../src/render/client.ts";
 import { type ScreenCapability, screenGate } from "../../src/render/screen-gate.ts";
 import { unused } from "../fixtures/page-bag.ts";
-import type { Rendered, ToRender } from "../../src/render/protocol.ts";
+import type { Prepared } from "../../src/render/protocol.ts";
 import { videoRun } from "@beff/aula";
 import { pageEngine } from "aula-engine/test";
 
@@ -26,8 +26,8 @@ test("a worker that needs more than one refresh for each picture gets every seco
   const client = renderClient((message) => {
     if (message.kind !== "show") throw new Error("only pictures");
     asked.push(message.seconds);
-    return new Promise<Rendered>((resolve) => {
-      const done = (): void => resolve({ made: null, more: false });
+    return new Promise<Prepared | null | undefined>((resolve) => {
+      const done = (): void => resolve(null);
       paints.push({ ends: refresh + takes(asked.length), done });
     });
   });
@@ -57,34 +57,13 @@ test("a worker that needs more than one refresh for each picture gets every seco
   expect(new Set(await play(60))).toEqual(new Set([1]));
 });
 
-test("while a task says that textures wait, one texture task at a time goes, and each texture reaches the page", async () => {
-  await using _run = await videoRun(await pageEngine());
-  const ran: ToRender[] = [];
-  let left = 3;
-  const client = renderClient((message) => {
-    ran.push(message);
-    if (message.kind !== "texture") return Promise.resolve({ made: null, more: left > 0 });
-    left -= 1;
-    return Promise.resolve({ made: { index: 1, id: 7, made: 3 - left }, more: left > 0 });
-  });
-  const made: number[] = [];
-  client.listen((texture) => {
-    if (texture) made.push(texture.made);
-  });
-  client.post({ kind: "size", width: 4, height: 4 });
-  client.post({ kind: "size", width: 8, height: 8 });
-  for (let i = 0; i < 30; i++) await Promise.resolve();
-  expect(ran.map((m) => m.kind)).toEqual(["size", "size", "texture", "texture", "texture"]);
-  expect(made).toEqual([1, 2, 3]);
-});
-
 test("the delay to the screen is the refreshes until a paint ends and one more; it follows the page in steps smaller than a frame", async () => {
   await using _run = await videoRun(await pageEngine());
   let done: (() => void) | null | undefined = null;
   const client = renderClient(
     () =>
-      new Promise<Rendered>((resolve) => {
-        done = () => resolve({ made: null, more: false });
+      new Promise<Prepared | null | undefined>((resolve) => {
+        done = () => resolve(null);
       }),
   );
   let time = 0;
@@ -142,7 +121,7 @@ test("a browser that needs two refreshes to show each picture is never far behin
     behind += 1;
     most = Math.max(most, behind);
     await gate();
-    return { made: null, more: false };
+    return null;
   });
   for (let i = 0; i < 6000; i++) {
     refresh += 1;

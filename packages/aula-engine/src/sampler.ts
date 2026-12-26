@@ -169,6 +169,24 @@ export class SamplerModule {
     };
   }
 
+  /** The texture of the picture file `file` at `width`×`height` pixels (at most the size of a raster file),
+   * with its mip chain, level 0 first; an error when the file does not decode. It needs no scene. */
+  texture(file: Uint8Array, width: number, height: number): TextureLevel[] {
+    const e = this.#exports;
+    stage(e, file);
+    const levels = e.texture(width, height);
+    if (levels < 0) fault(`a picture of the video: ${problemOf(e)}`);
+    const out = Array.from({ length: levels }, (_, l): TextureLevel => {
+      const w = e.level_width(l);
+      const h = e.level_height(l);
+      const pixels = new Uint8ClampedArray(w * h * 4);
+      pixels.set(new Uint8ClampedArray(e.memory.buffer, e.level_ptr(l), w * h * 4));
+      return { width: w, height: h, pixels };
+    });
+    e.texture_free();
+    return out;
+  }
+
   /** The level of a draw of a texture whose level 0 is `width`×`height` pixels, for a picture of
    * `ownWidth`×`ownHeight` pixels with the transform `a b c d` (the pixels of the picture to the
    * pixels of the canvas), and `levels` levels: the whole part is the level, and the rest is the
@@ -304,22 +322,9 @@ export class SceneSampler implements Disposable {
     });
   }
 
-  /** The texture of picture `i` at `width`×`height` pixels (at most the size of a raster file),
-   * with its mip chain, level 0 first; an error when the file does not decode. */
-  texture(i: number, width: number, height: number): TextureLevel[] {
-    const e = this.#exports;
-    stage(e, this.#pictures[i] ?? fault(`the scene has no picture ${String(i)}`, "report it"));
-    const levels = e.texture(width, height);
-    if (levels < 0) fault(`picture ${String(i)}: ${problemOf(e)}`);
-    const out = Array.from({ length: levels }, (_, l): TextureLevel => {
-      const w = e.level_width(l);
-      const h = e.level_height(l);
-      const pixels = new Uint8ClampedArray(w * h * 4);
-      pixels.set(new Uint8ClampedArray(e.memory.buffer, e.level_ptr(l), w * h * 4));
-      return { width: w, height: h, pixels };
-    });
-    e.texture_free();
-    return out;
+  /** The bytes of the file of picture `i`, for `SamplerModule.texture`. */
+  picture(i: number): Uint8Array {
+    return this.#pictures[i] ?? fault(`the scene has no picture ${String(i)}`, "report it");
   }
 
   /** Frees the sampler. */

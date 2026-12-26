@@ -233,6 +233,7 @@ const NOTICES = "third-party-licenses";
 
 /** The workers of the page, by their keys in the manifest. */
 const PAINT_WORKER = "src/workers/paint-worker.ts";
+const BITMAP_WORKER = "src/workers/bitmap-worker.ts";
 const VOICE_WORKER = "src/workers/voice-worker.ts";
 
 /** The files of the build that only a page whose browser speaks loads, from its manifest: the files that a page reaches
@@ -353,7 +354,7 @@ function thirdPartyNotices(): Plugin {
 }
 
 /** A build of the app from the package in `root` (its index.html and entry file) into
- * `outDir`. The two workers are entry chunks, `paint-worker` and `voice-worker`, not Vite worker bundles: so they share
+ * `outDir`. The three workers are entry chunks, `paint-worker`, `bitmap-worker` and `voice-worker`, not Vite worker bundles: so they share
  * their code with the page. The page's entry
  * is `index`; the entry of the player lite (`lite.html`, src/main-lite.ts) is `lite`.
  *
@@ -376,6 +377,7 @@ export function appBuild(options: { root: string; outDir: string }): UserConfig 
       "import.meta.env.AULA_BUILD_TAG": JSON.stringify(buildTag(aulaPackageVersion(), AULA_VOICE_RELEASE)),
       "import.meta.env.AULA_COMMIT_SHA": JSON.stringify(commitSha()),
       AULA_FILE_PAINT_WORKER: JSON.stringify(`./${fileSlot("paint-worker")}`),
+      AULA_FILE_BITMAP_WORKER: JSON.stringify(`./${fileSlot("bitmap-worker")}`),
       AULA_FILE_VOICE_WORKER: JSON.stringify(`./${fileSlot("voice-worker")}`),
     },
     plugins: [
@@ -417,6 +419,7 @@ export function appBuild(options: { root: string; outDir: string }): UserConfig 
           index: `${options.root}/index.html`,
           lite: `${options.root}/lite.html`,
           "paint-worker": here(PAINT_WORKER),
+          "bitmap-worker": here(BITMAP_WORKER),
           "voice-worker": here(VOICE_WORKER),
         },
         output: {

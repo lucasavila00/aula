@@ -21,10 +21,18 @@ export type FromWorker =
 /** The functions of a worker, by name: each takes the bag of the worker and one argument. */
 type Functions = Readonly<Record<string, (capabilities: never, arg: never) => unknown>>;
 
+/** What a function gives when its answer comes later: the worker runs the next call at once. */
+export interface Later<T> {
+  readonly later: Promise<T>;
+}
+
+/** The answer of a function that gives `R`. */
+type Answer<R> = R extends Later<infer T> ? T : R;
+
 /** A worker with the functions `F`. */
 export interface WorkerCalls<F extends Functions> {
   /** Calls the function `name` after the calls before it. */
-  call<N extends keyof F & string>(name: N, arg: Parameters<F[N]>[1]): Promise<Awaited<ReturnType<F[N]>>>;
+  call<N extends keyof F & string>(name: N, arg: Parameters<F[N]>[1]): Promise<Answer<Awaited<ReturnType<F[N]>>>>;
   /** Gives the worker its compiled module (`module` of serve.ts). */
   module(module: WebAssembly.Module): void;
   /** Stops the worker. */

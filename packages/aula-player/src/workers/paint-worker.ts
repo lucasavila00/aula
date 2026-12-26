@@ -7,6 +7,7 @@ import "virtual:polyfills";
 import { Capabilities } from "@beff/diy";
 import { memoryStorage } from "aula-engine";
 
+import { bitmapsAt, type MakeBitmaps } from "../render/bitmaps.ts";
 import * as render from "../render/render-task.ts";
 import { PAINT_TIMES } from "../render/protocol.ts";
 import type { PaintIo } from "../saved/host.ts";
@@ -14,8 +15,14 @@ import * as saved from "../saved/saved-task.ts";
 import { serveWorker } from "./serve.ts";
 import { workerClock, workerHttp, workerScope } from "./worker-scope.ts";
 
+/** The bitmap worker, at the port that the page gives. */
+const bitmaps = Promise.withResolvers<MakeBitmaps>();
+
 /** The functions of this worker. */
 const FUNCTIONS = {
+  link: (_capabilities: Capabilities<PaintIo>, port: MessagePort): void => {
+    bitmaps.resolve(bitmapsAt(port));
+  },
   open: saved.open,
   slide: render.slide,
   take: render.take,
@@ -30,6 +37,7 @@ const runStorage = memoryStorage();
 
 const capabilities = Capabilities.create<PaintIo>({
   runStorage,
+  bitmaps: { make: async (job) => (await bitmaps.promise)(job) },
   assets: {
     wasm: () => sampler.promise,
     hosted: (file) => Promise.resolve({ _tag: "Left", left: `the paint worker reads no hosted file (${file.name})` }),

@@ -96,6 +96,8 @@ interface EntryParts {
   files: FilesModule;
   /** The URL of the paint worker: the entry chunk `paint-worker` (vite.ts). */
   paintWorker: URL;
+  /** The URL of the bitmap worker: the entry chunk `bitmap-worker`. */
+  bitmapWorker: URL;
   /** The URL of the voice worker: the entry chunk `voice-worker`. Null: the page has none. */
   voiceWorker: URL | null | undefined;
   /** Starts the worker at `url` (a module worker), named `name` in the browser's tools. */
@@ -157,6 +159,7 @@ export async function createApp(platform: Platform, entry: PageEntry): Promise<A
     thread: {
       start: entry.startWorker,
       paint: entry.paintWorker,
+      bitmap: entry.bitmapWorker,
       voice: entry.voiceWorker,
     },
     page: {

@@ -7,12 +7,14 @@ A page has a fixed set of workers, each with one job. A command does the work on
 | Worker | Its job | Where |
 | --- | --- | --- |
 | `aula-paint` | It loads the saved files, mixes the sound and paints each frame | Each page |
+| `aula-bitmaps` | It makes the bitmaps of the pictures (SVG, PNG) of the scenes, one picture at a time | Each page |
 | `aula-voice` | It speaks one sentence at a time | Only [a dynamic page](64-a-player-is-dynamic-or-prebuilt.md) |
 
 1. **One copy of the voice model.** The model and its working memory are the largest part of a page that speaks. A second worker would double them. WebAssembly memory never gets smaller, so the page starts the worker one time and keeps it.
 2. **The voice takes its next sentence only when it ends one.** The Rust module of the paint worker picks it: the first sentence with no sound from the position of the viewer. So a seek waits for one sentence at most, and no list of old work stays.
 3. **The voice worker decides nothing.** It gets the tokens of a sentence and their lengths, and gives the samples.
-4. **A worker that stops is an error of the page.** Nothing starts it again.
+4. **A bitmap never stops the picture.** One large bitmap can take longer than one refresh of the screen, so the paint worker does not make it. The paint worker decides which one comes next, and a chapter plays only when the paint worker has all its bitmaps.
+5. **A worker that stops is an error of the page.** Nothing starts it again.
 
 ## The isolates of a command
 

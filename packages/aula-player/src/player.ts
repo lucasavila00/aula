@@ -31,7 +31,8 @@
 // On every animation frame the view asks the paint worker for the picture of the chapter at the
 // clock's time: there is no nearest frame.
 //
-// The ready parts of the video (`readyParts` of ready.ts) have a loaded scene and their sound. The player makes
+// The ready parts of the video (`readyParts` of ready.ts) have a prepared scene and their sound. A scene is prepared when it is
+// loaded and the paint worker has the bitmaps of its pictures. The player makes
 // the list once for each new state of the video, and every use reads it: the start rule, the hold,
 // the wait, the limit of the worklet and the seek bar (#1025). So the bar never shows a part as
 // ready where a seek waits.
@@ -140,6 +141,9 @@ export interface View {
   /** Adds chapter `index`'s scene (its number) and its size, hidden, with its captions:
    * the paint worker draws them. */
   add(index: number, chapter: Pick<LoadedChapter, "scene" | "width" | "height">, captions: ShapedCaptions): void;
+  /** Calls `listener` with the number of each scene of `add` when it is prepared: the paint worker has the bitmaps of its
+   * pictures. */
+  onPrepared(listener: (scene: number) => void): void;
   /** Adds the scene of the thumbnail (its number), hidden: `show` shows it as the chapter `THUMBNAIL`. */
   thumbnail(scene: number): void;
   /** Removes chapter `index`'s scene, if loaded. */
@@ -269,14 +273,13 @@ interface Video {
   parts: Span[];
 }
 
-/** Makes the ready parts of `current` again, after a change of its timeline, its loaded chapters, its sound,
- * its pick of a voice or the speed: until the state has the picked voice and the speed
- * `speed`, no part is ready. */
-const refresh = (current: Video, speed: number): void => {
-  const waits = current.expected != null || current.speed !== speed;
-  // A scene of the old voice shows, and it is not ready.
-  const loaded = current.loaded.map((chapter) => (chapter?.stale === true ? null : chapter));
-  current.parts = waits ? [] : readyParts(current.video.chapters, loaded, current.pieces);
+/** The parts of `current` whose sound is made and whose scene is loaded, for each loaded chapter that `counts`. A scene of
+ * the old voice shows, and it is not ready. */
+const partsOf = (current: Video, counts: (chapter: LoadedChapter) => boolean): Span[] => {
+  const loaded = current.loaded.map((chapter) =>
+    chapter == null || chapter.stale || !counts(chapter) ? null : chapter,
+  );
+  return readyParts(current.video.chapters, loaded, current.pieces);
 };
 
 /** The controls of the player. */
@@ -326,12 +329,12 @@ const PIECE = 0.24;
 /** What a wait at video second `from` waits for: the first step that blocks the sound, in the chapter of the first missing
  * sound. A piece of the sound can go over the start of a chapter: it waits for the first sentence of that chapter, not
  * for the silence before it. */
-function waitAt(current: Video, from: number): WaitReason {
+function waitAt(current: Video, from: number, prepared: ReadonlySet<number>): WaitReason {
   if (current.chapters.length === 0) return { kind: "video" };
   const chapter = chapterAt(current.chapters, readyAt(current, from) + PIECE * (current.speed ?? 1));
   const loaded = current.loaded[chapter];
   // A scene of the voice before a change shows, and the scene of the new voice loads.
-  const picture = loaded == null || loaded.stale || current.expected != null;
+  const picture = loaded == null || loaded.stale || !prepared.has(loaded.scene) || current.expected != null;
   return { kind: picture ? "picture" : "sound", chapter };
 }
 
@@ -357,6 +360,15 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
   let segments: Segment[] = [];
   /** The speed of the player (`speed`). */
   let speed = 1;
+  /** The numbers of the prepared scenes. */
+  const prepared = new Set<number>();
+
+  /** Makes the ready parts of `current` again, after a change of its timeline, its chapters, its sound, its pick of a voice
+   * or the speed: until the state has the picked voice and the speed of the player, no part is ready. */
+  const refresh = (current: Video): void => {
+    const waits = current.expected != null || current.speed !== speed;
+    current.parts = waits ? [] : partsOf(current, (chapter) => prepared.has(chapter.scene));
+  };
 
   /** The position of the sound at audio time `time`: from the last segment before it. Before the
    * first segment of the last command (on its way to the worklet), the position of the state. */
@@ -385,7 +397,7 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
       duration: current.duration,
       last: last >= 0 && current.loaded[last] != null,
       ready: (from) => readyAt(current, from),
-      wait: (at) => waitAt(current, at),
+      wait: (at) => waitAt(current, at, prepared),
     };
   };
 
@@ -478,6 +490,14 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
     if (video) dispatch(video, { type: "clock", facts: facts(video) });
   });
 
+  view.onPrepared((scene) => {
+    prepared.add(scene);
+    if (video == null) return;
+    refresh(video);
+    dispatch(video, { type: "changed", facts: facts(video) });
+    sync(video);
+  });
+
   /** Sends a click to the state; nothing before a video is chosen. */
   const click = (event: (facts: Facts) => Event): void => {
     if (video) dispatch(video, event(facts(video)));
@@ -567,7 +587,11 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
     const end = current.chapters[from.place.chapter + 1]?.start ?? current.duration;
     const at = chapter.start + Math.min(Math.max(from.place.seconds, 0), Math.max(0, end - chapter.start));
     if (at >= current.duration) return;
-    const ready = readyAt(current, at);
+    // The bitmaps of a loaded chapter can still be in work: they are not the work of the state.
+    const ready = readyEnd(
+      partsOf(current, () => true),
+      at,
+    );
     if (ready >= Math.min(at + BUFFER, current.duration)) return;
     throw new Error(
       `the paint worker stopped with ${(ready - at).toFixed(2)} s ready after its place (${at.toFixed(2)} s of ${current.duration.toFixed(2)} s), and the player waits for ${String(BUFFER)} s: it would wait with no end`,
@@ -611,7 +635,7 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
     current.thumbnail = now.thumbnail;
     view.transcript(transcriptOf(current));
     view.article(now.paragraphs, now.markdown);
-    refresh(current, speed);
+    refresh(current);
     toStart(current, "start");
     view.working(now.working);
     dispatch(current, { type: "changed", facts: facts(current) });
@@ -675,7 +699,7 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
       if (!video) return;
       const current = video;
       current.expected = voice === current.voice ? null : voice;
-      refresh(current, speed);
+      refresh(current);
       dispatch(current, { type: "voice", facts: facts(current) });
       sync(current);
     },
@@ -684,7 +708,7 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
       speed = value;
       if (!video) return;
       const current = video;
-      refresh(current, speed);
+      refresh(current);
       dispatch(current, { type: "speed", facts: facts(current) });
       sync(current);
     },
@@ -714,7 +738,7 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
         chapter: chapterAt(current.chapters, now),
         ready: current.parts,
         readyEnd: readyAt(current, now),
-        making: part ? { ...part, wait: waitAt(current, part.start) } : null,
+        making: part ? { ...part, wait: waitAt(current, part.start, prepared) } : null,
       };
     },
   };

@@ -1,8 +1,7 @@
 // The messages between the page and the render task (render-task.ts). The page owns the
 // player's clock and posts which second of which chapter shows; the worker samples that second
 // (aula-engine) and paints it on the canvas of the stage, which it controls. Both
-// sides are aula's code, in the same run: the messages are read as their types. Each task answers
-// with the texture that it made, and whether textures wait to be made.
+// sides are aula's code, in the same run: the messages are read as their types.
 
 import type { CaptionColors, CaptionSize, SceneFile } from "aula-engine";
 
@@ -23,12 +22,14 @@ export const THUMBNAIL = -1;
 
 /** A message from the page to the render worker. An `index` is the one of a chapter, or `THUMBNAIL`. */
 export type ToRender =
-  /** The canvas of the stage, one time, and its size in pixels. */
+  /** The canvas of the stage, one time, and its size in pixels. The answer comes when the chapters have the bitmaps for
+   * this size. */
   | { kind: "canvas"; canvas: OffscreenCanvas; width: number; height: number }
-  /** The stage has a new size in pixels. */
+  /** The stage has a new size in pixels. The answer is that of `canvas`. */
   | { kind: "size"; width: number; height: number }
   /** The scene with the number `id` (`LoadedChapter.scene`) is chapter `index`, in place of the one it had, with its
-   * captions. The worker plans the textures of its pictures. It does nothing for a scene that the last state of the
+   * captions. The worker gets the bitmaps of its pictures, and then answers with `Prepared`. The answer is nothing for a
+   * chapter that is dropped before. It does nothing for a scene that the last state of the
    * video does not have: the page gets that state next. */
   | { kind: "add"; index: number; id: number; captions: ShapedCaptions }
   /** Chapter `index` is gone. */
@@ -52,8 +53,6 @@ export type ToRender =
       lift: number;
       height: number;
     }
-  /** Makes the next texture that a loaded chapter needs, if there is one. */
-  | { kind: "texture" }
   /** Every chapter is gone. */
   | { kind: "clear" };
 
@@ -83,16 +82,8 @@ export interface SlideChapterBytes {
   texts: SceneFile | null | undefined;
 }
 
-/** A texture that the worker made for the scene `id` of chapter `index`: `made` textures of that
- * scene in all, the ones it made again too (the web tests read the number). */
-export interface TextureMade {
+/** The scene `id` of chapter `index` is prepared: the paint worker has each bitmap that it needs. */
+export interface Prepared {
   index: number;
   id: number;
-  made: number;
-}
-
-/** The answer of a task: the texture that it made, and whether textures wait to be made. */
-export interface Rendered {
-  made: TextureMade | null | undefined;
-  more: boolean;
 }

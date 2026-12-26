@@ -15,7 +15,7 @@
 //
 // - The page's data is a file of the site: the entry puts it in this page (`putPageData`). Each sound is a file, as on each page of aula-cloud.
 // - The settings are in memory (a card keeps no setting): the player starts with the narrator.
-// - The paint worker starts from a classic `blob:` script that imports it with `import()`: an opaque origin starts no worker by a URL of another origin, and
+// - The paint worker and the bitmap worker each start from a classic `blob:` script that imports it with `import()`: an opaque origin starts no worker by a URL of another origin, and
 //   Chromium starts no module worker from a `blob:` URL of an opaque origin. It has no voice worker.
 // - The files of the site are read from the site root, and the saved files from the URL of the host data; the files cache in the HTTP cache only (they are `immutable`).
 // - It plays the one video: no router, no list, no article. Its React part is only the settings
@@ -125,9 +125,6 @@ const settings: SettingStore = {
   },
 };
 
-/** The classic `blob:` script that imports the paint worker, made on the first start. */
-let workerBlob: string | null | undefined = null;
-
 // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the window is the platform, as in main.ts
 const platform = window as unknown as Platform;
 const app = await createApp(platform, {
@@ -135,19 +132,20 @@ const app = await createApp(platform, {
   card: start.comment ? cardOf(window.parent) : null,
   files: { files: () => files },
   paintWorker: new URL(/* @vite-ignore */ AULA_FILE_PAINT_WORKER, import.meta.url),
+  bitmapWorker: new URL(/* @vite-ignore */ AULA_FILE_BITMAP_WORKER, import.meta.url),
   voiceWorker: null,
-  // A classic `blob:` worker that imports the paint worker with `import()`. Chromium fails a
+  // A classic `blob:` worker that imports the worker at `url` with `import()`. Chromium fails a
   // module worker from a `blob:` URL of an opaque origin before it runs; the CSP of Claude has no
   // `data:` in `worker-src`. The page sends a call only after the worker says that it is ready. An
   // import that fails is thrown again as an error of the worker: the page sees that it did not load.
   startWorker: (url, name) => {
-    workerBlob ??= URL.createObjectURL(
+    const script = URL.createObjectURL(
       new Blob(
         [`import(${JSON.stringify(url.href)}).catch(function (e) { setTimeout(function () { throw e; }); });\n`],
         { type: "text/javascript" },
       ),
     );
-    return new Worker(workerBlob, { name });
+    return new Worker(script, { name });
   },
   settings,
   caches: null,

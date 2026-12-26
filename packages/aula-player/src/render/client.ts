@@ -5,31 +5,25 @@
 // refresh, or every third (`pace`). So the time between two pictures stays the same, and the movement is regular. A
 // picture never waits for the one before it: its time would be too old when it shows.
 //
-// While a task says that textures of the pictures wait to be made, the client asks for one
-// "texture" task at a time: the frames go between them.
-//
 // A slide frame is a call of the same worker.
 
 import type { Capabilities } from "@beff/diy";
 import type { RunStorageCapability } from "aula-engine";
 
-import type { PageAssetsCapability, ThreadCapability } from "../capabilities.ts";
+import type { PageAssetsCapability, PageCapability, ThreadCapability } from "../capabilities.ts";
 import { getPaintWorkerMemoized } from "../workers/page-workers.ts";
-import type { Rendered, TextureMade, ToRender, ToSlide } from "./protocol.ts";
+import type { Prepared, ToRender, ToSlide } from "./protocol.ts";
 
 /** What the paint worker of the page uses. */
-type PaintCapabilities = Capabilities<PageAssetsCapability | RunStorageCapability | ThreadCapability>;
+type PaintCapabilities = Capabilities<PageAssetsCapability | PageCapability | RunStorageCapability | ThreadCapability>;
 
 /** The part of the render task that the page uses (view.ts). */
 export interface RenderLike {
-  /** Gives `message` to the render task. Its buffers, canvas and bitmaps move. */
-  post(message: Exclude<ToRender, { kind: "show" }>): void;
+  /** Gives `message` to the render task. Its buffers, canvas and bitmaps move. The answer is the one of `ToRender`. */
+  post(message: Exclude<ToRender, { kind: "show" }>): Promise<Prepared | null | undefined>;
   /** Asks for the picture of `message`. False: a picture paints, or this refresh of the screen has no picture (`pace`).
    * The page asks again at the next refresh, with the time of that refresh. */
   show(message: Extract<ToRender, { kind: "show" }>): boolean;
-  /** Calls `listener` after each task of the render task: with the texture that it made (none
-   * for a task that makes none), and whether textures wait to be made. */
-  listen(listener: (made: TextureMade | null | undefined, more: boolean) => void): void;
   /** At the animation frame of time `time` (milliseconds): the seconds until the picture that the
    * page asks for now is on the screen (`screenDelay`). */
   ahead(time: number): number;
@@ -114,52 +108,28 @@ function screenDelay() {
 }
 
 /** The render task on `run`, a call of the paint worker. */
-export function renderClient(run: (message: ToRender) => Promise<Rendered>): RenderLike {
+export function renderClient(run: (message: ToRender) => Promise<Prepared | null | undefined>): RenderLike {
   /** A picture paints now. */
   let painting = false;
   /** The animation frame of the last picture. */
   let asked = -Infinity;
   const delay = screenDelay();
   const rate = pace();
-  /** A "texture" task runs now. */
-  let making = false;
-  let listener: ((made: TextureMade | null | undefined, more: boolean) => void) | null | undefined = null;
-  /** Asks for "texture" tasks while textures wait. */
-  const make = async (): Promise<void> => {
-    making = true;
-    let more = true;
-    while (more) {
-      const answer = await run({ kind: "texture" });
-      listener?.(answer.made, answer.more);
-      more = answer.more;
-    }
-    making = false;
-  };
-  const answered = (answer: Rendered): void => {
-    listener?.(answer.made, answer.more);
-    if (answer.more && !making) void make();
-  };
   const paint = async (message: ToRender): Promise<void> => {
     painting = true;
     asked = delay.frame();
-    const answer = await run(message);
+    await run(message);
     const refreshes = delay.frame() - asked + 1;
     delay.painted(refreshes);
     rate.painted(refreshes, delay.time());
     painting = false;
-    answered(answer);
   };
   return {
-    post(message) {
-      void run(message).then(answered);
-    },
+    post: run,
     show(message) {
       if (painting || delay.frame() - asked < rate.every()) return false;
       void paint(message);
       return true;
-    },
-    listen(found) {
-      listener = found;
     },
     ahead: delay.next,
   };

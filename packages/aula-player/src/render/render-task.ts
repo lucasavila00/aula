@@ -4,14 +4,13 @@
 // 2D (paint.ts). The page's thread only asks for the frame to show, so a long frame does not stop
 // the controls or the sound.
 //
-// The worker also makes the textures of the pictures (#896), with the Rust code of the export: when
-// a chapter loads, it plans each texture from the scene for the backing size of the canvas (its CSS
-// size times the device pixel ratio). Each "texture" task makes one texture with its mip chain, so
-// the frames that the page asks for are painted between them (client.ts asks for these tasks while
-// a task says that more textures wait). When the backing size grows, it makes again only the
-// textures whose planned size is now larger than their level 0; until a new texture is ready,
-// frames use the old one. When the backing size gets smaller, it makes nothing: a frame takes a
-// smaller level, and never upscales.
+// The pictures of a chapter (#896) are bitmaps that the bitmap worker makes (bitmaps.ts). When a chapter loads, this worker
+// plans the size of each bitmap from the scene for the backing size of the canvas (its CSS size times the device pixel
+// ratio). It sends one job at a time: first those of the chapter that shows, then those of the chapters after it, then
+// the others. A chapter is prepared when it has all its bitmaps, and the page plays only a prepared chapter. When the
+// backing size grows, the worker asks again only for the bitmaps whose planned size is now larger than what they
+// serve; until a new one is there, frames use the old one. When the backing size gets smaller, it asks for nothing: a
+// frame takes a smaller level, and never upscales.
 //
 // The scenes stay in this worker: the videos (src/saved/host.ts) load them, and the page names each one by its number
 // (`getScenesMemoized`).
@@ -33,25 +32,29 @@ import {
 } from "aula-engine";
 import type { ClockCapability } from "aula-engine/capability";
 
+import type { Later } from "../workers/calls.ts";
+import type { BitmapsCapability } from "./bitmaps.ts";
 import { LIMITS } from "./limits.ts";
 import { clearBars, fitOf, type Fit, paint, type PaintedScene, rowsOf, type Tools } from "./paint.ts";
 import { hiddenCanvas, stagePainter } from "./stage.ts";
 import { paintStills, STILL_SIZE, type StillSize, type StillSurface } from "./still.ts";
 import {
   PAINT_TIMES,
-  type Rendered,
+  type Prepared,
   type ShapedCaptions,
   type SlideChapterBytes,
   type ToRender,
   type ToSlide,
-  type TextureMade,
 } from "./protocol.ts";
 import { screenGate, type ScreenCapability } from "./screen-gate.ts";
 
 type Image = ImageBitmap | OffscreenCanvas;
 
 /** What the render task uses. */
-type TaskIo = AssetsCapability | ClockCapability | RunStorageCapability | ScreenCapability;
+type TaskIo = AssetsCapability | BitmapsCapability | ClockCapability | RunStorageCapability | ScreenCapability;
+
+/** The answer of a message: `Prepared` for `add`, and nothing for the others. */
+type Taken = Later<Prepared | null | undefined> | null | undefined;
 
 /** A loaded chapter: its sampler and what the painter keeps. */
 interface Loaded extends PaintedScene<Path2D, Image> {
@@ -59,19 +62,19 @@ interface Loaded extends PaintedScene<Path2D, Image> {
   id: number;
   sampler: SceneSampler;
   captions: ShapedCaptions;
-  /** The textures made for this scene, the ones made again too. */
-  made: number;
-  /** False once the chapter is dropped: its textures that are being made are closed. */
+  /** False once the chapter is dropped: its bitmaps that are being made are closed. */
   live: boolean;
   /** The planned size of the texture of each picture, for the canvas of the last plan. */
   plans: ({ width: number; height: number } | null | undefined)[];
   /** The largest planned size that the texture of each picture serves: its level 0, or no limit
    * for a raster file that gave all its pixels. */
   serves: ({ width: number; height: number } | undefined | null)[];
+  /** What waits until the chapter is prepared or dropped (`prepared`). */
+  waiting: (() => void)[];
 }
 
 function close(levels: readonly Image[] | undefined | null): void {
-  for (const level of levels ?? []) if (level instanceof ImageBitmap) level.close();
+  for (const level of levels ?? []) if ("close" in level) level.close();
 }
 
 /** A surface of canvases of the worker and bitmaps of the textures, whose canvas gives the picture
@@ -147,8 +150,8 @@ function renderWorker(capabilities: Capabilities<TaskIo>) {
   /** The milliseconds of each paint (the last 100 000). A benchmark reads them in the worker
    * (`pnpm bench:fps`, as `aulaPaintTimes`, which the worker's entry gives). */
   const times = once(capabilities, PAINT_TIMES, (): number[] => []);
-  /** The chapters with textures to make, in order. */
-  const planning = new Set<Loaded>();
+  /** The bitmap worker has a job. */
+  let making = false;
   const gate = screenGate(capabilities);
   const paintStage = stagePainter(LIMITS.surfacePixels);
   /** The scratch canvas of the slides (paint.ts). */
@@ -239,66 +242,90 @@ function renderWorker(capabilities: Capabilities<TaskIo>) {
     const old = chapters.get(index);
     if (!old) return;
     old.live = false;
-    planning.delete(old);
     old.sampler.release();
     for (const texture of old.textures) close(texture?.levels);
     chapters.delete(index);
+    settle(old);
   }
 
-  /** Plans the textures of `chapter` again (after its load, or when the canvas grows). */
+  /** Plans the bitmaps of `chapter` again (after its load, or when the canvas grows). */
   function replan(chapter: Loaded): void {
     if (chapter.info.pictures.length === 0 || !canvas) return;
     const scale = fitOf(chapter.info.width, chapter.info.height, canvas.width, canvas.height).scale;
     chapter.plans = chapter.sampler.plan(scale);
-    planning.add(chapter);
+    settle(chapter);
   }
 
-  /** The first picture of `chapter` whose planned size is larger than what its texture serves. */
-  function needed(chapter: Loaded): number | null | undefined {
-    for (const [i, plan] of chapter.plans.entries()) {
-      const serves = chapter.serves[i];
+  /** The first picture of `chapter` whose planned size is larger than what its bitmaps serve, with that size. */
+  function needed(chapter: Loaded): { picture: number; width: number; height: number } | null | undefined {
+    for (const [picture, plan] of chapter.plans.entries()) {
+      const serves = chapter.serves[picture];
       if (plan == null || (serves != null && serves.width >= plan.width && serves.height >= plan.height)) continue;
-      return i;
+      return { picture, ...plan };
     }
     return null;
   }
 
-  /** Makes the next texture that a planned chapter needs, if there is one. */
-  async function makeTexture(tools: Tools<Path2D, Image>): Promise<TextureMade | null | undefined> {
-    for (const chapter of planning) {
-      const i = needed(chapter);
-      const plan = i == null ? null : chapter.plans[i];
-      if (i == null || !plan) {
-        planning.delete(chapter);
+  /** Ends the waits for `chapter` when it is prepared or dropped. */
+  function settle(chapter: Loaded): void {
+    if (chapter.live && needed(chapter) != null) return;
+    for (const done of chapter.waiting.splice(0)) done();
+  }
+
+  /** Ends when `chapter` is prepared or dropped. */
+  function prepared(chapter: Loaded): Promise<void> {
+    return new Promise((resolve) => {
+      chapter.waiting.push(resolve);
+      settle(chapter);
+    });
+  }
+
+  /** The next bitmaps to make: those of the chapter that shows, of the chapters after it, then of the others. */
+  function nextJob() {
+    const from = wanted.index ?? 0;
+    const all = [...chapters.values()].toSorted((a, b) => a.index - b.index);
+    for (const chapter of [...all.filter((c) => c.index >= from), ...all.filter((c) => c.index < from)]) {
+      const need = needed(chapter);
+      if (need != null) return { chapter, ...need };
+    }
+    return null;
+  }
+
+  /** Gets the bitmaps that the chapters need, one picture at a time, until there is none. */
+  async function getBitmaps(tools: Tools<Path2D, Image>): Promise<void> {
+    if (making) return;
+    making = true;
+    for (let job = nextJob(); job != null; job = nextJob()) {
+      const { chapter, picture, width, height } = job;
+      const levels = await capabilities.bitmaps.make({ file: chapter.sampler.picture(picture), width, height });
+      if (!chapter.live) {
+        close(levels);
         continue;
       }
-      // A picture that does not decode faults here: the task fails, and the page shows the error
-      // screen with the decode message (#1326), instead of a frame with the picture missing.
-      const levels = chapter.sampler.texture(i, plan.width, plan.height);
-      const bitmaps = await Promise.all(
-        levels.map((l) => createImageBitmap(new ImageData(l.pixels, l.width, l.height))),
-      );
-      if (!chapter.live) {
-        close(bitmaps);
-        return null;
+      const own = { width: levels[0]?.width ?? 0, height: levels[0]?.height ?? 0 };
+      close(chapter.textures[picture]?.levels);
+      chapter.textures[picture] = { levels, ...own };
+      // A raster file gives at most its own pixels: a larger plan would make the same bitmaps.
+      const all = own.width < width || own.height < height;
+      chapter.serves[picture] = all ? { width: Infinity, height: Infinity } : own;
+      settle(chapter);
+      if (wanted.index === chapter.index) {
+        painted = null;
+        draw(tools);
       }
-      const width = levels[0]?.width ?? 0;
-      const height = levels[0]?.height ?? 0;
-      close(chapter.textures[i]?.levels);
-      chapter.textures[i] = { levels: bitmaps, width, height };
-      // A raster file gives at most its own pixels: a larger plan would make the same texture.
-      const all = width < plan.width || height < plan.height;
-      chapter.serves[i] = all ? { width: Infinity, height: Infinity } : { width, height };
-      chapter.made += 1;
-      painted = null;
-      draw(tools);
-      return { index: chapter.index, id: chapter.id, made: chapter.made };
     }
+    making = false;
+  }
+
+  /** Ends when each chapter that is loaded now is prepared or dropped. */
+  async function allPrepared(): Promise<null> {
+    await Promise.all([...chapters.values()].map(prepared));
     return null;
   }
 
-  function apply(message: ToRender, module: SamplerModule): Promise<TextureMade | null | undefined> | null | undefined {
-    const tools = toolsOf(module);
+  /** Does what `message` asks. The answer of a message that needs bitmaps comes when they are there. */
+  function apply(message: ToRender, tools: Tools<Path2D, Image>, module: SamplerModule): Taken {
+    let answer: Taken = null;
     switch (message.kind) {
       case "canvas":
         canvas = message.canvas;
@@ -306,47 +333,41 @@ function renderWorker(capabilities: Capabilities<TaskIo>) {
         canvas.height = message.height;
         context = canvas.getContext("2d");
         for (const chapter of chapters.values()) replan(chapter);
+        answer = { later: allPrepared() };
         break;
       case "size":
         if (canvas && (canvas.width !== message.width || canvas.height !== message.height)) {
           const grows = message.width > canvas.width || message.height > canvas.height;
           canvas.width = message.width;
           canvas.height = message.height;
-          // A larger canvas can need larger textures; a smaller one takes smaller levels.
+          // A larger canvas can need larger bitmaps; a smaller one takes smaller levels.
           if (grows) for (const chapter of chapters.values()) replan(chapter);
-          // The caption keeps its CSS size: its picture is made again for the new fit.
-          if (captionWanted != null) {
-            paintCaption(tools, module);
-            return null;
-          }
         }
+        answer = { later: allPrepared() };
         break;
       case "add": {
-        const scene = getScenesMemoized(capabilities).get(message.id);
+        const { index, id, captions } = message;
+        const scene = getScenesMemoized(capabilities).get(id);
         // The videos dropped it: their next state takes it from the page too.
         if (scene == null) return null;
-        drop(message.index);
-        const loaded = module.load(scene);
+        drop(index);
+        const sampler = module.load(scene);
         const chapter: Loaded = {
-          index: message.index,
-          id: message.id,
-          info: loaded.info,
+          index,
+          id,
+          info: sampler.info,
           paths: new Map(),
           textures: [],
           plans: [],
           serves: [],
-          made: 0,
+          waiting: [],
           live: true,
-          sampler: loaded,
-          captions: message.captions,
+          sampler,
+          captions,
         };
-        chapters.set(message.index, chapter);
+        chapters.set(index, chapter);
         replan(chapter);
-        // The caption of this chapter takes its new shape.
-        if (captionWanted?.index === message.index) {
-          paintCaption(tools, module);
-          return null;
-        }
+        answer = { later: prepared(chapter).then(() => (chapter.live ? { index, id } : null)) };
         break;
       }
       case "remove":
@@ -358,30 +379,28 @@ function renderWorker(capabilities: Capabilities<TaskIo>) {
         wanted = { index: message.index, seconds: message.seconds, camera: message.camera };
         draw(tools);
         return null;
-      case "texture":
-        return makeTexture(tools);
       case "caption":
         captionWanted = message;
-        paintCaption(tools, module);
-        return null;
+        break;
       case "clear":
         for (const index of chapters.keys()) drop(index);
         wanted = { index: null, seconds: 0, camera: 0 };
         break;
     }
-    // A change of the canvas or of the chapters: paint the wanted frame again.
-    painted = null;
-    draw(tools);
-    return null;
+    // A change of the canvas, of the chapters or of the caption: paint the wanted frame again. The caption keeps its CSS
+    // size: its picture is made again for a new fit, and for a new shape.
+    paintCaption(tools, module);
+    return answer;
   }
 
-  /** Takes one message of the page: the frame shows when the task ends. It says whether textures
-   * wait to be made (the page then asks for "texture" tasks), and the texture that it made. */
-  async function takeMessage(message: ToRender): Promise<Rendered> {
+  /** Takes one message of the page: the frame shows when the task ends. */
+  async function takeMessage(message: ToRender): Promise<Taken> {
     const module = await getSamplerMemoized(capabilities);
-    const made = await apply(message, module);
+    const tools = toolsOf(module);
+    const answer = apply(message, tools, module);
+    void getBitmaps(tools);
     if (message.kind === "show") await gate();
-    return { made, more: planning.size > 0 };
+    return answer;
   }
 
   // The slides of a video (#1262): the slide task paints one slide at a time, live, on the
@@ -446,7 +465,7 @@ function renderWorker(capabilities: Capabilities<TaskIo>) {
         if (plan == null) return undefined;
         // A picture that does not decode faults here: the stack frees the sampler and the
         // bitmaps made, then the failure goes up to the slide task (#1326).
-        const levels = loaded.texture(i, plan.width, plan.height);
+        const levels = module.texture(loaded.picture(i), plan.width, plan.height);
         const made = await Promise.all(
           levels.map((level) => createImageBitmap(new ImageData(level.pixels, level.width, level.height))),
         );
@@ -533,9 +552,8 @@ function renderWorker(capabilities: Capabilities<TaskIo>) {
 const getRenderWorkerMemoized = (capabilities: Capabilities<TaskIo>): ReturnType<typeof renderWorker> =>
   once(capabilities, "render-worker", () => renderWorker(capabilities));
 
-/** Takes one message of the page: the frame shows when the task ends. It says whether textures
- * wait to be made (the page then asks for "texture" tasks), and the texture that it made. */
-export function take(capabilities: Capabilities<TaskIo>, message: ToRender): Promise<Rendered> {
+/** Takes one message of the page: the frame shows when the task ends. The answer is the one of `ToRender`. */
+export function take(capabilities: Capabilities<TaskIo>, message: ToRender): Promise<Taken> {
   return getRenderWorkerMemoized(capabilities).take(message);
 }
 

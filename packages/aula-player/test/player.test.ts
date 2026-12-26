@@ -123,6 +123,8 @@ interface Told {
   place?: Place | null | undefined;
   /** The level of the sound: another mix is another sound. */
   level?: number | null | undefined;
+  /** False: the paint worker does not have the bitmaps of the new scenes yet (`prepare`). */
+  bitmaps?: boolean | null | undefined;
 }
 
 /** What a test puts in the place of a part of the player: the time that the viewer hears, and the painter. */
@@ -142,6 +144,13 @@ function setup(real?: Parts | null | undefined) {
   /** The pieces of the videos: one that did not change is the same object. */
   const pieces = new Map<string, HeardPiece>();
   const seeks: Place[] = [];
+  /** The scenes that the paint worker has with no bitmaps, and what the player does when they are prepared. */
+  const unprepared: number[] = [];
+  let onPrepared: ((scene: number) => void) | null | undefined = null;
+  /** The paint worker has the bitmaps of each scene. */
+  const prepare = (): void => {
+    for (const scene of unprepared.splice(0)) onPrepared?.(scene);
+  };
   /** The videos' next state: the length of each chapter, and each chapter whose scene is loaded (null: not loaded). */
   const publish = (lengths: number[], parts: (Part | null | undefined)[], told?: Told | null | undefined): void => {
     const { working, speed, voice, level } = {
@@ -216,6 +225,7 @@ function setup(real?: Parts | null | undefined) {
       markdown: "",
     };
     states.send(watch, state);
+    if (told?.bitmaps !== false) prepare();
   };
   const shown: (number | null | undefined)[] = [];
   /** The time and the camera time of each `show`, in 1/60 seconds. */
@@ -317,7 +327,12 @@ function setup(real?: Parts | null | undefined) {
         catalog: unused,
       }),
     },
-    thread: { start: silentWorker, paint: new URL("https://host.example/site/assets/paint-worker.js"), voice: null },
+    thread: {
+      start: silentWorker,
+      paint: new URL("https://host.example/site/assets/paint-worker.js"),
+      bitmap: new URL("https://host.example/site/assets/bitmap-worker.js"),
+      voice: null,
+    },
     assets: { wasm: () => new Promise(() => undefined), voice: null, cache: { caches: null, subtle: null } },
     page: {
       channel,
@@ -369,6 +384,10 @@ function setup(real?: Parts | null | undefined) {
       const message: Extract<ToRender, { kind: "add" }> = { kind: "add", index, id: scene, captions };
       added.push(structuredClone(message, { transfer: transferables(message) }));
       loads.push(index);
+      unprepared.push(scene);
+    },
+    onPrepared: (listener) => {
+      onPrepared = listener;
     },
     thumbnail: () => undefined,
     remove: (index) => {
@@ -415,6 +434,7 @@ function setup(real?: Parts | null | undefined) {
   return {
     player,
     publish,
+    prepare,
     seeks,
     plays,
     audios,
@@ -595,7 +615,7 @@ describe("the player", () => {
         if (message.kind !== "show") throw new Error("only pictures");
         paint(canvas.context, sampler.frame(message.seconds, message.camera), loaded, fit, tools);
         tips.push(canvas.tip());
-        return Promise.resolve({ made: null, more: false });
+        return Promise.resolve(null);
       });
       const { at, audio: sound } = blockAudio();
       const { player, publish, audio } = setup({
@@ -1061,6 +1081,24 @@ describe("the player", () => {
     expect(player.tick(0, 0)).toMatchObject({ loading: true, wait: { kind: "sound", chapter: 1 } });
   });
 
+  test("a chapter plays only when it is prepared: a loaded one with no bitmaps is not in the ready parts, and the wait is for its picture", async () => {
+    await using _run = await videoRun(await pageEngine());
+    const { player, publish, prepare, audio } = setup();
+    player.choose("a", true);
+    publish([4, 4], [done(4), null]);
+    publish([4, 4], [done(4), done(4)], { bitmaps: false });
+    player.seek(5);
+    audio.advance(0.2);
+    expect(player.tick(0, 0)).toMatchObject({
+      loading: true,
+      ready: [{ start: 0, end: 4 }],
+      wait: { kind: "picture", chapter: 1 },
+    });
+    prepare();
+    audio.advance(0.2);
+    expect(player.tick(0, 0)).toMatchObject({ playback: "playing", waiting: false, ready: [{ start: 0, end: 8 }] });
+  });
+
   test("a pick of a voice is one wait at the position: the old voice stops at once, and it plays when 2 s of the new voice are ready", async () => {
     await using _run = await videoRun(await pageEngine());
     const { player, publish, audio, shown } = setup();
@@ -1161,6 +1199,8 @@ describe("the player", () => {
     await using _run = await videoRun(await pageEngine());
     const { player, publish, plays, audios, loads, out, audio } = setup();
     player.choose("a", true);
+    // The scene comes first: it is prepared before the sound.
+    publish([4], [heard(4, 0)]);
     publish([4], [heard(4, 3)]);
     audio.advance(0.5);
     player.tick(0, 0);
