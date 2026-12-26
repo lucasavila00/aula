@@ -20,6 +20,9 @@ pub struct Limits {
     pub time: Duration,
 }
 
+/// Those of `--isolation sandbox`.
+pub const SANDBOX: Limits = Limits { memory: 4 << 30, time: Duration::from_secs(15 * 60) };
+
 /// Waits for the end of `child`, which started now. It kills the child when it goes over one of `limits`: the error for the
 /// person. After `ended` has a message or is closed, it only waits.
 ///
@@ -29,11 +32,7 @@ pub struct Limits {
 /// # Errors
 ///
 /// The system does not kill the child, or does not give its end.
-pub fn watch(
-    mut child: Child,
-    limits: Limits,
-    ended: &Receiver<()>,
-) -> io::Result<Option<String>> {
+pub fn watch(mut child: Child, limits: Limits, ended: &Receiver<()>) -> io::Result<Option<String>> {
     let start = Instant::now();
     let mut system = System::new();
     let over = loop {

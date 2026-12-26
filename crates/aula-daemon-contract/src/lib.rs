@@ -67,6 +67,10 @@ pub struct Run {
     pub umask: u32,
     /// The text on the stdin of the client. `None`: the command reads no stdin.
     pub stdin: Option<String>,
+    /// Whether the command gets the wall of `--isolation sandbox`. Only a daemon for one command takes it.
+    pub sandbox: bool,
+    /// The origin of `--cloud`: the server of the hosted files.
+    pub cloud: Option<String>,
 }
 
 /// A message of the daemon.

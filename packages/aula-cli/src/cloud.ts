@@ -1,5 +1,5 @@
 // The aula-cloud install of a run. The hosted files of the run (the voice weights, the G2P of the language) come from
-// it, not from aula's host. In a build on a server (`AULA_SERVER`), it is that server. In another run, it is the `cloud`
+// it, not from aula's host. With `--cloud`, it is that install. Without it, it is the `cloud`
 // field of the aula.json of the repository of the command: the CLI reads it one time, when the command starts
 // (`startCloud`), and the downloads get it from there (`getCloud`). A run that no command started (a test) has none: its
 // hosted files come from aula's host.
@@ -24,7 +24,7 @@ export function startCloud(
   capabilities.runStorage.set(KEY, declared._tag === "Right" ? declared.right?.cloud : null);
 }
 
-/** The aula-cloud install of the run: the server that builds, else that of `startCloud`, or null when the run has none. */
+/** The aula-cloud install of the run: that of `--cloud`, else that of `startCloud`, or null when the run has none. */
 export function getCloud(capabilities: Capabilities<EnvCapability | RunStorageCapability>): string | null | undefined {
   return capabilities.env.cloud ?? capabilities.runStorage.get<string>(KEY);
 }

@@ -21,6 +21,8 @@ nix = { version = "0.32", default-features = false, features = ["signal"] }
 rustix = { version = "1", features = ["fs", "process", "stdio"] }
 serde_json.workspace = true
 signal-hook = { version = "0.4", default-features = false }
+tempfile = "3"
+url = "2"
 
 [build-dependencies]
 serde_json.workspace = true

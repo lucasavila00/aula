@@ -12,7 +12,7 @@ files:
 | Path | Files |
 | --- | --- |
 | `/dev/null/aula/…` | The files of the release, from the memory of the program. No disk can have a file at such a path. |
-| Each other path | The disk, or the folders of a build on a server |
+| Each other path | The disk, or the folders of the sandbox |
 
 `aula install` starts the package manager and makes links, which JavaScript cannot do here: `src/install.rs`
 does its steps.
@@ -37,7 +37,8 @@ The JavaScript reads all the other ones.
 | --- | --- |
 | `aula --commit` | It prints the hash of the commit that the program is made from. |
 | `aula --highlight` | It reads the argument of `host.highlight` as JSON on stdin, and prints its answer. The tests of `m.Code` that run in Node get their colours from it. |
-| `--isolation <none or process>` | On a command that runs the code of a video: the process that runs it (below). The default is `none`. |
+| `--isolation <none, process or sandbox>` | On a command that runs the code of a video: the process that runs it (below). The default is `none`. |
+| `--cloud <origin>` | The aula-cloud install of the hosted files, in place of the `cloud` of `aula.json`. |
 | `aula daemon run <socket>` | It is the daemon ([`aula-daemon`](../aula-daemon)): a process that stays open and runs the commands of its clients. Its stdin is the socket at the path `<socket>`, on which it listens. |
 | `aula daemon run --once` | It is a daemon for one command. The messages are on its stdin and its stdout, and it ends with the command. |
 | `aula daemon status` | It shows the daemon of this build of the program. |
@@ -58,6 +59,9 @@ the command ([`aula-daemon`](../aula-daemon)):
 | --- | --- | --- |
 | `SharedDaemon` | `--isolation none`, the default | A socket. The command starts the daemon when none runs (`src/daemon.rs`). |
 | `OwnDaemon` | `--isolation process`, and `AULA_SERVER` | The stdin and the stdout of `aula daemon run --once`, a child of the command. It makes no socket, because the sandbox of an agent can forbid them. |
+
+`--isolation sandbox` uses `OwnDaemon` too. The daemon gives the code a wall (`Wall` of `aula-daemon`), and the command
+ends the daemon when it goes over its memory or its time (`src/sandbox.rs`).
 
 ### The time zone and the language
 
@@ -95,7 +99,7 @@ V8 compiles the WebAssembly of the engine one time at each start, for all the is
 
 ### Limits
 
-`AULA_SERVER` gives the limits of a build on a server. A person runs their own code, so a command has no time limit. The code of a chapter that runs for 60 s with no end stops the command. The JavaScript heap has the limit that
+Only `--isolation sandbox` has a limit of the memory and of the time of a command. The code of a chapter that runs for 60 s with no end stops the command. The JavaScript heap has the limit that
 Node has on the same machine (4 GB with 16 GB of memory or more). The array buffers and the
 WebAssembly memories have no limit, as in Node.
 

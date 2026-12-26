@@ -1,12 +1,16 @@
-//! `--isolation`: the process in which a command that runs the code of a video runs.
+//! `--isolation` and `--cloud`: the process in which a command runs, and what its code reaches.
 
 use std::collections::BTreeMap;
 use std::error::Error;
 
+use url::Url;
+
 /// The commands that run the code of a video.
 const COMMANDS: [&str; 7] = ["check", "timeline", "preview", "draw", "build", "export", "mix"];
 
-const OPTION: &str = "--isolation";
+const ISOLATION: &str = "--isolation";
+const LEVELS: &str = "none, process or sandbox";
+const CLOUD: &str = "--cloud";
 
 /// Where a command runs.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -15,40 +19,69 @@ pub enum RunsIn {
     SharedDaemon,
     /// `--isolation process`: in a daemon of its own.
     OwnDaemon,
+    /// `--isolation sandbox`: in a daemon of its own, behind a wall.
+    Sandbox,
     /// In the process of the command: it runs no code of a video.
     ThisProcess,
 }
 
-/// Takes `--isolation <level>` out of `args`: where the command runs. Without the option, the level is `none`.
+/// The options of a command that the program reads itself. The code of a video never sees them.
+pub struct Options {
+    pub runs_in: RunsIn,
+    /// The origin of `--cloud`: the server of the hosted files.
+    pub cloud: Option<String>,
+}
+
+/// Takes `--isolation <level>` and `--cloud <origin>` out of `args`. Without `--isolation`, the level is `none`.
 pub fn take(
     args: &mut Vec<String>,
     variables: &BTreeMap<String, String>,
-) -> Result<RunsIn, Box<dyn Error>> {
-    let runs_a_video = args.first().is_some_and(|first| COMMANDS.contains(&first.as_str()));
-    let mut given = None;
-    while let Some(at) = args.iter().position(|arg| arg == OPTION) {
-        if !runs_a_video {
-            let why = "is for the commands that run the code of a video";
-            return Err(format!("error: {OPTION} {why}").into());
-        }
-        if given.is_some() {
-            return Err(format!("error: {OPTION} is given two times").into());
-        }
-        args.remove(at);
-        if at == args.len() {
-            return Err(format!("error: {OPTION} takes none or process").into());
-        }
-        given = Some(place(&args.remove(at))?);
+) -> Result<Options, Box<dyn Error>> {
+    let command = args.first().cloned().unwrap_or_default();
+    let runs_a_video = COMMANDS.contains(&command.as_str());
+    let level = value_of(args, ISOLATION, LEVELS)?;
+    if level.is_some() && !runs_a_video {
+        let why = "is for the commands that run the code of a video";
+        return Err(format!("error: {ISOLATION} {why}").into());
+    }
+    let place = level.as_deref().map_or(Ok(RunsIn::SharedDaemon), place)?;
+    let cloud = value_of(args, CLOUD, "an origin, for example https://videos.example.com")?;
+    if cloud.is_some() && !runs_a_video && command != "narrate" {
+        let why = "is for narrate and for the commands that run the code of a video";
+        return Err(format!("error: {CLOUD} {why}").into());
+    }
+    if let Some(cloud) = cloud.as_deref().filter(|cloud| !is_origin(cloud)) {
+        let takes = "takes an origin, for example https://videos.example.com";
+        return Err(format!("error: {CLOUD} {takes}, and it is {cloud}").into());
     }
     let help = args.iter().any(|arg| arg == "--help" || arg == "-h");
-    if !runs_a_video || help {
-        return Ok(RunsIn::ThisProcess);
+    let runs_in = if !runs_a_video || help {
+        RunsIn::ThisProcess
+    } else if variables.contains_key("AULA_SERVER") {
+        // Two builds of a server share no process.
+        RunsIn::OwnDaemon
+    } else {
+        place
+    };
+    Ok(Options { runs_in, cloud })
+}
+
+/// Takes `<option> <value>` out of `args`: the value. `takes` is what the value is.
+fn value_of(
+    args: &mut Vec<String>,
+    option: &str,
+    takes: &str,
+) -> Result<Option<String>, Box<dyn Error>> {
+    let Some(at) = args.iter().position(|arg| arg == option) else { return Ok(None) };
+    args.remove(at);
+    if at == args.len() {
+        return Err(format!("error: {option} takes {takes}").into());
     }
-    // Two builds of a server share no process.
-    if variables.contains_key("AULA_SERVER") {
-        return Ok(RunsIn::OwnDaemon);
+    let value = args.remove(at);
+    if args.iter().any(|arg| arg == option) {
+        return Err(format!("error: {option} is given two times").into());
     }
-    Ok(given.unwrap_or(RunsIn::SharedDaemon))
+    Ok(Some(value))
 }
 
 /// The place of the level `level`.
@@ -56,6 +89,14 @@ fn place(level: &str) -> Result<RunsIn, Box<dyn Error>> {
     match level {
         "none" => Ok(RunsIn::SharedDaemon),
         "process" => Ok(RunsIn::OwnDaemon),
-        _ => Err(format!("error: {OPTION} takes none or process, and it is {level}").into()),
+        "sandbox" => Ok(RunsIn::Sandbox),
+        _ => Err(format!("error: {ISOLATION} takes {LEVELS}, and it is {level}").into()),
     }
+}
+
+/// Whether `text` is a scheme, a host and a port, with no path.
+fn is_origin(text: &str) -> bool {
+    Url::parse(text).is_ok_and(|url| {
+        ["http", "https"].contains(&url.scheme()) && url.origin().ascii_serialization() == text
+    })
 }

@@ -103,11 +103,11 @@ impl Commands {
         stop: &RunStop,
     ) -> Result<i32, RunError> {
         let args = run.args.clone();
-        let (remote, limits) = remote::of(self, run, Arc::clone(client))
+        let (remote, memory) = remote::of(self, run, Arc::clone(client))
             .map_err(|error| RunError::Code(error.to_string()))?;
         let Self { modules, entry, step, .. } = self;
         let (kept, stop) = (Arc::clone(kept), stop.clone());
-        Program { modules, entry, limits, step: *step, kept, stop }.run(&args, remote)
+        Program { modules, entry, memory, step: *step, kept, stop }.run(&args, remote)
     }
 }
 

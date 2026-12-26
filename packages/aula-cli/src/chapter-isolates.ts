@@ -31,6 +31,8 @@ export interface ChapterStart {
   videos: readonly string[];
   /** The chapters (from 1) whose modules load: all when null. */
   only: readonly number[] | null | undefined;
+  /** Whether the isolate prints what a long step did (`log.working`). */
+  working: boolean;
 }
 
 /** A call of one step of `ChapterWork`. */
@@ -65,7 +67,12 @@ export function chapterIsolates(
   built: Pick<BuiltRepository, "copy" | "ids">,
   only: readonly number[] | null | undefined,
 ): ChapterIsolates {
-  const run = capabilities.isolates({ repository: built.copy, videos: built.ids, only });
+  const run = capabilities.isolates({
+    repository: built.copy,
+    videos: built.ids,
+    only,
+    working: capabilities.log.working != null,
+  });
   const written: { place: readonly number[]; message: boolean; text: string }[] = [];
   const print = (): void => {
     const inPlace = written.splice(0).toSorted((a, b) => {

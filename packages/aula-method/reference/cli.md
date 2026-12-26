@@ -21,6 +21,7 @@ When a newer aula is on npm, `check`, `timeline`, `preview`, `export` and `build
 | --- | --- |
 | `none` (the default) | The background process, which all commands share |
 | `process` | A process of its own, which ends with the command |
+| `sandbox` | A process of its own, which ends with the command. The code of the video gets only its folders and one address. |
 
 The result is the same:
 
@@ -29,6 +30,32 @@ npx aula check 3 --isolation process
 ```
 
 `install`, `narrate`, `--help` and `--version` run no code of a video. `--isolation` on them is an error.
+
+### The level `sandbox`
+
+It is for a repository that you do not trust. The code gets this:
+
+| What | What the code can use |
+| --- | --- |
+| Files | The current folder, the asset cache of aula, and a new folder for temporary files, which the command makes and removes. Each other path is the error `EACCES`, also through a link. |
+| Addresses | The origin of `--cloud`. Without `--cloud`: aula's host of the voice files. |
+| Environment variables | None |
+| Other programs | None. `export` needs ffmpeg, so it ends with an error. |
+| Memory | 4 GB. The command ends when it uses more. |
+| Time | 15 minutes. Then the command ends. |
+
+- The packages of the repository must be in the current folder. A package that is a link to another folder (a pnpm workspace) is not found.
+- `build` writes the site outside the repository, and the site must be in the current folder. Run the command in the folder that has the two:
+
+```sh
+npx aula build site --repository repo --isolation sandbox
+```
+
+The wall is V8, the JavaScript engine. It is no wall against a defect of V8.
+
+### `--cloud <origin>`
+
+The commands that run the code of a video, and `narrate`, get the voice files from this aula-cloud install, and not from the `cloud` of `aula.json`. The value is a scheme and a host, with no path: `https://videos.example.com`. A repository in the sandbox whose `aula.json` has a `cloud` needs this option: the person decides which address the code reaches, and not the repository.
 
 ### The background process
 

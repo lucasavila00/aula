@@ -106,6 +106,8 @@ impl Served {
             variables: [("NAME".to_owned(), "é".to_owned())].into(),
             umask,
             stdin: Some("in".to_owned()),
+            sandbox: false,
+            cloud: None,
         }))
     }
 

@@ -269,6 +269,9 @@ fn command(shared: &Shared, client: Client, run: Run) -> io::Result<()> {
         shared.log.line("refused: a client that does not see the files of the daemon");
         return answer(&writer, &Answer::OtherSystem);
     }
+    if run.sandbox {
+        return Err(io::Error::other("a command in a sandbox needs a daemon of its own"));
+    }
     if shared.replaced() {
         shared.close_door("the program file was replaced");
         return answer(&writer, &Answer::OtherProgram);

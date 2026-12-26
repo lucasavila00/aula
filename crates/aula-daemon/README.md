@@ -26,6 +26,15 @@ The code of a command runs in new isolates. Nothing that it made is there for th
 `Commands::once` runs one command for one client, on any two streams. It has no socket, no log and no idle time. The
 code that runs the command, and the host that the command gets (`src/remote.rs`), are the same.
 
+### Code that a person does not trust
+
+| Part | What it does |
+| --- | --- |
+| `Wall` | The files, the addresses and the memory that the host gives a command with `Run::sandbox` |
+| `watch` | It ends the process of a command that goes over its memory or its time. The process that started it calls it. |
+
+Only a daemon for one command takes `Run::sandbox`: its memory is the memory of that command.
+
 ### The end
 
 A daemon that ends removes its socket before a client can see that it ends. So a client that connects again finds no

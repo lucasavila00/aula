@@ -442,7 +442,7 @@ impl fmt::Display for RunError {
         match self {
             Self::Code(error) => f.write_str(error),
             Self::Memory(limit) => {
-                write!(f, "the run used more than its {} MB of memory", limit >> 20)
+                write!(f, "error: the code used more than {} MB of JavaScript memory", limit >> 20)
             }
             Self::Step(limit) => write!(
                 f,

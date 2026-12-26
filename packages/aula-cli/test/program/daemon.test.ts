@@ -206,10 +206,10 @@ test("a stop ends a command with an error, and a command with no end stops no ot
   expect(stderr.endsWith("\n  fix: run the command again. It starts a new one.\n")).toBe(true);
 });
 
-test("with --isolation process, no process and no socket stay", LIMITS, async () => {
+test.for(["process", "sandbox"])("with --isolation %s, no process and no socket stay", LIMITS, async (level) => {
   await using daemon = await daemonFolder();
   const cwd = await endless(daemon.at("endless"));
-  const args = ["check", "--isolation", "process"];
+  const args = ["check", "--isolation", level];
   const running = await startAula(args, { cwd, env: daemon.env, text: "started\n" });
   // Only the command gets the signal. Its stdout and its stderr close when no process has them.
   running.child.kill("SIGKILL");
@@ -222,9 +222,9 @@ test("a wrong --isolation is an error", LIMITS, async () => {
   const cwd = await daemon.repository("repository");
   const run = async (args: readonly string[]) => said(await daemon.run(cwd, args));
   expect(await run(["check", "--isolation", "no"])).toBe(
-    "error: --isolation takes none or process, and it is no\nexit 1\n",
+    "error: --isolation takes none, process or sandbox, and it is no\nexit 1\n",
   );
-  expect(await run(["check", "--isolation"])).toBe("error: --isolation takes none or process\nexit 1\n");
+  expect(await run(["check", "--isolation"])).toBe("error: --isolation takes none, process or sandbox\nexit 1\n");
   expect(await run(["--version", "--isolation", "process"])).toBe(
     "error: --isolation is for the commands that run the code of a video\nexit 1\n",
   );

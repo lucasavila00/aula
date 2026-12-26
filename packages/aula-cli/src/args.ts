@@ -88,12 +88,22 @@ export type OptionName = keyof typeof OPTIONS;
 const repositoryOptions = (command: CommandName): readonly OptionName[] =>
   command === "narrate" ? [] : ["--repository"];
 
-/** The option that the `aula` program takes out of the arguments before the parser gets them
- * (crates/aula-cli/src/isolation.rs). Only the help has it. */
+/** The options that the `aula` program takes out of the arguments before the parser gets them
+ * (crates/aula-cli/src/isolation.rs). Only the help has them. */
 const ISOLATION: readonly [string, string] = [
-  "--isolation <none|process>",
-  "none: the command runs in the background process that all commands share; process: it runs in a process of its own, which ends with it (default: none)",
+  "--isolation <none|process|sandbox>",
+  "none: the command runs in the background process that all commands share; process: it runs in a process of its own, which ends with it; sandbox: as process, for code that you do not trust: the code reaches only its folders and one address, with 4 GB and 15 minutes (default: none)",
 ];
+const CLOUD: readonly [string, string] = [
+  "--cloud <origin>",
+  "the aula-cloud install that gives the voice files and gets the requests of the command (default: the cloud of aula.json, or aula's host)",
+];
+
+/** The options of `command` that only its help has. */
+function programOptions(command: CommandName): readonly (readonly [string, string])[] {
+  if (command === "install") return [];
+  return command === "narrate" ? [CLOUD] : [ISOLATION, CLOUD];
+}
 
 /** A command: its arguments and options in the order of its usage line, the options that it
  * needs (`required`), a one-line summary for the list of the commands, and the description of its
@@ -269,8 +279,7 @@ export function commandHelp(command: CommandName): string {
         const option: Option = OPTIONS[name];
         return [option.value == null ? name : `${name} ${option.value}`, option.about];
       }),
-      // The other two run no code of a video.
-      ...(command === "install" || command === "narrate" ? [] : [ISOLATION]),
+      ...programOptions(command),
     ]),
     "",
     EXIT,
