@@ -59,19 +59,20 @@ export interface Host {
   /** Writes the exact text: it adds no newline. */
   readonly stdout: (text: string) => void;
   readonly stderr: (text: string) => void;
+  /** Writes a line of the progress of aula to stderr, a terminal. It does not wait for the types of the repository. */
+  readonly progress: (text: string) => void;
   /** All the text on stdin, or an empty text when a person can type there. */
   readonly stdin: () => string;
   readonly fs: HostFs;
   /** The check of the types of the videos (ADR 51): a run has one. */
   readonly types: {
-    /** Starts it for the open repository: a promise of the type errors, which has no value while the types are
-     * correct. From then on, an `import()` of a lazy part asks for the errors of the entry, of the part and of the files
-     * that they import, and runs the code of the part when they are correct. After a type error it does not go on. */
+    /** Starts it for the open repository. The code of the repository runs at the same time. What changes something outside
+     * the isolates (`stdout`, `stderr`, `fetch`, `ffmpeg`, `draw` and each write of `fs`) waits for its answer. A type
+     * error ends the run, and `run` starts again in a new isolate. Only there, the promise has a value: the type errors,
+     * at once. No code of the repository runs then. */
     readonly start: (input: TypesInput) => Promise<readonly Diagnostic[]>;
     /** Gives it the videos, after the code of the entry ran. */
     readonly use: (videos: TypesVideos) => void;
-    /** A promise that has its value when the types of all that loaded are correct, also when no part loaded. */
-    readonly checked: () => Promise<void>;
   };
   /** Installs this version of aula in `folder` (`aula install`): the lines to print, and an error for each
    * step that failed. With `dryRun`, it changes nothing and gives what it would do. A host that does not

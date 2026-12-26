@@ -7,7 +7,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use rustls::RootCertStore;
 use tokio::runtime::{self, Runtime};
 
-use crate::host::{Args, Failure, Return, Scope, only_first, set, settled, text};
+use crate::host::{Args, Failure, Return, Scope, may_change, set, settled, text};
 use crate::jobs::{self, Promise};
 use crate::network::{self, Client, Response, certificates};
 use crate::platform;
@@ -40,7 +40,8 @@ impl Going {
         going.then(work)
     }
 
-    fn end(&self) {
+    /// The run ends: `hold` does nothing from now on.
+    pub fn end(&self) {
         *self.0.lock().unwrap_or_else(PoisonError::into_inner) = false;
     }
 }
@@ -195,7 +196,7 @@ pub fn fetch(scope: Scope<'_, '_, '_>, args: Args<'_>, given: Return<'_>) {
     let body = v8::Local::<v8::Uint8Array>::try_from(property(scope, init, "body"));
     let body = body.ok().map(|body| body.get_contents(&mut [0; IN_HEAP]).to_vec());
     let request = network::Request { url, method, headers, body };
-    if only_first(scope).is_none() {
+    if may_change(scope).is_none() {
         return;
     }
 

@@ -415,7 +415,6 @@ export async function runBuild(capabilities: BuildCapabilities, cwd: string, opt
   const aula = capabilities.env.version;
   const forServer = options.forServer;
   const thumbnails = options.thumbnails;
-  await using work = await tempFolder(capabilities, path.join(capabilities.env.temp, "aula-site-"));
   const elapsed = (start: number): number => Math.max(0, Math.round(capabilities.clock.now() - start));
 
   let start = capabilities.clock.now();
@@ -449,6 +448,8 @@ export async function runBuild(capabilities: BuildCapabilities, cwd: string, opt
   };
   if (!checked.ok) return fail(findingsOf(checked.findings, "error"));
   const { drawn } = checked;
+  // After the check: a type error ends the run, and then nothing removes a folder.
+  await using work = await tempFolder(capabilities, path.join(capabilities.env.temp, "aula-site-"));
 
   start = capabilities.clock.now();
   capabilities.log.progress?.("making the site");

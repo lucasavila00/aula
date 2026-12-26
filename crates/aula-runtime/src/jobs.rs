@@ -130,6 +130,11 @@ impl<W> Threads<W> {
             let _ = thread.join();
         }
     }
+    /// Gives no more work to the threads, and does not wait for them.
+    pub fn leave(&mut self) {
+        self.queue = None;
+        self.threads.clear();
+    }
 }
 
 /// A job.

@@ -2,7 +2,7 @@
 
 ## Decision
 
-**A command checks the types of all that it asks for, and of nothing else.** A type error is an error of aula: the command ends, and shows the type errors. The code of a chapter or a thumbnail runs only when its types are correct.
+**A command checks the types of all that it asks for, and of nothing else.** A type error is an error of aula: the command ends, and shows the type errors. The code runs at the same time as the check, and nothing that it does leaves aula before its types are correct.
 
 | When | The files whose errors count |
 | --- | --- |
@@ -40,9 +40,15 @@ The order of a command:
 
 1. aula loads the entry and the files that it imports with a statement, and runs their code. The code says which videos there are.
 2. The chapters of the command load. aula asks `tsc` for the errors of the entry, of the chapters and of all that they import: one question.
-3. When the types are correct, the code of the chapters runs.
+3. The code of the chapters runs at the same time.
+4. What the code or the command prints, writes, sends or starts waits for the answer. Most times the answer is there before. The progress lines of aula in a terminal do not wait.
+5. A type error ends all the code of the command, also code that never ends. aula then shows only the type errors.
 
-When the code of the entry fails, aula asks for the types of the entry with nothing left out, and a type error is shown before the error of the code.
+To show the errors, the program runs again in a new isolate, with the errors and with no code of the project. So a type error has the same form as each other error, also with `--json` and in the metadata file of `aula build --for-server`.
+
+aula keeps the text that the code of the entry prints, and shows it when the types of the command pass. So a `console.log` in the `index.ts` of the project does not wait, and it checks no other video.
+
+When the code of the entry fails, aula asks for the types of the entry with nothing left out. A type error is before each other error.
 
 ## Why
 
@@ -56,7 +62,8 @@ When the code of the entry fails, aula asks for the types of the entry with noth
 - Microsoft does not promise that the messages of the API stay the same. So aula pins the exact version, and an update of TypeScript can need a change in aula.
 - `aula`, and not the system, keeps `tsc` in the project: a defect in `tsc` could read another file.
 - On a server, the memory limit of a build is for `aula` and `tsc` together.
-- With a type error, the code of the entry ran already, so what it wrote with `console` is in the output.
+- A type error takes about 40 ms more to show than with code that waits: the program starts a second time. A check with no type error takes about 50 ms less.
+- When the code of the entry never ends, its text comes only at the time limit.
 - The check of one chapter does not find an error in the module of another video, or in a list of videos that has a wrong value next to a video that is left out. The check of all does.
 - An author installs nothing for the check and does not run `tsc`.
 - A video with a type error does not build, in aula-cloud too.

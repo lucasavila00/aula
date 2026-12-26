@@ -422,8 +422,6 @@ export async function checkRepository(
       // It gives the function that reports the check: the reports are in the order of the playlist.
       const checkOne = async (video: LazyVideo, index: number): Promise<() => void> => {
         const chapterLoad = await chapters(video.id);
-        // The title card loads no chapter: then no import asked for the types.
-        await capabilities.typeCheck.checked();
         if (chapterLoad._tag === "Left") return failedVideo(index, video, chapterLoad.left);
         try {
           const own = parts?.get(video.id);
