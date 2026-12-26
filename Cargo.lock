@@ -405,6 +405,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "aula-daemon"
+version = "0.1.0"
+dependencies = [
+ "aula-daemon-contract",
+ "aula-install",
+ "aula-runtime",
+ "sysinfo",
+]
+
+[[package]]
+name = "aula-daemon-contract"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "aula-diagnostic"
 version = "0.1.0"
 dependencies = [

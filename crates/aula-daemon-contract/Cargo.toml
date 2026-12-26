@@ -1,0 +1,15 @@
+[package]
+name = "aula-daemon-contract"
+description = "The messages between the aula command and the aula daemon."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json.workspace = true
+
+[lints]
+workspace = true

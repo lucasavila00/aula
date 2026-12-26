@@ -1,0 +1,17 @@
+[package]
+name = "aula-daemon"
+description = "The aula daemon: one process that stays open in the background and runs the commands of the aula program."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[dependencies]
+aula-daemon-contract.workspace = true
+aula-install.workspace = true
+aula-runtime.workspace = true
+sysinfo = { version = "0.38", default-features = false, features = ["system"] }
+
+[lints]
+workspace = true
