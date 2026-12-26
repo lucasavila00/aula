@@ -4,7 +4,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { cp, mkdtempDisposable, readFile, symlink, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import process from "node:process";
 import { promisify } from "node:util";
 
@@ -17,7 +17,7 @@ import {
   type Page,
   type Request,
 } from "@playwright/test";
-import { faviconHref, type SiteList, VIEWS } from "aula-engine";
+import { faviconHref, type HostedFile, type SiteList, VIEWS } from "aula-engine";
 import type { FullStart } from "aula-engine/contract";
 
 import {
@@ -322,15 +322,15 @@ function keyOfHostedUrl(url: string): string {
   return pathname.slice(prefix.length);
 }
 
-/** The pin of aula-voice's weight file of the site of the fixtures (its page data). */
-function weightsOfFixtures(): { url: string; sha256: string; name: string } {
+/** aula-voice's weight file of the site of the fixtures (its page data). */
+function weightsOfFixtures(): HostedFile {
   const html = readFileSync(join(FIXTURES_SITE, "index.html"), "utf8");
   const data: unknown = JSON.parse(
     /<script id="aula-page" type="application\/json">(.*?)<\/script>/.exec(html)?.[1] ?? "{}",
   );
-  const weights: unknown = Reflect.get(Object(data), "live");
-  const field = (key: string) => String(Reflect.get(Object(weights), key));
-  return { url: `${field("host")}${field("name")}`, sha256: field("sha256"), name: field("name") };
+  const live: HostedFile | null | undefined = Reflect.get(Object(data), "live");
+  if (live == null) throw new Error("the page of the site of the fixtures names no weight file");
+  return live;
 }
 
 /** The key of a CDN file of the voice `id`. */
@@ -522,9 +522,10 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
   const app = join(temp.path, "videos-app");
   const installed = await cloud.install(app, HIGH_LIMITS);
   const local = installed.state;
-  const { url: hostedUrl, sha256: hostedSha256, name: hostedName } = weightsOfFixtures();
+  const weights = weightsOfFixtures();
+  const weightsName = basename(weights.key);
   await step("the install starts with no hosted file", async () => {
-    expect(local.hasObject(`cdn/${keyOfHostedUrl(hostedUrl)}`)).toBe(false);
+    expect(local.hasObject(`cdn/${weights.key}`)).toBe(false);
     expect(cloud.host.requests).toEqual([]);
   });
   // The server starts while the test publishes the packed aula and CLI on the fake npm registry and
@@ -961,7 +962,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       expect(cloud.speechCalls.length).toBeGreaterThan(0);
       firstHosted = [...cloud.host.requests];
       expect(new Set(firstHosted).size, firstHosted.join("\n")).toBe(firstHosted.length);
-      expect(firstHosted).toContain(new URL(hostedUrl).pathname);
+      expect(firstHosted).toContain(`/${CDN_FOLDER}${weights.key}`);
       for (const path of firstHosted)
         expect(local.hasObject(`cdn/${path.slice(1 + CDN_FOLDER.length)}`), path).toBe(true);
       // The player of this aula is stored, from npm.
@@ -1283,7 +1284,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
         expect(done.status, done.stdout + done.stderr).toBe(0);
       };
       aula("check");
-      expect(existsSync(join(cache, hostedSha256, hostedName))).toBe(true);
+      expect(existsSync(join(cache, weights.path))).toBe(true);
       // `aula check` of the commit "warned" on a computer gives the warnings of its build.
       const warned = join(temp.path, "warned-root");
       gitOk(work, "worktree", "add", "--detach", warned, commits["warned"] ?? "");
@@ -1370,7 +1371,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     if (size != null) await page.setViewportSize(size);
     sound = (await soundRequest).url().split("/").pop() ?? "";
     page.off("request", ask);
-    expect(pageRequests.filter((url) => url.endsWith(`/${hostedName}`))).toEqual([]);
+    expect(pageRequests.filter((url) => url.endsWith(`/${weightsName}`))).toEqual([]);
     // The video plays with no request to aula's host.
     expect(cloud.host.requests.length).toBe(hostRequests);
     // The built site serves a Range request of a file and a 404 for a missing path.
@@ -1611,10 +1612,9 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       expect((await fetch(`${APP}/aula-npm/${VERSION}/two-columns/index.html`)).status).toBe(404);
       // No other path serves the player or a CDN file: not /public/player/<version>/, and not /<key>.
       expect((await fetch(new URL(asset, `${APP}/public/player/${VERSION}/`))).status).toBe(404);
-      const weights = keyOfHostedUrl(hostedUrl);
-      expect((await fetch(`${APP}/${weights}`)).status).toBe(404);
+      expect((await fetch(`${APP}/${weights.key}`)).status).toBe(404);
       // A CDN file at /aula-cdn/<key>, for anyone; a key that is not in the manifest is 404.
-      const kept = await fetch(`${APP}/aula-cdn/${weights}`);
+      const kept = await fetch(`${APP}/aula-cdn/${weights.key}`);
       expect(kept.status).toBe(200);
       expect(kept.headers.get("access-control-allow-origin")).toBe("*");
       await kept.body?.cancel();
@@ -1884,7 +1884,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       expect(log.requests.filter((url) => /\/aula-speech\/|\.wav$/.test(url))).toEqual([]);
       // No voice model file, and no chunk of the code that reads it.
       expect(
-        log.requests.filter((url) => url.endsWith(`/${hostedName}`) || /\/assets\/live-voices-[\w-]+\.js$/.test(url)),
+        log.requests.filter((url) => url.endsWith(`/${weightsName}`) || /\/assets\/live-voices-[\w-]+\.js$/.test(url)),
       ).toEqual([]);
       expect(log.blocked).toEqual([]);
     },
