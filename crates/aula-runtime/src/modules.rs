@@ -102,14 +102,14 @@ fn load_code<'s>(
 /// (`Cow::Borrowed` of `'static`). It copies each other text.
 fn source_text<'s>(
     scope: &v8::PinScope<'s, '_>,
-    text: &Cow<'static, str>,
+    text: Cow<'static, str>,
 ) -> v8::Local<'s, v8::String> {
-    match *text {
+    match text {
         Cow::Borrowed(text) if text.is_ascii() => {
             v8::String::new_external_onebyte_static(scope, text.as_bytes())
                 .unwrap_or_else(|| v8::String::empty(scope))
         }
-        _ => string(scope, text),
+        text => string(scope, &text),
     }
 }
 
@@ -126,7 +126,7 @@ fn compile(
         return Some(loaded.clone());
     }
     let (text, code, source) = if let Some(Module { text, code }) = modules.given.remove(url) {
-        (source_text(scope, &text), code, None)
+        (source_text(scope, text), code, None)
     } else {
         let text = match source {
             Some(source) => {
