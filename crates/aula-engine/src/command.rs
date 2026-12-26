@@ -1,4 +1,4 @@
-//! The command-line rules of the CLI: the plan of a command, the one version of the aula packages
+//! The command-line rules of the CLI: whether a command narrates, the one version of the aula packages
 //! and the package paths. TypeScript
 //! only does the I/O and passes the values here.
 
@@ -6,19 +6,14 @@ use aula_diagnostic as d;
 
 use crate::bindings::aula::engine::types::Diagnostic;
 use crate::bindings::exports::aula::engine::engine::{
-    CommandName, CommandPlan, HostName, HostPackage, PackageParts,
+    CommandName, HostName, HostPackage, PackageParts,
 };
 
-/// The plan of `command` (`plan-command`). A command that narrates, or times the narration, has cues as
-/// its first tasks, so the CLI starts the voice of the language of its repository before it loads the
-/// repository.
-pub(crate) fn plan_command(command: CommandName) -> CommandPlan {
-    use CommandName::{Build, Check, Export, Install, Preview, Timeline};
-    CommandPlan {
-        narrates: matches!(command, Check | Build | Preview | Export | Timeline),
-        checks_version: command != Install,
-        checks_videos: command == Build,
-    }
+/// True when `command` narrates, or times the narration (`narrates`). It has cues as its first tasks, so the
+/// CLI starts the voice of the language of its repository before it loads the repository.
+pub(crate) const fn narrates(command: CommandName) -> bool {
+    use CommandName::{Build, Check, Export, Preview, Timeline};
+    matches!(command, Check | Build | Preview | Export | Timeline)
 }
 
 /// The `version-mismatch` diagnostic when the installed `@beff/aula` (`aula`) or
@@ -129,21 +124,13 @@ mod tests {
     use super::*;
 
     #[test]
-    fn command_plan_has_the_narrating_version_and_site_rules() {
+    fn the_commands_with_a_voice_narrate() {
         use CommandName::{Build, Check, Export, Install, Mix, Preview, Timeline};
         for command in [Check, Build, Preview, Export, Timeline] {
-            assert!(plan_command(command).narrates, "{command:?}");
+            assert!(narrates(command), "{command:?}");
         }
         for command in [Install, Mix] {
-            assert!(!plan_command(command).narrates, "{command:?}");
-        }
-        assert!(!plan_command(Install).checks_version);
-        for command in [Check, Build, Mix, Preview, Export, Timeline] {
-            assert!(plan_command(command).checks_version, "{command:?}");
-        }
-        assert!(plan_command(Build).checks_videos);
-        for command in [Check, Install] {
-            assert!(!plan_command(command).checks_videos, "{command:?}");
+            assert!(!narrates(command), "{command:?}");
         }
     }
 

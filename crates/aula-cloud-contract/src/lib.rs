@@ -770,7 +770,6 @@ data! {
         /// The place in the queue of a build that waits: 1 for the next one that starts. Null: it does not wait.
         pub place: Option<i64>,
         pub step: Option<String>,
-        pub site: Option<String>,
         pub error: Option<String>,
         /// The number of the warnings of its check.
         pub warning_count: i64,
@@ -780,7 +779,6 @@ data! {
         /// How long it ran, or runs or waits until now, in milliseconds. Null: it ended and did not run.
         pub milliseconds: Option<i64>,
         pub created_at: String,
-        pub queued_at: Option<String>,
         pub ended_at: Option<String>,
         pub time: String,
         /// The number of the version of main that this build is, or null.
@@ -1048,12 +1046,6 @@ data! {
         /// The name of the draft that the version published.
         pub draft_name: String,
         pub summary: Option<String>,
-    }
-    /// A video of a branch, and the link of the same video on main when main has it.
-    pub struct BranchVideo {
-        #[serde(flatten)]
-        pub video: Video,
-        pub main: Option<String>,
     }
     /// A place in the code of a project: a folder or a file, at a ref.
     pub struct CodeLocation {
@@ -1377,7 +1369,6 @@ data! {
         pub commits: Vec<CommitRow>,
         /// The number of all the commits that Publish squashes or squashed.
         pub commit_count: usize,
-        pub videos: Vec<BranchVideo>,
         /// The titles of the videos that get another link when the draft is published: the old link then opens nothing.
         pub new_links: Vec<String>,
         /// The videos of the newest passed build of the draft, or null when no build of the draft passed.
@@ -1487,7 +1478,6 @@ data! {
     pub struct VideoDiffProps {
         pub bar: TopBarData,
         pub head: PageHead,
-        pub address: String,
         pub video: VideoChange,
         pub changes: Changes,
         pub from: DiffFrom,
@@ -1795,7 +1785,6 @@ data! {
     pub struct PlaylistProps {
         pub bar: TopBarData,
         pub head: PageHead,
-        pub address: String,
         pub title: String,
         pub description: Option<String>,
         /// Null when the project is not listed, and for the playlist of a commit.

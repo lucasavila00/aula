@@ -566,7 +566,6 @@ async fn a_project_with_a_version_and_a_draft() {
         json!([props["commits"], props["commitCount"], props["builds"]]),
         json!([[], 1, []])
     );
-    assert_eq!(props["videos"][0]["main"], format!("http://app.test{video_link}"));
     // The title card is in the times.
     assert_eq!(props["current"]["videos"][0]["seconds"], 11.5);
     assert_eq!(props["current"]["videos"][0]["chapters"][0]["start"], 2.5);

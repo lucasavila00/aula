@@ -160,6 +160,5 @@ pub async fn video(
             href: version_href(&project.address, version),
         },
         base,
-        address: project.address.to_string(),
     })
 }

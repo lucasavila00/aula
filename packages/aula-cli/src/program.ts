@@ -157,7 +157,7 @@ async function prepare(
   const repository = repositoryOf(cwd, args);
   await oneVersion(capabilities, repository, version);
   const { engine } = await getEngineMemoized(capabilities);
-  if (engine.planCommand(command).narrates) void startVoice(capabilities, cwd, repository);
+  if (engine.narrates(command)) void startVoice(capabilities, cwd, repository);
 }
 
 /** A command that `runCommand` runs: `install` is the entry's, and `narrate` needs no repository. */

@@ -315,9 +315,6 @@ impl GuestTtsModel for TtsModelRes {
             Ok(TtsModel::new(TtsModelRes(RefCell::new(engine))))
         })
     }
-    fn hop(&self) -> u32 {
-        self.0.borrow().hop() as u32
-    }
     fn set_parity(&self, parity: bool) {
         self.0.borrow_mut().set_parity(parity);
     }

@@ -2104,20 +2104,9 @@ interface engine {
   keep-latest: func(file: string, now: f64, latest: string) -> result<_, diagnostic>;
 
   // the command line of the CLI
-  /// What the CLI does with a command around its run.
-  record command-plan {
-    /// True when the command narrates: the CLI starts the voice of the language of its
-    /// repository before it loads the repository.
-    narrates: bool,
-    /// True when the CLI checks that the three aula packages have one version before it runs
-    /// (`aula install` puts them at one version, so it skips the check).
-    checks-version: bool,
-    /// True when the command checks every video of its repository before its own step
-    /// (`aula build`).
-    checks-videos: bool,
-  }
-  /// The plan of `command`.
-  plan-command: func(command: command-name) -> command-plan;
+  /// True when `command` narrates: the CLI starts the voice of the language of its repository before it loads
+  /// the repository.
+  narrates: func(command: command-name) -> bool;
   /// The `version-mismatch` diagnostic when `@beff/aula` (`aula`) or `@beff/aula-method`
   /// (`method`) has another version than the running CLI `cli`; none when each installed
   /// package has the CLI's version (a package that is not installed is not compared).
@@ -2276,8 +2265,6 @@ interface tts {
   resource tts-model {
     /// Reads a weight file (`weight-file`). A bad file is an error.
     load: static func(weights: list<u8>) -> result<tts-model, diagnostic>;
-    /// Samples per frame.
-    hop: func() -> u32;
     /// The parity tests switch between the two builds.
     set-parity: func(parity: bool);
     /// Bytes of the weights and the work space.
