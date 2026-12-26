@@ -260,8 +260,8 @@ export function videosHost(
     }
     const frames = paragraphs.map(({ still }) => still);
     const pictures = await paintStills(capabilities, await read(scene), frames);
-    const stills = pictures.map((picture, at) => ({ picture, alt: paragraphs[at]?.alt ?? "" }));
-    post({ kind: "stilled", id, stills }, []);
+    const painted = pictures.map((picture, at) => ({ picture, alt: paragraphs[at]?.alt ?? "" }));
+    post({ kind: "stilled", id, stills: painted }, []);
   };
 
   /** The thumbnail of a video. Its scene is kept: a box that comes back into view asks again. */
