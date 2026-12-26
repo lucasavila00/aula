@@ -17,7 +17,7 @@ The work on a video has five steps. Each one uses the result of the one before i
 | --- | --- |
 | 1. Sources | `notes/<video>/`, or the place that the project skill gives |
 | 2. Plan | the `storyboard` header: the chapters, and the list of the objects that come back in the video |
-| 3. Objects | an SVG file for each icon, a function for each object in `assets.ts` (or the kit), and `asset-examples.ts`, which `aula draw` draws as one picture |
+| 3. Objects | an SVG file for each icon, a function for each object in `assets.ts` (or the kit), `asset-examples.ts`, which `aula draw` draws as one picture, and `thumbnail.ts` |
 | 4. Script and storyboard | each `paragraph` and `say`; each `metaphor`, `camera`, and the note and the timing of each `show` |
 | 5. Animation | the function of each `show` |
 
