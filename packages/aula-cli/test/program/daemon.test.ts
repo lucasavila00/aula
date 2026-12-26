@@ -145,25 +145,21 @@ test("each level gives the same answer, after each change", LIMITS, async () => 
   expect(codes).toEqual([0, 0, 1, 0]);
 });
 
-test("four commands at the same time see each change of the types", LIMITS, async () => {
+// `a_run_sees_each_change_in_the_tsc_that_is_open` (Rust) has each kind of change. Here, commands run at the same time.
+test("four commands at the same time see a change of the types", LIMITS, async () => {
   await using daemon = await daemonFolder();
   const cwd = await daemon.repository("repository");
   const chapter = path.join(cwd, "a-bank-in-two-columns.ts");
-  const good = await fs.readFile(chapter, "utf8");
-  const uses = `import { side } from "./side.ts";\n${good}\nexport const twice: number = side;\n`;
-  const steps = [
-    { file: chapter, text: uses, code: 1 },
-    { file: path.join(cwd, "side.ts"), text: "export const side = 1;\n", code: 0 },
-    { file: path.join(cwd, "side.ts"), text: 'export const side = "a";\n', code: 1 },
-    { file: chapter, text: good, code: 0 },
-  ];
-  for (const { file, text, code } of steps) {
-    await fs.writeFile(file, text);
-    const [alone, ...shared] = await Promise.all(
-      ["process", "none", "none", "none", "none"].map((level) => daemon.run(cwd, ["check", "--isolation", level])),
-    );
-    expect(alone?.code).toBe(code);
-    for (const one of shared) expect(one).toEqual(alone);
+  const uses = 'import { side } from "./side.ts";\nexport const twice: number = side;\n';
+  await fs.appendFile(chapter, uses);
+  for (const { side, code } of [
+    { side: '"a"', code: 1 },
+    { side: "1", code: 0 },
+  ]) {
+    await fs.writeFile(path.join(cwd, "side.ts"), `export const side = ${side};\n`);
+    const [first, ...others] = await Promise.all([1, 2, 3, 4].map(() => daemon.run(cwd, ["check"])));
+    expect(first?.code).toBe(code);
+    for (const one of others) expect(one).toEqual(first);
   }
 });
 
