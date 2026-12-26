@@ -24,8 +24,7 @@
 # aula-cloud-contract (the pages and the actions of aula-cloud, in Rust and in TypeScript),
 # aula-cloud-store (the tables, the rows and the bucket of aula-cloud), aula-cloud-s2s-contract (the calls between the
 # two servers of aula-cloud), aula-cloud-bff (the frontend server: the web app, the videos, MCP and the sign-in),
-# aula-cloud-git-build (the git + build server),
-# aula-old-build-files (deletes the files of old builds from target/).
+# aula-cloud-git-build (the git + build server).
 [workspace]
 resolver = "3"
 members = ["crates/*"]
