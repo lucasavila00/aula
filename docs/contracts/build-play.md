@@ -78,9 +78,11 @@ A build fails when npm does not have the version, or when the archive has anothe
 
 #### The variable `AULA_SERVER`
 
-A host that runs the program with no other sandbox sets the environment variable `AULA_SERVER`. Its value is a [`Server`](../../crates/aula-cli/src/server.rs), serde JSON.
+A host that runs the program with no other sandbox sets the environment variable `AULA_SERVER`. Its value is a [`Server`](../../crates/aula-daemon/src/server.rs), serde JSON.
 
 `cloud` is the origin of the server. The program gets each CDN file from it, and the site that it makes loads the CDN files from it. The `cloud` of `aula.json` does not count.
+
+With this variable, each command that runs the code of a video starts a process for this one command, in its process group. Two builds share no process ([ADR 67](../adr/67-one-aula-process-stays-open.md)).
 
 The program then permits only this to the code of the repository:
 

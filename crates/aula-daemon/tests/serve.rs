@@ -6,12 +6,13 @@ use std::os::unix::fs::PermissionsExt;
 use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::PathBuf;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::thread::{self, JoinHandle};
 use std::time::Duration;
 use std::{env, fs, process};
 
-use aula_daemon::Daemon;
+use aula_daemon::{Commands, Daemon};
 use aula_daemon_contract::{Answer, Place, Request, Run, Status, Stream, read, write};
 use rustix::fs::Mode;
 use rustix::process::umask;
@@ -30,9 +31,6 @@ const COMMANDS: &str = "
         floods: (args, host) => { for (;;) host.stdout('a'.repeat(1e5)); },
     };
     export const run = (args, host) => commands[args[0]](args, host);";
-
-/// The umask of a command for which the daemon panics.
-const PANICS: u32 = 0o777;
 
 /// Sends each line of the log to the test.
 struct Lines(Sender<String>);
@@ -53,6 +51,8 @@ struct Served {
     folder: PathBuf,
     log: Receiver<String>,
     thread: JoinHandle<io::Result<()>>,
+    /// The next commands panic.
+    panics: Arc<AtomicBool>,
 }
 
 impl Served {
@@ -65,24 +65,29 @@ impl Served {
         let listener = UnixListener::bind(&place.socket).expect("a socket");
         let program = folder.join("aula");
         fs::write(&program, "").expect("a file");
-        let daemon = Daemon {
+        let panics = Arc::<AtomicBool>::default();
+        let for_files = Arc::clone(&panics);
+        let commands = Commands {
             modules: [("main.js".to_owned(), COMMANDS.to_owned().into())].into(),
             entry: "main.js",
-            files: Box::new(|disk| {
-                assert_ne!(disk.umask, PANICS, "a panic of the test");
-                Arc::new(disk)
+            files: Box::new(move |files| {
+                assert!(!for_files.load(Ordering::Relaxed), "a panic of the test");
+                files
             }),
             program,
+            step: LONG,
+        };
+        let daemon = Daemon {
+            commands,
             build_id: "0123".to_owned(),
             typescript: "7.0.0",
             place,
             idle,
-            step: LONG,
             give_back: || (),
         };
         let (lines, log) = channel();
         let thread = thread::spawn(move || daemon.serve(listener, Lines(lines)));
-        Self { folder, log, thread }
+        Self { folder, log, thread, panics }
     }
 
     fn ask(&self, request: &Request) -> UnixStream {
@@ -91,7 +96,7 @@ impl Served {
         client
     }
 
-    fn run_with(&self, umask: u32, args: &[&str]) -> UnixStream {
+    fn send(&self, umask: u32, args: &[&str]) -> UnixStream {
         self.ask(&Request::Run(Run {
             args: args.iter().map(|arg| (*arg).to_owned()).collect(),
             cwd: "/work".to_owned(),
@@ -102,6 +107,12 @@ impl Served {
             umask,
             stdin: Some("in".to_owned()),
         }))
+    }
+
+    fn run_with(&self, umask: u32, args: &[&str]) -> UnixStream {
+        let mut client = self.send(umask, args);
+        assert_eq!(next(&mut client), Some(Answer::Started));
+        client
     }
 
     fn run(&self, command: &str) -> UnixStream {
@@ -190,7 +201,8 @@ fn a_command_that_throws_does_not_end_the_others() {
     };
     assert!(text.starts_with("Error: no\n"), "{text}");
     assert_eq!(next(&mut throws), end(1));
-    let mut panics = daemon.run_with(PANICS, &["print"]);
+    daemon.panics.store(true, Ordering::Relaxed);
+    let mut panics = daemon.run("print");
     let Some(Answer::Out { to: Stream::Stderr, text }) = next(&mut panics) else {
         panic!("no error");
     };
@@ -260,7 +272,7 @@ fn a_replaced_program_file_ends_the_daemon() {
     let other = daemon.folder.join("other");
     fs::write(&other, "").expect("a file");
     fs::rename(&other, daemon.folder.join("aula")).expect("the program is another file");
-    assert_eq!(next(&mut daemon.run("print")), Some(Answer::OtherProgram));
+    assert_eq!(next(&mut daemon.send(0o022, &["print"])), Some(Answer::OtherProgram));
     assert!(!daemon.folder.join("s.sock").exists());
     drop(waits);
     daemon.ends("the program file was replaced");

@@ -13,6 +13,32 @@ When a newer aula is on npm, `check`, `timeline`, `preview`, `export` and `build
 
 `check`, `timeline` and `preview` make no sound. They time the moves on aula-voice's predicted clock, whatever the voice. `export` and the page of a site narrate with the real voice, so a timing finding near a limit can move a little.
 
+## Isolation
+
+`check`, `timeline`, `preview`, `draw`, `build`, `export` and `mix` run the code of a video. The option `--isolation <level>` says in which process:
+
+| Level | The command runs in |
+| --- | --- |
+| `none` (the default) | The background process, which all commands share |
+| `process` | A process of its own, which ends with the command |
+
+The result is the same:
+
+```sh
+npx aula check 3 --isolation process
+```
+
+`install`, `narrate`, `--help` and `--version` run no code of a video. `--isolation` on them is an error.
+
+### The background process
+
+The first command starts the background process. It ends 10 minutes after the last command, so the next command starts faster. All projects with the same version of aula share it. Each command runs the code of the video new: nothing that the code made stays.
+
+| Command | What it does | Exit code |
+| --- | --- | --- |
+| `aula daemon status` | It prints the build and the version of TypeScript. Then it prints the process id (`pid`), the path of the log (`log`), and one line `running: <folder>: aula <arguments>` for each command that runs. | 0, or 1 when no background process runs |
+| `aula daemon stop` | It ends the background process and the commands that run in it. | 0 |
+
 ## Exit codes
 
 - Exit code 1: an error, or a command that cannot run.
@@ -188,6 +214,15 @@ double-the-side.ts
 ```text
 error: a chapter ran for 60 s and did not end
   fix: look for a loop with no end in the code of the chapter
+```
+
+- When the process that runs a command ends before the command, the exit code is 1. Run the command again: a new process starts. With `--isolation process`, the text of the crash is above the error, and the first line is `error: the process that ran this command ended`.
+
+```text
+error: the aula daemon ended while it ran this command
+  the log: <path>
+    <the last lines of the log>
+  fix: run the command again. It starts a new one.
 ```
 
 ### The types

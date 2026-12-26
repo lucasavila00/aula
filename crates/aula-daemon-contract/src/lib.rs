@@ -10,18 +10,19 @@
 //!
 //! | The client sends | The daemon answers |
 //! | --- | --- |
-//! | `Request::Run` | `Answer::Out` for each text of the command, then `Answer::End` |
+//! | `Request::Run` | `Answer::Started`, then `Answer::Out` for each text of the command, then `Answer::End` |
 //! | `Request::Run`, after the program file of the daemon was replaced | `Answer::OtherProgram`: the client connects again, and gets a new daemon |
 //! | `Request::Run`, when the client does not see the files of the daemon | `Answer::OtherSystem` |
 //! | `Request::Status` | `Answer::Status` |
 //! | `Request::Stop` | `Answer::Stopping`. The connection closes when the daemon ends. |
 //!
 //! No message stops one command. When the connection of a command closes, the daemon stops the command. So Ctrl+C, a kill
-//! and a closed terminal are one case. When the daemon ends, its connections close with no `End`.
+//! and a closed terminal are one case. When the daemon ends, its connections close with no `End`. With no `Started` before,
+//! the daemon ran nothing, and the client connects again.
 //!
 //! ## The place
 //!
-//! Each user has one folder for the sockets (`folder`). The name of a socket has the build id of its program
+//! Each user has one folder for the sockets (`Place::make_folder`). The name of a socket has the build id of its program
 //! (`build_id`, `Place::of`). So a client and its daemon are always the same build, and a message has no version.
 
 mod build;
@@ -34,7 +35,7 @@ use serde::{Deserialize, Serialize};
 
 pub use build::build_id;
 pub use frame::{read, write};
-pub use place::{Place, folder};
+pub use place::Place;
 
 /// The first and only message of a client on a connection.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -71,6 +72,8 @@ pub struct Run {
 /// A message of the daemon.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Answer {
+    /// The daemon runs the command from now on.
+    Started,
     /// A text that the command wrote. The client writes it at once.
     Out {
         /// Where the command wrote it.

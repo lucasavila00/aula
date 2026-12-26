@@ -155,6 +155,11 @@ describe("aula", () => {
     expect(commandList()).not.toContain("--repository");
   });
 
+  test("--isolation is in the help of the commands that run the code of a video", () => {
+    const listed = NAMES.filter((name) => commandHelp(name).includes("  --isolation <none|process>"));
+    expect(listed).toEqual(NAMES.filter((name) => name !== "install" && name !== "narrate"));
+  });
+
   test("export --resolution and --fps take only their choices, as numbers", () => {
     expectFails(["export", "b.mp4", "--resolution", "999"], "--resolution 999 must be one of 720, 1080, 1440, 2160");
     expectFails(["export", "b.mp4", "--fps", "24"], "--fps 24 must be one of 30, 60");
