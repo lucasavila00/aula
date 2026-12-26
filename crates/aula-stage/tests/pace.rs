@@ -63,7 +63,7 @@ fn narration(spoken: bool, second: usize) -> Narration {
 /// at 12 s.
 fn draw(chapter: usize, narration: &Narration) -> Chapter {
     let mut s = Chapter::new(narration, chapter, 2, BLACK, Options { lint: true }, None);
-    s.header(&line(3), Header { heading: "A heading", metaphor: "a sheet", camera: "off" });
+    s.header(&line(3), Header { heading: "A heading", metaphor: "a sheet", ambient_motion: "off" });
     s.paragraph(&line(7), vec![]).unwrap();
     s.say(&line(8), "A line ends there.").unwrap();
     s.show(&line(9), "a line appears", Some("3s")).unwrap();

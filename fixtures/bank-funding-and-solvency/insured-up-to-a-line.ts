@@ -24,7 +24,7 @@ export default AulaChapter({
   heading: say`Insured up to a line`,
   metaphor:
     "insurance as capped slots — each depositor, at each bank, in each ownership category, gets one slot with the same gold cap line; money below the line is insured (teal), money above it is uninsured (red).",
-  camera: "breathe",
+  ambientMotion: "breathe",
   timeline: () => {
     let slotA: ReturnType<typeof kit.Slot>;
     let aLabel: m.Mobject;

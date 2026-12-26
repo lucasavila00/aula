@@ -54,7 +54,13 @@ const host = {
 /** Reads a one-chapter project with this timeline. The snapshots below have the line numbers of
  * this file. */
 const read = async (timeline: () => TimelineItem[]) => {
-  const chapter = AulaChapter({ id: "timeline", heading: say`Timeline`, metaphor: "a sheet", camera: "off", timeline });
+  const chapter = AulaChapter({
+    id: "timeline",
+    heading: say`Timeline`,
+    metaphor: "a sheet",
+    ambientMotion: "off",
+    timeline,
+  });
   const project = await resolvedVideo(
     AulaVideo({
       thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),

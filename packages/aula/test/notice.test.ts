@@ -52,7 +52,7 @@ async function video(drawn: () => m.Mobject, picture: NonNullable<m.ThemePart["p
     id: "notes",
     heading: say`Notes`,
     metaphor: "a sheet",
-    camera: "breathe",
+    ambientMotion: "breathe",
     timeline: () => [
       paragraph({}, {}),
       say`A note fades in near the bottom edge.`,

@@ -10,7 +10,7 @@ export default AulaChapter({
   heading: say`A voz é o relógio`,
   metaphor:
     "a voz como uma fileira de barras verdes da esquerda para a direita, com uma linha branca que corre sobre ela como o tempo.",
-  camera: "drift",
+  ambientMotion: "drift",
   timeline: () => {
     const moves = theVoiceIsTheClock();
     return [

@@ -8,7 +8,7 @@ export default AulaChapter({
   id: "gone-picture",
   heading: say`Gone picture`,
   metaphor: "a sheet",
-  camera: "off",
+  ambientMotion: "off",
   timeline: () => [
     paragraph({}, {}),
     say`Words.`,

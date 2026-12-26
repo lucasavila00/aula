@@ -4,7 +4,7 @@ export default AulaChapter({
   id: "rain-feeds-the-plants",
   heading: say`Rain feeds the plants`,
   metaphor: "rain reaching the rows while a marker travels along a bar.",
-  camera: "drift",
+  ambientMotion: "drift",
   timeline: () => {
     const squares = [-3, -1.8, -0.6, 0.6, 1.8, 3].map((x, i) =>
       m

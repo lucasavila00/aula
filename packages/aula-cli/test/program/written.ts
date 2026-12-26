@@ -68,7 +68,7 @@ export default AulaChapter({
   id: "one",
   heading: say\`One\`,
   metaphor: "a square",
-  camera: "off",
+  ambientMotion: "off",
   timeline: () => [
     paragraph({}, {}),
     say\`Vello draws a square.\`,

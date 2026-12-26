@@ -4,7 +4,7 @@ export default AulaChapter({
   id: "plots",
   heading: say`Plots`,
   metaphor: "curves on a grid.",
-  camera: "off",
+  ambientMotion: "off",
   timeline: () => {
     const plane = m
       .NumberPlane({ xRange: [-3, 3, 1], yRange: [-2, 2, 1], xLength: 5, yLength: 3.4 })

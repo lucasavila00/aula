@@ -13,7 +13,7 @@ async function findings(...moves: OpenMove[]): Promise<string[]> {
     id: "a-run",
     heading: say`A run`,
     metaphor: "the balance sheet",
-    camera: "off",
+    ambientMotion: "off",
     timeline: () => [
       paragraph`a run drains cash.`({ sources: [] }),
       ...moves.flatMap((move) => [say`Savers take their money out of the bank, one after the other.`, move]),

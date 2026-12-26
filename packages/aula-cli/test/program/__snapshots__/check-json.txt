@@ -348,22 +348,22 @@
   ]
 }
 {
-  "name": "camera",
+  "name": "ambient-motion",
   "errors": 1,
   "warnings": 0,
   "openMoves": 0,
   "findings": [
     {
       "severity": "error",
-      "code": "chapter-no-camera",
-      "message": "AulaChapter: the chapter has no camera mode",
+      "code": "chapter-no-ambient-motion",
+      "message": "AulaChapter: the chapter has no ambient motion",
       "location": {
-        "file": "camera/none.ts",
+        "file": "ambient-motion/none.ts",
         "line": 6,
         "col": 12
       },
       "stack": [],
-      "hint": "give the chapter a camera mode, one of `breathe`, `drift`, `off`: AulaChapter({ heading, metaphor, camera: \"breathe\", timeline }); see Camera modes in the Chapters page",
+      "hint": "give the chapter an ambient motion, one of `breathe`, `drift`, `off`: AulaChapter({ heading, metaphor, ambientMotion: \"breathe\", timeline }); see Ambient motion in the Chapters page",
       "related": []
     }
   ],

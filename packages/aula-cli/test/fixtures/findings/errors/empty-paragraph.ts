@@ -4,6 +4,6 @@ export default AulaChapter({
   id: "empty-paragraph",
   heading: say`Empty paragraph`,
   metaphor: "a sheet",
-  camera: "off",
+  ambientMotion: "off",
   timeline: () => [paragraph({}, {}), paragraph({}, {}), say`Words.`],
 });

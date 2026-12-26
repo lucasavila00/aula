@@ -21,8 +21,8 @@ export default AulaChapter({
   heading: say`A cup shrinks`,
   metaphor: "a cup",
   // Off: the spike detector finds a frame that differs from both neighbours while they agree. A
-  // moving camera makes each frame differ, so it would hide the spike of #338.
-  camera: "off",
+  // ambient motion makes each frame differ, so it would hide the spike of #338.
+  ambientMotion: "off",
   timeline: () => [
     paragraph(),
     say`A cup appears and waits. Then it shrinks to the upper right.`,

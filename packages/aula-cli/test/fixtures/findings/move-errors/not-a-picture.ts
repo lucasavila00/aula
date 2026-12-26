@@ -6,7 +6,7 @@ export default AulaChapter({
   id: "not-a-picture",
   heading: say`Not a picture`,
   metaphor: "a sheet",
-  camera: "off",
+  ambientMotion: "off",
   timeline: () => [
     paragraph({}, {}),
     say`Words.`,

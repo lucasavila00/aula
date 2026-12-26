@@ -1,5 +1,5 @@
-//! The camera modes in the scene: `off` gives the scene of a chapter with no camera, and a mode
-//! moves the content (not the chrome) with the camera keys. The last picture of a chapter fades
+//! The ambient motions in the scene: `off` gives the scene of a chapter with no ambient motion, and each other one
+//! moves the content (not the chrome) with the ambient motion keys. The last picture of a chapter fades
 //! out, but not that of the last chapter.
 
 use std::cell::RefCell;
@@ -49,20 +49,20 @@ fn narration() -> Narration {
     }
 }
 
-/// The scene of the chapter, with the camera mode `camera`: a docked heading (the chrome, a bar), a
+/// The scene of the chapter, with the ambient motion `ambient_motion`: a docked heading (the chrome, a bar), a
 /// box and a label (a smaller bar) that fade in, and a move that shifts the box.
-pub fn chapter_scene(camera: &str) -> Scene {
-    chapter_with(camera, false, 2)
+pub fn chapter_scene(ambient_motion: &str) -> Scene {
+    chapter_with(ambient_motion, false, 2)
 }
 
 /// [`chapter_file`]; with `late`, the docked heading is a group, and the card adds a member to it
 /// after it named the chrome (as the default card does with `become`). It is chapter 1 of `count`,
 /// with the title card.
-fn chapter_with(camera: &str, late: bool, count: usize) -> Scene {
+fn chapter_with(ambient_motion: &str, late: bool, count: usize) -> Scene {
     let recording = Rc::new(RefCell::new(Recording::default()));
     let sink = Box::new(Recorder(recording.clone()));
     let mut s = Chapter::new(&narration(), 1, count, BLACK, Options { lint: false }, Some(sink));
-    s.header(&here!(), Header { heading: "A heading", metaphor: "a sheet", camera });
+    s.header(&here!(), Header { heading: "A heading", metaphor: "a sheet", ambient_motion });
     let heading = rectangle(3.0, 0.4).set_fill(WHITE, 1.0).shift([-5.0, 3.4]);
     let heading = if late { aula_mobject::Mob::group([heading]) } else { heading };
     s.set_chrome(vec![heading.clone()]);
@@ -90,16 +90,16 @@ fn chapter_with(camera: &str, late: bool, count: usize) -> Scene {
 }
 
 #[test]
-fn off_gives_the_scene_of_a_chapter_with_no_camera() {
+fn off_gives_the_scene_of_a_chapter_with_no_ambient_motion() {
     let off = chapter_scene("off");
-    assert!(off.camera.is_empty());
+    assert!(off.ambient_motion.is_empty());
     let moving = chapter_scene("breathe");
-    assert!(moving.camera.len() > 1);
-    assert_eq!(off.layers, moving.layers, "the camera changes no layer");
+    assert!(moving.ambient_motion.len() > 1);
+    assert_eq!(off.layers, moving.layers, "the ambient motion changes no layer");
 }
 
 #[test]
-fn a_mode_moves_the_content_and_not_the_chrome() {
+fn an_ambient_motion_moves_the_content_and_not_the_chrome() {
     let scene = chapter_scene("breathe");
     let chrome: Vec<bool> = scene.layers.iter().map(|l| l.chrome).collect();
     // The bar of the chrome, the box and the label: only the bar is chrome.
@@ -121,7 +121,7 @@ fn the_last_picture_fades_under_a_sheet_but_not_in_the_last_chapter() {
     // The fade is in the time that the chapter has: it is not longer.
     assert_eq!((last.seconds, fades.seconds), (10.0, 10.0));
     assert_eq!(fades.layers.len(), last.layers.len() + 1);
-    // The sheet is over the content and the docked heading, for the last 0.5 s. The camera does
+    // The sheet is over the content and the docked heading, for the last 0.5 s. The ambient motion does
     // not move it.
     let sheet = fades.layers.last().expect("the sheet");
     assert_eq!((sheet.start, sheet.stop, sheet.chrome), (9.5, 10.0, true));

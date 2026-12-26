@@ -77,7 +77,7 @@
 // paint worker makes the sound at the speed (crates/aula-stage/src/stretch.rs: the voice keeps its pitch; the music plays at
 // 1×, #1247), and the worklet plays it with a clock that moves `k` video seconds in each second.
 // The picture, the caption, the seek bar and the clip read the position on that clock, so they
-// follow it. The camera reads the time divided by `k` (#1247): it keeps its 1× pace in real time.
+// follow it. The ambient motion reads the time divided by `k` (#1247): it keeps its 1× pace in real time.
 // A change of the speed is one wait at the position, as the pick of a voice:
 // the sound at the old speed stops at once, and no part is ready until the state of the video has the
 // new speed (`refresh`).
@@ -154,10 +154,10 @@ export interface View {
   thumbnail(scene: number): void;
   /** Removes chapter `index`'s scene and its clips, if loaded. */
   remove(index: number): void;
-  /** Shows chapter `index` at second `seconds` of the chapter with the camera at its second
-   * `camera`, or no picture (null). At speed `k` the camera second is `seconds / k` (#1247): the
-   * camera keeps its 1× pace. */
-  show(index: number | null | undefined, seconds: number, camera: number): void;
+  /** Shows chapter `index` at second `seconds` of the chapter with the ambient motion at its second
+   * `ambientSeconds`, or no picture (null). At speed `k` the ambient motion second is `seconds / k` (#1247): the
+   * ambient motion keeps its 1× pace. */
+  show(index: number | null | undefined, seconds: number, ambientSeconds: number): void;
   /** Shows a clip of `add` over the picture, or no clip (null). The player calls it at
    * each animation frame: the page follows the clip to `offset`. */
   embed(clip: Clip | null | undefined): void;
@@ -519,7 +519,7 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
 
   /** Shows the picture of video second `now`, or nothing while its scene is not loaded. Before the first sound, it shows
    * the thumbnail (`showsThumbnail`). A clip plays
-   * at `clipRate`: the speed of the clock. The camera reads the time divided by that speed (#1247),
+   * at `clipRate`: the speed of the clock. The ambient motion reads the time divided by that speed (#1247),
    * so it moves at its 1× pace in real time, and the picture is a function of the position and the
    * speed: the same after a seek or a pause. Returns the caption there (`captionAt`). */
   const draw = (current: Video, now: number, running: boolean, clipRate: number): CaptionPlace | null | undefined => {

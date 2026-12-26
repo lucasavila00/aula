@@ -4,7 +4,7 @@ export default AulaChapter({
   id: "updater-throws",
   heading: say`Updater throws`,
   metaphor: "a sheet",
-  camera: "off",
+  ambientMotion: "off",
   timeline: () => [
     paragraph({}, {}),
     say`Words.`,

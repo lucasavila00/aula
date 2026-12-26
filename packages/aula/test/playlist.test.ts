@@ -334,11 +334,11 @@ test("an id is required, lowercase letters and digits in words joined by one -, 
     'AulaVideo: the id "Bad Id" is not lowercase letters and digits, in words joined by one "-"',
   );
   expect(() => AulaPlaylist({ id: "a--b", title: "S", videos: [video("v", {})] })).toThrow("in words joined by one");
-  expect(() => AulaChapter({ id: "-x", heading: say`H`, metaphor: "m", camera: "off", timeline: () => [] })).toThrow(
-    "AulaChapter: the id",
-  );
+  expect(() =>
+    AulaChapter({ id: "-x", heading: say`H`, metaphor: "m", ambientMotion: "off", timeline: () => [] }),
+  ).toThrow("AulaChapter: the id");
   const title = runUserCode(() =>
-    AulaChapter({ id: "title", heading: say`H`, metaphor: "m", camera: "off", timeline }),
+    AulaChapter({ id: "title", heading: say`H`, metaphor: "m", ambientMotion: "off", timeline }),
   );
   const thrown = title._tag === "Left" ? title.left : undefined;
   expect(thrown).toBeInstanceOf(AulaError);
@@ -355,17 +355,19 @@ test("a chapter has no field but its own: `rows` is not accepted (#1419)", async
   await using _run = await videoRun(await pageEngine());
   expect(() =>
     Reflect.apply(AulaChapter, undefined, [
-      { id: "c", heading: say`H`, metaphor: "m", camera: "off", timeline: () => [], rows: () => [] },
+      { id: "c", heading: say`H`, metaphor: "m", ambientMotion: "off", timeline: () => [], rows: () => [] },
     ]),
   ).toThrow("AulaChapter: a chapter has no field rows");
   expect(() =>
-    Reflect.apply(AulaChapter, undefined, [{ id: "c", heading: say`H`, metaphor: "m", camera: "off", bogus: true }]),
+    Reflect.apply(AulaChapter, undefined, [
+      { id: "c", heading: say`H`, metaphor: "m", ambientMotion: "off", bogus: true },
+    ]),
   ).toThrow("AulaChapter: a chapter has no field bogus");
 });
 
 test("a chapter with no metaphor or no timeline, or with a bad one, is an error that names the field (#2730)", async () => {
   await using _run = await videoRun(await pageEngine());
-  const fields = { id: "c", heading: say`H`, metaphor: "m", camera: "off", timeline };
+  const fields = { id: "c", heading: say`H`, metaphor: "m", ambientMotion: "off", timeline };
   const chapter = (more: object) => () => Reflect.apply(AulaChapter, undefined, [{ ...fields, ...more }]);
   expect(chapter({ metaphor: undefined })).toThrow("AulaChapter: the chapter has no metaphor");
   expect(chapter({ metaphor: 3 })).toThrow("AulaChapter: the metaphor is not a string");
@@ -384,8 +386,8 @@ test("two chapters with one id, two videos or playlists with one id, or one vide
           title: say`V`,
           music: false,
           chapters: [
-            lazy(AulaChapter({ id: "same", heading: say`One`, metaphor: "m", camera: "off", timeline })),
-            lazy(AulaChapter({ id: "same", heading: say`Two`, metaphor: "m", camera: "off", timeline })),
+            lazy(AulaChapter({ id: "same", heading: say`One`, metaphor: "m", ambientMotion: "off", timeline })),
+            lazy(AulaChapter({ id: "same", heading: say`Two`, metaphor: "m", ambientMotion: "off", timeline })),
           ],
         }),
         EN,
@@ -454,7 +456,7 @@ test("resolveChapters calls only the thunks of the chapters that it is asked for
   const chapter = (at: number) => () => {
     called.push(at);
     return Promise.resolve({
-      default: AulaChapter({ id: `c${String(at)}`, heading: say`C`, metaphor: "m", camera: "off", timeline }),
+      default: AulaChapter({ id: `c${String(at)}`, heading: say`C`, metaphor: "m", ambientMotion: "off", timeline }),
     });
   };
   const broken = new Error("half-written");

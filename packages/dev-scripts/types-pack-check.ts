@@ -272,7 +272,7 @@ export default AulaChapter({
   id: "oldest",
   heading: say\`Oldest\`,
   metaphor: "a square.",
-  camera: "breathe",
+  ambientMotion: "breathe",
   timeline: () => {
     const square = m.Square({ sideLength: 1 });
     return [paragraph(), say\`A square.\`, show\`a square\`\`25%\`((s) => s.play(m.FadeIn(square)))];

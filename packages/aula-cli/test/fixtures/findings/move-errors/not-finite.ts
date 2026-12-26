@@ -4,7 +4,7 @@ export default AulaChapter({
   id: "not-finite",
   heading: say`Not finite`,
   metaphor: "a sheet",
-  camera: "off",
+  ambientMotion: "off",
   timeline: () => [
     paragraph({}, {}),
     say`Words.`,

@@ -4,7 +4,7 @@ export default AulaChapter({
   id: "frames-and-joints",
   heading: say`Frames and joints`,
   metaphor: "frames and joints fitted together in order.",
-  camera: "drift",
+  ambientMotion: "drift",
   timeline: () => {
     const squares = [-3, -1.8, -0.6, 0.6, 1.8, 3].map((x, i) =>
       m

@@ -41,7 +41,7 @@ test("the JS heap of an alwaysRedraw of 2 500 points is the same at 2 s and at 8
             id: "wave",
             heading: say`A wave that is drawn again on each frame`,
             metaphor: "a wave",
-            camera: "off",
+            ambientMotion: "off",
             timeline: () => {
               const phase = m.ValueTracker(0);
               const curve = m.alwaysRedraw(() => {

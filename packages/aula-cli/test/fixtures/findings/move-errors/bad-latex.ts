@@ -4,7 +4,7 @@ export default AulaChapter({
   id: "bad-latex",
   heading: say`Bad LaTeX`,
   metaphor: "a formula",
-  camera: "off",
+  ambientMotion: "off",
   timeline: () => [
     paragraph({}, {}),
     say`Words.`,

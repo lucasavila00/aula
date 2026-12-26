@@ -240,7 +240,7 @@ test.for(["en", "pt-BR", "es"] as const)(
       id: "banks",
       heading: say`Banks`,
       metaphor: "a vault",
-      camera: "off",
+      ambientMotion: "off",
       timeline: () => [
         paragraph`a bank keeps a part of each deposit`({ sources: [] }),
         ...SAID[language].flatMap((said) => [

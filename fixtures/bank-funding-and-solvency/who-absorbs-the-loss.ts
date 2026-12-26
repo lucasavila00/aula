@@ -38,7 +38,7 @@ export default AulaChapter({
   heading: say`Who absorbs the loss`,
   metaphor:
     "the right-hand column of the balance sheet split into a ladder of claims, filled from the top down by losses; then Credit Suisse's own blocks pushed, split or erased.",
-  camera: "breathe",
+  ambientMotion: "breathe",
   timeline: () => {
     let sheet: kit.BalanceSheet;
     let order: [string, m.Color][];

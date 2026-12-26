@@ -21,7 +21,7 @@ export default AulaChapter({
   heading: say`Words become times`,
   metaphor:
     "the speech: a row of green bars that grows from the sounds of the words, with a white mark where each word starts.",
-  camera: "drift",
+  ambientMotion: "drift",
   timeline: () => {
     const picture = panel(4.6).moveTo([0, 1.35]);
     const line = m.Text(EXAMPLE.text, { fontSize: 46, color: WORDS }).moveTo([0.3, -0.9]);
