@@ -43,7 +43,7 @@ export async function drawChapters(
   capabilities: Capabilities<RunStorageCapability>,
   project: ResolvedVideo,
   seconds: number,
-  drawn: () => void,
+  drawn: () => Promise<void> | void,
 ): Promise<void> {
   for (let index = 1; index <= project.chapters.length; index++) {
     const { value: text } = readChapter(project, index, {});
@@ -57,7 +57,7 @@ export async function drawChapters(
     const narration = chapterNarration(capabilities, cues, spoken, 1000);
     const { value } = renderChapter(project, index, { narration });
     if (value == null) throw new Error(`chapter ${String(index)} did not draw`);
-    drawn();
+    await drawn();
   }
 }
 

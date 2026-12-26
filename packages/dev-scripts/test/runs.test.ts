@@ -1,6 +1,10 @@
 // A run is one pass of one chapter (#901): when it ends, the engine frees the chapter and the
 // objects of the run. So one process renders many chapters in the memory of one, and an object
 // of a run that ended is an error, not a picture of freed memory.
+import { setImmediate } from "node:timers/promises";
+import { setFlagsFromString } from "node:v8";
+import { runInNewContext } from "node:vm";
+
 import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
 import * as fs from "node:fs/promises";
 import path from "node:path";
@@ -33,6 +37,10 @@ import type { FsCapability } from "aula-voice/program";
 import { loadFixture } from "../../aula-project/test/bundled-repository.ts";
 import { drawChapters, lazy, resolvedVideo } from "./test-inputs.ts";
 import { pageEngine } from "aula-engine/test";
+
+setFlagsFromString("--expose-gc");
+// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the `gc` of `--expose-gc`
+const gc = runInNewContext("gc") as () => void;
 
 /** The root bag of the tests. */
 const tested = await pageEngine();
@@ -70,7 +78,12 @@ test("the engine memory after 20 chapters is that after 2", { timeout: 10_000 },
     "en",
   );
   const memory: number[] = [];
-  await drawChapters(tested, project, 3, () => memory.push(getEngine(tested).memoryBytes()));
+  await drawChapters(tested, project, 3, async () => {
+    // An object of the engine that has no wrapper goes when JavaScript collects its handle (`wrap`).
+    gc();
+    await setImmediate();
+    memory.push(getEngine(tested).memoryBytes());
+  });
   expect(memory).toHaveLength(20);
   const [second, last] = [memory[1] ?? 0, memory[19] ?? 0];
   expect(last).toBeLessThanOrEqual(1.1 * second);
