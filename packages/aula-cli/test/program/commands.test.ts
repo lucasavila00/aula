@@ -126,9 +126,9 @@ async function pictures(theme: string) {
 }
 
 test("preview draws the image of a thumbnail", { tags: ["program"], timeout: 60_000 }, async () => {
-  await using repository = await pictures("export default {};\n");
-  const { cwd, out } = repository;
-  const preview = () => repository.run(["preview", out, "thumbnail"], "");
+  await using files = await pictures("export default {};\n");
+  const { cwd, out } = files;
+  const preview = () => files.run(["preview", out, "thumbnail"], "");
 
   const drawn = await preview();
   expect({ ...drawn, files: null }).toEqual({ code: 0, stdout: "<out>/thumbnail.png\n", stderr: "", files: null });
@@ -148,10 +148,10 @@ test(
   "draw writes the picture of the object that the code on stdin gives",
   { tags: ["program"], timeout: 60_000 },
   async () => {
-    await using repository = await pictures('export default { picture: { background: "#204060" } };\n');
-    const { cwd, out } = repository;
+    await using files = await pictures('export default { picture: { background: "#204060" } };\n');
+    const { cwd, out } = files;
     const before = await fs.readdir(cwd, { recursive: true });
-    const draw = (lines: readonly string[]) => repository.run(["draw", path.join(out, "one.png")], lines.join("\n"));
+    const draw = (lines: readonly string[]) => files.run(["draw", path.join(out, "one.png")], lines.join("\n"));
     const imports = [
       'import { m } from "@beff/aula";',
       'import diagram from "./pictures/diagram.svg";',
@@ -210,7 +210,7 @@ test(
       "
     `);
     expect(await fs.readdir(cwd, { recursive: true })).toEqual(before);
-    expect(await fs.readdir(repository.at("tmp"))).toEqual([]);
+    expect(await fs.readdir(files.at("tmp"))).toEqual([]);
   },
 );
 

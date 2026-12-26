@@ -282,7 +282,6 @@ async function getPreparedRepository(
 
 /** What `withBundle` uses. */
 type BundleCapabilities =
-  | AssetsCapability
   | BundleCapability
   | FsCapability
   | LogCapability
@@ -373,7 +372,7 @@ async function withBundle<T>(
   return await (cache.typeErrors == null ? load() : Promise.race([typeErrors(cache.typeErrors), load()]));
 }
 
-/** Runs `task` on the scene of the object that the code `text` gives (`drawingScene`): a module in the folder
+/** The scene of the object that the code `text` gives (`drawingScene`): a module in the folder
  * `repository` (the working directory) of the repository `folder`. Gives Left as `withBundle` does, and with the errors of
  * the code. It loads no video. */
 export async function loadDrawing(
@@ -406,7 +405,7 @@ export async function loadDrawing(
 /** Runs `task` on the repository `folder` (absolute), with its files named from `repository` (the working
  * directory), its listed videos and their host. Gives Left as `withBundle` does, and with the errors of the videos. */
 export async function withRepository<T>(
-  capabilities: Capabilities<BundleCapabilities>,
+  capabilities: Capabilities<AssetsCapability | BundleCapabilities>,
   repository: string,
   folder: string,
   options: RepositoryLoadOptions,

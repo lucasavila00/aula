@@ -707,10 +707,13 @@ async function thumbnailFile(
  * thumbnail is drawn, and prints its path. `cwd` is the folder of the code, and `folder` has the `aula.json`. */
 export async function draw(
   capabilities: Capabilities<
-    | Draw
     | BundleCapability
     | DrawCapability
+    | EnvCapability
+    | FsCapability
+    | LogCapability
     | RepositoryModulesCapability
+    | RunStorageCapability
     | SiteCapability
     | StdinCapability
     | TypeCheckCapability
