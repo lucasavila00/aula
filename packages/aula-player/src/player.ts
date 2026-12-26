@@ -63,8 +63,8 @@
 // each change of the transport it sends a segment of its clock: from an audio time, the position
 // and whether it moves. The picture, the caption and the time read the position at the audio time
 // at the speaker when the picture is on the screen (`heard`, and `ahead` of `tick`), on each
-// animation frame: a late frame skips to the sound, and the sound never waits for a frame. While a play command is on its way to the worklet, the position is the
-// position of the command.
+// animation frame: a late frame skips to the sound, and the sound never waits for a frame. While a play
+// command is on its way to the worklet, the position is the position of the command.
 //
 // When the timeline moves (a chapter before the position is drawn, or a new setting), the position keeps
 // its place in its chapter, and the worklet moves with it. The asked start of the video (`start` of

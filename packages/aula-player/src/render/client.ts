@@ -103,8 +103,10 @@ function screenDelay() {
   /** The animation frames of the page until now, and the time of the last one. */
   let frames = 0;
   let last: number | null | undefined = null;
-  /** The milliseconds between two refreshes of the screen. */
-  let interval = 0;
+  /** The milliseconds between two refreshes of the screen: a screen of 60 Hz until the page measures more.
+   * The first measured time does not count more than each other one: a page that loads, or a hidden
+   * tab that comes back, can have a long one. */
+  let interval = 1000 / 60;
   /** The refreshes from the question for a picture to the end of its paint: a paint ends before the
    * next refresh until the page measures more. */
   let refreshes = 1;
@@ -117,7 +119,7 @@ function screenDelay() {
     },
     /** The animation frame of time `time`: the seconds from it to the screen. */
     next: (time: number): number => {
-      if (last != null) interval = interval === 0 ? time - last : toward(interval, time - last, interval * STEP);
+      if (last != null) interval = toward(interval, time - last, interval * STEP);
       last = time;
       frames += 1;
       return ((refreshes + 1) * interval) / 1000;

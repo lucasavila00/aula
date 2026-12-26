@@ -76,7 +76,11 @@ test("the delay to the screen is the refreshes until a paint ends and one more; 
     }
     return delays;
   };
-  expect((await play(3, 1, 10)).at(-1)).toBeCloseTo(0.02);
+  // The page loads: its first time between two frames is 0.5 s, and it does not count more than another one.
+  await play(1, 1, 10);
+  for (const delay of await play(1, 1, 500)) expect(delay).toBeLessThan(0.036);
+  expect((await play(5, 1, 1000 / 60)).at(-1)).toBeCloseTo(2 / 60);
+  expect((await play(20, 1, 10)).at(-1)).toBeCloseTo(0.02);
   // One frame that is 1 s late does not move the picture by a frame.
   expect((await play(1, 1, 1000)).at(-1)).toBeLessThan(0.022);
   expect((await play(3, 1, 10)).at(-1)).toBeCloseTo(0.02);
