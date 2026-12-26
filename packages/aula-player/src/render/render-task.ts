@@ -33,7 +33,7 @@ import {
 } from "aula-engine";
 import type { ClockCapability } from "aula-engine/capability";
 
-import { clearBars, fitOf, type Fit, paint, type PaintedScene, type Scratch, type Tools } from "./paint.ts";
+import { clearBars, fitOf, type Fit, paint, type PaintedScene, rowsOf, type Scratch, type Tools } from "./paint.ts";
 import { paintStills, STILL_SIZE, type StillSize, type StillSurface } from "./still.ts";
 import {
   PAINT_TIMES,
@@ -137,10 +137,10 @@ function renderWorker(capabilities: Capabilities<TaskIo>) {
     | { index: number | null | undefined; seconds: number; camera: number; chapter: Loaded | null | undefined }
     | null
     | undefined = null;
-  /** The caption that the page asks for, the picture of it (the sampler's commands) and the key of
-   * what that picture shows. */
+  /** The caption that the page asks for, the picture of it with its place on the canvas, and the key of what that
+   * picture shows. The picture is painted one time for each key: the letters cost much on a large canvas (#3344). */
   let captionWanted: Extract<ToRender, { kind: "caption" }> | null | undefined = null;
-  let over: { index: number; commands: FrameCommands } | null | undefined = null;
+  let over: { index: number; image: OffscreenCanvas; top: number } | null | undefined = null;
   let overKey = "";
   /** The milliseconds of each paint (the last 100 000). A benchmark reads them in the worker
    * (`pnpm bench:fps`, as `aulaPaintTimes`, which the worker's entry gives). */
@@ -148,9 +148,9 @@ function renderWorker(capabilities: Capabilities<TaskIo>) {
   /** The chapters with textures to make, in order. */
   const planning = new Set<Loaded>();
   const gate = screenGate(capabilities);
-  /** The scratch canvas of the blend of two levels: at the size of the blend that uses it. A canvas
-   * that only grew gave other pixels in WebKit: the same frame then had other pixels after a frame
-   * with a larger blend (the golden frame picture-zoom after picture-zoom-middle). */
+  /** The scratch canvas of the blends (paint.ts): at the size of the canvas that shows them. A canvas that only grew
+   * gave other pixels in WebKit: the same frame then had other pixels after a frame with a larger blend. So a larger
+   * one is not kept for a smaller canvas. */
   let scratch: Scratch<Path2D, Image> | null | undefined = null;
 
   function scratchOf(width: number, height: number): Scratch<Path2D, Image> {
@@ -191,11 +191,27 @@ function renderWorker(capabilities: Capabilities<TaskIo>) {
     clearBars(context, fit);
     // The caption after the frame, as the export draws it.
     if (over != null && over.index === chapter.index) {
-      const lift = captionWanted?.lift ?? 0;
-      paint(context, over.commands, chapter, { ...fit, y: fit.y - lift * canvas.height }, tools);
+      // In whole pixels, so the letters stay sharp.
+      const lift = Math.round((captionWanted?.lift ?? 0) * canvas.height);
+      context.setTransform(1, 0, 0, 1, 0, 0);
+      context.globalAlpha = 1;
+      context.drawImage(over.image, 0, over.top - lift);
     }
     if (times.length >= 100_000) times.splice(0, 50_000);
     times.push(capabilities.clock.now() - start);
+  }
+
+  /** Paints the caption of `commands` on a canvas of its rows of `on`. The canvas has the full width: WebKit draws the
+   * letters on a very small canvas in another way. */
+  function captionImage(commands: FrameCommands, chapter: Loaded, on: OffscreenCanvas, tools: Tools<Path2D, Image>) {
+    const fit = fitOf(chapter.info.width, chapter.info.height, on.width, on.height);
+    // The first shape is the backdrop: the letters are in it.
+    const { top, height } = rowsOf(commands, fit);
+    const image = new OffscreenCanvas(on.width, height);
+    const found = image.getContext("2d");
+    if (found == null) throw new Error("the worker has no Canvas 2D");
+    paint(found, commands, chapter, { ...fit, y: fit.y - top }, tools);
+    return { image, top };
   }
 
   /** Makes the picture of the wanted caption from the shape of its block, when it changed, and
@@ -212,17 +228,24 @@ function renderWorker(capabilities: Capabilities<TaskIo>) {
         : 0;
     const key =
       want && chapter && shape && height > 0
-        ? JSON.stringify([chapter.id, want.block, want.size, want.colors, want.mark, Math.round(height * 10)])
+        ? JSON.stringify([
+            chapter.id,
+            want.block,
+            want.size,
+            want.colors,
+            want.mark,
+            Math.round(height * 10),
+            canvas?.width,
+            canvas?.height,
+          ])
         : "";
     if (key !== overKey) {
       overKey = key;
       over = null;
-      if (want && chapter && shape && height > 0) {
+      if (canvas && want && chapter && shape && height > 0) {
         const { size, colors, mark } = want;
-        over = {
-          index: chapter.index,
-          commands: module.caption({ outlines: chapter.captions.outlines, shape, size, colors, mark, height }),
-        };
+        const commands = module.caption({ outlines: chapter.captions.outlines, shape, size, colors, mark, height });
+        if (commands.length > 0) over = { index: chapter.index, ...captionImage(commands, chapter, canvas, tools) };
       }
     }
     painted = null;

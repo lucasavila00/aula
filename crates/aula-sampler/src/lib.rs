@@ -25,8 +25,8 @@
 //!
 //! The header of a loaded scene, read here so that no caller reads the offsets of its file:
 //!
-//! - `width(handle)`, `height(handle)`: the size of its frame in pixels. `frames(handle)`: its
-//!   output frames, one more than the last. `background(handle, k)`: component `k` (red, green,
+//! - `width(handle)`, `height(handle)`: the size of its frame in pixels. `seconds(handle)`: its
+//!   length. `background(handle, k)`: component `k` (red, green,
 //!   blue, each 0..=1) of the colour behind everything.
 //! - `words_ptr(handle)`: the address of the words of the scene (its outlines, the data of its
 //!   segments and the values of its keys), a multiple of 4. A command whose path id is not 0
@@ -198,10 +198,10 @@ pub extern "C" fn height(handle: u32) -> u32 {
     sampler(handle, |s| s.scene().height())
 }
 
-/// The output frames of the scene `handle`: one more than the last.
+/// The length of the scene `handle` in seconds.
 #[unsafe(no_mangle)]
-pub extern "C" fn frames(handle: u32) -> u32 {
-    sampler(handle, |s| s.scene().frames())
+pub extern "C" fn seconds(handle: u32) -> f64 {
+    sampler(handle, |s| s.scene().seconds())
 }
 
 /// Component `k` (red, green, blue) of the background of the scene `handle`.
@@ -735,7 +735,7 @@ mod tests {
         let handle = load() as u32;
         let view = aula_scene::SceneView::new(&bytes).unwrap();
         assert_eq!((width(handle), height(handle)), (view.width(), view.height()));
-        assert_eq!(frames(handle), 3);
+        assert_eq!(seconds(handle), 3.0 / FPS);
         assert_eq!([0, 1, 2].map(|k| background(handle, k)), [0.0; 3]);
         assert_eq!(pictures(handle), 0);
         let kept = sampler(handle, |s| s.scene().words_bytes().as_ptr() as usize as u32);

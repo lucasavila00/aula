@@ -107,7 +107,7 @@ export async function sceneOf(
   let error = 0;
   let halfway = 0;
   let last: number[] = [];
-  for (let k = 0; k < stored.info.frames; k++) {
+  for (let k = 0; k < Math.round(stored.info.seconds * FPS); k++) {
     // The next frame writes over the memory of this one, so each list is made before the next frame.
     const seen = places(stored.frame(k / FPS, k / FPS));
     const right = places(recorded.frame(k / FPS, k / FPS));

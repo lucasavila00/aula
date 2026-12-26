@@ -96,7 +96,7 @@ test("a slide frame splits in two: its picture scaled into the top, its text in 
   using pic = module.load(picture.scene);
   using words = module.load(text.scene);
   const { info } = pic;
-  const last = (info.frames - 1) / FPS;
+  const last = info.seconds - 1 / FPS;
   const settled = fills(pic.frameWithoutChrome(last, last));
   const slide = fills(pic.slide(last, last, false, words, 0));
   const white = slide.filter((fill) => fill.rgb[0] === 1 && fill.rgb[1] === 1 && fill.rgb[2] === 1);

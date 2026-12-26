@@ -8,13 +8,15 @@ publish.workspace = true
 license.workspace = true
 
 [dependencies]
-aula-command.workspace = true
 aula-cdn.workspace = true
 aula-daemon-contract.workspace = true
 aula-runtime.workspace = true
 nix = { version = "0.32", default-features = false, features = ["socket"] }
 rustix = { version = "1", features = ["fs", "process"] }
 sysinfo = { version = "0.38", default-features = false, features = ["system"] }
+
+[dev-dependencies]
+aula-command.workspace = true
 
 [lints]
 workspace = true

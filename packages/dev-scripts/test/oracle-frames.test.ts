@@ -198,8 +198,8 @@ test("each chapter of the fixtures draws the frames of the oracle", { timeout: 6
       if (drawn == null || kept == null) throw new Error(`${project.id} chapter ${String(index)} did not draw`);
       using one = sampler.load(drawn);
       using other = sampler.load(kept);
-      expect(one.info.frames).toBe(other.info.frames);
-      for (let k = 0; k < one.info.frames; k++) {
+      expect(one.info.seconds).toBe(other.info.seconds);
+      for (let k = 0; k < Math.round(one.info.seconds * FPS); k++) {
         if (!sameFlat(flatten(one, k, mine), flatten(other, k, theirs))) {
           problems.push(`${project.id} chapter ${String(index)} frame ${String(k)}`);
         }

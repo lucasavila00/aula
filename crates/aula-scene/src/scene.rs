@@ -3,11 +3,11 @@
 //!
 //! The scene is in the pixels of the engine's frame (854 × 480, y down). It has:
 //!
-//! - its length in output frames, and the colour of the frame behind everything;
+//! - its length, and the colour of the frame behind everything;
 //! - the camera keys (each eases to the next with the ease of its key), which move each layer
 //!   that is not chrome;
-//! - the layers, from bottom to top. A layer is one leaf on screen: it shows from its frame
-//!   `start` to the frame before `stop`. A layer has its segments in time order ([`Segment`]). A
+//! - the layers, from bottom to top. A layer is one leaf on screen: it shows when
+//!   `start <= time < stop`. A layer has its segments in time order ([`Segment`]). A
 //!   loop layer draws nothing: it places the layers that are in it ([`LoopLayer`]). A picture
 //!   layer has the segments of the rectangle of the picture: the picture is on its
 //!   corners, with the opacity of its fill;
@@ -15,6 +15,8 @@
 //! - the clocks ([`Clock`]) and the tables of the rates that are not built in;
 //! - the pictures: the size and the hash of each file (PNG, JPEG, WebP, GIF or SVG), one time
 //!   each. The files are not in the bytes of the scene: who draws it gets them by their hash.
+//!
+//! Each time is in seconds from the start of the chapter: the scene has no frame rate.
 //!
 //! **Segments.** A segment draws its layer after its time `from`, up to the `from` of the next
 //! one (the first one also before its `from`). Its kind says what it stores, and what the sampler
@@ -53,6 +55,7 @@ use aula_mobject::declare::Window;
 use aula_mobject::declare::{Kind as Declared, Segment as DeclaredSegment};
 use aula_mobject::rate::Rate;
 use aula_mobject::{ImageFile, PIXEL_HEIGHT, PIXEL_WIDTH, SCALE};
+use aula_stage::chapter::FPS;
 use sha2::{Digest, Sha256};
 
 use crate::keys::{fit, r3, r4};
@@ -250,7 +253,7 @@ impl Kind {
 /// A segment of a layer: it draws the layer after its time `from`.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Segment {
-    /// The time in output frames after which it draws the layer (the first segment of a layer
+    /// The time after which it draws the layer (the first segment of a layer
     /// also before it).
     pub from: f64,
     /// What it stores.
@@ -327,17 +330,17 @@ impl Content {
 /// One layer: what it draws, and when.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Layer {
-    /// The first output frame where it shows.
-    pub start: u32,
-    /// The output frame after the last one where it shows.
-    pub stop: u32,
+    /// It shows from this time.
+    pub start: f64,
+    /// It shows to just before this time.
+    pub stop: f64,
     /// The chrome (the card and the docked heading): the camera does not move it.
     pub chrome: bool,
     /// The notice of the video: chrome too, and every frame draws it, also without the chrome
     /// (#1344).
     pub notice: bool,
     /// The loop layer that it is in, by its place in [`Scene::layers`]; none for a layer of the
-    /// frame. The two show on the same frames.
+    /// frame. The two show at the same times.
     pub parent: Option<u32>,
     /// What it draws.
     pub content: Content,
@@ -364,13 +367,13 @@ impl Picture {
     }
 }
 
-/// A key of the camera: at output frame `frame`, the anchor (the centre of the frame) goes to
+/// A key of the camera: at the time `at`, the anchor (the centre of the frame) goes to
 /// `position` and the content is scaled by `scale`; it eases to the next key on the cubic
 /// Bézier `ease` ([`aula_stage::camera::ease`]).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct CameraKey {
-    /// The output frame.
-    pub frame: f64,
+    /// The time.
+    pub at: f64,
     /// Where the centre of the frame goes, in pixels.
     pub position: [f64; 2],
     /// The scale of the content.
@@ -379,11 +382,11 @@ pub struct CameraKey {
     pub ease: [f64; 4],
 }
 
-/// The parent of a root clock: the time in output frames.
+/// The parent of a root clock: the time.
 pub const TIME: u32 = u32::MAX;
 
 /// A clock: its value at a time is `rate(clamp(a × parent − b))`, where `parent` is the value of
-/// clock `parent`, or the time in output frames ([`TIME`]). The clock of a loop has the rate
+/// clock `parent`, or the time ([`TIME`]). The clock of a loop has the rate
 /// [`RATE_LOOP`] and the parent [`TIME`], also in another loop: a round is real time.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Clock {
@@ -404,8 +407,8 @@ pub struct Scene {
     pub width: u32,
     /// The height of the frame in pixels.
     pub height: u32,
-    /// Output frames: one more than the last.
-    pub frames: u32,
+    /// The length.
+    pub seconds: f64,
     /// The colour behind everything: red, green, blue, 0 to 1.
     pub background: [f32; 3],
     /// The keys of the camera; none: no camera.
@@ -703,7 +706,8 @@ impl Recording {
         self.pool.give_paths(paths);
     }
 
-    /// The layers of the recording, from bottom to top, each with its leaf
+    /// The layers of the recording, from bottom to top, with their times in output frames
+    /// ([`in_seconds`] gives those of the scene), each with its leaf
     /// ([`aula_mobject::Mob::id`]), the pictures that they name, and the outlines of the scene: those
     /// that a layer draws, in the order of the layers. A span that is open ends at the end of the
     /// recording. The pictures are in the order of the layers that name them first.
@@ -722,8 +726,8 @@ impl Recording {
                 continue;
             }
             let layer = Layer {
-                start: start as u32,
-                stop: stop as u32,
+                start: start as f64,
+                stop: stop as f64,
                 chrome: self.chrome.contains(&span.leaf),
                 notice: self.notice.contains(&span.leaf),
                 parent: None,
@@ -791,7 +795,7 @@ impl Recording {
         self.camera
             .iter()
             .map(|k| CameraKey {
-                frame: k.frame as f64,
+                at: k.frame as f64 / FPS,
                 position: [r4(cx + k.view.shift[0] * SCALE), r4(cy - k.view.shift[1] * SCALE)],
                 scale: r4((1.0 + k.view.zoom) * 100.0) / 100.0,
                 ease: k.ease,
@@ -811,9 +815,9 @@ impl Recording {
                     // The loop comes onto the screen at the end of the step before, or at the start
                     // of the chapter: output frame 0 shows the end of the first 1/60 second.
                     let start = first.checked_sub(1).map_or(-1.0, |before| self.times[before]);
-                    let frames = seconds * aula_stage::chapter::FPS;
+                    let frames = seconds * FPS;
                     let b = start / frames - start_at;
-                    Clock { parent: TIME, a: 1.0 / frames, b, rate: RATE_LOOP }
+                    Clock { parent: TIME, a: 1.0 / seconds, b, rate: RATE_LOOP }
                 }
                 ClockParent::Root { first, count } => {
                     // Step `first + k` shows the progress `(k + 1) / count`, and the times of
@@ -829,7 +833,7 @@ impl Recording {
                     };
                     let span = last - before;
                     if span.is_finite() && span > 0.0 {
-                        Clock { parent: TIME, a: 1.0 / span, b: before / span, rate: c.rate }
+                        Clock { parent: TIME, a: FPS / span, b: before / span, rate: c.rate }
                     } else {
                         // A play that drew no frame: it is at its end.
                         Clock { parent: TIME, a: 0.0, b: -1.0, rate: c.rate }
@@ -845,10 +849,10 @@ impl Recording {
         Scene {
             width: PIXEL_WIDTH,
             height: PIXEL_HEIGHT,
-            frames: self.end.max(1) as u32,
+            seconds: self.end.max(1) as f64 / FPS,
             background: background.map(|c| c as f32),
             camera: self.camera_keys(),
-            layers: layers.into_iter().map(|(layer, _)| layer).collect(),
+            layers: layers.into_iter().map(|(layer, _)| in_seconds(layer)).collect(),
             outlines: (0..pool.len() as u32).map(|k| pool.outline(k)).collect(),
             clocks: self.scene_clocks(),
             rates: self.tables.clone(),
@@ -867,7 +871,7 @@ impl Recording {
         let head = crate::binary::Head {
             width: PIXEL_WIDTH,
             height: PIXEL_HEIGHT,
-            frames: self.end.max(1) as u32,
+            seconds: self.end.max(1) as f64 / FPS,
             background: background.map(|c| c as f32),
         };
         let clocks = self.scene_clocks();
@@ -881,12 +885,22 @@ impl Recording {
             &head,
             &self.camera_keys(),
             // Each layer is freed when it is written.
-            layers.into_iter().map(|(layer, _)| layer),
+            layers.into_iter().map(|(layer, _)| in_seconds(layer)),
             &pools,
             &pictures,
         );
         (bytes, pictures)
     }
+}
+
+/// `layer` of [`Recording::layers`] with its times in seconds. The layers in a loop have the times of
+/// their round, which are parts of it.
+fn in_seconds(mut layer: Layer) -> Layer {
+    (layer.start, layer.stop) = (layer.start / FPS, layer.stop / FPS);
+    if layer.parent.is_none() {
+        layer.content.segments_mut().iter_mut().for_each(|segment| segment.from /= FPS);
+    }
+    layer
 }
 
 /// The place of the picture of `file` in `pictures`, which gets it when it is a new one.

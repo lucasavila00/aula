@@ -175,13 +175,13 @@ mod tests {
     /// A clock from 0 to 1 between two frames.
     fn clock(from: f64, to: f64) -> Clock {
         let span = to - from;
-        Clock { parent: TIME, a: 1.0 / span, b: from / span, rate: Named::Linear.id() }
+        Clock { parent: TIME, a: FPS / span, b: from / span, rate: Named::Linear.id() }
     }
 
     /// A segment from frame `from` that moves outline 0 between two places on clock `clock`.
     fn transform(from: f64, ends: [Place; 2], opacity: [f32; 2], clock: u32) -> Segment {
         Segment {
-            from,
+            from: from / FPS,
             kind: Kind::Transform {
                 outline: 0,
                 centre: [100.0, 100.0],
@@ -225,7 +225,7 @@ mod tests {
         Scene {
             width: frame.0,
             height: frame.1,
-            frames: 10,
+            seconds: 10.0 / FPS,
             background: [0.0; 3],
             camera: vec![],
             outlines: vec![rectangle(own.0 as f32 * scale, own.1 as f32 * scale)],
@@ -233,8 +233,8 @@ mod tests {
             rates: vec![],
             pictures: vec![Picture::of(Rc::new(file))],
             layers: vec![Layer {
-                start: 0,
-                stop: 10,
+                start: 0.0,
+                stop: 10.0 / FPS,
                 chrome: false,
                 notice: false,
                 parent: None,
@@ -435,7 +435,7 @@ mod tests {
         Scene {
             width: 200,
             height: 200,
-            frames: 100,
+            seconds: 100.0 / FPS,
             background: [0.0; 3],
             camera: vec![],
             outlines: vec![rectangle(own.0 as f32, own.1 as f32)],
@@ -443,8 +443,8 @@ mod tests {
             rates: vec![],
             pictures: vec![Picture::of(Rc::new(file))],
             layers: vec![Layer {
-                start: 0,
-                stop: 100,
+                start: 0.0,
+                stop: 100.0 / FPS,
                 chrome: false,
                 notice: false,
                 parent: None,
@@ -474,7 +474,7 @@ mod tests {
         Scene {
             width: 128,
             height: 128,
-            frames: 100,
+            seconds: 100.0 / FPS,
             background: [0.0; 3],
             camera: vec![],
             outlines: vec![rectangle(128.0, 128.0)],
@@ -482,8 +482,8 @@ mod tests {
             rates: vec![],
             pictures: vec![Picture::of(Rc::new(file))],
             layers: vec![Layer {
-                start: 0,
-                stop: 100,
+                start: 0.0,
+                stop: 100.0 / FPS,
                 chrome: false,
                 notice: false,
                 parent: None,

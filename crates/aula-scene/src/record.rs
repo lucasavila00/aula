@@ -30,7 +30,8 @@
 //! compresses each part to its final length ([`FrameSink::retime`]), and the last step of each
 //! part lands on the last whole frame of the part. A segment draws after the time of the step
 //! before its first one. The keys have no time of their own, only a place in their play. Layer in
-//! and out points round up to the next whole frame.
+//! and out points round up to the next whole frame. The scene that the recording becomes has each
+//! of these times in seconds ([`crate::scene`]).
 //!
 //! **Limit.** [`RECORDING_BYTES`] bounds what the recording keeps: the outline pool, the keys and
 //! the rate tables.
@@ -1295,8 +1296,8 @@ mod tests {
         );
     }
 
-    /// Layers that show for the whole chapter are in a few nodes of the index, not in each block
-    /// of frames: the scene of 500 dots that stay grows little with the length of the chapter.
+    /// Layers that show for the whole chapter are in a few nodes of the index, not in each
+    /// second: the scene of 500 dots that stay grows little with the length of the chapter.
     #[test]
     fn the_index_does_not_grow_with_the_length_of_a_layer() {
         let bytes = |frames: usize| {
