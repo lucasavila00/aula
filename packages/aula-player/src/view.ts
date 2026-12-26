@@ -12,7 +12,7 @@
 
 import { createStore, type Store } from "@tanstack/store";
 
-import { type Either, FRAME_HEIGHT, type Listing, NOTICE_BAND } from "aula-engine";
+import { type Either, FRAME_HEIGHT, type Listing, NOTICE_BAND, type VideoClip } from "aula-engine";
 
 import type { NarrationCatalog, NarrationLanguage } from "@beff/aula";
 import { readyEnd, type Span } from "./ready.ts";
@@ -22,7 +22,7 @@ import type { PlayerPage } from "./capabilities.ts";
 import type { RenderLike } from "./render/client.ts";
 import { type ShapedCaptions, THUMBNAIL, type ToRender } from "./render/protocol.ts";
 import type { WaitReason } from "./playback.ts";
-import type { CaptionPlace, ChapterClip, Clip, Moment, Player, Transcribed, View } from "./player.ts";
+import type { CaptionPlace, Clip, Moment, Player, Transcribed, View } from "./player.ts";
 import { watchRatio } from "./device-size.ts";
 import { barStep, chapterAt, clock } from "./timeline.ts";
 import type { PageModeSource } from "./page-mode.ts";
@@ -93,12 +93,12 @@ export function waitText(wait: WaitReason, { waits }: UiStrings): string {
 }
 
 /** The state of video second `at` in words, for the tooltip of the seek bar: "Ready" in a ready
- * part, what loads in the part that loads now, else "Not made yet". */
+ * part, what loads in the part that loads now, else "Not ready yet". */
 export function placeState(moment: Pick<Moment, "ready" | "making">, at: number, strings: UiStrings): string {
   if (readyEnd(moment.ready, at) > at) return strings.place.ready;
   const { making } = moment;
   if (making && making.start <= at && at < making.end) return waitText(making.wait, strings);
-  return strings.place.notMadeYet;
+  return strings.place.notReadyYet;
 }
 
 /** The name of chapter `index` in the marks of the canvas. */
@@ -531,7 +531,7 @@ export class Page implements View {
     index: number,
     { scene, width, height, background }: Pick<LoadedChapter, "scene" | "width" | "height" | "background">,
     captions: ShapedCaptions,
-    clips: readonly ChapterClip[],
+    clips: readonly VideoClip[],
   ): void {
     // The picture takes the aspect ratio of the scene.
     this.writes.style(this.main, "--aula-ratio", `${String(width)} / ${String(height)}`);
@@ -617,7 +617,7 @@ export class Page implements View {
   }
 
   /** Makes the element of `clip` of chapter `index`, hidden: the browser loads its file now. */
-  private makeClip(index: number, clip: ChapterClip, background: string): ShownClip {
+  private makeClip(index: number, clip: VideoClip, background: string): ShownClip {
     const element = this.document.createElement("div");
     element.className = "embed absolute inset-0 z-[1]";
     element.hidden = true;

@@ -47,9 +47,13 @@ const NO_END = { timeout: 2 ** 31 - 1 };
 const text = (result: ToolResult): string =>
   result.content.flatMap((block) => (block.type === "text" ? [block.text] : [])).join("\n");
 
-/** The host's style variables (light or dark) on the page. */
+/** The theme and the style variables of the host on the page. The card (`main`) has a colour scheme of its own, for a host
+ * that gives no theme: a colour that the host does not give must follow the theme too. */
 function applyContext({ theme, styles }: McpUiHostContext): void {
-  if (theme != null) applyDocumentTheme(theme);
+  if (theme != null) {
+    applyDocumentTheme(theme);
+    document.querySelector("main")?.style.setProperty("color-scheme", theme);
+  }
   if (styles?.variables != null) applyHostStyleVariables(styles.variables);
 }
 
