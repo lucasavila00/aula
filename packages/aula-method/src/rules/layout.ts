@@ -3,9 +3,9 @@
 // cannot read. Each finding is reported one time for each chapter: at the first play that
 // shows it.
 
-import type { NoOptions, RegionFact, Report, Rule, Stage, TextFact } from "@beff/aula";
+import type { NoOptions, Rect, RegionFact, Report, Rule, Stage, TextFact } from "@beff/aula";
 
-import { bottom, bx, type Bx, covers, grown, inside, overlap, quote, within } from "./box.ts";
+import { bottom, bx, type Bx, covers, grown, inside, moved, overlap, quote, top, within } from "./box.ts";
 
 /** The texts that the viewer sees: drawn above `seenOpacity`. */
 const shownTexts = (stage: Stage, seenOpacity: number): TextFact[] =>
@@ -117,6 +117,9 @@ interface Placement {
 
 const isText = (o: TextFact | RegionFact): o is TextFact => "text" in o;
 
+/** The name of an object in a finding: a text in quotes, or `a Dot`. */
+const named = (o: TextFact | RegionFact): string => (isText(o) ? quote(o.content) : `a ${o.kind}`);
+
 /** The placements of the texts and the regions of the stage, in the order of the stage: the
  * chrome texts out of the frame, then the content (the texts, then the regions). */
 function placements(stage: Stage, seenOpacity: number): Placement[] {
@@ -124,8 +127,35 @@ function placements(stage: Stage, seenOpacity: number): Placement[] {
   const frameBox = bx(stage.frame);
   const frame: [number, number] = [stage.frame.high[0], stage.frame.high[1]];
   const half: [number, number] = [stage.safeArea.high[0], stage.safeArea.high[1]];
+  const noticeEdge = stage.noticeBand.high[1] + stage.margin[1];
+  const captionEdge = stage.captionBand.high[1];
   const chrome = objects.filter((o) => o.chrome);
-  const keepOff = chrome.map((o) => grown(bx(o.box), stage.margin));
+  const keepOff = chrome.map((o) => ({ name: named(o), box: grown(bx(o.box), stage.margin) }));
+  /** What is wrong with content that has the box `b`: the kind of the finding and its first words. */
+  const problem = (b: Bx, text: boolean): { where: Placement["where"]; what: string } | null | undefined => {
+    if (bottom(b) < noticeEdge) return { where: "notice", what: "in the notice band" };
+    const near = keepOff.find((c) => overlap(b, c.box));
+    if (near != null) return { where: "frame", what: `too near the heading ${near.name}` };
+    if (!within(b, half)) return { where: "frame", what: "out of the safe area" };
+    if (text && bottom(b) < captionEdge) return { where: "caption", what: "in the caption band" };
+    return null;
+  };
+  /** The move that leaves content with the box `b` with no problem. An object that no such move
+   * corrects is too large for its place. */
+  const correction = (b: Bx, text: boolean): string => {
+    const dx = into(b.x - b.width / 2, b.x + b.width / 2, -half[0], half[0]);
+    const lowest = text ? Math.max(noticeEdge, captionEdge) : noticeEdge;
+    let dy = into(bottom(b), top(b), lowest, half[1]);
+    // Down, clear of each part of the heading, from the highest one.
+    for (const c of keepOff.map((each) => each.box).toSorted((p, q) => bottom(q) - bottom(p)))
+      if (overlap(moved(b, dx, dy), c)) dy = -enough(top(b) - bottom(c));
+    if (problem(moved(b, dx, dy), text) != null) return "make it smaller";
+    const parts = [
+      ...(dx === 0 ? [] : [`${Math.abs(dx).toFixed(2)} ${dx > 0 ? "right" : "left"}`]),
+      ...(dy === 0 ? [] : [`${Math.abs(dy).toFixed(2)} ${dy > 0 ? "up" : "down"}`]),
+    ];
+    return `move it ${parts.join(" and ")}`;
+  };
   const out: Placement[] = [];
   for (const o of chrome) {
     if (isText(o) && !within(bx(o.box), frame))
@@ -134,20 +164,35 @@ function placements(stage: Stage, seenOpacity: number): Placement[] {
   for (const o of objects.filter((each) => !each.chrome)) {
     const b = bx(o.box);
     if (!isText(o) && !overlap(b, frameBox)) continue;
-    const [key, what] = isText(o) ? [o.content, quote(o.content)] : [String(o.id), `a ${o.kind}`];
-    if (bottom(b) < stage.noticeBand.high[1] + stage.margin[1]) {
-      out.push({ where: "notice", key, message: `in the notice band: ${what}` });
-      continue;
-    }
-    if (within(b, half) && !keepOff.some((c) => overlap(b, c))) {
-      if (isText(o) && bottom(b) < stage.captionBand.high[1])
-        out.push({ where: "caption", key, message: `in the caption band: ${what}` });
-      continue;
-    }
-    out.push({ where: "frame", key, message: `out of the safe area: ${what}` });
+    const found = problem(b, isText(o));
+    if (found == null) continue;
+    out.push({
+      where: found.where,
+      key: isText(o) ? o.content : String(o.id),
+      message: `${found.what}: ${named(o)} (${place(o.box)}); ${correction(b, isText(o))}`,
+    });
   }
   return out;
 }
+
+/** The distance `d` rounded up to 0.01. A distance that is a whole 0.01 gets 0.01 more: the
+ * object must not stop on the edge, where the rounding of a sum can put it on the wrong side. */
+const enough = (d: number): number => Math.ceil(d * 100 + 1e-6) / 100;
+
+/** The shift that puts the side from `low` to `high` between `from` and `to`; 0 when it is there. */
+function into(low: number, high: number, from: number, to: number): number {
+  if (low < from) return enough(from - low);
+  return high > to ? -enough(high - to) : 0;
+}
+
+/** The box of an object in a finding, in scene units: `x -1.59 to -1.37, y 3.07 to 3.29`. */
+function place({ low, high }: Rect): string {
+  const side = (axis: 0 | 1) => `${units(low[axis])} to ${units(high[axis])}`;
+  return `x ${side(0)}, y ${side(1)}`;
+}
+
+/** `n` to 0.01, with no minus sign on a zero. */
+const units = (n: number): string => n.toFixed(2).replace(/^-(?=0\.00$)/, "");
 
 /** A rule that reports the placements of `where`. */
 function placementRule(where: Placement["where"], summary: string): Rule<{ seenOpacity: number }> {

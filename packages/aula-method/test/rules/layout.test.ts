@@ -72,7 +72,10 @@ test("a tiny text and a text out of the safe area", async () => {
       label("tiny", 10).moveTo([0, -1]),
       label("edge", 28).moveTo([7, -1.5]),
     ]),
-  ).toEqual(['warning layout-tiny: tiny text (10): "tiny"', 'warning layout-frame: out of the safe area: "edge"']);
+  ).toEqual([
+    'warning layout-tiny: tiny text (10): "tiny"',
+    'warning layout-frame: out of the safe area: "edge" (x 6.58 to 7.42, y -1.67 to -1.33); move it 0.45 left',
+  ]);
 });
 
 test("a missing glyph is an error; the phonetic letters of the house font are not", async () => {
@@ -247,7 +250,7 @@ test("a finding quotes a text as written, with its spaces (#1400)", async () => 
   await using _run = await videoRun(await pageEngine());
   const written = "rows never change; old rows stay";
   expect(await shown(() => [label(written, 28).moveTo([0, -2.5])])).toContain(
-    `warning caption-overlap: in the caption band: "${written}"`,
+    `warning caption-overlap: in the caption band: "${written}" (x -2.90 to 2.90, y -2.67 to -2.33); move it 0.68 up`,
   );
   expect(await shown(() => [m.Text(written, { fontSize: 28, color: m.BLACK })])).toContain(
     `warning layout-contrast: low contrast: "${written}" has 1.0:1 on its background`,
@@ -290,12 +293,12 @@ test("content out of the safe area is a finding in every camera mode, and the mo
   await using _run = await videoRun(await pageEngine());
   for (const camera of ["breathe", "drift", "off"] as const) {
     expect(await shown(() => [atEdge(0.02, 0)], { camera })).toEqual([
-      'warning layout-frame: out of the safe area: "edge"',
+      'warning layout-frame: out of the safe area: "edge" (x 6.16 to 6.99, y -0.17 to 0.17); move it 0.02 left',
     ]);
     expect(await shown(() => [atEdge(-0.02, 0)], { camera })).toEqual([]);
     // A box past the edge, in the frame; a box out of the frame is not seen.
     expect(await shown(() => [m.Square({ sideLength: 1 }).moveTo([safeRight - 0.4, 0])], { camera })).toEqual([
-      "warning layout-frame: out of the safe area: a Square",
+      "warning layout-frame: out of the safe area: a Square (x 6.07 to 7.07, y -0.50 to 0.50); move it 0.10 left",
     ]);
     expect(await shown(() => [m.Square({ sideLength: 1 }).moveTo([9, 0])], { camera })).toEqual([]);
   }
@@ -308,11 +311,15 @@ const at = (bottom: number) => {
 
 test("a text in the caption band; a shape there is no finding (#1356)", async () => {
   await using _run = await videoRun(await pageEngine());
-  expect(await shown(() => [at(-2.02)])).toEqual(['warning caption-overlap: in the caption band: "note"']);
+  expect(await shown(() => [at(-2.02)])).toEqual([
+    'warning caption-overlap: in the caption band: "note" (x -0.37 to 0.37, y -2.02 to -1.77); move it 0.03 up',
+  ]);
   expect(await shown(() => [at(-1.98)])).toEqual([]);
   expect(await shown(() => [m.Rectangle({ width: 1, height: 1 }).moveTo([0, -2.4])])).toEqual([]);
   // Out of the safe area too: only layout-frame.
-  expect(await shown(() => [atEdge(0.02, -2.5)])).toEqual(['warning layout-frame: out of the safe area: "edge"']);
+  expect(await shown(() => [atEdge(0.02, -2.5)])).toEqual([
+    'warning layout-frame: out of the safe area: "edge" (x 6.16 to 6.99, y -2.67 to -2.33); move it 0.02 left and 0.68 up',
+  ]);
 });
 
 const low = () => label("too low", 28).moveTo([3, -3.6]);
@@ -321,7 +328,9 @@ test("content in the reserved notice band, or nearer to it than the margin, is n
   await using _run = await videoRun(await pageEngine());
   const notice = { notice: "Confidential — do not share" };
   for (const picture of [undefined, notice]) {
-    expect(await shown(() => [low()], { picture })).toEqual(['warning notice-overlap: in the notice band: "too low"']);
+    expect(await shown(() => [low()], { picture })).toEqual([
+      'warning notice-overlap: in the notice band: "too low" (x 2.35 to 3.65, y -3.74 to -3.46); move it 1.74 up',
+    ]);
     // toEdge and toCorner take the top of the band as the bottom edge: in the caption band, above
     // the notice band.
     expect(
@@ -333,10 +342,90 @@ test("content in the reserved notice band, or nearer to it than the margin, is n
         { picture },
       ),
     ).toEqual([
-      'warning caption-overlap: in the caption band: "example values"',
-      'warning caption-overlap: in the caption band: "schematic"',
+      'warning caption-overlap: in the caption band: "example values" (x -1.34 to 1.34, y -3.30 to -2.96); move it 1.31 up',
+      'warning caption-overlap: in the caption band: "schematic" (x 5.10 to 6.81, y -3.30 to -3.02); move it 1.31 up',
     ]);
   }
+});
+
+/** The move at the end of the finding `found`, as a shift; null when it gives none. */
+function printedMove(found: string): [number, number] | null | undefined {
+  const move = /; move it (.*)$/.exec(found)?.[1];
+  if (move == null) return null;
+  const by = (word: string) => Number(new RegExp(`([\\d.]+) ${word}`).exec(move)?.[1] ?? 0);
+  return [by("right") - by("left"), by("up") - by("down")];
+}
+
+/** An object with its left side at `x`, or its right side when `x` is above 0, and its bottom at
+ * `y`, or its top when `y` is above 0. */
+const put = (o: m.Mobject, x: number, y: number): m.Mobject =>
+  o.moveTo([x - (Math.sign(x) * o.width) / 2, y - (Math.sign(y) * o.height) / 2]);
+
+const note = () => label("note", 28);
+const dot = m.Dot;
+
+test.each<[what: string, words: string, move: RegExp, object: () => m.Mobject]>([
+  ["past the right edge", "out of the safe area", /^[\d.]+ left$/, () => put(dot(), 7.0437, 1)],
+  ["past the left edge", "out of the safe area", /^[\d.]+ right$/, () => put(dot(), -7.0437, 1)],
+  ["past the top edge", "out of the safe area", /^[\d.]+ down$/, () => put(dot(), 3, 3.9871)],
+  [
+    "at the top right corner",
+    "out of the safe area",
+    /^[\d.]+ left and [\d.]+ down$/,
+    () => put(note(), 7.0437, 3.9871),
+  ],
+  ["near the heading", 'too near the heading "Layout"', /^[\d.]+ down$/, () => put(dot(), -6.2, 3.2771)],
+  [
+    "near the heading and past an edge",
+    'too near the heading "',
+    /^[\d.]+ right and [\d.]+ down$/,
+    () => put(dot(), -7.0437, 3.2771),
+  ],
+  ["a shape in the notice band", "in the notice band", /^[\d.]+ up$/, () => put(dot(), 3, -3.5871)],
+  [
+    "a text in the notice band goes above the captions too",
+    "in the notice band",
+    /^1\.\d+ up$/,
+    () => put(note(), 3, -3.5871),
+  ],
+  [
+    "a corner of the notice band",
+    "in the notice band",
+    /^[\d.]+ left and [\d.]+ up$/,
+    () => put(dot(), 7.0437, -3.5871),
+  ],
+  ["in the caption band", "in the caption band", /^[\d.]+ up$/, () => put(note(), 3, -2.0371)],
+  ["in the caption band, by a whole 0.01", "in the caption band", /^[\d.]+ up$/, () => put(note(), 3, -2.02)],
+  [
+    "past an edge and in the caption band",
+    "out of the safe area",
+    /^[\d.]+ left and [\d.]+ up$/,
+    () => put(note(), 7.0437, -2.0371),
+  ],
+])("the printed move corrects the finding: %s", async (_, words, move, object) => {
+  await using _run = await videoRun(await pageEngine());
+  const found = await shown(() => [object()]);
+  expect(found).toHaveLength(1);
+  expect(found[0]).toContain(`: ${words}`);
+  expect(found[0]?.split("; move it ")[1]).toMatch(move);
+  const by = printedMove(found[0] ?? "");
+  if (by == null) throw new Error("the finding gives no move");
+  expect(await shown(() => [object().shift(by)])).toEqual([]);
+  // Not farther than it must: 0.02 less in one direction leaves the finding.
+  const oneLess: [number, number][] = [
+    [by[0] - Math.sign(by[0]) * 0.02, by[1]],
+    [by[0], by[1] - Math.sign(by[1]) * 0.02],
+  ];
+  const shorter = oneLess.filter((less) => less[0] !== by[0] || less[1] !== by[1]);
+  const left = await Promise.all(shorter.map(async (less) => (await shown(() => [object().shift(less)])).length));
+  expect(left).toEqual(shorter.map(() => 1));
+});
+
+test("content that is too large for the safe area gets no move", async () => {
+  await using _run = await videoRun(await pageEngine());
+  expect(await shown(() => [m.Rectangle({ width: 14.1, height: 1 })])).toEqual([
+    "warning layout-frame: out of the safe area: a Rectangle (x -7.05 to 7.05, y -0.50 to 0.50); make it smaller",
+  ]);
 });
 
 const over: m.Card = (s) => {
