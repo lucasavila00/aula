@@ -33,9 +33,9 @@ export interface Videos {
   speed(speed: number): void;
   /** The mix of the music of the viewer (#1115). */
   mix(mix: MusicMix): void;
-  /** The still of each paragraph of chapter `chapter` (0: the first after the title card) of the video `name`, for
-   * its article (#1265). */
-  stills(name: string, chapter: number): Promise<readonly ParagraphStill[]>;
+  /** The still of paragraph `paragraph` of chapter `chapter` (0: the first after the title card) of the video
+   * `name`, for its article (#1265). */
+  still(name: string, chapter: number, paragraph: number): Promise<ParagraphStill>;
   /** What the page shows of the slides of timeline chapter `chapter` (0: the title card) of
    * the video `name`, for its slides page (#1262), under `key` in the render task. */
   slides(name: string, chapter: number, key: string): Promise<ChapterSlidesMeta>;
@@ -72,7 +72,7 @@ export function videosClient(port: VideosPort): Videos {
   let changed: ((state: VideoState) => void) | null | undefined = null;
   /** The pieces of the sound, by their index. */
   let pieces = new Map<number, HeardPiece>();
-  const stills = questions<readonly ParagraphStill[]>();
+  const stills = questions<ParagraphStill>();
   const slides = questions<ChapterSlidesMeta>();
   const thumbnails = questions<ImageBitmap>();
 
@@ -95,7 +95,7 @@ export function videosClient(port: VideosPort): Videos {
         take(data);
         return;
       case "stilled":
-        stills.answer(data.id, data.stills);
+        stills.answer(data.id, data.still);
         return;
       case "slided":
         slides.answer(data.id, data.slides);
@@ -129,9 +129,9 @@ export function videosClient(port: VideosPort): Videos {
     mix: (mix) => {
       port.postMessage({ kind: "mix", mix });
     },
-    stills: (name, chapter) =>
+    still: (name, chapter, paragraph) =>
       stills.ask((id) => {
-        port.postMessage({ kind: "stills", id, name, chapter });
+        port.postMessage({ kind: "still", id, name, chapter, paragraph });
       }),
     slides: (name, chapter, key) =>
       slides.ask((id) => {

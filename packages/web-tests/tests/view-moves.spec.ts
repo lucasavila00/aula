@@ -1,4 +1,4 @@
-import type { Locator, Page } from "@playwright/test";
+import type { Locator, Page, Route } from "@playwright/test";
 
 import { openPlaylist, playlistItems, views, waitForPage } from "../test.ts";
 import { expect, test } from "@playwright/test";
@@ -256,4 +256,92 @@ test("a hidden player holds no wake lock and paints nothing, also when the windo
   // none is trusted: the blank surface repeats itself under contention, but it is not `small`.
   expect((await untilEquals(stage, small)).equals(small)).toBe(true);
   await expect(page.locator(".stage > canvas.frame")).toHaveAttribute("data-textures", textures ?? "");
+});
+
+/** A video with five chapters, each with several paragraphs. */
+const LONG = "bank-funding-and-solvency";
+
+/** What the article shows while it loads: the figures whose pictures came, in that order, how many figures of the first
+ * view had none when the loading screen left, and the number of pictures at that moment. */
+interface ArticleLoad {
+  order: number[];
+  atEnd: { missing: number; pictures: number } | null | undefined;
+}
+
+/** Opens the article of `LONG` with the scenes of its chapters after `chapters` held, and records its load. The function
+ * that it returns lets them go. */
+async function openArticle(page: Page, chapters: number): Promise<() => Promise<void>> {
+  await page.addInitScript(() => {
+    const load: ArticleLoad = { order: [], atEnd: null };
+    Reflect.set(window, "articleLoad", load);
+    new MutationObserver(() => {
+      const figures = [...document.querySelectorAll("main article figure")];
+      figures.forEach((figure, at) => {
+        if (figure.querySelector("img") != null && !load.order.includes(at)) load.order.push(at);
+      });
+      if (load.atEnd != null || figures.length === 0 || document.querySelector("#splash:not([data-state=done])"))
+        return;
+      const missing = figures.filter((figure) => {
+        const { top, bottom } = figure.getBoundingClientRect();
+        return top < innerHeight && bottom > 0 && figure.querySelector("img") == null;
+      }).length;
+      load.atEnd = { missing, pictures: load.order.length };
+    }).observe(document, { subtree: true, childList: true, attributes: true, attributeFilter: ["data-state"] });
+  });
+  const later = new Set<string>();
+  const held: Route[] = [];
+  let free = false;
+  await page.route("**/aula-mix/**", async (route) => {
+    const name = new URL(route.request().url()).pathname.split("/").at(-1) ?? "";
+    if (name.endsWith(".json")) {
+      const response = await route.fetch();
+      const times = (await response.json()) as { chapters?: { scene: { scene: { name: string } } }[] };
+      // The first one is the title card.
+      for (const { scene } of times.chapters?.slice(chapters + 1) ?? []) later.add(scene.scene.name);
+      await route.fulfill({ response });
+    } else if (later.has(name) && !free) held.push(route);
+    else await route.continue();
+  });
+  await page.goto(`${LONG}/article/`);
+  return async () => {
+    free = true;
+    await Promise.all(held.splice(0).map((route) => route.continue()));
+  };
+}
+
+/** The load of the article until now (`openArticle`). */
+const articleLoad = (page: Page): Promise<ArticleLoad> =>
+  page.evaluate(() => Reflect.get(window, "articleLoad") as ArticleLoad);
+
+test("the article: the loading screen stays until the first picture, which waits for no later chapter; the others come in the order of the page (#3330)", async ({
+  page,
+}) => {
+  const free = await openArticle(page, 1);
+  await expect(page.locator("#splash")).toBeHidden({ timeout: 30_000 });
+  const figures = page.locator("main article figure");
+  await expect(figures.first().locator("img")).toBeInViewport();
+  const { atEnd } = await articleLoad(page);
+  expect(atEnd?.missing).toBe(0);
+  expect(atEnd?.pictures).toBeGreaterThan(0);
+  await free();
+  const count = await figures.count();
+  await expect(figures.locator("img")).toHaveCount(count, { timeout: 30_000 });
+  expect((await articleLoad(page)).order).toEqual(Array.from({ length: count }, (_, at) => at));
+});
+
+test("the article with no picture in the first view shows at once, and the pictures in the view come first after a scroll (#3330)", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 120 });
+  const free = await openArticle(page, 0);
+  await expect(page.locator("#splash")).toBeHidden({ timeout: 30_000 });
+  expect((await articleLoad(page)).order).toEqual([]);
+  const last = page.locator("main article figure").last();
+  await last.scrollIntoViewIfNeeded();
+  await expect(last).toBeInViewport();
+  await free();
+  await expect(last.locator("img")).toBeVisible({ timeout: 30_000 });
+  // The page asked for the first picture before the scroll.
+  const { order } = await articleLoad(page);
+  expect(order.slice(0, 2)).toEqual([0, (await page.locator("main article figure").count()) - 1]);
 });

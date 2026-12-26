@@ -21,9 +21,9 @@ export type ToVideos =
   | { kind: "speed"; speed: number }
   /** The mix of the music of the viewer (#1115). */
   | { kind: "mix"; mix: MusicMix }
-  /** The stills of chapter `chapter` (0: the first chapter after the title card) of video `name`,
-   * for its article (#1265): they come back with `stilled` and this `id`. */
-  | { kind: "stills"; id: number; name: string; chapter: number }
+  /** The still of paragraph `paragraph` of chapter `chapter` (0: the first chapter after the title card) of
+   * video `name`, for its article (#1265): it comes back with `stilled` and this `id`. */
+  | { kind: "still"; id: number; name: string; chapter: number; paragraph: number }
   /** The slides of timeline chapter `chapter` (0: the title card) of video `name`, for its
    * slides page (#1262): they come back with `slided` and this `id`. `key` names this chapter's
    * scene in the render task (`slideChapterKey`), which gets the scene and the scene of the texts
@@ -66,8 +66,8 @@ export type FromVideos =
       /** The pieces of the sound, in order: a new one (transferred), or the index of one that the page has. */
       pieces: (HeardPiece | number)[];
     }
-  /** The still of each paragraph of the request `id`: none when the chapter has no paragraph. */
-  | { kind: "stilled"; id: number; stills: readonly ParagraphStill[] }
+  /** The still of the request `id`. */
+  | { kind: "stilled"; id: number; still: ParagraphStill }
   /** The slides of the request `id`: only what the page shows (`ChapterSlidesMeta`). */
   | { kind: "slided"; id: number; slides: ChapterSlidesMeta }
   /** The thumbnail of the request `id` (transferred). */
