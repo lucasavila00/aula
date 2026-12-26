@@ -23,6 +23,6 @@ Pushes can only advance a draft. Publish and Close retain its ref and record the
 
 The database has a copy of the small facts that the lists and the videos need: one row for each [draft](../contracts/stored-data.md#drafts) and one for each [version](../contracts/stored-data.md#versions). The code that changes Git writes the row right after Git. A stop of the server between the two can leave an old row, so the server writes the rows again from Git when it starts. The history of a branch, a commit, the changes of a video and the files come from Git.
 
-The database also holds data outside Git work, including draft names, who closed a draft, [people](65-two-access-levels.md) and [builds](39-cloud-build-states.md).
+The database also holds data outside Git work, including draft names, who pushed a draft and when, who closed it, [people](65-two-access-levels.md) and [builds](39-cloud-build-states.md).
 
 The narrators of a video are in its source. A change of them is a commit, like any other change.

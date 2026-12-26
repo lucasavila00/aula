@@ -1,0 +1,52 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT p.id AS \"project: ProjectId\", p.visibility AS \"visibility: VisibilityColumn\",\n                 a.address AS \"address: Address\"\n               FROM link_ids l\n               JOIN projects p ON p.id = l.project\n               JOIN project_addresses a ON a.project = l.project AND a.main\n               WHERE l.link_id = $1 AND p.visibility <> 'private' AND p.archived_at IS NULL",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "project: ProjectId",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "projects",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "visibility: VisibilityColumn",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "projects",
+            "name": "visibility"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "address: Address",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "project_addresses",
+            "name": "address"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "6b4dffff67b4bcb6cef83347c0314e2de618da2b8f336d5a0f8a30cc161b6907"
+}

@@ -5,22 +5,25 @@ use std::num::NonZeroU32;
 use std::path::Path;
 use std::process::Command;
 use std::sync::Arc;
+use std::time::Duration;
 
 use aula_cloud_git_build::{By, GitBuild, take_link_ids};
 use aula_cloud_s2s_contract::{CommitId, RepositoryId};
 use aula_cloud_store::activity::Actor;
 use aula_cloud_store::people::PersonId;
-use aula_cloud_store::projects::{Address, Owner, Project, ProjectId, Unarchived};
+use aula_cloud_store::projects::{Address, Owner, Project, ProjectId, Unarchived, lock};
 use aula_cloud_store::records::BuildId;
 use aula_cloud_store::settings::Access;
 use aula_contract::NarrationLanguage;
 use aula_git_server::Publish;
 use axum::body::{Body, to_bytes};
 use axum::http::{Request, Response, StatusCode, header};
+use chrono::{DateTime, Utc};
 use serde_json::{Value, json};
 use sha2::{Digest as _, Sha256};
 use tempfile::TempDir;
 use tokio::task::JoinHandle;
+use tokio::time::sleep;
 use tower::ServiceExt as _;
 use url::Url;
 
@@ -220,29 +223,20 @@ impl Install {
         }
     }
 
-    /// Publishes a draft in git, and writes the row of the version with a site that has no video: the commit of `main`.
+    /// Publishes a draft in git, and writes the row of the version, with no build: the commit of `main`.
     async fn publishes(&self, project: &RepositoryId, publish: &Publish<'_>) -> String {
         let project = ProjectId::of(project.clone());
         let published = self.git_build.git.publish(&project, publish).await.unwrap().unwrap();
         let main = published.commit.to_string();
-        let playlists = json!({ "root": "playlist", "playlists": [] });
-        sqlx::query("INSERT INTO sites (site, project, playlists) VALUES ($1, $2, $3)")
-            .bind(&main[..8])
-            .bind(project.key())
-            .bind(playlists)
-            .execute(&self.server.store.database)
-            .await
-            .unwrap();
         sqlx::query(
-            r#"INSERT INTO versions (project, number, "commit", draft, source, site, title, published_by, published_at)
-               SELECT $1, $2, $3, $4, $5, $6, $7, id, now() FROM people WHERE email = $8"#,
+            r#"INSERT INTO versions (project, number, "commit", draft, source, title, published_by, published_at)
+               SELECT $1, $2, $3, $4, $5, $6, id, now() FROM people WHERE email = $7"#,
         )
         .bind(project.key())
         .bind(i64::try_from(published.version).unwrap())
         .bind(&main)
         .bind(publish.draft)
         .bind(publish.commit.as_str())
-        .bind(&main[..8])
         .bind(publish.title)
         .bind(publish.published_by)
         .execute(&self.server.store.database)
@@ -312,8 +306,7 @@ impl Install {
             { "id": "money", "title": "Money", "description": "On money.", "videos": ["bonds"] },
             { "id": "empty", "title": "Empty", "description": null, "videos": [] },
         ] });
-        let row = "INSERT INTO sites (site, project, playlists) VALUES ($1, $2, $3)
-                   ON CONFLICT (site) DO UPDATE SET playlists = excluded.playlists";
+        let row = "INSERT INTO sites (site, project, playlists) VALUES ($1, $2, $3)";
         sqlx::query(row)
             .bind(site)
             .bind(project.key())
@@ -1013,8 +1006,40 @@ async fn a_draft_fixes_a_comment_and_removes_the_paragraph_of_another() {
     };
     assert_eq!(lost().await, 0);
 
-    // The publish closes the comment of the list. Nobody did anything for the other one: it stays.
-    let main = publish("ana/fix", &fix, &main).await;
+    // The list of a closed draft does not change.
+    let closed = install.commit("ana/closed", "closed").await;
+    install.passed("ana/closed", &closed, day, json!([chapter("two", NEW)])).await;
+    let body = json!({ "address": "finance", "branch": "ana/closed", "commit": closed });
+    assert_eq!(install.act("draft/close", body).await.0, SEE);
+    let body = json!({ "address": "finance", "branch": "ana/closed", "comments": [ana] });
+    let refused = install.tool("fixes", body).await;
+    assert!(text(&refused).contains("the draft is closed"), "{refused}");
+
+    // The publish closes the comment of the list. Nobody did anything for the other one: it stays. A new list that waits
+    // while the draft is published is refused.
+    let database = &install.server.store.database;
+    let mut held = database.begin().await.unwrap();
+    assert!(lock(&mut held, &install.id("finance").await).await.unwrap().is_some());
+    let waiting = async |count: i64| {
+        let sql = "SELECT COUNT(*) FROM pg_stat_activity
+                   WHERE datname = current_database() AND wait_event_type = 'Lock'";
+        while sqlx::query_scalar::<_, i64>(sql).fetch_one(database).await.unwrap() < count {
+            sleep(Duration::from_millis(10)).await;
+        }
+    };
+    let (main, late, ()) = tokio::join!(
+        publish("ana/fix", &fix, &main),
+        async {
+            waiting(1).await;
+            list(&[&bruno]).await
+        },
+        async {
+            waiting(2).await;
+            held.commit().await.unwrap();
+        },
+    );
+    assert_eq!(late["isError"], true);
+    assert!(text(&late).contains("the draft is published"), "{late}");
     assert_eq!(activity().await, (2, "published the draft fix in finance".to_owned()));
     let shown = comments(video).await;
     assert_eq!((ids(&shown), &shown[0]["place"]), (vec![bruno.clone()], &Value::Null));
@@ -2187,6 +2212,44 @@ async fn an_admin_archives_a_project_and_changes_a_level() {
     let back = json!({ "cursor": people["previousCursor"] });
     let (_, page) = install.act("people/show", back).await;
     assert_eq!(page["props"]["people"]["items"][0], ana);
+}
+
+/// `git commit --amend` and `git rebase` keep the date of the commit, and a person can get a new email.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_push_gives_the_draft_its_own_time_and_person() {
+    let install = Install::new().await;
+    install.finance().await;
+    install.sign_in("bruno").await;
+    let (project, bruno) = (install.id("finance").await, PersonId::of("bruno".to_owned()));
+    let push = |text: &str| {
+        let old = "--date=2026-01-05T10:00:00Z";
+        install.git(&["commit", "-q", "--allow-empty", old, "-m", text]);
+        install.git(&["push", "-q", "origin", "HEAD:ana/late"]);
+    };
+    let follow = async |by: By<'_>| {
+        install.git_build.follow(&project, "ana/late", by).await.unwrap();
+        let row = "SELECT pushed_by, pushed_at FROM drafts";
+        let row = sqlx::query_as::<_, (String, DateTime<Utc>)>(row);
+        row.fetch_one(&install.server.store.database).await.unwrap()
+    };
+
+    // The push of Ana lost its row: git knows the date and the email of the commit. The same head changes nothing.
+    push("first");
+    let of_git = ("ana".to_owned(), "2026-01-05T10:00:00Z".parse().unwrap());
+    assert_eq!(follow(By::Git).await, of_git);
+    assert_eq!(follow(By::Push(&bruno)).await, of_git);
+
+    // Bruno pushes a commit that has the email of Ana and the old date.
+    let before = Utc::now();
+    push("second");
+    let pushed = follow(By::Push(&bruno)).await;
+    assert!(pushed.0 == "bruno" && pushed.1 >= before, "{pushed:?}");
+    install.sql("UPDATE people SET email = 'bruno@new.test' WHERE id = 'bruno'").await;
+    assert_eq!(follow(By::Git).await, pushed);
+    assert_eq!(follow(By::Retry(Actor::web(&ana()))).await, pushed);
+    let (_, props) = install.page("/projects/finance/drafts").await;
+    let row = &props["branches"][0];
+    assert_eq!((&row["author"], &row["updated"]), (&json!("bruno@new.test"), &json!("just now")));
 }
 
 /// The author of a commit is a text that nobody checks: no page shows it.

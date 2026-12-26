@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT number, \"commit\" AS \"commit: aula_cloud_store::records::CommitColumn\", draft, source AS \"source: aula_cloud_store::records::CommitColumn\", site, title,\n                 (SELECT email FROM people WHERE people.id = published_by) AS \"published_by!\",\n                 published_at\n               FROM versions WHERE project = $1 ORDER BY number DESC",
+  "query": "SELECT number, \"commit\" AS \"commit: aula_cloud_store::records::CommitColumn\", draft, source AS \"source: aula_cloud_store::records::CommitColumn\", title,\n                 (SELECT email FROM people WHERE people.id = published_by) AS \"published_by!\",\n                 published_at\n               FROM versions WHERE project = $1 ORDER BY number DESC",
   "describe": {
     "columns": [
       {
@@ -49,17 +49,6 @@
       },
       {
         "ordinal": 4,
-        "name": "site",
-        "type_info": "Text",
-        "origin": {
-          "Table": {
-            "table": "versions",
-            "name": "site"
-          }
-        }
-      },
-      {
-        "ordinal": 5,
         "name": "title",
         "type_info": "Text",
         "origin": {
@@ -70,13 +59,13 @@
         }
       },
       {
-        "ordinal": 6,
+        "ordinal": 5,
         "name": "published_by!",
         "type_info": "Text",
         "origin": "Expression"
       },
       {
-        "ordinal": 7,
+        "ordinal": 6,
         "name": "published_at",
         "type_info": "Timestamptz",
         "origin": {
@@ -98,10 +87,9 @@
       false,
       false,
       false,
-      false,
       null,
       false
     ]
   },
-  "hash": "a5e5cf1578a37d398f28ad6ea274c54b2049b462c3f5bc2817bdffc2662abd77"
+  "hash": "f20b23fd3f977081e19e8f024988df294d63c24d308742620a89dd0de009e220"
 }

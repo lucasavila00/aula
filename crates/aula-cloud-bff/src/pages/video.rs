@@ -16,7 +16,7 @@ use aula_cloud_contract::{
     SiteFilePath, VideoProps, VideoQuery, Visibility, WATCH, WATCH_FILE, WatchPath, WatchProps,
 };
 use aula_cloud_s2s_contract::CommitId;
-use aula_cloud_store::projects::{Address, Project};
+use aula_cloud_store::projects::{Address, Project, ProjectId};
 use aula_contract::SnapshotVideo;
 use aula_inertia::{Reply, Request, failure, page_here};
 use aula_site::snapshot::paragraph_at;
@@ -97,19 +97,18 @@ impl VideoAt {
         reader: Reader,
     ) -> sqlx::Result<Option<Self>> {
         let row = sqlx::query!(
-            r#"SELECT v.video, a.address AS "address: Address"
+            r#"SELECT l.project AS "project: ProjectId", a.address AS "address: Address"
                FROM link_ids l
                JOIN project_addresses a ON a.project = l.project AND a.main
-               JOIN versions n ON n.project = l.project
-                 AND n.number = (SELECT MAX(number) FROM versions WHERE project = l.project)
-               JOIN site_videos v ON v.site = n.site AND v.link_id = l.link_id
                WHERE l.link_id = $1"#,
             path.link_id,
         );
         let Some(row) = row.fetch_optional(&server.store.database).await? else { return Ok(None) };
+        let published = server.video_of_link(&row.project, &path.link_id).await?;
+        let Some((_, video)) = published else { return Ok(None) };
         let project = server.readable(row.address.as_str(), reader).await?;
         let href = watch_href(&path.link_id);
-        Ok(project.map(|project| Self { project, commit: None, video: row.video, href }))
+        Ok(project.map(|project| Self { project, commit: None, video: video.id, href }))
     }
 
     /// The video of the build of a commit.

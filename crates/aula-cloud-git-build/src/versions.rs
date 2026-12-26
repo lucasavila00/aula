@@ -155,14 +155,13 @@ async fn write_version(
         return Ok(Ok(false));
     }
     sqlx::query!(
-        r#"INSERT INTO versions (project, number, "commit", draft, source, site, title, published_by, published_at)
-           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)"#,
+        r#"INSERT INTO versions (project, number, "commit", draft, source, title, published_by, published_at)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8)"#,
         project.key(),
         i64::try_from(*number)?,
         main,
         draft,
         source.as_str(),
-        site,
         version.title,
         by.person.key(),
         time_of(version.time),

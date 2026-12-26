@@ -26,7 +26,7 @@ Git has the commit before the database has its build, so the server can lose the
 | Caller | When | The person of the build of a draft |
 | --- | --- | --- |
 | A push | Directly after git has the commit | The person who pushed |
-| The start of the server | For each branch whose rows are not those of git, and each draft whose head has no build | The person with the email that git has. With no such person, there is no build, and the log says it. |
+| The start of the server | For each branch whose rows are not those of git, and each draft whose head has no build | The person of the row of the draft. A row that the start writes for a new head has the person with the email that git has. With no person, there is no build, and the log says it. |
 | Retry | When the head of a branch has no build | The person who retries |
 
 Publish and Close move git and call `copy_from_git` in their own transaction. Publish calls it also when git refuses the publish: a version that lost its rows gets them then.

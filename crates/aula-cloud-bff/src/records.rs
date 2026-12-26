@@ -105,7 +105,7 @@ impl Server {
         Ok(Ok(Page { items, ..page }))
     }
 
-    /// The drafts of a project, the one with the newest commit first.
+    /// The drafts of a project, the one with the newest push first.
     pub async fn drafts(&self, project: &ProjectId) -> Result<Vec<DraftRow>> {
         drafts!("WHERE drafts.project = $1 ORDER BY pushed_at DESC, branch", project.key())
             .fetch_all(&self.store.database)

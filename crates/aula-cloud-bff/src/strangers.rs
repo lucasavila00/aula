@@ -25,6 +25,7 @@ use aula_cloud_contract::Visibility;
 use aula_cloud_store::projects::{
     Address, Owner, Project, ProjectId, Unarchived, VisibilityColumn,
 };
+use aula_cloud_store::records::published;
 use aula_cloud_store::sites::StoredFile;
 use aula_contract::HOST_FILE;
 use sqlx::Result;
@@ -63,36 +64,41 @@ impl Server {
     pub async fn opens(&self, link_id: &str) -> Result<Option<Opened>> {
         let row = sqlx::query!(
             r#"SELECT p.id AS "project: ProjectId", p.visibility AS "visibility: VisibilityColumn",
-                 a.address AS "address: Address", v.site, v.video, v.link_id, v.title, v.description, v.chapters, v.seconds, v.page,
-                 v.picture, v.narrator, v.voices, v.aula
+                 a.address AS "address: Address"
                FROM link_ids l
                JOIN projects p ON p.id = l.project
                JOIN project_addresses a ON a.project = l.project AND a.main
-               JOIN versions n ON n.project = l.project
-                 AND n.number = (SELECT MAX(number) FROM versions WHERE project = l.project)
-               JOIN site_videos v ON v.site = n.site AND v.link_id = l.link_id
                WHERE l.link_id = $1 AND p.visibility <> 'private' AND p.archived_at IS NULL"#,
             link_id,
         );
-        Ok(row.fetch_optional(&self.store.database).await?.map(|row| Opened {
+        let Some(row) = row.fetch_optional(&self.store.database).await? else { return Ok(None) };
+        let published = self.video_of_link(&row.project, link_id).await?;
+        Ok(published.map(|(site, video)| Opened {
             project: row.project,
             address: row.address,
             visibility: row.visibility.into(),
-            site: row.site,
-            video: SiteVideo {
-                id: row.video,
-                link_id: row.link_id,
-                title: row.title,
-                description: row.description,
-                chapters: row.chapters,
-                seconds: row.seconds,
-                page: row.page,
-                picture: row.picture,
-                narrator: row.narrator,
-                voices: row.voices,
-                aula: row.aula,
-            },
+            site,
+            video,
         }))
+    }
+
+    /// The video of `link_id` in the published version of now, with the id of its site.
+    pub async fn video_of_link(
+        &self,
+        project: &ProjectId,
+        link_id: &str,
+    ) -> Result<Option<(String, SiteVideo)>> {
+        let build = published(&self.store.database, project).await?;
+        let Some(site) = build.and_then(|build| build.site) else { return Ok(None) };
+        let video = sqlx::query_as!(
+            SiteVideo,
+            "SELECT video AS id, link_id, title, description, chapters, seconds, page, picture, narrator, voices, aula
+             FROM site_videos WHERE site = $1 AND link_id = $2",
+            site,
+            link_id,
+        );
+        let video = video.fetch_optional(&self.store.database).await?;
+        Ok(video.map(|video| (site, video)))
     }
 
     /// The project at `address`, when anyone can open its page: it is listed and not archived.
@@ -102,12 +108,9 @@ impl Server {
         Ok(project.filter(|project| project.visibility == Visibility::PublicListed))
     }
 
-    /// The site of the newest published version of a project.
+    /// The site of the published version of a project.
     pub async fn published_site(&self, project: &ProjectId) -> Result<Option<Site>> {
-        match self.latest(project).await? {
-            Some(version) => self.site(&version.site).await,
-            None => Ok(None),
-        }
+        Ok(self.published(project).await?.map(|published| published.site))
     }
 
     /// The projects that the home page of a stranger shows: those that are listed, are not archived and have a
@@ -129,8 +132,8 @@ impl Server {
     /// The file `path` of the site `site`, when `link_id` opens it: a file that the player of the video loads. `path` has no
     /// `%`.
     ///
-    /// The site can be the one of each published version that has the video, so a person who watches during a
-    /// publish continues to the end.
+    /// The site can be that of each build of each published version that has the video, so a person who watches during a
+    /// publish or a Retry continues to the end.
     pub async fn opens_file(
         &self,
         link_id: &str,
@@ -142,9 +145,10 @@ impl Server {
         };
         let row = sqlx::query!(
             r#"SELECT v.aula, v.page, v.files -> $4 AS "file: Json<StoredFile>"
-               FROM versions n
-               JOIN site_videos v ON v.site = n.site
-               WHERE n.site = $1 AND n.project = $2 AND v.video = $3"#,
+               FROM builds b
+               JOIN versions n ON n.project = b.project AND n."commit" = b."commit"
+               JOIN site_videos v ON v.site = b.site
+               WHERE b.site = $1 AND b.project = $2 AND v.video = $3"#,
             site,
             project.key(),
             video.id,

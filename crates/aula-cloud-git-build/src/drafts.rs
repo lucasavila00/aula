@@ -11,16 +11,17 @@ use sqlx::{PgConnection, PgExecutor};
 
 use crate::{ARCHIVED, GitBuild};
 
-/// Who moved a branch in git, and how. It says of whom the first build of a draft is.
+/// Who moved a branch in git, and how. It says of whom the new head and the first build of a draft are.
 #[derive(Clone, Copy)]
 pub enum By<'a> {
-    /// The person pushed the draft: the build is of their agent.
+    /// The person pushed the draft now: the head is of them, and the build of their agent.
     Push(&'a PersonId),
     /// The actor retries a head that has no build.
     Retry(Actor<'a>),
     /// The person closed the draft: there is no build.
     Close(&'a PersonId),
-    /// Only git knows it: the build is of the person who has the email that git has.
+    /// Only git knows it: a new head is of the person who has the email that git has, and the build of the person of
+    /// the head.
     Git,
 }
 
@@ -51,7 +52,8 @@ impl GitBuild {
     /// Writes the rows of a branch from git: the row of a draft, or the rows of each version of `main` that has none.
     /// Nothing else writes them. `change` has the lock of the project, so the last call writes the newest head.
     ///
-    /// A new draft gets as its name the subject of its first new commit.
+    /// A new draft gets as its name the subject of its first new commit. Only a new head changes the person and the time
+    /// of the push: a push gives its own, and each other call finds them in the commit.
     pub(crate) async fn copy_from_git(
         &self,
         change: &mut PgConnection,
@@ -71,18 +73,25 @@ impl GitBuild {
             By::Close(person) if head.closed.is_some() && !was_closed => Some(person),
             _ => None,
         };
+        // `None` for the time: now.
+        let (person, time) = match by {
+            By::Push(person) => (Some(person.clone()), None),
+            _ => (person_with(&mut *change, &head.person).await?, Some(head.time)),
+        };
+        let person = person.as_ref().map(PersonId::key);
         if row.is_some() {
             sqlx::query!(
-                "UPDATE drafts SET head = $3, subject = $4, pushed_at = $6, closed_at = $7,
-                   pushed_by = (SELECT id FROM people WHERE email = $5 ORDER BY created_at DESC LIMIT 1),
+                "UPDATE drafts SET head = $3, subject = $4, closed_at = $7,
+                   pushed_by = CASE WHEN head = $3 THEN pushed_by ELSE $5 END,
+                   pushed_at = CASE WHEN head = $3 THEN pushed_at ELSE COALESCE($6, now()) END,
                    closed_by = CASE WHEN $7::TIMESTAMPTZ IS NOT NULL THEN COALESCE($8, closed_by) END
                  WHERE project = $1 AND branch = $2",
                 project.key(),
                 branch,
                 head.commit.as_str(),
                 head.subject,
-                head.person,
-                head.time,
+                person,
+                time,
                 head.closed,
                 closer.map(PersonId::key),
             )
@@ -94,15 +103,14 @@ impl GitBuild {
             let name = name.map(str::trim).filter(|name| !name.is_empty()).unwrap_or(branch);
             sqlx::query!(
                 "INSERT INTO drafts (project, branch, name, head, subject, pushed_by, pushed_at, closed_at, closed_by)
-                 VALUES ($1, $2, $3, $4, $5,
-                   (SELECT id FROM people WHERE email = $6 ORDER BY created_at DESC LIMIT 1), $7, $8, $9)",
+                 VALUES ($1, $2, $3, $4, $5, $6, COALESCE($7, now()), $8, $9)",
                 project.key(),
                 branch,
                 name,
                 head.commit.as_str(),
                 head.subject,
-                head.person,
-                head.time,
+                person,
+                time,
                 head.closed,
                 closer.map(PersonId::key),
             )

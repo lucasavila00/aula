@@ -71,7 +71,7 @@ pub fn retryable(project: &Project, builds: &[Build], is_head: bool) -> bool {
     possible && project.archived.is_none()
 }
 
-/// Each draft, the one with the newest commit first.
+/// Each draft, the one with the newest push first.
 pub async fn drafts(
     app: WebApp,
     view: View,
@@ -143,7 +143,7 @@ pub async fn draft_page(
     // An older build of the draft is not of this commit.
     let of_head = shown.as_ref().filter(|_| passed.is_some());
     let said = said.as_ref().filter(|_| passed.is_some());
-    let published = server.published(&project).await?;
+    let published = server.published(id).await?;
     let main = |video: &str| published.as_ref().and_then(|main| main.site.video(video));
     let videos = of_head.into_iter().flat_map(|passed| &passed.site.videos);
     let videos = server.commit_videos(address, videos, commit).into_iter();

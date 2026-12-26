@@ -213,7 +213,7 @@ From aula v1, `BuildSite` and `StoredFile` get only new fields that can be absen
 
 ### `drafts`
 
-One row for each draft: what the lists need of git. A push and a close change the row right after git. The git repository is the original: when the server starts, it writes the row again from the refs of the [repository](git.md). Only `name` and `closed_by` are not in git.
+One row for each draft: what the lists need of git. A push and a close change the row right after git. The git repository is the original: when the server starts, it writes the row again from the refs of the [repository](git.md). Only `name`, `pushed_by`, `pushed_at` and `closed_by` are not in git. Only a new `head` changes `pushed_by` and `pushed_at`.
 
 | Column | Type | Null | Meaning |
 | --- | --- | --- | --- |
@@ -222,8 +222,8 @@ One row for each draft: what the lists need of git. A push and a close change th
 | `name` | `TEXT` | No | The name of the draft that people read. The first one is the subject of the first commit of the draft. |
 | `head` | `TEXT` | No | The newest `<commit>` of the draft. |
 | `subject` | `TEXT` | No | The first line of the message of that commit. |
-| `pushed_by` | `TEXT`, foreign key of `people` | Yes | The person who pushed that commit. It is null when nobody has the email of the commit now. |
-| `pushed_at` | `TIMESTAMPTZ` | No | The time of that commit: git keeps no time of a push. |
+| `pushed_by` | `TEXT`, foreign key of `people` | Yes | The person who pushed that commit. When the server stopped before it wrote the row of the push, it is the person who had the email of the commit at the next start, or null when nobody had it. |
+| `pushed_at` | `TIMESTAMPTZ` | No | The time of the push of that commit. When the server stopped before it wrote the row of the push, it is the date of the commit. |
 | `closed_at` | `TIMESTAMPTZ` | Yes | The time of the close. A push makes it null. |
 | `closed_by` | `TEXT`, foreign key of `people` | Yes | The person of the close. It is null when `closed_at` is null, and when the server stopped before it wrote the row of the close. |
 
@@ -246,14 +246,13 @@ One row for each published version. The transaction of the publish writes it, to
 | `"commit"` | `TEXT` | No | The `<commit>` of `main`. |
 | `draft` | `TEXT` | No | The `<draft>` that it published. |
 | `source` | `TEXT` | No | The head of that draft: a `<commit>`. |
-| `site` | `TEXT`, foreign key of `sites` | No | The site of the version: that of the build of the draft. |
 | `title` | `TEXT` | No | The title of the version. |
 | `published_by` | `TEXT`, foreign key of `people` | No | The person who published it. A version whose publisher is in no row of `people` gets no row. |
 | `published_at` | `TIMESTAMPTZ` | No | The time of the commit of `main`. |
 
 The primary key is (`project`, `number`). A commit and a draft are each in one row of a project only.
 
-The page of a video for anyone reads the site of the version with the highest number. While that version has the video, the files of the video in each earlier version stay open, so a person who watches during a publish can continue.
+The site of a version is that of the newest build of its commit that passed. The page of a video for anyone, and each page of a person, read the site of the version with the highest number. While that version has the video, the files of the video in each earlier version and each earlier build of a version stay open, so a person who watches during a publish or a Retry can continue.
 
 From aula v1, `drafts` and `versions` get only new columns that can be absent.
 

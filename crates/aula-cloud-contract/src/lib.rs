@@ -865,7 +865,7 @@ data! {
     }
 
     /// A draft of a project: its name, its id (the branch), its state, its check, and the person and the time of its
-    /// newest commit. `updated` is that time as relative text ("12 min ago").
+    /// newest push. `updated` is that time as relative text ("12 min ago").
     pub struct BranchRow {
         /// The name of the draft: what people read, and the title that Publish gives the version.
         pub name: String,
