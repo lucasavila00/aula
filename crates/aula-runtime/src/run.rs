@@ -305,7 +305,7 @@ fn run_one(
         State::of(scope).step.start();
         let made = match command.name {
             CommandName::Draw => drawing::run(scope, program.entry, command),
-            CommandName::Check | CommandName::Timeline => {
+            CommandName::Check | CommandName::Timeline | CommandName::Preview => {
                 checking::run(scope, program.entry, command)
             }
             _ => code_of_run(scope, program, command),

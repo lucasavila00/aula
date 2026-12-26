@@ -18,6 +18,8 @@ pub enum ProjectStep<'a> {
     List,
     /// Loads videos with their chapters: the answer has a [`LoadedVideo`] for each one of `videos`, or its errors.
     Load(LoadStep),
+    /// Draws the thumbnail of a video: the answer is a [`ThumbnailDrawn`].
+    Thumbnail(ThumbnailStep<'a>),
     /// Calls the hooks of the rules that run one time for all the videos: the answer is a [`RuleFindings`].
     Rules(RulesStep<'a>),
 }
@@ -31,6 +33,24 @@ pub struct LoadStep {
     pub chapters: Option<Vec<u32>>,
     /// Whether it draws the thumbnail of each video. The answer has the scene of each one: it is empty after an error.
     pub thumbnails: bool,
+}
+
+/// The thumbnail to draw.
+#[derive(Clone, Debug, Serialize, TS)]
+pub struct ThumbnailStep<'a> {
+    /// The id of the video.
+    pub video: &'a str,
+}
+
+/// What the drawing of a thumbnail gives. The bytes of its scene and those of `pictures` are next to it: there are none after
+/// an error.
+#[derive(Clone, Debug, Deserialize, TS)]
+pub struct ThumbnailDrawn {
+    /// The findings.
+    #[ts(type = "Array<Diagnostic>")]
+    pub diagnostics: Vec<Diagnostic>,
+    /// The name of each picture of the scene.
+    pub pictures: Vec<String>,
 }
 
 /// What the rules read.

@@ -28,7 +28,7 @@ import type { ChecksCapability, CommandProjectCapability, ProjectCapability } fr
 import { projectHost } from "./video.ts";
 
 /** The commands that load the videos of a repository. */
-export type RepositoryCommand = "preview" | "export" | "build" | "mix";
+export type RepositoryCommand = "export" | "build" | "mix";
 
 /** Opens the project in the folder `folder` for `command`: what its `aula.json` declares, or why the command cannot run. */
 export function openProject(
@@ -45,7 +45,7 @@ export function openProject(
 
 /** What the videos of a repository load as: the options of a run that change the resolved videos. */
 export interface RepositoryLoadOptions {
-  /** Keep the `rules` of each theme (`aula preview` and `aula export`); false for
+  /** Keep the `rules` of each theme (`aula export`); false for
    * `aula build`, which checks nothing. */
   rules: boolean;
   /** The command of the run on the repository: `Checks.runVideos` picks its videos. */

@@ -1,5 +1,4 @@
-// The options of each command from its arguments (`Command`, crates/aula-command), and the dispatch to the
-// commands of one video.
+// The options of each command from its arguments (`Command`, crates/aula-command), and `aula export`.
 
 import type { LogCapability } from "aula-engine/capability";
 import path from "node:path";
@@ -31,9 +30,9 @@ export function argumentAt({ positional }: Command, index: number): string {
   return value;
 }
 
-/** Runs `command`, whose name is `name`, on `project`, which the CLI entry loaded; resolves true when it found no error. `cwd` is the
+/** Runs the `aula export` of `command` on `project`, which the CLI entry loaded; resolves true when it found no error. `cwd` is the
  * working directory of the command line: paths are relative to it. */
-export async function run(
+export async function runExport(
   capabilities: Capabilities<
     | AssetsCapability
     | ChaptersCapability
@@ -49,17 +48,10 @@ export async function run(
     | SiteCapability
   >,
   cwd: string,
-  name: "preview" | "export",
   command: Command,
   project: ResolvedVideo,
   files: Host,
 ): Promise<boolean> {
-  const { positional } = command;
-  // `preview` times the cues with the durations of the live voice (#1384).
-  if (name === "preview") {
-    const out = path.resolve(cwd, argumentAt(command, 0));
-    return await commands.preview(capabilities, project, out, positional.slice(1), command.noGuides, files);
-  }
   const format = getEngine(capabilities).engine.exportFormat(command.resolution, command.fps);
   const file = argumentAt(command, 0);
   return await commands.exportVideo(capabilities, cwd, project, file, format, command.captions, files);

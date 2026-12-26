@@ -2,17 +2,16 @@
 // printed them). A failure that stops a command is thrown where it happens (Problems or an
 // error) and goes up to the CLI entry, which prints it. Warnings do not change the result.
 //
-// The commands take the project that the CLI entry loaded and print their results. `preview` times the cues on the
-// predicted clock (#1362, #1384: the duration predictor of aula-voice alone, with no sound), as `aula check` and `aula
-// timeline`, which are in the native code, and draws on it; `export` draws on the narration. Work files (the scene files) go
-// to a temporary folder that the command removes. A result goes to the path that the command takes.
+// `aula check`, `aula timeline` and `aula preview` are in the native code. `export` takes the project that the CLI entry
+// loaded, and draws on the narration. Work files (the scene files) go to a temporary folder that the command removes. A result
+// goes to the path that the command takes.
 
 import type { LogCapability } from "aula-engine/capability";
 import path from "node:path";
 
 import { Capabilities } from "@beff/diy";
 
-import { type LazyVideo, noticeText, type ResolvedVideo } from "@beff/aula";
+import { noticeText, type ResolvedVideo } from "@beff/aula";
 import {
   chapterNames,
   type BuildCheck,
@@ -20,14 +19,11 @@ import {
   type ProjectChecked,
   Problems,
   type DrawnTimeline,
-  type Sheet,
   type TimedVideo,
-  fault,
   type CaptionsMode,
   type Diagnostic,
   type Either,
   type ExportClip,
-  isError,
   type VideoFormat,
   type Host,
   planned,
@@ -58,7 +54,7 @@ import type {
 } from "./capabilities.ts";
 import type { ChapterDraw } from "./chapter-work.ts";
 import { exportAudio } from "./export-audio.ts";
-import { loadedData, ownFindings, projectSteps, valueOf } from "./steps.ts";
+import { loadedData, projectSteps, valueOf } from "./steps.ts";
 
 import { duration, ffmpeg, hasAudio, quiet, succeeded } from "./media.ts";
 import { narrate } from "./narrate.ts";
@@ -145,17 +141,6 @@ function clipFiles(
   );
 }
 
-/** `sheets` with the pictures of their `embed` stills as files on the disk. */
-const onDisk = (capabilities: Capabilities<CommandProjectCapability>, sheets: readonly Sheet[]): Sheet[] =>
-  sheets.map((sheet) => ({
-    ...sheet,
-    tiles: sheet.tiles.map((tile) => {
-      const { embed } = tile;
-      if (embed?.picture == null) return tile;
-      return { ...tile, embed: { ...embed, picture: capabilities.commandProject.file(embed.picture) } };
-    }),
-  }));
-
 /** Prints the last lines of a check. */
 function printLines(capabilities: Capabilities<LogCapability>, lines: readonly string[]): void {
   capabilities.log.progress?.(null);
@@ -175,12 +160,6 @@ function printChapters(capabilities: Capabilities<LogCapability>, printed: Answe
     if (message) capabilities.log.err(text.replace(/\n$/, ""));
     else capabilities.log.write(text);
   }
-}
-
-/** The value of a plan of the program. A Left is thrown. */
-function planOf<T>(plan: Either<Diagnostic, T>): T {
-  if (plan._tag === "Left") throw new Problems([plan.left]);
-  return plan.right;
 }
 
 /** What the check of `aula build` gives: `drawn` has the scene of the thumbnail of each video, by its id. */
@@ -212,117 +191,6 @@ export async function checkProject(
   return { _tag: "Right", right: { ...value.right, drawn } };
 }
 
-/** The chapters (from 1) that `aula preview` of the targets `given` needs, before its chapter modules load, or null for
- * every chapter. A chapter is its number here: the names of the chapters are in their modules. */
-export function previewChapters(
-  capabilities: Capabilities<ChecksCapability>,
-  video: LazyVideo,
-  given: readonly string[],
-): number[] | null | undefined {
-  const names = Array.from({ length: video.chapters.length + 1 }, (_, i) => String(i));
-  const { chapters } = planOf(capabilities.checks.previewTargets(names, given));
-  return chapters == null ? null : [...chapters];
-}
-
-/** `aula preview`: checks the chapters (all, or the given ones) with the order pass, then draws
- * them on the narrator's clock into `<out>/<chapter>/` (or `<chapter>-L<line>/`, the frames of
- * that paragraph): one still for each move, motion stills every 0.5 seconds, and contact sheets.
- * The pictures are the frames of the scene that the engine gives. It writes only PNG files. It
- * prints the errors that stop it, or one line for each chapter folder and the thumbnail, then the
- * count line when a count is not 0: `aula timeline` shows each finding under its item. With
- * `noGuides` the stills leave out the dashed guide of the safe area, so each still is the frame
- * as the player and the export show it. */
-export async function preview(
-  capabilities: Capabilities<ChaptersCapability | ChecksCapability | CommandProjectCapability | Draw | DrawCapability>,
-  project: ResolvedVideo,
-  out: string,
-  given: readonly string[],
-  noGuides: boolean,
-  files: Host,
-): Promise<boolean> {
-  const engine = await getEngineMemoized(capabilities);
-  const names = chapterNames(project);
-  const targets = planOf(capabilities.checks.previewTargets(names, given));
-  if (targets.thumbnailOnly) return previewThumbnail(capabilities, project, out, files);
-  const chapters = targets.chapters ?? names.map((_, index) => index);
-  // The findings of the chapters and of the video. The thumbnail is drawn last, from its module (`previewThumbnail`).
-  const findings = ownFindings(project, files);
-  const { value, drawn, printed } = await capabilities.chapters.check({
-    video: project.id,
-    language: project.language,
-    text: videoText(project, [], files),
-    count: project.chapters.length,
-    chapters,
-    draws: chapters,
-    keeps: "scene",
-    failed: findings.some(isError),
-  });
-  printChapters(capabilities, printed);
-  const checked = valueOf(value);
-  const drawings = new Map(drawn.map((one, at) => [chapters[at], valueOf(one)]));
-  const unspoken = checked.chapters.flatMap((chapter) => chapter.unspoken);
-  if (unspoken.length > 0) throw new Problems([...unspoken]);
-  /** Prints the last lines: the errors and the count line when a chapter stopped it, or one line for each chapter folder,
-   * the thumbnail, and the count line when a count is not 0. */
-  const end = (
-    timing: ReadonlyMap<number, readonly Diagnostic[]>,
-    written: readonly string[],
-    thumbnail: string | null | undefined,
-  ): boolean => {
-    const timings = [...timing].map(([chapter, found]) => ({ chapter, findings: found }));
-    const last = capabilities.checks.previewEnd({ name: project.id, findings, checked }, timings, written, thumbnail);
-    printLines(capabilities, last.lines);
-    return last.ok;
-  };
-  // Only an error of the chapters that it draws stops the preview (and then there is no clock).
-  if (!checked.timed) return end(new Map(), [], null);
-  const texts = project.chapters.map((_, at) => checked.chapters.find(({ chapter }) => chapter === at + 1)?.text);
-  const jobs = planOf(capabilities.checks.previewJobs(names, given, texts)).map((job) => ({
-    ...job,
-    out: path.join(out, job.folder),
-  }));
-  return withWork(capabilities, async (temporary) => {
-    // What the drawing of each chapter found: the engine joins it with the order pass.
-    const timing = new Map<number, Diagnostic[]>();
-    for (const job of jobs) await capabilities.fs.rm(job.out, { recursive: true, force: true });
-    const pictures: { job: (typeof jobs)[number]; scene: string; pages: Sheet[] }[] = [];
-    for (const job of jobs) {
-      const scene = path.join(temporary, `${job.folder}.scene`);
-      const own = drawings.get(job.chapter) ?? fault(`no drawing of chapter ${String(job.chapter)}`);
-      const chapter = await writeDrawn(capabilities, own, scene);
-      timing.set(job.chapter, chapter.findings);
-      if (!chapter.ok) continue;
-      // One job for each contact sheet, so that each thread that draws has work.
-      const pages = onDisk(capabilities, engine.engine.previewPlan(chapter.timeline, job.cue));
-      pictures.push({ job, scene, pages });
-    }
-    const writes = pictures.map(({ job, scene, pages }) =>
-      Promise.all(
-        pages.map((page) =>
-          capabilities.draw.pictures({
-            scene,
-            out: job.out,
-            page,
-            guides: !noGuides,
-          }),
-        ),
-      ),
-    );
-    const sheets = (await Promise.all(writes)).flat();
-    let thumbnail: string | null | undefined;
-    if (targets.thumbnail) {
-      const made = await thumbnailFile(capabilities, project, temporary, out, files);
-      if (made._tag === "Left") {
-        const problems = engine.report.renderDiagnostics(made.left.filter(isError));
-        if (problems !== "") capabilities.log.out(problems.trimEnd());
-        return false;
-      }
-      thumbnail = made.right;
-    }
-    return end(timing, sheets, thumbnail);
-  });
-}
-
 /** The scene of the thumbnail of `project`: its thunk imports its module, and the module draws
  * one frame. A Left has the diagnostics. */
 async function nativeThumbnail(
@@ -333,45 +201,6 @@ async function nativeThumbnail(
   const module = await thumbnailModule(capabilities, project, files);
   if (module._tag === "Left") return module;
   return thumbnailScene(project, module.right, files);
-}
-
-/** Writes the thumbnail of `project` into `<out>/thumbnail.png` and gives its path, or its
- * diagnostics. Its scene file goes into the folder `work`. */
-async function thumbnailFile(
-  capabilities: Capabilities<AssetsCapability | DrawCapability | FsCapability | RunStorageCapability>,
-  project: ResolvedVideo,
-  work: string,
-  out: string,
-  files: Host,
-): Promise<Either<Diagnostic[], string>> {
-  const drawn = await nativeThumbnail(capabilities, project, files);
-  if (drawn._tag === "Left") return drawn;
-  const engine = await getEngineMemoized(capabilities);
-  const file = engine.engine.previewThumbnailFile(out);
-  await capabilities.fs.mkdir(path.dirname(file), { recursive: true });
-  await writeFirstFrame(capabilities, drawn.right, work, file);
-  return { _tag: "Right", right: file };
-}
-
-/** `aula preview <out> thumbnail`: draws the thumbnail of the video into
- * `<out>/thumbnail.png` and prints its path, or prints its errors. */
-async function previewThumbnail(
-  capabilities: Capabilities<
-    AssetsCapability | DrawCapability | EnvCapability | FsCapability | LogCapability | RunStorageCapability
-  >,
-  project: ResolvedVideo,
-  out: string,
-  files: Host,
-): Promise<boolean> {
-  const made = await withWork(capabilities, (work) => thumbnailFile(capabilities, project, work, out, files));
-  if (made._tag === "Left") {
-    const engine = await getEngineMemoized(capabilities);
-    const problems = engine.report.renderDiagnostics(made.left.filter(isError));
-    if (problems !== "") capabilities.log.out(problems.trimEnd());
-    return false;
-  }
-  capabilities.log.out(made.right);
-  return true;
 }
 
 /** `aula export`: runs `aula check` on the video first, with each open move an error (`check`:

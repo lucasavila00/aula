@@ -104,7 +104,7 @@ impl Served {
     fn send(&self, umask: u32, args: &[&str]) -> UnixStream {
         let args: Vec<_> = args.iter().map(|arg| (*arg).to_owned()).collect();
         self.ask(&Request::Run(Box::new(Run {
-            command: Command { positional: args.clone(), ..Command::new(CommandName::Preview) },
+            command: Command { positional: args.clone(), ..Command::new(CommandName::Export) },
             args,
             cwd: "/work".to_owned(),
             home: "/home/a".to_owned(),

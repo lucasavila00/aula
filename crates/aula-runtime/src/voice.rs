@@ -467,7 +467,8 @@ impl Narrator {
         &self,
         pieces: Vec<impl FnOnce() -> Result<T, Diagnostic> + Send>,
     ) -> Result<Vec<T>, Diagnostic> {
-        let made = jobs::at_once(&self.voice.kept, self.own.run, || self.ended(), pieces);
+        let count = pieces.len();
+        let made = jobs::at_once(&self.voice.kept, self.own.run, count, || self.ended(), pieces);
         made.ok_or_else(ended)?.into_iter().collect()
     }
 

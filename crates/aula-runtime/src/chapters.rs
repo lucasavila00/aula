@@ -17,7 +17,7 @@ use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
 
-use crate::host::{Args, Either, Failure, Return, Scope, json, set, settled};
+use crate::host::{Args, Either, Failure, Return, Scope, json, set};
 use crate::isolates::{Answer, Form, Pool, value_of};
 use crate::jobs::{Promise, text_of_panic};
 use crate::outside::{self, First};
@@ -327,19 +327,6 @@ pub fn narrator(state: &mut State) -> Result<Narrator, Failure> {
     let cloud = state.host.env().cloud.or_else(|| json.cloud.clone());
     let call = VoiceCall { language: json.language, cloud };
     Narrator::new(state, &call)
-}
-
-/// `chapters.check(call)`: a promise of the check of chapters of a video.
-pub fn check(scope: Scope<'_, '_, '_>, args: Args<'_>, given: Return<'_>) {
-    let Some(call) = json::<ChapterCheck>(scope, &args, "chapters.check") else { return };
-    let narrator = narrator(State::of(scope));
-    let Some(narrator) = settled(scope, narrator) else { return };
-    let Some(pool) = pool_of(State::of(scope)) else { return };
-    start(scope, given, move |_| {
-        let steps = Steps::new(pool, call.video.clone(), None);
-        let made = guarded(|| checked(&steps, &narrator, call));
-        (made.map(|Checked { chapters, drawn }| (chapters, drawn)), steps.printed())
-    });
 }
 
 /// `chapters.draw(call)`: a promise of the drawing of chapters of a video on a narration that the caller has.

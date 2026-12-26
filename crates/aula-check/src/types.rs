@@ -410,26 +410,14 @@ pub struct CheckEnd {
 }
 
 /// What a preview checked before its end.
-#[derive(Clone, Debug, Deserialize, TS)]
+#[derive(Clone, Debug)]
 pub struct PreviewCheck {
     /// The id of the video.
     pub name: String,
     /// The findings of the video that no chapter gives.
-    #[ts(type = "Array<Diagnostic>")]
     pub findings: Vec<Diagnostic>,
     /// Its checked chapters.
-    #[ts(type = "CheckedChapters")]
     pub checked: CheckedChapters,
-}
-
-/// The findings of the drawing of one chapter of a preview.
-#[derive(Clone, Debug, Deserialize, TS)]
-pub struct PreviewTiming {
-    /// The index of the chapter: 0 is the title card.
-    pub chapter: u32,
-    /// The findings.
-    #[ts(type = "Array<Diagnostic>")]
-    pub findings: Vec<Diagnostic>,
 }
 
 /// One checked video of a snapshot. Its bytes are a [`SnapshotBytes`].
