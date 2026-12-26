@@ -1,6 +1,7 @@
 import { AulaChapter, say, show } from "@beff/aula";
 import { paragraph } from "@beff/aula-method";
 
+const START = "../../packages/aula-homepage/docs/index.html";
 const WATCH = "../../packages/aula-homepage/docs/watch.html";
 const METHOD = "../../packages/aula-method/METHOD.md";
 const CHAPTERS = "../../packages/aula-method/reference/chapters.md";
@@ -15,27 +16,28 @@ export default AulaChapter({
     paragraph`the person watches the video, and asks for a change in plain words.`({ sources: [WATCH, METHOD] }),
     say`The person watches the video, and asks for a change in plain words.`,
     show`the laptop fades in at the centre with the Moon on its way, and the person at the left; a bubble comes out of the person``70%`,
-    say`Here the Sun must be larger.`,
-    show`a small Sun in the bubble grows until it fills the bubble``50%`,
+    say`This person wants an orange Sun.`,
+    show`in the bubble, a yellow Sun becomes orange``50%`,
 
     paragraph`a change goes back to the step that it rejects, and the rest stays.`({ sources: [METHOD, WATCH] }),
     say`The change goes back to the step that made the Sun.`,
-    show`the person fades out; the laptop shrinks and goes up to the right, and the five steps come up in a row; the bubble goes to the third step, Objects``70%`,
+    show`the person fades out; the laptop shrinks and goes up to the right; the five steps come out of it, each with its tick; the bubble goes to the third step, Objects, and the tick of that step goes away``100%`,
     say`The agent draws that Sun again, and checks the pictures that show it.`,
-    show`the Sun of the third step grows; then the Sun in the panel of the fifth step grows too, and the magnifier passes over the panel``80%`,
+    show`the Sun of the third step becomes orange and its tick comes back; the tick of the fifth step goes away, its Sun becomes orange, the magnifier passes over the panel, and the tick comes back``100%`,
     say`The facts, the plan and the words stay.`,
-    show`white ticks come up on the page, the plan and the storyboard``60%`,
-    say`Then the person watches it again.`,
-    show`the row fades out with the ticks, and the laptop grows to the centre with the larger Sun on its screen, and the Moon goes on its way``60%`,
 
-    paragraph`recap: five checked steps, pictures that follow the voice, and a change that goes back only as far as it must.`(
-      { sources: [METHOD, CHAPTERS, CLOCKS] },
-    ),
-    say`A request becomes a video in five steps, and each one passes its check.`,
-    show`the laptop fades out; the five steps come up in a row, higher than before, and each one gets its white tick, from left to right``80%`,
+    paragraph`recap: five checked steps, pictures that follow the voice, and a request that starts it all.`({
+      sources: [METHOD, CHAPTERS, CLOCKS, START],
+    }),
+    say`A request becomes a video in five steps,`,
+    show`the laptop, the bubble and the ticks fade out, and the row of the five steps goes to the middle of the frame``80%`,
+    say`and each one has its own check.`,
+    show`each step gets its tick, from left to right``80%`,
     say`The pictures move with the voice,`,
-    show`the first four steps leave to the left, and the last panel grows to the left half; the green bars come up under it, and the white line runs over them as the Moon goes around the Earth``90%`,
-    say`and a change goes back only as far as it must.`,
-    show`the bubble with the Sun comes in at the right with the three finished things under it; the bubble goes down to them, and the Sun grows``80%`,
+    show`the first four steps leave; the panel grows in the centre, and the green bars come up under it, above the caption band``80%`,
+    say`and each one starts with its words.`,
+    show`the white line runs over the bars, and the Moon goes around the Earth``100%`,
+    say`Your own video starts when you ask an AI agent, in plain words.`,
+    show`the panel and the bars fade out, and the person and the robot of the first chapter come in; the bubble with the Moon comes out of the person and goes to the robot``80%`,
   ],
 });

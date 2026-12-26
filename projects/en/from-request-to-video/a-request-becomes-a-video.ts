@@ -49,6 +49,6 @@ export default AulaChapter({
     say`A mistake that stays hidden costs the work of every step after it.`,
     show`a red cross comes up on the plan; then the objects, the storyboard and the panel fade out, one after the other, with their arrows``70%`,
     say`So the agent checks each step before it starts the next one.`,
-    show`the robot comes down with a magnifier and passes along the row from left to right: a white tick takes the place of the cross on the plan, each step gets its tick, and the next step comes back only after the tick before it``100%`,
+    show`the robot comes down with a magnifier and passes along the row from left to right: a white tick takes the place of the cross on the plan, each step gets its tick, and the next step comes back after the tick before it; the robot moves at one speed and does not stop``100%`,
   ],
 });

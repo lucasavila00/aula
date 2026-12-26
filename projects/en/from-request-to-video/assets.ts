@@ -14,6 +14,7 @@ import pageSvg from "./pictures/page.svg";
 import personSvg from "./pictures/person.svg";
 import robotSvg from "./pictures/robot.svg";
 import speakerSvg from "./pictures/speaker.svg";
+import sunOrangeSvg from "./pictures/sun-orange.svg";
 import sunSketchSvg from "./pictures/sun-sketch.svg";
 import sunSvg from "./pictures/sun.svg";
 import tickSvg from "./pictures/tick.svg";
@@ -49,8 +50,9 @@ export const mark = (passed: boolean, height = 0.5): m.Mobject => m.Image(passed
 
 /** A thing of the example video: a pencil sketch, or the finished object. */
 export type Look = "sketch" | "finished";
-export const sun = (height: number, look: Look = "finished"): m.Mobject =>
-  m.Image(look === "sketch" ? sunSketchSvg : sunSvg, { height });
+const SUNS = { sketch: sunSketchSvg, finished: sunSvg, orange: sunOrangeSvg };
+/** The Sun. `orange` is the change that the person asks for. */
+export const sun = (height: number, look: Look | "orange" = "finished"): m.Mobject => m.Image(SUNS[look], { height });
 export const earth = (height: number, look: Look = "finished"): m.Mobject =>
   m.Image(look === "sketch" ? earthSketchSvg : earthSvg, { height });
 /** The Moon. The Sun is at its left, so its left half is lit. `wrong` lights the other half. */

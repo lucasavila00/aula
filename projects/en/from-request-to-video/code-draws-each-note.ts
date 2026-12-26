@@ -18,7 +18,7 @@ export default AulaChapter({
     say`The code draws the picture that the note describes,`,
     show`the code tile pushes against the panel; the white sketch becomes the finished Sun, Earth and Moon, from left to right``70%`,
     say`and moves the Moon around the Earth.`,
-    show`the Moon goes one time around the Earth, its lit half always to the Sun``100%`,
+    show`the Moon goes half of the way around the Earth, its lit half always to the Sun``100%`,
 
     paragraph`aula finds the mistakes that a program can measure, such as a thing too near the edge.`({
       sources: [METHOD, RULES],
@@ -32,9 +32,11 @@ export default AulaChapter({
       sources: [METHOD, REVIEW],
     }),
     say`A second agent then compares each picture with its note.`,
-    show`the tick and the code tile fade out; the finished panel goes to the right, and the sketch of the note comes out of it to the left; the second robot passes the magnifier from the sketch to the picture``70%`,
-    say`In the note, the Moon goes around the Earth, and here it goes around the Sun.`,
-    show`in the sketch the Moon moves a part of its way around the Earth; in the finished panel the Moon goes over to the right side of the Sun and moves there; then a red cross comes up on it``90%`,
+    show`the tick and the code tile fade out; the finished panel goes to the right, and the sketch of the note comes out of it to the left; the second robot comes in between them, and its magnifier passes from the sketch to the picture``100%`,
+    say`In the note, the Moon goes around the Earth.`,
+    show`in the sketch, the Moon moves a part of its way around the Earth``90%`,
+    say`In this picture, it goes around the Sun.`,
+    show`in the finished panel, the Moon goes over to the right side of the Sun and moves there; then a red cross comes up on it``90%`,
     say`The agent corrects the code, and the words stay.`,
     show`the code tile comes back to the finished panel; the Moon goes back to its orbit around the Earth, and the cross becomes a white tick``70%`,
   ],
