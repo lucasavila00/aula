@@ -38,7 +38,7 @@ import {
 import { modeOf, Overview as Steps } from "./overview.tsx";
 import { people } from "./people.ts";
 import { PROJECT_NAME } from "./team.ts";
-import { nextParagraph, openComment, VideoPage } from "./video-page.tsx";
+import { nextParagraph, openComment, PLAYING, VideoPage } from "./video-page.tsx";
 
 const TITLE = "aula-cloud happy path";
 
@@ -177,10 +177,7 @@ export const VideoCard = {
 /** The text box that the comment button of the player opens in the card. */
 export const VideoCardComment = {
   name: "Comment in the chat",
-  render: () => <CardFrame cards={[card]} />,
-  play: async ({ canvasElement }) => {
-    await userEvent.click(within(canvasElement).getByRole("button", { name: "Play" }));
-  },
+  render: () => <CardFrame cards={[card]} second={PLAYING} />,
 } satisfies Story;
 export const CodeMode = {
   name: "Code mode",
