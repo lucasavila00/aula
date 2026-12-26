@@ -1288,7 +1288,7 @@ pub(crate) fn quoted(s: &str) -> String {
 // --- the snapshot ---------------------------------------------------------------------------
 
 /// `bytes` in lowercase hexadecimal.
-pub(crate) fn digest_hex(bytes: &[u8]) -> String {
+fn digest_hex(bytes: &[u8]) -> String {
     const DIGITS: &[u8; 16] = b"0123456789abcdef";
     let mut out = String::with_capacity(bytes.len() * 2);
     for &byte in bytes {
@@ -1299,12 +1299,12 @@ pub(crate) fn digest_hex(bytes: &[u8]) -> String {
 }
 
 /// Adds `bytes` to `hash`, with their length so that two lists of parts cannot collide.
-pub(crate) fn hash_bytes(hash: &mut Sha256, bytes: &[u8]) {
+fn hash_bytes(hash: &mut Sha256, bytes: &[u8]) {
     hash.update((bytes.len() as u64).to_le_bytes());
     hash.update(bytes);
 }
 
-pub(crate) fn hash_str(hash: &mut Sha256, text: &str) {
+fn hash_str(hash: &mut Sha256, text: &str) {
     hash_bytes(hash, text.as_bytes());
 }
 
@@ -1318,7 +1318,7 @@ fn hash_opt_str(hash: &mut Sha256, text: Option<&str>) {
     }
 }
 
-pub(crate) fn hash_u32(hash: &mut Sha256, n: u32) {
+fn hash_u32(hash: &mut Sha256, n: u32) {
     hash.update(n.to_le_bytes());
 }
 
@@ -1559,15 +1559,7 @@ fn snapshot_video(v: &SnapshotVideo) -> contract::SnapshotVideo {
     }
 }
 
-/// `aula diff`: the JSON of what changed from the snapshot `base` (when given) to `head`.
-pub(crate) fn diff_snapshots(base: Option<&str>, head: &str) -> Result<String, d::Diagnostic> {
-    use aula_site::snapshot::{diff_snapshots, parse_snapshot};
-    let base = base.map(|text| parse_snapshot(text, "base")).transpose()?;
-    let diff = diff_snapshots(base.as_ref(), &parse_snapshot(head, "head")?);
-    Ok(json_text(&diff))
-}
-
-/// `aula check --snapshot`: the JSON of `videos`, made by aula version `aula`.
+/// The JSON of the snapshot of `videos`, made by aula version `aula`.
 pub(crate) fn snapshot(aula: &str, videos: &[SnapshotVideo]) -> String {
     let videos = videos.iter().map(snapshot_video).collect();
     json_text(&contract::Snapshot { aula: aula.to_string(), videos })

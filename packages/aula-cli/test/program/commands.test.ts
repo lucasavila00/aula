@@ -1,6 +1,6 @@
 // The files that the aula program writes and reads: `preview`, `build` and the notice of a new
 // version. The program runs with no other program on its PATH. short-output.test.ts has the text of `check` and
-// `timeline`, and snapshot.test.ts has `diff`.
+// `timeline`, and snapshot.test.ts has the snapshot of a build for a server.
 import * as fs from "node:fs/promises";
 import path from "node:path";
 

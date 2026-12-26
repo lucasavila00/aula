@@ -1,16 +1,17 @@
-//! The diff of two snapshots of `aula check --snapshot` (`aula diff`): what changed from a base
-//! snapshot to a head snapshot, for each video and chapter, with the narration of each chapter as
-//! paragraphs and the changed words. The engine (`diff-snapshots`) and aula-cloud both give it.
+//! The diff of the snapshots of two builds: what changed from a base snapshot to a head snapshot,
+//! for each video and chapter, with the narration of each chapter as paragraphs and the changed
+//! words. aula-cloud shows it.
 
 use aula_contract::{
     ChangeSpan, ChangeState, ItemKind, Snapshot, SnapshotChapter, SnapshotItem, SnapshotVideo,
     SpanChange,
 };
-use aula_diagnostic::Diagnostic;
+#[cfg(test)]
 use serde::Serialize;
 
-/// What changed from a base snapshot to a head snapshot. `aula diff` prints it as JSON.
-#[derive(Debug, Serialize)]
+/// What changed from a base snapshot to a head snapshot.
+#[derive(Debug)]
+#[cfg_attr(test, derive(Serialize))]
 pub struct SnapshotDiff {
     /// The versions of aula. `null`: the two snapshots have the same version, or there is no base.
     pub aula: Option<VersionDiff>,
@@ -19,7 +20,8 @@ pub struct SnapshotDiff {
 }
 
 /// The versions of aula of two snapshots.
-#[derive(Debug, PartialEq, Eq, Serialize)]
+#[derive(Debug, PartialEq, Eq)]
+#[cfg_attr(test, derive(Serialize))]
 pub struct VersionDiff {
     /// The version of the base.
     pub from: String,
@@ -28,7 +30,8 @@ pub struct VersionDiff {
 }
 
 /// What changed in a video.
-#[derive(Debug, Serialize)]
+#[derive(Debug)]
+#[cfg_attr(test, derive(Serialize))]
 pub struct VideoDiff {
     /// Its id.
     pub id: String,
@@ -43,7 +46,8 @@ pub struct VideoDiff {
 }
 
 /// What changed in a chapter.
-#[derive(Debug, Serialize)]
+#[derive(Debug)]
+#[cfg_attr(test, derive(Serialize))]
 pub struct ChapterDiff {
     /// Its id.
     pub id: String,
@@ -60,7 +64,8 @@ pub struct ChapterDiff {
 }
 
 /// One paragraph of the narration of a chapter in a diff.
-#[derive(Debug, Serialize)]
+#[derive(Debug)]
+#[cfg_attr(test, derive(Serialize))]
 pub struct ParagraphDiff {
     /// What the change does to it.
     pub state: ChangeState,
@@ -74,19 +79,6 @@ pub struct ParagraphDiff {
 struct Paragraph {
     seconds: f64,
     text: String,
-}
-
-/// The error of a snapshot with `message`.
-fn snapshot_error(message: String) -> Diagnostic {
-    Diagnostic::error(message)
-        .code("wrong-argument")
-        .hint("give a snapshot file written by `aula check --snapshot`")
-}
-
-/// The snapshot `text` of the side `side` ("base" or "head").
-pub fn parse_snapshot(text: &str, side: &str) -> Result<Snapshot, Diagnostic> {
-    serde_json::from_str(text)
-        .map_err(|error| snapshot_error(format!("the {side} snapshot is wrong: {error}")))
 }
 
 /// The paragraphs of narration of `items`: the `say` items between two `paragraph` items are one
@@ -496,10 +488,15 @@ mod tests {
         serde_json::json!({"aula": aula, "videos": videos}).to_string()
     }
 
+    /// The snapshot of a JSON text.
+    fn snapshot_of(text: &str) -> Snapshot {
+        serde_json::from_str(text).expect("a snapshot")
+    }
+
     /// The JSON of `diff_snapshots`.
     fn diff_of(base: Option<&str>, head: &str) -> serde_json::Value {
-        let base = base.map(|text| parse_snapshot(text, "base").expect("a snapshot"));
-        let head = parse_snapshot(head, "head").expect("a snapshot");
+        let base = base.map(snapshot_of);
+        let head = snapshot_of(head);
         serde_json::to_value(diff_snapshots(base.as_ref(), &head)).expect("the diff is JSON")
     }
 
@@ -876,7 +873,7 @@ mod tests {
         };
         let video = |chapters| {
             let text = snap_text("0.38.0", vec![snap_video("v", "h", chapters)]);
-            parse_snapshot(&text, "head").expect("a snapshot").videos.remove(0)
+            snapshot_of(&text).videos.remove(0)
         };
         let v = video(vec![
             chapter("a", &["Same.", "One.", "Two."]),
@@ -901,22 +898,5 @@ mod tests {
         assert_eq!(find("b", 1, "One."), Some((0, 2)));
         // The words changed.
         assert_eq!(find("a", 2, "One"), None);
-    }
-
-    #[test]
-    fn a_malformed_snapshot_is_a_wrong_argument() {
-        let bad_json = "{";
-        let no_videos = r#"{"aula":"0.38.0"}"#;
-        let no_aula = r#"{"videos":[]}"#;
-        let bad_video =
-            r#"{"aula":"0.38.0","videos":[{"id":"v","title":"T","head":4,"chapters":[]}]}"#;
-        let bad_chapter = r#"{"aula":"0.38.0","videos":[{"id":"v","title":"T","head":"h","chapters":[{"id":"a","heading":"H","fingerprint":"f","picture":"p","items":[{"kind":"say","text":"A.","seconds":"x"}]}]}]}"#;
-        for text in [bad_json, no_videos, no_aula, bad_video, bad_chapter] {
-            let error = parse_snapshot(text, "head").expect_err("a bad snapshot fails");
-            assert_eq!(error.code.as_deref(), Some("wrong-argument"));
-            assert!(
-                error.hint.as_deref().is_some_and(|hint| hint.contains("aula check --snapshot"))
-            );
-        }
     }
 }

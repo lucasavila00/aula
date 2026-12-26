@@ -2,14 +2,10 @@
 import { spawnSync } from "node:child_process";
 import * as fs from "node:fs/promises";
 import path from "node:path";
-import { buffer } from "node:stream/consumers";
 
-import type { BuildBuilt } from "aula-engine/contract";
-import { siteSpeech } from "aula-engine/test";
 import { expect, test } from "vitest";
 
 import { aula, newCache, type Ran, repositoryIn, temporary } from "./run.ts";
-import { startServer } from "./server.ts";
 
 /** An ffmpeg that encodes with no loss, with the next one on the PATH: the encoder can make a difference
  * of 1 in a frame a difference of 40 in the video. */
@@ -172,60 +168,4 @@ test.each([
   const done = await aula(args, { cwd, out, input: "", env: { PATH: temp.at("bin") } });
   expect([done.code, [...done.files.keys()]]).toEqual([1, []]);
   expect(done.stderr).toMatch(error);
-});
-
-// The host of `--host-url` has the speech, which `aula narrate` writes, and it keeps the chapter videos.
-test("--host-url reads the speech and keeps the chapters", { tags: ["program"], timeout: 120_000 }, async () => {
-  await using made = await exporting();
-  const { at } = made;
-  const chapters = new Map<string, Buffer>();
-  let requests: string[] = [];
-  await using server = await startServer(async (request, response) => {
-    const [, kind = "", hash = ""] = (request.url ?? "").split("/");
-    const body = await buffer(request);
-    requests.push(`${request.method ?? ""} ${kind}`);
-    if (request.method === "PUT") {
-      chapters.set(hash, body);
-      response.writeHead(204).end();
-      return;
-    }
-    const found = kind === "aula-speech" ? await fs.readFile(at(`aula-speech/${hash}`)) : chapters.get(hash);
-    if (found == null) response.writeHead(404).end("not found");
-    else response.end(found);
-  });
-  /** The requests since the last call, sorted: the order of parallel requests is not fixed. */
-  const taken = (): string[] => {
-    const sorted = requests.toSorted();
-    requests = [];
-    return sorted;
-  };
-
-  expect((await made.run(["build", at("site"), "--for-server", at("aula-build.json")])).code).toBe(0);
-  const built: BuildBuilt = JSON.parse(await fs.readFile(at("aula-build.json"), "utf8"));
-  await fs.writeFile(at("missing.json"), JSON.stringify(await siteSpeech(built)));
-  const narrated = await made.run(["narrate", at("missing.json"), at("aula-speech"), "--narrator-url", server.url]);
-  expect(narrated.code).toBe(0);
-  // A voice of aula asks nothing of the narrator.
-  expect(taken()).toEqual([]);
-
-  const first = await made.export("--host-url", server.url);
-  expect(first.code).toBe(0);
-  expect(streamsOf(await made.video(first))).toMatchObject(VIDEO);
-  const asked = taken();
-  expect(asked).toMatchInlineSnapshot(`
-    [
-      "GET aula-speech",
-      "GET aula-speech",
-      "GET aula-speech",
-      "GET aula-speech",
-      "GET chapter",
-      "GET chapter",
-      "PUT chapter",
-      "PUT chapter",
-    ]
-  `);
-  // The host has the chapters now: none is drawn or sent again, and the video is the same.
-  const second = await made.export("--host-url", server.url);
-  expect(taken()).toEqual(asked.filter((request) => request !== "PUT chapter"));
-  expect(second).toEqual(first);
 });

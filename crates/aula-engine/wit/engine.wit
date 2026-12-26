@@ -1694,11 +1694,6 @@ interface engine {
   export-path: func(cwd: string, out: string) -> result<string, diagnostic>;
   /// The plan of `aula export` of `video`. An error when `options.out` does not end with `.mp4`.
   export-plan: func(video: timed-video, options: export-options) -> result<export-steps, diagnostic>;
-  /// The hash of the chapter video `chapter` that is drawn from the bytes `scene`: the
-  /// SHA-256 of all that makes its file. That is the scene, the frames, the captions in the picture,
-  /// the arguments of ffmpeg without the path of the file, the bytes of the module of the renderer
-  /// (`renderer`) and the text of `ffmpeg -version` (`ffmpeg`).
-  export-chapter-hash: func(chapter: export-chapter, scene: list<u8>, renderer: list<u8>, ffmpeg: string) -> string;
   /// The sync check of `aula export`: the video `out` is `video` seconds long and the narration
   /// `narration` seconds; more than one frame at `fps` apart is an error.
   export-sync: func(out: string, video: f64, narration: f64, fps: u32) -> result<_, diagnostic>;
@@ -1952,14 +1947,10 @@ interface engine {
     thumbnail: list<u8>,
     chapters: list<snapshot-chapter>,
   }
-  /// `aula check --snapshot`: the JSON text of the snapshot of `videos`, made by aula version
+  /// The JSON text of the snapshot of `videos`, made by aula version
   /// `aula`: each video with its id, title, head hash, seconds of its title card and chapters, and each chapter with its id,
   /// heading, fingerprint and items.
   check-snapshot: func(aula: string, videos: list<snapshot-video>) -> string;
-  /// `aula diff`: the JSON text of what changed from the snapshot `base` (when given) to the
-  /// snapshot `head`: the `SnapshotDiff` of crates/aula-site.
-  /// An error is a malformed snapshot (`wrong-argument`).
-  diff-snapshots: func(base: option<string>, head: string) -> result<string, diagnostic>;
   /// The lines of a step of a check, on stdout (`out`) and on stderr (`err`).
   record check-lines { out: list<string>, err: list<string> }
   /// The lines at the end of a check, and whether it found no error.
@@ -2099,7 +2090,7 @@ interface engine {
   /// (`cue-timing.guesses`). No new G2P pass.
   unclear-words-from: func(language: narration-language, words: list<string>, guesses: list<unclear-word>) -> list<unclear-word>;
   /// A command of the CLI: `COMMANDS` of packages/aula-cli/src/args.ts has the arguments of each.
-  enum command-name { install, check, timeline, preview, %export, narrate, mix, build, diff }
+  enum command-name { install, check, timeline, preview, %export, narrate, mix, build }
 
   // the update check of the CLI (#1755)
   /// The line that says that aula is out of date: when the command `command` prints a notice,

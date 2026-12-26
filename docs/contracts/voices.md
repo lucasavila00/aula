@@ -33,12 +33,11 @@ The field `files` of the row of a voice in the catalogue gives the answer.
 
 | Who | Speaks or offers a voice when |
 | --- | --- |
-| `aula export` with no `--host-url` | The voice is live, and it is the narrator of the video. |
+| `aula export` | The voice is live, and it is the narrator of the video. |
 | `aula build --prebuilt` | Each prebuilt voice of the video is live. |
 | The page of a site of `aula build` | The voice is the live voice of the language. The page has no choice of a narrator, and it has this voice also when the video names a voice of the speech server. |
 | The page of a site made with `--prebuilt`, or served by aula-cloud | The voice is a prebuilt voice of the video. The browser speaks nothing: the page loads no code and no model of a voice. |
 | An install of aula-cloud | The voice speaks the language of the install. |
-| `aula export --host-url` | The voice is in the catalogue: the host gives the audio. |
 
 ## The cloud voices
 

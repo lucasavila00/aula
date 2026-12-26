@@ -52,7 +52,7 @@ export interface SnapshotChapterData {
   files: Uint8Array[];
 }
 
-/** What `aula check --snapshot` needs of a video besides its closed model. */
+/** What the snapshot of a build needs of a video besides its closed model. */
 export interface SnapshotVideoData {
   /** The text of its first paragraph, or none. */
   description: string | null | undefined;
@@ -93,14 +93,10 @@ interface Clock {
 }
 
 /** The chapters that a check of `only` (all when null) draws on the clock. The length of the video needs them all, with
- * the title card (0), and a snapshot has the title card too. */
-function drawnChapters(
-  project: ResolvedVideo,
-  only: readonly number[] | null | undefined,
-  snapshot: boolean,
-): number[] {
+ * the title card (0). */
+function drawnChapters(project: ResolvedVideo, only: readonly number[] | null | undefined): number[] {
   if (only == null) return chapterNames(project).map((_, i) => i);
-  return [...(snapshot ? [0] : []), ...only.filter((i) => i > 0)];
+  return only.filter((i) => i > 0);
 }
 
 /** The predicted clock of a run (#1362, #1384): the cues on the clock of aula-voice's duration
@@ -197,7 +193,7 @@ async function checkTimelineOf(
     engine.engine.runTargets(chapterNames(project), [...given]),
   );
   const only = wanted == null ? null : [...wanted];
-  const drawn = drawnChapters(project, only, snapshot);
+  const drawn = drawnChapters(project, only);
   const {
     checked,
     cues,
