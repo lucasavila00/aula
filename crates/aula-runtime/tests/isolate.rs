@@ -341,6 +341,56 @@ fn the_code_reaches_no_file_outside_its_folders() {
     assert_eq!(fs::read(&own).expect("the file is there"), b"own");
 }
 
+#[test]
+fn the_code_only_reads_a_folder_that_it_does_not_change() {
+    let folder = folder("read");
+    let (inside, outside) = (folder.join("in"), folder.join("out"));
+    let (own, kept) = (inside.join("own"), outside.join("kept"));
+    fs::write(&own, "own").expect("the file is made");
+    fs::write(&kept, "kept").expect("the file is made");
+    symlink("../out", inside.join("relative")).expect("the link is made");
+    symlink(&outside, inside.join("absolute")).expect("the link is made");
+    let run = |call: &str| {
+        let body = format!(
+            "const [own, inside, outside] = [{own:?}, {inside:?}, {outside:?}];
+            try {{ return String(host.fs.{call}) }} catch (error) {{ return error.code }}"
+        );
+        let files = folders(&[&inside]).and_read(&outside).expect("the folder opens");
+        text_in(&body, files)
+    };
+    assert_eq!(run("readFile(outside + '/kept').length").as_deref(), Ok("4"));
+    assert_eq!(run("stat(outside + '/kept').size").as_deref(), Ok("4"));
+    assert_eq!(run("readdir(outside).length").as_deref(), Ok("1"));
+    assert_eq!(run("realpath(outside + '/kept')"), Ok(kept.display().to_string()));
+    for call in [
+        "writeFile(outside + '/kept', new Uint8Array(1))",
+        "writeFile(outside + '/new', new Uint8Array(1))",
+        "mkdir(outside + '/new')",
+        "rm(outside + '/kept')",
+        "rm(outside)",
+        "rename(own, outside + '/new')",
+        "rename(own, outside + '/kept')",
+        "rename(outside + '/kept', inside + '/new')",
+        "writeFile(inside + '/relative/new', new Uint8Array(1))",
+        "writeFile(inside + '/absolute/new', new Uint8Array(1))",
+        "writeFile(inside + '/../out/new', new Uint8Array(1))",
+        "mkdir(inside + '/relative/new')",
+        "rm(inside + '/relative/kept')",
+        "rename(own, inside + '/relative/new')",
+        "rename(inside + '/absolute/kept', inside + '/new')",
+    ] {
+        assert_eq!(run(call).as_deref(), Ok("EACCES"), "{call}");
+    }
+    let list = |folder: &Path| fs::read_dir(folder).expect("the folder reads").count();
+    assert_eq!((list(&inside), list(&outside)), (3, 1));
+    assert_eq!(fs::read(&kept).expect("the file is there"), b"kept");
+    // A folder in the other one has two rules for one file.
+    for (one, read) in [(&folder, &outside), (&outside, &folder), (&outside, &outside)] {
+        let error = folders(&[one]).and_read(read).expect_err("the folders share files");
+        assert!(error.to_string().contains("the two folders must be separate"), "{error}");
+    }
+}
+
 /// Writes a scene of one frame, a square, to `path`.
 fn write_scene(path: &Path) {
     let mut recording = Recording::default();

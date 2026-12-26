@@ -22,6 +22,7 @@ pub struct Remote {
     stdin: Option<String>,
     client: Writer,
     files: Arc<dyn Files>,
+    cache_files: Arc<dyn Files>,
     tsc: PathBuf,
     /// Those of a command whose code the person does not trust.
     permissions: Option<Permissions>,
@@ -43,9 +44,12 @@ pub fn of(commands: &Commands, run: Run, client: Writer) -> io::Result<(Remote, 
         variables: run.variables,
         cloud: run.cloud,
     };
-    let files: Arc<dyn Files> = match &permissions {
-        Some(_) => Permissions::files(&env)?,
-        None => Arc::new(Disk { umask: run.umask }),
+    let (files, cache_files): (Arc<dyn Files>, Arc<dyn Files>) = match &permissions {
+        Some(_) => (Permissions::files(&env)?, Permissions::cache_files(&env)?),
+        None => {
+            let disk = Arc::new(Disk { umask: run.umask });
+            (Arc::clone(&disk) as _, disk)
+        }
     };
     let computer = machine::most_memory();
     let memory =
@@ -56,6 +60,7 @@ pub fn of(commands: &Commands, run: Run, client: Writer) -> io::Result<(Remote, 
         stdin: run.stdin,
         client,
         files: (commands.files)(files),
+        cache_files,
         tsc: commands.program.with_file_name("typescript").join("tsc"),
         permissions,
     };
@@ -100,6 +105,9 @@ impl Host for Remote {
     }
     fn files(&self) -> Arc<dyn Files> {
         Arc::clone(&self.files)
+    }
+    fn cache_files(&self) -> Arc<dyn Files> {
+        Arc::clone(&self.cache_files)
     }
     fn may_fetch(&self) -> MayFetch {
         match &self.permissions {

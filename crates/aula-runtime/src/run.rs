@@ -157,7 +157,7 @@ pub fn in_isolate<T>(
             printed: Vec::new(),
             kept,
             outside: Outside::new(address),
-            hosted: Hosted::new(&env),
+            hosted: Hosted::new(&*host),
             version,
             notice: None,
             host,

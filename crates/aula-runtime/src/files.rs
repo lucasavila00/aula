@@ -112,7 +112,28 @@ impl Files for Disk {
 /// an open folder, and it refuses a path that leaves the folder through `..` or a link. It follows a
 /// link only when its target is relative.
 #[derive(Debug)]
-pub struct Folders(Vec<(PathBuf, Dir)>);
+pub struct Folders(Vec<Root>);
+
+/// One of the open folders.
+#[derive(Debug)]
+struct Root {
+    path: PathBuf,
+    folder: Dir,
+    /// Whether the code changes the files in it.
+    writes: bool,
+}
+
+impl Root {
+    fn open(path: &Path, writes: bool) -> io::Result<Self> {
+        let path = path.canonicalize()?;
+        let folder = Dir::open_ambient_dir(&path, ambient_authority())?;
+        Ok(Self { path, folder, writes })
+    }
+}
+
+fn refused(message: impl Into<String>) -> io::Error {
+    io::Error::new(io::ErrorKind::PermissionDenied, message.into())
+}
 
 impl Folders {
     /// Opens the folders `roots`. The code names a file by the real path of its folder
@@ -122,68 +143,99 @@ impl Folders {
     ///
     /// A folder does not open.
     pub fn open<P: AsRef<Path>>(roots: impl IntoIterator<Item = P>) -> io::Result<Self> {
-        let open = |root: P| {
-            let root = root.as_ref().canonicalize()?;
-            let folder = Dir::open_ambient_dir(&root, ambient_authority())?;
-            Ok((root, folder))
-        };
-        roots.into_iter().map(open).collect::<io::Result<_>>().map(Self)
+        roots
+            .into_iter()
+            .map(|root| Root::open(root.as_ref(), true))
+            .collect::<io::Result<_>>()
+            .map(Self)
+    }
+
+    /// Adds the folder `root`, whose files the code reads and does not change. No other folder has it in it, and it has no
+    /// other folder in it: each file thus has one rule, whatever its path.
+    ///
+    /// # Errors
+    ///
+    /// The folder does not open, or it shares files with another one.
+    pub fn and_read(mut self, root: &Path) -> io::Result<Self> {
+        let read = Root::open(root, false)?;
+        let shares =
+            |one: &&Root| one.path.starts_with(&read.path) || read.path.starts_with(&one.path);
+        if let Some(Root { path, .. }) = self.0.iter().find(shares) {
+            let (path, read) = (path.display(), read.path.display());
+            return Err(refused(format!(
+                "the command changes the files of {path}, and only reads those of {read}: the two folders must be separate"
+            )));
+        }
+        self.0.push(read);
+        Ok(self)
     }
 
     /// The folder that has `path`, and the path in it.
-    fn find<'a>(&self, path: &'a Path) -> io::Result<(&Path, &Dir, &'a Path)> {
+    fn find<'a>(&self, path: &'a Path) -> io::Result<(&Root, &'a Path)> {
         self.0
             .iter()
-            .filter_map(|(root, folder)| Some((&**root, folder, path.strip_prefix(root).ok()?)))
-            .min_by_key(|(_, _, rest)| rest.as_os_str().len())
-            .map(|(root, folder, rest)| {
-                (root, folder, if rest.as_os_str().is_empty() { Path::new(".") } else { rest })
+            .filter_map(|root| Some((root, path.strip_prefix(&root.path).ok()?)))
+            .min_by_key(|(_, rest)| rest.as_os_str().len())
+            .map(|(root, rest)| {
+                (root, if rest.as_os_str().is_empty() { Path::new(".") } else { rest })
             })
-            .ok_or_else(|| {
-                let message = "the path is outside the folders of the run";
-                io::Error::new(io::ErrorKind::PermissionDenied, message)
-            })
+            .ok_or_else(|| refused("the path is outside the folders of the run"))
+    }
+
+    /// The folder that has `path`, and the path in it, for the code that reads it.
+    fn read_in<'a>(&self, path: &'a Path) -> io::Result<(&Dir, &'a Path)> {
+        self.find(path).map(|(root, path)| (&root.folder, path))
+    }
+
+    /// The same for the code that changes it.
+    fn change_in<'a>(&self, path: &'a Path) -> io::Result<(&Dir, &'a Path)> {
+        let (root, path) = self.find(path)?;
+        if root.writes {
+            Ok((&root.folder, path))
+        } else {
+            Err(refused("the run only reads this folder"))
+        }
     }
 }
 
 impl Files for Folders {
     fn read(&self, path: &Path) -> io::Result<Vec<u8>> {
-        let (_, folder, path) = self.find(path)?;
+        let (folder, path) = self.read_in(path)?;
         folder.read(path)
     }
     fn write(&self, path: &Path, bytes: &[u8]) -> io::Result<()> {
-        let (_, folder, path) = self.find(path)?;
+        let (folder, path) = self.change_in(path)?;
         folder.write(path, bytes)
     }
     fn list(&self, path: &Path) -> io::Result<Vec<(String, Kind)>> {
-        let (_, folder, path) = self.find(path)?;
+        let (folder, path) = self.read_in(path)?;
         entries!(folder.read_dir(path)?)
     }
     fn stat(&self, path: &Path, follow: bool) -> io::Result<(Kind, u64)> {
-        let (_, folder, path) = self.find(path)?;
+        let (folder, path) = self.read_in(path)?;
         let found = if follow { folder.metadata(path) } else { folder.symlink_metadata(path) }?;
         Ok((Kind::new(found.is_symlink(), found.is_dir()), found.len()))
     }
     fn make_folder(&self, path: &Path) -> io::Result<()> {
-        let (_, folder, path) = self.find(path)?;
+        let (folder, path) = self.change_in(path)?;
         folder.create_dir_all(path)
     }
     fn remove_file(&self, path: &Path) -> io::Result<()> {
-        let (_, folder, path) = self.find(path)?;
+        let (folder, path) = self.change_in(path)?;
         folder.remove_file(path)
     }
     fn remove_folder(&self, path: &Path) -> io::Result<()> {
-        let (_, folder, path) = self.find(path)?;
+        let (folder, path) = self.change_in(path)?;
         folder.remove_dir_all(path)
     }
     fn rename(&self, from: &Path, to: &Path) -> io::Result<()> {
-        let (_, from_folder, from) = self.find(from)?;
-        let (_, to_folder, to) = self.find(to)?;
+        let (from_folder, from) = self.change_in(from)?;
+        let (to_folder, to) = self.change_in(to)?;
         from_folder.rename(from, to_folder, to)
     }
     fn real(&self, path: &Path) -> io::Result<PathBuf> {
-        let (root, folder, path) = self.find(path)?;
-        let real = folder.canonicalize(path)?;
-        Ok(if real == Path::new(".") { root.to_owned() } else { root.join(real) })
+        let (root, path) = self.find(path)?;
+        let real = root.folder.canonicalize(path)?;
+        Ok(if real == Path::new(".") { root.path.clone() } else { root.path.join(real) })
     }
 }

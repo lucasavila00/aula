@@ -200,9 +200,8 @@ fn cache(work: &Work) -> PathBuf {
     work.path().join("cache")
 }
 
-/// Keeps only the files of the asset cache whose folder has the SHA-256 of their bytes as its name. The code of a video
-/// can write there, and the server keeps the speech of a sentence for all its projects: a next step reads nothing else that
-/// a build left.
+/// Keeps only the files of the asset cache whose folder has the SHA-256 of their bytes as its name. The server
+/// keeps the speech of a sentence for all its projects: a next step reads nothing else that a build left.
 fn check_cache(cache: &Path) -> io::Result<()> {
     for folder in fs::read_dir(cache)? {
         let folder = folder?;

@@ -93,7 +93,7 @@ The host sets two environment variables:
 
 | Variable | Value |
 | --- | --- |
-| `AULA_CACHE` | A folder of this build. The program keeps the CDN files in it. |
+| `AULA_CACHE` | A folder of this build, outside the current folder of the program. The program keeps the CDN files in it. The code of a video only reads it. |
 | `TMPDIR` | A folder of this build. The program makes its temporary folder in it. |
 
 `aula narrate` runs no code of a video. It takes only `--cloud`.

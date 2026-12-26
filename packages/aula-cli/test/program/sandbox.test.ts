@@ -3,6 +3,7 @@
 import * as fs from "node:fs/promises";
 import path from "node:path";
 
+import { ASSET_CACHE, narratorFiles } from "aula-engine/test";
 import { expect, test } from "vitest";
 
 import { decodePng, diff } from "../png.ts";
@@ -11,6 +12,8 @@ import { startServer } from "./server.ts";
 
 /** Each test starts the program some times. */
 const LIMITS = { tags: ["program"], timeout: 10_000 };
+
+const narrator = await narratorFiles("en");
 
 /** A temporary folder with a repository, and an empty folder for the temporary files of the commands. */
 async function sandboxFolder() {
@@ -77,6 +80,29 @@ test("the command writes only in its folders", LIMITS, async () => {
   const drawn = await made.run("sandbox", ["draw", outside], made.cwd, code);
   expect(drawn).toMatchObject({ code: 1, stderr: expect.stringContaining("EACCES") });
   await expect(fs.access(outside)).rejects.toThrow("ENOENT");
+});
+
+test("a command reads the asset cache, and only aula itself writes it", LIMITS, async () => {
+  await using made = await sandboxFolder();
+  const cache = made.at("cache");
+  // A link to the cache of this machine leaves the folders of the sandbox.
+  for (const name of narrator) await fs.cp(path.join(ASSET_CACHE, name), path.join(cache, name), { recursive: true });
+  const hosted = await fs.readdir(cache);
+  const run = (args: readonly string[], AULA_CACHE = cache) =>
+    aula([...args, "--isolation", "sandbox"], {
+      cwd: made.cwd,
+      out: made.at("out"),
+      input: 'import { m } from "@beff/aula";\nexport default () => m.Circle();\n',
+      env: { ...NO_PROGRAMS, AULA_CACHE },
+    });
+  const drawn = await run(["draw", path.join(cache, "new.png")]);
+  expect(drawn).toMatchObject({ code: 1, stderr: expect.stringContaining("EACCES") });
+  expect(await fs.readdir(cache)).toEqual(hosted);
+  expect(await run(["timeline"])).toMatchObject({ code: 0, stderr: "" });
+  const kept = (await fs.readdir(cache)).filter((name) => !hosted.includes(name));
+  expect(kept).toContain("aula-times");
+  const inside = await run(["check"], path.join(made.cwd, "cache"));
+  expect(inside).toMatchObject({ code: 1, stderr: expect.stringContaining("the two folders must be separate") });
 });
 
 test("export needs ffmpeg, which the sandbox does not start", LIMITS, async () => {

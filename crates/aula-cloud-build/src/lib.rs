@@ -64,15 +64,15 @@
 //! ## The work folder
 //!
 //! The caller gives an empty folder for each build and removes it at the end. The CDN files (the voice
-//! weights) are in it too: the program gets them from the server, at `<app>/aula-cdn/<key>`. The code of a
-//! video can write in this folder, so two builds never share it.
+//! weights) are in it too: the program gets them from the server, at `<app>/aula-cdn/<key>`. Two builds
+//! never share this folder.
 //!
 //! ## The sandbox
 //!
 //! `aula build` and `aula mix` run the code of the videos. The runner starts them as child processes with an empty
 //! environment, and with `--isolation sandbox --cloud <origin of the server>`. The code then reaches the folder of the
-//! repository, the asset cache of the build, the temporary folder of the command and that origin, and nothing else
-//! ([ADR 45](../../docs/adr/45-files-of-the-cli-and-the-cloud.md)). So the folders that these commands write are in the
+//! repository, the temporary folder of the command and that origin, and nothing else. It also reads the asset cache of
+//! the build, which only aula itself writes ([ADR 45](../../docs/adr/45-files-of-the-cli-and-the-cloud.md)). So the folders that these commands write are in the
 //! folder of the repository: `dist`, `aula-thumbnails` and `aula-mix`. The runner removes what a commit has there.
 //!
 //! The files that come back are data of other people. The runner refuses a site that has a link, because the

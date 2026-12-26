@@ -8,7 +8,7 @@ The program that starts the isolates chooses the files, the same for each isolat
 | Program | Files | Value |
 | --- | --- | --- |
 | The `aula` command, and the background process that runs it ([ADR 67](67-one-aula-process-stays-open.md)) | All the files of the disk that the person can read or write | `Disk`, with the umask of the command |
-| The same with `--isolation sandbox`, as [aula-cloud starts it](../contracts/build-play.md#the-sandbox) | Only the current folder, the asset cache and a new temporary folder | `Folders` |
+| The same with `--isolation sandbox`, as [aula-cloud starts it](../contracts/build-play.md#the-sandbox) | Only the current folder and a new temporary folder, and the asset cache to read. aula itself writes the asset cache. | `Folders` |
 
 ## The CLI
 
@@ -21,6 +21,8 @@ Why: the person trusts their own repository, and a command must work in each fol
 ## aula-cloud
 
 A path that leaves the folders is an error. This is also so for a link: its target must be a relative path, and must stay in the same folder of the server. An absolute link is an error, also when its target is in the folder.
+
+The code in the sandbox reads the asset cache. Only aula itself writes it: the files that it downloads, after the check of their SHA-256, and the speech and the times that it makes. So the asset cache and the folders that the code writes are separate, and no one of them is in another. Else the command ends with an error.
 
 Why: the repositories come from other people, and the server holds the files of all the projects.
 

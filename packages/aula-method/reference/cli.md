@@ -37,13 +37,14 @@ It is for a repository that you do not trust. The code gets this:
 
 | What | What the code can use |
 | --- | --- |
-| Files | The current folder, the asset cache of aula, and a new folder for temporary files, which the command makes and removes. Each other path is the error `EACCES`, also through a link. |
+| Files | The current folder, and a new folder for temporary files, which the command makes and removes. The code reads the asset cache of aula, and only aula itself writes it. Each other path is the error `EACCES`, also through a link. |
 | Addresses | The origin of `--cloud`. Without `--cloud`: aula's host of the voice files. |
 | Environment variables | None |
 | Other programs | None. `export` needs ffmpeg, so it ends with an error. |
 | Memory | 4 GB. aula looks every 5 seconds, and ends a command that uses more. |
 | Time | 15 minutes. Then the command ends. |
 
+- The asset cache cannot be in the current folder, and the current folder cannot be in it: the command then ends with an error.
 - The packages of the repository must be in the current folder. A package that is a link to another folder (a pnpm workspace) is not found.
 - `build` writes the site outside the repository, and the site must be in the current folder. Run the command in the folder that has the two:
 
