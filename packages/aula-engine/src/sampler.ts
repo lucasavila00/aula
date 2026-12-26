@@ -261,7 +261,12 @@ export class SceneSampler implements Disposable {
    * taken farther from rest for the text ([`TEXT_DEPTH`] of the sampler: parallax). The text
    * scene centres its text; the sampler moves it into the band. With `text` null, the frame
    * of this scene alone, unscaled and without a band. */
-  slide(seconds: number, ambientSeconds: number, text: SceneSampler | null | undefined, textSeconds: number): FrameCommands {
+  slide(
+    seconds: number,
+    ambientSeconds: number,
+    text: SceneSampler | null | undefined,
+    textSeconds: number,
+  ): FrameCommands {
     const e = this.#exports;
     const f = this.#frame;
     const handle = text == null ? 0xffffffff : text.#handle;
