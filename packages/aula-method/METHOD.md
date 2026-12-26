@@ -152,10 +152,10 @@ Give the video to the person in one of two ways.
 
 ```sh
 npx aula build ../dist
-python3 -m http.server --directory ../dist
+npx -y serve --listen 8000 ../dist
 ```
 
-Any static file server works. Give the person the link of the video: `http://localhost:8000/<video>/`. After an edit, run `aula build` again and tell the person to reload the page. The server stays on.
+Another static file server works too, if it answers range requests: a `--prebuilt` site needs them. Give the person the link of the video, with the address that the server prints: `http://localhost:8000/<video>/`. After an edit, run `aula build` again and tell the person to reload the page. The server stays on.
 
 **In Claude chat or a cloud session**, where the person cannot open an address of your machine: run `aula export <file.mp4>` and give the MP4 file, which has the captions. Export again after each change.
 
