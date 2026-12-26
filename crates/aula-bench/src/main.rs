@@ -2,7 +2,8 @@
 //!
 //! It runs one chapter (`workload.rs`) and reports, for each part of the work, the median time
 //! of several runs and the allocations of one run: running the moves, recording the frames,
-//! the scene, the sampler of every frame and the draw of frames at 1280×720. See
+//! the scene, the sampler of every frame and the draw of frames at 1280×720. Then it reports the time and
+//! the allocations of one step for a shape that code draws again (`alwaysRedraw`). See
 //! `packages/dev-scripts/README.md` (Benchmarks).
 
 use std::time::{Duration, Instant};
@@ -104,6 +105,24 @@ fn main() {
         per(sample_time, frames as usize - 1),
         per(draw_time, drawn.len())
     );
+    println!(
+        "\nA shape that code draws again on each step, more than the same chapter without it:\n"
+    );
+    println!(
+        "| Shape | Steps | Time of a step (µs) | Allocations of a step | Allocated in a step (bytes) |"
+    );
+    println!("| --- | ---: | ---: | ---: | ---: |");
+    let (without, without_used, _) = timed(runs, || workload::redraw(None));
+    for (shape, draw) in workload::REDRAWS {
+        let (time, used, steps) = timed(runs, || workload::redraw(Some(draw)));
+        let per = |more: f64| more / steps as f64;
+        println!(
+            "| {shape} | {steps} | {:.2} | {:.1} | {:.0} |",
+            per((time.as_secs_f64() - without.as_secs_f64()) * 1e6),
+            per(used.count as f64 - without_used.count as f64),
+            per(used.bytes as f64 - without_used.bytes as f64),
+        );
+    }
     if let Some(path) = a.out {
         std::fs::write(&path, &scene).expect("write the scene file");
     }
