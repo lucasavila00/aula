@@ -3,7 +3,8 @@
 // (src/settings.ts). Each shape is an
 // object, and a parser ignores the fields that it does not know.
 
-import type { Captions } from "@beff/aula";
+import type { BedMix, Captions } from "@beff/aula";
+import type { PageMode } from "aula-engine/contract";
 
 import parse from "../generated/parser.js";
 
@@ -39,20 +40,9 @@ export interface KeptVolume {
   muted: boolean;
 }
 
-/** The kept mix of the music (#1115): as `MusicMix` of `aula-voice`. */
-export interface KeptMix {
-  underVoiceLu: number;
-  ducksDb: { pulse: number; piano: number; pad: number; bass: number };
-  cardDuckDb: number;
-  holdSeconds: number;
-  duckLeadSeconds: number;
-  releaseDelaySeconds: number;
-  duckReleaseSeconds: number;
-}
-
 /** The kept mode of the page (#1214): light or dark. */
 export interface KeptMode {
-  mode: "light" | "dark";
+  mode: PageMode;
 }
 
 export const Parsers = parse.buildParsers<{
@@ -62,6 +52,6 @@ export const Parsers = parse.buildParsers<{
   KeptCaptionWords: KeptCaptionWords;
   KeptSpeed: KeptSpeed;
   KeptVolume: KeptVolume;
-  KeptMix: KeptMix;
+  BedMix: BedMix;
   KeptMode: KeptMode;
 }>();

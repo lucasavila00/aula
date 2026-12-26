@@ -60,9 +60,11 @@ function getStillsChapterMemoized(
   return once(capabilities, `stills-chapter:${String(chapter)}/${name}`, async () => {
     const found = await getVideosMemoized(capabilities).stills(name, chapter);
     if (found == null) return null;
-    const blobs = await paintStills(capabilities, found.scene, found.frames);
+    const { scene, paragraphs } = found;
+    const frames = paragraphs.map(({ still }) => still);
+    const blobs = await paintStills(capabilities, scene, frames);
     const urls = await Promise.all(blobs.map((blob) => capabilities.page.blobUrl(blob)));
-    return urls.map((src, at) => ({ src, alt: found.alts[at] ?? "" }));
+    return urls.map((src, at) => ({ src, alt: paragraphs[at]?.alt ?? "" }));
   });
 }
 

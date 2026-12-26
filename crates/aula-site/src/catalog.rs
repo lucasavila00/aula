@@ -7,11 +7,11 @@ use aula_diagnostic::Diagnostic;
 use serde::Serialize;
 use ts_rs::TS;
 
-use crate::PinnedFile;
 use crate::voices::{LANGUAGES, VOICES};
 use aula_cdn::HOSTED_ORIGIN;
 pub use aula_cdn::Pin;
 pub use aula_contract::NarrationLanguage;
+use aula_contract::PinnedFile;
 
 /// The samples a second of each voice and of the mix (`aula-voice-tts`).
 pub const SAMPLE_RATE: u32 = aula_voice_tts::SAMPLE_RATE;

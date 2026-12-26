@@ -26,7 +26,7 @@ import { getSlidesMemoized, type Slides } from "../../src/slides.ts";
 import { getStillsMemoized } from "../../src/stills.ts";
 import { Page } from "../../src/view.ts";
 import { CATALOG } from "./catalog.ts";
-import { fakePageBag, pageDataJson } from "./page-bag.ts";
+import { fakePageBag, pageDataJson, paragraphTimes } from "./page-bag.ts";
 
 /** A store that keeps nothing. */
 const store: SettingStore = { getItem: () => null, setItem: () => undefined, removeItem: () => undefined };
@@ -128,9 +128,13 @@ export function pageShell(
       stills: (name, chapter) => {
         stilled.push(`${name}/${String(chapter)}`);
         const paragraphs = loaded[name]?.paragraphs[chapter + 1] ?? [];
-        const at = paragraphs.map((_, p) => p);
         const scene = { bytes: new Uint8Array(0), pictures: [] };
-        return Promise.resolve({ scene, frames: at, alts: at.map((p) => `notes of ${String(chapter)}.${String(p)}`) });
+        return Promise.resolve({
+          scene,
+          paragraphs: paragraphs.map((text, p) =>
+            paragraphTimes({ text, still: p, alt: `notes of ${String(chapter)}.${String(p)}` }),
+          ),
+        });
       },
       thumbnail: () => Promise.resolve({ bytes: new Uint8Array(0), pictures: [] }),
       slides: async (name, chapter, key) => {
@@ -141,11 +145,15 @@ export function pageShell(
         return {
           key,
           cardFrame: 0,
-          frames: paragraphs.map((_, p) => p),
-          windows: paragraphs.map((_, p) => [p, p + 1] as [number, number]),
-          alts: paragraphs.map((_, p) => `notes of ${String(chapter)}.${String(p)}`),
-          embeds: paragraphs.map(() => false),
-          textFrames: paragraphs.map((_, p) => 6 * p),
+          paragraphs: paragraphs.map((text, p) =>
+            paragraphTimes({
+              text,
+              still: p,
+              window: [p, p + 1],
+              alt: `notes of ${String(chapter)}.${String(p)}`,
+              textFrame: 6 * p,
+            }),
+          ),
         };
       },
     },

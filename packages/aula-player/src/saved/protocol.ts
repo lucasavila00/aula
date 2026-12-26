@@ -3,6 +3,7 @@
 // their types.
 
 import type { SceneFile } from "aula-engine";
+import type { ParagraphTimes } from "aula-engine/contract";
 import type { MusicMix } from "aula-music";
 
 import type { HeardPiece, LoadedChapter, Place, VideoState } from "./state.ts";
@@ -31,12 +32,10 @@ export type ToVideos =
   /** The thumbnail of video `name` (ADR 16): it comes back with `thumbnailed` and this `id`. */
   | { kind: "thumbnail"; id: number; name: string };
 
-/** What the article needs to paint the stills of a chapter: its scene, and for each paragraph the frame of its still and
- * its alt text (the notes of its `show` items). */
+/** What the article needs to paint the stills of a chapter: its scene and its paragraphs. */
 export interface ChapterStills {
   scene: SceneFile;
-  frames: number[];
-  alts: string[];
+  paragraphs: readonly ParagraphTimes[];
 }
 
 /** The key of timeline chapter `chapter` of video `name` (#1324): the
@@ -46,19 +45,12 @@ export interface ChapterStills {
 export const slideChapterKey = (name: string, chapter: number): string => JSON.stringify([name, chapter]);
 
 /** What the slides page shows of a chapter, without its bytes: the key of its scene in the
- * render task; the frame of its card (the title or chapter slide) and of each paragraph's
- * slide; the window of each paragraph; the alt
- * text of each paragraph (the notes of its `show` items); whether each paragraph has an `embed`;
- * and the frame of each paragraph in the scene of the texts of the chapter (`slideTextFrame` of aula-project). The title card (chapter 0) has only
- * its card frame. */
+ * render task, the frame of its card (the title or chapter slide) and its paragraphs. The title card (chapter 0) has
+ * no paragraph. */
 export interface ChapterSlidesMeta {
   key: string;
   cardFrame: number;
-  frames: number[];
-  windows: [number, number][];
-  alts: string[];
-  embeds: boolean[];
-  textFrames: number[];
+  paragraphs: readonly ParagraphTimes[];
 }
 
 /** The state of the video without its chapters and its pieces: they come apart, only when they change. */

@@ -186,15 +186,15 @@ pub struct VideoMusic {
     /// The id of the track.
     pub track: String,
     /// The files.
-    pub stems: Vec<StemFile>,
+    pub stems: Vec<PinnedFile>,
 }
 
-/// A file of the music library.
+/// A file that aula loads from a host, as it is pinned.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-pub struct StemFile {
-    /// The base URL of its folder on the host.
+pub struct PinnedFile {
+    /// The base URL of its folder on the host. It ends with `/`.
     pub host: String,
-    /// Its name on the host.
+    /// Its name on the host, with the hash of its content.
     pub name: String,
     /// The number of its bytes.
     pub bytes: u32,

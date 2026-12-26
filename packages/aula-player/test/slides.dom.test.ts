@@ -7,7 +7,7 @@ import type { ToSlide } from "../src/render/protocol.ts";
 import type { Place } from "../src/route.ts";
 import { SIDE_START } from "../src/shell.ts";
 import { getSlidesMemoized } from "../src/slides.ts";
-import { fakePageBag, pageDataJson, unused } from "./fixtures/page-bag.ts";
+import { fakePageBag, pageDataJson, paragraphTimes, unused } from "./fixtures/page-bag.ts";
 
 // The navigation of the slide show (slides.ts) on a fake page: the build answers each
 // chapter (or holds it), the slide task records what it paints, and the test
@@ -48,11 +48,9 @@ function fakeShow(held: number[]) {
         return {
           key,
           cardFrame: 0,
-          frames: paragraphs.map((_, p) => p),
-          windows: paragraphs.map((_, p) => [p, p + 1] as [number, number]),
-          alts: paragraphs.map((_, p) => `notes ${String(p)}`),
-          embeds: paragraphs.map(() => false),
-          textFrames: paragraphs.map((_, p) => 6 * p),
+          paragraphs: paragraphs.map((text, p) =>
+            paragraphTimes({ text, still: p, window: [p, p + 1], alt: `notes ${String(p)}`, textFrame: 6 * p }),
+          ),
         };
       },
     },

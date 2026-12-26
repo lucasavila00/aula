@@ -26,6 +26,7 @@ import { createStore, type Readable } from "@tanstack/store";
 
 import type { Capabilities } from "@beff/diy";
 import { once, settled, type Either } from "aula-engine";
+import type { ParagraphTimes } from "aula-engine/contract";
 
 import { SLIDE_MOVE_SECONDS, slideMoveFrame, slideRefs, type SlideRef } from "./slide-list.ts";
 import { getSideMemoized } from "./page-views.ts";
@@ -45,8 +46,8 @@ interface SlidesState {
   at: number;
   /** The id of the slide last painted and settled. */
   settled: string | null | undefined;
-  /** The alt texts and the embeds of the chapter of the settled slide. */
-  info: { chapter: number; alts: string[]; embeds: boolean[] } | null | undefined;
+  /** The paragraphs of the chapter of the settled slide. */
+  info: { chapter: number; paragraphs: readonly ParagraphTimes[] } | null | undefined;
   /** The chapter the target waits to be painted: the frame is busy from the click. */
   waiting: number | null | undefined;
   /** The wait has passed the player's indicator delay: the ring and its text show. */
@@ -94,7 +95,7 @@ function backingSize(canvas: HTMLCanvasElement): { width: number; height: number
 
 /** The paragraph of `data` whose window holds frame `k`, or null before the first. */
 function paragraphAtFrame(data: ChapterSlidesMeta, k: number): number | null | undefined {
-  const at = data.windows.findIndex(([from, to]) => k >= from && k < to);
+  const at = data.paragraphs.findIndex(({ window: [from, to] }) => k >= from && k < to);
   return at < 0 ? null : at;
 }
 
@@ -248,9 +249,9 @@ function videoSlides(capabilities: SlidesCapabilities): Slides {
     await giveCanvas();
     if (gone()) return;
     const frameOf = (slide: SlideRef): number =>
-      slide.paragraph == null ? meta.cardFrame : (meta.frames[slide.paragraph] ?? 0);
+      slide.paragraph == null ? meta.cardFrame : (meta.paragraphs[slide.paragraph]?.still ?? 0);
     const send = async (frame: number, paragraph: number | null | undefined): Promise<void> => {
-      const textFrame = paragraph == null ? null : meta.textFrames[paragraph];
+      const textFrame = paragraph == null ? null : meta.paragraphs[paragraph]?.textFrame;
       await slideTask({
         kind: "show",
         key: meta.key,
@@ -296,7 +297,7 @@ function videoSlides(capabilities: SlidesCapabilities): Slides {
       await send(frameOf(dest), dest.paragraph);
     }
     if (gone()) return;
-    set({ settled: dest.id, info: { chapter: dest.chapter, alts: meta.alts, embeds: meta.embeds } });
+    set({ settled: dest.id, info: { chapter: dest.chapter, paragraphs: meta.paragraphs } });
     endWaiting(seq);
     getSplashMemoized(capabilities).end();
     // The slide has settled: ask for the chapters before and after it ahead of time (#1324).

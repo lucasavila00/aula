@@ -38,12 +38,13 @@ pub mod stems;
 pub mod text_models;
 mod voices;
 
+use aula_contract::PinnedFile;
 pub use code::{BundledContent, BundledFile, NamedFile, named_files};
 pub use files::{
-    BundleManifest, CodeOutput, CopyFile, FileRepository, PROVIDE, PageData, PageWeights,
-    PlayerPage, PlayerPageData, SavedVideos, SiteContent, SiteFile, SiteFiles, SiteFilesOptions,
-    SiteHost, SiteRoot, SiteSource, SiteSourcePlaylist, SiteSourceVideo, VIDEO_PAGE_MARK, View,
-    content_type, earlier_files, escape_html, link_bundle, player_page, site_files,
+    BundleManifest, CodeOutput, CopyFile, FileRepository, PROVIDE, PageData, PlayerPage,
+    PlayerPageData, SavedVideos, SiteContent, SiteFile, SiteFiles, SiteFilesOptions, SiteHost,
+    SiteRoot, SiteSource, SiteSourcePlaylist, SiteSourceVideo, VIDEO_PAGE_MARK, View, content_type,
+    earlier_files, escape_html, link_bundle, player_page, site_files,
 };
 pub use out::SiteRemoval;
 use serde::Serialize;
@@ -53,21 +54,6 @@ use ts_rs::TS;
 /// The folder of the copies of the CDN files in a site (`aula build --copy-cdn`). A copy is at
 /// `aula-cdn/<key>`.
 pub const SITE_CDN: &str = "aula-cdn/";
-
-/// A file that aula loads from a host, as it is pinned: its host (the base URL of its CDN folder
-/// on the host, which ends with `/`), its name on the host (with the hash of its content), its size
-/// and its SHA-256.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
-pub struct PinnedFile {
-    /// The base URL of its CDN folder on the host.
-    pub host: String,
-    /// Its name on the host.
-    pub name: String,
-    /// Its size in bytes.
-    pub bytes: u32,
-    /// Its SHA-256, in hex.
-    pub sha256: String,
-}
 
 /// A hosted file where it is loaded from: `path` is `<sha256>/<name>` (its place in the asset
 /// cache), `url` is `<origin>/aula-cdn/<key>` (ADR 38), and `key` is its key on aula's host

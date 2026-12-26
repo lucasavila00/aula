@@ -9,6 +9,7 @@ import type { InstrumentName, MusicMix } from "aula-music";
 import { uiStrings } from "../ui-catalog/index.ts";
 
 import type { CaptionColors, CaptionSize } from "aula-engine";
+import type { PageMode } from "aula-engine/contract";
 import type { PlayerPage } from "../capabilities.ts";
 import type { Offered } from "../host-data.ts";
 import type { KeptCaptions } from "../parsers.ts";
@@ -18,7 +19,6 @@ import {
   MENU_OPTIONS,
   MENU_ROWS,
   type MenuRowId,
-  type Mode,
   type SettingName,
   SETTINGS_DEFAULTS,
   type SettingValues,
@@ -153,7 +153,7 @@ type ColorsId = `colors:${CaptionColors}`;
 type WordsId = "words:off" | "words:on";
 
 /** An item of the Appearance submenu that sets the mode of the page (#1214). */
-type ModeId = `mode:${Mode}`;
+type ModeId = `mode:${PageMode}`;
 
 /** An item of the Speed submenu that sets the speed. */
 type SpeedId = `speed:${Speed}`;
@@ -341,7 +341,7 @@ export type UiEvent =
   | { type: "info closed" }
   // The app.
   /** The mode of the browser or of the host (src/page-mode.ts), at the start and at each change. */
-  | { type: "scheme"; mode: Mode }
+  | { type: "scheme"; mode: PageMode }
   /** The voices of the video that opens, and the kept choice of one of them. */
   | { type: "offer narrators"; offered: Offered; narrator: Choice<string> }
   /** The kept settings, read one time at the start. */
@@ -499,7 +499,8 @@ export const setting = <K extends SettingName>(state: UiState, name: K): Setting
   valueOf(state.settings[name], state.videoValues[name]);
 
 /** The mode of the page (#1214): the mode of the host, else the mode setting (Auto: the browser's mode). */
-export const pageMode = (state: UiState): Mode => (state.hostMode ? state.videoValues.mode : setting(state, "mode"));
+export const pageMode = (state: UiState): PageMode =>
+  state.hostMode ? state.videoValues.mode : setting(state, "mode");
 
 /** The voice of the viewer in `state`: the host knows its times (ADR 57). Null before the page has the voices of the
  * video. */

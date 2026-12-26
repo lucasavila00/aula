@@ -63,13 +63,14 @@ export function Slides({ shell }: { shell: Pick<Shell, SlidesViewShell> }) {
   if (!ready || video == null || current == null) return null;
   const title = chapters[0]?.title ?? "";
   const here = info != null && info.chapter === current.chapter ? info : null;
-  const alt = current.paragraph == null ? "" : (here?.alts[current.paragraph] ?? "");
+  const paragraph = current.paragraph == null ? null : here?.paragraphs[current.paragraph];
+  const alt = paragraph?.alt ?? "";
   const name =
     current.paragraph == null
       ? (chapters[current.chapter]?.title ?? title)
       : (paragraphs[current.chapter]?.[current.paragraph] ?? "");
   const index = slides.findIndex((slide) => slide.id === current.id);
-  const embed = current.paragraph == null ? false : (here?.embeds[current.paragraph] ?? false);
+  const embed = paragraph?.embed ?? false;
   /** The name of a slide for assistive tools: its chapter title, or its paragraph text. */
   const nameOf = (slide: SlideRef): string =>
     slide.paragraph == null

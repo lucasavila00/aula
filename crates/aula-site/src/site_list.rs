@@ -3,12 +3,13 @@
 //! the player come from them (`src/bin/typescript.rs`). The engine gives the same catalog as JSON
 //! (`catalog` of the WIT interface `site`).
 
+use aula_contract::PinnedFile;
 use aula_stage::music::{Ducks, Mix};
 use serde::Serialize;
 use ts_rs::TS;
 
 use crate::catalog::{self, Gender, NarrationLanguage, pinned_file};
-use crate::{HostedFile, PinnedFile, SiteRoot, stems, text_models};
+use crate::{HostedFile, SiteRoot, stems, text_models};
 
 /// A video in the site list.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]

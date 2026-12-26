@@ -2406,16 +2406,13 @@ interface site {
   hosted-files: func(files: list<pinned-file>, cloud: option<string>) -> list<hosted-file>;
   /// A view of a video: the player, the article or the slides.
   enum view-name { video, article, slides }
-  /// The weight file of the live voice of a page (`PageWeights` of crates/aula-site): its URL (from the site
-  /// root, or absolute) and its pin.
-  record page-weights { url: string, host: string, name: string, bytes: u32, sha256: string }
   /// The data of a page of a static host (`PageData` of crates/aula-site): the URL of its site list (from the site
   /// root, or absolute), its language, the weight file of its live voice (none: the browser does not speak) and the JSON of
   /// the files of its videos (`SavedSite` of the contract).
   record player-page-data {
     %list: string,
     language: narration-language,
-    live: option<page-weights>,
+    live: option<hosted-file>,
     saved: string,
   }
   /// A page of a player: its title, the id of the video that it plays (none: a page of the list), its `<base href>` (the site root;

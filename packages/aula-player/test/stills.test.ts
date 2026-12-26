@@ -2,7 +2,7 @@ import type { SceneFile } from "aula-engine";
 import { expect, test } from "vitest";
 
 import { getStillsMemoized } from "../src/stills.ts";
-import { dataDocument, fakePageBag, unused } from "./fixtures/page-bag.ts";
+import { dataDocument, fakePageBag, paragraphTimes, unused } from "./fixtures/page-bag.ts";
 
 /** A bitmap of a thumbnail, as wide as its scene's first byte and as high as its count of bytes,
  * that records its close in `closed`. */
@@ -36,8 +36,7 @@ function stillsOf() {
         if (chapter === 1) return Promise.resolve(null);
         return Promise.resolve({
           scene: { bytes: new Uint8Array(4), pictures: [] },
-          frames: [10, 20],
-          alts: ["a dot", ""],
+          paragraphs: [paragraphTimes({ still: 10, alt: "a dot" }), paragraphTimes({ still: 20 })],
         });
       },
       thumbnail: (name) => {

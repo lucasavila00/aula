@@ -30,9 +30,9 @@ const documentOf = (data: string) => ({
 
 test("the language of the page's data picks the text: pt-BR gets Portuguese, en gets English, absent is an error", () => {
   const weights = {
+    path: "sha/aula-voice.avw",
     url: "https://voice.example/sha/aula-voice.avw",
-    host: "https://voice.example/",
-    name: "aula-voice.avw",
+    key: "aula-voice.avw",
   };
   const base = {
     list: "site-ab.json",
