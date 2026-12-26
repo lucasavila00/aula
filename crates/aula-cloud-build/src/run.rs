@@ -237,8 +237,14 @@ fn remove(path: &Path) -> io::Result<()> {
     if path.symlink_metadata()?.is_dir() { fs::remove_dir_all(path) } else { fs::remove_file(path) }
 }
 
-/// Checks that `folder` has only folders and files.
+/// Checks that `folder` is a folder, and that it has only folders and files.
 pub fn only_files(folder: &Path) -> Result<(), Failure> {
+    if !folder.symlink_metadata().is_ok_and(|found| found.is_dir()) {
+        let name = folder.file_name().unwrap_or_default().display();
+        return Err(Failure::failed(format!(
+            "the files of the build are refused: {name} is not a folder"
+        )));
+    }
     let mut folders = vec![folder.to_owned()];
     while let Some(next) = folders.pop() {
         for entry in fs::read_dir(next)? {
@@ -431,6 +437,21 @@ mod tests {
             let error = mixed(path, "nova").unwrap_err();
             assert!(error.ends_with("it is not the name of a file of aula mix"), "{error}");
         }
+    }
+
+    #[test]
+    fn a_folder_of_the_build_has_only_folders_and_files() {
+        let temp = tempfile::TempDir::new().unwrap();
+        let folder = temp.path().join("dist");
+        fs::create_dir_all(folder.join("one")).unwrap();
+        fs::write(folder.join("one/page.json"), "{}").unwrap();
+        only_files(&folder).unwrap();
+        let link = temp.path().join("link");
+        symlink(&folder, &link).unwrap();
+        let refused = |folder: &Path| only_files(folder).unwrap_err().to_string();
+        assert!(refused(&link).ends_with("link is not a folder"));
+        fs::rename(&link, folder.join("one/link")).unwrap();
+        assert!(refused(&folder).ends_with("one/link is not a file"));
     }
 
     #[test]

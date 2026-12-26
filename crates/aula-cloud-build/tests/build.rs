@@ -163,6 +163,49 @@ async fn a_commit_gives_the_site_of_aula_build_and_its_audio() {
     assert!(new.iter().all(|one| one.key.voice == "phonon/zoey"));
 }
 
+/// The program puts a link in the place of a folder that it made. What the link points to is correct, so only the link can
+/// be the reason.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_folder_of_the_build_that_is_a_link_is_refused() {
+    for folder in ["dist", "aula-thumbnails", "aula-mix"] {
+        let server = Server::start().await;
+        let kept = server.install.programs.join(format!("aula-{}", version()));
+        fs::create_dir(&kept).unwrap();
+        let script = server.at("script");
+        let program = support::aula();
+        let text = format!(
+            "#!/bin/sh
+{} \"$@\" || exit
+if [ -d {folder} ]; then mv {folder} moved && ln -s moved {folder}; fi
+",
+            program.display()
+        );
+        fs::write(&script, text).unwrap();
+        fs::set_permissions(&script, fs::Permissions::from_mode(0o755)).unwrap();
+        // This process never has the program open to write: a test that starts a process then would make it busy.
+        let copied = Command::new("cp").args([&script, &kept.join("aula")]).status();
+        assert!(copied.unwrap().success());
+
+        let built = server.build(&server.commit(|_| ()), "work").await.result;
+        let failure = if folder == "aula-mix" {
+            let site = built.unwrap();
+            let (install, app) = (&server.install, &server.install.app);
+            let audio = Work::new(TempDir::new().unwrap()).unwrap();
+            let speech = site.speech().unwrap();
+            let say = &mut |_: &str| ();
+            let said = narrate(install, &site, &speech, app, &audio, pending(), say).await;
+            said.result.unwrap();
+            let from = audio.path().to_owned();
+            let stored = move |name: &str| fs::File::open(from.join(name));
+            mix(install, &site, stored, say).await.result.unwrap_err()
+        } else {
+            built.unwrap_err()
+        };
+        let expected = format!("the files of the build are refused: {folder} is not a folder");
+        assert_eq!(failure, Failure::failed(expected));
+    }
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn a_package_that_is_not_as_npm_has_it_is_refused() {
     let good = tarball(&[("package/index.js", b"")]);
