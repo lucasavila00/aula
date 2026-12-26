@@ -35,10 +35,12 @@
 //!
 //! Each line has the time in UTC. The log is also the stderr of the process, so it has what V8 and a panic write.
 
+mod commands;
 mod log;
 pub mod machine;
 mod remote;
 mod serve;
 mod system;
 
+pub use commands::Commands;
 pub use serve::Daemon;

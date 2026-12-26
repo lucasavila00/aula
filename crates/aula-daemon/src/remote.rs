@@ -11,8 +11,8 @@ use aula_runtime::{Disk, Env, Files, FreeMemory, Host, Limits, MayFetch, StepRes
 use rustix::fs::Mode;
 use rustix::process::umask;
 
-use crate::serve::{Writer, answer};
-use crate::{Daemon, machine};
+use crate::commands::{Commands, Writer, answer};
+use crate::machine;
 
 /// The host of one command.
 pub struct Remote {
@@ -25,7 +25,7 @@ pub struct Remote {
 }
 
 /// The host and the limits of the command `run` of `client`: all that the command has from its client is here.
-pub fn of(daemon: &Daemon, run: Run, client: Writer) -> io::Result<(Remote, Limits)> {
+pub fn of(commands: &Commands, run: Run, client: Writer) -> io::Result<(Remote, Limits)> {
     let env = Env {
         cwd: run.cwd,
         home: run.home,
@@ -40,8 +40,8 @@ pub fn of(daemon: &Daemon, run: Run, client: Writer) -> io::Result<(Remote, Limi
         umask: run.umask,
         stdin: run.stdin,
         client,
-        files: (daemon.files)(Disk { umask: run.umask }),
-        tsc: daemon.program.with_file_name("typescript").join("tsc"),
+        files: (commands.files)(Disk { umask: run.umask }),
+        tsc: commands.program.with_file_name("typescript").join("tsc"),
     };
     Ok((remote, Limits::Machine { memory: machine::most_memory() }))
 }

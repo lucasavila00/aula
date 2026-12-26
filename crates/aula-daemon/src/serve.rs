@@ -1,23 +1,22 @@
 //! The connections of the daemon, and its end. Each connection has a thread, and reads and writes block.
 
-use std::any::Any;
 use std::collections::BTreeMap;
 use std::fs::{self, File};
 use std::io::{self, Read, Write};
 use std::net::Shutdown;
 use std::os::unix::fs::{MetadataExt, OpenOptionsExt};
 use std::os::unix::net::{UnixListener, UnixStream};
-use std::panic::{AssertUnwindSafe, catch_unwind};
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 use std::{process, thread};
 
-use aula_daemon_contract::{Answer, Place, Request, Run, Running, Status, Stream, read, write};
-use aula_runtime::{Disk, Files, Kept, Module, Program, RunError, RunStop};
+use aula_daemon_contract::{Answer, Place, Request, Run, Running, Status, read};
+use aula_runtime::{Kept, RunStop};
 
+use crate::commands::{Commands, Writer, answer};
 use crate::log::Log;
-use crate::{machine, remote, system};
+use crate::{machine, system};
 
 /// The stack of the thread of a command: more than V8 uses of it (1 MB).
 const STACK: usize = 4 << 20;
@@ -27,15 +26,8 @@ const LOOK: Duration = Duration::from_secs(10);
 
 /// What the program gives its daemon.
 pub struct Daemon {
-    /// The JavaScript of the commands.
-    pub modules: BTreeMap<String, Module>,
-    /// The name of the module that exports `run`.
-    pub entry: &'static str,
-    /// The files of a command: those of the release, and for each other path those of the `Disk`, which has the umask of
-    /// the client.
-    pub files: Box<dyn Fn(Disk) -> Arc<dyn Files> + Send + Sync>,
-    /// The program file of this process. `tsc` is `typescript/tsc` next to it.
-    pub program: PathBuf,
+    /// What it runs.
+    pub commands: Commands,
     /// The build id of the program.
     pub build_id: String,
     /// The version of TypeScript of the program.
@@ -44,8 +36,6 @@ pub struct Daemon {
     pub place: Place,
     /// The daemon ends when no command ran for this time.
     pub idle: Duration,
-    /// The most time of a step of the code (`Program::step`).
-    pub step: Duration,
 }
 
 /// Which file is at a path: the number of its disk and its own number.
@@ -86,9 +76,6 @@ struct Command {
     close: Close,
 }
 
-/// Where the answers go. The code of a command and its thread write to it.
-pub type Writer = Arc<Mutex<dyn Write + Send>>;
-
 /// Ends a connection from any thread. A read or a write that waits for the client then ends too.
 type Close = Arc<dyn Fn() + Send + Sync>;
 
@@ -116,12 +103,6 @@ impl Client {
     }
 }
 
-/// Writes `answer` to a client.
-pub fn answer(writer: &Mutex<dyn Write + Send>, answer: &Answer) -> io::Result<()> {
-    let mut writer = writer.lock().unwrap_or_else(PoisonError::into_inner);
-    write(&mut &mut *writer, answer)
-}
-
 impl Daemon {
     /// Runs the commands of the clients that connect to `listener`, the socket at `place`, until the daemon ends. Its
     /// lines go to `log`.
@@ -132,7 +113,7 @@ impl Daemon {
     pub fn serve(self, listener: UnixListener, log: impl Write + Send + 'static) -> io::Result<()> {
         let shared = Arc::new(Shared {
             kept: Arc::new(Kept::new(machine::cores()?)),
-            program: file_id(&self.program)?,
+            program: file_id(&self.commands.program)?,
             socket: file_id(&self.place.socket)?,
             daemon: self,
             state: Mutex::new(State {
@@ -145,8 +126,8 @@ impl Daemon {
             changed: Condvar::new(),
             log: Log::new(log),
         });
-        let Daemon { build_id, program, .. } = &shared.daemon;
-        let pid = process::id();
+        let (pid, build_id) = (process::id(), &shared.daemon.build_id);
+        let program = &shared.daemon.commands.program;
         shared.log.line(&format!("started: pid {pid}, build {build_id}, {}", program.display()));
         let accepts = Arc::clone(&shared);
         thread::Builder::new().spawn(move || accept(&accepts, &listener))?;
@@ -165,7 +146,7 @@ impl Shared {
 
     /// Whether the file at the path of the program is another one now, or is gone.
     fn replaced(&self) -> bool {
-        file_id(&self.daemon.program).ok() != Some(self.program)
+        file_id(&self.daemon.commands.program).ok() != Some(self.program)
     }
 
     /// Waits until the daemon leaves and no command runs: the reason. While no command runs, it looks for a reason.
@@ -307,33 +288,22 @@ fn command(shared: &Shared, client: Client, run: Run) -> io::Result<()> {
     shared.log.line(&format!("run {number}: {}: aula {}", run.cwd, run.args.join(" ")));
     let watched = stop.clone();
     // The client sends no second message: the read ends when the client is gone, or with `close`.
-    let watch = thread::Builder::new().spawn(move || {
-        let _ = reader.read(&mut [0]);
-        watched.stop();
-    });
-    let ran = match watch {
-        Ok(_) => execute(shared, run, Arc::clone(&writer), &stop),
-        Err(error) => Err(RunError::Code(error.to_string())),
-    };
-    let code = match ran {
-        Ok(code) => Some(code),
-        Err(RunError::Stopped) => None,
-        Err(error) => {
-            let text = format!("{error}\n");
-            let _ = answer(&writer, &Answer::Out { to: Stream::Stderr, text });
-            Some(1)
-        }
-    };
-    if let Some(code) = code {
-        let _ = answer(&writer, &Answer::End { code });
-    }
+    let code = thread::Builder::new()
+        .spawn(move || {
+            let _ = reader.read(&mut [0]);
+            watched.stop();
+        })
+        .map(|_| {
+            let (Daemon { commands, place, .. }, kept) = (&shared.daemon, &shared.kept);
+            commands.run(kept, run, &writer, &stop, Some(&place.log))
+        });
     // The client still gets what is written.
     close();
-    shared.log.line(&match code {
-        Some(code) => {
-            format!("run {number}: ended with {code} in {} ms", start.elapsed().as_millis())
-        }
-        None => format!("run {number}: stopped"),
+    let ms = start.elapsed().as_millis();
+    shared.log.line(&match &code {
+        Ok(Some(code)) => format!("run {number}: ended with {code} in {ms} ms"),
+        Ok(None) => format!("run {number}: stopped"),
+        Err(error) => format!("run {number}: did not start: {error}"),
     });
     let mut state = shared.state();
     state.running.remove(&number);
@@ -345,27 +315,4 @@ fn command(shared: &Shared, client: Client, run: Run) -> io::Result<()> {
     }
     shared.changed.notify_all();
     Ok(())
-}
-
-/// The exit code of the command. A panic is an error of the command: the panic hook wrote its place to the log.
-fn execute(shared: &Shared, run: Run, client: Writer, stop: &RunStop) -> Result<i32, RunError> {
-    let Daemon { modules, entry, step, place, .. } = &shared.daemon;
-    let ran = catch_unwind(AssertUnwindSafe(|| {
-        let args = run.args.clone();
-        let (remote, limits) = remote::of(&shared.daemon, run, client)
-            .map_err(|error| RunError::Code(error.to_string()))?;
-        let kept = Arc::clone(&shared.kept);
-        let program = Program { modules, entry, limits, step: *step, kept, stop: stop.clone() };
-        program.run(&args, remote)
-    }));
-    ran.unwrap_or_else(|panic| {
-        let (why, log) = (text_of_panic(&*panic), place.log.display());
-        Err(RunError::Code(format!("a defect of aula: {why}\nthe log: {log}")))
-    })
-}
-
-fn text_of_panic(panic: &(dyn Any + Send)) -> String {
-    let text = panic.downcast_ref::<String>().map(String::as_str);
-    let text = text.or_else(|| panic.downcast_ref::<&str>().copied());
-    text.unwrap_or("a thread panicked").to_owned()
 }

@@ -90,8 +90,10 @@
 //! Vitest, `packages/aula-cli/test/program/`) start `target/aula`: run `pnpm build:aula` first. No test
 //! uses the internet.
 
+mod client;
 mod daemon;
 mod install;
+mod isolation;
 mod release;
 mod server;
 
@@ -139,17 +141,16 @@ impl Host for Terminal {
         Arc::new(machine::free_memory)
     }
     fn stdout(&mut self, text: &str) -> io::Result<()> {
-        write(io::stdout().lock(), text)
+        print(io::stdout().lock(), text)
     }
     fn stderr(&mut self, text: &str) -> io::Result<()> {
-        write(io::stderr().lock(), text)
+        print(io::stderr().lock(), text)
     }
     fn stdin(&mut self) -> io::Result<String> {
         if self.server.is_some() {
             return Err(server::refused("a build on a server reads no stdin"));
         }
-        let stdin = io::stdin();
-        if stdin.is_terminal() { Ok(String::new()) } else { io::read_to_string(stdin) }
+        read_stdin()
     }
     fn install(&mut self, folder: &str, version: &str, dry_run: bool) -> io::Result<StepResult> {
         if self.server.is_some() {
@@ -191,11 +192,17 @@ impl Host for Terminal {
 
 /// Writes `text` now. A closed pipe (`aula preview … | head -1`) does not stop the work: the command
 /// writes its files, and its later output goes nowhere.
-fn write(mut to: impl Write, text: &str) -> io::Result<()> {
+fn print(mut to: impl Write, text: &str) -> io::Result<()> {
     match to.write_all(text.as_bytes()).and_then(|()| to.flush()) {
         Err(error) if error.kind() == ErrorKind::BrokenPipe => Ok(()),
         written => written,
     }
+}
+
+/// The text on stdin. A terminal gives none.
+fn read_stdin() -> io::Result<String> {
+    let stdin = io::stdin();
+    if stdin.is_terminal() { Ok(String::new()) } else { io::read_to_string(stdin) }
 }
 
 /// The environment variables of the person.
@@ -238,7 +245,7 @@ fn environment() -> io::Result<Env> {
 }
 
 /// Runs `aula <args>`: the exit code.
-fn aula(args: &[String]) -> Result<i32, Box<dyn std::error::Error>> {
+fn aula(mut args: Vec<String>) -> Result<i32, Box<dyn std::error::Error>> {
     if args == ["--commit"] {
         println!("{}", env!("AULA_COMMIT"));
         return Ok(0);
@@ -251,10 +258,14 @@ fn aula(args: &[String]) -> Result<i32, Box<dyn std::error::Error>> {
     if args.first().is_some_and(|first| first == "daemon") {
         return daemon::command(&args[1..]);
     }
-    lower_priority()?;
     let mut env = environment()?;
-    fix_time_zone_and_language();
+    let isolation = isolation::take(&mut args, &env.variables)?;
     let server = Server::of(&env)?;
+    if let (Some(isolation), None) = (isolation, &server) {
+        return client::run(&args, env, isolation);
+    }
+    lower_priority()?;
+    fix_time_zone_and_language();
     env.cloud = server.as_ref().map(|server| server.cloud.clone());
     let files: Arc<dyn Files> = match &server {
         Some(_) => Arc::new(Release(server::folders(&env)?)),
@@ -273,13 +284,13 @@ fn aula(args: &[String]) -> Result<i32, Box<dyn std::error::Error>> {
         kept,
         stop: RunStop::default(),
     };
-    Ok(program.run(args, Terminal { env, server, files, stopping: None })?)
+    Ok(program.run(&args, Terminal { env, server, files, stopping: None })?)
 }
 
 fn main() {
     let args: Vec<String> =
         env::args_os().skip(1).map(|arg| arg.to_string_lossy().into_owned()).collect();
-    let code = aula(&args).unwrap_or_else(|error| {
+    let code = aula(args).unwrap_or_else(|error| {
         eprintln!("{error}");
         1
     });

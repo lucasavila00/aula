@@ -11,7 +11,7 @@ use std::thread::{self, JoinHandle};
 use std::time::Duration;
 use std::{env, fs, process};
 
-use aula_daemon::Daemon;
+use aula_daemon::{Commands, Daemon};
 use aula_daemon_contract::{Answer, Place, Request, Run, Status, Stream, read, write};
 use rustix::fs::Mode;
 use rustix::process::umask;
@@ -65,7 +65,7 @@ impl Served {
         let listener = UnixListener::bind(&place.socket).expect("a socket");
         let program = folder.join("aula");
         fs::write(&program, "").expect("a file");
-        let daemon = Daemon {
+        let commands = Commands {
             modules: [("main.js".to_owned(), COMMANDS.to_owned().into())].into(),
             entry: "main.js",
             files: Box::new(|disk| {
@@ -73,12 +73,10 @@ impl Served {
                 Arc::new(disk)
             }),
             program,
-            build_id: "0123".to_owned(),
-            typescript: "7.0.0",
-            place,
-            idle,
             step: LONG,
         };
+        let daemon =
+            Daemon { commands, build_id: "0123".to_owned(), typescript: "7.0.0", place, idle };
         let (lines, log) = channel();
         let thread = thread::spawn(move || daemon.serve(listener, Lines(lines)));
         Self { folder, log, thread }
@@ -90,7 +88,7 @@ impl Served {
         client
     }
 
-    fn run_with(&self, umask: u32, args: &[&str]) -> UnixStream {
+    fn send(&self, umask: u32, args: &[&str]) -> UnixStream {
         self.ask(&Request::Run(Run {
             args: args.iter().map(|arg| (*arg).to_owned()).collect(),
             cwd: "/work".to_owned(),
@@ -101,6 +99,12 @@ impl Served {
             umask,
             stdin: Some("in".to_owned()),
         }))
+    }
+
+    fn run_with(&self, umask: u32, args: &[&str]) -> UnixStream {
+        let mut client = self.send(umask, args);
+        assert_eq!(next(&mut client), Some(Answer::Started));
+        client
     }
 
     fn run(&self, command: &str) -> UnixStream {
@@ -259,7 +263,7 @@ fn a_replaced_program_file_ends_the_daemon() {
     let other = daemon.folder.join("other");
     fs::write(&other, "").expect("a file");
     fs::rename(&other, daemon.folder.join("aula")).expect("the program is another file");
-    assert_eq!(next(&mut daemon.run("print")), Some(Answer::OtherProgram));
+    assert_eq!(next(&mut daemon.send(0o022, &["print"])), Some(Answer::OtherProgram));
     assert!(!daemon.folder.join("s.sock").exists());
     drop(waits);
     daemon.ends("the program file was replaced");
