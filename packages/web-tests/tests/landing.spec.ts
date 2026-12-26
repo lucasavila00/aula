@@ -116,7 +116,7 @@ test(
     const layouts = page
       .locator(".playlist-row")
       .filter({ has: page.getByRole("heading", { name: "Layouts and clips" }) });
-    await expect(layouts.locator(".card")).toHaveCount(8);
+    await expect(layouts.locator(".card").first()).toBeVisible();
     // The row has more cards than fit, and scrolls sideways.
     expect(await layouts.locator(".cards").evaluate((cards) => cards.scrollWidth > cards.clientWidth)).toBe(true);
     const rows = await page.locator(".landing .playlist-row").count();

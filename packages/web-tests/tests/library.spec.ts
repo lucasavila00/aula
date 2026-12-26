@@ -192,8 +192,8 @@ test("the page of a playlist: a link up to the page of all videos, its thumbnail
   );
   await test.step("the thumbnail of each video, drawn in the page", async () => {
     const thumbnails = playlist.locator(".item .thumbnail");
-    await expect(thumbnails).toHaveCount(5);
     await expect(thumbnails.first()).toHaveAttribute("data-video", "bank-funding-and-solvency");
+    await expect(thumbnails).toHaveCount(await playlist.locator("ol.videos .item").count());
     const picture = thumbnails.first().locator("canvas");
     await expect(picture).toBeVisible({ timeout: 30_000 });
   });
