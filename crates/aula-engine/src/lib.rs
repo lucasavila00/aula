@@ -555,15 +555,6 @@ impl Guest for Component {
             .collect();
         convert::video_record(video, captions, outlines.into_numbers())
     }
-    fn preview_thumbnail_file(out: String) -> String {
-        plan::preview::preview_thumbnail_file(&out)
-    }
-    fn preview_plan(
-        timeline: bindings::exports::aula::engine::engine::DrawnTimeline,
-        paragraph: Option<u32>,
-    ) -> Vec<bindings::exports::aula::engine::engine::Sheet> {
-        plan::preview::preview_plan(timeline, paragraph)
-    }
     fn export_format(
         height: Option<u32>,
         fps: Option<u32>,

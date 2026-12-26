@@ -2,7 +2,7 @@
 
 use aula_diagnostic::Diagnostic;
 use aula_stage::ChapterText;
-use serde::{Deserialize, Serialize};
+use serde::Deserialize;
 use ts_rs::TS;
 
 /// What a command runs on.
@@ -43,7 +43,7 @@ pub struct RunPlan {
 }
 
 /// One job of `aula preview`.
-#[derive(Clone, Debug, Serialize, TS)]
+#[derive(Clone, Debug)]
 pub struct PreviewJob {
     /// The index of the chapter: 0 is the title card.
     pub chapter: u32,
@@ -54,8 +54,7 @@ pub struct PreviewJob {
 }
 
 /// The targets of `aula preview`, before the text of each chapter is read.
-#[derive(Clone, Debug, Serialize, TS)]
-#[serde(rename_all = "camelCase")]
+#[derive(Clone, Debug)]
 pub struct PreviewTargetPlan {
     /// The chapters that they need: every chapter when none.
     pub chapters: Option<Vec<u32>>,

@@ -15,6 +15,7 @@ import {
   getEngine,
   type Host,
   type MediaSource,
+  type PreviewDrawn,
   type RunStorageCapability,
   type SceneFile,
   takesFile,
@@ -30,8 +31,9 @@ export interface ChapterDraw {
 
 /** What a step on a chapter gives, and its files. */
 export interface ChapterMade {
-  value: ChapterRead | readonly Diagnostic[] | ChapterDraw | ChapterDrawn;
-  /** With `keeps` as `files`: the scene, then each picture and each clip that it shows. */
+  value: ChapterRead | readonly Diagnostic[] | ChapterDraw | ChapterDrawn | PreviewDrawn;
+  /** With `keeps` as `files`: the scene, then each picture and each clip that it shows. With `pictures`: the scene, then the
+   * file of each of its pictures. */
   bytes?: Uint8Array[] | null | undefined;
 }
 
@@ -52,6 +54,12 @@ function recordingHost(host: Host, files: Map<string, MediaSource>): Host {
   };
 }
 
+/** The bytes of `scene`, then those of each of its pictures, and their names. */
+export const sceneBytes = ({ bytes, pictures }: SceneFile): { pictures: string[]; bytes: Uint8Array[] } => ({
+  pictures: pictures.map(({ name }) => name),
+  bytes: [bytes, ...pictures.map((picture) => picture.bytes)],
+});
+
 /** Draws `chapter` of `project` on its narration. */
 function drawn(
   capabilities: Capabilities<RunStorageCapability>,
@@ -67,11 +75,16 @@ function drawn(
     narration: timeChapter(capabilities, engineCues(cues), times, sampleRate),
     scene: keeps !== "timeline",
   });
-  if (!ok || value == null) return { value: { diagnostics } };
+  if (!ok || value == null) return { value: { diagnostics, pictures: [] } };
   const { timeline, pace, scene } = value;
   if (keeps === "scene") {
     const made = scene ?? fault(`no scene of chapter ${String(chapter)}`);
     return { value: { diagnostics, timeline, scene: { bytes: made.bytes, pictures: made.pictures } } };
+  }
+  if (keeps === "pictures") {
+    const { pictures, bytes } = sceneBytes(scene ?? fault(`no scene of chapter ${String(chapter)}`));
+    const { frames, width, height, stills, paragraphs } = timeline;
+    return { value: { diagnostics, timeline: { frames, width, height, stills, paragraphs }, pictures }, bytes };
   }
   const { samples, frames, narration, moves, clips } = timeline;
   const checked = { sampleRate: timeline.sampleRate, samples, frames, narration, moves: [...moves], clips };

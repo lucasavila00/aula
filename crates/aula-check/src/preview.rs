@@ -1,13 +1,13 @@
 //! The last lines of `aula preview`.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
-use aula_diagnostic::{Severity, report};
+use aula_diagnostic::{Diagnostic, Severity, report};
 use aula_narration::chapters::CheckedChapters;
 
 use crate::model::{order_check, video_findings, word_notes};
 use crate::text::{count_line, finding_entry};
-use crate::types::{ChapterFindings, CheckEnd, PreviewCheck, PreviewTiming};
+use crate::types::{ChapterFindings, CheckEnd, PreviewCheck};
 
 /// One chapter folder of the written sheets: its folder, and for each category
 /// (`stills`, `motion`) its sheet files in order.
@@ -78,14 +78,14 @@ fn written_lines(written: &[String]) -> Vec<String> {
 
 /// The lines at the end of `aula preview`: the errors and the count line when a
 /// finding is an error (a chapter stopped it), or one line for each chapter folder, the
-/// thumbnail, and the count line when a count is not 0.
+/// thumbnail, and the count line when a count is not 0. `timing` has the findings of the drawing of each chapter.
 ///
 /// # Errors
 ///
 /// The text of a checked chapter is not one of a chapter.
 pub fn preview_end(
     checked: PreviewCheck,
-    timing: Vec<PreviewTiming>,
+    mut timing: HashMap<u32, Vec<Diagnostic>>,
     written: Vec<String>,
     thumbnail: Option<String>,
 ) -> serde_json::Result<CheckEnd> {
@@ -101,8 +101,7 @@ pub fn preview_end(
     for passes in chapters {
         let index = passes.chapter;
         let (mut own, text) = ChapterFindings::of(passes)?;
-        let of_drawing = timing.iter().find(|each| each.chapter == index);
-        own.timing = of_drawing.map(|each| each.findings.clone()).unwrap_or_default();
+        own.timing = timing.remove(&index).unwrap_or_default();
         if index == 0 {
             title_card = own;
         } else {

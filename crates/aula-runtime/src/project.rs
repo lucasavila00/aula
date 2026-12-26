@@ -84,6 +84,15 @@ impl Project {
         in_tree.then(|| self.declared.name(&self.cwd, path))?
     }
 
+    /// The path on the disk of the picture or the clip with this name in the messages.
+    pub fn file(&self, name: &str) -> Result<String, Failure> {
+        let mut assets = self.loader.assets().into_iter();
+        let found = assets.find(|path| self.name(path).as_deref() == Some(name));
+        let at = found.and_then(|path| self.loader.asset(&path));
+        at.map(|at| at.to_string_lossy().into_owned())
+            .ok_or_else(|| format!("no import loaded {name}").into())
+    }
+
     /// `problem` with the name of its file.
     pub fn named(&self, mut problem: Diagnostic) -> Diagnostic {
         if let Some(at) = &mut problem.location
@@ -255,10 +264,7 @@ fn read_media(scope: Scope<'_, '_, '_>, args: Args<'_>, mut given: Return<'_>) {
 fn file(scope: Scope<'_, '_, '_>, args: Args<'_>, mut given: Return<'_>) {
     let Some(name) = text(scope, &args, 0) else { return };
     let Some(project) = opened(scope) else { return };
-    let mut assets = project.loader.assets().into_iter();
-    let found = assets.find(|path| project.name(path).as_ref() == Some(&name));
-    match found.and_then(|path| project.loader.asset(&path)) {
-        Some(at) => given.set(string(scope, &at.to_string_lossy()).into()),
-        None => throw_type(scope, &format!("project.file: no import loaded {name}")),
+    if let Some(at) = settled(scope, project.file(&name)) {
+        given.set(string(scope, &at).into());
     }
 }

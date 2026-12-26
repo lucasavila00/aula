@@ -32,8 +32,6 @@ pub type Promise = v8::Global<v8::PromiseResolver>;
 /// The value of the promise of a job.
 #[derive(Debug)]
 pub enum Done {
-    /// A string.
-    Text(String),
     /// A `Uint8Array`.
     Bytes(Vec<u8>),
     /// The value of a JSON text.
@@ -228,11 +226,12 @@ pub fn split<T: Send + 'static, P: FnOnce() -> T + Send + 'static>(
     pieces.into_iter().enumerate().map(job).collect()
 }
 
-/// What each of `pieces` gave, in their order, for a thread with no isolate: the pieces run on threads, each in a place of
-/// the run `run`. `None`: the run ended.
+/// What each of `pieces` gave, in their order, for a thread with no isolate: the pieces run on at most `most` threads, each in
+/// a place of the run `run`. `None`: the run ended.
 pub fn at_once<T: Send>(
     kept: &Kept,
     run: u64,
+    most: usize,
     ended: impl Fn() -> bool + Sync,
     pieces: Vec<impl FnOnce() -> T + Send>,
 ) -> Option<Vec<T>> {
@@ -248,7 +247,7 @@ pub fn at_once<T: Send>(
         }
     };
     let made: Option<Vec<_>> = thread::scope(|scope| {
-        let threads = count.min(kept.jobs.places());
+        let threads = count.min(most).min(kept.jobs.places());
         let threads: Vec<_> = (0..threads).map(|_| scope.spawn(work)).collect();
         // A piece that panics is a defect: the panic goes on.
         let made =
@@ -293,7 +292,6 @@ fn finish(scope: &mut v8::PinScope<'_, '_>, id: u32, result: Result<Done, Failur
 pub fn resolve(scope: &mut v8::PinScope<'_, '_>, promise: &Promise, result: Result<Done, Failure>) {
     let promise = v8::Local::new(scope, promise);
     let value = match result {
-        Ok(Done::Text(text)) => Ok(string(scope, &text).into()),
         Ok(Done::Bytes(file)) => bytes(scope, &file)
             .map(Into::into)
             .ok_or_else(|| "there is no memory for the result".to_owned().into()),

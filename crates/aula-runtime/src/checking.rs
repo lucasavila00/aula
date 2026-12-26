@@ -1,7 +1,9 @@
-//! The check of a project: `aula check`, `aula timeline`, and the checks of `aula build` and `aula export`. The work is on a
+//! The check of a project: `aula check`, `aula timeline`, `aula preview` (`preview`), and the checks of `aula build` and `aula export`. The work is on a
 //! thread of its own. JavaScript does only the steps that run the code of the project: the first isolate lists the videos,
 //! loads them and calls the rules of their themes (`ProjectStep`), and the other isolates do the steps of the chapters
 //! (`chapters`).
+
+mod preview;
 
 use std::collections::{BTreeSet, HashSet};
 use std::path::Path;
@@ -35,11 +37,12 @@ use serde::de::DeserializeOwned;
 use crate::chapters::{Checked, Failed, Steps, checked, guarded, narrator, of_json, pool_of};
 use crate::host::{self, Either, Failure, look};
 use crate::isolates::{Pool, Stepped};
+use crate::limits::Own;
 use crate::outside::{self, First, keep_function};
 use crate::project::{self, Project};
 use crate::run::{Printed, State, call, load, settle};
 use crate::voice::Narrator;
-use crate::{Files, Kind};
+use crate::{Files, Kept, Kind};
 
 /// Gets a line of a long check: one of its progress, or with `working` one that says only that it goes on.
 pub type Tell = Arc<dyn Fn(&mut v8::PinScope<'_, '_>, &str, bool) + Send + Sync>;
@@ -53,6 +56,9 @@ pub struct Checking {
     project: Arc<Project>,
     files: Arc<dyn Files>,
     version: Arc<str>,
+    narrator: Narrator,
+    kept: Arc<Kept>,
+    own: Own,
     tell: Option<Tell>,
     /// What the code of the chapters wrote, in the order of the videos.
     printed: Mutex<Vec<Printed>>,
@@ -65,20 +71,28 @@ pub struct Start {
     project: Arc<Project>,
     files: Arc<dyn Files>,
     version: Arc<str>,
+    narrator: Narrator,
+    kept: Arc<Kept>,
+    own: Own,
 }
 
 impl Start {
-    /// `steps` is the function that does a `ProjectStep`. `None`: no project is open.
+    /// `steps` is the function that does a `ProjectStep`. The voice of the project starts here: its load overlaps the load of
+    /// the videos.
     pub fn new<'s>(
         scope: &mut v8::PinScope<'s, '_>,
         steps: impl Into<Option<v8::Local<'s, v8::Function>>>,
-    ) -> Option<Self> {
+    ) -> Result<Self, Failure> {
         let steps = steps.into().map(|steps| keep_function(scope, steps));
         let state = State::of(scope);
-        Some(Self {
+        let closed = || "no project is open".to_owned();
+        Ok(Self {
             steps,
-            pool: pool_of(state)?,
-            project: Arc::clone(state.project.get()?),
+            pool: pool_of(state).ok_or_else(closed)?,
+            project: state.project.get().cloned().ok_or_else(closed)?,
+            narrator: narrator(state)?,
+            kept: Arc::clone(&state.kept),
+            own: state.own.clone(),
             files: Arc::clone(&state.files),
             version: Arc::clone(&state.version),
         })
@@ -86,9 +100,9 @@ impl Start {
 
     /// The check, on its thread.
     pub fn on(self, first: First, tell: Option<Tell>) -> Checking {
-        let Self { steps, pool, project, files, version } = self;
+        let Self { steps, pool, project, files, version, narrator, kept, own } = self;
         let printed = Mutex::default();
-        Checking { first, steps, pool, project, files, version, tell, printed }
+        Checking { first, steps, pool, project, files, version, narrator, kept, own, tell, printed }
     }
 }
 
@@ -258,11 +272,6 @@ impl Checking {
         Ok((videos.into_iter().zip(bytes).map(of).collect(), last))
     }
 
-    fn narrator(&self) -> Result<Narrator, Failed> {
-        let narrator = self.first.ask(|scope| narrator(State::of(scope)));
-        narrator.ok_or_else(ended)?.map_err(|failure| Failed::Isolate(failure.message))
-    }
-
     fn print(&self, printed: Vec<Printed>) {
         self.printed.lock().unwrap_or_else(PoisonError::into_inner).extend(printed);
     }
@@ -285,7 +294,7 @@ impl Checking {
     /// Checks one video, with no other one at the same time.
     fn alone(&self, video: VideoToCheck) -> Result<CheckedVideo, Failed> {
         let steps = Steps::new(Arc::clone(&self.pool), video.id.clone(), None);
-        let made = self.narrator().and_then(|narrator| made_of(&steps, &narrator, video));
+        let made = made_of(&steps, &self.narrator, video);
         self.print(steps.printed());
         made.map(|(model, _)| model)
     }
@@ -492,7 +501,6 @@ impl Checking {
         } else {
             vec![vec![]; loaded.len()]
         };
-        let narrator = self.narrator()?;
         let count = selected.ids.len();
         let one = |(id, loaded, parts): (&String, Loaded, Vec<Diagnostic>)| {
             let (loaded, thumbnail) = match loaded {
@@ -511,7 +519,7 @@ impl Checking {
                 let plan = run_targets(&loaded.names, given)?;
                 let keeps = if build.snapshot { DrawKeeps::Files } else { DrawKeeps::Timeline };
                 let video = VideoToCheck { parts, keeps, ..self.video(id, loaded, plan) };
-                made_of(&steps, &narrator.another(), video)
+                made_of(&steps, &self.narrator.another(), video)
             });
             let made = made.map(|(model, snapshot)| {
                 let snapshot = snapshot.map(|(video, mut bytes)| {
@@ -599,9 +607,14 @@ impl Checking {
         self.ends(|run| run.export(id, loaded))
     }
 
-    fn of_command(self, command: &Command) -> (Result<ProjectChecked, Failed>, Vec<Printed>) {
+    fn of_command(
+        self,
+        cwd: &str,
+        command: &Command,
+    ) -> (Result<ProjectChecked, Failed>, Vec<Printed>) {
         self.ends(|run| match command.name {
             CommandName::Timeline => run.timeline(command),
+            CommandName::Preview => run.preview(cwd, command),
             _ => {
                 let only = command.video.as_deref();
                 let build = BuildCheck::default();
@@ -611,7 +624,7 @@ impl Checking {
     }
 }
 
-/// Runs `command`, `aula check` or `aula timeline`: the exit code. `entry` is the module of the program.
+/// Runs `command`, `aula check`, `aula timeline` or `aula preview`: the exit code. `entry` is the module of the program.
 pub fn run(
     scope: &mut v8::PinScope<'_, '_>,
     entry: &str,
@@ -663,7 +676,7 @@ fn made(
     let steps = call(scope, exports, "serve", &[host])?;
     let steps = v8::Local::<v8::Function>::try_from(steps)
         .map_err(|_| format!("serve of {entry} gave no function"))?;
-    let start = Start::new(scope, steps).ok_or("the first isolate has the pool and the project")?;
+    let start = Start::new(scope, steps).map_err(failed)?;
     let tell: Tell = Arc::new(|scope, line, working| {
         if !working {
             // A terminal that is closed does not stop the check.
@@ -672,9 +685,10 @@ fn made(
     });
     let (send, got) = channel();
     let command = command.clone();
+    let cwd = State::of(scope).host.env().cwd;
     let promise = outside::on_thread(
         scope,
-        move |first| start.on(first, Some(tell)).of_command(&command),
+        move |first| start.on(first, Some(tell)).of_command(&cwd, &command),
         move |scope, promise, made| {
             let _ = send.send(made);
             let nothing = v8::undefined(scope).into();

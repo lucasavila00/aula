@@ -66,7 +66,6 @@ export type {
   RoleFont,
   SayPart,
   ScriptCue,
-  Sheet,
   SpokenCue,
   StageFacts,
   Still,
@@ -113,12 +112,10 @@ export type { Assets, AssetsCapability, FileUrl, Highlight, HighlightCapability,
 export type { BedPick } from "./generated/interfaces/aula-engine-music.js";
 export type { CueSpeech, Sentence, SentenceSpeech } from "./generated/interfaces/aula-engine-tts.js";
 export type {
-  ChapterCheck,
   ChapterDrawing,
   ChapterDraws,
   ChapterRead,
   ChapterStep,
-  CheckedChapters,
   CueTime,
   DrawKeeps,
   MeasuredCue,
@@ -135,10 +132,7 @@ export type {
   LoadedVideo,
   LoadStep,
   PlacedVideo,
-  PreviewCheck,
-  PreviewJob,
-  PreviewTargetPlan,
-  PreviewTiming,
+  PreviewDrawn,
   ProjectChecked,
   ProjectStep,
   RepositoryFacts,
@@ -148,6 +142,7 @@ export type {
   RepositoryVideo,
   RuleFindings,
   RulesStep,
+  ThumbnailDrawn,
   VideoRun,
 } from "./generated/check.ts";
 export type { ViewName } from "./generated/interfaces/aula-engine-site.js";

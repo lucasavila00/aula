@@ -427,15 +427,11 @@ fn write_scene(path: &Path) {
     fs::write(path, recording.scene([0.0; 3]).to_bytes()).expect("the scene is written");
 }
 
-/// JavaScript: `job(change)` is a job of `draw.pictures` for the scene `in/scene` of `folder`, with 2
-/// pictures in `in/drawn`, and the fields of `change`.
-fn job_in(folder: &Path) -> String {
+/// JavaScript: `inside` is `in` of `folder`, and `failure(promise)` gives the error of a promise.
+fn inside_of(folder: &Path) -> String {
     let inside = folder.join("in");
     format!(
         "const inside = {inside:?};
-        const page = {{ folder: 'stills', file: 'sheet.png', cols: 2, rows: 1, width: 427, height: 240,
-            tiles: [{{ name: 'a', frame: 0 }}, {{ name: 'b', frame: 0, embed: {{ lines: ['a clip'] }} }}] }};
-        const job = (change) => ({{ scene: inside + '/scene', out: inside + '/drawn', guides: false, page, ...change }});
         const failure = (promise) => promise.then(() => 'no error', (error) =>
             [error instanceof Error, error.code, error.message.replaceAll(inside, '')].join('|'));"
     )
@@ -447,59 +443,41 @@ fn a_job_reaches_no_file_outside_the_folders() {
     write_scene(&folder.join("in/scene"));
     write_scene(&folder.join("out/scene"));
     symlink("../out", folder.join("in/link")).expect("the link is made");
-    fs::create_dir(folder.join("in/drawn")).expect("the folder is made");
-    symlink("../../out", folder.join("in/drawn/linked")).expect("the link is made");
     let body = format!(
         "{}
-        const outside = inside + '/../out';
-        const clip = {{ picture: outside + '/scene', lines: [] }};
         const codes = [];
-        for (const change of [
-            {{ scene: outside + '/scene' }}, {{ scene: inside + '/link/scene' }}, {{ scene: '/etc/passwd' }},
-            {{ out: outside }}, {{ out: inside + '/link' }},
-            {{ page: {{ ...page, folder: '../../../out' }} }}, {{ page: {{ ...page, folder: 'linked' }} }},
-            {{ page: {{ ...page, folder: '/tmp' }} }},
-            {{ page: {{ ...page, file: '../../../out/sheet.png' }} }},
-            {{ page: {{ ...page, tiles: [{{ name: '../../../out/a', frame: 0 }}] }} }},
-            {{ page: {{ ...page, tiles: [{{ name: 'a', frame: 0, embed: clip }}] }} }},
-        ]) codes.push((await failure(host.draw.pictures(job(change)))).split('|')[1]);
+        for (const scene of [inside + '/scene', inside + '/../out/scene', inside + '/link/scene', '/etc/passwd'])
+            codes.push((await failure(host.draw.firstFrame(scene))).split('|')[1] ?? 'drawn');
         return codes;",
-        job_in(&folder)
+        inside_of(&folder)
     );
     let codes = text_in(&body, folders(&[&folder.join("in")])).expect("the run passes");
-    let mut expected = ["EACCES"; 11];
-    // The link is there, and cap-std does not follow it: it is no folder.
-    expected[6] = "EEXIST";
-    assert_eq!(codes, expected.join(","));
-    assert_eq!(fs::read_dir(folder.join("out")).expect("the folder reads").count(), 1);
+    assert_eq!(codes, "drawn,EACCES,EACCES,EACCES");
 }
 
 #[test]
 fn the_jobs_stop_when_the_run_ends() {
     let folder = folder("draw-end");
     write_scene(&folder.join("in/scene"));
+    fs::create_dir(folder.join("in/drawn")).expect("the folder is made");
     let jobs = format!(
         "{}
-        for (let n = 0; n < 2000; n++) void host.draw.pictures(job({{ out: inside + '/drawn/' + n }}));",
-        job_in(&folder)
+        for (let n = 0; n < 2000; n++) void clip(`cat > '${{inside}}/drawn/${{n}}'`);",
+        ffmpeg_in(&folder)
     );
     let drawn = || fs::read_dir(folder.join("in/drawn")).map_or(0, Iterator::count);
-
-    assert_eq!(text_in(&jobs, Disk::default()).as_deref(), Ok("undefined"));
-    let count = drawn();
-    assert!(count < 2000, "{count} jobs ran");
-
-    let main = format!(
-        "export async function run(command, host) {{ {jobs} await new Promise(() => {{}}) }}"
-    );
-    let stop = stop::stop_after(Duration::from_millis(300));
-    let ran = run_until(stop, None, &main, &[], Disk::default()).map(|(code, _)| code);
-    assert_eq!(ran, Err(RunError::Stopped));
-    let count = drawn();
-    assert!(count < 2000, "{count} jobs ran");
-
-    std::thread::sleep(Duration::from_millis(100));
-    assert_eq!(drawn(), count, "no job runs after the run");
+    for (end, limit, code) in
+        [("return 0;", 5000, Ok(0)), ("await new Promise(() => {});", 300, Err(RunError::Stopped))]
+    {
+        let main = format!("export async function run(command, host) {{ {jobs} {end} }}");
+        let stop = stop::stop_after(Duration::from_millis(limit));
+        let ran = run_until(stop, Some("sh"), &main, &[], Disk::default()).map(|(code, _)| code);
+        assert_eq!(ran, code);
+        let count = drawn();
+        assert!(count < 2000, "{count} jobs ran");
+        std::thread::sleep(Duration::from_millis(100));
+        assert_eq!(drawn(), count, "no job runs after the run");
+    }
 }
 
 /// JavaScript: `sh(script)` runs a script of the shell, which is ffmpeg in these tests, and `clip(script)`
@@ -511,7 +489,7 @@ fn ffmpeg_in(folder: &Path) -> String {
         const clip = (script, change) => host.draw.clip({{ scene: inside + '/scene', out: inside + '/new/a.mp4',
             frames: [0, 0, 0], width: 40, height: 20, captions: [], ffmpeg: ['-c', script], ...change }});
         const json = async (promise) => JSON.stringify(await promise);",
-        job_in(folder)
+        inside_of(folder)
     )
 }
 

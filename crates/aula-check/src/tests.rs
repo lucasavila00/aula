@@ -1,3 +1,5 @@
+use std::collections::HashMap;
+
 use aula_contract::{CaptionColors, CaptionSize, ItemKind, NarrationLanguage};
 use aula_diagnostic::{Diagnostic, Location, Severity};
 use aula_narration::chapters::{CheckedChapters, CheckedPasses};
@@ -570,7 +572,7 @@ fn the_end_of_a_preview_orders_its_chapters_and_stops_on_an_error() {
         chapter(1, vec![error("first")]),
         chapter(2, vec![error("second")]),
     ]);
-    let end = preview_end(checked, vec![], vec![], None).unwrap();
+    let end = preview_end(checked, HashMap::new(), vec![], None).unwrap();
     assert!(!end.ok);
     assert!(!end.lines.is_empty());
     assert_eq!(
@@ -582,7 +584,7 @@ fn the_end_of_a_preview_orders_its_chapters_and_stops_on_an_error() {
 
     let end = preview_end(
         check(vec![chapter(0, vec![]), chapter(1, vec![])]),
-        vec![],
+        HashMap::new(),
         vec!["/out/a/stills/sheet-00.png".into(), "/out/a/stills/sheet-01.png".into()],
         Some("/out/thumbnail.png".into()),
     )

@@ -5,65 +5,11 @@
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-/// The pictures of one contact sheet of a chapter (`preview-plan` of the engine).
-#[derive(Debug, Deserialize, TS)]
-pub struct Pictures {
-    /// The path of the scene file. The files of its pictures are in the same folder: the name of each
-    /// one is its SHA-256 in lowercase hexadecimal.
-    pub scene: String,
-    /// The folder of the pictures of the chapter.
-    pub out: String,
-    /// The sheet.
-    pub page: Sheet,
-    /// Draw the dashed guide of the safe area on each picture (the default of `preview`).
-    pub guides: bool,
-}
-
-/// A contact sheet.
-#[derive(Debug, Deserialize, TS)]
-pub struct Sheet {
-    /// Its folder, in the folder of the pictures.
-    pub folder: String,
-    /// The name of its file.
-    pub file: String,
-    /// How many tiles a row has.
-    pub cols: u32,
-    /// How many rows it has.
-    pub rows: u32,
-    /// The width of each tile on the sheet, in pixels, at most the width of the frame.
-    pub width: u32,
-    /// The height of each tile on the sheet, in pixels, at most the height of the frame.
-    pub height: u32,
-    /// Its tiles.
-    pub tiles: Vec<Tile>,
-}
-
-/// One picture of a contact sheet.
-#[derive(Debug, Deserialize, TS)]
-pub struct Tile {
-    /// The name of its file, with no extension.
-    pub name: String,
-    /// The frame of the scene.
-    pub frame: u32,
-    /// The clip that it shows, if any.
-    #[ts(optional = nullable)]
-    pub embed: Option<Embed>,
-}
-
-/// What a tile shows of a clip: its picture file, or a card with lines of text.
-#[derive(Debug, Deserialize, TS)]
-pub struct Embed {
-    /// The path of the picture.
-    #[ts(optional = nullable)]
-    pub picture: Option<String>,
-    /// The lines of the card.
-    pub lines: Vec<String>,
-}
-
 /// The video of one chapter of `aula export`.
 #[derive(Debug, Deserialize, TS)]
 pub struct Clip {
-    /// The path of the scene file, with its pictures in the same folder, as in [`Pictures`].
+    /// The path of the scene file. The files of its pictures are in the same folder: the name of each
+    /// one is its SHA-256 in lowercase hexadecimal.
     pub scene: String,
     /// The path of the video.
     pub out: String,

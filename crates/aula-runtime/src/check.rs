@@ -3,16 +3,13 @@
 
 use std::sync::Arc;
 
-use aula_check::preview;
 use aula_check::steps::{BuildCheck, LoadedVideo};
 use aula_check::targets::{self, VideoRun};
-use aula_check::types::{PreviewCheck, PreviewTiming};
 use aula_diagnostic::Diagnostic;
-use aula_stage::ChapterText;
 
 use crate::chapters::start;
 use crate::checking::{Start, Tell, load_findings};
-use crate::host::{Args, Either, Return, Scope, json};
+use crate::host::{Args, Either, Return, Scope, json, settled};
 use crate::outside::{function, keep_function};
 use crate::run::string;
 use crate::site::{answer, arguments};
@@ -25,9 +22,6 @@ pub fn object<'s>(scope: &mut v8::PinScope<'s, '_>) -> v8::Local<'s, v8::Object>
     method(scope, check, "project", project);
     method(scope, check, "export", export);
     method(scope, check, "findings", findings);
-    method(scope, check, "previewTargets", preview_targets);
-    method(scope, check, "previewJobs", preview_jobs);
-    method(scope, check, "previewEnd", preview_end);
     check
 }
 
@@ -57,9 +51,8 @@ fn project<'s>(scope: Scope<'_, 's, '_>, args: Args<'s>, given: Return<'_>) {
         // An error of it is one that no code caught.
         line.call(scope, nothing, &[text, v8::Boolean::new(scope, working).into()]);
     });
-    let Some(check) = Start::new(scope, steps) else {
-        return throw_type(scope, "checks.project: no project is open");
-    };
+    let check = Start::new(scope, steps);
+    let Some(check) = settled(scope, check) else { return };
     start(scope, given, move |first| {
         let (made, printed) = check.on(first, Some(tell)).of_build(build);
         (made.map(|made| (made, Vec::new())), printed)
@@ -70,9 +63,8 @@ fn project<'s>(scope: Scope<'_, 's, '_>, args: Args<'s>, given: Return<'_>) {
 fn export(scope: Scope<'_, '_, '_>, args: Args<'_>, given: Return<'_>) {
     let input = arguments::<(String, LoadedVideo)>(scope, &args, 2, "checks.export");
     let Some((id, loaded)) = input else { return };
-    let Some(check) = Start::new(scope, None) else {
-        return throw_type(scope, "checks.export: no project is open");
-    };
+    let check = Start::new(scope, None);
+    let Some(check) = settled(scope, check) else { return };
     start(scope, given, move |first| {
         let (made, printed) = check.on(first, None).of_export(&id, loaded);
         (made.map(|made| (made, Vec::new())), printed)
@@ -83,31 +75,4 @@ fn export(scope: Scope<'_, '_, '_>, args: Args<'_>, given: Return<'_>) {
 fn findings(scope: Scope<'_, '_, '_>, args: Args<'_>, given: Return<'_>) {
     let Some(problems) = json::<Vec<Diagnostic>>(scope, &args, "checks.findings") else { return };
     answer(scope, given, &load_findings(&problems));
-}
-
-/// `previewTargets(names, targets)`: what `aula preview` needs, or the error of a target.
-fn preview_targets(scope: Scope<'_, '_, '_>, args: Args<'_>, given: Return<'_>) {
-    let input = arguments::<(Vec<String>, Vec<String>)>(scope, &args, 2, "checks.previewTargets");
-    let Some((names, targets)) = input else { return };
-    answer(scope, given, &Either::from(targets::preview_targets(&names, &targets)));
-}
-
-/// `previewJobs(names, targets, texts)`: the jobs of `aula preview`. `texts` has the text of each chapter, from 1.
-fn preview_jobs(scope: Scope<'_, '_, '_>, args: Args<'_>, given: Return<'_>) {
-    type Input = (Vec<String>, Vec<String>, Vec<Option<ChapterText>>);
-    let input = arguments::<Input>(scope, &args, 3, "checks.previewJobs");
-    let Some((names, targets, texts)) = input else { return };
-    let text = |chapter: u32| texts.get(chapter as usize - 1).cloned().flatten();
-    answer(scope, given, &Either::from(targets::preview_jobs(&names, &targets, text)));
-}
-
-/// `previewEnd(checked, timing, written, thumbnail)`: the last lines of a preview, and whether it passed.
-fn preview_end(scope: Scope<'_, '_, '_>, args: Args<'_>, given: Return<'_>) {
-    type Input = (PreviewCheck, Vec<PreviewTiming>, Vec<String>, Option<String>);
-    let input = arguments::<Input>(scope, &args, 4, "checks.previewEnd");
-    let Some((checked, timing, written, thumbnail)) = input else { return };
-    match preview::preview_end(checked, timing, written, thumbnail) {
-        Ok(end) => answer(scope, given, &end),
-        Err(error) => throw_type(scope, &format!("checks.previewEnd: {error}")),
-    }
 }

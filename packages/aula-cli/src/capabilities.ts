@@ -7,10 +7,7 @@ import type { Capability } from "@beff/diy";
 
 import type {
   BuildCheck,
-  ChapterCheck,
   ChapterDraws,
-  ChapterText,
-  CheckedChapters,
   CheckEnd,
   CheckFinding,
   Diagnostic,
@@ -19,17 +16,13 @@ import type {
   MeasuredCue,
   NarrationLanguage,
   PlacedVideo,
-  PreviewCheck,
-  PreviewJob,
-  PreviewTargetPlan,
-  PreviewTiming,
   ProjectChecked,
   Script,
   Sentence,
   VideoRun,
   VideoText,
 } from "aula-engine";
-import type { Clip, DeclaredRepository, Pictures, Ran, TypesVideos } from "aula-engine/site";
+import type { Clip, DeclaredRepository, Ran, TypesVideos } from "aula-engine/site";
 import type { CommandName } from "aula-engine/command";
 import type { ChapterDraw } from "./chapter-work.ts";
 import type { Steps } from "./steps.ts";
@@ -91,19 +84,15 @@ interface ChaptersAnswer<T> extends Answer<T> {
 }
 
 /** The work on the chapters of a video. The program does it: the steps of the chapters (`chapterStep`) in
- * other isolates of the run, at the same time as far as the cores and the memory hold them, and the times of the
- * narration. */
+ * other isolates of the run, at the same time as far as the cores and the memory hold them. */
 export interface Chapters {
-  /** Reads chapters, and runs them in order with no clock. With no error, it then draws them on the predicted times of
-   * their narration (#1362, #1384: the duration predictor of the live voice alone, with no sound). */
-  readonly check: (call: ChapterCheck) => Promise<ChaptersAnswer<CheckedChapters>>;
   /** Draws chapters on a narration that the caller has. */
   readonly draw: (call: ChapterDraws) => Promise<ChaptersAnswer<unknown>>;
 }
 export type ChaptersCapability = Capability<"chapters", Chapters>;
 
 /** The check of the open project. The program does it (crates/aula-check and crates/aula-runtime/src/checking.rs). `aula
- * check` and `aula timeline` are not here: they do not use JavaScript for their work. */
+ * check`, `aula timeline` and `aula preview` are not here: they do not use JavaScript for their work. */
 export interface Checks {
   /** The ids of the videos of a command, from the ids `videos` of the project. A Left is a wrong `--video`. */
   readonly runVideos: (run: VideoRun, videos: readonly string[]) => Either<Diagnostic, readonly string[]>;
@@ -118,34 +107,11 @@ export interface Checks {
   readonly export: (id: string, loaded: LoadedVideo) => Promise<Answer<CheckEnd>>;
   /** The findings of a project that does not load, as the metadata file of a build has them. */
   readonly findings: (problems: readonly Diagnostic[]) => readonly CheckFinding[];
-  /** What `aula preview` of the targets `given` needs, before the chapters load. `names` are the names or the numbers of the
-   * chapters, the title card first. A Left is a wrong target. */
-  readonly previewTargets: (
-    names: readonly string[],
-    given: readonly string[],
-  ) => Either<Diagnostic, PreviewTargetPlan>;
-  /** The jobs of `aula preview`. `texts` has the text of each chapter, from 1: null for one that is not checked. */
-  readonly previewJobs: (
-    names: readonly string[],
-    given: readonly string[],
-    texts: readonly (ChapterText | null | undefined)[],
-  ) => Either<Diagnostic, readonly PreviewJob[]>;
-  /** The last lines of `aula preview`: the errors and the count line when an error stopped it, or one line for each chapter
-   * folder of `written`, the thumbnail, and the count line when a count is not 0. */
-  readonly previewEnd: (
-    checked: PreviewCheck,
-    timing: readonly PreviewTiming[],
-    written: readonly string[],
-    thumbnail: string | null | undefined,
-  ) => CheckEnd;
 }
 export type ChecksCapability = Capability<"checks", Checks>;
 
 /** Draws frames of a scene to pictures. */
 export interface Drawing {
-  /** Writes the pictures of the page of `job`: each tile as `<out>/<folder>/<name>.png`, and the contact
-   * sheet `<out>/<folder>/<file>` that tiles them. Gives the path of the sheet. */
-  readonly pictures: (job: Pictures) => Promise<string>;
   /** The PNG file of the first frame of the scene file `scene`: a thumbnail. */
   readonly firstFrame: (scene: string) => Promise<Uint8Array>;
   /** Draws the frames of `job` and gives them to ffmpeg, which encodes them to the file `job.out`. Gives

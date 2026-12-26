@@ -35,6 +35,7 @@ import {
   type RulesStep,
   type RunStorageCapability,
   type SceneFile,
+  type ThumbnailDrawn,
   settled,
   videoText,
 } from "aula-engine";
@@ -44,16 +45,21 @@ import { loadedVideo, thumbnailModule, thumbnailScene } from "aula-project";
 import type { FsCapability } from "aula-project/program";
 
 import type { CommandProjectCapability, ProjectCapability } from "./capabilities.ts";
-import { type ChapterMade, chapterStep } from "./chapter-work.ts";
+import { type ChapterMade, chapterStep, sceneBytes } from "./chapter-work.ts";
 import { loadOpenProject } from "./repository-load.ts";
 
 /** What a step gives in an isolate, or its errors. */
 interface StepAnswer {
   value: Either<
     readonly Diagnostic[],
-    ChapterMade["value"] | ListedProject | readonly Either<readonly Diagnostic[], LoadedVideo>[] | RuleFindings
+    | ChapterMade["value"]
+    | ListedProject
+    | readonly Either<readonly Diagnostic[], LoadedVideo>[]
+    | ThumbnailDrawn
+    | RuleFindings
   >;
-  /** The files of the value: those of the drawing of a chapter, or the scene of each thumbnail. */
+  /** The files of the value: those of the drawing of a chapter, the scene of each thumbnail, or the scene of one with its
+   * pictures. */
   bytes?: readonly Uint8Array[] | null | undefined;
   /** True when the step stopped the engine of the isolate: a new isolate does the next step of a chapter. */
   last: boolean;
@@ -75,7 +81,7 @@ const placeOf = (definition: { readonly call: Error }, host: Host): Location => 
 };
 
 /** The findings of `project` that no chapter gives: those of its narrator, its fonts and its lexicon. */
-export const ownFindings = (project: ResolvedVideo, host: Host): Diagnostic[] => [
+const ownFindings = (project: ResolvedVideo, host: Host): Diagnostic[] => [
   ...checkNarrator(project, { host }),
   ...checkFonts(project, { host }),
   ...checkLexicon(project, { host }),
@@ -186,6 +192,15 @@ export async function projectSteps(
     return { value: { _tag: "Right", right }, bytes };
   };
 
+  const thumbnail = async (id: string): Promise<Pick<StepAnswer, "value" | "bytes">> => {
+    const each = video(id);
+    const module = await thumbnailModule(capabilities, each, host);
+    const scene = module._tag === "Left" ? module : thumbnailScene(each, module.right, host);
+    if (scene._tag === "Left") return { value: { _tag: "Right", right: { diagnostics: scene.left, pictures: [] } } };
+    const { pictures, bytes } = sceneBytes(scene.right);
+    return { value: { _tag: "Right", right: { diagnostics: [], pictures } }, bytes };
+  };
+
   const rules = async ({ videos: ids, facts }: RulesStep): Promise<RuleFindings> => {
     const { videos } = valueOf(loaded);
     const { language } = capabilities.commandProject.declared();
@@ -198,6 +213,7 @@ export async function projectSteps(
   const made = async (step: ChapterStep | ProjectStep): Promise<Pick<StepAnswer, "value" | "bytes">> => {
     if (step.step === "list") return { value: { _tag: "Right", right: list() } };
     if (step.step === "load") return await load(step);
+    if (step.step === "thumbnail") return await thumbnail(step.video);
     if (step.step === "rules") return { value: { _tag: "Right", right: await rules(step) } };
     const project = await withChapter(step.video, step.chapter);
     const { value, bytes } = chapterStep(capabilities, project, step, host);

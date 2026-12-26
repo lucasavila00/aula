@@ -58,6 +58,8 @@ pub enum DrawKeeps {
     Scene,
     /// The scene, and the bytes of the pictures and the clips that it shows.
     Files,
+    /// The scene with its pictures, and the stills of the chapter.
+    Pictures,
 }
 
 /// What the read of a chapter gives.
@@ -82,7 +84,7 @@ pub struct ChapterDraws {
 
 /// The chapters of a video to check: they are read and run in order with no clock, and then drawn on the predicted times of
 /// their narration.
-#[derive(Clone, Debug, Deserialize, TS)]
+#[derive(Clone, Debug)]
 pub struct ChapterCheck {
     /// The id of the video.
     pub video: String,
@@ -103,7 +105,7 @@ pub struct ChapterCheck {
 }
 
 /// What the check of the chapters of a video gives, next to the drawings.
-#[derive(Clone, Debug, Serialize, Deserialize, TS)]
+#[derive(Clone, Debug)]
 pub struct CheckedChapters {
     /// Each checked chapter, in the order of the chapters.
     pub chapters: Vec<CheckedPasses>,
@@ -114,23 +116,18 @@ pub struct CheckedChapters {
 }
 
 /// What each pass of the check of a chapter gave.
-#[derive(Clone, Debug, Serialize, Deserialize, TS)]
+#[derive(Clone, Debug)]
 pub struct CheckedPasses {
     /// The index of the chapter.
     pub chapter: u32,
     /// Its text, or none for the title card and for a chapter that did not load.
-    #[ts(type = "WrittenChapter | null")]
     pub text: Option<Value>,
     /// The findings of its read.
-    #[ts(type = "Array<Diagnostic>")]
     pub read: Vec<Diagnostic>,
     /// The problems of its text.
-    #[ts(type = "Array<Diagnostic>")]
     pub rules: Vec<Diagnostic>,
     /// The findings of its run in order.
-    #[ts(type = "Array<Diagnostic> | null")]
     pub order: Option<Vec<Diagnostic>>,
     /// An error for each cue with no word that the narrator can say.
-    #[ts(type = "Array<Diagnostic>")]
     pub unspoken: Vec<Diagnostic>,
 }
