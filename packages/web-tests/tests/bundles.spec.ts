@@ -61,8 +61,16 @@ test("a copy of the bundle folder of a video at another depth plays, with the sa
     return false;
   });
   await page.goto(`${site.url}${VIDEO}/`);
-  await plays(page);
-  await expect(page.locator("div.embed video")).toHaveAttribute("src", /^blob:/, { timeout: 60_000 });
+  // The clips load with their chapter: before the video plays, and hidden.
+  const clips = page.locator("div.embed video");
+  await expect(clips).toHaveCount(2, { timeout: 60_000 });
+  for (const clip of await clips.all()) {
+    await expect(clip).toHaveAttribute("src", /^blob:/);
+    await expect(clip).toBeHidden();
+  }
+  await expect(page.locator("main")).not.toHaveAttribute("data-playback", "playing");
   expect(asked.some((path) => path.startsWith(`${MOVED}media/`))).toBe(true);
+  await plays(page);
+  await expect(page.locator("div.embed:not([hidden]) video")).toBeVisible({ timeout: 60_000 });
   expect(asked.filter((path) => path.startsWith(`/${VIDEO}/`) && !path.endsWith("/"))).toEqual([]);
 });

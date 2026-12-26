@@ -61,6 +61,7 @@ function drawn(
   const run = renderChapter(project, chapter, {
     host: keeps === "files" ? recordingHost(host, media) : host,
     narration: timeChapter(capabilities, engineCues(cues), times, sampleRate),
+    scene: keeps !== "timeline",
   });
   const value = run.ok ? run.value : null;
   if (value == null) return { diagnostics: run.diagnostics };
@@ -69,7 +70,7 @@ function drawn(
     diagnostics: run.diagnostics,
     timeline,
     pace,
-    ...(keeps === "timeline" ? {} : { scene: { bytes: scene.bytes, pictures: scene.pictures } }),
+    ...(scene == null ? {} : { scene: { bytes: scene.bytes, pictures: scene.pictures } }),
     ...(keeps === "files" ? { files: [...media.values()].map((source) => new Uint8Array(source.read())) } : {}),
   };
 }

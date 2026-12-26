@@ -146,7 +146,7 @@ test("a video plays the clips of its embed rows, and the page fetches no .ts sou
   await openPlaylist(page);
   await page.locator(".playlist-page .up-link").click();
   await page.locator('.landing .card[data-id="embed-clip"]').click();
-  const clip = page.locator("div.embed video");
+  const clip = page.locator("div.embed:not([hidden]) video");
   await expect(clip).toBeVisible({ timeout: 60_000 });
   await expect(clip).toHaveAttribute("src", /^blob:/);
   await expect(page.getByRole("alert")).toBeHidden();

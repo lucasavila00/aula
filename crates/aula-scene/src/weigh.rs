@@ -148,7 +148,7 @@ fn drawn_again(s: &Segment, flash: bool) -> bool {
 impl Recording {
     /// The size of the scene of the recording, with `background` behind everything.
     pub fn weigh(&self, background: [f64; 3]) -> Weight {
-        let bytes = gzip(&self.scene_bytes(background)).len();
+        let bytes = gzip(&self.scene_without_reach(background).0).len();
         let (mut layers, _, pool) = self.layers();
         let mut lines: BTreeMap<u32, Line> = BTreeMap::new();
         // An outline is in the scene one time: the first object that has it pays for it.

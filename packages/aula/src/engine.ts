@@ -4610,6 +4610,8 @@ export interface Drawing {
   lint: boolean;
   /** Measure the scene: the limit `limit-scene`, and the facts of its size for the rules. */
   weigh: boolean;
+  /** Give the scene. */
+  scene: boolean;
   /** The number of chapters with the title card. */
   count: number;
   /** Keep every look and every key, and take no description of an animation. */
@@ -4622,8 +4624,9 @@ export interface ChapterRun {
    * the narrator's clock (`timedMove`, `timedChapter`). The rules of the picture are
    * `checkChapter`'s. */
   diagnostics: Diagnostic[];
-  /** The scene (crates/aula-scene): the bytes that the sampler reads, and the files of its pictures. */
-  scene: SceneFile;
+  /** The scene (crates/aula-scene): the bytes that the sampler reads, and the files of its pictures. None when the
+   * caller of `renderChapter` does not ask for it. */
+  scene?: SceneFile | null | undefined;
   /** The timeline of the chapter (crates/aula-stage/src/timeline.rs): its length with every
    * wait, the narration on the clock of the picture, the place of the speech of each cue, the
    * clips and the frame where each move starts. */
@@ -4651,18 +4654,18 @@ function finished(
   theme: Pick<Theme, "rules">,
   files: readonly Diagnostic[],
   language: NarrationLanguage,
-  weigh: boolean,
+  drawing: Pick<Drawing, "weigh" | "scene">,
   /** The facts of the chapter for the rules: none for the title card. */
   facts: () => ChapterFacts | null | undefined,
 ): ChapterRun {
   handle.finish();
   const pace = handle.pace();
-  const scene = weigh ? handle.sceneWeight() : undefined;
-  const over = scene?.over;
-  const timed = Object.keys(theme.rules).length === 0 ? [] : timedRules(handle, theme, pace, language, facts(), scene);
+  const weight = drawing.weigh ? handle.sceneWeight() : undefined;
+  const over = weight?.over;
+  const timed = Object.keys(theme.rules).length === 0 ? [] : timedRules(handle, theme, pace, language, facts(), weight);
   return {
     diagnostics: [...files, ...handle.problems(), ...handle.report(), ...(over == null ? [] : [over]), ...timed],
-    scene: handle.sceneFile(),
+    scene: drawing.scene ? handle.sceneFile() : undefined,
     timeline: handle.timeline(),
     pace,
   };
@@ -4690,9 +4693,7 @@ export function drawTimeline(chapter: AulaChapter, theme: Theme, slot: ChapterSl
   const files = write(handle, chapter, items, slot, scene, () => {
     playCard(handle, slot, placeIn(chapter.call, slot), heading, drawing.notice);
   });
-  return finished(handle, theme, files, slot.language, drawing.weigh, () =>
-    chapterFacts(handle.text(), slot, () => true),
-  );
+  return finished(handle, theme, files, slot.language, drawing, () => chapterFacts(handle.text(), slot, () => true));
 }
 
 /** Draws chapter 0: the card of the project `title` while the title is spoken. `slot` is the
@@ -4710,7 +4711,7 @@ export function drawTitle(title: string, theme: Theme, slot: ChapterSlot, at: Lo
     ),
   );
   playCard(handle, slot, at, { title, chapter: 0, count: slot.count, theme }, drawing.notice);
-  return finished(handle, theme, [], slot.language, drawing.weigh, () => undefined);
+  return finished(handle, theme, [], slot.language, drawing, () => undefined);
 }
 
 /** One leaf of one frame of a scene, in frame units, y up. */

@@ -91,7 +91,7 @@ async function frames(played: Card): Promise<{ seen: Seen[]; stored: number }> {
   const narration = estimateNarration(tested, project, texts, 3);
   const drawn = renderChapter(project, 3, { narration });
   expect(drawn.diagnostics.filter((d) => d.severity === "error" && d.code !== "slide-empty")).toEqual([]);
-  if (drawn.value == null) throw new Error("the chapter did not draw");
+  if (drawn.value?.scene == null) throw new Error("the chapter did not draw");
   const segments = readScene(tested, drawn.value.scene).layers.flatMap((layer) => layer.segments);
   return { seen, stored: segments.filter((s) => s.kind === KIND.KEYS).length };
 }

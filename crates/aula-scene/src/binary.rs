@@ -8,7 +8,7 @@
 //! | header | 26 `u32`: the magic `AULS`, the width and height, the length (`f64`, two words), the background (3 `f32`), the counts of layers, camera keys, pictures, words, segments, clocks, outlines, index words and rate tables, then the offset of each section |
 //! | layers | 36 bytes each: `start` and `stop` (`f64`), then 5 `u32`: the flags ([`CHROME`], [`NOTICE`], [`PICTURE`], [`LOOP`]), the cap and join (`cap + (join << 8)`), the picture or the clock of the loop, the first segment, the number of segments, and the loop layer that it is in ([`NO_LOOP`] for none) |
 //! | camera | 8 `f64` each: the time, the position (x, y), the scale, the ease (`x1`, `y1`, `x2`, `y2`) |
-//! | pictures | 10 `u32` each: the width, the height, and the SHA-256 of the file (32 bytes). The file is not in the scene |
+//! | pictures | 56 bytes each: the width and the height (`u32`), the SHA-256 of the file (32 bytes), and the largest scale across and down at which the picture shows ([`PictureRef::reach`], 2 `f64`). The file is not in the scene |
 //! | words | `u32` or `f32`: the outlines, the rate tables and the data of the segments |
 //! | segments | 40 bytes each: `from` (`f64`), the kind ([`kind`]), the word where its data starts, the clock, the rate, `a` and `b` (`f64`) |
 //! | clocks | 24 bytes each: the parent ([`TIME`] for the time), the rate ([`crate::scene::RATE_LOOP`] for the clock of a loop), `a` and `b` (`f64`) |
@@ -41,6 +41,7 @@
 //! those of a loop layer place the layers that are in it ([`crate::scene::LoopLayer`]). In a layer
 //! of a loop, `from` is a part of a round.
 
+use crate::sample::picture_reach;
 use crate::scene::{
     CameraKey, Clock, Content, Kind, Layer, Paint, Picture, Place, Placed, Scene, Segment, Timing,
 };
@@ -51,7 +52,9 @@ const HEADER_WORDS: usize = 26;
 const HEADER: usize = HEADER_WORDS * 4;
 const LAYER: usize = 2 * 8 + 5 * 4;
 const CAMERA: usize = 8 * 8;
-const PICTURE_SIZE: usize = 2 * 4 + 32;
+/// The bytes of a picture before its largest scale.
+const REACH: usize = 2 * 4 + 32;
+const PICTURE_SIZE: usize = REACH + 2 * 8;
 /// The words of a key of a `keys` segment.
 const KEY: u32 = 15;
 const SEGMENT: usize = 40;
@@ -214,7 +217,9 @@ impl Scene {
             clocks: &self.clocks,
             rates: &self.rates,
         };
-        bytes_of(&head, &self.camera, self.layers.iter(), &pools, &self.pictures)
+        let mut bytes = bytes_of(&head, &self.camera, self.layers.iter(), &pools, &self.pictures);
+        save_reach(&mut bytes);
+        bytes
     }
 }
 
@@ -367,6 +372,8 @@ pub(crate) fn bytes_of(
         pictures.extend(p.file.width.to_le_bytes());
         pictures.extend(p.file.height.to_le_bytes());
         pictures.extend(p.hash);
+        // The largest scale: `save_reach` writes it when the scene is complete.
+        pictures.extend([0; PICTURE_SIZE - REACH]);
     }
     let mut clocks: Vec<u8> = Vec::with_capacity(pools.clocks.len() * CLOCK);
     for c in pools.clocks {
@@ -527,6 +534,9 @@ pub struct PictureRef<'a> {
     pub height: u32,
     /// The SHA-256 of the file.
     pub hash: &'a [u8; 32],
+    /// The largest scale across and down at which the picture shows in the scene, with the camera: it is never shown larger
+    /// than `width × reach[0]` by `height × reach[1]` pixels of the frame. Zeros for a picture that never shows.
+    pub reach: [f64; 2],
 }
 
 impl PictureRef<'_> {
@@ -557,6 +567,22 @@ fn f64_at(bytes: &[u8], at: usize) -> f64 {
     f64::from_le_bytes(bytes[at..at + 8].try_into().expect("8 bytes"))
 }
 
+/// Finds the largest scale of each picture of the scene `bytes`, and writes it in them.
+pub(crate) fn save_reach(bytes: &mut [u8]) {
+    let head = header_of(bytes);
+    let reach = picture_reach(&SceneView { bytes, head });
+    for (i, most) in reach.iter().enumerate() {
+        let at = head[at::PICTURES] as usize + i * PICTURE_SIZE + REACH;
+        bytes[at..at + 8].copy_from_slice(&most[0].to_le_bytes());
+        bytes[at + 8..at + 16].copy_from_slice(&most[1].to_le_bytes());
+    }
+}
+
+/// The words of the header.
+fn header_of(bytes: &[u8]) -> [u32; HEADER_WORDS] {
+    std::array::from_fn(|k| u32_at(bytes, k * 4))
+}
+
 /// The places in the header of the offsets of the sections.
 mod at {
     pub(super) const LAYERS: usize = 17;
@@ -579,10 +605,7 @@ impl<'a> SceneView<'a> {
         if u32_at(bytes, 0) != MAGIC {
             return Err("the bytes are not an aula scene".into());
         }
-        let mut head = [0u32; HEADER_WORDS];
-        for (k, h) in head.iter_mut().enumerate() {
-            *h = u32_at(bytes, k * 4);
-        }
+        let head = header_of(bytes);
         let n = |k: usize| head[k] as usize;
         let sizes = [
             n(8) * LAYER,
@@ -747,7 +770,8 @@ impl<'a> SceneView<'a> {
         PictureRef {
             width: u32_at(self.bytes, at),
             height: u32_at(self.bytes, at + 4),
-            hash: self.bytes[at + 8..at + PICTURE_SIZE].try_into().expect("32 bytes"),
+            hash: self.bytes[at + 8..at + REACH].try_into().expect("32 bytes"),
+            reach: [REACH, REACH + 8].map(|k| f64_at(self.bytes, at + k)),
         }
     }
 

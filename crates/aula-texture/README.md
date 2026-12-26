@@ -12,8 +12,9 @@ A picture goes through three steps, as in a game engine:
    no other job. An SVG file is drawn at that size (resvg). A raster file (PNG, JPEG, WebP,
    the first frame of a GIF) gives its own pixels: its largest size is the size of the file,
    and a smaller size is the file reduced in linear light. A new format adds only a source.
-2. **The plan** (`plan`) comes from the recorded scene, before playback. The sampler knows
-   the transform of each picture on each frame, so the plan is the largest size of each
+2. **The plan** (`plan`) comes from the scene, before playback. The engine knows
+   the transform of each picture on each frame, and saves the largest scale of each picture
+   in the scene. So the plan is the largest size of each
    picture on screen in the chapter, times the pixels of the output for each pixel of the
    scene (the device pixel ratio of the player, or the resolution of the export). A side is at
    most `MAX_SIDE` pixels: `aula check` names a picture that needs more.
