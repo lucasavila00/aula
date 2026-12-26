@@ -34,7 +34,7 @@ import {
 
 import type { FsCapability } from "aula-project/program";
 
-import { loadFixture } from "../../aula-project/test/bundled-repository.ts";
+import { loadFixture } from "../../aula-project/test/loaded-fixture.ts";
 import { lazy, resolvedVideo } from "@beff/aula/test";
 import { drawChapters } from "./test-inputs.ts";
 import { pageEngine } from "aula-engine/test";

@@ -2685,16 +2685,16 @@ impl Guest for Component {
         check::video_check(chapters, options)
     }
     fn static_chapters(
-        graph: bindings::exports::aula::engine::engine::BundleGraph,
-        videos: Vec<bindings::exports::aula::engine::engine::BundleVideo>,
+        graph: bindings::exports::aula::engine::engine::ModuleGraph,
+        videos: Vec<bindings::exports::aula::engine::engine::LoadedVideo>,
     ) -> Vec<Vec<Diagnostic>> {
         parts::static_chapters(&graph, &videos)
     }
     fn repository_facts_of(
-        graph: bindings::exports::aula::engine::engine::BundleGraph,
-        videos: Vec<bindings::exports::aula::engine::engine::BundleVideo>,
+        graph: bindings::exports::aula::engine::engine::ModuleGraph,
+        videos: Vec<bindings::exports::aula::engine::engine::LoadedVideo>,
         info: bindings::exports::aula::engine::engine::RepositoryInfo,
-        files: Vec<String>,
+        files: Option<Vec<String>>,
     ) -> bindings::exports::aula::engine::engine::RepositoryFacts {
         parts::repository_facts(&graph, &videos, &info, files)
     }

@@ -1,6 +1,6 @@
-// Load a fixture repository through its bundle, as `aula check` does: the files on the disk,
-// the synthetic entry of `aula.json`, source maps that name the original modules and the host that
-// reads the files of the tree. Tests read the project and use the host for the files it names.
+// Load a fixture repository in Node, for the tests that need its videos. Vitest imports the modules, and removes their
+// types. The loader of the aula program is native code, which Node does not have: crates/aula-runtime/tests/load.rs has
+// the tests of its rules.
 
 import * as fs from "node:fs/promises";
 import path from "node:path";
@@ -13,18 +13,14 @@ import {
   type HighlightCapability,
   getCatalogMemoized,
   type Host,
-  type MediaSource,
   Problems,
   type RunStorageCapability,
   type TexCapability,
 } from "aula-engine";
 import type { DeclaredRepository } from "aula-engine/site";
-import { bundleFrames, getSourceMapsMemoized } from "aula-video";
-import { SOURCE_PREFIX } from "../src/bundle.ts";
-import { writtenBundle } from "../src/program.ts";
-import { declaredEntry, loadBuiltVideos, bundledRepositoryHost } from "../src/loaded-repository.ts";
+import { host as diskHost } from "../src/program.ts";
+import { loadBuiltVideos } from "../src/loaded-repository.ts";
 import type { FsCapability } from "../src/fs.ts";
-import { nodeBundle } from "./node-bundle.ts";
 
 const ROOT = path.resolve(fileURLToPath(new URL("../../..", import.meta.url)));
 
@@ -45,8 +41,7 @@ export async function loadFixture(
   return { project, host };
 }
 
-/** The projects of the repository `folder`, or the one with the id `videoId`, loaded through
- * its bundle, and the host of its files. */
+/** The projects of the repository `folder`, or the one with the id `videoId`, with the host of its files. */
 export async function loadFixtures(
   capabilities: LoadCapabilities,
   folder: string,
@@ -74,31 +69,17 @@ export async function loadFixtures(
     themePath: rel(json.theme),
     entryName: rel(json.entry),
   };
-  const parts = await nodeBundle(ROOT, declaredEntry(declared));
-  await using scratch = await fs.mkdtempDisposable(path.join(path.dirname(repository), "aula-bundled-"));
-  const maps = getSourceMapsMemoized(capabilities);
-  const load = await writtenBundle(
-    capabilities,
-    path.join(scratch.path, "bundle"),
-    parts.files,
-    // Vitest finds the provided packages (vitest.config.ts).
-    (code) => code,
-    (url) => import(url),
-    (file, map) => {
-      maps.add(pathToFileURL(file).href, map, SOURCE_PREFIX);
-      maps.add(file, map, SOURCE_PREFIX);
-    },
-  );
-  const media = (file: string): MediaSource | null | undefined => {
-    const full = path.resolve(ROOT, file);
-    const stat = capabilities.fs.statSync(full, { throwIfNoEntry: false });
-    return stat?.isFile() === true
-      ? { size: stat.size, read: () => new Uint8Array(capabilities.fs.readFileSync(full)) }
-      : undefined;
+  const load = async (): Promise<unknown> => {
+    const [entry, theme] = await Promise.all(
+      [json.entry, json.theme].map(
+        (at): Promise<{ readonly default: unknown }> => import(pathToFileURL(path.join(repository, at)).href),
+      ),
+    );
+    return { default: entry?.default, __aulaTheme: theme?.default };
   };
-  const host = bundledRepositoryHost(await bundleFrames(capabilities, maps.original), media);
+  const host = diskHost(capabilities, ROOT, []);
   await using _run = await videoRun(capabilities);
-  const loaded = await loadBuiltVideos(capabilities, parts, declared, host, load, true);
+  const loaded = await loadBuiltVideos(capabilities, declared, host, load, true);
   if (loaded._tag === "Left") throw new Problems(loaded.left);
   const videos = loaded.right.videos.filter((each) => videoId == null || each.id === videoId);
   return { projects: await Promise.all(videos.map((video) => resolveChapters(video))), host };

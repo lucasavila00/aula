@@ -23,10 +23,10 @@ const theme: m.ThemePart = {
   },
 };
 
-/** Plays `move` at 60 frames a second in a scene outside a chapter (the card), where Manim's
- * run times hold. `look` runs once at each frame, after the animations; the result is its value
- * at each frame, and the error diagnostics of the render. */
-async function frames(move: (s: m.Scene) => void, look: () => string) {
+/** Plays `move` in a scene outside a chapter (the card), where Manim's run times hold. `look` runs once at each step
+ * of the engine (240 a second), after the animations; the result is its value at each step, and the error diagnostics
+ * of the render. */
+async function played(move: (s: m.Scene) => void, look: () => string) {
   const seen: string[] = [];
   // The look after the move, in the run: the engine frees the objects of a run when it ends.
   let after = "";
@@ -54,6 +54,9 @@ async function frames(move: (s: m.Scene) => void, look: () => string) {
   const errors = drawn.diagnostics.filter((d) => d.severity === "error").map((d) => d.message);
   return { seen, after, errors };
 }
+
+/** The values of `seen` at each `count`-th step. */
+const each = (count: number, seen: readonly string[]) => seen.filter((_, i) => i % count === count - 1).join(" ");
 
 const at = (f: m.RateFunc) => [0, 0.25, 0.5, 0.75, 1].map((t) => f(t).toFixed(3)).join(" ");
 
@@ -147,7 +150,7 @@ test("the built-in rate functions are functions, with Manim's values", async () 
 test("rateFunc takes any function: a built-in one, or (t) => number", async () => {
   await using _run = await videoRun(await pageEngine());
   const dot = m.Dot([0, 0]);
-  const { seen, errors } = await frames(
+  const { seen, errors } = await played(
     (s) => {
       s.play(dot.animate({ rateFunc: (t) => t * t }).shift([4, 0]));
       s.play(dot.animate({ rateFunc: m.easeInOutSine }).shift([-4, 0]));
@@ -156,14 +159,13 @@ test("rateFunc takes any function: a built-in one, or (t) => number", async () =
     () => dot.getX().toFixed(2),
   );
   expect(errors).toEqual([]);
-  expect(seen.join(" ")).toMatchInlineSnapshot(
-    `"0.00 0.00 0.01 0.02 0.03 0.04 0.05 0.07 0.09 0.11 0.13 0.16 0.19 0.22 0.25 0.28 0.32 0.36 0.40 0.44 0.49 0.54 0.59 0.64 0.69 0.75 0.81 0.87 0.93 1.00 1.07 1.14 1.21 1.28 1.36 1.44 1.52 1.60 1.69 1.78 1.87 1.96 2.05 2.15 2.25 2.35 2.45 2.56 2.67 2.78 2.89 3.00 3.12 3.24 3.36 3.48 3.61 3.74 3.87 4.00 4.00 3.99 3.98 3.96 3.93 3.90 3.87 3.83 3.78 3.73 3.68 3.62 3.55 3.49 3.41 3.34 3.26 3.18 3.09 3.00 2.91 2.81 2.72 2.62 2.52 2.42 2.31 2.21 2.10 2.00 1.90 1.79 1.69 1.58 1.48 1.38 1.28 1.19 1.09 1.00 0.91 0.82 0.74 0.66 0.59 0.51 0.45 0.38 0.32 0.27 0.22 0.17 0.13 0.10 0.07 0.04 0.02 0.01 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00"`,
-  );
+  // Each quarter of a second of the three plays of one second.
+  expect(each(60, seen)).toMatchInlineSnapshot(`"0.25 1.00 2.25 4.00 3.41 2.00 0.59 0.00 0.00 0.00 0.00 0.00"`);
 });
 
 test("a rate function that throws or returns no number fails the render with its own error", async () => {
   await using _run = await videoRun(await pageEngine());
-  const throws = await frames(
+  const throws = await played(
     (s) => {
       s.play(
         m.FadeIn(m.Dot(), {
@@ -180,7 +182,7 @@ test("a rate function that throws or returns no number fails the render with its
       "no rate",
     ]
   `);
-  const nan = await frames(
+  const nan = await played(
     (s) => {
       s.play(m.FadeIn(m.Dot(), { rateFunc: () => Number.NaN }));
     },
@@ -210,7 +212,7 @@ test("Unwrite: Write backwards, the last part first; reverse: false starts at th
       }
       return made;
     };
-    const { seen, after, errors } = await frames(
+    const { seen, after, errors } = await played(
       (s) => {
         s.add(text().text);
         s.play(m.Unwrite(text().text, { reverse }));
@@ -218,15 +220,15 @@ test("Unwrite: Write backwards, the last part first; reverse: false starts at th
       },
       () => drawn(text().text, text().full),
     );
-    // The last frame is after the end. With reverse, as in Manim, the text is off the stage, and
+    // Each tenth of a second (the last one is after the end), then after the play. With reverse, as in Manim, the text is off the stage, and
     // its parts have their points again, for the next time it shows. Without reverse, it stays
     // on the stage with no points.
-    return `reverse ${String(reverse)}: ${seen.slice(0, -1).join(" ")}, then ${after}, on stage ${String(onStage)}; errors ${String(errors.length)}`;
+    return `reverse ${String(reverse)}: ${each(24, seen)}, then ${after}, on stage ${String(onStage)}; errors ${String(errors.length)}`;
   });
   expect(await Promise.all(runs)).toMatchInlineSnapshot(`
     [
-      "reverse true: 99999 99999 99999 99999 99999 99999 99999 99999 99999 99999 99999 99999 99999 99999 99999 99999 99999 99999 99998 99997 99997 99996 99996 99995 99985 99984 99973 99973 99963 99952 99951 99851 99840 99740 99730 99620 99620 99510 98410 97400 97300 96300 96200 95200 85100 84000 74000 73000 62000 62000 52000 41000 40000 30000 30000 20000 20000 10000 10000, then 99999, on stage false; errors 0",
-      "reverse false: 99999 99999 99999 99999 99999 99999 99999 99999 99999 99999 99999 99999 99999 99999 99999 99999 99999 89999 89999 79999 79999 69999 69999 59999 58999 48999 37999 37999 36999 25999 15999 15899 04899 04799 03799 02699 02699 01599 01489 00479 00379 00369 00269 00259 00158 00048 00047 00037 00026 00026 00025 00015 00004 00003 00003 00003 00002 00001 00001, then 00000, on stage true; errors 0",
+      "reverse true: 99999 99999 99999 99995 99952 99620 96300 73000 30000 99999, then 99999, on stage false; errors 0",
+      "reverse false: 99999 99999 89999 59999 25999 02699 00369 00037 00003 00000, then 00000, on stage true; errors 0",
     ]
   `);
 });

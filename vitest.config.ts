@@ -71,7 +71,7 @@ function rawText(): Plugin {
 }
 
 /** An import of a file that a scene loads (`import logo from "./logo.svg"`) is its `Asset`, as in the
- * bundles of the videos (`assetModule`). */
+ * program (`assetModule`). */
 function aulaFiles(): Plugin {
   return {
     name: "aula-files",
@@ -119,8 +119,7 @@ export function testsIn(folder?: string): ViteUserConfig {
     // The workspace root, also when Vitest runs in a package folder.
     root: import.meta.dirname,
     plugins: [rawText(), aulaFiles()],
-    // The packages that the bundle of a repository imports by name (`PROVIDED` of aula-project): the bundle is in a
-    // folder with no `node_modules`, and it has the engine of the test.
+    // The packages that aula provides to the videos: a fixture has the engine of the test.
     resolve: {
       alias: [
         { find: /^@beff\/aula$/, replacement: join(import.meta.dirname, "packages/aula/src/index.ts") },

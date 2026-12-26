@@ -5,7 +5,7 @@ use std::io::{self, ErrorKind};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use aula_site::bundle::BundleInput;
+use aula_site::modules::ModulesInput;
 use aula_site::render::{Clip, Pictures, Ran};
 use nix::errno::Errno;
 use serde::Serialize;
@@ -14,11 +14,12 @@ use serde::de::DeserializeOwned;
 use crate::ffmpeg::cannot_run;
 use crate::files::{Files, Kind};
 use crate::jobs::{self, Done};
+use crate::load::{Loader, TREE};
 use crate::modules::import_module;
 use crate::run::{State, string};
 use crate::types::questions;
 use crate::web::{IN_HEAP, bytes, method, number, throw_type};
-use crate::{Env, bundle, draw, highlight, hosted, isolates, outside, site, update, voice, wasm};
+use crate::{Env, draw, highlight, hosted, isolates, outside, site, update, voice, wasm};
 
 pub type Scope<'a, 's, 'i> = &'a mut v8::PinScope<'s, 'i>;
 pub type Args<'s> = v8::FunctionCallbackArguments<'s>;
@@ -69,7 +70,11 @@ pub fn object<'s>(scope: &mut v8::PinScope<'s, '_>) -> v8::Local<'s, v8::Object>
     method(scope, draw, "firstFrame", first_frame);
     method(scope, draw, "clip", clip);
     set(scope, host, "draw", draw.into());
-    method(scope, host, "bundle", bundle_repository);
+    let modules = v8::Object::new(scope);
+    method(scope, modules, "open", open_modules);
+    method(scope, modules, "original", original);
+    method(scope, modules, "graph", graph);
+    set(scope, host, "modules", modules.into());
     method(scope, host, "ffmpeg", ffmpeg);
     method(scope, host, "highlight", highlight_code);
     let site = site::object(scope);
@@ -95,7 +100,6 @@ pub fn object<'s>(scope: &mut v8::PinScope<'s, '_>) -> v8::Local<'s, v8::Object>
         method(scope, voice, "predict", voice::predict);
         let types = v8::Object::new(scope);
         method(scope, types, "start", questions::start);
-        method(scope, types, "bundled", questions::bundled);
         set(scope, host, "types", types.into());
         let isolates = v8::Object::new(scope);
         method(scope, isolates, "add", isolates::add);
@@ -468,15 +472,37 @@ fn first_frame(scope: Scope<'_, '_, '_>, args: Args<'_>, given: Return<'_>) {
     jobs::start(scope, given, move |_| draw::first_frame(&*files, &scene).map(Done::Bytes));
 }
 
-/// `bundle(repository)`: a promise of the bundle, or of the errors of the repository.
-fn bundle_repository(scope: Scope<'_, '_, '_>, args: Args<'_>, given: Return<'_>) {
-    let Some(input) = json::<BundleInput>(scope, &args, "bundle") else { return };
-    let State { host, files, .. } = State::of(scope);
-    let (cores, files) = (host.env().cores, Arc::clone(files));
-    jobs::start(scope, given, move |_| {
-        let bundle = Either::from(bundle::bundle(files, &input, cores)?);
-        serde_json::to_string(&bundle).map(Done::Json).map_err(|error| error.to_string().into())
+/// `modules.open(repository)`: the modules with a URL of `TREE` are those of this repository, in all the isolates of the
+/// run. It reads no file.
+fn open_modules(scope: Scope<'_, '_, '_>, args: Args<'_>, _: Return<'_>) {
+    let Some(input) = json::<ModulesInput>(scope, &args, "modules.open") else { return };
+    let State { files, repository, .. } = State::of(scope);
+    let known = repository.get().is_none_or(|loader| *loader.input() == input);
+    if !known {
+        return throw_type(scope, "modules.open: a run loads the modules of one repository");
+    }
+    repository.get_or_init(|| Arc::new(Loader::new(Arc::clone(files), input)));
+}
+
+/// `modules.original(url, line, column)`: the file, the line and the column of a place in the code of a module of the
+/// repository, or null for another module.
+fn original(scope: Scope<'_, '_, '_>, args: Args<'_>, given: Return<'_>) {
+    let place = site::arguments::<(String, u32, u32)>(scope, &args, 3, "modules.original");
+    let Some((url, line, col)) = place else { return };
+    let loader = State::of(scope).repository.get();
+    let place = loader.zip(url.strip_prefix(TREE)).map(|(loader, path)| {
+        let (line, col) = loader.original(path, (line, col)).unwrap_or((line, col));
+        (path, line, col)
     });
+    site::answer(scope, given, &place);
+}
+
+/// `modules.graph()`: the modules of the repository that the run loaded.
+fn graph(scope: Scope<'_, '_, '_>, _: Args<'_>, given: Return<'_>) {
+    let Some(loader) = State::of(scope).repository.get().cloned() else {
+        return throw_type(scope, "modules.graph: no repository is open");
+    };
+    site::answer(scope, given, &loader.graph());
 }
 
 /// `highlight(code)`: the lines with their colours, or the error of a language with no grammar.

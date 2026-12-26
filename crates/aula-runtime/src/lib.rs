@@ -47,7 +47,7 @@
 //! | `hosted({ sha256, cloud })` | Gets a hosted file of aula into the asset cache, and gives a promise of its path |
 //! | `draw` | Draws the frames of a scene to PNG files and videos, in native code |
 //! | `site` | The functions of `aula-site` that only a command uses: `aula.json`, the plan of a repository and the files of a site |
-//! | `bundle(repository)` | Bundles a repository, in native code |
+//! | `modules` | Loads the modules of a repository: finds and reads each file, and removes its types |
 //! | `highlight(code)` | Gives the lines of source code with their colours, for `m.Code`. The process compiles each grammar one time. |
 //! | `ffmpeg(args)` | Runs ffmpeg, and gives a promise of its exit code and its output |
 //! | `fetch(url, { method, headers, body })` | Sends a request to a URL that the caller permits |
@@ -71,9 +71,8 @@
 //!
 //! | The code calls | What the check does |
 //! | --- | --- |
-//! | `types.start(repository)`, before the bundle | `tsc`, the native TypeScript of `Host::tsc`, reads the project. When no `tsc` is open for the project, it starts one. It gives a promise of the type errors. |
-//! | `types.bundled(bundle)` | It looks for the errors of the entry, and of the files that the entry imports with a statement. It gives a promise that ends when there is none. |
-//! | `importModule`, or an `import()`, of the file of a lazy part of the bundle | It looks for the errors of the module of the part, and of the files that it imports with a statement. With none, the code of the part runs. Parts that load together are one question. |
+//! | `types.start(repository)`, after `modules.open` | `tsc`, the native TypeScript of `Host::tsc`, reads the project. When no `tsc` is open for the project, it starts one. It gives a promise of the type errors. |
+//! | `importModule`, or an `import()`, of a module of the repository | It looks for the errors of the module, and of the files that it imports with a statement. With none, their code runs. Modules that load together are one question. |
 //!
 //! With errors, the promise of `types.start` has them, and what waits for the check does not go on: the code of the
 //! caller gives the promise a race with its work. A check that fails rejects the promise. A limit of the run ends the
@@ -95,6 +94,27 @@
 //! `source` gives the text of the module and of each module that it imports, `import()` too. A module
 //! that is already loaded, or that the caller gave, keeps its text: the made code and the code of the
 //! caller then share it.
+//!
+//! ### `modules`
+//!
+//! ```js
+//! host.modules.open({ root: "/videos", folder: "", entry: "entry.ts", text: "export { one } from './index.ts';", … });
+//! const { one } = await host.importModule("tree:///entry.ts", source);
+//! ```
+//!
+//! `tree:///<path>` is a module of the repository, by its path from `root`. When an import asks for it, the native code
+//! finds its file, reads it from the files of `fs`, removes the types with [oxc](https://oxc.rs), and gives V8 the
+//! JavaScript. A file that no import asks for is never read. All the isolates of a run share the text of each module.
+//!
+//! | Part | What it does |
+//! | --- | --- |
+//! | `open(repository)` | Names the repository of the run. It reads no file. |
+//! | `original(url, line, column)` | Gives the file, the line and the column of a place in the code of a module, or null for another URL |
+//! | `graph()` | Gives the modules that the run loaded, and their `import` statements |
+//!
+//! An import finds a file as [ADR 16](../../docs/adr/16-lazy-entries.md) says, and it cannot leave the folder of `aula.json`
+//! ([ADR 58](../../docs/adr/58-every-file-is-in-the-folder-of-aula-json.md)). An error of an import, or of the text of
+//! a file, is an `Error` with its `diagnostic`, which has the place in the file.
 //!
 //! ### `isolates`
 //!
@@ -171,13 +191,6 @@
 //! All the runs with the same `Kept` share the weights. A voice has 42 MB of weights and a G2P has 11 MB. Each sentence that runs at
 //! the same time as others has a work space, which stays for the next one: about 56 MB for a sentence of 15 s, and 38 MB for
 //! the G2P. When the run ends, the sentences that run end first, and those that wait do not start.
-//!
-//! ### `bundle`
-//!
-//! [Rolldown](https://rolldown.rs) makes the bundle of a repository, on threads: the function gives a promise. It gets
-//! each module from the files of `fs`, and an import cannot leave the folder of `aula.json`
-//! ([ADR 58](../../docs/adr/58-every-file-is-in-the-folder-of-aula-json.md)). Rolldown itself has an empty file system,
-//! and it looks for no configuration file.
 //!
 //! ### `ffmpeg`
 //!
@@ -257,7 +270,6 @@
 //! prebuilt library of V8 (40 MB) on the first build.
 
 mod alone;
-mod bundle;
 mod draw;
 mod ffmpeg;
 mod files;
@@ -270,6 +282,7 @@ mod isolates;
 mod jobs;
 mod kept;
 mod limits;
+mod load;
 mod modules;
 mod network;
 mod outside;

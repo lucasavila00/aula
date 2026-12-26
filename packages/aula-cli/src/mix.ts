@@ -41,7 +41,7 @@ import {
   type VideoTimes,
 } from "aula-engine/contract";
 import { chapterMixer, type LoadedBed, loadMusicBed, musicStems, pickBed } from "aula-music";
-import { type BundleCapability, type LocalVideo, paragraphsOf, slideTextFrame } from "aula-project";
+import { type LocalVideo, paragraphsOf, slideTextFrame } from "aula-project";
 import type { SiteCapability, FsCapability } from "aula-project/program";
 import {
   cueSentences,
@@ -325,7 +325,6 @@ const drawThumbnail: ThumbnailOf = async (project) => {
 export async function mix(
   capabilities: Capabilities<
     | AssetsCapability
-    | BundleCapability
     | FsCapability
     | LogCapability
     | NarratorCapability
@@ -334,13 +333,14 @@ export async function mix(
     | SiteCapability
     | TypeCheckCapability
   >,
+  cwd: string,
   folder: string,
   speech: string,
   out: string,
 ): Promise<void> {
   const { tts } = await getEngineMemoized(capabilities);
   capabilities.log.progress?.("loading the repository");
-  const resolved = await resolveRepositoryProjects(capabilities, "mix", folder);
+  const resolved = await resolveRepositoryProjects(capabilities, "mix", cwd, folder);
   if (resolved._tag === "Left") throw new Problems(resolved.left);
   const stored: SpeechOf = (voice, language) => async (sentence) => {
     const file = path.join(speech, tts.speechHash(voice, language, sentence));

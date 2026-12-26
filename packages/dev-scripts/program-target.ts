@@ -10,7 +10,7 @@ export const PROGRAM_TARGET = `${CPU[process.arch] ?? process.arch}-${process.pl
 /** The arguments of cargo for the target. */
 const TARGET_ARGS: readonly string[] = ["--target", PROGRAM_TARGET];
 
-/** The crates of the servers of aula-cloud. They use a database, S3 and git, and the other crates use V8 and Rolldown:
+/** The crates of the servers of aula-cloud. They use a database, S3 and git, and the other crates use V8 and oxc:
  * CI compiles and tests each part in a job of its own. */
 const CLOUD_CRATES = ["aula-cloud-*", "aula-git-server", "aula-inertia"];
 

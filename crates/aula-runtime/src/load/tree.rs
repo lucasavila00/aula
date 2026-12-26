@@ -1,12 +1,13 @@
-//! The files of the bundler: the tree of the repository, and what an import names in it.
+//! The files of the loader: the tree of the repository, and what an import names in it.
 
-use std::path::PathBuf;
+use std::io;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use std::{io, iter};
 
 use aula_diagnostic::Diagnostic;
-use aula_site::bundle::{
-    BundleInput, folder_of, in_folder, in_package, is_known_file, is_relative, join, missing_file,
+use aula_media::extension;
+use aula_site::modules::{
+    ModulesInput, folder_of, in_folder, in_package, is_known_file, is_relative, join, missing_file,
     outside_file, outside_import, unknown_file,
 };
 use serde::Deserialize;
@@ -17,11 +18,7 @@ use crate::{Files, Kind};
 /// The files of a repository and of its packages, and its modules that are no files.
 pub struct Tree {
     files: Arc<dyn Files>,
-    root: PathBuf,
-    folder: String,
-    /// The path and the text of the entry module and of the code on stdin.
-    written: Vec<(String, String)>,
-    provided: Vec<String>,
+    pub input: ModulesInput,
 }
 
 /// The part of a `package.json` that names the module of the package.
@@ -33,6 +30,7 @@ struct Manifest {
 }
 
 /// What an import names.
+#[derive(Clone)]
 pub enum Named {
     /// A file, by its path in the tree.
     File(String),
@@ -41,26 +39,18 @@ pub enum Named {
 }
 
 impl Tree {
-    pub fn new(files: Arc<dyn Files>, input: &BundleInput) -> Self {
-        Self {
-            files,
-            root: PathBuf::from(&input.root),
-            folder: input.folder.clone(),
-            written: iter::once((input.entry.clone(), input.text.clone()))
-                .chain(input.stdin.clone())
-                .collect(),
-            provided: input.provided.clone(),
-        }
+    pub fn new(files: Arc<dyn Files>, input: ModulesInput) -> Self {
+        Self { files, input }
     }
 
     /// The path on the disk of `path`. A package that is not in the `node_modules` of the root is in that of the
     /// first folder above it that has the package.
     fn on_disk(&self, path: &str) -> PathBuf {
-        let at = self.root.join(path);
+        let root = Path::new(&self.input.root);
+        let at = root.join(path);
         let Some(inside) = path.strip_prefix("node_modules/") else { return at };
         let name = package_of(inside).0;
-        self.root
-            .ancestors()
+        root.ancestors()
             .map(|folder| folder.join("node_modules"))
             .find(|packages| self.files.stat(&packages.join(name), true).is_ok())
             .map_or(at, |packages| packages.join(inside))
@@ -68,7 +58,11 @@ impl Tree {
 
     /// The text of the module `path` that is no file.
     fn written(&self, path: &str) -> Option<&String> {
-        self.written.iter().find(|(name, _)| name == path).map(|(_, text)| text)
+        let ModulesInput { entry, text, stdin, .. } = &self.input;
+        if path == entry {
+            return Some(text);
+        }
+        stdin.as_ref().filter(|(name, _)| name == path).map(|(_, text)| text)
     }
 
     fn is_file(&self, path: &str) -> bool {
@@ -87,10 +81,10 @@ impl Tree {
 
     /// What `specifier` names in the module `importer`, or the error of the import.
     pub fn resolve(&self, importer: &str, specifier: &str) -> Result<Named, Diagnostic> {
-        if self.provided.iter().any(|name| name == specifier) {
+        if self.input.provided.iter().any(|name| name == specifier) {
             return Ok(Named::Provided);
         }
-        if let Some(problem) = outside_import(&self.folder, importer, specifier) {
+        if let Some(problem) = outside_import(&self.input.folder, importer, specifier) {
             return Err(problem);
         }
         let path = if is_relative(specifier) {
@@ -102,9 +96,12 @@ impl Tree {
         } else {
             self.package(importer, specifier).map_err(Diagnostic::error)?
         };
-        let own = in_folder(&self.folder, &path) || self.written(&path).is_some();
+        let own = in_folder(&self.input.folder, &path) || self.written(&path).is_some();
         if !own && !in_package(&path) {
             return Err(outside_file(specifier));
+        }
+        if matches!(extension(&path).as_str(), "cjs" | "cts") {
+            return Err(common_js(&path));
         }
         if is_known_file(&path) { Ok(Named::File(path)) } else { Err(unknown_file(specifier)) }
     }
@@ -153,6 +150,19 @@ impl Tree {
         let named = named.ok_or_else(|| format!("{file} gives no target for \"{subpath}\""))?;
         Ok(Some(join(folder, named)))
     }
+}
+
+/// The error of the import of the CommonJS module `path`. It has no place: that is the place of the import.
+pub fn common_js(path: &str) -> Diagnostic {
+    let inside = path.rsplit_once("node_modules/").map(|(_, inside)| package_of(inside).0);
+    let (what, fix) = match inside {
+        Some(name) => (format!("the package \"{name}\""), "use a package that has ES modules"),
+        None => (
+            path.to_owned(),
+            "write `import` and `export` in it, not `require` and `module.exports`",
+        ),
+    };
+    Diagnostic::error(format!("{what} is CommonJS: aula loads only ES modules")).hint(fix)
 }
 
 /// The name of the package of `specifier`, and the path in it: `@a/b/c` is `@a/b` and `c`.

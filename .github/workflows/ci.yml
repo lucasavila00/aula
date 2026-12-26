@@ -114,7 +114,7 @@ jobs:
     if: ${{ !cancelled() && !failure() && needs.changes.outputs.rust == 'true' }}
     uses: ./.github/workflows/program-macos.yml
 
-  # The two servers of aula-cloud, for the job `cloud`. A job of its own: the servers have no crate of V8 or Rolldown.
+  # The two servers of aula-cloud, for the job `cloud`. A job of its own: the servers have no crate of V8 or oxc.
   cloud-servers:
     needs: [changes, engine]
     if: ${{ !cancelled() && !failure() && contains(format(' {0} ', needs.changes.outputs.web), ' cloud ') }}

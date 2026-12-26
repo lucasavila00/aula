@@ -20,7 +20,6 @@ pub fn object<'s>(scope: &mut v8::PinScope<'s, '_>) -> v8::Local<'s, v8::Object>
     method(scope, site, "repository", declared_repository);
     method(scope, site, "notLive", not_live);
     method(scope, site, "linkIds", link_ids);
-    method(scope, site, "linkBundle", link_bundle);
     method(scope, site, "siteFiles", site_files);
     method(scope, site, "siteOut", site_out);
     method(scope, site, "earlierFiles", earlier_files);
@@ -29,7 +28,7 @@ pub fn object<'s>(scope: &mut v8::PinScope<'s, '_>) -> v8::Local<'s, v8::Object>
 }
 
 /// The first `count` arguments of the function `name`, as a tuple. `None`: V8 has the exception.
-fn arguments<T: DeserializeOwned>(
+pub fn arguments<T: DeserializeOwned>(
     scope: Scope<'_, '_, '_>,
     args: &Args<'_>,
     count: i32,
@@ -91,13 +90,6 @@ fn link_ids(scope: Scope<'_, '_, '_>, args: Args<'_>, given: Return<'_>) {
         Ok(problems) => answer(scope, given, &problems),
         Err(error) => throw_type(scope, &format!("site.linkIds: {error}")),
     }
-}
-
-/// `linkBundle(code, provided)`: the linked code.
-fn link_bundle(scope: Scope<'_, '_, '_>, args: Args<'_>, mut given: Return<'_>) {
-    let input = arguments::<(String, Vec<(String, String)>)>(scope, &args, 2, "site.linkBundle");
-    let Some((code, provided)) = input else { return };
-    given.set(string(scope, &aula_site::link_bundle(&code, &provided)).into());
 }
 
 /// The array `[path, bytes][]`.

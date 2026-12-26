@@ -105,7 +105,7 @@ Three rules of the method read the repository, and not one video:
 - `repository-layout` checks the place of each module. Refer to [Repository layout](cli.md#repository-layout).
 - `repository-import` checks what each module imports.
 
-`aula check` runs them one time for the repository. It does not run them when you give chapter numbers. When the videos have different themes, the rule comes from the first video whose theme has it.
+`aula check` runs them one time for the repository. With `--video <id>`, they check only the files that the entry, the theme and that video load. It does not run them when you give chapter numbers. When the videos have different themes, the rule comes from the first video whose theme has it.
 
 A kit sets the rules in its theme. Each repository that uses this theme gets them:
 
@@ -174,8 +174,8 @@ export const noJpeg: Rule<NoOptions> = {
 | --- | --- |
 | `singleVideo` | True when the entry is one video, and not a playlist or a library. |
 | `entry`, `theme` | The path of the entry module and of the theme module. |
-| `files` | Each file, a `RepositoryFile`: `{ path, place }`. |
-| `modules` | Each module that the entry, the theme or a video loads, a `RepositoryModule`: `{ path, place }`. A picture or a font that a module imports is here too. `place` is the first `import` statement of the module. |
+| `files` | Each file, a `RepositoryFile`: `{ path, place }`. With `--video <id>`, only the files of `modules`. |
+| `modules` | Each module that the entry, the theme or a video loads, a `RepositoryModule`: `{ path, place }`. A picture or a font that a module imports is here too. `place` is the first `import` statement of the module. With `--video <id>`, a module that only another video loads is not here. |
 | `videos` | Each video, a `RepositoryVideo`: `{ id, module, chapters }`. `module` and each chapter are `{ path, place }`, with the place of the `AulaVideo` or `AulaChapter` call. With `--video <id>`, each other video has no chapters here. |
 | `imports` | Each `import` statement between two modules of the repository, a `RepositoryImport`: `{ from, to, place }`. An `import()` is not here. |
 

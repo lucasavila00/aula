@@ -1,6 +1,6 @@
 // The DIY capabilities of the aula tools: every effect (files, drawing, the network) is a
 // service that `bare/run.ts` provides once and tests replace with plain fakes. Values built from them
-// (the bundles, the source maps) are functions of the bag, kept in its `runStorage`. The time and the log are
+// (the type check of a run) are functions of the bag, kept in its `runStorage`. The time and the log are
 // root capabilities of aula-engine (`aula-engine/capability`).
 
 import type { Capability } from "@beff/diy";
@@ -11,39 +11,43 @@ import type {
   Diagnostic,
   Either,
   MeasuredCue,
+  ModuleGraph,
   NarrationLanguage,
   Script,
   Sentence,
   VideoText,
 } from "aula-engine";
-import type { Clip, Pictures, Ran, TypesBundle, TypesInput } from "aula-engine/site";
-import type { ImportMap } from "aula-project";
-import type { LoadModule } from "aula-project/program";
+import type { Clip, ModulesInput, Pictures, Ran, TypesInput } from "aula-engine/site";
 import type { VoiceDownload } from "aula-voice";
 
 import type { ChapterAnswer, ChapterCall, ChapterStart } from "./chapter-isolates.ts";
 
 /** The check of the types of a run (ADR 51), on another thread. */
 interface TypeCheck {
-  /** Starts it, before the bundle: a promise of the type errors, which has no value while the types are correct. */
+  /** Starts it for the open repository: a promise of the type errors, which has no value while the types are correct. From
+   * then on, the load of the entry, and the `import()` of each lazy part, checks its types and those of the files that it
+   * imports, and then runs its code. After a type error, neither of the two goes on: the command ends with these errors. */
   readonly start: (
     input: Pick<TypesInput, "root" | "folder" | "entry" | "text" | "stdin">,
   ) => Promise<readonly Diagnostic[]>;
-  /** Checks the entry and each file that it imports, when the bundle is made: a promise that has its value when their types
-   * are correct. From then on, the `import()` of each lazy part checks the part, and then runs its code. After a type
-   * error, neither of the two goes on: the command ends with the errors of `start`. */
-  readonly bundled: (bundle: TypesBundle) => Promise<void>;
 }
 export type TypeCheckCapability = Capability<"typeCheck", TypeCheck>;
 
-/** How a run loads the modules of the bundle of a repository, which has one file for each part. */
+/** The modules of the repository of a run. An import reads its file: a module that nothing imports is never read. */
 interface RepositoryModules {
-  /** The folder where the files of each bundle get a folder of their own. */
-  readonly folder: string;
-  /** The URL of the module of each package that aula provides to the videos. */
-  readonly provided: ImportMap;
-  /** Imports a file of a bundle by its URL, with the files that it imports. */
-  readonly load: LoadModule;
+  /** Gives the run its repository, for all its isolates. */
+  readonly open: (input: Omit<ModulesInput, "provided">) => void;
+  /** Imports the module `path` of the open repository. */
+  readonly load: (path: string) => Promise<unknown>;
+  /** The file, the line and the column of a place in the code of a module, from its URL. Null for a module that is not one
+   * of the repository. */
+  readonly original: (
+    url: string,
+    line: number,
+    column: number,
+  ) => readonly [file: string, line: number, column: number] | null | undefined;
+  /** The modules that the run loaded. */
+  readonly graph: () => ModuleGraph;
 }
 export type RepositoryModulesCapability = Capability<"repositoryModules", RepositoryModules>;
 
