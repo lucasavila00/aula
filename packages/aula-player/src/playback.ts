@@ -22,10 +22,15 @@
 //   shorter than `BUFFER`. It has the reason of its wait (`WaitReason`). The page shows the loading
 //   indicator with that reason when the wait is longer than `DELAY`.
 // - `held`: the viewer wants playback, and the browser holds the audio clock (a page in the
-//   background, or no click yet). A click or the browser starts the clock again.
+//   background, or no click yet). A click or the browser starts the clock again. The page shows the
+//   large play button: the video stands still, so it must not look as if it plays.
 // - `playing`: the sound plays from video second `at`; the position is the position of the
 //   sound (`Facts.played`).
 // - `ended`: playback came to the end of the video.
+//
+// Before the first sound of the video, a paused player shows the large play button too, over the thumbnail of
+// the video (#3326). The thumbnail stays until the sound starts, so no empty picture shows between them, or until
+// the viewer seeks: then the picture of that place shows.
 //
 // Playback starts, and starts again after a seek or a hold, when `BUFFER` seconds after the
 // position are ready (or the rest of the video, when less is left). While it plays, it holds when
@@ -65,14 +70,20 @@ interface Asked {
  * - `sound`: the sound of chapter `chapter` loads, or the voice speaks it. */
 export type WaitReason = { kind: "video" } | { kind: "picture"; chapter: number } | { kind: "sound"; chapter: number };
 
-/** The state of the player. `at` is the position in video seconds. `sounded` is true after the
- * first sound of the chosen video. */
+/** What the viewer got of the chosen video until now:
+ *
+ * - `nothing`: no sound, and no seek. The page shows the thumbnail of the video.
+ * - `picture`: no sound, but the viewer went to a place in it. The page shows the picture there.
+ * - `sound`: its sound played. */
+type Seen = "nothing" | "picture" | "sound";
+
+/** The state of the player. `at` is the position in video seconds. */
 export type State =
   | { kind: "idle" }
-  | { kind: "paused"; at: number; asked: Asked; sounded: boolean }
+  | { kind: "paused"; at: number; asked: Asked; seen: Seen }
   /** `since`: the audio time when the wait started. `wait`: what it waits for now. */
-  | { kind: "waiting"; at: number; asked: Asked; sounded: boolean; since: number; wait: WaitReason }
-  | { kind: "held"; at: number; asked: Asked; sounded: boolean }
+  | { kind: "waiting"; at: number; asked: Asked; seen: Seen; since: number; wait: WaitReason }
+  | { kind: "held"; at: number; asked: Asked; seen: Seen }
   /** The sound plays from video second `at`. */
   | { kind: "playing"; at: number; asked: Asked }
   | { kind: "ended"; at: number; asked: Asked };
@@ -107,6 +118,8 @@ export type Event =
   /** A click on the play button or on the picture. */
   | { type: "toggle"; facts: Facts }
   | { type: "seek"; to: number; facts: Facts }
+  /** The times of the video came: it goes to the start that its link asks for. */
+  | { type: "start"; to: number; facts: Facts }
   /** A click on a chapter: a seek to its start, and play. */
   | { type: "chapter"; to: number; facts: Facts }
   /** The browser stopped or started the audio clock (`facts.clock`). */
@@ -141,7 +154,7 @@ export const position = (state: State, played: number): number => {
 interface Stopped {
   at: number;
   asked: Asked;
-  sounded: boolean;
+  seen: Seen;
   /** The audio time when a wait before it started. */
   since?: number | null | undefined;
 }
@@ -156,23 +169,26 @@ const enough = (at: number, facts: Facts): boolean => {
  * video. It waits for a click while the browser holds the clock. It starts when `BUFFER` seconds are ready. Else it
  * waits. */
 const settle = (stop: Stopped, facts: Facts): State => {
-  const { at, asked, sounded } = stop;
+  const { at, asked, seen } = stop;
   if (facts.last && at >= facts.duration) return { kind: "ended", at, asked };
-  if (!facts.clock) return { kind: "held", at, asked, sounded };
+  if (!facts.clock) return { kind: "held", at, asked, seen };
   if (enough(at, facts)) return { kind: "playing", at, asked };
-  return { kind: "waiting", at, asked, sounded, since: stop.since ?? facts.now, wait: facts.wait(at) };
+  return { kind: "waiting", at, asked, seen, since: stop.since ?? facts.now, wait: facts.wait(at) };
 };
 
 type Chosen = Exclude<State, { kind: "idle" }>;
 
-/** True after the first sound of the chosen video. */
-const sounded = (state: Chosen): boolean => state.kind === "playing" || state.kind === "ended" || state.sounded;
+/** What the viewer got of the chosen video until `state`. */
+const seenOf = (state: Chosen): Seen => (state.kind === "playing" || state.kind === "ended" ? "sound" : state.seen);
+
+/** True while the page shows the thumbnail in place of the picture at the position. */
+export const showsThumbnail = (state: State): boolean => state.kind !== "idle" && seenOf(state) === "nothing";
 
 /** The stop of a state that has a video, at `at`. A wait keeps its start. */
 const stopAt = (state: Chosen, at: number, asked: Asked): Stopped => ({
   at,
   asked,
-  sounded: sounded(state),
+  seen: seenOf(state),
   ...(state.kind === "waiting" ? { since: state.since } : {}),
 });
 
@@ -192,7 +208,7 @@ export function next(state: State, event: Event): State {
   const after = step(state, event);
   if (event.type === "shift" || event.facts.clock || after.kind === "held" || !wants(after)) return after;
   if (after.kind === "idle" || after.kind === "paused" || after.kind === "ended") return after;
-  return { kind: "held", at: position(after, event.facts.played), asked: after.asked, sounded: sounded(after) };
+  return { kind: "held", at: position(after, event.facts.played), asked: after.asked, seen: seenOf(after) };
 }
 
 /** The state after `event`, from the event alone. */
@@ -201,8 +217,8 @@ function step(state: State, event: Event): State {
     const facts = event.facts;
     const asked = { at: 0, chapter: 0 };
     return event.play
-      ? settle({ at: 0, asked, sounded: false }, facts)
-      : { kind: "paused", at: 0, asked, sounded: false };
+      ? settle({ at: 0, asked, seen: "nothing" }, facts)
+      : { kind: "paused", at: 0, asked, seen: "nothing" };
   }
   if (state.kind === "idle") return state;
   if (event.type === "shift") return { ...state, at: state.at + event.by };
@@ -212,29 +228,30 @@ function step(state: State, event: Event): State {
     case "play":
       // It plays already: the effect starts the clock, and the sound plays on it.
       if (wants(state)) return state;
-      if (state.kind === "ended") return settle({ at: 0, asked: { at: 0, chapter: 0 }, sounded: true }, facts);
+      if (state.kind === "ended") return settle({ at: 0, asked: { at: 0, chapter: 0 }, seen: "sound" }, facts);
       return settle(stopAt(state, state.at, state.asked), facts);
     case "pause":
       // A video that ended stays at its end.
       if (state.kind === "ended" || state.kind === "paused") return state;
-      return { kind: "paused", at: position(state, played), asked: state.asked, sounded: sounded(state) };
+      return { kind: "paused", at: position(state, played), asked: state.asked, seen: seenOf(state) };
     case "toggle":
       // While the browser holds the clock, a click starts it again: it does not pause.
       return next(state, { type: wants(state) && facts.clock ? "pause" : "play", facts });
     case "seek":
+    case "start":
     case "chapter": {
       const at = Math.min(Math.max(event.to, 0), facts.duration);
       const asked = { at, chapter: chapterAt(facts.chapters, at) };
       const stop = stopAt(state, at, asked);
+      if (event.type !== "start" && stop.seen === "nothing") stop.seen = "picture";
       // A seek starts again: it waits for the buffer after the new position.
       if (wants(state) || event.type === "chapter") return settle(stop, facts);
-      return { kind: "paused", at, asked, sounded: stop.sounded };
+      return { kind: "paused", at, asked, seen: stop.seen };
     }
     case "clock":
       if (!wants(state)) return state;
       // The clock stopped: playback freezes at the position, until the clock runs.
-      if (!facts.clock)
-        return { kind: "held", at: position(state, played), asked: state.asked, sounded: sounded(state) };
+      if (!facts.clock) return { kind: "held", at: position(state, played), asked: state.asked, seen: seenOf(state) };
       return state.kind === "playing" ? state : settle(stopAt(state, state.at, state.asked), facts);
     case "voice":
     case "speed":
@@ -265,8 +282,12 @@ function step(state: State, event: Event): State {
 
 /** What the page shows of the player at one animation frame. */
 export interface Look {
-  /** `starting`: the viewer wants playback, and the chosen video has played no sound yet. */
-  playback: "starting" | "playing" | "paused" | "ended";
+  /** `starting`: the viewer wants playback, and the chosen video has played no sound yet. `held`: the
+   * viewer wants playback, and the browser holds the sound. */
+  playback: "starting" | "playing" | "paused" | "held" | "ended";
+  /** What is in the middle of the picture. `start`: the large play button, before the first play and
+   * while the browser holds the sound. `controls`: the buttons of touch. Null: none. */
+  center: "start" | "controls" | null | undefined;
   /** True while the player waits for the video (the state `waiting`). */
   waiting: boolean;
   /** True when the page shows the loading indicator: a wait longer than `DELAY`. */
@@ -281,11 +302,15 @@ export interface Look {
 export function shown(state: State, now: number): Look {
   const running = state.kind === "playing";
   const none = { waiting: false, loading: false, wait: null, running };
-  if (state.kind === "idle" || state.kind === "paused") return { playback: "paused", ...none };
-  if (state.kind === "ended") return { playback: "ended", ...none };
-  if (state.kind === "playing") return { playback: "playing", ...none };
-  const playback = state.sounded ? "playing" : "starting";
-  if (state.kind === "held") return { playback, ...none };
+  if (state.kind === "idle") return { playback: "paused", center: null, ...none };
+  const sounded = seenOf(state) === "sound";
+  if (state.kind === "paused") return { playback: "paused", center: sounded ? "controls" : "start", ...none };
+  if (state.kind === "held") return { playback: "held", center: "start", ...none };
+  if (state.kind === "ended") return { playback: "ended", center: "controls", ...none };
+  if (state.kind === "playing") return { playback: "playing", center: "controls", ...none };
   const loading = now - state.since >= DELAY - 1e-9;
-  return { playback, waiting: true, loading, wait: state.wait, running };
+  const wait = { waiting: true, loading, wait: state.wait, running };
+  return sounded
+    ? { playback: "playing", center: "controls", ...wait }
+    : { playback: "starting", center: null, ...wait };
 }

@@ -140,6 +140,8 @@
   /* The ring of a part that loads, and the stripes of the part that the build makes. */
   --animate-ring: spin 0.9s linear infinite;
   --animate-making: making 0.8s linear infinite;
+  /* A part that shows after a short wait: a state that ends sooner does not flash it. Nothing moves. */
+  --animate-late: late 0.15s;
 
   /* The fonts of the page, the app and the code. */
   --font-ui: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
@@ -174,6 +176,13 @@
   @keyframes making {
     to {
       background-position: 11.32px 0;
+    }
+  }
+
+  @keyframes late {
+    from,
+    to {
+      visibility: hidden;
     }
   }
 

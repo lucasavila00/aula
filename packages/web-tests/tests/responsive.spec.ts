@@ -10,7 +10,7 @@ import { clickToHear } from "../click-browser.ts";
 // the picture, the place of the settings menu and of the voice dialog, and the safe areas. The rules
 // of the controls (when they show, the taps, the keys, the tabs, the orientation lock) have tests
 // with no browser (src/ui/ of aula-player). One test for each viewport, on one page load, with a step
-// for each check (#1035). The video does not play: a paused player always shows its controls.
+// for each check (#1035). The video is paused: a paused player always shows its controls.
 // - 390 × 844, the narrow layout, with touch; then turned to 844 × 390, the short layout;
 // - 768 × 1024, the medium layout (a tablet), with touch;
 // - 1280 × 800, the wide layout, with a mouse.
@@ -275,6 +275,19 @@ async function rowFits(page: Page): Promise<void> {
   );
 }
 
+/** Checks the middle of the picture before the first play: one large play button, with no jump buttons. Then plays the
+ * video with `press`, and pauses it. */
+async function firstPlay(page: Page, press: (target: Locator) => Promise<void>): Promise<void> {
+  const main = page.locator("main");
+  await reachable(page, page.locator(".center-play"), true);
+  for (const jump of [".back10", ".forward10"]) await expect(page.locator(jump)).toBeHidden();
+  await press(page.locator(".center-play"));
+  await expect(main).toHaveAttribute("data-playback", "playing", { timeout: 60_000 });
+  // The controls may have hidden during play: a click event on the play button of the bar.
+  await page.locator("main .controls button.play").dispatchEvent("click");
+  await expect(main).toHaveAttribute("data-playback", "paused");
+}
+
 /** Checks the control bar over the bottom of the picture, and each control in it, the aula link
  * too, and that the row of buttons fits. With touch the center buttons are in the middle of the
  * picture, and the play button of the bar hides. */
@@ -384,6 +397,7 @@ test.describe("on a phone, 390 × 844, with touch", () => {
     });
 
     await test.step("the controls are over the picture, 44 px or more; mute and the volume slider hide", async () => {
+      await firstPlay(page, tap);
       await controlsOverPicture(page, true);
       await expect(page.getByRole("button", { name: "Mute" })).toBeHidden();
       await expect(page.getByRole("slider", { name: "Volume" })).toBeHidden();
@@ -466,6 +480,7 @@ test.describe("on a tablet, 768 × 1024, with touch", () => {
     });
 
     await test.step("the controls are over the picture, 44 px or more", async () => {
+      await firstPlay(page, tap);
       await controlsOverPicture(page, true);
     });
 
@@ -523,7 +538,8 @@ test.describe("on a desktop, 1280 × 800, with a mouse", () => {
       });
     });
 
-    await test.step("the controls are over the picture; no center buttons", async () => {
+    await test.step("the controls are over the picture; no center buttons after the first play", async () => {
+      await firstPlay(page, (target) => target.click());
       await controlsOverPicture(page, false);
     });
 

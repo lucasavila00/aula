@@ -64,6 +64,7 @@ export const GROUPS: readonly Group[] = [
     packages: PLAYER,
     testMatch: [
       "landing.spec.ts",
+      "first-screen.spec.ts",
       "first-play.spec.ts",
       "spanish.spec.ts",
       "settings-menu.spec.ts",
