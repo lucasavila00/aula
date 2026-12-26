@@ -252,17 +252,29 @@ export class NumberLineMobject extends LineMobject {
   }
   /** The point of `number` on the line (Manim `number_to_point`). */
   numberToPoint(number: number): Point {
+    return this.pointsNow()(number);
+  }
+  /** `numberToPoint` for many numbers: it reads the ends of the line one time, now. After the line
+   * moved, call it again.
+   * @internal */
+  pointsNow(): (number: number) => Point {
     const [min, max] = this.#s.xRange;
-    return interpolate(this.getStart(), this.getEnd(), (this.#s.scaling.inverseFunction(number) - min) / (max - min));
+    const [start, end] = this.getStartAndEnd();
+    return (number) => interpolate(start, end, (this.#s.scaling.inverseFunction(number) - min) / (max - min));
   }
   n2p(number: number): Point {
     return this.numberToPoint(number);
   }
   /** The number at `point`, projected on the line (Manim `point_to_number`). */
   pointToNumber(point: Point): number {
+    return this.numbersNow()(point);
+  }
+  /** `pointToNumber` for many points, as `pointsNow`.
+   * @internal */
+  numbersNow(): (point: Point) => number {
     const [min, max] = this.#s.xRange;
-    const value = engine().numberLinePointToNumber(this.getStart(), this.getEnd(), point, min, max);
-    return this.#s.scaling.function(value);
+    const [start, end] = this.getStartAndEnd();
+    return (point) => this.#s.scaling.function(engine().numberLinePointToNumber(start, end, point, min, max));
   }
   p2n(point: Point): number {
     return this.pointToNumber(point);
@@ -558,6 +570,9 @@ export class PlotMobject extends Mobject {
   readonly underlyingFunction: (x: number) => number;
   /** The point of the curve at `t` (Manim `function`). */
   readonly function: (t: number) => Point;
+  /** `function` for many `t`, with the axes as they are now (`NumberLine.pointsNow`).
+   * @internal */
+  readonly pointsNow: () => (t: number) => Point;
   readonly tMin: number;
   readonly tMax: number;
 
@@ -565,17 +580,18 @@ export class PlotMobject extends Mobject {
   constructor(
     handle: RawMobject,
     f: (x: number) => number,
-    point: (t: number) => Point,
+    pointsNow: () => (t: number) => Point,
     range: readonly [number, number],
   ) {
     super(handle);
     this.underlyingFunction = f;
-    this.function = point;
+    this.pointsNow = pointsNow;
+    this.function = (t) => pointsNow()(t);
     this.tMin = range[0];
     this.tMax = range[1];
   }
   override copy(): PlotMobject {
-    return new PlotMobject(raw(this).copy(), this.underlyingFunction, this.function, [this.tMin, this.tMax]);
+    return new PlotMobject(raw(this).copy(), this.underlyingFunction, this.pointsNow, [this.tMin, this.tMax]);
   }
 }
 
@@ -612,7 +628,13 @@ export abstract class CoordinateSystem extends Mobject {
     this.xLength = opts.xLength;
     this.yLength = opts.yLength;
   }
-  abstract coordsToPoint(x: number, y: number): Point;
+  /** `coordsToPoint` for many coordinates, with the axes as they are now (`NumberLine.pointsNow`).
+   * @internal */
+  abstract pointsNow(): (x: number, y: number) => Point;
+  /** The point of the coordinates `(x, y)` (Manim `coords_to_point`). */
+  coordsToPoint(x: number, y: number): Point {
+    return this.pointsNow()(x, y);
+  }
   abstract pointToCoords(point: Point): [number, number];
   /** The axes as a VGroup. */
   abstract getAxes(): Mobject;
@@ -788,9 +810,12 @@ export abstract class CoordinateSystem extends Mobject {
       if (r[2] != null) t[2] = r[2];
     }
     if (r == null || r.length < 3) t[2] /= 10;
-    const point = (x: number): Point => this.c2p(x, fn(x));
-    const curve = styled(curveThrough(point, t), style);
-    const graph = new PlotMobject(raw(curve), fn, point, [t[0], t[1]]);
+    const pointsNow = (): ((x: number) => Point) => {
+      const point = this.pointsNow();
+      return (x) => point(x, fn(x));
+    };
+    const curve = styled(curveThrough(pointsNow(), t), style);
+    const graph = new PlotMobject(raw(curve), fn, pointsNow, [t[0], t[1]]);
     if (colorscale != null && colorscale.length > 0) this.#colorscale(graph, colorscale, colorscaleAxis, t);
     return graph;
   }
@@ -831,10 +856,11 @@ export abstract class CoordinateSystem extends Mobject {
     const [y0, y1] = this.yRange;
     const [side, points] = engine().implicitGrid(minDepth, maxQuads, [x0, x1], [y0, y1]);
     const values = Float64Array.from(points, ([x, y]) => func(x, y));
+    const point = this.pointsNow();
     const parts = engine()
       .implicitCurves(values, side, [x0, x1], [y0, y1])
       .map((path) => {
-        const pts = path.map(([x, y]) => this.c2p(x, y));
+        const pts = path.map(([x, y]) => point(x, y));
         return polyline(pts);
       });
     return styled(VGroup(parts), style);
@@ -846,11 +872,11 @@ export abstract class CoordinateSystem extends Mobject {
   ): Mobject {
     const { tRange: tRangeValue, useVectorized: _, ...style } = opts;
     const tRange = tRangeValue ?? [0, 1, 0.01];
-    const point = (t: number): Point => {
-      const [x, y] = fn(t);
-      return this.c2p(x, y);
-    };
-    return styled(curveThrough(point, fullRange(tRange)), style);
+    const point = this.pointsNow();
+    return styled(
+      curveThrough((t) => point(...fn(t)), fullRange(tRange)),
+      style,
+    );
   }
   /** The curve of `rFunc(theta)` in polar coordinates (Manim `plot_polar_graph`). */
   plotPolarGraph(
@@ -861,17 +887,25 @@ export abstract class CoordinateSystem extends Mobject {
     const thetaRange = thetaRangeValue ?? [0, TAU, 0.01];
     const range = fullRange(thetaRange);
     if (thetaRange.length < 3) range[2] = 0.01;
+    const point = this.pointsNow();
+    const polar = (radius: number, azimuth: number): Point =>
+      point(radius * Math.cos(azimuth), radius * Math.sin(azimuth));
     return styled(
-      curveThrough((th) => this.pr2pt(rFunc(th), th), range),
+      curveThrough((th) => polar(rFunc(th), th), range),
       style,
     );
   }
   /** The point of `graph` at `x` (Manim `input_to_graph_point`). */
   inputToGraphPoint(x: number, graph: Mobject): Point {
-    if (graph instanceof PlotMobject) return graph.function(x);
-    const alphaX = register(([alpha]: Point): Point => [this.pointToCoords(graph.pointFromProportion(alpha))[0], 0]);
-    const pointX = register((p: Point): Point => [this.pointToCoords(p)[0], 0]);
-    return engine().inputToGraphPoint(x, raw(graph), alphaX, pointX);
+    return this.#graphPointsNow(graph)(x);
+  }
+  /** `inputToGraphPoint` for many `x`, with the axes as they are now (`NumberLine.pointsNow`). */
+  #graphPointsNow(graph: Mobject): (x: number) => Point {
+    if (graph instanceof PlotMobject) return graph.pointsNow();
+    const number = this.getXAxis().numbersNow();
+    const alphaX = register(([alpha]: Point): Point => [number(graph.pointFromProportion(alpha)), 0]);
+    const pointX = register((p: Point): Point => [number(p), 0]);
+    return (x) => engine().inputToGraphPoint(x, raw(graph), alphaX, pointX);
   }
   /** `[x, f(x)]` (Manim `input_to_graph_coords`). */
   inputToGraphCoords(x: number, graph: PlotMobject): [number, number] {
@@ -913,10 +947,11 @@ export abstract class CoordinateSystem extends Mobject {
     const labelMob = createLabelTex(this.getXAxis(), label).setColor(color);
     let point: Point;
     if (xVal == null) {
-      point = this.inputToGraphPoint(this.xRange[0], graph);
+      const graphPoint = this.#graphPointsNow(graph);
+      point = graphPoint(this.xRange[0]);
       for (let k = 0; k < 100; k++) {
         const x = this.xRange[1] + ((this.xRange[0] - this.xRange[1]) * k) / 99;
-        const p = this.inputToGraphPoint(x, graph);
+        const p = graphPoint(x);
         if (p[1] < FRAME_HEIGHT / 2) {
           point = p;
           break;
@@ -970,19 +1005,22 @@ export abstract class CoordinateSystem extends Mobject {
       widthScaleFactor,
     );
     const leftEdges = Array.from(lefts);
-    const graphPoints = Array.from(samples, (x) => this.inputToGraphPoint(x, graph));
+    const graphPoint = this.#graphPointsNow(graph);
+    const graphPoints = Array.from(samples, (x) => graphPoint(x));
     const rightEdges = Array.from(rights);
     const ys =
       boundedGraph == null
         ? leftEdges.map(() => originShift(this.yRange))
         : leftEdges.map((x) => boundedGraph.underlyingFunction(x));
-    const baseLefts = leftEdges.map((x, i) => this.c2p(x, ys[i] ?? 0));
-    const baseRights = rightEdges.map((x, i) => this.c2p(x, ys[i] ?? 0));
-    const rects = graphPoints.map((graphPoint, i) => ({
+    const point = this.pointsNow();
+    const height = this.getYAxis().numbersNow();
+    const baseLefts = leftEdges.map((x, i) => point(x, ys[i] ?? 0));
+    const baseRights = rightEdges.map((x, i) => point(x, ys[i] ?? 0));
+    const rects = graphPoints.map((top, i) => ({
       left: baseLefts[i] ?? ORIGIN,
       right: baseRights[i] ?? ORIGIN,
-      graph: graphPoint,
-      invert: showSignedArea && this.p2c(graphPoint)[1] < (ys[i] ?? 0),
+      graph: top,
+      invert: showSignedArea && height(top) < (ys[i] ?? 0),
     }));
     const palette = color == null ? undefined : typeof color === "string" ? [color] : [...color];
     return wrap(engine().riemannRectangles(rects, palette, strokeColor, strokeWidth, fillOpacity, blend));
@@ -1008,10 +1046,11 @@ export abstract class CoordinateSystem extends Mobject {
       a = Math.max(a, boundedGraph.tMin);
       b = Math.min(b, boundedGraph.tMax);
     }
+    const number = this.getXAxis().numbersNow();
     const inside = (g: PlotMobject): Point[] => [
       g.function(a),
       ...g.getPoints().filter((p) => {
-        const x = this.p2c(p)[0];
+        const x = number(p);
         return a <= x && x <= b;
       }),
       g.function(b),
@@ -1118,7 +1157,8 @@ export abstract class CoordinateSystem extends Mobject {
     const xRange = xRangeValue ?? this.xRange;
     const numLines = numLinesValue ?? 20;
     const xs = engine().evenlySpaced(xRange[0], xRange[1], numLines);
-    return VGroup(Array.from(xs, (x) => this.getVerticalLine(this.i2gp(x, graph), rest)));
+    const graphPoint = this.#graphPointsNow(graph);
+    return VGroup(Array.from(xs, (x) => this.getVerticalLine(graphPoint(x), rest)));
   }
   /** A triangle under `xVal` on the x axis, a label and a vertical line to `graph` (Manim
    * `get_T_label`). */
@@ -1238,10 +1278,11 @@ export class AxesMobject extends CoordinateSystem {
   override getYAxis(): NumberLineMobject {
     return this.yAxis;
   }
-  /** The point of the coordinates `(x, y)` (Manim `coords_to_point`). */
-  override coordsToPoint(x: number, y: number): Point {
-    const origin = this.xAxis.n2p(this.xAxis.scaling.function(originShift(this.xRange)));
-    return add(this.xAxis.n2p(x), sub(this.yAxis.n2p(y), origin));
+  /** @internal */
+  override pointsNow(): (x: number, y: number) => Point {
+    const [xPoint, yPoint] = [this.xAxis.pointsNow(), this.yAxis.pointsNow()];
+    const origin = xPoint(this.xAxis.scaling.function(originShift(this.xRange)));
+    return (x, y) => add(xPoint(x), sub(yPoint(y), origin));
   }
   /** The coordinates of `point` (Manim `point_to_coords`). */
   override pointToCoords(point: Point): [number, number] {
@@ -1271,7 +1312,8 @@ export class AxesMobject extends CoordinateSystem {
     const vertexDotRadius = vertexDotRadiusValue ?? 0.08;
     const vertexDotStyle = vertexDotStyleValue ?? {};
     if (xValues.length !== yValues.length) wrong("plotLineGraph", "xValues and yValues must have the same length");
-    const vertices = xValues.map((x, i) => this.c2p(x, yValues[i] ?? 0));
+    const point = this.pointsNow();
+    const vertices = xValues.map((x, i) => point(x, yValues[i] ?? 0));
     const graph = styled(polyline(vertices).setColor(lineColor), style);
     const result = VDict([["line_graph", graph]]);
     if (addVertexDots)

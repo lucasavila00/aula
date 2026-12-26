@@ -3,6 +3,7 @@ import { expect, test } from "vitest";
 
 import { m, videoRun } from "../src/index.ts";
 import { pageEngine } from "aula-engine/test";
+import { sceneOf } from "./scene.ts";
 
 const r = (v: number): number => Math.round(v * 1000) / 1000;
 const rp = (p: readonly number[]): number[] => p.map(r);
@@ -389,4 +390,42 @@ test("ManimBanner: the logo, create and expand", async () => {
   expect(() => banner.expand(1, direction)).toThrowErrorMatchingInlineSnapshot(
     `[AulaError: expand: direction must be "left", "right" or "center"; got "up"]`,
   );
+});
+
+test("a plot, its area and its points follow axes that moved", async () => {
+  await using _run = await videoRun(await pageEngine());
+  const axes = m.Axes({ xRange: [0, 4, 1], yRange: [0, 4, 1], xLength: 4, yLength: 4 });
+  const graph = axes.plot((x) => x);
+  const area = axes.getArea(graph);
+  const bars = axes.getRiemannRectangles(graph, { dx: 1 });
+  const before = [graph.function(2), axes.plot((x) => x).getEnd(), area.getCenter(), bars.getCenter()];
+  axes.shift([1, 0.5]);
+  graph.shift([1, 0.5]);
+  const after = [
+    graph.function(2),
+    axes.plot((x) => x).getEnd(),
+    axes.getArea(graph).getCenter(),
+    axes.getRiemannRectangles(graph, { dx: 1 }).getCenter(),
+  ];
+  expect(after.map(rp)).toEqual(before.map(([x, y]) => rp([x + 1, y + 0.5])));
+  expect(rp(axes.p2c(graph.function(2)))).toEqual([2, 2]);
+});
+
+test("a plot in alwaysRedraw follows axes that move, on each step", async () => {
+  await using _run = await videoRun(await pageEngine());
+  let steps = 0;
+  await sceneOf((s) => {
+    const axes = m.Axes({ xRange: [0, 4, 1], yRange: [0, 4, 1], xLength: 4, yLength: 4 });
+    const curve = m.alwaysRedraw(() => {
+      const graph = axes.plot((x) => x);
+      expect(rp(graph.getStart())).toEqual(rp(axes.xAxis.getStart()));
+      steps += 1;
+      return graph;
+    });
+    const start = curve.getStart();
+    s.add(axes, curve);
+    s.play(axes.animate.shift([1, 0.5]));
+    expect(rp(curve.getStart())).toEqual(rp([start[0] + 1, start[1] + 0.5]));
+  });
+  expect(steps).toBeGreaterThan(60);
 });
