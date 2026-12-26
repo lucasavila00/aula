@@ -24,8 +24,9 @@ export type ToRender =
   | { kind: "canvas"; canvas: OffscreenCanvas; width: number; height: number }
   /** The stage has a new size in pixels. */
   | { kind: "size"; width: number; height: number }
-  /** The scene `id` (its bytes come on the scene port: `RenderScene`) is chapter `index`, in place
-   * of the one it had, with its captions. The worker plans the textures of its pictures. */
+  /** The scene with the number `id` (`LoadedChapter.scene`) is chapter `index`, in place of the one it had, with its
+   * captions. The worker plans the textures of its pictures. It does nothing for a scene that the last state of the
+   * video does not have: the page gets that state next. */
   | { kind: "add"; index: number; id: number; captions: ShapedCaptions }
   /** Chapter `index` is gone. */
   | { kind: "remove"; index: number }
@@ -52,15 +53,6 @@ export type ToRender =
   | { kind: "texture" }
   /** Every chapter is gone. */
   | { kind: "clear" };
-
-/** The player's scene `id` with its pictures (a copy, transferred), from the page to the render worker
- * over a `MessagePort` of their own (the scene port of render-task.ts), posted at once when the
- * page gets the scene: a call waits for the call before it, and the bytes can cross the page's thread before (#1324). The `add` task
- * of the same `id` waits in the worker for them. */
-export interface RenderScene {
-  id: number;
-  scene: SceneFile;
-}
 
 /** A message from the page to the slide task (render-task.ts, #1262): the same sampler and
  * painter as the player, on the slides page's own canvas, one slide at a time. `show` paints
