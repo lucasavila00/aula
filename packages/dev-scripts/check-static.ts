@@ -15,6 +15,7 @@
 // - DIY and knip.
 // Each group keeps the output of its checks and prints it when the group ends, so the output of two
 // groups does not mix.
+// Outside CI, the Rust checks end with the deletion of old build files from `target/` (crates/aula-old-build-files).
 // The root is the current folder (`pnpm` runs scripts in the folder of the package.json). The
 // Rust checks run only when the root has a Cargo.toml.
 // The types, the lint, knip and the aula program read the engine component (`pnpm install`
@@ -56,6 +57,18 @@ const programFiles: Check[] = existsSync(path.join(root, "crates/aula-cli/dist/p
       },
     ];
 
+/** Not a check: Cargo never deletes the files of old builds from `target/`, and each push is a good time for it. */
+const oldBuildFiles: Check[] =
+  (process.env["CI"] ?? "") === ""
+    ? [
+        {
+          name: "old build files",
+          fix: "the error above (crates/aula-old-build-files)",
+          commands: [cargo("run", "--quiet", "--locked", "-p", "aula-old-build-files")],
+        },
+      ]
+    : [];
+
 const rust: Check[] = hasCargo
   ? [
       { name: "cargo fmt", fix: "cargo fmt --all", commands: [cargo("fmt", "--all", "--check")] },
@@ -78,6 +91,7 @@ const rust: Check[] = hasCargo
         components: true,
       },
       { name: "cargo shear", fix: "cargo shear --fix", commands: [cargo("shear")] },
+      ...oldBuildFiles,
     ]
   : [];
 
