@@ -1065,7 +1065,7 @@ export const codeFileWriter: CodeProps = {
 };
 const DEMO_COMMIT: CodeCommit = {
   hash: DEMO_MAIN,
-  message: "Add the page of a video",
+  message: "Add the notes on the review",
   author: OTHER_AUTHOR,
   time: "2026-12-18T14:05:00Z",
   parents: [DEMO_FEATURE],

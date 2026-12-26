@@ -10,10 +10,11 @@ import type {
 /** The text of each file, by path. */
 export type Files = Readonly<Record<string, string>>;
 
+const linesOf = (text: string): readonly string[] => text.match(/.*\n|.+$/g) ?? [];
 /** How many lines of `text` are not in `other`. */
 const newLines = (text: string, other: string): number => {
-  const known = new Set(other.split("\n"));
-  return text.split("\n").filter((line) => !known.has(line)).length;
+  const known = new Set(linesOf(other));
+  return linesOf(text).filter((line) => !known.has(line)).length;
 };
 
 /** The changes from the files `before` to the files `after`. The page computes the hunks when `patch` is empty. */
