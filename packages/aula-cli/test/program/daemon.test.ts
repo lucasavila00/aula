@@ -1,39 +1,230 @@
-// The process that the aula program keeps open between commands, and what is the same in each process.
+// The process that the aula program keeps open between commands, and the isolation of a command.
 import * as fs from "node:fs/promises";
+import net from "node:net";
 import path from "node:path";
 
 import { expect, test } from "vitest";
 
-import { aula, NO_PROGRAMS, repositoryIn, said, temporary } from "./run.ts";
+import { decodePng, diff } from "../png.ts";
+import { AULA } from "../program.ts";
+import { aula, NO_PROGRAMS, type Ran, ROUNDING, repositoryIn, said, startAula, temporary } from "./run.ts";
 
-test("aula daemon says that no daemon runs", { tags: ["program"] }, async () => {
-  await using temp = await temporary();
-  const run = (...args: string[]) =>
-    aula(["daemon", ...args], {
-      cwd: temp.at("."),
-      out: temp.at("out"),
-      input: "",
-      env: { ...NO_PROGRAMS, XDG_RUNTIME_DIR: temp.at(".") },
-    });
+/** A temporary folder, with the daemons of the commands that `run` runs. They stop at the end. */
+async function daemonFolder() {
+  const temp = await temporary();
+  await fs.mkdir(temp.at("run"), { mode: 0o700 });
+  const env = { ...NO_PROGRAMS, XDG_RUNTIME_DIR: temp.at("run") };
+  let last = 0;
+  const run = (cwd: string, args: readonly string[], input = "", program = AULA): Promise<Ran> =>
+    aula(args, { cwd, out: temp.at(`out-${String(++last)}`), input, env, program });
+  /** The process id of the daemon. */
+  const pid = async (program?: string): Promise<number> => {
+    const { stdout } = await run(temp.at("."), ["daemon", "status"], "", program);
+    return Number(/^pid (\d+)$/m.exec(stdout)?.[1]);
+  };
+  /** The files of the daemons whose names end with `end`. */
+  const filesOf = async (end: string): Promise<string[]> => {
+    const folder = temp.at("run/aula");
+    const names = await fs.readdir(folder);
+    return names.filter((name) => name.endsWith(end)).map((name) => path.join(folder, name));
+  };
+  return {
+    at: temp.at,
+    env,
+    run,
+    pid,
+    filesOf,
+    repository: (name: string) => repositoryIn(temp.at(name), "good"),
+    [Symbol.asyncDispose]: async () => {
+      await run(temp.at("."), ["daemon", "stop"]);
+      await temp[Symbol.asyncDispose]();
+    },
+  };
+}
+
+/** A repository whose code never ends. It prints `started` first. */
+async function endless(folder: string): Promise<string> {
+  await repositoryIn(folder, "good");
+  await fs.appendFile(path.join(folder, "index.ts"), '\nconsole.log("started");\nfor (;;) {}\n');
+  return folder;
+}
+
+/** Copies the program and its TypeScript to `folder`: the program. */
+async function programIn(folder: string): Promise<string> {
+  await fs.mkdir(folder);
+  const program = path.join(folder, "aula");
+  await fs.copyFile(AULA, program);
+  await fs.cp(path.join(path.dirname(AULA), "typescript"), path.join(folder, "typescript"), { recursive: true });
+  return program;
+}
+
+/** Each test starts the program some times. */
+const LIMITS = { tags: ["program"], timeout: 120_000 };
+
+const NO_DAEMON = "no aula daemon runs for this build\n";
+
+test("aula daemon says that no daemon runs", LIMITS, async () => {
+  await using daemon = await daemonFolder();
+  const run = (...args: string[]) => daemon.run(daemon.at("."), ["daemon", ...args]);
   const status = said(await run("status")).replace(/^build [0-9a-f]{32,}$/m, "build <id>");
-  expect(status.replace(/^typescript [\d.]+$/m, "typescript <version>")).toBe(`build <id>
-typescript <version>
-no aula daemon runs for this build
-exit 1
-`);
-  expect(said(await run("stop"))).toBe("no aula daemon runs for this build\nexit 0\n");
+  expect(status.replace(/^typescript [\d.]+$/m, "typescript <version>")).toBe(
+    `build <id>\ntypescript <version>\n${NO_DAEMON}exit 1\n`,
+  );
+  expect(said(await run("stop"))).toBe(`${NO_DAEMON}exit 0\n`);
   expect(said(await run("nothing"))).toBe("error: aula daemon takes status or stop\nexit 1\n");
 });
 
-test("the code of a video has one time zone and one language", { tags: ["program"] }, async () => {
-  await using temp = await temporary();
-  const cwd = await repositoryIn(temp.at("repository"), "good");
+test("the code of a video has one time zone and one language", LIMITS, async () => {
+  await using daemon = await daemonFolder();
+  const cwd = await daemon.repository("repository");
   const code = `
 const { timeZone, locale } = Intl.DateTimeFormat().resolvedOptions();
 console.log(["here", new Date(0).getHours(), timeZone, locale].join(" "));
 `;
   await fs.appendFile(path.join(cwd, "index.ts"), code);
-  const env = { ...NO_PROGRAMS, TZ: "America/Sao_Paulo", LC_ALL: "pt_BR.UTF-8" };
-  const { stdout } = await aula(["check"], { cwd, out: temp.at("out"), input: "", env });
-  expect(stdout).toContain("here 0 UTC en-US\n");
+  const env = { ...daemon.env, TZ: "America/Sao_Paulo", LC_ALL: "pt_BR.UTF-8" };
+  for (const level of ["none", "process"]) {
+    const { stdout } = await aula(["check", "--isolation", level], { cwd, out: daemon.at("out"), input: "", env });
+    expect(stdout).toContain("here 0 UTC en-US\n");
+  }
+});
+
+test("each level gives the same answer, after each change", LIMITS, async () => {
+  await using daemon = await daemonFolder();
+  const cwd = await daemon.repository("repository");
+  const chapter = path.join(cwd, "a-bank-in-two-columns.ts");
+  const good = await fs.readFile(chapter, "utf8");
+  const changed = good.replace("it owes deposits.", "it owes many deposits.");
+  expect(changed).not.toBe(good);
+  const codes: (number | null | undefined)[] = [];
+  for (const text of [good, changed, `${good}\nthrow new Error("no");\n`, good]) {
+    await fs.writeFile(chapter, text);
+    for (const command of [["check", "--json"], ["timeline"], ["check"]]) {
+      const shared = await daemon.run(cwd, command);
+      expect(await daemon.run(cwd, [...command, "--isolation", "process"])).toEqual(shared);
+      codes.push(shared.code);
+    }
+  }
+  expect(codes).toEqual([0, 0, 0, 0, 0, 0, 1, 1, 1, 0, 0, 0]);
+});
+
+test("the commands of all projects share one daemon", LIMITS, async () => {
+  await using daemon = await daemonFolder();
+  const folders = await Promise.all(["one", "two"].map((name) => daemon.repository(name)));
+  const program = await programIn(daemon.at("copy"));
+  const ran = await Promise.all(
+    folders.flatMap((cwd) => [AULA, AULA, AULA, program].map((of) => daemon.run(cwd, ["check"], "", of))),
+  );
+  for (const one of ran) expect(one).toEqual({ ...ran[0], code: 0 });
+  const logs = await daemon.filesOf(".log");
+  expect(logs).toHaveLength(1);
+  const log = await fs.readFile(logs[0] ?? "", "utf8");
+  expect(log.match(/ started: /g)).toHaveLength(1);
+});
+
+test("a replaced program file gets a new daemon", LIMITS, async () => {
+  await using daemon = await daemonFolder();
+  const cwd = await daemon.repository("repository");
+  const program = await programIn(daemon.at("copy"));
+  expect((await daemon.run(cwd, ["check"], "", program)).code).toBe(0);
+  const first = await daemon.pid(program);
+  await fs.copyFile(AULA, `${program}-new`);
+  await fs.rename(`${program}-new`, program);
+  expect((await daemon.run(cwd, ["check"], "", program)).code).toBe(0);
+  expect(await daemon.pid(program)).not.toBe(first);
+});
+
+test("a killed daemon is replaced, and its log stays", LIMITS, async () => {
+  await using daemon = await daemonFolder();
+  const cwd = await daemon.repository("repository");
+  expect((await daemon.run(cwd, ["check"])).code).toBe(0);
+  const first = await daemon.pid();
+  const [socket = ""] = await daemon.filesOf(".sock");
+  const client = net.connect(socket);
+  await new Promise((resolve) => client.once("connect", resolve));
+  const closed = new Promise((resolve) => client.once("close", resolve));
+  process.kill(first, "SIGKILL");
+  await closed;
+  expect((await daemon.run(cwd, ["check"])).code).toBe(0);
+  expect(await daemon.pid()).not.toBe(first);
+  const [old = ""] = await daemon.filesOf(".log.old");
+  expect(await fs.readFile(old, "utf8")).toContain(` started: pid ${String(first)},`);
+});
+
+test("a stop ends a command with an error, and a command with no end stops no other", LIMITS, async () => {
+  await using daemon = await daemonFolder();
+  const [good, bad] = [await daemon.repository("good"), await endless(daemon.at("endless"))];
+  const running = await startAula(["check"], { cwd: bad, env: daemon.env, text: "started\n" });
+  expect((await daemon.run(good, ["check"])).code).toBe(0);
+  expect((await daemon.run(good, ["daemon", "status"])).stdout).toContain(`\nrunning: ${bad}: aula check\n`);
+  expect(said(await daemon.run(good, ["daemon", "stop"]))).toBe("the aula daemon stopped\nexit 0\n");
+  const { code, stderr } = await running.ended();
+  const [log = ""] = await daemon.filesOf(".log");
+  expect({ code, stderr }).toEqual({
+    code: 1,
+    stderr: expect.stringMatching(/^error: the aula daemon ended while it ran this command\n {2}the log: .*\n {4}/),
+  });
+  expect(stderr).toContain(`  the log: ${log}\n`);
+  expect(stderr).toContain(" started: pid ");
+  expect(stderr.endsWith("\n  fix: run the command again. It starts a new one.\n")).toBe(true);
+});
+
+test("with --isolation process, no process and no socket stay", LIMITS, async () => {
+  await using daemon = await daemonFolder();
+  const cwd = await endless(daemon.at("endless"));
+  const env = { ...daemon.env, AULA_ISOLATION: "process" };
+  const running = await startAula(["check"], { cwd, env, text: "started\n" });
+  // Only the command gets the signal. Its stdout and its stderr close when no process has them.
+  running.child.kill("SIGKILL");
+  await running.ended();
+  expect(await fs.readdir(daemon.at("run"))).toEqual([]);
+});
+
+test("the option wins over the variable, and a wrong word is an error", LIMITS, async () => {
+  await using daemon = await daemonFolder();
+  const cwd = await daemon.repository("repository");
+  const run = async (args: readonly string[], AULA_ISOLATION: string) =>
+    said(await aula(args, { cwd, out: daemon.at("out"), input: "", env: { ...daemon.env, AULA_ISOLATION } }));
+  expect(await run(["check", "--isolation", "process"], "none")).toContain("exit 0\n");
+  expect(await fs.readdir(daemon.at("run"))).toEqual([]);
+  expect(await run(["check"], "no")).toBe("error: AULA_ISOLATION takes none or process, and it is no\nexit 1\n");
+  expect(await run(["check", "--isolation", "no"], "none")).toBe(
+    "error: --isolation takes none or process, and it is no\nexit 1\n",
+  );
+  expect(await run(["check", "--isolation"], "none")).toBe("error: --isolation takes none or process\nexit 1\n");
+  expect(await run(["--version", "--isolation", "process"], "none")).toBe(
+    "error: --isolation is for the commands that run the code of a video\nexit 1\n",
+  );
+  expect(await run(["--version"], "no")).toMatch(/^\d+\.\d+\.\d+\nexit 0\n$/);
+});
+
+test("a command that cannot use the daemon says how to run", LIMITS, async () => {
+  await using daemon = await daemonFolder();
+  const cwd = await daemon.repository("repository");
+  await fs.chmod(daemon.at("run"), 0o500);
+  const { code, stderr } = await daemon.run(cwd, ["check"]);
+  expect({ code, stderr }).toEqual({
+    code: 1,
+    stderr: expect.stringMatching(
+      /^error: aula cannot use its background process here: Permission denied .*\n {2}aula keeps .* through the socket .*\n {2}fix: use --isolation process, or set AULA_ISOLATION=process\. .*\n$/,
+    ),
+  });
+  expect((await daemon.run(cwd, ["check", "--isolation", "process"])).code).toBe(0);
+  expect((await daemon.run(cwd, ["check", "--help"])).code).toBe(0);
+});
+
+test("draw gets its stdin", LIMITS, async () => {
+  await using daemon = await daemonFolder();
+  const cwd = await daemon.repository("repository");
+  const code = 'import { m } from "@beff/aula";\nexport default () => m.Circle();\n';
+  const pictures: ReturnType<typeof decodePng>[] = [];
+  for (const level of ["none", "process"]) {
+    const file = daemon.at(`${level}.png`);
+    const drawn = await daemon.run(cwd, ["draw", file, "--isolation", level], code);
+    expect(said(drawn)).toBe(`${file}\nexit 0\n`);
+    pictures.push(decodePng(await fs.readFile(file)));
+  }
+  const [first, second] = pictures;
+  if (first == null || second == null) throw new Error("two pictures");
+  expect(diff(first, second, ROUNDING).count).toBe(0);
 });

@@ -1,39 +1,73 @@
-//! A command that runs the code of a video. It runs none itself: it sends the work to a daemon, and prints the answers.
+//! A command that runs the code of a video. It runs none itself: it sends a message to a daemon, and prints the answers.
+//! The messages are the same bytes for each daemon.
 
 use std::error::Error;
-use std::fs;
-use std::io::{self, ErrorKind, Read};
-use std::path::Path;
+use std::io::{self, ErrorKind, IsTerminal, Read, Write};
+use std::path::PathBuf;
 use std::process::Command;
+use std::{env, fs};
 
 use aula_daemon_contract::{Answer, Place, Request, Run, Stream, build_id, read, write};
 use aula_runtime::Env;
 use rustix::fs::Mode;
 use rustix::process::umask;
 
-use crate::isolation::Isolation;
-use crate::{daemon, print, read_stdin};
+use crate::{daemon, environment, print, variables};
 
 /// The lines of the log that an error shows.
 const LOG_LINES: usize = 60;
 
-/// How the answers of a daemon end.
-enum Ended {
-    /// The command ended with this exit code.
-    Code(i32),
-    /// The daemon started no command, because it ends. Another one can run it.
-    NotStarted,
-    /// The daemon does not see the files of this process.
-    OtherSystem,
-    /// The daemon ended while the command ran.
-    Broken,
+/// A daemon that runs the command.
+pub trait Runner {
+    /// Opens a connection, for one command.
+    fn connect(&self) -> Result<Connection, Box<dyn Error>>;
+    /// The error of a command that did not get to its end.
+    fn error(&self, why: Failed) -> String;
 }
 
-/// Runs `aula <args>` in a daemon, and prints its output: the exit code.
-pub fn run(args: &[String], env: Env, isolation: Isolation) -> Result<i32, Box<dyn Error>> {
+/// The two directions of a connection.
+pub struct Connection {
+    to: Box<dyn Write>,
+    from: Box<dyn Read>,
+}
+
+/// Why a command did not get to its end.
+#[derive(Clone, Copy)]
+pub enum Failed {
+    /// The process ended before it ran the command.
+    NotStarted,
+    /// The process ended while it ran the command.
+    Ended,
+    /// The process does not see the files of this one.
+    OtherSystem,
+}
+
+/// Runs `aula <args>` in `runner`, and prints its output: the exit code.
+pub fn run(args: Vec<String>, runner: &dyn Runner) -> Result<i32, Box<dyn Error>> {
+    let request = Request::Run(message(args, environment()?)?);
+    let mut failed = Failed::NotStarted;
+    // The second time: the first process was at its end, and ran nothing.
+    for _ in 0..2 {
+        let Connection { mut to, mut from } = runner.connect()?;
+        // A process at its end can close the connection first. The answers then say it.
+        let _ = write(&mut to, &request);
+        match answers(&mut from)? {
+            Ok(code) => return Ok(code),
+            Err(Failed::NotStarted) => {}
+            Err(other) => {
+                failed = other;
+                break;
+            }
+        }
+    }
+    Err(runner.error(failed).into())
+}
+
+/// The command `aula <args>`, with all that it has from this process.
+fn message(args: Vec<String>, env: Env) -> io::Result<Run> {
     let reads = args.first().is_some_and(|command| command == "draw");
-    let run = Run {
-        args: args.to_vec(),
+    Ok(Run {
+        args,
         cwd: env.cwd,
         home: env.home,
         temp: env.temp,
@@ -41,11 +75,7 @@ pub fn run(args: &[String], env: Env, isolation: Isolation) -> Result<i32, Box<d
         variables: env.variables,
         umask: own_umask(),
         stdin: if reads { Some(read_stdin()?) } else { None },
-    };
-    match isolation {
-        Isolation::None => shared(run),
-        Isolation::Process => alone(run),
-    }
+    })
 }
 
 /// The umask of this process. The system gives it only to a process that sets another one.
@@ -59,63 +89,17 @@ fn own_umask() -> u32 {
     own.as_raw_mode().into()
 }
 
-/// Runs the command in the daemon that all commands of this build share.
-fn shared(run: Run) -> Result<i32, Box<dyn Error>> {
-    let program = daemon::program()?;
-    let place = Place::of(&run.variables, Path::new(&run.temp), &build_id(&program)?)?;
-    let request = Request::Run(run);
-    // The second time: the daemon of the first connection was at its end, and ran nothing.
-    for _ in 0..2 {
-        let mut daemon = daemon::connect_or_start(&place, &program)
-            .map_err(|error| no_connection(&error, &place))?;
-        // A daemon at its end can close the connection first. The answers then say it.
-        let _ = write(&mut daemon, &request);
-        match answers(&mut daemon)? {
-            Ended::Code(code) => return Ok(code),
-            Ended::NotStarted => {}
-            Ended::OtherSystem => {
-                let why = "this command runs in a sandbox or a container, and the background process is outside it";
-                return Err(cannot_use(why, &place).into());
-            }
-            Ended::Broken => {
-                let what = "the aula daemon ended while it ran this command";
-                return Err(daemon_ended(what, &place).into());
-            }
-        }
-    }
-    Err(daemon_ended("the aula daemon ended two times at its start", &place).into())
+/// The text on stdin. A terminal gives none.
+fn read_stdin() -> io::Result<String> {
+    let stdin = io::stdin();
+    if stdin.is_terminal() { Ok(String::new()) } else { io::read_to_string(stdin) }
 }
 
-/// Runs the command in a daemon of its own, on two pipes. That daemon ends with the command.
-fn alone(run: Run) -> Result<i32, Box<dyn Error>> {
-    let (its_stdin, mut to) = io::pipe()?;
-    let (mut from, its_stdout) = io::pipe()?;
-    let mut daemon = Command::new(daemon::program()?)
-        .args(["daemon", "run", "--once"])
-        .env_clear()
-        .env("RUST_BACKTRACE", "1")
-        .stdin(its_stdin)
-        .stdout(its_stdout)
-        .spawn()?;
-    // A process that ended at once reads nothing. The answers then say it.
-    let _ = write(&mut to, &Request::Run(run));
-    let ended = answers(&mut from)?;
-    // The process ends when its stdin ends.
-    drop(to);
-    daemon.wait()?;
-    match ended {
-        Ended::Code(code) => Ok(code),
-        _ => Err("error: the process that ran this command ended
-  fix: run the command again. If it ends again, report it with the text above."
-            .into()),
-    }
-}
-
-/// Prints the output of the command until its end.
-fn answers(daemon: &mut impl Read) -> Result<Ended, Box<dyn Error>> {
+/// Prints the output of the command until its end: its exit code.
+fn answers(from: &mut impl Read) -> Result<Result<i32, Failed>, Box<dyn Error>> {
     let mut started = false;
     loop {
-        let answer = match read::<Answer>(daemon) {
+        let answer = match read::<Answer>(from) {
             Ok(answer) => answer,
             // A process that is killed can also end its connection in these ways.
             Err(error)
@@ -127,13 +111,13 @@ fn answers(daemon: &mut impl Read) -> Result<Ended, Box<dyn Error>> {
             Err(error) => return Err(error.into()),
         };
         match answer {
-            None if started => return Ok(Ended::Broken),
-            None | Some(Answer::OtherProgram) => return Ok(Ended::NotStarted),
+            None if started => return Ok(Err(Failed::Ended)),
+            None | Some(Answer::OtherProgram) => return Ok(Err(Failed::NotStarted)),
             Some(Answer::Started) => started = true,
             Some(Answer::Out { to: Stream::Stdout, text }) => print(io::stdout().lock(), &text)?,
             Some(Answer::Out { to: Stream::Stderr, text }) => print(io::stderr().lock(), &text)?,
-            Some(Answer::End { code }) => return Ok(Ended::Code(code)),
-            Some(Answer::OtherSystem) => return Ok(Ended::OtherSystem),
+            Some(Answer::End { code }) => return Ok(Ok(code)),
+            Some(Answer::OtherSystem) => return Ok(Err(Failed::OtherSystem)),
             Some(Answer::Status(_) | Answer::Stopping) => {
                 return Err("error: the aula daemon sent a wrong message".into());
             }
@@ -141,33 +125,85 @@ fn answers(daemon: &mut impl Read) -> Result<Ended, Box<dyn Error>> {
     }
 }
 
-/// The error of a command that has no connection to the daemon.
-fn no_connection(error: &io::Error, place: &Place) -> String {
-    let refused = [ErrorKind::PermissionDenied, ErrorKind::ReadOnlyFilesystem];
-    if refused.contains(&error.kind()) {
-        return cannot_use(&error.to_string(), place);
+/// The daemon that all commands of this build share. It is on a socket.
+pub struct SharedDaemon {
+    program: PathBuf,
+    place: Place,
+}
+
+impl SharedDaemon {
+    pub fn new() -> Result<Self, Box<dyn Error>> {
+        let program = daemon::program()?;
+        let place = Place::of(&variables(), &env::temp_dir(), &build_id(&program)?)?;
+        Ok(Self { program, place })
     }
-    format!("error: aula cannot open its socket {}: {error}", place.socket.display())
+
+    fn cannot_use(&self, why: &str) -> String {
+        let socket = self.place.socket.display();
+        format!(
+            "error: aula cannot use its background process here: {why}
+  aula keeps one process open for its commands, and talks to it through the socket {socket}
+  fix: use --isolation process, or set AULA_ISOLATION=process. Each command then runs in a process of its own, and starts slower."
+        )
+    }
+
+    /// The error of a daemon that ended, with the last lines of its log.
+    fn ended(&self, what: &str) -> String {
+        let log = fs::read(&self.place.log).unwrap_or_default();
+        let log = String::from_utf8_lossy(&log);
+        let lines: Vec<_> = log.lines().collect();
+        let last = &lines[lines.len().saturating_sub(LOG_LINES)..];
+        let last: String = last.iter().map(|line| format!("    {line}\n")).collect();
+        let log = self.place.log.display();
+        format!(
+            "error: {what}\n  the log: {log}\n{last}  fix: run the command again. It starts a new one."
+        )
+    }
 }
 
-fn cannot_use(why: &str, place: &Place) -> String {
-    format!(
-        "error: aula cannot use its background process here: {why}
-  aula keeps one process open for its commands, and talks to it through the socket {}
-  fix: use --isolation process, or set AULA_ISOLATION=process. Each command then runs in a process of its own, and starts slower.",
-        place.socket.display()
-    )
+impl Runner for SharedDaemon {
+    fn connect(&self) -> Result<Connection, Box<dyn Error>> {
+        let stream = daemon::connect_or_start(&self.place, &self.program).map_err(|error| {
+            let refused = [ErrorKind::PermissionDenied, ErrorKind::ReadOnlyFilesystem];
+            if refused.contains(&error.kind()) {
+                return self.cannot_use(&error.to_string());
+            }
+            format!("error: aula cannot open its socket {}: {error}", self.place.socket.display())
+        })?;
+        Ok(Connection { to: Box::new(stream.try_clone()?), from: Box::new(stream) })
+    }
+
+    fn error(&self, why: Failed) -> String {
+        match why {
+            Failed::NotStarted => self.ended("the aula daemon ended two times at its start"),
+            Failed::Ended => self.ended("the aula daemon ended while it ran this command"),
+            Failed::OtherSystem => self.cannot_use(
+                "this command runs in a sandbox or a container, and the background process is outside it",
+            ),
+        }
+    }
 }
 
-/// The error of a daemon that ended, with the last lines of its log.
-fn daemon_ended(what: &str, place: &Place) -> String {
-    let log = fs::read(&place.log).unwrap_or_default();
-    let log = String::from_utf8_lossy(&log);
-    let lines: Vec<_> = log.lines().collect();
-    let last = &lines[lines.len().saturating_sub(LOG_LINES)..];
-    let last: String = last.iter().map(|line| format!("    {line}\n")).collect();
-    let log = place.log.display();
-    format!(
-        "error: {what}\n  the log: {log}\n{last}  fix: run the command again. It starts a new one."
-    )
+/// A daemon for one command. It is on two pipes, and it ends when they close.
+pub struct OwnDaemon;
+
+impl Runner for OwnDaemon {
+    fn connect(&self) -> Result<Connection, Box<dyn Error>> {
+        let (its_stdin, to) = io::pipe()?;
+        let (from, its_stdout) = io::pipe()?;
+        Command::new(daemon::program()?)
+            .args(["daemon", "run", "--once"])
+            .env_clear()
+            .env("RUST_BACKTRACE", "1")
+            .stdin(its_stdin)
+            .stdout(its_stdout)
+            .spawn()?;
+        Ok(Connection { to: Box::new(to), from: Box::new(from) })
+    }
+
+    fn error(&self, _: Failed) -> String {
+        "error: the process that ran this command ended
+  fix: run the command again. If it ends again, report it with the text above."
+            .to_owned()
+    }
 }

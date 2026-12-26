@@ -262,7 +262,7 @@ fn connection(shared: &Shared, mut client: Client) {
 /// Runs the command `run` of `client`. A daemon that ends closes the connection with no answer, and the client connects
 /// again.
 fn command(shared: &Shared, client: Client, run: Run) -> io::Result<()> {
-    let Client { mut reader, writer, close, same_system } = client;
+    let Client { reader, writer, close, same_system } = client;
     if !same_system {
         shared.log.line("refused: a client that does not see the files of the daemon");
         return answer(&writer, &Answer::OtherSystem);
@@ -287,16 +287,10 @@ fn command(shared: &Shared, client: Client, run: Run) -> io::Result<()> {
     let start = Instant::now();
     shared.log.line(&format!("run {number}: {}: aula {}", run.cwd, run.args.join(" ")));
     let watched = stop.clone();
-    // The client sends no second message: the read ends when the client is gone, or with `close`.
-    let code = thread::Builder::new()
-        .spawn(move || {
-            let _ = reader.read(&mut [0]);
-            watched.stop();
-        })
-        .map(|_| {
-            let (Daemon { commands, place, .. }, kept) = (&shared.daemon, &shared.kept);
-            commands.run(kept, run, &writer, &stop, Some(&place.log))
-        });
+    let (Daemon { commands, place, .. }, kept) = (&shared.daemon, &shared.kept);
+    // The connection of the client also ends with `close`.
+    let gone = move || watched.stop();
+    let code = commands.run(kept, run, (reader, writer), &stop, gone, Some(&place.log));
     // The client still gets what is written.
     close();
     let ms = start.elapsed().as_millis();

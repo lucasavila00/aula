@@ -10,7 +10,7 @@ use std::time::Duration;
 use std::{process, thread};
 
 use aula_daemon_contract::{Answer, Request, Run, Stream, read, write};
-use aula_runtime::{Disk, Files, Kept, Module, Program, RunError, RunStop};
+use aula_runtime::{Files, Kept, Module, Program, RunError, RunStop};
 
 use crate::{machine, remote};
 
@@ -20,9 +20,8 @@ pub struct Commands {
     pub modules: BTreeMap<String, Module>,
     /// The name of the module that exports `run`.
     pub entry: &'static str,
-    /// The files of a command: those of the release, and for each other path those of the `Disk`, which has the umask of
-    /// the client.
-    pub files: Box<dyn Fn(Disk) -> Arc<dyn Files> + Send + Sync>,
+    /// The files of the release, and for each other path those that it gets.
+    pub files: Box<dyn Fn(Arc<dyn Files>) -> Arc<dyn Files> + Send + Sync>,
     /// The program file of this process. `tsc` is `typescript/tsc` next to it.
     pub program: PathBuf,
     /// The most time of a step of the code (`Program::step`).
@@ -53,45 +52,47 @@ impl Commands {
         let Some(Request::Run(run)) = read(&mut from)? else {
             return Err(io::Error::new(ErrorKind::InvalidData, "no command came"));
         };
-        thread::Builder::new().spawn(move || {
-            // The client sends no second message.
-            let _ = from.read(&mut [0]);
-            process::exit(1);
-        })?;
-        let client: Writer = Arc::new(Mutex::new(to));
         let kept = Arc::new(Kept::new(machine::cores()?));
-        self.run(&kept, run, &client, &RunStop::default(), None);
+        let (client, stop) = (Arc::new(Mutex::new(to)), RunStop::default());
+        self.run(&kept, run, (from, client), &stop, || process::exit(1), None)?;
         Ok(())
     }
 
-    /// Runs `run` and writes its answers to `client`: its exit code. `None`: it was stopped. An error of a write is no
-    /// error of the command: the client is gone. `log` is the file that has the stderr of this process.
+    /// Runs `run` for the client that sent it from `from`, and writes its answers to `client`: its exit code. `None`: it
+    /// was stopped. An error of a write is no error of the command: the client is gone. It calls `gone` at the end of
+    /// `from`. `log` is the file that has the stderr of this process.
     pub(crate) fn run(
         &self,
         kept: &Arc<Kept>,
         run: Run,
-        client: &Writer,
+        (mut from, client): (impl Read + Send + 'static, Writer),
         stop: &RunStop,
+        gone: impl FnOnce() + Send + 'static,
         log: Option<&Path>,
-    ) -> Option<i32> {
-        let _ = answer(client, &Answer::Started);
+    ) -> io::Result<Option<i32>> {
+        thread::Builder::new().spawn(move || {
+            // The client sends no second message.
+            let _ = from.read(&mut [0]);
+            gone();
+        })?;
+        let _ = answer(&client, &Answer::Started);
         // The panic hook wrote the place of a panic to stderr.
-        let ran = catch_unwind(AssertUnwindSafe(|| self.execute(kept, run, client, stop)));
+        let ran = catch_unwind(AssertUnwindSafe(|| self.execute(kept, run, &client, stop)));
         let ran = ran.unwrap_or_else(|panic| {
             let log = log.map(|log| format!("\nthe log: {}", log.display())).unwrap_or_default();
             Err(RunError::Code(format!("a defect of aula: {}{log}", text_of_panic(&*panic))))
         });
         let code = match ran {
             Ok(code) => code,
-            Err(RunError::Stopped) => return None,
+            Err(RunError::Stopped) => return Ok(None),
             Err(error) => {
                 let text = format!("{error}\n");
-                let _ = answer(client, &Answer::Out { to: Stream::Stderr, text });
+                let _ = answer(&client, &Answer::Out { to: Stream::Stderr, text });
                 1
             }
         };
-        let _ = answer(client, &Answer::End { code });
-        Some(code)
+        let _ = answer(&client, &Answer::End { code });
+        Ok(Some(code))
     }
 
     fn execute(

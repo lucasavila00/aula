@@ -6,6 +6,7 @@ use std::os::unix::fs::PermissionsExt;
 use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::PathBuf;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::thread::{self, JoinHandle};
 use std::time::Duration;
@@ -31,9 +32,6 @@ const COMMANDS: &str = "
     };
     export const run = (args, host) => commands[args[0]](args, host);";
 
-/// The umask of a command for which the daemon panics.
-const PANICS: u32 = 0o777;
-
 /// Sends each line of the log to the test.
 struct Lines(Sender<String>);
 
@@ -53,6 +51,8 @@ struct Served {
     folder: PathBuf,
     log: Receiver<String>,
     thread: JoinHandle<io::Result<()>>,
+    /// The next commands panic.
+    panics: Arc<AtomicBool>,
 }
 
 impl Served {
@@ -65,12 +65,14 @@ impl Served {
         let listener = UnixListener::bind(&place.socket).expect("a socket");
         let program = folder.join("aula");
         fs::write(&program, "").expect("a file");
+        let panics = Arc::<AtomicBool>::default();
+        let for_files = Arc::clone(&panics);
         let commands = Commands {
             modules: [("main.js".to_owned(), COMMANDS.to_owned().into())].into(),
             entry: "main.js",
-            files: Box::new(|disk| {
-                assert_ne!(disk.umask, PANICS, "a panic of the test");
-                Arc::new(disk)
+            files: Box::new(move |files| {
+                assert!(!for_files.load(Ordering::Relaxed), "a panic of the test");
+                files
             }),
             program,
             step: LONG,
@@ -79,7 +81,7 @@ impl Served {
             Daemon { commands, build_id: "0123".to_owned(), typescript: "7.0.0", place, idle };
         let (lines, log) = channel();
         let thread = thread::spawn(move || daemon.serve(listener, Lines(lines)));
-        Self { folder, log, thread }
+        Self { folder, log, thread, panics }
     }
 
     fn ask(&self, request: &Request) -> UnixStream {
@@ -193,7 +195,8 @@ fn a_command_that_throws_does_not_end_the_others() {
     };
     assert!(text.starts_with("Error: no\n"), "{text}");
     assert_eq!(next(&mut throws), end(1));
-    let mut panics = daemon.run_with(PANICS, &["print"]);
+    daemon.panics.store(true, Ordering::Relaxed);
+    let mut panics = daemon.run("print");
     let Some(Answer::Out { to: Stream::Stderr, text }) = next(&mut panics) else {
         panic!("no error");
     };

@@ -17,6 +17,11 @@
 //!
 //! The code of a command runs in new isolates. Nothing that it made is there for the next command.
 //!
+//! ## A daemon for one command
+//!
+//! `Commands::once` runs one command for one client, on any two streams. It has no socket, no log and no idle time. The
+//! code that runs the command, and the host that the command gets (`src/remote.rs`), are the same.
+//!
 //! ## The end
 //!
 //! A daemon that ends removes its socket before a client can see that it ends. So a client that connects again finds no
@@ -40,7 +45,9 @@ mod log;
 pub mod machine;
 mod remote;
 mod serve;
+mod server;
 mod system;
 
 pub use commands::Commands;
 pub use serve::Daemon;
+pub use server::{Server, files_and_limits};

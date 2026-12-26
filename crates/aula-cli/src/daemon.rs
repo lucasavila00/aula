@@ -124,7 +124,7 @@ fn commands(program: PathBuf) -> Result<Commands, Box<dyn Error>> {
     Ok(Commands {
         modules: release::modules()?,
         entry: ENTRY,
-        files: Box::new(|disk| Arc::new(Release(disk))),
+        files: Box::new(|files| Arc::new(Release(files))),
         program,
         step: STEP,
     })

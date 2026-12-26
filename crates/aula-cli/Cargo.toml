@@ -19,7 +19,6 @@ aula-diagnostic.workspace = true
 aula-runtime.workspace = true
 nix = { version = "0.32", default-features = false, features = ["signal"] }
 rustix = { version = "1", features = ["fs", "process", "stdio"] }
-serde = { version = "1", features = ["derive"] }
 serde_json.workspace = true
 signal-hook = { version = "0.4", default-features = false }
 
