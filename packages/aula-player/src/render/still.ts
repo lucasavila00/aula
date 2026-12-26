@@ -18,10 +18,6 @@ export interface StillSize {
 
 /** The size of a still of an article: 1280×720, the size of the exported video. */
 export const STILL_SIZE: StillSize = { width: 1280, height: 720 };
-/** The size of a thumbnail: twice the widest box of the lists (288 CSS pixels), for a screen with
- * 2 pixels to the CSS pixel. A quarter of the pixels of a still, so a quarter of the time to
- * paint. */
-export const THUMBNAIL_SIZE: StillSize = { width: 640, height: 360 };
 
 /** A canvas to paint a still (or a texture blend) on, and its picture: the PNG blob of a still
  * of an article, the bitmap of a thumbnail. */
