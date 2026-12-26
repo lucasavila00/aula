@@ -74,9 +74,12 @@ fn a_printed_text_has_no_control_characters_and_a_limit() {
         "console.log('a\\u001b[31m\\tb\\r\\n', '\\u009bc'); console.error('\\u0007d'); return 0;",
     )
     .expect("the run ends");
-    assert_eq!((&*output.stdout.take(), &*output.stderr.take()), ("a[31m\tb\n c\n", "d\n"));
+    assert_eq!(
+        (&*output.stdout.take(), &*output.stderr.take()),
+        ("a\\u{1b}[31m\tb\\r\n \\u{9b}c\n", "\\u{7}d\n")
+    );
     let thrown = text("throw new Error('no\\u001b[2J')").expect_err("the run fails").to_string();
-    assert!(thrown.starts_with("Error: no[2J\n"), "{thrown}");
+    assert!(thrown.starts_with("Error: no\\u{1b}[2J\n"), "{thrown}");
 
     let error = ran("for (;;) console.log('a'.repeat(1e6));").expect_err("the run ends");
     assert_eq!(error, RunError::Printed(16 << 20));

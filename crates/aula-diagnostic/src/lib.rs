@@ -20,11 +20,19 @@ pub fn plural(count: usize, one: &str, many: &str) -> String {
     format!("{count} {}", if count == 1 { one } else { many })
 }
 
-/// `text`, which comes from the code of a project, with no control character: only a newline and a tab stay. A terminal
-/// obeys the others.
+/// `text`, which comes from the code of a project, with each control character escaped (`\u{1b}`): only a newline and a tab
+/// stay. A terminal obeys the others.
 #[must_use]
 pub fn plain(text: &str) -> String {
-    text.chars().filter(|char| !char.is_control() || matches!(char, '\n' | '\t')).collect()
+    let mut shown = String::with_capacity(text.len());
+    for char in text.chars() {
+        if char.is_control() && !matches!(char, '\n' | '\t') {
+            shown.extend(char.escape_debug());
+        } else {
+            shown.push(char);
+        }
+    }
+    shown
 }
 
 /// An error and its causes, in one line.
