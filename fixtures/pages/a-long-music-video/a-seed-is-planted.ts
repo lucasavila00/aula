@@ -4,7 +4,7 @@ export default AulaChapter({
   id: "a-seed-is-planted",
   heading: say`A seed is planted`,
   metaphor: "a seed taking root in prepared soil, with a row of squares above a growing bar.",
-  camera: "push-in",
+  camera: "breathe",
   timeline: () => {
     const squares = [-3, -1.8, -0.6, 0.6, 1.8, 3].map((x, i) =>
       m

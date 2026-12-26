@@ -4,7 +4,7 @@ export default AulaChapter({
   id: "sound-of-the-language",
   heading: say`O som da língua`,
   metaphor: "a voz que lê cada palavra na sua língua.",
-  camera: "push-in",
+  camera: "breathe",
   timeline: () => {
     const voice = m.Text("a voz", { fontSize: 48 }).moveTo([-1.8, 0.8]);
     const tempo = m.Text("50 ms", { fontSize: 48 }).moveTo([1.8, 0.8]);

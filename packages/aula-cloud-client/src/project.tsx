@@ -4,10 +4,12 @@ import type { Capabilities } from "@beff/diy";
 import { LayerCard, Link } from "@cloudflare/kumo";
 import { Link as InertiaLink } from "aula-inertia/react";
 import { Playlists, type PlaylistStrings } from "aula-ui/playlist";
+import type { PlaylistPageVideo } from "aula-ui/playlist-page";
 import type { ReactNode } from "react";
 
-import type { ProjectCounts as Counts, ProjectRow } from "./generated/contract.ts";
+import type { ProjectCounts as Counts, ProjectRow, Video } from "./generated/contract.ts";
 import { ArchivedBadge } from "./archived-badge.tsx";
+import { clockOf } from "./clock.ts";
 import { DoneBy } from "./done-by.tsx";
 import { countLine, plural } from "./page-texts.ts";
 import type { ClipboardCapability, CloudInertiaCapability } from "./capabilities.ts";
@@ -24,6 +26,20 @@ export const PLAYLIST_STRINGS: PlaylistStrings = {
   videosCount: (count) => plural(count, "video", "videos"),
   chaptersCount: (count) => plural(count, "chapter", "chapters"),
 };
+
+/** A video, for the lists of aula-ui. Only a page for a person with no sign-in shows its length. */
+export const videoOfList = (
+  { video, title, description, chapters, seconds, link, still }: Video,
+  showLength: boolean,
+): PlaylistPageVideo => ({
+  id: video,
+  title,
+  description,
+  chapters,
+  length: showLength ? clockOf(seconds) : null,
+  href: link,
+  still,
+});
 
 /** What the page says under the name of a project: its counts, or that nothing is published, and who
  * archived it. Code mode adds the address. */
@@ -97,13 +113,7 @@ export function PlaylistRows({
         id: `${address}-${String(at)}`,
         title: kind === "video" ? name : one.title,
         href: one.link,
-        videos: one.videos.map((video) => ({
-          id: video.video,
-          title: video.title,
-          chapters: video.chapters,
-          href: video.link,
-          still: video.still,
-        })),
+        videos: one.videos.map((video) => videoOfList(video, false)),
       }))}
       strings={PLAYLIST_STRINGS}
       showPlaylistTitles={kind !== "video"}

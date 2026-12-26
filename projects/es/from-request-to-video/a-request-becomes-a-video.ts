@@ -19,7 +19,7 @@ export default AulaChapter({
   heading: say`Una petición se vuelve video`,
   metaphor:
     "la cadena: una persona a la izquierda, una ventana de navegador a la derecha, y entre ellas cuatro fichas de recursos en fila, cada una hecha a partir de la anterior y sujeta a una verificación.",
-  camera: "push-in",
+  camera: "breathe",
   timeline: () => {
     const Y = 0.65;
     const who = person([-6.2, Y]);

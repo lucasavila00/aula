@@ -7,7 +7,7 @@ use std::sync::Arc;
 use aula_cloud_contract::{
     BuildRow, BuildState, Check, Info, InfoVoices, LOGIN, MCP, PageHead, ProjectHead, ProjectPath,
     STILL, StillPath, TabChapter, TabVideo, TabVideos, TopBarAbout, TopBarCommit, TopBarData,
-    TopBarLevel, TopBarUp, Video, VideoLink,
+    TopBarLevel, TopBarUp, Video,
 };
 use aula_cloud_store::activity::platform;
 use aula_cloud_store::projects::{Address, Project, ProjectId, Unarchived};
@@ -200,14 +200,12 @@ impl View {
             state: build.state,
             place: build.place,
             step: step_of(build),
-            site: build.site.clone(),
             error: build.why(),
             warning_count: build.warnings,
             person: build.person.clone(),
             platform: platform(&build.platform),
             milliseconds: milliseconds_of(build),
             created_at: iso(build.created_at),
-            queued_at: build.queued_at.map(iso),
             ended_at: build.ended_at.map(iso),
             time: relative_time(build.created_at),
             version: build.version,
@@ -378,12 +376,13 @@ pub fn still_url(address: &Address, video: &SiteVideo) -> String {
 }
 
 /// The video `video` of a site of the project at `address`, for a page that has its link.
-fn video_of(address: &Address, video: &SiteVideo, link: String) -> Video {
+pub fn video_of(address: &Address, video: &SiteVideo, link: String) -> Video {
     Video {
         video: video.id.clone(),
         title: video.title.clone(),
         description: video.description.clone(),
         chapters: video.chapters,
+        seconds: video.seconds,
         link,
         still: still_url(address, video),
     }
@@ -394,10 +393,4 @@ fn video_of(address: &Address, video: &SiteVideo, link: String) -> Video {
 pub fn video_at(link: &str, chapter: &str, number: Option<usize>) -> String {
     let number = number.map(|number| format!(".{number}")).unwrap_or_default();
     format!("{link}?at={chapter}{number}")
-}
-
-/// The links of `videos`.
-pub fn links_of(videos: Vec<Video>) -> Vec<VideoLink> {
-    let links = videos.into_iter();
-    links.map(|Video { video, title, link, .. }| VideoLink { video, title, link }).collect()
 }

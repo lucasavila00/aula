@@ -34,7 +34,7 @@
     "example": "image-scene",
     "chapter": 2,
     "frame": 408,
-    "shows": "an SVG logo at its own size, and the same logo in the middle of a zoom to 4 times its size, between two mip levels, with the push-in camera",
+    "shows": "an SVG logo at its own size, and the same logo in the middle of a zoom to 4 times its size, between two mip levels, with the breathe camera",
     "pictures": 1
   },
   {
@@ -42,7 +42,7 @@
     "example": "image-scene",
     "chapter": 2,
     "frame": 548,
-    "shows": "an SVG logo at its own size, and the same logo at 4 times its size, sharp, with the push-in camera",
+    "shows": "an SVG logo at its own size, and the same logo at 4 times its size, sharp, with the breathe camera",
     "pictures": 1
   },
   {
@@ -50,6 +50,6 @@
     "example": "first-video",
     "chapter": 1,
     "frame": 700,
-    "shows": "four squares at the end of the push-in camera"
+    "shows": "four squares, 12 seconds into the breathe camera"
   }
 ]

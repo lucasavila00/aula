@@ -3,9 +3,9 @@
 use std::collections::HashMap;
 
 use aula_cloud_contract::{
-    BUILD_LOG, BuildDetail, BuildPath, BuildProps, BuildQueue, BuildState, BuildsProps, BuiltVideo,
-    DraftState, ListedBuild, NewestBuild, PROJECT_BUILDS, Page, ProjectBuildsProps, ProjectPath,
-    QueuedBuild, RAW_BUILD_LOG, ShownWarnings, TabVideo, TabVideos, TopBarData, TopBarLevel,
+    BUILD_LOG, BuildDetail, BuildPath, BuildProps, BuildQueue, BuildState, BuildsProps, DraftState,
+    ListedBuild, NewestBuild, PROJECT_BUILDS, Page, ProjectBuildsProps, ProjectPath, QueuedBuild,
+    RAW_BUILD_LOG, ShownWarnings, TopBarData, TopBarLevel,
 };
 use aula_cloud_store::projects::Project;
 use aula_cloud_store::records::{Build, BuildId, newest};
@@ -116,11 +116,6 @@ pub fn listed(project: &Project, build: &Build) -> ListedBuild {
     ListedBuild { build: View::row_of(project, build), subject: build.subject.clone() }
 }
 
-/// A video of the page of its build.
-fn built_video(TabVideo { id, title, link, chapters, seconds, .. }: TabVideo) -> BuiltVideo {
-    BuiltVideo { video: id, title, link, chapters: chapters.len(), seconds }
-}
-
 pub async fn build(
     _: WebApp,
     view: View,
@@ -214,13 +209,8 @@ pub async fn build_page(
         level_of(&project, &build.branch, &name)
     };
     let errors = errors(result.as_ref()).to_vec();
-    let videos = match (&passed, server.said_of(Some(&build)).await?) {
-        (Some(passed), Some(said)) => {
-            let TabVideos { videos, .. } = server.tab_videos(&project.address, passed, &said)?;
-            videos.into_iter().map(built_video).collect()
-        }
-        _ => Vec::new(),
-    };
+    let videos = passed.iter().flat_map(|passed| &passed.site.videos);
+    let videos = server.commit_videos(&project.address, videos, &build.commit);
     // With code mode off, the way up is the draft.
     let reviewed = passed.is_some() && view.person.code_mode;
     let draft = draft_of(server, &project, &build.branch).await?;

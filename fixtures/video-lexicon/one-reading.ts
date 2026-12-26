@@ -4,7 +4,7 @@ export default AulaChapter({
   id: "how-a-mobject-is-read",
   heading: say`How a Mobject is ${pronounce("read", { say: "red" })}`,
   metaphor: "a label that keeps its name.",
-  camera: "push-in",
+  camera: "breathe",
   timeline: () => {
     const label = m.Text("Mobject", { fontSize: 48 });
     const box = m.SurroundingRectangle(label, { buff: 0.3 });

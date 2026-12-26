@@ -10,9 +10,8 @@ export default AulaVideo({
   title: say`Camera modes`,
   theme,
   chapters: [
-    () => import("./push-in.ts"),
-    () => import("./drift.ts"),
     () => import("./breathe.ts"),
+    () => import("./drift.ts"),
     () => import("./off.ts"),
     () => import("./none.ts"),
   ],

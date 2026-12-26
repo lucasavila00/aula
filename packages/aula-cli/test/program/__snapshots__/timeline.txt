@@ -17,10 +17,10 @@ exit 1
 
 # Camera modes
 
-## camera-push-in
-Metaphor: a square for push-in
-Camera: push-in
-Camera push-in  camera/push-in.ts
+## camera-breathe
+Metaphor: a square for breathe
+Camera: breathe
+Camera breathe  camera/breathe.ts
     9       - paragraph
    10       -   say  A square comes in.
    11       -   show a square fades in (25%)
@@ -29,14 +29,6 @@ Camera push-in  camera/push-in.ts
 Metaphor: a square for drift
 Camera: drift
 Camera drift  camera/drift.ts
-    9       - paragraph
-   10       -   say  A square comes in.
-   11       -   show a square fades in (25%)
-
-## camera-breathe
-Metaphor: a square for breathe
-Camera: breathe
-Camera breathe  camera/breathe.ts
     9       - paragraph
    10       -   say  A square comes in.
    11       -   show a square fades in (25%)
@@ -54,7 +46,7 @@ Metaphor: a square with no camera
 Camera: off
 No camera  camera/none.ts
               6:12 error[chapter-no-camera]: AulaChapter: the chapter has no camera mode
-                   fix: give the chapter a camera mode, one of `push-in`, `drift`, `breathe`, `off`: AulaChapter({ heading, metaphor, camera: "push-in", timeline }); see Camera modes in the Chapters page
+                   fix: give the chapter a camera mode, one of `breathe`, `drift`, `off`: AulaChapter({ heading, metaphor, camera: "breathe", timeline }); see Camera modes in the Chapters page
     9       - paragraph
    10       -   say  A square comes in.
    11       -   show a square fades in (25%)

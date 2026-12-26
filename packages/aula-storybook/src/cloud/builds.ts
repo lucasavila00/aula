@@ -565,14 +565,12 @@ const rowOf = (draft: StoryDraft, commit: StoryCommit, run: Run, n: number): Bui
   // The other builds that are not ended run.
   place: run.state === "queued" ? 1 : null,
   step: stepOf(run),
-  site: null,
   error: rowError(run.recorded?.errors[0]),
   warningCount: run.recorded?.warnings.length ?? 0,
   person: draft.author,
   platform: n > 1 ? "web" : "mcp",
   milliseconds: millisecondsOf(run),
   createdAt: run.at,
-  queuedAt: run.state === "refused" ? null : run.at,
   endedAt: isActive(run) ? null : later(run.at, run.recorded?.ms ?? 0),
   time: ago(run.at),
   version: null,
@@ -590,7 +588,7 @@ const versionRows = (draft: StoryDraft): readonly ListedBuild[] => {
   const { at, number, commit } = version;
   const row = rowOf(draft, { ...head, hash: commit }, { ...run, at }, 1);
   const of = { branch: "main", version: number, platform: "web", milliseconds: null, endedAt: at } as const;
-  return [{ ...row, ...of, queuedAt: null, subject: draft.name }];
+  return [{ ...row, ...of, subject: draft.name }];
 };
 
 const byTime = (rows: readonly ListedBuild[]): readonly ListedBuild[] =>
@@ -695,15 +693,15 @@ const videosAt = (commit: string): TabVideos["videos"] =>
     link: video.link.replace(HEAD, commit),
     chapters: video.chapters.map((chapter) => ({ ...chapter, link: chapter.link.replace(HEAD, commit) })),
   }));
-const linksAt = (commit: string): CommitProps["commit"]["videos"] =>
-  videosAt(commit).map(({ id, title, link }) => ({ video: id, title, link }));
 const builtAt = (commit: string): BuildProps["build"]["videos"] =>
-  videosAt(commit).map(({ id, title, link, seconds, chapters }) => ({
+  videosAt(commit).map(({ id, title, link, still, seconds, chapters }) => ({
     video: id,
     title,
-    link,
-    seconds,
+    description: null,
     chapters: chapters.length,
+    seconds,
+    link,
+    still,
   }));
 const BOND = "bond-prices";
 const INFO: Info = {
@@ -892,7 +890,7 @@ const commitPage = (at: Place): CommitProps => {
       author: draft.author,
       time: commit.time,
       check,
-      videos: isPassed ? linksAt(commit.hash) : [],
+      video: isPassed ? videosAt(commit.hash)[0]?.link : null,
       builds,
       parent: parent?.hash ?? (draft === firstVideos ? null : VERSION_3),
     },
@@ -945,7 +943,6 @@ const draftPage = (at: Place): BranchProps => {
       return { hash, subject, body: "", author, time, check: checkOf(one) };
     }),
     commitCount: commits.length,
-    videos: [],
     current: shown == null ? null : { commit: shown.hash, n: 1, time: shown.time, videos: videosAt(shown.hash) },
     changes: isPassed ? changesOf(draft, commit.hash) : null,
     codeChanges: codeOf(at, "version"),

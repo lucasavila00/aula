@@ -121,7 +121,7 @@ export interface ChainTile {
 }
 
 /** The chain of four tiles, left to right, joined by grey arrows. The chain is the largest layout that
- * fits the safe area (x from -6.83 to 6.83) at scale 1: 12.4 wide. A name may hold a line break, to stay
+ * fits the safe area (x from -6.97 to 6.97) at scale 1: 12.4 wide. A name may hold a line break, to stay
  * as narrow as its tile. With `named`, each tile has its name under it, at size 28 whatever the scale:
  * the scale must leave room for the names side by side (0.64 or more). Every tile starts as an outline
  * (its content hidden). `checks[i]` is the check bar after tile i: across the arrow after tile i, and

@@ -165,11 +165,11 @@ pub struct OwnedFrame {
 /// 1.5: too small to see), so a point of the text travels three times as far as the same
 /// point of the scene at the picture's depth, and about five times as far as the picture
 /// scaled into the top part of the slide. A chapter camera never goes past its mode's most
-/// (`aula_stage::camera`: a push-in of 4 %, a drift of 0.11 units), so the text grows by at
-/// most 12 % and shifts by at most 0.33 units: the tallest text of the band's inner box
+/// (`aula_stage::camera`: a zoom of 2 %, a drift of 0.11 units), so the text grows by at
+/// most 6 % and shifts by at most 0.33 units: the tallest text of the band's inner box
 /// (2.2 units) stays inside the band (2.67 units) at the most, and legible throughout. The
 /// widest text of that box (10.8 units, #1349) likewise keeps at least 1 unit at each side of
-/// the frame (14.22 units) even at that most: 10.8 × 1.12 = 12.1.
+/// the frame (14.22 units) even at that most: 10.8 × 1.06 = 11.4.
 pub const TEXT_DEPTH: f64 = 3.0;
 
 /// The share of the frame's height that a paragraph slide's text band takes (#1311): the
@@ -180,8 +180,8 @@ pub const TEXT_DEPTH: f64 = 3.0;
 pub const SLIDE_BAND_SHARE: f64 = 1.0 / 3.0;
 
 /// The margin, as a share of the frame's height, kept inside the top part around a slide's
-/// picture (#1311): 12 of 480 pixels. A chapter camera pulse (a push-in of 1.04 at most) moves
-/// a scaled picture at most about 7 of those pixels past its fit, so the picture never reaches
+/// picture (#1311): 12 of 480 pixels. A chapter camera pulse (a scale of 1.02 at most) moves
+/// a scaled picture at most about 5 of those pixels past its fit, so the picture never reaches
 /// the band, even at the frame's edge and even mid-pulse; its content keeps the safe area's
 /// larger margin on top of this.
 const SLIDE_PICTURE_MARGIN_SHARE: f64 = 0.025;
@@ -1458,9 +1458,9 @@ mod tests {
     fn a_slide_text_stays_in_its_band_at_the_chapter_cameras_most() {
         use aula_stage::camera::{EASE, Key, View};
         // The camera of a chapter never goes past its mode's most (`aula_stage::camera`):
-        // a push-in grows the content by 4 % (zoom 0.04) and a drift shifts it by 0.11 units.
+        // `breathe` grows the content by 2 % (zoom 0.02) and a drift shifts it by 0.11 units.
         // No mode does both, but together they bound every mode. The text at TEXT_DEPTH grows
-        // by at most TEXT_DEPTH x 4 % and shifts by at most TEXT_DEPTH x 0.11 units; even the
+        // by at most TEXT_DEPTH x 2 % and shifts by at most TEXT_DEPTH x 0.11 units; even the
         // widest and tallest text of the band's inner box (10.8 x 2.2 units, `slideTextScene`)
         // must stay inside the band (the bottom third) at that most, so no word reaches the
         // picture above the band or the frame's bottom edge.
@@ -1472,7 +1472,7 @@ mod tests {
         }
         sink.camera(&[
             Key { frame: 30, view: View::default(), ease: EASE },
-            Key { frame: 60, view: View { zoom: 0.04, shift: [0.11, 0.0] }, ease: EASE },
+            Key { frame: 60, view: View { zoom: 0.02, shift: [0.11, 0.0] }, ease: EASE },
         ]);
         let mut s = sampler(&recording.borrow());
         let mut text_recording = Recording::default();
@@ -1491,8 +1491,8 @@ mod tests {
             "the tallest text ({lo:?}..{hi:?}) stays in the band ({top}..{h}) at the most"
         );
         assert!(
-            f64::from(green.transform[0]) <= 1.0 + TEXT_DEPTH * 0.04 + 1e-6,
-            "the text grows by TEXT_DEPTH x the push-in most at most: {}",
+            f64::from(green.transform[0]) <= 1.0 + TEXT_DEPTH * 0.02 + 1e-6,
+            "the text grows by TEXT_DEPTH x the zoom of `breathe` at most: {}",
             green.transform[0]
         );
     }

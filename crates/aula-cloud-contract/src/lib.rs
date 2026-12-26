@@ -674,12 +674,14 @@ data! {
         pub errors: Vec<Finding>,
     }
     /// A video of a build: its folder, the title, the description and the chapter count of its bundle, its
-    /// link, and the URL of its thumbnail.
+    /// length, its link, and the URL of its thumbnail.
     pub struct Video {
         pub video: String,
         pub title: String,
         pub description: Option<String>,
         pub chapters: i64,
+        /// Its length, with its title card and its first narrator.
+        pub seconds: f64,
         pub link: String,
         pub still: String,
     }
@@ -714,12 +716,6 @@ data! {
     pub struct Published {
         pub kind: BuildRoot,
         pub playlists: Vec<Playlist>,
-    }
-    /// A video link in a list or a detail page of a build or a version.
-    pub struct VideoLink {
-        pub video: String,
-        pub title: String,
-        pub link: String,
     }
     /// The state of a build (ADR 39): `queued` (it waits for a place to run) and `running` are not ended;
     /// `passed`, `failed`, `refused` and `stopped` are ended.
@@ -767,7 +763,6 @@ data! {
         /// The place in the queue of a build that waits: 1 for the next one that starts. Null: it does not wait.
         pub place: Option<i64>,
         pub step: Option<String>,
-        pub site: Option<String>,
         pub error: Option<String>,
         /// The number of the warnings of its check.
         pub warning_count: i64,
@@ -777,7 +772,6 @@ data! {
         /// How long it ran, or runs or waits until now, in milliseconds. Null: it ended and did not run.
         pub milliseconds: Option<i64>,
         pub created_at: String,
-        pub queued_at: Option<String>,
         pub ended_at: Option<String>,
         pub time: String,
         /// The number of the version of main that this build is, or null.
@@ -816,20 +810,11 @@ data! {
         pub errors: Vec<Finding>,
         /// The email of the person who stopped it. Null: no person did.
         pub stopped_by: Option<String>,
-        pub videos: Vec<BuiltVideo>,
+        pub videos: Vec<Video>,
         /// The link of its [`BuildLog`]: `BUILD_LOG`.
         pub log: String,
         /// The link of the whole log as plain text: `RAW_BUILD_LOG`.
         pub raw_log: String,
-    }
-    /// A video that a build made.
-    pub struct BuiltVideo {
-        pub video: String,
-        pub title: String,
-        pub link: String,
-        pub chapters: usize,
-        /// Its length, with its first narrator.
-        pub seconds: f64,
     }
     /// The newest build of a draft, for the page of an older one.
     pub struct NewestBuild {
@@ -1005,13 +990,14 @@ data! {
         /// Null when the commit has no build.
         pub check: Option<Check>,
     }
-    /// One commit, the links of its videos when its build passed, and its builds, newest first.
+    /// One commit, the link of its first video when its build passed, and its builds, newest first.
     pub struct CommitDetail {
         #[serde(flatten)]
         pub commit: CommitRow,
         /// The id of its first parent. Null: it is the first commit of the repository.
         pub parent: Option<String>,
-        pub videos: Vec<VideoLink>,
+        /// The link of its first video. Null: it has no build that passed.
+        pub video: Option<String>,
         pub builds: Vec<CommitBuild>,
     }
     /// A build on the page of its commit. Its row has the first error.
@@ -1045,12 +1031,6 @@ data! {
         /// The name of the draft that the version published.
         pub draft_name: String,
         pub summary: Option<String>,
-    }
-    /// A video of a branch, and the link of the same video on main when main has it.
-    pub struct BranchVideo {
-        #[serde(flatten)]
-        pub video: Video,
-        pub main: Option<String>,
     }
     /// A place in the code of a project: a folder or a file, at a ref.
     pub struct CodeLocation {
@@ -1374,7 +1354,6 @@ data! {
         pub commits: Vec<CommitRow>,
         /// The number of all the commits that Publish squashes or squashed.
         pub commit_count: usize,
-        pub videos: Vec<BranchVideo>,
         /// The titles of the videos that get another link when the draft is published: the old link then opens nothing.
         pub new_links: Vec<String>,
         /// The videos of the newest passed build of the draft, or null when no build of the draft passed.
@@ -1484,7 +1463,6 @@ data! {
     pub struct VideoDiffProps {
         pub bar: TopBarData,
         pub head: PageHead,
-        pub address: String,
         pub video: VideoChange,
         pub changes: Changes,
         pub from: DiffFrom,
@@ -1747,7 +1725,7 @@ data! {
     pub struct ListedPlaylistProps {
         pub bar: TopBarData,
         pub head: PageHead,
-        pub videos: Vec<ListedVideo>,
+        pub videos: Vec<Video>,
     }
     /// A listed project: only what anyone can see.
     pub struct ListedProject {
@@ -1762,20 +1740,7 @@ data! {
         pub description: Option<String>,
         /// The page of the playlist. Null for a project of one video.
         pub link: Option<String>,
-        pub videos: Vec<ListedVideo>,
-    }
-    /// A published video of a listed project.
-    pub struct ListedVideo {
-        pub video: String,
-        pub title: String,
-        pub description: Option<String>,
-        pub chapters: i64,
-        /// Its length, with its title card and its first narrator.
-        pub seconds: f64,
-        /// `/v/<link id>`.
-        pub link: String,
-        /// The URL of its thumbnail.
-        pub still: String,
+        pub videos: Vec<Video>,
     }
     /// The playlist of a video.
     pub struct VideoPlaylist {
@@ -1792,7 +1757,6 @@ data! {
     pub struct PlaylistProps {
         pub bar: TopBarData,
         pub head: PageHead,
-        pub address: String,
         pub title: String,
         pub description: Option<String>,
         /// Null when the project is not listed, and for the playlist of a commit.

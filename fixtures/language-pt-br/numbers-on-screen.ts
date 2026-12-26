@@ -4,7 +4,7 @@ export default AulaChapter({
   id: "numbers-on-screen",
   heading: say`Os números da tela`,
   metaphor: "os números escritos como se leem.",
-  camera: "push-in",
+  camera: "breathe",
   timeline: () => {
     const files = m.Text("1.024", { fontSize: 48 }).moveTo([-2.6, 1.4]);
     const version = m.Text("3,5", { fontSize: 48 }).moveTo([2.6, 1.4]);

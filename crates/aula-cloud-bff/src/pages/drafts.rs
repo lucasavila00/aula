@@ -2,8 +2,8 @@
 //! it, the commits of a branch, and the page of a commit.
 
 use aula_cloud_contract::{
-    BranchPath, BranchProps, BranchRow, BranchVideo, BranchVideoPath, BranchesProps, BuildState,
-    Check, CommitBuild, CommitDetail, CommitPath, CommitProps, CommitRow, CommitsProps, DiffFrom,
+    BranchPath, BranchProps, BranchRow, BranchVideoPath, BranchesProps, BuildState, Check,
+    CommitBuild, CommitDetail, CommitPath, CommitProps, CommitRow, CommitsProps, DiffFrom,
     DiffFromKind, DraftState, ListedBuild, ProjectPath, Squashed, TopBarDraft, TopBarLevel,
     VideoDiffProps,
 };
@@ -20,8 +20,7 @@ use super::builds::listed;
 use super::changes::base_of;
 use super::history::history_href;
 use super::view::{
-    View, drafts_href, head as titled, info, iso_time, links_of, missing, project_href,
-    relative_time,
+    View, drafts_href, head as titled, info, iso_time, missing, project_href, relative_time,
 };
 use crate::answer::Failure;
 use crate::builds::errors;
@@ -146,13 +145,6 @@ pub async fn draft_page(
     let said = said.as_ref().filter(|_| passed.is_some());
     let published = server.published(id).await?;
     let main = |video: &str| published.as_ref().and_then(|main| main.site.video(video));
-    let videos = of_head.into_iter().flat_map(|passed| &passed.site.videos);
-    let videos = server.commit_videos(address, videos, commit).into_iter();
-    let videos = videos.map(|video| {
-        let main = main(&video.video).map(|main| server.watch_link(&main.link_id));
-        BranchVideo { main, video }
-    });
-    let videos = videos.collect();
     let new_link = |video: &&SiteVideo| {
         matches!(state, DraftState::Open)
             && main(&video.id).is_some_and(|main| main.link_id != video.link_id)
@@ -201,7 +193,6 @@ pub async fn draft_page(
         builds: listed_builds,
         commits,
         commit_count: squashed.len(),
-        videos,
         new_links,
         current: current_videos,
         changes,
@@ -244,7 +235,6 @@ pub async fn video(
     Ok(VideoDiffProps {
         head: titled(&[&format!("Changes of {}", video.title), &project.name]),
         bar: view.bar_in_project(&project, project_href(address)),
-        address: address.to_string(),
         video,
         from: DiffFrom { kind: DiffFromKind::Draft, name, href: draft_href(address, branch) },
         base,
@@ -403,7 +393,7 @@ pub async fn commit(
     let changes = server.changes(&project, &base, said.as_ref(), id.as_str(), |_| None).await?;
     let code_changes =
         view.code_changes(&request, &project, commit.parents.first().cloned(), &id).await?;
-    let videos = passed.iter().flat_map(|passed| &passed.site.videos);
+    let video = passed.as_ref().map(|passed| &passed.site.videos[0].id);
     let row = row_of(&commit, &versions, server.check(&builds).await?);
     let mut attempts = Vec::new();
     for (row, build) in View::rows_of(&project, &builds).into_iter().zip(&builds) {
@@ -424,7 +414,7 @@ pub async fn commit(
         commit: CommitDetail {
             commit: row,
             parent: commit.parents.first().map(ToString::to_string),
-            videos: links_of(server.commit_videos(&project.address, videos, id.as_str())),
+            video: video.map(|video| server.commit_link(&project.address, id.as_str(), video)),
             builds: attempts,
         },
         changes,

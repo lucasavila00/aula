@@ -36,7 +36,7 @@ export default AulaChapter({
   heading: say`O código desenha cada nota`,
   metaphor:
     "plugues âmbar preenchem os encaixes vazios da coluna da linha do tempo, e cada plugue desenha uma imagem num quadro de vídeo ao lado.",
-  camera: "push-in",
+  camera: "breathe",
   timeline: () => {
     const main = columnAt(COLUMN_X);
     const [plug0] = main.plugs;

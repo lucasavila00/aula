@@ -49,9 +49,9 @@ mod bindings {
 use bindings::aula::engine::types::Diagnostic;
 use bindings::exports::aula::engine::engine::{
     AnimationBorrow, BarChartLayoutInfo, BooleanOp, CircumscribeFrame, CircumscribeSettings,
-    CodeSettings, CommandPlan, ExpandDirection, FieldRange, FlashSettings, Glyph, GraphLayout,
-    Guest, GuestAnimation, HostName, InputSampleType, LayoutOptions, MarkedText, Mismatches,
-    PackageParts, PolarLabel, PolarPlaneSettings, Rate, RateName, RiemannRectangle, RiemannSamples,
+    CodeSettings, ExpandDirection, FieldRange, FlashSettings, Glyph, GraphLayout, Guest,
+    GuestAnimation, HostName, InputSampleType, LayoutOptions, MarkedText, Mismatches, PackageParts,
+    PolarLabel, PolarPlaneSettings, Rate, RateName, RiemannRectangle, RiemannSamples,
     SecantSettings, ShapeStyleOptions, StreamLine as StreamLineRecord, TableGridOptions,
     TextSettings, TracedPathState,
 };
@@ -2901,8 +2901,8 @@ impl Guest for Component {
     fn keep_latest(file: String, now: f64, latest: String) -> Result<(), Diagnostic> {
         update::keep_latest(&file, now, &latest)
     }
-    fn plan_command(command: bindings::exports::aula::engine::engine::CommandName) -> CommandPlan {
-        command::plan_command(command)
+    fn narrates(command: bindings::exports::aula::engine::engine::CommandName) -> bool {
+        command::narrates(command)
     }
     fn one_version(
         cli: String,

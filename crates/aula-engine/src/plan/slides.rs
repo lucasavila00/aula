@@ -16,7 +16,7 @@ use crate::bindings::exports::aula::engine::engine::{self, SlideText};
 const MAX_SIZE: f64 = 28.0;
 
 /// The widest line, in scene units. The text rides the chapter camera at the depth 3, so a
-/// push-in grows it by up to 12 %: a full line is then 10.8 × 1.12 = 12.1 units wide, and keeps
+/// zoom grows it by up to 6 %: a full line is then 10.8 × 1.06 = 11.4 units wide, and keeps
 /// at least 1 unit at each side of the 14.22-unit frame.
 const TEXT_WIDTH: f64 = 10.8;
 

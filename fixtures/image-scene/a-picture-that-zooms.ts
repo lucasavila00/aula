@@ -3,12 +3,12 @@ import logo from "./pictures/logo.svg";
 
 // The pictures of the golden frames of #896: an SVG at its own size in the half-size frame of the
 // golden frames (4/3 units high: 40 pixels), and the same SVG that zooms to 4 times that size in
-// 2 seconds, with the push-in camera.
+// 2 seconds, with the breathe camera.
 export default AulaChapter({
   id: "a-picture-that-zooms",
   heading: say`A picture that zooms`,
   metaphor: "a magnifying glass over a logo.",
-  camera: "push-in",
+  camera: "breathe",
   timeline: () => {
     const still = m.Image(logo, { height: 4 / 3 }).shift(m.mul(m.LEFT, 4.6));
     const zoomed = m.Image(logo, { height: 4 / 3 }).shift(m.mul(m.RIGHT, 1.4));

@@ -36,7 +36,7 @@ export default AulaChapter({
   heading: say`El código dibuja cada nota`,
   metaphor:
     "enchufes ámbar llenan las ranuras vacías de la columna de tiempo, y cada enchufe dibuja una imagen en un marco de video a su lado.",
-  camera: "push-in",
+  camera: "breathe",
   timeline: () => {
     const main = columnAt(COLUMN_X);
     const [plug0] = main.plugs;

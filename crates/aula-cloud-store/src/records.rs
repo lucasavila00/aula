@@ -81,8 +81,6 @@ pub struct Build {
     pub platform: String,
     /// When it got its row.
     pub created_at: DateTime<Utc>,
-    /// When it started to wait.
-    pub queued_at: Option<DateTime<Utc>>,
     /// When it got a place to run.
     pub started_at: Option<DateTime<Utc>>,
     /// When it ended.
@@ -299,7 +297,7 @@ macro_rules! builds {
                    FROM builds WHERE state = 'queued'
                  ) AS waiting WHERE waiting.id = builds.id) AS place, step, site, error, warnings,
                  (SELECT email FROM people WHERE people.id = pushed_by) AS "person!",
-                 platform, created_at, queued_at, started_at, ended_at,
+                 platform, created_at, started_at, ended_at,
                  (SELECT email FROM people WHERE people.id = stopped_by) AS stopped_by FROM builds "# + $end,
             $($value),*
         )

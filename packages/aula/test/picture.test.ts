@@ -130,7 +130,7 @@ async function sized(scale: number): Promise<string[]> {
     id: "pictures",
     heading: say`Pictures`,
     metaphor: "a frame",
-    camera: "push-in",
+    camera: "breathe",
     timeline,
   });
   const project = await resolvedVideo(
@@ -182,9 +182,9 @@ describe("aula check", () => {
 
   test("the facts of a picture give the pixels of each side in the export, with the most zoom of the camera", async () => {
     await using _run = await videoRun(await pageEngine());
-    // 2 units high and 4 wide: 360 pixels across in the 720p export (60.05 a unit), times 1.04 for
+    // 2 units high and 4 wide: 360 pixels across in the 720p export (60.05 a unit), times 1.02 for
     // the most zoom of the camera. The rule picture-too-large of @beff/aula-method reads them.
-    expect(await sized(30)).toEqual(["pictures/logo.svg: 11241×5620"]);
+    expect(await sized(30)).toEqual(["pictures/logo.svg: 11025×5512"]);
   });
 
   test("a picture made where no chapter runs is an error", async () => {
