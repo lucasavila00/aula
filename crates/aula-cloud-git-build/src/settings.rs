@@ -1,54 +1,17 @@
-//! The settings of the git + build server: its settings file, and three variables of the environment.
+//! The settings of the git + build server: the settings file of the install, and three variables of the environment.
 
 use std::ffi::OsStr;
-use std::num::NonZeroU32;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use aula_cloud_store::Failure;
-use aula_cloud_store::bucket::Place;
-use aula_cloud_store::settings::{Access, Origin, check_language, read, wrong};
+use aula_cloud_store::settings::{Access, File, Limits, Origin, wrong};
 use aula_contract::NarrationLanguage;
-use serde::Deserialize;
 use url::Url;
 
 /// The most time that a narration has for the sentences that it started, when its build stops. Kubernetes gives 30 seconds
 /// for the whole stop.
 const NARRATED: Duration = Duration::from_secs(20);
-
-/// The settings file. The example of the image has each field.
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-struct File {
-    app_url: Url,
-    video_language: NarrationLanguage,
-    data_folder: PathBuf,
-    database_url: Url,
-    repositories_folder_name: String,
-    builds_folder: PathBuf,
-    s3: Place,
-    speech_server_url: Url,
-    limits: Limits,
-    /// Only the tests give one.
-    #[serde(default = "npm_registry")]
-    npm_registry_url: Url,
-}
-
-/// The limits of the builds.
-#[derive(Clone, Copy, Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct Limits {
-    /// The builds that one person starts in one hour.
-    pub builds_per_person_per_hour: NonZeroU32,
-    /// The builds that run at the same time. The next one waits.
-    pub builds_at_once: NonZeroU32,
-}
-
-/// npm's registry.
-fn npm_registry() -> Url {
-    let npm = aula_cloud_build::REGISTRY;
-    Url::parse(npm).unwrap_or_else(|error| panic!("{npm}: {error}"))
-}
 
 /// What the server reads of the install.
 pub struct Settings {
@@ -66,7 +29,7 @@ pub struct Settings {
     pub builds_folder: PathBuf,
     /// The URL of the speech server: it speaks each voice that is not of aula (`docs/contracts/voices.md`).
     pub speech_server_url: Url,
-    /// The limits of the builds.
+    /// The limits of the install.
     pub limits: Limits,
     /// npm's registry. It ends with `/`.
     pub npm_registry_url: Url,
@@ -82,9 +45,7 @@ impl Settings {
     ///
     /// A setting is wrong or missing. The error says which one.
     pub fn read(path: &Path, variable: impl Fn(&str) -> Option<String>) -> Result<Self, Failure> {
-        let file: File = read(path)?;
-        let app_url = Origin::of(&file.app_url)?;
-        check_language(path, file.video_language)?;
+        let file = File::read(path)?;
         let name = &file.repositories_folder_name;
         if Path::new(name).file_name() != Some(OsStr::new(name)) {
             let reason = format!(
@@ -92,8 +53,9 @@ impl Settings {
             );
             return Err(wrong(path, reason));
         }
+        let registry = || Url::parse(aula_cloud_build::REGISTRY).expect("a constant is a URL");
         Ok(Self {
-            app_url,
+            app_url: file.app_url,
             video_language: file.video_language,
             repositories: file.data_folder.join(name),
             data_folder: file.data_folder,
@@ -101,7 +63,7 @@ impl Settings {
             builds_folder: file.builds_folder,
             speech_server_url: file.speech_server_url,
             limits: file.limits,
-            npm_registry_url: file.npm_registry_url,
+            npm_registry_url: file.npm_registry_url.unwrap_or_else(registry),
             narrated: NARRATED,
         })
     }
@@ -115,9 +77,9 @@ mod tests {
 
     #[test]
     fn a_wrong_place_of_the_data_is_refused() {
-        let example = include_str!("../example/aula-cloud-git-build.jsonc");
+        let example = include_str!("../../aula-cloud-store/example/aula-cloud.jsonc");
         let folder = tempfile::tempdir().unwrap();
-        let path = folder.path().join("aula-cloud-git-build.jsonc");
+        let path = folder.path().join("aula-cloud.jsonc");
         let refused = |text: &str| {
             fs::write(&path, text).unwrap();
             let set = |_: &str| Some("set".to_owned());

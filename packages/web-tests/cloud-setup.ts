@@ -4,8 +4,8 @@
 // CDN, a fake npm registry that has the packed aula and its program,
 // the sign-in of an MCP client at the OAuth server of the app, and the calls of the MCP server and of git.
 //
-// The images are those of crates/aula-cloud-bff and crates/aula-cloud-git-build (`pnpm build:cloud-images`), each with
-// its settings file, and two volumes. The database is in the Postgres of compose.yaml, and the bucket in the S3 server, which run before the
+// The images are those of crates/aula-cloud-bff and crates/aula-cloud-git-build (`pnpm build:cloud-images`), with
+// one settings file, and two volumes. The database is in the Postgres of compose.yaml, and the bucket in the S3 server, which run before the
 // tests: `docker compose up --detach --wait postgres s3`. The speech server of the voices is the image of
 // https://github.com/lucasavila00/phonon-native-en.
 //
@@ -197,7 +197,7 @@ function installState(): LocalState {
   };
 }
 
-/** An install of the two images in the folder `app`: their settings files and the volumes. The
+/** An install of the two images in the folder `app`: their settings file and the volumes. The
  * containers have the network of this machine: the issuer and the fakes are at 127.0.0.1, and Docker makes no
  * network interface (Chromium fails its requests with `ERR_NETWORK_CHANGED` when the interfaces change). They run as the
  * user of the tests, who then reads the volumes. */
@@ -213,49 +213,39 @@ export async function installImages(
   // The server makes the database again.
   psql("postgres", `DROP DATABASE IF EXISTS "${DATABASE}" WITH (FORCE)`);
   inService("s3", "sh", "-c", 'rm -rf "$0" && mkdir "$0"', `/data/${BUCKET}`);
-  const { buildsPerPersonPerHour, buildsAtOnce, gitTokensPerPersonPerHour, mcpToolCallsPerPersonPerHour } = limits;
-  const both = {
+  const settings = {
     appUrl: APP,
     videoLanguage: "en",
     databaseUrl: `postgres://aula@127.0.0.1:5432/${DATABASE}`,
     s3: { endpointUrl: "http://127.0.0.1:7070", region: "us-east-1", bucketName: BUCKET },
-  };
-  const bff = {
-    ...both,
     oidcIssuerUrl: issuer,
     oidcClientId: CLIENT_ID,
     gitBuildUrl: GIT_BUILD,
-    limits: { gitTokensPerPersonPerHour, mcpToolCallsPerPersonPerHour },
-    cdnUrl: fakes?.host.url,
-  };
-  const gitBuild = {
-    ...both,
     dataFolder: "/data",
     repositoriesFolderName: "repositories",
     buildsFolder: "/builds",
     speechServerUrl: fakes?.speech ?? "http://127.0.0.1:9",
-    limits: { buildsPerPersonPerHour, buildsAtOnce },
+    limits,
+    cdnUrl: fakes?.host.url,
     npmRegistryUrl: fakes == null ? undefined : `${fakes.npm.url}/`,
   };
+  const settingsFile = join(app, "aula-cloud.jsonc");
+  await writeFile(settingsFile, JSON.stringify(settings, null, 2));
+  const settingsVolume = `${settingsFile}:/etc/aula-cloud/aula-cloud.jsonc:ro`;
   const user = `${String(process.getuid?.())}:${String(process.getgid?.())}`;
   const secrets = {
     DATABASE_PASSWORD,
     AWS_ACCESS_KEY_ID: "aula",
     AWS_SECRET_ACCESS_KEY: DATABASE_PASSWORD,
   };
-  /** The image `name` with its settings, the environment and the volumes: the function that starts it. */
-  const server = async (name: string, settings: object, variables: Record<string, string>, volumes: string[]) => {
-    const file = join(app, `${name}.jsonc`);
-    await writeFile(file, JSON.stringify(settings, null, 2));
-    volumes.push(`${file}:/etc/aula-cloud/${name}.jsonc:ro`);
+  /** Starts the image `name` with the environment and the volumes. */
+  const server = (name: string, variables: Record<string, string>, volumes: readonly string[]) => {
     // `docker run` gives the container the signal that stops it.
-    return () => {
-      const options = ["--rm", "--network", "host", "--user", user];
-      options.push(...Object.keys(variables).flatMap((variable) => ["-e", variable]));
-      options.push(...volumes.flatMap((volume) => ["-v", volume]));
-      const env = { ...process.env, ...variables };
-      return started("docker", ["run", ...options, name], { env }, " is ready ", () => undefined);
-    };
+    const options = ["--rm", "--network", "host", "--user", user];
+    options.push(...Object.keys(variables).flatMap((variable) => ["-e", variable]));
+    options.push(...volumes.flatMap((volume) => ["-v", volume]));
+    const env = { ...process.env, ...variables };
+    return started("docker", ["run", ...options, name], { env }, " is ready ", () => undefined);
   };
   // Keycloak gives alice's email in lower case: the server ignores the case.
   const ofBff = {
@@ -264,10 +254,10 @@ export async function installImages(
     TOKEN_SIGNING_SECRET,
     FORCED_ADMIN_EMAIL: "Alice@Example.com",
   };
-  const bffVolumes: string[] = [];
-  const gitBuildVolumes = [`${data}:/data`, `${builds}:/builds`];
-  const startBff = await server("aula-cloud-bff", bff, ofBff, bffVolumes);
-  const startGitBuild = await server("aula-cloud-git-build", gitBuild, secrets, gitBuildVolumes);
+  const bffVolumes = [settingsVolume];
+  const gitBuildVolumes = [settingsVolume, `${data}:/data`, `${builds}:/builds`];
+  const startBff = () => server("aula-cloud-bff", ofBff, bffVolumes);
+  const startGitBuild = () => server("aula-cloud-git-build", secrets, gitBuildVolumes);
   /** The two servers. When one does not start, the other one stops. */
   const servers = async (): Promise<Running> => {
     await using stack = new AsyncDisposableStack();
@@ -640,7 +630,7 @@ const CLIENT_SECRET = "the client secret of the tests";
 /** The secret of the install: it signs the card tokens of the app. */
 export const TOKEN_SIGNING_SECRET = "the signing secret of the tests!";
 
-/** The limits of an install (`limits` of the two settings files). */
+/** The limits of an install (`limits` of the settings file). */
 interface InstallLimits {
   readonly buildsPerPersonPerHour: number;
   readonly buildsAtOnce: number;

@@ -13,8 +13,8 @@ reach it. The library is only for the tests of the frontend server, which start 
 ## Run it
 
 `aula-cloud-git-build <settings file>`, with the password of the database in `DATABASE_PASSWORD`, and the access key
-of the bucket in `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY`. `example/aula-cloud-git-build.jsonc` has each
-setting. It listens on the port 8080. It ships only as a Docker image: `pnpm build:cloud-images`.
+of the bucket in `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY`. `crates/aula-cloud-store/example/aula-cloud.jsonc`
+has each setting: the two servers read the same file. It listens on the port 8080. It ships only as a Docker image: `pnpm build:cloud-images`.
 
 ## The two volumes
 

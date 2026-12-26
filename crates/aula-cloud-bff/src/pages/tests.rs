@@ -13,7 +13,7 @@ use aula_cloud_store::activity::Actor;
 use aula_cloud_store::people::PersonId;
 use aula_cloud_store::projects::{Address, Owner, Project, ProjectId, Unarchived, lock};
 use aula_cloud_store::records::BuildId;
-use aula_cloud_store::settings::Access;
+use aula_cloud_store::settings::{Access, Limits};
 use aula_contract::NarrationLanguage;
 use aula_git_server::Publish;
 use axum::body::{Body, to_bytes};
@@ -31,7 +31,7 @@ use url::Url;
 use crate::builds::tests::support::{SOON, until};
 use crate::builds::tests::{access, git_settings, listens, origin};
 use crate::server::{Server, router};
-use crate::settings::{Limits, Settings};
+use crate::settings::Settings;
 use crate::stores::bucket::TestBucket;
 use crate::stores::database::Databases;
 use crate::web_app::WebApp;
@@ -80,6 +80,8 @@ fn settings(access: Access, git_build_url: Url) -> Settings {
         limits: Limits {
             git_tokens_per_person_per_hour: NonZeroU32::MIN,
             mcp_tool_calls_per_person_per_hour: NonZeroU32::MIN,
+            builds_per_person_per_hour: NonZeroU32::MIN,
+            builds_at_once: NonZeroU32::MIN,
         },
         cdn_url: Url::parse(aula_cdn::HOSTED_ORIGIN).unwrap(),
     }

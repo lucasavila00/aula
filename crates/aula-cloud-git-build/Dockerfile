@@ -10,4 +10,4 @@ COPY aula-cloud-git-build /opt/aula-cloud/
 LABEL org.opencontainers.image.source=https://github.com/lucasavila00/aula
 USER 1000:1000
 EXPOSE 8080
-ENTRYPOINT ["/sbin/tini", "--", "/opt/aula-cloud/aula-cloud-git-build", "/etc/aula-cloud/aula-cloud-git-build.jsonc"]
+ENTRYPOINT ["/sbin/tini", "--", "/opt/aula-cloud/aula-cloud-git-build", "/etc/aula-cloud/aula-cloud.jsonc"]
