@@ -2,8 +2,8 @@
 //! sign-in. [`Server::listed_projects`] and [`Server::listed`] (`strangers.rs`) give the projects. The props have their own types, with only what anyone can see.
 
 use aula_cloud_contract::{
-    ListedHomeProps, ListedPlaylist, ListedPlaylistProps, ListedProject, ListedProjectProps,
-    ListedVideo, Page, PageHead, SiteRoot, TopBarData, TopBarUp,
+    ListedHomeProps, ListedPlaylist, ListedPlaylistProps, ListedProject, ListedProjectProps, Page,
+    PageHead, SiteRoot, TopBarData, TopBarUp,
 };
 use aula_cloud_store::projects::Project;
 use aula_inertia::{Reply, failure};
@@ -12,7 +12,7 @@ use axum::http::StatusCode;
 use super::playlist::{playlist_href, playlists};
 use super::projects::kind_of;
 use super::video::watch_href;
-use super::view::{bar_of_stranger, project_href, still_url};
+use super::view::{bar_of_stranger, project_href, video_of};
 use crate::answer::Failure;
 use crate::paging::page;
 use crate::server::Server;
@@ -92,23 +92,14 @@ fn listed_project(project: &Project, published: Option<&Site>) -> ListedProject 
     let has_pages = !playlists(&site.site).is_empty();
     let mut listed = Vec::new();
     for (one, of_playlist) in site.playlists() {
-        let mut videos = Vec::new();
-        for video in of_playlist {
-            videos.push(ListedVideo {
-                video: video.id.clone(),
-                title: video.title.clone(),
-                description: video.description.clone(),
-                chapters: video.chapters,
-                seconds: video.seconds,
-                link: watch_href(&video.link_id),
-                still: still_url(&project.address, video),
-            });
-        }
+        let videos = of_playlist.into_iter();
+        let videos =
+            videos.map(|video| video_of(&project.address, video, watch_href(&video.link_id)));
         listed.push(ListedPlaylist {
             title: one.title.clone(),
             description: one.description.clone(),
             link: has_pages.then(|| playlist_href(&project.address, None, &one.id)),
-            videos,
+            videos: videos.collect(),
         });
     }
     ListedProject { address, name, kind: kind_of(&site.site), playlists: listed }

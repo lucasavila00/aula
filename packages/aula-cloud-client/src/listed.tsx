@@ -1,32 +1,11 @@
 // The videos of a listed project for a person with no sign-in, in the lists of aula-ui: no menu, no draft and no comment.
 import type { Capabilities } from "@beff/diy";
 import { Playlists } from "aula-ui/playlist";
-import type { PlaylistPageVideo } from "aula-ui/playlist-page";
 
 import type { CloudInertiaCapability } from "./capabilities.ts";
-import { clockOf } from "./clock.ts";
-import type { ListedProject, ListedVideo } from "./generated/contract.ts";
+import type { ListedProject } from "./generated/contract.ts";
 import { visitHref } from "./links.ts";
-import { PLAYLIST_STRINGS } from "./project.tsx";
-
-/** A video of a listed project, for the lists of aula-ui. */
-export const listedVideo = ({
-  video,
-  title,
-  description,
-  chapters,
-  seconds,
-  link,
-  still,
-}: ListedVideo): PlaylistPageVideo => ({
-  id: video,
-  title,
-  description,
-  chapters,
-  length: clockOf(seconds),
-  href: link,
-  still,
-});
+import { PLAYLIST_STRINGS, videoOfList } from "./project.tsx";
 
 /** The playlists of a listed project, one row for each. */
 export function ListedRows({
@@ -45,7 +24,7 @@ export function ListedRows({
         id: `${address}-${String(at)}`,
         title: kind === "video" ? name : one.title,
         href: one.link,
-        videos: one.videos.map(listedVideo),
+        videos: one.videos.map((video) => videoOfList(video, true)),
       }))}
       strings={PLAYLIST_STRINGS}
       showPlaylistTitles={kind !== "video"}

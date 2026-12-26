@@ -305,6 +305,7 @@ const playlistsOf = (address: string, playlists: readonly StoryPlaylist[]): Row[
       title: videoTitle,
       description: null,
       chapters: chapters.length,
+      seconds: chapters.reduce((sum, [, seconds]) => sum + seconds, 0),
       link: videoLinkOf(address, id),
       still: still(id),
       lostComments: 0,

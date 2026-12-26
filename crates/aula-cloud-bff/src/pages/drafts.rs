@@ -20,8 +20,7 @@ use super::builds::listed;
 use super::changes::base_of;
 use super::history::history_href;
 use super::view::{
-    View, drafts_href, head as titled, info, iso_time, links_of, missing, project_href,
-    relative_time,
+    View, drafts_href, head as titled, info, iso_time, missing, project_href, relative_time,
 };
 use crate::answer::Failure;
 use crate::builds::errors;
@@ -394,7 +393,7 @@ pub async fn commit(
     let changes = server.changes(&project, &base, said.as_ref(), id.as_str(), |_| None).await?;
     let code_changes =
         view.code_changes(&request, &project, commit.parents.first().cloned(), &id).await?;
-    let videos = passed.iter().flat_map(|passed| &passed.site.videos);
+    let video = passed.as_ref().map(|passed| &passed.site.videos[0].id);
     let row = row_of(&commit, &versions, server.check(&builds).await?);
     let mut attempts = Vec::new();
     for (row, build) in View::rows_of(&project, &builds).into_iter().zip(&builds) {
@@ -415,7 +414,7 @@ pub async fn commit(
         commit: CommitDetail {
             commit: row,
             parent: commit.parents.first().map(ToString::to_string),
-            videos: links_of(server.commit_videos(&project.address, videos, id.as_str())),
+            video: video.map(|video| server.commit_link(&project.address, id.as_str(), video)),
             builds: attempts,
         },
         changes,
