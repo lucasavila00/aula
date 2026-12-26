@@ -555,6 +555,9 @@ impl Animation for Track {
     fn mobject(&self) -> Option<Mob> {
         None
     }
+    fn formula(&self) -> bool {
+        false
+    }
     fn set_rate(&mut self, rate: Rate) {
         self.rate = rate;
     }

@@ -16,6 +16,8 @@ no video: the engine component drives the chapter.
 
 - The scene stores each animation once, as declared segments. Code that the engine cannot
   describe (updaters, `alwaysRedraw`, animations in JavaScript) records `raw` keys.
+- The scene stores a loop (`m.Loop`, `looping.rs`) as one round of its animation, whose clock
+  starts again and again, and one layer that places the round.
 - A segment of a layer changes its path or its transform, not both (`fixtures/one-frame-streak`).
 - `RECORDING_BYTES` (1 GiB, `record.rs`) stops a chapter that keeps too much `raw` data,
   and `SCENE_BYTES` (1 MB after gzip, `weigh.rs`) is the limit of the finished scene.

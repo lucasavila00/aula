@@ -15,6 +15,7 @@
 | `add`, `sub`, `mul`, `norm` | NumPy operators on points. |
 | `METHOD_SELF`, `METHOD_FUNC` | Types only: Python's `__self__` and `__func__`. |
 | `Image` | A picture file (Images). |
+| `Loop` | An object that plays an animation again and again. In Manim: `cycle_animation`, an updater with `dt`. |
 | `PlotMobject` | The class of what `plot` makes. |
 | `Mobject.getPoints` | Manim's `points` attribute. |
 | `VDict.get`, `VDict.has` | Python's `vdict[key]` and `key in vdict`. |

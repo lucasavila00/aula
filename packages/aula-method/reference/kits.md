@@ -17,7 +17,7 @@ import { kit } from "../shared/my-kit/index.ts";
 - Its optional arguments are one last options object. Export the options interface, write one defaults object, and merge: `{ ...DEFAULTS, ...given }`.
 - Names follow Manim: camelCase. A component that works as a Manim class starts with a capital letter (`BalanceSheet`).
 - A component with methods is its group with the methods added: `Object.assign(group, methods)`. Export the type of the methods.
-- A component with ambient motion gives the `ValueTracker`s that its updater reads. It gives no method that changes the object. Refer to [Updaters in a move](./chapters.md#updaters-in-a-move).
+- A component with motion that repeats returns a loop, or a group that has loops (`m.Loop`). The chapter places it, adds it, fades it and removes it as each other object. Refer to [A loop](./chapters.md#a-loop).
 - A layout can scale or move a component. A component that keeps geometry numbers reads them again from its drawing (`follower` in `example-kit`).
 
 ## Domain checks

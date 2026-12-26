@@ -300,7 +300,7 @@ interface engine {
     get-subpath-split-indices-from-points: func(points: list<point>, tolerance: f64) -> result<list<tuple<u32, u32>>, diagnostic>;
     /// Takes the style of `other`, and with `family`, the styles of its children paired
     /// evenly (Manim `match-style`).
-    match-style: func(other: borrow<mobject>, family: bool);
+    match-style: func(other: borrow<mobject>, family: bool) -> result<_, diagnostic>;
     /// The style setters change the family, or the node only (Manim's `family`).
     set-fill: func(color: option<color>, opacity: option<f64>, family: option<bool>) -> result<_, diagnostic>;
     set-stroke: func(color: option<color>, width: option<f64>, opacity: option<f64>, family: option<bool>) -> result<_, diagnostic>;
@@ -308,10 +308,10 @@ interface engine {
     set-opacity: func(opacity: f64, family: bool) -> result<_, diagnostic>;
     fade: func(darkness: f64, family: bool) -> result<_, diagnostic>;
     /// Manim `set_cap_style` (of the family, or of the node only).
-    set-cap-style: func(cap: cap-style, family: bool);
+    set-cap-style: func(cap: cap-style, family: bool) -> result<_, diagnostic>;
     cap-style: func() -> cap-style;
     /// Manim's `joint_type` (of the family, or of the node only).
-    set-joint-type: func(joint: joint-type, family: bool);
+    set-joint-type: func(joint: joint-type, family: bool) -> result<_, diagnostic>;
     joint-type: func() -> joint-type;
     /// Manim `set_z_index(z, family)`: the frame draws the members sorted by it.
     set-z-index: func(z: f64, family: bool) -> result<_, diagnostic>;
@@ -1063,6 +1063,10 @@ interface engine {
   rotating: func(m: borrow<mobject>, angle: f64, about: option<point>, edge: point) -> result<animation, diagnostic>;
   /// The centre of `m` goes along the own path of `path`, by its length (Manim `MoveAlongPath`).
   move-along-path: func(m: borrow<mobject>, path: borrow<mobject>) -> result<animation, diagnostic>;
+  /// The object that plays `a` again and again, from the part `start-at` (0 to 1) of its first round
+  /// (`m.Loop`). It takes the animation: no play can have it after this call. An error when the
+  /// animation has no formula, or when a function of the author makes the loop on each step.
+  looped: func(a: borrow<animation>, start-at: f64) -> result<mobject, diagnostic>;
   /// Parts of `source` and `target` with the same key morph, in order; the others fade.
   /// At the end `target` takes the place of `source`. One key for each child. `key-map`: a
   /// source key and a target key whose parts fade-transform piece by piece.
@@ -1513,7 +1517,7 @@ interface engine {
   /// One layer of a scene, from the bottom: the frames where it shows (`start` to before
   /// `stop`), its flags (chrome 1, picture 2, notice 16), the cap and the join of a shape
   /// (`cap | join << 8`) or the picture of a picture layer, and its segments in time order.
-  record scene-layer { start: u32, stop: u32, %flags: u32, extra: u32, segments: list<scene-segment> }
+  record scene-layer { start: u32, stop: u32, %flags: u32, extra: u32, parent: option<u32>, segments: list<scene-segment> }
   /// The parts of a scene that its checks and tests read: its layers, its words (its outlines,
   /// the data of its segments and the values of its keys) and the word where each outline starts.
   record scene-parts { layers: list<scene-layer>, words: list<u32>, outlines: list<u32> }

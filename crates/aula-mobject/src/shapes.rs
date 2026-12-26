@@ -333,6 +333,7 @@ impl Mob {
     /// ([`Kind::Arrow`]), or an axis for a number line ([`Kind::Axis`]): the tip is its first
     /// child. False for a node without its own path.
     pub fn add_tip(&self, tip_length: f64, tip_width: f64, at_start: bool) -> bool {
+        crate::looping::reshapes(self);
         let tuples = self.bezier_tuples();
         let (Some(first), Some(last)) = (tuples.first(), tuples.last()) else { return false };
         let (anchor, inward) = if at_start {

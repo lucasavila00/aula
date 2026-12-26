@@ -297,6 +297,15 @@ pub trait Animation {
     fn depth(&self) -> usize {
         1
     }
+    /// The objects that the animation changes or shows ([`crate::looping::Saved`]).
+    fn objects(&self) -> Vec<Mob> {
+        self.mobject().into_iter().collect()
+    }
+    /// False for an animation that a function computes on each step: a loop needs a formula
+    /// ([`crate::looping`]).
+    fn formula(&self) -> bool {
+        true
+    }
     /// After `begin`: true when the animation declared each leaf that it changes
     /// ([`crate::declare`]), so the frames between `begin` and `finish` need no `interpolate`.
     fn declared(&self) -> bool {
@@ -469,6 +478,9 @@ pub(crate) fn align_data(a: &Mob, b: &Mob) {
     {
         let (mut na, mut nb) = (a.node_mut(), b.node_mut());
         Path::align(&mut na.path, &mut nb.path, ca, cb);
+    }
+    if a.has_points() && b.has_points() {
+        crate::looping::takes(a, b);
     }
     for (x, y) in a.children().iter().zip(b.children()) {
         align_data(x, &y);
@@ -675,6 +687,9 @@ impl Animation for Morph {
 
     fn mobject(&self) -> Option<Mob> {
         Some(self.mob.clone())
+    }
+    fn objects(&self) -> Vec<Mob> {
+        std::iter::once(&self.mob).chain(&self.replace_with).cloned().collect()
     }
     fn introduces(&self) -> bool {
         self.introducer
@@ -899,6 +914,7 @@ pub(crate) struct Partial {
 
 impl Animation for Partial {
     fn begin(&mut self, stage: &mut Stage) {
+        crate::looping::reshapes(&self.mob);
         if !self.reverse {
             stage.add(&self.mob);
         }
@@ -1089,6 +1105,12 @@ impl Animation for Group {
     fn mobject(&self) -> Option<Mob> {
         None
     }
+    fn objects(&self) -> Vec<Mob> {
+        self.anims.iter().flat_map(|a| a.0.objects()).collect()
+    }
+    fn formula(&self) -> bool {
+        self.anims.iter().all(|a| a.0.formula())
+    }
     fn set_rate(&mut self, rate: Rate) {
         self.rate = rate;
     }
@@ -1212,6 +1234,12 @@ impl Animation for Succession {
     fn mobject(&self) -> Option<Mob> {
         None
     }
+    fn objects(&self) -> Vec<Mob> {
+        self.anims.iter().flat_map(|a| a.0.objects()).collect()
+    }
+    fn formula(&self) -> bool {
+        self.anims.iter().all(|a| a.0.formula())
+    }
     fn set_rate(&mut self, rate: Rate) {
         self.rate = rate;
     }
@@ -1287,6 +1315,9 @@ impl Animation for Driven {
     fn mobject(&self) -> Option<Mob> {
         self.mob.clone()
     }
+    fn formula(&self) -> bool {
+        false
+    }
     fn set_rate(&mut self, _rate: Rate) {}
     fn set_lag_ratio(&mut self, _lag_ratio: f64) {}
     fn set_remover(&mut self) {
@@ -1338,6 +1369,8 @@ pub(crate) struct TransformMatching {
 
 impl Animation for TransformMatching {
     fn begin(&mut self, stage: &mut Stage) {
+        crate::looping::reshapes(&self.source);
+        crate::looping::reshapes(&self.target);
         stage.add(&self.incoming);
         for m in &mut self.morphs {
             m.begin(stage);
@@ -1383,6 +1416,9 @@ impl Animation for TransformMatching {
     }
     fn mobject(&self) -> Option<Mob> {
         Some(self.source.clone())
+    }
+    fn objects(&self) -> Vec<Mob> {
+        vec![self.source.clone(), self.target.clone()]
     }
     fn set_rate(&mut self, rate: Rate) {
         for m in &mut self.morphs {
@@ -1787,8 +1823,10 @@ impl SpiralIn {
             shape.rotate_about(TAU * t, self.shape_center);
             let center = center_of_mass(shape);
             shape.rotate_about(-TAU * t, center);
-            shape.set_fill_opacity(js_min(fill, (t * fill) / self.fade_in_fraction));
-            shape.set_stroke_opacity(js_min(stroke, (t * stroke) / self.fade_in_fraction));
+            let share = |opacity: f64| js_min(opacity, (t * opacity) / self.fade_in_fraction);
+            shape.restyle(true, |s| {
+                (s.fill_opacity, s.stroke_opacity) = (share(fill), share(stroke));
+            });
         }
     }
 }
@@ -1814,6 +1852,9 @@ impl Animation for SpiralIn {
     }
     fn mobject(&self) -> Option<Mob> {
         Some(self.mob.clone())
+    }
+    fn formula(&self) -> bool {
+        false
     }
     fn set_rate(&mut self, rate: Rate) {
         self.rate = rate;
@@ -1979,6 +2020,9 @@ impl Animation for ApplyWave {
     }
     fn mobject(&self) -> Option<Mob> {
         Some(self.mob.clone())
+    }
+    fn formula(&self) -> bool {
+        false
     }
     fn set_rate(&mut self, rate: Rate) {
         self.rate = rate;
