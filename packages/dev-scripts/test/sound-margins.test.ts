@@ -106,7 +106,10 @@ function plainVoice(runStorage: RunStorage): VoiceBag {
 }
 
 /** The weight file of the live voice of `language`. */
-async function weightsOf(capabilities: Capabilities<AssetsCapability>, language: NarrationLanguage): Promise<Uint8Array> {
+async function weightsOf(
+  capabilities: Capabilities<AssetsCapability>,
+  language: NarrationLanguage,
+): Promise<Uint8Array> {
   const file = getEngine(tested).site.voiceFiles(language)[0];
   if (file == null) throw new Error(`the live voice of ${language} has no weight file`);
   const weights = await capabilities.assets.hosted(file);
