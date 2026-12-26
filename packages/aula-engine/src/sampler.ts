@@ -47,8 +47,8 @@ interface PictureInfo {
 export interface SceneInfo {
   width: number;
   height: number;
-  /** Output frames: one more than the last. */
-  frames: number;
+  /** The length. */
+  seconds: number;
   /** The colour behind everything: red, green, blue, each 0..=1. */
   background: [number, number, number];
   pictures: PictureInfo[];
@@ -221,7 +221,7 @@ export class SceneSampler implements Disposable {
     this.info = {
       width: e.width(handle),
       height: e.height(handle),
-      frames: e.frames(handle),
+      seconds: e.seconds(handle),
       background: [e.background(handle, 0), e.background(handle, 1), e.background(handle, 2)],
       pictures: Array.from({ length: e.pictures(handle) }, (_, i) => ({
         width: e.picture_width(handle, i),

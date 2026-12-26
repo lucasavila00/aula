@@ -227,7 +227,7 @@ mod tests {
         let r = recorded(1, 1.0);
         assert!(r.frames() > 100);
         let scene = r.scene([0.0, 0.0, 0.0]);
-        assert_eq!(scene.frames as usize, r.frames());
+        assert_eq!(scene.seconds, r.frames() as f64 / aula_stage::chapter::FPS);
         assert!(scene.layers.len() > 10);
     }
 

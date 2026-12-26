@@ -1418,16 +1418,16 @@ interface engine {
   /// shape changes in one step after it, its outline, the place (`x`, `y`) of the first point of the
   /// outline, and its paint (as that of the segment).
   record scene-key { at: f64, step: bool, outline: u32, x: f32, y: f32, paint: list<f32> }
-  /// One segment of a layer of a scene: it draws the layer after its time `from` (the first one
+  /// One segment of a layer of a scene: it draws the layer after the second `from` (the first one
   /// also before it). `kind` is its kind and `data` the word where its data starts. `paint` is
   /// the paint at its start (of a border-fill segment, of the border): the fill red, green, blue
   /// and opacity, then the stroke red, green, blue, opacity and width. `keys` are the key shapes of
   /// a segment that code drew.
   record scene-segment { %from: f64, kind: u32, data: u32, paint: list<f32>, keys: list<scene-key> }
-  /// One layer of a scene, from the bottom: the frames where it shows (`start` to before
+  /// One layer of a scene, from the bottom: the seconds where it shows (`start` to before
   /// `stop`), its flags (chrome 1, picture 2, notice 16), the cap and the join of a shape
   /// (`cap | join << 8`) or the picture of a picture layer, and its segments in time order.
-  record scene-layer { start: u32, stop: u32, %flags: u32, extra: u32, parent: option<u32>, segments: list<scene-segment> }
+  record scene-layer { start: f64, stop: f64, %flags: u32, extra: u32, parent: option<u32>, segments: list<scene-segment> }
   /// The parts of a scene that its checks and tests read: its layers, its words (its outlines
   /// and the data of its segments) and the word where each outline starts.
   record scene-parts { layers: list<scene-layer>, words: list<u32>, outlines: list<u32> }

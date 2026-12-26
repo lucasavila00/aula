@@ -97,7 +97,7 @@ function partEnds(scene: SceneFile): number[] {
   if (circle == null) throw new Error("no layer grows");
   const grows = circle.segments.findIndex((s) => animated(s.kind));
   const last = circle.segments[grows + 1]?.from ?? 0;
-  return [circle.start / FPS, (last + 1) / FPS];
+  return [circle.start, last + 1 / FPS];
 }
 
 /** The ends of the parts of a move with two plays on its say (20 words, 6 s on the fake

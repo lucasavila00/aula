@@ -29,8 +29,8 @@ The exports, in the order of use:
 
 The header of a loaded scene, read here so that no caller reads the offsets of its file:
 
-- `width(handle)`, `height(handle)`: the size of its frame in pixels. `frames(handle)`: its
-  output frames, one more than the last. `background(handle, k)`: component `k` (red, green,
+- `width(handle)`, `height(handle)`: the size of its frame in pixels. `seconds(handle)`: its
+  length. `background(handle, k)`: component `k` (red, green,
   blue, each 0..=1) of the colour behind everything.
 - `words_ptr(handle)`: the address of the words of the scene (its outlines, the data of its
   segments and the values of its keys), a multiple of 4. A command whose path id is not 0

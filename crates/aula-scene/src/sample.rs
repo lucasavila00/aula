@@ -23,7 +23,7 @@
 //! pixels.
 //!
 //! The time is exact: there is no nearest frame. A layer shows when `start <= time < stop`. For each
-//! layer that shows (from the index of its block of frames), the sampler
+//! layer that shows (from the index of its second), the sampler
 //! finds the segment at that time (a binary search), and computes it ([`crate::scene::Kind`]):
 //! the progress `u` of a segment of an animation comes from its clock, and each clock is
 //! computed one time for each frame.
@@ -49,7 +49,6 @@ use aula_mobject::geometry::{Affine, IDENTITY, apply, compose};
 use aula_mobject::path::{part_piece, part_range, point_at_share};
 use aula_mobject::rate::{Named, table_at};
 use aula_stage::chapter::FPS;
-use aula_stage::clock::Clock;
 
 use crate::binary::{
     CHROME, LOOP, LayerRef, NO_LOOP, NOTICE, PICTURE, SceneView, SegmentRef, TIME, kind, window,
@@ -258,8 +257,8 @@ impl Sampler {
         let scene = SceneView::new(&bytes)?;
         // The words that each layer can need on one frame, added over the layers that show
         // together (a sweep over their starts and stops).
-        let mut events: Vec<(u32, i64)> = Vec::with_capacity(2 * scene.layers());
-        let mut geometry: Vec<(u32, i64)> = Vec::with_capacity(2 * scene.layers());
+        let mut events: Vec<(f64, i64)> = Vec::with_capacity(2 * scene.layers());
+        let mut geometry: Vec<(f64, i64)> = Vec::with_capacity(2 * scene.layers());
         for i in 0..scene.layers() {
             let layer = scene.layer(i);
             events.push((layer.start, 1));
@@ -282,9 +281,9 @@ impl Sampler {
                 geometry.push((layer.stop, -i64::from(most)));
             }
         }
-        let peak = |events: &mut Vec<(u32, i64)>| {
-            // A layer stops before the next one starts at the same frame.
-            events.sort_by_key(|e| (e.0, e.1));
+        let peak = |events: &mut Vec<(f64, i64)>| {
+            // A layer stops before the next one starts at the same time.
+            events.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
             let (mut now, mut most) = (0i64, 0i64);
             for e in events.iter() {
                 now += e.1;
@@ -460,16 +459,17 @@ impl Sampler {
         out.commands.push(op::CLEAR);
         out.commands.extend(scene.background().map(f32::to_bits));
         let camera = camera_at(&scene, moment(&scene, camera));
-        // A layer is in one node of the path of the block of `t`: the lists of the nodes have no
+        let now = t + NEAR;
+        // A layer is in one node of the path of the second of `now`: the lists of the nodes have no
         // layer in common, and together they are in the drawing order once sorted.
         self.layers.clear();
-        for range in scene.nodes(t as u32) {
+        for range in scene.nodes(now) {
             self.layers.extend(range.map(|i| scene.indexed(i) as u32));
         }
         self.layers.sort_unstable();
         for &id in &self.layers {
             let layer = scene.layer(id as usize);
-            if t < f64::from(layer.start) || t >= f64::from(layer.stop) {
+            if now < layer.start || now >= layer.stop {
                 continue;
             }
             if !chrome && layer.flags & CHROME != 0 && layer.flags & NOTICE == 0 {
@@ -494,10 +494,13 @@ impl Sampler {
     }
 }
 
-/// The time `seconds` in the frames of the scene, not rounded: from its start to just before its end.
+/// The float error of a time, in seconds: a caller computes the time of a start or of a stop in
+/// another way than the engine did, and gets the picture of that time.
+const NEAR: f64 = 1e-8;
+
+/// The time `seconds` of the scene: from its start to just before its end.
 fn moment(scene: &SceneView, seconds: f64) -> f64 {
-    let end = f64::from(scene.frames().max(1)).next_down();
-    Clock { rate: FPS, fps: FPS }.moment(seconds).clamp(0.0, end)
+    seconds.clamp(0.0, scene.seconds() - 2.0 * NEAR)
 }
 
 /// The buffers that one frame writes, and its clocks.
@@ -525,10 +528,17 @@ impl Clocks<'_> {
         let c = scene.clock(id);
         let parent = if c.parent == TIME { t } else { self.at(scene, c.parent, t) };
         let x = c.a * parent - c.b;
-        let value = if c.rate == RATE_LOOP { x.rem_euclid(1.0) } else { rate(scene, c.rate, x) };
+        let value = if c.rate == RATE_LOOP { part_of_round(x) } else { rate(scene, c.rate, x) };
         self.values[id as usize] = (self.stamp, value);
         value
     }
+}
+
+/// The part of the round that is done after `rounds` rounds. The end of a round is the start of the
+/// next one, also with the float error of the time.
+fn part_of_round(rounds: f64) -> f64 {
+    let whole = rounds.round();
+    if (rounds - whole).abs() < NEAR { 0.0 } else { rounds.rem_euclid(1.0) }
 }
 
 /// Rate `id` of the scene at `x` (clamped to 0 to 1).
@@ -643,7 +653,7 @@ fn drawn_in_loop(
         NO_LOOP => None,
         id => Some(round_at(scene, id, t, out)?),
     };
-    let seg = segment_at(scene, layer, round.map_or(t, |r| r.done));
+    let seg = segment_at(scene, layer, round.map_or(t - NEAR, |r| r.done));
     Some((drawn(scene, &seg, t, out)?, round))
 }
 
@@ -701,14 +711,17 @@ pub fn picture_reach(scene: &SceneView) -> Vec<[f64; 2]> {
     let mut reach = vec![[0.0f64; 2]; scene.pictures()];
     let mut clocks = vec![(0, 0.0); scene.clocks()];
     let (mut commands, mut geometry, mut loops) = (Vec::new(), Vec::new(), Vec::new());
+    let mut stamp = 0;
     for i in 0..scene.layers() {
         let layer = scene.layer(i);
         let Some(most) = reach.get_mut(layer.extra as usize).filter(|_| layer.flags & PICTURE != 0)
         else {
             continue;
         };
-        for k in layer.start..layer.stop {
-            let t = f64::from(k);
+        let steps = ((layer.stop - layer.start) * FPS).round() as u32;
+        for k in 0..steps {
+            let t = layer.start + f64::from(k) / FPS;
+            stamp += 1;
             let view =
                 if layer.flags & (CHROME | NOTICE) != 0 { IDENTITY } else { camera_at(scene, t) };
             geometry.clear();
@@ -716,7 +729,7 @@ pub fn picture_reach(scene: &SceneView) -> Vec<[f64; 2]> {
             let mut out = Out {
                 commands: &mut commands,
                 geometry: &mut geometry,
-                clocks: Clocks { values: &mut clocks, stamp: k + 1 },
+                clocks: Clocks { values: &mut clocks, stamp },
                 loops: &mut loops,
             };
             if let Some((m, _)) = picture_at(scene, &layer, t, &mut out) {
@@ -1136,6 +1149,11 @@ mod tests {
         k.into() / FPS
     }
 
+    /// The number of the frames of the scene of `s`.
+    fn frames(s: &Sampler) -> u32 {
+        (s.scene().seconds() * FPS).round() as u32
+    }
+
     fn f(w: u32) -> f32 {
         f32::from_bits(w)
     }
@@ -1229,7 +1247,7 @@ mod tests {
         rect.shift([1.0, 0.0]);
         r.frame(std::slice::from_ref(&rect));
         let mut s = sampler(&r);
-        assert_eq!(s.scene().frames(), 4);
+        assert_eq!(s.scene().seconds(), at(4));
         let at = |s: &mut Sampler, k| fills(s.frame(at(k), at(k)));
         let (first, last) = (at(&mut s, 0), at(&mut s, 3));
         assert_eq!(first.len(), 1);
@@ -1616,18 +1634,19 @@ mod tests {
                 clocks: Clocks { values: &mut clocks, stamp: 1 },
                 loops: &mut loops,
             };
-            shape(&scene, &layer, t, IDENTITY, &mut out);
+            shape(&scene, &layer, at(t), IDENTITY, &mut out);
             let frame = Frame { commands: &commands, geometry: &geometry };
             let [fill] = <[Command; 1]>::try_from(fills(frame)).unwrap();
             let [a, b, c, d, e, f] = fill.transform.map(f64::from);
             let points = outline_points(&words, fill.path[1]);
             // The middle of the square: of its first and its third corner (points 0 and 6).
             let [x, y] = [0, 1].map(|k| (points[0][k] + points[6][k]) / 2.0);
-            let at = [a * x + c * y + e, b * x + d * y + f];
+            let middle = [a * x + c * y + e, b * x + d * y + f];
             // The loop starts one frame before frame 0.
             let (sin, cos) = ((t + 1.0) / 6.0 * std::f64::consts::TAU).sin_cos();
             let right = pixel([2.0 * cos, 2.0 * sin]);
-            assert!((at[0] - right[0]).hypot(at[1] - right[1]) < 0.01, "{t}: {at:?} {right:?}");
+            let away = (middle[0] - right[0]).hypot(middle[1] - right[1]);
+            assert!(away < 0.01, "{t}: {middle:?} {right:?}");
         }
     }
 
@@ -1719,8 +1738,8 @@ mod tests {
     /// [`POINT_ERROR`](crate::keys::POINT_ERROR) of each other. The outlines of `kept` keep
     /// more outlines than `lines` has.
     fn assert_same_frames(lines: &mut Sampler, kept: &mut Sampler) {
-        let frames = lines.scene().frames();
-        assert_eq!(frames, kept.scene().frames());
+        let frames = frames(lines);
+        assert_eq!(lines.scene().seconds(), kept.scene().seconds());
         for k in 0..frames {
             let (a, b) = (drawn(lines, k), drawn(kept, k));
             if std::env::var("DEBUG_FRAMES").is_ok() {
@@ -2038,8 +2057,8 @@ mod tests {
             }
             c.hold(&here(), Some(4.0)).unwrap();
         });
-        let frames = lines.scene().frames();
-        assert_eq!(frames, kept.scene().frames());
+        let frames = frames(&lines);
+        assert_eq!(lines.scene().seconds(), kept.scene().seconds());
         let mut most: f32 = 0.0;
         for k in 0..frames {
             let (a, b) = (drawn(&mut lines, k), drawn(&mut kept, k));
@@ -2196,6 +2215,29 @@ mod tests {
         assert_same_frames(&mut lines, &mut kept);
     }
 
+    /// A shape shows when `start <= time < stop`, also when the caller computes the time of its start
+    /// or of its stop with a float error. The layer starts and stops between two frames of 1/60 second.
+    #[test]
+    fn a_shape_shows_from_its_start_to_just_before_its_stop() {
+        let mut r = Recording::default();
+        r.frame(&[]);
+        r.frame(&[rectangle(1.0, 1.0).set_fill(Color::hex("#FF0000"), 1.0)]);
+        r.frame(&[]);
+        let mut scene = r.scene([0.0; 3]);
+        assert_eq!((scene.layers[0].start, scene.layers[0].stop), (at(1), at(2)));
+        (scene.seconds, scene.layers[0].start, scene.layers[0].stop) = (3.0, 1.2345, 2.0);
+        let mut s = Sampler::new(scene.to_bytes()).unwrap();
+        let mut shows = |t: f64| !fills(s.frame(t, t)).is_empty();
+        let error = 1e-12;
+        for (t, shown) in
+            [(0.5, false), (1.2344, false), (1.2345, true), (1.9999, true), (2.0, false)]
+        {
+            assert_eq!(shows(t), shown, "{t} s");
+            assert_eq!(shows(t - error), shown, "just before {t} s");
+            assert_eq!(shows(t + error), shown, "just after {t} s");
+        }
+    }
+
     /// A scene of 1 000 layers that each show for 10 frames: the commands of a frame name only
     /// the layers of that frame, and frames sampled in reverse order equal frames sampled in
     /// order.
@@ -2208,8 +2250,8 @@ mod tests {
         }];
         let layers = 1000u32;
         let layer = |i: u32| Layer {
-            start: i,
-            stop: i + 10,
+            start: at(i),
+            stop: at(i + 10),
             chrome: false,
             notice: false,
             parent: None,
@@ -2228,7 +2270,7 @@ mod tests {
         let scene = Scene {
             width: 854,
             height: 480,
-            frames: layers + 10,
+            seconds: at(layers + 10),
             background: [0.0; 3],
             camera: vec![],
             layers: (0..layers).map(layer).collect(),
@@ -2238,7 +2280,7 @@ mod tests {
             pictures: vec![],
         };
         let mut s = Sampler::new(scene.to_bytes()).unwrap();
-        let frames = s.scene().frames();
+        let frames = frames(&s);
         let names = |s: &mut Sampler, k: u32| -> Vec<u32> {
             fills(s.frame(at(k), at(k)))
                 .iter()
