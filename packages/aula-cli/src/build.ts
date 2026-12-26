@@ -50,6 +50,7 @@ import type {
 } from "aula-engine/site";
 import type { SiteCapability, FsCapability } from "aula-project/program";
 import type { NarratorCapability } from "aula-voice";
+import type { ChecksCapability } from "aula-video";
 
 import type {
   DrawCapability,
@@ -376,6 +377,7 @@ type BuildCapabilities = Capabilities<
   | FsCapability
   | HostedCapability
   | ChaptersCapability
+  | ChecksCapability
   | LogCapability
   | NarratorCapability
   | NativeVoiceCapability

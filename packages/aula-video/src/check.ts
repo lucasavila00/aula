@@ -2,6 +2,7 @@
 // narration and draws (`ChapterWork`). The order pass needs no narration: each move belongs to its say, so its checks look at
 // the pictures in the order of the moves. This file adds the findings of the video.
 
+import type { Capability } from "@beff/diy";
 import { checkFonts, checkLexicon, checkNarrator, type ResolvedVideo } from "@beff/aula";
 import {
   type ChapterCheck,
@@ -11,16 +12,23 @@ import {
   type ChapterText,
   type CheckedChapter,
   type CheckedChapters,
+  type CheckedVideo,
+  type CheckEnd,
+  type CheckOptions,
+  type CheckRun,
   type Diagnostic,
   type DrawKeeps,
+  type CheckedTimeline,
   type DrawnTimeline,
   type Host,
   isError,
   type Pace,
-  type ScriptCue,
-  scriptCues,
-  type UnclearWord,
+  type PreviewCheck,
+  type PreviewTiming,
+  type Script,
+  type SnapshotVideo,
   videoText,
+  type WordNote,
 } from "aula-engine";
 
 import type { ChapterDraw } from "./chapter-work.ts";
@@ -37,8 +45,44 @@ export interface ChapterWork {
   draw(call: ChapterDraws): Promise<ChapterDraw[]>;
 }
 
-/** What the passes of `check` on one project gave, and the text of each chapter. The engine joins
- * the findings and counts them (`video-check`, `preview-end`). */
+/** The model of a check, and what the commands print of it. The program has them (crates/aula-check). */
+export interface Checks {
+  /** The model of a video: each finding on its item, on its chapter or on the video, the notes of the words, the times and
+   * the pace. */
+  readonly model: (chapters: readonly CheckedChapter[], options: CheckOptions) => CheckedVideo;
+  /** The lines of `aula check`, and whether it passed. */
+  readonly end: (run: CheckRun) => CheckEnd;
+  /** The JSON of `aula check --json` for an error that stops the command. */
+  readonly errorJson: (name: string, findings: readonly Diagnostic[]) => string;
+  readonly timelineText: (model: CheckedVideo) => string;
+  readonly timelineJson: (model: CheckedVideo) => string;
+  /** The notes of the words of `script`, in the chapters `scope`: all when null. */
+  readonly wordNotes: (
+    script: Script["cues"],
+    scope: readonly number[] | null | undefined,
+    unclear: Script["unclear"],
+  ) => readonly WordNote[];
+  /** The last lines of `aula preview`: the errors and the count line when an error stopped it, or one line for each chapter
+   * folder of `written`, the thumbnail, and the count line when a count is not 0. `notes` is the number of the notes. */
+  readonly previewEnd: (
+    checked: PreviewCheck,
+    timing: readonly PreviewTiming[],
+    written: readonly string[],
+    thumbnail: string | null | undefined,
+    notes: number,
+  ) => CheckEnd;
+  /** The JSON of the snapshot of `videos`, made by the version `aula`. `bytes` has the arrays of each video: the scenes of
+   * its title card and of its thumbnail, then, for each chapter, its scene and the files that it shows. */
+  readonly snapshot: (
+    aula: string,
+    videos: readonly SnapshotVideo[],
+    bytes: readonly (readonly (readonly Uint8Array[])[])[],
+  ) => string;
+}
+export type ChecksCapability = Capability<"checks", Checks>;
+
+/** What the passes of `check` on one project gave, and the text of each chapter. `Checks` joins
+ * the findings and counts them. */
 export interface Checked {
   /** The text of each checked chapter that loaded, by its index. */
   texts: ReadonlyMap<number, ChapterText>;
@@ -48,9 +92,9 @@ export interface Checked {
   /** What the passes of each checked chapter gave (0 is the title card), by its index. */
   chapters: ReadonlyMap<number, ChapterFindings>;
   /** The narration script of every chapter: only an empty heading for one that did not load or is not checked. */
-  cues: ScriptCue[][];
+  cues: Script["cues"];
   /** The words of each cue whose reading is not clear. */
-  unclear: UnclearWord[][][];
+  unclear: Script["unclear"];
   /** Whether the chapters have their times: with an error, they have none. */
   timed: boolean;
   /** The drawing of each drawn chapter, by its index. */
@@ -119,14 +163,23 @@ export async function checkChapters(
         },
       ]),
     ),
-    cues: scriptCues(script),
-    unclear: script.unclear.map((chapter) => chapter.map((words) => [...words])),
+    cues: script.cues,
+    unclear: script.unclear,
     timed,
     drawn: new Map(draws.flatMap((chapter, at) => (drawn[at] == null ? [] : [[chapter, drawn[at]]]))),
   };
 }
 
-/** Chapter `index` of `checked` for the engine, with what its timed run gave. */
+/** The part of the timeline `drawn` that the check reads. */
+export const checkedTimeline = ({ sampleRate, samples, frames, narration, moves }: DrawnTimeline): CheckedTimeline => ({
+  sampleRate,
+  samples,
+  frames,
+  narration,
+  moves: [...moves],
+});
+
+/** Chapter `index` of `checked` for `Checks`, with what its timed run gave. */
 export function checkedChapter(
   project: ResolvedVideo,
   checked: Checked,
@@ -149,7 +202,7 @@ export function checkedChapter(
       ...(timing == null ? {} : { timing }),
       ...(unspoken == null ? {} : { unspoken }),
     },
-    ...(timeline == null ? {} : { timeline }),
+    ...(timeline == null ? {} : { timeline: checkedTimeline(timeline) }),
     ...(pace == null ? {} : { pace }),
   };
 }

@@ -3,7 +3,7 @@
 // same clock). With no error in the order pass, each chapter is drawn one time (`checkChapters`): the seconds of the items,
 // the pace, the timing warnings and the size of the scenes come from that drawing. The three commands time the cues with
 // the duration predictor of aula-voice alone, whatever the voice of the run. No sound is made and no other voice runs.
-// The engine joins what the drawings give (`video-check`) and writes its texts.
+// The program joins what the drawings give (`Checks`) and writes its texts.
 
 import type { Capabilities } from "@beff/diy";
 import { noticeText, type ResolvedVideo } from "@beff/aula";
@@ -15,51 +15,34 @@ import {
   type CheckedChapter,
   type CheckedVideo,
   type CheckTarget,
-  type DrawnTimeline,
-  type ScriptCue,
   type Diagnostic,
   planned,
   type RunStorageCapability,
+  type SnapshotVideo,
 } from "aula-engine";
-import { checkChapters, checkedChapter, type ChapterWork, NO_FINDINGS, type Working } from "./check.ts";
+import {
+  checkChapters,
+  checkedChapter,
+  checkedTimeline,
+  type ChapterWork,
+  type ChecksCapability,
+  NO_FINDINGS,
+  type Working,
+} from "./check.ts";
 
-/** What the model of a video uses: aula's files and the values of the run. */
-type TimelineCapabilities = Capabilities<AssetsCapability | RunStorageCapability>;
+/** What the model of a video uses: aula's files, the values of the run and the check of the program. */
+type TimelineCapabilities = Capabilities<AssetsCapability | ChecksCapability | RunStorageCapability>;
 
 /** The model of a video: what `aula timeline --json` prints. */
 export type VideoTimeline = CheckedVideo;
 
-/** One chapter of a snapshot: its scene bytes, its narration script, its clips and the bytes of the
- * files that it shows (the pictures and the clips). */
-export interface SnapshotChapterData {
-  scene: Uint8Array;
-  script: ScriptCue[];
-  clips: DrawnTimeline["clips"];
-  files: Uint8Array[];
-}
-
 /** What the snapshot of a build needs of a video besides its closed model. */
 export interface SnapshotVideoData {
-  /** The text of its first paragraph, or none. */
-  description: string | null | undefined;
-  /** The initial narrator. */
-  narrator: string;
-  /** The language of the narration. */
-  language: ResolvedVideo["language"];
-  /** The notice of the video, or none. */
-  notice: string | null | undefined;
-  /** The captions of the theme. */
-  captions: ResolvedVideo["theme"]["captions"];
-  /** The track of its music bed and its seed, or none. */
-  music: { track: string; seed: string } | null | undefined;
-  /** The bytes of the scene of its title card. */
+  video: Omit<SnapshotVideo, "checked">;
+  /** The scene of its title card. */
   titleCard: Uint8Array;
-  /** The narration script of its title card. */
-  titleScript: ScriptCue[];
-  /** The timeline of its title card. */
-  titleTimeline: DrawnTimeline;
-  /** The data of each chapter, in the order of the chapters of its model. */
-  chapters: SnapshotChapterData[];
+  /** For each chapter, its scene, and the files that it shows (the pictures and the clips). */
+  chapters: Uint8Array[][];
 }
 
 /** What one check of a video gives: a step after the check reads it here and draws nothing again. */
@@ -155,7 +138,7 @@ async function checkTimelineOf(
     return [{ chapter, line, cue: planned(capabilities, () => engine.engine.paragraphCue(text, target.name, line)) }];
   });
   const titleRun = drawn.get(0);
-  const model = engine.engine.videoCheck(chapters, {
+  const model = capabilities.checks.model(chapters, {
     name: project.id,
     title: project.title,
     storyboard: project.storyboard ?? "",
@@ -165,42 +148,39 @@ async function checkTimelineOf(
       ...(checked.chapters.get(0) ?? NO_FINDINGS),
       timing: titleRun?.diagnostics ?? [],
     },
-    ...(titleRun?.timeline == null ? {} : { titleTimeline: titleRun.timeline }),
+    ...(titleRun?.timeline == null ? {} : { titleTimeline: checkedTimeline(titleRun.timeline) }),
     targets: checkTargets,
     script: cues,
-    ...(only == null ? {} : { scope: Uint32Array.from(only) }),
+    ...(only == null ? {} : { scope: only }),
     unclear,
-    language: project.language,
     warningsAreErrors,
     openMovesAreErrors,
   });
   if (!snapshot || model.errors > 0) return { model, snapshot: null };
-  const snapshotChapters: SnapshotChapterData[] = [];
+  const said: SnapshotVideo["chapters"][number][] = [];
+  const bytes: Uint8Array[][] = [];
   for (const index of indexes) {
     const run = drawn.get(index);
     if (run?.scene == null || run.files == null) return { model, snapshot: null };
-    snapshotChapters.push({
-      scene: run.scene.bytes,
-      script: cues[index] ?? [],
-      clips: run.timeline?.clips ?? [],
-      files: run.files,
-    });
+    said.push({ script: cues[index] ?? [], clips: run.timeline?.clips ?? [] });
+    bytes.push([run.scene.bytes, ...run.files]);
   }
-  if (titleRun?.scene == null || titleRun.timeline == null) return { model, snapshot: null };
-  const description = cues.flat().find((cue) => cue.kind === "paragraph")?.text;
+  if (titleRun?.scene == null) return { model, snapshot: null };
   return {
     model,
     snapshot: {
-      description,
-      narrator: project.theme.narration.narrator,
-      language: project.language,
-      notice: noticeText(project.theme.picture.notice),
-      captions: project.theme.captions,
-      music: project.music === false ? null : { track: project.music.track, seed: project.music.seed },
+      video: {
+        description: cues.flat().find((cue) => cue.kind === "paragraph")?.text,
+        narrator: project.theme.narration.narrator,
+        language: project.language,
+        notice: noticeText(project.theme.picture.notice),
+        captions: project.theme.captions,
+        music: project.music === false ? null : { track: project.music.track, seed: project.music.seed },
+        titleScript: cues[0] ?? [],
+        chapters: said,
+      },
       titleCard: titleRun.scene.bytes,
-      titleScript: cues[0] ?? [],
-      titleTimeline: titleRun.timeline,
-      chapters: snapshotChapters,
+      chapters: bytes,
     },
   };
 }

@@ -3,6 +3,7 @@
 
 import type { CoreModule, Highlight } from "aula-engine";
 import type { Site } from "aula-project/program";
+import type { Checks } from "aula-video";
 
 import type { Chapters, CommandProject, Drawing, Ffmpeg, HostedPath, NativeVoice, Project } from "../capabilities.ts";
 import type { Installed } from "../program.ts";
@@ -96,8 +97,9 @@ export interface Host {
   readonly voice: NativeVoice;
   /** The work on chapters. Each other isolate of the run is on its own thread. It calls `serve(host)` of the module of
    * `run`, and then the function that it gives, for one step at a time. There, `host` has the files, and no server, no
-   * program and no `chapters`. */
+   * program, no `chapters` and no `checks`. */
   readonly chapters: Chapters;
+  readonly checks: Checks;
 }
 
 /** What a host gives to the drawing of `aula draw` (`drawing`, drawing.ts): all that its code can use. */

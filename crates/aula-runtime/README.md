@@ -165,8 +165,27 @@ The code of a chapter runs in another isolate, on its own thread. The isolate lo
 The number of isolates follows `Env::cores` and `Host::free_memory`, as that of the threads that draw. Each isolate after the first one starts only when 1 GB and the memory of an isolate
 (384 MB) are free at that moment: other runs and programs use the same memory. The `host` of
 an isolate reads the files of the run and changes none. Its output goes to the run with the result of the
-step. Each other change, a request and a program are an error. It has no `chapters`, and it cannot open a project. The end of the
+step. Each other change, a request and a program are an error. It has no `chapters` and no `checks`, and it cannot open a project. The end of the
 run ends each isolate.
+
+#### `checks`
+
+```js
+const model = host.checks.model(chapters, options);
+const { lines, ok } = host.checks.end({ label, videos: [{ outcome: "checked", model }], … });
+```
+
+The model of the check of a video, and what the commands print of it. `aula-check` has the types and the work.
+
+| The code calls | What it gets |
+| --- | --- |
+| `checks.model(chapters, options)` | The model of a video, from what the chapters gave |
+| `checks.end(run)` | The lines of `aula check`, and whether it passed |
+| `checks.errorJson(name, findings)` | The JSON of an error that stops a command |
+| `checks.timelineText(model)`, `checks.timelineJson(model)` | What `aula timeline` prints |
+| `checks.wordNotes(script, scope, unclear)` | The notes of the words of a script |
+| `checks.previewEnd(checked, timing, written, thumbnail, notes)` | The last lines of `aula preview`, and whether it passed |
+| `checks.snapshot(aula, videos, bytes)` | The JSON of the snapshot of a build |
 
 #### The version of aula
 

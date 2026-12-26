@@ -23,9 +23,7 @@ aula-cdn.workspace = true
 aula-contract.workspace = true
 aula-site.workspace = true
 aula-voice-tts.workspace = true
-serde = { version = "1", features = ["derive"] }
 serde_json.workspace = true
-sha2.workspace = true
 wit-bindgen = "0.46"
 glob-match = "0.2.1"
 

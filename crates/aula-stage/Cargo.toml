@@ -16,6 +16,7 @@ aula-kernels.workspace = true
 aula-mobject.workspace = true
 aula-diagnostic.workspace = true
 opus-pure.workspace = true
+serde = { version = "1", features = ["derive"] }
 
 [lints]
 workspace = true

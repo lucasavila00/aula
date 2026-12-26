@@ -20,6 +20,7 @@ import { Capabilities } from "@beff/diy";
 import { type LazyVideo, resolveChapters, noticeText, type ResolvedVideo } from "@beff/aula";
 import {
   chapterNames,
+  type CheckEnd,
   type CheckLines,
   Problems,
   type DrawnTimeline,
@@ -34,6 +35,7 @@ import {
   isError,
   diagnosticsOf,
   type VideoFormat,
+  type VideoOutcome,
   type Host,
   planned,
   settled,
@@ -63,6 +65,7 @@ import {
   targetChapters,
   texts,
   type Checked,
+  type ChecksCapability,
   type SnapshotVideoData,
   type VideoTimeline,
   videoTimeline,
@@ -248,7 +251,7 @@ const onDisk = (capabilities: Capabilities<CommandProjectCapability>, sheets: re
  * chapter when none), with the cues timed only with aula-voice's durations (#1384). The narrator
  * of the theme is not read. */
 async function modelOf(
-  capabilities: Capabilities<AssetsCapability | RunStorageCapability>,
+  capabilities: Capabilities<CheckCapability>,
   project: ResolvedVideo,
   given: readonly string[],
   files: Host,
@@ -257,20 +260,21 @@ async function modelOf(
   return await videoTimeline(capabilities, project, files, work, given, [], false, false);
 }
 
-/** Prints the stdout and stderr lines of a check-run step. */
+/** Prints the last lines of a check. */
+function printLines(capabilities: Capabilities<LogCapability>, lines: readonly string[]): void {
+  capabilities.log.progress?.(null);
+  for (const line of lines) capabilities.log.out(line);
+}
+
+/** Prints the stdout and stderr lines of a step of the engine. */
 function printCheckLines(capabilities: Capabilities<LogCapability>, lines: CheckLines): void {
   capabilities.log.progress?.(null);
   for (const line of lines.err) capabilities.log.err(line);
   for (const line of lines.out) capabilities.log.out(line);
 }
 
-/** Shows the progress lines of a check-run step. */
-function showProgress(capabilities: Capabilities<LogCapability>, lines: CheckLines): void {
-  for (const line of lines.err) capabilities.log.progress?.(line);
-}
-
 /** What a check uses, besides the log. */
-type CheckCapability = AssetsCapability | RunStorageCapability;
+type CheckCapability = AssetsCapability | ChecksCapability | RunStorageCapability;
 
 /** `aula check`: every check, with no frames, on `project` (on its chapters `only`, when given):
  * the order pass, and with no error the timing on the predicted clock (#1362, #1384: the duration
@@ -293,13 +297,16 @@ async function checkProjectLines(
   openMovesAreErrors: boolean,
   files: Host,
   work: ChapterWork,
-): Promise<{ ok: boolean; lines: CheckLines }> {
-  const engine = await getEngineMemoized(capabilities);
+): Promise<CheckEnd> {
   const model = await checkModel(capabilities, project, files, work, only, parts, openMovesAreErrors);
-  using checks = new engine.report.CheckRun(project.id, [project.id], json, project.warningsAreErrors, false);
-  checks.checked(0, model);
-  const end = checks.end();
-  return { ok: end.ok, lines: end.lines };
+  return capabilities.checks.end({
+    label: project.id,
+    videos: [{ outcome: "checked", model }],
+    playlist: [],
+    json,
+    warningsAreErrors: project.warningsAreErrors,
+    site: false,
+  });
 }
 
 /** `aula check`: checks the videos of the entry module of the repository `folder` (a video, or a playlist in
@@ -318,6 +325,7 @@ export async function checkRepository(
   capabilities: Capabilities<
     | AssetsCapability
     | ChaptersCapability
+    | ChecksCapability
     | FsCapability
     | RunStorageCapability
     | LogCapability
@@ -354,13 +362,8 @@ export async function checkRepository(
       >();
       const drawn = new Map<string, SceneFile>();
       const collected: CheckFinding[] = [];
-      using checks = new engine.report.CheckRun(
-        path.basename(declared.folder),
-        [...built.ids],
-        json,
-        built.declared.warningsAreErrors,
-        site,
-      );
+      // The outcome of each video, in the order of the playlist.
+      const outcomes: VideoOutcome[] = [];
 
       // The chapters that the run asks for: chapters need one video. A wrong one fails its check.
       const [first] = videos;
@@ -394,19 +397,19 @@ export async function checkRepository(
       );
       const linkFindings = new Map(listed.map(({ id }, at) => [id, links[at]]));
       const errors = new Set<Error>();
-      const failedVideo = (index: number, { id }: LazyVideo, error: Error): (() => void) => {
+      const failedVideo = ({ id }: LazyVideo, error: Error): (() => void) => {
         // A stopped engine gives its one error to each video after it: the first one reports it.
         if (errors.has(error)) return () => undefined;
         errors.add(error);
         const diagnostics = diagnosticsOf(capabilities, error, built.host);
         collected.push(...findingsOf(id, null, diagnostics));
-        return () => showProgress(capabilities, checks.failed(index, diagnostics));
+        return () => outcomes.push({ outcome: "failed", name: id, findings: diagnostics });
       };
       const { working } = capabilities.log;
       // It gives the function that reports the check: the reports are in the order of the playlist.
-      const checkOne = async (video: LazyVideo, index: number): Promise<() => void> => {
+      const checkOne = async (video: LazyVideo): Promise<() => void> => {
         const chapterLoad = await chapters(video.id);
-        if (chapterLoad._tag === "Left") return failedVideo(index, video, chapterLoad.left);
+        if (chapterLoad._tag === "Left") return failedVideo(video, chapterLoad.left);
         try {
           const own = parts?.get(video.id);
           const link = parts == null ? null : linkFindings.get(video.id);
@@ -427,17 +430,17 @@ export async function checkRepository(
           if (made.snapshot != null && own?.thumbnail != null) {
             snapshots.set(video.id, { checked: made.model, snapshot: made.snapshot, thumbnail: own.thumbnail });
           }
-          return () => showProgress(capabilities, checks.checked(index, made.model));
+          return () => outcomes.push({ outcome: "checked", model: made.model });
         } catch (error: unknown) {
           if (!(error instanceof Error)) throw error;
-          return failedVideo(index, video, error);
+          return failedVideo(video, error);
         }
       };
 
       // Every video starts now, in the order of the playlist.
       const running = videos.map((video, index) => {
-        showProgress(capabilities, checks.started(index));
-        return settled(checkOne(video, index));
+        capabilities.log.progress?.(`checking ${String(index + 1)}/${String(videos.length)} ${video.id}`);
+        return settled(checkOne(video));
       });
       for (const [index, check] of running.entries()) {
         const report = await check;
@@ -460,35 +463,29 @@ export async function checkRepository(
       const inOrder = collected.toSorted((a, b) => placeOf(a) - placeOf(b));
       const { warningsAreErrors } = built.declared;
       const findings = inOrder.map((one) => (warningsAreErrors ? { ...one, severity: "error" as const } : one));
-      showProgress(capabilities, checks.playlist(path.basename(declared.folder), playlistFindings));
-      const end = checks.end();
-      printCheckLines(capabilities, end.lines);
+      const end = capabilities.checks.end({
+        label: path.basename(declared.folder),
+        videos: outcomes,
+        playlist: playlistFindings,
+        json,
+        warningsAreErrors,
+        site,
+      });
+      printLines(capabilities, end.lines);
       if (!end.ok) return { _tag: "Right", right: { ok: false, findings } };
       let text: string | null | undefined = null;
       if (snapshot) {
-        const checked = built.ids.map((id) => {
-          const made = snapshots.get(id) ?? fault(`the snapshot of ${id} was not made`, "report it");
-          return {
-            checked: made.checked,
-            description: made.snapshot.description,
-            narrator: made.snapshot.narrator,
-            language: made.snapshot.language,
-            notice: made.snapshot.notice,
-            captions: made.snapshot.captions,
-            music: made.snapshot.music,
-            titleCard: made.snapshot.titleCard,
-            titleScript: made.snapshot.titleScript,
-            titleTimeline: made.snapshot.titleTimeline,
-            thumbnail: made.thumbnail.bytes,
-            chapters: made.snapshot.chapters.map((chapter) => ({
-              scene: chapter.scene,
-              script: chapter.script,
-              clips: chapter.clips,
-              files: chapter.files,
-            })),
-          };
-        });
-        text = engine.engine.checkSnapshot(capabilities.env.version, checked);
+        const made = built.ids.map(
+          (id) => snapshots.get(id) ?? fault(`the snapshot of ${id} was not made`, "report it"),
+        );
+        text = capabilities.checks.snapshot(
+          capabilities.env.version,
+          made.map(({ checked, snapshot: { video } }) => ({ checked, ...video })),
+          made.map(({ snapshot: { titleCard, chapters: shown }, thumbnail }) => [
+            [titleCard, thumbnail.bytes],
+            ...shown,
+          ]),
+        );
       }
       return { _tag: "Right", right: { ok: true, findings, drawn, snapshot: text } };
     },
@@ -503,7 +500,7 @@ export async function checkRepository(
  * the count line of `check`. With `json`, the model, as one JSON object. False when its chapters
  * have an error. */
 export async function timeline(
-  capabilities: Capabilities<AssetsCapability | RunStorageCapability | LogCapability>,
+  capabilities: Capabilities<CheckCapability | LogCapability>,
   project: ResolvedVideo,
   given: readonly string[],
   json: boolean,
@@ -512,16 +509,16 @@ export async function timeline(
 ): Promise<boolean> {
   const model = await modelOf(capabilities, project, given, files, work);
   work.print();
-  const engine = await getEngineMemoized(capabilities);
-  capabilities.log.write(json ? engine.engine.timelineJson(model) : engine.engine.timelineText(model));
+  const text = json ? capabilities.checks.timelineJson(model) : capabilities.checks.timelineText(model);
+  capabilities.log.write(text);
   return model.errors === 0;
 }
 
-/** The lines at the end of a preview (`preview-end`): the errors and the count line when a
+/** Prints the last lines of a preview: the errors and the count line when a
  * chapter stopped it, or one line for each chapter folder, the thumbnail, and the count line
  * when a count is not 0. */
 async function endPreview(
-  capabilities: Capabilities<AssetsCapability | LogCapability | RunStorageCapability>,
+  capabilities: Capabilities<ChecksCapability | LogCapability>,
   project: ResolvedVideo,
   checked: Checked,
   timing: ReadonlyMap<number, readonly Diagnostic[]>,
@@ -534,17 +531,14 @@ async function endPreview(
     chapter: checkedChapter(project, checked, index, {}),
   }));
   const timings = [...timing.entries()].map(([chapter, findings]) => ({ chapter, findings: [...findings] }));
-  const engine = await getEngineMemoized(capabilities);
-  const end = engine.engine.previewEnd(
+  const end = capabilities.checks.previewEnd(
     { name: project.id, video: checked.video, chapters },
     timings,
     [...written],
     thumbnail,
     notes,
   );
-  capabilities.log.progress?.(null);
-  for (const line of end.lines.out) capabilities.log.out(line);
-  for (const line of end.lines.err) capabilities.log.err(line);
+  printLines(capabilities, end.lines);
   return end.ok;
 }
 
@@ -557,7 +551,7 @@ async function endPreview(
  * `noGuides` the stills leave out the dashed guide of the safe area, so each still is the frame
  * as the player and the export show it. */
 export async function preview(
-  capabilities: Capabilities<CommandProjectCapability | Draw | DrawCapability>,
+  capabilities: Capabilities<ChecksCapability | CommandProjectCapability | Draw | DrawCapability>,
   project: ResolvedVideo,
   out: string,
   given: readonly string[],
@@ -579,8 +573,7 @@ export async function preview(
   if (unspoken.length > 0) throw new Problems(unspoken);
   // Only an error of the chapters that it draws stops the preview (and then there is no clock).
   if (!checked.timed) return endPreview(capabilities, project, checked, new Map(), [], 0);
-  const scope = only == null ? undefined : Uint32Array.from(only);
-  const notes = engine.engine.wordNotes(cues, scope, unclear);
+  const notes = capabilities.checks.wordNotes(cues, only, unclear);
   const written = project.chapters.map((_, at) => checked.texts.get(at + 1) ?? NO_TEXT);
   const jobPlan = planned(capabilities, () => engine.engine.previewJobs(names, [...given], written));
   const jobs = jobPlan.jobs.map((job) => ({
@@ -694,7 +687,13 @@ async function previewThumbnail(
  * the files and the ffmpeg arguments; the file has the notice of the video in its `comment` and `copyright` tags. */
 export async function exportVideo(
   capabilities: Capabilities<
-    CommandProjectCapability | Draw | DrawCapability | FfmpegCapability | NarratorCapability | SiteCapability
+    | ChecksCapability
+    | CommandProjectCapability
+    | Draw
+    | DrawCapability
+    | FfmpegCapability
+    | NarratorCapability
+    | SiteCapability
   >,
   repository: string,
   project: ResolvedVideo,
@@ -716,7 +715,7 @@ export async function exportVideo(
   const parts = thumbnail._tag === "Left" ? thumbnail.left : [];
   const checked = await checkProjectLines(capabilities, project, [], false, parts, true, files, work);
   work.print();
-  printCheckLines(capabilities, checked.lines);
+  printLines(capabilities, checked.lines);
   const stop = engine.engine.exportCheck(project.id, checked.ok);
   printCheckLines(capabilities, stop.lines);
   if (!stop.ok) return false;

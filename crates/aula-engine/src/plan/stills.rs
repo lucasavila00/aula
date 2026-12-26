@@ -8,8 +8,8 @@ use aula_stage::{Chapter, ChapterText};
 use crate::bindings::exports::aula::engine::engine::{
     DrawnTimeline, ParagraphView, Still, StillEmbed,
 };
-use crate::check::fixed;
 use crate::convert::{kind, location, timeline_record};
+use aula_stage::numbers::fixed;
 
 /// The timeline of a drawn chapter, with its card frame, its stills and its paragraphs.
 pub(crate) fn drawn_timeline(chapter: &Chapter) -> DrawnTimeline {

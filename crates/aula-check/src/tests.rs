@@ -1,10 +1,17 @@
-use super::*;
-use crate::bindings::aula::engine::types::{EmbedKind, NarrationLanguage, Note};
-use crate::bindings::exports::aula::engine::engine::ChapterFindings;
-use crate::bindings::exports::aula::engine::engine::{
-    CaptionColors, CaptionSize, ChapterClip, ItemClip, Narration, PaceParagraph, SnapshotCaptions,
-    SnapshotChapter, SnapshotMusic, SnapshotVideo,
-};
+use aula_contract::{CaptionColors, CaptionSize, ItemKind, NarrationLanguage};
+use aula_diagnostic::{Diagnostic, Location, Severity};
+use aula_narration::script::{Cue, CueKind};
+use aula_narration::unclear::UnclearKind;
+use aula_script::storyboard::{self, TimelineEntry};
+use aula_stage::text::{Embed, EmbedKind, Move, ParagraphText, Say, SayPart};
+use aula_stage::{ChapterText, Narration};
+
+use crate::model::*;
+use crate::preview::preview_end;
+use crate::run::*;
+use crate::snapshot::snapshot;
+use crate::text::*;
+use crate::types::*;
 
 fn at(file: &str, line: u32, col: u32) -> Location {
     Location { file: file.into(), line, col }
@@ -69,8 +76,7 @@ fn pace() -> Pace {
 
 fn model() -> CheckedVideo {
     let mut paragraph = item(ItemKind::Paragraph, 4, Some(0.0), "");
-    paragraph.notes =
-        Some(vec![Note { key: "sources".into(), values: vec!["a".into(), "b".into()] }]);
+    paragraph.notes = Some(vec![("sources".into(), vec!["a".into(), "b".into()])]);
     paragraph.unclear.push(WordNote {
         word: "GB".into(),
         kind: UnclearKind::Unknown,
@@ -166,22 +172,9 @@ v: 1 error, 1 warning, 0 open moves, 2 notes
 }
 
 #[test]
-fn numbers_are_written_as_javascript_writes_them() {
-    assert_eq!(fixed(0.25, 1), "0.3");
-    assert_eq!(fixed(0.35, 1), "0.3");
-    assert_eq!(fixed(12.25, 1), "12.3");
-    assert_eq!(fixed(9.95, 1), "9.9");
-    assert_eq!(fixed(99.5, 0), "100");
-    assert_eq!(fixed(-0.04, 1), "-0.0");
-    assert_eq!(duration_text(12.44), "12.4 s");
-    assert_eq!(duration_text(252.0), "4 min 12 s");
-    assert_eq!(duration_text(119.6), "2 min 0 s");
-}
-
-#[test]
 fn a_finding_goes_to_the_last_item_at_or_before_its_line() {
     let entry = |line: u32| TimelineEntry {
-        kind: ItemKind::Say,
+        kind: storyboard::ItemKind::Say,
         place: Some(at("a.ts", line, 1)),
         seconds: None,
         text: String::new(),
@@ -243,7 +236,7 @@ fn moved(line: u32, done: bool) -> Move {
 }
 
 fn chapter_with_moves(moves: Vec<Move>) -> CheckedChapter {
-    let paragraph = crate::bindings::aula::engine::types::ParagraphText {
+    let paragraph = ParagraphText {
         place: Some(at("one.ts", 4, 3)),
         notes: vec![],
         pause: None,
@@ -282,15 +275,10 @@ fn options(open_moves_are_errors: bool) -> CheckOptions {
         findings: vec![finding(Severity::Warning, "font", "font", None)],
         title_card: passes(&[], None, &[]),
         title_timeline: Some(title_timeline()),
-        targets: vec![crate::bindings::exports::aula::engine::engine::CheckTarget {
-            chapter: 0,
-            line: None,
-            cue: None,
-        }],
+        targets: vec![CheckTarget { chapter: 0, line: None, cue: None }],
         script: vec![],
         scope: None,
         unclear: vec![],
-        language: crate::bindings::aula::engine::types::NarrationLanguage::En,
         warnings_are_errors: false,
         open_moves_are_errors,
     }
@@ -299,7 +287,7 @@ fn options(open_moves_are_errors: bool) -> CheckOptions {
 #[test]
 fn a_check_counts_the_findings_and_the_open_moves() {
     let chapter = || chapter_with_moves(vec![moved(5, false), moved(8, true), moved(9, false)]);
-    let video = video_check(vec![chapter()], options(false)).unwrap();
+    let video = video_check(vec![chapter()], options(false));
     // The video's own findings, then the title card's: a rule warning and a cue with no words.
     assert_eq!(codes(&video.findings), ["font", "rule", "cue-no-spoken"]);
     assert_eq!((video.errors, video.warnings, video.open_moves), (1, 2, 2));
@@ -311,11 +299,11 @@ fn a_check_counts_the_findings_and_the_open_moves() {
 #[test]
 fn the_length_of_a_video_needs_the_time_of_each_chapter() {
     let timed = || CheckedChapter {
-        timeline: Some(DrawnTimeline { samples: 24_000, ..title_timeline() }),
+        timeline: Some(CheckedTimeline { samples: 24_000, ..title_timeline() }),
         ..chapter_with_moves(vec![])
     };
     let of = |chapters, scope| {
-        let v = video_check(chapters, CheckOptions { scope, ..options(false) }).unwrap();
+        let v = video_check(chapters, CheckOptions { scope, ..options(false) });
         (v.chapters[0].start, v.length.map(|l| (l.seconds, l.title_card)))
     };
     assert_eq!(of(vec![timed(), timed()], None), (Some(2.5), Some((4.5, 2.5))));
@@ -323,56 +311,14 @@ fn the_length_of_a_video_needs_the_time_of_each_chapter() {
     assert_eq!(of(vec![timed()], Some(vec![1])), (None, None));
 }
 
-#[test]
-fn each_use_of_a_file_takes_its_kinds() {
-    assert!(check_file("m.Image", "pictures/a.PNG", Some(1)).is_ok());
-    let kind = check_file("m.Image", "clips/a.mp4", Some(1)).unwrap_err();
-    assert_eq!(kind.code.as_deref(), Some("asset-kind"));
-    assert_eq!(
-        kind.message,
-        "m.Image: \"clips/a.mp4\" is not a picture: PNG, JPEG, WebP, GIF or SVG"
-    );
-    assert_eq!(kind.hint.as_deref(), Some("give m.Image a picture: PNG, JPEG, WebP, GIF or SVG"));
-    assert!(check_file("embed", "a.webm", Some(1)).is_ok());
-    assert_eq!(
-        check_file("embed image", "a.gif", Some(1)).unwrap_err().message,
-        "embed image: \"a.gif\" is not the picture of a sound: PNG or JPEG"
-    );
-    assert!(check_file("fonts", "f.otf", Some(1)).is_ok());
-    let missing = check_file("fonts", "fonts/f.ttf", None).unwrap_err();
-    assert_eq!(missing.code.as_deref(), Some("asset-missing"));
-    assert_eq!(missing.message, "fonts: no file \"fonts/f.ttf\"");
-    assert_eq!(missing.hint.as_deref(), Some("add the file, or correct the path of its import"));
-    // The kind comes first: a file of the wrong kind is that error, there or not.
-    assert_eq!(check_file("embed", "a.png", None).unwrap_err().code.as_deref(), Some("asset-kind"));
-    // The limit of each use: a file of that size is right, and one more byte is an error.
-    for (used, path, limit) in [
-        ("m.Image", "a.png", 10),
-        ("embed", "a.mp4", 50),
-        ("embed image", "a.png", 50),
-        ("fonts", "a.ttf", 10),
-    ] {
-        let bytes = limit * 1024 * 1024;
-        assert!(check_file(used, path, Some(bytes)).is_ok());
-        assert!(check_file(used, path, Some(bytes + 1)).is_err());
-        let large = check_file(used, path, Some(bytes + 512 * 1024)).unwrap_err();
-        assert_eq!(large.code.as_deref(), Some("asset-file"));
-        assert_eq!(
-            large.message,
-            format!("{used}: \"{path}\" is {limit}.5 MB, and the limit is {limit}.0 MB")
-        );
-        assert_eq!(large.hint, None);
-    }
-}
-
 /// A small video for the snapshot tests: one chapter with one item and a cue.
-fn snapshot_video() -> SnapshotVideo {
+fn snapshot_video() -> (SnapshotVideo, SnapshotBytes) {
     let mut video = model();
     video.chapters[0].items.truncate(1);
     video.chapters[0].items[0].kind = ItemKind::Say;
     video.chapters[0].items[0].seconds = Some(1.25);
     video.chapters[0].items[0].text = "Interest is the price of money.".into();
-    let cue = ScriptCue {
+    let cue = Cue {
         text: "Interest is the price of money.".into(),
         words: vec![
             "Interest".into(),
@@ -396,7 +342,7 @@ fn snapshot_video() -> SnapshotVideo {
         sentences: vec![0],
         sentence_pause: 0.25,
     };
-    SnapshotVideo {
+    let said = SnapshotVideo {
         checked: video,
         description: Some("A square doubles.".into()),
         narrator: "aula/george".into(),
@@ -408,48 +354,41 @@ fn snapshot_video() -> SnapshotVideo {
             colors: CaptionColors::WhiteOnDark,
         },
         music: None,
-        title_card: vec![1, 2, 3],
         title_script: vec![cue.clone()],
-        title_timeline: title_timeline(),
-        thumbnail: vec![4, 5, 6],
         chapters: vec![SnapshotChapter {
-            scene: vec![7, 8, 9],
             script: vec![cue],
-            clips: vec![ChapterClip {
+            clips: vec![SnapshotClip {
                 path: "tone.wav".into(),
                 image: None,
-                kind: EmbedKind::Sound,
                 at: 100,
                 samples: 200,
-                frame: 1,
-                frames: 2,
-                seconds: 0.1,
             }],
+        }],
+    };
+    let bytes = SnapshotBytes {
+        title_card: vec![1, 2, 3],
+        thumbnail: vec![4, 5, 6],
+        chapters: vec![ChapterBytes {
+            scene: vec![7, 8, 9],
             files: vec![vec![10, 11], vec![12, 13]],
         }],
-    }
+    };
+    (said, bytes)
 }
 
 /// The timeline of a title card of 2.5 s.
-fn title_timeline() -> DrawnTimeline {
-    DrawnTimeline {
+fn title_timeline() -> CheckedTimeline {
+    CheckedTimeline {
         sample_rate: 24_000.0,
         samples: 60_000,
         frames: 150,
-        width: 1920,
-        height: 1080,
         narration: Narration { sample_rate: 24_000.0, end_frame: 60_000, cues: vec![] },
-        cues: vec![],
-        clips: vec![],
         moves: vec![],
-        card_frame: 90,
-        stills: vec![],
-        paragraphs: vec![],
     }
 }
 
 /// The JSON of a snapshot string, for tests.
-fn snapshot_json(aula: &str, videos: &[SnapshotVideo]) -> serde_json::Value {
+fn snapshot_json(aula: &str, videos: &[(SnapshotVideo, SnapshotBytes)]) -> serde_json::Value {
     serde_json::from_str(&snapshot(aula, videos)).expect("the snapshot is JSON")
 }
 
@@ -492,13 +431,13 @@ fn a_snapshot_names_the_model_and_hashes_only_what_shows_and_says() {
 
     // A source line is not what a chapter shows or says.
     let mut same = base.clone();
-    same.chapters[0].script[0].place = Some("b.ts:40".into());
+    same.0.chapters[0].script[0].place = Some("b.ts:40".into());
     let next = snapshot_json("0.38.0", &[same]);
     assert_eq!(hashes(&next), (head.clone(), fingerprint.clone(), picture.clone(), items.clone()));
 
     // A scene byte changes the fingerprint and the picture hash, and no head nor item.
     let mut scene = base.clone();
-    scene.chapters[0].scene.push(9);
+    scene.1.chapters[0].scene.push(9);
     let next = snapshot_json("0.38.0", &[scene]);
     let (next_head, next_fingerprint, next_picture, next_items) = hashes(&next);
     assert_eq!(next_head, head);
@@ -508,7 +447,7 @@ fn a_snapshot_names_the_model_and_hashes_only_what_shows_and_says() {
 
     // A file byte changes the fingerprint and the picture hash, and no head nor item.
     let mut file = base.clone();
-    file.chapters[0].files[0].push(9);
+    file.1.chapters[0].files[0].push(9);
     let (next_head, next_fingerprint, next_picture, next_items) =
         hashes(&snapshot_json("0.38.0", &[file]));
     assert_eq!((next_head, next_items), (head.clone(), items.clone()));
@@ -517,7 +456,7 @@ fn a_snapshot_names_the_model_and_hashes_only_what_shows_and_says() {
 
     // The script changes the fingerprint, and no head, picture hash nor item.
     let mut script = base.clone();
-    script.chapters[0].script[0].text = "Interest is a fee.".into();
+    script.0.chapters[0].script[0].text = "Interest is a fee.".into();
     let (next_head, next_fingerprint, next_picture, next_items) =
         hashes(&snapshot_json("0.38.0", &[script]));
     assert_eq!(
@@ -528,7 +467,7 @@ fn a_snapshot_names_the_model_and_hashes_only_what_shows_and_says() {
 
     // The place of a clip changes only the fingerprint.
     let mut clip = base.clone();
-    clip.chapters[0].clips[0].at = 300;
+    clip.0.chapters[0].clips[0].at = 300;
     let (next_head, next_fingerprint, next_picture, next_items) =
         hashes(&snapshot_json("0.38.0", &[clip]));
     assert_eq!(
@@ -538,55 +477,55 @@ fn a_snapshot_names_the_model_and_hashes_only_what_shows_and_says() {
     assert_ne!(next_fingerprint, fingerprint);
 
     // The data of the video, its title card and its thumbnail change only the head.
-    let cases: Vec<SnapshotVideo> = vec![
+    let cases: Vec<(SnapshotVideo, SnapshotBytes)> = vec![
         {
             let mut v = base.clone();
-            v.checked.title = "Other".into();
+            v.0.checked.title = "Other".into();
             v
         },
         {
             let mut v = base.clone();
-            v.description = None;
+            v.0.description = None;
             v
         },
         {
             let mut v = base.clone();
-            v.narrator = "phonon/zoey".into();
+            v.0.narrator = "phonon/zoey".into();
             v
         },
         {
             let mut v = base.clone();
-            v.language = NarrationLanguage::Es;
+            v.0.language = NarrationLanguage::Es;
             v
         },
         {
             let mut v = base.clone();
-            v.notice = Some("Confidential".into());
+            v.0.notice = Some("Confidential".into());
             v
         },
         {
             let mut v = base.clone();
-            v.captions.size = CaptionSize::Large;
+            v.0.captions.size = CaptionSize::Large;
             v
         },
         {
             let mut v = base.clone();
-            v.title_script[0].words[0] = "Rate".into();
+            v.0.title_script[0].words[0] = "Rate".into();
             v
         },
         {
             let mut v = base.clone();
-            v.music = Some(SnapshotMusic { track: "major-125".into(), seed: "seed".into() });
+            v.0.music = Some(SnapshotMusic { track: "major-125".into(), seed: "seed".into() });
             v
         },
         {
             let mut v = base.clone();
-            v.title_card.push(9);
+            v.1.title_card.push(9);
             v
         },
         {
             let mut v = base.clone();
-            v.thumbnail.push(9);
+            v.1.thumbnail.push(9);
             v
         },
     ];
@@ -599,4 +538,296 @@ fn a_snapshot_names_the_model_and_hashes_only_what_shows_and_says() {
             (fingerprint.clone(), picture.clone(), items.clone())
         );
     }
+}
+
+#[test]
+fn the_end_of_a_preview_orders_its_chapters_and_stops_on_an_error() {
+    let error = |message: &str| Diagnostic::error(message);
+    let chapter = |name: &str, findings: ChapterFindings| PreviewChapter {
+        index: if name == "title" { 0 } else { u32::from(name.as_bytes()[0] - b'a' + 1) },
+        chapter: CheckedChapter {
+            name: name.into(),
+            text: None,
+            camera: "off".into(),
+            findings,
+            timeline: None,
+            pace: None,
+        },
+    };
+    let none = ChapterFindings::default;
+    let with_error =
+        |message: &str| ChapterFindings { order: Some(vec![error(message)]), ..none() };
+    let checked = PreviewCheck {
+        name: "v".into(),
+        video: vec![],
+        chapters: vec![
+            chapter("b", with_error("second")),
+            chapter("title", with_error("card")),
+            chapter("a", with_error("first")),
+        ],
+    };
+    let end = preview_end(checked, vec![], vec![], None, 0);
+    assert!(!end.ok);
+    assert!(!end.lines.is_empty());
+    assert_eq!(
+        end.lines.last().map(String::as_str),
+        Some("v: 3 errors, 0 warnings, 0 open moves, 0 notes")
+    );
+    let body = end.lines[..end.lines.len() - 1].join("\n");
+    assert!(body.contains("card") && body.contains("first") && body.contains("second"));
+
+    let clean = PreviewCheck {
+        name: "v".into(),
+        video: vec![],
+        chapters: vec![chapter("title", none()), chapter("a", none())],
+    };
+    let end = preview_end(
+        clean,
+        vec![],
+        vec!["/out/a/stills/sheet-00.png".into(), "/out/a/stills/sheet-01.png".into()],
+        Some("/out/thumbnail.png".into()),
+        0,
+    );
+    assert!(end.ok);
+    assert_eq!(end.lines, ["/out/a: stills/sheet-00..01.png", "/out/thumbnail.png"]);
+}
+
+/// A chapter with two paragraphs: each has notes, a `say` and a move.
+fn sample_text() -> ChapterText {
+    let paragraph = |line: u32, mechanism: &str, say: &str, note: &str| ParagraphText {
+        place: Some(at("chapter.ts", line, 1)),
+        notes: vec![
+            ("mechanism".into(), vec![mechanism.into()]),
+            ("sources".into(), vec!["notes.txt".into()]),
+        ],
+        pause: None,
+        says: vec![Say {
+            place: at("chapter.ts", line + 1, 1),
+            text: say.into(),
+            parts: vec![SayPart::plain(say)],
+        }],
+        moves: vec![Move {
+            place: at("chapter.ts", line + 2, 1),
+            note: note.into(),
+            timing: "25%".into(),
+            done: true,
+            say: 0,
+        }],
+        embeds: vec![],
+    };
+    ChapterText {
+        place: Some(at("chapter.ts", 1, 1)),
+        heading: "The teacher".into(),
+        heading_parts: vec![SayPart::plain("The teacher")],
+        metaphor: "a sentence of bars".into(),
+        paragraphs: vec![
+            paragraph(
+                10,
+                "the sentence splits into sounds",
+                "The narrator reads a sentence as a list of sounds.",
+                "the sentence, then its phonemes under it",
+            ),
+            paragraph(
+                20,
+                "each sound has a length",
+                "Each sound gets a length.",
+                "a bar for each phoneme, its width the length",
+            ),
+        ],
+    }
+}
+
+/// The chapter `name` of `text`, not timed.
+fn chapter_of(
+    name: &str,
+    text: ChapterText,
+    found: &[Diagnostic],
+    pace: Option<Pace>,
+) -> CheckedChapter {
+    CheckedChapter {
+        name: name.into(),
+        text: Some(text),
+        camera: "drift".into(),
+        findings: ChapterFindings { order: Some(found.to_vec()), ..ChapterFindings::default() },
+        timeline: None,
+        pace,
+    }
+}
+
+/// The model of `chapters`, each a target, with the findings of the video `found`.
+fn check(chapters: Vec<CheckedChapter>, found: Vec<Diagnostic>) -> CheckedVideo {
+    let targets = (0..chapters.len() as u32)
+        .map(|chapter| CheckTarget { chapter, line: None, cue: None })
+        .collect();
+    let options = CheckOptions {
+        name: "v".into(),
+        title: "How speech is made".into(),
+        storyboard: "bars for phonemes".into(),
+        findings: found,
+        title_card: ChapterFindings::default(),
+        title_timeline: None,
+        targets,
+        ..options(false)
+    };
+    video_check(chapters, options)
+}
+
+fn warning(message: &str, line: u32) -> Diagnostic {
+    let mut warning = finding(Severity::Warning, "test", message, Some(at("chapter.ts", line, 3)));
+    warning.hint = Some("a hint".into());
+    warning
+}
+
+#[test]
+fn the_view_of_a_chapter_has_its_items_with_their_lines_and_notes() {
+    let video = check(vec![chapter_of("01-a", sample_text(), &[], None)], vec![]);
+    let text = timeline_text(&video);
+    assert!(text.contains(
+        "## 01-a
+Metaphor: a sentence of bars
+Camera: drift
+The teacher  chapter.ts
+   10       - paragraph
+        mechanism: the sentence splits into sounds
+        sources: notes.txt
+   11       -   say  The narrator reads a sentence as a list of sounds.
+   12       -   show the sentence, then its phonemes under it (25%)
+"
+    ));
+    let stills: Vec<_> = video.chapters[0].items.iter().map(|i| i.still.as_deref()).collect();
+    assert_eq!(stills, [None, None, Some("L0012"), None, None, Some("L0022")]);
+    assert!(text.ends_with("\nv: 0 errors, 0 warnings, 0 open moves, 0 notes\n"));
+}
+
+#[test]
+fn a_finding_is_under_its_item_and_has_its_place_only_on_another_line() {
+    let found = [
+        warning("on the show line", 12),
+        warning("inside the move function", 14),
+        finding(Severity::Error, "test", "AulaChapter: no metaphor", Some(at("chapter.ts", 1, 1))),
+        warning("a line after the show", 13),
+    ];
+    let fonts = finding(Severity::Error, "test", "the fonts are missing", None);
+    let video = check(vec![chapter_of("01-a", sample_text(), &found, None)], vec![fonts]);
+    let text = timeline_text(&video);
+    assert!(text.contains(
+        "   12       -   show the sentence, then its phonemes under it (25%)
+              warning[test]: on the show line
+              fix: a hint
+              14:3 warning[test]: inside the move function
+              13:3 warning[test]: a line after the show
+   20       - paragraph"
+    ));
+    assert!(!text.contains("ignored: the item is the source"));
+    // A finding of the chapter is under the chapter line, one of the video under the header.
+    assert!(text.contains(
+        "The teacher  chapter.ts\n              1:1 error[test]: AulaChapter: no metaphor\n"
+    ));
+    assert!(text.starts_with(
+        "# How speech is made\n\nbars for phonemes\n              error[test]: the fonts are missing\n"
+    ));
+    // With no timing there is no pace.
+    assert!(!text.contains("Pace"));
+    assert!(text.ends_with("\nv: 2 errors, 3 warnings, 0 open moves, 0 notes\n"));
+}
+
+#[test]
+fn a_part_of_a_chapter_has_the_items_of_its_paragraph_and_no_pace() {
+    let options = CheckOptions {
+        targets: vec![CheckTarget { chapter: 0, line: Some(21), cue: Some(2) }],
+        ..options(false)
+    };
+    let video = video_check(vec![chapter_of("01-a", sample_text(), &[], Some(pace()))], options);
+    assert_eq!(video.chapters[0].line, Some(21));
+    let lines: Vec<_> = video.chapters[0].items.iter().map(|item| item.line).collect();
+    assert_eq!(lines, [20, 21, 22]);
+    assert!(!timeline_text(&video).contains("Pace"));
+}
+
+#[test]
+fn an_embed_has_its_clip_and_the_name_of_its_still() {
+    let say = |line: u32, text: &str| Say {
+        place: at("chapter.ts", line, 1),
+        text: text.into(),
+        parts: vec![SayPart::plain(text)],
+    };
+    let mut text = sample_text();
+    text.paragraphs = vec![ParagraphText {
+        place: Some(at("chapter.ts", 5, 1)),
+        says: vec![say(6, "A clip plays."), say(10, "Then words again.")],
+        moves: vec![Move { say: 1, ..moved(11, false) }],
+        embeds: vec![Embed {
+            place: at("chapter.ts", 7, 1),
+            note: "the demo plays".into(),
+            path: "clips/demo.mp4".into(),
+            image: None,
+            kind: EmbedKind::Video,
+            frames: 120,
+            say: 0,
+        }],
+        ..ParagraphText::default()
+    }];
+    let video = check(vec![chapter_of("01-a", text, &[], None)], vec![]);
+    let items = &video.chapters[0].items;
+    let of: Vec<_> = items.iter().map(|item| (item.kind, item.text.as_str())).collect();
+    assert_eq!(
+        of,
+        [
+            (ItemKind::Paragraph, ""),
+            (ItemKind::Say, "A clip plays."),
+            (ItemKind::Embed, "the demo plays"),
+            (ItemKind::Say, "Then words again."),
+            (ItemKind::Open, "move 11"),
+        ]
+    );
+    assert_eq!(items[2].still.as_deref(), Some("E0007"));
+    assert!(
+        timeline_text(&video)
+            .contains("\n    7       -   embed the demo plays (clips/demo.mp4, 2.0 s)\n")
+    );
+}
+
+#[test]
+fn the_json_has_the_pace_of_each_chapter_and_of_the_video() {
+    let chapter = |name| chapter_of(name, sample_text(), &[], Some(pace()));
+    let video = check(vec![chapter("01-a"), chapter("02-b")], vec![]);
+    let json: serde_json::Value = serde_json::from_str(&timeline_json(&video)).unwrap();
+    assert_eq!(json["chapters"][1]["camera"], "drift");
+    assert_eq!(json["chapters"][1]["pace"]["longestParagraph"]["place"]["line"], 4);
+    // The sums of the chapters.
+    assert_eq!(json["video"]["words"], 300);
+    assert_eq!(json["video"]["silence"], 24.5);
+    assert_eq!(json["video"]["waits"], 2);
+    // A model that goes to JavaScript and comes back is the same.
+    let back: CheckedVideo = serde_json::from_value(json).unwrap();
+    assert_eq!(timeline_json(&back), timeline_json(&video));
+}
+
+#[test]
+fn a_run_has_the_outcomes_of_its_videos_in_their_order() {
+    let run = |warnings_are_errors, json| CheckRun {
+        label: "videos".into(),
+        videos: vec![
+            VideoOutcome::Checked { model: Box::new(check(vec![], vec![])) },
+            VideoOutcome::Failed { name: "w".into(), findings: vec![warning("stopped", 3)] },
+        ],
+        playlist: vec![finding(Severity::Warning, "music", "the same music", None)],
+        json,
+        warnings_are_errors,
+        site: false,
+    };
+    let text = end(run(false, false));
+    assert!(!text.ok);
+    assert_eq!(text.lines.last().unwrap(), "next: aula timeline --video w");
+    assert!(
+        text.lines
+            .contains(&"videos: 2 videos, 0 errors, 2 warnings, 0 open moves, 0 notes".into())
+    );
+    let json = end(run(true, true));
+    let of = |line: &String| {
+        let one: serde_json::Value = serde_json::from_str(line).unwrap();
+        (one["name"].as_str().unwrap().to_owned(), one["errors"].as_u64().unwrap())
+    };
+    let of: Vec<_> = json.lines.iter().map(of).collect();
+    assert_eq!(of, [("v".into(), 0), ("w".into(), 1), ("videos".into(), 1)]);
 }

@@ -32,6 +32,7 @@ pub mod markdown;
 pub mod mix;
 pub mod music;
 pub mod narration;
+pub mod numbers;
 pub mod pace;
 pub mod resample;
 pub mod saved;

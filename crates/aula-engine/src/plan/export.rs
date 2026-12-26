@@ -316,7 +316,7 @@ pub(crate) fn export_line(event: ExportEvent) -> String {
         }
         ExportEvent::ResultLine(result) => {
             let mut line =
-                format!("{}: {}", result.file, crate::check::duration_text(result.seconds));
+                format!("{}: {}", result.file, aula_stage::numbers::duration_text(result.seconds));
             if let Some(music) = &result.music {
                 line.push_str(&format!(", music {music}"));
             }
