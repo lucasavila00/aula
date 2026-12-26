@@ -68,11 +68,12 @@ const timeline = () => [paragraph({}, {}), say`A shape moves.`, show`nothing``50
 
 /** What the engine stores for the plays of `move`, which draw alone on the screen: `kinds` has each kind of segment
  * of the scene one time, and `error` is the largest distance, in pixels, between a point of a frame of the scene and
- * the same point of a recording that stores each step. A shape that code draws again has the kind `KEYS`. */
+ * the same point of a recording that stores each step. A shape that code draws again has the kind `KEYS`: `keys` has
+ * the key shapes of each such segment. */
 export async function sceneOf(
   move: (s: m.Scene) => void,
   host?: Host | null | undefined,
-): Promise<{ kinds: string[]; error: number }> {
+): Promise<{ kinds: string[]; keys: { at: number; step: boolean }[][]; error: number }> {
   const project = await resolvedVideo(
     AulaVideo({
       thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
@@ -105,6 +106,7 @@ export async function sceneOf(
     if (seen.length !== right.length) throw new Error(`frame ${String(k)} has other shapes`);
     seen.forEach((v, i) => (error = Math.max(error, Math.abs(v - (right[i] ?? 0)))));
   }
-  const kinds = readScene(engine, file).layers.flatMap((l) => l.segments.map((s) => s.kind));
-  return { kinds: Object.entries(KIND).flatMap(([name, kind]) => (kinds.includes(kind) ? [name] : [])), error };
+  const segments = readScene(engine, file).layers.flatMap((l) => l.segments);
+  const kinds = Object.entries(KIND).flatMap(([name, kind]) => (segments.some((s) => s.kind === kind) ? [name] : []));
+  return { kinds, keys: segments.flatMap((s) => (s.kind === KIND.KEYS ? [s.keys] : [])), error };
 }

@@ -276,9 +276,9 @@ const again = (points: number) => (s: m.Scene) => {
 test.each([
   [
     "code draws the shape again",
-    "code draws an outline of 149 curves again, and the scene keeps \\d+ shapes of it",
+    "code draws an outline of 49 curves again, and the scene keeps \\d+ shapes of it",
     "xRange: [0, 6, 0.05]",
-    again(150),
+    again(50),
   ],
   [
     "one shape has very many points",
@@ -290,11 +290,11 @@ test.each([
   ],
   [
     "code moves many objects one by one",
-    "the scene keeps the moves of 500 objects, each one alone",
+    "the scene keeps the moves of 40 objects, each one alone",
     "one animation of their group",
     (s: m.Scene) => {
       const t = m.ValueTracker(0);
-      for (let i = 0; i < 500; i++) {
+      for (let i = 0; i < 40; i++) {
         s.add(m.Dot().addUpdater((dot) => dot.moveTo([noise(i, t.getValue()), noise(i + 0.5, t.getValue())])));
       }
       play(s, t.animate.setValue(1));
@@ -319,11 +319,11 @@ test.each([
 
 test("a scene of more than 1 MB after gzip is an error", async () => {
   await using _run = await videoRun(await pageEngine());
-  expect((await sizes(again(1000)))[0]).toMatchObject({
+  expect((await sizes(again(400)))[0]).toMatchObject({
     severity: "error",
     code: "limit-scene",
     message: expect.stringMatching(
-      /^the scene of this chapter takes \d \d+ KB after gzip, and the limit is 1 000 KB\. The objects of this line take \d \d+ KB: code draws an outline of 999 curves again, and the scene keeps \d+ shapes of it$/,
+      /^the scene of this chapter takes \d \d+ KB after gzip, and the limit is 1 000 KB\. The objects of this line take \d \d+ KB: code draws an outline of 399 curves again, and the scene keeps \d+ shapes of it$/,
     ),
     location: { line: played },
   });

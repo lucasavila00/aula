@@ -808,11 +808,9 @@ impl Recording {
             .map(|c| match c.parent {
                 ClockParent::Clock(parent) => Clock { parent, a: c.a, b: c.b, rate: c.rate },
                 ClockParent::Loop { first, seconds, start_at } => {
-                    // The loop comes onto the screen at the end of the frame before.
-                    let start = match first.checked_sub(1) {
-                        Some(before) => self.times[before],
-                        None => self.times[first] - 1.0,
-                    };
+                    // The loop comes onto the screen at the end of the step before, or at the start
+                    // of the chapter: output frame 0 shows the end of the first 1/60 second.
+                    let start = first.checked_sub(1).map_or(-1.0, |before| self.times[before]);
                     let frames = seconds * aula_stage::chapter::FPS;
                     let b = start / frames - start_at;
                     Clock { parent: TIME, a: 1.0 / frames, b, rate: RATE_LOOP }

@@ -32,7 +32,7 @@
 //! | [`kind::PARTIAL`] | the placed outline, the window ([`window`]) and its width (`f32`), the paint |
 //! | [`kind::BORDER_FILL`] | the placed outline, the paint of the border, the paint at the end |
 //! | [`kind::ALONG`] | the placed outline, the placed route, the centre (x, y), the paint |
-//! | [`kind::KEYS`] | the number of keys, then for each key ([`KEY`] words) its progress (`f64`, two words), 1 for a step, the placed outline and the paint |
+//! | [`kind::KEYS`] | the number of keys, then for each key (15 words) its progress (`f64`, two words), 1 for a step, the placed outline and the paint |
 //!
 //! The segments of a picture layer are those of the rectangle of the picture
 //! ([`crate::scene::PictureLayer`]), and
