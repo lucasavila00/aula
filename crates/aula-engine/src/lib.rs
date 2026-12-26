@@ -660,14 +660,6 @@ impl Guest for Component {
     ) -> Result<bindings::exports::aula::engine::engine::ExportSteps, Diagnostic> {
         plan::export::export_plan(video, options)
     }
-    fn export_chapter_hash(
-        chapter: bindings::exports::aula::engine::engine::ExportChapter,
-        scene: Vec<u8>,
-        renderer: Vec<u8>,
-        ffmpeg: String,
-    ) -> String {
-        plan::export::export_chapter_hash(&chapter, &scene, &renderer, &ffmpeg)
-    }
     fn export_line(event: bindings::exports::aula::engine::engine::ExportEvent) -> String {
         plan::export::export_line(event)
     }
@@ -2839,9 +2831,6 @@ impl Guest for Component {
         videos: Vec<bindings::exports::aula::engine::engine::SnapshotVideo>,
     ) -> String {
         check::snapshot(&aula, &videos)
-    }
-    fn diff_snapshots(base: Option<String>, head: String) -> Result<String, Diagnostic> {
-        check::diff_snapshots(base.as_deref(), &head).map_err(|error| convert::diagnostic(&error))
     }
     fn timeline_text(v: bindings::exports::aula::engine::engine::CheckedVideo) -> String {
         check::timeline_text(&v)

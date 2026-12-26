@@ -247,28 +247,6 @@ The site is still a site of a static host: it has no `aula-host.json`. Its web h
 
 A plain `aula build <out>` writes the same files, but no final sound: the times have [the speech of the browser](#the-speech-of-the-browser), by the live voice of the language. The data of each page also has `live`, the weight file of that voice.
 
-### The MP4
-
-The host runs this command in the repository to make the MP4 of a video. It needs ffmpeg.
-
-```sh
-aula export <file.mp4> --video <id> --host-url http://export
-```
-
-The narrator is the initial narrator of the video. The host serves two addresses at the base URL of `--host-url`:
-
-| Request                       | Answer of the host                                                                                                 |
-| ----------------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| `GET /aula-speech/<hash>`     | `200` and the speech of [the narration step](#the-narration-step), or `404`.                                       |
-| `GET /chapter/<chapter hash>` | `200` and the kept file, or `404`.                                                                                 |
-| `PUT /chapter/<chapter hash>` | A `2xx` status when the host keeps the file: the body is an MP4 file with the picture of one chapter and no sound. |
-
-Any other answer stops the command with an error, and so does a speech that the host does not have. The command makes no speech.
-
-The command asks for the file of each chapter before it draws it. After `200`, it uses the file and does not draw the chapter. After `404`, it draws the chapter and sends the file.
-
-The chapter hash is 64 lowercase hexadecimal characters. It is the SHA-256 of all that makes the file: the scene, the frames, the captions in the picture, the format, the arguments of ffmpeg, the renderer and the version of ffmpeg. The CLI computes it, and the host does not. The host must keep only a complete file, and serve it unchanged.
-
 ### The metadata file
 
 The file is a [`BuildMetadata`](../../crates/aula-contract/src/lib.rs), serde JSON. The CLI writes it, and the host reads it after exit code `0`. The host refuses a file of another contract, a `built` result with no video and a `failed` result with no error.

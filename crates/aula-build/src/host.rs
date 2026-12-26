@@ -11,7 +11,6 @@ use aula_site::render::{Clip, Pictures, Ran};
 use nix::errno::Errno;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
-use sha2::{Digest, Sha256};
 
 use crate::ffmpeg::cannot_run;
 use crate::files::{Files, Kind};
@@ -61,7 +60,6 @@ pub fn object<'s>(scope: &mut v8::PinScope<'s, '_>) -> v8::Local<'s, v8::Object>
     method(scope, draw, "pictures", pictures);
     method(scope, draw, "firstFrame", first_frame);
     method(scope, draw, "clip", clip);
-    method(scope, draw, "renderer", renderer);
     set(scope, host, "draw", draw.into());
     method(scope, host, "bundle", bundle_repository);
     method(scope, host, "ffmpeg", ffmpeg);
@@ -507,15 +505,6 @@ fn clip(scope: Scope<'_, '_, '_>, args: Args<'_>, given: Return<'_>) {
     jobs::start(scope, given, move |stop| {
         let command = command.map_err(|error| cannot_run(&error))?;
         ended(draw::clip(&*files, &job, command, stop)?)
-    });
-}
-
-/// `draw.renderer()`: a promise of the SHA-256 of this program. The code that draws is in it.
-fn renderer(scope: Scope<'_, '_, '_>, _: Args<'_>, given: Return<'_>) {
-    jobs::start(scope, given, |_| {
-        let program = std::env::current_exe().and_then(std::fs::read);
-        let program = program.map_err(|error| Failure::of_file(&error, "the program"))?;
-        Ok(Done::Bytes(Sha256::digest(program).to_vec()))
     });
 }
 

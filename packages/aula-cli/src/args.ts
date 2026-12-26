@@ -9,8 +9,8 @@ import { type CommandName, wrongArgument } from "aula-engine";
 interface Argument {
   /** The name in the usage line, such as `<out>` or `<chapter>[:<line>]`. */
   name: string;
-  /** `required` (the default), `optional` (one, or none) or `repeated` (any number, last). */
-  kind?: "optional" | "repeated" | null | undefined;
+  /** `repeated`: any number, last. Without it, the argument is required. */
+  kind?: "repeated" | null | undefined;
   about: string;
 }
 
@@ -44,10 +44,6 @@ export const OPTIONS = {
     value: "<folder>",
     about: "build: write a PNG of each video into <folder>/<id>.png",
   },
-  "--snapshot": {
-    value: "<file>",
-    about: "write the snapshot JSON of each checked video and its chapters to <file> (check only)",
-  },
   "--dry-run": { about: "print what the command would do, and change nothing" },
   "--no-guides": {
     about: "leave out the dashed guide of the safe area from the stills (default: draw it)",
@@ -69,10 +65,6 @@ export const OPTIONS = {
     number: true,
     choices: ["30", "60"],
     about: "the frame rate of the exported video (default: 60)",
-  },
-  "--host-url": {
-    value: "<url>",
-    about: "export: for a host, the base URL that gives the speech and keeps the chapter videos",
   },
   "--base": {
     value: "<path>",
@@ -134,10 +126,10 @@ export const COMMANDS = {
         about: "the number of a chapter (1 is the first, 0 the title card): only the findings of these chapters",
       },
     ],
-    options: ["--video", "--json", "--snapshot"],
+    options: ["--video", "--json"],
     summary: "The gate: every check that draws no frames, on each video.",
     description:
-      "The gate: every check that draws no frames, on each video in order. Each finding prints one time, with its fix once; a note is a finding with the severity note. A playlist prints its progress on stderr when stderr is a terminal, and its videos print in repository order at the end. A run that is not clean ends with one next: line. With --video <id>, it checks only that video, loaded from its playlist, so the theme of the playlist applies, and chapters are allowed with it; with no --video, a playlist is checked every video, with no chapters. With --snapshot <file>, it writes one JSON file that says what each checked video and chapter shows and says; an error writes no snapshot.",
+      "The gate: every check that draws no frames, on each video in order. Each finding prints one time, with its fix once; a note is a finding with the severity note. A playlist prints its progress on stderr when stderr is a terminal, and its videos print in repository order at the end. A run that is not clean ends with one next: line. With --video <id>, it checks only that video, loaded from its playlist, so the theme of the playlist applies, and chapters are allowed with it; with no --video, a playlist is checked every video, with no chapters.",
   },
   timeline: {
     arguments: [CHAPTER_LINE],
@@ -153,7 +145,7 @@ export const COMMANDS = {
   },
   export: {
     arguments: [{ name: "<file.mp4>", about: "the video file to write" }],
-    options: ["--video", "--captions", "--resolution", "--fps", "--host-url"],
+    options: ["--video", "--captions", "--resolution", "--fps"],
     summary: "The video file to send to a person, never a check: narrated in this run.",
     description:
       "The video file to send to a person: narrated in this run, H.264 at 1280x720 and 60 fps by default (--resolution <720|1080|1440|2160> gives the height in pixels, and the width is the height × 16 / 9; --fps <30|60> gives the frame rate) and AAC-LC at 48 kHz, with the captions as a subtitle track in the MP4 by default (--captions draws them in the picture, writes an SRT file or removes them). It prints the report of check, then one line with the file, its duration and its music. It needs ffmpeg. It is only to give a file to a person, never a check: use check, timeline or preview. A person who cannot open an address of this machine (Claude chat, a cloud session) watches this file. It needs one video: on a playlist, give --video <id>.",
@@ -185,20 +177,6 @@ export const COMMANDS = {
     description:
       "A website of the videos: the files that the entry module imports with their packages, and the web app, as plain files in <out> for any static host. To show it on this machine, start a file server (`python3 -m http.server --directory <out>`), and give the person its address. After an edit, build again, and tell the person to load the page again. With --prebuilt, the command speaks each sentence that is not in the asset cache yet, mixes the final sound of each chapter, and the site has these sounds. The title is the title of the entry module. With --for-server <file>, it makes the site for a server, with no HTML pages, and writes the metadata of the videos to <file>. A check error goes in <file>, and the exit code is then 0. With --thumbnails <folder>, it draws a PNG of each video into <folder>/<id>.png. A thumbnail that cannot be drawn gives result failed in the metadata file.",
   },
-  diff: {
-    arguments: [
-      {
-        name: "<base.json>",
-        kind: "optional",
-        about: "the snapshot before the change (default: no base, so each video is new)",
-      },
-      { name: "<head.json>", about: "the snapshot after the change" },
-    ],
-    options: [],
-    summary: "What changed between two snapshots: each video and chapter, and the timeline diff.",
-    description:
-      "Compares two snapshots made by `aula check --snapshot`: the base and the head, or only the head when no base is given (then each video is new). It reads only the snapshots: no repository, no aula.json, no source file and no git. It prints one JSON object with the aula versions, each video's state, head and chapters, and the line diff of the timeline of each changed chapter. Chapters whose items are equal have a null timeline. A new aula version changes every chapter and makes every video whole.",
-  },
 } as const satisfies Readonly<Record<CommandName, Command>>;
 
 const isCommand = (name: string): name is CommandName => Object.hasOwn(COMMANDS, name);
@@ -221,9 +199,8 @@ function optionText(name: OptionName): string {
   return option.value == null ? `[${name}]` : `[${name} ${option.value}]`;
 }
 
-/** The text of an argument in a usage line: `<out>`, `[<out>]`, `[<chapter> ...]`. */
+/** The text of an argument in a usage line: `<out>`, `[<chapter> ...]`. */
 function argumentText(argument: Argument): string {
-  if (argument.kind === "optional") return `[${argument.name}]`;
   if (argument.kind === "repeated") return `[${argument.name} ...]`;
   return argument.name;
 }

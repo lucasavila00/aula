@@ -89,9 +89,7 @@ describe.each(NAMES)("aula %s", (command) => {
 });
 
 /** The commands with no repeated argument: they take at most one value for each argument. */
-const BOUNDED = NAMES.filter((name) =>
-  COMMANDS[name].arguments.every((argument) => !("kind" in argument) || argument.kind !== "repeated"),
-);
+const BOUNDED = NAMES.filter((name) => COMMANDS[name].arguments.every((argument) => !("kind" in argument)));
 
 test.each(BOUNDED)("aula %s: an extra argument is unexpected", (command) => {
   const full = COMMANDS[command].arguments.map((_, i) => `a${String(i)}`);
