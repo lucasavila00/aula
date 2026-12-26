@@ -144,7 +144,7 @@ export const soundFiles =
 
 /** The voice of the browser: the narrator measures each cue. */
 export const browserSpeech =
-  (capabilities: SoundCapabilities & Capabilities<NarratorCapability>): SiteVoices =>
+  (capabilities: Capabilities<AssetsCapability | NarratorCapability | RunStorageCapability>): SiteVoices =>
   async (project) => {
     const { site } = await getEngineMemoized(capabilities);
     const { language, music } = project;

@@ -279,8 +279,7 @@ async function saveFiles(
   drawn: ReadonlyMap<string, SceneFile>,
 ): Promise<SavedFiles & { folder: string }> {
   if (listed != null) await narrateSite(capabilities, listed);
-  const { narrator } = capabilities;
-  const kept: SpeechOf = (_voice, language) => (sentence) => narrator.of(language).speak(sentence);
+  const kept: SpeechOf = (_voice, language) => (sentence) => capabilities.narrator.of(language).speak(sentence);
   const voices = listed == null ? browserSpeech(capabilities) : soundFiles(capabilities, kept);
   const thumbnailOf: ThumbnailOf = ({ id }) => Promise.resolve(thumbnailScene(drawn, id));
   return { ...(await saveSite(capabilities, projects, voices, thumbnailOf, folder)), folder };
