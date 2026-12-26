@@ -348,6 +348,10 @@ impl GuestChapter for ChapterRes {
         Ok(())
     }
 
+    fn camera_frame(&self) -> Result<Handle, Diagnostic> {
+        Ok(wrap(self.inner("camera")?.camera_frame()))
+    }
+
     fn finish(&self) -> Result<(), Diagnostic> {
         self.step("finish", Chapter::finish)
     }

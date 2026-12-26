@@ -52,6 +52,8 @@ pub struct Stage {
     ids: RefCell<Ids>,
     /// What the animations declare ([`crate::declare`]).
     pub outbox: Outbox,
+    /// The camera frame, from its first use ([`Stage::camera_frame`]).
+    pub(crate) camera_frame: Option<Mob>,
 }
 
 /// The serial numbers of the members of the objects on stage, each with the number of times that
@@ -134,7 +136,11 @@ impl Stage {
     /// Manim's `Scene.add`: moves `m` to the end; a parent that holds `m` (or any of its
     /// members) is split into its other members.
     /// The foreground objects go back to the front (Manim adds them after `m`).
+    /// The camera frame is not in the list: nothing changes for it.
     pub fn add(&mut self, m: &Mob) {
+        if m.is_camera_frame() {
+            return;
+        }
         let added: Vec<Mob> = std::iter::once(m.clone())
             .chain(self.foreground.iter().filter(|f| *f != m).cloned())
             .collect();
@@ -214,16 +220,20 @@ impl Stage {
     /// object that is not on stage is added at the back.
     pub fn bring_to_back(&mut self, ms: &[Mob]) {
         let rest = restructure(&self.mobjects, &family_ids(ms));
-        self.mobjects = ms.iter().cloned().chain(rest).collect();
+        let back = ms.iter().filter(|m| !m.is_camera_frame()).cloned();
+        self.mobjects = back.chain(rest).collect();
         self.ids.get_mut().valid = false;
     }
 
-    /// Runs the updaters of every object on stage (Manim `update_mobjects`).
+    /// Runs the updaters of every object on stage (Manim `update_mobjects`), then those of the camera
+    /// frame: it can follow an object that an updater moves.
     pub fn update(&self) {
         if crate::mobject::updaters_alive() == 0 {
             return;
         }
-        for m in self.mobjects.clone() {
+        // The camera frame can also be in a group on the stage, which then updates it.
+        let camera = self.camera_frame.clone().filter(|m| !self.ids().contains_key(&m.id()));
+        for m in self.mobjects.iter().cloned().chain(camera).collect::<Vec<_>>() {
             m.update_of(true);
         }
     }
@@ -233,9 +243,9 @@ impl Stage {
         self.mobjects.iter().flat_map(|m| m.family()).collect()
     }
 
-    /// True when `m` is on stage, alone or inside another object.
+    /// True when `m` is on stage, alone or inside another object, and for the camera frame.
     pub fn contains(&self, m: &Mob) -> bool {
-        self.ids().contains_key(&m.id())
+        m.is_camera_frame() || self.ids().contains_key(&m.id())
     }
 }
 

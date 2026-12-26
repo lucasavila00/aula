@@ -358,7 +358,15 @@ impl Sampler {
         self.sample(seconds, ambient_seconds);
         if !(text.commands.len() <= 4 || text.words.is_empty()) {
             let (w, h) = size;
-            self.fit_picture_to_top(w, h);
+            let close = {
+                let scene = SceneView::new(&self.bytes).expect("checked in `new`");
+                let mut clocks = Clocks { values: &mut self.clocks, stamp: self.stamp };
+                camera_frame_at(&scene, moment(&scene, seconds), &mut clocks).is_some()
+            };
+            let picture = self.fit_picture_to_top(w, h);
+            if close {
+                self.append_edges(picture, w, h);
+            }
             self.append_band(w, h);
             let band_centre = h - h * SLIDE_BAND_SHARE / 2.0;
             let into_band: Affine = [1.0, 0.0, 0.0, 1.0, 0.0, band_centre - h / 2.0];
@@ -369,40 +377,56 @@ impl Sampler {
 
     /// Premultiplies every command of this frame (after its clear) by `fit`: the whole frame
     /// scaled to fit the top part of the frame, centred in it with [`SLIDE_PICTURE_MARGIN_SHARE`]
-    /// to spare around, so the picture keeps its aspect and letterboxes inside the top part.
-    fn fit_picture_to_top(&mut self, w: f64, h: f64) {
+    /// to spare around, so the picture keeps its aspect and letterboxes inside the top part. Gives the
+    /// box of the picture: its left, its top, its right and its bottom.
+    fn fit_picture_to_top(&mut self, w: f64, h: f64) -> [f64; 4] {
         let margin = h * SLIDE_PICTURE_MARGIN_SHARE;
         let top = h * (1.0 - SLIDE_BAND_SHARE);
         let (aw, ah) = (w - 2.0 * margin, top - 2.0 * margin);
         let s = (aw / w).min(ah / h);
         let fit: Affine =
             [s, 0.0, 0.0, s, margin + (aw - w * s) / 2.0, margin + (ah - h * s) / 2.0];
+        let shown = [fit[4], fit[5], fit[4] + s * w, fit[5] + s * h];
         let mut i = 4;
         while i < self.commands.len() {
             let (size, at) = match self.commands[i] {
                 op::FILL => (13, i + 3),
                 op::STROKE => (15, i + 3),
                 op::PICTURE => (9, i + 2),
-                _ => return,
+                _ => return shown,
             };
             if i + size > self.commands.len() {
-                return;
+                return shown;
             }
             let t: Affine =
                 std::array::from_fn(|k| f64::from(f32::from_bits(self.commands[at + k])));
             push_transform_at(&mut self.commands, at, compose(fit, t));
             i += size;
         }
+        shown
     }
 
-    /// Appends the band: one fill of outline (0, top) to (w, h) in this frame's geometry, in
-    /// the background colour of its clear, at full opacity. It draws after the picture and
-    /// before the text, so no picture command can show under the text.
+    /// Covers what is around the `picture` of a slide in the top part: a camera that is close to a part
+    /// leaves the other parts of the scene outside its frame.
+    fn append_edges(&mut self, [left, above, right, below]: [f64; 4], w: f64, h: f64) {
+        self.append_sheet([0.0, 0.0], [w, above]);
+        self.append_sheet([0.0, above], [left, below]);
+        self.append_sheet([right, above], [w, below]);
+        self.append_sheet([0.0, below], [w, h]);
+    }
+
+    /// Appends the band across the bottom part. It draws after the picture and before the text, so no
+    /// picture command can show under the text.
     fn append_band(&mut self, w: f64, h: f64) {
-        let top = h * (1.0 - SLIDE_BAND_SHARE);
+        self.append_sheet([0.0, h * (1.0 - SLIDE_BAND_SHARE)], [w, h]);
+    }
+
+    /// Appends one fill of the rectangle from its top left corner to its bottom right one, in this
+    /// frame's geometry, in the background colour of its clear, at full opacity.
+    fn append_sheet(&mut self, [left, top]: [f64; 2], [right, bottom]: [f64; 2]) {
         let at = self.geometry.len() as u32;
         // One closed path of 13 points: four straight edges, by thirds.
-        let corners = [[0.0, top], [w, top], [w, h], [0.0, h]];
+        let corners = [[left, top], [right, top], [right, bottom], [left, bottom]];
         self.geometry.extend([1, 13, 1]);
         self.geometry.extend([(corners[0][0] as f32).to_bits(), (corners[0][1] as f32).to_bits()]);
         for edge in 0..4 {
@@ -448,7 +472,11 @@ impl Sampler {
         out.geometry.clear();
         out.commands.push(op::CLEAR);
         out.commands.extend(scene.background().map(f32::to_bits));
-        let ambient_motion = ambient_motion_at(&scene, moment(&scene, ambient_seconds));
+        // The ambient motion is on the screen, after the camera frame: it moves the screen by the same
+        // pixels at each size of the frame.
+        let ambient = ambient_motion_at(&scene, moment(&scene, ambient_seconds));
+        let frame = camera_frame_at(&scene, t, &mut out.clocks);
+        let world = frame.map_or(ambient, |frame| compose(ambient, frame));
         let now = t + NEAR;
         // A layer is in one node of the path of the second of `now`: the lists of the nodes have no
         // layer in common, and together they are in the drawing order once sorted.
@@ -465,7 +493,7 @@ impl Sampler {
             if layer.flags & LOOP != 0 {
                 continue;
             }
-            let view = if layer.flags & FIXED_IN_FRAME != 0 { IDENTITY } else { ambient_motion };
+            let view = if layer.flags & FIXED_IN_FRAME != 0 { IDENTITY } else { world };
             if layer.flags & PICTURE != 0 {
                 picture(&scene, &layer, t, view, &mut out);
             } else {
@@ -538,18 +566,19 @@ fn rate(scene: &SceneView, id: u32, x: f64) -> f64 {
     Named::of(id).map_or(x, |n| n.function()(x))
 }
 
-/// The segment of `layer` at time `t`: the last one whose `from` is before `t`, or the first.
-fn segment_at(scene: &SceneView, layer: &LayerRef, t: f64) -> SegmentRef {
-    let (mut lo, mut hi) = (0, layer.segments);
+/// The segment at time `t` of the `count` segments from `first`: the last one whose `from` is before
+/// `t`, or the first.
+fn segment_at(scene: &SceneView, (first, count): (u32, u32), t: f64) -> SegmentRef {
+    let (mut lo, mut hi) = (0, count);
     while lo < hi {
         let mid = (lo + hi) / 2;
-        if scene.segment(layer.first + mid).from < t {
+        if scene.segment(first + mid).from < t {
             lo = mid + 1;
         } else {
             hi = mid;
         }
     }
-    scene.segment(layer.first + lo.saturating_sub(1))
+    scene.segment(first + lo.saturating_sub(1))
 }
 
 /// The transform of the ambient motion at time `t`; the identity with no ambient motion.
@@ -580,6 +609,50 @@ fn ambient_motion_at(scene: &SceneView, t: f64) -> Affine {
     // translate(position) · scale(scale) · translate(-centre)
     let (cx, cy) = (w / 2.0, h / 2.0);
     [scale, 0.0, 0.0, scale, position[0] - scale * cx, position[1] - scale * cy]
+}
+
+/// The transform from the scene to the screen by the camera frame at time `t`: the part of the scene
+/// that the frame is on fills the screen. None when the camera shows the full picture.
+fn camera_frame_at(scene: &SceneView, t: f64, clocks: &mut Clocks) -> Option<Affine> {
+    let segments = scene.camera_frame();
+    if segments.1 == 0 {
+        return None;
+    }
+    let seg = segment_at(scene, segments, t - NEAR);
+    let view = |at: u32| [0, 1, 2].map(|k| f64::from(scene.float(at + k)));
+    let between = |a: u32, b: u32, u: f64| {
+        let (a, b) = (view(a), view(b));
+        std::array::from_fn(|k| lerp(a[k], b[k], u))
+    };
+    let [x, y, width] = match seg.kind {
+        kind::CAMERA_MOVE => between(seg.data, seg.data + 3, progress(scene, &seg, t, clocks)),
+        kind::CAMERA_KEYS => {
+            let u = progress(scene, &seg, t, clocks);
+            let (a, b, w) =
+                keys_at(scene.word(seg.data), u, |k| scene.camera_frame_key(seg.data, k).0);
+            between(scene.camera_frame_key(seg.data, a).1, scene.camera_frame_key(seg.data, b).1, w)
+        }
+        _ => view(seg.data),
+    };
+    let (w, h) = (f64::from(scene.width()), f64::from(scene.height()));
+    let k = w / width;
+    let to_screen = [k, 0.0, 0.0, k, w / 2.0 - k * x, h / 2.0 - k * y];
+    (to_screen != IDENTITY).then_some(to_screen)
+}
+
+/// The keys around the progress `u` of `count` keys, whose progress `at` gives, and the share of the
+/// way from the first one to the second one.
+fn keys_at(count: u32, u: f64, at: impl Fn(u32) -> f64) -> (u32, u32, f64) {
+    let last = count - 1;
+    // The last key at or before `u`, or the first one.
+    let (mut lo, mut hi) = (0, last + 1);
+    while hi - lo > 1 {
+        let mid = (lo + hi) / 2;
+        if at(mid) <= u { lo = mid } else { hi = mid }
+    }
+    let next = (lo + 1).min(last);
+    let length = at(next) - at(lo);
+    (lo, next, if length > 0.0 { ((u - at(lo)) / length).max(0.0) } else { 0.0 })
 }
 
 fn push_transform(commands: &mut Vec<u32>, m: Affine) {
@@ -640,7 +713,7 @@ fn drawn_in_loop(
         NO_LOOP => None,
         id => Some(round_at(scene, id, t, out)?),
     };
-    let seg = segment_at(scene, layer, round.map_or(t - NEAR, |r| r.done));
+    let seg = segment_at(scene, (layer.first, layer.segments), round.map_or(t - NEAR, |r| r.done));
     Some((drawn(scene, &seg, t, out)?, round))
 }
 
@@ -709,11 +782,6 @@ pub(crate) fn picture_reach(scene: &SceneView) -> Vec<[f64; 2]> {
         for k in 0..steps {
             let t = layer.start + f64::from(k) / FPS;
             stamp += 1;
-            let view = if layer.flags & FIXED_IN_FRAME != 0 {
-                IDENTITY
-            } else {
-                ambient_motion_at(scene, t)
-            };
             geometry.clear();
             loops.clear();
             let mut out = Out {
@@ -721,6 +789,13 @@ pub(crate) fn picture_reach(scene: &SceneView) -> Vec<[f64; 2]> {
                 geometry: &mut geometry,
                 clocks: Clocks { values: &mut clocks, stamp },
                 loops: &mut loops,
+            };
+            let view = if layer.flags & FIXED_IN_FRAME != 0 {
+                IDENTITY
+            } else {
+                let ambient = ambient_motion_at(scene, t);
+                let frame = camera_frame_at(scene, t, &mut out.clocks);
+                frame.map_or(ambient, |frame| compose(ambient, frame))
             };
             if let Some((m, _)) = picture_at(scene, &layer, t, &mut out) {
                 let m = compose(view, m);
@@ -877,16 +952,8 @@ fn drawn(scene: &SceneView, seg: &SegmentRef, t: f64, out: &mut Out) -> Option<D
         kind::KEYS => {
             let u = progress(scene, seg, t, &mut out.clocks);
             let key = |k: u32| scene.key(d, k);
-            let last = scene.word(d) - 1;
-            // The last key at or before `u`, or the first one.
-            let (mut lo, mut hi) = (0, last + 1);
-            while hi - lo > 1 {
-                let mid = (lo + hi) / 2;
-                if key(mid).at <= u { lo = mid } else { hi = mid }
-            }
-            let ends = [key(lo), key((lo + 1).min(last))];
-            let length = ends[1].at - ends[0].at;
-            let w = if length > 0.0 { ((u - ends[0].at) / length).max(0.0) } else { 0.0 };
+            let (first, next, w) = keys_at(scene.word(d), u, |k| key(k).at);
+            let ends = [key(first), key(next)];
             // A shape that changes in one step does so in the middle of the step: at its ends, it is
             // one of the two keys, also when `u` is not exact.
             let w = if ends[0].step { w.round() } else { w };
@@ -2209,6 +2276,7 @@ mod tests {
             seconds: at(layers + 10),
             background: [0.0; 3],
             ambient_motion: vec![],
+            camera_frame: vec![],
             layers: (0..layers).map(layer).collect(),
             outlines: vec![square],
             clocks: vec![],

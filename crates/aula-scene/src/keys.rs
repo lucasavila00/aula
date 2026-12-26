@@ -26,6 +26,10 @@ pub(crate) const POINT_ERROR: f64 = 0.1 * std::f64::consts::FRAC_1_SQRT_2;
 /// of one level of an 8-bit channel.
 pub(crate) const PAINT_ERROR: f64 = 0.001;
 
+/// The most that x or y of a corner of the camera frame may be from that of the code, in pixels: the
+/// screen shows the frame larger, up to ten times in a close view, and the error with it.
+pub(crate) const CAMERA_ERROR: f64 = POINT_ERROR / 10.0;
+
 /// To 0.001: the points of a path. The player halves a curve until its handles are within
 /// 0.1 px of the chord, as Cairo does, and some curves are near that limit: the handles of the
 /// halves of Manim's `Arc` are 0.0965 px from their chords. Points rounded to 0.01 px move them
@@ -46,12 +50,13 @@ struct Numbers {
 }
 
 impl Numbers {
-    fn read(&mut self, look: &Look) {
+    /// Reads `look`, whose points have the error `point_error`.
+    fn read(&mut self, look: &Look, point_error: f64) {
         self.form.clear();
         self.values.clear();
         for path in &look.paths {
             let before = self.values.len();
-            path.points(|p| self.values.extend(p.map(|x| x / POINT_ERROR)));
+            path.points(|p| self.values.extend(p.map(|x| x / point_error)));
             self.form.extend([(self.values.len() - before) as u64, u64::from(path.closed)]);
         }
         self.form.push(look.letter);
@@ -84,6 +89,8 @@ pub(crate) struct Thinning {
     slopes: Vec<Slopes>,
     /// The numbers of the step that comes, kept for its memory.
     next: Numbers,
+    /// The most that a point may be from that of the code: [`POINT_ERROR`] or [`CAMERA_ERROR`].
+    point_error: f64,
     /// Each step is a key (a recording for the tests: [`crate::Recording::oracle`]).
     every: bool,
 }
@@ -103,10 +110,17 @@ pub(crate) fn paint_of(look: &Look) -> Paint {
 }
 
 impl Thinning {
-    /// The keys of a leaf that has `look` at `at`.
-    pub(crate) fn new(at: f64, look: &Look, every: bool, pool: &mut Outlines) -> Thinning {
+    /// The keys of a leaf that has `look` at `at`, each point at most `point_error` from that of the
+    /// code on each axis.
+    pub(crate) fn new(
+        at: f64,
+        look: &Look,
+        point_error: f64,
+        every: bool,
+        pool: &mut Outlines,
+    ) -> Thinning {
         let mut numbers = Numbers::default();
-        numbers.read(look);
+        numbers.read(look, point_error);
         Thinning {
             keys: vec![key(at, look, pool)],
             slopes: vec![Slopes::ALL; numbers.values.len()],
@@ -115,6 +129,7 @@ impl Thinning {
             next: Numbers::default(),
             key: numbers,
             key_at: at,
+            point_error,
             every,
         }
     }
@@ -126,7 +141,7 @@ impl Thinning {
 
     /// The leaf has `look` at `at`, after the last step, where it had the look `last`.
     pub(crate) fn step(&mut self, at: f64, look: &Look, last: &Look, pool: &mut Outlines) {
-        self.next.read(look);
+        self.next.read(look, self.point_error);
         let line = self.next.form == self.now.form;
         if self.now_at > self.key_at && (self.every || !line || !self.fits(at)) {
             self.keep(last, pool);

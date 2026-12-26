@@ -5,12 +5,12 @@
 //!
 //! | Section | Record |
 //! | --- | --- |
-//! | header | 26 `u32`: the magic `AULS`, the width and height, the length (`f64`, two words), the background (3 `f32`), the counts of layers, ambient motion keys, pictures, words, segments, clocks, outlines, index words and rate tables, then the offset of each section |
+//! | header | 28 `u32`: the magic `AULS`, the width and height, the length (`f64`, two words), the background (3 `f32`), the counts of layers, ambient motion keys, pictures, words, segments, clocks, outlines, index words and rate tables, the first segment of the camera frame and the number of its segments (0 for a camera that stays at the full picture), then the offset of each section |
 //! | layers | 36 bytes each: `start` and `stop` (`f64`), then 5 `u32`: the flags ([`FIXED_IN_FRAME`], [`PICTURE`], [`LOOP`]), the cap and join (`cap + (join << 8)`), the picture or the clock of the loop, the first segment, the number of segments, and the loop layer that it is in ([`NO_LOOP`] for none) |
 //! | ambient motion | 8 `f64` each: the time, the position (x, y), the scale, the ease (`x1`, `y1`, `x2`, `y2`) |
 //! | pictures | 56 bytes each: the width and the height (`u32`), the SHA-256 of the file (32 bytes), and the largest scale across and down at which the picture shows ([`PictureRef::reach`], 2 `f64`). The file is not in the scene |
 //! | words | `u32` or `f32`: the outlines, the rate tables and the data of the segments |
-//! | segments | 40 bytes each: `from` (`f64`), the kind ([`kind`]), the word where its data starts, the clock, the rate, `a` and `b` (`f64`) |
+//! | segments | the segments of the layers, then those of the camera frame. 40 bytes each: `from` (`f64`), the kind ([`kind`]), the word where its data starts, the clock, the rate, `a` and `b` (`f64`) |
 //! | clocks | 24 bytes each: the parent ([`TIME`] for the time), the rate ([`crate::scene::RATE_LOOP`] for the clock of a loop), `a` and `b` (`f64`) |
 //! | outlines | `u32`: the word where each outline starts, then the end of the last |
 //! | index | a tree over the seconds of the scene ([`SceneView::nodes`]): for each node, the first place and the count of its layers in the list after the nodes; then the list of layers |
@@ -35,6 +35,13 @@
 //! | [`kind::BORDER_FILL`] | the placed outline, the paint of the border, the paint at the end |
 //! | [`kind::ALONG`] | the placed outline, the placed route, the centre (x, y), the paint |
 //! | [`kind::KEYS`] | the number of keys, then for each key (15 words) its progress (`f64`, two words), 1 for a step, the placed outline and the paint |
+//! | [`kind::CAMERA_HOLD`] | the view |
+//! | [`kind::CAMERA_MOVE`] | the view of each end |
+//! | [`kind::CAMERA_KEYS`] | the number of keys, then for each key (5 words) its progress (`f64`, two words) and the view |
+//!
+//! The last three are the segments of the camera frame ([`crate::scene::CameraFrameSegment`]). A view is
+//! the centre (x, y) and the width of the frame, 3 `f32` in the pixels of the full picture
+//! ([`crate::scene::View`]).
 //!
 //! The segments of a picture layer are those of the rectangle of the picture
 //! ([`crate::scene::PictureLayer`]), and
@@ -43,13 +50,13 @@
 
 use crate::sample::picture_reach;
 use crate::scene::{
-    AmbientMotionKey, Clock, Content, Kind, Layer, Paint, Picture, Place, Placed, Scene, Segment,
-    Timing,
+    AmbientMotionKey, CameraFrameKind, CameraFrameSegment, Clock, Content, Kind, Layer, Paint,
+    Picture, Place, Placed, Scene, Segment, Timing, View,
 };
 use aula_mobject::declare::Window;
 
 const MAGIC: u32 = u32::from_le_bytes(*b"AULS");
-const HEADER_WORDS: usize = 26;
+const HEADER_WORDS: usize = 28;
 const HEADER: usize = HEADER_WORDS * 4;
 const LAYER: usize = 2 * 8 + 5 * 4;
 const AMBIENT_MOTION: usize = 8 * 8;
@@ -58,6 +65,8 @@ const REACH: usize = 2 * 4 + 32;
 const PICTURE_SIZE: usize = REACH + 2 * 8;
 /// The words of a key of a `keys` segment.
 const KEY: u32 = 15;
+/// The words of a key of a `camera-keys` segment.
+const CAMERA_KEY: u32 = 5;
 const SEGMENT: usize = 40;
 const CLOCK: usize = 24;
 /// The parent of a clock that follows the time.
@@ -87,6 +96,12 @@ pub mod kind {
     pub const BORDER_FILL: u32 = 5;
     /// One outline along a route.
     pub const ALONG: u32 = 6;
+    /// The camera frame stays.
+    pub const CAMERA_HOLD: u32 = 7;
+    /// The camera frame goes from one view to another one.
+    pub const CAMERA_MOVE: u32 = 8;
+    /// The keys of a camera frame that code moves.
+    pub const CAMERA_KEYS: u32 = 9;
 
     /// The word of the paint at the start in the data of a segment of kind `kind` (of a
     /// `BORDER_FILL` segment, the paint of the border); an animation has the paint at its end
@@ -215,8 +230,14 @@ impl Scene {
             clocks: &self.clocks,
             rates: &self.rates,
         };
-        let mut bytes =
-            bytes_of(&head, &self.ambient_motion, self.layers.iter(), &pools, &self.pictures);
+        let mut bytes = bytes_of(
+            &head,
+            &self.ambient_motion,
+            &self.camera_frame,
+            self.layers.iter(),
+            &pools,
+            &self.pictures,
+        );
         save_reach(&mut bytes);
         bytes
     }
@@ -281,6 +302,34 @@ fn segment(w: &mut Writer, s: &Segment) {
     }
 }
 
+/// Writes segment `s` of the camera frame.
+fn camera_segment(w: &mut Writer, s: &CameraFrameSegment) {
+    let at = w.at();
+    let view = |v: &View, out: &mut Vec<u32>| {
+        floats(&v.centre, out);
+        float(&v.width, out);
+    };
+    match &s.kind {
+        CameraFrameKind::Hold(v) => {
+            view(v, &mut w.words);
+            w.segment(s.from, kind::CAMERA_HOLD, at, None);
+        }
+        CameraFrameKind::Move { ends, timing } => {
+            ends.iter().for_each(|v| view(v, &mut w.words));
+            w.segment(s.from, kind::CAMERA_MOVE, at, Some(*timing));
+        }
+        CameraFrameKind::Keys { keys, timing } => {
+            w.words.push(keys.len() as u32);
+            for key in keys {
+                let at = key.at.to_bits();
+                w.words.extend([at as u32, (at >> 32) as u32]);
+                view(&key.view, &mut w.words);
+            }
+            w.segment(s.from, kind::CAMERA_KEYS, at, Some(*timing));
+        }
+    }
+}
+
 /// Appends the segments and the data of `layer` to `out`, with no outline and no index.
 pub(crate) fn layer_bytes(layer: &Layer, out: &mut Vec<u8>) {
     let mut w = Writer::default();
@@ -301,10 +350,11 @@ fn content(w: &mut Writer, content: &Content) -> (u32, u32) {
     }
 }
 
-/// The buffer of a scene with `head`, `ambient_motion`, the layers, the `pools` and the `pictures` ([the module](self)).
+/// The buffer of a scene with `head`, `ambient_motion`, `camera_frame`, the layers, the `pools` and the `pictures` ([the module](self)).
 pub(crate) fn bytes_of(
     head: &Head,
     ambient_motion_keys: &[AmbientMotionKey],
+    camera_frame: &[CameraFrameSegment],
     all: impl Iterator<Item = impl std::borrow::Borrow<Layer>>,
     pools: &Pools,
     pictures_of: &[Picture],
@@ -351,6 +401,8 @@ pub(crate) fn bytes_of(
         }
         count += 1;
     }
+    let camera_first = w.segment_count;
+    camera_frame.iter().for_each(|s| camera_segment(&mut w, s));
     let mut index: Vec<u32> = Vec::with_capacity(4 * leaves);
     let mut list: Vec<u32> = Vec::new();
     for ids in &in_node {
@@ -419,6 +471,8 @@ pub(crate) fn bytes_of(
         pools.outline_starts.len().saturating_sub(1) as u32,
         index.len() as u32,
         pools.rates.len() as u32,
+        camera_first,
+        camera_frame.len() as u32,
     ];
     let mut out: Vec<u8> = Vec::with_capacity(at);
     for x in header.iter().chain(&offsets) {
@@ -584,15 +638,15 @@ fn header_of(bytes: &[u8]) -> [u32; HEADER_WORDS] {
 
 /// The places in the header of the offsets of the sections.
 mod at {
-    pub(super) const LAYERS: usize = 17;
-    pub(super) const AMBIENT_MOTION: usize = 18;
-    pub(super) const PICTURES: usize = 19;
-    pub(super) const WORDS: usize = 20;
-    pub(super) const SEGMENTS: usize = 21;
-    pub(super) const CLOCKS: usize = 22;
-    pub(super) const OUTLINES: usize = 23;
-    pub(super) const INDEX: usize = 24;
-    pub(super) const RATES: usize = 25;
+    pub(super) const LAYERS: usize = 19;
+    pub(super) const AMBIENT_MOTION: usize = 20;
+    pub(super) const PICTURES: usize = 21;
+    pub(super) const WORDS: usize = 22;
+    pub(super) const SEGMENTS: usize = 23;
+    pub(super) const CLOCKS: usize = 24;
+    pub(super) const OUTLINES: usize = 25;
+    pub(super) const INDEX: usize = 26;
+    pub(super) const RATES: usize = 27;
 }
 
 impl<'a> SceneView<'a> {
@@ -706,6 +760,11 @@ impl<'a> SceneView<'a> {
         }
     }
 
+    /// The segments of the camera frame: the first one, and their number.
+    pub fn camera_frame(&self) -> (u32, u32) {
+        (self.head[17], self.head[18])
+    }
+
     /// Clock `i`.
     pub fn clock(&self, i: u32) -> ClockRef {
         let at = self.head[at::CLOCKS] as usize + i as usize * CLOCK;
@@ -800,6 +859,13 @@ impl<'a> SceneView<'a> {
             outline: first + 3,
             paint: first + 6,
         }
+    }
+
+    /// Key `k` of the `camera-keys` segment whose data starts at word `data`: its progress, and the word
+    /// of its view.
+    pub fn camera_frame_key(&self, data: u32, k: u32) -> (f64, u32) {
+        let first = data + 1 + CAMERA_KEY * k;
+        (f64_at(self.bytes, self.head[at::WORDS] as usize + 4 * first as usize), first + 2)
     }
 
     /// The number of words of the outline that starts at word `at`.

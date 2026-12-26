@@ -27,6 +27,7 @@ export type {
   Mobject,
   Tracker,
   ArrowFact,
+  CameraFact,
   CapStyle,
   CaptionBlock,
   CaptionColors,

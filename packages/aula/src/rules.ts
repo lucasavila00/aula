@@ -12,6 +12,7 @@
 import { currentEngine, engine } from "./run-engine.ts";
 import type {
   ArrowFact,
+  CameraFact,
   Rect,
   Chapter as RawChapter,
   Pace,
@@ -35,9 +36,11 @@ import { Lazy, runUserCode } from "aula-engine";
 export type Notes = Readonly<Record<string, string | readonly string[]>>;
 
 /** What each fact of the stage has: the object (`id`, the same in every play of the chapter), its
- * Manim class (`kind`), the line of the call that first showed it (`place`), its box, and whether
- * it is in screen space (`s.addFixedInFrameMobjects`, and the notice). */
-export type ObjectFact = Pick<TextFact, "id" | "kind" | "place" | "box" | "fixedInFrame">;
+ * Manim class (`kind`), the line of the call that first showed it (`place`), its box in the
+ * scene (`box`), its box on the screen as the camera shows it (`screenBox`), and whether it is in
+ * screen space (`s.addFixedInFrameMobjects`, and the notice). The two boxes are equal in screen space,
+ * and while the camera shows the full picture. */
+export type ObjectFact = Pick<TextFact, "id" | "kind" | "place" | "box" | "screenBox" | "fixedInFrame">;
 
 /** The stage at the end of one animation of the order pass: after each `s.play` and each
  * `s.fadeAll`, the card's too. The engine measures it when a rule first reads it in the hook: read
@@ -50,6 +53,9 @@ export interface Stage {
   readonly move: number;
   /** The frame, in scene units (14.2 by 8, y up). */
   readonly frame: Rect;
+  /** Where the camera is: `frame` is the part of the scene that the screen shows (`s.camera.frame`).
+   * It is equal to `frame` of the stage while the camera shows the full picture. */
+  readonly camera: CameraFact;
   /** The margin of the ambient motion on each side of the frame: the safe area is the frame less it,
    * so no ambient motion moves a point of it out of the frame. */
   readonly margin: readonly [number, number];
@@ -295,6 +301,9 @@ function stageOf(handle: RawChapter, read: () => StageFacts): Stage {
     },
     get frame() {
       return read().frame;
+    },
+    get camera() {
+      return read().camera;
     },
     get margin() {
       return read().margin;

@@ -67,7 +67,7 @@ The rules of the method, their default severity, their options and their values 
 | --- | --- | --- | --- | --- |
 | `shared-object-play` | `warn` | — | — | Two animations of one play change the same object. |
 | `layout-brief` | `warn` | `seenOpacity = 0.2` | — | A text leaves in the move that shows it. |
-| `layout-tiny` | `warn` | `minFontSize = 28`, `seenOpacity = 0.2` | — | A text is smaller than the minimum font size. |
+| `layout-tiny` | `warn` | `minFontSize = 28`, `seenOpacity = 0.2` | — | A text is smaller on the screen than the minimum font size. |
 | `layout-glyph` | `error` | `seenOpacity = 0.2` | — | A character that no font of the video has. |
 | `layout-frame` | `warn` | `seenOpacity = 0.2` | — | Content is outside the safe area, or a text in screen space is outside the frame. |
 | `notice-overlap` | `warn` | `seenOpacity = 0.2` | — | Content is in the reserved notice band or nearer to it than the margin of the ambient motion. |

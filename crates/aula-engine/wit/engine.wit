@@ -108,32 +108,37 @@ interface engine {
   record rect { low: point, high: point }
   /// A text on the stage (#1392). `id` is the same for the same object in every play of the
   /// chapter; `kind` is its Manim class (`Text`, `Paragraph`); `place` is the chapter line of the
-  /// call that first showed it; `box` is the box of its family; `fixed-in-frame` is true for
+  /// call that first showed it; `box` is the box of its family; `screen-box` is that box on the
+  /// screen, as the camera frame shows it (equal to `box` in screen space, and while the camera shows
+  /// the full picture); `fixed-in-frame` is true for
   /// an object in screen space, such as the notice. `text` is Manim's `Text.text` (no whitespace); `content`
   /// is the text as written, with its whitespace (a finding quotes `content`: #1400); `lines` is one
   /// box for each line of a paragraph (and of `m.Code`), else the one box of the text;
-  /// `font-size` is its size now; `opacity` is the largest drawn fill opacity of its letters;
+  /// `font-size` is its size now, and `screen-font-size` its size on the screen; `opacity` is the largest drawn fill opacity of its letters;
   /// `missing-glyphs` are the characters that no font of the video has. `contrast` is, for each
   /// line, the contrast ratio (WCAG 2.2) of its drawn colour on its backdrop (the frame
   /// background with each filled object that covers the line and is drawn before it): none over
   /// a picture.
-  record text-fact { id: u32, kind: string, place: location, box: rect, fixed-in-frame: bool, text: string, content: string, lines: list<rect>, font-size: f64, opacity: f64, missing-glyphs: list<string>, contrast: list<option<f64>> }
+  record text-fact { id: u32, kind: string, place: location, box: rect, screen-box: rect, fixed-in-frame: bool, text: string, content: string, lines: list<rect>, font-size: f64, screen-font-size: f64, opacity: f64, missing-glyphs: list<string>, contrast: list<option<f64>> }
   /// A painted region that is not a part of a text: a closed outline, a fill or a picture. `box`
   /// is the box of its own path; `opacity` is the larger of its fill and stroke opacity;
   /// `in-arrow` is true for a part of an arrow (its tip).
-  record region-fact { id: u32, kind: string, place: location, box: rect, fixed-in-frame: bool, opacity: f64, in-arrow: bool }
+  record region-fact { id: u32, kind: string, place: location, box: rect, screen-box: rect, fixed-in-frame: bool, opacity: f64, in-arrow: bool }
   /// An arrow: the start and the end of its shaft, and its stroke opacity.
-  record arrow-fact { id: u32, kind: string, place: location, box: rect, fixed-in-frame: bool, start: point, end: point, opacity: f64 }
+  record arrow-fact { id: u32, kind: string, place: location, box: rect, screen-box: rect, fixed-in-frame: bool, start: point, end: point, opacity: f64 }
   /// A picture (`m.Image`): its file, and the pixels of each side in the 720p export with the
-  /// most zoom of the ambient motion.
-  record picture-fact { id: u32, kind: string, place: location, box: rect, fixed-in-frame: bool, file: string, export-pixels: tuple<f64, f64> }
+  /// camera frame where it is now and the most zoom of the ambient motion.
+  record picture-fact { id: u32, kind: string, place: location, box: rect, screen-box: rect, fixed-in-frame: bool, file: string, export-pixels: tuple<f64, f64> }
+  /// Where the camera is: `frame` is the part of world space that the screen shows
+  /// (`chapter.camera-frame`).
+  record camera-fact { frame: rect }
   /// The stage at the end of one animation of the order pass (#1392): what a rule reads. `place`
   /// is the chapter line of the call; `moves` the number of moves (`show` and `open`) so far;
   /// `margin` the margin of the ambient motion on each side, and `safe-area` the frame less it;
   /// `notice-band` the band at the bottom of the frame, always reserved with or without a notice;
   /// `caption-band` the bottom quarter of the frame, where captions show. `shared` is the first
   /// two animations (counted from 1) of the play whose objects share a member.
-  record stage-facts { place: location, moves: u32, frame: rect, margin: point, safe-area: rect, notice-band: rect, caption-band: rect, texts: list<text-fact>, regions: list<region-fact>, arrows: list<arrow-fact>, pictures: list<picture-fact>, shared: option<tuple<u32, u32>> }
+  record stage-facts { place: location, moves: u32, frame: rect, camera: camera-fact, margin: point, safe-area: rect, notice-band: rect, caption-band: rect, texts: list<text-fact>, regions: list<region-fact>, arrows: list<arrow-fact>, pictures: list<picture-fact>, shared: option<tuple<u32, u32>> }
   /// One move on the narrator's clock (render pass): its `show` line, its seconds, the sum of
   /// the Manim lengths of its parts, whether no play of it is above the least length of a part
   /// (`at-floor`), and the seconds that the narration waits for it.
@@ -983,6 +988,10 @@ interface engine {
   move-to-target: func(m: borrow<mobject>) -> result<animation, diagnostic>;
   /// Morphs `m` back into its saved state; an error when it has none.
   restore: func(m: borrow<mobject>) -> result<animation, diagnostic>;
+  /// Where the camera `frame` goes to show all of `mobs` (Manim `auto_zoom`): its centre and its
+  /// width, with `margin` added to the size of the objects. With `only-in-frame`, an object that is
+  /// fully outside `frame` does not count. An error when no object has a size.
+  auto-zoom: func(frame: borrow<mobject>, mobs: list<borrow<mobject>>, margin: f64, only-in-frame: bool) -> result<tuple<point, f64>, diagnostic>;
   replacement-transform: func(m: borrow<mobject>, target: borrow<mobject>) -> animation;
   fade-in: func(m: borrow<mobject>) -> animation;
   fade-out: func(m: borrow<mobject>) -> animation;
@@ -1346,6 +1355,10 @@ interface engine {
     /// `ThreeDScene.add_fixed_in_frame_mobjects`). `fade-all`, `clear` and `mobjects` are for the
     /// objects in world space only.
     add-fixed-in-frame: func(mobs: list<borrow<mobject>>) -> result<_, diagnostic>;
+    /// The camera frame of the chapter (Manim `MovingCameraScene.camera.frame`): the rectangle of world
+    /// space that the screen shows. It is one object for the whole chapter, at the full picture until the
+    /// chapter moves it, and it is not on the stage.
+    camera-frame: func() -> result<mobject, diagnostic>;
     /// Pads to the chapter end and runs the final checks.
     finish: func() -> result<_, diagnostic>;
     /// Ends the run: the engine drops this chapter (its recording, its stage and its moves)

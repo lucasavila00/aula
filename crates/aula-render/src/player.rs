@@ -651,6 +651,7 @@ mod tests {
             seconds: 6.0 / FPS,
             background: [0.0; 3],
             ambient_motion: vec![],
+            camera_frame: vec![],
             pictures: vec![],
             outlines: vec![rect],
             clocks: vec![Clock { parent: TIME, a: FPS / 2.75, b: 0.5 / 2.75, rate: 0 }],

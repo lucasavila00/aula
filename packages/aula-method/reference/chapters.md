@@ -70,7 +70,7 @@ embed`a bell rings over a picture of the bell`(bell, { image: bellPicture }),
 
 ## Ambient motion
 
-Each chapter must give `ambientMotion`: there is no default. The ambient motion moves world space (not the objects in screen space) slowly, on the time since the chapter start. A move cannot read or change it.
+Each chapter must give `ambientMotion`: there is no default. The ambient motion moves world space (not the objects in screen space) slowly, on the time since the chapter start.
 
 | Value | Movement | Use it for |
 | --- | --- | --- |
@@ -91,6 +91,41 @@ Keep the content in the safe area: x from −6.97 to 6.97, y from −3.92 to 3.9
 ### Caption band
 
 The bottom quarter of the frame (y from −4 to −2) holds the captions. Keep every text, number and the object of a move above y −2. Only shapes that need no reading can be in the band (`caption-overlap`). `toEdge` and `toCorner` do not avoid it.
+
+## The camera
+
+`s.camera` moves the camera to a part of the picture. It has the names of Manim's `MovingCameraScene`. A chapter starts with the full picture, and a camera move changes no object.
+
+```ts
+s.play(s.camera.autoZoom([valve], { margin: 1 })); // as close as shows the valve, with a margin
+s.play(s.camera.frame.animate.moveTo(pump)); // to the next part, at the same size
+s.play(m.Restore(s.camera.frame)); // back to the full picture
+```
+
+| Call | What it does |
+| --- | --- |
+| `s.camera.autoZoom(parts, { margin, onlyMobjectsInFrame, animate })` | The camera goes to one object or a list, as close as shows all of them. `margin` (default 0) is added to their width, or to their height when that fills the screen. `onlyMobjectsInFrame: true` ignores a part that is fully outside the view. `animate: false` moves the camera at once. |
+| `s.camera.frame` | The rectangle of world space that the screen shows. |
+| `s.camera.frame.animate` | An animation of it: `moveTo`, `shift`, `scale`, `set({ width })`. |
+| `s.camera.frame.addUpdater((frame) => frame.moveTo(car))` | The camera follows an object. `clearUpdaters()` stops it. |
+| `m.Restore(s.camera.frame)` | The full picture. |
+
+- **The camera is only set, never read.** `s.camera.frame.width` and `label.nextTo(s.camera.frame, m.UP)` are type errors. `scale(0.5)` replaces `frame.width / 2`. An object that must stay at a place of the screen is in screen space: `s.addFixedInFrameMobjects(label)`.
+- The camera stays where a move leaves it, in the next moves of the chapter too. `s.fadeAll` and `s.clear` do not move it. The next chapter starts with the full picture.
+- The ambient motion continues during a camera move and after it.
+- The frame keeps the shape of the screen: another shape, or a turn, is the error `camera-frame-shape`. An animation with a `pathArc` moves the frame but cannot also change its width.
+- A camera move is as long as each other animation: it takes a share of its `say` ([How long a move takes](#how-long-a-move-takes)).
+
+`aula check` reads what the camera shows at the end of each play:
+
+| Check | With the camera close or far |
+| --- | --- |
+| `layout-tiny` | The size of the text on the screen. A close camera makes a small text large enough. |
+| `layout-frame`, `notice-overlap` | Only the texts that the edge of the view cuts, or that are in the notice band. A shape can go past the edge, and a text fully outside the view is no finding. Move the camera frame, or make it wider. |
+| `caption-overlap` | The place of the text on the screen: the captions cover the bottom quarter of each view. |
+| `layout-overlap`, `layout-arrow`, `layout-shape` | The same as in the full picture. |
+
+A text has one finding for each view: it can be good in the full picture and cut in a close one.
 
 ## The end of a chapter
 

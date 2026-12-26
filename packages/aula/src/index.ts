@@ -102,6 +102,10 @@ export { TRACKS } from "aula-engine";
 export { catalogLanguage, catalogVoice } from "aula-engine";
 export type { Gender, LanguageFiles, LanguageInfo, NarrationCatalog, NarrationLanguage, Voice } from "aula-engine";
 export type {
+  AutoZoomOptions,
+  Camera,
+  CameraFrame,
+  CameraFrameAnimation,
   Card,
   AulaChapterFields,
   ChapterRun,
@@ -141,6 +145,7 @@ export type {
 } from "./rules.ts";
 export type {
   ArrowFact,
+  CameraFact,
   PictureFact,
   SceneWeight,
   LineWeight,
