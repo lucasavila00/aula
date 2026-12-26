@@ -1,6 +1,7 @@
 use aula_contract::{CaptionColors, CaptionSize, ItemKind, NarrationLanguage};
 use aula_diagnostic::{Diagnostic, Location, Severity};
-use aula_narration::script::{Cue, CueKind};
+use aula_narration::chapters::{CheckedChapters, CheckedPasses};
+use aula_narration::script::{Cue, CueKind, Script};
 use aula_narration::unclear::UnclearKind;
 use aula_script::storyboard::{self, TimelineEntry};
 use aula_stage::text::{Embed, EmbedKind, Move, ParagraphText, Say, SayPart};
@@ -292,7 +293,8 @@ fn a_check_counts_the_findings_and_the_open_moves() {
     assert_eq!(codes(&video.findings), ["font", "rule", "cue-no-spoken"]);
     assert_eq!((video.errors, video.warnings, video.open_moves), (1, 2, 2));
     assert!(findings(&video).iter().all(|d| d.code.as_deref() != Some("show-open-move")));
-    let checked = order_check(video.findings.clone(), passes(&[], None, &[]), vec![chapter()]);
+    let CheckedChapter { findings: own, text, .. } = chapter();
+    let checked = order_check(video.findings.clone(), passes(&[], None, &[]), &[(own, text)]);
     assert_eq!((checked.errors, checked.warnings, checked.open_moves), (2, 3, 2));
 }
 
@@ -345,15 +347,17 @@ fn snapshot_video() -> (SnapshotVideo, SnapshotBytes) {
     let said = SnapshotVideo {
         checked: video,
         description: Some("A square doubles.".into()),
-        narrator: "aula/george".into(),
         language: NarrationLanguage::En,
-        notice: None,
-        captions: SnapshotCaptions {
-            on: true,
-            size: CaptionSize::Medium,
-            colors: CaptionColors::WhiteOnDark,
+        look: SnapshotLook {
+            narrator: "aula/george".into(),
+            notice: None,
+            captions: SnapshotCaptions {
+                on: true,
+                size: CaptionSize::Medium,
+                colors: CaptionColors::WhiteOnDark,
+            },
+            music: None,
         },
-        music: None,
         title_script: vec![cue.clone()],
         chapters: vec![SnapshotChapter {
             script: vec![cue],
@@ -384,6 +388,7 @@ fn title_timeline() -> CheckedTimeline {
         frames: 150,
         narration: Narration { sample_rate: 24_000.0, end_frame: 60_000, cues: vec![] },
         moves: vec![],
+        clips: vec![],
     }
 }
 
@@ -490,7 +495,7 @@ fn a_snapshot_names_the_model_and_hashes_only_what_shows_and_says() {
         },
         {
             let mut v = base.clone();
-            v.0.narrator = "phonon/zoey".into();
+            v.0.look.narrator = "phonon/zoey".into();
             v
         },
         {
@@ -500,12 +505,12 @@ fn a_snapshot_names_the_model_and_hashes_only_what_shows_and_says() {
         },
         {
             let mut v = base.clone();
-            v.0.notice = Some("Confidential".into());
+            v.0.look.notice = Some("Confidential".into());
             v
         },
         {
             let mut v = base.clone();
-            v.0.captions.size = CaptionSize::Large;
+            v.0.look.captions.size = CaptionSize::Large;
             v
         },
         {
@@ -515,7 +520,7 @@ fn a_snapshot_names_the_model_and_hashes_only_what_shows_and_says() {
         },
         {
             let mut v = base.clone();
-            v.0.music = Some(SnapshotMusic { track: "major-125".into(), seed: "seed".into() });
+            v.0.look.music = Some(SnapshotMusic { track: "major-125".into(), seed: "seed".into() });
             v
         },
         {
@@ -543,30 +548,29 @@ fn a_snapshot_names_the_model_and_hashes_only_what_shows_and_says() {
 #[test]
 fn the_end_of_a_preview_orders_its_chapters_and_stops_on_an_error() {
     let error = |message: &str| Diagnostic::error(message);
-    let chapter = |name: &str, findings: ChapterFindings| PreviewChapter {
-        index: if name == "title" { 0 } else { u32::from(name.as_bytes()[0] - b'a' + 1) },
-        chapter: CheckedChapter {
-            name: name.into(),
-            text: None,
-            ambient_motion: "off".into(),
-            findings,
-            timeline: None,
-            pace: None,
+    let chapter = |chapter: u32, order: Vec<Diagnostic>| CheckedPasses {
+        chapter,
+        text: None,
+        read: vec![],
+        rules: vec![],
+        order: Some(order),
+        unspoken: vec![],
+    };
+    let check = |chapters: Vec<CheckedPasses>| PreviewCheck {
+        name: "v".into(),
+        findings: vec![],
+        checked: CheckedChapters {
+            chapters,
+            script: Script { cues: vec![], lexicon: vec![], texts: vec![], unclear: vec![] },
+            timed: false,
         },
     };
-    let none = ChapterFindings::default;
-    let with_error =
-        |message: &str| ChapterFindings { order: Some(vec![error(message)]), ..none() };
-    let checked = PreviewCheck {
-        name: "v".into(),
-        video: vec![],
-        chapters: vec![
-            chapter("b", with_error("second")),
-            chapter("title", with_error("card")),
-            chapter("a", with_error("first")),
-        ],
-    };
-    let end = preview_end(checked, vec![], vec![], None, 0);
+    let checked = check(vec![
+        chapter(0, vec![error("card")]),
+        chapter(1, vec![error("first")]),
+        chapter(2, vec![error("second")]),
+    ]);
+    let end = preview_end(checked, vec![], vec![], None).unwrap();
     assert!(!end.ok);
     assert!(!end.lines.is_empty());
     assert_eq!(
@@ -576,18 +580,13 @@ fn the_end_of_a_preview_orders_its_chapters_and_stops_on_an_error() {
     let body = end.lines[..end.lines.len() - 1].join("\n");
     assert!(body.contains("card") && body.contains("first") && body.contains("second"));
 
-    let clean = PreviewCheck {
-        name: "v".into(),
-        video: vec![],
-        chapters: vec![chapter("title", none()), chapter("a", none())],
-    };
     let end = preview_end(
-        clean,
+        check(vec![chapter(0, vec![]), chapter(1, vec![])]),
         vec![],
         vec!["/out/a/stills/sheet-00.png".into(), "/out/a/stills/sheet-01.png".into()],
         Some("/out/thumbnail.png".into()),
-        0,
-    );
+    )
+    .unwrap();
     assert!(end.ok);
     assert_eq!(end.lines, ["/out/a: stills/sheet-00..01.png", "/out/thumbnail.png"]);
 }
@@ -798,9 +797,6 @@ fn the_json_has_the_pace_of_each_chapter_and_of_the_video() {
     assert_eq!(json["video"]["words"], 300);
     assert_eq!(json["video"]["silence"], 24.5);
     assert_eq!(json["video"]["waits"], 2);
-    // A model that goes to JavaScript and comes back is the same.
-    let back: CheckedVideo = serde_json::from_value(json).unwrap();
-    assert_eq!(timeline_json(&back), timeline_json(&video));
 }
 
 #[test]

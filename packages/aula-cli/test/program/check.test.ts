@@ -243,12 +243,10 @@ test(
     expect({ result, error: errors[0] }).toMatchInlineSnapshot(`
       {
         "error": {
-          "chapterNumber": null,
           "file": "name.ts",
           "line": 12,
           "message": "Property 'Sqare' does not exist on type 'typeof import("@beff/aula")'. Did you mean 'Square'?",
           "rule": "TS2551",
-          "video": null,
         },
         "result": "failed",
       }

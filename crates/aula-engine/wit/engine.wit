@@ -1463,46 +1463,6 @@ interface engine {
   /// to the frame of the next start. The captions break their lines with the grammar of
   /// `language`, the language of the narration.
   video-timeline: func(chapters: list<chapter-source>, fps: f64, language: narration-language) -> timed-video;
-  /// What a command runs on: `command` is its name (`check`, `preview`), `entry` the entry file of
-  /// the repository as the messages name it, `playlist` true when the repository lists a playlist, `only` the
-  /// `--video <id>`, and `one` true when the command needs one video (every command but `check`
-  /// of whole videos).
-  record video-run { command: string, entry: string, playlist: bool, only: option<string>, one: bool }
-  /// The ids of the videos of a run, in the order of `videos`, the ids of the videos of the
-  /// repository. With `only`, that video; with `one` and no `only`, the video of a repository that
-  /// is not a playlist. An id that is not there is an error with the ids.
-  run-videos: func(run: video-run, videos: list<string>) -> result<list<string>, diagnostic>;
-  /// One target of `timeline`: a chapter (0 the title card), the line of a paragraph in it, and
-  /// the folder of its pictures (`<chapter>` or `<chapter>-L<line>`).
-  record run-target { chapter: u32, name: string, line: option<u32>, folder: string }
-  /// The targets of a command: each chapter target, and the chapters that they need (none: every
-  /// chapter).
-  record run-plan { targets: list<run-target>, chapters: option<list<u32>> }
-  /// The targets `given` (`<chapter>`, `<chapter>:<line>`) of a video whose chapters are named
-  /// `names` (the title card first): every chapter when no chapter is given. A chapter that is
-  /// not a number of the video is an error.
-  run-targets: func(names: list<string>, given: list<string>) -> result<run-plan, diagnostic>;
-  /// One job of `aula preview`: a chapter (0 the title card), the folder of its pictures, and
-  /// the local cue (1 is the first paragraph) of the paragraph to draw (none: the whole chapter).
-  record preview-job { chapter: u32, folder: string, cue: option<u32> }
-  /// The jobs of `aula preview`, the chapters that they need (none: every chapter), and whether
-  /// it draws the thumbnail.
-  record preview-run { jobs: list<preview-job>, chapters: option<list<u32>>, thumbnail: bool }
-  /// The targets `given` (`<chapter>`, `<chapter>:<line>`, and `thumbnail`) of `aula preview`:
-  /// the chapters that they need (none: every chapter), whether it draws the thumbnail, whether
-  /// there are no chapter jobs (the thumbnail alone), and the number of jobs, before the text of
-  /// each chapter is read.
-  record preview-target-plan { jobs: u32, chapters: option<list<u32>>, thumbnail: bool, thumbnail-only: bool }
-  /// The targets of `aula preview` for a video whose chapters are named `names` (the title card
-  /// first). A chapter that is not a number of the video is an error.
-  preview-targets: func(names: list<string>, given: list<string>) -> result<preview-target-plan, diagnostic>;
-  /// The jobs of `aula preview` with the cue of each paragraph target from `texts` (the text of
-  /// each chapter, the title card first): a target `<chapter>:<line>` has the cue of its
-  /// paragraph. A line in no paragraph is an error that lists where the paragraphs start.
-  preview-jobs: func(names: list<string>, given: list<string>, texts: list<chapter-text>) -> result<preview-run, diagnostic>;
-  /// The local cue (1 is the first paragraph) of the paragraph of chapter `name` that holds line
-  /// `line`; a line in no paragraph is an error that lists where the paragraphs start.
-  paragraph-cue: func(text: chapter-text, name: string, line: u32) -> result<u32, diagnostic>;
   /// What a still of an `embed` draws over its frame: the picture of a sound (its path as
   /// written), or the lines of the card of a video.
   record tile-embed { picture: option<string>, lines: list<string> }
@@ -1685,76 +1645,6 @@ interface engine {
   record check-lines { out: list<string>, err: list<string> }
   /// The lines at the end of a check, and whether it found no error.
   record check-end { lines: check-lines, ok: bool }
-  /// A part of a repository (ADR 16): `module` is the module of the tree that it is the lazy entry
-  /// of (`() => import()`), none for the entry; `loads` the modules of the tree
-  /// that load with it.
-  record module-part { module: option<string>, loads: list<string> }
-  /// One `import` statement of a module: the module of the tree that it imports, and the place
-  /// of the statement in the importing module.
-  record module-import { module: string, place: location }
-  /// A module of the tree of a repository: whether it is a module of a package (not of the
-  /// repository), and the modules that it imports with an `import` statement.
-  record module-imports { module: string, package-module: bool, imports: list<module-import> }
-  /// The modules that a run loaded: the parts, and the imports of each module of the tree.
-  record module-graph { parts: list<module-part>, imports: list<module-imports> }
-  /// A video of a repository: its id, its file, the place of its `AulaVideo` call and the place of
-  /// each chapter module (its `AulaChapter` call), from the root of the tree; and whether the command
-  /// checks it: false for each other video with `--video <id>`.
-  record loaded-video { id: string, file: string, place: location, chapters: list<location>, checked: bool }
-  /// The repository of a run: the module of its entry, the module of its
-  /// theme, whether its entry is one video, and the folder of the repository (paths
-  /// from the root of the tree); the root of the tree and the working directory, which names the files
-  /// (absolute paths).
-  record repository-info { entry: string, theme: string, single-video: bool, root: string, tree-root: string, cwd: string }
-  /// A file of the repository, by its path from the folder of `aula.json`, and its place.
-  record repository-file { path: string, place: location }
-  /// A module of the repository, by its path from the folder of `aula.json`.
-  record repository-module { path: string, place: location }
-  /// An `import` statement of a module of the repository that imports another module of the
-  /// repository, by their paths from the folder of `aula.json`.
-  record repository-import { %from: string, to: string, place: location }
-  /// A video of the repository: its id, its module at its `AulaVideo` call, and each chapter module
-  /// at its `AulaChapter` call. With `--video <id>`, each other video has no chapters here.
-  record repository-video { id: string, module: repository-module, chapters: list<repository-module> }
-  /// The repository, as a rule of the theme reads it. Each path is from the folder of `aula.json`.
-  record repository-facts {
-    /// True when the entry is one video, and not a playlist or a library.
-    single-video: bool,
-    /// The entry module.
-    entry: string,
-    /// The theme module.
-    theme: string,
-    /// Each file, in the order of their paths. Not `node_modules`, a name that starts with a
-    /// dot, or a folder that has its own `aula.json`: that is another repository. With `--video <id>`,
-    /// only the files of `modules`.
-    files: list<repository-file>,
-    /// Each module that the entry, the theme or a video loads, also a picture or a font that a module
-    /// imports, in the order of their paths. The place is the first `import` statement that imports
-    /// it, or its first line. Not a module of a package. With `--video <id>`, not a module that only another video
-    /// loads.
-    modules: list<repository-module>,
-    /// Each video. Not a video of a package.
-    videos: list<repository-video>,
-    /// Each `import` statement between two of `modules`. An `import()` is not here.
-    imports: list<repository-import>,
-  }
-  /// The error `chapter-static-import` of each of `videos`, in their order: at each chapter whose
-  /// module loads with the entry, or with a part that is not a chapter (a
-  /// thumbnail). The page imports the entry to list the videos, so a chapter must load only
-  /// when it plays.
-  static-chapters: func(graph: module-graph, videos: list<loaded-video>) -> list<list<diagnostic>>;
-  /// The facts of the repository `info` for the rules of the theme: `graph` has its loaded modules and
-  /// `videos` are its videos, with paths from the root of the tree; `files` are the paths of its files,
-  /// from the folder of `aula.json`, or none with `--video <id>`: then the files and the modules are those that the entry, the
-  /// theme and the checked videos load. A path in the facts is from the folder of `aula.json`, and a place
-  /// is from the working directory.
-  repository-facts-of: func(graph: module-graph, videos: list<loaded-video>, info: repository-info, files: option<list<string>>) -> repository-facts;
-  /// The findings of the lazy parts of one video: `parts` of its modules (`static-chapters`,
-  /// paths from `tree-root`), the `module` diagnostic of its thumbnail module that did not
-  /// load (paths from `host-repository`), and the `scene` diagnostics of its thumbnail scene
-  /// (paths from `host-repository`), all names from the folder `folder` of `aula.json`. The
-  /// thumbnail findings come before `parts`: the module's when they are there, else the scene's.
-  part-findings: func(parts: list<diagnostic>, module: list<diagnostic>, scene: list<diagnostic>, tree-root: string, host-repository: string, folder: string) -> list<diagnostic>;
 }
 
 /// The narrator aula-voice: its inference engine (crates/aula-voice-tts) and the speech of a sentence,

@@ -23,6 +23,7 @@ import {
   memoryStorage,
   type RunStorageCapability,
   type SceneFile,
+  type VideoClip,
 } from "aula-engine";
 import { pageEngine } from "aula-engine/test";
 
@@ -34,7 +35,7 @@ import type {
   PageCapability,
   ThreadCapability,
 } from "../src/capabilities.ts";
-import { type ChapterClip, type Clip, createPlayer, type View } from "../src/player.ts";
+import { type Clip, createPlayer, type View } from "../src/player.ts";
 import { renderClient } from "../src/render/client.ts";
 import { type ContextLike, fitOf, paint, type PathLike } from "../src/render/paint.ts";
 import { THUMBNAIL, type ToRender } from "../src/render/protocol.ts";
@@ -232,7 +233,7 @@ function setup(real?: Parts | null | undefined) {
   const frames: number[] = [];
   const ambientTimes: number[] = [];
   const clips: (Clip | null | undefined)[] = [];
-  const loadedClips: (readonly ChapterClip[])[] = [];
+  const loadedClips: (readonly VideoClip[])[] = [];
   const loads: number[] = [];
   /** The messages of the chapters, as the paint worker gets them. */
   const added: Extract<ToRender, { kind: "add" }>[] = [];

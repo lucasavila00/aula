@@ -128,7 +128,7 @@ test("the label of the seek bar names the place under the pointer: its chapter, 
   page.hoverAt(0.75);
   expect(page.tip.textContent).toBe("0:30 · Three · Loading chapter 3…");
   page.hoverAt(0.95);
-  expect(page.tip.textContent).toBe("0:38 · Three · Not made yet");
+  expect(page.tip.textContent).toBe("0:38 · Three · Not ready yet");
   // The pointer leaves the bar.
   page.hoverAt(null);
   expect(page.tip.hidden).toBe(true);
@@ -437,7 +437,12 @@ const loadClips = (...paths: string[]): void => {
     1,
     { scene: 1, width: 854, height: 480, background: "#000000" },
     { outlines: new Int32Array(), blocks: [] },
-    paths.map((path) => ({ kind: "video", path })),
+    paths.map((path) => ({
+      kind: "video",
+      path,
+      start: { sample: 0, seconds: 0 },
+      end: { sample: 48_000, seconds: 1 },
+    })),
   );
 };
 

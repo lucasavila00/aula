@@ -7,12 +7,11 @@
 
 use aula_diagnostic::{Diagnostic, Location};
 use aula_media::{FileUse, extension, is_asset_file};
-use serde::{Deserialize, Serialize};
+use serde::Deserialize;
 use ts_rs::TS;
 
-/// The modules that a run loaded (`module-graph` of the engine, which has the TypeScript types).
-#[derive(Debug, Serialize)]
-#[serde(rename_all = "camelCase")]
+/// The modules that a run loaded.
+#[derive(Debug)]
 pub struct ModuleGraph {
     /// The entry, and each module that an `import()` loaded.
     pub parts: Vec<ModulePart>,
@@ -21,18 +20,16 @@ pub struct ModuleGraph {
 }
 
 /// A module that loads by itself, with the modules that its `import` statements load.
-#[derive(Debug, Serialize)]
+#[derive(Debug)]
 pub struct ModulePart {
     /// The module of the `import()`; none for the entry.
-    #[serde(skip_serializing_if = "Option::is_none")]
     pub module: Option<String>,
     /// The modules that load with it.
     pub loads: Vec<String>,
 }
 
 /// The `import` statements of a module.
-#[derive(Debug, Serialize)]
-#[serde(rename_all = "camelCase")]
+#[derive(Debug)]
 pub struct ModuleImports {
     /// The module.
     pub module: String,
@@ -43,7 +40,7 @@ pub struct ModuleImports {
 }
 
 /// One `import` statement.
-#[derive(Debug, Serialize)]
+#[derive(Debug)]
 pub struct ModuleImport {
     /// The module that it imports.
     pub module: String,

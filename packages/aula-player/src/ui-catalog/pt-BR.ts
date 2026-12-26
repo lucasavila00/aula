@@ -32,7 +32,7 @@ export const PORTUGUESE_CATALOG: UiCatalog = {
   },
   place: {
     ready: "Pronto",
-    notMadeYet: "Ainda não pronto",
+    notReadyYet: "Ainda não pronto",
     readyTo: "pronto até {clock}",
     notReady: "não pronto",
     seek: "{now} de {duration}, {state}",

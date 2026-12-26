@@ -33,7 +33,7 @@ import {
   videoText,
 } from "aula-engine";
 import { cueSpeech, narratedChapter } from "aula-voice";
-import { texts } from "aula-video";
+import { texts } from "aula-project";
 import { loadFixture } from "../../aula-project/test/loaded-fixture.ts";
 import { Capabilities } from "@beff/diy";
 import { expect, test } from "vitest";

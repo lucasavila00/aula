@@ -161,7 +161,7 @@ test("the side column order (#1393): the link up to the playlist, the title, the
     1,
     { scene: 1, width: 854, height: 480, background: "#000000" },
     { outlines: new Int32Array(), blocks: [] },
-    [{ kind: "video", path: "clips/a.mp4" }],
+    [{ kind: "video", path: "clips/a.mp4", start: { sample: 0, seconds: 0 }, end: { sample: 48_000, seconds: 1 } }],
   );
   await vi.waitFor(() => {
     expect(document.querySelector<HTMLElement>(".side .error")?.hidden).toBe(false);

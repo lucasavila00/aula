@@ -88,8 +88,6 @@ pub struct ChapterCheck {
     pub video: String,
     /// The language of its narration.
     pub language: NarrationLanguage,
-    /// The origin of the aula-cloud install that has the model files of the voice.
-    pub cloud: Option<String>,
     /// Its text with no chapter.
     pub text: VideoText,
     /// The number of its chapters, with no title card.
@@ -105,7 +103,7 @@ pub struct ChapterCheck {
 }
 
 /// What the check of the chapters of a video gives, next to the drawings.
-#[derive(Clone, Debug, Serialize, TS)]
+#[derive(Clone, Debug, Serialize, Deserialize, TS)]
 pub struct CheckedChapters {
     /// Each checked chapter, in the order of the chapters.
     pub chapters: Vec<CheckedPasses>,
@@ -116,7 +114,7 @@ pub struct CheckedChapters {
 }
 
 /// What each pass of the check of a chapter gave.
-#[derive(Clone, Debug, Serialize, TS)]
+#[derive(Clone, Debug, Serialize, Deserialize, TS)]
 pub struct CheckedPasses {
     /// The index of the chapter.
     pub chapter: u32,

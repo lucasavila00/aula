@@ -5,30 +5,34 @@ import { checkChapter, readChapter, renderChapter, type ResolvedVideo } from "@b
 import type { Capabilities } from "@beff/diy";
 import {
   type ChapterDrawing,
+  type ChapterDrawn,
   type ChapterRead,
   type ChapterStep,
   type Diagnostic,
   type DrawnTimeline,
   engineCues,
+  fault,
   getEngine,
   type Host,
   type MediaSource,
-  type Pace,
   type RunStorageCapability,
   type SceneFile,
   takesFile,
 } from "aula-engine";
 import { timeChapter } from "aula-voice";
 
-/** One chapter drawn on its narration. After an error it has only the findings. */
+/** One chapter drawn on its narration, for JavaScript (`keeps` is `scene`). After an error it has only the findings. */
 export interface ChapterDraw {
   diagnostics: Diagnostic[];
   timeline?: DrawnTimeline | null | undefined;
-  pace?: Pace | null | undefined;
-  /** Its scene, when the caller asks for it. */
   scene?: SceneFile | null | undefined;
-  /** The bytes of the pictures and the clips that it shows, when the caller asks for them. */
-  files?: Uint8Array[] | null | undefined;
+}
+
+/** What a step on a chapter gives, and its files. */
+export interface ChapterMade {
+  value: ChapterRead | readonly Diagnostic[] | ChapterDraw | ChapterDrawn;
+  /** With `keeps` as `files`: the scene, then each picture and each clip that it shows. */
+  bytes?: Uint8Array[] | null | undefined;
 }
 
 /** True for a file that a chapter shows: a picture or a clip, not a font. */
@@ -55,24 +59,24 @@ function drawn(
   chapter: number,
   { cues, times, keeps }: ChapterDrawing,
   host: Host,
-): ChapterDraw {
+): ChapterMade {
   const media = new Map<string, MediaSource>();
   const { sampleRate } = getEngine(capabilities).catalog;
-  const run = renderChapter(project, chapter, {
+  const { ok, value, diagnostics } = renderChapter(project, chapter, {
     host: keeps === "files" ? recordingHost(host, media) : host,
     narration: timeChapter(capabilities, engineCues(cues), times, sampleRate),
     scene: keeps !== "timeline",
   });
-  const value = run.ok ? run.value : null;
-  if (value == null) return { diagnostics: run.diagnostics };
+  if (!ok || value == null) return { value: { diagnostics } };
   const { timeline, pace, scene } = value;
-  return {
-    diagnostics: run.diagnostics,
-    timeline,
-    pace,
-    ...(scene == null ? {} : { scene: { bytes: scene.bytes, pictures: scene.pictures } }),
-    ...(keeps === "files" ? { files: [...media.values()].map((source) => new Uint8Array(source.read())) } : {}),
-  };
+  if (keeps === "scene") {
+    const made = scene ?? fault(`no scene of chapter ${String(chapter)}`);
+    return { value: { diagnostics, timeline, scene: { bytes: made.bytes, pictures: made.pictures } } };
+  }
+  const { samples, frames, narration, moves, clips } = timeline;
+  const checked = { sampleRate: timeline.sampleRate, samples, frames, narration, moves: [...moves], clips };
+  const files = [...media.values()].map((file) => new Uint8Array(file.read()));
+  return { value: { diagnostics, timeline: checked, pace }, bytes: scene == null ? [] : [scene.bytes, ...files] };
 }
 
 /** Does `step` on its chapter of `project`, whose other chapters need no load. */
@@ -81,9 +85,10 @@ export function chapterStep(
   project: ResolvedVideo,
   step: ChapterStep,
   host: Host,
-): ChapterRead | Diagnostic[] | ChapterDraw {
+): ChapterMade {
   if (step.step === "draw") return drawn(capabilities, project, step.chapter, step, host);
-  if (step.step === "order") return checkChapter(project, step.chapter, { host, text: step.text }).diagnostics;
+  if (step.step === "order")
+    return { value: checkChapter(project, step.chapter, { host, text: step.text }).diagnostics };
   const { value, diagnostics } = readChapter(project, step.chapter, { host });
-  return { text: value, diagnostics };
+  return { value: { text: value, diagnostics } };
 }

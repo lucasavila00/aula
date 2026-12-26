@@ -20,7 +20,7 @@ use crate::platform::Arrival;
 use crate::project::Project;
 use crate::types::questions::{Questions, ask_loading};
 use crate::types::verdict::Wrong;
-use crate::{Files, Host, Program, RunError, drawing, host, platform, web};
+use crate::{Files, Host, Program, RunError, checking, drawing, host, platform, web};
 
 /// A `setTimeout` that waits: its function and the arguments of the call.
 pub struct Timer {
@@ -57,6 +57,8 @@ pub struct State {
     pub kept: Arc<Kept>,
     pub outside: Outside,
     pub hosted: Hosted,
+    /// Whether the terminal has a line of `show`.
+    showing: bool,
     /// The version of aula.
     pub version: Arc<str>,
     /// The last line of the run, for the messages.
@@ -152,6 +154,17 @@ impl State {
     pub fn progress(&mut self, text: &str) -> Result<(), Failure> {
         self.write(text, true)
     }
+
+    /// Shows `line` as the progress of a command of the native code, in place of the line before it: only on a terminal.
+    /// `None` removes the line.
+    pub fn show(&mut self, line: Option<&str>) -> Result<(), Failure> {
+        let terminal = self.host.env().terminal;
+        if !terminal || (line.is_none() && !self.showing) {
+            return Ok(());
+        }
+        self.showing = line.is_some();
+        self.progress(&format!("\r\x1b[2K{}", line.unwrap_or_default()))
+    }
 }
 
 /// A JavaScript string. A text over the limit of V8 (512 MB) is empty.
@@ -221,6 +234,7 @@ pub fn in_isolate<T>(
             kept,
             outside: Outside::new(address),
             hosted: Hosted::new(&*host),
+            showing: false,
             version,
             notice: None,
             host,
@@ -291,6 +305,9 @@ fn run_one(
         State::of(scope).step.start();
         let made = match command.name {
             CommandName::Draw => drawing::run(scope, program.entry, command),
+            CommandName::Check | CommandName::Timeline => {
+                checking::run(scope, program.entry, command)
+            }
             _ => code_of_run(scope, program, command),
         };
         // A type error is before each other end of the run.
@@ -299,6 +316,9 @@ fn run_one(
             return Err(String::new());
         }
         state.write_kept().map_err(|failure| failure.message)?;
+        if let Some(notice) = state.notice.take().filter(|_| made.is_ok()) {
+            state.say(&format!("{notice}\n"), true).map_err(|failure| failure.message)?;
+        }
         made
     });
     (made, own.types.take(), host)
@@ -317,14 +337,9 @@ fn code_of_run(
     let command = v8::json::parse(tc, command).ok_or("a command is JSON")?;
     let host = host::object(tc).into();
     let code = call(tc, exports, "run", &[command, host])?;
-    let code = v8::Local::<v8::Int32>::try_from(code)
+    v8::Local::<v8::Int32>::try_from(code)
         .map(|code| code.value())
-        .map_err(|_| format!("run of {} gave no exit code", program.entry))?;
-    let state = State::of(tc);
-    if let Some(notice) = state.notice.take() {
-        state.say(&format!("{notice}\n"), true).map_err(|failure| failure.message)?;
-    }
-    Ok(code)
+        .map_err(|_| format!("run of {} gave no exit code", program.entry))
 }
 
 /// Compiles a module with the text `text`, and each function in it.
@@ -400,7 +415,7 @@ pub fn ended<'s>(
 }
 
 /// Runs the promises, the tasks of V8, the calls of other threads and the timers until `promise` has its value.
-fn settle<'s>(
+pub fn settle<'s>(
     scope: &mut v8::PinScope<'s, '_>,
     promise: v8::Local<'s, v8::Promise>,
 ) -> Result<v8::Local<'s, v8::Value>, String> {

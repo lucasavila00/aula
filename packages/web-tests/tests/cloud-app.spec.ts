@@ -1367,7 +1367,7 @@ test("the card: Cancel works while the chat does not answer, and a late answer d
   await takeMessage();
   // The card has the answer when its scheme is light.
   await setTheme("light");
-  await expect(card.locator("html")).toHaveCSS("color-scheme", "light");
+  await expect(card.locator("main")).toHaveCSS("color-scheme", "light");
   await expect(text).toHaveValue("The second text.");
   await expect(card.getByRole("button", { name: "Send to the chat" })).toBeEnabled();
 });

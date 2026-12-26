@@ -96,7 +96,7 @@
 import type { Capabilities } from "@beff/diy";
 
 import type { Paragraph } from "aula-engine/contract";
-import { captionAt } from "aula-engine";
+import { captionAt, type VideoClip } from "aula-engine";
 
 import type { AudioCapability } from "./capabilities.ts";
 import { feed } from "./feed.ts";
@@ -145,7 +145,7 @@ export interface View {
     index: number,
     chapter: Pick<LoadedChapter, "scene" | "width" | "height" | "background">,
     captions: ShapedCaptions,
-    clips: readonly ChapterClip[],
+    clips: readonly VideoClip[],
   ): void;
   /** Calls `listener` with the number of each scene of `add` when it is prepared: the paint worker has the bitmaps of its
    * pictures. */
@@ -191,9 +191,6 @@ export interface CaptionPlace {
   block: number;
   word: number;
 }
-
-/** The clip of an `embed` item of a chapter: its file, and the picture that shows with a sound. */
-export type ChapterClip = Pick<PlayedVideo["chapters"][number]["clips"][number], "path" | "image" | "kind">;
 
 /** The clip of an `embed` item that the page shows at one animation frame. */
 export interface Clip {
