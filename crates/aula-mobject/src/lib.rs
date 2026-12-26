@@ -7,6 +7,7 @@
 
 pub mod anim;
 pub mod boolean;
+pub mod camera_frame;
 pub mod code;
 pub mod color;
 pub mod declare;

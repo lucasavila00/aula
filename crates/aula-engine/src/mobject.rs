@@ -476,6 +476,9 @@ impl GuestMobject for MobjectRes {
     }
     fn add(&self, m: Borrow<'_>) -> Result<(), Diagnostic> {
         let child = of(&m);
+        if self.m().is_camera_frame() {
+            return Err(crate::convert::breach(aula_mobject::camera_frame::no_child()));
+        }
         aula_mobject::limits::group_depth(self.m().class_name(), [&child])
             .map_err(crate::convert::breach)?;
         self.m().add(&child);

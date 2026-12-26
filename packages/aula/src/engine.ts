@@ -4109,6 +4109,67 @@ export function noticeText(notice: Notice): string | undefined | null {
  * `theme.picture.card`. */
 export type Card = (s: Scene, heading: Heading) => void;
 
+/** The options of `s.camera.autoZoom` (Manim `auto_zoom`). */
+export interface AutoZoomOptions {
+  /** Units added to the width of the objects (or to their height, when that fills the frame). The
+   * default is 0: the objects touch the edges of the screen. */
+  margin?: number | null | undefined;
+  /** An object that is fully outside the camera frame now does not count. The default is false. */
+  onlyMobjectsInFrame?: boolean | null | undefined;
+}
+
+/** The camera frame of a chapter: `s.camera.frame`. */
+export type CameraFrame = Mobject;
+
+/** The camera of a chapter (Manim `MovingCameraScene.camera`). The ambient motion of the chapter
+ * continues during each move of the camera and after it. */
+export class Camera {
+  readonly #raw: RawChapter;
+  #frame: CameraFrame | undefined | null;
+
+  private constructor(handle: RawChapter) {
+    this.#raw = handle;
+  }
+
+  /** The camera of the chapter `handle`.
+   * @internal */
+  static of(handle: RawChapter): Camera {
+    return new Camera(handle);
+  }
+
+  /** The rectangle of world space that the screen shows (Manim `camera.frame`): a ScreenRectangle of
+   * the full frame, with stroke width 0. Animate it as any object:
+   * `s.play(s.camera.frame.animate.moveTo(valve).set({ width: 4 }))`.
+   *
+   * Its saved state is the full picture until you call `saveState()`: `m.Restore(s.camera.frame)`
+   * goes back to it. It must stay 16:9 and not turn (`camera-frame-shape`), and it has no children
+   * (`camera-frame-child`). It is not on the stage: `s.fadeAll()` and `s.clear()` do not take it. */
+  get frame(): CameraFrame {
+    this.#frame ??= wrap(this.#raw.cameraFrame());
+    return this.#frame;
+  }
+
+  /** Moves the camera frame to `mobjects` (one, or a list), as close as shows all of them (Manim
+   * `auto_zoom`). It returns the animation of the frame, which more calls can follow; with
+   * `animate: false`, it moves the frame now and returns the frame. */
+  autoZoom(mobjects: Mobjects, opts?: AutoZoomOptions & { animate?: true | null | undefined }): AnimationBuilder;
+  autoZoom(mobjects: Mobjects, opts: AutoZoomOptions & { animate: false }): CameraFrame;
+  autoZoom(
+    items: Mobjects,
+    opts: AutoZoomOptions & { animate?: boolean | null | undefined } = {},
+  ): AnimationBuilder | CameraFrame {
+    const { frame } = this;
+    const [centre, width] = engine().autoZoom(
+      raw(frame),
+      mobjects([items]),
+      opts.margin ?? 0,
+      opts.onlyMobjectsInFrame ?? false,
+    );
+    if (opts.animate ?? true) return frame.animate.moveTo(centre).set({ width });
+    return frame.moveTo(centre).set({ width });
+  }
+}
+
 /** The scene of a move, as `self` in a Manim `construct`: the picture calls. */
 export class Scene {
   readonly #raw: RawChapter;
@@ -4118,6 +4179,9 @@ export class Scene {
   readonly #warnings: Diagnostic[] = [];
   /** The rules of the order pass: their `play` hooks after each animation. */
   readonly #rules: OrderRules | undefined | null;
+  /** The camera of the chapter: the same one in each move. Move it with `camera.frame` and
+   * `camera.autoZoom`. */
+  readonly camera: Camera;
 
   private constructor(
     handle: RawChapter,
@@ -4129,6 +4193,7 @@ export class Scene {
     this.#slot = slot;
     this.#at = at;
     this.#rules = rules;
+    this.camera = Camera.of(handle);
   }
 
   /** The scene of a move of the chapter `handle`. Only aula makes a scene.

@@ -1,0 +1,135 @@
+// The camera of a chapter (`s.camera`): the scene shows each move of its frame as the plays drew it, and the checks
+// read where it is.
+import { pageEngine } from "aula-engine/test";
+import { expect, test } from "vitest";
+
+import {
+  AulaChapter,
+  AulaThumbnail,
+  AulaVideo,
+  checkChapter,
+  m,
+  paragraph,
+  say,
+  show,
+  videoRun,
+} from "../src/index.ts";
+import type { Rule } from "../src/rules.ts";
+import { KEY_ERROR, sceneOf } from "./scene.ts";
+import { lazy, resolvedVideo } from "./test-inputs.ts";
+
+/** What `aula check` finds in a chapter whose moves are `moves`: the codes and the hints of the errors, and after
+ * each play the centre and the width of what the camera shows, to 0.001. */
+async function checked(...moves: ((s: m.Scene) => void)[]) {
+  const views: [number, number, number][] = [];
+  const seen: Rule = {
+    summary: "Where the camera is.",
+    options: {},
+    create: () => ({
+      play(stage) {
+        const { low, high } = stage.camera.frame;
+        const view = [(low[0] + high[0]) / 2, (low[1] + high[1]) / 2, high[0] - low[0]] as const;
+        const [x, y, width] = view.map((v) => Math.round(v * 1000) / 1000 + 0);
+        views.push([x ?? 0, y ?? 0, width ?? 0]);
+      },
+    }),
+  };
+  const project = await resolvedVideo(
+    AulaVideo({
+      thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
+      id: "camera",
+      music: false,
+      title: say`Camera`,
+      theme: { picture: { card: () => undefined }, rules: { seen } },
+      chapters: [
+        lazy(
+          AulaChapter({
+            id: "camera",
+            heading: say`Camera`,
+            metaphor: "a map",
+            camera: "off",
+            timeline: () => [
+              paragraph({}, {}),
+              ...moves.flatMap((move) => [say`The camera moves.`, show`the camera moves``50%`(move)]),
+            ],
+          }),
+        ),
+      ],
+    }),
+  );
+  const { diagnostics } = checkChapter(project, 1, {});
+  const errors = diagnostics.filter((d) => d.severity === "error").map((d) => [d.code, d.hint]);
+  return { views, errors };
+}
+
+test("each way to move the camera frame is on the screen as the plays drew it", async () => {
+  await using _run = await videoRun(await pageEngine());
+  const ways: ((s: m.Scene, dot: m.Mobject) => void)[] = [
+    (s, dot) => {
+      s.play(s.camera.autoZoom(dot, { margin: 3 }));
+      s.play(s.camera.frame.animate({ rateFunc: m.rushInto }).shift([-2, 0]));
+      s.play(m.Restore(s.camera.frame));
+    },
+    // The scene has the straight moves only: it keeps the keys of the other ones.
+    (s, dot) => {
+      s.camera.frame.scale(0.5);
+      s.play(s.camera.frame.animate({ pathArc: m.PI / 2 }).moveTo(dot));
+      s.play(m.MoveAlongPath(s.camera.frame, m.Circle({ radius: 1 }).moveTo(dot)));
+    },
+    (s, dot) => {
+      s.play(m.Succession(s.camera.autoZoom([dot], { margin: 4 }), dot.animate.shift([1, 0])));
+      s.play(m.AnimationGroup(m.Restore(s.camera.frame), dot.animate.shift([-4, 0]), { lagRatio: 0.5 }));
+    },
+    (s, dot) => {
+      s.camera.frame.scale(0.4).addUpdater((frame) => frame.moveTo(dot));
+      s.play(dot.animate.shift([-5, -2]));
+      s.camera.frame.clearUpdaters();
+      s.play(m.Restore(s.camera.frame), dot.animate.shift([1, 0]));
+    },
+  ];
+  for (const way of ways) {
+    const { error } = await sceneOf((s) => {
+      const dot = m.Dot([3, 1], { radius: 0.4 });
+      s.add(dot, m.Square());
+      s.wait(0.2);
+      way(s, dot);
+      s.wait(0.2);
+    });
+    expect(error).toBeLessThan(KEY_ERROR);
+  }
+});
+
+test("autoZoom shows all of the objects, and the camera is the same one in each move", async () => {
+  await using _run = await videoRun(await pageEngine());
+  const wide = () => m.Rectangle({ width: 4, height: 1 }).moveTo([3, 1]);
+  const high = () => m.Rectangle({ width: 1, height: 2 }).moveTo([-5, 2]);
+  const full = [0, 0, 14.222];
+  const { views, errors } = await checked(
+    (s) => {
+      s.play(s.camera.autoZoom(wide()));
+      s.play(s.camera.autoZoom([high()], { margin: 1 }));
+    },
+    (s) => {
+      // The second object is outside of what the camera shows.
+      s.play(s.camera.autoZoom([high(), wide()], { onlyMobjectsInFrame: true }));
+      s.camera.autoZoom([high(), wide()], { animate: false });
+      s.play(m.FadeIn(m.Dot()));
+      s.clear();
+      s.play(m.FadeIn(m.Dot()));
+      s.play(m.Restore(s.camera.frame));
+    },
+  );
+  expect(errors).toEqual([]);
+  expect(views).toEqual([[3, 1, 4], [-5, 2, 5.333], [-5, 2, 3.556], [-0.25, 1.75, 10.5], [-0.25, 1.75, 10.5], full]);
+});
+
+test("the errors of the camera say what to call", async () => {
+  await using _run = await videoRun(await pageEngine());
+  const shape = ["camera-frame-shape", "use moveTo, scale or set({ width })"];
+  const child = ["camera-frame-child", "use s.addFixedInFrameMobjects"];
+  const size = ["bad-argument", "give the objects that the camera must show, and a margin of 0 or more"];
+  expect((await checked((s) => s.play(m.Rotate(s.camera.frame, 1)))).errors).toEqual([shape]);
+  expect((await checked((s) => s.play(s.camera.frame.animate.stretch(2, 0)))).errors).toEqual([shape]);
+  expect((await checked((s) => void s.camera.frame.add(m.Dot()))).errors).toEqual([child]);
+  expect((await checked((s) => s.play(s.camera.autoZoom([])))).errors).toEqual([size]);
+});

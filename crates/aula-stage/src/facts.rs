@@ -93,6 +93,9 @@ pub struct Object {
     pub place: Place,
     /// Its bounds: of the family for a text, an arrow and a picture; of its own path for a region.
     pub bounds: Bounds,
+    /// Its bounds on the screen: `bounds` as the camera frame shows it ([`Camera`]). The two are equal
+    /// for an object in screen space, and while the camera shows the full picture.
+    pub screen_bounds: Bounds,
     /// True for an object in screen space ([`Chapter::add_fixed_in_frame`]), such as the notice.
     pub fixed_in_frame: bool,
 }
@@ -112,6 +115,8 @@ pub struct TextFact {
     pub lines: Vec<Bounds>,
     /// The font size now.
     pub font_size: f64,
+    /// The font size on the screen: `font_size` as the camera frame shows it.
+    pub screen_font_size: f64,
     /// The largest drawn fill opacity of its letters.
     pub opacity: f64,
     /// The characters that no font of the video has, each one time.
@@ -153,8 +158,17 @@ pub struct PictureFact {
     pub object: Object,
     /// The file, as the video names it.
     pub file: String,
-    /// The pixels of each side in the export, with the most zoom of the camera mode.
+    /// The pixels of each side in the export, with the camera frame where it is now and the most zoom of
+    /// the camera mode.
     pub export_pixels: [f64; 2],
+}
+
+/// Where the camera of the chapter is.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Camera {
+    /// The camera frame ([`Chapter::camera_frame`]): the part of world space that the screen shows. It
+    /// is the frame of the picture while the chapter does not move it.
+    pub frame: Bounds,
 }
 
 /// The stage at the end of one animation.
@@ -164,8 +178,10 @@ pub struct StageFacts {
     pub place: Place,
     /// The number of moves (each `show` and `open`) so far: 0 before the first.
     pub moves: usize,
-    /// The frame.
+    /// The frame of the picture: the screen, and world space in the full picture.
     pub frame: Bounds,
+    /// Where the camera is.
+    pub camera: Camera,
     /// The margin of the camera modes on each side: the safe area is the frame less it.
     pub margin: P,
     /// The safe area: no camera mode moves a point of it out of the frame.
@@ -296,7 +312,7 @@ impl Grid {
 /// A visible 2D painted region: a closed outline, a fill, or a picture, with some opacity. Open
 /// strokes (lines, arrow shafts) are not regions.
 fn is_region(m: &Mob) -> bool {
-    if !m.has_points() || m.is_text() || m.is_loop() {
+    if !m.has_points() || m.is_text() || m.is_loop() || m.is_camera_frame() {
         return false;
     }
     let (fill, stroke) = (m.fill_opacity(), m.stroke_opacity());
@@ -397,6 +413,17 @@ impl Chapter {
         let members = &on_stage.all;
         let fixed: HashSet<usize> =
             self.fixed_in_frame.iter().flat_map(|m| m.family()).map(|m| m.id()).collect();
+        // How many times larger the screen shows world space, and the centre of what it shows.
+        let (scale, centre) = self.stage.camera_view().unwrap_or((1.0, [0.0, 0.0]));
+        let in_screen_space = |m: &Mob| fixed.contains(&on_stage.shown(m).id());
+        let on_screen = |m: &Mob, b: Bounds| {
+            if in_screen_space(m) {
+                return b;
+            }
+            let point = |p: P| p.sub(centre).mul(scale);
+            Bounds { low: point(b.low), high: point(b.high) }
+        };
+        let scale_of = |m: &Mob| if in_screen_space(m) { 1.0 } else { scale };
         let object = |m: &Mob, bounds: Bounds| Object {
             id: m.id(),
             kind: m.class_name(),
@@ -406,7 +433,8 @@ impl Chapter {
                 .cloned()
                 .unwrap_or_else(|| self.place.clone()),
             bounds,
-            fixed_in_frame: fixed.contains(&on_stage.shown(m).id()),
+            screen_bounds: on_screen(m, bounds),
+            fixed_in_frame: in_screen_space(m),
         };
         let texts: Vec<&Mob> =
             members.iter().filter(|p| p.is_text() && Bounds::of(p).width() > EMPTY_TEXT).collect();
@@ -427,6 +455,7 @@ impl Chapter {
                 content: t.content(),
                 lines,
                 font_size: t.font_size(),
+                screen_font_size: t.font_size() * scale_of(t),
                 opacity: t.drawn_fill_opacity(),
                 missing_glyphs: t.missing_glyphs(),
                 contrast,
@@ -465,7 +494,8 @@ impl Chapter {
                     let [Some(a), Some(b)] = [sub.curves.first(), sub.curves.get(1)] else {
                         return None;
                     };
-                    [sub.start.sub(a[2]).norm(), a[2].sub(b[2]).norm()].map(|s| s * pixels)
+                    [sub.start.sub(a[2]).norm(), a[2].sub(b[2]).norm()]
+                        .map(|s| s * pixels * scale_of(m))
                 };
                 Some(PictureFact {
                     object: object(m, Bounds::of(m)),
@@ -486,6 +516,12 @@ impl Chapter {
             place: self.place.clone(),
             moves: self.moment_count(),
             frame: Bounds { low: [-frame[0], -frame[1]], high: frame },
+            camera: Camera {
+                frame: Bounds {
+                    low: centre.sub(frame.mul(1.0 / scale)),
+                    high: centre.add(frame.mul(1.0 / scale)),
+                },
+            },
             margin: area.margin,
             safe_area: Bounds { low: [-half[0], -half[1]], high: half },
             notice_band: Bounds {

@@ -180,6 +180,9 @@ pub enum Kind {
     /// A loop (`m.Loop`, [`crate::looping`]): its own path is the three points that place its
     /// round, and its fill opacity and its stroke opacity are its opacity.
     Loop(Rc<LoopBody>),
+    /// The rectangle that the camera shows ([`crate::camera_frame`]): it draws nothing. A copy of it
+    /// is a [`Kind::Shape`].
+    CameraFrame,
 }
 
 /// One node of the scene tree.
@@ -257,6 +260,13 @@ impl Node {
                 }
                 !self.path.is_empty()
             }
+        }
+    }
+
+    /// Takes `kind` from another node. The camera frame stays the camera frame.
+    fn take_kind(&mut self, kind: &Kind) {
+        if self.kind != Kind::CameraFrame {
+            self.kind.clone_from(kind);
         }
     }
 
@@ -484,6 +494,7 @@ impl Mob {
                 Kind::Points => "PMobject",
                 Kind::Image(_) => "ImageMobject",
                 Kind::Loop(_) => "Loop",
+                Kind::CameraFrame => "ScreenRectangle",
             },
             kind,
             letter: 0,
@@ -1173,7 +1184,10 @@ impl Mob {
             style: n.style,
             children: n.children.iter().map(Mob::copy).collect(),
             arranged: 0,
-            kind: n.kind.clone(),
+            kind: match &n.kind {
+                Kind::CameraFrame => Kind::Shape,
+                kind => kind.clone(),
+            },
             name: n.name,
             letter: n.letter,
             updaters: Vec::new(),
@@ -1290,7 +1304,7 @@ impl Mob {
         n.path = std::mem::take(&mut src.path);
         n.style = src.style;
         n.set_children(std::mem::take(&mut src.children));
-        n.kind = src.kind.clone();
+        n.take_kind(&src.kind);
         n.name = src.name;
         n.letter = src.letter;
         drop(n);
@@ -1826,7 +1840,7 @@ fn take_looks(a: &Mob, b: &Mob) {
         let mut n = a.node_mut();
         n.path.clone_from(&from.path);
         n.style = from.style;
-        n.kind.clone_from(&from.kind);
+        n.take_kind(&from.kind);
         n.name = from.name;
         n.letter = from.letter;
     }

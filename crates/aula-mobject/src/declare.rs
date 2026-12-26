@@ -179,6 +179,8 @@ pub struct Outbox {
     segments: Vec<Segment>,
     /// The ids of the routes that the objects of the segments follow ([`Kind::Along`]).
     routes: Vec<usize>,
+    /// An animation changes the camera frame in a way that no segment says ([`Outbox::segment`]).
+    camera_steps: bool,
 }
 
 impl std::fmt::Debug for Outbox {
@@ -222,6 +224,9 @@ impl Outbox {
 
     /// Declares `kind` on `leaf`, on clock `clock` with the lag `a`, `b` and `rate`: the token
     /// that the animation marks the leaf with after each write.
+    ///
+    /// The scene has only straight moves of the camera frame: another change of it is not declared, and
+    /// the sink reads the frame on each step ([`Outbox::steps_the_camera`]).
     pub(crate) fn segment(
         &mut self,
         leaf: &Mob,
@@ -234,6 +239,10 @@ impl Outbox {
             t.set(next);
             next
         });
+        if leaf.is_camera_frame() && !matches!(kind, Kind::Morph { arc: 0.0, .. }) {
+            self.camera_steps = true;
+            return token;
+        }
         self.segments.push(Segment {
             leaf: leaf.clone(),
             token,
@@ -259,6 +268,12 @@ impl Outbox {
         self.segments.iter().any(|s| self.routes.contains(&s.leaf.id()))
     }
 
+    /// Whether an animation since the last [`Outbox::take`] changes the camera frame in a way that it
+    /// did not declare: it must see each frame.
+    pub fn steps_the_camera(&self) -> bool {
+        self.camera_steps
+    }
+
     /// The sink records `per_frame` steps for each frame of the play that begins: the root clocks
     /// that the play made count these steps.
     pub fn in_steps(&mut self, per_frame: usize) {
@@ -272,6 +287,7 @@ impl Outbox {
     /// Takes the clocks and the segments declared since the last call.
     pub fn take(&mut self) -> (Vec<Clock>, Vec<Segment>) {
         self.routes.clear();
+        self.camera_steps = false;
         (std::mem::take(&mut self.clocks), std::mem::take(&mut self.segments))
     }
 }

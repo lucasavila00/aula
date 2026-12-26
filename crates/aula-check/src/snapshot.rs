@@ -113,9 +113,12 @@ fn chapter_fingerprint(chapter: &SnapshotChapter, bytes: &ChapterBytes) -> Strin
 /// The words of a paint in the data of a segment.
 const PAINT_WORDS: u32 = (size_of::<aula_scene::scene::Paint>() / size_of::<f32>()) as u32;
 
+/// The words of a view of the camera frame in the data of a segment.
+const VIEW_WORDS: u32 = (size_of::<aula_scene::scene::View>() / size_of::<f32>()) as u32;
+
 /// Adds the picture of a scene to `hash`, without the times that come from the narration. The
 /// number of the keys of a `keys` segment comes from the length of its play, so only its last shape
-/// counts.
+/// counts, and only the last place of a camera frame that code moves.
 fn hash_picture_scene(hash: &mut Sha256, scene: &[u8]) {
     let Ok(view) = SceneView::new(scene) else {
         hash_bytes(hash, scene);
@@ -162,6 +165,23 @@ fn hash_picture_scene(hash: &mut Sha256, scene: &[u8]) {
                 words(hash, segment.data, paint + paints * PAINT_WORDS);
             }
         }
+    }
+    let (first, count) = view.camera_frame();
+    hash_u32(hash, count);
+    for at in first..first + count {
+        let segment = view.segment(at);
+        hash_u32(hash, segment.kind);
+        hash_u32(hash, segment.clock);
+        hash_u32(hash, segment.rate);
+        let (data, words_of_views) = match segment.kind {
+            binary::kind::CAMERA_KEYS => {
+                let last = view.word(segment.data) - 1;
+                (view.camera_frame_key(segment.data, last).1, VIEW_WORDS)
+            }
+            binary::kind::CAMERA_MOVE => (segment.data, 2 * VIEW_WORDS),
+            _ => (segment.data, VIEW_WORDS),
+        };
+        words(hash, data, words_of_views);
     }
     // The first two keys of the camera give its mode: a longer chapter only repeats them.
     for index in 0..view.camera_keys().min(2) {

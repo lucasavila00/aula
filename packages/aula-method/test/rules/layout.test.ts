@@ -436,3 +436,48 @@ test("a video whose theme has no rule has no finding of the layout", async () =>
   await using _run = await videoRun(await pageEngine());
   expect(await shown(() => [label("tiny", 10), label("ok 日本", 28).moveTo([7, 0])], { rules: {} })).toEqual([]);
 });
+
+/** A chapter that shows a small text and a title, and then goes close to the small text. */
+const goClose = (width: number) => (s: m.Scene) => {
+  const small = label("small", 14).moveTo([3, 1]);
+  const title = label("title", 40).moveTo([-4, 3]);
+  s.play(m.FadeIn(small), m.FadeIn(title));
+  s.play(s.camera.frame.animate.moveTo(small).set({ width }));
+};
+
+test("a text has the size and the place that the camera shows", async () => {
+  await using _run = await videoRun(await pageEngine());
+  // The full picture shows the text too small. The close one shows it two times larger, and the title,
+  // which is fully outside, is no finding.
+  expect(await findings(goClose(7), {})).toEqual(['warning layout-tiny: tiny text (14): "small"']);
+  // A far camera makes the title too small also: a text has one finding for each view.
+  const far = (s: m.Scene) => {
+    const title = label("title", 40);
+    s.play(m.FadeIn(title));
+    s.play(s.camera.frame.animate.scale(2));
+    s.play(s.camera.frame.animate.scale(2));
+  };
+  expect(await findings(far, {})).toEqual([
+    'warning layout-tiny: tiny text (20): "title"',
+    'warning layout-tiny: tiny text (10): "title"',
+  ]);
+});
+
+test("a close camera that cuts a text or puts it in the notice band", async () => {
+  await using _run = await videoRun(await pageEngine());
+  const move = (s: m.Scene) => {
+    const box = m.Square({ sideLength: 1 }).moveTo([-1.5, 1.4]);
+    const cut = label("a long text on the left", 40);
+    const low = label("low", 40).moveTo([2, -1.8]);
+    s.play(m.FadeIn(box), m.FadeIn(cut), m.FadeIn(low));
+    // The edge of the view goes through the square and the first text; the second text is at its bottom.
+    s.play(s.camera.frame.animate.moveTo([2, 0]).scale(0.5));
+    // A thing in screen space is at the same place in each view.
+    s.addFixedInFrameMobjects(label("logo", 40).moveTo([-5, 3]));
+    s.play(m.Restore(s.camera.frame));
+  };
+  expect(await findings(move, {})).toEqual([
+    'warning layout-frame: cut by the edge of what the camera shows: "a long text on the left"',
+    'warning notice-overlap: in the notice band: "low"',
+  ]);
+});

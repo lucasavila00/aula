@@ -186,6 +186,9 @@ pub trait FrameSink {
     /// When the chapter ends: the keys of the camera of its camera mode, which moves every leaf
     /// that is not in screen space ([`crate::camera::keys`]). No keys: no camera.
     fn camera(&mut self, _keys: &[crate::camera::Key]) {}
+    /// The chapter uses its camera frame ([`Chapter::camera_frame`]) from the next step on: the sink
+    /// reads where it is on each step.
+    fn camera_frame(&mut self, _frame: &Mob) {}
     /// The chapter line of the call that draws the next frames.
     fn call(&mut self, _place: &Place) {}
     /// The first limit of the sink that the frames went over (the shapes of a frame, the size of
@@ -520,6 +523,8 @@ pub struct Chapter {
     scene: bool,
     /// The camera mode of the chapter (`off` until the header gives one).
     camera: &'static CameraMode,
+    /// The first step of the call that runs where the camera frame had another shape than the screen.
+    camera_breach: Option<aula_mobject::limits::Breach>,
 }
 
 /// The first two animations (counted from 1) whose objects share a member, as a group and
@@ -583,6 +588,7 @@ impl Chapter {
             played: vec![],
             scene: false,
             camera: CameraMode::off(),
+            camera_breach: None,
         }
     }
 
@@ -1249,7 +1255,7 @@ impl Chapter {
         let Some(moving) = self.moving.as_mut().filter(|_| tape) else {
             let per_frame = count / frames;
             self.within = (k % per_frame + 1) as f64 / per_frame as f64 - 1.0;
-            self.stage.update();
+            self.update_stage();
             if drawing && let Some(sink) = self.sink.as_mut() {
                 sink.frame(self.stage.mobjects(), Some(self.frame as f64 + self.within));
             }
@@ -1261,9 +1267,17 @@ impl Chapter {
         };
         let manim = moving.parts.last().map_or(0.0, |p| p.manim);
         moving.seconds += manim * ((k + 1) as f64 / count as f64 - k as f64 / count as f64);
-        self.stage.update();
+        self.update_stage();
         if drawing && let Some(sink) = self.sink.as_mut() {
             sink.frame(self.stage.mobjects(), None);
+        }
+    }
+
+    /// Runs the updaters of a step, and looks at the shape of the camera frame on it.
+    fn update_stage(&mut self) {
+        self.stage.update();
+        if self.camera_breach.is_none() {
+            self.camera_breach = self.stage.check_camera_frame().err();
         }
     }
 
@@ -1412,11 +1426,15 @@ impl Chapter {
         }
     }
 
-    /// The error of a loop that an animation gave another shape, or of the first limit of the sink
-    /// that the frames drawn so far went over, at `place`: the call that drew them.
+    /// The error of a loop that an animation gave another shape, of a camera frame that has not the
+    /// shape of the screen, or of the first limit of the sink that the frames drawn so far went over,
+    /// at `place`: the call that drew them.
     fn within_limits(&mut self, place: &Place) -> Result<(), Diagnostic> {
         let looping = aula_mobject::looping::take_breach().err();
-        match looping.or_else(|| self.sink.as_mut().and_then(|sink| sink.over())) {
+        let camera = self.camera_breach.take();
+        let camera = camera.or_else(|| self.stage.check_camera_frame().err());
+        let sink = || self.sink.as_mut().and_then(|sink| sink.over());
+        match looping.or(camera).or_else(sink) {
             None => Ok(()),
             Some(b) => {
                 Err(Diagnostic::error(b.message).code(b.code).at(place.clone()).hint(b.hint))
@@ -1505,6 +1523,7 @@ impl Chapter {
                 && anims.iter().all(|a| a.0.declared())
                 && aula_mobject::mobject::updaters_alive() == 0
                 && !self.stage.outbox.moves_a_route()
+                && !self.stage.outbox.steps_the_camera()
                 && shared_object(&anims).is_none());
         let together = lengths.iter().all(|&length| length == frames);
         let curve = if step && together { shared_curve(&anims) } else { None };
@@ -1648,6 +1667,19 @@ impl Chapter {
             }
         }
         self.renew_fixed_in_frame();
+    }
+
+    /// The camera frame of the chapter (Manim `MovingCameraScene.camera.frame`): the rectangle of world
+    /// space that the screen shows. It is the same object in the whole chapter, and it starts at the
+    /// full picture. It is not on the stage: `mobjects`, `clear` and `canvas` do not see it.
+    pub fn camera_frame(&mut self) -> Mob {
+        let frame = self.stage.camera_frame();
+        if !self.lint
+            && let Some(sink) = self.sink.as_mut()
+        {
+            sink.camera_frame(&frame);
+        }
+        frame
     }
 
     /// The camera mode of the chapter.

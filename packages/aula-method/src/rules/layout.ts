@@ -15,15 +15,35 @@ const shownTexts = (stage: Stage, seenOpacity: number): TextFact[] =>
 const shownRegions = (stage: Stage, seenOpacity: number): RegionFact[] =>
   stage.regions.filter((r) => r.opacity > seenOpacity);
 
-/** A report that keeps only the first finding of each key of a chapter. */
-function once(): (key: string, report: Report, message: string) => void {
+/** A report that keeps only the first finding of each key of a chapter. The hint is that of the first
+ * word of the key, or `hint`. */
+function once(): (key: string, report: Report, message: string, hint?: string | null | undefined) => void {
   const seen = new Set<string>();
-  return (key, report, message) => {
+  return (key, report, message, hint) => {
     if (seen.has(key)) return;
     seen.add(key);
-    report({ message, hint: HINTS[key.split("|")[0] ?? ""] });
+    report({ message, hint: hint ?? HINTS[key.split("|")[0] ?? ""] });
   };
 }
+
+/** The place of the camera in a key, so that a text has one finding for each view of it: it can be
+ * good in the full picture and cut in a close one. It is empty in the full picture and for a thing in
+ * screen space, which the camera does not change. */
+function viewOf(stage: Stage, o: TextFact | RegionFact): string {
+  if (o.fixedInFrame || !cameraMoved(stage)) return "";
+  const { low, high } = stage.camera.frame;
+  return [...low, ...high].map(units).join(" ");
+}
+
+/** Whether the camera shows another part of the scene than the full picture. */
+function cameraMoved(stage: Stage): boolean {
+  const [a, b] = [stage.camera.frame, stage.frame];
+  const near = (p: readonly number[], q: readonly number[]) => p.every((x, i) => Math.abs(x - (q[i] ?? x)) < 1e-6);
+  return !near(a.low, b.low) || !near(a.high, b.high);
+}
+
+/** The hint of a text that is at a bad place only for the camera. */
+const CAMERA_HINT = "move the camera frame, or make it wider";
 
 const HINTS: Readonly<Record<string, string>> = {
   brief: "keep the text on screen until a later move, or do not show it",
@@ -71,7 +91,7 @@ export const layoutBrief: Rule<{ seenOpacity: number }> = {
   },
 };
 
-/** `layout-tiny`: a text smaller than `minFontSize` is not readable in the export. */
+/** `layout-tiny`: a text smaller than `minFontSize` on the screen is not readable in the export. */
 export const layoutTiny: Rule<{ minFontSize: number; seenOpacity: number }> = {
   summary: "A text is smaller than the minimum font size.",
   options: { minFontSize: 28, seenOpacity: 0.2 },
@@ -81,8 +101,9 @@ export const layoutTiny: Rule<{ minFontSize: number; seenOpacity: number }> = {
       play(stage, out) {
         for (const t of shownTexts(stage, seenOpacity)) {
           // The size comes back from the height, so a text made at the limit can be a hair below it.
-          if (t.fontSize < minFontSize - 1e-6)
-            report(`tiny|${t.content}`, out, `tiny text (${t.fontSize.toFixed(0)}): ${quote(t.content)}`);
+          const size = t.screenFontSize;
+          if (size < minFontSize - 1e-6)
+            report(`tiny|${t.content}|${viewOf(stage, t)}`, out, `tiny text (${size.toFixed(0)}): ${quote(t.content)}`);
         }
       },
     };
@@ -110,11 +131,12 @@ export const layoutGlyph: Rule<{ seenOpacity: number }> = {
 
 /** Where an object of the stage breaks the safe area: `"frame"` (content out of the safe area,
  * or a text in screen space that is out of the frame), `"notice"` (content in the notice band) or `"caption"` (a text in
- * the caption band). The key is its content, or the id of a shape. */
+ * the caption band). The key is its content, or the id of a shape, and the view of the camera. */
 interface Placement {
   where: "frame" | "notice" | "caption";
   key: string;
   message: string;
+  hint?: string | undefined;
 }
 
 const isText = (o: TextFact | RegionFact): o is TextFact => "text" in o;
@@ -122,8 +144,14 @@ const isText = (o: TextFact | RegionFact): o is TextFact => "text" in o;
 /** The name of an object in a finding: a text in quotes, or `a Dot`. */
 const named = (o: TextFact | RegionFact): string => (isText(o) ? quote(o.content) : `a ${o.kind}`);
 
+/** The key of an object in a finding: the content of a text, or the id of a shape. */
+const keyOf = (o: TextFact | RegionFact): string => (isText(o) ? o.content : String(o.id));
+
 /** The placements of the texts and the regions of the stage, in the order of the stage: the
- * texts in screen space that are out of the frame, then the content (the texts, then the regions). */
+ * texts in screen space that are out of the frame, then the content (the texts, then the regions).
+ *
+ * When the camera shows a part of the scene, only the texts count, at their place on the screen: a
+ * shape can go past the edge, and a text that is fully outside is not seen. */
 function placements(stage: Stage, seenOpacity: number): Placement[] {
   const objects: (TextFact | RegionFact)[] = [...shownTexts(stage, seenOpacity), ...shownRegions(stage, seenOpacity)];
   const frameBox = bx(stage.frame);
@@ -157,13 +185,21 @@ function placements(stage: Stage, seenOpacity: number): Placement[] {
       out.push({ where: "frame", key: o.content, message: `off-frame: ${quote(o.content)}` });
   }
   for (const o of objects.filter((each) => !each.fixedInFrame)) {
-    const b = bx(o.box);
-    if (!isText(o) && !overlap(b, frameBox)) continue;
+    const b = bx(o.screenBox);
+    const close = cameraMoved(stage);
+    if (close && !isText(o)) continue;
+    if ((close || !isText(o)) && !overlap(b, frameBox)) continue;
     const found = problem(b, isText(o));
     if (found == null) continue;
+    if (close) {
+      const what = found.where === "frame" ? "cut by the edge of what the camera shows" : found.what;
+      const key = `${keyOf(o)}|${viewOf(stage, o)}`;
+      out.push({ where: found.where, key, message: `${what}: ${named(o)}`, hint: CAMERA_HINT });
+      continue;
+    }
     out.push({
       where: found.where,
-      key: isText(o) ? o.content : String(o.id),
+      key: keyOf(o),
       message: `${found.what}: ${named(o)} (${place(o.box)}); ${correction(b, isText(o))}`,
     });
   }
@@ -199,7 +235,7 @@ function placementRule(where: Placement["where"], summary: string): Rule<{ seenO
       return {
         play(stage, out) {
           for (const p of placements(stage, seenOpacity))
-            if (p.where === where) report(`${where}|${p.key}`, out, p.message);
+            if (p.where === where) report(`${where}|${p.key}`, out, p.message, p.hint);
         },
       };
     },

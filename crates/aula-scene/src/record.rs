@@ -61,7 +61,7 @@ use aula_mobject::{ImageFile, Mob, SCALE};
 use aula_stage::camera::Key;
 use aula_stage::{FrameSink, Place};
 
-use crate::keys::{Thinning, paint_of};
+use crate::keys::{CAMERA_ERROR, POINT_ERROR, Thinning, paint_of};
 use crate::scene::{Kind, Layer, RATE_TABLE, ShapeKey, Timing};
 
 pub(crate) type Pt = [f64; 2];
@@ -139,9 +139,10 @@ pub(crate) fn look(m: &Mob, pool: &mut Pool) -> Option<Look> {
     }
     let s = n.style;
     let image = m.image_file();
+    let camera = m.is_camera_frame();
     let fill = s.fill_opacity > 0.0;
     let stroke = image.is_none() && s.stroke_width > 0.0 && s.stroke_opacity > 0.0;
-    if !fill && !stroke {
+    if !fill && !stroke && !camera {
         return None;
     }
     let mut paths = pool.paths();
@@ -154,6 +155,11 @@ pub(crate) fn look(m: &Mob, pool: &mut Pool) -> Option<Look> {
     if paths.is_empty() || (image.is_some() && paths[0].v.len() < 3) {
         pool.give_paths(paths);
         return None;
+    }
+    if camera {
+        // It draws nothing: only its corners count.
+        let (fill, stroke) = ([0.0; 4], [0.0; 5]);
+        return Some(Look { paths, fill, stroke, ends: [1, 1], image: None, letter: 0 });
     }
     let c = |c: aula_mobject::Color| [c.r, c.g, c.b];
     let [fr, fg, fb] = c(s.fill);
@@ -368,6 +374,8 @@ pub struct Recording {
     pub(crate) dirty: bool,
     /// The leaves of the objects in screen space: the camera does not move them.
     pub(crate) fixed_in_frame: IdSet,
+    /// The camera frame of the chapter, from its first use: a leaf that no layer draws.
+    pub(crate) camera_frame: Option<Mob>,
     /// The keys of the camera of the camera mode ([`aula_stage::camera`]): with keys, the file
     /// has a camera layer, and it is the parent of each layer that is not in screen space.
     pub(crate) camera: Vec<Key>,
@@ -666,7 +674,8 @@ impl Recording {
         self.walked = true;
         self.on_stage.clear();
         let mut drawn = std::mem::take(&mut self.scratch.drawn);
-        for top in mobjects {
+        let camera = self.camera_frame.clone();
+        for top in mobjects.iter().chain(&camera) {
             for m in top.family() {
                 let id = m.id();
                 // A leaf that is twice on the stage draws one time, at its first place.
@@ -697,6 +706,7 @@ impl Recording {
             .iter()
             .map(|d| d.0.id())
             .filter(|id| !self.fixed_in_frame.contains(id))
+            .filter(|&id| camera.as_ref().is_none_or(|frame| frame.id() != id))
             .map(|id| self.loops.get(&id).map_or(1, |&run| self.runs[run].layers.len()))
             .sum();
         if shapes > SHAPES {
@@ -837,12 +847,16 @@ impl Recording {
         let (before, at) = (course.places[f - steps.first], course.places[f - steps.first + 1]);
         let (span, pool) = (&mut self.spans[s], &mut self.outlines);
         let last = &span.last;
+        let error = match &self.camera_frame {
+            Some(frame) if frame.id() == span.leaf => CAMERA_ERROR,
+            _ => POINT_ERROR,
+        };
         let kept = span.thinning.as_ref().map_or(0, |(_, thinning)| thinning.bytes());
         let (_, thinning) = span.thinning.get_or_insert_with(|| {
             steps.changed.push(s);
             let thinning = match restart {
-                true => Thinning::new(at, l, self.every, pool),
-                false => Thinning::new(before, last, self.every, pool),
+                true => Thinning::new(at, l, error, self.every, pool),
+                false => Thinning::new(before, last, error, self.every, pool),
             };
             (f, Box::new(thinning))
         });
@@ -1170,6 +1184,15 @@ impl FrameSink for Recorder {
 
     fn fixed_in_frame(&mut self, leaves: &[usize]) {
         self.0.borrow_mut().fixed_in_frame.extend(leaves.iter().copied());
+    }
+
+    fn camera_frame(&mut self, frame: &Mob) {
+        let mut recording = self.0.borrow_mut();
+        if recording.camera_frame.is_none() {
+            recording.camera_frame = Some(frame.clone());
+            // The next step reads the stage with the frame.
+            recording.dirty = true;
+        }
     }
 
     fn camera(&mut self, keys: &[Key]) {

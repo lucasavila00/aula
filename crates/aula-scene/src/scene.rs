@@ -6,6 +6,8 @@
 //! - its length, and the colour of the frame behind everything;
 //! - the camera keys (each eases to the next with the ease of its key), which move each layer
 //!   that is not in screen space;
+//! - where the camera frame is, when the chapter moves it ([`Scene::camera_frame`]): the part of
+//!   the scene that the frame of the picture shows;
 //! - the layers, from bottom to top. A layer is one leaf on screen: it shows when
 //!   `start <= time < stop`. A layer has its segments in time order ([`Segment`]). A
 //!   loop layer draws nothing: it places the layers that are in it ([`LoopLayer`]). A picture
@@ -54,7 +56,7 @@ use std::rc::Rc;
 use aula_mobject::declare::Window;
 use aula_mobject::declare::{Kind as Declared, Segment as DeclaredSegment};
 use aula_mobject::rate::Rate;
-use aula_mobject::{ImageFile, PIXEL_HEIGHT, PIXEL_WIDTH, SCALE};
+use aula_mobject::{ImageFile, Mob, PIXEL_HEIGHT, PIXEL_WIDTH, SCALE};
 use aula_stage::chapter::FPS;
 use sha2::{Digest, Sha256};
 
@@ -379,6 +381,66 @@ pub struct CameraKey {
     pub ease: [f64; 4],
 }
 
+/// A rectangle of the scene that the camera shows, in the pixels of the full picture. It has the
+/// shape of the frame, so its centre and its width are enough.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct View {
+    /// Its centre.
+    pub centre: [f32; 2],
+    /// Its width.
+    pub width: f32,
+}
+
+impl View {
+    /// The full picture.
+    pub const FULL: View = View {
+        centre: [PIXEL_WIDTH as f32 / 2.0, PIXEL_HEIGHT as f32 / 2.0],
+        width: PIXEL_WIDTH as f32,
+    };
+}
+
+/// A key of the camera frame.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct ViewKey {
+    /// The progress of the segment where the frame is here.
+    pub at: f64,
+    /// Where it is.
+    pub view: View,
+}
+
+/// How the camera frame moves in a segment ([`CameraFrameSegment`]). The centre and the width go on
+/// a line.
+#[derive(Clone, Debug, PartialEq)]
+pub enum CameraFrameKind {
+    /// It stays.
+    Hold(View),
+    /// It goes from the first view to the second one.
+    Move {
+        /// Where it is at `u` = 0 and at `u` = 1.
+        ends: [View; 2],
+        /// Its progress.
+        timing: Timing,
+    },
+    /// Code moves it (an updater, or an animation with another way than a line): its keys, in the
+    /// order of their progress.
+    Keys {
+        /// The keys.
+        keys: Vec<ViewKey>,
+        /// Its progress.
+        timing: Timing,
+    },
+}
+
+/// A segment of the camera frame: it says where the frame is after the time `from` (the first one
+/// also before it).
+#[derive(Clone, Debug, PartialEq)]
+pub struct CameraFrameSegment {
+    /// The time.
+    pub from: f64,
+    /// How the frame moves.
+    pub kind: CameraFrameKind,
+}
+
 /// The parent of a root clock: the time.
 pub const TIME: u32 = u32::MAX;
 
@@ -410,6 +472,8 @@ pub struct Scene {
     pub background: [f32; 3],
     /// The keys of the camera; none: no camera.
     pub camera: Vec<CameraKey>,
+    /// Where the camera frame is, in time order; none: the full picture for the whole chapter.
+    pub camera_frame: Vec<CameraFrameSegment>,
     /// The layers, from bottom to top.
     pub layers: Vec<Layer>,
     /// The outline pool: each outline of the chapter one time, relative to its first point.
@@ -711,8 +775,12 @@ impl Recording {
     pub(crate) fn layers(&self) -> (Vec<(Layer, usize)>, Vec<Picture>, Outlines) {
         let mut layers: Vec<(Layer, usize)> = Vec::new();
         let mut pictures: Vec<Picture> = Vec::new();
+        let camera = self.camera_frame.as_ref().map(Mob::id);
         for s in self.order.iter() {
             let span = &self.spans[s];
+            if camera == Some(span.leaf) {
+                continue;
+            }
             // The recorded step after its last one, and the frame after its last one.
             let (end, stop) = match self.open.get(&span.leaf) == Some(&s) {
                 true => (self.times.len(), self.end.max(1)),
@@ -784,6 +852,84 @@ impl Recording {
         }
     }
 
+    /// Where the camera frame is, with the times in output frames; none when it stays at the full
+    /// picture.
+    fn camera_frame(&self) -> Vec<CameraFrameSegment> {
+        let Some(frame) = &self.camera_frame else { return Vec::new() };
+        let mut segments = Vec::new();
+        for span in self.spans.iter().filter(|span| span.leaf == frame.id()) {
+            for part in &span.parts {
+                // Before the first use of the frame, the screen shows the full picture.
+                if segments.is_empty() && part.start > 0 {
+                    let kind = CameraFrameKind::Hold(View::FULL);
+                    segments.push(CameraFrameSegment { from: f64::NEG_INFINITY, kind });
+                }
+                let from =
+                    part.start.checked_sub(1).map_or(f64::NEG_INFINITY, |step| self.times[step]);
+                segments
+                    .push(CameraFrameSegment { from, kind: self.camera_frame_kind(&part.kind) });
+            }
+        }
+        segments.dedup_by(|b, a| a.kind == b.kind && matches!(a.kind, CameraFrameKind::Hold(_)));
+        if segments.iter().all(|s| s.kind == CameraFrameKind::Hold(View::FULL)) {
+            segments.clear();
+        }
+        segments
+    }
+
+    /// The way of the camera frame in a part of its span: the parts of a leaf have its corners.
+    fn camera_frame_kind(&self, kind: &Kind) -> CameraFrameKind {
+        let view = |outline: &Placed| {
+            let at = outline.at;
+            self.view(outline.outline, |p| [p[0] + at[0], p[1] + at[1]])
+        };
+        match kind {
+            Kind::Hold { outline, .. } => CameraFrameKind::Hold(view(outline)),
+            Kind::Transform { outline, ends, timing, .. } => {
+                let ends = ends.map(|Place { position, scale, .. }| {
+                    self.view(*outline, |p| [0, 1].map(|k| scale[k] * p[k] + position[k]))
+                });
+                CameraFrameKind::Move { ends, timing: *timing }
+            }
+            Kind::Morph { ends, timing, .. } => {
+                CameraFrameKind::Move { ends: [view(&ends[0]), view(&ends[1])], timing: *timing }
+            }
+            Kind::Keys { keys, timing } => {
+                let keys =
+                    keys.iter().map(|k| ViewKey { at: k.at, view: view(&k.outline) }).collect();
+                CameraFrameKind::Keys { keys, timing: *timing }
+            }
+            Kind::Partial { .. } | Kind::BorderFill { .. } | Kind::Along { .. } => {
+                unreachable!("an animation declares only the straight moves of the camera frame")
+            }
+        }
+    }
+
+    /// The view between the corners of outline `id`, each placed by `place`: its first three vertices
+    /// are the top right, the top left and the bottom left corner.
+    fn view(&self, id: u32, place: impl Fn([f32; 2]) -> [f32; 2]) -> View {
+        // The number of paths, the points and the closed flag of the first path, then its points.
+        // The vertices are three points apart.
+        let words = self.outlines.words_of(id).0;
+        let corner = |k: usize| {
+            let at = 3 + 6 * k;
+            place([f32::from_bits(words[at]), f32::from_bits(words[at + 1])])
+        };
+        let (right, below) = (corner(0), corner(2));
+        let centre = [(right[0] + below[0]) / 2.0, (right[1] + below[1]) / 2.0];
+        let view = View { centre, width: right[0] - below[0] };
+        // An outline has its points to 0.001 px: a frame on the full picture is the full picture.
+        let close = |a: f32, b: f32| (a - b).abs() <= 0.002;
+        let full = View::FULL;
+        if close(centre[0], full.centre[0])
+            && close(centre[1], full.centre[1])
+            && close(view.width, full.width)
+        {
+            return full;
+        }
+        view
+    }
+
     /// The keys of the camera, in pixels.
     fn camera_keys(&self) -> Vec<CameraKey> {
         let (cx, cy) = (PIXEL_WIDTH as f64 / 2.0, PIXEL_HEIGHT as f64 / 2.0);
@@ -847,6 +993,7 @@ impl Recording {
             seconds: self.end.max(1) as f64 / FPS,
             background: background.map(|c| c as f32),
             camera: self.camera_keys(),
+            camera_frame: camera_in_seconds(self.camera_frame()),
             layers: layers.into_iter().map(|(layer, _)| in_seconds(layer)).collect(),
             outlines: (0..pool.len() as u32).map(|k| pool.outline(k)).collect(),
             clocks: self.scene_clocks(),
@@ -887,6 +1034,7 @@ impl Recording {
         let bytes = crate::binary::bytes_of(
             &head,
             &self.camera_keys(),
+            &camera_in_seconds(self.camera_frame()),
             // Each layer is freed when it is written.
             layers.into_iter().map(|(layer, _)| in_seconds(layer)),
             &pools,
@@ -904,6 +1052,12 @@ fn in_seconds(mut layer: Layer) -> Layer {
         layer.content.segments_mut().iter_mut().for_each(|segment| segment.from /= FPS);
     }
     layer
+}
+
+/// `segments` of [`Recording::camera_frame`] with their times in seconds.
+fn camera_in_seconds(mut segments: Vec<CameraFrameSegment>) -> Vec<CameraFrameSegment> {
+    segments.iter_mut().for_each(|segment| segment.from /= FPS);
+    segments
 }
 
 /// The place of the picture of `file` in `pictures`, which gets it when it is a new one.

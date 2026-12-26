@@ -11,7 +11,7 @@ use crate::bindings::aula::engine::types::{
 };
 use crate::bindings::exports::aula::engine::engine as w;
 use crate::bindings::exports::aula::engine::engine::{
-    ArrowFact, Narration, NarrationCue, NarrationSentence, NarrationWord, PictureFact,
+    ArrowFact, CameraFact, Narration, NarrationCue, NarrationSentence, NarrationWord, PictureFact,
     Rect as BoxRecord, RegionFact, StageFacts, TextFact,
 };
 
@@ -114,11 +114,13 @@ pub(crate) fn wit_stage(x: &aula_stage::StageFacts) -> StageFacts {
         kind: t.object.kind.to_string(),
         place: location(&t.object.place),
         box_: wit_box(&t.object.bounds),
+        screen_box: wit_box(&t.object.screen_bounds),
         fixed_in_frame: t.object.fixed_in_frame,
         text: t.text.clone(),
         content: t.content.clone(),
         lines: t.lines.iter().map(wit_box).collect(),
         font_size: t.font_size,
+        screen_font_size: t.screen_font_size,
         opacity: t.opacity,
         missing_glyphs: t.missing_glyphs.iter().map(char::to_string).collect(),
         contrast: t.contrast.clone(),
@@ -128,6 +130,7 @@ pub(crate) fn wit_stage(x: &aula_stage::StageFacts) -> StageFacts {
         kind: r.object.kind.to_string(),
         place: location(&r.object.place),
         box_: wit_box(&r.object.bounds),
+        screen_box: wit_box(&r.object.screen_bounds),
         fixed_in_frame: r.object.fixed_in_frame,
         opacity: r.opacity,
         in_arrow: r.in_arrow,
@@ -137,6 +140,7 @@ pub(crate) fn wit_stage(x: &aula_stage::StageFacts) -> StageFacts {
         kind: a.object.kind.to_string(),
         place: location(&a.object.place),
         box_: wit_box(&a.object.bounds),
+        screen_box: wit_box(&a.object.screen_bounds),
         fixed_in_frame: a.object.fixed_in_frame,
         start: (a.start[0], a.start[1]),
         end: (a.end[0], a.end[1]),
@@ -147,6 +151,7 @@ pub(crate) fn wit_stage(x: &aula_stage::StageFacts) -> StageFacts {
         kind: p.object.kind.to_string(),
         place: location(&p.object.place),
         box_: wit_box(&p.object.bounds),
+        screen_box: wit_box(&p.object.screen_bounds),
         fixed_in_frame: p.object.fixed_in_frame,
         file: p.file.clone(),
         export_pixels: (p.export_pixels[0], p.export_pixels[1]),
@@ -155,6 +160,7 @@ pub(crate) fn wit_stage(x: &aula_stage::StageFacts) -> StageFacts {
         place: location(&x.place),
         moves: x.moves as u32,
         frame: wit_box(&x.frame),
+        camera: CameraFact { frame: wit_box(&x.camera.frame) },
         margin: (x.margin[0], x.margin[1]),
         safe_area: wit_box(&x.safe_area),
         notice_band: wit_box(&x.notice_band),
