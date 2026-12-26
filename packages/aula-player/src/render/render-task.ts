@@ -16,7 +16,7 @@
 // The scenes stay in this worker: the videos (src/saved/host.ts) load them, and the page names each one by its number
 // (`getScenesMemoized`).
 //
-// `stills` paints the stills of a chapter of an article (#1265, still.ts) on canvases of
+// `still` paints a still of an article (#1265, still.ts) on a canvas of
 // its own, with the same sampler module: the page has one.
 
 import type { Capabilities } from "@beff/diy";
@@ -98,13 +98,14 @@ const THUMBNAILS = surfaceOf((made) => Promise.resolve(made.transferToImageBitma
 export const getScenesMemoized = (capabilities: Capabilities<RunStorageCapability>): Map<number, SceneFile> =>
   once(capabilities, "scenes", () => new Map<number, SceneFile>());
 
-/** Paints the still of `scene` at each time of `times`, in seconds (#1265): a PNG blob each, in order. */
-export async function stills(
+/** Paints the still of `scene` at second `seconds` (#1265): a PNG blob. */
+export async function still(
   capabilities: Capabilities<AssetsCapability | RunStorageCapability>,
   scene: SceneFile,
-  times: readonly number[],
-): Promise<Blob[]> {
-  return paintStills(await getSamplerMemoized(capabilities), scene, times, STILL_SIZE, STILLS);
+  seconds: number,
+): Promise<Blob> {
+  const [picture] = await paintStills(await getSamplerMemoized(capabilities), scene, [seconds], STILL_SIZE, STILLS);
+  return picture ?? fault("the still has no picture", "report it");
 }
 
 /** Paints the thumbnail scene `scene` (ADR 16): the bitmap of its one frame, at `size`. */

@@ -24,7 +24,7 @@ import { assetResponse, type AssetStore, checkedFile } from "../asset-cache.ts";
 import {
   getScenesMemoized,
   slideChapter,
-  stills as paintStills,
+  still as paintStill,
   thumbnail as paintThumbnail,
 } from "../render/render-task.ts";
 import type { ScreenCapability } from "../render/screen-gate.ts";
@@ -128,6 +128,8 @@ export function videosHost(
   let held: (LoadedChapter | undefined | null)[] = [];
   /** The number of the scene of the thumbnail of the watched video, when it is loaded. */
   let cover: number | null | undefined = null;
+  /** The scene of the last still, by its name: the article asks for the stills of a chapter one after the other. */
+  let article: { name: string; scene: Promise<SceneFile> } | null | undefined = null;
   /** The number of the last `load`: an older one that ends is dropped. */
   let loads = 0;
 
@@ -269,17 +271,15 @@ export function videosHost(
     post({ kind: "slided", id, slides: { key, cardSeconds, paragraphs } }, []);
   };
 
-  /** The still of each paragraph of a chapter, for the article. */
-  const stills = async ({ id, name, chapter }: Extract<ToVideos, { kind: "stills" }>): Promise<void> => {
+  /** The still of a paragraph, for the article. */
+  const still = async ({ id, name, chapter, paragraph }: Extract<ToVideos, { kind: "still" }>): Promise<void> => {
     const { scene, paragraphs } = await chapterOf(name, chapter + 1);
-    if (paragraphs.length === 0) {
-      post({ kind: "stilled", id, stills: [] }, []);
-      return;
-    }
-    const times = paragraphs.map(({ stillSeconds }) => stillSeconds);
-    const pictures = await paintStills(capabilities, await read(scene), times);
-    const painted = pictures.map((picture, at) => ({ picture, alt: paragraphs[at]?.alt ?? "" }));
-    post({ kind: "stilled", id, stills: painted }, []);
+    const shows =
+      paragraphs[paragraph] ??
+      fault(`chapter ${String(chapter + 1)} of ${name} has no paragraph ${String(paragraph + 1)}`, "report it");
+    if (article?.name !== scene.scene.name) article = { name: scene.scene.name, scene: read(scene) };
+    const picture = await paintStill(capabilities, await article.scene, shows.stillSeconds);
+    post({ kind: "stilled", id, still: { picture, alt: shows.alt } }, []);
   };
 
   /** The scene of the thumbnail of a video, kept: the player and each box of a list that comes back into view use it. */
@@ -338,8 +338,8 @@ export function videosHost(
         open?.loader.speed(speed);
         changed();
         return;
-      case "stills":
-        void stills(message);
+      case "still":
+        void still(message);
         return;
       case "slides":
         void slides(message);

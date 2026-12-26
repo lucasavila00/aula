@@ -15,26 +15,15 @@ const bitmap = (width: number, closed: number[]): ImageBitmap => ({
   },
 });
 
-// The stills of the article (#1265): each chapter is asked for one time, and kept for the life of the page.
-
-/** The stills over videos whose chapter 1 has no paragraph, with what each part was asked. */
+/** The stills over videos that give thumbnails. The browser tests have the stills of the articles (view-moves.spec.ts). */
 function stillsOf() {
-  const asked: string[] = [];
   /** The thumbnails that the videos were asked for, each answered at its `answer`: its width is its place in this list. */
   const drawn: { name: string; answer: () => void }[] = [];
   const closed: number[] = [];
-  let made = 0;
   const capabilities = fakePageBag({
     document: dataDocument("en"),
     videos: {
-      stills: (name, chapter) => {
-        asked.push(`${name}/${String(chapter)}`);
-        if (chapter === 1) return Promise.resolve([]);
-        return Promise.resolve([
-          { picture: new Blob(), alt: "a dot" },
-          { picture: new Blob(), alt: "" },
-        ]);
-      },
+      still: unused,
       thumbnail: (name) => {
         const { promise, resolve } = Promise.withResolvers<ImageBitmap>();
         const at = drawn.length;
@@ -49,22 +38,10 @@ function stillsOf() {
       slides: unused,
     },
     render: { slide: unused },
-    blobUrl: () => Promise.resolve(`blob:${String((made += 1))}`),
+    blobUrl: unused,
   });
-  return { stills: getStillsMemoized(capabilities), asked, drawn, closed };
+  return { stills: getStillsMemoized(capabilities), drawn, closed };
 }
-
-test("a still is its chapter's picture with its alt text; the same request is the same promise, and each chapter is asked for one time", async () => {
-  const { stills, asked } = stillsOf();
-  const first = stills.still("intro", 0, 0);
-  expect(stills.still("intro", 0, 0)).toBe(first);
-  const second = stills.still("intro", 0, 1);
-  expect(await first).toEqual({ src: "blob:1", alt: "a dot" });
-  expect(await second).toEqual({ src: "blob:2", alt: "" });
-  expect(asked).toEqual(["intro/0"]);
-  // A chapter with no paragraph has no still.
-  expect(await stills.still("intro", 1, 0)).toBeUndefined();
-});
 
 test("8 thumbnails are made at a time in the order of the asks; a box that leaves before its turn leaves the queue", async () => {
   const { stills, drawn, closed } = stillsOf();

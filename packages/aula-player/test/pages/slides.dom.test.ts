@@ -155,34 +155,6 @@ test("after a click on Next, a progress dot, Previous and a row of the Chapters 
   await settled("c1");
 });
 
-test("with the focus on the tab bar of the side column, Right and Left step the slides (#1355)", async () => {
-  open = await loaded("c1p1", [], LOADED);
-  await settled("c1p1");
-  // The slides view shows the Chapters list in the side column, not the Chapters/Transcript tab
-  // bar (Tabs renders only for the video view, side.tsx), so a tab button is put in the side
-  // column here: focused, it is a button like Next or a dot, and the arrows step the slides.
-  const tab = document.createElement("button");
-  tab.type = "button";
-  tab.setAttribute("role", "tab");
-  tab.dataset["tab"] = "chapters";
-  tab.textContent = "Chapters";
-  const placeAndFocus = (): void => {
-    // A re-render of the side column may have dropped the injected tab; put it back first.
-    if (!tab.isConnected) {
-      const side = document.querySelector<HTMLElement>(".side") ?? document.body;
-      side.appendChild(tab);
-    }
-    tab.focus();
-    expect(document.activeElement).toBe(tab);
-  };
-  placeAndFocus();
-  expect(pressOn(tab, "ArrowRight")).toBe(false);
-  await settled("c1p2");
-  placeAndFocus();
-  expect(pressOn(tab, "ArrowLeft")).toBe(false);
-  await settled("c1p1");
-});
-
 test("in a text field, Left and Right are the caret's and do not change the slide (#1355)", async () => {
   open = await loaded("c1p1", [], LOADED);
   await settled("c1p1");

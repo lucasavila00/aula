@@ -83,13 +83,24 @@ export interface TestPage {
   root: Root;
   /** The number of times that the view of the URL showed its content (the splash ends). */
   settled(): number;
-  /** The chapters whose stills the article asked for, as `<video>/<chapter>`. */
+  /** The stills that the article asked for, as `<video>/<chapter>.<paragraph>`. */
   stilled: string[];
   /** The chapters whose slides the slides page asked for, as `<video>/<chapter>`, and the
    * slide frames it painted, in order. */
   slid: { asked: string[]; shown: Extract<ToSlide, { kind: "show" }>[] };
   /** Lets a chapter whose slides a test holds (`heldChapters` of `openPage`) answer. */
   releaseSlides(chapter: number): void;
+}
+
+/** An `IntersectionObserver` that tells one time that its elements are out of the view. */
+class OutOfView {
+  constructor(tell: (entries: readonly IntersectionObserverEntry[]) => void) {
+    queueMicrotask(() => {
+      tell([]);
+    });
+  }
+  observe(): void {}
+  disconnect(): void {}
 }
 
 /** The site root of the tests. */
@@ -125,12 +136,9 @@ export function pageShell(
   const capabilities = fakePageBag({
     document,
     videos: {
-      stills: (name, chapter) => {
-        stilled.push(`${name}/${String(chapter)}`);
-        const paragraphs = loaded[name]?.paragraphs[chapter + 1] ?? [];
-        return Promise.resolve(
-          paragraphs.map((_, p) => ({ picture: new Blob(), alt: `notes of ${String(chapter)}.${String(p)}` })),
-        );
+      still: (name, chapter, paragraph) => {
+        stilled.push(`${name}/${String(chapter)}.${String(paragraph)}`);
+        return Promise.resolve({ picture: new Blob(), alt: `notes of ${String(chapter)}.${String(paragraph)}` });
       },
       thumbnail: () => Promise.resolve({ width: 640, height: 360, close: () => undefined }),
       slides: async (name, chapter, key) => {
@@ -173,6 +181,8 @@ export function pageShell(
   if (view == null) throw new Error("the document has no window");
   // happy-dom has no `ResizeObserverEntry`: this one gives no size in device pixels, as in Safari.
   Object.defineProperty(view, "ResizeObserverEntry", { configurable: true, value: { prototype: {} } });
+  // happy-dom has no layout: no element is in the view.
+  Object.defineProperty(view, "IntersectionObserver", { configurable: true, value: OutOfView });
   const page = new Page(
     document,
     given ?? outside,

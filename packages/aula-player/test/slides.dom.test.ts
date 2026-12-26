@@ -39,7 +39,7 @@ function fakeShow(held: number[]) {
   const capabilities = fakePageBag({
     document: showDocument(),
     videos: {
-      stills: unused,
+      still: unused,
       thumbnail: unused,
       slides: async (_name, chapter, key) => {
         asked.push(chapter);

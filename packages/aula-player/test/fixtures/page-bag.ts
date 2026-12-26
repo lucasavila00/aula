@@ -39,7 +39,7 @@ export function syncChannel(): MessageChannel {
 
 /** The answers of the fake videos to the views. */
 interface FakeVideos {
-  stills(name: string, chapter: number): Promise<readonly ParagraphStill[]>;
+  still(name: string, chapter: number, paragraph: number): Promise<ParagraphStill>;
   thumbnail(name: string): Promise<ImageBitmap>;
   slides(name: string, chapter: number, key: string): Promise<ChapterSlidesMeta>;
 }
@@ -57,9 +57,9 @@ function answerVideos(port: MessagePort, videos: FakeVideos): void {
   };
   port.addEventListener("message", (event: MessageEvent<ToVideos>) => {
     const message = event.data;
-    if (message.kind === "stills")
-      void videos.stills(message.name, message.chapter).then((stills) => {
-        post({ kind: "stilled", id: message.id, stills });
+    if (message.kind === "still")
+      void videos.still(message.name, message.chapter, message.paragraph).then((still) => {
+        post({ kind: "stilled", id: message.id, still });
       });
     else if (message.kind === "thumbnail")
       void videos.thumbnail(message.name).then((picture) => {
