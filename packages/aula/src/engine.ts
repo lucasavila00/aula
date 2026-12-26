@@ -4446,7 +4446,7 @@ function write(
     if (r.kind === "paragraph") {
       if (paragraphs > 0) paragraphEnd?.(paragraphs - 1);
       paragraphs += 1;
-      handle.paragraph(at, noteList(r.notes), r.lead, r.pause ?? undefined);
+      handle.paragraph(at, noteList(r.notes), r.lead, r.pause);
     } else if (r.kind === "say") {
       handle.say(at, [...r.parts]);
     } else if (r.kind === "embed") {
