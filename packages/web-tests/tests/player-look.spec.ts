@@ -181,9 +181,6 @@ test("the colors of the player and of the page have the contrast of WCAG 2.2 AA"
     },
     { name: "link up", fg: [".up-link", "color"], bg: ".side", least: text },
     { name: "Info: voice", fg: [".dialogs .playing-voice", "color"], bg: ".dialogs .playing-voice", least: text },
-    // The text of the loading screen when a script does not load. It does not show, but its computed colours are the ones
-    // that it paints with: the tokens of the page (`PAGE_TOKENS`), checked here in the light mode and, below, in the dark mode.
-    { name: "splash: error", fg: ["#splash .splash-error", "color"], bg: "#splash .splash-box", least: text },
   ];
   // The Info dialog, for the text in it.
   await press(page.getByRole("button", { name: "Settings" }));
@@ -192,17 +189,6 @@ test("the colors of the player and of the page have the contrast of WCAG 2.2 AA"
   const found = await contrasts(page, pairs);
   await page.keyboard.press("Escape");
   await expect(page.locator(".dialogs .playing-voice")).toBeHidden();
-
-  // The same splash text in the dark mode (#1214, #1270): Auto follows the browser's mode.
-  await page.emulateMedia({ colorScheme: "dark" });
-  await expect(page.locator("html")).toHaveAttribute("data-mode", "dark", { timeout: 10_000 });
-  found.push(
-    ...(await contrasts(page, [
-      { name: "splash (dark): error", fg: ["#splash .splash-error", "color"], bg: "#splash .splash-box", least: text },
-    ])),
-  );
-  await page.emulateMedia({ colorScheme: "light" });
-  await expect(page.locator("html")).toHaveAttribute("data-mode", "light", { timeout: 10_000 });
 
   // The focus ring: on the bar, in the menu and on the page. A key before the focus makes it a
   // keyboard focus, which shows the ring.
@@ -232,6 +218,25 @@ test("the colors of the player and of the page have the contrast of WCAG 2.2 AA"
 
   console.log(found.map(({ name, ratio }) => `${name}: ${String(ratio)}:1`).join("\n"));
   expect(found.filter(({ ratio, least }) => ratio < least)).toEqual([]);
+});
+
+test("the text of the loading screen when a script does not load has the contrast of WCAG 2.2 AA in the two modes", async ({
+  browser,
+}) => {
+  // A loaded page has no loading screen: this page stays on it.
+  await using failed = await browser.newPage();
+  await failed.route("**/assets/**/*.js", (route) => route.abort());
+  for (const mode of ["light", "dark"] as const) {
+    await failed.emulateMedia({ colorScheme: mode });
+    await failed.goto("/");
+    await expect(failed.locator("html")).toHaveAttribute("data-mode", mode);
+    await expect(failed.locator("#splash .splash-error")).toBeVisible();
+    const [error] = await contrasts(failed, [
+      { name: "splash: error", fg: ["#splash .splash-error", "color"], bg: "#splash .splash-box", least: 4.5 },
+    ]);
+    console.log(`splash (${mode}): error: ${String(error?.ratio)}:1`);
+    expect(error?.ratio).toBeGreaterThanOrEqual(4.5);
+  }
 });
 
 test("the player does 2 layouts a second or fewer while it plays, none while it is paused, and none for the menu", async () => {
