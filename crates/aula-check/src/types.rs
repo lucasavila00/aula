@@ -64,8 +64,8 @@ pub struct CheckedChapter {
     pub name: String,
     /// Its text: none when it did not load. Its open moves are counted.
     pub text: Option<ChapterText>,
-    /// Its camera mode.
-    pub camera: String,
+    /// Its ambient motion.
+    pub ambient_motion: String,
     /// What its passes gave.
     pub findings: ChapterFindings,
     /// The timeline of its timed run, or none.
@@ -159,6 +159,7 @@ pub struct VideoLength {
 
 /// A chapter of the model, with the findings and the notes that no item owns.
 #[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct ChapterCheck {
     /// The name of the chapter.
     pub name: String,
@@ -168,8 +169,8 @@ pub struct ChapterCheck {
     pub file: String,
     /// Its metaphor.
     pub metaphor: String,
-    /// Its camera mode.
-    pub camera: String,
+    /// Its ambient motion.
+    pub ambient_motion: String,
     /// Its start in the video in seconds: none when the check does not time each chapter.
     pub start: Option<f64>,
     /// Its length in seconds.

@@ -18,7 +18,7 @@ export default AulaChapter({
   id: "one-description-of-a-movement",
   heading: say`One description of a movement`,
   metaphor: "a violet card with the Moon, its path and its curve: what the scene keeps of a movement.",
-  camera: "breathe",
+  ambientMotion: "breathe",
   timeline: () => {
     const linear = { rateFunc: m.linear };
     const file = chapterFile(3.2).moveTo([-5.2, 0.9]);

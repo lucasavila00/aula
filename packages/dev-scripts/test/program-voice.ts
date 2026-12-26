@@ -44,7 +44,7 @@ export default AulaVideo({ id: "video", music: false, title: say\`One\`, storybo
   "thumbnail.ts": `import { AulaThumbnail, m } from "@beff/aula";
 export default AulaThumbnail(() => m.Square());`,
   "chapter.ts": `import { AulaChapter, m, paragraph, say, show } from "@beff/aula";
-export default AulaChapter({ id: "chapter", heading: say\`One\`, metaphor: "a square", camera: "off",
+export default AulaChapter({ id: "chapter", heading: say\`One\`, metaphor: "a square", ambientMotion: "off",
   timeline: () => [paragraph(), ${texts.map((text) => `say\`${text}\``).join(", ")},
     show\`a square\`\`50%\`((s) => { s.play(m.FadeIn(m.Square())); })] });`,
 });

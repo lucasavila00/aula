@@ -12,7 +12,7 @@ export default AulaChapter({
   id: "the-picture-waits-for-its-words",
   heading: say`The picture waits for its words`,
   metaphor: "two rows with one time: the bars of the voice, and above them the amber bar of the picture that moves.",
-  camera: "drift",
+  ambientMotion: "drift",
   timeline: () => {
     const y = -1.05;
     const above = -0.25;

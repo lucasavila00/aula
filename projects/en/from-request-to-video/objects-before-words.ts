@@ -10,7 +10,7 @@ export default AulaChapter({
   id: "objects-before-words",
   heading: say`Objects before words`,
   metaphor: "the Moon: a sketch on the plan becomes a finished drawing, and the page shows if the drawing is true.",
-  camera: "drift",
+  ambientMotion: "drift",
   timeline: () => {
     const moves = objectsBeforeWords();
     return [

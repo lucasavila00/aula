@@ -13,14 +13,14 @@ The exports, in the order of use:
   `load`, or the file of a picture for `texture`.
 - `load() -> handle`: the sampler of the staged scene. A negative handle is an error: the
   bytes at `error_ptr()` (`error_len()` of them, UTF-8) say why.
-- `frame(handle, seconds, camera) -> words`: samples the picture at exactly `seconds` of the
-  chapter, with the camera at its second `camera`. The caller chooses the time: a player gives the
+- `frame(handle, seconds, ambient_seconds) -> words`: samples the picture at exactly `seconds` of the
+  chapter, with the ambient motion at its second `ambient_seconds`. The caller chooses the time: a player gives the
   time of each refresh of its screen. A time after the end is the end.
-  `frame_without_chrome(handle, seconds, camera)` samples
+  `frame_without_chrome(handle, seconds, ambient_seconds)` samples
   it without the chrome (the stills of an article, #1284). Its commands are `words` `u32` at
   `commands_ptr(handle)`; the outlines between keys are `geometry_len(handle)` words at
   `geometry_ptr(handle)`.
-- `slide(handle, text, text_seconds, seconds, camera, chrome) -> words`: samples `handle` at `seconds`,
+- `slide(handle, text, text_seconds, seconds, ambient_seconds, chrome) -> words`: samples `handle` at `seconds`,
   scaled into the frame's top part, with a solid band across its bottom third and the text scene
   `text` at `text_seconds` in the band (a slide, #1262, #1311: the paragraph text with no
   shadow in the same frame), or without text when `text` is `u32::MAX`. The commands are

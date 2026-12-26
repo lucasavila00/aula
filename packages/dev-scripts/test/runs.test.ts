@@ -56,7 +56,7 @@ test("the engine memory after 20 chapters is that after 2", { timeout: 10_000 },
             id: `chapter-${String(i)}`,
             heading: say`A chapter`,
             metaphor: "a text in a box",
-            camera: "off",
+            ambientMotion: "off",
             timeline: () => {
               const text = m.Text("before the change");
               return [
@@ -93,7 +93,7 @@ test("an object of a run that ended is an error", async () => {
       id,
       heading,
       metaphor: "two runs",
-      camera: "off",
+      ambientMotion: "off",
       timeline: () => {
         // The second run moves the square of the first one.
         const square = (kept ?? m.Square()).shift([0.5, 0]);
@@ -134,7 +134,7 @@ test("a run that an error stops also frees its objects", async () => {
       id,
       heading,
       metaphor: "two runs",
-      camera: "off",
+      ambientMotion: "off",
       timeline: () => {
         const square = (kept ?? m.Square()).shift([0.5, 0]);
         kept = square;

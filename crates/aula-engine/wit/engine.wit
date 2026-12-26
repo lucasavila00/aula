@@ -125,11 +125,11 @@ interface engine {
   /// An arrow: the start and the end of its shaft, and its stroke opacity.
   record arrow-fact { id: u32, kind: string, place: location, box: rect, chrome: bool, start: point, end: point, opacity: f64 }
   /// A picture (`m.Image`): its file, and the pixels of each side in the 720p export with the
-  /// most zoom of the camera mode.
+  /// most zoom of the ambient motion.
   record picture-fact { id: u32, kind: string, place: location, box: rect, chrome: bool, file: string, export-pixels: tuple<f64, f64> }
   /// The stage at the end of one animation of the order pass (#1392): what a rule reads. `place`
   /// is the chapter line of the call; `moves` the number of moves (`show` and `open`) so far;
-  /// `margin` the margin of the camera modes on each side, and `safe-area` the frame less it;
+  /// `margin` the margin of the ambient motion on each side, and `safe-area` the frame less it;
   /// `notice-band` the band at the bottom of the frame, always reserved with or without a notice;
   /// `caption-band` the bottom quarter of the frame, where captions show. `shared` is the first
   /// two animations (counted from 1) of the play whose objects share a member.
@@ -1301,10 +1301,10 @@ interface engine {
     /// black. `play` and `wait` run from t = 0 at 60 frames a second. `trace` is the
     /// leaves of each frame.
     scene: static func() -> result<chapter, diagnostic>;
-    /// The chapter header: its heading, metaphor and camera mode, before the body. The heading is
-    /// the parts of a `say`. `place` is the line of the heading's `say`. `camera` is the name of the camera mode: none, or a name that is not a mode, is
+    /// The chapter header: its heading, metaphor and ambient motion, before the body. The heading is
+    /// the parts of a `say`. `place` is the line of the heading's `say`. `ambient-motion` is the name of the ambient motion: none, or a name that aula does not know, is
     /// a problem of the chapter.
-    header: func(place: location, heading: list<say-part>, metaphor: string, camera: option<string>) -> result<_, diagnostic>;
+    header: func(place: location, heading: list<say-part>, metaphor: string, ambient-motion: option<string>) -> result<_, diagnostic>;
     /// Starts a paragraph with its notes and its lead: each of its moves starts `lead` seconds
     /// (0 or more) before the first word of its `say`, but never before the end of the move
     /// before it or before the frame that the chapter reached (the card). 0 is no lead.

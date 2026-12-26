@@ -2,7 +2,7 @@
 
 ## good
 Metaphor: a square
-Camera: off
+Ambient motion: off
 Good  unloaded/good.ts
     9       - paragraph
    10       -   say  A square appears.
@@ -15,50 +15,50 @@ Good  unloaded/good.ts
 unloaded: 1 error, 1 warning, 0 open moves, 0 notes
 exit 1
 
-# Camera modes
+# Ambient motions
 
-## camera-breathe
+## ambient-motion-breathe
 Metaphor: a square for breathe
-Camera: breathe
-Camera breathe  camera/breathe.ts
+Ambient motion: breathe
+Ambient motion breathe  ambient-motion/breathe.ts
     9       - paragraph
    10       -   say  A square comes in.
    11       -   show a square fades in (25%)
 
-## camera-drift
+## ambient-motion-drift
 Metaphor: a square for drift
-Camera: drift
-Camera drift  camera/drift.ts
+Ambient motion: drift
+Ambient motion drift  ambient-motion/drift.ts
     9       - paragraph
    10       -   say  A square comes in.
    11       -   show a square fades in (25%)
 
-## camera-off
+## ambient-motion-off
 Metaphor: a square for off
-Camera: off
-Camera off  camera/off.ts
+Ambient motion: off
+Ambient motion off  ambient-motion/off.ts
     9       - paragraph
    10       -   say  A square comes in.
    11       -   show a square fades in (25%)
 
-## no-camera
-Metaphor: a square with no camera
-Camera: off
-No camera  camera/none.ts
-              6:12 error[chapter-no-camera]: AulaChapter: the chapter has no camera mode
-                   fix: give the chapter a camera mode, one of `breathe`, `drift`, `off`: AulaChapter({ heading, metaphor, camera: "breathe", timeline }); see Camera modes in the Chapters page
+## no-ambient-motion
+Metaphor: a square with no ambient motion
+Ambient motion: off
+No ambient motion  ambient-motion/none.ts
+              6:12 error[chapter-no-ambient-motion]: AulaChapter: the chapter has no ambient motion
+                   fix: give the chapter an ambient motion, one of `breathe`, `drift`, `off`: AulaChapter({ heading, metaphor, ambientMotion: "breathe", timeline }); see Ambient motion in the Chapters page
     9       - paragraph
    10       -   say  A square comes in.
    11       -   show a square fades in (25%)
 
-camera: 1 error, 0 warnings, 0 open moves, 0 notes
+ambient-motion: 1 error, 0 warnings, 0 open moves, 0 notes
 exit 1
 
 # Held picture
 
 ## held-picture
 Metaphor: a square
-Camera: off
+Ambient motion: off
 Held picture (10.8 s, starts at 2.9 s)  held-picture/held.ts
               5:12 warning[test-clock]: the chapter speaks 22 words
     9    2.4s paragraph

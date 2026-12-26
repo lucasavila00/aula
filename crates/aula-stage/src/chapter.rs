@@ -4,7 +4,7 @@
 //! gives it the items of a chapter module and, after each `show`, the calls of its move:
 //!
 //! ```ignore
-//! c.header(Header { heading: "A square and a circle", metaphor: "…", camera: "breathe" });
+//! c.header(Header { heading: "A square and a circle", metaphor: "…", ambient_motion: "breathe" });
 //! c.paragraph(vec![]);
 //! c.say("Picture a square. Next to it,");
 //! c.show("a square appears on the left", Some("25%"));
@@ -88,7 +88,7 @@ use aula_mobject::rate::Rate;
 use aula_mobject::shapes::rectangle;
 use aula_mobject::{Anim, Color, FRAME_HEIGHT, FRAME_WIDTH, Mob, Stage};
 
-use crate::camera::CameraMode;
+use crate::ambient_motion::AmbientMotion;
 use crate::clock::Clock;
 use crate::facts::StageFacts;
 use crate::narration::{Cue, Narration, sample_at, wait_sample};
@@ -155,14 +155,14 @@ fn length(timing: Option<&str>, place: &Place) -> Result<Length, Diagnostic> {
     })
 }
 
-/// The chapter header: `c.header(Header { heading, metaphor, camera })`.
+/// The chapter header: `c.header(Header { heading, metaphor, ambient_motion })`.
 pub struct Header<'a> {
     /// The `##` heading, spoken first.
     pub heading: &'a str,
     /// The one recurring picture this chapter is built on.
     pub metaphor: &'a str,
-    /// The name of the camera mode of the chapter ([`crate::camera::MODES`]).
-    pub camera: &'a str,
+    /// The name of the ambient motion of the chapter ([`crate::ambient_motion::AMBIENT_MOTIONS`]).
+    pub ambient_motion: &'a str,
 }
 
 /// Receives each drawn frame (the CLI rasterizes and encodes it). In lint mode there is no sink:
@@ -180,15 +180,15 @@ pub trait FrameSink {
     /// The move ends: the output times (in frames, not always whole) of its tape steps, the
     /// last `times.len()` steps.
     fn retime(&mut self, _times: &[f64]) {}
-    /// The leaves (by id) of the chrome: the card and the docked heading. The camera of the
+    /// The leaves (by id) of the chrome: the card and the docked heading. The ambient motion of the
     /// chapter does not move them. Each call adds to the leaves before.
     fn chrome(&mut self, _leaves: &[usize]) {}
     /// The leaves (by id) of the notice of the video: chrome too, and every frame draws them,
     /// also without the chrome (#1344). Each call adds to the leaves before.
     fn notice(&mut self, _leaves: &[usize]) {}
-    /// When the chapter ends: the keys of the camera of its camera mode, which moves every leaf
-    /// that is not chrome ([`crate::camera::keys`]). No keys: no camera.
-    fn camera(&mut self, _keys: &[crate::camera::Key]) {}
+    /// When the chapter ends: the keys of its ambient motion, which moves every leaf
+    /// that is not chrome ([`crate::ambient_motion::keys`]). No keys: no ambient motion.
+    fn ambient_motion(&mut self, _keys: &[crate::ambient_motion::Key]) {}
     /// The chapter line of the call that draws the next frames.
     fn call(&mut self, _place: &Place) {}
     /// The first limit of the sink that the frames went over (the shapes of a frame, the size of
@@ -524,8 +524,8 @@ pub struct Chapter {
     played: Vec<Played>,
     /// A Manim `construct`: no narration, no chrome. [`Chapter::finish`] does not pad.
     scene: bool,
-    /// The camera mode of the chapter (`off` until the header gives one).
-    camera: &'static CameraMode,
+    /// The ambient motion of the chapter (`off` until the header gives one).
+    ambient_motion: &'static AmbientMotion,
 }
 
 /// The first two animations (counted from 1) whose objects share a member, as a group and
@@ -589,7 +589,7 @@ impl Chapter {
             pace: None,
             played: vec![],
             scene: false,
-            camera: CameraMode::off(),
+            ambient_motion: AmbientMotion::off(),
         }
     }
 
@@ -718,38 +718,38 @@ impl Chapter {
     /// draws it after this header, with [`Chapter::heading_cue`] and [`Chapter::set_chrome`].
     pub fn header(&mut self, place: &Place, header: Header) {
         let heading = vec![SayPart::plain(header.heading)];
-        self.header_parts(place, heading, header.metaphor, Some(header.camera));
+        self.header_parts(place, heading, header.metaphor, Some(header.ambient_motion));
     }
 
     /// [`Chapter::header`] with a heading that is a `say`: its parts. The cards show the written
-    /// text, and the narrator reads the parts. `camera` is the name of the camera mode: none, or a name that is not
-    /// a mode, is a problem, and the chapter has no camera.
+    /// text, and the narrator reads the parts. `ambient_motion` is the name of the ambient motion: none, or a name that aula does not
+    /// know, is a problem, and the chapter has no ambient motion.
     pub fn header_parts(
         &mut self,
         place: &Place,
         heading: Vec<SayPart>,
         metaphor: &str,
-        camera: Option<&str>,
+        ambient_motion: Option<&str>,
     ) {
         let place = self.here(place);
         let hint = format!(
-            "give the chapter a camera mode, one of {}: AulaChapter({{ heading, metaphor, camera: \"breathe\", timeline }}); see Camera modes in the Chapters page",
-            CameraMode::names()
+            "give the chapter an ambient motion, one of {}: AulaChapter({{ heading, metaphor, ambientMotion: \"breathe\", timeline }}); see Ambient motion in the Chapters page",
+            AmbientMotion::names()
         );
-        match camera.map(|name| (name, CameraMode::named(name))) {
+        match ambient_motion.map(|name| (name, AmbientMotion::named(name))) {
             None => self.problem(
-                "chapter-no-camera",
-                "AulaChapter: the chapter has no camera mode".into(),
+                "chapter-no-ambient-motion",
+                "AulaChapter: the chapter has no ambient motion".into(),
                 &place,
                 &hint,
             ),
             Some((name, None)) => self.problem(
-                "chapter-bad-camera",
-                format!("AulaChapter: {name:?} is not a camera mode"),
+                "chapter-bad-ambient-motion",
+                format!("AulaChapter: {name:?} is not an ambient motion"),
                 &place,
                 &hint,
             ),
-            Some((_, Some(mode))) => self.camera = mode,
+            Some((_, Some(ambient_motion))) => self.ambient_motion = ambient_motion,
         }
         let text = crate::text::written(&heading);
         if text.trim().is_empty() {
@@ -1675,9 +1675,9 @@ impl Chapter {
         self.notice = mobs;
     }
 
-    /// The camera mode of the chapter.
-    pub fn camera_mode(&self) -> &'static CameraMode {
-        self.camera
+    /// The ambient motion of the chapter.
+    pub fn ambient_motion(&self) -> &'static AmbientMotion {
+        self.ambient_motion
     }
 
     /// The frames of the fade of the last picture ([`LAST_FADE`]): none in the last chapter of the
@@ -1693,7 +1693,7 @@ impl Chapter {
     }
 
     /// Fades the picture to the background: a sheet of its colour comes in over everything but
-    /// the notice of the video. The sheet is chrome: the camera does not move it.
+    /// the notice of the video. The sheet is chrome: the ambient motion does not move it.
     fn fade_picture(&mut self) {
         if self.fade_frames() == 0 {
             return;
@@ -1757,13 +1757,14 @@ impl Chapter {
                 self.wait_frames(full + self.delay - self.frame);
                 self.fade_picture();
                 self.pace = self.measure_pace();
-                let keys = crate::camera::keys(self.camera, self.frame, self.clock.fps);
+                let keys =
+                    crate::ambient_motion::keys(self.ambient_motion, self.frame, self.clock.fps);
                 if !self.lint
                     && !keys.is_empty()
                     && let Some(sink) = self.sink.as_mut()
                 {
                     // The chrome as it is now: a card can make new leaves after it named its
-                    // chrome (`become` in an updater). The camera is at rest while the card
+                    // chrome (`become` in an updater). The ambient motion is at rest while the card
                     // plays, so only the leaves of its end matter.
                     let chrome: Vec<usize> =
                         self.chrome.iter().flat_map(Mob::family).map(|m| m.id()).collect();
@@ -1771,7 +1772,7 @@ impl Chapter {
                     let notice: Vec<usize> =
                         self.notice.iter().flat_map(Mob::family).map(|m| m.id()).collect();
                     sink.notice(&notice);
-                    sink.camera(&keys);
+                    sink.ambient_motion(&keys);
                 }
             }
         }

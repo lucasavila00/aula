@@ -4,7 +4,7 @@ export default AulaChapter({
   id: "a-bank-in-two-columns",
   heading: say`A bank in two columns`,
   metaphor: "the bank as a two-column balance sheet.",
-  camera: "drift",
+  ambientMotion: "drift",
   timeline: () => [
     paragraph(),
     say`A bank owns loans. On the other side,`,

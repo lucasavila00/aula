@@ -1,10 +1,10 @@
 import { m, AulaChapter, paragraph, say, show } from "@beff/aula";
 
 export default AulaChapter({
-  id: "camera-off",
-  heading: say`Camera off`,
-  metaphor: "a square for off",
-  camera: "off",
+  id: "ambient-motion-drift",
+  heading: say`Ambient motion drift`,
+  metaphor: "a square for drift",
+  ambientMotion: "drift",
   timeline: () => [
     paragraph({}, {}),
     say`A square comes in.`,

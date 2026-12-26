@@ -107,12 +107,12 @@ function shapesOf(frame: FrameCommands, info: SceneInfo): Shape[] {
   return out;
 }
 
-/** The project whose chapter has `timeline` and the camera mode `camera` (no motion by default), and whose card is
+/** The project whose chapter has `timeline` and the ambient motion `ambientMotion` (no motion by default), and whose card is
  * `card`. */
 const projectOf = async (
   timeline: () => TimelineItem[],
   card?: ((s: m.Scene) => void) | null | undefined,
-  camera?: AulaChapter["camera"] | null | undefined,
+  ambientMotion?: AulaChapter["ambientMotion"] | null | undefined,
 ) =>
   await resolvedVideo(
     AulaVideo({
@@ -122,7 +122,15 @@ const projectOf = async (
       title: say`Loops`,
       theme: { picture: { card: card ?? (() => undefined) } },
       chapters: [
-        lazy(AulaChapter({ id: "loops", heading: say`Loops`, metaphor: "a loop", camera: camera ?? "off", timeline })),
+        lazy(
+          AulaChapter({
+            id: "loops",
+            heading: say`Loops`,
+            metaphor: "a loop",
+            ambientMotion: ambientMotion ?? "off",
+            timeline,
+          }),
+        ),
       ],
     }),
   );
@@ -430,44 +438,47 @@ test("a round of a loop is the picture of the animation in a play", async () => 
   }
 });
 
-test.each(["breathe", "drift"] as const)("the camera %s moves a loop as the rest of the picture", async (camera) => {
-  await using _opened = await videoRun(await pageEngine());
-  const { frames } = await framesOf(
-    await projectOf(
-      () => [
-        paragraph({}, {}),
-        say`A dot goes around the middle of the screen, and it continues for a long time.`,
-        show`two dots that stand still, and a loop``50%`((s) => {
-          s.add(dot([-5, -2], GREEN), dot([5, 2], BLUE), m.Loop(around(1)));
-        }),
-        say`The camera moves so slowly that nobody sees it, but after some seconds the place of each thing is another one.`,
-        say`So the loop must have the place that the camera gives to all the other things of the picture.`,
-      ],
-      null,
-      camera,
-    ),
-  );
-  // The two dots that stand still give the map of the camera, and its inverse gives the place of the loop.
-  const seen = frames.flatMap((shapes, k) => {
-    const [red, green, blue] = [RED, GREEN, BLUE].map((color) => shapes.find((s) => s.color === color));
-    if (red == null || green == null || blue == null) return [];
-    const zoom = (blue.at[0] - green.at[0]) / 10;
-    const move: m.Point = [(blue.at[0] + green.at[0]) / 2, (blue.at[1] + green.at[1]) / 2];
-    return [{ k, red, zoom, move }];
-  });
-  const [first] = seen;
-  if (first == null) throw new Error("the loop does not show");
-  const start = Math.atan2(first.red.at[1] - first.move[1], first.red.at[0] - first.move[0]) / m.TAU;
-  expect(start).toBeLessThan(2 / FPS);
-  let most = 0;
-  for (const { k, red, zoom, move } of seen) {
-    const [x, y] = turned(start + (k - first.k) / FPS);
-    expect(away(red, [x * zoom + move[0], y * zoom + move[1]])).toBeLessThan(0.002);
-    most = Math.max(most, away(red, [x, y]));
-  }
-  // The camera did move.
-  expect(most).toBeGreaterThan(0.01);
-});
+test.each(["breathe", "drift"] as const)(
+  "the ambient motion %s moves a loop as the rest of the picture",
+  async (ambientMotion) => {
+    await using _opened = await videoRun(await pageEngine());
+    const { frames } = await framesOf(
+      await projectOf(
+        () => [
+          paragraph({}, {}),
+          say`A dot goes around the middle of the screen, and it continues for a long time.`,
+          show`two dots that stand still, and a loop``50%`((s) => {
+            s.add(dot([-5, -2], GREEN), dot([5, 2], BLUE), m.Loop(around(1)));
+          }),
+          say`The camera moves so slowly that nobody sees it, but after some seconds the place of each thing is another one.`,
+          say`So the loop must have the place that the camera gives to all the other things of the picture.`,
+        ],
+        null,
+        ambientMotion,
+      ),
+    );
+    // The two dots that stand still give the map of the ambient motion, and its inverse gives the place of the loop.
+    const seen = frames.flatMap((shapes, k) => {
+      const [red, green, blue] = [RED, GREEN, BLUE].map((color) => shapes.find((s) => s.color === color));
+      if (red == null || green == null || blue == null) return [];
+      const zoom = (blue.at[0] - green.at[0]) / 10;
+      const move: m.Point = [(blue.at[0] + green.at[0]) / 2, (blue.at[1] + green.at[1]) / 2];
+      return [{ k, red, zoom, move }];
+    });
+    const [first] = seen;
+    if (first == null) throw new Error("the loop does not show");
+    const start = Math.atan2(first.red.at[1] - first.move[1], first.red.at[0] - first.move[0]) / m.TAU;
+    expect(start).toBeLessThan(2 / FPS);
+    let most = 0;
+    for (const { k, red, zoom, move } of seen) {
+      const [x, y] = turned(start + (k - first.k) / FPS);
+      expect(away(red, [x * zoom + move[0], y * zoom + move[1]])).toBeLessThan(0.002);
+      most = Math.max(most, away(red, [x, y]));
+    }
+    // The ambient motion did move.
+    expect(most).toBeGreaterThan(0.01);
+  },
+);
 
 test("each picture of an export at 30 a second has the loop at the place of its time", async () => {
   await using _opened = await videoRun(await pageEngine());
@@ -633,7 +644,7 @@ test("aula check reads the texts, the regions and the arrows of a loop at the st
             id: "facts",
             heading: say`Facts`,
             metaphor: "a loop",
-            camera: "off",
+            ambientMotion: "off",
             timeline: () => [
               paragraph({}, {}),
               say`A label turns.`,

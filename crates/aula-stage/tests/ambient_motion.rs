@@ -1,5 +1,5 @@
-//! The camera mode of a chapter (#762): the header requires one, and the facts of the stage give
-//! the safe area (#775), so the mode never changes them.
+//! The ambient motion of a chapter (#762): the header requires one, and the facts of the stage give
+//! the safe area (#775), so it never changes them.
 
 use aula_mobject::Mob;
 use aula_mobject::anim::fade_in;
@@ -19,10 +19,10 @@ fn label(content: &str) -> Mob {
 }
 
 #[test]
-fn the_facts_of_the_stage_do_not_depend_on_the_mode() {
-    let facts = |camera: &str| {
+fn the_facts_of_the_stage_do_not_depend_on_the_ambient_motion() {
+    let facts = |ambient_motion: &str| {
         let mut s = Chapter::order_pass(1, 3, BLACK);
-        s.header(&here!(), Header { heading: "A heading", metaphor: "a sheet", camera });
+        s.header(&here!(), Header { heading: "A heading", metaphor: "a sheet", ambient_motion });
         s.paragraph(&here!(), vec![]).unwrap();
         s.say(&here!(), "A line ends there.").unwrap();
         s.show(&here!(), "a label fades in", Some("25%")).unwrap();
@@ -31,17 +31,17 @@ fn the_facts_of_the_stage_do_not_depend_on_the_mode() {
         (f.margin, f.safe_area, f.texts[0].object.bounds)
     };
     let off = facts("off");
-    assert_eq!(off.0, aula_stage::camera::SAFE_AREA.margin);
-    for camera in ["breathe", "drift"] {
-        assert_eq!(facts(camera), off, "{camera}");
+    assert_eq!(off.0, aula_stage::ambient_motion::SAFE_AREA.margin);
+    for ambient_motion in ["breathe", "drift"] {
+        assert_eq!(facts(ambient_motion), off, "{ambient_motion}");
     }
 }
 
-/// Keeps the keys of the camera that the chapter gives.
-struct Keys(std::rc::Rc<std::cell::RefCell<Vec<aula_stage::camera::Key>>>);
+/// Keeps the keys of the ambient motion that the chapter gives.
+struct Keys(std::rc::Rc<std::cell::RefCell<Vec<aula_stage::ambient_motion::Key>>>);
 impl aula_stage::FrameSink for Keys {
     fn frame(&mut self, _: &[Mob], _: Option<f64>) {}
-    fn camera(&mut self, keys: &[aula_stage::camera::Key]) {
+    fn ambient_motion(&mut self, keys: &[aula_stage::ambient_motion::Key]) {
         *self.0.borrow_mut() = keys.to_vec();
     }
 }
@@ -76,15 +76,15 @@ fn narration() -> aula_stage::Narration {
     }
 }
 
-/// The keys of the camera of chapter `chapter` in mode `camera`, with two moves (the render
+/// The keys of the ambient motion of chapter `chapter` with `ambient_motion`, with two moves (the render
 /// pass), and the number of frames of the chapter.
-fn render(chapter: usize, camera: &str) -> (Vec<aula_stage::camera::Key>, i64) {
+fn render(chapter: usize, ambient_motion: &str) -> (Vec<aula_stage::ambient_motion::Key>, i64) {
     let keys = std::rc::Rc::new(std::cell::RefCell::new(vec![]));
     let sink = Box::new(Keys(keys.clone()));
     let options = aula_stage::Options { lint: false };
     let mut s =
         Chapter::new(&narration(), chapter, 3, aula_mobject::color::BLACK, options, Some(sink));
-    s.header(&here!(), Header { heading: "A heading", metaphor: "a sheet", camera });
+    s.header(&here!(), Header { heading: "A heading", metaphor: "a sheet", ambient_motion });
     s.paragraph_with_lead(&here!(), vec![], 0.5, None).unwrap();
     s.say(&here!(), "A line ends there.").unwrap();
     s.show(&here!(), "a label fades in", Some("25%")).unwrap();
@@ -98,12 +98,12 @@ fn render(chapter: usize, camera: &str) -> (Vec<aula_stage::camera::Key>, i64) {
 }
 
 #[test]
-fn the_camera_pulses_with_the_keys_of_its_mode_for_the_whole_chapter() {
-    use aula_stage::camera::{CameraMode, View, keys as mode_keys};
+fn the_ambient_motion_pulses_with_its_keys_for_the_whole_chapter() {
+    use aula_stage::ambient_motion::{AmbientMotion, View, keys as keys_of};
     for name in ["breathe", "drift"] {
         let (keys, frames) = render(1, name);
-        // The keys of the mode for the length of the chapter: the moves add no key.
-        assert_eq!(keys, mode_keys(CameraMode::named(name).unwrap(), frames, 60.0), "{name}");
+        // The keys of the ambient motion for the length of the chapter: the moves add no key.
+        assert_eq!(keys, keys_of(AmbientMotion::named(name).unwrap(), frames, 60.0), "{name}");
         assert_eq!((keys[0].frame, keys[0].view), (0, View::default()), "{name}");
         assert!(keys[keys.len() - 1].frame >= frames, "{name}");
     }

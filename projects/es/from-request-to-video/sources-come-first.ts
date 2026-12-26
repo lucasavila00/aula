@@ -15,7 +15,7 @@ export default AulaChapter({
   heading: say`Las fuentes van primero`,
   metaphor:
     "la página: los datos salen de ella como fragmentos, y un hilo une cada frase con la página de donde viene.",
-  camera: "drift",
+  ambientMotion: "drift",
   timeline: () => {
     const moves = sourcesComeFirst(PASSAGE);
     return [

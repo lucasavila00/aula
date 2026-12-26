@@ -12,7 +12,7 @@
     "example": "image-scene",
     "chapter": 1,
     "frame": 1270,
-    "shows": "PNG, JPEG, WebP, GIF and SVG pictures, one turned, with the drift camera"
+    "shows": "PNG, JPEG, WebP, GIF and SVG pictures, one turned, with the ambient motion drift"
   },
   {
     "name": "chart",
@@ -33,27 +33,27 @@
     "example": "image-scene",
     "chapter": 2,
     "frame": 408,
-    "shows": "an SVG logo at its own size, and the same logo in the middle of a zoom to 4 times its size, between two mip levels, with the breathe camera"
+    "shows": "an SVG logo at its own size, and the same logo in the middle of a zoom to 4 times its size, between two mip levels, with the ambient motion breathe"
   },
   {
     "name": "picture-zoom",
     "example": "image-scene",
     "chapter": 2,
     "frame": 548,
-    "shows": "an SVG logo at its own size, and the same logo at 4 times its size, sharp, with the breathe camera"
+    "shows": "an SVG logo at its own size, and the same logo at 4 times its size, sharp, with the ambient motion breathe"
   },
   {
     "name": "picture-overlap",
     "example": "picture-overlap",
     "chapter": 1,
     "frame": 560,
-    "shows": "large SVG pictures that overlap, one turned and two partly outside the frame, each between two mip levels, with the breathe camera"
+    "shows": "large SVG pictures that overlap, one turned and two partly outside the frame, each between two mip levels, with the ambient motion breathe"
   },
   {
-    "name": "camera",
+    "name": "ambient-motion",
     "example": "first-video",
     "chapter": 1,
     "frame": 700,
-    "shows": "four squares, 12 seconds into the breathe camera"
+    "shows": "four squares, 12 seconds into the ambient motion breathe"
   }
 ]

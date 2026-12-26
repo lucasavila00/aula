@@ -55,7 +55,7 @@ async function paragraphs() {
     id: "banks",
     heading: say`Banks`,
     metaphor: "a vault",
-    camera: "off",
+    ambientMotion: "off",
     timeline: () => [
       paragraph({}, {}),
       say`The bank keeps a part of the money. It lends the rest to other people.`,

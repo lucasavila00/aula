@@ -163,9 +163,9 @@ fn hash_picture_scene(hash: &mut Sha256, scene: &[u8]) {
             }
         }
     }
-    // The first two keys of the camera give its mode: a longer chapter only repeats them.
-    for index in 0..view.camera_keys().min(2) {
-        for value in view.camera_key(index).iter().skip(1) {
+    // The first two keys give the ambient motion: a longer chapter only repeats them.
+    for index in 0..view.ambient_motion_keys().min(2) {
+        for value in view.ambient_motion_key(index).iter().skip(1) {
             hash_f64(hash, *value);
         }
     }

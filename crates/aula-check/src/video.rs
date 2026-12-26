@@ -115,8 +115,8 @@ impl VideoToCheck {
             .map(|&index| {
                 let (findings, text, timeline, pace) = run_of(index);
                 let of = |all: &[String]| all.get(index as usize).cloned().unwrap_or_default();
-                let (name, camera) = (of(&loaded.names), of(&loaded.cameras));
-                CheckedChapter { name, text, camera, findings, timeline, pace }
+                let (name, ambient_motion) = (of(&loaded.names), of(&loaded.ambient_motions));
+                CheckedChapter { name, text, ambient_motion, findings, timeline, pace }
             })
             .collect();
         let mut targets = Vec::new();

@@ -46,7 +46,7 @@ export default AulaChapter({
   id: "every-kind-of-text",
   heading: say`Every kind of text`,
   metaphor: "a page set in one family.",
-  camera: "off",
+  ambientMotion: "off",
   timeline: () => {
     const kinds = everyKind();
     const { text, styled, markup, paragraph: lines, integer, decimal, monoNumber, title } = kinds;

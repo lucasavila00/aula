@@ -4,7 +4,7 @@ export default AulaChapter({
   id: "a-late-finish",
   heading: say`A late finish`,
   metaphor: "a late finish as the light fades.",
-  camera: "drift",
+  ambientMotion: "drift",
   timeline: () => {
     const squares = [-3, -1.8, -0.6, 0.6, 1.8, 3].map((x, i) =>
       m

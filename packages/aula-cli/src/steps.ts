@@ -94,7 +94,7 @@ export function loadedData(project: ResolvedVideo, host: Host, thumbnail: readon
     title: project.title,
     storyboard: project.storyboard ?? "",
     names: chapterNames(project),
-    cameras: ["off", ...project.chapters.map((chapter) => chapter.camera ?? "off")],
+    ambientMotions: ["off", ...project.chapters.map((chapter) => chapter.ambientMotion ?? "off")],
     chapters: project.chapters.flatMap((chapter, at) => (project.unloaded.has(at + 1) ? [] : [placeOf(chapter, host)])),
     text: videoText(project, [], host),
     findings: ownFindings(project, host),

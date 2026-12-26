@@ -98,8 +98,8 @@ pub struct LoadedVideo {
     pub storyboard: String,
     /// The name of each chapter, the title card first. A chapter that is not loaded has its number.
     pub names: Vec<String>,
-    /// The camera mode of each chapter, the title card first.
-    pub cameras: Vec<String>,
+    /// The ambient motion of each chapter, the title card first.
+    pub ambient_motions: Vec<String>,
     /// The place of the `AulaChapter` call of each chapter that loaded, from the root of the tree of the modules.
     #[ts(type = "Array<Location>")]
     pub chapters: Vec<Location>,

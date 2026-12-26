@@ -14,7 +14,7 @@ export default AulaChapter({
   id: "double-the-side",
   heading: say`Double the side`,
   metaphor: "a square tiled with unit squares.",
-  camera: "breathe",
+  ambientMotion: "breathe",
   timeline: () => {
     const first = tile([-0.5, 0.5]);
     const area = m.Text("area 1", { fontSize: 36 }).moveTo([0, -1.6]);
@@ -67,21 +67,21 @@ embed`a bell rings over a picture of the bell`(bell, { image: bellPicture }),
 - Put the `embed` below a `say` that ends a sentence. That `say` has no `show`. A `say` has a maximum of one `embed`.
 - The narration stops for the clip and 0.25 s. No move runs during a clip.
 
-## Camera modes
+## Ambient motion
 
-Each chapter must give `camera`: there is no default. The camera moves the content (not the chrome) slowly, on the time since the chapter start. A move cannot read or change it.
+Each chapter must give `ambientMotion`: there is no default. The ambient motion moves the content (not the chrome) slowly, on the time since the chapter start. A move cannot read or change it.
 
-| Mode | Motion | Use it for |
+| Value | Movement | Use it for |
 | --- | --- | --- |
 | `"breathe"` | Scale 1 → 1.02 → 1 in 48 s. | One picture in the centre. The usual choice. |
 | `"drift"` | ±0.11 units side to side in 128 s. | A wide picture, low or high in the frame, or one that reads left to right. |
 | `"off"` | None. | Code, a table, or a chapter with its own continuous motion. |
 
-Choose the mode again for each chapter, from its picture.
+Choose it again for each chapter, from its picture.
 
 ### Safe area
 
-Keep the content in the safe area: x from −6.97 to 6.97, y from −3.92 to 3.92, and clear of the docked heading (top left, above about y 3.3) by 0.08 units below it and 0.14 units beside it. No camera mode can then move it out of the frame. The frame is about 14.2 × 8 units, origin at the centre.
+Keep the content in the safe area: x from −6.97 to 6.97, y from −3.92 to 3.92, and clear of the docked heading (top left, above about y 3.3) by 0.08 units below it and 0.14 units beside it. No ambient motion can then move it out of the frame. The frame is about 14.2 × 8 units, origin at the centre.
 
 - `aula check` warns on content outside it (`layout-frame`). The warning gives the box of the object and the move that corrects it, in scene units: `a Dot (x -1.59 to -1.37, y 3.07 to 3.29); move it 0.03 down`. The warnings of the notice band and of the caption band give them too.
 - The notice band at the bottom of the frame is always reserved, with or without a [notice](./kits.md#the-notice): the safe area ends at y −3.52 (`notice-overlap`). `toEdge(m.DOWN)` and `toCorner` stop above it.

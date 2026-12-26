@@ -77,7 +77,7 @@ export async function paintStills<P extends PathLike, I, O>(
     const pictures = new Map(
       [...new Set(times)].map((at) => {
         const canvas = surface.makeCanvas(size.width, size.height);
-        // At 1× the camera has the time of the picture, as in the live video at speed 1. Without
+        // At 1× the ambient motion has the time of the picture, as in the live video at speed 1. Without
         // the chrome (#1284): no docked heading in a still.
         paint(canvas.context, sampler.frameWithoutChrome(at, at), painted, fit, tools);
         return [at, canvas.picture()] as const;

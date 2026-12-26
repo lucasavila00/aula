@@ -14,7 +14,7 @@ export default AulaChapter({
   heading: say`A request becomes a video`,
   metaphor:
     "a row of five things between the request and the laptop: the result of each step, from the page to the picture that moves.",
-  camera: "drift",
+  ambientMotion: "drift",
   timeline: () => {
     const moves = aRequestBecomesAVideo(STEP_NAMES);
     return [

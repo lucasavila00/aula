@@ -1,7 +1,7 @@
 //! A chapter run as aula's own scene. The `Recorder` is the engine's frame sink: it records the
 //! laid-out objects on each step of the narration clock. The recording becomes a `Scene`: its
 //! layers, and for each layer its segments (a movement, with its outlines, its paint and its
-//! clock), with the camera keys and the hashes of the pictures. The
+//! clock), with the ambient motion keys and the hashes of the pictures. The
 //! scene crosses workers and processes as one flat little-endian buffer (`Scene::to_bytes`), with
 //! the files of its pictures beside it, and the `Sampler` reads that buffer in place: frame `k` becomes a command buffer (fill path, stroke path,
 //! picture, each with its colour, opacity and transform), which the web app draws with Canvas 2D

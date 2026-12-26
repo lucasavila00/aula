@@ -14,7 +14,7 @@ export default AulaChapter({
   heading: say`Um pedido vira um vídeo`,
   metaphor:
     "uma fileira de cinco coisas entre o pedido e o laptop: o resultado de cada etapa, da página até a imagem que se move.",
-  camera: "drift",
+  ambientMotion: "drift",
   timeline: () => {
     const moves = aRequestBecomesAVideo(STEP_NAMES);
     return [

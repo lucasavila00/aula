@@ -78,7 +78,7 @@ const chapter = (first: TimelineItem, line: TimelineItem, note: OpenMove) =>
     id: "two-squares",
     heading: say`Two squares`,
     metaphor: "a square tiled with unit squares",
-    camera: "off",
+    ambientMotion: "off",
     timeline: () => [
       first,
       line,
@@ -150,7 +150,7 @@ const onScreen = (move: (s: m.Scene) => void) =>
     id: "two-squares",
     heading: say`Two squares`,
     metaphor: "a square tiled with unit squares",
-    camera: "off",
+    ambientMotion: "off",
     timeline: () => [
       paragraph`the area grows four times.`({ sources: [] }),
       say`So the square with sides of two holds four unit squares.`,
@@ -204,7 +204,7 @@ async function moveStarts(first: TimelineItem): Promise<number[]> {
             id: "two-squares",
             heading: say`Two squares`,
             metaphor: "a square tiled with unit squares",
-            camera: "off",
+            ambientMotion: "off",
             timeline: () => [
               first,
               say`A square with sides of one unit has an area of one.`,
@@ -246,7 +246,7 @@ test("a paragraph with its own pause has it in place of the pause of the theme",
     id: "two-squares",
     heading: say`Two squares`,
     metaphor: "a square tiled with unit squares",
-    camera: "off",
+    ambientMotion: "off",
     timeline: () => [
       paragraph`the bank owes more than it holds.`({ sources: [], paragraphPauseSeconds: 5 }),
       line,
@@ -280,7 +280,7 @@ const firstDiagnostic = async (timeline: () => TimelineItem[]) => {
     id: "two-squares",
     heading: say`Two squares`,
     metaphor: "a square tiled with unit squares",
-    camera: "off",
+    ambientMotion: "off",
     timeline,
   });
   const project = await resolvedVideo(

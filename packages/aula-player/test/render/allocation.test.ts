@@ -50,7 +50,7 @@ async function movingScene(): Promise<SceneFile> {
     id: "move",
     heading: say`All moves`,
     metaphor: "a move",
-    camera: "off",
+    ambientMotion: "off",
     timeline: () => [
       paragraph({}, {}),
       say`Two photos and a square change at the same time.`,
