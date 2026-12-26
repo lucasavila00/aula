@@ -1,8 +1,16 @@
 // The numbers of the scene format that the tests read (#1650, #1864), from the engine's generated
 // constants: the tracks of a `RAW` segment, the flags of a layer and the kinds of its segments.
-// `kindsOf` gives the kinds in the scene of one move.
+// `sceneOf` gives what the scene of some plays has, and how far its picture is from the plays.
 import * as engineConstants from "aula-engine";
-import { estimateNarration, type Host, narrationScript, readScene } from "aula-engine";
+import {
+  estimateNarration,
+  type FrameCommands,
+  getSamplerMemoized,
+  type Host,
+  narrationScript,
+  readScene,
+  type SceneFile,
+} from "aula-engine";
 import { pageEngine } from "aula-engine/test";
 
 import {
@@ -19,37 +27,85 @@ import {
 import { lazy, resolvedVideo } from "./test-inputs.ts";
 
 export const { SLOT, LAYER, KIND } = engineConstants;
+const { OP, OP_WORDS } = engineConstants;
 
-/** The kinds of the segments in the scene of a chapter with no card and the one move `move`, each kind one
- * time. A shape with stored frames has the kind `RAW`. */
-export async function kindsOf(move: (s: m.Scene) => void, host?: Host | null | undefined): Promise<string[]> {
-  const chapter = AulaChapter({
-    id: "move",
-    heading: say`Move`,
-    metaphor: "a move",
-    camera: "off",
-    timeline: () => [
-      paragraph({}, {}),
-      say`A shape moves on the screen, and then it stays there.`,
-      show`it moves``50%`(move),
-    ],
-  });
+/** The points of the outline at word `at` of `words`/`floats`. */
+export function outlinePoints(words: Uint32Array, floats: Float32Array, at: number): [number, number][] {
+  const out: [number, number][] = [];
+  let i = at + 1;
+  for (let p = 0; p < (words[at] ?? 0); p++) {
+    const points = words[i] ?? 0;
+    i += 2;
+    for (let k = 0; k < points; k++) out.push([floats[i + 2 * k] ?? 0, floats[i + 2 * k + 1] ?? 0]);
+    i += 2 * points;
+  }
+  return out;
+}
+
+/** The place of each point of `frame`, in pixels: of each outline, and of each picture file (its transform). */
+function places(frame: FrameCommands): number[] {
+  const { words, floats } = frame;
+  const out: number[] = [];
+  let i = frame.commands;
+  while (i < frame.commands + frame.length) {
+    const op = words[i];
+    if (op === OP.PICTURE) {
+      out.push(...floats.subarray(i + 2, i + 8));
+      i += OP_WORDS.PICTURE;
+    } else if (op === OP.CLEAR) i += OP_WORDS.CLEAR;
+    else {
+      const [a = 0, b = 0, c = 0, d = 0, e = 0, f = 0] = floats.subarray(i + 3, i + 9);
+      const outlines = words[i + 1] === 0 ? frame.geometry : frame.scene;
+      for (const [x, y] of outlinePoints(words, floats, outlines + (words[i + 2] ?? 0)))
+        out.push(a * x + c * y + e, b * x + d * y + f);
+      i += op === OP.FILL ? OP_WORDS.FILL : OP_WORDS.STROKE;
+    }
+  }
+  return out;
+}
+
+/** The timeline of a chapter in which no play is. */
+const timeline = () => [paragraph({}, {}), say`A shape moves.`, show`nothing``50%`(() => undefined)];
+
+/** What the engine stores for the plays of `move`, which draw alone on the screen: `kinds` has each kind of segment
+ * of the scene one time, and `error` is the largest distance, in pixels, between a point of a frame of the scene and
+ * the same point of a recording that stores each frame. A shape with stored frames has the kind `RAW`. */
+export async function sceneOf(
+  move: (s: m.Scene) => void,
+  host?: Host | null | undefined,
+): Promise<{ kinds: string[]; error: number }> {
   const project = await resolvedVideo(
     AulaVideo({
       thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
       id: "move",
       music: false,
       title: say`Move`,
-      theme: { picture: { card: () => undefined } },
-      chapters: [lazy(chapter)],
+      // The plays of a card keep their run times, so each frame of the screen is a frame of the recording.
+      theme: { picture: { card: move } },
+      chapters: [lazy(AulaChapter({ id: "move", heading: say`Move`, metaphor: "a move", camera: "off", timeline }))],
     }),
   );
   const read = readChapter(project, 1, {});
   if (read.value == null) throw new Error("the chapter did not read");
   const engine = await pageEngine();
   const narration = estimateNarration(engine, narrationScript(engine, project, [read.value])[1] ?? [], "en");
-  const drawn = renderChapter(project, 1, { narration, ...(host == null ? {} : { host }) });
-  if (drawn.value == null) throw new Error(drawn.diagnostics.map((d) => d.message).join("\n"));
-  const kinds = readScene(engine, drawn.value.scene).layers.flatMap((l) => l.segments.map((s) => s.kind));
-  return Object.entries(KIND).flatMap(([name, kind]) => (kinds.includes(kind) ? [name] : []));
+  const scene = (oracle: boolean): SceneFile => {
+    const run = renderChapter(project, 1, { narration, oracle, ...(host == null ? {} : { host }) });
+    if (run.value == null) throw new Error(run.diagnostics.map((d) => d.message).join("\n"));
+    return run.value.scene;
+  };
+  const module = await getSamplerMemoized(engine);
+  const file = scene(false);
+  using stored = module.load(file);
+  using recorded = module.load(scene(true));
+  let error = 0;
+  for (let k = 0; k < stored.info.frames; k++) {
+    // The next frame writes over the memory of this one, so each list is made before the next frame.
+    const seen = places(stored.frame(k, k));
+    const right = places(recorded.frame(k, k));
+    if (seen.length !== right.length) throw new Error(`frame ${String(k)} has other shapes`);
+    seen.forEach((v, i) => (error = Math.max(error, Math.abs(v - (right[i] ?? 0)))));
+  }
+  const kinds = readScene(engine, file).layers.flatMap((l) => l.segments.map((s) => s.kind));
+  return { kinds: Object.entries(KIND).flatMap(([name, kind]) => (kinds.includes(kind) ? [name] : [])), error };
 }
