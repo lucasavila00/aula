@@ -88,6 +88,15 @@ pub struct TypesInput {
     pub provided: Vec<String>,
 }
 
+/// The modules that call `AulaVideo`, by what the command does with their videos.
+#[derive(Debug, Clone, Default, Deserialize, TS)]
+pub struct TypesVideos {
+    /// Those of the videos of the command.
+    pub used: Vec<String>,
+    /// Those of the other videos. The check gets only the ones that a file of the command imports.
+    pub unused: Vec<String>,
+}
+
 /// The code of an import that leaves the folder of `aula.json`.
 const OUTSIDE: &str = "import-outside";
 

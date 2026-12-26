@@ -175,6 +175,8 @@ function bagOf(host: Host, provided: Provided, log: Log, runStorage: RunStorage)
     },
     typeCheck: {
       start: (input) => host.types.start({ ...input, types: TYPES, provided: Object.keys(provided) }),
+      use: (videos) => host.types.use(videos),
+      checked: async () => await host.types.checked(),
     },
     clock: {
       now: () => performance.now(),

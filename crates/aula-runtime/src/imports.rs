@@ -43,8 +43,6 @@ pub struct Written {
     pub how: How,
     /// The place of the name.
     pub at: Place,
-    /// The start and the end of the whole expression or type, or of the name in a statement.
-    pub whole: (Place, Place),
 }
 
 /// The imports of the module `program`, whose text is `source`.
@@ -74,18 +72,17 @@ impl Imports<'_> {
         place_in(self.source, at)
     }
 
-    fn add(&mut self, name: &StringLiteral<'_>, how: How, whole: Span) {
+    fn add(&mut self, name: &StringLiteral<'_>, how: How) {
         self.found.push(Written {
             specifier: name.value.display().to_string(),
             how,
             at: self.place(name.span.start),
-            whole: (self.place(whole.start), self.place(whole.end)),
         });
     }
 
     fn statement(&mut self, name: &StringLiteral<'_>, kind: ImportOrExportKind) {
         let types = kind == ImportOrExportKind::Type;
-        self.add(name, if types { How::Types } else { How::Import }, name.span);
+        self.add(name, if types { How::Types } else { How::Import });
     }
 
     /// `/// <reference path="…" />`: the path is from the folder of the file, also with no `./` at its start.
@@ -103,7 +100,7 @@ impl Imports<'_> {
         let at = self.place(comment.start + (before.len() + "path=\"".len()) as u32);
         let relative = path.starts_with(['.', '/']);
         let specifier = if relative { path.to_owned() } else { format!("./{path}") };
-        self.found.push(Written { specifier, how: How::Types, at, whole: (at, at) });
+        self.found.push(Written { specifier, how: How::Types, at });
     }
 }
 
@@ -122,20 +119,20 @@ impl<'a> Visit<'a> for Imports<'_> {
 
     fn visit_import_expression(&mut self, it: &ImportExpression<'a>) {
         if let Expression::StringLiteral(name) = &it.source {
-            self.add(name, How::Lazy, it.span);
+            self.add(name, How::Lazy);
         }
         walk::walk_import_expression(self, it);
     }
 
     fn visit_call_expression(&mut self, it: &CallExpression<'a>) {
         if let Some(name) = it.common_js_require() {
-            self.add(name, How::Require, it.span);
+            self.add(name, How::Require);
         }
         walk::walk_call_expression(self, it);
     }
 
     fn visit_ts_import_type(&mut self, it: &TSImportType<'a>) {
-        self.add(&it.source, How::TypeName, it.span);
+        self.add(&it.source, How::TypeName);
         walk::walk_ts_import_type(self, it);
     }
 }

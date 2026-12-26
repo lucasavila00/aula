@@ -258,9 +258,9 @@ error: the aula daemon ended while it ran this command
 
 ### The types
 
-`check`, `timeline`, `preview`, `export` and `build` check the types of each file of the videos before they run its code. A type error stops the command, and the exit code is 1. `mix` does not check them: a host runs it after `build`.
+`check`, `timeline`, `preview`, `export` and `build` check the types of the files that they use. The code of a chapter runs only when its types are correct. A type error stops the command, and the exit code is 1. `mix` does not check them: a host runs it after `build`.
 
-- aula checks the TypeScript files that the command loads: the entry and the theme of `aula.json`, the chapters of the command, and each file that they import. A type error in another chapter does not stop `aula check <chapter>`.
+- aula checks the TypeScript files that the command loads: the entry and the theme of `aula.json`, the videos and the chapters of the command, and each file that they import. A type error in another chapter or in another video does not stop `aula check <chapter>`. `aula check` with no chapter and no `--video` finds them all.
 - It does not check a package in `node_modules` or a JavaScript file.
 - The settings are fixed. aula does not read the `tsconfig.json` of the project.
 - There is nothing to install. The types of `@beff/aula` and `@beff/aula-method` are those of the `aula` program.

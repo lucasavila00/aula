@@ -26,7 +26,7 @@ use oxc::transformer::{TransformOptions, Transformer};
 use serde_json::{Value, json};
 
 use crate::Files;
-use crate::imports::{How, Place, Written, imports, place_in};
+use crate::imports::{How, Place, Written, imports, imports_of, place_in};
 pub use tree::Named;
 use tree::{Tree, common_js};
 
@@ -45,7 +45,7 @@ pub struct Converted {
     pub code: String,
     /// The places of the code, in their order, each with its place in the file. From 0.
     map: Vec<(Place, Place)>,
-    /// The imports in the file, but not those of types.
+    /// The imports in the file, also those of types.
     imports: Vec<Written>,
 }
 
@@ -94,7 +94,9 @@ impl Loader {
         problem.code.get_or_insert_with(|| ERROR.to_owned());
         if problem.location.is_none()
             && let Some(Ok(module)) = lock(&self.modules).get(importer)
-            && let Some(one) = module.imports.iter().find(|one| one.specifier == specifier)
+            && let Some(one) = module.imports.iter().find(|one| {
+                one.specifier == specifier && matches!(one.how, How::Import | How::Lazy)
+            })
         {
             problem.location = Some(Location::new(importer, one.at.0, one.at.1));
         }
@@ -106,6 +108,14 @@ impl Loader {
         let mut modules = lock(&self.modules);
         let made = || self.convert(path).map(Arc::new);
         modules.entry(path.to_owned()).or_insert_with(made).clone()
+    }
+
+    /// The imports in the module `path`, also those of types. It loads no module.
+    pub fn imports(&self, path: &str) -> Vec<Written> {
+        if let Some(Ok(module)) = lock(&self.modules).get(path) {
+            return module.imports.clone();
+        }
+        self.tree.read(path).map_or_else(|_| Vec::new(), |text| imports_of(&text))
     }
 
     fn convert(&self, path: &str) -> Result<Converted, Diagnostic> {
@@ -209,8 +219,7 @@ fn javascript(path: &str, text: &str) -> Result<Converted, Diagnostic> {
         return Err(failed(one));
     }
     let mut program = parsed.program;
-    let mut found = imports(&program, text);
-    found.retain(|one| !matches!(one.how, How::Types | How::TypeName));
+    let found = imports(&program, text);
     Tags.visit_program(&mut program);
     let checked =
         SemanticBuilder::new().with_check_syntax_error(true).with_enum_eval(true).build(&program);

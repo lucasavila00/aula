@@ -17,19 +17,24 @@ import type {
   Sentence,
   VideoText,
 } from "aula-engine";
-import type { Clip, ModulesInput, Pictures, Ran, TypesInput } from "aula-engine/site";
+import type { Clip, ModulesInput, Pictures, Ran, TypesInput, TypesVideos } from "aula-engine/site";
 import type { VoiceDownload } from "aula-voice";
 
 import type { ChapterAnswer, ChapterCall, ChapterStart } from "./chapter-isolates.ts";
 
 /** The check of the types of a run (ADR 51), on another thread. */
 interface TypeCheck {
-  /** Starts it for the open repository: a promise of the type errors, which has no value while the types are correct. From
-   * then on, the load of the entry, and the `import()` of each lazy part, checks its types and those of the files that it
-   * imports, and then runs its code. After a type error, neither of the two goes on: the command ends with these errors. */
+  /** Starts it for the open repository: a promise of the type errors, which has no value while the types are correct. The
+   * entry runs first. From then on, the `import()` of each lazy part checks the types of the entry, of the part and of the
+   * files that they import, and then runs the code of the part. After a type error it does not go on: the command ends
+   * with these errors. */
   readonly start: (
     input: Pick<TypesInput, "root" | "folder" | "entry" | "text" | "stdin">,
   ) => Promise<readonly Diagnostic[]>;
+  /** Gives it the videos, after the code of the entry ran: it does not check a video that the command does not use. */
+  readonly use: (videos: TypesVideos) => void;
+  /** A promise that has its value when the types of all that loaded are correct, also when no lazy part loaded. */
+  readonly checked: () => Promise<void>;
 }
 export type TypeCheckCapability = Capability<"typeCheck", TypeCheck>;
 
