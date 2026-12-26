@@ -4,7 +4,7 @@ The [release group](../../.changeset/config.json) includes the CLI, the authorin
 
 ## Decision
 
-1. **Check before running a repository command.** [oneVersion](../../packages/aula-project/src/versions.ts) reads the `package.json` of `@beff/aula` and `@beff/aula-method` in the first `node_modules/@beff/` from the repository upwards. It compares each version with the version of the running CLI. It uses no network and no cache.
+1. **Check before running a repository command.** [The runtime](../../crates/aula-runtime/src/update.rs) reads the `package.json` of `@beff/aula` and `@beff/aula-method` in the first `node_modules/@beff/` from the repository upwards. It compares each version with the version of the running CLI. It uses no network and no cache.
 2. **The versions are compared as text.** Two versions are the same only when their text is the same. A package that is not found is not compared.
 3. **A difference is an error.** The command does not run: `error[version-mismatch]` gives the three versions and a hint to run `npx -y @beff/aula-cli@latest install`, and the exit code is 1. There is no setting to turn it off.
 4. **npm installs the program of the version.** `@beff/aula-cli` has one optional dependency for each system: the package with its program, at the exact same version. Each one gives its system in `os` and `cpu`, so npm installs only that of the computer. The `aula` command ([proxy.ts](../../packages/aula-cli/src/proxy.ts)) finds the package as Node finds each package, and its process becomes the program. It looks in no other place and downloads nothing. When the package is not there, it says what to run, and the exit code is 1. Each `node_modules` has its own program, so projects with different versions work on one computer.

@@ -34,19 +34,3 @@ test("the catalog has the languages, the voices and the shared numbers", { timeo
   expect(catalogVoice(catalog, "phonon/hugh").files).toEqual([]);
   expect(() => catalogVoice(catalog, "nope")).toThrow("the catalog has no voice nope");
 });
-
-test("the files of the live voice of a language", { timeout: 10_000 }, async () => {
-  await using runStorage = memoryStorage();
-  const bag = { assets: countingAssets(), runStorage };
-  const catalog = await getCatalogMemoized(bag);
-  const { site } = getEngine(bag);
-  expect(site.voiceFiles("en")).toEqual(catalogVoice(catalog, "aula/george").files);
-  const portuguese = site.voiceFiles("pt-BR");
-  expect(portuguese).toEqual(catalogVoice(catalog, "aula/dora-pt").files);
-  expect(portuguese.map((file) => [file.host, file.name])).toEqual([
-    [
-      `${site.hostedOrigin()}/aula-cdn/aula-voice/models/aula-voice-pt-br/`,
-      expect.stringMatching(/^aula-voice-[0-9a-f]{8}\.avw$/),
-    ],
-  ]);
-});

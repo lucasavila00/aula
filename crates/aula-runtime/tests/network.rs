@@ -5,6 +5,8 @@ mod runs;
 #[path = "support/stop.rs"]
 mod stop;
 mod support;
+#[path = "support/tls.rs"]
+mod tls;
 
 use std::collections::BTreeMap;
 use std::io::{self, BufRead, BufReader, Read, Write};
@@ -18,11 +20,9 @@ use std::{env, fs, process, thread};
 use aula_runtime::{Folders, RunError};
 use flate2::Compression;
 use flate2::write::GzEncoder;
-use rcgen::{BasicConstraints, CertificateParams, IsCa, Issuer, KeyPair};
 use runs::{run_until, text_in};
-use rustls::crypto::aws_lc_rs;
-use rustls::pki_types::PrivatePkcs8KeyDer;
-use rustls::{ServerConfig, ServerConnection, StreamOwned};
+use rustls::{ServerConnection, StreamOwned};
+use tls::tls;
 
 /// A request: its first line, its headers in lower case, and its body.
 struct Got {
@@ -194,21 +194,7 @@ fn the_end_of_the_run_ends_the_requests() {
 /// Starts a TLS server that answers `ok`: its port, and the PEM file of the authority that signed its
 /// certificate.
 fn serve_tls() -> (u16, String) {
-    let key = KeyPair::generate().expect("a key");
-    let mut authority = CertificateParams::default();
-    authority.is_ca = IsCa::Ca(BasicConstraints::Unconstrained);
-    let certificate = authority.self_signed(&key).expect("a certificate");
-    let authority = Issuer::new(authority, key);
-    let key = KeyPair::generate().expect("a key");
-    let own = CertificateParams::new(["127.0.0.1".to_owned()]).expect("a name");
-    let own = own.signed_by(&key, &authority).expect("a certificate");
-    let key = PrivatePkcs8KeyDer::from(key.serialize_der());
-    let config = ServerConfig::builder_with_provider(Arc::new(aws_lc_rs::default_provider()))
-        .with_safe_default_protocol_versions()
-        .expect("the versions")
-        .with_no_client_auth()
-        .with_single_cert(vec![own.der().clone()], key.into());
-    let config = Arc::new(config.expect("a certificate"));
+    let (config, authority) = tls("127.0.0.1");
     let listener = TcpListener::bind("127.0.0.1:0").expect("a free port");
     let port = listener.local_addr().expect("an address").port();
     thread::spawn(move || {
@@ -221,7 +207,7 @@ fn serve_tls() -> (u16, String) {
             }
         }
     });
-    (port, certificate.pem())
+    (port, authority)
 }
 
 /// Gets `url` with the variables `variables` and the files of `folder`: the text of the answer, or of the

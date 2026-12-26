@@ -5,7 +5,6 @@ export { partFindings, repositoryFacts } from "./parts.ts";
 export { slideTextFrame, slideTextScene } from "./slide-text.ts";
 export { drawingScene, STDIN } from "./drawing.ts";
 export { thumbnailModule, thumbnailScene } from "./thumbnail.ts";
-export { Parsers } from "./parsers.ts";
 export {
   declaredEntry,
   drawingEntry,

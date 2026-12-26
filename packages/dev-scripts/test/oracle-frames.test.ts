@@ -34,7 +34,7 @@ import {
 } from "aula-engine";
 import { expect, test } from "vitest";
 
-import type { FsCapability } from "aula-voice/program";
+import type { FsCapability } from "aula-project/program";
 import { texts } from "../../aula-video/src/chapters.ts";
 import { loadFixtures } from "../../aula-project/test/bundled-repository.ts";
 import { pageEngine } from "aula-engine/test";

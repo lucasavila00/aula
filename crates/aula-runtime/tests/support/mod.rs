@@ -23,6 +23,7 @@ pub fn program(modules: &BTreeMap<String, Module>) -> Program<'_> {
     Program {
         modules,
         entry: "main.js",
+        version: "1.0.0",
         memory: MEMORY,
         step: Duration::from_secs(10),
         kept: Arc::new(Kept::new(4)),

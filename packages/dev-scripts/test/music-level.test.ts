@@ -33,8 +33,7 @@ import { expect, test } from "vitest";
 
 import { cueSpeech, narratedChapter, type Speech } from "aula-voice";
 import { loadMusicBed, pickBed, musicStems } from "aula-music";
-import { type FsCapability } from "aula-voice/program";
-import { sharedStorage, voiceBag } from "../assets.ts";
+import type { FsCapability } from "aula-project/program";
 import { texts } from "../../aula-video/src/chapters.ts";
 import { loadFixture } from "../../aula-project/test/bundled-repository.ts";
 import { loudness } from "./loudness.ts";
@@ -89,11 +88,11 @@ test(
     const loaded = await loadFixture(capabilities, path.join(ROOT, "fixtures/pages"), "a-long-music-video");
     // The heading card of the chapter and its paragraphs.
     const text = videoText(loaded.project, texts(loaded.project, loaded.host), loaded.host);
-    const cues = (await narrationScript(LANGUAGE, text))[1] ?? [];
+    const cues = narrationScript(LANGUAGE, text)[1] ?? [];
     expect(cues.length).toBeGreaterThan(2);
     const beds = [];
     for (const track of TRACKS) {
-      const stems = await musicStems(voiceBag(sharedStorage), pickBed(tested, track, SEED).files);
+      const stems = await musicStems(tested, pickBed(tested, track, SEED).files);
       beds.push({ track, bed: loadMusicBed(tested, track, stems, MIX) });
     }
     const speak = await programSpeech(tested, LANGUAGE, cues);

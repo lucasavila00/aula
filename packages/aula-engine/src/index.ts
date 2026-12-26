@@ -130,20 +130,11 @@ export type { RunStorage, RunStorageCapability } from "./run-storage.ts";
 export { getCatalogMemoized } from "./run-engine.ts";
 export { getEngine, getEngineMemoized, engineClient, getEngineModulesMemoized } from "./load.ts";
 export type { CoreModule, EngineClient } from "./load.ts";
-export type {
-  Assets,
-  AssetsCapability,
-  EngineFiles,
-  EngineFilesCapability,
-  FileUrl,
-  Highlight,
-  HighlightCapability,
-  SourceCode,
-} from "./files.ts";
+export type { Assets, AssetsCapability, FileUrl, Highlight, HighlightCapability, SourceCode } from "./files.ts";
 export type { BedPick } from "./generated/interfaces/aula-engine-music.js";
 export type { CueSpeech, Sentence, SentenceSpeech } from "./generated/interfaces/aula-engine-tts.js";
 export type { CueTime, MeasuredCue, Script, VideoText } from "./generated/narration.ts";
-export type { DownloadFailure, ViewName } from "./generated/interfaces/aula-engine-site.js";
+export type { ViewName } from "./generated/interfaces/aula-engine-site.js";
 export type {
   BedDucks,
   BedMix,

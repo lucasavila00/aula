@@ -23,7 +23,7 @@ import { bundleFrames, getSourceMapsMemoized } from "aula-video";
 import { SOURCE_PREFIX } from "../src/bundle.ts";
 import { writtenBundle } from "../src/program.ts";
 import { declaredEntry, loadBuiltVideos, bundledRepositoryHost } from "../src/loaded-repository.ts";
-import type { FsCapability } from "aula-voice/program";
+import type { FsCapability } from "../src/fs.ts";
 import { nodeBundle } from "./node-bundle.ts";
 
 const ROOT = path.resolve(fileURLToPath(new URL("../../..", import.meta.url)));

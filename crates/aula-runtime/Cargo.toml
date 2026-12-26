@@ -8,6 +8,7 @@ publish.workspace = true
 license.workspace = true
 
 [dependencies]
+aula-cdn.workspace = true
 aula-contract.workspace = true
 aula-diagnostic.workspace = true
 aula-highlight.workspace = true
@@ -36,7 +37,7 @@ rustls = { version = "0.23", default-features = false, features = ["aws_lc_rs", 
 serde = { version = "1", features = ["derive"] }
 serde_json.workspace = true
 sha2.workspace = true
-tokio = { version = "1", features = ["rt-multi-thread"] }
+tokio = { version = "1", features = ["rt-multi-thread", "sync"] }
 url = "2"
 # The version names the prebuilt library of V8 that the build downloads. CI pins its SHA-256
 # (.github/actions/v8): change the two together.

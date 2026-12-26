@@ -8,6 +8,7 @@ use std::sync::Arc;
 
 use aula_runtime::{Files, Kind, Module};
 use rustix::io::Errno;
+use serde_json::Value;
 
 // `static FILES`: the path of each file in the package, and its bytes (build.rs).
 include!(concat!(env!("OUT_DIR"), "/files.rs"));
@@ -25,6 +26,12 @@ pub fn modules() -> Result<BTreeMap<String, Module>, Box<dyn Error>> {
     let text = str::from_utf8(read(ENTRY).ok_or(Errno::NOENT)?)?.into();
     let code = read(&format!("{ENTRY}.code")).map(Into::into);
     Ok([(ENTRY.to_owned(), Module { text, code })].into())
+}
+
+/// The version of aula, from the `package.json` of the release.
+pub fn version() -> Result<String, Box<dyn Error>> {
+    let json: Value = serde_json::from_slice(file(Path::new("package.json")).ok_or(Errno::NOENT)?)?;
+    Ok(json["version"].as_str().ok_or("the package.json of the release has no version")?.to_owned())
 }
 
 /// The files of the release below `PACKAGE`, and the other files for each other path. A write below `PACKAGE`

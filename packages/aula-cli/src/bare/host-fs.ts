@@ -4,7 +4,7 @@
 import { fileURLToPath } from "node:url";
 
 import type { Capabilities } from "@beff/diy";
-import type { FsCapability } from "aula-voice/program";
+import type { FsCapability } from "aula-project/program";
 
 import type { HostFs } from "./host.ts";
 

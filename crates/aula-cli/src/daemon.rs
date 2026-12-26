@@ -138,6 +138,7 @@ fn commands(program: PathBuf) -> Result<Commands, Box<dyn Error>> {
     Ok(Commands {
         modules: release::modules()?,
         entry: ENTRY,
+        version: release::version()?,
         files: Box::new(|files| Arc::new(Release(files))),
         program,
         step: STEP,

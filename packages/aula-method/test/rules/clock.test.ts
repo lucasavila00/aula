@@ -66,7 +66,7 @@ async function run(
   const read = readChapter(project, 1, {});
   if (read.value == null) throw new Error("the chapter did not read");
   const narration = narrate(
-    (await narrationScript(project.language, videoText(project, [read.value], stackHost(tested))))[1] ?? [],
+    narrationScript(project.language, videoText(project, [read.value], stackHost(tested)))[1] ?? [],
   );
   return renderChapter(project, 1, { narration, lint }).diagnostics;
 }

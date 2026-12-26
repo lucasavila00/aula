@@ -20,17 +20,17 @@ import {
 } from "aula-engine";
 import type { ClockCapability, HttpCapability, LogCapability } from "aula-engine/capability";
 import type { BundleCapability } from "aula-project";
-import { type FetchLatest, latestFile, oneVersion, refreshLatest, type SiteCapability } from "aula-project/program";
+import type { FsCapability, SiteCapability } from "aula-project/program";
 import { targetChapters } from "aula-video";
 import type { NarratorCapability } from "aula-voice";
-import type { FsCapability } from "aula-voice/program";
 
 import { argumentAt, type Args, type CommandLine } from "./args.ts";
 import type {
+  CheckVersionCapability,
   DrawCapability,
   EnvCapability,
   FfmpegCapability,
-  HostedFilesCapability,
+  HostedCapability,
   IsolatesCapability,
   NativeVoiceCapability,
   RepositoryModulesCapability,
@@ -41,9 +41,7 @@ import type {
 import { chapterIsolates } from "./chapter-isolates.ts";
 import { startCloud } from "./cloud.ts";
 import { checkRepository, draw } from "./commands.ts";
-import { cliVersion } from "./package.ts";
 import { runJson } from "./problems.ts";
-import type { RunLog } from "./run-log.ts";
 import { buildOptions, checkOptions, repositoryOf, run } from "./run.ts";
 import { host } from "./video.ts";
 import { selectVideo, withRepository } from "./repository-load.ts";
@@ -56,7 +54,7 @@ type CommandCapability =
   | EnvCapability
   | FfmpegCapability
   | FsCapability
-  | HostedFilesCapability
+  | HostedCapability
   | IsolatesCapability
   | LogCapability
   | NarratorCapability
@@ -91,7 +89,7 @@ export async function withErrors(
 
 /** Prints what the command line `line` asks for, or runs its command with `start`: the exit code. */
 export async function runLine(
-  capabilities: Capabilities<AssetsCapability | FsCapability | LogCapability | RunStorageCapability>,
+  capabilities: Capabilities<AssetsCapability | EnvCapability | FsCapability | LogCapability | RunStorageCapability>,
   cwd: string,
   line: CommandLine,
   start: (command: CommandName, args: Args) => Promise<number>,
@@ -103,7 +101,7 @@ export async function runLine(
     return line.error ? 1 : 0;
   }
   if (line.kind === "version") {
-    capabilities.log.out(await cliVersion(capabilities));
+    capabilities.log.out(capabilities.env.version);
     return 0;
   }
   const { command, args } = line;
@@ -140,20 +138,20 @@ export function printInstall(capabilities: Capabilities<LogCapability>, { lines,
 }
 
 /** The steps before the command `command`, after `startCloud`. The three aula packages have one
- * version (`version` is the one of this package), or the command does not run (ADR 15). A command that
+ * version, or the command does not run (ADR 15). A command that
  * narrates starts the voice of the language of its repository at once: its load overlaps the load of
  * the videos. An error of the repository is the load's to give. */
 async function prepare(
   capabilities: Capabilities<
-    AssetsCapability | FsCapability | NarratorCapability | RunStorageCapability | SiteCapability
+    AssetsCapability | CheckVersionCapability | NarratorCapability | RunStorageCapability | SiteCapability
   >,
   cwd: string,
   command: CommandName,
   args: Args,
-  version: string,
 ): Promise<void> {
   const repository = repositoryOf(cwd, args);
-  await oneVersion(capabilities, repository, version);
+  const mismatch = capabilities.checkVersion(command, repository);
+  if (mismatch != null) throw new Problems([mismatch]);
   const { engine } = await getEngineMemoized(capabilities);
   if (engine.narrates(command)) void startVoice(capabilities, cwd, repository);
 }
@@ -161,21 +159,12 @@ async function prepare(
 /** A command that `runCommand` runs: `install` is the entry's, and `narrate` needs no repository. */
 type RepositoryRun = Exclude<CommandName, "install" | "narrate">;
 
-/** What an entry gives to a command, next to its bag. */
-export interface CommandEntry {
-  readonly output: RunLog;
-  /** The request of the latest version (`refreshLatest`). */
-  readonly fetchLatest: FetchLatest;
-  /** Runs the command `command` after the checks: the exit code. */
-  readonly run: (command: RepositoryRun) => Promise<number>;
-}
-
-/** Runs the command `command` with its arguments `args`: `narrate`, or a command of a repository with
- * the checks before it and the out-of-date notice. The exit code. */
+/** Runs the command `command` with its arguments `args`: `narrate` here, or a command of a repository with
+ * the checks before it. The exit code. */
 export async function startCommand(
   capabilities: Capabilities<
     | AssetsCapability
-    | ClockCapability
+    | CheckVersionCapability
     | FsCapability
     | HttpCapability
     | LogCapability
@@ -188,33 +177,18 @@ export async function startCommand(
   cwd: string,
   command: Exclude<CommandName, "install">,
   args: Args,
-  { output, fetchLatest, run: runHere }: CommandEntry,
+  runHere: (command: RepositoryRun) => Promise<number>,
 ): Promise<number> {
   if (command === "narrate") {
     const { narrate } = await import("./cloud-narration.ts");
     await narrate(capabilities, argumentAt(args, 0), argumentAt(args, 1), args.values.get("--narrator-url"));
     return 0;
   }
-  const { engine } = await getEngineMemoized(capabilities);
-  const version = await cliVersion(capabilities);
   // The hosted files of the command come from the aula-cloud install of its repository, when its
   // aula.json names one.
-  const repository = repositoryOf(cwd, args);
-  startCloud(capabilities, cwd, repository);
-  // With no install, there is no cache file, and the command asks nothing.
-  const latest = await latestFile(capabilities, repository);
-  // The out-of-date notice is held before the command starts: it prints last, also after an error.
-  const outdated = latest == null ? undefined : engine.updateNotice(command, latest, version);
-  if (outdated != null) output.notice(outdated);
-  await prepare(capabilities, cwd, command, args, version);
-  if (latest == null) return runHere(command);
-  // The request of the latest version runs next to the command, and ends when the command ends.
-  const { promise: ended, resolve: end } = Promise.withResolvers<void>();
-  const [code] = await Promise.all([
-    runHere(command).finally(end),
-    refreshLatest(capabilities, fetchLatest, capabilities.clock.wall(), latest, ended),
-  ]);
-  return code;
+  startCloud(capabilities, cwd, repositoryOf(cwd, args));
+  await prepare(capabilities, cwd, command, args);
+  return await runHere(command);
 }
 
 /** Runs the command `command` with its arguments `args`: the exit code. `install` is the entry's. */

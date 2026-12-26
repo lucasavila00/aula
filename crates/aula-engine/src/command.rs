@@ -1,10 +1,6 @@
-//! The command-line rules of the CLI: whether a command narrates, the one version of the aula packages
-//! and the package paths. TypeScript
+//! The command-line rules of the CLI: whether a command narrates, and the package paths. TypeScript
 //! only does the I/O and passes the values here.
 
-use aula_diagnostic as d;
-
-use crate::bindings::aula::engine::types::Diagnostic;
 use crate::bindings::exports::aula::engine::engine::{
     CommandName, HostName, HostPackage, PackageParts,
 };
@@ -14,28 +10,6 @@ use crate::bindings::exports::aula::engine::engine::{
 pub(crate) const fn narrates(command: CommandName) -> bool {
     use CommandName::{Build, Check, Export, Preview, Timeline};
     matches!(command, Check | Build | Preview | Export | Timeline)
-}
-
-/// The `version-mismatch` diagnostic when the installed `@beff/aula` (`aula`) or
-/// `@beff/aula-method` (`method`) has another version than the running CLI `cli`; none when
-/// each installed package has the CLI's version (`one-version`).
-pub(crate) fn one_version(
-    cli: &str,
-    aula: Option<&str>,
-    method: Option<&str>,
-) -> Option<Diagnostic> {
-    let matches = |version: Option<&str>| version.is_none_or(|version| version == cli);
-    if matches(aula) && matches(method) {
-        return None;
-    }
-    let error = d::Diagnostic::error(format!(
-        "the aula packages have different versions: @beff/aula {}, @beff/aula-cli {cli}, @beff/aula-method {}",
-        aula.unwrap_or("not installed"),
-        method.unwrap_or("not installed"),
-    ))
-    .code("version-mismatch")
-    .hint(format!("run {}", aula_contract::INSTALL_COMMAND));
-    Some(crate::convert::diagnostic(&error))
 }
 
 /// The separators of a path of Node: `/` and `\`.
@@ -132,19 +106,6 @@ mod tests {
         for command in [Install, Mix, Draw] {
             assert!(!narrates(command), "{command:?}");
         }
-    }
-
-    #[test]
-    fn one_version_compares_the_installed_packages_with_the_cli() {
-        assert!(one_version("0.33.0", None, None).is_none());
-        assert!(one_version("0.33.0", Some("0.33.0"), Some("0.33.0")).is_none());
-        let error = one_version("0.33.0", Some("0.32.0"), None).unwrap();
-        assert_eq!(error.code.as_deref(), Some("version-mismatch"));
-        assert_eq!(
-            error.message,
-            "the aula packages have different versions: @beff/aula 0.32.0, @beff/aula-cli 0.33.0, @beff/aula-method not installed"
-        );
-        assert_eq!(error.hint.as_deref(), Some("run npx -y @beff/aula-cli@latest install"));
     }
 
     #[test]

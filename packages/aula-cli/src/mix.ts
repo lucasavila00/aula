@@ -42,7 +42,7 @@ import {
 } from "aula-engine/contract";
 import { chapterMixer, type LoadedBed, loadMusicBed, musicStems, pickBed } from "aula-music";
 import { type BundleCapability, type LocalVideo, paragraphsOf, slideTextFrame } from "aula-project";
-import type { SiteCapability } from "aula-project/program";
+import type { SiteCapability, FsCapability } from "aula-project/program";
 import {
   cueSentences,
   narratedChapter,
@@ -51,7 +51,6 @@ import {
   projectScript,
   timeChapter,
 } from "aula-voice";
-import type { FsCapability } from "aula-voice/program";
 
 import type { RepositoryModulesCapability, TypeCheckCapability } from "./capabilities.ts";
 import { resolveRepositoryProjects } from "./repository-load.ts";

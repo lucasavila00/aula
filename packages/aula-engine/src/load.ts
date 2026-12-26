@@ -16,7 +16,7 @@ import { type EngineHost, engineHost } from "./host.ts";
 import { CORE } from "./core-files.ts";
 import { diagnosticErrors, EngineStop } from "./engine-errors.ts";
 import { AulaError, fault, parseJson } from "./errors.ts";
-import { type AssetsCapability, browserFiles, type EngineFiles } from "./files.ts";
+import type { AssetsCapability } from "./files.ts";
 import type { NarrationCatalog } from "./generated/site.ts";
 import type { Diagnostic } from "./generated/interfaces/aula-engine-types.js";
 import { once, type RunStorageCapability } from "./run-storage.ts";
@@ -87,27 +87,17 @@ export interface EngineClient {
   memoryBytes(): number;
 }
 
-/** The capabilities that load the engine: its own files, and, in the bag of the program, `engineFiles`
- * for its `files` import. In a browser this import only returns errors. */
+/** The capabilities that load the engine: its own files. */
 type EngineCapabilities = Capabilities<AssetsCapability | RunStorageCapability>;
-
-/** Whether the bag has the files of the engine: only that of the program has. */
-// diy-ignore-next-line -- checks the optional engineFiles capability outside the declared union
-function hasEngineFiles(capabilities: EngineCapabilities): capabilities is EngineCapabilities & {
-  readonly engineFiles: EngineFiles;
-} {
-  return "engineFiles" in capabilities;
-}
 
 /** The compiled core modules of the engine, by the `href` of each file (`getEngineModulesMemoized`). A
  * `WebAssembly.Module` can be posted to a thread: a worker gets them from its parent, and does not
  * compile them again. */
 export type EngineModules = Readonly<Record<string, unknown>>;
 
-/** A new instance of the engine from its compiled core modules (`getEngineModulesMemoized`) and its
- * `files` import. It keeps no state outside the client.
- */
-export async function engineClient(modules: EngineModules, files: EngineFiles): Promise<EngineClient> {
+/** A new instance of the engine from its compiled core modules (`getEngineModulesMemoized`). It keeps no
+ * state outside the client. */
+export async function engineClient(modules: EngineModules): Promise<EngineClient> {
   const coreModule = (name: string): CoreModule => {
     const module = modules[CORE[name]?.href ?? name];
     if (!(module instanceof WebAssembly.Module)) fault(`the engine has no compiled core module ${name}`);
@@ -123,7 +113,6 @@ export async function engineClient(modules: EngineModules, files: EngineFiles): 
       instantiate(
         async (path) => coreModule(path),
         {
-          "aula:engine/files": files,
           "aula:engine/host": host.imports,
           "aula:engine/types": {},
         },
@@ -181,8 +170,7 @@ export function getEngineModulesMemoized(capabilities: EngineCapabilities): Prom
 export function getEngineMemoized(capabilities: EngineCapabilities): Promise<EngineClient> {
   return once(capabilities, "engine", async () => {
     const modules = await getEngineModulesMemoized(capabilities);
-    const files = hasEngineFiles(capabilities) ? capabilities.engineFiles : browserFiles;
-    const client = await engineClient(modules, files);
+    const client = await engineClient(modules);
     capabilities.runStorage.set("engine:loaded", client);
     return client;
   });
