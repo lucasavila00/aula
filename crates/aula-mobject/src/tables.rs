@@ -1,55 +1,10 @@
 //! Manim CE's tables and matrices: the grid of a table (`arrange_in_grid` with a buff for each
-//! direction), `Table`, `Matrix` and the shape options that a table's lines and cells take.
+//! direction), `Table` and `Matrix`.
 
-use crate::color::Color;
 use crate::geometry::{P, Vec2Ext};
 use crate::mobject::Mob;
-use crate::shapes::line;
+use crate::shapes::{StyleArgs, line};
 use crate::{LEFT, ORIGIN, RIGHT};
-
-/// The stroke and fill options of a shape (Manim's `StyleOptions`).
-pub struct StyleOptions {
-    /// The fill and stroke colour.
-    pub color: Option<Color>,
-    /// The fill colour.
-    pub fill_color: Option<Color>,
-    /// The fill opacity.
-    pub fill_opacity: Option<f64>,
-    /// The stroke colour.
-    pub stroke_color: Option<Color>,
-    /// The stroke width.
-    pub stroke_width: Option<f64>,
-    /// The stroke opacity.
-    pub stroke_opacity: Option<f64>,
-}
-
-impl StyleOptions {
-    /// Applies the options in Manim's order: the colour, the fill, then the stroke.
-    fn apply(&self, mob: &Mob) {
-        if let Some(c) = self.color {
-            mob.set_color(c);
-        }
-        mob.restyle(true, |s| {
-            if let Some(c) = self.fill_color {
-                s.fill = c;
-            }
-            if let Some(o) = self.fill_opacity {
-                s.fill_opacity = o;
-            }
-        });
-        mob.restyle(true, |s| {
-            if let Some(c) = self.stroke_color {
-                s.stroke = c;
-            }
-            if let Some(w) = self.stroke_width {
-                s.stroke_width = w;
-            }
-            if let Some(o) = self.stroke_opacity {
-                s.stroke_opacity = o;
-            }
-        });
-    }
-}
 
 /// The options of the grid of a table (Manim's `arrange_in_grid` keyword arguments).
 pub struct GridOptions {
@@ -168,7 +123,7 @@ pub fn table(
     grid_options: &GridOptions,
     include_outer_lines: bool,
     include_inner_lines: bool,
-    line_style: &StyleOptions,
+    line_style: &StyleArgs,
 ) -> Result<TableResult, String> {
     if let Some(&first) = original_row_lengths.first()
         && original_row_lengths.iter().any(|&n| n != first)
@@ -191,11 +146,7 @@ pub fn table(
         .collect();
     let left = elements.left() - h_buff / 2.0;
     let right = elements.right() + h_buff / 2.0;
-    let make_line = |start: P, end: P| {
-        let l = line(start, end);
-        line_style.apply(&l);
-        l
-    };
+    let make_line = |start: P, end: P| line_style.apply(&line(start, end));
     let mut horizontal: Vec<Mob> = Vec::new();
     if include_outer_lines
         && let (Some(first), Some(last)) = (row_groups.first(), row_groups.last())

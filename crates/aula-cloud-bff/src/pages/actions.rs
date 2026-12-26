@@ -4,12 +4,12 @@
 //! Publish and Close can be refused because the page is old: the page of the draft then says why.
 
 use aula_cloud_contract::{
-    ArchiveProject, BranchPath, BuildPath, COMMIT_VIDEO, CloseComment, CloseDraft, CodeProps,
-    CreateProject, MoveBuildToTop, ProjectErrors, ProjectPath, PublishDraft, RenameDraft,
-    RenameProject, RestartBuild, RetryBuild, SetCodeMode, SetLevel, SetShowArchived, SetVisibility,
-    ShowActivity, ShowBuilds, ShowClosedComments, ShowCodeCommit, ShowCodeCommits, ShowCommits,
-    ShowPeople, ShowProjects, ShowWarnings, StartThread, StopBuild, TextErrors, ThreadChange,
-    VideoQuery, WATCH, WriteComment, WriteMessage, is_page,
+    ArchiveProject, BranchPath, BuildAction, BuildPath, COMMIT_VIDEO, CloseComment, CloseDraft,
+    CodeProps, CreateProject, ProjectErrors, ProjectPath, PublishDraft, RenameDraft, RenameProject,
+    RestartBuild, RetryBuild, SetCodeMode, SetLevel, SetShowArchived, SetVisibility, ShowActivity,
+    ShowBuilds, ShowClosedComments, ShowCodeCommit, ShowCodeCommits, ShowCommits, ShowPeople,
+    ShowProjects, ShowWarnings, StartThread, TextErrors, ThreadChange, VideoQuery, WATCH,
+    WriteComment, WriteMessage, is_page,
 };
 use aula_cloud_s2s_contract::{CommitId, NoBuild};
 use aula_cloud_store::activity::Actor;
@@ -488,8 +488,8 @@ async fn started(
 }
 
 /// Stops a build, also of an archived project: it has a place in the queue.
-pub async fn stop(app: WebApp, view: View, _: Request, body: StopBuild) -> Result<Reply, Reply> {
-    let StopBuild { address, commit, n, back } = body;
+pub async fn stop(app: WebApp, view: View, _: Request, body: BuildAction) -> Result<Reply, Reply> {
+    let BuildAction { address, commit, n, back } = body;
     let back = page_of(&app, &back)?;
     let (_, build) = at(&view, &BuildPath { address, commit, n }).await?;
     builds::stop(&app.server, &build, Actor::web(&view.person.id)).await?;
@@ -501,9 +501,9 @@ pub async fn move_to_top(
     app: WebApp,
     view: View,
     _: Request,
-    body: MoveBuildToTop,
+    body: BuildAction,
 ) -> Result<Reply, Reply> {
-    let MoveBuildToTop { address, commit, n, back } = body;
+    let BuildAction { address, commit, n, back } = body;
     let back = page_of(&app, &back)?;
     let (_, build) = at(&view, &BuildPath { address, commit, n }).await?;
     builds::move_to_top(&app.server, &build, Actor::web(&view.person.id)).await?;

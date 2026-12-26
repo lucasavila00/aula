@@ -52,8 +52,8 @@ use bindings::exports::aula::engine::engine::{
     CodeSettings, ExpandDirection, FieldRange, FlashSettings, Glyph, GraphLayout, Guest,
     GuestAnimation, HostName, InputSampleType, LayoutOptions, MarkedText, Mismatches, PackageParts,
     PolarLabel, PolarPlaneSettings, Rate, RateName, RiemannRectangle, RiemannSamples,
-    SecantSettings, ShapeStyleOptions, StreamLine as StreamLineRecord, TableGridOptions,
-    TextSettings, TracedPathState,
+    SecantSettings, StreamLine as StreamLineRecord, StyleOptions, TableGridOptions, TextSettings,
+    TracedPathState,
 };
 
 /// The component.
@@ -495,23 +495,6 @@ fn grouped(
         at += n;
     }
     Ok(rows)
-}
-
-fn wit_style_options(
-    l: &str,
-    s: ShapeStyleOptions,
-) -> Result<aula_mobject::tables::StyleOptions, Diagnostic> {
-    let opt_color = |c: Option<String>, name: &str| -> Result<Option<Color>, Diagnostic> {
-        c.as_deref().map(|c| color(l, name, c)).transpose()
-    };
-    Ok(aula_mobject::tables::StyleOptions {
-        color: opt_color(s.color, "color")?,
-        fill_color: opt_color(s.fill_color, "fillColor")?,
-        fill_opacity: s.fill_opacity.map(|x| num(l, "fillOpacity", x)).transpose()?,
-        stroke_color: opt_color(s.stroke_color, "strokeColor")?,
-        stroke_width: s.stroke_width.map(|x| num(l, "strokeWidth", x)).transpose()?,
-        stroke_opacity: s.stroke_opacity.map(|x| num(l, "strokeOpacity", x)).transpose()?,
-    })
 }
 
 fn wit_line_style(
@@ -1964,7 +1947,7 @@ impl Guest for Component {
         grid: TableGridOptions,
         include_outer_lines: Option<bool>,
         include_inner_lines: Option<bool>,
-        line_style: ShapeStyleOptions,
+        line_style: StyleOptions,
     ) -> Result<
         (
             mobject::Handle,
@@ -1983,7 +1966,7 @@ impl Guest for Component {
         let rows = grouped(mob_table, &row_lengths)?;
         let without: Vec<Mob> = without_labels.iter().map(mobject::of).collect();
         let grid = wit_grid_options(grid, h_buff, v_buff);
-        let line_style = wit_style_options(l, line_style)?;
+        let line_style = mobject::style(line_style)?;
         let result = aula_mobject::tables::table(
             &rows,
             &original_row_lengths,
