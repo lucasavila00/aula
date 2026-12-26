@@ -265,10 +265,12 @@ export async function withRepository<T>(
     const listed = ids.map(
       (id) => loaded.right.videos.find((video) => video.id === id) ?? fault(`no listed video ${id}`),
     );
-    const files = { used: new Set<string>(), unused: new Set<string>() };
-    for (const video of loaded.right.videos)
-      files[ids.includes(video.id) ? "used" : "unused"].add(definedAt(video, host).file);
-    if (checked.checksTypes) capabilities.typeCheck.use({ used: [...files.used], unused: [...files.unused] });
+    if (checked.checksTypes) {
+      const files = { used: new Set<string>(), unused: new Set<string>() };
+      for (const video of loaded.right.videos)
+        files[ids.includes(video.id) ? "used" : "unused"].add(definedAt(video, host).file);
+      capabilities.typeCheck.use({ used: [...files.used], unused: [...files.unused] });
+    }
     if (options.prebuilt === true) {
       const problems = listed.flatMap((video) => {
         const { narrator, prebuiltVoices } = video.theme.narration;

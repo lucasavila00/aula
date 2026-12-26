@@ -200,10 +200,15 @@ test(
       "node_modules/a-kit/size.ts": 'export const size: number = "a package";\n',
       "local-kit/side.ts": 'export const side: number = "a kit";\n',
     });
-    // The modules that load with the entry come first.
     expect(said(await typed.run(["check"]))).toMatchInlineSnapshot(`
       "local-kit/side.ts
         1:14 error[TS2322]: Type 'string' is not assignable to type 'number'.
+      name.ts
+        12:25 error[TS2551]: Property 'Sqare' does not exist on type 'typeof import("@beff/aula")'. Did you mean 'Square'?
+      no-metaphor.ts
+        2:28 error[TS2741]: Property 'metaphor' is missing in type '{ id: string; heading: SayTimelineItem; camera: "off"; timeline: () => TimelineItem[]; }' but required in type 'AulaChapterFields'.
+      option.ts
+        12:34 error[TS2561]: Object literal may only specify known properties, but 'sideLenght' does not exist in type 'Omit<RectangleOptions, "height" | "width"> & { sideLength?: number | null | undefined; }'. Did you mean to write 'sideLength'?
       exit 1
       "
     `);
@@ -285,7 +290,7 @@ test(
       "
     `);
 
-    // The error of a list that the author makes first names no chapter: it always counts.
+    // A list that the author makes first: its error is at the field `chapters`, and only when the wrong chapter loads.
     await typed.write({
       "index.ts": videoModule("one", {
         head: 'const list = [() => import("./chapter.ts"), () => import("./half.ts")];',
@@ -293,7 +298,8 @@ test(
         chapters: "...list",
       }),
     });
-    expect(said(await typed.run(["check", "1"]))).toMatchInlineSnapshot(`
+    expect((await typed.run(["check", "1"])).code).toBe(0);
+    expect(said(await typed.run(["check"]))).toMatchInlineSnapshot(`
       "index.ts
         9:3 error[TS2322]: Type '((() => Promise<typeof import("chapter")>) | (() => Promise<typeof import("half")>))[]' is not assignable to type 'readonly Lazy<AulaChapter>[]'.
               Type '(() => Promise<typeof import("chapter")>) | (() => Promise<typeof import("half")>)' is not assignable to type 'Lazy<AulaChapter>'.

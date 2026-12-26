@@ -67,19 +67,21 @@
 //!
 //! ### `types`
 //!
-//! The types of a file are correct before its code runs ([ADR 51](../../docs/adr/51-aula-checks-the-types.md)).
+//! The types of a lazy part are correct before its code runs ([ADR 51](../../docs/adr/51-aula-checks-the-types.md)).
 //!
 //! | The code calls | What the check does |
 //! | --- | --- |
-//! | `types.start(repository)`, after `modules.open` | `tsc`, the native TypeScript of `Host::tsc`, reads the project. When no `tsc` is open for the project, it starts one. It gives a promise of the type errors. |
-//! | `importModule`, or an `import()`, of a module of the repository | It looks for the errors of the module, and of the files that it imports with a statement. With none, their code runs. Modules that load together are one question. |
+//! | `types.start(repository)`, after `modules.open` | When no `tsc`, the native TypeScript of `Host::tsc`, is open for the project, it starts one. `tsc` reads the types of the language and of aula. It gives a promise of the type errors. |
+//! | `types.use({ used, unused })`, after the code of the entry ran | The next questions leave out the modules `unused`: those of the videos that the command does not use. |
+//! | `importModule`, or an `import()`, of a lazy part | It looks for the errors of the entry, of the part, and of the files that they import with a statement. With none, the code of the part runs. Parts that load together are one question. |
+//! | `types.checked()` | It gives a promise that has its value when the types of all that loaded are correct. When no part loaded, it asks for the entry. |
 //!
 //! With errors, the promise of `types.start` has them, and what waits for the check does not go on: the code of the
 //! caller gives the promise a race with its work. A check that fails rejects the promise. A limit of the run ends the
 //! run also while it waits.
 //!
 //! `tsc --api` gets JSON-RPC messages on its stdin. It opens no file of the project: it asks for each one, and gets it
-//! from the files of `fs`, by the rule of an import. It stays open in `kept`, and the runs of the project take turns: one question at a time. It also ends when its stdin closes, thus at
+//! from the files of `fs`, by the rule of an import. A lazy part that did not load is a small declaration. `tsc` stays open in `kept`, and the runs of the project take turns: one question at a time. It also ends when its stdin closes, thus at
 //! each end of this process.
 //!
 //! The other isolates of a run do not check: the run gives them the work on a lazy part after it loaded the part itself.

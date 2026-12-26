@@ -97,7 +97,8 @@ pub fn answered<'s>(scope: &mut v8::PinScope<'s, '_>) -> Option<v8::Local<'s, v8
 }
 
 /// `types.start(input)`: starts the check of the types of the open repository. From then on, the code of each
-/// lazy part runs when its types and those of the entry are correct. It gives a promise of the type errors, which has no value while the types are correct.
+/// lazy part runs when its types and those of the entry are correct. It gives a promise of the type errors, which has no
+/// value while the types are correct.
 pub fn start(scope: Scope<'_, '_, '_>, args: Args<'_>, mut given: Return<'_>) {
     let Some(input) = json::<TypesInput>(scope, &args, "types.start") else { return };
     let Some(errors) = v8::PromiseResolver::new(scope) else { return };
