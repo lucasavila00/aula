@@ -213,7 +213,7 @@ From aula v1, `BuildSite` and `StoredFile` get only new fields that can be absen
 
 ### `drafts`
 
-One row for each draft: what the lists need of git. A push and a close change the row right after git. The git repository is the original: when the server starts, it writes the row again from the refs of the [repository](git.md). Only `name`, `pushed_by`, `pushed_at` and `closed_by` are not in git. Only a new `head` changes `pushed_by` and `pushed_at`.
+One row for each draft. A push and a close change the row right after git. `head`, `subject` and `closed_at` are a copy of the [repository](git.md) ([ADR 31](../adr/31-cloud-git-owns-the-work.md#the-copy-of-git-in-postgres)). Only a new `head` changes `pushed_by` and `pushed_at`.
 
 | Column | Type | Null | Meaning |
 | --- | --- | --- | --- |
@@ -237,7 +237,7 @@ The primary key is (`project`, `branch`). The state of a draft is the first of t
 
 ### `versions`
 
-One row for each published version. The transaction of the publish writes it, together with the build of `main`. A row never changes. The next publish of the project, a Retry of `main` and a start of the server add each version of the [repository](git.md) that has no row, in the order of the numbers.
+One row for each published version: a copy of the [repository](git.md) ([ADR 31](../adr/31-cloud-git-owns-the-work.md#the-copy-of-git-in-postgres)). The transaction of the publish writes it, together with the build of `main`. A row never changes. The next publish of the project, a Retry of `main` and a start of the server add each version of the repository that has no row, in the order of the numbers.
 
 | Column | Type | Null | Meaning |
 | --- | --- | --- | --- |
