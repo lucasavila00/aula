@@ -154,7 +154,9 @@ async function seekFrame(page: Page, chapter: number, frame: number): Promise<nu
       const tick = document.querySelectorAll<HTMLElement>(".ticks span")[index - 1];
       if (index > 0 && !tick) throw new Error(`no tick for chapter ${String(index)}`);
       const start = tick ? (Number.parseFloat(tick.style.left) / 100) * Number(seek.max) : 0;
-      const to = start + at / 60;
+      // The player paints the exact second. The browser gives the place of the tick with 6 digits, some microseconds
+      // from the start of the chapter, which is on a frame: the nearest frame is the exact second.
+      const to = Math.round(start * 60 + at) / 60;
       seek.value = String(to);
       seek.dispatchEvent(new Event("change", { bubbles: true }));
       return to;
