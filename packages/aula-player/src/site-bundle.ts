@@ -3,11 +3,11 @@
 // (`PageData.list`, src/page-data.ts): its name has the hash of its content, so a page never reads a
 // list of another build (#1314). The list is a `SiteList` of aula-engine: what the site lists (its
 // title, its playlists and their videos), the folder and the
-// manifest of the bundle of each video, the hosted files of the site and the catalog.
+// media files of each video, the hosted files of the site and the catalog.
 //
 // The scenes, the times and the sounds of a video are files that the data of the page names (`FilesLike.saved`). The files
-// that its scenes import (a clip) are in the folder of the video: its manifest gives the file of each path of the
-// repository. The page finds a hosted file in the list (`hosted`), by its SHA-256: a site whose browser does not speak
+// that its scenes import (a clip) are in the folder of the video: the list gives the file of each path of the
+// repository (`media`). The page finds a hosted file in the list (`hosted`), by its SHA-256: a site whose browser does not speak
 // lists none.
 //
 // The list comes from a host, so it is not data this build wrote: it is validated here, at the
@@ -16,14 +16,11 @@
 
 import { printErrors } from "@beff/client";
 import { Lazy, parseJson, settled } from "aula-engine";
-import type { SiteList } from "aula-engine";
+import type { SiteList, Video } from "aula-engine";
 import { Parsers } from "aula-engine/parsers";
 import { FileError } from "aula-ui/crash";
 
 import type { FilesLike } from "./capabilities.ts";
-
-/** The bundle of a video in the list: the folder and the manifest of its files. */
-type ListedBundle = Pick<SiteList["playlists"][number]["videos"][number], "bundle" | "manifest">;
 
 const encode = (path: string): string => path.split("/").map(encodeURIComponent).join("/");
 
@@ -73,36 +70,21 @@ export function siteFiles(
     const site = decode(new URL(list, siteRoot).href, await download(list));
     const json = only == null ? site : siteOf(site, only);
     const hosted = new Map(json.hosted.map((file) => [file.sha256, new URL(file.url, siteRoot).href]));
-    const bundles = new Map<string, ListedBundle>(
+    const videos = new Map<string, Video>(
       json.playlists.flatMap((playlist) => playlist.videos.map((video) => [video.id, video] as const)),
     );
-    return { json, bundles, hosted };
+    return { json, videos, hosted };
   });
   const getFile = lazies.keyed((url: string) => download(url));
-  const bundleOf = async (video: string): Promise<ListedBundle> => {
-    const listed = (await getSite()).bundles.get(video);
-    if (listed == null) throw new Error(`the site has no video ${video}`);
-    return listed;
-  };
-  const read = async (video: string, path: string): Promise<Uint8Array> => {
-    const { bundle } = await bundleOf(video);
-    return getFile(`${bundle}${encode(path)}`);
-  };
   const readMedia = async (video: string, path: string): Promise<Uint8Array> => {
-    const { manifest } = await bundleOf(video);
-    const json = parseJson(new TextDecoder().decode(await read(video, manifest)));
-    if (json._tag === "Left") throw json.left;
-    const parsed = Parsers.BundleManifest.safeParse(json.right);
-    if (!parsed.success) throw new Error(`the manifest of the video ${video}: ${printErrors(parsed.errors)}`);
-    const file = parsed.data.media[path];
-    if (file == null) throw new Error(`the bundle of the video ${video} has no file ${path}`);
-    return read(video, file);
+    const listed = (await getSite()).videos.get(video);
+    if (listed == null) throw new Error(`the site has no video ${video}`);
+    const file = listed.media[path];
+    if (file == null) throw new Error(`the video ${video} has no file ${path}`);
+    return getFile(`${listed.bundle}${encode(file)}`);
   };
   return {
-    manifestUrl: async (video) => {
-      const { bundle, manifest } = await bundleOf(video);
-      return new URL(`${bundle}${encode(manifest)}`, siteRoot).href;
-    },
+    listUrl: new URL(list, siteRoot).href,
     media: (video, path) => settled(readMedia(video, path)),
     listing: async () => {
       const { root, title, description, playlists } = (await getSite()).json;

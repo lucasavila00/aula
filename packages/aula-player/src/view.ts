@@ -1011,12 +1011,6 @@ export class Page implements View {
     this.paintTip();
   }
 
-  /** Shows the loading state of the list of videos while it loads. */
-  listing(loading: boolean): void {
-    if (!loading) return;
-    this.publish({ listing: null });
-  }
-
   /** What the site lists (null: it failed): the pages of the list show it, and a click on a video there
    * calls `onViewerChoice` with its name (`choose`). */
   videos(listing: Listing | null | undefined): void {

@@ -21,7 +21,7 @@ const offline = 8769;
 //   no-dispose.spec.ts loads a video with no `Symbol.dispose`, as in Safari (#1047); speed.spec.ts
 //   plays a video at 2× (#1151); downloads.spec.ts serves the site from a server of its own that
 //   breaks the answer for the weight file (#1530); bundles.spec.ts serves the bundle of a video from
-//   another folder, or with a manifest that the player refuses; player-package.spec.ts plays two
+//   another folder; player-package.spec.ts plays two
 //   bundles from the built page under another path, as a host of players serves it;
 //   library.spec.ts the page of a playlist and the link "All videos" (#1642).
 // - "cloud": aula-cloud, one test at a time (it uses the ports of the servers and of Keycloak) in one worker,

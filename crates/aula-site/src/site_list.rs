@@ -3,13 +3,14 @@
 //! the player come from them (`src/bin/typescript.rs`). The engine gives the same catalog as JSON
 //! (`catalog` of the WIT interface `site`).
 
-use aula_contract::PinnedFile;
+use aula_contract::{BuildRoot, PinnedFile};
 use aula_stage::music::{Ducks, Mix};
 use serde::Serialize;
+use std::collections::BTreeMap;
 use ts_rs::TS;
 
 use crate::catalog::{self, Gender, NarrationLanguage, pinned_file};
-use crate::{HostedFile, SiteRoot, stems, text_models};
+use crate::{HostedFile, stems, text_models};
 
 /// A video in the site list.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
@@ -23,10 +24,12 @@ pub struct SiteListVideo {
     pub description: Option<String>,
     /// Its chapter count, without the title card.
     pub chapters: u32,
-    /// The URL of the folder of its bundle from the site root: `<id>/`, the id percent-encoded.
+    /// The URL of its folder from the site root: `<id>/`, the id percent-encoded.
     pub bundle: String,
-    /// The name of the manifest of its bundle, in that folder.
-    pub manifest: String,
+    /// The file of each clip that the video plays and of its picture (`embed`), from that folder, by its path from the
+    /// repository.
+    #[ts(type = "Readonly<Record<string, string>>")]
+    pub media: BTreeMap<String, String>,
 }
 
 /// A playlist in the site list.
@@ -49,7 +52,7 @@ pub struct SiteListPlaylist {
 #[serde(rename_all = "camelCase")]
 pub struct SiteList {
     /// What the repository exports.
-    pub root: SiteRoot,
+    pub root: BuildRoot,
     /// The title of the repository.
     pub title: String,
     /// The description of the repository, when it has one.

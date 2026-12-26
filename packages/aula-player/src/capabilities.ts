@@ -23,10 +23,10 @@ import type { FromProcessor, ToProcessor } from "./worklet.ts";
 /** The site for the app (`aula build`): its list, and the files of each video. */
 export interface FilesLike {
   /** The bytes of the file that a scene of the video `video` imports from `path` (a path from the
-   * repository, as the scene has it): the manifest of the bundle gives its file. */
+   * repository, as the scene has it): the site list gives its file. */
   media(video: string, path: string): Promise<Either<unknown, Uint8Array>>;
-  /** The URL of the manifest of the bundle of the video `video`. */
-  manifestUrl(video: string): Promise<string>;
+  /** The absolute URL of the site list. */
+  listUrl: string;
   /** What the site lists (its title, its playlists and their videos), from the site list, so the
    * list shows before the engine loads. */
   listing(): Promise<Listing>;

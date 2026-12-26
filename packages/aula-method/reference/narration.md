@@ -41,6 +41,9 @@ aula makes all the silence.
 | --- | --- |
 | Between sentences | `theme.narration.sentencePauseSeconds` (1.0) |
 | Between paragraphs | `theme.narration.paragraphPauseSeconds` (2.0) |
+| After the last paragraph of a chapter | The pause between paragraphs, and at least 2 seconds |
+
+In the last 0.5 seconds of a chapter, its [last picture fades out](./chapters.md#the-end-of-a-chapter).
 
 A pause is longer only when the narration waits for a move.
 

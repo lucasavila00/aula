@@ -19,7 +19,7 @@ const video = (name: string): Video => ({
   description: null,
   chapters: 2,
   bundle: `${name}/`,
-  manifest: "aula-bundle-0a1b2c3d.json",
+  media: {},
 });
 const playlist = (id: string, videos: Video[]): Playlist => ({
   id,

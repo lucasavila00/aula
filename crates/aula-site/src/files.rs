@@ -7,11 +7,13 @@
 //! (`{{aula:data}}`, the JSON of the page's data element). The page carries the text of each
 //! language, and shows the text of its `lang`: no host gives a string. Another slot is an error.
 
-use aula_contract::{MIX_FOLDER, PinnedFile, SavedSite, SiteMix};
+use aula_contract::{
+    BuildPlaylist, BuildRoot, BuildSite, MIX_FOLDER, PinnedFile, SavedSite, SiteMix,
+};
 use aula_diagnostic::Diagnostic;
 use aula_stage::markdown;
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use ts_rs::TS;
 
 use crate::catalog::pinned_file;
@@ -45,7 +47,7 @@ pub struct CopyFile {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
 #[serde(tag = "tag", content = "val", rename_all = "lowercase")]
 pub enum SiteContent {
-    /// This text: a page, the site list, the manifest of a video bundle or `llms.txt`.
+    /// This text: a page, the site list or `llms.txt`.
     Text(String),
     /// A copy of a file of the page or of the repository.
     Copy(CopyFile),
@@ -67,43 +69,6 @@ pub struct SiteFile {
     pub content: SiteContent,
 }
 
-/// What the entry module of a repository exports.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[serde(rename_all = "lowercase")]
-pub enum SiteRoot {
-    /// A library: the landing page lists its playlists.
-    Library,
-    /// One playlist: its page is the root page.
-    Playlist,
-    /// One video: its player is the root page.
-    Video,
-}
-
-/// A video of a site, with what its pages say and what it loads.
-#[derive(Clone, Debug, PartialEq, Eq)]
-struct PageVideo {
-    /// Its id.
-    pub id: String,
-    /// Its title.
-    pub title: String,
-    /// The first paragraph of its text: the description of its pages.
-    pub description: Option<String>,
-    /// The language of its narration.
-    pub language: NarrationLanguage,
-    /// The initial narrator.
-    pub narrator: String,
-    /// Its prebuilt voices.
-    pub prebuilt_voices: Vec<String>,
-    /// The track and the seed of its music, when it has music.
-    pub music: Option<(String, String)>,
-    /// The files that it plays: the clip and the picture of each `embed`, from the repository.
-    pub clips: Vec<String>,
-    /// The hosted files of its music: the stems of its bed.
-    pub stems: Vec<PinnedFile>,
-    /// How many chapters it has.
-    pub chapters: u32,
-}
-
 /// A video of a repository, as the shell reads it, for `site_files`: its id, title, playlist, first
 /// paragraph, chapters and what its theme asks the site to load.
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize, TS)]
@@ -121,12 +86,6 @@ pub struct SiteSourceVideo {
     pub chapters: u32,
     /// The notice of its theme, when it has one.
     pub notice: Option<String>,
-    /// The language of its narration.
-    pub language: NarrationLanguage,
-    /// The initial narrator.
-    pub narrator: String,
-    /// Its prebuilt voices.
-    pub prebuilt_voices: Vec<String>,
     /// The track and the seed of its music, when it has music.
     pub music: Option<(String, String)>,
     /// The files that it plays: the clip and the picture of each `embed`, from the repository.
@@ -159,7 +118,7 @@ pub struct SiteSourcePlaylist {
 #[serde(rename_all = "camelCase")]
 pub struct SiteSource {
     /// What the repository exports.
-    pub root: SiteRoot,
+    pub root: BuildRoot,
     /// The title of the repository.
     pub title: String,
     /// The description of the repository, when it has one.
@@ -206,8 +165,6 @@ pub enum SiteHost {
 #[derive(Clone, Debug, PartialEq, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct SiteFilesOptions {
-    /// The version of aula that makes the site: each video bundle names it.
-    pub aula: String,
     /// The base path of the site; none: each page has its own.
     pub base: Option<String>,
     /// Each file that a video plays (`SiteSourceVideo::clips`), by its path from the repository, and its bytes. The
@@ -257,35 +214,17 @@ pub struct BuiltVideo {
     pub page: Option<String>,
 }
 
-/// A playlist of a site, as the metadata file of `aula build --for-server` gives it.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
-pub struct BuiltPlaylist {
-    /// Its id.
-    pub id: String,
-    /// Its title.
-    pub title: String,
-    /// What it is about.
-    pub description: Option<String>,
-    /// The ids of its videos, in order.
-    pub videos: Vec<String>,
-}
-
-/// What a site is: what its root is, each playlist with the ids of its videos, and each video in the
-/// order of the site.
+/// What a site is: what it lists, and each video in the order of the site.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
 pub struct SiteBuilt {
-    /// What the site root is.
-    pub root: SiteRoot,
-    /// Each playlist, in order.
-    pub playlists: Vec<BuiltPlaylist>,
+    /// What it lists.
+    pub site: BuildSite,
     /// Each video.
     pub videos: Vec<BuiltVideo>,
 }
 
-/// The folder of the media files in a video bundle.
+/// The folder of the media files in the folder of a video.
 const MEDIA: &str = "media/";
-/// The manifest of a video bundle, in its folder, before its hash (`hashed_name`).
-const MANIFEST: &str = "aula-bundle.json";
 /// The data of the page of a video for a host that writes the page, in the folder of the video, before its hash
 /// (`hashed_name`).
 const PAGE_FILE: &str = "page.json";
@@ -432,10 +371,10 @@ fn video_head(title: &str, description: Option<&str>) -> String {
     head
 }
 
-/// The hosted files of a site with `videos` whose pages speak, sorted by SHA-256, each one time: the files of
+/// The hosted files of a site of `projects` whose pages speak, sorted by SHA-256, each one time: the files of
 /// the live voice of the language of the repository, and the stems of each video. Then the weight file of the voice.
 fn hosted_files(
-    videos: &[PageVideo],
+    projects: &[SiteSourceVideo],
     language: NarrationLanguage,
 ) -> Result<(Vec<PinnedFile>, PinnedFile), Diagnostic> {
     let mut files = catalog::voice_files(language);
@@ -443,7 +382,9 @@ fn hosted_files(
         Diagnostic::error(format!("the default voice of {} has no weight file", language.tag()))
             .code("site-page")
     })?;
-    files.extend(videos.iter().flat_map(|video| video.stems.iter().cloned()));
+    for (track, seed) in projects.iter().filter_map(|project| project.music.as_ref()) {
+        files.extend(picked_stems(track, seed)?);
+    }
     files.sort_by(|a, b| a.sha256.cmp(&b.sha256));
     files.dedup_by(|a, b| a.sha256 == b.sha256);
     Ok((files, weights))
@@ -638,24 +579,24 @@ fn picked_stems(track_id: &str, seed: &str) -> Result<Vec<PinnedFile>, Diagnosti
 }
 
 /// The playlists of the site list: the playlists of the repository, each with its videos in order.
-/// `manifests` has the name of the manifest of each of `projects`.
+/// `media` has the media files of each of `projects`.
 fn listed_playlists(
     source: &SiteSource,
     projects: &[SiteSourceVideo],
-    manifests: &[String],
+    media: &[BTreeMap<String, String>],
 ) -> Vec<SiteListPlaylist> {
     let videos = |id: &str| {
         projects
             .iter()
-            .zip(manifests)
+            .zip(media)
             .filter(|(project, _)| project.playlist == id)
-            .map(|(project, manifest)| SiteListVideo {
+            .map(|(project, media)| SiteListVideo {
                 id: project.id.clone(),
                 title: project.title.clone(),
                 description: project.description.clone(),
                 chapters: project.chapters,
                 bundle: format!("{}/", encode_component(&project.id)),
-                manifest: manifest.clone(),
+                media: media.clone(),
             })
             .collect()
     };
@@ -669,26 +610,6 @@ fn listed_playlists(
             videos: videos(&playlist.id),
         })
         .collect()
-}
-
-/// The video of a site made from the raw `project` of its repository.
-fn page_video(project: &SiteSourceVideo) -> Result<PageVideo, Diagnostic> {
-    let stems = match &project.music {
-        None => Vec::new(),
-        Some((track, seed)) => picked_stems(track, seed)?,
-    };
-    Ok(PageVideo {
-        id: project.id.clone(),
-        title: project.title.clone(),
-        description: project.description.clone(),
-        language: project.language,
-        narrator: project.narrator.clone(),
-        prebuilt_voices: project.prebuilt_voices.clone(),
-        music: project.music.clone(),
-        clips: project.clips.clone(),
-        stems,
-        chapters: project.chapters,
-    })
 }
 
 /// A page of a site before the site list has its name: its path, its title, the video that it
@@ -709,8 +630,7 @@ fn saved_site(mix: &SiteMix) -> SavedSite {
 
 /// The files of the site of `projects`, with the built page `page` (its `index.html`) whose files
 /// are `page_files` (paths from its folder): each file of the page, the site list, on a static host the root page,
-/// the page of each playlist and of each view of each video, on another host the data of the page of each video, the bundle of each video (its
-/// manifest and its media files), `llms.txt`, with `local_assets` the copies of the hosted files, and the files of the
+/// the page of each playlist and of each view of each video, on another host the data of the page of each video, the media files of each video, `llms.txt`, with `local_assets` the copies of the hosted files, and the files of the
 /// videos (`saved`). A site that is not `live` has no hosted file and none of `live_files`. `source` is what the repository
 /// gives the site. An error when the page is not a template of this version, when `--base` does not start and end with `/`,
 /// or when a site of a static host has no `saved`.
@@ -737,25 +657,21 @@ pub fn site_files(
             Diagnostic::error(format!("the site lists no video {}", lost.id)).code("site-page")
         );
     }
-    let page_videos: Vec<PageVideo> = projects.iter().map(page_video).collect::<Result<_, _>>()?;
-    let videos = &page_videos;
     let (hosted, weights) = if !options.live {
         (Vec::new(), None)
     } else {
-        let (files, weights) = hosted_files(videos, language)?;
+        let (files, weights) = hosted_files(projects, language)?;
         (files, Some(weights))
     };
-    let mut bundles: Vec<SiteFile> = Vec::new();
-    let mut manifests: Vec<String> = Vec::new();
-    for video in videos {
-        let bundle = video_bundle(video, options)?;
-        manifests.push(bundle.manifest);
-        bundles.extend(bundle.files);
+    let mut media_files: Vec<SiteFile> = Vec::new();
+    let mut media: Vec<BTreeMap<String, String>> = Vec::new();
+    for project in projects {
+        media.push(video_media(project, options, &mut media_files)?);
     }
-    let playlists = listed_playlists(source, projects, &manifests);
+    let playlists = listed_playlists(source, projects, &media);
     let page_playlists: &[SiteListPlaylist] =
-        if source.root == SiteRoot::Library { &playlists } else { &[] };
-    let ids: Vec<String> = videos.iter().map(|video| video.id.clone()).collect();
+        if source.root == BuildRoot::Library { &playlists } else { &[] };
+    let ids: Vec<String> = projects.iter().map(|video| video.id.clone()).collect();
     let paths = site_paths(
         &ids,
         &SiteOptions {
@@ -779,7 +695,7 @@ pub fn site_files(
             )
         })
         .collect();
-    files.extend(bundles);
+    files.extend(media_files);
     let sections = llms_sections(source, projects);
     if sections.iter().any(|section| !section.videos.is_empty()) {
         files.push(file(
@@ -803,7 +719,7 @@ pub fn site_files(
     let base = options.base.as_deref();
     let mut pages = Vec::new();
     if options.host == SiteHost::Static {
-        let root_video = videos.first().filter(|_| source.root == SiteRoot::Video);
+        let root_video = projects.first().filter(|_| source.root == BuildRoot::Video);
         pages.push(HtmlPage {
             path: "index.html",
             title: &source.title,
@@ -820,7 +736,7 @@ pub fn site_files(
                 head: String::new(),
             });
         }
-        for (video, views) in videos.iter().zip(&paths.videos) {
+        for (video, views) in projects.iter().zip(&paths.videos) {
             for (view_page, view) in views.iter().zip(View::ALL) {
                 pages.push(HtmlPage {
                     path: &view_page.file,
@@ -844,7 +760,7 @@ pub fn site_files(
         for video in playlists.iter().flat_map(|playlist| &playlist.videos) {
             let folder = format!("{}/", video.id);
             let list = json(&SiteList {
-                root: SiteRoot::Video,
+                root: BuildRoot::Video,
                 title: video.title.clone(),
                 description: video.description.clone(),
                 playlists: vec![SiteListPlaylist {
@@ -906,17 +822,19 @@ pub fn site_files(
         files.push(file(one.path, SiteContent::Text(html)));
     }
     let built = SiteBuilt {
-        root: source.root,
-        playlists: playlists
-            .iter()
-            .map(|playlist| BuiltPlaylist {
-                id: playlist.id.clone(),
-                title: playlist.title.clone(),
-                description: playlist.description.clone(),
-                videos: playlist.videos.iter().map(|video| video.id.clone()).collect(),
-            })
-            .collect(),
-        videos: videos
+        site: BuildSite {
+            root: source.root,
+            playlists: playlists
+                .iter()
+                .map(|playlist| BuildPlaylist {
+                    id: playlist.id.clone(),
+                    title: playlist.title.clone(),
+                    description: playlist.description.clone(),
+                    videos: playlist.videos.iter().map(|video| video.id.clone()).collect(),
+                })
+                .collect(),
+        },
+        videos: projects
             .iter()
             .map(|video| BuiltVideo {
                 id: video.id.clone(),
@@ -930,117 +848,24 @@ pub fn site_files(
     Ok(SiteFiles { files, built })
 }
 
-/// The bundle of a video: the name of its manifest in its folder, and its files.
-struct VideoBundle {
-    manifest: String,
-    files: Vec<SiteFile>,
-}
-
-/// The files of a video bundle while it is made: the files of the site, and what the manifest says of each.
-#[derive(Default)]
-struct InBundle {
-    files: Vec<SiteFile>,
-    listed: Vec<BundleFile>,
-}
-
-impl InBundle {
-    /// Adds the file `path` of the bundle in `folder`: `bytes` are those of `content`.
-    fn add(&mut self, folder: &str, path: &str, content: SiteContent, bytes: &[u8]) {
-        self.files.push(file(format!("{folder}{path}"), content));
-        self.listed.push(BundleFile {
-            path: path.to_owned(),
-            sha256: sha256(bytes),
-            bytes: bytes.len() as u64,
-        });
-    }
-}
-
-/// The bundle of `video` (`<id>/`): its manifest, and the files that it plays (`embed`) in `media/`. The manifest lists
-/// every other file of the folder, and the file of each path in `media/`.
-fn video_bundle(video: &PageVideo, options: &SiteFilesOptions) -> Result<VideoBundle, Diagnostic> {
-    let id = &video.id;
-    let folder = format!("{id}/");
-    let mut bundle = InBundle::default();
-    let mut clips: Vec<&str> = video.clips.iter().map(String::as_str).collect();
-    clips.sort_unstable();
-    clips.dedup();
+/// Adds the files that `video` plays (`embed`) to `files`, in `<id>/media/`. Gives the path of each one from the folder of
+/// the video, by its path from the repository.
+fn video_media(
+    video: &SiteSourceVideo,
+    options: &SiteFilesOptions,
+    files: &mut Vec<SiteFile>,
+) -> Result<BTreeMap<String, String>, Diagnostic> {
     let mut media = BTreeMap::new();
-    for one in clips {
+    for one in video.clips.iter().collect::<BTreeSet<_>>() {
         let (_, bytes) = options.media.iter().find(|(path, _)| path == one).ok_or_else(|| {
             Diagnostic::error(format!("the site has no bytes of the file {one}")).code("site-page")
         })?;
         let path = format!("{MEDIA}{}", with_hash(one, &sha256(bytes)));
-        let copy = CopyFile { source: FileRepository::Repository, file: one.to_owned() };
-        bundle.add(&folder, &path, SiteContent::Copy(copy), bytes);
-        media.insert(one.to_owned(), path);
+        let copy = CopyFile { source: FileRepository::Repository, file: one.clone() };
+        files.push(file(format!("{}/{path}", video.id), SiteContent::Copy(copy)));
+        media.insert(one.clone(), path);
     }
-    let InBundle { mut files, listed } = bundle;
-    let text = json(&BundleManifest {
-        aula: options.aula.clone(),
-        id: id.clone(),
-        title: video.title.clone(),
-        description: video.description.clone(),
-        language: video.language,
-        narrator: video.narrator.clone(),
-        prebuilt_voices: video.prebuilt_voices.clone(),
-        music: video.music.clone().map(|(track, seed)| BundleMusic { track, seed }),
-        chapters: video.chapters,
-        media,
-        files: listed,
-    });
-    let manifest = hashed_name(MANIFEST, text.as_bytes());
-    files.insert(0, file(format!("{folder}{manifest}"), SiteContent::Text(text)));
-    Ok(VideoBundle { manifest, files })
-}
-
-/// A file of a video bundle, in its manifest.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-pub struct BundleFile {
-    /// Its path from the folder of the bundle.
-    pub path: String,
-    /// Its SHA-256, in hex.
-    pub sha256: String,
-    /// Its size in bytes.
-    pub bytes: u64,
-}
-
-/// The music of a video, in the manifest of its bundle.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-pub struct BundleMusic {
-    /// The id of the track of its bed.
-    pub track: String,
-    /// The seed that picks the takes of the track.
-    pub seed: String,
-}
-
-/// The manifest of the bundle of a video (`aula-bundle-<hash>.json`, in the folder of the video). Each
-/// path is from the folder of the bundle.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[serde(rename_all = "camelCase")]
-pub struct BundleManifest {
-    /// The version of aula that made the bundle.
-    pub aula: String,
-    /// The id of the video.
-    pub id: String,
-    /// Its title.
-    pub title: String,
-    /// The first paragraph of its text.
-    pub description: Option<String>,
-    /// The language of its narration.
-    pub language: NarrationLanguage,
-    /// The initial narrator.
-    pub narrator: String,
-    /// Its prebuilt voices.
-    pub prebuilt_voices: Vec<String>,
-    /// Its music, when it has music.
-    pub music: Option<BundleMusic>,
-    /// How many chapters it has.
-    pub chapters: u32,
-    /// The file of each clip that the video plays and of its picture (`embed`), by its path from the repository.
-    #[ts(type = "Readonly<Record<string, string>>")]
-    pub media: BTreeMap<String, String>,
-    /// Each other file of the folder.
-    pub files: Vec<BundleFile>,
+    Ok(media)
 }
 
 /// The scheme of the name by which the code of a bundle imports a package that the program
@@ -1074,7 +899,7 @@ fn llms_sections(source: &SiteSource, projects: &[SiteSourceVideo]) -> Vec<markd
             .collect();
         (playlist.title.clone(), videos)
     });
-    if source.root == SiteRoot::Library {
+    if source.root == BuildRoot::Library {
         playlists
             .map(|(heading, videos)| markdown::LlmsSection { heading: Some(heading), videos })
             .collect()
@@ -1156,9 +981,6 @@ mod tests {
             description: full.then(|| "A dot & a \"line\".".into()),
             chapters: 1,
             notice: None,
-            language: NarrationLanguage::En,
-            narrator: "aula/george".into(),
-            prebuilt_voices: vec!["aula/george".into()],
             music: full.then(|| ("major-125".into(), "seed".into())),
             // One clip in two places of the video.
             clips: if full { vec!["intro/logo.svg".into(); 2] } else { Vec::new() },
@@ -1167,7 +989,7 @@ mod tests {
 
     fn source() -> SiteSource {
         SiteSource {
-            root: SiteRoot::Playlist,
+            root: BuildRoot::Playlist,
             title: "Course".into(),
             description: None,
             language: NarrationLanguage::En,
@@ -1189,7 +1011,6 @@ mod tests {
 
     fn options() -> SiteFilesOptions {
         SiteFilesOptions {
-            aula: "0.34.0".into(),
             base: None,
             media: vec![("intro/logo.svg".into(), b"<svg/>".to_vec())],
             local_assets: true,
@@ -1283,7 +1104,7 @@ mod tests {
         let videos = [video("start-here", true), video("next", false)];
         let options =
             SiteFilesOptions { host: SiteHost::Cloud("aula-host.json".into()), ..hosted() };
-        let library = SiteSource { root: SiteRoot::Library, ..source() };
+        let library = SiteSource { root: BuildRoot::Library, ..source() };
         let site = site_files(&videos, &library, PAGE, &page_files(), &options).unwrap();
         // The host writes the pages.
         assert!(!site.files.iter().any(|file| file.path.ends_with(".html")));
@@ -1305,10 +1126,10 @@ mod tests {
                 assert!(!text.contains("Course"), "{text}");
             }
         }
-        assert_eq!(built.root, SiteRoot::Library);
+        assert_eq!(built.site.root, BuildRoot::Library);
         assert_eq!(
-            built.playlists,
-            vec![BuiltPlaylist {
+            built.site.playlists,
+            vec![BuildPlaylist {
                 id: "course".into(),
                 title: "Course".into(),
                 description: None,
@@ -1337,7 +1158,7 @@ mod tests {
             let first = ["aula-npm/assets/index-0a1b2c3d.js", "llms.txt"];
             assert_eq!(page, [&first, mix, &[list_of(&files)]].concat());
             assert!(text(&files, list_of(&files)).contains("\"hosted\":[]"));
-            // Of the video, only its manifest and the file of its `embed`.
+            // Of the video, only the file of its `embed`.
             let own: Vec<String> = files
                 .iter()
                 .filter_map(|file| file.path.strip_prefix("start-here/"))
@@ -1348,7 +1169,7 @@ mod tests {
                 })
                 .map(masked)
                 .collect();
-            assert_eq!(own, ["aula-bundle-<hash>.json", "media/intro/logo-<hash>.svg"]);
+            assert_eq!(own, ["media/intro/logo-<hash>.svg"]);
             if options.saved.is_some() {
                 let html = text(&files, "start-here/index.html");
                 assert!(!html.contains("speak()") && !html.contains("\"live\""), "{html}");
@@ -1365,9 +1186,7 @@ mod tests {
             concat!(
                 "aula-npm/assets/index-<hash>.js | text/javascript | copy Page aula-npm/assets/index-<hash>.js\n",
                 "aula-npm/assets/live-<hash>.js | text/javascript | copy Page aula-npm/assets/live-<hash>.js\n",
-                "start-here/aula-bundle-<hash>.json | application/json | text\n",
                 "start-here/media/intro/logo-<hash>.svg | image/svg+xml | copy Repository intro/logo.svg\n",
-                "next/aula-bundle-<hash>.json | application/json | text\n",
                 "llms.txt | text/plain; charset=utf-8 | text\n",
                 "aula-cdn/aula-ost/stems/major-125-pulse-0-<hash>.wav | audio/wav | hosted <origin>/aula-cdn/aula-ost/stems/major-125-pulse-0-<hash>.wav\n",
                 "aula-cdn/aula-ost/stems/major-125-pad-0-<hash>.wav | audio/wav | hosted <origin>/aula-cdn/aula-ost/stems/major-125-pad-0-<hash>.wav\n",
@@ -1431,9 +1250,9 @@ mod tests {
             assert!(file.path.contains(&format!("-{hash}.")), "{} {hash}", file.path);
             hashed += 1;
         }
-        // The list, two manifests and the picture.
-        assert_eq!(hashed, 1 + 2 + 1);
-        // The page names the list, the list the manifests, and a manifest its files.
+        // The list and the picture.
+        assert_eq!(hashed, 1 + 1);
+        // The page names the list, and the list the file of the `embed`.
         let list = list_of(&site.files);
         // The next build removes each file that the list names.
         let other = site.files.iter().filter(|one| one.path != list).map(|one| &one.path);
@@ -1443,39 +1262,13 @@ mod tests {
         other.sort();
         assert_eq!(named, other);
         assert!(text(&site.files, "index.html").contains(&format!("{{\"list\":\"{list}\",")));
-        for one in &site.files {
-            let Some((id, name)) = one.path.split_once("/aula-bundle-") else { continue };
-            assert!(
-                text(&site.files, list)
-                    .contains(&format!("\"bundle\":\"{id}/\",\"manifest\":\"aula-bundle-{name}\"")),
-                "{}",
-                one.path
-            );
-            let manifest: serde_json::Value =
-                serde_json::from_str(text(&site.files, &one.path)).unwrap();
-            for file in manifest["files"].as_array().unwrap() {
-                let path = format!("{id}/{}", file["path"].as_str().unwrap());
-                let file_of = site.files.iter().find(|file| file.path == path).unwrap();
-                assert_eq!(file["sha256"], sha256(bytes(file_of).as_bytes()));
-                assert_eq!(file["bytes"], bytes(file_of).len());
-            }
-        }
-    }
-
-    #[test]
-    fn a_manifest_says_what_the_video_is_and_names_its_clips() {
-        let videos = [video("start-here", true)];
-        let files = site_files(&videos, &source(), PAGE, &page_files(), &options()).unwrap().files;
-        let at = files.iter().find(|file| file.path.contains("/aula-bundle-")).unwrap();
         let logo = hashed_name("media/intro/logo.svg", b"<svg/>");
-        let start = concat!(
-            "{\"aula\":\"0.34.0\",\"id\":\"start-here\",\"title\":\"The start-here\",",
-            "\"description\":\"A dot & a \\\"line\\\".\",\"language\":\"en\",\"narrator\":\"aula/george\",\"prebuiltVoices\":[\"aula/george\"],",
-            "\"music\":{\"track\":\"major-125\",\"seed\":\"seed\"},\"chapters\":1,",
-        );
-        let media = format!("\"media\":{{\"intro/logo.svg\":\"{logo}\"}},");
-        let manifest = text(&files, &at.path);
-        assert!(manifest.starts_with(&format!("{start}{media}")), "{manifest}");
+        for media in [
+            format!("\"bundle\":\"start-here/\",\"media\":{{\"intro/logo.svg\":\"{logo}\"}}"),
+            "\"bundle\":\"next/\",\"media\":{}".to_owned(),
+        ] {
+            assert!(text(&site.files, list).contains(&media), "{media}");
+        }
     }
 
     #[test]

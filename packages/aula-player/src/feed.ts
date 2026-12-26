@@ -10,9 +10,10 @@
 // sends all the pieces of the new generation, and the processor cross-fades to it at its
 // position. A new generation is always safe; it costs a copy of the samples.
 
+import type { VideoPiece } from "aula-engine";
+
 import type { AudioLike } from "./capabilities.ts";
 import type { HeardPiece } from "./saved/state.ts";
-import type { SentPiece } from "./worklet.ts";
 
 /** The feed of the processor. */
 export interface Feed {
@@ -31,7 +32,7 @@ export interface Feed {
 }
 
 /** A copy of a piece, which goes to the processor. */
-const copy = ({ index, start, samples }: HeardPiece): SentPiece => ({ index, start, samples: samples.slice() });
+const copy = ({ index, start, samples }: HeardPiece): VideoPiece => ({ index, start, samples: samples.slice() });
 
 export function feed(audio: AudioLike): Feed {
   let generation = 0;

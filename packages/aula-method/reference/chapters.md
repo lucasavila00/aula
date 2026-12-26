@@ -89,6 +89,12 @@ Keep the content in the safe area: x from −6.97 to 6.97, y from −3.92 to 3.9
 
 The bottom quarter of the frame (y from −4 to −2) holds the captions. Keep every text, number and the object of a move above y −2. Only shapes that need no reading can be in the band (`caption-overlap`). `toEdge` and `toCorner` do not avoid it.
 
+## The end of a chapter
+
+aula fades out the last picture of each chapter, with its docked heading, in the last 0.5 seconds of the silence after the last word. You write nothing for it, and there is no option. The last chapter of the video keeps its picture.
+
+The slides, the article and the stills of `aula preview` show the full picture before the fade. Only the last motion still of a chapter can be in the fade: this is correct.
+
 ## Timing on spoken words
 
 The narration is the clock. You do not write times.

@@ -29,7 +29,6 @@ import { PAGE_PART } from "../focus.ts";
 import { LIST } from "../layout.ts";
 import type { Shell } from "../shell.ts";
 import type { ThumbnailAsk } from "../stills.ts";
-import type { ViewData } from "./router.tsx";
 import { UpLink } from "./up-link.tsx";
 
 /** A plural string of the list with its count: "3 videos". */
@@ -79,8 +78,7 @@ export function useListPage(
   const listing = useSelector(shell.side, (side) => side.listing);
   const leaf = useMatches({ select: (matches) => matches.at(-1) });
   if (listing == null || leaf == null) return null;
-  const data: ViewData | null | undefined = leaf.loaderData;
-  if (data?.view !== "video") return null;
+  if (leaf.loaderData !== "video") return null;
   const params: Partial<Record<string, string>> = leaf.params;
   const shown = shownAt(listing, params["video"]);
   return shown == null || shown.kind === "video" ? null : { listing, shown };

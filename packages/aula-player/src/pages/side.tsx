@@ -34,18 +34,17 @@ import { slideRefs } from "../slide-list.ts";
 import { PAGE_PART } from "../focus.ts";
 import { SIDE, SIDE_BOX, SIDE_HEAD, SIDE_OF_ARTICLE, SIDE_OF_PLAYER } from "../layout.ts";
 import { useReveal } from "./dom-effects.ts";
-import type { ViewData } from "./router.tsx";
 import { UpLink } from "./up-link.tsx";
 
-/** The view of the URL, its video and its data: the route that matches last has them (router.tsx). */
-function shownView(leaf: { params: object; loaderData?: ViewData | undefined | null } | undefined | null): {
+/** The view of the URL and its video: the route that matches last has them (router.tsx). */
+function shownView(leaf: { params: object; loaderData?: ViewName | undefined | null } | undefined | null): {
   video: string | null | undefined;
-  data: ViewData;
+  view: ViewName;
 } {
-  const data = leaf?.loaderData;
-  if (leaf == null || data == null) throw new Error("the side column shows before the data of its view");
+  const view = leaf?.loaderData;
+  if (leaf == null || view == null) throw new Error("the side column shows before the data of its view");
   const params: Partial<Record<string, string>> = leaf.params;
-  return { video: params["video"], data };
+  return { video: params["video"], view };
 }
 
 /** The route path of the view `view` of a video. */
@@ -553,7 +552,7 @@ export function Side({ shell }: { shell: Pick<Shell, SideColumnShell> }) {
     { compare: shallow },
   );
   const shown = shownView(useMatches({ select: (matches) => matches.at(-1) }));
-  const { view } = shown.data;
+  const { view } = shown;
   const at = listing == null || chosen == null ? null : shownAt(listing, chosen);
   const video = at?.kind === "video" ? at.video : null;
   // The article has its own `h1`.

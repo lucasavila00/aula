@@ -11,7 +11,7 @@ import type {
   Snapshot,
   VideoTimes,
 } from "./generated/contract.ts";
-import type { BundleManifest, PageData, SiteList } from "./generated/site.ts";
+import type { PageData, SiteList } from "./generated/site.ts";
 import parse from "./generated/parsers/parser.js";
 
 export const Parsers = parse.buildParsers<{
@@ -24,6 +24,5 @@ export const Parsers = parse.buildParsers<{
   Snapshot: Snapshot;
   VideoTimes: VideoTimes;
   PageData: PageData;
-  BundleManifest: BundleManifest;
   SiteList: SiteList;
 }>();

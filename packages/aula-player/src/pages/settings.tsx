@@ -2,9 +2,9 @@
 // `.player` (the player's container element), so it shows in full screen and keeps the place and the
 // sheet layout of its Tailwind classes. The dialogs are in dialogs.tsx. The player island itself stays TypeScript/DOM (view.ts). The UI state
 // (src/ui/state.ts) is the one store (the shell's `ui`): each component selects it and sends the same
-// `UiEvent`s the hand-written rendering sent (`menu click`, `menu key`, `field input`, `field change`). The rows, notes, options and resets come from
-// the tables of settings.ts (`MENU_ROWS`, `MENU_OPTIONS`): no row list, option list, id or label
-// is copied here. The shell moves the focus that the state asks for (`focusPlayer` of view.ts),
+// `UiEvent`s the hand-written rendering sent (`menu click`, `menu key`, `field input`, `field change`). The rows, options and resets come from
+// the tables of settings.ts (`MENU_ROWS`, `MENU_OPTIONS`), and each text from the strings of the language:
+// no list, id or text is copied here. The shell moves the focus that the state asks for (`focusPlayer` of view.ts),
 // after React commits the render that shows the panel.
 
 import { useSelector } from "@tanstack/react-store";
@@ -32,6 +32,7 @@ import {
   opensPart,
   type Panel,
   rowShown,
+  rowsIn,
   setting,
   shownName,
   type UiEvent,
@@ -50,15 +51,6 @@ const CURRENT_MARK = "before:absolute before:left-aula-4 before:text-focus befor
 /** A row whose submenu is a group of options. */
 type OptionsRow = keyof typeof MENU_OPTIONS;
 
-/** True when `id` is a row of the menu. */
-const isRow = (id: string): id is MenuRowId => id in MENU_ROWS;
-
-/** The rows of the panel `panel`, in the order of the menu. */
-const rowsIn = (panel: "main" | "advanced"): MenuRowId[] =>
-  Object.keys(MENU_ROWS)
-    .filter(isRow)
-    .filter((row) => MENU_ROWS[row].panel === panel);
-
 /** The option panels, in the order of the table. */
 const OPTION_ROWS: readonly OptionsRow[] = Object.keys(MENU_OPTIONS).filter(
   (id): id is OptionsRow => id in MENU_OPTIONS,
@@ -72,14 +64,15 @@ const panelName = (panel: Panel, strings: UiStrings): string =>
 /** The label of the row `id` in the language of `text` (#1459). */
 const rowLabel = (strings: UiStrings, id: MenuRowId): string => strings.menu.rows[id];
 
-/** The label of `option` in the language of `text` (#1459): the table's, else the option's own
- * (the speeds, the same in both languages). */
-const optionLabel = (strings: UiStrings, option: MenuOption<unknown>): string => {
-  const options: Readonly<Record<string, string>> = strings.menu.options;
-  return options[option.id] ?? option.label;
-};
+/** The label of `option` in the language of `strings` (#1459). */
+const optionLabel = (strings: UiStrings, option: MenuOption<unknown>): string =>
+  "label" in option ? option.label : strings.menu.options[option.id];
 
-/** The label of the option of `options` whose value is `value`, in the language of `text`. */
+/** The note of the row `id` in the language of `strings`: none for the Narrator row. */
+const noteOf = (strings: UiStrings, id: MenuRowId): string | null | undefined =>
+  id === "narrator" ? null : strings.menu.notes[id];
+
+/** The label of the option of `options` whose value is `value`, in the language of `strings`. */
 function valueLabel<T>(strings: UiStrings, options: readonly MenuOption<T>[], value: T): string {
   const found = options.find((option) => option.value === value);
   return found == null ? String(value) : optionLabel(strings, found);
@@ -110,16 +103,11 @@ const checked = (state: UiState, item: ItemId): boolean | null | undefined => {
   return null;
 };
 
-/** The label of the option of `options` whose value is `value`. */
-function labelOf<T>(options: readonly MenuOption<T>[], value: T): string {
-  return options.find((option) => option.value === value)?.label ?? String(value);
-}
-
 /** The text of the captions: "On · Medium" or "Off", in the language of `text` (#1459). */
 const captionsText = (strings: UiStrings, { on, size }: KeptCaptions): string =>
   on
-    ? `${valueLabel(strings, MENU_OPTIONS.captions[0].options, on)} · ${valueLabel(strings, MENU_OPTIONS.captions[1].options, size)}`
-    : valueLabel(strings, MENU_OPTIONS.captions[0].options, on);
+    ? `${valueLabel(strings, MENU_OPTIONS.captions[0], on)} · ${valueLabel(strings, MENU_OPTIONS.captions[1], size)}`
+    : valueLabel(strings, MENU_OPTIONS.captions[0], on);
 
 /** The text of the mix: its distance under the voice, "28 LU under the voice", in the
  * language of `text` (#1459). */
@@ -131,11 +119,11 @@ const mixText = (strings: UiStrings, { underVoiceLu }: MusicMix): string =>
 const texts = (strings: UiStrings, state: UiState): { [K in MenuSetting]: (value: SettingValues[K]) => string } => ({
   narrator: (voice) => shownName(state, voice),
   captions: (value) => captionsText(strings, value),
-  captionColors: (colors) => valueLabel(strings, MENU_OPTIONS.colors[0].options, colors),
-  captionWords: (on) => valueLabel(strings, MENU_OPTIONS.words[0].options, on),
-  speed: (speed) => labelOf(MENU_OPTIONS.speed[0].options, speed),
+  captionColors: (colors) => valueLabel(strings, MENU_OPTIONS.colors[0], colors),
+  captionWords: (on) => valueLabel(strings, MENU_OPTIONS.words[0], on),
+  speed: (speed) => valueLabel(strings, MENU_OPTIONS.speed[0], speed),
   mix: (value) => mixText(strings, value),
-  mode: (mode) => valueLabel(strings, MENU_OPTIONS.mode[0].options, mode),
+  mode: (mode) => valueLabel(strings, MENU_OPTIONS.mode[0], mode),
 });
 
 /** The text of the value `value` of the setting `name`, in the language of `text`. */
@@ -181,7 +169,6 @@ function rowValue(
  * with the note of that submenu (#1266). None when the video has no such row (`rowShown`). */
 function MenuRow({ state, id, strings }: { state: UiState; id: MenuRowId; strings: UiStrings }) {
   if (!rowShown(state, id)) return null;
-  const entry = MENU_ROWS[id];
   const dialog = id === "narrator";
   const shown = rowValue(state, id, strings);
   return (
@@ -193,7 +180,7 @@ function MenuRow({ state, id, strings }: { state: UiState; id: MenuRowId; string
       className={MENU_BUTTON}
       data-open={id}
       data-item={id}
-      aria-describedby={"note" in entry ? `settings-note-${id}` : undefined}
+      aria-describedby={noteOf(strings, id) == null ? undefined : `settings-note-${id}`}
       aria-label={shown?.label}
       title={shown?.label}
       data-choice={shown?.choice}
@@ -234,17 +221,16 @@ function Back({ id, strings }: { id: MenuRowId; strings: UiStrings }) {
  * so Up and Down skip it; `aria-hidden` keeps it out of the menu's children, and the row that
  * opens the submenu and the menu itself read it through `aria-describedby`. */
 function Note({ id, strings }: { id: MenuRowId; strings: UiStrings }) {
-  const entry = MENU_ROWS[id];
-  const notes: Readonly<Record<string, string>> = strings.menu.notes;
-  return "note" in entry ? (
+  const note = noteOf(strings, id);
+  return note == null ? null : (
     <p
       className="settings-note box-border m-0 w-0 min-w-full px-aula-4 text-[12px] text-fg-2"
       id={`settings-note-${id}`}
       aria-hidden="true"
     >
-      {notes[id] ?? entry.note}
+      {note}
     </p>
-  ) : null;
+  );
 }
 
 /** The reset ("Auto: …") row of the submenu `id`: the mode's Auto is the browser's mode (#1214);
@@ -335,7 +321,7 @@ function OptionsPanel({
       <Note id={id} strings={strings} />
       <Reset state={state} id={id} strings={strings} />
       {groups.map((group, index) => (
-        <div key={group.label} role="group" aria-label={groupLabel(index)} className="flex flex-col">
+        <div key={group[0].id} role="group" aria-label={groupLabel(index)} className="flex flex-col">
           {groups.length > 1 ? (
             <span
               className="settings-group px-aula-4 pt-aula-3 pb-aula-1 text-[12px] tracking-[0.04em] text-fg-2 uppercase"
@@ -344,7 +330,7 @@ function OptionsPanel({
               {groupLabel(index)}
             </span>
           ) : null}
-          {group.options.map((option) => {
+          {group.map((option) => {
             const on = checked(state, option.id) ?? false;
             return (
               <button

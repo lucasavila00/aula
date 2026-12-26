@@ -272,7 +272,7 @@ Each video also has its own site list, `<id>/site-<hash>.json`, which the data o
 
 The folder `<id>/` has only JSON files, PNG, JPEG and SVG pictures, and MP4, WebM, WAV and MP3 clips. aula-cloud refuses a site with another file there ([ADR 25](../adr/25-cloud-visibility.md#one-origin)).
 
-A site has no code of a video, no source map and no narration script, because no page loads one. `<id>/media/` has only the clips and the pictures of the `embed` items. The page finds them in `media` of the manifest, `<id>/aula-bundle-<hash>.json`.
+A site has no code of a video, no source map and no narration script, because no page loads one. `<id>/media/` has only the clips and the pictures of the `embed` items. The page finds them in `media` of the video, in its site list.
 
 ### The player on npm
 

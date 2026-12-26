@@ -1,5 +1,6 @@
 //! The camera modes in the scene: `off` gives the scene of a chapter with no camera, and a mode
-//! moves the content (not the chrome) with the camera keys.
+//! moves the content (not the chrome) with the camera keys. The last picture of a chapter fades
+//! out, but not that of the last chapter.
 
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -51,15 +52,16 @@ fn narration() -> Narration {
 /// The scene of the chapter, with the camera mode `camera`: a docked heading (the chrome, a bar), a
 /// box and a label (a smaller bar) that fade in, and a move that shifts the box.
 pub fn chapter_scene(camera: &str) -> Scene {
-    chapter_with(camera, false)
+    chapter_with(camera, false, 2)
 }
 
 /// [`chapter_file`]; with `late`, the docked heading is a group, and the card adds a member to it
-/// after it named the chrome (as the default card does with `become`).
-fn chapter_with(camera: &str, late: bool) -> Scene {
+/// after it named the chrome (as the default card does with `become`). It is chapter 1 of `count`,
+/// with the title card.
+fn chapter_with(camera: &str, late: bool, count: usize) -> Scene {
     let recording = Rc::new(RefCell::new(Recording::new(true)));
     let sink = Box::new(Recorder(recording.clone()));
-    let mut s = Chapter::new(&narration(), 1, 2, BLACK, Options { lint: false }, Some(sink));
+    let mut s = Chapter::new(&narration(), 1, count, BLACK, Options { lint: false }, Some(sink));
     s.header(&here!(), Header { heading: "A heading", metaphor: "a sheet", camera });
     let heading = rectangle(3.0, 0.4).set_fill(WHITE, 1.0).shift([-5.0, 3.4]);
     let heading = if late { aula_mobject::Mob::group([heading]) } else { heading };
@@ -107,7 +109,22 @@ fn a_mode_moves_the_content_and_not_the_chrome() {
 
 #[test]
 fn a_member_that_the_card_adds_to_its_chrome_late_does_not_move() {
-    let scene = chapter_with("breathe", true);
+    let scene = chapter_with("breathe", true, 2);
     // The two bars of the chrome, the box and the label.
     assert_eq!(scene.layers.iter().filter(|l| l.chrome).count(), 2);
+}
+
+#[test]
+fn the_last_picture_fades_under_a_sheet_but_not_in_the_last_chapter() {
+    let last = chapter_scene("breathe");
+    let fades = chapter_with("breathe", false, 3);
+    // The fade is in the time that the chapter has: it is not longer.
+    assert_eq!((last.frames, fades.frames), (600, 600));
+    assert_eq!(fades.layers.len(), last.layers.len() + 1);
+    // The sheet is over the content and the docked heading, for the last 0.5 s. The camera does
+    // not move it.
+    let sheet = fades.layers.last().expect("the sheet");
+    assert_eq!((sheet.start, sheet.stop, sheet.chrome), (570, 600, true));
+    // The other layers do not change: the full picture is on the frame before the fade.
+    assert_eq!(fades.layers[..last.layers.len()], last.layers[..]);
 }

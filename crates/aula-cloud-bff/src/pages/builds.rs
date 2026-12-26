@@ -4,7 +4,7 @@ use std::collections::HashMap;
 
 use aula_cloud_contract::{
     BUILD_LOG, BuildDetail, BuildPath, BuildProps, BuildQueue, BuildState, BuildsProps, DraftState,
-    ListedBuild, NewestBuild, PROJECT_BUILDS, Page, ProjectBuildsProps, ProjectPath, QueuedBuild,
+    ListedBuild, NewestBuild, PROJECT_BUILDS, ProjectBuildsProps, ProjectPath, QueuedBuild,
     RAW_BUILD_LOG, ShownWarnings, TopBarData, TopBarLevel,
 };
 use aula_cloud_store::projects::Project;
@@ -63,16 +63,13 @@ pub async fn builds_page(view: &View, cursor: Option<&str>) -> Result<BuildsProp
             },
         });
     }
-    let mut items = Vec::new();
-    for build in &page.items {
-        // None: it was archived after the read of the builds.
-        items.extend(row(build));
-    }
+    // `row` gives none for a build whose project was archived after the read of the builds.
+    let builds_of_page = page.map(|builds| builds.iter().filter_map(row).collect());
     Ok(BuildsProps {
         bar: view.bar_of_home(),
         head: head(&["Builds"]),
         queue: BuildQueue { places, in_use, builds },
-        builds: page_of(items, page),
+        builds: builds_of_page,
     })
 }
 
@@ -96,19 +93,12 @@ pub async fn project_builds_page(
     let project = view.project(&path.address).await?;
     let page = view.server.builds(Some(&project.id), cursor).await?;
     let page = page.map_err(|why| failure(StatusCode::BAD_REQUEST, why))?;
-    let items = page.items.iter().map(|build| listed(&project, build)).collect();
     Ok(ProjectBuildsProps {
         bar: view.bar_of_project(&project),
         head: head(&["Builds", &project.name]),
         project: view.head_of(&project).await?,
-        builds: page_of(items, page),
+        builds: page.map(|builds| builds.iter().map(|build| listed(&project, build)).collect()),
     })
-}
-
-/// The page with the rows `items` of the builds of `page`.
-fn page_of(items: Vec<ListedBuild>, page: Page<Build>) -> Page<ListedBuild> {
-    let Page { total, start, size, previous_cursor, next_cursor, .. } = page;
-    Page { items, total, start, size, previous_cursor, next_cursor }
 }
 
 /// The row of a build of a project, with the subject of its commit.

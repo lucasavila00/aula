@@ -1,9 +1,8 @@
 //! The files of a site of `aula build`: every file of a site, its media type and
 //! where its bytes come from, the HTML of each page (its title, its head, its language and its
-//! data), the site list (`site-<hash>.json`) and `llms.txt` as text, the bundle of each video
-//! (`<video>/`: its manifest `aula-bundle-<hash>.json` and the clips that it plays), the paths
-//! of the site (the page of each view of each video and of each playlist, the folder of each video
-//! bundle, the name of its manifest), and the hosted files that a site has and the place of each. It also has the one registry of the narration languages and
+//! data), the site list (`site-<hash>.json`) and `llms.txt` as text, the media files of each video
+//! (`<video>/media/`: the clips that it plays), the paths
+//! of the site (the page of each view of each video and of each playlist, the folder of each video), and the hosted files that a site has and the place of each. It also has the one registry of the narration languages and
 //! of the voices (`catalog`), the text models (`text_models`) and the music stem library (`stems`):
 //! a site lists them, and each hosted file is pinned there. It checks the link ids of the videos (`link_id`). It diffs the snapshots
 //! of two builds (`snapshot`), for aula-cloud. It has the jobs of the
@@ -14,7 +13,7 @@
 //! It is a separate crate because every file and every path of a site is made here and only here.
 //! The CLI reads the built page, gives it here with what its repository says (`site_files`), and writes
 //! each file of the list; the page reads the paths from the site list and builds
-//! none. A video bundle has the same bytes at every URL. It also plans the bundle of a repository (`repository`), reads the folder of an earlier
+//! none. The media files of a video have the same bytes at every URL. It also plans the bundle of a repository (`repository`), reads the folder of an earlier
 //! site (`out::earlier_files_in`), checks that the repository folder and the output folder do not hold each other,
 //! and writes the summary line of `aula build`. The id of a video or of a playlist is percent-encoded
 //! in a URL as `encodeURIComponent` does, and stays as written in the name of a file. A hosted
@@ -41,10 +40,10 @@ mod voices;
 use aula_contract::PinnedFile;
 pub use code::{BundledContent, BundledFile, NamedFile, named_files};
 pub use files::{
-    BundleManifest, CodeOutput, CopyFile, FileRepository, PROVIDE, PageData, PlayerPage,
-    PlayerPageData, SavedVideos, SiteContent, SiteFile, SiteFiles, SiteFilesOptions, SiteHost,
-    SiteRoot, SiteSource, SiteSourcePlaylist, SiteSourceVideo, VIDEO_PAGE_MARK, View, content_type,
-    earlier_files, escape_html, link_bundle, player_page, site_files,
+    CodeOutput, CopyFile, FileRepository, PROVIDE, PageData, PlayerPage, PlayerPageData,
+    SavedVideos, SiteContent, SiteFile, SiteFiles, SiteFilesOptions, SiteHost, SiteSource,
+    SiteSourcePlaylist, SiteSourceVideo, VIDEO_PAGE_MARK, View, content_type, earlier_files,
+    escape_html, link_bundle, player_page, site_files,
 };
 pub use out::SiteRemoval;
 use serde::Serialize;

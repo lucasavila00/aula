@@ -34,6 +34,8 @@
 // `AudioWorkletProcessor`) come in as `Scope`: player-worklet.ts passes the real ones, and the
 // tests pass fakes.
 
+import type { VideoPiece } from "aula-engine";
+
 /** Seconds of a rise or a fall of the transport's gain: no click. */
 export const FADE = 0.01;
 /** Seconds of the cross-fade from one generation of the timeline to the next one (a new setting). */
@@ -42,13 +44,6 @@ export const CROSS = 0.05;
 const NEAR = 4096;
 /** The name of the processor. */
 export const PROCESSOR = "aula-player";
-
-/** A piece of the sound of the video: its first sample is at sample `start` of the video. */
-export interface SentPiece {
-  index: number;
-  start: number;
-  samples: Float32Array<ArrayBuffer>;
-}
 
 /** A message of the page to the processor. Times and positions are in video seconds. */
 export type ToProcessor =
@@ -63,7 +58,7 @@ export type ToProcessor =
       rate: number;
       speed: number;
       shift: number;
-      pieces: SentPiece[];
+      pieces: VideoPiece[];
       drop: number[];
       limit: number;
     }
@@ -92,7 +87,7 @@ interface Port {
 }
 
 /** A piece in the processor. A dropped piece stays while its samples can play under the position. */
-interface Part extends SentPiece {
+interface Part extends VideoPiece {
   dropped: boolean;
 }
 
@@ -132,7 +127,7 @@ class Timeline {
   }
 
   /** Takes `piece`, in the place of the one of its index. */
-  put(piece: SentPiece): void {
+  put(piece: VideoPiece): void {
     this.parts.set(piece.index, { ...piece, dropped: false });
     this.near = null;
   }

@@ -169,7 +169,6 @@ export type {
   SiteList,
   SiteListPlaylist,
   SiteListVideo,
-  SiteRoot,
   Voice,
 } from "./generated/site.ts";
 export { faviconHref, faviconLink, inlineMark } from "./mark.ts";
@@ -189,7 +188,7 @@ export {
 } from "./run.ts";
 export type { ChapterResult, Host, MediaSource, StackFrame } from "./run.ts";
 export { OP, SamplerModule, SceneSampler, getSamplerMemoized } from "./sampler.ts";
-export type { LoadRequest, SavedVideo, SpokenSentence } from "./saved-video.ts";
+export type { LoadRequest, SavedVideo, SpokenSentence, VideoPiece } from "./saved-video.ts";
 export type { FrameCommands, SceneInfo, TextureLevel } from "./sampler.ts";
 export { copyScene, readScene } from "./scene.ts";
 export type { SceneData } from "./scene.ts";
