@@ -433,6 +433,26 @@ const captioned = (text: string): Part => ({
 });
 
 describe("the player", () => {
+  test("the picture is of the sound at the time when it is on the screen, at each speed; a pause and a seek of a paused player show their own place, and the picture stops at the end", () => {
+    const { player, publish, audio } = setup();
+    player.speed(2);
+    player.choose("a", true);
+    publish([4, 4], [done(4), done(4)], { speed: 2 });
+    audio.advance(1);
+    // 0.03 s of sound is 0.06 video seconds at 2×.
+    expect(player.tick(0.03)?.now).toBeCloseTo(2.06);
+    audio.advance(2.99);
+    expect(player.tick(0.03)?.now).toBe(8);
+    player.seek(3);
+    audio.advance(0.5);
+    player.pause();
+    const paused = player.position();
+    audio.advance(0.5);
+    expect(player.tick(0.03)?.now).toBe(paused);
+    player.seek(5);
+    expect(player.tick(0.03)?.now).toBe(5);
+  });
+
   test("the transcript is every chapter with its title, its start and its blocks, and another voice gives other times", async () => {
     await using _run = await videoRun(await pageEngine());
     const { player, publish, transcripts } = setup();
@@ -451,7 +471,7 @@ describe("the player", () => {
     player.choose("a", true);
     publish([8], [done(8)], { speed: 2 });
     audio.advance(1);
-    player.tick();
+    player.tick(0);
     // 1 s of audio is 2 video seconds: frame 120 of the chapter, and the camera of frame 60.
     expect(frames.at(-1)).toBeCloseTo(120, 6);
     expect(cameras.at(-1)).toBeCloseTo(60, 6);
@@ -459,26 +479,26 @@ describe("the player", () => {
     for (let i = 0; i < 5; i++) {
       const before = cameras.at(-1) ?? NaN;
       audio.advance(3 / 60);
-      player.tick();
+      player.tick(0);
       expect((cameras.at(-1) ?? NaN) - before).toBeCloseTo(3, 6);
     }
     // A pause stops the position, so it stops the camera.
     player.pause();
-    player.tick();
+    player.tick(0);
     const paused = cameras.at(-1) ?? NaN;
     audio.advance(1);
-    player.tick();
+    player.tick(0);
     expect(cameras.at(-1)).toBe(paused);
     expect(paused).toBeCloseTo((frames.at(-1) ?? NaN) / 2, 6);
     // A seek to video second 3: the camera of a fresh start there.
     player.seek(3);
-    player.tick();
+    player.tick(0);
     const fresh = setup();
     fresh.player.speed(2);
     fresh.player.choose("a", false);
     fresh.publish([8], [done(8)], { speed: 2 });
     fresh.player.seek(3);
-    fresh.player.tick();
+    fresh.player.tick(0);
     expect(cameras.at(-1)).toBeCloseTo(90, 6);
     expect(fresh.cameras.at(-1)).toBe(cameras.at(-1));
   });
@@ -489,27 +509,27 @@ describe("the player", () => {
     player.choose("a", true);
     publish([4, 4], [done(4), done(4)], { working: false });
     audio.advance(1);
-    expect(player.tick()?.now).toBeCloseTo(1, 2);
+    expect(player.tick(0)?.now).toBeCloseTo(1, 2);
     player.speed(1.5);
     // The sound at 1× stops at once: the player waits at video second 1.
     audio.advance(0.5);
-    let moment = player.tick();
+    let moment = player.tick(0);
     expect(moment?.waiting).toBe(true);
     expect(moment?.now).toBeCloseTo(1, 1);
     // A state at the old speed with no work is not a worker that does nothing: the player waits for the new speed.
     publish([4, 4], [done(4), done(4)], { working: false });
     audio.advance(0.1);
-    expect(player.tick()?.waiting).toBe(true);
+    expect(player.tick(0)?.waiting).toBe(true);
     // The state at 1.5×: it plays from the same place, 1.5 video seconds a second.
     publish([4, 4], [done(4), done(4)], { working: false, speed: 1.5 });
     audio.advance(0.1);
-    moment = player.tick();
+    moment = player.tick(0);
     expect(moment?.waiting).toBe(false);
     const start = plays().at(-1) ?? NaN;
     expect(start).toBeCloseTo(1, 1);
     // The play started with the state, 0.1 s before: 1.1 s of real time is 1.65 video seconds.
     audio.advance(1);
-    expect(player.tick()?.now).toBeCloseTo(start + 1.65, 1);
+    expect(player.tick(0)?.now).toBeCloseTo(start + 1.65, 1);
   });
 
   test("the caption of a frame is the block at the position and its word, in its chapter; none between two", async () => {
@@ -518,14 +538,14 @@ describe("the player", () => {
     player.choose("a", true);
     publish([4, 4], [captioned("A"), captioned("B")]);
     audio.advance(1.1);
-    expect(player.tick()?.caption).toEqual({ chapter: 0, block: 0, word: 1 });
+    expect(player.tick(0)?.caption).toEqual({ chapter: 0, block: 0, word: 1 });
     audio.advance(0.7);
-    expect(player.tick()?.caption).toBeNull();
+    expect(player.tick(0)?.caption).toBeNull();
     audio.advance(1);
-    expect(player.tick()?.caption).toEqual({ chapter: 0, block: 1, word: 0 });
+    expect(player.tick(0)?.caption).toEqual({ chapter: 0, block: 1, word: 0 });
     player.seek(5);
     audio.advance(0.2);
-    expect(player.tick()?.caption).toEqual({ chapter: 1, block: 0, word: 1 });
+    expect(player.tick(0)?.caption).toEqual({ chapter: 1, block: 0, word: 1 });
   });
 
   test("a clip of an embed item shows over the picture while the position is in its time, and plays with the clock", async () => {
@@ -534,23 +554,23 @@ describe("the player", () => {
     player.choose("a", true);
     publish([8], [{ ...done(8), clips: [{ at: 2, seconds: 3, path: "clips/a.mp4" }] }]);
     audio.advance(1);
-    player.tick();
+    player.tick(0);
     expect(clips.at(-1)).toBeNull();
     audio.advance(2);
-    player.tick();
+    player.tick(0);
     expect(clips.at(-1)).toMatchObject({ path: "clips/a.mp4", kind: "video", playing: true });
     expect(clips.at(-1)?.offset).toBeCloseTo(1);
     // A pause holds the clip at its frame.
     player.pause();
-    player.tick();
+    player.tick(0);
     expect(clips.at(-1)).toMatchObject({ playing: false });
     expect(clips.at(-1)?.offset).toBeCloseTo(1);
     // A seek into the clip shows its frame there, and past the clip shows none.
     player.seek(4);
-    player.tick();
+    player.tick(0);
     expect(clips.at(-1)?.offset).toBeCloseTo(2);
     player.seek(5.5);
-    player.tick();
+    player.tick(0);
     expect(clips.at(-1)).toBeNull();
   });
 
@@ -564,14 +584,14 @@ describe("the player", () => {
     expect(wake.on).toBe(true);
     publish([4], [done(4)]);
     audio.advance(1);
-    player.tick();
+    player.tick(0);
     expect(wake.on).toBe(true);
     player.pause();
     expect(wake.on).toBe(false);
     player.play();
     expect(wake.on).toBe(true);
     audio.advance(3.5);
-    expect(player.tick()).toMatchObject({ playback: "ended" });
+    expect(player.tick(0)).toMatchObject({ playback: "ended" });
     expect(wake.on).toBe(false);
   });
 
@@ -583,7 +603,7 @@ describe("the player", () => {
     publish([4, 4], [done(4), done(4)]);
     for (let i = 0; i < 25; i++) {
       audio.advance(0.1);
-      player.tick();
+      player.tick(0);
     }
     expect(player.position()).toBeCloseTo(2.5);
     const places = [
@@ -594,7 +614,7 @@ describe("the player", () => {
     player.pause();
     for (let i = 0; i < 25; i++) {
       audio.advance(0.1);
-      player.tick();
+      player.tick(0);
     }
     expect(seeks).toHaveLength(2);
   });
@@ -616,20 +636,20 @@ describe("the player", () => {
     await using _run = await videoRun(await pageEngine());
     const { player, publish, plays, audio } = setup();
     player.choose("a", true);
-    expect(player.tick()).toMatchObject({ now: 0, playback: "starting" });
+    expect(player.tick(0)).toMatchObject({ now: 0, playback: "starting" });
     publish([4, 4], [done(4), null]);
     expect(plays()).toEqual([0]);
     audio.advance(1);
-    expect(player.tick()).toMatchObject({ now: 1, playback: "playing" });
+    expect(player.tick(0)).toMatchObject({ now: 1, playback: "playing" });
     audio.advance(3.5);
-    expect(player.tick()).toMatchObject({ now: 4, playback: "playing", waiting: true });
+    expect(player.tick(0)).toMatchObject({ now: 4, playback: "playing", waiting: true });
     publish([4, 4], [done(4), done(4)], { working: false });
     expect(plays()).toEqual([0, 4]);
     audio.advance(1);
-    expect(player.tick()?.playback).toBe("playing");
-    expect(player.tick()?.now).toBeCloseTo(5);
+    expect(player.tick(0)?.playback).toBe("playing");
+    expect(player.tick(0)?.now).toBeCloseTo(5);
     audio.advance(3.5);
-    expect(player.tick()).toMatchObject({ now: 8, playback: "ended" });
+    expect(player.tick(0)).toMatchObject({ now: 8, playback: "ended" });
   });
 
   test("a start of the clock out of a click waits, and each click asks the browser again", async () => {
@@ -640,14 +660,14 @@ describe("the player", () => {
     player.choose("a", true);
     publish([4], [done(4)], { working: false });
     expect(audio.resumes).toHaveLength(1);
-    expect(player.tick()?.playback).toBe("starting");
+    expect(player.tick(0)?.playback).toBe("starting");
     // A click on play asks again, while the first start still waits.
     player.toggle();
     expect(audio.resumes).toHaveLength(2);
-    expect(player.tick()?.playback).toBe("starting");
+    expect(player.tick(0)?.playback).toBe("starting");
     audio.set("running");
     expect(plays()).toHaveLength(1);
-    expect(player.tick()?.playback).toBe("playing");
+    expect(player.tick(0)?.playback).toBe("playing");
   });
 
   test("unlock starts the clock when it does not run, and only then", async () => {
@@ -667,18 +687,18 @@ describe("the player", () => {
     audio.set("suspended");
     player.choose("a", false);
     expect(audio.resumes).toEqual([]);
-    expect(player.tick()).toMatchObject({ now: 0, playback: "paused" });
+    expect(player.tick(0)).toMatchObject({ now: 0, playback: "paused" });
     publish([4, 4], [heard(4, 0), null]);
-    expect(player.tick()).toMatchObject({ now: 0, playback: "paused" });
+    expect(player.tick(0)).toMatchObject({ now: 0, playback: "paused" });
     expect(shown.at(-1)).toBe(0);
     publish([4, 4], [done(4), null]);
     expect(plays()).toEqual([]);
     player.play();
     expect(audio.resumes).toHaveLength(1);
-    expect(player.tick()?.playback).toBe("starting");
+    expect(player.tick(0)?.playback).toBe("starting");
     audio.set("running");
     expect(plays()).toEqual([0]);
-    expect(player.tick()?.playback).toBe("playing");
+    expect(player.tick(0)?.playback).toBe("playing");
   });
 
   test("a video with a start stays at its paragraph when another voice moves the timeline, until the viewer seeks", async () => {
@@ -687,16 +707,16 @@ describe("the player", () => {
     const said = (second: number): Part => ({ ...done(6), cues: [0, second] });
     player.choose("a", false, { chapterNumber: 1, number: 1 });
     publish([4, 6], [null, said(3)]);
-    expect(player.tick()).toMatchObject({ now: 7, playback: "paused" });
+    expect(player.tick(0)).toMatchObject({ now: 7, playback: "paused" });
     expect(seeks.at(-1)).toEqual({ chapter: 1, seconds: 3 });
     publish([3.5, 6], [done(3.5), said(3)], { voice: "phonon/hugh" });
-    expect(player.tick()).toMatchObject({ now: 6.5, playback: "paused" });
+    expect(player.tick(0)).toMatchObject({ now: 6.5, playback: "paused" });
     publish([3.5, 6], [done(3.5), said(2)], { voice: "aula/george" });
-    expect(player.tick()).toMatchObject({ now: 5.5, playback: "paused" });
+    expect(player.tick(0)).toMatchObject({ now: 5.5, playback: "paused" });
     // The place of a seek is in its chapter: it moves only with the chapter.
     player.seek(6);
     publish([4, 6], [done(4), said(3)], { voice: "phonon/hugh" });
-    expect(player.tick()).toMatchObject({ now: 6.5, playback: "paused" });
+    expect(player.tick(0)).toMatchObject({ now: 6.5, playback: "paused" });
   });
 
   test("a video with a start plays from its paragraph, and then the timeline does not move it back", async () => {
@@ -707,7 +727,7 @@ describe("the player", () => {
     publish([4, 6], [done(4), said]);
     expect(plays()).toEqual([6]);
     publish([4.5, 6], [done(4.5), said]);
-    expect(player.tick()).toMatchObject({ now: 6.5, playback: "playing" });
+    expect(player.tick(0)).toMatchObject({ now: 6.5, playback: "playing" });
     expect(plays()).toEqual([6]);
   });
 
@@ -715,18 +735,18 @@ describe("the player", () => {
     await using _run = await videoRun(await pageEngine());
     const { player, publish, plays } = setup();
     player.choose("a", true);
-    expect(player.tick()?.playback).toBe("starting");
+    expect(player.tick(0)?.playback).toBe("starting");
     publish([4, 4, 4], [null, null, null]);
-    expect(player.tick()?.playback).toBe("starting");
+    expect(player.tick(0)?.playback).toBe("starting");
     publish([4, 4, 4], [done(4), null, null]);
     expect(plays()).toHaveLength(1);
-    expect(player.tick()?.playback).toBe("playing");
+    expect(player.tick(0)?.playback).toBe("playing");
     // A seek into a chapter that is not loaded: it waits, with no state of its own.
     player.seek(9);
-    expect(player.tick()).toMatchObject({ now: 9, playback: "playing" });
+    expect(player.tick(0)).toMatchObject({ now: 9, playback: "playing" });
     // Another video starts again.
     player.choose("b", true);
-    expect(player.tick()?.playback).toBe("starting");
+    expect(player.tick(0)?.playback).toBe("starting");
   });
 
   test("it waits while a wanted chapter is not ready, and not while it plays, pauses or holds no clock", async () => {
@@ -735,29 +755,29 @@ describe("the player", () => {
     player.choose("a", false);
     publish([4, 4, 4], [done(4), done(4), null]);
     // Paused: no wait.
-    expect(player.tick()).toMatchObject({ waiting: false, chapter: 0 });
+    expect(player.tick(0)).toMatchObject({ waiting: false, chapter: 0 });
     // A click on a chapter that is ready: it plays at once, with no wait.
     player.chapter(4);
-    expect(player.tick()).toMatchObject({ waiting: false, chapter: 1, playback: "playing" });
+    expect(player.tick(0)).toMatchObject({ waiting: false, chapter: 1, playback: "playing" });
     // A click on a chapter that is not loaded: it waits for it.
     player.chapter(8);
-    expect(player.tick()).toMatchObject({ waiting: true, chapter: 2 });
+    expect(player.tick(0)).toMatchObject({ waiting: true, chapter: 2 });
     publish([4, 4, 4], [done(4), done(4), done(4)]);
-    expect(player.tick()).toMatchObject({ waiting: false, chapter: 2, playback: "playing" });
+    expect(player.tick(0)).toMatchObject({ waiting: false, chapter: 2, playback: "playing" });
     // A pause during a wait: no wait. (The sound stalls at once where nothing is ready.)
     player.seek(0);
     publish([4, 4, 4], [null, null, done(4)]);
     audio.advance(0.1);
-    expect(player.tick()?.waiting).toBe(true);
+    expect(player.tick(0)?.waiting).toBe(true);
     player.pause();
-    expect(player.tick()?.waiting).toBe(false);
+    expect(player.tick(0)?.waiting).toBe(false);
     // The browser holds the clock: the page waits for a click, not for the video.
     audio.set("suspended");
     player.play();
-    expect(player.tick()?.waiting).toBe(false);
+    expect(player.tick(0)?.waiting).toBe(false);
     audio.set("running");
     publish([4, 4, 4], [null, null, done(4)]);
-    expect(player.tick()?.waiting).toBe(true);
+    expect(player.tick(0)?.waiting).toBe(true);
   });
 
   test("the indicator of a click on a new chapter: it shows after the delay, a pause hides it, a play shows it again, and the sound ends it", async () => {
@@ -766,32 +786,32 @@ describe("the player", () => {
     player.choose("a", true);
     publish([4, 4, 4], [done(4), done(4), null]);
     audio.advance(1);
-    expect(player.tick()).toMatchObject({ playback: "playing", loading: false });
+    expect(player.tick(0)).toMatchObject({ playback: "playing", loading: false });
     // A pause and a play of a ready part: no wait, and the position holds while paused.
     player.pause();
-    const at = player.tick()?.now ?? 0;
+    const at = player.tick(0)?.now ?? 0;
     audio.advance(1);
-    expect(player.tick()).toMatchObject({ playback: "paused", now: at, waiting: false, loading: false });
+    expect(player.tick(0)).toMatchObject({ playback: "paused", now: at, waiting: false, loading: false });
     player.play();
     audio.advance(0.3);
-    expect(player.tick()).toMatchObject({ playback: "playing", waiting: false, loading: false });
+    expect(player.tick(0)).toMatchObject({ playback: "playing", waiting: false, loading: false });
     // A click on chapter 2, which is not loaded.
     player.chapter(8);
-    expect(player.tick()).toMatchObject({ waiting: true, loading: false, chapter: 2 });
+    expect(player.tick(0)).toMatchObject({ waiting: true, loading: false, chapter: 2 });
     audio.advance(0.2);
-    expect(player.tick()).toMatchObject({ playback: "playing", loading: true, wait: { kind: "picture", chapter: 2 } });
+    expect(player.tick(0)).toMatchObject({ playback: "playing", loading: true, wait: { kind: "picture", chapter: 2 } });
     player.pause();
-    expect(player.tick()).toMatchObject({ playback: "paused", waiting: false, loading: false, wait: null });
+    expect(player.tick(0)).toMatchObject({ playback: "paused", waiting: false, loading: false, wait: null });
     player.play();
-    expect(player.tick()).toMatchObject({ playback: "playing", waiting: true, loading: false });
+    expect(player.tick(0)).toMatchObject({ playback: "playing", waiting: true, loading: false });
     audio.advance(0.2);
-    expect(player.tick()).toMatchObject({ loading: true, chapter: 2 });
+    expect(player.tick(0)).toMatchObject({ loading: true, chapter: 2 });
     publish([4, 4, 4], [done(4), done(4), done(4)]);
     audio.advance(0.1);
-    expect(player.tick()).toMatchObject({ playback: "playing", waiting: false, loading: false, wait: null });
+    expect(player.tick(0)).toMatchObject({ playback: "playing", waiting: false, loading: false, wait: null });
     // The end of the video.
     audio.advance(4);
-    expect(player.tick()).toMatchObject({ playback: "ended", waiting: false, loading: false, wait: null });
+    expect(player.tick(0)).toMatchObject({ playback: "ended", waiting: false, loading: false, wait: null });
   });
 
   test("the start rule: it plays when 2 s of sound are ready after the position, or the rest of the video", async () => {
@@ -800,13 +820,13 @@ describe("the player", () => {
     player.choose("a", true);
     publish([4, 2], [heard(4, 1), done(2)]);
     expect(plays()).toEqual([]);
-    expect(player.tick()).toMatchObject({ now: 0, playback: "starting" });
+    expect(player.tick(0)).toMatchObject({ now: 0, playback: "starting" });
     publish([4, 2], [heard(4, 2), done(2)]);
     expect(plays()).toEqual([0]);
     // The last 1 s of the video plays at once.
     player.seek(5);
     expect(plays().at(-1)).toBe(5);
-    expect(player.tick()).toMatchObject({ now: 5, playback: "playing" });
+    expect(player.tick(0)).toMatchObject({ now: 5, playback: "playing" });
   });
 
   test("the 2 s go across the edge of a chapter", async () => {
@@ -818,7 +838,7 @@ describe("the player", () => {
     expect(seeks).toEqual([{ chapter: 1, seconds: 9 }]);
     // Only 1 s is ready after the seek point.
     publish([4, 10, 4], [null, done(10), null]);
-    expect(player.tick()).toMatchObject({ now: 13, playback: "starting" });
+    expect(player.tick(0)).toMatchObject({ now: 13, playback: "starting" });
     expect(plays()).toEqual([]);
     publish([4, 10, 4], [null, done(10), heard(4, 1)]);
     expect(plays()).toEqual([13]);
@@ -830,13 +850,13 @@ describe("the player", () => {
     const { player, publish, audio } = setup();
     player.choose("a", true);
     audio.advance(0.2);
-    expect(player.tick()).toMatchObject({ loading: true, wait: { kind: "video" } });
+    expect(player.tick(0)).toMatchObject({ loading: true, wait: { kind: "video" } });
     publish([4, 4], [done(4), null]);
     player.seek(5);
     audio.advance(0.2);
-    expect(player.tick()).toMatchObject({ loading: true, chapter: 1, wait: { kind: "picture", chapter: 1 } });
+    expect(player.tick(0)).toMatchObject({ loading: true, chapter: 1, wait: { kind: "picture", chapter: 1 } });
     publish([4, 4], [done(4), heard(4, 1.5)]);
-    expect(player.tick()).toMatchObject({ loading: true, wait: { kind: "sound", chapter: 1 } });
+    expect(player.tick(0)).toMatchObject({ loading: true, wait: { kind: "sound", chapter: 1 } });
   });
 
   test("a pick of a voice is one wait at the position: the old voice stops at once, and it plays when 2 s of the new voice are ready", async () => {
@@ -847,31 +867,31 @@ describe("the player", () => {
     player.choose("a", true);
     publish([4, 4], [done(4), done(4)]);
     audio.advance(1);
-    player.tick();
-    const at = player.tick()?.now ?? 0;
+    player.tick(0);
+    const at = player.tick(0)?.now ?? 0;
     expect(at).toBeGreaterThan(0.5);
     // The pick: the videos still have the old voice, also in a new state.
     player.expect(voice);
     audio.advance(0.5);
-    expect(player.tick()).toMatchObject(picture);
+    expect(player.tick(0)).toMatchObject(picture);
     publish([4, 4], [done(4), done(4)], { working: false });
     audio.advance(0.5);
-    expect(player.tick()).toMatchObject(picture);
+    expect(player.tick(0)).toMatchObject(picture);
     // The times of the new voice: the scenes of the old voice stay in the picture.
     publish([4, 4], [stale(done(4)), stale(done(4))], { voice });
     audio.advance(0.5);
-    expect(player.tick()).toMatchObject(picture);
+    expect(player.tick(0)).toMatchObject(picture);
     expect(shown.at(-1)).toBe(0);
     // The scene of the new voice, and then its sound. The position did not move during the wait.
     publish([4, 4], [{ ...heard(4, 0), picture: 1 }, stale(done(4))], { voice });
-    expect(player.tick()).toMatchObject({ loading: true, wait: { kind: "sound", chapter: 0 } });
-    expect(player.tick()?.now).toBeCloseTo(at, 1);
+    expect(player.tick(0)).toMatchObject({ loading: true, wait: { kind: "sound", chapter: 0 } });
+    expect(player.tick(0)?.now).toBeCloseTo(at, 1);
     // 3 seconds of chapter 0 are left: it plays, and it does not wait for chapter 1.
     publish([4, 4], [{ ...done(4), picture: 1 }, stale(done(4))], { voice });
     audio.advance(0.5);
-    player.tick();
-    expect(player.tick()).toMatchObject({ playback: "playing", waiting: false, wait: null });
-    expect(player.tick()?.now).toBeGreaterThan(at + 0.2);
+    player.tick(0);
+    expect(player.tick(0)).toMatchObject({ playback: "playing", waiting: false, wait: null });
+    expect(player.tick(0)?.now).toBeGreaterThan(at + 0.2);
     publish(
       [4, 4],
       [
@@ -882,8 +902,8 @@ describe("the player", () => {
     );
     // It plays into chapter 1 with no wait.
     audio.advance(3.5);
-    player.tick();
-    expect(player.tick()).toMatchObject({ playback: "playing", waiting: false, chapter: 1 });
+    player.tick(0);
+    expect(player.tick(0)).toMatchObject({ playback: "playing", waiting: false, chapter: 1 });
   });
 
   test("a worker that stops with less than 2 s ready after its place, while the player waits there, is an error: no wait with no end (#1091)", async () => {
@@ -893,10 +913,10 @@ describe("the player", () => {
     publish([4, 4], [done(4), null]);
     player.seek(5);
     audio.advance(0.5);
-    expect(player.tick()).toMatchObject({ waiting: true });
+    expect(player.tick(0)).toMatchObject({ waiting: true });
     // A state that left the worker before the seek: its own place is ready.
     publish([4, 4], [done(4), null], { working: false, place: { chapter: 0, seconds: 0 } });
-    expect(player.tick()).toMatchObject({ waiting: true });
+    expect(player.tick(0)).toMatchObject({ waiting: true });
     expect(() => {
       publish([4, 4], [done(4), null], { working: false });
     }).toThrow("the paint worker stopped with 0.00 s ready after its place (5.00 s of 8.00 s)");
@@ -910,11 +930,11 @@ describe("the player", () => {
     expect(plays()).toEqual([0]);
     // At 0.3 s, 1.7 s are ready after the position: it holds there, and the indicator names the sound after the delay.
     audio.advance(0.3);
-    expect(player.tick()).toMatchObject({ playback: "playing", waiting: true, loading: false });
+    expect(player.tick(0)).toMatchObject({ playback: "playing", waiting: true, loading: false });
     audio.advance(0.2);
-    expect(player.tick()).toMatchObject({ waiting: true, loading: true, wait: { kind: "sound", chapter: 0 } });
+    expect(player.tick(0)).toMatchObject({ waiting: true, loading: true, wait: { kind: "sound", chapter: 0 } });
     publish([4], [heard(4, 3)]);
-    expect(player.tick()).toMatchObject({ playback: "playing", waiting: false });
+    expect(player.tick(0)).toMatchObject({ playback: "playing", waiting: false });
     expect(plays()).toEqual([0, 0.3]);
   });
 
@@ -924,14 +944,14 @@ describe("the player", () => {
     player.choose("a", true);
     publish([4], [heard(4, 2)]);
     audio.advance(3);
-    expect(player.tick()).toMatchObject({ now: 2, playback: "playing", waiting: true });
+    expect(player.tick(0)).toMatchObject({ now: 2, playback: "playing", waiting: true });
     expect(out[1890]).toBeCloseTo(0.1, 6);
     expect(out[1999]).toBeLessThanOrEqual(Math.fround(0.1 / F));
     expect(out.slice(2000, 3000)).toEqual(Array.from({ length: 1000 }, () => 0));
     publish([4], [done(4)]);
     expect(plays()).toEqual([0, 2]);
     audio.advance(0.5);
-    expect(player.tick()?.now).toBeCloseTo(2.5);
+    expect(player.tick(0)?.now).toBeCloseTo(2.5);
     expect(largest(out)).toBeLessThanOrEqual(0.1 / F + 1e-6);
   });
 
@@ -941,7 +961,7 @@ describe("the player", () => {
     player.choose("a", true);
     publish([4], [heard(4, 3)]);
     audio.advance(0.5);
-    player.tick();
+    player.tick(0);
     publish([4], [done(4)]);
     expect(audios().map((m) => [m.generation, m.pieces.map((piece) => piece.index), m.limit])).toEqual([
       [1, Array.from({ length: 12 }, (_, i) => i), 3],
@@ -953,7 +973,7 @@ describe("the player", () => {
     expect(loads).toEqual([0]);
     expect(plays()).toEqual([0]);
     audio.advance(3.6);
-    expect(player.tick()).toMatchObject({ now: 4, playback: "ended" });
+    expect(player.tick(0)).toMatchObject({ now: 4, playback: "ended" });
     expect(largest(out)).toBeLessThanOrEqual(0.1 / F + 1e-6);
   });
 
@@ -965,12 +985,12 @@ describe("the player", () => {
     audio.advance(1);
     publish([4], [heard(4, 0)], { level: 0.05 });
     audio.advance(0.2);
-    expect(player.tick()).toMatchObject({ waiting: true, wait: { kind: "sound", chapter: 0 } });
-    const at = player.tick()?.now ?? NaN;
+    expect(player.tick(0)).toMatchObject({ waiting: true, wait: { kind: "sound", chapter: 0 } });
+    const at = player.tick(0)?.now ?? NaN;
     expect(at).toBeCloseTo(1, 1);
     publish([4], [done(4)], { level: 0.05 });
     audio.advance(0.5);
-    expect(player.tick()?.now).toBeCloseTo(at + 0.5);
+    expect(player.tick(0)?.now).toBeCloseTo(at + 0.5);
     expect(out.at(-1)).toBeCloseTo(0.05, 6);
     expect(largest(out)).toBeLessThanOrEqual(0.1 / F + 1e-6);
   });
@@ -983,12 +1003,12 @@ describe("the player", () => {
     publish([4], [done(4)]);
     // The sound starts at audio time 0; the speaker plays it 0.2 s later.
     audio.advance(0.1);
-    expect(player.tick()?.now).toBeCloseTo(0);
+    expect(player.tick(0)?.now).toBeCloseTo(0);
     audio.advance(0.5);
-    expect(player.tick()?.now).toBeCloseTo(0.4);
+    expect(player.tick(0)?.now).toBeCloseTo(0.4);
     // A frame 1.5 s late: the picture shows the frame of the sound, and skips the frames between.
     audio.advance(1.5);
-    expect(player.tick()?.now).toBeCloseTo(1.9);
+    expect(player.tick(0)?.now).toBeCloseTo(1.9);
     expect(frames.at(-1)).toBeCloseTo(1.9 * 60);
     // The position that the paint worker gets is the sound that the worklet makes: 0.2 s ahead.
     expect(player.position()).toBeCloseTo(2.1);
@@ -1001,31 +1021,31 @@ describe("the player", () => {
     publish([4, 4, 4], [done(4), done(4), null]);
     expect(loads).toEqual([0, 1]);
     audio.advance(0.5);
-    player.tick();
+    player.tick(0);
     expect(seeks).toEqual([]);
     // Cross into chapter 1.
     audio.advance(3.55);
-    player.tick();
+    player.tick(0);
     expect(seeks).toHaveLength(1);
     expect(seeks[0]?.chapter).toBe(1);
     expect(seeks[0]?.seconds).toBeCloseTo(0.05);
     // A tick less than 1 s later does not send it again.
     audio.advance(0.5);
-    player.tick();
+    player.tick(0);
     expect(seeks).toHaveLength(1);
     publish([4, 4, 4], [null, done(4), done(4)], { working: false });
     expect(removed).toEqual([0]);
     expect(loads).toEqual([0, 1, 2]);
     expect(plays()).toEqual([0]);
     audio.advance(2);
-    expect(player.tick()?.playback).toBe("playing");
-    expect(player.tick()?.now).toBeCloseTo(6.55);
+    expect(player.tick(0)?.playback).toBe("playing");
+    expect(player.tick(0)?.now).toBeCloseTo(6.55);
     audio.advance(1.5);
-    expect(player.tick()?.now).toBeCloseTo(8.05);
+    expect(player.tick(0)?.now).toBeCloseTo(8.05);
     expect(seeks.map((place) => place.chapter)).toEqual([1, 1, 2]);
     // A play after the end goes back to the start.
     audio.advance(4.5);
-    expect(player.tick()?.playback).toBe("ended");
+    expect(player.tick(0)?.playback).toBe("ended");
     player.play();
     expect(seeks.at(-1)).toEqual({ chapter: 0, seconds: 0 });
   });

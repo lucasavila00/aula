@@ -48,9 +48,9 @@
 // sends): if the sound is late, it falls to 0 exactly there, and the worklet says that it stalled. At
 // each change of the transport it sends a segment of its clock: from an audio time, the position
 // and whether it moves. The picture, the caption and the time read the position at the audio time
-// at the speaker on each animation frame (`heard`): a late frame skips to the sound, and the sound
-// never waits for a frame. While a play command is on its way to the worklet, the position is the
-// position of the command.
+// at the speaker when the picture is on the screen (`heard`, and `ahead` of `tick`), on each
+// animation frame: a late frame skips to the sound, and the sound never waits for a frame. While a play
+// command is on its way to the worklet, the position is the position of the command.
 //
 // The asked start of the video (`start` of `choose`, or `go`) is a paragraph: the position goes to it when the timeline
 // comes. When another voice moves the timeline, the position keeps its place in its chapter, and the worklet moves with it
@@ -304,8 +304,9 @@ export interface Player {
    * Until the state of the video has that speed, the player waits at the position: the sound at the old
    * speed stops at once. */
   speed(speed: number): void;
-  /** Advances to this animation frame: shows its picture; null before a video is chosen. */
-  tick(): Moment | null | undefined;
+  /** Advances to this animation frame: shows its picture; null before a video is chosen. The picture
+   * is on the screen `ahead` seconds after now. */
+  tick(ahead: number): Moment | null | undefined;
 }
 
 /** Where the ready part from video second `from` ends (`readyEnd` on the ready parts). */
@@ -664,16 +665,17 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
       dispatch(current, { type: "speed", facts: facts(current) });
       sync(current);
     },
-    tick: () => {
+    tick: (ahead) => {
       if (!video) return null;
       const current = video;
       // A change of the clock that the browser did not tell comes now, as a "clock" event.
       capabilities.audio.check();
       dispatch(current, { type: "frame", facts: facts(current) });
-      // The picture, the caption and the time follow the sound that the viewer hears: the audio
-      // time at the speaker. They read it at each frame, so a late frame skips to it.
-      const heard = capabilities.audio.heard();
-      const now = positionOf(state, played(heard));
+      // The picture, the caption and the time follow the sound that the viewer hears when they are
+      // on the screen: the audio time at the speaker then. They read it at each frame, so a late
+      // frame skips to it. The sound stops at the end of the video, and so does the picture.
+      const heard = capabilities.audio.heard() + ahead;
+      const now = Math.min(positionOf(state, played(heard)), current.duration);
       const show = shown(state, capabilities.audio.now());
       const caption = draw(current, now, show.running, pace(heard));
       const part = current.working ? makingAt(current.chapters, current.parts, current.duration, now) : null;

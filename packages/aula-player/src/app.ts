@@ -310,10 +310,10 @@ export function pageApp(capabilities: PageCapabilities, site: Site, loadReact: L
   capabilities.document.addEventListener("keydown", (event) => {
     getSlidesMemoized(capabilities).key(event);
   });
-  const tick = (): void => {
+  const tick = (time: number): void => {
     if (state.kind !== "open") return;
     capabilities.page.frame(tick);
-    const moment = player.tick();
+    const moment = player.tick(page.ahead(time));
     if (moment) page.render(moment);
   };
   capabilities.page.frame(tick);
