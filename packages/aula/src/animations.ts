@@ -1600,20 +1600,10 @@ export function PhaseFlow(
   return a;
 }
 
-/** Manim `MoveAlongPath`: the center goes along the path. */
-class AlongPath extends Animation {
-  path: Mobject | undefined | null;
-  override interpolateMobject(alpha: number): void {
-    const p = this.path?.pointFromProportion(this.rateFunc(alpha));
-    if (p != null) this.mobject?.moveTo(p);
-  }
-}
-
 /** Moves the center of the mobject along `path` (Manim `MoveAlongPath`). */
 export function MoveAlongPath(mobject: Mobject, path: Mobject, opts: AnimationOptions = {}): Animation {
-  const a = new AlongPath(mobject, { suspendMobjectUpdating: false, ...opts });
-  a.path = path;
-  return a;
+  const options = { suspendMobjectUpdating: false, ...opts };
+  return engineAnimation(Animation, engine().moveAlongPath(raw(mobject), raw(path)), mobject, options, {});
 }
 
 // --- numbers --------------------------------------------------------------------------
