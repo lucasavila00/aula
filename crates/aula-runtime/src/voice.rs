@@ -1,6 +1,7 @@
 //! The voice of aula and its G2P in native code (ADR 21): the speech and the times of a text (`aula-narration`), with the
-//! files of the asset cache. A run gets a model file that is not there from its host (`hosted`). The first call reads a model, and all the runs of the process use the same weights. Each call
-//! that runs at the same time as another one has a work space of its own.
+//! files of the asset cache. A run first gets each model file that is not there (`hosted`). The first call reads a model, and
+//! all the runs of the process use the same weights. Each call that runs at the same time as another one has a work space of
+//! its own.
 
 use std::collections::HashMap;
 use std::hash::Hash;

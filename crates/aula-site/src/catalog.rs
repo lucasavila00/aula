@@ -1,7 +1,7 @@
 //! The rules on the registry of the narration languages and of the voices (`voices.rs`): which voice speaks
 //! which language, the live voice of a language and its files, and the errors of a voice that a run cannot
-//! make (`voice-not-live`, `voice-not-on-cloud`). The engine gives the registry through WIT (`catalog` and
-//! `voice-files` of the `site` interface); TypeScript has no copy.
+//! make (`voice-not-live`, `voice-not-on-cloud`). The engine gives the registry through WIT (`catalog` of
+//! the `site` interface); TypeScript has no copy.
 
 use aula_diagnostic::Diagnostic;
 use serde::Serialize;
