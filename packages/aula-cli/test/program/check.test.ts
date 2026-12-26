@@ -339,7 +339,10 @@ test(
       exit 1
       "
     `);
-    for (const args of [["timeline", "0"], ["preview", typed.out, "0"]])
+    for (const args of [
+      ["timeline", "0"],
+      ["preview", typed.out, "0"],
+    ])
       expect(await typed.run(args)).toEqual({ ...wrong, files: new Map() });
   },
 );
