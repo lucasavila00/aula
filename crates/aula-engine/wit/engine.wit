@@ -472,13 +472,6 @@ interface engine {
     missing: list<string>,
   }
   shape-text: func(content: string, face: face-style) -> result<shaped-text, diagnostic>;
-  /// The size of a caption (`theme.captions.size`, or the viewer's).
-  enum caption-size { small, medium, large }
-  /// The colours of a caption (`theme.captions.colors`, or the viewer's).
-  enum caption-colors { white-on-dark, yellow-on-dark }
-  /// Draw commands over a frame, in the format of the sampler's (`u32` words, a number as the
-  /// bits of an `f32`), each with path id 0: an outline of `geometry` at that word.
-  record overlay { commands: list<u32>, geometry: list<u32> }
   /// The one size of the paragraph slides of a video and the lines of each paragraph, measured in
   /// `face`: the largest size, at most 28, at which every paragraph fits the inner box of the
   /// slide band, its lines broken by the line break of the captions.
@@ -1463,89 +1456,6 @@ interface engine {
   /// to the frame of the next start. The captions break their lines with the grammar of
   /// `language`, the language of the narration.
   video-timeline: func(chapters: list<chapter-source>, fps: f64, language: narration-language) -> timed-video;
-  /// The picture and rate of `aula export`: its width and height in pixels, and its frames a
-  /// second.
-  record video-format { width: u32, height: u32, fps: u32 }
-  /// The format of `aula export` at `height` (its width is the height × 16 / 9) and `fps`: by
-  /// default 720 at 60 fps.
-  export-format: func(height: option<u32>, fps: option<u32>) -> video-format;
-  /// The captions of `aula export`: drawn in the picture, a subtitle track, an SRT file next to
-  /// the MP4, or none.
-  enum captions-mode { picture, track, srt, off }
-  /// A clip of the video for `aula export`, in the order of the clips of its chapters: its file
-  /// and the file of its picture on the disk, and whether ffmpeg finds sound in it.
-  record export-clip { file: string, picture: option<string>, heard: bool }
-  /// What `aula export` writes: the work folder, the MP4 file, the names of the chapters, the
-  /// captions (`none`: `track`; `captions-on` is `theme.captions.on`), the caption size and
-  /// colours (`theme.captions`), the background of the picture (`#RRGGBB`), the notice of the
-  /// file, the language of the narration and the clips.
-  record export-options {
-    work: string,
-    out: string,
-    chapters: list<string>,
-    format: video-format,
-    captions: option<captions-mode>,
-    captions-on: bool,
-    caption-size: caption-size,
-    caption-colors: caption-colors,
-    background: string,
-    notice: option<string>,
-    language: narration-language,
-    clips: list<export-clip>,
-  }
-  /// One caption of a chapter video of `aula export`: the frames `from..to` of the chapter and
-  /// the draw commands over them.
-  record export-caption { %from: u32, to: u32, over: overlay }
-  /// One chapter video of `aula export` from the scene that the host drew: its MP4 file, the
-  /// scene frame of each video frame, the caption overlays to draw over it, and the arguments of
-  /// ffmpeg that encode the frames (raw RGBA frames on its stdin) to that MP4 file.
-  record export-chapter { video: string, frames: list<u32>, captions: list<export-caption>, ffmpeg: list<string> }
-  /// The steps of `aula export` after the chapters are drawn: render each chapter video, write
-  /// the narration to `audio`, write `concat` (the list of the chapter videos) and `captions`
-  /// (the SRT text) with their text, run ffmpeg with `ffmpeg`, check the sync (`export-sync`),
-  /// and write the SRT text to `srt` when there.
-  record export-steps {
-    chapters: list<export-chapter>,
-    audio: string,
-    concat: tuple<string, string>,
-    captions: tuple<string, string>,
-    ffmpeg: list<string>,
-    srt: option<string>,
-  }
-  /// The scene files of the chapters `chapters` in the work folder `work`, in that order: each
-  /// is `<work>/<chapter>.scene`, where the host writes the scene of a chapter before it draws
-  /// its video.
-  export-scenes: func(work: string, chapters: list<string>) -> list<string>;
-  /// The absolute path of the MP4 file `out` written in the working folder `cwd`: an error
-  /// (`wrong-argument`) when it does not end with `.mp4`.
-  export-path: func(cwd: string, out: string) -> result<string, diagnostic>;
-  /// The plan of `aula export` of `video`. An error when `options.out` does not end with `.mp4`.
-  export-plan: func(video: timed-video, options: export-options) -> result<export-steps, diagnostic>;
-  /// The sync check of `aula export`: the video `out` is `video` seconds long and the narration
-  /// `narration` seconds; more than one frame at `fps` apart is an error.
-  export-sync: func(out: string, video: f64, narration: f64, fps: u32) -> result<_, diagnostic>;
-  /// The result of the check of the video `name` before `aula export`: when `ok` is false the
-  /// export stops (ADR 10) and the stopped line is in `lines`; else it goes on with no line.
-  export-check: func(name: string, ok: bool) -> check-end;
-  /// Whether `aula export` stops after drawing its chapters: true when any chapter failed.
-  export-drawn-stop: func(drawn: list<export-drawn>) -> bool;
-  /// A chapter of `aula export` that was drawn (`ok`) or failed: the `done`th of `total`.
-  record export-drawn { done: u32, total: u32, name: string, ok: bool }
-  /// The result of `aula export`: the MP4 file, its length in seconds and the track of its music
-  /// bed, when it has one.
-  record export-result { file: string, seconds: f64, music: option<string> }
-  /// One cue of `aula export` being narrated: cue `spoken` (from 1) of `count`, with its text.
-  record export-narrating { spoken: u32, count: u32, text: string }
-  /// A step of `aula export` that it prints: a failure, a progress line, or its result line.
-  variant export-event {
-    /// The check of video `name` found errors: the export stops.
-    stopped(string),
-    narrating(export-narrating),
-    drawn(export-drawn),
-    result-line(export-result),
-  }
-  /// The line of `aula export` for `event`.
-  export-line: func(event: export-event) -> string;
   /// The narration of a chapter from its script cues and the speech of its first cues
   /// (`spoken[i]` speaks `cues[i]`; fewer make a prefix), at `sample-rate`: each cue is its
   /// speech and its pause. The caller puts the samples of each speech at its
@@ -1623,11 +1533,6 @@ interface engine {
   /// True when `path` matches the glob pattern `pattern`: `*` is any text in one name, `**` is any
   /// folders, `?` is one character, `[a-z]` is one character of a set, and `{a,b}` is one of its parts.
   matches-glob: func(pattern: string, path: string) -> bool;
-
-  /// The lines of a step of a check, on stdout (`out`) and on stderr (`err`).
-  record check-lines { out: list<string>, err: list<string> }
-  /// The lines at the end of a check, and whether it found no error.
-  record check-end { lines: check-lines, ok: bool }
 }
 
 /// The narrator aula-voice: its inference engine (crates/aula-voice-tts) and the speech of a sentence,
@@ -1705,9 +1610,6 @@ interface music {
     mixer: func(chapter: drawn-timeline, speeches: list<option<list<f32>>>, index: u32, count: u32) -> result<chapter-mix, diagnostic>;
   }
 
-  /// One chapter of a video: its audio (with its tail) and its length without the tail.
-  record mix-part { samples: list<f32>, length: u32 }
-
   /// The mixer of one chapter (crates/aula-stage/src/mix.rs): it keeps the music of the chapter,
   /// and adds the sounds of the cues to it.
   resource chapter-mix {
@@ -1729,10 +1631,6 @@ interface music {
   /// The file of the scene `scene` (the bytes of a `scene-file`): the scene with gzip.
   saved-scene: func(scene: list<u8>) -> mixed-file;
 
-  /// The audio of a video: each chapter after the one before it, with the tail of each chapter
-  /// added to the start of the next. It has the sum of the lengths.
-  join: func(parts: list<mix-part>) -> list<f32>;
-
   /// The bed of the track `track` for `seed`: the take of each instrument, chosen by a fixed
   /// hash (lowbias32 over the UTF-8 bytes of the seed). An error when the track is not in the
   /// library.
@@ -1742,10 +1640,6 @@ interface music {
   /// PCM WAV file at the rate of the narration with the loop length of its track. An error names
   /// the stem and says why; a name that no track of the library has is an error.
   stem-samples: func(wav: list<u8>, name: string) -> result<list<s16>, diagnostic>;
-
-  /// A mono 32-bit float WAV file of `samples` at `rate` (crates/aula-media): the audio track of
-  /// `aula export`. The samples are written as they are.
-  wav-file: func(samples: list<f32>, rate: u32) -> list<u8>;
 }
 
 /// The files of a site of `aula build` (crates/aula-site): every file and every path

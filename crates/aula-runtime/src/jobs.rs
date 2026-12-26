@@ -151,6 +151,11 @@ impl Jobs {
         u32::try_from(self.threads.most(free)).unwrap_or(u32::MAX)
     }
 
+    /// What stops the processes of the run.
+    pub fn stop(&self) -> Arc<Stop> {
+        Arc::clone(&self.stop)
+    }
+
     /// The threads for the jobs of the isolate with the address `isolate`.
     fn grow(&mut self, isolate: usize, free: u64) {
         let Self { threads, stop, run, kept } = self;

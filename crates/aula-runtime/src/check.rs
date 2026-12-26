@@ -3,7 +3,7 @@
 
 use std::sync::Arc;
 
-use aula_check::steps::{BuildCheck, LoadedVideo};
+use aula_check::steps::BuildCheck;
 use aula_check::targets::{self, VideoRun};
 use aula_diagnostic::Diagnostic;
 
@@ -20,7 +20,6 @@ pub fn object<'s>(scope: &mut v8::PinScope<'s, '_>) -> v8::Local<'s, v8::Object>
     let check = v8::Object::new(scope);
     method(scope, check, "runVideos", run_videos);
     method(scope, check, "project", project);
-    method(scope, check, "export", export);
     method(scope, check, "findings", findings);
     check
 }
@@ -53,22 +52,7 @@ fn project<'s>(scope: Scope<'_, 's, '_>, args: Args<'s>, given: Return<'_>) {
     });
     let check = Start::new(scope, steps);
     let Some(check) = settled(scope, check) else { return };
-    start(scope, given, move |first| {
-        let (made, printed) = check.on(first, Some(tell)).of_build(build);
-        (made.map(|made| (made, Vec::new())), printed)
-    });
-}
-
-/// `export(id, loaded)`: a promise of the check of `aula export`.
-fn export(scope: Scope<'_, '_, '_>, args: Args<'_>, given: Return<'_>) {
-    let input = arguments::<(String, LoadedVideo)>(scope, &args, 2, "checks.export");
-    let Some((id, loaded)) = input else { return };
-    let check = Start::new(scope, None);
-    let Some(check) = settled(scope, check) else { return };
-    start(scope, given, move |first| {
-        let (made, printed) = check.on(first, None).of_export(&id, loaded);
-        (made.map(|made| (made, Vec::new())), printed)
-    });
+    start(scope, given, move |first| check.on(first, Some(tell)).of_build(build));
 }
 
 /// `findings(problems)`: the problems of a project that does not load, as the metadata file of a build has them.

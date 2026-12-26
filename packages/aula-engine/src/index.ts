@@ -16,7 +16,7 @@ export {
 } from "./asset.ts";
 export type { Asset, AssetPlace, AssetUse, ResolvedAsset } from "./asset.ts";
 export { captionAt } from "./caption.ts";
-export { diagnosticsOf, planned, wrongArgument } from "./diagnostics.ts";
+export { diagnosticsOf, wrongArgument } from "./diagnostics.ts";
 export { AulaError, Problems, aulaError, fault, inStep, parseJson, settled } from "./errors.ts";
 export type { Either } from "./errors.ts";
 export { PAGE_DATA_ID } from "./site.ts";
@@ -29,17 +29,12 @@ export type {
   ArrowFact,
   CapStyle,
   CaptionBlock,
-  CaptionColors,
-  CaptionSize,
   CaptionWord,
-  CaptionsMode,
   ChapterClip,
   ChapterSource,
-  CheckLines,
   CuePlace,
   DrawnTimeline,
   ClipFile,
-  ExportClip,
   FaceStyle,
   FontDefaults,
   Glyph,
@@ -81,7 +76,6 @@ export type {
   VideoChapter,
   VideoClip,
   VideoCue,
-  VideoFormat,
 } from "./generated/interfaces/aula-engine-engine.js";
 export type {
   ChapterText,
@@ -113,7 +107,6 @@ export type { BedPick } from "./generated/interfaces/aula-engine-music.js";
 export type { CueSpeech, Sentence, SentenceSpeech } from "./generated/interfaces/aula-engine-tts.js";
 export type {
   ChapterDrawing,
-  ChapterDraws,
   ChapterRead,
   ChapterStep,
   CueTime,
@@ -126,12 +119,12 @@ export type {
 export type {
   BuildCheck,
   ChapterDrawn,
-  CheckEnd,
   CheckFinding,
   ListedProject,
   LoadedVideo,
   LoadStep,
   PlacedVideo,
+  ExportDrawn,
   PreviewDrawn,
   ProjectChecked,
   ProjectStep,
@@ -146,6 +139,7 @@ export type {
   VideoRun,
 } from "./generated/check.ts";
 export type { ViewName } from "./generated/interfaces/aula-engine-site.js";
+export type { CaptionColors, CaptionSize } from "./generated/contract.ts";
 export type {
   BedDucks,
   BedMix,

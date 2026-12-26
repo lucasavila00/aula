@@ -13,6 +13,7 @@
 //! | `run` | The end of a check of videos, and the JSON of the commands |
 //! | `preview` | The last lines of `aula preview`, which have the same counts |
 //! | `sheets` | The contact sheets of `aula preview` |
+//! | `export` | The files of `aula export`, the arguments of its ffmpeg, and its lines |
 //! | `snapshot` | The snapshot of a build: the hashes of what each chapter shows and says |
 //!
 //! It is a separate crate because only the commands check a video: the engine of the browser has no part of it. It has no
@@ -20,6 +21,7 @@
 //!
 //! `src/bin/check-types.rs` gives the types to TypeScript.
 
+pub mod export;
 pub mod model;
 pub mod modules;
 pub mod preview;

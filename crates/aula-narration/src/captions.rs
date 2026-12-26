@@ -19,27 +19,57 @@ use aula_caption::{Outlines, Span, Word, longest, shape, unclosed, width};
 use aula_mobject::fonts::house_normal;
 use aula_stage::Clock;
 use aula_stage::narration::Narration;
-use aula_stage::timeline::{Time, VideoChapter};
+use aula_stage::timeline::{Time, Timed, Video, VideoChapter, video};
 
 use crate::caption_words::{Grammar, grammar};
-use aula_narration::lexicon::FrontEnd;
+use crate::lexicon::FrontEnd;
 
 /// The widest line of a caption block, in ems of the house font: about 42 characters.
-pub(crate) const LINE_EMS: f64 = 21.0;
+const LINE_EMS: f64 = 21.0;
 
 /// One caption block: its start and end on the video timeline, the video frames of its chapter
 /// that show it (`from..to`, indices of `VideoChapter::frames`), its one or two lines, and each
 /// written word with the start of its speech (none in an estimate).
 #[derive(Clone, Debug, PartialEq)]
-pub(crate) struct Block {
-    pub(crate) start: Time,
-    pub(crate) end: Time,
-    pub(crate) from: u32,
-    pub(crate) to: u32,
-    pub(crate) lines: Vec<String>,
+pub struct Block {
+    /// Where it starts.
+    pub start: Time,
+    /// Where it ends.
+    pub end: Time,
+    /// Its first video frame in the chapter.
+    pub from: u32,
+    /// The video frame after its last one.
+    pub to: u32,
+    /// Its one or two lines.
+    pub lines: Vec<String>,
     /// The shape of its lines ([`Outlines::block`]).
-    pub(crate) shape: Vec<i32>,
-    pub(crate) words: Vec<(String, Option<Time>)>,
+    pub shape: Vec<i32>,
+    /// Each written word, and the start of its speech.
+    pub words: Vec<(String, Option<Time>)>,
+}
+
+/// The timeline of a video with its captions.
+#[derive(Clone, Debug)]
+pub struct CaptionedVideo {
+    /// The timeline.
+    pub video: Video,
+    /// The caption blocks of each chapter.
+    pub captions: Vec<Vec<Block>>,
+    /// The outlines of the glyphs of the captions, each one time.
+    pub outlines: Vec<i32>,
+}
+
+/// The timeline of a video of `chapters` at `fps` video frames a second, with its captions. `front_end` is the front end of
+/// the language of the narration.
+#[must_use]
+pub fn captioned(chapters: &[Timed], fps: f64, front_end: FrontEnd) -> CaptionedVideo {
+    let video = video(chapters, fps);
+    let mut outlines = Outlines::default();
+    let of = |(chapter, place): (&Timed, &VideoChapter)| {
+        blocks(chapter.narration(), place, &video.clock, front_end, &mut outlines)
+    };
+    let captions = chapters.iter().zip(&video.chapters).map(of).collect();
+    CaptionedVideo { video, captions, outlines: outlines.into_numbers() }
 }
 
 /// The number of words of the first line of `words`: all of them when they fit on one line, else
@@ -182,7 +212,7 @@ fn layout(text: &str, words: &[&str], front_end: FrontEnd) -> Layout {
 /// clock of its picture (or its estimate), later by the start of the chapter on `clock`, the
 /// clock of the video. `front_end` is the front end of the language of the narration. The outlines
 /// of the glyphs go in `outlines`.
-pub(crate) fn blocks(
+fn blocks(
     narration: &Narration,
     chapter: &VideoChapter,
     clock: &Clock,
@@ -244,9 +274,10 @@ fn srt_time(seconds: f64) -> String {
 }
 
 /// The SRT file of `blocks` (UTF-8, with no BOM): empty for no blocks.
-pub(crate) fn srt(blocks: &[Block]) -> String {
+#[must_use]
+pub fn srt<'a>(blocks: impl IntoIterator<Item = &'a Block>) -> String {
     let mut out = String::new();
-    for (i, block) in blocks.iter().enumerate() {
+    for (i, block) in blocks.into_iter().enumerate() {
         if i > 0 {
             out.push('\n');
         }

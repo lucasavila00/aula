@@ -9,7 +9,7 @@ import {
   type ChapterRead,
   type ChapterStep,
   type Diagnostic,
-  type DrawnTimeline,
+  type ExportDrawn,
   engineCues,
   fault,
   getEngine,
@@ -22,18 +22,11 @@ import {
 } from "aula-engine";
 import { timeChapter } from "aula-voice";
 
-/** One chapter drawn on its narration, for JavaScript (`keeps` is `scene`). After an error it has only the findings. */
-export interface ChapterDraw {
-  diagnostics: Diagnostic[];
-  timeline?: DrawnTimeline | null | undefined;
-  scene?: SceneFile | null | undefined;
-}
-
 /** What a step on a chapter gives, and its files. */
 export interface ChapterMade {
-  value: ChapterRead | readonly Diagnostic[] | ChapterDraw | ChapterDrawn | PreviewDrawn;
-  /** With `keeps` as `files`: the scene, then each picture and each clip that it shows. With `pictures`: the scene, then the
-   * file of each of its pictures. */
+  value: ChapterRead | readonly Diagnostic[] | ChapterDrawn | ExportDrawn | PreviewDrawn;
+  /** With `keeps` as `files`: the scene, then each picture and each clip that it shows. With `scene` and `pictures`: the
+   * scene, then the file of each of its pictures. */
   bytes?: Uint8Array[] | null | undefined;
 }
 
@@ -78,8 +71,8 @@ function drawn(
   if (!ok || value == null) return { value: { diagnostics, pictures: [] } };
   const { timeline, pace, scene } = value;
   if (keeps === "scene") {
-    const made = scene ?? fault(`no scene of chapter ${String(chapter)}`);
-    return { value: { diagnostics, timeline, scene: { bytes: made.bytes, pictures: made.pictures } } };
+    const { pictures, bytes } = sceneBytes(scene ?? fault(`no scene of chapter ${String(chapter)}`));
+    return { value: { diagnostics, timeline: { ...timeline, moves: [...timeline.moves] }, pictures }, bytes };
   }
   if (keeps === "pictures") {
     const { pictures, bytes } = sceneBytes(scene ?? fault(`no scene of chapter ${String(chapter)}`));

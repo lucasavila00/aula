@@ -3,7 +3,10 @@
 //! in `aula-stage`'s `music` module; the mix is the engine's. TypeScript has no copy.
 
 use aula_cdn::{Pin, hosted};
-use aula_stage::music::{MAJOR_107, MAJOR_125, MINOR_94};
+use aula_contract::PinnedFile;
+use aula_stage::music::{self, MAJOR_107, MAJOR_125, MINOR_94};
+
+use crate::catalog::pinned_file;
 
 /// One instrument of a track: its name (`pulse`, `piano`, `pad` or `bass`) and the pinned files
 /// of its takes.
@@ -163,11 +166,51 @@ pub fn track(id: &str) -> Option<&'static Track> {
 }
 
 /// The track that has the stem file `name`, if any track of the library has it.
-pub fn stem_track(name: &str) -> Option<&'static Track> {
+fn stem_track(name: &str) -> Option<&'static Track> {
     TRACKS.iter().find(|track| {
         track
             .instruments
             .iter()
             .any(|instrument| instrument.takes.iter().any(|take| take.name == name))
     })
+}
+
+/// A bed of a track: one take of each instrument.
+#[derive(Clone, Debug)]
+pub struct Pick {
+    /// Its name (`major-125: pulse-2 piano-0 pad-1 bass-1`).
+    pub name: String,
+    /// The file of each take, in the order of the instruments.
+    pub files: Vec<PinnedFile>,
+}
+
+/// The bed of the track `track_id` that `seed` picks.
+///
+/// # Errors
+///
+/// The library has no such track.
+pub fn pick(track_id: &str, seed: &str) -> Result<Pick, String> {
+    let track =
+        track(track_id).ok_or_else(|| format!("the music library has no track {track_id}"))?;
+    let takes: Vec<u32> = track.instruments.iter().map(|i| i.takes.len() as u32).collect();
+    let picks = music::pick(seed, &takes);
+    let (mut files, mut names) = (Vec::new(), Vec::new());
+    for (instrument, pick) in track.instruments.iter().zip(picks) {
+        let file = instrument.takes.get(pick as usize).ok_or_else(|| {
+            format!("the music library has no take of {} in {track_id}", instrument.name)
+        })?;
+        files.push(pinned_file(file));
+        names.push(format!("{}-{pick}", instrument.name));
+    }
+    Ok(Pick { name: format!("{track_id}: {}", names.join(" ")), files })
+}
+
+/// The samples of the file `wav` of the take `name`.
+///
+/// # Errors
+///
+/// It is not a mono 16-bit WAV file at the rate of the narration with the loop length of its track, or no track has it.
+pub fn samples(wav: &[u8], name: &str) -> Result<Vec<i16>, String> {
+    let track = stem_track(name).and_then(|track| music::track(track.id));
+    aula_media::stem_samples(wav, name, music::RATE as u32, track.map(|track| track.loop_samples))
 }

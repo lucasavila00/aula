@@ -9,10 +9,8 @@ data), the site list (`site-<hash>.json`) and `llms.txt` as text, the media file
 of the site (the page of each view of each video and of each playlist, the folder of each video), and the hosted files that a site has and the place of each. It also has the one registry of the narration languages and
 of the voices (`catalog`), the text models (`text_models`) and the music stem library (`stems`):
 a site lists them, and each hosted file is pinned there. It checks the link ids of the videos (`link_id`). It diffs the snapshots
-of two builds (`snapshot`), for aula-cloud. It has the jobs of the
-renderer of the `aula` program (`render`), and the modules of a repository with the rules of its imports
-(`modules`). TypeScript has the types of a site, of the jobs and of the modules from this
-crate (`src/bin/typescript.rs`).
+of two builds (`snapshot`), for aula-cloud. It has the modules of a repository with the
+rules of its imports (`modules`). TypeScript has the types of a site and of the modules from this crate (`src/bin/typescript.rs`).
 
 It is a separate crate because every file and every path of a site is made here and only here.
 The CLI reads the built page, gives it here with what its repository says (`site_files`), and writes

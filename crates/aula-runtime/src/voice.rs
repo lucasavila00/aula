@@ -8,15 +8,15 @@ use std::hash::Hash;
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
-use std::sync::mpsc::{Receiver, RecvTimeoutError};
+use std::sync::mpsc::Receiver;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use aula_contract::{NarrationLanguage, PinnedFile, SpokenSentence};
 use aula_diagnostic::{Diagnostic, Location};
-use aula_narration::cue::{CueTime, MeasuredCue, measured, time};
+use aula_narration::cue::{CueSpeech, CueTime, MeasuredCue, joined, measured, time};
 use aula_narration::lexicon::FrontEnd;
 use aula_narration::script::{Cue, Lexicon, Script, VideoText};
-use aula_narration::speech::{self, Said, SentenceTime, SpokenSpeech, g2p_name};
+use aula_narration::speech::{self, Said, SentenceSpeech, SentenceTime, SpokenSpeech, g2p_name};
 use aula_narration::stored::{Cache, Stored};
 use aula_narration::text::{Reader, check_symbols};
 use aula_script::pace::speech_by_level;
@@ -31,7 +31,7 @@ use crate::host::{Args, Either, Failure, Return, Scope, from_json, json, read, w
 use crate::hosted::{self, Failed, Got, get_alone};
 use crate::jobs::{self, Done, Work};
 use crate::kept::Kept;
-use crate::limits::{LOOK, Own};
+use crate::limits::Own;
 use crate::run::State;
 use crate::{Files, Host};
 
@@ -266,6 +266,15 @@ impl Voice {
         self.reads(|reader| speech::speak(reader, sentence, model))
     }
 
+    /// The speech of `sentence`: the kept one, or that of the model.
+    fn kept_speech(&self, sentence: &SpokenSentence) -> Result<SentenceSpeech, Diagnostic> {
+        let file = self.cache().speech(sentence)?;
+        match self.kept(&file)? {
+            Some(kept) => Ok(kept),
+            None => self.keep(&file, &self.speech(sentence)?.speech),
+        }
+    }
+
     /// The predicted time of `sentence`: the kept one, or that of the model.
     fn time(&self, sentence: &SpokenSentence) -> Result<SentenceTime, Diagnostic> {
         let file = self.cache().time(sentence)?;
@@ -327,15 +336,9 @@ pub fn speak(scope: Scope<'_, '_, '_>, args: Args<'_>, given: Return<'_>) {
     let Some(sentence) = from_json::<SpokenSentence>(scope, args.get(1), "voice.speak") else {
         return;
     };
-    let work = move |_: &_| {
-        let speech = || {
-            let file = voice.cache().speech(&sentence)?;
-            match voice.kept(&file)? {
-                Some(kept) => Ok(kept),
-                None => voice.keep(&file, &voice.speech(&sentence)?.speech),
-            }
-        };
-        speech().map_or_else(|error| answer::<()>(Err(error)), |speech| Ok(Done::Speech(speech)))
+    let work = move |_: &_| match voice.kept_speech(&sentence) {
+        Ok(speech) => Ok(Done::Speech(speech)),
+        Err(error) => answer::<()>(Err(error)),
     };
     start(scope, given, vec![call.weights(), call.g2p()], vec![Box::new(work)]);
 }
@@ -453,22 +456,17 @@ impl Narrator {
         if let Some(got) = kept {
             return Ok(got.clone());
         }
-        loop {
-            match file.recv_timeout(LOOK) {
-                Ok(got) => return Ok(kept.insert(got).clone()),
-                Err(RecvTimeoutError::Timeout) if !self.ended() => {}
-                Err(_) => return Err(ended()),
-            }
-        }
+        let got = hosted::wait(file, || self.ended()).ok_or_else(ended)?;
+        Ok(kept.insert(got).clone())
     }
 
-    /// Does `pieces` at the same time, as far as the cores hold them.
+    /// Does `pieces` at the same time, at most `most`, as far as the cores hold them.
     fn at_once<T: Send>(
         &self,
+        most: usize,
         pieces: Vec<impl FnOnce() -> Result<T, Diagnostic> + Send>,
     ) -> Result<Vec<T>, Diagnostic> {
-        let count = pieces.len();
-        let made = jobs::at_once(&self.voice.kept, self.own.run, count, || self.ended(), pieces);
+        let made = jobs::at_once(&self.voice.kept, self.own.run, most, || self.ended(), pieces);
         made.ok_or_else(ended)?.into_iter().collect()
     }
 
@@ -480,7 +478,7 @@ impl Narrator {
             let lexicon = &lexicon;
             move || voice.reads(|reader| Ok(text.read(part, lexicon, reader)))
         };
-        let parts = self.at_once((0..text.parts()).map(read).collect())?;
+        let parts = self.at_once(text.parts(), (0..text.parts()).map(read).collect())?;
         Ok(text.script(parts, &lexicon, FrontEnd::of(voice.language)))
     }
 
@@ -505,7 +503,48 @@ impl Narrator {
             done(ends.fetch_add(1, Ordering::Relaxed) + 1);
             Ok(time(times, cue.sentence_pause))
         };
-        self.at_once(cues.iter().map(|cue| || time_of(cue)).collect())
+        self.at_once(cues.len(), cues.iter().map(|cue| || time_of(cue)).collect())
+    }
+
+    /// The speech of each of `cues`, of which each one has something to say, after `times`. At most `most` sentences run at the
+    /// same time. The speech of the sentences is in the asset cache after the first call. `speaking` gets the index of each
+    /// cue, in their order, when each cue before it has its speech.
+    pub fn speak(
+        &self,
+        cues: &[&Cue],
+        most: usize,
+        speaking: impl Fn(usize) + Sync,
+    ) -> Result<Vec<CueSpeech>, Diagnostic> {
+        let sentences = cues.iter().map(|cue| cue.spoken_sentences());
+        let sentences = sentences.collect::<Result<Vec<_>, _>>()?;
+        // The number of the sentences of each cue with no speech yet, and the first cue that has one.
+        let open: Vec<_> = sentences.iter().map(Vec::len).collect();
+        let open = Mutex::new((open, 0));
+        speaking(0);
+        let ends = |cue: usize| {
+            let (open, first) = &mut *lock(&open);
+            open[cue] -= 1;
+            while open.get(*first) == Some(&0) {
+                *first += 1;
+                if *first < cues.len() {
+                    speaking(*first);
+                }
+            }
+        };
+        let speech_of = |(cue, sentence): (usize, &SpokenSentence)| {
+            let speech = self.voice.kept_speech(sentence)?;
+            ends(cue);
+            Ok(speech)
+        };
+        let all = sentences.iter().enumerate();
+        let all = all.flat_map(|(cue, own)| own.iter().map(move |sentence| (cue, sentence)));
+        let speech_of = &speech_of;
+        let pieces = all.map(|one| move || speech_of(one)).collect();
+        let mut speech = self.at_once(most, pieces)?.into_iter();
+        let cue = |(cue, own): (&&Cue, &Vec<_>)| {
+            joined(speech.by_ref().take(own.len()).collect(), cue.sentence_pause)
+        };
+        Ok(cues.iter().zip(&sentences).map(cue).collect())
     }
 }
 

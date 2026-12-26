@@ -12,7 +12,7 @@ import { Lazy, stackFrames, videoText } from "aula-engine";
 import { AulaChapter, AulaThumbnail, AulaVideo, m, paragraph, readChapter, say, videoRun } from "@beff/aula";
 import { expect, test } from "vitest";
 
-import { narrateScript } from "aula-voice";
+import { cueSpeech, narratedChapter } from "aula-voice";
 import { programSpeech } from "./program-voice.ts";
 import { lazy, resolvedVideo } from "@beff/aula/test";
 import { spokenSamples } from "./test-inputs.ts";
@@ -89,9 +89,8 @@ test("the pauses that the viewer hears are the set pauses", { tags: ["program"],
   ]);
   expect(cues[0]?.pause).toBe(2);
   const speak = await programSpeech(tested, "en", cues);
-  const chapters = await narrateScript(tested, speak, [cues], () => undefined);
-  const [chapter] = chapters;
-  if (!chapter) throw new Error("no chapter");
+  const speeches = await Promise.all(cues.map((cue) => cueSpeech(tested, cue, speak)));
+  const chapter = narratedChapter(tested, cues, speeches);
   const samples = spokenSamples(chapter);
   const { sampleRate } = chapter.narration;
   const heard = silences(samples, sampleRate, 0.6);

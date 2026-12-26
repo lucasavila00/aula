@@ -4,7 +4,7 @@
 import type { Capabilities } from "@beff/diy";
 
 import { Problems } from "./errors.ts";
-import { diagnosticOf, engineCall, error, type Host } from "./run.ts";
+import { diagnosticOf, error, type Host } from "./run.ts";
 import type { RunStorageCapability } from "./run-storage.ts";
 import type { Diagnostic } from "./generated/interfaces/aula-engine-types.js";
 
@@ -13,14 +13,6 @@ import type { Diagnostic } from "./generated/interfaces/aula-engine-types.js";
  * location and no frames, because aula's own code is not at fault. */
 export function wrongArgument(message: string, hint?: string | null | undefined): Problems {
   return new Problems([error(message, { code: "wrong-argument", ...(hint == null ? {} : { hint }) })]);
-}
-
-/** Runs a plan call of the engine (`run-videos`, `run-targets`, `paragraph-cue`): its value, or
- * Problems with the diagnostic of its error, which the CLI prints as an argument error. */
-export function planned<T>(capabilities: Capabilities<RunStorageCapability>, run: () => T): T {
-  const ran = engineCall(capabilities, run);
-  if (ran._tag === "Left") throw new Problems([ran.left]);
-  return ran.right;
 }
 
 /** The diagnostics of anything thrown: Problems as they are, any other error as one diagnostic

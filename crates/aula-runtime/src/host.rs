@@ -5,17 +5,15 @@ use std::io::{self, ErrorKind};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use aula_site::render::{Clip, Ran};
 use nix::errno::Errno;
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 
-use crate::ffmpeg::cannot_run;
 use crate::files::{Files, Kind};
 use crate::jobs::{self, Done};
 use crate::run::{State, string};
 use crate::web::{IN_HEAP, bytes, method, number, throw_type};
-use crate::{Env, chapters, check, draw, highlight, hosted, outside, project, site, voice, wasm};
+use crate::{Env, check, draw, highlight, hosted, outside, project, site, voice, wasm};
 
 pub type Scope<'a, 's, 'i> = &'a mut v8::PinScope<'s, 'i>;
 pub type Args<'s> = v8::FunctionCallbackArguments<'s>;
@@ -72,12 +70,10 @@ pub fn object<'s>(scope: &mut v8::PinScope<'s, '_>) -> v8::Local<'s, v8::Object>
 
     let draw = v8::Object::new(scope);
     method(scope, draw, "firstFrame", first_frame);
-    method(scope, draw, "clip", clip);
     set(scope, host, "draw", draw.into());
     let project = project::object(scope, true);
     set(scope, host, "project", project.into());
     add_own(scope, host);
-    method(scope, host, "ffmpeg", ffmpeg);
     let site = site::object(scope);
     set(scope, host, "site", site.into());
 
@@ -93,9 +89,6 @@ pub fn object<'s>(scope: &mut v8::PinScope<'s, '_>) -> v8::Local<'s, v8::Object>
         method(scope, voice, "script", voice::script);
         method(scope, voice, "speak", voice::speak);
         method(scope, voice, "measure", voice::measure);
-        let chapters = v8::Object::new(scope);
-        method(scope, chapters, "draw", chapters::draw);
-        set(scope, host, "chapters", chapters.into());
         let checks = check::object(scope);
         set(scope, host, "checks", checks.into());
     }
@@ -464,37 +457,4 @@ fn highlight_code(scope: Scope<'_, '_, '_>, args: Args<'_>, given: Return<'_>) {
     if let Some(code) = json(scope, &args, "highlight") {
         site::answer(scope, given, &highlight::highlight(&code));
     }
-}
-
-/// The value of the promise of a job that ran ffmpeg.
-fn ended(ran: Option<Ran>) -> Result<Done, Failure> {
-    serde_json::to_string(&ran).map(Done::Json).map_err(|error| error.to_string().into())
-}
-
-/// `draw.clip(job)`: a promise of how ffmpeg ended, or null.
-fn clip(scope: Scope<'_, '_, '_>, args: Args<'_>, given: Return<'_>) {
-    let Some(job) = json::<Clip>(scope, &args, "draw.clip") else { return };
-    if may_change(scope).is_none() {
-        return;
-    }
-    let State { host, files, .. } = State::of(scope);
-    let (command, files) = (host.ffmpeg(), Arc::clone(files));
-    jobs::start(scope, given, move |stop| {
-        let command = command.map_err(|error| cannot_run(&error))?;
-        ended(draw::clip(&*files, &job, command, stop)?)
-    });
-}
-
-/// `ffmpeg(args)`: a promise of how ffmpeg ended, or null.
-fn ffmpeg(scope: Scope<'_, '_, '_>, args: Args<'_>, given: Return<'_>) {
-    let Some(args) = json::<Vec<String>>(scope, &args, "ffmpeg") else { return };
-    if may_change(scope).is_none() {
-        return;
-    }
-    let command = State::of(scope).host.ffmpeg();
-    jobs::start(scope, given, move |stop| {
-        let mut command = command.map_err(|error| cannot_run(&error))?;
-        command.args(args);
-        ended(stop.run(command, None)?)
-    });
 }

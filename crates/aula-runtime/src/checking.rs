@@ -1,8 +1,9 @@
-//! The check of a project: `aula check`, `aula timeline`, `aula preview` (`preview`), and the checks of `aula build` and `aula export`. The work is on a
-//! thread of its own. JavaScript does only the steps that run the code of the project: the first isolate lists the videos,
+//! The commands that check a project: `aula check`, `aula timeline`, `aula preview` (`preview`), `aula export` (`export`), and
+//! the check of `aula build`. The work is on a thread of its own. JavaScript does only the steps that run the code of the project: the first isolate lists the videos,
 //! loads them and calls the rules of their themes (`ProjectStep`), and the other isolates do the steps of the chapters
 //! (`chapters`).
 
+mod export;
 mod preview;
 
 use std::collections::{BTreeSet, HashSet};
@@ -37,6 +38,7 @@ use serde::de::DeserializeOwned;
 use crate::chapters::{Checked, Failed, Steps, checked, guarded, narrator, of_json, pool_of};
 use crate::host::{self, Either, Failure, look};
 use crate::isolates::{Pool, Stepped};
+use crate::jobs;
 use crate::limits::Own;
 use crate::outside::{self, First, keep_function};
 use crate::project::{self, Project};
@@ -117,6 +119,12 @@ impl Selected {
     fn videos(&self) -> impl Iterator<Item = &ListedVideo> {
         let of = |id: &String| self.project.videos.iter().find(|video| video.id == *id);
         self.ids.iter().filter_map(of)
+    }
+
+    /// The id of the video of a command that needs one.
+    fn one(&self) -> Result<&str, Failed> {
+        let id = self.ids.first().map(String::as_str);
+        id.ok_or_else(|| Failed::Isolate("no video".to_owned()))
     }
 }
 
@@ -272,6 +280,44 @@ impl Checking {
         Ok((videos.into_iter().zip(bytes).map(of).collect(), last))
     }
 
+    /// Loads the video `id`, with only `chapters` when it has some.
+    fn load_one(&self, id: &str, chapters: Option<Vec<u32>>) -> Result<LoadedVideo, Failed> {
+        let step = LoadStep { videos: vec![id.to_owned()], chapters, thumbnails: false };
+        let loaded = self.load(step)?.0.into_iter().next();
+        let loaded = loaded.ok_or_else(|| Failed::Isolate("no video loaded".to_owned()))?;
+        Ok(loaded.map_err(Failed::Problems)?.0)
+    }
+
+    /// Waits for the types: a command changes no file before they are correct.
+    fn may_change(&self) -> Result<(), Failed> {
+        let passes = self.first.ask(|scope| State::of(scope).all_types_pass());
+        if passes == Some(true) { Ok(()) } else { Err(ended()) }
+    }
+
+    /// How many works of the drawing or of the voice run at the same time, as far as the cores and the free memory hold them.
+    fn most(&self) -> Result<usize, Failed> {
+        let most = self.first.ask(|scope| {
+            let state = State::of(scope);
+            state.jobs.at_once(state.free_memory())
+        });
+        Ok(most.ok_or_else(ended)? as usize)
+    }
+
+    /// Does `works` at the same time (`most`): what each one gave, in their order.
+    fn at_once<T: Send>(
+        &self,
+        works: Vec<impl FnOnce() -> Result<T, Failed> + Send>,
+    ) -> Result<Vec<T>, Failed> {
+        let most = self.most()?;
+        let made = jobs::at_once(&self.kept, self.own.run, most, || self.own.ended(), works);
+        made.ok_or_else(ended)?.into_iter().collect()
+    }
+
+    /// What the code of the chapters wrote since the last call.
+    fn take_printed(&self) -> Vec<Printed> {
+        std::mem::take(&mut *self.printed.lock().unwrap_or_else(PoisonError::into_inner))
+    }
+
     fn print(&self, printed: Vec<Printed>) {
         self.printed.lock().unwrap_or_else(PoisonError::into_inner).extend(printed);
     }
@@ -291,49 +337,23 @@ impl Checking {
         }
     }
 
-    /// Checks one video, with no other one at the same time.
-    fn alone(&self, video: VideoToCheck) -> Result<CheckedVideo, Failed> {
-        let steps = Steps::new(Arc::clone(&self.pool), video.id.clone(), None);
-        let made = made_of(&steps, &self.narrator, video);
-        self.print(steps.printed());
-        made.map(|(model, _)| model)
-    }
-
     /// `aula timeline`: the text, and whether it has no error.
     fn timeline(&self, command: &Command) -> Result<ProjectChecked, Failed> {
         let selected = self.select(command.name, command.video.as_deref(), true)?;
         let plan = run_targets(&numbers(selected.videos().next()), &command.positional)?;
         let chapters = plan.chapters.clone();
-        let step = LoadStep { videos: selected.ids.clone(), chapters, thumbnails: false };
-        let (loaded, _) = self.load(step)?;
-        let video = selected.ids.first().zip(loaded.into_iter().next());
-        let (id, loaded) = video.ok_or_else(|| Failed::Isolate("no video loaded".to_owned()))?;
-        let (loaded, _) = loaded.map_err(Failed::Problems)?;
+        let id = selected.one()?;
+        let loaded = self.load_one(id, chapters)?;
         let plan = run_targets(&loaded.names, &command.positional)?;
         let video = VideoToCheck { warnings_are_errors: false, ..self.video(id, loaded, plan) };
-        let model = self.alone(video)?;
+        let steps = Steps::new(Arc::clone(&self.pool), video.id.clone(), None);
+        let made = made_of(&steps, &self.narrator, video);
+        self.print(steps.printed());
+        let (model, _) = made?;
         let text = if command.json { timeline_json(&model) } else { timeline_text(&model) };
         let lines = text.strip_suffix('\n').unwrap_or(&text).split('\n').map(str::to_owned);
         let ok = model.errors == 0;
         Ok(ProjectChecked { lines: lines.collect(), ok, findings: vec![], snapshot: None })
-    }
-
-    /// The check of `aula export`: each open move is an error.
-    fn export(&self, id: &str, loaded: LoadedVideo) -> Result<CheckEnd, Failed> {
-        let plan = run_targets(&loaded.names, &[])?;
-        let parts = loaded.thumbnail.clone();
-        let video =
-            VideoToCheck { parts, open_moves_are_errors: true, ..self.video(id, loaded, plan) };
-        let warnings_are_errors = video.warnings_are_errors;
-        let model = Box::new(self.alone(video)?);
-        Ok(end(CheckRun {
-            label: id.to_owned(),
-            videos: vec![VideoOutcome::Checked { model }],
-            playlist: vec![],
-            json: false,
-            warnings_are_errors,
-            site: false,
-        }))
     }
 
     /// The problem of the link id of each listed video.
@@ -590,21 +610,12 @@ impl Checking {
         work: impl FnOnce(&Self) -> Result<T, Failed>,
     ) -> (Result<T, Failed>, Vec<Printed>) {
         let made = guarded(|| work(&self));
-        (made, self.printed.into_inner().unwrap_or_else(PoisonError::into_inner))
+        (made, self.take_printed())
     }
 
     /// The check of `aula build`.
     pub fn of_build(self, build: BuildCheck) -> (Result<ProjectChecked, Failed>, Vec<Printed>) {
         self.ends(|run| run.project(&Scope { given: &[], only: None, build }, false))
-    }
-
-    /// The check of `aula export` of the video `id`.
-    pub fn of_export(
-        self,
-        id: &str,
-        loaded: LoadedVideo,
-    ) -> (Result<CheckEnd, Failed>, Vec<Printed>) {
-        self.ends(|run| run.export(id, loaded))
     }
 
     fn of_command(
@@ -615,6 +626,7 @@ impl Checking {
         self.ends(|run| match command.name {
             CommandName::Timeline => run.timeline(command),
             CommandName::Preview => run.preview(cwd, command),
+            CommandName::Export => run.export(cwd, command),
             _ => {
                 let only = command.video.as_deref();
                 let build = BuildCheck::default();
@@ -624,7 +636,7 @@ impl Checking {
     }
 }
 
-/// Runs `command`, `aula check`, `aula timeline` or `aula preview`: the exit code. `entry` is the module of the program.
+/// Runs `command`, `aula check`, `aula timeline`, `aula preview` or `aula export`: the exit code. `entry` is the module of the program.
 pub fn run(
     scope: &mut v8::PinScope<'_, '_>,
     entry: &str,
@@ -633,25 +645,29 @@ pub fn run(
     let folder =
         resolve(&State::of(scope).host.env().cwd, command.repository.as_deref().unwrap_or("."));
     let (made, printed) = made(scope, entry, command, &folder)?;
-    let failed = |failure: Failure| failure.message;
-    let state = State::of(scope);
-    state.show(None).map_err(failed)?;
-    for Printed { message, text } in printed {
-        state.say(&text, message).map_err(failed)?;
-    }
     let (text, code, message) = match made {
-        Ok(ProjectChecked { lines, ok, .. }) => {
-            (lines.iter().map(|line| format!("{line}\n")).collect(), i32::from(!ok), false)
-        }
+        Ok(ProjectChecked { lines, ok, .. }) => (text_of(&lines), i32::from(!ok), false),
         Err(problems) if command.json => {
             (format!("{}\n", check_error_json(base_name(&folder), problems)), 1, false)
         }
         Err(problems) => (report::text(&problems), 1, true),
     };
-    if !text.is_empty() {
-        state.say(&text, message).map_err(failed)?;
-    }
+    say(State::of(scope), printed, &text, message).map_err(|failure| failure.message)?;
     Ok(code)
+}
+
+/// The text of `lines`.
+fn text_of(lines: &[String]) -> String {
+    lines.iter().map(|line| format!("{line}\n")).collect()
+}
+
+/// Writes what the code of the chapters wrote, then `text`, in place of the line of the progress.
+fn say(state: &mut State, printed: Vec<Printed>, text: &str, message: bool) -> Result<(), Failure> {
+    state.show(None)?;
+    for Printed { message, text } in printed {
+        state.say(&text, message)?;
+    }
+    if text.is_empty() { Ok(()) } else { state.say(text, message) }
 }
 
 /// What a command made: its lines or its errors, and what the code of the chapters wrote.

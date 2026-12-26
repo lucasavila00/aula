@@ -1,0 +1,43 @@
+//! Files with a function that sees each read.
+
+use std::io;
+use std::path::{Path, PathBuf};
+
+use aula_runtime::{Files, Kind};
+
+/// `files`, with `read`, which gets the path of each file before its read.
+pub struct Seen<F, R> {
+    pub files: F,
+    pub read: R,
+}
+
+impl<F: Files, R: Fn(&Path) + Send + Sync> Files for Seen<F, R> {
+    fn read(&self, path: &Path) -> io::Result<Vec<u8>> {
+        (self.read)(path);
+        self.files.read(path)
+    }
+    fn write(&self, path: &Path, bytes: &[u8]) -> io::Result<()> {
+        self.files.write(path, bytes)
+    }
+    fn list(&self, path: &Path) -> io::Result<Vec<(String, Kind)>> {
+        self.files.list(path)
+    }
+    fn stat(&self, path: &Path, follow: bool) -> io::Result<(Kind, u64)> {
+        self.files.stat(path, follow)
+    }
+    fn make_folder(&self, path: &Path) -> io::Result<()> {
+        self.files.make_folder(path)
+    }
+    fn remove_file(&self, path: &Path) -> io::Result<()> {
+        self.files.remove_file(path)
+    }
+    fn remove_folder(&self, path: &Path) -> io::Result<()> {
+        self.files.remove_folder(path)
+    }
+    fn rename(&self, from: &Path, to: &Path) -> io::Result<()> {
+        self.files.rename(from, to)
+    }
+    fn real(&self, path: &Path) -> io::Result<PathBuf> {
+        self.files.real(path)
+    }
+}

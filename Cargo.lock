@@ -230,8 +230,11 @@ dependencies = [
 name = "aula-check"
 version = "0.1.0"
 dependencies = [
+ "aula-caption",
+ "aula-command",
  "aula-contract",
  "aula-diagnostic",
+ "aula-mobject",
  "aula-narration",
  "aula-scene",
  "aula-script",
@@ -540,9 +543,11 @@ dependencies = [
 name = "aula-narration"
 version = "0.1.0"
 dependencies = [
+ "aula-caption",
  "aula-contract",
  "aula-diagnostic",
  "aula-media",
+ "aula-mobject",
  "aula-script",
  "aula-site",
  "aula-stage",

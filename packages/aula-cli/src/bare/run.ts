@@ -26,11 +26,9 @@ import type { NarratorCapability, Narrators } from "aula-voice";
 
 import { keptNarrators } from "../aula-voice.ts";
 import type {
-  ChaptersCapability,
   ChecksCapability,
   DrawCapability,
   EnvCapability,
-  FfmpegCapability,
   HostedCapability,
   NativeVoiceCapability,
   CommandProjectCapability,
@@ -50,12 +48,10 @@ import { mathjax } from "./mathjax.ts";
 /** The capabilities of a run on a host. */
 type HostCapability =
   | AssetsCapability
-  | ChaptersCapability
   | ChecksCapability
   | ClockCapability
   | DrawCapability
   | EnvCapability
-  | FfmpegCapability
   | FsCapability
   | HighlightCapability
   | HostedCapability
@@ -109,7 +105,6 @@ function bagOf(host: Host, log: Log, runStorage: RunStorage): Capabilities<HostC
     nativeVoice: host.voice,
     hosted: host.hosted,
     http,
-    ffmpeg: host.ffmpeg,
     highlight: host.highlight,
     site: host.site,
     stopping: host.stopping,
@@ -129,7 +124,6 @@ function bagOf(host: Host, log: Log, runStorage: RunStorage): Capabilities<HostC
       of: (language) => getNarratorsMemoized().of(language),
       files: (language) => getNarratorsMemoized().files(language),
     },
-    chapters: host.chapters,
     checks: host.checks,
   });
   return capabilities;

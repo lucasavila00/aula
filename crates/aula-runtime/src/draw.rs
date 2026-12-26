@@ -4,12 +4,12 @@ use std::io::{ErrorKind, Write};
 use std::path::Path;
 use std::process::Command;
 
+use aula_check::export::{ExportCaption, ExportChapter};
 use aula_check::sheets::{Sheet, Tile, TileEmbed};
 use aula_render::{Player, embed_still, png, sheet};
-use aula_site::render::{Caption, Clip, Ran};
 
 use crate::Files;
-use crate::ffmpeg::Stop;
+use crate::ffmpeg::{Ran, Stop};
 use crate::host::{Failure, read};
 
 /// The file of a scene, and the file of each of its pictures by its name.
@@ -20,6 +20,14 @@ pub struct Scene {
 }
 
 impl Scene {
+    /// The scene of a step whose bytes are `bytes`, with pictures that have the names `names`: none when the step gave no
+    /// bytes.
+    pub fn of(bytes: Vec<Vec<u8>>, names: Vec<String>) -> Option<Self> {
+        let mut bytes = bytes.into_iter();
+        let scene = bytes.next()?;
+        Some(Self { bytes: scene, pictures: names.into_iter().zip(bytes).collect() })
+    }
+
     fn player(&self) -> Result<Player, Failure> {
         Player::load(self.bytes.clone(), |name| {
             let found = self.pictures.iter().find(|(picture, _)| picture == name);
@@ -105,29 +113,32 @@ pub fn make_folder(files: &dyn Files, folder: &Path) -> Result<(), Failure> {
         .map_err(|error| Failure::of_file(&error, &format!("mkdir '{}'", folder.display())))
 }
 
-/// Draws the frames of `job`, each with its caption over it, and `ffmpeg` encodes them to the video: how
-/// it ended. `None` when it is not on the PATH.
+/// Starts ffmpeg.
+pub struct Encoder<'a> {
+    /// It has its arguments.
+    pub ffmpeg: Command,
+    pub stop: &'a Stop,
+}
+
+/// Draws the frames of `chapter`, each with its caption over it, at `width` × `height` pixels. `encoder` encodes them to the
+/// video: how it ended. `None` when it is not on the PATH.
 pub fn clip(
-    files: &dyn Files,
-    job: &Clip,
-    mut ffmpeg: Command,
-    stop: &Stop,
+    scene: &Scene,
+    chapter: &ExportChapter,
+    (width, height): (u16, u16),
+    Encoder { ffmpeg, stop }: Encoder<'_>,
 ) -> Result<Option<Ran>, Failure> {
-    let mut scene = load(files, &job.scene)?;
-    if let Some(folder) = Path::new(&job.out).parent() {
-        make_folder(files, folder)?;
-    }
-    ffmpeg.args(&job.ffmpeg);
+    let mut scene = scene.player()?;
     stop.run(
         ffmpeg,
         Some(&mut |stdin| {
-            for (k, frame) in job.frames.iter().enumerate() {
+            for (k, frame) in chapter.frames.iter().enumerate() {
                 stop.check()?;
                 let over =
-                    job.captions.iter().find(|caption| (caption.from..caption.to).contains(&k));
+                    chapter.captions.iter().find(|caption| (caption.from..caption.to).contains(&k));
                 let over =
-                    over.map(|Caption { commands, geometry, .. }| (&**commands, &**geometry));
-                let picture = scene.rgba(*frame, job.width, job.height, over);
+                    over.map(|ExportCaption { commands, geometry, .. }| (&**commands, &**geometry));
+                let picture = scene.rgba(*frame, width, height, over);
                 match stdin.write_all(picture) {
                     // ffmpeg stopped: its exit code and its message say why.
                     Err(error) if error.kind() == ErrorKind::BrokenPipe => break,

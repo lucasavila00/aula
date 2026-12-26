@@ -7,8 +7,6 @@
 //! checked, and every rule that a chapter breaks is an error with its diagnostic. The crates below
 //! know nothing of WebAssembly or of JavaScript.
 
-mod caption;
-mod caption_words;
 mod chapter;
 mod convert;
 mod file_use;
@@ -545,45 +543,8 @@ impl Guest for Component {
         language: crate::bindings::aula::engine::types::NarrationLanguage,
     ) -> bindings::exports::aula::engine::engine::TimedVideo {
         let chapters: Vec<_> = chapters.into_iter().map(convert::timed).collect();
-        let video = aula_stage::timeline::video(&chapters, fps);
         let front_end = aula_narration::lexicon::FrontEnd::of(language.into());
-        let mut outlines = aula_caption::Outlines::default();
-        let captions = chapters
-            .iter()
-            .zip(&video.chapters)
-            .map(|(c, v)| caption::blocks(c.narration(), v, &video.clock, front_end, &mut outlines))
-            .collect();
-        convert::video_record(video, captions, outlines.into_numbers())
-    }
-    fn export_format(
-        height: Option<u32>,
-        fps: Option<u32>,
-    ) -> bindings::exports::aula::engine::engine::VideoFormat {
-        plan::export::export_format(height, fps)
-    }
-    fn export_scenes(work: String, chapters: Vec<String>) -> Vec<String> {
-        plan::export::export_scenes(work, chapters)
-    }
-    fn export_path(cwd: String, out: String) -> Result<String, Diagnostic> {
-        plan::export::export_path(&cwd, &out)
-    }
-    fn export_plan(
-        video: bindings::exports::aula::engine::engine::TimedVideo,
-        options: bindings::exports::aula::engine::engine::ExportOptions,
-    ) -> Result<bindings::exports::aula::engine::engine::ExportSteps, Diagnostic> {
-        plan::export::export_plan(video, options)
-    }
-    fn export_line(event: bindings::exports::aula::engine::engine::ExportEvent) -> String {
-        plan::export::export_line(event)
-    }
-    fn export_check(name: String, ok: bool) -> bindings::exports::aula::engine::engine::CheckEnd {
-        plan::export::export_check(name, ok)
-    }
-    fn export_drawn_stop(drawn: Vec<bindings::exports::aula::engine::engine::ExportDrawn>) -> bool {
-        plan::export::export_drawn_stop(drawn)
-    }
-    fn export_sync(out: String, video: f64, narration: f64, fps: u32) -> Result<(), Diagnostic> {
-        plan::export::export_sync(out, video, narration, fps)
+        convert::video_record(aula_narration::captions::captioned(&chapters, fps, front_end))
     }
     fn slide_layout(
         paragraphs: Vec<String>,

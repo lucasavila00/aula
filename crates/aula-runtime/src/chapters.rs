@@ -8,8 +8,8 @@ use std::thread;
 
 use aula_diagnostic::{Diagnostic, Severity};
 use aula_narration::chapters::{
-    ChapterCheck, ChapterDrawing, ChapterDraws, ChapterRead, ChapterStep, CheckedChapters,
-    CheckedPasses, DrawKeeps, StepWork,
+    ChapterCheck, ChapterDrawing, ChapterRead, ChapterStep, CheckedChapters, CheckedPasses,
+    StepWork,
 };
 use aula_narration::cue::CueTime;
 use aula_narration::script::{ChapterText, Script};
@@ -17,10 +17,11 @@ use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
 
-use crate::host::{Args, Either, Failure, Return, Scope, json, set};
-use crate::isolates::{Answer, Form, Pool, value_of};
+use crate::host::{Either, Failure, Return, Scope, set};
+use crate::isolates::{Answer, Pool};
 use crate::jobs::{Promise, text_of_panic};
 use crate::outside::{self, First};
+use crate::project::Project;
 use crate::run::{Printed, State, string};
 use crate::voice::{Narrator, VoiceCall};
 
@@ -30,6 +31,12 @@ pub enum Failed {
     Problems(Vec<Diagnostic>),
     /// The text of an error that is not one of the video: an isolate that does not start, or a defect.
     Isolate(String),
+}
+
+impl From<Failure> for Failed {
+    fn from(failure: Failure) -> Self {
+        Self::Isolate(failure.message)
+    }
 }
 
 impl From<Diagnostic> for Failed {
@@ -56,7 +63,7 @@ pub fn of_json<T: DeserializeOwned>(bytes: &[u8]) -> Result<T, Failed> {
         .map_err(Failed::Problems)
 }
 
-/// The drawing of a chapter: its answer, which is a copy of V8 when it has the scene for JavaScript, and its files.
+/// The drawing of a chapter: its answer, and its files.
 pub type Drawn = (Vec<u8>, Vec<Vec<u8>>);
 
 impl Steps {
@@ -85,14 +92,13 @@ impl Steps {
     fn all<T>(
         &self,
         steps: impl IntoIterator<Item = (u32, StepWork)>,
-        form: Form,
         read: impl Fn(&mut Answer) -> Result<T, Failed>,
         done: impl Fn(usize, usize) -> String,
     ) -> Result<Vec<T>, Failed> {
         let begin = |(chapter, work)| {
             let step = ChapterStep { video: self.video.clone(), chapter, work };
             let step = serde_json::to_string(&step).map_err(|e| Failed::Isolate(e.to_string()))?;
-            Ok(self.pool.begin(step, form))
+            Ok(self.pool.begin(step))
         };
         let begun = steps.into_iter().map(begin).collect::<Result<Vec<_>, Failed>>()?;
         let count = begun.len();
@@ -110,24 +116,23 @@ impl Steps {
     fn read(&self, chapters: &[u32]) -> Result<Vec<ChapterRead>, Failed> {
         let steps = chapters.iter().map(|&chapter| (chapter, StepWork::Read));
         let done = |done, count| format!("read {done}/{count} chapters");
-        self.all(steps, Form::Json, |answer| of_json(&answer.value), done)
+        self.all(steps, |answer| of_json(&answer.value), done)
     }
 
     fn order(&self, passes: &[CheckedPasses]) -> Result<Vec<Vec<Diagnostic>>, Failed> {
         let step = |one: &CheckedPasses| (one.chapter, StepWork::Order { text: one.text.clone() });
         let done = |done, count| format!("ran {done}/{count} chapters");
-        self.all(passes.iter().map(step), Form::Json, |answer| of_json(&answer.value), done)
+        self.all(passes.iter().map(step), |answer| of_json(&answer.value), done)
     }
 
-    fn draw(&self, drawings: Vec<(u32, ChapterDrawing)>) -> Result<Vec<Drawn>, Failed> {
-        let scene = |(_, one): &(u32, ChapterDrawing)| matches!(one.keeps, DrawKeeps::Scene);
-        let form = if drawings.iter().any(scene) { Form::Copy } else { Form::Json };
+    /// Draws each chapter of `drawings` on its narration.
+    pub fn draw(&self, drawings: Vec<(u32, ChapterDrawing)>) -> Result<Vec<Drawn>, Failed> {
         let steps = drawings.into_iter().map(|(chapter, one)| (chapter, StepWork::Draw(one)));
         let done = |done, count| format!("drew {done}/{count} chapters");
         let taken = |answer: &mut Answer| {
             Ok((std::mem::take(&mut answer.value), std::mem::take(&mut answer.bytes)))
         };
-        self.all(steps, form, taken, done)
+        self.all(steps, taken, done)
     }
 }
 
@@ -248,12 +253,12 @@ pub fn pool_of(state: &State) -> Option<Arc<Pool>> {
     Some(pool)
 }
 
-/// Starts `work` on a thread, and gives a promise of `{ value, drawn, printed }` to `given`. `value` is an `Either` of what
-/// the work gave, and `drawn` has the drawings.
+/// Starts `work` on a thread, and gives a promise of `{ value, printed }` to `given`. `value` is an `Either` of what the
+/// work gave.
 pub fn start<T: Serialize + Send + 'static>(
     scope: Scope<'_, '_, '_>,
     mut given: Return<'_>,
-    work: impl FnOnce(First) -> (Result<(T, Vec<Drawn>), Failed>, Vec<Printed>) + Send + 'static,
+    work: impl FnOnce(First) -> (Result<T, Failed>, Vec<Printed>) + Send + 'static,
 ) {
     let promise = outside::on_thread(scope, work, |scope, promise, (made, printed)| {
         finish(scope, &promise, made, printed);
@@ -274,7 +279,7 @@ pub fn guarded<T>(work: impl FnOnce() -> Result<T, Failed>) -> Result<T, Failed>
 fn finish<T: Serialize>(
     scope: &mut v8::PinScope<'_, '_>,
     promise: &Promise,
-    made: Result<(T, Vec<Drawn>), Failed>,
+    made: Result<T, Failed>,
     printed: Vec<Printed>,
 ) {
     let promise = v8::Local::new(scope, promise);
@@ -291,12 +296,12 @@ fn finish<T: Serialize>(
 /// The answer for JavaScript.
 fn answer<'s, T: Serialize>(
     scope: &mut v8::PinScope<'s, '_>,
-    made: Result<(T, Vec<Drawn>), Failed>,
+    made: Result<T, Failed>,
     printed: Vec<Printed>,
 ) -> Result<v8::Local<'s, v8::Object>, Failure> {
-    let (either, drawn) = match made {
-        Ok((right, drawn)) => (Either::Right { right }, drawn),
-        Err(Failed::Problems(left)) => (Either::Left { left }, Vec::new()),
+    let either = match made {
+        Ok(right) => Either::Right { right },
+        Err(Failed::Problems(left)) => Either::Left { left },
         Err(Failed::Isolate(error)) => return Err(error.into()),
     };
     let answer = v8::Object::new(scope);
@@ -304,11 +309,6 @@ fn answer<'s, T: Serialize>(
     let value =
         v8::json::parse(scope, string(scope, &value)).ok_or("the answer is JSON".to_owned())?;
     set(scope, answer, "value", value);
-    let mut drawings = Vec::new();
-    for (one, _) in drawn {
-        drawings.push(value_of(scope, &one).ok_or("a drawing does not read".to_owned())?);
-    }
-    set(scope, answer, "drawn", v8::Array::new_with_elements(scope, &drawings).into());
     let mut texts: Vec<v8::Local<'_, v8::Value>> = Vec::new();
     for Printed { message, text } in printed {
         let one = v8::Object::new(scope);
@@ -320,23 +320,16 @@ fn answer<'s, T: Serialize>(
     Ok(answer)
 }
 
-/// The voice of the open project: its files come from the server that builds, or from the `cloud` of `aula.json`.
-pub fn narrator(state: &mut State) -> Result<Narrator, Failure> {
-    let project = state.project.get().ok_or_else(|| "no project is open".to_owned())?;
-    let json = &project.declared.json;
-    let cloud = state.host.env().cloud.or_else(|| json.cloud.clone());
-    let call = VoiceCall { language: json.language, cloud };
-    Narrator::new(state, &call)
+/// The aula-cloud install that the hosted files of the open project come from: the server that builds, or the `cloud` of
+/// `aula.json`.
+pub fn cloud_of(state: &State, project: &Project) -> Option<String> {
+    state.host.env().cloud.or_else(|| project.declared.json.cloud.clone())
 }
 
-/// `chapters.draw(call)`: a promise of the drawing of chapters of a video on a narration that the caller has.
-pub fn draw(scope: Scope<'_, '_, '_>, args: Args<'_>, given: Return<'_>) {
-    let Some(call) = json::<ChapterDraws>(scope, &args, "chapters.draw") else { return };
-    let ChapterDraws { video, chapters } = call;
-    let Some(pool) = pool_of(State::of(scope)) else { return };
-    start(scope, given, move |_| {
-        let steps = Steps::new(pool, video, None);
-        let made = guarded(|| steps.draw((0..).zip(chapters).collect()));
-        (made.map(|drawn| ((), drawn)), steps.printed())
-    });
+/// The voice of the open project.
+pub fn narrator(state: &mut State) -> Result<Narrator, Failure> {
+    let project = state.project.get().ok_or_else(|| "no project is open".to_owned())?;
+    let language = project.declared.json.language;
+    let call = VoiceCall { language, cloud: cloud_of(state, project) };
+    Narrator::new(state, &call)
 }

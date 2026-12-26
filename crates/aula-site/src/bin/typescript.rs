@@ -4,7 +4,6 @@
 
 use aula_site::link_id::LinkedVideo;
 use aula_site::modules::TypesVideos;
-use aula_site::render::{Clip, Ran};
 use aula_site::repository::DeclaredRepository;
 use aula_site::{
     PageData, SiteFiles, SiteFilesOptions, SiteList, SiteRemoval, SiteSource, SiteSourceVideo,
@@ -22,8 +21,6 @@ fn main() {
     file.add::<SiteFiles>();
     file.add::<SiteList>();
     file.add::<SiteRemoval>();
-    file.add::<Clip>();
-    file.add::<Ran>();
     file.add::<TypesVideos>();
     print!("{}", file.text("aula-site", ""));
 }

@@ -402,7 +402,7 @@ pub struct CheckRun {
 }
 
 /// The end of a command.
-#[derive(Clone, Debug, Serialize, TS)]
+#[derive(Clone, Debug)]
 pub struct CheckEnd {
     /// The lines that it prints.
     pub lines: Vec<String>,

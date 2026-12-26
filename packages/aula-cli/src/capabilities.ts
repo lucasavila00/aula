@@ -7,12 +7,9 @@ import type { Capability } from "@beff/diy";
 
 import type {
   BuildCheck,
-  ChapterDraws,
-  CheckEnd,
   CheckFinding,
   Diagnostic,
   Either,
-  LoadedVideo,
   MeasuredCue,
   NarrationLanguage,
   PlacedVideo,
@@ -22,9 +19,8 @@ import type {
   VideoRun,
   VideoText,
 } from "aula-engine";
-import type { Clip, DeclaredRepository, Ran, TypesVideos } from "aula-engine/site";
+import type { DeclaredRepository, TypesVideos } from "aula-engine/site";
 import type { CommandName } from "aula-engine/command";
-import type { ChapterDraw } from "./chapter-work.ts";
 import type { Steps } from "./steps.ts";
 
 /** The project of a run, for its commands: the folder with its `aula.json`, its modules (ADR 16) and the check of its types (ADR 51). The
@@ -77,22 +73,8 @@ export interface Answer<T> {
   readonly printed: readonly { readonly message: boolean; readonly text: string }[];
 }
 
-/** What a work on chapters gave. */
-interface ChaptersAnswer<T> extends Answer<T> {
-  /** The drawings, each what a step gave (`chapterStep`). */
-  readonly drawn: readonly Either<Diagnostic[], ChapterDraw>[];
-}
-
-/** The work on the chapters of a video. The program does it: the steps of the chapters (`chapterStep`) in
- * other isolates of the run, at the same time as far as the cores and the memory hold them. */
-export interface Chapters {
-  /** Draws chapters on a narration that the caller has. */
-  readonly draw: (call: ChapterDraws) => Promise<ChaptersAnswer<unknown>>;
-}
-export type ChaptersCapability = Capability<"chapters", Chapters>;
-
 /** The check of the open project. The program does it (crates/aula-check and crates/aula-runtime/src/checking.rs). `aula
- * check`, `aula timeline` and `aula preview` are not here: they do not use JavaScript for their work. */
+ * check`, `aula timeline`, `aula preview` and `aula export` are not here: they do not use JavaScript for their work. */
 export interface Checks {
   /** The ids of the videos of a command, from the ids `videos` of the project. A Left is a wrong `--video`. */
   readonly runVideos: (run: VideoRun, videos: readonly string[]) => Either<Diagnostic, readonly string[]>;
@@ -103,8 +85,6 @@ export interface Checks {
     steps: Steps,
     line: (line: string, working: boolean) => void,
   ) => Promise<Answer<ProjectChecked>>;
-  /** The check of `aula export`: each open move is an error. `loaded` is the video `id` (`loadedData`). */
-  readonly export: (id: string, loaded: LoadedVideo) => Promise<Answer<CheckEnd>>;
   /** The findings of a project that does not load, as the metadata file of a build has them. */
   readonly findings: (problems: readonly Diagnostic[]) => readonly CheckFinding[];
 }
@@ -114,15 +94,8 @@ export type ChecksCapability = Capability<"checks", Checks>;
 export interface Drawing {
   /** The PNG file of the first frame of the scene file `scene`: a thumbnail. */
   readonly firstFrame: (scene: string) => Promise<Uint8Array>;
-  /** Draws the frames of `job` and gives them to ffmpeg, which encodes them to the file `job.out`. Gives
-   * how ffmpeg ended, as `FfmpegCapability` does. */
-  readonly clip: (job: Clip) => Promise<Ran | null | undefined>;
 }
 export type DrawCapability = Capability<"draw", Drawing>;
-
-/** Runs ffmpeg with `args` and an empty stdin. Null when ffmpeg is not on the PATH. */
-export type Ffmpeg = (args: readonly string[]) => Promise<Ran | null | undefined>;
-export type FfmpegCapability = Capability<"ffmpeg", Ffmpeg>;
 
 /** The path of a hosted file of aula in the asset cache, from its SHA-256. A missing file comes from its host, or from the
  * aula-cloud install `cloud`, and a run asks for it one time. A Left is why it cannot be had. */

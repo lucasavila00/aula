@@ -8,8 +8,11 @@ publish.workspace = true
 license.workspace = true
 
 [dependencies]
+aula-caption.workspace = true
+aula-command.workspace = true
 aula-contract.workspace = true
 aula-diagnostic.workspace = true
+aula-mobject.workspace = true
 aula-narration.workspace = true
 aula-scene.workspace = true
 aula-script.workspace = true

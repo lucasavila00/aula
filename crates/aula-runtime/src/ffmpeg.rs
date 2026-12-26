@@ -1,5 +1,4 @@
-//! ffmpeg, which a run starts. Each process is a job (`jobs.rs`), and it ends with the
-//! run.
+//! ffmpeg, which `aula export` starts. Each process ends with its run.
 
 use std::io::{self, ErrorKind, Read};
 use std::os::unix::process::ExitStatusExt;
@@ -8,10 +7,57 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::thread;
 
-use aula_site::render::Ran;
 use nix::sys::signal::Signal;
 
 use crate::host::Failure;
+
+/// How ffmpeg ended.
+pub struct Ran {
+    /// Its exit code: none after a signal.
+    pub code: Option<i32>,
+    /// The signal that ended it.
+    pub signal: Option<&'static str>,
+    /// Its error output.
+    pub stderr: String,
+}
+
+impl Ran {
+    /// An error when it failed.
+    pub fn passed(&self) -> Result<(), Failure> {
+        let Self { code, signal, stderr } = self;
+        if *code == Some(0) {
+            return Ok(());
+        }
+        let why = match (stderr.trim(), signal, code) {
+            ("", Some(signal), _) => (*signal).to_owned(),
+            ("", None, code) => format!("exit status: {}", code.unwrap_or_default()),
+            (said, ..) => said.to_owned(),
+        };
+        Err(format!("ffmpeg failed: {why}").into())
+    }
+
+    /// Whether it finds sound in the file of its `-i`: `Stream #0:1(eng): Audio: aac`.
+    pub fn sound(&self) -> bool {
+        let mut streams = self.stderr.split("Stream #").skip(1);
+        streams.any(|stream| {
+            let (name, kind) = stream.split_once(' ').unwrap_or_default();
+            name.len() > 1 && name.ends_with(':') && kind.starts_with("Audio:")
+        })
+    }
+
+    /// The seconds of the file `file` of its `-i`: `Duration: 00:00:10.20, start: …`.
+    pub fn seconds(&self, file: &str) -> Result<f64, Failure> {
+        let after = self.stderr.split("Duration: ").nth(1);
+        let length = after.map(|after| after.split(',').next().unwrap_or(after));
+        let length = length.ok_or_else(|| format!("{file}: ffmpeg reports no duration"))?;
+        let parts: Result<Vec<f64>, _> =
+            length.split(':').map(|part| part.trim().parse()).collect();
+        match parts.as_deref() {
+            Ok([hours, minutes, seconds]) => Ok(hours * 3600.0 + minutes * 60.0 + seconds),
+            _ => Err(format!("{file}: unreadable duration {length}").into()),
+        }
+    }
+}
 
 /// Writes the input of ffmpeg.
 type Feed<'a> = &'a mut dyn FnMut(&mut ChildStdin) -> Result<(), Failure>;
@@ -55,8 +101,8 @@ impl Stop {
         feed: Option<Feed<'_>>,
     ) -> Result<Option<Ran>, Failure> {
         let input = if feed.is_some() { Stdio::piped() } else { Stdio::null() };
-        command.stdin(input).stdout(Stdio::piped()).stderr(Stdio::piped());
-        let (id, stdin, stdout, stderr) = {
+        command.stdin(input).stdout(Stdio::null()).stderr(Stdio::piped());
+        let (id, stdin, stderr) = {
             // One start at a time: no other process gets the pipes of this one, and `end` sees it.
             let mut children = self.children();
             self.check()?;
@@ -64,12 +110,11 @@ impl Stop {
                 Err(error) if error.kind() == ErrorKind::NotFound => return Ok(None),
                 child => child.map_err(|error| cannot_run(&error))?,
             };
-            let pipes = (child.id(), child.stdin.take(), child.stdout.take(), child.stderr.take());
+            let pipes = (child.id(), child.stdin.take(), child.stderr.take());
             children.push(child);
             pipes
         };
-        let (fed, stdout, stderr) = thread::scope(|scope| {
-            let stdout = scope.spawn(|| text_of(stdout));
+        let (fed, stderr) = thread::scope(|scope| {
             let stderr = scope.spawn(|| text_of(stderr));
             // The end of `stdin` is the end of the input.
             let fed = match (feed, stdin) {
@@ -81,9 +126,9 @@ impl Stop {
                     let _ = child.kill();
                 }
             }
-            (fed, stdout.join().unwrap_or_default(), stderr.join().unwrap_or_default())
+            (fed, stderr.join().unwrap_or_default())
         });
-        // It closed its outputs: it ends now.
+        // It closed its output: it ends now.
         let child = {
             let mut children = self.children();
             let at = children.iter().position(|child| child.id() == id);
@@ -93,7 +138,7 @@ impl Stop {
         let status = child.wait().map_err(|error| cannot_run(&error))?;
         fed?;
         let signal = status.signal().and_then(|signal| Signal::try_from(signal).ok());
-        Ok(Some(Ran { code: status.code(), signal: signal.map(Signal::as_str), stdout, stderr }))
+        Ok(Some(Ran { code: status.code(), signal: signal.map(Signal::as_str), stderr }))
     }
 }
 

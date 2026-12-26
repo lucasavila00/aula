@@ -22,9 +22,8 @@
 // knows where the narration speaks, so the music is low under the speech and up in the long pauses.
 //
 // The engine also mixes (crates/aula-stage/src/mix.rs): `chapterMixer` keeps the music of a
-// chapter (or silence, with no music), and its `mix` adds the sound of each cue. `joinChapters`
-// puts the chapters one after the other, each tail on the next chapter. `aula export` and the
-// saved sound of a site are made with these functions only.
+// chapter (or silence, with no music), and its `mix` adds the sound of each cue. The saved sound of a
+// site is made with these functions only.
 
 import type { Track } from "@beff/aula";
 import type { Capabilities } from "@beff/diy";
@@ -133,18 +132,6 @@ export function chapterMixer(
 ): ChapterMixer {
   const { music } = getEngine(capabilities);
   return bed ? bed.mixer(timeline, speeches, index, count) : mixerOf(music.ChapterMix.silent(timeline));
-}
-
-/** The audio of a video: the audio of each chapter (`mix` of its mixer) after the one before it,
- * at the sum of the lengths before it (`length`: the samples of the chapter without its tail).
- * The tail of a chapter adds to the start of the next. The engine joins them. */
-export function joinChapters(
-  capabilities: Capabilities<RunStorageCapability>,
-  parts: readonly { samples: Float32Array; length: number }[],
-): Float32Array<ArrayBuffer> {
-  return new Float32Array(
-    getEngine(capabilities).music.join(parts.map(({ samples, length }) => ({ samples, length }))),
-  );
 }
 
 /** The bed of the stems `stems` of the track `track` (one take of each instrument, in the order

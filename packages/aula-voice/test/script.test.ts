@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 
-import type { Speech } from "../src/cue.ts";
-import { narratedChapter, narrateScript, timeChapter } from "../src/script.ts";
+import { cueSpeech, type Speech } from "../src/cue.ts";
+import { narratedChapter, timeChapter } from "../src/script.ts";
 import type { ScriptCue, Sentence } from "aula-engine";
 import { videoRun } from "@beff/aula";
 import { pageEngine } from "aula-engine/test";
@@ -113,9 +113,9 @@ test("the narrator speaks the words of the cue, and the word times are on the wr
       words: Uint32Array.from(sentence.words, (_, i) => i * FRAME),
     });
   };
-  const [chapter] = await narrateScript(tested, speak, [[cue]], () => {});
+  const chapter = narratedChapter(tested, [cue], [await cueSpeech(tested, cue, speak)]);
   expect(heard).toEqual([{ words: cue.words, plain: cue.plain.join(" ") }]);
-  const words = chapter?.narration.cues[0]?.words.map((w) => [w.text, w.startFrame / FRAME]);
+  const words = chapter.narration.cues[0]?.words.map((w) => [w.text, w.startFrame / FRAME]);
   expect(words).toEqual([
     ["🙂", 0],
     ["The", 1],
