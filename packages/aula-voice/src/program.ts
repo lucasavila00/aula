@@ -6,8 +6,6 @@
 //   each file comes from that aula-cloud install, at the same key.
 // - The checks of the files of a voice (`checkVoiceFiles`): `aula` reports a file that cannot be had
 //   as `voice-download`.
-// - The kept speech and predicted times of the sentences (`keptSpeech`, `keptTime`): files in the
-//   asset cache.
 
 import type { existsSync, readFileSync, statSync } from "node:fs";
 import type * as fsPromises from "node:fs/promises";
@@ -24,10 +22,6 @@ import {
   type PinnedFile,
   type AssetsCapability,
   once,
-  type Sentence,
-  type MeasuredCue,
-  type SentenceSpeech,
-  type SentenceTime,
 } from "aula-engine";
 import type { HttpCapability } from "aula-engine/capability";
 
@@ -270,63 +264,4 @@ export async function checkVoiceFiles(
     if (got._tag === "Left") return got;
   }
   return { _tag: "Right", right: undefined };
-}
-
-/** What the kept speech and times use: aula's files and the values of the run. The engine reads and
- * writes the files, atomically, so several aula processes at once are safe. A file that does not parse is
- * an error with its path. Nothing deletes old files. */
-type KeptCapabilities = Capabilities<AssetsCapability | RunStorageCapability>;
-
-/** The speech of `sentence` by the live voice of `language` in the cache `cache`
- * (`<cache>/aula-speech/<name>`): the kept file, or the speech of `make`, which it then keeps. The first run
- * and the next runs give the same samples: those of the file. */
-export async function keptSpeech(
-  capabilities: KeptCapabilities,
-  cache: string,
-  language: NarrationLanguage,
-  sentence: Sentence,
-  make: () => Promise<SentenceSpeech>,
-): Promise<SentenceSpeech> {
-  const { site, tts } = await getEngineMemoized(capabilities);
-  const hash = tts.speechHash(site.defaultVoice(language), language, sentence);
-  return tts.keptSpeech(cache, hash) ?? tts.keepSpeech(cache, hash, await make());
-}
-
-/** The cue of `sentences`, with `pause` seconds between them, measured by the live voice of `language`, in the cache `cache`
- * (`<cache>/aula-measured/<name>.json`): the kept file, or that of `make`, which it then keeps. */
-export async function keptMeasured(
-  capabilities: KeptCapabilities,
-  cache: string,
-  language: NarrationLanguage,
-  sentences: readonly Sentence[],
-  pause: number,
-  make: () => Promise<MeasuredCue>,
-): Promise<MeasuredCue> {
-  const { site, tts } = await getEngineMemoized(capabilities);
-  const hash = tts.cueHash(site.defaultVoice(language), language, [...sentences], pause);
-  const kept = tts.keptMeasured(cache, hash);
-  if (kept != null) return kept;
-  const made = await make();
-  tts.keepMeasured(cache, hash, made);
-  return made;
-}
-
-/** The predicted time of `sentence` in `language` in the cache `cache`
- * (`<cache>/aula-times/<version>/<name>.json`): the kept file, or the time of `make`, which it then keeps.
- * `version` is that of aula: each version reads only its own times. Its name is that of the speech. */
-export async function keptTime(
-  capabilities: KeptCapabilities,
-  cache: string,
-  version: string,
-  language: NarrationLanguage,
-  sentence: Sentence,
-  make: () => Promise<SentenceTime>,
-): Promise<SentenceTime> {
-  const { site, tts } = await getEngineMemoized(capabilities);
-  const hash = tts.speechHash(site.defaultVoice(language), language, sentence);
-  const kept = tts.keptTime(cache, version, hash);
-  if (kept != null) return kept;
-  const made = await make();
-  tts.keepTime(cache, version, hash, made);
-  return made;
 }

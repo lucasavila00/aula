@@ -3,8 +3,14 @@
 use std::cell::RefCell;
 use std::collections::HashMap;
 
+use aula_narration::lexicon::{FrontEnd, Project};
+use aula_narration::sentences::{LongSentence, SENTENCE_WORDS};
+use aula_narration::speech;
+use aula_narration::text::{self, Reader, check_symbols, sentence_too_long, too_many_phonemes};
 use aula_script::narration;
 use aula_script::storyboard;
+use aula_voice_g2p::neural::{Doubt, Guess, NeuralG2p, Reading, clean};
+use aula_voice_g2p::spoken::{self, Sure};
 
 use crate::bindings::aula::engine::g2p as host;
 use crate::bindings::aula::engine::types::{ChapterText, Diagnostic, NarrationLanguage, Note};
@@ -13,67 +19,55 @@ use crate::bindings::exports::aula::engine::engine::{
     TimelineEntry, UnclearKind, UnclearWord,
 };
 use crate::convert::{chapter_text, diagnostic, narration_record};
+
 fn texts(t: Vec<ChapterText>) -> Vec<aula_stage::ChapterText> {
     t.into_iter().map(chapter_text).collect()
 }
 
-use crate::lexicon::FrontEnd;
-use crate::speech::{self, Readings};
-use aula_voice_g2p::neural::{Doubt, Guess, NeuralG2p, Reading, clean, has_words};
-use aula_voice_g2p::spoken::{self, Sure};
-use aula_voice_tts::tokens::MAX_CALL_PHONEMES;
+/// Reads with the G2P of `front_end` ([`EngineG2p`]).
+fn with_reader<R>(front_end: FrontEnd, read: impl FnOnce(&mut Reader<'_>) -> R) -> R {
+    read(&mut Reader { front_end, g2p: &mut EngineG2p(front_end) })
+}
 
-impl FrontEnd {
-    /// The phonemes of `text` as this front end reads it: its lexicon rules, then its neural
-    /// G2P. Callers ask the front end instead of branching on the language.
-    pub(crate) fn phonemize_words(self, text: &str) -> Result<String, Diagnostic> {
-        Ok(read_neural(&crate::lexicon::say(text, self), self)?.phonemes)
-    }
+fn wit_error(error: aula_diagnostic::Diagnostic) -> Diagnostic {
+    diagnostic(&error)
+}
 
-    /// The words of `text` that the G2P guesses, each use.
-    pub(crate) fn guesses(self, text: &str) -> Result<Vec<UnclearWord>, Diagnostic> {
-        let guesses = read_neural(&crate::lexicon::say(text, self), self)?.guesses;
-        Ok(guesses
-            .into_iter()
-            .map(|g| UnclearWord {
-                word: g.word,
-                kind: match g.doubt {
-                    Doubt::New => UnclearKind::Unknown,
-                    Doubt::Unsure => UnclearKind::Unsure,
-                },
-                reading: None,
-            })
-            .collect())
-    }
+/// The project lexicon of `entries`, and the problems of its entries.
+pub(crate) fn project_lexicon(
+    entries: Vec<LexiconEntry>,
+    front_end: FrontEnd,
+) -> (Project, Vec<(String, String, String)>) {
+    with_reader(front_end, |reader| {
+        aula_narration::lexicon::project(crate::convert::entries(entries), reader)
+    })
+}
 
-    /// The text that a voice that reads text speaks for each word: the words of the spoken step
-    /// of this front end's language (#1541).
-    pub(crate) fn plain(self, words: &[String]) -> Vec<String> {
-        crate::lexicon::plain(words, self)
-    }
+/// The texts of a `say`: `parts` with their readings and those of the project lexicon.
+pub(crate) fn say_parts(
+    parts: Vec<SayPart>,
+    project: &Project,
+    front_end: FrontEnd,
+) -> Result<Vec<aula_stage::SayPart>, Diagnostic> {
+    let parts = parts.into_iter().map(crate::convert::say_part).collect();
+    with_reader(front_end, |reader| aula_narration::lexicon::say_parts(parts, project, reader))
+        .map_err(wit_error)
+}
 
-    /// Each sentence of `words` longer than the limit, counted in each word's `plain` text with
-    /// the spoken step of this front end already said as words in it (the conversion is this
-    /// front end's, as [`FrontEnd::plain`] gives it for a cue).
-    pub(crate) fn too_long(
-        self,
-        words: &[&str],
-        plain: &[String],
-    ) -> Vec<crate::sentences::LongSentence> {
-        crate::sentences::too_long(words, &self.plain(plain))
-    }
+/// The phonemes of English text, with the project lexicon `lexicon`.
+pub(crate) fn phonemize(text: &str, lexicon: Vec<LexiconEntry>) -> Result<String, Diagnostic> {
+    let text = project_lexicon(lexicon, FrontEnd::British).0.apply(text);
+    with_reader(FrontEnd::British, |reader| reader.phonemes(&text)).map_err(wit_error)
+}
 
-    /// The characters a second of this front end's aula-voice estimate, when it has a measure of
-    /// its own: Portuguese (`narration::PT_CHARS_PER_SECOND`) and Spanish
-    /// (`narration::ES_CHARS_PER_SECOND`), each measured on the paragraphs of its fixture. None
-    /// keeps the estimate's own rate (`narration::estimate`): British.
-    pub(crate) fn chars_per_second(self) -> Option<f64> {
-        match self {
-            FrontEnd::Portuguese => Some(narration::PT_CHARS_PER_SECOND),
-            FrontEnd::Spanish => Some(narration::ES_CHARS_PER_SECOND),
-            _ => None,
-        }
-    }
+/// The phonemes and the token ids of `text`, with the project lexicon `lexicon`.
+pub(crate) fn token_batches(
+    text: &str,
+    lexicon: Vec<LexiconEntry>,
+    front_end: FrontEnd,
+) -> Result<Option<(String, Vec<u32>)>, Diagnostic> {
+    let text = project_lexicon(lexicon, front_end).0.apply(text);
+    with_reader(front_end, |reader| speech::token_batches(reader, &text)).map_err(wit_error)
 }
 
 /// `# title`, then each chapter's script with its chapter lines.
@@ -121,12 +115,12 @@ fn script_cue(line: narration::Line, plain: Vec<String>) -> ScriptCue {
 /// error, never the part as written and never dropped: the script fails with it.
 fn title_texts(
     parts: Vec<SayPart>,
-    project: &crate::lexicon::Project,
+    project: &Project,
     front_end: FrontEnd,
 ) -> Result<aula_stage::SayTexts, Diagnostic> {
     let mut all = Vec::new();
     for part in parts {
-        all.extend(crate::lexicon::say_parts(vec![part], project, front_end)?);
+        all.extend(say_parts(vec![part], project, front_end)?);
     }
     Ok(aula_stage::say_texts(&all))
 }
@@ -134,29 +128,10 @@ fn title_texts(
 /// True when `spoken` has a sound of the narrator (`aula_voice_tts::tokens::is_sound`): without
 /// one, the narrator has no sound to time or speak.
 fn has_spoken_sound(spoken: &str, front_end: FrontEnd) -> bool {
-    let Ok(phonemes) = front_end.phonemize_words(spoken) else {
+    let Ok(phonemes) = with_reader(front_end, |reader| reader.phonemes(spoken)) else {
         return false;
     };
     phonemes.chars().any(aula_voice_tts::tokens::is_sound)
-}
-
-/// The error of a sentence that is too long for a voice: `words` starts with the words of the
-/// sentence as written, `length` is what it has and `limit` the most it can have.
-fn sentence_too_long(words: &[&str], length: &str, limit: &str) -> aula_diagnostic::Diagnostic {
-    let quote = words[..words.len().min(8)].join(" ");
-    let more = if words.len() > 8 { "…" } else { "" };
-    aula_diagnostic::Diagnostic::error(format!(
-        "this sentence is too long to narrate: \"{quote}{more}\" has {length}; a sentence has at most {limit}"
-    ))
-    .code("sentence-too-long")
-    .hint("write it as two sentences: a voice speaks each sentence in one piece")
-}
-
-/// The error of the sentence `words` (as written) with `count` phonemes: more than one call of the
-/// model takes ([`MAX_CALL_PHONEMES`]).
-pub(crate) fn too_many_phonemes(words: &[&str], count: usize) -> aula_diagnostic::Diagnostic {
-    let limit = format!("{MAX_CALL_PHONEMES} sounds and marks");
-    sentence_too_long(words, &format!("{count} sounds and marks"), &limit)
 }
 
 /// The error of each sentence of `line` with too many phonemes ([`too_many_phonemes`]). `place` is
@@ -170,19 +145,19 @@ fn phoneme_limits<'a>(
 ) -> Vec<Diagnostic> {
     let words = aula_stage::words(&line.text);
     let long = front_end.too_long(&words, plain);
-    let mut reader = Readings::new(Vec::new(), front_end);
     let mut out = Vec::new();
     for (k, &start) in line.sentences.iter().enumerate() {
         if long.iter().any(|l| l.start == start) {
             continue;
         }
         let end = line.sentences.get(k + 1).copied().unwrap_or(words.len());
-        match speech::too_many_phonemes(&mut reader, &line.words[start..end]) {
+        let words_of = &line.words[start..end];
+        match with_reader(front_end, |reader| speech::too_many_phonemes(reader, words_of)) {
             Ok(None) => {}
             Ok(Some(count)) => out.push(diagnostic(
                 &too_many_phonemes(&words[start..end], count).at_opt(place(start).cloned()),
             )),
-            Err(e) => out.push(e),
+            Err(e) => out.push(diagnostic(&e)),
         }
     }
     out
@@ -198,7 +173,7 @@ fn spoken_lines(
 }
 
 /// The error of each sentence of a narration text that is longer than
-/// [`crate::sentences::SENTENCE_WORDS`] (#934): a voice that reads text speaks one sentence in each
+/// [`SENTENCE_WORDS`] (#934): a voice that reads text speaks one sentence in each
 /// call, and aula never cuts inside a sentence. `written` is the text as written and `plain` the
 /// text of each of its words for such a voice; `place` is where the sentence is (its say).
 fn sentence_limits<'a>(
@@ -208,10 +183,10 @@ fn sentence_limits<'a>(
     front_end: FrontEnd,
 ) -> Vec<aula_diagnostic::Diagnostic> {
     let words = aula_stage::words(written);
-    let limit = crate::sentences::SENTENCE_WORDS;
+    let limit = SENTENCE_WORDS;
     let long = front_end.too_long(&words, plain);
     long.into_iter()
-        .map(|crate::sentences::LongSentence { start, count, multi }| {
+        .map(|LongSentence { start, count, multi }| {
             let multi: Vec<String> = multi
                 .iter()
                 .map(|&(i, n)| {
@@ -258,11 +233,11 @@ pub(crate) fn check_title(
     lexicon: Vec<LexiconEntry>,
     front_end: FrontEnd,
 ) -> Vec<Diagnostic> {
-    let project = crate::lexicon::project(lexicon, front_end).0;
+    let project = project_lexicon(lexicon, front_end).0;
     let mut out = Vec::new();
     let mut all = Vec::new();
     for part in parts {
-        match crate::lexicon::say_parts(vec![part], &project, front_end) {
+        match say_parts(vec![part], &project, front_end) {
             Ok(p) => all.extend(p),
             Err(d) => {
                 let code = d.code.unwrap_or_else(|| "pronounce-error".to_string());
@@ -321,7 +296,7 @@ pub(crate) fn narration_script(
     pauses: narration::Pauses,
     front_end: FrontEnd,
 ) -> Result<Vec<Vec<ScriptCue>>, Diagnostic> {
-    let project = crate::lexicon::project(lexicon, front_end).0;
+    let project = project_lexicon(lexicon, front_end).0;
     let title = title_texts(title, &project, front_end)?;
     let t = texts(t);
     // The text for a voice that reads text, in the order of the cues: the title, then the
@@ -479,13 +454,14 @@ enum G2p {
     Host(NarrationLanguage),
 }
 
-impl G2p {
-    fn read(&mut self, text: &str) -> Result<Reading, String> {
+impl text::G2p for G2p {
+    fn read(&mut self, text: &str) -> Result<Reading, aula_diagnostic::Diagnostic> {
         let language = match self {
-            G2p::Own(g2p) => return g2p.read(text),
+            G2p::Own(g2p) => return text::G2p::read(&mut **g2p, text),
             G2p::Host(language) => *language,
         };
-        let host::G2pReading { phonemes, guesses } = host::read(language, text)?;
+        let host::G2pReading { phonemes, guesses } = host::read(language, text)
+            .map_err(|e| aula_diagnostic::Diagnostic::error(e).code("g2p-read-error"))?;
         let guesses = guesses.into_iter().map(|guess| Guess {
             word: guess.word,
             phonemes: guess.phonemes,
@@ -503,10 +479,27 @@ thread_local! {
     static G2P: RefCell<HashMap<FrontEnd, G2p>> = RefCell::new(HashMap::new());
 }
 
+/// The G2P of the engine for a language: the one of [`G2P`].
+struct EngineG2p(FrontEnd);
+
+impl text::G2p for EngineG2p {
+    fn read(&mut self, text: &str) -> Result<Reading, aula_diagnostic::Diagnostic> {
+        G2P.with(|g| match g.borrow_mut().get_mut(&self.0) {
+            Some(g2p) => text::G2p::read(g2p, text),
+            None => Err(aula_diagnostic::Diagnostic::error(format!(
+                "the {:?} G2P is not loaded: the host loads it when it first reads text of the language",
+                self.0.language()
+            ))
+            .code("g2p-not-loaded")),
+        })
+    }
+}
+
 /// The neural G2P of `front_end` from its model file: the host downloads it and gives it here once.
 pub(crate) fn load_g2p(front_end: FrontEnd, model: &[u8]) -> Result<(), Diagnostic> {
-    let g2p = NeuralG2p::new(front_end.language(), model).map_err(load_error)?;
-    check_symbols(front_end, g2p.symbols())?;
+    let g2p = NeuralG2p::new(front_end.language(), model)
+        .map_err(|message| crate::convert::err_code(message, None, "g2p-load-error"))?;
+    check_symbols(front_end, g2p.symbols()).map_err(wit_error)?;
     G2P.with(|g| g.borrow_mut().insert(front_end, G2p::Own(Box::new(g2p))));
     Ok(())
 }
@@ -514,49 +507,9 @@ pub(crate) fn load_g2p(front_end: FrontEnd, model: &[u8]) -> Result<(), Diagnost
 /// The neural G2P of `language` runs in the host, and writes `symbols`.
 pub(crate) fn host_g2p(language: NarrationLanguage, symbols: &[String]) -> Result<(), Diagnostic> {
     let front_end = FrontEnd::of(language.into());
-    check_symbols(front_end, symbols)?;
+    check_symbols(front_end, symbols).map_err(wit_error)?;
     G2P.with(|g| g.borrow_mut().insert(front_end, G2p::Host(language)));
     Ok(())
-}
-
-fn load_error(message: String) -> Diagnostic {
-    crate::convert::err_code(message, None, "g2p-load-error")
-}
-
-/// A symbol that a reading cannot use ([`FrontEnd::symbols`]) is an error.
-fn check_symbols(front_end: FrontEnd, writes: &[String]) -> Result<(), Diagnostic> {
-    let symbols = front_end.symbols();
-    let other: String = writes.iter().map(|s| symbols.other(s)).collect();
-    if !other.is_empty() {
-        return Err(load_error(format!(
-            "the G2P model writes other symbols than the engine: {other:?}"
-        )));
-    }
-    Ok(())
-}
-
-/// What the neural G2P of `front_end` reads for `text`: its phonemes, and the words that
-/// it guesses. A text with no letter and no digit has only its marks: the model can give a sound for it.
-fn read_neural(text: &str, front_end: FrontEnd) -> Result<Reading, Diagnostic> {
-    if !has_words(text) {
-        let mut marks = clean(text);
-        marks.retain(|c| front_end.symbols().has(c));
-        return Ok(Reading { phonemes: marks, guesses: Vec::new() });
-    }
-    G2P.with(|g| {
-        let mut borrowed = g.borrow_mut();
-        let Some(g2p) = borrowed.get_mut(&front_end) else {
-            return Err(crate::convert::err_code(
-                format!(
-                    "the {:?} G2P is not loaded: the host loads it when it first reads text of the language",
-                    front_end.language()
-                ),
-                None,
-                "g2p-not-loaded",
-            ));
-        };
-        g2p.read(text).map_err(|e| crate::convert::err_code(e, None, "g2p-read-error"))
-    })
 }
 
 /// The words of one narration text whose reading is not clear (issue #495), in the order of
@@ -569,14 +522,16 @@ fn read_neural(text: &str, front_end: FrontEnd) -> Result<Reading, Diagnostic> {
 ///   Its reading is in words.
 /// - Unread: it has a digit or a sign, and no rule of the spoken step reads all of it (`Ca2+`). Its reading is in
 ///   words, or empty when the voice says nothing (`__`).
-/// - Unknown or unsure: the G2P guesses it, or a part of it ([`FrontEnd::guesses`]).
+/// - Unknown or unsure: the G2P guesses it, or a part of it ([`Reader::guesses`]).
 ///
 /// Every language takes this path.
 pub(crate) fn unclear_words(
     given: &[String],
     front_end: FrontEnd,
 ) -> Result<Vec<UnclearWord>, Diagnostic> {
-    Ok(unclear_words_from(given, &front_end.guesses(&given.join(" "))?, front_end))
+    let guesses = with_reader(front_end, |reader| reader.guesses(&given.join(" ")));
+    let guesses = guesses.map_err(wit_error)?.into_iter().map(crate::convert::unclear_word);
+    Ok(unclear_words_from(given, &guesses.collect::<Vec<_>>(), front_end))
 }
 
 /// Like [`unclear_words`], but the caller gives the words that the G2P guesses in the spoken cue.
@@ -613,10 +568,10 @@ pub(crate) fn unclear_words_from(
             at = found;
         }
     }
-    let read = crate::lexicon::read(&words, front_end);
+    let read = aula_narration::lexicon::read(&words, front_end);
     let mut out = Vec::new();
     for i in (0..words.len()).filter(|i| open(*i)) {
-        let mut word = crate::lexicon::middle(words[i], front_end).to_string();
+        let mut word = aula_narration::lexicon::middle(words[i], front_end).to_string();
         let (_, core, trail) = spoken::marks(words[i]);
         if spoken::is_factorial(core, trail) {
             // The sign of `n!` is an end mark, and it is why the word is not clear.
@@ -629,7 +584,7 @@ pub(crate) fn unclear_words_from(
             Sure::Unread => (!broken(words[i])).then_some(UnclearKind::Unread),
         };
         let list = (front_end == FrontEnd::British).then_some(words[i]);
-        if let Some(reading) = list.and_then(crate::lexicon::ambiguous) {
+        if let Some(reading) = list.and_then(aula_narration::lexicon::ambiguous) {
             out.push(UnclearWord {
                 word,
                 kind: UnclearKind::Ambiguous,
@@ -664,7 +619,7 @@ pub(crate) fn spoken_cue(s: SpokenCue) -> narration::Spoken {
 mod tests {
     use super::narration_script;
     use crate::bindings::exports::aula::engine::engine::SayPart;
-    use crate::lexicon::FrontEnd;
+    use aula_narration::lexicon::FrontEnd;
     use aula_script::narration::Pauses;
 
     fn part(text: &str) -> SayPart {

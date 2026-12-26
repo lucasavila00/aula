@@ -601,7 +601,7 @@ export async function preview(
     work,
     only,
     async (script) => {
-      const timed = await clockPredicted(capabilities, project, files, work, script, only, null);
+      const timed = await clockPredicted(capabilities, project, files, script, only, null);
       if (timed.unspoken.size > 0) throw new Problems([...timed.unspoken.values()].flat());
       return timed;
     },

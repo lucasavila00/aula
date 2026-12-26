@@ -146,7 +146,7 @@ export const soundFiles =
 export const browserSpeech =
   (capabilities: Capabilities<AssetsCapability | NarratorCapability | RunStorageCapability>): SiteVoices =>
   async (project) => {
-    const { site } = await getEngineMemoized(capabilities);
+    const { catalog, site } = await getEngineMemoized(capabilities);
     const { language, music } = project;
     const voice = site.defaultVoice(language);
     const narrator = capabilities.narrator.of(language);
@@ -159,7 +159,7 @@ export const browserSpeech =
         const measured = await Promise.all(
           cues.map((cue) => narrator.measure(cueSentences(capabilities, cue), cue.sentencePause)),
         );
-        const drawn = project.render(index, timeChapter(capabilities, cues, measured));
+        const drawn = project.render(index, timeChapter(capabilities, cues, measured, catalog.sampleRate));
         if (drawn._tag === "Left") throw new Problems(drawn.left);
         const { scene, timeline } = drawn.right;
         const spoken = measured.map(({ gap, loudness, speech }, at): SpokenCue => {
@@ -168,12 +168,7 @@ export const browserSpeech =
             pieces: pieces.map(({ from, at: place, samples }) => ({ from, at: place, samples })),
             gap,
             loudness,
-            sentences: speech.map(({ samples, sound, tokens, frames }) => ({
-              samples,
-              sound,
-              tokens: [...tokens],
-              frames: [...frames],
-            })),
+            sentences: speech,
           };
         });
         const sentences = spoken.map((cue) => cue.sentences.length);

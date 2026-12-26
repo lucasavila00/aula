@@ -30,7 +30,7 @@ test.for(["en", "pt-BR", "es"] as const)(
     const sentences = TEXTS[language].map((plain) => ({ words: plain.split(" "), plain }));
     const cues = sentences.map(({ words }) => ({ words, plain: words, sentences: Uint32Array.of(0) }));
     const speak = await programSpeech(tested, language, cues);
-    const saved = await savedSentences(language, TEXTS[language]);
+    const saved = await savedSentences(tested, language, TEXTS[language]);
     const capabilities = voiceBag(sharedStorage);
     const file = site.voiceFiles(language)[0];
     const weights = file == null ? null : await capabilities.assets.hosted(file);

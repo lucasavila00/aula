@@ -1,6 +1,6 @@
 // The readings of words (#1132): of `pronounce`, and of the project lexicon
 // (`theme.narration.lexicon`, issue #483), in the engine's form. The engine
-// (crates/aula-engine/src/lexicon.rs) finds the words of the lexicon in each `say`.
+// (crates/aula-narration/src/lexicon.rs) finds the words of the lexicon in each `say`.
 import type { LexiconEntry } from "./generated/interfaces/aula-engine-engine.js";
 
 /** How the voices say a word: `say` is the text that each voice says in place of the written word. */

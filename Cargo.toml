@@ -6,6 +6,7 @@
 # aula-texture (the textures of the pictures, which aula-render and aula-sampler share).
 # aula-caption (the picture of a caption, which aula-engine and aula-sampler share).
 # aula-media (what a picture or a clip file is, from its header).
+# aula-narration (the readings of the words, the speech of a sentence and the times of its words),
 # aula-site (the paths of a site: its pages, its bundle and its hosted files).
 # aula-contract (the contract between aula and a host of its videos, in Rust and in TypeScript),
 # aula-typescript (writes Rust types and constants as a TypeScript file).
@@ -56,6 +57,7 @@ aula-git-server = { path = "crates/aula-git-server" }
 aula-highlight = { path = "crates/aula-highlight" }
 aula-kernels = { path = "crates/aula-kernels" }
 aula-media = { path = "crates/aula-media" }
+aula-narration = { path = "crates/aula-narration" }
 aula-script = { path = "crates/aula-script" }
 aula-render = { path = "crates/aula-render" }
 aula-runtime = { path = "crates/aula-runtime" }

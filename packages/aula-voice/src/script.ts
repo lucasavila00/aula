@@ -37,24 +37,23 @@ export function narratedChapter(
 }
 
 /** The narration of a chapter's `cues` on the clock of `timings` (`timings[i]` times
- * `cues[i]`), with no audio. A timing with no words (an estimate) gives no word times. */
+ * `cues[i]`, at `sampleRate`), with no audio. A timing with no words (an estimate) gives no word times. */
 export function timeChapter(
   capabilities: Capabilities<RunStorageCapability>,
   cues: readonly ScriptCue[],
   timings: readonly Timing[],
+  sampleRate: number,
 ): Narration {
-  const rate = timings[0]?.sampleRate ?? 0;
-  if (timings.some((t) => t.sampleRate !== rate)) throw new Error("the narrator changed its sample rate");
   return chapterNarration(
     capabilities,
     cues,
     timings.map(({ samples, words, sentences, spoken }) => ({
       samples,
-      ...(words == null ? {} : { words }),
-      ...(words == null || sentences == null ? {} : { sentences }),
+      ...(words == null ? {} : { words: Uint32Array.from(words) }),
+      ...(words == null || sentences == null ? {} : { sentences: Uint32Array.from(sentences) }),
       ...(words == null || spoken == null ? {} : { spoken }),
     })),
-    rate,
+    sampleRate,
   );
 }
 
