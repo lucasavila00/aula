@@ -40,7 +40,7 @@ pub(crate) const VOICES: [Voice; 28] = [
         description: "aula's own voice.",
         license: "Apache-2.0",
         files: &[hosted("f5bcd4c760220fa15864fab8f0b1a539414d7d29e8fea0044ff2952dd23be95e")],
-        cache: 10,
+        cache: 11,
     },
     Voice {
         id: "aula/dora-pt",
@@ -50,7 +50,7 @@ pub(crate) const VOICES: [Voice; 28] = [
         description: "aula's own voice.",
         license: "Apache-2.0",
         files: &[hosted("cc929f360f6b9c4bba035b898bec6872171b1817f4262655ac2576c14170b795")],
-        cache: 7,
+        cache: 8,
     },
     Voice {
         id: "aula/dora-es",
@@ -60,7 +60,7 @@ pub(crate) const VOICES: [Voice; 28] = [
         description: "aula's own voice.",
         license: "Apache-2.0",
         files: &[hosted("476f560d664e09f99ed61e7922a90bb054a6f19a6362dbbb08458af7e5ce83c5")],
-        cache: 7,
+        cache: 8,
     },
     Voice {
         id: "phonon/zoey",
