@@ -45,11 +45,11 @@ import type {
 } from "./capabilities.ts";
 import { chapterIsolates } from "./chapter-isolates.ts";
 import { startCloud } from "./cloud.ts";
-import { checkRepository, diffSnapshots } from "./commands.ts";
+import { checkRepository } from "./commands.ts";
 import { cliVersion } from "./package.ts";
 import { runJson } from "./problems.ts";
 import type { RunLog } from "./run-log.ts";
-import { buildOptions, checkOptions, diffOptions, repositoryOf, run } from "./run.ts";
+import { buildOptions, checkOptions, repositoryOf, run } from "./run.ts";
 import { host } from "./video.ts";
 import { selectVideo, withRepository } from "./repository-load.ts";
 
@@ -62,7 +62,6 @@ type CommandCapability =
   | FfmpegCapability
   | FsCapability
   | HostedFilesCapability
-  | HttpCapability
   | IsolatesCapability
   | LogCapability
   | NarratorCapability
@@ -246,18 +245,11 @@ export async function runCommand(
       json: options.json,
       videoId: options.video,
       site: false,
-      snapshot: options.snapshot != null,
+      snapshot: false,
       prebuilt: false,
     });
     if (checked._tag === "Left") throw new Problems(checked.left);
-    if (!checked.right.ok) return 1;
-    const { snapshot } = checked.right;
-    if (options.snapshot != null && snapshot != null) await capabilities.fs.writeFile(options.snapshot, snapshot);
-    return 0;
-  }
-  if (command === "diff") {
-    const options = diffOptions(cwd, args);
-    return (await diffSnapshots(capabilities, options.base, options.head)) ? 0 : 1;
+    return checked.right.ok ? 0 : 1;
   }
   // The commands of one video: the video of the repository, or `--video <id>` of its playlist.
   const repository = repositoryOf(cwd, args);

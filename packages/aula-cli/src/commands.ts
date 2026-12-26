@@ -11,12 +11,10 @@
 // `preview` draws on it; `export` draws on the narration. Work files (the scene files) go to a
 // temporary folder that the command removes. A result goes to the path that the command takes.
 
-import type { HttpCapability, LogCapability } from "aula-engine/capability";
+import type { LogCapability } from "aula-engine/capability";
 import type { Finding } from "aula-engine/contract";
-import { Parsers as ContractParsers } from "aula-engine/parsers";
 import path from "node:path";
 
-import { printErrors } from "@beff/client";
 import { Capabilities } from "@beff/diy";
 
 import { type LazyVideo, resolveChapters, noticeText, type ResolvedVideo } from "@beff/aula";
@@ -37,9 +35,7 @@ import {
   type Either,
   type ExportClip,
   isError,
-  wrongArgument,
   diagnosticsOf,
-  parseJson,
   type VideoFormat,
   type Host,
   planned,
@@ -82,7 +78,6 @@ import type {
 import { chapterIsolates, type ChapterPrint } from "./chapter-isolates.ts";
 
 import { duration, ffmpeg, hasAudio, quiet, succeeded } from "./media.ts";
-import { exportHost } from "./export-host.ts";
 import { narrate } from "./narrate.ts";
 
 import { musicBed } from "./mix.ts";
@@ -433,9 +428,8 @@ export async function checkRepository(
           if (own?.thumbnail != null) {
             drawn.set(video.id, own.thumbnail);
           }
-          if (made.snapshot != null) {
-            const thumbnail = own?.thumbnail ?? (await snapshotThumbnail(capabilities, chapterLoad.right, built.host));
-            snapshots.set(video.id, { checked: made.model, snapshot: made.snapshot, thumbnail });
+          if (made.snapshot != null && own?.thumbnail != null) {
+            snapshots.set(video.id, { checked: made.model, snapshot: made.snapshot, thumbnail: own.thumbnail });
           }
           return () => showProgress(capabilities, checks.checked(index, made.model));
         } catch (error: unknown) {
@@ -676,17 +670,6 @@ async function nativeThumbnail(
   return thumbnailScene(project, module.right, files);
 }
 
-/** The thumbnail of `project` for the snapshot of a check of some chapters, which does not check it. */
-async function snapshotThumbnail(
-  capabilities: Capabilities<RunStorageCapability>,
-  project: ResolvedVideo,
-  files: Host,
-): Promise<SceneFile> {
-  const drawn = await nativeThumbnail(capabilities, project, files);
-  if (drawn._tag === "Left") throw new Problems(drawn.left);
-  return drawn.right;
-}
-
 /** Writes the thumbnail of `project` into `<out>/thumbnail.png` and gives its path, or its
  * diagnostics. Its scene file goes into the folder `work`. */
 async function thumbnailFile(
@@ -738,12 +721,10 @@ async function previewThumbnail(
  * and a `mov_text` subtitle track in the language of the video (`project.language`); `"srt"` a
  * clean picture and an SRT file next to `file`
  * (its name with `.srt` in place of `.mp4`); `"off"` none. It keeps no narration. The voice is
- * the initial narrator; with no host it must be a live voice (`voice-not-live`). The engine's `exportPlan` gives
- * the files and the ffmpeg arguments; the file has the notice of the video in its `comment` and `copyright` tags. With
- * `hostUrl` (`--host-url`), the speech is that of the host, and the host
- * keeps the video of each chapter by its hash: a chapter that it has is not drawn. */
+ * the initial narrator, which must be a live voice (`voice-not-live`). The engine's `exportPlan` gives
+ * the files and the ffmpeg arguments; the file has the notice of the video in its `comment` and `copyright` tags. */
 export async function exportVideo(
-  capabilities: Capabilities<Draw | DrawCapability | FfmpegCapability | HttpCapability | SiteCapability>,
+  capabilities: Capabilities<Draw | DrawCapability | FfmpegCapability | SiteCapability>,
   repository: string,
   project: ResolvedVideo,
   out: string,
@@ -751,13 +732,10 @@ export async function exportVideo(
   captions: CaptionsMode | null | undefined,
   files: Host,
   work: ChapterWork & ChapterPrint,
-  hostUrl?: string | null | undefined,
 ): Promise<boolean> {
   const engine = await getEngineMemoized(capabilities);
   const file = planned(capabilities, () => engine.engine.exportPath(repository, out));
-  const { narrator: voice } = project.theme.narration;
-  // A host has the speech of each voice. This computer has only the live voice.
-  const notLive = hostUrl == null ? capabilities.site.notLive([voice], project.language) : null;
+  const notLive = capabilities.site.notLive([project.theme.narration.narrator], project.language);
   if (notLive != null) throw new Problems([notLive]);
   const names = chapterNames(project);
   // The checks of `aula check` first: an error means no output (ADR 10). Warnings print, and do
@@ -772,13 +750,11 @@ export async function exportVideo(
   printCheckLines(capabilities, stop.lines);
   if (!stop.ok) return false;
   // Before the narration, which takes minutes.
-  const ffmpegVersion = await ffmpeg(capabilities, ["-version"]);
-  const host = hostUrl == null ? null : exportHost(capabilities, hostUrl);
+  await ffmpeg(capabilities, ["-version"]);
 
   return withWork(capabilities, async (temporary) => {
     const cues = narrationScript(capabilities, project, texts(project, files));
-    const narrator =
-      host == null ? await projectNarrator(capabilities, project, files) : host.narrator(voice, project.language);
+    const narrator = await projectNarrator(capabilities, project, files);
     const narrated = await narrate(capabilities, narrator, cues);
     const scenes = engine.engine.exportScenes(temporary, [...names]);
     const drawn: DrawnTimeline[] = [];
@@ -830,20 +806,8 @@ export async function exportVideo(
       clips: await clipFiles(capabilities, repository, video),
     });
     await capabilities.fs.writeFile(plan.audio, engine.music.wavFile(samples, sampleRate));
-    const renderer = host == null ? null : await capabilities.draw.renderer();
     await Promise.all(
       plan.chapters.map(async (chapter, index) => {
-        const scene = scenes[index] ?? "";
-        const hash =
-          renderer == null
-            ? null
-            : engine.engine.exportChapterHash(
-                chapter,
-                new Uint8Array(await capabilities.fs.readFile(scene)),
-                renderer,
-                ffmpegVersion,
-              );
-        if (hash != null && (await host?.readChapter(hash, chapter.video)) === true) return;
         const encoded = await capabilities.draw.clip({
           // The job goes to the renderer as JSON, which has no typed array.
           captions: chapter.captions.map(({ from, to, over }) => ({
@@ -852,7 +816,7 @@ export async function exportVideo(
             commands: [...over.commands],
             geometry: [...over.geometry],
           })),
-          scene,
+          scene: scenes[index] ?? "",
           out: chapter.video,
           width: format.width,
           height: format.height,
@@ -860,7 +824,6 @@ export async function exportVideo(
           ffmpeg: quiet(chapter.ffmpeg),
         });
         succeeded(encoded);
-        if (hash != null) await host?.keepChapter(hash, chapter.video);
       }),
     );
     await capabilities.fs.mkdir(path.dirname(file), { recursive: true });
@@ -894,38 +857,4 @@ async function videoAudio(
     return { timeline: placed, speeches: chapter.speeches };
   });
   return exportAudio(capabilities, await musicBed(capabilities, project.music), chapters);
-}
-
-/** Reads the snapshot `file` and checks its shape with Beff. A file that is not JSON or not a
- * snapshot is a `wrong-argument`. */
-async function readSnapshot(capabilities: Capabilities<FsCapability>, file: string): Promise<string> {
-  const text = await capabilities.fs.readFile(file, "utf8");
-  const json = parseJson(text);
-  if (json._tag === "Left") {
-    throw wrongArgument(`${file}: ${json.left.message}`, "give a snapshot file written by `aula check --snapshot`");
-  }
-  const parsed = ContractParsers.Snapshot.safeParse(json.right);
-  if (!parsed.success) {
-    throw wrongArgument(
-      `${file}: ${printErrors(parsed.errors)}`,
-      "give a snapshot file written by `aula check --snapshot`",
-    );
-  }
-  return text;
-}
-
-/** `aula diff`: compares the snapshot `base` (when given) with the snapshot `head` and prints the
- * JSON of what changed in each video and chapter. It reads only the snapshots: no repository, no
- * source file and no git. */
-export async function diffSnapshots(
-  capabilities: Capabilities<AssetsCapability | FsCapability | LogCapability | RunStorageCapability>,
-  base: string | null | undefined,
-  head: string,
-): Promise<boolean> {
-  const baseText = base == null ? undefined : await readSnapshot(capabilities, base);
-  const headText = await readSnapshot(capabilities, head);
-  const engine = await getEngineMemoized(capabilities);
-  const text = planned(capabilities, () => engine.engine.diffSnapshots(baseText, headText));
-  capabilities.log.write(text);
-  return true;
 }

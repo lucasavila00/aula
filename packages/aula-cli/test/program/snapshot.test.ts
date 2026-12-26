@@ -1,9 +1,10 @@
-// The errors of a wrong command, `aula check --snapshot` with `aula diff`, and the cache of the times. check.test.ts has
+// The errors of a wrong command, the snapshot of a build for a server, and the cache of the times. check.test.ts has
 // the findings of a repository. The two files run at the same time. The tests of crates/aula-site have the other errors
 // of the fields of aula.json.
 import * as fs from "node:fs/promises";
 import path from "node:path";
 
+import type { BuildBuilt, SnapshotVideo } from "aula-engine/contract";
 import { expect, test } from "vitest";
 
 import { copiedFixture } from "../copied-fixture.ts";
@@ -61,19 +62,23 @@ test(
 );
 
 test(
-  "check --snapshot and diff show the chapters that a change touches",
-  { tags: ["program"], timeout: 120_000 },
+  "the snapshot of a build for a server tells the parts that a change touches",
+  { tags: ["program"], timeout: 180_000 },
   async () => {
     await using temp = await temporary();
     const cwd = temp.at("repository");
     await copiedFixture("image-scene", cwd, path.join(cwd, "shared/example-kit"));
     await writeFiles(cwd, { "aula.json": aulaJson({}), "theme.ts": NO_THEME });
-    const run = (args: readonly string[]): Promise<Ran> =>
-      aula(args, { cwd, out: temp.at("out"), input: "", env: NO_PROGRAMS });
-    const snapshot = async (name: string): Promise<string> => {
+    /** The snapshot of the one video in the metadata file of a build now. */
+    const snapshot = async (name: string): Promise<SnapshotVideo> => {
       const file = temp.at(`${name}.json`);
-      expect(await run(["check", "--snapshot", file])).toMatchObject({ code: 0, stderr: "" });
-      return file;
+      const args = ["build", temp.at(name), "--for-server", file];
+      const ran = await aula(args, { cwd, out: temp.at("out"), input: "", env: NO_PROGRAMS });
+      expect(ran).toMatchObject({ code: 0, stderr: "" });
+      const built: BuildBuilt = JSON.parse(await fs.readFile(file, "utf8"));
+      const [video] = built.snapshot.videos;
+      if (video == null) throw new Error("no video in the snapshot");
+      return video;
     };
     const edit = async (file: string, from: string, to: string): Promise<void> => {
       const text = await fs.readFile(path.join(cwd, file), "utf8");
@@ -83,70 +88,38 @@ test(
     const zooms = "a-picture-that-zooms.ts";
 
     const first = await snapshot("first");
-    // A new line changes no byte of the snapshot.
+    // A new line changes nothing in the snapshot.
     await edit(zooms, "", "\n");
-    expect(await fs.readFile(await snapshot("line"), "utf8")).toBe(await fs.readFile(first, "utf8"));
+    expect(await snapshot("line")).toEqual(first);
 
-    /** What `diff` gives for the video between `first` and now: its head, and what changed in each chapter. */
+    /** What is not as in `first`: the head, and the fingerprint and the picture of each chapter. */
     const changes = async (name: string): Promise<unknown> => {
-      const { code, stdout } = await run(["diff", first, await snapshot(name)]);
-      expect(code).toBe(0);
-      const { videos }: { videos: { head: unknown; chapters: Record<string, unknown>[] }[] } = JSON.parse(stdout);
-      return videos.map(({ head, chapters }) => ({
-        head,
-        chapters: chapters.map((c) => [c["state"], c["narration"], c["picture"]]),
-      }));
+      const { head, chapters } = await snapshot(name);
+      return {
+        head: head !== first.head,
+        chapters: chapters.map(({ fingerprint, picture }, at) => ({
+          fingerprint: fingerprint !== first.chapters[at]?.fingerprint,
+          picture: picture !== first.chapters[at]?.picture,
+        })),
+      };
     };
     await edit(zooms, "Two copies of one logo appear.", "Two copies of one logo fade in.");
     await fs.copyFile(path.join(ROOT, "fixtures/embed-clip/samples/tone.png"), path.join(cwd, "pictures/photo.png"));
-    expect(await changes("say-and-picture")).toMatchInlineSnapshot(`
-      [
-        {
-          "chapters": [
-            [
-              "changed",
-              false,
-              true,
-            ],
-            [
-              "changed",
-              true,
-              false,
-            ],
-          ],
-          "head": false,
-        },
-      ]
-    `);
-    await edit("shared/example-kit/palette.ts", 'export const BG = "#11151B";', 'export const BG = "#20242A";');
-    expect(await changes("colour")).toMatchInlineSnapshot(`
-      [
-        {
-          "chapters": [
-            [
-              "changed",
-              false,
-              true,
-            ],
-            [
-              "changed",
-              true,
-              true,
-            ],
-          ],
-          "head": true,
-        },
-      ]
-    `);
-    expect(JSON.parse((await run(["diff", first])).stdout)).toMatchObject({
-      videos: [{ id: "image-scene", state: "new" }],
+    expect(await changes("say-and-picture")).toEqual({
+      head: false,
+      chapters: [
+        { fingerprint: true, picture: true },
+        { fingerprint: true, picture: false },
+      ],
     });
-
-    await edit("pictures-in-a-scene.ts", '"./pictures/photo.png"', '"./pictures/gone.png"');
-    const failed = await run(["check", "--snapshot", temp.at("failed.json")]);
-    expect(failed.code).toBe(1);
-    await expect(fs.stat(temp.at("failed.json"))).rejects.toThrow("ENOENT");
-    expect((await run(["diff", path.join(cwd, zooms)])).stderr).toContain("error[wrong-argument]");
+    await edit("shared/example-kit/palette.ts", 'export const BG = "#11151B";', 'export const BG = "#20242A";');
+    expect(await changes("colour")).toEqual({
+      head: true,
+      chapters: [
+        { fingerprint: true, picture: true },
+        { fingerprint: true, picture: true },
+      ],
+    });
   },
 );
 

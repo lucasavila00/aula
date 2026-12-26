@@ -55,9 +55,6 @@ export interface Drawing {
   /** Draws the frames of `job` and gives them to ffmpeg, which encodes them to the file `job.out`. Gives
    * how ffmpeg ended, as `FfmpegCapability` does. */
   readonly clip: (job: Clip) => Promise<Ran | null | undefined>;
-  /** Bytes that name the renderer: they change when the pictures of a scene can change. The hash of a
-   * chapter video has them. */
-  readonly renderer: () => Promise<Uint8Array>;
 }
 export type DrawCapability = Capability<"draw", Drawing>;
 

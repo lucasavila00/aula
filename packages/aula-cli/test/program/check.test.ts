@@ -1,5 +1,5 @@
 // `aula check` and `aula timeline`: the findings of a repository. short-output.test.ts has the text of a timeline
-// with no error. snapshot.test.ts has the errors of a command, the snapshot and `aula diff`.
+// with no error. snapshot.test.ts has the errors of a command, the snapshot of a build.
 import * as fs from "node:fs/promises";
 import path from "node:path";
 

@@ -1,7 +1,7 @@
 // The options of each command from its parsed arguments (args.ts), and the dispatch to the
 // commands of one video.
 
-import type { HttpCapability, LogCapability } from "aula-engine/capability";
+import type { LogCapability } from "aula-engine/capability";
 import path from "node:path";
 
 import type { Capabilities } from "@beff/diy";
@@ -33,7 +33,7 @@ export function repositoryOf(cwd: string, args: Args): string {
 
 /** The options of `check`: the repository (absolute), the chapter numbers (only when the repository gives one
  * video, or with `--video`), `--json`,
- * `--video <id>` (the one video of a playlist that it checks) and `--snapshot <file>`.
+ * and `--video <id>` (the one video of a playlist that it checks).
  * `check` times the cues with the durations of the live voice (#1384). */
 export function checkOptions(
   cwd: string,
@@ -43,26 +43,14 @@ export function checkOptions(
   only: string[];
   json: boolean;
   video: string | undefined | null;
-  snapshot: string | undefined | null;
 } {
   const video = args.values.get("--video");
-  const snapshot = args.values.get("--snapshot");
   return {
     repository: repositoryOf(cwd, args),
     only: args.positional,
     json: args.flags.has("--json"),
     video: video == null ? undefined : String(video),
-    snapshot: snapshot == null ? undefined : path.resolve(cwd, String(snapshot)),
   };
-}
-
-/** The options of `diff`: the base snapshot (none when only the head is given) and the head
- * snapshot, both absolute from `cwd`. `parseArgs` checks that the head is there. */
-export function diffOptions(cwd: string, args: Args): { base: string | undefined | null; head: string } {
-  const [first = "", second] = args.positional;
-  return second == null
-    ? { base: undefined, head: path.resolve(cwd, first) }
-    : { base: path.resolve(cwd, first), head: path.resolve(cwd, second) };
 }
 
 /** The format of `aula export` (the engine's `exportFormat`) of `--resolution` and `--fps`, as
@@ -89,7 +77,6 @@ export async function run(
     | EnvCapability
     | FfmpegCapability
     | FsCapability
-    | HttpCapability
     | RunStorageCapability
     | LogCapability
     | NarratorCapability
@@ -123,18 +110,7 @@ export async function run(
       const captions = values.get("--captions");
       // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- parseArgs checks --captions against the choices in args.ts
       const mode = captions == null ? undefined : (captions as CaptionsMode);
-      const hostUrl = values.get("--host-url");
-      return commands.exportVideo(
-        capabilities,
-        cwd,
-        project,
-        first,
-        format,
-        mode,
-        files,
-        work,
-        hostUrl == null ? null : String(hostUrl),
-      );
+      return commands.exportVideo(capabilities, cwd, project, first, format, mode, files, work);
     }
     case "timeline":
       // `timeline` times the cues with the durations of the live voice (#1384).
