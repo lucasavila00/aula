@@ -19,7 +19,7 @@ use aula_cloud_store::Failure;
 use aula_cloud_store::activity::Actor;
 use aula_cloud_store::projects::{Address, Owner, Project, ProjectId, Unarchived};
 use aula_cloud_store::records::BuildId;
-use aula_cloud_store::settings::{Access, Origin};
+use aula_cloud_store::settings::{Access, Limits, Origin};
 use aula_cloud_store::stored::BuildResult;
 use aula_contract::NarrationLanguage;
 use aula_git_server::Push;
@@ -38,7 +38,7 @@ use super::retry;
 use crate::grants::card_url;
 use crate::pages::tests::ana;
 use crate::server::{Server, router};
-use crate::settings::{Limits, Settings};
+use crate::settings::Settings;
 use crate::sign_in::Renewed;
 use crate::stores::bucket::{TestBucket, key, place};
 use crate::stores::database::{Databases, password};
@@ -110,7 +110,17 @@ pub struct Install {
 
 /// An origin of a test, for example `http://app.test`.
 pub fn origin(url: &str) -> Origin {
-    Origin::of(&Url::parse(url).unwrap()).unwrap()
+    Origin::try_from(Url::parse(url).unwrap()).unwrap()
+}
+
+/// The limits of a test, with `hourly` builds of a person in one hour.
+fn limits(hourly: u32) -> Limits {
+    Limits {
+        git_tokens_per_person_per_hour: 1.try_into().unwrap(),
+        mcp_tool_calls_per_person_per_hour: 5.try_into().unwrap(),
+        builds_per_person_per_hour: hourly.try_into().unwrap(),
+        builds_at_once: 1.try_into().unwrap(),
+    }
 }
 
 /// The database and the bucket of a test.
@@ -138,10 +148,7 @@ pub fn git_settings(
         builds_folder: folder.join("builds"),
         video_language: NarrationLanguage::En,
         speech_server_url: fakes.clone(),
-        limits: aula_cloud_git_build::settings::Limits {
-            builds_per_person_per_hour: hourly.try_into().unwrap(),
-            builds_at_once: 1.try_into().unwrap(),
-        },
+        limits: limits(hourly),
         npm_registry_url: fakes.join("registry/").unwrap(),
         narrated: Duration::from_secs(4),
     }
@@ -220,10 +227,7 @@ impl Install {
             video_language: NarrationLanguage::En,
             access: access(database, &bucket.0),
             git_build_url: url,
-            limits: Limits {
-                git_tokens_per_person_per_hour: 1.try_into().unwrap(),
-                mcp_tool_calls_per_person_per_hour: 5.try_into().unwrap(),
-            },
+            limits: limits(hourly),
             cdn_url: app.clone(),
         };
         let server = Server::open(settings, web_app()).await.unwrap();

@@ -6,7 +6,7 @@ Pushes and retries can start expensive builds. A per-person allowance limits rep
 
 ## Decision
 
-Each install sets its limits in the required field `limits` of the settings files of the [two servers](46-cloud-server.md). There is no default: a server does not start when a field is missing, zero or not a whole number, and the error names the missing field, or the line and the column of the wrong value.
+Each install sets its limits in the required field `limits` of the settings file of the [two servers](46-cloud-server.md). There is no default: a server does not start when a field is missing, zero or not a whole number, and the error names the missing field, or the line and the column of the wrong value.
 
 | Field | The file of | Limits |
 | --- | --- | --- |

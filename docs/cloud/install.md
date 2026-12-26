@@ -44,7 +44,7 @@ The servers must reach these addresses:
 
 1. Make a client for the app at your issuer. [The OIDC issuer](#the-oidc-issuer) has its settings.
 2. Make the network with `docker network create aula-cloud`, and start [Postgres](#postgres), [the S3 server](#the-s3-bucket) and the [speech server](#the-speech-server) in it.
-3. Copy [`aula-cloud-bff.jsonc`](../../crates/aula-cloud-bff/example/aula-cloud-bff.jsonc) and [`aula-cloud-git-build.jsonc`](../../crates/aula-cloud-git-build/example/aula-cloud-git-build.jsonc), and change [the settings](#the-settings).
+3. Copy [`aula-cloud.jsonc`](../../crates/aula-cloud-store/example/aula-cloud.jsonc), and change [the settings](#the-settings).
 4. Put the secret of the client in the environment variable `OIDC_CLIENT_SECRET`, the output of `openssl rand -base64 32` in `TOKEN_SIGNING_SECRET`, the password of Postgres in `DATABASE_PASSWORD`, the access key of the bucket in `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY`, and your email in `FORCED_ADMIN_EMAIL` ([the levels](#the-levels)).
 5. Start the two servers, in any order. Use the version of [a release](https://github.com/lucasavila00/aula/releases), without its `v`:
 
@@ -52,14 +52,14 @@ The servers must reach these addresses:
    docker run --detach --name aula-cloud-git-build --restart unless-stopped --stop-timeout 30 \
      --network aula-cloud \
      --env DATABASE_PASSWORD --env AWS_ACCESS_KEY_ID --env AWS_SECRET_ACCESS_KEY \
-     --volume ./aula-cloud-git-build.jsonc:/etc/aula-cloud/aula-cloud-git-build.jsonc:ro \
+     --volume ./aula-cloud.jsonc:/etc/aula-cloud/aula-cloud.jsonc:ro \
      --volume aula-cloud-data:/data --volume aula-cloud-builds:/builds \
      ghcr.io/lucasavila00/aula-cloud-git-build:<version>
    docker run --detach --name aula-cloud-bff --restart unless-stopped --stop-timeout 30 \
      --network aula-cloud --publish 127.0.0.1:8787:8787 \
      --env OIDC_CLIENT_SECRET --env TOKEN_SIGNING_SECRET --env DATABASE_PASSWORD \
      --env AWS_ACCESS_KEY_ID --env AWS_SECRET_ACCESS_KEY --env FORCED_ADMIN_EMAIL \
-     --volume ./aula-cloud-bff.jsonc:/etc/aula-cloud/aula-cloud-bff.jsonc:ro \
+     --volume ./aula-cloud.jsonc:/etc/aula-cloud/aula-cloud.jsonc:ro \
      ghcr.io/lucasavila00/aula-cloud-bff:<version>
    ```
 
@@ -139,45 +139,33 @@ The person with the email of `FORCED_ADMIN_EMAIL` is always an admin, and nobody
 
 ## The settings
 
-Each server has its own file, and reads it one time, when it starts. Each setting is necessary.
+The two servers read one file, `aula-cloud.jsonc`, one time, when they start. Each setting is necessary.
 
-These settings are in the two files, with the same values:
-
-| Setting | What it is |
-| --- | --- |
-| `appUrl` | The URL of the app. The MCP server is at `<app>/mcp`. |
-| `videoLanguage` | The language of the videos. It must be `en`: aula-cloud supports only English for now. |
-| `databaseUrl` | The URL of the database in [Postgres](#postgres), with its user and no password, for example `postgres://aula@postgres/aula-cloud-054`. |
-| `s3.endpointUrl` | The URL of [the S3 server](#the-s3-bucket), for example `https://s3.eu-central-1.amazonaws.com`. |
-| `s3.region` | The region of the bucket. |
-| `s3.bucketName` | The name of the bucket. |
-
-These are only in the file of the frontend server:
-
-| Setting | What it is |
-| --- | --- |
-| `oidcIssuerUrl` | The URL of the OIDC issuer, as its discovery document gives it. |
-| `oidcClientId` | The client of the app at the issuer. |
-| `gitBuildUrl` | The URL of the git + build server, for example `http://aula-cloud-git-build:8080`. |
-| `limits.gitTokensPerPersonPerHour` | The git write tokens that one person gets in one hour, from the MCP tool `remote`. |
-| `limits.mcpToolCallsPerPersonPerHour` | The MCP tool calls of one person in one hour. |
-
-These are only in the file of the git + build server:
-
-| Setting | What it is |
-| --- | --- |
-| `dataFolder` | The folder of the volume `data` in the container. Keep `/data`. |
-| `repositoriesFolderName` | The name of the folder of the git repositories in `dataFolder`, for example `repositories-054`. |
-| `buildsFolder` | The folder of the volume `builds` in the container. Keep `/builds`. |
-| `speechServerUrl` | The URL of the speech server. |
-| `limits.buildsPerPersonPerHour` | The builds that one person starts in one hour. A retry and a restart are builds too. |
-| `limits.buildsAtOnce` | The builds that run at the same time. The next build waits. |
+| Setting | Which server uses it | What it is |
+| --- | --- | --- |
+| `appUrl` | The two | The URL of the app. The MCP server is at `<app>/mcp`. |
+| `videoLanguage` | The two | The language of the videos. It must be `en`: aula-cloud supports only English for now. |
+| `databaseUrl` | The two | The URL of the database in [Postgres](#postgres), with its user and no password, for example `postgres://aula@postgres/aula-cloud-054`. |
+| `s3.endpointUrl` | The two | The URL of [the S3 server](#the-s3-bucket), for example `https://s3.eu-central-1.amazonaws.com`. |
+| `s3.region` | The two | The region of the bucket. |
+| `s3.bucketName` | The two | The name of the bucket. |
+| `oidcIssuerUrl` | The frontend server | The URL of the OIDC issuer, as its discovery document gives it. |
+| `oidcClientId` | The frontend server | The client of the app at the issuer. |
+| `gitBuildUrl` | The frontend server | The URL of the git + build server, for example `http://aula-cloud-git-build:8080`. |
+| `limits.gitTokensPerPersonPerHour` | The frontend server | The git write tokens that one person gets in one hour, from the MCP tool `remote`. |
+| `limits.mcpToolCallsPerPersonPerHour` | The frontend server | The MCP tool calls of one person in one hour. |
+| `dataFolder` | The git + build server | The folder of the volume `data` in the container. Keep `/data`. |
+| `repositoriesFolderName` | The git + build server | The name of the folder of the git repositories in `dataFolder`, for example `repositories-054`. |
+| `buildsFolder` | The git + build server | The folder of the volume `builds` in the container. Keep `/builds`. |
+| `speechServerUrl` | The git + build server | The URL of the speech server. |
+| `limits.buildsPerPersonPerHour` | The git + build server | The builds that one person starts in one hour. A retry and a restart are builds too. |
+| `limits.buildsAtOnce` | The git + build server | The builds that run at the same time. The next build waits. |
 
 Each limit is a whole number of 1 or more.
 
 `repositoriesFolderName` is one name, with no `/`, and not `..`. The servers make the database and the folder when they do not exist. Change the name of the database and that of the folder together: they belong to [one set of data](#start-with-no-data).
 
-The secrets are not in the files. A server reads them from its environment variables, and does not start without one of them:
+The secrets are not in the file. A server reads them from its environment variables, and does not start without one of them:
 
 | Environment variable | Which server | What it is |
 | --- | --- | --- |
@@ -297,7 +285,7 @@ Only one git + build server can use the volumes. A second one on the same `data`
 | `replicas` | `2` or more: the app then answers during a deploy | `1`: only one server can use the volumes |
 | Volumes | None | `/data` and `/builds`, with the access mode `ReadWriteOnce` |
 | `Service` | The port 8787, for the ingress | The port 8080, with no ingress. `gitBuildUrl` has its URL. |
-| Settings file | A `ConfigMap` at `/etc/aula-cloud/aula-cloud-bff.jsonc` | A `ConfigMap` at `/etc/aula-cloud/aula-cloud-git-build.jsonc` |
+| Settings file | One `ConfigMap`, at `/etc/aula-cloud/aula-cloud.jsonc` | The same `ConfigMap`, at the same path |
 | Probes | `GET /health` on the port 8787 | `GET /health` on the port 8080 |
 
 The strategy of an update and the grace period keep their defaults.
@@ -341,7 +329,7 @@ No video plays until its commit is built again. Make an empty bucket and start t
 
 ## Start with no data
 
-Before aula v1, a new release can need a start with no data. Write two new names: that of the database in the two settings files, and that of the folder in the file of the git + build server. Keep the bucket and the volume `builds`: their files belong to no database. The old data stays next to the new data:
+Before aula v1, a new release can need a start with no data. Write two new names in the settings file: that of the database (`databaseUrl`) and that of the folder (`repositoriesFolderName`). Keep the bucket and the volume `builds`: their files belong to no database. The old data stays next to the new data:
 
 | | The database, in Postgres | The git repositories |
 | --- | --- | --- |
@@ -369,7 +357,7 @@ docker exec postgres psql --username aula --dbname aula-cloud-054 --command \
 
 1. Make [a backup](#make-a-backup) of the database and of the volume `data`.
 2. Read the notes of [the release](https://github.com/lucasavila00/aula/releases). Until aula v1, a release can need [a start with no data](#start-with-no-data).
-3. Compare your settings files with [`aula-cloud-bff.jsonc`](../../crates/aula-cloud-bff/example/aula-cloud-bff.jsonc) and [`aula-cloud-git-build.jsonc`](../../crates/aula-cloud-git-build/example/aula-cloud-git-build.jsonc) of the release. A server does not start with a setting that is missing or that it does not know.
+3. Compare your settings file with [`aula-cloud.jsonc`](../../crates/aula-cloud-store/example/aula-cloud.jsonc) of the release. A server does not start with a setting that is missing or that it does not know.
 4. Stop and remove the two containers. Then start the new version with the commands of [the installation](#install-it), and the same volumes:
 
    ```bash
