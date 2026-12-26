@@ -42,7 +42,6 @@ import {
   type Host,
   planned,
   once,
-  settled,
   stackFrames,
   type AssetsCapability,
   type RunStorageCapability,
@@ -192,15 +191,8 @@ async function withModules<T>(
         : { ...d, location: { ...d.location, file: host.name(d.location.file) ?? d.location.file } },
     ),
   });
-  const work = async (): Promise<Either<Diagnostic[], T>> => {
-    const done = await settled(task(declared, host));
-    // A type error of the entry is before the error of its code.
-    await capabilities.typeCheck.checked();
-    if (done._tag === "Left") throw done.left;
-    return done.right;
-  };
-  // A type error leaves `task` at the import of a lazy part: the code of the part does not run.
-  return await Promise.race([wrong(), work()]);
+  // A type error ends the run. The next run has it at once, and then `task` stays at its first import.
+  return await Promise.race([wrong(), task(declared, host)]);
 }
 
 /** The scene of the object that the code `text` gives (`drawingScene`): a module in the folder

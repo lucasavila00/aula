@@ -101,7 +101,6 @@ pub fn object<'s>(scope: &mut v8::PinScope<'s, '_>) -> v8::Local<'s, v8::Object>
         let types = v8::Object::new(scope);
         method(scope, types, "start", questions::start);
         method(scope, types, "use", questions::use_videos);
-        method(scope, types, "checked", questions::checked);
         set(scope, host, "types", types.into());
         let isolates = v8::Object::new(scope);
         method(scope, isolates, "add", isolates::add);
@@ -285,9 +284,14 @@ fn install(scope: Scope<'_, '_, '_>, args: Args<'_>, given: Return<'_>) {
 }
 
 fn stdin(scope: Scope<'_, '_, '_>, _: Args<'_>, mut given: Return<'_>) {
-    let read = State::of(scope).waits(|host| host.stdin());
+    let state = State::of(scope);
+    let read = match state.stdin.clone() {
+        Some(text) => Ok(text),
+        None => state.waits(|host| host.stdin()),
+    };
     if let Some(text) = give(scope, read, "read stdin") {
         given.set(string(scope, &text).into());
+        State::of(scope).stdin = Some(text);
     }
 }
 
@@ -324,17 +328,19 @@ fn write_file(scope: Scope<'_, '_, '_>, args: Args<'_>, _: Return<'_>) {
     };
     let mut storage = [0; IN_HEAP];
     let file = file.get_contents(&mut storage);
-    if only_first(scope).is_none() {
+    if may_change(scope).is_none() {
         return;
     }
     with_path(scope, &args, "open", |files, path| files.write(path, file));
 }
 
-/// Refuses a change by another isolate than the first one of the run. `None`: V8 has the exception.
-pub fn only_first(scope: Scope<'_, '_, '_>) -> Option<()> {
+/// Waits until the code can change something outside the isolates: its types are correct. Only the first isolate of a run can.
+/// `None`: V8 has the exception, or the run ends.
+pub fn may_change(scope: Scope<'_, '_, '_>) -> Option<()> {
     let first = State::of(scope).isolates.is_some();
     let refused = || "only the first isolate of a run does this".to_owned().into();
-    settled(scope, first.then_some(()).ok_or_else(refused))
+    settled(scope, first.then_some(()).ok_or_else(refused))?;
+    State::of(scope).types_pass().then_some(())
 }
 
 /// Writes the whole file `path`, and the folder that has it. Another process sees the whole file, or the one that was there.
@@ -393,7 +399,7 @@ fn stat(scope: Scope<'_, '_, '_>, args: Args<'_>, mut given: Return<'_>) {
 }
 
 fn mkdir(scope: Scope<'_, '_, '_>, args: Args<'_>, _: Return<'_>) {
-    if only_first(scope).is_none() {
+    if may_change(scope).is_none() {
         return;
     }
     with_path(scope, &args, "mkdir", |files, path| files.make_folder(path));
@@ -401,7 +407,7 @@ fn mkdir(scope: Scope<'_, '_, '_>, args: Args<'_>, _: Return<'_>) {
 
 /// `rm(path)`: a path where nothing is stays so. A link goes, and not its target.
 fn rm(scope: Scope<'_, '_, '_>, args: Args<'_>, _: Return<'_>) {
-    if only_first(scope).is_none() {
+    if may_change(scope).is_none() {
         return;
     }
     match with_path(scope, &args, "lstat", |files, path| look(files, path, false)) {
@@ -417,7 +423,7 @@ fn rm(scope: Scope<'_, '_, '_>, args: Args<'_>, _: Return<'_>) {
 
 fn rename(scope: Scope<'_, '_, '_>, args: Args<'_>, _: Return<'_>) {
     if let (Some(from), Some(to)) = (text(scope, &args, 0), text(scope, &args, 1)) {
-        if only_first(scope).is_none() {
+        if may_change(scope).is_none() {
             return;
         }
         let done = State::of(scope).files.rename(Path::new(&from), Path::new(&to));
@@ -460,7 +466,7 @@ pub fn from_json<T: DeserializeOwned>(
 /// `draw.pictures(job)`: a promise of the path of the contact sheet.
 fn pictures(scope: Scope<'_, '_, '_>, args: Args<'_>, given: Return<'_>) {
     let Some(job) = json::<Pictures>(scope, &args, "draw.pictures") else { return };
-    if only_first(scope).is_none() {
+    if may_change(scope).is_none() {
         return;
     }
     let files = Arc::clone(&State::of(scope).files);
@@ -522,7 +528,7 @@ fn ended(ran: Option<Ran>) -> Result<Done, Failure> {
 /// `draw.clip(job)`: a promise of how ffmpeg ended, or null.
 fn clip(scope: Scope<'_, '_, '_>, args: Args<'_>, given: Return<'_>) {
     let Some(job) = json::<Clip>(scope, &args, "draw.clip") else { return };
-    if only_first(scope).is_none() {
+    if may_change(scope).is_none() {
         return;
     }
     let State { host, files, .. } = State::of(scope);
@@ -536,7 +542,7 @@ fn clip(scope: Scope<'_, '_, '_>, args: Args<'_>, given: Return<'_>) {
 /// `ffmpeg(args)`: a promise of how ffmpeg ended, or null.
 fn ffmpeg(scope: Scope<'_, '_, '_>, args: Args<'_>, given: Return<'_>) {
     let Some(args) = json::<Vec<String>>(scope, &args, "ffmpeg") else { return };
-    if only_first(scope).is_none() {
+    if may_change(scope).is_none() {
         return;
     }
     let command = State::of(scope).host.ffmpeg();

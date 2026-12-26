@@ -9,10 +9,11 @@ use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
+use crate::types::verdict::Verdict;
 use crate::{RunError, RunStop, platform};
 
 /// The time between two looks at an isolate.
-const LOOK: Duration = Duration::from_millis(10);
+pub const LOOK: Duration = Duration::from_millis(10);
 
 /// The heap that V8 gets when it is at the limit, to go on until the code ends: more than its largest
 /// array (1 GB). With no room for the allocation that it is in, V8 aborts the process.
@@ -31,6 +32,8 @@ pub struct Own {
     over: Arc<OnceLock<RunError>>,
     /// Another thread sets it to end the code of the isolate.
     pub stop: Arc<AtomicBool>,
+    /// What the check of the types says. Type errors end the code of all the isolates.
+    pub types: Arc<Verdict>,
     /// The caller of the run uses it to end the code of all its isolates.
     run_stop: RunStop,
 }
@@ -38,7 +41,15 @@ pub struct Own {
 impl Own {
     /// Those of the code of the run `run`, which starts now and which `run_stop` ends. A step has the time `step`.
     pub fn new(run: u64, memory: u64, step: Duration, run_stop: RunStop) -> Self {
-        Self { run, memory, step, over: Arc::default(), stop: Arc::default(), run_stop }
+        Self {
+            run,
+            memory,
+            step,
+            over: Arc::default(),
+            stop: Arc::default(),
+            types: Arc::default(),
+            run_stop,
+        }
     }
 
     /// Those of other isolates that do work of the run: a limit of one of them ends all.
@@ -46,9 +57,12 @@ impl Own {
         Self { stop: Arc::default(), ..self.clone() }
     }
 
-    /// Whether the code must end: the run is over one of its limits, or another thread stops the code.
+    /// Whether the code must end: the run is over one of its limits, its types are wrong, or another thread stops the code.
     pub fn ended(&self) -> bool {
-        self.over.get().is_some() || self.stopped() || self.stop.load(Ordering::Relaxed)
+        self.over.get().is_some()
+            || self.stopped()
+            || self.stop.load(Ordering::Relaxed)
+            || self.types.wrong()
     }
 
     /// Whether the caller of the run stopped it.

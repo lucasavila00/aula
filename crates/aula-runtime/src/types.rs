@@ -16,6 +16,7 @@
 pub mod client;
 pub mod questions;
 mod reader;
+pub mod verdict;
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::{Path, PathBuf};

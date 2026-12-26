@@ -24,7 +24,7 @@ use crate::kept::Kept;
 use crate::limits::Own;
 use crate::load::Loader;
 use crate::modules::Modules;
-use crate::run::{Printed, Start, State, call, ended, in_isolate, string, text_of};
+use crate::run::{Again, Printed, Start, State, call, ended, in_isolate, string, text_of};
 use crate::web::throw_type;
 use crate::{
     Env, Files, FreeMemory, Host, MayFetch, Module, Program, RunError, StepResult, host, platform,
@@ -272,10 +272,11 @@ fn serve<'a>(
         modules: Modules::new(&source.modules),
         repository: Arc::clone(&source.repository),
         isolates: None,
+        again: Again::default(),
         kept: Arc::clone(&source.kept),
         version: Arc::clone(&source.version),
     };
-    in_isolate(&source.own, start, |scope| {
+    let (next, ..) = in_isolate(&source.own, start, |scope| {
         let clock = Arc::clone(&State::of(scope).step);
         clock.start();
         let first = Arc::clone(&task.1.start);
@@ -318,7 +319,8 @@ fn serve<'a>(
             };
             clock.start();
         }
-    })
+    });
+    next
 }
 
 /// The value of `copied`, or the text of the error.
@@ -368,7 +370,7 @@ fn finish(scope: &mut v8::PinScope<'_, '_>, id: u32, result: Result<Answer, Fail
     };
 }
 
-/// The host of the other isolates: they read the files of the run. `State::say` has their output, and `only_first` refuses
+/// The host of the other isolates: they read the files of the run. `State::say` has their output, and `may_change` refuses
 /// their changes.
 struct Worker {
     env: Env,

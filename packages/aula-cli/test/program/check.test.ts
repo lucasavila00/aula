@@ -344,6 +344,31 @@ test(
       ["preview", typed.out, "0"],
     ])
       expect(await typed.run(args)).toEqual({ ...wrong, files: new Map() });
+    expect(said(await typed.run(["check", "0", "--json"]))).toMatchInlineSnapshot(`
+      "{
+        "name": "repository",
+        "errors": 1,
+        "warnings": 0,
+        "openMoves": 0,
+        "findings": [
+          {
+            "severity": "error",
+            "code": "TS2322",
+            "message": "Type 'string' is not assignable to type 'number'.",
+            "location": {
+              "file": "index.ts",
+              "line": 1,
+              "col": 14
+            },
+            "stack": [],
+            "related": []
+          }
+        ],
+        "notes": []
+      }
+      exit 1
+      "
+    `);
   },
 );
 

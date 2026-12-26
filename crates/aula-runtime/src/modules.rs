@@ -13,7 +13,7 @@ use crate::Module;
 use crate::host::set;
 use crate::load::{Named, TREE, module_error};
 use crate::run::{State, string};
-use crate::types::questions::answered;
+use crate::types::questions::asked;
 
 /// The start of the URL of a package that aula provides, before its name.
 const PROVIDED: &str = "aula-provided:";
@@ -330,8 +330,9 @@ fn url_of_module(isolate: &mut v8::Isolate, module: v8::Local<'_, v8::Module>) -
 
 /// A promise of the exports of the module that `specifier` names in the module `referrer`: with no referrer, it is a URL.
 /// The load is a microtask: a module can import
-/// itself while it runs, and V8 permits no load of a module that runs. The module runs when its types are correct: a later
-/// microtask, so modules that code imports together all load before one of them runs, and are one question.
+/// itself while it runs, and V8 permits no load of a module that runs. The module runs in a later
+/// microtask, so modules that code imports together all load before one of them runs, and are one question to the check
+/// of the types.
 fn load_later<'s>(
     scope: &mut v8::PinScope<'s, '_>,
     specifier: v8::Local<'s, v8::String>,
@@ -366,6 +367,13 @@ fn load_now(
         None => Some(specifier.clone()),
     };
     let Some(url) = url else { return };
+    if State::of(scope).wrong.is_some() && url.starts_with(TREE) {
+        // This run only shows the errors of the types: no code of the repository runs.
+        if let Some(never) = v8::PromiseResolver::new(scope) {
+            given.set(never.get_promise(scope).into());
+        }
+        return;
+    }
     if link(scope, &url, by, source.as_ref()).is_none() {
         return;
     }
@@ -373,7 +381,7 @@ fn load_now(
         types.loads(path);
     }
     let url = string(scope, &url);
-    let ran = answered(scope).and_then(|types| then(scope, types, run_now, url.into()));
+    let ran = asked(scope).and_then(|asked| then(scope, asked, run_now, url.into()));
     if let Some(ran) = ran {
         given.set(ran.into());
     }
