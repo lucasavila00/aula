@@ -41,6 +41,7 @@ import type {
   IsolatesCapability,
   NativeVoiceCapability,
   RepositoryModulesCapability,
+  StdinCapability,
   StoppingCapability,
   TypeCheckCapability,
 } from "../capabilities.ts";
@@ -87,6 +88,7 @@ type HostCapability =
   | RepositoryModulesCapability
   | RunStorageCapability
   | SiteCapability
+  | StdinCapability
   | StoppingCapability
   | TexCapability
   | TypeCheckCapability;
@@ -165,6 +167,7 @@ function bagOf(host: Host, provided: Provided, log: Log, runStorage: RunStorage)
     http,
     ffmpeg: host.ffmpeg,
     site: host.site,
+    stdin: host.stdin,
     stopping: host.stopping,
     tex: importTex,
     bundle: host.bundle,

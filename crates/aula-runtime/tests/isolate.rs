@@ -371,7 +371,7 @@ fn job_in(folder: &Path) -> String {
     let inside = folder.join("in");
     format!(
         "const inside = {inside:?};
-        const page = {{ folder: 'stills', file: 'sheet.png', cols: 2, rows: 1,
+        const page = {{ folder: 'stills', file: 'sheet.png', cols: 2, rows: 1, width: 427, height: 240,
             tiles: [{{ name: 'a', frame: 0 }}, {{ name: 'b', frame: 0, embed: {{ lines: ['a clip'] }} }}] }};
         const job = (change) => ({{ scene: inside + '/scene', out: inside + '/drawn', guides: false, page, ...change }});
         const failure = (promise) => promise.then(() => 'no error', (error) =>

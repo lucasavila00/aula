@@ -1,8 +1,8 @@
 //! The files of the bundler: the tree of the repository, and what an import names in it.
 
-use std::io;
 use std::path::PathBuf;
 use std::sync::Arc;
+use std::{io, iter};
 
 use aula_diagnostic::Diagnostic;
 use aula_site::bundle::{
@@ -14,12 +14,13 @@ use serde_json::Value;
 
 use crate::{Files, Kind};
 
-/// The files of a repository and of its packages, and its entry module, which is no file.
+/// The files of a repository and of its packages, and its modules that are no files.
 pub struct Tree {
     files: Arc<dyn Files>,
     root: PathBuf,
     folder: String,
-    entry: (String, String),
+    /// The path and the text of the entry module and of the code on stdin.
+    written: Vec<(String, String)>,
     provided: Vec<String>,
 }
 
@@ -45,7 +46,9 @@ impl Tree {
             files,
             root: PathBuf::from(&input.root),
             folder: input.folder.clone(),
-            entry: (input.entry.clone(), input.text.clone()),
+            written: iter::once((input.entry.clone(), input.text.clone()))
+                .chain(input.stdin.clone())
+                .collect(),
             provided: input.provided.clone(),
         }
     }
@@ -63,15 +66,20 @@ impl Tree {
             .map_or(at, |packages| packages.join(inside))
     }
 
+    /// The text of the module `path` that is no file.
+    fn written(&self, path: &str) -> Option<&String> {
+        self.written.iter().find(|(name, _)| name == path).map(|(_, text)| text)
+    }
+
     fn is_file(&self, path: &str) -> bool {
-        path == self.entry.0
+        self.written(path).is_some()
             || self.files.stat(&self.on_disk(path), true).is_ok_and(|(kind, _)| kind == Kind::File)
     }
 
     /// The text of the file `path`.
     pub fn read(&self, path: &str) -> io::Result<String> {
-        if path == self.entry.0 {
-            return Ok(self.entry.1.clone());
+        if let Some(text) = self.written(path) {
+            return Ok(text.clone());
         }
         let bytes = self.files.read(&self.on_disk(path))?;
         Ok(String::from_utf8_lossy(&bytes).into_owned())
@@ -94,7 +102,8 @@ impl Tree {
         } else {
             self.package(importer, specifier).map_err(Diagnostic::error)?
         };
-        if !in_folder(&self.folder, &path) && !in_package(&path) {
+        let own = in_folder(&self.folder, &path) || self.written(&path).is_some();
+        if !own && !in_package(&path) {
             return Err(outside_file(specifier));
         }
         if is_known_file(&path) { Ok(Named::File(path)) } else { Err(unknown_file(specifier)) }

@@ -14,6 +14,7 @@ pub mod questions;
 mod reader;
 
 use std::collections::{HashMap, HashSet};
+use std::iter;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -162,8 +163,11 @@ pub fn start(
     };
     let root = files.real(Path::new(&input.root)).map_err(failed("realpath"))?;
     let language = tsc.parent().unwrap_or(tsc).to_owned();
-    let entry = (root.join(&input.entry), input.text.clone());
-    let reader = Reader::new(files, language, entry, root.join(&input.folder));
+    let written = iter::once((&input.entry, &input.text))
+        .chain(input.stdin.as_ref().map(|(path, text)| (path, text)))
+        .map(|(path, text)| (root.join(path), text.clone()))
+        .collect();
+    let reader = Reader::new(files, language, written, root.join(&input.folder));
     let (tsc, client) =
         Tsc::start(tsc, &root, reader).map_err(failed("start the TypeScript of aula"))?;
     let check = Check {
@@ -286,8 +290,9 @@ impl Check {
             let name = name.to_string_lossy().into_owned();
             // A package is not the author's.
             let about: About = self.ask("getSourceFileMetadata", json!({ "file": path }))?;
-            let entry = name == self.input.entry;
-            if about.is_from_external_library || !entry && !in_folder(&self.input.folder, &name) {
+            let stdin = self.input.stdin.as_ref().map(|(path, _)| path);
+            let written = name == self.input.entry || Some(&name) == stdin;
+            if about.is_from_external_library || !written && !in_folder(&self.input.folder, &name) {
                 continue;
             }
             let text = self.client.reader.text(Path::new(&path)).unwrap_or_default();

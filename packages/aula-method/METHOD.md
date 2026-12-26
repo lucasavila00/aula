@@ -85,7 +85,7 @@ When the project skill has a text gate, the person approves the text here: give 
 
 The animation is the function of each `show`, and one kit function for each recurring object of the `storyboard` header. The goal: each note becomes the picture that it says, and nothing more.
 
-Make the kit functions of the recurring objects first. Each chapter, and the recap, draws the object with that function, so that it looks the same in each chapter (Storyboards 5). The kit function of a recurring icon returns an `m.Image` of its SVG file (Pictures 14). Then the chapters are independent, and they can be animated in parallel. A chapter starts when the text review gives no finding on it. Do not animate a paragraph before its text passes: a finding on it deletes the functions.
+Make the kit functions of the recurring objects first. Each chapter, and the recap, draws the object with that function, so that it looks the same in each chapter (Storyboards 5). The kit function of a recurring icon returns an `m.Image` of its SVG file (Pictures 14). Draw each SVG and each recurring object with [`aula draw`](reference/cli.md#draw) before you use it in a chapter, in each state and at the smallest size that you need. Then the chapters are independent, and they can be animated in parallel. A chapter starts when the text review gives no finding on it. Do not animate a paragraph before its text passes: a finding on it deletes the functions.
 
 **Where to look**: the names and signatures of the API are in the `.d.ts` files of `node_modules/@beff/aula/dist/`: the mobjects, the animations and the scene `s` (`class Scene` of `engine.d.ts`). Search the folder for the name; do not read the files. This command gives the file and the line of the signature of `m.FadeIn`. For `m.Circle` or `s.play`, put `Circle` or `play` in place of `FadeIn`:
 
@@ -169,13 +169,14 @@ A new agent knows only its brief. Give it the goal and the reasons, the asset an
 
 ## The commands
 
-The skill uses four commands, each with one job.
+The skill uses five commands, each with one job.
 
 | Command | Job |
 | --- | --- |
 | `aula timeline` | **The view of the agent**: read the video here. The storyboard header, each chapter file, metaphor and camera mode, each paragraph with its notes, each `say` and move with its line, its second and its note, the findings (with the [warnings](#the-warnings)) and the notes under their items, the pace, the start of each chapter, the length of the video, and the count line `<name>: N errors, M warnings, T open moves, N notes`. `<chapter>:<line>` prints only the paragraph that holds that line. |
 | `aula check` | **The gate**: the same findings as `timeline`, with no items, then the same count line. It runs on every video (with `--video <id>`, only on that video): use it for "is it clean?" and in CI. With chapters, it runs only those chapters, prints only their findings, and the count line counts only those chapters. A note is a finding with the severity `note`: it does not change the exit code. `--json` prints it all as one JSON object. `warningsAreErrors` in `aula.json` applies here ([Exit codes](reference/cli.md#exit-codes)). |
 | `aula preview` | **The pictures**, for the image tool: for each chapter, a folder with one still for each move (its end state, just before the next move, named by its line: `stills/L0131.png`), one frame each 0.5 seconds and contact sheets. `<chapter>:<line>` draws only the paragraph that holds that line. An error stops it. It prints one line for each chapter folder, the thumbnail, and the count line when a count is not 0, not the findings. |
+| `aula draw <file.png>` | **One object alone**, for the image tool: code on stdin gives an icon or a component, and the command draws it in a full frame. Use it before a chapter has the object. |
 | `aula build <out>` | **For the person only**: a site that plays each video of the repository, in the order of its playlists, with its narration. The person watches and listens here. The agent serves the folder, gives the person the link, and does not use it to check. After an edit, the agent builds again and tells the person to reload the page. When the person cannot open an address of the agent's machine, give the MP4 of `aula export` instead (refer to [Watch](#watch)). |
 
 `aula export` writes the video as one MP4 file (H.264 and AAC, by default 1280 × 720 at 60 fps; `--resolution <720|1080|1440|2160>` gives the height in pixels (the width is the height × 16 / 9), and `--fps <30|60>` gives the frame rate) that plays everywhere. Use it only to give a file to a person, also as the watch gate when the person cannot open the site of `aula build` (refer to [What to use for each check](#what-to-use-for-each-check)). It runs `check` first and stops on an error or an open move, then narrates the video. It needs `ffmpeg` on the `PATH`.

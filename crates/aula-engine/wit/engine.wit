@@ -1608,12 +1608,14 @@ interface engine {
   record tile-embed { picture: option<string>, lines: list<string> }
   /// One picture of a contact sheet: `<name>.png` at the frame `frame` of the scene.
   record tile { name: string, frame: u32, embed: option<tile-embed> }
-  /// One contact sheet: the file `file` in the folder `folder`, its tiles `cols` by `rows`.
-  record sheet { folder: string, file: string, cols: u32, rows: u32, tiles: list<tile> }
+  /// One contact sheet: the file `file` in the folder `folder`, its tiles `cols` by `rows`,
+  /// each `width` by `height` pixels on the sheet.
+  record sheet { folder: string, file: string, cols: u32, rows: u32, width: u32, height: u32, tiles: list<tile> }
   /// The pictures of `aula preview` of a chapter drawn on `timeline`, or of its paragraph of cue
   /// `paragraph` (1 is the first): `stills/`, the still of each move and `embed`, at most 3 by 3
   /// on one sheet `sheet-NN.png`, and `motion/`, a still each half second, at most 4 by 4. A sheet
-  /// has only the columns and rows that its tiles fill. A folder with no tiles has no sheet.
+  /// has only the columns and rows that its tiles fill. A still has the size of the frame on its
+  /// sheet, and a picture of `motion/` is smaller. A folder with no tiles has no sheet.
   preview-plan: func(timeline: drawn-timeline, paragraph: option<u32>) -> list<sheet>;
   /// The findings of the drawing of one chapter of a preview: the chapter (0 is the title card)
   /// and the findings of its drawing.
@@ -2090,7 +2092,7 @@ interface engine {
   /// (`cue-timing.guesses`). No new G2P pass.
   unclear-words-from: func(language: narration-language, words: list<string>, guesses: list<unclear-word>) -> list<unclear-word>;
   /// A command of the CLI: `COMMANDS` of packages/aula-cli/src/args.ts has the arguments of each.
-  enum command-name { install, check, timeline, preview, %export, narrate, mix, build }
+  enum command-name { install, check, timeline, preview, draw, %export, narrate, mix, build }
 
   // the update check of the CLI (#1755)
   /// The line that says that aula is out of date: when the command `command` prints a notice,

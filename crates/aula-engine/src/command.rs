@@ -125,11 +125,11 @@ mod tests {
 
     #[test]
     fn the_commands_with_a_voice_narrate() {
-        use CommandName::{Build, Check, Export, Install, Mix, Preview, Timeline};
+        use CommandName::{Build, Check, Draw, Export, Install, Mix, Preview, Timeline};
         for command in [Check, Build, Preview, Export, Timeline] {
             assert!(narrates(command), "{command:?}");
         }
-        for command in [Install, Mix] {
+        for command in [Install, Mix, Draw] {
             assert!(!narrates(command), "{command:?}");
         }
     }

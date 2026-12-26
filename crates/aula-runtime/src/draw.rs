@@ -11,11 +11,11 @@ use crate::Files;
 use crate::ffmpeg::Stop;
 use crate::host::{Failure, read};
 
-/// Writes each picture of `job` as `<out>/<folder>/<name>.png`, and the sheet that tiles them: the path
-/// of the sheet. An error of the drawing writes no file.
+/// Writes each picture of `job` as `<out>/<folder>/<name>.png`, and the sheet that tiles them at the size
+/// that it gives: the path of the sheet. An error of the drawing writes no file.
 pub fn pictures(files: &dyn Files, job: &Pictures, stop: &Stop) -> Result<String, Failure> {
     let mut scene = load(files, &job.scene)?;
-    let Sheet { folder, file, cols, rows, tiles } = &job.page;
+    let Sheet { folder, file, cols, rows, width, height, tiles } = &job.page;
     let mut drawn = Vec::with_capacity(tiles.len());
     for Tile { name, frame, embed } in tiles {
         stop.check()?;
@@ -39,7 +39,7 @@ pub fn pictures(files: &dyn Files, job: &Pictures, stop: &Stop) -> Result<String
         }
     };
     let tiles: Vec<_> = drawn.iter().map(|(name, picture)| (*name, picture)).collect();
-    let sheet = sheet(&tiles, *cols, *rows)?;
+    let sheet = sheet(&tiles, (*cols, *rows), (*width, *height))?;
     for (name, picture) in drawn {
         stop.check()?;
         write(&format!("{name}.png"), &png(picture))?;

@@ -8,6 +8,10 @@ use crate::bindings::exports::aula::engine::engine::{
     Still, Tile, TileEmbed,
 };
 
+/// The size of a picture on a sheet of `motion/`, in pixels: a full sheet is 1920×1080. Claude makes
+/// an image with a side above 2576 pixels smaller before the model sees it.
+const MOTION: (u32, u32) = (480, 270);
+
 /// The sheets of a chapter or of one of its paragraphs (`preview-plan`).
 pub(crate) fn preview_plan(timeline: DrawnTimeline, paragraph: Option<u32>) -> Vec<Sheet> {
     let (from, to) = match paragraph {
@@ -28,12 +32,19 @@ pub(crate) fn preview_plan(timeline: DrawnTimeline, paragraph: Option<u32>) -> V
             embed: None,
         })
         .collect();
-    [sheets("stills", 3, 3, stills), sheets("motion", 4, 4, motion)].concat()
+    let still = (timeline.width, timeline.height);
+    [sheets("stills", (3, 3), still, stills), sheets("motion", (4, 4), MOTION, motion)].concat()
 }
 
 /// The sheets of folder `folder`: each `max_cols × max_rows` tiles, in order, make one sheet, with
-/// only the columns and rows that its tiles fill. A folder with no tiles has no sheet.
-fn sheets(folder: &str, max_cols: u32, max_rows: u32, tiles: Vec<Tile>) -> Vec<Sheet> {
+/// only the columns and rows that its tiles fill. Each tile has `width × height` pixels. A folder
+/// with no tiles has no sheet.
+fn sheets(
+    folder: &str,
+    (max_cols, max_rows): (u32, u32),
+    (width, height): (u32, u32),
+    tiles: Vec<Tile>,
+) -> Vec<Sheet> {
     tiles
         .chunks((max_cols * max_rows) as usize)
         .enumerate()
@@ -42,6 +53,8 @@ fn sheets(folder: &str, max_cols: u32, max_rows: u32, tiles: Vec<Tile>) -> Vec<S
             file: format!("sheet-{page:02}.png"),
             cols: max_cols.min(tiles.len() as u32),
             rows: (tiles.len() as u32).div_ceil(max_cols),
+            width,
+            height,
             tiles: tiles.to_vec(),
         })
         .collect()
@@ -219,9 +232,11 @@ mod tests {
 
     #[test]
     fn the_tiles_of_a_folder_fill_its_sheets_in_order() {
-        let pages =
-            [sheets("stills", 3, 3, tiles("L", 10)), sheets("motion", 4, 4, tiles("t", 16))]
-                .concat();
+        let pages = [
+            sheets("stills", (3, 3), (854, 480), tiles("L", 10)),
+            sheets("motion", (4, 4), MOTION, tiles("t", 16)),
+        ]
+        .concat();
         let got: Vec<_> = pages
             .iter()
             .map(|p| (p.folder.as_str(), p.file.as_str(), p.tiles.len(), p.cols, p.rows))
@@ -241,9 +256,9 @@ mod tests {
 
     #[test]
     fn a_folder_with_no_tiles_has_no_sheet_and_sheets_have_two_digits() {
-        assert!(sheets("stills", 3, 3, vec![]).is_empty());
+        assert!(sheets("stills", (3, 3), (854, 480), vec![]).is_empty());
         let files: Vec<_> =
-            sheets("motion", 1, 1, tiles("t", 12)).into_iter().map(|p| p.file).collect();
+            sheets("motion", (1, 1), MOTION, tiles("t", 12)).into_iter().map(|p| p.file).collect();
         assert_eq!(files[8..12], ["sheet-08.png", "sheet-09.png", "sheet-10.png", "sheet-11.png"]);
     }
 

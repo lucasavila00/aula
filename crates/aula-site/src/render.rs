@@ -30,6 +30,10 @@ pub struct Sheet {
     pub cols: u32,
     /// How many rows it has.
     pub rows: u32,
+    /// The width of each tile on the sheet, in pixels, at most the width of the frame.
+    pub width: u32,
+    /// The height of each tile on the sheet, in pixels, at most the height of the frame.
+    pub height: u32,
     /// Its tiles.
     pub tiles: Vec<Tile>,
 }

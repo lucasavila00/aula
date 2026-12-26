@@ -23,6 +23,8 @@ pub struct BundleInput {
     pub entry: String,
     /// The text of the entry module.
     pub text: String,
+    /// The code on stdin of `aula draw`, a module that is no file too: its path and its text.
+    pub stdin: Option<(String, String)>,
     /// The packages of aula that the host provides: they stay imports.
     pub provided: Vec<String>,
 }
@@ -102,6 +104,8 @@ pub struct TypesInput {
     pub entry: String,
     /// The text of the entry module.
     pub text: String,
+    /// The code on stdin of `aula draw`, a module that is no file too: its path and its text.
+    pub stdin: Option<(String, String)>,
     /// The packages that aula provides, and their dependencies: the absolute path of a `node_modules` folder with
     /// the types of each one.
     pub types: String,

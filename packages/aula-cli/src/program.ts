@@ -40,12 +40,13 @@ import type {
   IsolatesCapability,
   NativeVoiceCapability,
   RepositoryModulesCapability,
+  StdinCapability,
   StoppingCapability,
   TypeCheckCapability,
 } from "./capabilities.ts";
 import { chapterIsolates } from "./chapter-isolates.ts";
 import { startCloud } from "./cloud.ts";
-import { checkRepository } from "./commands.ts";
+import { checkRepository, draw } from "./commands.ts";
 import { cliVersion } from "./package.ts";
 import { runJson } from "./problems.ts";
 import type { RunLog } from "./run-log.ts";
@@ -70,6 +71,7 @@ type CommandCapability =
   | RepositoryModulesCapability
   | RunStorageCapability
   | SiteCapability
+  | StdinCapability
   | TypeCheckCapability;
 
 /** Runs `task` in the aula run of `capabilities`. An error that stops it goes to the log, and the
@@ -235,6 +237,10 @@ export async function runCommand(
     const { mix } = await import("./mix.ts");
     const place = (at: number): string => resolve(cwd, argumentAt(args, at));
     await mix(capabilities, repositoryOf(cwd, args), place(0), place(1));
+    return 0;
+  }
+  if (command === "draw") {
+    await draw(capabilities, cwd, repositoryOf(cwd, args), resolve(cwd, argumentAt(args, 0)));
     return 0;
   }
   if (command === "check") {

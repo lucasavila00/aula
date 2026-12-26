@@ -61,6 +61,8 @@ export interface Host {
   /** Writes the exact text: it adds no newline. */
   readonly stdout: (text: string) => void;
   readonly stderr: (text: string) => void;
+  /** All the text on stdin, or an empty text when a person can type there. */
+  readonly stdin: () => string;
   readonly fs: HostFs;
   /** The check of the types of the videos (ADR 51): a run has one. */
   readonly types: {

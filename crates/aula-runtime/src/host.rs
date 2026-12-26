@@ -49,6 +49,7 @@ pub fn object<'s>(scope: &mut v8::PinScope<'s, '_>) -> v8::Local<'s, v8::Object>
     set(scope, host, "env", env.into());
     method(scope, host, "stdout", stdout);
     method(scope, host, "stderr", stderr);
+    method(scope, host, "stdin", stdin);
     method(scope, host, "importModule", import_module);
     method(scope, host, "install", install);
     method(scope, host, "stopping", stopping);
@@ -285,6 +286,13 @@ fn install(scope: Scope<'_, '_, '_>, args: Args<'_>, mut given: Return<'_>) {
     set(scope, result, "lines", v8::Array::new_with_elements(scope, &lines).into());
     set(scope, result, "failed", v8::Array::new_with_elements(scope, &failed).into());
     given.set(result.into());
+}
+
+fn stdin(scope: Scope<'_, '_, '_>, _: Args<'_>, mut given: Return<'_>) {
+    let read = State::of(scope).host.stdin();
+    if let Some(text) = give(scope, read, "read stdin") {
+        given.set(string(scope, &text).into());
+    }
 }
 
 fn stopping(scope: Scope<'_, '_, '_>, _: Args<'_>, mut given: Return<'_>) {
