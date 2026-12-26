@@ -20,7 +20,7 @@ import type { LoadedChapter, PlayedCaption, TimelineChapter, VideoState } from "
 import { fill, type UiStrings } from "./ui-catalog/index.ts";
 import type { PlayerPage } from "./capabilities.ts";
 import type { RenderLike } from "./render/client.ts";
-import { type ShapedCaptions, THUMBNAIL, type ToRender } from "./render/protocol.ts";
+import { type ShapedCaptions, THUMBNAIL } from "./render/protocol.ts";
 import type { WaitReason } from "./playback.ts";
 import type { CaptionPlace, Clip, Moment, Player, Transcribed, View } from "./player.ts";
 import { watchRatio } from "./device-size.ts";
@@ -524,7 +524,7 @@ export class Page implements View {
   }
 
   /** Posts `message` to the paint worker, if there is one. */
-  private post(message: ToRender): void {
+  private post(message: Parameters<RenderLike["post"]>[0]): void {
     this.renderer?.post(message);
   }
 
@@ -567,18 +567,22 @@ export class Page implements View {
   show(index: number | null | undefined, seconds: number, camera: number): void {
     if (this.box.hidden) return;
     const shown = index != null && this.loaded.has(index) ? index : null;
-    // The paint worker finds the frame of the scene at the second, and the frame of the camera
-    // at its second (#1247): the camera is drawn as at 1×.
+    // The paint worker paints the scene at exactly this second, with the camera at its second
+    // (#1247): the camera is drawn as at 1×.
     const at = shown == null ? 0 : seconds;
     const view = shown == null ? 0 : camera;
     if (shown !== this.shown) {
       this.canvas.hidden = shown == null;
       if (shown == null) delete this.canvas.dataset["index"];
       else this.canvas.dataset["index"] = sceneName(shown);
-    }
-    if (shown !== this.shown || at !== this.seconds || view !== this.camera) {
-      this.post({ kind: "show", index: shown, seconds: at, camera: view });
       this.shown = shown;
+      this.seconds = -1;
+    }
+    // A picture that the worker did not take is asked again at the next animation frame.
+    if (
+      (at !== this.seconds || view !== this.camera) &&
+      this.renderer?.show({ kind: "show", index: shown, seconds: at, camera: view }) !== false
+    ) {
       this.seconds = at;
       this.camera = view;
     }

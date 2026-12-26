@@ -1,6 +1,9 @@
 // The page's side of the render task (render-task.ts): each message is a call of the paint worker. The page asks for a
-// frame on each animation frame; a frame waits while the frame before it paints, and only the last
-// one that the page asked for goes: when the worker is late, the frames between are skipped.
+// picture at each refresh of the screen, at the time that the viewer hears when it is on the screen.
+//
+// When a paint needs more than one refresh (a 4K stage, a slow computer), the page asks for a picture at every second
+// refresh, or every third (`pace`). So the time between two pictures stays the same, and the movement is regular. A
+// picture never waits for the one before it: its time would be too old when it shows.
 //
 // While a task says that textures of the pictures wait to be made, the client asks for one
 // "texture" task at a time: the frames go between them.
@@ -20,7 +23,10 @@ type PaintCapabilities = Capabilities<PageAssetsCapability | RunStorageCapabilit
 /** The part of the render task that the page uses (view.ts). */
 export interface RenderLike {
   /** Gives `message` to the render task. Its buffers, canvas and bitmaps move. */
-  post(message: ToRender): void;
+  post(message: Exclude<ToRender, { kind: "show" }>): void;
+  /** Asks for the picture of `message`. False: a picture paints, or this refresh of the screen has no picture (`pace`).
+   * The page asks again at the next refresh, with the time of that refresh. */
+  show(message: Extract<ToRender, { kind: "show" }>): boolean;
   /** Calls `listener` after each task of the render task: with the texture that it made (none
    * for a task that makes none), and whether textures wait to be made. */
   listen(listener: (made: TextureMade | null | undefined, more: boolean) => void): void;
@@ -35,6 +41,43 @@ const STEP = 1 / 20;
 
 /** `from`, nearer to `to`: by `most` or less. */
 const toward = (from: number, to: number, most: number): number => from + Math.min(Math.max(to - from, -most), most);
+
+/** The last paints that `pace` looks at. */
+const PAINTS = 32;
+/** The refreshes that these paints were late, together, that lower the rate: the screen then gets less than 80% of the
+ * pictures. One paint counts for `MOST` or less, so one long stop does not lower it. */
+const LATE = 8;
+const MOST = 4;
+/** The milliseconds until a lower rate tries the higher one again: two times as long after each try that fails. */
+const FIRST_TRY = 1000;
+const LAST_TRY = 60_000;
+
+/** The refreshes of the screen for each picture. A computer that is too slow for each refresh gets a lower rate, which
+ * is regular. */
+function pace() {
+  let every = 1;
+  /** The refreshes that each of the last paints was late. */
+  let late: number[] = [];
+  /** The time of the last change of the rate, and the time from it to the next try. */
+  let changed = 0;
+  let wait = FIRST_TRY;
+  /** The last change was a try of a higher rate. */
+  let tried = false;
+  return {
+    every: () => every,
+    /** A paint ended in `refreshes` refreshes, at the animation frame of time `time`. */
+    painted: (refreshes: number, time: number): void => {
+      late = [...late.slice(1 - PAINTS), Math.min(Math.max(refreshes - every, 0), MOST)];
+      const slower = late.reduce((sum, one) => sum + one, 0) >= LATE;
+      if (!slower && (every === 1 || time - changed < wait)) return;
+      every += slower ? 1 : -1;
+      if (slower && tried) wait = Math.min(wait * 2, LAST_TRY);
+      tried = !slower;
+      changed = time;
+      late = [];
+    },
+  };
+}
 
 /** The delay from the animation frame that asks for a picture to the screen, measured while the page
  * runs. The browser takes the canvas of the worker at the first refresh of the screen after its
@@ -54,9 +97,11 @@ function screenDelay() {
   return {
     /** The animation frame now: a picture that the page asks for has this number. */
     frame: () => frames,
-    /** The picture of the animation frame `asked` is painted. */
-    painted: (asked: number): void => {
-      refreshes = toward(refreshes, frames - asked + 1, STEP);
+    /** The time of the animation frame now, in milliseconds. */
+    time: () => last ?? 0,
+    /** A paint ended in `count` refreshes. */
+    painted: (count: number): void => {
+      refreshes = toward(refreshes, count, STEP);
     },
     /** The animation frame of time `time`: the seconds from it to the screen. */
     next: (time: number): number => {
@@ -70,11 +115,12 @@ function screenDelay() {
 
 /** The render task on `run`, a call of the paint worker. */
 export function renderClient(run: (message: ToRender) => Promise<Rendered>): RenderLike {
-  /** A frame paints now. */
+  /** A picture paints now. */
   let painting = false;
-  /** The last frame that the page asked for while a frame painted. */
-  let next: { message: ToRender; asked: number } | null | undefined = null;
+  /** The animation frame of the last picture. */
+  let asked = -Infinity;
   const delay = screenDelay();
+  const rate = pace();
   /** A "texture" task runs now. */
   let making = false;
   let listener: ((made: TextureMade | null | undefined, more: boolean) => void) | null | undefined = null;
@@ -93,27 +139,24 @@ export function renderClient(run: (message: ToRender) => Promise<Rendered>): Ren
     listener?.(answer.made, answer.more);
     if (answer.more && !making) void make();
   };
-  const show = async (first: { message: ToRender; asked: number }): Promise<void> => {
+  const paint = async (message: ToRender): Promise<void> => {
     painting = true;
-    let current: typeof next = first;
-    while (current != null) {
-      const answer = await run(current.message);
-      delay.painted(current.asked);
-      answered(answer);
-      current = next;
-      next = null;
-    }
+    asked = delay.frame();
+    const answer = await run(message);
+    const refreshes = delay.frame() - asked + 1;
+    delay.painted(refreshes);
+    rate.painted(refreshes, delay.time());
     painting = false;
+    answered(answer);
   };
   return {
     post(message) {
-      if (message.kind !== "show") {
-        void run(message).then(answered);
-        return;
-      }
-      const frame = { message, asked: delay.frame() };
-      if (painting) next = frame;
-      else void show(frame);
+      void run(message).then(answered);
+    },
+    show(message) {
+      if (painting || delay.frame() - asked < rate.every()) return false;
+      void paint(message);
+      return true;
     },
     listen(found) {
       listener = found;
@@ -130,5 +173,5 @@ export function pageRenderer(capabilities: PaintCapabilities): RenderLike {
 
 /** Gives `message` to the slide task (#1262): it paints one slide frame live
  * on the slides page's canvas, with the sampler module of the render task. */
-export const paintSlide = (capabilities: PaintCapabilities, message: ToSlide): Promise<{ frame: number }> =>
+export const paintSlide = (capabilities: PaintCapabilities, message: ToSlide): Promise<void> =>
   getPaintWorkerMemoized(capabilities).call("slide", message);

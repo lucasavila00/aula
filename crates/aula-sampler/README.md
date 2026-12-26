@@ -4,7 +4,7 @@
 
 The sampler of aula's scene as a small core WebAssembly module, with no component model and
 no imports. The render worker of the web app loads it, gives it the bytes of each scene, and
-reads the draw commands of a frame from its memory. The export runs the same sampler as
+reads the draw commands of the picture at a time in seconds from its memory. The export runs the same sampler as
 native code (`aula-runtime`), so the web app and the export draw the same commands.
 
 The exports, in the order of use:
@@ -13,16 +13,16 @@ The exports, in the order of use:
   `load`, or the file of a picture for `texture`.
 - `load() -> handle`: the sampler of the staged scene. A negative handle is an error: the
   bytes at `error_ptr()` (`error_len()` of them, UTF-8) say why.
-- `frame_at(handle, seconds) -> k`: the frame of the scene at `seconds` of the chapter
-  (`Clock`, nearest, ties to even), at most its last frame. The player gives seconds; only
-  this converts them.
-- `frame(handle, k) -> words`: samples frame `k`. `frame_without_chrome(handle, k)` samples
+- `frame(handle, seconds, camera) -> words`: samples the picture at exactly `seconds` of the
+  chapter, with the camera at its second `camera`. The caller chooses the time: a player gives the
+  time of each refresh of its screen. A time after the end is the end.
+  `frame_without_chrome(handle, seconds, camera)` samples
   it without the chrome (the stills of an article, #1284). Its commands are `words` `u32` at
   `commands_ptr(handle)`; the outlines between keys are `geometry_len(handle)` words at
   `geometry_ptr(handle)`.
-- `slide(handle, text, text_frame, k, camera, chrome) -> words`: samples frame `k` of `handle`
-  scaled into the frame's top part, with a solid band across its bottom third and frame
-  `text_frame` of the text scene `text` in the band (a slide, #1262, #1311: the paragraph text with no
+- `slide(handle, text, text_seconds, seconds, camera, chrome) -> words`: samples `handle` at `seconds`,
+  scaled into the frame's top part, with a solid band across its bottom third and the text scene
+  `text` at `text_seconds` in the band (a slide, #1262, #1311: the paragraph text with no
   shadow in the same frame), or without text when `text` is `u32::MAX`. The commands are
   at `commands_ptr(handle)`.
 - `release(handle)`: frees the sampler.

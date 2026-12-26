@@ -28,7 +28,7 @@ import type { Capabilities } from "@beff/diy";
 import { once, settled, type Either } from "aula-engine";
 import type { ParagraphTimes } from "aula-engine/contract";
 
-import { SLIDE_MOVE_SECONDS, slideMoveFrame, slideRefs, type SlideRef } from "./slide-list.ts";
+import { SLIDE_MOVE_SECONDS, slideMoveTime, slideRefs, type SlideRef } from "./slide-list.ts";
 import { getSideMemoized } from "./page-views.ts";
 import { DELAY } from "./playback.ts";
 import { paintSlide } from "./render/client.ts";
@@ -62,7 +62,7 @@ export interface Slides {
    * `name`: the same request gives the same promise. A chapter that fails to load is a Left. */
   chapter(name: string, chapter: number): Promise<Either<unknown, ChapterSlidesMeta | null | undefined>>;
   /** Paints one slide frame on the slides canvas, live. */
-  show(message: ToSlide): Promise<{ frame: number }>;
+  show(message: ToSlide): Promise<void>;
   /** The next animation frame: its time, in milliseconds (#1350). */
   frame(): Promise<number>;
   /** What the slides view shows of the navigation. */
@@ -93,9 +93,9 @@ function backingSize(canvas: HTMLCanvasElement): { width: number; height: number
   };
 }
 
-/** The paragraph of `data` whose window holds frame `k`, or null before the first. */
-function paragraphAtFrame(data: ChapterSlidesMeta, k: number): number | null | undefined {
-  const at = data.paragraphs.findIndex(({ window: [from, to] }) => k >= from && k < to);
+/** The paragraph of `data` whose window holds second `time`, or null before the first. */
+function paragraphAt(data: ChapterSlidesMeta, time: number): number | null | undefined {
+  const at = data.paragraphs.findIndex(({ windowSeconds: [from, to] }) => time >= from && time < to);
   return at < 0 ? null : at;
 }
 
@@ -133,7 +133,7 @@ function inTextField(target: EventTarget | null | undefined): boolean {
 }
 
 /** The slide last painted on the canvas (its chapter's key included). */
-type Shown = { slide: SlideRef; frame: number; key: string; textFrame: number | null | undefined };
+type Shown = { slide: SlideRef; seconds: number; key: string; textSeconds: number | null | undefined };
 
 /** The slides of the videos, made on their first use: the paint worker loads a chapter's slides
  * on demand (saved/client.ts), and its slide task paints the current slide
@@ -156,9 +156,8 @@ function getSlidesChapterMemoized(
 }
 
 function videoSlides(capabilities: SlidesCapabilities): Slides {
-  /** Gives `message` to the slide task: it paints the slide frame and says which frame it
-   * painted. */
-  const slideTask = (message: ToSlide): Promise<{ frame: number }> => paintSlide(capabilities, message);
+  /** Gives `message` to the slide task: it paints the slide. */
+  const slideTask = (message: ToSlide): Promise<void> => paintSlide(capabilities, message);
   /** The next animation frame: its time, in milliseconds. */
   const nextFrame = (): Promise<number> =>
     new Promise((resolve) => {
@@ -257,19 +256,19 @@ function videoSlides(capabilities: SlidesCapabilities): Slides {
     }
     await giveCanvas();
     if (gone()) return;
-    const frameOf = (slide: SlideRef): number =>
-      slide.paragraph == null ? meta.cardFrame : (meta.paragraphs[slide.paragraph]?.still ?? 0);
-    const send = async (frame: number, paragraph: number | null | undefined): Promise<void> => {
-      const textFrame = paragraph == null ? null : meta.paragraphs[paragraph]?.textFrame;
+    const timeOf = (slide: SlideRef): number =>
+      slide.paragraph == null ? meta.cardSeconds : (meta.paragraphs[slide.paragraph]?.stillSeconds ?? 0);
+    const send = async (seconds: number, paragraph: number | null | undefined): Promise<void> => {
+      const textSeconds = paragraph == null ? null : meta.paragraphs[paragraph]?.textSeconds;
       await slideTask({
         kind: "show",
         key: meta.key,
-        frame,
-        camera: frame,
-        chrome: paragraph == null && frame === frameOf(dest),
-        textFrame,
+        seconds,
+        camera: seconds,
+        chrome: paragraph == null && seconds === timeOf(dest),
+        textSeconds,
       } satisfies ToSlide);
-      shown = { slide: dest, frame, key: meta.key, textFrame };
+      shown = { slide: dest, seconds, key: meta.key, textSeconds };
     };
     const reduced = view()?.matchMedia("(prefers-reduced-motion: reduce)").matches;
     if (
@@ -279,31 +278,31 @@ function videoSlides(capabilities: SlidesCapabilities): Slides {
       dest.paragraph != null &&
       reduced !== true
     ) {
-      // The move is timed by the clock (#1350): at each animation frame, the timeline frame at
-      // the share `slideMoveShare` of the way, from the frame on the screen now. A slow paint
-      // skips frames, and the move still ends on time.
-      const fromFrame = from.frame;
-      const toFrame = frameOf(dest);
+      // The move is timed by the clock (#1350): at each animation frame, the time in the chapter at
+      // the share `slideMoveShare` of the way, from the picture on the screen now. A slow paint
+      // skips refreshes of the screen, and the move still ends on time.
+      const fromTime = from.seconds;
+      const toTime = timeOf(dest);
       let start: number | null | undefined = null;
-      let painted = fromFrame;
+      let painted = fromTime;
       for (;;) {
         const now = await nextFrame();
         if (gone()) return;
         start ??= now;
         const seconds = (now - start) / 1000;
-        const k = slideMoveFrame(fromFrame, toFrame, seconds);
-        if (k !== painted || seconds >= SLIDE_MOVE_SECONDS) {
+        const time = slideMoveTime(fromTime, toTime, seconds);
+        if (time !== painted || seconds >= SLIDE_MOVE_SECONDS) {
           const paragraph =
-            paragraphAtFrame(meta, k) ??
-            (Math.abs(k - fromFrame) <= Math.abs(toFrame - k) ? from.slide.paragraph : dest.paragraph);
-          await send(k, paragraph);
+            paragraphAt(meta, time) ??
+            (Math.abs(time - fromTime) <= Math.abs(toTime - time) ? from.slide.paragraph : dest.paragraph);
+          await send(time, paragraph);
           if (gone()) return;
-          painted = k;
+          painted = time;
         }
         if (seconds >= SLIDE_MOVE_SECONDS) break;
       }
     } else {
-      await send(frameOf(dest), dest.paragraph);
+      await send(timeOf(dest), dest.paragraph);
     }
     if (gone()) return;
     set({ settled: dest.id, info: { chapter: dest.chapter, paragraphs: meta.paragraphs } });

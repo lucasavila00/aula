@@ -46,7 +46,7 @@ interface FakeVideos {
 
 /** The answers of the fake paint worker to the calls of the views. */
 interface FakeRender {
-  slide(message: ToSlide): Promise<{ frame: number }>;
+  slide(message: ToSlide): Promise<void>;
 }
 
 /** The videos' end of a port of the page: it answers the stills, the thumbnails and the
@@ -200,10 +200,10 @@ export function fakePageBag(given: FakePage): PageCapabilities {
 /** A paragraph of a chapter with the fields `given`. */
 export const paragraphTimes = (given: Partial<ParagraphTimes>): ParagraphTimes => ({
   text: "",
-  still: 0,
-  window: [0, 0],
+  stillSeconds: 0,
+  windowSeconds: [0, 0],
   alt: "",
   embed: false,
-  textFrame: 0,
+  textSeconds: 0,
   ...given,
 });

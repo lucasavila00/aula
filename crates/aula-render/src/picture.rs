@@ -144,6 +144,7 @@ mod tests {
         Clock, Content, Kind, Layer, Outline, Path, Picture, PictureLayer, Place, Placed, Scene,
         Segment, TIME, Timing,
     };
+    use aula_stage::chapter::FPS;
     use vello_cpu::Pixmap;
 
     use crate::player::Player;
@@ -530,7 +531,7 @@ mod tests {
                 .unwrap();
         let mut most: f64 = 0.0;
         for k in 0..100 {
-            let c = sampler.frame(k, f64::from(k)).commands;
+            let c = sampler.frame(f64::from(k) / FPS, f64::from(k) / FPS).commands;
             if let Some(i) =
                 c.iter().position(|&w| w == aula_scene::sample::op::PICTURE).filter(|&i| i > 0)
             {

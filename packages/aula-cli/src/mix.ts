@@ -41,7 +41,7 @@ import {
   type VideoTimes,
 } from "aula-engine/contract";
 import { chapterMixer, type LoadedBed, loadMusicBed, musicStems, pickBed } from "aula-music";
-import { type LocalVideo, paragraphsOf, slideTextFrame } from "aula-project";
+import { type LocalVideo, paragraphsOf, slideTextSeconds } from "aula-project";
 import type { SiteCapability, FsCapability } from "aula-project/program";
 import {
   cueSentences,
@@ -246,14 +246,14 @@ export async function saveSite(
           width: timeline.width,
           height: timeline.height,
           background: project.background,
-          cardFrame: timeline.cardFrame,
+          cardSeconds: timeline.cardFrame / catalog.fps,
           paragraphs: timeline.paragraphs.map(({ still, window, alt, hasEmbed }, at) => ({
             text: texts[index]?.[at] ?? fault("no text of a paragraph"),
-            still,
-            window,
+            stillSeconds: still / catalog.fps,
+            windowSeconds: [window[0] / catalog.fps, window[1] / catalog.fps],
             alt,
             embed: hasEmbed,
-            textFrame: slideTextFrame(at),
+            textSeconds: slideTextSeconds(at),
           })),
           slideTexts: slideTexts[index],
           timeline,

@@ -406,7 +406,8 @@ fn draw<'a>(
     over: impl FnOnce(&mut RenderContext),
 ) -> &'a [u8] {
     pictures.prepare(&sampler.scene(), scale(transform));
-    sampler.frame(frame, f64::from(frame));
+    let seconds = f64::from(frame) / aula_stage::chapter::FPS;
+    sampler.frame(seconds, seconds);
     let scene: SceneView = sampler.scene();
     let commands = sampler.last();
     let (c, geometry) = (commands.commands, commands.geometry);

@@ -61,9 +61,10 @@ export interface AudioLike {
   check(): void;
   /** The clock, in seconds: the audio time of the next sample that the audio thread makes. */
   now(): number;
-  /** The audio time of the sample that the speaker plays now: the clock less the latency of the
-   * output. It does not go back. The picture follows it. */
-  heard(): number;
+  /** The audio time of the sample that the speaker plays at the animation frame of time `time` (milliseconds): the
+   * clock less the latency of the output. It moves as evenly as the animation frames, and it does not go back. The
+   * picture follows it. */
+  heard(time: number): number;
   /** True while the clock runs. */
   running(): boolean;
   /** Sends `message` to the processor that makes the player's sound (worklet.ts), and moves the

@@ -1,8 +1,7 @@
-// `pnpm bench:fps [<folder>...]`: what the frame rate of the engine costs, on the built engine
+// `pnpm bench:fps [<folder>...]`: what the playback costs, on the built engine
 // (default: the fixture videos `fixtures/bank-funding-and-solvency`, `fixtures/image-scene` and
-// `fixtures/two-columns`). The rate is the one in the built engine (`FPS` in
-// crates/aula-stage/src/chapter.rs and packages/aula-engine/src/run.ts). To measure another rate, change
-// both, run `pnpm build:engine`, and run this command again. It measures,
+// `fixtures/two-columns`). The player paints one picture for each refresh of the screen, and
+// headless Chromium has 60 in a second. It measures,
 // in headless Chromium, with the GPU and with `--disable-gpu`, on the Pages build (`aula build`
 // of the folders), with the stage at 1280×720 pixels: for each project, the time from the load
 // of the page of the video to `data-working="false"` (the files and the sound of the next 60 seconds are there), then the playback of each chapter for `WINDOW` seconds:
@@ -11,7 +10,7 @@
 // each second, and at the end the JS heap of the page after a garbage collection; after the
 // load, the JS heap and the resident memory of all the processes of the browser. The voice
 // is a fake (silence, at once), as in the web tests, so the load time is the page only.
-// It writes a Markdown table to stdout and the numbers to `.cache/fps-bench/fps-<rate>.json`.
+// It writes a Markdown table to stdout and the numbers to `.cache/fps-bench/fps.json`.
 import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import * as fs from "node:fs/promises";
@@ -217,7 +216,7 @@ for (const folder of folders) {
   rows.push({ folder, browsers });
 }
 
-await fs.writeFile(path.join(out, "fps-60.json"), `${JSON.stringify(rows, null, 2)}\n`);
+await fs.writeFile(path.join(out, "fps.json"), `${JSON.stringify(rows, null, 2)}\n`);
 const most = (xs: readonly number[]): number => Math.max(0, ...xs);
 const table = [
   "## aula bench:fps",
@@ -236,4 +235,4 @@ const table = [
   "",
 ].join("\n");
 console.log(`\n${table}`);
-console.log(`Numbers: ${path.join(out, "fps-60.json")}`);
+console.log(`Numbers: ${path.join(out, "fps.json")}`);

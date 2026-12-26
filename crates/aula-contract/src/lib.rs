@@ -256,8 +256,8 @@ pub struct ChapterTimes {
     pub height: u32,
     /// The background of the theme, around the clips.
     pub background: String,
-    /// The frame that shows the card of the chapter.
-    pub card_frame: u32,
+    /// The second of the scene that shows the card of the chapter.
+    pub card_seconds: f64,
     /// Its paragraphs. The title card has none.
     pub paragraphs: Vec<ParagraphTimes>,
     /// The scene of the texts of its slides. The title card has none.
@@ -329,22 +329,22 @@ pub struct SpeechSentence {
     pub frames: Vec<u32>,
 }
 
-/// A paragraph of a chapter.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+/// A paragraph of a chapter. Its times are seconds of the scene of the chapter.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct ParagraphTimes {
     /// Its text.
     pub text: String,
-    /// The frame that shows its complete picture: the article and its slide have it.
-    pub still: u32,
-    /// The first frame of the paragraph, and the frame after its last one.
-    pub window: (u32, u32),
+    /// The time that shows its complete picture: the article and its slide have it.
+    pub still_seconds: f64,
+    /// The start of the paragraph, and its end.
+    pub window_seconds: (f64, f64),
     /// The notes of its `show` items: the text of its picture.
     pub alt: String,
     /// Whether it has an `embed`.
     pub embed: bool,
-    /// The frame of `slideTexts` that has its text.
-    pub text_frame: u32,
+    /// The second of `slideTexts` that has its text.
+    pub text_seconds: f64,
 }
 
 /// The speech of a cue.
