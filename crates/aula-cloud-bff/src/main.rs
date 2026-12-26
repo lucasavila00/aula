@@ -3,7 +3,7 @@
 //!
 //! It is a separate crate from the git + build server (`crates/aula-cloud-git-build`) because an install can have more
 //! than one copy of this one: it has no volume, and all that the copies share is in Postgres and in the bucket. The
-//! two servers share the tables and the rows of `crates/aula-cloud-store`. `src/git_build.rs` has the few calls to the
+//! two servers share the tables and the rows of `crates/aula-cloud-store`. `src/git_build.rs` sends the calls to the
 //! other server, and `src/git.rs` sends each clone and push there as a stream. The browser, git and the agent reach only
 //! this server. When the other one does not answer, what needs only Postgres and the bucket goes on.
 //!

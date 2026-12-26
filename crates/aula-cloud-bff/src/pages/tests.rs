@@ -9,7 +9,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use aula_cloud_git_build::{By, GitBuild, take_link_ids};
-use aula_cloud_s2s_contract::{CommitId, RepositoryId};
+use aula_cloud_s2s_contract::{CommitId, OneCommit, RepositoryId};
 use aula_cloud_store::activity::Actor;
 use aula_cloud_store::people::PersonId;
 use aula_cloud_store::projects::{Address, Owner, Project, ProjectId, Unarchived, lock};
@@ -282,7 +282,8 @@ impl Install {
         let id = BuildId::of(&project, commit, 1);
         let of_git = CommitId::parse(commit).unwrap();
         // The commit of the sign-in tests is not in git.
-        let of_git = self.server.git.commit(&project, &of_git).await.unwrap();
+        let of_git = OneCommit { repository: project.repository().clone(), commit: of_git };
+        let of_git = self.server.git.call(of_git).await.unwrap();
         let subject = of_git
             .map_or(String::new(), |of_git| of_git.message.lines().next().unwrap().to_owned());
         let count = chapters.as_array().unwrap().len();

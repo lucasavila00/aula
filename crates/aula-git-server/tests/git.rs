@@ -13,8 +13,9 @@ use std::sync::{Arc, Barrier, Condvar, Mutex};
 use std::thread;
 use std::time::Duration;
 
+use aula_cloud_contract::CodeEntryKind;
 use aula_cloud_contract::{FileDiff, FileStatus};
-use aula_cloud_s2s_contract::{CommitId, EMAIL, EntryType, PERSON, RepositoryId};
+use aula_cloud_s2s_contract::{CommitId, EMAIL, PERSON, RepositoryId};
 use aula_git_server::{Head, Host, Publish, Published, Push, Repositories, router};
 use libtest_mimic::{Arguments, Trial};
 use tempfile::TempDir;
@@ -1223,9 +1224,9 @@ fn the_pages_read_a_repository() {
             tree.into_iter().map(|entry| (entry.name, entry.kind.mode(), entry.kind)).collect()
         };
         let root = [
-            ("a.txt".to_owned(), "100644", EntryType::Blob),
-            ("link".to_owned(), "120000", EntryType::Symlink),
-            ("videos".to_owned(), "40000", EntryType::Tree),
+            ("a.txt".to_owned(), "100644", CodeEntryKind::Blob),
+            ("link".to_owned(), "120000", CodeEntryKind::Symlink),
+            ("videos".to_owned(), "40000", CodeEntryKind::Tree),
         ];
         assert_eq!(entries(&commit.tree), root);
         assert_eq!(entries(&first), root);

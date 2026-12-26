@@ -14,7 +14,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use aula_cloud_git_build::{GitBuild, queue};
-use aula_cloud_s2s_contract::{CommitId, NoBuild};
+use aula_cloud_s2s_contract::{CommitId, Log, NoBuild};
 use aula_cloud_store::Failure;
 use aula_cloud_store::activity::Actor;
 use aula_cloud_store::projects::{Address, Owner, Project, ProjectId, Unarchived};
@@ -372,7 +372,9 @@ impl Install {
 
     /// The commit of `main` in git.
     async fn main(&self) -> String {
-        let log = self.server.git.log(&self.finance().await, "main", 0, Some(1)).await.unwrap();
+        let repository = self.finance().await.repository().clone();
+        let log = Log { repository, at: "main".to_owned(), offset: 0, limit: Some(1) };
+        let log = self.server.git.call(log).await.unwrap();
         log[0].id.to_string()
     }
 
