@@ -49,14 +49,14 @@
     {
       "chapterNumber": 3,
       "fix": "move it up: captions and the controls of a player cover the bottom quarter of the frame (y below −2), so a text stays above it",
-      "message": "in the caption band: \"30 years\"",
+      "message": "in the caption band: \"30 years\" (x 4.53 to 5.47, y -2.51 to -2.29); move it 0.52 up",
       "rule": "caption-overlap",
       "video": "mortgage"
     },
     {
       "chapterNumber": 3,
       "fix": "move it into the safe area: the frame less the margin of the camera modes on each side, and clear of the docked heading by the same margin (see Safe area in the Chapters page)",
-      "message": "out of the safe area: \"lower\"",
+      "message": "out of the safe area: \"lower\" (x 6.22 to 7.18, y 0.36 to 0.64); move it 0.22 left",
       "rule": "layout-frame",
       "video": "central-bank"
     },
@@ -347,7 +347,7 @@
     {
       "ms": 13809,
       "step": "aula build",
-      "text": "  15:9 warning[caption-overlap]: in the caption band: \"30 years\""
+      "text": "  15:9 warning[caption-overlap]: in the caption band: \"30 years\" (x 4.53 to 5.47, y -2.51 to -2.29); move it 0.52 up"
     },
     {
       "ms": 13809,
@@ -367,7 +367,7 @@
     {
       "ms": 13809,
       "step": "aula build",
-      "text": "  15:9 warning[layout-frame]: out of the safe area: \"lower\""
+      "text": "  15:9 warning[layout-frame]: out of the safe area: \"lower\" (x 6.22 to 7.18, y 0.36 to 0.64); move it 0.22 left"
     },
     {
       "ms": 13809,

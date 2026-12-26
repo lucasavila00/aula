@@ -41,7 +41,7 @@ function nativeNarrator(
   const callOf = async (sentence: Sentence, { g2p, tokens }: VoiceCall): Promise<NativeCall> => {
     const { site } = await getEngineMemoized(capabilities);
     const weights = site.voiceFiles(language)[0] ?? fault(`no weight file for ${language}`, "report it");
-    const file = await hostedPath(capabilities, cache, await getCloud(capabilities), weights);
+    const file = await hostedPath(capabilities, cache, getCloud(capabilities), weights);
     if (file._tag === "Left") fault(file.left);
     return { file: file.right, tokens: [...tokens], g2p, text: sentence.plain };
   };
@@ -77,7 +77,7 @@ function nativeNarrator(
  * sentence. */
 export function keptNarrators(capabilities: NarratingCapabilities, cache: string): Narrators {
   const files = async (language: NarrationLanguage) =>
-    checkVoiceFiles(capabilities, cache, await getCloud(capabilities), language);
+    checkVoiceFiles(capabilities, cache, getCloud(capabilities), language);
   const ready = async (language: NarrationLanguage): Promise<MeasuringNarrator> => {
     const result = await files(language);
     if (result._tag === "Left") {

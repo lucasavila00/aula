@@ -2,11 +2,10 @@
 //! (packages/aula-engine/scripts/engine-build.ts) writes it as `src/generated/site.ts` of
 //! packages/aula-engine.
 
-use aula_contract::aula_json::AulaJson;
 use aula_site::bundle::{BundleInput, RepositoryBundle, TypesBundle, TypesInput};
 use aula_site::link_id::LinkedVideo;
 use aula_site::render::{Clip, Pictures, Ran};
-use aula_site::repository::{RepositoryInput, RepositoryPlan};
+use aula_site::repository::DeclaredRepository;
 use aula_site::{
     PageData, SiteFiles, SiteFilesOptions, SiteList, SiteRemoval, SiteSource, SiteSourceVideo,
 };
@@ -15,10 +14,8 @@ use aula_typescript::File;
 fn main() {
     let mut file = File::default();
     file.add::<PageData>();
-    file.add::<AulaJson>();
     file.add::<LinkedVideo>();
-    file.add::<RepositoryInput>();
-    file.add::<RepositoryPlan>();
+    file.add::<DeclaredRepository>();
     file.add::<SiteSourceVideo>();
     file.add::<SiteSource>();
     file.add::<SiteFilesOptions>();

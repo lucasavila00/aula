@@ -26,6 +26,8 @@ const LOOKS: usize = 5;
 /// The limits of the code of one isolate, and what the isolates of a run share.
 #[derive(Clone)]
 pub struct Own {
+    /// The number of the run in its process.
+    pub run: u64,
     pub limits: Limits,
     /// The time and the error of the end of a run that has a time limit.
     deadline: Option<(Instant, RunError)>,
@@ -40,13 +42,14 @@ pub struct Own {
 }
 
 impl Own {
-    /// Those of the code of a run that starts now, and that `run_stop` ends.
-    pub fn new(limits: Limits, run_stop: RunStop) -> Self {
+    /// Those of the code of the run `run`, which starts now and which `run_stop` ends.
+    pub fn new(run: u64, limits: Limits, run_stop: RunStop) -> Self {
         let deadline = match limits {
             Limits::Machine { .. } => None,
             Limits::Run { time, .. } => Some((Instant::now() + time, RunError::Time(time))),
         };
         Self {
+            run,
             limits,
             deadline,
             over: Arc::default(),

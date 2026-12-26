@@ -13,14 +13,10 @@ import type { CodeOutput } from "aula-engine/site";
 import type { LoadFile } from "./loaded-repository.ts";
 import type { FsCapability } from "aula-voice/program";
 
-import { declaredRepository, type DeclaredRepository } from "./repository.ts";
-import type { SiteCapability } from "./site.ts";
-
 /** The file operations of the tools (aula-voice defines them, so the core packages and
  * the CLI take the same capability). */
 export type { FsCapability };
 
-export type { DeclaredRepository };
 export type { Site, SiteCapability } from "./site.ts";
 export { type FetchLatest, refreshLatest } from "./update.ts";
 
@@ -60,20 +56,6 @@ export async function writtenBundle(
     written?.(at, file.map);
   }
   return loadWritten(folder, load);
-}
-
-export { declaredRepository };
-
-/** The repository that the `aula.json` of `folder` declares (`declaredRepository`), read one time in the run
- * and kept in `runStorage`: the start of a command and the load of the repository read the same file. */
-export function getDeclaredRepositoryMemoized(
-  capabilities: Capabilities<FsCapability | RunStorageCapability | SiteCapability>,
-  repository: string,
-  folder: string,
-): Promise<DeclaredRepository | null | undefined> {
-  return once(capabilities, `repository:${JSON.stringify([repository, path.resolve(folder)])}`, () =>
-    declaredRepository(capabilities, repository, folder),
-  );
 }
 
 /** Absolute paths that mark engine frames (never a chapter place). In the workspace these are

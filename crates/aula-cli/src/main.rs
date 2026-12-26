@@ -84,7 +84,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::{env, process, thread};
 
-use aula_runtime::{Disk, Env, Files, Host, Limits, MayFetch, Program, RunStop, StepResult};
+use aula_runtime::{Disk, Env, Files, Host, Kept, Limits, MayFetch, Program, RunStop, StepResult};
 use rustix::process::{getpriority_process, setpriority_process};
 use signal_hook::consts::SIGTERM;
 use signal_hook::flag;
@@ -224,6 +224,7 @@ fn aula(args: &[String]) -> Result<i32, Box<dyn std::error::Error>> {
         Some(_) => Arc::new(Release(server::folders(&env)?)),
         None => Arc::new(Release(Disk)),
     };
+    let kept = Arc::new(Kept::new(env.cores));
     let limits = match &server {
         Some(server) => server.limits(),
         None => Limits::Machine { memory: most_memory() },
@@ -232,7 +233,7 @@ fn aula(args: &[String]) -> Result<i32, Box<dyn std::error::Error>> {
         modules: &release::modules()?,
         entry: ENTRY,
         limits,
-        kept: Arc::default(),
+        kept,
         stop: RunStop::default(),
     };
     Ok(program.run(args, Terminal { env, server, files, stopping: None })?)

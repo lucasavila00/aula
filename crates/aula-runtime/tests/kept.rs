@@ -15,6 +15,10 @@ fn no_files() -> Folders {
     Folders::open::<&str>([]).expect("no folder opens")
 }
 
+fn new_kept() -> Arc<Kept> {
+    Arc::new(Kept::new(4))
+}
+
 /// Runs `body` as the body of `run`, with `kept`: the text that it writes.
 fn text(kept: &Arc<Kept>, body: &str) -> String {
     let main = format!("export async function run(args, host) {{ {body}; return 0; }}");
@@ -32,15 +36,15 @@ fn the_next_run_finds_the_compiled_module() {
         "const module = await WebAssembly.compile(new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0]));
                 host.wasm.keep('empty', module)";
     let get = "host.stdout(String(host.wasm.get('empty') instanceof WebAssembly.Module))";
-    let kept = Arc::default();
+    let kept = new_kept();
     text(&kept, keep);
     assert_eq!(text(&kept, get), "true");
-    assert_eq!(text(&Arc::default(), get), "false");
+    assert_eq!(text(&new_kept(), get), "false");
 }
 
 #[test]
 fn the_next_run_finds_no_value_of_the_code() {
-    let kept = Arc::default();
+    let kept = new_kept();
     text(&kept, "globalThis.value = 1; Array.prototype.value = 1");
     let look = "host.stdout([typeof globalThis.value, typeof [].value].join())";
     assert_eq!(text(&kept, look), "undefined,undefined");
@@ -80,4 +84,43 @@ fn another_thread_stops_a_run_that_does_not_end() {
         host.stdout('started');
         await call.catch(() => new Promise(() => {}));";
     stops("a loop in another isolate", &run(isolate));
+}
+
+/// Two runs share the cores. One has a step that does not end in one of the two places, and the steps of the other one
+/// use the second place.
+#[test]
+fn a_step_that_does_not_end_does_not_stop_another_run() {
+    let main = |serve: &str, run: &str| {
+        let main = format!(
+            "export const serve = () => (value) => {{ {serve} }};
+             export async function run(args, host) {{
+                 const start = host.isolates.add(null);
+                 const go = (value) => host.isolates.run(start, value);
+                 {run}
+             }}"
+        );
+        [("main.js".to_owned(), main.into())].into()
+    };
+    let endless = main("for (;;);", "const call = go(0); host.stdout('started'); await call;");
+    let sum = main(
+        "return { value };",
+        "const all = await Promise.all([1, 2, 3, 4].map(go));
+         return all.reduce((sum, { value }) => sum + value, 0);",
+    );
+    let kept = Arc::new(Kept::new(2));
+    let stop = RunStop::default();
+    let (wrote, written) = channel();
+    thread::scope(|scope| {
+        let first = scope.spawn(|| {
+            let (mut host, _) = host(no_files());
+            host.wrote = Some(wrote);
+            let kept = Arc::clone(&kept);
+            Program { kept, stop: stop.clone(), ..program(&endless, LIMITS) }.run(&[], host)
+        });
+        written.recv().expect("the code writes");
+        let second = Program { kept: Arc::clone(&kept), ..program(&sum, LIMITS) };
+        assert_eq!(second.run(&[], host(no_files()).0), Ok(10));
+        stop.stop();
+        assert_eq!(first.join().expect("no panic"), Err(RunError::Stopped));
+    });
 }

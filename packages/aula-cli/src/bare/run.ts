@@ -152,13 +152,13 @@ function bagOf(host: Host, provided: Provided, log: Log, runStorage: RunStorage)
     log,
     assets: {
       ...own,
-      hosted: async (file: PinnedFile) => hostedBytes(capabilities, cache, await getCloud(capabilities), file),
+      hosted: async (file: PinnedFile) => hostedBytes(capabilities, cache, getCloud(capabilities), file),
     },
     nativeVoice: host.voice,
     nativeG2p: {
       ...engineG2p(host.voice),
       load: async (language, file) => {
-        const model = await hostedPath(capabilities, cache, await getCloud(capabilities), file);
+        const model = await hostedPath(capabilities, cache, getCloud(capabilities), file);
         if (model._tag === "Left") return model;
         return { _tag: "Right", right: await host.voice.loadG2p(language, model.right) };
       },

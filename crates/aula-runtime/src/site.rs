@@ -5,7 +5,6 @@
 use std::path::Path;
 use std::sync::Arc;
 
-use aula_contract::aula_json;
 use aula_site::{catalog, link_id, out, repository};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
@@ -18,8 +17,7 @@ use crate::web::{IN_HEAP, method, throw_type};
 /// Makes `host.site`.
 pub fn object<'s>(scope: &mut v8::PinScope<'s, '_>) -> v8::Local<'s, v8::Object> {
     let site = v8::Object::new(scope);
-    method(scope, site, "aulaJson", aula_json);
-    method(scope, site, "planRepository", plan_repository);
+    method(scope, site, "repository", declared_repository);
     method(scope, site, "notLive", not_live);
     method(scope, site, "linkIds", link_ids);
     method(scope, site, "linkBundle", link_bundle);
@@ -56,22 +54,20 @@ pub fn answer(scope: Scope<'_, '_, '_>, mut given: Return<'_>, value: &impl Seri
     }
 }
 
-/// `aulaJson(shown, text)`: the fields of the file, or its first problem.
-fn aula_json(scope: Scope<'_, '_, '_>, args: Args<'_>, given: Return<'_>) {
-    let Some((shown, text)) =
-        arguments::<(String, Option<String>)>(scope, &args, 2, "site.aulaJson")
-    else {
-        return;
-    };
-    let read = aula_json::read(&shown, text.as_deref()).and_then(|fields| fields.known(&shown));
-    answer(scope, given, &Either::from(read));
-}
-
-/// `planRepository(input)`: the plan.
-fn plan_repository(scope: Scope<'_, '_, '_>, args: Args<'_>, given: Return<'_>) {
-    let input = arguments::<(repository::RepositoryInput,)>(scope, &args, 1, "site.planRepository");
-    let Some((input,)) = input else { return };
-    answer(scope, given, &repository::plan(&input));
+/// `repository(cwd, folder)`: the repository that the `aula.json` of `folder` declares, null when it has none, or
+/// its first problem.
+fn declared_repository(scope: Scope<'_, '_, '_>, args: Args<'_>, given: Return<'_>) {
+    let input = arguments::<(String, String)>(scope, &args, 2, "site.repository");
+    let Some((cwd, folder)) = input else { return };
+    let files = Arc::clone(&State::of(scope).files);
+    let exists = |path: &str| matches!(look(&*files, Path::new(path), true), Ok(Some(_)));
+    let file = format!("{folder}/aula.json");
+    let declared = exists(&file).then(|| {
+        let text = read(&*files, &file).ok();
+        let text = text.as_deref().map(String::from_utf8_lossy);
+        repository::declared(&cwd, &folder, text.as_deref(), exists)
+    });
+    answer(scope, given, &Either::from(declared.transpose()));
 }
 
 /// `notLive(voices, language)`: the error of the first of `voices` that the engine does not speak,

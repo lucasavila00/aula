@@ -18,6 +18,7 @@ import {
   type RunStorageCapability,
   type TexCapability,
 } from "aula-engine";
+import type { DeclaredRepository } from "aula-engine/site";
 import { bundleFrames, getSourceMapsMemoized } from "aula-video";
 import { SOURCE_PREFIX } from "../src/bundle.ts";
 import { writtenBundle } from "../src/program.ts";
@@ -50,24 +51,28 @@ export async function loadFixtures(
   videoId?: string | null | undefined,
 ): Promise<{ projects: ResolvedVideo[]; host: Host }> {
   const repository = path.resolve(folder);
-  const declared = path.join(repository, "aula.json");
   /** `language` is the tag of a language of the catalog: `pt-BR`. */
-  const json: { entry: string; theme: string; language: string } = JSON.parse(await fs.readFile(declared, "utf8"));
+  const json: { entry: string; theme: string; language: string } = JSON.parse(
+    await fs.readFile(path.join(repository, "aula.json"), "utf8"),
+  );
   const language = (await getCatalogMemoized(capabilities)).languages.find(
     (row) => row.language === json.language,
   )?.language;
   if (language == null) throw new Error(`the catalog has no language ${json.language}`);
   const rel = (at: string): string => path.relative(ROOT, path.resolve(repository, at)).split(path.sep).join("/");
-  const modules = {
-    file: rel(declared),
-    entryWritten: json.entry,
-    themeWritten: json.theme,
-    entryPath: rel(json.entry),
-    themePath: rel(json.theme),
+  const declared: DeclaredRepository = {
+    ...json,
     language,
     warningsAreErrors: false,
+    cloud: null,
+    folder: repository,
+    treeRoot: ROOT,
+    file: rel("aula.json"),
+    entryPath: rel(json.entry),
+    themePath: rel(json.theme),
+    entryName: rel(json.entry),
   };
-  const parts = await nodeBundle(ROOT, declaredEntry(modules));
+  const parts = await nodeBundle(ROOT, declaredEntry(declared));
   await using scratch = await fs.mkdtempDisposable(path.join(path.dirname(repository), "aula-bundled-"));
   const maps = getSourceMapsMemoized(capabilities);
   const load = await writtenBundle(
@@ -91,7 +96,7 @@ export async function loadFixtures(
   };
   const host = bundledRepositoryHost(await bundleFrames(capabilities, maps.original), media);
   await using _run = await videoRun(capabilities);
-  const loaded = await loadBuiltVideos(capabilities, parts, host, load, true);
+  const loaded = await loadBuiltVideos(capabilities, parts, declared, host, load, true);
   if (loaded._tag === "Left") throw new Problems(loaded.left);
   await Promise.all([...new Set(loaded.right.videos.map((v) => v.language))].map((l) => textEngine(capabilities, l)));
   const videos = loaded.right.videos.filter((each) => videoId == null || each.id === videoId);

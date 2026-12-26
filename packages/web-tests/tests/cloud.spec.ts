@@ -207,13 +207,15 @@ async function servedNames(root: string, video: string, init: RequestInit): Prom
   const data = (await read(page)).toString("utf8");
   const list = /"list":"([^"]+)"/.exec(data)?.[1] ?? "";
   const siteList: SiteList = JSON.parse((await read(list)).toString("utf8"));
-  for (const { bundle } of siteList.playlists.flatMap((playlist) => playlist.videos))
-    for (const view of VIEWS) await read(`${bundle}${view.path}`);
+  const videos = siteList.playlists.flatMap((playlist) => playlist.videos);
+  expect(videos.map((one) => one.id)).toEqual([video]);
+  for (const { bundle } of videos) for (const view of VIEWS) await read(`${bundle}${view.path}`);
+  // The list names the files of the player, which are at `/aula-npm/` of the app, and each clip of the video.
+  const ownFiles = siteList.files.filter((one) => !one.startsWith("aula-npm/"));
+  expect(siteList.files.length).toBeGreaterThan(ownFiles.length);
+  expect(ownFiles).toEqual(videos.flatMap((one) => Object.values(one.media).map((clip) => `${one.bundle}${clip}`)));
   const files = new Map<string, Buffer>();
-  // The player is at `/aula-npm/` of the app.
-  for (const file of [page, list, ...siteList.files.filter((one) => !one.startsWith("aula-npm/"))])
-    files.set(file, await read(file));
-  expect(files.size).toBeGreaterThan(2);
+  for (const file of [page, list, ...ownFiles]) files.set(file, await read(file));
   expect(await wrongHashes(files)).toEqual([]);
   expect(caches).toEqual(
     Object.fromEntries(

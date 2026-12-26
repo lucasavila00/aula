@@ -19,7 +19,7 @@
 //!     modules: &modules,
 //!     entry: "main.js",
 //!     limits: aula_runtime::Limits::Run { memory: 2 << 30, time: Duration::from_secs(60) },
-//!     kept: Arc::default(),
+//!     kept: Arc::new(aula_runtime::Kept::new(8)),
 //!     stop: aula_runtime::RunStop::default(),
 //! };
 //! let exit_code = program.run(&["check".to_owned()], my_host)?;
@@ -205,6 +205,7 @@
 //! | Part of `Program` | What it does |
 //! | --- | --- |
 //! | `kept` | The process keeps the compiled WebAssembly modules and the weights of `voice` in it. The next run does not make them again. Each run has new isolates, so no value of its code is there in the next run. |
+//! | `kept`, for runs at the same time | The runs share the cores: together, they do no more steps in other isolates and no more jobs at the same time than `Kept::new` got cores. The next free place goes to the run that has the fewest places. |
 //! | `stop` | `RunStop::stop` ends the run from another thread, as a limit does: also the other isolates and the jobs. |
 //!
 //! ## Systems
@@ -223,6 +224,7 @@ mod bundle;
 mod draw;
 mod ffmpeg;
 mod files;
+mod gate;
 mod host;
 mod imports;
 mod isolates;
