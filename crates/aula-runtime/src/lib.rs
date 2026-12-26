@@ -2,7 +2,7 @@
 //!
 //! aula ships as code: JavaScript modules, and the WebAssembly that they load. This crate runs that
 //! code for the `aula` command and for the aula-cloud server, with no Node. The code exports one
-//! function, `run(args, host)`, which gives the exit code of a command. `host` is all that the code
+//! function, `run(command, host)`, which gives the exit code of a command. `host` is all that the code
 //! can do outside the isolate.
 //!
 //! ```no_run
@@ -10,10 +10,12 @@
 //! use std::sync::Arc;
 //! use std::time::Duration;
 //!
+//! use aula_command::{Command, CommandName};
+//!
 //! # fn example(my_host: impl aula_runtime::Host + 'static) -> Result<(), aula_runtime::RunError> {
 //! let modules = BTreeMap::from([(
 //!     "main.js".to_owned(),
-//!     "export const run = async (args, host) => { host.stdout(args[0]); return 0; }".to_owned().into(),
+//!     "export const run = async (command, host) => { host.stdout(command.name); return 0; }".to_owned().into(),
 //! )]);
 //! let program = aula_runtime::Program {
 //!     modules: &modules,
@@ -24,7 +26,7 @@
 //!     kept: Arc::new(aula_runtime::Kept::new(8)),
 //!     stop: aula_runtime::RunStop::default(),
 //! };
-//! let exit_code = program.run(&["check".to_owned()], my_host)?;
+//! let exit_code = program.run(&Command::new(CommandName::Check), my_host)?;
 //! # Ok(())
 //! # }
 //! ```
@@ -128,7 +130,7 @@
 //!
 //! ```js
 //! export const serve = (start, host) => (call) => ({ value: start + call });
-//! export const run = async (args, host) => {
+//! export const run = async (command, host) => {
 //!   const start = host.isolates.add(100);
 //!   const all = await Promise.all([1, 2, 3].map((call) => host.isolates.run(start, call)));
 //!   …
@@ -309,7 +311,7 @@ use std::collections::BTreeMap;
 use std::fmt;
 use std::io;
 use std::path::PathBuf;
-use std::process::Command;
+use std::process;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -319,6 +321,7 @@ pub use host::{Either, error_text};
 pub use hosted::asset_cache;
 pub use kept::{Kept, RunStop};
 
+use aula_command::Command;
 use aula_diagnostic::Diagnostic;
 use serde::Serialize;
 
@@ -385,14 +388,14 @@ pub fn compile(text: &str) -> Result<Vec<u8>, RunError> {
 }
 
 impl Program<'_> {
-    /// Calls `run(args, host)` in a new isolate, on this thread: the exit code. Its other isolates are on their own
+    /// Calls `run(command, host)` in a new isolate, on this thread: the exit code. Its other isolates are on their own
     /// threads, and end before it gives the exit code.
     ///
     /// # Errors
     ///
     /// The code throws, it goes over a limit, or another thread stops it.
-    pub fn run(&self, args: &[String], host: impl Host + 'static) -> Result<i32, RunError> {
-        run::run(self, args, Box::new(host))
+    pub fn run(&self, command: &Command, host: impl Host + 'static) -> Result<i32, RunError> {
+        run::run(self, command, Box::new(host))
     }
 }
 
@@ -450,7 +453,7 @@ pub trait Host {
     /// # Errors
     ///
     /// The code starts no program: `ErrorKind::PermissionDenied`.
-    fn ffmpeg(&self) -> io::Result<Command>;
+    fn ffmpeg(&self) -> io::Result<process::Command>;
     /// The path of the native TypeScript, the program `tsc`, with its `lib.*.d.ts` files in the same folder. It gets the
     /// files of the project only from `Host::files`, so a server gives it too.
     ///

@@ -11,6 +11,7 @@ the files:
 | --- | --- |
 | `aula-contract` | `packages/aula-engine/src/generated/contract.ts` |
 | `aula-site` | `packages/aula-engine/src/generated/site.ts` |
+| `aula-command` | `packages/aula-engine/src/generated/command.ts` |
 | `aula-narration` | `packages/aula-engine/src/generated/narration.ts` |
 | `aula-cloud-contract` | `packages/aula-cloud-client/src/generated/contract.ts` |
 

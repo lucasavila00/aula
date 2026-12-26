@@ -19,6 +19,7 @@ use crate::bindings::exports::aula::engine::engine::{
 };
 use aula_contract as contract;
 use aula_diagnostic as d;
+use aula_diagnostic::report::{self, Entry, finding_line, location_prefix};
 use aula_mobject::geometry::js_number;
 use aula_scene::{SceneView, binary};
 
@@ -595,35 +596,9 @@ fn note_text(note: &WordNote) -> String {
 /// The indent of a finding or a note under its item: the column of the text of the items.
 const UNDER: &str = "              ";
 
-/// One finding line of a report: its file (when it has one), its place prefix
-/// (`line:col`, or `line` for a note), its text, its code and its fix.
-struct Entry {
-    file: Option<String>,
-    prefix: String,
-    text: String,
-    code: Option<String>,
-    fix: Option<String>,
-}
-
-/// The prefix of a location: `line:col`, or `line` without a column.
-fn location_prefix(at: &Location) -> String {
-    if at.col > 0 { format!("{}:{}", at.line, at.col) } else { at.line.to_string() }
-}
-
-/// The entry of a diagnostic.
-fn diagnostic_entry(d: &Diagnostic) -> Entry {
-    let location = d.location.as_ref();
-    let file = location.map(|l| l.file.clone()).filter(|file| !file.is_empty());
-    let prefix = location.map(location_prefix).unwrap_or_default();
-    let severity = match d.severity {
-        Severity::Error => "error",
-        Severity::Warning => "warning",
-    };
-    let text = match &d.code {
-        Some(code) => format!("{severity}[{code}]: {}", d.message),
-        None => format!("{severity}: {}", d.message),
-    };
-    Entry { file, prefix, text, code: d.code.clone(), fix: d.hint.clone() }
+/// The entry of a finding.
+pub(crate) fn finding_entry(finding: &Diagnostic) -> Entry {
+    Entry::from(&crate::convert::from_wit(finding.clone()))
 }
 
 /// The entry of a note.
@@ -641,119 +616,12 @@ fn note_entry(note: &WordNote) -> Entry {
     }
 }
 
-/// A finding with its prefix, and with the indent of a file block when it has a file. Each next line of its text
-/// starts at the column of its first line.
-fn finding_line(file: Option<&str>, prefix: &str, text: &str) -> String {
-    let body = if prefix.is_empty() { text.to_string() } else { format!("{prefix} {text}") };
-    let base = if file.is_some() { 2 } else { 0 };
-    let column = base + body.chars().count() - text.chars().count();
-    let body = body.replace('\n', &format!("\n{}", " ".repeat(column)));
-    format!("{}{body}", " ".repeat(base))
-}
-
-/// The lines of `entries`: findings of a file under one line with its path, a fix once below the
-/// first finding that has it, and at most 5 lines of each code of the video `video_id` when
-/// `cap` (then one line with the rest). The fixes already printed are in `seen_fixes`.
-fn render_entries(
-    entries: &[Entry],
-    video_id: Option<&str>,
-    cap: bool,
-    seen_fixes: &mut std::collections::HashSet<String>,
-) -> Vec<String> {
-    let capped = cap && video_id.is_some();
-    let mut totals: Vec<(String, usize)> = Vec::new();
-    if capped {
-        for e in entries {
-            if let Some(code) = e.code.as_deref() {
-                if let Some((_, count)) = totals.iter_mut().find(|(each, _)| each == code) {
-                    *count += 1;
-                } else {
-                    totals.push((code.to_string(), 1));
-                }
-            }
-        }
-    }
-    let mut seen_count: Vec<(String, usize)> = Vec::new();
-    let mut printable = Vec::with_capacity(entries.len());
-    for e in entries {
-        if capped && let Some(code) = e.code.as_deref() {
-            let count = match seen_count.iter_mut().find(|(each, _)| each == code) {
-                Some((_, count)) => {
-                    *count += 1;
-                    *count
-                }
-                None => {
-                    seen_count.push((code.to_string(), 1));
-                    1
-                }
-            };
-            printable.push(count <= 5);
-        } else {
-            printable.push(true);
-        }
-    }
-    let mut groups: Vec<(Option<String>, Vec<usize>)> = Vec::new();
-    for (index, e) in entries.iter().enumerate().filter(|(index, _)| printable[*index]) {
-        match groups.iter().position(|(file, _)| file.as_deref() == e.file.as_deref()) {
-            Some(at) => groups[at].1.push(index),
-            None => groups.push((e.file.clone(), vec![index])),
-        }
-    }
-    let mut out = Vec::new();
-    for (file, indexes) in groups {
-        if let Some(file) = &file {
-            out.push(file.clone());
-        }
-        for index in indexes {
-            let e = &entries[index];
-            out.push(finding_line(file.as_deref(), &e.prefix, &e.text));
-            if let Some(fix) = &e.fix
-                && seen_fixes.insert(fix.clone())
-            {
-                let base = if file.is_some() { 2 } else { 0 };
-                let extra = e.prefix.chars().count() + usize::from(!e.prefix.is_empty());
-                out.push(format!("{}fix: {fix}", " ".repeat(base + extra)));
-            }
-        }
-    }
-    if capped && let Some(id) = video_id {
-        for (code, total) in totals {
-            if total > 5 {
-                out.push(format!(
-                    "… {} more {code}: aula check --video {id} --json gives all",
-                    total - 5
-                ));
-            }
-        }
-    }
-    out
-}
-
 /// The entries of a checked video: its findings, then its notes.
 fn video_entries(v: &CheckedVideo) -> Vec<Entry> {
     let findings = findings(v);
-    let mut entries: Vec<Entry> = findings.iter().map(diagnostic_entry).collect();
+    let mut entries: Vec<Entry> = findings.iter().map(finding_entry).collect();
     entries.extend(notes(v).into_iter().map(note_entry));
     entries
-}
-
-/// The lines of `diagnostics`, with their fixes once each. With `video_id`, at most 5 lines of
-/// each code and one line with the rest.
-pub(crate) fn render_diagnostics(
-    diagnostics: &[Diagnostic],
-    video_id: Option<&str>,
-    cap: bool,
-) -> Vec<String> {
-    let entries: Vec<Entry> = diagnostics.iter().map(diagnostic_entry).collect();
-    let mut seen_fixes = std::collections::HashSet::new();
-    render_entries(&entries, video_id, cap, &mut seen_fixes)
-}
-
-/// The text of `diagnostics` as the top-level errors print: one finding per file block, each fix
-/// one time.
-pub(crate) fn render_diagnostics_text(diagnostics: &[Diagnostic]) -> String {
-    let lines = render_diagnostics(diagnostics, None, false);
-    if lines.is_empty() { String::new() } else { format!("{}\n", lines.join("\n")) }
 }
 
 /// The report of a check run of `videos` (the checked videos, in order) and the
@@ -783,13 +651,13 @@ pub(crate) fn check_report(
         }
         if !repository_run || !clean {
             let entries = video_entries(v);
-            lines.extend(render_entries(&entries, Some(&v.name), true, &mut seen_fixes));
+            lines.extend(report::lines(&entries, Some(&v.name), &mut seen_fixes));
             lines.push(count_line(&v.name, v.errors, v.warnings, v.open_moves, count));
         }
     }
     if !playlist.is_empty() {
-        let entries: Vec<Entry> = playlist.iter().map(diagnostic_entry).collect();
-        lines.extend(render_entries(&entries, None, false, &mut seen_fixes));
+        let entries: Vec<Entry> = playlist.iter().map(finding_entry).collect();
+        lines.extend(report::lines(&entries, None, &mut seen_fixes));
         for d in playlist {
             match d.severity {
                 Severity::Error => errors += 1,
@@ -846,10 +714,10 @@ fn under(
     let mut out = Vec::new();
     for d in findings {
         let prefix = match d.location.as_ref() {
-            Some(at) if Some(at.line) != item_line => location_prefix(at),
+            Some(at) if Some(at.line) != item_line => location_prefix(&crate::convert::place(at)),
             _ => String::new(),
         };
-        let line = finding_line(None, &prefix, &diagnostic_entry(d).text);
+        let line = finding_line(None, &prefix, &finding_entry(d).text);
         out.push(format!("{UNDER}{line}"));
         add_fix(&mut out, &prefix, d.hint.as_deref(), seen_fixes);
     }

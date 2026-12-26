@@ -1,4 +1,4 @@
-//! The object `host` of `run(args, host)`: the functions of the caller (`Host`), as JavaScript has
+//! The object `host` of `run(command, host)`: the functions of the caller (`Host`), as JavaScript has
 //! them. An error of the caller is a JavaScript error.
 
 use std::io::{self, ErrorKind};

@@ -4,9 +4,10 @@
 use std::error::Error;
 use std::io::{self, ErrorKind, IsTerminal, Read, Write};
 use std::path::PathBuf;
-use std::process::{Child, Command};
-use std::{env, fs};
+use std::process::Child;
+use std::{env, fs, process};
 
+use aula_command::{Command, CommandName};
 use aula_daemon_contract::{Answer, Place, Request, Run, Stream, build_id, read, write};
 use aula_runtime::Env;
 use rustix::fs::Mode;
@@ -44,13 +45,15 @@ pub enum Failed {
     OtherSystem,
 }
 
-/// Runs `aula <args>` in `runner`, and prints its output: the exit code. `cloud` is the origin of `--cloud`.
+/// Runs `command` in `runner`, and prints its output: the exit code. The person wrote it as `args`. `cloud` is the origin
+/// of `--cloud`.
 pub fn run(
+    command: Command,
     args: Vec<String>,
     cloud: Option<String>,
     runner: &dyn Runner,
 ) -> Result<i32, Box<dyn Error>> {
-    let request = Request::Run(message(args, cloud, environment()?)?);
+    let request = Request::Run(Box::new(message(command, args, cloud, environment()?)?));
     let mut failed = Failed::NotStarted;
     // The second time: the first process was at its end, and ran nothing.
     for _ in 0..2 {
@@ -74,10 +77,16 @@ pub fn run(
     Err(runner.error(failed).into())
 }
 
-/// The command `aula <args>`, with all that it has from this process.
-pub fn message(args: Vec<String>, cloud: Option<String>, env: Env) -> io::Result<Run> {
-    let reads = args.first().is_some_and(|command| command == "draw");
+/// `command`, with all that it has from this process.
+pub fn message(
+    command: Command,
+    args: Vec<String>,
+    cloud: Option<String>,
+    env: Env,
+) -> io::Result<Run> {
+    let reads = command.name == CommandName::Draw;
     Ok(Run {
+        command,
         args,
         cwd: env.cwd,
         home: env.home,
@@ -205,7 +214,7 @@ impl Runner for OwnDaemon {
     fn connect(&self) -> Result<Connection, Box<dyn Error>> {
         let (its_stdin, to) = io::pipe()?;
         let (from, its_stdout) = io::pipe()?;
-        let process = Command::new(daemon::program()?)
+        let process = process::Command::new(daemon::program()?)
             .args(["daemon", "run", "--once"])
             .env_clear()
             .env("RUST_BACKTRACE", "1")

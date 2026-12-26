@@ -60,7 +60,7 @@ fn run_in(
         format!("{import}import * as videos from \"./index.ts\";\nexport default videos;\n");
     let stdin = drawing.map_or("undefined".to_owned(), |text| format!("['drawing.ts', {text:?}]"));
     let main = format!(
-        "export async function run(args, host) {{
+        "export async function run(command, host) {{
             const load = async (name) => {{
                 await host.importModule(`tree:///${{name}}.ts`, () => '');
                 console.log(name);
@@ -91,7 +91,7 @@ fn run_in(
     );
     let modules = BTreeMap::from([("main.js".to_owned(), main.into())]);
     let kept = Arc::clone(kept);
-    Program { stop, kept, ..support::program(&modules) }.run(&[], host)
+    Program { stop, kept, ..support::program(&modules) }.run(&support::command(), host)
 }
 
 const WRONG: &[(&str, &str)] = &[("index.ts", "\nexport const side: number = \"a\";\n")];

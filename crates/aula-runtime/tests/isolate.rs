@@ -78,7 +78,7 @@ fn a_module_runs_from_its_compiled_code_and_v8_refuses_the_code_of_another_text(
         let module = Module { text: text.into(), code: Some(code.into()) };
         let modules = BTreeMap::from([("main.js".to_owned(), module)]);
         let (host, output) = support::host(folders(&[]));
-        support::program(&modules).run(&[], host).map(|_| output.stdout.take())
+        support::program(&modules).run(&support::command(), host).map(|_| output.stdout.take())
     };
     let main = "export const run = (_, host) => { host.stdout(new Error().stack); return 0; }";
     let code = compile(main).expect("the text is right");
@@ -460,8 +460,9 @@ fn the_jobs_stop_when_the_run_ends() {
     let count = drawn();
     assert!(count < 2000, "{count} jobs ran");
 
-    let main =
-        format!("export async function run(args, host) {{ {jobs} await new Promise(() => {{}}) }}");
+    let main = format!(
+        "export async function run(command, host) {{ {jobs} await new Promise(() => {{}}) }}"
+    );
     let stop = stop::stop_after(Duration::from_millis(300));
     let ran = run_until(stop, None, &main, &[], Disk::default()).map(|(code, _)| code);
     assert_eq!(ran, Err(RunError::Stopped));
@@ -497,7 +498,7 @@ fn ffmpeg_ends_when_the_run_ends() {
         ("waits", "await new Promise(() => {});"),
     ] {
         let main = format!(
-            "export async function run(args, host) {{
+            "export async function run(command, host) {{
                 {ffmpeg}
                 const many = {{ frames: Array(100000).fill(0) }};
                 const script = (n) => `echo $$ > '${{inside}}/{name}-${{n}}'; exec sleep 600`;

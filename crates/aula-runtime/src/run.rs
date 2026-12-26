@@ -4,6 +4,7 @@ use std::collections::BTreeMap;
 use std::sync::{Arc, OnceLock};
 use std::time::Instant;
 
+use aula_command::Command;
 use v8::script_compiler::CompileOptions;
 
 use crate::host::Failure;
@@ -263,11 +264,11 @@ pub fn in_isolate<T>(
 
 /// Runs `program`. With a type error, its code does nothing outside the isolates and ends. The program then runs again, with
 /// the errors and with no code of the repository: it shows them as all other errors.
-pub fn run(program: &Program<'_>, args: &[String], host: Box<dyn Host>) -> Result<i32, RunError> {
-    let (made, wrong, host, stdin) = run_one(program, args, host, Again::default());
+pub fn run(program: &Program<'_>, command: &Command, host: Box<dyn Host>) -> Result<i32, RunError> {
+    let (made, wrong, host, stdin) = run_one(program, command, host, Again::default());
     match wrong {
         Some(wrong) if made != Err(RunError::Stopped) => {
-            run_one(program, args, host, Again { wrong: Some(wrong), stdin }).0
+            run_one(program, command, host, Again { wrong: Some(wrong), stdin }).0
         }
         _ => made,
     }
@@ -276,7 +277,7 @@ pub fn run(program: &Program<'_>, args: &[String], host: Box<dyn Host>) -> Resul
 /// One run: what it made, why its types end it, its host, and the text on stdin that it read.
 fn run_one(
     program: &Program<'_>,
-    args: &[String],
+    command: &Command,
     host: Box<dyn Host>,
     again: Again,
 ) -> (Result<i32, RunError>, Option<Wrong>, Box<dyn Host>, Option<String>) {
@@ -295,7 +296,7 @@ fn run_one(
     };
     let (made, host, stdin) = in_isolate(&own, first, |scope| {
         State::of(scope).step.start();
-        let made = code_of_run(scope, program, args);
+        let made = code_of_run(scope, program, command);
         // A type error is before each other end of the run.
         let state = State::of(scope);
         if !state.all_types_pass() {
@@ -311,14 +312,14 @@ fn run_one(
 fn code_of_run(
     scope: &mut v8::PinScope<'_, '_>,
     program: &Program<'_>,
-    args: &[String],
+    command: &Command,
 ) -> Result<i32, String> {
     v8::tc_scope!(let tc, scope);
-    let args: Vec<v8::Local<'_, v8::Value>> =
-        args.iter().map(|arg| string(tc, arg).into()).collect();
-    let args = v8::Array::new_with_elements(tc, &args).into();
+    let command = serde_json::to_string(command).map_err(|error| error.to_string())?;
+    let command = string(tc, &command);
+    let command = v8::json::parse(tc, command).ok_or("a command is JSON")?;
     let host = host::object(tc).into();
-    let code = call(tc, program.entry, "run", [args, host])?;
+    let code = call(tc, program.entry, "run", [command, host])?;
     let code = v8::Local::<v8::Int32>::try_from(code)
         .map(|code| code.value())
         .map_err(|_| format!("run of {} gave no exit code", program.entry))?;

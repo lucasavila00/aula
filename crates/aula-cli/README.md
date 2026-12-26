@@ -5,7 +5,7 @@
 The `aula` program: the commands of a release in an executable file, with no Node.
 
 The program has all the files of its release in it: the JavaScript of the commands, the WebAssembly
-and the player. The JavaScript has the commands and their arguments (`run(args, host)`), and
+and the player. The JavaScript has the commands (`run(command, host)`), and
 [`aula-runtime`](../aula-runtime) runs it. This crate gives it the terminal, the environment and the
 files:
 
@@ -44,7 +44,8 @@ The JavaScript reads all the other ones.
 | Command | Where it runs |
 | --- | --- |
 | `check`, `timeline`, `preview`, `draw`, `build`, `export` and `mix`: they run the code of a video | In a daemon |
-| `install`, `narrate`, `--help` and `--version` | In the process of the command |
+| `install` and `narrate` | In the process of the command |
+| `--help`, `--version` and wrong arguments | In the process of the command, with no JavaScript |
 
 The first ones always send one message to a daemon and print its answers (`src/client.rs`). The trait `Runner` is the
 daemon. Each runner gets the same bytes ([`aula-daemon-contract`](../aula-daemon-contract)), and the same code runs

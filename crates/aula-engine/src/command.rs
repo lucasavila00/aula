@@ -1,16 +1,6 @@
-//! The command-line rules of the CLI: whether a command narrates, and the package paths. TypeScript
-//! only does the I/O and passes the values here.
+//! The names of the files of a repository and of its packages.
 
-use crate::bindings::exports::aula::engine::engine::{
-    CommandName, HostName, HostPackage, PackageParts,
-};
-
-/// True when `command` narrates, or times the narration (`narrates`). It has cues as its first tasks, so the
-/// CLI starts the voice of the language of its repository before it loads the repository.
-pub(crate) const fn narrates(command: CommandName) -> bool {
-    use CommandName::{Build, Check, Export, Preview, Timeline};
-    matches!(command, Check | Build | Preview | Export | Timeline)
-}
+use crate::bindings::exports::aula::engine::engine::{HostName, HostPackage, PackageParts};
 
 /// The separators of a path of Node: `/` and `\`.
 fn is_separator(byte: u8) -> bool {
@@ -96,17 +86,6 @@ pub(crate) fn host_file_name(repository: &str, file: &str, glue: &[String]) -> H
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn the_commands_with_a_voice_narrate() {
-        use CommandName::{Build, Check, Draw, Export, Install, Mix, Preview, Timeline};
-        for command in [Check, Build, Preview, Export, Timeline] {
-            assert!(narrates(command), "{command:?}");
-        }
-        for command in [Install, Mix, Draw] {
-            assert!(!narrates(command), "{command:?}");
-        }
-    }
 
     #[test]
     fn package_path_parses_a_scoped_and_an_unscoped_package() {

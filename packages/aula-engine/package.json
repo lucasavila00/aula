@@ -16,6 +16,7 @@
     "./contract": "./src/contract.ts",
     "./parsers": "./src/parsers.ts",
     "./site": "./src/generated/site.ts",
+    "./command": "./src/generated/command.ts",
     "./page-tokens": "./src/page-tokens.ts",
     "./mark": "./src/mark.ts",
     "./test": "./test/page-engine.ts",

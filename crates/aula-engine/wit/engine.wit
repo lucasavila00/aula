@@ -1969,13 +1969,6 @@ interface engine {
   timeline-text: func(v: checked-video) -> string;
   /// `aula timeline --json`: the model.
   timeline-json: func(v: checked-video) -> string;
-  /// A command of the CLI: `COMMANDS` of packages/aula-cli/src/args.ts has the arguments of each.
-  enum command-name { install, check, timeline, preview, draw, %export, narrate, mix, build }
-
-  // the command line of the CLI
-  /// True when `command` narrates: the CLI starts the voice of the language of its repository before it loads
-  /// the repository.
-  narrates: func(command: command-name) -> bool;
   /// A path in a package of `node_modules`: the package's name (`@scope/name` or `name`) and
   /// the path inside its folder, with `/`.
   record package-parts {

@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 
 use aula_runtime::{Files, Module, Program, RunError, RunStop};
 
-use crate::support::{Output, host, program};
+use crate::support::{Output, command, host, program};
 
 /// Runs the modules `main.js`, with the source `main`, and `more`: the exit code and the output.
 pub fn run_with(
@@ -30,14 +30,13 @@ pub fn run_until(
         .collect();
     let (mut host, output) = host(files);
     host.ffmpeg = ffmpeg;
-    let args = ["first".to_owned(), "é".to_owned()];
-    Program { stop, ..program(&modules) }.run(&args, host).map(|code| (code, output))
+    Program { stop, ..program(&modules) }.run(&command(), host).map(|code| (code, output))
 }
 
 /// Runs `body` as the body of `run`, with the files `files`: the text that it returns.
 pub fn text_in(body: &str, files: impl Files + 'static) -> Result<String, RunError> {
     let main = format!(
-        "export async function run(args, host) {{
+        "export async function run(command, host) {{
             host.stdout(String(await (async () => {{ {body} }})()));
             return 0;
         }}"

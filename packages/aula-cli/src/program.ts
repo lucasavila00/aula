@@ -8,7 +8,6 @@ import { resolveChapters, videoRun } from "@beff/aula";
 import {
   type AssetsCapability,
   type HighlightCapability,
-  type CommandName,
   type Diagnostic,
   diagnosticsOf,
   type Either,
@@ -22,8 +21,8 @@ import type { ClockCapability, HttpCapability, LogCapability } from "aula-engine
 import type { FsCapability, SiteCapability } from "aula-project/program";
 import { targetChapters } from "aula-video";
 import type { NarratorCapability } from "aula-voice";
+import type { Command } from "aula-engine/command";
 
-import { argumentAt, type Args, type CommandLine } from "./args.ts";
 import type {
   CheckVersionCapability,
   DrawCapability,
@@ -41,7 +40,7 @@ import { chapterIsolates } from "./chapter-isolates.ts";
 import { startCloud } from "./cloud.ts";
 import { checkRepository, draw } from "./commands.ts";
 import { runJson } from "./problems.ts";
-import { buildOptions, checkOptions, repositoryOf, run } from "./run.ts";
+import { argumentAt, buildOptions, repositoryOf, run } from "./run.ts";
 import { host } from "./video.ts";
 import { selectVideo, withRepository } from "./repository-load.ts";
 
@@ -85,28 +84,16 @@ export async function withErrors(
   }
 }
 
-/** Prints what the command line `line` asks for, or runs its command with `start`: the exit code. */
-export async function runLine(
-  capabilities: Capabilities<AssetsCapability | EnvCapability | FsCapability | LogCapability | RunStorageCapability>,
+/** Runs `start`, which runs `command`: the exit code. With `--json`, an error that stops the command is one JSON object on
+ * stdout, not text. */
+export async function withJson(
+  capabilities: Capabilities<AssetsCapability | FsCapability | LogCapability | RunStorageCapability>,
   cwd: string,
-  line: CommandLine,
-  start: (command: CommandName, args: Args) => Promise<number>,
+  command: Command,
+  start: () => Promise<number>,
 ): Promise<number> {
-  if (line.kind === "print") {
-    // With no command, the list of the commands is an error: a call with nothing to do.
-    if (line.error) capabilities.log.err(line.text);
-    else capabilities.log.out(line.text);
-    return line.error ? 1 : 0;
-  }
-  if (line.kind === "version") {
-    capabilities.log.out(capabilities.env.version);
-    return 0;
-  }
-  const { command, args } = line;
-  // With --json, an error that stops the command, from here on, is one JSON object on stdout, not
-  // text. Arguments that do not parse print text: there, --json is not known.
-  if (!args.flags.has("--json")) return await start(command, args);
-  return await runJson(capabilities, cwd, basename(repositoryOf(cwd, args)), () => start(command, args));
+  if (!command.json) return await start();
+  return await runJson(capabilities, cwd, basename(repositoryOf(cwd, command)), start);
 }
 
 /** Starts the voice of the language that the `aula.json` of `folder` declares
@@ -144,20 +131,16 @@ async function prepare(
     AssetsCapability | CheckVersionCapability | NarratorCapability | RunStorageCapability | SiteCapability
   >,
   cwd: string,
-  command: CommandName,
-  args: Args,
+  command: Command,
 ): Promise<void> {
-  const repository = repositoryOf(cwd, args);
-  const mismatch = capabilities.checkVersion(command, repository);
+  const repository = repositoryOf(cwd, command);
+  const mismatch = capabilities.checkVersion(command.name, repository);
   if (mismatch != null) throw new Problems([mismatch]);
-  const { engine } = await getEngineMemoized(capabilities);
-  if (engine.narrates(command)) void startVoice(capabilities, cwd, repository);
+  await getEngineMemoized(capabilities);
+  if (command.narrates) void startVoice(capabilities, cwd, repository);
 }
 
-/** A command that `runCommand` runs: `install` is the entry's, and `narrate` needs no repository. */
-type RepositoryRun = Exclude<CommandName, "install" | "narrate">;
-
-/** Runs the command `command` with its arguments `args`: `narrate` here, or a command of a repository with
+/** Runs `command`: `narrate` here, or a command of a repository with
  * the checks before it. The exit code. */
 export async function startCommand(
   capabilities: Capabilities<
@@ -173,51 +156,48 @@ export async function startCommand(
     | StoppingCapability
   >,
   cwd: string,
-  command: Exclude<CommandName, "install">,
-  args: Args,
-  runHere: (command: RepositoryRun) => Promise<number>,
+  command: Command,
+  runHere: () => Promise<number>,
 ): Promise<number> {
-  if (command === "narrate") {
+  if (command.name === "narrate") {
     const { narrate } = await import("./cloud-narration.ts");
-    await narrate(capabilities, argumentAt(args, 0), argumentAt(args, 1), args.values.get("--narrator-url"));
+    await narrate(capabilities, argumentAt(command, 0), argumentAt(command, 1), command.narratorUrl);
     return 0;
   }
   // The hosted files of the command come from the aula-cloud install of its repository, when its
   // aula.json names one.
-  startCloud(capabilities, cwd, repositoryOf(cwd, args));
-  await prepare(capabilities, cwd, command, args);
-  return await runHere(command);
+  startCloud(capabilities, cwd, repositoryOf(cwd, command));
+  await prepare(capabilities, cwd, command);
+  return await runHere();
 }
 
-/** Runs the command `command` with its arguments `args`: the exit code. `install` is the entry's. */
+/** Runs `command`: the exit code. `install` is the entry's. */
 export async function runCommand(
   capabilities: Capabilities<CommandCapability>,
   cwd: string,
-  command: RepositoryRun,
-  args: Args,
+  command: Command,
 ): Promise<number> {
-  if (command === "build") {
+  if (command.name === "build") {
     const { runBuild } = await import("./build.ts");
-    const options = buildOptions(cwd, args);
+    const options = buildOptions(cwd, command);
     return (await runBuild(capabilities, cwd, options)) ? 0 : 1;
   }
-  if (command === "mix") {
+  if (command.name === "mix") {
     const { mix } = await import("./mix.ts");
-    const place = (at: number): string => resolve(cwd, argumentAt(args, at));
-    await mix(capabilities, cwd, repositoryOf(cwd, args), place(0), place(1));
+    const place = (at: number): string => resolve(cwd, argumentAt(command, at));
+    await mix(capabilities, cwd, repositoryOf(cwd, command), place(0), place(1));
     return 0;
   }
-  if (command === "draw") {
-    await draw(capabilities, cwd, repositoryOf(cwd, args), resolve(cwd, argumentAt(args, 0)));
+  if (command.name === "draw") {
+    await draw(capabilities, cwd, repositoryOf(cwd, command), resolve(cwd, argumentAt(command, 0)));
     return 0;
   }
-  if (command === "check") {
-    const options = checkOptions(cwd, args);
+  if (command.name === "check") {
     const checked = await checkRepository(capabilities, cwd, {
-      folder: options.repository,
-      only: options.only,
-      json: options.json,
-      videoId: options.video,
+      folder: repositoryOf(cwd, command),
+      only: command.positional,
+      json: command.json,
+      videoId: command.video,
       site: false,
       snapshot: false,
       prebuilt: false,
@@ -226,8 +206,9 @@ export async function runCommand(
     return checked.right.ok ? 0 : 1;
   }
   // The commands of one video: the video of the repository, or `--video <id>` of its playlist.
-  const repository = repositoryOf(cwd, args);
-  const videoArg = args.values.get("--video");
+  const { name } = command;
+  if (name === "install" || name === "narrate") throw new Error(`aula ${name} is not a command of a repository`);
+  const repository = repositoryOf(cwd, command);
   const found = await withRepository(
     capabilities,
     cwd,
@@ -235,20 +216,19 @@ export async function runCommand(
     {
       rules: true,
       folderLabel: relative(cwd, repository) || ".",
-      command,
-      only: videoArg == null ? undefined : String(videoArg),
+      command: name,
+      only: command.video,
       one: true,
     },
     async (built): Promise<Either<Diagnostic[], boolean>> => {
       const picked = selectVideo(built);
       // Its chapters load one time, here. A command about some chapters loads only their modules.
       // `preview` takes its out folder first.
-      const targets = command === "preview" ? args.positional.slice(1) : args.positional;
-      const only = command === "export" ? null : targetChapters(capabilities, picked, targets, command === "preview");
+      const targets = name === "preview" ? command.positional.slice(1) : command.positional;
+      const only = name === "export" ? null : targetChapters(capabilities, picked, targets, name === "preview");
       const video = await resolveChapters(picked, only);
       using work = chapterIsolates(capabilities, built, only);
-      const { positional, flags, values } = args;
-      const ok = await run(capabilities, cwd, command, video, positional, flags, values, built.host, work);
+      const ok = await run(capabilities, cwd, name, command, video, built.host, work);
       return { _tag: "Right", right: ok };
     },
   );

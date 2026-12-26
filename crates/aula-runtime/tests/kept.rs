@@ -20,11 +20,11 @@ fn new_kept() -> Arc<Kept> {
 
 /// Runs `body` as the body of `run`, with `kept`: the text that it writes.
 fn text(kept: &Arc<Kept>, body: &str) -> String {
-    let main = format!("export async function run(args, host) {{ {body}; return 0; }}");
+    let main = format!("export async function run(command, host) {{ {body}; return 0; }}");
     let modules = [("main.js".to_owned(), main.into())].into();
     let (host, output) = host(no_files());
     let program = Program { kept: Arc::clone(kept), ..program(&modules) };
-    assert_eq!(program.run(&[], host), Ok(0));
+    assert_eq!(program.run(&support::command(), host), Ok(0));
     output.stdout.take()
 }
 
@@ -58,7 +58,7 @@ fn stops(what: &str, main: &str) {
         let run = scope.spawn(|| {
             let (mut host, _) = host(no_files());
             host.wrote = Some(wrote);
-            Program { stop: stop.clone(), ..program(&modules) }.run(&[], host)
+            Program { stop: stop.clone(), ..program(&modules) }.run(&support::command(), host)
         });
         written.recv_timeout(Duration::from_secs(5)).expect("the code writes");
         stop.stop();
@@ -72,7 +72,7 @@ fn another_thread_stops_a_run_that_does_not_end() {
     let run = |body: &str| {
         format!(
             "export const serve = () => () => {{ for (;;); }};
-             export async function run(args, host) {{ {body} }}"
+             export async function run(command, host) {{ {body} }}"
         )
     };
     stops("a loop", &run("host.stdout('started'); for (;;);"));
@@ -92,7 +92,7 @@ fn a_step_that_does_not_end_does_not_stop_another_run() {
     let main = |serve: &str, run: &str| {
         let main = format!(
             "export const serve = () => (value) => {{ {serve} }};
-             export async function run(args, host) {{
+             export async function run(command, host) {{
                  const start = host.isolates.add(null);
                  const go = (value) => host.isolates.run(start, value);
                  {run}
@@ -114,11 +114,11 @@ fn a_step_that_does_not_end_does_not_stop_another_run() {
             let (mut host, _) = host(no_files());
             host.wrote = Some(wrote);
             let kept = Arc::clone(&kept);
-            Program { kept, stop: stop.clone(), ..program(&endless) }.run(&[], host)
+            Program { kept, stop: stop.clone(), ..program(&endless) }.run(&support::command(), host)
         });
         written.recv_timeout(Duration::from_secs(5)).expect("the code writes");
         let second = Program { kept: Arc::clone(&kept), ..program(&sum) };
-        assert_eq!(second.run(&[], host(no_files()).0), Ok(10));
+        assert_eq!(second.run(&support::command(), host(no_files()).0), Ok(10));
         stop.stop();
         assert_eq!(first.join().expect("no panic"), Err(RunError::Stopped));
     });

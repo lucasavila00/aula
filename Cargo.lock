@@ -230,6 +230,7 @@ dependencies = [
 name = "aula-cli"
 version = "0.1.0"
 dependencies = [
+ "aula-command",
  "aula-contract",
  "aula-daemon",
  "aula-daemon-contract",
@@ -383,6 +384,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "aula-command"
+version = "0.1.0"
+dependencies = [
+ "aula-diagnostic",
+ "aula-typescript",
+ "serde",
+ "ts-rs",
+]
+
+[[package]]
 name = "aula-contract"
 version = "0.1.0"
 dependencies = [
@@ -401,6 +412,7 @@ name = "aula-daemon"
 version = "0.1.0"
 dependencies = [
  "aula-cdn",
+ "aula-command",
  "aula-daemon-contract",
  "aula-runtime",
  "nix",
@@ -412,6 +424,7 @@ dependencies = [
 name = "aula-daemon-contract"
 version = "0.1.0"
 dependencies = [
+ "aula-command",
  "object",
  "rustix 1.1.6",
  "serde",
@@ -545,6 +558,7 @@ name = "aula-runtime"
 version = "0.1.0"
 dependencies = [
  "aula-cdn",
+ "aula-command",
  "aula-contract",
  "aula-diagnostic",
  "aula-highlight",

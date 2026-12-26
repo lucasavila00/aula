@@ -12,6 +12,7 @@ use std::thread::{self, JoinHandle};
 use std::time::Duration;
 use std::{env, fs, process};
 
+use aula_command::{Command, CommandName};
 use aula_daemon::{Commands, Daemon};
 use aula_daemon_contract::{Answer, Place, Request, Run, Status, Stream, read, write};
 use rustix::fs::Mode;
@@ -32,7 +33,7 @@ const COMMANDS: &str = "
         waits: async (args, host) => { host.stdout('started'); await new Promise((done) => setTimeout(done, 3.6e6)); },
         floods: (args, host) => { for (;;) host.stdout('a'.repeat(1e5)); },
     };
-    export const run = (args, host) => commands[args[0]](args, host);";
+    export const run = ({ positional }, host) => commands[positional[0]](positional, host);";
 
 /// Sends each line of the log to the test.
 struct Lines(Sender<String>);
@@ -101,8 +102,10 @@ impl Served {
     }
 
     fn send(&self, umask: u32, args: &[&str]) -> UnixStream {
-        self.ask(&Request::Run(Run {
-            args: args.iter().map(|arg| (*arg).to_owned()).collect(),
+        let args: Vec<_> = args.iter().map(|arg| (*arg).to_owned()).collect();
+        self.ask(&Request::Run(Box::new(Run {
+            command: Command { positional: args.clone(), ..Command::new(CommandName::Check) },
+            args,
             cwd: "/work".to_owned(),
             home: "/home/a".to_owned(),
             temp: "/tmp".to_owned(),
@@ -112,7 +115,7 @@ impl Served {
             stdin: Some("in".to_owned()),
             sandbox: false,
             cloud: None,
-        }))
+        })))
     }
 
     fn run_with(&self, umask: u32, args: &[&str]) -> UnixStream {

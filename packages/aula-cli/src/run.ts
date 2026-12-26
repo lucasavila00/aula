@@ -1,4 +1,4 @@
-// The options of each command from its parsed arguments (args.ts), and the dispatch to the
+// The options of each command from its arguments (`Command`, crates/aula-command), and the dispatch to the
 // commands of one video.
 
 import type { LogCapability } from "aula-engine/capability";
@@ -7,67 +7,26 @@ import path from "node:path";
 import type { Capabilities } from "@beff/diy";
 
 import type { ResolvedVideo } from "@beff/aula";
-import {
-  wrongArgument,
-  type CaptionsMode,
-  type VideoFormat,
-  type AssetsCapability,
-  getEngine,
-  type Host,
-  type RunStorageCapability,
-} from "aula-engine";
+import { wrongArgument, type AssetsCapability, getEngine, type Host, type RunStorageCapability } from "aula-engine";
+import type { Command } from "aula-engine/command";
 import type { DrawCapability, EnvCapability, FfmpegCapability } from "./capabilities.ts";
 import type { SiteCapability, FsCapability } from "aula-project/program";
 import type { ChapterWork } from "aula-video";
 import type { NarratorCapability } from "aula-voice";
-import { argumentAt, type Args } from "./args.ts";
 import type { ChapterPrint } from "./chapter-isolates.ts";
 import * as commands from "./commands.ts";
 
 /** The repository of a command (absolute): the current folder `cwd`, or the folder of `--repository`. */
-export function repositoryOf(cwd: string, args: Args): string {
-  const given = args.values.get("--repository");
-  return path.resolve(cwd, given == null ? "." : String(given));
+export const repositoryOf = (cwd: string, { repository }: Command): string => path.resolve(cwd, repository ?? ".");
+
+/** The required argument at `index` of a command: the parser checked that it is there. */
+export function argumentAt({ positional }: Command, index: number): string {
+  const value = positional[index];
+  if (value == null) throw new Error(`no argument ${String(index)}: the parser checks the arguments`);
+  return value;
 }
 
-/** The options of `check`: the repository (absolute), the chapter numbers (only when the repository gives one
- * video, or with `--video`), `--json`,
- * and `--video <id>` (the one video of a playlist that it checks).
- * `check` times the cues with the durations of the live voice (#1384). */
-export function checkOptions(
-  cwd: string,
-  args: Args,
-): {
-  repository: string;
-  only: string[];
-  json: boolean;
-  video: string | undefined | null;
-} {
-  const video = args.values.get("--video");
-  return {
-    repository: repositoryOf(cwd, args),
-    only: args.positional,
-    json: args.flags.has("--json"),
-    video: video == null ? undefined : String(video),
-  };
-}
-
-/** The format of `aula export` (the engine's `exportFormat`) of `--resolution` and `--fps`, as
- * numbers by `parseArgs`, which checks them against their choices in args.ts. */
-function exportFormat(
-  capabilities: Capabilities<RunStorageCapability>,
-  values: ReadonlyMap<string, number | string>,
-): VideoFormat {
-  const resolution = values.get("--resolution");
-  const fps = values.get("--fps");
-  return getEngine(capabilities).engine.exportFormat(
-    typeof resolution === "number" ? resolution : undefined,
-    typeof fps === "number" ? fps : undefined,
-  );
-}
-
-/** Runs project command `command` on `project`, which the CLI entry loaded, with the arguments
- * `rest`; resolves true when it found no error. `cwd` is the
+/** Runs `command`, whose name is `name`, on `project`, which the CLI entry loaded; resolves true when it found no error. `cwd` is the
  * working directory of the command line: paths are relative to it. `work` does the steps of its chapters. */
 export async function run(
   capabilities: Capabilities<
@@ -82,41 +41,22 @@ export async function run(
     | SiteCapability
   >,
   cwd: string,
-  command: string,
+  name: "timeline" | "preview" | "export",
+  command: Command,
   project: ResolvedVideo,
-  rest: readonly string[],
-  flags: ReadonlySet<string>,
-  values: ReadonlyMap<string, number | string>,
   files: Host,
   work: ChapterWork & ChapterPrint,
 ): Promise<boolean> {
-  const [first = "", ...more] = rest;
-  switch (command) {
-    case "preview":
-      // `preview` times the cues with the durations of the live voice (#1384).
-      return commands.preview(
-        capabilities,
-        cwd,
-        project,
-        path.resolve(cwd, first),
-        more,
-        flags.has("--no-guides"),
-        files,
-        work,
-      );
-    case "export": {
-      const format = exportFormat(capabilities, values);
-      const captions = values.get("--captions");
-      // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- parseArgs checks --captions against the choices in args.ts
-      const mode = captions == null ? undefined : (captions as CaptionsMode);
-      return commands.exportVideo(capabilities, cwd, project, first, format, mode, files, work);
-    }
-    case "timeline":
-      // `timeline` times the cues with the durations of the live voice (#1384).
-      return commands.timeline(capabilities, project, rest, flags.has("--json"), files, work);
-    default:
-      throw new Error(`aula ${command} is not a command of one video`);
+  const { positional } = command;
+  // `preview` and `timeline` time the cues with the durations of the live voice (#1384).
+  if (name === "preview") {
+    const out = path.resolve(cwd, argumentAt(command, 0));
+    return await commands.preview(capabilities, cwd, project, out, positional.slice(1), command.noGuides, files, work);
   }
+  if (name === "timeline") return await commands.timeline(capabilities, project, positional, command.json, files, work);
+  const format = getEngine(capabilities).engine.exportFormat(command.resolution, command.fps);
+  const file = argumentAt(command, 0);
+  return await commands.exportVideo(capabilities, cwd, project, file, format, command.captions, files, work);
 }
 
 /** The options of `build`: the repository and the output folder (absolute), the base path (null: the
@@ -124,7 +64,7 @@ export async function run(
  * `--for-server` and `--thumbnails`. A host makes the final sounds of a site with `--for-server`. */
 export function buildOptions(
   cwd: string,
-  args: Args,
+  command: Command,
 ): {
   folder: string;
   out: string;
@@ -134,22 +74,19 @@ export function buildOptions(
   forServer: string | null | undefined;
   thumbnails: string | null | undefined;
 } {
-  const base = args.values.get("--base");
-  const forServer = args.values.get("--for-server");
-  const thumbnails = args.values.get("--thumbnails");
-  const prebuilt = args.flags.has("--prebuilt");
+  const { base, copyCdn, forServer, prebuilt, thumbnails } = command;
   if (prebuilt && forServer != null)
     throw wrongArgument(
       "--prebuilt and --for-server cannot be together: the host makes the final sounds of a site with --for-server",
       "leave out one of them",
     );
   return {
-    folder: repositoryOf(cwd, args),
-    out: path.resolve(cwd, argumentAt(args, 0)),
-    base: typeof base === "string" ? base : null,
-    copyCdn: args.flags.has("--copy-cdn"),
+    folder: repositoryOf(cwd, command),
+    out: path.resolve(cwd, argumentAt(command, 0)),
+    base,
+    copyCdn,
     prebuilt,
-    forServer: typeof forServer === "string" ? path.resolve(cwd, forServer) : null,
-    thumbnails: typeof thumbnails === "string" ? path.resolve(cwd, thumbnails) : null,
+    forServer: forServer == null ? null : path.resolve(cwd, forServer),
+    thumbnails: thumbnails == null ? null : path.resolve(cwd, thumbnails),
   };
 }

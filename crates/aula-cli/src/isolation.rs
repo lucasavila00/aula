@@ -50,8 +50,7 @@ pub fn take(args: &mut Vec<String>) -> Result<Options, Box<dyn Error>> {
         let takes = "takes an origin, for example https://videos.example.com";
         return Err(format!("error: {CLOUD} {takes}, and it is {cloud}").into());
     }
-    let help = args.iter().any(|arg| arg == "--help" || arg == "-h");
-    let runs_in = if !runs_a_video || help { RunsIn::ThisProcess } else { place };
+    let runs_in = if runs_a_video { place } else { RunsIn::ThisProcess };
     Ok(Options { runs_in, cloud })
 }
 

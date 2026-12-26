@@ -11,6 +11,7 @@ use std::iter::successors;
 use serde::{Deserialize, Serialize};
 
 mod related;
+pub mod report;
 pub mod thrown;
 
 /// A count and its word: `1 file`, `2 files`.
