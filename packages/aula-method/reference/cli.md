@@ -101,7 +101,7 @@ finance/
 - It runs the order pass of `check` first, and stops on an error. It prints one line for each chapter folder, then the thumbnail, and the count line when a count is not 0.
 - It writes `<out>/<id>/` (or `<out>/<id>-L<line>/`), with the `id` of the chapter, and deletes its old contents.
 - `stills/L<line>.png` is the end state of each move. `stills/sheet-*.png` are their contact sheets.
-- `motion/t<seconds>s.png` is one frame each 0.5 seconds. `motion/sheet-*.png` are their contact sheets.
+- `motion/t<seconds>s.png` is one frame each 0.5 seconds. `motion/sheet-*.png` are their contact sheets. A picture on these sheets is 480 × 270 pixels. The file of one frame is 854 × 480 pixels: open it to see a small detail.
 - `<chapter>:<line>` draws only the paragraph that holds that line. It is the fastest picture of one move.
 - `thumbnail` writes `<out>/thumbnail.png`, the thumbnail of the video. With no target, it is written too.
 - The stills show the safe area (blue dashed line) and the top of the caption band (amber dashed line). `--no-guides` removes them.
