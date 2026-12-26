@@ -2,7 +2,7 @@
 export { PROVIDED, SOURCE_PREFIX, bundleRepository, noAulaJson } from "./bundle.ts";
 export type { Bundle, BundleCapability, ImportMap, RepositoryEntry } from "./bundle.ts";
 export { partFindings, repositoryFacts } from "./parts.ts";
-export { slideTextFrame, slideTextScene } from "./slide-text.ts";
+export { slideTextSeconds, slideTextScene } from "./slide-text.ts";
 export { drawingScene, STDIN } from "./drawing.ts";
 export { thumbnailModule, thumbnailScene } from "./thumbnail.ts";
 export {

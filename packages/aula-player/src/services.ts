@@ -48,7 +48,6 @@ export interface Platform {
   ) => AudioWorkletNode;
   addEventListener: Window["addEventListener"];
   location: { reload(): void };
-  performance: { now(): number };
   /** The network. */
   fetch(
     url: string,
@@ -152,7 +151,6 @@ export async function createApp(platform: Platform, entry: PageEntry): Promise<A
     settings: entry.settings,
     audio: webAudio(
       (options) => new AudioContext(options),
-      () => platform.performance.now(),
       { url: playerWorklet, node: (context, name, options) => new AudioWorkletNode(context, name, options) },
       platform.navigator.userAgent,
     ),

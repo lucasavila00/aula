@@ -138,7 +138,7 @@ async function framesOf(project: Awaited<ReturnType<typeof projectOf>>, host?: H
   const { scene, timeline } = run.value;
   using sampler = (await getSamplerMemoized(engine)).load(scene);
   const { info } = sampler;
-  const frames = Array.from({ length: info.frames }, (_, k) => shapesOf(sampler.frame(k, k), info));
+  const frames = Array.from({ length: info.frames }, (_, k) => shapesOf(sampler.frame(k / FPS, k / FPS), info));
   const kinds = readScene(engine, scene).layers.flatMap((l) => l.segments.map((s) => s.kind));
   return { frames, kinds, timeline };
 }

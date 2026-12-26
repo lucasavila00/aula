@@ -47,9 +47,15 @@ function fakeShow(held: number[]) {
         const paragraphs = PARAGRAPHS[chapter] ?? [];
         return {
           key,
-          cardFrame: 0,
+          cardSeconds: 0,
           paragraphs: paragraphs.map((text, p) =>
-            paragraphTimes({ text, still: p, window: [p, p + 1], alt: `notes ${String(p)}`, textFrame: 6 * p }),
+            paragraphTimes({
+              text,
+              stillSeconds: p,
+              windowSeconds: [p, p + 1],
+              alt: `notes ${String(p)}`,
+              textSeconds: 0.1 * p,
+            }),
           ),
         };
       },
@@ -57,7 +63,7 @@ function fakeShow(held: number[]) {
     render: {
       slide: (message) => {
         if (message.kind === "show") painted.push(message);
-        return Promise.resolve({ frame: message.kind === "show" ? message.frame : -1 });
+        return Promise.resolve();
       },
     },
     // A fake frame clock: each animation frame is one second after the one before.

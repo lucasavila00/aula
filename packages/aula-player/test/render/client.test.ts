@@ -5,26 +5,45 @@ import type { Rendered, ToRender } from "../../src/render/protocol.ts";
 import { videoRun } from "@beff/aula";
 import { pageEngine } from "aula-engine/test";
 
-test("a frame waits for the frame that paints, and only the last frame that waits goes", async () => {
+test("a worker that needs more than one refresh for each picture gets every second refresh, and each refresh again when it is fast", async () => {
   await using _run = await videoRun(await pageEngine());
-  const ran: ToRender[] = [];
-  const done: (() => void)[] = [];
+  let refresh = 0;
+  const asked: number[] = [];
+  /** The paints that are not done, with the time when each one ends, in refreshes. */
+  const paints: { ends: number; done: () => void }[] = [];
+  /** The refreshes that a paint takes, one after the other. */
+  let takes: (count: number) => number = () => 0.5;
   const client = renderClient((message) => {
-    ran.push(message);
-    return new Promise<Rendered>((resolve) => done.push(() => resolve({ made: null, more: false })));
+    if (message.kind !== "show") throw new Error("only pictures");
+    asked.push(message.seconds);
+    return new Promise<Rendered>((resolve) => {
+      const done = (): void => resolve({ made: null, more: false });
+      paints.push({ ends: refresh + takes(asked.length), done });
+    });
   });
-  client.post({ kind: "show", index: 0, seconds: 1, camera: 1 });
-  client.post({ kind: "show", index: 0, seconds: 2, camera: 2 });
-  client.post({ kind: "show", index: 0, seconds: 3, camera: 3 });
-  client.post({ kind: "size", width: 2, height: 2 });
-  expect(ran.map((m) => m.kind)).toEqual(["show", "size"]);
-  done.shift()?.();
-  for (let i = 0; i < 10; i++) await Promise.resolve();
-  expect(ran.at(-1)).toEqual({ kind: "show", index: 0, seconds: 3, camera: 3 });
-  done.shift()?.();
-  done.shift()?.();
-  for (let i = 0; i < 10; i++) await Promise.resolve();
-  expect(ran).toHaveLength(3);
+  /** The refreshes between two pictures, over `count` refreshes. */
+  const play = async (count: number): Promise<number[]> => {
+    const from = asked.length;
+    for (let i = 0; i < count; i++) {
+      refresh += 1;
+      while (paints[0] != null && paints[0].ends <= refresh) paints.shift()?.done();
+      for (let k = 0; k < 10; k++) await Promise.resolve();
+      client.ahead(refresh * 8);
+      client.show({ kind: "show", index: 0, seconds: refresh, camera: refresh });
+    }
+    return asked.slice(from + 1).map((at, i) => at - (asked[from + i] ?? 0));
+  };
+  expect(new Set(await play(60))).toEqual(new Set([1]));
+  // One late paint does not change the rate.
+  takes = (count) => (count === 61 ? 1.5 : 0.5);
+  expect((await play(60)).filter((step) => step !== 1)).toEqual([2]);
+  // Each second paint is late: with a picture at each refresh that is free, the steps are 1, 2, 1, 2.
+  takes = (count) => (count % 2 === 0 ? 1.3 : 0.8);
+  await play(120);
+  expect(new Set(await play(60))).toEqual(new Set([2]));
+  takes = () => 0.5;
+  await play(120);
+  expect(new Set(await play(60))).toEqual(new Set([1]));
 });
 
 test("while a task says that textures wait, one texture task at a time goes, and each texture reaches the page", async () => {
@@ -66,7 +85,7 @@ test("the delay to the screen is the refreshes until a paint ends and one more; 
       for (let k = 0; k < late; k++) {
         time += interval;
         delays.push(client.ahead(time));
-        if (k === 0) client.post({ kind: "show", index: 0, seconds: time, camera: time });
+        if (k === 0) client.show({ kind: "show", index: 0, seconds: time, camera: time });
       }
       done?.();
       for (let k = 0; k < 10; k++) await Promise.resolve();

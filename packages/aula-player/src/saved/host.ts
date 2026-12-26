@@ -256,10 +256,10 @@ export function videosHost(
 
   /** The slides of a chapter: the render task gets its scenes under `key`, and the page gets what it shows. */
   const slides = async ({ id, name, chapter, key }: Extract<ToVideos, { kind: "slides" }>): Promise<void> => {
-    const { scene, slideTexts, cardFrame, paragraphs } = await chapterOf(name, chapter);
+    const { scene, slideTexts, cardSeconds, paragraphs } = await chapterOf(name, chapter);
     const [picture, texts] = await Promise.all([read(scene), slideTexts == null ? null : read(slideTexts)]);
     slideChapter(capabilities, { key, scene: picture, texts });
-    post({ kind: "slided", id, slides: { key, cardFrame, paragraphs } }, []);
+    post({ kind: "slided", id, slides: { key, cardSeconds, paragraphs } }, []);
   };
 
   /** The still of each paragraph of a chapter, for the article. */
@@ -269,8 +269,8 @@ export function videosHost(
       post({ kind: "stilled", id, stills: [] }, []);
       return;
     }
-    const frames = paragraphs.map(({ still }) => still);
-    const pictures = await paintStills(capabilities, await read(scene), frames);
+    const times = paragraphs.map(({ stillSeconds }) => stillSeconds);
+    const pictures = await paintStills(capabilities, await read(scene), times);
     const painted = pictures.map((picture, at) => ({ picture, alt: paragraphs[at]?.alt ?? "" }));
     post({ kind: "stilled", id, stills: painted }, []);
   };

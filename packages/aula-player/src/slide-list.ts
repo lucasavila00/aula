@@ -43,8 +43,8 @@ export function slideMoveShare(seconds: number): number {
   return (seconds * (SLIDE_MOVE_TAU + SLIDE_MOVE_SECONDS)) / (SLIDE_MOVE_SECONDS * (SLIDE_MOVE_TAU + seconds));
 }
 
-/** The timeline frame of a move from frame `from` to frame `to`, `seconds` after the click
- * (#1350): the frame at the share `slideMoveShare(seconds)` of the way, rounded. */
-export function slideMoveFrame(from: number, to: number, seconds: number): number {
-  return Math.round(from + (to - from) * slideMoveShare(seconds));
+/** The time in the chapter of a move from second `from` to second `to`, `seconds` after the click
+ * (#1350): at the share `slideMoveShare(seconds)` of the way. */
+export function slideMoveTime(from: number, to: number, seconds: number): number {
+  return from + (to - from) * slideMoveShare(seconds);
 }

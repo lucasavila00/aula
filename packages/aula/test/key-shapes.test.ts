@@ -11,7 +11,7 @@ const ERROR = 0.102;
 
 /** Two boxes that move by `left` and `right` in one play, and an arrow from one to the other. */
 const arrow =
-  (left: m.Point, right: m.Point, runTime: number) =>
+  (left: m.Point, right: m.Point, runTime: number, rateFunc: m.RateFunc) =>
   (s: m.Scene): void => {
     const a = m.Square({ sideLength: 1 }).shift([-3, 0]);
     const b = m.Square({ sideLength: 1 }).shift([2, 0]);
@@ -20,7 +20,7 @@ const arrow =
       b,
       m.alwaysRedraw(() => m.Arrow(a.getRight(), b.getLeft())),
     );
-    s.play(a.animate.shift(left), b.animate.shift(right), { runTime });
+    s.play(a.animate.shift(left), b.animate.shift(right), { runTime, rateFunc });
   };
 
 /** A tracker that goes from 0 to `end` in 1 second, and what `draw` draws of its value. */
@@ -35,16 +35,23 @@ const drawn =
 test("a shape that follows a straight move has two key shapes, for a move of any length", async () => {
   await using _run = await videoRun(await pageEngine());
   for (const runTime of [1, 4]) {
-    const { keys, error } = await sceneOf(arrow([0, 2], [0, 2], runTime));
+    const { keys, error } = await sceneOf(arrow([0, 2], [0, 2], runTime, m.smooth));
     // The line of the arrow and its tip.
     expect(keys.map((of) => of.length)).toEqual([2, 2]);
     expect(error).toBeLessThan(ERROR);
   }
 });
 
+test("at half a frame, a moving object and the arrow that follows it are halfway", async () => {
+  await using _run = await videoRun(await pageEngine());
+  // The boxes and the arrow move by 2 pixels in each frame.
+  const { halfway } = await sceneOf(arrow([2, 0], [2, 0], 1, m.linear));
+  expect(halfway).toBeLessThan(0.01);
+});
+
 test("a shape that turns has the key shapes that its movement needs", async () => {
   await using _run = await videoRun(await pageEngine());
-  const { keys, error } = await sceneOf(arrow([0, 2], [0, -2], 4));
+  const { keys, error } = await sceneOf(arrow([0, 2], [0, -2], 4, m.smooth));
   expect(keys).toHaveLength(2);
   for (const of of keys) {
     expect(of.length).toBeGreaterThan(2);

@@ -3,6 +3,7 @@
 // `sceneOf` gives what the scene of some plays has, and how far its picture is from the plays.
 import * as engineConstants from "aula-engine";
 import {
+  FPS,
   estimateNarration,
   type FrameCommands,
   getSamplerMemoized,
@@ -68,12 +69,13 @@ const timeline = () => [paragraph({}, {}), say`A shape moves.`, show`nothing``50
 
 /** What the engine stores for the plays of `move`, which draw alone on the screen: `kinds` has each kind of segment
  * of the scene one time, and `error` is the largest distance, in pixels, between a point of a frame of the scene and
- * the same point of a recording that stores each step. A shape that code draws again has the kind `KEYS`: `keys` has
+ * the same point of a recording that stores each step. `halfway` is the largest distance, in pixels, between a point
+ * at half a frame and the middle of the same point at the two frames around it. A shape that code draws again has the kind `KEYS`: `keys` has
  * the key shapes of each such segment. */
 export async function sceneOf(
   move: (s: m.Scene) => void,
   host?: Host | null | undefined,
-): Promise<{ kinds: string[]; keys: { at: number; step: boolean }[][]; error: number }> {
+): Promise<{ kinds: string[]; keys: { at: number; step: boolean }[][]; error: number; halfway: number }> {
   const project = await resolvedVideo(
     AulaVideo({
       thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
@@ -99,14 +101,20 @@ export async function sceneOf(
   using stored = module.load(file);
   using recorded = module.load(scene(true));
   let error = 0;
+  let halfway = 0;
+  let last: number[] = [];
   for (let k = 0; k < stored.info.frames; k++) {
     // The next frame writes over the memory of this one, so each list is made before the next frame.
-    const seen = places(stored.frame(k, k));
-    const right = places(recorded.frame(k, k));
+    const seen = places(stored.frame(k / FPS, k / FPS));
+    const right = places(recorded.frame(k / FPS, k / FPS));
     if (seen.length !== right.length) throw new Error(`frame ${String(k)} has other shapes`);
     seen.forEach((v, i) => (error = Math.max(error, Math.abs(v - (right[i] ?? 0)))));
+    const between = k === 0 ? [] : places(stored.frame((k - 0.5) / FPS, (k - 0.5) / FPS));
+    if (between.length === seen.length && between.length === last.length)
+      between.forEach((v, i) => (halfway = Math.max(halfway, Math.abs(v - (seen[i] ?? 0) / 2 - (last[i] ?? 0) / 2))));
+    last = seen;
   }
   const segments = readScene(engine, file).layers.flatMap((l) => l.segments);
   const kinds = Object.entries(KIND).flatMap(([name, kind]) => (segments.some((s) => s.kind === kind) ? [name] : []));
-  return { kinds, keys: segments.flatMap((s) => (s.kind === KIND.KEYS ? [s.keys] : [])), error };
+  return { kinds, keys: segments.flatMap((s) => (s.kind === KIND.KEYS ? [s.keys] : [])), error, halfway };
 }

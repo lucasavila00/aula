@@ -45,11 +45,11 @@ export interface ParagraphStill {
 export const slideChapterKey = (name: string, chapter: number): string => JSON.stringify([name, chapter]);
 
 /** What the slides page shows of a chapter, without its bytes: the key of its scene in the
- * render task, the frame of its card (the title or chapter slide) and its paragraphs. The title card (chapter 0) has
+ * render task, the second of its card (the title or chapter slide) and its paragraphs. The title card (chapter 0) has
  * no paragraph. */
 export interface ChapterSlidesMeta {
   key: string;
-  cardFrame: number;
+  cardSeconds: number;
   paragraphs: readonly ParagraphTimes[];
 }
 

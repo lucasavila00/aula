@@ -196,8 +196,8 @@ A [`VideoTimes`](../../crates/aula-contract/src/lib.rs), serde JSON, has each ch
 | `sound`, `kind: "spoken"` | [What the voice of the browser says](#the-speech-of-the-browser), and where |
 | `scene` | The name and the size of its scene, and of each picture in it |
 | `cues`, `clips`, `captions` | The start and the end of each one, in samples from the start of the video |
-| `cardFrame` | The frame of the scene that the slide of the chapter shows |
-| `paragraphs` | For the article and the slides: the text of each paragraph, its frames in the scene and the text of its picture |
+| `cardSeconds` | The second of the scene that the slide of the chapter shows |
+| `paragraphs` | For the article and the slides: the text of each paragraph, its times in the scene (in seconds) and the text of its picture |
 | `slideTexts` | The scene with the texts of the slides of the chapter |
 
 It also has the language, the notice, the music that the browser plays (`music`: only with the sound `spoken`), the captions of the theme, the outlines of the letters and the Markdown of the article.

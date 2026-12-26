@@ -1,5 +1,5 @@
 // The sampler of the scene of a chapter (crates/aula-scene): it reads the header of the scene and
-// samples frame k, in a small core wasm module (crates/aula-sampler, built to
+// samples the picture at a time in seconds, in a small core wasm module (crates/aula-sampler, built to
 // generated/sampler.wasm by scripts/engine-build.ts). No TypeScript reads the bytes of a scene. The render
 // worker of the web app paints its commands with Canvas 2D; the export draws the same commands
 // with vello_cpu. The same module makes the textures of the pictures (crates/aula-texture), as the
@@ -230,42 +230,37 @@ export class SceneSampler implements Disposable {
     };
   }
 
-  /** The frame of the scene at `seconds` of its chapter (`frame_at` of crates/aula-sampler): the
-   * nearest one, from 0 to the last. The player gives seconds; only the sampler converts them. */
-  frameAt(seconds: number): number {
-    return this.#exports.frame_at(this.#handle, seconds);
-  }
-
-  /** The commands of output frame `k` (60 a second), with the camera at output frame `camera`:
-   * `k` at 1×, `k / speed` in the player at a speed, so the camera keeps its 1× pace. */
-  frame(k: number, camera: number): FrameCommands {
-    return this.#sample(k, camera, false);
+  /** The commands of the picture at exactly `seconds` of the chapter, with the camera at its second
+   * `camera`: `seconds` at 1×, `seconds / speed` in the player at a speed, so the camera keeps its 1×
+   * pace. A time after the end gives the end. */
+  frame(seconds: number, camera: number): FrameCommands {
+    return this.#sample(seconds, camera, false);
   }
 
   /** Like `frame`, without the chrome (the card and the docked heading): the stills of an
    * article are the picture of a paragraph alone, so the web app paints them with
    * this. The player keeps `frame`. The notice of a video with one shows. */
-  frameWithoutChrome(k: number, camera: number): FrameCommands {
-    return this.#sample(k, camera, true);
+  frameWithoutChrome(seconds: number, camera: number): FrameCommands {
+    return this.#sample(seconds, camera, true);
   }
 
   /** A slide: like `frame` (with the chrome when `chrome`) scaled into the
-   * frame's top part, a solid band across its bottom third, and frame `textFrame` of the scene of
-   * the texts `text` in the band — the paragraph text with no shadow in the same frame, at the camera
+   * frame's top part, a solid band across its bottom third, and the scene of
+   * the texts `text` at `textSeconds` in the band — the paragraph text with no shadow in the same frame, at the camera
    * taken farther from rest for the text ([`TEXT_DEPTH`] of the sampler: parallax). The text
    * scene centres its text; the sampler moves it into the band. With `text` null, the frame
    * of this scene alone, unscaled and without a band. */
   slide(
-    k: number,
+    seconds: number,
     camera: number,
     chrome: boolean,
     text: SceneSampler | null | undefined,
-    textFrame: number,
+    textSeconds: number,
   ): FrameCommands {
     const e = this.#exports;
     const f = this.#frame;
     const handle = text == null ? 0xffffffff : text.#handle;
-    f.length = e.slide(this.#handle, handle, textFrame, k, camera, chrome ? 1 : 0);
+    f.length = e.slide(this.#handle, handle, textSeconds, seconds, camera, chrome ? 1 : 0);
     const buffer = e.memory.buffer;
     if (f.words.buffer !== buffer) {
       f.words = new Uint32Array(buffer);
@@ -278,11 +273,13 @@ export class SceneSampler implements Disposable {
     return f;
   }
 
-  /** The commands of output frame `k`, without the chrome when `withoutChrome`. */
-  #sample(k: number, camera: number, withoutChrome: boolean): FrameCommands {
+  /** The commands of the picture at `seconds`, without the chrome when `withoutChrome`. */
+  #sample(seconds: number, camera: number, withoutChrome: boolean): FrameCommands {
     const e = this.#exports;
     const f = this.#frame;
-    f.length = withoutChrome ? e.frame_without_chrome(this.#handle, k, camera) : e.frame(this.#handle, k, camera);
+    f.length = withoutChrome
+      ? e.frame_without_chrome(this.#handle, seconds, camera)
+      : e.frame(this.#handle, seconds, camera);
     const buffer = e.memory.buffer;
     if (f.words.buffer !== buffer) {
       f.words = new Uint32Array(buffer);

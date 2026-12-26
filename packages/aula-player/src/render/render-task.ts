@@ -1,6 +1,6 @@
 // The render task of the paint worker (src/workers/paint-worker.ts): the page runs each message of render/protocol.ts
 // as a `take` call. The worker holds the canvas of the stage. It holds the sampler of each loaded chapter (the core wasm module of crates/aula-sampler,
-// aula-engine) and paints the frame that the page asks for on the canvas, with Canvas
+// aula-engine) and paints the picture at the time that the page asks for on the canvas, with Canvas
 // 2D (paint.ts). The page's thread only asks for the frame to show, so a long frame does not stop
 // the controls or the sound.
 //
@@ -94,13 +94,13 @@ const THUMBNAILS = surfaceOf((made) => Promise.resolve(made.transferToImageBitma
 export const getScenesMemoized = (capabilities: Capabilities<RunStorageCapability>): Map<number, SceneFile> =>
   once(capabilities, "scenes", () => new Map<number, SceneFile>());
 
-/** Paints the still of each frame of `frames` of `scene` (#1265): a PNG blob each, in order. */
+/** Paints the still of `scene` at each time of `times`, in seconds (#1265): a PNG blob each, in order. */
 export async function stills(
   capabilities: Capabilities<AssetsCapability | RunStorageCapability>,
   scene: SceneFile,
-  frames: readonly number[],
+  times: readonly number[],
 ): Promise<Blob[]> {
-  return paintStills(await getSamplerMemoized(capabilities), scene, frames, STILL_SIZE, STILLS);
+  return paintStills(await getSamplerMemoized(capabilities), scene, times, STILL_SIZE, STILLS);
 }
 
 /** Paints the thumbnail scene `scene` (ADR 16): the bitmap of its one frame, at `size`. */
@@ -122,14 +122,14 @@ function renderWorker(capabilities: Capabilities<AssetsCapability | ClockCapabil
   let canvas: OffscreenCanvas | null | undefined = null;
   let context: OffscreenCanvasRenderingContext2D | null | undefined = null;
   /** What shows now (a chapter, its second and the second of its camera), and what was painted last
-   * (so a frame is not painted two times). A frame is painted again when its camera frame changes. */
+   * (so a picture is not painted two times). */
   let wanted: { index: number | null | undefined; seconds: number; camera: number } = {
     index: null,
     seconds: 0,
     camera: 0,
   };
   let painted:
-    | { index: number | null | undefined; frame: number; camera: number; chapter: Loaded | null | undefined }
+    | { index: number | null | undefined; seconds: number; camera: number; chapter: Loaded | null | undefined }
     | null
     | undefined = null;
   /** The caption that the page asks for, the picture of it (the sampler's commands) and the key of
@@ -171,11 +171,9 @@ function renderWorker(capabilities: Capabilities<AssetsCapability | ClockCapabil
   function draw(tools: Tools<Path2D, Image>): void {
     if (!context || !canvas) return;
     const chapter = wanted.index == null ? null : chapters.get(wanted.index);
-    // The sampler finds the frames of the seconds (`frame_at` of crates/aula-sampler).
-    const frame = chapter ? chapter.sampler.frameAt(wanted.seconds) : 0;
-    const camera = chapter ? chapter.sampler.frameAt(wanted.camera) : 0;
-    if (painted && painted.chapter === chapter && painted.frame === frame && painted.camera === camera) return;
-    painted = { index: wanted.index, frame, camera, chapter };
+    const { seconds, camera } = wanted;
+    if (painted && painted.chapter === chapter && painted.seconds === seconds && painted.camera === camera) return;
+    painted = { index: wanted.index, seconds, camera, chapter };
     if (!chapter) {
       context.setTransform(1, 0, 0, 1, 0, 0);
       context.clearRect(0, 0, canvas.width, canvas.height);
@@ -183,7 +181,7 @@ function renderWorker(capabilities: Capabilities<AssetsCapability | ClockCapabil
     }
     const start = capabilities.clock.now();
     const fit: Fit = fitOf(chapter.info.width, chapter.info.height, canvas.width, canvas.height);
-    paint(context, chapter.sampler.frame(frame, camera), chapter, fit, tools);
+    paint(context, chapter.sampler.frame(seconds, camera), chapter, fit, tools);
     clearBars(context, fit);
     // The caption after the frame, as the export draws it.
     if (over != null && over.index === chapter.index) {
@@ -344,8 +342,8 @@ function renderWorker(capabilities: Capabilities<AssetsCapability | ClockCapabil
         drop(message.index);
         break;
       case "show":
-        // The page asks for one frame at a time, the last that it wants (client.ts): when the worker
-        // is late, the frames between are skipped, and the picture follows the audio clock.
+        // The page asks for one picture at a time (client.ts): when the worker needs more than one refresh of the
+        // screen, the page asks less often, and the picture follows the audio clock.
         wanted = { index: message.index, seconds: message.seconds, camera: message.camera };
         draw(tools);
         return null;
@@ -387,7 +385,7 @@ function renderWorker(capabilities: Capabilities<AssetsCapability | ClockCapabil
   // The chapter bytes never cross the page's thread (#1324): the videos (src/saved/host.ts), in
   // this worker too, give each chapter's scene and the scene of its texts (`slideChapter`) before they
   // tell the page that the chapter is ready. This worker keeps the bytes by their key, and one sampler at
-  // a time. The page sends only small messages that name a chapter (`show` with its key and frame). A
+  // a time. The page sends only small messages that name a chapter (`show` with its key and time). A
   // `show` that arrives before any canvas
   // paints nothing (`loadSlidePicture`, #1386).
 
@@ -395,10 +393,7 @@ function renderWorker(capabilities: Capabilities<AssetsCapability | ClockCapabil
   let slideCanvas: OffscreenCanvas | null | undefined = null;
   let slideContext: OffscreenCanvasRenderingContext2D | null | undefined = null;
   /** The picture scene loaded on the slide canvas, with its textures made. */
-  let slidePicture:
-    | (PaintedScene<Path2D, Image> & { key: string; sampler: SceneSampler; last: number })
-    | null
-    | undefined = null;
+  let slidePicture: (PaintedScene<Path2D, Image> & { key: string; sampler: SceneSampler }) | null | undefined = null;
   /** The scene of the texts of a chapter, by the key of the chapter. */
   let slideText: { key: string; sampler: SceneSampler } | null | undefined = null;
   /** The last slide shown: its paint again on a resize. */
@@ -453,7 +448,6 @@ function renderWorker(capabilities: Capabilities<AssetsCapability | ClockCapabil
       paths: new Map(),
       textures,
       sampler: loaded,
-      last: Math.max(info.frames - 1, 0),
     };
     stack.move();
   }
@@ -461,16 +455,15 @@ function renderWorker(capabilities: Capabilities<AssetsCapability | ClockCapabil
   /** Paints the wanted slide frame on the slide canvas. */
   function paintSlide(message: Extract<ToSlide, { kind: "show" }>, module: SamplerModule): void {
     if (!slidePicture || !slideCanvas || !slideContext) return;
-    const frame = Math.min(Math.max(Math.round(message.frame), 0), slidePicture.last);
     const fit = fitOf(slidePicture.info.width, slidePicture.info.height, slideCanvas.width, slideCanvas.height);
     paint(
       slideContext,
       slidePicture.sampler.slide(
-        frame,
+        message.seconds,
         message.camera,
         message.chrome,
-        message.textFrame == null ? null : slideText?.sampler,
-        message.textFrame ?? 0,
+        message.textSeconds == null ? null : slideText?.sampler,
+        message.textSeconds ?? 0,
       ),
       slidePicture,
       fit,
@@ -480,7 +473,7 @@ function renderWorker(capabilities: Capabilities<AssetsCapability | ClockCapabil
   }
 
   /** Takes one slide message: gives the canvas, sizes it, or paints one slide frame. */
-  async function takeSlide(message: ToSlide): Promise<{ frame: number }> {
+  async function takeSlide(message: ToSlide): Promise<void> {
     const module = await getSamplerMemoized(capabilities);
     switch (message.kind) {
       case "canvas":
@@ -488,30 +481,30 @@ function renderWorker(capabilities: Capabilities<AssetsCapability | ClockCapabil
         slideCanvas.width = message.width;
         slideCanvas.height = message.height;
         slideContext = slideCanvas.getContext("2d");
-        return { frame: -1 };
+        return;
       case "size":
         if (slideCanvas && (slideCanvas.width !== message.width || slideCanvas.height !== message.height)) {
           slideCanvas.width = message.width;
           slideCanvas.height = message.height;
           if (slideShown && slidePicture) paintSlide(slideShown, module);
         }
-        return { frame: slideShown?.frame ?? -1 };
+        return;
       case "show": {
         if (slidePicture?.key !== message.key) {
           const chapter = slideChapters.get(message.key) ?? fault("the slides have no such chapter", "report it");
           await loadSlidePicture(module, message.key, chapter.scene);
         }
-        if (message.textFrame != null && slideText?.key !== message.key) {
+        if (message.textSeconds != null && slideText?.key !== message.key) {
           slideText?.sampler.release();
           const texts = slideChapters.get(message.key)?.texts ?? fault("the slides have no texts", "report it");
           slideText = { key: message.key, sampler: module.load(texts) };
         }
         slideShown = message;
         paintSlide(message, module);
-        return { frame: message.frame };
+        return;
       }
       default:
-        return message satisfies never;
+        message satisfies never;
     }
   }
 
@@ -550,6 +543,6 @@ export function slideChapter(
 export function slide(
   capabilities: Capabilities<AssetsCapability | ClockCapability | RunStorageCapability>,
   message: ToSlide,
-): Promise<{ frame: number }> {
+): Promise<void> {
   return getRenderWorkerMemoized(capabilities).slide(message);
 }

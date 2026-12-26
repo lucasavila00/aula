@@ -1,4 +1,4 @@
-//! The sampler: frame `k` of a scene as a flat command buffer. The web app (Canvas 2D, in a render
+//! The sampler: the picture of a scene at a time in seconds, as a flat command buffer. The web app (Canvas 2D, in a render
 //! worker) and the export (vello_cpu) run this same code, so they show the same scene at the same
 //! time.
 //!
@@ -22,8 +22,9 @@
 //! `x' = a x + c y + e`, `y' = b x + d y + f`. A picture is drawn from (0, 0) to its size in
 //! pixels.
 //!
-//! For each layer that shows at frame `k` (from the index of its block of frames), the sampler
-//! finds the segment at the time `k` (a binary search), and computes it ([`crate::scene::Kind`]):
+//! The time is exact: there is no nearest frame. A layer shows when `start <= time < stop`. For each
+//! layer that shows (from the index of its block of frames), the sampler
+//! finds the segment at that time (a binary search), and computes it ([`crate::scene::Kind`]):
 //! the progress `u` of a segment of an animation comes from its clock, and each clock is
 //! computed one time for each frame.
 //!
@@ -47,6 +48,8 @@ use aula_mobject::declare::{Window, pixel};
 use aula_mobject::geometry::{Affine, IDENTITY, apply, compose};
 use aula_mobject::path::{part_piece, part_range, point_at_share};
 use aula_mobject::rate::{Named, table_at};
+use aula_stage::chapter::FPS;
+use aula_stage::clock::Clock;
 
 use crate::binary::{
     CHROME, LOOP, LayerRef, NO_LOOP, NOTICE, PICTURE, SceneView, SegmentRef, TIME, kind, window,
@@ -310,26 +313,27 @@ impl Sampler {
         SceneView::new(&self.bytes).expect("checked in `new`")
     }
 
-    /// The commands of output frame `k` (at 60 frames a second), with the camera at output frame
-    /// `camera` (issue #1247). The export and the player at 1× give `k`; the player at speed `s`
-    /// gives `k / s`, so the camera moves at its 1× pace in real time.
-    pub fn frame(&mut self, k: u32, camera: f64) -> Frame<'_> {
-        self.sample(k, camera, true)
+    /// The commands of the picture at `seconds`, with the camera at its second `camera` (issue
+    /// #1247). The export and the player at 1× give `seconds`; the player at speed `s`
+    /// gives `seconds / s`, so the camera moves at its 1× pace in real time. A time before the scene
+    /// is its start, and a time after it is its end.
+    pub fn frame(&mut self, seconds: f64, camera: f64) -> Frame<'_> {
+        self.sample(seconds, camera, true)
     }
 
     /// Like [`Sampler::frame`], without the chrome: the card and the docked heading do not show.
     /// The stills of an article (#1284) are the picture of a paragraph alone, so the web app
     /// paints them with this; the player and the export keep `frame`. The notice of a video
     /// with one shows (#1344): it is chrome, and a notice layer besides.
-    pub fn frame_without_chrome(&mut self, k: u32, camera: f64) -> Frame<'_> {
-        self.sample(k, camera, false)
+    pub fn frame_without_chrome(&mut self, seconds: f64, camera: f64) -> Frame<'_> {
+        self.sample(seconds, camera, false)
     }
 
-    /// An owned copy of frame `k` of a text scene, with the words of its scene: the frame a
+    /// An owned copy of the frame at `seconds` of a text scene, with the words of its scene: the frame a
     /// slide paints over its picture ([`Sampler::frame_with_text`]). The camera is the
     /// identity (the picture's sampler gives the camera, at a depth).
-    pub fn owned_text_frame(&mut self, k: u32) -> OwnedFrame {
-        let frame = self.sample(k, 0.0, true);
+    pub fn owned_text_frame(&mut self, seconds: f64) -> OwnedFrame {
+        let frame = self.sample(seconds, 0.0, true);
         let (commands, geometry) = (frame.commands.to_vec(), frame.geometry.to_vec());
         let scene = SceneView::new(&self.bytes).expect("checked in `new`");
         let words = (0..scene.words() as u32).map(|i| scene.word(i)).collect();
@@ -337,7 +341,7 @@ impl Sampler {
         OwnedFrame { commands, geometry, words, outlines }
     }
 
-    /// The commands of output frame `k` of this scene, split in two for a paragraph slide
+    /// The commands of the picture at `seconds` of this scene, split in two for a paragraph slide
     /// (#1311): this frame's picture scaled to fit the top part of the frame, a solid band
     /// (the frame's background colour) across the bottom part, and the frame `text` of a text
     /// scene in the band, with no shadow. The text scene puts its text centred in its frame,
@@ -350,16 +354,19 @@ impl Sampler {
     /// `text` gives this frame alone, unscaled and without a band.
     pub fn frame_with_text(
         &mut self,
-        k: u32,
+        seconds: f64,
         camera: f64,
         chrome: bool,
         text: &OwnedFrame,
     ) -> Frame<'_> {
         let (cam, size) = {
             let scene = SceneView::new(&self.bytes).expect("checked in `new`");
-            (camera_at(&scene, camera), (f64::from(scene.width()), f64::from(scene.height())))
+            (
+                camera_at(&scene, moment(&scene, camera)),
+                (f64::from(scene.width()), f64::from(scene.height())),
+            )
         };
-        self.sample(k, camera, chrome);
+        self.sample(seconds, camera, chrome);
         if !(text.commands.len() <= 4 || text.words.is_empty()) {
             let (w, h) = size;
             self.fit_picture_to_top(w, h);
@@ -432,10 +439,10 @@ impl Sampler {
         copy_frame(text, m, &mut self.commands, &mut self.geometry);
     }
 
-    /// The commands of output frame `k`, with the chrome when `chrome`.
-    fn sample(&mut self, k: u32, camera: f64, chrome: bool) -> Frame<'_> {
+    /// The commands of the picture at `seconds`, with the chrome when `chrome`.
+    fn sample(&mut self, seconds: f64, camera: f64, chrome: bool) -> Frame<'_> {
         let scene = SceneView::new(&self.bytes).expect("checked in `new`");
-        let t = f64::from(k);
+        let t = moment(&scene, seconds);
         self.stamp = self.stamp.wrapping_add(1);
         if self.stamp == 0 {
             self.clocks.fill((0, 0.0));
@@ -452,17 +459,17 @@ impl Sampler {
         out.geometry.clear();
         out.commands.push(op::CLEAR);
         out.commands.extend(scene.background().map(f32::to_bits));
-        let camera = camera_at(&scene, camera);
-        // A layer is in one node of the path of the block of `k`: the lists of the nodes have no
+        let camera = camera_at(&scene, moment(&scene, camera));
+        // A layer is in one node of the path of the block of `t`: the lists of the nodes have no
         // layer in common, and together they are in the drawing order once sorted.
         self.layers.clear();
-        for range in scene.nodes(k) {
+        for range in scene.nodes(t as u32) {
             self.layers.extend(range.map(|i| scene.indexed(i) as u32));
         }
         self.layers.sort_unstable();
         for &id in &self.layers {
             let layer = scene.layer(id as usize);
-            if k < layer.start || k >= layer.stop {
+            if t < f64::from(layer.start) || t >= f64::from(layer.stop) {
                 continue;
             }
             if !chrome && layer.flags & CHROME != 0 && layer.flags & NOTICE == 0 {
@@ -485,6 +492,12 @@ impl Sampler {
     pub fn last(&self) -> Frame<'_> {
         Frame { commands: &self.commands, geometry: &self.geometry }
     }
+}
+
+/// The time `seconds` in the frames of the scene, not rounded: from its start to just before its end.
+fn moment(scene: &SceneView, seconds: f64) -> f64 {
+    let end = f64::from(scene.frames().max(1)).next_down();
+    Clock { rate: FPS, fps: FPS }.moment(seconds).clamp(0.0, end)
 }
 
 /// The buffers that one frame writes, and its clocks.
@@ -682,7 +695,8 @@ fn picture(scene: &SceneView, layer: &LayerRef, t: f64, view: Affine, out: &mut 
 /// transforms of its [`op::PICTURE`] commands, over every frame, with the camera. So picture `i`
 /// is never shown larger than `width × reach[i][0]` by `height × reach[i][1]` pixels of the
 /// frame. A picture that never shows has `[0, 0]`. It reads the picture layers only, at each
-/// whole frame, as [`Sampler::frame`] does.
+/// 1/60 second. Between two of these moments a picture can be larger by a part of one step: a texture
+/// needs no more.
 pub fn picture_reach(scene: &SceneView) -> Vec<[f64; 2]> {
     let mut reach = vec![[0.0f64; 2]; scene.pictures()];
     let mut clocks = vec![(0, 0.0); scene.clocks()];
@@ -1117,6 +1131,11 @@ mod tests {
         color: [f32; 4],
     }
 
+    /// The time of frame `k`, in seconds.
+    fn at(k: impl Into<f64>) -> f64 {
+        k.into() / FPS
+    }
+
     fn f(w: u32) -> f32 {
         f32::from_bits(w)
     }
@@ -1211,7 +1230,7 @@ mod tests {
         r.frame(std::slice::from_ref(&rect));
         let mut s = sampler(&r);
         assert_eq!(s.scene().frames(), 4);
-        let at = |s: &mut Sampler, k| fills(s.frame(k, f64::from(k)));
+        let at = |s: &mut Sampler, k| fills(s.frame(at(k), at(k)));
         let (first, last) = (at(&mut s, 0), at(&mut s, 3));
         assert_eq!(first.len(), 1);
         assert_eq!(first[0].color, [1.0, 0.0, 0.0, 1.0]);
@@ -1237,7 +1256,7 @@ mod tests {
         r.frame(stage.mobjects());
         r.frame(stage.mobjects());
         let mut s = sampler(&r);
-        let top = |s: &mut Sampler, k| fills(s.frame(k, f64::from(k))).last().unwrap().color;
+        let top = |s: &mut Sampler, k| fills(s.frame(at(k), at(k))).last().unwrap().color;
         assert_eq!(top(&mut s, 1), [0.0, 0.0, 1.0, 1.0], "blue is on top before");
         assert_eq!(top(&mut s, 2), [1.0, 0.0, 0.0, 1.0], "red is on top after");
     }
@@ -1261,7 +1280,7 @@ mod tests {
         anim.0.finish(&mut stage);
         r.frame(stage.mobjects());
         let mut s = sampler(&r);
-        let ids: Vec<u32> = (0..10).map(|k| fills(s.frame(k, f64::from(k)))[0].path[0]).collect();
+        let ids: Vec<u32> = (0..10).map(|k| fills(s.frame(at(k), at(k)))[0].path[0]).collect();
         // The first and the last look are keys of the scene; the morph changes the path.
         assert_ne!(ids[0], 0);
         assert_ne!(ids[0], ids[9]);
@@ -1280,10 +1299,10 @@ mod tests {
             sink.frame(&[bar.clone(), box_.clone()], Some(f64::from(at)));
         }
         let mut s = sampler(&recording.borrow());
-        let whole = fills(s.frame(5, 5.0));
+        let whole = fills(s.frame(at(5), at(5)));
         assert_eq!(whole.len(), 2, "the chrome and the content");
         assert!(whole.iter().any(|c| c.color == [1.0, 1.0, 1.0, 1.0]), "the chrome shows");
-        let still = fills(s.frame_without_chrome(5, 5.0));
+        let still = fills(s.frame_without_chrome(at(5), at(5)));
         assert_eq!(still.len(), 1, "only the content");
         assert_eq!(still[0].color, [1.0, 0.0, 0.0, 1.0]);
     }
@@ -1304,9 +1323,9 @@ mod tests {
             sink.frame(&[bar.clone(), strip.clone(), box_.clone()], Some(f64::from(at)));
         }
         let mut s = sampler(&recording.borrow());
-        let whole = fills(s.frame(5, 5.0));
+        let whole = fills(s.frame(at(5), at(5)));
         assert_eq!(whole.len(), 3, "the chrome, the notice and the content");
-        let still = fills(s.frame_without_chrome(5, 5.0));
+        let still = fills(s.frame_without_chrome(at(5), at(5)));
         assert_eq!(still.len(), 2, "the notice and the content, without the chrome");
         assert!(still.iter().any(|c| c.color == [0.0, 0.0, 1.0, 1.0]), "the notice shows");
         assert!(!still.iter().any(|c| c.color == [1.0, 1.0, 1.0, 1.0]), "the chrome does not");
@@ -1315,8 +1334,8 @@ mod tests {
         let green = rectangle(1.0, 1.0).set_fill(Color::hex("#00FF00"), 1.0);
         text_recording.frame(std::slice::from_ref(&green));
         let mut text = sampler(&text_recording);
-        let owned = text.owned_text_frame(0);
-        let slide = fills(s.frame_with_text(5, 5.0, false, &owned));
+        let owned = text.owned_text_frame(0.0);
+        let slide = fills(s.frame_with_text(at(5), at(5), false, &owned));
         assert!(slide.iter().any(|c| c.color == [0.0, 0.0, 1.0, 1.0]), "the notice in the slide");
         assert!(!slide.iter().any(|c| c.color == [1.0, 1.0, 1.0, 1.0]), "no chrome in the slide");
     }
@@ -1343,8 +1362,8 @@ mod tests {
         let green = rectangle(1.0, 1.0).set_fill(Color::hex("#00FF00"), 1.0);
         text_recording.frame(std::slice::from_ref(&green));
         let mut text = sampler(&text_recording);
-        let owned = text.owned_text_frame(0);
-        let frame = s.frame_with_text(75, 75.0, false, &owned);
+        let owned = text.owned_text_frame(0.0);
+        let frame = s.frame_with_text(at(75), at(75), false, &owned);
         let drawn = commands(frame);
         assert_eq!(
             drawn.len(),
@@ -1391,11 +1410,11 @@ mod tests {
         let green = rectangle(1.0, 1.0).set_fill(Color::hex("#00FF00"), 1.0);
         text_recording.frame(std::slice::from_ref(&green));
         let mut text = sampler(&text_recording);
-        let owned = text.owned_text_frame(0);
+        let owned = text.owned_text_frame(0.0);
         // The centre (the transform of the shape's own origin) and the scale of the picture
         // fill and of the text fill at rest (frame 30) and moved (frame 75).
         let at = |s: &mut Sampler, k: u32| {
-            let drawn = commands(s.frame_with_text(k, f64::from(k), false, &owned));
+            let drawn = commands(s.frame_with_text(at(k), at(k), false, &owned));
             let centre = |c: &Command| [f64::from(c.transform[4]), f64::from(c.transform[5])];
             (
                 centre(&drawn[0]),
@@ -1452,9 +1471,9 @@ mod tests {
         let green = rectangle(10.8, 2.2).set_fill(Color::hex("#00FF00"), 1.0);
         text_recording.frame(std::slice::from_ref(&green));
         let mut text = sampler(&text_recording);
-        let owned = text.owned_text_frame(0);
+        let owned = text.owned_text_frame(0.0);
         let h = f64::from(s.scene().height());
-        let frame = s.frame_with_text(75, 75.0, false, &owned);
+        let frame = s.frame_with_text(at(75), at(75), false, &owned);
         let drawn = commands(frame);
         let green = drawn.iter().find(|c| c.color == [0.0, 1.0, 0.0, 1.0]).expect("the text");
         let top = h * (1.0 - SLIDE_BAND_SHARE);
@@ -1483,13 +1502,13 @@ mod tests {
         let mut s = sampler(&recording);
         let (w, h) = (f64::from(s.scene().width()), f64::from(s.scene().height()));
         let top = h * (1.0 - SLIDE_BAND_SHARE);
-        let plain = commands(s.frame_without_chrome(0, 0.0));
+        let plain = commands(s.frame_without_chrome(at(0), at(0)));
         let mut text_recording = Recording::default();
         let green = rectangle(1.0, 1.0).set_fill(Color::hex("#00FF00"), 1.0);
         text_recording.frame(std::slice::from_ref(&green));
         let mut text = sampler(&text_recording);
-        let owned = text.owned_text_frame(0);
-        let frame = s.frame_with_text(0, 0.0, false, &owned);
+        let owned = text.owned_text_frame(0.0);
+        let frame = s.frame_with_text(at(0), at(0), false, &owned);
         let drawn = commands(frame);
         assert_eq!(drawn.len(), 5, "{drawn:?}");
         // The picture: its transform is the plain frame's transform under the fit into the
@@ -1552,15 +1571,17 @@ mod tests {
         ]);
         let mut s = sampler(&recording.borrow());
         for n in [10u32, 25, 40, 55] {
-            let at_1x = fills(s.frame(n, f64::from(n)));
-            let at_2x = fills(s.frame(2 * n, f64::from(n)));
+            let at_1x = fills(s.frame(at(n), at(n)));
+            let at_2x = fills(s.frame(at(2 * n), at(n)));
             assert_eq!(at_2x, at_1x, "{n}");
-            assert_ne!(fills(s.frame(2 * n, f64::from(2 * n))), at_1x, "{n}");
+            assert_ne!(fills(s.frame(at(2 * n), at(2 * n))), at_1x, "{n}");
         }
         // A camera between two frames (speed 1.5) is on the curve between them.
-        let between = fills(s.frame(30, 20.0 + 1.0 / 3.0))[0].transform[0];
-        let (a, b) =
-            (fills(s.frame(20, 20.0))[0].transform[0], fills(s.frame(21, 21.0))[0].transform[0]);
+        let between = fills(s.frame(at(30), (20.0 + 1.0 / 3.0) / FPS))[0].transform[0];
+        let (a, b) = (
+            fills(s.frame(at(20), at(20)))[0].transform[0],
+            fills(s.frame(at(21), at(21)))[0].transform[0],
+        );
         assert!(a < between && between < b);
     }
 
@@ -1629,7 +1650,7 @@ mod tests {
             let scene = s.scene();
             (0..scene.words() as u32).map(|i| scene.word(i)).collect()
         };
-        let frame = s.frame(k, f64::from(k));
+        let frame = s.frame(at(k), at(k));
         let (c, geometry) = (frame.commands, frame.geometry);
         let mut out = vec![];
         let mut i = 4;
@@ -2219,7 +2240,7 @@ mod tests {
         let mut s = Sampler::new(scene.to_bytes()).unwrap();
         let frames = s.scene().frames();
         let names = |s: &mut Sampler, k: u32| -> Vec<u32> {
-            fills(s.frame(k, f64::from(k)))
+            fills(s.frame(at(k), at(k)))
                 .iter()
                 .map(|c| (c.color[0] * layers as f32).round() as u32)
                 .collect()

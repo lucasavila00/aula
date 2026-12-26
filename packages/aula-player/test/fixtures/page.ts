@@ -140,14 +140,14 @@ export function pageShell(
         const paragraphs = loaded[name]?.paragraphs[chapter] ?? [];
         return {
           key,
-          cardFrame: 0,
+          cardSeconds: 0,
           paragraphs: paragraphs.map((text, p) =>
             paragraphTimes({
               text,
-              still: p,
-              window: [p, p + 1],
+              stillSeconds: p,
+              windowSeconds: [p, p + 1],
               alt: `notes of ${String(chapter)}.${String(p)}`,
-              textFrame: 6 * p,
+              textSeconds: 0.1 * p,
             }),
           ),
         };
@@ -156,7 +156,7 @@ export function pageShell(
     render: {
       slide: (message) => {
         if (message.kind === "show") slid.shown.push(message);
-        return Promise.resolve({ frame: message.kind === "show" ? message.frame : -1 });
+        return Promise.resolve();
       },
     },
     // A fake frame clock: each animation frame is one second after the one before, so a move
