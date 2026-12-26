@@ -40,7 +40,8 @@ impl Going {
         going.then(work)
     }
 
-    fn end(&self) {
+    /// The run ends: `hold` does nothing from now on.
+    pub fn end(&self) {
         *self.0.lock().unwrap_or_else(PoisonError::into_inner) = false;
     }
 }

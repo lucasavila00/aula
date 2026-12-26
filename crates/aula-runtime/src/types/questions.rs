@@ -124,7 +124,8 @@ pub fn start(scope: Scope<'_, '_, '_>, args: Args<'_>, mut given: Return<'_>) {
     let started = if state.types.is_some() {
         Err("a run checks its types one time".to_owned().into())
     } else {
-        started(state, input)
+        let code = scope.thread_safe_handle();
+        started(State::of(scope), input, code)
     };
     if let Some(types) = settled(scope, started) {
         State::of(scope).types = Some(types);
@@ -139,7 +140,11 @@ pub fn use_videos(scope: Scope<'_, '_, '_>, args: Args<'_>, _: Return<'_>) {
     }
 }
 
-fn started(state: &State, input: TypesInput) -> Result<Questions, Failure> {
+fn started(
+    state: &State,
+    input: TypesInput,
+    code: v8::IsolateHandle,
+) -> Result<Questions, Failure> {
     let tsc = state.host.tsc().map_err(|error| Failure::of_file(&error, "start tsc"))?;
     let kept = Arc::clone(&state.kept);
     let entry = input.entry.clone();
@@ -149,7 +154,7 @@ fn started(state: &State, input: TypesInput) -> Result<Questions, Failure> {
     let (tsc, address, own) = (check.tsc(), state.address, state.own.clone());
     let (asks, asked) = channel();
     let of_check = Arc::clone(&kept);
-    let work = move || answers(check, &asked, address, &own, &of_check.open);
+    let work = move || answers(check, &asked, &(address, code), &own, &of_check.open);
     thread::Builder::new().spawn(work).map_err(|error| Failure::from(error.to_string()))?;
     Ok(Questions {
         kept,
@@ -166,7 +171,13 @@ fn started(state: &State, input: TypesInput) -> Result<Questions, Failure> {
 
 /// Answers each question of `asked`, until the run at `address` ends. A `tsc` that failed is not in `open` when the run gets
 /// the error.
-fn answers(mut check: Check, asked: &Receiver<Question>, address: usize, own: &Own, open: &Open) {
+fn answers(
+    mut check: Check,
+    asked: &Receiver<Question>,
+    (address, code): &(usize, v8::IsolateHandle),
+    own: &Own,
+    open: &Open,
+) {
     let tsc = check.tsc();
     let opened = caught(|| check.base().map(drop));
     while let Ok(question) = asked.recv() {
@@ -182,8 +193,9 @@ fn answers(mut check: Check, asked: &Receiver<Question>, address: usize, own: &O
         let ends = wrong.is_some();
         own.types.answer(wrong);
         if ends {
-            // The run can wait for work that takes long.
-            platform::post_call(address, |_| {});
+            // The code of the run is busy, or it waits for other work.
+            code.terminate_execution();
+            platform::post_call(*address, |_| {});
         }
         if failed {
             return;

@@ -24,6 +24,7 @@ use crate::kept::Kept;
 use crate::limits::Own;
 use crate::load::Loader;
 use crate::modules::Modules;
+use crate::outside::Going;
 use crate::run::{Again, Printed, Start, State, call, ended, in_isolate, string, text_of};
 use crate::web::throw_type;
 use crate::{
@@ -61,11 +62,13 @@ struct Source {
     own: Own,
     kept: Arc<Kept>,
     free: FreeMemory,
+    going: Going,
     /// The number of isolates that the run has now.
     count: Mutex<usize>,
 }
 
-/// The other isolates of a run. The drop ends their code, and waits for their threads.
+/// The other isolates of a run. The drop ends their code, and waits for their threads. It does not wait when the run has a
+/// type error: an isolate that starts ends only after its start, and the person waits for the error.
 pub struct Isolates {
     source: Arc<Source>,
     threads: Threads<Task>,
@@ -96,6 +99,7 @@ impl Isolates {
                 own: own.of_others(),
                 kept: Arc::clone(&program.kept),
                 free: host.free_memory(),
+                going: Going::default(),
                 count: Mutex::default(),
             }),
             starts: Vec::new(),
@@ -113,7 +117,12 @@ impl Drop for Isolates {
     fn drop(&mut self) {
         self.source.own.stop.store(true, Ordering::Relaxed);
         self.source.kept.steps.wake();
-        self.threads.end();
+        self.source.going.end();
+        if self.source.own.types.wrong() {
+            self.threads.leave();
+        } else {
+            self.threads.end();
+        }
     }
 }
 
@@ -183,6 +192,12 @@ impl Source {
         self.kept.steps.enter(self.own.run, || self.own.ended())
     }
 
+    /// Calls `work` on the thread of the run at `run`. After the end of the run, it does nothing: another isolate can have
+    /// the address then.
+    fn call(&self, run: usize, work: impl FnOnce(&mut v8::PinScope<'_, '_>) + Send + 'static) {
+        self.going.hold(|| platform::post_call(run, work));
+    }
+
     fn count(&self) -> MutexGuard<'_, usize> {
         self.count.lock().unwrap_or_else(PoisonError::into_inner)
     }
@@ -229,13 +244,13 @@ fn work(run: usize, source: &Source, waiting: &Waiting<Task>) {
         // After the wait for the place: other runs can have the memory now.
         if !source.one_more() {
             let (id, task) = task;
-            return platform::post_call(run, move |scope| again(scope, id, task));
+            return source.call(run, move |scope| again(scope, id, task));
         }
         // The task that has no answer yet.
         let open = Cell::new(Some(task.0));
         let answer = |result: Result<Answer, Failure>| {
             if let Some(id) = open.take() {
-                platform::post_call(run, move |scope| finish(scope, id, result));
+                source.call(run, move |scope| finish(scope, id, result));
             }
         };
         let serve = || serve(source, waiting, place, task, &open, &answer);
