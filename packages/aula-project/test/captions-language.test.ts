@@ -19,7 +19,7 @@ import {
 } from "aula-engine";
 import { expect, test } from "vitest";
 
-import type { FsCapability } from "aula-voice/program";
+import type { FsCapability } from "../src/fs.ts";
 import { loadFixture } from "./bundled-repository.ts";
 import { renderChapter, videoRun } from "@beff/aula";
 import { texts } from "aula-video";
@@ -52,7 +52,7 @@ async function chapterLines(folder: string): Promise<string[][]> {
   const narrated = await narrateScript(
     capabilities,
     (sentence) => Promise.resolve(speak(sentence)),
-    await narrationScript(project.language, videoText(project, texts(project, host), host)),
+    narrationScript(project.language, videoText(project, texts(project, host), host)),
     () => undefined,
   );
   const drawn = narrated.map(({ narration }, index) => {

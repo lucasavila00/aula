@@ -32,7 +32,7 @@ import {
   type TexCapability,
 } from "@beff/aula";
 
-import type { FsCapability } from "aula-voice/program";
+import type { FsCapability } from "aula-project/program";
 
 import { loadFixture } from "../../aula-project/test/bundled-repository.ts";
 import { lazy, resolvedVideo } from "@beff/aula/test";

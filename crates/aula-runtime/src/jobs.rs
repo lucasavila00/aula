@@ -26,6 +26,9 @@ const JOB_MEMORY: u64 = 256 << 20;
 /// The memory that stays free for the other programs, in bytes.
 pub const RESERVE: u64 = 1 << 30;
 
+/// A promise that is not settled.
+pub type Promise = v8::Global<v8::PromiseResolver>;
+
 /// The value of the promise of a job.
 #[derive(Debug)]
 pub enum Done {
@@ -37,7 +40,7 @@ pub enum Done {
     Json(String),
     /// The `Right` with the speech of a sentence: its `samples` are a `Float32Array`.
     Speech(SentenceSpeech),
-    /// Nothing yet: another piece of the same work gives the value (`start_all`).
+    /// Nothing yet: another piece of the same work gives the value (`split`).
     Part,
 }
 
@@ -55,7 +58,7 @@ pub struct Threads<W> {
     /// The memory that one thread can use, in bytes.
     memory: u64,
     /// The promise of each piece that has no result yet, by its id.
-    promises: HashMap<u32, v8::Global<v8::PromiseResolver>>,
+    promises: HashMap<u32, Promise>,
     last: u32,
     /// `None` after `end`.
     queue: Option<Sender<(u32, W)>>,
@@ -84,7 +87,7 @@ impl<W> Threads<W> {
     }
 
     /// Gives `work` to the threads: `promise` gets its result.
-    pub fn add(&mut self, promise: v8::Global<v8::PromiseResolver>, work: W) {
+    pub fn add(&mut self, promise: Promise, work: W) {
         self.last += 1;
         self.promises.insert(self.last, promise);
         if let Some(queue) = &self.queue {
@@ -101,7 +104,7 @@ impl<W> Threads<W> {
     }
 
     /// The promise of the piece `id`, which ended.
-    pub fn take(&mut self, id: u32) -> Option<v8::Global<v8::PromiseResolver>> {
+    pub fn take(&mut self, id: u32) -> Option<Promise> {
         self.promises.remove(&id)
     }
 
@@ -129,7 +132,8 @@ impl<W> Threads<W> {
     }
 }
 
-type Work = Box<dyn FnOnce(&Stop) -> Result<Done, Failure> + Send>;
+/// A job.
+pub type Work = Box<dyn FnOnce(&Stop) -> Result<Done, Failure> + Send>;
 
 /// The jobs of one isolate. The drop stops them and their processes, and waits for their threads.
 pub struct Jobs {
@@ -199,19 +203,19 @@ pub fn start(
     given: v8::ReturnValue<'_>,
     job: impl FnOnce(&Stop) -> Result<Done, Failure> + Send + 'static,
 ) {
-    begin(scope, given, vec![Box::new(job)]);
+    if let Some(promise) = promise(scope, given) {
+        begin(scope, promise, vec![Box::new(job)]);
+    }
 }
 
-/// Starts each of `pieces` as a job of its own, and gives one promise to `given`: that of `join` with what the pieces gave,
-/// in their order. The last piece that ends does `join`. A piece that panics rejects the promise.
-pub fn start_all<T: Send + 'static, P: FnOnce() -> T + Send + 'static>(
-    scope: &mut v8::PinScope<'_, '_>,
-    given: v8::ReturnValue<'_>,
+/// The jobs of `pieces`, one for each. Their value is that of `join` with what the pieces gave, in their order. The last piece
+/// that ends does `join`. A piece that panics rejects the promise.
+pub fn split<T: Send + 'static, P: FnOnce() -> T + Send + 'static>(
     pieces: Vec<P>,
     join: impl FnOnce(Vec<T>) -> Result<Done, Failure> + Send + 'static,
-) {
+) -> Vec<Work> {
     if pieces.is_empty() {
-        return start(scope, given, |_| join(Vec::new()));
+        return vec![Box::new(|_| join(Vec::new()))];
     }
     let made: Vec<Option<T>> = pieces.iter().map(|_| None).collect();
     let shared = Arc::new(Mutex::new((made, Some(join))));
@@ -228,15 +232,21 @@ pub fn start_all<T: Send + 'static, P: FnOnce() -> T + Send + 'static>(
             all.1.take().map_or(Ok(Done::Part), |join| join(made))
         })
     };
-    let work = pieces.into_iter().enumerate().map(job).collect();
-    begin(scope, given, work);
+    pieces.into_iter().enumerate().map(job).collect()
 }
 
-/// Gives the jobs `work` to the threads, with one promise for all of them.
-fn begin(scope: &mut v8::PinScope<'_, '_>, mut given: v8::ReturnValue<'_>, work: Vec<Work>) {
-    let Some(promise) = v8::PromiseResolver::new(scope) else { return };
+/// Makes a promise and gives it to `given`.
+pub fn promise(
+    scope: &mut v8::PinScope<'_, '_>,
+    mut given: v8::ReturnValue<'_>,
+) -> Option<Promise> {
+    let promise = v8::PromiseResolver::new(scope)?;
     given.set(promise.get_promise(scope).into());
-    let promise = v8::Global::new(scope, promise);
+    Some(v8::Global::new(scope, promise))
+}
+
+/// Gives the jobs `work` to the threads, with `promise` for all of them.
+pub fn begin(scope: &mut v8::PinScope<'_, '_>, promise: Promise, work: Vec<Work>) {
     let state = State::of(scope);
     let free = state.free_memory();
     for job in work {
@@ -251,6 +261,11 @@ fn finish(scope: &mut v8::PinScope<'_, '_>, id: u32, result: Result<Done, Failur
     let free = state.free_memory();
     let Some(promise) = state.jobs.threads.take(id) else { return };
     state.jobs.grow(state.address, free);
+    resolve(scope, &promise, result);
+}
+
+/// Settles `promise` with `result`.
+pub fn resolve(scope: &mut v8::PinScope<'_, '_>, promise: &Promise, result: Result<Done, Failure>) {
     let promise = v8::Local::new(scope, promise);
     let value = match result {
         Ok(Done::Text(text)) => Ok(string(scope, &text).into()),

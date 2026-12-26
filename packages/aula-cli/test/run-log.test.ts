@@ -1,32 +1,7 @@
-// The output of one run: results and progress print at once, and the notices print last.
+// The output of one run: results and progress print at once.
 import { expect, test } from "vitest";
 
 import { runLog } from "../src/run-log.ts";
-
-/** A run log that keeps what it writes, in order. */
-function kept() {
-  const written: string[] = [];
-  const output = runLog(
-    (text) => written.push(`out ${text}`),
-    (text) => written.push(`err ${text}`),
-    "none",
-    () => 0,
-  );
-  return { written, output };
-}
-
-test("a notice prints on stderr after each other line of the run, also after an error", () => {
-  const { written, output } = kept();
-  expect(() => {
-    using run = output;
-    run.notice("aula is out of date");
-    run.log.out("a result");
-    run.log.write("a text");
-    run.log.err("progress");
-    throw new Error("the command failed");
-  }).toThrow("the command failed");
-  expect(written).toEqual(["out a result\n", "out a text", "err progress\n", "err aula is out of date\n"]);
-});
 
 test("a terminal replaces one progress line and clears it before a result; a server gets each one as a line", () => {
   const written: string[] = [];

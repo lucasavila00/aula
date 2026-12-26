@@ -10,6 +10,7 @@ export type { Color, Location } from "aula-engine";
 export { card, chapterCard, dockedHeading, NUMBER_GAP } from "./card.ts";
 export { mergeTheme, theme, type Theme, type ThemeGroup, type ThemePart } from "./theme.ts";
 export type {
+  AddUpdaterOptions,
   AboutOptions,
   StyleSettings,
   VMobjectOptions,

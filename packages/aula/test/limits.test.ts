@@ -60,7 +60,7 @@ async function firstError(timeline: () => TimelineItem[], seconds: number) {
   const read = readChapter(project, 1, {});
   const errors = read.diagnostics.filter((d) => d.severity === "error");
   if (read.value == null || errors.length > 0) return described(errors[0]);
-  const cues = (await narrationScript("en", videoText(project, [read.value], stackHost(tested))))[1] ?? [];
+  const cues = narrationScript("en", videoText(project, [read.value], stackHost(tested)))[1] ?? [];
   const spoken = cues.map((cue) => ({
     samples: seconds * 1000,
     words: Uint32Array.from(cue.words, (_, i) => Math.round((i * seconds * 1000) / Math.max(cue.words.length, 1))),

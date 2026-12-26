@@ -18,7 +18,7 @@ import {
 } from "aula-engine";
 import type { LogCapability } from "aula-engine/capability";
 import { type ChapterWork, chapterWork } from "aula-video";
-import type { FsCapability } from "aula-voice/program";
+import type { FsCapability } from "aula-project/program";
 
 import type { IsolatesCapability, RepositoryModulesCapability } from "./capabilities.ts";
 import { type BuiltRepository, loadCopy, type RepositoryCopy } from "./repository-load.ts";

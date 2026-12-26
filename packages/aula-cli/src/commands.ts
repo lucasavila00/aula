@@ -66,8 +66,7 @@ import {
   videoTimeline,
 } from "aula-video";
 import { type BundleCapability, thumbnailModule, thumbnailScene } from "aula-project";
-import { diskPath, type SiteCapability } from "aula-project/program";
-import type { FsCapability } from "aula-voice/program";
+import { diskPath, type SiteCapability, type FsCapability } from "aula-project/program";
 import type {
   DrawCapability,
   EnvCapability,
@@ -84,7 +83,6 @@ import { narrate } from "./narrate.ts";
 
 import { musicBed } from "./mix.ts";
 import { tempFolder } from "./temp.ts";
-import { cliVersion } from "./package.ts";
 import { loadDrawing, repositoryPartsOf, repositoryRuleFindings, withRepository } from "./repository-load.ts";
 
 /** The capabilities of the commands that draw frames. */
@@ -338,6 +336,7 @@ export async function checkRepository(
     | RunStorageCapability
     | LogCapability
     | BundleCapability
+    | EnvCapability
     | IsolatesCapability
     | RepositoryModulesCapability
     | SiteCapability
@@ -507,7 +506,7 @@ export async function checkRepository(
             })),
           };
         });
-        text = engine.engine.checkSnapshot(await cliVersion(capabilities), checked);
+        text = engine.engine.checkSnapshot(capabilities.env.version, checked);
       }
       return { _tag: "Right", right: { ok: true, findings, drawn, snapshot: text } };
     },

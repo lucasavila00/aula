@@ -12,7 +12,7 @@
 //
 // `pnpm test` runs it with the narration tests.
 
-import { getEngine, fault, Lazy, type ScriptCue, stackFrames, videoText } from "aula-engine";
+import { fault, Lazy, type ScriptCue, stackFrames, videoText } from "aula-engine";
 import { BrowserVoice } from "aula-engine/browser-voice";
 import {
   AulaChapter,
@@ -30,11 +30,10 @@ import { paragraph } from "@beff/aula-method";
 import { expect, test } from "vitest";
 
 import { cueSpeech, narratedChapter } from "aula-voice";
-import { sharedStorage, voiceBag, withoutEqualizer } from "../assets.ts";
 import { programSpeech, savedSentences } from "./program-voice.ts";
 import { EN, lazy, resolvedVideo } from "@beff/aula/test";
 import { spokenSamples } from "./test-inputs.ts";
-import { narrationScript, pageEngine } from "aula-engine/test";
+import { narrationScript, pageEngine, voiceWeights } from "aula-engine/test";
 
 /** The root bag of the tests. */
 const tested = await pageEngine();
@@ -74,15 +73,29 @@ function quietSpan(raw: Float32Array): { start: number; end: number } {
   return { start, end };
 }
 
-/** The voice of a page for `language`, with no equalizer (`withoutEqualizer`). */
-async function plainVoice(language: NarrationLanguage): Promise<BrowserVoice> {
-  const bag = voiceBag(sharedStorage);
-  const file = getEngine(tested).site.voiceFiles(language)[0];
-  if (file == null) throw new Error(`the live voice of ${language} has no weight file`);
-  const weights = await bag.assets.hosted(file);
-  if (weights._tag === "Left") throw new Error(weights.left);
-  return BrowserVoice.load(bag, withoutEqualizer(weights.right));
+/** The place of the first tensor of a weight file whose header has `length` bytes. */
+const tensorsAt = (length: number): number => Math.ceil((8 + length) / 16) * 16;
+
+/** The weight file `file` ("AVW2", crates/aula-voice-tts/src/weights.rs) with no equalizer in its settings: its
+ * speech has the samples of the model. */
+function withoutEqualizer(file: Uint8Array): Uint8Array {
+  const length = new DataView(file.buffer, file.byteOffset).getUint32(4, true);
+  const settings: unknown = JSON.parse(new TextDecoder().decode(file.subarray(8, 8 + length)));
+  const header = new TextEncoder().encode(
+    JSON.stringify(settings, (key, value: unknown) => (key === "eq" ? undefined : value)),
+  );
+  const tensors = file.subarray(tensorsAt(length));
+  const out = new Uint8Array(tensorsAt(header.length) + tensors.length);
+  out.set(file.subarray(0, 4));
+  new DataView(out.buffer).setUint32(4, header.length, true);
+  out.set(header, 8);
+  out.set(tensors, tensorsAt(header.length));
+  return out;
 }
+
+/** The voice of a page for `language`, with no equalizer (`withoutEqualizer`). */
+const plainVoice = async (language: NarrationLanguage): Promise<BrowserVoice> =>
+  BrowserVoice.load(tested, withoutEqualizer(await voiceWeights(language)));
 
 /** A cue of one paragraph that says `sentences`, with a second between them. */
 function cueOf(sentences: readonly string[]): ScriptCue {
@@ -255,7 +268,7 @@ test.for(["en", "pt-BR", "es"] as const)(
     };
     const text = readChapter(project, 1, { host }).value;
     if (text == null) throw new Error("the chapter did not read");
-    const cues = (await narrationScript(language, videoText(project, [text], host)))[1] ?? [];
+    const cues = narrationScript(language, videoText(project, [text], host))[1] ?? [];
     const speak = await programSpeech(tested, language, cues);
     const speeches = [];
     for (const cue of cues) speeches.push(await cueSpeech(tested, cue, speak));

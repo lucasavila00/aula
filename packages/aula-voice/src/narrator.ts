@@ -39,8 +39,8 @@ export type NarratorCapability = Capability<"narrator", Narrators>;
 export interface Narrators {
   /** The narrator of `language`: its live voice. */
   of(language: NarrationLanguage): Narrator;
-  /** Gets the files of the live voice of `language` into the models folder, and checks their size and
+  /** Gets the weight file of the live voice of `language` into the asset cache, and checks its
    * SHA-256. A Left is the file that could not be had: `aula` reports it as `voice-download` at the
    * project's AulaVideo call. */
-  files(language: NarrationLanguage): Promise<Either<VoiceDownload, void>>;
+  files(language: NarrationLanguage): Promise<Either<VoiceDownload, null | undefined>>;
 }

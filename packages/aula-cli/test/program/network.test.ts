@@ -2,13 +2,11 @@
 // machine in place of aula's CDN, of an aula-cloud install and of a narration service.
 import * as fs from "node:fs/promises";
 import type http from "node:http";
-import os from "node:os";
 import path from "node:path";
 import { buffer } from "node:stream/consumers";
 
 import type { BuildBuilt } from "aula-engine/contract";
-import { siteSpeech } from "aula-engine/test";
-import { assetCache } from "aula-voice/program";
+import { ASSET_CACHE, siteSpeech } from "aula-engine/test";
 import { expect, test } from "vitest";
 
 import { speechWav } from "../fixtures/speech-wav.ts";
@@ -29,7 +27,7 @@ const PROXIED = "http://cloud.test";
 
 /** The places in the asset cache of the files of aula's CDN, by their paths. */
 async function hostedFiles(): Promise<Map<string, string>> {
-  const cache = assetCache(process.env, os.homedir());
+  const cache = ASSET_CACHE;
   const table = await fs.readFile(new URL("../../../../crates/aula-cdn/hosted.tsv", import.meta.url), "utf8");
   return new Map(
     table.split("\n").flatMap((line) => {
@@ -79,7 +77,7 @@ let first: Promise<BuildBuilt> | undefined | null;
 async function builtSentence(cwd: string): Promise<BuildBuilt> {
   await using temp = await temporary();
   const metadata = temp.at("aula-build.json");
-  const env = { AULA_CACHE: assetCache(process.env, os.homedir()), ...NO_PROGRAMS };
+  const env = { AULA_CACHE: ASSET_CACHE, ...NO_PROGRAMS };
   for (const option of [["--copy-cdn"], ["--for-server", metadata]]) {
     const made = await aula(["build", temp.at("site"), ...option], { cwd, out: temp.at("out"), input: "", env });
     expect([made.code, made.stderr]).toEqual([0, ""]);
@@ -97,7 +95,7 @@ async function online() {
   const { at } = temp;
   const out = at("out");
   const cwd = await repositoryIn(at("good"), "good");
-  const kept = assetCache(process.env, os.homedir());
+  const kept = ASSET_CACHE;
   const run = (args: readonly string[], cache: string, env: Readonly<Record<string, string>>) =>
     aula(args, { cwd, out, input: "", env: { AULA_CACHE: cache, ...NO_PROGRAMS, ...env } });
   const built = await (first ??= builtSentence(cwd));
@@ -184,6 +182,9 @@ test("check says why a download failed", { tags: ["program"], timeout: 10_000 },
   };
   server.mode = "wrong";
   expect(await failed()).toMatch(/error\[voice-download\]: .*the download has the wrong SHA-256/);
+  // One try for each file, whatever the number of its readers.
+  const requests = server.taken();
+  expect(requests).toEqual([...new Set(requests)]);
   server.mode = "down";
   expect(await failed()).toMatch(/error\[voice-download\]: .*HTTP 503/);
   await server[Symbol.asyncDispose]();

@@ -1,5 +1,5 @@
 // The narration languages and the voices: one registry, in Rust (crates/aula-site/src/voices.rs), which
-// the engine gives through WIT (`catalog` and `voice-files` of the `site` interface). Its types come from the
+// the engine gives through WIT (`catalog` of the `site` interface). Its types come from the
 // Rust types of the site list (crates/aula-site/src/site_list.rs).
 // TypeScript has no table and no rule of its own: a command reads the catalog of the engine
 // (`getCatalogMemoized`, run-engine.ts), and the page reads it from the site list. A voice with files

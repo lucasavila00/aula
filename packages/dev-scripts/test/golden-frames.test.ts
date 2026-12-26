@@ -34,7 +34,7 @@ import {
 } from "aula-engine";
 import { cueSpeech, narratedChapter } from "aula-voice";
 import { texts } from "aula-video";
-import type { FsCapability } from "aula-voice/program";
+import type { FsCapability } from "aula-project/program";
 import { loadFixture } from "../../aula-project/test/bundled-repository.ts";
 import { Capabilities } from "@beff/diy";
 import { expect, test } from "vitest";
@@ -105,7 +105,7 @@ async function sceneOf(example: string, chapter: number): Promise<SceneFile> {
   const loaded = await loadFixture(capabilities, path.join(ROOT, "fixtures"), example);
   const project = loaded.project;
   const disk = loaded.host;
-  const cues = (await narrationScript(project.language, videoText(project, texts(project, disk), disk)))[chapter] ?? [];
+  const cues = narrationScript(project.language, videoText(project, texts(project, disk), disk))[chapter] ?? [];
   const speeches = await Promise.all(cues.map((cue) => cueSpeech(tested, cue, speak)));
   const { narration } = narratedChapter(tested, cues, speeches);
   const drawn = renderChapter(project, chapter, { host: disk, narration });
