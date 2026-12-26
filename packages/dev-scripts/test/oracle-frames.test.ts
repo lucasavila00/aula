@@ -19,8 +19,8 @@ import { fileURLToPath } from "node:url";
 import { Capabilities } from "@beff/diy";
 import { renderChapter, videoRun } from "@beff/aula";
 import {
+  chapterNames,
   estimateNarration,
-  narrationScript,
   OP,
   OP_WORDS,
   readScene,
@@ -463,9 +463,9 @@ test("each chapter of the fixtures draws the frames of the oracle", { timeout: 6
   const theirs = new Flat();
   for (const project of projects) {
     const h = loaded.host;
-    const script = narrationScript(tested, project, texts(project, h));
-    for (const [index, cues] of script.entries()) {
-      const narration = estimateNarration(tested, cues, "en");
+    const read = texts(project, h);
+    for (const index of chapterNames(project).keys()) {
+      const narration = estimateNarration(tested, project, read, index);
       const drawn = renderChapter(project, index, { host: h, narration })?.value?.scene;
       const kept = renderChapter(project, index, { host: h, narration, oracle: true })?.value?.scene;
       if (drawn == null || kept == null) throw new Error(`${project.id} chapter ${String(index)} did not draw`);

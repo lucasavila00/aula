@@ -92,7 +92,7 @@ export function engineHost(): EngineHost {
       return taken;
     },
     imports: {
-      callUpdater: (id, dt) => void run(id, [dt]),
+      callUpdater: (id) => void run(id, []),
       callAlpha: (id, alpha) => void run(id, [alpha]),
       callRedraw: (id) => void run(id, []),
       callPoint: (id, p) =>

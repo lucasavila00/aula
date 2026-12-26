@@ -170,7 +170,6 @@ from manim.utils.rate_functions import (
     there_and_back_with_pause,
     wiggle,
 )
-from manim.animation.updaters.mobject_update_utils import turn_animation_into_updater
 from manim.utils.bezier import (
     bezier_remap,
     get_smooth_cubic_bezier_handle_points,
@@ -489,18 +488,6 @@ def motion_numbers():
     squared_frames = played(squared, squared_centres)
     squared.interpolate(0.5)
     squared_frames += squared_centres()
-    dot = Square()
-    turn_animation_into_updater(ApplyMethod(dot.shift, RIGHT, rate_func=linear, run_time=1))
-    updater = []
-    for _ in range(16):
-        dot.update(1 / 15)
-        updater.extend(xy_center(dot) + [float(len(dot.updaters))])
-    held = Square()
-    turn_animation_into_updater(ApplyMethod(held.shift, RIGHT, rate_func=linear, run_time=1), delay=0.2)
-    delayed = []
-    for _ in range(4):
-        held.update(0.1)
-        delayed.extend(xy_center(held))
     curve = VMobject()
     curve.set_points(
         [[0, 0, 0], [1, 1, 0], [2, 1, 0], [3, 0, 0], [3, 0, 0], [4, -1, 0], [5, -1, 0], [6, 0, 0]]
@@ -519,8 +506,6 @@ def motion_numbers():
         ),
         "fadePieces": played(FadeTransformPieces(src, dst), lambda: xy_center(src[0]) + xy_center(src[1])),
         "fadePiecesSquared": squared_frames,
-        "updater": updater,
-        "updaterDelay": delayed,
         "curves": [float(v) for part in parts for row in part.points[:, :2] for v in row],
         "vgroup": xy_center(Square().shift(LEFT)) + xy_center(Circle().shift(RIGHT)),
         "complex": incremented + [float(tracker.get_value().real), float(tracker.get_value().imag)],

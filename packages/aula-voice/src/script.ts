@@ -1,4 +1,4 @@
-// The narration of a chapter: the cues of one chapter of the engine's `narrationScript` (the
+// The narration of a chapter: the cues of one chapter of the narration script (the
 // title card, or a chapter's heading and paragraphs). Each sentence is spoken alone. The engine's
 // `chapterNarration` places each speech after the pause of the cue before it, and the mixer puts
 // the samples of each speech at its place on the timeline of the drawn chapter

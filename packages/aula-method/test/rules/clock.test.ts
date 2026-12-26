@@ -20,12 +20,12 @@ import {
   AulaThumbnail,
   videoRun,
 } from "@beff/aula";
-import { chapterNarration, type Diagnostic, narrationScript, type ScriptCue } from "aula-engine";
+import { chapterNarration, type Diagnostic, type ScriptCue, stackHost, videoText } from "aula-engine";
 
 import { rules } from "../../src/rules/index.ts";
 import { fastChapter, heldPictureSpeech, longParagraph } from "../../src/rules/clock.ts";
 import { EN, lazy, resolvedVideo } from "@beff/aula/test";
-import { pageEngine } from "aula-engine/test";
+import { narrationScript, pageEngine } from "aula-engine/test";
 
 /** The root bag of the tests. */
 const tested = await pageEngine();
@@ -65,7 +65,9 @@ async function run(
   );
   const read = readChapter(project, 1, {});
   if (read.value == null) throw new Error("the chapter did not read");
-  const narration = narrate(narrationScript(tested, project, [read.value])[1] ?? []);
+  const narration = narrate(
+    (await narrationScript(project.language, videoText(project, [read.value], stackHost(tested))))[1] ?? [],
+  );
   return renderChapter(project, 1, { narration, lint }).diagnostics;
 }
 
@@ -106,8 +108,7 @@ function timedChapter(
   return {
     place: at(1),
     heading: "Clock",
-    headingSpoken: "Clock",
-    headingPlain: [],
+    headingParts: [{ text: "Clock" }],
     metaphor: "a clock",
     number: 1,
     count: 1,
@@ -119,8 +120,7 @@ function timedChapter(
         says: says.map((_, i) => ({
           place: at(4 + 2 * i),
           text: "A line.",
-          spoken: "A line.",
-          plain: [],
+          parts: [{ text: "A line." }],
         })),
         moves: says.flatMap((moved, i) =>
           moved ? [{ place: at(5 + 2 * i), note: "a move", timing: "25%", done: true, say: i }] : [],
@@ -178,13 +178,13 @@ test("a paragraph of more than 45 spoken words; an estimate has no count and no 
   expect(findings(longParagraph, counted(undefined))).toEqual([]);
 });
 
-/** The `long-paragraph` code of the clock draw of a 42-word paragraph in `language`. */
+/** The `long-paragraph` code of the clock draw of a paragraph of two sentences, 42 words, in `language`. */
 async function longParagraphCodes(language: NarrationLanguage): Promise<string[]> {
   return (
     await drawn(
       () => [
         paragraph({}, {}),
-        say`The square grows on the left and the circle grows on the right while the line joins both shapes and a label moves above the pair so every viewer sees the whole picture and its two parts clearly in one clear frame.`,
+        say`The square grows on the left and the circle grows on the right while the line joins both shapes up there. A label moves above the pair so every viewer sees the whole picture and its two parts clearly in one clear frame.`,
       ],
       language,
     )

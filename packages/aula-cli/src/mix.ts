@@ -43,7 +43,14 @@ import {
 import { chapterMixer, type LoadedBed, loadMusicBed, musicStems, pickBed } from "aula-music";
 import { type BundleCapability, type LocalVideo, paragraphsOf, slideTextFrame } from "aula-project";
 import type { SiteCapability } from "aula-project/program";
-import { cueSentences, narratedChapter, type Narrator, type NarratorCapability, timeChapter } from "aula-voice";
+import {
+  cueSentences,
+  narratedChapter,
+  type Narrator,
+  type NarratorCapability,
+  projectScript,
+  timeChapter,
+} from "aula-voice";
 import type { FsCapability } from "aula-voice/program";
 
 import type { RepositoryModulesCapability, TypeCheckCapability } from "./capabilities.ts";
@@ -52,8 +59,10 @@ import { resolveRepositoryProjects } from "./repository-load.ts";
 /** What makes the sound of a video uses. */
 type SoundCapabilities = Capabilities<AssetsCapability | RunStorageCapability>;
 
-/** What `saveSite` uses: it asks no voice. */
-type SaveCapabilities = Capabilities<AssetsCapability | FsCapability | LogCapability | RunStorageCapability>;
+/** What `saveSite` uses. The narrator only reads the text. */
+type SaveCapabilities = Capabilities<
+  AssetsCapability | FsCapability | LogCapability | NarratorCapability | RunStorageCapability
+>;
 
 /** Gives the speech of a sentence by a voice. */
 export type SpeechOf = (voice: string, language: NarrationLanguage) => Narrator["speak"];
@@ -211,10 +220,10 @@ export async function saveSite(
       for (const picture of pictures) saved.push(await write(picture));
       return { scene, pictures: saved };
     };
-    const read = project.script();
+    const read = project.text();
     if (read._tag === "Left") throw new Problems(read.left);
-    const { script } = read.right;
-    const texts = paragraphsOf(script);
+    const script = await projectScript(capabilities, project.language, read.right);
+    const texts = paragraphsOf(read.right);
     const slideTexts: (SavedScene | null | undefined)[] = [];
     for (const paragraphs of texts)
       slideTexts.push(paragraphs.length > 0 ? await writeScene(project.slideTexts(paragraphs)) : null);
@@ -320,6 +329,7 @@ export async function mix(
     | BundleCapability
     | FsCapability
     | LogCapability
+    | NarratorCapability
     | RepositoryModulesCapability
     | RunStorageCapability
     | SiteCapability

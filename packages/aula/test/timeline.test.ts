@@ -20,7 +20,7 @@ import {
   AulaThumbnail,
   videoRun,
 } from "../src/index.ts";
-import { estimateNarration, narrationScript, phonemize, stackFrames, timeline as engineTimeline } from "aula-engine";
+import { estimateNarration, stackFrames, timeline as engineTimeline } from "aula-engine";
 import { theme as defaultTheme } from "../src/theme.ts";
 import { resolvedVideo, lazy } from "./test-inputs.ts";
 import { pageEngine } from "aula-engine/test";
@@ -164,12 +164,7 @@ test("timeline gives each item with its line, its second and the notes of each p
   if (text == null) throw new Error("the chapter did not read");
   const items = engineTimeline(
     tested,
-    estimateNarration(
-      tested,
-      narrationScript(tested, { titleParts: [{ text: "Timeline" }], theme: defaultTheme, language: "en" }, [text])[1] ??
-        [],
-      "en",
-    ),
+    estimateNarration(tested, { title: "Timeline", theme: defaultTheme, language: "en" }, [text], 1),
     text,
     [],
   );
@@ -206,10 +201,6 @@ const loose = (...args: unknown[]): void => {
   Reflect.apply(pronounce, undefined, args);
 };
 
-/** The severity and the message of each diagnostic of reading this timeline. */
-const errors = async (timeline: () => TimelineItem[]) =>
-  (await read(timeline)).diagnostics.map((d) => [d.severity, d.message]);
-
 test("tagText takes only the value of pronounce, and gives the written text", async () => {
   await using _run = await videoRun(await pageEngine());
   const gb = pronounce("GB", { say: "gigabytes" });
@@ -243,56 +234,14 @@ test("pronounce takes one written word and its reading", async () => {
   expect(() => loose(4, { say: "four" })).toThrow("pronounce: the written word must be a string");
 });
 
-test("a say keeps the written text and the spoken text", async () => {
+test("a say keeps the written text, and its parts have the readings", async () => {
   await using _run = await videoRun(await pageEngine());
   const text = (
-    await read(() => [
-      paragraph({}, {}),
-      say`The file is 4 ${pronounce("GB", { say: "gigabytes" })}.`,
-      say`The base class is ${pronounce("Mobject", { say: "M object" })}.`,
-      say`No change.`,
-    ])
+    await read(() => [paragraph({}, {}), say`The file is 4 ${pronounce("GB", { say: "gigabytes" })}.`, say`No change.`])
   ).value;
-  expect(text?.paragraphs[0]?.says.map((s) => [s.text, s.spoken])).toEqual([
-    ["The file is 4 GB.", "The file is 4 [GB](/ɡˈɪɡəbˌaɪts/)."],
-    ["The base class is Mobject.", "The base class is [Mobject](/ˈɛm ˈɒbʤɛkt/)."],
-    ["No change.", "No change."],
-  ]);
-  const cue = narrationScript(
-    tested,
-    { titleParts: [{ text: "Timeline" }], theme: defaultTheme, language: "en" },
-    text == null ? [] : [text],
-  )[1]?.[1];
-  expect(cue?.text).toBe("The file is 4 GB. The base class is Mobject. No change.");
-  expect(cue?.words).toEqual([
-    ..."The file is 4".split(" "),
-    "[GB](/ɡˈɪɡəbˌaɪts/).",
-    ..."The base class is".split(" "),
-    "[Mobject](/ˈɛm ˈɒbʤɛkt/).",
-    "No",
-    "change.",
-  ]);
-});
-
-test("a reading in words becomes phonemes with the front end of the narrator", async () => {
-  await using _run = await videoRun(await pageEngine());
-  const text = (await read(() => [paragraph({}, {}), say`Here ${pronounce("sin", { say: "sine" })} is a function.`]))
-    .value;
-  const spoken = text?.paragraphs[0]?.says[0]?.spoken;
-  expect(spoken).toBe(`Here [sin](/${phonemize(tested, "sine", {})}/) is a function.`);
-  expect(text?.paragraphs[0]?.says[0]?.text).toBe("Here sin is a function.");
-});
-
-test("aula check: a written part that is not one word, or a reading with no spoken words, is an error", async () => {
-  await using _run = await videoRun(await pageEngine());
-  expect(await errors(() => [paragraph({}, {}), say`It is ${pronounce("two words", { say: "two" })}.`])).toEqual([
-    ["error", 'pronounce: the written part must be one word: "two words"'],
-  ]);
-  expect(await errors(() => [paragraph({}, {}), say`It is 4${pronounce("GB", { say: "gigabytes" })}.`])).toEqual([
-    ["error", 'pronounce: the written part must be one word: "GB"'],
-  ]);
-  expect(await errors(() => [paragraph({}, {}), say`It is ${pronounce("GB", { say: " " })}.`])).toEqual([
-    ["error", 'pronounce: the reading of "GB" has no spoken words'],
+  expect(text?.paragraphs[0]?.says.map((s) => [s.text, s.parts])).toEqual([
+    ["The file is 4 GB.", [{ text: "The file is 4 " }, { text: "GB", say: "gigabytes" }, { text: "." }]],
+    ["No change.", [{ text: "No change." }]],
   ]);
 });
 

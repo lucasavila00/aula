@@ -18,8 +18,8 @@ import {
   type CheckedVideo,
   type CheckTarget,
   type DrawnTimeline,
+  type NarrationScript,
   type ScriptCue,
-  type UnclearWord,
   type Diagnostic,
   planned,
   type RunStorageCapability,
@@ -83,12 +83,10 @@ export interface VideoCheck {
   snapshot: SnapshotVideoData | null | undefined;
 }
 
-/** The runs of the chapters on one clock, the unclear words of each cue (null when the clock
- * stopped), and the cue-no-spoken finding of each cue with no spoken words, by chapter: such a cue
- * stops the clock, and then there are no runs. */
+/** The runs of the chapters on one clock, and the cue-no-spoken finding of each cue with no spoken
+ * words, by chapter: such a cue stops the clock, and then there are no runs. */
 interface Clock {
   runs: Map<number, ChapterDraw>;
-  unclear: readonly (readonly (readonly UnclearWord[])[])[] | null | undefined;
   unspoken: ReadonlyMap<number, Diagnostic[]>;
 }
 
@@ -107,7 +105,7 @@ async function predictedClock(
   capabilities: Capabilities<AssetsCapability | NarratorCapability | RunStorageCapability>,
   project: ResolvedVideo,
   host: Host,
-  cues: readonly ScriptCue[][],
+  cues: NarrationScript,
   drawn: readonly number[],
   working: Working,
 ): Promise<Clocked | null | undefined> {
@@ -115,20 +113,18 @@ async function predictedClock(
   return clockPredicted(capabilities, project, host, cues, drawn, working);
 }
 
-/** The runs of chapters `drawn` on one clock, and the unclear words of each cue. */
+/** The runs of chapters `drawn` on one clock. */
 async function clockRuns(
   project: ResolvedVideo,
   work: ChapterWork,
-  cues: readonly ScriptCue[][],
   drawn: readonly number[],
   clocked: Clocked | null | undefined,
   snapshot: boolean,
   working: Working,
 ): Promise<Clock> {
-  if (clocked == null)
-    return { runs: new Map(), unclear: cues.map((chapter) => chapter.map(() => [])), unspoken: new Map() };
-  const { narrations, unclear, unspoken } = clocked;
-  if (unspoken.size > 0) return { runs: new Map(), unclear: null, unspoken };
+  if (clocked == null) return { runs: new Map(), unspoken: new Map() };
+  const { narrations, unspoken } = clocked;
+  if (unspoken.size > 0) return { runs: new Map(), unspoken };
   let done = 0;
   const runs = drawn.map(async (index): Promise<[number, ChapterDraw]> => {
     const narration = narrationAt(narrations, index);
@@ -137,7 +133,7 @@ async function clockRuns(
     working?.(`drew ${String(done)}/${String(drawn.length)} chapters`);
     return [index, run];
   });
-  return { runs: new Map(await inChapterOrder(runs)), unclear, unspoken };
+  return { runs: new Map(await inChapterOrder(runs)), unspoken };
 }
 
 /** The model of `project`, for the targets `given` (`<chapter>` or `<chapter>:<line>`; every
@@ -196,6 +192,7 @@ async function checkTimelineOf(
   const {
     checked,
     cues,
+    unclear,
     timed: clocked,
   } = await checkTimed(
     capabilities,
@@ -207,7 +204,7 @@ async function checkTimelineOf(
     parts,
     working,
   );
-  const timed = clocked == null ? null : await clockRuns(project, work, cues, drawn, clocked, snapshot, working);
+  const timed = clocked == null ? null : await clockRuns(project, work, drawn, clocked, snapshot, working);
   const unspoken = timed?.unspoken ?? new Map<number, Diagnostic[]>();
   const indexes = [...new Set(targets.map((t) => t.chapter).filter((i) => i > 0))];
   const chapters: CheckedChapter[] = indexes.map((index) => {
@@ -227,7 +224,6 @@ async function checkTimelineOf(
     if (line == null || text == null) return [{ chapter }];
     return [{ chapter, line, cue: planned(capabilities, () => engine.engine.paragraphCue(text, target.name, line)) }];
   });
-  const unclear = timed?.unclear;
   const titleRun = timed?.runs.get(0);
   const model = engine.engine.videoCheck(chapters, {
     name: project.id,
@@ -244,7 +240,7 @@ async function checkTimelineOf(
     targets: checkTargets,
     script: cues,
     ...(only == null ? {} : { scope: Uint32Array.from(only) }),
-    ...(unclear == null ? {} : { unclear: unclear.map((chapter) => chapter.map((cue) => [...cue])) }),
+    unclear,
     language: project.language,
     warningsAreErrors,
     openMovesAreErrors,

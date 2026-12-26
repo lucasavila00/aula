@@ -176,8 +176,7 @@ mod tests {
         ChapterText {
             place: Some(at()),
             heading: "Funding".into(),
-            heading_spoken: "Funding".into(),
-            heading_plain: aula_stage::words("Funding").into_iter().map(str::to_string).collect(),
+            heading_parts: vec![],
             metaphor: "the sheet".into(),
             paragraphs,
         }
@@ -185,21 +184,18 @@ mod tests {
 
     /// The estimated narration of the one chapter of `text`.
     fn estimate(text: &ChapterText) -> Narration {
-        let script = crate::narration::script(
-            "T",
-            "T",
-            std::slice::from_ref(text),
-            crate::narration::Pauses::default(),
-        );
+        use crate::narration::{Pauses, Text, Texts};
+        let texts = vec![Texts::written(text)];
+        let script = crate::narration::script(Text::written("T"), texts, Pauses::default());
         crate::narration::estimate(&script[1])
     }
 
     /// The narration of `text` where word i of each cue starts at second i, at 1000 samples a
     /// second.
     fn one_word_a_second(text: &ChapterText) -> Narration {
-        use crate::narration::{Spoken, narration, script};
-        let lines =
-            &script("T", "T", std::slice::from_ref(text), crate::narration::Pauses::default())[1];
+        use crate::narration::{Pauses, Spoken, Text, Texts, narration, script};
+        let texts = vec![Texts::written(text)];
+        let lines = &script(Text::written("T"), texts, Pauses::default())[1];
         let spoken: Vec<Spoken> = lines
             .iter()
             .map(|l| Spoken {

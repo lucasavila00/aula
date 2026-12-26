@@ -7,7 +7,6 @@
 //! text (many glyph paths), `Transform` of text, `animate`, `create` and `fade_out`.
 
 use std::cell::RefCell;
-use std::collections::HashSet;
 use std::rc::Rc;
 
 use aula_mobject::anim::{animate, create, fade_in, fade_out, transform};
@@ -147,7 +146,7 @@ fn run(paragraphs: usize, stretch: f64, sink: Box<dyn FrameSink>) {
 /// A sink that draws nothing: the cost of the moves alone.
 struct Nothing;
 impl FrameSink for Nothing {
-    fn frame(&mut self, _: &[Mob], _: Option<i64>, _: &HashSet<usize>) {}
+    fn frame(&mut self, _: &[Mob], _: Option<i64>) {}
 }
 
 /// Runs the moves of the workload and records no frame.

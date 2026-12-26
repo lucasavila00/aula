@@ -4,9 +4,9 @@
 export { AULA_VOICE_RELEASE } from "./aula-voice.ts";
 export { cueSentences, cueSpeech } from "./cue.ts";
 export type { CueText, PacedCue, Speech, Timing } from "./cue.ts";
-export type { Narrator, NarratorCapability, Narrators, VoiceDownload } from "./narrator.ts";
+export type { Narrator, NarratorCapability, Narrators, VideoScript, VoiceDownload } from "./narrator.ts";
 export { warpedSpeech } from "./warped.ts";
 export { narrateScript, narratedChapter, timeChapter } from "./script.ts";
 export type { NarratedChapter } from "./script.ts";
-export { projectNarrator } from "./voice.ts";
+export { projectNarrator, projectScript } from "./voice.ts";
 export type { PinnedFile } from "aula-engine";

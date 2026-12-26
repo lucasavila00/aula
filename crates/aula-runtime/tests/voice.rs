@@ -9,7 +9,7 @@ use std::{env, fs, process};
 
 use aula_contract::{NarrationLanguage, SpokenSentence};
 use aula_narration::cue::MeasuredCue;
-use aula_narration::speech::{Guess, SentenceSpeech, SentenceTime};
+use aula_narration::speech::{SentenceSpeech, SentenceTime};
 use aula_narration::stored::{Cache, Stored};
 use aula_runtime::Folders;
 use runs::text_in;
@@ -30,8 +30,7 @@ fn a_kept_sentence_is_not_made_again() {
         &cache.speech(&sentence).unwrap(),
         &SentenceSpeech { samples: vec![0.0, 1.0], words: vec![1] },
     );
-    let guesses = vec![Guess { word: "hi".to_owned(), unsure: true }];
-    let time = SentenceTime::Spoken { samples: 9, words: vec![4], spoken: 1, guesses };
+    let time = SentenceTime::Spoken { samples: 9, words: vec![4], spoken: 1 };
     keep(&cache.time(&sentence).unwrap(), &time);
     let measured = MeasuredCue {
         samples: 7,
@@ -64,7 +63,7 @@ fn a_kept_sentence_is_not_made_again() {
     let text = text.unwrap();
     let lines: Vec<&str> = text.lines().collect();
     assert_eq!(lines[0], "Float32Array 0,1 1");
-    assert!(lines[1].contains(r#""spoken":2,"guesses":[{"word":"hi","kind":"unsure"},"#), "{text}");
+    assert!(lines[1].contains(r#""spoken":2"#), "{text}");
     assert!(lines[2].contains("'/none/g2p'"), "{text}");
     assert_eq!(lines[3], "null");
     assert_eq!(lines[4], serde_json::to_string(&measured).unwrap());

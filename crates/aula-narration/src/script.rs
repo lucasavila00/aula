@@ -1,0 +1,410 @@
+//! The narration script of a video from its written text: the words that the narrator speaks, and the problems of the
+//! text.
+//!
+//! The parts of a script ([`VideoText::parts`]) can be read at the same time, each with a G2P of its own:
+//!
+//! 1. [`VideoText::read`] reads one part: the title, or a chapter.
+//! 2. [`VideoText::script`] makes the script from all the parts.
+
+use std::sync::OnceLock;
+
+use aula_diagnostic::{Diagnostic, Location};
+use aula_script::narration::{self, Kind, Line, Pauses, Text, Texts};
+use aula_voice_tts::tokens;
+use serde::{Deserialize, Serialize};
+use ts_rs::TS;
+
+use crate::lexicon::{self, FrontEnd, LexiconEntry, Project, spoken_parts};
+use crate::say::{SayPart, SayTexts, SpokenPart, say_texts};
+use crate::sentences::{LongSentence, SENTENCE_WORDS};
+use crate::speech;
+use crate::text::{Reader, sentence_too_long, too_many_phonemes};
+use crate::unclear::{UnclearWord, unclear};
+
+/// The written text of a video.
+#[derive(Clone, Debug, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct VideoText {
+    /// The title.
+    title: SayText,
+    /// The project lexicon (`theme.narration.lexicon`).
+    lexicon: LexiconText,
+    /// The seconds of silence between two paragraphs of a chapter.
+    paragraph_pause_seconds: f64,
+    /// The seconds of silence between two sentences of a cue.
+    sentence_pause_seconds: f64,
+    /// The text of each chapter.
+    chapters: Vec<ChapterText>,
+}
+
+/// A text with its place.
+#[derive(Clone, Debug, Deserialize, TS)]
+struct SayText {
+    #[ts(type = "Location")]
+    place: Location,
+    /// The parts of the text, in order.
+    parts: Vec<SayPart>,
+}
+
+/// The entries of the project lexicon with the place of the video.
+#[derive(Clone, Debug, Deserialize, TS)]
+struct LexiconText {
+    #[ts(type = "Location")]
+    place: Location,
+    entries: Vec<LexiconEntry>,
+}
+
+/// The text of a chapter.
+#[derive(Clone, Debug, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+struct ChapterText {
+    #[ts(optional = nullable, type = "Location | null")]
+    place: Option<Location>,
+    /// The parts of the heading, in order.
+    heading_parts: Vec<SayPart>,
+    paragraphs: Vec<ParagraphText>,
+}
+
+/// The text of a paragraph.
+#[derive(Clone, Debug, Deserialize, TS)]
+struct ParagraphText {
+    #[ts(optional = nullable, type = "Location | null")]
+    place: Option<Location>,
+    /// The seconds of silence after it, when it has a pause of its own.
+    #[ts(optional = nullable)]
+    pause: Option<f64>,
+    says: Vec<SayText>,
+}
+
+/// The script of a video, and the problems of its text.
+#[derive(Clone, Debug, Serialize, TS)]
+pub struct Script {
+    /// The cues of each chapter, the title card first.
+    pub cues: Vec<Vec<Cue>>,
+    /// The problems of the project lexicon.
+    #[ts(type = "Array<Diagnostic>")]
+    pub lexicon: Vec<Diagnostic>,
+    /// The problems of the title, then those of each chapter.
+    #[ts(type = "Array<Array<Diagnostic>>")]
+    pub texts: Vec<Vec<Diagnostic>>,
+    /// The words of each cue whose reading is not clear, by chapter.
+    pub unclear: Vec<Vec<Vec<UnclearWord>>>,
+}
+
+/// One cue of the script.
+#[derive(Clone, Debug, PartialEq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct Cue {
+    /// The text as written.
+    pub text: String,
+    /// The words that the narrator speaks: one for each word of `text`.
+    pub words: Vec<String>,
+    /// What it is.
+    #[ts(type = "\"title\" | \"heading\" | \"paragraph\"")]
+    pub kind: &'static str,
+    /// The line of its heading or paragraph.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional = nullable)]
+    pub place: Option<String>,
+    /// The seconds of silence after it.
+    pub pause: f64,
+    /// The text of each word for a voice that reads text.
+    pub plain: Vec<String>,
+    /// The first word of each sentence.
+    pub sentences: Vec<u32>,
+    /// The seconds of silence between two sentences.
+    pub sentence_pause: f64,
+}
+
+/// The project lexicon of a script. The first part that reads a word makes it.
+#[derive(Default)]
+pub struct Lexicon(OnceLock<(Project, Vec<Diagnostic>)>);
+
+/// One part of a script: the title, or a chapter.
+pub struct Part {
+    texts: Vec<Read>,
+    problems: Vec<Diagnostic>,
+    /// The words of each text whose reading is not clear.
+    unclear: Vec<Vec<UnclearWord>>,
+}
+
+/// A text that is read.
+struct Read {
+    said: SayTexts,
+    place: Option<Location>,
+    pause: Option<f64>,
+    /// The place of each `say`, and the number of its first word.
+    says: Vec<(usize, Location)>,
+}
+
+impl Read {
+    /// The place of the word `word`: that of its `say`.
+    fn place_of(&self, word: usize) -> Option<Location> {
+        let say = self.says.iter().rev().find(|(first, _)| *first <= word);
+        say.map(|(_, place)| place.clone()).or_else(|| self.place.clone())
+    }
+
+    fn spoken(&self) -> Text {
+        Text {
+            text: self.said.text.clone(),
+            words: aula_stage::words(&self.said.spoken).into_iter().map(str::to_owned).collect(),
+            place: self.place.clone(),
+            pause: self.pause,
+        }
+    }
+
+    /// The error of each sentence that is longer than [`SENTENCE_WORDS`] (#934): a voice that
+    /// reads text speaks one sentence in each call, and aula never cuts inside a sentence.
+    fn long_sentences(&self, front_end: FrontEnd) -> Vec<Diagnostic> {
+        let words = aula_stage::words(&self.said.text);
+        let error = |LongSentence { start, count, multi }| {
+            let multi = multi.iter().map(|&(i, n): &(usize, usize)| {
+                let word = words[i].trim_matches(|c: char| !c.is_alphanumeric());
+                format!("\"{word}\" is {n}")
+            });
+            let multi = multi.collect::<Vec<_>>().join(", ");
+            let multi = if multi.is_empty() { multi } else { format!(" ({multi})") };
+            sentence_too_long(
+                &words[start..],
+                &format!("{count} spoken words{multi}"),
+                &format!("{SENTENCE_WORDS} spoken words"),
+            )
+            .at_opt(self.place_of(start))
+        };
+        front_end.too_long(&words, &self.said.plain).into_iter().map(error).collect()
+    }
+
+    /// The error of each sentence of `line`, the cue of this text, with too many phonemes ([`too_many_phonemes`]), and the
+    /// words of the cue whose reading is not clear. A sentence with too many words has its error already
+    /// ([`Read::long_sentences`]).
+    fn listen(&self, line: &Line, reader: &mut Reader<'_>) -> (Vec<Diagnostic>, Vec<UnclearWord>) {
+        let words = aula_stage::words(&line.text);
+        let long = reader.front_end.too_long(&words, &self.said.plain);
+        let ends = line.sentences.iter().skip(1).copied().chain([words.len()]);
+        let (mut problems, mut guesses) = (vec![], vec![]);
+        for (start, end) in line.sentences.iter().copied().zip(ends) {
+            let problem = match reader.read(&line.words[start..end].join(" ")) {
+                Err(error) => Some(error),
+                Ok(reading) => {
+                    guesses.extend(reading.guesses);
+                    speech::over_limit(&tokens::keep_vocab(&reading.phonemes))
+                        .map(|count| too_many_phonemes(&words[start..end], count))
+                }
+            };
+            if long.iter().all(|long| long.start != start) {
+                problems.extend(problem.map(|problem| problem.at_opt(self.place_of(start))));
+            }
+        }
+        (problems, unclear(&line.words, &guesses, reader.front_end))
+    }
+
+    /// True when the narrator has a sound for it: without one, there is nothing to time or to speak.
+    fn has_sound(&self, reader: &mut Reader<'_>) -> bool {
+        reader
+            .phonemes(&self.said.spoken)
+            .is_ok_and(|phonemes| phonemes.chars().any(tokens::is_sound))
+    }
+}
+
+/// The texts of the parts `parts` of a `say` at `place`, with the readings of `project` and of `pronounce`. A reading that
+/// the narrator cannot read is a problem, and the word stays as it is written.
+fn say(
+    parts: &[SayPart],
+    place: Option<&Location>,
+    project: &Project,
+    reader: &mut Reader<'_>,
+    problems: &mut Vec<Diagnostic>,
+) -> SayTexts {
+    let mut spoken = Vec::new();
+    for part in parts {
+        match spoken_parts(part, project, reader) {
+            Ok(parts) => spoken.extend(parts),
+            Err(error) => {
+                problems.push(error.at_opt(place.cloned()));
+                spoken.push(SpokenPart::Text(part.text.clone()));
+            }
+        }
+    }
+    let mut texts = say_texts(&spoken);
+    problems.extend(texts.problems.drain(..).map(|(code, message, hint)| {
+        Diagnostic::error(message).code(code).at_opt(place.cloned()).hint(hint)
+    }));
+    texts
+}
+
+impl VideoText {
+    /// The number of parts: the title and each chapter.
+    #[must_use]
+    pub fn parts(&self) -> usize {
+        1 + self.chapters.len()
+    }
+
+    /// Reads the part `part`: 0 is the title.
+    pub fn read(&self, part: usize, lexicon: &Lexicon, reader: &mut Reader<'_>) -> Part {
+        let LexiconText { place, entries } = &self.lexicon;
+        let (project, _) = lexicon.0.get_or_init(|| lexicon::project(entries, place, reader));
+        match part.checked_sub(1).and_then(|chapter| self.chapters.get(chapter)) {
+            None => self.title.read(project, reader),
+            Some(chapter) => chapter.read(project, reader),
+        }
+    }
+
+    /// The script of `parts`, which are all the parts in order.
+    #[must_use]
+    pub fn script(&self, parts: Vec<Part>, lexicon: &Lexicon, front_end: FrontEnd) -> Script {
+        let pauses = Pauses {
+            paragraphs: self.paragraph_pause_seconds,
+            sentences: self.sentence_pause_seconds,
+        };
+        let mut texts = parts.iter().map(|part| part.texts.iter().map(Read::spoken));
+        let title = texts.next().and_then(|mut title| title.next()).unwrap_or_default();
+        let chapters = texts.map(|mut chapter| Texts {
+            heading: chapter.next().unwrap_or_default(),
+            paragraphs: chapter.collect(),
+        });
+        let lines = narration::script(title, chapters.collect(), pauses);
+        let cues = lines.into_iter().zip(&parts).map(|(lines, part)| {
+            let cue = |(line, read): (Line, &Read)| cue(line, &read.said.plain, front_end);
+            lines.into_iter().zip(&part.texts).map(cue).collect()
+        });
+        let cues = cues.collect();
+        let (texts, unclear) = parts.into_iter().map(|part| (part.problems, part.unclear)).unzip();
+        let lexicon = lexicon.0.get().map(|(_, problems)| problems.clone());
+        Script { cues, lexicon: lexicon.unwrap_or_default(), texts, unclear }
+    }
+}
+
+/// The cue of `line`, whose words have the texts `plain` before the spoken step.
+fn cue(line: Line, plain: &[String], front_end: FrontEnd) -> Cue {
+    let mut plain = front_end.plain(plain);
+    // A title or a heading gets a period when it has no final mark. The last word can have no text.
+    let last = plain.iter_mut().rfind(|w| !w.is_empty());
+    let stop =
+        |w: &&mut String| line.text.ends_with('.') && !aula_script::sentences::ends_sentence(w);
+    if let Some(last) = last.filter(stop) {
+        last.push('.');
+    }
+    Cue {
+        text: line.text,
+        words: line.words,
+        kind: match line.kind {
+            Kind::Title => "title",
+            Kind::Heading => "heading",
+            Kind::Paragraph => "paragraph",
+        },
+        place: line.place,
+        pause: line.pause,
+        plain,
+        sentences: line.sentences.iter().map(|&i| i as u32).collect(),
+        sentence_pause: line.sentence_pause,
+    }
+}
+
+/// The cues of `texts`, to look at their words: their pauses are not used.
+fn lines(texts: &[Read]) -> Vec<Line> {
+    let mut texts = texts.iter().map(Read::spoken);
+    let heading = texts.next().unwrap_or_default();
+    let chapter = Texts { heading, paragraphs: texts.collect() };
+    let pauses = Pauses { paragraphs: 0.0, sentences: 0.0 };
+    narration::script(Text::default(), vec![chapter], pauses).pop().unwrap_or_default()
+}
+
+impl SayText {
+    /// The title: an empty title, a title with no spoken words, a sentence that is too long, and the problems of its
+    /// `pronounce` words are errors. The first kind that it has is the one to correct.
+    fn read(&self, project: &Project, reader: &mut Reader<'_>) -> Part {
+        let mut problems = Vec::new();
+        let place = Some(&self.place);
+        let said = say(&self.parts, place, project, reader, &mut problems);
+        let title = Read { said, place: place.cloned(), pause: None, says: vec![] };
+        let error = |code: &str, message: String, hint: &str| {
+            vec![Diagnostic::error(message).code(code).at(self.place.clone()).hint(hint)]
+        };
+        if problems.is_empty() {
+            problems.extend(title.long_sentences(reader.front_end).into_iter().take(1));
+        }
+        let texts = vec![title];
+        let title = &texts[0];
+        let (long, unclear) =
+            lines(&texts).iter().map(|line| title.listen(line, reader)).next().unwrap_or_default();
+        if problems.is_empty() {
+            problems = if title.said.text.trim().is_empty() {
+                error(
+                    "empty-title",
+                    "AulaVideo: empty title".into(),
+                    "the title card is spoken first: give it a few words",
+                )
+            } else if !title.has_sound(reader) {
+                error(
+                    "title-no-spoken",
+                    format!("AulaVideo: title {:?} has no spoken words", title.said.text),
+                    "give the title words that the narrator can say",
+                )
+            } else {
+                long
+            };
+        }
+        // The place of a cue is the line of a chapter: the title has none.
+        let texts = texts.into_iter().map(|title| Read { place: None, ..title }).collect();
+        Part { texts, problems, unclear: vec![unclear] }
+    }
+}
+
+impl ChapterText {
+    /// The heading, then each paragraph.
+    fn read(&self, project: &Project, reader: &mut Reader<'_>) -> Part {
+        let mut problems = Vec::new();
+        let place = self.place.as_ref();
+        let said = say(&self.heading_parts, place, project, reader, &mut problems);
+        let mut texts = vec![Read { said, place: place.cloned(), pause: None, says: vec![] }];
+        for ParagraphText { place, pause, says } in &self.paragraphs {
+            let mut read = Read {
+                said: SayTexts::default(),
+                place: place.clone(),
+                pause: *pause,
+                says: vec![],
+            };
+            for one in says {
+                let next = say(&one.parts, Some(&one.place), project, reader, &mut problems);
+                let said = &mut read.said;
+                read.says.push((aula_stage::words(&said.text).len(), one.place.clone()));
+                // The says are joined with one space.
+                let space = if read.says.len() > 1 { " " } else { "" };
+                said.text.extend([space, &next.text]);
+                said.spoken.extend([space, &next.spoken]);
+                said.plain.extend(next.plain);
+            }
+            texts.push(read);
+        }
+        problems.extend(texts.iter().flat_map(|text| text.long_sentences(reader.front_end)));
+        for (i, text) in texts.iter().enumerate() {
+            let written = &text.said.text;
+            if written.trim().is_empty() || text.has_sound(reader) {
+                continue;
+            }
+            let (what, code, hint) = if i == 0 {
+                (
+                    "AulaChapter: heading",
+                    "heading-no-spoken",
+                    "give the heading words that the narrator can say",
+                )
+            } else {
+                (
+                    "paragraph",
+                    "paragraph-no-spoken",
+                    "give the say items words that the narrator can say",
+                )
+            };
+            let message = format!("{what} {written:?} has no spoken words");
+            let problem = Diagnostic::error(message).code(code).hint(hint);
+            problems.push(problem.at_opt(text.place.clone()));
+        }
+        let mut unclear = Vec::new();
+        for (text, line) in texts.iter().zip(lines(&texts)) {
+            let (long, words) = text.listen(&line, reader);
+            problems.extend(long);
+            unclear.push(words);
+        }
+        Part { texts, problems, unclear }
+    }
+}
