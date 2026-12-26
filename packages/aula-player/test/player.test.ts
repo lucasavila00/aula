@@ -629,7 +629,7 @@ describe("the player", () => {
     player.choose("a", true);
     publish(timeline([8], [done(8, 0)], false, null, 2));
     audio.advance(1);
-    player.tick();
+    player.tick(0);
     // 1 s of audio is 2 video seconds: frame 120 of the chapter, and the camera of frame 60.
     expect(frames.at(-1)).toBeCloseTo(120, 6);
     expect(cameras.at(-1)).toBeCloseTo(60, 6);
@@ -637,26 +637,26 @@ describe("the player", () => {
     for (let i = 0; i < 5; i++) {
       const before = cameras.at(-1) ?? NaN;
       audio.advance(3 / 60);
-      player.tick();
+      player.tick(0);
       expect((cameras.at(-1) ?? NaN) - before).toBeCloseTo(3, 6);
     }
     // A pause stops the position, so it stops the camera.
     player.pause();
-    player.tick();
+    player.tick(0);
     const paused = cameras.at(-1) ?? NaN;
     audio.advance(1);
-    player.tick();
+    player.tick(0);
     expect(cameras.at(-1)).toBe(paused);
     expect(paused).toBeCloseTo((frames.at(-1) ?? NaN) / 2, 6);
     // A seek to video second 3: the camera of a fresh start there.
     player.seek(3);
-    player.tick();
+    player.tick(0);
     const fresh = setup();
     fresh.player.speed(2);
     fresh.player.choose("a", false);
     fresh.publish(fresh.timeline([8], [done(8, 0)], false, null, 2));
     fresh.player.seek(3);
-    fresh.player.tick();
+    fresh.player.tick(0);
     expect(cameras.at(-1)).toBeCloseTo(90, 6);
     expect(fresh.cameras.at(-1)).toBe(cameras.at(-1));
   });
@@ -667,28 +667,28 @@ describe("the player", () => {
     player.choose("a", true);
     publish(timeline([4, 4], [done(4, 0), done(4, 5)], false, null, 1));
     audio.advance(1);
-    expect(player.tick()?.now).toBeCloseTo(1, 2);
+    expect(player.tick(0)?.now).toBeCloseTo(1, 2);
     player.speed(1.5);
     // The sound at 1× stops at once: the player waits at video second 1.
     audio.advance(0.5);
-    let moment = player.tick();
+    let moment = player.tick(0);
     expect(moment?.waiting).toBe(true);
     expect(moment?.now).toBeCloseTo(1, 1);
     // A state of the build at the old speed that stopped is not a build that does nothing: the
     // player waits for the new speed.
     publish(timeline([4, 4], [done(4, 0), done(4, 5)], false, null, 1));
     audio.advance(0.1);
-    expect(player.tick()?.waiting).toBe(true);
+    expect(player.tick(0)?.waiting).toBe(true);
     // The build's state at 1.5×: it plays from the same place, 1.5 video seconds a second.
     publish(timeline([4, 4], [done(4, 0), done(4, 5)], false, null, 1.5));
     audio.advance(0.1);
-    moment = player.tick();
+    moment = player.tick(0);
     expect(moment?.waiting).toBe(false);
     const start = plays().at(-1) ?? NaN;
     expect(start).toBeCloseTo(1, 1);
     // The play started with the state, 0.1 s before: 1.1 s of real time is 1.65 video seconds.
     audio.advance(1);
-    expect(player.tick()?.now).toBeCloseTo(start + 1.65, 1);
+    expect(player.tick(0)?.now).toBeCloseTo(start + 1.65, 1);
   });
 
   test("the caption of a frame is the block at the position and its word, in its chapter; none between two", async () => {
@@ -697,14 +697,14 @@ describe("the player", () => {
     player.choose("a", true);
     publish(timeline([4, 4], [captioned("A"), captioned("B")], false, null, 1));
     audio.advance(1.1);
-    expect(player.tick()?.caption).toEqual({ chapter: 0, block: 0, word: 1 });
+    expect(player.tick(0)?.caption).toEqual({ chapter: 0, block: 0, word: 1 });
     audio.advance(0.7);
-    expect(player.tick()?.caption).toBeNull();
+    expect(player.tick(0)?.caption).toBeNull();
     audio.advance(1);
-    expect(player.tick()?.caption).toEqual({ chapter: 0, block: 1, word: 0 });
+    expect(player.tick(0)?.caption).toEqual({ chapter: 0, block: 1, word: 0 });
     player.seek(5);
     audio.advance(0.2);
-    expect(player.tick()?.caption).toEqual({ chapter: 1, block: 0, word: 1 });
+    expect(player.tick(0)?.caption).toEqual({ chapter: 1, block: 0, word: 1 });
   });
 
   test("a clip of an embed item shows over the picture while the position is in its time, and plays with the clock", async () => {
@@ -718,23 +718,23 @@ describe("the player", () => {
     player.choose("a", true);
     publish(timeline([8], [part], false, null, 1));
     audio.advance(1);
-    player.tick();
+    player.tick(0);
     expect(clips.at(-1)).toBeNull();
     audio.advance(2);
-    player.tick();
+    player.tick(0);
     expect(clips.at(-1)).toMatchObject({ path: "clips/a.mp4", kind: "video", playing: true });
     expect(clips.at(-1)?.offset).toBeCloseTo(1);
     // A pause holds the clip at its frame.
     player.pause();
-    player.tick();
+    player.tick(0);
     expect(clips.at(-1)).toMatchObject({ playing: false });
     expect(clips.at(-1)?.offset).toBeCloseTo(1);
     // A seek into the clip shows its frame there, and past the clip shows none.
     player.seek(4);
-    player.tick();
+    player.tick(0);
     expect(clips.at(-1)?.offset).toBeCloseTo(2);
     player.seek(5.5);
-    player.tick();
+    player.tick(0);
     expect(clips.at(-1)).toBeNull();
   });
 
@@ -748,14 +748,14 @@ describe("the player", () => {
     expect(wake.on).toBe(true);
     publish(timeline([4], [done(4, 0)], false, null, 1));
     audio.advance(1);
-    player.tick();
+    player.tick(0);
     expect(wake.on).toBe(true);
     player.pause();
     expect(wake.on).toBe(false);
     player.play();
     expect(wake.on).toBe(true);
     audio.advance(3.5);
-    expect(player.tick()).toMatchObject({ playback: "ended" });
+    expect(player.tick(0)).toMatchObject({ playback: "ended" });
     expect(wake.on).toBe(false);
   });
 
@@ -780,7 +780,7 @@ describe("the player", () => {
     publish(timeline([4, 4], [done(4, 0), done(4, 0)], true, null, 1));
     for (let i = 0; i < 25; i++) {
       audio.advance(0.1);
-      player.tick();
+      player.tick(0);
     }
     expect(seeks.map(({ chapter, seconds }) => [chapter, Math.round(seconds * 10) / 10])).toEqual([
       [0, 1],
@@ -789,7 +789,7 @@ describe("the player", () => {
     player.pause();
     for (let i = 0; i < 25; i++) {
       audio.advance(0.1);
-      player.tick();
+      player.tick(0);
     }
     expect(seeks).toHaveLength(2);
   });
@@ -804,7 +804,7 @@ describe("the player", () => {
     publish(timeline([4, 4], [done(4, 0), null], true, null, 1));
     expect(playing).toEqual([true]);
     audio.advance(1);
-    player.tick();
+    player.tick(0);
     expect(playing).toEqual([true]);
     player.pause();
     expect(playing).toEqual([true, false]);
@@ -813,7 +813,7 @@ describe("the player", () => {
     // The sound gets to the chapter that is not drawn: the player waits for the build.
     for (let i = 0; i < 40 && playing.length < 4; i++) {
       audio.advance(0.1);
-      player.tick();
+      player.tick(0);
     }
     expect(playing).toEqual([true, false, true, false]);
   });
@@ -835,21 +835,21 @@ describe("the player", () => {
     await using _run = await videoRun(await pageEngine());
     const { player, publish, timeline, plays, audio } = setup();
     player.choose("a", true);
-    expect(player.tick()).toMatchObject({ now: 0, playback: "starting" });
+    expect(player.tick(0)).toMatchObject({ now: 0, playback: "starting" });
     publish(timeline([4, 4], [done(4, 0), null], true, null, 1));
     expect(plays()).toEqual([0]);
     audio.advance(1);
-    expect(player.tick()).toMatchObject({ now: 1, playback: "playing" });
+    expect(player.tick(0)).toMatchObject({ now: 1, playback: "playing" });
     // Past the built chapters: the sound stalls at the next chapter's start, with no special state.
     audio.advance(3.5);
-    expect(player.tick()).toMatchObject({ now: 4, playback: "playing", waiting: true });
+    expect(player.tick(0)).toMatchObject({ now: 4, playback: "playing", waiting: true });
     publish(timeline([4, 4], [done(4, 0), done(4, 0)], false, null, 1));
     expect(plays()).toEqual([0, 4]);
     audio.advance(1);
-    expect(player.tick()?.playback).toBe("playing");
-    expect(player.tick()?.now).toBeCloseTo(5);
+    expect(player.tick(0)?.playback).toBe("playing");
+    expect(player.tick(0)?.now).toBeCloseTo(5);
     audio.advance(3.5);
-    expect(player.tick()).toMatchObject({ now: 8, playback: "ended" });
+    expect(player.tick(0)).toMatchObject({ now: 8, playback: "ended" });
   });
 
   test("a start of the clock out of a click waits, and each click asks the browser again", async () => {
@@ -860,14 +860,14 @@ describe("the player", () => {
     player.choose("a", true);
     publish(timeline([4], [done(4, 0)], false, null, 1));
     expect(audio.resumes).toHaveLength(1);
-    expect(player.tick()?.playback).toBe("starting");
+    expect(player.tick(0)?.playback).toBe("starting");
     // A click on play asks again, while the first start still waits.
     player.toggle();
     expect(audio.resumes).toHaveLength(2);
-    expect(player.tick()?.playback).toBe("starting");
+    expect(player.tick(0)?.playback).toBe("starting");
     audio.set("running");
     expect(plays()).toHaveLength(1);
-    expect(player.tick()?.playback).toBe("playing");
+    expect(player.tick(0)?.playback).toBe("playing");
   });
 
   test("unlock starts the clock when it does not run, and only then", async () => {
@@ -887,17 +887,17 @@ describe("the player", () => {
     audio.set("suspended");
     player.choose("a", false);
     expect(audio.resumes).toEqual([]);
-    expect(player.tick()).toMatchObject({ now: 0, playback: "paused" });
+    expect(player.tick(0)).toMatchObject({ now: 0, playback: "paused" });
     publish(timeline([4, 4], [done(4, 0), null], true, null, 1));
     expect(plays()).toEqual([]);
-    expect(player.tick()).toMatchObject({ now: 0, playback: "paused" });
+    expect(player.tick(0)).toMatchObject({ now: 0, playback: "paused" });
     expect(shown.at(-1)).toBe(0);
     player.play();
     expect(audio.resumes).toHaveLength(1);
-    expect(player.tick()?.playback).toBe("starting");
+    expect(player.tick(0)?.playback).toBe("starting");
     audio.set("running");
     expect(plays()).toEqual([0]);
-    expect(player.tick()?.playback).toBe("playing");
+    expect(player.tick(0)?.playback).toBe("playing");
   });
 
   test("a video with a start stays at its sentence when the timeline moves, until the viewer seeks", async () => {
@@ -906,19 +906,19 @@ describe("the player", () => {
     player.choose("a", false, { chapterNumber: 1, number: 1 });
     // Only the estimates of the chapters.
     publish(timeline([4, 6], [null, null], true, null, 1));
-    expect(player.tick()).toMatchObject({ now: 4, playback: "paused" });
+    expect(player.tick(0)).toMatchObject({ now: 4, playback: "paused" });
     expect(seeks.at(-1)).toEqual({ chapter: 1, seconds: 0 });
     // The narration of the chapter, then of the chapter before it, then with another voice.
     publish(timeline([4, 6], [null, moved(3)], true, null, 1));
-    expect(player.tick()).toMatchObject({ now: 7, playback: "paused" });
+    expect(player.tick(0)).toMatchObject({ now: 7, playback: "paused" });
     publish(timeline([3.5, 6], [done(3.5, 0), moved(3)], false, null, 1));
-    expect(player.tick()).toMatchObject({ now: 6.5, playback: "paused" });
+    expect(player.tick(0)).toMatchObject({ now: 6.5, playback: "paused" });
     publish(timeline([3.5, 6], [done(3.5, 0), moved(2)], true, null, 1));
-    expect(player.tick()).toMatchObject({ now: 5.5, playback: "paused" });
+    expect(player.tick(0)).toMatchObject({ now: 5.5, playback: "paused" });
     // The place of a seek is in its chapter: it moves only with the chapter.
     player.seek(6);
     publish(timeline([4, 6], [done(4, 1), moved(3)], true, null, 1));
-    expect(player.tick()).toMatchObject({ now: 6.5, playback: "paused" });
+    expect(player.tick(0)).toMatchObject({ now: 6.5, playback: "paused" });
   });
 
   test("a video with a start plays from its sentence, and then the timeline does not move it back", async () => {
@@ -929,7 +929,7 @@ describe("the player", () => {
     publish(timeline([4, 6], [done(4, 0), moved(2)], true, null, 1));
     expect(plays()).toEqual([6]);
     publish(timeline([4.5, 6], [done(4.5, 1), moved(2)], true, null, 1));
-    expect(player.tick()).toMatchObject({ now: 6.5, playback: "playing" });
+    expect(player.tick(0)).toMatchObject({ now: 6.5, playback: "playing" });
     expect(plays()).toEqual([6]);
   });
 
@@ -937,18 +937,18 @@ describe("the player", () => {
     await using _run = await videoRun(await pageEngine());
     const { player, publish, timeline, plays } = setup();
     player.choose("a", true);
-    expect(player.tick()?.playback).toBe("starting");
+    expect(player.tick(0)?.playback).toBe("starting");
     publish(timeline([4, 4, 4], [null, null, null], true, null, 1));
-    expect(player.tick()?.playback).toBe("starting");
+    expect(player.tick(0)?.playback).toBe("starting");
     publish(timeline([4, 4, 4], [done(4, 0), null, null], true, null, 1));
     expect(plays()).toHaveLength(1);
-    expect(player.tick()?.playback).toBe("playing");
+    expect(player.tick(0)?.playback).toBe("playing");
     // A seek into a chapter that is not loaded: it waits, with no state of its own.
     player.seek(9);
-    expect(player.tick()).toMatchObject({ now: 9, playback: "playing" });
+    expect(player.tick(0)).toMatchObject({ now: 9, playback: "playing" });
     // Another video starts again.
     player.choose("b", true);
-    expect(player.tick()?.playback).toBe("starting");
+    expect(player.tick(0)?.playback).toBe("starting");
   });
 
   test("it waits while a wanted chapter is not ready, and not while it plays, pauses or holds no clock", async () => {
@@ -957,29 +957,29 @@ describe("the player", () => {
     player.choose("a", false);
     publish(timeline([4, 4, 4], [done(4, 0), done(4, 0), null], true, null, 1));
     // Paused: no wait.
-    expect(player.tick()).toMatchObject({ waiting: false, chapter: 0 });
+    expect(player.tick(0)).toMatchObject({ waiting: false, chapter: 0 });
     // A click on a chapter that is ready: it plays at once, with no wait.
     player.chapter(4);
-    expect(player.tick()).toMatchObject({ waiting: false, chapter: 1, playback: "playing" });
+    expect(player.tick(0)).toMatchObject({ waiting: false, chapter: 1, playback: "playing" });
     // A click on a chapter that is not drawn: it waits until the build gives it.
     player.chapter(8);
-    expect(player.tick()).toMatchObject({ waiting: true, chapter: 2 });
+    expect(player.tick(0)).toMatchObject({ waiting: true, chapter: 2 });
     publish(timeline([4, 4, 4], [done(4, 0), done(4, 0), done(4, 0)], true, null, 1));
-    expect(player.tick()).toMatchObject({ waiting: false, chapter: 2, playback: "playing" });
+    expect(player.tick(0)).toMatchObject({ waiting: false, chapter: 2, playback: "playing" });
     // A pause during a wait: no wait. (The sound stalls at once where nothing is ready.)
     player.seek(0);
     publish(timeline([4, 4, 4], [null, null, done(4, 0)], true, null, 1));
     audio.advance(0.1);
-    expect(player.tick()?.waiting).toBe(true);
+    expect(player.tick(0)?.waiting).toBe(true);
     player.pause();
-    expect(player.tick()?.waiting).toBe(false);
+    expect(player.tick(0)?.waiting).toBe(false);
     // The browser holds the clock: the page waits for a click, not for the build.
     audio.set("suspended");
     player.play();
-    expect(player.tick()?.waiting).toBe(false);
+    expect(player.tick(0)?.waiting).toBe(false);
     audio.set("running");
     publish(timeline([4, 4, 4], [null, null, done(4, 0)], true, null, 1));
-    expect(player.tick()?.waiting).toBe(true);
+    expect(player.tick(0)?.waiting).toBe(true);
   });
 
   test("the indicator of a click on a new chapter: it shows after the delay, a pause hides it, a play shows it again, and the sound ends it; a pause and a play of a ready part and the end show none", async () => {
@@ -988,37 +988,37 @@ describe("the player", () => {
     player.choose("a", true);
     publish(timeline([4, 4, 4], [done(4, 0), done(4, 0), null], true, null, 1));
     audio.advance(1);
-    expect(player.tick()).toMatchObject({ playback: "playing", loading: false });
+    expect(player.tick(0)).toMatchObject({ playback: "playing", loading: false });
     // A pause and a play of a ready part: no wait, and the position holds while paused.
     player.pause();
-    const at = player.tick()?.now ?? 0;
+    const at = player.tick(0)?.now ?? 0;
     audio.advance(1);
-    expect(player.tick()).toMatchObject({ playback: "paused", now: at, waiting: false, loading: false });
+    expect(player.tick(0)).toMatchObject({ playback: "paused", now: at, waiting: false, loading: false });
     player.play();
     audio.advance(0.3);
-    expect(player.tick()).toMatchObject({ playback: "playing", waiting: false, loading: false });
+    expect(player.tick(0)).toMatchObject({ playback: "playing", waiting: false, loading: false });
     // A click on chapter 2, which is not drawn.
     player.chapter(8);
-    expect(player.tick()).toMatchObject({ waiting: true, loading: false, chapter: 2 });
+    expect(player.tick(0)).toMatchObject({ waiting: true, loading: false, chapter: 2 });
     audio.advance(0.2);
-    expect(player.tick()).toMatchObject({
+    expect(player.tick(0)).toMatchObject({
       playback: "playing",
       loading: true,
       chapter: 2,
       wait: { kind: "draw", chapter: 2 },
     });
     player.pause();
-    expect(player.tick()).toMatchObject({ playback: "paused", waiting: false, loading: false, wait: null });
+    expect(player.tick(0)).toMatchObject({ playback: "paused", waiting: false, loading: false, wait: null });
     player.play();
-    expect(player.tick()).toMatchObject({ playback: "playing", waiting: true, loading: false });
+    expect(player.tick(0)).toMatchObject({ playback: "playing", waiting: true, loading: false });
     audio.advance(0.2);
-    expect(player.tick()).toMatchObject({ loading: true, chapter: 2 });
+    expect(player.tick(0)).toMatchObject({ loading: true, chapter: 2 });
     publish(timeline([4, 4, 4], [done(4, 0), done(4, 0), done(4, 0)], true, null, 1));
     audio.advance(0.1);
-    expect(player.tick()).toMatchObject({ playback: "playing", waiting: false, loading: false, wait: null });
+    expect(player.tick(0)).toMatchObject({ playback: "playing", waiting: false, loading: false, wait: null });
     // The end of the video.
     audio.advance(4);
-    expect(player.tick()).toMatchObject({ playback: "ended", waiting: false, loading: false, wait: null });
+    expect(player.tick(0)).toMatchObject({ playback: "ended", waiting: false, loading: false, wait: null });
   });
 
   test("a late cue is a wait", async () => {
@@ -1027,9 +1027,9 @@ describe("the player", () => {
     player.choose("a", true);
     publish(timeline([4], [halves(false)], true, null, 1));
     audio.advance(3);
-    expect(player.tick()).toMatchObject({ now: 2, waiting: true });
+    expect(player.tick(0)).toMatchObject({ now: 2, waiting: true });
     publish(timeline([4], [halves(true)], true, null, 1));
-    expect(player.tick()?.waiting).toBe(false);
+    expect(player.tick(0)?.waiting).toBe(false);
   });
 
   test("the last 2 s of a video play at once", async () => {
@@ -1039,7 +1039,7 @@ describe("the player", () => {
     publish(timeline([4, 2], [done(4, 0), done(2, 0)], true, null, 1));
     player.seek(4);
     expect(plays().at(-1)).toBe(4);
-    expect(player.tick()).toMatchObject({ now: 4, playback: "playing" });
+    expect(player.tick(0)).toMatchObject({ now: 4, playback: "playing" });
   });
 
   test("a seek starts again when 1 s is ready after the seek point", async () => {
@@ -1051,7 +1051,7 @@ describe("the player", () => {
     expect(seeks).toEqual([{ chapter: 1, seconds: 9.5 }]);
     // Only 0.5 s is ready after the seek point.
     publish(timeline([4, 10, 4], [null, done(10, 0), null], true, null, 1));
-    expect(player.tick()).toMatchObject({ now: 13.5, playback: "starting" });
+    expect(player.tick(0)).toMatchObject({ now: 13.5, playback: "starting" });
     expect(plays()).toEqual([]);
     publish(timeline([4, 10, 4], [null, done(10, 0), done(4, 0)], true, null, 1));
     // It plays from the seek point, with the audio of chapters 1 and 2.
@@ -1067,10 +1067,10 @@ describe("the player", () => {
     player.seek(10);
     // Chapter 1 is 5 s: second 10 is 1 s into chapter 2.
     publish(timeline([4, 5, 4], [null, done(5, 0), null], true, null, 1));
-    expect(player.tick()).toMatchObject({ now: 10, playback: "starting" });
+    expect(player.tick(0)).toMatchObject({ now: 10, playback: "starting" });
     publish(timeline([4, 5, 4], [null, done(5, 0), done(4, 0)], true, null, 1));
     expect(plays()).toEqual([10]);
-    player.tick();
+    player.tick(0);
     expect(shown.at(-1)).toBe(2);
   });
 
@@ -1104,11 +1104,11 @@ describe("the player", () => {
     publish(timeline([2, 2, 2], [null, null, null], true, null, 1));
     player.seek(4.5);
     expect(seeks).toEqual([{ chapter: 2, seconds: 0.5 }]);
-    expect(player.tick()).toMatchObject({ now: 4.5, playback: "starting" });
+    expect(player.tick(0)).toMatchObject({ now: 4.5, playback: "starting" });
     expect(shown.at(-1)).toBeNull();
     publish(timeline([2, 2, 2], [null, null, done(2, 0)], true, null, 1));
     expect(plays()).toEqual([4.5]);
-    player.tick();
+    player.tick(0);
     expect(shown.at(-1)).toBe(2);
   });
 
@@ -1119,7 +1119,7 @@ describe("the player", () => {
     publish(timeline([2, 2], [done(2, 0), done(2, 0)], true, null, 1));
     expect(loads).toEqual([0, 1]);
     audio.advance(2.5);
-    expect(player.tick()?.now).toBeCloseTo(2.5);
+    expect(player.tick(0)?.now).toBeCloseTo(2.5);
     // Chapter 1's module changed: the build replaces it with a new drawing and a new sound.
     publish(timeline([2, 2], [done(2, 0), done(2, 1)], true, null, 1));
     expect(loads).toEqual([0, 1, 1]);
@@ -1127,8 +1127,8 @@ describe("the player", () => {
     expect(audios().map((m) => m.generation)).toEqual([1, 2]);
     expect(plays()).toEqual([0]);
     audio.advance(0.5);
-    expect(player.tick()).toMatchObject({ playback: "playing" });
-    expect(player.tick()?.now).toBeCloseTo(3);
+    expect(player.tick(0)).toMatchObject({ playback: "playing" });
+    expect(player.tick(0)?.now).toBeCloseTo(3);
   });
 
   test("a state that does not change a chapter sends nothing", async () => {
@@ -1173,7 +1173,7 @@ describe("the player with cues", () => {
     player.pause();
     publish(timeline([4], [{ length: 4, cues: [{ at: 0, length: 4, spoken: false }] }], true, null, 1));
     expect(loads).toEqual([0]);
-    expect(player.tick()).toMatchObject({ now: 0, playback: "paused" });
+    expect(player.tick(0)).toMatchObject({ now: 0, playback: "paused" });
     expect(shown.at(-1)).toBe(0);
     expect(plays()).toEqual([]);
   });
@@ -1188,7 +1188,7 @@ describe("the player with cues", () => {
     publish(timeline([4], [twoCues(true, false)], true, null, 1));
     expect(plays()).toEqual([]);
     // No sound of this video yet: it is starting.
-    expect(player.tick()).toMatchObject({ now: 0, playback: "starting" });
+    expect(player.tick(0)).toMatchObject({ now: 0, playback: "starting" });
     publish(timeline([4], [twoCues(true, true)], true, null, 1));
     expect(plays()).toEqual([0]);
   });
@@ -1201,13 +1201,13 @@ describe("the player with cues", () => {
     publish(timeline([4], [{ ...done(4, 0), audio: false }], true, { done: 2, total: 5 }, 1));
     expect(plays()).toEqual([]);
     const music = { kind: "music", done: 2, total: 5 };
-    expect(player.tick()).toMatchObject({ playback: "starting", waiting: true, loading: false, wait: music });
+    expect(player.tick(0)).toMatchObject({ playback: "starting", waiting: true, loading: false, wait: music });
     audio.advance(0.2);
-    expect(player.tick()).toMatchObject({ playback: "starting", loading: true, wait: music });
+    expect(player.tick(0)).toMatchObject({ playback: "starting", loading: true, wait: music });
     // The stems are loaded: the build mixes the chapter, and it plays.
     publish(timeline([4], [done(4, 0)], true, null, 1));
     expect(plays()).toEqual([0]);
-    expect(player.tick()).toMatchObject({ playback: "playing", loading: false, wait: null });
+    expect(player.tick(0)).toMatchObject({ playback: "playing", loading: false, wait: null });
   });
 
   test("a wait names the first step that blocks the sound: the build, the drawing, the speech", async () => {
@@ -1216,12 +1216,12 @@ describe("the player with cues", () => {
     player.choose("a", true);
     audio.advance(0.2);
     // No timeline yet: the build loads the project.
-    expect(player.tick()).toMatchObject({ loading: true, wait: { kind: "build" } });
+    expect(player.tick(0)).toMatchObject({ loading: true, wait: { kind: "build" } });
     // Chapter 1 is not drawn.
     publish(timeline([4, 4], [done(4, 0), null], true, null, 1));
     player.seek(5);
     audio.advance(0.2);
-    expect(player.tick()).toMatchObject({ loading: true, chapter: 1, wait: { kind: "draw", chapter: 1 } });
+    expect(player.tick(0)).toMatchObject({ loading: true, chapter: 1, wait: { kind: "draw", chapter: 1 } });
     // Chapter 1 is drawn: the start at 5 s needs its two cues to 6 s, of 2 and 3 sentences. The
     // first one is spoken.
     publish(
@@ -1242,7 +1242,7 @@ describe("the player with cues", () => {
         1,
       ),
     );
-    expect(player.tick()).toMatchObject({ loading: true, wait: { kind: "speech", done: 2, total: 5 } });
+    expect(player.tick(0)).toMatchObject({ loading: true, wait: { kind: "speech", done: 2, total: 5 } });
   });
 
   test("after a change of voice, the picture of the old voice stays while the player waits for the new drawing", async () => {
@@ -1251,20 +1251,20 @@ describe("the player with cues", () => {
     player.choose("a", true);
     publish(timeline([4, 4], [done(4, 0), done(4, 0)], true, null, 1));
     audio.advance(1);
-    player.tick();
-    expect(player.tick()).toMatchObject({ playback: "playing", waiting: false });
+    player.tick(0);
+    expect(player.tick(0)).toMatchObject({ playback: "playing", waiting: false });
     // The build keeps the drawings of the old voice for their picture, with no sound.
     publish(timeline([4, 4], [stale(done(4, 0)), stale(done(4, 0))], true, null, 1));
     audio.advance(0.5);
-    player.tick();
-    const moment = player.tick();
+    player.tick(0);
+    const moment = player.tick(0);
     expect(moment).toMatchObject({ waiting: true, loading: true, chapter: 0, wait: { kind: "draw", chapter: 0 } });
     expect(shown.at(-1)).toBe(0);
     // The new voice draws chapter 0: it plays again.
     publish(timeline([4, 4], [done(4, 1), stale(done(4, 0))], true, null, 1));
     audio.advance(0.1);
-    player.tick();
-    expect(player.tick()).toMatchObject({ waiting: false, wait: null });
+    player.tick(0);
+    expect(player.tick(0)).toMatchObject({ waiting: false, wait: null });
   });
 
   test("a pick of a voice is one wait at the position: the old voice stops at once, and it plays when 2 s of the new voice are ready", async () => {
@@ -1273,35 +1273,35 @@ describe("the player with cues", () => {
     player.choose("a", true);
     publish(timeline([4, 4], [done(4, 0), done(4, 0)], true, null, 1));
     audio.advance(1);
-    player.tick();
-    const at = player.tick()?.now ?? 0;
+    player.tick(0);
+    const at = player.tick(0)?.now ?? 0;
     expect(at).toBeGreaterThan(0.5);
     // The pick: the build still has the old voice.
     player.expect("phonon/hugh");
     audio.advance(0.5);
-    expect(player.tick()).toMatchObject({ waiting: true, loading: true, wait: { kind: "draw", chapter: 0 } });
+    expect(player.tick(0)).toMatchObject({ waiting: true, loading: true, wait: { kind: "draw", chapter: 0 } });
     // A new state of the build with the old voice: its chapters are not ready.
     publish(timeline([4, 4], [done(4, 0), done(4, 0)], true, null, 1));
     audio.advance(0.5);
-    expect(player.tick()).toMatchObject({ waiting: true, loading: true, wait: { kind: "draw", chapter: 0 } });
+    expect(player.tick(0)).toMatchObject({ waiting: true, loading: true, wait: { kind: "draw", chapter: 0 } });
     // The build has the new voice: the drawings of the old voice keep their picture.
     publish({ ...timeline([4, 4], [stale(done(4, 0)), stale(done(4, 0))], true, null, 1), voice: "phonon/hugh" });
     audio.advance(0.5);
-    expect(player.tick()).toMatchObject({ waiting: true, loading: true, wait: { kind: "draw", chapter: 0 } });
+    expect(player.tick(0)).toMatchObject({ waiting: true, loading: true, wait: { kind: "draw", chapter: 0 } });
     // The position did not move during the wait.
-    expect(player.tick()?.now).toBeCloseTo(at, 1);
+    expect(player.tick(0)?.now).toBeCloseTo(at, 1);
     // Chapter 0 is drawn, and 3 seconds of it are left: 2 s are ready, so it plays. It does not
     // wait for chapter 1.
     publish({ ...timeline([4, 4], [done(4, 1), stale(done(4, 0))], true, null, 1), voice: "phonon/hugh" });
     audio.advance(0.5);
-    player.tick();
-    expect(player.tick()).toMatchObject({ playback: "playing", waiting: false, wait: null });
-    expect(player.tick()?.now).toBeGreaterThan(at + 0.2);
+    player.tick(0);
+    expect(player.tick(0)).toMatchObject({ playback: "playing", waiting: false, wait: null });
+    expect(player.tick(0)?.now).toBeGreaterThan(at + 0.2);
     publish({ ...timeline([4, 4], [done(4, 1), done(4, 1)], true, null, 1), voice: "phonon/hugh" });
     // It plays into chapter 1 with no wait.
     audio.advance(3.5);
-    player.tick();
-    expect(player.tick()).toMatchObject({ playback: "playing", waiting: false, chapter: 1 });
+    player.tick(0);
+    expect(player.tick(0)).toMatchObject({ playback: "playing", waiting: false, chapter: 1 });
   });
 
   test("a pick of a voice while it plays is one wait with no gap: its steps in order (speech, drawing), at the position and playing; then no other wait", async () => {
@@ -1310,15 +1310,15 @@ describe("the player with cues", () => {
     player.choose("a", true);
     publish(timeline([4, 4, 4], [done(4, 0), done(4, 0), done(4, 0)], false, null, 1));
     audio.advance(1);
-    player.tick();
-    const at = player.tick()?.now ?? 0;
+    player.tick(0);
+    const at = player.tick(0)?.now ?? 0;
     /** Each frame from the pick on. */
     const frames: Moment[] = [];
     /** Lets the clock run for `seconds`, with a frame at each 50 ms. */
     const run = (seconds: number): void => {
       for (let left = seconds; left > 1e-9; left -= 0.05) {
         audio.advance(0.05);
-        const moment = player.tick();
+        const moment = player.tick(0);
         if (moment) frames.push(moment);
       }
     };
@@ -1378,8 +1378,8 @@ describe("the player with cues", () => {
     publish(timeline(lengths, [done(3, 0), done(84, 0), null], true, null, 1));
     player.seek(28);
     audio.advance(0.5);
-    player.tick();
-    expect(player.tick()).toMatchObject({ playback: "playing", waiting: false });
+    player.tick(0);
+    expect(player.tick(0)).toMatchObject({ playback: "playing", waiting: false });
     player.expect("phonon/hugh");
     publish({
       ...timeline(lengths, [stale(done(3, 0)), stale(done(84, 0)), null], true, null, 1),
@@ -1389,8 +1389,8 @@ describe("the player with cues", () => {
     // and does not make chapter 2 yet.
     publish({ ...timeline(lengths, [stale(done(3, 0)), done(84, 1), null], false, null, 1), voice: "phonon/hugh" });
     audio.advance(0.5);
-    player.tick();
-    expect(player.tick()).toMatchObject({ playback: "playing", waiting: false, wait: null });
+    player.tick(0);
+    expect(player.tick(0)).toMatchObject({ playback: "playing", waiting: false, wait: null });
   });
 
   test("a build that stops with less than 2 s ready after its place, while the player waits there, is an error: no wait with no end (#1091)", async () => {
@@ -1400,7 +1400,7 @@ describe("the player with cues", () => {
     publish(timeline([4, 4], [done(4, 0), null], true, null, 1));
     player.seek(5);
     audio.advance(0.5);
-    expect(player.tick()).toMatchObject({ waiting: true });
+    expect(player.tick(0)).toMatchObject({ waiting: true });
     expect(() => {
       publish(timeline([4, 4], [done(4, 0), null], false, null, 1));
     }).toThrow("the build stopped with 0.00 s ready after its place (5.00 s of 8.00 s)");
@@ -1413,9 +1413,9 @@ describe("the player with cues", () => {
     publish(timeline([4, 4], [done(4, 0), null], true, null, 1));
     player.seek(5);
     audio.advance(0.5);
-    expect(player.tick()).toMatchObject({ waiting: true });
+    expect(player.tick(0)).toMatchObject({ waiting: true });
     publish({ ...timeline([4, 4], [done(4, 0), null], false, null, 1), place: { chapter: 0, seconds: 0 } });
-    expect(player.tick()).toMatchObject({ waiting: true });
+    expect(player.tick(0)).toMatchObject({ waiting: true });
   });
 
   test("a chapter that waits for the speech of its cues names the speech, then the drawing", async () => {
@@ -1425,10 +1425,10 @@ describe("the player with cues", () => {
     publish({ ...timeline([4, 4], [done(4, 0), null], true, null, 1), speeches: [null, { done: 3, total: 8 }] });
     player.seek(5);
     audio.advance(0.2);
-    expect(player.tick()).toMatchObject({ loading: true, wait: { kind: "speak", chapter: 1, done: 3, total: 8 } });
+    expect(player.tick(0)).toMatchObject({ loading: true, wait: { kind: "speak", chapter: 1, done: 3, total: 8 } });
     // Every cue has its speech: the engine draws the chapter.
     publish({ ...timeline([4, 4], [done(4, 0), null], true, null, 1), speeches: [null, { done: 8, total: 8 }] });
-    expect(player.tick()).toMatchObject({ loading: true, wait: { kind: "draw", chapter: 1 } });
+    expect(player.tick(0)).toMatchObject({ loading: true, wait: { kind: "draw", chapter: 1 } });
   });
 
   test("a pick in a silence (a title card) waits for the speech of the new voice after it, then plays once", async () => {
@@ -1438,7 +1438,7 @@ describe("the player with cues", () => {
     player.choose("a", true);
     publish(timeline([2, 4], [title, done(4, 0)], true, null, 1));
     audio.advance(1);
-    player.tick();
+    player.tick(0);
     player.expect("phonon/hugh");
     // The new voice draws the title card and chapter 1, and its first cue is not spoken: the
     // silence of the title card is ready, but the speech after it is not.
@@ -1454,15 +1454,15 @@ describe("the player with cues", () => {
       voice: "phonon/hugh",
     });
     audio.advance(0.5);
-    expect(player.tick()).toMatchObject({ waiting: true, loading: true, wait: { kind: "speech", done: 0, total: 2 } });
+    expect(player.tick(0)).toMatchObject({ waiting: true, loading: true, wait: { kind: "speech", done: 0, total: 2 } });
     // The first cue is spoken: it plays, and it does not wait again.
     publish({ ...timeline([2, 4], [title, done(4, 1)], true, null, 1), voice: "phonon/hugh" });
     audio.advance(0.1);
-    player.tick();
-    expect(player.tick()).toMatchObject({ playback: "playing", waiting: false });
+    player.tick(0);
+    expect(player.tick(0)).toMatchObject({ playback: "playing", waiting: false });
     audio.advance(2);
-    player.tick();
-    expect(player.tick()).toMatchObject({ playback: "playing", waiting: false });
+    player.tick(0);
+    expect(player.tick(0)).toMatchObject({ playback: "playing", waiting: false });
   });
 
   test("a failed build during a wait: the indicator shows its error", async () => {
@@ -1471,9 +1471,9 @@ describe("the player with cues", () => {
     player.choose("a", true);
     publish(timeline([4], [null], true, null, 1));
     audio.advance(0.2);
-    expect(player.tick()).toMatchObject({ loading: true, error: null });
+    expect(player.tick(0)).toMatchObject({ loading: true, error: null });
     publish({ ...timeline([4], [null], false, null, 1), errors: [failure("the import failed")] });
-    expect(player.tick()).toMatchObject({ waiting: false, wait: null, error: "The video could not be built." });
+    expect(player.tick(0)).toMatchObject({ waiting: false, wait: null, error: "The video could not be built." });
   });
 
   test("stems that do not load: the build fails, and the player does not wait for them", async () => {
@@ -1485,7 +1485,7 @@ describe("the player with cues", () => {
       errors: [failure("The music could not load: HTTP 404")],
     });
     audio.advance(0.2);
-    expect(player.tick()).toMatchObject({ playback: "starting", waiting: false, loading: false, wait: null });
+    expect(player.tick(0)).toMatchObject({ playback: "starting", waiting: false, loading: false, wait: null });
   });
 
   test("the audio of a chapter plays on under the next chapter, also when the build drops the chapter", async () => {
@@ -1495,7 +1495,7 @@ describe("the player with cues", () => {
     // Chapter 0 has 1 s of music after its end: it crossfades into chapter 1.
     publish(timeline([4, 4], [{ ...done(4, 0), tail: 1, music: 0.05 }, done(4, 0)], true, null, 1));
     audio.advance(4.3);
-    player.tick();
+    player.tick(0);
     // The build keeps chapters 1 and 2: it drops chapter 0, whose last second still plays.
     publish(timeline([4, 4], [null, done(4, 0)], true, null, 1));
     expect(audios().at(-1)).toMatchObject({ generation: 1, drop: [0] });
@@ -1503,7 +1503,7 @@ describe("the player with cues", () => {
     // Under the start of chapter 1: its cue and the tail of chapter 0; then its cue alone.
     expect(at(4.6)).toBeCloseTo(0.15, 6);
     expect(at(5.4)).toBeCloseTo(0.1, 6);
-    expect(player.tick()?.playback).toBe("playing");
+    expect(player.tick(0)?.playback).toBe("playing");
   });
 
   test("a seek into the first second of a chapter also plays the last second of the chapter before", async () => {
@@ -1543,7 +1543,7 @@ describe("the player with cues", () => {
     // From second 2, the silence to second 6 is ready: it plays.
     expect(plays()).toEqual([0, 2]);
     audio.advance(1);
-    expect(player.tick()?.now).toBeCloseTo(3);
+    expect(player.tick(0)?.now).toBeCloseTo(3);
   });
 
   test("a late cue: the sound stalls at its start, and playback starts again when its sound comes", async () => {
@@ -1553,18 +1553,18 @@ describe("the player with cues", () => {
     publish(timeline([4], [halves(false)], true, null, 1));
     expect(plays()).toEqual([0]);
     audio.advance(3);
-    expect(player.tick()).toMatchObject({ now: 2, playback: "playing" });
+    expect(player.tick(0)).toMatchObject({ now: 2, playback: "playing" });
     // The sound fell to 0 at the start of the late cue, in `FADE`.
     expect(out[1890]).toBeCloseTo(0.1, 6);
     expect(out[1999]).toBeLessThanOrEqual(Math.fround(0.1 / F));
     expect(largest(out.slice(0, 2000))).toBeLessThanOrEqual(0.1 / F + 1e-6);
     expect(out.slice(2000, 3000)).toEqual(Array.from({ length: 1000 }, () => 0));
     audio.advance(1);
-    expect(player.tick()).toMatchObject({ now: 2, playback: "playing" });
+    expect(player.tick(0)).toMatchObject({ now: 2, playback: "playing" });
     publish(timeline([4], [halves(true)], true, null, 1));
     expect(plays()).toEqual([0, 2]);
     audio.advance(0.5);
-    expect(player.tick()?.now).toBeCloseTo(2.5);
+    expect(player.tick(0)?.now).toBeCloseTo(2.5);
   });
 
   test("a cue spoken while its chapter plays: the page sends its samples from its place, and the sound does not move", async () => {
@@ -1581,9 +1581,9 @@ describe("the player with cues", () => {
       [1, [2 * MIX]],
     ]);
     expect(plays()).toEqual([0]);
-    expect(player.tick()?.now).toBeCloseTo(0.5);
+    expect(player.tick(0)?.now).toBeCloseTo(0.5);
     audio.advance(3.6);
-    expect(player.tick()).toMatchObject({ now: 4, playback: "ended" });
+    expect(player.tick(0)).toMatchObject({ now: 4, playback: "ended" });
     // No step but the rise, the fall at the end, and the one step of the fake mix from the first
     // cue (0.1) to the second (0.2).
     const steps = out.flatMap((value, i) => {
@@ -1600,17 +1600,17 @@ describe("the player with cues", () => {
     player.choose("a", true);
     publish(timeline([4], [quarters(3)], true, null, 1));
     audio.advance(0.3);
-    player.tick();
+    player.tick(0);
     publish(timeline([4], [quarters(4)], true, null, 1));
     audio.advance(0.3);
-    player.tick();
+    player.tick(0);
     expect(audios().map((m) => [m.generation, m.chapters.map((c) => c.from), m.limit])).toEqual([
       [1, [0], 3],
       [1, [3 * MIX], 4],
     ]);
     expect(plays()).toEqual([0]);
     audio.advance(3.6);
-    expect(player.tick()).toMatchObject({ playback: "ended" });
+    expect(player.tick(0)).toMatchObject({ playback: "ended" });
   });
 
   test("a narrator that is late: playback holds at the position when fewer than 2 s are ready (#1022)", async () => {
@@ -1622,12 +1622,12 @@ describe("the player with cues", () => {
     // At 0.3 s, 1.7 s are ready after the position: it holds there, and the indicator names the
     // speech after the delay.
     audio.advance(0.3);
-    expect(player.tick()).toMatchObject({ playback: "playing", waiting: true, loading: false });
+    expect(player.tick(0)).toMatchObject({ playback: "playing", waiting: true, loading: false });
     audio.advance(0.2);
-    expect(player.tick()).toMatchObject({ waiting: true, loading: true, wait: { kind: "speech" } });
+    expect(player.tick(0)).toMatchObject({ waiting: true, loading: true, wait: { kind: "speech" } });
     // The next cue: 2.7 s are ready, and it plays again from the place of the hold.
     publish(timeline([4], [quarters(3)], true, null, 1));
-    expect(player.tick()).toMatchObject({ playback: "playing", waiting: false });
+    expect(player.tick(0)).toMatchObject({ playback: "playing", waiting: false });
     expect(plays()).toEqual([0, 0.3]);
   });
 
@@ -1638,12 +1638,12 @@ describe("the player with cues", () => {
     publish(timeline([4, 4], [done(4, 0), null], true, null, 1));
     player.seek(3);
     // Only 1 s is ready after the position: it waits.
-    expect(player.tick()).toMatchObject({ waiting: true });
+    expect(player.tick(0)).toMatchObject({ waiting: true });
     // The next chapter is drawn, and its first 2 cues of 1 s are spoken: 3 s are ready.
     publish(timeline([4, 4], [done(4, 0), quarters(2)], true, null, 1));
     expect(plays().at(-1)).toBe(3);
     audio.advance(0.5);
-    expect(player.tick()).toMatchObject({ playback: "playing", waiting: false });
+    expect(player.tick(0)).toMatchObject({ playback: "playing", waiting: false });
   });
 
   test("the 2 s rule does not wait for the rest of a chapter: its first cues play while its last cue is not spoken (#1092)", async () => {
@@ -1655,7 +1655,7 @@ describe("the player with cues", () => {
     publish(timeline([4], [quarters(3)], true, null, 1));
     expect(plays()).toEqual([0]);
     audio.advance(0.5);
-    expect(player.tick()).toMatchObject({ playback: "playing", waiting: false });
+    expect(player.tick(0)).toMatchObject({ playback: "playing", waiting: false });
   });
 
   test("the picture and the time follow the sound at the speaker, and skip to it after a late frame", async () => {
@@ -1666,15 +1666,37 @@ describe("the player with cues", () => {
     publish(timeline([4], [done(4, 0)], true, null, 1));
     // The sound starts at audio time 0; the speaker plays it 0.2 s later.
     audio.advance(0.1);
-    expect(player.tick()?.now).toBeCloseTo(0);
+    expect(player.tick(0)?.now).toBeCloseTo(0);
     audio.advance(0.5);
-    expect(player.tick()?.now).toBeCloseTo(0.4);
+    expect(player.tick(0)?.now).toBeCloseTo(0.4);
     // A frame 1.5 s late: the picture shows the frame of the sound, and skips the frames between.
     audio.advance(1.5);
-    expect(player.tick()?.now).toBeCloseTo(1.9);
+    expect(player.tick(0)?.now).toBeCloseTo(1.9);
     expect(frames.at(-1)).toBeCloseTo(1.9 * 60);
     // The position that the build gets is the sound that the worklet makes: 0.2 s ahead.
     expect(player.position()).toBeCloseTo(2.1);
+  });
+
+  test("the picture is of the sound at the time when it is on the screen, at each speed; a pause and a seek of a paused player show their own place, and the picture stops at the end", async () => {
+    await using _run = await videoRun(await pageEngine());
+    const { player, publish, timeline, audio } = setup();
+    player.speed(2);
+    player.choose("a", true);
+    publish(timeline([4, 4], [done(4, 0), done(4, 5)], true, null, 2));
+    audio.advance(1);
+    expect(player.tick(0)?.now).toBeCloseTo(2);
+    // 0.03 s of sound is 0.06 video seconds at 2×.
+    expect(player.tick(0.03)?.now).toBeCloseTo(2.06);
+    audio.advance(2.99);
+    expect(player.tick(0.03)?.now).toBe(8);
+    player.seek(3);
+    audio.advance(0.5);
+    player.pause();
+    const paused = player.position();
+    audio.advance(0.5);
+    expect(player.tick(0.03)?.now).toBe(paused);
+    player.seek(5);
+    expect(player.tick(0.03)?.now).toBe(5);
   });
 
   test("a new audio of a chapter that has not started: the page sends its new samples in the same generation", async () => {
@@ -1739,7 +1761,7 @@ describe("the player with cues", () => {
     expect(audios().map((m) => m.generation)).toEqual([1, 2]);
     expect(plays()).toEqual([0]);
     audio.advance(1);
-    expect(player.tick()?.now).toBeCloseTo(2);
+    expect(player.tick(0)?.now).toBeCloseTo(2);
     expect(largest(out)).toBeLessThanOrEqual(0.1 / F + 1e-6);
   });
 
@@ -1759,8 +1781,8 @@ describe("the player with cues", () => {
       ),
     );
     audio.advance(1);
-    expect(player.tick()).toMatchObject({ playback: "playing", waiting: true });
-    expect(player.tick()?.now).toBeCloseTo(1, 1);
+    expect(player.tick(0)).toMatchObject({ playback: "playing", waiting: true });
+    expect(player.tick(0)?.now).toBeCloseTo(1, 1);
     expect(out.slice(1100)).toEqual(Array.from({ length: out.length - 1100 }, () => 0));
     expect(largest(out)).toBeLessThanOrEqual(0.1 / F + 1e-6);
     publish(timeline([4], [done(4, 1)], true, null, 1));
@@ -1776,17 +1798,17 @@ describe("the chapter window", () => {
     publish(timeline([4, 4, 4], [done(4, 0), done(4, 0), null], true, null, 1));
     expect(loads).toEqual([0, 1]);
     audio.advance(0.5);
-    player.tick();
+    player.tick(0);
     expect(seeks).toEqual([]);
     // Cross into chapter 1: notifies the build at once.
     audio.advance(3.55);
-    player.tick();
+    player.tick(0);
     expect(seeks).toHaveLength(1);
     expect(seeks[0]?.chapter).toBe(1);
     expect(seeks[0]?.seconds).toBeCloseTo(0.05);
     // A tick less than 1 s later does not notify again.
     audio.advance(0.5);
-    player.tick();
+    player.tick(0);
     expect(seeks).toHaveLength(1);
     // Build drops chapter 0 and adds chapter 2: view.remove(0) runs, and the sound plays on.
     publish(timeline([4, 4, 4], [null, done(4, 0), done(4, 0)], false, null, 1));
@@ -1795,11 +1817,11 @@ describe("the chapter window", () => {
     expect(plays()).toEqual([0]);
     // Playback keeps advancing through chapter 1 and into chapter 2 without snapping back to 0.
     audio.advance(2);
-    const mid = player.tick();
+    const mid = player.tick(0);
     expect(mid?.playback).toBe("playing");
     expect(mid?.now).toBeCloseTo(6.55);
     audio.advance(1.5);
-    const ch2 = player.tick();
+    const ch2 = player.tick(0);
     expect(ch2?.playback).toBe("playing");
     expect(ch2?.now).toBeCloseTo(8.05);
     expect(seeks.map((place) => place.chapter)).toEqual([1, 1, 2]);
@@ -1811,7 +1833,7 @@ describe("the chapter window", () => {
     player.choose("a", true);
     publish(timeline([2, 2, 2], [done(2, 0), done(2, 0), null], true, null, 1));
     audio.advance(2);
-    player.tick();
+    player.tick(0);
     expect(seeks).toEqual([{ chapter: 1, seconds: 0 }]);
     publish(timeline([2, 2, 2], [null, done(2, 0), done(2, 0)], false, null, 1));
     expect(removed).toEqual([0]);
@@ -1824,11 +1846,11 @@ describe("the chapter window", () => {
     player.choose("a", true);
     publish(timeline([4, 4], [done(4, 0), done(4, 0)], false, null, 1));
     audio.advance(4.5);
-    player.tick();
+    player.tick(0);
     expect(seeks).toHaveLength(1);
     expect(seeks[0]?.chapter).toBe(1);
     audio.advance(4.5);
-    expect(player.tick()?.playback).toBe("ended");
+    expect(player.tick(0)?.playback).toBe("ended");
     const before = seeks.length;
     player.play();
     expect(seeks).toHaveLength(before + 1);
