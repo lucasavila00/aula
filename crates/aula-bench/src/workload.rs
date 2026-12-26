@@ -6,15 +6,17 @@
 //! component, so a native run cannot load them. This is the same mix of calls in Rust, with
 //! text (many glyph paths), `Transform` of text, `animate`, `create` and `fade_out`.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 use aula_mobject::anim::{animate, create, fade_in, fade_out, transform};
 use aula_mobject::color::{BLACK, WHITE};
-use aula_mobject::shapes::{circle, line, rectangle};
+use aula_mobject::motion::{ValueTracker, always_redraw};
+use aula_mobject::shapes::{ArrowOpts, arrow, brace, circle, line, rectangle};
 use aula_mobject::text::text;
 use aula_mobject::{Color, Mob};
 use aula_scene::{Recorder, Recording};
+use aula_stage::chapter::Timed;
 use aula_stage::narration::{Cue, Word};
 use aula_stage::{Chapter, FrameSink, Header, Narration, Options};
 
@@ -159,6 +161,61 @@ pub fn recorded(paragraphs: usize, stretch: f64) -> Recording {
     let recording = Rc::new(RefCell::new(Recording::default()));
     run(paragraphs, stretch, Box::new(Recorder(recording.clone())));
     Rc::try_unwrap(recording).ok().expect("one owner").into_inner()
+}
+
+/// A shape that code draws again: from a box that moves and a number that rises from 0 to 1.
+type Draw = fn(&Mob, f64) -> Mob;
+
+/// The shapes of [`redraw`], by their names: an arrow, a label and a brace at the box, and a curve of 121 points.
+pub const REDRAWS: [(&str, Draw); 4] = [
+    ("arrow", |m, _| arrow([-3.0, -2.0], m.get_left(), ArrowOpts::default())),
+    ("label", |m, _| {
+        text("label", 24.0, WHITE).expect("the house font").next_to(m, [0.0, 1.0], 0.25)
+    }),
+    ("brace", |m, _| brace(m, [0.0, -1.0], 0.2, 2.0).expect("a brace").0),
+    ("curve", |_, k| {
+        let at = |i: u32| f64::from(i) * 0.05;
+        let points: Vec<_> =
+            (0..=120).map(|i| [at(i) - 3.0, (at(i) * (1.0 + 2.0 * k)).sin()]).collect();
+        let curve = Mob::group([]);
+        curve.set_points_smoothly(&points);
+        curve
+    }),
+];
+
+/// A chapter with one play, in which `draw` draws a shape again on each step (none: nothing is drawn again), with its
+/// frames recorded: the number of times that `draw` ran.
+pub fn redraw(draw: Option<Draw>) -> usize {
+    let steps = Rc::new(Cell::new(0));
+    let recording = Rc::new(RefCell::new(Recording::default()));
+    let sink = Box::new(Recorder(recording));
+    let mut s = Chapter::new(&narration(1, 1.0), 1, 2, BLACK, Options { lint: false }, Some(sink));
+    s.header(
+        &here!(),
+        Header { heading: "A request reaches the server.", metaphor: "a letter", camera: "off" },
+    );
+    s.paragraph(&here!(), vec![]).unwrap();
+    s.say(&here!(), SENTENCES[0]).unwrap();
+    s.show(&here!(), "a box moves", Some("4s")).unwrap();
+    let boxed = rectangle(1.0, 1.0).move_to([-1.0, 0.0]);
+    let progress = ValueTracker::new(0.0);
+    s.add(&boxed);
+    if let Some(draw) = draw {
+        let (steps, boxed, progress) = (steps.clone(), boxed.clone(), progress.clone());
+        s.add(&always_redraw(move || {
+            steps.set(steps.get() + 1);
+            draw(&boxed, progress.get_value())
+        }));
+    }
+    let shifted = animate(&boxed, |m| {
+        m.shift([4.0, 1.0]);
+    });
+    s.play(&here!(), vec![shifted, progress.animate_to(1.0)].run_time(4.0)).unwrap();
+    for sentence in &SENTENCES[1..] {
+        s.say(&here!(), sentence).unwrap();
+    }
+    s.finish().unwrap();
+    steps.get()
 }
 
 #[cfg(test)]

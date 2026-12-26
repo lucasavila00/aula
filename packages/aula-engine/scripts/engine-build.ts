@@ -331,6 +331,17 @@ const GLUE_EDITS = [
   // A set that nothing reads: it has the address of each handle that the engine ever made. JavaScript permits
   // 2^24 values in a set, and the engine stopped at the next handle.
   ["if (trackRep) table._createdReps.add(rep);", ""],
+  // Each read of a result asks for the view of the memory. The getters `view.buffer` and `memory.buffer` are slow. When
+  // the memory grows, its old buffer has no bytes, so an array of that buffer has the length 0.
+  [
+    "const $cm$dataView = (context, memory) => context.view.buffer === memory.buffer ? context.view : context.view = new DataView(memory.buffer);",
+    `const $cm$dataView = (context, memory) => {
+  if (context.memory === memory && context.bytes.length !== 0) return context.view;
+  context.memory = memory;
+  context.bytes = new Uint8Array(memory.buffer);
+  return context.view = new DataView(memory.buffer);
+};`,
+  ],
   // The error in place of a `RangeError` keeps it: a full call stack is not a full memory.
   [
     'err = new RuntimeError("out of bounds memory access");',

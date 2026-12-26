@@ -74,7 +74,6 @@ import {
 import type { Theme } from "./theme.ts";
 import { type ChapterFacts, type Notes, OrderRules, type ParagraphFacts, timedFindings } from "./rules.ts";
 import {
-  angleOfVector,
   getSmoothCubicBezierHandlePoints,
   interpolate,
   shoelaceDirection,
@@ -259,8 +258,9 @@ interface RunState {
   /** The engine chapters of the run. */
   chapters: RawChapter[];
   /** The one wrapper of each live node, by `id()`. A live wrapper holds its node, so the id of
-   * a live wrapper is not used by another node. */
-  wrappers: Map<number, WeakRef<Mobject>>;
+   * a live wrapper is not used by another node. The map holds a wrapper that `alwaysRedraw` made to the end of its
+   * step (`redraw`), and only a weak reference of another one. */
+  wrappers: Map<number, WeakRef<Mobject> | Mobject>;
 }
 
 /** The state of each engine client of the process, by its client. */
@@ -275,6 +275,12 @@ function state(): RunState {
     states.set(client, found);
   }
   return found;
+}
+
+/** The wrapper of node `id`, or undefined. */
+function wrapperOf(wrappers: RunState["wrappers"], id: number): Mobject | undefined | null {
+  const found = wrappers.get(id);
+  return found instanceof WeakRef ? found.deref() : found;
 }
 
 /** The run of a wrapper that the make function of `alwaysRedraw` made: the engine freed it
@@ -489,14 +495,14 @@ export interface MobjectAttributes {
 /** Deletes the entry of a collected wrapper in the state of its engine client. */
 const collected = new FinalizationRegistry<{ state: WeakRef<RunState>; id: number }>(({ state: owner, id }) => {
   const wrappers = owner.deref()?.wrappers;
-  if (wrappers != null && wrappers.get(id)?.deref() == null) wrappers.delete(id);
+  if (wrappers != null && wrapperOf(wrappers, id) == null) wrappers.delete(id);
 });
 
 /** The wrapper of the node of `handle`: the one that exists, or a new Mobject. An unused
  * handle is freed when it is collected (jco's dispose of a handle from a list frees the
  * wrong handle). */
 export function wrap(handle: RawMobject): Mobject {
-  return state().wrappers.get(handle.id())?.deref() ?? new Mobject(handle);
+  return wrapperOf(state().wrappers, handle.id()) ?? new Mobject(handle);
 }
 
 /** The handles that came in a list (`children`, `family`, `mobjects`): jco's dispose of one of
@@ -554,7 +560,7 @@ function redraw(make: () => Mobject): void {
     // A list that `make` read can have wrappers that it made.
     for (const m of read) for (const lists of Object.values(kept)) lists.delete(m);
     for (const m of made) {
-      if (wrappers.get(m[ID])?.deref() === m) wrappers.delete(m[ID]);
+      if (wrapperOf(wrappers, m[ID]) === m) wrappers.delete(m[ID]);
       m[RUN] = REDRAWN;
       if (!listed.has(m[RAW])) m[RAW][Symbol.dispose]();
     }
@@ -564,17 +570,18 @@ function redraw(make: () => Mobject): void {
 /** An integer property key, as Python indexes (negative from the end). */
 const INDEX = /^-?\d+$/;
 
-/** `group[i]`: child `i` (negative from the end), or undefined. */
-const indexing: ProxyHandler<Mobject> = {
-  get(target, key, receiver) {
-    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the receiver is the Proxy of this Mobject
-    if (typeof key === "string" && INDEX.test(key)) return (receiver as Mobject).split().at(Number(key));
-    const value: unknown = Reflect.get(target, key, receiver);
-    if (typeof value !== "function" || typeof key !== "string" || !isMethod(target, key)) return value;
-    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the receiver is the Proxy of this Mobject, and a method takes any arguments
-    return bound(receiver as Mobject, key, value as (...args: never[]) => unknown);
+/** `group[i]`: child `i` (negative from the end), or undefined. This is the end of the prototypes of each Mobject, so
+ * only a key that no object and no class has comes here: JavaScript reads the other keys with no Proxy between. */
+const indexing = new Proxy(
+  {},
+  {
+    get(target, key, receiver) {
+      // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the receiver is the Mobject that has these prototypes
+      if (typeof key === "string" && INDEX.test(key)) return (receiver as Mobject).split().at(Number(key));
+      return Reflect.get(target, key, receiver);
+    },
   },
-};
+);
 
 /** The Mobject of a method that `mob.method` gave (Python's `method.__self__`). */
 export const METHOD_SELF = Symbol("aula.methodSelf");
@@ -589,32 +596,53 @@ export interface BoundMethod {
   readonly [METHOD_FUNC]: (...args: never[]) => unknown;
 }
 
-const boundMethods = new WeakMap<Mobject, Map<string, BoundMethod>>();
+/** A method while `bound` makes it. */
+type Bound = ((...args: never[]) => unknown) & {
+  [METHOD_SELF]?: Mobject | undefined | null;
+  [METHOD_FUNC]?: BoundMethod[typeof METHOD_FUNC] | undefined | null;
+};
 
-/** True when `key` is a method of the class of `target` (not a getter, not the constructor). */
-function isMethod(target: object, key: string): boolean {
-  if (key === "constructor") return false;
-  for (let o: object | null | undefined = Object.getPrototypeOf(target); o != null; o = Object.getPrototypeOf(o)) {
-    const d = Object.getOwnPropertyDescriptor(o, key);
-    if (d != null) return typeof d.value === "function";
-  }
-  return false;
+/** The method `f` of `self`. Each read of `mob.shift` makes a new one: when the call follows, V8 removes the object
+ * and puts the method in its place. It does so with `bind` and an assignment for each property, and not with a function
+ * that calls `f` or with `Object.assign`. */
+function bound(self: Mobject, f: (...args: never[]) => unknown): BoundMethod {
+  const method: Bound = f.bind(self);
+  method[METHOD_SELF] = self;
+  method[METHOD_FUNC] = f;
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- it has both properties now
+  return method as BoundMethod;
 }
 
-function bound(self: Mobject, key: string, f: (...args: never[]) => unknown): BoundMethod {
-  let methods = boundMethods.get(self);
-  if (methods == null) {
-    methods = new Map();
-    boundMethods.set(self, methods);
+/** True when `a` and `b` are one function, or the same method of the same Mobject. */
+function sameFunction(a: object, b: object): boolean {
+  if (a === b) return true;
+  if (!(METHOD_FUNC in a && METHOD_FUNC in b && METHOD_SELF in a && METHOD_SELF in b)) return false;
+  return a[METHOD_FUNC] === b[METHOD_FUNC] && a[METHOD_SELF] === b[METHOD_SELF];
+}
+
+/** The prototypes that have bound methods. */
+const withBoundMethods = new WeakSet<object>();
+
+/** Makes each method of the class of `prototype`, and of the classes below it up to Mobject, a getter that gives the
+ * method bound to its object. The first object of a class calls it. */
+function bindMethods(prototype: object): void {
+  if (withBoundMethods.has(prototype)) return;
+  withBoundMethods.add(prototype);
+  for (const [key, { value: f }] of Object.entries(Object.getOwnPropertyDescriptors(prototype))) {
+    if (key === "constructor" || typeof f !== "function") continue;
+    Object.defineProperty(prototype, key, {
+      configurable: true,
+      get(this: Mobject) {
+        return bound(this, f);
+      },
+      // An author can put a method of their own on one object.
+      set(this: Mobject, value: unknown) {
+        Object.defineProperty(this, key, { value, configurable: true, enumerable: true, writable: true });
+      },
+    });
   }
-  const known = methods.get(key);
-  if (known != null && known[METHOD_FUNC] === f) return known;
-  const method = Object.assign((...args: never[]): unknown => Reflect.apply(f, self, args), {
-    [METHOD_SELF]: self,
-    [METHOD_FUNC]: f,
-  });
-  methods.set(key, method);
-  return method;
+  if (prototype === Mobject.prototype) Object.setPrototypeOf(prototype, indexing);
+  else bindMethods(Object.getPrototypeOf(prototype));
 }
 
 /** One node of the picture tree. Each node has one Mobject: `group[0] === circle` when `circle`
@@ -654,12 +682,15 @@ export class Mobject {
     this[RAW] = handle;
     this[RUN] = current.run;
     this[ID] = handle.id();
-    const self = new Proxy(this, indexing);
-    current.wrappers.set(this[ID], new WeakRef(self));
-    collected.register(self, { state: new WeakRef(current), id: this[ID] });
-    redrawing?.made.push(self);
-    // oxlint-disable-next-line no-constructor-return -- the Proxy gives `group[i]`; it is the one wrapper of the node
-    return self;
+    bindMethods(new.target.prototype);
+    if (redrawing == null) {
+      current.wrappers.set(this[ID], new WeakRef(this));
+      collected.register(this, { state: new WeakRef(current), id: this[ID] });
+    } else {
+      // `redraw` frees it at the end of the step.
+      current.wrappers.set(this[ID], this);
+      redrawing.made.push(this);
+    }
   }
 
   // tree
@@ -1284,11 +1315,8 @@ export class Mobject {
    * moves. */
   putStartAndEndOn(start: Point, end: Point): this {
     const [s0, e0] = this.getStartAndEnd();
-    const [v0, v1] = [sub(e0, s0), sub(end, start)];
-    if (v0[0] === 0 && v0[1] === 0) return this.shift(sub(start, s0));
-    return this.scale(norm(v1) / norm(v0), { aboutPoint: s0 })
-      .rotate(angleOfVector(v1) - angleOfVector(v0), { aboutPoint: s0 })
-      .shift(sub(start, s0));
+    raw(this).putEndsOn(s0, e0, start, end);
+    return this;
   }
   /** Puts each submobject next to the one before it in `direction`. `center` (true) then
    * moves the group to the origin; `alignedEdge` lines up the edges of the submobjects. */
@@ -2201,10 +2229,10 @@ export class Mobject {
   /** Removes `updateFunction` from the updaters of this node (Manim `remove_updater`). */
   removeUpdater(updateFunction: (mobject: this) => void): this {
     const list = updatersOf.get(this) ?? [];
-    for (const e of list) if (e.f === updateFunction) raw(this).removeUpdater(e.id);
+    for (const e of list) if (sameFunction(e.f, updateFunction)) raw(this).removeUpdater(e.id);
     updatersOf.set(
       this,
-      list.filter((e) => e.f !== updateFunction),
+      list.filter((e) => !sameFunction(e.f, updateFunction)),
     );
     return this;
   }

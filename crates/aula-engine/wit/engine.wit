@@ -222,6 +222,11 @@ interface engine {
     bottom: func() -> f64;
     start: func() -> result<point, diagnostic>;
     end: func() -> result<point, diagnostic>;
+    /// The first and the last control point of the own path; none with no points.
+    path-ends: func() -> option<tuple<point, point>>;
+    /// Scales, turns and moves the family about the point `start`, so that `start` and `end` go to `to-start` and
+    /// `to-end`.
+    put-ends-on: func(start: point, end: point, to-start: point, to-end: point) -> result<_, diagnostic>;
     is-closed: func() -> bool;
     bezier-tuples: func() -> list<tuple<point, point, point, point>>;
     point-from-proportion: func(alpha: f64) -> result<point, diagnostic>;

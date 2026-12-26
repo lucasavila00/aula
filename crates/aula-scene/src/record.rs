@@ -49,10 +49,11 @@
 //! the chapter. The engine gives its keys ([`FrameSink::camera`]), and the leaves of the chrome
 //! ([`FrameSink::chrome`]), which the camera does not move.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 use std::rc::Rc;
 
 use aula_mobject::declare::{Clock as DeclaredClock, Parent, Segment as DeclaredSegment};
+use aula_mobject::ids::{IdMap, IdSet};
 use aula_mobject::limits::{Breach, grouped};
 use aula_mobject::rate::{Named, Rate, table_at};
 use aula_mobject::{ImageFile, Mob, SCALE};
@@ -341,7 +342,7 @@ pub struct Recording {
     pub(crate) end: usize,
     pub(crate) spans: Vec<Span>,
     /// Open span of each leaf on screen at the last frame.
-    pub(crate) open: HashMap<usize, usize>,
+    pub(crate) open: IdMap<usize>,
     /// The picture files of the rounds of the loops: a picture layer of a round names its file by
     /// its place here.
     pub(crate) files: Vec<Rc<ImageFile>>,
@@ -354,7 +355,7 @@ pub struct Recording {
     /// The serial numbers of the top-level objects of the stage at the last walk.
     pub(crate) tops: Vec<usize>,
     /// The serial numbers of every member of the stage at the last walk.
-    pub(crate) on_stage: HashSet<usize>,
+    pub(crate) on_stage: IdSet,
     /// The count of the changes of children at the last frame ([`aula_mobject::structure`]).
     pub(crate) structure: u64,
     /// The count of the reads of the written nodes after the last one of this recording
@@ -366,9 +367,9 @@ pub struct Recording {
     pub(crate) dirty: bool,
     /// The leaves of the chrome (the card and the docked heading): the camera does not move
     /// them.
-    pub(crate) chrome: HashSet<usize>,
+    pub(crate) chrome: IdSet,
     /// The leaves of the notice: chrome too, and every frame draws them (#1344).
-    pub(crate) notice: HashSet<usize>,
+    pub(crate) notice: IdSet,
     /// The keys of the camera of the camera mode ([`aula_stage::camera`]): with keys, the file
     /// has a camera layer, and it is the parent of each layer that is not chrome.
     pub(crate) camera: Vec<Key>,
@@ -383,16 +384,16 @@ pub struct Recording {
     pub(crate) stopped: bool,
     /// The leaves that a declared animation of the play that runs draws, by their serial
     /// number ([`aula_mobject::declare`]).
-    pub(crate) active: HashMap<usize, Active>,
+    pub(crate) active: IdMap<Active>,
     /// The leaves that two animations of the play that runs declared from the same step: the
     /// recording reads their looks.
-    pub(crate) observed: HashSet<usize>,
+    pub(crate) observed: IdSet,
     /// The clocks of the scene, in the order of their making.
     pub(crate) clocks: Vec<SceneClock>,
     /// The place in `clocks` of each clock of the engine.
     pub(crate) clock_ids: HashMap<u32, u32>,
     /// The run of each loop that is on the stage, in `runs`.
-    pub(crate) loops: HashMap<usize, usize>,
+    pub(crate) loops: IdMap<usize>,
     /// The runs of the loops of the chapter.
     pub(crate) runs: Vec<Run>,
     /// The outlines of the scene, each one time.
@@ -406,7 +407,7 @@ pub struct Recording {
     /// The line of the call that runs.
     pub(crate) place: Place,
     /// The line that first showed each leaf, in `places` ([`Recording::weigh`]).
-    pub(crate) place_of: HashMap<usize, u32>,
+    pub(crate) place_of: IdMap<u32>,
     /// The declarations of the chapter so far.
     pub(crate) declarations: usize,
 }
@@ -514,7 +515,7 @@ pub(crate) type Drawn = (Mob, Option<Look>, f64, [u8; 2]);
 pub(crate) struct Scratch {
     pub(crate) drawn: Vec<Drawn>,
     /// The `z_index` and the cap and join of each leaf drawn.
-    pub(crate) present: HashMap<usize, (f64, [u8; 2])>,
+    pub(crate) present: IdMap<(f64, [u8; 2])>,
     pub(crate) staying: Vec<usize>,
     pub(crate) ranks: Vec<usize>,
 }
@@ -572,7 +573,7 @@ impl Recording {
         if !(same && self.calm(f, &written)) {
             self.tops.clear();
             self.tops.extend(mobjects.iter().map(Mob::id));
-            let written: HashSet<usize> = written.iter().map(Mob::id).collect();
+            let written: IdSet = written.iter().map(Mob::id).collect();
             self.walk(f, mobjects, &written, all);
         }
         if self.bytes + self.outlines.bytes() > RECORDING_BYTES {
@@ -663,7 +664,7 @@ impl Recording {
     /// Records frame `f` by a walk of the stage. With `all`, it reads every leaf; else only
     /// the leaves in `written` and those that did not draw on the last frame. A frame with more
     /// shapes than [`SHAPES`] stops the recording.
-    fn walk(&mut self, f: usize, mobjects: &[Mob], written: &HashSet<usize>, all: bool) {
+    fn walk(&mut self, f: usize, mobjects: &[Mob], written: &IdSet, all: bool) {
         self.walked = true;
         self.on_stage.clear();
         let mut drawn = std::mem::take(&mut self.scratch.drawn);

@@ -120,6 +120,25 @@ test("removeUpdater removes one updater", async () => {
   `);
 });
 
+// oxlint-disable typescript/unbound-method -- the test is that `dot.shift` is bound to `dot`
+test("a method of an object stays bound to it", async () => {
+  await using _run = await videoRun(await pageEngine());
+  const dot = m.Dot();
+  const { shift } = dot;
+  shift([1, 0]);
+  dot.addUpdater(dot.center);
+  dot.shift([2, 0]);
+  dot.removeUpdater(dot.center);
+  dot.update();
+  expect(round(dot.getCenter())).toEqual([3, 0]);
+
+  const own = m.Dot();
+  own.getCenter = () => [0, 5];
+  expect(own.getCenter()).toEqual([0, 5]);
+  expect(dot.getCenter()).not.toEqual([0, 5]);
+});
+// oxlint-enable typescript/unbound-method
+
 test("points, setPointsSmoothly, CubicBezier and addTip", async () => {
   await using _run = await videoRun(await pageEngine());
   const faded = m.Line([0, 0], [1, 0]).setStroke({ opacity: 0.3 });

@@ -642,22 +642,15 @@ impl Animation for Morph {
             let (sp, ss) = &self.start[i];
             let (tp, ts) = &self.target[i];
             let mut n = self.members[i].node_mut();
-            n.path = if let Some(f) = &self.path_func {
-                if t >= 1.0 {
-                    tp.clone()
-                } else {
-                    {
-                        let (a, b): (Vec<P>, Vec<P>) =
-                            (sp.points().collect(), tp.points().collect());
-                        sp.with_points(&f(&a, &b, t))
-                    }
-                }
+            if let Some(f) = self.path_func.as_ref().filter(|_| t < 1.0) {
+                let (a, b): (Vec<P>, Vec<P>) = (sp.points().collect(), tp.points().collect());
+                n.path = sp.with_points(&f(&a, &b, t));
             } else if self.path_arc == 0.0 {
-                Path::lerp(sp, tp, t)
+                n.path.set_between(sp, tp, t, P::lerp);
             } else {
                 let angle = self.path_arc;
-                Path::lerp_by(sp, tp, t, |a, b, t| along_arc(a, b, t, angle))
-            };
+                n.path.set_between(sp, tp, t, |a, b, t| along_arc(a, b, t, angle));
+            }
             n.style = ss.lerp(ts, t);
             drop(n);
             if self.tokens[k] != 0 {

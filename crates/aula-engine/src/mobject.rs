@@ -554,6 +554,22 @@ impl GuestMobject for MobjectRes {
         self.points_of_its_own(label!("getEnd"))?;
         Ok(point(self.m().end()))
     }
+    fn path_ends(&self) -> Option<((f64, f64), (f64, f64))> {
+        self.m().path_ends().map(|(start, end)| (point(start), point(end)))
+    }
+    fn put_ends_on(
+        &self,
+        start: (f64, f64),
+        end: (f64, f64),
+        to_start: (f64, f64),
+        to_end: (f64, f64),
+    ) -> Result<(), Diagnostic> {
+        let l = label!("putStartAndEndOn");
+        let from = (pt(l, "start", start)?, pt(l, "end", end)?);
+        let to = (pt(l, "start", to_start)?, pt(l, "end", to_end)?);
+        aula_mobject::shapes::put_ends_on(self.m(), from, to);
+        Ok(())
+    }
     fn is_closed(&self) -> bool {
         self.m().is_closed()
     }
