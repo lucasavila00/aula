@@ -5,8 +5,10 @@ import path from "node:path";
 
 import { expect, test } from "vitest";
 
-import { aula, newCache, NO_PROGRAMS, ROOT, said, temporary } from "./run.ts";
+import { aula, cachesWith, NO_PROGRAMS, ROOT, said, temporary } from "./run.ts";
 import { aulaJson, CHAPTER, NO_THEME, ONE_CHAPTER, thumbnailWith, videoModule, writtenRepository } from "./written.ts";
+
+const newCache = await cachesWith("en");
 
 const FINDINGS = path.join(ROOT, "packages/aula-cli/test/fixtures/findings");
 

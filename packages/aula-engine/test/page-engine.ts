@@ -71,6 +71,15 @@ export async function voiceWeights(language: NarrationLanguage): Promise<Uint8Ar
   return hostedFile(weights);
 }
 
+/** Gets the files that the narrator of `language` needs into the asset cache: the weight file and the model of its G2P. */
+export async function narratorFiles(language: NarrationLanguage): Promise<void> {
+  const { catalog } = await getEngineMemoized(bag);
+  // The other files of a text model are its licenses.
+  const [model] = catalog.textModels.find((one) => one.language === language)?.files ?? [];
+  if (model == null) throw new Error(`no text model of ${language}`);
+  await Promise.all([voiceWeights(language), hostedFile(model)]);
+}
+
 /** The highlighter of the program. */
 export const highlight: Highlight = (source) => hostCall("highlight", [source]);
 

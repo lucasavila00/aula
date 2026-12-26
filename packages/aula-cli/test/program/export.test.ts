@@ -5,7 +5,9 @@ import path from "node:path";
 
 import { expect, test } from "vitest";
 
-import { aula, newCache, type Ran, repositoryIn, temporary } from "./run.ts";
+import { aula, cachesWith, type Ran, repositoryIn, temporary } from "./run.ts";
+
+const newCache = await cachesWith("en");
 
 /** An ffmpeg that encodes with no loss, with the next one on the PATH: the encoder can make a difference
  * of 1 in a frame a difference of 40 in the video. */

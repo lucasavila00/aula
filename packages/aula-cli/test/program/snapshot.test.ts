@@ -8,8 +8,10 @@ import type { BuildBuilt, SnapshotVideo } from "aula-engine/contract";
 import { expect, test } from "vitest";
 
 import { copiedFixture } from "../copied-fixture.ts";
-import { aula, newCache, NO_PROGRAMS, type Ran, ROOT, said, temporary, writeFiles } from "./run.ts";
+import { aula, cachesWith, NO_PROGRAMS, type Ran, ROOT, said, temporary, writeFiles } from "./run.ts";
 import { aulaJson, CHAPTER, NO_THEME, ONE_CHAPTER, videoModule, writtenRepository } from "./written.ts";
+
+const newCache = await cachesWith("en");
 
 const FINDINGS = path.join(ROOT, "packages/aula-cli/test/fixtures/findings");
 

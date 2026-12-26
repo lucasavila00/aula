@@ -6,7 +6,9 @@ import { getEngine, type NarrationLanguage, type RunStorageCapability } from "au
 import type { SavedSite, SpeechSentence, VideoTimes } from "aula-engine/contract";
 import { cueSentences, type CueText, type Narrator } from "aula-voice";
 
-import { aula, newCache, NO_PROGRAMS, temporary, writeFiles } from "../../aula-cli/test/program/run.ts";
+import { aula, cachesWith, NO_PROGRAMS, temporary, writeFiles } from "../../aula-cli/test/program/run.ts";
+
+const newCache = await cachesWith("en", "pt-BR", "es");
 
 /** The speech of the sentences of `cues` by the default voice of `language`, which `aula narrate` makes. */
 export async function programSpeech(
