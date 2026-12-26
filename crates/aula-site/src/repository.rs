@@ -35,7 +35,7 @@ pub struct DeclaredRepository {
     pub json: AulaJson,
     /// The folder of `aula.json`, absolute.
     pub folder: String,
-    /// The folder of the tree of the bundle, absolute: the working directory when `folder` is inside it,
+    /// The folder of the tree of the modules, absolute: the working directory when `folder` is inside it,
     /// else `folder`.
     pub tree_root: String,
     /// The path of `aula.json` from `tree_root`, with `/`.

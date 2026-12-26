@@ -446,8 +446,7 @@ export default AulaPlaylist({ id: "all", title: "All", videos: [silent, drawn] }
 async fn a_line_comes_while_the_code_runs() {
     let mut server = Server::start().await;
     server.keep_program();
-    // The first line waits for the check of the types. The code works longer than the check, and then prints again. The
-    // bundler removes a loop with no effect, so this one counts.
+    // The first line waits for the check of the types. The code works longer than the check, and then prints again.
     let code = "console.log(\"before\"); let count = 0; const end = Date.now() + 3000;
 while (Date.now() < end) count++;
 console.log(count); console.log(\"after\");";

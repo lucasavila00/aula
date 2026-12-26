@@ -35,7 +35,7 @@ import { cueSpeech, narratedChapter, type Speech } from "aula-voice";
 import { loadMusicBed, pickBed, musicStems } from "aula-music";
 import type { FsCapability } from "aula-project/program";
 import { texts } from "../../aula-video/src/chapters.ts";
-import { loadFixture } from "../../aula-project/test/bundled-repository.ts";
+import { loadFixture } from "../../aula-project/test/loaded-fixture.ts";
 import { loudness } from "./loudness.ts";
 import { programSpeech } from "./program-voice.ts";
 import { narrationScript, pageEngine } from "aula-engine/test";

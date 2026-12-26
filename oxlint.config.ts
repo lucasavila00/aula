@@ -301,7 +301,6 @@ export default defineConfig({
       "error",
       {
         files: [
-          "packages/aula-project/src/bundle.ts",
           "packages/aula-player/src/webaudio.ts",
           "packages/aula-cli/src/proxy.ts#installed",
           "packages/aula-cli/src/program.ts",

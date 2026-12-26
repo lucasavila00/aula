@@ -32,7 +32,7 @@ pnpm install
 - aula has one component library (`aula-ui`), one stylesheet and one palette. The aula-cloud web app and the pages of the player around the video use Kumo; the box of the video and the MCP card do not ([ADR 37](docs/adr/37-one-design-system.md)).
 - The lint and type rules of this section are for aula's implementation. Video code (the top-level folders `examples/`, `fixtures/` and `projects/`) has a lighter profile: `tsconfig.video.json`, the `VIDEO_CODE` override of `oxlint.config.ts`, and no unused-export check in `knip.jsonc`. Write it as plain code; do not change a video or a kit only to please an implementation rule.
 - Every effect (files, time, child processes, the environment) is a DIY capability that the entry point passes in. Only entry files touch `process`, `Date`, `performance` or `globalThis` (`oxlint.config.ts`).
-- A value that must be closed (a folder, a bundler, a mixer) has `[Symbol.dispose]` or `[Symbol.asyncDispose]`. Close it with `using` or `await using`, not with `try` / `finally`: an error then also closes it. In a test, make a temporary folder with `fs.mkdtempDisposable`.
+- A value that must be closed (a folder, a mixer) has `[Symbol.dispose]` or `[Symbol.asyncDispose]`. Close it with `using` or `await using`, not with `try` / `finally`: an error then also closes it. In a test, make a temporary folder with `fs.mkdtempDisposable`.
 - Beff validates data that aula did not write (JSON files, OPFS, HTTP from other servers). Data that aula writes in the same run is read as its type.
 - Hard-wire good defaults. Do not add settings, flags or version fields unless something must vary.
 - Dead code fails CI (knip, `cargo shear`, rustc's `dead_code`): delete it. Make a Rust item `pub` only when another crate uses it.

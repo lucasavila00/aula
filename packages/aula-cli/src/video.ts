@@ -1,8 +1,8 @@
 // The repository host of the commands: the commands of a repository
-// loaded from its bundle take their host from `withRepository` (repository-load.ts); this host
+// take their host from `withRepository` (repository-load.ts); this host
 // names files from the fault handler and of a project made in code. One host resolves a file
 // that exists from the folder of `aula.json` and reads a file by its name from the working
-// directory (or from the tree of the bundle).
+// directory (or from the tree of the repository).
 
 import path from "node:path";
 
@@ -14,8 +14,8 @@ import type { FsCapability } from "aula-project/program";
 
 const SELF = new URL(import.meta.url).pathname;
 
-/** What the repository host takes besides its folders: the source-mapped frames of a bundle,
- * the root of the tree of the bundle for its files and names, and the glue files that have no name. */
+/** What the repository host takes besides its folders: the frames at their places in the files,
+ * the root of the tree of the repository for its files and names, and the glue files that have no name. */
 interface RepositoryHostOptions {
   frames?: Host["frames"] | null | undefined;
   treeRoot?: string | null | undefined;
@@ -25,7 +25,7 @@ interface RepositoryHostOptions {
 /** The one host of the CLI for the repository `folder`, named from `repository` (the working
  * directory). `exists` reads a path, such as a source of a paragraph, from `folder` (#1589);
  * `media` reads a file by the name the host gives it: from `repository`, `node_modules` from
- * its package folder, and from the tree of the bundle when the path is in it. A file of the
+ * its package folder, and from the tree of the repository when the path is in it. A file of the
  * tree is named through its path on the disk first. */
 export function repositoryHost(
   capabilities: Capabilities<FsCapability | RunStorageCapability>,

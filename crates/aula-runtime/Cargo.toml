@@ -23,15 +23,9 @@ cap-std = "4"
 dns-lookup = "4"
 flate2.workspace = true
 getrandom = "0.4"
-# The bundler. Its crates have one version, and that of oxc is the one they use: change them together.
-rolldown = "=1.6.0"
-rolldown_common = "=1.6.0"
-rolldown_fs = { version = "=1.6.0", features = ["memory"] }
-rolldown_resolver = "=1.6.0"
-oxc = { version = "=0.164.0", features = ["ast_visit"] }
+oxc = { version = "=0.164.0", features = ["ast_visit", "codegen", "semantic", "transformer"] }
 hyper = { version = "1", default-features = false }
 nix = { version = "0.32", default-features = false, features = ["signal"] }
-rayon = "1"
 reqwest = { version = "0.13", default-features = false, features = ["rustls-no-provider"] }
 rustls = { version = "0.23", default-features = false, features = ["aws_lc_rs", "std", "tls12"] }
 serde = { version = "1", features = ["derive"] }

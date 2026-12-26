@@ -1,6 +1,6 @@
 // The videos of a tree of files: the entry module of its repository, a video
-// (`AulaVideo`) or a playlist (`AulaPlaylist`), in the order of `videos`. Each load imports the built
-// bundle with the caller's `LoadFile`, and runs the chapters on the engine.
+// (`AulaVideo`) or a playlist (`AulaPlaylist`), in the order of `videos`. Each load imports the entry
+// with the caller's `LoadEntry`, and runs the chapters on the engine.
 
 import type { Capabilities } from "@beff/diy";
 
@@ -30,17 +30,14 @@ import {
   videoText,
 } from "aula-engine";
 import { withProjectFonts } from "@beff/aula";
-import type { DeclaredRepository, RepositoryBundle } from "aula-engine/site";
-import { dirname, ENTRY_HINT, type RepositoryEntry } from "./bundle.ts";
+import type { DeclaredRepository } from "aula-engine/site";
+import { dirname, ENTRY_HINT, type RepositoryEntry } from "./entry.ts";
 
 import { slideTextScene } from "./slide-text.ts";
 import { placeOf, thumbnailModule, thumbnailScene } from "./thumbnail.ts";
 
-/** Imports an output file of a bundle: the host has written them (`linkBundle` of `Site` gives each its
- * URLs of the provided packages). It imports the file `path` (a path from the folder of the
- * bundle): its exports, and the URL its stack frames carry (the caller maps them back through the
- * file's source map). */
-export type LoadFile = (path: string) => Promise<{ url: string; exports: unknown }>;
+/** Imports the entry module of a repository (`RepositoryEntry`): its exports. */
+export type LoadEntry = () => Promise<unknown>;
 
 /** One project of the repository, as the engine runs it. `text`, `render`, `thumbnail` and `slideTexts` run the code of the video: call them in an open `videoRun`. */
 export interface LocalVideo {
@@ -109,20 +106,6 @@ interface RenderedChapter {
   warnings: Diagnostic[];
 }
 
-/** The name of a frame's file in a repository: its path from the root, or undefined for a URL. */
-const fileName = (file: string): string | undefined | null => (/^[a-z][a-z0-9+.-]*:/.test(file) ? undefined : file);
-
-/** The host of a repository whose code runs from bundles: `frames` maps the bundles' frames back to
- * the repository's files (paths from its root), and a frame in any other script (a URL) is glue.
- * An imported file has its path from the root of the tree too (`assetModule`), and `media` reads
- * it. There are no other files to look at, so each path is taken as a file. */
-export const bundledRepositoryHost = (frames: Host["frames"], media?: Host["media"] | null | undefined): Host => ({
-  frames,
-  name: fileName,
-  exists: () => true,
-  ...(media ? { media } : {}),
-});
-
 /** The videos of a repository, in order, with their chapters not loaded (`loadProject`), and what
  * its root gives the site: its kind, its title, its description and its playlists (`ResolvedRoot` of
  * `@beff/aula`). */
@@ -135,11 +118,11 @@ export interface LoadedRepository {
   videos: Engine.LazyVideo[];
 }
 
-/** The synthetic entry module of the bundle of a repository (#1435). */
+/** The synthetic entry module of a repository (#1435). */
 export const REPOSITORY_ENTRY = "aula-entry.ts";
 
 /** The synthetic entry module (`REPOSITORY_ENTRY`) that re-exports the entry module that
- * `declared` names and also exports its theme module (#1435, #1433), so the bundle carries both
+ * `declared` names and also exports its theme module (#1435, #1433), so one load gives both
  * and `loadBuiltVideos` applies the theme under the entry's parts. The synthetic entry stands
  * at the root of the tree. It reads each `default` from the namespace of its module: a module with no
  * default export gives undefined, which `entryVideos` reports. */
@@ -208,19 +191,18 @@ function themePartOf(
   return { _tag: "Right", right: exported };
 }
 
-/** Loads the videos of an already-built `RepositoryBundle` without touching any bundler: gets the
- * engine (`getEngineMemoized(capabilities)`), then the videos of its entry file (`entryVideos`). `declared` is the repository of the bundle. With `rules`, the theme `rules` of each video
+/** Loads the videos of the repository `declared`: gets the
+ * engine (`getEngineMemoized(capabilities)`), then the videos of its entry (`entryVideos`). With `rules`, the theme `rules` of each video
  * stays (`aula check`); without it, the site and the page check nothing. */
 export async function loadBuiltVideos(
   capabilities: Capabilities<AssetsCapability | RunStorageCapability>,
-  bundled: Pick<RepositoryBundle, "entry">,
   declared: DeclaredRepository,
   host: Host,
-  load: LoadFile,
+  load: LoadEntry,
   rules?: boolean | null | undefined,
 ): Promise<Either<Diagnostic[], LoadedRepository>> {
   await getEngineMemoized(capabilities);
-  const loaded = await entryVideos(capabilities, bundled, declared, host, load);
+  const loaded = await entryVideos(capabilities, declared, host, load);
   if (loaded._tag === "Left") return loaded;
   const videos =
     rules === true
@@ -229,21 +211,20 @@ export async function loadBuiltVideos(
   return { _tag: "Right", right: { ...loaded.right, videos } };
 }
 
-/** The exports of the entry file of a bundle, which it imports through `load`. A Left has the error of the import. */
+/** The exports of the entry, which it imports through `load`. A Left has the error of the import. */
 export async function loadEntry(
   capabilities: Capabilities<RunStorageCapability>,
-  bundled: Pick<RepositoryBundle, "entry">,
   host: Host,
-  load: LoadFile,
+  load: LoadEntry,
 ): Promise<Either<Diagnostic[], unknown>> {
-  const loaded = await importUserModule(() => load(bundled.entry));
+  const loaded = await importUserModule(load);
   if (loaded._tag === "Left")
     return { _tag: "Left", left: [diagnosticOf(capabilities, loaded.left, REPOSITORY_ENTRY, host)] };
-  return { _tag: "Right", right: loaded.right.exports };
+  return { _tag: "Right", right: loaded.right };
 }
 
 /** What the `aula.json` of a repository gives its videos (#1433, #1429): its theme part, its language and its
- * warnings-are-errors mode. `exports` are the exports of the entry file. */
+ * warnings-are-errors mode. `exports` are the exports of the entry. */
 export function videoInputs(
   declared: DeclaredRepository,
   exports: unknown,
@@ -257,18 +238,17 @@ export function videoInputs(
   return { _tag: "Right", right: { repositoryTheme: part.right, language, warningsAreErrors } };
 }
 
-/** The videos of the entry file of an already-built `RepositoryBundle`: it imports the file through
- * `load` (the host has written its files), and resolves each video for its own repository part, language
+/** The videos of the entry of the repository `declared`: it imports the entry through
+ * `load`, and resolves each video for its own repository part, language
  * and warnings-are-errors mode. It loads no chapter. The caller has an aula run open (`videoRun`). */
 export async function entryVideos(
   capabilities: Capabilities<AssetsCapability | RunStorageCapability>,
-  bundled: Pick<RepositoryBundle, "entry">,
   declared: DeclaredRepository,
   host: Host,
-  load: LoadFile,
+  load: LoadEntry,
 ): Promise<Either<Diagnostic[], LoadedRepository>> {
   await getEngineMemoized(capabilities);
-  const loaded = await loadEntry(capabilities, bundled, host, load);
+  const loaded = await loadEntry(capabilities, host, load);
   if (loaded._tag === "Left") return loaded;
   const exported = propertyOf(loaded.right, "default");
   const at = host.name(declared.entryPath) ?? declared.entryPath;
