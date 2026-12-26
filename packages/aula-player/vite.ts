@@ -88,7 +88,7 @@ const screen = (name: string, children: string): HtmlTagDescriptor => ({
  * early.ts: the check of the version of the site, and the request for the weight file, which
  * starts in parallel with the page's finished bundle. The page is a
  * template with three slots (`{{aula:<name>}}`): its language, its title and its data, which a
- * host fills in each page it writes (`player-page` of the engine). It carries the text of each
+ * host fills in each page it writes (`player_page` of aula-site). It carries the text of each
  * language, and shows the text of its `lang` (#1943). The player lite (`lite.html`,
  * src/main-lite.ts) fills its data itself, downloads no voice and keeps no setting: it has none of
  * these two scripts, it has only the skeleton of its video box, and its script reads no kept mode. */
@@ -107,7 +107,7 @@ function splash(): Plugin {
         ...(lite
           ? []
           : [
-              // `hostPage` removes the first script, and `player-page` of the engine keeps the second only in a page
+              // `hostPage` removes the first script, and `player_page` of aula-site keeps the second only in a page
               // whose browser speaks.
               {
                 tag: "script",

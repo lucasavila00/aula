@@ -430,7 +430,7 @@ pub struct PageData {
 
 /// What the data of a page is made from (`page_data`).
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct PlayerPageData {
+struct PlayerPageData {
     /// The URL of the site list, from the site root or absolute.
     pub list: String,
     /// The language of the page.
@@ -488,7 +488,7 @@ fn page_data(page: &PlayerPage, template: &str) -> String {
 /// A page of a player: its title, the video that it plays, its base (none: no `<base href>`),
 /// the tags of its head after the title and its data.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct PlayerPage {
+struct PlayerPage {
     /// The title of the page.
     pub title: String,
     /// The id of the video that the page plays, and the view that it shows: its root element has `VIDEO_PAGE_MARK`.
@@ -507,7 +507,7 @@ pub struct PlayerPage {
 /// with it. Only a page whose browser speaks has the `VOICE_SCRIPT`. Each
 /// page has one loading screen (`loading_screen`). An error
 /// when the template is not one of this version.
-pub fn player_page(template: &str, page: &PlayerPage) -> Result<String, Diagnostic> {
+fn player_page(template: &str, page: &PlayerPage) -> Result<String, Diagnostic> {
     let data = page_data(page, template);
     let mut html = template.to_owned();
     if page.data.live.is_none() {

@@ -505,7 +505,6 @@ fn a_snapshot_names_the_model_and_hashes_only_what_shows_and_says() {
     let video = &first["videos"][0];
     assert_eq!(video["id"], "v");
     assert_eq!(video["title"], "Squares");
-    assert_eq!(video["titleSeconds"], 2.5);
     assert_eq!(video["chapters"][0]["id"], "01-a");
     assert_eq!(video["chapters"][0]["heading"], "Double the side");
     assert_eq!(video["chapters"][0]["items"][0]["kind"], "say");

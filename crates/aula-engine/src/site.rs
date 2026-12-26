@@ -6,14 +6,8 @@ use crate::bindings::aula::engine::types::Diagnostic;
 use crate::bindings::aula::engine::types::NarrationLanguage;
 use crate::bindings::exports::aula::engine::site::{
     BundledContent, BundledFile, DownloadFailure, Guest, HostedFile, NamedFile, PinnedFile,
-    PlayerPageData, PlayerPageOptions,
 };
 use aula_site::catalog;
-
-fn live_file(file: HostedFile) -> aula_site::HostedFile {
-    let HostedFile { path, url, key, bytes, sha256 } = file;
-    aula_site::HostedFile { path, url, key, bytes, sha256 }
-}
 
 fn pinned(file: PinnedFile) -> aula_contract::PinnedFile {
     aula_contract::PinnedFile {
@@ -39,27 +33,6 @@ fn hosted(file: aula_site::HostedFile) -> HostedFile {
 }
 
 impl Guest for Component {
-    fn player_page(template: String, options: PlayerPageOptions) -> Result<String, Diagnostic> {
-        let PlayerPageData { list, language, live, saved } = options.data;
-        let saved = serde_json::from_str(&saved).map_err(|error| {
-            let message = format!("the files of the videos are not of the contract: {error}");
-            crate::convert::err_code(message, None, "site-page")
-        })?;
-        let page = aula_site::PlayerPage {
-            title: options.title,
-            video: options.video.map(|video| (video, aula_site::View::Video)),
-            base: options.base,
-            head: options.head,
-            data: aula_site::PlayerPageData {
-                list,
-                language: language.into(),
-                live: live.map(live_file),
-                saved,
-            },
-        };
-        aula_site::player_page(&template, &page).map_err(|error| crate::convert::diagnostic(&error))
-    }
-
     fn hosted_files(files: Vec<PinnedFile>, cloud: Option<String>) -> Vec<HostedFile> {
         files
             .into_iter()
