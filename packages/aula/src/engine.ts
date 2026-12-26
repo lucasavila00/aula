@@ -4118,14 +4118,51 @@ export interface AutoZoomOptions {
   onlyMobjectsInFrame?: boolean | null | undefined;
 }
 
-/** The camera frame of a chapter: `s.camera.frame`. */
-export type CameraFrame = Mobject;
+/** The rectangle of world space that the screen shows (Manim `camera.frame`): `s.camera.frame`.
+ *
+ * The camera is only set, never read: the frame has no `width` and no `getCenter()`, and no object
+ * can go next to it. To come nearer, scale it: `scale(0.5)` replaces Manim's `frame.width / 2`. To
+ * keep an object at a place of the screen, use `s.addFixedInFrameMobjects`. */
+export interface CameraFrame {
+  /** An animation of the frame, which more calls can follow:
+   * `s.play(s.camera.frame.animate.moveTo(valve).set({ width: 4 }))`. */
+  readonly animate: CameraFrameAnimation;
+  /** Moves the centre of the frame to the point, or to the centre of the object. */
+  moveTo(pointOrMobject: Point | Mobject): this;
+  shift(vector: Point): this;
+  /** Scales the frame about its centre: below 1, the camera comes nearer. */
+  scale(scaleFactor: number): this;
+  /** Sets the width of the frame, in units. The full picture has the width `m.FRAME_WIDTH`. */
+  set(attributes: { width: number }): this;
+  /** Calls `updateFunction(frame)` after the animations, on each step of each play:
+   * `s.camera.frame.addUpdater((frame) => frame.moveTo(car))` follows the car. */
+  addUpdater(updateFunction: (frame: CameraFrame) => void): this;
+  /** Removes `updateFunction` from the updaters of the frame. */
+  removeUpdater(updateFunction: (frame: CameraFrame) => void): this;
+  clearUpdaters(): this;
+}
+
+/** `s.camera.frame.animate.moveTo(valve)`, or `s.camera.frame.animate({ rateFunc }).moveTo(valve)`: an
+ * Animation of the camera frame. A move with a `pathArc` cannot also change the width. */
+export interface CameraFrameAnimation extends Animation {
+  (opts: AnimationOptions & { pathArc?: number | null | undefined }): CameraFrameAnimation;
+  moveTo(pointOrMobject: Point | Mobject): CameraFrameAnimation;
+  shift(vector: Point): CameraFrameAnimation;
+  scale(scaleFactor: number): CameraFrameAnimation;
+  set(attributes: { width: number }): CameraFrameAnimation;
+}
+
+/** The Mobject of a camera frame, for the calls of `m` that take one. */
+export function mobjectOf(target: Mobject | CameraFrame): Mobject {
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- only `Camera.frame` gives a CameraFrame, and it is a Mobject
+  return target as Mobject;
+}
 
 /** The camera of a chapter (Manim `MovingCameraScene.camera`). The ambient motion of the chapter
  * continues during each move of the camera and after it. */
 export class Camera {
   readonly #raw: RawChapter;
-  #frame: CameraFrame | undefined | null;
+  #frame: Mobject | undefined | null;
 
   private constructor(handle: RawChapter) {
     this.#raw = handle;
@@ -4137,13 +4174,9 @@ export class Camera {
     return new Camera(handle);
   }
 
-  /** The rectangle of world space that the screen shows (Manim `camera.frame`): a ScreenRectangle of
-   * the full frame, with stroke width 0. Animate it as any object:
-   * `s.play(s.camera.frame.animate.moveTo(valve).set({ width: 4 }))`.
-   *
-   * Its saved state is the full picture until you call `saveState()`: `m.Restore(s.camera.frame)`
-   * goes back to it. It must stay 16:9 and not turn (`camera-frame-shape`), and it has no children
-   * (`camera-frame-child`). It is not on the stage: `s.fadeAll()` and `s.clear()` do not take it. */
+  /** The rectangle of world space that the screen shows (Manim `camera.frame`). A chapter starts with
+   * the full picture, and `s.play(m.Restore(s.camera.frame))` goes back to it. The frame is not on
+   * the stage: `s.fadeAll()` and `s.clear()` do not take it. */
   get frame(): CameraFrame {
     this.#frame ??= wrap(this.#raw.cameraFrame());
     return this.#frame;
@@ -4152,13 +4185,13 @@ export class Camera {
   /** Moves the camera frame to `mobjects` (one, or a list), as close as shows all of them (Manim
    * `auto_zoom`). It returns the animation of the frame, which more calls can follow; with
    * `animate: false`, it moves the frame now and returns the frame. */
-  autoZoom(mobjects: Mobjects, opts?: AutoZoomOptions & { animate?: true | null | undefined }): AnimationBuilder;
+  autoZoom(mobjects: Mobjects, opts?: AutoZoomOptions & { animate?: true | null | undefined }): CameraFrameAnimation;
   autoZoom(mobjects: Mobjects, opts: AutoZoomOptions & { animate: false }): CameraFrame;
   autoZoom(
     items: Mobjects,
     opts: AutoZoomOptions & { animate?: boolean | null | undefined } = {},
-  ): AnimationBuilder | CameraFrame {
-    const { frame } = this;
+  ): CameraFrameAnimation | CameraFrame {
+    const frame = mobjectOf(this.frame);
     const [centre, width] = engine().autoZoom(
       raw(frame),
       mobjects([items]),

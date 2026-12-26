@@ -74,7 +74,6 @@ test("each way to move the camera frame is on the screen as the plays drew it", 
     (s, dot) => {
       s.camera.frame.scale(0.5);
       s.play(s.camera.frame.animate({ pathArc: m.PI / 2 }).moveTo(dot));
-      s.play(m.MoveAlongPath(s.camera.frame, m.Circle({ radius: 1 }).moveTo(dot)));
     },
     (s, dot) => {
       s.play(m.Succession(s.camera.autoZoom([dot], { margin: 4 }), dot.animate.shift([1, 0])));
@@ -128,8 +127,32 @@ test("the errors of the camera say what to call", async () => {
   const shape = ["camera-frame-shape", "use moveTo, scale or set({ width })"];
   const child = ["camera-frame-child", "use s.addFixedInFrameMobjects"];
   const size = ["bad-argument", "give the objects that the camera must show, and a margin of 0 or more"];
-  expect((await checked((s) => s.play(m.Rotate(s.camera.frame, 1)))).errors).toEqual([shape]);
-  expect((await checked((s) => s.play(s.camera.frame.animate.stretch(2, 0)))).errors).toEqual([shape]);
-  expect((await checked((s) => void s.camera.frame.add(m.Dot()))).errors).toEqual([child]);
+  // @ts-expect-error the camera frame has no `stretch`.
+  const stretched = (s: m.Scene) => s.play(s.camera.frame.animate.stretch(2, 0));
+  // @ts-expect-error the camera frame has no `add`.
+  const added = (s: m.Scene) => void s.camera.frame.add(m.Dot());
+  expect((await checked(stretched)).errors).toEqual([shape]);
+  expect((await checked(added)).errors).toEqual([child]);
   expect((await checked((s) => s.play(s.camera.autoZoom([])))).errors).toEqual([size]);
+});
+
+test("the camera frame is only set: a read is a type error", async () => {
+  await using _run = await videoRun(await pageEngine());
+  const { errors } = await checked((s) => {
+    const { frame } = s.camera;
+    // @ts-expect-error a read of the width: `scale(0.5)` replaces `frame.width / 2`.
+    void frame.width;
+    // @ts-expect-error a read of the centre.
+    void frame.getCenter();
+    // @ts-expect-error a copy is an object that can be read.
+    void frame.copy();
+    // @ts-expect-error `nextTo` reads the frame.
+    const label = m.Dot().nextTo(frame, m.UP);
+    // @ts-expect-error `moveTo` reads the frame.
+    label.moveTo(frame);
+    s.play(m.FadeIn(label));
+    // @ts-expect-error the frame of an updater is the same.
+    frame.addUpdater((f) => f.moveTo(f.getCenter()));
+  });
+  expect(errors).toEqual([]);
 });

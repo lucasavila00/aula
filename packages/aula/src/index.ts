@@ -105,6 +105,7 @@ export type {
   AutoZoomOptions,
   Camera,
   CameraFrame,
+  CameraFrameAnimation,
   Card,
   AulaChapterFields,
   ChapterRun,

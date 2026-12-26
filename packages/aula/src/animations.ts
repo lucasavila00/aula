@@ -17,7 +17,9 @@ import {
   type MathTexMobject,
   METHOD_FUNC,
   METHOD_SELF,
+  type CameraFrame,
   Mobject,
+  mobjectOf,
   ORIGIN,
   PI,
   PURE_YELLOW,
@@ -310,8 +312,10 @@ export function MoveToTarget(mobject: Mobject, opts: TransformOptions = {}): Tra
   const handle = engine().moveToTarget(raw(mobject));
   return transformOf(handle, mobject, mobject.target, opts, {}, { check: checkTarget });
 }
-/** Morphs `mobject` back into the state that `saveState()` kept (Manim `Restore`). */
-export function Restore(mobject: Mobject, opts: TransformOptions = {}): TransformAnimation {
+/** Morphs `mobject` back into the state that `saveState()` kept (Manim `Restore`). The camera frame
+ * (`s.camera.frame`) goes back to the full picture. */
+export function Restore(target: Mobject | CameraFrame, opts: TransformOptions = {}): TransformAnimation {
+  const mobject = mobjectOf(target);
   return transformOf(
     engine().restore(raw(mobject)),
     mobject,
