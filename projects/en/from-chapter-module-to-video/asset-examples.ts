@@ -19,7 +19,7 @@ import {
   silence,
   sounds,
   speech,
-  ticket,
+  tag,
 } from "./from-chapter-module-to-video/assets.ts";
 
 const row = (y: number, ...items: m.Mobject[]) =>
@@ -42,17 +42,9 @@ export default () => {
   const holds = engine(2.2);
   const kept = m.VGroup(holds, moon(0.7).moveTo(holds.window.getCenter()));
   return m.VGroup(
-    row(2.95, chapterFile(1.8), chapterFile(1.8, false), engine(2.2), kept, scene(1.8), ticket(0.7), ruler(1.6)),
+    row(2.95, chapterFile(1.8), chapterFile(1.8, false), engine(2.2), kept, scene(1.8), tag(0.7), ruler(1.6)),
     row(0.9, codePanel(CODE, 15), sounds(MOON, [0.7, 0.7, 0.7]), sounds(MOON, [0.6, 1.2, 0.5])),
-    row(
-      -0.45,
-      speech(2.4, 0.6, STARTS),
-      speech(2.4, 0.6, STARTS, false),
-      moveTime(1, 1.2),
-      moveTime(1.8, 0.01),
-      silence(1),
-      reader(1.4, 0.4),
-    ),
+    row(-0.45, speech(2.4, 0.6, STARTS), moveTime(1, 1.2), moveTime(1.8, 0.01), silence(1), reader(1.4, 0.4)),
     row(
       -1.95,
       contactSheet(2.6),
@@ -65,7 +57,7 @@ export default () => {
       chapterFile(0.9),
       engine(1.2),
       scene(0.9),
-      ticket(0.35),
+      tag(0.35),
       ruler(0.9),
       contactSheet(1.4),
       folder(1.2, scene(0.55), scene(0.55)),

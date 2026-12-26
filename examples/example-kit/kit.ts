@@ -6,5 +6,4 @@ export * from "./glyphs.ts";
 export * from "./layouts.ts";
 export * from "./palette.ts";
 export * from "./recap.ts";
-export * as request from "./request.ts";
 export * from "./slots.ts";

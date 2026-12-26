@@ -10,7 +10,7 @@ import gearSvg from "./pictures/gear.svg";
 import rulerSvg from "./pictures/ruler.svg";
 import sceneSheetSvg from "./pictures/scene-sheet.svg";
 import sheetSvg from "./pictures/sheet.svg";
-import ticketSvg from "./pictures/ticket.svg";
+import tagSvg from "./pictures/tag.svg";
 
 /** Amber: code, and the time that it uses. */
 export const CODE = "#EBB24C";
@@ -73,15 +73,13 @@ export function sounds(signs: readonly string[], lengths: readonly number[], hei
     .arrange(m.RIGHT, { buff: 0.08 });
 }
 
-/** The speech of one sentence, with a white tick at the start of each word. `starts` are shares of the width. Not
- * `heard` is the time that aula predicts, with no sound. */
+/** The speech of one sentence, with a white tick at the start of each word. `starts` are shares of the width. */
 export function speech(
   width: number,
   height: number,
   starts: readonly number[],
-  heard = true,
 ): m.Mobject & { voice: m.Mobject; ticks: m.Mobject[] } {
-  const sound = voice(width, height, heard);
+  const sound = voice(width, height, true);
   const ticks = starts.map((share) => {
     const x = -width / 2 + share * width;
     return m.Line([x, -height * 0.62], [x, -height * 0.62 - 0.24]).setStroke(INK, { width: 5 });
@@ -119,8 +117,8 @@ export function engine(width: number): m.Mobject & { window: m.Mobject; gears: m
   return Object.assign(m.VGroup(body, window, ...gears), { window, gears });
 }
 
-/** The ticket that the engine gives for a thing that it keeps. */
-export const ticket = (height: number): m.Mobject => m.Image(ticketSvg, { height });
+/** The tag that the code gets for the Moon in the engine: it has an outline of that Moon. */
+export const tag = (height: number): m.Mobject => m.Image(tagSvg, { height });
 
 /** The scene: one file for a chapter, with how its picture looks and moves. */
 export function scene(height: number): m.Mobject {
