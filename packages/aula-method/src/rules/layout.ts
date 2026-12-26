@@ -52,9 +52,9 @@ const HINTS: Readonly<Record<string, string>> = {
   tiny: "make the font size larger",
   glyph: "use characters that the font has, or draw the symbol as a shape",
   frame:
-    "move it into the safe area: the frame less the margin of the camera modes on each side (see Safe area in the Chapters page)",
+    "move it into the safe area: the frame less the margin of the ambient motion on each side (see Safe area in the Chapters page)",
   notice:
-    "move it up: the notice band takes the bottom of the frame, and the content stays above it by the margin of the camera modes (toEdge and toCorner take the top of the band as the bottom edge)",
+    "move it up: the notice band takes the bottom of the frame, and the content stays above it by the margin of the ambient motion (toEdge and toCorner take the top of the band as the bottom edge)",
   caption:
     "move it up: captions and the controls of a player cover the bottom quarter of the frame (y below −2), so a text stays above it",
   arrow: "move the arrow or the text",
@@ -244,7 +244,7 @@ function placementRule(where: Placement["where"], summary: string): Rule<{ seenO
   };
 }
 
-/** `layout-frame`: content out of the safe area (the frame less the margin of the camera modes),
+/** `layout-frame`: content out of the safe area (the frame less the margin of the ambient motion),
  * or a text in screen space that is out of the frame. */
 export const layoutFrame: Rule<{ seenOpacity: number }> = placementRule(
   "frame",
@@ -252,10 +252,10 @@ export const layoutFrame: Rule<{ seenOpacity: number }> = placementRule(
 );
 
 /** `notice-overlap`: content in the reserved notice band of the video, or nearer to it than the margin of
- * the camera modes. */
+ * the ambient motion. */
 export const noticeOverlap: Rule<{ seenOpacity: number }> = placementRule(
   "notice",
-  "Content is in the reserved notice band or nearer to it than the camera margin.",
+  "Content is in the reserved notice band or nearer to it than the margin of the ambient motion.",
 );
 
 /** `caption-overlap`: a text in the bottom quarter of the frame, under the captions and the
@@ -266,7 +266,7 @@ export const captionOverlap: Rule<{ seenOpacity: number }> = placementRule(
 );
 
 /** `picture-too-large`: a picture that shows more than `maxSide` pixels for a side in the 720p
- * export (with the most zoom of the camera mode): aula draws it at the limit. */
+ * export (with the most zoom of the ambient motion): aula draws it at the limit. */
 export const pictureTooLarge: Rule<{ maxSide: number }> = {
   summary: "A picture shows more pixels for a side in the 720p export than the limit.",
   options: { maxSide: 8192 },

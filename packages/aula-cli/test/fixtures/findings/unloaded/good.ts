@@ -4,7 +4,7 @@ export default AulaChapter({
   id: "good",
   heading: say`Good`,
   metaphor: "a square",
-  camera: "off",
+  ambientMotion: "off",
   timeline: () => [
     paragraph({}, {}),
     say`A square appears.`,

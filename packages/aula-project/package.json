@@ -15,7 +15,6 @@
     "@beff/aula": "workspace:*",
     "@beff/diy": "^0.0.39",
     "aula-engine": "workspace:*",
-    "aula-video": "workspace:*",
     "aula-voice": "workspace:*"
   }
 }

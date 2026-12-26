@@ -2,6 +2,7 @@
 
 use aula_contract::{CaptionColors, CaptionSize, ItemKind, NarrationLanguage};
 use aula_diagnostic::{Diagnostic, Location};
+use aula_narration::chapters::CheckedChapters;
 use aula_narration::script::Cue;
 use aula_narration::unclear::{UnclearKind, UnclearWord};
 use aula_stage::{ChapterText, Narration};
@@ -9,22 +10,17 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 /// What the passes of one chapter gave.
-#[derive(Clone, Debug, Default, Deserialize, TS)]
+#[derive(Clone, Debug, Default)]
 pub struct ChapterFindings {
     /// The read of its text, or why it did not load.
-    #[ts(type = "Array<Diagnostic>")]
     pub read: Vec<Diagnostic>,
     /// The rules of its text.
-    #[ts(type = "Array<Diagnostic>")]
     pub rules: Vec<Diagnostic>,
     /// Its order pass, which takes the place of `read` when it ran.
-    #[ts(optional = nullable, type = "Array<Diagnostic> | null")]
     pub order: Option<Vec<Diagnostic>>,
     /// Its timed run.
-    #[ts(type = "Array<Diagnostic>")]
     pub timing: Vec<Diagnostic>,
     /// A `cue-no-spoken` for each of its cues with no spoken words.
-    #[ts(type = "Array<Diagnostic>")]
     pub unspoken: Vec<Diagnostic>,
 }
 
@@ -43,44 +39,54 @@ pub struct CheckedTimeline {
     pub narration: Narration,
     /// The frame where each move started, in order.
     pub moves: Vec<u32>,
+    /// Its clips.
+    pub clips: Vec<SnapshotClip>,
 }
 
-/// One chapter of a check, as its runs give it.
-#[derive(Clone, Debug, Deserialize, TS)]
-pub struct CheckedChapter {
-    /// The name of the chapter.
-    pub name: String,
-    /// Its text: none when it did not load. Its open moves are counted.
-    #[ts(optional = nullable, type = "WrittenChapter | null")]
-    pub text: Option<ChapterText>,
-    /// Its camera mode.
-    pub camera: String,
-    /// What its passes gave.
-    pub findings: ChapterFindings,
-    /// The timeline of its timed run, or none.
+/// What the drawing of a chapter gives to a check. After an error it has only the findings.
+#[derive(Clone, Debug, Default, Deserialize, TS)]
+pub struct ChapterDrawn {
+    /// The findings.
+    #[ts(type = "Array<Diagnostic>")]
+    pub diagnostics: Vec<Diagnostic>,
+    /// The timeline.
     #[ts(optional = nullable)]
     pub timeline: Option<CheckedTimeline>,
-    /// The pace of its timed run, or none.
+    /// The pace.
     #[ts(optional = nullable)]
     pub pace: Option<Pace>,
 }
 
+/// One chapter of a check, as its runs give it.
+#[derive(Clone, Debug)]
+pub struct CheckedChapter {
+    /// The name of the chapter.
+    pub name: String,
+    /// Its text: none when it did not load. Its open moves are counted.
+    pub text: Option<ChapterText>,
+    /// Its ambient motion.
+    pub ambient_motion: String,
+    /// What its passes gave.
+    pub findings: ChapterFindings,
+    /// The timeline of its timed run, or none.
+    pub timeline: Option<CheckedTimeline>,
+    /// The pace of its timed run, or none.
+    pub pace: Option<Pace>,
+}
+
 /// A target of a check: a chapter, whole, or only one of its paragraphs.
-#[derive(Clone, Debug, Deserialize, TS)]
+#[derive(Clone, Debug)]
 pub struct CheckTarget {
     /// The index of the chapter in the list of the checked chapters.
     pub chapter: u32,
     /// The line of a `<chapter>:<line>` target.
-    #[ts(optional = nullable)]
     pub line: Option<u32>,
     /// The paragraph (from 1) that holds `line`.
-    #[ts(optional = nullable)]
     pub cue: Option<u32>,
 }
 
 /// What a check is of.
-#[derive(Clone, Debug, Deserialize, TS)]
-#[serde(rename_all = "camelCase")]
+#[derive(Clone, Debug)]
 pub struct CheckOptions {
     /// The id of the video.
     pub name: String,
@@ -91,19 +97,16 @@ pub struct CheckOptions {
     /// The voice that the model names.
     pub voice: String,
     /// The findings of the video: its fonts, lexicon, title and lazy parts.
-    #[ts(type = "Array<Diagnostic>")]
     pub findings: Vec<Diagnostic>,
     /// What the passes of the title card gave. They are findings of the video too.
     pub title_card: ChapterFindings,
     /// The timeline of the title card: none when it is not timed.
-    #[ts(optional = nullable)]
     pub title_timeline: Option<CheckedTimeline>,
     /// The targets.
     pub targets: Vec<CheckTarget>,
     /// The narration script, the title card first.
     pub script: Vec<Vec<Cue>>,
     /// The chapters of the script that are checked: all when none.
-    #[ts(optional = nullable)]
     pub scope: Option<Vec<u32>>,
     /// The words of each cue whose reading is not clear.
     pub unclear: Vec<Vec<Vec<UnclearWord>>>,
@@ -115,7 +118,7 @@ pub struct CheckOptions {
 }
 
 /// The model of a check, as `aula timeline --json` prints it. `findings` and `notes` are those that no chapter owns.
-#[derive(Clone, Debug, Serialize, Deserialize, TS)]
+#[derive(Clone, Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CheckedVideo {
     /// The id of the video.
@@ -133,7 +136,6 @@ pub struct CheckedVideo {
     /// The number of open moves.
     pub open_moves: u32,
     /// The findings of the video.
-    #[ts(type = "Array<Diagnostic>")]
     pub findings: Vec<Diagnostic>,
     /// The notes of the video.
     pub notes: Vec<WordNote>,
@@ -146,7 +148,7 @@ pub struct CheckedVideo {
 }
 
 /// The length of a video in seconds, and that of its title card.
-#[derive(Clone, Debug, Serialize, Deserialize, TS)]
+#[derive(Clone, Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct VideoLength {
     /// The seconds of the video, with its title card.
@@ -156,7 +158,8 @@ pub struct VideoLength {
 }
 
 /// A chapter of the model, with the findings and the notes that no item owns.
-#[derive(Clone, Debug, Serialize, Deserialize, TS)]
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct ChapterCheck {
     /// The name of the chapter.
     pub name: String,
@@ -166,14 +169,13 @@ pub struct ChapterCheck {
     pub file: String,
     /// Its metaphor.
     pub metaphor: String,
-    /// Its camera mode.
-    pub camera: String,
+    /// Its ambient motion.
+    pub ambient_motion: String,
     /// Its start in the video in seconds: none when the check does not time each chapter.
     pub start: Option<f64>,
     /// Its length in seconds.
     pub seconds: Option<f64>,
     /// Its findings.
-    #[ts(type = "Array<Diagnostic>")]
     pub findings: Vec<Diagnostic>,
     /// Its notes.
     pub notes: Vec<WordNote>,
@@ -183,12 +185,11 @@ pub struct ChapterCheck {
     pub pace: Option<Pace>,
     /// The line of a `<chapter>:<line>` target, which has only the items of its paragraph.
     #[serde(skip_serializing_if = "Option::is_none")]
-    #[ts(optional = nullable)]
     pub line: Option<u32>,
 }
 
 /// An item of a chapter, with the findings and the notes that it owns.
-#[derive(Clone, Debug, Serialize, Deserialize, TS)]
+#[derive(Clone, Debug, Serialize)]
 pub struct CheckedItem {
     /// What it is.
     pub kind: ItemKind,
@@ -202,29 +203,24 @@ pub struct CheckedItem {
     pub text: String,
     /// The timing of a move, as written.
     #[serde(skip_serializing_if = "Option::is_none")]
-    #[ts(optional = nullable)]
     pub timing: Option<String>,
     /// The notes of a paragraph: the key and the values of each.
     #[serde(skip_serializing_if = "Option::is_none")]
-    #[ts(optional = nullable)]
     pub notes: Option<Vec<(String, Vec<String>)>>,
     /// The clip of an `embed`.
     #[serde(skip_serializing_if = "Option::is_none")]
-    #[ts(optional = nullable)]
     pub clip: Option<ItemClip>,
     /// The name of its still in `aula preview`: `L0131` for a move, `E0020` for an `embed`.
     #[serde(skip_serializing_if = "Option::is_none")]
-    #[ts(optional = nullable)]
     pub still: Option<String>,
     /// Its findings.
-    #[ts(type = "Array<Diagnostic>")]
     pub findings: Vec<Diagnostic>,
     /// The notes of its words.
     pub unclear: Vec<WordNote>,
 }
 
 /// The clip of an `embed`.
-#[derive(Clone, Debug, Serialize, Deserialize, TS)]
+#[derive(Clone, Debug, Serialize)]
 pub struct ItemClip {
     /// Its file, as written.
     pub path: String,
@@ -233,7 +229,7 @@ pub struct ItemClip {
 }
 
 /// A word whose reading is not clear.
-#[derive(Clone, Debug, Serialize, Deserialize, TS)]
+#[derive(Clone, Debug, Serialize)]
 pub struct WordNote {
     /// The word.
     pub word: String,
@@ -241,7 +237,6 @@ pub struct WordNote {
     pub kind: UnclearKind,
     /// The reading that aula gives it.
     #[serde(skip_serializing_if = "Option::is_none")]
-    #[ts(optional = nullable)]
     pub reading: Option<String>,
     /// How many times the narration has it.
     pub uses: u32,
@@ -373,8 +368,7 @@ impl From<&Pace> for aula_stage::Pace {
 }
 
 /// The outcome of one video of a check run.
-#[derive(Clone, Debug, Deserialize, TS)]
-#[serde(tag = "outcome", rename_all = "lowercase")]
+#[derive(Clone, Debug)]
 pub enum VideoOutcome {
     /// Its check ended.
     Checked {
@@ -386,21 +380,18 @@ pub enum VideoOutcome {
         /// The id of the video.
         name: String,
         /// The error.
-        #[ts(type = "Array<Diagnostic>")]
         findings: Vec<Diagnostic>,
     },
 }
 
 /// A check of videos.
-#[derive(Clone, Debug, Deserialize, TS)]
-#[serde(rename_all = "camelCase")]
+#[derive(Clone, Debug)]
 pub struct CheckRun {
     /// The name of the project.
     pub label: String,
     /// The outcome of each video, in the order of the project.
     pub videos: Vec<VideoOutcome>,
     /// The findings of the checks of the whole project.
-    #[ts(type = "Array<Diagnostic>")]
     pub playlist: Vec<Diagnostic>,
     /// Gives one JSON object for each result.
     pub json: bool,
@@ -420,58 +411,44 @@ pub struct CheckEnd {
 }
 
 /// What a preview checked before its end.
-#[derive(Clone, Debug, Deserialize, TS)]
+#[derive(Clone, Debug)]
 pub struct PreviewCheck {
     /// The id of the video.
     pub name: String,
-    /// The findings of the video.
-    #[ts(type = "Array<Diagnostic>")]
-    pub video: Vec<Diagnostic>,
-    /// Its checked chapters, in any order.
-    pub chapters: Vec<PreviewChapter>,
-}
-
-/// One checked chapter of a preview.
-#[derive(Clone, Debug, Deserialize, TS)]
-pub struct PreviewChapter {
-    /// The index of the chapter: 0 is the title card.
-    pub index: u32,
-    /// The chapter.
-    pub chapter: CheckedChapter,
-}
-
-/// The findings of the drawing of one chapter of a preview.
-#[derive(Clone, Debug, Deserialize, TS)]
-pub struct PreviewTiming {
-    /// The index of the chapter: 0 is the title card.
-    pub chapter: u32,
-    /// The findings.
-    #[ts(type = "Array<Diagnostic>")]
+    /// The findings of the video that no chapter gives.
     pub findings: Vec<Diagnostic>,
+    /// Its checked chapters.
+    pub checked: CheckedChapters,
 }
 
 /// One checked video of a snapshot. Its bytes are a [`SnapshotBytes`].
-#[derive(Clone, Debug, Deserialize, TS)]
-#[serde(rename_all = "camelCase")]
+#[derive(Clone, Debug)]
 pub struct SnapshotVideo {
     /// Its model.
     pub checked: CheckedVideo,
     /// The text of its first paragraph.
     pub description: Option<String>,
-    /// Its initial narrator.
-    pub narrator: String,
     /// The language of its narration.
     pub language: NarrationLanguage,
+    /// Its theme and its music.
+    pub look: SnapshotLook,
+    /// The narration script of its title card.
+    pub title_script: Vec<Cue>,
+    /// What each chapter of `checked` says and plays.
+    pub chapters: Vec<SnapshotChapter>,
+}
+
+/// What a snapshot has of the theme and the music of a video.
+#[derive(Clone, Debug, Deserialize, TS)]
+pub struct SnapshotLook {
+    /// Its initial narrator.
+    pub narrator: String,
     /// Its notice.
     pub notice: Option<String>,
     /// The captions of its theme.
     pub captions: SnapshotCaptions,
     /// Its music.
     pub music: Option<SnapshotMusic>,
-    /// The narration script of its title card.
-    pub title_script: Vec<Cue>,
-    /// What each chapter of `checked` says and plays.
-    pub chapters: Vec<SnapshotChapter>,
 }
 
 /// The captions of a theme (`theme.captions`).
@@ -495,7 +472,7 @@ pub struct SnapshotMusic {
 }
 
 /// One chapter of a snapshot, besides its checked items.
-#[derive(Clone, Debug, Default, Deserialize, TS)]
+#[derive(Clone, Debug, Default)]
 pub struct SnapshotChapter {
     /// Its narration script.
     pub script: Vec<Cue>,

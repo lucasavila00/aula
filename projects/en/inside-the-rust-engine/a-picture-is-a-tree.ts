@@ -13,7 +13,7 @@ export default AulaChapter({
   id: "a-picture-is-a-tree",
   heading: say`A picture is a tree`,
   metaphor: "the tree: the whole picture is at the top, and each thing in it is a leaf.",
-  camera: "breathe",
+  ambientMotion: "breathe",
   timeline: () => {
     const machine = engine(6.4).moveTo([0, 0.6]);
     const gearsAt = machine.gears[0]?.getCenter() ?? m.ORIGIN;

@@ -4,9 +4,9 @@
 // in a solid bottom band in the same frame). The page paints one slide at a time, live,
 // on its canvas with the render task's sampler and painter (render/render-task.ts): no
 // slide picture is made or kept for slides the viewer has not reached, and the site
-// writes no slide picture files. There is no new camera or render mechanism: a move between
+// writes no slide picture files. There is no new way to move or paint: a move between
 // two paragraph slides of a chapter paints the sampler frames along the chapter's own
-// timeline from one slide's frame to the next (with the chapter's existing camera), timed by
+// timeline from one slide's frame to the next (with the chapter's existing ambient motion), timed by
 // the clock on one smooth curve (#1350: 90 % of the way at 0.6 s, a long tail, settled at
 // 8 s, `slideMoveShare` of aula-video), and lands settled on the target; across chapters it cuts,
 // as the video cuts to a card. The browser only holds the canvas and the navigation: it

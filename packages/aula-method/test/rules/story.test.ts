@@ -44,7 +44,7 @@ const host = {
 /** The codes of `aula check` on a chapter with this timeline. The moves of these tests draw nothing,
  * so `slide-empty` is not in the list. */
 const codesOf = async (timeline: () => TimelineItem[], metaphor: string): Promise<string[]> => {
-  const chapter = AulaChapter({ id: "sparse", heading: say`Sparse`, metaphor, camera: "off", timeline });
+  const chapter = AulaChapter({ id: "sparse", heading: say`Sparse`, metaphor, ambientMotion: "off", timeline });
   const project = await resolvedVideo(
     AulaVideo({
       thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),

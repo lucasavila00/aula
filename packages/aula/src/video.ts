@@ -403,7 +403,7 @@ function unloadedChapter(video: LazyVideo, index: number, thrown: unknown): Aula
     headingCall: video.call,
     call: video.call,
     metaphor: "",
-    camera: "off",
+    ambientMotion: "off",
     timeline: () => {
       throw thrown;
     },

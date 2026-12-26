@@ -78,7 +78,7 @@ test("a title and a heading with pronounce show the written text and keep the re
     id: "why-lead-pipes-failed",
     heading,
     metaphor: "a pipe under a street",
-    camera: "off",
+    ambientMotion: "off",
     timeline,
   });
   const { project, text, video } = await written(chapter, title);
@@ -108,7 +108,7 @@ test("the title card and the chapter card draw the written text", async () => {
     id: "why-lead-pipes-failed",
     heading: say`Why ${pronounce("lead", { say: "led" })} pipes failed`,
     metaphor: "a pipe",
-    camera: "off",
+    ambientMotion: "off",
     timeline,
   });
   const project = await resolvedVideo(
@@ -128,7 +128,13 @@ test("the title card and the chapter card draw the written text", async () => {
 
 test("a say with no pronounce is one part with no reading", async () => {
   await using _run = await videoRun(await pageEngine());
-  const chapter = AulaChapter({ id: "summary", heading: say`Summary`, metaphor: "a sheet", camera: "off", timeline });
+  const chapter = AulaChapter({
+    id: "summary",
+    heading: say`Summary`,
+    metaphor: "a sheet",
+    ambientMotion: "off",
+    timeline,
+  });
   const { video } = await written(chapter, say`Pipes`);
   expect(video.title.parts).toEqual([{ text: "Pipes" }]);
   expect(video.chapters[0]?.headingParts).toEqual([{ text: "Summary" }]);
@@ -152,7 +158,7 @@ test("a title or a heading that is not a say does not compile, and is an error w
       // @ts-expect-error A paragraph is not a heading.
       heading: paragraph({}, {}),
       metaphor: "a sheet",
-      camera: "off",
+      ambientMotion: "off",
       timeline,
     }),
   ).toThrow("AulaChapter: write heading: say`…`");
@@ -176,7 +182,7 @@ test("a plain string title or heading is an error at the line of its call, with 
   const heading = diagnosticOfCall(() => {
     headingLine = here() + 2;
     // @ts-expect-error A heading is a say.
-    return AulaChapter({ id: "summary", heading: "Summary", metaphor: "a sheet", camera: "off", timeline });
+    return AulaChapter({ id: "summary", heading: "Summary", metaphor: "a sheet", ambientMotion: "off", timeline });
   });
   expect([title, heading].map((d) => [d.code, d.message, d.hint, d.location?.file, d.location?.line])).toEqual([
     [

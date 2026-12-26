@@ -95,7 +95,7 @@ async function project(make: () => Mobject, fonts: readonly FontFile[], projectT
       }),
     ];
   };
-  const chapter = AulaChapter({ id: "fonts", heading: say`Fonts`, metaphor: "a page", camera: "off", timeline });
+  const chapter = AulaChapter({ id: "fonts", heading: say`Fonts`, metaphor: "a page", ambientMotion: "off", timeline });
   return await resolvedVideo(
     AulaVideo({
       thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),

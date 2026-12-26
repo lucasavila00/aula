@@ -88,7 +88,9 @@ export async function sceneOf(
       title: say`Move`,
       // The plays of a card keep their run times, so each frame of the screen is a frame of the recording.
       theme: { picture: { card: move } },
-      chapters: [lazy(AulaChapter({ id: "move", heading: say`Move`, metaphor: "a move", camera: "off", timeline }))],
+      chapters: [
+        lazy(AulaChapter({ id: "move", heading: say`Move`, metaphor: "a move", ambientMotion: "off", timeline })),
+      ],
     }),
   );
   const read = readChapter(project, 1, {});

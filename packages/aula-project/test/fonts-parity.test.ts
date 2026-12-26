@@ -1,7 +1,7 @@
 // The fonts of a project reach every text, in `aula check`, in `aula export` and in the web app
 // (#886). `fixtures/video-fonts` gives a family to each role of its theme (body, heading and
 // mono). Its chapters have each kind of text of the engine (`everyKind` of `every-text.ts`), the
-// title card, the chapter cards and the docked heading.
+// title card, and the chapter cards.
 //
 // - `aula check` gives no problem for the fonts and for each chapter.
 // - No text reaches a built-in face. The test makes each kind of text three times: with the
@@ -31,7 +31,7 @@ import {
 } from "aula-engine";
 import { expect, test } from "vitest";
 
-import { texts } from "aula-video";
+import { texts } from "aula-project";
 import { loadFixture } from "./loaded-fixture.ts";
 import { pageEngine } from "aula-engine/test";
 

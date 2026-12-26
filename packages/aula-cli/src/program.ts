@@ -1,6 +1,6 @@
 // The steps of a run of a command, on the bag that its entry (bare/run.ts) makes.
 
-import { basename, resolve } from "node:path";
+import { resolve } from "node:path";
 
 import type { Capabilities } from "@beff/diy";
 
@@ -19,12 +19,12 @@ import {
 } from "aula-engine";
 import type { ClockCapability, HttpCapability, LogCapability } from "aula-engine/capability";
 import type { FsCapability, SiteCapability } from "aula-project/program";
-import { type ChecksCapability, targetChapters } from "aula-video";
 import type { NarratorCapability } from "aula-voice";
 import type { Command } from "aula-engine/command";
 
 import type {
   ChaptersCapability,
+  ChecksCapability,
   DrawCapability,
   EnvCapability,
   FfmpegCapability,
@@ -34,11 +34,8 @@ import type {
   ProjectCapability,
   StoppingCapability,
 } from "./capabilities.ts";
-import { chapterWork } from "./chapter-steps.ts";
 import { keepCloud } from "./cloud.ts";
-import { checkRepository } from "./commands.ts";
-import { runJson } from "./problems.ts";
-import { argumentAt, buildOptions, repositoryOf, run } from "./run.ts";
+import { argumentAt, buildOptions, repositoryOf, runExport } from "./run.ts";
 import { noProjectHost } from "./video.ts";
 import { openProject, selectVideo, withRepository } from "./repository-load.ts";
 
@@ -81,18 +78,6 @@ export async function withErrors(
   }
 }
 
-/** Runs `start`, which runs `command`: the exit code. With `--json`, an error that stops the command is one JSON object on
- * stdout, not text. */
-export async function withJson(
-  capabilities: Capabilities<ChecksCapability | LogCapability | RunStorageCapability>,
-  cwd: string,
-  command: Command,
-  start: () => Promise<number>,
-): Promise<number> {
-  if (!command.json) return await start();
-  return await runJson(capabilities, basename(repositoryOf(cwd, command)), start);
-}
-
 /** What the host gives of `aula install`: the lines to print, and the errors of the steps that failed. */
 export interface Installed {
   readonly lines: readonly string[];
@@ -133,8 +118,8 @@ export async function runCommand(
   command: Command,
 ): Promise<number> {
   const { name } = command;
-  if (name === "install" || name === "narrate" || name === "draw")
-    throw new Error(`aula ${name} does not load the videos of a project`);
+  if (name !== "export" && name !== "build" && name !== "mix")
+    throw new Error(`aula ${name} is not a command of JavaScript on a project`);
   const opened = openProject(capabilities, repositoryOf(cwd, command), name);
   if (opened._tag === "Right") {
     // The hosted files of the command come from the aula-cloud install of its project, when its aula.json names one.
@@ -154,19 +139,7 @@ export async function runCommand(
     await mix(capabilities, cwd, declared, place(0), place(1));
     return 0;
   }
-  if (name === "check") {
-    const checked = await checkRepository(capabilities, cwd, declared, {
-      only: command.positional,
-      json: command.json,
-      videoId: command.video,
-      site: false,
-      snapshot: false,
-      prebuilt: false,
-    });
-    if (checked._tag === "Left") throw new Problems(checked.left);
-    return checked.right.ok ? 0 : 1;
-  }
-  // The commands of one video: the video of the repository, or `--video <id>` of its playlist.
+  // `aula export` is about one video: the video of the repository, or `--video <id>` of its playlist.
   const found = await withRepository(
     capabilities,
     cwd,
@@ -178,14 +151,9 @@ export async function runCommand(
       one: true,
     },
     async (built): Promise<Either<Diagnostic[], boolean>> => {
-      const picked = selectVideo(built);
-      // Its chapters load one time, here. A command about some chapters loads only their modules.
-      // `preview` takes its out folder first.
-      const targets = name === "preview" ? command.positional.slice(1) : command.positional;
-      const only = name === "export" ? null : targetChapters(capabilities, picked, targets, name === "preview");
-      const video = await resolveChapters(picked, only);
-      using work = chapterWork(capabilities, built.ids);
-      const ok = await run(capabilities, cwd, name, command, video, built.host, work);
+      // Its chapters load one time, here.
+      const video = await resolveChapters(selectVideo(built));
+      const ok = await runExport(capabilities, cwd, command, video, built.host);
       return { _tag: "Right", right: ok };
     },
   );

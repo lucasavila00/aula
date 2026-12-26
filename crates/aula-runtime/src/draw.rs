@@ -1,50 +1,91 @@
-//! The jobs of `host.draw`: the frames of a scene, drawn by `aula-render` to PNG files, or to ffmpeg.
+//! The frames of a scene, drawn by `aula-render` to PNG files, or to ffmpeg.
 
 use std::io::{ErrorKind, Write};
 use std::path::Path;
 use std::process::Command;
 
+use aula_check::sheets::{Sheet, Tile, TileEmbed};
 use aula_render::{Player, embed_still, png, sheet};
-use aula_site::render::{Caption, Clip, Embed, Pictures, Ran, Sheet, Tile};
+use aula_site::render::{Caption, Clip, Ran};
 
 use crate::Files;
 use crate::ffmpeg::Stop;
 use crate::host::{Failure, read};
 
+/// The file of a scene, and the file of each of its pictures by its name.
+#[derive(Default)]
+pub struct Scene {
+    pub bytes: Vec<u8>,
+    pub pictures: Vec<(String, Vec<u8>)>,
+}
+
+impl Scene {
+    fn player(&self) -> Result<Player, Failure> {
+        Player::load(self.bytes.clone(), |name| {
+            let found = self.pictures.iter().find(|(picture, _)| picture == name);
+            found
+                .map(|(_, bytes)| bytes.clone())
+                .ok_or_else(|| Failure::from(format!("the scene has no picture {name}")))
+        })
+    }
+
+    /// The PNG file of its first frame.
+    pub fn first_frame(&self) -> Result<Vec<u8>, Failure> {
+        Ok(self.player()?.png(0))
+    }
+}
+
+/// The pictures of one contact sheet of a chapter.
+pub struct Pictures<'a> {
+    pub scene: &'a Scene,
+    /// The folder of the pictures of the chapter.
+    pub out: &'a str,
+    pub page: Sheet,
+    /// Draw the dashed guide of the safe area on each picture.
+    pub guides: bool,
+}
+
 /// Writes each picture of `job` as `<out>/<folder>/<name>.png`, and the sheet that tiles them at the size
-/// that it gives: the path of the sheet. An error of the drawing writes no file.
-pub fn pictures(files: &dyn Files, job: &Pictures, stop: &Stop) -> Result<String, Failure> {
-    let mut scene = load(files, &job.scene)?;
-    let Sheet { folder, file, cols, rows, width, height, tiles } = &job.page;
+/// that it gives: the path of the sheet. `file_of` gives the path on the disk of the picture of a clip. An error of the
+/// drawing writes no file.
+pub fn pictures(
+    files: &dyn Files,
+    job: Pictures<'_>,
+    file_of: impl Fn(&str) -> Result<String, Failure>,
+    stop: impl Fn() -> Result<(), Failure>,
+) -> Result<String, Failure> {
+    let mut scene = job.scene.player()?;
+    let Sheet { folder, file, cols, rows, width, height, tiles } = job.page;
     let mut drawn = Vec::with_capacity(tiles.len());
     for Tile { name, frame, embed } in tiles {
-        stop.check()?;
-        let mut picture = scene.still(*frame, job.guides);
-        if let Some(Embed { picture: file, lines }) = embed {
-            let file = file.as_ref().map(|file| read(files, file)).transpose()?;
+        stop()?;
+        let mut picture = scene.still(frame, job.guides);
+        if let Some(TileEmbed { picture: file, lines }) = embed {
+            let file = file.map(|file| read(files, &file_of(&file)?)).transpose()?;
             let lines: Vec<&str> = lines.iter().map(String::as_str).collect();
             picture = embed_still(&picture, file.as_deref(), &lines)?;
         }
-        drawn.push((name.as_str(), picture));
+        drawn.push((name, picture));
     }
 
-    let folder = Path::new(&job.out).join(folder);
+    let folder = Path::new(job.out).join(folder);
     make_folder(files, &folder)?;
-    let write = |name: &str, file: &[u8]| {
-        let path = folder.join(name);
-        let path = path.display().to_string();
-        match files.write(Path::new(&path), file) {
-            Ok(()) => Ok(path),
-            Err(error) => Err(Failure::of_file(&error, &format!("open '{path}'"))),
-        }
-    };
-    let tiles: Vec<_> = drawn.iter().map(|(name, picture)| (*name, picture)).collect();
-    let sheet = sheet(&tiles, (*cols, *rows), (*width, *height))?;
+    let tiles: Vec<_> = drawn.iter().map(|(name, picture)| (name.as_str(), picture)).collect();
+    let sheet = sheet(&tiles, (cols, rows), (width, height))?;
     for (name, picture) in drawn {
-        stop.check()?;
-        write(&format!("{name}.png"), &png(picture))?;
+        stop()?;
+        write(files, &folder.join(format!("{name}.png")), &png(picture))?;
     }
-    write(file, &sheet)
+    write(files, &folder.join(file), &sheet)
+}
+
+/// Writes the file `path`, and gives its path.
+pub fn write(files: &dyn Files, path: &Path, bytes: &[u8]) -> Result<String, Failure> {
+    let name = path.display().to_string();
+    match files.write(path, bytes) {
+        Ok(()) => Ok(name),
+        Err(error) => Err(Failure::of_file(&error, &format!("open '{name}'"))),
+    }
 }
 
 /// The PNG file of the first frame of the scene file `scene`.
@@ -58,7 +99,7 @@ fn load(files: &dyn Files, scene: &str) -> Result<Player, Failure> {
     Player::load(read(files, scene)?, |name| read(files, &folder.join(name).display().to_string()))
 }
 
-fn make_folder(files: &dyn Files, folder: &Path) -> Result<(), Failure> {
+pub fn make_folder(files: &dyn Files, folder: &Path) -> Result<(), Failure> {
     files
         .make_folder(folder)
         .map_err(|error| Failure::of_file(&error, &format!("mkdir '{}'", folder.display())))

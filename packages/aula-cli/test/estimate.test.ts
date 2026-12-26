@@ -31,7 +31,7 @@ test("the estimated narration pauses after each cue as the narration does", asyn
     id: "a-bank",
     heading: say`A bank`,
     metaphor: "the sheet",
-    camera: "off",
+    ambientMotion: "off",
     timeline: () => [
       paragraph({}, {}),
       say`A bank owns loans.`,
@@ -81,7 +81,7 @@ test("the estimate of a paragraph cue speaks at the rate of its language", async
     id: "a-bank",
     heading: say`A bank`,
     metaphor: "the sheet",
-    camera: "off",
+    ambientMotion: "off",
     timeline: () => [paragraph({}, {}), say`A bank owns loans.`, show`the sheet appears``25%`(() => {})],
   });
   const project = await resolvedVideo(

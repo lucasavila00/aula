@@ -1,7 +1,7 @@
 // The golden frames of the export (#925): a few frames of the fixtures, drawn by the renderer of
 // `aula export` (crates/aula-render, vello_cpu), compared pixel by pixel with the committed PNG
 // files of fixtures/golden-frames/. The export is the same on every run, so each pixel must be
-// the same: a change that moves a shape, drops a glyph, changes a colour or breaks the camera
+// the same: a change that moves a shape, drops a glyph, changes a colour or breaks the ambient motion
 // fails here.
 //
 // fixtures/golden-frames/frames.json lists the frames: the example, the chapter (0 is the title
@@ -33,7 +33,7 @@ import {
   videoText,
 } from "aula-engine";
 import { cueSpeech, narratedChapter } from "aula-voice";
-import { texts } from "aula-video";
+import { texts } from "aula-project";
 import { loadFixture } from "../../aula-project/test/loaded-fixture.ts";
 import { Capabilities } from "@beff/diy";
 import { expect, test } from "vitest";

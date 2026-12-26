@@ -1,12 +1,13 @@
 //! The last lines of `aula preview`.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 use aula_diagnostic::{Diagnostic, Severity, report};
+use aula_narration::chapters::CheckedChapters;
 
-use crate::model::order_check;
+use crate::model::{order_check, video_findings, word_notes};
 use crate::text::{count_line, finding_entry};
-use crate::types::{CheckEnd, PreviewCheck, PreviewTiming};
+use crate::types::{ChapterFindings, CheckEnd, PreviewCheck};
 
 /// One chapter folder of the written sheets: its folder, and for each category
 /// (`stills`, `motion`) its sheet files in order.
@@ -77,47 +78,43 @@ fn written_lines(written: &[String]) -> Vec<String> {
 
 /// The lines at the end of `aula preview`: the errors and the count line when a
 /// finding is an error (a chapter stopped it), or one line for each chapter folder, the
-/// thumbnail, and the count line when a count is not 0.
-#[must_use]
+/// thumbnail, and the count line when a count is not 0. `timing` has the findings of the drawing of each chapter.
+///
+/// # Errors
+///
+/// The text of a checked chapter is not one of a chapter.
 pub fn preview_end(
     checked: PreviewCheck,
-    timing: Vec<PreviewTiming>,
+    mut timing: HashMap<u32, Vec<Diagnostic>>,
     written: Vec<String>,
     thumbnail: Option<String>,
-    notes: u32,
-) -> CheckEnd {
-    let timing_for = |chapter: u32| -> Vec<Diagnostic> {
-        timing
-            .iter()
-            .find(|each| each.chapter == chapter)
-            .map(|each| each.findings.clone())
-            .unwrap_or_default()
-    };
-    let mut checked_chapters = checked.chapters;
-    checked_chapters.sort_by_key(|each| each.index);
-    let title_card = checked_chapters
-        .iter()
-        .position(|each| each.index == 0)
-        .map(|at| checked_chapters.remove(at).chapter.findings)
-        .unwrap_or_default();
-    let mut title_card = title_card;
-    title_card.timing = timing_for(0);
-    let chapters = checked_chapters
-        .into_iter()
-        .filter(|each| each.index > 0)
-        .map(|each| {
-            let mut chapter = each.chapter;
-            chapter.findings.timing = timing_for(each.index);
-            chapter
-        })
-        .collect();
-    let found = order_check(checked.video, title_card, chapters);
+) -> serde_json::Result<CheckEnd> {
+    let PreviewCheck { name, findings, checked } = checked;
+    let CheckedChapters { chapters, script, timed } = checked;
+    let video = video_findings(findings, &script);
+    let drawn: Vec<u32> = chapters.iter().map(|one| one.chapter).collect();
+    let notes =
+        if timed { word_notes(&script.cues, Some(&drawn), &script.unclear) } else { vec![] };
+    let notes = notes.len() as u32;
+    let mut title_card = ChapterFindings::default();
+    let mut others = Vec::new();
+    for passes in chapters {
+        let index = passes.chapter;
+        let (mut own, text) = ChapterFindings::of(passes)?;
+        own.timing = timing.remove(&index).unwrap_or_default();
+        if index == 0 {
+            title_card = own;
+        } else {
+            others.push((own, text));
+        }
+    }
+    let found = order_check(video, title_card, &others);
     let stopped = found.errors > 0;
-    let count = count_line(&checked.name, found.errors, found.warnings, found.open_moves, notes);
+    let count = count_line(&name, found.errors, found.warnings, found.open_moves, notes);
     let mut out = if stopped {
         let errors = found.findings.iter().filter(|d| matches!(d.severity, Severity::Error));
         let errors: Vec<_> = errors.map(finding_entry).collect();
-        report::lines(&errors, Some(&checked.name), &mut HashSet::new())
+        report::lines(&errors, Some(&name), &mut HashSet::new())
     } else {
         let mut out = written_lines(&written);
         if let Some(thumbnail) = thumbnail {
@@ -128,5 +125,5 @@ pub fn preview_end(
     if stopped || found.warnings > 0 || found.open_moves > 0 || notes > 0 {
         out.push(count);
     }
-    CheckEnd { lines: out, ok: !stopped }
+    Ok(CheckEnd { lines: out, ok: !stopped })
 }

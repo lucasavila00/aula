@@ -1,36 +1,36 @@
-//! The camera modes (#762, #777): how the picture of a chapter moves while the chapter plays.
+//! The ambient motions (#762, #777): how the picture of a chapter moves while the chapter plays.
 //!
 //! A picture that does not move for more than a few seconds looks dead, so each chapter chooses
-//! a **camera mode** (`AulaChapter({ camera })`). The mode moves the content of the chapter
-//! with a camera: a scale about the centre of the frame, or a small shift. An object on
-//! the frame ([`crate::Chapter::add_fixed_in_frame`]) does not move.
+//! an **ambient motion** (`AulaChapter({ ambientMotion })`). The ambient motion moves the content of the chapter
+//! with a scale about the centre of the frame, or a small shift. An object in
+//! screen space ([`crate::Chapter::add_fixed_in_frame`]) does not move.
 //!
-//! Each mode is a **slow periodic pulse** with a fixed period and a fixed amplitude:
+//! Each ambient motion is a **slow periodic pulse** with a fixed period and a fixed amplitude:
 //!
-//! - **A function of the time only.** The view of the camera is a function of the time since
+//! - **A function of the time only.** The view of the ambient motion is a function of the time since
 //!   the chapter starts ([`pulse`]). The length of the chapter, the moves, the holds and the
 //!   clips do not change it. A short chapter and a long chapter move the same at the same time.
 //! - **In real time at every speed.** The web player at speed `k` draws frame `n` with the
-//!   camera of frame `n / k` (issue #1247): the period and the speed of a mode are the same in
-//!   real time at every speed. At `k ≥ 1` the camera reaches only views that it reaches at 1×,
+//!   ambient motion of frame `n / k` (issue #1247): the period and the speed of an ambient motion are the same in
+//!   real time at every speed. At `k ≥ 1` the ambient motion reaches only views that it reaches at 1×,
 //!   so the safe area holds.
 //! - **Smooth.** A pulse is a raised cosine (rest, most, rest) and a sway is a cosine about
 //!   the rest. Each chapter starts at rest, with no speed: a sway goes to its first side on a
-//!   half cosine ([`CameraMode::start`]). The card of the next chapter covers the cut.
-//! - **Bounded.** The camera never goes past the most of its mode ([`CameraMode::most`]).
+//!   half cosine ([`AmbientMotion::start`]). The card of the next chapter covers the cut.
+//! - **Bounded.** The ambient motion never goes past its most ([`AmbientMotion::most`]).
 //!
 //! The scene has a key at each rest and at each most ([`keys`]), with the Bézier ease of a
 //! sine between them ([`EASE`], [`EASE_OUT`], [`EASE_IN`]): the export and the web app draw the same curve.
 //!
-//! [`MODES`] has the values of each mode: tune them there.
+//! [`AMBIENT_MOTIONS`] has the values of each ambient motion: tune them there.
 //!
 //! ## The safe area
 //!
-//! The checks of `aula check` do not look at the camera. The content of every chapter, with each
-//! mode (`off` too), must stay in the **safe area** ([`SAFE_AREA`]): the frame less a margin on
-//! each side. The margin is the smallest one for which no mode, at any frame, moves a point of the
-//! safe area out of the frame. So the choice of a mode never changes the result of `check`. The margin is a
-//! constant: after a change to [`MODES`] that needs another margin, a test fails and gives it.
+//! The checks of `aula check` do not look at the ambient motion. The content of every chapter, with each
+//! ambient motion (`off` too), must stay in the **safe area** ([`SAFE_AREA`]): the frame less a margin on
+//! each side. The margin is the smallest one for which no ambient motion, at any frame, moves a point of the
+//! safe area out of the frame. So the choice of an ambient motion never changes the result of `check`. The margin is a
+//! constant: after a change to [`AMBIENT_MOTIONS`] that needs another margin, a test fails and gives it.
 
 use std::f64::consts::PI;
 
@@ -38,7 +38,7 @@ use aula_mobject::{FRAME_HEIGHT, FRAME_WIDTH};
 
 use crate::clock::Clock;
 
-/// How the camera of a mode moves.
+/// How an ambient motion moves.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Shape {
     /// No motion.
@@ -49,12 +49,12 @@ pub enum Shape {
     Sway,
 }
 
-/// A camera mode: a named periodic motion of the camera.
+/// An ambient motion: a named periodic movement of the content.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct CameraMode {
-    /// The name that `AulaChapter({ camera })` gives.
+pub struct AmbientMotion {
+    /// The name that `AulaChapter({ ambientMotion })` gives.
     pub name: &'static str,
-    /// How the camera moves.
+    /// How the ambient motion moves.
     pub shape: Shape,
     /// The scale at the most of the motion, above 1: `0.02` is 2 % larger.
     pub zoom: f64,
@@ -65,17 +65,17 @@ pub struct CameraMode {
     pub period: f64,
 }
 
-/// The camera modes. Tune the values here: each command draws and checks with them.
+/// The ambient motions. Tune the values here: each command draws and checks with them.
 ///
-/// A viewer must not see the camera move (#782, #854, #3221). Each mode moves the content,
+/// A viewer must not see the movement (#782, #854, #3221). Each ambient motion moves the content,
 /// on average, at most 0.0058 units a second: a pan moves every point, a zoom
-/// moves the edges most. Each half of a period is one slow move of 24 s or more, so the camera turns back at most once in 24 s, with no speed at the turn. The periods
+/// moves the edges most. Each half of a period is one slow move of 24 s or more, so it turns back at most once in 24 s, with no speed at the turn. The periods
 /// (48 s or more, 0.021 Hz or less) are far below the 0.2 to 0.4 Hz where an oscillating zoom
 /// makes viewers sick. The amplitudes set the safe area ([`SAFE_AREA`]).
-pub const MODES: [CameraMode; 3] = [
+pub const AMBIENT_MOTIONS: [AmbientMotion; 3] = [
     // A slow zoom in and back: 1.00, 1.02, 1.00 in 48 s (24 s in, 24 s out). At most 0.13 % a
     // second: 1.25 px a second at the left and right edges of a 1080p frame.
-    CameraMode {
+    AmbientMotion {
         name: "breathe",
         shape: Shape::Pulse,
         zoom: 0.02,
@@ -85,9 +85,15 @@ pub const MODES: [CameraMode; 3] = [
     // A slow move from side to side: 0, +0.11, 0, -0.11, 0 units in 128 s (0.11 units is about 1 %
     // of the width of the frame). At most 0.0054 units a second: 0.73 px a second at 1080p, for
     // every point of the content.
-    CameraMode { name: "drift", shape: Shape::Sway, zoom: 0.0, shift: [0.11, 0.0], period: 128.0 },
-    // No motion: the frames of a chapter with no camera.
-    CameraMode { name: "off", shape: Shape::Still, zoom: 0.0, shift: [0.0, 0.0], period: 1.0 },
+    AmbientMotion {
+        name: "drift",
+        shape: Shape::Sway,
+        zoom: 0.0,
+        shift: [0.11, 0.0],
+        period: 128.0,
+    },
+    // No motion: the frames of a chapter with no ambient motion.
+    AmbientMotion { name: "off", shape: Shape::Still, zoom: 0.0, shift: [0.0, 0.0], period: 1.0 },
 ];
 
 /// The ease from one extreme of a raised cosine to the next (from rest to the most, or back), as the cubic Bézier of a key of the scene: the handle out of the first key
@@ -102,24 +108,24 @@ pub const EASE_OUT: [f64; 4] = [0.61, 1.0, 0.88, 1.0];
 /// at rest.
 pub const EASE_IN: [f64; 4] = [0.12, 0.0, 0.39, 0.0];
 
-impl CameraMode {
-    /// The mode of `name`, if there is one.
-    pub fn named(name: &str) -> Option<&'static CameraMode> {
-        MODES.iter().find(|m| m.name == name)
+impl AmbientMotion {
+    /// The ambient motion of `name`, if there is one.
+    pub fn named(name: &str) -> Option<&'static AmbientMotion> {
+        AMBIENT_MOTIONS.iter().find(|m| m.name == name)
     }
 
-    /// The mode with no motion.
-    pub fn off() -> &'static CameraMode {
-        &MODES[2]
+    /// The ambient motion with no motion.
+    pub fn off() -> &'static AmbientMotion {
+        &AMBIENT_MOTIONS[2]
     }
 
-    /// The names of the modes, as a list for a message: `breathe`, `drift`, ….
+    /// The names of the ambient motions, as a list for a message: `breathe`, `drift`, ….
     pub fn names() -> String {
-        MODES.iter().map(|m| format!("`{}`", m.name)).collect::<Vec<_>>().join(", ")
+        AMBIENT_MOTIONS.iter().map(|m| format!("`{}`", m.name)).collect::<Vec<_>>().join(", ")
     }
 
     /// The views at the most of the motion: one for a pulse, the two sides for a sway, none
-    /// for a mode with no motion.
+    /// for an ambient motion with no motion.
     pub fn most(&self) -> Vec<View> {
         match self.shape {
             Shape::Still => vec![],
@@ -141,20 +147,24 @@ impl CameraMode {
     }
 }
 
-/// The view of the camera of `mode`, `seconds` after the chapter starts: the exact curve that
+/// The view of `ambient_motion`, `seconds` after the chapter starts: the exact curve that
 /// the keys of [`keys`] follow.
-pub fn pulse(mode: &CameraMode, seconds: f64) -> View {
-    let phase = 2.0 * PI * seconds / mode.period;
-    let start = mode.start();
-    match mode.shape {
+pub fn pulse(ambient_motion: &AmbientMotion, seconds: f64) -> View {
+    let phase = 2.0 * PI * seconds / ambient_motion.period;
+    let start = ambient_motion.start();
+    match ambient_motion.shape {
         Shape::Still => View::default(),
-        Shape::Pulse => mode.at((1.0 - phase.cos()) / 2.0),
-        Shape::Sway if seconds < start => mode.at((1.0 - (PI * seconds / start).cos()) / 2.0),
-        Shape::Sway => mode.at((2.0 * PI * (seconds - start) / mode.period).cos()),
+        Shape::Pulse => ambient_motion.at((1.0 - phase.cos()) / 2.0),
+        Shape::Sway if seconds < start => {
+            ambient_motion.at((1.0 - (PI * seconds / start).cos()) / 2.0)
+        }
+        Shape::Sway => {
+            ambient_motion.at((2.0 * PI * (seconds - start) / ambient_motion.period).cos())
+        }
     }
 }
 
-/// What the camera does to the content: `p` goes to `(1 + zoom) p + shift`, in frame units
+/// What the ambient motion does to the content: `p` goes to `(1 + zoom) p + shift`, in frame units
 /// from the centre of the frame.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct View {
@@ -174,7 +184,7 @@ impl View {
     }
 }
 
-/// One key of the camera: its view at an output frame, and the ease to the next key.
+/// One key of the ambient motion: its view at an output frame, and the ease to the next key.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Key {
     /// The output frame.
@@ -185,24 +195,24 @@ pub struct Key {
     pub ease: [f64; 4],
 }
 
-/// The keys of the camera of mode `mode` for a chapter of `end` output frames at `fps`: a key
+/// The keys of the ambient motion `ambient_motion` for a chapter of `end` output frames at `fps`: a key
 /// at each rest and at each most (and at each crossing of a sway), from frame 0 to the first key at or after `end`. None for
 /// `off`, or for a chapter with no frames.
-pub fn keys(mode: &CameraMode, end: i64, fps: f64) -> Vec<Key> {
-    if mode.shape == Shape::Still || end < 1 {
+pub fn keys(ambient_motion: &AmbientMotion, end: i64, fps: f64) -> Vec<Key> {
+    if ambient_motion.shape == Shape::Still || end < 1 {
         return vec![];
     }
     // `Clock::frames` reads only the frame rate.
     let clock = Clock { rate: fps, fps };
     // The seconds from one extreme to the next: half a period.
-    let half = mode.period / 2.0;
+    let half = ambient_motion.period / 2.0;
     let mut keys = vec![];
-    match mode.shape {
+    match ambient_motion.shape {
         Shape::Still => {}
         Shape::Pulse => {
             for k in 0.. {
                 let at = clock.frames(k as f64 * half);
-                let view = if k % 2 == 0 { View::default() } else { mode.at(1.0) };
+                let view = if k % 2 == 0 { View::default() } else { ambient_motion.at(1.0) };
                 keys.push(Key { frame: at, view, ease: EASE });
                 if at >= end {
                     break;
@@ -212,7 +222,7 @@ pub fn keys(mode: &CameraMode, end: i64, fps: f64) -> Vec<Key> {
         Shape::Sway => {
             // From rest to the first side on a half cosine, then a key at each quarter: the
             // side, rest, the other side, rest.
-            let start = clock.frames(mode.start());
+            let start = clock.frames(ambient_motion.start());
             keys.push(Key { frame: 0, view: View::default(), ease: EASE });
             for k in 0.. {
                 let at = start + clock.frames(k as f64 * half / 2.0);
@@ -222,7 +232,7 @@ pub fn keys(mode: &CameraMode, end: i64, fps: f64) -> Vec<Key> {
                     2 => (-1.0, EASE_IN),
                     _ => (0.0, EASE_OUT),
                 };
-                keys.push(Key { frame: at, view: mode.at(amount), ease });
+                keys.push(Key { frame: at, view: ambient_motion.at(amount), ease });
                 if at >= end {
                     break;
                 }
@@ -233,7 +243,7 @@ pub fn keys(mode: &CameraMode, end: i64, fps: f64) -> Vec<Key> {
 }
 
 /// The ease `curve` at `t` (0 to 1): the cubic Bézier through (0, 0), (`x1`, `y1`), (`x2`,
-/// `y2`) and (1, 1), whose x is `t`, as the sampler draws a key of the camera.
+/// `y2`) and (1, 1), whose x is `t`, as the sampler draws a key of the ambient motion.
 pub fn ease(curve: [f64; 4], t: f64) -> f64 {
     let [x1, y1, x2, y2] = curve;
     let bezier = |a: f64, b: f64, s: f64| {
@@ -258,7 +268,7 @@ pub fn ease(curve: [f64; 4], t: f64) -> f64 {
     bezier(y1, y2, (lo + hi) / 2.0)
 }
 
-/// The view of the camera of `keys` at output frame `frame` (not always whole), as a player
+/// The view of the ambient motion of `keys` at output frame `frame` (not always whole), as a player
 /// draws it.
 pub fn view_at(keys: &[Key], frame: f64) -> View {
     let Some(first) = keys.first() else { return View::default() };
@@ -276,7 +286,7 @@ pub fn view_at(keys: &[Key], frame: f64) -> View {
 }
 
 /// The safe area of every chapter ([the module](self)): the frame less [`SafeArea::margin`] on
-/// each side, and clear of the chrome by the same margin.
+/// each side.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct SafeArea {
     /// The margin on the left and on the right (x), and at the top and at the bottom (y), in
@@ -291,7 +301,7 @@ impl SafeArea {
     }
 }
 
-/// The safe area ([`SafeArea`]): its margin is the largest one of any view of any mode of [`MODES`]. A test computes it.
+/// The safe area ([`SafeArea`]): its margin is the largest one of any view of any ambient motion of [`AMBIENT_MOTIONS`]. A test computes it.
 pub const SAFE_AREA: SafeArea =
     SafeArea { margin: [0.139_433_551_198_257_07, 0.078_431_372_549_019_6] };
 
@@ -301,21 +311,21 @@ mod tests {
 
     const FPS: f64 = 60.0;
 
-    /// The views to which a mode moves the camera, whatever the shape of its curve: the exact curve
+    /// The views to which an ambient motion moves the content, whatever the shape of its curve: the exact curve
     /// ([`pulse`]) and the curve that a player draws from the keys ([`keys`], [`view_at`]), at each
     /// quarter of a frame of two minutes at 60 fps (full cycles of a pulse, and both sides of a
     /// sway), and the view of each key and of each most.
-    fn reach(mode: &CameraMode) -> Vec<View> {
+    fn reach(ambient_motion: &AmbientMotion) -> Vec<View> {
         let fps = 60.0;
         let end = (120.0 * fps) as i64;
-        let keys = keys(mode, end, fps);
+        let keys = keys(ambient_motion, end, fps);
         let mut views = vec![View::default()];
-        views.extend(mode.most());
+        views.extend(ambient_motion.most());
         views.extend(keys.iter().map(|k| k.view));
         for q in 0..=end * 4 {
             let frame = q as f64 / 4.0;
             views.push(view_at(&keys, frame));
-            views.push(pulse(mode, frame / fps));
+            views.push(pulse(ambient_motion, frame / fps));
         }
         views
     }
@@ -326,35 +336,38 @@ mod tests {
     /// The view moves a point `p` by `zoom × p + shift`. A point of the safe area has `|p| ≤ half −
     /// m`, so it moves by at most `|zoom| (half − m) + |shift|`. That is at most `m` when `m ≥
     /// (|zoom| × half + |shift|) / (1 + |zoom|)`. Then a point at `m` or more from the edge of the
-    /// frame stays in the frame, and a point at `m` or more from the chrome (which does not move)
-    /// stays off it.
+    /// frame stays in the frame.
     fn axis_margin(zoom: f64, shift: f64, half: f64) -> f64 {
         (zoom.abs() * half + shift.abs()) / (1.0 + zoom.abs())
     }
 
     #[test]
-    fn the_safe_area_has_the_largest_margin_of_the_modes() {
+    fn the_safe_area_has_the_largest_margin_of_the_ambient_motions() {
         let mut margin = [0.0_f64; 2];
-        for v in MODES.iter().flat_map(reach) {
+        for v in AMBIENT_MOTIONS.iter().flat_map(reach) {
             margin[0] = margin[0].max(axis_margin(v.zoom, v.shift[0], FRAME_WIDTH / 2.0));
             margin[1] = margin[1].max(axis_margin(v.zoom, v.shift[1], FRAME_HEIGHT / 2.0));
         }
-        assert_eq!(SAFE_AREA, SafeArea { margin }, "MODES changed: give SAFE_AREA this margin");
+        assert_eq!(
+            SAFE_AREA,
+            SafeArea { margin },
+            "AMBIENT_MOTIONS changed: give SAFE_AREA this margin"
+        );
     }
 
     /// The most mean speed of the content, in frame units a second (#854): the mean, over the
-    /// points of the safe area, of the speed at which the camera that a player draws moves them.
+    /// points of the safe area, of the speed at which the ambient motion that a player draws moves them.
     /// It is a little more than the speed of `drift` (0.0054 units a second on its exact curve):
     /// 0.78 px a second at 1080p, about 0.8 arcmin a second at 3 picture heights, below the lower
     /// threshold of motion. A pan moves every point at its
     /// speed; a zoom moves the edges most and the centre not at all.
     const MOST_SPEED: f64 = 0.0058;
 
-    fn mode(name: &str) -> &'static CameraMode {
-        CameraMode::named(name).unwrap()
+    fn ambient_motion(name: &str) -> &'static AmbientMotion {
+        AmbientMotion::named(name).unwrap()
     }
 
-    /// Where camera view `view` puts point `p`: `(1 + zoom) p + shift`.
+    /// Where ambient motion view `view` puts point `p`: `(1 + zoom) p + shift`.
     fn apply(view: &View, p: [f64; 2]) -> [f64; 2] {
         [(1.0 + view.zoom) * p[0] + view.shift[0], (1.0 + view.zoom) * p[1] + view.shift[1]]
     }
@@ -364,13 +377,13 @@ mod tests {
         (a.zoom - b.zoom).abs() + (a.shift[0] - b.shift[0]).abs() + (a.shift[1] - b.shift[1]).abs()
     }
 
-    /// The amplitude of a mode: its zoom and its shift.
-    fn range(m: &CameraMode) -> f64 {
+    /// The amplitude of an ambient motion: its zoom and its shift.
+    fn range(m: &AmbientMotion) -> f64 {
         m.zoom + m.shift[0].abs() + m.shift[1].abs()
     }
 
-    fn moving() -> impl Iterator<Item = &'static CameraMode> {
-        MODES.iter().filter(|m| m.shape != Shape::Still)
+    fn moving() -> impl Iterator<Item = &'static AmbientMotion> {
+        AMBIENT_MOTIONS.iter().filter(|m| m.shape != Shape::Still)
     }
 
     #[test]
@@ -390,8 +403,8 @@ mod tests {
 
     #[test]
     fn off_has_no_key() {
-        assert!(keys(mode("off"), 600, FPS).is_empty());
-        assert!(mode("off").most().is_empty());
+        assert!(keys(ambient_motion("off"), 600, FPS).is_empty());
+        assert!(ambient_motion("off").most().is_empty());
     }
 
     #[test]
@@ -413,7 +426,7 @@ mod tests {
     }
 
     #[test]
-    fn the_camera_never_jumps() {
+    fn the_ambient_motion_never_jumps() {
         let end = (150.0 * FPS) as i64;
         for m in moving() {
             let keys = keys(m, end, FPS);
@@ -430,7 +443,7 @@ mod tests {
     }
 
     #[test]
-    fn the_camera_repeats_each_period() {
+    fn the_ambient_motion_repeats_each_period() {
         let end = (300.0 * FPS) as i64;
         for m in moving() {
             let keys = keys(m, end, FPS);
@@ -446,11 +459,11 @@ mod tests {
     }
 
     #[test]
-    fn each_mode_starts_at_rest_with_no_speed() {
+    fn each_ambient_motion_starts_at_rest_with_no_speed() {
         for m in moving() {
             let keys = keys(m, 600, FPS);
             assert_eq!(view_at(&keys, 0.0), View::default(), "{}", m.name);
-            // A quarter of a frame after the start, the camera has moved by almost nothing.
+            // A quarter of a frame after the start, the ambient motion has moved by almost nothing.
             let moved = gap(view_at(&keys, 0.25), View::default());
             assert!(moved <= 1e-5 * range(m), "{}: {moved}", m.name);
             let exact = gap(pulse(m, 0.25 / FPS), View::default());
@@ -460,7 +473,7 @@ mod tests {
 
     #[test]
     fn a_short_and_a_long_chapter_move_the_same() {
-        for m in &MODES {
+        for m in &AMBIENT_MOTIONS {
             let short = keys(m, (20.0 * FPS) as i64, FPS);
             let long = keys(m, (90.0 * FPS) as i64, FPS);
             for q in 0..=(20.0 * FPS) as i64 * 4 {
@@ -471,20 +484,20 @@ mod tests {
     }
 
     #[test]
-    fn the_values_of_the_modes() {
-        let at = |name: &str, seconds: f64| pulse(mode(name), seconds);
+    fn the_values_of_the_ambient_motions() {
+        let at = |name: &str, seconds: f64| pulse(ambient_motion(name), seconds);
         assert!((at("breathe", 24.0).zoom - 0.02).abs() < 1e-12);
         assert!(at("breathe", 48.0).zoom.abs() < 1e-12);
-        let start = mode("drift").start();
+        let start = ambient_motion("drift").start();
         assert!((at("drift", start).shift[0] - 0.11).abs() < 1e-12);
         assert!((at("drift", start + 64.0).shift[0] + 0.11).abs() < 1e-12);
-        assert_eq!(mode("drift").most().len(), 2);
+        assert_eq!(ambient_motion("drift").most().len(), 2);
     }
 
-    /// The highest mean speed of the content (in units a second) that a player draws for mode
+    /// The highest mean speed of the content (in units a second) that a player draws for ambient motion
     /// `m`: from its keys, at each quarter of a frame at 60 fps for 200 s, the mean over a grid of
     /// points of the safe area of the distance that the view moves each point, a second.
-    fn content_speed(m: &CameraMode) -> f64 {
+    fn content_speed(m: &AmbientMotion) -> f64 {
         let end = (200.0 * FPS) as i64;
         let keys = keys(m, end, FPS);
         let [w, h] = SAFE_AREA.half();
@@ -511,31 +524,31 @@ mod tests {
         most
     }
 
-    /// One speed limit for every mode, on the content (#854): the mean speed of the points of
-    /// the safe area is at most [`MOST_SPEED`], for a pan and for a zoom. Each mode turns back at
+    /// One speed limit for every ambient motion, on the content (#854): the mean speed of the points of
+    /// the safe area is at most [`MOST_SPEED`], for a pan and for a zoom. Each ambient motion turns back at
     /// most once in 24 s.
     #[test]
     fn the_content_moves_slowly() {
-        for m in &MODES {
+        for m in &AMBIENT_MOTIONS {
             let speed = content_speed(m);
             assert!(speed <= MOST_SPEED, "{}: {speed} units a second", m.name);
             assert!(m.shape == Shape::Still || m.period / 2.0 >= 24.0, "{}", m.name);
         }
         // A drift with a cycle of 64 s moves the content too fast.
-        let old = CameraMode { period: 64.0, ..*mode("drift") };
+        let old = AmbientMotion { period: 64.0, ..*ambient_motion("drift") };
         assert!(content_speed(&old) > MOST_SPEED);
     }
 
     #[test]
     fn the_keys_are_the_same_on_each_run() {
-        for m in &MODES {
+        for m in &AMBIENT_MOTIONS {
             assert_eq!(keys(m, 1234, FPS), keys(m, 1234, FPS));
         }
     }
 
-    /// The views that a player draws for each mode, at each quarter of a frame of a chapter of
+    /// The views that a player draws for each ambient motion, at each quarter of a frame of a chapter of
     /// 20 s and of 120 s (both sides of a sway).
-    fn every_view(m: &CameraMode) -> Vec<View> {
+    fn every_view(m: &AmbientMotion) -> Vec<View> {
         let mut all = vec![];
         for seconds in [20.0, 120.0] {
             let end = (seconds * FPS) as i64;
@@ -546,10 +559,10 @@ mod tests {
     }
 
     #[test]
-    fn no_mode_moves_the_safe_area_out_of_the_frame() {
+    fn no_ambient_motion_moves_the_safe_area_out_of_the_frame() {
         let [w, h] = SAFE_AREA.half();
         let (fw, fh) = (FRAME_WIDTH / 2.0, FRAME_HEIGHT / 2.0);
-        for m in &MODES {
+        for m in &AMBIENT_MOTIONS {
             for v in every_view(m) {
                 for corner in [[w, h], [-w, h], [w, -h], [-w, -h]] {
                     let [x, y] = apply(&v, corner);
@@ -562,11 +575,11 @@ mod tests {
 
     #[test]
     fn the_margin_is_the_smallest_that_is_safe() {
-        // With a smaller margin, a view of a mode moves a point of the edge out of the frame.
+        // With a smaller margin, a view of an ambient motion moves a point of the edge out of the frame.
         let [mx, my] = SAFE_AREA.margin;
         assert!(mx > 0.0 && my > 0.0);
         let (fw, fh) = (FRAME_WIDTH / 2.0, FRAME_HEIGHT / 2.0);
-        let views: Vec<View> = MODES.iter().flat_map(every_view).collect();
+        let views: Vec<View> = AMBIENT_MOTIONS.iter().flat_map(every_view).collect();
         let out = |p: [f64; 2]| {
             views.iter().any(|v| {
                 let [x, y] = apply(v, p);

@@ -5,9 +5,9 @@
 //!
 //! | Section | Record |
 //! | --- | --- |
-//! | header | 28 `u32`: the magic `AULS`, the width and height, the length (`f64`, two words), the background (3 `f32`), the counts of layers, camera keys, pictures, words, segments, clocks, outlines, index words and rate tables, the first segment of the camera frame and the number of its segments (0 for a camera that stays at the full picture), then the offset of each section |
+//! | header | 28 `u32`: the magic `AULS`, the width and height, the length (`f64`, two words), the background (3 `f32`), the counts of layers, ambient motion keys, pictures, words, segments, clocks, outlines, index words and rate tables, the first segment of the camera frame and the number of its segments (0 for a camera that stays at the full picture), then the offset of each section |
 //! | layers | 36 bytes each: `start` and `stop` (`f64`), then 5 `u32`: the flags ([`FIXED_IN_FRAME`], [`PICTURE`], [`LOOP`]), the cap and join (`cap + (join << 8)`), the picture or the clock of the loop, the first segment, the number of segments, and the loop layer that it is in ([`NO_LOOP`] for none) |
-//! | camera | 8 `f64` each: the time, the position (x, y), the scale, the ease (`x1`, `y1`, `x2`, `y2`) |
+//! | ambient motion | 8 `f64` each: the time, the position (x, y), the scale, the ease (`x1`, `y1`, `x2`, `y2`) |
 //! | pictures | 56 bytes each: the width and the height (`u32`), the SHA-256 of the file (32 bytes), and the largest scale across and down at which the picture shows ([`PictureRef::reach`], 2 `f64`). The file is not in the scene |
 //! | words | `u32` or `f32`: the outlines, the rate tables and the data of the segments |
 //! | segments | the segments of the layers, then those of the camera frame. 40 bytes each: `from` (`f64`), the kind ([`kind`]), the word where its data starts, the clock, the rate, `a` and `b` (`f64`) |
@@ -50,8 +50,8 @@
 
 use crate::sample::picture_reach;
 use crate::scene::{
-    CameraFrameKind, CameraFrameSegment, CameraKey, Clock, Content, Kind, Layer, Paint, Picture,
-    Place, Placed, Scene, Segment, Timing, View,
+    AmbientMotionKey, CameraFrameKind, CameraFrameSegment, Clock, Content, Kind, Layer, Paint,
+    Picture, Place, Placed, Scene, Segment, Timing, View,
 };
 use aula_mobject::declare::Window;
 
@@ -59,7 +59,7 @@ const MAGIC: u32 = u32::from_le_bytes(*b"AULS");
 const HEADER_WORDS: usize = 28;
 const HEADER: usize = HEADER_WORDS * 4;
 const LAYER: usize = 2 * 8 + 5 * 4;
-const CAMERA: usize = 8 * 8;
+const AMBIENT_MOTION: usize = 8 * 8;
 /// The bytes of a picture before its largest scale.
 const REACH: usize = 2 * 4 + 32;
 const PICTURE_SIZE: usize = REACH + 2 * 8;
@@ -72,7 +72,7 @@ const CLOCK: usize = 24;
 /// The parent of a clock that follows the time.
 pub const TIME: u32 = crate::scene::TIME;
 
-/// A layer flag: a layer in screen space, which the camera does not move.
+/// A layer flag: a layer in screen space, which the ambient motion does not move.
 pub const FIXED_IN_FRAME: u32 = 1;
 /// A layer flag: a picture layer.
 pub const PICTURE: u32 = 2;
@@ -232,7 +232,7 @@ impl Scene {
         };
         let mut bytes = bytes_of(
             &head,
-            &self.camera,
+            &self.ambient_motion,
             &self.camera_frame,
             self.layers.iter(),
             &pools,
@@ -350,10 +350,10 @@ fn content(w: &mut Writer, content: &Content) -> (u32, u32) {
     }
 }
 
-/// The buffer of a scene with `head`, `camera`, `camera_frame`, the layers, the `pools` and the `pictures` ([the module](self)).
+/// The buffer of a scene with `head`, `ambient_motion`, `camera_frame`, the layers, the `pools` and the `pictures` ([the module](self)).
 pub(crate) fn bytes_of(
     head: &Head,
-    camera_keys: &[CameraKey],
+    ambient_motion_keys: &[AmbientMotionKey],
     camera_frame: &[CameraFrameSegment],
     all: impl Iterator<Item = impl std::borrow::Borrow<Layer>>,
     pools: &Pools,
@@ -410,11 +410,12 @@ pub(crate) fn bytes_of(
         list.extend(ids);
     }
     index.extend(list);
-    let mut camera: Vec<u8> = Vec::with_capacity(camera_keys.len() * CAMERA);
-    for k in camera_keys {
+    let mut ambient_motion: Vec<u8> =
+        Vec::with_capacity(ambient_motion_keys.len() * AMBIENT_MOTION);
+    for k in ambient_motion_keys {
         let xs = [k.at, k.position[0], k.position[1], k.scale];
         for x in xs.iter().chain(&k.ease) {
-            camera.extend(x.to_le_bytes());
+            ambient_motion.extend(x.to_le_bytes());
         }
     }
     let mut pictures: Vec<u8> = Vec::with_capacity(pictures_of.len() * PICTURE_SIZE);
@@ -436,7 +437,7 @@ pub(crate) fn bytes_of(
     let words = [Piece::Words(pools.outline_words), Piece::Words(&w.words)];
     let sections: [&[Piece<'_>]; 9] = [
         &[Piece::Bytes(&layers)],
-        &[Piece::Bytes(&camera)],
+        &[Piece::Bytes(&ambient_motion)],
         &[Piece::Bytes(&pictures)],
         &words,
         &[Piece::Bytes(&w.segments)],
@@ -462,7 +463,7 @@ pub(crate) fn bytes_of(
         head.background[1].to_bits(),
         head.background[2].to_bits(),
         count,
-        camera_keys.len() as u32,
+        ambient_motion_keys.len() as u32,
         pictures_of.len() as u32,
         w.at(),
         w.segment_count,
@@ -586,7 +587,7 @@ pub struct PictureRef<'a> {
     pub height: u32,
     /// The SHA-256 of the file.
     pub hash: &'a [u8; 32],
-    /// The largest scale across and down at which the picture shows in the scene, with the camera: it is never shown larger
+    /// The largest scale across and down at which the picture shows in the scene, with the ambient motion: it is never shown larger
     /// than `width × reach[0]` by `height × reach[1]` pixels of the frame. Zeros for a picture that never shows.
     pub reach: [f64; 2],
 }
@@ -638,7 +639,7 @@ fn header_of(bytes: &[u8]) -> [u32; HEADER_WORDS] {
 /// The places in the header of the offsets of the sections.
 mod at {
     pub(super) const LAYERS: usize = 19;
-    pub(super) const CAMERA: usize = 20;
+    pub(super) const AMBIENT_MOTION: usize = 20;
     pub(super) const PICTURES: usize = 21;
     pub(super) const WORDS: usize = 22;
     pub(super) const SEGMENTS: usize = 23;
@@ -661,7 +662,7 @@ impl<'a> SceneView<'a> {
         let n = |k: usize| head[k] as usize;
         let sizes = [
             n(8) * LAYER,
-            n(9) * CAMERA,
+            n(9) * AMBIENT_MOTION,
             n(10) * PICTURE_SIZE,
             n(11) * 4,
             n(12) * SEGMENT,
@@ -704,8 +705,8 @@ impl<'a> SceneView<'a> {
         self.head[8] as usize
     }
 
-    /// The number of camera keys.
-    pub fn camera_keys(&self) -> usize {
+    /// The number of ambient motion keys.
+    pub fn ambient_motion_keys(&self) -> usize {
         self.head[9] as usize
     }
 
@@ -811,9 +812,9 @@ impl<'a> SceneView<'a> {
         u32_at(self.bytes, self.head[at::INDEX] as usize + 4 * i as usize) as usize
     }
 
-    /// Camera key `i`: the time, the position, the scale and the ease.
-    pub fn camera_key(&self, i: usize) -> [f64; 8] {
-        let at = self.head[at::CAMERA] as usize + i * CAMERA;
+    /// Ambient motion key `i`: the time, the position, the scale and the ease.
+    pub fn ambient_motion_key(&self, i: usize) -> [f64; 8] {
+        let at = self.head[at::AMBIENT_MOTION] as usize + i * AMBIENT_MOTION;
         let mut out = [0.0; 8];
         for (k, x) in out.iter_mut().enumerate() {
             *x = f64_at(self.bytes, at + 8 * k);

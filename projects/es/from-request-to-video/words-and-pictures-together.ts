@@ -15,7 +15,7 @@ export default AulaChapter({
   heading: say`Palabras e imágenes juntas`,
   metaphor:
     "el guion gráfico: un cuadro con un boceto adentro y su frase debajo, que luego se convierte en una fila de tres.",
-  camera: "drift",
+  ambientMotion: "drift",
   timeline: () => {
     const moves = wordsAndPicturesTogether(SENTENCE);
     return [

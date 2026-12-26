@@ -217,7 +217,7 @@ export default AulaChapter({
 id: "one",
 heading: say\`One\`,
 metaphor: "a test",
-camera: "off",
+ambientMotion: "off",
 timeline: () => [
   paragraph(),
   say\`A square appears.\`,

@@ -5,7 +5,7 @@ import errors from "./errors/index.ts";
 import moveErrors from "./move-errors/index.ts";
 import unloaded from "./unloaded/index.ts";
 import notes from "./notes/index.ts";
-import camera from "./camera/index.ts";
+import ambientMotion from "./ambient-motion/index.ts";
 import heldPicture from "./held-picture/index.ts";
 import voiceLanguage from "./voice-language/index.ts";
 import badFont from "./bad-font/index.ts";
@@ -22,7 +22,7 @@ export default AulaPlaylist({
     moveErrors,
     unloaded,
     notes,
-    camera,
+    ambientMotion,
     heldPicture,
     voiceLanguage,
     badFont,

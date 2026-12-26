@@ -13,6 +13,7 @@ aula-diagnostic.workspace = true
 aula-narration.workspace = true
 aula-scene.workspace = true
 aula-script.workspace = true
+aula-site.workspace = true
 aula-stage.workspace = true
 aula-typescript.workspace = true
 serde = { version = "1", features = ["derive"] }

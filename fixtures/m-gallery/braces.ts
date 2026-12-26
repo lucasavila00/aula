@@ -4,7 +4,7 @@ export default AulaChapter({
   id: "braces",
   heading: say`Braces`,
   metaphor: "a box measured on its sides.",
-  camera: "off",
+  ambientMotion: "off",
   timeline: () => {
     const box = m.Rectangle({ width: 3, height: 1.6 }).moveTo([-3, -0.4]);
     const under = m.Brace(box, m.DOWN);

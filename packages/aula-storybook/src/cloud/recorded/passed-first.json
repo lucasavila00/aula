@@ -4,7 +4,7 @@
   "warnings": [
     {
       "chapterNumber": 1,
-      "fix": "move it into the safe area: the frame less the margin of the camera modes on each side (see Safe area in the Chapters page)",
+      "fix": "move it into the safe area: the frame less the margin of the ambient motion on each side (see Safe area in the Chapters page)",
       "message": "too near the heading \"01 / 05\": a Dot (x -1.59 to -1.37, y 3.07 to 3.29); move it 0.03 down",
       "rule": "layout-frame",
       "video": "bank-funding-and-solvency"
@@ -25,7 +25,7 @@
     },
     {
       "chapterNumber": null,
-      "fix": "move it into the safe area: the frame less the margin of the camera modes on each side (see Safe area in the Chapters page)",
+      "fix": "move it into the safe area: the frame less the margin of the ambient motion on each side (see Safe area in the Chapters page)",
       "message": "off-frame: \"What Happens Between the Moment You Tap Your Card and the Moment the Shop Gets Its Money\"",
       "rule": "layout-frame",
       "video": "card-payment"
@@ -677,7 +677,7 @@
     {
       "ms": 19260,
       "step": "aula build",
-      "text": "         fix: move it into the safe area: the frame less the margin of the camera modes on each side (see Safe area in the Chapters page)"
+      "text": "         fix: move it into the safe area: the frame less the margin of the ambient motion on each side (see Safe area in the Chapters page)"
     },
     {
       "ms": 19260,

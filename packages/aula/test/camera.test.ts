@@ -47,7 +47,7 @@ async function checked(...moves: ((s: m.Scene) => void)[]) {
             id: "camera",
             heading: say`Camera`,
             metaphor: "a map",
-            camera: "off",
+            ambientMotion: "off",
             timeline: () => [
               paragraph({}, {}),
               ...moves.flatMap((move) => [say`The camera moves.`, show`the camera moves``50%`(move)]),

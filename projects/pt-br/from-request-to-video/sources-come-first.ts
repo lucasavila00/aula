@@ -14,7 +14,7 @@ export default AulaChapter({
   id: "sources-come-first",
   heading: say`As fontes vêm primeiro`,
   metaphor: "a página: os fatos saem dela como trechos, e um fio liga cada frase à página de onde ela vem.",
-  camera: "drift",
+  ambientMotion: "drift",
   timeline: () => {
     const moves = sourcesComeFirst(PASSAGE);
     return [

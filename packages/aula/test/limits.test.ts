@@ -52,7 +52,7 @@ async function firstError(timeline: () => TimelineItem[], seconds: number) {
       title: say`Limits`,
       theme,
       chapters: [
-        lazy(AulaChapter({ id: "limits", heading: say`Limits`, metaphor: "a wall", camera: "off", timeline })),
+        lazy(AulaChapter({ id: "limits", heading: say`Limits`, metaphor: "a wall", ambientMotion: "off", timeline })),
       ],
     }),
   );

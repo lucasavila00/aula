@@ -4,7 +4,7 @@ export default AulaChapter({
   id: "a-workshop-begins",
   heading: say`A workshop begins`,
   metaphor: "a workshop opening with tools laid out in a row.",
-  camera: "drift",
+  ambientMotion: "drift",
   timeline: () => {
     const squares = [-3, -1.8, -0.6, 0.6, 1.8, 3].map((x, i) =>
       m

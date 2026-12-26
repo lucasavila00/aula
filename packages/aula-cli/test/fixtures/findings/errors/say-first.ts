@@ -4,6 +4,6 @@ export default AulaChapter({
   id: "say-first",
   heading: say`Say first`,
   metaphor: "a sheet",
-  camera: "off",
+  ambientMotion: "off",
   timeline: () => [say`Words before the paragraph.`],
 });

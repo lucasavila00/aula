@@ -13,7 +13,7 @@ export default AulaChapter({
   id: "one",
   heading: say\`One\`,
   metaphor: "a square",
-  camera: "off",
+  ambientMotion: "off",
   timeline: () => [
     paragraph({}, {}),
     say\`A square fades in.\`,

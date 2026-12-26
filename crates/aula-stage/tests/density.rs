@@ -41,7 +41,7 @@ fn drawn(n: usize, spoken: Option<usize>, speech: f64, length: f64) -> Chapter {
     };
     let mut s = Chapter::new(&narration, 1, 2, BLACK, Options { lint: true }, None);
     let place = Place::new("chapter.ts", 3, 1);
-    s.header(&place, Header { heading: "A heading", metaphor: "a sheet", camera: "off" });
+    s.header(&place, Header { heading: "A heading", metaphor: "a sheet", ambient_motion: "off" });
     s.paragraph(&Place::new("chapter.ts", 7, 1), vec![]).unwrap();
     s.say(&Place::new("chapter.ts", 8, 1), &text).unwrap();
     s.open(&Place::new("chapter.ts", 9, 1), "a word appears", Some("25%")).unwrap();
@@ -112,7 +112,7 @@ fn held(speech: f64) -> TimedParagraph {
     let mut s = Chapter::new(&narration, 1, 2, BLACK, Options { lint: true }, None);
     s.header(
         &Place::new("chapter.ts", 3, 1),
-        Header { heading: "A heading", metaphor: "a sheet", camera: "off" },
+        Header { heading: "A heading", metaphor: "a sheet", ambient_motion: "off" },
     );
     s.paragraph(&Place::new("chapter.ts", 7, 1), vec![]).unwrap();
     s.say(&Place::new("chapter.ts", 8, 1), "One square.").unwrap();

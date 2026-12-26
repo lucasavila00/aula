@@ -73,7 +73,9 @@ async function draw(timeline: () => TimelineItem[]) {
       music: false,
       title: say`Sync`,
       theme: { ...theme, rules: { clock } },
-      chapters: [lazy(AulaChapter({ id: "sync", heading: say`Sync`, metaphor: "a clock", camera: "off", timeline }))],
+      chapters: [
+        lazy(AulaChapter({ id: "sync", heading: say`Sync`, metaphor: "a clock", ambientMotion: "off", timeline })),
+      ],
     }),
   );
   const read = readChapter(project, 1, {});
@@ -175,7 +177,9 @@ async function readTimeline(timeline: () => TimelineItem[]) {
       music: false,
       title: say`Sync`,
       theme,
-      chapters: [lazy(AulaChapter({ id: "sync", heading: say`Sync`, metaphor: "a clock", camera: "off", timeline }))],
+      chapters: [
+        lazy(AulaChapter({ id: "sync", heading: say`Sync`, metaphor: "a clock", ambientMotion: "off", timeline })),
+      ],
     }),
   );
   return readChapter(project, 1, {}).diagnostics;
@@ -266,7 +270,7 @@ async function first(move: (s: m.Scene) => void): Promise<string | null | undefi
             id: "sync",
             heading: say`Sync`,
             metaphor: "a clock",
-            camera: "off",
+            ambientMotion: "off",
             timeline: () => [paragraph({}, {}), say`A square.`, show`a square``25%`(move)],
           }),
         ),
@@ -323,7 +327,7 @@ test("a runTime of a play and the seconds of a wait in a move are numbers above 
             id: "sync",
             heading: say`Sync`,
             metaphor: "a clock",
-            camera: "off",
+            ambientMotion: "off",
             timeline: () => [
               paragraph({}, {}),
               say`A square.`,

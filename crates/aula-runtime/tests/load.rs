@@ -90,27 +90,19 @@ fn a_module_loads_when_an_import_asks_for_it() {
     ]);
     let ran = repository.run(
         "const video = await load(host);
-        const before = host.project.graph();
+        const place = { file: 'shared.ts', line: 1, col: 1 };
+        const errors = () => host.project.staticChapters([{ id: 'v', place, chapters: [place] }]);
+        const before = errors();
         const { default: size } = await video.one();
-        return JSON.stringify({ size, before, after: host.project.graph() });",
+        return JSON.stringify({ size, before, after: errors() });",
     );
     let ran: Value = serde_json::from_str(&ran).expect("JSON");
     assert_eq!(ran["size"], 2);
-    let entry = json!({ "loads": ["aula-entry.ts", "index.ts", "theme.ts"] });
-    assert_eq!(ran["before"]["parts"], json!([entry]));
-    let lazy = json!({ "module": "one.ts", "loads": ["one.ts", "shared.ts"] });
-    assert_eq!(ran["after"]["parts"], json!([entry, lazy]));
-    // Each statement has its place, and an `import()` is no statement.
-    let place = json!({ "file": "one.ts", "line": 1, "col": 22 });
-    assert_eq!(
-        ran["after"]["imports"].as_array().expect("the modules")[..],
-        [
-            json!({ "module": "index.ts", "packageModule": false, "imports": [] }),
-            json!({ "module": "one.ts", "packageModule": false, "imports": [{ "module": "shared.ts", "place": place }] }),
-            json!({ "module": "shared.ts", "packageModule": false, "imports": [] }),
-            json!({ "module": "theme.ts", "packageModule": false, "imports": [] }),
-        ]
-    );
+    // The part `one.ts` loads `shared.ts` with a statement, and it is no chapter.
+    assert_eq!(ran["before"], json!([[]]));
+    assert_eq!(ran["after"][0][0]["code"], "chapter-static-import");
+    let message = ran["after"][0][0]["message"].as_str().expect("a message");
+    assert!(message.contains("an import statement in one.ts imports it"), "{message}");
 }
 
 #[test]

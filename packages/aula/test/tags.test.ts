@@ -23,7 +23,7 @@ import { EN, lazy } from "./test-inputs.ts";
 import { pageEngine } from "aula-engine/test";
 
 const chapter = (id: string): AulaChapter =>
-  AulaChapter({ id, heading: say`Heading`, metaphor: "a box", camera: "off", timeline: () => [] });
+  AulaChapter({ id, heading: say`Heading`, metaphor: "a box", ambientMotion: "off", timeline: () => [] });
 
 const video = (id: string, chapters: readonly AulaChapter[]): AulaVideo =>
   AulaVideo({
@@ -76,7 +76,7 @@ test("a hand-made object with the tag and the fields is accepted", async () => {
     headingParts: [{ text: "By hand" }],
     headingCall: call,
     metaphor: "a box",
-    camera: "off",
+    ambientMotion: "off",
     timeline: () => [],
     call,
   };

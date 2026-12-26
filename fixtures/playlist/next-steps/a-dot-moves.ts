@@ -4,7 +4,7 @@ export default AulaChapter({
   id: "a-dot-moves",
   heading: say`A dot moves`,
   metaphor: "a dot",
-  camera: "drift",
+  ambientMotion: "drift",
   timeline: () => [
     paragraph(),
     say`A dot moves to the right.`,

@@ -4,6 +4,7 @@
 use std::path::Path;
 use std::sync::Arc;
 
+use aula_check::modules::{self as modules_check, PlacedVideo};
 use aula_command::CommandName;
 use aula_diagnostic::Diagnostic;
 use aula_site::modules::TypesVideos;
@@ -26,7 +27,7 @@ const CODE: &str = "<stdin>.ts";
 /// The open project of a run.
 pub struct Project {
     /// The working directory: the messages name each file from it.
-    cwd: String,
+    pub cwd: String,
     pub declared: DeclaredRepository,
     pub loader: Loader,
 }
@@ -81,6 +82,15 @@ impl Project {
     fn name(&self, path: &str) -> Option<String> {
         let in_tree = !path.is_empty() && !path.starts_with('/') && !path.contains(":/");
         in_tree.then(|| self.declared.name(&self.cwd, path))?
+    }
+
+    /// The path on the disk of the picture or the clip with this name in the messages.
+    pub fn file(&self, name: &str) -> Result<String, Failure> {
+        let mut assets = self.loader.assets().into_iter();
+        let found = assets.find(|path| self.name(path).as_deref() == Some(name));
+        let at = found.and_then(|path| self.loader.asset(&path));
+        at.map(|at| at.to_string_lossy().into_owned())
+            .ok_or_else(|| format!("no import loaded {name}").into())
     }
 
     /// `problem` with the name of its file.
@@ -141,7 +151,7 @@ pub fn object<'s>(scope: &mut v8::PinScope<'s, '_>, whole: bool) -> v8::Local<'s
     method(scope, project, "readMedia", read_media);
     if whole {
         method(scope, project, "declared", declared_project);
-        method(scope, project, "graph", graph);
+        method(scope, project, "staticChapters", static_chapters);
         method(scope, project, "file", file);
         if State::of(scope).isolates.is_some() {
             method(scope, project, "open", open_project);
@@ -215,10 +225,12 @@ fn place(scope: Scope<'_, '_, '_>, args: Args<'_>, given: Return<'_>) {
     answer(scope, given, &place);
 }
 
-/// `project.graph()`: the modules of the project that the run loaded.
-fn graph(scope: Scope<'_, '_, '_>, _: Args<'_>, given: Return<'_>) {
+/// `project.staticChapters(videos)`: the error of each chapter of `videos` that loads with the entry, by video.
+fn static_chapters(scope: Scope<'_, '_, '_>, args: Args<'_>, given: Return<'_>) {
+    let videos = json::<Vec<PlacedVideo>>(scope, &args, "project.staticChapters");
+    let Some(videos) = videos else { return };
     if let Some(project) = opened(scope) {
-        answer(scope, given, &project.loader.graph());
+        answer(scope, given, &modules_check::static_chapters(&project.loader.graph(), &videos));
     }
 }
 
@@ -252,10 +264,7 @@ fn read_media(scope: Scope<'_, '_, '_>, args: Args<'_>, mut given: Return<'_>) {
 fn file(scope: Scope<'_, '_, '_>, args: Args<'_>, mut given: Return<'_>) {
     let Some(name) = text(scope, &args, 0) else { return };
     let Some(project) = opened(scope) else { return };
-    let mut assets = project.loader.assets().into_iter();
-    let found = assets.find(|path| project.name(path).as_ref() == Some(&name));
-    match found.and_then(|path| project.loader.asset(&path)) {
-        Some(at) => given.set(string(scope, &at.to_string_lossy()).into()),
-        None => throw_type(scope, &format!("project.file: no import loaded {name}")),
+    if let Some(at) = settled(scope, project.file(&name)) {
+        given.set(string(scope, &at).into());
     }
 }

@@ -51,7 +51,7 @@ import tone from "./tone.wav";
 export default AulaChapter({
   id: "${name}-${String(i)}",
   metaphor: "a stress case",
-  camera: "off",
+  ambientMotion: "off",
   ...partsOf("${name}", ${JSON.stringify(place)}, { clip, tone, picture }),
 });
 `,

@@ -56,8 +56,8 @@ export interface Stage {
   /** Where the camera is: `frame` is the part of the scene that the screen shows (`s.camera.frame`).
    * It is equal to `frame` of the stage while the camera shows the full picture. */
   readonly camera: CameraFact;
-  /** The margin of the camera modes on each side of the frame: the safe area is the frame less it,
-   * so no camera mode moves a point of it out of the frame. */
+  /** The margin of the ambient motion on each side of the frame: the safe area is the frame less it,
+   * so no ambient motion moves a point of it out of the frame. */
   readonly margin: readonly [number, number];
   readonly safeArea: Rect;
   /** The notice band at the bottom of the frame, always reserved with or without a notice. */

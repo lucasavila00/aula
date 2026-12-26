@@ -110,7 +110,7 @@ export type {
   AulaChapterFields,
   ChapterRun,
   Heading,
-  CameraMode,
+  AmbientMotion,
   ParagraphOptions,
   OpenMove,
   Leaf,

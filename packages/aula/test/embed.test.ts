@@ -79,7 +79,13 @@ const CLIP_LINE = here() - 2;
 
 /** Reads a one-chapter project with these timeline: its diagnostics as `severity line: message`. */
 async function diagnostics(timeline: () => TimelineItem[]): Promise<string[]> {
-  const chapter = AulaChapter({ id: "timeline", heading: say`Timeline`, metaphor: "a sheet", camera: "off", timeline });
+  const chapter = AulaChapter({
+    id: "timeline",
+    heading: say`Timeline`,
+    metaphor: "a sheet",
+    ambientMotion: "off",
+    timeline,
+  });
   const project = await resolvedVideo(
     AulaVideo({
       thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),

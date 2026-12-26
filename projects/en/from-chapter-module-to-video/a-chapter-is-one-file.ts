@@ -24,7 +24,7 @@ export default AulaChapter({
   id: "a-chapter-is-one-file",
   heading: say`A chapter is one file`,
   metaphor: "the chapter file: a sheet with rows of words and tiles of code, read from top to bottom.",
-  camera: "breathe",
+  ambientMotion: "breathe",
   timeline: () => {
     const file = chapterFile(4.2).moveTo([0, 0.5]);
     const agent = robot(2.4).moveTo([-4.6, 0.4]);

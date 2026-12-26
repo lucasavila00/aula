@@ -396,8 +396,17 @@ pub struct Narrator {
     own: Own,
     /// No one waits for the times.
     stopped: AtomicBool,
-    g2p: Mutex<Receiver<Got>>,
-    weights: Mutex<Receiver<Got>>,
+    g2p: Arc<Arrival>,
+    weights: Arc<Arrival>,
+}
+
+/// A model file that can still be on its way, and what came of it.
+struct Arrival(Mutex<(Receiver<Got>, Option<Got>)>);
+
+impl Arrival {
+    fn new(got: Receiver<Got>) -> Arc<Self> {
+        Arc::new(Self(Mutex::new((got, None))))
+    }
 }
 
 /// The error of work that the end of the run stopped.
@@ -412,9 +421,20 @@ impl Narrator {
             voice: Voice::new(state, call),
             own: state.own.clone(),
             stopped: AtomicBool::new(false),
-            g2p: Mutex::new(hosted::begin(state, call.g2p())?),
-            weights: Mutex::new(hosted::begin(state, call.weights())?),
+            g2p: Arrival::new(hosted::begin(state, call.g2p())?),
+            weights: Arrival::new(hosted::begin(state, call.weights())?),
         })
+    }
+
+    /// The same voice, for the work on another video.
+    pub fn another(&self) -> Self {
+        Self {
+            voice: self.voice.clone(),
+            own: self.own.clone(),
+            stopped: AtomicBool::new(false),
+            g2p: Arc::clone(&self.g2p),
+            weights: Arc::clone(&self.weights),
+        }
     }
 
     fn ended(&self) -> bool {
@@ -428,11 +448,14 @@ impl Narrator {
     }
 
     /// Waits for a model file.
-    fn wait(&self, file: &Mutex<Receiver<Got>>) -> Result<Got, Diagnostic> {
-        let file = lock(file);
+    fn wait(&self, Arrival(file): &Arrival) -> Result<Got, Diagnostic> {
+        let (file, kept) = &mut *lock(file);
+        if let Some(got) = kept {
+            return Ok(got.clone());
+        }
         loop {
             match file.recv_timeout(LOOK) {
-                Ok(got) => return Ok(got),
+                Ok(got) => return Ok(kept.insert(got).clone()),
                 Err(RecvTimeoutError::Timeout) if !self.ended() => {}
                 Err(_) => return Err(ended()),
             }
@@ -444,7 +467,8 @@ impl Narrator {
         &self,
         pieces: Vec<impl FnOnce() -> Result<T, Diagnostic> + Send>,
     ) -> Result<Vec<T>, Diagnostic> {
-        let made = jobs::at_once(&self.voice.kept, self.own.run, || self.ended(), pieces);
+        let count = pieces.len();
+        let made = jobs::at_once(&self.voice.kept, self.own.run, count, || self.ended(), pieces);
         made.ok_or_else(ended)?.into_iter().collect()
     }
 

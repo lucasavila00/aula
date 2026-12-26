@@ -82,8 +82,8 @@ fn npm_is_asked_one_time_and_the_next_command_says_it() {
     };
     let own = "the command\n";
     let outdated = "aula 1.0.0 is out of date: 9.0.0 is the latest. Run npx -y @beff/aula-cli@latest install and read the changelogs.\n";
-    assert_eq!(ran(CommandName::Check), own);
-    assert_eq!(ran(CommandName::Check), format!("{own}{outdated}"));
+    assert_eq!(ran(CommandName::Export), own);
+    assert_eq!(ran(CommandName::Export), format!("{own}{outdated}"));
     // The output of `mix` is for a server.
     assert_eq!(ran(CommandName::Mix), own);
     assert_eq!(requests.load(Ordering::SeqCst), 1);

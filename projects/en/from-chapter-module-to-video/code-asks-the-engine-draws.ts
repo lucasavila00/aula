@@ -13,7 +13,7 @@ export default AulaChapter({
   heading: say`Code asks, the engine draws`,
   metaphor:
     "the engine: a machine with a window. The file at its left sends instructions in, and the Moon stays inside.",
-  camera: "drift",
+  ambientMotion: "drift",
   timeline: () => {
     const file = chapterFile(4).moveTo([-4.9, 0.5]);
     const machine = engine(5.6).moveTo([3, 0.5]);

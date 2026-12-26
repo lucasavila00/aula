@@ -267,7 +267,7 @@ fn item_lines(item: &CheckedItem) -> Vec<String> {
     }
 }
 
-/// The view of one chapter: `## name`, its metaphor, its camera mode, the chapter line (its
+/// The view of one chapter: `## name`, its metaphor, its ambient motion, the chapter line (its
 /// heading, its length, its start in the video when it is known, and its file), the
 /// findings and notes of the chapter, and each item with its findings and notes under it. A
 /// chapter that did not load has only its `##` line and its findings.
@@ -280,7 +280,7 @@ fn chapter_text(c: &ChapterCheck, seen_fixes: &mut HashSet<String>) -> String {
             format!(" ({} s{start})", fixed((s * 10.0 + 0.5).floor() / 10.0, 1))
         });
         lines.push(format!("Metaphor: {}", c.metaphor));
-        lines.push(format!("Camera: {}", c.camera));
+        lines.push(format!("Ambient motion: {}", c.ambient_motion));
         lines.push(format!("{}{length}  {}", c.heading, c.file));
     }
     lines.extend(under(&c.findings, &c.notes, None, seen_fixes));

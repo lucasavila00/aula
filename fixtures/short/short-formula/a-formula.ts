@@ -4,7 +4,7 @@ export default AulaChapter({
   id: "a-formula",
   heading: say`A formula`,
   metaphor: "one line of algebra",
-  camera: "off",
+  ambientMotion: "off",
   timeline: () => [
     paragraph(),
     say`Equity is the gap.`,

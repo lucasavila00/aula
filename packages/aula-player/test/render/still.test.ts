@@ -132,7 +132,7 @@ async function photoScenes(): Promise<{ good: SceneFile; bad: SceneFile }> {
     id: "bank",
     heading: say`A bank in two columns`,
     metaphor: "two columns",
-    camera: "off",
+    ambientMotion: "off",
     timeline: () => [
       paragraph({}, {}),
       say`A photo appears.`,
@@ -196,7 +196,7 @@ test("a still has no part of the card: the title and its chapter number do not p
     id: "bank",
     heading: say`A bank in two columns`,
     metaphor: "two columns",
-    camera: "off",
+    ambientMotion: "off",
     timeline: () => [
       paragraph({}, {}),
       say`A red dot appears.`,
@@ -244,7 +244,7 @@ async function dotScene(notice: boolean): Promise<SceneFile> {
     id: "bank",
     heading: say`A bank in two columns`,
     metaphor: "two columns",
-    camera: "off",
+    ambientMotion: "off",
     timeline: () => [
       paragraph({}, {}),
       say`A red dot appears.`,
@@ -331,7 +331,7 @@ test("a slide paints its paragraph's text in a solid band in the same frame as i
     id: "bank",
     heading: say`A bank in two columns`,
     metaphor: "two columns",
-    camera: "off",
+    ambientMotion: "off",
     timeline: () => [
       paragraph({}, {}),
       say`A red dot appears.`,

@@ -9,7 +9,7 @@ use std::thread;
 use aula_diagnostic::{Diagnostic, Severity};
 use aula_narration::chapters::{
     ChapterCheck, ChapterDrawing, ChapterDraws, ChapterRead, ChapterStep, CheckedChapters,
-    CheckedPasses, StepWork,
+    CheckedPasses, DrawKeeps, StepWork,
 };
 use aula_narration::cue::CueTime;
 use aula_narration::script::{ChapterText, Script};
@@ -17,15 +17,15 @@ use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
 
-use crate::host::{Args, Either, Failure, Return, Scope, json, set, settled};
+use crate::host::{Args, Either, Failure, Return, Scope, json, set};
 use crate::isolates::{Answer, Form, Pool, value_of};
 use crate::jobs::{Promise, text_of_panic};
-use crate::outside::{self, Listener};
+use crate::outside::{self, First};
 use crate::run::{Printed, State, string};
 use crate::voice::{Narrator, VoiceCall};
 
 /// Why there is no value.
-enum Failed {
+pub enum Failed {
     /// The errors of the video.
     Problems(Vec<Diagnostic>),
     /// The text of an error that is not one of the video: an isolate that does not start, or a defect.
@@ -39,29 +39,43 @@ impl From<Diagnostic> for Failed {
 }
 
 /// The steps of the chapters of one video.
-struct Steps {
+pub struct Steps {
     pool: Arc<Pool>,
     video: String,
     /// What the code of the chapters wrote, in the order of the steps and of the chapters.
     printed: Mutex<Vec<Printed>>,
     /// What gets the lines of a long check.
-    listener: Option<Listener>,
+    working: Option<Box<dyn Fn(String) + Send + Sync>>,
 }
 
-/// A drawing, as a copy of V8 of an `Either`.
-type Drawn = Vec<u8>;
-
-fn of_json<T: DeserializeOwned>(bytes: &[u8]) -> Result<T, Failed> {
+/// The value of an answer, or the errors that it has.
+pub fn of_json<T: DeserializeOwned>(bytes: &[u8]) -> Result<T, Failed> {
     serde_json::from_slice::<Either<Vec<Diagnostic>, T>>(bytes)
         .map_err(|error| Failed::Isolate(format!("the answer of a step: {error}")))?
         .result()
         .map_err(Failed::Problems)
 }
 
+/// The drawing of a chapter: its answer, which is a copy of V8 when it has the scene for JavaScript, and its files.
+pub type Drawn = (Vec<u8>, Vec<Vec<u8>>);
+
 impl Steps {
+    pub fn new(
+        pool: Arc<Pool>,
+        video: String,
+        working: Option<Box<dyn Fn(String) + Send + Sync>>,
+    ) -> Self {
+        Self { pool, video, printed: Mutex::default(), working }
+    }
+
+    /// What the code of the chapters wrote.
+    pub fn printed(self) -> Vec<Printed> {
+        self.printed.into_inner().unwrap_or_else(PoisonError::into_inner)
+    }
+
     fn say(&self, line: impl FnOnce() -> String) {
-        if let Some(listener) = &self.listener {
-            listener.say(line());
+        if let Some(working) = &self.working {
+            working(line());
         }
     }
 
@@ -72,7 +86,7 @@ impl Steps {
         &self,
         steps: impl IntoIterator<Item = (u32, StepWork)>,
         form: Form,
-        read: impl Fn(&Answer) -> Result<T, Failed>,
+        read: impl Fn(&mut Answer) -> Result<T, Failed>,
         done: impl Fn(usize, usize) -> String,
     ) -> Result<Vec<T>, Failed> {
         let begin = |(chapter, work)| {
@@ -83,8 +97,8 @@ impl Steps {
         let begun = steps.into_iter().map(begin).collect::<Result<Vec<_>, Failed>>()?;
         let count = begun.len();
         let ended = begun.iter().enumerate().map(|(i, one)| {
-            let answer = self.pool.answer(one).map_err(Failed::Isolate)?;
-            let made = read(&answer);
+            let mut answer = self.pool.answer(one).map_err(Failed::Isolate)?;
+            let made = read(&mut answer);
             self.printed.lock().unwrap_or_else(PoisonError::into_inner).extend(answer.printed);
             self.say(|| done(i + 1, count));
             made
@@ -105,13 +119,15 @@ impl Steps {
         self.all(passes.iter().map(step), Form::Json, |answer| of_json(&answer.value), done)
     }
 
-    fn draw(
-        &self,
-        drawings: impl IntoIterator<Item = (u32, ChapterDrawing)>,
-    ) -> Result<Vec<Drawn>, Failed> {
+    fn draw(&self, drawings: Vec<(u32, ChapterDrawing)>) -> Result<Vec<Drawn>, Failed> {
+        let scene = |(_, one): &(u32, ChapterDrawing)| matches!(one.keeps, DrawKeeps::Scene);
+        let form = if drawings.iter().any(scene) { Form::Copy } else { Form::Json };
         let steps = drawings.into_iter().map(|(chapter, one)| (chapter, StepWork::Draw(one)));
         let done = |done, count| format!("drew {done}/{count} chapters");
-        self.all(steps, Form::Copy, |answer| Ok(answer.value.clone()), done)
+        let taken = |answer: &mut Answer| {
+            Ok((std::mem::take(&mut answer.value), std::mem::take(&mut answer.bytes)))
+        };
+        self.all(steps, form, taken, done)
     }
 }
 
@@ -120,10 +136,10 @@ fn is_error(problem: &Diagnostic) -> bool {
 }
 
 /// What the check of a video gives.
-struct Checked {
-    chapters: CheckedChapters,
+pub struct Checked {
+    pub chapters: CheckedChapters,
     /// The drawing of each chapter of `ChapterCheck::draws`: none when the chapters have no times.
-    drawn: Vec<Drawn>,
+    pub drawn: Vec<Drawn>,
 }
 
 fn timed_parts(done: usize, count: usize) -> String {
@@ -149,7 +165,7 @@ fn passes_of(
 /// 2. With no error in the texts, it runs each chapter in order with no clock. At the same time, `narrator` gives the times of
 ///    the cues of the chapters to draw.
 /// 3. With no error in the video, it draws those chapters.
-fn checked(steps: &Steps, narrator: &Narrator, call: ChapterCheck) -> Result<Checked, Failed> {
+pub fn checked(steps: &Steps, narrator: &Narrator, call: ChapterCheck) -> Result<Checked, Failed> {
     let ChapterCheck { mut text, count, chapters, draws, keeps, failed, .. } = call;
     let read: Vec<u32> = chapters.iter().copied().filter(|&chapter| chapter > 0).collect();
     let reads = steps.read(&read)?;
@@ -225,28 +241,33 @@ fn checked(steps: &Steps, narrator: &Narrator, call: ChapterCheck) -> Result<Che
     Ok(Checked { chapters: CheckedChapters { chapters: passes, script, timed }, drawn })
 }
 
-/// Starts `work` with the steps of `video`, on a thread, and gives a promise of `{ value, drawn, printed }` to `given`.
-/// `value` is an `Either` of what the work gave, and `drawn` has the drawings.
-fn start<T: Serialize + Send + 'static>(
-    scope: Scope<'_, '_, '_>,
-    args: &Args<'_>,
-    given: Return<'_>,
-    video: String,
-    work: impl FnOnce(&Steps) -> Result<(T, Vec<Drawn>), Failed> + Send + 'static,
-) {
-    let Some(isolates) = &State::of(scope).isolates else { return };
-    let pool = Arc::clone(&isolates.0);
+/// The pool of the run, before its first step.
+pub fn pool_of(state: &State) -> Option<Arc<Pool>> {
+    let pool = Arc::clone(&state.isolates.as_ref()?.0);
     pool.measure();
-    let work = move |listener| {
-        let steps = Steps { pool, video, printed: Mutex::default(), listener };
-        let made = catch_unwind(AssertUnwindSafe(|| work(&steps))).unwrap_or_else(|panic| {
-            Err(Failed::Isolate(format!("a defect of aula: {}", text_of_panic(&*panic))))
-        });
-        (made, steps.printed.into_inner().unwrap_or_else(PoisonError::into_inner))
-    };
-    outside::on_thread(scope, given, args.get(1), work, |scope, promise, (made, printed)| {
+    Some(pool)
+}
+
+/// Starts `work` on a thread, and gives a promise of `{ value, drawn, printed }` to `given`. `value` is an `Either` of what
+/// the work gave, and `drawn` has the drawings.
+pub fn start<T: Serialize + Send + 'static>(
+    scope: Scope<'_, '_, '_>,
+    mut given: Return<'_>,
+    work: impl FnOnce(First) -> (Result<(T, Vec<Drawn>), Failed>, Vec<Printed>) + Send + 'static,
+) {
+    let promise = outside::on_thread(scope, work, |scope, promise, (made, printed)| {
         finish(scope, &promise, made, printed);
     });
+    if let Some(promise) = promise {
+        given.set(promise.into());
+    }
+}
+
+/// What `work` makes. A panic is a defect of aula.
+pub fn guarded<T>(work: impl FnOnce() -> Result<T, Failed>) -> Result<T, Failed> {
+    catch_unwind(AssertUnwindSafe(work)).unwrap_or_else(|panic| {
+        Err(Failed::Isolate(format!("a defect of aula: {}", text_of_panic(&*panic))))
+    })
 }
 
 /// Settles `promise`.
@@ -284,7 +305,7 @@ fn answer<'s, T: Serialize>(
         v8::json::parse(scope, string(scope, &value)).ok_or("the answer is JSON".to_owned())?;
     set(scope, answer, "value", value);
     let mut drawings = Vec::new();
-    for one in drawn {
+    for (one, _) in drawn {
         drawings.push(value_of(scope, &one).ok_or("a drawing does not read".to_owned())?);
     }
     set(scope, answer, "drawn", v8::Array::new_with_elements(scope, &drawings).into());
@@ -299,21 +320,23 @@ fn answer<'s, T: Serialize>(
     Ok(answer)
 }
 
-/// `chapters.check(call, working)`: a promise of the check of chapters of a video. `working` gets a line for each part that
-/// ended.
-pub fn check(scope: Scope<'_, '_, '_>, args: Args<'_>, given: Return<'_>) {
-    let Some(call) = json::<ChapterCheck>(scope, &args, "chapters.check") else { return };
-    let voice = VoiceCall { language: call.language, cloud: call.cloud.clone() };
-    let narrator = Narrator::new(State::of(scope), &voice);
-    let Some(narrator) = settled(scope, narrator) else { return };
-    start(scope, &args, given, call.video.clone(), move |steps| {
-        checked(steps, &narrator, call).map(|Checked { chapters, drawn }| (chapters, drawn))
-    });
+/// The voice of the open project: its files come from the server that builds, or from the `cloud` of `aula.json`.
+pub fn narrator(state: &mut State) -> Result<Narrator, Failure> {
+    let project = state.project.get().ok_or_else(|| "no project is open".to_owned())?;
+    let json = &project.declared.json;
+    let cloud = state.host.env().cloud.or_else(|| json.cloud.clone());
+    let call = VoiceCall { language: json.language, cloud };
+    Narrator::new(state, &call)
 }
 
 /// `chapters.draw(call)`: a promise of the drawing of chapters of a video on a narration that the caller has.
 pub fn draw(scope: Scope<'_, '_, '_>, args: Args<'_>, given: Return<'_>) {
     let Some(call) = json::<ChapterDraws>(scope, &args, "chapters.draw") else { return };
     let ChapterDraws { video, chapters } = call;
-    start(scope, &args, given, video, move |steps| Ok(((), steps.draw((0..).zip(chapters))?)));
+    let Some(pool) = pool_of(State::of(scope)) else { return };
+    start(scope, given, move |_| {
+        let steps = Steps::new(pool, video, None);
+        let made = guarded(|| steps.draw((0..).zip(chapters).collect()));
+        (made.map(|drawn| ((), drawn)), steps.printed())
+    });
 }

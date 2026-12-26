@@ -88,7 +88,7 @@ beforeAll(async () => {
     id: "bank",
     heading: say`A bank in two columns`,
     metaphor: "two columns",
-    camera: "off",
+    ambientMotion: "off",
     timeline: () => [
       paragraph({}, {}),
       say`A photo appears.`,
@@ -219,7 +219,7 @@ test("the next bitmaps are those of the chapter that shows, then of the chapters
   await using _run = await videoRun(await pageEngine());
   const worker = await paintWorker({ 1: photo, 2: photo, 3: photo, 4: photo }, 1280, 720);
   for (const [index, id] of [1, 2, 3, 4].entries()) await worker.add(index, id);
-  await worker.send({ kind: "show", index: 2, seconds: 0, camera: 0 }, "show");
+  await worker.send({ kind: "show", index: 2, seconds: 0, ambientSeconds: 0 }, "show");
   for (let i = 0; i < 4; i++) await worker.answer();
   expect(worker.told.slice(1)).toEqual([
     'add {"index":0,"id":1}',
@@ -274,7 +274,7 @@ test("a slide show before any canvas is given paints nothing instead of failing 
       kind: "show",
       key: "chapter-early",
       seconds: 0,
-      camera: 0,
+      ambientSeconds: 0,
       textSeconds: null,
     }),
   ).resolves.toBeUndefined();
@@ -290,7 +290,7 @@ test("a slide whose picture does not decode fails the slide task with the decode
       kind: "show",
       key: "chapter-1",
       seconds: 0,
-      camera: 0,
+      ambientSeconds: 0,
       textSeconds: null,
     }),
   ).rejects.toThrow(/^a picture of the video: PNG:/);

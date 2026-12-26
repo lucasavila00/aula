@@ -2,14 +2,14 @@ import { m, AulaChapter, paragraph, say, show } from "@beff/aula";
 import diagram from "./pictures/diagram.svg";
 import logo from "./pictures/logo.svg";
 
-// The pictures of the golden frame picture-overlap: the breathe camera zooms, so the player blends two mip levels of
+// The pictures of the golden frame picture-overlap: the ambient motion "breathe" zooms, so the player blends two mip levels of
 // each picture. Together their boxes are larger than the frame. One is turned, two are partly outside the frame, and a
 // circle is between two of them.
 export default AulaChapter({
   id: "large-pictures-that-overlap",
   heading: say`Large pictures that overlap`,
   metaphor: "a heap of photos on a table.",
-  camera: "breathe",
+  ambientMotion: "breathe",
   timeline: () => {
     const outside = m.Image(diagram, { height: 4.6 }).shift([-5.4, -1.8]);
     const turned = m

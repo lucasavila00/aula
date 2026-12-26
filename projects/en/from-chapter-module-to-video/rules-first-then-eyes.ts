@@ -14,7 +14,7 @@ export default AulaChapter({
   heading: say`Rules first, then eyes`,
   metaphor:
     "the contact sheet: many small pictures of the chapter. A ruler measures before it exists, and a magnifier looks at it.",
-  camera: "off",
+  ambientMotion: "off",
   timeline: () => {
     const file = chapterFile(4.4).moveTo([-4.9, 0.5]);
     const left = -2;

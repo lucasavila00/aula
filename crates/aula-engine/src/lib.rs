@@ -14,7 +14,6 @@ mod convert;
 mod file_use;
 mod mobject;
 mod music;
-mod parts;
 mod plan;
 mod scene;
 mod site;
@@ -554,47 +553,6 @@ impl Guest for Component {
             .map(|(c, v)| caption::blocks(c.narration(), v, &video.clock, front_end, &mut outlines))
             .collect();
         convert::video_record(video, captions, outlines.into_numbers())
-    }
-    fn run_videos(
-        run: bindings::exports::aula::engine::engine::VideoRun,
-        videos: Vec<String>,
-    ) -> Result<Vec<String>, Diagnostic> {
-        plan::videos::run_videos(run, videos)
-    }
-    fn run_targets(
-        names: Vec<String>,
-        given: Vec<String>,
-    ) -> Result<bindings::exports::aula::engine::engine::RunPlan, Diagnostic> {
-        plan::videos::run_targets(names, given)
-    }
-    fn preview_targets(
-        names: Vec<String>,
-        given: Vec<String>,
-    ) -> Result<bindings::exports::aula::engine::engine::PreviewTargetPlan, Diagnostic> {
-        plan::videos::preview_targets(names, given)
-    }
-    fn preview_thumbnail_file(out: String) -> String {
-        plan::preview::preview_thumbnail_file(&out)
-    }
-    fn preview_jobs(
-        names: Vec<String>,
-        given: Vec<String>,
-        texts: Vec<bindings::aula::engine::types::ChapterText>,
-    ) -> Result<bindings::exports::aula::engine::engine::PreviewRun, Diagnostic> {
-        plan::videos::preview_jobs(names, given, texts)
-    }
-    fn paragraph_cue(
-        text: bindings::aula::engine::types::ChapterText,
-        name: String,
-        line: u32,
-    ) -> Result<u32, Diagnostic> {
-        plan::videos::paragraph_cue(text, name, line)
-    }
-    fn preview_plan(
-        timeline: bindings::exports::aula::engine::engine::DrawnTimeline,
-        paragraph: Option<u32>,
-    ) -> Vec<bindings::exports::aula::engine::engine::Sheet> {
-        plan::preview::preview_plan(timeline, paragraph)
     }
     fn export_format(
         height: Option<u32>,
@@ -2684,30 +2642,6 @@ impl Guest for Component {
     }
     fn matches_glob(pattern: String, path: String) -> bool {
         glob_match::glob_match(&pattern, &path)
-    }
-    fn static_chapters(
-        graph: bindings::exports::aula::engine::engine::ModuleGraph,
-        videos: Vec<bindings::exports::aula::engine::engine::LoadedVideo>,
-    ) -> Vec<Vec<Diagnostic>> {
-        parts::static_chapters(&graph, &videos)
-    }
-    fn repository_facts_of(
-        graph: bindings::exports::aula::engine::engine::ModuleGraph,
-        videos: Vec<bindings::exports::aula::engine::engine::LoadedVideo>,
-        info: bindings::exports::aula::engine::engine::RepositoryInfo,
-        files: Option<Vec<String>>,
-    ) -> bindings::exports::aula::engine::engine::RepositoryFacts {
-        parts::repository_facts(&graph, &videos, &info, files)
-    }
-    fn part_findings(
-        parts: Vec<Diagnostic>,
-        module: Vec<Diagnostic>,
-        scene: Vec<Diagnostic>,
-        tree_root: String,
-        host_repository: String,
-        folder: String,
-    ) -> Vec<Diagnostic> {
-        self::parts::part_findings(parts, module, scene, &tree_root, &host_repository, &folder)
     }
 }
 

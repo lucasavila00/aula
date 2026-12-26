@@ -4,7 +4,7 @@ export default AulaChapter({
   id: "our-own-logo",
   heading: say`Our own logo`,
   metaphor: "a stamp that the project brings.",
-  camera: "off",
+  ambientMotion: "off",
   timeline: () => {
     const line = m.Text("The project gives its own logo.", { fontSize: 30 });
     return [

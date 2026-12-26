@@ -14,7 +14,7 @@ export default AulaChapter({
   id: "watch-then-ask",
   heading: say`Primero ver, luego pedir`,
   metaphor: "la laptop y la fila de los cinco pasos: una petición de cambio va a un paso, y el resto se queda.",
-  camera: "drift",
+  ambientMotion: "drift",
   timeline: () => {
     const moves = watchThenAsk(STEP_NAMES);
     return [

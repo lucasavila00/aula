@@ -9,7 +9,7 @@ export default AulaChapter({
   id: "pictures-in-a-scene",
   heading: say`Pictures in a scene`,
   metaphor: "a photo that moves like a shape.",
-  camera: "drift",
+  ambientMotion: "drift",
   timeline: () => {
     const photo = m.Image(photoPng, { height: 2.4 }).shift(m.mul(m.LEFT, 3.2));
     const jpeg = m.Image(photoJpg, { height: 1.8 }).shift(m.mul(m.UP, 1.2));

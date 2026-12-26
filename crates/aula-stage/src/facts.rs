@@ -13,7 +13,7 @@ use std::collections::{HashMap, HashSet};
 
 use aula_mobject::{Color, FRAME_HEIGHT, FRAME_WIDTH, Mob, P, PIXEL_HEIGHT, SCALE, Vec2Ext};
 
-use crate::camera::SAFE_AREA;
+use crate::ambient_motion::SAFE_AREA;
 use crate::chapter::Chapter;
 use crate::text::Place;
 
@@ -159,7 +159,7 @@ pub struct PictureFact {
     /// The file, as the video names it.
     pub file: String,
     /// The pixels of each side in the export, with the camera frame where it is now and the most zoom of
-    /// the camera mode.
+    /// the ambient motion.
     pub export_pixels: [f64; 2],
 }
 
@@ -182,9 +182,9 @@ pub struct StageFacts {
     pub frame: Bounds,
     /// Where the camera is.
     pub camera: Camera,
-    /// The margin of the camera modes on each side: the safe area is the frame less it.
+    /// The margin of the ambient motion on each side: the safe area is the frame less it.
     pub margin: P,
-    /// The safe area: no camera mode moves a point of it out of the frame.
+    /// The safe area: no ambient motion moves a point of it out of the frame.
     pub safe_area: Bounds,
     /// The notice band at the bottom of the frame: always reserved, with or without a notice.
     pub notice_band: Bounds,
@@ -482,7 +482,7 @@ impl Chapter {
                 opacity: a.stroke_opacity(),
             })
             .collect();
-        let zoom = 1.0 + self.camera_mode().zoom;
+        let zoom = 1.0 + self.ambient_motion().zoom;
         let pixels = SCALE * f64::from(EXPORT_HEIGHT) / f64::from(PIXEL_HEIGHT) * zoom;
         let pictures: Vec<PictureFact> = members
             .iter()

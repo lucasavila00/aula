@@ -39,7 +39,7 @@
 //! A slide (#1262, #1311) is one of these frames split in two
 //! ([`Sampler::frame_with_text`]): the picture, scaled to fit the top part of the frame, a
 //! solid band across the bottom part, and the frame of a text scene in the band. The text's
-//! outlines are copied into this frame's geometry and take the camera at a nearer depth
+//! outlines are copied into this frame's geometry and take the ambient motion at a nearer depth
 //! ([`TEXT_DEPTH`]), so the picture and the text are one frame, painted by the same painter,
 //! and never overlap.
 
@@ -127,13 +127,13 @@ pub struct OwnedFrame {
     pub outlines: Vec<u32>,
 }
 
-/// How far past rest the camera of a slide's text goes, in times the camera of its picture
-/// (#1262, #1312): the same existing camera, at a nearer depth, so in a camera move the text
+/// How far past rest the ambient motion of a slide's text goes, in times the ambient motion of its picture
+/// (#1262, #1312): the same existing ambient motion, at a nearer depth, so the text
 /// and the picture move at different speeds (parallax). Three times past rest (#1312, was
 /// 1.5: too small to see), so a point of the text travels three times as far as the same
 /// point of the scene at the picture's depth, and about five times as far as the picture
-/// scaled into the top part of the slide. A chapter camera never goes past its mode's most
-/// (`aula_stage::camera`: a zoom of 2 %, a drift of 0.11 units), so the text grows by at
+/// scaled into the top part of the slide. The ambient motion of a chapter never goes past its most
+/// (`aula_stage::ambient_motion`: a zoom of 2 %, a drift of 0.11 units), so the text grows by at
 /// most 6 % and shifts by at most 0.33 units: the tallest text of the band's inner box
 /// (2.2 units) stays inside the band (2.67 units) at the most, and legible throughout. The
 /// widest text of that box (10.8 units, #1349) likewise keeps at least 1 unit at each side of
@@ -148,22 +148,22 @@ pub const TEXT_DEPTH: f64 = 3.0;
 pub const SLIDE_BAND_SHARE: f64 = 1.0 / 3.0;
 
 /// The margin, as a share of the frame's height, kept inside the top part around a slide's
-/// picture (#1311): 12 of 480 pixels. A chapter camera pulse (a scale of 1.02 at most) moves
+/// picture (#1311): 12 of 480 pixels. The pulse of the ambient motion of a chapter (a scale of 1.02 at most) moves
 /// a scaled picture at most about 5 of those pixels past its fit, so the picture never reaches
 /// the band, even at the frame's edge and even mid-pulse; its content keeps the safe area's
 /// larger margin on top of this.
 const SLIDE_PICTURE_MARGIN_SHARE: f64 = 0.025;
 
-/// The camera `cam` taken `depth` times as far from rest (the identity): a scale of `s`
+/// `ambient_motion` taken `depth` times as far from rest (the identity): a scale of `s`
 /// becomes `1 + depth (s − 1)`, and a translation is taken `depth` times.
-fn depth_of(cam: Affine, depth: f64) -> Affine {
+fn depth_of(ambient_motion: Affine, depth: f64) -> Affine {
     [
-        1.0 + depth * (cam[0] - 1.0),
-        depth * cam[1],
-        depth * cam[2],
-        1.0 + depth * (cam[3] - 1.0),
-        depth * cam[4],
-        depth * cam[5],
+        1.0 + depth * (ambient_motion[0] - 1.0),
+        depth * ambient_motion[1],
+        depth * ambient_motion[2],
+        1.0 + depth * (ambient_motion[3] - 1.0),
+        depth * ambient_motion[4],
+        depth * ambient_motion[5],
     ]
 }
 
@@ -312,17 +312,17 @@ impl Sampler {
         SceneView::new(&self.bytes).expect("checked in `new`")
     }
 
-    /// The commands of the picture at `seconds`, with the camera at its second `camera` (issue
+    /// The commands of the picture at `seconds`, with the ambient motion at its second `ambient_seconds` (issue
     /// #1247). The export and the player at 1× give `seconds`; the player at speed `s`
-    /// gives `seconds / s`, so the camera moves at its 1× pace in real time. A time before the scene
+    /// gives `seconds / s`, so the ambient motion moves at its 1× pace in real time. A time before the scene
     /// is its start, and a time after it is its end.
-    pub fn frame(&mut self, seconds: f64, camera: f64) -> Frame<'_> {
-        self.sample(seconds, camera)
+    pub fn frame(&mut self, seconds: f64, ambient_seconds: f64) -> Frame<'_> {
+        self.sample(seconds, ambient_seconds)
     }
 
     /// An owned copy of the frame at `seconds` of a text scene, with the words of its scene: the frame a
-    /// slide paints over its picture ([`Sampler::frame_with_text`]). The camera is the
-    /// identity (the picture's sampler gives the camera, at a depth).
+    /// slide paints over its picture ([`Sampler::frame_with_text`]). The ambient motion is the
+    /// identity (the picture's sampler gives the ambient motion, at a depth).
     pub fn owned_text_frame(&mut self, seconds: f64) -> OwnedFrame {
         let frame = self.sample(seconds, 0.0);
         let (commands, geometry) = (frame.commands.to_vec(), frame.geometry.to_vec());
@@ -337,20 +337,25 @@ impl Sampler {
     /// (the frame's background colour) across the bottom part, and the frame `text` of a text
     /// scene in the band, with no shadow. The text scene puts its text centred in its frame,
     /// sized to the band's inner box; the translation below moves that centre to the band's
-    /// centre. The text then takes the camera of `camera` at [`TEXT_DEPTH`]: the same existing
-    /// camera path as the picture, taken farther from rest, so the text and the picture move
-    /// at different speeds in a camera move (parallax). The objects in screen space, such as the
+    /// centre. The text then takes the ambient motion at `ambient_seconds`, at [`TEXT_DEPTH`]: the same existing
+    /// ambient motion path as the picture, taken farther from rest, so the text and the picture move
+    /// at different speeds (parallax). The objects in screen space, such as the
     /// notice, are scaled with the picture. An empty
     /// `text` gives this frame alone, unscaled and without a band.
-    pub fn frame_with_text(&mut self, seconds: f64, camera: f64, text: &OwnedFrame) -> Frame<'_> {
-        let (cam, size) = {
+    pub fn frame_with_text(
+        &mut self,
+        seconds: f64,
+        ambient_seconds: f64,
+        text: &OwnedFrame,
+    ) -> Frame<'_> {
+        let (ambient_motion, size) = {
             let scene = SceneView::new(&self.bytes).expect("checked in `new`");
             (
-                camera_at(&scene, moment(&scene, camera)),
+                ambient_motion_at(&scene, moment(&scene, ambient_seconds)),
                 (f64::from(scene.width()), f64::from(scene.height())),
             )
         };
-        self.sample(seconds, camera);
+        self.sample(seconds, ambient_seconds);
         if !(text.commands.len() <= 4 || text.words.is_empty()) {
             let (w, h) = size;
             let close = {
@@ -365,7 +370,7 @@ impl Sampler {
             self.append_band(w, h);
             let band_centre = h - h * SLIDE_BAND_SHARE / 2.0;
             let into_band: Affine = [1.0, 0.0, 0.0, 1.0, 0.0, band_centre - h / 2.0];
-            self.append_text(text, compose(into_band, depth_of(cam, TEXT_DEPTH)));
+            self.append_text(text, compose(into_band, depth_of(ambient_motion, TEXT_DEPTH)));
         }
         Frame { commands: &self.commands, geometry: &self.geometry }
     }
@@ -448,7 +453,7 @@ impl Sampler {
     }
 
     /// The commands of the picture at `seconds`.
-    fn sample(&mut self, seconds: f64, camera: f64) -> Frame<'_> {
+    fn sample(&mut self, seconds: f64, ambient_seconds: f64) -> Frame<'_> {
         let scene = SceneView::new(&self.bytes).expect("checked in `new`");
         let t = moment(&scene, seconds);
         self.stamp = self.stamp.wrapping_add(1);
@@ -469,7 +474,7 @@ impl Sampler {
         out.commands.extend(scene.background().map(f32::to_bits));
         // The ambient motion is on the screen, after the camera frame: it moves the screen by the same
         // pixels at each size of the frame.
-        let ambient = camera_at(&scene, moment(&scene, camera));
+        let ambient = ambient_motion_at(&scene, moment(&scene, ambient_seconds));
         let frame = camera_frame_at(&scene, t, &mut out.clocks);
         let world = frame.map_or(ambient, |frame| compose(ambient, frame));
         let now = t + NEAR;
@@ -576,20 +581,20 @@ fn segment_at(scene: &SceneView, (first, count): (u32, u32), t: f64) -> SegmentR
     scene.segment(first + lo.saturating_sub(1))
 }
 
-/// The transform of the camera at time `t`; the identity with no camera.
-fn camera_at(scene: &SceneView, t: f64) -> Affine {
-    let n = scene.camera_keys();
+/// The transform of the ambient motion at time `t`; the identity with no ambient motion.
+fn ambient_motion_at(scene: &SceneView, t: f64) -> Affine {
+    let n = scene.ambient_motion_keys();
     if n == 0 {
         return IDENTITY;
     }
     let (w, h) = (f64::from(scene.width()), f64::from(scene.height()));
-    let mut key = scene.camera_key(0);
+    let mut key = scene.ambient_motion_key(0);
     let (mut position, mut scale) = ([key[1], key[2]], key[3]);
     if t > key[0] {
         for i in 1..n {
-            let next = scene.camera_key(i);
+            let next = scene.ambient_motion_key(i);
             if t <= next[0] {
-                let e = aula_stage::camera::ease(
+                let e = aula_stage::ambient_motion::ease(
                     [key[4], key[5], key[6], key[7]],
                     (t - key[0]) / (next[0] - key[0]),
                 );
@@ -728,7 +733,7 @@ fn corners(scene: &SceneView, drawn: &Drawn, out: &Out) -> [[f64; 2]; 3] {
     [corner(0), corner(1), corner(2)]
 }
 
-/// The transform (its pixels to the pixels of the frame, with no camera) and the opacity of
+/// The transform (its pixels to the pixels of the frame, with no ambient motion) and the opacity of
 /// picture layer `layer` at time `t`; none when it does not show. The picture is on the corners of
 /// its rectangle at `t`: the first three vertices of the first path of the outline are its top
 /// right, its top left and its bottom left corner.
@@ -757,7 +762,7 @@ fn picture(scene: &SceneView, layer: &LayerRef, t: f64, view: Affine, out: &mut 
 
 /// The largest scale of each picture of `scene` on the frames where it shows: for picture `i`,
 /// the most length of the first column (`a`, `b`) and of the second column (`c`, `d`) of the
-/// transforms of its [`op::PICTURE`] commands, over every frame, with the camera. So picture `i`
+/// transforms of its [`op::PICTURE`] commands, over every frame, with the ambient motion. So picture `i`
 /// is never shown larger than `width × reach[i][0]` by `height × reach[i][1]` pixels of the
 /// frame. A picture that never shows has `[0, 0]`. It reads the picture layers only, at each
 /// 1/60 second. Between two of these moments a picture can be larger by a part of one step: a texture
@@ -788,7 +793,7 @@ pub(crate) fn picture_reach(scene: &SceneView) -> Vec<[f64; 2]> {
             let view = if layer.flags & FIXED_IN_FRAME != 0 {
                 IDENTITY
             } else {
-                let ambient = camera_at(scene, t);
+                let ambient = ambient_motion_at(scene, t);
                 let frame = camera_frame_at(scene, t, &mut out.clocks);
                 frame.map_or(ambient, |frame| compose(ambient, frame))
             };
@@ -907,7 +912,7 @@ fn moved(at: [f64; 2]) -> Affine {
     [1.0, 0.0, 0.0, 1.0, at[0], at[1]]
 }
 
-/// What segment `seg` draws at time `t`, with no camera; none when it draws nothing.
+/// What segment `seg` draws at time `t`, with no ambient motion; none when it draws nothing.
 fn drawn(scene: &SceneView, seg: &SegmentRef, t: f64, out: &mut Out) -> Option<Drawn> {
     let (d, f) = (seg.data, |k: u32| f64::from(scene.float(seg.data + k)));
     // The paint at the start, and the paint at the end of an animation.
@@ -1182,7 +1187,7 @@ mod tests {
     use aula_mobject::shapes::rectangle;
     use aula_mobject::{Color, Mob};
     use aula_stage::FrameSink;
-    use aula_stage::camera::{EASE, Key, View};
+    use aula_stage::ambient_motion::{EASE, Key, View};
 
     use super::*;
     use crate::{Recorder, Recording};
@@ -1359,8 +1364,8 @@ mod tests {
 
     #[test]
     fn a_slide_scales_its_picture_to_the_top_and_draws_its_text_at_a_nearer_depth() {
-        use aula_stage::camera::{EASE, Key, View};
-        // The picture: a red box, with the camera of `the_camera_moves_the_world_and_not_the_frame`.
+        use aula_stage::ambient_motion::{EASE, Key, View};
+        // The picture: a red box, with an ambient motion.
         let recording = Rc::new(RefCell::new(Recording::default()));
         let mut sink = Recorder(recording.clone());
         let red = rectangle(2.0, 1.0).set_fill(Color::hex("#FF0000"), 1.0);
@@ -1368,12 +1373,12 @@ mod tests {
             sink.frame(std::slice::from_ref(&red), Some(f64::from(at)));
         }
         let away = View { zoom: 0.5, shift: [1.0, 0.0] };
-        sink.camera(&[
+        sink.ambient_motion(&[
             Key { frame: 30, view: View::default(), ease: EASE },
             Key { frame: 60, view: away, ease: EASE },
         ]);
         let mut s = sampler(&recording.borrow());
-        // The text: a green box centred in its own scene, with no camera (as `slideTextScene`
+        // The text: a green box centred in its own scene, with no ambient motion (as `slideTextScene`
         // puts its text).
         let mut text_recording = Recording::default();
         let green = rectangle(1.0, 1.0).set_fill(Color::hex("#00FF00"), 1.0);
@@ -1391,8 +1396,8 @@ mod tests {
         // The band: the background colour (black in this scene), at full opacity, before the text.
         assert_eq!(drawn[2].color, [0.0, 0.0, 0.0, 1.0], "the solid band");
         assert_eq!(drawn[3].color, [0.0, 1.0, 0.0, 1.0], "the text in the band");
-        // The picture at the camera (a scale of 1.5), scaled into the top part; the text at
-        // the same camera taken TEXT_DEPTH times as far from rest: 1 + TEXT_DEPTH × 0.5.
+        // The picture at the ambient motion (a scale of 1.5), scaled into the top part; the text at
+        // the same ambient motion taken TEXT_DEPTH times as far from rest: 1 + TEXT_DEPTH × 0.5.
         let (w, h) = (f64::from(s.scene().width()), f64::from(s.scene().height()));
         assert_eq!(drawn[0].transform[0], (1.5 * top_fit(w, h)) as f32);
         assert_eq!(drawn[3].transform[0], (1.0 + TEXT_DEPTH * 0.5) as f32);
@@ -1403,12 +1408,12 @@ mod tests {
     }
 
     #[test]
-    fn a_slide_text_travels_farther_than_its_picture_in_a_camera_move() {
-        use aula_stage::camera::{EASE, Key, View};
-        // The picture: a red box that does not itself move, with the camera of
+    fn a_slide_text_travels_farther_than_its_picture_in_an_ambient_motion() {
+        use aula_stage::ambient_motion::{EASE, Key, View};
+        // The picture: a red box that does not itself move, with the ambient motion of
         // `a_slide_scales_its_picture_to_the_top_and_draws_its_text_at_a_nearer_depth` (rest at
-        // frame 30, one unit right and half as large again at frame 60). Only the camera moves
-        // either layer, so the travels below are the camera's, at the picture's depth (scaled
+        // frame 30, one unit right and half as large again at frame 60). Only the ambient motion moves
+        // either layer, so the travels below are the ambient motion's, at the picture's depth (scaled
         // into the top part) and at the text's depth (not scaled).
         let recording = Rc::new(RefCell::new(Recording::default()));
         let mut sink = Recorder(recording.clone());
@@ -1418,7 +1423,7 @@ mod tests {
         for at in 0..120 {
             sink.frame(std::slice::from_ref(&red), Some(f64::from(at)));
         }
-        sink.camera(&[
+        sink.ambient_motion(&[
             Key { frame: 30, view: View::default(), ease: EASE },
             Key { frame: 60, view: View { zoom: 0.5, shift: [1.0, 0.0] }, ease: EASE },
         ]);
@@ -1447,7 +1452,7 @@ mod tests {
             (travel(pic_rest, pic_moved), travel(text_rest, text_moved));
         let (w, h) = (f64::from(s.scene().width()), f64::from(s.scene().height()));
         // The picture's scale without its fit into the top part, and each layer's growth from
-        // rest: the text grows TEXT_DEPTH times as much (its depth), in the same camera move.
+        // rest: the text grows TEXT_DEPTH times as much (its depth), in the same ambient motion.
         let pic_growth = pic_scale_moved / top_fit(w, h) - pic_scale_rest / top_fit(w, h);
         let text_growth = text_scale_moved - text_scale_rest;
         let ratio = text_travel / pic_travel;
@@ -1464,11 +1469,11 @@ mod tests {
     }
 
     #[test]
-    fn a_slide_text_stays_in_its_band_at_the_chapter_cameras_most() {
-        use aula_stage::camera::{EASE, Key, View};
-        // The camera of a chapter never goes past its mode's most (`aula_stage::camera`):
+    fn a_slide_text_stays_in_its_band_at_the_most_of_the_ambient_motion() {
+        use aula_stage::ambient_motion::{EASE, Key, View};
+        // The ambient motion of a chapter never goes past its most (`aula_stage::ambient_motion`):
         // `breathe` grows the content by 2 % (zoom 0.02) and a drift shifts it by 0.11 units.
-        // No mode does both, but together they bound every mode. The text at TEXT_DEPTH grows
+        // No ambient motion does both, but together they bound each one. The text at TEXT_DEPTH grows
         // by at most TEXT_DEPTH x 2 % and shifts by at most TEXT_DEPTH x 0.11 units; even the
         // widest and tallest text of the band's inner box (10.8 x 2.2 units, `slideTextScene`)
         // must stay inside the band (the bottom third) at that most, so no word reaches the
@@ -1479,7 +1484,7 @@ mod tests {
         for at in 0..120 {
             sink.frame(std::slice::from_ref(&red), Some(f64::from(at)));
         }
-        sink.camera(&[
+        sink.ambient_motion(&[
             Key { frame: 30, view: View::default(), ease: EASE },
             Key { frame: 60, view: View { zoom: 0.02, shift: [0.11, 0.0] }, ease: EASE },
         ]);
@@ -1571,10 +1576,10 @@ mod tests {
     }
 
     #[test]
-    fn the_camera_reads_its_own_time() {
-        // The player at speed 2 (issue #1247) draws frame `2n` with the camera of frame `n`: the
-        // camera keeps its 1x pace in real time. Here the content does not move, so the frame is
-        // the frame `n` at 1x, and the camera of frame `2n` is another view.
+    fn the_ambient_motion_reads_its_own_time() {
+        // The player at speed 2 (issue #1247) draws frame `2n` with the ambient motion of frame `n`: the
+        // ambient motion keeps its 1x pace in real time. Here the content does not move, so the frame is
+        // the frame `n` at 1x, and the ambient motion of frame `2n` is another view.
         let recording = Rc::new(RefCell::new(Recording::default()));
         let mut sink = Recorder(recording.clone());
         let box_ = rectangle(2.0, 1.0).set_fill(Color::hex("#FF0000"), 1.0);
@@ -1582,7 +1587,7 @@ mod tests {
             sink.frame(std::slice::from_ref(&box_), Some(f64::from(at)));
         }
         let away = View { zoom: 0.5, shift: [1.0, 0.0] };
-        sink.camera(&[
+        sink.ambient_motion(&[
             Key { frame: 0, view: View::default(), ease: EASE },
             Key { frame: 110, view: away, ease: EASE },
         ]);
@@ -1593,7 +1598,7 @@ mod tests {
             assert_eq!(at_2x, at_1x, "{n}");
             assert_ne!(fills(s.frame(at(2 * n), at(2 * n))), at_1x, "{n}");
         }
-        // A camera between two frames (speed 1.5) is on the curve between them.
+        // An ambient motion between two frames (speed 1.5) is on the curve between them.
         let between = fills(s.frame(at(30), (20.0 + 1.0 / 3.0) / FPS))[0].transform[0];
         let (a, b) = (
             fills(s.frame(at(20), at(20)))[0].transform[0],
@@ -2270,7 +2275,7 @@ mod tests {
             height: 480,
             seconds: at(layers + 10),
             background: [0.0; 3],
-            camera: vec![],
+            ambient_motion: vec![],
             camera_frame: vec![],
             layers: (0..layers).map(layer).collect(),
             outlines: vec![square],

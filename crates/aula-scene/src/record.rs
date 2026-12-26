@@ -46,9 +46,9 @@
 //! a step where few leaves move costs those leaves, not the stage. The drawing order of the
 //! spans is a linked list ([`Order`]).
 //!
-//! **The camera.** The camera mode of a chapter ([`aula_stage::camera`]) moves the content over
-//! the chapter. The engine gives its keys ([`FrameSink::camera`]), and the leaves of the
-//! objects in screen space ([`FrameSink::fixed_in_frame`]), which the camera does not move.
+//! **The ambient motion** of a chapter ([`aula_stage::ambient_motion`]) moves the content over
+//! the chapter. The engine gives its keys ([`FrameSink::ambient_motion`]), and the leaves of the
+//! objects in screen space ([`FrameSink::fixed_in_frame`]), which the ambient motion does not move.
 
 use std::collections::HashMap;
 use std::rc::Rc;
@@ -58,7 +58,7 @@ use aula_mobject::ids::{IdMap, IdSet};
 use aula_mobject::limits::{Breach, grouped};
 use aula_mobject::rate::{Named, Rate, table_at};
 use aula_mobject::{ImageFile, Mob, SCALE};
-use aula_stage::camera::Key;
+use aula_stage::ambient_motion::Key;
 use aula_stage::{FrameSink, Place};
 
 use crate::keys::{CAMERA_ERROR, POINT_ERROR, Thinning, paint_of};
@@ -372,13 +372,13 @@ pub struct Recording {
     pub(crate) walked: bool,
     /// The next frame reads every leaf: a play that declared ended ([`Recording::played`]).
     pub(crate) dirty: bool,
-    /// The leaves of the objects in screen space: the camera does not move them.
+    /// The leaves of the objects in screen space: the ambient motion does not move them.
     pub(crate) fixed_in_frame: IdSet,
     /// The camera frame of the chapter, from its first use: a leaf that no layer draws.
     pub(crate) camera_frame: Option<Mob>,
-    /// The keys of the camera of the camera mode ([`aula_stage::camera`]): with keys, the file
-    /// has a camera layer, and it is the parent of each layer that is not in screen space.
-    pub(crate) camera: Vec<Key>,
+    /// The keys of the ambient motion ([`aula_stage::ambient_motion`]): with keys, the file
+    /// has an ambient motion layer, and it is the parent of each layer that is not in screen space.
+    pub(crate) ambient_motion: Vec<Key>,
     pub(crate) pool: Pool,
     pub(crate) scratch: Scratch,
     /// The bytes that the recording keeps for the limit [`RECORDING_BYTES`], without the outline
@@ -1195,8 +1195,8 @@ impl FrameSink for Recorder {
         }
     }
 
-    fn camera(&mut self, keys: &[Key]) {
-        self.0.borrow_mut().camera = keys.to_vec();
+    fn ambient_motion(&mut self, keys: &[Key]) {
+        self.0.borrow_mut().ambient_motion = keys.to_vec();
     }
 
     fn over(&mut self) -> Option<Breach> {

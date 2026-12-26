@@ -10,7 +10,7 @@ export default AulaChapter({
   id: "a-clip-between-says",
   heading: say`A clip between says`,
   metaphor: "a square that waits while a clip plays.",
-  camera: "breathe",
+  ambientMotion: "breathe",
   timeline: () => {
     const square = m.Square({ sideLength: 1.5 }).setFill(m.YELLOW, { opacity: 0.5 });
 

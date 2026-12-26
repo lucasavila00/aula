@@ -148,7 +148,7 @@ import { ${picture} } from "../shared/pictures.ts";
 export default AulaChapter({
   id: "${id}",
   heading: say\`${heading}\`,
-  camera: "off",
+  ambientMotion: "off",
   timeline: () => [
     paragraph(),
     say\`${sentence}\`,
