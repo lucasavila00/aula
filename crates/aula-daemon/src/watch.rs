@@ -35,28 +35,33 @@ pub const SANDBOX: Limits = Limits { memory: 4 << 30, time: Duration::from_secs(
 ///
 /// # Errors
 ///
-/// The system does not give the memory of the child or its end, or does not kill it.
+/// The system does not give the memory of the child: the child is then killed too, because nothing limits it. Or the
+/// system does not kill the child, or does not give its end.
 pub fn watch(mut child: Child, limits: Limits, ended: &Receiver<()>) -> io::Result<Option<String>> {
-    let start = Instant::now();
-    let mut system = System::new();
-    let over = loop {
-        if ended.recv_timeout(LOOK) != Err(RecvTimeoutError::Timeout) {
-            break None;
-        }
-        if start.elapsed() > limits.time {
-            let minutes = limits.time.as_secs_f64() / 60.0;
-            break Some(format!("error: the run took more than its {minutes} minutes"));
-        }
-        if resident(&mut system, child.id())? > limits.memory {
-            let megabytes = limits.memory >> 20;
-            break Some(format!("error: the run used more than its {megabytes} MB of memory"));
-        }
-    };
-    if over.is_some() {
+    let over = until_over(child.id(), limits, ended);
+    if !matches!(over, Ok(None)) {
         child.kill()?;
     }
     child.wait()?;
-    Ok(over)
+    over
+}
+
+/// Looks at `process` until it goes over one of `limits`: the error for the person. `None`: `ended` has a message or is
+/// closed.
+fn until_over(process: u32, limits: Limits, ended: &Receiver<()>) -> io::Result<Option<String>> {
+    let start = Instant::now();
+    let mut system = System::new();
+    while ended.recv_timeout(LOOK) == Err(RecvTimeoutError::Timeout) {
+        if start.elapsed() > limits.time {
+            let minutes = limits.time.as_secs_f64() / 60.0;
+            return Ok(Some(format!("error: the run took more than its {minutes} minutes")));
+        }
+        if resident(&mut system, process)? > limits.memory {
+            let megabytes = limits.memory >> 20;
+            return Ok(Some(format!("error: the run used more than its {megabytes} MB of memory")));
+        }
+    }
+    Ok(None)
 }
 
 /// The resident memory of the process `parent` and of its children together, in bytes.
