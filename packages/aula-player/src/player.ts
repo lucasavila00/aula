@@ -29,7 +29,7 @@
 //
 // The picture of a loaded chapter shows at once, also when it is paused or when no sound is ready.
 // On every animation frame the view asks the paint worker for the picture of the chapter at the
-// clock's time: the worker finds the frame of the scene.
+// clock's time: there is no nearest frame.
 //
 // The ready parts of the video (`readyParts` of ready.ts) have a loaded scene and their sound. The player makes
 // the list once for each new state of the video, and every use reads it: the start rule, the hold,
@@ -75,7 +75,7 @@
 // paint worker makes the sound at the speed (crates/aula-stage/src/stretch.rs: the voice keeps its pitch; the music plays at
 // 1×, #1247), and the worklet plays it with a clock that moves `k` video seconds in each second.
 // The picture, the caption, the seek bar and the clip read the position on that clock, so they
-// follow it. The camera reads the frame divided by `k` (#1247): it keeps its 1× pace in real time.
+// follow it. The camera reads the time divided by `k` (#1247): it keeps its 1× pace in real time.
 // A change of the speed is one wait at the position, as the pick of a voice:
 // the sound at the old speed stops at once, and no part is ready until the state of the video has the
 // new speed (`refresh`).
@@ -313,8 +313,8 @@ export interface Player {
    * speed stops at once. */
   speed(speed: number): void;
   /** Advances to this animation frame: shows its picture; null before a video is chosen. The picture
-   * is on the screen `ahead` seconds after now. */
-  tick(ahead: number): Moment | null | undefined;
+   * is on the screen `ahead` seconds after the animation frame of time `time` (milliseconds). */
+  tick(time: number, ahead: number): Moment | null | undefined;
 }
 
 /** Where the ready part from video second `from` ends (`readyEnd` on the ready parts). */
@@ -495,9 +495,9 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
     if (to != null && position() !== to) dispatch(current, { type, to, facts: facts(current) });
   };
 
-  /** Shows the frame of video second `now`, or nothing while its scene is not loaded. Before the first sound, it shows
+  /** Shows the picture of video second `now`, or nothing while its scene is not loaded. Before the first sound, it shows
    * the thumbnail (`showsThumbnail`). A clip plays
-   * at `clipRate`: the speed of the clock. The camera reads the frame divided by that speed (#1247),
+   * at `clipRate`: the speed of the clock. The camera reads the time divided by that speed (#1247),
    * so it moves at its 1× pace in real time, and the picture is a function of the position and the
    * speed: the same after a seek or a pause. Returns the caption there (`captionAt`). */
   const draw = (current: Video, now: number, running: boolean, clipRate: number): CaptionPlace | null | undefined => {
@@ -688,7 +688,7 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
       dispatch(current, { type: "speed", facts: facts(current) });
       sync(current);
     },
-    tick: (ahead) => {
+    tick: (time, ahead) => {
       if (!video) return null;
       const current = video;
       // A change of the clock that the browser did not tell comes now, as a "clock" event.
@@ -697,7 +697,7 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
       // The picture, the caption and the time follow the sound that the viewer hears when they are
       // on the screen: the audio time at the speaker then. They read it at each frame, so a late
       // frame skips to it. The sound stops at the end of the video, and so does the picture.
-      const heard = capabilities.audio.heard() + ahead;
+      const heard = capabilities.audio.heard(time) + ahead;
       const now = Math.min(positionOf(state, played(heard)), current.duration);
       const show = shown(state, capabilities.audio.now());
       const caption = draw(current, now, show.running, pace(heard));

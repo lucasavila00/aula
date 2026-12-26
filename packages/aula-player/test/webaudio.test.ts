@@ -218,13 +218,8 @@ const heardIn = (userAgent: string): { heard: number; asked: string[] } => {
       return { contextTime: 0, performanceTime: 0 };
     },
   });
-  const audio = webAudio(
-    () => context,
-    () => 0,
-    fakeWorklet().worklet,
-    userAgent,
-  );
-  return { heard: audio.heard(), asked };
+  const audio = webAudio(() => context, fakeWorklet().worklet, userAgent);
+  return { heard: audio.heard(0), asked };
 };
 
 describe("webAudio", () => {
@@ -232,12 +227,7 @@ describe("webAudio", () => {
     await using _run = await videoRun(await pageEngine());
     const fake = fakeContext(16.001451247165534, 44_100, true);
     const { nodes, worklet } = fakeWorklet();
-    const audio = webAudio(
-      () => fake.context,
-      () => 0,
-      worklet,
-      CHROME,
-    );
+    const audio = webAudio(() => fake.context, worklet, CHROME);
     const heard: unknown[] = [];
     audio.listen((message) => heard.push(message));
     const samples = new Float32Array(4);
@@ -266,12 +256,7 @@ describe("webAudio", () => {
   test("a page with no audio worklet (not secure): an error that says so", async () => {
     await using _run = await videoRun(await pageEngine());
     const fake = fakeContext(16, 44_100, false);
-    const audio = webAudio(
-      () => fake.context,
-      () => 0,
-      fakeWorklet().worklet,
-      CHROME,
-    );
+    const audio = webAudio(() => fake.context, fakeWorklet().worklet, CHROME);
     expect(() => audio.now()).toThrow("The sound needs a secure page");
   });
 
@@ -284,7 +269,6 @@ describe("webAudio", () => {
         asked.push(options);
         return fake.context;
       },
-      () => 0,
       fakeWorklet().worklet,
       CHROME,
     );
@@ -301,31 +285,46 @@ describe("webAudio", () => {
   test("the heard time is the audio time at the speaker: from the output timestamp, never back", async () => {
     await using _run = await videoRun(await pageEngine());
     // No timestamp yet: the clock less the latency of the output.
-    expect(
-      webAudio(
-        () => fakeContext(10, 24_000, true).context,
-        () => 0,
-        fakeWorklet().worklet,
-        CHROME,
-      ).heard(),
-    ).toBeCloseTo(10 - 0.04 - 0.01, 9);
-    const fake = fakeContext(10, 24_000, true);
-    let page = 5_000;
-    const audio = webAudio(
-      () => fake.context,
-      () => page,
-      fakeWorklet().worklet,
-      CHROME,
+    expect(webAudio(() => fakeContext(10, 24_000, true).context, fakeWorklet().worklet, CHROME).heard(0)).toBeCloseTo(
+      10 - 0.04 - 0.01,
+      9,
     );
-    // The speaker played audio time 9.9 at page time 4 980 ms: now, 20 ms later, it plays 9.92.
+    const fake = fakeContext(10, 24_000, true);
+    const audio = webAudio(() => fake.context, fakeWorklet().worklet, CHROME);
+    // The speaker played audio time 9.9 at page time 4 980 ms: 20 ms later, it plays 9.92.
     Object.assign(fake.context, { stamp: { contextTime: 9.9, performanceTime: 4_980 } });
-    expect(audio.heard()).toBeCloseTo(9.92, 9);
+    expect(audio.heard(5_000)).toBeCloseTo(9.92, 9);
     // A timestamp that lags a little does not move the time back.
     Object.assign(fake.context, { stamp: { contextTime: 9.89, performanceTime: 4_980 } });
-    expect(audio.heard()).toBeCloseTo(9.92, 9);
+    expect(audio.heard(5_000)).toBeCloseTo(9.92, 9);
     // A clock that stopped: the heard time does not run after it.
-    page = 9_000;
-    expect(audio.heard()).toBe(10);
+    expect(audio.heard(9_000)).toBe(10);
+  });
+
+  test("the heard time moves as evenly as the animation frames, also when each timestamp has an error, and goes to a new latency", async () => {
+    await using _run = await videoRun(await pageEngine());
+    const fake = fakeContext(10, 44_100, true);
+    const audio = webAudio(() => fake.context, fakeWorklet().worklet, CHROME);
+    const interval = 1000 / 180;
+    /** Plays `seconds` with `latency`, and gives the times that the page heard: each timestamp is up to 3 ms wrong. */
+    const play = (from: number, seconds: number, latency: number): number[] =>
+      Array.from({ length: Math.round(seconds * 180) }, (_, k) => {
+        const page = from + k * interval;
+        const error = 0.003 * Math.sin(k * 2.4);
+        const stamp = { contextTime: page / 1000 - latency + error, performanceTime: page };
+        Object.assign(fake.context, { stamp, currentTime: page / 1000 });
+        return audio.heard(page);
+      });
+    const steps = (times: number[]): number[] =>
+      times.slice(1).map((time, k) => ((time - (times[k] ?? 0)) * 1000) / interval);
+    // The steps differ from the refresh of the screen by 2% or less; those of the timestamps differ by 100%.
+    const first = play(10_000, 3, 0.05);
+    for (const step of steps(first)) expect(Math.abs(step - 1)).toBeLessThan(0.02);
+    expect(first.at(-1)).toBeCloseTo(13 - interval / 1000 - 0.05, 2);
+    // The sound has another output: the picture goes to it with no jump.
+    const second = play(13_000, 5, 0.09);
+    for (const step of steps(second)) expect(Math.abs(step - 1)).toBeLessThan(0.055);
+    expect(second.at(-1)).toBeCloseTo(18 - interval / 1000 - 0.09, 2);
   });
 
   test("Firefox before 164 can stop for ever when a page asks for the output latency: the page does not ask it", async () => {
@@ -338,12 +337,7 @@ describe("webAudio", () => {
     await using _run = await videoRun(await pageEngine());
     const fake = fakeContext(16.001451247165534, 44_100, true);
     fake.setState("suspended", false);
-    const audio = webAudio(
-      () => fake.context,
-      () => 0,
-      fakeWorklet().worklet,
-      CHROME,
-    );
+    const audio = webAudio(() => fake.context, fakeWorklet().worklet, CHROME);
     const first = audio.resume();
     const second = audio.resume();
     await flush();
@@ -358,12 +352,7 @@ describe("webAudio", () => {
     await using _run = await videoRun(await pageEngine());
     const fake = fakeContext(16.001451247165534, 44_100, true);
     fake.setState("suspended", false);
-    const audio = webAudio(
-      () => fake.context,
-      () => 0,
-      fakeWorklet().worklet,
-      CHROME,
-    );
+    const audio = webAudio(() => fake.context, fakeWorklet().worklet, CHROME);
     // Drop / autoplay: resume without a gesture can hang.
     const hung = audio.resume();
     await flush();

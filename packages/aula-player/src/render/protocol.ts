@@ -1,5 +1,5 @@
 // The messages between the page and the render task (render-task.ts). The page owns the
-// player's clock and posts which frame of which chapter shows; the worker samples that frame
+// player's clock and posts which second of which chapter shows; the worker samples that second
 // (aula-engine) and paints it on the canvas of the stage, which it controls. Both
 // sides are aula's code, in the same run: the messages are read as their types. Each task answers
 // with the texture that it made, and whether textures wait to be made.
@@ -34,7 +34,7 @@ export type ToRender =
   /** Chapter `index` is gone. */
   | { kind: "remove"; index: number }
   /** Shows chapter `index` at its second `seconds`, with the camera at its second `camera`
-   * (#1247: `seconds / speed`), or no picture (null). The worker finds the frames. */
+   * (#1247: `seconds / speed`), or no picture (null). The worker paints that exact time. */
   | { kind: "show"; index: number | null | undefined; seconds: number; camera: number }
   /** The caption over the frame: block `block` of chapter `index` (null: no caption), in `size`
    * and `colors`, with the word of index `mark` as the spoken word (none: no mark). The worker
@@ -59,8 +59,8 @@ export type ToRender =
 
 /** A message from the page to the slide task (render-task.ts, #1262): the same sampler and
  * painter as the player, on the slides page's own canvas, one slide at a time. `show` paints
- * frame `frame` of the picture scene `key`, with the chrome when `chrome` (a chapter slide),
- * and frame `textFrame` of the scene of the texts of the chapter over it (null: no text). The page sends no chapter bytes: the
+ * second `seconds` of the picture scene `key`, with the chrome when `chrome` (a chapter slide),
+ * and second `textSeconds` of the scene of the texts of the chapter over it (null: no text). The page sends no chapter bytes: the
  * videos (src/saved/host.ts) give the scene and the scene of the texts under the same
  * keys (`SlideChapterBytes`, #1324). */
 export type ToSlide =
@@ -69,10 +69,10 @@ export type ToSlide =
   | {
       kind: "show";
       key: string;
-      frame: number;
+      seconds: number;
       camera: number;
       chrome: boolean;
-      textFrame: number | null | undefined;
+      textSeconds: number | null | undefined;
     };
 
 /** The bytes of a chapter for its slides, in the paint worker: its picture scene under `key`, and the scene of the

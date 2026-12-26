@@ -344,11 +344,81 @@ test(
       ["preview", typed.out, "0"],
     ])
       expect(await typed.run(args)).toEqual({ ...wrong, files: new Map() });
+    expect(said(await typed.run(["check", "0", "--json"]))).toMatchInlineSnapshot(`
+      "{
+        "name": "repository",
+        "errors": 1,
+        "warnings": 0,
+        "openMoves": 0,
+        "findings": [
+          {
+            "severity": "error",
+            "code": "TS2322",
+            "message": "Type 'string' is not assignable to type 'number'.",
+            "location": {
+              "file": "index.ts",
+              "line": 1,
+              "col": 14
+            },
+            "stack": [],
+            "related": []
+          }
+        ],
+        "notes": []
+      }
+      exit 1
+      "
+    `);
   },
 );
 
 test(
-  "the code of a chapter with a type error does not run, and the command saves nothing",
+  "check of one chapter shows the text of the entry, and no type error of another video",
+  { tags: ["program"], timeout: 10_000 },
+  async () => {
+    const wrong = 'export const side: number = "wrong";\n';
+    const entry = `import { AulaPlaylist } from "@beff/aula";
+import one from "./one/index.ts";
+import two from "./two/index.ts";
+console.log("the entry");
+console.error("a warning");
+export default AulaPlaylist({ id: "all", title: "All", videos: [one, two] });
+`;
+    await using typed = await writtenRepository({
+      "aula.json": aulaJson({}),
+      "theme.ts": NO_THEME,
+      "index.ts": entry,
+      "one/index.ts": videoModule("one", { ...ONE_CHAPTER, head: "" }),
+      "one/chapter.ts": CHAPTER,
+      "two/index.ts": videoModule("two", { ...ONE_CHAPTER, head: wrong }),
+      "two/chapter.ts": CHAPTER,
+    });
+    const { code, stdout, stderr } = await typed.run(["check", "--video", "one", "1"]);
+    expect({ code, stderr }).toEqual({ code: 0, stderr: "a warning\n" });
+    expect(stdout).toMatch(/^the entry\n[^]*one: 0 errors/);
+    // A type error of the command: only that shows. So it is with an entry that throws after its text.
+    await typed.write({ "one/index.ts": videoModule("one", { ...ONE_CHAPTER, head: wrong }) });
+    const first = said(await typed.run(["check", "--video", "one", "1"]));
+    expect(first).toMatchInlineSnapshot(`
+      "one/index.ts
+        1:14 error[TS2322]: Type 'string' is not assignable to type 'number'.
+      exit 1
+      "
+    `);
+    await typed.write({ "index.ts": `${entry}throw new Error("the end");\n` });
+    expect(said(await typed.run(["check", "--video", "one", "1"]))).toMatchInlineSnapshot(`
+      "one/index.ts
+        1:14 error[TS2322]: Type 'string' is not assignable to type 'number'.
+      two/index.ts
+        1:14 error[TS2322]: Type 'string' is not assignable to type 'number'.
+      exit 1
+      "
+    `);
+  },
+);
+
+test(
+  "a chapter with a type error prints nothing, also when it never ends, and the command saves nothing",
   { tags: ["program"], timeout: 10_000 },
   async () => {
     await using typed = await writtenRepository({

@@ -246,8 +246,6 @@ export async function runCommand(
       const targets = command === "preview" ? args.positional.slice(1) : args.positional;
       const only = command === "export" ? null : targetChapters(capabilities, picked, targets, command === "preview");
       const video = await resolveChapters(picked, only);
-      // The title card loads no chapter: then no import asked for the types.
-      await capabilities.typeCheck.checked();
       using work = chapterIsolates(capabilities, built, only);
       const { positional, flags, values } = args;
       const ok = await run(capabilities, cwd, command, video, positional, flags, values, built.host, work);

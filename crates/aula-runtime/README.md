@@ -68,18 +68,24 @@ An error has the `code` and the message that Node gives.
 
 #### `types`
 
-The types of a lazy part are correct before its code runs ([ADR 51](../../docs/adr/51-aula-checks-the-types.md)).
+The code runs at the same time as the check of its types ([ADR 51](../../docs/adr/51-aula-checks-the-types.md)). What it
+changes outside the isolates waits for the answer: `stdout`, `stderr`, `fetch`, `ffmpeg`, `draw.pictures` and each write
+of `fs`.
 
 | The code calls | What the check does |
 | --- | --- |
 | `types.start(repository)`, after `modules.open` | When no `tsc`, the native TypeScript of `Host::tsc`, is open for the project, it starts one. `tsc` reads the types of the language and of aula. It gives a promise of the type errors. |
+| `stdout` or `stderr`, before `types.use` | It keeps the text, and writes it in its order when the types pass. |
 | `types.use({ used, unused })`, after the code of the entry ran | The next questions leave out the modules `unused`: those of the videos that the command does not use. |
-| `importModule`, or an `import()`, of a lazy part | It looks for the errors of the entry, of the part, and of the files that they import with a statement. With none, the code of the part runs. Parts that load together are one question. |
-| `types.checked()` | It gives a promise that has its value when the types of all that loaded are correct. When no part loaded, it asks for the entry. |
+| `importModule`, or an `import()`, of a lazy part | It looks for the errors of the entry, of the part, and of the files that they import with a statement. The code of the part does not wait. Parts that load together are one question. |
+| A function that changes something outside, after `types.use`, or the end of `run` | It waits for each answer. When no question had the entry, it asks for the entry first. |
 
-With errors, the promise of `types.start` has them, and what waits for the check does not go on: the code of the
-caller gives the promise a race with its work. A check that fails rejects the promise. A limit of the run ends the
-run also while it waits.
+`progress(text)` writes to stderr at once: it is for the progress lines of aula in a terminal.
+
+Errors end the code of all the isolates. `run` is then called again in a new isolate. There, `types.start` gives a promise
+that has the errors at once, or is rejected when the check failed, and no code of the repository runs. In the first
+call that promise never has a value. A limit of the run ends the code also during the check, and a type error is shown
+before that limit.
 
 `tsc --api` gets JSON-RPC messages on its stdin. It opens no file of the project: it asks for each one, and gets it
 from the files of `fs`, by the rule of an import. A lazy part that did not load is a small declaration. `tsc` stays open in `kept`, and the runs of the project take turns: one question at a time. It also ends when its stdin closes, thus at

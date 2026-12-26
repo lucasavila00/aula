@@ -16,7 +16,8 @@ use crate::load::Loader;
 use crate::modules::{self, Modules};
 use crate::outside::Outside;
 use crate::platform::Arrival;
-use crate::types::questions::Questions;
+use crate::types::questions::{Questions, ask_loading};
+use crate::types::verdict::Wrong;
 use crate::{Files, Host, Program, RunError, host, platform, web};
 
 /// A `setTimeout` that waits: its function and the arguments of the call.
@@ -40,12 +41,17 @@ pub struct State {
     pub step: Arc<StepClock>,
     /// The check of the types of the videos, from `types.start` on.
     pub types: Option<Questions>,
+    /// Why the run before this one ended: this run only shows it.
+    pub wrong: Option<Wrong>,
+    /// The text on stdin, after the code read it.
+    pub stdin: Option<String>,
     pub host: Box<dyn Host>,
     pub files: Arc<dyn Files>,
     pub jobs: Jobs,
     /// The other isolates of the run. `None` in one of them: it starts no isolate.
     pub isolates: Option<Isolates>,
-    /// What the code of another isolate wrote: the run takes it.
+    /// What the code of another isolate wrote: the run takes it. In the first isolate, what the code wrote before the videos
+    /// of the command were known: it goes out when the types pass.
     pub printed: Vec<Printed>,
     /// What the process keeps from one run to the next.
     pub kept: Arc<Kept>,
@@ -86,15 +92,64 @@ impl State {
         value
     }
 
-    /// Writes `text` to the output, or to the messages with `message`.
+    /// Waits until the types of all that loaded are correct. With `false`, the run ends: do nothing more. While the code of
+    /// the entry runs, it does not wait: only aula itself can then change something, and `say` keeps its text.
+    pub fn types_pass(&mut self) -> bool {
+        self.types.as_ref().is_some_and(Questions::too_early) || self.all_types_pass()
+    }
+
+    fn all_types_pass(&mut self) -> bool {
+        if let Some(types) = &mut self.types {
+            types.ask();
+            self.step.pause();
+            let passes = self.own.types.passes(&self.own);
+            self.step.go_on();
+            return passes;
+        }
+        true
+    }
+
+    /// Writes `text` to the output, or to the messages with `message`. The types are correct then.
     pub fn say(&mut self, text: &str, message: bool) -> Result<(), Failure> {
-        if self.isolates.is_none() {
+        let early = self.types.as_ref().is_some_and(Questions::too_early);
+        if self.isolates.is_none() || early {
             self.printed.push(Printed { message, text: text.to_owned() });
             return Ok(());
         }
+        if !self.types_pass() {
+            return Ok(());
+        }
+        self.write_kept()?;
+        self.write(text, message)
+    }
+
+    fn write(&mut self, text: &str, message: bool) -> Result<(), Failure> {
         let written =
             self.waits(|host| if message { host.stderr(text) } else { host.stdout(text) });
         written.map_err(|error| Failure::of_file(&error, "write"))
+    }
+
+    /// Writes the text from before the videos were known.
+    fn write_kept(&mut self) -> Result<(), Failure> {
+        for Printed { message, text } in std::mem::take(&mut self.printed) {
+            self.write(&text, message)?;
+        }
+        Ok(())
+    }
+
+    /// A question has its answer.
+    pub fn types_answered(&mut self) {
+        if self.types.as_ref().is_some_and(Questions::passed)
+            && let Err(failure) = self.write_kept()
+        {
+            self.uncaught.get_or_insert(failure.message);
+        }
+    }
+
+    /// Writes a line of the progress of aula to the terminal. It does not wait for the types: it has nothing from the code of
+    /// the repository.
+    pub fn progress(&mut self, text: &str) -> Result<(), Failure> {
+        self.write(text, true)
     }
 }
 
@@ -120,22 +175,31 @@ pub struct Start {
     pub modules: Modules,
     pub repository: Arc<OnceLock<Arc<Loader>>>,
     pub isolates: Option<Isolates>,
+    pub again: Again,
     pub kept: Arc<Kept>,
     /// The version of aula.
     pub version: Arc<str>,
 }
 
-/// Calls `code` in a new isolate, on this thread.
+/// What a run gets from the run before it, which ended with type errors.
+#[derive(Default)]
+pub struct Again {
+    wrong: Option<Wrong>,
+    stdin: Option<String>,
+}
+
+/// Calls `code` in a new isolate, on this thread. It gives what the code made, the host, and the text on stdin that the code
+/// read.
 pub fn in_isolate<T>(
     own: &Own,
     start: Start,
     code: impl FnOnce(&mut v8::PinScope<'_, '_>) -> Result<T, String>,
-) -> Result<T, RunError> {
+) -> (Result<T, RunError>, Box<dyn Host>, Option<String>) {
     platform::start();
     let watch;
     let address;
     let step = Arc::<StepClock>::default();
-    let made = {
+    let (made, host, stdin) = {
         let params = v8::CreateParams::default()
             .allow_atomics_wait(false)
             .heap_limits_from_system_memory(own.memory, 0);
@@ -147,7 +211,7 @@ pub fn in_isolate<T>(
         isolate.set_host_initialize_import_meta_object_callback(modules::fill_import_meta);
         isolate.set_promise_reject_callback(keep_rejection);
         isolate.add_message_listener(keep_uncaught);
-        let Start { start, host, modules, repository, isolates, kept, version } = start;
+        let Start { start, host, modules, repository, isolates, again, kept, version } = start;
         let env = host.env();
         isolate.set_slot(State {
             start,
@@ -155,6 +219,8 @@ pub fn in_isolate<T>(
             own: own.clone(),
             step,
             types: None,
+            wrong: again.wrong,
+            stdin: again.stdin,
             files: host.files(),
             jobs: Jobs::new(env.cores, own.run, Arc::clone(&kept)),
             isolates,
@@ -180,20 +246,40 @@ pub fn in_isolate<T>(
             code(scope)
         };
         // What works for the run ends before the address of the isolate is free.
-        drop(isolate.remove_slot::<State>());
-        made
+        let state = isolate.remove_slot::<State>().expect("the isolate of a run has its state");
+        let State { host, stdin, .. } = state;
+        (made, host, stdin)
     };
     // The watch gives work to this address.
     drop(watch);
     platform::forget(address);
-    made.map_err(|error| match own.over() {
+    let made = made.map_err(|error| match own.over() {
         Some(limit) => limit,
         None if own.stopped() => RunError::Stopped,
         None => RunError::Code(error),
-    })
+    });
+    (made, host, stdin)
 }
 
+/// Runs `program`. With a type error, its code does nothing outside the isolates and ends. The program then runs again, with
+/// the errors and with no code of the repository: it shows them as all other errors.
 pub fn run(program: &Program<'_>, args: &[String], host: Box<dyn Host>) -> Result<i32, RunError> {
+    let (made, wrong, host, stdin) = run_one(program, args, host, Again::default());
+    match wrong {
+        Some(wrong) if made != Err(RunError::Stopped) => {
+            run_one(program, args, host, Again { wrong: Some(wrong), stdin }).0
+        }
+        _ => made,
+    }
+}
+
+/// One run: what it made, why its types end it, its host, and the text on stdin that it read.
+fn run_one(
+    program: &Program<'_>,
+    args: &[String],
+    host: Box<dyn Host>,
+    again: Again,
+) -> (Result<i32, RunError>, Option<Wrong>, Box<dyn Host>, Option<String>) {
     let start = Instant::now();
     let own = Own::new(program.kept.new_run(), program.memory, program.step, program.stop.clone());
     let repository = Arc::default();
@@ -202,27 +288,45 @@ pub fn run(program: &Program<'_>, args: &[String], host: Box<dyn Host>) -> Resul
         modules: Modules::new(program.modules),
         isolates: Some(Isolates::new(program, &*host, start, &own, Arc::clone(&repository))),
         repository,
+        again,
         kept: Arc::clone(&program.kept),
         version: program.version.into(),
         host,
     };
-    in_isolate(&own, first, |scope| {
+    let (made, host, stdin) = in_isolate(&own, first, |scope| {
         State::of(scope).step.start();
-        v8::tc_scope!(let tc, scope);
-        let args: Vec<v8::Local<'_, v8::Value>> =
-            args.iter().map(|arg| string(tc, arg).into()).collect();
-        let args = v8::Array::new_with_elements(tc, &args).into();
-        let host = host::object(tc).into();
-        let code = call(tc, program.entry, "run", [args, host])?;
-        let code = v8::Local::<v8::Int32>::try_from(code)
-            .map(|code| code.value())
-            .map_err(|_| format!("run of {} gave no exit code", program.entry))?;
-        let state = State::of(tc);
-        if let Some(notice) = state.notice.take() {
-            state.say(&format!("{notice}\n"), true).map_err(|failure| failure.message)?;
+        let made = code_of_run(scope, program, args);
+        // A type error is before each other end of the run.
+        let state = State::of(scope);
+        if !state.all_types_pass() {
+            return Err(String::new());
         }
-        Ok(code)
-    })
+        state.write_kept().map_err(|failure| failure.message)?;
+        made
+    });
+    (made, own.types.take(), host, stdin)
+}
+
+/// Calls the function `run` of `program`: the exit code.
+fn code_of_run(
+    scope: &mut v8::PinScope<'_, '_>,
+    program: &Program<'_>,
+    args: &[String],
+) -> Result<i32, String> {
+    v8::tc_scope!(let tc, scope);
+    let args: Vec<v8::Local<'_, v8::Value>> =
+        args.iter().map(|arg| string(tc, arg).into()).collect();
+    let args = v8::Array::new_with_elements(tc, &args).into();
+    let host = host::object(tc).into();
+    let code = call(tc, program.entry, "run", [args, host])?;
+    let code = v8::Local::<v8::Int32>::try_from(code)
+        .map(|code| code.value())
+        .map_err(|_| format!("run of {} gave no exit code", program.entry))?;
+    let state = State::of(tc);
+    if let Some(notice) = state.notice.take() {
+        state.say(&format!("{notice}\n"), true).map_err(|failure| failure.message)?;
+    }
+    Ok(code)
 }
 
 /// Compiles a module with the text `text`, and each function in it.
@@ -298,8 +402,8 @@ fn settle<'s>(
     let first = State::of(scope).isolates.is_some();
     loop {
         scope.perform_microtask_checkpoint();
-        if let Some(types) = &mut State::of(scope).types {
-            types.ask_loading();
+        if ask_loading(scope) {
+            continue;
         }
         if own.ended() {
             return Err(String::new());
@@ -320,12 +424,9 @@ fn settle<'s>(
             return Err(error);
         }
         // Asked before the look at the tasks: work that ends between the two is a task.
-        let State { jobs, isolates, outside, types, .. } = State::of(scope);
+        let State { jobs, isolates, outside, .. } = State::of(scope);
         let job = jobs.any();
-        let working = job
-            || isolates.as_ref().is_some_and(Isolates::any)
-            || outside.any()
-            || types.as_ref().is_some_and(Questions::any);
+        let working = job || isolates.as_ref().is_some_and(Isolates::any) || outside.any();
         let working = working || scope.has_pending_background_tasks();
         let timer = State::of(scope).timers.keys().next().copied();
         let until = match timer {

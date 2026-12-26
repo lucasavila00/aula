@@ -1,30 +1,60 @@
+import { Capabilities } from "@beff/diy";
+import type { ClockCapability } from "aula-engine/capability";
 import { expect, test } from "vitest";
 
 import { renderClient } from "../../src/render/client.ts";
+import { type ScreenCapability, screenGate } from "../../src/render/screen-gate.ts";
+import { unused } from "../fixtures/page-bag.ts";
 import type { Rendered, ToRender } from "../../src/render/protocol.ts";
 import { videoRun } from "@beff/aula";
 import { pageEngine } from "aula-engine/test";
 
-test("a frame waits for the frame that paints, and only the last frame that waits goes", async () => {
+/** The share of `steps` that are `step`. */
+const share = (steps: readonly number[], step: number): number =>
+  steps.filter((one) => one === step).length / steps.length;
+
+/** The refreshes that paint number `count` takes: less than one. */
+const quick = (_count: number): number => 0.5;
+
+test("a worker that needs more than one refresh for each picture gets every second refresh, and each refresh again when it is fast", async () => {
   await using _run = await videoRun(await pageEngine());
-  const ran: ToRender[] = [];
-  const done: (() => void)[] = [];
+  let refresh = 0;
+  const asked: number[] = [];
+  /** The paints that are not done, with the time when each one ends, in refreshes. */
+  const paints: { ends: number; done: () => void }[] = [];
+  let takes = quick;
   const client = renderClient((message) => {
-    ran.push(message);
-    return new Promise<Rendered>((resolve) => done.push(() => resolve({ made: null, more: false })));
+    if (message.kind !== "show") throw new Error("only pictures");
+    asked.push(message.seconds);
+    return new Promise<Rendered>((resolve) => {
+      const done = (): void => resolve({ made: null, more: false });
+      paints.push({ ends: refresh + takes(asked.length), done });
+    });
   });
-  client.post({ kind: "show", index: 0, seconds: 1, camera: 1 });
-  client.post({ kind: "show", index: 0, seconds: 2, camera: 2 });
-  client.post({ kind: "show", index: 0, seconds: 3, camera: 3 });
-  client.post({ kind: "size", width: 2, height: 2 });
-  expect(ran.map((m) => m.kind)).toEqual(["show", "size"]);
-  done.shift()?.();
-  for (let i = 0; i < 10; i++) await Promise.resolve();
-  expect(ran.at(-1)).toEqual({ kind: "show", index: 0, seconds: 3, camera: 3 });
-  done.shift()?.();
-  done.shift()?.();
-  for (let i = 0; i < 10; i++) await Promise.resolve();
-  expect(ran).toHaveLength(3);
+  /** The refreshes between two pictures, over `count` refreshes. */
+  const play = async (count: number): Promise<number[]> => {
+    const from = asked.length;
+    for (let i = 0; i < count; i++) {
+      refresh += 1;
+      while (paints[0] != null && paints[0].ends <= refresh) paints.shift()?.done();
+      for (let k = 0; k < 10; k++) await Promise.resolve();
+      client.ahead(refresh * 8);
+      client.show({ kind: "show", index: 0, seconds: refresh, camera: refresh });
+    }
+    return asked.slice(from + 1).map((at, i) => at - (asked[from + i] ?? 0));
+  };
+  expect(new Set(await play(60))).toEqual(new Set([1]));
+  // One late paint does not change the rate.
+  takes = (count) => (count === 61 ? 1.5 : 0.5);
+  expect((await play(60)).filter((step) => step !== 1)).toEqual([2]);
+  // Each second paint is late: with a picture at each refresh that is free, the steps are 1, 2, 1, 2.
+  takes = (count) => (count % 2 === 0 ? 1.3 : 0.8);
+  await play(120);
+  // It tries each refresh again sometimes, and less often each time.
+  expect(share(await play(4000), 2)).toBeGreaterThan(0.95);
+  takes = quick;
+  await play(4000);
+  expect(new Set(await play(60))).toEqual(new Set([1]));
 });
 
 test("while a task says that textures wait, one texture task at a time goes, and each texture reaches the page", async () => {
@@ -66,7 +96,7 @@ test("the delay to the screen is the refreshes until a paint ends and one more; 
       for (let k = 0; k < late; k++) {
         time += interval;
         delays.push(client.ahead(time));
-        if (k === 0) client.post({ kind: "show", index: 0, seconds: time, camera: time });
+        if (k === 0) client.show({ kind: "show", index: 0, seconds: time, camera: time });
       }
       done?.();
       for (let k = 0; k < 10; k++) await Promise.resolve();
@@ -90,4 +120,42 @@ test("the delay to the screen is the refreshes until a paint ends and one more; 
   expect(fast.at(-1)).toBeCloseTo(0.02);
   const all = [...slow, ...slower, ...fast];
   for (const [i, delay] of all.entries()) expect(delay - (all[i - 1] ?? delay)).toBeGreaterThan(-0.01);
+});
+
+test("a browser that needs two refreshes to show each picture is never far behind, and the movement is regular", async () => {
+  await using _run = await videoRun(await pageEngine());
+  let refresh = 0;
+  /** The pictures that the browser did not show yet, and what waits for an animation frame of the worker. */
+  let behind = 0;
+  let most = 0;
+  const frames: (() => void)[] = [];
+  const gate = screenGate(
+    Capabilities.create<ClockCapability | ScreenCapability>({
+      clock: { now: unused, wall: unused, after: () => ({ [Symbol.dispose]: () => undefined }) },
+      screen: { frame: (then) => frames.push(then) },
+    }),
+  );
+  const asked: number[] = [];
+  const client = renderClient(async (message) => {
+    if (message.kind !== "show") throw new Error("only pictures");
+    asked.push(message.seconds);
+    behind += 1;
+    most = Math.max(most, behind);
+    await gate();
+    return { made: null, more: false };
+  });
+  for (let i = 0; i < 6000; i++) {
+    refresh += 1;
+    // The worker gets an animation frame when the browser shows a picture.
+    if (refresh % 2 === 0) {
+      behind = Math.max(0, behind - 1);
+      if (behind < 2) for (const then of frames.splice(0)) then();
+    }
+    for (let k = 0; k < 10; k++) await Promise.resolve();
+    client.ahead(refresh * 8);
+    client.show({ kind: "show", index: 0, seconds: refresh, camera: refresh });
+  }
+  expect(most).toBeLessThan(10);
+  const steps = asked.slice(1).map((at, i) => at - (asked[i] ?? 0));
+  expect(share(steps.slice(200), 2)).toBeGreaterThan(0.95);
 });

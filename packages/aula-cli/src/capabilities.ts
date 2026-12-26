@@ -24,17 +24,14 @@ import type { ChapterAnswer, ChapterCall, ChapterStart } from "./chapter-isolate
 
 /** The check of the types of a run (ADR 51), on another thread. */
 interface TypeCheck {
-  /** Starts it for the open repository: a promise of the type errors, which has no value while the types are correct. The
-   * entry runs first. From then on, the `import()` of each lazy part checks the types of the entry, of the part and of the
-   * files that they import, and then runs the code of the part. After a type error it does not go on: the command ends
-   * with these errors. */
+  /** Starts it for the open repository. The code of the repository runs at the same time, and what it prints or writes
+   * waits for the answer. A type error ends the run. The next one gets it from this promise at once, and runs no code of
+   * the repository. In all other runs the promise has no value. */
   readonly start: (
     input: Pick<TypesInput, "root" | "folder" | "entry" | "text" | "stdin">,
   ) => Promise<readonly Diagnostic[]>;
   /** Gives it the videos, after the code of the entry ran: it does not check a video that the command does not use. */
   readonly use: (videos: TypesVideos) => void;
-  /** A promise that has its value when the types of all that loaded are correct, also when no lazy part loaded. */
-  readonly checked: () => Promise<void>;
 }
 export type TypeCheckCapability = Capability<"typeCheck", TypeCheck>;
 
