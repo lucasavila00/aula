@@ -60,7 +60,7 @@ The right response is the latest step that is wrong, in the smallest part that h
 
 ### Sources
 
-The sources are the files that the script states facts from. The request gives them (files, a folder, a repository, links or a pasted text), or `notes/<video>/` already has them, or the skill [aula-video-research](skills/aula-video-research/SKILL.md) finds them. Save a pasted text as a file in `notes/<video>/`, so that the text review can read it. Only aula-video-research adds a source: do not search while you write the script.
+The sources are the files that the script states facts from. The request gives them (files, a folder, a repository, links or a pasted text), or `notes/<video>/` already has them, or the skill [aula-video-research](skills/aula-video-research/SKILL.md) finds them. Save a pasted text as a file in `notes/<video>/`, so that the text review can read it. An example from another subject needs a source too: a video about a telescope that shows the Moon needs one for its facts about the Moon. Only aula-video-research adds a source: do not search while you write the script.
 
 **Check**: each file has a URL or a path, and word-for-word extracts (refer to aula-video-research). The script states only what the sources say.
 
@@ -78,7 +78,7 @@ The plan says what the video explains, and with which objects. Write it in the `
 
 Draw the objects before you write the script: a note can then use only what works in a picture. For each object of the plan, take the first of these that is true:
 
-1. The kit or `shared/` has it: use it. When a form or a state is missing, add an option. The default value of the option keeps the old pictures.
+1. The kit or `shared/` has it: use it. But when the old objects of a video are rejected and they are in the kit, draw new ones. When a form or a state is missing, add an option. The default value of the option keeps the old pictures.
 2. It is an icon: draw an SVG file, and show it with [`m.Image`](reference/api.md#images) (Pictures 14).
 3. Its parts move, change colour or show a quantity, for example a tank whose level falls: build it from shapes of `m`.
 
