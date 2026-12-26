@@ -281,7 +281,7 @@ fn aula(mut args: Vec<String>) -> Result<i32, Box<dyn Error>> {
         println!("{}", env!("AULA_COMMIT"));
         return Ok(0);
     }
-    if let [option, name] = args
+    if let [option, name] = args.as_slice()
         && option == "--host"
     {
         let given = serde_json::from_reader(io::stdin().lock())?;
