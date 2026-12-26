@@ -143,6 +143,13 @@ export const COMMANDS = {
     summary: "The pictures: PNG stills of each move, motion stills and contact sheets.",
     description: `The pictures: PNG stills of each move, motion stills and contact sheets of each chapter. It prints one line for each chapter folder, the thumbnail, and the count line when a count is not 0 (run timeline to see the findings). ${ONE_VIDEO}`,
   },
+  draw: {
+    arguments: [{ name: "<file.png>", about: "the picture to write" }],
+    options: [],
+    summary: "One picture from a few lines of code on stdin: an icon or a component alone.",
+    description:
+      "One picture from a few lines of code on stdin: an icon or a component alone, before a chapter uses it. The code is a module whose default export is a function that gives one object: export default () => m.Circle(). m comes from @beff/aula, and a path in an import starts at the current folder. The picture is a full frame with the theme of the repository. The command prints the path of the picture, and writes no other file. It needs no video. For example: aula draw scale.png < sketch.ts.",
+  },
   export: {
     arguments: [{ name: "<file.mp4>", about: "the video file to write" }],
     options: ["--video", "--captions", "--resolution", "--fps"],

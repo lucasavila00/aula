@@ -328,6 +328,9 @@ impl Host for Worker {
     fn stderr(&mut self, _: &str) -> io::Result<()> {
         refused()
     }
+    fn stdin(&mut self) -> io::Result<String> {
+        refused()
+    }
     fn install(&mut self, _: &str, _: &str, _: bool) -> io::Result<StepResult> {
         refused()
     }

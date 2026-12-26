@@ -130,15 +130,15 @@ mod tests {
 
     #[test]
     fn command_plan_has_the_narrating_version_and_site_rules() {
-        use CommandName::{Build, Check, Export, Install, Mix, Preview, Timeline};
+        use CommandName::{Build, Check, Draw, Export, Install, Mix, Preview, Timeline};
         for command in [Check, Build, Preview, Export, Timeline] {
             assert!(plan_command(command).narrates, "{command:?}");
         }
-        for command in [Install, Mix] {
+        for command in [Install, Mix, Draw] {
             assert!(!plan_command(command).narrates, "{command:?}");
         }
         assert!(!plan_command(Install).checks_version);
-        for command in [Check, Build, Mix, Preview, Export, Timeline] {
+        for command in [Check, Build, Mix, Preview, Draw, Export, Timeline] {
             assert!(plan_command(command).checks_version, "{command:?}");
         }
         assert!(plan_command(Build).checks_videos);

@@ -15,7 +15,9 @@ import type { ChapterAnswer, ChapterCall, ChapterStart } from "./chapter-isolate
 /** The check of the types of a run (ADR 51), on another thread. */
 interface TypeCheck {
   /** Starts it, before the bundle: a promise of the type errors, which has no value while the types are correct. */
-  readonly start: (input: Pick<TypesInput, "root" | "folder" | "entry" | "text">) => Promise<readonly Diagnostic[]>;
+  readonly start: (
+    input: Pick<TypesInput, "root" | "folder" | "entry" | "text" | "stdin">,
+  ) => Promise<readonly Diagnostic[]>;
   /** Checks the entry and each file that it imports, when the bundle is made: a promise that has its value when their types
    * are correct. From then on, the `import()` of each lazy part checks the part, and then runs its code. After a type
    * error, neither of the two goes on: the command ends with the errors of `start`. */
@@ -99,6 +101,9 @@ interface EnvLike {
   cloud: string | null | undefined;
 }
 export type EnvCapability = Capability<"env", EnvLike>;
+
+/** All the text on stdin of the command: empty when a person can type there. */
+export type StdinCapability = Capability<"stdin", () => string>;
 
 /** Whether the system asked the command to end (`SIGTERM`). From the first call, the signal does not kill the command:
  * the command ends its work. */

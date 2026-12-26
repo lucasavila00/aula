@@ -78,6 +78,9 @@ impl Host for TestHost {
         self.output.stderr.borrow_mut().push_str(text);
         Ok(())
     }
+    fn stdin(&mut self) -> io::Result<String> {
+        Ok(String::new())
+    }
     fn install(&mut self, folder: &str, version: &str, dry_run: bool) -> io::Result<StepResult> {
         if dry_run {
             return Err(io::Error::other("this host does not install"));

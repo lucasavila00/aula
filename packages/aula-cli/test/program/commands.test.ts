@@ -104,16 +104,31 @@ two-columns: 1 error, 0 warnings, 0 open moves, 0 notes
   });
 });
 
-test("preview draws the image of a thumbnail", { tags: ["program"], timeout: 60_000 }, async () => {
-  await using temp = await temporary();
+/** A repository of image-scene, with the theme module `theme`, for pictures of its files. */
+async function pictures(theme: string) {
+  const temp = await temporary();
   const cwd = temp.at("repository");
   const out = temp.at("out");
   await copiedFixture("image-scene", cwd, path.join(cwd, "shared/example-kit"));
   await writeFiles(cwd, {
     "aula.json": JSON.stringify({ entry: "./index.ts", theme: "./theme.ts", language: "en" }),
-    "theme.ts": "export default {};\n",
+    "theme.ts": theme,
   });
-  const preview = () => aula(["preview", out, "thumbnail"], { cwd, out, input: "", env: NO_PROGRAMS });
+  await fs.mkdir(temp.at("tmp"));
+  const env = { ...NO_PROGRAMS, TMPDIR: temp.at("tmp") };
+  return {
+    cwd,
+    out,
+    at: temp.at,
+    run: (args: readonly string[], input: string) => aula(args, { cwd, out, input, env }),
+    [Symbol.asyncDispose]: temp[Symbol.asyncDispose],
+  };
+}
+
+test("preview draws the image of a thumbnail", { tags: ["program"], timeout: 60_000 }, async () => {
+  await using files = await pictures("export default {};\n");
+  const { cwd, out } = files;
+  const preview = () => files.run(["preview", out, "thumbnail"], "");
 
   const drawn = await preview();
   expect({ ...drawn, files: null }).toEqual({ code: 0, stdout: "<out>/thumbnail.png\n", stderr: "", files: null });
@@ -128,6 +143,76 @@ test("preview draws the image of a thumbnail", { tags: ["program"], timeout: 60_
     0,
   ]);
 });
+
+test(
+  "draw writes the picture of the object that the code on stdin gives",
+  { tags: ["program"], timeout: 60_000 },
+  async () => {
+    await using files = await pictures('export default { picture: { background: "#204060" } };\n');
+    const { cwd, out } = files;
+    const before = await fs.readdir(cwd, { recursive: true });
+    const draw = (lines: readonly string[]) => files.run(["draw", path.join(out, "one.png")], lines.join("\n"));
+    const imports = [
+      'import { m } from "@beff/aula";',
+      'import diagram from "./pictures/diagram.svg";',
+      'import { pipe } from "./shared/example-kit/flows.ts";',
+    ];
+
+    const drawn = await draw([
+      ...imports,
+      "export default () =>",
+      '  m.VGroup(m.Image(diagram, { height: 5 }), pipe([-7, 3], [7, 3], "#ff0000", 40, 1));',
+    ]);
+    expect({ ...drawn, files: [...drawn.files.keys()] }).toEqual({
+      code: 0,
+      stdout: "<out>/one.png\n",
+      stderr: "",
+      files: ["one.png"],
+    });
+    const picture = drawn.files.get("one.png");
+    // The left circle of the SVG file, the pipe of the kit, and the background of the theme.
+    expect([pixel(picture, 0.37, 0.5), pixel(picture, 0.5, 0.125), pixel(picture, 0.05, 0.5)]).toEqual([
+      [255, 179, 71],
+      [255, 0, 0],
+      [32, 64, 96],
+    ]);
+
+    // Each error is at its line of the code.
+    const errors: string[] = [];
+    for (const code of [
+      "export default () => m.Circle({ radios: 3 });",
+      "export default () => m.Circle(;",
+      "export default () => [m.Circle()];",
+      "export const circle = () => m.Circle();",
+      "",
+    ]) {
+      const failed = await draw(code === "" ? [] : [...imports, code]);
+      expect([failed.code, failed.stdout, failed.files.size]).toEqual([1, "", 0]);
+      errors.push(failed.stderr);
+    }
+    expect(errors.join("\n")).toMatchInlineSnapshot(`
+      "<stdin>.ts
+        4:33 error[TS2561]: Object literal may only specify known properties, but 'radios' does not exist in type 'ShapeStyle & { radius?: number | null | undefined; }'. Did you mean to write 'radius'?
+
+      <stdin>.ts
+        4:31 error[bundle-error]: Unexpected token
+
+      <stdin>.ts
+        4:1 error[drawing-invalid]: the function does not give an object of m
+            fix: write \`export default () => m.Circle()\`: a function that gives one object, and m.VGroup(a, b) for more
+
+      <stdin>.ts
+        1:1 error[drawing-invalid]: the code has no default export
+            fix: write \`export default () => m.Circle()\`: a function that gives one object, and m.VGroup(a, b) for more
+
+      error[wrong-argument]: there is no code on stdin
+      fix: give the code of a module: aula draw scale.png < sketch.ts, or <<'EOF' and the lines of the code
+      "
+    `);
+    expect(await fs.readdir(cwd, { recursive: true })).toEqual(before);
+    expect(await fs.readdir(files.at("tmp"))).toEqual([]);
+  },
+);
 
 // #861: a transform of a group of many objects into a path of many points stored the outline of each object
 // on each frame of the move, and the preview stopped. The fixture changes 301 lines into one polyline of 600

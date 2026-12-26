@@ -17,8 +17,8 @@ pub struct Reader {
     files: Arc<dyn Files>,
     /// The folder of the program `tsc`, with the types of the language: it is no folder of the run.
     language: PathBuf,
-    /// The entry module, which is no file, and its text.
-    entry: (PathBuf, String),
+    /// The path and the text of each module that is no file.
+    written: Vec<(PathBuf, String)>,
     /// The folder of `aula.json`.
     folder: PathBuf,
     /// The folders of the packages that are links.
@@ -31,10 +31,10 @@ impl Reader {
     pub fn new(
         files: Arc<dyn Files>,
         language: PathBuf,
-        entry: (PathBuf, String),
+        written: Vec<(PathBuf, String)>,
         folder: PathBuf,
     ) -> Self {
-        Self { files, language, entry, folder, linked: Vec::new(), kinds: HashMap::new() }
+        Self { files, language, written, folder, linked: Vec::new(), kinds: HashMap::new() }
     }
 
     /// Whether the check reads `path`, by the rule of an import (ADR 58): a file in the folder of `aula.json`, or of a
@@ -46,8 +46,13 @@ impl Reader {
             || self.linked.iter().any(|package| path.starts_with(package))
     }
 
+    /// The text of the module `path` that is no file.
+    fn written(&self, path: &Path) -> Option<&String> {
+        self.written.iter().find(|(name, _)| name == path).map(|(_, text)| text)
+    }
+
     fn kind(&mut self, path: &Path) -> Option<Kind> {
-        if path == self.entry.0 {
+        if self.written(path).is_some() {
             return Some(Kind::File);
         }
         if path.starts_with(&self.language) {
@@ -71,8 +76,8 @@ impl Reader {
         if self.kind(path) != Some(Kind::File) {
             return None;
         }
-        if path == self.entry.0 {
-            return Some(self.entry.1.clone());
+        if let Some(text) = self.written(path) {
+            return Some(text.clone());
         }
         let bytes = if path.starts_with(&self.language) {
             fs::read(path).ok()?

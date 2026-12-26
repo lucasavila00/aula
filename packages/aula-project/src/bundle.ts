@@ -27,8 +27,8 @@ export const PROVIDED: readonly string[] = ["@beff/aula", "@beff/aula-method"];
 export const SOURCE_PREFIX = "tree:";
 
 /** The entry module of a repository, which is no file: its path from the root of the tree, and its text;
- * and the folder of `aula.json` from the root: `""` for the root. */
-export type RepositoryEntry = Pick<BundleInput, "entry" | "text" | "folder">;
+ * the folder of `aula.json` from the root: `""` for the root; and the code on stdin of `aula draw`. */
+export type RepositoryEntry = Pick<BundleInput, "entry" | "text" | "folder" | "stdin">;
 
 /** Bundles the module `entry` with the modules that it imports. `root` is the absolute path of the root of the
  * tree: the folder that has the repository and its packages. */

@@ -2090,7 +2090,7 @@ interface engine {
   /// (`cue-timing.guesses`). No new G2P pass.
   unclear-words-from: func(language: narration-language, words: list<string>, guesses: list<unclear-word>) -> list<unclear-word>;
   /// A command of the CLI: `COMMANDS` of packages/aula-cli/src/args.ts has the arguments of each.
-  enum command-name { install, check, timeline, preview, %export, narrate, mix, build }
+  enum command-name { install, check, timeline, preview, draw, %export, narrate, mix, build }
 
   // the update check of the CLI (#1755)
   /// The line that says that aula is out of date: when the command `command` prints a notice,
