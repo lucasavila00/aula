@@ -4,6 +4,7 @@ use std::cell::{RefCell, RefMut};
 use std::rc::Rc;
 
 use aula_mobject::Mob;
+use aula_mobject::geometry::js_number;
 use aula_narration::lexicon::{FrontEnd, Project};
 use aula_scene::{Recorder, Recording};
 use aula_stage::{Chapter, Options, Play, Trace};
@@ -171,7 +172,7 @@ pub(crate) fn seconds(
     let x = num(label, param, x)?;
     if x < least || (least > 0.0 && x <= 0.0) {
         return Err(crate::convert::err_code(
-            format!("{label}: {param} must be {expected}; got the number {}", crate::js_number(x)),
+            format!("{label}: {param} must be {expected}; got the number {}", js_number(x)),
             None,
             "bad-argument",
         ));

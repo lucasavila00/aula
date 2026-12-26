@@ -3,6 +3,7 @@
 
 use aula_mobject::color::{BLACK, WHITE};
 use aula_mobject::defaults::{DEFAULT_ARROW_TIP_LENGTH, DEFAULT_FONT_SIZE, MED_SMALL_BUFF};
+use aula_mobject::geometry::js_number;
 use aula_mobject::shapes::ArrowOpts;
 use aula_mobject::{Color, Mob, motion};
 
@@ -671,8 +672,8 @@ impl GuestMobject for MobjectRes {
             crate::convert::err_code(
                 format!(
                     "{l}: the point [{}, {}] is not on the path",
-                    crate::js_number(p[0]),
-                    crate::js_number(p[1])
+                    js_number(p[0]),
+                    js_number(p[1])
                 ),
                 None,
                 "mobject-not-on-path",

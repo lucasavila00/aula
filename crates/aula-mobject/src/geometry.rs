@@ -185,8 +185,41 @@ pub(crate) fn js_round(x: f64) -> f64 {
     if r == 0.0 && x < 0.0 { -0.0 } else { r }
 }
 
+/// A number as JavaScript writes it (`String(x)`, `JSON.stringify`).
+pub fn js_number(x: f64) -> String {
+    if x.is_nan() {
+        return "NaN".into();
+    }
+    if x.is_infinite() {
+        return if x > 0.0 { "Infinity".into() } else { "-Infinity".into() };
+    }
+    if x == 0.0 {
+        return "0".into();
+    }
+    let a = x.abs();
+    if (1e-6..1e21).contains(&a) {
+        return format!("{x}");
+    }
+    let e = format!("{x:e}");
+    match e.split_once('e') {
+        Some((m, exp)) if !exp.starts_with('-') => format!("{m}e+{exp}"),
+        _ => e,
+    }
+}
+
+/// JavaScript's `Math.min(a, b)`: NaN if either is NaN.
+pub(crate) fn js_min(a: f64, b: f64) -> f64 {
+    if a.is_nan() || b.is_nan() {
+        f64::NAN
+    } else if a < b {
+        a
+    } else {
+        b
+    }
+}
+
 /// JavaScript's `Math.max(a, b)`: NaN when either is NaN.
-fn js_max(a: f64, b: f64) -> f64 {
+pub(crate) fn js_max(a: f64, b: f64) -> f64 {
     if a.is_nan() || b.is_nan() {
         f64::NAN
     } else if a > b {
@@ -197,6 +230,19 @@ fn js_max(a: f64, b: f64) -> f64 {
         if a.is_sign_negative() && b.is_sign_negative() { -0.0 } else { 0.0 }
     } else {
         a
+    }
+}
+
+/// JavaScript's `Math.sign`, with NaN for NaN.
+pub(crate) fn js_sign(x: f64) -> f64 {
+    if x.is_nan() {
+        f64::NAN
+    } else if x > 0.0 {
+        1.0
+    } else if x < 0.0 {
+        -1.0
+    } else {
+        x
     }
 }
 
@@ -461,6 +507,14 @@ pub fn regular_groups(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_number_is_written_as_javascript_writes_it() {
+        assert_eq!(js_number(3.0), "3");
+        assert_eq!(js_number(0.1 + 0.2), "0.30000000000000004");
+        assert_eq!(js_number(1e-7), "1e-7");
+        assert_eq!(js_number(1e21), "1e+21");
+    }
 
     #[test]
     fn the_label_point_of_a_square_is_its_centre() {

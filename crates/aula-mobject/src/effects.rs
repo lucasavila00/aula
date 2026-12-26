@@ -8,7 +8,7 @@ use crate::anim::{
     Anim, Animation, Stage, create, fade_in, fade_out, sub_alpha, succession, uncreate,
 };
 use crate::color::Color;
-use crate::geometry::{P, Vec2Ext};
+use crate::geometry::{P, Vec2Ext, js_min};
 use crate::mobject::{Mob, Style};
 use crate::path::Path;
 use crate::rate::{Named, Rate, ease_in_out_cubic, smooth};
@@ -388,17 +388,6 @@ pub fn flash(
         rate: Rate::Named(Named::Smooth),
         declared: false,
     }))
-}
-
-/// The `min` of two numbers as JavaScript's `Math.min` gives it.
-fn js_min(a: f64, b: f64) -> f64 {
-    if a.is_nan() || b.is_nan() {
-        f64::NAN
-    } else if a < b {
-        a
-    } else {
-        b
-    }
 }
 
 /// The direction in which `ManimBanner.expand` slides the shapes.

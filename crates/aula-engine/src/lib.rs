@@ -29,6 +29,7 @@ use std::cell::RefCell;
 use std::f64::consts::TAU;
 use std::rc::Rc;
 
+use aula_mobject::geometry::js_number;
 use aula_mobject::{Anim, Color, Mob, P};
 
 /// The bindings that wit-bindgen generates from `wit/engine.wit`.
@@ -117,17 +118,6 @@ impl Drop for Callback {
 }
 
 // --- argument checks -------------------------------------------------------------------
-
-/// A number as JS prints it.
-pub(crate) fn js_number(x: f64) -> String {
-    if x.is_nan() {
-        "NaN".into()
-    } else if x.is_infinite() {
-        if x > 0.0 { "Infinity".into() } else { "-Infinity".into() }
-    } else {
-        format!("{x}")
-    }
-}
 
 fn wrong(label: &str, param: &str, expected: &str, got: String) -> Diagnostic {
     crate::convert::err_code(
