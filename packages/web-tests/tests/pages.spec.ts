@@ -1003,10 +1003,9 @@ test("one held load: the skeleton paints before any script, the voice downloads 
   await expect(splash).not.toHaveAttribute("data-state", "done");
   wasmGate.release();
 
-  // The skeleton goes when the first picture shows.
+  // The skeleton leaves the page after the first picture, when React has rendered.
   await expect(other.locator(".stage > canvas[data-index]:not([hidden])")).toHaveCount(1, { timeout: 60_000 });
-  await expect(splash).toHaveAttribute("data-state", "done");
-  await expect(splash).toBeHidden();
+  await expect(splash).toHaveCount(0);
   await expect(other.locator(".video-title")).toHaveText("A Long Music Video");
   // One worker paints and one speaks, each from the script of this build.
   await expect.poll(() => scriptsOfWorkers.length, { timeout: 60_000 }).toBe(2);

@@ -13,7 +13,8 @@
 //
 // The attributes of `#splash`, which splash.ts and the script of the head change:
 // - `data-live`: the page's script started (the screen is the page's, not the HTML's);
-// - `data-state="done"`: the page shows its content: the screen goes away;
+// - `data-state="done"`: the page shows its content: the screen hides, but for the shape of the side column of a video.
+//   When React has rendered too, splash.ts removes `#splash` from the document;
 // - `data-failed`: a script of the page did not load. The box says it, with a button that loads the page again.
 
 import { MODE_FRAME } from "aula-engine/contract";
