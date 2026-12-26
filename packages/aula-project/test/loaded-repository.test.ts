@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 import { Capabilities } from "@beff/diy";
 import type { TexCapability, AssetsCapability, RunStorageCapability } from "aula-engine";
 import type { DeclaredRepository } from "aula-engine/site";
-import type { FsCapability } from "aula-voice/program";
+import type { FsCapability } from "../src/fs.ts";
 import { describe, expect, test } from "vitest";
 
 import {

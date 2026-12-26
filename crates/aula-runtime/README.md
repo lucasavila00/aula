@@ -21,6 +21,7 @@ let modules = BTreeMap::from([(
 let program = aula_runtime::Program {
     modules: &modules,
     entry: "main.js",
+    version: "1.0.0",
     memory: 16 << 30,
     step: Duration::from_secs(10),
     kept: Arc::new(aula_runtime::Kept::new(8)),
@@ -42,7 +43,9 @@ import finds only the modules of the caller: any other import is an error that n
 | --- | --- |
 | `env`, `stdin`, `stdout`, `stderr` | What the caller gives with the trait `Host` |
 | `fs` | The files that the caller gives |
-| `install(folder, version, dryRun)` | Installs aula in a folder, for `aula install`: the caller does it, or refuses |
+| `install(folder, dryRun)` | Installs aula in a folder, for `aula install`: the caller does it, or refuses |
+| `checkVersion(command, repository)` | Compares the versions of the aula packages of a repository with the version of the program |
+| `hosted({ sha256, cloud })` | Gets a hosted file of aula into the asset cache, and gives a promise of its path |
 | `draw` | Draws the frames of a scene to PNG files and videos, in native code |
 | `site` | The functions of `aula-site` that only a command uses: `aula.json`, the plan of a repository and the files of a site |
 | `bundle(repository)` | Bundles a repository, in native code |
@@ -111,9 +114,27 @@ gives `last: true`, the next call gets a new isolate.
 
 The number of isolates follows `Env::cores` and `Host::free_memory`, as that of the threads that draw. Each isolate after the first one starts only when 1 GB and the memory of an isolate
 (384 MB) are free at that moment: other runs and programs use the same memory. The `host` of
-an isolate reads the files of the run and has `fs.keep`. Its output goes to the run with the result of the
+an isolate reads the files of the run and changes none. Its output goes to the run with the result of the
 call. Each other change, a request and a program are an error. It has no `types` and no `isolates`. The end of the
 run ends each isolate.
+
+#### `checkVersion`
+
+It gives the diagnostic `version-mismatch` when `@beff/aula` or `@beff/aula-method` of the repository has another version
+than `Program::version` ([ADR 15](../../docs/adr/15-one-version-of-aula.md)), or null.
+
+It also asks npm for the latest version of aula, at most one time in 24 hours, and keeps the answer in
+`node_modules/.cache/aula/update.json` of the repository. The run does not wait for npm. When the kept version is higher
+than `Program::version`, the last line that the run writes to stderr says so, after a command that a person reads.
+
+#### `hosted`
+
+The asset cache is the folder `AULA_CACHE`, or `~/.cache/aula/assets` (`asset_cache`). It has each hosted file of aula
+(`aula_cdn::HOSTED`) at `<sha256>/<name>`. A missing file comes from aula's host, or from the aula-cloud install `cloud`,
+with the client of `fetch`. The file gets its place only when its SHA-256 is right.
+
+A run asks for each file one time. The promise gives an `Either`: a `Left` is the diagnostic of the download. The end of
+the run ends the downloads.
 
 #### `draw`
 
@@ -131,11 +152,12 @@ The narration of a text: the neural G2P (`aula-voice-g2p`), the model of the nar
 between them (`aula-narration`). They are code and weights of aula, so they need no WebAssembly around them, and native
 code is faster: it uses the wide instructions of the CPU and one thread for each sentence.
 
-`call` has the language, the paths of the two model files, the folder of the asset cache and the version of aula. Each
-answer is an `Either`: a `Left` is the diagnostic of a text or a file.
+`call` has the `language`, and the `cloud` of `hosted`. Each function first gets the model files that it needs, as
+`hosted` does. Each answer is an `Either`: a `Left` is the diagnostic of a text or a file.
 
 | The code calls | What it gets |
 | --- | --- |
+| `voice.files(call)` | A promise that ends when the weight file of the voice is there. A `Left` has the URL, the HTTP status and the reason. |
 | `voice.script(call, text)` | A promise of the narration script of a video from its written text: the words of each cue with their readings, and the problems of the text |
 | `voice.speak(call, sentence)` | A promise of the samples of a sentence, and the sample where each word starts |
 | `voice.measure(call, sentences, pause)` | A promise of the times and the loudness of the speech of a cue, with no samples, and what the voice of the browser needs to speak it |
@@ -144,7 +166,7 @@ answer is an `Either`: a `Left` is the diagnostic of a text or a file.
 
 `speak`, `measure` and `predict` read a file of the asset cache when it is there, and write it when it is not: `aula-speech/`,
 `aula-measured/` and `aula-times/`. The sentences of a cue run at the same time,
-and so do the chapters of a script. Only the first isolate of a run has these four functions.
+and so do the chapters of a script. Only the first isolate of a run has these functions.
 
 All the runs with the same `Kept` share the weights. A voice has 42 MB of weights and a G2P has 11 MB. Each sentence that runs at
 the same time as others has a work space, which stays for the next one: about 56 MB for a sentence of 15 s, and 38 MB for

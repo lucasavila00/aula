@@ -7,7 +7,8 @@ import path from "node:path";
 import * as consumers from "node:stream/consumers";
 import { fileURLToPath } from "node:url";
 
-import { assetCache } from "aula-voice/program";
+import type { NarrationLanguage } from "aula-engine";
+import { ASSET_CACHE, narratorFiles } from "aula-engine/test";
 
 import { copiedFixture } from "../copied-fixture.ts";
 import { AULA } from "../program.ts";
@@ -86,14 +87,20 @@ async function filesOf(folder: string): Promise<Map<string, Buffer>> {
   return found;
 }
 
-/** Makes the asset cache `folder` with the files of the cache of this machine, and with no speech and no times. */
-export async function newCache(folder: string): Promise<string> {
-  const kept = assetCache(process.env, os.homedir());
-  await fs.mkdir(folder);
-  for (const name of await fs.readdir(kept))
-    if (!["aula-speech", "aula-measured", "aula-times"].includes(name))
-      await fs.symlink(path.join(kept, name), path.join(folder, name));
-  return folder;
+/** Gives a function that makes an asset cache in a new folder, with the files of the cache of this machine, and with no
+ * speech and no times. The cache of this machine first gets the narrators of `languages`: call it at the top of a file,
+ * where a download is not in the time of a test. */
+export async function cachesWith(
+  ...languages: readonly NarrationLanguage[]
+): Promise<(folder: string) => Promise<string>> {
+  for (const language of languages) await narratorFiles(language);
+  return async (folder) => {
+    await fs.mkdir(folder);
+    for (const name of await fs.readdir(ASSET_CACHE))
+      if (!["aula-speech", "aula-measured", "aula-times"].includes(name))
+        await fs.symlink(path.join(ASSET_CACHE, name), path.join(folder, name));
+    return folder;
+  };
 }
 
 /** The exit code of a command and all its text. */

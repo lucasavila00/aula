@@ -11,14 +11,10 @@ import type { Capabilities } from "@beff/diy";
 import { type Host, getEngine, once, type RunStorageCapability, stackFrames } from "aula-engine";
 import type { CodeOutput } from "aula-engine/site";
 import type { LoadFile } from "./loaded-repository.ts";
-import type { FsCapability } from "aula-voice/program";
+import type { FsCapability } from "./fs.ts";
 
-/** The file operations of the tools (aula-voice defines them, so the core packages and
- * the CLI take the same capability). */
-export type { FsCapability };
-
+export type { FsCapability } from "./fs.ts";
 export type { Site, SiteCapability } from "./site.ts";
-export { type FetchLatest, refreshLatest } from "./update.ts";
 
 /** Imports a module by its URL (`import()` of the caller). */
 export type LoadModule = (url: string) => Promise<unknown>;
@@ -124,5 +120,3 @@ export function host(
     },
   };
 }
-
-export { latestFile, oneVersion } from "./versions.ts";

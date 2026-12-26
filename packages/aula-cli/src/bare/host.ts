@@ -6,7 +6,7 @@ import type { Bundle } from "aula-project";
 import type { TypesBundle, TypesInput } from "aula-engine/site";
 import type { Site } from "aula-project/program";
 
-import type { Drawing, Ffmpeg, NativeVoice } from "../capabilities.ts";
+import type { CheckVersion, Drawing, Ffmpeg, HostedPath, NativeVoice } from "../capabilities.ts";
 import type { ChapterAnswer, ChapterCall, ChapterStart } from "../chapter-isolates.ts";
 import type { Installed } from "../program.ts";
 
@@ -34,8 +34,6 @@ export interface HostFs {
   readonly rename: (from: string, to: string) => void;
   /** The path with no link in it. */
   readonly realpath: (path: string) => string;
-  /** Writes a small file whole, and its folder: another process sees all of it or the file before. */
-  readonly keep: (path: string, bytes: Uint8Array) => void;
 }
 
 /** The answer of a server. */
@@ -50,12 +48,12 @@ export interface HostResponse {
 export interface Host {
   readonly env: {
     readonly cwd: string;
-    readonly home: string;
+    /** The version of aula. */
+    readonly version: string;
     /** The folder of the temporary files. */
     readonly temp: string;
     /** Whether stderr is a terminal. */
     readonly terminal: boolean;
-    readonly variables: Readonly<Record<string, string>>;
     /** The address of the server that builds. */
     readonly cloud?: string | null | undefined;
   };
@@ -75,10 +73,12 @@ export interface Host {
      * when they are correct. After a type error, neither of the two goes on. */
     readonly bundled: (bundle: TypesBundle) => Promise<void>;
   };
-  /** Installs aula at `version` in `folder` (`aula install`): the lines to print, and an error for each
+  /** Installs this version of aula in `folder` (`aula install`): the lines to print, and an error for each
    * step that failed. With `dryRun`, it changes nothing and gives what it would do. A host that does not
    * install throws. */
-  readonly install: (folder: string, version: string, dryRun: boolean) => Installed;
+  readonly install: (folder: string, dryRun: boolean) => Installed;
+  readonly checkVersion: CheckVersion;
+  readonly hosted: HostedPath;
   /** Whether the system asked the command to end (`SIGTERM`). From the first call, the signal does not kill the
    * process: the command ends its work. */
   readonly stopping: () => boolean;
