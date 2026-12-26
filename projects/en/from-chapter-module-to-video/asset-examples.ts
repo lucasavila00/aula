@@ -1,8 +1,8 @@
 // The picture of the objects that only this video has, in each state and at the smallest size of the plan. The objects
 // that it shares with From Request to Video are in the asset-examples.ts of example-kit/request-video.
 //
-//   cd projects/en
-//   pnpm aula draw /tmp/objects.png < from-chapter-module-to-video/asset-examples.ts
+//   cd projects/en/from-chapter-module-to-video
+//   pnpm aula draw /tmp/objects.png --repository .. < asset-examples.ts
 import { m } from "@beff/aula";
 import { moon, panel } from "example-kit/request-video";
 
@@ -20,7 +20,7 @@ import {
   sounds,
   speech,
   tag,
-} from "./from-chapter-module-to-video/assets.ts";
+} from "./assets.ts";
 
 const row = (y: number, ...items: m.Mobject[]) =>
   m
