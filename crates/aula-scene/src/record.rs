@@ -164,7 +164,7 @@ pub(crate) fn look_of(m: &Mob, hidden: bool, pool: &mut Pool) -> Option<Look> {
     }
     // A picture needs the three corners that place it.
     if paths.is_empty() || (image.is_some() && paths[0].v.len() < 3) {
-        pool.paths.push(paths);
+        pool.give_paths(paths);
         return None;
     }
     let c = |c: aula_mobject::Color| [c.r, c.g, c.b];
@@ -261,14 +261,19 @@ impl Pool {
         self.paths.pop().unwrap_or_default()
     }
 
-    pub(crate) fn give(&mut self, mut look: Look) {
-        for mut b in look.paths.drain(..) {
+    pub(crate) fn give(&mut self, look: Look) {
+        self.give_paths(look.paths);
+    }
+
+    /// Takes `paths` back, with nothing in it: the next look starts with no path.
+    fn give_paths(&mut self, mut paths: Vec<Bez>) {
+        for mut b in paths.drain(..) {
             b.v.clear();
             b.i.clear();
             b.o.clear();
             self.bezs.push(b);
         }
-        self.paths.push(look.paths);
+        self.paths.push(paths);
     }
 }
 
