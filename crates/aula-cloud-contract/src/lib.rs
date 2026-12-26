@@ -29,7 +29,7 @@
 use std::collections::BTreeMap;
 
 use aula_contract::{ChangeSpan, ChangeState, Finding, LiteStart};
-use aula_inertia::Props;
+use aula_inertia::{Once, Props};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
@@ -53,13 +53,57 @@ macro_rules! data {
 
 /// The page components, and the type of the props of each.
 macro_rules! components {
-    ($($component:literal: $props:ident,)*) => {
-        $(impl Props for $props { const COMPONENT: &'static str = $component; })*
+    ($($component:literal: $props:ident $(=> $once:ident)?,)*) => {
+        $(impl Props for $props {
+            const COMPONENT: &'static str = $component;
+
+            $(fn once(&self) -> Option<Once> {
+                self.$once()
+            })?
+        })*
 
         fn write_components(file: &mut typescript::File) {
             $(file.line::<$props>($component);)*
         }
     };
+}
+
+/// The key of the code changes from the commit `from` to the commit `to`. Two commits always have the same changes.
+pub fn code_key(from: Option<&str>, to: &str) -> String {
+    format!("code:{}:{to}", from.unwrap_or_default())
+}
+
+/// The browser keeps `codeChanges` while the page loads again during a build.
+fn code_once(bar: &TopBarData, from: Option<&str>, to: &str) -> Option<Once> {
+    bar.code_mode.then(|| Once { prop: "codeChanges", key: code_key(from, to) })
+}
+
+impl Base {
+    /// The commit of the version.
+    pub fn commit(&self) -> Option<&str> {
+        match self {
+            Self::Version { commit, .. } => Some(commit),
+            Self::First | Self::None => None,
+        }
+    }
+}
+
+impl BranchProps {
+    fn code_once(&self) -> Option<Once> {
+        code_once(&self.bar, Some(self.base.commit()?), &self.commit)
+    }
+}
+
+impl VersionProps {
+    fn code_once(&self) -> Option<Once> {
+        code_once(&self.bar, Some(self.base.commit()?), &self.version.source)
+    }
+}
+
+impl CommitProps {
+    fn code_once(&self) -> Option<Once> {
+        code_once(&self.bar, self.commit.parent.as_deref(), &self.commit.commit.hash)
+    }
 }
 
 /// Makes a project with the address `address` and the name `name`.
@@ -356,9 +400,9 @@ components! {
     "Project": ProjectProps,
     "Code": CodeProps,
     "Branches": BranchesProps,
-    "Branch": BranchProps,
+    "Branch": BranchProps => code_once,
     "Commits": CommitsProps,
-    "Commit": CommitProps,
+    "Commit": CommitProps => code_once,
     "Builds": BuildsProps,
     "ProjectBuilds": ProjectBuildsProps,
     "Activity": ActivityProps,
@@ -366,7 +410,7 @@ components! {
     "Build": BuildProps,
     "History": HistoryProps,
     "ProjectSettings": ProjectSettingsProps,
-    "Version": VersionProps,
+    "Version": VersionProps => code_once,
     "Video": VideoProps,
     "Watch": WatchProps,
     "ListedProject": ListedProjectProps,

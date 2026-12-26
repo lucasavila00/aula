@@ -6,7 +6,7 @@ use axum::http::{HeaderMap, StatusCode};
 use serde::Serialize;
 use serde_json::value::{RawValue, to_raw_value};
 
-use crate::page::{Fields, Props, fields};
+use crate::page::{Fields, Once, Props, fields};
 use crate::path::Page;
 use crate::server::Request;
 
@@ -42,7 +42,7 @@ pub(crate) enum Kind {
     Failure { status: StatusCode, message: String },
     Refused(String),
     Again { href: String, errors: Box<RawValue> },
-    Page { component: &'static str, props: Fields, url: String },
+    Page { component: &'static str, props: Fields, once: Option<Once>, url: String },
     Fault(Fault),
 }
 
@@ -107,8 +107,9 @@ pub fn page_here<T: Props>(request: &Request, props: &T, headers: HeaderMap) -> 
 
 /// The page of `props` at `url`.
 pub(crate) fn shown<T: Props>(props: &T, url: String) -> Reply {
+    let once = props.once();
     match fields(props) {
-        Ok(props) => Kind::Page { component: T::COMPONENT, props, url }.reply(),
+        Ok(props) => Kind::Page { component: T::COMPONENT, props, once, url }.reply(),
         Err(error) => error.into(),
     }
 }

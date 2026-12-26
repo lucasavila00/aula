@@ -7,7 +7,7 @@
 //! | Request | Answer |
 //! | --- | --- |
 //! | The first load of a page | The HTML document, with the page as JSON in it |
-//! | A visit (`X-Inertia: true`) | The page as JSON. A partial reload gets only the props that it asks for. |
+//! | A visit (`X-Inertia: true`) | The page as JSON. A partial reload gets only the props that it asks for. A prop that the client keeps (`Props::once`) is not in the answer. |
 //! | A visit from a tab of another version | 409 and `X-Inertia-Location`: the tab loads the URL again |
 //! | An action | The check of the origin and of the body, then the reply of its handler |
 //! | A page or an action that fails | The error page for a visit, text for another request |
@@ -122,7 +122,7 @@ mod read;
 mod reply;
 mod server;
 
-pub use page::Props;
+pub use page::{Once, Props};
 pub use path::{ANY, Action, Endpoint, Page, Params};
 pub use reply::{Fault, Reply, away, failure, fault, page_again, page_at, page_here, redirect};
 pub use server::{

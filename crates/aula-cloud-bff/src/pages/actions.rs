@@ -172,7 +172,7 @@ pub async fn rename_draft(
 pub async fn publish(
     app: WebApp,
     view: View,
-    _: Request,
+    request: Request,
     body: PublishDraft,
 ) -> Result<Reply, Reply> {
     let PublishDraft { address, branch, commit, base } = body;
@@ -189,7 +189,9 @@ pub async fn publish(
     };
     match app.server.git.publish(&project.id, &branch, commit, base, &view.person).await? {
         Ok(()) => Ok(redirect(draft_href(&project.address, &branch))),
-        Err(why) => refused(&view, &project, branch, format!("Publish refused: {why}")).await,
+        Err(why) => {
+            refused(&view, &request, &project, branch, format!("Publish refused: {why}")).await
+        }
     }
 }
 
@@ -526,26 +528,34 @@ pub async fn restart(
 }
 
 /// Closes a draft at its head. The page of the draft shows why it cannot.
-pub async fn close(app: WebApp, view: View, _: Request, body: CloseDraft) -> Result<Reply, Reply> {
+pub async fn close(
+    app: WebApp,
+    view: View,
+    request: Request,
+    body: CloseDraft,
+) -> Result<Reply, Reply> {
     let CloseDraft { address, branch, commit } = body;
     let project = view.unarchived(&address).await?;
     is_draft(&branch)?;
     let commit = CommitId::parse(&commit).ok_or_else(|| bad("Close needs the whole commit id"))?;
     match app.server.git.close(&project.id, &branch, commit, &view.person).await? {
         Ok(()) => Ok(redirect(drafts_href(&project.address))),
-        Err(why) => refused(&view, &project, branch, format!("Close refused: {why}")).await,
+        Err(why) => {
+            refused(&view, &request, &project, branch, format!("Close refused: {why}")).await
+        }
     }
 }
 
 /// The page of a draft, with which action is refused and why.
 async fn refused(
     view: &View,
+    request: &Request,
     project: &Project,
     branch: String,
     why: String,
 ) -> Result<Reply, Reply> {
     let path = BranchPath { address: project.address.to_string(), branch };
-    let page = draft_page(view, &path, Some(why)).await?;
+    let page = draft_page(view, request, &path, Some(why)).await?;
     Ok(page_at(&aula_cloud_contract::DRAFT, &path, &(), &page))
 }
 

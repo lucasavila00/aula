@@ -132,6 +132,38 @@ async fn the_code_of_a_project() {
     for page in &pages[..2] {
         assert_eq!(code(page).await["codeChanges"], opened["changes"], "{page}");
     }
+    // The browser loads the page again while a build runs. It says which changes it has: the server does not make them
+    // again, and the answer leaves them out.
+    let again = async |page: &str, key: &str| {
+        install.calls.lock().unwrap().clear();
+        let path = format!("/projects/finance/{page}");
+        let keeps = [
+            ("cookie", "aula-session=ana"),
+            ("x-inertia", "true"),
+            ("x-inertia-version", "1.10.0"),
+            ("x-inertia-except-once-props", key),
+        ];
+        let body = to_bytes(install.send(&path, &keeps).await.into_body(), usize::MAX).await;
+        let page: Value = serde_json::from_slice(&body.unwrap()).unwrap();
+        let calls = install.calls.lock().unwrap();
+        assert!(!calls.is_empty());
+        (page, calls.iter().filter(|call| call.ends_with("/changes")).count())
+    };
+    let key = |to: &str| format!("code:{main}:{to}");
+    for page in &pages[..2] {
+        let (page, made) = again(page, &format!("other,{}", key(&second))).await;
+        assert!(!page["props"].as_object().unwrap().contains_key("codeChanges"), "{page}");
+        let once = json!({ key(&second): { "prop": "codeChanges" } });
+        assert_eq!((&page["onceProps"], made), (&once, 0));
+    }
+    // A push gives the draft another head: the key of the browser is an old one.
+    let third = install.commit(DRAFT, "third").await;
+    let (page, made) = again(&pages[0], &key(&second)).await;
+    let once = json!({ key(&third): { "prop": "codeChanges" } });
+    assert_eq!((&page["onceProps"], made), (&once, 1));
+    let files = &page["props"]["codeChanges"]["files"];
+    let shown = json!([page["props"]["commit"], files[2]["diff"]["new"]]);
+    assert_eq!(shown, json!([third, "third"]));
     // The first version has no base.
     assert_eq!(code(&pages[2]).await["codeChanges"], json!(null));
 
@@ -152,7 +184,7 @@ async fn the_code_of_a_project() {
     let rest = install.code_commits(DRAFT, 50).await;
     assert_eq!(
         (&messages(&rest)[..2], &rest["more"]),
-        (&["commit 0".into(), "second".into()][..], &json!(false))
+        (&["commit 0".into(), "third".into()][..], &json!(false))
     );
     let none = install.code_commits("none", 0).await;
     assert_eq!(none, json!({ "items": [], "more": false }));
