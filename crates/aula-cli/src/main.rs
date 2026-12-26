@@ -25,12 +25,23 @@
 //! the files of these folders from it.
 //! [The contract](../../docs/contracts/build-play.md#the-variable-aula_server) has the variable.
 //!
-//! This crate reads two arguments, and gives all the others to the JavaScript:
+//! ## The arguments that this crate reads
 //!
-//! | Command | What it does |
+//! The JavaScript reads all the other ones.
+//!
+//! | Arguments | What they do |
 //! | --- | --- |
-//! | `aula --commit` | Prints the hash of the commit that the program is made from |
-//! | `aula --highlight` | Reads the argument of `host.highlight` as JSON on stdin, and prints its answer. The tests of `m.Code` that run in Node get their colours from it. |
+//! | `aula --commit` | It prints the hash of the commit that the program is made from. |
+//! | `aula --highlight` | It reads the argument of `host.highlight` as JSON on stdin, and prints its answer. The tests of `m.Code` that run in Node get their colours from it. |
+//! | `aula daemon run <socket>` | It is the daemon ([`aula-daemon`](../aula-daemon)): a process that stays open and runs the commands of its clients. Its stdin is the socket at the path `<socket>`, on which it listens. |
+//! | `aula daemon status` | It shows the daemon of this build of the program. |
+//! | `aula daemon stop` | It ends that daemon. |
+//!
+//! ## The time zone and the language
+//!
+//! The code of a video sees the time zone UTC and the language `en-US` on each computer. V8 reads them from the
+//! environment of the process, so the program sets `TZ` and `LC_ALL` at its start. `ffmpeg` and `host.env` get the values
+//! of the person.
 //!
 //! ## Systems
 //!
@@ -79,26 +90,28 @@
 //! Vitest, `packages/aula-cli/test/program/`) start `target/aula`: run `pnpm build:aula` first. No test
 //! uses the internet.
 
+mod daemon;
 mod install;
 mod release;
 mod server;
 
 use std::collections::BTreeMap;
+use std::ffi::OsString;
 use std::io::{self, ErrorKind, IsTerminal, Write};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
-use std::{env, process, thread};
+use std::{env, process};
 
+use aula_daemon::machine;
 use aula_runtime::{
     Disk, Env, Files, FreeMemory, Host, Kept, Limits, MayFetch, Program, RunStop, StepResult,
 };
 use rustix::process::{getpriority_process, setpriority_process};
 use signal_hook::consts::SIGTERM;
 use signal_hook::flag;
-use sysinfo::System;
 
 use release::{ENTRY, Release};
 use server::Server;
@@ -129,7 +142,7 @@ impl Host for Terminal {
         self.env.clone()
     }
     fn free_memory(&self) -> FreeMemory {
-        Arc::new(|| memory().available_memory())
+        Arc::new(machine::free_memory)
     }
     fn stdout(&mut self, text: &str) -> io::Result<()> {
         write(io::stdout().lock(), text)
@@ -166,7 +179,9 @@ impl Host for Terminal {
         if self.server.is_some() {
             return Err(server::refused("a build on a server starts no ffmpeg"));
         }
-        Ok(Command::new("ffmpeg"))
+        let mut command = Command::new("ffmpeg");
+        command.env_clear().envs(&self.env.variables);
+        Ok(command)
     }
     fn tsc(&self) -> io::Result<PathBuf> {
         // The path of the program can be a link.
@@ -189,39 +204,41 @@ fn write(mut to: impl Write, text: &str) -> io::Result<()> {
     }
 }
 
-/// The memory of the machine now.
-fn memory() -> System {
-    let mut system = System::new();
-    system.refresh_memory();
-    system
+/// The environment variables of the person.
+fn variables() -> BTreeMap<String, String> {
+    let text = |text: OsString| text.to_string_lossy().into_owned();
+    env::vars_os().map(|(name, value)| (text(name), text(value))).collect()
 }
 
-/// The memory that the program can have in bytes: that of its container, or of the machine.
-fn most_memory() -> u64 {
-    let system = memory();
-    let machine = system.total_memory();
-    system.cgroup_limits().map_or(machine, |container| container.total_memory.min(machine))
+/// The code of a video gets the same time and the same language on each computer. V8 reads them from the environment of
+/// the process. `Env` has the variables of the person, which `ffmpeg` and `host.env` get.
+#[expect(unsafe_code, reason = "V8 has no other way for the language")]
+fn fix_time_zone_and_language() {
+    // SAFETY: the process has one thread.
+    unsafe {
+        env::set_var("TZ", "UTC");
+        env::set_var("LC_ALL", "en_US.UTF-8");
+    }
+}
+
+fn lower_priority() -> io::Result<()> {
+    if getpriority_process(None)? < LOW_PRIORITY {
+        setpriority_process(None, LOW_PRIORITY)?;
+    }
+    Ok(())
 }
 
 fn environment() -> io::Result<Env> {
     let text = |path: &Path| path.to_string_lossy().into_owned();
     let home = env::home_dir()
         .ok_or_else(|| io::Error::new(ErrorKind::NotFound, "the person has no home folder"))?;
-    // The physical cores: two threads of one core do not make the work faster.
-    let cores = thread::available_parallelism()?.get();
-    let cores = System::physical_core_count().map_or(cores, |physical| physical.min(cores));
-    let variables: BTreeMap<String, String> = env::vars_os()
-        .map(|(name, value)| {
-            (name.to_string_lossy().into_owned(), value.to_string_lossy().into_owned())
-        })
-        .collect();
     Ok(Env {
         cwd: text(&env::current_dir()?),
         home: text(&home),
         temp: text(&env::temp_dir()),
-        cores: u32::try_from(cores).unwrap_or(u32::MAX),
+        cores: machine::cores()?,
         terminal: io::stderr().is_terminal(),
-        variables,
+        variables: variables(),
         cloud: None,
     })
 }
@@ -237,20 +254,22 @@ fn aula(args: &[String]) -> Result<i32, Box<dyn std::error::Error>> {
         println!("{}", serde_json::to_string(&aula_runtime::highlight(&source))?);
         return Ok(0);
     }
-    if getpriority_process(None)? < LOW_PRIORITY {
-        setpriority_process(None, LOW_PRIORITY)?;
+    if args.first().is_some_and(|first| first == "daemon") {
+        return daemon::command(&args[1..]);
     }
+    lower_priority()?;
     let mut env = environment()?;
+    fix_time_zone_and_language();
     let server = Server::of(&env)?;
     env.cloud = server.as_ref().map(|server| server.cloud.clone());
     let files: Arc<dyn Files> = match &server {
         Some(_) => Arc::new(Release(server::folders(&env)?)),
-        None => Arc::new(Release(Disk)),
+        None => Arc::new(Release(Disk::default())),
     };
     let kept = Arc::new(Kept::new(env.cores));
     let limits = match &server {
         Some(server) => server.limits(),
-        None => Limits::Machine { memory: most_memory() },
+        None => Limits::Machine { memory: machine::most_memory() },
     };
     let program = Program {
         modules: &release::modules()?,

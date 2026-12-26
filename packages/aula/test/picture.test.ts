@@ -208,3 +208,12 @@ test("the scene stores no frame of a picture that fades, moves, turns, grows and
   expect(kinds.toSorted()).toEqual(["HOLD", "MORPH", "TRANSFORM"]);
   expect(error).toBeLessThan(0.012);
 });
+
+test("the picture of Create is in the scene", async () => {
+  await using _run = await videoRun(await pageEngine());
+  const { kinds } = await sceneOf((s) => {
+    s.play(m.Create(m.Image(fileAsset("pictures/logo.svg"))));
+    s.wait(1);
+  }, host);
+  expect(kinds).not.toEqual([]);
+});

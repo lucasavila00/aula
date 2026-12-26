@@ -1,13 +1,15 @@
-//! Lists the files of `dist/` for `src/release.rs`, and gives the program the commit of its build. A
-//! build with no `dist/` or no git is an error.
+//! Lists the files of `dist/` for `src/release.rs`, and gives the program the commit of its build and the version of the
+//! TypeScript next to it. A build with no `dist/` or no git is an error.
 
 use std::fmt::Write;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::{env, fs, io};
 
+use serde_json::Value;
+
 fn main() {
-    let made = files().and_then(|()| commit());
+    let made = files().and_then(|()| commit()).and_then(|()| typescript());
     if let Err(error) = made {
         println!("cargo::error={error}");
     }
@@ -53,6 +55,22 @@ fn commit() -> Result<(), String> {
     println!("cargo::rustc-env=AULA_COMMIT={hash}");
     // Git writes this file at each commit and each switch.
     println!("cargo::rerun-if-changed={}", git(&["rev-parse", "--git-path", "logs/HEAD"])?);
+    Ok(())
+}
+
+/// Gives the program `AULA_TYPESCRIPT`, the version of the native TypeScript that `packages/aula-cli` pins. So a program
+/// with another TypeScript has another build id.
+fn typescript() -> Result<(), String> {
+    let manifest =
+        Path::new(&variable("CARGO_MANIFEST_DIR")).join("../../packages/aula-cli/package.json");
+    println!("cargo::rerun-if-changed={}", manifest.display());
+    let failed = |why: &str| format!("{}: {why}", manifest.display());
+    let text = fs::read_to_string(&manifest).map_err(|error| failed(&error.to_string()))?;
+    let json: Value = serde_json::from_str(&text).map_err(|error| failed(&error.to_string()))?;
+    // The packages of all the systems have one version.
+    let version = json["devDependencies"]["@typescript/typescript-linux-x64"].as_str();
+    let version = version.ok_or_else(|| failed("no version of the native TypeScript"))?;
+    println!("cargo::rustc-env=AULA_TYPESCRIPT={version}");
     Ok(())
 }
 

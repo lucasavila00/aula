@@ -1,213 +1,101 @@
-import { m, AulaChapter, say, show } from "@beff/aula";
-
+import { AulaChapter, m, say, show } from "@beff/aula";
 import { paragraph } from "@beff/aula-method";
 
-import { kit } from "example-kit";
-
-import { NAMES } from "./names.ts";
-
-const { agent, chain, person, sourceStack, thread } = kit.request;
-const { TEXT, GREY } = kit.aula;
+import { INK, GREY, bubble, comeOut, earth, page, person, robot, words } from "./assets.ts";
 
 const ASK = "../../packages/aula-homepage/docs/ask.html";
 const METHOD = "../../packages/aula-method/METHOD.md";
 const RULES = "../../packages/aula-method/RULES.md";
 const RESEARCH = "../../packages/aula-method/skills/aula-video-research/SKILL.md";
-
-const frameOf = (p: m.Mobject): m.Mobject => p.submobjects[0] ?? p;
-const rulesOf = (p: m.Mobject): m.Mobject[] => p.submobjects.slice(1);
+const MOON = "notes/from-request-to-video/nasa-moon-phases.md";
 
 export default AulaChapter({
   id: "sources-come-first",
   heading: say`Sources come first`,
   metaphor:
-    "the source stack: a pile of grey pages that feeds the first tile of the chain, each paragraph of the script hanging from one page by a thin grey thread.",
+    "the page: facts come out of it as passages, and a thread joins each sentence to the page that it comes from.",
   camera: "drift",
   timeline: () => {
-    const Y = 0.35;
-    const PAGE_W = 0.75;
-    const AGENT_Y = -0.85;
-    const AGENT_X = 3.0;
-    // The chain, as the first chapter leaves it: it shrinks into a small row at the top.
-    const row = chain({ names: NAMES, center: [0, Y], made: 4 });
-    const SMALL = 0.65;
-    const TOP = 2.1;
-    // The stack of all the pages of the chapter: three grow from the Sources tile, four come from the person
-    // and two are short pages that the agent cuts.
-    const stack = sourceStack([-1.0, Y], 9, PAGE_W);
-    const pageAt = (i: number): m.Mobject => stack.pages[i] ?? stack.group;
-    const grown = [0, 1, 2].map(pageAt);
-    const given = [3, 4, 5, 6].map(pageAt);
-    const shorts = [7, 8].map(pageAt);
-    for (const p of shorts) p.scale(0.7);
-    const finals = [...grown, ...given].map((p) => p.getCenter());
-
-    const who = person([-5.5, Y]);
-    const robot = agent([AGENT_X + 5.2, AGENT_Y], 0.9);
-    // Two whole pages that the agent pulls in, with their lines apart so that the agent can cut them out.
-    const wholes = [0, 1].map((i) => sourceStack([AGENT_X + 6.4 + i * 1.3, 0.2], 1, PAGE_W).group);
-    const wholeFrames = wholes.map((w) => frameOf(w.submobjects[0] ?? w));
-    const cutLines = wholes.map((w) => {
-      const page = w.submobjects[0] ?? w;
-      const lines = rulesOf(page);
-      page.remove(...lines);
-      return lines;
-    });
-
-    // The three paragraph bars, each with teal word lines, and the sentence with no source.
-    const BAR_X = 5.1;
-    const barYs = [1.3, 0.7, 0.1];
-    const bars = barYs.map((y) =>
-      m.VGroup(
-        m.Line([BAR_X - 0.8, y], [BAR_X + 0.8, y]).setStroke(GREY, { width: 6 }),
-        m.Line([BAR_X - 0.7, y - 0.22], [BAR_X - 0.1, y - 0.22]).setStroke(TEXT, { width: 4 }),
-        m.Line([BAR_X - 0.7, y - 0.4], [BAR_X - 0.4, y - 0.4]).setStroke(TEXT, { width: 4 }),
-      ),
-    );
-    const threads = [8, 5, 1].map((pi, i) => thread([BAR_X - 0.8, barYs[i] ?? 0], pageAt(pi)));
-    const sentence = m.Line([BAR_X - 0.7, -0.7], [BAR_X + 0.5, -0.7]).setStroke(TEXT, { width: 4 });
-
-    // The four hooks in a column right of the stack, each with a grey paragraph bar under it.
-    const HOOK_X = 0.9;
-    const hookYs = [0.9, 0.2, -0.5, -1.2];
-    const hooks = hookYs.map((y) =>
-      m.VGroup(
-        m.Line([HOOK_X - 0.3, y], [HOOK_X - 0.1, y]).setStroke(GREY, { width: 3 }),
-        m.Circle({ radius: 0.1 }).setStroke(GREY, { width: 3 }).moveTo([HOOK_X, y]),
-      ),
-    );
-    const hookBars = hookYs.map((y) =>
-      m.Line([HOOK_X - 0.4, y - 0.3], [HOOK_X + 1.0, y - 0.3]).setStroke(GREY, { width: 6 }),
-    );
-    const hung = hookYs.slice(0, 3).map(() => sourceStack(pageAt(8).getCenter(), 1, 0.4).group);
+    const asker = person(2.4).moveTo([-5, 0.4]);
+    const agent = robot(2.4).moveTo([5, 0.4]);
+    const given = page(2.4).moveTo([2.2, 0.4]);
+    const found = page(2.4).moveTo([8, 0.4]);
+    // One line of the text of the page, when the page is large and at the left.
+    const line = m
+      .RoundedRectangle({ width: 2.55, height: 0.2, cornerRadius: 0.1 })
+      .setStroke({ width: 0 })
+      .setFill("#11151B", { opacity: 1 })
+      .moveTo([-4.6, 0.36]);
+    const passage = m.Text("The Moon is always\nhalf-lit by the Sun.", { fontSize: 38, color: INK }).moveTo([0.7, 1.6]);
+    const fact = words(3.4, 0.17).moveTo([0.7, -0.4]);
+    const thread = m.Line([-3.25, 0.36], [-1.15, -0.4]).setStroke(GREY, { width: 3 });
+    const noSource = words(2, 0.17).moveTo([5, -0.55]);
+    const question = bubble(earth(0.8), "right").moveTo([2.7, 2]);
 
     return [
-      paragraph`the script states only what the sources say, and the sources come from the person or from a research step.`(
-        {
-          sources: [METHOD, ASK, RESEARCH],
+      paragraph`the person gives the sources, or the agent finds them.`({ sources: [ASK, RESEARCH] }),
+      say`The person can give the sources, such as files or links.`,
+      show`the person fades in at the left and the robot at the right; a page comes out of the person and goes to the robot``70%`(
+        (s) => {
+          s.play(m.FadeIn(asker), m.FadeIn(agent), { runTime: 0.7 });
+          s.play(comeOut(given, asker), { runTime: 1.5 });
         },
       ),
-      say`The script states only what the sources say.`,
-      show`the chain shrinks into a small row at the top; the Sources tile grows out of it into a stack of grey pages at the left``30%`(
+      say`Or the person gives only a subject, and the agent looks for the sources.`,
+      show`the robot goes out at the right edge and comes back with a second page, which stops beside the first page``60%`(
         (s) => {
-          s.add(row.group);
-          s.wait();
-          s.play(row.group.animate.scale(SMALL).moveTo([0, TOP]));
-          const from = row.tiles[0]?.frame.getCenter() ?? [0, TOP];
-          grown.forEach((p) => p.scale(0.4).moveTo(from));
-          s.add(...grown);
-          // The pages lift out of the tile and fan out below it, then settle into the stack.
-          s.play(
-            m.LaggedStart(
-              ...grown.map((p, i) => p.animate.moveTo([from[0] + (i - 1) * 0.3, from[1] - 0.8]).scale(1.75)),
-              { lagRatio: 0.3 },
-            ),
-          );
-          s.play(
-            m.LaggedStart(...grown.map((p, i) => p.animate.moveTo(finals[i] ?? from).scale(1 / 0.7)), {
-              lagRatio: 0.3,
-            }),
-          );
-        },
-      ),
-      say`The person can give the sources: files, a folder, links or a text.`,
-      show`the person figure appears at the far left, and four pages slide from it onto the stack``60%`((s) => {
-        s.play(m.FadeIn(who.group));
-        given.forEach((p, i) => p.moveTo([-4.5, Y]).shift([0, 0.02 * i]));
-        s.add(...given);
-        s.play(m.LaggedStart(...given.map((p, i) => p.animate.moveTo(finals[3 + i] ?? [0, 0])), { lagRatio: 0.35 }));
-      }),
-      say`With only a subject, the agent researches first, and saves word-for-word extracts in the notes folder.`,
-      show`the agent figure pulls two pages in from the right edge, cuts a few grey lines out of each, and drops them on the stack as short new pages; the rest of each page leaves the frame``100%`(
-        (s) => {
-          const left = m.mul(m.LEFT, 5.2);
-          s.add(robot.group, ...wholes, ...cutLines.flat());
-          s.play(
-            robot.group.animate.shift(left),
-            ...wholes.map((w) => w.animate.shift(left)),
-            ...cutLines.flat().map((l) => l.animate.shift(left)),
-          );
-          // The short pages appear under the lines, the lines fly onto them.
-          s.play(...shorts.map((p) => m.FadeIn(frameOf(p))));
-          s.remove(...cutLines.flat());
-          s.add(...cutLines.flat());
-          s.play(
-            m.LaggedStart(
-              ...cutLines.map((lines, i) =>
-                m.AnimationGroup(
-                  ...lines.map((l, j) =>
-                    l.animate.moveTo(rulesOf(shorts[i] ?? stack.group)[j]?.getCenter() ?? [0, 0]).scale(0.7),
-                  ),
-                ),
-              ),
-              { lagRatio: 0.5 },
-            ),
-          );
-          s.remove(...cutLines.flat());
-          s.add(...shorts.flatMap(rulesOf));
-          s.play(...wholeFrames.map((f) => f.animate.shift(m.mul(m.RIGHT, 5))));
-          s.remove(...wholes);
+          s.play(agent.animate.shift([3.4, 0]), { runTime: 0.9 });
+          s.play(agent.animate.shift([-3.4, 0]), found.animate.moveTo([2.4, 0.4]), given.animate.moveTo([-0.4, 0.4]), {
+            runTime: 1.2,
+          });
         },
       ),
 
-      paragraph`each paragraph names its source, and a sentence with no source is removed.`({
-        sources: [METHOD, RULES],
+      paragraph`the agent saves word-for-word passages of a source, and each fact of the script comes from them.`({
+        sources: [RESEARCH, METHOD, MOON],
       }),
-      say`Each paragraph of the script names the files it comes from.`,
-      show`three thin grey paragraph bars, each with short teal word lines, appear at the right, and a thin grey thread runs from each bar to one page of the stack``60%`(
+      say`The agent copies the passages that the video can use, word for word.`,
+      show`the person and the first page fade out, and the robot becomes smaller at the right edge; the second page goes to the left and grows; one line of text on it lights up and comes out to the centre as readable white words: The Moon is always half-lit by the Sun.``80%`(
         (s) => {
-          s.play(m.LaggedStart(...bars.map((b) => m.FadeIn(b, { shift: m.mul(m.LEFT, 0.5) })), { lagRatio: 0.3 }));
-          s.play(m.LaggedStart(...threads.map((t) => m.Create(t)), { lagRatio: 0.3 }));
+          s.play(m.FadeOut(asker), m.FadeOut(given), { runTime: 0.5 });
+          s.play(found.animate.scale(1.75).moveTo([-4.6, 0.6]), agent.animate.scale(0.6).moveTo([5.7, 1.4]), {
+            runTime: 1.1,
+          });
+          s.play(m.GrowFromEdge(line, m.LEFT), { runTime: 0.6 });
+          s.play(comeOut(passage, line), { runTime: 1 });
         },
       ),
-      say`A sentence with no source has no thread, so the agent removes it.`,
-      show`a short teal sentence line with no thread appears under the three bars, and the agent pushes it out of the frame``40%`(
+      say`Every fact in the script comes from a passage like this one.`,
+      show`teal words come out of the passage and stop under it; a thin grey thread joins the teal words to the page``50%`(
         (s) => {
-          s.play(m.FadeIn(sentence));
-          s.wait();
-          s.play(robot.group.animate.shift(m.mul(m.RIGHT, 0.9)));
-          s.play(robot.group.animate.shift(m.mul(m.RIGHT, 2.2)), sentence.animate.shift(m.mul(m.RIGHT, 2.2)));
-          s.play(sentence.animate.shift(m.mul(m.RIGHT, 2.5)));
-          s.remove(sentence);
-          s.play(robot.group.animate.shift(m.mul(m.LEFT, 3.1)));
+          s.play(comeOut(fact, passage), { runTime: 0.9 });
+          s.play(m.Create(thread), { runTime: 0.7 });
         },
       ),
-      say`A video is only as correct as its sources.`,
 
-      paragraph`research stops when each question has a source, and a question with no source is a gap that goes to the person.`(
-        {
-          sources: [RESEARCH, ASK],
-        },
-      ),
-      say`Research stops when each question of the video has a source.`,
-      show`the bars and threads leave; four grey hooks grow in a column out of the edge of the stack, each with a thin grey paragraph bar under it, and a page slides from the stack onto three of them``60%`(
+      paragraph`a sentence with no source is removed, and the agent does not guess.`({
+        sources: [RULES, ASK, RESEARCH],
+      }),
+      say`The agent removes a sentence that has no source.`,
+      show`a second row of teal words comes out of the robot, with no thread to the page; the robot pushes it down and out of the frame``70%`(
         (s) => {
-          s.play(m.FadeOut(m.VGroup(...bars, ...threads)));
-          // The hooks grow out of the right edge of the stack.
-          for (const h of hooks) h.shift([-0.9, 0]);
-          s.play(
-            m.LaggedStart(...hooks.map((h) => m.AnimationGroup(m.FadeIn(h), h.animate.shift([0.9, 0]))), {
-              lagRatio: 0.25,
-            }),
-          );
-          s.play(m.LaggedStart(...hookBars.map((b) => m.FadeIn(b)), { lagRatio: 0.25 }));
-          s.add(...hung);
-          s.play(
-            m.LaggedStart(...hung.map((h, i) => h.animate.moveTo([HOOK_X + 0.2, hookYs[i] ?? 0])), { lagRatio: 0.4 }),
-          );
+          s.play(comeOut(noSource, agent), { runTime: 0.8 });
+          s.play(agent.animate.shift([0, -0.8]), noSource.animate.shift([0, -0.8]), { runTime: 0.7 });
+          s.play(m.FadeOut(noSource, { shift: [0, -2.4] }), agent.animate.shift([0, 0.8]), { runTime: 0.8 });
         },
       ),
-      say`A question with no source is a gap, so the script leaves it out.`,
-      show`the bar under the empty hook fades out of the column, and the hook stays empty``40%`((s) => {
-        s.play(m.FadeOut(hookBars[3] ?? stack.group));
-      }),
-      say`The agent lists each gap for the person.`,
-      show`the empty hook slides across the frame to the person figure``40%`((s) => {
-        const hook = hooks[3] ?? stack.group;
-        // Under the stack, then across to the person.
-        s.play(hook.animate.moveTo([-1.0, -1.3]), { runTime: 1.2 });
-        s.play(hook.animate.moveTo([-3.4, 0.2]).scale(7).setStroke(kit.aula.GREY, { width: 9 }), { runTime: 1.2 });
-      }),
+      say`When no source answers a question, the agent tells the person.`,
+      show`the passage and the teal words fade out, the page shrinks to the centre, and the person comes back at the left; a bubble with the Earth in it comes out of the robot, passes above the page, where no line lights up, and goes on to the person``80%`(
+        (s) => {
+          s.play(m.FadeOut(passage), m.FadeOut(fact), m.FadeOut(thread), m.FadeOut(line), { runTime: 0.5 });
+          s.play(found.animate.scale(0.6).moveTo([0, -0.4]), agent.animate.scale(1 / 0.6).moveTo([5, 0.4]), {
+            runTime: 0.8,
+          });
+          s.play(m.FadeIn(asker), comeOut(question, agent), { runTime: 0.7 });
+          s.play(question.animate.moveTo([-2.6, 2]), { runTime: 1.8 });
+        },
+      ),
+      say`It does not guess.`,
     ];
   },
 });

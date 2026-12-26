@@ -152,7 +152,22 @@ fn failed(error: &impl ToString) -> Failure {
     error.to_string().into()
 }
 
+/// Drops the work spaces of the models that are loaded.
+fn trim<K, M>(models: &ByKey<K, M>) {
+    for place in lock(models).values() {
+        if let Some(pool) = &*lock(place) {
+            lock(&pool.free).clear();
+        }
+    }
+}
+
 impl Models {
+    /// Drops the work spaces that no call uses.
+    pub fn trim(&self) {
+        trim(&self.voices);
+        trim(&self.g2ps);
+    }
+
     fn voice<T>(
         &self,
         own: &Own,
