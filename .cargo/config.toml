@@ -16,12 +16,16 @@ rustflags = ["-C", "target-feature=+simd128"]
 # for its compilers. musl takes the default from the program: 8 MB, as with glibc.
 # The linker also writes the build id, a hash of the program: the commands of one build share a daemon
 # (crates/aula-daemon-contract).
-[target.'cfg(target_env = "musl")']
-rustflags = ["-C", "link-arg=-Wl,-z,stack-size=8388608", "-C", "link-arg=-Wl,--build-id=sha1"]
+# On x64, the linker is the LLD of the Rust toolchain. Rust uses it by itself only for glibc. GCC would start GNU ld,
+# which takes 10 s, not 1 s, and more memory for a program that contains V8, and Cargo links many programs at the
+# same time. `pack-relative-relocs` makes the table of the addresses in a program smaller.
+[target.x86_64-unknown-linux-musl]
+linker = "rust-lld"
+rustflags = ["-C", "link-args=-z stack-size=8388608 --build-id=sha1 -z pack-relative-relocs"]
 
-# V8 clears the instruction cache of an arm64 CPU with `__clear_cache` of the library of GCC.
+# On arm64, GCC links. V8 clears the instruction cache of an arm64 CPU with `__clear_cache` of the library of GCC.
 [target.aarch64-unknown-linux-musl]
-rustflags = ["-C", "link-arg=-lgcc"]
+rustflags = ["-C", "link-args=-Wl,-z,stack-size=8388608 -Wl,--build-id=sha1 -lgcc"]
 
 [env]
 # The C compiler for musl. The cc crate finds it by itself only on x64.
