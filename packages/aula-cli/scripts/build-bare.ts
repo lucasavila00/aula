@@ -33,14 +33,16 @@ const NODE: Readonly<Record<string, string>> = {
 };
 const ENGINE = join(PACKAGE, "../aula-engine/src/generated");
 
-/** The entry of the bundle: the videos get the `@beff/aula` and the `@beff/aula-method` of the commands. */
+/** The name of the WebAssembly of the program. */
+const OWN = "aulaWebAssembly";
+
+/** The entry of the bundle: the videos get the `@beff/aula` and the `@beff/aula-method` of the commands (`provided`). */
 const ENTRY = `
 import * as aula from "@beff/aula";
 import * as method from "../aula-method/src/index.ts";
-import * as entry from "./src/bare/run.ts";
 export const provided = { "@beff/aula": aula, "@beff/aula-method": method };
-export const run = (args, host) => entry.run(args, host, provided);
-export const serve = (start, host) => entry.serve(start, host, provided);
+export { drawing } from "./src/bare/drawing.ts";
+export { run, serve } from "./src/bare/run.ts";
 `;
 
 /** No module of Node: the ones of `NODE` in place of those that the code uses. */
@@ -64,13 +66,15 @@ export async function bundleBare(outfile: string): Promise<string[]> {
     input,
     platform: "neutral",
     resolve: { mainFields: ["module", "main"] },
-    transform: { target: "es2024" },
+    // The program removes the global WebAssembly before the code of a project runs: aula keeps it in the constant `OWN`.
+    transform: { target: "es2024", define: { "globalThis.WebAssembly": OWN, WebAssembly: OWN } },
     plugins: [NO_NODE, entry],
     output: {
       file: outfile,
       format: "esm",
       codeSplitting: false,
       charset: "ascii",
+      intro: `const ${OWN} = globalThis.WebAssembly;`,
       // A comment has no escape.
       comments: { jsdoc: false },
     },

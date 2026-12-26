@@ -16,13 +16,13 @@ The time of the check of one chapter does not depend on the number of chapters o
 
 | Question | Answer |
 | --- | --- |
-| Which commands? | `check`, `timeline`, `preview`, `export` and `build`. `aula mix` does not: a host runs it after `aula build` accepted the same files ([the mix step](../contracts/build-play.md#the-mix-step)). `CHECKS_TYPES` in [`repository-load.ts`](../../packages/aula-cli/src/repository-load.ts) is the list. |
+| Which commands? | `check`, `timeline`, `preview`, `export`, `build` and `draw`. `aula mix` does not: a host runs it after `aula build` accepted the same files ([the mix step](../contracts/build-play.md#the-mix-step)). [`project.rs`](../../crates/aula-runtime/src/project.rs) decides it. |
 | Which errors? | Those of the TypeScript files of the author. A package in `node_modules` is not the author's. A link to a package in the project is. |
 | An error at the `import()` of a chapter? | It counts when the command loads that chapter. |
 | Which options? | [One file](../../crates/aula-runtime/src/video-tsconfig.json), in the program. `aula install` writes the same file for the editor. aula does not read the `tsconfig.json` of a project. |
 | Which types of `@beff/aula`? | Those in the program: the same version as the code that runs. |
 | Which compiler? | The native TypeScript 7.1.2: the program `tsc`, in the npm package of the `aula` program. `aula` starts it as a child process, also on a server. The background process keeps one open for each project ([ADR 67](67-one-aula-process-stays-open.md)). |
-| How do the two talk? | With the API of TypeScript (`tsc --api`), on the stdin and stdout of the child ([`types`](../../crates/aula-runtime/README.md#types)). |
+| How do the two talk? | With the API of TypeScript (`tsc --api`), on the stdin and stdout of the child ([the runtime](../../crates/aula-runtime/README.md#the-check-of-the-types)). |
 | Which files does `tsc` read? | None of the project. It asks `aula` for each file and each folder, and `aula` answers from the same file layer as for the code of the videos ([ADR 45](45-files-of-the-cli-and-the-cloud.md)), by the rule of an import ([ADR 58](58-every-file-is-in-the-folder-of-aula-json.md)). |
 
 There is no flag and no setting. `tsc` keeps the types of the language and of aula, which do not change. Each command makes its own program in `tsc`, and `tsc` asks for each file of the project again. So a command sees each change of a file, a link or a package.
@@ -44,7 +44,7 @@ The order of a command:
 4. What the code or the command prints, writes, sends or starts waits for the answer. Most times the answer is there before. The progress lines of aula in a terminal do not wait.
 5. A type error ends all the code of the command, also code that never ends. aula then shows only the type errors.
 
-To show the errors, the program runs again in a new isolate, with the errors and with no code of the project. So a type error has the same form as each other error, also with `--json` and in the metadata file of `aula build --for-server`.
+To show the errors, the program runs again in a new isolate, with the errors and with no code of the project. So a type error has the same form as each other error, also with `--json` and in the metadata file of `aula build --for-server`. `aula draw` needs no second run: its errors are shown by native code.
 
 aula keeps the text that the code of the entry prints, and shows it when the types of the command pass. So a `console.log` in the `index.ts` of the project does not wait, and it checks no other video.
 

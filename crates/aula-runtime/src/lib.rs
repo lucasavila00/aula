@@ -1,9 +1,10 @@
 //! The runtime of the aula commands: runs the JavaScript and WebAssembly of a release in V8 isolates.
 //!
 //! aula ships as code: JavaScript modules, and the WebAssembly that they load. This crate runs that
-//! code for the `aula` command and for the aula-cloud server, with no Node. The code exports one
-//! function, `run(command, host)`, which gives the exit code of a command. `host` is all that the code
-//! can do outside the isolate.
+//! code for the `aula` command and for the aula-cloud server, with no Node. The code exports
+//! `run(command, host)`, which gives the exit code of a command. `host` is all that the code
+//! can do outside the isolate. The code of `aula draw` is `drawing(input, host)`: it gives a scene, and all the other
+//! work of that command is native code.
 //!
 //! ```no_run
 //! use std::collections::BTreeMap;
@@ -36,27 +37,31 @@
 //! The isolate has JavaScript, WebAssembly, and these functions: `console`, `TextEncoder`,
 //! `TextDecoder` (UTF-8 and UTF-16), `URL` (read-only), `performance.now`, `setTimeout`,
 //! `clearTimeout`, `queueMicrotask`, `crypto.getRandomValues` and `crypto.subtle.digest` (SHA-256). An
-//! import finds only the modules of the caller: any other import is an error that names it.
+//! import finds only the modules of the caller and those of the open project: any other import is an error that names it.
+//!
+//! A module is the only code: `eval` and `new Function` throw an error. There is no `SharedArrayBuffer` and no `Atomics`.
+//! The module of the program takes the global `WebAssembly` when it starts, for the engine. The global then goes, before the
+//! code of a project runs.
+//!
+//! `console` writes a text with no control characters: only a newline and a tab stay. The same is true for the message of an
+//! error and for the text of a diagnostic.
 //!
 //! `run` gets `host`, and no global has it:
 //!
 //! | Part | What it does |
 //! | --- | --- |
-//! | `env`, `stdin`, `stdout`, `stderr` | What the caller gives with the trait `Host` |
+//! | `env`, `stdout`, `stderr` | What the caller gives with the trait `Host` |
 //! | `fs` | The files that the caller gives |
 //! | `install(folder, dryRun)` | Installs aula in a folder, for `aula install`: the caller does it, or refuses |
-//! | `checkVersion(command, repository)` | Compares the versions of the aula packages of a repository with the version of the program |
 //! | `hosted({ sha256, cloud })` | Gets a hosted file of aula into the asset cache, and gives a promise of its path |
 //! | `draw` | Draws the frames of a scene to PNG files and videos, in native code |
-//! | `site` | The functions of `aula-site` that only a command uses: `aula.json`, the plan of a repository and the files of a site |
-//! | `modules` | Loads the modules of a repository: finds and reads each file, and removes its types |
+//! | `site` | The functions of `aula-site` that only a command uses: the plan of a repository and the files of a site |
+//! | `project` | Opens the project of the command: reads its `aula.json`, loads its modules and checks their types |
 //! | `highlight(code)` | Gives the lines of source code with their colours, for `m.Code`. The process compiles each grammar one time. |
 //! | `ffmpeg(args)` | Runs ffmpeg, and gives a promise of its exit code and its output |
 //! | `fetch(url, { method, headers, body })` | Sends a request to a URL that the caller permits |
-//! | `importModule(url, source)` | Runs a module that the code made, and gives a promise of its exports |
-//! | `types` | Checks the types of the videos, on another thread |
 //! | `isolates` | Gives work to other isolates of the run |
-//! | `wasm` | Keeps a compiled WebAssembly module for all the isolates of the process |
+//! | `wasm(url)` | Gives the compiled WebAssembly module of a file of aula. The process compiles each file one time. |
 //!
 //! ### `fs`
 //!
@@ -67,7 +72,7 @@
 //!
 //! An error has the `code` and the message that Node gives.
 //!
-//! ### `types`
+//! ### The check of the types
 //!
 //! The code runs at the same time as the check of its types ([ADR 51](../../docs/adr/51-aula-checks-the-types.md)). What it
 //! changes outside the isolates waits for the answer: `stdout`, `stderr`, `fetch`, `ffmpeg`, `draw.pictures` and each write
@@ -75,17 +80,17 @@
 //!
 //! | The code calls | What the check does |
 //! | --- | --- |
-//! | `types.start(repository)`, after `modules.open` | When no `tsc`, the native TypeScript of `Host::tsc`, is open for the project, it starts one. `tsc` reads the types of the language and of aula. It gives a promise of the type errors. |
-//! | `stdout` or `stderr`, before `types.use` | It keeps the text, and writes it in its order when the types pass. |
-//! | `types.use({ used, unused })`, after the code of the entry ran | The next questions leave out the modules `unused`: those of the videos that the command does not use. |
-//! | `importModule`, or an `import()`, of a lazy part | It looks for the errors of the entry, of the part, and of the files that they import with a statement. The code of the part does not wait. Parts that load together are one question. |
-//! | A function that changes something outside, after `types.use`, or the end of `run` | It waits for each answer. When no question had the entry, it asks for the entry first. |
+//! | `project.open(folder, command)` | When no `tsc`, the native TypeScript of `Host::tsc`, is open for the project, it starts one. `tsc` reads the types of the language and of aula. |
+//! | `stdout` or `stderr`, before `project.use` | It keeps the text, and writes it in its order when the types pass. |
+//! | `project.use({ used, unused })`, after the code of the entry ran | The next questions leave out the modules `unused`: those of the videos that the command does not use. |
+//! | An `import()` of a lazy part | It looks for the errors of the entry, of the part, and of the files that they import with a statement. The code of the part does not wait. Parts that load together are one question. |
+//! | A function that changes something outside, after `project.use`, or the end of `run` | It waits for each answer. When no question had the entry, it asks for the entry first. |
 //!
 //! `progress(text)` writes to stderr at once: it is for the progress lines of aula in a terminal.
 //!
-//! Errors end the code of all the isolates. `run` is then called again in a new isolate. There, `types.start` gives a promise
-//! that has the errors at once, or is rejected when the check failed, and no code of the repository runs. In the first
-//! call that promise never has a value. A limit of the run ends the code also during the check, and a type error is shown
+//! Errors end the code of all the isolates. `run` is then called again in a new isolate. There, `project.open` gives
+//! the errors, or throws when the check failed, and no code of the project runs. The errors of `aula draw` need no second
+//! run: native code shows them. A limit of the run ends the code also during the check, and a type error is shown
 //! before that limit.
 //!
 //! `tsc --api` gets JSON-RPC messages on its stdin. It opens no file of the project: it asks for each one, and gets it
@@ -94,37 +99,42 @@
 //!
 //! The other isolates of a run do not check: the run gives them the work on a lazy part after it loaded the part itself.
 //!
-//! ### `importModule`
+//! ### `project`
 //!
 //! ```js
-//! const texts = { "file:///made/a.js": "import { b } from './b.js'; export const a = b;", … };
-//! const { a } = await host.importModule("file:///made/a.js", (url) => texts[url]);
+//! export const provided = { "@beff/aula": aula };
+//! export const run = async (command, host) => {
+//!   const opened = host.project.open("/videos", command.name);
+//!   const { default: videos } = await host.project.load();
+//!   …
+//! };
 //! ```
 //!
-//! `source` gives the text of the module and of each module that it imports, `import()` too. A module
-//! that is already loaded, or that the caller gave, keeps its text: the made code and the code of the
-//! caller then share it.
+//! A run opens one project, the folder with an `aula.json`, and all its isolates have it. `open` gives what the `aula.json`
+//! declares, or the diagnostics that stop the command. `load` imports the entry: a module that the native code writes, with
+//! the entry module and the theme module of `aula.json`.
 //!
-//! ### `modules`
-//!
-//! ```js
-//! host.modules.open({ root: "/videos", folder: "", entry: "entry.ts", text: "export { one } from './index.ts';", … });
-//! const { one } = await host.importModule("tree:///entry.ts", source);
-//! ```
-//!
-//! `tree:///<path>` is a module of the repository, by its path from `root`. When an import asks for it, the native code
-//! finds its file, reads it from the files of `fs`, removes the types with [oxc](https://oxc.rs), and gives V8 the
+//! `tree:///<path>` is a module of the project, by its path from the root of its files. When an import asks for it, the
+//! native code finds its file, reads it from the files of `fs`, removes the types with [oxc](https://oxc.rs), and gives V8 the
 //! JavaScript. A file that no import asks for is never read. All the isolates of a run share the text of each module.
+//!
+//! An import of a name in `provided`, an export of the program, gives the values of the program. So the videos and the
+//! commands have one engine.
 //!
 //! | Part | What it does |
 //! | --- | --- |
-//! | `open(repository)` | Names the repository of the run. It reads no file. |
-//! | `original(url, line, column)` | Gives the file, the line and the column of a place in the code of a module, or null for another URL |
+//! | `name(path)` | Gives the name of a file in the messages: its path from the current folder |
+//! | `place(url, line, column)` | Gives the file, the line and the column of a place in the code of a module, or null for another URL |
+//! | `mediaSize(path)`, `readMedia(path)` | Give the size and the bytes of a picture, a clip or a font. The path is the one that its import gave. A file that no import loaded has no size. |
+//! | `file(name)` | Gives the path on the disk of a picture or a clip, for `ffmpeg` |
 //! | `graph()` | Gives the modules that the run loaded, and their `import` statements |
 //!
 //! An import finds a file as [ADR 16](../../docs/adr/16-lazy-entries.md) says, and it cannot leave the folder of `aula.json`
 //! ([ADR 58](../../docs/adr/58-every-file-is-in-the-folder-of-aula-json.md)). An error of an import, or of the text of
 //! a file, is an `Error` with its `diagnostic`, which has the place in the file.
+//!
+//! The code of a drawing gets `project` with only `load`, `name`, `place`, `mediaSize` and `readMedia`, and next to it `wasm`
+//! and `highlight`.
 //!
 //! ### `isolates`
 //!
@@ -145,16 +155,16 @@
 //! The number of isolates follows `Env::cores` and `Host::free_memory`, as that of the threads that draw. Each isolate after the first one starts only when 1 GB and the memory of an isolate
 //! (384 MB) are free at that moment: other runs and programs use the same memory. The `host` of
 //! an isolate reads the files of the run and changes none. Its output goes to the run with the result of the
-//! call. Each other change, a request and a program are an error. It has no `types` and no `isolates`. The end of the
+//! call. Each other change, a request and a program are an error. It has no `isolates`, and it cannot open a project. The end of the
 //! run ends each isolate.
 //!
-//! ### `checkVersion`
+//! ### The version of aula
 //!
-//! It gives the diagnostic `version-mismatch` when `@beff/aula` or `@beff/aula-method` of the repository has another version
-//! than `Program::version` ([ADR 15](../../docs/adr/15-one-version-of-aula.md)), or null.
+//! `project.open` gives the diagnostic `version-mismatch` when `@beff/aula` or `@beff/aula-method` of the project has another
+//! version than `Program::version` ([ADR 15](../../docs/adr/15-one-version-of-aula.md)).
 //!
 //! It also asks npm for the latest version of aula, at most one time in 24 hours, and keeps the answer in
-//! `node_modules/.cache/aula/update.json` of the repository. The run does not wait for npm. When the kept version is higher
+//! `node_modules/.cache/aula/update.json` of the project. The run does not wait for npm. When the kept version is higher
 //! than `Program::version`, the last line that the run writes to stderr says so, after a command that a person reads.
 //!
 //! ### `hosted`
@@ -240,6 +250,7 @@
 //! | --- | --- |
 //! | The JavaScript heap of each isolate | That of Node on a computer with the memory `Program::memory` |
 //! | The time of one step | `Program::step`. It ends a run whose code has a loop with no end. |
+//! | The text of `console` in a run | 16 MB. The JSON of `--json` and the results of a command do not count. |
 //!
 //! | Isolate | A step |
 //! | --- | --- |
@@ -281,6 +292,7 @@
 
 mod alone;
 mod draw;
+mod drawing;
 mod ffmpeg;
 mod files;
 mod gate;
@@ -297,6 +309,7 @@ mod modules;
 mod network;
 mod outside;
 mod platform;
+mod project;
 mod proxy;
 mod run;
 mod site;
@@ -388,7 +401,8 @@ pub fn compile(text: &str) -> Result<Vec<u8>, RunError> {
 }
 
 impl Program<'_> {
-    /// Calls `run(command, host)` in a new isolate, on this thread: the exit code. Its other isolates are on their own
+    /// Calls `run(command, host)` in a new isolate, on this thread: the exit code. For `aula draw` it calls
+    /// `drawing(input, host)`. Its other isolates are on their own
     /// threads, and end before it gives the exit code.
     ///
     /// # Errors
@@ -498,6 +512,8 @@ pub enum RunError {
     Memory(usize),
     /// A step took more time than `Program::step`.
     Step(Duration),
+    /// The code of the project wrote more text than this limit in bytes, with `console`.
+    Printed(usize),
     /// Another thread stopped the run (`RunStop::stop`).
     Stopped,
 }
@@ -514,6 +530,12 @@ impl fmt::Display for RunError {
                 "error: a chapter ran for {} s and did not end\n  \
                  fix: look for a loop with no end in the code of the chapter",
                 limit.as_secs_f64()
+            ),
+            Self::Printed(limit) => write!(
+                f,
+                "error: the code of the project printed more than {} MB with console\n  \
+                 fix: remove the call of console that a loop repeats",
+                limit >> 20
             ),
             Self::Stopped => f.write_str("the run was stopped"),
         }

@@ -31,12 +31,15 @@ import {
 } from "aula-engine";
 import { withProjectFonts } from "@beff/aula";
 import type { DeclaredRepository } from "aula-engine/site";
-import { dirname, ENTRY_HINT, type RepositoryEntry } from "./entry.ts";
-
 import { slideTextScene } from "./slide-text.ts";
 import { placeOf, thumbnailModule, thumbnailScene } from "./thumbnail.ts";
 
-/** Imports the entry module of a repository (`RepositoryEntry`): its exports. */
+/** The hint of an entry module whose default export is not a video or a playlist. */
+const ENTRY_HINT =
+  "write `export default AulaVideo({ id, title, music, chapters })`, `export default AulaPlaylist({ id, title, videos })` or `export default AulaLibrary({ id, title, playlists })`";
+
+/** Imports the entry of a repository: the default export is that of the module `entry` of `aula.json`, and `__aulaTheme` is
+ * that of the module `theme`. */
 export type LoadEntry = () => Promise<unknown>;
 
 /** One project of the repository, as the engine runs it. `text`, `render`, `thumbnail` and `slideTexts` run the code of the video: call them in an open `videoRun`. */
@@ -118,46 +121,6 @@ export interface LoadedRepository {
   videos: Engine.LazyVideo[];
 }
 
-/** The synthetic entry module of a repository (#1435). */
-export const REPOSITORY_ENTRY = "aula-entry.ts";
-
-/** The synthetic entry module (`REPOSITORY_ENTRY`) that re-exports the entry module that
- * `declared` names and also exports its theme module (#1435, #1433), so one load gives both
- * and `loadBuiltVideos` applies the theme under the entry's parts. The synthetic entry stands
- * at the root of the tree. It reads each `default` from the namespace of its module: a module with no
- * default export gives undefined, which `entryVideos` reports. */
-export function declaredEntry(declared: DeclaredRepository): RepositoryEntry {
-  return syntheticEntry(declared, [
-    `import * as entry from ${JSON.stringify(`./${declared.entryPath}`)};`,
-    `export default entry.default;`,
-  ]);
-}
-
-/** The code on stdin of `aula draw`: a module that is no file. */
-export interface StdinCode {
-  /** Its path from the root of the tree: in the current folder. */
-  readonly path: string;
-  readonly text: string;
-}
-
-/** The synthetic entry module of `aula draw`: it exports the theme module that `declared` names, and its default export
- * imports the code on stdin, a lazy part. It imports no video. */
-export function drawingEntry(declared: DeclaredRepository, { path, text }: StdinCode): RepositoryEntry {
-  const code = `export default () => import(${JSON.stringify(`./${path}`)});`;
-  return { ...syntheticEntry(declared, [code]), stdin: [path, text] };
-}
-
-/** The synthetic entry module with the lines `code`, and the theme of `declared`. */
-function syntheticEntry(declared: DeclaredRepository, code: readonly string[]): RepositoryEntry {
-  const text = [
-    `import * as theme from ${JSON.stringify(`./${declared.themePath}`)};`,
-    ...code,
-    `export const __aulaTheme = theme.default;`,
-    "",
-  ].join("\n");
-  return { folder: dirname(declared.file), entry: REPOSITORY_ENTRY, text, stdin: null };
-}
-
 /** The theme part of a theme module's default export (#1433), validated as a part of a theme.
  * A Left is the `bad-entry` diagnostics, naming the `aula.json` that declares it (`source.file`,
  * display path), when the export is not a theme part. `source.module` is where the error points. */
@@ -218,8 +181,7 @@ export async function loadEntry(
   load: LoadEntry,
 ): Promise<Either<Diagnostic[], unknown>> {
   const loaded = await importUserModule(load);
-  if (loaded._tag === "Left")
-    return { _tag: "Left", left: [diagnosticOf(capabilities, loaded.left, REPOSITORY_ENTRY, host)] };
+  if (loaded._tag === "Left") return { _tag: "Left", left: [diagnosticOf(capabilities, loaded.left, "", host)] };
   return { _tag: "Right", right: loaded.right };
 }
 

@@ -11,9 +11,8 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use aula_diagnostic::{Diagnostic, Location};
 use aula_media::{extension, is_asset_file};
-use aula_site::modules::{
-    ModuleGraph, ModuleImport, ModuleImports, ModulePart, ModulesInput, in_package,
-};
+use aula_site::modules::{ModuleGraph, ModuleImport, ModuleImports, ModulePart, in_package};
+use aula_site::repository::ENTRY;
 use oxc::allocator::Allocator;
 use oxc::ast::ast::TaggedTemplateExpression;
 use oxc::ast_visit::{VisitMut, walk_mut};
@@ -38,6 +37,20 @@ const ERROR: &str = "module-error";
 
 /// The names that only a CommonJS module uses, with no `import` or `export` in it.
 const COMMON_JS: [&str; 3] = ["module", "exports", "require"];
+
+/// What a loader loads from. Each path is from the root of the tree.
+pub struct Input {
+    /// The absolute path of the root of the tree.
+    pub root: String,
+    /// The folder of `aula.json`: `""` for the root.
+    pub folder: String,
+    /// The text of the module `ENTRY`, which is no file.
+    pub entry: String,
+    /// The code on stdin of `aula draw`, a module that is no file too: its path and its text.
+    pub code: Option<(String, String)>,
+    /// The names of the packages that aula provides.
+    pub provided: Vec<String>,
+}
 
 /// A module as V8 gets it.
 #[derive(Default)]
@@ -68,11 +81,11 @@ fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
 }
 
 impl Loader {
-    pub fn new(files: Arc<dyn Files>, input: ModulesInput) -> Self {
+    pub fn new(files: Arc<dyn Files>, input: Input) -> Self {
         Self { tree: Tree::new(files, input), modules: Mutex::default(), named: Mutex::default() }
     }
 
-    pub fn input(&self) -> &ModulesInput {
+    pub fn input(&self) -> &Input {
         &self.tree.input
     }
 
@@ -108,6 +121,17 @@ impl Loader {
         let mut modules = lock(&self.modules);
         let made = || self.convert(path).map(Arc::new);
         modules.entry(path.to_owned()).or_insert_with(made).clone()
+    }
+
+    /// The path on the disk of the picture, the clip or the font `path`. `None`: no import of this run loaded it.
+    pub fn asset(&self, path: &str) -> Option<PathBuf> {
+        let loaded = is_asset_file(path) && lock(&self.modules).contains_key(path);
+        loaded.then(|| self.tree.on_disk(path))
+    }
+
+    /// The pictures, the clips and the fonts that this run loaded.
+    pub fn assets(&self) -> Vec<String> {
+        lock(&self.modules).keys().filter(|path| is_asset_file(path)).cloned().collect()
     }
 
     /// The imports in the module `path`, also those of types. It loads no module.
@@ -155,7 +179,8 @@ impl Loader {
         (code.0 == at.0).then_some((line + 1, col + 1))
     }
 
-    /// The modules that the run loaded, and their `import` statements.
+    /// The modules that the run loaded, and their `import` statements. The entry of the run is no file of the project: it
+    /// has no statements here.
     pub fn graph(&self) -> ModuleGraph {
         let modules: BTreeMap<String, Arc<Converted>> = lock(&self.modules)
             .iter()
@@ -182,7 +207,7 @@ impl Loader {
             .collect();
         let part = |module: Option<String>| {
             let mut loads = BTreeSet::new();
-            let mut waiting = vec![module.as_deref().unwrap_or(&self.input().entry)];
+            let mut waiting = vec![module.as_deref().unwrap_or(ENTRY)];
             while let Some(path) = waiting.pop() {
                 if loads.insert(path.to_owned()) {
                     waiting
@@ -195,6 +220,7 @@ impl Loader {
             parts: [None].into_iter().chain(lazy.into_iter().map(Some)).map(part).collect(),
             imports: statements
                 .into_iter()
+                .filter(|(path, _)| *path != ENTRY)
                 .map(|(path, imports)| ModuleImports {
                     module: path.to_owned(),
                     package_module: in_package(path),

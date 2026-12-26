@@ -2,40 +2,46 @@
 //! same machine code.
 
 use std::collections::HashMap;
+use std::path::PathBuf;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
-use crate::host::{Args, Return, Scope, text};
+use url::Url;
+
+use crate::host::{Args, Return, Scope, read, settled, text};
 use crate::run::State;
 use crate::web::throw_type;
 
-/// The compiled modules, by their names.
+/// The compiled modules, by the paths of their files.
 #[derive(Default)]
-pub struct Compiled(Mutex<HashMap<String, v8::CompiledWasmModule>>);
+pub struct Compiled(Mutex<HashMap<PathBuf, v8::CompiledWasmModule>>);
 
 impl Compiled {
-    fn all(&self) -> MutexGuard<'_, HashMap<String, v8::CompiledWasmModule>> {
+    fn all(&self) -> MutexGuard<'_, HashMap<PathBuf, v8::CompiledWasmModule>> {
         self.0.lock().unwrap_or_else(PoisonError::into_inner)
     }
 }
 
-/// `wasm.get(name)`: the module that an isolate kept as `name`, or null.
-pub fn get(scope: Scope<'_, '_, '_>, args: Args<'_>, mut given: Return<'_>) {
-    let Some(name) = text(scope, &args, 0) else { return };
-    let kept = Arc::clone(&State::of(scope).kept);
-    let all = kept.compiled.all();
-    let module = all.get(&name);
-    match module.and_then(|module| v8::WasmModuleObject::from_compiled_module(scope, module)) {
-        Some(module) => given.set(module.into()),
-        None => given.set_null(),
-    }
-}
-
-/// `wasm.keep(name, module)`: keeps the module for each isolate of the process.
-pub fn keep(scope: Scope<'_, '_, '_>, args: Args<'_>, _: Return<'_>) {
-    let Some(name) = text(scope, &args, 0) else { return };
-    let Ok(module) = v8::Local::<v8::WasmModuleObject>::try_from(args.get(1)) else {
-        return throw_type(scope, "wasm.keep: give a WebAssembly.Module");
+/// `wasm(url)`: the compiled module of a file of aula, by its `file:` URL.
+pub fn wasm(scope: Scope<'_, '_, '_>, args: Args<'_>, mut given: Return<'_>) {
+    let Some(url) = text(scope, &args, 0) else { return };
+    let path = Url::parse(&url).ok().and_then(|url| url.to_file_path().ok());
+    let Some(path) = path else {
+        return throw_type(scope, &format!("wasm: {url} is not the URL of a file"));
     };
-    let module = module.get_compiled_module();
-    State::of(scope).kept.compiled.all().insert(name, module);
+    let kept = Arc::clone(&State::of(scope).kept);
+    // The isolates that start together wait for one compilation.
+    let mut all = kept.compiled.all();
+    if let Some(module) = all.get(&path) {
+        if let Some(module) = v8::WasmModuleObject::from_compiled_module(scope, module) {
+            given.set(module.into());
+        }
+        return;
+    }
+    let bytes = read(&*State::of(scope).files, &path.to_string_lossy());
+    let Some(bytes) = settled(scope, bytes) else { return };
+    // Without a module, V8 has the exception.
+    if let Some(module) = v8::WasmModuleObject::compile(scope, &bytes) {
+        all.insert(path, module.get_compiled_module());
+        given.set(module.into());
+    }
 }

@@ -4,7 +4,8 @@ use std::collections::BTreeMap;
 use std::sync::{Arc, OnceLock};
 use std::time::Instant;
 
-use aula_command::Command;
+use aula_command::{Command, CommandName};
+use aula_diagnostic::{Diagnostic, plain, report};
 use v8::script_compiler::CompileOptions;
 
 use crate::host::Failure;
@@ -13,13 +14,13 @@ use crate::isolates::Isolates;
 use crate::jobs::Jobs;
 use crate::kept::Kept;
 use crate::limits::{Own, StepClock, Watch};
-use crate::load::Loader;
 use crate::modules::{self, Modules};
 use crate::outside::Outside;
 use crate::platform::Arrival;
+use crate::project::Project;
 use crate::types::questions::{Questions, ask_loading};
 use crate::types::verdict::Wrong;
-use crate::{Files, Host, Program, RunError, host, platform, web};
+use crate::{Files, Host, Program, RunError, drawing, host, platform, web};
 
 /// A `setTimeout` that waits: its function and the arguments of the call.
 pub struct Timer {
@@ -40,12 +41,10 @@ pub struct State {
     pub address: usize,
     pub own: Own,
     pub step: Arc<StepClock>,
-    /// The check of the types of the videos, from `types.start` on.
+    /// The check of the types of the videos, from the opening of the project on.
     pub types: Option<Questions>,
     /// Why the run before this one ended: this run only shows it.
     pub wrong: Option<Wrong>,
-    /// The text on stdin, after the code read it.
-    pub stdin: Option<String>,
     pub host: Box<dyn Host>,
     pub files: Arc<dyn Files>,
     pub jobs: Jobs,
@@ -63,8 +62,8 @@ pub struct State {
     /// The last line of the run, for the messages.
     pub notice: Option<String>,
     pub modules: Modules,
-    /// The modules of the repository, from `modules.open` on: the same ones in all the isolates of the run.
-    pub repository: Arc<OnceLock<Arc<Loader>>>,
+    /// The open project: the same one in all the isolates of the run.
+    pub project: Arc<OnceLock<Arc<Project>>>,
     /// The waiting timers, by their time and their id.
     pub timers: BTreeMap<(Instant, u32), Timer>,
     pub last_timer: u32,
@@ -99,7 +98,8 @@ impl State {
         self.types.as_ref().is_some_and(Questions::too_early) || self.all_types_pass()
     }
 
-    fn all_types_pass(&mut self) -> bool {
+    /// Waits for the types, also while the code of the entry runs.
+    pub fn all_types_pass(&mut self) -> bool {
         if let Some(types) = &mut self.types {
             types.ask();
             self.step.pause();
@@ -148,7 +148,7 @@ impl State {
     }
 
     /// Writes a line of the progress of aula to the terminal. It does not wait for the types: it has nothing from the code of
-    /// the repository.
+    /// the project.
     pub fn progress(&mut self, text: &str) -> Result<(), Failure> {
         self.write(text, true)
     }
@@ -174,33 +174,26 @@ pub struct Start {
     pub start: Instant,
     pub host: Box<dyn Host>,
     pub modules: Modules,
-    pub repository: Arc<OnceLock<Arc<Loader>>>,
+    pub project: Arc<OnceLock<Arc<Project>>>,
     pub isolates: Option<Isolates>,
-    pub again: Again,
+    /// Why the run before this one ended (`State::wrong`).
+    pub wrong: Option<Wrong>,
     pub kept: Arc<Kept>,
     /// The version of aula.
     pub version: Arc<str>,
 }
 
-/// What a run gets from the run before it, which ended with type errors.
-#[derive(Default)]
-pub struct Again {
-    wrong: Option<Wrong>,
-    stdin: Option<String>,
-}
-
-/// Calls `code` in a new isolate, on this thread. It gives what the code made, the host, and the text on stdin that the code
-/// read.
+/// Calls `code` in a new isolate, on this thread. It gives what the code made, and the host.
 pub fn in_isolate<T>(
     own: &Own,
     start: Start,
     code: impl FnOnce(&mut v8::PinScope<'_, '_>) -> Result<T, String>,
-) -> (Result<T, RunError>, Box<dyn Host>, Option<String>) {
+) -> (Result<T, RunError>, Box<dyn Host>) {
     platform::start();
     let watch;
     let address;
     let step = Arc::<StepClock>::default();
-    let (made, host, stdin) = {
+    let (made, host) = {
         let params = v8::CreateParams::default()
             .allow_atomics_wait(false)
             .heap_limits_from_system_memory(own.memory, 0);
@@ -212,7 +205,7 @@ pub fn in_isolate<T>(
         isolate.set_host_initialize_import_meta_object_callback(modules::fill_import_meta);
         isolate.set_promise_reject_callback(keep_rejection);
         isolate.add_message_listener(keep_uncaught);
-        let Start { start, host, modules, repository, isolates, again, kept, version } = start;
+        let Start { start, host, modules, project, isolates, wrong, kept, version } = start;
         let env = host.env();
         isolate.set_slot(State {
             start,
@@ -220,8 +213,7 @@ pub fn in_isolate<T>(
             own: own.clone(),
             step,
             types: None,
-            wrong: again.wrong,
-            stdin: again.stdin,
+            wrong,
             files: host.files(),
             jobs: Jobs::new(env.cores, own.run, Arc::clone(&kept)),
             isolates,
@@ -233,7 +225,7 @@ pub fn in_isolate<T>(
             notice: None,
             host,
             modules,
-            repository,
+            project,
             timers: BTreeMap::new(),
             last_timer: 0,
             uncaught: None,
@@ -248,8 +240,7 @@ pub fn in_isolate<T>(
         };
         // What works for the run ends before the address of the isolate is free.
         let state = isolate.remove_slot::<State>().expect("the isolate of a run has its state");
-        let State { host, stdin, .. } = state;
-        (made, host, stdin)
+        (made, state.host)
     };
     // The watch gives work to this address.
     drop(watch);
@@ -259,44 +250,49 @@ pub fn in_isolate<T>(
         None if own.stopped() => RunError::Stopped,
         None => RunError::Code(error),
     });
-    (made, host, stdin)
+    (made, host)
 }
 
 /// Runs `program`. With a type error, its code does nothing outside the isolates and ends. The program then runs again, with
-/// the errors and with no code of the repository: it shows them as all other errors.
+/// the errors and with no code of the project: it shows them as all other errors. Those of `aula draw` are shown here.
 pub fn run(program: &Program<'_>, command: &Command, host: Box<dyn Host>) -> Result<i32, RunError> {
-    let (made, wrong, host, stdin) = run_one(program, command, host, Again::default());
-    match wrong {
-        Some(wrong) if made != Err(RunError::Stopped) => {
-            run_one(program, command, host, Again { wrong: Some(wrong), stdin }).0
-        }
-        _ => made,
+    let (made, wrong, mut host) = run_one(program, command, host, None);
+    let Some(wrong) = wrong.filter(|_| made != Err(RunError::Stopped)) else { return made };
+    if command.name != CommandName::Draw {
+        return run_one(program, command, host, Some(wrong)).0;
     }
+    let errors = wrong.unwrap_or_else(|failed| vec![Diagnostic::error(failed).code("thrown")]);
+    host.stderr(&report::text(&errors))
+        .map_err(|error| RunError::Code(Failure::of_file(&error, "write").message))?;
+    Ok(1)
 }
 
-/// One run: what it made, why its types end it, its host, and the text on stdin that it read.
+/// One run: what it made, why its types end it, and its host.
 fn run_one(
     program: &Program<'_>,
     command: &Command,
     host: Box<dyn Host>,
-    again: Again,
-) -> (Result<i32, RunError>, Option<Wrong>, Box<dyn Host>, Option<String>) {
+    wrong: Option<Wrong>,
+) -> (Result<i32, RunError>, Option<Wrong>, Box<dyn Host>) {
     let start = Instant::now();
     let own = Own::new(program.kept.new_run(), program.memory, program.step, program.stop.clone());
-    let repository = Arc::default();
+    let project = Arc::default();
     let first = Start {
         start,
-        modules: Modules::new(program.modules),
-        isolates: Some(Isolates::new(program, &*host, start, &own, Arc::clone(&repository))),
-        repository,
-        again,
+        modules: Modules::new(program.modules, program.entry),
+        isolates: Some(Isolates::new(program, &*host, start, &own, Arc::clone(&project))),
+        project,
+        wrong,
         kept: Arc::clone(&program.kept),
         version: program.version.into(),
         host,
     };
-    let (made, host, stdin) = in_isolate(&own, first, |scope| {
+    let (made, host) = in_isolate(&own, first, |scope| {
         State::of(scope).step.start();
-        let made = code_of_run(scope, program, command);
+        let made = match command.name {
+            CommandName::Draw => drawing::run(scope, program.entry, command),
+            _ => code_of_run(scope, program, command),
+        };
         // A type error is before each other end of the run.
         let state = State::of(scope);
         if !state.all_types_pass() {
@@ -305,7 +301,7 @@ fn run_one(
         state.write_kept().map_err(|failure| failure.message)?;
         made
     });
-    (made, own.types.take(), host, stdin)
+    (made, own.types.take(), host)
 }
 
 /// Calls the function `run` of `program`: the exit code.
@@ -315,11 +311,12 @@ fn code_of_run(
     command: &Command,
 ) -> Result<i32, String> {
     v8::tc_scope!(let tc, scope);
+    let exports = load(tc, program.entry)?;
     let command = serde_json::to_string(command).map_err(|error| error.to_string())?;
     let command = string(tc, &command);
     let command = v8::json::parse(tc, command).ok_or("a command is JSON")?;
     let host = host::object(tc).into();
-    let code = call(tc, program.entry, "run", [command, host])?;
+    let code = call(tc, exports, "run", [command, host])?;
     let code = v8::Local::<v8::Int32>::try_from(code)
         .map(|code| code.value())
         .map_err(|_| format!("run of {} gave no exit code", program.entry))?;
@@ -355,25 +352,34 @@ fn address_of(isolate: &v8::Isolate) -> usize {
     unsafe { std::mem::transmute::<v8::UnsafeRawIsolatePtr, usize>(isolate.as_raw_isolate_ptr()) }
 }
 
-/// Loads the module `entry` and calls its function `name`: its value.
-pub fn call<'s>(
+/// Loads the module `entry` of the program: its exports. The code of a project runs only later, so it does not get what
+/// `web::end_start` removes.
+pub fn load<'s>(
     scope: &mut v8::PinScope<'s, '_>,
     entry: &str,
-    name: &str,
-    args: [v8::Local<'s, v8::Value>; 2],
-) -> Result<v8::Local<'s, v8::Value>, String> {
+) -> Result<v8::Local<'s, v8::Object>, String> {
     v8::tc_scope!(let tc, scope);
     let Some((module, loaded)) = modules::load(tc, &modules::url_of(entry)) else {
         return Err(thrown!(tc));
     };
     settle(tc, loaded)?;
-    let namespace = module.get_module_namespace().cast::<v8::Object>();
-    let key = string(tc, name).into();
-    let function = namespace
-        .get(tc, key)
+    web::end_start(tc);
+    Ok(module.get_module_namespace().cast::<v8::Object>())
+}
+
+/// Calls the function `name` of `exports`: its value.
+pub fn call<'s>(
+    scope: &mut v8::PinScope<'s, '_>,
+    exports: v8::Local<'s, v8::Object>,
+    name: &str,
+    args: [v8::Local<'s, v8::Value>; 2],
+) -> Result<v8::Local<'s, v8::Value>, String> {
+    let key = string(scope, name).into();
+    let function = exports
+        .get(scope, key)
         .and_then(|value| v8::Local::<v8::Function>::try_from(value).ok())
-        .ok_or_else(|| format!("{entry} exports no function {name}"))?;
-    ended(tc, function, &args)
+        .ok_or_else(|| format!("the program exports no function {name}"))?;
+    ended(scope, function, &args)
 }
 
 /// The value of the call of `function` with `args`: the one of its promise when it gives a promise.
@@ -494,7 +500,7 @@ pub fn text_of(scope: &mut v8::PinScope<'_, '_>, value: v8::Local<'_, v8::Value>
         .and_then(|error| error.get(tc, string(tc, "stack").into()))
         .filter(|stack| stack.is_string());
     let text = stack.unwrap_or(value).to_detail_string(tc);
-    text.map(|text| text.to_rust_string_lossy(tc)).unwrap_or_default()
+    text.map(|text| plain(&text.to_rust_string_lossy(tc))).unwrap_or_default()
 }
 
 /// V8 has an error that no code caught: of a function of `queueMicrotask`.

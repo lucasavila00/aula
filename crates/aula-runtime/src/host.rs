@@ -5,7 +5,6 @@ use std::io::{self, ErrorKind};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use aula_site::modules::ModulesInput;
 use aula_site::render::{Clip, Pictures, Ran};
 use nix::errno::Errno;
 use serde::Serialize;
@@ -14,12 +13,9 @@ use serde::de::DeserializeOwned;
 use crate::ffmpeg::cannot_run;
 use crate::files::{Files, Kind};
 use crate::jobs::{self, Done};
-use crate::load::{Loader, TREE};
-use crate::modules::import_module;
 use crate::run::{State, string};
-use crate::types::questions;
 use crate::web::{IN_HEAP, bytes, method, number, throw_type};
-use crate::{Env, draw, highlight, hosted, isolates, outside, site, update, voice, wasm};
+use crate::{Env, draw, highlight, hosted, isolates, outside, project, site, voice, wasm};
 
 pub type Scope<'a, 's, 'i> = &'a mut v8::PinScope<'s, 'i>;
 pub type Args<'s> = v8::FunctionCallbackArguments<'s>;
@@ -58,8 +54,6 @@ pub fn object<'s>(scope: &mut v8::PinScope<'s, '_>) -> v8::Local<'s, v8::Object>
     method(scope, host, "stdout", stdout);
     method(scope, host, "stderr", stderr);
     method(scope, host, "progress", progress);
-    method(scope, host, "stdin", stdin);
-    method(scope, host, "importModule", import_module);
     method(scope, host, "install", install);
     method(scope, host, "stopping", stopping);
     method(scope, host, "fetch", outside::fetch);
@@ -71,20 +65,13 @@ pub fn object<'s>(scope: &mut v8::PinScope<'s, '_>) -> v8::Local<'s, v8::Object>
     method(scope, draw, "firstFrame", first_frame);
     method(scope, draw, "clip", clip);
     set(scope, host, "draw", draw.into());
-    let modules = v8::Object::new(scope);
-    method(scope, modules, "open", open_modules);
-    method(scope, modules, "original", original);
-    method(scope, modules, "graph", graph);
-    set(scope, host, "modules", modules.into());
+    let project = project::object(scope, true);
+    set(scope, host, "project", project.into());
+    add_own(scope, host);
     method(scope, host, "ffmpeg", ffmpeg);
-    method(scope, host, "highlight", highlight_code);
     let site = site::object(scope);
     set(scope, host, "site", site.into());
 
-    let wasm = v8::Object::new(scope);
-    method(scope, wasm, "get", wasm::get);
-    method(scope, wasm, "keep", wasm::keep);
-    set(scope, host, "wasm", wasm.into());
     let voice = v8::Object::new(scope);
     let state = State::of(scope);
     let at_once = state.jobs.at_once(state.free_memory());
@@ -92,23 +79,24 @@ pub fn object<'s>(scope: &mut v8::PinScope<'s, '_>) -> v8::Local<'s, v8::Object>
     set(scope, voice, "atOnce", at_once.into());
     set(scope, host, "voice", voice.into());
     if State::of(scope).isolates.is_some() {
-        method(scope, host, "checkVersion", update::check_version);
         method(scope, host, "hosted", hosted::hosted);
         method(scope, voice, "files", voice::files);
         method(scope, voice, "script", voice::script);
         method(scope, voice, "speak", voice::speak);
         method(scope, voice, "measure", voice::measure);
         method(scope, voice, "predict", voice::predict);
-        let types = v8::Object::new(scope);
-        method(scope, types, "start", questions::start);
-        method(scope, types, "use", questions::use_videos);
-        set(scope, host, "types", types.into());
         let isolates = v8::Object::new(scope);
         method(scope, isolates, "add", isolates::add);
         method(scope, isolates, "run", isolates::run);
         set(scope, host, "isolates", isolates.into());
     }
     host
+}
+
+/// Gives `host` the code of aula that each isolate uses: the compiled engine, and the highlighter.
+pub fn add_own(scope: &v8::PinScope<'_, '_>, host: v8::Local<'_, v8::Object>) {
+    method(scope, host, "wasm", wasm::wasm);
+    method(scope, host, "highlight", highlight_code);
 }
 
 /// Makes `fs`.
@@ -121,7 +109,6 @@ fn files<'s>(scope: &mut v8::PinScope<'s, '_>) -> v8::Local<'s, v8::Object> {
     method(scope, fs, "mkdir", mkdir);
     method(scope, fs, "rm", rm);
     method(scope, fs, "rename", rename);
-    method(scope, fs, "realpath", realpath);
     fs
 }
 
@@ -291,18 +278,6 @@ fn install(scope: Scope<'_, '_, '_>, args: Args<'_>, given: Return<'_>) {
     }
 }
 
-fn stdin(scope: Scope<'_, '_, '_>, _: Args<'_>, mut given: Return<'_>) {
-    let state = State::of(scope);
-    let read = match state.stdin.clone() {
-        Some(text) => Ok(text),
-        None => state.waits(|host| host.stdin()),
-    };
-    if let Some(text) = give(scope, read, "read stdin") {
-        given.set(string(scope, &text).into());
-        State::of(scope).stdin = Some(text);
-    }
-}
-
 fn stopping(scope: Scope<'_, '_, '_>, _: Args<'_>, mut given: Return<'_>) {
     let asked = State::of(scope).host.stopping();
     if let Some(asked) = give(scope, asked, "stopping") {
@@ -439,17 +414,6 @@ fn rename(scope: Scope<'_, '_, '_>, args: Args<'_>, _: Return<'_>) {
     }
 }
 
-fn realpath(scope: Scope<'_, '_, '_>, args: Args<'_>, mut given: Return<'_>) {
-    let Some(path) = text(scope, &args, 0) else { return };
-    let files = Arc::clone(&State::of(scope).files);
-    let real = files.real(Path::new(&path));
-    // Node looks at a link, and then at its target.
-    let call = if files.stat(Path::new(&path), false).is_ok() { "stat" } else { "lstat" };
-    if let Some(real) = give(scope, real, &format!("{call} '{path}'")) {
-        given.set(string(scope, &real.to_string_lossy()).into());
-    }
-}
-
 /// The first argument of the function `name`, as JSON gives it. `None`: V8 has the exception.
 pub fn json<T: DeserializeOwned>(
     scope: Scope<'_, '_, '_>,
@@ -486,39 +450,6 @@ fn first_frame(scope: Scope<'_, '_, '_>, args: Args<'_>, given: Return<'_>) {
     let Some(scene) = text(scope, &args, 0) else { return };
     let files = Arc::clone(&State::of(scope).files);
     jobs::start(scope, given, move |_| draw::first_frame(&*files, &scene).map(Done::Bytes));
-}
-
-/// `modules.open(repository)`: the modules with a URL of `TREE` are those of this repository, in all the isolates of the
-/// run. It reads no file.
-fn open_modules(scope: Scope<'_, '_, '_>, args: Args<'_>, _: Return<'_>) {
-    let Some(input) = json::<ModulesInput>(scope, &args, "modules.open") else { return };
-    let State { files, repository, .. } = State::of(scope);
-    let known = repository.get().is_none_or(|loader| *loader.input() == input);
-    if !known {
-        return throw_type(scope, "modules.open: a run loads the modules of one repository");
-    }
-    repository.get_or_init(|| Arc::new(Loader::new(Arc::clone(files), input)));
-}
-
-/// `modules.original(url, line, column)`: the file, the line and the column of a place in the code of a module of the
-/// repository, or null for another module.
-fn original(scope: Scope<'_, '_, '_>, args: Args<'_>, given: Return<'_>) {
-    let place = site::arguments::<(String, u32, u32)>(scope, &args, 3, "modules.original");
-    let Some((url, line, col)) = place else { return };
-    let loader = State::of(scope).repository.get();
-    let place = loader.zip(url.strip_prefix(TREE)).map(|(loader, path)| {
-        let (line, col) = loader.original(path, (line, col)).unwrap_or((line, col));
-        (path, line, col)
-    });
-    site::answer(scope, given, &place);
-}
-
-/// `modules.graph()`: the modules of the repository that the run loaded.
-fn graph(scope: Scope<'_, '_, '_>, _: Args<'_>, given: Return<'_>) {
-    let Some(loader) = State::of(scope).repository.get().cloned() else {
-        return throw_type(scope, "modules.graph: no repository is open");
-    };
-    site::answer(scope, given, &loader.graph());
 }
 
 /// `highlight(code)`: the lines with their colours, or the error of a language with no grammar.

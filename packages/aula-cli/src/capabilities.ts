@@ -1,6 +1,6 @@
 // The DIY capabilities of the aula tools: every effect (files, drawing, the network) is a
 // service that `bare/run.ts` provides once and tests replace with plain fakes. Values built from them
-// (the type check of a run) are functions of the bag, kept in its `runStorage`. The time and the log are
+// (the engine of a run) are functions of the bag, kept in its `runStorage`. The time and the log are
 // root capabilities of aula-engine (`aula-engine/capability`).
 
 import type { Capability } from "@beff/diy";
@@ -16,42 +16,50 @@ import type {
   Sentence,
   VideoText,
 } from "aula-engine";
-import type { Clip, ModulesInput, Pictures, Ran, TypesInput, TypesVideos } from "aula-engine/site";
+import type { Clip, DeclaredRepository, Pictures, Ran, TypesVideos } from "aula-engine/site";
 import type { CommandName } from "aula-engine/command";
 import type { VoiceDownload } from "aula-voice";
 
 import type { ChapterAnswer, ChapterCall, ChapterStart } from "./chapter-isolates.ts";
 
-/** The check of the types of a run (ADR 51), on another thread. */
-interface TypeCheck {
-  /** Starts it for the open repository. The code of the repository runs at the same time, and what it prints or writes
-   * waits for the answer. A type error ends the run. The next one gets it from this promise at once, and runs no code of
-   * the repository. In all other runs the promise has no value. */
-  readonly start: (
-    input: Pick<TypesInput, "root" | "folder" | "entry" | "text" | "stdin">,
-  ) => Promise<readonly Diagnostic[]>;
-  /** Gives it the videos, after the code of the entry ran: it does not check a video that the command does not use. */
+/** The project of a run, for its commands: the folder with its `aula.json`, its modules (ADR 16) and the check of its types (ADR 51). The
+ * native code has it, one for all the isolates of the run. A path is from the root of the tree, which has the folder. */
+export interface CommandProject {
+  /** Opens the project in the folder `folder` (absolute) for `command`, and starts the check of its types: a run opens one.
+   * A Left is why the command cannot run: another version of aula (ADR 15), a problem of `aula.json`, or the type errors.
+   *
+   * The code of the project runs at the same time as the check, and what it prints or writes waits for the answer. A type
+   * error ends the run. The program then runs again, with no code of the project: this call gives the errors. */
+  readonly open: (folder: string, command: CommandName) => Either<Diagnostic[], DeclaredRepository>;
+  /** Gives the check of the types the videos, after the code of the entry ran: it does not check a video that the command
+   * does not use. */
   readonly use: (videos: TypesVideos) => void;
+  /** The modules that the run loaded. */
+  readonly graph: () => ModuleGraph;
+  /** The path on the disk of a picture or a clip, by its name in the messages. */
+  readonly file: (name: string) => string;
 }
-export type TypeCheckCapability = Capability<"typeCheck", TypeCheck>;
+export type CommandProjectCapability = Capability<"commandProject", CommandProject>;
 
-/** The modules of the repository of a run. An import reads its file: a module that nothing imports is never read. */
-interface RepositoryModules {
-  /** Gives the run its repository, for all its isolates. */
-  readonly open: (input: Omit<ModulesInput, "provided">) => void;
-  /** Imports the module `path` of the open repository. */
-  readonly load: (path: string) => Promise<unknown>;
+/** The open project, for all the code that loads it: also that of a drawing and of the other isolates. */
+export interface Project {
+  /** Imports the entry: the exports of the entry module and of the theme module of `aula.json` (`entryVideos`). An import
+   * reads its file: a module that nothing imports is never read. */
+  readonly load: () => Promise<unknown>;
+  /** The name of a file in the messages, or null for a file of aula. */
+  readonly name: (path: string) => string | null | undefined;
   /** The file, the line and the column of a place in the code of a module, from its URL. Null for a module that is not one
-   * of the repository. */
-  readonly original: (
+   * of the project. */
+  readonly place: (
     url: string,
     line: number,
     column: number,
   ) => readonly [file: string, line: number, column: number] | null | undefined;
-  /** The modules that the run loaded. */
-  readonly graph: () => ModuleGraph;
+  /** The size of the picture, the clip or the font `path`, or null when no import of the run loaded it. */
+  readonly mediaSize: (path: string) => number | null | undefined;
+  readonly readMedia: (path: string) => Uint8Array;
 }
-export type RepositoryModulesCapability = Capability<"repositoryModules", RepositoryModules>;
+export type ProjectCapability = Capability<"project", Project>;
 
 /** Runs work on chapters in other isolates of the run: each one starts with `start`, which gives the function of the
  * calls. The calls run at the same time, as far as the cores and the memory hold them. `printed` is what the code of the
@@ -88,11 +96,6 @@ export type HostedPath = (call: {
   cloud: string | null | undefined;
 }) => Promise<Either<Diagnostic, string>>;
 export type HostedCapability = Capability<"hosted", HostedPath>;
-
-/** The error of a repository whose aula packages have another version than the program (ADR 15), or null. It also starts the
- * notice of a later version of aula, which the program prints at the end of the run. */
-export type CheckVersion = (command: CommandName, repository: string) => Diagnostic | null | undefined;
-export type CheckVersionCapability = Capability<"checkVersion", CheckVersion>;
 
 /** The live voice of a language. Its files come from their hosts, or from the aula-cloud install `cloud`. */
 export interface VoiceCall {
@@ -140,9 +143,6 @@ interface EnvLike {
   cloud: string | null | undefined;
 }
 export type EnvCapability = Capability<"env", EnvLike>;
-
-/** All the text on stdin of the command: empty when a person can type there. */
-export type StdinCapability = Capability<"stdin", () => string>;
 
 /** Whether the system asked the command to end (`SIGTERM`). From the first call, the signal does not kill the command:
  * the command ends its work. */

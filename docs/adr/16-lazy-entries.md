@@ -24,6 +24,14 @@ The thumbnail of a video and each of its chapters are separate parts. An error i
 | Another package | It loads the file that the `exports` of its `package.json` give. The packages of a video are a kit or a method. |
 | A CommonJS file | An error at the import. aula loads only ES modules, and there is no wrapper. |
 
+## A picture, a font or a clip has the name that its import gave
+
+The default export of the import has the path of the file. aula gives the size and the bytes only of a file that an import of the run loaded: the path in an object that the code made itself is not enough.
+
+## The code is only in modules
+
+`eval` and `new Function` throw an error, and there is no `WebAssembly`, `SharedArrayBuffer` or `Atomics`. A video needs none of them, and the code of a package that needs one does not work.
+
 ## Each file loads one time in a run, and no run keeps it for the next
 
 All the isolates of a run share the text of each module. So a file that changes while a command runs gives all its chapters the same text.

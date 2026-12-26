@@ -10,23 +10,6 @@ use aula_media::{FileUse, extension, is_asset_file};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-/// The repository whose modules a run loads.
-#[derive(Debug, PartialEq, Eq, Deserialize, TS)]
-pub struct ModulesInput {
-    /// The absolute path of the root of the tree.
-    pub root: String,
-    /// The folder of `aula.json`: `""` for the root.
-    pub folder: String,
-    /// The path of the entry module, which is no file.
-    pub entry: String,
-    /// The text of the entry module.
-    pub text: String,
-    /// The code on stdin of `aula draw`, a module that is no file too: its path and its text.
-    pub stdin: Option<(String, String)>,
-    /// The names of the packages that aula provides.
-    pub provided: Vec<String>,
-}
-
 /// The modules that a run loaded (`module-graph` of the engine, which has the TypeScript types).
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -66,26 +49,6 @@ pub struct ModuleImport {
     pub module: String,
     /// The place of the name of the module in the statement.
     pub place: Location,
-}
-
-/// What the check of the types of a repository starts with, before its code loads.
-#[derive(Debug, Deserialize, TS)]
-pub struct TypesInput {
-    /// The absolute path of the root of the tree.
-    pub root: String,
-    /// The folder of `aula.json`: `""` for the root.
-    pub folder: String,
-    /// The path of the entry module, which is no file.
-    pub entry: String,
-    /// The text of the entry module.
-    pub text: String,
-    /// The code on stdin of `aula draw`, a module that is no file too: its path and its text.
-    pub stdin: Option<(String, String)>,
-    /// The packages that aula provides, and their dependencies: the absolute path of a `node_modules` folder with
-    /// the types of each one.
-    pub types: String,
-    /// The names of the packages that aula provides.
-    pub provided: Vec<String>,
 }
 
 /// The modules that call `AulaVideo`, by what the command does with their videos.
@@ -180,6 +143,27 @@ pub fn join(from: &str, relative: &str) -> String {
 pub fn in_package(path: &str) -> bool {
     !path.starts_with("../")
         && (path.starts_with("node_modules/") || path.contains("/node_modules/"))
+}
+
+/// The name of the package and the path in it of `path`, a file of a package: that of the last `node_modules` folder.
+#[must_use]
+pub fn package_file(path: &str) -> Option<(&str, &str)> {
+    let inside = match path.rsplit_once("/node_modules/") {
+        Some((_, inside)) => inside,
+        None => path.strip_prefix("node_modules/")?,
+    };
+    let (name, file) = package_of(inside);
+    (!file.is_empty()).then_some((name, file))
+}
+
+/// The name of the package of `specifier`, and the path in it: `@a/b/c` is `@a/b` and `c`.
+#[must_use]
+pub fn package_of(specifier: &str) -> (&str, &str) {
+    let parts = if specifier.starts_with('@') { 2 } else { 1 };
+    match specifier.match_indices('/').nth(parts - 1) {
+        Some((at, _)) => (&specifier[..at], &specifier[at + 1..]),
+        None => (specifier, ""),
+    }
 }
 
 /// The path of `file` from `folder`, or none when it is not in it.

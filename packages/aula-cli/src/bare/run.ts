@@ -5,15 +5,11 @@
 // It is an entry: it makes the bag of the run from what the host gives, and runs the
 // same code (program.ts). `serve` is the entry of the other isolates of a run (chapter-isolates.ts).
 
-import { fileURLToPath } from "node:url";
-
 import { videoRun } from "@beff/aula";
 import { Capabilities } from "@beff/diy";
 
 import {
-  type Assets,
   type AssetsCapability,
-  fault,
   type HighlightCapability,
   memoryStorage,
   once,
@@ -30,50 +26,29 @@ import type { NarratorCapability, Narrators } from "aula-voice";
 
 import { keptNarrators } from "../aula-voice.ts";
 import type {
-  CheckVersionCapability,
   DrawCapability,
   EnvCapability,
   FfmpegCapability,
   HostedCapability,
   IsolatesCapability,
   NativeVoiceCapability,
-  RepositoryModulesCapability,
-  StdinCapability,
+  CommandProjectCapability,
+  ProjectCapability,
   StoppingCapability,
-  TypeCheckCapability,
 } from "../capabilities.ts";
 import { type ChapterAnswer, type ChapterCall, type ChapterStart, serveChapters } from "../chapter-isolates.ts";
 import { getCloud } from "../cloud.ts";
-import { printInstall, runCommand, startCommand, withErrors, withJson } from "../program.ts";
+import { printInstall, runCommand, runNarrate, withErrors, withJson } from "../program.ts";
 import { type ProgressReader, runLog, type RunLog } from "../run-log.ts";
 import { repositoryOf } from "../run.ts";
 import { hostHttp } from "./host-http.ts";
 import { hostFs } from "./host-fs.ts";
 import type { Host } from "./host.ts";
-
-/** The bundler puts the module into the file of the program, and its code runs at the call: a formula is sync, so it cannot
- * await an `import()`. */
-declare const require: (name: "aula-engine/mathjax") => typeof import("aula-engine/mathjax");
-
-/** The part of the WebAssembly API that aula uses: the types of this package have none. */
-declare const WebAssembly: { compile(bytes: Uint8Array): Promise<object> };
-
-/** The scheme of the modules of `@beff/aula` and `@beff/aula-method` for the videos. */
-const PROVIDED = "aula-provided:";
-
-/** The start of the URL of a module of the repository, before its path. */
-const TREE = "tree:///";
-
-/** The types of the packages that aula provides to the videos (scripts/build-bare.ts). */
-const TYPES = fileURLToPath(new URL("types/node_modules", import.meta.url));
-
-/** The packages that aula provides to the videos: the exports of each one, by its name. */
-export type Provided = Readonly<Record<string, Readonly<Record<string, unknown>>>>;
+import { mathjax } from "./mathjax.ts";
 
 /** The capabilities of a run on a host. */
 type HostCapability =
   | AssetsCapability
-  | CheckVersionCapability
   | ClockCapability
   | DrawCapability
   | EnvCapability
@@ -86,23 +61,12 @@ type HostCapability =
   | LogCapability
   | NarratorCapability
   | NativeVoiceCapability
-  | RepositoryModulesCapability
+  | CommandProjectCapability
+  | ProjectCapability
   | RunStorageCapability
   | SiteCapability
-  | StdinCapability
   | StoppingCapability
-  | TexCapability
-  | TypeCheckCapability;
-
-/** The text of a module that gives the exports `names` of the provided package `name`. The entry
- * exports `provided`, so the videos and the commands have one engine. */
-const providedModule = (name: string, names: readonly string[]): string =>
-  [
-    `import { provided } from ${JSON.stringify(import.meta.url)};`,
-    `const from = provided[${JSON.stringify(name)}];`,
-    ...names.map((one) => `export const ${one} = from.${one};`),
-    "",
-  ].join("\n");
+  | TexCapability;
 
 /** A new name for a temporary folder. */
 const randomName = (): string =>
@@ -121,25 +85,10 @@ function outputOf({ stdout, stderr, progress }: Host, reader: ProgressReader): R
 }
 
 /** The bag of an isolate on `host`. */
-function bagOf(host: Host, provided: Provided, log: Log, runStorage: RunStorage): Capabilities<HostCapability> {
+function bagOf(host: Host, log: Log, runStorage: RunStorage): Capabilities<HostCapability> {
   const { cloud, temp, version } = host.env;
   const fs = hostFs(host.fs, randomName);
   const http = hostHttp(host);
-  /** The files of aula's packages, and their compiled modules. */
-  const own: Pick<Assets, "wasm"> = {
-    wasm: async ({ href }) => {
-      const kept = host.wasm.get(href);
-      if (kept != null) return kept;
-      const made = await WebAssembly.compile(await fs.readFile(new URL(href)));
-      host.wasm.keep(href, made);
-      return made;
-    },
-  };
-  /** The text of the module of a package that aula provides. */
-  const source = (url: string): string => {
-    const name = url.slice(PROVIDED.length);
-    return providedModule(name, Object.keys(provided[name] ?? fault(`aula provides no ${name}`, "report it")));
-  };
   const getNarratorsMemoized = (): Narrators => once(capabilities, "narrators", () => keptNarrators(capabilities));
 
   const capabilities: Capabilities<HostCapability> = Capabilities.create<HostCapability>({
@@ -148,7 +97,7 @@ function bagOf(host: Host, provided: Provided, log: Log, runStorage: RunStorage)
     draw: host.draw,
     log,
     assets: {
-      ...own,
+      wasm: async ({ href }) => host.wasm(href),
       hosted: async ({ sha256 }: PinnedFile) => {
         const got = await host.hosted({ sha256, cloud: getCloud(capabilities) });
         if (got._tag === "Left") return { _tag: "Left", left: got.left.message };
@@ -157,24 +106,14 @@ function bagOf(host: Host, provided: Provided, log: Log, runStorage: RunStorage)
     },
     nativeVoice: host.voice,
     hosted: host.hosted,
-    checkVersion: host.checkVersion,
     http,
     ffmpeg: host.ffmpeg,
     highlight: host.highlight,
     site: host.site,
-    stdin: host.stdin,
     stopping: host.stopping,
-    tex: () => texClientOf(capabilities, require("aula-engine/mathjax").texClient()),
-    repositoryModules: {
-      open: (input) => host.modules.open({ ...input, provided: Object.keys(provided) }),
-      load: (file) => host.importModule(`${TREE}${file}`, source),
-      original: host.modules.original,
-      graph: host.modules.graph,
-    },
-    typeCheck: {
-      start: (input) => host.types.start({ ...input, types: TYPES, provided: Object.keys(provided) }),
-      use: (videos) => host.types.use(videos),
-    },
+    tex: () => texClientOf(capabilities, mathjax()),
+    project: host.project,
+    commandProject: host.project,
     clock: {
       now: () => performance.now(),
       wall: () => Date.now(),
@@ -198,28 +137,25 @@ function bagOf(host: Host, provided: Provided, log: Log, runStorage: RunStorage)
 
 /** Does the steps of chapters in another isolate of a run, on its `host`: the function that does one. The bag stays
  * open until the end of the isolate. */
-export async function serve(
-  start: ChapterStart,
-  host: Host,
-  provided: Provided,
-): Promise<(call: ChapterCall) => Promise<ChapterAnswer>> {
-  const capabilities = bagOf(host, provided, outputOf(host, start.working ? "server" : "none").log, memoryStorage());
+export async function serve(start: ChapterStart, host: Host): Promise<(call: ChapterCall) => Promise<ChapterAnswer>> {
+  const capabilities = bagOf(host, outputOf(host, start.working ? "server" : "none").log, memoryStorage());
   await videoRun(capabilities);
   return await serveChapters(capabilities, start);
 }
 
 /** Runs `command` on `host`: the exit code. */
-export async function run(command: Command, host: Host, provided: Provided): Promise<number> {
+export async function run(command: Command, host: Host): Promise<number> {
   const { cwd } = host.env;
   using output = outputOf(host, readerOf(command, host.env.terminal));
   await using runStorage = memoryStorage();
-  const capabilities = bagOf(host, provided, output.log, runStorage);
+  const capabilities = bagOf(host, output.log, runStorage);
   const start = async (): Promise<number> => {
     // `install` puts the three aula packages at one version: it runs on any versions.
     if (command.name === "install") {
       return printInstall(capabilities, host.install(repositoryOf(cwd, command), command.dryRun));
     }
-    return await startCommand(capabilities, cwd, command, () => runCommand(capabilities, cwd, command));
+    if (command.name === "narrate") return await runNarrate(capabilities, command);
+    return await runCommand(capabilities, cwd, command);
   };
-  return await withErrors(capabilities, cwd, () => withJson(capabilities, cwd, command, start));
+  return await withErrors(capabilities, () => withJson(capabilities, cwd, command, start));
 }

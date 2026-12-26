@@ -1,6 +1,6 @@
 // The steps of a run of a command, on the bag that its entry (bare/run.ts) makes.
 
-import { basename, relative, resolve } from "node:path";
+import { basename, resolve } from "node:path";
 
 import type { Capabilities } from "@beff/diy";
 
@@ -24,25 +24,23 @@ import type { NarratorCapability } from "aula-voice";
 import type { Command } from "aula-engine/command";
 
 import type {
-  CheckVersionCapability,
   DrawCapability,
   EnvCapability,
   FfmpegCapability,
   HostedCapability,
   IsolatesCapability,
   NativeVoiceCapability,
-  RepositoryModulesCapability,
-  StdinCapability,
+  CommandProjectCapability,
+  ProjectCapability,
   StoppingCapability,
-  TypeCheckCapability,
 } from "./capabilities.ts";
 import { chapterIsolates } from "./chapter-isolates.ts";
-import { startCloud } from "./cloud.ts";
-import { checkRepository, draw } from "./commands.ts";
+import { keepCloud } from "./cloud.ts";
+import { checkRepository } from "./commands.ts";
 import { runJson } from "./problems.ts";
 import { argumentAt, buildOptions, repositoryOf, run } from "./run.ts";
-import { host } from "./video.ts";
-import { selectVideo, withRepository } from "./repository-load.ts";
+import { noProjectHost } from "./video.ts";
+import { openProject, selectVideo, withRepository } from "./repository-load.ts";
 
 /** What the commands of `runCommand` use. */
 type CommandCapability =
@@ -57,19 +55,17 @@ type CommandCapability =
   | LogCapability
   | NarratorCapability
   | NativeVoiceCapability
-  | RepositoryModulesCapability
+  | CommandProjectCapability
+  | ProjectCapability
   | RunStorageCapability
-  | SiteCapability
-  | StdinCapability
-  | TypeCheckCapability;
+  | SiteCapability;
 
 /** Runs `task` in the aula run of `capabilities`. An error that stops it goes to the log, and the
  * exit code is 1. */
 export async function withErrors(
   capabilities: Capabilities<
-    AssetsCapability | FsCapability | HighlightCapability | LogCapability | RunStorageCapability | TexCapability
+    AssetsCapability | HighlightCapability | LogCapability | RunStorageCapability | TexCapability
   >,
-  cwd: string,
   task: () => Promise<number>,
 ): Promise<number> {
   await using _aulaRun = await videoRun(capabilities);
@@ -78,7 +74,7 @@ export async function withErrors(
   } catch (e) {
     // An error of a user module is at its line, from the working directory.
     const engine = await getEngineMemoized(capabilities);
-    const text = engine.report.renderDiagnostics(diagnosticsOf(capabilities, e, host(capabilities, cwd)));
+    const text = engine.report.renderDiagnostics(diagnosticsOf(capabilities, e, noProjectHost(capabilities)));
     if (text !== "") capabilities.log.err(text.trimEnd());
     return 1;
   }
@@ -87,25 +83,13 @@ export async function withErrors(
 /** Runs `start`, which runs `command`: the exit code. With `--json`, an error that stops the command is one JSON object on
  * stdout, not text. */
 export async function withJson(
-  capabilities: Capabilities<AssetsCapability | FsCapability | LogCapability | RunStorageCapability>,
+  capabilities: Capabilities<AssetsCapability | LogCapability | RunStorageCapability>,
   cwd: string,
   command: Command,
   start: () => Promise<number>,
 ): Promise<number> {
   if (!command.json) return await start();
-  return await runJson(capabilities, cwd, basename(repositoryOf(cwd, command)), start);
-}
-
-/** Starts the voice of the language that the `aula.json` of `folder` declares
- * (`Narrators.files`). */
-async function startVoice(
-  capabilities: Capabilities<NarratorCapability | SiteCapability>,
-  cwd: string,
-  folder: string,
-): Promise<void> {
-  const declared = capabilities.site.repository(cwd, folder);
-  if (declared._tag === "Left" || declared.right == null) return;
-  await settled(capabilities.narrator.files(declared.right.language));
+  return await runJson(capabilities, basename(repositoryOf(cwd, command)), start);
 }
 
 /** What the host gives of `aula install`: the lines to print, and the errors of the steps that failed. */
@@ -122,53 +106,23 @@ export function printInstall(capabilities: Capabilities<LogCapability>, { lines,
   return 0;
 }
 
-/** The steps before the command `command`, after `startCloud`. The three aula packages have one
- * version, or the command does not run (ADR 15). A command that
- * narrates starts the voice of the language of its repository at once: its load overlaps the load of
- * the videos. An error of the repository is the load's to give. */
-async function prepare(
-  capabilities: Capabilities<
-    AssetsCapability | CheckVersionCapability | NarratorCapability | RunStorageCapability | SiteCapability
-  >,
-  cwd: string,
-  command: Command,
-): Promise<void> {
-  const repository = repositoryOf(cwd, command);
-  const mismatch = capabilities.checkVersion(command.name, repository);
-  if (mismatch != null) throw new Problems([mismatch]);
-  await getEngineMemoized(capabilities);
-  if (command.narrates) void startVoice(capabilities, cwd, repository);
-}
-
-/** Runs `command`: `narrate` here, or a command of a repository with
- * the checks before it. The exit code. */
-export async function startCommand(
+/** Runs `narrate`, which uses no project: the exit code. */
+export async function runNarrate(
   capabilities: Capabilities<
     | AssetsCapability
-    | CheckVersionCapability
     | FsCapability
     | HttpCapability
     | LogCapability
     | NarratorCapability
     | NativeVoiceCapability
     | RunStorageCapability
-    | SiteCapability
     | StoppingCapability
   >,
-  cwd: string,
   command: Command,
-  runHere: () => Promise<number>,
 ): Promise<number> {
-  if (command.name === "narrate") {
-    const { narrate } = await import("./cloud-narration.ts");
-    await narrate(capabilities, argumentAt(command, 0), argumentAt(command, 1), command.narratorUrl);
-    return 0;
-  }
-  // The hosted files of the command come from the aula-cloud install of its repository, when its
-  // aula.json names one.
-  startCloud(capabilities, cwd, repositoryOf(cwd, command));
-  await prepare(capabilities, cwd, command);
-  return await runHere();
+  const { narrate } = await import("./cloud-narration.ts");
+  await narrate(capabilities, argumentAt(command, 0), argumentAt(command, 1), command.narratorUrl);
+  return 0;
 }
 
 /** Runs `command`: the exit code. `install` is the entry's. */
@@ -177,24 +131,30 @@ export async function runCommand(
   cwd: string,
   command: Command,
 ): Promise<number> {
-  if (command.name === "build") {
-    const { runBuild } = await import("./build.ts");
-    const options = buildOptions(cwd, command);
-    return (await runBuild(capabilities, cwd, options)) ? 0 : 1;
+  const { name } = command;
+  if (name === "install" || name === "narrate" || name === "draw")
+    throw new Error(`aula ${name} does not load the videos of a project`);
+  const opened = openProject(capabilities, repositoryOf(cwd, command), name);
+  if (opened._tag === "Right") {
+    // The hosted files of the command come from the aula-cloud install of its project, when its aula.json names one.
+    keepCloud(capabilities, opened.right.cloud);
+    // A command that narrates starts the voice at once: its load overlaps the load of the videos.
+    if (command.narrates) void settled(capabilities.narrator.files(opened.right.language));
   }
-  if (command.name === "mix") {
+  if (name === "build") {
+    const { runBuild } = await import("./build.ts");
+    return (await runBuild(capabilities, cwd, opened, buildOptions(cwd, command))) ? 0 : 1;
+  }
+  if (opened._tag === "Left") throw new Problems(opened.left);
+  const declared = opened.right;
+  if (name === "mix") {
     const { mix } = await import("./mix.ts");
     const place = (at: number): string => resolve(cwd, argumentAt(command, at));
-    await mix(capabilities, cwd, repositoryOf(cwd, command), place(0), place(1));
+    await mix(capabilities, cwd, declared, place(0), place(1));
     return 0;
   }
-  if (command.name === "draw") {
-    await draw(capabilities, cwd, repositoryOf(cwd, command), resolve(cwd, argumentAt(command, 0)));
-    return 0;
-  }
-  if (command.name === "check") {
-    const checked = await checkRepository(capabilities, cwd, {
-      folder: repositoryOf(cwd, command),
+  if (name === "check") {
+    const checked = await checkRepository(capabilities, cwd, declared, {
       only: command.positional,
       json: command.json,
       videoId: command.video,
@@ -206,16 +166,12 @@ export async function runCommand(
     return checked.right.ok ? 0 : 1;
   }
   // The commands of one video: the video of the repository, or `--video <id>` of its playlist.
-  const { name } = command;
-  if (name === "install" || name === "narrate") throw new Error(`aula ${name} is not a command of a repository`);
-  const repository = repositoryOf(cwd, command);
   const found = await withRepository(
     capabilities,
     cwd,
-    repository,
+    declared,
     {
       rules: true,
-      folderLabel: relative(cwd, repository) || ".",
       command: name,
       only: command.video,
       one: true,

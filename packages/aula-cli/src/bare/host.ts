@@ -1,11 +1,10 @@
 // What a host gives to the commands of aula (`run`, run.ts), next to the globals of a bare V8 context
 // that scripts/build-bare.ts lists. This type is the contract with the host.
 
-import type { Diagnostic, Highlight, ModuleGraph } from "aula-engine";
-import type { ModulesInput, TypesInput, TypesVideos } from "aula-engine/site";
+import type { CoreModule, Highlight } from "aula-engine";
 import type { Site } from "aula-project/program";
 
-import type { CheckVersion, Drawing, Ffmpeg, HostedPath, NativeVoice } from "../capabilities.ts";
+import type { Drawing, Ffmpeg, HostedPath, NativeVoice, CommandProject, Project } from "../capabilities.ts";
 import type { ChapterAnswer, ChapterCall, ChapterStart } from "../chapter-isolates.ts";
 import type { Installed } from "../program.ts";
 
@@ -31,8 +30,6 @@ export interface HostFs {
   /** Removes a file, a link, or a folder with all that is in it. Nothing there is no error. */
   readonly rm: (path: string) => void;
   readonly rename: (from: string, to: string) => void;
-  /** The path with no link in it. */
-  readonly realpath: (path: string) => string;
 }
 
 /** The answer of a server. */
@@ -59,26 +56,14 @@ export interface Host {
   /** Writes the exact text: it adds no newline. */
   readonly stdout: (text: string) => void;
   readonly stderr: (text: string) => void;
-  /** Writes a line of the progress of aula to stderr, a terminal. It does not wait for the types of the repository. */
+  /** Writes a line of the progress of aula to stderr, a terminal. It does not wait for the types of the project. */
   readonly progress: (text: string) => void;
-  /** All the text on stdin, or an empty text when a person can type there. */
-  readonly stdin: () => string;
   readonly fs: HostFs;
-  /** The check of the types of the videos (ADR 51): a run has one. */
-  readonly types: {
-    /** Starts it for the open repository. The code of the repository runs at the same time. What changes something outside
-     * the isolates (`stdout`, `stderr`, `fetch`, `ffmpeg`, `draw` and each write of `fs`) waits for its answer. A type
-     * error ends the run, and `run` starts again in a new isolate. Only there, the promise has a value: the type errors,
-     * at once. No code of the repository runs then. */
-    readonly start: (input: TypesInput) => Promise<readonly Diagnostic[]>;
-    /** Gives it the videos, after the code of the entry ran. */
-    readonly use: (videos: TypesVideos) => void;
-  };
+  readonly project: CommandProject & Project;
   /** Installs this version of aula in `folder` (`aula install`): the lines to print, and an error for each
    * step that failed. With `dryRun`, it changes nothing and gives what it would do. A host that does not
    * install throws. */
   readonly install: (folder: string, dryRun: boolean) => Installed;
-  readonly checkVersion: CheckVersion;
   readonly hosted: HostedPath;
   /** Whether the system asked the command to end (`SIGTERM`). From the first call, the signal does not kill the
    * process: the command ends its work. */
@@ -88,20 +73,6 @@ export interface Host {
   readonly draw: Drawing;
   /** The functions of crates/aula-site that only a command uses. */
   readonly site: Site;
-  /** The modules of a repository, by the URL `tree:///<path from the root of the tree>`. The host finds and reads the file
-   * of a module when an import asks for it, one time for all the isolates of the run, and removes its types. */
-  readonly modules: {
-    /** Gives the run its repository: a run has one. */
-    readonly open: (input: ModulesInput) => void;
-    /** The file, the line and the column of a place in the code of a module, or null for another URL. */
-    readonly original: (
-      url: string,
-      line: number,
-      column: number,
-    ) => readonly [file: string, line: number, column: number] | null | undefined;
-    /** The modules that the run loaded. */
-    readonly graph: () => ModuleGraph;
-  };
   /** The highlighter of `m.Code`. The process compiles each grammar one time, for all its isolates. */
   readonly highlight: Highlight;
   /** Runs ffmpeg while the code goes on. A host that starts no program rejects. */
@@ -118,11 +89,9 @@ export interface Host {
       readonly body: Uint8Array | null | undefined;
     },
   ) => Promise<HostResponse>;
-  /** The compiled WebAssembly modules of the run: all its isolates have the same ones. */
-  readonly wasm: {
-    readonly get: (name: string) => unknown;
-    readonly keep: (name: string, module: unknown) => void;
-  };
+  /** The compiled WebAssembly module of a file of aula, by its `file:` URL. The process compiles each file one time, for
+   * all its isolates. */
+  readonly wasm: (url: string) => CoreModule;
   /** The voice model and the neural G2P of aula in native code. The host reads each model file of `fs` one time, and all
    * the isolates of the run use the same weights. */
   readonly voice: NativeVoice;
@@ -141,8 +110,10 @@ export interface Host {
       readonly printed: readonly { readonly message: boolean; readonly text: string }[];
     }>;
   };
-  /** Imports the ES module at `url` and gives its exports. `source` gives the text of the module at a
-   * URL. The host resolves an `import` or `import()` of a module against the URL of that module, asks
-   * `source` for each module one time, and gives the module of `run` for its own URL. */
-  readonly importModule: (url: string, source: (url: string) => string) => Promise<unknown>;
+}
+
+/** What a host gives to the drawing of `aula draw` (`drawing`, drawing.ts): all that its code can use. */
+export interface DrawingHost extends Pick<Host, "highlight" | "wasm"> {
+  /** It is open. */
+  readonly project: Project;
 }

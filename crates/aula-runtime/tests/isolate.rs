@@ -43,7 +43,7 @@ fn the_host_continues() {
 fn code_has_no_way_out() {
     // Every global that is not of JavaScript itself.
     let own = "
-        const js = /^(Array|ArrayBuffer|Boolean|DataView|Date|Error|Function|Infinity|JSON|Map|Math|NaN|Number|Object|Promise|Proxy|Reflect|RegExp|Set|String|Symbol|WeakMap|WeakRef|WeakSet|undefined|globalThis|eval|parse(Int|Float)|isNaN|isFinite|escape|unescape|(en|de)codeURI(Component)?|BigInt|Atomics|SharedArrayBuffer|FinalizationRegistry|Intl|Iterator|Temporal|WebAssembly|(Async|Suppressed)?DisposableStack|.*Array|.*Error)$/;
+        const js = /^(Array|ArrayBuffer|Boolean|DataView|Date|Error|Function|Infinity|JSON|Map|Math|NaN|Number|Object|Promise|Proxy|Reflect|RegExp|Set|String|Symbol|WeakMap|WeakRef|WeakSet|undefined|globalThis|eval|parse(Int|Float)|isNaN|isFinite|escape|unescape|(en|de)codeURI(Component)?|BigInt|FinalizationRegistry|Intl|Iterator|Temporal|(Async|Suppressed)?DisposableStack|.*Array|.*Error)$/;
         return Object.getOwnPropertyNames(globalThis).filter((name) => !js.test(name)).sort().join()";
     assert_eq!(
         text(own).as_deref(),
@@ -51,6 +51,36 @@ fn code_has_no_way_out() {
             "TextDecoder,TextEncoder,URL,clearTimeout,console,crypto,performance,queueMicrotask,setTimeout"
         )
     );
+}
+
+#[test]
+fn a_text_does_not_become_code() {
+    for make in [
+        "eval('1')",
+        "new Function('return 1')",
+        "(async () => {}).constructor('return 1')",
+        "(function* () {}).constructor('yield 1')",
+    ] {
+        let error = message(text(&format!("return {make}")));
+        assert!(error.starts_with("EvalError: "), "{make}: {error}");
+    }
+}
+
+#[test]
+fn a_printed_text_has_no_control_characters_and_a_limit() {
+    let ran =
+        |body: &str| run_with(&format!("export const run = () => {{ {body} }}"), &[], folders(&[]));
+    let (_, output) = ran(
+        "console.log('a\\u001b[31m\\tb\\r\\n', '\\u009bc'); console.error('\\u0007d'); return 0;",
+    )
+    .expect("the run ends");
+    assert_eq!((&*output.stdout.take(), &*output.stderr.take()), ("a[31m\tb\n c\n", "d\n"));
+    let thrown = text("throw new Error('no\\u001b[2J')").expect_err("the run fails").to_string();
+    assert!(thrown.starts_with("Error: no[2J\n"), "{thrown}");
+
+    let error = ran("for (;;) console.log('a'.repeat(1e6));").expect_err("the run ends");
+    assert_eq!(error, RunError::Printed(16 << 20));
+    assert!(error.to_string().contains("more than 16 MB"), "{error}");
 }
 
 #[test]
@@ -120,9 +150,12 @@ fn only_the_heap_has_a_limit() {
     assert_eq!(run("return new Uint8Array(1e9).fill(1)[9]"), Ok(1));
     assert_eq!(run("await new Promise((done) => setTimeout(done, 50)); return 0"), Ok(0));
     // The end of an asynchronous compilation is a task of V8: the run waits for it with no deadline.
-    let compile =
-        "await WebAssembly.compile(new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0])); return 0";
-    assert_eq!(run(compile), Ok(0));
+    let main = "const own = WebAssembly;
+        export async function run() {
+            await own.compile(new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0]));
+            return 0;
+        }";
+    assert_eq!(run_with(main, &[], folders(&[])).map(|(code, _)| code), Ok(0));
 }
 
 #[test]
@@ -164,7 +197,6 @@ fn an_error_ends_the_run() {
         ),
         ("Promise.reject(new Error('lost')); await new Promise(() => {})", "Error: lost"),
         ("await new Promise(() => {})", "the run waits for a promise that nothing settles"),
-        ("return new Function('return (')", "SyntaxError: Unexpected token '}'"),
         ("const f = () => f(); f()", "RangeError: Maximum call stack size exceeded"),
     ] {
         assert_eq!(message(text(body)), expected, "{body}");
@@ -173,7 +205,7 @@ fn an_error_ends_the_run() {
     assert_eq!(text(handled).as_deref(), Ok("1"));
     let failure = |main| message(run_with(main, &[], folders(&[])).map(|(code, _)| code));
     assert_eq!(failure("export const run = () => 'a'"), "run of main.js gave no exit code");
-    assert_eq!(failure("export const other = 1"), "main.js exports no function run");
+    assert_eq!(failure("export const other = 1"), "the program exports no function run");
 }
 
 /// An empty folder of the test `name`, with the folders `in` and `out`.
@@ -204,7 +236,7 @@ fn the_code_uses_the_files_of_its_folders() {
         seen.push(fs.readFile(one + '/link/large').length, fs.readFile(one + '/a/../link/small'));
         seen.push(JSON.stringify([fs.readdir(one), fs.readdir(one + '/link')]));
         seen.push(JSON.stringify(['/a/b/small', '/link', '/dangling', '/no', '/a/b/small/no'].map((at) => fs.stat(one + at)?.kind)), fs.stat(one + '/a/b/small').size);
-        seen.push(fs.stat(one).kind, fs.realpath(one + '/link/small') === one + '/a/b/small', fs.realpath(one) === one);
+        seen.push(fs.stat(one).kind);
         fs.rename(one + '/a/b/small', two + '/moved');
         seen.push(fs.readFile(two + '/moved'), fs.stat(one + '/a/b/small'));
         fs.rm(one + '/link');
@@ -214,7 +246,7 @@ fn the_code_uses_the_files_of_its_folders() {
         seen.push(fs.readdir(one).map((entry) => entry.name));
         return seen.join(' ');"
     );
-    let expected = r#"100000 1,2 [[{"name":"a","kind":"folder"},{"name":"dangling","kind":"link"},{"name":"link","kind":"link"},{"name":"loop","kind":"link"}],[{"name":"large","kind":"file"},{"name":"small","kind":"file"}]] ["file","folder",null,null,null] 2 folder true true 1,2  100000 dangling,loop"#;
+    let expected = r#"100000 1,2 [[{"name":"a","kind":"folder"},{"name":"dangling","kind":"link"},{"name":"link","kind":"link"},{"name":"loop","kind":"link"}],[{"name":"large","kind":"file"},{"name":"small","kind":"file"}]] ["file","folder",null,null,null] 2 folder 1,2  100000 dangling,loop"#;
     assert_eq!(text_in(&body, folders(&[&one, &two])).as_deref(), Ok(expected));
 }
 
@@ -239,7 +271,6 @@ fn an_error_of_a_file_is_that_of_node() {
             () => fs.mkdir(root + '/f'), () => fs.mkdir(root + '/f/x/y'),
             () => fs.rename(root + '/no', root + '/y'), () => fs.rename(root + '/a', root + '/a/b/c'),
             () => fs.rename(root + '/f', root + '/a'),
-            () => fs.realpath(root + '/no'), () => fs.realpath(root + '/f/x'), () => fs.realpath(root + '/loop'),
         ]) {{
             try {{ call(); lines.push('no error'); }} catch (error) {{
                 lines.push(error.code + '|' + error.message.replaceAll(root, ''));
@@ -262,9 +293,6 @@ fn an_error_of_a_file_is_that_of_node() {
         "ENOENT|ENOENT: no such file or directory, rename '/no' -> '/y'",
         "EINVAL|EINVAL: invalid argument, rename '/a' -> '/a/b/c'",
         "EISDIR|EISDIR: illegal operation on a directory, rename '/f' -> '/a'",
-        "ENOENT|ENOENT: no such file or directory, lstat '/no'",
-        "ENOTDIR|ENOTDIR: not a directory, lstat '/f/x'",
-        "ELOOP|ELOOP: too many symbolic links encountered, stat '/loop'",
     ];
     let folders = text_in(&body, folders(&[&root])).expect("the run passes");
     assert_eq!(folders.lines().collect::<Vec<_>>(), expected);
@@ -313,7 +341,6 @@ fn the_code_reaches_no_file_outside_its_folders() {
             "readFile(path)",
             "writeFile(path, new Uint8Array(1))",
             "readdir(path)",
-            "realpath(path)",
             "mkdir(path + '/made')",
             "rename(own, path + '/made')",
             "stat(path)",
@@ -361,7 +388,6 @@ fn the_code_only_reads_a_folder_that_it_does_not_change() {
     assert_eq!(run("readFile(outside + '/kept').length").as_deref(), Ok("4"));
     assert_eq!(run("stat(outside + '/kept').size").as_deref(), Ok("4"));
     assert_eq!(run("readdir(outside).length").as_deref(), Ok("1"));
-    assert_eq!(run("realpath(outside + '/kept')"), Ok(kept.display().to_string()));
     for call in [
         "writeFile(outside + '/kept', new Uint8Array(1))",
         "writeFile(outside + '/new', new Uint8Array(1))",

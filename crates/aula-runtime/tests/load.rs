@@ -1,6 +1,8 @@
-//! `host.modules`: the modules of a repository, which load when an import asks for them (ADR 16), and the errors of their
+//! `host.project`: the modules of a project, which load when an import asks for them (ADR 16), and the errors of their
 //! imports.
 
+#[path = "support/project.rs"]
+mod project;
 mod support;
 
 use std::collections::BTreeMap;
@@ -21,7 +23,7 @@ struct Repository {
 impl Repository {
     fn new(files: &[(&str, &str)]) -> Self {
         let root = TempDir::new().expect("a folder");
-        for (path, text) in files {
+        for (path, text) in project::PROJECT.iter().chain(files) {
             let path = root.path().join(path);
             fs::create_dir_all(path.parent().expect("a folder")).expect("the folder");
             fs::write(path, text).expect("the file");
@@ -29,43 +31,33 @@ impl Repository {
         Self { root, folder: "" }
     }
 
-    /// Runs `body`, which has `load(path)`, `graph()` and `shown(error)`: the text that it returns. The code of the run
+    /// Runs `body`, which has `load(host)`, `failed(loading)` and `shown(error)`: the text that it returns. No types are
+    /// checked. The code of the run
     /// reaches only the root. In the other isolates, `serve` gives what `other` returns.
     fn run_with(&self, body: &str, other: &str) -> String {
-        let index = Path::new(self.folder).join("index.ts");
-        let input = json!({
-            "root": self.root.path(),
-            "folder": self.folder,
-            "entry": "aula-entry.ts",
-            "text": format!("export {{ default }} from \"./{}\";\n", index.display()),
-            "stdin": ["stdin.ts", "import { two } from \"./two.ts\";\nexport default (): number => two;\n"],
-            "provided": ["@beff/aula"],
-        });
         let main = format!(
-            r#"const of = (host) => {{
-                const provided = () => "export const m = 'the m of aula';";
-                const load = async (path) => (await host.importModule(`tree:///${{path}}`, provided)).default;
-                const shown = (error) => {{
-                    const {{ code, message, location: at }} = error.diagnostic ?? {{ message: error.stack }};
-                    return `${{at?.file}}:${{at?.line}}:${{at?.col}} ${{code}}: ${{message}}`;
-                }};
-                const failed = (loading) => loading.then(() => "it loads", shown);
-                return {{ load, shown, failed, graph: () => host.modules.graph() }};
+            r#"export const provided = {{ "@beff/aula": {{ m: "the m of aula" }} }};
+            const load = async (host) => (await host.project.load()).default;
+            const shown = (error) => {{
+                const {{ code, message, location: at }} = error.diagnostic ?? {{ message: error.stack }};
+                return `${{at?.file}}:${{at?.line}}:${{at?.col}} ${{code}}: ${{message}}`;
             }};
+            const failed = (loading) => loading.then(() => "it loads", shown);
             export async function run(command, host) {{
-                host.modules.open({input});
-                const {{ load, shown, failed, graph }} = of(host);
+                const opened = host.project.open({folder:?}, "mix");
+                if (opened._tag === "Left") throw new Error(JSON.stringify(opened.left));
                 host.stdout(String(await (async () => {{ {body} }})()));
                 return 0;
             }}
             export async function serve(start, host) {{
-                const {{ load, shown, failed, graph }} = of(host);
                 return async () => ({{ value: await (async () => {{ {other} }})(), last: false }});
-            }}"#
+            }}"#,
+            folder = self.root.path().join(self.folder),
         );
         let folders = Folders::open([self.root.path()]).expect("the folder opens");
         let modules = BTreeMap::from([("main.js".to_owned(), main.into())]);
-        let (host, output) = support::host(folders);
+        let (mut host, output) = support::host(folders);
+        host.cwd = self.root.path().display().to_string();
         support::program(&modules).run(&support::command(), host).expect("the run ends");
         output.stdout.take()
     }
@@ -76,7 +68,7 @@ impl Repository {
 
     /// The error of the load of the entry: its place, its code and its message.
     fn error(&self) -> String {
-        self.run("return await failed(load('aula-entry.ts'))")
+        self.run("return await failed(load(host))")
     }
 }
 
@@ -93,25 +85,26 @@ fn a_module_loads_when_an_import_asks_for_it() {
         ("shared.ts", "export const SIZE: number = 2;\n"),
     ]);
     let ran = repository.run(
-        "const video = await load('aula-entry.ts');
-        const before = graph();
+        "const video = await load(host);
+        const before = host.project.graph();
         const { default: size } = await video.one();
-        return JSON.stringify({ size, before, after: graph() });",
+        return JSON.stringify({ size, before, after: host.project.graph() });",
     );
     let ran: Value = serde_json::from_str(&ran).expect("JSON");
     assert_eq!(ran["size"], 2);
-    let entry = json!({ "loads": ["aula-entry.ts", "index.ts"] });
+    let entry = json!({ "loads": ["aula-entry.ts", "index.ts", "theme.ts"] });
     assert_eq!(ran["before"]["parts"], json!([entry]));
     let lazy = json!({ "module": "one.ts", "loads": ["one.ts", "shared.ts"] });
     assert_eq!(ran["after"]["parts"], json!([entry, lazy]));
     // Each statement has its place, and an `import()` is no statement.
     let place = json!({ "file": "one.ts", "line": 1, "col": 22 });
     assert_eq!(
-        ran["after"]["imports"].as_array().expect("the modules")[1..],
+        ran["after"]["imports"].as_array().expect("the modules")[..],
         [
             json!({ "module": "index.ts", "packageModule": false, "imports": [] }),
             json!({ "module": "one.ts", "packageModule": false, "imports": [{ "module": "shared.ts", "place": place }] }),
             json!({ "module": "shared.ts", "packageModule": false, "imports": [] }),
+            json!({ "module": "theme.ts", "packageModule": false, "imports": [] }),
         ]
     );
 }
@@ -135,7 +128,7 @@ export default [m, twice(2), Side.Right, logo.file, logo[Symbol.for(\"aula.asset
         ("a font.ttf", ""),
         ("sizes.json", "{ \"a\": 5 }"),
     ];
-    let values = Repository::new(&files).run("return JSON.stringify(await load('aula-entry.ts'))");
+    let values = Repository::new(&files).run("return JSON.stringify(await load(host))");
     let expected =
         json!(["the m of aula", 4, 2, "pictures/logo.svg", true, "a font.ttf", 5]).to_string();
     assert_eq!(values, expected);
@@ -151,7 +144,7 @@ fn modules_that_import_each_other_load() {
         ("two.ts", "import { one } from \"./index.ts\";\nexport const two = () => one + 1;\n"),
     ];
     let cycle = Repository::new(&files);
-    assert_eq!(cycle.run("return (await load('aula-entry.ts'))()"), "3");
+    assert_eq!(cycle.run("return (await load(host))()"), "3");
 }
 
 #[test]
@@ -160,17 +153,11 @@ fn an_import_call_with_a_path_in_a_variable_loads_the_file() {
     let files = [("index.ts", index), ("one.ts", "export default 1;\n")];
     let repository = Repository::new(&files);
     let ran = repository.run(
-        "const get = await load('aula-entry.ts');
+        "const get = await load(host);
         return `${(await get('one')).default}, ${await failed(get('gone'))}`;",
     );
     let gone = "import-missing: no file \"./gone.ts\" (looked for gone.ts)";
     assert_eq!(ran, format!("1, undefined:undefined:undefined {gone}"));
-}
-
-#[test]
-fn a_module_on_stdin_imports_the_files() {
-    let files = [("index.ts", "export default 1;\n"), ("two.ts", "export const two = 2;\n")];
-    assert_eq!(Repository::new(&files).run("return (await load('stdin.ts'))()"), "2");
 }
 
 #[test]
@@ -181,13 +168,13 @@ fn the_isolates_run_the_same_text_and_have_their_own_modules() {
     let file = repository.root.path().join("count.ts");
     // The file changes while the run goes on.
     let body = format!(
-        "const next = await load('aula-entry.ts');
+        "const next = await load(host);
         next();
         host.fs.writeFile({file:?}, new TextEncoder().encode('export const count = {{ now: 50 }};'));
         const other = (await host.isolates.run(host.isolates.add(null), null)).value;
         return `${{next()}} ${{other}}`;"
     );
-    let ran = repository.run_with(&body, "return (await load('aula-entry.ts'))()");
+    let ran = repository.run_with(&body, "return (await load(host))()");
     assert_eq!(ran, "1 0");
 }
 
@@ -255,7 +242,7 @@ fn a_common_js_module_is_an_error_at_its_import() {
     // A script that uses none of the names of CommonJS is an ES module with no exports.
     let index = "import \"./plain.js\";\nexport default globalThis.plain;\n";
     let files = [("index.ts", index), ("plain.js", "globalThis.plain = 1;\n")];
-    assert_eq!(Repository::new(&files).run("return await load('aula-entry.ts')"), "1");
+    assert_eq!(Repository::new(&files).run("return await load(host)"), "1");
 }
 
 #[test]
@@ -270,6 +257,8 @@ fn an_import_cannot_leave_the_folder_of_aula_json() {
         let index = format!("export {{ default }} from \"{name}\";\n");
         let mut repository = Repository::new(&[
             ("in/index.ts", &index),
+            ("in/aula.json", project::PROJECT[0].1),
+            ("in/theme.ts", project::PROJECT[1].1),
             ("out.ts", "export default 1;\n"),
             ("node_modules/wrong/package.json", "{ \"main\": \"../../out.ts\" }"),
             ("node_modules/kit/package.json", "{}"),
@@ -307,7 +296,7 @@ fn a_package_is_found_as_node_finds_it() {
         ("path", "path/a.js", "{}", "a.js"),
     ] {
         let repository = of(name, import, manifest, file);
-        assert_eq!(repository.run("return await load('aula-entry.ts')"), "found it", "{name}");
+        assert_eq!(repository.run("return await load(host)"), "found it", "{name}");
     }
     for (name, manifest, expected) in [
         ("empty", "{}", "node_modules/empty/package.json gives no target for \".\""),
@@ -323,6 +312,21 @@ fn a_package_is_found_as_node_finds_it() {
 }
 
 #[test]
+fn only_a_file_that_an_import_loaded_is_media() {
+    let index = "import logo from \"./pictures/logo.svg\";\nexport default logo;\n";
+    let files =
+        [("index.ts", index), ("pictures/logo.svg", "<svg/>"), ("pictures/other.svg", "<svg/>")];
+    let ran = Repository::new(&files).run(
+        "const { file } = await load(host);
+        const { project } = host;
+        const text = new TextDecoder().decode(project.readMedia(file));
+        const sizes = [file, 'pictures/other.svg', 'pictures/../pictures/logo.svg', 'index.ts', 'aula.json'];
+        return JSON.stringify([text, sizes.map(project.mediaSize), project.file(file).endsWith('/' + file)]);",
+    );
+    assert_eq!(ran, r#"["<svg/>",[6,null,null,null,null],true]"#);
+}
+
+#[test]
 fn a_place_in_the_code_has_its_place_in_the_file() {
     let index = "type A = { a: string };
 
@@ -331,11 +335,11 @@ export default (): never => {
 };
 ";
     let ran = Repository::new(&[("index.ts", index)]).run(
-        "const fail = await load('aula-entry.ts');
+        "const fail = await load(host);
         try { fail(); } catch (error) {
             const [, line, col] = /tree:...index.ts:(\\d+):(\\d+)/.exec(error.stack);
-            const place = host.modules.original('tree:///index.ts', Number(line), Number(col));
-            return JSON.stringify([place, host.modules.original('file:///main.js', 1, 1)]);
+            const place = host.project.place('tree:///index.ts', Number(line), Number(col));
+            return JSON.stringify([place, host.project.place('file:///main.js', 1, 1)]);
         }",
     );
     assert_eq!(ran, r#"[["index.ts",4,34],null]"#);

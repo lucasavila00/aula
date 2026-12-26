@@ -9,8 +9,6 @@
 //   code drew. The end of a line that draws itself moves in steps in the oracle, because the number
 //   of its curves changes: there the two differ by the move of a part of one step.
 
-import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
-import * as fs from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -31,7 +29,6 @@ import {
 } from "aula-engine";
 import { expect, test } from "vitest";
 
-import type { FsCapability } from "aula-project/program";
 import { texts } from "../../aula-video/src/chapters.ts";
 import { loadFixtures } from "../../aula-project/test/loaded-fixture.ts";
 import { pageEngine } from "aula-engine/test";
@@ -40,12 +37,11 @@ import { pageEngine } from "aula-engine/test";
 const tested = await pageEngine();
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
-const capabilities = Capabilities.create<
-  AssetsCapability | FsCapability | HighlightCapability | RunStorageCapability | TexCapability
->({
-  ...tested,
-  fs: { ...fs, existsSync, readFileSync, realpathSync, statSync },
-});
+const capabilities = Capabilities.create<AssetsCapability | HighlightCapability | RunStorageCapability | TexCapability>(
+  {
+    ...tested,
+  },
+);
 
 /** The errors of a number of a command, by what it is. */
 const ERROR = { point: 0.2, paint: 0.0011, width: 0.011 };

@@ -2,12 +2,14 @@
 
 mod support;
 
+use std::fs;
+use std::path::Path;
 use std::sync::Arc;
 use std::sync::mpsc::channel;
 use std::thread;
 use std::time::Duration;
 
-use aula_runtime::{Folders, Kept, Program, RunError, RunStop};
+use aula_runtime::{Disk, Folders, Kept, Program, RunError, RunStop};
 use support::{host, program};
 
 fn no_files() -> Folders {
@@ -31,14 +33,28 @@ fn text(kept: &Arc<Kept>, body: &str) -> String {
 /// The first run compiles the module, and the next one finds it. A run with another `Kept` does not.
 #[test]
 fn the_next_run_finds_the_compiled_module() {
-    let keep =
-        "const module = await WebAssembly.compile(new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0]));
-                host.wasm.keep('empty', module)";
-    let get = "host.stdout(String(host.wasm.get('empty') instanceof WebAssembly.Module))";
+    let folder = Path::new(env!("CARGO_TARGET_TMPDIR")).join("compiled");
+    fs::create_dir_all(&folder).expect("the folder is made");
+    let file = folder.join("empty.wasm");
+    fs::write(&file, b"\0asm\x01\0\0\0").expect("the file is written");
+    let main = format!(
+        "const own = WebAssembly;
+        export const run = (_, host) => host.wasm('file://{}') instanceof own.Module ? 0 : 1;",
+        file.display()
+    );
+    let modules = [("main.js".to_owned(), main.into())].into();
+    let ran = |kept: &Arc<Kept>| {
+        let program = Program { kept: Arc::clone(kept), ..program(&modules) };
+        program.run(&support::command(), host(Disk::default()).0)
+    };
     let kept = new_kept();
-    text(&kept, keep);
-    assert_eq!(text(&kept, get), "true");
-    assert_eq!(text(&new_kept(), get), "false");
+    assert_eq!(ran(&kept), Ok(0));
+    fs::remove_file(&file).expect("the file goes");
+    assert_eq!(ran(&kept), Ok(0));
+    let RunError::Code(error) = ran(&new_kept()).expect_err("the file is not there") else {
+        panic!("another error")
+    };
+    assert!(error.contains("ENOENT"), "{error}");
 }
 
 #[test]

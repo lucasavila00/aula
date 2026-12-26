@@ -52,10 +52,12 @@ pub struct Output {
 pub struct TestHost {
     files: Arc<dyn Files>,
     output: Output,
+    pub cwd: String,
+    pub stdin: String,
     pub variables: BTreeMap<String, String>,
-    /// The program that is ffmpeg.
     /// The program `tsc`: that of aula.
     pub tsc: PathBuf,
+    /// The program that is ffmpeg.
     pub ffmpeg: Option<&'static str>,
     pub cores: u32,
     pub free: FreeMemory,
@@ -70,6 +72,8 @@ pub fn host(files: impl Files + 'static) -> (TestHost, Output) {
         TestHost {
             files: Arc::new(files),
             output: output.clone(),
+            cwd: "/work".to_owned(),
+            stdin: String::new(),
             variables: [("NAME".to_owned(), "é".to_owned())].into(),
             tsc: tsc(),
             ffmpeg: None,
@@ -93,7 +97,7 @@ fn tsc() -> PathBuf {
 impl Host for TestHost {
     fn env(&self) -> Env {
         Env {
-            cwd: "/work".to_owned(),
+            cwd: self.cwd.clone(),
             home: "/home/a".to_owned(),
             temp: "/tmp".to_owned(),
             cores: self.cores,
@@ -117,7 +121,7 @@ impl Host for TestHost {
         Ok(())
     }
     fn stdin(&mut self) -> io::Result<String> {
-        Ok(String::new())
+        Ok(self.stdin.clone())
     }
     fn install(&mut self, folder: &str, version: &str, dry_run: bool) -> io::Result<StepResult> {
         if dry_run {

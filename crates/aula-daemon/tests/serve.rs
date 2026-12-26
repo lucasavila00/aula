@@ -26,7 +26,7 @@ const SOON: Duration = Duration::from_secs(5);
 const COMMANDS: &str = "
     const commands = {
         print: (args, host) => { host.stdout('out'); host.stderr('err'); return 3; },
-        shows: (args, host) => { host.stdout([host.env.cwd, host.env.temp, host.stdin()].join()); return 0; },
+        shows: (args, host) => { host.stdout([host.env.cwd, host.env.temp].join()); return 0; },
         writes: (args, host) => { host.fs.writeFile(args[1], new Uint8Array(1)); host.fs.mkdir(args[1] + '-folder'); return 0; },
         throws: () => { throw new Error('no'); },
         endless: (args, host) => { host.stdout('started'); for (;;); },
@@ -177,10 +177,10 @@ fn a_command_gives_its_output_and_its_exit_code() {
 }
 
 #[test]
-fn the_environment_and_stdin_are_those_of_the_client() {
+fn the_environment_is_that_of_the_client() {
     let daemon = Served::start("environment", LONG);
     let mut client = daemon.run("shows");
-    assert_eq!(next(&mut client), out(Stream::Stdout, "/work,/tmp,in"));
+    assert_eq!(next(&mut client), out(Stream::Stdout, "/work,/tmp"));
     assert_eq!(next(&mut client), end(0));
     daemon.stop();
     daemon.ends("stop");

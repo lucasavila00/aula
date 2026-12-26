@@ -25,15 +25,17 @@ use std::{fs, iter};
 
 use aula_diagnostic::{Diagnostic, Location};
 use aula_site::modules::{
-    TypesInput, TypesVideos, folder_of, in_folder, in_package, is_relative, outside_import,
+    TypesVideos, folder_of, in_folder, in_package, is_relative, outside_import,
 };
+use aula_site::repository::ENTRY;
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 
 use crate::host::Failure;
 use crate::imports::{How, Place, Written};
-use crate::load::{Loader, Named};
+use crate::load::Named;
+use crate::project;
 use crate::{Files, TSCONFIG};
 use client::{Base, Open, Tsc};
 use reader::Reader;
@@ -145,37 +147,40 @@ struct Walk {
 pub struct Check {
     tsc: Arc<Tsc>,
     reader: Reader,
-    input: TypesInput,
-    /// `root` with no link in it.
+    /// The types of the packages that aula provides, and of their dependencies: the absolute path of a `node_modules`
+    /// folder.
+    types: String,
+    /// The root of the tree, with no link in it.
     root: PathBuf,
     /// The lazy parts that loaded.
     parts: HashSet<String>,
     /// The files that a question had.
     seen: HashSet<String>,
     /// What finds the file of an import when the code runs.
-    loader: Arc<Loader>,
+    project: Arc<project::Project>,
     /// The file of the project that each file of a package is, when the package is a link into the project.
     linked: HashMap<String, Option<String>>,
 }
 
-/// The check of the repository `input`, with its `tsc` in `open`, or a new one of the program `tsc` (`Host::tsc`).
+/// The check of the types of `project`, with its `tsc` in `open`, or a new one of the program `tsc` (`Host::tsc`).
 pub fn start(
     open: &Open,
     files: Arc<dyn Files>,
     tsc: &Path,
-    input: TypesInput,
-    loader: Arc<Loader>,
+    types: String,
+    project: Arc<project::Project>,
 ) -> Result<Check, Failure> {
     let failed = |what: &str| {
         let what = what.to_owned();
         move |error| Failure::of_file(&error, &what)
     };
+    let input = project.loader.input();
     let root = files.real(Path::new(&input.root)).map_err(failed("realpath"))?;
     // `tsc` finds the types of the language next to itself, with no link in the path.
     let program = fs::canonicalize(tsc).map_err(failed("realpath"))?;
     let language = program.parent().unwrap_or(&program).to_owned();
-    let written = iter::once((&input.entry, &input.text))
-        .chain(input.stdin.as_ref().map(|(path, text)| (path, text)))
+    let written = iter::once((ENTRY, &input.entry))
+        .chain(input.code.as_ref().map(|(path, text)| (&**path, text)))
         .map(|(path, text)| (root.join(path), text.clone()))
         .chain([(part_in(&language), PART.to_owned())])
         .collect();
@@ -184,11 +189,11 @@ pub fn start(
     Ok(Check {
         tsc,
         reader: Reader::new(files, language, written, folder),
-        input,
+        types,
         root,
         parts: HashSet::new(),
         seen: HashSet::new(),
-        loader,
+        project,
         linked: HashMap::new(),
     })
 }
@@ -227,8 +232,8 @@ impl Check {
         let options = parsed["options"].clone();
         let mut files = vec![part];
         let mut provided = Vec::new();
-        for name in &self.input.provided {
-            let folder = Path::new(&self.input.types).join(name);
+        for name in &Arc::clone(&self.project).loader.input().provided {
+            let folder = Path::new(&self.types).join(name);
             let text = self.reader.text(&folder.join("package.json"));
             let text = text.ok_or_else(|| format!("aula has no types of {name}"))?;
             let manifest: Manifest = serde_json::from_str(&text)
@@ -255,14 +260,14 @@ impl Check {
         let of_command = self.parts.iter().cloned().chain(used).collect();
         self.walk(of_command, &HashSet::new(), &mut walk);
         let unused: HashSet<String> = unused.into_iter().collect();
-        self.walk(vec![self.input.entry.clone()], &unused, &mut walk);
+        self.walk(vec![ENTRY.to_owned()], &unused, &mut walk);
         let resolutions = self.resolutions(&walk);
 
         // A file with the `import()` of a part that loads now has a new type there.
         let mut asked = Vec::new();
         for (name, imports) in &walk.files {
             // aula wrote the entry.
-            if *name == self.input.entry || !walk.counted.contains(name) {
+            if name == ENTRY || !walk.counted.contains(name) {
                 continue;
             }
             let new = self.seen.insert(name.clone());
@@ -274,7 +279,9 @@ impl Check {
                 asked.push(name.clone());
             }
         }
-        let roots = iter::once(&self.input.entry).chain(&asked).filter(|name| is_checked(name));
+        let roots = iter::once(ENTRY)
+            .chain(asked.iter().map(String::as_str))
+            .filter(|name| is_checked(name));
         let roots: Vec<PathBuf> = roots.map(|name| self.root.join(name)).collect();
         let project = self.program(&roots, &resolutions)?;
         let known: HashSet<String> = self.ask(
@@ -295,20 +302,22 @@ impl Check {
             self.ask("releaseModuleResolver", &json!({ "resolver": project.resolver }))?;
         // Each file has its errors together, in the order of its lines.
         errors.sort_by(|a, b| a.location.cmp(&b.location));
-        Ok(errors)
+        Ok(errors.into_iter().map(|one| self.project.named(one)).collect())
     }
 
     /// The file that `specifier` names in the module `importer`: one of the project when a package is a link to it.
     fn target(&mut self, importer: &str, specifier: &str) -> Option<String> {
-        let Ok(Named::File(path)) = self.loader.resolve(importer, specifier) else { return None };
+        let Ok(Named::File(path)) = self.project.loader.resolve(importer, specifier) else {
+            return None;
+        };
         if !in_package(&path) {
             return Some(path);
         }
-        let Self { linked, reader, root, input, .. } = self;
+        let Self { linked, reader, root, project, .. } = self;
         let found = linked.entry(path.clone()).or_insert_with(|| {
             let real = reader.real(&root.join(&path));
             let name = real.strip_prefix(root).ok()?.to_string_lossy().into_owned();
-            (in_folder(&input.folder, &name) && !in_package(&name)).then_some(name)
+            (in_folder(&project.loader.input().folder, &name) && !in_package(&name)).then_some(name)
         });
         Some(found.clone().unwrap_or(path))
     }
@@ -325,7 +334,7 @@ impl Check {
             if !counts_now && walk.files.contains_key(&name) {
                 continue;
             }
-            let imports = self.loader.imports(&name);
+            let imports = self.project.loader.imports(&name);
             for one in &imports {
                 if matches!(one.how, How::Lazy | How::Require) {
                     continue;
@@ -424,7 +433,8 @@ impl Check {
         let mut errors = Vec::new();
         for source in sources {
             for Written { specifier, at, .. } in &source.imports {
-                let problem = outside_import(&self.input.folder, &source.name, specifier);
+                let problem =
+                    outside_import(&self.project.loader.input().folder, &source.name, specifier);
                 let Some(problem) = problem else { continue };
                 let place = Location::new(&source.name, at.0, at.1);
                 // TypeScript has an error at the same place: it does not get the file.
@@ -464,14 +474,14 @@ impl Check {
         }
         let at = place_of(error);
         let written = source.imports.iter().find(|one| one.at == at);
-        written.is_some_and(|one| self.loader.resolve(&source.name, &one.specifier).is_ok())
+        written.is_some_and(|one| self.project.loader.resolve(&source.name, &one.specifier).is_ok())
     }
 
     /// `text` as aula shows it. `typeof import("…")` has the path of a module: from the project, or the name of the
     /// package of aula.
     fn shown(&self, text: &str) -> String {
         const PACKAGE: &str = "import(\"@beff/";
-        let text = text.replace(&format!("{}/", self.input.types), "");
+        let text = text.replace(&format!("{}/", self.types), "");
         let mut parts = text.split(PACKAGE);
         let mut shown = parts.next().unwrap_or_default().to_owned();
         for part in parts {

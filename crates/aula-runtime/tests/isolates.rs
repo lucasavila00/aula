@@ -1,5 +1,7 @@
 //! The other isolates of a run: what they do at the same time, how they end, and what they cannot do.
 
+#[path = "support/project.rs"]
+mod project;
 #[path = "support/runs.rs"]
 mod runs;
 mod support;
@@ -39,21 +41,17 @@ fn output(serve: &str, body: &str) -> String {
     run(serve, body).expect("the run ends").1.stdout.take()
 }
 
-/// Each result is that of its call, with a copy of its value and the output of that call. The isolates have the module
-/// that the run compiled.
+/// Each result is that of its call, with a copy of its value and the output of that call.
 #[test]
 fn isolates_do_the_calls_of_a_run() {
     let serve = "
         console.log('loaded');
-        const { exports } = await WebAssembly.instantiate(host.wasm.get('empty'), {});
         return async ({ i, bytes }) => {
             console.log(`call ${i}`);
             await new Promise((done) => setTimeout(done, 5));
-            return { value: { sum: start.base + i, bytes, none: undefined, exports: Object.keys(exports) } };
+            return { value: { sum: start.base + i, bytes, none: undefined } };
         };";
     let run = "
-        const module = await WebAssembly.compile(new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0]));
-        host.wasm.keep('empty', module);
         const calls = Array.from({ length: 20 }, (_, i) => go({ i, bytes: new Uint8Array([i]) }));
         for (const [i, { value, printed }] of (await Promise.all(calls)).entries()) {
             if (value.sum !== 100 + i || value.bytes[0] !== i || !('none' in value)) throw new Error(`call ${i}`);
@@ -89,7 +87,7 @@ fn an_isolate_that_does_not_start_is_an_error_of_the_call() {
     assert_eq!(output("return 1", error), "serve of main.js gave no function");
     let none = "return host.isolates.run(host.isolates.add(1), 1).catch((error) => error.message)";
     let none = text_in(none, folders(&[]));
-    assert_eq!(none.as_deref(), Ok("main.js exports no function serve"));
+    assert_eq!(none.as_deref(), Ok("the program exports no function serve"));
 }
 
 /// The end of the run ends each isolate, whatever it does.
@@ -128,7 +126,7 @@ fn an_isolate_has_no_more_than_the_run() {
              await tried(() => host.fetch('https://example.com/', {{ method: 'GET', headers: {{}} }})),
              await tried(() => host.fs.writeFile('{0}/a.txt', new Uint8Array(1))),
              await tried(() => host.fs.mkdir('{0}/new')),
-             'isolates' in host || 'types' in host,
+             'isolates' in host || 'open' in host.project,
              Object.getOwnPropertyNames(globalThis).includes('host'),
          ] }});
          export async function run(command, host) {{
@@ -246,14 +244,23 @@ fn a_step_with_no_end_ends_its_run() {
     };
     assert_eq!(ran("() => { for (;;); }"), Err(RunError::Step(STEP)));
     // A module that the code of the run loads, as a chapter: the first isolate runs it.
-    let chapter = "
-        export async function run(command, host) {
-            await host.importModule('file:///made/chapter.js', () => 'for (;;) {}');
+    let folder = Path::new(env!("CARGO_TARGET_TMPDIR")).join("endless");
+    fs::create_dir_all(&folder).expect("the folder is made");
+    for (name, text) in project::PROJECT.into_iter().chain([("index.ts", "for (;;) {}\n")]) {
+        fs::write(folder.join(name), text).expect("the file is written");
+    }
+    let chapter = format!(
+        "export const provided = {{}};
+        export async function run(command, host) {{
+            host.project.open({folder:?}, 'mix');
+            await host.project.load();
             return 0;
-        }";
-    let modules = [("main.js".to_owned(), chapter.to_owned().into())].into();
+        }}"
+    );
+    let modules = [("main.js".to_owned(), chapter.into())].into();
     let program = Program { step: STEP, ..program(&modules) };
-    assert_eq!(program.run(&support::command(), host(folders(&[])).0), Err(RunError::Step(STEP)));
+    let ended = program.run(&support::command(), host(folders(&[&folder])).0);
+    assert_eq!(ended, Err(RunError::Step(STEP)));
     assert_eq!(ran("() => ({ value: 7 })"), Ok(7));
 }
 

@@ -5,7 +5,11 @@ use aula_diagnostic::{Diagnostic, Location};
 use serde::Serialize;
 use ts_rs::TS;
 
+use crate::modules::{folder_of, package_file};
 use crate::paths::{relative, resolve};
+
+/// The module that a command imports first, from the root of the tree. It is no file: aula writes it.
+pub const ENTRY: &str = "aula-entry.ts";
 
 /// The module that an `aula.json` names: its entry module or its theme module.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -46,6 +50,64 @@ pub struct DeclaredRepository {
     pub theme_path: String,
     /// The display path of the entry module from the working directory.
     pub entry_name: String,
+}
+
+impl DeclaredRepository {
+    /// The folder of `aula.json` from `tree_root`: `""` for the root.
+    #[must_use]
+    pub fn json_folder(&self) -> &str {
+        folder_of(&self.file)
+    }
+
+    /// The text of the module `ENTRY`: it gives the entry module and the theme module, so one import loads both. A
+    /// module with no default export gives undefined.
+    #[must_use]
+    pub fn entry(&self) -> String {
+        let entry = import_all("entry", &self.entry_path);
+        self.with_theme(&format!("{entry}export default entry.default;\n"))
+    }
+
+    /// The text of the module `ENTRY` of `aula draw`: its default export imports the module `code`, a lazy part. It
+    /// imports no video.
+    #[must_use]
+    pub fn drawing_entry(&self, code: &str) -> String {
+        self.with_theme(&format!("export default () => import({});\n", quoted(code)))
+    }
+
+    fn with_theme(&self, code: &str) -> String {
+        let theme = import_all("theme", &self.theme_path);
+        format!("{theme}{code}export const __aulaTheme = theme.default;\n")
+    }
+
+    /// The name of the module or the file `path` of the tree, as the messages show it from the working directory
+    /// `cwd`: `node_modules/<name>/…` for a file of a package. `None` for a file of aula.
+    #[must_use]
+    pub fn name(&self, cwd: &str, path: &str) -> Option<String> {
+        match package_file(path) {
+            Some((package, _)) if package.starts_with("@beff/aula") => None,
+            Some((package, file)) => Some(format!("node_modules/{package}/{file}")),
+            None => Some(relative(cwd, &resolve(&self.tree_root, path))),
+        }
+    }
+}
+
+/// `path` as the name of a module next to `ENTRY`.
+fn quoted(path: &str) -> String {
+    serde_json::Value::from(format!("./{path}")).to_string()
+}
+
+/// The import of all of the module `path`, as `name`.
+fn import_all(name: &str, path: &str) -> String {
+    format!("import * as {name} from {};\n", quoted(path))
+}
+
+/// The error of the folder `folder`, which has no `aula.json`.
+#[must_use]
+pub fn no_aula_json(folder: &str) -> Diagnostic {
+    Diagnostic::error(format!("no aula.json in {folder}")).code("no-aula-json").hint(format!(
+        "create {folder}/aula.json: {{\"entry\": \"./video.ts\", \"theme\": \"./theme.ts\", \"language\": \"en\"}}. \
+         \"entry\" names the module whose default export is AulaVideo(...) or AulaPlaylist(...)."
+    ))
 }
 
 /// `at` as the messages name it from the working directory `cwd`.
@@ -161,5 +223,18 @@ mod tests {
         assert_eq!(outside.tree_root, "/work/videos/en");
         assert_eq!((&*outside.file, &*outside.entry_path), ("aula.json", "index.ts"));
         assert_eq!(outside.entry_name, "../work/videos/en/index.ts");
+        assert_eq!(outside.name("/other", "a.ts").as_deref(), Some("../work/videos/en/a.ts"));
+    }
+    #[test]
+    fn a_file_has_its_name_from_the_working_directory_and_aula_has_none() {
+        let project = from("/work/videos", &["index.ts", "theme.ts"]).unwrap();
+        for (path, name) in [
+            ("en/a.ts", Some("en/a.ts")),
+            ("node_modules/kit/logo.svg", Some("node_modules/kit/logo.svg")),
+            ("en/node_modules/@a/kit/b/logo.svg", Some("node_modules/@a/kit/b/logo.svg")),
+            ("node_modules/@beff/aula/x.ts", None),
+        ] {
+            assert_eq!(project.name("/work/videos", path).as_deref(), name, "{path}");
+        }
     }
 }

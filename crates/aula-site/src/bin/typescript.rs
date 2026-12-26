@@ -3,7 +3,7 @@
 //! packages/aula-engine.
 
 use aula_site::link_id::LinkedVideo;
-use aula_site::modules::{ModulesInput, TypesInput, TypesVideos};
+use aula_site::modules::TypesVideos;
 use aula_site::render::{Clip, Pictures, Ran};
 use aula_site::repository::DeclaredRepository;
 use aula_site::{
@@ -25,8 +25,6 @@ fn main() {
     file.add::<Pictures>();
     file.add::<Clip>();
     file.add::<Ran>();
-    file.add::<ModulesInput>();
-    file.add::<TypesInput>();
     file.add::<TypesVideos>();
     print!("{}", file.text("aula-site", ""));
 }

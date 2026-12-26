@@ -65,9 +65,9 @@ function recordingHost(host: Host, files: Map<string, MediaSource>): Host {
   if (media == null) return host;
   return {
     ...host,
-    media: (path) => {
-      const source = media(path);
-      if (source != null && isShown(path)) files.set(path, source);
+    media: (file) => {
+      const source = media(file);
+      if (source != null && isShown(file)) files.set(file, source);
       return source;
     },
   };

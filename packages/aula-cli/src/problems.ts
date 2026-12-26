@@ -4,16 +4,14 @@ import type { LogCapability } from "aula-engine/capability";
 import type { Capabilities } from "@beff/diy";
 
 import { type AssetsCapability, diagnosticsOf, getEngineMemoized, type RunStorageCapability } from "aula-engine";
-import type { FsCapability } from "aula-project/program";
 
-import { host } from "./video.ts";
+import { noProjectHost } from "./video.ts";
 
 /** Runs `run`, a command with `--json`, named `name`: an error that stops it prints as one JSON
  * object, with the error as its finding, made as the text output makes it, and the exit code is
  * 1. */
 export async function runJson(
-  capabilities: Capabilities<AssetsCapability | FsCapability | LogCapability | RunStorageCapability>,
-  cwd: string,
+  capabilities: Capabilities<AssetsCapability | LogCapability | RunStorageCapability>,
   name: string,
   run: () => Promise<number>,
 ): Promise<number> {
@@ -22,7 +20,7 @@ export async function runJson(
   } catch (error: unknown) {
     if (!(error instanceof Error)) throw error;
     const engine = await getEngineMemoized(capabilities);
-    const diagnostics = diagnosticsOf(capabilities, error, host(capabilities, cwd));
+    const diagnostics = diagnosticsOf(capabilities, error, noProjectHost(capabilities));
     capabilities.log.out(engine.report.checkErrorJson(name, diagnostics));
     return 1;
   }

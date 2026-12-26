@@ -7,18 +7,20 @@ use std::sync::Arc;
 use aula_diagnostic::Diagnostic;
 use aula_media::extension;
 use aula_site::modules::{
-    ModulesInput, folder_of, in_folder, in_package, is_known_file, is_relative, join, missing_file,
-    outside_file, outside_import, unknown_file,
+    folder_of, in_folder, in_package, is_known_file, is_relative, join, missing_file, outside_file,
+    outside_import, package_file, package_of, unknown_file,
 };
+use aula_site::repository::ENTRY;
 use serde::Deserialize;
 use serde_json::Value;
 
+use super::Input;
 use crate::{Files, Kind};
 
 /// The files of a repository and of its packages, and its modules that are no files.
 pub struct Tree {
     files: Arc<dyn Files>,
-    pub input: ModulesInput,
+    pub input: Input,
 }
 
 /// The part of a `package.json` that names the module of the package.
@@ -39,13 +41,13 @@ pub enum Named {
 }
 
 impl Tree {
-    pub fn new(files: Arc<dyn Files>, input: ModulesInput) -> Self {
+    pub fn new(files: Arc<dyn Files>, input: Input) -> Self {
         Self { files, input }
     }
 
     /// The path on the disk of `path`. A package that is not in the `node_modules` of the root is in that of the
     /// first folder above it that has the package.
-    fn on_disk(&self, path: &str) -> PathBuf {
+    pub fn on_disk(&self, path: &str) -> PathBuf {
         let root = Path::new(&self.input.root);
         let at = root.join(path);
         let Some(inside) = path.strip_prefix("node_modules/") else { return at };
@@ -58,11 +60,11 @@ impl Tree {
 
     /// The text of the module `path` that is no file.
     fn written(&self, path: &str) -> Option<&String> {
-        let ModulesInput { entry, text, stdin, .. } = &self.input;
-        if path == entry {
-            return Some(text);
+        let Input { entry, code, .. } = &self.input;
+        if path == ENTRY {
+            return Some(entry);
         }
-        stdin.as_ref().filter(|(name, _)| name == path).map(|(_, text)| text)
+        code.as_ref().filter(|(name, _)| name == path).map(|(_, text)| text)
     }
 
     fn is_file(&self, path: &str) -> bool {
@@ -154,24 +156,14 @@ impl Tree {
 
 /// The error of the import of the CommonJS module `path`. It has no place: that is the place of the import.
 pub fn common_js(path: &str) -> Diagnostic {
-    let inside = path.rsplit_once("node_modules/").map(|(_, inside)| package_of(inside).0);
-    let (what, fix) = match inside {
-        Some(name) => (format!("the package \"{name}\""), "use a package that has ES modules"),
+    let (what, fix) = match package_file(path) {
+        Some((name, _)) => (format!("the package \"{name}\""), "use a package that has ES modules"),
         None => (
             path.to_owned(),
             "write `import` and `export` in it, not `require` and `module.exports`",
         ),
     };
     Diagnostic::error(format!("{what} is CommonJS: aula loads only ES modules")).hint(fix)
-}
-
-/// The name of the package of `specifier`, and the path in it: `@a/b/c` is `@a/b` and `c`.
-fn package_of(specifier: &str) -> (&str, &str) {
-    let parts = if specifier.starts_with('@') { 2 } else { 1 };
-    match specifier.match_indices('/').nth(parts - 1) {
-        Some((at, _)) => (&specifier[..at], &specifier[at + 1..]),
-        None => (specifier, ""),
-    }
 }
 
 /// The part of `exports` that is no target, if any.
