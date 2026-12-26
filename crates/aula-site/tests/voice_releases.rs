@@ -1,0 +1,216 @@
+//! The weight files of the live voices, against the releases of aula-voice that they come from. `weight_file` makes
+//! a float32 file from the raw model of a release, and `aula_voice.avw2` of aula-voice makes the hosted file from it, in
+//! int8 and f16. The test checks that:
+//!
+//! - the float32 file has its pinned SHA-256, and the engine has the settings of the release: it loads the file;
+//! - with the float32 file of the Spanish voice, the engine gives the durations of ONNX Runtime and nearly its audio.
+//!   ONNX Runtime needs a minute to open a model, so its output is a file, which
+//!   `packages/tts-tests/scripts/onnx-output.ts` writes. The engine has no code for one language, so one voice is enough;
+//! - the hosted file of each voice gives the durations of the float32 file, and nearly its audio.
+//!
+//! The audio is not the bytes of ONNX Runtime. The model turns the phase of a sound that the engine makes, and that phase
+//! is a sum over all the samples before it: one rounding step turns all that follows. In some frames the phase is so
+//! sensitive that PyTorch differs from itself. So the phase has the median over the frames, because a fault in it is in
+//! many frames, and the worst frames have the levels that the model asks for, which do not depend on the phase.
+//!
+//! The files (about 180 MB) come from the asset cache. A file that is not there is downloaded one time.
+
+use std::path::PathBuf;
+use std::process::Command;
+use std::{array, env, fs};
+
+use aula_contract::NarrationLanguage;
+use aula_site::catalog::voice_files;
+use aula_voice_tts::{Engine, HOP, Options, Speech, tokens, weight_file};
+use sha2::{Digest, Sha256};
+
+/// The raw model of a release.
+struct Release {
+    language: NarrationLanguage,
+    tag: &'static str,
+    /// The SHA-256 of `model.safetensors`, of `config.json` and of the float32 file.
+    model: &'static str,
+    config: &'static str,
+    float32: &'static str,
+    /// The phonemes of real sentences.
+    calls: &'static [&'static str],
+    /// The least SNR of a call of the hosted file, in dB. The audio of the longest English call turns in a few frames.
+    whole_snr: f64,
+}
+
+const RELEASES: [Release; 3] = [
+    Release {
+        language: NarrationLanguage::En,
+        tag: "v0.0.9-george",
+        model: "9230e4d326c3684840c92b5b54df407886b85b6ebe5b5608e80a8ee0fc632441",
+        config: "973e4c5a13756e81831604f6ed210dca0596214e4f04e437e94e9aac67f71466",
+        float32: "f81272e43d66df5093219c428ba81a4981306dbf4762df33164b3de3a2e04e59",
+        calls: &[
+            "wˈʌn ɹɪkwˈɛst, θɹˈiː lˈeɪəz.",
+            "ɪn twˈɛnti twˈɛnti θɹˈiː, ɪt kˈʌvəd tˈuː hˈʌndɹəd fˈɪfti θˈaʊzənd dˈɒləz pˈɜː dɪpˈɒzɪtə!",
+            "wˈaɪ dəz ðə mˈuːv wˈeɪt? ɪt stˈɑːts ɒn ðə fˈɜːst wˈɜːd əv ɪts sˈeɪ, ənd nˈɒt bɪfˈɔː.",
+        ],
+        whole_snr: 20.0,
+    },
+    Release {
+        language: NarrationLanguage::PtBr,
+        tag: "v0.0.4-pt-br",
+        model: "294733cba1169d434dd52e6f00154a0eb2b79e4678471d5b0bf3c9c6e9dc1cdc",
+        config: "3f27f0132a6438f1f7a59651b0b82a5ce25093c1f994a73e44080435970f84d7",
+        float32: "7f42c47c23aeb57275d03cb218ac222458e5eaa26f7e63cdce203c77ab541866",
+        calls: &["ũ peʤˈidʊ, tɾˈes kɐmˈadɐs."],
+        whole_snr: 25.0,
+    },
+    Release {
+        language: NarrationLanguage::Es,
+        tag: "v0.0.5-es-419",
+        model: "1c4f61f231d268cecf082f048fc8882bc93c77d8b332b84e820858614be5bc1a",
+        config: "30a3090767b926ad82ddcf1fcd4bec8e5938044edcd59acd6a72bec5e968c3e1",
+        float32: "fb3a8c92d16dac1d4fb34b03a816f57a6bb340b7398c98901b35d2b041a63ff1",
+        calls: &[
+            "poɾ kˈe espˈeɾa la xuɡˈada? empjˈesa en la pɾimˈeɾa palˈabɾa de su fɾˈase, i nˈo ˈantes!",
+        ],
+        whole_snr: 25.0,
+    },
+];
+
+fn sha256(bytes: &[u8]) -> String {
+    Sha256::digest(bytes).iter().map(|byte| format!("{byte:02x}")).collect()
+}
+
+/// The file `name` in the asset cache, downloaded from `url` when it is not there. A file at its place was checked.
+fn cached(url: &str, name: &str, sha: &str) -> Vec<u8> {
+    let cache = env::var_os("AULA_CACHE")
+        .map_or_else(|| env::home_dir().unwrap().join(".cache/aula/assets"), PathBuf::from);
+    let place = cache.join(sha).join(name);
+    if let Ok(bytes) = fs::read(&place) {
+        return bytes;
+    }
+    let got = Command::new("curl").args(["-sSfL", url]).output().unwrap();
+    assert!(got.status.success(), "{url}: {}", String::from_utf8_lossy(&got.stderr));
+    assert_eq!(sha256(&got.stdout), sha, "{url}");
+    fs::create_dir_all(place.parent().unwrap()).unwrap();
+    let part = place.with_extension(format!("{}.part", std::process::id()));
+    fs::write(&part, &got.stdout).unwrap();
+    fs::rename(part, place).unwrap();
+    got.stdout
+}
+
+/// The bins of a frame of the spectrum of the model, and the bands of its levels.
+const BINS: usize = 301;
+const BANDS: usize = 80;
+
+/// The mel levels (dB) of each frame of the last call of `engine`: the power of the voice and of the noise in each bin.
+fn levels(engine: &Engine, speech: &Speech) -> Vec<f32> {
+    let hz = |edge: usize| {
+        let mel = 2595.0 * (1.0f64 + 12_000.0 / 700.0).log10() * edge as f64 / (BANDS + 1) as f64;
+        700.0 * (10f64.powf(mel / 2595.0) - 1.0)
+    };
+    let filters: [[f64; BINS]; BANDS] = array::from_fn(|band| {
+        let [low, mid, high] = [hz(band), hz(band + 1), hz(band + 2)];
+        array::from_fn(|bin| {
+            let at = bin as f64 * 40.0;
+            ((at - low) / (mid - low)).min((high - at) / (high - mid)).max(0.0)
+        })
+    });
+    let power = |log: f32| (2.0 * f64::from(log).min(6.0)).exp();
+    let mut levels = Vec::new();
+    for frame in engine.spectrum(speech).chunks(3 * BINS) {
+        for filter in &filters {
+            let bins = filter.iter().enumerate();
+            let sum: f64 =
+                bins.map(|(k, part)| part * (power(frame[k]) + power(frame[k + 2 * BINS]))).sum();
+            levels.push((10.0 * sum.max(1e-10).log10()) as f32);
+        }
+    }
+    levels
+}
+
+/// The mean difference (dB) of the bands of each frame: its mean over the frames and its 99th percentile.
+fn level_distance(ours: &[f32], reference: &[f32]) -> (f64, f64) {
+    assert_eq!(ours.len(), reference.len());
+    let frames = ours.chunks(BANDS).zip(reference.chunks(BANDS));
+    let mut distances: Vec<f64> = frames
+        .map(|(a, b)| a.iter().zip(b).map(|(a, b)| f64::from((a - b).abs())).sum::<f64>())
+        .map(|sum| sum / BANDS as f64)
+        .collect();
+    distances.sort_by(f64::total_cmp);
+    let mean = distances.iter().sum::<f64>() / distances.len() as f64;
+    (mean, distances[distances.len() * 99 / 100])
+}
+
+/// The power of `reference`, and of its difference from `ours`.
+fn powers(ours: &[f32], reference: &[f32]) -> (f64, f64) {
+    ours.iter().zip(reference).fold((0.0, 0.0), |(signal, error), (&a, &b)| {
+        let (a, b) = (f64::from(a), f64::from(b));
+        (signal + b * b, error + (a - b).powi(2))
+    })
+}
+
+/// The SNR of `ours` in dB: the median of the frames that are not silent, and that of the whole call.
+fn snrs(ours: &[f32], reference: &[f32]) -> (f64, f64) {
+    assert_eq!(ours.len(), reference.len());
+    let snr = |(signal, error): (f64, f64)| 10.0 * (signal / error).log10();
+    let whole = powers(ours, reference);
+    let silent = 1e-6 * whole.0 * HOP as f64 / reference.len() as f64;
+    let frames = ours.chunks(HOP).zip(reference.chunks(HOP)).map(|(a, b)| powers(a, b));
+    let mut frames: Vec<f64> = frames.filter(|(signal, _)| *signal >= silent).map(snr).collect();
+    frames.sort_by(f64::total_cmp);
+    (frames[frames.len() / 2], snr(whole))
+}
+
+/// The output of ONNX Runtime for a call of the Spanish release: little-endian float32 values. They are the count of the
+/// tokens, the tokens, their durations, the levels of each frame, and the audio.
+fn onnx_output() -> (Vec<u32>, Vec<u32>, Vec<f32>, Vec<f32>) {
+    let file = include_bytes!("v0.0.5-es-419.f32");
+    let values: Vec<f32> = file.as_chunks().0.iter().map(|v| f32::from_le_bytes(*v)).collect();
+    let whole = |values: &[f32]| values.iter().map(|&v| v as u32).collect::<Vec<_>>();
+    let (tokens, rest) = values[1..].split_at(values[0] as usize);
+    let (durations, rest) = rest.split_at(tokens.len());
+    let durations = whole(durations);
+    let (levels, audio) = rest.split_at(durations.iter().sum::<u32>() as usize * BANDS);
+    (whole(tokens), durations, levels.to_vec(), audio.to_vec())
+}
+
+#[test]
+fn the_weight_files_of_the_voices_are_the_models_of_their_releases() {
+    for release in RELEASES {
+        let raw = |name: &str, sha: &str| {
+            let releases = "https://github.com/lucasavila00/aula-voice/releases/download";
+            cached(&format!("{releases}/{}/{name}", release.tag), name, sha)
+        };
+        let model = raw("model.safetensors", release.model);
+        let file = weight_file(&model, &raw("config.json", release.config)).unwrap();
+        assert_eq!(sha256(&file), release.float32, "{}", release.tag);
+        let mut float32 = Engine::new(&file).unwrap();
+
+        if release.language == NarrationLanguage::Es {
+            let (ids, durations, reference, audio) = onnx_output();
+            let ours = float32.speak(&ids, &Options::default()).unwrap();
+            assert_eq!(ours.durations, durations);
+            let (median, whole) = snrs(&ours.audio, &audio);
+            let (_, p99) = level_distance(&levels(&float32, &ours), &reference);
+            println!("ONNX Runtime: SNR {median:.1} / {whole:.1} dB, levels p99 {p99:.4} dB");
+            assert!(median >= 70.0 && whole >= 60.0 && p99 <= 0.03);
+        }
+
+        let [pinned] = &voice_files(release.language)[..] else { panic!("one file of a voice") };
+        let url = format!("{}{}", pinned.host, pinned.name);
+        let mut hosted = Engine::new(&cached(&url, &pinned.name, &pinned.sha256)).unwrap();
+        for phonemes in release.calls {
+            let ids = [&[tokens::PAD], &tokens::tokenize(phonemes).0[..], &[tokens::PAD]].concat();
+            let reference = float32.speak(&ids, &Options::default()).unwrap();
+            let ours = hosted.speak(&ids, &Options::default()).unwrap();
+            assert_eq!(ours.durations, reference.durations, "{phonemes}");
+            let (median, whole) = snrs(&ours.audio, &reference.audio);
+            let (mean, p99) =
+                level_distance(&levels(&hosted, &ours), &levels(&float32, &reference));
+            println!(
+                "{}: SNR {median:.1} / {whole:.1} dB, levels {mean:.3} / p99 {p99:.3} dB",
+                release.tag
+            );
+            assert!(median >= 30.0 && whole >= release.whole_snr, "{phonemes}");
+            assert!(mean <= 0.1 && p99 <= 0.25, "{phonemes}");
+        }
+    }
+}

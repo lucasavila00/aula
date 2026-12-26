@@ -1,5 +1,5 @@
 # tts-tests
 
-Tests of the narrator's inference engine (`crates/aula-voice-tts`) through the engine component, as JavaScript calls it: hard inputs, fixed hashes of the output, and comparisons with ONNX Runtime.
+`test/native.test.ts` compares the two builds of the voice model (`crates/aula-voice-tts`): the native code of the `aula` program, and the WebAssembly of a page (`crates/aula-browser-voice`). They must speak a sentence with the same number of samples and nearly the same audio.
 
-It is a separate package because these tests need ONNX Runtime and the model files, which no other package needs. They test the Rust crate from the outside, the way that the CLI and the browser call it.
+`scripts/onnx-output.ts` writes the output of ONNX Runtime for one sentence. The Rust test of the weight files (`crates/aula-site/tests/voice_releases.rs`) compares the engine with it. This is a separate package because no other package needs ONNX Runtime.

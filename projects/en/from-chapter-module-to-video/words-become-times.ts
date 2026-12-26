@@ -161,9 +161,9 @@ function folder(name: string, center: m.Point): { group: m.Mobject; frame: m.Mob
   return { group: m.VGroup(tab, b.group), frame: b.frame };
 }
 
-/** The load and the speak call of the narrator (packages/aula-voice/src/narrator.ts), which the
- * commands and the page's worker both run, shortened. */
-const SPEAK_CALL = ["const model = TtsModel.load(weights);", "model.speakSentence(sentence, language);"].join("\n");
+/** The load and the speak call of the voice model (crates/aula-voice-tts), which the aula program
+ * and the page's worker both run, shortened. */
+const SPEAK_CALL = ["let mut voice = Engine::new(&weights)?;", "voice.speak(&tokens, &options)?;"].join("\n");
 
 export default AulaChapter({
   id: "words-become-times",

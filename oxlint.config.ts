@@ -566,7 +566,6 @@ export default defineConfig({
         "packages/aula-cli/scripts/typescript.ts",
         "packages/aula-cli/test/program.ts",
         "packages/aula-cli/test/program/*.ts",
-        "packages/tts-tests/test/release.test.ts",
         "packages/dev-scripts/test/manim-parity.test.ts",
         "packages/dev-scripts/test/golden-frames.test.ts",
         "packages/dev-scripts/test/draw-frames.ts",
