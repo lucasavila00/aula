@@ -1,18 +1,13 @@
-// The fixture props of the aula-cloud web app's pages for Storybook, and the fake
-// `fetch` of the Kumo Artifacts blocks: an in-memory `@cloudflare/artifacts/mock` repository with
-// the file tree, a file and the branch diff. The props and types are those of the server's
-// Inertia pages (`aula-cloud-client`).
-import type { Capabilities } from "@beff/diy";
-import { createMockArtifactsTransport, type MockRepoFixture } from "@cloudflare/artifacts/mock";
-
+// The fixture props of the aula-cloud web app's pages for Storybook. The props and types are those of the server's
+// Inertia pages (`aula-cloud-client`). `repository.ts` makes the code of a page from the files of a story.
 import { cloudApp } from "../../../aula-cloud-client/src/app.ts";
-import { ARTIFACTS_API } from "../../../aula-cloud-client/src/generated/contract.ts";
 import type {
   BranchProps,
   BranchesProps,
   BranchRow,
   Changes,
   Check,
+  CodeCommit,
   CodeProps,
   ClosedComments,
   CommitRow,
@@ -44,7 +39,7 @@ import type {
   VideoParagraph,
   VideosProps,
 } from "../../../aula-cloud-client/src/generated/contract.ts";
-import type { HttpCapability } from "../../../aula-cloud-client/src/capabilities.ts";
+import { codeAt, codeChangesOf, type Files } from "./repository.ts";
 
 /** A list with no closed comment. */
 export const NO_CLOSED: ClosedComments = { count: 0, page: null };
@@ -71,8 +66,7 @@ const makeVideo = (name: string, title: string, chapters: number, description?: 
   still: still(title),
 });
 
-// The mock transport computes its commit hashes deterministically from the repository name, the
-// branch and the files. These are the tips of the fixture branches (fixtures of this file).
+// The heads of the branches of the fixtures.
 const DEMO_MAIN = "c186fe34cdf1290ea36cfb0274063d8de4c0d1df";
 const DEMO_FEATURE = "8831a6c31cf7ff78b813adb7561f248be40a067c";
 const LONG_FEATURE = "28c0b5a37779442c871c349bbb1d1547394fed1c";
@@ -207,115 +201,17 @@ export const LONG_ADDRESS = "a-really-long-address-name-for-a-company-video-cata
 const longFile =
   "docs/guides/a-very-long-folder-name-for-product-documentation/a-very-long-subfolder-name-for-the-api-reference/a-very-long-file-name-for-the-example-code.ts";
 
-function repoFiles(long: boolean): Record<string, string> {
-  const files: Record<string, string> = {
-    "README.md": "# demo-videos\n\nVideos published by aula-cloud.\n",
-    "src/format.ts": "export const formatTitle = (title: string): string => title.toUpperCase();\n",
-    "src/pages.tsx": "export function Intro() {\n  return <main>Introducing the video catalog</main>;\n}\n",
-  };
-  if (long) files[longFile] = "export const longExample = true;\n";
-  return files;
-}
-
-const mockRepos: Record<string, MockRepoFixture> = {
-  "demo-videos": {
-    branch: "main",
-    commits: [
-      {
-        message: "Initial commit",
-        author: { name: "avery@acme.test", email: "avery@acme.test" },
-        files: {
-          "README.md": "# demo-videos\n",
-          "src/format.ts": "export const formatTitle = (title: string): string => title;\n",
-        },
-      },
-      {
-        message: "Add the page of a video",
-        author: { name: OTHER_AUTHOR, email: OTHER_AUTHOR },
-        files: repoFiles(false),
-      },
-    ],
-    branches: {
-      "feature/add-docs": {
-        from: 0,
-        commits: [
-          {
-            message: "Add the docs page and its screenshots",
-            author: { name: OTHER_AUTHOR, email: OTHER_AUTHOR },
-            files: {
-              ...repoFiles(false),
-              "docs/notes.md": "# Notes\n\nHow to review a video.\n",
-            },
-          },
-        ],
-      },
-    },
-  },
-  [LONG_ADDRESS]: {
-    branch: "main",
-    commits: [
-      {
-        message: "Initial commit of the long repository",
-        author: { name: LONG_AUTHOR, email: LONG_AUTHOR },
-        files: repoFiles(true),
-      },
-      {
-        message: "Add the long documentation path",
-        author: { name: OTHER_AUTHOR, email: OTHER_AUTHOR },
-        files: repoFiles(true),
-      },
-    ],
-    branches: {
-      [LONG_BRANCH]: {
-        from: 0,
-        commits: [
-          {
-            message: "Add the very long branch's documentation change",
-            author: { name: OTHER_AUTHOR, email: OTHER_AUTHOR },
-            files: repoFiles(true),
-          },
-        ],
-      },
-    },
-  },
-  "empty-repo": { branch: "main", commits: [] },
+const DEMO_FILES: Files = {
+  "README.md": "# demo-videos\n\nVideos published by aula-cloud.\n",
+  "src/format.ts": "export const formatTitle = (title: string): string => title.toUpperCase();\n",
+  "src/pages.tsx": "export function Intro() {\n  return <main>Introducing the video catalog</main>;\n}\n",
 };
-
-/** The fake `http` of the bag of a story, for the git views: it answers from the mock
- * repositories `repos` and wraps each answer in the HTTP envelope that the proxy transport expects. */
-export function storyHttpOf(repos: Record<string, MockRepoFixture>): Capabilities<HttpCapability>["http"] {
-  const transport = createMockArtifactsTransport({
-    latencyMs: 0,
-    includeDefaultData: false,
-    repos: { default: repos },
-  });
-  return async (input) => {
-    const url = new URL(
-      typeof input === "string" ? input : input instanceof URL ? input.href : input.url,
-      "https://storybook.test",
-    );
-    // The web app reads the route `log` of the library at `commits` (`appArtifactsUrl`).
-    const path = url.pathname
-      .slice(ARTIFACTS_API.length)
-      .replace(/^(\/namespaces\/[^/]+\/repos\/[^/]+)\/commits$/, "$1/log");
-    const query = Object.fromEntries(url.searchParams);
-    const result = await transport.request({ method: "GET", path, query });
-    if (path.includes("/raw/") || path.includes("/blob/") || path.endsWith("/file")) {
-      const body = result.data instanceof Uint8Array ? new TextDecoder().decode(result.data) : String(result.data);
-      return new Response(body, {
-        status: 200,
-        headers: { "content-type": result.contentType ?? "application/octet-stream" },
-      });
-    }
-    return Response.json({
-      success: true,
-      result: result.data,
-      ...(result.resultInfo == null ? {} : { result_info: result.resultInfo }),
-    });
-  };
-}
-
-export const storyHttp = storyHttpOf(mockRepos);
+const LONG_FILES: Files = { ...DEMO_FILES, [longFile]: "export const longExample = true;\n" };
+/** What a draft or a version of the project "Demo videos" changes in the code. */
+const DEMO_CHANGES = codeChangesOf(DEMO_FILES, {
+  ...DEMO_FILES,
+  "docs/notes.md": "# Notes\n\nHow to review a video.\n",
+});
 
 /** What the Info dialog says about the videos of a build. */
 const INFO: Info = {
@@ -706,6 +602,7 @@ const draftHead = (address: string, branch: string, commit: string) => ({
 /** The base of the drafts of demo-videos. */
 const VERSION_3: BranchProps["base"] = { kind: "version", number: 3, commit: DEMO_MAIN };
 export const branchEmptyWriter: BranchProps = {
+  codeChanges: DEMO_CHANGES,
   info: null,
   ...page(inDrafts("demo-videos")),
   ...draftHead("demo-videos", "feature/add-docs", DEMO_FEATURE),
@@ -727,6 +624,7 @@ export const branchEmptyWriter: BranchProps = {
   refused: null,
 };
 const branchTypicalWriter: BranchProps = {
+  codeChanges: DEMO_CHANGES,
   info: INFO,
   ...page(inDrafts("demo-videos")),
   ...draftHead("demo-videos", "feature/add-docs", DEMO_FEATURE),
@@ -748,6 +646,7 @@ const branchTypicalWriter: BranchProps = {
   refused: null,
 };
 export const branchLongNames: BranchProps = {
+  codeChanges: DEMO_CHANGES,
   info: INFO,
   ...page(inDrafts(LONG_ADDRESS), { user: LONG_AUTHOR }),
   ...draftHead(LONG_ADDRESS, LONG_BRANCH, LONG_FEATURE),
@@ -780,6 +679,7 @@ export const branchLongNames: BranchProps = {
   refused: null,
 };
 export const branchPublishRefused: BranchProps = {
+  codeChanges: DEMO_CHANGES,
   info: INFO,
   ...page(inDrafts("demo-videos")),
   ...draftHead("demo-videos", "feature/add-docs", DEMO_FEATURE),
@@ -1149,23 +1049,42 @@ export const commitsLongNames: CommitsProps = {
 export const codeEmptyWriter: CodeProps = {
   ...tabOf("empty-repo", NOTHING_PUBLISHED),
   location: null,
+  branches: [],
+  tree: null,
+  file: null,
+  commits: null,
+  commit: null,
 };
 export const codeTreeWriter: CodeProps = {
   ...tabOf("demo-videos", TWO_PLAYLISTS),
-  location: { repo: "demo-videos", ref: "main", path: "src" },
+  ...codeAt("demo-videos", DEMO_FILES, DEMO_MAIN, "src"),
 };
 export const codeFileWriter: CodeProps = {
   ...tabOf("demo-videos", TWO_PLAYLISTS),
-  location: { repo: "demo-videos", ref: "main", path: "src", file: "src/pages.tsx" },
+  ...codeAt("demo-videos", DEMO_FILES, DEMO_MAIN, "src", "src/pages.tsx"),
+};
+const DEMO_COMMIT: CodeCommit = {
+  hash: DEMO_MAIN,
+  message: "Add the notes on the review",
+  author: OTHER_AUTHOR,
+  time: "2026-12-18T14:05:00Z",
+  parents: [DEMO_FEATURE],
+};
+/** The page with its commits and with its newest commit: the actions of the tab Commits give each. */
+export const codeCommits: CodeProps = {
+  ...codeFileWriter,
+  commits: {
+    items: [
+      DEMO_COMMIT,
+      { hash: DEMO_FEATURE, message: "Initial commit", author: AUTHOR, time: "2026-12-17T09:30:00Z", parents: [] },
+    ],
+    more: false,
+  },
+  commit: { commit: DEMO_COMMIT, changes: DEMO_CHANGES },
 };
 export const codeLongNames: CodeProps = {
   ...tabOf(LONG_ADDRESS, { playlists: 1, videos: 1 }, { user: LONG_AUTHOR }),
-  location: {
-    repo: LONG_ADDRESS,
-    ref: "main",
-    path: longFile.slice(0, longFile.lastIndexOf("/")),
-    file: longFile,
-  },
+  ...codeAt(LONG_ADDRESS, LONG_FILES, LONG_FEATURE, longFile.slice(0, longFile.lastIndexOf("/")), longFile),
 };
 
 // The History tab and the page of a version.
@@ -1203,6 +1122,7 @@ export const historyCodeMode: HistoryProps = {
 };
 
 export const versionTypicalWriter: VersionProps = {
+  codeChanges: DEMO_CHANGES,
   info: INFO,
   ...page(inHistory("demo-videos")),
   address: "demo-videos",
@@ -1609,6 +1529,7 @@ const liquidityBuild = {
   subject: LIQUIDITY,
 };
 const liquidityDraft = (count: number, codeMode: boolean): BranchProps => ({
+  codeChanges: DEMO_CHANGES,
   info: INFO,
   ...page(inDrafts("finance"), { codeMode, user: "ana@acme.com" }),
   address: "finance",
@@ -1640,6 +1561,7 @@ export const designMain: BranchProps = liquidityDraft(1, false);
 export const designSeveral: BranchProps = liquidityDraft(3, false);
 export const designCodeMode: BranchProps = liquidityDraft(3, true);
 export const designVersion: VersionProps = {
+  codeChanges: DEMO_CHANGES,
   info: INFO,
   ...page(inHistory("finance"), { codeMode: false, user: "ana@acme.com" }),
   address: "finance",

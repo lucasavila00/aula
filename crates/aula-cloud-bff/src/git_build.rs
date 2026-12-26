@@ -7,9 +7,10 @@
 
 use std::time::Duration;
 
+use aula_cloud_contract::CodeChanges;
 use aula_cloud_s2s_contract::{
-    AnotherContract, Base, BranchOf, BuildHead, CONTRACT, Call, CloseDraft, Commit, CommitId,
-    EMAIL, Entry, FileOf, Log, MakeRepository, NoBuild, OneCommit, PERSON, Paths, Publish,
+    AnotherContract, Base, BranchOf, BuildHead, CONTRACT, Call, ChangesOf, CloseDraft, Commit,
+    CommitId, EMAIL, Entry, Log, MakeRepository, NoBuild, OneCommit, PERSON, Paths, Publish,
     READ_FILE, ReadFile, Squashed, SquashedBy, Tree, VersionCommits,
 };
 use aula_cloud_store::activity::Actor;
@@ -142,25 +143,30 @@ impl GitBuild {
         self.call(Tree { repository, id: id.to_owned() }).await
     }
 
-    /// The path of each file of the folder `tree`, or of the root folder of a branch or of a commit id `at`.
+    /// The path of each file of a commit.
     pub async fn paths(
         &self,
         project: &ProjectId,
-        tree: Option<&str>,
-        at: &str,
+        commit: &CommitId,
     ) -> Result<Option<Vec<String>>, Failure> {
         let repository = project.repository().clone();
-        let tree = tree.map(str::to_owned);
-        self.call(Paths { repository, tree, at: at.to_owned() }).await
+        self.call(Paths { repository, commit: commit.clone() }).await
     }
 
-    /// The bytes of a file.
-    pub async fn file(
+    /// The changes of the files from the commit `base` to the commit `head`. With no `base`, each file is new.
+    pub async fn changes(
         &self,
         project: &ProjectId,
-        file: FileOf,
-    ) -> Result<Option<Vec<u8>>, Failure> {
-        let call = ReadFile { repository: project.repository().clone(), file };
+        base: Option<CommitId>,
+        head: &CommitId,
+    ) -> Result<CodeChanges, Failure> {
+        let repository = project.repository().clone();
+        self.call(ChangesOf { repository, base, head: head.clone() }).await
+    }
+
+    /// The bytes of the file with the object `id`.
+    pub async fn file(&self, project: &ProjectId, id: &str) -> Result<Option<Vec<u8>>, Failure> {
+        let call = ReadFile { repository: project.repository().clone(), id: id.to_owned() };
         let answer = self.send(self.post(READ_FILE)?.timeout(LONGEST).json(&call)).await?;
         if answer.status() == StatusCode::NOT_FOUND {
             return Ok(None);

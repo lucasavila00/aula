@@ -27,7 +27,8 @@ import type {
   VideoProps,
   VideosProps,
 } from "../../../aula-cloud-client/src/generated/contract.ts";
-import { NO_CLOSED, storyHttpOf } from "../cloud/fixtures.ts";
+import { NO_CLOSED } from "../cloud/fixtures.ts";
+import { codeChangesOf } from "../cloud/repository.ts";
 import {
   comments,
   longEmail,
@@ -384,7 +385,6 @@ ${added}    say\`The money spreads out, and ${limit}\`,
 const FILE = `${VIDEO}/insured-up-to-a-line.ts`;
 const OLD_LIMIT = "the limit stays the same.";
 const NEW_LIMIT = "no bank's limit rises.";
-const ana = { name: "Ana", email: ANA };
 /** The commits of the draft, the oldest first. */
 const COMMITS = [
   { commit: FIRST_COMMIT, subject: DRAFT, file: scriptFile(`    say\`${ADDED}\`,\n`, OLD_LIMIT) },
@@ -403,26 +403,9 @@ const COMMITS = [
   },
 ];
 
-/** The repository of the code diff: version 2 on main, and the draft. */
-export const http = storyHttpOf({
-  [ADDRESS]: {
-    branch: "main",
-    commits: [
-      {
-        message: "Add the equity video",
-        author: { name: "Ben", email: BEN },
-        files: { [FILE]: scriptFile("", OLD_LIMIT) },
-      },
-    ],
-    branches: {
-      [BRANCH]: {
-        from: 0,
-        commits: COMMITS.map(({ subject, file }) => ({ message: subject, author: ana, files: { [FILE]: file } })),
-      },
-    },
-  },
-});
-/** The commit of version 2: the fake makes each hash from the content. */
+/** The code of the draft, from version 2. */
+const CODE = codeChangesOf({ [FILE]: scriptFile("", OLD_LIMIT) }, { [FILE]: COMMITS.at(-1)?.file ?? "" });
+/** The commit of version 2. */
 const BASE = "6e090d5812e0c057b835a61b05522e5824ea2b53";
 const VERSION_3 = "5b7e2c9a41d80f36e2b19c7d5a04f8e3c61b92d7";
 
@@ -583,6 +566,7 @@ export const draft: BranchProps = {
   current: videosOf(HEAD, TIME, draftLink),
   changes: changesWith(draftLink),
   base: VERSION_2,
+  codeChanges: CODE,
   comments: commentsOfPage(draftLink(VIDEO)),
   threads: finishedReview,
   takesComment: true,
@@ -738,6 +722,7 @@ export const version: VersionProps = {
   current: videosOf(VERSION_3, PUBLISHED, videoLink),
   changes,
   base: VERSION_2,
+  codeChanges: CODE,
 };
 
 export const history: HistoryProps = {

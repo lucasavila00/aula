@@ -105,11 +105,10 @@ impl Install {
         assert_eq!(answer.header("location"), Some("/login?next=%2F"), "{action}: {answer:?}");
     }
 
-    /// The answers of git, of its files and of the MCP server.
-    async fn others(&self) -> [Answer; 3] {
+    /// The answers of git and of the MCP server.
+    async fn others(&self) -> [Answer; 2] {
         let git = "/git/finance.git/info/refs?service=git-upload-pack";
-        let raw = "/api/artifacts/namespaces/default/repos/finance/raw/main/videos/index.ts";
-        [self.read(git).await, self.read(raw).await, self.stranger(Method::POST, "/mcp").await]
+        [self.read(git).await, self.stranger(Method::POST, "/mcp").await]
     }
 
     /// The number of the rows of each table.
@@ -225,6 +224,7 @@ impl Finance {
             format!("/projects/finance/commit/{draft}/videos/bonds"),
             format!("/stills/finance/{PICTURE}"),
             "/stills/finance/none".to_owned(),
+            "/projects/finance/raw/main/videos/index.ts".to_owned(),
         ]);
         closed
     }
@@ -634,7 +634,7 @@ async fn a_stranger_opens_one_video_with_its_key_and_nothing_else() {
     for action in actions().iter().filter(|action| *action != SHOW) {
         install.closed_action(action).await;
     }
-    // Git, its files, and the MCP server give what they give when the project is private.
+    // Git and the MCP server give what they give when the project is private.
     assert_eq!(closed, install.others().await);
     for answer in closed {
         assert!(

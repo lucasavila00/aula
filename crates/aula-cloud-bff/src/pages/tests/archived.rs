@@ -83,11 +83,9 @@ async fn only_an_admin_with_the_setting_opens_the_pages() {
     install.sign_in("bruno").await;
     install.create("other").await;
     finance.set("public-listed").await;
-    let api = "/api/artifacts/namespaces/default/repos/finance";
     let mut paths = finance.closed();
     // The other project is not archived, and these pages are of no project.
     paths.retain(|path| path.contains("finance"));
-    paths.extend([api.to_owned(), format!("{api}/raw/main/videos/index.ts")]);
     // The log of a build is no page.
     let build = format!("/projects/finance/builds/{}/1", finance.main);
     paths.extend([format!("{build}/log"), format!("{build}/log.txt")]);
@@ -100,6 +98,12 @@ async fn only_an_admin_with_the_setting_opens_the_pages() {
     assert_eq!(install.sees("bruno", video).await.status, StatusCode::OK);
     install.archive().await;
 
+    // The actions of the Code page only read.
+    let link = "/projects/finance/tree";
+    let code = [
+        ("code/commits", json!({ "link": link, "at": "main", "offset": 0 })),
+        ("code/commit", json!({ "link": link, "commit": finance.main })),
+    ];
     // Bruno, also with the setting in the database, and Ana with the setting off: there is no project.
     let hidden = async |person: &str| {
         for path in &paths {
@@ -112,10 +116,12 @@ async fn only_an_admin_with_the_setting_opens_the_pages() {
             } else if path.starts_with("/stills/") {
                 let none = install.sees(person, "/stills/finance/none").await;
                 assert_eq!((answer.body, answer.headers), (none.body, none.headers), "{path}");
-            } else if path.starts_with("/api/") {
-                let ghost = install.sees(person, &path.replace("finance", "missing")).await;
-                assert_eq!(answer, ghost, "{path}");
             }
+        }
+        for (action, body) in &code {
+            let (status, page) = install.act_of(person, action, body.clone()).await;
+            let no_project = (StatusCode::NOT_FOUND, &json!(NO_PROJECT));
+            assert_eq!((status, &page["props"]["message"]), no_project, "{action}");
         }
         let gone = install.sees(person, video).await;
         assert_eq!(gone, install.sees(person, &format!("/v/{NO_LINK_ID}")).await);
@@ -158,21 +164,16 @@ async fn only_an_admin_with_the_setting_opens_the_pages() {
     assert_eq!(props["builds"]["total"], json!(2));
     let (_, props) = install.page(&format!("/projects/finance/commit/{}", finance.draft)).await;
     assert_eq!(props["retryable"], json!(false));
-    let repository = install.sees("ana", api).await.body;
-    assert!(repository.contains(r#""read_only":true"#), "{repository}");
+    for (action, body) in &code {
+        assert_eq!(install.act(action, body.clone()).await.0, StatusCode::OK, "{action}");
+    }
     let (_, activity) = install.page("/activity").await;
     assert_eq!(activity["activity"]["items"][0]["href"], "/projects/finance");
 
     // A person with no sign-in sees no project, whatever the setting of Ana is. (`closed` compares with a project
     // that does not exist.)
     for path in &paths {
-        if path.starts_with("/api/") {
-            let answer = install.sees("nobody", path).await;
-            let ghost = install.sees("nobody", &path.replace("finance", "missing")).await;
-            assert_eq!((answer.status, &answer), (StatusCode::UNAUTHORIZED, &ghost), "{path}");
-        } else {
-            install.closed(path).await;
-        }
+        install.closed(path).await;
     }
 }
 
@@ -370,6 +371,8 @@ async fn the_agent_of_an_admin_reads_and_nobody_writes() {
         "project/create",
         "comments/closed",
         "commits/show",
+        "code/commits",
+        "code/commit",
         "build/warnings",
         // The two work on a build of an archived project, which has a place in the queue.
         "build/stop",

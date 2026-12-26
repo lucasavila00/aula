@@ -39,7 +39,7 @@ struct Keys {
 }
 
 /// The keys of the browser, then those of the MCP client.
-const KEYS: [&str; 8] = ["page", "visit", "artifacts", "file", "mcp", "token", "git", "card"];
+const KEYS: [&str; 7] = ["page", "visit", "file", "mcp", "token", "git", "card"];
 
 /// A page that needs a sign-in.
 const PAGE: &str = "/projects/finance";
@@ -150,9 +150,6 @@ impl Keys {
                 .header("x-inertia", "true")
                 .header("x-inertia-version", "1.10.0")
                 .body(Body::empty()),
-            "artifacts" => on_app("/api/artifacts/namespaces/default/repos/finance")
-                .header(header::COOKIE, &self.session)
-                .body(Body::empty()),
             "file" => on_app(&format!("/s/{SITE}/{PICTURE}"))
                 .header(header::COOKIE, &self.session)
                 .body(Body::empty()),
@@ -189,7 +186,6 @@ impl Keys {
         let (status, body) = match key {
             "page" => (302, ""),
             "visit" => (409, ""),
-            "artifacts" => (401, "sign in again"),
             "file" => (403, "sign in to watch this video\n"),
             "card" => (403, "this card link is not valid or has expired\n"),
             "mcp" => (401, "invalid_token"),
@@ -380,13 +376,8 @@ async fn the_requests_of_a_sign_in_ask_the_issuer_one_time() {
     let keys = Keys::new(server).await;
     let five = async || {
         let send = |key| keys.send(server, key);
-        let all = tokio::join!(
-            send("page"),
-            send("page"),
-            send("visit"),
-            send("file"),
-            send("artifacts")
-        );
+        let all =
+            tokio::join!(send("page"), send("page"), send("visit"), send("file"), send("file"));
         [all.0, all.1, all.2, all.3, all.4].map(|got| got.status.as_u16())
     };
 
@@ -470,7 +461,7 @@ async fn a_sign_in_ends_when_the_person_ends_it_or_does_not_use_it() {
     let keys = Keys::new(server).await;
     let out = sign_out(server, &keys.session).await;
     assert_eq!(out.location.unwrap().path(), "/");
-    for key in ["page", "visit", "artifacts", "file"] {
+    for key in ["page", "visit", "file"] {
         keys.ended(server, key).await;
     }
     keys.works(server, "mcp").await;

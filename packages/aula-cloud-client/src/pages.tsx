@@ -2,10 +2,8 @@
 // (src/web.ts). The home page shows each project as one panel, with one row for each playlist, and
 // its button New project opens the dialog that creates a project. The page of a project has tabs
 // for its published videos, its drafts, its history (the versions of main) and its settings, and its
-// code and builds with code mode on. A video opens at its published link, in the player of its aula version. The git views of a draft and
-// of the code page are Cloudflare's Kumo block (kumo/artifacts/, copied in by
-// `npx @cloudflare/kumo add Artifacts`) and the hooks of @cloudflare/artifacts, which read the
-// server at /api/artifacts/. The list of playlists is `Playlists` of aula-ui
+// code and builds with code mode on. A video opens at its published link, in the player of its aula version. code.tsx has the
+// code browser and the changed files. The list of playlists is `Playlists` of aula-ui
 // (#2155), at its small size. Each card shows the thumbnail that the build stored.
 //
 // Each move between pages of the app is an Inertia visit (#2246), through the `inertia` capability
@@ -30,7 +28,6 @@ import {
   Text,
 } from "@cloudflare/kumo";
 import { MODE_FRAME } from "aula-engine/contract";
-import { ArtifactsProvider, useArtifactsLoaders, useCommitDiff, useCompareCommits } from "@cloudflare/artifacts/react";
 import { usePage } from "@inertiajs/react";
 import { CaretDownIcon, FolderOpenIcon, WarningCircleIcon } from "@phosphor-icons/react";
 import type { Link as LinkOf } from "aula-inertia";
@@ -39,8 +36,7 @@ import { useId, useRef, useState, useSyncExternalStore, type ReactNode } from "r
 
 import { cloudApp, type CloudDecl } from "./app.ts";
 import { BuildButtons } from "./active-build.tsx";
-import { appArtifactsUrl } from "./artifacts.ts";
-import { ARTIFACTS_API } from "./generated/contract.ts";
+import { CodeBrowser, CodeDiff } from "./code.tsx";
 import type {
   ActivityProps,
   ActivityRow,
@@ -48,7 +44,7 @@ import type {
   BranchProps,
   BranchesProps,
   BuildsProps,
-  CodeLocation,
+  CodeChanges as CodeChangesData,
   CodeProps,
   CommitProps,
   CommitsProps,
@@ -97,14 +93,6 @@ import { DoneBy, Person } from "./done-by.tsx";
 import { BranchBuilds, BuildsList, BuildTime, QueueAndBuilds } from "./builds-table.tsx";
 import { DraftBadge } from "./draft-badge.tsx";
 import { TopBar } from "./top-bar.tsx";
-import {
-  ArtifactsLayout,
-  ArtifactsDiffBrowser,
-  type ArtifactsProps,
-  type ArtifactsRepoLocation,
-} from "./kumo/artifacts/artifacts.tsx";
-import { ArtifactsProvider as ArtifactsBlockProvider } from "./kumo/artifacts/artifacts-context.tsx";
-import { ArtifactsRepoBrowser } from "./kumo/artifacts/artifacts-repo-browser.tsx";
 import type {
   AppearanceCapability,
   CalendarCapability,
@@ -149,9 +137,6 @@ import { PageHead } from "./page-head.tsx";
 import { Share } from "./share.tsx";
 import { VISIBILITY } from "./visibility.ts";
 import { CodeId, VideoList } from "./videos.tsx";
-
-/** The namespace of the git views, as the server names it. */
-const NAMESPACE = "default";
 
 /** The look of every page of the app: the mockup's 14 px/20 px text on Kumo's light tokens. */
 const PAGE = "font-app text-[14px] leading-5 text-kumo-default";
@@ -708,24 +693,6 @@ export function Branches({
   );
 }
 
-/** Compare the exact trees of the reviewed pair. */
-function BranchDiff({ address, base, head }: { address: string; base: string; head: string }) {
-  const compare = useCompareCommits({ repo: address, base, head });
-  if (compare.data == null) {
-    return compare.error == null ? <Loader /> : <Banner variant="error" description={compare.error.message} />;
-  }
-  return (
-    <div className="@container/artifacts flex flex-col">
-      <ArtifactsDiffBrowser
-        files={compare.data.files}
-        stats={compare.data.stats}
-        truncated={compare.data.truncated}
-        omittedFiles={compare.data.omittedFiles}
-      />
-    </div>
-  );
-}
-
 /** The color of the title and of the icon of a `StateBanner`. */
 const TONE_COLOR = { error: "text-kumo-danger", alert: "text-kumo-warning", default: "text-kumo-info" } as const;
 
@@ -950,12 +917,12 @@ function CodeChanges({
   capabilities,
   address,
   base,
-  head,
+  changes,
 }: {
-  readonly capabilities: Capabilities<CloudInertiaCapability | HttpCapability>;
+  readonly capabilities: Capabilities<CloudInertiaCapability>;
   readonly address: string;
   readonly base: Base;
-  readonly head: string;
+  readonly changes: CodeChangesData | null | undefined;
 }) {
   return (
     <section aria-label="Code changes" className="flex flex-col gap-2">
@@ -965,9 +932,7 @@ function CodeChanges({
             Code changes from version {String(base.number)}{" "}
             <CommitRef capabilities={capabilities} address={address} commit={base.commit} />
           </Text>
-          <ArtifactsScope capabilities={capabilities}>
-            <BranchDiff address={address} base={base.commit} head={head} />
-          </ArtifactsScope>
+          {changes != null && <CodeDiff changes={changes} />}
         </>
       ) : (
         <>
@@ -1150,6 +1115,7 @@ export function Branch({
   current,
   changes,
   base,
+  codeChanges,
   notPublishable,
   newLinks,
   refused,
@@ -1157,7 +1123,7 @@ export function Branch({
   threads,
   takesComment,
   info,
-}: BranchProps & { readonly capabilities: Capabilities<CloudShellCapability | HttpCapability | CalendarCapability> }) {
+}: BranchProps & { readonly capabilities: Capabilities<CloudShellCapability | CalendarCapability> }) {
   const [chosen, setView] = useState<PageView>("changes");
   const view = shownView(chosen, bar.codeMode);
   const views = useRef<HTMLDivElement>(null);
@@ -1304,123 +1270,14 @@ export function Branch({
                 codeMode={bar.codeMode}
                 base={base}
               />
-              {bar.codeMode && <CodeChanges capabilities={capabilities} address={address} base={base} head={commit} />}
+              {bar.codeMode && (
+                <CodeChanges capabilities={capabilities} address={address} base={base} changes={codeChanges} />
+              )}
             </>
           )}
         </div>
       </div>
     </Shell>
-  );
-}
-
-/** The tab of the code browser, and the open commit of the commits tab: a state of the page in the
- * browser (ADR 48). */
-interface CodeView {
-  readonly tab: "files" | "commits";
-  readonly commit?: string | null | undefined;
-}
-
-/** The place of a page as the Kumo Artifacts block takes it: a missing field is left out. */
-function artifactsLocation(location: CodeLocation, view: CodeView): ArtifactsRepoLocation {
-  if (view.tab === "commits") {
-    return {
-      repo: location.repo,
-      ref: location.ref,
-      tab: "commits",
-      ...(view.commit == null ? {} : { commit: view.commit }),
-    };
-  }
-  return {
-    repo: location.repo,
-    ref: location.ref,
-    ...(location.path == null ? {} : { path: location.path }),
-    ...(location.file == null ? {} : { file: location.file }),
-  };
-}
-
-/** The Artifacts provider of a page: it reads the git views of the server. The library gives each
- * URL to `fetch` as a string. */
-function ArtifactsScope({
-  capabilities,
-  children,
-}: {
-  readonly capabilities: Capabilities<HttpCapability>;
-  readonly children: ReactNode;
-}) {
-  return (
-    <ArtifactsProvider
-      config={{
-        baseUrl: ARTIFACTS_API,
-        fetch: (input, init) => capabilities.http(typeof input === "string" ? appArtifactsUrl(input) : input, init),
-      }}
-      namespace={NAMESPACE}
-    >
-      {children}
-    </ArtifactsProvider>
-  );
-}
-
-/** The code browser of a project: the Kumo Artifacts block, at the ref and the path of the
- * URL of the page. The tab and the open commit are its state. */
-function CodeBrowser({
-  capabilities,
-  address,
-  location,
-}: {
-  capabilities: Capabilities<CloudInertiaCapability | HttpCapability>;
-  address: string;
-  location: CodeLocation;
-}) {
-  return (
-    <ArtifactsScope capabilities={capabilities}>
-      <CodeBlock capabilities={capabilities} address={address} location={location} />
-    </ArtifactsScope>
-  );
-}
-
-function CodeBlock({
-  capabilities,
-  address,
-  location,
-}: {
-  capabilities: Capabilities<CloudInertiaCapability>;
-  address: string;
-  location: CodeLocation;
-}) {
-  const loaders = useArtifactsLoaders();
-  const [view, setView] = useState<CodeView>({ tab: "files" });
-  // Compare stays out of this page: a branch page shows the diff of a branch against main. Without
-  // the loader the block hides its Compare tab.
-  const { compare: _compare, ...read } = loaders;
-  const props: ArtifactsProps = {
-    ...read,
-    location: artifactsLocation(location, view),
-    onLocationChange: (next, details) => {
-      if (next == null || next.view === "create") return;
-      const commits = next.tab === "commits";
-      setView(commits ? { tab: "commits", commit: next.commit } : { tab: "files" });
-      // Another tab of the same ref keeps the page: its folder or its file shows again on the tab Files.
-      const tabOnly = commits || (view.tab === "commits" && next.path == null && next.file == null);
-      if (tabOnly && next.ref === location.ref) return;
-      navigate(capabilities, pageLink(codeUrl(address, next)), { preserveState: true, replace: details.replace });
-    },
-    getHref: (next) => {
-      if (next == null) return cloudApp.href({ to: "/projects/{address}", params: { address } });
-      if (next.view !== "create" && next.commit != null) {
-        return cloudApp.href({
-          to: "/projects/{address}/commit/{commit}",
-          params: { address, commit: next.commit },
-        });
-      }
-      return codeUrl(address, next);
-    },
-  };
-  // The block has no prop for the layout of one repository: the provider takes the props and
-  // `ArtifactsLayout` takes the repository view, without the repository picker.
-  return (
-    <ArtifactsBlockProvider props={props}>
-      <ArtifactsLayout repository={<ArtifactsRepoBrowser back={false} />} />
-    </ArtifactsBlockProvider>
   );
 }
 
@@ -1432,13 +1289,16 @@ export function Code({
   head,
   project,
   location,
-}: CodeProps & { readonly capabilities: Capabilities<CloudShellCapability | HttpCapability> }) {
+  branches,
+  tree,
+  file,
+}: CodeProps & { readonly capabilities: Capabilities<CloudShellCapability> }) {
   return (
     <ProjectShell capabilities={capabilities} bar={bar} head={head} project={project} tab="code">
       {location == null ? (
         <Empty title="Nothing is published yet" description="The code shows when you publish a draft." />
       ) : (
-        <CodeBrowser capabilities={capabilities} address={project.address} location={location} />
+        <CodeBrowser capabilities={capabilities} address={project.address} data={{ location, branches, tree, file }} />
       )}
     </ProjectShell>
   );
@@ -1528,25 +1388,6 @@ export function Commits({
   );
 }
 
-/** The code diff of one commit against its parent, from the Kumo Artifacts block. */
-function CommitDiff({ address, hash }: { address: string; hash: string }) {
-  const diff = useCommitDiff({ repo: address, hash });
-  if (diff.data == null) {
-    return diff.error == null ? <Loader /> : <Banner variant="error" description={diff.error.message} />;
-  }
-  if (diff.data.files.length === 0) return <p className="m-0 text-kumo-subtle">This commit changes no file.</p>;
-  return (
-    <div className="@container/artifacts flex flex-col">
-      <ArtifactsDiffBrowser
-        files={diff.data.files}
-        stats={diff.data.stats}
-        truncated={diff.data.truncated}
-        omittedFiles={diff.data.omittedFiles}
-      />
-    </div>
-  );
-}
-
 /** One commit: what it is in one head, with the state of its newest build, and the changes of its videos. Code mode adds
  * its parent, its branch, its files, its builds, and the code diff against its parent. */
 export function Commit({
@@ -1560,9 +1401,10 @@ export function Commit({
   newest,
   changes,
   base,
+  codeChanges,
   info,
   retryable,
-}: CommitProps & { readonly capabilities: Capabilities<CloudShellCapability | HttpCapability | CalendarCapability> }) {
+}: CommitProps & { readonly capabilities: Capabilities<CloudShellCapability | CalendarCapability> }) {
   // The body of a commit of main is the trailers of its version: ids, for code mode. Its line `Aula:` is
   // in Info.
   const body = branch !== "main" ? commit.body : bar.codeMode ? commit.body.replace(/^Aula: .*\n?/m, "") : "";
@@ -1671,14 +1513,16 @@ export function Commit({
         codeMode={bar.codeMode}
         base={base}
       />
-      {bar.codeMode && (
+      {codeChanges != null && (
         <section aria-label="Changes of the code" className="flex flex-col gap-2">
           <Text variant="heading" as="h2">
             Changes of the code
           </Text>
-          <ArtifactsScope capabilities={capabilities}>
-            <CommitDiff address={address} hash={hash} />
-          </ArtifactsScope>
+          {codeChanges.files.length === 0 ? (
+            <p className="m-0 text-kumo-subtle">This commit changes no file.</p>
+          ) : (
+            <CodeDiff changes={codeChanges} />
+          )}
         </section>
       )}
     </Shell>
@@ -2580,8 +2424,9 @@ export function Version({
   current,
   changes,
   base,
+  codeChanges,
   info,
-}: VersionProps & { readonly capabilities: Capabilities<CloudShellCapability | HttpCapability | CalendarCapability> }) {
+}: VersionProps & { readonly capabilities: Capabilities<CloudShellCapability | CalendarCapability> }) {
   const [chosen, setView] = useState<PageView>("changes");
   const view = shownView(chosen, bar.codeMode);
   return (
@@ -2675,7 +2520,7 @@ export function Version({
                 base={base}
               />
               {bar.codeMode && base.kind === "version" && (
-                <CodeChanges capabilities={capabilities} address={address} base={base} head={version.source} />
+                <CodeChanges capabilities={capabilities} address={address} base={base} changes={codeChanges} />
               )}
             </>
           )}

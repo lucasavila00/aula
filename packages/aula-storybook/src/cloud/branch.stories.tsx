@@ -10,7 +10,6 @@ import { screen } from "storybook/test";
 import { Branch } from "../../../aula-cloud-client/src/pages.tsx";
 
 import {
-  buildsHttp,
   draftAtStart,
   draftFailedInCheck,
   draftFailedInNarration,
@@ -58,11 +57,6 @@ const meta = {
 export default meta;
 
 type Story = StoryObj<typeof meta>;
-
-/** A page of the drafts of builds.ts, with their code. */
-const withBuilds: NonNullable<Story["render"]> = (args) => (
-  <PageStory component={Branch} name="Branch" props={args} http={buildsHttp} />
-);
 
 /** Shows the Videos tab. */
 const showVideos: NonNullable<Story["play"]> = async ({ canvas, userEvent }) => {
@@ -166,25 +160,25 @@ export const DesignSeveral: Story = { args: designSeveral, play: showVideos };
 export const DesignExpanded: Story = { args: designSeveral, play: openVideo(1) };
 export const DesignCodeMode: Story = { args: designCodeMode, play: openVideo(0) };
 // The states of the build of the head commit (builds.ts): in code mode, then the two that a person meets without it.
-export const ManyWarnings: Story = { args: draftManyWarnings, render: withBuilds };
-export const FailedInCheck: Story = { args: draftFailedInCheck, render: withBuilds };
+export const ManyWarnings: Story = { args: draftManyWarnings };
+export const FailedInCheck: Story = { args: draftFailedInCheck };
 /** The build before the one that failed has videos. */
-export const FailedWithVideos: Story = { args: draftFailedInTypes, render: withBuilds };
-export const FailedInPackages: Story = { args: draftFailedInPackages, render: withBuilds };
-export const FailedInNarration: Story = { args: draftFailedInNarration, render: withBuilds };
-export const TooLong: Story = { args: draftTooLong, render: withBuilds };
-export const Stopped: Story = { args: draftStopped, render: withBuilds };
-export const Refused: Story = { args: draftRefused, render: withBuilds };
-export const Queued: Story = { args: draftQueued, render: withBuilds };
-export const RunningAtStart: Story = { args: draftAtStart, render: withBuilds };
-export const RunningInCheck: Story = { args: draftInCheck, render: withBuilds };
-export const RunningInNarration: Story = { args: draftInNarration, render: withBuilds };
-export const Retried: Story = { args: draftRetried, render: withBuilds };
-export const NotBuilt: Story = { args: draftNotBuilt, render: withBuilds };
-export const RunningCommits: Story = { args: draftInNarration, render: withBuilds, play: showTab(/^Commits/) };
-export const RunningBuilds: Story = { args: draftInNarration, render: withBuilds, play: showTab(/^Builds$/) };
-export const RetriedBuilds: Story = { args: draftRetried, render: withBuilds, play: showTab(/^Builds$/) };
-export const NoBuilds: Story = { args: draftNotBuilt, render: withBuilds, play: showTab(/^Builds$/) };
+export const FailedWithVideos: Story = { args: draftFailedInTypes };
+export const FailedInPackages: Story = { args: draftFailedInPackages };
+export const FailedInNarration: Story = { args: draftFailedInNarration };
+export const TooLong: Story = { args: draftTooLong };
+export const Stopped: Story = { args: draftStopped };
+export const Refused: Story = { args: draftRefused };
+export const Queued: Story = { args: draftQueued };
+export const RunningAtStart: Story = { args: draftAtStart };
+export const RunningInCheck: Story = { args: draftInCheck };
+export const RunningInNarration: Story = { args: draftInNarration };
+export const Retried: Story = { args: draftRetried };
+export const NotBuilt: Story = { args: draftNotBuilt };
+export const RunningCommits: Story = { args: draftInNarration, play: showTab(/^Commits/) };
+export const RunningBuilds: Story = { args: draftInNarration, play: showTab(/^Builds$/) };
+export const RetriedBuilds: Story = { args: draftRetried, play: showTab(/^Builds$/) };
+export const NoBuilds: Story = { args: draftNotBuilt, play: showTab(/^Builds$/) };
 export const LongNamesBuilds: Story = { args: branchLongNames, play: showTab(/^Builds$/) };
-export const PlainFailed: Story = { args: draftFailedPlain, render: withBuilds };
-export const PlainRunning: Story = { args: draftRunningPlain, render: withBuilds };
+export const PlainFailed: Story = { args: draftFailedPlain };
+export const PlainRunning: Story = { args: draftRunningPlain };

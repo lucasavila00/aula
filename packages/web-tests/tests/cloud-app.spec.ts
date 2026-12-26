@@ -47,15 +47,18 @@ import { fileHeaders, sendFile, siteServer } from "../site-server.ts";
 
 const CLIENT = fileURLToPath(new URL("../../aula-cloud-client/", import.meta.url));
 const CODE = "/projects/demo-videos/code";
+const FOLDER = "/projects/demo-videos/tree/main/src";
+const FILE = "/projects/demo-videos/blob/main/src/pages.tsx";
 const VIDEO_PAGE = "/v/3q2-7wAAECk0NTY3ODkxMg";
 /** The pages of the Storybook. The URL is not a literal: TypeScript does not check the React files
  * of that package with the options of this one. */
 const FIXTURES = new URL("../../aula-storybook/src/cloud/fixtures.ts", import.meta.url).href;
 const {
   branchChanges,
+  codeCommits,
   codeFileWriter,
+  codeTreeWriter,
   commitsMoreWriter,
-  storyHttp,
   versionTypicalWriter,
   videoOfClosedDraft,
   videoOfOpenDraft,
@@ -63,9 +66,10 @@ const {
   videoTypical,
 }: {
   branchChanges: BranchProps;
+  codeCommits: CodeProps;
   codeFileWriter: CodeProps;
+  codeTreeWriter: CodeProps;
   commitsMoreWriter: CommitsProps;
-  storyHttp: (input: URL) => Promise<Response>;
   versionTypicalWriter: VersionProps;
   videoOfClosedDraft: VideoProps;
   videoOfOpenDraft: VideoProps;
@@ -134,13 +138,6 @@ async function appServer(
   const style = readdirSync(join(CLIENT, "dist/app")).find((file) => file.endsWith(".css")) ?? "";
   const answer = (path: string, response: ServerResponse, request: IncomingMessage): boolean => {
     const url = new URL(request.url ?? "/", `http://${request.headers.host ?? ""}`);
-    if (path.startsWith("/api/artifacts")) {
-      void storyHttp(url).then(async (got) => {
-        response.writeHead(got.status, { "Content-Type": got.headers.get("content-type") ?? "text/plain" });
-        response.end(Buffer.from(await got.arrayBuffer()));
-      });
-      return true;
-    }
     if (log != null && path.endsWith("/log")) {
       log(url.searchParams.get("after") ?? "", response);
       return true;
@@ -326,7 +323,9 @@ test("a reload in the background that fails changes nothing on the page, and the
   expect(errors).toEqual([]);
 });
 
-test("the tabs of a draft and of a version, and those of the code, ask the server for no page", async ({ page }) => {
+test("the tabs of a draft and of a version ask for no page, and those of the code only for its commits", async ({
+  page,
+}) => {
   const app: App = { version: "1.0.0", visits: [] };
   const [draft, version] = ["/projects/demo-videos/drafts/a", "/projects/demo-videos/history/1"];
   await using server = await appServer(
@@ -335,6 +334,10 @@ test("the tabs of a draft and of a version, and those of the code, ask the serve
       [draft]: { component: "Branch", props: () => branchChanges },
       [version]: { component: "Version", props: () => versionTypicalWriter },
       [CODE]: { component: "Code", props: () => codeFileWriter },
+      [FILE]: { component: "Code", props: () => codeFileWriter },
+      [FOLDER]: { component: "Code", props: () => codeTreeWriter },
+      "/actions/code/commits": { component: "Code", props: () => codeCommits, url: CODE },
+      "/actions/code/commit": { component: "Code", props: () => codeCommits, url: CODE },
     },
     () => true,
   );
@@ -355,12 +358,20 @@ test("the tabs of a draft and of a version, and those of the code, ask the serve
   await tab("Commits").click();
   const commits = page.getByRole("main").locator("a[href*='/commit/']");
   await commits.first().click();
+  await expect(page.getByText("docs/notes.md").first()).toBeVisible();
   await page.getByRole("link", { name: "Back", exact: true }).click();
   await expect(commits.first()).toBeVisible();
   await tab("Files").click();
   await expect(page.locator(".shiki").first()).toBeVisible();
   expect(new URL(page.url()).pathname + new URL(page.url()).search).toBe(CODE);
-  expect(app.visits).toEqual([]);
+  expect(app.visits).toEqual(["/actions/code/commits", "/actions/code/commit"]);
+  // The folder of the file, then the file again: each is a visit, and the browser shows the data of the new page.
+  const main = page.getByRole("main");
+  await main.getByRole("link", { name: "src", exact: true }).click();
+  await expect(main.getByRole("link", { name: "format.ts", exact: true })).toBeVisible();
+  await main.getByRole("link", { name: "pages.tsx", exact: true }).click();
+  await expect(page.locator(".shiki").first()).toBeVisible();
+  expect(app.visits.slice(2)).toEqual([FOLDER, FILE]);
 });
 
 /** The colours around the element with the focus, 1 px out of the middle of each side, in a screenshot of `page`. */

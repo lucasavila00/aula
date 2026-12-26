@@ -209,6 +209,25 @@ pub struct ShowCommits {
     pub shown: f64,
 }
 
+/// Shows the next commits of the tab Commits of the Code page. It changes nothing on the server.
+#[derive(Deserialize, TS)]
+pub struct ShowCodeCommits {
+    /// The link of the page.
+    pub link: String,
+    /// A branch or a commit id.
+    pub at: String,
+    /// How many commits come before the first one.
+    pub offset: f64,
+}
+
+/// Shows a commit on the tab Commits of the Code page, with its changes. It changes nothing on the server.
+#[derive(Deserialize, TS)]
+pub struct ShowCodeCommit {
+    /// The link of the page.
+    pub link: String,
+    pub commit: String,
+}
+
 /// Shows another page of a list of builds. It changes nothing on the server.
 #[derive(Deserialize, TS)]
 pub struct ShowBuilds {
@@ -455,6 +474,59 @@ pub struct VideoQuery {
     /// Where the video starts (ADR 57): `<chapter id>.<number>` is a paragraph, and `<chapter id>` is the start
     /// of the chapter.
     pub at: Option<String>,
+}
+
+/// The changes of the files between two commits. The git + build server makes them, and a page shows them.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct CodeChanges {
+    /// The changed files, in the order of their paths: the first ones when there are too many.
+    pub files: Vec<ChangedFile>,
+    /// How many other files changed.
+    pub omitted: usize,
+}
+
+/// A changed file.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct ChangedFile {
+    pub path: String,
+    /// The path before a rename.
+    pub old_path: Option<String>,
+    pub status: FileStatus,
+    /// The mode of git before the change. `null`: the file is new.
+    pub old_mode: Option<String>,
+    /// The mode of git after the change. `null`: the file is deleted.
+    pub new_mode: Option<String>,
+    pub diff: FileDiff,
+}
+
+/// What happened to a file. A renamed file has the same bytes.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub enum FileStatus {
+    Added,
+    Modified,
+    Deleted,
+    Renamed,
+}
+
+/// The changed lines of a file.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(tag = "kind", rename_all = "camelCase")]
+pub enum FileDiff {
+    Text {
+        additions: usize,
+        deletions: usize,
+        /// The hunks of the unified diff, with no header.
+        patch: String,
+        /// The whole text before the change. Empty for a new file.
+        old: String,
+        /// The whole text after the change. Empty for a deleted file.
+        new: String,
+    },
+    Binary,
+    /// The file, or all the files before it, have too many bytes.
+    TooLarge,
 }
 
 data! {
@@ -1269,6 +1341,8 @@ data! {
         /// Null until the build passes.
         pub changes: Option<Changes>,
         pub base: Base,
+        /// The changes of the code from the base. Null with code mode off, and with no base.
+        pub code_changes: Option<CodeChanges>,
         /// The comments that the publish of the draft closes, then the open ones whose paragraph it does not
         /// have. Each part is in the order of the videos of the project.
         pub comments: Vec<DraftComment>,
@@ -1313,6 +1387,8 @@ data! {
         /// Null until the build passes.
         pub changes: Option<Changes>,
         pub base: Base,
+        /// The changes of the code from the parent. Null with code mode off.
+        pub code_changes: Option<CodeChanges>,
         /// Null when no build has videos to show.
         pub info: Option<Info>,
         /// Whether the newest build of the commit is ended, or the commit has none and is the head of a draft or of
@@ -1358,6 +1434,8 @@ data! {
         /// Null until the build passes.
         pub changes: Option<Changes>,
         pub base: Base,
+        /// The changes of the code from the base. Null with code mode off, and with no base.
+        pub code_changes: Option<CodeChanges>,
         /// Null when no build has videos to show.
         pub info: Option<Info>,
     }
@@ -1387,6 +1465,68 @@ data! {
         pub project: ProjectHead,
         /// Null for the published code of a project with nothing published.
         pub location: Option<CodeLocation>,
+        /// The branches: the drafts, then `main` when it has a version.
+        pub branches: Vec<CodeBranch>,
+        /// Null when the ref does not exist, and with no location.
+        pub tree: Option<CodeTree>,
+        /// The open file, or the README of the open folder. Null for a folder with no README.
+        pub file: Option<CodeFile>,
+        /// Only the answer of `ShowCodeCommits` has it.
+        pub commits: Option<CodeCommits>,
+        /// Only the answer of `ShowCodeCommit` has it. Null when there is no such commit.
+        pub commit: Option<CodeCommitChanges>,
+    }
+    /// A branch and its head.
+    pub struct CodeBranch {
+        pub name: String,
+        pub commit: String,
+    }
+    /// The files at a ref.
+    pub struct CodeTree {
+        /// The path of each file.
+        pub paths: Vec<String>,
+        /// The entries of the open folder, the folders first. Null when there is no such folder.
+        pub folder: Option<Vec<CodeEntry>>,
+    }
+    /// An entry of a folder.
+    pub struct CodeEntry {
+        pub name: String,
+        pub kind: CodeEntryKind,
+    }
+    /// What an entry of a folder is: a folder, a file, a program, a symbolic link, or a commit of another repository.
+    pub enum CodeEntryKind { Tree, Blob, Exec, Symlink, Gitlink }
+    /// What is at the path of a file.
+    #[serde(tag = "kind")]
+    pub enum CodeFile {
+        /// `size` is in bytes, and `url` gives the bytes.
+        Text { text: String, size: usize, url: String },
+        Binary { size: usize, url: String },
+        /// More than 4 MiB.
+        TooLarge,
+        Folder,
+        Missing,
+    }
+    /// A page of the commits of a ref, newest first.
+    pub struct CodeCommits {
+        pub items: Vec<CodeCommit>,
+        /// Whether there are older commits.
+        pub more: bool,
+    }
+    /// A commit on the Code page.
+    pub struct CodeCommit {
+        pub hash: String,
+        /// The whole message.
+        pub message: String,
+        /// The email of the person who published it or pushed it.
+        pub author: String,
+        /// The time (ISO 8601).
+        pub time: String,
+        pub parents: Vec<String>,
+    }
+    /// A commit, and its changes from its first parent.
+    pub struct CodeCommitChanges {
+        pub commit: CodeCommit,
+        pub changes: CodeChanges,
     }
     /// The page of all the builds.
     pub struct BuildsProps {

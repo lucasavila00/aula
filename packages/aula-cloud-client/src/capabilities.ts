@@ -12,7 +12,7 @@ import type { Calendar } from "./calendar.ts";
 /** The visits and the actions of the web app. */
 export type CloudInertiaCapability = InertiaCapability<CloudDecl>;
 
-/** The network: the `fetch` of the browser. The git views read the server with it. */
+/** The network: the `fetch` of the browser. The log of a build reads the server with it. */
 export type HttpCapability = Capability<"http", Window["fetch"]>;
 
 /** The clipboard of the browser. */
@@ -24,7 +24,7 @@ export type AppearanceCapability = Capability<"appearance", Appearance>;
 /** The time zone of the person, and the day of now. */
 export type CalendarCapability = Capability<"calendar", Calendar>;
 
-/** What a page with no git view uses. */
+/** What each page uses. */
 export type CloudShellCapability = CloudInertiaCapability | ClipboardCapability | AppearanceCapability;
 
 /** The bag of the web app. */

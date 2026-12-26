@@ -123,3 +123,12 @@ pub struct Entry {
     /// What it is.
     pub kind: EntryType,
 }
+
+/// The text of a file, or `None` when it is binary: as git does, a zero byte in the first 8000 bytes says so, and also
+/// too many control characters.
+pub fn text_of(bytes: &[u8]) -> Option<String> {
+    let start = &bytes[..bytes.len().min(8000)];
+    let controls = start.iter().filter(|byte| matches!(byte, 1..=6 | 15..=31)).count();
+    let binary = start.contains(&0) || controls * 10 > start.len() * 3;
+    (!binary).then(|| String::from_utf8_lossy(bytes).into_owned())
+}

@@ -565,7 +565,8 @@ export interface ArtifactsLoaders {
   /** History, newest first. Later pages are pinned to the first page’s head. */
   commits: ArtifactsListLoader<ArtifactsCommit, ArtifactsRefArgs>;
   /** Look up the commit by hash, including the files it touched. */
-  commit: ArtifactsLoader<ArtifactsCommitDetail, ArtifactsCommitArgs>;
+  // aula: optional. `commitDiff` has all that it has, and one loader asks the server one time.
+  commit?: ArtifactsLoader<ArtifactsCommitDetail, ArtifactsCommitArgs>;
   /** Authorized token metadata. Omit when the viewer cannot list tokens. */
   tokens?: ArtifactsListLoader<ArtifactsToken, ArtifactsRepoTarget>;
   /** Full commit diff against the first parent. Omit to show changed file paths only (via `commit`). */

@@ -7,9 +7,7 @@ use std::fmt::Write as _;
 use ts_rs::TS;
 
 use crate::routes::{write_actions, write_pages};
-use crate::{
-    ARTIFACTS, BuildLog, FilePath, ProjectErrors, Shown, TextErrors, Watched, write_components,
-};
+use crate::{BuildLog, ProjectErrors, Shown, TextErrors, Watched, write_components};
 
 /// The TypeScript file: the types, their parsers, and the declaration of the web app.
 #[must_use]
@@ -26,8 +24,6 @@ pub fn typescript() -> String {
     let text_errors = file.parser::<TextErrors>();
     let checked: String =
         file.checked.iter().fold(String::new(), |all, name| all + &format!("  {name}: {name};\n"));
-    let artifacts = ARTIFACTS.href(&FilePath { path: String::new() });
-    let artifacts = artifacts.trim_end_matches('/');
     format!(
         "{}\n\
          const parsers = parse.buildParsers<{{\n{checked}}}>();\n\n\
@@ -39,8 +35,6 @@ pub fn typescript() -> String {
          export const projectErrorsParser = {project_errors};\n\n\
          /** The parser of the errors of a form with one text. */\n\
          export const textErrorsParser = {text_errors};\n\n\
-         /** The path of the API of the Code tab. */\n\
-         export const ARTIFACTS_API = {artifacts:?};\n\n\
          /** The declaration of the web app: the props of each component, each page and each action. */\n\
          export const declaration = {{\n{}}} as const;\n",
         file.types
