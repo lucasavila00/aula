@@ -13,8 +13,6 @@
 // The web app reads the font files as bytes, and runs a chapter again until it has them. The test
 // of that path (the same scenes as `aula export`) is packages/aula-player/test/build/fonts.test.ts.
 
-import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
-import * as fs from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -34,7 +32,6 @@ import {
 import { expect, test } from "vitest";
 
 import { texts } from "aula-video";
-import type { FsCapability } from "../src/fs.ts";
 import { loadFixture } from "./loaded-fixture.ts";
 import { pageEngine } from "aula-engine/test";
 
@@ -43,12 +40,11 @@ const tested = await pageEngine();
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const FIXTURE = path.join(ROOT, "fixtures/video-fonts");
-const capabilities = Capabilities.create<
-  AssetsCapability | FsCapability | HighlightCapability | RunStorageCapability | TexCapability
->({
-  ...tested,
-  fs: { ...fs, existsSync, statSync, readFileSync, realpathSync },
-});
+const capabilities = Capabilities.create<AssetsCapability | HighlightCapability | RunStorageCapability | TexCapability>(
+  {
+    ...tested,
+  },
+);
 
 /** `project` with the fields of `picture` in the picture of its theme. */
 const withPicture = (project: ResolvedVideo, picture: Partial<ResolvedVideo["theme"]["picture"]>): ResolvedVideo => ({

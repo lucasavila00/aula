@@ -33,12 +33,22 @@ import {
   getEngineMemoized,
   wrongArgument,
   type AssetsCapability,
+  type Diagnostic,
+  type Either,
   type RunStorageCapability,
   type SceneFile,
 } from "aula-engine";
 import { firstParagraph, type LoadedRepository, type LocalVideo } from "aula-project";
-import type { SiteBuilt, SiteContent, SiteFiles, SiteHost, SiteSource, SiteSourceVideo } from "aula-engine/site";
-import { diskPath, type SiteCapability, type FsCapability } from "aula-project/program";
+import type {
+  DeclaredRepository,
+  SiteBuilt,
+  SiteContent,
+  SiteFiles,
+  SiteHost,
+  SiteSource,
+  SiteSourceVideo,
+} from "aula-engine/site";
+import type { SiteCapability, FsCapability } from "aula-project/program";
 import type { NarratorCapability } from "aula-voice";
 
 import type {
@@ -47,8 +57,8 @@ import type {
   HostedCapability,
   IsolatesCapability,
   NativeVoiceCapability,
-  RepositoryModulesCapability,
-  TypeCheckCapability,
+  CommandProjectCapability,
+  ProjectCapability,
 } from "./capabilities.ts";
 import type { ClockCapability, LogCapability } from "aula-engine/capability";
 import { type CheckFinding, checkRepository, loadFindings, writeFirstFrame } from "./commands.ts";
@@ -153,12 +163,13 @@ const text = (content: string) => (): Promise<Uint8Array> => Promise.resolve(new
 const thumbnailScene = (drawn: ReadonlyMap<string, SceneFile>, id: string): SceneFile =>
   drawn.get(id) ?? fault(`the check did not draw ${id}`, "report it");
 
-/** The files of the site of `folder` (ADR 04), as the site crate lists them: the page, a
+/** The files of the site of `resolved` (ADR 04), as the site crate lists them: the page, a
  * page for each video, the site list (`site-<hash>.json`), the media files of each video and, with the
  * hosted files in the site (`copyCdn`), their copies. */
 async function siteFiles(
-  capabilities: Capabilities<EnvCapability | FsCapability | HostedCapability | RunStorageCapability | SiteCapability>,
-  folder: string,
+  capabilities: Capabilities<
+    CommandProjectCapability | EnvCapability | FsCapability | HostedCapability | RunStorageCapability | SiteCapability
+  >,
   resolved: Resolved,
   options: SiteBuildOptions,
 ): Promise<Site> {
@@ -190,13 +201,12 @@ async function siteFiles(
       clips: clips.right,
     };
   });
-  // The files of the `embed` items. A file of a package out of the folder
-  // (`node_modules/<name>/…`) is read where the tree finds the package.
+  // The files of the `embed` items.
   const media = new Map(
     await Promise.all(
       [...new Set(videos.flatMap(({ clips }) => clips))].map(async (file): Promise<[string, Uint8Array]> => [
         file,
-        await capabilities.fs.readFile(diskPath(capabilities, folder, file)),
+        await capabilities.fs.readFile(capabilities.commandProject.file(file)),
       ]),
     ),
   );
@@ -284,6 +294,7 @@ async function saveFiles(
 async function writeSite(
   capabilities: Capabilities<
     | AssetsCapability
+    | CommandProjectCapability
     | EnvCapability
     | RunStorageCapability
     | FsCapability
@@ -307,7 +318,7 @@ async function writeSite(
   // The final sounds and the bytes of each file, before the old site goes: a sentence that cannot be spoken, or a file
   // that cannot be read, stops the command with the old site in place.
   const { save } = options;
-  const { files, built } = await siteFiles(capabilities, folder, resolved, {
+  const { files, built } = await siteFiles(capabilities, resolved, {
     base,
     copyCdn,
     host: options.host ?? { tag: "static-host" },
@@ -368,10 +379,10 @@ type BuildCapabilities = Capabilities<
   | LogCapability
   | NarratorCapability
   | NativeVoiceCapability
-  | RepositoryModulesCapability
+  | CommandProjectCapability
+  | ProjectCapability
   | RunStorageCapability
   | SiteCapability
-  | TypeCheckCapability
 >;
 
 /** The names of the files of the player that the build of the page wrote (`.player.json`). */
@@ -410,22 +421,29 @@ async function writeMetadata(
 /** `aula build <out>`: checks the repository, then writes the site. Each cloud option adds one
  * step. Without them, the command works as a plain site. With `--for-server`, a check error writes
  * `result: "failed"` and the command is still true. The check draws on the predicted lengths, and the
- * saved chapters are drawn on the times of the speech (ADR 59). */
-export async function runBuild(capabilities: BuildCapabilities, cwd: string, options: BuildOptions): Promise<boolean> {
+ * saved chapters are drawn on the times of the speech (ADR 59). `opened` is the project, or why it did not open. */
+export async function runBuild(
+  capabilities: BuildCapabilities,
+  cwd: string,
+  opened: Either<Diagnostic[], DeclaredRepository>,
+  options: BuildOptions,
+): Promise<boolean> {
   const aula = capabilities.env.version;
   const forServer = options.forServer;
   const thumbnails = options.thumbnails;
   const elapsed = (start: number): number => Math.max(0, Math.round(capabilities.clock.now() - start));
 
   let start = capabilities.clock.now();
-  const found = await checkRepository(capabilities, cwd, {
-    folder: options.folder,
-    only: [],
-    json: false,
-    site: forServer == null && thumbnails == null,
-    snapshot: forServer != null,
-    prebuilt: options.prebuilt,
-  });
+  const found =
+    opened._tag === "Left"
+      ? opened
+      : await checkRepository(capabilities, cwd, opened.right, {
+          only: [],
+          json: false,
+          site: forServer == null && thumbnails == null,
+          snapshot: forServer != null,
+          prebuilt: options.prebuilt,
+        });
   const check = elapsed(start);
   if (found._tag === "Left") {
     if (forServer == null) throw new Problems(found.left);
@@ -446,14 +464,14 @@ export async function runBuild(capabilities: BuildCapabilities, cwd: string, opt
     });
     return true;
   };
-  if (!checked.ok) return fail(findingsOf(checked.findings, "error"));
+  if (opened._tag === "Left" || !checked.ok) return fail(findingsOf(checked.findings, "error"));
   const { drawn } = checked;
   // After the check: a type error ends the run, and then nothing removes a folder.
   await using work = await tempFolder(capabilities, path.join(capabilities.env.temp, "aula-site-"));
 
   start = capabilities.clock.now();
   capabilities.log.progress?.("making the site");
-  const resolved = await resolveRepositoryProjects(capabilities, "build", cwd, options.folder);
+  const resolved = await resolveRepositoryProjects(capabilities, "build", cwd, opened.right);
   if (resolved._tag === "Left") throw new Problems(resolved.left);
   const { language, projects } = resolved.right;
   const listed = options.prebuilt || forServer != null ? await listCues(capabilities, language, projects) : null;

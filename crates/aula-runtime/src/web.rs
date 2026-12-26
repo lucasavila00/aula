@@ -3,6 +3,7 @@
 
 use std::time::{Duration, Instant};
 
+use aula_diagnostic::plain;
 use sha2::{Digest, Sha256};
 use url::Url;
 
@@ -22,7 +23,13 @@ const UTF_16: &str = "utf-16le";
 /// Puts the functions on the global object of the context of `scope`.
 pub fn install(scope: &mut v8::PinScope<'_, '_>) {
     v8::scope!(let scope, scope);
-    let global = scope.get_current_context().global(scope);
+    let context = scope.get_current_context();
+    let global = context.global(scope);
+    // A module is the only code: no text becomes code, and no memory is shared between isolates.
+    context.set_allow_generation_from_strings(false);
+    for name in ["Atomics", "SharedArrayBuffer"] {
+        global.delete(scope, string(scope, name).into());
+    }
 
     let console = v8::Object::new(scope);
     for name in ["debug", "info", "log"] {
@@ -56,6 +63,13 @@ pub fn install(scope: &mut v8::PinScope<'_, '_>) {
     let url = class(scope, global, "URL", new_url);
     method(scope, url, "toString", href);
     method(scope, url, "toJSON", href);
+}
+
+/// Removes what only the start of the program uses: its code took `WebAssembly` for the engine. The code of a project has
+/// no other WebAssembly.
+pub fn end_start(scope: &v8::PinScope<'_, '_>) {
+    let global = scope.get_current_context().global(scope);
+    global.delete(scope, string(scope, "WebAssembly").into());
 }
 
 /// Gives `on` the property `name`, which a loop over it does not see.
@@ -153,16 +167,24 @@ pub fn floats<'s>(
 
 /// `console.log(…)`: one line of the output.
 fn log(scope: Scope<'_, '_, '_>, args: Args<'_>, _: Return<'_>) {
-    let line = line_of(scope, &args);
-    let written = State::of(scope).say(&line, false);
-    settled(scope, written);
+    print(scope, &args, false);
 }
 
 /// `console.warn(…)`: one line of the messages.
 fn warn(scope: Scope<'_, '_, '_>, args: Args<'_>, _: Return<'_>) {
-    let line = line_of(scope, &args);
-    let written = State::of(scope).say(&line, true);
-    settled(scope, written);
+    print(scope, &args, true);
+}
+
+/// Writes the line of a call of `console`. The run ends when its project writes more than `PRINTED`.
+fn print(scope: Scope<'_, '_, '_>, args: &Args<'_>, message: bool) {
+    let line = plain(&line_of(scope, args));
+    let state = State::of(scope);
+    if state.own.prints(line.len()) {
+        let written = state.say(&line, message);
+        settled(scope, written);
+    } else {
+        scope.terminate_execution();
+    }
 }
 
 /// The line of a call of `console`. An object is its JSON.
@@ -227,6 +249,12 @@ fn view<'s>(
         return v8::Uint8Array::new(scope, buffer, 0, buffer.byte_length()).map(Into::into);
     }
     data.try_into().ok()
+}
+
+/// The bytes of `array`, a `Uint8Array`.
+pub fn contents(array: v8::Local<'_, v8::Value>) -> Option<Vec<u8>> {
+    let array = v8::Local::<v8::Uint8Array>::try_from(array).ok()?;
+    Some(array.get_contents(&mut [0; IN_HEAP]).to_vec())
 }
 
 /// Writes `bytes` at the start of `view`, which has the room for them.

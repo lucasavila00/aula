@@ -9,7 +9,7 @@ import type { Capabilities } from "@beff/diy";
 import type { ResolvedVideo } from "@beff/aula";
 import { wrongArgument, type AssetsCapability, getEngine, type Host, type RunStorageCapability } from "aula-engine";
 import type { Command } from "aula-engine/command";
-import type { DrawCapability, EnvCapability, FfmpegCapability } from "./capabilities.ts";
+import type { CommandProjectCapability, DrawCapability, EnvCapability, FfmpegCapability } from "./capabilities.ts";
 import type { SiteCapability, FsCapability } from "aula-project/program";
 import type { ChapterWork } from "aula-video";
 import type { NarratorCapability } from "aula-voice";
@@ -31,6 +31,7 @@ export function argumentAt({ positional }: Command, index: number): string {
 export async function run(
   capabilities: Capabilities<
     | AssetsCapability
+    | CommandProjectCapability
     | DrawCapability
     | EnvCapability
     | FfmpegCapability
@@ -51,7 +52,7 @@ export async function run(
   // `preview` and `timeline` time the cues with the durations of the live voice (#1384).
   if (name === "preview") {
     const out = path.resolve(cwd, argumentAt(command, 0));
-    return await commands.preview(capabilities, cwd, project, out, positional.slice(1), command.noGuides, files, work);
+    return await commands.preview(capabilities, project, out, positional.slice(1), command.noGuides, files, work);
   }
   if (name === "timeline") return await commands.timeline(capabilities, project, positional, command.json, files, work);
   const format = getEngine(capabilities).engine.exportFormat(command.resolution, command.fps);

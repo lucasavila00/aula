@@ -12,8 +12,6 @@
 // - each set of the arc is louder than the set before it: the arc adds instruments.
 // It gets the stems as the CLI does (assets.ts: the asset cache, downloaded on first use). `pnpm test` runs it with the narration tests.
 
-import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
-import * as fs from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -33,7 +31,6 @@ import { expect, test } from "vitest";
 
 import { cueSpeech, narratedChapter, type Speech } from "aula-voice";
 import { loadMusicBed, pickBed, musicStems } from "aula-music";
-import type { FsCapability } from "aula-project/program";
 import { texts } from "../../aula-video/src/chapters.ts";
 import { loadFixture } from "../../aula-project/test/loaded-fixture.ts";
 import { loudness } from "./loudness.ts";
@@ -47,12 +44,11 @@ const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 /** The seed of the bed. */
 const SEED = "warm-field";
 
-const capabilities = Capabilities.create<
-  AssetsCapability | FsCapability | HighlightCapability | RunStorageCapability | TexCapability
->({
-  ...tested,
-  fs: { ...fs, existsSync, statSync, readFileSync, realpathSync },
-});
+const capabilities = Capabilities.create<AssetsCapability | HighlightCapability | RunStorageCapability | TexCapability>(
+  {
+    ...tested,
+  },
+);
 
 /** The samples of `samples` that are in `spans`, one after the other. */
 function inside(samples: Float32Array, spans: readonly { start: number; end: number }[]): Float32Array {

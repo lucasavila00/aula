@@ -1,4 +1,4 @@
-//! `host.checkVersion`: the notice of a later version of aula. The server of this test answers in place of npm.
+//! The opening of a project: the notice of a later version of aula. The server of this test answers in place of npm.
 
 mod support;
 #[path = "support/tls.rs"]
@@ -56,11 +56,12 @@ fn npm_is_asked_one_time_and_the_next_command_says_it() {
     let own = folder.join("own.pem");
     fs::write(&own, authority).expect("a file");
     let main = format!(
-        "export async function run(command, host) {{
-            const checked = host.checkVersion(command.name, '{0}');
+        "export const provided = {{}};
+        export async function run(command, host) {{
+            const {{ left }} = host.project.open('{0}', command.name);
             while (host.fs.stat('{0}/node_modules/.cache/aula/update.json') == null && performance.now() < 5000)
                 await new Promise((resolve) => setTimeout(resolve, 5));
-            host.stdout(String(checked));
+            host.stdout(left[0].code);
             host.stderr('the command\\n');
             return 1;
         }}",
@@ -76,7 +77,7 @@ fn npm_is_asked_one_time_and_the_next_command_says_it() {
         ]);
         let code =
             support::program(&modules).run(&Command { name: command, ..support::command() }, host);
-        assert_eq!((code, output.stdout.take()), (Ok(1), "null".to_owned()));
+        assert_eq!((code, output.stdout.take()), (Ok(1), "no-aula-json".to_owned()));
         output.stderr.take()
     };
     let own = "the command\n";

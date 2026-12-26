@@ -55,14 +55,7 @@ export interface EngineClient {
    * instance that runs only them: they work also after a trap stopped the engine. */
   readonly report: Pick<
     typeof EngineExports,
-    | "CheckRun"
-    | "checkErrorJson"
-    | "hostFileName"
-    | "packagePath"
-    | "renderDiagnostics"
-    | "stackFrames"
-    | "syntaxPlace"
-    | "thrownDiagnostic"
+    "CheckRun" | "checkErrorJson" | "renderDiagnostics" | "stackFrames" | "syntaxPlace" | "thrownDiagnostic"
   >;
   /** What stopped the engine (a trap, or a full call stack: `fullStack`): each later call throws `error`. `ends`
    * takes an error of the code of the chapter, and is true when the engine is stopped. `at` gives `error` its

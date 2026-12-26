@@ -42,7 +42,6 @@ import {
   type RunStorageCapability,
   getEngineMemoized,
   type SceneFile,
-  wrongArgument,
   videoText,
 } from "aula-engine";
 import { playlistChecks } from "aula-music";
@@ -65,15 +64,15 @@ import {
   videoTimeline,
 } from "aula-video";
 import { thumbnailModule, thumbnailScene } from "aula-project";
-import { diskPath, type SiteCapability, type FsCapability } from "aula-project/program";
+import type { SiteCapability, FsCapability } from "aula-project/program";
+import type { DeclaredRepository } from "aula-engine/site";
 import type {
   DrawCapability,
   EnvCapability,
   FfmpegCapability,
   IsolatesCapability,
-  RepositoryModulesCapability,
-  StdinCapability,
-  TypeCheckCapability,
+  CommandProjectCapability,
+  ProjectCapability,
 } from "./capabilities.ts";
 import { chapterIsolates, type ChapterPrint } from "./chapter-isolates.ts";
 
@@ -82,7 +81,7 @@ import { narrate } from "./narrate.ts";
 
 import { musicBed } from "./mix.ts";
 import { tempFolder } from "./temp.ts";
-import { loadDrawing, repositoryPartsOf, repositoryRuleFindings, withRepository } from "./repository-load.ts";
+import { repositoryPartsOf, repositoryRuleFindings, withRepository } from "./repository-load.ts";
 
 /** The capabilities of the commands that draw frames. */
 type Draw = AssetsCapability | EnvCapability | FsCapability | LogCapability | NarratorCapability | RunStorageCapability;
@@ -142,7 +141,6 @@ export type RepositoryCheck =
 
 /** What `checkRepository` checks, and how it prints it. */
 export interface RepositoryCheckOptions {
-  folder: string;
   /** The chapters of `aula check <chapter> ...`: every chapter when empty. */
   only: readonly string[];
   json: boolean;
@@ -221,39 +219,32 @@ async function drawChapter(
   return { ok: true, findings: drawn.diagnostics, timeline: drawn.timeline };
 }
 
-/** The files of the clips of `video` on the disk (their paths are from `repository`, the working directory of the
- * run, as the host names them), and whether ffmpeg finds sound in each. */
+/** The files of the clips of `video` on the disk, and whether ffmpeg finds sound in each. */
 function clipFiles(
-  capabilities: Capabilities<FfmpegCapability | FsCapability | RunStorageCapability>,
-  repository: string,
+  capabilities: Capabilities<FfmpegCapability | CommandProjectCapability>,
   video: TimedVideo,
 ): Promise<ExportClip[]> {
   return Promise.all(
     video.chapters
       .flatMap((chapter) => chapter.clips)
       .map(async (clip) => {
-        const file = diskPath(capabilities, repository, clip.path);
+        const file = capabilities.commandProject.file(clip.path);
         const heard = await hasAudio(capabilities, file);
         return clip.image == null
           ? { file, heard }
-          : { file, picture: diskPath(capabilities, repository, clip.image), heard };
+          : { file, picture: capabilities.commandProject.file(clip.image), heard };
       }),
   );
 }
 
-/** `sheets` with the pictures of their `embed` stills as files on the disk (their paths are from
- * `repository`, the working directory of the run). */
-const onDisk = (
-  capabilities: Capabilities<FsCapability | RunStorageCapability>,
-  repository: string,
-  sheets: readonly Sheet[],
-): Sheet[] =>
+/** `sheets` with the pictures of their `embed` stills as files on the disk. */
+const onDisk = (capabilities: Capabilities<CommandProjectCapability>, sheets: readonly Sheet[]): Sheet[] =>
   sheets.map((sheet) => ({
     ...sheet,
     tiles: sheet.tiles.map((tile) => {
       const { embed } = tile;
       if (embed?.picture == null) return tile;
-      return { ...tile, embed: { ...embed, picture: diskPath(capabilities, repository, embed.picture) } };
+      return { ...tile, embed: { ...embed, picture: capabilities.commandProject.file(embed.picture) } };
     }),
   }));
 
@@ -336,21 +327,20 @@ export async function checkRepository(
     | LogCapability
     | EnvCapability
     | IsolatesCapability
-    | RepositoryModulesCapability
+    | CommandProjectCapability
+    | ProjectCapability
     | SiteCapability
-    | TypeCheckCapability
   >,
   cwd: string,
-  { folder, only, json, videoId, site, snapshot, prebuilt }: RepositoryCheckOptions,
+  declared: DeclaredRepository,
+  { only, json, videoId, site, snapshot, prebuilt }: RepositoryCheckOptions,
 ): Promise<Either<Diagnostic[], RepositoryCheck>> {
-  capabilities.log.progress?.("loading the repository");
   return await withRepository(
     capabilities,
     cwd,
-    folder,
+    declared,
     {
       rules: true,
-      folderLabel: path.relative(cwd, folder) || ".",
       command: "check",
       prebuilt,
       only: videoId,
@@ -370,7 +360,7 @@ export async function checkRepository(
       const drawn = new Map<string, SceneFile>();
       const collected: CheckFinding[] = [];
       using checks = new engine.report.CheckRun(
-        path.basename(folder),
+        path.basename(declared.folder),
         [...built.ids],
         json,
         built.declared.warningsAreErrors,
@@ -476,7 +466,7 @@ export async function checkRepository(
       const inOrder = collected.toSorted((a, b) => placeOf(a) - placeOf(b));
       const { warningsAreErrors } = built.declared;
       const findings = inOrder.map((one) => (warningsAreErrors ? { ...one, severity: "error" as const } : one));
-      showProgress(capabilities, checks.playlist(path.basename(folder), playlistFindings));
+      showProgress(capabilities, checks.playlist(path.basename(declared.folder), playlistFindings));
       const end = checks.end();
       printCheckLines(capabilities, end.lines);
       if (!end.ok) return { _tag: "Right", right: { ok: false, findings } };
@@ -573,8 +563,7 @@ async function endPreview(
  * `noGuides` the stills leave out the dashed guide of the safe area, so each still is the frame
  * as the player and the export show it. */
 export async function preview(
-  capabilities: Capabilities<Draw | DrawCapability>,
-  repository: string,
+  capabilities: Capabilities<CommandProjectCapability | Draw | DrawCapability>,
   project: ResolvedVideo,
   out: string,
   given: readonly string[],
@@ -637,7 +626,7 @@ export async function preview(
       timing.set(job.chapter, [...(timing.get(job.chapter) ?? []), ...chapter.findings]);
       if (!chapter.ok) continue;
       // One job for each contact sheet, so that each thread that draws has work.
-      const pages = onDisk(capabilities, repository, engine.engine.previewPlan(chapter.timeline, job.cue));
+      const pages = onDisk(capabilities, engine.engine.previewPlan(chapter.timeline, job.cue));
       drawn.push({ job, scene, pages });
     }
     const writes = drawn.map(({ job, scene, pages }) =>
@@ -697,38 +686,6 @@ async function thumbnailFile(
   return { _tag: "Right", right: file };
 }
 
-/** `aula draw`: writes the picture of the object that the code on stdin gives into the PNG file `out` (absolute), as a
- * thumbnail is drawn, and prints its path. `cwd` is the folder of the code, and `folder` has the `aula.json`. */
-export async function draw(
-  capabilities: Capabilities<
-    | DrawCapability
-    | EnvCapability
-    | FsCapability
-    | LogCapability
-    | RepositoryModulesCapability
-    | RunStorageCapability
-    | SiteCapability
-    | StdinCapability
-    | TypeCheckCapability
-  >,
-  cwd: string,
-  folder: string,
-  out: string,
-): Promise<void> {
-  if (!out.endsWith(".png")) throw wrongArgument("the picture path must end with .png", `the path is ${out}`);
-  const code = capabilities.stdin();
-  if (code.trim() === "")
-    throw wrongArgument(
-      "there is no code on stdin",
-      "give the code of a module: aula draw scale.png < sketch.ts, or <<'EOF' and the lines of the code",
-    );
-  const drawn = await loadDrawing(capabilities, cwd, folder, code);
-  if (drawn._tag === "Left") throw new Problems(drawn.left);
-  await capabilities.fs.mkdir(path.dirname(out), { recursive: true });
-  await withWork(capabilities, (work) => writeFirstFrame(capabilities, drawn.right, work, out));
-  capabilities.log.out(out);
-}
-
 /** `aula preview <out> thumbnail`: draws the thumbnail of the video into
  * `<out>/thumbnail.png` and prints its path, or prints its errors. */
 async function previewThumbnail(
@@ -763,7 +720,7 @@ async function previewThumbnail(
  * the initial narrator, which must be a live voice (`voice-not-live`). The engine's `exportPlan` gives
  * the files and the ffmpeg arguments; the file has the notice of the video in its `comment` and `copyright` tags. */
 export async function exportVideo(
-  capabilities: Capabilities<Draw | DrawCapability | FfmpegCapability | SiteCapability>,
+  capabilities: Capabilities<CommandProjectCapability | Draw | DrawCapability | FfmpegCapability | SiteCapability>,
   repository: string,
   project: ResolvedVideo,
   out: string,
@@ -842,7 +799,7 @@ export async function exportVideo(
       background: theme.picture.background,
       ...(notice == null ? {} : { notice }),
       language: project.language,
-      clips: await clipFiles(capabilities, repository, video),
+      clips: await clipFiles(capabilities, video),
     });
     await capabilities.fs.writeFile(plan.audio, engine.music.wavFile(samples, sampleRate));
     await Promise.all(

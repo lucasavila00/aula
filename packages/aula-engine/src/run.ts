@@ -41,10 +41,9 @@ export interface Host {
    * file. The rules of the theme get it (`ChapterFacts.exists`). The CLI reads the file
    * system; the web app has no files, and gives true. */
   exists(path: string): boolean;
-  /** The file at `path` (from the repository of the run, as `name` gives the paths, with
-   * `node_modules/<name>/…` for a file of a package outside the repository), or undefined when there is none: a picture,
-   * a clip or a font (`resolveAsset`). A host with no files gives none. */
-  media?: ((path: string) => MediaSource | undefined | null) | null | undefined;
+  /** The picture, the clip or the font `file`, as the module loader names it (`Asset.file`), or undefined when there is
+   * none (`resolveAsset`). A host with no files gives none. */
+  media?: ((file: string) => MediaSource | undefined | null) | null | undefined;
 }
 
 /** A file of the project that the host can read: its size, and its bytes. */

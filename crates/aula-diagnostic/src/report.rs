@@ -3,7 +3,7 @@
 
 use std::collections::HashSet;
 
-use crate::{Diagnostic, Location};
+use crate::{Diagnostic, Location, plain};
 
 /// One finding of a report.
 pub struct Entry {
@@ -44,10 +44,11 @@ impl From<&Diagnostic> for Entry {
 }
 
 /// A finding with its prefix, and with the indent of a file block when it has a file. Each next line of its text
-/// starts at the column of its first line.
+/// starts at the column of its first line. The text can come from the code of a project: it is `plain`.
 #[must_use]
 pub fn finding_line(file: Option<&str>, prefix: &str, text: &str) -> String {
-    let body = if prefix.is_empty() { text.to_string() } else { format!("{prefix} {text}") };
+    let text = plain(text);
+    let body = if prefix.is_empty() { text.clone() } else { format!("{prefix} {text}") };
     let base = if file.is_some() { 2 } else { 0 };
     let column = base + body.chars().count() - text.chars().count();
     let body = body.replace('\n', &format!("\n{}", " ".repeat(column)));
@@ -104,7 +105,7 @@ pub fn lines(
     let mut out = Vec::new();
     for (file, indexes) in groups {
         if let Some(file) = &file {
-            out.push(file.clone());
+            out.push(plain(file));
         }
         for index in indexes {
             let e = &entries[index];
@@ -114,7 +115,7 @@ pub fn lines(
             {
                 let base = if file.is_some() { 2 } else { 0 };
                 let extra = e.prefix.chars().count() + usize::from(!e.prefix.is_empty());
-                out.push(format!("{}fix: {fix}", " ".repeat(base + extra)));
+                out.push(format!("{}fix: {}", " ".repeat(base + extra), plain(fix)));
             }
         }
     }

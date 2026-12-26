@@ -14,18 +14,27 @@ use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::{Duration, Instant};
 
+use aula_command::CommandName;
 use aula_runtime::{Disk, Files, Folders, Kept, Kind, Program, RunError, RunStop};
 use support::TestHost;
 
 /// What a run gives: its result, and its stdout.
 type Ran = (Result<i32, RunError>, String);
 
-/// A folder of the tests with the repository `files`, in its folder `videos`.
+/// The files that each project of these tests has. The entry has no default export of its own, and the theme imports the
+/// module that a test names.
+const BASE: [(&str, &str); 3] = [
+    ("aula.json", r#"{ "entry": "./entry.ts", "theme": "./theme.ts", "language": "en" }"#),
+    ("entry.ts", "import * as videos from \"./index.ts\";\nexport default videos;\n"),
+    ("theme.ts", "export default (name: string) => import(`./${name}.ts`);\n"),
+];
+
+/// A folder of the tests with the project `files`, in its folder `videos`.
 fn repository(name: &str, files: &[(&str, &str)]) -> PathBuf {
     let folder = Path::new(env!("CARGO_TARGET_TMPDIR")).join("types").join(name);
     let _ = fs::remove_dir_all(&folder);
     fs::create_dir_all(folder.join("videos")).expect("the folder is made");
-    for (file, text) in files {
+    for (file, text) in BASE.iter().chain(files) {
         fs::write(folder.join("videos").join(file), text).expect("the file is written");
     }
     folder
@@ -44,54 +53,53 @@ fn run_on(host: TestHost, folder: &Path, body: &str, stop: RunStop) -> Result<i3
     run_in(&support::new_kept(), host, folder, body, None, stop)
 }
 
-/// As `run_on`, in a process that keeps `kept`. `drawing` is the module `drawing.ts`, which is no file: the entry
-/// imports it.
+/// As `run_on`, in a process that keeps `kept`. With `drawing`, the command is `aula draw` with this code on stdin, and
+/// not `body`.
 fn run_in(
     kept: &Arc<Kept>,
-    host: TestHost,
+    mut host: TestHost,
     folder: &Path,
     body: &str,
     drawing: Option<&str>,
     stop: RunStop,
 ) -> Result<i32, RunError> {
     let root = folder.join("videos");
-    let import = if drawing.is_some() { "import \"./drawing.ts\";\n" } else { "" };
-    let entry =
-        format!("{import}import * as videos from \"./index.ts\";\nexport default videos;\n");
-    let stdin = drawing.map_or("undefined".to_owned(), |text| format!("['drawing.ts', {text:?}]"));
+    let mut command = support::command();
+    if let Some(code) = drawing {
+        command.name = CommandName::Draw;
+        command.positional = vec!["a.png".to_owned()];
+        host.stdin = code.to_owned();
+    }
+    host.cwd = root.display().to_string();
     let main = format!(
-        "export async function run(command, host) {{
-            const load = async (name) => {{
-                await host.importModule(`tree:///${{name}}.ts`, () => '');
-                console.log(name);
-            }};
-            const entry = () => host.importModule('tree:///entry.ts', () => '');
-            const input = {{
-                root: {root:?},
-                folder: '',
-                entry: 'entry.ts',
-                text: {entry:?},
-                stdin: {stdin},
-                provided: [],
-            }};
-            host.modules.open(input);
+        "export const provided = {{}};
+        export async function drawing(input, host) {{
+            await (await host.project.load()).default();
+            return {{ left: [{{ severity: 'error', message: 'it ran', stack: [], related: [] }}] }};
+        }}
+        export async function run(command, host) {{
             const show = (all) => {{
                 host.stdout(all.map(({{ code, location: at }}) => `${{code}} ${{at.file}}:${{at.line}}`).join(', '));
                 return 1;
             }};
-            const shown = host.types.start({{ ...input, types: '/none' }}).then(show);
-            const use = (used, unused) => host.types.use({{ used, unused }});
-            const work = async () => {{ {body} }};
+            const opened = host.project.open({root:?}, 'check');
+            if (opened._tag === 'Left') return show(opened.left);
+            const entry = () => host.project.load();
+            const load = async (name) => {{
+                await (await entry()).__aulaTheme(name);
+                console.log(name);
+            }};
+            const use = (used, unused) => host.project.use({{ used, unused }});
             const failed = (error) => {{
                 if (error.diagnostic == null) throw error;
                 return show([error.diagnostic]);
             }};
-            return await Promise.race([shown, work().catch(failed)]);
+            return await (async () => {{ {body} }})().catch(failed);
         }}"
     );
     let modules = BTreeMap::from([("main.js".to_owned(), main.into())]);
     let kept = Arc::clone(kept);
-    Program { stop, kept, ..support::program(&modules) }.run(&support::command(), host)
+    Program { stop, kept, ..support::program(&modules) }.run(&command, host)
 }
 
 const WRONG: &[(&str, &str)] = &[("index.ts", "\nexport const side: number = \"a\";\n")];
@@ -195,16 +203,17 @@ fn a_stop_ends_a_run_that_waits_for_its_types() {
 #[test]
 fn the_code_does_not_wait_for_the_types_and_its_effects_do() {
     let read = Arc::default();
-    let files = [("index.ts", ""), ("one.ts", "export default 1;"), ("after.txt", "")]
-        .map(|(name, text)| (Path::new(PROJECT).join(name), text.to_owned()))
-        .into();
+    let files = [("index.ts", ""), ("one.ts", "export default 1;"), ("after.txt", "")];
+    let files = BASE.iter().chain(&files);
+    let files =
+        files.map(|(name, text)| (Path::new(PROJECT).join(name), (*text).to_owned())).collect();
     let folders = [PROJECT.into(), "/project".into()].into();
     let memory = Memory { files, folders, read: Arc::clone(&read) };
     let (mut host, output) = support::host(memory);
     host.tsc = silent(&repository("no-answer", &[]));
     let body = format!(
         "await entry();
-        await host.importModule('tree:///one.ts', () => '');
+        await (await entry()).__aulaTheme('one');
         host.fs.readFile('{PROJECT}/after.txt');
         host.stdout('no');
         return 0"
@@ -235,8 +244,8 @@ fn a_type_error_ends_code_that_does_not_end() {
         .expect("the file is written");
     let written = folder.join("written.txt");
     let body = format!(
-        "await entry();
-        const loads = load('one');
+        "const {{ __aulaTheme }} = await entry();
+        const loads = __aulaTheme('one');
         const write = () => host.fs.writeFile({written:?}, new Uint8Array(1));
         await Promise.all([loads, Promise.resolve().then(write)]);
         return 0"
@@ -332,6 +341,7 @@ export const video: readonly Chapter[] = [{chapters}];
     let kit = "export type Chapter = () => Promise<{ default: number }>;\nexport const one = 1;\n";
     files.insert("kit.ts".to_owned(), kit.to_owned());
     files.insert("index.ts".to_owned(), index);
+    files.extend(BASE.map(|(name, text)| (name.to_owned(), text.to_owned())));
     // An error in each other video, and in another chapter of the video: no one asked for it.
     let wrong = "export const video: string = 1;\n";
     files.insert("v8/index.ts".to_owned(), wrong.to_owned());
@@ -359,6 +369,7 @@ export const video: readonly Chapter[] = [{chapters}];
     // The code of the entry imports the list of each video. The check adds only the last file.
     let mut expected: BTreeSet<String> = (0..VIDEOS).map(|at| format!("v{at}/index.ts")).collect();
     expected.extend(["index.ts", "kit.ts", "v7/2.ts", "v7/side.ts"].map(str::to_owned));
+    expected.extend(BASE.map(|(name, _)| name.to_owned()));
     let (ran, read) = run_of(&body, &files);
     assert_eq!(ran, (Ok(0), "v7/2\n".to_owned()));
     assert_eq!(read, expected);
@@ -367,6 +378,9 @@ export const video: readonly Chapter[] = [{chapters}];
     let (ran, _) = run_of("await entry(); return 0", &files);
     assert_eq!(ran, (Ok(1), "TS2322 v8/index.ts:1".to_owned()));
 }
+
+/// What `aula draw` prints when the code on stdin ran.
+const RAN: &str = "error: it ran\n";
 
 /// A project that is checked again and again, in one process.
 struct Again {
@@ -392,7 +406,7 @@ impl Again {
         let (host, output) = support::host(Disk::default());
         let body = "await entry(); await load('one'); return 0";
         let ran = run_in(kept, host, &self.folder, body, drawing, stop);
-        (ran, output.stdout.take())
+        (ran, output.stdout.take() + &output.stderr.take())
     }
 
     /// What a run prints: that the chapter loaded, or its errors. A new process must print the same.
@@ -474,10 +488,12 @@ fn a_run_sees_each_change_in_the_tsc_that_is_open() {
 
     // The code of `aula draw` is no file.
     let drawing = "import { side } from \"./kit.ts\";\nexport const twice: number = side * 2;\n";
-    assert_eq!(project.prints(Some(drawing)), "one\n");
+    assert_eq!(project.prints(Some(drawing)), RAN);
     let wrong = drawing.replace("number", "string");
-    assert_eq!(project.prints(Some(&wrong)), "TS2322 drawing.ts:2");
-    assert_eq!(project.prints(Some(drawing)), "one\n");
+    let error =
+        "<stdin>.ts\n  2:14 error[TS2322]: Type 'number' is not assignable to type 'string'.\n";
+    assert_eq!(project.prints(Some(&wrong)), error);
+    assert_eq!(project.prints(Some(drawing)), RAN);
     assert!(project.open().contains(&tsc), "it is the same tsc");
 }
 
@@ -491,11 +507,12 @@ fn the_runs_at_the_same_time_use_one_tsc() {
                 let project = &project;
                 // Each one draws another code: an odd one has an error.
                 let kind = if at % 2 == 0 { "number" } else { "string" };
-                let expected = if at % 2 == 0 { "one\n" } else { "TS2322 drawing.ts:1" };
+                let expected = if at % 2 == 0 { RAN } else { "error[TS2322]" };
                 scope.spawn(move || {
-                    let drawing = format!("export const twice{at}: {kind} = {at};\n");
+                    let drawing =
+                        format!("export const twice{at}: {kind} = {at};\nexport default 1;\n");
                     let ran = project.check(&project.kept, Some(&drawing), RunStop::default());
-                    assert_eq!((ran.1.as_str(), ran.0.is_ok()), (expected, true), "{:?}", ran.0);
+                    assert!(ran.0 == Ok(1) && ran.1.contains(expected), "{ran:?}");
                 });
             }
         });

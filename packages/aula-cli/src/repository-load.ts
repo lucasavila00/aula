@@ -1,13 +1,10 @@
-// Load the videos of a repository: the synthetic entry that its `aula.json` declares, whose modules the loader of the
-// program reads when an import asks for them (`repositoryModules`, ADR 16), with the check of their types (`typeCheck`).
-// Every command loads the repository through `withRepository`.
+// Load the videos of a project. The native code opens it and checks its types (`Project`), one time in a run. Every command
+// loads the videos through `withRepository`.
 //
-// The host reads the files of the repository for `exists` and `media`, and names each file from the working directory;
-// the stack frames have their places in the files. One resolver turns a repository folder into
-// the list of videos; the engine's `run-videos` picks those of the run.
+// The host names each file from the working directory; the stack frames have their places in the files. The
+// engine's `run-videos` picks the videos of the run.
 
 import path from "node:path";
-import { fileURLToPath } from "node:url";
 
 import type { LogCapability } from "aula-engine/capability";
 import type { Capabilities } from "@beff/diy";
@@ -16,14 +13,6 @@ import { type LazyVideo, type NarrationLanguage, repositoryFindings, rulesOf } f
 import {
   partFindings,
   repositoryFacts,
-  declaredEntry,
-  drawingEntry,
-  drawingScene,
-  REPOSITORY_ENTRY,
-  noAulaJson,
-  STDIN,
-  type RepositoryEntry,
-  type StdinCode,
   loadBuiltVideos,
   type LoadedRepository,
   loadProject,
@@ -41,41 +30,38 @@ import {
   Problems,
   type Host,
   planned,
-  once,
-  stackFrames,
   type AssetsCapability,
   type RunStorageCapability,
   type SceneFile,
   type StackFrame,
-  wrongArgument,
 } from "aula-engine";
 
-import type { RepositoryModulesCapability, TypeCheckCapability } from "./capabilities.ts";
+import type { CommandProjectCapability, ProjectCapability } from "./capabilities.ts";
 
-import { repositoryHost } from "./video.ts";
+import { projectHost } from "./video.ts";
 
-/** The commands that load the videos of a repository, and whether each one checks their types while their code runs
- * (ADR 51). A command of an author does. `aula mix` is a step of a host on a repository that `aula build` accepted, in
- * another process: it does not check the same files again. */
-const CHECKS_TYPES = {
-  check: true,
-  timeline: true,
-  preview: true,
-  export: true,
-  build: true,
-  mix: false,
-};
-export type RepositoryCommand = keyof typeof CHECKS_TYPES;
+/** The commands that load the videos of a repository. */
+export type RepositoryCommand = "check" | "timeline" | "preview" | "export" | "build" | "mix";
+
+/** Opens the project in the folder `folder` for `command`: what its `aula.json` declares, or why the command cannot run. */
+export function openProject(
+  capabilities: Capabilities<LogCapability | CommandProjectCapability>,
+  folder: string,
+  command: RepositoryCommand,
+): Either<Diagnostic[], DeclaredRepository> {
+  capabilities.log.progress?.("loading the repository");
+  const opened = capabilities.commandProject.open(folder, command);
+  // `aula mix` checks no types: `aula build` did.
+  if (opened._tag === "Right" && command !== "mix") capabilities.log.progress?.("checking the types");
+  return opened;
+}
 
 /** What the videos of a repository load as: the options of a run that change the resolved videos. */
 export interface RepositoryLoadOptions {
   /** Keep the `rules` of each theme (`aula check`, `preview`, `export`, `timeline`); false for
    * `aula build`, which checks nothing. */
   rules: boolean;
-  /** How a missing `aula.json` names the folder; the repository folder itself when not given. */
-  folderLabel?: string | null | undefined;
-  /** The command of the run on the repository: the engine's `run-videos` picks its videos, and `CHECKS_TYPES` says
-   * if it checks their types. */
+  /** The command of the run on the repository: the engine's `run-videos` picks its videos. */
   command: RepositoryCommand;
   /** The `--video <id>` of the run: one video of a playlist. */
   only?: string | null | undefined;
@@ -106,201 +92,101 @@ export interface BuiltRepository {
 
 /** The videos of an open repository as data, for another isolate (`loadCopy`). */
 export interface RepositoryCopy {
-  /** The working directory. */
-  repository: string;
   declared: DeclaredRepository;
   /** Whether each theme keeps its `rules`. */
   rules: boolean;
 }
 
-/** The host of the repository `declared`. */
-function builtHost(
-  capabilities: Capabilities<FsCapability | RepositoryModulesCapability | RunStorageCapability>,
-  repository: string,
-  { folder, treeRoot }: DeclaredRepository,
-): Host {
-  const frames: Host["frames"] = (made) =>
-    stackFrames(capabilities, made).map((frame) => {
-      const place = capabilities.repositoryModules.original(frame.file, frame.line, frame.col);
-      if (place == null) return frame;
-      const [file, line, col] = place;
-      return { ...frame, file, line, col };
-    });
-  return repositoryHost(capabilities, repository, folder, { frames, treeRoot, glue: [fileURLToPath(import.meta.url)] });
-}
-
-/** Imports the entry of the open repository. */
-const loadEntryOf = (capabilities: Capabilities<RepositoryModulesCapability>) => (): Promise<unknown> =>
-  capabilities.repositoryModules.load(REPOSITORY_ENTRY);
+/** The host of the open project `declared`. */
+const hostOf = (
+  capabilities: Capabilities<FsCapability | ProjectCapability | RunStorageCapability>,
+  { folder }: DeclaredRepository,
+): Host => projectHost(capabilities, (file) => capabilities.fs.existsSync(path.resolve(folder, file)));
 
 /** The videos of `copy`, in another isolate than the one that opened the repository, with their host. The first isolate
  * reported each error of this load. */
 export async function loadCopy(
-  capabilities: Capabilities<AssetsCapability | FsCapability | RepositoryModulesCapability | RunStorageCapability>,
+  capabilities: Capabilities<AssetsCapability | FsCapability | ProjectCapability | RunStorageCapability>,
   copy: RepositoryCopy,
 ): Promise<{ videos: readonly LazyVideo[]; host: Host }> {
-  const host = builtHost(capabilities, copy.repository, copy.declared);
-  const loaded = await loadBuiltVideos(capabilities, copy.declared, host, loadEntryOf(capabilities), copy.rules);
+  const host = hostOf(capabilities, copy.declared);
+  const loaded = await loadBuiltVideos(capabilities, copy.declared, host, capabilities.project.load, copy.rules);
   if (loaded._tag === "Left") throw new Problems(loaded.left);
   return { videos: loaded.right.videos, host };
 }
 
-/** What `withModules` uses. */
-type LoadCapabilities =
-  | FsCapability
-  | LogCapability
-  | RepositoryModulesCapability
-  | RunStorageCapability
-  | SiteCapability
-  | TypeCheckCapability;
-
-/** Runs `task` on the repository `folder` (absolute), with its files named from `repository` (the working
- * directory). `entryOf` gives the entry module of the repository, which `task` imports. Gives Left with `no-aula-json` when
- * the repository has no `aula.json`, `bad-entry` naming its `aula.json` when a declared entry or theme module does
- * not exist or is not in the folder of `aula.json`, and the errors of the types. */
-async function withModules<T>(
-  capabilities: Capabilities<LoadCapabilities>,
-  repository: string,
-  folder: string,
-  options: { readonly folderLabel?: string | null | undefined; readonly checksTypes: boolean },
-  entryOf: (declared: DeclaredRepository) => RepositoryEntry,
-  task: (declared: DeclaredRepository, host: Host) => Promise<Either<Diagnostic[], T>>,
-): Promise<Either<Diagnostic[], T>> {
-  const read = capabilities.site.repository(repository, folder);
-  if (read._tag === "Left") return { _tag: "Left", left: [read.left] };
-  const declared = read.right;
-  if (declared == null) {
-    const label = options.folderLabel ?? (path.relative(repository, folder) || ".");
-    return { _tag: "Left", left: [noAulaJson(label)] };
-  }
-  const host = builtHost(capabilities, repository, declared);
-  const input = { root: declared.treeRoot, ...entryOf(declared) };
-  capabilities.repositoryModules.open(input);
-  if (!options.checksTypes) return await task(declared, host);
-  // One check in a run. Its promise has no value while the types are correct, so it is not itself the kept value: the
-  // storage waits for that at its close.
-  const types = once(capabilities, "type-check", () => {
-    capabilities.log.progress?.("checking the types");
-    return { errors: capabilities.typeCheck.start(input) };
-  });
-  const wrong = async (): Promise<Either<Diagnostic[], T>> => ({
-    _tag: "Left",
-    left: (await types.errors).map((d) =>
-      d.location == null
-        ? d
-        : { ...d, location: { ...d.location, file: host.name(d.location.file) ?? d.location.file } },
-    ),
-  });
-  // A type error ends the run. The next run has it at once, and then `task` stays at its first import.
-  return await Promise.race([wrong(), task(declared, host)]);
-}
-
-/** The scene of the object that the code `text` gives (`drawingScene`): a module in the folder
- * `repository` (the working directory) of the repository `folder`. Gives Left as `withModules` does, and with the errors of
- * the code. It loads no video. */
-export async function loadDrawing(
-  capabilities: Capabilities<LoadCapabilities>,
-  repository: string,
-  folder: string,
-  text: string,
-): Promise<Either<Diagnostic[], SceneFile>> {
-  let code: StdinCode | null | undefined;
-  return await withModules(
-    capabilities,
-    repository,
-    folder,
-    { checksTypes: true },
-    (declared) => {
-      const at = path.relative(declared.treeRoot, path.join(repository, STDIN)).split(path.sep).join("/");
-      if (at.startsWith("../"))
-        throw wrongArgument(
-          `the current folder is not in ${folder}, the folder of --repository`,
-          "run aula draw in the folder of aula.json: a path in the code starts at the current folder",
-        );
-      code = { path: at, text };
-      return drawingEntry(declared, code);
-    },
-    async (declared, host) =>
-      drawingScene(
-        capabilities,
-        declared,
-        code ?? fault("no code of the drawing", "report it"),
-        host,
-        loadEntryOf(capabilities),
-      ),
-  );
-}
-
-/** Runs `task` on the repository `folder` (absolute), with its files named from `repository` (the working
- * directory), its listed videos and their host. Gives Left as `withModules` does, and with the errors of the videos. */
+/** Runs `task` on the videos of the open project `declared` and their host, with its files named from `repository` (the
+ * working directory). Gives Left with the errors of the videos. */
 export async function withRepository<T>(
-  capabilities: Capabilities<AssetsCapability | LoadCapabilities>,
+  capabilities: Capabilities<
+    | AssetsCapability
+    | CommandProjectCapability
+    | FsCapability
+    | LogCapability
+    | ProjectCapability
+    | RunStorageCapability
+    | SiteCapability
+  >,
   repository: string,
-  folder: string,
+  declared: DeclaredRepository,
   options: RepositoryLoadOptions,
   task: (built: BuiltRepository) => Promise<Either<Diagnostic[], T>>,
 ): Promise<Either<Diagnostic[], T>> {
   const engine = await getEngineMemoized(capabilities);
-  const { folderLabel, command } = options;
-  const checked = { folderLabel, checksTypes: CHECKS_TYPES[command] };
-  return await withModules(capabilities, repository, folder, checked, declaredEntry, async (declared, host) => {
-    capabilities.log.progress?.("loading the videos");
-    const loaded = await loadBuiltVideos(capabilities, declared, host, loadEntryOf(capabilities), options.rules);
-    if (loaded._tag === "Left") {
-      // No video is known: the check of the types leaves out nothing.
-      if (checked.checksTypes) capabilities.typeCheck.use({ used: [], unused: [] });
-      return loaded;
-    }
-    const ids = planned(capabilities, () =>
-      engine.engine.runVideos(
-        {
-          command: options.command,
-          entry: declared.entryName,
-          playlist: loaded.right.root !== "video",
-          ...(options.only == null ? {} : { only: options.only }),
-          one: options.one ?? false,
-        },
-        loaded.right.videos.map((video) => video.id),
-      ),
-    );
-    const listed = ids.map(
-      (id) => loaded.right.videos.find((video) => video.id === id) ?? fault(`no listed video ${id}`),
-    );
-    const places = new Map(loaded.right.videos.map((video) => [video.id, definedAt(video, host)]));
-    if (checked.checksTypes) {
-      const files = { used: new Set<string>(), unused: new Set<string>() };
-      for (const [id, { file }] of places) files[ids.includes(id) ? "used" : "unused"].add(file);
-      capabilities.typeCheck.use({ used: [...files.used], unused: [...files.unused] });
-    }
-    if (options.prebuilt === true) {
-      const problems = listed.flatMap((video) => {
-        const { narrator, prebuiltVoices } = video.theme.narration;
-        return capabilities.site.notLive(prebuiltVoices ?? [narrator], declared.language) ?? [];
-      });
-      if (problems.length > 0) return { _tag: "Left", left: problems };
-    }
-    await using lazies = Lazy.scope();
-    const project = lazies.keyed(async (id: string): Promise<Either<Diagnostic[], LocalVideo>> => {
-      return await loadProject(
-        capabilities,
-        listed.find((video) => video.id === id) ?? fault(`no listed video ${id}`),
-        host,
-      );
-    });
-    return await task({
-      repository,
-      declared,
-      loaded: loaded.right,
-      ids,
-      places,
-      project,
-      host,
-      copy: {
-        repository,
-        declared,
-        rules: options.rules,
+  const host = hostOf(capabilities, declared);
+  capabilities.log.progress?.("loading the videos");
+  const loaded = await loadBuiltVideos(capabilities, declared, host, capabilities.project.load, options.rules);
+  if (loaded._tag === "Left") {
+    // No video is known: the check of the types leaves out nothing.
+    capabilities.commandProject.use({ used: [], unused: [] });
+    return loaded;
+  }
+  const ids = planned(capabilities, () =>
+    engine.engine.runVideos(
+      {
+        command: options.command,
+        entry: declared.entryName,
+        playlist: loaded.right.root !== "video",
+        ...(options.only == null ? {} : { only: options.only }),
+        one: options.one ?? false,
       },
+      loaded.right.videos.map((video) => video.id),
+    ),
+  );
+  const listed = ids.map(
+    (id) => loaded.right.videos.find((video) => video.id === id) ?? fault(`no listed video ${id}`),
+  );
+  const places = new Map(loaded.right.videos.map((video) => [video.id, definedAt(video, host)]));
+  const files = { used: new Set<string>(), unused: new Set<string>() };
+  for (const [id, { file }] of places) files[ids.includes(id) ? "used" : "unused"].add(file);
+  capabilities.commandProject.use({ used: [...files.used], unused: [...files.unused] });
+  if (options.prebuilt === true) {
+    const problems = listed.flatMap((video) => {
+      const { narrator, prebuiltVoices } = video.theme.narration;
+      return capabilities.site.notLive(prebuiltVoices ?? [narrator], declared.language) ?? [];
     });
+    if (problems.length > 0) return { _tag: "Left", left: problems };
+  }
+  await using lazies = Lazy.scope();
+  const project = lazies.keyed(async (id: string): Promise<Either<Diagnostic[], LocalVideo>> => {
+    return await loadProject(
+      capabilities,
+      listed.find((video) => video.id === id) ?? fault(`no listed video ${id}`),
+      host,
+    );
+  });
+  return await task({
+    repository,
+    declared,
+    loaded: loaded.right,
+    ids,
+    places,
+    project,
+    host,
+    copy: {
+      declared,
+      rules: options.rules,
+    },
   });
 }
 
@@ -324,7 +210,7 @@ interface CheckedParts {
  * (`partFindings`), and the thumbnail, drawn here (ADR 10), with the errors of its module and of its
  * drawing. It loads the chapters of `ids` only. */
 export async function repositoryPartsOf(
-  capabilities: Capabilities<AssetsCapability | LogCapability | RepositoryModulesCapability | RunStorageCapability>,
+  capabilities: Capabilities<AssetsCapability | LogCapability | CommandProjectCapability | RunStorageCapability>,
   built: BuiltRepository,
   ids: readonly string[],
 ): Promise<Map<string, CheckedParts>> {
@@ -342,7 +228,7 @@ export async function repositoryPartsOf(
     projects.map(async (project) => ({ project, module: await project.thumbnailModule() })),
   );
   // After the load of the thumbnails: a thumbnail can import a chapter.
-  const partFindingsOf = await partFindings(capabilities, capabilities.repositoryModules.graph(), projects);
+  const partFindingsOf = await partFindings(capabilities, capabilities.commandProject.graph(), projects);
   return new Map(
     modules.map(({ project, module }, at): [string, CheckedParts] => {
       const drawn = module._tag === "Left" ? null : project.thumbnail(module.right);
@@ -381,7 +267,7 @@ async function repositoryFiles(capabilities: Capabilities<FsCapability>, folder:
  * videos, whose chapters are already loaded: another video gives its module and no chapter, and no finding is in a file
  * that only another video loads. */
 export async function repositoryRuleFindings(
-  capabilities: Capabilities<AssetsCapability | FsCapability | RepositoryModulesCapability | RunStorageCapability>,
+  capabilities: Capabilities<AssetsCapability | FsCapability | CommandProjectCapability | RunStorageCapability>,
   built: BuiltRepository,
   ids: readonly string[],
 ): Promise<Diagnostic[]> {
@@ -409,7 +295,7 @@ export async function repositoryRuleFindings(
     );
     const facts = await repositoryFacts(
       capabilities,
-      capabilities.repositoryModules.graph(),
+      capabilities.commandProject.graph(),
       videos,
       {
         entry: declared.entryPath,
@@ -438,22 +324,22 @@ interface ResolvedRepository {
   projects: LocalVideo[];
 }
 
-/** The videos of the repository `folder`, with their chapters and their files named from `repository` (the working
- * directory): for `aula build` and `aula mix`. Left with the diagnostics of a repository that does not load, and the
+/** The videos of the open project `declared`, with their chapters and their files named from `repository` (the working
+ * directory): for `aula build` and `aula mix`. Left with the diagnostics of videos that do not load, and the
  * `chapter-static-import` errors (ADR 16). */
 export async function resolveRepositoryProjects(
   capabilities: Capabilities<
     | AssetsCapability
     | FsCapability
     | LogCapability
-    | RepositoryModulesCapability
+    | CommandProjectCapability
+    | ProjectCapability
     | RunStorageCapability
     | SiteCapability
-    | TypeCheckCapability
   >,
   command: RepositoryCommand,
   repository: string,
-  folder: string,
+  declared: DeclaredRepository,
 ): Promise<Either<Diagnostic[], ResolvedRepository>> {
   // The site lists each video with the first paragraph of its first chapter, so it loads the
   // chapters of each listed video. It draws nothing: the check did. A chapter that loads
@@ -461,22 +347,22 @@ export async function resolveRepositoryProjects(
   const resolved = await withRepository(
     capabilities,
     repository,
-    folder,
-    { rules: false, folderLabel: folder, command },
+    declared,
+    { rules: false, command },
     async (built): Promise<Either<Diagnostic[], BuiltRepository & { projects: LocalVideo[] }>> => {
       const loaded = await Promise.all(built.ids.map((id) => built.project(id)));
       const failed = loaded.flatMap((project) => (project._tag === "Left" ? project.left : []));
       if (failed.length > 0) return { _tag: "Left", left: failed };
       const projects = loaded.flatMap((project) => (project._tag === "Right" ? [project.right] : []));
       const problems = [
-        ...(await partFindings(capabilities, capabilities.repositoryModules.graph(), projects)).values(),
+        ...(await partFindings(capabilities, capabilities.commandProject.graph(), projects)).values(),
       ].flat();
       if (problems.length > 0) return { _tag: "Left", left: problems };
       return { _tag: "Right", right: { ...built, projects } };
     },
   );
   if (resolved._tag === "Left") return resolved;
-  const { declared, loaded, projects } = resolved.right;
+  const { loaded, projects } = resolved.right;
   const { root: kind, title, description, playlists } = loaded;
   return {
     _tag: "Right",

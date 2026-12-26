@@ -7,17 +7,17 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::SystemTime;
 
+use aula_command::CommandName;
 use aula_contract::INSTALL_COMMAND;
 use aula_diagnostic::Diagnostic;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::Files;
-use crate::host::{Args, Return, Scope, look, text, write_whole};
+use crate::host::{Scope, look, write_whole};
 use crate::network::Request;
 use crate::outside;
 use crate::run::State;
-use crate::site::answer;
 
 /// The answer of npm for the latest version of aula.
 const LATEST: &str = "https://registry.npmjs.org/@beff/aula-cli/latest";
@@ -129,34 +129,34 @@ fn ask(scope: Scope<'_, '_, '_>, file: PathBuf, now: f64) {
     });
 }
 
-/// `checkVersion(command, repository)`: the error of a repository whose aula packages have another version than this
-/// program, or null. When npm has a later version, the run of a command that a person reads ends with a notice.
-pub fn check_version(scope: Scope<'_, '_, '_>, args: Args<'_>, given: Return<'_>) {
-    let (Some(command), Some(repository)) = (text(scope, &args, 0), text(scope, &args, 1)) else {
-        return;
-    };
+/// The error of the project `folder` when its aula packages have another version than this program. When npm has a later
+/// version, the run of a command that a person reads ends with a notice.
+pub fn check_version(
+    scope: Scope<'_, '_, '_>,
+    command: CommandName,
+    folder: &str,
+) -> Result<(), Diagnostic> {
+    use CommandName::{Build, Check, Export, Preview, Timeline};
     let State { files, version, .. } = State::of(scope);
     let (files, own) = (Arc::clone(files), Arc::clone(version));
-    let Some(folder) = packages(&*files, Path::new(&repository)) else {
-        return answer(scope, given, &None::<Diagnostic>);
-    };
+    let Some(folder) = packages(&*files, Path::new(folder)) else { return Ok(()) };
     let file = kept_file(&*files, &folder);
     let kept: Option<Kept> = file
         .as_ref()
         .and_then(|file| files.read(file).ok())
         .and_then(|json| serde_json::from_slice(&json).ok());
-    if matches!(&*command, "check" | "timeline" | "preview" | "export" | "build") {
+    if matches!(command, Check | Timeline | Preview | Export | Build) {
         State::of(scope).notice = kept.as_ref().and_then(|kept| notice(&own, &kept.latest));
     }
-    let checked = one_version(&*files, &folder, &own);
-    if let (Ok(()), Some(file)) = (&checked, file) {
+    one_version(&*files, &folder, &own)?;
+    if let Some(file) = file {
         let now = SystemTime::UNIX_EPOCH.elapsed().unwrap_or_default().as_secs_f64() * 1000.0;
         let now = now.floor();
         if kept.is_none_or(|kept| now - kept.checked >= DAY) {
             ask(scope, file, now);
         }
     }
-    answer(scope, given, &checked.err());
+    Ok(())
 }
 
 #[cfg(test)]

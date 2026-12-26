@@ -5,19 +5,18 @@
 use std::path::Path;
 use std::sync::Arc;
 
-use aula_site::{catalog, link_id, out, repository};
+use aula_site::{catalog, link_id, out};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 
 use crate::Files;
 use crate::host::{Args, Either, Failure, Return, Scope, from_json, look, read};
 use crate::run::{State, string};
-use crate::web::{IN_HEAP, method, throw_type};
+use crate::web::{contents, method, throw_type};
 
 /// Makes `host.site`.
 pub fn object<'s>(scope: &mut v8::PinScope<'s, '_>) -> v8::Local<'s, v8::Object> {
     let site = v8::Object::new(scope);
-    method(scope, site, "repository", declared_repository);
     method(scope, site, "notLive", not_live);
     method(scope, site, "linkIds", link_ids);
     method(scope, site, "siteFiles", site_files);
@@ -53,22 +52,6 @@ pub fn answer(scope: Scope<'_, '_, '_>, mut given: Return<'_>, value: &impl Seri
     }
 }
 
-/// `repository(cwd, folder)`: the repository that the `aula.json` of `folder` declares, null when it has none, or
-/// its first problem.
-fn declared_repository(scope: Scope<'_, '_, '_>, args: Args<'_>, given: Return<'_>) {
-    let input = arguments::<(String, String)>(scope, &args, 2, "site.repository");
-    let Some((cwd, folder)) = input else { return };
-    let files = Arc::clone(&State::of(scope).files);
-    let exists = |path: &str| matches!(look(&*files, Path::new(path), true), Ok(Some(_)));
-    let file = format!("{folder}/aula.json");
-    let declared = exists(&file).then(|| {
-        let text = read(&*files, &file).ok();
-        let text = text.as_deref().map(String::from_utf8_lossy);
-        repository::declared(&cwd, &folder, text.as_deref(), exists)
-    });
-    answer(scope, given, &Either::from(declared.transpose()));
-}
-
 /// `notLive(voices, language)`: the error of the first of `voices` that the engine does not speak,
 /// or null.
 fn not_live(scope: Scope<'_, '_, '_>, args: Args<'_>, given: Return<'_>) {
@@ -102,8 +85,7 @@ fn media(
         .map(|i| {
             let file = v8::Local::<v8::Array>::try_from(files.get_index(scope, i)?).ok()?;
             let path = file.get_index(scope, 0)?.to_rust_string_lossy(scope);
-            let bytes = v8::Local::<v8::Uint8Array>::try_from(file.get_index(scope, 1)?).ok()?;
-            Some((path, bytes.get_contents(&mut [0; IN_HEAP]).to_vec()))
+            Some((path, contents(file.get_index(scope, 1)?)?))
         })
         .collect()
 }

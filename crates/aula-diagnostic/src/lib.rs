@@ -20,6 +20,13 @@ pub fn plural(count: usize, one: &str, many: &str) -> String {
     format!("{count} {}", if count == 1 { one } else { many })
 }
 
+/// `text`, which comes from the code of a project, with no control character: only a newline and a tab stay. A terminal
+/// obeys the others.
+#[must_use]
+pub fn plain(text: &str) -> String {
+    text.chars().filter(|char| !char.is_control() || matches!(char, '\n' | '\t')).collect()
+}
+
 /// An error and its causes, in one line.
 #[must_use]
 pub fn causes(error: &dyn Error) -> String {

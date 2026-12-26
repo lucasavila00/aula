@@ -5,8 +5,6 @@ import { setImmediate } from "node:timers/promises";
 import { setFlagsFromString } from "node:v8";
 import { runInNewContext } from "node:vm";
 
-import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
-import * as fs from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -31,8 +29,6 @@ import {
   type SayTimelineItem,
   type TexCapability,
 } from "@beff/aula";
-
-import type { FsCapability } from "aula-project/program";
 
 import { loadFixture } from "../../aula-project/test/loaded-fixture.ts";
 import { lazy, resolvedVideo } from "@beff/aula/test";
@@ -173,9 +169,8 @@ test("two engine clients one after the other run chapters with objects of their 
   await using firstStorage = memoryStorage();
   await using secondStorage = memoryStorage();
   const bag = (runStorage: typeof firstStorage) =>
-    Capabilities.create<AssetsCapability | FsCapability | HighlightCapability | RunStorageCapability | TexCapability>({
+    Capabilities.create<AssetsCapability | HighlightCapability | RunStorageCapability | TexCapability>({
       ...tested,
-      fs: { ...fs, existsSync, statSync, readFileSync, realpathSync },
       runStorage,
     });
   const first = bag(firstStorage);

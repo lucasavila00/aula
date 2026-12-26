@@ -1,11 +1,6 @@
-import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
-import * as fs from "node:fs/promises";
-import { fileURLToPath } from "node:url";
-
 import { Capabilities } from "@beff/diy";
 import type { TexCapability, AssetsCapability, RunStorageCapability } from "aula-engine";
 import type { DeclaredRepository } from "aula-engine/site";
-import type { FsCapability } from "../src/fs.ts";
 import { describe, expect, test } from "vitest";
 
 import {
@@ -22,19 +17,16 @@ import {
   resolveChapters,
   videoRun,
 } from "@beff/aula";
-import { host } from "../src/program.ts";
 
 import { loadBuiltVideos, loadProject, localProject } from "../src/loaded-repository.ts";
 import { pageEngine } from "aula-engine/test";
+import { diskHost } from "./disk-host.ts";
 
 /** The root bag of a test. */
 const tested = await pageEngine();
 
-const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
-
-const files = Capabilities.create<AssetsCapability | FsCapability | RunStorageCapability | TexCapability>({
+const files = Capabilities.create<AssetsCapability | RunStorageCapability | TexCapability>({
   ...tested,
-  fs: { ...fs, existsSync, statSync, readFileSync, realpathSync },
 });
 
 /** The engine as a capability. */
@@ -61,7 +53,7 @@ const rooted = (value: unknown) => ({ default: value, __aulaTheme: {} });
 describe("loadBuiltVideos", () => {
   test("gives the site and the videos of the entry", async () => {
     await using _run = await videoRun(await pageEngine());
-    const loaded = await loadBuiltVideos(engineCapabilities, declared, host(files, ROOT, []), () =>
+    const loaded = await loadBuiltVideos(engineCapabilities, declared, diskHost(files), () =>
       Promise.resolve(
         rooted(
           AulaLibrary({
@@ -139,7 +131,7 @@ describe("localProject", () => {
         { repositoryTheme: {}, language: "en", warningsAreErrors: false },
       ),
     );
-    const project = localProject(files, video, host(files, ROOT, []));
+    const project = localProject(files, video, diskHost(files));
     const expected = ["halfEditedSymbol is not defined", "halfEditedSymbol is not defined"];
     const text = project.text();
     if (text._tag === "Right") throw new Error("the read did not fail");
@@ -161,7 +153,7 @@ describe("loadProject", () => {
       }),
       { repositoryTheme: {}, language: "en", warningsAreErrors: false },
     );
-    const loaded = await loadProject(tested, video, host(files, ROOT, []));
+    const loaded = await loadProject(tested, video, diskHost(files));
     if (loaded._tag !== "Right") throw new Error("the video loads");
     const text = loaded.right.text();
     if (text._tag !== "Left") throw new Error("its chapter does not read");

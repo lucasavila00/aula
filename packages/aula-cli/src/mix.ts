@@ -43,6 +43,7 @@ import {
 import { chapterMixer, type LoadedBed, loadMusicBed, musicStems, pickBed } from "aula-music";
 import { type LocalVideo, paragraphsOf, slideTextSeconds } from "aula-project";
 import type { SiteCapability, FsCapability } from "aula-project/program";
+import type { DeclaredRepository } from "aula-engine/site";
 import {
   cueSentences,
   narratedChapter,
@@ -52,7 +53,7 @@ import {
   timeChapter,
 } from "aula-voice";
 
-import type { RepositoryModulesCapability, TypeCheckCapability } from "./capabilities.ts";
+import type { CommandProjectCapability, ProjectCapability } from "./capabilities.ts";
 import { resolveRepositoryProjects } from "./repository-load.ts";
 
 /** What makes the sound of a video uses. */
@@ -328,19 +329,18 @@ export async function mix(
     | FsCapability
     | LogCapability
     | NarratorCapability
-    | RepositoryModulesCapability
+    | CommandProjectCapability
+    | ProjectCapability
     | RunStorageCapability
     | SiteCapability
-    | TypeCheckCapability
   >,
   cwd: string,
-  folder: string,
+  declared: DeclaredRepository,
   speech: string,
   out: string,
 ): Promise<void> {
   const { tts } = await getEngineMemoized(capabilities);
-  capabilities.log.progress?.("loading the repository");
-  const resolved = await resolveRepositoryProjects(capabilities, "mix", cwd, folder);
+  const resolved = await resolveRepositoryProjects(capabilities, "mix", cwd, declared);
   if (resolved._tag === "Left") throw new Problems(resolved.left);
   const stored: SpeechOf = (voice, language) => async (sentence) => {
     const file = path.join(speech, tts.speechHash(voice, language, sentence));

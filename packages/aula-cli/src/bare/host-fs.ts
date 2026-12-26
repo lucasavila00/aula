@@ -39,14 +39,13 @@ export function hostFs(host: HostFs, name: () => string): Fs {
       return false;
     }
   };
-  const statSync = (file: At, options?: { throwIfNoEntry?: boolean | null | undefined } | null | undefined) => {
+  const stat = (file: At) => {
     const at = pathOf(file);
     const found = host.stat(at);
     if (found != null) return statOf(found.kind, found.size);
-    if (options?.throwIfNoEntry === false) return undefined;
     throw Object.assign(new Error(`ENOENT: no such file or directory, stat '${at}'`), { code: "ENOENT" });
   };
-  const readFileSync = (file: At, encoding?: "utf8" | null | undefined): Uint8Array | string => {
+  const readFile = (file: At, encoding?: "utf8" | null | undefined): Uint8Array | string => {
     const bytes = host.readFile(pathOf(file));
     // Node keeps a byte order mark.
     return encoding == null ? bytes : new TextDecoder("utf-8", { ignoreBOM: true }).decode(bytes);
@@ -67,21 +66,16 @@ export function hostFs(host: HostFs, name: () => string): Fs {
   };
   const rm = (file: At): void => host.rm(pathOf(file));
   const rename = (from: At, to: At): void => host.rename(pathOf(from), pathOf(to));
-  const realpath = (file: At): string => host.realpath(pathOf(file));
 
   const calls = {
     existsSync,
-    readFileSync,
-    realpathSync: realpath,
-    statSync,
     mkdir: later(mkdir),
     mkdtemp: later(mkdtemp),
     readdir: later(readdir),
-    readFile: later(readFileSync),
-    realpath: later(realpath),
+    readFile: later(readFile),
     rename: later(rename),
     rm: later(rm),
-    stat: later(statSync),
+    stat: later(stat),
     writeFile: later(writeFile),
   };
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the calls that aula makes, not each overload of Node's types

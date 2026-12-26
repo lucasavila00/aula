@@ -4,7 +4,7 @@
 
 import * as fs from "node:fs/promises";
 import path from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { pathToFileURL } from "node:url";
 
 import type { Capabilities } from "@beff/diy";
 import { resolveChapters, videoRun, type ResolvedVideo } from "@beff/aula";
@@ -18,15 +18,10 @@ import {
   type TexCapability,
 } from "aula-engine";
 import type { DeclaredRepository } from "aula-engine/site";
-import { host as diskHost } from "../src/program.ts";
 import { loadBuiltVideos } from "../src/loaded-repository.ts";
-import type { FsCapability } from "../src/fs.ts";
+import { diskHost, ROOT } from "./disk-host.ts";
 
-const ROOT = path.resolve(fileURLToPath(new URL("../../..", import.meta.url)));
-
-type LoadCapabilities = Capabilities<
-  AssetsCapability | FsCapability | HighlightCapability | RunStorageCapability | TexCapability
->;
+type LoadCapabilities = Capabilities<AssetsCapability | HighlightCapability | RunStorageCapability | TexCapability>;
 
 /** The project `videoId` (or the first video) of the repository `folder` (`loadFixtures`), and the host
  * of its files. */
@@ -77,7 +72,7 @@ export async function loadFixtures(
     );
     return { default: entry?.default, __aulaTheme: theme?.default };
   };
-  const host = diskHost(capabilities, ROOT, []);
+  const host = diskHost(capabilities);
   await using _run = await videoRun(capabilities);
   const loaded = await loadBuiltVideos(capabilities, declared, host, load, true);
   if (loaded._tag === "Left") throw new Problems(loaded.left);

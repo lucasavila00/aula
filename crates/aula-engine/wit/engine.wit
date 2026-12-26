@@ -1969,34 +1969,6 @@ interface engine {
   timeline-text: func(v: checked-video) -> string;
   /// `aula timeline --json`: the model.
   timeline-json: func(v: checked-video) -> string;
-  /// A path in a package of `node_modules`: the package's name (`@scope/name` or `name`) and
-  /// the path inside its folder, with `/`.
-  record package-parts {
-    /// The path before the `node_modules` folder of the package; empty when the path starts
-    /// with it.
-    prefix: string,
-    /// The package name: `@scope/name` or `name`.
-    name: string,
-    /// The path inside the package folder, with `/`; may be empty.
-    inside: string,
-    /// The folder of the package: `<prefix>/node_modules/<name>`, or `node_modules/<name>`
-    /// when `prefix` is empty.
-    folder: string,
-  }
-  /// The package of `path` in `node_modules`: the package at the start of a path that starts
-  /// with `node_modules/`, else the last `node_modules` folder of an absolute path (`/`
-  /// separators). None when there is no package there or no name after it.
-  package-path: func(path: string) -> option<package-parts>;
-  /// The package whose folder a host remembers, and its folder.
-  record host-package { name: string, folder: string }
-  /// How the host over the disk names a file for diagnostics: `name` is none for a file that is not
-  /// an absolute path, for a file of `glue`, or for a file of an `@beff/aula` package;
-  /// otherwise `node_modules/<name>/<inside>` for a file of a package, or its path from
-  /// `repository`. `package` is the package to remember when the file is of a package.
-  record host-name { name: option<string>, %package: option<host-package> }
-  /// The name of `file` as the host over the disk gives it from `repository`, with `glue` its glue
-  /// paths.
-  host-file-name: func(repository: string, file: string, glue: list<string>) -> host-name;
 }
 
 /// The narrator aula-voice: its inference engine (crates/aula-voice-tts) and the speech of a sentence,

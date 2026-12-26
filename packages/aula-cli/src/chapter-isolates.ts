@@ -20,7 +20,7 @@ import type { LogCapability } from "aula-engine/capability";
 import { type ChapterWork, chapterWork } from "aula-video";
 import type { FsCapability } from "aula-project/program";
 
-import type { IsolatesCapability, RepositoryModulesCapability } from "./capabilities.ts";
+import type { IsolatesCapability, ProjectCapability } from "./capabilities.ts";
 import { type BuiltRepository, loadCopy, type RepositoryCopy } from "./repository-load.ts";
 
 /** The videos that an isolate loads before its first step. */
@@ -116,7 +116,7 @@ export function chapterIsolates(
 /** The steps of `chapterIsolates` in one isolate: it loads the videos of `start`, and gives the function that does a
  * step. The caller has an aula run open (`videoRun`). */
 export async function serveChapters(
-  capabilities: Capabilities<AssetsCapability | FsCapability | RepositoryModulesCapability | RunStorageCapability>,
+  capabilities: Capabilities<AssetsCapability | FsCapability | ProjectCapability | RunStorageCapability>,
   { repository, videos: ids, only }: ChapterStart,
 ): Promise<(call: ChapterCall) => Promise<ChapterAnswer>> {
   const { videos, host } = await loadCopy(capabilities, repository);

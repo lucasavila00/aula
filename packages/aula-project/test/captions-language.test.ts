@@ -1,8 +1,6 @@
 // The captions of a pt-BR or es video break at the grammatical boundaries of its language: the timeline
 // of fixtures/language-pt-br and fixtures/language-es, with a fake narrator and no hosted file.
 
-import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
-import * as fs from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -19,7 +17,6 @@ import {
 } from "aula-engine";
 import { expect, test } from "vitest";
 
-import type { FsCapability } from "../src/fs.ts";
 import { loadFixture } from "./loaded-fixture.ts";
 import { renderChapter, videoRun } from "@beff/aula";
 import { texts } from "aula-video";
@@ -29,12 +26,11 @@ import { narrationScript, pageEngine } from "aula-engine/test";
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const tested = await pageEngine();
 /** The root bag of the tests. */
-const capabilities = Capabilities.create<
-  AssetsCapability | FsCapability | HighlightCapability | RunStorageCapability | TexCapability
->({
-  ...tested,
-  fs: { ...fs, existsSync, statSync, readFileSync, realpathSync },
-});
+const capabilities = Capabilities.create<AssetsCapability | HighlightCapability | RunStorageCapability | TexCapability>(
+  {
+    ...tested,
+  },
+);
 const RATE = 24_000;
 
 /** The fake narrator: 0.3 s of a constant for each word. */

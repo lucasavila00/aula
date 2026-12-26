@@ -16,7 +16,7 @@ import {
   type RunStorageCapability,
 } from "aula-engine";
 
-import { REPOSITORY_ENTRY, type LocalVideo } from "./loaded-repository.ts";
+import type { LocalVideo } from "./loaded-repository.ts";
 
 /** The error `chapter-static-import` of each of `projects`, by its id: at each chapter
  * whose module loads with the entry, or with a lazy part that is not a chapter
@@ -50,7 +50,7 @@ export async function repositoryFacts(
 ): Promise<RepositoryFacts> {
   const engine = await getEngineMemoized(capabilities);
   return engine.engine.repositoryFactsOf(
-    { ...graph, imports: graph.imports.filter((module) => module.module !== REPOSITORY_ENTRY) },
+    graph,
     videos.map(({ id, file, place, chapterPlaces, checked }) => ({
       id,
       file,

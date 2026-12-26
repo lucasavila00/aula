@@ -11,7 +11,6 @@ mod caption;
 mod caption_words;
 mod chapter;
 mod check;
-mod command;
 mod convert;
 mod mobject;
 mod music;
@@ -46,10 +45,9 @@ use bindings::aula::engine::types::Diagnostic;
 use bindings::exports::aula::engine::engine::{
     AnimationBorrow, BarChartLayoutInfo, BooleanOp, CircumscribeFrame, CircumscribeSettings,
     CodeSettings, ExpandDirection, FieldRange, FlashSettings, Glyph, GraphLayout, Guest,
-    GuestAnimation, HighlightedCode, HostName, InputSampleType, LayoutOptions, MarkedText,
-    Mismatches, PackageParts, PolarLabel, PolarPlaneSettings, Rate, RateName, RiemannRectangle,
-    RiemannSamples, SecantSettings, StreamLine as StreamLineRecord, StyleOptions, TableGridOptions,
-    TextSettings,
+    GuestAnimation, HighlightedCode, InputSampleType, LayoutOptions, MarkedText, Mismatches,
+    PolarLabel, PolarPlaneSettings, Rate, RateName, RiemannRectangle, RiemannSamples,
+    SecantSettings, StreamLine as StreamLineRecord, StyleOptions, TableGridOptions, TextSettings,
 };
 
 /// The component.
@@ -2743,12 +2741,6 @@ impl Guest for Component {
     }
     fn timeline_json(v: bindings::exports::aula::engine::engine::CheckedVideo) -> String {
         check::timeline_json(v)
-    }
-    fn package_path(path: String) -> Option<PackageParts> {
-        command::package_path(&path)
-    }
-    fn host_file_name(repository: String, file: String, glue: Vec<String>) -> HostName {
-        command::host_file_name(&repository, &file, &glue)
     }
 }
 

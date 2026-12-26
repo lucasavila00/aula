@@ -22,10 +22,10 @@ use crate::host::{Args, Failure, Return, Scope, set};
 use crate::jobs::{self, RESERVE, Threads, Waiting, text_of_panic};
 use crate::kept::Kept;
 use crate::limits::Own;
-use crate::load::Loader;
 use crate::modules::Modules;
 use crate::outside::Going;
-use crate::run::{Again, Printed, Start, State, call, ended, in_isolate, string, text_of};
+use crate::project::Project;
+use crate::run::{Printed, Start, State, call, ended, in_isolate, load, string, text_of};
 use crate::web::throw_type;
 use crate::{
     Env, Files, FreeMemory, Host, MayFetch, Module, Program, RunError, StepResult, host, platform,
@@ -58,7 +58,7 @@ struct Source {
     version: Arc<str>,
     env: Env,
     files: Arc<dyn Files>,
-    repository: Arc<OnceLock<Arc<Loader>>>,
+    project: Arc<OnceLock<Arc<Project>>>,
     own: Own,
     kept: Arc<Kept>,
     free: FreeMemory,
@@ -83,7 +83,7 @@ impl Isolates {
         host: &dyn Host,
         start: Instant,
         own: &Own,
-        repository: Arc<OnceLock<Arc<Loader>>>,
+        project: Arc<OnceLock<Arc<Project>>>,
     ) -> Self {
         let env = host.env();
         Self {
@@ -95,7 +95,7 @@ impl Isolates {
                 version: program.version.into(),
                 env,
                 files: host.files(),
-                repository,
+                project,
                 own: own.of_others(),
                 kept: Arc::clone(&program.kept),
                 free: host.free_memory(),
@@ -284,20 +284,21 @@ fn serve<'a>(
     let start = Start {
         start: source.start,
         host: Box::new(Worker { env: source.env.clone(), files: Arc::clone(&source.files) }),
-        modules: Modules::new(&source.modules),
-        repository: Arc::clone(&source.repository),
+        modules: Modules::new(&source.modules, &source.entry),
+        project: Arc::clone(&source.project),
         isolates: None,
-        again: Again::default(),
+        wrong: None,
         kept: Arc::clone(&source.kept),
         version: Arc::clone(&source.version),
     };
-    let (next, ..) = in_isolate(&source.own, start, |scope| {
+    let (next, _) = in_isolate(&source.own, start, |scope| {
         let clock = Arc::clone(&State::of(scope).step);
         clock.start();
         let first = Arc::clone(&task.1.start);
         let value = read(scope, &first)?;
         let host = host::object(scope).into();
-        let function = call(scope, &source.entry, "serve", [value, host])?;
+        let exports = load(scope, &source.entry)?;
+        let function = call(scope, exports, "serve", [value, host])?;
         let function = v8::Local::<v8::Function>::try_from(function)
             .map_err(|_| format!("serve of {} gave no function", source.entry))?;
         // The code of the run loads the same modules, and has their output.

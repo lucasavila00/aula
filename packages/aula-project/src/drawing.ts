@@ -1,5 +1,5 @@
 // The drawing of `aula draw`: the picture of one object, from code on stdin. The code is a module in the current folder
-// that is no file (`drawingEntry`), and its default export is a function that gives the object. It is drawn as the
+// that is no file, and its default export is a function that gives the object. It is drawn as the
 // thumbnail of a video (thumbnail.ts) that has only the theme of the repository.
 
 import * as Engine from "@beff/aula";
@@ -16,13 +16,18 @@ import {
 } from "aula-engine";
 import type { DeclaredRepository } from "aula-engine/site";
 
-import { loadEntry, type LoadEntry, type StdinCode, videoInputs } from "./loaded-repository.ts";
+import { loadEntry, type LoadEntry, videoInputs } from "./loaded-repository.ts";
 import { thumbnailModule, thumbnailScene } from "./thumbnail.ts";
 
 const HINT = "write `export default () => m.Circle()`: a function that gives one object, and m.VGroup(a, b) for more";
 
-/** The name of the module on stdin, as the errors show it. The end of the name makes it TypeScript. */
-export const STDIN = "<stdin>.ts";
+/** What `drawingScene` draws. */
+export interface DrawingInput {
+  /** The project of the code: a drawing has its theme. */
+  readonly declared: DeclaredRepository;
+  /** The code on stdin of `aula draw`: a module that is no file, with its path from the root of the tree. */
+  readonly code: { readonly path: string; readonly text: string };
+}
 
 /** The place of the default export in `text`, or its start when it has none. */
 function defaultExport(text: string): { line: number; col: number } {
@@ -31,12 +36,11 @@ function defaultExport(text: string): { line: number; col: number } {
   return { line: before.length, col: (before.at(-1)?.length ?? 0) + 1 };
 }
 
-/** The scene of the object that `code` gives, one frame. `load` imports its `drawingEntry` in
- * the repository `declared`. A Left has the errors. Call it in an open `videoRun`. */
+/** The scene of the object that the code gives, one frame. `load` imports the entry of the project, whose default export
+ * imports the code, a lazy part. A Left has the errors. Call it in an open `videoRun`. */
 export async function drawingScene(
   capabilities: Capabilities<RunStorageCapability>,
-  declared: DeclaredRepository,
-  code: StdinCode,
+  { declared, code }: DrawingInput,
   host: Host,
   load: LoadEntry,
 ): Promise<Either<Diagnostic[], SceneFile>> {

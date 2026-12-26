@@ -10,7 +10,7 @@
 // are the loader of the aula program (crates/aula-runtime/src/load.rs, which has the errors of an import)
 // and the plugin of the tests.
 //
-// The host names the file from the repository of the run (`Host.name`) and reads it (`Host.media`).
+// The host names the file from the repository of the run (`Host.name`), and reads it by the name of the loader (`Host.media`).
 // `resolveAsset` has the engine check the kind and the size of the file for its use (`check-file`)
 // before the read; each of its errors is at the line of the use.
 
@@ -183,7 +183,7 @@ export function resolveAsset(
     return fail("asset-path", message, hint);
   }
   const path = host.name(value.file) ?? value.file;
-  const source = host.media?.(path);
+  const source = host.media?.(value.file);
   const at = (d: Diagnostic): Diagnostic => fail(d.code ?? "asset-file", d.message, d.hint);
   const problem = getEngine(capabilities).engine.checkFile(use, path, source == null ? null : BigInt(source.size));
   if (problem != null) return at(problem);

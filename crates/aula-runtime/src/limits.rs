@@ -3,7 +3,7 @@
 //! cannot catch that end.
 
 use std::ffi::c_void;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::mpsc::{RecvTimeoutError, Sender, channel};
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
 use std::thread::JoinHandle;
@@ -19,6 +19,9 @@ pub const LOOK: Duration = Duration::from_millis(10);
 /// array (1 GB). With no room for the allocation that it is in, V8 aborts the process.
 const LAST_ROOM: usize = 4 << 30;
 
+/// The most text that the code of a project writes with `console`, in bytes.
+const PRINTED: usize = 16 << 20;
+
 /// The limits of the code of one isolate, and what the isolates of a run share.
 #[derive(Clone)]
 pub struct Own {
@@ -32,6 +35,8 @@ pub struct Own {
     over: Arc<OnceLock<RunError>>,
     /// Another thread sets it to end the code of the isolate.
     pub stop: Arc<AtomicBool>,
+    /// The bytes that the code of the project wrote with `console`.
+    printed: Arc<AtomicUsize>,
     /// What the check of the types says. Type errors end the code of all the isolates.
     pub types: Arc<Verdict>,
     /// The caller of the run uses it to end the code of all its isolates.
@@ -47,6 +52,7 @@ impl Own {
             step,
             over: Arc::default(),
             stop: Arc::default(),
+            printed: Arc::default(),
             types: Arc::default(),
             run_stop,
         }
@@ -63,6 +69,15 @@ impl Own {
             || self.stopped()
             || self.stop.load(Ordering::Relaxed)
             || self.types.wrong()
+    }
+
+    /// Counts `bytes` more of `console`. `false`: it is over the limit, and the run ends.
+    pub fn prints(&self, bytes: usize) -> bool {
+        let fits = self.printed.fetch_add(bytes, Ordering::Relaxed) + bytes <= PRINTED;
+        if !fits {
+            let _ = self.over.set(RunError::Printed(PRINTED));
+        }
+        fits
     }
 
     /// Whether the caller of the run stopped it.
