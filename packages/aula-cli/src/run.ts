@@ -48,24 +48,15 @@ export async function run(
   work: ChapterWork & ChapterPrint,
 ): Promise<boolean> {
   const { positional } = command;
-  switch (name) {
-    case "preview": {
-      // `preview` times the cues with the durations of the live voice (#1384).
-      const out = path.resolve(cwd, argumentAt(command, 0));
-      return commands.preview(capabilities, cwd, project, out, positional.slice(1), command.noGuides, files, work);
-    }
-    case "export": {
-      const format = getEngine(capabilities).engine.exportFormat(
-        command.resolution ?? undefined,
-        command.fps ?? undefined,
-      );
-      const file = argumentAt(command, 0);
-      return commands.exportVideo(capabilities, cwd, project, file, format, command.captions, files, work);
-    }
-    case "timeline":
-      // `timeline` times the cues with the durations of the live voice (#1384).
-      return commands.timeline(capabilities, project, positional, command.json, files, work);
+  // `preview` and `timeline` time the cues with the durations of the live voice (#1384).
+  if (name === "preview") {
+    const out = path.resolve(cwd, argumentAt(command, 0));
+    return await commands.preview(capabilities, cwd, project, out, positional.slice(1), command.noGuides, files, work);
   }
+  if (name === "timeline") return await commands.timeline(capabilities, project, positional, command.json, files, work);
+  const format = getEngine(capabilities).engine.exportFormat(command.resolution, command.fps);
+  const file = argumentAt(command, 0);
+  return await commands.exportVideo(capabilities, cwd, project, file, format, command.captions, files, work);
 }
 
 /** The options of `build`: the repository and the output folder (absolute), the base path (null: the
