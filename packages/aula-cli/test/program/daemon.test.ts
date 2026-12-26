@@ -56,13 +56,14 @@ async function endless(folder: string): Promise<string> {
   return folder;
 }
 
-/** Copies the program and its TypeScript to `folder`: the program. */
-async function programIn(folder: string): Promise<string> {
-  await fs.mkdir(folder);
-  const program = path.join(folder, "aula");
-  await fs.copyFile(AULA, program);
-  await fs.cp(path.join(path.dirname(AULA), "typescript"), path.join(folder, "typescript"), { recursive: true });
-  return program;
+/** The same program at another path, with its TypeScript. It is a hard link, so its folder is next to the program. To write
+ * and remove a copy of 120 MB takes some seconds on a busy disk. */
+async function otherPath() {
+  const folder = await temporaryIn(path.dirname(AULA));
+  const program = folder.at("aula");
+  await fs.link(AULA, program);
+  await fs.symlink(path.join(path.dirname(AULA), "typescript"), folder.at("typescript"));
+  return { program, [Symbol.asyncDispose]: () => folder[Symbol.asyncDispose]() };
 }
 
 /** Each test starts the program some times. */
@@ -170,9 +171,9 @@ test("four commands at the same time see a change of the types", LIMITS, async (
 test("the commands of all projects share one daemon", LIMITS, async () => {
   await using daemon = await daemonFolder();
   const folders = await Promise.all(["one", "two"].map((name) => daemon.repository(name)));
-  const program = await programIn(daemon.at("copy"));
+  await using other = await otherPath();
   const ran = await Promise.all(
-    folders.flatMap((cwd) => [AULA, AULA, AULA, program].map((of) => daemon.runOf(of, cwd, ["check"]))),
+    folders.flatMap((cwd) => [AULA, AULA, AULA, other.program].map((of) => daemon.runOf(of, cwd, ["check"]))),
   );
   for (const one of ran) expect(one).toEqual({ ...ran[0], code: 0 });
   const logs = await daemon.filesOf(".log");
@@ -183,14 +184,21 @@ test("the commands of all projects share one daemon", LIMITS, async () => {
 
 test("a replaced program file gets a new daemon", LIMITS, async () => {
   await using daemon = await daemonFolder();
-  const cwd = await daemon.repository("repository");
-  const program = await programIn(daemon.at("copy"));
-  expect((await daemon.runOf(program, cwd, ["check"])).code).toBe(0);
-  const first = await daemon.pid(program);
-  await fs.copyFile(AULA, `${program}-new`);
-  await fs.rename(`${program}-new`, program);
-  expect((await daemon.runOf(program, cwd, ["check"])).code).toBe(0);
-  expect(await daemon.pid(program)).not.toBe(first);
+  await using other = await otherPath();
+  // The daemon answers with no check: the first check of a daemon takes long when the computer is busy.
+  const pidAfter = async (program: string) => {
+    const { code, stderr } = await daemon.runOf(program, daemon.at("."), ["check"]);
+    expect({ code, stderr }).toEqual({ code: 1, stderr: expect.stringContaining("error[no-aula-json]") });
+    return daemon.pid(AULA);
+  };
+  const first = await pidAfter(other.program);
+  expect(await pidAfter(AULA)).toBe(first);
+  // The daemon looks at the file at its path. A client of the same build at another path asks it.
+  await fs.writeFile(`${other.program}-new`, "");
+  await fs.rename(`${other.program}-new`, other.program);
+  const second = await pidAfter(AULA);
+  expect(second).toBeGreaterThan(0);
+  expect(second).not.toBe(first);
 });
 
 test("a killed daemon is replaced, and its log stays", LIMITS, async () => {
