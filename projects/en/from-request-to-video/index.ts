@@ -16,7 +16,7 @@ The chapters, each with its idea and its central object:
 3. Objects before words: the plan lists what comes back in the video, and the agent draws it and compares it with the page. The Moon.
 4. Words and pictures together: each sentence has its sketch, and a second agent reads both. The storyboard.
 5. Code draws each note: code turns a sketch into a picture that moves, and the picture is checked. The panel.
-6. The voice is the clock: a picture moves on its word. The voice.
+6. The voice is the clock: a picture starts to move with its words. The voice.
 7. Watch, then ask: the person asks for a change, and only a part is made again. The laptop. The last paragraph is the recap.
 
 The objects (heights in units, largest to smallest; assets.ts draws them, asset-examples.ts shows them):
@@ -30,7 +30,8 @@ The objects (heights in units, largest to smallest; assets.ts draws them, asset-
 - The Sun, the Earth, the Moon: each as a white sketch (not made yet) and in its colours (finished). The Sun is at the left of the Moon, so the left half of the Moon is lit. A Moon with its right half lit is the mistake that a check finds. 2.4 to 0.5, smaller only inside a panel.
 - The panel: one picture of the Moon video, in a 16:9 frame: a sketch, or finished. Widths 7 to 1.4.
 - The storyboard: a sketch panel with its words under it. Widths 4.6 to 1.4.
-- The words: teal dashes, or one real sentence in teal.
+- The words: teal dashes, or one real sentence in teal: The Moon goes around the Earth.
+- The time: a thin white line that runs over the voice from left to right.
 - The code: an amber tile with the sign </>. 1.4 to 0.5.
 - The voice: a green speaker with a row of green bars (sound), or a flat green line with two ends (the time that aula predicts, with no sound). Widths 9 to 1.6.
 - The laptop: the video as the person watches it. Widths of its screen 6 to 1.6.
@@ -38,11 +39,12 @@ The objects (heights in units, largest to smallest; assets.ts draws them, asset-
 
 Colours: white is an actor, a mark or a sketch; teal is the words of the script; amber is code; green is sound; red, always with a cross, is a finding; grey is structure. The Sun, the Earth and the Moon have their own colours.
 
-The spoken numbers are exact: five steps, a tenth of a second before the first word, a wait of one second.`,
+The one spoken number is exact: five steps.`,
   thumbnail: () => import("./thumbnail.ts"),
   chapters: [
     () => import("./a-request-becomes-a-video.ts"),
     () => import("./sources-come-first.ts"),
+    () => import("./objects-before-words.ts"),
     () => import("./words-and-pictures-together.ts"),
     () => import("./code-draws-each-note.ts"),
     () => import("./the-voice-is-the-clock.ts"),

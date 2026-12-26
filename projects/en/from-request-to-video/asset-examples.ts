@@ -17,10 +17,12 @@ import {
   person,
   plan,
   robot,
+  sentence,
   speaker,
   steps,
   storyboard,
   sun,
+  time,
   voice,
   words,
 } from "./assets.ts";
@@ -46,7 +48,7 @@ export default () =>
       storyboard(2.2),
       panel(2.2),
     ),
-    row(-0.25, code(1), speaker(0.8), voice(3, 0.8, true), voice(3, 0.8, false), words(2.4, 0.14)),
+    row(-0.25, code(0.8), speaker(0.8), m.VGroup(voice(2, 0.8, true), time(1.1)), voice(2, 0.8, false), sentence(28)),
     row(
       -1.4,
       person(0.8),
@@ -59,6 +61,7 @@ export default () =>
       mark(false, 0.4),
       code(0.5),
       laptop(1.6),
+      words(1.4),
     ),
     steps().scale(0.75).moveTo([0, -3]),
   );

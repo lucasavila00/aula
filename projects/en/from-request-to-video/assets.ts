@@ -93,6 +93,10 @@ export function words(width: number, thickness = 0.1): m.Mobject {
     .arrange(m.RIGHT, { buff: gap });
 }
 
+/** One real sentence of the script. */
+export const sentence = (fontSize = 40): m.Mobject =>
+  m.Text("The Moon goes around the Earth.", { fontSize, color: WORDS });
+
 /** The parts of a panel. */
 export type Panel = m.Mobject & {
   frame: m.Mobject;
@@ -213,6 +217,10 @@ export function voice(width: number, height: number, heard: boolean): m.Mobject 
     ),
   );
 }
+
+/** The time: a white line that a move takes over a voice from left to right. */
+export const time = (height: number): m.Mobject =>
+  m.Line([0, -height / 2], [0, height / 2]).setStroke(INK, { width: 5 });
 
 const NAMES = ["Sources", "Plan", "Objects", "Script", "Animation"] as const;
 

@@ -13,7 +13,7 @@ Narrated explainer videos, made by your AI agent.
   </a>
 </p>
 
-**[Play the video: From Request to Video](https://lucasavila00.github.io/aula/en/from-request-to-video/)** · 6 chapters, made with aula
+**[Play the video: From Request to Video](https://lucasavila00.github.io/aula/en/from-request-to-video/)** · 7 chapters, made with aula
 
 You ask for a video. You watch it, and ask for changes in plain words. You write no code.
 

@@ -12,3 +12,5 @@
 > The Sun always illuminates half of the Moon while the other half remains dark, but how much we are able to see of that illuminated half changes as the Moon travels through its orbit.
 
 > The Moon orbits Earth from a viewpoint above the North Pole in this animation.
+
+> This is the invisible phase of the Moon, with the illuminated side of the Moon facing the Sun and the night side facing Earth.
