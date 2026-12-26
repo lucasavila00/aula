@@ -151,7 +151,7 @@ pub struct Scratch {
     stack: StackWork,
     embed: Vec<f32, Arena>,
     pub hidden: Vec<f32, Arena>,
-    pub logits: Vec<f32, Arena>,
+    logits: Vec<f32, Arena>,
     features: Vec<f32>,
     frames: Vec<f32>,
     prosody_hidden: Vec<f32>,
@@ -181,7 +181,7 @@ pub struct Scratch {
     zeros: Vec<f32>,
     owner: Vec<u32>,
     /// The frame count of each token.
-    pub(crate) duration_out: Vec<u32, Arena>,
+    duration_out: Vec<u32, Arena>,
 }
 
 impl Default for Scratch {
@@ -549,8 +549,7 @@ impl Model {
             + self.seeded_phases.len())
     }
 
-    /// The encoder output (to `s.hidden` [count, CHANNELS]) and the duration logits (to `s.logits`
-    /// [count]). The ids and the voice are checked.
+    /// The encoder output (to `s.hidden` [count, CHANNELS]). The ids and the voice are checked.
     pub fn encode(&self, ids: &[u32], voice: usize, s: &mut Scratch) {
         let l = &self.l;
         let t = &self.t;
@@ -574,26 +573,33 @@ impl Model {
             hidden,
             &mut s.stack,
         );
-        let logits = take(&mut s.logits, count);
+    }
+
+    /// The duration logit of each token, after `encode`.
+    pub fn logits<'s>(&self, ids: &[u32], s: &'s mut Scratch) -> &'s [f32] {
+        let logits = take(&mut s.logits, ids.len());
         self.lengths.sample(
-            &t[l.duration..l.duration + flow::TENSORS],
+            &self.t[self.l.duration..self.l.duration + flow::TENSORS],
             ids,
-            hidden,
-            count,
+            &s.hidden[..ids.len() * CHANNELS],
+            ids.len(),
             logits,
             &mut s.flow,
             &mut s.stack,
         );
+        logits
     }
 
-    /// The frames of each token from the logits of `encode`, written into `out`:
-    /// round((exp(clip(x, 0, log 401)) - 1) / [`SPEED`]), ties to even, at least 1.
-    /// `out` is one slot per logit. This does not allocate.
-    pub fn durations(&self, logits: &[f32], out: &mut [u32]) {
-        for (slot, &x) in out.iter_mut().zip(logits) {
+    /// The predicted frames of each token, after `encode`:
+    /// round((exp(clip(logit, 0, log 401)) - 1) / [`SPEED`]), ties to even, at least 1.
+    pub fn durations<'s>(&self, ids: &[u32], s: &'s mut Scratch) -> &'s [u32] {
+        self.logits(ids, s);
+        let out = &mut s.duration_out[..ids.len()];
+        for (slot, &x) in out.iter_mut().zip(&s.logits) {
             let value = ((exp(x.clamp(0.0, TOP_LOGIT)) - 1.0) / SPEED).round_ties_even();
             *slot = if value >= 1.0 { value as u32 } else { 1 };
         }
+        out
     }
 
     /// The audio of a call after `encode`, for the given durations (their sum is `total`, at least 1).

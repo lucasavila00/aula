@@ -197,29 +197,20 @@ impl Engine {
     /// those before.
     pub fn durations<'a>(&'a mut self, ids: &[u32], o: &Options<'a>) -> Result<&'a [u32], Error> {
         let call = self.check(ids, o)?;
-        self.voice.model.encode(ids, call.voice, &mut self.scratch);
         if let Some(given) = call.given {
             return Ok(given);
         }
-        let n = ids.len();
-        let model = &self.voice.model;
-        let scratch = &mut self.scratch;
-        model.durations(&scratch.logits[..n], &mut scratch.duration_out[..n]);
-        Ok(&scratch.duration_out[..n])
+        self.voice.model.encode(ids, call.voice, &mut self.scratch);
+        Ok(self.voice.model.durations(ids, &mut self.scratch))
     }
 
     /// The audio and the frames of each token, before the equalizer of the voice ([`Engine::equalize`]).
     pub fn speak(&mut self, ids: &[u32], o: &Options) -> Result<Speech, Error> {
         let call = self.check(ids, o)?;
         self.voice.model.encode(ids, call.voice, &mut self.scratch);
-        let n = ids.len();
-        let durations = if let Some(given) = call.given {
-            given.to_vec()
-        } else {
-            let model = &self.voice.model;
-            let scratch = &mut self.scratch;
-            model.durations(&scratch.logits[..n], &mut scratch.duration_out[..n]);
-            scratch.duration_out[..n].to_vec()
+        let durations = match call.given {
+            Some(given) => given.to_vec(),
+            None => self.voice.model.durations(ids, &mut self.scratch).to_vec(),
         };
         let frames = frame_count(&durations)?;
         if frames == 0 {
@@ -250,10 +241,8 @@ impl Engine {
     pub fn encode(&mut self, ids: &[u32], o: &Options) -> Result<Encoding, Error> {
         let call = self.check(ids, o)?;
         self.voice.model.encode(ids, call.voice, &mut self.scratch);
-        Ok(Encoding {
-            encoder: self.scratch.hidden[..ids.len() * CHANNELS].to_vec(),
-            logits: self.scratch.logits[..ids.len()].to_vec(),
-        })
+        let logits = self.voice.model.logits(ids, &mut self.scratch).to_vec();
+        Ok(Encoding { encoder: self.scratch.hidden[..ids.len() * CHANNELS].to_vec(), logits })
     }
 }
 

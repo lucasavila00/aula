@@ -205,6 +205,20 @@ fn given_durations_give_audio_of_that_length() {
     assert!(out.audio.iter().all(|x| x.is_finite()) && out.audio.iter().any(|&x| x != 0.0));
 }
 
+/// A speech with given durations does not run the network of the durations. The engine is new, so no buffer has
+/// values of a call that ran it.
+#[test]
+fn the_predicted_durations_give_the_same_samples_when_they_are_given() {
+    let first = engine();
+    let predicted = first.another().speak(&IDS, &Options::default()).unwrap();
+    let options = Options { durations: Some(&predicted.durations), ..Options::default() };
+    let given = first.another().speak(&IDS, &options).unwrap();
+    assert_eq!(given.durations, predicted.durations);
+    assert!(
+        given.audio.iter().map(|x| x.to_bits()).eq(predicted.audio.iter().map(|x| x.to_bits()))
+    );
+}
+
 /// The model always gets speed 1 (aula issue #527): the frames of each token are the predicted
 /// frames, round(exp(clip(logit, 0, log 401)) - 1), with no other factor.
 #[test]
