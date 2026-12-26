@@ -136,7 +136,7 @@ pub fn in_isolate<T>(
             own: own.clone(),
             types: None,
             files: host.files(),
-            jobs: Jobs::new(host.env().cores),
+            jobs: Jobs::new(host.env().cores, own.run, Arc::clone(&kept)),
             isolates,
             printed: Vec::new(),
             kept,
@@ -171,7 +171,7 @@ pub fn in_isolate<T>(
 
 pub fn run(program: &Program<'_>, args: &[String], host: Box<dyn Host>) -> Result<i32, RunError> {
     let start = Instant::now();
-    let own = Own::new(program.limits, program.stop.clone());
+    let own = Own::new(program.kept.new_run(), program.limits, program.stop.clone());
     let first = Start {
         start,
         modules: Modules::new(program.modules),

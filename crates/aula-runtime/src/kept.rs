@@ -1,18 +1,45 @@
-//! What a process keeps from one run to the next, and how another thread stops a run.
+//! What the runs of a process share, and how another thread stops a run.
 
 use std::fmt;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 
+use crate::gate::Gate;
 use crate::voice::Models;
 use crate::wasm::Compiled;
 
 /// What a process keeps from one run to the next: the compiled WebAssembly modules, and the weights of the voices and of
-/// the G2Ps. They are files of aula. Nothing in it is a value that the code of a run made.
-#[derive(Default)]
+/// the G2Ps. They are files of aula. Nothing in it is a value that the code of a run made. The runs that go on at the same
+/// time share the cores with it.
 pub struct Kept {
     pub(crate) compiled: Compiled,
     pub(crate) models: Models,
+    /// The places of the work in the other isolates of the runs: the steps of the chapters.
+    pub(crate) steps: Gate,
+    /// The places of the jobs in native code. They are not those of `steps`: a step has its place while it waits for a
+    /// job.
+    pub(crate) jobs: Gate,
+    last_run: AtomicU64,
+}
+
+impl Kept {
+    /// For a computer with `cores` cores: `Env::cores` of the runs.
+    #[must_use]
+    pub fn new(cores: u32) -> Self {
+        let places = cores.max(1) as usize;
+        Self {
+            compiled: Compiled::default(),
+            models: Models::default(),
+            steps: Gate::new(places),
+            jobs: Gate::new(places),
+            last_run: AtomicU64::new(0),
+        }
+    }
+
+    /// The number of a new run.
+    pub(crate) fn new_run(&self) -> u64 {
+        self.last_run.fetch_add(1, Ordering::Relaxed) + 1
+    }
 }
 
 impl fmt::Debug for Kept {
