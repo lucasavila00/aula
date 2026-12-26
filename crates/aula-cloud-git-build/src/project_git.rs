@@ -28,6 +28,7 @@ pub(crate) struct DraftHead {
     pub subject: String,
     /// The checked email of its person.
     pub person: String,
+    /// The time of the commit: git keeps no time of a push.
     pub time: DateTime<Utc>,
     /// When a person closed the draft at this head.
     pub closed: Option<DateTime<Utc>>,

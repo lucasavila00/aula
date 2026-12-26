@@ -1250,7 +1250,7 @@ async fn a_head_that_lost_its_build_gets_it_with_retry_or_at_the_start() {
     install.sql(REPAIRED).await;
     let main = install.main().await;
     assert_eq!((builds(&main).await, install.activity().await), (0, activity.clone()));
-    assert!(server.published(&*install.project().await).await.unwrap().is_none());
+    assert!(server.published(&install.finance().await).await.unwrap().is_none());
     // The version is on no page until it has its row.
     let version = install.props("/projects/finance/history/1").await;
     assert_eq!(version["message"], "finance has no version 1");
@@ -1260,7 +1260,7 @@ async fn a_head_that_lost_its_build_gets_it_with_retry_or_at_the_start() {
     assert_eq!((&page["props"]["refused"], builds(&main).await), (&json!(why), 1));
     let of_publish = row("ana", "web", "draftPublished");
     assert_eq!(install.activity().await, [&activity[..], slice::from_ref(&of_publish)].concat());
-    assert!(server.published(&*install.project().await).await.unwrap().is_some());
+    assert!(server.published(&install.finance().await).await.unwrap().is_some());
 
     // The tool retry completes the publish too.
     install
@@ -1296,7 +1296,7 @@ async fn a_head_that_lost_its_build_gets_it_with_retry_or_at_the_start() {
         install.git_build.follow_git().await.unwrap();
     }
     assert_eq!((written().await, install.activity().await), (before, activity));
-    assert!(server.published(&*install.project().await).await.unwrap().is_some());
+    assert!(server.published(&install.finance().await).await.unwrap().is_some());
     assert_eq!(install.props("/projects/finance/history/1").await["check"]["state"], "passed");
 
     // With no click, the start makes the two builds. The persons are those of git.

@@ -845,6 +845,17 @@ async fn a_link_stays_and_opens_only_a_published_video_of_a_public_project() {
     let finance_again = Address::parse("finance").unwrap();
     install.server.rename_project(&renamed, "finance", &finance_again, &ana()).await.unwrap();
 
+    // A Retry of the version: the link plays the new build, as the page of a person does, and a person who watches the
+    // first build continues.
+    finance.retries().await;
+    let retried = format!("/v/{link_id}/retried/");
+    assert!(install.read(&link).await.body.contains(&format!("{retried}bonds/")));
+    assert!(install.read(&format!("/embed/{link_id}")).await.body.contains(&retried));
+    assert_eq!(install.read(&format!("{retried}bonds/")).await.status, StatusCode::OK);
+    assert_eq!(install.read(&page).await.status, StatusCode::OK);
+    let of_person = install.page(&link).await.1.to_string();
+    assert!(of_person.contains("/s/retried/bonds/"), "{of_person}");
+
     // The next version: the link plays it, and a person who watches the first one continues.
     let chapters = json!([chapter("one", "a")]);
     let second =
@@ -991,6 +1002,25 @@ async fn anyone_sees_the_published_videos_of_a_listed_project_and_nothing_else()
 }
 
 impl Finance {
+    /// Gives the published version a second build that passed, with the site `retried`, as a Retry does.
+    async fn retries(&self) {
+        for copy in [
+            "INSERT INTO sites (site, project, playlists) SELECT 'retried', project, playlists FROM sites WHERE site = $1",
+            "INSERT INTO site_videos (site, project, video, place, title, description, chapters, seconds, page, picture,
+               narrator, voices, aula, player, files, snapshot, starts, link_id)
+             SELECT 'retried', project, video, place, title, description, chapters, seconds, page, picture,
+               narrator, voices, aula, player, files, snapshot, starts, link_id
+             FROM site_videos WHERE site = $1",
+            r#"INSERT INTO builds (id, project, branch, "commit", subject, n, state, site, result, pushed_by, platform, created_at, ended_at)
+               SELECT id || '-retried', project, branch, "commit", subject, 2, state, 'retried', result, pushed_by, platform,
+                 now(), now()
+               FROM builds WHERE site = $1"#,
+        ] {
+            let database = &self.install.server.store.database;
+            sqlx::query(copy).bind(&self.main[..8]).execute(database).await.unwrap();
+        }
+    }
+
     /// Makes the listed project `address`, with the published version of `finance`.
     async fn copy(&self, address: &str) {
         let install = &self.install;
@@ -1025,8 +1055,8 @@ impl Finance {
         .await
         .unwrap();
         sqlx::query(
-            r#"INSERT INTO versions (project, number, "commit", draft, source, site, title, published_by, published_at)
-               SELECT $1, number, "commit", draft, source, $1, title, published_by, published_at
+            r#"INSERT INTO versions (project, number, "commit", draft, source, title, published_by, published_at)
+               SELECT $1, number, "commit", draft, source, title, published_by, published_at
                FROM versions WHERE project = $2 AND "commit" = $3"#,
         )
         .bind(id.key())

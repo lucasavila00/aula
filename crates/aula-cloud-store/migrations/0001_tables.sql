@@ -177,9 +177,9 @@ CREATE TABLE drafts (
   -- The newest commit, and the first line of its message.
   head TEXT NOT NULL,
   subject TEXT NOT NULL,
-  -- The person of the head. NULL: nobody has the email of the commit now.
+  -- The person who pushed the head. NULL: the push lost its row, and nobody had the email of the commit.
   pushed_by TEXT REFERENCES people (id),
-  -- The time of the head: git keeps no time of a push.
+  -- The time of the push of the head, or of its commit when the push lost its row.
   pushed_at TIMESTAMPTZ NOT NULL,
   -- NULL: the draft is not closed. A push opens it again.
   closed_at TIMESTAMPTZ,
@@ -198,7 +198,6 @@ CREATE TABLE versions (
   -- The branch of the draft that it published, and the head of that draft.
   draft TEXT NOT NULL,
   source TEXT NOT NULL,
-  site TEXT NOT NULL REFERENCES sites (site),
   title TEXT NOT NULL,
   published_by TEXT NOT NULL REFERENCES people (id),
   published_at TIMESTAMPTZ NOT NULL,

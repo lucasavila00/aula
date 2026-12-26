@@ -199,9 +199,9 @@ pub struct DraftRow {
     pub head: CommitId,
     /// The first line of the message of the head.
     pub subject: String,
-    /// The email of the person of the head.
+    /// The email that the person who pushed the head has now.
     pub pushed_by: Option<String>,
-    /// The time of the head.
+    /// The time of that push.
     pub pushed_at: DateTime<Utc>,
     /// Who closed it and when. `None`: it is not closed.
     pub closed: Option<DoneBy>,
@@ -261,8 +261,6 @@ pub struct VersionRow {
     pub draft: String,
     /// The head of that draft.
     pub source: CommitId,
-    /// The id of its site.
-    pub site: String,
     /// The name of the draft at the publish.
     pub title: String,
     /// The email that the person who published it has now.
@@ -277,7 +275,7 @@ macro_rules! versions {
     ($end:literal $(, $value:expr)* $(,)?) => {
         sqlx::query_as!(
             $crate::records::VersionRow,
-            r#"SELECT number, "commit" AS "commit: aula_cloud_store::records::CommitColumn", draft, source AS "source: aula_cloud_store::records::CommitColumn", site, title,
+            r#"SELECT number, "commit" AS "commit: aula_cloud_store::records::CommitColumn", draft, source AS "source: aula_cloud_store::records::CommitColumn", title,
                  (SELECT email FROM people WHERE people.id = published_by) AS "published_by!",
                  published_at
                FROM versions "# + $end
@@ -327,6 +325,21 @@ pub async fn latest(
     versions!("WHERE project = $1 ORDER BY number DESC LIMIT 1", project.key())
         .fetch_optional(database)
         .await
+}
+
+/// The build that anyone watches as the project: the newest one that passed of the commit of its newest version.
+pub async fn published(
+    database: impl PgExecutor<'_>,
+    project: &ProjectId,
+) -> Result<Option<Build>> {
+    builds!(
+        r#"WHERE project = $1 AND state = 'passed' AND "commit" =
+             (SELECT "commit" FROM versions WHERE versions.project = $1 ORDER BY number DESC LIMIT 1)
+           ORDER BY n DESC LIMIT 1"#,
+        project.key(),
+    )
+    .fetch_optional(database)
+    .await
 }
 
 /// Why a draft cannot be published, or `None` when it can: it is open, its build passed, and it has no open thread.

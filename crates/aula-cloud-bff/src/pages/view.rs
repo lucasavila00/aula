@@ -10,8 +10,8 @@ use aula_cloud_contract::{
     TopBarLevel, TopBarUp, Video, VideoLink,
 };
 use aula_cloud_store::activity::platform;
-use aula_cloud_store::projects::{Address, Project, Unarchived};
-use aula_cloud_store::records::{Build, ShownBuild, VersionRow, current};
+use aula_cloud_store::projects::{Address, Project, ProjectId, Unarchived};
+use aula_cloud_store::records::{Build, ShownBuild, VersionRow, published};
 use aula_cloud_store::stored::Said;
 use aula_cloud_store::{iso, time_of};
 use aula_inertia::{Reply, failure};
@@ -178,7 +178,7 @@ impl View {
 
     /// The head of a tab of a project.
     pub async fn head_of(&self, project: &Project) -> Result<ProjectHead, Reply> {
-        let published = self.server.published(project).await?;
+        let published = self.server.published(&project.id).await?;
         Ok(head_of(&self.server, project, published.as_ref()).await?)
     }
 
@@ -251,11 +251,9 @@ impl Server {
         Ok(site.map(|site| Passed { build: build.clone(), id, site }))
     }
 
-    /// The published version of a project: the build that passed of the commit `main`.
-    pub async fn published(&self, project: &Project) -> sqlx::Result<Option<Passed>> {
-        let Some(main) = self.latest(&project.id).await? else { return Ok(None) };
-        let builds = self.store.builds_of(&project.id, main.commit.as_str()).await?;
-        self.passed(current(&builds)).await
+    /// The published version of a project ([`published`]), with its site.
+    pub async fn published(&self, project: &ProjectId) -> sqlx::Result<Option<Passed>> {
+        self.passed(published(&self.store.database, project).await?.as_ref()).await
     }
 
     /// What the videos of the build `build` say, when it passed.

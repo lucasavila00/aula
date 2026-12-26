@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT id AS \"id: aula_cloud_store::records::BuildId\", project AS \"project: aula_cloud_store::projects::ProjectId\", branch, \"commit\", subject,\n                 (SELECT number FROM versions WHERE versions.project = builds.project\n                   AND versions.\"commit\" = builds.\"commit\" AND builds.branch = 'main') AS version, n,\n                 state AS \"state: aula_cloud_store::records::StateColumn\",\n                 (SELECT place FROM (\n                   SELECT id, ROW_NUMBER() OVER (ORDER BY moved_at DESC NULLS LAST, queued_at, id) AS place\n                   FROM builds WHERE state = 'queued'\n                 ) AS waiting WHERE waiting.id = builds.id) AS place, step, site, error, warnings,\n                 (SELECT email FROM people WHERE people.id = pushed_by) AS \"person!\",\n                 platform, created_at, queued_at, started_at, ended_at,\n                 (SELECT email FROM people WHERE people.id = stopped_by) AS stopped_by FROM builds WHERE id = $1",
+  "query": "SELECT id AS \"id: aula_cloud_store::records::BuildId\", project AS \"project: aula_cloud_store::projects::ProjectId\", branch, \"commit\", subject,\n                 (SELECT number FROM versions WHERE versions.project = builds.project\n                   AND versions.\"commit\" = builds.\"commit\" AND builds.branch = 'main') AS version, n,\n                 state AS \"state: aula_cloud_store::records::StateColumn\",\n                 (SELECT place FROM (\n                   SELECT id, ROW_NUMBER() OVER (ORDER BY moved_at DESC NULLS LAST, queued_at, id) AS place\n                   FROM builds WHERE state = 'queued'\n                 ) AS waiting WHERE waiting.id = builds.id) AS place, step, site, error, warnings,\n                 (SELECT email FROM people WHERE people.id = pushed_by) AS \"person!\",\n                 platform, created_at, queued_at, started_at, ended_at,\n                 (SELECT email FROM people WHERE people.id = stopped_by) AS stopped_by FROM builds WHERE project = $1 AND state = 'passed' AND \"commit\" =\n             (SELECT \"commit\" FROM versions WHERE versions.project = $1 ORDER BY number DESC LIMIT 1)\n           ORDER BY n DESC LIMIT 1",
   "describe": {
     "columns": [
       {
@@ -232,5 +232,5 @@
       null
     ]
   },
-  "hash": "21a45190e5fd8cc8c23262b9d29943759a9c28669846facc88a31c2b25b7bc07"
+  "hash": "c6b6a7d8bda65670707db65f935b1eae7d8e2e1d886995a9ca5ff26a02b9041b"
 }
