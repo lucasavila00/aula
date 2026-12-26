@@ -437,7 +437,12 @@ const loadClips = (...paths: string[]): void => {
     1,
     { scene: 1, width: 854, height: 480, background: "#000000" },
     { outlines: new Int32Array(), blocks: [] },
-    paths.map((path) => ({ kind: "video", path })),
+    paths.map((path) => ({
+      kind: "video",
+      path,
+      start: { sample: 0, seconds: 0 },
+      end: { sample: 48_000, seconds: 1 },
+    })),
   );
 };
 
