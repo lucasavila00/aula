@@ -12,7 +12,6 @@ import {
   getEngineMemoized,
   getLexiconMemoized,
   getWrittenLexiconMemoized,
-  getTex,
   getTexMemoized,
   type LexiconOf,
   type ProjectLexicon,
@@ -45,8 +44,8 @@ let run: OpenRun | undefined | null;
 
 const OUTSIDE_HINT = "call it in the code of a chapter, which aula runs";
 
-/** Opens an aula run on the engine and the MathJax of `capabilities` (it awaits
- * both before it opens): the authoring API (`m.*`) and the run functions (`readChapter`,
+/** Opens an aula run on the engine of `capabilities` (it awaits
+ * it before it opens): the authoring API (`m.*`) and the run functions (`readChapter`,
  * `checkChapter`, `renderChapter`, …) work only while it is open. Close it with
  * `await using run = await videoRun(capabilities)`. A run inside a run of the same engine is
  * permitted; a run of another engine while one is open is a fault. */
@@ -55,7 +54,6 @@ export async function videoRun(capabilities: RunCapabilities): Promise<AsyncDisp
   if (run != null && run.engine !== given) {
     fault("an aula run started with a second engine while a run of another engine is open", "report it");
   }
-  await getTexMemoized(capabilities);
   run ??= {
     // diy-ignore-next-line -- the open run stores the bag of its entry for the authoring API
     capabilities,
@@ -101,8 +99,8 @@ export const runLexicon = (video: LexiconOf): ProjectLexicon => currentRun().lex
 /** The lexicon of a chapter that is only drawn (`getWrittenLexiconMemoized`). */
 export const writtenLexicon = (): ProjectLexicon => getWrittenLexiconMemoized(currentRun().capabilities);
 
-/** The MathJax client of the open run. */
-export const runTex = (): TexClient => getTex(currentRun().capabilities);
+/** The MathJax client of the open run: the first formula loads it. */
+export const runTex = (): TexClient => getTexMemoized(currentRun().capabilities);
 
 /** Opens a pass: the code that runs until the end of the scope (`using`) is its code. */
 export function openPass(): Pass & Disposable {

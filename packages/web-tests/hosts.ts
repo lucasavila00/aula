@@ -6,7 +6,6 @@
 
 import type { Capabilities } from "@beff/diy";
 import {
-  importTex,
   catalogLanguage,
   catalogVoice,
   getEngine,
@@ -14,6 +13,7 @@ import {
   memoryStorage,
   type RunStorageCapability,
 } from "aula-engine";
+import { texClient } from "aula-engine/mathjax";
 import { diskFiles } from "aula-engine/test";
 import { videoRun } from "../aula/src/run-engine.ts";
 
@@ -31,7 +31,7 @@ const bag = {
     hosted: (file: PinnedFile) =>
       Promise.resolve({ _tag: "Left" as const, left: `no hosted file in this test (${file.name})` }),
   },
-  tex: importTex,
+  tex: texClient,
 };
 await using _run = await videoRun(bag);
 

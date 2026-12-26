@@ -10,7 +10,8 @@
 import { readFile } from "node:fs/promises";
 
 import { videoRun } from "@beff/aula";
-import { importTex, memoryStorage } from "aula-engine";
+import { memoryStorage } from "aula-engine";
+import { texClient } from "aula-engine/mathjax";
 import { diskFiles } from "aula-engine/test";
 import * as ort from "onnxruntime-web";
 
@@ -27,7 +28,7 @@ const bag = {
     hosted: () => Promise.resolve({ _tag: "Left" as const, left: "no hosted file" }),
   },
   runStorage: memoryStorage(),
-  tex: importTex,
+  tex: texClient,
 };
 await using _run = await videoRun(bag);
 const weights = new Uint8Array(await readFile(weightsPath));

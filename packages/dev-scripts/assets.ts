@@ -11,7 +11,6 @@ import os from "node:os";
 
 import { Capabilities } from "@beff/diy";
 import {
-  importTex,
   memoryStorage,
   type AssetsCapability,
   type RunStorage,
@@ -19,6 +18,7 @@ import {
   type TexCapability,
 } from "aula-engine";
 import type { HttpCapability, LogCapability } from "aula-engine/capability";
+import { texClient } from "aula-engine/mathjax";
 import { diskFiles } from "aula-engine/test";
 import { assetCache, type FsCapability, hostedBytes } from "aula-voice/program";
 
@@ -47,7 +47,7 @@ export function voiceBag(runStorage: RunStorage): VoiceBag {
       ...diskFiles,
       hosted: (file) => hostedBytes(bag, ASSETS, null, file),
     },
-    tex: importTex,
+    tex: texClient,
     fs: { ...fs, existsSync, statSync, readFileSync, realpathSync },
     http: (url, init) => fetch(url, init?.headers == null ? {} : { headers: init.headers }),
     log: {

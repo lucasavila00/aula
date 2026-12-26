@@ -20,6 +20,7 @@
     "./mark": "./src/mark.ts",
     "./test": "./test/page-engine.ts",
     "./lazy": "./src/lazy.ts",
+    "./mathjax": "./src/tex-mathjax.ts",
     "./errors": "./src/errors.ts",
     "./capability": "./src/capability.ts",
     "./browser-voice": "./src/browser-voice.ts",
@@ -39,12 +40,12 @@
     "@beff/diy": "^0.0.39",
     "mathjax-full": "3.2.2"
   },
-  "engines": {
-    "node": ">=26"
-  },
   "devDependencies": {
     "@babel/core": "^8.1.5",
     "@rolldown/plugin-babel": "^0.3.2",
     "babel-plugin-react-compiler": "^1.0.0"
+  },
+  "engines": {
+    "node": ">=26"
   }
 }

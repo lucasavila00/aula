@@ -1,12 +1,6 @@
 import { Capabilities } from "@beff/diy";
-import {
-  type AssetsCapability,
-  type RunStorageCapability,
-  Lazy,
-  type TexCapability,
-  importTex,
-  memoryStorage,
-} from "aula-engine";
+import { type AssetsCapability, type RunStorageCapability, Lazy, type TexCapability, memoryStorage } from "aula-engine";
+import { texClient } from "aula-engine/mathjax";
 import { expect, test } from "vitest";
 
 import { m, videoRun } from "../src/index.ts";
@@ -42,20 +36,21 @@ test("a run of a second engine while a run is open is a fault", async () => {
   await expect(videoRun(other)).rejects.toThrow("a second engine");
 });
 
-test("a run awaits its tex when it opens, and its formulas use that client", async () => {
+test("a run loads MathJax at its first formula, one time", async () => {
   const bag = await pageEngine();
   await using runStorage = memoryStorage();
   let loads = 0;
   const counted = Capabilities.create<AssetsCapability | RunStorageCapability | TexCapability>({
     ...bag,
     runStorage,
-    tex: (capabilities) => {
+    tex: () => {
       loads += 1;
-      return importTex(capabilities);
+      return texClient();
     },
   });
   await using _run = await videoRun(counted);
-  expect(loads).toBe(1);
+  expect(m.Text("no formula").width).toBeGreaterThan(0);
+  expect(loads).toBe(0);
   for (const tex of ["x^2", "y_1"]) expect(m.MathTex(tex).width).toBeGreaterThan(0);
   expect(loads).toBe(1);
 });

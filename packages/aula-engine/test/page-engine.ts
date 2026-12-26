@@ -17,7 +17,8 @@ import type { PinnedFile } from "../src/generated/site.ts";
 import type { Sentence } from "../src/index.ts";
 import { getEngine, getEngineMemoized, textEngine } from "../src/load.ts";
 import { memoryStorage, type RunStorageCapability } from "../src/run-storage.ts";
-import { importTex, type TexCapability } from "../src/tex.ts";
+import { texClient } from "../src/tex-mathjax.ts";
+import type { TexCapability } from "../src/tex.ts";
 
 /** The part of the WebAssembly API that the compile uses: the lib of this package has no WebAssembly
  * types. */
@@ -56,7 +57,7 @@ const bag: PageBag = Capabilities.create<AssetsCapability | RunStorageCapability
     ...diskFiles,
     hosted: async (file) => ({ _tag: "Right" as const, right: await hostedFile(file) }),
   },
-  tex: importTex,
+  tex: texClient,
 });
 
 /** The bag of a page, with the G2P of each language in its engine: each call of a process or a Vitest worker

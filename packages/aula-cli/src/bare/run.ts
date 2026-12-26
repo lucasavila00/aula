@@ -16,7 +16,6 @@ import {
   type CommandName,
   type EngineFilesCapability,
   fault,
-  importTex,
   memoryStorage,
   type NativeG2pCapability,
   once,
@@ -55,6 +54,10 @@ import { engineFiles, engineG2p } from "./engine-files.ts";
 import { hostHttp } from "./host-http.ts";
 import { hostFs } from "./host-fs.ts";
 import type { Host } from "./host.ts";
+
+/** The bundler puts the module into the file of the program, and its code runs at the call: a formula is sync, so it cannot
+ * await an `import()`. */
+declare const require: (name: "aula-engine/mathjax") => typeof import("aula-engine/mathjax");
 
 /** The part of the WebAssembly API that aula uses: the types of this package have none. */
 declare const WebAssembly: { compile(bytes: Uint8Array): Promise<object> };
@@ -169,7 +172,7 @@ function bagOf(host: Host, provided: Provided, log: Log, runStorage: RunStorage)
     site: host.site,
     stdin: host.stdin,
     stopping: host.stopping,
-    tex: importTex,
+    tex: () => require("aula-engine/mathjax").texClient(),
     bundle: host.bundle,
     repositoryModules: {
       folder: temp,
