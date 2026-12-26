@@ -7,25 +7,17 @@ description: Make or change a narrated explainer video with aula - a new video f
 
 **Goal**: the video says and shows what the sources support and what the person asks, and each part that the person did not reject stays as it is. When there is a project skill, read it first. [METHOD.md](../../METHOD.md) (`node_modules/@beff/aula-method/METHOD.md` in a project) has how to make each step and its check, the commands and the effort levels. [RULES.md](../../RULES.md) has the rules. [REVIEW.md](../../REVIEW.md) has the text review and the picture review.
 
-When an `aula` command says that aula is out of date, update first (refer to [Update aula](../../METHOD.md#update-aula)). `aula check` tells where the video is: the count line gives the errors, the warnings, the open moves and the notes, and the last `next:` line gives the command to run. If a git command fails and the answer gives no fix, run it again after 30 seconds.
+When an `aula` command says that aula is out of date, update first (refer to [Update aula](../../METHOD.md#update-aula)). `aula check` tells where the video is: the count line gives the errors, the warnings, the open moves and the notes, and the last `next:` line gives the command to run.
 
 ## The steps
 
-The work on a video has five steps. Each one uses the result of the one before it:
-
-| Step | Where the result is |
-| --- | --- |
-| 1. Sources | `notes/<video>/`, or the place that the project skill gives |
-| 2. Plan | the `storyboard` header: the chapters, and the list of the objects that come back in the video |
-| 3. Objects | an SVG file for each icon, a function for each object in `assets.ts` (or the kit), `asset-examples.ts`, which `aula draw` draws as one picture, and `thumbnail.ts` |
-| 4. Script and storyboard | each `paragraph` and `say`; each `metaphor`, `camera`, and the note and the timing of each `show` |
-| 5. Animation | the function of each `show` |
+The work has five steps, in this order: sources, plan, objects, script and storyboard, animation. [The steps](../../METHOD.md#the-steps) says what each one makes and where it is.
 
 The look (the theme, the initial voice, the music and the title) is outside the steps. A repository with no `theme.ts` gets one first ([The theme of the repository](../../reference/kits.md#the-theme-of-the-repository-and-the-two-contracts)). A repository can give `"warningsAreErrors": true` in its `aula.json` (refer to [Arguments](../../reference/cli.md#arguments)).
 
 **The rule**: start at the earliest step that is missing or rejected, in the smallest part that holds the problem, and do each step after it in that part. Keep the result of each step before it. A new video starts with the sources, the plan and the objects. A video with open moves has its animation missing there. When a note or a move needs a new object, go back to step 3 for that object.
 
-**The link of a video** (`linkId`, only when `aula.json` has `cloud`): never write a `linkId` by hand and never change it. `aula check` gives a new one for a video that has none: copy it. When you copy a video, take a new one ([The video](../../reference/api.md#the-video-aulavideo)).
+**The link of a video** (`linkId`, only when `aula.json` has `cloud`): copy the one that `aula check` gives, and never write or change one yourself ([The video](../../reference/api.md#the-video-aulavideo)).
 
 **Layout of a new video**: write the video module at `<id>/index.ts`, in the folder named by its `id`, and each chapter module directly in that folder. Put the list of playlists and videos in the repository's `index.ts`. Code that two or more videos use goes in `shared/`. A video imports only its own folder, `shared/` and packages. Name each code file (`.ts`, `.js` and the like) in `kebab-case`. `aula check` warns `repository-layout`, `repository-import` and `file-names` for a module, an import or a name outside this layout ([Repository layout](../../reference/cli.md#repository-layout)).
 

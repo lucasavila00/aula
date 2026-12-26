@@ -212,22 +212,17 @@ The skill uses five commands, each with one job.
 | `aula draw <file.png>` | **One object alone**, for the image tool: code on stdin gives an icon or a component, and the command draws it in a full frame. |
 | `aula build <out>` | **For the person only**: a site that plays each video of the repository, in the order of its playlists, with its narration. The person watches and listens here. The agent serves the folder, gives the person the link, and does not use it to check. After an edit, the agent builds again and tells the person to reload the page. When the person cannot open an address of the agent's machine, give the MP4 of `aula export` instead (refer to [Watch](#watch)). |
 
-`aula export` writes the video as one MP4 file (H.264 and AAC, by default 1280 × 720 at 60 fps; `--resolution <720|1080|1440|2160>` gives the height in pixels (the width is the height × 16 / 9), and `--fps <30|60>` gives the frame rate) that plays everywhere. Use it only to give a file to a person, also as the watch gate when the person cannot open the site of `aula build` (refer to [What to use for each check](#what-to-use-for-each-check)). It runs `check` first and stops on an error or an open move, then narrates the video. It needs `ffmpeg` on the `PATH`.
+`aula export` writes the video as one MP4 file that plays everywhere. Use it only to give a file to a person, also as the watch gate when the person cannot open the site of `aula build`. It runs `check` first and stops on an error or an open move, then narrates the video. It needs `ffmpeg` on the `PATH`. `aula export --help` gives the options for the resolution, the frame rate and the captions.
 
 The arguments and the options of each command are in [CLI](reference/cli.md), and `aula <command> --help` prints them. Run the commands as `npx aula <command>`, in the repository. Do not write wait loops around them.
 
 ### What to use for each check
 
-| To check | Use |
-| --- | --- |
-| the text, the moves in time order, and each finding at its item | `aula timeline` |
-| is it clean? (errors, open moves, timing warnings) | `aula check` |
-| the pictures | `aula preview` (stills, motion stills, contact sheets) |
-| the narration and the whole video, with sound | the person, on the page of `aula build` or in the MP4 of `aula export` (refer to [Watch](#watch)) |
+The table of [The commands](#the-commands) gives the command for each check: `timeline` for the text, `check` for "is it clean?", `preview` for the pictures. The person checks the sound.
 
 Keep the two audiences apart. The agent reads `timeline` and opens the `preview` pictures. The person watches and listens on the page of `aula build`, or in the MP4 of `aula export`. Do not give the person `timeline` output. Do not use the page to check the work.
 
-Never use `aula export` for your own checks. It is the slowest command: it narrates the whole video, draws each frame at 60 fps and encodes the file. It shows nothing that the commands of this table do not show: `check`, `preview`, `export` and the page draw the same picture, and `export` and the page use the same mixer.
+Never use `aula export` for your own checks. It is the slowest command: it narrates the whole video, draws each frame at 60 fps and encodes the file. It shows nothing that the other commands do not show: `check`, `preview`, `export` and the page draw the same picture, and `export` and the page use the same mixer.
 
 ### What costs context
 
@@ -244,7 +239,7 @@ The only cost is what an agent reads into its context: each picture that it open
 
 `aula timeline` prints each finding of the rules of the method under its item, and `aula check` prints the same findings. A clock or storyboard rule is for the script, and a picture rule is for the animation. The agent that does the step fixes each warning at each effort level. [Editorial rules](reference/kits.md#editorial-rules) gives each rule of the method and its defaults.
 
-aula-cloud runs the same check on each pushed commit, and its tool `warnings` gives the warnings of the build. A build that passes can have warnings. Read them, and correct those that are right. A warning that stays does not stop the review or the publish. If a git command fails and the answer gives no fix, run it again after 30 seconds.
+aula-cloud runs the same check on each pushed commit, and its tool `warnings` gives the warnings of the build. Read them, and correct those that are right.
 
 ## Rewrites
 
