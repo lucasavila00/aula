@@ -132,7 +132,7 @@ impl Reader {
             "directoryExists" => Some((self.kind(path) == Some(Kind::Folder)).into()),
             "getAccessibleEntries" => Some(self.entries(path)),
             "realpath" => Some(self.real(path).to_string_lossy().into()),
-            // The time and the size of a file, which only a check that stays open needs.
+            // The time and the size of a file: the program of a run reads the text of each file.
             _ => None,
         };
         value.map_or_else(

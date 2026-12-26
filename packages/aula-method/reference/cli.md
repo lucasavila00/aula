@@ -60,7 +60,7 @@ The commands that run the code of a video, and `narrate`, get the voice files fr
 
 ### The background process
 
-The first command starts the background process. It ends 10 minutes after the last command, so the next command starts faster. All projects with the same version of aula share it. Each command runs the code of the video new: nothing that the code made stays.
+The first command starts the background process. It ends 10 minutes after the last command, so the next command starts faster. All projects with the same version of aula share it. It also keeps the type checker of each project open. Each command runs the code of the video new: nothing that the code made stays.
 
 | Command | What it does | Exit code |
 | --- | --- | --- |
