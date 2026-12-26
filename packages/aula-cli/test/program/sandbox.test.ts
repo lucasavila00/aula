@@ -88,17 +88,17 @@ test("a command reads the asset cache, and only aula itself writes it", LIMITS, 
   // A link to the cache of this machine leaves the folders of the sandbox.
   for (const name of narrator) await fs.cp(path.join(ASSET_CACHE, name), path.join(cache, name), { recursive: true });
   const hosted = await fs.readdir(cache);
-  const run = (args: readonly string[], AULA_CACHE = cache) =>
+  const run = (args: readonly string[], AULA_CACHE: string) =>
     aula([...args, "--isolation", "sandbox"], {
       cwd: made.cwd,
       out: made.at("out"),
       input: 'import { m } from "@beff/aula";\nexport default () => m.Circle();\n',
       env: { ...NO_PROGRAMS, AULA_CACHE },
     });
-  const drawn = await run(["draw", path.join(cache, "new.png")]);
+  const drawn = await run(["draw", path.join(cache, "new.png")], cache);
   expect(drawn).toMatchObject({ code: 1, stderr: expect.stringContaining("EACCES") });
   expect(await fs.readdir(cache)).toEqual(hosted);
-  expect(await run(["timeline"])).toMatchObject({ code: 0, stderr: "" });
+  expect(await run(["timeline"], cache)).toMatchObject({ code: 0, stderr: "" });
   const kept = (await fs.readdir(cache)).filter((name) => !hosted.includes(name));
   expect(kept).toContain("aula-times");
   const inside = await run(["check"], path.join(made.cwd, "cache"));
