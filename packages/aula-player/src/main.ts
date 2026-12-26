@@ -72,6 +72,7 @@ const app = await createApp(platform, {
   page: "full",
   files: { files: () => files },
   paintWorker: new URL(/* @vite-ignore */ AULA_FILE_PAINT_WORKER, import.meta.url),
+  bitmapWorker: new URL(/* @vite-ignore */ AULA_FILE_BITMAP_WORKER, import.meta.url),
   voiceWorker: new URL(/* @vite-ignore */ AULA_FILE_VOICE_WORKER, import.meta.url),
   startWorker: (url, name) => new Worker(url, { type: "module", name }),
   settings: localStorage,

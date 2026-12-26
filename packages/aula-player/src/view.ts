@@ -20,7 +20,7 @@ import type { LoadedChapter, PlayedCaption, TimelineChapter, VideoState } from "
 import { fill, type UiStrings } from "./ui-catalog/index.ts";
 import type { PlayerPage } from "./capabilities.ts";
 import type { RenderLike } from "./render/client.ts";
-import { type ShapedCaptions, THUMBNAIL } from "./render/protocol.ts";
+import { type ShapedCaptions, THUMBNAIL, type ToRender } from "./render/protocol.ts";
 import type { WaitReason } from "./playback.ts";
 import type { CaptionPlace, Clip, Moment, Player, Transcribed, View } from "./player.ts";
 import { watchRatio } from "./device-size.ts";
@@ -233,9 +233,11 @@ export class Page implements View {
   private renderer: RenderLike | null | undefined = null;
   /** The loaded chapters, and the number of the scene of each. */
   private loaded = new Map<number, number>();
-  /** The textures that the paint worker made for each loaded chapter, the ones it made again
-   * too. */
-  private textures = new Map<number, number>();
+  /** The numbers of the scenes that are prepared, and what gets each of them (`onPrepared`). */
+  private prepared = new Set<number>();
+  private preparedListener: (scene: number) => void = () => undefined;
+  /** The number of sizes that the page gave to the paint worker. */
+  private sizes = 0;
   /** The chapter and the second shown last. */
   private shown: number | null | undefined = null;
   private seconds = -1;
@@ -471,23 +473,8 @@ export class Page implements View {
 
   /** Gives the canvas to `worker`, and keeps its size in pixels the size of the stage. */
   private startRenderer(worker: RenderLike): void {
-    worker.listen((texture, more) => {
-      // The textures that the worker made: the web tests wait for them. And whether textures
-      // wait to be made (`data-textures-ready` on the canvas, below): after a change of size
-      // the worker makes textures again, and paints between them, so a picture of the stage is
-      // settled only when none wait and the canvas has the size of the stage.
-      if (texture != null && this.loaded.get(texture.index) === texture.id) {
-        this.textures.set(texture.index, texture.made);
-        this.mark();
-      }
-      if (more) {
-        if (this.canvas.dataset["texturesReady"] != null) delete this.canvas.dataset["texturesReady"];
-      } else if (this.canvas.dataset["texturesReady"] == null) {
-        this.canvas.dataset["texturesReady"] = "true";
-      }
-    });
     // The backing size of the canvas: the CSS size of the stage times the device pixel ratio.
-    // The worker plans the textures of the pictures for it, and makes them again when it grows.
+    // The worker plans the bitmaps of the pictures for it, and gets larger ones when it grows.
     const view = this.document.defaultView;
     const size = (): { width: number; height: number } => {
       const ratio = view?.devicePixelRatio ?? 1;
@@ -495,10 +482,17 @@ export class Page implements View {
       return { width: Math.max(1, Math.round(width * ratio)), height: Math.max(1, Math.round(height * ratio)) };
     };
     const offscreen = this.canvas.transferControlToOffscreen();
-    worker.post({ kind: "canvas", canvas: offscreen, ...size() });
+    // `data-textures-ready` on the canvas, for the web tests: the bitmaps are there for the last size.
+    const sized = async (message: Extract<ToRender, { kind: "canvas" | "size" }>): Promise<void> => {
+      const mine = ++this.sizes;
+      delete this.canvas.dataset["texturesReady"];
+      await worker.post(message);
+      if (mine === this.sizes) this.canvas.dataset["texturesReady"] = "true";
+    };
+    void sized({ kind: "canvas", canvas: offscreen, ...size() });
     // A hidden stage (another view) has no size: the canvas keeps its size and its picture.
     const resize = (): void => {
-      if (!this.box.hidden) worker.post({ kind: "size", ...size() });
+      if (!this.box.hidden) void sized({ kind: "size", ...size() });
     };
     new ResizeObserver(resize).observe(this.stage);
     // A change of the device pixel ratio (a zoom of the page, a move to another screen) is a
@@ -510,22 +504,20 @@ export class Page implements View {
   }
 
   /** Marks the canvas with the loaded chapters and the number of each scene ("0:1 1:4"), and the
-   * textures that the worker made for each one ("1:5"): the canvas shows the chapter of its `data-index`. The
+   * prepared ones of them in the same way: the canvas shows the chapter of its `data-index`. The
    * thumbnail has the name "thumbnail" in place of an index. The web
-   * tests read these marks, and `data-textures-ready` (in `startRenderer`): no texture waits to be made. */
+   * tests read these marks, and `data-textures-ready` (in `startRenderer`). */
   private mark(): void {
-    this.canvas.dataset["scenes"] = [...this.loaded]
-      .map(([index, id]) => `${sceneName(index)}:${String(id)}`)
-      .join(" ");
-    this.canvas.dataset["textures"] = [...this.textures]
-      .filter(([index]) => this.loaded.has(index))
-      .map(([index, ready]) => `${sceneName(index)}:${String(ready)}`)
-      .join(" ");
+    const names = (chapters: readonly (readonly [number, number])[]): string =>
+      chapters.map(([index, id]) => `${sceneName(index)}:${String(id)}`).join(" ");
+    const loaded = [...this.loaded];
+    this.canvas.dataset["scenes"] = names(loaded);
+    this.canvas.dataset["prepared"] = names(loaded.filter(([, id]) => this.prepared.has(id)));
   }
 
   /** Posts `message` to the paint worker, if there is one. */
   private post(message: Parameters<RenderLike["post"]>[0]): void {
-    this.renderer?.post(message);
+    void this.renderer?.post(message);
   }
 
   /** At the animation frame of time `time`: the seconds until the picture of this frame is on the screen. */
@@ -547,18 +539,25 @@ export class Page implements View {
     this.load(THUMBNAIL, scene, { outlines: new Int32Array(), blocks: [] });
   }
 
+  onPrepared(listener: (scene: number) => void): void {
+    this.preparedListener = listener;
+  }
+
   /** The paint worker loads the scene `scene` as chapter `index`. */
   private load(index: number, scene: number, captions: ShapedCaptions): void {
-    this.post({ kind: "add", index, id: scene, captions });
+    void this.renderer?.post({ kind: "add", index, id: scene, captions }).then((prepared) => {
+      if (prepared == null) return;
+      this.prepared.add(prepared.id);
+      this.mark();
+      this.preparedListener(prepared.id);
+    });
     this.loaded.set(index, scene);
-    this.textures.delete(index);
     this.mark();
     if (this.shown === index) this.seconds = -1;
   }
 
   remove(index: number): void {
     if (!this.loaded.delete(index)) return;
-    this.textures.delete(index);
     this.mark();
     this.post({ kind: "remove", index });
     if (this.shown === index) this.shown = null;

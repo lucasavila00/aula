@@ -580,6 +580,7 @@ export default defineConfig({
         "packages/aula-cloud-client/src/main.tsx",
         "packages/aula-homepage/build.ts",
         "packages/aula-player/vite.ts",
+        "packages/aula-player/src/workers/bitmap-worker.ts",
         "packages/aula-player/src/workers/paint-worker.ts",
         "packages/aula-player/src/workers/voice-worker.ts",
         "packages/aula-player/src/workers/worker-scope.ts",

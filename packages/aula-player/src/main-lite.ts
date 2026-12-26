@@ -135,6 +135,7 @@ const app = await createApp(platform, {
   card: start.comment ? cardOf(window.parent) : null,
   files: { files: () => files },
   paintWorker: new URL(/* @vite-ignore */ AULA_FILE_PAINT_WORKER, import.meta.url),
+  bitmapWorker: new URL(/* @vite-ignore */ AULA_FILE_BITMAP_WORKER, import.meta.url),
   voiceWorker: null,
   // A classic `blob:` worker that imports the paint worker with `import()`. Chromium fails a
   // module worker from a `blob:` URL of an opaque origin before it runs; the CSP of Claude has no

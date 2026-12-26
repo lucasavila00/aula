@@ -96,6 +96,8 @@ interface Threads {
   start: (url: URL, name: string) => Worker;
   /** The paint worker. */
   paint: URL;
+  /** The bitmap worker. */
+  bitmap: URL;
   /** The voice worker. Null: the browser does not speak on this page. */
   voice: URL | null | undefined;
 }

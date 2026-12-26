@@ -57,7 +57,7 @@ export async function paintStills<P extends PathLike, I, O>(
         if (plan == null) return undefined;
         // A picture that does not decode faults here: the stills task fails with the decode
         // message (#1326), instead of a PNG with the picture missing.
-        const levels = sampler.texture(i, plan.width, plan.height);
+        const levels = module.texture(sampler.picture(i), plan.width, plan.height);
         const made = await Promise.all(levels.map((level) => surface.bitmap(level)));
         bitmaps.push(...made);
         return { levels: made, width: levels[0]?.width ?? 0, height: levels[0]?.height ?? 0 };
