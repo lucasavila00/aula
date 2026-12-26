@@ -10,7 +10,7 @@ use std::os::unix::fs::symlink;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
-use std::{fs, mem};
+use std::{fs, mem, slice};
 
 use aula_runtime::{Files, Folders, Kept, Kind, Program};
 use runs::text_in;
@@ -457,7 +457,7 @@ fn the_next_run_takes_the_kept_bundle_and_asks_each_question_one_time() {
     let mut of_kept = all();
     of_kept.sort();
     assert_eq!(of_kept.iter().collect::<Vec<_>>(), different.into_iter().collect::<Vec<_>>());
-    assert_eq!(kept.projects(), [repository.root.clone()]);
+    assert_eq!(kept.projects(), slice::from_ref(&repository.root));
 
     // A bundle of files that change while the bundler reads them is not kept.
     let kept = new_kept();
