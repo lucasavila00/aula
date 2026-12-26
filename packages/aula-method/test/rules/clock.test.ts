@@ -179,13 +179,13 @@ test("a paragraph of more than 45 spoken words; an estimate has no count and no 
   expect(findings(longParagraph, counted(undefined))).toEqual([]);
 });
 
-/** The `long-paragraph` code of the clock draw of a 42-word paragraph in `language`. */
+/** The `long-paragraph` code of the clock draw of a paragraph of two sentences, 42 words, in `language`. */
 async function longParagraphCodes(language: NarrationLanguage): Promise<string[]> {
   return (
     await drawn(
       () => [
         paragraph({}, {}),
-        say`The square grows on the left and the circle grows on the right while the line joins both shapes and a label moves above the pair so every viewer sees the whole picture and its two parts clearly in one clear frame.`,
+        say`The square grows on the left and the circle grows on the right while the line joins both shapes up there. A label moves above the pair so every viewer sees the whole picture and its two parts clearly in one clear frame.`,
       ],
       language,
     )
