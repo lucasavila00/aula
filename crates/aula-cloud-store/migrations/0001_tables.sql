@@ -166,8 +166,7 @@ CREATE TABLE site_videos (
 );
 CREATE INDEX site_videos_project_picture ON site_videos (project, picture);
 
--- What the lists and the videos need of git: ../src/records.rs. Git is the original, and the server can make each row
--- again from it.
+-- The columns that repeat git are a copy: docs/adr/31-cloud-git-owns-the-work.md.
 
 -- One row for each draft. A push and a close change it.
 CREATE TABLE drafts (

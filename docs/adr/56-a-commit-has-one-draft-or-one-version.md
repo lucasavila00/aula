@@ -35,6 +35,6 @@ A person cannot push an empty copy of a draft, for example to reserve a name. Th
 ## Consequences
 
 - The page of a video, the card in a chat and each other place get the draft from the build of the commit.
-- Git has only the newest commit that a draft has now. The builds have each commit that was the newest one of a push, so the push reads them from the database. Git stays the only ledger of the work ([ADR 31](31-cloud-git-is-the-only-ledger.md)).
+- Git has only the newest commit that a draft has now. The builds have each commit that was the newest one of a push, so the push reads them from the database. Git owns the work ([ADR 31](31-cloud-git-owns-the-work.md)).
 - The pushes to one project run one at a time. Of two pushes with the same commit, one passes and the other is refused.
 - A published draft can get a commit during its publish. This commit belongs to the published draft. The next commit on it can start a new draft.

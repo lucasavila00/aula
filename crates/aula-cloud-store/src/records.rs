@@ -3,8 +3,8 @@
 //!
 //! The newest build that passed is the current build of its commit: its site is the link of the commit.
 //!
-//! Git is the original of the drafts and the versions. Only `copy_from_git` of `crates/aula-cloud-git-build` writes their
-//! rows, always from git: right after git moves, and in `follow`, for what a stop between the two lost.
+//! The columns of the drafts and the versions that repeat git are a copy, and only `copy_from_git` of
+//! `crates/aula-cloud-git-build` writes them: `docs/adr/31-cloud-git-owns-the-work.md`.
 
 use aula_cloud_contract::{BuildState, DoneBy, DraftState};
 use aula_cloud_s2s_contract::CommitId;
