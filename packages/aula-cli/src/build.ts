@@ -34,6 +34,8 @@ import {
   wrongArgument,
   type AssetsCapability,
   type RunStorageCapability,
+  type SceneFile,
+  type Sentence,
 } from "aula-engine";
 import { type BundleCapability, firstParagraph, type LoadedRepository, type LocalVideo } from "aula-project";
 import type { SiteBuilt, SiteContent, SiteFiles, SiteHost, SiteSource, SiteSourceVideo } from "aula-engine/site";
@@ -50,7 +52,7 @@ import type {
 } from "./capabilities.ts";
 import type { ClockCapability, LogCapability } from "aula-engine/capability";
 import type { FsCapability } from "aula-voice/program";
-import { type CheckFinding, checkRepository, loadFindings, type VideoDraws, writeScene } from "./commands.ts";
+import { type CheckFinding, checkRepository, loadFindings, writeScene } from "./commands.ts";
 import { listCues, type Listed, narrateSite } from "./cloud-narration.ts";
 import { browserSpeech, type SavedFiles, saveSite, soundFiles, type SpeechOf, type ThumbnailOf } from "./mix.ts";
 import { cliVersion, PACKAGE } from "./package.ts";
@@ -58,10 +60,11 @@ import { Parsers, type PlayerFiles } from "./parsers.ts";
 import { tempFolder } from "./temp.ts";
 import { resolveRepositoryProjects } from "./repository-load.ts";
 
-/** The saved files of a site: the sentences whose final sounds are in files (`--prebuilt`; null: the browser speaks
- * them), and the folder that gets the files. */
+/** The saved files of a site: its sentences, whether the browser speaks them (else their final sounds are in files:
+ * `--prebuilt`), and the folder that gets the files. */
 interface SaveInputs {
-  listed: Listed | null | undefined;
+  listed: Listed;
+  live: boolean;
   folder: string;
 }
 
@@ -75,8 +78,8 @@ interface BuildArguments {
   base: string | null | undefined;
   copyCdn?: boolean | null | undefined;
   save?: SaveInputs | null | undefined;
-  /** What the check of this command drew of each video. */
-  drawn: ReadonlyMap<string, VideoDraws>;
+  /** The scene of the thumbnail of each video, which the check of this command drew. */
+  drawn: ReadonlyMap<string, SceneFile>;
   /** True when `aula build --for-server` writes its site into the current folder, which may be
    * the repository. */
   insideRepository?: boolean | null | undefined;
@@ -150,8 +153,8 @@ async function pageFiles(capabilities: Capabilities<FsCapability>): Promise<Map<
 /** A file of a site made of `content`. */
 const text = (content: string) => (): Promise<Uint8Array> => Promise.resolve(new TextEncoder().encode(content));
 
-/** What the check drew of the video `id`. */
-const drawnOf = (drawn: ReadonlyMap<string, VideoDraws>, id: string): VideoDraws =>
+/** The scene of the thumbnail of the video `id`. */
+const thumbnailScene = (drawn: ReadonlyMap<string, SceneFile>, id: string): SceneFile =>
   drawn.get(id) ?? fault(`the check did not draw ${id}`, "report it");
 
 /** The files of the site of `folder` (ADR 04), as the site crate lists them: the page, a
@@ -267,23 +270,22 @@ function filesOf(
   return { files, built };
 }
 
-/** The saved files of `projects`, in `folder`. With `listed`, the narration step makes their speech, the narrator of the CLI
- * keeps it, and the final sounds are files. Without, the files have the chapters that the check drew (`drawn`). The check
- * drew each thumbnail too. */
+/** The saved files of `projects`, in `folder`. The live voice speaks each sentence one time: to measure it when the browser
+ * speaks (`live`), else for the final sounds. The check drew each thumbnail (`drawn`). */
 async function saveFiles(
   capabilities: Capabilities<
     AssetsCapability | FsCapability | LogCapability | NarratorCapability | RunStorageCapability
   >,
-  { listed, folder }: SaveInputs,
+  { listed, live, folder }: SaveInputs,
   projects: readonly LocalVideo[],
-  drawn: ReadonlyMap<string, VideoDraws>,
+  drawn: ReadonlyMap<string, SceneFile>,
 ): Promise<SavedFiles & { folder: string }> {
-  if (listed != null) await narrateSite(capabilities, listed);
+  await narrateSite(capabilities, listed, live);
   const kept: SpeechOf = (_voice, language) => (sentence) => capabilities.narrator.of(language).speak(sentence);
-  const chaptersOf = (id: string) =>
-    drawnOf(drawn, id).chapters ?? fault(`the check kept no scene of ${id}`, "report it");
-  const voices = listed == null ? browserSpeech(capabilities, chaptersOf) : soundFiles(capabilities, kept);
-  const thumbnailOf: ThumbnailOf = ({ id }) => Promise.resolve(drawnOf(drawn, id).thumbnail);
+  const measure = (language: NarrationLanguage) => (sentence: Sentence) =>
+    capabilities.narrator.of(language).measure(sentence);
+  const voices = live ? browserSpeech(capabilities, measure) : soundFiles(capabilities, kept);
+  const thumbnailOf: ThumbnailOf = ({ id }) => Promise.resolve(thumbnailScene(drawn, id));
   return { ...(await saveSite(capabilities, projects, voices, thumbnailOf, folder)), folder };
 }
 
@@ -318,7 +320,7 @@ async function writeSite(
     copyCdn,
     host: options.host ?? { tag: "static-host" },
     saved: save && (await saveFiles(capabilities, save, resolved.projects, drawn)),
-    live: save != null && save.listed == null,
+    live: save?.live === true,
   });
   const ready = new Map(
     await Promise.all(
@@ -415,8 +417,8 @@ async function writeMetadata(
 
 /** `aula build <out>`: checks the repository, then writes the site. Each cloud option adds one
  * step. Without them, the command works as a plain site. With `--for-server`, a check error writes
- * `result: "failed"` and the command is still true. The check draws each chapter and each thumbnail one time and gives
- * what it drew to the steps after it: only `--prebuilt` draws again, on the speech of its voice (ADR 63). */
+ * `result: "failed"` and the command is still true. The check draws on the predicted lengths, and the
+ * saved chapters are drawn on the times of the speech (ADR 59). */
 export async function runBuild(capabilities: BuildCapabilities, cwd: string, options: BuildOptions): Promise<boolean> {
   const aula = await cliVersion(capabilities);
   const forServer = options.forServer;
@@ -430,11 +432,10 @@ export async function runBuild(capabilities: BuildCapabilities, cwd: string, opt
     only: [],
     json: false,
     site: forServer == null && thumbnails == null,
-    keeps: forServer != null ? "files" : options.prebuilt ? "timeline" : "scene",
+    snapshot: forServer != null,
     prebuilt: options.prebuilt,
   });
-  // With type errors, the command started again: the time is that of the two starts.
-  const check = elapsed(capabilities.typeCheck.found == null ? start : 0);
+  const check = elapsed(start);
   if (found._tag === "Left") {
     if (forServer == null) throw new Problems(found.left);
     // The output has the errors of a check with a metadata file too: it is the log of a build of aula-cloud.
@@ -462,11 +463,11 @@ export async function runBuild(capabilities: BuildCapabilities, cwd: string, opt
   const resolved = await resolveRepositoryProjects(capabilities, "build", options.folder);
   if (resolved._tag === "Left") throw new Problems(resolved.left);
   const { language, projects } = resolved.right;
-  const listed = options.prebuilt || forServer != null ? await listCues(capabilities, language, projects) : null;
+  const listed = await listCues(capabilities, language, projects);
   const built = await writeSite(capabilities, {
     ...options,
     resolved: resolved.right,
-    save: forServer == null ? { listed, folder: path.join(work.path, "saved") } : null,
+    save: forServer == null ? { listed, live: !options.prebuilt, folder: path.join(work.path, "saved") } : null,
     drawn,
     insideRepository: forServer != null,
     host: forServer == null ? null : { tag: "cloud", val: HOST_FILE },
@@ -477,13 +478,13 @@ export async function runBuild(capabilities: BuildCapabilities, cwd: string, opt
     for (const video of built.videos) {
       const file = path.join(thumbnails, `${video.id}.png`);
       const scene = path.join(work.path, `${video.id}.scene`);
-      await writeScene(capabilities, scene, drawnOf(drawn, video.id).thumbnail);
+      await writeScene(capabilities, scene, thumbnailScene(drawn, video.id));
       await capabilities.fs.writeFile(file, await capabilities.draw.firstFrame(scene));
       thumbnailPaths.set(video.id, file);
     }
   }
 
-  if (forServer != null && listed != null) {
+  if (forServer != null) {
     const snapshot = readSnapshot(checked.snapshot ?? fault("no snapshot of the check", "report it"));
     const { cacheNumbers, cues, picks } = listed;
     const metadata: BuildMetadata = {

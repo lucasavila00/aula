@@ -7,7 +7,8 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use aula_contract::{
-    SPEECH_FOLDER, SPEECH_START, SpeechClock, SpeechKey, SpokenSentence, speech_hash,
+    SPEECH_FOLDER, SPEECH_START, SpeechClock, SpeechKey, SpeechSentence, SpokenSentence,
+    speech_hash,
 };
 use aula_diagnostic as d;
 use serde::{Deserialize, Serialize};
@@ -15,14 +16,16 @@ use serde::{Deserialize, Serialize};
 use crate::bindings::aula::engine::types::{Diagnostic, NarrationLanguage};
 use crate::bindings::exports::aula::engine::engine::{UnclearKind, UnclearWord};
 use crate::bindings::exports::aula::engine::tts::{
-    MissingSpeech, NoSpeech, Sentence, SentenceSpeech, SentenceTime, SpeechKey as WitKey,
-    SpokenTime, TimedSpeech,
+    MeasuredSentence, MissingSpeech, NoSpeech, Sentence, SentenceSpeech, SentenceTime,
+    SpeechKey as WitKey, SpokenTime, TimedSpeech,
 };
 use crate::speech::Speech;
 
 /// The folder of the predicted times in the cache. It has one folder for each version of aula, which only that
 /// version reads: two versions on one computer can have two forms of the file.
-const TIMES_FOLDER: &str = "aula-sentence-times/";
+const TIMES_FOLDER: &str = "aula-times/";
+/// The folder of the measured sentences in the cache.
+const MEASURED_FOLDER: &str = "aula-measured/";
 /// The value of a sample of 1 in a stored speech.
 const FULL: f32 = 32_767.0;
 
@@ -166,15 +169,7 @@ fn write(file: &Path, bytes: &[u8]) -> Result<(), Diagnostic> {
 enum KeptTime {
     NoPhonemes,
     NoSpoken,
-    Spoken {
-        samples: u32,
-        sound: (u32, u32),
-        tokens: Vec<u32>,
-        frames: Vec<u32>,
-        words: Vec<u32>,
-        spoken: u32,
-        guesses: Vec<Guess>,
-    },
+    Spoken { samples: u32, words: Vec<u32>, spoken: u32, guesses: Vec<Guess> },
 }
 
 /// A word that the G2P guesses: `unsure` is true for a word that it knows.
@@ -199,15 +194,14 @@ pub(crate) fn kept_time(
         Ok(match time {
             KeptTime::NoPhonemes => SentenceTime::NoSpeech(NoSpeech::NoPhonemes),
             KeptTime::NoSpoken => SentenceTime::NoSpeech(NoSpeech::NoSpoken),
-            KeptTime::Spoken { samples, sound, tokens, frames, words, spoken, guesses } => {
+            KeptTime::Spoken { samples, words, spoken, guesses } => {
                 let guess = |guess: Guess| UnclearWord {
                     word: guess.word,
                     kind: if guess.unsure { UnclearKind::Unsure } else { UnclearKind::Unknown },
                     reading: None,
                 };
                 let guesses = guesses.into_iter().map(guess).collect();
-                let speech = TimedSpeech { samples, sound, tokens, frames };
-                SentenceTime::Time(SpokenTime { speech, words, spoken, guesses })
+                SentenceTime::Time(SpokenTime { samples, words, spoken, guesses })
             }
         })
     })
@@ -223,18 +217,53 @@ pub(crate) fn keep_time(
     let time = match time {
         SentenceTime::NoSpeech(NoSpeech::NoPhonemes) => KeptTime::NoPhonemes,
         SentenceTime::NoSpeech(NoSpeech::NoSpoken) => KeptTime::NoSpoken,
-        SentenceTime::Time(SpokenTime { speech, words, spoken, guesses }) => {
+        SentenceTime::Time(SpokenTime { samples, words, spoken, guesses }) => {
             let guess = |guess: UnclearWord| Guess {
                 word: guess.word,
                 unsure: guess.kind == UnclearKind::Unsure,
             };
             let guesses = guesses.into_iter().map(guess).collect();
-            let TimedSpeech { samples, sound, tokens, frames } = speech;
-            KeptTime::Spoken { samples, sound, tokens, frames, words, spoken, guesses }
+            KeptTime::Spoken { samples, words, spoken, guesses }
         }
     };
     let bytes = serde_json::to_vec(&time).map_err(|error| failure(error.to_string()))?;
     write(&time_file(cache, version, hash), &bytes)
+}
+
+/// The content of the file of a measured sentence.
+#[derive(Serialize, Deserialize)]
+struct KeptMeasured {
+    speech: SpeechSentence,
+    words: Vec<u32>,
+}
+
+fn measured_file(cache: &str, hash: &str) -> PathBuf {
+    Path::new(cache).join(MEASURED_FOLDER).join(format!("{hash}.json"))
+}
+
+/// The measured sentence of the name `hash` in the cache `cache`, or none when it is not there.
+pub(crate) fn kept_measured(
+    cache: &str,
+    hash: &str,
+) -> Result<Option<MeasuredSentence>, Diagnostic> {
+    kept(&measured_file(cache, hash), |bytes| {
+        let KeptMeasured { speech, words } =
+            serde_json::from_slice(bytes).map_err(|error| failure(error.to_string()))?;
+        let SpeechSentence { samples, sound, tokens, frames } = speech;
+        Ok(MeasuredSentence { speech: TimedSpeech { samples, sound, tokens, frames }, words })
+    })
+}
+
+/// Writes the measured sentence of the name `hash` in the cache `cache`.
+pub(crate) fn keep_measured(
+    cache: &str,
+    hash: &str,
+    MeasuredSentence { speech, words }: MeasuredSentence,
+) -> Result<(), Diagnostic> {
+    let TimedSpeech { samples, sound, tokens, frames } = speech;
+    let kept = KeptMeasured { speech: SpeechSentence { samples, sound, tokens, frames }, words };
+    let bytes = serde_json::to_vec(&kept).map_err(|error| failure(error.to_string()))?;
+    write(&measured_file(cache, hash), &bytes)
 }
 
 impl From<Speech> for SentenceSpeech {

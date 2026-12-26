@@ -243,7 +243,7 @@ export async function runCommand(
       json: options.json,
       videoId: options.video,
       site: false,
-      keeps: options.snapshot == null ? "timeline" : "files",
+      snapshot: options.snapshot != null,
       prebuilt: false,
     });
     if (checked._tag === "Left") throw new Problems(checked.left);

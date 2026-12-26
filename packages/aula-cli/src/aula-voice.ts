@@ -6,7 +6,7 @@ import type { Capabilities } from "@beff/diy";
 import type { NarrationLanguage } from "@beff/aula";
 import { type AssetsCapability, fault, getEngineMemoized, once, type RunStorageCapability } from "aula-engine";
 import { liveNarrator, type Narrator, type Narrators } from "aula-voice";
-import { checkVoiceFiles, keptSpeech, keptTime, type FsCapability } from "aula-voice/program";
+import { checkVoiceFiles, keptMeasured, keptSpeech, keptTime, type FsCapability } from "aula-voice/program";
 
 import { getCloud } from "./cloud.ts";
 import { cliVersion } from "./package.ts";
@@ -38,6 +38,8 @@ export function keptNarrators(capabilities: NarratingCapabilities, cache: string
     of: (language) => ({
       speak: (sentence) =>
         keptSpeech(capabilities, cache, language, sentence, async () => (await ready(language)).speak(sentence)),
+      measure: (sentence) =>
+        keptMeasured(capabilities, cache, language, sentence, async () => (await ready(language)).measure(sentence)),
       predict: async (sentence) =>
         keptTime(capabilities, cache, await getVersionMemoized(capabilities), language, sentence, async () =>
           (await ready(language)).predict(sentence),

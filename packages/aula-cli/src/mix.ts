@@ -6,8 +6,8 @@
 // - `soundFiles`: the final sound, in a file. `aula mix` makes it from the speech that a host stores, and
 //   `aula build --prebuilt` from the speech of its narrator. It draws each chapter on the speech of the voice, and mixes as
 //   `aula export` does (`chapterMixer`).
-// - `browserSpeech`: no sound. A plain `aula build` saves what the voice of the browser speaks, and where. It takes the
-//   chapters that the check drew on the clock of that voice.
+// - `browserSpeech`: no sound. A plain `aula build` speaks each sentence one time and measures it, draws each
+//   chapter on this clock, and saves what the voice of the browser speaks, and where.
 //
 // It has the samples of one chapter in memory at a time, and writes each file before it makes the next one.
 
@@ -43,8 +43,7 @@ import {
 import { chapterMixer, type LoadedBed, loadMusicBed, musicStems, pickBed } from "aula-music";
 import { type BundleCapability, type LocalVideo, paragraphsOf, slideTextFrame } from "aula-project";
 import type { SiteCapability } from "aula-project/program";
-import type { DrawnChapter } from "aula-video";
-import { cueSentences, narratedChapter, type Narrator } from "aula-voice";
+import { cueSentences, narratedChapter, type Narrator, timeChapter } from "aula-voice";
 import type { FsCapability } from "aula-voice/program";
 
 import type { RepositoryModulesCapability, TypeCheckCapability } from "./capabilities.ts";
@@ -143,28 +142,35 @@ export const soundFiles =
     };
   };
 
-/** The voice of the browser: `drawn` has the chapters of each video on its clock, by the id of the video. */
+/** The voice of the browser: `measure` gives the measured speech of a sentence. */
 export const browserSpeech =
-  (capabilities: SoundCapabilities, drawn: (id: string) => readonly DrawnChapter[]): SiteVoices =>
-  async ({ id, language, music }) => {
-    const { site } = await getEngineMemoized(capabilities);
+  (capabilities: SoundCapabilities, measure: (language: NarrationLanguage) => Narrator["measure"]): SiteVoices =>
+  async (project) => {
+    const { site, tts } = await getEngineMemoized(capabilities);
+    const { language, music } = project;
     const voice = site.defaultVoice(language);
-    const chapters = drawn(id);
     return {
       ids: [voice],
       narrator: voice,
       music:
         music === false ? null : { track: music.track, stems: pickBed(capabilities, music.track, music.seed).files },
-      chapter: (_voice, index) => {
-        const { scene, timeline, timings } =
-          chapters[index] ?? fault(`the check did not draw chapter ${String(index)}`);
-        const cues = timings.map(({ gap, speech }, at): SpokenCue => {
+      chapter: async (_voice, index, cues) => {
+        const measured = await Promise.all(
+          cues.map(async (cue) => {
+            const sentences = await Promise.all(cueSentences(capabilities, cue).map(measure(language)));
+            return { sentences, clock: tts.joinMeasured(sentences, cue.sentencePause) };
+          }),
+        );
+        const clocks = measured.map(({ clock }) => clock);
+        const drawn = project.render(index, timeChapter(capabilities, cues, clocks));
+        if (drawn._tag === "Left") throw new Problems(drawn.left);
+        const { scene, timeline } = drawn.right;
+        const spoken = measured.map(({ sentences, clock: { gap } }, at): SpokenCue => {
           const { pieces } = timeline.cues[at] ?? fault("no cue in the timeline of the chapter");
-          if (gap == null || speech == null) return fault("the narrator gave no speech of a cue", "report it");
           return {
             pieces: pieces.map(({ from, at: place, samples }) => ({ from, at: place, samples })),
             gap,
-            sentences: speech.map(({ samples, sound, tokens, frames }) => ({
+            sentences: sentences.map(({ speech: { samples, sound, tokens, frames } }) => ({
               samples,
               sound,
               tokens: [...tokens],
@@ -172,8 +178,8 @@ export const browserSpeech =
             })),
           };
         });
-        const sentences = cues.map((cue) => cue.sentences.length);
-        return Promise.resolve({ scene, timeline, sentences, sound: { kind: "spoken", cues } });
+        const sentences = spoken.map((cue) => cue.sentences.length);
+        return { scene, timeline, sentences, sound: { kind: "spoken", cues: spoken } };
       },
     };
   };

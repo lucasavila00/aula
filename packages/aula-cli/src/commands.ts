@@ -53,8 +53,6 @@ import { playlistChecks } from "aula-music";
 import { type NarratedChapter, projectNarrator, type NarratorCapability } from "aula-voice";
 import {
   type ChapterWork,
-  type DrawKeeps,
-  type DrawnChapter,
   checkTimed,
   checkedChapter,
   clockPredicted,
@@ -132,14 +130,6 @@ const findingsOfModel = (video: string, model: VideoTimeline): CheckFinding[] =>
 /** The findings `left` of a repository that does not load. They have no video: the file says where each one is. */
 export const loadFindings = (left: readonly Diagnostic[]): CheckFinding[] => findingsOf(null, null, left);
 
-/** What the check drew of a video, for the steps after it: they draw nothing on the clock of the check again. */
-export interface VideoDraws {
-  /** Each chapter, the title card first, on the clock of the live voice: with `keeps` "scene". */
-  chapters: readonly DrawnChapter[] | null | undefined;
-  /** The scene of its thumbnail. */
-  thumbnail: SceneFile;
-}
-
 /** What the check of a repository gives. */
 export type RepositoryCheck =
   | {
@@ -150,9 +140,9 @@ export type RepositoryCheck =
   | {
       ok: true;
       findings: CheckFinding[];
-      /** Each video that was checked whole, by its id. */
-      drawn: ReadonlyMap<string, VideoDraws>;
-      /** The JSON of the snapshot, with `keeps` "files". */
+      /** The scene of the thumbnail of each video that was checked whole, by the id of the video. */
+      drawn: ReadonlyMap<string, SceneFile>;
+      /** The JSON of the snapshot, with the option `snapshot`. */
       snapshot: string | null | undefined;
     };
 
@@ -165,9 +155,8 @@ export interface RepositoryCheckOptions {
   videoId?: string | null | undefined;
   /** True for the check of a plain `aula build`, which prints no `next:` line. */
   site: boolean;
-  /** What the check keeps of each chapter that it draws: "scene" for a site whose sentences the browser speaks, and
-   * "files" for the snapshot of the videos. */
-  keeps: DrawKeeps;
+  /** Make the snapshot of the checked videos. */
+  snapshot: boolean;
   /** Each prebuilt voice must be one that this computer speaks (`aula build --prebuilt`). */
   prebuilt: boolean;
 }
@@ -345,7 +334,7 @@ export async function checkRepository(
     | TypeCheckCapability
   >,
   cwd: string,
-  { folder, only, json, videoId, site, keeps, prebuilt }: RepositoryCheckOptions,
+  { folder, only, json, videoId, site, snapshot, prebuilt }: RepositoryCheckOptions,
 ): Promise<Either<Diagnostic[], RepositoryCheck>> {
   capabilities.log.progress?.("loading the repository");
   return await withRepository(
@@ -366,12 +355,12 @@ export async function checkRepository(
       // The videos of the check (`run-videos` of the run that loaded the repository): with
       // `--video <id>` only that one, as the commands of one video pick theirs.
       const videos = built.ids.map((id) => listed.find((video) => video.id === id) ?? fault(`no listed video ${id}`));
-      // The snapshot data of each video that the check makes, by id (with `keeps` "files").
+      // The snapshot data of each video that the check makes, by id (with `snapshot`).
       const snapshots = new Map<
         string,
         { checked: VideoTimeline; snapshot: SnapshotVideoData; thumbnail: SceneFile }
       >();
-      const drawn = new Map<string, VideoDraws>();
+      const drawn = new Map<string, SceneFile>();
       const collected: CheckFinding[] = [];
       using checks = new engine.report.CheckRun(
         path.basename(folder),
@@ -437,12 +426,12 @@ export async function checkRepository(
             work,
             only,
             [...(link == null ? [] : [link]), ...(own?.findings ?? [])],
-            keeps,
+            snapshot,
             working == null ? null : (line) => working(`${video.id}: ${line}`),
           );
           collected.push(...findingsOfModel(video.id, made.model));
           if (own?.thumbnail != null) {
-            drawn.set(video.id, { chapters: made.drawn, thumbnail: own.thumbnail });
+            drawn.set(video.id, own.thumbnail);
           }
           if (made.snapshot != null) {
             const thumbnail = own?.thumbnail ?? (await snapshotThumbnail(capabilities, chapterLoad.right, built.host));
@@ -486,7 +475,7 @@ export async function checkRepository(
       printCheckLines(capabilities, end.lines);
       if (!end.ok) return { _tag: "Right", right: { ok: false, findings } };
       let text: string | null | undefined = null;
-      if (keeps === "files") {
+      if (snapshot) {
         const checked = built.ids.map((id) => {
           const made = snapshots.get(id) ?? fault(`the snapshot of ${id} was not made`, "report it");
           return {

@@ -127,7 +127,7 @@ fn a_limit_ends_all_the_isolates() {
     assert!(matches!(ran, Err(RunError::Memory(_))), "{ran:?}");
 }
 
-/// An isolate reads the files of the run, and changes nothing: the run keeps its files.
+/// An isolate reads the files of the run and keeps files, and changes nothing else.
 #[test]
 fn an_isolate_has_no_more_than_the_run() {
     let folder = std::env::temp_dir().join(format!("aula-isolates-{}", std::process::id()));
@@ -143,7 +143,7 @@ fn an_isolate_has_no_more_than_the_run() {
              await tried(() => host.install('{0}', '1.0.0', false)),
              await tried(() => host.fetch('https://example.com/', {{ method: 'GET', headers: {{}} }})),
              await tried(() => host.fs.writeFile('{0}/a.txt', new Uint8Array(1))),
-             await tried(() => host.fs.mkdtemp('{0}/new')),
+             await tried(() => host.fs.mkdir('{0}/new')),
              await tried(() => host.fs.keep('{0}/kept.txt', new TextEncoder().encode('kept'))),
              'isolates' in host || 'types' in host,
              Object.getOwnPropertyNames(globalThis).includes('host'),

@@ -33,7 +33,7 @@ The full player and the player lite follow the same rule. There is no option tha
 - The build already draws each chapter to check it. To draw it again in each page costs the viewer the engine, the code of the video and most of the time before the first picture.
 - An error in the code of a chapter stops the build of the author, and never the page of a viewer.
 - The scenes are small: 190 to 317 KB after gzip for a video of 5 to 8 minutes.
-- A plain build makes no sound, so it is fast and the site is small.
+- A plain build stores no sound, so the site is small. It speaks each new sentence one time to measure it ([ADR 59](59-speech-is-one-sentence.md#the-two-clocks)), and the next build takes the times from the cache.
 - With two modes, each rule of the sound has two cases. A combination adds a case to each setting: which sound plays now, what must load, and what happens to the other one.
 
 ## Consequences

@@ -82,7 +82,7 @@ finance/
 - An open move (a `show` with no function) is a hold. It is not a finding.
 - The core has only error rules. The style warnings come from the rules of the theme (`method` of `@beff/aula-method`, [Kits](./kits.md#editorial-rules)).
 - `--json` gives one JSON object with `findings` and `notes`, also when an error stops the check. Assert on `code`, never on `message`.
-- The predicted times of the sentences are kept in the folder `aula-sentence-times/<version>/` of the asset cache. Each version of aula reads only its own times.
+- The predicted times of the sentences are kept in the folder `aula-times/<version>/` of the asset cache. Each version of aula reads only its own times.
 
 ## timeline
 
@@ -127,7 +127,7 @@ Open each contact sheet with your image tool. Refer to the picture review of [RE
 - To show the site to a person on this computer, serve the folder with a static file server ([Watch](../METHOD.md#watch)).
 - With `--copy-cdn`, the site holds the voice of aula for the language and the music stems that the videos use, each at `aula-cdn/<key>`. With `--prebuilt`, the site holds none of these files.
 - The site has what each chapter draws, saved in `aula-mix/`. The page only paints it: it loads no engine and does not run the code of the video.
-- A plain build makes no speech. The browser speaks each sentence to the length that the build saved, and mixes the music.
+- A plain build has no speech in the site. The command speaks each sentence one time to measure it, and keeps the times in the asset cache: the next build speaks only the new sentences. The browser speaks each sentence to the length that the build saved, and mixes the music.
 - With `--prebuilt`, the site also has the final sound of each chapter, the voice and the music, and the browser only plays it. The command speaks each sentence in each voice of [`theme.narration.prebuiltVoices`](./narration.md#voices) and mixes the chapters. It keeps the speech in the asset cache, as `export` does: the next build speaks only the new sentences. The page has no setting of the music. The web host must answer range requests (`206`): most do. The site is larger by about 2.9 MB for each minute of speech and each voice. This computer must be able to speak each voice: another voice is the error `voice-not-live`. The option cannot be together with `--for-server`, where the host makes the speech.
 - It writes one bundle folder for each video: its manifest, and the media files of the `embed` items.
 - Refer to [A site](./site.md#a-site) for the pages and the files.
@@ -173,7 +173,7 @@ double-the-side.ts
 
 ### The types
 
-`check`, `timeline`, `preview`, `export` and `build` check the types of the videos before they run their code. A type error stops the command, and the exit code is 1. `mix` does not check them: a host runs it after `build`.
+`check`, `timeline`, `preview`, `export` and `build` check the types of each file of the videos before they run its code. A type error stops the command, and the exit code is 1. `mix` does not check them: a host runs it after `build`.
 
 - aula checks the TypeScript files that the command loads: the entry and the theme of `aula.json`, the chapters of the command, and each file that they import. A type error in another chapter does not stop `aula check <chapter>`.
 - It does not check a package in `node_modules` or a JavaScript file.

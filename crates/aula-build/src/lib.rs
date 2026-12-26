@@ -44,7 +44,7 @@
 //! | `ffmpeg(args)` | Runs ffmpeg, and gives a promise of its exit code and its output |
 //! | `fetch(url, { method, headers, body })` | Sends a request to a URL that the caller permits |
 //! | `importModule(url, source)` | Runs a module that the code made, and gives a promise of its exports |
-//! | `types`, `found` | Checks the types of the videos on another thread, while the code goes on |
+//! | `types` | Checks the types of the videos, on another thread |
 //! | `isolates` | Gives work to other isolates of the run |
 //! | `wasm` | Keeps a compiled WebAssembly module for all the isolates of the run |
 //!
@@ -58,35 +58,23 @@
 //!
 //! ### `types`
 //!
-//! `aula` checks the types of a video while the code of the video runs ([ADR 51](../../docs/adr/51-aula-checks-the-types.md)).
-//! The check is the guard of the run.
+//! The types of a file are correct before its code runs ([ADR 51](../../docs/adr/51-aula-checks-the-types.md)).
 //!
 //! | The code calls | What the check does |
 //! | --- | --- |
-//! | `types.start(repository)`, before the bundle | It starts `tsc`, the native TypeScript of `Host::tsc`, and reads the project. |
-//! | `types.bundled(bundle)` | It looks for the errors of the entry, and of the files that the entry imports with a statement. |
-//! | `importModule`, or an `import()`, of the file of a lazy part of the bundle | It looks for the errors of the module of the part, and of the files that it imports with a statement. Parts that load together are one question. |
+//! | `types.start(repository)`, before the bundle | It starts `tsc`, the native TypeScript of `Host::tsc`, and reads the project. It gives a promise of the type errors. |
+//! | `types.bundled(bundle)` | It looks for the errors of the entry, and of the files that the entry imports with a statement. It gives a promise that ends when there is none. |
+//! | `importModule`, or an `import()`, of the file of a lazy part of the bundle | It looks for the errors of the module of the part, and of the files that it imports with a statement. With none, the code of the part runs. Parts that load together are one question. |
+//!
+//! With errors, the promise of `types.start` has them, and what waits for the check does not go on: the code of the
+//! caller gives the promise a race with its work. A check that fails rejects the promise. A limit of the run ends the
+//! run also while it waits.
 //!
 //! `tsc --api` gets JSON-RPC messages on its stdin. It opens no file of the project: it asks for each one, and gets it
 //! from the files of `fs`, by the rule of an import. `tsc` ends with the run. It also ends when its stdin closes, thus at
 //! each end of this process.
 //!
-//! While a question has no answer, nothing that the code does is outside the run:
-//!
-//! | The code calls | What happens |
-//! | --- | --- |
-//! | `stdout`, `stderr`, `console`, `fs.keep` | The text or the file waits in memory, in its order. The code goes on. |
-//! | A change of `fs`, `draw.pictures`, `draw.clip`, `ffmpeg`, `fetch` | The call waits for the check. |
-//! | A change in a folder of `fs.mkdtemp`, a read | It does not wait. The end of the run removes the folders of `fs.mkdtemp`. |
-//!
-//! | The check | The run |
-//! | --- | --- |
-//! | finds no error | goes on, and does what waited at once, also while its code is busy |
-//! | finds errors | ends at any place, also in a loop with no end. What waited is dropped. Then `run` starts again in a new isolate, with the errors in `host.found`: it shows them. |
-//! | fails | ends with that error |
-//!
-//! A run that ends before `types.bundled` stops its check. Each other run waits for it, also after an error of
-//! its own.
+//! The other isolates of a run do not check: the run gives them the work on a lazy part after it loaded the part itself.
 //!
 //! ### `importModule`
 //!
@@ -117,8 +105,8 @@
 //!
 //! The number of isolates follows `Env::cores` and `Host::free_memory`, as that of the threads that draw. The memory
 //! limit of a `Run` bounds it too. The `host` of
-//! an isolate reads the files of the run. Its output and the files of `fs.keep` go to the run with the result of the
-//! call; each other change, a request and a program are an error. It has no `types` and no `isolates`. The end of the
+//! an isolate reads the files of the run and has `fs.keep`. Its output goes to the run with the result of the
+//! call. Each other change, a request and a program are an error. It has no `types` and no `isolates`. The end of the
 //! run ends each isolate.
 //!
 //! ### `draw`
@@ -206,7 +194,6 @@ mod bundle;
 mod draw;
 mod ffmpeg;
 mod files;
-mod guard;
 mod host;
 mod imports;
 mod isolates;

@@ -25,6 +25,7 @@ import {
   type AssetsCapability,
   once,
   type Sentence,
+  type MeasuredSentence,
   type SentenceSpeech,
   type SentenceTime,
 } from "aula-engine";
@@ -275,8 +276,26 @@ export async function keptSpeech(
   return tts.keptSpeech(cache, hash) ?? tts.keepSpeech(cache, hash, await make());
 }
 
+/** The measured speech of `sentence` by the live voice of `language` in the cache `cache`
+ * (`<cache>/aula-measured/<name>.json`): the kept file, or that of `make`, which it then keeps. */
+export async function keptMeasured(
+  capabilities: KeptCapabilities,
+  cache: string,
+  language: NarrationLanguage,
+  sentence: Sentence,
+  make: () => Promise<MeasuredSentence>,
+): Promise<MeasuredSentence> {
+  const { site, tts } = await getEngineMemoized(capabilities);
+  const hash = tts.speechHash(site.defaultVoice(language), language, sentence);
+  const kept = tts.keptMeasured(cache, hash);
+  if (kept != null) return kept;
+  const made = await make();
+  tts.keepMeasured(cache, hash, made);
+  return made;
+}
+
 /** The predicted time of `sentence` in `language` in the cache `cache`
- * (`<cache>/aula-sentence-times/<version>/<name>.json`): the kept file, or the time of `make`, which it then keeps.
+ * (`<cache>/aula-times/<version>/<name>.json`): the kept file, or the time of `make`, which it then keeps.
  * `version` is that of aula: each version reads only its own times. Its name is that of the speech. */
 export async function keptTime(
   capabilities: KeptCapabilities,

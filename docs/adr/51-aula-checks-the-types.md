@@ -2,7 +2,7 @@
 
 ## Decision
 
-**The types of a file are correct before its code has an effect.** The commands of an author check the types of the videos while the code of the videos runs. A type error is an error of aula: the command ends, and shows and saves nothing of what the code made.
+**The types of a file are correct before its code runs.** A type error is an error of aula: the command ends, and shows the type errors.
 
 | When | The files whose errors count |
 | --- | --- |
@@ -25,12 +25,11 @@ So `aula check <chapter>` works while another agent writes another chapter. A co
 
 There is no flag, no setting and no cache.
 
-| What happens | What the command does |
-| --- | --- |
-| The types are correct | It gives the result of the code. |
-| A type error | It stops the code at any place, and shows only the type errors. |
-| The code fails first | It waits for the check. A type error comes first, because it is often the cause. |
-| The code does not end | A type error stops it. |
+The order of a command:
+
+1. aula makes the bundle, which runs no code of the author. At the same time, `tsc` starts and reads the project.
+2. aula checks the entry, and then runs its code.
+3. An `import()` of a chapter waits for the check of the chapter: some thousandths of a second. The chapters that load together are one question. Then their code runs.
 
 ## Why
 
@@ -44,8 +43,8 @@ There is no flag, no setting and no cache.
 - Microsoft does not promise that the messages of the API stay the same. So aula pins the exact version, and an update of TypeScript can need a change in aula.
 - `aula`, and not the system, keeps `tsc` in the project: a defect in `tsc` could read another file.
 - On a server, the memory limit of a build is for `aula` and `tsc` together.
-- The output waits in memory until the types are correct. A file that stays, a request to a server and ffmpeg wait too.
-- With a type error, the command uses CPU for a result that it drops, and starts a second time to show the errors. An error of the entry hides those of the chapters: the command did not load them.
+- An error of the entry hides those of the chapters: the command did not load them.
+- With a type error in a chapter, the code of the entry ran already, so what it wrote with `console` is in the output.
 - An author installs nothing for the check and does not run `tsc`.
 - A video with a type error does not build, in aula-cloud too.
 - An import that the bundler cannot find, and a syntax error, keep the error of the bundler: it has a fix.

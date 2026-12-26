@@ -88,7 +88,7 @@ export async function newCache(folder: string): Promise<string> {
   const kept = assetCache(process.env, os.homedir());
   await fs.mkdir(folder);
   for (const name of await fs.readdir(kept))
-    if (name !== "aula-speech" && name !== "aula-sentence-times")
+    if (!["aula-speech", "aula-measured", "aula-times"].includes(name))
       await fs.symlink(path.join(kept, name), path.join(folder, name));
   return folder;
 }

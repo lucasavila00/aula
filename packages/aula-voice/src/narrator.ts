@@ -10,6 +10,7 @@ import {
   type Either,
   type EngineClient,
   fault,
+  type MeasuredSentence,
   once,
   type RunStorageCapability,
   type Sentence,
@@ -23,6 +24,9 @@ import {
 export interface Narrator {
   /** The audio and the word times of `sentence`. A sentence with nothing to say is an error. */
   speak(sentence: Sentence): Promise<SentenceSpeech>;
+  /** The speech of `sentence` with no samples, measured in its audio: what the voice of the browser needs to speak the same. A
+   * sentence with nothing to say is an error. */
+  measure(sentence: Sentence): Promise<MeasuredSentence>;
   /** The predicted time of `sentence` (#1362): the word times and the length from the duration predictor
    * alone, with no sound. `aula check`, `aula timeline` and `aula preview` time every cue with it, whatever
    * the narrator of the video (#1384). It has the G2P of the sentence for the notes of `aula check`. */
@@ -50,6 +54,11 @@ export interface Narrators {
   files(language: NarrationLanguage): Promise<Either<VoiceDownload, void>>;
 }
 
+/** The error of a sentence with nothing to say. */
+const silent = (sentence: Sentence): never => {
+  throw new Error(`Nothing to say: ${JSON.stringify(sentence.plain)} has no spoken sounds`);
+};
+
 /** The narrator of `language` in this thread: its live voice (`voice-files` of the engine). The model loads
  * on the first sentence, one time for each thread. */
 export function liveNarrator(
@@ -67,8 +76,11 @@ export function liveNarrator(
   return {
     speak: async (sentence) => {
       const spoken = (await loaded()).speakSentence(sentence, language);
-      if (spoken.tag === "ok") return spoken.val;
-      throw new Error(`Nothing to say: ${JSON.stringify(sentence.plain)} has no spoken sounds`);
+      return spoken.tag === "ok" ? spoken.val : silent(sentence);
+    },
+    measure: async (sentence) => {
+      const measured = (await loaded()).measureSentence(sentence, language);
+      return measured.tag === "ok" ? measured.val : silent(sentence);
     },
     predict: async (sentence) => (await loaded()).timeSentence(sentence, language),
   };

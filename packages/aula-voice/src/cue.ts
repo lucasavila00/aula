@@ -9,7 +9,6 @@ import {
   type RunStorageCapability,
   type ScriptCue,
   type Sentence,
-  type TimedSpeech,
   type UnclearWord,
 } from "aula-engine";
 
@@ -35,9 +34,6 @@ export interface Timing {
   spoken?: number | null | undefined;
   /** The words that the G2P guesses, for the notes of `aula check`. */
   guesses?: readonly UnclearWord[] | null | undefined;
-  /** What the voice speaks of each sentence and how long, and the samples of silence between two of them. */
-  speech?: readonly TimedSpeech[] | null | undefined;
-  gap?: number | null | undefined;
 }
 
 /** The sentences of `cue`: all that a voice gets. */

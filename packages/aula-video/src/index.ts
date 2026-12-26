@@ -3,16 +3,10 @@
 // check, notes, export and frames. It prints nothing and reads no file.
 export { targetChapters, texts } from "./chapters.ts";
 export { chapterWork, inChapterOrder } from "./chapter-work.ts";
-export type { ChapterDraw, ChapterWork, DrawKeeps } from "./chapter-work.ts";
+export type { ChapterDraw, ChapterWork } from "./chapter-work.ts";
 export { checkTimed, checkedChapter, clockPredicted, narrationAt, NO_FINDINGS, orderCheck } from "./check.ts";
 export type { Checked } from "./check.ts";
 export { exportAudio } from "./export.ts";
 export { bundleFrames, getSourceMapsMemoized, plainFrames, type SourceMaps } from "./frames.ts";
 export { checkModel, checkVideo, videoTimeline } from "./video-timeline.ts";
-export type {
-  DrawnChapter,
-  SnapshotChapterData,
-  SnapshotVideoData,
-  VideoCheck,
-  VideoTimeline,
-} from "./video-timeline.ts";
+export type { SnapshotChapterData, SnapshotVideoData, VideoCheck, VideoTimeline } from "./video-timeline.ts";

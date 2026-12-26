@@ -479,14 +479,14 @@ mod tests {
         let hash = format!("{:x}", Sha256::digest(b"weights"));
         let good = cache.join(&hash);
         fs::create_dir_all(good.join("folder/folder")).unwrap();
-        fs::create_dir_all(cache.join("aula-sentence-times/1.0.0")).unwrap();
+        fs::create_dir_all(cache.join("aula-times/1.0.0")).unwrap();
         fs::create_dir(cache.join("aula-speech")).unwrap();
         for file in [
             &*format!("{hash}/voice"),
             &*format!("{hash}/changed"),
             &*format!("{hash}/folder/folder/a"),
             "aula-speech/a",
-            "aula-sentence-times/1.0.0/a.json",
+            "aula-times/1.0.0/a.json",
             "b",
         ] {
             let bytes: &[u8] = if file.ends_with("voice") { b"weights" } else { b"other" };
@@ -494,7 +494,7 @@ mod tests {
         }
         symlink(&outside, good.join("link")).unwrap();
         symlink(temp.path(), cache.join("c")).unwrap();
-        symlink(temp.path(), cache.join("aula-sentence-times/1.0.0/link")).unwrap();
+        symlink(temp.path(), cache.join("aula-times/1.0.0/link")).unwrap();
         check_cache(&cache).unwrap();
         let names = |folder: &Path| {
             let entries = fs::read_dir(folder).unwrap();
@@ -502,7 +502,7 @@ mod tests {
         };
         assert_eq!(names(&good), ["voice"]);
         assert!(names(&cache.join("aula-speech")).is_empty() && !cache.join("b").exists());
-        assert!(names(&cache.join("aula-sentence-times")).is_empty());
+        assert!(names(&cache.join("aula-times")).is_empty());
         assert!(!cache.join("c").exists() && outside.exists());
     }
 }

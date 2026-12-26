@@ -11,16 +11,29 @@ import { expect, test } from "vitest";
 import { wrongHashes } from "../fixtures/hashed-names.ts";
 import { aulaJson, NO_THEME, ONE_CHAPTER, videoModule, writtenRepository } from "./written.ts";
 
-const LOGO = '<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"/>';
+const LOGO =
+  '<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"><rect width="1" height="1" fill="red"/></svg>';
 /** The hash in the name of a file. */
 const HASHED = /-[0-9a-f]{8}(?=\.)/;
 /** The name of a saved file: the hash of its bytes. */
 const SAVED = /[0-9a-f]{64}$/;
 const NONE = { head: "", fields: "", chapters: "" };
-/** A thumbnail that shows the logo of a kit. */
-const logoThumbnail = (kit: string): string => `import { AulaThumbnail, m } from "@beff/aula";
+/** A chapter that shows the logo of a kit. */
+const logoChapter = (kit: string): string => `import { AulaChapter, m, paragraph, say, show } from "@beff/aula";
 import logo from "${kit}/index.ts";
-export default AulaThumbnail(() => m.SVGMobject(logo));
+export default AulaChapter({
+  id: "logo",
+  heading: say\`A logo\`,
+  metaphor: "a logo",
+  camera: "off",
+  timeline: () => [
+    paragraph({}, {}),
+    say\`This is a logo.\`,
+    show\`the logo fades in\`\`25%\`((s) => {
+      s.play(m.FadeIn(m.Image(logo, { height: 1 })));
+    }),
+  ],
+});
 `;
 
 const playlist = (ids: readonly string[]): string => `import { AulaPlaylist } from "@beff/aula";
@@ -48,11 +61,11 @@ export default AulaLibrary({
   ],
 });
 `,
-      "one/index.ts": videoModule("one", NONE),
-      "one/thumbnail.ts": logoThumbnail("../kit"),
+      "one/index.ts": videoModule("one", ONE_CHAPTER),
+      "one/chapter.ts": logoChapter("../kit"),
       "one/notes.md": "# Notes\n",
-      "two/index.ts": videoModule("two", NONE),
-      "two/thumbnail.ts": logoThumbnail("../other-kit"),
+      "two/index.ts": videoModule("two", ONE_CHAPTER),
+      "two/chapter.ts": logoChapter("../other-kit"),
       "unlisted/index.ts": videoModule("unlisted", NONE),
       "kit/index.ts": 'export { default } from "./brand/logo.svg";\n',
       "kit/brand/logo.svg": LOGO,
@@ -79,6 +92,14 @@ export default AulaLibrary({
     expect(library).toMatchObject({ code: 0 });
     expect(library.names).toMatchInlineSnapshot(`
       [
+        "aula-mix/<hash>",
+        "aula-mix/<hash>",
+        "aula-mix/<hash>",
+        "aula-mix/<hash>",
+        "aula-mix/<hash>",
+        "aula-mix/<hash>",
+        "aula-mix/<hash>",
+        "aula-mix/<hash>",
         "first/index.html",
         "index.html",
         "last/index.html",
@@ -86,17 +107,11 @@ export default AulaLibrary({
         "one/article/index.html",
         "one/aula-bundle.json",
         "one/index.html",
-        "one/media/kit/brand/logo.svg",
-        "one/media/other-kit/logo.svg",
-        "one/script.json",
         "one/slides/index.html",
         "site.json",
         "two/article/index.html",
         "two/aula-bundle.json",
         "two/index.html",
-        "two/media/kit/brand/logo.svg",
-        "two/media/other-kit/logo.svg",
-        "two/script.json",
         "two/slides/index.html",
       ]
     `);
@@ -119,7 +134,7 @@ export default AulaLibrary({
     const hashed = new Map([...library.files].filter(([file]) => library.own.includes(file) && HASHED.test(file)));
     expect(await wrongHashes(hashed)).toEqual([]);
 
-    // A second build gives the same files. A new picture changes the thumbnail that shows it.
+    // A second build gives the same files. A new picture changes the chapter that shows it.
     await written.write({ "kit/brand/logo.svg": LOGO.replace('width="1"', 'width="2"') });
     const picture = await build("--base", "/videos/");
     expect(
@@ -128,11 +143,10 @@ export default AulaLibrary({
         .map((name) => name.replace(HASHED, "").replace(SAVED, "<hash>")),
     ).toMatchInlineSnapshot(`
       [
-        "one/aula-bundle.json",
-        "one/media/kit/brand/logo.svg",
+        "aula-mix/<hash>",
+        "aula-mix/<hash>",
+        "aula-mix/<hash>",
         "site.json",
-        "two/aula-bundle.json",
-        "two/media/kit/brand/logo.svg",
       ]
     `);
 
@@ -141,20 +155,24 @@ export default AulaLibrary({
     const one = await build();
     expect(one.names).toMatchInlineSnapshot(`
       [
+        "aula-mix/<hash>",
+        "aula-mix/<hash>",
+        "aula-mix/<hash>",
+        "aula-mix/<hash>",
+        "aula-mix/<hash>",
+        "aula-mix/<hash>",
+        "aula-mix/<hash>",
+        "aula-mix/<hash>",
         "index.html",
         "llms.txt",
         "one/article/index.html",
         "one/aula-bundle.json",
         "one/index.html",
-        "one/media/kit/brand/logo.svg",
-        "one/script.json",
         "one/slides/index.html",
         "site.json",
         "three/article/index.html",
         "three/aula-bundle.json",
         "three/index.html",
-        "three/media/kit/brand/logo.svg",
-        "three/script.json",
         "three/slides/index.html",
       ]
     `);
@@ -184,8 +202,7 @@ export default AulaChapter({
 `;
 
 // The output of a command is the same when it draws a chapter or reads its text two times, so this test counts
-// (#2970). A command runs the
-// moves one time in order with no clock, and one time for each clock that it needs.
+// (#2970). A command runs the moves one time in order with no clock, and one time for each clock that it needs.
 test(
   "a command draws a chapter one time for each clock and its thumbnail one time, and the steps after the check read its text one time",
   {
@@ -213,18 +230,18 @@ export default AulaThumbnail(() => {
     };
     // The order, and the predicted clock.
     expect(await draws("check")).toMatchObject({ move: 2, thumbnail: 1 });
+    // And the clock of the speech.
     const plain = await draws("build", written.at("site"));
-    expect(plain).toMatchObject({ move: 2, thumbnail: 1 });
+    expect(plain).toMatchObject({ move: 3, thumbnail: 1 });
     expect(plain.text).toBeGreaterThan(0);
     const metadata = written.at("aula-build.json");
-    // The metadata has the sentences.
-    expect(await draws("build", written.at("host"), "--for-server", metadata)).toEqual(plain);
-    // With a prebuilt voice, the build draws on its clock too: this video has one.
-    expect(await draws("build", written.at("prebuilt"), "--prebuilt")).toEqual({
-      move: 3,
+    // The server makes the speech, so its build draws only on the predicted clock.
+    expect(await draws("build", written.at("host"), "--for-server", metadata)).toEqual({
+      move: 2,
       thumbnail: 1,
-      text: plain.text + 1,
+      text: plain.text - 1,
     });
+    expect(await draws("build", written.at("prebuilt"), "--prebuilt")).toEqual(plain);
     // A process of its own, on checked code: only the clock of the voice.
     const built: BuildBuilt = JSON.parse(await fs.readFile(metadata, "utf8"));
     await fs.writeFile(written.at("missing.json"), JSON.stringify(await siteSpeech(built)));

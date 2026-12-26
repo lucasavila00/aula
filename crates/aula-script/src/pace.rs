@@ -1,7 +1,6 @@
 //! The pace of the narration (#1009, #1075), the same for each voice. A voice gives the audio of one
-//! sentence and where its sound is: a voice of aula has the lengths of its tokens, and [`sound_by_level`]
-//! finds the sound of any other voice. [`cut_sentence`] makes the speech of the sentence from the two: it
-//! keeps [`LEAD_MARGIN`] before the first sound and [`TRAIL_MARGIN`] after the last, and fades the outer
+//! sentence, and [`sound_by_level`] finds where its sound is. [`cut_sentence`] makes the speech of the
+//! sentence from the two: it keeps [`LEAD_MARGIN`] before the first sound and [`TRAIL_MARGIN`] after the last, and fades the outer
 //! 10 ms of each margin. The speech of a sentence has no pause: a store keeps it as it is
 //! ([ADR 59](../../docs/adr/59-speech-is-one-sentence.md)).
 //!
@@ -61,27 +60,34 @@ fn scan(clock: &Clock) -> usize {
     clock.samples(0.01).max(1) as usize
 }
 
-/// A frame is sound when its RMS level is above -40 dBFS.
-const SOUND: f64 = 0.01;
+/// The sound of a sentence starts at the first frame whose RMS level is above -40 dBFS.
+const START: f64 = 0.01;
+/// It ends after the last frame whose RMS level is above -50 dBFS. The last sound of a word fades: the
+/// end of "each month" is below -40 dBFS 0.18 s before it is below -50 dBFS.
+const END: f64 = 0.003_162;
 
-/// The sound of `audio`, the sentence `text` of a voice that gives no lengths of its sounds: from the start of
-/// its first 10 ms frame above -40 dBFS RMS to the end of its last one (a last frame that is shorter counts
-/// too). A sentence with no sound is an error that names it.
+/// The sound of `audio`, the audio of the sentence `text`: from the start of its first 10 ms frame above -40 dBFS
+/// RMS to the end of its last one above -50 dBFS (a last frame that is shorter counts too). A sentence with no
+/// sound is an error that names it.
 pub fn sound_by_level(
     audio: &[f32],
     text: &str,
     sample_rate: f64,
 ) -> Result<SentenceSound, String> {
     let frame = scan(&Clock { rate: sample_rate, fps: FPS });
-    let mut span: Option<(i64, i64)> = None;
+    let (mut start, mut end) = (None, 0);
     for (k, chunk) in audio.chunks(frame).enumerate() {
         let power: f64 = chunk.iter().map(|&s| f64::from(s) * f64::from(s)).sum();
-        if (power / chunk.len() as f64).sqrt() > SOUND {
-            let (at, end) = ((k * frame) as i64, (k * frame + chunk.len()) as i64);
-            span = Some((span.map_or(at, |s| s.0), end));
+        let level = (power / chunk.len() as f64).sqrt();
+        if level > START {
+            start = start.or(Some((k * frame) as i64));
+        }
+        if level > END {
+            end = (k * frame + chunk.len()) as i64;
         }
     }
-    span.map(|(start, end)| SentenceSound { start, end })
+    start
+        .map(|start| SentenceSound { start, end })
         .ok_or_else(|| format!("the voice gave no sound for the sentence {text:?}"))
 }
 
@@ -152,11 +158,15 @@ mod tests {
     }
 
     #[test]
-    fn the_sound_is_from_the_first_to_the_last_loud_frame() {
+    fn the_sound_is_from_the_first_loud_frame_to_the_end_of_its_fade() {
         let sound = |start, end| Ok(SentenceSound { start, end });
         assert_eq!(sound_by_level(&tone(25, 30, 25), "One.", RATE), sound(20, 60));
         // A last frame that is shorter counts.
         assert_eq!(sound_by_level(&tone(0, 25, 0), "One.", RATE), sound(0, 25));
+        // A quiet sound (-46 dBFS) is a part of the end, and not of the start.
+        let quiet = [0.005f32; 20];
+        let faded = [&quiet[..], &tone(0, 30, 0), &quiet, &[0.0; 20]].concat();
+        assert_eq!(sound_by_level(&faded, "One.", RATE), sound(20, 70));
     }
 
     #[test]

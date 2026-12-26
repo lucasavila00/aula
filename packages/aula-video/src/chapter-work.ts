@@ -42,7 +42,7 @@ export interface ChapterDraw {
 }
 
 /** What `draw` gives next to the timeline: nothing, the scene, or the scene and the files that it shows. */
-export type DrawKeeps = "timeline" | "scene" | "files";
+type DrawKeeps = "timeline" | "scene" | "files";
 
 /** The steps of the work on a chapter. A video is its id, and a chapter its index: 0 is the title card. */
 export interface ChapterWork {

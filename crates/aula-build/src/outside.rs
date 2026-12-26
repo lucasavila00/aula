@@ -7,13 +7,13 @@ use std::sync::{Arc, Mutex, PoisonError};
 use rustls::RootCertStore;
 use tokio::runtime::{self, Runtime};
 
-use crate::host::{Args, Failure, Return, Scope, set, settled, text};
+use crate::host::{Args, Failure, Return, Scope, only_first, set, settled, text};
 use crate::network::{self, Client, Response, certificates};
 use crate::platform;
 use crate::proxy::Proxies;
 use crate::run::{State, string};
 use crate::web::{IN_HEAP, bytes, number, throw_type};
-use crate::{Files, Host, guard};
+use crate::{Files, Host};
 
 /// The way back to the thread of a run, for other threads.
 #[derive(Clone)]
@@ -152,7 +152,7 @@ pub fn fetch(scope: Scope<'_, '_, '_>, args: Args<'_>, mut given: Return<'_>) {
     let body = v8::Local::<v8::Uint8Array>::try_from(property(scope, init, "body"));
     let body = body.ok().map(|body| body.get_contents(&mut [0; IN_HEAP]).to_vec());
     let request = network::Request { url, method, headers, body };
-    if guard::pass(scope).is_none() {
+    if only_first(scope).is_none() {
         return;
     }
 

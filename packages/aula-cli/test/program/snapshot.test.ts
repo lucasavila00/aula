@@ -163,7 +163,7 @@ test("the times of the sentences stay in the asset cache", { tags: ["program"], 
     aula(["timeline"], { cwd: one.cwd, out: one.out, input: "", env: { AULA_CACHE: cache, ...NO_PROGRAMS } });
   // Only this version of aula reads the folder.
   const { stdout: version } = await aula(["--version"], { cwd: one.cwd, out: one.out, input: "", env: {} });
-  const times = path.join(cache, "aula-sentence-times", version.trim());
+  const times = path.join(cache, "aula-times", version.trim());
   const entries = async (): Promise<string[]> => (await fs.readdir(times)).toSorted();
 
   const first = await timeline();

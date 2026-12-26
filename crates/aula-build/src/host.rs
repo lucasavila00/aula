@@ -18,8 +18,9 @@ use crate::files::{Files, Kind};
 use crate::jobs::{self, Done};
 use crate::modules::import_module;
 use crate::run::{State, string};
+use crate::types::questions;
 use crate::web::{IN_HEAP, bytes, method, number, throw_type};
-use crate::{Env, bundle, draw, guard, isolates, outside, site, wasm};
+use crate::{Env, bundle, draw, isolates, outside, site, wasm};
 
 pub type Scope<'a, 's, 'i> = &'a mut v8::PinScope<'s, 'i>;
 pub type Args<'s> = v8::FunctionCallbackArguments<'s>;
@@ -73,15 +74,9 @@ pub fn object<'s>(scope: &mut v8::PinScope<'s, '_>) -> v8::Local<'s, v8::Object>
     set(scope, host, "wasm", wasm.into());
     if State::of(scope).isolates.is_some() {
         let types = v8::Object::new(scope);
-        method(scope, types, "start", guard::start);
-        method(scope, types, "bundled", guard::bundled);
+        method(scope, types, "start", questions::start);
+        method(scope, types, "bundled", questions::bundled);
         set(scope, host, "types", types.into());
-        if let Some(found) = State::of(scope).found.clone() {
-            let found = string(scope, &found);
-            if let Some(found) = v8::json::parse(scope, found) {
-                set(scope, host, "found", found);
-            }
-        }
         let isolates = v8::Object::new(scope);
         method(scope, isolates, "add", isolates::add);
         method(scope, isolates, "run", isolates::run);
@@ -101,7 +96,6 @@ fn files<'s>(scope: &mut v8::PinScope<'s, '_>) -> v8::Local<'s, v8::Object> {
     method(scope, fs, "rm", rm);
     method(scope, fs, "rename", rename);
     method(scope, fs, "realpath", realpath);
-    method(scope, fs, "mkdtemp", guard::mkdtemp);
     method(scope, fs, "keep", keep);
     fs
 }
@@ -315,27 +309,44 @@ fn write_file(scope: Scope<'_, '_, '_>, args: Args<'_>, _: Return<'_>) {
     };
     let mut storage = [0; IN_HEAP];
     let file = file.get_contents(&mut storage);
-    if pass_first(scope, &args).is_none() {
+    if only_first(scope).is_none() {
         return;
     }
     with_path(scope, &args, "open", |files, path| files.write(path, file));
 }
 
-/// Waits for the guard of the run before a change of the path of the first argument.
-fn pass_first(scope: Scope<'_, '_, '_>, args: &Args<'_>) -> Option<()> {
-    let path = text(scope, args, 0)?;
-    guard::pass_path(scope, &path)
+/// Refuses a change by another isolate than the first one of the run. `None`: V8 has the exception.
+pub fn only_first(scope: Scope<'_, '_, '_>) -> Option<()> {
+    let first = State::of(scope).isolates.is_some();
+    let refused = || "only the first isolate of a run does this".to_owned().into();
+    settled(scope, first.then_some(()).ok_or_else(refused))
 }
 
-/// `keep(path, bytes)`: writes a whole file, and the folder that has it.
+/// `keep(path, bytes)`: writes a whole file, and the folder that has it. Another process sees the whole file, or the one
+/// that was there. Each isolate of a run can do it.
 fn keep(scope: Scope<'_, '_, '_>, args: Args<'_>, _: Return<'_>) {
     let Some(path) = text(scope, &args, 0) else { return };
     let Ok(file) = v8::Local::<v8::Uint8Array>::try_from(args.get(1)) else {
         return throw_type(scope, "fs.keep: give a Uint8Array");
     };
     let file = file.get_contents(&mut [0; IN_HEAP]).to_vec();
-    let kept = guard::keep(State::of(scope), path.into(), file);
+    let kept = write_whole(&*State::of(scope).files, Path::new(&path), &file);
     settled(scope, kept);
+}
+
+fn write_whole(files: &dyn Files, path: &Path, bytes: &[u8]) -> Result<(), Failure> {
+    let failed = |call: &str, at: &Path| {
+        let call = format!("{call} '{}'", at.display());
+        move |error: io::Error| Failure::of_file(&error, &call)
+    };
+    let folder = path.parent().unwrap_or(Path::new("/"));
+    let mut random = [0; 8];
+    getrandom::fill(&mut random).map_err(|error| error.to_string())?;
+    let name = path.file_name().unwrap_or_default().to_string_lossy();
+    let made = folder.join(format!(".{name}.{:016x}", u64::from_ne_bytes(random)));
+    files.make_folder(folder).map_err(failed("mkdir", folder))?;
+    files.write(&made, bytes).map_err(failed("open", &made))?;
+    files.rename(&made, path).map_err(failed("rename", &made))
 }
 
 fn name_of(kind: Kind) -> &'static str {
@@ -378,7 +389,7 @@ fn stat(scope: Scope<'_, '_, '_>, args: Args<'_>, mut given: Return<'_>) {
 }
 
 fn mkdir(scope: Scope<'_, '_, '_>, args: Args<'_>, _: Return<'_>) {
-    if pass_first(scope, &args).is_none() {
+    if only_first(scope).is_none() {
         return;
     }
     with_path(scope, &args, "mkdir", |files, path| files.make_folder(path));
@@ -386,7 +397,7 @@ fn mkdir(scope: Scope<'_, '_, '_>, args: Args<'_>, _: Return<'_>) {
 
 /// `rm(path)`: a path where nothing is stays so. A link goes, and not its target.
 fn rm(scope: Scope<'_, '_, '_>, args: Args<'_>, _: Return<'_>) {
-    if pass_first(scope, &args).is_none() {
+    if only_first(scope).is_none() {
         return;
     }
     match with_path(scope, &args, "lstat", |files, path| look(files, path, false)) {
@@ -402,8 +413,7 @@ fn rm(scope: Scope<'_, '_, '_>, args: Args<'_>, _: Return<'_>) {
 
 fn rename(scope: Scope<'_, '_, '_>, args: Args<'_>, _: Return<'_>) {
     if let (Some(from), Some(to)) = (text(scope, &args, 0), text(scope, &args, 1)) {
-        // The new path is the change that another process sees.
-        if guard::pass_path(scope, &to).is_none() {
+        if only_first(scope).is_none() {
             return;
         }
         let done = State::of(scope).files.rename(Path::new(&from), Path::new(&to));
@@ -446,7 +456,7 @@ pub fn from_json<T: DeserializeOwned>(
 /// `draw.pictures(job)`: a promise of the path of the contact sheet.
 fn pictures(scope: Scope<'_, '_, '_>, args: Args<'_>, given: Return<'_>) {
     let Some(job) = json::<Pictures>(scope, &args, "draw.pictures") else { return };
-    if guard::pass(scope).is_none() {
+    if only_first(scope).is_none() {
         return;
     }
     let files = Arc::clone(&State::of(scope).files);
@@ -479,7 +489,7 @@ fn ended(ran: Option<Ran>) -> Result<Done, Failure> {
 /// `draw.clip(job)`: a promise of how ffmpeg ended, or null.
 fn clip(scope: Scope<'_, '_, '_>, args: Args<'_>, given: Return<'_>) {
     let Some(job) = json::<Clip>(scope, &args, "draw.clip") else { return };
-    if guard::pass(scope).is_none() {
+    if only_first(scope).is_none() {
         return;
     }
     let State { host, files, .. } = State::of(scope);
@@ -502,7 +512,7 @@ fn renderer(scope: Scope<'_, '_, '_>, _: Args<'_>, given: Return<'_>) {
 /// `ffmpeg(args)`: a promise of how ffmpeg ended, or null.
 fn ffmpeg(scope: Scope<'_, '_, '_>, args: Args<'_>, given: Return<'_>) {
     let Some(args) = json::<Vec<String>>(scope, &args, "ffmpeg") else { return };
-    if guard::pass(scope).is_none() {
+    if only_first(scope).is_none() {
         return;
     }
     let command = State::of(scope).host.ffmpeg();
