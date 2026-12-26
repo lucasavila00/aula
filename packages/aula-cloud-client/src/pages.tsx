@@ -2155,7 +2155,7 @@ export function Playlist({
         title={title}
         description={description}
         stacked
-        videos={videos.map((video) => videoOfList(video, false))}
+        videos={videos.map((video) => videoOfList(video, { showLength: false }))}
         strings={{ ...PLAYLIST_STRINGS, play: "Play" }}
         actions={share != null && <Share title={title} share={share} large />}
         onPlay={(video) => visitHref(capabilities, video.href)}
@@ -2203,7 +2203,7 @@ export function ListedPlaylist({
         title={head.title}
         description={head.description}
         stacked
-        videos={videos.map((video) => videoOfList(video, true))}
+        videos={videos.map((video) => videoOfList(video, { showLength: true }))}
         strings={{ ...PLAYLIST_STRINGS, play: "Play" }}
         onPlay={(video) => visitHref(capabilities, video.href)}
       />

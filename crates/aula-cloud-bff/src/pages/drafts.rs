@@ -402,7 +402,7 @@ pub async fn commit(
     let changes = server.changes(&project, &base, said.as_ref(), id.as_str(), |_| None).await?;
     let code_changes =
         view.code_changes(&request, &project, commit.parents.first().cloned(), &id).await?;
-    let video = passed.as_ref().map(|passed| &passed.site.videos[0].id);
+    let video = passed.as_ref().and_then(|passed| passed.site.videos.first());
     let row = row_of(&commit, &versions, server.check(&builds).await?);
     let mut attempts = Vec::new();
     for (row, build) in View::rows_of(&project, &builds).into_iter().zip(&builds) {
@@ -423,7 +423,7 @@ pub async fn commit(
         commit: CommitDetail {
             commit: row,
             parent: commit.parents.first().map(ToString::to_string),
-            video: video.map(|video| server.commit_link(&project.address, id.as_str(), video)),
+            video: video.map(|video| server.commit_link(&project.address, id.as_str(), &video.id)),
             builds: attempts,
         },
         changes,

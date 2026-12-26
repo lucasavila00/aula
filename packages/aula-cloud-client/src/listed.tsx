@@ -24,7 +24,7 @@ export function ListedRows({
         id: `${address}-${String(at)}`,
         title: kind === "video" ? name : one.title,
         href: one.link,
-        videos: one.videos.map((video) => videoOfList(video, true)),
+        videos: one.videos.map((video) => videoOfList(video, { showLength: true })),
       }))}
       strings={PLAYLIST_STRINGS}
       showPlaylistTitles={kind !== "video"}
