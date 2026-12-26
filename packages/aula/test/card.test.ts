@@ -18,7 +18,7 @@ import {
   AulaThumbnail,
   videoRun,
 } from "../src/index.ts";
-import { estimateNarration, narrationScript, readScene } from "aula-engine";
+import { estimateNarration, readScene } from "aula-engine";
 
 import { card, chapterCard, dockedHeading, NUMBER_GAP } from "../src/card.ts";
 import { KIND } from "./scene.ts";
@@ -87,7 +87,7 @@ async function frames(played: Card): Promise<{ seen: Seen[]; stored: number }> {
     if (read.value == null) throw new Error(`chapter ${i} did not read`);
     return read.value;
   });
-  const narration = estimateNarration(tested, narrationScript(tested, project, texts)[3] ?? [], "en");
+  const narration = estimateNarration(tested, project, texts, 3);
   const drawn = renderChapter(project, 3, { narration });
   expect(drawn.diagnostics.filter((d) => d.severity === "error" && d.code !== "slide-empty")).toEqual([]);
   if (drawn.value == null) throw new Error("the chapter did not draw");

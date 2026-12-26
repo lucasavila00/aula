@@ -21,7 +21,6 @@ import {
   fileAsset,
   type FileUrl,
   type Host,
-  narrationScript,
   type SceneFile,
   stackFrames,
   memoryStorage,
@@ -104,7 +103,7 @@ beforeAll(async () => {
   if (read.value == null) throw new Error("chapter 1 did not read");
   const drawn = renderChapter(project, 1, {
     host: photoHost,
-    narration: estimateNarration(tested, narrationScript(tested, project, [read.value])[1] ?? [], "en"),
+    narration: estimateNarration(tested, project, [read.value], 1),
   });
   const good = drawn.value?.scene;
   if (good == null) throw new Error("chapter 1 did not draw");

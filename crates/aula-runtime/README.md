@@ -137,15 +137,15 @@ answer is an `Either`: a `Left` is the diagnostic of a text or a file.
 
 | The code calls | What it gets |
 | --- | --- |
+| `voice.script(call, text)` | A promise of the narration script of a video from its written text: the words of each cue with their readings, and the problems of the text |
 | `voice.speak(call, sentence)` | A promise of the samples of a sentence, and the sample where each word starts |
 | `voice.measure(call, sentences, pause)` | A promise of the times and the loudness of the speech of a cue, with no samples, and what the voice of the browser needs to speak it |
 | `voice.predict(call, sentences, pause)` | A promise of the times of a cue from the lengths of its tokens, with no sound: null when a sentence has nothing to say |
-| `voice.loadG2p(language, file)` | A promise of the symbols that the G2P writes |
-| `voice.readG2p(language, text)` | The phonemes. The engine asks for them in the middle of a call, so it is synchronous. |
 | `voice.atOnce` | The number of sentences that run at the same time: the threads of `draw` |
 
 `speak`, `measure` and `predict` read a file of the asset cache when it is there, and write it when it is not: `aula-speech/`,
-`aula-measured/` and `aula-times/`. Only the first isolate of a run has them. The sentences of a cue run at the same time.
+`aula-measured/` and `aula-times/`. The sentences of a cue run at the same time,
+and so do the chapters of a script. Only the first isolate of a run has these four functions.
 
 All the runs with the same `Kept` share the weights. A voice has 42 MB of weights and a G2P has 11 MB. Each sentence that runs at
 the same time as others has a work space, which stays for the next one: about 56 MB for a sentence of 15 s, and 38 MB for

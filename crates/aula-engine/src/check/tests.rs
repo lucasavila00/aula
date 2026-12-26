@@ -260,8 +260,7 @@ fn chapter_with_moves(moves: Vec<Move>) -> CheckedChapter {
         text: Some(ChapterText {
             place: Some(at("one.ts", 2, 1)),
             heading: "One".into(),
-            heading_spoken: "One".into(),
-            heading_plain: vec![],
+            heading_parts: vec![],
             metaphor: String::new(),
             paragraphs: vec![paragraph],
         }),
@@ -294,7 +293,7 @@ fn options(open_moves_are_errors: bool) -> CheckOptions {
         }],
         script: vec![],
         scope: None,
-        unclear: Some(vec![]),
+        unclear: vec![],
         language: crate::bindings::aula::engine::types::NarrationLanguage::En,
         warnings_are_errors: false,
         open_moves_are_errors,

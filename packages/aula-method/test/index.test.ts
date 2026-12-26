@@ -15,13 +15,14 @@ import {
   type Rule,
   AulaThumbnail,
   videoRun,
+  videoText,
 } from "@beff/aula";
-import { estimateNarration, narrationScript, stackFrames } from "aula-engine";
+import { estimateNarration, stackFrames } from "aula-engine";
 
 import { method, paragraph } from "../src/index.ts";
 import { rules } from "../src/rules/index.ts";
 import { lazy, resolvedVideo } from "./test-inputs.ts";
-import { pageEngine } from "aula-engine/test";
+import { narrationScript, pageEngine } from "aula-engine/test";
 
 /** The root bag of the tests. */
 const tested = await pageEngine();
@@ -224,7 +225,7 @@ async function moveStarts(first: TimelineItem): Promise<number[]> {
   const host = { frames: (made: Error) => stackFrames(tested, made), name: (file: string) => file, exists: () => true };
   const text = readChapter(project, 1, { host }).value;
   if (text == null) throw new Error("the chapter did not read");
-  const narration = estimateNarration(tested, narrationScript(tested, project, [text])[1] ?? [], "en");
+  const narration = estimateNarration(tested, project, [text], 1);
   const drawn = renderChapter(project, 1, { host, narration, lint: true }).value;
   if (drawn == null) throw new Error("the chapter did not draw");
   return [...drawn.timeline.moves];
@@ -269,7 +270,7 @@ test("a paragraph with its own pause has it in place of the pause of the theme",
   const host = { frames: (made: Error) => stackFrames(tested, made), name: (file: string) => file, exists: () => true };
   const text = readChapter(project, 1, { host }).value;
   if (text == null) throw new Error("the chapter did not read");
-  const cues = narrationScript(tested, project, [text])[1] ?? [];
+  const cues = (await narrationScript("en", videoText(project, [text], host)))[1] ?? [];
   // The heading, then each paragraph. The last cue of the video has no pause.
   expect(cues.map((cue) => cue.pause)).toEqual([1.5, 5, 3, 0]);
 });

@@ -18,11 +18,10 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { Capabilities } from "@beff/diy";
-import { TRACKS, videoRun } from "@beff/aula";
+import { TRACKS, videoRun, videoText } from "@beff/aula";
 import {
   type DrawnTimeline,
   Lazy,
-  narrationScript,
   getEngine,
   type TexCapability,
   type AssetsCapability,
@@ -39,7 +38,7 @@ import { texts } from "../../aula-video/src/chapters.ts";
 import { loadFixture } from "../../aula-project/test/bundled-repository.ts";
 import { loudness } from "./loudness.ts";
 import { programSpeech } from "./program-voice.ts";
-import { pageEngine } from "aula-engine/test";
+import { narrationScript, pageEngine } from "aula-engine/test";
 
 /** The root bag of a test. */
 const tested = await pageEngine();
@@ -88,7 +87,8 @@ test(
     await using _lazies = Lazy.scope();
     const loaded = await loadFixture(capabilities, path.join(ROOT, "fixtures/pages"), "a-long-music-video");
     // The heading card of the chapter and its paragraphs.
-    const cues = narrationScript(tested, loaded.project, texts(loaded.project, loaded.host))[1] ?? [];
+    const text = videoText(loaded.project, texts(loaded.project, loaded.host), loaded.host);
+    const cues = (await narrationScript(LANGUAGE, text))[1] ?? [];
     expect(cues.length).toBeGreaterThan(2);
     const beds = [];
     for (const track of TRACKS) {

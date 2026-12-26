@@ -450,7 +450,6 @@ dependencies = [
  "aula-script",
  "aula-site",
  "aula-stage",
- "aula-voice-g2p",
  "aula-voice-tts",
  "glob-match",
  "serde",

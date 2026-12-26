@@ -11,7 +11,7 @@ import {
   videoRun,
   type ResolvedVideo,
 } from "@beff/aula";
-import { estimateNarration, narrationScript } from "aula-engine";
+import { estimateNarration } from "aula-engine";
 import { theme } from "example-kit";
 
 import ruleOff from "../index.ts";
@@ -27,7 +27,7 @@ const tested = await pageEngine();
 async function clockCodes(project: ResolvedVideo): Promise<(string | null | undefined)[]> {
   const text = readChapter(project, 1, {}).value;
   if (text == null) throw new Error("the chapter did not read");
-  const narration = estimateNarration(tested, narrationScript(tested, project, [text])[1] ?? [], "en");
+  const narration = estimateNarration(tested, project, [text], 1);
   return renderChapter(project, 1, { narration, lint: true }).diagnostics.map((d) => d.code);
 }
 

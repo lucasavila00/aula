@@ -33,12 +33,12 @@ interface types {
     related: list<related>,
   }
 
+  /// One part of a `say` text: plain text (no `say`), or one written word and the words that the
+  /// voices say for it (`pronounce`).
+  record say-part { text: string, say: option<string> }
   /// One `say`: the next words of the narration. `text` is as written (the screen, the word
-  /// times, the script); `spoken` is what the narrator speaks: `text` with each `pronounce` word
-  /// in the inline form `[word](/phonemes/)`.
-  /// `plain` is the text that a voice that reads text speaks for each word of `spoken` (#934):
-  /// the words of its reading, else the written word.
-  record say { place: location, text: string, spoken: string, plain: list<string> }
+  /// times, the script), and `parts` are its parts, which the narrator reads (`aula-narration`).
+  record say { place: location, text: string, parts: list<say-part> }
   /// A narration language (the registry of crates/aula-site): `en` (British and American
   /// English), `pt-BR` (Brazilian Portuguese) and `es` (Spanish). Every call that reads a `say`
   /// or a cue takes it.
@@ -69,11 +69,8 @@ interface types {
     place: option<location>,
     /// The heading as written: the cards and the script show it.
     heading: string,
-    /// The heading that the narrator speaks: `heading` with each `pronounce` word and each word
-    /// of the project lexicon in the inline form `[word](/phonemes/)`.
-    heading-spoken: string,
-    /// The text that a voice that reads text speaks for each word of `heading-spoken`.
-    heading-plain: list<string>,
+    /// The parts of `heading`, which the narrator reads.
+    heading-parts: list<say-part>,
     metaphor: string,
     paragraphs: list<paragraph-text>,
   }
@@ -114,22 +111,8 @@ interface files {
   write-atomic: func(path: string, bytes: list<u8>) -> result<_, string>;
 }
 
-/// The neural G2P of a host that reads text itself: the `aula` program runs the model in native code. The engine calls it
-/// only for a language of `engine.host-g2p`.
-interface g2p {
-  use types.{narration-language};
-
-  /// Why the phonemes of a word can be wrong: the word is not in the training of the model, or the model is not sure.
-  enum doubt { new-word, unsure }
-  /// A word whose phonemes can be wrong, as the cleaned text has it.
-  record guess { word: string, phonemes: string, doubt: doubt }
-  /// The phonemes of a text, and each use of a word whose phonemes can be wrong, in the order of the text.
-  record g2p-reading { phonemes: string, guesses: list<guess> }
-  read: func(language: narration-language, text: string) -> result<g2p-reading, string>;
-}
-
 interface engine {
-  use types.{point, color, diagnostic, location, frame, note, chapter-text, embed-kind, narration-language};
+  use types.{point, color, diagnostic, location, frame, note, chapter-text, say-part, embed-kind, narration-language};
 
   /// A box (a rectangle) in scene units: its lower-left and upper-right corners.
   record rect { low: point, high: point }
@@ -1194,7 +1177,7 @@ interface engine {
     spoken: option<u32>,
     sentences: list<narration-sentence>,
   }
-  /// The narration of one chapter (`chapter-narration`), or its estimate from the script
+  /// The narration of one chapter (`chapter-narration`), or its estimate
   /// (`estimate-narration`): its cues in audio samples from the chapter start, and the length of
   /// its audio (`end-frame`, after the pause of the last cue). A prefix has only the first cues.
   record narration {
@@ -1329,9 +1312,6 @@ interface engine {
   /// captions").
   record timed-video { sample-rate: f64, end: time, chapters: list<video-chapter>, outlines: list<s32> }
 
-  /// One part of a `say` text: plain text (no `say`), or one written word and the words that the
-  /// voices say for it (`pronounce`).
-  record say-part { text: string, say: option<string> }
   /// Why the reading of a word is not clear. `ambiguous`: the context decides its reading, and
   /// aula's lexicon gives it one reading. `unknown`: the G2P does not know it and guesses.
   /// `unsure`: the G2P knows it, and is not sure of it here. `unread`: it has a digit or a sign, and
@@ -1340,54 +1320,27 @@ interface engine {
   /// One use of a word whose reading is not clear: the written word with no marks around it,
   /// and its reading now in words ("gigabytes"), which only an `ambiguous` and an `unread` word have.
   record unclear-word { word: string, kind: unclear-kind, reading: option<string> }
-  /// One entry of the project lexicon (`theme.narration.lexicon`): a written word and the words
-  /// that the voices say for it.
-  record lexicon-entry { word: string, say: string }
-
-  /// The project lexicon of a video (`theme.narration.lexicon`) in the engine's form, made one
-  /// time for a run: each pass of each chapter borrows it.
-  resource project-lexicon {
-    /// The lexicon of `entries` for a narration in `language`. An
-    /// entry with a problem (`problems`) is left out.
-    of: static func(language: narration-language, entries: list<lexicon-entry>) -> project-lexicon;
-    /// The lexicon of a chapter that is only drawn: each `say` is its written words, and no reading of a word
-    /// is made. A reading in words needs the G2P, and a chapter that
-    /// `aula build` draws has the words of its narration.
-    /// The chapter has no `text`.
-    written: static func() -> project-lexicon;
-    /// The problems of the entries, at `place` (the `AulaVideo` call): a key that is not one
-    /// word, and a reading with no spoken words.
-    problems: func(place: location) -> list<diagnostic>;
-  }
-
   /// One narration chapter being built: the items of the chapter format.
   resource chapter {
-    /// Each pass takes `language`, the language of the narration: the rules that read a `say`
-    /// follow it. With `lexicon` (a lexicon of the same language), each `say` speaks each word
-    /// of the lexicon as a `pronounce` word, unless the word is a `pronounce` word already. The
-    /// title card and a Manim construct have none.
     /// The text pass of chapter `chapter` of `count`: no move, no narration, no frames, no checks.
-    text-pass: static func(chapter: u32, count: u32, language: narration-language, lexicon: option<borrow<project-lexicon>>) -> result<chapter, diagnostic>;
+    text-pass: static func(chapter: u32, count: u32) -> chapter;
     /// The order pass of chapter `chapter` of `count` (`aula check`): the moves with no clock
     /// and no frames, and the checks of the picture after each animation. The picture is on
     /// frames of colour `background` (the theme's `picture.background`).
-    order-pass: static func(chapter: u32, count: u32, background: color, language: narration-language, lexicon: option<borrow<project-lexicon>>) -> result<chapter, diagnostic>;
+    order-pass: static func(chapter: u32, count: u32, background: color) -> result<chapter, diagnostic>;
     /// The render pass of chapter `chapter` of `count` against the narration of this chapter, on
     /// frames of colour `background`. The narration has a cue for the heading (or the title) and
     /// for each paragraph. Each move runs once. The scene leaves out the linear keys that the
     /// sampler interpolates to within a small error. With `oracle`, the recording takes no
     /// description of an animation: it keeps every look and every key (only the tests that
     /// compare the frames against it use it).
-    render: static func(narration: narration, background: color, chapter: u32, count: u32, lint: bool, oracle: bool, language: narration-language, lexicon: option<borrow<project-lexicon>>) -> result<chapter, diagnostic>;
+    render: static func(narration: narration, background: color, chapter: u32, count: u32, lint: bool, oracle: bool) -> result<chapter, diagnostic>;
     /// A Manim construct: no narration, no heading, no docked label. The background is
     /// black. `play` and `wait` run from t = 0 at 60 frames a second. `trace` is the
     /// leaves of each frame. The scene keeps every key.
     scene: static func() -> result<chapter, diagnostic>;
     /// The chapter header: its heading, metaphor and camera mode, before the body. The heading is
-    /// the parts of a `say` (a plain string is one part), with the rules of `say`: its problems
-    /// are problems of the chapter at `place`, and each word of the project lexicon is a
-    /// `pronounce` word. `place` is the line of the heading's `say`, or of `AulaChapter` for a
-    /// plain string. `camera` is the name of the camera mode: none, or a name that is not a mode, is
+    /// the parts of a `say`. `place` is the line of the heading's `say`. `camera` is the name of the camera mode: none, or a name that is not a mode, is
     /// a problem of the chapter.
     header: func(place: location, heading: list<say-part>, metaphor: string, camera: option<string>) -> result<_, diagnostic>;
     /// Starts a paragraph with its notes and its lead: each of its moves starts `lead` seconds
@@ -1395,8 +1348,7 @@ interface engine {
     /// before it or before the frame that the chapter reached (the card). 0 is no lead.
     /// `pause` is its own pause (`paragraph-text.pause`).
     paragraph: func(place: location, notes: list<note>, lead: f64, pause: option<f64>) -> result<_, diagnostic>;
-    /// A say: its parts in order. A written word that is not one word, or a reading with no
-    /// spoken words, is a problem of the chapter.
+    /// A say: its parts in order.
     say: func(place: location, parts: list<say-part>) -> result<_, diagnostic>;
     /// A move: its note and its timing text, a share of its say (`25%`) or seconds (`3s`). No
     /// timing is an error.
@@ -1446,8 +1398,8 @@ interface engine {
     /// `close`). The host calls it when it has read what it needs, also after an error. A later
     /// use of an object of the run is an error of the host.
     close: func();
-    /// What the chapter writes. An error (`written-lexicon`) when it has the lexicon `written`.
-    text: func() -> result<chapter-text, diagnostic>;
+    /// What the chapter writes.
+    text: func() -> chapter-text;
     /// Text problems that did not stop the chapter.
     problems: func() -> list<diagnostic>;
     /// The engine errors that did not stop the chapter, after `finish` (`slide-empty`).
@@ -1527,7 +1479,7 @@ interface engine {
   video-markdown: func(title: string, chapters: list<tuple<string, list<string>>>, notice: option<string>) -> string;
   /// What a cue of the narration script is: it sets the pauses.
   enum cue-kind { title, heading, paragraph }
-  /// One cue of the narration script: its text as written, the words that the narrator speaks
+  /// One cue of the narration script (`Script` of `aula-narration`): its text as written, the words that the narrator speaks
   /// (`words`: one for each word of the written text, with each `pronounce` word and each word
   /// of the project lexicon in the inline form), its kind, the chapter line (`file:line`)
   /// of its heading or paragraph (none for the title), and the seconds of silence after it
@@ -1542,19 +1494,6 @@ interface engine {
   /// symbol, a file name). `sentences` is the first word of each sentence of the cue: such a
   /// voice speaks each sentence in its own call.
   record script-cue { text: string, words: list<string>, kind: cue-kind, place: option<string>, pause: f64, plain: list<string>, sentences: list<u32>, sentence-pause: f64 }
-  /// The narration script, one list of cues for each chapter: the title card (the title), then
-  /// each chapter (its heading and paragraphs). The title is the parts of a `say` (a plain
-  /// string is one part). Its words have each `pronounce` word and each word of the project
-  /// lexicon `lexicon` in the inline form, as each `say` has (an entry with
-  /// a problem, `lexicon.problems`, is left out). A `pronounce` whose reading the narrator cannot
-  /// read is the error of this call: no title part is spoken as written or dropped. The words
-  /// of each heading are the words of the `heading-spoken` of its chapter text.
-  /// `paragraph-pause` and `sentence-pause` are the seconds between two paragraphs and between
-  /// two sentences (`paragraphPauseSeconds` and `sentencePauseSeconds` of the theme of the
-  /// project). A paragraph with its own pause (`paragraph-text.pause`) has it in place of
-  /// `paragraph-pause`. The rules that read a `say` follow `language`, the language of the
-  /// narration: the lexicon of the language and the plain text of a text voice.
-  narration-script: func(language: narration-language, title: list<say-part>, lexicon: list<lexicon-entry>, texts: list<chapter-text>, paragraph-pause: f64, sentence-pause: f64) -> result<list<list<script-cue>>, diagnostic>;
   /// The clock of the speech of one cue, in samples from its start: its length, the start of
   /// each word of the cue's `words` (none for a clock with no word times: an estimate), the start
   /// of the samples of each sentence (before its first sound, with its margin), and the number of
@@ -1731,10 +1670,6 @@ interface engine {
   /// `speech-start-frame`. A speech with another number of starts than the words of its cue is
   /// an error.
   chapter-narration: func(cues: list<script-cue>, spoken: list<spoken-cue>, sample-rate: f64) -> result<narration, diagnostic>;
-  /// The engine errors on the text of a chapter in the G2P of `language`, the language of the
-  /// narration: a heading or a paragraph with no spoken words, and a sentence with more phonemes
-  /// than one call of the voice model takes.
-  check: func(language: narration-language, text: chapter-text) -> list<diagnostic>;
   /// The kind of an item of the timeline: a paragraph, a `say`, a move with its function, an
   /// open move, or an `embed`.
   enum item-kind { paragraph, say, show, open, embed }
@@ -1769,13 +1704,9 @@ interface engine {
   /// The pace of a video from the pace of its chapters: the sums, and the longest stretch of
   /// each kind (the first of equal ones), with the time and the item in its chapter.
   video-pace: func(chapters: list<pace>) -> pace;
-  /// The narration of a chapter estimated from its script cues, at the rate of `language`, the
-  /// language of the narration.
-  estimate-narration: func(language: narration-language, cues: list<script-cue>) -> narration;
-  /// The words of a narration text: its runs with no space, with the inline form as a part
-  /// of one word. The engine's one word splitter (`narration-script` gives the words of each
-  /// cue); for a text that is not a cue of a script.
-  words: func(text: string) -> list<string>;
+  /// The estimated narration of each chapter of a video, the title card first, with no narrator: from the
+  /// written title and the written texts of the chapters, at the rate of `language`. For the tests.
+  estimate-narration: func(language: narration-language, title: string, texts: list<chapter-text>, paragraph-pause: f64, sentence-pause: f64) -> list<narration>;
   /// The findings `findings` as a report: each file under its path, each finding one line, and
   /// each fix once below the first finding that has it.
   render-diagnostics: func(findings: list<diagnostic>) -> string;
@@ -1849,8 +1780,7 @@ interface engine {
   /// parts), and `title-card` what the passes of the title card gave: both are the video's.
   /// `title-timeline` is the timeline of the title card, none when it is not timed.
   /// `script` is the narration script (the title card first) and `scope` its chapters
-  /// (all when none); `unclear` the unclear words of each cue that the clock found (none: the
-  /// engine finds them). `warnings-are-errors` makes each warning an error, the counts too. `open-moves-are-errors`
+  /// (all when none); `unclear` the unclear words of each cue that the clock found. `warnings-are-errors` makes each warning an error, the counts too. `open-moves-are-errors`
   /// (`aula export`: a video has no hold for a move that is not written) adds a `show-open-move`
   /// error for each open move.
   record check-options {
@@ -1864,7 +1794,7 @@ interface engine {
     targets: list<check-target>,
     script: list<list<script-cue>>,
     scope: option<list<u32>>,
-    unclear: option<list<list<list<unclear-word>>>>,
+    unclear: list<list<list<unclear-word>>>,
     language: narration-language,
     warnings-are-errors: bool,
     open-moves-are-errors: bool,
@@ -2070,29 +2000,6 @@ interface engine {
   timeline-text: func(v: checked-video) -> string;
   /// `aula timeline --json`: the model.
   timeline-json: func(v: checked-video) -> string;
-  /// The phonemes of English text as the English voices of aula read it: the project lexicon
-  /// `lexicon` (an entry with a problem, `lexicon.problems`, is left out), then aula's pronunciation
-  /// lexicon (crates/aula-narration/src/lexicon.rs), then the neural English G2P of aula-voice
-  /// (crates/aula-voice-g2p). An error for a sentence that is too long for it.
-  phonemize: func(text: string, lexicon: list<lexicon-entry>) -> result<string, diagnostic>;
-  /// The model file of the neural G2P of `language`, as the host downloads it from the asset host
-  /// (`text-models` of the catalog). The engine keeps it for the process. Without this call or `host-g2p`, the G2P
-  /// functions of the language fail.
-  load-g2p: func(language: narration-language, model: list<u8>) -> result<_, diagnostic>;
-  /// The host reads the text of `language` with the import `g2p`, and its model writes the symbols `symbols`.
-  host-g2p: func(language: narration-language, symbols: list<string>) -> result<_, diagnostic>;
-  /// The problems of the title, at `place` (the line of its `say`), with the project lexicon
-  /// `lexicon`: the problems that a `say` item with the same parts gives in `language`, the
-  /// language of the narration.
-  check-title: func(language: narration-language, place: location, parts: list<say-part>, lexicon: list<lexicon-entry>) -> list<diagnostic>;
-  /// The words of one narration text whose reading is not clear, in the order of the text:
-  /// each use. `words` is the words of a script cue (`script-cue.words`). A word that
-  /// `pronounce` or the project lexicon decides is never in the list. `aula check` gives a note
-  /// for each word. `language` is the language of the narration.
-  unclear-words: func(language: narration-language, words: list<string>) -> result<list<unclear-word>, diagnostic>;
-  /// Like `unclear-words`, but the caller gives the words that the G2P guesses in the spoken cue
-  /// (`CueTime` of `aula-narration`). No new G2P pass.
-  unclear-words-from: func(language: narration-language, words: list<string>, guesses: list<unclear-word>) -> list<unclear-word>;
   /// A command of the CLI: `COMMANDS` of packages/aula-cli/src/args.ts has the arguments of each.
   enum command-name { install, check, timeline, preview, draw, %export, narrate, mix, build }
 
@@ -2150,7 +2057,6 @@ interface engine {
 /// language of a sentence is the `language` of each call.
 interface tts {
   use types.{diagnostic, narration-language};
-  use engine.{lexicon-entry};
 
   /// All that a voice gets for one sentence: its words (a part of `script-cue.words`), and its text for
   /// a voice that reads text (the same part of `script-cue.plain`, with one space).
@@ -2161,9 +2067,6 @@ interface tts {
   /// The speech of a cue: its samples, the samples a second, its length in seconds, and the sample where
   /// each word and the samples of each sentence start (`spoken-cue`).
   record cue-speech { samples: list<f32>, sample-rate: f64, seconds: f64, words: list<u32>, sentences: list<u32> }
-  /// The phonemes of a text, and their token ids without the pads.
-  record token-batch { phonemes: string, ids: list<u32> }
-
   /// The sentences of a cue: its `words`, its `plain` and its `sentences` (`script-cue`).
   cue-sentences: func(words: list<string>, plain: list<string>, sentences: list<u32>) -> result<list<sentence>, diagnostic>;
   /// The speech of a cue from the speech of each of its sentences, with `pause` seconds from the last
@@ -2194,9 +2097,6 @@ interface tts {
   /// aula-voice of the same sentence: on the DTW path of the log-mel features of the two sounds,
   /// through the first sound of both.
   warped-speech: func(audio: list<f32>, text: string, reference: sentence-speech) -> result<sentence-speech, diagnostic>;
-  /// The phonemes and the token ids of `text`, for the tests (the project lexicon `lexicon`, then
-  /// the G2P of the language), in one batch with no cut. No batch when it has no phonemes.
-  token-batches: func(text: string, language: narration-language, lexicon: list<lexicon-entry>) -> result<list<token-batch>, diagnostic>;
 }
 
 /// The music bed (crates/aula-stage/src/music.rs): looped stems under the narration, with
@@ -2340,7 +2240,6 @@ interface site {
 
 world aula {
   import files;
-  import g2p;
   import host;
   export engine;
   export tts;

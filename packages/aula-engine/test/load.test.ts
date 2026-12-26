@@ -1,8 +1,8 @@
 import { expect, test } from "vitest";
 
 import { CORE } from "../src/core-files.ts";
-import { browserFiles, browserG2p } from "../src/files.ts";
-import { getEngine, getEngineMemoized, engineClient, getEngineModulesMemoized, textEngine } from "../src/load.ts";
+import { browserFiles } from "../src/files.ts";
+import { getEngine, getEngineMemoized, engineClient, getEngineModulesMemoized } from "../src/load.ts";
 import { memoryStorage } from "../src/run-storage.ts";
 import { runUserCode } from "../src/user-code.ts";
 import { countingAssets } from "./fixtures/assets.ts";
@@ -52,7 +52,7 @@ test("getEngine reads the loaded engine, and before the load it faults with its 
 test("two clients of the same modules share no state", { timeout: 30_000 }, async () => {
   await using runStorage = memoryStorage();
   const modules = await getEngineModulesMemoized({ assets: countingAssets(), runStorage });
-  const client = () => engineClient(modules, browserFiles, browserG2p);
+  const client = () => engineClient(modules, browserFiles);
   const [first, second] = await Promise.all([client(), client()]);
   expect(first.engine).not.toBe(second.engine);
   first.engine.setInk("#123456");
@@ -62,32 +62,5 @@ test("two clients of the same modules share no state", { timeout: 30_000 }, asyn
 });
 
 test("a client refuses a value that is not a compiled core module", async () => {
-  await expect(engineClient({}, browserFiles, browserG2p)).rejects.toThrow(/has no compiled core module/);
-});
-
-/** The reads of `assets` that are not a core file of the engine. */
-const textReads = (assets: { readonly reads: readonly string[] }): string[] =>
-  assets.reads.filter((name) => !CORE_FILES.includes(name));
-
-test("a run reads the G2P of its language one time", { timeout: 60_000 }, async () => {
-  for (const [language, files] of [
-    ["en", ["g2p_en.safetensors"]],
-    ["pt-BR", ["g2p_pt.safetensors"]],
-    ["es", ["g2p_es.safetensors"]],
-  ] as const) {
-    const assets = countingAssets();
-    await using runStorage = memoryStorage();
-    const bag = { assets, runStorage };
-    await Promise.all([textEngine(bag, language), textEngine(bag, language)]);
-    expect(textReads(assets)).toEqual(files);
-  }
-});
-
-test("a file of a text model that fails to read rejects each call with its error", { timeout: 30_000 }, async () => {
-  const failed = "no file of a text model here";
-  await using runStorage = memoryStorage();
-  const hosted = async () => ({ _tag: "Left" as const, left: failed });
-  const bag = { assets: { ...countingAssets(), hosted }, runStorage };
-  await expect(textEngine(bag, "en")).rejects.toThrow(failed);
-  await expect(textEngine(bag, "en")).rejects.toThrow(failed);
+  await expect(engineClient({}, browserFiles)).rejects.toThrow(/has no compiled core module/);
 });

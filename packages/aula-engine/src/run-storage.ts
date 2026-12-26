@@ -1,7 +1,7 @@
 // The values of a run (`runStorage`): the engine, the sampler, the loaded voices. Each
 // entry opens one store with `await using` and puts it in its bag. A value that is built from the
 // bag is a plain function of the bag, named `get<Name>Memoized`, that keeps its value here with
-// `once`: `getEngineMemoized(capabilities)`, `textEngine(capabilities, language)`. The store is always in memory, for one run: a value that must outlive the run is a file.
+// `once`: `getEngineMemoized(capabilities)`. The store is always in memory, for one run: a value that must outlive the run is a file.
 //
 // - `once` keeps what `make` gives: a promise is kept as it is, so two callers share one load, and
 //   a rejection is kept.

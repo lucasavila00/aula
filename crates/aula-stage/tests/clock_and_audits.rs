@@ -327,32 +327,18 @@ fn the_move_clock_counts_manim_seconds() {
 }
 
 #[test]
-fn a_pronounce_word_is_written_on_the_screen_and_spoken_in_the_inline_form() {
+fn a_pronounce_word_is_written_on_the_screen() {
     use aula_stage::SayPart;
-    let text = |t: &str| SayPart::Text(t.into());
-    let word = |w: &str, p: &str| SayPart::Pronounce {
-        written: w.into(),
-        phonemes: p.into(),
-        said: w.into(),
-    };
     let s = &mut Chapter::text_pass(1, 2);
     s.header(&here!(), Header { heading: "A heading", metaphor: "a sheet", camera: "off" });
     s.paragraph(&here!(), vec![]).unwrap();
-    s.say_parts(&here!(), &[text("The file is 4 "), word("GB", "ɡˈɪɡə bˌaɪts"), text(".")])
-        .unwrap();
-    assert!(s.problems().is_empty(), "{:?}", s.problems());
-    let say = &s.text().paragraphs[0].says[0];
-    assert_eq!(say.text, "The file is 4 GB.");
-    assert_eq!(say.spoken, "The file is 4 [GB](/ɡˈɪɡə bˌaɪts/).");
-    // Marks around the word are allowed; a say with no pronounce is spoken as written.
-    s.say_parts(&here!(), &[text("("), word("sin", "sˈaɪn"), text("'s)")]).unwrap();
+    let word = SayPart { text: "GB".into(), say: Some("gigabytes".into()) };
+    let parts = vec![SayPart::plain("The file is 4 "), word, SayPart::plain(".")];
+    s.say_parts(&here!(), parts.clone()).unwrap();
     s.say(&here!(), "Plain text.").unwrap();
     let p = &s.text().paragraphs[0];
-    assert_eq!(
-        p.spoken_words(),
-        ["The", "file", "is", "4", "[GB](/ɡˈɪɡə bˌaɪts/).", "([sin](/sˈaɪn/)'s)", "Plain", "text."]
-    );
-    assert_eq!(p.text(), "The file is 4 GB. (sin's) Plain text.");
+    assert_eq!(p.says[0].parts, parts);
+    assert_eq!(p.text(), "The file is 4 GB. Plain text.");
     assert!(s.problems().is_empty(), "{:?}", s.problems());
 }
 

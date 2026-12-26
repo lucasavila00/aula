@@ -11,11 +11,7 @@ import {
   fault,
   getEngine,
   getEngineMemoized,
-  getLexiconMemoized,
-  getWrittenLexiconMemoized,
   getTexMemoized,
-  type LexiconOf,
-  type ProjectLexicon,
   type RunStorageCapability,
   type TexCapability,
   type TexClient,
@@ -33,11 +29,10 @@ interface Pass {
   readonly random: () => number;
 }
 
-/** The open run: its bag, its engine, its project lexicons, the pass that runs now, how many `videoRun` calls hold it, and the numbers of `randomColor` outside a pass (seed 0). */
+/** The open run: its bag, its engine, the pass that runs now, how many `videoRun` calls hold it, and the numbers of `randomColor` outside a pass (seed 0). */
 interface OpenRun {
   readonly capabilities: RunCapabilities;
   readonly engine: ReturnType<typeof getEngine>;
-  readonly lexicon: (video: LexiconOf) => ProjectLexicon;
   pass: Pass | undefined | null;
   open: number;
   readonly random: () => number;
@@ -61,7 +56,6 @@ export async function videoRun(capabilities: RunCapabilities): Promise<AsyncDisp
     // diy-ignore-next-line -- the open run stores the bag of its entry for the authoring API
     capabilities,
     engine: given,
-    lexicon: (video) => getLexiconMemoized(capabilities, video),
     pass: null,
     open: 0,
     random: seededRandom(0),
@@ -95,12 +89,6 @@ export const register = (f: (...args: never[]) => unknown): number => currentEng
 
 /** The default voice of `language` in the catalog of the open run. */
 export const runDefaultVoice = (language: NarrationLanguage): string => currentEngine().site.defaultVoice(language);
-
-/** The project lexicon of `video` in the open run (`getLexiconMemoized`). */
-export const runLexicon = (video: LexiconOf): ProjectLexicon => currentRun().lexicon(video);
-
-/** The lexicon of a chapter that is only drawn (`getWrittenLexiconMemoized`). */
-export const writtenLexicon = (): ProjectLexicon => getWrittenLexiconMemoized(currentRun().capabilities);
 
 /** The MathJax client of the open run: the first formula loads it. */
 export const runTex = (): TexClient => getTexMemoized(currentRun().capabilities);

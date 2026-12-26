@@ -7,7 +7,6 @@ import {
   type FrameCommands,
   getSamplerMemoized,
   type Host,
-  narrationScript,
   readScene,
   type SceneFile,
 } from "aula-engine";
@@ -88,7 +87,7 @@ export async function sceneOf(
   const read = readChapter(project, 1, {});
   if (read.value == null) throw new Error("the chapter did not read");
   const engine = await pageEngine();
-  const narration = estimateNarration(engine, narrationScript(engine, project, [read.value])[1] ?? [], "en");
+  const narration = estimateNarration(engine, project, [read.value], 1);
   const scene = (oracle: boolean): SceneFile => {
     const run = renderChapter(project, 1, { narration, oracle, ...(host == null ? {} : { host }) });
     if (run.value == null) throw new Error(run.diagnostics.map((d) => d.message).join("\n"));

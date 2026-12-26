@@ -18,7 +18,6 @@ import {
   fault,
   type HighlightCapability,
   memoryStorage,
-  type NativeG2pCapability,
   once,
   type PinnedFile,
   type RunStorage,
@@ -29,7 +28,7 @@ import type { ClockCapability, HttpCapability, Log, LogCapability } from "aula-e
 import type { BundleCapability } from "aula-project";
 import type { SiteCapability } from "aula-project/program";
 import type { NarratorCapability, Narrators } from "aula-voice";
-import { assetCache, type FsCapability, hostedBytes, hostedFiles, hostedPath } from "aula-voice/program";
+import { assetCache, type FsCapability, hostedBytes, hostedFiles } from "aula-voice/program";
 
 import { commandLine, type Args } from "../args.ts";
 import { keptNarrators } from "../aula-voice.ts";
@@ -51,7 +50,7 @@ import { cliVersion } from "../package.ts";
 import { printInstall, runCommand, runLine, startCommand, withErrors } from "../program.ts";
 import { runLog, type RunLog } from "../run-log.ts";
 import { repositoryOf } from "../run.ts";
-import { engineFiles, engineG2p } from "./engine-files.ts";
+import { engineFiles } from "./engine-files.ts";
 import { hostHttp } from "./host-http.ts";
 import { hostFs } from "./host-fs.ts";
 import type { Host } from "./host.ts";
@@ -87,7 +86,6 @@ type HostCapability =
   | IsolatesCapability
   | LogCapability
   | NarratorCapability
-  | NativeG2pCapability
   | NativeVoiceCapability
   | BundleCapability
   | RepositoryModulesCapability
@@ -160,14 +158,6 @@ function bagOf(host: Host, provided: Provided, log: Log, runStorage: RunStorage)
       hosted: async (file: PinnedFile) => hostedBytes(capabilities, cache, getCloud(capabilities), file),
     },
     nativeVoice: host.voice,
-    nativeG2p: {
-      ...engineG2p(host.voice),
-      load: async (language, file) => {
-        const model = await hostedPath(capabilities, cache, getCloud(capabilities), file);
-        if (model._tag === "Left") return model;
-        return { _tag: "Right", right: await host.voice.loadG2p(language, model.right) };
-      },
-    },
     hostedFiles: (files) => hostedFiles(capabilities, cache, files),
     http,
     ffmpeg: host.ffmpeg,

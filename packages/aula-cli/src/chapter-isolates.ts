@@ -125,7 +125,7 @@ export async function serveChapters(
     if (video._tag === "Left") throw video.left;
     return video.right;
   };
-  const work = chapterWork(capabilities, projectOf, host);
+  const work = chapterWork(projectOf, host);
   const { stop } = getEngine(capabilities);
   return async ({ step, args }) => {
     // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- `chapterIsolates` gives the arguments of the step

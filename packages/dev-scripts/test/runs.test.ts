@@ -70,7 +70,7 @@ test("the engine memory after 20 chapters is that after 2", { timeout: 120_000 }
     "en",
   );
   const memory: number[] = [];
-  drawChapters(tested, project, 3, () => memory.push(getEngine(tested).memoryBytes()));
+  await drawChapters(tested, project, 3, () => memory.push(getEngine(tested).memoryBytes()));
   expect(memory).toHaveLength(20);
   const [second, last] = [memory[1] ?? 0, memory[19] ?? 0];
   expect(last).toBeLessThanOrEqual(1.1 * second);

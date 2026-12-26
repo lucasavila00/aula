@@ -5,7 +5,17 @@
 
 import type { Capability } from "@beff/diy";
 
-import type { CueTime, Diagnostic, Either, HostedFile, MeasuredCue, NarrationLanguage, Sentence } from "aula-engine";
+import type {
+  CueTime,
+  Diagnostic,
+  Either,
+  HostedFile,
+  MeasuredCue,
+  NarrationLanguage,
+  Script,
+  Sentence,
+  VideoText,
+} from "aula-engine";
 import type { Clip, Pictures, Ran, TypesBundle, TypesInput } from "aula-engine/site";
 import type { ImportMap } from "aula-project";
 import type { LoadModule } from "aula-project/program";
@@ -69,13 +79,17 @@ export type FfmpegCapability = Capability<"ffmpeg", Ffmpeg>;
  * --copy-cdn` copies them into the site. */
 export type HostedFilesCapability = Capability<"hostedFiles", (files: readonly HostedFile[]) => Promise<Uint8Array[]>>;
 
-/** The live voice of a language: the files that it reads and writes. */
-export interface VoiceCall {
+/** The G2P of a language. */
+export interface G2pCall {
   readonly language: NarrationLanguage;
-  /** The path of the weight file of the voice. */
-  readonly voice: string;
   /** The path of the model file of the G2P. */
   readonly g2p: string;
+}
+
+/** The live voice of a language: the files that it reads and writes. */
+export interface VoiceCall extends G2pCall {
+  /** The path of the weight file of the voice. */
+  readonly voice: string;
   /** The folder of the asset cache, which keeps the speech and the times from run to run. */
   readonly cache: string;
   /** The version of aula: each version reads only its own predicted times. */
@@ -88,6 +102,8 @@ export interface VoiceCall {
 export interface NativeVoice {
   /** The most sentences that run at the same time: what the cores and the memory hold. */
   readonly atOnce: number;
+  /** The narration script of a video from its written text, with the problems of the text. */
+  readonly script: (call: G2pCall, text: VideoText) => Promise<Either<Diagnostic, Script>>;
   /** The speech of a sentence, in the asset cache after the first call. */
   readonly speak: (
     call: VoiceCall,

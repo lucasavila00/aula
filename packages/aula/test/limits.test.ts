@@ -13,11 +13,12 @@ import {
   say,
   show,
   videoRun,
+  videoText,
 } from "../src/index.ts";
 import type { TimelineItem } from "../src/index.ts";
-import { chapterNarration, narrationScript } from "aula-engine";
+import { chapterNarration, stackHost } from "aula-engine";
 import { resolvedVideo, lazy } from "./test-inputs.ts";
-import { pageEngine } from "aula-engine/test";
+import { narrationScript, pageEngine } from "aula-engine/test";
 
 /** The root bag of the tests. */
 const tested = await pageEngine();
@@ -60,7 +61,7 @@ async function firstError(timeline: () => TimelineItem[], seconds: number) {
   const read = readChapter(project, 1, {});
   const errors = read.diagnostics.filter((d) => d.severity === "error");
   if (read.value == null || errors.length > 0) return described(errors[0]);
-  const cues = narrationScript(tested, project, [read.value])[1] ?? [];
+  const cues = (await narrationScript("en", videoText(project, [read.value], stackHost(tested))))[1] ?? [];
   const spoken = cues.map((cue) => ({
     samples: seconds * 1000,
     words: Uint32Array.from(cue.words, (_, i) => Math.round((i * seconds * 1000) / Math.max(cue.words.length, 1))),

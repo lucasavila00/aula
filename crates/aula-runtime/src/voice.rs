@@ -13,22 +13,21 @@ use aula_contract::{NarrationLanguage, SpokenSentence};
 use aula_diagnostic::Diagnostic;
 use aula_narration::cue::{MeasuredCue, measured, time};
 use aula_narration::lexicon::FrontEnd;
+use aula_narration::script::{Lexicon, Script, VideoText};
 use aula_narration::speech::{self, Said, SentenceTime, SpokenSpeech, g2p_name};
 use aula_narration::stored::{Cache, Stored};
 use aula_narration::text::{Reader, check_symbols};
 use aula_script::pace::speech_by_level;
-use aula_voice_g2p::neural::{Doubt, NeuralG2p};
+use aula_voice_g2p::neural::NeuralG2p;
 use aula_voice_tts::{Engine, Options, SAMPLE_RATE};
 use serde::{Deserialize, Serialize};
 
 use crate::Files;
-use crate::host::{
-    Args, Either, Failure, Return, Scope, from_json, json, read, settled, text, write_whole,
-};
+use crate::host::{Args, Either, Failure, Return, Scope, from_json, json, read, write_whole};
 use crate::jobs::{self, Done};
 use crate::kept::Kept;
 use crate::limits::Own;
-use crate::run::{State, string};
+use crate::run::State;
 
 /// The models of a process.
 #[derive(Default)]
@@ -126,19 +125,6 @@ fn with<K: Eq + Hash, M: Model, T, E>(
     pool.with(own, call)
 }
 
-#[derive(Serialize)]
-struct Reading {
-    phonemes: String,
-    guesses: Vec<Guess>,
-}
-
-#[derive(Serialize)]
-struct Guess {
-    word: String,
-    phonemes: String,
-    doubt: &'static str,
-}
-
 fn failed(error: &impl ToString) -> Failure {
     error.to_string().into()
 }
@@ -172,14 +158,21 @@ fn new_g2p(
     Ok(g2p)
 }
 
-/// The live voice of a language: the first argument of the functions of `voice`.
+/// The G2P of a language: the first argument of `voice.script`.
 #[derive(Clone, Deserialize)]
-struct VoiceCall {
+pub(crate) struct G2pCall {
     language: NarrationLanguage,
-    /// The path of the weight file of the voice.
-    voice: String,
     /// The path of the model file of the G2P.
     g2p: String,
+}
+
+/// The live voice of a language: the first argument of the other functions of `voice`.
+#[derive(Clone, Deserialize)]
+struct VoiceCall {
+    #[serde(flatten)]
+    g2p: G2pCall,
+    /// The path of the weight file of the voice.
+    voice: String,
     /// The folder of the asset cache.
     cache: PathBuf,
     /// The version of aula.
@@ -199,6 +192,20 @@ fn problem(failure: Failure) -> Diagnostic {
     Diagnostic::error(failure.message)
 }
 
+/// Does `work` with the G2P of `call`.
+fn reads<T>(
+    G2pCall { language, g2p }: &G2pCall,
+    models: &Models,
+    own: &Own,
+    files: &dyn Files,
+    work: impl FnOnce(&mut Reader<'_>) -> Result<T, Diagnostic>,
+) -> Result<T, Diagnostic> {
+    let load = || new_g2p(files, *language, g2p).map_err(problem);
+    with(&models.g2ps, own, *language, load, |g2p| {
+        work(&mut Reader { front_end: FrontEnd::of(*language), g2p })
+    })
+}
+
 impl Voice {
     /// The voice of the first argument of the function `name`. `None`: V8 has the exception.
     fn of(scope: Scope<'_, '_, '_>, args: &Args<'_>, name: &str) -> Option<Self> {
@@ -208,8 +215,8 @@ impl Voice {
     }
 
     fn cache(&self) -> Cache<'_> {
-        let VoiceCall { cache, version, language, .. } = &*self.call;
-        Cache { folder: cache, version, language: *language }
+        let VoiceCall { cache, version, g2p, .. } = &*self.call;
+        Cache { folder: cache, version, language: g2p.language }
     }
 
     /// The value of the file `path`, or `None` when it is not there.
@@ -236,11 +243,7 @@ impl Voice {
         &self,
         work: impl FnOnce(&mut Reader<'_>) -> Result<T, Diagnostic>,
     ) -> Result<T, Diagnostic> {
-        let VoiceCall { language, g2p, .. } = &*self.call;
-        let load = || new_g2p(&*self.files, *language, g2p).map_err(problem);
-        with(&self.kept.models.g2ps, &self.own, *language, load, |g2p| {
-            work(&mut Reader { front_end: FrontEnd::of(*language), g2p })
-        })
+        reads(&self.call.g2p, &self.kept.models, &self.own, &*self.files, work)
     }
 
     /// Does `work` with the voice model.
@@ -248,11 +251,11 @@ impl Voice {
         &self,
         work: impl FnOnce(&mut Engine) -> Result<T, Failure>,
     ) -> Result<T, Diagnostic> {
-        let VoiceCall { language, voice, .. } = &*self.call;
+        let VoiceCall { g2p, voice, .. } = &*self.call;
         let load = || {
             let engine =
                 Engine::new(&read(&*self.files, voice)?).map_err(|error| failed(&error))?;
-            engine.check_g2p(g2p_name(*language)).map_err(|error| failed(&error))?;
+            engine.check_g2p(g2p_name(g2p.language)).map_err(|error| failed(&error))?;
             Ok(engine)
         };
         with(&self.kept.models.voices, &self.own, voice.clone(), load, work).map_err(problem)
@@ -352,7 +355,7 @@ pub fn measure(scope: Scope<'_, '_, '_>, args: Args<'_>, given: Return<'_>) {
 pub fn predict(scope: Scope<'_, '_, '_>, args: Args<'_>, given: Return<'_>) {
     let Some(voice) = Voice::of(scope, &args, "voice.predict") else { return };
     let Some((sentences, pause)) = cue(scope, &args, "voice.predict") else { return };
-    let predict = |sentence| {
+    let predict = |sentence: SpokenSentence| {
         let voice = voice.clone();
         move || voice.time(&sentence)
     };
@@ -363,49 +366,41 @@ pub fn predict(scope: Scope<'_, '_, '_>, args: Args<'_>, given: Return<'_>) {
     });
 }
 
-/// The language of the first argument. `None`: V8 has the exception.
-fn language(scope: Scope<'_, '_, '_>, args: &Args<'_>) -> Option<NarrationLanguage> {
-    json(scope, args, "voice: the language")
-}
-
-/// `voice.loadG2p(language, file)`: a promise of the symbols that the G2P in the model file `file` writes.
-pub fn load_g2p(scope: Scope<'_, '_, '_>, args: Args<'_>, given: Return<'_>) {
-    let (Some(spoken), Some(file)) = (language(scope, &args), text(scope, &args, 1)) else {
-        return;
-    };
+/// `voice.script(call, text)`: a promise of the narration script of a video from its written text, with the problems of the
+/// text. The title and the chapters are read at the same time.
+pub fn script(scope: Scope<'_, '_, '_>, args: Args<'_>, given: Return<'_>) {
+    let Some(call) = json::<G2pCall>(scope, &args, "voice.script") else { return };
+    let Some(text) = from_json::<VideoText>(scope, args.get(1), "voice.script") else { return };
     let State { own, kept, files, .. } = State::of(scope);
-    let (own, kept, files) = (own.clone(), Arc::clone(kept), Arc::clone(files));
-    jobs::start(scope, given, move |_| {
-        let load = || new_g2p(&*files, spoken, &file);
-        with(&kept.models.g2ps, &own, spoken, load, |g2p| {
-            serde_json::to_string(g2p.symbols()).map(Done::Json).map_err(|error| failed(&error))
-        })
+    let front_end = FrontEnd::of(call.language);
+    let parts = text.parts();
+    let all = Arc::new((call, text, Lexicon::default()));
+    let read = |part| {
+        let (all, own) = (Arc::clone(&all), own.clone());
+        let (kept, files) = (Arc::clone(kept), Arc::clone(files));
+        move || {
+            let (call, text, lexicon) = &*all;
+            reads(call, &kept.models, &own, &*files, |reader| Ok(text.read(part, lexicon, reader)))
+        }
+    };
+    let pieces: Vec<_> = (0..parts).map(read).collect();
+    jobs::start_all(scope, given, pieces, move |parts| {
+        let parts = parts.into_iter().collect::<Result<Vec<_>, _>>();
+        let (_, text, lexicon) = &*all;
+        answer(parts.map(|parts| text.script(parts, lexicon, front_end)))
     });
 }
 
-/// `voice.readG2p(language, text)`: the reading of `text`, after `loadG2p` of the language. The code waits for it.
-pub fn read_g2p(scope: Scope<'_, '_, '_>, args: Args<'_>, mut given: Return<'_>) {
-    let (Some(spoken), Some(text)) = (language(scope, &args), text(scope, &args, 1)) else {
-        return;
-    };
-    let State { own, kept, .. } = State::of(scope);
-    let (own, kept) = (own.clone(), Arc::clone(kept));
-    let load = || Err("voice.readG2p: call voice.loadG2p first".to_owned().into());
-    let reading = with(&kept.models.g2ps, &own, spoken, load, |g2p| {
-        let reading = g2p.read(&text)?;
-        let guesses = reading.guesses.into_iter().map(|guess| Guess {
-            word: guess.word,
-            phonemes: guess.phonemes,
-            doubt: match guess.doubt {
-                Doubt::New => "new-word",
-                Doubt::Unsure => "unsure",
-            },
-        });
-        let reading = Reading { phonemes: reading.phonemes, guesses: guesses.collect() };
-        serde_json::to_string(&reading).map_err(|error| failed(&error))
-    });
-    let reading = settled(scope, reading);
-    if let Some(reading) = reading.and_then(|json| v8::json::parse(scope, string(scope, &json))) {
-        given.set(reading);
-    }
+/// What `voice.script` gives, with no isolate.
+pub(crate) fn script_alone(
+    files: &dyn Files,
+    G2pCall { language, g2p }: &G2pCall,
+    text: &VideoText,
+) -> Result<Script, Diagnostic> {
+    let front_end = FrontEnd::of(*language);
+    let mut g2p = new_g2p(files, *language, g2p).map_err(problem)?;
+    let mut reader = Reader { front_end, g2p: &mut g2p };
+    let lexicon = Lexicon::default();
+    let parts = (0..text.parts()).map(|part| text.read(part, &lexicon, &mut reader)).collect();
+    Ok(text.script(parts, &lexicon, front_end))
 }

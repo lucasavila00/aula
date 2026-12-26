@@ -327,27 +327,7 @@ pub(crate) fn video_check(
     chapters: Vec<CheckedChapter>,
     o: CheckOptions,
 ) -> Result<CheckedVideo, Diagnostic> {
-    let front_end = aula_narration::lexicon::FrontEnd::of(o.language.into());
-    let unclear = match &o.unclear {
-        Some(lists) => lists.clone(),
-        None => o
-            .script
-            .iter()
-            .enumerate()
-            .map(|(index, cues)| {
-                cues.iter()
-                    .map(|cue| {
-                        if in_scope(o.scope.as_deref(), index) {
-                            crate::text::unclear_words(&cue.words, front_end)
-                        } else {
-                            Ok(vec![])
-                        }
-                    })
-                    .collect::<Result<Vec<_>, _>>()
-            })
-            .collect::<Result<Vec<_>, _>>()?,
-    };
-    let notes = word_notes(&o.script, o.scope.as_deref(), &unclear);
+    let notes = word_notes(&o.script, o.scope.as_deref(), &o.unclear);
     let mut own = o.findings.clone();
     own.extend(joined(&o.title_card));
     let (mut errors, mut warnings) = count(&own);

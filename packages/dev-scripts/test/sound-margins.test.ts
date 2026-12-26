@@ -12,7 +12,7 @@
 //
 // `pnpm test` runs it with the narration tests.
 
-import { getEngine, fault, Lazy, narrationScript, type ScriptCue, stackFrames } from "aula-engine";
+import { getEngine, fault, Lazy, type ScriptCue, stackFrames } from "aula-engine";
 import { BrowserVoice } from "aula-engine/browser-voice";
 import {
   AulaChapter,
@@ -25,6 +25,7 @@ import {
   say,
   show,
   videoRun,
+  videoText,
 } from "@beff/aula";
 import { paragraph } from "@beff/aula-method";
 import { expect, test } from "vitest";
@@ -33,7 +34,7 @@ import { cueSpeech, narratedChapter } from "aula-voice";
 import { sharedStorage, voiceBag, withoutEqualizer } from "../assets.ts";
 import { programSpeech, savedSentences } from "./program-voice.ts";
 import { lazy, resolvedVideo, spokenSamples } from "./test-inputs.ts";
-import { pageEngine } from "aula-engine/test";
+import { narrationScript, pageEngine } from "aula-engine/test";
 
 /** The root bag of the tests. */
 const tested = await pageEngine();
@@ -254,7 +255,7 @@ test.for(["en", "pt-BR", "es"] as const)(
     };
     const text = readChapter(project, 1, { host }).value;
     if (text == null) throw new Error("the chapter did not read");
-    const cues = narrationScript(tested, project, [text])[1] ?? [];
+    const cues = (await narrationScript(language, videoText(project, [text], host)))[1] ?? [];
     const speak = await programSpeech(tested, language, cues);
     const speeches = [];
     for (const cue of cues) speeches.push(await cueSpeech(tested, cue, speak));

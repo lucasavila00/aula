@@ -2,7 +2,6 @@
 //! model of the voice. This file only converts types.
 
 use aula_contract::SpokenSentence;
-use aula_narration::lexicon::FrontEnd;
 use aula_narration::{speech, stored};
 use aula_script::pace::{self, SentenceClock};
 use aula_script::sentences;
@@ -11,9 +10,8 @@ use aula_stage::chapter::FPS;
 use aula_voice_tts::SAMPLE_RATE;
 
 use crate::bindings::aula::engine::types::{Diagnostic, NarrationLanguage};
-use crate::bindings::exports::aula::engine::engine::LexiconEntry;
 use crate::bindings::exports::aula::engine::tts::{
-    CueSpeech, Guest, MissingSpeech, Sentence, SentenceSpeech, SpeechKey, TokenBatch,
+    CueSpeech, Guest, MissingSpeech, Sentence, SentenceSpeech, SpeechKey,
 };
 use crate::convert::diagnostic;
 use crate::{Component, run};
@@ -79,17 +77,6 @@ impl Guest for Component {
         reference: SentenceSpeech,
     ) -> Result<SentenceSpeech, Diagnostic> {
         answer(|| speech::warped(&audio, &text, &own_speech(reference)).map(wit_speech))
-    }
-    fn token_batches(
-        text: String,
-        language: NarrationLanguage,
-        lexicon: Vec<LexiconEntry>,
-    ) -> Result<Vec<TokenBatch>, Diagnostic> {
-        run(|| {
-            let batches =
-                crate::text::token_batches(&text, lexicon, FrontEnd::of(language.into()))?;
-            Ok(batches.into_iter().map(|(phonemes, ids)| TokenBatch { phonemes, ids }).collect())
-        })
     }
     fn speech_hash(
         voice: String,

@@ -26,8 +26,8 @@ import {
 } from "../src/index.ts";
 import {
   estimateNarration,
+  fault,
   type FrameCommands,
-  narrationScript,
   OP,
   OP_WORDS,
   getSamplerMemoized,
@@ -183,19 +183,10 @@ const over: Card = (s) => {
   s.play(m.FadeIn(m.Text("over the notice", { fontSize: 16 }).toEdge(m.LEFT, { buff: 0.35 }).setY(-3.8)));
 };
 
-/** The cues of chapter `index` of `project`, read from that chapter. */
-function chapterCues(project: ResolvedVideo, index: number) {
-  const read = readChapter(project, index, {});
-  if (read.value == null) throw new Error(`chapter ${index} did not read`);
-  return narrationScript(tested, project, [read.value])[index] ?? [];
-}
-
 /** The scene of chapter `index` of `project` drawn (0 is the title card). */
 function drawnScene(project: ResolvedVideo, index: number): SceneFile {
-  const cues = index === 0 ? (narrationScript(tested, project, [])[0] ?? []) : chapterCues(project, index);
-  const drawn = renderChapter(project, index, {
-    narration: estimateNarration(tested, cues, "en"),
-  });
+  const texts = index === 0 ? [] : [readChapter(project, index, {}).value ?? fault(`chapter ${index} did not read`)];
+  const drawn = renderChapter(project, index, { narration: estimateNarration(tested, project, texts, index) });
   if (!drawn.ok || drawn.value?.scene == null) {
     throw new Error(drawn.diagnostics.map((d) => d.message).join("\n"));
   }

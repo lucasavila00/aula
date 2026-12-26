@@ -23,8 +23,7 @@ import {
   type Location,
   type Narration,
   type DrawnTimeline,
-  narrationScript,
-  type NarrationScript,
+  type VideoText,
   type AssetsCapability,
   type RunStorageCapability,
   type SceneFile,
@@ -42,7 +41,7 @@ import { placeOf, thumbnailModule, thumbnailScene } from "./thumbnail.ts";
  * file's source map). */
 export type LoadFile = (path: string) => Promise<{ url: string; exports: unknown }>;
 
-/** One project of the repository, as the engine runs it. `script`, `render`, `thumbnail` and `slideTexts` run the code of the video: call them in an open `videoRun`. */
+/** One project of the repository, as the engine runs it. `text`, `render`, `thumbnail` and `slideTexts` run the code of the video: call them in an open `videoRun`. */
 export interface LocalVideo {
   /** The id of the video (`AulaVideo({ id })`): its URL. */
   id: string;
@@ -77,9 +76,9 @@ export interface LocalVideo {
   titles: string[];
   /** The name of each chapter: `title`, then the id of each chapter (`chapterNames`). */
   names: string[];
-  /** The narration script, from the texts of the chapters. A Left has the diagnostics of the texts. The project makes it
-   * one time and keeps it: each caller gets the same value, so its type is read-only. */
-  script(): Either<Diagnostic[], { script: NarrationScript }>;
+  /** The written text of the title and of the chapters, which the narrator makes the script from. A Left has the
+   * diagnostics of the chapters. The project reads it one time and keeps it. */
+  text(): Either<Diagnostic[], VideoText>;
   /** The files that the video plays: the clip and the picture of each `embed`, by their paths from the repository. A
    * Left has the diagnostics of the chapters. */
   clips(): Either<Diagnostic[], string[]>;
@@ -303,17 +302,19 @@ export async function entryVideos(
   };
 }
 
-/** The text of each paragraph of the chapters of `script`, by index, the title card first with none. */
-export const paragraphsOf = (script: NarrationScript): string[][] =>
-  script.map((cues) => cues.filter((cue) => cue.kind === "paragraph").map((cue) => cue.text));
+/** The written text of each paragraph of the chapters of `text`, by index, the title card first with none. */
+export const paragraphsOf = (text: VideoText): string[][] => [
+  [],
+  ...text.chapters.map(({ paragraphs }) =>
+    paragraphs.map(({ says }) => says.map(({ parts }) => parts.map((part) => part.text).join("")).join(" ")),
+  ),
+];
 
 /** The text of the first paragraph of `project`, or null when it has none (or its text does not
  * read). */
-export function firstParagraph(project: Pick<LocalVideo, "script">): string | null | undefined {
-  const script = project.script();
-  if (script._tag === "Left") return null;
-  for (const cue of script.right.script.flat()) if (cue.kind === "paragraph") return cue.text;
-  return null;
+export function firstParagraph(project: Pick<LocalVideo, "text">): string | null | undefined {
+  const text = project.text();
+  return text._tag === "Left" ? null : paragraphsOf(text.right).flat()[0];
 }
 
 /** `video` with its chapters (`resolveChapters`); a Left has the error of an import or of a chapter
@@ -340,8 +341,7 @@ export async function loadProject(
   return loaded._tag === "Left" ? loaded : { _tag: "Right", right: localProject(capabilities, loaded.right, host) };
 }
 
-/** One resolved video, run on the engine, on `host`. Its narration script comes from the text of the chapters, which needs the
- * text data of the language (`textEngine`). The drawing of a chapter needs none. */
+/** One resolved video, run on the engine, on `host`. */
 export function localProject(
   capabilities: Capabilities<RunStorageCapability>,
   definition: Engine.ResolvedVideo,
@@ -364,20 +364,13 @@ export function localProject(
    * engine's `slideLayout` of all its paragraphs in the body face of the theme, computed for the
    * first chapter and kept for the rest. */
   let slideLayout: { size: number; lines: Map<string, string[]> } | undefined | null;
-  const makeScript = (): ReturnType<LocalVideo["script"]> => {
+  const readText = (): ReturnType<LocalVideo["text"]> => {
     const read = reads();
-    if (read._tag === "Left") return read;
-    const { titleParts, theme, language } = definition;
-    const made = narrationScript(
-      capabilities,
-      { titleParts, theme: { narration: theme.narration }, language },
-      read.right,
-    );
-    return { _tag: "Right", right: { script: made } };
+    return read._tag === "Left" ? read : { _tag: "Right", right: Engine.videoText(definition, read.right, host) };
   };
-  /** The script, after its first use. */
-  let made: ReturnType<LocalVideo["script"]> | null | undefined;
-  const script: LocalVideo["script"] = () => (made ??= makeScript());
+  /** The text, after its first use. */
+  let made: ReturnType<LocalVideo["text"]> | null | undefined;
+  const text: LocalVideo["text"] = () => (made ??= readText());
   const place = definedAt(definition, host);
   return {
     id: definition.id,
@@ -396,7 +389,7 @@ export function localProject(
     chapters: count,
     titles: [definition.title, ...definition.chapters.map((c) => c.heading)],
     names: chapterNames(definition),
-    script,
+    text,
     clips: () => {
       const read = [...definition.chapters.keys()].map((i) => Engine.chapterClips(definition, i + 1, { host }));
       const failed = read.flatMap(({ value, diagnostics }) => (value == null ? diagnostics : []));
@@ -406,13 +399,13 @@ export function localProject(
     slideTexts: (own) =>
       withProjectFonts(definition, host, () => {
         if (slideLayout == null) {
-          const read = script();
-          const all = read._tag === "Right" ? paragraphsOf(read.right.script).flat() : [];
+          const read = text();
+          const all = read._tag === "Right" ? paragraphsOf(read.right).flat() : [];
           const laid = getEngine(capabilities).engine.slideLayout(all, { role: "body", slant: "upright" });
-          slideLayout = { size: laid.size, lines: new Map(all.map((text, i) => [text, laid.lines[i] ?? []])) };
+          slideLayout = { size: laid.size, lines: new Map(all.map((one, i) => [one, laid.lines[i] ?? []])) };
         }
         const { size, lines } = slideLayout;
-        const known = own.map((text) => lines.get(text) ?? fault(`the script has no paragraph "${text}"`, "report it"));
+        const known = own.map((one) => lines.get(one) ?? fault(`the video has no paragraph "${one}"`, "report it"));
         return slideTextScene(known, definition.theme, size);
       }),
     chapterPlaces: definition.chapters.flatMap((chapter, i) => {

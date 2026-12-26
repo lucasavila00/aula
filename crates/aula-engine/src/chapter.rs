@@ -4,18 +4,16 @@ use std::cell::{RefCell, RefMut};
 use std::rc::Rc;
 
 use aula_mobject::Mob;
-use aula_narration::lexicon::{FrontEnd, Project};
 use aula_scene::{Recorder, Recording};
 use aula_stage::{Chapter, Options, Play, Trace};
 use serde_json::{Value as Json, json};
 
-use crate::bindings::aula::engine::types::{ChapterText, Diagnostic, Location, Note};
+use crate::bindings::aula::engine::types::{ChapterText, Diagnostic, Location, Note, SayPart};
 use crate::bindings::exports::aula::engine::engine::{
-    AnimationBorrow, ClipFile, GuestChapter, GuestProjectLexicon, LexiconEntry, LineWeight,
-    MobjectBorrow, Narration, ProjectLexiconBorrow, SayPart, SceneFile, ScenePicture, SceneWeight,
-    StageFacts, TimedMove, TimedParagraph,
+    AnimationBorrow, ClipFile, GuestChapter, LineWeight, MobjectBorrow, Narration, SceneFile,
+    ScenePicture, SceneWeight, StageFacts, TimedMove, TimedParagraph,
 };
-use crate::convert::{diagnostic, engine_kind, place, wit_stage, wit_text};
+use crate::convert::{diagnostic, engine_kind, place, say_part, wit_stage, wit_text};
 use crate::mobject::{Handle, of, wrap};
 use crate::{Callback, color, num, run, take_all};
 
@@ -24,56 +22,6 @@ pub(crate) struct ChapterRes {
     inner: RefCell<Chapter>,
     recording: Rc<RefCell<Recording>>,
     trace: Rc<RefCell<Trace>>,
-    /// The project lexicon (`theme.narration.lexicon`) that the pass borrows.
-    lexicon: Rc<Project>,
-    /// The front end of the language of the narration.
-    front_end: FrontEnd,
-}
-
-/// The project lexicon of a video, made one time for a run: each pass shares its words.
-pub(crate) struct LexiconRes {
-    project: Rc<Project>,
-    /// The problems of its entries: a code, a message and a hint.
-    problems: Vec<(String, String, String)>,
-}
-
-impl GuestProjectLexicon for LexiconRes {
-    fn of(
-        language: crate::bindings::aula::engine::types::NarrationLanguage,
-        entries: Vec<LexiconEntry>,
-    ) -> crate::bindings::exports::aula::engine::engine::ProjectLexicon {
-        let (project, problems) =
-            crate::text::project_lexicon(entries, FrontEnd::of(language.into()));
-        crate::bindings::exports::aula::engine::engine::ProjectLexicon::new(LexiconRes {
-            project: Rc::new(project),
-            problems,
-        })
-    }
-
-    fn written() -> crate::bindings::exports::aula::engine::engine::ProjectLexicon {
-        crate::bindings::exports::aula::engine::engine::ProjectLexicon::new(LexiconRes {
-            project: Rc::new(Project::written()),
-            problems: Vec::new(),
-        })
-    }
-
-    fn problems(&self, at: Location) -> Vec<Diagnostic> {
-        let at = place(&at);
-        self.problems
-            .iter()
-            .map(|(code, message, hint)| {
-                let d = aula_diagnostic::Diagnostic::error(message.clone())
-                    .code(code.clone())
-                    .at(at.clone());
-                diagnostic(&if hint.is_empty() { d } else { d.hint(hint.clone()) })
-            })
-            .collect()
-    }
-}
-
-/// The words of the lexicon that a pass borrows, or none.
-fn words(lexicon: Option<ProjectLexiconBorrow<'_>>) -> Rc<Project> {
-    lexicon.map(|l| l.get::<LexiconRes>().project.clone()).unwrap_or_default()
 }
 
 /// Writes the recording and the scene trace from the same frames.
@@ -183,24 +131,18 @@ impl GuestChapter for ChapterRes {
     fn text_pass(
         chapter: u32,
         count: u32,
-        language: crate::bindings::aula::engine::types::NarrationLanguage,
-        lexicon: Option<ProjectLexiconBorrow<'_>>,
-    ) -> Result<crate::bindings::exports::aula::engine::engine::Chapter, Diagnostic> {
-        Ok(crate::bindings::exports::aula::engine::engine::Chapter::new(ChapterRes {
+    ) -> crate::bindings::exports::aula::engine::engine::Chapter {
+        crate::bindings::exports::aula::engine::engine::Chapter::new(ChapterRes {
             inner: RefCell::new(Chapter::text_pass(chapter as usize, count as usize)),
             recording: Rc::default(),
             trace: Rc::default(),
-            lexicon: words(lexicon),
-            front_end: FrontEnd::of(language.into()),
-        }))
+        })
     }
 
     fn order_pass(
         chapter: u32,
         count: u32,
         background: crate::bindings::aula::engine::types::Color,
-        language: crate::bindings::aula::engine::types::NarrationLanguage,
-        lexicon: Option<ProjectLexiconBorrow<'_>>,
     ) -> Result<crate::bindings::exports::aula::engine::engine::Chapter, Diagnostic> {
         Ok(crate::bindings::exports::aula::engine::engine::Chapter::new(ChapterRes {
             inner: RefCell::new(Chapter::order_pass(
@@ -210,8 +152,6 @@ impl GuestChapter for ChapterRes {
             )),
             recording: Rc::default(),
             trace: Rc::default(),
-            lexicon: words(lexicon),
-            front_end: FrontEnd::of(language.into()),
         }))
     }
 
@@ -222,8 +162,6 @@ impl GuestChapter for ChapterRes {
         count: u32,
         lint: bool,
         oracle: bool,
-        language: crate::bindings::aula::engine::types::NarrationLanguage,
-        lexicon: Option<ProjectLexiconBorrow<'_>>,
     ) -> Result<crate::bindings::exports::aula::engine::engine::Chapter, Diagnostic> {
         let narration = crate::convert::narration(narration);
         let recording =
@@ -242,8 +180,6 @@ impl GuestChapter for ChapterRes {
             inner: RefCell::new(chapter),
             recording,
             trace: Rc::default(),
-            lexicon: words(lexicon),
-            front_end: FrontEnd::of(language.into()),
         }))
     }
 
@@ -255,9 +191,6 @@ impl GuestChapter for ChapterRes {
             inner: RefCell::new(Chapter::scene(Some(sink))),
             recording,
             trace,
-            lexicon: Rc::default(),
-            // A Manim construct has no narration: it has no `say` to read.
-            front_end: FrontEnd::British,
         }))
     }
 
@@ -268,9 +201,9 @@ impl GuestChapter for ChapterRes {
         metaphor: String,
         camera: Option<String>,
     ) -> Result<(), Diagnostic> {
-        let all = crate::text::say_parts(heading, &self.lexicon, self.front_end)?;
+        let heading = heading.into_iter().map(say_part).collect();
         self.step("header", |s| {
-            s.header_parts(&place(&at), &all, &metaphor, camera.as_deref());
+            s.header_parts(&place(&at), heading, &metaphor, camera.as_deref());
             Ok(())
         })
     }
@@ -287,8 +220,8 @@ impl GuestChapter for ChapterRes {
     }
 
     fn say(&self, at: Location, parts: Vec<SayPart>) -> Result<(), Diagnostic> {
-        let all = crate::text::say_parts(parts, &self.lexicon, self.front_end)?;
-        self.step("say", |c| c.say_parts(&place(&at), &all))
+        let parts = parts.into_iter().map(say_part).collect();
+        self.step("say", |c| c.say_parts(&place(&at), parts))
     }
 
     fn show(&self, at: Location, note: String, timing: Option<String>) -> Result<(), Diagnostic> {
@@ -453,26 +386,12 @@ impl GuestChapter for ChapterRes {
         crate::close_run();
     }
 
-    fn text(&self) -> Result<ChapterText, Diagnostic> {
-        if self.lexicon.is_written() {
-            return Err(crate::convert::err_code(
-                "the chapter is only drawn: it has no text to speak".to_string(),
-                Some("read the saved script of the video"),
-                "written-lexicon",
-            ));
-        }
-        Ok(wit_text(self.inner.borrow().text()))
+    fn text(&self) -> ChapterText {
+        wit_text(self.inner.borrow().text())
     }
 
-    /// The text problems, and the sentence limits of each text (`text_limits`): not those of a chapter that is
-    /// only drawn, which does not have the words to speak.
     fn problems(&self) -> Vec<Diagnostic> {
-        let inner = self.inner.borrow();
-        if self.lexicon.is_written() {
-            return inner.problems().iter().map(diagnostic).collect();
-        }
-        let limits = crate::text::text_limits(inner.text(), self.front_end);
-        inner.problems().iter().chain(&limits).map(diagnostic).collect()
+        self.inner.borrow().problems().iter().map(diagnostic).collect()
     }
 
     fn report(&self) -> Vec<Diagnostic> {
