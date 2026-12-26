@@ -3,14 +3,13 @@
 // import of Node.
 //
 // It is an entry: it makes the bag of the run from what the host gives, and runs the
-// same code (program.ts). `serve` is the entry of the other isolates of a run (chapter-steps.ts).
+// same code (program.ts). `serve` gives the steps that the native code asks for (steps.ts).
 
 import { videoRun } from "@beff/aula";
 import { Capabilities } from "@beff/diy";
 
 import {
   type AssetsCapability,
-  type ChapterStep,
   type HighlightCapability,
   memoryStorage,
   once,
@@ -23,12 +22,12 @@ import {
 import type { ClockCapability, HttpCapability, Log, LogCapability } from "aula-engine/capability";
 import type { FsCapability, SiteCapability } from "aula-project/program";
 import type { Command } from "aula-engine/command";
-import type { ChecksCapability } from "aula-video";
 import type { NarratorCapability, Narrators } from "aula-voice";
 
 import { keptNarrators } from "../aula-voice.ts";
 import type {
   ChaptersCapability,
+  ChecksCapability,
   DrawCapability,
   EnvCapability,
   FfmpegCapability,
@@ -38,9 +37,9 @@ import type {
   ProjectCapability,
   StoppingCapability,
 } from "../capabilities.ts";
-import { chapterSteps, type StepAnswer } from "../chapter-steps.ts";
+import { projectSteps, type Steps } from "../steps.ts";
 import { getCloud } from "../cloud.ts";
-import { printInstall, runCommand, runNarrate, withErrors, withJson } from "../program.ts";
+import { printInstall, runCommand, runNarrate, withErrors } from "../program.ts";
 import { type ProgressReader, runLog, type RunLog } from "../run-log.ts";
 import { repositoryOf } from "../run.ts";
 import { hostHttp } from "./host-http.ts";
@@ -136,12 +135,13 @@ function bagOf(host: Host, log: Log, runStorage: RunStorage): Capabilities<HostC
   return capabilities;
 }
 
-/** Does the steps of chapters in another isolate of a run, on its `host`: the function that does one. The bag stays
- * open until the end of the isolate. */
-export async function serve(host: Host): Promise<(step: ChapterStep) => Promise<StepAnswer>> {
+/** The steps of the open project in an isolate, on its `host`: the function that does one. The first isolate uses it for the
+ * commands of the native code (`aula check`, `aula timeline`), and each other isolate for the chapters. The bag stays open
+ * until the end of the isolate. */
+export async function serve(host: Host): Promise<Steps> {
   const capabilities = bagOf(host, outputOf(host, "none").log, memoryStorage());
   await videoRun(capabilities);
-  return await chapterSteps(capabilities);
+  return await projectSteps(capabilities, { set: () => undefined });
 }
 
 /** Runs `command` on `host`: the exit code. */
@@ -158,5 +158,5 @@ export async function run(command: Command, host: Host): Promise<number> {
     if (command.name === "narrate") return await runNarrate(capabilities, command);
     return await runCommand(capabilities, cwd, command);
   };
-  return await withErrors(capabilities, () => withJson(capabilities, cwd, command, start));
+  return await withErrors(capabilities, start);
 }

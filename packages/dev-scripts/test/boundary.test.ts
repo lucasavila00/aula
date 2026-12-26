@@ -47,7 +47,6 @@ const LAYERS: Readonly<Record<string, Layer>> = {
   "packages/aula-engine": "core",
   "packages/aula-voice": "core",
   "packages/aula-music": "core",
-  "packages/aula-video": "core",
   "packages/aula-project": "core",
   "packages/aula-ui": "core",
   "packages/aula-inertia": "core",
@@ -118,7 +117,7 @@ test("the check sees the imports of the packages", () => {
   // A guard against a check that passes because it reads nothing.
   const all = EDGES.map(({ from, to }) => `${from} -> ${to}`);
   expect(all).toContain("packages/aula-cli -> packages/aula-voice");
-  expect(all).toContain("packages/aula-cli -> packages/aula-video");
+  expect(all).toContain("packages/aula-cli -> packages/aula-project");
   expect(all).toContain("packages/aula-player -> packages/aula-project");
   expect(all).toContain("packages/aula-cloud-client -> packages/aula-engine");
   expect(all).toContain("fixtures -> examples");

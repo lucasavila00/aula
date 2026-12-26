@@ -3,9 +3,17 @@
 
 import type { CoreModule, Highlight } from "aula-engine";
 import type { Site } from "aula-project/program";
-import type { Checks } from "aula-video";
 
-import type { Chapters, CommandProject, Drawing, Ffmpeg, HostedPath, NativeVoice, Project } from "../capabilities.ts";
+import type {
+  Chapters,
+  Checks,
+  CommandProject,
+  Drawing,
+  Ffmpeg,
+  HostedPath,
+  NativeVoice,
+  Project,
+} from "../capabilities.ts";
 import type { Installed } from "../program.ts";
 
 /** What is at a path. */

@@ -207,12 +207,12 @@ fn head_fingerprint(v: &SnapshotVideo, bytes: &SnapshotBytes) -> String {
     hash_bytes(&mut hash, b"head");
     hash_str(&mut hash, &v.checked.title);
     hash_opt_str(&mut hash, v.description.as_deref());
-    hash_str(&mut hash, &v.narrator);
+    hash_str(&mut hash, &v.look.narrator);
     hash_str(&mut hash, v.language.tag());
-    hash_opt_str(&mut hash, v.notice.as_deref());
-    hash_bool(&mut hash, v.captions.on);
-    hash.update([v.captions.size as u8, v.captions.colors as u8]);
-    match &v.music {
+    hash_opt_str(&mut hash, v.look.notice.as_deref());
+    hash_bool(&mut hash, v.look.captions.on);
+    hash.update([v.look.captions.size as u8, v.look.captions.colors as u8]);
+    match &v.look.music {
         Some(music) => {
             hash.update([1]);
             hash_str(&mut hash, &music.track);

@@ -26,7 +26,7 @@ pub fn new_kept() -> Arc<Kept> {
 
 /// The command of the tests.
 pub fn command() -> aula_command::Command {
-    aula_command::Command::new(CommandName::Check)
+    aula_command::Command::new(CommandName::Preview)
 }
 
 /// The program of `modules`, whose entry is `main.js`. It keeps nothing from another run.

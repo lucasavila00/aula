@@ -33,6 +33,7 @@ import {
   getEngineMemoized,
   wrongArgument,
   type AssetsCapability,
+  type CheckFinding,
   type Diagnostic,
   type Either,
   type RunStorageCapability,
@@ -50,19 +51,18 @@ import type {
 } from "aula-engine/site";
 import type { SiteCapability, FsCapability } from "aula-project/program";
 import type { NarratorCapability } from "aula-voice";
-import type { ChecksCapability } from "aula-video";
 
 import type {
   DrawCapability,
   EnvCapability,
   HostedCapability,
-  ChaptersCapability,
+  ChecksCapability,
   NativeVoiceCapability,
   CommandProjectCapability,
   ProjectCapability,
 } from "./capabilities.ts";
 import type { ClockCapability, LogCapability } from "aula-engine/capability";
-import { type CheckFinding, checkRepository, loadFindings, writeFirstFrame } from "./commands.ts";
+import { checkProject, writeFirstFrame } from "./commands.ts";
 import { getCloud } from "./cloud.ts";
 import { listCues, type Listed, narrateSite } from "./cloud-narration.ts";
 import { browserSpeech, type SavedFiles, saveSite, soundFiles, type SpeechOf, type ThumbnailOf } from "./mix.ts";
@@ -376,7 +376,6 @@ type BuildCapabilities = Capabilities<
   | EnvCapability
   | FsCapability
   | HostedCapability
-  | ChaptersCapability
   | ChecksCapability
   | LogCapability
   | NarratorCapability
@@ -439,9 +438,7 @@ export async function runBuild(
   const found =
     opened._tag === "Left"
       ? opened
-      : await checkRepository(capabilities, cwd, opened.right, {
-          only: [],
-          json: false,
+      : await checkProject(capabilities, {
           site: forServer == null && thumbnails == null,
           snapshot: forServer != null,
           prebuilt: options.prebuilt,
@@ -453,7 +450,8 @@ export async function runBuild(
     const { report } = await getEngineMemoized(capabilities);
     capabilities.log.err(report.renderDiagnostics(found.left).trimEnd());
   }
-  const checked = found._tag === "Left" ? { ok: false as const, findings: loadFindings(found.left) } : found.right;
+  const checked =
+    found._tag === "Left" ? { ok: false as const, findings: capabilities.checks.findings(found.left) } : found.right;
   const fail = async (errors: readonly Finding[]): Promise<boolean> => {
     if (forServer == null) return false;
     await writeMetadata(capabilities, forServer, {

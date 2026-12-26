@@ -19,7 +19,7 @@ import { expect, test } from "vitest";
 
 import { loadFixture } from "./loaded-fixture.ts";
 import { renderChapter, videoRun } from "@beff/aula";
-import { texts } from "aula-video";
+import { texts } from "aula-project";
 import { narrateScript } from "aula-voice";
 import { narrationScript, pageEngine } from "aula-engine/test";
 

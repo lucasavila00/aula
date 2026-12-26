@@ -3,8 +3,8 @@
 //! memory limit has no more memory than that limit.
 //!
 //! An isolate calls `serve(host)` of the same module as the run, which gives a function, and calls that function for each
-//! step. A step is JSON. Its answer is JSON too, or a copy of V8 (`structuredClone`) for a drawing, which has the bytes of
-//! its scene.
+//! step. A step is JSON. Its answer is JSON too, with a list of files, or a copy of V8 (`structuredClone`) for a drawing that
+//! goes back to JavaScript.
 
 use std::cell::Cell;
 use std::collections::{BTreeMap, VecDeque};
@@ -25,6 +25,7 @@ use crate::limits::{LOOK, Own};
 use crate::modules::Modules;
 use crate::project::Project;
 use crate::run::{Printed, Start, State, call, ended, in_isolate, load, string, text_of};
+use crate::web::contents;
 use crate::{Env, Files, FreeMemory, Host, MayFetch, Module, Program, RunError, StepResult, host};
 
 /// The memory that an isolate can use, in bytes: about 200 MB for the chapters of a video with large pictures.
@@ -41,9 +42,47 @@ pub enum Form {
     Copy,
 }
 
+/// What the function of the steps gives: the object `{ value, bytes, last }`.
+pub struct Stepped {
+    pub value: Vec<u8>,
+    /// The files that go with a value of JSON: a scene, and the pictures and the clips that it shows.
+    pub bytes: Vec<Vec<u8>>,
+    /// Whether the isolate can do no other step.
+    pub last: bool,
+}
+
+/// Reads what a step `made`.
+pub fn stepped(
+    scope: &mut v8::PinScope<'_, '_>,
+    made: v8::Local<'_, v8::Value>,
+    form: Form,
+) -> Result<Stepped, String> {
+    v8::tc_scope!(let tc, scope);
+    let made = made.to_object(tc).ok_or("a step gave no object")?;
+    let last = made.get(tc, string(tc, "last").into()).is_some_and(|last| last.is_true());
+    let value = made.get(tc, string(tc, "value").into()).and_then(|value| match form {
+        Form::Copy => copy(tc, value),
+        Form::Json => {
+            v8::json::stringify(tc, value).map(|text| text.to_rust_string_lossy(tc).into_bytes())
+        }
+    });
+    let Some(value) = value else {
+        return Err(tc.exception().map_or_else(String::new, |error| text_of(tc, error)));
+    };
+    let files = made.get(tc, string(tc, "bytes").into());
+    let files = files.and_then(|files| v8::Local::<v8::Array>::try_from(files).ok());
+    let bytes = files.map_or(Ok(Vec::new()), |files| {
+        let file = |i| files.get_index(tc, i).and_then(contents);
+        let files: Option<Vec<_>> = (0..files.length()).map(file).collect();
+        files.ok_or("the bytes of a step are not each a Uint8Array")
+    })?;
+    Ok(Stepped { value, bytes, last })
+}
+
 /// What a step gave, and what the isolate wrote in it.
 pub struct Answer {
     pub value: Vec<u8>,
+    pub bytes: Vec<Vec<u8>>,
     pub printed: Vec<Printed>,
 }
 
@@ -317,23 +356,11 @@ impl Pool {
                 v8::scope!(let scope, scope);
                 let step = v8::json::parse(scope, string(scope, &now.step));
                 let made = ended(scope, function, &[step.ok_or("a step is JSON")?])?;
-                v8::tc_scope!(let tc, scope);
-                let made = made.to_object(tc).ok_or("a step gave no object")?;
-                let last = made.get(tc, string(tc, "last").into());
-                let last = last.is_some_and(|last| last.is_true());
-                let value =
-                    made.get(tc, string(tc, "value").into()).and_then(|value| match now.form {
-                        Form::Copy => copy(tc, value),
-                        Form::Json => v8::json::stringify(tc, value)
-                            .map(|text| text.to_rust_string_lossy(tc).into_bytes()),
-                    });
-                let Some(value) = value else {
-                    return Err(tc.exception().map_or_else(String::new, |e| text_of(tc, e)));
-                };
-                let printed = std::mem::take(&mut State::of(tc).printed);
+                let Stepped { value, bytes, last } = stepped(scope, made, now.form)?;
+                let printed = std::mem::take(&mut State::of(scope).printed);
                 clock.stop();
                 open.take();
-                self.give(&now.answer, Ok(Answer { value, printed }));
+                self.give(&now.answer, Ok(Answer { value, bytes, printed }));
                 drop(place);
                 if last {
                     return Ok(());

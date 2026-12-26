@@ -1,47 +1,34 @@
-// Load the videos of a project. The native code opens it and checks its types (`Project`), one time in a run. Every command
-// loads the videos through `withRepository`.
+// Load the videos of a project. The native code opens it and checks its types (`Project`), one time in a run. The commands
+// that are in JavaScript load the videos through `withRepository`.
 //
-// The host names each file from the working directory; the stack frames have their places in the files. The
-// engine's `run-videos` picks the videos of the run.
+// The host names each file from the working directory; the stack frames have their places in the files.
 
 import path from "node:path";
 
 import type { LogCapability } from "aula-engine/capability";
 import type { Capabilities } from "@beff/diy";
-import { type LazyVideo, type NarrationLanguage, repositoryFindings, rulesOf } from "@beff/aula";
+import type { LazyVideo, NarrationLanguage } from "@beff/aula";
 
-import {
-  partFindings,
-  repositoryFacts,
-  loadBuiltVideos,
-  type LoadedRepository,
-  loadProject,
-  type LocalVideo,
-} from "aula-project";
-import type { SiteCapability, FsCapability } from "aula-project/program";
+import { loadBuiltVideos, type LoadedRepository, loadProject, type LocalVideo } from "aula-project";
+import type { FsCapability } from "aula-project/program";
 import type { DeclaredRepository } from "aula-engine/site";
 import {
   definedAt,
   type Diagnostic,
   type Either,
   fault,
-  getEngineMemoized,
   Lazy,
-  Problems,
   type Host,
-  planned,
   type AssetsCapability,
   type RunStorageCapability,
-  type SceneFile,
-  type StackFrame,
 } from "aula-engine";
 
-import type { CommandProjectCapability, ProjectCapability } from "./capabilities.ts";
+import type { ChecksCapability, CommandProjectCapability, ProjectCapability } from "./capabilities.ts";
 
 import { projectHost } from "./video.ts";
 
 /** The commands that load the videos of a repository. */
-export type RepositoryCommand = "check" | "timeline" | "preview" | "export" | "build" | "mix";
+export type RepositoryCommand = "preview" | "export" | "build" | "mix";
 
 /** Opens the project in the folder `folder` for `command`: what its `aula.json` declares, or why the command cannot run. */
 export function openProject(
@@ -58,17 +45,15 @@ export function openProject(
 
 /** What the videos of a repository load as: the options of a run that change the resolved videos. */
 export interface RepositoryLoadOptions {
-  /** Keep the `rules` of each theme (`aula check`, `preview`, `export`, `timeline`); false for
+  /** Keep the `rules` of each theme (`aula preview` and `aula export`); false for
    * `aula build`, which checks nothing. */
   rules: boolean;
-  /** The command of the run on the repository: the engine's `run-videos` picks its videos. */
+  /** The command of the run on the repository: `Checks.runVideos` picks its videos. */
   command: RepositoryCommand;
   /** The `--video <id>` of the run: one video of a playlist. */
   only?: string | null | undefined;
   /** True when the command needs one video. */
   one?: boolean | null | undefined;
-  /** True for `aula build --prebuilt`: a prebuilt voice that this computer cannot speak is an error. */
-  prebuilt?: boolean | null | undefined;
 }
 
 /** The videos of a repository as every command loads them. */
@@ -77,10 +62,8 @@ export interface BuiltRepository {
   repository: string;
   declared: DeclaredRepository;
   loaded: LoadedRepository;
-  /** The ids of the videos of the run that loaded the repository (`run-videos`), in order. */
+  /** The ids of the videos of the run that loaded the repository (`Checks.runVideos`), in order. */
   ids: readonly string[];
-  /** The place of the `AulaVideo` call of each listed video, by id. */
-  places: ReadonlyMap<string, StackFrame>;
   /** The video of the run `id` with its chapters (`loadProject`): a keyed lazy (ADR 17), so a video's
    * chapters load once, and only when a step needs them. Left with its diagnostics when it does not
    * load. Throws the errors of its chapter modules. */
@@ -94,18 +77,15 @@ const hostOf = (
   { folder }: DeclaredRepository,
 ): Host => projectHost(capabilities, (file) => capabilities.fs.existsSync(path.resolve(folder, file)));
 
-/** The videos of the open project with the rules of their themes, and their host, in another isolate than the one that opened
- * it. The first isolate reported each error of this load. */
+/** The videos of the open project with the rules of their themes, or why they do not load, and their host. */
 export async function loadOpenProject(
   capabilities: Capabilities<
     AssetsCapability | CommandProjectCapability | FsCapability | ProjectCapability | RunStorageCapability
   >,
-): Promise<{ videos: readonly LazyVideo[]; host: Host }> {
+): Promise<{ loaded: Either<Diagnostic[], LoadedRepository>; host: Host }> {
   const declared = capabilities.commandProject.declared();
   const host = hostOf(capabilities, declared);
-  const loaded = await loadBuiltVideos(capabilities, declared, host, capabilities.project.load, true);
-  if (loaded._tag === "Left") throw new Problems(loaded.left);
-  return { videos: loaded.right.videos, host };
+  return { loaded: await loadBuiltVideos(capabilities, declared, host, capabilities.project.load, true), host };
 }
 
 /** Runs `task` on the videos of the open project `declared` and their host, with its files named from `repository` (the
@@ -113,19 +93,18 @@ export async function loadOpenProject(
 export async function withRepository<T>(
   capabilities: Capabilities<
     | AssetsCapability
+    | ChecksCapability
     | CommandProjectCapability
     | FsCapability
     | LogCapability
     | ProjectCapability
     | RunStorageCapability
-    | SiteCapability
   >,
   repository: string,
   declared: DeclaredRepository,
   options: RepositoryLoadOptions,
   task: (built: BuiltRepository) => Promise<Either<Diagnostic[], T>>,
 ): Promise<Either<Diagnostic[], T>> {
-  const engine = await getEngineMemoized(capabilities);
   const host = hostOf(capabilities, declared);
   capabilities.log.progress?.("loading the videos");
   const loaded = await loadBuiltVideos(capabilities, declared, host, capabilities.project.load, options.rules);
@@ -134,32 +113,26 @@ export async function withRepository<T>(
     capabilities.commandProject.use({ used: [], unused: [] });
     return loaded;
   }
-  const ids = planned(capabilities, () =>
-    engine.engine.runVideos(
-      {
-        command: options.command,
-        entry: declared.entryName,
-        playlist: loaded.right.root !== "video",
-        ...(options.only == null ? {} : { only: options.only }),
-        one: options.one ?? false,
-      },
-      loaded.right.videos.map((video) => video.id),
-    ),
+  const picked = capabilities.checks.runVideos(
+    {
+      command: options.command,
+      entry: declared.entryName,
+      playlist: loaded.right.root !== "video",
+      only: options.only,
+      one: options.one ?? false,
+    },
+    loaded.right.videos.map((video) => video.id),
   );
+  if (picked._tag === "Left") return { _tag: "Left", left: [picked.left] };
+  const ids = picked.right;
   const listed = ids.map(
     (id) => loaded.right.videos.find((video) => video.id === id) ?? fault(`no listed video ${id}`),
   );
-  const places = new Map(loaded.right.videos.map((video) => [video.id, definedAt(video, host)]));
   const files = { used: new Set<string>(), unused: new Set<string>() };
-  for (const [id, { file }] of places) files[ids.includes(id) ? "used" : "unused"].add(file);
-  capabilities.commandProject.use({ used: [...files.used], unused: [...files.unused] });
-  if (options.prebuilt === true) {
-    const problems = listed.flatMap((video) => {
-      const { narrator, prebuiltVoices } = video.theme.narration;
-      return capabilities.site.notLive(prebuiltVoices ?? [narrator], declared.language) ?? [];
-    });
-    if (problems.length > 0) return { _tag: "Left", left: problems };
+  for (const video of loaded.right.videos) {
+    files[ids.includes(video.id) ? "used" : "unused"].add(definedAt(video, host).file);
   }
+  capabilities.commandProject.use({ used: [...files.used], unused: [...files.unused] });
   await using lazies = Lazy.scope();
   const project = lazies.keyed(async (id: string): Promise<Either<Diagnostic[], LocalVideo>> => {
     return await loadProject(
@@ -173,13 +146,12 @@ export async function withRepository<T>(
     declared,
     loaded: loaded.right,
     ids,
-    places,
     project,
     host,
   });
 }
 
-/** The one video of a run of an open repository, as the engine's `run-videos` picked it when the
+/** The one video of a run of an open repository, as `Checks.runVideos` picked it when the
  * repository loaded (`BuiltRepository.ids`). Its chapters are not loaded. */
 export function selectVideo(built: Pick<BuiltRepository, "loaded" | "ids">): LazyVideo {
   const first = built.ids[0];
@@ -187,119 +159,6 @@ export function selectVideo(built: Pick<BuiltRepository, "loaded" | "ids">): Laz
   const found = built.loaded.videos.find((video) => video.id === first);
   if (found == null) throw new Error(`aula: no listed video ${first}`);
   return found;
-}
-
-/** What the lazy parts of a video give a check: their findings, and the thumbnail (null with an error in it). */
-interface CheckedParts {
-  findings: Diagnostic[];
-  thumbnail: SceneFile | null | undefined;
-}
-
-/** The lazy parts of the listed videos `ids` of an open repository, by id (ADR 16): the `chapter-static-import` errors
- * (`partFindings`), and the thumbnail, drawn here (ADR 10), with the errors of its module and of its
- * drawing. It loads the chapters of `ids` only. */
-export async function repositoryPartsOf(
-  capabilities: Capabilities<AssetsCapability | LogCapability | CommandProjectCapability | RunStorageCapability>,
-  built: BuiltRepository,
-  ids: readonly string[],
-): Promise<Map<string, CheckedParts>> {
-  const projects = await Promise.all(
-    ids
-      .filter((id) => built.ids.includes(id))
-      .map(async (id) => {
-        const project = await built.project(id);
-        if (project._tag === "Left") throw new Problems(project.left);
-        return project.right;
-      }),
-  );
-  const engine = await getEngineMemoized(capabilities);
-  const modules = await Promise.all(
-    projects.map(async (project) => ({ project, module: await project.thumbnailModule() })),
-  );
-  // After the load of the thumbnails: a thumbnail can import a chapter.
-  const partFindingsOf = await partFindings(capabilities, capabilities.commandProject.graph(), projects);
-  return new Map(
-    modules.map(({ project, module }, at): [string, CheckedParts] => {
-      const drawn = module._tag === "Left" ? null : project.thumbnail(module.right);
-      capabilities.log.working?.(`drew ${String(at + 1)}/${String(modules.length)} thumbnails`);
-      const findings = engine.engine.partFindings(
-        partFindingsOf.get(project.id) ?? [],
-        module._tag === "Left" ? module.left : [],
-        drawn?._tag === "Left" ? drawn.left : [],
-        built.declared.treeRoot,
-        built.repository,
-        built.declared.folder,
-      );
-      return [project.id, { findings, thumbnail: drawn?._tag === "Right" ? drawn.right : null }];
-    }),
-  );
-}
-
-/** The paths of the files of the repository `folder`, from it, in their order. It leaves out
- * `node_modules`, each name that starts with a dot, and each folder that has its own `aula.json`: that
- * is another repository. */
-async function repositoryFiles(capabilities: Capabilities<FsCapability>, folder: string): Promise<string[]> {
-  const found: string[] = [];
-  const read = async (inside: string): Promise<void> => {
-    for (const entry of await capabilities.fs.readdir(path.join(folder, inside), { withFileTypes: true })) {
-      if (entry.name.startsWith(".") || entry.name === "node_modules") continue;
-      const at = path.posix.join(inside, entry.name);
-      if (!entry.isDirectory()) found.push(at);
-      else if (!capabilities.fs.existsSync(path.join(folder, at, "aula.json"))) await read(at);
-    }
-  };
-  await read("");
-  return found.toSorted((a, b) => (a < b ? -1 : 1));
-}
-
-/** The findings of the `repository` hooks of the rules of the themes of `built`. `ids` are the checked
- * videos, whose chapters are already loaded: another video gives its module and no chapter, and no finding is in a file
- * that only another video loads. */
-export async function repositoryRuleFindings(
-  capabilities: Capabilities<AssetsCapability | FsCapability | CommandProjectCapability | RunStorageCapability>,
-  built: BuiltRepository,
-  ids: readonly string[],
-): Promise<Diagnostic[]> {
-  const { declared } = built;
-  const all = built.loaded.videos.every((video) => ids.includes(video.id));
-  /** The files of the checked videos, when they are not all the videos. */
-  let checked: Set<string> | null | undefined;
-  const findings = await repositoryFindings(rulesOf(built.loaded.videos), declared.language, async () => {
-    const videos = await Promise.all(
-      built.loaded.videos.map(async (video) => {
-        const project = ids.includes(video.id) ? await built.project(video.id) : null;
-        if (project?._tag === "Right") {
-          const { id, file, place, chapterPlaces } = project.right;
-          return { id, file, place, chapterPlaces, checked: true };
-        }
-        const at = built.places.get(video.id) ?? fault(`no place of the video ${video.id}`);
-        return {
-          id: video.id,
-          file: at.file,
-          place: { file: at.file, line: at.line, col: at.col },
-          chapterPlaces: [],
-          checked: false,
-        };
-      }),
-    );
-    const facts = await repositoryFacts(
-      capabilities,
-      capabilities.commandProject.graph(),
-      videos,
-      {
-        entry: declared.entryPath,
-        theme: declared.themePath,
-        singleVideo: built.loaded.root === "video",
-        root: path.posix.relative(declared.treeRoot, declared.folder),
-        treeRoot: declared.treeRoot,
-        cwd: path.resolve(built.repository),
-      },
-      all ? await repositoryFiles(capabilities, declared.folder) : null,
-    );
-    if (!all) checked = new Set(facts.files.map((file) => file.place.file));
-    return facts;
-  });
-  return findings.filter(({ location }) => location == null || checked == null || checked.has(location.file));
 }
 
 /** The videos of a repository and what it gives the site, after `resolveRepositoryProjects`. */
@@ -319,12 +178,12 @@ interface ResolvedRepository {
 export async function resolveRepositoryProjects(
   capabilities: Capabilities<
     | AssetsCapability
+    | ChecksCapability
     | FsCapability
     | LogCapability
     | CommandProjectCapability
     | ProjectCapability
     | RunStorageCapability
-    | SiteCapability
   >,
   command: RepositoryCommand,
   repository: string,
@@ -343,9 +202,8 @@ export async function resolveRepositoryProjects(
       const failed = loaded.flatMap((project) => (project._tag === "Left" ? project.left : []));
       if (failed.length > 0) return { _tag: "Left", left: failed };
       const projects = loaded.flatMap((project) => (project._tag === "Right" ? [project.right] : []));
-      const problems = [
-        ...(await partFindings(capabilities, capabilities.commandProject.graph(), projects)).values(),
-      ].flat();
+      const placed = projects.map(({ id, place, chapterPlaces }) => ({ id, place, chapters: chapterPlaces }));
+      const problems = capabilities.commandProject.staticChapters(placed).flat();
       if (problems.length > 0) return { _tag: "Left", left: problems };
       return { _tag: "Right", right: { ...built, projects } };
     },

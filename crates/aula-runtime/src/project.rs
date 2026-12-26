@@ -4,6 +4,7 @@
 use std::path::Path;
 use std::sync::Arc;
 
+use aula_check::modules::{self as modules_check, PlacedVideo};
 use aula_command::CommandName;
 use aula_diagnostic::Diagnostic;
 use aula_site::modules::TypesVideos;
@@ -26,7 +27,7 @@ const CODE: &str = "<stdin>.ts";
 /// The open project of a run.
 pub struct Project {
     /// The working directory: the messages name each file from it.
-    cwd: String,
+    pub cwd: String,
     pub declared: DeclaredRepository,
     pub loader: Loader,
 }
@@ -141,7 +142,7 @@ pub fn object<'s>(scope: &mut v8::PinScope<'s, '_>, whole: bool) -> v8::Local<'s
     method(scope, project, "readMedia", read_media);
     if whole {
         method(scope, project, "declared", declared_project);
-        method(scope, project, "graph", graph);
+        method(scope, project, "staticChapters", static_chapters);
         method(scope, project, "file", file);
         if State::of(scope).isolates.is_some() {
             method(scope, project, "open", open_project);
@@ -215,10 +216,12 @@ fn place(scope: Scope<'_, '_, '_>, args: Args<'_>, given: Return<'_>) {
     answer(scope, given, &place);
 }
 
-/// `project.graph()`: the modules of the project that the run loaded.
-fn graph(scope: Scope<'_, '_, '_>, _: Args<'_>, given: Return<'_>) {
+/// `project.staticChapters(videos)`: the error of each chapter of `videos` that loads with the entry, by video.
+fn static_chapters(scope: Scope<'_, '_, '_>, args: Args<'_>, given: Return<'_>) {
+    let videos = json::<Vec<PlacedVideo>>(scope, &args, "project.staticChapters");
+    let Some(videos) = videos else { return };
     if let Some(project) = opened(scope) {
-        answer(scope, given, &project.loader.graph());
+        answer(scope, given, &modules_check::static_chapters(&project.loader.graph(), &videos));
     }
 }
 
