@@ -52,6 +52,18 @@ impl Open {
 pub struct Tsc {
     child: Mutex<Child>,
     client: Mutex<Client>,
+    /// The first check of the project makes it.
+    pub base: Mutex<Option<Arc<Base>>>,
+}
+
+/// What each program in a `tsc` starts from: the files that do not change while it is open.
+pub struct Base {
+    /// The parsed types of the language and of the packages of aula. It has no file of the project.
+    pub snapshot: Value,
+    /// The options of the compiler.
+    pub options: Value,
+    /// The file with the types of each package of aula, for an import of the package.
+    pub provided: Vec<Value>,
 }
 
 impl Drop for Tsc {
@@ -73,7 +85,7 @@ impl Tsc {
         let pipes = child.stdin.take().zip(child.stdout.take());
         let (input, output) = pipes.ok_or_else(|| io::Error::other("tsc has no pipes"))?;
         let client = Client { input, output: BufReader::new(output), last: 0 };
-        Ok(Self { child: Mutex::new(child), client: Mutex::new(client) })
+        Ok(Self { child: Mutex::new(child), client: Mutex::new(client), base: Mutex::default() })
     }
 
     /// The answer to the request `method`, with the files of `reader`. The runs take turns: one request at a time.

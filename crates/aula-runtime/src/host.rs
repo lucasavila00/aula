@@ -100,6 +100,8 @@ pub fn object<'s>(scope: &mut v8::PinScope<'s, '_>) -> v8::Local<'s, v8::Object>
         method(scope, voice, "predict", voice::predict);
         let types = v8::Object::new(scope);
         method(scope, types, "start", questions::start);
+        method(scope, types, "use", questions::use_videos);
+        method(scope, types, "checked", questions::checked);
         set(scope, host, "types", types.into());
         let isolates = v8::Object::new(scope);
         method(scope, isolates, "add", isolates::add);

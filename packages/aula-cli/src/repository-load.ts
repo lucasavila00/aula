@@ -188,8 +188,14 @@ async function withModules<T>(
         : { ...d, location: { ...d.location, file: host.name(d.location.file) ?? d.location.file } },
     ),
   });
-  // A type error leaves `task` at its import: the code of the module does not run.
-  return await Promise.race([wrong(), task(declared, host)]);
+  const work = async (): Promise<Either<Diagnostic[], T>> => {
+    const done = await task(declared, host);
+    // A type error of the entry is before the error of its code.
+    await capabilities.typeCheck.checked();
+    return done;
+  };
+  // A type error leaves `task` at the import of a lazy part: the code of the part does not run.
+  return await Promise.race([wrong(), work()]);
 }
 
 /** The scene of the object that the code `text` gives (`drawingScene`): a module in the folder
@@ -259,6 +265,10 @@ export async function withRepository<T>(
     const listed = ids.map(
       (id) => loaded.right.videos.find((video) => video.id === id) ?? fault(`no listed video ${id}`),
     );
+    const files = { used: new Set<string>(), unused: new Set<string>() };
+    for (const video of loaded.right.videos)
+      files[ids.includes(video.id) ? "used" : "unused"].add(definedAt(video, host).file);
+    if (checked.checksTypes) capabilities.typeCheck.use({ used: [...files.used], unused: [...files.unused] });
     if (options.prebuilt === true) {
       const problems = listed.flatMap((video) => {
         const { narrator, prebuiltVoices } = video.theme.narration;

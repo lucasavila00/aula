@@ -4,16 +4,17 @@
 mod stop;
 mod support;
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs::{self, Permissions};
+use std::io;
 use std::os::unix::fs::{PermissionsExt as _, symlink};
 use std::path::{Path, PathBuf};
 use std::process::Command;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::{Duration, Instant};
 
-use aula_runtime::{Disk, Files, Folders, Kept, Program, RunError, RunStop};
+use aula_runtime::{Disk, Files, Folders, Kept, Kind, Program, RunError, RunStop};
 use support::TestHost;
 
 /// What a run gives: its result, and its stdout.
@@ -79,7 +80,12 @@ fn run_in(
                 return 1;
             }};
             const shown = host.types.start({{ ...input, types: '/none' }}).then(show);
-            const work = async () => {{ {body} }};
+            const use = (used, unused) => host.types.use({{ used, unused }});
+            const work = async () => {{
+                const code = await (async () => {{ {body} }})();
+                await host.types.checked();
+                return code;
+            }};
             const failed = (error) => {{
                 if (error.diagnostic == null) throw error;
                 return show([error.diagnostic]);
@@ -96,7 +102,7 @@ const WRONG: &[(&str, &str)] = &[("index.ts", "\nexport const side: number = \"a
 
 #[test]
 fn the_code_after_the_entry_runs_when_its_types_are_correct() {
-    let body = "await entry(); host.stdout('ran'); return 0";
+    let body = "await entry(); await host.types.checked(); host.stdout('ran'); return 0";
     let good = repository("good", &[("index.ts", "export const side: number = 1;\n")]);
     assert_eq!(run(&good, body, Disk::default()), (Ok(0), "ran".to_owned()));
     let wrong = run(&repository("wrong", WRONG), body, Disk::default());
@@ -121,6 +127,13 @@ export const chapters: Chapter[] = [
     let both = "await entry(); await load('one'); await load('two'); return 0";
     let found = "one\nTS2322 index.ts:4, TS2322 kit.ts:1";
     assert_eq!(run(&folder, both, Disk::default()), (Ok(1), found.to_owned()));
+
+    // The other parts of the list have their own errors, and a wrong part has its error at the list.
+    let files = [("index.ts", list), ("one.ts", "export const other = 1;\n"), two, kit];
+    let folder = repository("no-default", &files);
+    let body = "await entry(); await load('one'); return 0";
+    let found = "TS2322 index.ts:3";
+    assert_eq!(run(&folder, body, Disk::default()), (Ok(1), found.to_owned()));
 
     // Parts that load together show their errors together.
     let wrong = "export const text: string = 1;\nexport default 1;\n";
@@ -186,6 +199,119 @@ const GOOD: [(&str, &str); 3] =
     [("index.ts", LAZY), ("kit.ts", "export const side = 1;\n"), ("one.ts", "export default 1;\n")];
 const WRONG_KIT: &str = "export const side = \"a\";\n";
 const IN_INDEX: &str = "TS2362 index.ts:2";
+
+/// The files of a project, in memory, and those that a run read. It has no link.
+struct Memory {
+    files: BTreeMap<PathBuf, String>,
+    folders: BTreeSet<PathBuf>,
+    read: Arc<Mutex<BTreeSet<String>>>,
+}
+
+fn unused<T>() -> io::Result<T> {
+    Err(io::ErrorKind::Unsupported.into())
+}
+
+impl Files for Memory {
+    fn read(&self, path: &Path) -> io::Result<Vec<u8>> {
+        let text = self.files.get(path).ok_or(io::ErrorKind::NotFound)?;
+        let name = path.strip_prefix(PROJECT).expect("a file of the project").to_string_lossy();
+        self.read.lock().expect("no panic").insert(name.into_owned());
+        Ok(text.clone().into_bytes())
+    }
+    fn list(&self, _: &Path) -> io::Result<Vec<(String, Kind)>> {
+        unused()
+    }
+    fn stat(&self, path: &Path, _: bool) -> io::Result<(Kind, u64)> {
+        match self.files.get(path) {
+            Some(text) => Ok((Kind::File, text.len() as u64)),
+            None if self.folders.contains(path) => Ok((Kind::Folder, 0)),
+            None => Err(io::ErrorKind::NotFound.into()),
+        }
+    }
+    fn real(&self, path: &Path) -> io::Result<PathBuf> {
+        Ok(path.to_owned())
+    }
+    fn write(&self, _: &Path, _: &[u8]) -> io::Result<()> {
+        unused()
+    }
+    fn make_folder(&self, _: &Path) -> io::Result<()> {
+        unused()
+    }
+    fn remove_file(&self, _: &Path) -> io::Result<()> {
+        unused()
+    }
+    fn remove_folder(&self, _: &Path) -> io::Result<()> {
+        unused()
+    }
+    fn rename(&self, _: &Path, _: &Path) -> io::Result<()> {
+        unused()
+    }
+}
+
+const PROJECT: &str = "/project/videos";
+
+#[test]
+fn a_check_of_one_chapter_reads_no_other_chapter_of_a_large_project() {
+    const VIDEOS: usize = 1000;
+    let chapters: String = (0..9).map(|at| format!("() => import(\"./{at}.ts\"), ")).collect();
+    let mut files = BTreeMap::new();
+    let mut index = String::new();
+    for at in 0..VIDEOS {
+        index += &format!("export {{ video as v{at} }} from \"./v{at}/index.ts\";\n");
+        let video = format!(
+            "import {{ type Chapter, one }} from \"../kit.ts\";
+import type {{ Side }} from \"./side.ts\";
+export const side: Side = one;
+export const video: readonly Chapter[] = [{chapters}];
+"
+        );
+        files.insert(format!("v{at}/index.ts"), video);
+        files.insert(format!("v{at}/side.ts"), "export type Side = number;\n".to_owned());
+        for chapter in 0..9 {
+            files.insert(
+                format!("v{at}/{chapter}.ts"),
+                "import { one } from \"../kit.ts\";\nexport default one;\n".to_owned(),
+            );
+        }
+    }
+    let kit = "export type Chapter = () => Promise<{ default: number }>;\nexport const one = 1;\n";
+    files.insert("kit.ts".to_owned(), kit.to_owned());
+    files.insert("index.ts".to_owned(), index);
+    // An error in each other video, and in another chapter of the video: no one asked for it.
+    let wrong = "export const video: string = 1;\n";
+    files.insert("v8/index.ts".to_owned(), wrong.to_owned());
+    files.insert("v7/3.ts".to_owned(), wrong.to_owned());
+    assert!(files.len() > 10_000);
+
+    let unused: String =
+        (0..VIDEOS).filter(|at| *at != 7).map(|at| format!("'v{at}/index.ts', ")).collect();
+    let run_of = |body: &str, files: &BTreeMap<String, String>| {
+        let read = Arc::default();
+        let folders = (0..VIDEOS).map(|at| Path::new(PROJECT).join(format!("v{at}")));
+        let memory = Memory {
+            files: files
+                .iter()
+                .map(|(name, text)| (Path::new(PROJECT).join(name), text.clone()))
+                .collect(),
+            folders: folders.chain([PROJECT.into(), "/project".into()]).collect(),
+            read: Arc::clone(&read),
+        };
+        let ran = run(Path::new("/project"), body, memory);
+        (ran, read.lock().expect("no panic").clone())
+    };
+    let body =
+        format!("await entry(); use(['v7/index.ts'], [{unused}]); await load('v7/2'); return 0");
+    // The code of the entry imports the list of each video. The check adds only the last file.
+    let mut expected: BTreeSet<String> = (0..VIDEOS).map(|at| format!("v{at}/index.ts")).collect();
+    expected.extend(["index.ts", "kit.ts", "v7/2.ts", "v7/side.ts"].map(str::to_owned));
+    let (ran, read) = run_of(&body, &files);
+    assert_eq!(ran, (Ok(0), "v7/2\n".to_owned()));
+    assert_eq!(read, expected);
+
+    // A run that does not say which videos it uses sees the error of each list.
+    let (ran, _) = run_of("await entry(); return 0", &files);
+    assert_eq!(ran, (Ok(1), "TS2322 v8/index.ts:1".to_owned()));
+}
 
 /// A project that is checked again and again, in one process.
 struct Again {

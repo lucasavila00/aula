@@ -1,5 +1,5 @@
-//! The questions of a run to the check of its types (`host.types`). The check is on its own thread. The code of a module
-//! runs when each question before it has its answer.
+//! The questions of a run to the check of its types (`host.types`). The check is on its own thread. The entry runs first:
+//! its code says which videos there are. The code of a lazy part runs when each question before it has its answer.
 
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::Arc;
@@ -7,10 +7,10 @@ use std::sync::mpsc::{Receiver, Sender, channel};
 use std::thread;
 
 use aula_diagnostic::Diagnostic;
-use aula_site::modules::TypesInput;
+use aula_site::modules::{TypesInput, TypesVideos};
 
-use super::Check;
 use super::client::{Open, Tsc};
+use super::{Check, Question};
 use crate::host::{Args, Failure, Return, Scope, json, settled};
 use crate::jobs::text_of_panic;
 use crate::kept::Kept;
@@ -24,10 +24,15 @@ pub struct Questions {
     own: Own,
     tsc: Arc<Tsc>,
     /// The way to the thread. The thread ends when it closes, after the answer that it waits for.
-    asks: Sender<Vec<String>>,
+    asks: Sender<Question>,
     /// The promise of the type errors.
     errors: v8::Global<v8::PromiseResolver>,
-    /// The entry, or the lazy parts, that load now: one question has them all.
+    /// The path of the entry.
+    entry: String,
+    /// The entry loaded, and no question had it. Each question has it.
+    entry_waits: bool,
+    videos: TypesVideos,
+    /// The lazy parts that load now: one question has them all.
     loading: Vec<String>,
     /// The number of questions with no answer.
     open: usize,
@@ -52,18 +57,28 @@ impl Questions {
         self.open > 0 && !self.ended
     }
 
-    /// The module `path` loads with its imports: the next question has it.
+    /// The module `path` loads with its imports. The next question has a lazy part.
     pub fn loads(&mut self, path: &str) {
-        self.loading.push(path.to_owned());
+        if path == self.entry {
+            self.entry_waits = true;
+        } else {
+            self.loading.push(path.to_owned());
+        }
     }
 
     /// Asks for the types of the modules that load.
     pub fn ask_loading(&mut self) {
         if !self.loading.is_empty() {
-            self.open += 1;
-            // Only a check that failed has no thread for it.
-            let _ = self.asks.send(std::mem::take(&mut self.loading));
+            self.ask();
         }
+    }
+
+    fn ask(&mut self) {
+        self.open += 1;
+        self.entry_waits = false;
+        let parts = std::mem::take(&mut self.loading);
+        // Only a check that failed has no thread for it.
+        let _ = self.asks.send(Question { parts, videos: self.videos.clone() });
     }
 }
 
@@ -81,8 +96,8 @@ pub fn answered<'s>(scope: &mut v8::PinScope<'s, '_>) -> Option<v8::Local<'s, v8
     Some(promise.get_promise(scope))
 }
 
-/// `types.start(input)`: starts the check of the types of the open repository. From then on, the entry and each lazy part
-/// run when their types are correct. It gives a promise of the type errors, which has no value while the types are correct.
+/// `types.start(input)`: starts the check of the types of the open repository. From then on, the code of each
+/// lazy part runs when its types and those of the entry are correct. It gives a promise of the type errors, which has no value while the types are correct.
 pub fn start(scope: Scope<'_, '_, '_>, args: Args<'_>, mut given: Return<'_>) {
     let Some(input) = json::<TypesInput>(scope, &args, "types.start") else { return };
     let Some(errors) = v8::PromiseResolver::new(scope) else { return };
@@ -99,6 +114,28 @@ pub fn start(scope: Scope<'_, '_, '_>, args: Args<'_>, mut given: Return<'_>) {
     }
 }
 
+/// `types.use(videos)`: gives the check the videos, when the entry ran. Before that, a question leaves out no video.
+pub fn use_videos(scope: Scope<'_, '_, '_>, args: Args<'_>, _: Return<'_>) {
+    let Some(videos) = json::<TypesVideos>(scope, &args, "types.use") else { return };
+    if let Some(types) = &mut State::of(scope).types {
+        types.videos = videos;
+    }
+}
+
+/// `types.checked()`: a promise that has its value when the types of all that loaded are correct. It asks for the entry
+/// when no question had it.
+pub fn checked(scope: Scope<'_, '_, '_>, _: Args<'_>, mut given: Return<'_>) {
+    if let Some(types) = &mut State::of(scope).types
+        && types.entry_waits
+        && types.loading.is_empty()
+    {
+        types.ask();
+    }
+    if let Some(answered) = answered(scope) {
+        given.set(answered.into());
+    }
+}
+
 fn started(
     state: &State,
     input: TypesInput,
@@ -106,6 +143,7 @@ fn started(
 ) -> Result<Questions, Failure> {
     let tsc = state.host.tsc().map_err(|error| Failure::of_file(&error, "start tsc"))?;
     let kept = Arc::clone(&state.kept);
+    let entry = input.entry.clone();
     let loader = state.repository.get().ok_or_else(|| "no repository is open".to_owned())?;
     let check =
         super::start(&kept.open, Arc::clone(&state.files), &tsc, input, Arc::clone(loader))?;
@@ -120,6 +158,9 @@ fn started(
         tsc,
         asks,
         errors,
+        entry,
+        entry_waits: false,
+        videos: TypesVideos::default(),
         loading: Vec::new(),
         open: 0,
         waiting: Vec::new(),
@@ -129,11 +170,11 @@ fn started(
 
 /// Answers each question of `asked` to the isolate at `address`, until the run ends. A `tsc` that failed is not in `open` when
 /// the run gets the error.
-fn answers(mut check: Check, asked: &Receiver<Vec<String>>, address: usize, open: &Open) {
+fn answers(mut check: Check, asked: &Receiver<Question>, address: usize, open: &Open) {
     let tsc = check.tsc();
-    let opened = caught(|| check.open());
-    while let Ok(modules) = asked.recv() {
-        let answer = opened.clone().and_then(|()| caught(|| check.errors(&modules)));
+    let opened = caught(|| check.base().map(drop));
+    while let Ok(question) = asked.recv() {
+        let answer = opened.clone().and_then(|()| caught(|| check.errors(question)));
         let failed = answer.is_err();
         if failed {
             open.end(&tsc);
@@ -143,7 +184,7 @@ fn answers(mut check: Check, asked: &Receiver<Vec<String>>, address: usize, open
             return;
         }
     }
-    if opened.and_then(|()| caught(|| check.close())).is_err() {
+    if opened.is_err() {
         open.end(&tsc);
     }
 }
