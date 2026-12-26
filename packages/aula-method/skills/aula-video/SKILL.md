@@ -36,19 +36,7 @@ Each step has one check, before the next step starts (refer to [Make each step](
 Find two answers in the words of the person:
 
 - **Where**: some items, a paragraph, a chapter or the whole video. The person points with words they heard, a heading, or a time in the video. `aula timeline` prints each item with its second. When the words do not give the "where", ask the person.
-- **Which step**: the latest step that is wrong, from this table. Each step further back makes more again and loses work that the person did not reject. A step not far enough back patches a defect that the next check finds again in another item.
-
-| The person rejects | Make again | Keep | Cost |
-| --- | --- | --- | --- |
-| Some items | those items, with the checks of [Rewrites](../../METHOD.md#rewrites) | the rest | lowest |
-| An object | that object, in step 3 | the rest, also the script and the moves | low: a preview of each chapter that shows it |
-| The look | the video module | the rest | low: the pictures are drawn again |
-| The animation, and keeps the notes | the animation | the rest | medium: the picture review of each chapter is most of the time of a video |
-| The pictures | the storyboard and the animation, and the objects that do not show the idea | the sources, the chapters and the spoken words | medium, plus the text review of the new notes |
-| The script | the plan and each step after it | the sources, and each object that the new plan also has | high |
-| The research | everything | nothing | highest |
-
-A picture change reaches past its paragraph: the later paragraphs of the chapter start from the picture that it leaves.
+- **Which step**: the latest step that is wrong, from the table of [The cost of rework](../../METHOD.md#the-cost-of-rework).
 
 "Redo the animation" or "redo the pictures" rejects the storyboard, unless the person says to keep the notes: a bad visual idea is the usual cause of bad pictures. With no specific change ("make it better", "polish it"), the checks of the steps give the items to fix. "Finish it" or "continue it" is a video with missing steps.
 

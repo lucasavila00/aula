@@ -30,7 +30,7 @@ The work on a video has five steps. Each one uses the result of the one before i
 | --- | --- | --- |
 | 1. Sources | the extracts that the facts come from | `notes/<video>/`, or the place that the project skill gives |
 | 2. Plan | the chapters, and the list of the objects that come back, with the states and the sizes of each one | the `storyboard` header |
-| 3. Objects | an SVG file for each icon, a function for each object, and one picture of all of them | `assets.ts` and `asset-examples.ts` in the folder of the video, and the kit |
+| 3. Objects | an SVG file for each icon, a function for each object, and one picture of all of them | `assets.ts`, `asset-examples.ts` and `thumbnail.ts` in the folder of the video, and the kit |
 | 4. Script and storyboard | the spoken words, and what each move shows | each `paragraph` and `say`; each `metaphor`, `camera`, and the note and the timing of each `show` |
 | 5. Animation | the code that draws each move | the function of each `show` |
 
@@ -69,8 +69,8 @@ The sources are the files that the script states facts from. The request gives t
 The plan says what the video explains, and with which objects. Write it in the `storyboard` header of the video module, before any chapter module.
 
 - Read the sources. List the claims, numbers and examples that the video can use.
-- Choose the chapters, a recap last (Scripts 9). Write the idea of each one and its central object.
-- List each object that comes back in the video, with each state that it needs ("the lamp: off, on") and its largest and smallest size. Add the symbols and the colours (Storyboards 5).
+- Choose the chapters. The recap is the last paragraph of the last chapter, not one more chapter (Scripts 9). Write the idea of each one and its central object.
+- List each object that comes back in the video, with each state that it needs ("the lamp: off, on") and its largest and smallest size. If its name is on the screen, write the name here, and again in the note that shows it. Add the symbols and the colours (Storyboards 5).
 
 **Check**: each chapter has its central object, and the object can show the idea of the chapter with no text (Storyboards 1 and 4).
 
@@ -82,7 +82,7 @@ Draw the objects before you write the script: a note can then use only what work
 2. It is an icon: draw an SVG file, and show it with [`m.Image`](reference/api.md#images) (Pictures 14).
 3. Its parts move, change colour or show a quantity, for example a tank whose level falls: build it from shapes of `m`.
 
-Each object has one function in `assets.ts`, a usual module in the folder of the video. When a second video needs the object, move it to the kit. An object that one chapter shows one time stays in that chapter.
+Each object has one function in `assets.ts`, a usual module in the folder of the video. When a second video needs the object, move it to the kit. An object that one chapter shows one time stays in that chapter. `thumbnail.ts` draws the main object with its function.
 
 Draw all of them in one picture with [`aula draw`](reference/cli.md#draw), in each state and at the smallest size of the plan. Keep the code of the picture in `asset-examples.ts`:
 
@@ -99,7 +99,7 @@ cd bikes
 npx aula draw /tmp/assets.png --repository .. < asset-examples.ts
 ```
 
-**Check**: open the picture with your image tool, and correct the objects until a viewer can name each one at its smallest size and see the difference between its states.
+**Check**: open the picture with your image tool, and correct the objects until a viewer can name each one at its smallest size and see the difference between its states. Then compare each object and state with the sources: does it say something that they do not say? Gold bars that move between banks are false when the source says that two accounts change.
 
 When a later step needs a new object or a new state, come back to this step for it: add the function or the option, add it to `asset-examples.ts`, and draw the picture again. A chapter only calls the function: it does not draw the object again (Storyboards 5).
 
