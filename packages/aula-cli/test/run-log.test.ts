@@ -3,6 +3,8 @@ import { expect, test } from "vitest";
 
 import { runLog } from "../src/run-log.ts";
 
+const nothing = () => undefined;
+
 test("a terminal replaces one progress line and clears it before a result; a server gets each one as a line", () => {
   const written: string[] = [];
   const output = runLog(
@@ -24,7 +26,6 @@ test("a terminal replaces one progress line and clears it before a result; a ser
     "now \r\x1b[2K",
     "out done\n",
   ]);
-  const nothing = () => undefined;
   const piped = runLog({ stdout: nothing, stderr: nothing, progress: nothing }, "none", () => 0);
   expect(piped.log.progress).toBeNull();
   const lines: string[] = [];
