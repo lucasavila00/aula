@@ -78,6 +78,7 @@ impl Served {
             place,
             idle,
             step: LONG,
+            give_back: || (),
         };
         let (lines, log) = channel();
         let thread = thread::spawn(move || daemon.serve(listener, Lines(lines)));

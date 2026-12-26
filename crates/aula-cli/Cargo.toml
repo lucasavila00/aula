@@ -26,5 +26,10 @@ signal-hook = { version = "0.4", default-features = false }
 [build-dependencies]
 serde_json.workspace = true
 
+[target.'cfg(target_os = "linux")'.dependencies]
+libmimalloc-sys = { version = "0.1", default-features = false, features = ["extended"] }
+# `override`: V8 and the C code use it too. `no_thp`: no pages of 2 MB, which make the peak memory much larger.
+mimalloc = { version = "0.1", default-features = false, features = ["no_thp", "override"] }
+
 [lints]
 workspace = true

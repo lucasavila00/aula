@@ -116,6 +116,12 @@ use signal_hook::flag;
 use release::{ENTRY, Release};
 use server::Server;
 
+/// The allocator of the program. The one of musl gives each large block back to the system, and gets it again at the next
+/// call. The feature `override` gives this one to V8 and to the C code too.
+#[cfg(target_os = "linux")]
+#[global_allocator]
+static ALLOCATOR: mimalloc::MiMalloc = mimalloc::MiMalloc;
+
 /// The priority of the program (nice): the desktop and the other programs stay responsive.
 const LOW_PRIORITY: i32 = 10;
 
