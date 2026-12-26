@@ -64,8 +64,8 @@
 //! is an engine bug at the move.
 //!
 //! **A move has one clock.** The updaters run on the tape, after the animations of each step
-//! ([`STEPS`] for each frame), and they get no time. [`Chapter::time`] in a move is the start of the move plus the Manim
-//! seconds played.
+//! ([`STEPS`] for each frame), and they get no time. [`Chapter::time`] in a move is the start of
+//! the move plus the Manim seconds played.
 //!
 //! **The last picture of a chapter fades out.** The last 0.5 seconds of each chapter
 //! but the last one of the video are a fade to the background. A last move that ends in these

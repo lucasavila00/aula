@@ -60,16 +60,25 @@ fn label(content: &str, size: f64) -> Mob {
     text(content, size, WHITE).expect("the house font")
 }
 
+/// Counts the frames. It takes the descriptions of the animations, so a fade has one step for each
+/// frame.
 struct Count(Rc<RefCell<usize>>);
 impl FrameSink for Count {
+    fn declares(&self) -> bool {
+        true
+    }
     fn frame(&mut self, _: &[Mob], _: Option<f64>) {
         *self.0.borrow_mut() += 1;
     }
 }
 
-/// The output times of the tape frames of each move.
+/// The output times of the tape frames of each move. It takes the descriptions of the animations, as
+/// [`Count`] does.
 struct Tape(Rc<RefCell<Vec<Vec<f64>>>>);
 impl FrameSink for Tape {
+    fn declares(&self) -> bool {
+        true
+    }
     fn frame(&mut self, _: &[Mob], _: Option<f64>) {}
     fn retime(&mut self, times: &[f64]) {
         self.0.borrow_mut().push(times.to_vec());
