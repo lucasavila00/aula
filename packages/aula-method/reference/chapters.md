@@ -126,6 +126,194 @@ Write the move as Manim code. The engine scales all its times by one factor to f
 
 `paragraph(notes, { lead })` starts each move `lead` seconds early. The method's paragraph gives 0.1 s; the core gives 0. Only the start changes. A move never starts before the move or clip before it ends.
 
+## Motion that repeats or follows
+
+Most motion is an animation in `s.play`: it starts, it ends, and the move continues. This section is for the other cases.
+
+| You want | You write |
+| --- | --- |
+| A thing moves again and again, with no end: a wheel turns, dots go along a pipe | A loop: `m.Loop(animation)` |
+| A thing moves a known number of times and then stands still: a light pulses three times, a wheel makes two turns | Animations in `s.play`: `for (let i = 0; i < 3; i++) s.play(m.Indicate(light));`, or `s.play(m.Rotating(wheel, { angle: 2 * m.TAU }));` |
+| A shape stays between or around objects that move: an arrow, a brace, an area | `m.alwaysRedraw(() => shape)` |
+| An object stays next to another object: a label on a dot | `label.addUpdater((label) => label.nextTo(dot, m.UP))` |
+| A drawing shows a number that changes: a curve, a bar | `m.ValueTracker`, and `m.alwaysRedraw` that reads it |
+| A number counts | `m.ChangeDecimalToValue(number, 250)` |
+| A movement that your code computes: wheels that turn only while the car moves, a ball that bounces | `m.UpdateFromAlphaFunc`, with a function of `alpha` |
+
+### A loop
+
+`m.Loop(animation)` makes a new object. It shows the object of the animation, and it plays the animation again and again while it is on the screen. It is not in `s.play`, so the move does not wait for it.
+
+A loop is an object as each other object: add it, put it in a group, shift it, scale it, turn it, fade it, remove it. The motion continues during all of this.
+
+```ts
+// A car drives to the right. Its wheels turn all the time, also while it fades in.
+const wheelShape = m.VGroup(m.Circle({ radius: 0.4 }), m.Line(m.ORIGIN, [0, 0.4]));
+// `m.Rotating` is one full turn, counterclockwise, at a steady speed. `-m.TAU` is clockwise.
+const turning = (x: number) =>
+  m.Loop(m.Rotating(wheelShape.copy().shift([x, -0.6]), { angle: -m.TAU, runTime: 2 }));
+const body = m.RoundedRectangle({ width: 3, height: 1, cornerRadius: 0.2 });
+const car = m.VGroup(body, turning(-0.9), turning(0.9)).shift([-4.5, 0]);
+s.play(m.FadeIn(car));
+s.play(car.animate.shift([9, 0]));
+```
+
+```ts
+// Dots go along a path, again and again. One round is `seconds` long.
+// `startAt` puts each dot at another part of the round, so the dots are spread along the path.
+const flowAlong = (path: m.Mobject, count: number, seconds: number): m.Mobject =>
+  m.VGroup(
+    ...Array.from({ length: count }, (_, index) => {
+      const dot = m.Dot(path.getStart(), { radius: 0.07 });
+      const alongThePath = m.MoveAlongPath(dot, path, { runTime: seconds, rateFunc: m.linear });
+      return m.Loop(alongThePath, { startAt: index / count });
+    }),
+  );
+```
+
+```ts
+// The pipe is empty, and then it fills: the dots fade in one after the other, each at its place.
+s.play(m.LaggedStart(...flow.submobjects.map((dot) => m.FadeIn(dot)), { lagRatio: 0.5 }));
+```
+
+```ts
+// A loop can be in a loop: a moon goes around a planet, and the two go around the sun.
+const planet = m.Dot([-2.5, -1]);
+const moon = m.Loop(m.Rotating(m.Dot([-2, -1]), { aboutPoint: planet.getCenter(), runTime: 1 }));
+const orbit = m.Loop(m.Rotating(m.VGroup(planet, moon), { aboutPoint: sun.getCenter(), runTime: 8 }));
+s.add(orbit);
+```
+
+A loop continues in each later `show`, until it leaves the screen:
+
+```ts
+timeline: () => {
+  const pipe = m.Line([-4, 0], [4, 0]);
+  const flow = flowAlong(pipe, 5, 2);
+  const bank = m.Square().shift([5, 0]);
+  return [
+    paragraph(),
+    say`Money flows in.`,
+    show`a pipe, and dots that go along it``50%`((s) => {
+      s.add(pipe);
+      s.play(m.FadeIn(flow));
+    }),
+    say`The bank grows.`,
+    show`the bank comes in; the dots continue``50%`((s) => {
+      s.play(m.FadeIn(bank));
+    }),
+    say`Then the money stops.`,
+    show`the dots fade out while they move``50%`((s) => {
+      s.play(m.FadeOut(flow));
+    }),
+  ];
+},
+```
+
+| Question | Answer |
+| --- | --- |
+| When does it play? | While it is on the screen: from `s.add` or the start of `m.FadeIn`, to `s.remove`, the end of `m.FadeOut`, `s.fadeAll()` or the end of the chapter. If it left and you add it again, it plays from its start again. |
+| How long is one round? | The `runTime` of the animation, in real seconds. The timing of the `show` does not change it. |
+| Around which point does it turn? | `m.Rotating` turns around the centre of its object. For a clock hand, give the end that stands still: `m.Rotating(hand, { angle: -m.TAU, aboutPoint: hand.getStart() })`. |
+| Which speed has it in a round? | The `rateFunc` of the animation. Give `m.linear` for a steady motion: with the default of most animations, each round starts slowly and ends slowly. `m.Rotating` is linear by default. |
+| Can it repeat several animations together? | Yes: `m.Loop(m.AnimationGroup(a, b))`, `m.LaggedStart`, `m.Succession`, or `m.Broadcast` for a wave that goes out from a point. The loop then shows the objects of all of them. |
+| What does it show? | The object of the animation, as it is at the line of `m.Loop`. A later change of that object, or of the path, does not change the loop. Add the loop to the stage, not the object that you gave it. |
+| Where is it, for `nextTo`, `arrange` or an arrow? | Its box is around all the places that its object goes to in one round: for a wheel the wheel, for a flow the whole pipe. The box moves with the loop, and not with the motion inside: an arrow can point at a wheel that turns, but not at one dot of a flow. |
+| How do I keep it through `s.fadeAll`? | `s.fadeAll({ keep: [flow] })`. |
+
+`startAt` is the only option: the part of the first round that is already done, from 0 to 1. With 0.25, the first round starts after a quarter of its time.
+
+**A loop has no stop.** For a flow that must stop, fade it out: `s.play(m.FadeOut(flow))`. For a wheel that must stop, do not use a loop: `s.play(m.Rotating(wheel, { angle: 2 * m.TAU }))` makes two turns and stands still.
+
+**To change what a loop shows** (a slower flow, fewer dots, another colour): make a new loop, and change one for the other.
+
+```ts
+const slowFlow = flowAlong(pipe, 3, 5);
+s.play(m.FadeOut(flow), m.FadeIn(slowFlow));
+```
+
+**To draw an object first and then make it loop:** `s.replace` puts the loop in the place of the object.
+
+```ts
+s.play(m.Create(wheelShape));
+s.replace(wheelShape, m.Loop(m.Rotating(wheelShape, { runTime: 4 })));
+```
+
+| You write | Error | Fix |
+| --- | --- | --- |
+| `m.Loop` of an animation that is a function (`m.UpdateFromAlphaFunc`, a subclass of `m.Animation`) | `loop-no-formula`: this animation has no formula, so it cannot repeat | Use an animation of `m` that has one, for example `m.Rotating`, `m.MoveAlongPath`, `m.Indicate` or `m.Transform`. |
+| An animation or a change that makes another shape or colour of a loop: `m.Transform(loop, box)`, `m.ReplacementTransform(box, loop)`, `m.Create(loop)`, `m.Indicate(loop)`, `loop.setColor(…)`, also on a group that has a loop | `loop-shape`: a loop can move, scale, turn and fade, but its shape and its colours are those of its animation | For another colour, change the object before you give it to `m.Loop`. To change a loop for another object, use `s.play(m.FadeOut(loop), m.FadeIn(box))`. |
+| `s.play(m.Loop(…))` | `TS2345: Argument of type 'Mobject' is not assignable …` | A loop is an object, not an animation: `s.add(loop)` or `s.play(m.FadeIn(loop))`. |
+| `m.Loop(…)` in the function of `m.alwaysRedraw` or of an updater | `loop-in-function`: a loop that is made again on each step always shows its start | Make the loop one time, before the function. The function can move it: `loop.addUpdater((loop) => loop.nextTo(dot, m.UP))`. |
+| `{ startAt: 1.5 }` | `Loop: startAt is 1.5, and it must be from 0 to 1` | `startAt` is a part of one round, not seconds: 0.25 starts a quarter of the round in. |
+
+### A shape that follows other objects
+
+`m.alwaysRedraw` makes the shape again on each step of each play. Its function reads the objects of that moment.
+
+```ts
+// An arrow stays between two boxes while they move.
+const left = m.Square().shift([-3, 0]);
+const right = m.Square().shift([3, 0]);
+const arrow = m.alwaysRedraw(() => m.Arrow(left.getRight(), right.getLeft()));
+s.add(left, right, arrow);
+s.play(left.animate.shift(m.UP), right.animate.shift(m.DOWN));
+```
+
+```ts
+// A label stays above a dot.
+const label = m.Text("cash");
+label.addUpdater((label) => label.nextTo(dot, m.UP));
+s.add(label);
+s.play(dot.animate.shift([3, 0]));
+```
+
+- It stays correct in each later play, until you remove it. To stop it: `s.remove(arrow)`, or `label.clearUpdaters()`.
+- Use `m.alwaysRedraw` when the shape is made again (an arrow, a brace, a curve). Use `addUpdater` when the object stays the same and only its place changes.
+- `always` and `fAlways` are Manim's other spellings of `addUpdater`. Do not use `m.UpdateFromFunc` or `m.MaintainPositionRelativeTo` to follow an object: they are animations, and they stop after their own `runTime`.
+- The objects that the function of `m.alwaysRedraw` makes live for one step. Do not keep them.
+
+### A drawing that shows a number that changes
+
+```ts
+// A curve changes with `k`. An animation changes `k`, and the function draws the curve again.
+const k = m.ValueTracker(1);
+const curve = m.alwaysRedraw(() => axes.plot((x) => Math.sin(k.getValue() * x), { xRange: [0, 6, 0.1] }));
+s.add(curve);
+s.play(k.animate.setValue(3));
+```
+
+When the start and the end are two shapes, `m.Transform(curve, endCurve)` is smaller in the scene ([The size of a scene](./api.md#the-size-of-a-scene)).
+
+### A number that counts
+
+```ts
+const total = m.Integer(0);
+s.add(total);
+s.play(m.ChangeDecimalToValue(total, 250));
+```
+
+### A movement that your code computes
+
+Write the picture as a function of `alpha`, which goes from 0 to 1 during the animation. Start from a copy on each call, so that the function does not add up its own changes.
+
+```ts
+// The wheels turn only while the car moves: the turn comes from the distance.
+// `stillCar` is a group of the body and two wheels that are plain shapes, not loops.
+const start = stillCar.copy();
+const distance = 9;
+const wheelRadius = 0.4;
+s.play(
+  m.UpdateFromAlphaFunc(stillCar, (car, alpha) => {
+    car.become(start);
+    for (const wheel of car.submobjects.slice(1)) wheel.rotate((-distance * alpha) / wheelRadius);
+    car.shift([distance * alpha, 0]);
+  }),
+);
+```
+
+For a simulation (a ball that bounces), compute all the places first, in a plain `for` of the chapter code. Then the function of `alpha` reads the place from that list. A movement that is computed cannot be a loop (`loop-no-formula`).
+
 ## Updaters in a move
 
 A move runs one time, and aula scales its parts after it ends. An updater has one of two clocks:

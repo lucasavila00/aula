@@ -1,6 +1,7 @@
 //! The facts of the stage after each animation of the order pass (#1392): the measured boxes of
 //! the texts, the painted regions, the arrows and the pictures, the frame and its bands, and a
-//! spatial query over the boxes. The engine measures; it decides nothing about style. The style
+//! spatial query over the boxes. A loop (`m.Loop`) gives the facts of its objects at the start of
+//! a round. The engine measures; it decides nothing about style. The style
 //! rules (in TypeScript, `@beff/aula-method`) read these facts in their `play` hook.
 //!
 //! The facts are computed when the host asks for them ([`Chapter::stage_facts`]), one time for
@@ -295,7 +296,7 @@ impl Grid {
 /// A visible 2D painted region: a closed outline, a fill, or a picture, with some opacity. Open
 /// strokes (lines, arrow shafts) are not regions.
 fn is_region(m: &Mob) -> bool {
-    if !m.has_points() || m.is_text() {
+    if !m.has_points() || m.is_text() || m.is_loop() {
         return false;
     }
     let (fill, stroke) = (m.fill_opacity(), m.stroke_opacity());
@@ -327,6 +328,21 @@ struct Backdrop {
     image: bool,
 }
 
+/// The members of the stage and the objects of its loops, in order.
+#[derive(Default)]
+struct Members {
+    all: Vec<Mob>,
+    /// For each object of a loop, the loop on the stage that shows it.
+    outer: HashMap<usize, Mob>,
+}
+
+impl Members {
+    /// The member of the stage that shows `m`: the loop, for an object of a loop.
+    fn shown<'a>(&'a self, m: &'a Mob) -> &'a Mob {
+        self.outer.get(&m.id()).unwrap_or(m)
+    }
+}
+
 impl Chapter {
     /// Records the chapter line of the objects on the stage that it shows for the first time
     /// (the order pass, after each play).
@@ -339,7 +355,8 @@ impl Chapter {
     /// The facts of the stage now (the order pass): the host asks for them after a play, and
     /// [`StageFacts::near`] and [`StageFacts::text_pairs`] query them until the next call.
     pub fn stage_facts(&mut self) -> &StageFacts {
-        let facts = self.measure();
+        let members = self.members();
+        let facts = self.measure(&members);
         self.facts = facts;
         &self.facts
     }
@@ -349,16 +366,47 @@ impl Chapter {
         &self.facts
     }
 
-    fn measure(&self) -> StageFacts {
-        let members = self.stage.family();
+    /// The members of the stage, each loop with its objects after it.
+    fn members(&mut self) -> Members {
+        let mut members = Members::default();
+        for m in self.stage.family() {
+            self.add_member(m, None, &mut members);
+        }
+        members
+    }
+
+    /// Adds `m`, a member of the loop `outer` on the stage, to `members`; for a loop, its objects
+    /// too, in their drawing order.
+    fn add_member(&mut self, m: Mob, outer: Option<&Mob>, members: &mut Members) {
+        if let Some(outer) = outer {
+            members.outer.insert(m.id(), outer.clone());
+        }
+        members.all.push(m.clone());
+        let Some(now) = m.loop_objects() else { return };
+        // The same objects for each play: a fact has the same id in every play.
+        let objects = self.loops.entry(m.id()).or_insert_with(|| now.copy()).clone();
+        objects.become_copy_of(&now);
+        let mut inner = objects.family();
+        inner.sort_by(|a, b| a.z_index().total_cmp(&b.z_index()));
+        for object in inner {
+            self.add_member(object, Some(outer.unwrap_or(&m)), members);
+        }
+    }
+
+    fn measure(&self, on_stage: &Members) -> StageFacts {
+        let members = &on_stage.all;
         let chrome: HashSet<usize> =
             self.chrome.iter().flat_map(|m| m.family()).map(|m| m.id()).collect();
         let object = |m: &Mob, bounds: Bounds| Object {
             id: m.id(),
             kind: m.class_name(),
-            place: self.first_shown.get(&m.id()).cloned().unwrap_or_else(|| self.place.clone()),
+            place: self
+                .first_shown
+                .get(&on_stage.shown(m).id())
+                .cloned()
+                .unwrap_or_else(|| self.place.clone()),
             bounds,
-            chrome: chrome.contains(&m.id()),
+            chrome: chrome.contains(&on_stage.shown(m).id()),
         };
         let texts: Vec<&Mob> =
             members.iter().filter(|p| p.is_text() && Bounds::of(p).width() > EMPTY_TEXT).collect();
@@ -368,7 +416,7 @@ impl Chapter {
         let in_arrow: HashSet<usize> =
             arrows.iter().flat_map(|a| a.family()).map(|m| m.id()).collect();
         let text_lines: Vec<Vec<Bounds>> = texts.iter().map(|t| lines(t)).collect();
-        let contrast = self.contrast(&members, &texts, &text_lines, &in_text);
+        let contrast = self.contrast(on_stage, &texts, &text_lines, &in_text);
         let text_facts: Vec<TextFact> = texts
             .iter()
             .zip(text_lines)
@@ -463,19 +511,20 @@ impl Chapter {
     /// line is not in the backdrop, and a stroke-only shape has no fill to mix.
     fn contrast(
         &self,
-        members: &[Mob],
+        on_stage: &Members,
         texts: &[&Mob],
         lines: &[Vec<Bounds>],
         in_text: &HashSet<usize>,
     ) -> Vec<Vec<Option<f64>>> {
+        let members = &on_stage.all;
         let mut rank: HashMap<usize, (f64, usize)> = HashMap::new();
         for (index, m) in members.iter().enumerate() {
-            rank.entry(m.id()).or_insert((m.z_index(), index));
+            rank.entry(m.id()).or_insert((on_stage.shown(m).z_index(), index));
         }
         let mut seen: HashSet<usize> = HashSet::new();
         let mut backdrop: Vec<(Backdrop, Bounds)> = members
             .iter()
-            .filter(|m| !in_text.contains(&m.id()) && seen.insert(m.id()))
+            .filter(|m| !m.is_loop() && !in_text.contains(&m.id()) && seen.insert(m.id()))
             .filter_map(|m| {
                 let opacity = m.fill_opacity();
                 if opacity <= 0.0 {

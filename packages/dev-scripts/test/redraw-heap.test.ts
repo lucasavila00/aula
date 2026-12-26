@@ -7,7 +7,8 @@ import { expect, test } from "vitest";
 import { AulaChapter, AulaThumbnail, AulaVideo, m, paragraph, say, show, videoRun } from "@beff/aula";
 import { pageEngine } from "aula-engine/test";
 
-import { drawChapters, lazy, resolvedVideo } from "./test-inputs.ts";
+import { lazy, resolvedVideo } from "@beff/aula/test";
+import { drawChapters } from "./test-inputs.ts";
 
 /** The root bag of the tests. */
 const tested = await pageEngine();
@@ -64,7 +65,6 @@ test("the JS heap of an alwaysRedraw of 2 500 points is the same at 2 s and at 8
         ),
       ],
     }),
-    "en",
   );
   drawChapters(tested, project, 10, () => undefined);
   const [early, late] = [heap.get(1) ?? 0, heap.get(4) ?? 0];

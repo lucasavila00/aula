@@ -1,7 +1,7 @@
 //! Manim CE's tables and matrices: the grid of a table (`arrange_in_grid` with a buff for each
 //! direction), `Table` and `Matrix`.
 
-use crate::geometry::{P, Vec2Ext};
+use crate::geometry::{P, Vec2Ext, js_number};
 use crate::mobject::Mob;
 use crate::shapes::{StyleArgs, line};
 use crate::{LEFT, ORIGIN, RIGHT};
@@ -195,18 +195,6 @@ pub fn table(
     root_children.extend(vertical);
     let root = Mob::group(root_children);
     Ok(TableResult { root, elements, elements_without_labels, horizontal_lines, vertical_lines })
-}
-
-fn js_number(x: f64) -> String {
-    if x == 0.0 {
-        "0".into()
-    } else if x.is_nan() {
-        "NaN".into()
-    } else if x.is_infinite() {
-        if x > 0.0 { "Infinity".into() } else { "-Infinity".into() }
-    } else {
-        format!("{x}")
-    }
 }
 
 /// The four corners of the cell at `pos` (`[row, column]`, from 1), with half of the table's

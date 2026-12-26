@@ -20,7 +20,7 @@ import { estimateNarration, narrationScript, stackFrames } from "aula-engine";
 
 import { method, paragraph } from "../src/index.ts";
 import { rules } from "../src/rules/index.ts";
-import { lazy, resolvedVideo } from "./test-inputs.ts";
+import { lazy, resolvedVideo } from "@beff/aula/test";
 import { pageEngine } from "aula-engine/test";
 
 /** The root bag of the tests. */

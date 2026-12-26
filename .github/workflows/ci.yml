@@ -432,7 +432,7 @@ jobs:
       # and the hosted files of English of the player in the asset cache (a miss of the cache
       # downloads about 170 MB). The setup built the page (the prepare script of aula-player), so
       # this job does not run `pnpm test:web`, which builds it again.
-      - run: pnpm --filter web-tests sites
+      - run: pnpm --filter web-tests sites $SELECT
         timeout-minutes: 4
       # `--update-snapshots=none`: a golden frame with no baseline fails, and writes none. A run with no test
       # fails too.
@@ -489,7 +489,7 @@ jobs:
         with:
           files: cloud
       # The sites of the fixtures, and the hosted files that the fake host of the tests serves.
-      - run: pnpm --filter web-tests sites
+      - run: pnpm --filter web-tests sites $SELECT
         timeout-minutes: 4
       - run: pnpm --filter web-tests exec playwright test $SELECT
         timeout-minutes: 8

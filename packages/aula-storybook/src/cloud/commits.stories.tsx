@@ -27,7 +27,6 @@ type Story = StoryObj<typeof meta>;
 
 export const Empty: Story = { args: commitsEmptyWriter };
 export const Typical: Story = { args: commitsTypicalWriter };
-export const Writer: Story = { args: commitsTypicalWriter };
 export const LongNames: Story = { args: commitsLongNames };
 export const CodeModeOff: Story = { args: commitsCodeModeOff };
 export const More: Story = { args: commitsMoreWriter };

@@ -3,6 +3,7 @@
 
 use aula_mobject::color::{BLACK, WHITE};
 use aula_mobject::defaults::{DEFAULT_ARROW_TIP_LENGTH, DEFAULT_FONT_SIZE, MED_SMALL_BUFF};
+use aula_mobject::geometry::js_number;
 use aula_mobject::shapes::ArrowOpts;
 use aula_mobject::{Color, Mob, motion};
 
@@ -287,7 +288,7 @@ pub(crate) fn tex(
 pub(crate) fn always_redraw(make: u32) -> Mob {
     let cb = Callback(make);
     motion::always_redraw(move || {
-        host::call_redraw(cb.id());
+        in_function(|| host::call_redraw(cb.id()));
         crate::redrawn()
     })
 }
@@ -326,7 +327,9 @@ pub fn constants() -> serde_json::Value {
         DL, DOWN, DR, FRAME_HEIGHT, FRAME_WIDTH, LEFT, NOTICE_BAND, ORIGIN, PIXEL_WIDTH, RIGHT, UL,
         UP, UR,
     };
-    use aula_scene::binary::{CHROME, FILL, NOTICE, PICTURE as LAYER_PICTURE, STROKE, kind, slot};
+    use aula_scene::binary::{
+        CHROME, FILL, LOOP, NOTICE, PICTURE as LAYER_PICTURE, STROKE, kind, slot,
+    };
     use aula_scene::sample::op;
     use aula_site::View;
     use serde_json::json;
@@ -385,6 +388,7 @@ pub fn constants() -> serde_json::Value {
             "fill": FILL,
             "stroke": STROKE,
             "notice": NOTICE,
+            "loop": LOOP,
         },
         "videoPageMark": aula_site::VIDEO_PAGE_MARK,
         "named": {
@@ -435,6 +439,48 @@ pub(crate) fn points_of_its_own(m: &Mob, l: &str) -> Result<(), Diagnostic> {
         Some("call it on a part that has points, such as mob.submobjects[0]"),
         "mobject-no-points",
     ))
+}
+
+/// The error of a call that gave a loop another shape or other colours.
+pub(crate) fn loop_kept() -> Result<(), Diagnostic> {
+    aula_mobject::looping::take_breach().map_err(crate::convert::breach)
+}
+
+thread_local! {
+    /// The number of functions of the author that a step of the picture runs now.
+    static FUNCTIONS: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
+}
+
+/// Runs `call`, a function of the author that runs again on each step of the picture.
+pub(crate) fn in_function(call: impl FnOnce()) {
+    FUNCTIONS.set(FUNCTIONS.get() + 1);
+    call();
+    FUNCTIONS.set(FUNCTIONS.get() - 1);
+}
+
+/// The loop that plays `anim` again and again, from the part `start_at` of its first round.
+pub(crate) fn looped(anim: aula_mobject::anim::Anim, start_at: f64) -> Result<Mob, Diagnostic> {
+    aula_scene::looped(anim, start_at).map_err(crate::convert::breach)
+}
+
+/// The error of a loop with a part `start_at` that is not in a round, or of a loop that a function
+/// makes on each step.
+pub(crate) fn loop_checks(start_at: f64) -> Result<(), Diagnostic> {
+    if !(0.0..=1.0).contains(&start_at) {
+        return Err(crate::convert::err_code(
+            format!("Loop: startAt is {start_at}, and it must be from 0 to 1"),
+            Some("`startAt` is a part of one round, not seconds."),
+            "bad-argument",
+        ));
+    }
+    if FUNCTIONS.get() > 0 {
+        return Err(crate::convert::err_code(
+            "a loop that is made again on each step always shows its start".to_string(),
+            Some("Make the loop one time, before the function."),
+            "loop-in-function",
+        ));
+    }
+    Ok(())
 }
 
 impl GuestMobject for MobjectRes {
@@ -542,7 +588,7 @@ impl GuestMobject for MobjectRes {
         let cb = Callback(f);
         run(|| {
             self.m().apply_points(|p| cb.point(p).unwrap_or(p));
-            Ok(())
+            loop_kept()
         })
     }
     fn shift(&self, v: (f64, f64)) -> Result<(), Diagnostic> {
@@ -671,8 +717,8 @@ impl GuestMobject for MobjectRes {
             crate::convert::err_code(
                 format!(
                     "{l}: the point [{}, {}] is not on the path",
-                    crate::js_number(p[0]),
-                    crate::js_number(p[1])
+                    js_number(p[0]),
+                    js_number(p[1])
                 ),
                 None,
                 "mobject-not-on-path",
@@ -744,11 +790,11 @@ impl GuestMobject for MobjectRes {
         aula_mobject::limits::curves(self.m(), self.m().class_name())
             .map_err(crate::convert::breach)?;
         aula_mobject::limits::curves(&other, other.class_name()).map_err(crate::convert::breach)?;
-        Ok(())
+        loop_kept()
     }
     fn add_n_more_submobjects(&self, n: u32) -> Result<(), Diagnostic> {
         self.m().add_n_more_submobjects(n as usize);
-        Ok(())
+        loop_kept()
     }
     fn get_subpath_split_indices_from_points(
         &self,
@@ -763,8 +809,9 @@ impl GuestMobject for MobjectRes {
             .map(|(a, b)| (a as u32, b as u32))
             .collect())
     }
-    fn match_style(&self, other: Borrow<'_>, family: bool) {
+    fn match_style(&self, other: Borrow<'_>, family: bool) -> Result<(), Diagnostic> {
         self.m().match_style(&of(&other), family);
+        loop_kept()
     }
     fn set_fill(
         &self,
@@ -783,7 +830,7 @@ impl GuestMobject for MobjectRes {
                 s.fill_opacity = o;
             }
         });
-        Ok(())
+        loop_kept()
     }
     fn set_stroke(
         &self,
@@ -807,7 +854,7 @@ impl GuestMobject for MobjectRes {
                 s.stroke_opacity = o;
             }
         });
-        Ok(())
+        loop_kept()
     }
     fn set_color(&self, c: String, family: bool) -> Result<(), Diagnostic> {
         let c = color(label!("setColor"), "color", &c)?;
@@ -815,7 +862,7 @@ impl GuestMobject for MobjectRes {
             s.fill = c;
             s.stroke = c;
         });
-        Ok(())
+        loop_kept()
     }
     fn set_opacity(&self, o: f64, family: bool) -> Result<(), Diagnostic> {
         let o = num(label!("setOpacity"), "opacity", o)?;
@@ -823,7 +870,7 @@ impl GuestMobject for MobjectRes {
             s.fill_opacity = o;
             s.stroke_opacity = o;
         });
-        Ok(())
+        loop_kept()
     }
     fn fade(&self, d: f64, family: bool) -> Result<(), Diagnostic> {
         let d = num(label!("fade"), "darkness", d)?;
@@ -831,9 +878,9 @@ impl GuestMobject for MobjectRes {
             s.fill_opacity *= 1.0 - d;
             s.stroke_opacity *= 1.0 - d;
         });
-        Ok(())
+        loop_kept()
     }
-    fn set_cap_style(&self, cap: CapStyle, family: bool) {
+    fn set_cap_style(&self, cap: CapStyle, family: bool) -> Result<(), Diagnostic> {
         let cap = match cap {
             CapStyle::Auto => aula_mobject::CapStyle::Auto,
             CapStyle::Round => aula_mobject::CapStyle::Round,
@@ -841,6 +888,7 @@ impl GuestMobject for MobjectRes {
             CapStyle::Square => aula_mobject::CapStyle::Square,
         };
         self.m().restyle(family, |s| s.cap = cap);
+        loop_kept()
     }
     fn cap_style(&self) -> CapStyle {
         match self.m().style().cap {
@@ -850,7 +898,7 @@ impl GuestMobject for MobjectRes {
             aula_mobject::CapStyle::Square => CapStyle::Square,
         }
     }
-    fn set_joint_type(&self, joint: JointType, family: bool) {
+    fn set_joint_type(&self, joint: JointType, family: bool) -> Result<(), Diagnostic> {
         let joint = match joint {
             JointType::Auto => aula_mobject::JointType::Auto,
             JointType::Round => aula_mobject::JointType::Round,
@@ -858,6 +906,7 @@ impl GuestMobject for MobjectRes {
             JointType::Miter => aula_mobject::JointType::Miter,
         };
         self.m().restyle(family, |s| s.joint = joint);
+        loop_kept()
     }
     fn joint_type(&self) -> JointType {
         match self.m().style().joint {
@@ -883,7 +932,7 @@ impl GuestMobject for MobjectRes {
         let l = label!("pointwiseBecomePartial");
         let (a, b) = (num(l, "a", a)?, num(l, "b", b)?);
         self.m().pointwise_become_partial(&of(&other), a, b);
-        Ok(())
+        loop_kept()
     }
     fn fill_opacity(&self) -> f64 {
         self.m().fill_opacity()
@@ -902,7 +951,7 @@ impl GuestMobject for MobjectRes {
     }
     fn become_copy_of(&self, other: Borrow<'_>) -> Result<(), Diagnostic> {
         self.m().become_copy_of(&of(&other));
-        Ok(())
+        loop_kept()
     }
     fn text(&self) -> String {
         self.m().text()
@@ -913,7 +962,7 @@ impl GuestMobject for MobjectRes {
     fn add_updater(&self, f: u32, call_now: bool, real: bool) -> Result<(), Diagnostic> {
         let cb = Callback(f);
         let updater = move |_: &Mob, dt: f64| {
-            host::call_updater(cb.id(), dt);
+            in_function(|| host::call_updater(cb.id(), dt));
         };
         run(|| {
             let clock = if real { aula_mobject::Clock::Real } else { aula_mobject::Clock::Move };
@@ -956,7 +1005,7 @@ impl GuestMobject for MobjectRes {
         self.m().save_state();
     }
     fn restore(&self) -> Result<(), Diagnostic> {
-        if self.m().restore() { Ok(()) } else { Err(no_saved_state(label!("restore"))) }
+        if self.m().restore() { loop_kept() } else { Err(no_saved_state(label!("restore"))) }
     }
     fn get_value(&self) -> Result<f64, Diagnostic> {
         self.m().number_value().ok_or_else(|| not_a_number(label!("getValue")))
@@ -985,18 +1034,20 @@ impl GuestMobject for MobjectRes {
             )
         })?;
         aula_mobject::limits::curves(self.m(), self.m().class_name())
-            .map_err(crate::convert::breach)
+            .map_err(crate::convert::breach)?;
+        loop_kept()
     }
     fn set_points_smoothly(&self, points: Vec<(f64, f64)>) -> Result<(), Diagnostic> {
         self.m().set_points_smoothly(&pts(label!("setPointsSmoothly"), "points", &points)?);
         aula_mobject::limits::curves(self.m(), self.m().class_name())
-            .map_err(crate::convert::breach)
+            .map_err(crate::convert::breach)?;
+        loop_kept()
     }
     fn add_tip(&self, length: f64, width: f64, at_start: bool) -> Result<(), Diagnostic> {
         let l = label!("addTip");
         let (length, width) = (num(l, "tipLength", length)?, num(l, "tipWidth", width)?);
         if self.m().add_tip(length, width, at_start) {
-            Ok(())
+            loop_kept()
         } else {
             Err(crate::convert::err_code(
                 format!("{l}: the Mobject has no path of its own to put a tip on"),

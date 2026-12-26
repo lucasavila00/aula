@@ -282,7 +282,10 @@ test("build writes the site, its metadata and the thumbnails", { tags: ["program
   await using good = await repository("good");
   const built = await good.run(buildArgs(good.out), "");
   expect([built.code, built.stderr]).toEqual([0, ""]);
-  expect(built.stdout).toMatch(/^two-columns: 0 errors, .*\n<out>\/site: 1 video, \d+ files, \d+ kB\n$/);
+  // A server reads the progress on stdout. A slow computer adds lines to it.
+  expect(built.stdout).toMatch(
+    /^loading the repository\n[^]*\nchecking 1\/1 two-columns\n[^]*\ntwo-columns: 0 errors, .*\n[^]*\n<out>\/site: 1 video, \d+ files, \d+ kB\n$/,
+  );
   const written = [...built.files.keys()].filter((file) => file.startsWith("site/"));
   expect(built.stdout).toContain(` ${String(written.length)} files, `);
   // The names without their hashes. The files of the player are those of its own build.

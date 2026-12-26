@@ -6,13 +6,13 @@
 //! | Section | Record |
 //! | --- | --- |
 //! | header | 27 `u32`: the magic `AULS`, the width, height and frames, the background (3 `f32`), the counts of layers, camera keys, pictures, keys, words, segments, clocks, outlines, index words and rate tables, then the offset of each section |
-//! | layers | 6 `u32` each: `start`, `stop`, the flags ([`CHROME`], [`NOTICE`], [`PICTURE`]), the cap and join (`cap + (join << 8)`) or the picture, the first segment and the number of segments |
+//! | layers | 7 `u32` each: `start`, `stop`, the flags ([`CHROME`], [`NOTICE`], [`PICTURE`], [`LOOP`]), the cap and join (`cap + (join << 8)`), the picture or the clock of the loop, the first segment, the number of segments, and the loop layer that it is in ([`NO_LOOP`] for none) |
 //! | camera | 8 `f64` each: the frame, the position (x, y), the scale, the ease (`x1`, `y1`, `x2`, `y2`) |
 //! | pictures | 10 `u32` each: the width, the height, and the SHA-256 of the file (32 bytes). The file is not in the scene |
 //! | keys | 16 bytes each: the time (`f64`), the word where the value starts, and 1 for a hold |
 //! | words | `u32` or `f32`: the outlines, the rate tables, the data of the segments and the values of the keys |
 //! | segments | 40 bytes each: `from` (`f64`), the kind ([`kind`]), the word where its data starts, the clock, the rate, `a` and `b` (`f64`) |
-//! | clocks | 24 bytes each: the parent ([`TIME`] for the time), the rate, `a` and `b` (`f64`) |
+//! | clocks | 24 bytes each: the parent ([`TIME`] for the time), the rate ([`crate::scene::RATE_LOOP`] for the clock of a loop), `a` and `b` (`f64`) |
 //! | outlines | `u32`: the word where each outline starts, then the end of the last |
 //! | index | a tree over the blocks of [`BLOCK`] frames ([`SceneView::nodes`]): for each node, the first place and the count of its layers in the list after the nodes; then the list of layers |
 //! | rates | `u32`: the word where each rate table starts ([`aula_mobject::rate::TABLE`] `f32`) |
@@ -38,7 +38,9 @@
 //! A value of a track of numbers is its `f32` numbers. A value of the `outline` track is a
 //! placed outline; a value of the `morph` track is two words: the outline `k` (`u32`) and the
 //! share `w` (`f32`) of the way to outline `k + 1` ([`crate::scene::Morph`]). The segments of a
-//! picture layer are those of the rectangle of the picture ([`crate::scene::PictureLayer`]).
+//! picture layer are those of the rectangle of the picture ([`crate::scene::PictureLayer`]), and
+//! those of a loop layer place the layers that are in it ([`crate::scene::LoopLayer`]). In a layer
+//! of a loop, `from` is a part of a round.
 
 use crate::scene::{
     CameraKey, Clock, Content, Kind, Layer, Morph, Paint, Picture, Place, Placed, RawShape, Scene,
@@ -49,7 +51,7 @@ use aula_mobject::declare::Window;
 const MAGIC: u32 = u32::from_le_bytes(*b"AULS");
 const HEADER_WORDS: usize = 27;
 const HEADER: usize = HEADER_WORDS * 4;
-const LAYER: usize = 6 * 4;
+const LAYER: usize = 7 * 4;
 /// The tracks of a `raw` segment.
 pub const TRACKS: usize = 9;
 const CAMERA: usize = 8 * 8;
@@ -69,6 +71,10 @@ pub const PICTURE: u32 = 2;
 /// A layer flag: the notice of the video, which every frame draws (also without the chrome,
 /// #1344). A notice layer has the [`CHROME`] flag too.
 pub const NOTICE: u32 = 16;
+/// A layer flag: a loop layer, which draws nothing and places the layers that are in it.
+pub const LOOP: u32 = 32;
+/// The loop layer of a layer that is in no loop.
+pub const NO_LOOP: u32 = u32::MAX;
 /// A flag of a `raw` segment: it has a fill.
 pub const FILL: u32 = 4;
 /// A flag of a `raw` segment: it has a stroke.
@@ -368,7 +374,7 @@ pub(crate) fn layer_bytes(layer: &Layer, out: &mut Vec<u8>) {
     out.extend(w.words.iter().flat_map(|x| x.to_le_bytes()));
 }
 
-/// Writes the segments of a layer; its flags, and its cap and join or its picture.
+/// Writes the segments of a layer; its flags, and its cap and join, its picture or its clock.
 fn content(w: &mut Writer, content: &Content) -> (u32, u32) {
     for seg in content.segments() {
         segment(w, seg);
@@ -376,6 +382,7 @@ fn content(w: &mut Writer, content: &Content) -> (u32, u32) {
     match content {
         Content::Shape(s) => (0, u32::from(s.cap) | u32::from(s.join) << 8),
         Content::Picture(p) => (PICTURE, p.picture),
+        Content::Loop(l) => (LOOP, l.clock),
     }
 }
 
@@ -403,7 +410,8 @@ pub(crate) fn bytes_of<'a>(
         let first = w.segment_count;
         let (flags, extra) = content(&mut w, &layer.content);
         let flags = flags | if chrome { CHROME } else { 0 } | if notice { NOTICE } else { 0 };
-        for x in [layer.start, layer.stop, flags, extra, first, w.segment_count - first] {
+        let parent = layer.parent.unwrap_or(NO_LOOP);
+        for x in [layer.start, layer.stop, flags, extra, first, w.segment_count - first, parent] {
             layers.extend(x.to_le_bytes());
         }
         if layer.stop > layer.start {
@@ -561,14 +569,17 @@ pub struct LayerRef {
     pub start: u32,
     /// The output frame after the last one where it shows.
     pub stop: u32,
-    /// [`CHROME`], [`NOTICE`] and [`PICTURE`].
+    /// [`CHROME`], [`NOTICE`], [`PICTURE`] and [`LOOP`].
     pub flags: u32,
-    /// The cap and the join of a shape (`cap | join << 8`), or the picture of a picture layer.
+    /// The cap and the join of a shape (`cap | join << 8`), the picture of a picture layer, or the
+    /// clock of a loop layer.
     pub extra: u32,
     /// Its first segment.
     pub first: u32,
     /// Its number of segments.
     pub segments: u32,
+    /// The loop layer that it is in, or [`NO_LOOP`].
+    pub parent: u32,
 }
 
 /// A segment, read in place.
@@ -745,7 +756,15 @@ impl<'a> SceneView<'a> {
     pub fn layer(&self, i: usize) -> LayerRef {
         let at = self.head[at::LAYERS] as usize + i * LAYER;
         let w = |k: usize| u32_at(self.bytes, at + 4 * k);
-        LayerRef { start: w(0), stop: w(1), flags: w(2), extra: w(3), first: w(4), segments: w(5) }
+        LayerRef {
+            start: w(0),
+            stop: w(1),
+            flags: w(2),
+            extra: w(3),
+            first: w(4),
+            segments: w(5),
+            parent: w(6),
+        }
     }
 
     /// Segment `i` of the scene.

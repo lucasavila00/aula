@@ -46,9 +46,8 @@
 use std::fs::{self, File, TryLockError};
 use std::path::Path;
 use std::sync::Arc;
-use std::time::Duration;
 
-use aula_cloud_build::{Install, Limits};
+use aula_cloud_build::Install;
 use aula_cloud_store::{Failure, Store};
 use aula_git_server::Repositories;
 use reqwest::redirect::Policy;
@@ -107,11 +106,6 @@ pub struct GitBuild {
     pub _data_lock: File,
 }
 
-/// The most memory of a run of the aula program.
-const MEMORY: u64 = 4 << 30;
-/// The most time of a run of the aula program.
-const TIME: Duration = Duration::from_secs(15 * 60);
-
 impl GitBuild {
     /// The git and the builds of `settings`, with their folders. `queue::start` starts the builds.
     ///
@@ -136,7 +130,6 @@ impl GitBuild {
             programs,
             app: settings.app_url.root.clone(),
             language: settings.video_language,
-            limits: Limits { memory: MEMORY, time: TIME },
         };
         Ok(Arc::new(Self {
             settings,
@@ -211,6 +204,7 @@ fn lock(data: &Path) -> Result<File, Failure> {
 mod tests {
     use std::process::Command;
     use std::thread::sleep;
+    use std::time::Duration;
     use std::time::Instant;
 
     use super::*;

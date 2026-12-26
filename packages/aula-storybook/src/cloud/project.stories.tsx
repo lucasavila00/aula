@@ -34,7 +34,6 @@ type Story = StoryObj<typeof meta>;
 
 export const Empty: Story = { args: projectEmptyWriter };
 export const Typical: Story = { args: projectTypicalWriter };
-export const Writer: Story = { args: projectTypicalWriter };
 export const LongNames: Story = { args: projectLongNames };
 export const FailedBuild: Story = { args: projectFailedBuild };
 export const Building: Story = { args: projectBuilding };
