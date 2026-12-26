@@ -536,7 +536,16 @@ function redCanvas() {
   const keep = (path: Path, style: unknown): void => {
     if (style === "rgb(255 0 0)") red.push(...path.points.map(([x, y]) => a * x + c * y + e));
   };
+  /** The path that the painter draws on the context itself. */
+  let own = new Path();
   const context: ContextLike<Path, null> = {
+    moveTo: (x, y) => {
+      own.moveTo(x, y);
+    },
+    bezierCurveTo: (...points) => {
+      own.bezierCurveTo(...points);
+    },
+    closePath: () => undefined,
     setTransform: (...at) => {
       [a, , c, , e] = at;
     },
@@ -551,11 +560,13 @@ function redCanvas() {
     miterLimit: 10,
     fillRect: () => undefined,
     clearRect: () => undefined,
-    fill: (path) => keep(path, context.fillStyle),
-    stroke: (path) => keep(path, context.strokeStyle),
+    fill: (path: Path | CanvasFillRule) => keep(typeof path === "string" ? own : path, context.fillStyle),
+    stroke: (path?: Path | null | undefined) => keep(path ?? own, context.strokeStyle),
     save: () => undefined,
     restore: () => undefined,
-    beginPath: () => undefined,
+    beginPath: () => {
+      own = new Path();
+    },
     rect: () => undefined,
     clip: () => undefined,
     drawImage: () => undefined,
