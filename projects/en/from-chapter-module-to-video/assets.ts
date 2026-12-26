@@ -12,6 +12,15 @@ import sceneSheetSvg from "./pictures/scene-sheet.svg";
 import sheetSvg from "./pictures/sheet.svg";
 import tagSvg from "./pictures/tag.svg";
 
+/** The sentence of the example, and its speech by the English voice of aula, measured: its length in seconds, the start
+ * of each word as a share of it, the three sounds of "Moon" with their lengths in frames, and the end of that word. */
+export const EXAMPLE = {
+  text: "The Moon goes around the Earth.",
+  seconds: 1.69,
+  starts: [0, 0.089, 0.274, 0.481, 0.682, 0.8],
+  moon: { signs: ["m", "uː", "n"], frames: [5, 12, 7], end: 0.267 },
+} as const;
+
 /** Amber: code, and the time that it uses. */
 export const CODE = "#EBB24C";
 /** Violet: the engine, and what it makes. */
@@ -120,17 +129,17 @@ export function engine(width: number): m.Mobject & { window: m.Mobject; gears: m
 /** The tag that the code gets for the Moon in the engine: it has an outline of that Moon. */
 export const tag = (height: number): m.Mobject => m.Image(tagSvg, { height });
 
-/** The scene: one file for a chapter, with how its picture looks and moves. */
-export function scene(height: number): m.Mobject {
-  const time = m.VGroup(
-    m.Line([-height * 0.26, 0], [height * 0.26, 0]).setStroke(ENGINE, { width: 4 }),
-    ...[-0.26, -0.09, 0.15].map((x) => m.Dot([x * height, 0], { radius: height * 0.028, color: ENGINE })),
-  );
-  return m.VGroup(
-    m.Image(sceneSheetSvg, { height }),
-    panel(height * 0.56).moveTo([0, -height * 0.03]),
-    time.moveTo([0, -height * 0.31]),
-  );
+/** The scene: one for a chapter, with how its picture looks and moves. `angle` is the place of the Moon. */
+export function scene(height: number, angle = 0.9): m.Mobject & { sheet: m.Mobject; screen: Panel; time: m.Mobject } {
+  const sheet = m.Image(sceneSheetSvg, { height });
+  const screen = panel(height * 0.56, "finished", angle).moveTo([0, -height * 0.03]);
+  const time = m
+    .VGroup(
+      m.Line([-height * 0.26, 0], [height * 0.26, 0]).setStroke(ENGINE, { width: 4 }),
+      ...[-0.26, -0.09, 0.15].map((x) => m.Dot([x * height, 0], { radius: height * 0.028, color: ENGINE })),
+    )
+    .moveTo([0, -height * 0.31]);
+  return Object.assign(m.VGroup(sheet, screen, time), { sheet, screen, time });
 }
 
 /** The automatic check of aula: it measures, and it does not look at a picture. */
@@ -138,7 +147,7 @@ export const ruler = (width: number): m.Mobject => m.Image(rulerSvg, { width });
 
 /** A sheet of small pictures of the chapter, in the order of time: the Moon goes on in each one. `wrong` lights the
  * wrong half of the Moon in the fifth picture: the rules of aula cannot find that, and an agent that looks can. */
-export function contactSheet(width: number, wrong = false): m.Mobject & { pictures: Panel[] } {
+export function contactSheet(width: number, wrong = false): m.Mobject & { back: m.Mobject; pictures: Panel[] } {
   const pictures = Array.from({ length: 6 }, (_, i) => panel(width * 0.29, "finished", 0.9 + i * 0.5));
   const grid = m.VGroup(...pictures).arrangeInGrid({ rows: 2, cols: 3, buff: width * 0.03 });
   if (wrong) pictures[4]?.moon.rotate(m.PI);
@@ -146,16 +155,25 @@ export function contactSheet(width: number, wrong = false): m.Mobject & { pictur
     .RoundedRectangle({ width, height: width * 0.44, cornerRadius: width * 0.02 })
     .setStroke(INK, { width: 3 })
     .setFill("#11141B", { opacity: 1 });
-  return Object.assign(m.VGroup(back, grid), { pictures });
+  return Object.assign(m.VGroup(back, grid), { back, pictures });
 }
 
-/** The site: a folder. `contents` look out of it. */
-export function folder(width: number, ...contents: m.Mobject[]): m.Mobject {
+/** The site: a folder. `contents` look out of it, between its back and its front. */
+export function folder(width: number, ...contents: m.Mobject[]): m.Mobject & { back: m.Mobject; front: m.Mobject } {
   const back = m.Image(folderBackSvg, { width });
   const front = m.Image(folderFrontSvg, { width }).moveTo([0, -width * 0.135]);
   const inside = m.VGroup(...contents).arrange(m.RIGHT, { buff: width * 0.06 });
-  return m.VGroup(back, ...(contents.length > 0 ? [inside.moveTo([0, width * 0.2])] : []), front);
+  const group = m.VGroup(back, ...(contents.length > 0 ? [inside.moveTo([0, width * 0.2])] : []), front);
+  return Object.assign(group, { back, front });
 }
+
+/** A row or a tile of a file comes forward: it grows from its left end, so the left ends stay in one line. */
+export const forward = (part: m.Mobject, scale = 1.15): m.Animation =>
+  part.animate.scale(scale, { aboutPoint: [part.left(), part.getCenter()[1]] });
+
+/** The gears of `machine` turn, one against the other. */
+export const turn = (machine: { gears: m.Mobject[] }, runTime = 1): m.Animation =>
+  m.AnimationGroup(...machine.gears.map((gear, i) => m.Rotate(gear, (i === 0 ? 1 : -1) * m.PI * 0.75, { runTime })));
 
 /** Two parts of the speech of a chapter with silence between them, for a move that is longer than its words. */
 export const silence = (width: number): m.Mobject =>

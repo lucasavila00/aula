@@ -7,6 +7,7 @@ import { m } from "@beff/aula";
 import { moon, panel } from "example-kit/request-video";
 
 import {
+  EXAMPLE,
   chapterFile,
   codePanel,
   contactSheet,
@@ -29,21 +30,29 @@ const row = (y: number, ...items: m.Mobject[]) =>
     .moveTo([0, y]);
 
 const CODE = `say\`The Moon goes around the Earth.\`,
-show\`the Moon moves on its orbit\`\`50%\`((s) => {
-  s.play(m.MoveAlongPath(moon, orbit));
+show\`the Moon moves\`\`50%\`((s) => {
+  s.play(
+    m.MoveAlongPath(moon, orbit),
+  );
 }),`;
 
-/** The sounds of the word Moon. */
-const MOON = ["m", "uː", "n"];
-
-const STARTS = [0, 0.12, 0.3, 0.45, 0.68, 0.78];
+const MOON = EXAMPLE.moon.signs;
+const STARTS = EXAMPLE.starts;
 
 export default () => {
   const holds = engine(2.2);
   const kept = m.VGroup(holds, moon(0.7).moveTo(holds.window.getCenter()));
   return m.VGroup(
     row(2.95, chapterFile(1.8), chapterFile(1.8, false), engine(2.2), kept, scene(1.8), tag(0.7), ruler(1.6)),
-    row(0.9, codePanel(CODE, 15), sounds(MOON, [0.7, 0.7, 0.7]), sounds(MOON, [0.6, 1.2, 0.5])),
+    row(
+      0.9,
+      codePanel(CODE, 13),
+      sounds(MOON, [0.7, 0.7, 0.7]),
+      sounds(
+        MOON,
+        EXAMPLE.moon.frames.map((n) => n * 0.1),
+      ),
+    ),
     row(-0.45, speech(2.4, 0.6, STARTS), moveTime(1, 1.2), moveTime(1.8, 0.01), silence(1), reader(1.4, 0.4)),
     row(
       -1.95,
