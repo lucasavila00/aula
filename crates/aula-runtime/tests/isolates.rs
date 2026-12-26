@@ -4,11 +4,14 @@
 mod runs;
 mod support;
 
-use std::fs;
-use std::path::Path;
+use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
+use std::sync::mpsc::{Receiver, channel};
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
+use std::{fs, io, thread};
 
-use aula_runtime::{Folders, Limits, RunError};
+use aula_runtime::{Files, Folders, Kept, Kind, Limits, Module, Program, RunError};
 use runs::{LIMITS, MEMORY, run_with, text_in};
 use support::{Output, host, program};
 
@@ -192,4 +195,122 @@ fn the_voice_has_the_threads_that_the_memory_holds() {
     assert_eq!(at_once(64, 4 << 30), "12,1");
     assert_eq!(at_once(4, 4 << 30), "4,1");
     assert_eq!(at_once(64, 512 << 20), "1,1");
+}
+
+/// Files whose only file has its bytes when the test sends a message.
+struct Held(Mutex<Receiver<()>>);
+
+/// A function of `Files` that no code of the test calls.
+fn unused<T>() -> io::Result<T> {
+    Err(io::ErrorKind::Unsupported.into())
+}
+
+impl Files for Held {
+    fn read(&self, _: &Path) -> io::Result<Vec<u8>> {
+        self.0.lock().expect("no panic").recv().expect("the test sends");
+        Ok(Vec::new())
+    }
+    fn write(&self, _: &Path, _: &[u8]) -> io::Result<()> {
+        unused()
+    }
+    fn list(&self, _: &Path) -> io::Result<Vec<(String, Kind)>> {
+        unused()
+    }
+    fn stat(&self, _: &Path, _: bool) -> io::Result<(Kind, u64)> {
+        unused()
+    }
+    fn make_folder(&self, _: &Path) -> io::Result<()> {
+        unused()
+    }
+    fn remove_file(&self, _: &Path) -> io::Result<()> {
+        unused()
+    }
+    fn remove_folder(&self, _: &Path) -> io::Result<()> {
+        unused()
+    }
+    fn rename(&self, _: &Path, _: &Path) -> io::Result<()> {
+        unused()
+    }
+    fn real(&self, _: &Path) -> io::Result<PathBuf> {
+        unused()
+    }
+}
+
+/// The most time of a step in the two tests of it.
+const STEP: Duration = Duration::from_millis(500);
+
+/// The modules of a run that gives `task`, a function, one call.
+fn one_step(task: &str) -> BTreeMap<String, Module> {
+    let main = format!(
+        "export const serve = (_, host) => {task};
+         export async function run(args, host) {{
+             const {{ value }} = await host.isolates.run(host.isolates.add(null), null);
+             return value;
+         }}"
+    );
+    [("main.js".to_owned(), main.into())].into()
+}
+
+/// The step of one run ends with its time. The next run has the place of it.
+#[test]
+fn a_step_with_no_end_ends_its_run() {
+    let kept = Arc::new(Kept::new(1));
+    let ran = |task: &str| {
+        let modules = one_step(task);
+        let program = Program { kept: Arc::clone(&kept), step: STEP, ..program(&modules, LIMITS) };
+        program.run(&[], host(folders(&[])).0)
+    };
+    assert_eq!(ran("() => { for (;;); }"), Err(RunError::Step(STEP)));
+    // A module that the code of the run loads, as a chapter: the first isolate runs it.
+    let chapter = "
+        export async function run(args, host) {
+            await host.importModule('file:///made/chapter.js', () => 'for (;;) {}');
+            return 0;
+        }";
+    let modules = [("main.js".to_owned(), chapter.to_owned().into())].into();
+    let program = Program { step: STEP, ..program(&modules, LIMITS) };
+    assert_eq!(program.run(&[], host(folders(&[])).0), Err(RunError::Step(STEP)));
+    assert_eq!(ran("() => ({ value: 7 })"), Ok(7));
+}
+
+/// The job of the step ends after the most time of a step.
+#[test]
+fn a_step_that_waits_for_a_job_is_not_a_loop() {
+    let modules = one_step(
+        "() => host.draw.firstFrame('scene').then(() => ({ value: 1 }), () => ({ value: 2 }))",
+    );
+    let (send, held) = channel();
+    let job = thread::spawn(move || {
+        thread::sleep(STEP * 2);
+        send.send(()).expect("the job waits");
+    });
+    let program = Program { step: STEP, ..program(&modules, LIMITS) };
+    // The empty file is no scene.
+    assert_eq!(program.run(&[], host(Held(Mutex::new(held))).0), Ok(2));
+    job.join().expect("no panic");
+}
+
+/// The memory is free when the run gives its calls, and it is not when the threads start their isolates: one isolate does
+/// all the calls.
+#[test]
+fn with_little_free_memory_one_isolate_does_all_the_calls() {
+    let main = "
+        let calls = 0;
+        export const serve = () => async () => {
+            await new Promise((done) => setTimeout(done, 5));
+            return { value: ++calls };
+        };
+        export async function run(args, host) {
+            const start = host.isolates.add(null);
+            const all = await Promise.all([1, 2, 3, 4].map(() => host.isolates.run(start, null)));
+            host.stdout(all.map(({ value }) => value).sort().join());
+            return 0;
+        }";
+    let modules = [("main.js".to_owned(), main.to_owned().into())].into();
+    let (mut host, output) = host(folders(&[]));
+    let run = thread::current().id();
+    host.free = Arc::new(move || if thread::current().id() == run { 5 << 32 } else { 0 });
+    let limits = Limits::Machine { memory: 1 << 30 };
+    assert_eq!(program(&modules, limits).run(&[], host), Ok(0));
+    assert_eq!(output.stdout.take(), "1,2,3,4");
 }

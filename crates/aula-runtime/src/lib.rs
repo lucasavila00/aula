@@ -19,6 +19,7 @@
 //!     modules: &modules,
 //!     entry: "main.js",
 //!     limits: aula_runtime::Limits::Run { memory: 2 << 30, time: Duration::from_secs(60) },
+//!     step: Duration::from_secs(10),
 //!     kept: Arc::new(aula_runtime::Kept::new(8)),
 //!     stop: aula_runtime::RunStop::default(),
 //! };
@@ -107,7 +108,8 @@
 //! gives `last: true`, the next call gets a new isolate.
 //!
 //! The number of isolates follows `Env::cores` and `Host::free_memory`, as that of the threads that draw. The memory
-//! limit of a `Run` bounds it too. The `host` of
+//! limit of a `Run` bounds it too. Each isolate after the first one starts only when 1 GB and the memory of an isolate
+//! (384 MB) are free at that moment: other runs and programs use the same memory. The `host` of
 //! an isolate reads the files of the run and has `fs.keep`. Its output goes to the run with the result of the
 //! call. Each other change, a request and a program are an error. It has no `types` and no `isolates`. The end of the
 //! run ends each isolate.
@@ -185,6 +187,15 @@
 //! | --- | --- | --- | --- |
 //! | `Machine` | A person who runs their own code | The JavaScript heap of each isolate has the limit of Node on that machine. The array buffers and the WebAssembly memories have none. | No limit |
 //! | `Run` | A server | `memory`: the JavaScript heap, the array buffers and the WebAssembly memories of all the isolates together, and the models of `voice` with their work spaces | `time`, since the start of the run |
+//!
+//! With each of the two, a step has the time `Program::step`. It ends a run whose code has a loop with no end.
+//!
+//! | Isolate | A step |
+//! | --- | --- |
+//! | The one of `run` | What the code does from one wait for other work to the next one |
+//! | Each of the `isolates` | All that it does for one call, its start too |
+//!
+//! The time in which a step waits for native code (`draw`, `voice`), for a person or for another program does not count.
 //!
 //! A run that goes over a limit in one of its isolates ends with an error, and the runtime continues. The limits are for code
 //! that has a defect. They are not a wall against code that attacks the runtime:
@@ -282,6 +293,9 @@ pub struct Program<'a> {
     pub entry: &'a str,
     /// The limits of a run.
     pub limits: Limits,
+    /// The most time of one step: what the code of `run` does from one wait to the next one, or what an isolate of
+    /// `isolates` does for one call. The time in which a step waits, for example for a sentence, does not count.
+    pub step: Duration,
     /// What the process keeps from one run to the next. Give each run the same value.
     pub kept: Arc<Kept>,
     /// Stops the run from another thread.
@@ -332,6 +346,16 @@ pub enum Limits {
     },
 }
 
+impl Limits {
+    /// The part of `free` bytes that a run can use: no more than its limit.
+    fn free_of(self, free: u64) -> u64 {
+        match self {
+            Self::Machine { .. } => free,
+            Self::Run { memory, .. } => free.min(memory as u64),
+        }
+    }
+}
+
 impl Program<'_> {
     /// Calls `run(args, host)` in a new isolate, on this thread: the exit code. Its other isolates are on their own
     /// threads, and end before it gives the exit code.
@@ -348,8 +372,8 @@ impl Program<'_> {
 pub trait Host {
     /// The values of `host.env`.
     fn env(&self) -> Env;
-    /// The free memory of the machine in bytes.
-    fn free_memory(&self) -> u64;
+    /// Gives the free memory of the machine now. Each thread that starts an isolate asks it.
+    fn free_memory(&self) -> FreeMemory;
     /// Writes `text` as it is, with no added newline.
     ///
     /// # Errors
@@ -403,6 +427,9 @@ pub trait Host {
     fn tsc(&self) -> io::Result<PathBuf>;
 }
 
+/// The free memory of the machine now, in bytes.
+pub type FreeMemory = Arc<dyn Fn() -> u64 + Send + Sync>;
+
 /// Whether the code can send a request to a URL, which has its scheme and its host in lower case. It is
 /// asked for the URL of each redirect too.
 pub type MayFetch = Arc<dyn Fn(&str) -> bool + Send + Sync>;
@@ -435,6 +462,8 @@ pub enum RunError {
     Memory(usize),
     /// The run took more time than its limit.
     Time(Duration),
+    /// A step took more time than `Program::step`.
+    Step(Duration),
     /// Another thread stopped the run (`RunStop::stop`).
     Stopped,
 }
@@ -447,6 +476,12 @@ impl fmt::Display for RunError {
                 write!(f, "the run used more than its {} MB of memory", limit >> 20)
             }
             Self::Time(limit) => write!(f, "the run took more than its {limit:?}"),
+            Self::Step(limit) => write!(
+                f,
+                "error: a chapter ran for {} s and did not end\n  \
+                 fix: look for a loop with no end in the code of the chapter",
+                limit.as_secs_f64()
+            ),
             Self::Stopped => f.write_str("the run was stopped"),
         }
     }

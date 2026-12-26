@@ -183,6 +183,12 @@ double-the-side.ts
 - A fix prints as `fix:` below the first finding that has it. A later finding with the same fix does not print it again.
 - A video prints at most 5 lines of each code, then one line with a count such as `… 12 more layout-frame: aula check --video <id> --json gives all`. `--json` has no cap.
 - Fix the first error first. A later error can come from it.
+- A chapter whose code runs for 60 s ends the command. Only this text prints, with no place, and the exit code is 1:
+
+```text
+error: a chapter ran for 60 s and did not end
+  fix: look for a loop with no end in the code of the chapter
+```
 
 ### The types
 

@@ -22,6 +22,7 @@ let program = aula_runtime::Program {
     modules: &modules,
     entry: "main.js",
     limits: aula_runtime::Limits::Run { memory: 2 << 30, time: Duration::from_secs(60) },
+    step: Duration::from_secs(10),
     kept: Arc::new(aula_runtime::Kept::new(8)),
     stop: aula_runtime::RunStop::default(),
 };
@@ -108,7 +109,8 @@ promise gives `value`, and in `printed` what the isolate wrote in the call. Afte
 gives `last: true`, the next call gets a new isolate.
 
 The number of isolates follows `Env::cores` and `Host::free_memory`, as that of the threads that draw. The memory
-limit of a `Run` bounds it too. The `host` of
+limit of a `Run` bounds it too. Each isolate after the first one starts only when 1 GB and the memory of an isolate
+(384 MB) are free at that moment: other runs and programs use the same memory. The `host` of
 an isolate reads the files of the run and has `fs.keep`. Its output goes to the run with the result of the
 call. Each other change, a request and a program are an error. It has no `types` and no `isolates`. The end of the
 run ends each isolate.
@@ -186,6 +188,15 @@ With the variable `NODE_USE_ENV_PROXY=1` of `Env`, the requests go through a pro
 | --- | --- | --- | --- |
 | `Machine` | A person who runs their own code | The JavaScript heap of each isolate has the limit of Node on that machine. The array buffers and the WebAssembly memories have none. | No limit |
 | `Run` | A server | `memory`: the JavaScript heap, the array buffers and the WebAssembly memories of all the isolates together, and the models of `voice` with their work spaces | `time`, since the start of the run |
+
+With each of the two, a step has the time `Program::step`. It ends a run whose code has a loop with no end.
+
+| Isolate | A step |
+| --- | --- |
+| The one of `run` | What the code does from one wait for other work to the next one |
+| Each of the `isolates` | All that it does for one call, its start too |
+
+The time in which a step waits for native code (`draw`, `voice`), for a person or for another program does not count.
 
 A run that goes over a limit in one of its isolates ends with an error, and the runtime continues. The limits are for code
 that has a defect. They are not a wall against code that attacks the runtime:

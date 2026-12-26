@@ -61,7 +61,7 @@ V8 compiles the WebAssembly of the engine one time at each start, for all the is
 
 ### Limits
 
-`AULA_SERVER` gives the limits of a build on a server. A person runs their own code, so a command has no time limit. The JavaScript heap has the limit that
+`AULA_SERVER` gives the limits of a build on a server. A person runs their own code, so a command has no time limit. The code of a chapter that runs for 60 s with no end stops the command. The JavaScript heap has the limit that
 Node has on the same machine (4 GB with 16 GB of memory or more). The array buffers and the
 WebAssembly memories have no limit, as in Node.
 
