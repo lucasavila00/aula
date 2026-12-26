@@ -1697,7 +1697,7 @@ export function Rotating(
   } = {},
 ): Animation {
   const { angle, aboutPoint, aboutEdge, ...rest } = opts;
-  const handle = engine().rotating(raw(mobject), angle ?? TAU, aboutPoint ?? undefined, aboutEdge ?? [0, 0]);
+  const handle = engine().rotating(raw(mobject), angle ?? TAU, aboutPoint, aboutEdge ?? [0, 0]);
   return engineAnimation(Animation, handle, mobject, { runTime: 5, ...rest }, { rate: linear });
 }
 

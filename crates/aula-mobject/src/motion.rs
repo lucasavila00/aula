@@ -19,6 +19,7 @@ use crate::rate::{Named, Rate};
 /// The point that a rotation turns about.
 #[derive(Clone, Copy)]
 pub enum Pivot {
+    /// This point.
     Point(P),
     /// The critical point of the object in this direction, when the rotation begins
     /// ([`Mob::critical`]).
