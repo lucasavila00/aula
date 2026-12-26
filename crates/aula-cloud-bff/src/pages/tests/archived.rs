@@ -184,7 +184,7 @@ async fn the_queue_has_no_name_of_an_archived_project() {
     install.sign_in("bruno").await;
     install.archive().await;
     install
-        .sql("UPDATE builds SET state = 'queued', queued_at = created_at, ended_at = NULL WHERE branch = 'main'")
+        .sql("UPDATE builds SET state = 'queued', site = NULL, queued_at = created_at, ended_at = NULL WHERE branch = 'main'")
         .await;
     let (_, mut props) = install.page_of("bruno", "/builds").await;
     let row = props["queue"]["builds"][0].take();

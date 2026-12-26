@@ -5,6 +5,7 @@ use aula_cloud_store::activity::{Action, Draft, OnVideo, platform};
 use aula_cloud_store::iso;
 use aula_cloud_store::projects::Project;
 use sqlx::Result;
+use sqlx::types::Json;
 
 use crate::answer::Failure;
 use crate::levels::Reader;
@@ -158,7 +159,7 @@ impl Server {
                runs AS (
                  SELECT id, COUNT(*) FILTER (WHERE same IS DISTINCT FROM before) OVER (ORDER BY id) AS run FROM pairs
                ), rows AS (SELECT MAX(id) AS id, COUNT(*) AS times FROM runs GROUP BY run)
-               SELECT at, email, platform, action, times AS "times!"
+               SELECT at, email, platform, action AS "action: Json<Action>", times AS "times!"
                FROM rows JOIN activity USING (id) JOIN people ON people.id = person
                ORDER BY activity.id DESC LIMIT $1 OFFSET $2"#,
             count,
@@ -169,7 +170,7 @@ impl Server {
         let projects = self.readable_projects(reader).await?;
         let mut items = Vec::new();
         for row in rows {
-            let action: Action = serde_json::from_str(&row.action)?;
+            let Json(action) = row.action;
             items.push(ActivityRow {
                 href: self.href_of(&action, &projects).await?,
                 person: row.email,

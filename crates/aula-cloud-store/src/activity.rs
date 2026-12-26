@@ -2,6 +2,7 @@
 
 use aula_cloud_contract::{Platform, Visibility};
 use serde::{Deserialize, Serialize};
+use sqlx::types::Json;
 use sqlx::{PgConnection, PgExecutor, Result};
 
 use crate::Failure;
@@ -43,11 +44,11 @@ pub fn platform(column: &str) -> Platform {
 }
 
 /// One action, as the column `action` of `activity` has it in JSON. It has the names of the time of the
-/// action.
+/// action. The column `project` of `activity` is its field `project`, so each variant has one.
 ///
 /// A variant and its fields never change, and are never removed: rows have them. An action that needs other
 /// data gets a new variant, such as `ProjectRenamedV2`.
-#[derive(Serialize, Deserialize)]
+#[derive(Debug, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "camelCase", rename_all_fields = "camelCase")]
 pub enum Action {
     /// A new project.
@@ -143,7 +144,7 @@ pub enum Action {
 }
 
 /// The draft of an action. Its fields are fields of the variant, with the same rule.
-#[derive(Serialize, Deserialize)]
+#[derive(Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Draft {
     /// The id of the project.
@@ -157,7 +158,7 @@ pub struct Draft {
 }
 
 /// The comment of an action, and its video. Its fields are fields of the variant, with the same rule.
-#[derive(Serialize, Deserialize)]
+#[derive(Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct OnVideo {
     /// The id of the project.
@@ -173,7 +174,7 @@ pub struct OnVideo {
 }
 
 /// The thread of an action, and its draft. Its fields are fields of the variant, with the same rule.
-#[derive(Serialize, Deserialize)]
+#[derive(Debug, Serialize, Deserialize)]
 pub struct OnDraft {
     /// The draft.
     #[serde(flatten)]
@@ -209,13 +210,12 @@ pub async fn record(
     by: Actor<'_>,
     action: &Action,
 ) -> Result<(), Failure> {
-    let (action, platform) = (serde_json::to_string(action)?, by.column());
     sqlx::query!(
         "INSERT INTO activity (at, person, platform, action)
          VALUES (now(), $1, $2, $3)",
         by.person.key(),
-        platform,
-        action,
+        by.column(),
+        Json(action) as _,
     )
     .execute(connection)
     .await?;
