@@ -48,6 +48,11 @@ pub(crate) fn note_lacking(chosen: Chosen, content: &str, missing: &mut Vec<char
     }
 }
 
+/// The letter of the glyph at byte `at` of `text` ([`Mob::letter`]).
+pub(crate) fn letter_at(text: &str, at: usize) -> u64 {
+    text[at..].chars().next().map_or(0, |c| u64::from(u32::from(c)))
+}
+
 /// The filled style of glyphs in `color`.
 pub(crate) fn glyph_style(color: Color) -> Style {
     Style {
@@ -492,8 +497,8 @@ pub fn text_styled(
             let (shaped, advance) = shape_run(chosen, run, em, [pen, baseline]);
             for (at, path) in shaped {
                 let at = start + run_start + at;
-                let mob = Mob::new(Kind::Shape, path, glyph_style(keyed(&colours, at, color)));
-                glyphs.push(mob.named("VMobjectFromSVGPath"));
+                let style = glyph_style(keyed(&colours, at, color));
+                glyphs.push(Mob::glyph(letter_at(content, at), path, style));
             }
             pen += advance;
             run_start = end;

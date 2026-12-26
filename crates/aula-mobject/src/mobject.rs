@@ -198,6 +198,8 @@ pub struct Node {
     pub(crate) kind: Kind,
     /// The Manim class it stands for ("Rectangle", "VGroup", ...), for audit messages.
     pub(crate) name: &'static str,
+    /// The letter of a glyph of a text or a formula ([`Mob::letter`]); 0 for another node.
+    pub(crate) letter: u64,
     /// Functions run on each step of each play and wait (Manim updaters), each with an
     /// optional key for [`Mob::remove_updater`] and its [`Clock`]. Not copied by [`Mob::copy`].
     pub(crate) updaters: Vec<Hook>,
@@ -466,6 +468,7 @@ impl Mob {
                 Kind::Loop(_) => "Loop",
             },
             kind,
+            letter: 0,
             updaters: Vec::new(),
             updating_suspended: false,
             target: None,
@@ -526,6 +529,19 @@ impl Mob {
     /// Marks the node as written last by the declared animation of `token`.
     pub(crate) fn own(&self, token: u32) {
         self.0.owner.set(token);
+    }
+
+    /// A glyph of a text or a formula, which draws `letter` with `path`.
+    pub(crate) fn glyph(letter: u64, path: Path, style: Style) -> Mob {
+        let m = Mob::new(Kind::Shape, path, style).named("VMobjectFromSVGPath");
+        m.node_mut().letter = letter;
+        m
+    }
+
+    /// The letter that a glyph of a text or a formula draws, as a number; 0 for another node. Two
+    /// glyphs with other letters are other shapes, also when they have the same number of points.
+    pub fn letter(&self) -> u64 {
+        self.node().letter
     }
 
     /// The serial number of the node: no two nodes of one process have the same one.
@@ -1151,6 +1167,7 @@ impl Mob {
             arranged: 0,
             kind: n.kind.clone(),
             name: n.name,
+            letter: n.letter,
             updaters: Vec::new(),
             updating_suspended: false,
             target: None,
@@ -1260,6 +1277,7 @@ impl Mob {
         n.set_children(std::mem::take(&mut src.children));
         n.kind = src.kind.clone();
         n.name = src.name;
+        n.letter = src.letter;
         drop(n);
         self.clone()
     }
@@ -1795,6 +1813,7 @@ fn take_looks(a: &Mob, b: &Mob) {
         n.style = from.style;
         n.kind.clone_from(&from.kind);
         n.name = from.name;
+        n.letter = from.letter;
     }
     let (xs, ys) = (a.children(), b.children());
     for (x, y) in xs.iter().zip(&ys) {

@@ -1,6 +1,6 @@
-//! The memory of a long chapter (#901, step 1): a layer is written when its leaf leaves the
-//! stage, and its looks are freed. So the recording of a paragraph that ends does not stay in
-//! memory as looks: each paragraph adds only its layers to the memory of the chapter.
+//! The memory of a long chapter (#901, step 1): a leaf that leaves the stage
+//! keeps its segments and no look. So each paragraph that ends adds only its layers to the memory
+//! of the chapter.
 //!
 //! This test target has `harness = false`: it runs as one process with one thread, so the peak
 //! of the counting allocator is the peak of the chapter that it measures.
@@ -104,9 +104,8 @@ fn chapter(paragraphs: usize) -> Used {
 }
 
 /// The memory that a paragraph adds is the size of its layers, not of its looks. At its peak,
-/// the heap has the written layers, the buffers of the scene bytes and the scene bytes: 25 more
-/// paragraphs add less than 5 times the bytes that they add to the scene. (Before the layers
-/// were written and freed, they added 10 times: each look stayed until the end.)
+/// the heap has the segments, the buffers of the scene bytes and the scene bytes: 25 more
+/// paragraphs add less than 5 times the bytes that they add to the scene.
 fn a_paragraph_that_ended_keeps_only_its_layers() {
     let (short, long) = (chapter(25), chapter(50));
     println!(

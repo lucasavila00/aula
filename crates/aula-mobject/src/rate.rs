@@ -36,6 +36,16 @@ impl Rate {
         }
     }
 
+    /// Whether `other` is the same function: two functions of the host are the same when they give
+    /// the same table ([`Rate::table`]).
+    pub fn same(&self, other: &Rate) -> bool {
+        match (self, other) {
+            (Rate::Named(a), Rate::Named(b)) => a == b,
+            (Rate::Custom(a), Rate::Custom(b)) => Rc::ptr_eq(a, b) || self.table() == other.table(),
+            _ => false,
+        }
+    }
+
     /// The values at [`TABLE`] even points of 0 to 1: `t = k / (TABLE - 1)`.
     pub fn table(&self) -> Vec<f32> {
         (0..TABLE).map(|k| self.at(k as f64 / (TABLE - 1) as f64) as f32).collect()

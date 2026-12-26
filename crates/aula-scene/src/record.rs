@@ -1,23 +1,22 @@
-//! Recording a chapter frame by frame.
+//! Recording a chapter step by step.
 //!
-//! The [`Recorder`] is the engine's frame sink: on every frame it reads each drawn
-//! family member (a "leaf": a node with points) and keeps its look (outline in pixels,
-//! fill, stroke) only when it changes. A leaf on screen for a stretch of frames is one span,
-//! and one layer of the scene ([`crate::scene`]):
+//! The [`Recorder`] is the engine's frame sink: on every step it reads each drawn
+//! family member (a "leaf": a node with points) and its look (outline in pixels, fill, stroke). A
+//! leaf on screen for a stretch of steps is one span, and one layer of the scene
+//! ([`crate::scene`]). A span is a list of [`Part`]s, in time order: each one is a segment of the
+//! scene.
 //!
-//! - the outline as bezier paths, the fill and stroke colours and opacities;
-//! - a change that only moves or scales the outline becomes keys of the layer transform
-//!   (position, scale), so moving text keeps one path per glyph;
-//! - any other change keys the path itself. Consecutive frames interpolate linearly only when
-//!   both use the same encoding (`Encoding::joins`); else the earlier one holds until the next
-//!   frame.
-//!
-//! A span does not keep each look. Looks with the same paths and points whose points are on one
-//! straight line are a [`Line`]: the span keeps the first look and the farthest look of the line,
-//! and for each change only its place on the line and its fill and stroke. A look that is not on
-//! the line starts a new line. A straight morph (`start + w × (end − start)` for each point, with
-//! any rate function and lag) is one line, so the recording of a move does not grow with its
-//! frames (#861).
+//! - **An animation** that the engine can describe declares the segments of its leaves when it
+//!   begins ([`FrameSink::declare`]). The recorder reads no look of a declared leaf in its
+//!   animation. When another writer changes the leaf (its owner mark is not the animation's), the
+//!   segment ends at the step before.
+//! - **Code** that changes a leaf (an updater, `alwaysRedraw`, an animation of the host, a second
+//!   writer of a declared leaf) runs in the steps of its play ([`FrameSink::steps`]). Each new look
+//!   goes to the thinning of the leaf ([`crate::keys`]), which keeps the key shapes that the
+//!   movement needs. The place of a key is the progress of the play on the speed curve that all
+//!   its animations share, when they have one and it only rises; else on the time of the play. So
+//!   a shape that follows an object needs two keys.
+//! - **Between plays**, a new look is a new outline and paint from the frame that shows it.
 //!
 //! Layers keep the engine's drawing order. Text is already glyph outlines, so there are no text
 //! layers or fonts. A picture ([`aula_mobject::Kind::Image`]) is a rectangle with the bytes of its
@@ -26,39 +25,24 @@
 //! the recording takes the layers of its round and gives them a clock that starts there
 //! ([`Run`]); the layers come after the layer of each span of the loop.
 //!
-//! **Times.** Each recorded frame has its time on the output frame grid. Outside a move, it is
-//! a whole frame. A move runs once and records each of its parts on a tape that is never
-//! shorter than the part. When the move ends, the engine compresses each part to its final
-//! length ([`FrameSink::retime`]): the frames of the tape get times between whole frames, and
-//! the last frame of each part lands on the last whole frame of the part. A key keeps the
-//! time of its frame. Layer in and out points round up to the next whole frame, and so does a
-//! hold key when no key follows it before that frame: an instant change stays on the
-//! grid. The recording that keeps every look ([`Recording::oracle`]) keeps the time of a hold
-//! key of a shape, so a test sees the frames of a compressed move. A property keeps one key for each output frame at most, and a second one only
-//! where a hold needs it. A linear key that lies within a small error of the line between
-//! its kept neighbours is left out ([`crate::keys`]).
+//! **Times.** Each recorded step has its time in output frames. A move runs once and records each
+//! of its parts on a tape that is never shorter than the part. When the move ends, the engine
+//! compresses each part to its final length ([`FrameSink::retime`]), and the last step of each
+//! part lands on the last whole frame of the part. A segment draws after the time of the step
+//! before its first one. The keys have no time of their own, only a place in their play. Layer in
+//! and out points round up to the next whole frame.
 //!
-//! **Declarations.** An animation that the engine can describe declares the segments of its
-//! leaves when it begins ([`FrameSink::declare`]). The recorder keeps no look of a declared leaf
-//! on the frames of its animation, only the segment. When another writer changes the leaf (its
-//! owner mark is not the animation's), the segment ends at the frame before, and the leaf is
-//! observed again (kind `raw`).
-//!
-//! **Limit.** [`RECORDING_BYTES`] bounds what the recording keeps: the looks of the spans that
-//! are not written, the outline pool and the keys of the written `raw` segments. A written span
-//! gives back the bytes of its looks.
+//! **Limit.** [`RECORDING_BYTES`] bounds what the recording keeps: the outline pool, the keys and
+//! the rate tables.
 //!
 //! **Lifetime.** A leaf is known by its serial number ([`Mob::id`]): the recording keeps no
-//! node. When a span is closed and the times of its frames are final (its leaf left the stage,
-//! and its move ended), the recording writes its layer ([`crate::scene::Layer`], in `f32`) and
-//! frees its looks. So the memory of a long chapter is the layers that it wrote and the looks
-//! of the leaves on screen, not every look of the chapter.
+//! node, and one look of each leaf on screen.
 //!
-//! **Cost.** A frame reads only the nodes written since the frame before it
+//! **Cost.** A step reads only the nodes written since the step before it
 //! ([`aula_mobject::take_written`]): a leaf that no one wrote looks as it did. The recording walks
 //! the stage only when its list or the children of a node changed ([`aula_mobject::structure`]),
 //! or when a written leaf starts or stops to draw or changes its place in the drawing order. So
-//! a frame where few leaves move costs those leaves, not the stage. The drawing order of the
+//! a step where few leaves move costs those leaves, not the stage. The drawing order of the
 //! spans is a linked list ([`Order`]).
 //!
 //! **The camera.** The camera mode of a chapter ([`aula_stage::camera`]) moves the content over
@@ -70,26 +54,22 @@ use std::rc::Rc;
 
 use aula_mobject::declare::{Clock as DeclaredClock, Parent, Segment as DeclaredSegment};
 use aula_mobject::limits::{Breach, grouped};
+use aula_mobject::rate::{Named, Rate, table_at};
 use aula_mobject::{ImageFile, Mob, SCALE};
 use aula_stage::camera::Key;
 use aula_stage::{FrameSink, Place};
 
-use crate::keys::Keying;
-use crate::scene::Layer;
+use crate::keys::{Thinning, paint_of};
+use crate::scene::{Kind, Layer, RATE_TABLE, ShapeKey, Timing};
 
 pub(crate) type Pt = [f64; 2];
 
 /// The most shapes of the content (not the chrome) in one frame. A frame of 854 × 480 pixels
 /// cannot show more marks than this as separate shapes.
 pub const SHAPES: usize = 20_000;
-/// The most bytes of the looks that the recording of one chapter keeps. The engine is wasm32:
-/// 4 GB for the recording, the scene and its copy.
+/// The most bytes that the recording of one chapter keeps. The engine is wasm32: 4 GB for the
+/// recording, the scene and its copy.
 pub const RECORDING_BYTES: usize = 1 << 30;
-
-/// The bytes that the recording keeps for `look` (an estimate: the points and the vectors).
-fn look_bytes(look: &Look) -> usize {
-    96 + look.paths.iter().map(|b| 80 + 3 * size_of::<Pt>() * b.v.len()).sum::<usize>()
-}
 
 /// One closed or open bezier path (pixels, y down; tangents relative to
 /// their vertex).
@@ -101,7 +81,27 @@ pub(crate) struct Bez {
     pub(crate) closed: bool,
 }
 
-/// What a leaf looks like on one frame.
+impl Bez {
+    /// The number of its curves: a closed path ends with the curve back to its start.
+    pub(crate) fn curves(&self) -> usize {
+        if self.closed { self.v.len() } else { self.v.len().saturating_sub(1) }
+    }
+
+    /// Gives `to` each point as the scene stores it ([`crate::scene::Path`]): the start, then the
+    /// two handles and the end of each curve.
+    pub(crate) fn points(&self, mut to: impl FnMut(Pt)) {
+        let add = |a: Pt, d: Pt| [a[0] + d[0], a[1] + d[1]];
+        self.v.first().into_iter().for_each(|&start| to(start));
+        for j in 0..self.curves() {
+            let next = (j + 1) % self.v.len();
+            to(add(self.v[j], self.o[j]));
+            to(add(self.v[next], self.i[next]));
+            to(self.v[next]);
+        }
+    }
+}
+
+/// What a leaf looks like on one step.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct Look {
     pub(crate) paths: Vec<Bez>,
@@ -113,6 +113,8 @@ pub(crate) struct Look {
     pub(crate) ends: [u8; 2],
     /// The file of a picture: its path has the four corners that place it.
     pub(crate) image: Option<Rc<ImageFile>>,
+    /// The letter of a glyph ([`Mob::letter`]).
+    pub(crate) letter: u64,
 }
 
 pub(crate) fn px(p: Pt) -> Pt {
@@ -166,6 +168,7 @@ pub(crate) fn look(m: &Mob, pool: &mut Pool) -> Option<Look> {
         ],
         ends: [cap(s.cap), join(s.joint)],
         image,
+        letter: m.letter(),
     })
 }
 
@@ -228,7 +231,7 @@ pub(crate) fn point_blocks(points: &[Pt], pool: &mut Pool, out: &mut Vec<Bez>) {
     }
 }
 
-/// The vectors of looks that did not change. A frame takes them from here instead of
+/// The vectors of looks that did not change. A step takes them from here instead of
 /// allocating, so only a look that is new allocates, and only until the pool has enough.
 #[derive(Default)]
 pub(crate) struct Pool {
@@ -250,7 +253,7 @@ impl Pool {
     }
 
     /// Takes `paths` back, with nothing in it: the next look starts with no path.
-    fn give_paths(&mut self, mut paths: Vec<Bez>) {
+    pub(crate) fn give_paths(&mut self, mut paths: Vec<Bez>) {
         for mut b in paths.drain(..) {
             b.v.clear();
             b.i.clear();
@@ -261,169 +264,7 @@ impl Pool {
     }
 }
 
-/// The error that a look may have from the line of its stretch, in pixels. The engine computes
-/// the points of a straight morph as `start + w × (end − start)`, so they are on the line to
-/// within the rounding of `f64` (about 1e-13 px). The bound is far below the 0.001 px of the
-/// points of the scene ([`crate::keys::r3`]).
-pub(crate) const LINE_ERROR: f64 = 1e-5;
-
-/// The error that the paint of a look may have from the line of its stretch. The engine
-/// interpolates the colours, the opacities and the width of a straight morph on the same line
-/// as its points (`Style::lerp`).
-const PAINT_ERROR: f64 = 1e-9;
-
-/// The fill (r, g, b, opacity) and the stroke (r, g, b, opacity, width in pixels) of a look.
-pub(crate) type Paint = ([f64; 4], [f64; 5]);
-
-fn paint_of(look: &Look) -> Paint {
-    (look.fill, look.stroke)
-}
-
-/// A stretch of looks whose points are on one straight line: the look at place `w` has the
-/// points `first + (w / reach) × (far − first)`. The places are in the unit of the first step
-/// (the second look of the stretch has the place 1). A straight morph records its first look
-/// and its farthest look, and one number for each frame between them. The paint of a look on
-/// the line is also on a line, most often: `first + (w / tint) × (paint − first)`.
-pub(crate) struct Line {
-    /// The first look of the stretch (place 0).
-    pub(crate) first: Rc<Look>,
-    /// The look of the stretch farthest from the first one (place `reach`): it gives the
-    /// direction of the line. The first look while the stretch has one place.
-    pub(crate) far: Rc<Look>,
-    /// The place of `far`; 0 while the stretch has one place.
-    pub(crate) reach: f64,
-    /// The paint at place `tint`: it gives the direction of the line of the paints.
-    pub(crate) paint: Paint,
-    /// The place of `paint`; 0 while the paints of the stretch have no direction.
-    pub(crate) tint: f64,
-}
-
-/// The numbers of the paths of a look: the vertices and the handles.
-fn numbers(paths: &[Bez]) -> impl Iterator<Item = f64> + '_ {
-    paths.iter().flat_map(|b| b.v.iter().chain(&b.i).chain(&b.o)).flatten().copied()
-}
-
-impl Line {
-    fn new(look: Rc<Look>) -> Line {
-        Line { paint: paint_of(&look), tint: 0.0, first: look.clone(), far: look, reach: 0.0 }
-    }
-
-    /// The paint at place `w`.
-    pub(crate) fn paint_at(&self, w: f64) -> Paint {
-        let first = paint_of(&self.first);
-        if self.tint == 0.0 {
-            return first;
-        }
-        let s = w / self.tint;
-        let at = |a: f64, b: f64| a + s * (b - a);
-        (
-            std::array::from_fn(|k| at(first.0[k], self.paint.0[k])),
-            std::array::from_fn(|k| at(first.1[k], self.paint.1[k])),
-        )
-    }
-
-    /// Whether the paint of `look` at place `w` is on the line of the paints. The first paint
-    /// that is not the first one, at a place that is not 0, gives the line its direction.
-    fn paint_on(&mut self, look: &Look, w: f64) -> bool {
-        let paint = paint_of(look);
-        let first = paint_of(&self.first);
-        if self.tint == 0.0 && paint != first && w != 0.0 {
-            (self.paint, self.tint) = (paint, w);
-            return true;
-        }
-        let at = self.paint_at(w);
-        let near =
-            |a: &[f64], b: &[f64]| a.iter().zip(b).all(|(a, b)| (a - b).abs() <= PAINT_ERROR);
-        let on = near(&paint.0, &at.0) && near(&paint.1, &at.1);
-        if on && w.abs() > self.tint.abs() {
-            (self.paint, self.tint) = (paint, w);
-        }
-        on
-    }
-
-    /// The place of `look` on the line, if its points are on it.
-    fn place(&self, look: &Look) -> Option<f64> {
-        if !crate::keys::same_structure(&self.first, look) {
-            return None;
-        }
-        if self.first.paths == look.paths {
-            return Some(0.0);
-        }
-        if self.reach == 0.0 {
-            // The second place of the stretch gives the direction of its line.
-            return Some(1.0);
-        }
-        let (mut dd, mut de) = (0.0, 0.0);
-        for ((a, b), l) in
-            numbers(&self.first.paths).zip(numbers(&self.far.paths)).zip(numbers(&look.paths))
-        {
-            let (d, e) = (b - a, l - a);
-            dd += d * d;
-            de += d * e;
-        }
-        let u = de / dd;
-        let on = numbers(&self.first.paths)
-            .zip(numbers(&self.far.paths))
-            .zip(numbers(&look.paths))
-            .all(|((a, b), l)| (l - (a + u * (b - a))).abs() <= LINE_ERROR);
-        on.then_some(u * self.reach)
-    }
-
-    /// The paths at place `w`: those of `first` or `far`, or new ones in `scratch`.
-    pub(crate) fn paths<'a>(&'a self, w: f64, scratch: &'a mut Vec<Bez>) -> &'a [Bez] {
-        if w == 0.0 {
-            return &self.first.paths;
-        }
-        if w == self.reach {
-            return &self.far.paths;
-        }
-        let s = w / self.reach;
-        scratch.resize_with(self.first.paths.len(), Bez::default);
-        for ((out, a), b) in scratch.iter_mut().zip(&self.first.paths).zip(&self.far.paths) {
-            let at = |p: &[Pt], q: &[Pt], out: &mut Vec<Pt>| {
-                out.clear();
-                out.extend(
-                    p.iter()
-                        .zip(q)
-                        .map(|(p, q)| [p[0] + s * (q[0] - p[0]), p[1] + s * (q[1] - p[1])]),
-                );
-            };
-            at(&a.v, &b.v, &mut out.v);
-            at(&a.i, &b.i, &mut out.i);
-            at(&a.o, &b.o, &mut out.o);
-            out.closed = a.closed;
-        }
-        scratch
-    }
-}
-
-/// The paint of a change that is on the line of its paints ([`Line::paint_at`]).
-const ON_LINE: u32 = u32::MAX;
-
-/// One change of the look of a leaf: the recorded frame, the recorded frame before it where
-/// the leaf was seen (none for the first), the place of its points (on line `line` of the
-/// span, at place `w`), and its fill and stroke: on the line ([`ON_LINE`]), or paint `paint`
-/// of the span.
-pub(crate) struct Change {
-    pub(crate) frame: u32,
-    pub(crate) before: Option<u32>,
-    pub(crate) line: u32,
-    pub(crate) paint: u32,
-    pub(crate) w: f64,
-}
-
-/// The bytes that [`Span::see`] keeps more: those of new outlines, and those of the change
-/// and its paint.
-#[derive(Default)]
-pub(crate) struct Kept {
-    pub(crate) outline: usize,
-    pub(crate) other: usize,
-}
-
-/// A stretch of recorded frames `[start, end)` during which a leaf is on screen, with its look
-/// at each frame where it changed. A change keeps the place of its points on a [`Line`] and
-/// its few numbers of paint, not its points: a straight morph keeps its first and its
-/// farthest look, whatever its frames.
+/// A stretch of recorded steps `[start, end)` during which a leaf is on screen.
 pub(crate) struct Span {
     /// The leaf ([`Mob::id`]).
     pub(crate) leaf: usize,
@@ -431,174 +272,69 @@ pub(crate) struct Span {
     pub(crate) end: usize,
     /// The leaf's `z_index`: a new value starts a new span, in its new place.
     pub(crate) z: f64,
-    pub(crate) changes: Vec<Change>,
-    /// The lines of the changes, in order: a look that is not on the last one starts a new one.
-    pub(crate) lines: Vec<Line>,
-    /// The paints of the changes that are not on the line of their paints, in order: a paint
-    /// that is not the last one is added.
-    pub(crate) paints: Vec<Paint>,
-    /// The look of the last change.
-    pub(crate) last: Rc<Look>,
-    /// The last recorded frame where the leaf was seen.
-    pub(crate) seen: usize,
-    /// The span is written ([`Recording::flush`]): its looks are freed, and `layer` is its
-    /// layer (none when it shows on no output frame).
-    pub(crate) written: bool,
-    pub(crate) layer: Option<Box<Layer>>,
-    /// The stretches of recorded frames where a declared animation drew the leaf, in order: the
-    /// span has no change in them.
-    pub(crate) decls: Vec<Decl>,
-    /// The next look starts a new stretch of observed looks, also when it is the last look: a
-    /// declared animation drew the leaf until now.
-    pub(crate) restart: bool,
-    /// The bytes of the looks that the span keeps ([`RECORDING_BYTES`]): [`Recording::write`]
-    /// takes them from [`Recording::bytes`] when it frees the looks.
-    pub(crate) bytes: usize,
+    /// The cap and the join of its stroke: a new value starts a new span.
+    pub(crate) ends: [u8; 2],
+    /// The file of a picture.
+    pub(crate) image: Option<Rc<ImageFile>>,
     /// The run of a loop, in [`Recording::runs`].
     pub(crate) run: Option<usize>,
+    /// What draws the leaf, in time order.
+    pub(crate) parts: Vec<Part>,
+    /// The look of the leaf now, while no declared animation draws it.
+    last: Look,
+    /// The next look starts a new part, also when it is the last look: a declared animation drew
+    /// the leaf until now.
+    restart: bool,
+    /// The key shapes of the leaf in the play that runs, from the recorded step of the first one.
+    thinning: Option<(usize, Box<Thinning>)>,
 }
 
-/// A stretch of recorded frames of a span where a declared animation drew the leaf: from
-/// recorded frame `start` (the first frame of the animation) to the frame where the observed
-/// looks start again (`end`), and its segment of the scene. The segment draws the leaf at the
-/// output times after the time of frame `start - 1`, up to the time of frame `until`.
-pub(crate) struct Decl {
+/// A part of a span: `kind` draws the leaf after the time of the step before recorded step
+/// `start`, up to the next part (the first part from the start of the span).
+pub(crate) struct Part {
     pub(crate) start: usize,
-    pub(crate) until: usize,
-    pub(crate) end: usize,
-    pub(crate) kind: crate::scene::Kind,
-}
-
-/// Gives the vectors of `look` back to the pool, unless a line keeps it.
-fn recycle(look: Rc<Look>, pool: &mut Pool) {
-    if let Ok(look) = Rc::try_unwrap(look) {
-        pool.give(look);
-    }
+    pub(crate) kind: Kind,
 }
 
 impl Span {
-    /// A span of `leaf` from recorded frame `f` with first look `l`.
-    pub(crate) fn new(leaf: usize, f: usize, z: f64, l: Look) -> Span {
-        let change = Change { frame: f as u32, before: None, line: 0, paint: ON_LINE, w: 0.0 };
-        let l = Rc::new(l);
-        Span {
-            leaf,
-            start: f,
-            end: 0,
-            z,
-            changes: vec![change],
-            lines: vec![Line::new(l.clone())],
-            paints: Vec::new(),
-            last: l,
-            seen: f,
-            written: false,
-            layer: None,
-            decls: Vec::new(),
-            restart: false,
-            bytes: 0,
-            run: None,
+    /// Adds the part `kind` from recorded step `start`. It takes the place of a part that starts
+    /// on the same step.
+    fn put(&mut self, start: usize, kind: Kind) {
+        if self.parts.last().is_some_and(|part| part.start == start) {
+            self.parts.pop();
         }
+        self.parts.push(Part { start, kind });
     }
+}
 
-    /// The first look of the span: its cap, join and picture hold for the whole span.
-    pub(crate) fn first(&self) -> &Look {
-        &self.lines[0].first
-    }
+/// The steps of the play or the wait that runs ([`FrameSink::steps`]).
+pub(crate) struct Steps {
+    /// The recorded step of the first one.
+    first: usize,
+    count: usize,
+    /// The speed curve of all the animations of the play, when they have the same one.
+    curve: Option<Rate>,
+    /// Where the keys of the play are, from the first shape that code changes in it.
+    course: Option<Course>,
+    /// The spans with key shapes in the play.
+    changed: Vec<usize>,
+}
 
-    /// The leaf is seen at recorded frame `f` with look `l`. With `every`, each new look starts
-    /// a new line (a recording that keeps every look, for tests). `lazy` has the recorded
-    /// frames where the recording did not look at the leaves that were not written
-    /// ([`Recording::lazy`]): the leaf was seen there too when its span was open. Gives the bytes
-    /// that the span keeps more ([`RECORDING_BYTES`]).
-    pub(crate) fn see(
-        &mut self,
-        f: usize,
-        l: Look,
-        every: bool,
-        lazy: &[u32],
-        pool: &mut Pool,
-    ) -> Kept {
-        let mut kept = Kept::default();
-        let until = if self.end == 0 { f } else { self.end.min(f) };
-        let k = lazy.partition_point(|&x| (x as usize) < until);
-        if let Some(&x) = k.checked_sub(1).map(|k| &lazy[k])
-            && x as usize >= self.start
-        {
-            self.seen = self.seen.max(x as usize);
-        }
-        let restart = std::mem::take(&mut self.restart);
-        if *self.last == l && !restart {
-            pool.give(l);
-            self.seen = f;
-            return kept;
-        }
-        let l = Rc::new(l);
-        let last = self.lines.last_mut().expect("a span has a line");
-        let place = if every || restart { None } else { last.place(&l) };
-        let w = match place {
-            Some(w) => {
-                if w.abs() > last.reach.abs() {
-                    // The first far look of a line is a new outline; a farther one takes the
-                    // place of the one before it, which has the same size.
-                    if last.reach == 0.0 {
-                        kept.outline += look_bytes(&l);
-                    }
-                    let far = std::mem::replace(&mut last.far, l.clone());
-                    last.reach = w;
-                    recycle(far, pool);
-                }
-                w
-            }
-            None => {
-                kept.outline += look_bytes(&l) + size_of::<Line>();
-                self.lines.push(Line::new(l.clone()));
-                0.0
-            }
-        };
-        let line = self.lines.last_mut().expect("a span has a line");
-        let paint = if line.paint_on(&l, w) {
-            ON_LINE
-        } else {
-            if self.paints.last() != Some(&paint_of(&l)) {
-                self.paints.push(paint_of(&l));
-                kept.other += size_of::<Paint>();
-            }
-            self.paints.len() as u32 - 1
-        };
-        let line = self.lines.len() as u32 - 1;
-        let (frame, before) = (f as u32, Some(self.seen as u32));
-        self.changes.push(Change { frame, before, line, paint, w });
-        kept.other += size_of::<Change>();
-        recycle(std::mem::replace(&mut self.last, l), pool);
-        self.seen = f;
-        self.bytes += kept.outline + kept.other;
-        kept
-    }
-
-    /// The paths of change `c`, with `scratch` for paths between the ends of its line.
-    pub(crate) fn paths<'a>(&'a self, c: &Change, scratch: &'a mut Vec<Bez>) -> &'a [Bez] {
-        self.lines[c.line as usize].paths(c.w, scratch)
-    }
-
-    /// The fill and the stroke of change `c`.
-    pub(crate) fn paint(&self, c: &Change) -> Paint {
-        match c.paint {
-            ON_LINE => self.lines[c.line as usize].paint_at(c.w),
-            k => self.paints[k as usize],
-        }
-    }
+/// The place of each step of a play for its keys: its progress on the curve of the play, or its
+/// part of the time of the play.
+struct Course {
+    /// The place before the first step (0), then the place of each step. They only rise.
+    places: Vec<f64>,
+    timing: Timing,
 }
 
 /// Everything recorded about one chapter.
 #[derive(Default)]
 pub struct Recording {
-    /// Whether the document keeps every keyframe, with none left out as one that the player can
-    /// interpolate (`Writer::property`). Only a test of that rule and the scene turn it on.
-    pub(crate) full: bool,
-    /// Whether each new look of a leaf starts a new line, so that the recording keeps every
-    /// look ([`Span::see`]). Only the tests that compare the two recordings turn it on.
+    /// Whether each step where a leaf changes is a key, with its place on the time of its play, and
+    /// no animation is declared ([`Recording::oracle`]).
     pub(crate) every: bool,
-    /// The output time of each recorded frame, in frames (NaN on the tape of a move until
+    /// The output time of each recorded step, in frames (NaN on the tape of a move until
     /// its retime).
     pub(crate) times: Vec<f64>,
     /// The output frames: one more than the last.
@@ -606,16 +342,11 @@ pub struct Recording {
     pub(crate) spans: Vec<Span>,
     /// Open span of each leaf on screen at the last frame.
     pub(crate) open: HashMap<usize, usize>,
-    /// The spans that are closed and not written yet ([`Recording::flush`]).
-    pub(crate) closed: Vec<usize>,
-    /// The picture files of the written layers, in the order of their writing: a written
-    /// picture layer names its file by its place here.
+    /// The picture files of the rounds of the loops: a picture layer of a round names its file by
+    /// its place here.
     pub(crate) files: Vec<Rc<ImageFile>>,
-    /// The buffers of the keys of the written layers.
-    pub(crate) keying: Keying,
-    /// A move records its tape, and its retime has not come yet: the recording writes no layer
-    /// in the move.
-    pub(crate) taping: bool,
+    /// The steps of the play that runs, when code can change a shape in it.
+    pub(crate) steps: Option<Steps>,
     /// Spans from bottom to top: a list linked by `next` and `prev` ([`Recording::order`]).
     pub(crate) order: Order,
     /// The place of each open span in the drawing order of the last frame.
@@ -633,9 +364,6 @@ pub struct Recording {
     pub(crate) walked: bool,
     /// The next frame reads every leaf: a play that declared ended ([`Recording::played`]).
     pub(crate) dirty: bool,
-    /// The recorded frames where the recording did not look at the leaves that were not
-    /// written: their spans did not see them ([`Span::see`]).
-    pub(crate) lazy: Vec<u32>,
     /// The leaves of the chrome (the card and the docked heading): the camera does not move
     /// them.
     pub(crate) chrome: HashSet<usize>,
@@ -646,13 +374,9 @@ pub struct Recording {
     pub(crate) camera: Vec<Key>,
     pub(crate) pool: Pool,
     pub(crate) scratch: Scratch,
-    /// The bytes that the recording keeps for the limit [`RECORDING_BYTES`]: the looks of the
-    /// spans that are not written, the outline pool, the rate tables and the keys of the written
-    /// layers. A written span gives back the bytes of its looks.
+    /// The bytes that the recording keeps for the limit [`RECORDING_BYTES`], without the outline
+    /// pool: the keys and the rate tables.
     pub(crate) bytes: usize,
-    /// The first recorded frame of the tape of the current move: the frames since it are the
-    /// frames of the move in the error of [`RECORDING_BYTES`].
-    pub(crate) tape_start: usize,
     /// The first limit that the frames went over: the recording keeps no more looks.
     pub(crate) breach: Option<Breach>,
     /// True after a breach, also when the engine took it.
@@ -660,9 +384,9 @@ pub struct Recording {
     /// The leaves that a declared animation of the play that runs draws, by their serial
     /// number ([`aula_mobject::declare`]).
     pub(crate) active: HashMap<usize, Active>,
-    /// The leaves that two animations of the play that runs declared from the same frame: the
-    /// recording keeps their looks.
-    pub(crate) raw: HashSet<usize>,
+    /// The leaves that two animations of the play that runs declared from the same step: the
+    /// recording reads their looks.
+    pub(crate) observed: HashSet<usize>,
     /// The clocks of the scene, in the order of their making.
     pub(crate) clocks: Vec<SceneClock>,
     /// The place in `clocks` of each clock of the engine.
@@ -692,8 +416,8 @@ pub struct Recording {
 pub(crate) enum ClockParent {
     /// Another clock of the scene.
     Clock(u32),
-    /// The time: the clock goes from 0 to 1 over `frames` recorded frames from frame `first`.
-    Root { first: usize, frames: usize },
+    /// The time: the clock goes from 0 to 1 over `count` recorded steps from step `first`.
+    Root { first: usize, count: usize },
     /// The time, for a loop that comes onto the screen at recorded frame `first`: rounds of
     /// `seconds`, from the part `start_at` of the first one.
     Loop { first: usize, seconds: f64, start_at: f64 },
@@ -737,7 +461,7 @@ pub(crate) struct Active {
     /// (`Uncreate`) has no walk of the stage, and its leaf can leave the stage at its end.
     span: Option<usize>,
     /// The segment.
-    kind: crate::scene::Kind,
+    kind: Kind,
     /// The look of the leaf at the start of the segment: a span that the animation opens
     /// starts with it.
     look: Look,
@@ -796,21 +520,15 @@ pub(crate) struct Scratch {
 }
 
 impl Recording {
-    /// A recording whose document leaves out the linear keyframes that a player interpolates
-    /// to within a small error (`prune`), or has every keyframe.
-    pub fn new(prune: bool) -> Self {
-        Recording { full: !prune, ..Recording::default() }
-    }
-
     /// The recording that the tests compare the frames against: it takes no description of an
-    /// animation, and keeps every look and every keyframe.
+    /// animation, and each step where a leaf changes is a key.
     pub fn oracle() -> Self {
-        Recording { full: true, every: true, ..Recording::default() }
+        Recording { every: true, ..Recording::default() }
     }
 
     /// Records a frame of the stage at the next whole output frame.
     pub fn frame(&mut self, mobjects: &[Mob]) {
-        self.record(mobjects, Some(self.end));
+        self.record(mobjects, Some(self.end as f64));
     }
 
     /// The output frame where recorded frame `f` shows first: its time rounded up.
@@ -818,15 +536,16 @@ impl Recording {
         self.times[f].ceil() as usize
     }
 
-    /// Records a frame of the stage at output frame `at`, or on the tape of a move (`None`).
+    /// Records a step of the stage at the time `at` in output frames, or on the tape of a move
+    /// (`None`).
     ///
     /// The recording reads only the nodes written since the last frame
     /// ([`aula_mobject::take_written`]): a node that is not written looks as it did. It walks the
     /// stage only when the list of the stage or the children of a node changed, or a written
     /// leaf starts or stops to draw or changes its place in the drawing order. It reads every
     /// leaf on the first frame, when another reader took written nodes, after a play that
-    /// declared ([`Recording::played`]), and when it keeps every look.
-    pub(crate) fn record(&mut self, mobjects: &[Mob], at: Option<usize>) {
+    /// declared ([`Recording::played`]), and when it takes no declaration.
+    pub(crate) fn record(&mut self, mobjects: &[Mob], at: Option<f64>) {
         let (written, fresh) = if self.every {
             (Vec::new(), false)
         } else {
@@ -836,12 +555,9 @@ impl Recording {
             (written, fresh)
         };
         let f = self.times.len();
-        self.times.push(at.map_or(f64::NAN, |at| at as f64));
+        self.times.push(at.unwrap_or(f64::NAN));
         if let Some(at) = at {
-            self.end = self.end.max(at + 1);
-            self.tape_start = f + 1;
-        } else {
-            self.taping = true;
+            self.end = self.end.max(at as usize + 1);
         }
         if self.stopped {
             return;
@@ -853,45 +569,29 @@ impl Recording {
             && self.tops.len() == mobjects.len()
             && self.tops.iter().zip(mobjects).all(|(&id, m)| id == m.id());
         self.structure = structure;
-        let kept = match same.then(|| self.calm(f, &written)).flatten() {
-            Some(kept) => kept,
-            None => {
-                self.tops.clear();
-                self.tops.extend(mobjects.iter().map(Mob::id));
-                let written: HashSet<usize> = written.iter().map(Mob::id).collect();
-                match self.walk(f, mobjects, &written, all) {
-                    Some(kept) => kept,
-                    None => return,
-                }
-            }
-        };
-        if !all {
-            self.lazy.push(f as u32);
+        if !(same && self.calm(f, &written)) {
+            self.tops.clear();
+            self.tops.extend(mobjects.iter().map(Mob::id));
+            let written: HashSet<usize> = written.iter().map(Mob::id).collect();
+            self.walk(f, mobjects, &written, all);
         }
-        if at.is_some() && !self.taping {
-            self.flush();
-        }
-        let (fresh, fresh_bytes) = kept;
-        self.bytes += fresh_bytes;
-        if self.bytes > RECORDING_BYTES {
-            let frames = (f + 1).saturating_sub(self.tape_start).max(1);
+        if self.bytes + self.outlines.bytes() > RECORDING_BYTES {
             self.stop(Breach {
                 message: format!(
-                    "the recording of this chapter is over 1 GiB at this move: {} objects change their outline on each of {} frames",
-                    grouped(fresh),
-                    grouped(frames)
+                    "the recording of this chapter is over 1 GiB at this move: it has {} outlines",
+                    grouped(self.outlines.len())
                 ),
-                hint: "use fewer objects or fewer points in this move, or make the move shorter; a move that only shifts, scales or fades an object stores no outline for each frame",
+                hint: "use fewer objects or fewer points in this move, or make the move shorter; an animation of `m` stores no outline for each step",
                 code: "limit-recording",
             });
         }
     }
 
     /// Records frame `f` of a stage whose structure did not change from only the `written`
-    /// nodes: each written leaf that is drawn gets its new look. None, with no change, when a
+    /// nodes: each written leaf that is drawn gets its new look. False, with no change, when a
     /// written leaf starts or stops to draw, or changes its `z_index` or its cap or join: the
-    /// frame walks the stage. Else the looks that the frame keeps: their number and bytes.
-    fn calm(&mut self, f: usize, written: &[Mob]) -> Option<(usize, usize)> {
+    /// frame walks the stage.
+    fn calm(&mut self, f: usize, written: &[Mob]) -> bool {
         let mut seen: Vec<(usize, Look)> = Vec::new();
         let mut walk = false;
         for m in written {
@@ -911,7 +611,7 @@ impl Recording {
             if let Some(&s) = self.open.get(&id) {
                 let span = &self.spans[s];
                 match look(m, &mut self.pool) {
-                    Some(l) if m.z_index() == span.z && l.ends == span.first().ends => {
+                    Some(l) if m.z_index() == span.z && l.ends == span.ends => {
                         seen.push((s, l));
                     }
                     other => {
@@ -932,30 +632,18 @@ impl Recording {
             for (_, l) in seen {
                 self.pool.give(l);
             }
-            return None;
+            return false;
         }
-        let (mut fresh, mut fresh_bytes) = (0, 0);
         for (s, l) in seen {
-            let kept = self.spans[s].see(f, l, self.every, &self.lazy, &mut self.pool);
-            if kept.outline > 0 {
-                fresh += 1;
-            }
-            fresh_bytes += kept.outline + kept.other;
+            self.see(s, f, l);
         }
-        Some((fresh, fresh_bytes))
+        true
     }
 
     /// Records frame `f` by a walk of the stage. With `all`, it reads every leaf; else only
-    /// the leaves in `written` and those that did not draw on the last frame. None when the
-    /// frame shows more shapes than [`SHAPES`]. Else the looks that the frame keeps: their
-    /// number and bytes.
-    fn walk(
-        &mut self,
-        f: usize,
-        mobjects: &[Mob],
-        written: &HashSet<usize>,
-        all: bool,
-    ) -> Option<(usize, usize)> {
+    /// the leaves in `written` and those that did not draw on the last frame. A frame with more
+    /// shapes than [`SHAPES`] stops the recording.
+    fn walk(&mut self, f: usize, mobjects: &[Mob], written: &HashSet<usize>, all: bool) {
         self.walked = true;
         self.on_stage.clear();
         let mut drawn = std::mem::take(&mut self.scratch.drawn);
@@ -970,7 +658,7 @@ impl Recording {
                 let declared = self.drawn_by_declaration(&m, f);
                 let open = self.open.get(&id).map(|&s| &self.spans[s]);
                 if let Some(span) = open.filter(|_| declared || (!all && !written.contains(&id))) {
-                    let (z, ends) = (span.z, span.first().ends);
+                    let (z, ends) = (span.z, span.ends);
                     drawn.push((m, None, z, ends));
                     continue;
                 }
@@ -1006,7 +694,7 @@ impl Recording {
                 l.into_iter().for_each(|l| self.pool.give(l));
             }
             self.scratch.drawn = drawn;
-            return None;
+            return;
         }
         // Manim draws the members sorted by `z_index` (a stable sort). A layer has one cap and
         // one join: a change of them starts a new span, as a change of `z_index` does.
@@ -1015,13 +703,12 @@ impl Recording {
         let present = &mut self.scratch.present;
         present.clear();
         present.extend(drawn.iter().map(|d| (d.0.id(), (d.2, d.3))));
+        let mut closed = Vec::new();
         self.open.retain(|id, span| {
             let s = &self.spans[*span];
-            let keep =
-                present.get(id).is_some_and(|(z, ends)| *z == s.z && *ends == s.first().ends);
+            let keep = present.get(id).is_some_and(|(z, ends)| *z == s.z && *ends == s.ends);
             if !keep {
-                self.spans[*span].end = f;
-                self.closed.push(*span);
+                closed.push(*span);
             }
             keep
         });
@@ -1041,25 +728,21 @@ impl Recording {
                     if !kept[k]
                         && let Some(span) = self.open.remove(id)
                     {
-                        self.spans[span].end = f;
-                        self.closed.push(span);
+                        closed.push(span);
                     }
                 }
             }
         }
+        for s in closed {
+            self.close(s, f);
+        }
         let mut previous: Option<usize> = None;
-        // The looks that this frame keeps: their number and their bytes.
-        let (mut fresh, mut fresh_bytes) = (0, 0);
         for (rank, (m, l, z, _)) in drawn.drain(..).enumerate() {
             let id = m.id();
             let span = match self.open.get(&id) {
                 Some(&s) => {
                     if let Some(l) = l {
-                        let kept = self.spans[s].see(f, l, self.every, &self.lazy, &mut self.pool);
-                        if kept.outline > 0 {
-                            fresh += 1;
-                        }
-                        fresh_bytes += kept.outline + kept.other;
+                        self.see(s, f, l);
                     }
                     s
                 }
@@ -1071,11 +754,21 @@ impl Recording {
                         None => look(&m, &mut self.pool),
                     });
                     let Some(l) = l else { continue };
-                    fresh += 1;
-                    fresh_bytes += look_bytes(&l);
                     let s = self.spans.len();
-                    let run = self.loops.get(&id).copied();
-                    self.spans.push(Span { run, ..Span::new(id, f, z, l) });
+                    let hold = self.hold(&l);
+                    self.spans.push(Span {
+                        leaf: id,
+                        start: f,
+                        end: 0,
+                        z,
+                        ends: l.ends,
+                        image: l.image.clone(),
+                        run: self.loops.get(&id).copied(),
+                        parts: vec![Part { start: f, kind: hold }],
+                        last: l,
+                        restart: false,
+                        thinning: None,
+                    });
                     self.first_shown(id);
                     self.open.insert(id, s);
                     // Above the leaf drawn just before it on this frame.
@@ -1091,7 +784,114 @@ impl Recording {
             previous = Some(span);
         }
         self.scratch.drawn = drawn;
-        Some((fresh, fresh_bytes))
+    }
+
+    /// What draws one look.
+    fn hold(&mut self, look: &Look) -> Kind {
+        Kind::Hold { outline: self.outlines.add(&look.paths), paint: paint_of(look) }
+    }
+
+    /// The leaf of open span `s` has look `l` at recorded step `f`.
+    fn see(&mut self, s: usize, f: usize, l: Look) {
+        let span = &mut self.spans[s];
+        let restart = std::mem::take(&mut span.restart);
+        if !restart && span.last == l {
+            self.pool.give(l);
+            return;
+        }
+        if self.steps.is_some() {
+            self.key_step(s, f, &l, restart);
+        } else {
+            let hold = self.hold(&l);
+            self.spans[s].put(f, hold);
+        }
+        self.pool.give(std::mem::replace(&mut self.spans[s].last, l));
+    }
+
+    /// Code gives the leaf of span `s` the look `l` at step `f` of the play that runs. After a
+    /// declared animation (`restart`), the first key is on this step; else the leaf goes from its
+    /// last look, on the step before.
+    fn key_step(&mut self, s: usize, f: usize, l: &Look, restart: bool) {
+        self.make_course();
+        let steps = self.steps.as_mut().expect("the steps of a play");
+        let course = steps.course.as_ref().expect("made above");
+        let (before, at) = (course.places[f - steps.first], course.places[f - steps.first + 1]);
+        let (span, pool) = (&mut self.spans[s], &mut self.outlines);
+        let last = &span.last;
+        let kept = span.thinning.as_ref().map_or(0, |(_, thinning)| thinning.bytes());
+        let (_, thinning) = span.thinning.get_or_insert_with(|| {
+            steps.changed.push(s);
+            let thinning = match restart {
+                true => Thinning::new(at, l, self.every, pool),
+                false => Thinning::new(before, last, self.every, pool),
+            };
+            (f, Box::new(thinning))
+        });
+        if thinning.at() < before {
+            thinning.step(before, last, last, pool);
+        }
+        if thinning.at() < at {
+            thinning.step(at, l, last, pool);
+        }
+        self.bytes = self.bytes - kept + thinning.bytes();
+    }
+
+    /// Makes the places of the steps of the play that runs, once: on its curve when that rises on
+    /// each step, else on its time.
+    fn make_course(&mut self) {
+        let Some(steps) = self.steps.as_ref().filter(|steps| steps.course.is_none()) else {
+            return;
+        };
+        let (first, count, curve) = (steps.first, steps.count, steps.curve.clone());
+        let curve = curve.filter(|_| !self.every).map(|curve| self.rate_id(&curve));
+        let linear = Named::Linear.id();
+        let places_on = |tables: &[Vec<f32>], rate: u32| -> Vec<f64> {
+            let at = |x: f64| match rate & RATE_TABLE {
+                0 => Named::of(rate).map_or(x, |n| n.function()(x)),
+                _ => table_at(|k| tables[(rate & !RATE_TABLE) as usize][k], x),
+            };
+            (0..=count).map(|k| at(k as f64 / count as f64)).collect()
+        };
+        let on_curve = curve
+            .map(|rate| (rate, places_on(&self.tables, rate)))
+            .filter(|(_, places)| places.is_sorted_by(|a, b| a < b));
+        let (rate, places) = on_curve.unwrap_or_else(|| (linear, places_on(&[], linear)));
+        let clock = self.clocks.len() as u32;
+        let parent = ClockParent::Root { first, count };
+        self.clocks.push(SceneClock { parent, a: 1.0, b: 0.0, rate: linear });
+        let timing = Timing { clock, a: 1.0, b: 0.0, rate };
+        self.steps.as_mut().expect("the steps of a play").course = Some(Course { places, timing });
+    }
+
+    /// The code of the play that runs changes the leaf of span `s` no more: its key shapes are a
+    /// part of the span.
+    fn end_keys(&mut self, s: usize) {
+        let span = &mut self.spans[s];
+        let Some((start, thinning)) = span.thinning.take() else { return };
+        self.bytes -= thinning.bytes();
+        let mut keys = thinning.end(&span.last, &mut self.outlines);
+        self.bytes += keys.len() * size_of::<ShapeKey>();
+        let course = self.steps.as_ref().and_then(|steps| steps.course.as_ref());
+        let timing = course.expect("the keys have places").timing;
+        let kind = match keys.pop() {
+            Some(only) if keys.is_empty() => {
+                Kind::Hold { outline: only.outline, paint: only.paint }
+            }
+            last => {
+                keys.extend(last);
+                Kind::Keys { keys, timing }
+            }
+        };
+        span.put(start, kind);
+    }
+
+    /// Span `s` ends before recorded step `f`.
+    fn close(&mut self, s: usize, f: usize) {
+        self.end_keys(s);
+        let span = &mut self.spans[s];
+        span.end = f;
+        span.parts.shrink_to_fit();
+        span.last.paths = Vec::new();
     }
 
     /// The run of `m` when it is a loop: the one that it has since it came onto the stage, or a new
@@ -1128,9 +928,7 @@ impl Recording {
         let a = self.active.remove(&id).expect("an active leaf");
         if let Some(s) = a.span.or_else(|| self.open.get(&id).copied()) {
             self.end_part(s, a.start, f, a.kind);
-            let span = &mut self.spans[s];
-            span.restart = true;
-            span.seen = span.seen.max(f.saturating_sub(1));
+            self.spans[s].restart = true;
         }
         self.pool.give(a.look);
         false
@@ -1138,11 +936,11 @@ impl Recording {
 
     /// The part of a declared leaf in span `s` from recorded frame `start` ends before frame
     /// `f` (or where the span ended): the span keeps it, unless it has no frame.
-    fn end_part(&mut self, s: usize, start: usize, f: usize, kind: crate::scene::Kind) {
+    fn end_part(&mut self, s: usize, start: usize, f: usize, kind: Kind) {
         let span = &mut self.spans[s];
         let f = if self.open.get(&span.leaf) == Some(&s) { f } else { f.min(span.end) };
         if f > start {
-            span.decls.push(Decl { start, until: f - 1, end: f, kind });
+            span.put(start, kind);
         }
     }
 
@@ -1171,7 +969,7 @@ impl Recording {
         let now = self.times.len();
         for c in clocks {
             let parent = match c.parent {
-                Parent::Frames(frames) => ClockParent::Root { first: now, frames },
+                Parent::Steps(count) => ClockParent::Root { first: now, count },
                 Parent::Clock(p) => ClockParent::Clock(self.clock_ids[&p]),
             };
             let rate = self.rate_id(&c.rate);
@@ -1183,13 +981,13 @@ impl Recording {
         }
         for mut seg in segments {
             let id = seg.leaf.id();
-            if self.raw.contains(&id) {
+            if self.observed.contains(&id) {
                 continue;
             }
             if let Some(old) = self.active.remove(&id) {
                 if old.declared == now {
-                    // Two animations from the same frame: the recording keeps the looks.
-                    self.raw.insert(id);
+                    // Two animations from the same step: the recording reads the looks.
+                    self.observed.insert(id);
                     self.pool.give(old.look);
                     continue;
                 }
@@ -1198,6 +996,10 @@ impl Recording {
                     self.end_part(s, old.start, now, old.kind);
                 }
                 self.pool.give(old.look);
+            }
+            // An animation after code that changed the leaf.
+            if let Some(&s) = self.open.get(&id) {
+                self.end_keys(s);
             }
             seg.clock = self.clock_ids[&seg.clock];
             let (kind, look) = self.segment_of(&seg);
@@ -1217,39 +1019,43 @@ impl Recording {
         }
     }
 
-    /// The play whose animations declared ended at the last recorded frame: each declared leaf
-    /// that shows gets its look there, and the next frame reads every leaf.
+    /// The next `count` steps are those of one play or one wait ([`FrameSink::steps`]).
+    pub(crate) fn steps(&mut self, count: usize, curve: Option<Rate>) {
+        let first = self.times.len();
+        self.steps = Some(Steps { first, count, curve, course: None, changed: Vec::new() });
+    }
+
+    /// The play whose animations declared, or whose steps were given, ended at the last recorded
+    /// step: the key shapes of its leaves are complete, each declared leaf that shows gets its look
+    /// after that step, and the next step reads every leaf when an animation declared.
     pub(crate) fn played(&mut self) {
-        let Some(f) = self.times.len().checked_sub(1) else { return };
-        self.raw.clear();
+        let changed = self.steps.as_mut().map(|steps| std::mem::take(&mut steps.changed));
+        for s in changed.into_iter().flatten() {
+            self.end_keys(s);
+        }
+        self.steps = None;
+        self.observed.clear();
         if self.active.is_empty() {
             return;
         }
         self.dirty = true;
-        // In the order of the declarations: the outlines of the scene have the same numbers on
-        // each run.
+        let next = self.times.len();
+        // In the order of the declarations: the clocks of the scene have the same numbers on each
+        // run.
         let mut leaves: Vec<(usize, usize)> =
             self.active.iter().map(|(&id, a)| (a.order, id)).collect();
         leaves.sort_unstable();
         for (_, id) in leaves {
             let a = self.active.remove(&id).expect("an active leaf");
-            let open = self.open.get(&id).copied();
-            match a.span.or(open) {
-                Some(s) if open == Some(s) && !self.stopped => {
-                    if f >= a.start {
-                        let decl = Decl { start: a.start, until: f, end: f, kind: a.kind };
-                        self.spans[s].decls.push(decl);
-                    }
-                    if let Some(l) = look(&a.mob, &mut self.pool) {
-                        let span = &mut self.spans[s];
-                        span.restart = true;
-                        span.seen = f;
-                        let kept = span.see(f, l, self.every, &self.lazy, &mut self.pool);
-                        self.bytes += kept.outline + kept.other;
-                    }
+            if let Some(s) = a.span.or_else(|| self.open.get(&id).copied()) {
+                self.end_part(s, a.start, next, a.kind);
+                if self.open.get(&id) == Some(&s)
+                    && !self.stopped
+                    && let Some(l) = look(&a.mob, &mut self.pool)
+                {
+                    self.spans[s].restart = true;
+                    self.see(s, next, l);
                 }
-                Some(s) => self.end_part(s, a.start, f, a.kind),
-                None => {}
             }
             self.pool.give(a.look);
         }
@@ -1263,10 +1069,8 @@ impl Recording {
         }
     }
 
-    /// The tape of a move ends: its last `times.len()` recorded frames get their output times.
+    /// The tape of a move ends: its last `times.len()` recorded steps get their output times.
     pub(crate) fn retime(&mut self, times: &[f64]) {
-        self.taping = false;
-        self.tape_start = self.times.len();
         let from = self.times.len() - times.len();
         self.times[from..].copy_from_slice(times);
         if let Some(last) = times.last() {
@@ -1277,75 +1081,6 @@ impl Recording {
     /// Output frames recorded.
     pub fn frames(&self) -> usize {
         self.end
-    }
-
-    /// Writes the layer of each closed span whose frames have their final times, and frees its
-    /// looks.
-    pub(crate) fn flush(&mut self) {
-        let mut closed = std::mem::take(&mut self.closed);
-        // In the order of the spans: the outlines of the scene have the same numbers on each run.
-        closed.sort_unstable();
-        closed.retain(|&s| {
-            let span = &self.spans[s];
-            if span.written {
-                return false;
-            }
-            let ready = self.open.get(&span.leaf) != Some(&s)
-                && !self.active.contains_key(&span.leaf)
-                && !self.times[span.start].is_nan()
-                && !self.times[span.end].is_nan();
-            if ready {
-                self.write(s);
-            }
-            !ready
-        });
-        self.closed = closed;
-    }
-
-    /// Writes the layer of closed span `s` and frees its looks.
-    fn write(&mut self, s: usize) {
-        let (start, stop) = (self.shown(self.spans[s].start), self.shown(self.spans[s].end));
-        let pool = self.outlines.bytes();
-        let drawn = self.drawn(&self.spans[s], None);
-        let layer = (stop > start).then(|| {
-            let span = &self.spans[s];
-            let drawn = match &span.first().image {
-                Some(file) => crate::scene::Drawn::Picture(file_of(&mut self.files, file)),
-                None => drawn,
-            };
-            let content = crate::scene::content(
-                (&mut self.keying, &mut self.outlines),
-                crate::scene::How { prune: !self.full, every: self.every },
-                (span, drawn),
-                &self.times,
-            );
-            Box::new(Layer {
-                start: start as u32,
-                stop: stop as u32,
-                chrome: false,
-                notice: false,
-                parent: None,
-                content,
-            })
-        });
-        let keys = layer.as_ref().map_or(0, |l| crate::scene::key_bytes(&l.content));
-        let span = &mut self.spans[s];
-        self.bytes = (self.bytes + self.outlines.bytes().saturating_sub(pool) + keys)
-            .saturating_sub(std::mem::take(&mut span.bytes));
-        span.written = true;
-        span.layer = layer;
-        span.decls = Vec::new();
-        let ends = span.lines[0].first.ends;
-        span.changes = Vec::new();
-        span.lines = Vec::new();
-        span.paints = Vec::new();
-        span.last = Rc::new(Look {
-            paths: Vec::new(),
-            fill: [0.0; 4],
-            stroke: [0.0; 5],
-            ends,
-            image: None,
-        });
     }
 }
 
@@ -1401,8 +1136,13 @@ impl FrameSink for Recorder {
     fn played(&mut self) {
         self.0.borrow_mut().played();
     }
-    fn frame(&mut self, mobjects: &[Mob], at: Option<i64>) {
-        self.0.borrow_mut().record(mobjects, at.map(|at| at as usize));
+
+    fn steps(&mut self, count: usize, curve: Option<Rate>) {
+        self.0.borrow_mut().steps(count, curve);
+    }
+
+    fn frame(&mut self, mobjects: &[Mob], at: Option<f64>) {
+        self.0.borrow_mut().record(mobjects, at);
     }
 
     fn retime(&mut self, times: &[f64]) {
@@ -1462,7 +1202,7 @@ mod tests {
 
     #[test]
     fn a_frame_at_the_shape_limit_records_and_one_more_shape_is_an_error() {
-        let mut at_limit = Recording::new(true);
+        let mut at_limit = Recording::default();
         at_limit.frame(&dots(SHAPES));
         assert_eq!(at_limit.breach, None);
         assert_eq!(at_limit.spans.len(), SHAPES);
@@ -1472,7 +1212,7 @@ mod tests {
         at_limit.frame(&[dots(SHAPES), heading].concat());
         assert_eq!(at_limit.breach, None);
 
-        let mut over = Recording::new(true);
+        let mut over = Recording::default();
         over.frame(&dots(SHAPES + 1));
         let breach = over.breach.clone().unwrap();
         assert_eq!(
@@ -1485,7 +1225,7 @@ mod tests {
 
     #[test]
     fn a_recording_over_its_limit_is_an_error_and_keeps_no_more_looks() {
-        let mut r = Recording::new(true);
+        let mut r = Recording::default();
         let points: Vec<aula_mobject::P> = (0..1000).map(|i| [i as f64 * 0.01, 0.0]).collect();
         let line = aula_mobject::shapes::polyline(&points);
         // The recording is near its limit: one more outline of 999 curves goes over it.
@@ -1494,7 +1234,7 @@ mod tests {
         let breach = r.breach.take().unwrap();
         assert_eq!(
             breach.message,
-            "the recording of this chapter is over 1 GiB at this move: 1 objects change their outline on each of 1 frames"
+            "the recording of this chapter is over 1 GiB at this move: it has 1 outlines"
         );
         assert_eq!(breach.code, "limit-recording");
         let spans = r.spans.len();
@@ -1503,28 +1243,13 @@ mod tests {
         assert_eq!((r.spans.len(), r.breach.is_none(), r.frames()), (spans, true, 2));
     }
 
-    #[test]
-    fn a_straight_morph_counts_two_outlines_and_one_change_for_each_frame() {
-        let mut r = Recording::new(true);
-        let points: Vec<aula_mobject::P> = (0..1000).map(|i| [i as f64 * 0.01, 0.0]).collect();
-        let line = aula_mobject::shapes::polyline(&points);
-        r.frame(std::slice::from_ref(&line));
-        let first = r.bytes;
-        for _ in 0..100 {
-            line.shift([0.01, 0.02]);
-            r.frame(std::slice::from_ref(&line));
-        }
-        assert_eq!(r.spans[0].lines.len(), 1);
-        assert_eq!(r.bytes, 2 * first + 100 * size_of::<Change>());
-    }
-
     /// Layers that show for the whole chapter are in a few nodes of the index, not in each block
     /// of frames: the scene of 500 dots that stay grows little with the length of the chapter.
     #[test]
     fn the_index_does_not_grow_with_the_length_of_a_layer() {
         let bytes = |frames: usize| {
             let still = dots(500);
-            let mut r = Recording::new(true);
+            let mut r = Recording::default();
             for _ in 0..frames {
                 r.frame(&still);
             }
@@ -1541,7 +1266,7 @@ mod tests {
         let shared = dots(1).remove(0);
         let below = Mob::group([dots(1).remove(0), shared.clone()]);
         let above = Mob::group([shared.clone(), dots(1).remove(0)]);
-        let mut r = Recording::new(true);
+        let mut r = Recording::default();
         for _ in 0..10 {
             shared.shift([0.01, 0.0]);
             r.frame(&[below.clone(), above.clone()]);
@@ -1549,24 +1274,6 @@ mod tests {
         assert_eq!(r.spans.len(), 3);
         let order: Vec<usize> = r.order.iter().map(|s| r.spans[s].leaf).collect();
         assert_eq!(order, [below.child(0).id(), shared.id(), above.child(1).id()]);
-    }
-
-    /// Frames where no leaf was written keep no change, and frames where one leaf of many
-    /// moves keep a change of that leaf only.
-    #[test]
-    fn frames_keep_the_changes_of_the_written_leaves_only() {
-        let grid = Mob::group(dots(500));
-        let mut r = Recording::new(true);
-        r.frame(std::slice::from_ref(&grid));
-        let moving = grid.child(7);
-        for _ in 0..20 {
-            r.frame(std::slice::from_ref(&grid));
-            moving.shift([0.01, 0.0]);
-            r.frame(std::slice::from_ref(&grid));
-        }
-        let changes: Vec<usize> = r.spans.iter().map(|s| s.changes.len()).collect();
-        assert_eq!(changes.iter().filter(|&&c| c == 1).count(), 499);
-        assert_eq!(changes[7], 21);
     }
 
     #[test]

@@ -171,18 +171,20 @@ Each names the line, and what takes the most bytes:
 
 | Cause | Fix |
 | --- | --- |
-| Code draws the shape again on each frame (`alwaysRedraw`, an updater, an animation in JavaScript): the scene keeps each outline | A move that the engine can describe. The scene then keeps the start and the end |
+| Code draws the shape again (`alwaysRedraw`, an updater, an animation in JavaScript), and the scene keeps many shapes of it | For a curve, a larger step in `xRange`. Or a move that the engine can describe: the scene then keeps the start and the end |
 | The shapes have very many points | Fewer points |
 | Code moves many objects one by one | One animation of their group |
 
 ```ts
-// The scene keeps the outline of the curve 60 times a second:
-s.add(m.alwaysRedraw(() => curveAt(t.getValue())));
-s.play(t.animate.setValue(1));
+// The scene keeps the shapes of the curve that its movement needs, each with 120 parts:
+s.add(m.alwaysRedraw(() => axes.plot((x) => Math.sin(k.getValue() * x), { xRange: [0, 6, 0.05] })));
+s.play(k.animate.setValue(3));
 
-// The scene keeps two outlines:
-s.play(m.Transform(curve, curveAt(1)));
+// The scene keeps two shapes:
+s.play(m.Transform(curve, curveAt(3)));
 ```
+
+The function of `alwaysRedraw` and an updater run 240 times each second. The scene keeps only the shapes that a straight line between two others does not give within 0.1 pixels. A shape that follows an object, such as an arrow or a brace, takes few shapes. A curve that bends takes more.
 
 ## Differences from Manim CE
 

@@ -6,7 +6,7 @@
 //!
 //! When the loop comes onto the screen, the recording of the chapter copies the round
 //! ([`Recording::start_round`]): the clocks of its animations get the clock of the loop as their
-//! parent. A round has no observed looks: a segment that is not a formula is an error.
+//! parent. A round has no key shapes: a segment that is not a formula is an error.
 
 use aula_mobject::anim::{Anim, Stage};
 use aula_mobject::limits::Breach;
@@ -55,7 +55,7 @@ pub fn looped(mut anim: Anim, start_at: f64) -> Result<Mob, Breach> {
 /// around all that it shows.
 fn play(anim: &mut Anim, steps: usize) -> (Recording, Vec<Mob>, Option<(P, P)>) {
     let mut stage = Stage::default();
-    let mut recording = Recording::new(true);
+    let mut recording = Recording::default();
     stage.outbox.record(true);
     if let Some(m) = anim.0.mobject() {
         stage.add(&m);
@@ -64,6 +64,7 @@ fn play(anim: &mut Anim, steps: usize) -> (Recording, Vec<Mob>, Option<(P, P)>) 
     stage.outbox.run_on(root);
     anim.0.begin(&mut stage);
     stage.outbox.run_on(None);
+    recording.steps(steps, None);
     let mut bounds = None;
     let mut objects = Vec::new();
     for step in 0..=steps {
@@ -75,7 +76,7 @@ fn play(anim: &mut Anim, steps: usize) -> (Recording, Vec<Mob>, Option<(P, P)>) 
         }
         // Recorded frame `k` shows the progress `(k + 1) / steps`, as in a play.
         match step.checked_sub(1) {
-            Some(frame) => recording.record(stage.mobjects(), Some(frame)),
+            Some(frame) => recording.record(stage.mobjects(), Some(frame as f64)),
             None => objects = stage.mobjects().iter().map(Mob::copy).collect(),
         }
     }
@@ -92,10 +93,9 @@ fn union(a: Option<(P, P)>, b: Option<(P, P)>) -> Option<(P, P)> {
 /// The round of a recording of `steps` frames.
 fn round(recording: Recording, steps: usize) -> Result<Round, Breach> {
     let (layers, pictures, outlines) = recording.layers();
-    let outlines = outlines.into_owned();
-    let mut layers: Vec<Layer> = layers.into_iter().map(|(l, ..)| l.into_owned()).collect();
-    let raw = |l: &Layer| l.content.segments().iter().any(|s| matches!(s.kind, Kind::Raw(_)));
-    if layers.is_empty() || layers.iter().any(raw) {
+    let mut layers: Vec<Layer> = layers.into_iter().map(|(layer, _)| layer).collect();
+    let keys = |l: &Layer| l.content.segments().iter().any(|s| matches!(s.kind, Kind::Keys { .. }));
+    if layers.is_empty() || layers.iter().any(keys) {
         return Err(no_formula());
     }
     for layer in layers.iter_mut().filter(|l| l.parent.is_none()) {
@@ -128,7 +128,6 @@ impl Recording {
     /// layers of its round in the numbers of this recording.
     pub(crate) fn start_round(&mut self, body: &LoopBody, first: usize) -> Run {
         let round = body.round.downcast_ref::<Round>().expect("`looped` made the round");
-        let before = self.outlines.bytes();
         let clock = self.clocks.len() as u32;
         self.clocks.push(SceneClock {
             parent: ClockParent::Loop { first, seconds: body.run_time, start_at: body.start_at },
@@ -169,7 +168,6 @@ impl Recording {
             layer
         });
         let layers = layers.collect();
-        self.bytes += self.outlines.bytes().saturating_sub(before);
         Run { clock, layers }
     }
 }
@@ -177,31 +175,8 @@ impl Recording {
 /// Gives `kind` the numbers of the recording of a chapter: outline `k` is `outlines[k]`, clock
 /// `k` is `clocks + k`, and `rate` gives the number of a rate.
 fn renumber(kind: &mut Kind, outlines: &[u32], clocks: u32, rate: &impl Fn(u32) -> u32) {
-    let of = |outline: &mut u32| *outline = outlines[*outline as usize];
-    let timing = match kind {
-        Kind::Hold { outline, .. } => {
-            of(&mut outline.outline);
-            return;
-        }
-        Kind::Transform { outline, timing, .. } => {
-            of(outline);
-            timing
-        }
-        Kind::Morph { ends, timing, .. } => {
-            ends.iter_mut().for_each(|p| of(&mut p.outline));
-            timing
-        }
-        Kind::Partial { outline, timing, .. } | Kind::BorderFill { outline, timing, .. } => {
-            of(&mut outline.outline);
-            timing
-        }
-        Kind::Along { outline, route, timing, .. } => {
-            of(&mut outline.outline);
-            of(&mut route.outline);
-            timing
-        }
-        Kind::Raw(_) => unreachable!("a round has no observed looks"),
-    };
+    kind.outlines_mut().into_iter().for_each(|outline| *outline = outlines[*outline as usize]);
+    let Some(timing) = kind.timing_mut() else { return };
     timing.clock += clocks;
     timing.rate = rate(timing.rate);
 }
