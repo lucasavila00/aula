@@ -1,33 +1,10 @@
 // The files of the releases of aula-voice that the tests read besides the hosted weight files: the
-// raw model (`model.safetensors` and `config.json`, pinned in aula-voice) and its ONNX
-// export, the reference of the engine in test/release.test.ts (Spanish only). aula
-// does not use the ONNX export, so it is pinned here. The tests get each file with the product's
-// download (`hostedFiles` of aula-voice/program, #1530): from the release into the asset
-// cache, checked by its SHA-256.
+// raw model (`model.safetensors` and `config.json`, pinned in aula-voice). The tests get each file
+// with the product's download (`hostedFiles` of aula-voice/program, #1530): from the release into
+// the asset cache, checked by its SHA-256.
 
 import { getEngine, type HostedFile } from "aula-engine";
 import { aulaVoiceUrl, type ModelFile } from "aula-voice";
-
-/** The Spanish release's ONNX export (`AULA_VOICE_RELEASE_ES`). */
-export const AULA_VOICE_ONNX_ES: ModelFile = {
-  name: "model.onnx",
-  bytes: 42_747_194,
-  sha256: "8bba75d427d1bfaf7ebb301b8ff79bc7e6b8a6bdf232d7f118887fa770edcfb5",
-};
-
-/** The tensor of the graph with the spectrum that the model asks for: `TtsOutput.spectrum`. */
-export const ONNX_SPECTRUM = "/out/Add_output_0";
-
-/** A protobuf field with bytes. */
-const field = (id: number, body: readonly number[]): number[] => [(id << 3) | 2, body.length, ...body];
-
-/** The graph `onnx` with the output `ONNX_SPECTRUM` too. A protobuf message that is appended to
- * another adds its values to it, so this appends a model that has only the output. */
-export function withSpectrum(onnx: Uint8Array): Uint8Array {
-  const name = field(1, [...new TextEncoder().encode(ONNX_SPECTRUM)]);
-  // ModelProto.graph (7), GraphProto.output (12), ValueInfoProto.name (1).
-  return Uint8Array.from([...onnx, ...field(7, field(12, name))]);
-}
 
 /** `file` of the release `release`: kept in the asset cache at its place (`hosted-files` of the
  * engine), downloaded from the release, which serves it by its name. */

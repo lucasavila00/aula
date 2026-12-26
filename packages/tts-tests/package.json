@@ -1,7 +1,7 @@
 {
   "name": "tts-tests",
   "private": true,
-  "description": "Tests of the narrator engine (crates/aula-voice-tts, the tts export of the aula component): adversarial inputs, golden hashes, parity with ONNX Runtime's arithmetic, the test of the release's weight file against ONNX Runtime Web (test/release.test.ts), and the scripts that compare it with ONNX Runtime Web on the model files.",
+  "description": "Tests of the narrator engine (crates/aula-voice-tts, the tts export of the aula component): adversarial inputs, golden hashes, parity with ONNX Runtime's arithmetic, the test of the release's weight file against the stored output of ONNX Runtime Web (test/release.test.ts), and the scripts that compare it with ONNX Runtime Web on the model files.",
   "type": "module",
   "scripts": {
     "prepare": "beff -p beff.json",

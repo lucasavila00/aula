@@ -342,15 +342,52 @@ fn forward_basis() -> Vec<f32> {
     basis
 }
 
-/// The level of harmonic k in the soft edge (model.fade_level): 1 up to the band limit (k <= harmonics,
-/// the number of harmonics below the limit), then a raised cosine on a log scale that falls to 0 at
-/// SOURCE_FADE octaves above the limit. In float32, as the graph.
-fn fade_level(k: f32, harmonics: f32) -> f32 {
-    if k <= harmonics {
-        return 1.0; // log(k / harmonics) <= 0: x is 0, and 0.5 + 0.5 cos(0) is exactly 1
+/// The harmonics that the source makes at once.
+const LANES: usize = 8;
+const _: () = {
+    assert!(TOP_HARMONICS.next_multiple_of(LANES) <= MAX_HARMONICS);
+    // The largest angle: the last harmonic at a full turn, and its start phase.
+    let turns = TOP_HARMONICS.next_multiple_of(LANES) + 1;
+    assert!(turns as f32 * core::f32::consts::TAU < musl::COSF8_TOP);
+};
+
+/// The levels of the harmonics `k` in the soft edge (model.fade_level): 1 up to the band limit
+/// (k <= harmonics, the number of harmonics below the limit), then a raised cosine on a log scale that
+/// falls to 0 at SOURCE_FADE octaves above the limit. In float32, as the graph.
+#[inline(always)]
+fn fade_levels(k: [f32; LANES], harmonics: f32) -> [f32; LANES] {
+    if k[LANES - 1] <= harmonics {
+        return [1.0; LANES];
     }
-    let x = (libm::logf(k / harmonics) / FADE_OCTAVES).clamp(0.0, 1.0);
-    0.5 + 0.5 * libm::cosf(core::f32::consts::PI * x)
+    let log = musl::logf8(k.map(|k| k / harmonics));
+    let cos =
+        musl::cosf8(log.map(|log| core::f32::consts::PI * (log / FADE_OCTAVES).clamp(0.0, 1.0)));
+    // Up to the limit the log is not above 0: x is 0, and 0.5 + 0.5 cos(0) is exactly 1.
+    cos.map(|cos| 0.5 + 0.5 * cos)
+}
+
+/// One sample of the source: the sum of its harmonics at the angle `theta`, in the order of k.
+/// `phases` has the start phase of each harmonic, from k = 1.
+fn harmonic_sum(phases: &[f32], theta: f32, harmonics: f32, present: f32) -> f32 {
+    let mut sample = 0.0f32;
+    let mut before: [f32; LANES] = core::array::from_fn(|i| i as f32);
+    for phases in phases[..TOP_HARMONICS.next_multiple_of(LANES)].as_chunks::<LANES>().0 {
+        if before[0] >= present {
+            break;
+        }
+        let k = before.map(|before| before + 1.0);
+        let fade = fade_levels(k, harmonics);
+        let cos = musl::cosf8(core::array::from_fn(|i| k[i] * theta + phases[i]));
+        // The top harmonic faded in and out as the pitch moves, times the soft edge. Above it the
+        // level is 0.
+        let terms: [f32; LANES] =
+            core::array::from_fn(|i| (present - before[i]).clamp(0.0, 1.0) * fade[i] * cos[i]);
+        for term in terms {
+            sample += term;
+        }
+        before = before.map(|before| before + LANES as f32);
+    }
+    sample
 }
 
 fn seeded_phases() -> Vec<f32> {
@@ -678,21 +715,13 @@ impl Model {
                 let harmonics = (HARMONIC_LIMIT * SAMPLE_RATE / frequency).max(1.0);
                 // The harmonics in the source: up to the end of the soft edge.
                 let present = (SOURCE_TOP * SAMPLE_RATE / frequency).max(1.0);
-                let theta_f = theta as f32;
                 let harmonics_f = harmonics as f32;
-                let present_f = present as f32;
-                let mut sample = 0.0f32;
-                for (k, &phase) in
-                    self.seeded_phases.iter().enumerate().take(TOP_HARMONICS + 1).skip(1)
-                {
-                    // The top harmonic faded in and out as the pitch moves, times the soft edge.
-                    let level = (present_f - (k - 1) as f32).clamp(0.0, 1.0);
-                    if level == 0.0 {
-                        break;
-                    }
-                    let level = level * fade_level(k as f32, harmonics_f);
-                    sample += level * libm::cosf(k as f32 * theta_f + phase);
-                }
+                let sample = harmonic_sum(
+                    &self.seeded_phases[1..],
+                    theta as f32,
+                    harmonics_f,
+                    present as f32,
+                );
                 s.source_wave[t * HOP + i] = sample * libm::sqrtf(2.0 / harmonics_f);
             }
         }
