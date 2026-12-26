@@ -44,6 +44,24 @@ test("the root of a root playlist is the page of the playlist: no link up, its l
   await expect(page.locator("main")).toHaveAttribute("data-playback", "paused");
 });
 
+test("the loading screen of a video leaves the page: the list is not under it after the link up, or after Back", async ({
+  page,
+}) => {
+  await page.goto("start-here/");
+  // The first picture comes before React, which shows the side column.
+  const up = page.locator(".side .up-link");
+  await expect(up).toBeVisible({ timeout: 60_000 });
+  await up.click();
+  await expect(page).toHaveURL((url) => url.pathname === BASE_PATH);
+  await expect(playlistItems(page)).toHaveCount(2);
+  await expect(page.locator("#splash")).toHaveCount(0);
+  await playlistItems(page).filter({ hasText: "Next Steps" }).click();
+  await expect(up).toBeVisible();
+  await page.goBack();
+  await expect(playlistItems(page)).toHaveCount(2);
+  await expect(page.locator("#splash")).toHaveCount(0);
+});
+
 test("the article, the slides and the Markdown have the link up to the page of the playlist, and no list of its videos", async ({
   page,
 }) => {

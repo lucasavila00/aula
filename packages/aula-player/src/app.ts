@@ -87,7 +87,7 @@ const NO_VIDEOS: Listing = { root: "playlist", title: "", description: null, pla
 export function pageApp(capabilities: PageCapabilities, site: Site, loadReact: LoadReact): App {
   const strings: UiStrings = uiStrings(site.language);
   const splash = getSplashMemoized(capabilities);
-  // The loading screen stays: the app's markup goes beside it.
+  // The app's markup goes beside the loading screen, which covers it until the page shows its content.
   capabilities.document.body.insertAdjacentHTML("afterbegin", markup(strings));
   // Vite's `appBuild` inlines the version tag and the commit. The bug report names them.
   const tagEnv = import.meta.env.AULA_BUILD_TAG;
@@ -140,7 +140,8 @@ export function pageApp(capabilities: PageCapabilities, site: Site, loadReact: L
   capabilities.audio.made((rate) => {
     videos.rate(rate);
   });
-  // The first picture shows, or an error: the loading screen ends, and React loads.
+  // The first picture shows, or an error: the loading screen ends, and React loads. The loading screen leaves the
+  // document when React has rendered.
   page.onSettled = () => {
     splash.end();
     void react();
@@ -358,6 +359,7 @@ export function pageApp(capabilities: PageCapabilities, site: Site, loadReact: L
       void errorScreen();
       const part = await loadReact(shell);
       page.mounted(part);
+      splash.mounted();
       follow(part.router);
       part.router.changed(() => {
         follow(part.router);
