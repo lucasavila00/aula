@@ -6,10 +6,10 @@ import { join } from "node:path";
 import { expect, type Page, test } from "@playwright/test";
 
 import { fileHeaders, sendFile, siteServer } from "../site-server.ts";
-import { fixtureManifest, fixtureSiteList } from "../site-names.ts";
+import { fixtureSiteList } from "../site-names.ts";
 import { FIXTURES_SITE } from "../sites.ts";
 
-// Each video of a site is a bundle folder (`<video>/`: its manifest and the clips of `media/`). A server of the test
+// Each video of a site is a bundle folder (`<video>/`: the clips of `media/`). A server of the test
 // serves the site of the fixtures with the bundle of a video with a clip at another folder.
 
 /** The video of the test. */
@@ -63,7 +63,6 @@ test("a copy of the bundle folder of a video at another depth plays, with the sa
   await page.goto(`${site.url}${VIDEO}/`);
   await plays(page);
   await expect(page.locator("div.embed video")).toHaveAttribute("src", /^blob:/, { timeout: 60_000 });
-  expect(asked).toContain(`${MOVED}${(await fixtureManifest(VIDEO)).name}`);
   expect(asked.some((path) => path.startsWith(`${MOVED}media/`))).toBe(true);
   expect(asked.filter((path) => path.startsWith(`/${VIDEO}/`) && !path.endsWith("/"))).toEqual([]);
 });

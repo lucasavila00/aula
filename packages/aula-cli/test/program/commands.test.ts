@@ -284,7 +284,6 @@ test("build writes the site, its metadata and the thumbnails", { tags: ["program
       "aula-build.json",
       "site/llms.txt",
       "site/site-<hash>.json",
-      "site/two-columns/aula-bundle-<hash>.json",
       "site/two-columns/page-<hash>.json",
       "site/two-columns/site-<hash>.json",
       "thumbnails/two-columns.png",

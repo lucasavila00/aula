@@ -283,7 +283,7 @@ function setup() {
     files: {
       files: () => ({
         media: unused,
-        manifestUrl: unused,
+        listUrl: "https://host.example/site/site-0123abcd.json",
         listing: unused,
         saved: () => Promise.resolve({ videos: {}, mixFolder: "aula-mix/" }),
         hosted: unused,
