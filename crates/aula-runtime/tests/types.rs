@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::{Duration, Instant};
 
-use aula_runtime::{Disk, Files, Folders, Limits, RunError};
+use aula_runtime::{Disk, Files, Folders, Program, RunError, RunStop};
 use support::TestHost;
 
 /// What a run gives: its result, and its stdout.
@@ -30,12 +30,12 @@ fn repository(name: &str, files: &[(&str, &str)]) -> PathBuf {
 /// correct. There, `load` loads a lazy part, whose code writes its name.
 fn run(folder: &Path, body: &str, files: impl Files + 'static) -> Ran {
     let (host, output) = support::host(files);
-    let made = run_on(host, folder, body, Duration::from_secs(20));
+    let made = run_on(host, folder, body, RunStop::default());
     (made, output.stdout.take())
 }
 
 /// As `run`, on `host` and with a limit of the time.
-fn run_on(host: TestHost, folder: &Path, body: &str, time: Duration) -> Result<i32, RunError> {
+fn run_on(host: TestHost, folder: &Path, body: &str, stop: RunStop) -> Result<i32, RunError> {
     let root = folder.join("videos");
     let main = format!(
         "export async function run(args, host) {{
@@ -59,8 +59,7 @@ fn run_on(host: TestHost, folder: &Path, body: &str, time: Duration) -> Result<i
         }}"
     );
     let modules = BTreeMap::from([("main.js".to_owned(), main.into())]);
-    let limits = Limits::Run { memory: 256 << 20, time };
-    support::program(&modules, limits).run(&[], host)
+    Program { stop, ..support::program(&modules) }.run(&[], host)
 }
 
 const WRONG: &[(&str, &str)] = &[("index.ts", "\nexport const side: number = \"a\";\n")];
@@ -133,7 +132,7 @@ fn a_run_that_ends_first_stops_its_check() {
 }
 
 #[test]
-fn the_limit_of_the_time_ends_a_run_that_waits_for_its_types() {
+fn a_stop_ends_a_run_that_waits_for_its_types() {
     let folder = repository("late", WRONG);
     let (mut host, _) = support::host(Disk::default());
     // It gives no answer. This process never has it open to write: a process that starts then would make it busy.
@@ -143,8 +142,9 @@ fn the_limit_of_the_time_ends_a_run_that_waits_for_its_types() {
     let copied = Command::new("cp").args([&script, &late]).status().expect("cp starts");
     assert!(copied.success());
     host.tsc = late;
-    let (start, time) = (Instant::now(), Duration::from_millis(500));
-    let ran = run_on(host, &folder, "await checked(); return 0", time);
-    assert_eq!(ran, Err(RunError::Time(time)));
+    let start = Instant::now();
+    let stop = support::stop_after(Duration::from_millis(500));
+    let ran = run_on(host, &folder, "await checked(); return 0", stop);
+    assert_eq!(ran, Err(RunError::Stopped));
     assert!(start.elapsed() < Duration::from_secs(10), "the run ended");
 }

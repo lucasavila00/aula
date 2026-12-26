@@ -21,7 +21,7 @@ let modules = BTreeMap::from([(
 let program = aula_runtime::Program {
     modules: &modules,
     entry: "main.js",
-    limits: aula_runtime::Limits::Run { memory: 2 << 30, time: Duration::from_secs(60) },
+    memory: 16 << 30,
     step: Duration::from_secs(10),
     kept: Arc::new(aula_runtime::Kept::new(8)),
     stop: aula_runtime::RunStop::default(),
@@ -109,8 +109,7 @@ function that `serve` gives, for one call at a time. The values are copies, as t
 promise gives `value`, and in `printed` what the isolate wrote in the call. After an error, and after a call that
 gives `last: true`, the next call gets a new isolate.
 
-The number of isolates follows `Env::cores` and `Host::free_memory`, as that of the threads that draw. The memory
-limit of a `Run` bounds it too. Each isolate after the first one starts only when 1 GB and the memory of an isolate
+The number of isolates follows `Env::cores` and `Host::free_memory`, as that of the threads that draw. Each isolate after the first one starts only when 1 GB and the memory of an isolate
 (384 MB) are free at that moment: other runs and programs use the same memory. The `host` of
 an isolate reads the files of the run and has `fs.keep`. Its output goes to the run with the result of the
 call. Each other change, a request and a program are an error. It has no `types` and no `isolates`. The end of the
@@ -122,7 +121,7 @@ The engine gives the scene of a chapter: its draw commands over time. `aula-rend
 here, on threads: the functions give a promise, and the code goes on while they draw. They read and
 write the files of `fs`, and no other file.
 
-The number of threads follows `Env::cores` and `Host::free_memory`, and the memory limit of a `Run` bounds it: a
+The number of threads follows `Env::cores` and `Host::free_memory`: a
 thread for each 256 MB, after 1 GB that stays free. When the run ends, a job stops
 at its next picture, and the jobs that wait do not start.
 
@@ -185,12 +184,10 @@ With the variable `NODE_USE_ENV_PROXY=1` of `Env`, the requests go through a pro
 
 ### The limits
 
-| `Limits` | For | Memory | Time |
-| --- | --- | --- | --- |
-| `Machine` | A person who runs their own code | The JavaScript heap of each isolate has the limit of Node on that machine. The array buffers and the WebAssembly memories have none. | No limit |
-| `Run` | A server | `memory`: the JavaScript heap, the array buffers and the WebAssembly memories of all the isolates together, and the models of `voice` with their work spaces | `time`, since the start of the run |
-
-With each of the two, a step has the time `Program::step`. It ends a run whose code has a loop with no end.
+| Limit | Value |
+| --- | --- |
+| The JavaScript heap of each isolate | That of Node on a computer with the memory `Program::memory` |
+| The time of one step | `Program::step`. It ends a run whose code has a loop with no end. |
 
 | Isolate | A step |
 | --- | --- |
@@ -202,16 +199,13 @@ The time in which a step waits for native code (`draw`, `voice`), for a person o
 A run that goes over a limit in one of its isolates ends with an error, and the runtime continues. The limits are for code
 that has a defect. They are not a wall against code that attacks the runtime:
 
-- The runtime looks at the limits of `Run` each 10 ms, and only between two steps of the code. One call
-  of a built-in function on a very large value can go over them before it ends.
+- The array buffers, the WebAssembly memories and the memory of native code have no limit, as in Node.
+- The whole run has no time limit.
 - V8 stops the process, and not only the isolate, when code asks for an array over its largest size
   (`split("")` on a text of 268 million characters). Node does the same.
-- A `SharedArrayBuffer` is not counted, and the memory of the threads that draw, of the bundler, of `tsc` and of ffmpeg is not.
-- The body of an answer is counted only when the code has it.
-- A picture that a thread draws at the end of the time is drawn first.
 
-So a server that builds code of other people runs each build in its own process, with a memory limit
-of the system, and kills the process at the deadline.
+So code that a person does not trust runs in a process of its own, and another process looks at its memory and its time:
+`watch` of [`aula-daemon`](../aula-daemon).
 
 ### Several runs in one process
 

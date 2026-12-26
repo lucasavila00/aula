@@ -16,7 +16,6 @@ use serde::{Deserialize, Serialize};
 use crate::Files;
 use crate::host::{Args, Failure, Return, Scope, json, read, settled, text};
 use crate::jobs::{self, Done};
-use crate::limits::Own;
 use crate::run::{State, string};
 
 /// The models of a process.
@@ -34,33 +33,17 @@ type ByKey<K, M> = Mutex<HashMap<K, Arc<Mutex<Option<Arc<Pool<M>>>>>>>;
 trait Model: Sized {
     /// One with the same weights in memory and a work space of its own.
     fn another(&self) -> Self;
-    /// The bytes of the weights.
-    fn weight_bytes(&self) -> usize;
-    /// The bytes of the work space.
-    fn work_bytes(&self) -> usize;
 }
 
 impl Model for Engine {
     fn another(&self) -> Self {
         self.another()
     }
-    fn weight_bytes(&self) -> usize {
-        self.weight_bytes()
-    }
-    fn work_bytes(&self) -> usize {
-        self.work_bytes()
-    }
 }
 
 impl Model for NeuralG2p {
     fn another(&self) -> Self {
         self.another()
-    }
-    fn weight_bytes(&self) -> usize {
-        self.weight_bytes()
-    }
-    fn work_bytes(&self) -> usize {
-        self.work_bytes()
     }
 }
 
@@ -71,18 +54,11 @@ struct Pool<M> {
 }
 
 impl<M: Model> Pool<M> {
-    /// Does `call` in a work space. The run of `own` has the memory by which the work space grows.
-    fn with<T>(&self, own: &Own, call: impl FnOnce(&mut M) -> T) -> T {
+    /// Does `call` in a work space.
+    fn with<T>(&self, call: impl FnOnce(&mut M) -> T) -> T {
         let free = lock(&self.free).pop();
-        let (mut model, before) = match free {
-            Some(model) => {
-                let before = model.work_bytes();
-                (model, before)
-            }
-            None => (self.first.another(), 0),
-        };
+        let mut model = free.unwrap_or_else(|| self.first.another());
         let made = call(&mut model);
-        own.hold_native(before, model.work_bytes());
         lock(&self.free).push(model);
         made
     }
@@ -96,7 +72,6 @@ fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
 /// error of `load`, the next call reads the model again.
 fn with<K: Eq + Hash, M: Model, T>(
     models: &ByKey<K, M>,
-    own: &Own,
     key: K,
     load: impl FnOnce() -> Result<M, Failure>,
     call: impl FnOnce(&mut M) -> Result<T, Failure>,
@@ -107,12 +82,11 @@ fn with<K: Eq + Hash, M: Model, T>(
         Some(pool) => Arc::clone(pool),
         None => {
             let first = load()?;
-            own.hold_native(0, first.weight_bytes() + first.work_bytes());
             Arc::clone(place.insert(Arc::new(Pool { first, free: Mutex::default() })))
         }
     };
     drop(place);
-    pool.with(own, call)
+    pool.with(call)
 }
 
 /// The argument of `voice.speak` and `voice.durations`.
@@ -170,13 +144,12 @@ impl Models {
 
     fn voice<T>(
         &self,
-        own: &Own,
         files: &dyn Files,
         call: &Call,
         work: impl FnOnce(&mut Engine) -> Result<T, Failure>,
     ) -> Result<T, Failure> {
         let load = || Engine::new(&read(files, &call.file)?).map_err(|error| failed(&error));
-        with(&self.voices, own, call.file.clone(), load, |engine| {
+        with(&self.voices, call.file.clone(), load, |engine| {
             engine.check_g2p(&call.g2p).map_err(|error| failed(&error))?;
             work(engine)
         })
@@ -184,12 +157,11 @@ impl Models {
 
     fn g2p<T>(
         &self,
-        own: &Own,
         language: NarrationLanguage,
         load: impl FnOnce() -> Result<NeuralG2p, Failure>,
         work: impl FnOnce(&mut NeuralG2p) -> Result<T, Failure>,
     ) -> Result<T, Failure> {
-        with(&self.g2ps, own, language, load, work)
+        with(&self.g2ps, language, load, work)
     }
 }
 
@@ -197,10 +169,10 @@ impl Models {
 /// sound and the frames of each token.
 pub fn speak(scope: Scope<'_, '_, '_>, args: Args<'_>, given: Return<'_>) {
     let Some(call) = json::<Call>(scope, &args, "voice.speak") else { return };
-    let State { own, kept, files, .. } = State::of(scope);
-    let (own, kept, files) = (own.clone(), Arc::clone(kept), Arc::clone(files));
+    let State { kept, files, .. } = State::of(scope);
+    let (kept, files) = (Arc::clone(kept), Arc::clone(files));
     jobs::start(scope, given, move |_| {
-        kept.models.voice(&own, &*files, &call, |engine| {
+        kept.models.voice(&*files, &call, |engine| {
             let spoken = engine.speak(&call.tokens, &Options::default());
             let spoken = spoken.map_err(|error| failed(&error))?;
             let equalize = |samples: &mut [f32]| engine.equalize(samples);
@@ -216,10 +188,10 @@ pub fn speak(scope: Scope<'_, '_, '_>, args: Args<'_>, given: Return<'_>) {
 /// `voice.durations(call)`: a promise of the frames of each token, with no sound.
 pub fn durations(scope: Scope<'_, '_, '_>, args: Args<'_>, given: Return<'_>) {
     let Some(call) = json::<Call>(scope, &args, "voice.durations") else { return };
-    let State { own, kept, files, .. } = State::of(scope);
-    let (own, kept, files) = (own.clone(), Arc::clone(kept), Arc::clone(files));
+    let State { kept, files, .. } = State::of(scope);
+    let (kept, files) = (Arc::clone(kept), Arc::clone(files));
     jobs::start(scope, given, move |_| {
-        kept.models.voice(&own, &*files, &call, |engine| {
+        kept.models.voice(&*files, &call, |engine| {
             let frames = engine.durations(&call.tokens, &Options::default());
             let frames = frames.map_err(|error| failed(&error))?;
             serde_json::to_string(frames).map(Done::Json).map_err(|error| failed(&error))
@@ -237,8 +209,8 @@ pub fn load_g2p(scope: Scope<'_, '_, '_>, args: Args<'_>, given: Return<'_>) {
     let (Some(spoken), Some(file)) = (language(scope, &args), text(scope, &args, 1)) else {
         return;
     };
-    let State { own, kept, files, .. } = State::of(scope);
-    let (own, kept, files) = (own.clone(), Arc::clone(kept), Arc::clone(files));
+    let State { kept, files, .. } = State::of(scope);
+    let (kept, files) = (Arc::clone(kept), Arc::clone(files));
     jobs::start(scope, given, move |_| {
         let language = match spoken {
             NarrationLanguage::En => Language::English,
@@ -246,7 +218,7 @@ pub fn load_g2p(scope: Scope<'_, '_, '_>, args: Args<'_>, given: Return<'_>) {
             NarrationLanguage::Es => Language::Spanish,
         };
         let load = || Ok(NeuralG2p::new(language, &read(&*files, &file)?)?);
-        kept.models.g2p(&own, spoken, load, |g2p| {
+        kept.models.g2p(spoken, load, |g2p| {
             serde_json::to_string(g2p.symbols()).map(Done::Json).map_err(|error| failed(&error))
         })
     });
@@ -257,10 +229,10 @@ pub fn read_g2p(scope: Scope<'_, '_, '_>, args: Args<'_>, mut given: Return<'_>)
     let (Some(spoken), Some(text)) = (language(scope, &args), text(scope, &args, 1)) else {
         return;
     };
-    let State { own, kept, .. } = State::of(scope);
-    let (own, kept) = (own.clone(), Arc::clone(kept));
+    let State { kept, .. } = State::of(scope);
+    let kept = Arc::clone(kept);
     let load = || Err("voice.readG2p: call voice.loadG2p first".to_owned().into());
-    let reading = kept.models.g2p(&own, spoken, load, |g2p| {
+    let reading = kept.models.g2p(spoken, load, |g2p| {
         let reading = g2p.read(&text)?;
         let guesses = reading.guesses.into_iter().map(|guess| Guess {
             word: guess.word,

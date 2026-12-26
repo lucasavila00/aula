@@ -13,11 +13,11 @@ use std::sync::mpsc::{Receiver, channel};
 use std::time::Duration;
 use std::{env, fs, process, thread};
 
-use aula_runtime::{Folders, Limits, RunError};
+use aula_runtime::{Folders, RunError};
 use flate2::Compression;
 use flate2::write::GzEncoder;
 use rcgen::{BasicConstraints, CertificateParams, IsCa, Issuer, KeyPair};
-use runs::{LIMITS, MEMORY, run_with, text_in};
+use runs::{run_until, text_in};
 use rustls::crypto::aws_lc_rs;
 use rustls::pki_types::PrivatePkcs8KeyDer;
 use rustls::{ServerConfig, ServerConnection, StreamOwned};
@@ -178,15 +178,14 @@ fn the_end_of_the_run_ends_the_requests() {
             let _ = closed.send(answered);
         }
     });
-    let time = Duration::from_millis(300);
     let main = format!(
         "export async function run(args, host) {{
             await host.fetch('{url}', {{ method: 'GET', headers: {{}}, body: null }});
         }}"
     );
     let files = Folders::open(&[] as &[&str]).expect("no folders");
-    let ran = run_with(&main, &[], Limits::Run { memory: MEMORY, time }, files);
-    assert_eq!(ran.map(|(code, _)| code), Err(RunError::Time(time)));
+    let ran = run_until(support::stop_after(Duration::from_millis(300)), None, &main, &[], files);
+    assert_eq!(ran.map(|(code, _)| code), Err(RunError::Stopped));
     assert_eq!(ends.recv_timeout(Duration::from_secs(5)), Ok(false));
 }
 
@@ -239,7 +238,7 @@ fn got(url: &str, folder: &Path, variables: &[(&str, &str)]) -> (String, String)
     let variables = variables.iter().map(|(name, value)| ((*name).to_owned(), (*value).to_owned()));
     host.variables.extend(variables);
     let modules = BTreeMap::from([("main.js".to_owned(), main.into())]);
-    assert_eq!(support::program(&modules, LIMITS).run(&[], host), Ok(0));
+    assert_eq!(support::program(&modules).run(&[], host), Ok(0));
     (output.stdout.take(), output.stderr.take())
 }
 

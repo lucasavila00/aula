@@ -8,19 +8,34 @@ use std::process::Command;
 use std::rc::Rc;
 use std::sync::Arc;
 use std::sync::mpsc::Sender;
+use std::thread;
 use std::time::Duration;
 
 use aula_diagnostic::Diagnostic;
 use aula_runtime::{
-    Env, Files, FreeMemory, Host, Kept, Limits, MayFetch, Module, Program, RunStop, StepResult,
+    Env, Files, FreeMemory, Host, Kept, MayFetch, Module, Program, RunStop, StepResult,
 };
 
+/// The memory of the computer of the tests: the heap of an isolate is soon full.
+const MEMORY: u64 = 256 << 20;
+
+/// A stop that comes after `time`.
+pub fn stop_after(time: Duration) -> RunStop {
+    let stop = RunStop::default();
+    let later = stop.clone();
+    thread::spawn(move || {
+        thread::sleep(time);
+        later.stop();
+    });
+    stop
+}
+
 /// The program of `modules`, whose entry is `main.js`. It keeps nothing from another run.
-pub fn program(modules: &BTreeMap<String, Module>, limits: Limits) -> Program<'_> {
+pub fn program(modules: &BTreeMap<String, Module>) -> Program<'_> {
     Program {
         modules,
         entry: "main.js",
-        limits,
+        memory: MEMORY,
         step: Duration::from_secs(60),
         kept: Arc::new(Kept::new(4)),
         stop: RunStop::default(),
@@ -124,6 +139,11 @@ impl Host for TestHost {
         Ok(self.tsc.clone())
     }
     fn may_fetch(&self) -> MayFetch {
-        Arc::new(|url| !url.contains("refused"))
+        Arc::new(|url| {
+            if url.contains("refused") {
+                return Err(format!("this run may not fetch {url}"));
+            }
+            Ok(())
+        })
     }
 }
