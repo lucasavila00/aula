@@ -293,14 +293,21 @@ async function openArticle(page: Page, chapters: number): Promise<() => Promise<
   let free = false;
   await page.route("**/aula-mix/**", async (route) => {
     const name = new URL(route.request().url()).pathname.split("/").at(-1) ?? "";
-    if (name.endsWith(".json")) {
-      const response = await route.fetch();
-      const times = (await response.json()) as { chapters?: { scene: { scene: { name: string } } }[] };
+    if (later.has(name) && !free) {
+      held.push(route);
+      return;
+    }
+    const response = await route.fetch();
+    const body = await response.body();
+    // The file of the times is JSON, and comes before the scenes: they are gzip.
+    if (body.at(0) === "{".charCodeAt(0)) {
+      const times = JSON.parse(body.toString()) as {
+        chapters?: { scene: { scene: { name: string } } }[] | null | undefined;
+      };
       // The first one is the title card.
       for (const { scene } of times.chapters?.slice(chapters + 1) ?? []) later.add(scene.scene.name);
-      await route.fulfill({ response });
-    } else if (later.has(name) && !free) held.push(route);
-    else await route.continue();
+    }
+    await route.fulfill({ response, body });
   });
   await page.goto(`${LONG}/article/`);
   return async () => {
