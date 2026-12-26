@@ -301,9 +301,9 @@ async function openArticle(page: Page, chapters: number): Promise<() => Promise<
     const body = await response.body();
     // The file of the times is JSON, and comes before the scenes: they are gzip.
     if (body.at(0) === "{".charCodeAt(0)) {
-      const times = JSON.parse(body.toString()) as {
+      const times: {
         chapters?: { scene: { scene: { name: string } } }[] | null | undefined;
-      };
+      } = JSON.parse(body.toString());
       // The first one is the title card.
       for (const { scene } of times.chapters?.slice(chapters + 1) ?? []) later.add(scene.scene.name);
     }
@@ -318,7 +318,7 @@ async function openArticle(page: Page, chapters: number): Promise<() => Promise<
 
 /** The load of the article until now (`openArticle`). */
 const articleLoad = (page: Page): Promise<ArticleLoad> =>
-  page.evaluate(() => Reflect.get(window, "articleLoad") as ArticleLoad);
+  page.evaluate((): ArticleLoad => Reflect.get(window, "articleLoad"));
 
 test("the article: the loading screen stays until the first picture, which waits for no later chapter; the others come in the order of the page (#3330)", async ({
   page,
