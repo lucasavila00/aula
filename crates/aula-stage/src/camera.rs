@@ -27,11 +27,11 @@
 //! ## The safe area
 //!
 //! The checks of `aula check` do not look at the camera. The content of every chapter, with each
-//! mode (`off` too), must stay in the **safe area** ([`safe_area`]): the frame less a margin on
-//! each side, and clear of the chrome (the docked heading) by the same margin. The margin is
-//! computed from [`MODES`]: it is the smallest margin for which no mode, at any frame, moves a
-//! point of the safe area out of the frame or onto the chrome. So the choice of a mode never
-//! changes the result of `check`, and a change to [`MODES`] changes only the margin.
+//! mode (`off` too), must stay in the **safe area** ([`SAFE_AREA`]): the frame less a margin on
+//! each side, and clear of the chrome (the docked heading) by the same margin. The margin is the
+//! smallest one for which no mode, at any frame, moves a point of the safe area out of the frame or
+//! onto the chrome. So the choice of a mode never changes the result of `check`. The margin is a
+//! constant: after a change to [`MODES`] that needs another margin, a test fails and gives it.
 
 use std::f64::consts::PI;
 
@@ -72,7 +72,7 @@ pub struct CameraMode {
 /// on average, at most 0.0058 units a second: a pan moves every point, a zoom
 /// moves the edges most. Each half of a period is one slow move of 24 s or more, so the camera turns back at most once in 24 s, with no speed at the turn. The periods
 /// (48 s or more, 0.021 Hz or less) are far below the 0.2 to 0.4 Hz where an oscillating zoom
-/// makes viewers sick. The amplitudes set the safe area ([`safe_area`]).
+/// makes viewers sick. The amplitudes set the safe area ([`SAFE_AREA`]).
 pub const MODES: [CameraMode; 3] = [
     // A slow zoom in and back: 1.00, 1.02, 1.00 in 48 s (24 s in, 24 s out). At most 0.13 % a
     // second: 1.25 px a second at the left and right edges of a 1080p frame.
@@ -292,56 +292,56 @@ impl SafeArea {
     }
 }
 
-/// The views to which a mode moves the camera, whatever the shape of its curve: the exact curve
-/// ([`pulse`]) and the curve that a player draws from the keys ([`keys`], [`view_at`]), at each
-/// quarter of a frame of two minutes at 60 fps (full cycles of a pulse, and both sides of a
-/// sway), and the view of each key and of each most.
-fn reach(mode: &CameraMode) -> Vec<View> {
-    let fps = 60.0;
-    let end = (120.0 * fps) as i64;
-    let keys = keys(mode, end, fps);
-    let mut views = vec![View::default()];
-    views.extend(mode.most());
-    views.extend(keys.iter().map(|k| k.view));
-    for q in 0..=end * 4 {
-        let frame = q as f64 / 4.0;
-        views.push(view_at(&keys, frame));
-        views.push(pulse(mode, frame / fps));
-    }
-    views
-}
-
-/// The margin on one axis for view `v`, with half the frame `half` on that axis and the zoom and
-/// the shift of `v` on it (`zoom`, `shift`).
-///
-/// The view moves a point `p` by `zoom × p + shift`. A point of the safe area has `|p| ≤ half −
-/// m`, so it moves by at most `|zoom| (half − m) + |shift|`. That is at most `m` when `m ≥
-/// (|zoom| × half + |shift|) / (1 + |zoom|)`. Then a point at `m` or more from the edge of the
-/// frame stays in the frame, and a point at `m` or more from the chrome (which does not move)
-/// stays off it.
-fn axis_margin(zoom: f64, shift: f64, half: f64) -> f64 {
-    (zoom.abs() * half + shift.abs()) / (1.0 + zoom.abs())
-}
-
-/// The safe area ([`SafeArea`]), computed once from [`MODES`]: the largest margin of any view of
-/// any mode.
-pub fn safe_area() -> &'static SafeArea {
-    static AREA: std::sync::OnceLock<SafeArea> = std::sync::OnceLock::new();
-    AREA.get_or_init(|| {
-        let mut margin = [0.0_f64; 2];
-        for v in MODES.iter().flat_map(reach) {
-            margin[0] = margin[0].max(axis_margin(v.zoom, v.shift[0], FRAME_WIDTH / 2.0));
-            margin[1] = margin[1].max(axis_margin(v.zoom, v.shift[1], FRAME_HEIGHT / 2.0));
-        }
-        SafeArea { margin }
-    })
-}
+/// The safe area ([`SafeArea`]): its margin is the largest one of any view of any mode of [`MODES`]. A test computes it.
+pub const SAFE_AREA: SafeArea =
+    SafeArea { margin: [0.139_433_551_198_257_07, 0.078_431_372_549_019_6] };
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
     const FPS: f64 = 60.0;
+
+    /// The views to which a mode moves the camera, whatever the shape of its curve: the exact curve
+    /// ([`pulse`]) and the curve that a player draws from the keys ([`keys`], [`view_at`]), at each
+    /// quarter of a frame of two minutes at 60 fps (full cycles of a pulse, and both sides of a
+    /// sway), and the view of each key and of each most.
+    fn reach(mode: &CameraMode) -> Vec<View> {
+        let fps = 60.0;
+        let end = (120.0 * fps) as i64;
+        let keys = keys(mode, end, fps);
+        let mut views = vec![View::default()];
+        views.extend(mode.most());
+        views.extend(keys.iter().map(|k| k.view));
+        for q in 0..=end * 4 {
+            let frame = q as f64 / 4.0;
+            views.push(view_at(&keys, frame));
+            views.push(pulse(mode, frame / fps));
+        }
+        views
+    }
+
+    /// The margin on one axis for view `v`, with half the frame `half` on that axis and the zoom and
+    /// the shift of `v` on it (`zoom`, `shift`).
+    ///
+    /// The view moves a point `p` by `zoom × p + shift`. A point of the safe area has `|p| ≤ half −
+    /// m`, so it moves by at most `|zoom| (half − m) + |shift|`. That is at most `m` when `m ≥
+    /// (|zoom| × half + |shift|) / (1 + |zoom|)`. Then a point at `m` or more from the edge of the
+    /// frame stays in the frame, and a point at `m` or more from the chrome (which does not move)
+    /// stays off it.
+    fn axis_margin(zoom: f64, shift: f64, half: f64) -> f64 {
+        (zoom.abs() * half + shift.abs()) / (1.0 + zoom.abs())
+    }
+
+    #[test]
+    fn the_safe_area_has_the_largest_margin_of_the_modes() {
+        let mut margin = [0.0_f64; 2];
+        for v in MODES.iter().flat_map(reach) {
+            margin[0] = margin[0].max(axis_margin(v.zoom, v.shift[0], FRAME_WIDTH / 2.0));
+            margin[1] = margin[1].max(axis_margin(v.zoom, v.shift[1], FRAME_HEIGHT / 2.0));
+        }
+        assert_eq!(SAFE_AREA, SafeArea { margin }, "MODES changed: give SAFE_AREA this margin");
+    }
 
     /// The most mean speed of the content, in frame units a second (#854): the mean, over the
     /// points of the safe area, of the speed at which the camera that a player draws moves them.
@@ -488,7 +488,7 @@ mod tests {
     fn content_speed(m: &CameraMode) -> f64 {
         let end = (200.0 * FPS) as i64;
         let keys = keys(m, end, FPS);
-        let [w, h] = safe_area().half();
+        let [w, h] = SAFE_AREA.half();
         // The centres of the cells of a grid of 32 by 32 on the safe area.
         let n = 32;
         let at = |k: i32, half: f64| -half + 2.0 * half * (k as f64 + 0.5) / n as f64;
@@ -548,7 +548,7 @@ mod tests {
 
     #[test]
     fn no_mode_moves_the_safe_area_out_of_the_frame() {
-        let [w, h] = safe_area().half();
+        let [w, h] = SAFE_AREA.half();
         let (fw, fh) = (FRAME_WIDTH / 2.0, FRAME_HEIGHT / 2.0);
         for m in &MODES {
             for v in every_view(m) {
@@ -563,8 +563,8 @@ mod tests {
 
     #[test]
     fn no_mode_moves_the_safe_area_onto_the_chrome() {
-        let [mx, my] = safe_area().margin;
-        let [w, h] = safe_area().half();
+        let [mx, my] = SAFE_AREA.margin;
+        let [w, h] = SAFE_AREA.half();
         // Chrome boxes (left, bottom, right, top): a docked heading in the top left, a long one,
         // and a box in the middle of the frame.
         let chrome = [[-6.76, 3.3, -2.0, 3.65], [-6.76, 3.3, 5.0, 3.65], [-1.0, -1.0, 1.0, 1.0]];
@@ -595,7 +595,7 @@ mod tests {
     #[test]
     fn the_margin_is_the_smallest_that_is_safe() {
         // With a smaller margin, a view of a mode moves a point of the edge out of the frame.
-        let [mx, my] = safe_area().margin;
+        let [mx, my] = SAFE_AREA.margin;
         assert!(mx > 0.0 && my > 0.0);
         let (fw, fh) = (FRAME_WIDTH / 2.0, FRAME_HEIGHT / 2.0);
         let views: Vec<View> = MODES.iter().flat_map(every_view).collect();
