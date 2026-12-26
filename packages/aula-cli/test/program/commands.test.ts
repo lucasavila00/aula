@@ -29,7 +29,7 @@ async function repository(kind: Parameters<typeof repositoryIn>[1]) {
 }
 
 /** The red, green and blue of the PNG file `file` at `x` and `y`, from 0 to 1. */
-function pixel(file: Buffer | undefined, x: number, y: number): number[] {
+function pixel(file: Buffer | null | undefined, x: number, y: number): number[] {
   const { width, height, rgba } = decodePng(file ?? Buffer.of());
   const at = (Math.round(y * height) * width + Math.round(x * width)) * 4;
   return [...rgba.subarray(at, at + 3)];
