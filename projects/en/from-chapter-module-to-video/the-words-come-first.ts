@@ -1,8 +1,7 @@
 import { AulaChapter, m, say, show } from "@beff/aula";
 import { paragraph } from "@beff/aula-method";
+import { chapterFile, reader } from "example-kit/chapter-video";
 import { comeOut, mark, panel, person, speaker, words } from "example-kit/request-video";
-
-import { chapterFile, reader } from "./assets.ts";
 
 const CH = "../../packages/aula-method/reference/chapters.md";
 const METHOD = "../../packages/aula-method/METHOD.md";

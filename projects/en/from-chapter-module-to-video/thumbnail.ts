@@ -1,7 +1,6 @@
 import { AulaThumbnail, m } from "@beff/aula";
+import { chapterFile } from "example-kit/chapter-video";
 import { GREY, laptop } from "example-kit/request-video";
-
-import { chapterFile } from "./assets.ts";
 
 /** One chapter file, and the video that comes from it. It has the arrow and the laptop of From Request to Video. */
 export default AulaThumbnail(() =>

@@ -1,9 +1,6 @@
 import { AulaChapter, m, say, show } from "@beff/aula";
 import { paragraph } from "@beff/aula-method";
-import { comeOut, goAround, goInto, laptop, panel, speaker, time, voice } from "example-kit/request-video";
-
 import {
-  EXAMPLE,
   chapterFile,
   engine,
   enter,
@@ -15,7 +12,10 @@ import {
   soundFile,
   speech,
   turn,
-} from "./assets.ts";
+} from "example-kit/chapter-video";
+import { comeOut, goAround, goInto, laptop, panel, speaker, time, voice } from "example-kit/request-video";
+
+import { EXAMPLE } from "./example.ts";
 
 const SITE = "../../packages/aula-method/reference/site.md";
 const PLAYER = "../../packages/aula-player/README.md";

@@ -4,10 +4,7 @@
 //   cd projects/en/from-chapter-module-to-video
 //   pnpm aula draw /tmp/objects.png --repository .. < asset-examples.ts
 import { m } from "@beff/aula";
-import { moon, panel } from "example-kit/request-video";
-
 import {
-  EXAMPLE,
   chapterFile,
   codePanel,
   contactSheet,
@@ -24,7 +21,10 @@ import {
   sounds,
   speech,
   tag,
-} from "./assets.ts";
+} from "example-kit/chapter-video";
+import { moon, panel } from "example-kit/request-video";
+
+import { EXAMPLE } from "./example.ts";
 
 const row = (y: number, ...items: m.Mobject[]) =>
   m

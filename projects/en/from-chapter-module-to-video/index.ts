@@ -17,7 +17,7 @@ The chapters, each with its idea and its central object:
 6. Rules first, then eyes: aula checks its rules by itself. Then it draws a few pictures, and an agent looks at them. The contact sheet.
 7. The page plays the scenes: the site has the player and the saved scenes, and none of the code of the video. The page speaks, and draws each scene to the voice. The laptop. The last paragraph is the recap.
 
-The objects (heights in units, largest to smallest). assets.ts draws the first group:
+The objects (heights in units, largest to smallest). example-kit/chapter-video draws the first group:
 - The chapter file: a dark sheet with rows of teal words and amber tiles of code, one tile below its words. The tiles are dim while nothing runs them. 5 to 0.9.
 - The code panel: the real lines of the chapter, only in chapter 1. A small Moon goes around a small Earth beside it.
 - The reader: a white frame around the row that aula reads.

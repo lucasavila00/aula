@@ -1,8 +1,9 @@
 import { AulaChapter, m, say, show } from "@beff/aula";
 import { paragraph } from "@beff/aula-method";
+import { chapterFile, codePanel, forward } from "example-kit/chapter-video";
 import { GREY, comeOut, earth, goAround, goInto, laptop, moon, robot, sentence } from "example-kit/request-video";
 
-import { EXAMPLE, chapterFile, codePanel, forward } from "./assets.ts";
+import { EXAMPLE } from "./example.ts";
 
 const CH = "../../packages/aula-method/reference/chapters.md";
 const METHOD = "../../packages/aula-method/METHOD.md";
