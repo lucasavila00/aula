@@ -421,15 +421,15 @@ fn the_jobs_stop_when_the_run_ends() {
     );
     let drawn = || fs::read_dir(folder.join("in/drawn")).map_or(0, Iterator::count);
 
-    assert_eq!(text_in(&jobs, Disk).as_deref(), Ok("undefined"));
+    assert_eq!(text_in(&jobs, Disk::default()).as_deref(), Ok("undefined"));
     let count = drawn();
     assert!(count < 2000, "{count} jobs ran");
 
     let time = Duration::from_millis(300);
     let main =
         format!("export async function run(args, host) {{ {jobs} await new Promise(() => {{}}) }}");
-    let ran =
-        run_with(&main, &[], Limits::Run { memory: MEMORY, time }, Disk).map(|(code, _)| code);
+    let ran = run_with(&main, &[], Limits::Run { memory: MEMORY, time }, Disk::default())
+        .map(|(code, _)| code);
     assert_eq!(ran, Err(RunError::Time(time)));
     let count = drawn();
     assert!(count < 2000, "{count} jobs ran");
@@ -477,7 +477,8 @@ fn ffmpeg_ends_when_the_run_ends() {
         let start = Instant::now();
         // The memory for two jobs at the same time.
         let limits = Limits::Run { memory: 2 << 30, time: Duration::from_secs(2) };
-        let ran = run_with_ffmpeg(Some("sh"), &main, &[], limits, Disk).map(|(code, _)| code);
+        let ran =
+            run_with_ffmpeg(Some("sh"), &main, &[], limits, Disk::default()).map(|(code, _)| code);
         assert_eq!(ran.is_ok(), name == "returns", "{ran:?}");
         assert!(start.elapsed() < Duration::from_secs(8), "the run waits for ffmpeg");
         for n in 0..2 {

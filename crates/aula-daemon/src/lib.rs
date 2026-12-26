@@ -10,13 +10,35 @@
 //! | A client sends a command | It runs the command on a thread of its own. The commands share one `Kept` of the runtime. |
 //! | The connection of a command closes | It stops the command. |
 //! | The code of a command throws, or a thread of it panics | That command ends with the error. The others go on. |
+//! | A client does not see the files that the daemon sees | It runs nothing, and says so. |
 //! | A client asks for the stop | It stops all the commands, and ends. |
+//! | Its program file was replaced | It starts no new command, and ends after those that run. |
 //! | No command ran for some time (`Daemon::idle`) | It ends. |
 //!
 //! The code of a command runs in new isolates. Nothing that it made is there for the next command.
+//!
+//! ## The end
+//!
+//! A daemon that ends removes its socket before a client can see that it ends. So a client that connects again finds no
+//! daemon, or a newer one. A daemon never removes the socket of a newer one: it looks at the file under the lock of
+//! `Place::lock`.
+//!
+//! ## What a command gets
+//!
+//! | From its client | From the daemon |
+//! | --- | --- |
+//! | The arguments, the current folder, the home folder, the temporary folder, the environment variables, the text on stdin, the umask | The cores and the memory of the computer, `tsc`, the time zone and the language |
+//!
+//! `ffmpeg` is the one on the `PATH` of the client.
+//!
+//! ## The log
+//!
+//! Each line has the time in UTC. The log is also the stderr of the process, so it has what V8 and a panic write.
 
+mod log;
 pub mod machine;
 mod remote;
 mod serve;
+mod system;
 
 pub use serve::Daemon;

@@ -1,6 +1,6 @@
 [package]
 name = "aula-daemon"
-description = "The aula daemon: one process that stays open in the background and runs the commands of the aula program."
+description = "The aula daemon: one process that stays open and runs the commands of the aula program for its clients."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -9,8 +9,9 @@ license.workspace = true
 
 [dependencies]
 aula-daemon-contract.workspace = true
-aula-install.workspace = true
 aula-runtime.workspace = true
+nix = { version = "0.32", default-features = false, features = ["socket"] }
+rustix = { version = "1", features = ["fs", "process"] }
 sysinfo = { version = "0.38", default-features = false, features = ["system"] }
 
 [lints]

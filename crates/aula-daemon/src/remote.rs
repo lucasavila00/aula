@@ -2,43 +2,55 @@
 
 use std::io::{self, ErrorKind};
 use std::os::unix::net::UnixStream;
+use std::os::unix::process::CommandExt;
 use std::path::PathBuf;
 use std::process::Command;
 use std::sync::Arc;
 
-use aula_daemon_contract::{Answer, Output, Run, write};
-use aula_install::StepResult;
-use aula_runtime::{Env, Files, Host, MayFetch};
+use aula_daemon_contract::{Answer, Run, Stream, write};
+use aula_runtime::{Disk, Env, Files, FreeMemory, Host, Limits, MayFetch, StepResult};
+use rustix::fs::Mode;
+use rustix::process::umask;
 
-use crate::machine;
+use crate::{Daemon, machine};
 
 /// The host of one command.
 pub struct Remote {
-    pub env: Env,
-    pub stdin: Option<String>,
-    pub client: UnixStream,
-    pub files: Arc<dyn Files>,
-    pub tsc: PathBuf,
+    env: Env,
+    umask: u32,
+    stdin: Option<String>,
+    client: UnixStream,
+    files: Arc<dyn Files>,
+    tsc: PathBuf,
+}
+
+/// The host and the limits of the command `run` of `client`: all that the command has from its client is here.
+pub fn of(daemon: &Daemon, run: Run, client: UnixStream) -> io::Result<(Remote, Limits)> {
+    let env = Env {
+        cwd: run.cwd,
+        home: run.home,
+        temp: run.temp,
+        cores: machine::cores()?,
+        terminal: run.terminal,
+        variables: run.variables,
+        cloud: None,
+    };
+    let remote = Remote {
+        env,
+        umask: run.umask,
+        stdin: run.stdin,
+        client,
+        files: (daemon.files)(Disk { umask: run.umask }),
+        tsc: daemon.program.with_file_name("typescript").join("tsc"),
+    };
+    Ok((remote, Limits::Machine { memory: machine::most_memory() }))
 }
 
 impl Remote {
-    /// The environment of the command `run`, on a computer with `cores` cores.
-    pub fn env_of(run: &Run, cores: u32) -> Env {
-        Env {
-            cwd: run.cwd.clone(),
-            home: run.home.clone(),
-            temp: run.temp.clone(),
-            cores,
-            terminal: run.terminal,
-            variables: run.variables.clone(),
-            cloud: None,
-        }
-    }
-
     /// Gives `text` to the client. An error is no error of the command: the client is gone, and the daemon stops the
     /// command.
-    fn write(&mut self, to: Output, text: &str) {
-        let _ = write(&mut self.client, &Answer::Output { to, text: text.to_owned() });
+    fn write(&mut self, to: Stream, text: &str) {
+        let _ = write(&mut self.client, &Answer::Out { to, text: text.to_owned() });
     }
 }
 
@@ -46,22 +58,22 @@ impl Host for Remote {
     fn env(&self) -> Env {
         self.env.clone()
     }
-    fn free_memory(&self) -> u64 {
-        machine::free_memory()
+    fn free_memory(&self) -> FreeMemory {
+        Arc::new(machine::free_memory)
     }
     fn stdout(&mut self, text: &str) -> io::Result<()> {
-        self.write(Output::Stdout, text);
+        self.write(Stream::Stdout, text);
         Ok(())
     }
     fn stderr(&mut self, text: &str) -> io::Result<()> {
-        self.write(Output::Stderr, text);
+        self.write(Stream::Stderr, text);
         Ok(())
     }
     fn stdin(&mut self) -> io::Result<String> {
         self.stdin.clone().ok_or_else(|| io::Error::other("the client sent no stdin"))
     }
     fn install(&mut self, _: &str, _: &str, _: bool) -> io::Result<StepResult> {
-        Err(io::Error::new(ErrorKind::PermissionDenied, "the aula daemon does not install aula"))
+        Err(io::Error::new(ErrorKind::PermissionDenied, "the daemon installs nothing"))
     }
     fn stopping(&mut self) -> io::Result<bool> {
         // A signal goes to the client. Its end stops the command.
@@ -73,10 +85,22 @@ impl Host for Remote {
     fn may_fetch(&self) -> MayFetch {
         Arc::new(|_| true)
     }
+    #[expect(
+        unsafe_code,
+        reason = "a new process gets its umask only between its fork and its start"
+    )]
     fn ffmpeg(&self) -> io::Result<Command> {
         // The one on the `PATH` of the client.
         let mut command = Command::new("ffmpeg");
         command.env_clear().envs(&self.env.variables).current_dir(&self.env.cwd);
+        let mask = Mode::from_raw_mode(self.umask.try_into().map_err(io::Error::other)?);
+        // SAFETY: the function is one system call, and it uses no memory of another thread.
+        unsafe {
+            command.pre_exec(move || {
+                umask(mask);
+                Ok(())
+            });
+        }
         Ok(command)
     }
     fn tsc(&self) -> io::Result<PathBuf> {

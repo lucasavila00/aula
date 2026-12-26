@@ -1,6 +1,6 @@
 [package]
 name = "aula-daemon-contract"
-description = "The messages between the aula command and the aula daemon."
+description = "The messages between the aula command and the aula daemon, the place of its socket, and the build id of a program."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -8,6 +8,8 @@ publish.workspace = true
 license.workspace = true
 
 [dependencies]
+object = { version = "0.40", default-features = false, features = ["elf", "macho", "read_core", "std"] }
+rustix = { version = "1", features = ["process"] }
 serde = { version = "1", features = ["derive"] }
 serde_json.workspace = true
 

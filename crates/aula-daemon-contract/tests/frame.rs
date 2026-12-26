@@ -2,7 +2,7 @@
 
 use std::io::ErrorKind;
 
-use aula_daemon_contract::{Answer, Output, Request, Run, read, write};
+use aula_daemon_contract::{Answer, Request, Run, Stream, read, write};
 
 fn run() -> Request {
     Request::Run(Run {
@@ -12,6 +12,7 @@ fn run() -> Request {
         temp: "/tmp".to_owned(),
         terminal: true,
         variables: [("NAME".to_owned(), "é\n".to_owned())].into(),
+        umask: 0o022,
         stdin: Some("export default 1;".to_owned()),
     })
 }
@@ -19,7 +20,7 @@ fn run() -> Request {
 #[test]
 fn the_messages_come_in_their_order() {
     let mut stream = Vec::new();
-    let output = Answer::Output { to: Output::Stderr, text: "é".to_owned() };
+    let output = Answer::Out { to: Stream::Stderr, text: "é".to_owned() };
     write(&mut stream, &run()).expect("a write");
     write(&mut stream, &output).expect("a write");
     let mut stream = &stream[..];

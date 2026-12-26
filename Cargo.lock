@@ -409,8 +409,9 @@ name = "aula-daemon"
 version = "0.1.0"
 dependencies = [
  "aula-daemon-contract",
- "aula-install",
  "aula-runtime",
+ "nix",
+ "rustix 1.1.6",
  "sysinfo",
 ]
 
@@ -418,6 +419,8 @@ dependencies = [
 name = "aula-daemon-contract"
 version = "0.1.0"
 dependencies = [
+ "object",
+ "rustix 1.1.6",
  "serde",
  "serde_json",
 ]
@@ -4275,6 +4278,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "memoffset"
+version = "0.9.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "488016bfae457b036d996092f6cb448677611ce4449e970ceaf42695203f218a"
+dependencies = [
+ "autocfg",
+]
+
+[[package]]
 name = "miette"
 version = "5.10.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4369,6 +4381,7 @@ dependencies = [
  "cfg-if",
  "cfg_aliases",
  "libc",
+ "memoffset",
 ]
 
 [[package]]
@@ -4542,6 +4555,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "7216bd11cbda54ccabcab84d523dc93b858ec75ecfb3a7d89513fa22464da396"
 dependencies = [
  "objc2-core-foundation",
+]
+
+[[package]]
+name = "object"
+version = "0.40.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "dd229a0361b9d0d4396176e02d65897f487eebeab7caa6d443855ee152ca0b9c"
+dependencies = [
+ "memchr",
 ]
 
 [[package]]
