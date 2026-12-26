@@ -55,6 +55,13 @@ pub fn aula() -> PathBuf {
     program
 }
 
+/// Puts `aula` in the folder `programs` of the programs, as an earlier build did.
+pub fn keep_program(programs: &Path) {
+    let kept = programs.join(format!("aula-{}", version()));
+    fs::create_dir(&kept).unwrap();
+    std::os::unix::fs::symlink(aula(), kept.join("aula")).unwrap();
+}
+
 /// The version of `aula`.
 pub fn version() -> String {
     let file = fs::read(root().join("packages/aula-cli/package.json")).unwrap();
@@ -190,9 +197,7 @@ impl Server {
 
     /// Puts the program in the folder of the programs, as an earlier build did.
     pub fn keep_program(&self) {
-        let kept = self.install.programs.join(format!("aula-{}", version()));
-        fs::create_dir(&kept).unwrap();
-        std::os::unix::fs::symlink(aula(), kept.join("aula")).unwrap();
+        keep_program(&self.install.programs);
     }
 
     /// Gives the program of `version` to the registry, in its package. `wrong` changes the archive after its

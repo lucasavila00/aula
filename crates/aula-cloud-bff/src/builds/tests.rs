@@ -212,9 +212,9 @@ impl Install {
         let person = "INSERT INTO people (id, subject, email) VALUES ('ana', 'ana', $1) ON CONFLICT DO NOTHING";
         sqlx::query(person).bind(ANA).execute(&server.store.database).await.unwrap();
         // The program of this checkout is in no release.
-        let kept = git_build.install.programs.join(format!("aula-{}", support::version()));
-        if !kept.exists() {
-            std::os::unix::fs::symlink(support::aula(), kept).unwrap();
+        let programs = &git_build.install.programs;
+        if !programs.join(format!("aula-{}", support::version())).exists() {
+            support::keep_program(programs);
         }
         let app = router(&server);
         let app = tokio::spawn(async move { axum::serve(listener, app).await });
@@ -591,7 +591,12 @@ async fn only_a_new_sentence_is_spoken() {
     let version = support::version();
     let (rest, last) = version.split_at(version.len() - 1);
     let next = format!("{rest}{}", if last == "9" { "8" } else { "9" });
-    let kept = install.git_build.install.programs.join(format!("aula-{next}"));
+    let folder = install.git_build.install.programs.join(format!("aula-{next}"));
+    fs::create_dir(&folder).unwrap();
+    // The files and not a link: the program knows the types of TypeScript by their real folder.
+    let typescript = support::aula().with_file_name("typescript");
+    assert!(Command::new("cp").arg("-r").args([&typescript, &folder]).status().unwrap().success());
+    let kept = folder.join("aula");
     let renamed = Command::new("sed")
         .env("LC_ALL", "C")
         .arg(format!("s/{}/{next}/g", version.replace('.', r"\.")))
