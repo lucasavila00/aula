@@ -91,7 +91,8 @@ export function Slides({ shell }: { shell: Pick<Shell, SlidesViewShell> }) {
   return (
     <div className={`${SLIDES_PLACE} ${PAGE_PART}`}>
       <section
-        className={`slides ${SLIDES}`}
+        // The slides take the focus from their tab, for the keys (slides.ts), and show no ring: they are no stop of Tab.
+        className={`slides focus-visible:outline-none ${SLIDES}`}
         tabIndex={-1}
         aria-label={shell.strings.views.slides}
         data-slide={current.id}

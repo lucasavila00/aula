@@ -430,7 +430,7 @@ test("the slides: Previous, the keys, Home and the progress dots move between sl
   await expect(page).toHaveURL(atPath("start-here/slides/"));
   await page.keyboard.press("ArrowLeft");
   await settled(page, "c1");
-  // Home and End walk the slides too, with the focus on Next (#3329).
+  // Home and End walk the slides too.
   await page.keyboard.press("Home");
   await settled(page, "c0");
   await page.keyboard.press("End");
@@ -470,8 +470,6 @@ test("the slides: the keys move them at once after a click or Enter on the tab, 
   await tab("Slides").click();
   await settled(page, "c0");
   await expect(slides(page)).toBeFocused();
-  // No ring shows after a click.
-  await expect(slides(page)).toHaveCSS("outline-style", "none");
   for (const [key, slide] of [
     ["ArrowRight", "c1"],
     ["ArrowLeft", "c0"],
@@ -481,6 +479,8 @@ test("the slides: the keys move them at once after a click or Enter on the tab, 
     await page.keyboard.press(key);
     await settled(page, slide);
   }
+  // No focus ring shows around the slides.
+  await expect(slides(page)).toHaveCSS("outline-style", "none");
   // On a tab the arrow keys move between the tabs, and the slide stays. Enter on the tab gives the keys to the slides.
   await tab("Video").click();
   await expect(page.locator("main > .player")).toBeVisible();
@@ -497,6 +497,14 @@ test("the slides: the keys move them at once after a click or Enter on the tab, 
   await page.keyboard.press("ArrowRight");
   await expect(tab("Markdown")).toBeFocused();
   await expect(slides(page)).toHaveAttribute("data-slide", "c1");
+  // Home and End work with the focus on a button of the slides.
+  const next = slides(page).getByRole("button", { name: "Next slide" });
+  await next.focus();
+  await page.keyboard.press("Home");
+  await settled(page, "c0");
+  await expect(next).toBeFocused();
+  await page.keyboard.press("End");
+  await settled(page, "c1p1");
 });
 
 test("the slides on a phone: a swipe moves between slides, the buttons are 44 px, and at 360 px the canvas fits", async ({
