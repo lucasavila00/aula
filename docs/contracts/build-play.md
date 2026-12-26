@@ -25,12 +25,12 @@ The metadata of a build has the contract number (`CONTRACT`), and a host accepts
 
 ### The command
 
-After installing the locked dependencies, the host reads `version` from `node_modules/@beff/aula-cli/package.json`. The host also reads `language` from the repository's `aula.json`. It must be the language of the install. A repository with no `language`, or with another one, is refused before its packages are installed. Each program writes a language as this file does: `en`, `pt-BR` or `es`. The host also reads the `cloud` URL. A repository without it is refused before its packages are installed. The build does not use its value: the [address of the server](#the-variable-aula_server) takes its place, so an old commit builds after a change of the host name. The host reads `aula.json` with the reader of the CLI ([`AulaJson`](../../crates/aula-contract/src/aula_json.rs)), and ignores a field that it does not know. Each prebuilt voice of a video must be a [cloud voice](voices.md#the-cloud-voices), and the initial voice must be a prebuilt voice. The pinned CLI interprets the rest of the repository.
+After installing the locked dependencies, the host reads `version` from `node_modules/@beff/aula-cli/package.json`. The host also reads `language` from the repository's `aula.json`. It must be the language of the install. A repository with no `language`, or with another one, is refused before its packages are installed. Each program writes a language as this file does: `en`, `pt-BR` or `es`. The host also reads the `cloud` URL. A repository without it is refused before its packages are installed. The build does not use its value: the [address of the server](#the-sandbox) takes its place, so an old commit builds after a change of the host name. The host reads `aula.json` with the reader of the CLI ([`AulaJson`](../../crates/aula-contract/src/aula_json.rs)), and ignores a field that it does not know. Each prebuilt voice of a video must be a [cloud voice](voices.md#the-cloud-voices), and the initial voice must be a prebuilt voice. The pinned CLI interprets the rest of the repository.
 
 The host runs this command in the repository.
 
 ```sh
-aula build dist --for-server aula-build.json --thumbnails <folder>
+aula build dist --for-server aula-build.json --thumbnails aula-thumbnails --isolation sandbox --cloud <origin>
 ```
 
 | Argument                 | Meaning                                                                          |
@@ -39,6 +39,7 @@ aula build dist --for-server aula-build.json --thumbnails <folder>
 | `dist`                   | The folder where the command writes the site.                                    |
 | `--for-server <file>`    | The file where the command writes the metadata (`BuildMetadata`).                |
 | `--thumbnails <folder>`  | The folder where the command writes one PNG for each video: `<folder>/<id>.png`. |
+| `--isolation sandbox`, `--cloud <origin>` | [The sandbox](#the-sandbox) and the origin of the server. |
 
 | Result                                                  | Exit code | Metadata file                        | `dist/`                                          |
 | ------------------------------------------------------- | --------- | ------------------------------------ | ------------------------------------------------ |
@@ -76,27 +77,30 @@ The host gets the program and [the player](#the-player-on-npm) in the same way:
 
 A build fails when npm does not have the version, or when the archive has another hash.
 
-#### The variable `AULA_SERVER`
+#### The sandbox
 
-A host that runs the program with no other sandbox sets the environment variable `AULA_SERVER`. Its value is a [`Server`](../../crates/aula-daemon/src/server.rs), serde JSON.
+The code of the videos comes from other people. So the host runs `aula build` and `aula mix` with these options:
 
-`cloud` is the origin of the server. The program gets each CDN file from it, and the site that it makes loads the CDN files from it. The `cloud` of `aula.json` does not count.
+```sh
+--isolation sandbox --cloud <origin>
+```
 
-With this variable, each command that runs the code of a video starts a process for this one command, in its process group. Two builds share no process ([ADR 67](../adr/67-one-aula-process-stays-open.md)).
+`<origin>` is the origin of the server. The program gets each CDN file from it, and the site that it makes loads the CDN files from it. The `cloud` of `aula.json` does not count.
 
-The program then permits only this to the code of the repository:
+The [sandbox](../../packages/aula-method/reference/cli.md#the-level-sandbox) gives the code only some files and one address, and it limits the memory and the time. Two builds share no process ([ADR 67](../adr/67-one-aula-process-stays-open.md)). The program ends a run that goes over a limit, with an error and an exit code that is not `0`. The host needs no limit of its own.
 
-| What           | What the program permits                                                                                                             |
-| -------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| Files          | The current folder, the folder of `AULA_CACHE` (the CDN files) and the folder of `TMPDIR`. The host gives the real path of each one. |
-| Requests       | The `origins`: `cloud`, and for `aula narrate` also the origin of `--narrator-url`.                                                  |
-| Other programs | None: no ffmpeg and no `aula install`. aula itself starts `tsc`, which gets each file from aula, by the same rule. |
+The host sets two environment variables:
+
+| Variable | Value |
+| --- | --- |
+| `AULA_CACHE` | A folder of this build. The program keeps the CDN files in it. |
+| `TMPDIR` | A folder of this build. The program makes its temporary folder in it. |
+
+`aula narrate` runs no code of a video. It takes only `--cloud`.
 
 Between two steps of a build, the host keeps a file of the folder of `AULA_CACHE` only when the name of its folder is the SHA-256 of its bytes. It deletes each other file. So the CLI can keep its own files there, and the host knows none of their names.
 
 `aula build --for-server`, `aula narrate` and `aula mix` write their progress on stdout, one line at a time, while they run. An error that stops the command is on stderr. The lines are text for a person: their words can change, and the code of a video can print there too.
-
-The program plans its threads for `memory`. It has no limit of its own for the memory and the time of the run: the host looks at the process and its children from outside, and kills them. The [level `sandbox`](../../packages/aula-method/reference/cli.md#isolation) of `--isolation` has these limits in aula.
 
 ### The narration step
 
@@ -120,7 +124,7 @@ The length of a cue with a voice is the sum of the lengths of its speeches, and 
 The host writes a list to `missing.json` (`Vec<MissingSpeech>`, serde JSON) with one `MissingSpeech` for each distinct hash it lacks. If the array has entries, the host runs this command with the CLI that made the site.
 
 ```sh
-aula narrate missing.json out --narrator-url http://narration
+aula narrate missing.json out --narrator-url http://narration --cloud <origin>
 ```
 
 The CLI checks every requested hash. The [catalogue](voices.md#who-speaks-a-voice) gives what it does then:
@@ -150,7 +154,7 @@ The host must store each speech unchanged. It can read the length of a speech fr
 After the narration step, the host runs this command in the repository, with the CLI that made the site.
 
 ```sh
-aula mix <speech> <out>
+aula mix <speech> <out> --isolation sandbox --cloud <origin>
 ```
 
 | Argument | Meaning |
@@ -158,7 +162,7 @@ aula mix <speech> <out>
 | `<speech>` | A folder with [the speech](#the-narration-step) of each sentence of the site by each prebuilt voice of its video: `<speech>/<hash>` |
 | `<out>` | The folder where the command writes the files below |
 
-The command runs the code of the videos, so it needs the same sandbox as `aula build`. It makes no speech: a speech that is not there stops it. It does not check the types again: run it only on a repository that `aula build` accepted.
+The command runs the code of the videos, so it needs [the sandbox](#the-sandbox). The two folders are in the repository, because the code reaches no other folder of the host. It makes no speech: a speech that is not there stops it. It does not check the types again: run it only on a repository that `aula build` accepted.
 
 | File | What it is |
 | --- | --- |
@@ -488,7 +492,7 @@ An install has programs of different versions of aula. The host is the newest: a
 | --- | --- | --- | --- |
 | Each file of `dist/` and of `aula-mix/`. `player` of `mix.json`, which is also the value of a video in `saved.videos` of the host data. The files that the CLI keeps in `AULA_CACHE` | The CLI | The player and the CLI of the same release | Private |
 | `BuildMetadata`. `files` and `starts` of `mix.json`. `version` and `aulaPlayer` of the package. The name and the file `aula` of the package of the program. `language` and `cloud` of `aula.json`. In `dist/`: the folder `aula-npm/`, and the kinds of the files of `<id>/` | The CLI | The host | Stable |
-| `AULA_SERVER`, `AULA_CACHE` and `TMPDIR`. `missing.json`. The answer to `POST /speech` | The host | The CLI | Stable |
+| `AULA_CACHE` and `TMPDIR`. `missing.json`. The answer to `POST /speech` | The host | The CLI | Stable |
 | The rest of `HostData`, and the name `aula-host.json`. `FullStart` and `LiteStart`, and the names `aula-full` and `aula-lite`. `PageMessage`. The start of a video (`?chapterNumber=&paragraph=`). The mode of the page (`aula-mode-…`). What the host serves, with the range requests. What the player needs of its page | The host | The player | Stable |
 | `PlayerMessage` | The player | The page of the host | Stable |
 | The settings of the viewer in the storage of the browser | A player | The player of each release on the same origin | Stable: a key keeps its form, and a new form gets a new key |

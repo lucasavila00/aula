@@ -8,6 +8,7 @@ use std::path::{Component, Path};
 use aula_contract::{BuildBuilt, BuildFailed, BuildMetadata, BuildVideo, CONTRACT, Finding};
 use serde_json::Value;
 
+use crate::run::only_files;
 use crate::{Failure, Step, StepTime};
 
 /// The metadata file, as the program wrote it.
@@ -61,6 +62,7 @@ impl Read {
     /// Checks that each thumbnail is a file of the folder `thumbnails`.
     pub fn check_thumbnails(&self, thumbnails: &Path) -> Result<(), Failure> {
         let BuildMetadata::Built(built) = &self.0 else { return Ok(()) };
+        only_files(thumbnails)?;
         for BuildVideo { id, thumbnail, .. } in &built.videos {
             let file = thumbnail.as_deref().map(Path::new).is_some_and(|file| {
                 file.parent() == Some(thumbnails)
