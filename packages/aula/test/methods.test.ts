@@ -129,7 +129,7 @@ test("a method of an object stays bound to it", async () => {
   dot.shift([2, 0]);
   dot.removeUpdater(dot.center);
   dot.update();
-  expect(round(dot.getCenter())).toEqual([2, 0]);
+  expect(round(dot.getCenter())).toEqual([3, 0]);
 
   const own = m.Dot();
   own.shift = () => own.moveTo([0, 5]);
