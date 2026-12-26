@@ -2,6 +2,8 @@
 
 #[path = "support/runs.rs"]
 mod runs;
+#[path = "support/stop.rs"]
+mod stop;
 mod support;
 
 use std::collections::BTreeMap;
@@ -139,7 +141,7 @@ fn a_stop_ends_each_code_and_the_host_continues() {
     ] {
         let start = Instant::now();
         let main = format!("export async function run() {{ {body} }}");
-        let stop = support::stop_after(Duration::from_millis(300));
+        let stop = stop::stop_after(Duration::from_millis(300));
         let ran = run_until(stop, None, &main, &[], folders(&[])).map(|(code, _)| code);
         assert_eq!(ran, Err(RunError::Stopped), "{what}");
         assert!(start.elapsed() < Duration::from_secs(5), "{what}");
@@ -410,7 +412,7 @@ fn the_jobs_stop_when_the_run_ends() {
 
     let main =
         format!("export async function run(args, host) {{ {jobs} await new Promise(() => {{}}) }}");
-    let stop = support::stop_after(Duration::from_millis(300));
+    let stop = stop::stop_after(Duration::from_millis(300));
     let ran = run_until(stop, None, &main, &[], Disk::default()).map(|(code, _)| code);
     assert_eq!(ran, Err(RunError::Stopped));
     let count = drawn();
@@ -457,7 +459,7 @@ fn ffmpeg_ends_when_the_run_ends() {
             }}"
         );
         let start = Instant::now();
-        let stop = support::stop_after(Duration::from_secs(2));
+        let stop = stop::stop_after(Duration::from_secs(2));
         let ran = run_until(stop, Some("sh"), &main, &[], Disk::default()).map(|(code, _)| code);
         assert_eq!(ran.is_ok(), name == "returns", "{ran:?}");
         assert!(start.elapsed() < Duration::from_secs(8), "the run waits for ffmpeg");

@@ -2,6 +2,8 @@
 
 #[path = "support/runs.rs"]
 mod runs;
+#[path = "support/stop.rs"]
+mod stop;
 mod support;
 
 use std::collections::BTreeMap;
@@ -184,7 +186,7 @@ fn the_end_of_the_run_ends_the_requests() {
         }}"
     );
     let files = Folders::open(&[] as &[&str]).expect("no folders");
-    let ran = run_until(support::stop_after(Duration::from_millis(300)), None, &main, &[], files);
+    let ran = run_until(stop::stop_after(Duration::from_millis(300)), None, &main, &[], files);
     assert_eq!(ran.map(|(code, _)| code), Err(RunError::Stopped));
     assert_eq!(ends.recv_timeout(Duration::from_secs(5)), Ok(false));
 }

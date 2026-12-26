@@ -1,5 +1,7 @@
 //! A run with the check of its types: which code runs, and which files the check reads.
 
+#[path = "support/stop.rs"]
+mod stop;
 mod support;
 
 use std::collections::BTreeMap;
@@ -143,7 +145,7 @@ fn a_stop_ends_a_run_that_waits_for_its_types() {
     assert!(copied.success());
     host.tsc = late;
     let start = Instant::now();
-    let stop = support::stop_after(Duration::from_millis(500));
+    let stop = stop::stop_after(Duration::from_millis(500));
     let ran = run_on(host, &folder, "await checked(); return 0", stop);
     assert_eq!(ran, Err(RunError::Stopped));
     assert!(start.elapsed() < Duration::from_secs(10), "the run ended");
