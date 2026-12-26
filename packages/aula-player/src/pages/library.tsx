@@ -2,13 +2,13 @@
 // "Play the first video" button, and one row for each playlist) and the page of a playlist (its title,
 // its description and "Play", then the numbered list of its videos). They
 // are routes of the app, as the article is: the player is hidden there (`main` has `data-view="list"`),
-// and no video builds until the viewer picks one. What a path shows comes from the list of the site
+// and no video loads until the viewer picks one. What a path shows comes from the list of the site
 // (`shownAt` of src/library.ts), because a playlist and a video share the one
 // namespace of `<site>/<id>/`.
 //
 // The head, the box and the rows are the components of aula-ui (#2155): the same look as the web app
 // of aula-cloud. The player gives them the links of its routes and paints each thumbnail with its
-// build and render task (stills.ts). A plain click on a video plays it there; a click with a
+// paint worker (stills.ts). A plain click on a video plays it there; a click with a
 // key or another button is the browser's. A row scrolls sideways only when its playlist has more
 // videos than fit: then an arrow on its edge moves it. A phone has no arrow: the row moves
 // with the finger.
@@ -28,7 +28,7 @@ import { fill, plural, type UiStrings } from "../ui-catalog/index.ts";
 import { PAGE_PART } from "../focus.ts";
 import { LIST } from "../layout.ts";
 import type { Shell } from "../shell.ts";
-import type { ThumbnailAsk, ThumbnailImage } from "../stills.ts";
+import type { ThumbnailAsk } from "../stills.ts";
 import type { ViewData } from "./router.tsx";
 import { UpLink } from "./up-link.tsx";
 
@@ -89,7 +89,7 @@ export function useListPage(
 /** The thumbnail of the video `video`: a 16:9 box of the colour of the player box. It
  * asks for its picture when it comes less than one screen from the view, and when it goes away it
  * leaves the queue, or drops its picture (stills.ts closes the bitmap); it asks again when it comes
- * back. An error shows its text. */
+ * back. */
 function PaintedThumbnail({
   shell,
   video,
@@ -100,7 +100,7 @@ function PaintedThumbnail({
   className: string;
 }) {
   const stills = shell.stills();
-  const [shown, setShown] = useState<{ video: string; image: ThumbnailImage } | null | undefined>(null);
+  const [shown, setShown] = useState<{ video: string; image: ImageBitmap } | null | undefined>(null);
   const image = shown?.video === video ? shown.image : undefined;
   // The React Compiler keeps the same callback while the video stays: a picture that
   // shows does not start the observer again.
@@ -133,15 +133,8 @@ function PaintedThumbnail({
   };
   return (
     <Thumbnail video={video} className={className} boxRef={watched}>
-      {image?.picture != null ? (
-        <canvas
-          ref={drawn(image.picture)}
-          width={image.picture.width}
-          height={image.picture.height}
-          className="block size-full"
-        />
-      ) : image?.problem != null ? (
-        <span className="block p-aula-2 text-sm text-error">{image.problem}</span>
+      {image != null ? (
+        <canvas ref={drawn(image)} width={image.width} height={image.height} className="block size-full" />
       ) : null}
     </Thumbnail>
   );

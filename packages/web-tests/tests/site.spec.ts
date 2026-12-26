@@ -1,17 +1,16 @@
 import { expect, type Page, test } from "@playwright/test";
-import { fastNarrators } from "../fast-narrator.ts";
-import { fakeNarrator } from "../narrator-swap.ts";
+import { fakeVoice, quietVoice } from "../fake-voice.ts";
 import { expectPlayingVoice, press, twiceSpeed } from "../controls.ts";
 import { plays } from "../host-page.ts";
 import { siteServer } from "../site-server.ts";
 import { FIXTURES_SITE } from "../sites.ts";
 
 // A site that `aula build` made of fixtures/ (see sites.ts), served as static files, with the real
-// narrator: the weight file comes from the site's copy (`--copy-cdn`).
+// voice: the weight file comes from the site's copy (`--copy-cdn`).
 
 test.describe.configure({ mode: "serial" });
 
-test("one click plays a video to its end with the real narrator", async ({ page }) => {
+test("one click plays a video to its end with the real voice", async ({ page }) => {
   await page.goto("/");
   // A short fixture video (fixtures/short): the test plays it in real time. One click on its card
   // of the landing page plays it to its end.
@@ -37,7 +36,7 @@ test("videos with an embed clip, an m.Image and a voice of the speech server pla
   page,
   baseURL,
 }) => {
-  await fakeNarrator(page, fastNarrators, 20);
+  await fakeVoice(page, quietVoice, 20);
   const others = otherOrigins(page, baseURL ?? "");
   for (const video of ["embed-clip", "image-scene", "server-voice"]) {
     await page.goto(`/${video}/`);
@@ -51,7 +50,7 @@ test("videos with an embed clip, an m.Image and a voice of the speech server pla
   expect(others).toEqual([]);
 });
 
-test("a video plays with the real narrator in a frame of a page of another origin, on a host with no special headers", async ({
+test("a video plays with the real voice in a frame of a page of another origin, on a host with no special headers", async ({
   page,
   baseURL,
 }) => {
@@ -69,24 +68,8 @@ test("a video plays with the real narrator in a frame of a page of another origi
   await plays(page.frameLocator("iframe"));
 });
 
-test("a video with no formula plays with no MathJax", async ({ page }) => {
-  await fakeNarrator(page, fastNarrators, 20);
-  const requests: string[] = [];
-  page.on("request", (request) => {
-    requests.push(new URL(request.url()).pathname);
-  });
-  // No video of its playlist has a formula, in a chapter or in a thumbnail.
-  await page.goto("/counter/");
-  await press(page.locator("main button.play"));
-  await expect(page.locator("main")).toHaveAttribute("data-playback", "playing", { timeout: 60_000 });
-  await twiceSpeed(page);
-  await expect(page.locator("main")).toHaveAttribute("data-playback", "ended", { timeout: 120_000 });
-  await expect(page.getByRole("alert")).toBeHidden();
-  expect(requests.filter((p) => /tex-mathjax/i.test(p))).toEqual([]);
-});
-
-test("a video with m.MathTex loads MathJax and plays to its end", async ({ page }) => {
-  await fakeNarrator(page, fastNarrators, 20);
+test("a video with m.MathTex plays to its end with no MathJax: the formula is in its saved scene", async ({ page }) => {
+  await fakeVoice(page, quietVoice, 20);
   const requests: string[] = [];
   page.on("request", (request) => {
     requests.push(new URL(request.url()).pathname);
@@ -100,5 +83,5 @@ test("a video with m.MathTex loads MathJax and plays to its end", async ({ page 
   await expect(page.locator("main")).toHaveAttribute("data-playback", "ended", { timeout: 120_000 });
   await expect(page.getByRole("alert")).toBeHidden();
   await expect(page.locator(".stage > canvas[data-index]")).toBeAttached();
-  expect(requests.some((p) => /tex-mathjax/i.test(p))).toBe(true);
+  expect(requests.filter((p) => /mathjax/i.test(p))).toEqual([]);
 });

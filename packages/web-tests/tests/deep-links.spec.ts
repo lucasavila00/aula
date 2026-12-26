@@ -2,19 +2,18 @@ import type { Route } from "@playwright/test";
 
 import { openPlaylist, playlistItems, views } from "../test.ts";
 import { expect, test } from "@playwright/test";
-import { fastNarrators } from "../fast-narrator.ts";
 import { isSiteWeights } from "../hosts.ts";
-import { fakeNarrator } from "../narrator-swap.ts";
+import { fakeVoice, quietVoice } from "../fake-voice.ts";
 import { press } from "../controls.ts";
 
 // The site is one app (#1281): each URL form of a site opens cold on a static host, and a move
 // between the videos and the views does not load the page again. It runs on the playlist under a
-// base path (the "base" group): the site has start-here and next-steps. A fake narrator speaks silence at once (fast-narrator.ts).
+// base path (the "base" group): the site has start-here and next-steps. A fake voice speaks silence at once (fake-voice.ts).
 
 const SPEAK_MS = 50;
 
 test.beforeEach(async ({ page }) => {
-  await fakeNarrator(page, fastNarrators, SPEAK_MS);
+  await fakeVoice(page, quietVoice, SPEAK_MS);
 });
 
 /** The path of the site root on its host. */
@@ -35,12 +34,12 @@ test("the player of a video opens cold from its folder and from its index.html",
   }
 });
 
-test("the article of a video opens cold from its folder and from its index.html; it waits for the engine, then shows (#1283)", async ({
+test("the article of a video opens cold from its folder and from its index.html; it waits for the video, then shows (#1283)", async ({
   page,
   baseURL,
 }) => {
   const root = rootOf(baseURL);
-  // The engine waits: the article reads the loaded video, so it shows nothing yet — the splash
+  // The sampler waits: the article reads the loaded video, so it shows nothing yet — the loading screen
   // stays, and no file of its own is asked for.
   let release = false;
   const held: Route[] = [];
@@ -58,14 +57,12 @@ test("the article of a video opens cold from its folder and from its index.html;
     await expect(page).toHaveURL((url) => url.pathname === `${root}start-here/article/`);
     await expect(page.locator("#splash")).toBeVisible();
     await expect(page.getByRole("heading", { level: 1 })).toHaveCount(0);
-    await expect(page.locator("main")).not.toHaveAttribute("data-build", "done");
+    await expect(page.locator("main")).toHaveAttribute("data-working", "true");
   }
-  // The engine was asked for, and still waits. Only the routes of the last load are released:
+  // The sampler was asked for, and still waits. Only the routes of the last load are released:
   // the ones of the loads before it went away with their navigation.
   await expect.poll(() => held.length).toBeGreaterThan(0);
-  // Let it load: the article shows. This is a whole cold start
-  // (the engine downloads and compiles, the build runs, beside the 32 MB voice download), so it
-  // has the cold start's time, as the player above.
+  // Let it load: the article shows.
   release = true;
   await Promise.all(held.splice(0).map(async (route) => route.continue()));
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Start Here", { timeout: 60_000 });
@@ -76,7 +73,7 @@ test("the article of a video opens cold from its folder and from its index.html;
   expect(asked).toEqual([]);
 });
 
-test("a move between the videos and the views keeps the page: no load, the same player, the same workers, no new engine, weight file or article.json; the player plays after it", async ({
+test("a move between the videos and the views keeps the page: no load, the same player, the same workers, no new wasm file, weight file or article.json; the player plays after it", async ({
   page,
   baseURL,
 }) => {
@@ -85,7 +82,7 @@ test("a move between the videos and the views keeps the page: no load, the same 
   const chosen = page.locator(".video-title");
   await page.goto("start-here/");
   await expect(page.locator("h1.video-title")).toHaveText("Start Here", { timeout: 60_000 });
-  await expect(page.locator("main")).toHaveAttribute("data-build", "done", { timeout: 60_000 });
+  await expect(page.locator("main")).toHaveAttribute("data-working", "false", { timeout: 60_000 });
   await expect(views(page).getByRole("tab", { name: "Video" })).toHaveAttribute("aria-current", "page");
   await expect(chosen).toHaveText("Start Here");
   await page.evaluate(() => {

@@ -1,4 +1,4 @@
-// The videos of an aula-cloud for the tests, on a server of their own: `HOSTED_SITE` with its host data and its saved videos. The test decides when
+// The videos of an aula-cloud for the tests, on a server of their own: a site with its host data and its saved videos. The test decides when
 // the bytes of a sound come (cloud-app.spec.ts, sound-stream.spec.ts).
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -8,13 +8,13 @@ import {
   type FullStart,
   type HostData,
   MIX_FILE,
-  type PrebuiltVideo,
   type SiteMix,
+  type VideoFiles,
   type VideoTimes,
 } from "aula-engine/contract";
 
 import { partOf, fileHeaders, siteServer } from "./site-server.ts";
-import { HOSTED_METADATA, HOSTED_MIX, HOSTED_SITE } from "./sites.ts";
+import { GOLDEN_METADATA, GOLDEN_MIX, GOLDEN_SITE, HOSTED_METADATA, HOSTED_MIX, HOSTED_SITE } from "./sites.ts";
 
 /** The video of the server. */
 export const VIDEO = "a-late-video";
@@ -43,53 +43,78 @@ export const ALL_SOUNDS: Heard = { head: 0, rest: () => Promise.resolve() };
 /** A server that has the times and the scenes of the videos, and no sound. */
 export const NO_SOUND = null;
 
-/** The prebuilt voice of the video. */
+/** The voice of the video, whose sounds are files. */
 export const PREBUILT = "aula/george";
 
-/** What the player reads of the video. */
-const videoPlayer = (): PrebuiltVideo => {
-  const { videos }: SiteMix = JSON.parse(readFileSync(join(HOSTED_MIX, MIX_FILE), "utf8"));
-  const mix = videos[VIDEO];
-  if (mix == null) throw new Error(`aula mix made no files of ${VIDEO}`);
-  return mix.player;
+/** The folders of a site as a host has it: the site and its saved files. */
+interface HostedFolders {
+  site: string;
+  mix: string;
+  /** The file of the metadata of its build. */
+  metadata: string;
+}
+const HOSTED: HostedFolders = { site: HOSTED_SITE, mix: HOSTED_MIX, metadata: HOSTED_METADATA };
+
+/** What the player reads of each video. */
+const hostedVideos = ({ mix }: HostedFolders): Record<string, VideoFiles> => {
+  const { videos }: SiteMix = JSON.parse(readFileSync(join(mix, MIX_FILE), "utf8"));
+  return Object.fromEntries(Object.entries(videos).map(([id, { player }]) => [id, player]));
 };
 
-/** The times of the video. */
-export const videoTimes = (): VideoTimes =>
-  JSON.parse(readFileSync(join(HOSTED_MIX, videoPlayer().mix.times[PREBUILT] ?? ""), "utf8"));
+/** The times of the video `id`. */
+const timesOf = (folders: HostedFolders, id: string): VideoTimes =>
+  JSON.parse(readFileSync(join(folders.mix, hostedVideos(folders)[id]?.times[PREBUILT] ?? ""), "utf8"));
 
-/** The path of the data of the page of the video. */
-export function pageDataPath(): string {
-  const { videos }: BuildBuilt = JSON.parse(readFileSync(HOSTED_METADATA, "utf8"));
-  const video = videos.find(({ id }) => id === VIDEO);
-  if (video == null) throw new Error(`the site has no video ${VIDEO}`);
+/** The times of the video. */
+export const videoTimes = (): VideoTimes => timesOf(HOSTED, VIDEO);
+
+/** The name of the file of the sound of each chapter of the video `id`. */
+const soundsOf = (folders: HostedFolders, id: string): string[] =>
+  timesOf(folders, id).chapters.map(({ sound }) => {
+    if (sound.kind !== "saved") throw new Error(`the sound of a chapter of ${id} is not a file`);
+    return sound.file;
+  });
+export const soundFiles = (): string[] => soundsOf(HOSTED, VIDEO);
+
+/** The path of the data of the page of the video `id`. */
+function dataPath({ metadata }: HostedFolders, id: string): string {
+  const { videos }: BuildBuilt = JSON.parse(readFileSync(metadata, "utf8"));
+  const video = videos.find((one) => one.id === id);
+  if (video == null) throw new Error(`the site has no video ${id}`);
   return video.page;
 }
+export const pageDataPath = (): string => dataPath(HOSTED, VIDEO);
 
 /** The path in the site of the page `name` of the player. */
-export function playerPagePath(name: "full" | "lite"): string {
-  const file = readdirSync(join(HOSTED_SITE, "aula-npm")).find((one) => one.startsWith(`${name}-`));
+export function playerPagePath(name: "full" | "lite", site: string): string {
+  const file = readdirSync(join(site, "aula-npm")).find((one) => one.startsWith(`${name}-`));
   if (file == null) throw new Error(`the player has no page ${name}`);
   return `aula-npm/${file}`;
 }
 
-/** The page of the video, as aula-cloud writes it for the site at `site`. */
-function videoPage(site: string): string {
-  const start: FullStart = { site, page: pageDataPath() };
+/** The page of the video `id`, as aula-cloud writes it for the site at `site`. */
+function videoPage(folders: HostedFolders, site: string, id: string): string {
+  const start: FullStart = { site, page: dataPath(folders, id) };
   const head = `<head><base href="/aula-npm/"><script id="aula-full" type="application/json">${JSON.stringify(start)}</script>`;
-  return readFileSync(join(HOSTED_SITE, playerPagePath("full")), "utf8").replace("<head>", () => head);
+  return readFileSync(join(folders.site, playerPagePath("full", folders.site)), "utf8").replace("<head>", () => head);
 }
 
-/** The server of the videos: the site of `HOSTED_SITE` as aula-cloud serves it to the web app at `app`. */
-export const mediaServer = async (app: () => string, has: Has, heard: Heard | null | undefined) => {
-  const player = videoPlayer();
-  const sounds = new Set(videoTimes().chapters.map(({ sound }) => sound));
-  return siteServer(HOSTED_SITE, (path, response, request) => {
+/** The server of the videos `ids` of `folders`, as aula-cloud serves them to the web app at `app`. */
+const hostedServer = async (
+  folders: HostedFolders,
+  ids: readonly string[],
+  app: () => string,
+  has: Has,
+  heard: Heard | null | undefined,
+) => {
+  const videos = hostedVideos(folders);
+  const sounds = new Set(ids.flatMap((id) => soundsOf(folders, id)));
+  return siteServer(folders.site, (path, response, request) => {
     if (path === "/aula-host.json") {
       const host: HostData = {
         app: new URL(app()).origin,
-        prebuilt: {
-          videos: { [VIDEO]: player },
+        saved: {
+          videos: Object.fromEntries(Object.entries(videos).filter(([id]) => ids.includes(id))),
           mixFolder: "aula-mix/",
         },
       };
@@ -99,7 +124,7 @@ export const mediaServer = async (app: () => string, has: Has, heard: Heard | nu
     }
     if (path.startsWith("/aula-mix/")) {
       const name = path.slice("/aula-mix/".length);
-      const file = join(HOSTED_MIX, name);
+      const file = join(folders.mix, name);
       if (!sounds.has(name) && existsSync(file)) {
         response.writeHead(200, mediaHeaders(path));
         response.end(readFileSync(file));
@@ -121,14 +146,32 @@ export const mediaServer = async (app: () => string, has: Has, heard: Heard | nu
       });
       return true;
     }
-    const file = join(HOSTED_SITE, path.endsWith("/") ? playerPagePath("full") : path);
+    const file = join(folders.site, path.endsWith("/") ? playerPagePath("full", folders.site) : path);
     if (!has(path) || !existsSync(file)) {
       response.writeHead(404, mediaHeaders(path));
       response.end();
       return true;
     }
     response.writeHead(200, mediaHeaders(file));
-    response.end(path.endsWith("/") ? videoPage(`http://${request.headers.host ?? ""}/`) : readFileSync(file));
+    response.end(
+      path.endsWith("/")
+        ? videoPage(folders, `http://${request.headers.host ?? ""}/`, path.slice(1, -1))
+        : readFileSync(file),
+    );
     return true;
   });
 };
+
+/** The server of the site of `HOSTED_SITE`, for the web app at `app`. */
+export const mediaServer = (app: () => string, has: Has, heard: Heard | null | undefined) =>
+  hostedServer(HOSTED, [VIDEO], app, has, heard);
+
+/** The server of the videos `ids` on the clock of the golden frames. */
+export const goldenServer = (ids: readonly string[]) =>
+  hostedServer(
+    { site: GOLDEN_SITE, mix: GOLDEN_MIX, metadata: GOLDEN_METADATA },
+    ids,
+    () => "http://localhost",
+    () => true,
+    ALL_SOUNDS,
+  );

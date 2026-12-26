@@ -215,6 +215,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "aula-browser-voice"
+version = "0.1.0"
+dependencies = [
+ "aula-script",
+ "aula-voice-tts",
+]
+
+[[package]]
 name = "aula-build"
 version = "0.1.0"
 dependencies = [
@@ -233,7 +241,6 @@ dependencies = [
  "flate2",
  "getrandom 0.4.4",
  "hyper",
- "itertools 0.14.0",
  "nix",
  "oxc",
  "rcgen",
@@ -545,10 +552,13 @@ name = "aula-sampler"
 version = "0.1.0"
 dependencies = [
  "aula-caption",
+ "aula-contract",
+ "aula-media",
  "aula-mobject",
  "aula-scene",
  "aula-stage",
  "aula-texture",
+ "serde_json",
 ]
 
 [[package]]

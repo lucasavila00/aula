@@ -340,7 +340,7 @@ test("a slow chapter shows the player's loading ring text after its delay, until
   expect(busyText()).toBe("");
   expect(frame?.getAttribute("aria-busy")).toBe("true");
   await vi.waitFor(() => {
-    expect(busyText()).toBe("Drawing chapter 2…");
+    expect(busyText()).toBe("Loading chapter 2…");
   });
   // The player's indicator markup: the `.busy` status line (its ring is the `.busy::before`
   // of the one stylesheet, the player's ring, checked in the web tests where the CSS loads).

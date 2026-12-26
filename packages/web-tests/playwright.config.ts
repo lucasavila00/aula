@@ -10,15 +10,15 @@ const offline = 8769;
 
 // The web app in Chromium, Firefox and WebKit (the engine of Safari), on sites that `aula build` made.
 // - "player": the site of the fixtures, the same as "site". landing.spec.ts: the landing page and the
-//   media files in a page; first-play.spec.ts: a page that narrates with the real aula-voice worker;
-//   settings-menu.spec.ts; pool.spec.ts; responsive.spec.ts: the layout of the
+//   media files in a page; first-play.spec.ts: a page that speaks with the real voice worker;
+//   settings-menu.spec.ts; responsive.spec.ts: the layout of the
 //   page on a phone, a tablet and a desktop. spanish.spec.ts plays the site of the Spanish fixture.
-// - "pages": the site of fixtures/pages/. Its tests put a fake narrator in
-//   place of the narrator worker (aula-voice), so CI downloads no model.
+// - "pages": the site of fixtures/pages/. Its tests put a fake voice in
+//   place of the voice worker (fake-voice.ts), so CI downloads no model.
 // - "site": the site of the fixtures, made by `aula build` in fixtures.
 //   playback.spec.ts plays one example on it through each path of the player, with a fake
-//   narrator that the test controls; seek-bar.spec.ts checks the ready parts of the seek bar;
-//   no-dispose.spec.ts builds a video with no `Symbol.dispose`, as in Safari (#1047); speed.spec.ts
+//   voice that the test controls; seek-bar.spec.ts checks the ready parts of the seek bar;
+//   no-dispose.spec.ts loads a video with no `Symbol.dispose`, as in Safari (#1047); speed.spec.ts
 //   plays a video at 2× (#1151); downloads.spec.ts serves the site from a server of its own that
 //   breaks the answer for the weight file (#1530); bundles.spec.ts serves the bundle of a video from
 //   another folder, or with a manifest that the player refuses; player-package.spec.ts plays two
@@ -36,7 +36,7 @@ const offline = 8769;
 //   opens the URL of each video, and moves back and forward between the list and the videos;
 //   deep-links.spec.ts opens the links to a chapter and a time.
 // - "offline": the site of a project with music, made with `aula build --copy-cdn`.
-//   offline.spec.ts plays it with the real narrator and the hosts of aula blocked (#958).
+//   offline.spec.ts plays it with the real voice and the hosts of aula blocked (#958).
 //   prebuilt.spec.ts plays the site of the same project with its speech in it (`--prebuilt`).
 //
 // build-sites.ts builds the sites that the selected groups read, all at the same time, before

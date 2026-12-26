@@ -79,16 +79,12 @@ test.each<[string, string[], CiJobs]>([
       ...NONE,
       lint: true,
       pack: true,
-      vitest: "packages/aula-cloud-client/ packages/aula-storybook/ packages/dev-scripts/ packages/tts-tests/",
+      vitest: "packages/aula-cloud-client/ packages/dev-scripts/ packages/tts-tests/",
       web: "cloud cloud-app",
       webJobs: [CLOUD_APP_JOB],
     },
   ],
-  [
-    "a Storybook story",
-    ["packages/aula-storybook/src/cloud/videos.stories.tsx"],
-    { ...NONE, lint: true, pack: true, vitest: "packages/aula-storybook/" },
-  ],
+  ["a Storybook story", ["packages/aula-storybook/src/cloud/videos.stories.tsx"], { ...NONE, lint: true, pack: true }],
   ["a test of aula-cloud", ["packages/web-tests/tests/cloud.spec.ts"], { ...WEB_TEST_JOBS, web: "cloud" }],
   ["the shared setup of the cloud tests", ["packages/web-tests/cloud-setup.ts"], { ...WEB_TEST_JOBS, web: "cloud" }],
   [

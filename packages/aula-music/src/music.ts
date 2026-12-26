@@ -23,8 +23,8 @@
 //
 // The engine also mixes (crates/aula-stage/src/mix.rs): `chapterMixer` keeps the music of a
 // chapter (or silence, with no music), and its `mix` adds the sound of each cue. `joinChapters`
-// puts the chapters one after the other, each tail on the next chapter. `aula export` and the web
-// app mix with these functions only, so they give the same samples.
+// puts the chapters one after the other, each tail on the next chapter. `aula export` and the
+// saved sound of a site are made with these functions only.
 
 import type { Track } from "@beff/aula";
 import type { Capabilities } from "@beff/diy";
@@ -98,28 +98,17 @@ export interface LoadedBed {
    * and 2 seconds more (the crossfade into the next chapter) when it is not the last. Its level
    * comes from the loudness of the speech of each cue (`speeches`, as in `ChapterMixer.mix`). */
   chapter(timeline: DrawnTimeline, speeches: Speeches, index: number, count: number): Float32Array<ArrayBuffer>;
-  /** The mixer of chapter `index` of `count`, with its music under `speeches`, which gives the
-   * audio at `rate`
-   * samples per second. */
-  mixer(timeline: DrawnTimeline, speeches: Speeches, index: number, count: number, rate: number): ChapterMixer;
+  /** The mixer of chapter `index` of `count`, with its music under `speeches`. */
+  mixer(timeline: DrawnTimeline, speeches: Speeches, index: number, count: number): ChapterMixer;
 }
 
 /** The mixer of one chapter, in the engine: it keeps the music of the chapter.
  * `[Symbol.dispose]` frees the music in the engine (`using`): the mixer does not mix after this. */
 export interface ChapterMixer extends Disposable {
-  /** The audio of the chapter: its music (or silence) with the speech of each spoken cue
-   * (`speeches[i]` of cue `i`; null: not spoken) placed by the pieces of its timeline. At another
-   * `speed` (the player's speed, #1151; the export is at 1) the sounds are stretched
-   * to `1 / speed` of their length with the same pitch, and the music plays at 1× under them: it
-   * is the music of the chapter's timeline divided by `speed` (#1247). It has the samples of the
-   * chapter (divided by `speed`), and 2 seconds more when its music has a tail. */
-  mix(speeches: Speeches, speed: number): Float32Array<ArrayBuffer>;
-  /** `mix` in steps: `start` takes the speeches and the speed, each `step` resamples and stretches
-   * up to `seconds` seconds of the audio and gives true when the mix is done, and `finish` gives
-   * the audio. A new `start` drops a mix that is not finished. */
-  start(speeches: Speeches, speed: number): void;
-  step(seconds: number): boolean;
-  finish(): Float32Array<ArrayBuffer>;
+  /** The audio of the chapter at the rate of the narration: its music (or silence) with the speech of each spoken cue
+   * (`speeches[i]` of cue `i`; null: not spoken) placed by the pieces of its timeline. It has the samples of the
+   * chapter, and 2 seconds more when its music has a tail. */
+  mix(speeches: Speeches): Float32Array<ArrayBuffer>;
 }
 
 /** The speech of each cue of a chapter, for the mixer: null for a cue that is not spoken. */
@@ -128,23 +117,15 @@ type Speeches = readonly Parameters<ReturnType<Music["ChapterMix"]["silent"]>["m
 /** The engine's mixer as a `ChapterMixer`. */
 function mixerOf(mixer: ReturnType<Music["ChapterMix"]["silent"]>): ChapterMixer {
   return {
-    mix: (speeches, speed) => new Float32Array(mixer.mix([...speeches], speed)),
-    start: (speeches, speed) => {
-      mixer.start([...speeches], speed);
-    },
-    step: (seconds) => mixer.step(seconds),
-    finish: () => new Float32Array(mixer.finish()),
+    mix: (speeches) => new Float32Array(mixer.mix([...speeches])),
     [Symbol.dispose]: () => {
       mixer[Symbol.dispose]();
     },
   };
 }
 
-/** The mixer of chapter `index` of `count` on `timeline`: with the music of `bed` under the
- * speech of each cue (`speeches`), or with no music when `bed` is null. It gives the audio
- * at `rate` samples per second: the export asks for
- * the rate of the narration, and the web app for the rate of its audio context (#1110). The
- * sounds that it mixes are at the rate of the narration. */
+/** The mixer of chapter `index` of `count` on `timeline`: with the music of `bed` under the speech of each cue
+ * (`speeches`), or with no music when `bed` is null. */
 export function chapterMixer(
   capabilities: Capabilities<RunStorageCapability>,
   bed: LoadedBed | null | undefined,
@@ -152,10 +133,9 @@ export function chapterMixer(
   speeches: Speeches,
   index: number,
   count: number,
-  rate: number,
 ): ChapterMixer {
   const { music } = getEngine(capabilities);
-  return bed ? bed.mixer(timeline, speeches, index, count, rate) : mixerOf(music.ChapterMix.silent(timeline, rate));
+  return bed ? bed.mixer(timeline, speeches, index, count) : mixerOf(music.ChapterMix.silent(timeline));
 }
 
 /** The audio of a video: the audio of each chapter (`mix` of its mixer) after the one before it,
@@ -182,6 +162,6 @@ export function loadMusicBed(
   const bed = getEngine(capabilities).music.MusicBed.load(track, [...stems], mix);
   return {
     chapter: (timeline, speeches, index, count) => new Float32Array(bed.chapter(timeline, [...speeches], index, count)),
-    mixer: (timeline, speeches, index, count, rate) => mixerOf(bed.mixer(timeline, [...speeches], index, count, rate)),
+    mixer: (timeline, speeches, index, count) => mixerOf(bed.mixer(timeline, [...speeches], index, count)),
   };
 }

@@ -1,23 +1,17 @@
 import { openPlaylist, playlistItems, test } from "../test.ts";
 import { expect } from "@playwright/test";
-import { clickBrowser } from "../click-browser.ts";
+import { clickToHear } from "../click-browser.ts";
 import { FIXTURES } from "../fixtures.ts";
-import { idleNarrators } from "../idle-narrator.ts";
-import { fakeNarrator } from "../narrator-swap.ts";
-import { fastNarrators } from "../fast-narrator.ts";
-import { manifestUrl } from "../site-names.ts";
+import { fakeVoice, idleVoice, quietVoice } from "../fake-voice.ts";
 
 // The landing page of the site of the fixtures, and the media files in the page of a video. The
 // files of a site (the paths, the titles, the Open Graph tags, the site list, `media/`, the splash)
 // need no browser: the program tests of @beff/aula-cli check them. The URL of each video and the
 // title of the page are rules of the repository (aula-player's repository-state.test.ts); routes.spec.ts
-// keeps one test of them in a browser. The narrator is a fake, so CI downloads no model.
+// keeps one test of them in a browser. The voice is a fake, so CI downloads no model.
 
 /** The title of the site: the title of the AulaLibrary of fixtures/index.ts. */
 const SITE_TITLE = "Aula fixtures";
-
-/** The path of a file of a kit, in the manifest of the video fixtures/kit-logo/talk. */
-const LOGO = "shared/logo-kit/brand/logo.svg";
 
 /** The playlist rows of fixtures/index.ts (an AulaLibrary) that these tests use: the heading of each row. */
 const USED_PLAYLISTS = ["Playlist", "Short", "Layouts and clips"];
@@ -26,7 +20,7 @@ test(
   "the landing page of the library: its title, Play the first video, a row for each playlist with a card for each video; a card plays its video at its URL",
   { tag: "@chromium" },
   async ({ page }) => {
-    await fakeNarrator(page, fastNarrators, 50);
+    await fakeVoice(page, quietVoice, 50);
     await page.goto("/");
     await expect(page).toHaveTitle(SITE_TITLE);
     const landing = page.locator(".landing");
@@ -117,7 +111,7 @@ test(
   { tag: "@chromium" },
   async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
-    await fakeNarrator(page, idleNarrators, 0);
+    await fakeVoice(page, idleVoice, 0);
     await page.goto("/");
     const layouts = page
       .locator(".playlist-row")
@@ -134,29 +128,19 @@ test(
   },
 );
 
-test("a video plays the clips of its embed rows and the file of its kit, and the page fetches no .ts source", async ({
-  page,
-}) => {
-  await fakeNarrator(page, clickBrowser, 0);
-  const read: { path: string; status: number }[] = [];
+test("a video plays the clips of its embed rows, and the page fetches no .ts source", async ({ page }) => {
+  await clickToHear(page);
+  const paths: string[] = [];
   page.on("response", (response) => {
-    read.push({ path: new URL(response.url()).pathname, status: response.status() });
+    paths.push(new URL(response.url()).pathname);
   });
   await page.goto("/own-logo/");
   await expect(page.locator("main")).toHaveAttribute("data-playback", /^(paused|idle)$/);
-  // The title card of fixtures/kit-logo/talk draws the logo file of its kit.
   await openPlaylist(page);
   await playlistItems(page)
     .filter({ hasText: /A Kit Logo/ })
     .click();
   await expect(page.locator("main")).toHaveAttribute("data-playback", "playing", { timeout: 60_000 });
-  const manifest = await manifestUrl(new URL("/talk/", page.url()).href, async (url) =>
-    (await page.request.get(url)).text(),
-  );
-  const { media }: { media: Record<string, string> } = await (await page.request.get(manifest)).json();
-  const logo = new URL(media[LOGO] ?? "", manifest).pathname;
-  expect(logo).toMatch(/\/talk\/media\/.*\/logo-[0-9a-f]{8}\.svg$/);
-  await expect.poll(() => read.filter((r) => r.path === logo).map((r) => r.status), { timeout: 60_000 }).toContain(200);
   // A project in a subfolder plays the clips of its embed rows, from its own folder (#593). It is
   // in another playlist: the links up go to the page of all videos, where its card plays it.
   await openPlaylist(page);
@@ -166,7 +150,6 @@ test("a video plays the clips of its embed rows and the file of its kit, and the
   await expect(clip).toBeVisible({ timeout: 60_000 });
   await expect(clip).toHaveAttribute("src", /^blob:/);
   await expect(page.getByRole("alert")).toBeHidden();
-  const paths = read.map((r) => r.path);
   expect(paths.some((p) => /^\/site-[0-9a-f]+\.json$/.test(p))).toBe(true);
   expect(paths).not.toContain("/site.json");
   expect(paths.filter((p) => p.endsWith(".ts"))).toEqual([]);

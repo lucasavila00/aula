@@ -1,37 +1,41 @@
-// The task of the saved videos (host.ts) on the worker of a prebuilt page, as build-task.ts is the task of the build. The
-// page runs `open` one time, on the worker of the render task: the saved videos then live there, and talk with the page on
-// the port that `open` gets.
+// The videos of the page (host.ts) on its paint worker. The page runs `open` one time: the videos then live in the worker,
+// and talk with the page on the port that `open` gets.
 
 import type { Capabilities } from "@beff/diy";
-import type { PrebuiltSite } from "aula-engine/contract";
+import type { SavedSite } from "aula-engine/contract";
 
-import type { ToBuild } from "../build/protocol.ts";
-import { type SavedIo, savedHost } from "./host.ts";
+import { slideChapter } from "../render/render-task.ts";
+import { voiceAt } from "../voice/protocol.ts";
+import { type PaintIo, videosHost } from "./host.ts";
+import type { ToVideos } from "./protocol.ts";
 
-/** What the page gives the saved videos. */
-export interface SavedStart {
-  /** The port to the page: the messages of build/protocol.ts. */
+/** What the page gives the videos. */
+export interface VideosStart {
+  /** The port to the page: the messages of protocol.ts. */
   port: MessagePort;
-  /** The port to the render task: the scenes of the slides go straight there. */
-  slidePort: MessagePort;
   /** The voices and the files of each video, with the URL of their folder absolute. */
-  site: PrebuiltSite;
+  site: SavedSite;
+  /** The port to the voice worker. Null: each sound is a file. */
+  voice: MessagePort | null | undefined;
+  /** The absolute URL of each hosted file of the site, by its SHA-256. */
+  hosted: ReadonlyMap<string, string>;
 }
 
-/** Starts the saved videos in this worker, on the ports of `start`. */
-export function open(capabilities: Capabilities<SavedIo>, start: SavedStart): Promise<void> {
-  const { port, slidePort, site } = start;
-  const host = savedHost(
-    capabilities,
+/** Opens the videos in this worker, on the ports of `start`. */
+export function open(capabilities: Capabilities<PaintIo>, start: VideosStart): Promise<void> {
+  const { port, site, voice, hosted } = start;
+  const host = videosHost(capabilities, {
     site,
-    (message, transfer) => {
+    voice: voice == null ? null : voiceAt(voice),
+    hosted,
+    post: (message, transfer) => {
       port.postMessage(message, transfer);
     },
-    (message, transfer) => {
-      slidePort.postMessage(message, transfer);
+    slides: (chapter) => {
+      slideChapter(capabilities, chapter);
     },
-  );
-  port.addEventListener("message", (event: MessageEvent<ToBuild>) => {
+  });
+  port.addEventListener("message", (event: MessageEvent<ToVideos>) => {
     host(event.data);
   });
   port.start();

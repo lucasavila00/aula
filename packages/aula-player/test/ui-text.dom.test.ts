@@ -37,7 +37,7 @@ test("the language of the page's data picks the text: pt-BR gets Portuguese, en 
   const base = {
     list: "site-ab.json",
     live: { ...weights, bytes: 3, sha256: "sha" },
-    host: { kind: "static", version: "ab" },
+    host: { kind: "static", version: "ab", saved: { videos: {}, mixFolder: "aula-mix/" } },
   };
   expect(pageData(documentOf(JSON.stringify({ ...base, language: "pt-BR" })))).toMatchObject({ language: "pt-BR" });
   expect(uiStrings(pageData(documentOf(JSON.stringify({ ...base, language: "pt-BR" }))).language)).toEqual(PORTUGUESE);
@@ -54,13 +54,12 @@ test("a pt-BR page: Portuguese controls, settings, side column and view labels",
   const theme: VideoTheme = {
     language: "pt-BR",
     captions: { on: true, size: "medium", colors: "white-on-dark" },
-    pauses: { paragraphPauseSeconds: 2, sentencePauseSeconds: 1 },
   };
   shown(() => {
     page.send({ type: "video", name: "intro", theme });
     page.send({
       type: "offer narrators",
-      offered: { initial: "aula/dora-pt", prebuilt: ["aula/dora-pt", "aula/george"] },
+      offered: { initial: "aula/dora-pt", voices: ["aula/dora-pt", "aula/george"] },
       narrator: VIDEO,
     });
     page.videos(COURSE);

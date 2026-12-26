@@ -1,7 +1,7 @@
 {
   "name": "aula-project",
   "private": true,
-  "description": "The projects of aula: repositories, playlists, the bundle of a repository, the video load, the worker pool, the build loop and its schedule. `./program` has the parts that only the command uses: the files of the disk and the load of a video from them.",
+  "description": "The projects of aula: repositories, playlists, the bundle of a repository, the video load. `./program` has the parts that only the command uses: the files of the disk and the load of a video from them.",
   "type": "module",
   "sideEffects": false,
   "exports": {
@@ -19,7 +19,6 @@
     "@beff/client": "^1.0.1",
     "@beff/diy": "^0.0.39",
     "aula-engine": "workspace:*",
-    "aula-music": "workspace:*",
     "aula-video": "workspace:*",
     "aula-voice": "workspace:*"
   },

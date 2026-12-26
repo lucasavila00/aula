@@ -20,7 +20,7 @@ interface ManifestChunk {
   isDynamicEntry?: boolean | null | undefined;
 }
 
-/** The path in a site of the player's chunk `name` (`pool-worker`), from the manifest of its build. */
+/** The path in a site of the player's chunk `name` (`paint-worker`), from the manifest of its build. */
 export function playerChunk(name: string): string {
   const manifest: Record<string, ManifestChunk> = JSON.parse(readFileSync(join(PLAYER, ".vite/manifest.json"), "utf8"));
   const chunk = Object.values(manifest).find(
@@ -76,42 +76,29 @@ export const withNoHash = (asked: readonly string[]): string[] =>
 /** The files of the site and of the player that the page of a prebuilt video asks for before its first picture, with
  * the size of each one with gzip. A name has no hash, and the page itself has the empty name (prebuilt.spec.ts). */
 export const FIRST_LOAD: Readonly<Record<string, number>> = {
-  "": 8405,
-  "aula-npm/assets/app.css": 36_296,
-  "aula-npm/assets/constants.js": 983,
-  "aula-npm/assets/contract.js": 460,
-  "aula-npm/assets/crash.js": 518,
-  "aula-npm/assets/errors.js": 400,
-  "aula-npm/assets/icon-html.js": 2279,
-  "aula-npm/assets/index.js": 1555,
-  "aula-npm/assets/lazy.js": 590,
-  "aula-npm/assets/parsers.js": 7934,
-  "aula-npm/assets/player-file.js": 246,
-  "aula-npm/assets/player-worklet.js": 24_343,
-  "aula-npm/assets/preload-helper.js": 114,
-  "aula-npm/assets/protocol.js": 55,
-  "aula-npm/assets/render-task.js": 6109,
-  "aula-npm/assets/rolldown-runtime.js": 448,
-  "aula-npm/assets/route.js": 357,
-  "aula-npm/assets/run-storage.js": 540,
-  "aula-npm/assets/runtime.js": 6090,
-  "aula-npm/assets/sampler.wasm": 657_978,
-  "aula-npm/assets/saved-worker.js": 4159,
-  "aula-npm/assets/scene.js": 123,
-  "aula-npm/assets/services.js": 17_258,
-  "aula-npm/assets/state-post.js": 455,
-  "aula-npm/assets/state.js": 5964,
-  "aula-npm/assets/tasks.js": 1057,
-  "aula-npm/assets/transfer.js": 2556,
-  "aula-npm/assets/ui-catalog.js": 5288,
-  "aula-npm/assets/usingCtx.js": 539,
-  "aula-npm/assets/video-types.js": 54,
-  "aula-npm/assets/views.js": 12_287,
-  "aula-npm/assets/voice-files.js": 846,
-  "aula-npm/assets/voices.js": 154,
-  "aula-npm/assets/wasm.js": 22_831,
-  "aula-npm/assets/worker-scope.js": 599,
-  "site.json": 6474,
+  "": 8204,
+  "aula-npm/assets/app.css": 36_284,
+  "aula-npm/assets/asset-cache.js": 9287,
+  "aula-npm/assets/crash.js": 522,
+  "aula-npm/assets/errors.js": 360,
+  "aula-npm/assets/icon-html.js": 2385,
+  "aula-npm/assets/index.js": 1482,
+  "aula-npm/assets/paint-worker.js": 9620,
+  "aula-npm/assets/player-file.js": 247,
+  "aula-npm/assets/player-worklet.js": 24_236,
+  "aula-npm/assets/rolldown-runtime.js": 450,
+  "aula-npm/assets/route.js": 355,
+  "aula-npm/assets/runtime.js": 6096,
+  "aula-npm/assets/sampler.wasm": 751_873,
+  "aula-npm/assets/scene.js": 953,
+  "aula-npm/assets/services.js": 16_774,
+  "aula-npm/assets/state.js": 5697,
+  "aula-npm/assets/transfer.js": 22_952,
+  "aula-npm/assets/ui-catalog.js": 4404,
+  "aula-npm/assets/views.js": 11_926,
+  "aula-npm/assets/wasm.js": 195,
+  "aula-npm/assets/worker-scope.js": 1519,
+  "site.json": 6392,
 };
 
 /** The files of the player that only the full page downloads, not the card: its entry, and the views with their router. */

@@ -38,9 +38,8 @@ test("a number is read whole, with its currency after it", async () => {
   `);
 });
 
-// aula's pronunciation lexicon (crates/aula-engine/src/lexicon.rs). The CLI and the
-// browser's narrator worker both read with this same engine, so these readings are the readings
-// of both.
+// aula's pronunciation lexicon (crates/aula-engine/src/lexicon.rs). Each command
+// reads with this engine.
 const LEXICON: Record<string, string> = {
   stdout: "stˈændəd ˈaʊt",
   kHz: "kˈɪləʊhɜːts",

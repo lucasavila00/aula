@@ -76,7 +76,7 @@
     "packages/aula-player": {
       // The head script's request for the weight
       // file: early.ts bundles it by its path into the page's head.
-      "entry": ["src/narrator/voice-request.ts"],
+      "entry": ["src/voice/voice-request.ts"],
       // The module `virtual:polyfills` of vite.ts imports the modules of core-js by their paths.
       "ignoreDependencies": ["core-js"],
     },
@@ -94,11 +94,6 @@
       ],
       // scripts/typescript.ts copies the files of the package of a system.
       "ignoreDependencies": ["@typescript/typescript-*"],
-    },
-    "packages/web-tests": {
-      // The harness of pool.spec.ts: pool-harness/serve.ts bundles the page and the worker by their
-      // path, and the worker loads the test tasks by name.
-      "entry": ["pool-harness/page.ts", "pool-harness/worker.ts", "pool-harness/tasks.ts"],
     },
   },
 }

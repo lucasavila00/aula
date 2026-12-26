@@ -104,6 +104,18 @@ function plainVoice(runStorage: RunStorage): VoiceBag {
   return { ...bag, assets: { ...bag.assets, hosted } };
 }
 
+/** The weight file of the live voice of `language`. */
+async function weightsOf(
+  capabilities: Capabilities<AssetsCapability>,
+  language: NarrationLanguage,
+): Promise<Uint8Array> {
+  const file = getEngine(tested).site.voiceFiles(language)[0];
+  if (file == null) throw new Error(`the live voice of ${language} has no weight file`);
+  const weights = await capabilities.assets.hosted(file);
+  if (weights._tag === "Left") throw new Error(weights.left);
+  return weights.right;
+}
+
 /** The raw audio of one sentence of the live voice of `language`: the model calls for
  * the token batches of the sentence (with the pad token at both ends, one after the other), then a second of
  * silence: the speech has silence where the audio is shorter. */
@@ -111,12 +123,8 @@ async function rawSound(
   capabilities: Capabilities<AssetsCapability>,
   language: NarrationLanguage,
 ): Promise<(text: string) => Float32Array> {
-  const { site, tts } = getEngine(tested);
-  const file = site.voiceFiles(language)[0];
-  if (file == null) throw new Error(`the live voice of ${language} has no weight file`);
-  const weights = await capabilities.assets.hosted(file);
-  if (weights._tag === "Left") throw new Error(weights.left);
-  const model = tts.TtsModel.load(weights.right);
+  const { tts } = getEngine(tested);
+  const model = tts.TtsModel.load(await weightsOf(capabilities, language));
   return (text) => {
     const calls = tts
       .tokenBatches(text, language, [])

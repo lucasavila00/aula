@@ -5,13 +5,12 @@
 // both, run `pnpm build:engine`, and run this command again. It measures,
 // in headless Chromium, with the GPU and with `--disable-gpu`, on the Pages build (`aula build`
 // of the folders), with the stage at 1280×720 pixels: for each project, the time from the load
-// of the page of the video to `data-build="done"`, then the playback of each chapter for `WINDOW` seconds:
-// the p95 time of a paint in the render worker, the mean and p95 time between two animation
+// of the page of the video to `data-working="false"` (the files and the sound of the next 60 seconds are there), then the playback of each chapter for `WINDOW` seconds:
+// the p95 time of a paint in the paint worker, the mean and p95 time between two animation
 // frames of the page, the frames that a 60 Hz display drops, the CPU time of the main thread for
 // each second, and at the end the JS heap of the page after a garbage collection; after the
-// build, the JS heap and the resident memory of all the processes of the browser. The narrator
-// is a fake (silence, at once), as in the web tests, so the build time is the engine and the page
-// only.
+// load, the JS heap and the resident memory of all the processes of the browser. The voice
+// is a fake (silence, at once), as in the web tests, so the load time is the page only.
 // It writes a Markdown table to stdout and the numbers to `.cache/fps-bench/fps-<rate>.json`.
 import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
@@ -22,6 +21,8 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { chromium } from "@playwright/test";
+
+import { fakeVoice, quietVoice } from "../web-tests/fake-voice.ts";
 
 const root = fileURLToPath(new URL("../..", import.meta.url)).replace(/\/$/, "");
 const out = path.join(root, ".cache/fps-bench");
@@ -64,31 +65,6 @@ async function serve(folder: string): Promise<{ url: string } & AsyncDisposable>
   };
 }
 
-/** The page side: the narrator workers are a fake that gives silence at once. */
-const FAKE_NARRATOR = `
-const speech = (given) => {
-  const words = Uint32Array.from({ length: given.length }, (_, i) => Math.round(24000 * 0.3 * i));
-  return { words, samples: new Float32Array(Math.round(24000 * 0.3 * Math.max(1, words.length))) };
-};
-class FakeNarrator extends EventTarget {
-  postMessage({ port }) {
-    // The page's second message is the weight file: the fake needs no model.
-    if (!port) return;
-    port.addEventListener("message", ({ data: { id, sentence } }) => {
-      const { words, samples } = speech(sentence.words);
-      port.postMessage({ kind: "speech", id, speech: { samples, words } }, [samples.buffer]);
-    });
-    port.start();
-  }
-  terminate() {}
-}
-Object.defineProperty(window, "Worker", {
-  value: new Proxy(Worker, {
-    construct: (real, args) =>
-      /\\/assets\\/(?:aula-voice-)?worker-[^/]*\\.js$/.test(String(args[0])) ? new FakeNarrator() : Reflect.construct(real, args),
-  }),
-});`;
-
 /** The page side: the times of the animation frames for `ms` milliseconds. */
 const FRAMES = (ms: number): string => `new Promise((resolve) => {
   const times = [];
@@ -100,7 +76,7 @@ const FRAMES = (ms: number): string => `new Promise((resolve) => {
 /** The playback of one chapter. */
 interface Played {
   chapter: number;
-  /** The p95 time of a paint in the render worker, in milliseconds. */
+  /** The p95 time of a paint in the paint worker, in milliseconds. */
   paint: number;
   mean: number;
   p95: number;
@@ -111,11 +87,11 @@ interface Played {
 
 interface Browser {
   gpu: boolean;
-  build: number;
-  /** After the build, after a garbage collection: the JS heap of the page and the resident
+  load: number;
+  /** After the load, after a garbage collection: the JS heap of the page and the resident
    * memory of all the processes of the browser (the tab, its workers, the GPU process), in MB. */
-  builtHeap: number;
-  builtMemory: number;
+  loadedHeap: number;
+  loadedMemory: number;
   played: Played[];
   heap: number;
 }
@@ -150,35 +126,34 @@ function residentMemory(): number {
   return size / 1024;
 }
 
-/** The build of the video `id` (the name of its folder) of the site at `url`, and the playback of
+/** The load of the video `id` (the name of its folder) of the site at `url`, and the playback of
  * each of its chapters. */
 async function browserRun(url: string, id: string, gpu: boolean): Promise<Browser> {
   await using browser = await chromium.launch({
     args: gpu ? ["--enable-gpu", "--use-angle=default"] : ["--disable-gpu"],
   });
   const page = await browser.newPage({ viewport: { width: 1600, height: 1000 }, deviceScaleFactor: 1 });
-  await page.addInitScript({ content: FAKE_NARRATOR });
+  await fakeVoice(page, quietVoice, 0);
   const cdp = await page.context().newCDPSession(page);
   await cdp.send("Performance.enable");
   const metric = async (name: string): Promise<number> =>
     (await cdp.send("Performance.getMetrics")).metrics.find((m) => m.name === name)?.value ?? 0;
-  // The page of the video builds it at its load.
   const start = performance.now();
   await page.goto(`${url}${id}/`);
   await page.addStyleTag({ content: STAGE });
-  await page.waitForSelector('main[data-build="done"]', { timeout: 10 * 60_000 });
-  const build = since(start);
+  await page.waitForSelector('main[data-working="false"]', { timeout: 10 * 60_000 });
+  const load = since(start);
   await cdp.send("HeapProfiler.collectGarbage");
-  const builtHeap = (await metric("JSHeapUsedSize")) / 1e6;
-  const builtMemory = residentMemory();
-  // The worker of the pool that runs the render task: it has the paint times.
+  const loadedHeap = (await metric("JSHeapUsedSize")) / 1e6;
+  const loadedMemory = residentMemory();
+  // The paint worker has the paint times.
   const painting = await Promise.all(
     page.workers().map(async (w) => (await w.evaluate("Array.isArray(self.aulaPaintTimes)")) === true),
   );
   const renderer = page.workers().find((_, i) => painting[i]);
   if (!renderer)
     throw new Error(
-      `no render worker in ${page
+      `no paint worker in ${page
         .workers()
         .map((w) => w.url())
         .join(", ")}`,
@@ -212,7 +187,7 @@ async function browserRun(url: string, id: string, gpu: boolean): Promise<Browse
   }
   await cdp.send("HeapProfiler.collectGarbage");
   const heap = (await metric("JSHeapUsedSize")) / 1e6;
-  return { gpu, build, builtHeap, builtMemory, played, heap };
+  return { gpu, load, loadedHeap, loadedMemory, played, heap };
 }
 
 const given = process.argv.slice(2);
@@ -249,13 +224,13 @@ const table = [
   "",
   `${os.cpus()[0]?.model ?? "?"}, ${String(os.availableParallelism())} CPUs, Node ${process.version}`,
   "",
-  "| Project | GPU | Browser build s | Built: heap / all processes MB | Paint p95 ms (worst chapter) | Frame ms p95 (worst) | Dropped frames | Main CPU s/s (worst) | Heap MB |",
+  "| Project | GPU | Load s | Loaded: heap / all processes MB | Paint p95 ms (worst chapter) | Frame ms p95 (worst) | Dropped frames | Main CPU s/s (worst) | Heap MB |",
   "| --- | --- | --- | --- | --- | --- | --- | --- | --- |",
   ...rows.flatMap((r) =>
     r.browsers.map((b) => {
       const dropped = b.played.reduce((s, p) => s + p.dropped, 0);
       const frames = b.played.reduce((s, p) => s + p.frames, 0);
-      return `| ${r.folder} | ${b.gpu ? "yes" : "no"} | ${b.build.toFixed(1)} | ${b.builtHeap.toFixed(0)} / ${b.builtMemory.toFixed(0)} | ${most(b.played.map((p) => p.paint)).toFixed(2)} | ${most(b.played.map((p) => p.p95)).toFixed(1)} | ${String(dropped)} of ${frames.toFixed(0)} (${((100 * dropped) / Math.max(1, frames)).toFixed(2)}%) | ${most(b.played.map((p) => p.mainCpu)).toFixed(3)} | ${b.heap.toFixed(0)} |`;
+      return `| ${r.folder} | ${b.gpu ? "yes" : "no"} | ${b.load.toFixed(1)} | ${b.loadedHeap.toFixed(0)} / ${b.loadedMemory.toFixed(0)} | ${most(b.played.map((p) => p.paint)).toFixed(2)} | ${most(b.played.map((p) => p.p95)).toFixed(1)} | ${String(dropped)} of ${frames.toFixed(0)} (${((100 * dropped) / Math.max(1, frames)).toFixed(2)}%) | ${most(b.played.map((p) => p.mainCpu)).toFixed(3)} | ${b.heap.toFixed(0)} |`;
     }),
   ),
   "",

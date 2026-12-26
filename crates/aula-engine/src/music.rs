@@ -3,7 +3,7 @@
 
 use aula_contract::VideoTimes;
 use aula_stage::mix::{self, ChapterMix, Part, Sound};
-use aula_stage::music::{Bed, Chapter, Mix, Stem};
+use aula_stage::music::{Bed, Chapter, Ducks, Mix};
 use aula_stage::sound;
 use aula_stage::timeline::{CuePlace, sounds};
 
@@ -109,83 +109,32 @@ fn chapter_of(
     Chapter::of(timeline, &speeches, index, count)
 }
 
-/// Starts the mix of `speeches` by the places of their cues.
-fn started(
-    res: &ChapterMixRes,
-    speeches: &[Option<Vec<f32>>],
-    speed: f64,
-) -> Result<(), Diagnostic> {
-    run(|| {
-        let speeches: Vec<Option<&[f32]>> = speeches.iter().map(|s| s.as_deref()).collect();
-        let owned = sounds(&res.1, &speeches).map_err(fail)?;
-        let sounds: Vec<Sound> =
-            owned.iter().map(|(at, samples)| Sound { at: *at as u32, samples }).collect();
-        res.0.start(&sounds, speed).map_err(fail)
-    })
-}
-
 impl GuestChapterMix for ChapterMixRes {
-    fn silent(chapter: DrawnTimeline, rate: u32) -> Result<ChapterMixHandle, Diagnostic> {
+    fn silent(chapter: DrawnTimeline) -> ChapterMixHandle {
+        let t = timeline(chapter);
+        ChapterMixHandle::new(ChapterMixRes(ChapterMix::silent(t.samples as u32), t.cues))
+    }
+
+    fn mix(&self, speeches: Vec<Option<Vec<f32>>>) -> Result<Vec<f32>, Diagnostic> {
         run(|| {
-            let t = timeline(chapter);
-            let mix = ChapterMix::silent(t.samples as u32, rate).map_err(fail)?;
-            Ok(ChapterMixHandle::new(ChapterMixRes(mix, t.cues)))
+            let speeches: Vec<Option<&[f32]>> = speeches.iter().map(|s| s.as_deref()).collect();
+            let owned = sounds(&self.1, &speeches).map_err(fail)?;
+            let sounds: Vec<Sound> =
+                owned.iter().map(|(at, samples)| Sound { at: *at as u32, samples }).collect();
+            self.0.mix(&sounds).map_err(fail)
         })
-    }
-
-    fn mix(&self, speeches: Vec<Option<Vec<f32>>>, speed: f64) -> Result<Vec<f32>, Diagnostic> {
-        started(self, &speeches, speed)?;
-        run(|| {
-            self.0.step(f64::INFINITY).map_err(fail)?;
-            self.0.finish().map_err(fail)
-        })
-    }
-
-    fn start(&self, speeches: Vec<Option<Vec<f32>>>, speed: f64) -> Result<(), Diagnostic> {
-        started(self, &speeches, speed)
-    }
-
-    fn step(&self, seconds: f64) -> Result<bool, Diagnostic> {
-        run(|| self.0.step(seconds).map_err(fail))
-    }
-
-    fn finish(&self) -> Result<Vec<f32>, Diagnostic> {
-        run(|| self.0.finish().map_err(fail))
     }
 }
 
 impl GuestMusicBed for MusicBedRes {
     fn load(track_id: String, stems: Vec<Vec<i16>>, mix: BedMix) -> Result<MusicBed, Diagnostic> {
         run(|| {
-            let track = aula_stage::music::track(&track_id)
-                .ok_or_else(|| fail(format!("the music library has no track {track_id}")))?;
-            if stems.len() != track.instruments.len() {
-                return Err(fail("a music bed has one stem for each instrument".into()));
-            }
-            let stems = stems
-                .into_iter()
-                .zip(track.instruments)
-                .map(|(samples, instrument)| {
-                    let duck_db = match instrument.name {
-                        "pulse" => mix.ducks_db.pulse,
-                        "piano" => mix.ducks_db.piano,
-                        "pad" => mix.ducks_db.pad,
-                        "bass" => mix.ducks_db.bass,
-                        other => {
-                            return Err(fail(format!(
-                                "the music library has no instrument {other}"
-                            )));
-                        }
-                    };
-                    Ok(Stem {
-                        samples,
-                        gain_db: instrument.gain_db,
-                        duck_db,
-                        duck_reference_db: instrument.duck_db,
-                        enter: instrument.enter,
-                    })
-                })
-                .collect::<Result<Vec<_>, Diagnostic>>()?;
+            let ducks = Ducks {
+                pulse: mix.ducks_db.pulse,
+                piano: mix.ducks_db.piano,
+                pad: mix.ducks_db.pad,
+                bass: mix.ducks_db.bass,
+            };
             let mix = Mix {
                 under_voice: mix.under_voice_lu,
                 hold: mix.hold_seconds,
@@ -194,7 +143,7 @@ impl GuestMusicBed for MusicBedRes {
                 duck_release: mix.duck_release_seconds,
                 card_duck: mix.card_duck_db,
             };
-            let bed = Bed::new(stems, aula_stage::music::RATE, mix).map_err(fail)?;
+            let bed = Bed::of(&track_id, stems, mix, &ducks).map_err(fail)?;
             Ok(MusicBed::new(MusicBedRes(bed)))
         })
     }
@@ -218,12 +167,11 @@ impl GuestMusicBed for MusicBedRes {
         speeches: Vec<Option<Vec<f32>>>,
         index: u32,
         count: u32,
-        rate: u32,
     ) -> Result<ChapterMixHandle, Diagnostic> {
         run(|| {
             let t = timeline(chapter);
-            let mix = ChapterMix::new(&self.0, &chapter_of(&t, &speeches, index, count), rate)
-                .map_err(fail)?;
+            let mix =
+                ChapterMix::new(&self.0, &chapter_of(&t, &speeches, index, count)).map_err(fail)?;
             Ok(ChapterMixHandle::new(ChapterMixRes(mix, t.cues)))
         })
     }

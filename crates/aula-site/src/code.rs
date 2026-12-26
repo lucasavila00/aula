@@ -1,13 +1,10 @@
-//! The names of the files of a site that have a hash of their content, and the code of the bundles
-//! with those names. The code of a file names other files, so a file gets its name after each file
-//! that it names has one.
+//! The names of the files of a site that have a hash of their content. The code of a file names other files, so a file gets
+//! its name after each file that it names has one.
 
 use std::collections::BTreeMap;
 
 use aula_diagnostic::Diagnostic;
 use sha2::{Digest, Sha256};
-
-use crate::files::{SiteCode, link_bundle, provided_file, provided_module};
 
 /// The length of the hash in the name of a file: the bundler and `hashed_name` have the same, so
 /// a new name moves no column of a source map.
@@ -32,34 +29,6 @@ pub fn with_hash(path: &str, sha256: &str) -> String {
         Some(dot) => format!("{}-{hash}{}", &path[..name + dot], &path[name + dot..]),
         None => format!("{path}-{hash}"),
     }
-}
-
-/// A text file of the code, ready to write: its path from the folder of the code, its text, and
-/// the SHA-256 of the text.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct NamedText {
-    /// The path from the folder of the code.
-    pub path: String,
-    /// The text.
-    pub text: String,
-    /// The SHA-256 of the text, in hex.
-    pub sha256: String,
-}
-
-impl NamedText {
-    fn new(path: &str, text: String) -> NamedText {
-        let sha256 = sha256(text.as_bytes());
-        NamedText { path: with_hash(path, &sha256), text, sha256 }
-    }
-}
-
-/// The code of the repository's bundle with the names of a site.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct NamedCode {
-    /// The module of each package that the player provides, in the order of `SiteCode::provided`.
-    pub provided: Vec<NamedText>,
-    /// Each file and its source map, in the order of `SiteCode::files`.
-    pub files: Vec<(NamedText, NamedText)>,
 }
 
 /// The content of a file of a bundler, for its name.
@@ -234,130 +203,61 @@ pub fn named_files(files: &[BundledFile]) -> Result<Vec<NamedFile>, Diagnostic> 
         .collect())
 }
 
-/// The files of `code` with their names (`named_files`): each file imports the packages that the
-/// player provides from their modules, and names its source map and the other files by their last
-/// names.
-pub fn named_code(code: &SiteCode) -> Result<NamedCode, Diagnostic> {
-    let provided: Vec<NamedText> = code
-        .provided
-        .iter()
-        .map(|(package, exports)| {
-            NamedText::new(&provided_file(package), provided_module(package, exports))
-        })
-        .collect();
-    let mut maps: Vec<NamedText> = Vec::new();
-    let mut files: Vec<BundledFile> = Vec::new();
-    for one in &code.files {
-        let at = hash_at(&one.path)?;
-        let (name, rest) = (&one.path[..at - 1], &one.path[at + HASH..]);
-        let map = NamedText::new(&format!("{name}{rest}.map"), one.map.clone());
-        let up = match one.path.matches('/').count() {
-            0 => "./".to_owned(),
-            depth => "../".repeat(depth),
-        };
-        let links: Vec<(String, String)> = code
-            .provided
-            .iter()
-            .zip(&provided)
-            .map(|((package, _), module)| (package.clone(), format!("{up}{}", module.path)))
-            .collect();
-        let text = link_bundle(&one.code, &links).replace(
-            &format!("{}{rest}.map", &one.path[at - 1..at + HASH]),
-            &format!("{rest}-{}.map", &map.sha256[..HASH]),
-        );
-        files.push(BundledFile { path: one.path.clone(), content: BundledContent::Text(text) });
-        maps.push(map);
-    }
-    let files = named_files(&files)?
-        .into_iter()
-        .zip(maps)
-        .map(|(NamedFile { path, text }, map)| {
-            let text = text.unwrap_or_default();
-            let sha256 = sha256(text.as_bytes());
-            (NamedText { path, text, sha256 }, map)
-        })
-        .collect();
-    Ok(NamedCode { provided, files })
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::CodeOutput;
 
     #[test]
     fn a_name_has_the_hash_before_the_extension() {
         assert_eq!(hashed_name("a.b/logo.dark.svg", b"abc"), "a.b/logo.dark-ba7816bf.svg");
     }
 
-    fn output(path: &str, code: &str) -> CodeOutput {
-        CodeOutput {
-            path: path.into(),
-            module: None,
-            imports: vec![],
-            inputs: vec![],
-            code: code.into(),
-            map: "{}".into(),
-        }
+    fn text(path: &str, text: &str) -> BundledFile {
+        BundledFile { path: path.into(), content: BundledContent::Text(text.into()) }
     }
 
-    fn code(chapter: &str) -> SiteCode {
-        SiteCode {
-            entry: "index-AAAAAAAA.js".into(),
-            files: vec![
-                output(
-                    "index-AAAAAAAA.js",
-                    "import \"./chunk-BBBBBBBB.js\";\n//# sourceMappingURL=index-AAAAAAAA.js.map\n",
-                ),
-                output("chunk-BBBBBBBB.js", "() => import(\"./a/one-CCCCCCCC.js\");\n"),
-                output("a/one-CCCCCCCC.js", chapter),
-            ],
-            lazy: vec![],
-            provided: vec![],
-            media: vec![],
-        }
+    /// The names and the texts of an entry file, a chunk and a chapter with the text `chapter`.
+    fn named(chapter: &str) -> Vec<(String, String)> {
+        let files = [
+            text("index-AAAAAAAA.js", "import \"./chunk-BBBBBBBB.js\";\n"),
+            text("chunk-BBBBBBBB.js", "() => import(\"./a/one-CCCCCCCC.js\");\n"),
+            text("a/one-CCCCCCCC.js", chapter),
+        ];
+        let named = named_files(&files).unwrap().into_iter();
+        named.map(|file| (file.path, file.text.unwrap())).collect()
+    }
+
+    /// The hash in the name of a file.
+    fn hash(path: &str) -> &str {
+        &path[path.len() - 11..path.len() - 3]
     }
 
     #[test]
     fn a_file_names_the_other_files_by_the_hash_of_their_final_text() {
-        let named = named_code(&code("export default 1;\n")).unwrap();
-        for (file, map) in &named.files {
-            assert_eq!(file.path[file.path.len() - 11..file.path.len() - 3], file.sha256[..8]);
-            assert_eq!(map.path[map.path.len() - 12..map.path.len() - 4], map.sha256[..8]);
+        let named = named("export default 1;\n");
+        for (path, text) in &named {
+            assert_eq!(hash(path), &sha256(text.as_bytes())[..8]);
         }
-        let [index, chunk, one] = named.files.as_slice() else { panic!("{named:?}") };
-        assert_eq!(
-            index.0.text,
-            format!("import \"./{}\";\n//# sourceMappingURL={}\n", chunk.0.path, index.1.path)
-        );
-        assert_eq!(chunk.0.text, format!("() => import(\"./{}\");\n", one.0.path));
+        let [index, chunk, one] = named.as_slice() else { panic!("{named:?}") };
+        assert_eq!(index.1, format!("import \"./{}\";\n", chunk.0));
+        assert_eq!(chunk.1, format!("() => import(\"./{}\");\n", one.0));
     }
 
     #[test]
     fn files_that_import_each_other_get_new_names_together() {
-        let circle = |rest: &str| {
-            let text = format!("import \"../chunk-BBBBBBBB.js\";{rest}\n");
-            named_code(&code(&text)).unwrap().files
-        };
+        let circle = |rest: &str| named(&format!("import \"../chunk-BBBBBBBB.js\";{rest}\n"));
         let (before, after) = (circle(""), circle("//"));
         for (old, new) in before.iter().zip(&after) {
-            assert_ne!(old.0.path, new.0.path);
+            assert_ne!(old.0, new.0);
         }
-        assert_eq!(after[1].0.text, format!("() => import(\"./{}\");\n", after[2].0.path));
-        assert_eq!(after[2].0.text, format!("import \"../{}\";//\n", after[1].0.path));
+        assert_eq!(after[1].1, format!("() => import(\"./{}\");\n", after[2].0));
+        assert_eq!(after[2].1, format!("import \"../{}\";//\n", after[1].0));
         // The names come from the content: the files with their last names keep them.
-        let last: Vec<BundledFile> = after
-            .iter()
-            .map(|(file, _)| BundledFile {
-                path: file.path.clone(),
-                content: BundledContent::Text(file.text.clone()),
-            })
-            .collect();
+        let last: Vec<BundledFile> = after.iter().map(|(path, own)| text(path, own)).collect();
         for (file, again) in after.iter().zip(named_files(&last).unwrap()) {
-            assert_eq!(file.0.path, again.path);
-            assert_eq!(Some(&file.0.text), again.text.as_ref());
+            assert_eq!((&file.0, Some(&file.1)), (&again.path, again.text.as_ref()));
         }
         // The entry is not in the circle: its name has the hash of its text.
-        assert!(after[0].0.path.contains(&after[0].0.sha256[..8]), "{after:?}");
+        assert_eq!(hash(&after[0].0), &sha256(after[0].1.as_bytes())[..8], "{after:?}");
     }
 }

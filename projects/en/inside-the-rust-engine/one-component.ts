@@ -51,7 +51,7 @@ export default AulaChapter({
     const host = frameBox(1.3, 1.3, GREY, 0.3).moveTo([-5.7, y(0)]);
     const hostName = label("host", INK).moveTo(host.getCenter());
     // The two hosts of the component, under the host box.
-    const hosts = ["program", "browser"].map((name, i) => label(name, GREY).moveTo([-5.7, -0.75 - i * 0.5]));
+    const hosts = ["program", "Node"].map((name, i) => label(name, GREY).moveTo([-5.7, -0.75 - i * 0.5]));
     const callIn = arrow([host.right(), y(0.25)], [engineDoor.left(), y(0.25)], INK);
     const returnOut = arrow([engineDoor.left(), y(-0.25)], [host.right(), y(-0.25)], GREY);
     // The callback: a call that starts in the engine, over the door, down to the host.
@@ -182,8 +182,8 @@ export default AulaChapter({
       show`a third arrow, a call that starts at the engine, runs from the engine to the host box``25%`((s) => {
         s.play(m.Create(callback), m.FadeIn(callbackName));
       }),
-      say`The host is the aula program, or the browser. Both run this same component.`,
-      show`two grey names appear under the host box, program and browser``40%`((s) => {
+      say`The host is the aula program, or Node in a test. Both run this same component.`,
+      show`two grey names appear under the host box, program and Node``40%`((s) => {
         s.play(m.LaggedStart(...hosts.map((h) => m.FadeIn(h, { shift: m.mul(m.DOWN, 0.15) })), { lagRatio: 0.5 }));
       }),
 

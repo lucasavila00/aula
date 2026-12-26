@@ -39,9 +39,9 @@ function until(page: Document, test: () => boolean): Promise<void> {
 const shows = (page: Document, selector: string): Promise<void> =>
   until(page, () => page.querySelector(selector) != null);
 
-/** The build of the player is `state` (`data-build` of its `main`). */
-const build = (page: Document, state: "running" | "done"): Promise<void> =>
-  until(page, () => page.querySelector("main")?.dataset["build"] === state);
+/** Waits until the player works, or does not (`data-working` of its `main`). */
+const works = (page: Document, working: boolean): Promise<void> =>
+  until(page, () => page.querySelector("main")?.dataset["working"] === String(working));
 
 /** Moves the seek bar to video second `seconds`, as a viewer does. */
 function seek(page: Document, seconds: number): void {
@@ -57,13 +57,11 @@ function click(page: Document, selector: string): void {
   button.click();
 }
 
-/** Seeks to a chapter that is not drawn yet, and waits until the build made it: the times of the
- * chapters are exact then. */
+/** Seeks to a chapter that is not loaded yet, and waits until the player has it. */
 async function seekFar(page: Document, seconds: number): Promise<void> {
   seek(page, seconds);
-  await build(page, "running");
-  await build(page, "done");
-  seek(page, seconds);
+  await works(page, true);
+  await works(page, false);
 }
 
 /** A second in the middle of the third chapter, with a full picture and a caption. */
@@ -84,12 +82,12 @@ interface MomentPage {
   readonly show?: ((page: Document) => Promise<void>) | null | undefined;
 }
 
-/** A moment of the page of the video: `show` runs after the player has built the start of the video,
+/** A moment of the page of the video: `show` runs after the player has loaded the start of the video,
  * paused at 0:00. */
 const inVideo = (show: (page: Document) => Promise<void>): MomentPage => ({
   folder: VIDEO,
   show: async (page) => {
-    await build(page, "done");
+    await works(page, false);
     await show(page);
   },
 });

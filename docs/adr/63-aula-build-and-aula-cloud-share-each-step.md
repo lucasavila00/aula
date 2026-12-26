@@ -4,11 +4,11 @@
 
 Each step that makes a playable video has one implementation: the site, the list of the missing speech, the speech, the times of the paragraphs, the saved scenes and the final sound. The `aula` command and aula-cloud both call it.
 
-An option of `aula build` that does the work of aula-cloud, such as `--prebuilt` ([#2905](https://github.com/lucasavila00/aula/issues/2905)), is only a front end. It runs the same steps, one after the other, in one command. It has no code of its own for a step.
+An option of `aula build` that does the work of aula-cloud, such as `--prebuilt` ([#2905](https://github.com/lucasavila00/aula/issues/2905)), is only a front end. It runs the same steps, one after the other, in one command. It has no code of its own for a step. A plain `aula build` stores no speech and no final sound: it measures each sentence, and saves the scenes and the times.
 
 The player also has one code path. It gets the same data, of the same Rust types (`crates/aula-contract`), from a site and from an install.
 
-A step draws a chapter one time for one clock, and gives its answers to the next step as a value. The check draws on the predicted clock: its findings, its snapshot, the thumbnail and which parts have a formula come from that one drawing. The mix step draws on the clock of each voice.
+A step draws a chapter one time for one clock, and gives its answers to the next step as a value. The check draws on the predicted clock: its findings, its snapshot and the thumbnail come from that one drawing. The step that saves the scenes draws on the clock of each voice.
 
 ## What can be different
 

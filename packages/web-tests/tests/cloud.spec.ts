@@ -101,6 +101,8 @@ const NAME = expect.stringMatching(/^[0-9a-f]{64}$/);
 
 /** The files of a video with the one prebuilt voice `voice`, as the page names them. */
 const savedBy = (voice: string) => ({
+  narrator: voice,
+  voices: [voice],
   thumbnail: { scene: { name: NAME, bytes: expect.any(Number) }, pictures: expect.any(Array) },
   times: { [voice]: NAME },
 });
@@ -108,10 +110,8 @@ const savedBy = (voice: string) => ({
 /** The host data (`aula-host.json`) of each site of the install, on both routes. */
 const HOST_DATA = {
   app: APP,
-  prebuilt: {
-    videos: expect.objectContaining({
-      "two-columns": { narrator: VOICE.id, prebuiltVoices: [VOICE.id], mix: savedBy(VOICE.id) },
-    }),
+  saved: {
+    videos: expect.objectContaining({ "two-columns": savedBy(VOICE.id) }),
     mixFolder: "aula-mix/",
   },
 };
@@ -1425,7 +1425,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await page.goto(preview("maria/two-columns", "two-columns"));
     const frame = page.frameLocator("iframe");
     const player = frame.locator("main");
-    await expect(player).toHaveAttribute("data-build", "done", { timeout: 120_000 });
+    await expect(player).toHaveAttribute("data-working", "false", { timeout: 120_000 });
     await expectPlayingVoice(page, `voice ${VOICE.name}`, frame, 120_000);
     await expectNoNarratorRow(frame);
     await frame.locator("main .play").click();
@@ -1439,13 +1439,11 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     const { frame: videoPage, get } = await sitePage(link, session);
     const host: unknown = JSON.parse(await get(new URL("../aula-host.json", videoPage).href));
     expect(host).toMatchObject({
-      prebuilt: {
-        videos: { "two-columns": { narrator: GEORGE.id, prebuiltVoices: [GEORGE.id], mix: savedBy(GEORGE.id) } },
-      },
+      saved: { videos: { "two-columns": savedBy(GEORGE.id) } },
     });
     await page.goto(link);
     const full = page.frameLocator("iframe");
-    await expect(full.locator("main")).toHaveAttribute("data-build", "done", { timeout: 120_000 });
+    await expect(full.locator("main")).toHaveAttribute("data-working", "false", { timeout: 120_000 });
     await expectPlayingVoice(page, `voice ${GEORGE.name}`, full, 120_000);
     // A voice that the browser kept from another video does not speak this one.
     const opened = (): Frame => {
@@ -1458,7 +1456,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       localStorage.setItem("aula.narrator", value);
     }, maeve);
     await page.reload();
-    await expect(full.locator("main")).toHaveAttribute("data-build", "done", { timeout: 120_000 });
+    await expect(full.locator("main")).toHaveAttribute("data-working", "false", { timeout: 120_000 });
     await expectPlayingVoice(page, `voice ${GEORGE.name}`, full, 120_000);
     await expectNoNarratorRow(full);
     // The voice stays kept for the videos that have it. The next steps have no kept setting.
@@ -1473,7 +1471,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     const card = view.getByRole("article");
     await card.getByRole("button", { name: "Play" }).click();
     const lite = card.frameLocator("iframe");
-    await expect(lite.locator("main")).toHaveAttribute("data-build", "done", { timeout: 120_000 });
+    await expect(lite.locator("main")).toHaveAttribute("data-working", "false", { timeout: 120_000 });
     await lite.locator("main .play").click();
     await expect(lite.locator("main .caption-text")).toHaveText(/\S/u, { timeout: 60_000 });
     await expectNoNarratorRow(lite);
@@ -1488,7 +1486,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await page.goto(link);
     const full = page.frameLocator("iframe");
     const player = full.locator("main");
-    await expect(player).toHaveAttribute("data-build", "done", { timeout: 120_000 });
+    await expect(player).toHaveAttribute("data-working", "false", { timeout: 120_000 });
     // The web app has the setting of the mode, for its pages and for the player in them.
     await press(full.getByRole("button", { name: "Settings" }), full);
     await expect(full.getByRole("menuitem", { name: /^Captions/ })).toBeVisible();
@@ -1511,7 +1509,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await pick(GEORGE.id);
     await expect.poll(() => sounds.length, { timeout: 30_000 }).toBeGreaterThan(0);
     await expectPlayingVoice(page, `voice ${GEORGE.name}`, full, 120_000);
-    await expect(player).toHaveAttribute("data-build", "done", { timeout: 120_000 });
+    await expect(player).toHaveAttribute("data-working", "false", { timeout: 120_000 });
     await player.locator(".play").click();
     await expect(player).toHaveAttribute("data-playback", "playing", { timeout: 120_000 });
     page.off("request", ask);
@@ -1531,7 +1529,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await local.run(`INSERT INTO comments (id, project, video, chapter, number, paragraph, "commit", text, created_by, platform, created_at)
        VALUES ('voices', '${financeId}', '${video}', '${last.chapter}', ${String(last.number)}, '${last.text.replaceAll("'", "''")}', '${base}', 'Voices', (SELECT id FROM people WHERE email = 'alice@example.com'), 'web', '2026-01-01T00:00:00Z')`);
     await page.reload();
-    await expect(player).toHaveAttribute("data-build", "done", { timeout: 120_000 });
+    await expect(player).toHaveAttribute("data-working", "false", { timeout: 120_000 });
     const comments = page.getByRole("region", { name: "Comments", exact: true });
     await expect(comments).toContainText("On the published video · the draft keeps this part");
     const go = comments.getByRole("button", { name: /^Go to / });
@@ -1539,7 +1537,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       await openVoices(full);
       await pick(voice.id);
       await expectPlayingVoice(page, `voice ${voice.name}`, full, 120_000);
-      await expect(player).toHaveAttribute("data-build", "done", { timeout: 120_000 });
+      await expect(player).toHaveAttribute("data-working", "false", { timeout: 120_000 });
       await full.getByRole("slider", { name: "Seek" }).fill("0");
       await expect(player.locator(".time")).toContainText("0:00 /");
       await expect(go).toHaveAccessibleName(/^Go to \d+:\d\d$/);
@@ -1559,7 +1557,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     const card = view.getByRole("article");
     await card.getByRole("button", { name: "Play" }).click();
     const lite = card.frameLocator("iframe");
-    await expect(lite.locator("main")).toHaveAttribute("data-build", "done", { timeout: 120_000 });
+    await expect(lite.locator("main")).toHaveAttribute("data-working", "false", { timeout: 120_000 });
     await openVoices(lite);
     expect(await voices(lite)).toEqual(["", GEORGE.id, VOICE.id]);
   });
@@ -1677,7 +1675,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await card.getByRole("button", { name: "Play" }).click();
     const frame = card.frameLocator("iframe");
     const player = frame.locator("main");
-    await expect(player).toHaveAttribute("data-build", "done", { timeout: 120_000 });
+    await expect(player).toHaveAttribute("data-working", "false", { timeout: 120_000 });
     await player.locator(".play").click();
     await expect(player).toHaveAttribute("data-playback", "playing");
     await press(frame.getByRole("button", { name: "Comment", exact: true }), frame);
@@ -1843,7 +1841,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     // A published draft takes no comment.
     await draft.getByRole("button", { name: "Play" }).click();
     const player = draft.frameLocator("iframe");
-    await expect(player.locator("main")).toHaveAttribute("data-build", "done", { timeout: 120_000 });
+    await expect(player.locator("main")).toHaveAttribute("data-working", "false", { timeout: 120_000 });
     await expect(player.getByRole("button", { name: "Comment", exact: true })).toHaveCount(0);
   });
 
@@ -1864,7 +1862,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       expect(await nested.getAttribute("src")).toMatch(/^blob:/);
       const frame = card.frameLocator("iframe");
       const player = frame.locator("main");
-      await expect(player).toHaveAttribute("data-build", "done", { timeout: 120_000 });
+      await expect(player).toHaveAttribute("data-working", "false", { timeout: 120_000 });
       // The person starts the sound with the play button of the player.
       await frame.locator("main .play").click();
       await expect(frame.locator("main .caption-text")).toHaveText(/\S/u, { timeout: 60_000 });
@@ -2031,7 +2029,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await expect(page).toHaveURL(preview("bob/columns", "two-columns"));
     await expect.poll(() => page.frames().at(-1)?.url()).toMatch(/\/two-columns\/\?chapterNumber=1$/);
     const atChapter = page.frameLocator("iframe").locator("main");
-    await expect(atChapter).toHaveAttribute("data-build", "done", { timeout: 120_000 });
+    await expect(atChapter).toHaveAttribute("data-working", "false", { timeout: 120_000 });
     // The title card is before the chapter.
     await expect(atChapter.locator(".time")).not.toContainText("0:00 /");
     await expect(atChapter).toHaveAttribute("data-playback", "paused");
@@ -2646,7 +2644,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     /** Opens the video of the draft `draft`, and gives the frame of its player. */
     const open = async (draft: string): Promise<Frame> => {
       await page.goto(preview(draft, "two-columns"));
-      await expect(frame.locator("main")).toHaveAttribute("data-build", "done", { timeout: 120_000 });
+      await expect(frame.locator("main")).toHaveAttribute("data-working", "false", { timeout: 120_000 });
       const player = page.frames().find((one) => one.url().startsWith(`${APP}/s/`));
       if (player == null) throw new Error("the page has no frame of the video");
       return player;
@@ -2732,7 +2730,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     const video = (await link.getAttribute("href"))?.split("?")[0] ?? "";
     await link.click();
     await expect(page).toHaveURL(new RegExp(`${video}$`));
-    await expect(controls).toHaveAttribute("data-build", "done", { timeout: 120_000 });
+    await expect(controls).toHaveAttribute("data-working", "false", { timeout: 120_000 });
     await expect(controls).toHaveAttribute("data-playback", "paused");
     await player.locator("html").evaluate((html) => {
       html.dataset["mark"] = "the first load";
@@ -2755,7 +2753,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await press(player.getByRole("button", { name: "Settings" }), player);
     await player.getByRole("menuitem", { name: /^Speed: / }).click();
     await player.getByRole("menuitemradio", { name: "1.5×" }).click();
-    await expect(controls).toHaveAttribute("data-build", "done", { timeout: 120_000 });
+    await expect(controls).toHaveAttribute("data-working", "false", { timeout: 120_000 });
     await expect(player.locator("html")).toHaveAttribute("data-mark", "the first load");
     await expect(page).toHaveURL(new RegExp(`${video}$`));
     expect([players, loads]).toEqual([1, loaded]);
@@ -2763,7 +2761,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await page.goBack();
     await expect(link).toBeVisible();
     await page.goForward();
-    await expect(controls).toHaveAttribute("data-build", "done", { timeout: 120_000 });
+    await expect(controls).toHaveAttribute("data-working", "false", { timeout: 120_000 });
     await expect(controls.locator(".time")).toContainText("0:00 /");
     expect([players, loads]).toEqual([2, loaded]);
     page.off("request", count);
@@ -2818,7 +2816,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     const size = await sizeOf();
     const player = page.frameLocator("iframe");
     const controls = player.locator("main");
-    await expect(controls).toHaveAttribute("data-build", "done", { timeout: 120_000 });
+    await expect(controls).toHaveAttribute("data-working", "false", { timeout: 120_000 });
     await controls.locator(".play").click();
     await expect(controls).toHaveAttribute("data-playback", "playing");
     // The video stops, and the dialog has the paragraph of its position.
@@ -3352,7 +3350,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     const video = preview("bob/columns", "two-columns");
     await page.goto(video);
     const player = page.frameLocator("iframe");
-    await expect(player.locator("main")).toHaveAttribute("data-build", "done", { timeout: 120_000 });
+    await expect(player.locator("main")).toHaveAttribute("data-working", "false", { timeout: 120_000 });
     await press(player.getByRole("button", { name: "Comment", exact: true }), player);
     const text = started.getByRole("textbox", { name: "Comment" });
     await expect(text).toBeFocused();
@@ -3371,7 +3369,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await expect(comments).toContainText(
       /Video "Two Columns by Bob", chapter "A bank in two columns": .*\n?Say what a loan is\./,
     );
-    await expect(player.locator("main")).toHaveAttribute("data-build", "done");
+    await expect(player.locator("main")).toHaveAttribute("data-working", "false");
     await page.goto(`${APP}/projects/finance/drafts/bob/columns`);
     await expect(publish).toBeDisabled();
     await page.getByRole("button", { name: "1 open comment", exact: true }).click();
@@ -4105,7 +4103,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await page.waitForURL(link);
     await expect(page.locator(".aula-top-bar")).toBeVisible();
     const player = page.frameLocator("iframe");
-    await expect(player.locator("main")).toHaveAttribute("data-build", "done", { timeout: 120_000 });
+    await expect(player.locator("main")).toHaveAttribute("data-working", "false", { timeout: 120_000 });
     await expect(player.getByRole("alert")).toBeHidden();
     expect(page.frames().at(-1)?.url()).toMatch(/\?chapterNumber=1&paragraph=2$/);
   });

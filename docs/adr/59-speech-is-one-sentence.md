@@ -11,7 +11,7 @@ A voice makes the sound of one sentence. The key of that sound has only what the
 | The pauses in a cue | `pace_cue` of `crates/aula-script/src/pace.rs`: the only code where a pause meets samples |
 | The cache number | `cache` of the voice in the [catalogue](../../crates/aula-site/src/catalog.rs) |
 
-aula-cloud, the asset cache of the CLI and the memory of a dynamic player have the same speech with the same names. A prebuilt player has [the final sound of each chapter](64-a-player-is-dynamic-or-prebuilt.md), and no speech of a sentence.
+aula-cloud and the asset cache of the CLI have the same speech with the same names. A page has no name of a speech: a prebuilt one plays [the final sound of each chapter](64-a-player-is-dynamic-or-prebuilt.md), and a dynamic one makes the speech of each sentence from its saved tokens.
 
 ## The cut
 
@@ -30,7 +30,7 @@ What a person watches has its times from the audio. What only checks a video has
 
 | Command | The times come from |
 | --- | --- |
-| `aula build`, `aula export`, `aula narrate`, `aula mix` and the live player | The audio of each sentence |
+| `aula build`, `aula export`, `aula narrate` and `aula mix` | The audio of each sentence. The player has these times: it makes none |
 | `aula check`, `aula timeline`, `aula preview`, and the check in `aula build` and `aula export` | The predicted lengths of the tokens, with no audio |
 
 A voice of aula decides the length of each token before it makes the audio, but the sound does not start and end exactly where the lengths say. In 67 sentences, the start of the sound differs by at most 0.05 s, and the length of a sentence by at most 0.17 s. So a finding can say 2 s where the video has 2.1 s. Each clock always gives the same result for the same source: `aula check` and `aula build` have the same findings.
@@ -38,6 +38,8 @@ A voice of aula decides the length of each token before it makes the audio, but 
 In the audio, the first word of a sentence starts where the sound starts. A word inside a sentence has no silence before it, so its level does not show its start. It has its predicted place in the audio. It does not move with the start of the sentence: in 451 new sentences, the error of that start had no relation to the error of the words after it.
 
 No code compares the two clocks or uses one for the other. The cache keeps them apart: `aula-speech/` has the speech with its times, and `aula-times/` has the predicted times.
+
+A plain `aula build` speaks each sentence one time, measures it and drops the audio. `aula-measured/` of the cache keeps the result for each cue: its loudness, the time of each word, and for each sentence the tokens, their lengths and the place of the sound in the audio. The browser speaks the same tokens to the same lengths, and cuts the audio at the same place.
 
 ## The tokens of a sound
 

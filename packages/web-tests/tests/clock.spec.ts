@@ -1,7 +1,7 @@
 import type { Page } from "@playwright/test";
 import { chaptersTab, openPlaylist, playlistItems, waitForPage } from "../test.ts";
 import { expect, test } from "@playwright/test";
-import { narratorSwap } from "../narrator-swap.ts";
+import { fakeVoice, toneVoice } from "../fake-voice.ts";
 import { press } from "../controls.ts";
 
 // The sound is the clock of the video (#838). The audio never stops and never starves: the audio
@@ -9,8 +9,8 @@ import { press } from "../controls.ts";
 // follows the sound.
 // When the page's thread is busy, the sound plays on, and the picture skips frames to catch up.
 //
-// The test plays a fixture video with music, with a fake narrator that speaks each sentence as a smooth
-// tone. An audio worklet records what the page plays (before the output of the page's audio
+// The test plays a fixture video with music, with a fake voice that speaks smooth
+// tones. An audio worklet records what the page plays (before the output of the page's audio
 // context). In the middle of a chapter the test keeps the page's thread busy for 2 s. Then it looks
 // at the recording: no gap (a run of silence where the music plays), and no step between two
 // samples larger than the steps of the tone and the music. A cue that is spoken while its chapter
@@ -45,8 +45,8 @@ declare global {
 /** The second fixture video of `fixtures/pages/`, with music and four chapters. */
 const VIDEO = "A Second Music Video";
 
-/** The tone of the fake narrator: its frequency and its level. */
-const TONE = { hertz: 220, level: 0.3 };
+/** The level of the tone of the fake voice (`toneVoice`). */
+const LEVEL = 0.3;
 
 /** The largest step between two samples that the tone and the music make. */
 const STEP = 0.05;
@@ -54,55 +54,13 @@ const STEP = 0.05;
 /** A run of silence longer than this, in seconds, while the music plays, is a gap. */
 const GAP = 0.005;
 
-/** Opens the page with the fake narrator and the recorder of the sound. */
+/** Opens the page with the fake voice and the recorder of the sound. */
 async function recorded(page: Page): Promise<void> {
-  await page.addInitScript(narratorSwap);
-  await page.addInitScript((tone: typeof TONE) => {
+  // The voice takes 300 ms for a sentence: the speeches arrive while the chapter plays.
+  await fakeVoice(page, toneVoice, 300);
+  await page.addInitScript(() => {
     window.played = [];
     window.voices = [];
-    /** The speech of the words `given`: a tone for each word, 0.25 s that rises and falls in 20
-     * ms, then 0.05 s of silence. */
-    // oxlint-disable-next-line unicorn/consistent-function-scoping -- an init script runs in the page, with only its own scope
-    const speech = (given: string[]) => {
-      const tones = given.map((_, i) => ({ start: i * 0.3, end: i * 0.3 + 0.25 }));
-      const rate = 24_000;
-      const samples = new Float32Array(Math.round(rate * 0.3 * Math.max(1, tones.length)));
-      const edge = 0.02 * rate;
-      for (const word of tones) {
-        const from = Math.round(word.start * rate);
-        const to = Math.round(word.end * rate);
-        for (let i = from; i < to; i++) {
-          const envelope = Math.min(1, (i - from) / edge, (to - 1 - i) / edge);
-          samples[i] = tone.level * envelope * Math.sin((2 * Math.PI * tone.hertz * (i - from)) / rate);
-        }
-      }
-      // The sample where each word starts.
-      return { words: Uint32Array.from(tones, (word) => Math.round(word.start * rate)), samples };
-    };
-    // The narrator workers are a fake that speaks the tone on the port to the build worker, as a
-    // fast narrator: the cues arrive while the chapter plays.
-    class FakeNarrator extends EventTarget {
-      postMessage({ port }: { port?: MessagePort | null | undefined }): void {
-        if (!port) return;
-        port.addEventListener(
-          "message",
-          ({ data: { id, sentence } }: MessageEvent<{ id: number; sentence: { words: string[] } }>) => {
-            setTimeout(() => {
-              const said = speech(sentence.words);
-              port.postMessage({ kind: "speech", id, speech: said }, [said.samples.buffer]);
-            }, 300);
-          },
-        );
-        port.start();
-      }
-      terminate(): void {
-        // Nothing to stop.
-      }
-    }
-    window.aulaNarrator = (port) => {
-      // oxlint-disable-next-line unicorn/require-post-message-target-origin -- the method of the fake
-      new FakeNarrator().postMessage({ port });
-    };
     // An audio worklet on the audio thread: it gets each block of 128 samples that the graph
     // renders, with its frame, and posts them in batches.
     const TAP = `registerProcessor("tap", class extends AudioWorkletProcessor {
@@ -170,7 +128,7 @@ async function recorded(page: Page): Promise<void> {
       }
     }
     Object.defineProperty(window, "AudioContext", { value: Recorded });
-  }, TONE);
+  });
   await page.goto("/a-long-music-video/");
 }
 
@@ -273,7 +231,7 @@ test("the sound has no step when it starts, stops and jumps to another chapter",
   await play(page);
   const main = page.locator("main");
   const button = main.locator("button.play");
-  // Into chapter 1, which is built while the title plays: at least 1 s after its start.
+  // Into chapter 1, which is spoken while the title plays: at least 1 s after its start.
   await mark("start");
   const into = (await chapterStart(page, 1)) + 2;
   const seek = page.locator(".seek");
@@ -310,20 +268,20 @@ test("the sound has no step when it starts, stops and jumps to another chapter",
   console.log(summary);
   test.info().annotations.push({ type: "clicks", description: summary });
   // The tone played: the test heard the sound.
-  expect(found.loudest).toBeGreaterThan(TONE.level / 2);
+  expect(found.loudest).toBeGreaterThan(LEVEL / 2);
   expect(found.steps).toEqual([]);
 });
 
 test("the sound plays on while the page's thread is busy for 2 s, and the picture skips to it", async () => {
   test.setTimeout(4 * 60_000);
-  // Play again, in chapter 2. The test waits until the build has made the chapters at the
-  // position: then the sound of the next seconds is ready, and a gap can come only from the page.
+  // Play again, in chapter 2. The test waits until the sound around the
+  // position is made: then the sound of the next seconds is ready, and a gap can come only from the page.
   // The test looks at the sound from the start of the busy time on. Before it, a gap can be a
   // late cue: the player stops where the narration is late (#859).
   const main = page.locator("main");
   await press(main.locator("button.play"));
   await expect(main).toHaveAttribute("data-playback", "playing");
-  await expect(main).toHaveAttribute("data-build", "done", { timeout: 120_000 });
+  await expect(main).toHaveAttribute("data-working", "false", { timeout: 120_000 });
   await page.waitForTimeout(1_000);
   const { start, before, after, busy } = await page.evaluate(async () => {
     const seek = document.querySelector<HTMLInputElement>(".seek");
@@ -363,8 +321,8 @@ test("the sound plays on while the page's thread is busy for 2 s, and the pictur
   const summary = `the audio clock ran ${busy.toFixed(2)} s while the page was busy; the time moved from ${before.toFixed(2)} s to ${after.toFixed(2)} s; ${String(found.steps.length)} steps, ${String(found.gaps.length)} gaps, ${String(found.holes)} holes in the recording; ${String(replaced)} sounds replaced while they played; loudest ${found.loudest.toFixed(3)}; steps ${JSON.stringify(found.steps.slice(0, 10))}; gaps ${JSON.stringify(found.gaps.slice(0, 10))}`;
   console.log(summary);
   test.info().annotations.push({ type: "busy page", description: summary });
-  // The sound played: the tone of the narrator.
-  expect(found.loudest).toBeGreaterThan(TONE.level / 2);
+  // The sound played: the tone of the voice.
+  expect(found.loudest).toBeGreaterThan(LEVEL / 2);
   // The audio clock ran on while the page was busy.
   expect(busy).toBeGreaterThan(1.9);
   // The picture skipped to the sound: the time moved by the 2 s of the block.

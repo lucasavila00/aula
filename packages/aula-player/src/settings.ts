@@ -7,13 +7,12 @@
 // the video's value. The app reads each key once, before the
 // first build, and writes it when the viewer changes the setting: a pick keeps a key, and the reset
 // ("Auto: the video's value") removes it. A kept value that is not valid here (bad JSON, a shape
-// that its Beff parser rejects, or a voice id that is not a prebuilt voice of the video) is
+// that its Beff parser rejects, or a voice id that is not a voice of the video) is
 // ignored: the setting is the video's value, and the key stays, so a video that has the voice still
 // finds its value. An error of the storage goes up: nothing here catches it.
 
 import type { NarrationCatalog, NarrationLanguage, Theme } from "@beff/aula";
 import type { MusicMix } from "aula-music";
-import type { Pauses } from "aula-project";
 import { uiStrings } from "./ui-catalog/index.ts";
 
 import { type CaptionColors, type CaptionSize, parseJson } from "aula-engine";
@@ -36,7 +35,7 @@ export interface Setting<T> {
   key: string;
   /** The kept shape of the viewer's value `value`. */
   keep(value: T): unknown;
-  /** The viewer's value of a kept value on a page whose video has the prebuilt voices `voices`,
+  /** The viewer's value of a kept value on a page whose video has the voices `voices`,
    * or not valid here. */
   parse(value: unknown, voices: readonly string[]): { success: true; data: T } | { success: false };
 }
@@ -63,7 +62,6 @@ export interface SettingValues {
   captionWords: boolean;
   speed: Speed;
   volume: KeptVolume;
-  pauses: Pauses;
   mix: MusicMix;
   /** The mode of the page (#1214). Its "video's value" is the browser's (`prefers-color-scheme`):
    * Auto. */
@@ -80,13 +78,11 @@ export type MenuSetting = Exclude<SettingName, "volume">;
 export type Choices = { [K in SettingName]: Choice<SettingValues[K]> };
 
 /** The fields of the theme of a video that give the video's value of a setting
- * (`theme.captions` and the pauses of `theme.narration`). */
+ * (`theme.captions`). */
 export interface VideoTheme {
   /** The language of the narration of the video (#1429), when the theme gives it. */
   language?: NarrationLanguage | null | undefined;
   captions: Theme["captions"];
-  /** Null on a prebuilt page. */
-  pauses: Pauses | null | undefined;
 }
 
 /** The key of the player's Appearance setting: `{ "mode": "dark" }` (#1214). */
@@ -101,7 +97,7 @@ const plain =
   };
 
 /** The kept shape of a viewer's value that is the value itself, where each number of the value is
- * finite and 0 or more except the fields in decibels (`...Db`): a pause or a time. */
+ * finite and 0 or more except the fields in decibels (`...Db`): a time. */
 const times =
   <T extends object>(parser: { safeParse(value: unknown): { success: true; data: T } | { success: false } }) =>
   (value: unknown): ReturnType<Setting<T>["parse"]> => {
@@ -119,8 +115,8 @@ const times =
  * shape gets a new key. A value that this player cannot parse is ignored and kept: its key changes
  * only when the viewer changes that setting.
  *
- * - `aula.narrator`: `{ "narrator": "phonon/hugh" }` (#1040): a voice of a prebuilt page. The id of a voice
- *   that is not a prebuilt voice of the video (`offeredNarrators`), for
+ * - `aula.narrator`: `{ "narrator": "phonon/hugh" }` (#1040): a voice of the video. The id of a voice
+ *   that is not a voice of the video (`offeredNarrators`), for
  *   example a voice of the site of another language, is not valid here: the video uses its
  *   initial voice.
  * - `aula.captions`: `{ "on": false, "size": "large" }`.
@@ -128,8 +124,6 @@ const times =
  * - `aula.captionWords`: `{ "on": true }` (#1198).
  * - `aula.speed`: `{ "speed": 1.5 }` (#1151).
  * - `aula.volume`: `{ "level": 0.5, "muted": false }`. A level under 0 or over 1 is not valid here.
- * - `aula.pauses`: `{ "paragraphPauseSeconds": 2, "sentencePauseSeconds": 1 }` (#1115). A pause
- *   under 0 is not valid here.
  * - `aula.mix`: `MusicMix` of `aula-voice`, as the catalog's mix: `{ "underVoiceLu": 28,
  *   "ducksDb": { "pulse": -14, "piano": -12, "pad": -11, "bass": -6 }, "cardDuckDb": -6,
  *   "holdSeconds": 4, "duckLeadSeconds": 1, "releaseDelaySeconds": 0.5, "duckReleaseSeconds": 5 }`
@@ -187,11 +181,6 @@ export const SETTINGS: { [K in SettingName]: Setting<SettingValues[K]> } = {
         : { success: false };
     },
   },
-  pauses: {
-    key: "aula.pauses",
-    keep: (pauses) => pauses,
-    parse: times(Parsers.KeptPauses),
-  },
   mix: {
     key: "aula.mix",
     keep: (mix) => mix,
@@ -214,9 +203,8 @@ export const SETTINGS_DEFAULTS = {
   captionWords: false,
   speed: 1,
   volume: { level: 1, muted: false },
-  pauses: { paragraphPauseSeconds: 2, sentencePauseSeconds: 1 },
   mode: "light",
-} satisfies Pick<SettingValues, "captions" | "captionColors" | "captionWords" | "speed" | "volume" | "pauses" | "mode">;
+} satisfies Pick<SettingValues, "captions" | "captionColors" | "captionWords" | "speed" | "volume" | "mode">;
 
 /** An option of a setting in the menu: the id of its item, the value that it picks, and its text. */
 export interface MenuOption<T> {
@@ -287,12 +275,6 @@ export const MENU_ROWS = {
     panel: "advanced",
     setting: "captionColors",
     note: EN.menu.notes.colors,
-  },
-  pauses: {
-    label: EN.menu.rows.pauses,
-    panel: "advanced",
-    setting: "pauses",
-    note: EN.menu.notes.pauses,
   },
   mix: {
     label: EN.menu.rows.mix,
@@ -381,7 +363,7 @@ const NO_MIX: MusicMix = {
 
 /** The video's value of each setting: the field of `theme` and the catalog's `mix`, or the default of the
  * setting (the captions, and each setting before the build loads the video). The narrator is `initial`, the
- * initial prebuilt voice of this video ("" on a dynamic page). The mode's is `scheme`, the browser's mode
+ * initial voice of this video ("" before its voices are known). The mode's is `scheme`, the browser's mode
  * (Auto). */
 export const videoValues = (
   theme: VideoTheme | null | undefined,
@@ -395,7 +377,6 @@ export const videoValues = (
   captionWords: SETTINGS_DEFAULTS.captionWords,
   speed: SETTINGS_DEFAULTS.speed,
   volume: SETTINGS_DEFAULTS.volume,
-  pauses: theme?.pauses ?? SETTINGS_DEFAULTS.pauses,
   mix: catalog?.mix ?? NO_MIX,
   mode: scheme,
 });
@@ -410,7 +391,7 @@ function json(text: string): unknown {
   return parsed._tag === "Left" ? undefined : parsed.right;
 }
 
-/** The kept choice of `setting` of a video with the prebuilt voices `voices`: the video's value when it has
+/** The kept choice of `setting` of a video with the voices `voices`: the video's value when it has
  * no key, or when its kept value is not valid here (and then its key stays). */
 export function readSetting<T>(store: SettingStore, setting: Setting<T>, voices: readonly string[]): Choice<T> {
   const text = store.getItem(setting.key);
@@ -419,7 +400,7 @@ export function readSetting<T>(store: SettingStore, setting: Setting<T>, voices:
   return parsed.success ? viewer(parsed.data) : VIDEO;
 }
 
-/** The kept choice of each setting, for a video with the prebuilt voices `voices`. */
+/** The kept choice of each setting, for a video with the voices `voices`. */
 export const readSettings = (store: SettingStore, voices: readonly string[]): Choices => ({
   narrator: readSetting(store, SETTINGS.narrator, voices),
   captions: readSetting(store, SETTINGS.captions, voices),
@@ -427,7 +408,6 @@ export const readSettings = (store: SettingStore, voices: readonly string[]): Ch
   captionWords: readSetting(store, SETTINGS.captionWords, voices),
   speed: readSetting(store, SETTINGS.speed, voices),
   volume: readSetting(store, SETTINGS.volume, voices),
-  pauses: readSetting(store, SETTINGS.pauses, voices),
   mix: readSetting(store, SETTINGS.mix, voices),
   mode: readSetting(store, SETTINGS.mode, voices),
 });

@@ -3,22 +3,21 @@ import type { Locator, Page } from "@playwright/test";
 import { BUFFER } from "../../aula-player/src/playback.ts";
 import { openPlaylist, playlistItems } from "../test.ts";
 import { expect, test } from "@playwright/test";
-import { fakeNarrator } from "../narrator-swap.ts";
+import { fakeVoice } from "../fake-voice.ts";
 
 // The seek bar shows the ready parts of the video and the part that the build makes now (#1025),
-// on the site of the fixtures, with a slow fake narrator that the test controls: it holds each
-// speech (the clock of a cue is its speech) until the test answers it.
+// on the site of the fixtures, with a slow fake voice that the test controls: it holds each
+// speech until the test answers it.
 //
 // - Playback starts when the ready part passes the position by the buffer of the start rule, and
-//   the ready fill grows as the build makes the video. A chapter is drawn when each of its cues
-//   has its speech, so it is ready whole: the title card alone is longer than the buffer.
+//   the ready fill grows with each sentence: the title card alone is longer than the buffer.
 // - A seek into a ready part plays with no wait; a seek outside one waits, with the indicator and
 //   the stripes of the part that is being made.
 // - The tooltip of the bar and the text of the slider give the state in words.
 
 declare global {
   interface Window {
-    /** Resolves when the test lets the narrator speak one cue. */
+    /** Resolves when the test lets the voice speak one sentence. */
     speechGate(): Promise<void>;
     /** What the seek bar showed at each animation frame, while the test records it. */
     barLog: { fill: number; ahead: number; playback: string }[];
@@ -26,7 +25,7 @@ declare global {
     barStop: boolean;
     /** The texts of the loading indicator, with the position, since the test started to watch it. */
     sawBusy: string[];
-    /** The farthest end of a ready part that the bar showed: the narrator spoke nothing after it. */
+    /** The farthest end of a ready part that the bar showed: the voice spoke nothing after it. */
     farthest: number;
   }
 }
@@ -35,27 +34,17 @@ test.describe.configure({ mode: "serial" });
 
 const VIDEO = "Bank Funding and Solvency";
 
-/** A fake narrator that gives each speech (silence with even word times) when
- * `window.speechGate` resolves. Playwright serializes it into
- * the page: it uses nothing from this module. */
-function gatedNarrator(): void {
-  window.aulaNarrator = (port) => {
-    port.addEventListener("message", (event: MessageEvent<{ id: number; sentence: { words: string[] } }>) => {
-      const { id, sentence } = event.data;
-      const { words } = sentence;
-      const times = Uint32Array.from({ length: words.length }, (_, i) => Math.round(24_000 * 0.3 * i));
-      const samples = Math.round(24_000 * 0.3 * Math.max(1, words.length));
-      void window.speechGate().then(() => {
-        const sound = new Float32Array(samples);
-        port.postMessage({ kind: "speech", id, speech: { samples: sound, words: times } }, [sound.buffer]);
-      });
-    });
-    port.start();
+/** A fake voice that gives each speech when `window.speechGate` resolves. Playwright serializes it into the page: it uses
+ * nothing from this module. */
+function gatedVoice(): void {
+  window.testVoice = async (length) => {
+    await window.speechGate();
+    return new Float32Array(length);
   };
 }
 
 let page: Page;
-/** The speeches that the narrator holds; with `speakAll`, it holds none. */
+/** The speeches that the voice holds; with `speakAll`, it holds none. */
 const held: (() => void)[] = [];
 let speakAll = false;
 
@@ -73,7 +62,7 @@ test.beforeAll(async ({ browser }) => {
     held.push(resolve);
     await promise;
   });
-  await fakeNarrator(page, gatedNarrator, 0);
+  await fakeVoice(page, gatedVoice, 0);
   await page.goto("/bank-funding-and-solvency/");
 });
 
@@ -122,10 +111,10 @@ const bar = async (): Promise<{
   return { parts, making: making[0], ...seek };
 };
 
-/** The ready parts once the build is done and the bar shows its last state: two reads of the bar,
+/** The ready parts once the sound is made and the bar shows its last state: two reads of the bar,
  * 500 ms apart, are the same. */
 const settled = async (): Promise<Awaited<ReturnType<typeof bar>>> => {
-  await expect(main()).toHaveAttribute("data-build", "done", { timeout: 60_000 });
+  await expect(main()).toHaveAttribute("data-working", "false", { timeout: 60_000 });
   let last = "";
   await expect
     .poll(
@@ -145,8 +134,8 @@ const settled = async (): Promise<Awaited<ReturnType<typeof bar>>> => {
 const readyFrom = (parts: Span[], at: number): number =>
   parts.find((part) => part.start <= at + 1e-6 && at < part.end)?.end ?? at;
 
-/** The start of a chapter after the farthest place that was ever ready: the narrator spoke none
- * of its cues, so a seek there waits for the narrator. The last such chapter with `last`, else the
+/** The start of a chapter after the farthest place that was ever ready: the voice spoke none
+ * of its sentences, so a seek there waits for the voice. The last such chapter with `last`, else the
  * first. */
 const fresh = async (last: boolean): Promise<number> => {
   const { starts, farthest } = await page.evaluate(() => {
@@ -186,11 +175,11 @@ const indicator = (): Locator => page.locator("main .player .busy");
 const tip = (): Locator => page.locator("main .track .tip");
 const slider = (): Locator => page.getByRole("slider", { name: "Seek" });
 
-test("a slow narrator: playback starts when the ready fill passes the position by the buffer, and the fill grows as the build makes the video", async () => {
+test("a slow voice: playback starts when the ready fill passes the position by the buffer, and the fill grows as the voice speaks", async () => {
   await openPlaylist(page);
   const video = playlistItems(page).filter({ hasText: VIDEO });
   await expect(video).toBeVisible({ timeout: 60_000 });
-  // The splash stays while no chapter is drawn: the click goes under it.
+  // The splash can be there still: the click goes under it.
   await video.evaluate((element) => {
     element.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, composed: true }));
   });
@@ -225,12 +214,12 @@ test("a slow narrator: playback starts when the ready fill passes the position b
     };
     record();
   });
-  // No chapter is drawn: the player waits, and the bar shows the part that is being made.
+  // No sentence is spoken: the player waits, and the bar shows the part that is being made.
   await expect(indicator()).toHaveText(/…/, { timeout: 60_000 });
   await expect(page.locator("main .bar .making")).toHaveAttribute("data-span", /^[\d.]+-[\d.]+$/, {
     timeout: 60_000,
   });
-  // The narrator speaks one cue at a time, until the sound starts.
+  // The voice speaks one sentence at a time, until the sound starts.
   await expect
     .poll(
       async () => {
@@ -241,7 +230,7 @@ test("a slow narrator: playback starts when the ready fill passes the position b
     )
     .toBe("playing");
   speakFreely();
-  // The build goes on: the fill grows after the start.
+  // The voice goes on: the fill grows after the start.
   await expect
     .poll(
       () =>
@@ -257,7 +246,7 @@ test("a slow narrator: playback starts when the ready fill passes the position b
   });
   const log = await page.evaluate(() => window.barLog);
   const waited = log.filter((frame) => frame.playback === "starting");
-  expect(waited.length, "the player waited for the narrator").toBeGreaterThan(0);
+  expect(waited.length, "the player waited for the voice").toBeGreaterThan(0);
   expect(waited.every((frame) => frame.ahead < BUFFER)).toBe(true);
   const first = log.find((frame) => frame.playback === "playing");
   expect(first?.ahead, "the ready part passes the position by the buffer when playback starts").toBeGreaterThanOrEqual(
@@ -292,13 +281,13 @@ test("a seek into a ready part plays with no wait; a seek outside a ready part w
   await expect(main()).toHaveAttribute("data-playback", "playing");
   expect(await page.evaluate(() => window.sawBusy), `the indicator showed on a seek to ${String(into)} s`).toEqual([]);
 
-  // A chapter that the narrator did not speak: the tooltip says that it is not made yet.
+  // A chapter that the voice did not speak: the tooltip says that it is not made yet.
   speakAll = false;
   const out = await fresh(false);
   expect(readyFrom((await bar()).parts, out), "the chapter is not ready").toBe(out);
   await hover(out + 0.5, duration);
   await expect(tip()).toHaveText(/^\d+:\d\d · .+ · Not made yet$/);
-  // A seek there waits: the indicator shows, the stripes are on the part that the build makes, the
+  // A seek there waits: the indicator shows, the stripes are on the part that is being made, the
   // tooltip there names the step, and the slider text says that nothing is ready.
   await seek(out);
   await expect(indicator()).toHaveText(/…/);
@@ -316,7 +305,7 @@ test("a seek into a ready part plays with no wait; a seek outside a ready part w
       },
       { timeout: 10_000 },
     )
-    .toMatch(/^\d+:\d\d · .+ · (Making|Drawing) .+…/);
+    .toMatch(/^\d+:\d\d · .+ · (Loading|Preparing) .+…/);
   speakFreely();
   await expect(indicator()).toBeEmpty({ timeout: 30_000 });
   await expect.poll(async () => (await bar()).position, { timeout: 10_000 }).toBeGreaterThan(out + 0.3);

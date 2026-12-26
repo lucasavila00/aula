@@ -10,9 +10,7 @@
   },
   "dependencies": {
     "@beff/diy": "^0.0.39",
-    "aula-engine": "workspace:*",
-    "aula-project": "workspace:*",
-    "aula-voice": "workspace:*"
+    "aula-engine": "workspace:*"
   },
   "devDependencies": {
     "@modelcontextprotocol/conformance": "0.2.0",

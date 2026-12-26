@@ -11,10 +11,9 @@
 import type { Readable } from "@tanstack/store";
 
 import type { Listing } from "aula-engine";
-import type { TimelineChapter } from "aula-project";
+import type { TimelineChapter } from "./saved/state.ts";
 import type { UiStrings } from "./ui-catalog/index.ts";
 
-import type { ShownDiagnostic } from "./build/protocol.ts";
 import type { Transcribed } from "./player.ts";
 import type { Router } from "./route.ts";
 import type { Slides } from "./slides.ts";
@@ -27,22 +26,20 @@ export interface SideState {
   listing: Listing | null | undefined;
   /** The chosen video: the player plays it, and the title block names it. */
   chosen: string | null | undefined;
-  /** The error that shows under the title block, with the text of each diagnostic (the build
-   * worker's `shown` diagnostics). */
-  error: { message: string; diagnostics: readonly ShownDiagnostic[] } | null | undefined;
+  /** The error of a clip that shows under the title block. */
+  error: string | null | undefined;
   /** The chapters of the chosen video and its length. */
   chapters: readonly TimelineChapter[];
   duration: number;
   /** The chapters of the transcript. */
   transcript: readonly Transcribed[];
   /** The text of each paragraph of each chapter of the chosen video, by chapter index (the title
-   * card first, with none), as the build gives them (`BuildState.paragraphs`): the article shows
-   * them (#1283). Empty before the build loads the video. */
+   * card first, with none): the article shows them (#1283). Empty before the times of the video came. */
   paragraphs: readonly string[][];
-  /** The text of the chosen video as Markdown (`BuildState.markdown`): the article shows it in its
-   * Markdown view. Empty before the build loads the video. */
+  /** The text of the chosen video as Markdown (`VideoState.markdown`): the article shows it in its
+   * Markdown view. Empty before the times of the video came. */
   markdown: string;
-  /** The text of the notice of the chosen video (the notice of the voice and of the theme, as the build gives it):
+  /** The text of the notice of the chosen video (the notice of the voice and of the theme):
    * the title block shows it under the title, and the article at its top. Null: none. */
   notice: string | null | undefined;
   /** The chapter at the position, the caption block at the position (-1: none) and its word at the
@@ -90,8 +87,8 @@ export interface Shell {
   slides: () => Slides;
   /** The view of the URL shows its content: the loading splash goes. */
   splash: { settled(): void };
-  /** The voice that speaks the video, in the Info dialog (null before its first build). */
-  build: { voice: Readable<string | null | undefined> };
+  /** The voice that speaks the video, in the Info dialog (null before its times came). */
+  voice: Readable<string | null | undefined>;
 }
 
 /** The React part of the page, when its code is there and it shows. */
@@ -102,6 +99,6 @@ export interface ReactPart {
   commit(): void;
 }
 
-/** Loads the code of the React part and shows it, with the props `shell`. The page of a prebuilt video
+/** Loads the code of the React part and shows it, with the props `shell`. The page of a video
  * calls it after its first picture, or when the viewer opens a menu or a dialog; each other page at once (app.ts). */
 export type LoadReact = (shell: Shell) => Promise<ReactPart>;

@@ -6,7 +6,7 @@ import { test } from "../test.ts";
 
 // A site that `aula build --copy-cdn` made of a project with music (sites.ts, #958). The test
 // blocks the hosts of aula: the page loads aula-voice's weight file and the stems of the bed from
-// the site, and plays the video to its end with the real narrator.
+// the site, and plays the video to its end with the real voice.
 
 test("with the hosts of aula blocked, the page loads the voice and the music from the site and plays the video", async ({
   context,
@@ -20,7 +20,7 @@ test("with the hosts of aula blocked, the page loads the voice and the music fro
       await route.abort("blockedbyclient");
     },
   );
-  // A route sees the requests of the page's workers too: the stems load in the build's worker.
+  // A route sees the requests of the page's workers too: the stems load in the paint worker.
   const fromSite: string[] = [];
   await context.route(
     (url) => url.pathname.startsWith("/aula-cdn/"),
@@ -31,7 +31,7 @@ test("with the hosts of aula blocked, the page loads the voice and the music fro
   );
   await page.goto("/");
   const main = page.locator("main");
-  await expect(main).toHaveAttribute("data-build", "done", { timeout: 3 * 60_000 });
+  await expect(main).toHaveAttribute("data-working", "false", { timeout: 3 * 60_000 });
   await press(page.locator("main .play"));
   await expect(main).toHaveAttribute("data-playback", "playing", { timeout: 3 * 60_000 });
   await twiceSpeed(page);
@@ -39,8 +39,8 @@ test("with the hosts of aula blocked, the page loads the voice and the music fro
   await expect(page.getByRole("alert")).toBeHidden();
   expect(blocked).toEqual([]);
   expect(fromSite).toContain(SITE_WEIGHTS);
-  // The voice reads the text with the G2P.
-  expect(fromSite.some((file) => isG2pFile(`/${file}`))).toBe(true);
+  // The build read the text: the page needs no G2P.
+  expect(fromSite.filter((file) => isG2pFile(`/${file}`))).toEqual([]);
   expect(fromSite.filter((file) => file.endsWith(".wav"))).toHaveLength(
     CATALOG.tracks.find((track) => track.id === "major-125")?.instruments.length ?? 0,
   );

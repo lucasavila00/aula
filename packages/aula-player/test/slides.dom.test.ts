@@ -38,7 +38,7 @@ function fakeShow(held: number[]) {
   let clock = 0;
   const capabilities = fakePageBag({
     document: showDocument(),
-    build: {
+    videos: {
       stills: unused,
       thumbnail: unused,
       slides: async (_name, chapter, key) => {

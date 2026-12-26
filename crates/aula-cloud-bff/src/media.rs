@@ -10,7 +10,7 @@ use aula_cloud_contract::{
 };
 use aula_cloud_store::bucket::{Bucket, Object};
 use aula_cloud_store::sites::{StoredFile, key};
-use aula_contract::{FullStart, HOST_FILE, HostData, MIX_FOLDER, PrebuiltSite};
+use aula_contract::{FullStart, HOST_FILE, HostData, MIX_FOLDER, SavedSite};
 use aula_site::{View, content_type};
 use axum::body::Body;
 use axum::extract::Request;
@@ -271,7 +271,7 @@ async fn host_data(server: &Server, id: &str, only: Option<&str>) -> Result<Resp
     let videos = videos.into_iter().map(|row| (row.video, row.player)).collect();
     let data = HostData {
         app: server.settings.app_url.url.clone(),
-        prebuilt: PrebuiltSite { videos, mix_folder: MIX_FOLDER.to_owned() },
+        saved: SavedSite { videos, mix_folder: MIX_FOLDER.to_owned() },
     };
     let mut answer = serde_json::to_string(&data)?.into_response();
     put(

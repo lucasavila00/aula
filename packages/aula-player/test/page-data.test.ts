@@ -23,13 +23,16 @@ const weightsAt = (url: string) => ({
 
 const WEIGHTS = weightsAt("aula-assets/0123/aula-voice.avw");
 
+/** A static host whose site has no video. */
+const HOST = { kind: "static", version: "ab", saved: { videos: {}, mixFolder: "aula-mix/" } };
+
 /** The data of a page in `language`, with the weight file `weights`. */
 const data = (weights: unknown, language: unknown) =>
   JSON.stringify({
     list: "site-ab.json",
     language,
     live: weights,
-    host: { kind: "static", version: "ab" },
+    host: HOST,
   });
 
 test("a relative weights URL resolves against the site root of the page, and an absolute one stays", () => {
@@ -37,7 +40,7 @@ test("a relative weights URL resolves against the site root of the page, and an 
     list: "site-ab.json",
     language: "en",
     live: weightsAt("https://example.org/site/aula-assets/0123/aula-voice.avw"),
-    host: { kind: "static", version: "ab" },
+    host: HOST,
   });
   const absolute = "https://voice.example.com/0123/aula-voice.avw";
   expect(pageData(page("https://example.org/site/", data(weightsAt(absolute), "es"))).live?.url).toBe(absolute);
@@ -59,7 +62,7 @@ test("a page with no data element is an error", () => {
 
 test("the data is parsed with `Parsers.PageData`: a missing or wrong-typed field is one error of its failures", () => {
   const at = "https://example.org/";
-  expect(() => pageData(page(at, JSON.stringify({ language: "en", host: { kind: "static", version: "ab" } })))).toThrow(
+  expect(() => pageData(page(at, JSON.stringify({ language: "en", host: HOST })))).toThrow(
     `the page's data (#${PAGE_DATA_ID}): (list) expected string, received: undefined`,
   );
   expect(() => pageData(page(at, data(3, "en")))).toThrow(
@@ -77,12 +80,11 @@ test("the data is parsed with `Parsers.PageData`: a missing or wrong-typed field
 test("the page data names the program that serves the site", () => {
   const at = "https://example.org/site/";
   const built = { list: "site-ab.json", language: "en" };
-  const hosts = [
-    { kind: "static", version: "ab" },
-    { kind: "cloud", data: "aula-host.json", video: "intro" },
-  ];
+  const hosts = [HOST, { kind: "cloud", data: "aula-host.json", video: "intro" }];
   for (const host of hosts) expect(pageData(page(at, JSON.stringify({ ...built, host }))).host).toEqual(host);
-  expect(() => pageData(page(at, JSON.stringify({ ...built, host: { kind: "static" } })))).toThrow("(host.version)");
+  expect(() => pageData(page(at, JSON.stringify({ ...built, host: { ...HOST, version: null } })))).toThrow(
+    "(host.version)",
+  );
 });
 
 /** The page of a host: its data element is empty, and its root element has the language `en`. */

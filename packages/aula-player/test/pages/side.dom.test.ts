@@ -156,11 +156,20 @@ test("the side column order (#1393): the link up to the playlist, the title, the
   expect(links(".side .up-link")).toEqual([["Course", "/site/", null]]);
   expect(document.querySelector(".side .video-title")?.textContent).toBe("Intro");
   // The errors keep their place, after the title block, when one shows.
-  shown(() => {
-    open?.page.fail("Something failed", []);
+  open.page.clipUrls(() => Promise.resolve({ _tag: "Right", right: null }));
+  open.page.embed({
+    key: "a",
+    kind: "video",
+    path: "clips/a.mp4",
+    background: "#000000",
+    offset: 0,
+    playing: false,
+    speed: 1,
   });
-  expect(document.querySelector<HTMLElement>(".side .error")?.hidden).toBe(false);
-  expect(document.querySelector(".side .error")?.textContent).toContain("Something failed");
+  await vi.waitFor(() => {
+    expect(document.querySelector<HTMLElement>(".side .error")?.hidden).toBe(false);
+  });
+  expect(document.querySelector(".side .error")?.textContent).toContain("clips/a.mp4");
   expect(sideOrder()).toEqual(parts);
 });
 
@@ -287,7 +296,6 @@ const at = (now: number, duration: number, chapter: number, caption: Moment["cap
   waiting: false,
   loading: false,
   wait: null,
-  error: null,
   chapter,
   ready: [{ start: 0, end: duration }],
   readyEnd: duration,
@@ -347,7 +355,6 @@ test("the Transcript panel follows the block at the position (useReveal, #1554),
         title: "Title",
         start: 0,
         blocks,
-        timed: true,
       },
     ]);
   });

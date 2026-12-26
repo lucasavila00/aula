@@ -68,8 +68,7 @@ import {
   type VideoTimeline,
   videoTimeline,
 } from "aula-video";
-import { type DrawnThumbnail, type BundleCapability, thumbnailModule, thumbnailScene } from "aula-project";
-import type { Formulas } from "aula-engine/site";
+import { type BundleCapability, thumbnailModule, thumbnailScene } from "aula-project";
 import { diskPath, type SiteCapability } from "aula-project/program";
 import type { FsCapability } from "aula-voice/program";
 import type {
@@ -131,14 +130,6 @@ const findingsOfModel = (video: string, model: VideoTimeline): CheckFinding[] =>
 /** The findings `left` of a repository that does not load. They have no video: the file says where each one is. */
 export const loadFindings = (left: readonly Diagnostic[]): CheckFinding[] => findingsOf(null, null, left);
 
-/** What the check drew of a video, for the steps after it: they draw nothing on the clock of the check again. */
-export interface VideoDraws {
-  /** The parts that draw a formula. */
-  formulas: Formulas;
-  /** The scene of its thumbnail. */
-  thumbnail: SceneFile;
-}
-
 /** What the check of a repository gives. */
 export type RepositoryCheck =
   | {
@@ -149,8 +140,8 @@ export type RepositoryCheck =
   | {
       ok: true;
       findings: CheckFinding[];
-      /** Each video that was checked whole, by its id. */
-      drawn: ReadonlyMap<string, VideoDraws>;
+      /** The scene of the thumbnail of each video that was checked whole, by the id of the video. */
+      drawn: ReadonlyMap<string, SceneFile>;
       /** The JSON of the snapshot, with the option `snapshot`. */
       snapshot: string | null | undefined;
     };
@@ -369,7 +360,7 @@ export async function checkRepository(
         string,
         { checked: VideoTimeline; snapshot: SnapshotVideoData; thumbnail: SceneFile }
       >();
-      const drawn = new Map<string, VideoDraws>();
+      const drawn = new Map<string, SceneFile>();
       const collected: CheckFinding[] = [];
       using checks = new engine.report.CheckRun(
         path.basename(folder),
@@ -384,7 +375,7 @@ export async function checkRepository(
       const askedChapters = async () => (first == null ? null : targetChapters(capabilities, first, only, false));
       const targets = await settled(askedChapters());
       const asked = targets._tag === "Right" ? targets.right : null;
-      using work = chapterIsolates(capabilities, built, asked, only.length === 0);
+      using work = chapterIsolates(capabilities, built, asked);
       // The chapters of a video load one time, when its check starts (a keyed lazy, ADR 17).
       await using lazies = Lazy.scope();
       const chapters = lazies.keyed(async (id: string): Promise<Either<Error, ResolvedVideo>> => {
@@ -440,12 +431,11 @@ export async function checkRepository(
           );
           collected.push(...findingsOfModel(video.id, made.model));
           if (own?.thumbnail != null) {
-            const { scene, formula } = own.thumbnail;
-            drawn.set(video.id, { formulas: { chapters: made.formula, thumbnail: formula }, thumbnail: scene });
+            drawn.set(video.id, own.thumbnail);
           }
           if (made.snapshot != null) {
             const thumbnail = own?.thumbnail ?? (await snapshotThumbnail(capabilities, chapterLoad.right, built.host));
-            snapshots.set(video.id, { checked: made.model, snapshot: made.snapshot, thumbnail: thumbnail.scene });
+            snapshots.set(video.id, { checked: made.model, snapshot: made.snapshot, thumbnail });
           }
           return () => showProgress(capabilities, checks.checked(index, made.model));
         } catch (error: unknown) {
@@ -680,7 +670,7 @@ async function nativeThumbnail(
   capabilities: Capabilities<RunStorageCapability>,
   project: ResolvedVideo,
   files: Host,
-): Promise<Either<Diagnostic[], DrawnThumbnail>> {
+): Promise<Either<Diagnostic[], SceneFile>> {
   const module = await thumbnailModule(capabilities, project, files);
   if (module._tag === "Left") return module;
   return thumbnailScene(project, module.right, files);
@@ -691,7 +681,7 @@ async function snapshotThumbnail(
   capabilities: Capabilities<RunStorageCapability>,
   project: ResolvedVideo,
   files: Host,
-): Promise<DrawnThumbnail> {
+): Promise<SceneFile> {
   const drawn = await nativeThumbnail(capabilities, project, files);
   if (drawn._tag === "Left") throw new Problems(drawn.left);
   return drawn.right;
@@ -712,7 +702,7 @@ async function thumbnailFile(
   const file = engine.engine.previewThumbnailFile(out);
   await capabilities.fs.mkdir(path.dirname(file), { recursive: true });
   const scene = path.join(work, "thumbnail.scene");
-  await writeScene(capabilities, scene, drawn.right.scene);
+  await writeScene(capabilities, scene, drawn.right);
   await capabilities.fs.writeFile(file, await capabilities.draw.firstFrame(scene));
   return { _tag: "Right", right: file };
 }

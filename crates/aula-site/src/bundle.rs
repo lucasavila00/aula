@@ -23,10 +23,8 @@ pub struct BundleInput {
     pub entry: String,
     /// The text of the entry module.
     pub text: String,
-    /// The packages that the player provides: they stay imports.
+    /// The packages of aula that the host provides: they stay imports.
     pub provided: Vec<String>,
-    /// The oldest browsers, for example `chrome132`.
-    pub browsers: Vec<String>,
 }
 
 /// The bundle of a repository, split at each `import()` (ADR 16).

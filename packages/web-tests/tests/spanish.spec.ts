@@ -1,9 +1,8 @@
 import { expect, test } from "@playwright/test";
-import { fakeNarrator } from "../narrator-swap.ts";
-import { fastNarrators } from "../fast-narrator.ts";
+import { fakeVoice, quietVoice } from "../fake-voice.ts";
 import { SPANISH_PORT } from "../sites.ts";
 
-// The page of a video in Spanish, on the site of the Spanish fixture. A fake narrator answers each speech at once,
+// The page of a video in Spanish, on the site of the Spanish fixture. A fake voice gives each speech at once,
 // so the model never runs.
 
 const SITE = `http://127.0.0.1:${SPANISH_PORT}/`;
@@ -11,7 +10,7 @@ const SITE = `http://127.0.0.1:${SPANISH_PORT}/`;
 // Spanish has the longest names of the views. The page uses the font of the system, and DejaVu Sans, a
 // common one on Linux, is wider than most.
 test("the views in Spanish fit on one line of the panel, with a wide font of the system too", async ({ page }) => {
-  await fakeNarrator(page, fastNarrators, 0);
+  await fakeVoice(page, quietVoice, 0);
   await page.goto(SITE);
   const views = page.getByRole("tablist", { name: "Vistas" });
   await expect(views.getByRole("tab")).toHaveText(["Video", "Artículo", "Diapositivas", "Markdown"]);

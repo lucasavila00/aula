@@ -1,31 +1,28 @@
 // The processor of the player's sound (#851): one AudioWorklet makes all the sound of the player.
 //
-// The page (player.ts, feed.ts) sends it the mixed audio of each chapter (crates/aula-stage/src/
-// mix.rs) and the end of the ready part (the limit), and the commands of the transport (play and
+// The page (player.ts, feed.ts) sends it the pieces of the sound (crates/aula-stage/src/saved.rs) and the end of the
+// ready part (the limit), and the commands of the transport (play and
 // pause). The processor reads the samples on the audio thread and writes them to the output.
 // Nothing schedules a start or a stop of a sound, so no race between the page and the audio
 // thread can make a click.
 //
-// - The samples: each chapter has its first sample on the video timeline. The processor adds the
-//   tail of a chapter to the start of the chapters after it, as `join` of mix.rs does: each output
-//   sample is the sample of `aula export`.
-// - The rate: the build mixes the sound at the rate of the audio context (webaudio.ts, #1110), so
+// - The samples: each piece has its first sample on the video timeline, and each output sample is the sample of the piece
+//   there.
+// - The rate: the paint worker makes the sound at the rate of the audio context (webaudio.ts, #1110), so
 //   the processor writes the samples as they are. Audio at another rate is an error.
-// - The speed (#1151): at speed `k` the audio of each chapter is `1 / k` as long: the build
-//   stretched its speech with the same pitch (crates/aula-stage/src/stretch.rs) and added music
+// - The speed (#1151): at speed `k` the sound is `1 / k` as long: the module of the sampler
+//   stretched the speech with the same pitch (crates/aula-stage/src/stretch.rs) and added music
 //   that plays at 1× (#1247). The processor still writes
 //   one sample of the timeline for each output sample, and the position moves `k` video seconds in
 //   each second: a sample of the timeline is `k / rate` video seconds. A new speed is a new
 //   generation, so a change of speed is a cross-fade at the position, as a new voice, and a new
 //   segment of the clock.
-// - The limit: the processor never plays a sample at or after the limit. A new spoken cue changes
-//   only the samples from its start, at or after the limit, so the page never changes a sample
-//   that the processor can play. A new setting that changes a sample before the limit is a new
+// - The limit: the processor never plays a sample at or after the limit. A change of a sample before the limit is a new
 //   generation of the timeline: the processor goes from the old generation to the new one with a
 //   cross-fade of `CROSS`, at the position where it plays.
 // - The transport: one gain moves to its target at a fixed slope (0 to 1 in `FADE`). A pause makes
 //   it fall to 0, then the position stops. A play rises from 0 at its position; a play at another
-//   position (a seek) falls first, then the position moves, then it rises. When the narrator is
+//   position (a seek) falls first, then the position moves, then it rises. When the sound is
 //   late, the gain starts to fall `FADE` before the limit, so the sound is 0 exactly at the limit:
 //   the processor stalls there, and it rises again when the limit moves. A command that comes
 //   during a fall or a rise changes only the target: the gain never jumps.
@@ -41,18 +38,15 @@
 export const FADE = 0.01;
 /** Seconds of the cross-fade from one generation of the timeline to the next one (a new setting). */
 export const CROSS = 0.05;
-/** The samples of a look at the chapters (`Timeline.sample`). */
+/** The samples of a look at the pieces (`Timeline.sample`). */
 const NEAR = 4096;
 /** The name of the processor. */
 export const PROCESSOR = "aula-player";
 
-/** The audio of one chapter, or a part of it: chapter `index` has its first sample at sample
- * `start` of the video, and `samples` replace its samples from sample `from` of the chapter on.
- * With `from` 0 they are the whole chapter, with its tail. */
-export interface Patch {
+/** A piece of the sound of the video: its first sample is at sample `start` of the video. */
+export interface SentPiece {
   index: number;
   start: number;
-  from: number;
   samples: Float32Array<ArrayBuffer>;
 }
 
@@ -60,16 +54,16 @@ export interface Patch {
 export type ToProcessor =
   /** Audio of generation `generation`, at `rate` samples per second and at speed `speed`, and the
    * limit. A new generation can have another speed; the same generation has the same speed. A new
-   * generation has all its chapters in `chapters`, and its position is the position of the
-   * generation before it plus `shift` seconds. The same generation changes the chapters of
-   * `chapters` and drops the chapters of `drop`. */
+   * generation has all its pieces in `pieces`, and its position is the position of the
+   * generation before it plus `shift` seconds. The same generation takes the pieces of
+   * `pieces` and drops the pieces of `drop`. */
   | {
       kind: "audio";
       generation: number;
       rate: number;
       speed: number;
       shift: number;
-      chapters: Patch[];
+      pieces: SentPiece[];
       drop: number[];
       limit: number;
     }
@@ -97,22 +91,18 @@ interface Port {
   postMessage(message: FromProcessor): void;
 }
 
-/** One chapter in the processor. A dropped chapter stays while its samples can play under the
- * position (the tail of a chapter that the build dropped). */
-interface Part {
-  index: number;
-  start: number;
-  samples: Float32Array<ArrayBuffer>;
+/** A piece in the processor. A dropped piece stays while its samples can play under the position. */
+interface Part extends SentPiece {
   dropped: boolean;
 }
 
-/** The chapters of one generation, in chapter order, at `rate` samples per second and at speed
+/** The pieces of one generation, at `rate` samples per second and at speed
  * `speed`: `perSecond` samples of the timeline for each video second. */
 class Timeline {
   private parts = new Map<number, Part>();
-  /** The chapters that have a sample from `from` to `from + NEAR`, in chapter order. A video can have some hundred parts (the
-   * pieces of a final sound), so a sample does not look at each one. */
-  private near: { from: number; chapters: Part[] } | null | undefined = null;
+  /** The pieces that have a sample from `from` to `from + NEAR`. A video can have some hundred pieces, so a sample does not
+   * look at each one. */
+  private near: { from: number; pieces: Part[] } | null | undefined = null;
   readonly generation: number;
   readonly speed: number;
   readonly perSecond: number;
@@ -124,50 +114,36 @@ class Timeline {
     this.perSecond = rate / speed;
   }
 
-  /** Sample `i` of the video: the sum of the chapters that have it, in chapter order (`join`). */
+  /** Sample `i` of the video: 0 where there is no piece. */
   sample(i: number): number {
     let near = this.near;
     if (near == null || i < near.from || i >= near.from + NEAR) {
-      const chapters = [...this.parts.values()].filter(
+      const pieces = [...this.parts.values()].filter(
         ({ start, samples }) => start < i + NEAR && start + samples.length > i,
       );
-      near = { from: i, chapters: chapters.toSorted((a, b) => a.index - b.index) };
+      near = { from: i, pieces };
       this.near = near;
     }
-    let sum = 0;
-    for (const chapter of near.chapters) {
-      const k = i - chapter.start;
-      if (k >= 0 && k < chapter.samples.length) sum += chapter.samples[k] ?? 0;
+    for (const { start, samples } of near.pieces) {
+      const k = i - start;
+      if (k >= 0 && k < samples.length) return samples[k] ?? 0;
     }
-    return sum;
+    return 0;
   }
 
-  /** Puts `patch` into its chapter. */
-  patch({ index, start, from, samples }: Patch): void {
-    const old = this.parts.get(index);
-    if (old && from > 0 && old.start === start && from + samples.length === old.samples.length) {
-      // The same chapter with new samples from `from`: in place, with no new array.
-      old.samples.set(samples, from);
-      old.dropped = false;
-      return;
-    }
-    let whole = samples;
-    if (from > 0) {
-      whole = new Float32Array(from + samples.length);
-      if (old) whole.set(old.samples.subarray(0, from));
-      whole.set(samples, from);
-    }
-    this.parts.set(index, { index, start, samples: whole, dropped: false });
+  /** Takes `piece`, in the place of the one of its index. */
+  put(piece: SentPiece): void {
+    this.parts.set(piece.index, { ...piece, dropped: false });
     this.near = null;
   }
 
-  /** Marks chapter `index`: it goes when it cannot play any more (`clean`). */
+  /** Marks piece `index`: it goes when it cannot play any more (`clean`). */
   drop(index: number): void {
-    const chapter = this.parts.get(index);
-    if (chapter) chapter.dropped = true;
+    const piece = this.parts.get(index);
+    if (piece) piece.dropped = true;
   }
 
-  /** Drops the dropped chapters that cannot play: before the position `pos`, or after the limit `limit` and the
+  /** Drops the dropped pieces that cannot play: before the position `pos`, or after the limit `limit` and the
    * position. */
   clean(pos: number, limit: number): void {
     for (const { index, start, samples, dropped } of this.parts.values()) {
@@ -283,7 +259,7 @@ export class Transport {
         `Generation ${String(message.generation)} of the sound went from speed ${String(this.timeline.speed)} to ${String(message.speed)}.`,
       );
     }
-    for (const patch of message.chapters) this.timeline.patch(patch);
+    for (const piece of message.pieces) this.timeline.put(piece);
     for (const index of message.drop) this.timeline.drop(index);
     // A limit for the place of a play that waits applies there.
     if (this.jump) this.jump = { ...this.jump, limit: message.limit };

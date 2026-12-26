@@ -130,7 +130,7 @@ async fn a_commit_gives_the_site_of_aula_build_and_its_audio() {
     let stored = move |name: &str| fs::File::open(audio.join(name));
     let mixed = mix(&server.install, &site, stored, &mut say).await;
     assert_eq!((said.len(), &*said[0]), (9, "$ aula mix"));
-    assert_eq!(said[7..], ["mixed 4/4 chapters", "aula mix: 12 files"]);
+    assert_eq!(said[7..], ["saved 4/4 chapters", "aula mix: 12 files"]);
     let step = mixed.steps[0].step;
     let mixed = mixed.result.unwrap();
     let video = &mixed.videos["one"];

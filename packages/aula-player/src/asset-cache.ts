@@ -7,7 +7,8 @@
 // context (for example a site on a LAN address over http) has no Cache Storage and no
 // SubtleCrypto: it uses the network only.
 
-import type { Either } from "aula-engine";
+import { type Either, settled } from "aula-engine";
+import { FileError } from "aula-ui/crash";
 
 import { checkAsset } from "./asset-check.ts";
 
@@ -31,10 +32,30 @@ export async function assetResponse(
   return kept ?? fetcher(url);
 }
 
+/** The bytes of the file at `url` with the SHA-256 `sha256`, from its `response` (`assetResponse`), checked and kept
+ * (`keepAsset`). There is no retry: a file that does not load is a `FileError`. */
+export async function checkedFile(
+  store: AssetStore,
+  url: string,
+  response: Promise<Response>,
+  sha256: string,
+): Promise<Uint8Array<ArrayBuffer>> {
+  const read = async (): Promise<Uint8Array<ArrayBuffer>> => {
+    const answer = await response;
+    if (!answer.ok) throw new Error(`HTTP ${String(answer.status)}`);
+    return new Uint8Array(await answer.arrayBuffer());
+  };
+  const bytes = await settled(read());
+  if (bytes._tag === "Left") throw new FileError(url, bytes.left);
+  const checked = await keepAsset(store, url, bytes.right, sha256);
+  if (checked._tag === "Left") throw new FileError(url, new Error(checked.left));
+  return bytes.right;
+}
+
 /** Checks that `bytes`, the file at `url`, has the SHA-256 `sha256`, and keeps it under `url`.
  * A wrong file is a Left that says why, and its kept copy goes, so that a new load downloads it
  * again. With no SubtleCrypto, the page keeps nothing: it cannot check. */
-export async function keepAsset(
+async function keepAsset(
   store: AssetStore,
   url: string,
   bytes: Uint8Array<ArrayBuffer>,

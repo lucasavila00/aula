@@ -9,12 +9,11 @@ import { fileHeaders, sendFile, siteServer } from "../site-server.ts";
 import { fixtureManifest, fixtureSiteList } from "../site-names.ts";
 import { FIXTURES_SITE } from "../sites.ts";
 
-// Each video of a site is a bundle folder (`<video>/`: its manifest, `code/`, `media/`).
-// A server of the test serves the site of the fixtures with a change: the bundle of two-columns is
-// at another folder, or its manifest is of another version of aula.
+// Each video of a site is a bundle folder (`<video>/`: its manifest and the clips of `media/`). A server of the test
+// serves the site of the fixtures with the bundle of a video with a clip at another folder.
 
-/** The video of the tests. */
-const VIDEO = "two-columns";
+/** The video of the test. */
+const VIDEO = "embed-clip";
 
 /** Answers `response` with the JSON `json`. */
 function sendJson(response: ServerResponse, json: unknown): void {
@@ -25,14 +24,14 @@ function sendJson(response: ServerResponse, json: unknown): void {
 /** Waits until the build of the page is done, and plays. */
 async function plays(page: Page): Promise<void> {
   const main = page.locator("main");
-  await expect(main).toHaveAttribute("data-build", "done", { timeout: 120_000 });
+  await expect(main).toHaveAttribute("data-working", "false", { timeout: 120_000 });
   await page.locator("main .play").click();
   await expect(main).toHaveAttribute("data-playback", "playing", { timeout: 60_000 });
   await expect(page.getByRole("alert")).toBeHidden();
 }
 
 /** The folder of the copy of the bundle, at another depth than the folder of the video. */
-const MOVED = "/elsewhere/deep/two-columns/";
+const MOVED = "/elsewhere/deep/embed-clip/";
 
 test("a copy of the bundle folder of a video at another depth plays, with the same bytes and no file of the old folder", async ({
   page,
@@ -63,24 +62,8 @@ test("a copy of the bundle folder of a video at another depth plays, with the sa
   });
   await page.goto(`${site.url}${VIDEO}/`);
   await plays(page);
+  await expect(page.locator("div.embed video")).toHaveAttribute("src", /^blob:/, { timeout: 60_000 });
   expect(asked).toContain(`${MOVED}${(await fixtureManifest(VIDEO)).name}`);
+  expect(asked.some((path) => path.startsWith(`${MOVED}media/`))).toBe(true);
   expect(asked.filter((path) => path.startsWith(`/${VIDEO}/`) && !path.endsWith("/"))).toEqual([]);
 });
-
-for (const [change, message] of [
-  [{ aula: "0.0.1" }, `aula 0.0.1 made the bundle of the video ${VIDEO}, and this player is aula`],
-] as const) {
-  test(`the player refuses a manifest with ${JSON.stringify(change)}`, async ({ page }) => {
-    const { name, json } = await fixtureManifest(VIDEO);
-    await using site = await siteServer(FIXTURES_SITE, (path, response) => {
-      if (path !== `/${VIDEO}/${name}`) return false;
-      sendJson(response, { ...json, ...change });
-      return true;
-    });
-    await page.goto(`${site.url}${VIDEO}/`);
-    const alert = page.getByRole("alert");
-    await expect(alert).toContainText(message, { timeout: 120_000 });
-    await expect(alert).toContainText("aula build");
-    await expect(page.locator("main")).toHaveAttribute("data-build", "failed");
-  });
-}

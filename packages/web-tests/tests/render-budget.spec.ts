@@ -1,7 +1,6 @@
 import { chaptersTab, openPlaylist, playlistItems } from "../test.ts";
 import { expect, test } from "@playwright/test";
-import { fastNarrators } from "../fast-narrator.ts";
-import { fakeNarrator } from "../narrator-swap.ts";
+import { fakeVoice, quietVoice } from "../fake-voice.ts";
 
 // While a video plays, the page writes its DOM only on a frame where something that shows changes
 // (#837). A write of the same value costs work too: the browser does the style, the layout and the
@@ -13,18 +12,17 @@ import { fakeNarrator } from "../narrator-swap.ts";
 // frame before. A frame where the markup is the same must have no DOM change, and a frame with a
 // change must be one where something that shows changed in that frame: the time or caption text,
 // the current word of the transcript (or chapter), the seek bar by a pixel, or its ready parts when
-// the build makes more. The seek bar moves
+// more sound is made. The seek bar moves
 // with a transform only: its input gets no style. In Chromium, the layouts and the style
 // recalculations of the page are counted too (the DevTools protocol): about one layout for each
 // change of the time text or of the caption, and no layout on the other frames.
 //
-// The narrator is a fake in place of the narrator workers (fast-narrator.ts), so CI downloads no
-// model.
+// The voice is a fake (fake-voice.ts), so CI downloads no model.
 
 /** The long fixture video of `fixtures/pages/`, with captions. */
 const VIDEO = "A Long Music Video";
 
-/** Milliseconds that the fake narrator takes for each cue. */
+/** Milliseconds that the fake voice takes for each sentence. */
 const SPEAK_MS = 50;
 
 /** Milliseconds of playback that the test counts. */
@@ -48,7 +46,7 @@ interface Frames {
 
 test("while a chapter plays, the page writes its DOM only when something that shows changes", async ({ page }) => {
   test.setTimeout(4 * 60_000);
-  await fakeNarrator(page, fastNarrators, SPEAK_MS);
+  await fakeVoice(page, quietVoice, SPEAK_MS);
   await page.goto("/a-long-music-video/");
   await openPlaylist(page);
   await playlistItems(page).filter({ hasText: VIDEO }).click();
@@ -60,10 +58,8 @@ test("while a chapter plays, the page writes its DOM only when something that sh
   await main.locator(".chapters button").nth(1).click();
   await expect(main).toHaveAttribute("data-playback", "playing", { timeout: 60_000 });
   await expect(page.locator("main .caption-text")).toHaveText(/\S/u, { timeout: 60_000 });
-  // The build is done with the chapters at the position: the window counts steady playback. A
-  // chapter that the build draws again in the window (its measured length) changes the chapter
-  // list, the picture and the time line: real changes, with their layouts.
-  await expect(main).toHaveAttribute("data-build", "done", { timeout: 60_000 });
+  // The sound around the position is made: the window counts steady playback.
+  await expect(main).toHaveAttribute("data-working", "false", { timeout: 60_000 });
   // The controls hide 3 s after the click on the chapter, with a fade of their opacity (a CSS
   // transition of 150 ms). The headless browser has no GPU compositor, so it runs the fade on the
   // main thread: a style recalculation on each frame of the fade, with no DOM change. The time

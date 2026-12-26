@@ -1,5 +1,5 @@
 //! The time stretch of the player's speed (issue #1151): the audio of a chapter at speed `k` is
-//! `1 / k` as long, with the same pitch. The web app plays a chapter at 1.25×, 1.5×, 1.75× or 2×
+//! `1 / k` as long, with the same pitch. The player plays a video at 1.25×, 1.5×, 1.75× or 2×
 //! with it; `aula export` is at 1×.
 //!
 //! The method is WSOLA (overlap-add with a search for the best match, Verhelst and Roelands 1993),
@@ -16,10 +16,8 @@
 //!
 //! At speed 1 the stretch is the identity: its output is its input.
 //!
-//! The stretch is in steps ([`Stretch::run`]), as the mix is: the web app's worker takes the
-//! messages of the page between two steps. A new input that is the same as the last one before a
-//! sample keeps the blocks that read only samples before it ([`Stretch::rewind`]), and makes the
-//! same bits as a new stretch: a new cue in a chapter stretches the chapter only from the cue on.
+//! The stretch is in parts ([`Stretch::part`]): a part of the output needs only the input that it reads, and the parts
+//! have the same bits as one stretch.
 //!
 //! Each sample is a sum of `f32` values in a fixed order, so every machine gives the same bits.
 
@@ -60,16 +58,6 @@ impl<'a> Window<'a> {
     }
 }
 
-/// A stretch in progress: the center of each frame that it placed, and the output of the blocks
-/// that it made.
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct Progress {
-    /// The center of frame `b`, in samples of the input: frame `b` starts at `centers[b] - hop`.
-    centers: Vec<isize>,
-    /// The output of the blocks made: `hop` samples each.
-    out: Vec<f32>,
-}
-
 impl Stretch {
     /// The stretch to `speed` of audio at `rate` samples per second. An error when `speed` is not
     /// a number above 0.
@@ -101,62 +89,9 @@ impl Stretch {
         if self.identity() { input } else { (input as f64 / self.speed).ceil() as usize }
     }
 
-    /// The blocks of the output of `input` samples.
-    fn blocks(&self, input: usize) -> usize {
-        if self.identity() { 0 } else { self.length(input).div_ceil(self.hop) }
-    }
-
     /// The nominal center of frame `b`: `b · hop · speed`.
     fn nominal(&self, b: usize) -> isize {
         (b as f64 * self.hop as f64 * self.speed).round() as isize
-    }
-
-    /// The zeros before the input in [`Stretch::padded`]: a frame can start that many samples
-    /// before the input.
-    fn front(&self) -> usize {
-        self.hop + self.tolerance
-    }
-
-    /// `input` with zeros before it and after it, so that each read of the stretch is in it.
-    pub fn padded(&self, input: &[f32]) -> Vec<f32> {
-        let blocks = self.blocks(input.len());
-        let reads = (self.nominal(blocks + 1).max(0) as usize) + self.tolerance + self.hop;
-        let mut out = vec![0.0; self.front() + reads.max(input.len()) + self.hop];
-        out[self.front()..self.front() + input.len()].copy_from_slice(input);
-        out
-    }
-
-    /// True when `progress` made every block of an input of `input` samples.
-    pub fn done(&self, progress: &Progress, input: usize) -> bool {
-        progress.out.len() >= self.length(input) || self.identity()
-    }
-
-    /// Makes blocks of the stretch of `input` (its samples are in `padded`, from
-    /// [`Stretch::padded`]) until it made `samples` output samples or more, or the stretch is done.
-    /// Gives how many output samples it made.
-    pub fn run(
-        &self,
-        input: usize,
-        padded: &[f32],
-        progress: &mut Progress,
-        samples: usize,
-    ) -> usize {
-        let blocks = self.blocks(input);
-        if progress.centers.is_empty() {
-            progress.centers.push(0);
-        }
-        let mut made = 0;
-        while made < samples {
-            let b = progress.out.len() / self.hop;
-            if b >= blocks {
-                break;
-            }
-            let window = Window { samples: padded, origin: -(self.front() as isize) };
-            let next = self.block(window, progress.centers[b], b, &mut progress.out);
-            progress.centers.push(next);
-            made += self.hop;
-        }
-        made
     }
 
     /// Adds block `b` to `out`, from the frame at `center`: the center of the next frame.
@@ -196,8 +131,7 @@ impl Stretch {
     }
 
     /// The output of `count` blocks from block `first`, whose frame is at `center`, and the center of the frame of the
-    /// block after them. `input` has the samples of [`Stretch::reads`]. A stretch in such parts has the same bits as
-    /// [`Stretch::run`].
+    /// block after them. `input` has the samples of [`Stretch::reads`].
     pub fn part(
         &self,
         input: &[f32],
@@ -210,29 +144,6 @@ impl Stretch {
         let after = (first..first + count)
             .fold(center, |center, b| self.block(window, center, b, &mut out));
         (out, after)
-    }
-
-    /// The output of a stretch that is done: the stretch of `input`.
-    pub fn output<'a>(&self, input: &'a [f32], progress: &'a Progress) -> &'a [f32] {
-        if self.identity() { input } else { &progress.out[..self.length(input.len())] }
-    }
-
-    /// Keeps the blocks of `progress` that read only input samples before `changed`: a new input
-    /// that is the same before `changed` makes them again with the same bits.
-    pub fn rewind(&self, progress: &mut Progress, changed: usize) {
-        let made = progress.out.len() / self.hop;
-        let changed = changed as isize;
-        // Block `b` reads the end of frame `b` (`centers[b]` to `centers[b] + hop`) and the places
-        // that it searches for frame `b + 1` (to its nominal center and the tolerance).
-        let first = (0..made)
-            .find(|&b| {
-                let end = (progress.centers[b] + self.hop as isize)
-                    .max(self.nominal(b + 1) + self.tolerance as isize);
-                end > changed
-            })
-            .unwrap_or(made);
-        progress.centers.truncate(first + 1);
-        progress.out.truncate(first * self.hop);
     }
 
     /// How much the frame that starts at input sample `start` is like `natural` (the samples after
@@ -303,15 +214,33 @@ fn correlation(a: &[f32], b: &[f32]) -> f32 {
     if aa > 0.0 && bb > 0.0 { (dot / (aa.sqrt() * bb.sqrt())).clamp(0.0, 1.0) } else { 1.0 }
 }
 
-/// The stretch of `input` (audio at `rate` samples per second) to `speed`, in one step: the
+/// The stretch of `input` (audio at `rate` samples per second) to `speed`, in one part: the
 /// reference of the tests.
 #[cfg(test)]
 pub(crate) fn stretch(input: &[f32], rate: u32, speed: f64) -> Result<Vec<f32>, String> {
+    in_parts(input, rate, speed, usize::MAX)
+}
+
+/// The stretch of `input` in parts of `size` blocks.
+#[cfg(test)]
+fn in_parts(input: &[f32], rate: u32, speed: f64, size: usize) -> Result<Vec<f32>, String> {
     let s = Stretch::new(rate, speed)?;
-    let padded = s.padded(input);
-    let mut progress = Progress::default();
-    s.run(input.len(), &padded, &mut progress, usize::MAX);
-    Ok(s.output(input, &progress).to_vec())
+    if s.identity() {
+        return Ok(input.to_vec());
+    }
+    let blocks = s.length(input.len()).div_ceil(s.hop);
+    let (mut out, mut center, mut first) = (Vec::new(), s.center(0), 0);
+    while first < blocks {
+        let count = size.min(blocks - first);
+        let (from, to) = s.reads(first, count, center);
+        let read = |n: isize| usize::try_from(n).ok().and_then(|n| input.get(n)).copied();
+        let window: Vec<f32> = (from..to).map(|n| read(n).unwrap_or(0.0)).collect();
+        let (samples, next) = s.part(&window, first, count, center);
+        out.extend(samples);
+        (center, first) = (next, first + count);
+    }
+    out.truncate(s.length(input.len()));
+    Ok(out)
 }
 
 #[cfg(test)]
@@ -495,29 +424,11 @@ mod tests {
     }
 
     #[test]
-    fn a_stretch_in_steps_and_a_rewind_give_the_bits_of_one_stretch() {
+    fn a_stretch_in_parts_has_the_bits_of_one_stretch() {
         let input = speech(2.0);
-        let mut changed = input.clone();
-        let at = RATE as usize;
-        for x in &mut changed[at..at + 4800] {
-            *x *= -0.5;
-        }
         for speed in SPEEDS {
-            let s = Stretch::new(RATE, speed).unwrap();
-            let padded = s.padded(&input);
-            let mut progress = Progress::default();
-            while s.run(input.len(), &padded, &mut progress, 333) > 0 {}
-            assert!(s.done(&progress, input.len()));
             let whole = stretch(&input, RATE, speed).unwrap();
-            assert_eq!(s.output(&input, &progress), whole, "{speed}");
-            // The same input before sample `at`: the blocks before it stay, and the rest is made
-            // again.
-            s.rewind(&mut progress, at);
-            let kept = progress.out.len();
-            assert!(kept > 0 && kept < whole.len(), "{speed}: {kept}");
-            let padded = s.padded(&changed);
-            s.run(changed.len(), &padded, &mut progress, usize::MAX);
-            assert_eq!(s.output(&changed, &progress), stretch(&changed, RATE, speed).unwrap());
+            assert_eq!(in_parts(&input, RATE, speed, 7).unwrap(), whole, "{speed}");
         }
     }
 }

@@ -2,22 +2,22 @@ import type { Page } from "@playwright/test";
 
 import { chaptersTab, openPlaylist, playlistItems, waitForPage } from "../test.ts";
 import { expect, test } from "@playwright/test";
-import { controlledNarrator } from "../controlled-narrator.ts";
-import { fakeNarrator } from "../narrator-swap.ts";
+import { controlledVoice } from "../controlled-voice.ts";
+import { fakeVoice } from "../fake-voice.ts";
 
-// The paths of the player that need the real build worker and audio, as a viewer sees them (#773):
+// The paths of the player that need the real paint worker and audio, as a viewer sees them (#773):
 // the first play, a reload, an error and a slow network. The other paths (a click on a chapter, a
 // pause, a seek, the end) are rules of the player: player.test.ts and playback.test.ts check them,
 // and view.dom.test.ts checks the render of the indicator and the spinner. The page is
-// the site of the fixtures (`aula build` in fixtures), with the real build worker and a fake narrator
-// that the test controls (controlled-narrator.ts): it can hold each speech, as a slow narrator.
+// the site of the fixtures (`aula build` in fixtures), with the real paint worker and a fake voice
+// that the test controls (controlled-voice.ts): it can hold each speech, as a slow voice.
 //
 // At each step, the test checks what the viewer sees: the loading indicator on the player (a
 // status line that names what the player waits for, with "…"), the spinner on the chapter that loads (`aria-busy` on its
 // button), and the icon of the play button (#764, #771).
 //
 // The test knows that the sound started from the page (each sound that the page starts), and that
-// the build is ready from `data-build`: it uses no fixed sleeps.
+// the sound is ready from `data-working`: it uses no fixed sleeps.
 
 test.describe.configure({ mode: "serial" });
 
@@ -25,7 +25,7 @@ const VIDEO = "Bank Funding and Solvency";
 
 let page: Page;
 
-/** While set, the narrator holds each speech until the test releases it. */
+/** While set, the voice holds each speech until the test releases it. */
 let gate: { released: Promise<void>; release: () => void } | null | undefined = null;
 const hold = (): void => {
   const { promise, resolve } = Promise.withResolvers<void>();
@@ -36,26 +36,23 @@ const release = (): void => {
   gate = null;
 };
 
-/** While set, the narrator fails each speech with this error. */
+/** While set, the voice fails each speech with this error. */
 let failure: string | null | undefined = null;
 
-/** Sets up `target`: the fake narrator answers from the state of this module. */
+/** Sets up `target`: the fake voice answers from the state of this module. */
 const open = async (target: Page): Promise<void> => {
-  await target.exposeFunction("narrate", async (words: string[]) => {
-    // The title of `VIDEO`, the first video of the list, is never held: the splash ends when it has its speech.
-    const held = words.join(" ").startsWith(VIDEO) ? null : gate;
-    if (held) await held.released;
-    if (failure != null) return { error: failure };
-    const times = words.map((_, i) => Math.round(24_000 * 0.3 * i));
-    return { words: times, samples: Math.round(24_000 * 0.3 * Math.max(1, words.length)) };
+  await target.exposeFunction("narrate", async (index: number) => {
+    // The title of `VIDEO`, the first sentence of the page, is never held: the title card plays at once.
+    if (index > 0) await gate?.released;
+    return failure;
   });
-  await fakeNarrator(target, controlledNarrator, 0);
+  await fakeVoice(target, controlledVoice, 0);
 };
 
 test.beforeAll(async ({ browser }) => {
   page = await browser.newPage();
   await open(page);
-  // The narrator holds every speech but the title from the start, so only the title
+  // The voice holds every speech but the title from the start, so only the sound of the title
   // card is ready before the first play, however long the page takes to load.
   hold();
   await page.goto("/bank-funding-and-solvency/");
@@ -69,7 +66,7 @@ test.afterAll(async () => {
 
 test.afterEach(() => {
   const info = test.info();
-  // A failed step must not leave the narrator held for the next one.
+  // A failed step must not leave the voice held for the next one.
   if (info.status === info.expectedStatus) return;
   release();
   failure = null;
@@ -98,8 +95,8 @@ const soundPlays = async (count: number): Promise<void> => {
   );
 };
 
-/** The build of the chapters around the position is done: the narrator is idle. */
-const built = () => expect(main()).toHaveAttribute("data-build", "done", { timeout: 60_000 });
+/** The sound around the position is made: the voice is idle. */
+const made = () => expect(main()).toHaveAttribute("data-working", "false", { timeout: 60_000 });
 
 /** No indicator and no ring now. */
 const noLoading = async (): Promise<void> => {
@@ -107,8 +104,8 @@ const noLoading = async (): Promise<void> => {
   await expect(rings()).toHaveCount(0, { timeout: 2_000 });
 };
 
-/** Does `act` with the narrator held: the indicator and the spinner on chapter `chapter` show, and the
- * play button shows "pause". Then the narrator answers: when the sound starts, the indicator and
+/** Does `act` with the voice held: the indicator and the spinner on chapter `chapter` show, and the
+ * play button shows "pause". Then the voice answers: when the sound starts, the indicator and
  * the spinner are gone. */
 const waitsThenPlays = async (chapter: number, act: () => Promise<void>): Promise<void> => {
   if (!gate) hold();
@@ -125,9 +122,9 @@ const waitsThenPlays = async (chapter: number, act: () => Promise<void>): Promis
   await expect(pauseIcon()).toBeVisible();
 };
 
-/** A click on `VIDEO` with the narrator held after its title: the title card plays at once, and
+/** A click on `VIDEO` with the voice held after its title: the title card plays at once, and
  * 2 s before its end the player holds for chapter 1 (#1022), with the spinner on chapter 1. Then the
- * narrator answers. */
+ * voice answers. */
 const firstPlay = async (): Promise<void> => {
   const before = await sounds();
   await openPlaylist(page);
@@ -139,8 +136,8 @@ const firstPlay = async (): Promise<void> => {
   await waitsThenPlays(1, () => Promise.resolve());
 };
 
-test("the first play from the start: no indicator while paused; the title card plays at once; the indicator and the ring show chapter 1 while the build waits, and goes when the sound starts", async () => {
-  // The narrator holds every speech but the title from the start (`beforeAll`): only the title card
+test("the first play from the start: no indicator while paused; the title card plays at once; the indicator and the ring show chapter 1 while the voice is late, and goes when the sound starts", async () => {
+  // The voice holds every speech but the title from the start (`beforeAll`): only the sound of the title card
   // is ready.
   await openPlaylist(page);
   await expect(playlistItems(page).filter({ hasText: VIDEO })).toBeVisible({
@@ -149,14 +146,14 @@ test("the first play from the start: no indicator while paused; the title card p
   await page.goBack();
   await expect(page.locator("#splash")).toBeHidden({ timeout: 60_000 });
   await expect(indicator()).toBeEmpty();
-  // Chapter 1 has no drawing: 2 s before the end of the title card, the player holds.
+  // Chapter 1 has no speech: 2 s before the end of the title card, the player holds.
   await firstPlay();
   await expect.poll(position, { timeout: 10_000 }).toBeGreaterThan(0.3);
   await expect(page.getByRole("alert")).toBeHidden();
 });
 
 test("a reload: the page opens paused with no indicator, and plays again", async () => {
-  // The narrator holds each speech of the new page but the title.
+  // The voice holds each speech of the new page but the title.
   hold();
   await page.reload();
   await expect(page.locator("#splash")).toBeHidden({ timeout: 60_000 });
@@ -166,17 +163,17 @@ test("a reload: the page opens paused with no indicator, and plays again", async
   await firstPlay();
 });
 
-test("an error of the narrator during a wait: the error screen shows, with no indicator, Copy puts the bug report on the clipboard, and Reload opens the page again", async () => {
-  await built();
+test("an error of the voice during a wait: the error screen shows, with no indicator, Copy puts the bug report on the clipboard, and Reload opens the page again", async () => {
+  await made();
   hold();
-  failure = "The narrator failed.";
+  failure = "The voice failed.";
   const last = (await chapters().count()) - 1;
   await chapters().nth(last).click();
   await expect(indicator()).toHaveText(WAITS);
   release();
   const screen = page.getByRole("alert");
   await expect(screen).toContainText("The app stopped because of an error.", { timeout: 30_000 });
-  await expect(screen).toContainText("The narrator failed.");
+  await expect(screen).toContainText("The voice failed.");
   await expect(page.getByRole("status").filter({ hasText: WAITS })).toHaveCount(0);
   // The report is in a closed block, and the button copies it. The test keeps what the page
   // writes to the clipboard: a headless browser may refuse to read the clipboard back.
@@ -202,9 +199,9 @@ test("an error of the narrator during a wait: the error screen shows, with no in
   expect(copied).toContain(`- page: ${page.url()}`);
   expect(copied).toMatch(/^- voice: .+/m);
   expect(copied).toContain(`- browser: ${browser}`);
-  expect(copied).toContain("The narrator failed.");
+  expect(copied).toContain("The voice failed.");
   await block.getByRole("button").click();
-  await expect(block.locator("pre")).toContainText("The narrator failed.");
+  await expect(block.locator("pre")).toContainText("The voice failed.");
   failure = null;
   await screen.getByRole("button", { name: "Reload" }).click();
   await expect(page.locator("#splash")).toBeHidden({ timeout: 60_000 });

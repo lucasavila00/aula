@@ -11,15 +11,30 @@ import { expect, test } from "vitest";
 import { wrongHashes } from "../fixtures/hashed-names.ts";
 import { aulaJson, NO_THEME, ONE_CHAPTER, videoModule, writtenRepository } from "./written.ts";
 
-const LOGO = '<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"/>';
+const LOGO =
+  '<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"><rect width="1" height="1" fill="red"/></svg>';
 /** The hash in the name of a file. */
 const HASHED = /-[0-9a-f]{8}(?=\.)/;
+/** The name of a saved file: the hash of its bytes. */
+const SAVED = /[0-9a-f]{64}$/;
 const NONE = { head: "", fields: "", chapters: "" };
-/** A video that imports the logo of a kit. */
-const withLogo = (kit: string) => ({
-  ...NONE,
-  head: `import logo from "${kit}/index.ts";\nexport const picture = logo;`,
+/** A chapter that shows the logo of a kit. */
+const logoChapter = (kit: string): string => `import { AulaChapter, m, paragraph, say, show } from "@beff/aula";
+import logo from "${kit}/index.ts";
+export default AulaChapter({
+  id: "logo",
+  heading: say\`A logo\`,
+  metaphor: "a logo",
+  camera: "off",
+  timeline: () => [
+    paragraph({}, {}),
+    say\`This is a logo.\`,
+    show\`the logo fades in\`\`25%\`((s) => {
+      s.play(m.FadeIn(m.Image(logo, { height: 1 })));
+    }),
+  ],
 });
+`;
 
 const playlist = (ids: readonly string[]): string => `import { AulaPlaylist } from "@beff/aula";
 ${ids.map((id) => `import ${id} from "./${id}/index.ts";`).join("\n")}
@@ -46,9 +61,11 @@ export default AulaLibrary({
   ],
 });
 `,
-      "one/index.ts": videoModule("one", withLogo("../kit")),
+      "one/index.ts": videoModule("one", ONE_CHAPTER),
+      "one/chapter.ts": logoChapter("../kit"),
       "one/notes.md": "# Notes\n",
-      "two/index.ts": videoModule("two", withLogo("../other-kit")),
+      "two/index.ts": videoModule("two", ONE_CHAPTER),
+      "two/chapter.ts": logoChapter("../other-kit"),
       "unlisted/index.ts": videoModule("unlisted", NONE),
       "kit/index.ts": 'export { default } from "./brand/logo.svg";\n',
       "kit/brand/logo.svg": LOGO,
@@ -68,13 +85,21 @@ export default AulaLibrary({
             await fs.readFile(path.join(file.parentPath, file.name)),
           );
       const own = [...files.keys()].filter((name) => !name.startsWith("aula-npm/")).toSorted();
-      return { code, files, own, names: own.map((name) => name.replace(HASHED, "")) };
+      return { code, files, own, names: own.map((name) => name.replace(HASHED, "").replace(SAVED, "<hash>")) };
     };
 
     const library = await build("--base", "/videos/");
     expect(library).toMatchObject({ code: 0 });
-    expect(library.names.filter((name) => !name.includes("/code/"))).toMatchInlineSnapshot(`
+    expect(library.names).toMatchInlineSnapshot(`
       [
+        "aula-mix/<hash>",
+        "aula-mix/<hash>",
+        "aula-mix/<hash>",
+        "aula-mix/<hash>",
+        "aula-mix/<hash>",
+        "aula-mix/<hash>",
+        "aula-mix/<hash>",
+        "aula-mix/<hash>",
         "first/index.html",
         "index.html",
         "last/index.html",
@@ -82,17 +107,11 @@ export default AulaLibrary({
         "one/article/index.html",
         "one/aula-bundle.json",
         "one/index.html",
-        "one/media/kit/brand/logo.svg",
-        "one/media/other-kit/logo.svg",
-        "one/script.json",
         "one/slides/index.html",
         "site.json",
         "two/article/index.html",
         "two/aula-bundle.json",
         "two/index.html",
-        "two/media/kit/brand/logo.svg",
-        "two/media/other-kit/logo.svg",
-        "two/script.json",
         "two/slides/index.html",
       ]
     `);
@@ -115,39 +134,45 @@ export default AulaLibrary({
     const hashed = new Map([...library.files].filter(([file]) => library.own.includes(file) && HASHED.test(file)));
     expect(await wrongHashes(hashed)).toEqual([]);
 
-    // A second build gives the same files. A new picture changes its name and the files that name it.
+    // A second build gives the same files. A new picture changes the chapter that shows it.
     await written.write({ "kit/brand/logo.svg": LOGO.replace('width="1"', 'width="2"') });
     const picture = await build("--base", "/videos/");
-    expect(picture.own.filter((name) => !library.own.includes(name)).map((name) => name.replace(HASHED, "")))
-      .toMatchInlineSnapshot(`
+    expect(
+      picture.own
+        .filter((name) => !library.own.includes(name))
+        .map((name) => name.replace(HASHED, "").replace(SAVED, "<hash>")),
+    ).toMatchInlineSnapshot(`
       [
-        "one/aula-bundle.json",
-        "one/media/kit/brand/logo.svg",
+        "aula-mix/<hash>",
+        "aula-mix/<hash>",
+        "aula-mix/<hash>",
         "site.json",
-        "two/aula-bundle.json",
-        "two/media/kit/brand/logo.svg",
       ]
     `);
 
     // A playlist has no page of its own: it is the root page. No file of the library stays.
     await written.write({ "index.ts": playlist(["one", "three"]), "three/index.ts": videoModule("three", NONE) });
     const one = await build();
-    expect(one.names.filter((name) => !name.includes("/code/"))).toMatchInlineSnapshot(`
+    expect(one.names).toMatchInlineSnapshot(`
       [
+        "aula-mix/<hash>",
+        "aula-mix/<hash>",
+        "aula-mix/<hash>",
+        "aula-mix/<hash>",
+        "aula-mix/<hash>",
+        "aula-mix/<hash>",
+        "aula-mix/<hash>",
+        "aula-mix/<hash>",
         "index.html",
         "llms.txt",
         "one/article/index.html",
         "one/aula-bundle.json",
         "one/index.html",
-        "one/media/kit/brand/logo.svg",
-        "one/script.json",
         "one/slides/index.html",
         "site.json",
         "three/article/index.html",
         "three/aula-bundle.json",
         "three/index.html",
-        "three/media/kit/brand/logo.svg",
-        "three/script.json",
         "three/slides/index.html",
       ]
     `);
@@ -158,54 +183,7 @@ export default AulaLibrary({
   },
 );
 
-/** A chapter that shows `middle` only in the frames in the middle of a move. */
-const middleOfMove = (middle: string): string => `import { AulaChapter, m, paragraph, say, show } from "@beff/aula";
-export default AulaChapter({
-  id: "one",
-  heading: say\`One\`,
-  metaphor: "a shape",
-  camera: "off",
-  timeline: () => [
-    paragraph(),
-    say\`A shape changes, and it changes back.\`,
-    show\`the shape changes\`\`25%\`((s) => {
-      const t = m.ValueTracker(0);
-      const inMiddle = () => t.getValue() > 0.4 && t.getValue() < 0.6;
-      s.add(m.alwaysRedraw(() => (inMiddle() ? ${middle} : m.Circle())));
-      s.play(t.animate.setValue(1));
-    }),
-  ],
-});
-`;
-
-test(
-  "the manifest of a video says which of its parts draw a formula, also one that only some frames have",
-  { tags: ["program"], timeout: 120_000 },
-  async () => {
-    await using written = await writtenRepository({
-      "aula.json": aulaJson({}),
-      "theme.ts": NO_THEME,
-      "index.ts": playlist(["one", "two"]),
-      "one/index.ts": videoModule("one", ONE_CHAPTER),
-      "one/chapter.ts": middleOfMove('m.MathTex("x^2")'),
-      "two/index.ts": videoModule("two", ONE_CHAPTER),
-      "two/chapter.ts": middleOfMove("m.Square()"),
-      "two/thumbnail.ts":
-        'import { AulaThumbnail, m } from "@beff/aula";\nexport default AulaThumbnail(() => m.MathTex("x^2"));\n',
-    });
-    expect(await written.run(["build", written.at("site")])).toMatchObject({ code: 0 });
-    const formulas = async (id: string): Promise<unknown> => {
-      const folder = path.join(written.at("site"), id);
-      const name = (await fs.readdir(folder)).find((file) => file.startsWith("aula-bundle-")) ?? "";
-      const manifest: unknown = JSON.parse(await fs.readFile(path.join(folder, name), "utf8"));
-      return Reflect.get(Object(Reflect.get(Object(manifest), "code")), "formulas");
-    };
-    expect(await formulas("one")).toEqual({ chapters: true, thumbnail: false });
-    expect(await formulas("two")).toEqual({ chapters: false, thumbnail: true });
-  },
-);
-
-/** A chapter with no formula that prints a line each time its text is read, and each time its move runs. */
+/** A chapter that prints a line each time its text is read, and each time its move runs. */
 const COUNTED = `import { AulaChapter, m, paragraph, say, show } from "@beff/aula";
 export default AulaChapter({
   id: "one",
@@ -224,8 +202,7 @@ export default AulaChapter({
 `;
 
 // The output of a command is the same when it draws a chapter or reads its text two times, so this test counts
-// (#2970). The video has no formula: a search for one goes through every chapter of such a video. A command runs the
-// moves one time in order with no clock, and one time for each clock that it needs.
+// (#2970). A command runs the moves one time in order with no clock, and one time for each clock that it needs.
 test(
   "a command draws a chapter one time for each clock and its thumbnail one time, and the steps after the check read its text one time",
   {
@@ -253,18 +230,18 @@ export default AulaThumbnail(() => {
     };
     // The order, and the predicted clock.
     expect(await draws("check")).toMatchObject({ move: 2, thumbnail: 1 });
+    // And the clock of the speech.
     const plain = await draws("build", written.at("site"));
-    expect(plain).toMatchObject({ move: 2, thumbnail: 1 });
+    expect(plain).toMatchObject({ move: 3, thumbnail: 1 });
     expect(plain.text).toBeGreaterThan(0);
     const metadata = written.at("aula-build.json");
-    // The metadata has the sentences.
-    expect(await draws("build", written.at("host"), "--for-server", metadata)).toEqual(plain);
-    // The mix step draws on the clock of each prebuilt voice too: this video has one.
-    expect(await draws("build", written.at("prebuilt"), "--prebuilt")).toEqual({
-      move: 3,
+    // The server makes the speech, so its build draws only on the predicted clock.
+    expect(await draws("build", written.at("host"), "--for-server", metadata)).toEqual({
+      move: 2,
       thumbnail: 1,
-      text: plain.text + 1,
+      text: plain.text - 1,
     });
+    expect(await draws("build", written.at("prebuilt"), "--prebuilt")).toEqual(plain);
     // A process of its own, on checked code: only the clock of the voice.
     const built: BuildBuilt = JSON.parse(await fs.readFile(metadata, "utf8"));
     await fs.writeFile(written.at("missing.json"), JSON.stringify(await siteSpeech(built)));

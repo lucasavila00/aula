@@ -3,7 +3,7 @@ import { setTimeout as delay } from "node:timers/promises";
 import { expect } from "@playwright/test";
 
 import { press, twiceSpeed } from "../controls.ts";
-import { type Heard, mediaServer, PREBUILT, VIDEO, videoTimes } from "../hosted-media.ts";
+import { type Heard, mediaServer, PREBUILT, soundFiles, VIDEO, videoTimes } from "../hosted-media.ts";
 import { test } from "../test.ts";
 
 /** The bytes of a second of a final sound. */
@@ -48,7 +48,7 @@ test(`the player of ${PREBUILT} starts with the first seconds of an answer, and 
   await seek.fill(String(place));
   // The player sends the request of the place first, then the one of the next seconds: the server can get them in the
   // other order.
-  const sound = chapters[chapter]?.sound;
+  const sound = soundFiles()[chapter];
   const byte = inside * SECOND;
   const covers = () =>
     asked.slice(before).some(({ file, first, last }) => file === sound && first <= byte && byte < last);
@@ -66,7 +66,7 @@ test(`the player of ${PREBUILT} starts with the first seconds of an answer, and 
 test("a video plays when the HTTP cache has the second part of a sound and not the first", async ({ page }) => {
   /** The bytes of a request: 10 seconds. */
   const part = 10 * SECOND;
-  const sound = videoTimes().chapters.find(({ samples }) => samples > 20 * 24_000)?.sound ?? "";
+  const sound = soundFiles()[videoTimes().chapters.findIndex(({ samples }) => samples > 20 * 24_000)] ?? "";
   expect(sound).not.toBe("");
   await using media = await mediaServer(
     () => "http://localhost",
@@ -81,6 +81,6 @@ test("a video plays when the HTTP cache has the second part of a sound and not t
   );
   expect(size).toBe(part);
   await page.goto(`${media.url}${VIDEO}/`);
-  await expect(page.locator("main")).toHaveAttribute("data-build", "done", { timeout: 30_000 });
+  await expect(page.locator("main")).toHaveAttribute("data-working", "false", { timeout: 30_000 });
   await expect(page.getByRole("alert")).toBeHidden();
 });

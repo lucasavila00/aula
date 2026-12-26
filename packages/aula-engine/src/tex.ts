@@ -62,13 +62,10 @@ export function getTexMemoized(capabilities: Capabilities<RunStorageCapability |
 }
 
 /** The MathJax client that `getTexMemoized(capabilities)` loaded into the bag. Without that load, it is a
- * fault: the player loads MathJax only for a part of a video that drew a formula in `aula build`. */
+ * fault. */
 export function getTex(capabilities: Capabilities<RunStorageCapability>): TexClient {
   return (
     capabilities.runStorage.get<TexClient>("tex:loaded") ??
-    fault(
-      "this formula was not drawn when aula build ran the video, so the page has no MathJax",
-      "make the same objects in each run of a chapter: do not use the time of day or a random number",
-    )
+    fault("MathJax is not loaded", "call getTexMemoized(capabilities) first")
   );
 }

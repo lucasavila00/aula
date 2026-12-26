@@ -1,7 +1,8 @@
 // The pure parts of the player: times and the seek bar.
 
 import type { Paragraph } from "aula-engine/contract";
-import { type Place, readyEnd, type Span, type TimelineChapter } from "aula-project";
+import { readyEnd, type Span } from "./ready.ts";
+import type { Place, TimelineChapter } from "./saved/state.ts";
 
 /** `m:ss` of `seconds`. */
 export function clock(seconds: number): string {
@@ -64,7 +65,7 @@ export function barStep(share: number, pixels: number): number {
   return Math.round(Math.min(Math.max(share, 0), 1) * pixels);
 }
 
-/** The part that the build makes next for a playback from video second `from`: from the end of the
+/** The part that comes next for a playback from video second `from`: from the end of the
  * ready part there (or from the start of the part that is not ready around `from`) to the next
  * ready part, in one chapter. Null when the rest of the video is ready. */
 export function makingAt(

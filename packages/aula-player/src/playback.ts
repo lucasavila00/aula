@@ -1,15 +1,15 @@
 // The state of the player (#772): one state, and one pure function that changes it.
 //
 // The player (player.ts) sends each event here: a click (choose, play, pause, toggle, seek, a
-// chapter), a new state of the build, a change of the audio clock and each animation frame.
+// chapter), a new state of the video, a change of the audio clock and each animation frame.
 // `next(state, event)` gives the new state. It is the only place that changes the state. It has
 // no DOM and no audio: each event carries the facts that it needs (`Facts`: the audio time, the
 // audio clock, the timeline and the ready part).
 //
-// The effects (play or pause the sound, tell the build where the position is, start the audio
-// clock) follow a change of state, in player.ts. The build gets the place after each seek, when the
-// position goes into another chapter, and one time for each second of play (`FOLLOW`): it makes the
-// video in a window of seconds after the position. A paused player sends nothing. The sound and its clock are in an audio worklet
+// The effects (play or pause the sound, tell the paint worker where the position is, start the audio
+// clock) follow a change of state, in player.ts. The worker gets the place after each seek, when the
+// position goes into another chapter, and one time for each second of play (`FOLLOW`): it loads the files and makes the sound
+// in a window of seconds after the position. A paused player sends nothing. The sound and its clock are in an audio worklet
 // (worklet.ts): it plays from a position, it pauses, and it stalls at the end of the ready part. The page shows what `moment` gives: the play
 // button, the time, the caption and the loading indicator come only from the state.
 //
@@ -17,33 +17,27 @@
 //
 // - `idle`: no video is chosen.
 // - `paused`: the viewer does not want playback.
-// - `loading`: the viewer wants playback, and the files that the video needs before its first
-//   sound are not all loaded (`Facts.stems`): the stems of its music.
 // - `waiting`: the viewer wants playback, the audio clock runs, and the ready part after the
-//   position is too short to play (no build yet, a chapter with no drawing, or a cue with no
-//   sound): shorter than `BUFFER`.
-//
-// A state that waits (`loading` and `waiting`) has the reason of its wait (`WaitReason`): the step that
-// the player waits for, with its progress when the player knows it. The page shows the loading
-// indicator with that reason when the wait is longer than `DELAY`.
+//   position is too short to play (no timeline yet, a chapter whose scene is not loaded, or sound that is not made):
+//   shorter than `BUFFER`. It has the reason of its wait (`WaitReason`). The page shows the loading
+//   indicator with that reason when the wait is longer than `DELAY`.
 // - `held`: the viewer wants playback, and the browser holds the audio clock (a page in the
 //   background, or no click yet). A click or the browser starts the clock again.
-// - `failed`: the viewer wants playback, the build failed, and what is ready is too short.
 // - `playing`: the sound plays from video second `at`; the position is the position of the
 //   sound (`Facts.played`).
 // - `ended`: playback came to the end of the video.
 //
 // Playback starts, and starts again after a seek or a hold, when `BUFFER` seconds after the
 // position are ready (or the rest of the video, when less is left). While it plays, it holds when
-// less than `BUFFER` seconds after the position are ready (#1022): a slow narrator or a chapter
-// that is not drawn yet. The hold is the state `waiting`, with the indicator and its reason. The
+// less than `BUFFER` seconds after the position are ready (#1022): a slow voice or a slow
+// network. The hold is the state `waiting`, with the indicator and its reason. The
 // sound falls to 0 in `FADE` (worklet.ts) where it plays, before the ready part ends, so it never
-// plays up to a gap. Ready means that the worklet has the samples: the audio of the chapters that
+// plays up to a gap. Ready means that the worklet has the samples: the sound that
 // the page sent and the limit (feed.ts). If the page's thread stops for longer than the ready part
 // (a hold could not come), the sound still stalls at the end of the ready part, with its fade, and
 // it waits.
 
-import type { TimelineChapter } from "aula-project";
+import type { TimelineChapter } from "./saved/state.ts";
 import { chapterAt } from "./timeline.ts";
 
 /** Seconds of ready sound after the position: playback starts, or starts again after a seek or a
@@ -53,41 +47,23 @@ export const BUFFER = 2;
  * does not make it flash. */
 export const DELAY = 0.15;
 
-/** The build gets the place again when the position is this many seconds away from the place that
+/** The paint worker gets the place again when the position is this many seconds away from the place that
  * it got last. */
 const FOLLOW = 1;
 
-/** The place that the player gave to the build last: video second `at`, in chapter `chapter`. The
- * build makes the video in a window after it. A new object is a new message to the build. */
+/** The place that the player gave to the paint worker last: video second `at`, in chapter `chapter`. A new object is a
+ * new message to the worker. */
 interface Asked {
   at: number;
   chapter: number;
 }
 
-/** `done` of `total` parts of a step. */
-export interface Progress {
-  done: number;
-  total: number;
-}
-
 /** The step that a wait is for: the first one that blocks the sound.
  *
- * - `build`: the build has no timeline yet (it loads the project).
- * - `music`: the stems of the music load.
- * - `speak`: chapter `chapter` has no drawing, and the narrator makes the speech of its cues,
- *   which the drawing needs for their clocks: `done` of `total` cues.
- * - `draw`: chapter `chapter` has no drawing (the engine draws it).
- * - `sound`: chapter `chapter` is drawn, and the build mixes its sound, or loads the file of its sound (a prebuilt
- *   voice), or changes the sound to the speed.
- * - `speech`: the narrator makes the speech of the cues that playback needs: `done` of `total`
- *   sentences. */
-export type WaitReason =
-  | { kind: "build" }
-  | ({ kind: "music" } & Progress)
-  | ({ kind: "speak"; chapter: number } & Progress)
-  | { kind: "draw"; chapter: number }
-  | { kind: "sound"; chapter: number }
-  | ({ kind: "speech" } & Progress);
+ * - `video`: the times of the video load: it has no timeline yet.
+ * - `picture`: the scene and the pictures of chapter `chapter` load.
+ * - `sound`: the sound of chapter `chapter` loads, or the voice speaks it. */
+export type WaitReason = { kind: "video" } | { kind: "picture"; chapter: number } | { kind: "sound"; chapter: number };
 
 /** The state of the player. `at` is the position in video seconds. `sounded` is true after the
  * first sound of the chosen video. */
@@ -95,10 +71,8 @@ export type State =
   | { kind: "idle" }
   | { kind: "paused"; at: number; asked: Asked; sounded: boolean }
   /** `since`: the audio time when the wait started. `wait`: what it waits for now. */
-  | { kind: "loading"; at: number; asked: Asked; sounded: boolean; since: number; wait: WaitReason }
   | { kind: "waiting"; at: number; asked: Asked; sounded: boolean; since: number; wait: WaitReason }
   | { kind: "held"; at: number; asked: Asked; sounded: boolean }
-  | { kind: "failed"; at: number; asked: Asked; sounded: boolean }
   /** The sound plays from video second `at`. */
   | { kind: "playing"; at: number; asked: Asked }
   | { kind: "ended"; at: number; asked: Asked };
@@ -106,7 +80,7 @@ export type State =
 /** No video. */
 export const IDLE: State = { kind: "idle" };
 
-/** What an event knows of the world: the audio clock and the build's video. */
+/** What an event knows of the world: the audio clock and the video. */
 export interface Facts {
   /** The audio time now. */
   now: number;
@@ -116,13 +90,8 @@ export interface Facts {
   clock: boolean;
   chapters: readonly TimelineChapter[];
   duration: number;
-  /** True when the last chapter of the video is drawn: the video can end there. */
+  /** True when the scene of the last chapter is loaded: the video can end there. */
   last: boolean;
-  /** True when the build has errors. */
-  failed: boolean;
-  /** The files that the video needs before its first sound and that are not all loaded: the
-   * stems of its music; null when every one is loaded. */
-  stems: Progress | null | undefined;
   /** Where the ready part from video second `from` ends (player.ts: `readyEnd`). */
   ready(from: number): number;
   /** What a wait at video second `at` waits for: the first step that blocks the sound there
@@ -142,12 +111,12 @@ export type Event =
   | { type: "chapter"; to: number; facts: Facts }
   /** The browser stopped or started the audio clock (`facts.clock`). */
   | { type: "clock"; facts: Facts }
-  /** The timeline moved (a chapter before the position got its length): the position keeps its
+  /** The timeline moved (another voice): the position keeps its
    * place in its chapter, `by` seconds later. */
   | { type: "shift"; by: number }
-  /** A new state of the build. */
-  | { type: "built"; facts: Facts }
-  /** The viewer picked another prebuilt voice: the sound of the old voice stops, and a wanted playback
+  /** A new state of the video. */
+  | { type: "changed"; facts: Facts }
+  /** The viewer picked another voice: the sound of the old voice stops, and a wanted playback
    * waits at the position for the new voice. */
   | { type: "voice"; facts: Facts }
   /** The viewer picked another speed (#1151): the same, for the sound at the new speed. */
@@ -159,15 +128,7 @@ export type Event =
 
 /** The states where the viewer wants playback. */
 export const wants = (state: State): boolean =>
-  state.kind === "loading" ||
-  state.kind === "waiting" ||
-  state.kind === "held" ||
-  state.kind === "failed" ||
-  state.kind === "playing";
-
-/** The states where the screen stays on (#931): the viewer wants playback, and it can come. A
- * failed build shows its error: the screen can sleep. */
-export const awake = (state: State): boolean => wants(state) && state.kind !== "failed";
+  state.kind === "waiting" || state.kind === "held" || state.kind === "playing";
 
 /** The position, in video seconds: `played` (the position of the sound) while it plays. */
 export const position = (state: State, played: number): number => {
@@ -191,19 +152,15 @@ const enough = (at: number, facts: Facts): boolean => {
   return at < end && end >= Math.min(at + BUFFER, facts.duration);
 };
 
-/** The state of a wanted playback from a stop at `stop.at`. It ends at the end of a video that is
- * drawn. It waits for a click while the browser holds the clock, and for the files of the video
- * while they load (a build that failed does not load them: it fails). It starts when `BUFFER`
- * seconds are ready. Else it fails when the build failed, or it waits. */
+/** The state of a wanted playback from a stop at `stop.at`. It ends at the end of the
+ * video. It waits for a click while the browser holds the clock. It starts when `BUFFER` seconds are ready. Else it
+ * waits. */
 const settle = (stop: Stopped, facts: Facts): State => {
   const { at, asked, sounded } = stop;
   if (facts.last && at >= facts.duration) return { kind: "ended", at, asked };
   if (!facts.clock) return { kind: "held", at, asked, sounded };
-  const since = stop.since ?? facts.now;
-  if (facts.stems != null && !facts.failed) return { kind: "loading", at, asked, sounded, since, wait: facts.wait(at) };
   if (enough(at, facts)) return { kind: "playing", at, asked };
-  if (facts.failed) return { kind: "failed", at, asked, sounded };
-  return { kind: "waiting", at, asked, sounded, since, wait: facts.wait(at) };
+  return { kind: "waiting", at, asked, sounded, since: stop.since ?? facts.now, wait: facts.wait(at) };
 };
 
 type Chosen = Exclude<State, { kind: "idle" }>;
@@ -216,11 +173,11 @@ const stopAt = (state: Chosen, at: number, asked: Asked): Stopped => ({
   at,
   asked,
   sounded: sounded(state),
-  ...(state.kind === "waiting" || state.kind === "loading" ? { since: state.since } : {}),
+  ...(state.kind === "waiting" ? { since: state.since } : {}),
 });
 
-/** The new place of the build when the position moved into another chapter, or `FOLLOW` seconds
- * or more from the place that the build got last. */
+/** The new place of the paint worker when the position moved into another chapter, or `FOLLOW` seconds
+ * or more from the place that the worker got last. */
 const follow = (state: State, facts: Facts): State => {
   if (state.kind === "idle" || facts.chapters.length === 0) return state;
   const at = position(state, facts.played);
@@ -283,12 +240,12 @@ function step(state: State, event: Event): State {
     case "speed":
       if (!wants(state)) return state;
       return settle(stopAt(state, position(state, played), state.asked), facts);
-    case "built":
-      // The sound plays on: the worklet takes the new audio, and it stalls if the ready part ends.
+    case "changed":
+      // The sound plays on: the worklet takes the new sound, and it stalls if the ready part ends.
       if (state.kind === "playing") return state;
       return wants(state) ? settle(stopAt(state, state.at, state.asked), facts) : state;
     case "stalled":
-      // A late cue: the sound stalled at the end of the ready part, and the picture holds. It
+      // Late sound: it stalled at the end of the ready part, and the picture holds. It
       // starts again by the rule of a start. When the ready part already goes on past the stall,
       // the page sent the new limit while the stall was on its way: the processor plays on by
       // itself, and a stop here would make a gap.
@@ -310,16 +267,12 @@ function step(state: State, event: Event): State {
 export interface Look {
   /** `starting`: the viewer wants playback, and the chosen video has played no sound yet. */
   playback: "starting" | "playing" | "paused" | "ended";
-  /** True while the player waits for the build or for the files of the video (the states
-   * `waiting` and `loading`). */
+  /** True while the player waits for the video (the state `waiting`). */
   waiting: boolean;
   /** True when the page shows the loading indicator: a wait longer than `DELAY`. */
   loading: boolean;
   /** What the player waits for while `waiting`; else null. The indicator names it. */
   wait: WaitReason | null | undefined;
-  /** True while playback waits on a build that failed (the state `failed`): the indicator shows
-   * the error in place of a wait. */
-  failed: boolean;
   /** True while the sound clock runs: a clip of an `embed` item plays. */
   running: boolean;
 }
@@ -327,13 +280,12 @@ export interface Look {
 /** What the page shows of `state` at audio time `now`. */
 export function shown(state: State, now: number): Look {
   const running = state.kind === "playing";
-  const none = { waiting: false, loading: false, wait: null, failed: false, running };
+  const none = { waiting: false, loading: false, wait: null, running };
   if (state.kind === "idle" || state.kind === "paused") return { playback: "paused", ...none };
   if (state.kind === "ended") return { playback: "ended", ...none };
   if (state.kind === "playing") return { playback: "playing", ...none };
   const playback = state.sounded ? "playing" : "starting";
   if (state.kind === "held") return { playback, ...none };
-  if (state.kind === "failed") return { playback, ...none, failed: true };
   const loading = now - state.since >= DELAY - 1e-9;
-  return { playback, waiting: true, loading, wait: state.wait, failed: false, running };
+  return { playback, waiting: true, loading, wait: state.wait, running };
 }

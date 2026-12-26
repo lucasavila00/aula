@@ -4,13 +4,12 @@ import { fileURLToPath } from "node:url";
 import type { Page } from "@playwright/test";
 
 import { expect } from "@playwright/test";
-import { fastNarrators } from "../fast-narrator.ts";
-import { fakeNarrator } from "../narrator-swap.ts";
+import { goldenServer } from "../hosted-media.ts";
 import { test } from "../test.ts";
 
 // The golden frames of the web player (#925): the frames of
-// packages/dev-scripts/test/fixtures/golden-frames/frames.json, shown by the player of the site of
-// the fixtures, with the fast narrator (fast-narrator.ts): word i of a sentence starts at 0.3·i
+// packages/dev-scripts/test/fixtures/golden-frames/frames.json, shown by the player of the fixtures
+// as a host serves them (`goldenServer`). In the speech of that host word i of a sentence starts at 0.3·i
 // seconds of the sentence, so the clock of each chapter is the clock of the export's golden frames
 // (packages/dev-scripts/test/golden-frames.test.ts). Nothing depends on the time of the run, on
 // audio or on the fonts of the machine: the scene has its own glyphs, and the page is paused at
@@ -60,9 +59,6 @@ const FRAMES: Golden[] = listed;
 /** The size of a golden frame. */
 const WIDTH = 427;
 const HEIGHT = 240;
-
-/** Milliseconds that the fake narrator takes for each sentence. */
-const SPEAK_MS = 20;
 
 /** The player at the size of a golden frame, at a whole pixel, with nothing over the canvas: no
  * controls (#1039). */
@@ -145,15 +141,10 @@ async function showFrame(page: Page, chapter: number, frame: number): Promise<vo
     await expect(page.locator(".stage > canvas.frame")).toHaveAttribute("data-index", String(chapter), {
       timeout: 60_000,
     });
-    await expect(main).toHaveAttribute("data-build", "done", { timeout: 2 * 60_000 });
+    await expect(main).toHaveAttribute("data-working", "false", { timeout: 2 * 60_000 });
     await expect(main).not.toHaveAttribute("data-playback", "playing");
   };
-  await expect(main).toHaveAttribute("data-build", "done", { timeout: 2 * 60_000 });
-  // The build makes the chapters near the position: a chapter that it did not make has the start
-  // of the estimate. The first seek makes the chapters before it, so the tick moves to the start on
-  // the narrator's clock; the second seek is at the frame.
-  await seekFrame(page, chapter, frame);
-  await done();
+  await expect(main).toHaveAttribute("data-working", "false", { timeout: 2 * 60_000 });
   expect(await seekFrame(page, chapter, frame)).toBeGreaterThan(0);
   await done();
 }
@@ -163,18 +154,19 @@ test.use({ deviceScaleFactor: 1, viewport: { width: 1280, height: 720 } });
 /** The frames of each example, in the order of frames.json. */
 const EXAMPLES = Map.groupBy(FRAMES, (golden) => golden.example);
 
-// One page for each example: it opens the site and builds the video one time, and each frame of
+// One page for each example: it opens the video one time, and each frame of
 // the example is a seek on that page. The frame does not depend on what the page showed before.
 for (const [example, frames] of EXAMPLES) {
   test.describe(example, () => {
     test.describe.configure({ mode: "serial" });
     let page: Page;
+    let server: Awaited<ReturnType<typeof goldenServer>>;
 
     test.beforeAll(async ({ browser }) => {
       page = await browser.newPage();
-      await fakeNarrator(page, fastNarrators, SPEAK_MS);
       await page.addInitScript(PAGE);
-      await page.goto(`${example}/`);
+      server = await goldenServer([example]);
+      await page.goto(`${server.url}${example}/`);
       await page.addStyleTag({ content: STAGE });
       // The golden frames are frames of the scene: the player's captions setting is off, so the
       // render worker draws no caption over them.
@@ -186,6 +178,7 @@ for (const [example, frames] of EXAMPLES) {
     test.afterAll(async () => {
       // A failed beforeAll opened no page.
       await page?.close();
+      await server?.[Symbol.asyncDispose]();
     });
 
     for (const golden of frames) {

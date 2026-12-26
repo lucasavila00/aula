@@ -1,8 +1,8 @@
-// The player on its own, from the loading splash and the list of the videos to the end of a video. Each story but Loading is
+// The player on its own, from the loading screen and the list of the videos to the end of a video. Each story but Loading is
 // the real player with a fixture video, stopped at a fixed time (player.tsx).
 import type { Meta, StoryObj } from "@storybook/react-vite";
 
-import { SplashFrame } from "../splash/splash-frame.tsx";
+import { Skeleton } from "../splash/skeleton.tsx";
 import { modeOf, Overview as Steps } from "./overview.tsx";
 import { type Moment, PlayerAt } from "./player.tsx";
 
@@ -42,7 +42,7 @@ export const Overview: Story = {
 };
 export const Loading = {
   name: "Loading",
-  render: () => <SplashFrame language="en" state="engine runs the project" />,
+  render: () => <Skeleton name="video" language="en" failed={false} />,
 } satisfies Story;
 export const AllVideos = at("All videos", "allVideos");
 export const Playlist = at("Playlist", "playlist");

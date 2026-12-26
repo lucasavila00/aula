@@ -59,16 +59,16 @@ rmSync(MIX, { recursive: true, force: true });
 aula("mix", SPEECH, MIX);
 const mix: SiteMix = JSON.parse(readFileSync(path.join(MIX, MIX_FILE), "utf8"));
 
-/** The second prebuilt voice of each video, so that the settings menu has the Narrator row. It has no
+/** The second voice of each video, so that the settings menu has the Narrator row. It has no
  * sound: no story picks it. */
 const SECOND = "phonon/zoey";
 const host: HostData = {
   app: "http://localhost:6006",
-  prebuilt: {
+  saved: {
     videos: Object.fromEntries(
       videos.map(({ id, narrator }) => [
         id,
-        { ...(mix.videos[id] ?? fault(`no files of ${id}`)).player, prebuiltVoices: [narrator, SECOND] },
+        { ...(mix.videos[id] ?? fault(`no files of ${id}`)).player, voices: [narrator, SECOND] },
       ]),
     ),
     mixFolder: "../mix/",

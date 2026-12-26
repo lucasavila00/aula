@@ -103,7 +103,7 @@ function VoiceRow({
 }
 
 /** The rows of the dialog of the voices: "Use initial (<name>)", then a section for each group
- * (British English, then American English), with each prebuilt voice of the video in the order of the catalog: its
+ * (British English, then American English), with each voice of the video in the order of the catalog: its
  * name, its gender, its id and its description.
  * The row of the setting is the current one. A pick closes the dialog (the state). */
 function Voices({
@@ -125,7 +125,7 @@ function Voices({
   const groups = state.catalog == null ? [] : voiceGroups(state.catalog, state.language, strings);
   for (const [index, group] of groups.entries()) {
     const shown = (state.catalog?.voices ?? []).filter(
-      (voice) => group.include(voice) && offered.prebuilt.includes(voice.id),
+      (voice) => group.include(voice) && offered.voices.includes(voice.id),
     );
     if (shown.length === 0) continue;
     sections.push(
@@ -186,14 +186,14 @@ const shownOf = ({ dialog, info, settings, catalog, offered, language }: UiState
 type DialogState = ReturnType<typeof shownOf>;
 
 /** What the dialogs use. */
-export type DialogsShell = "mounts" | "ui" | "strings" | "build";
+export type DialogsShell = "mounts" | "ui" | "strings" | "voice";
 
 /** The dialog of the voices, which the Narrator row opens, and the Info dialog (#1203): the "Made with
  * aula" line, then the name of the voice that speaks the video, as the Narrator row names it (#2422). The
  * versions and the commit are in the bug report only. */
 export function Dialogs({ shell }: { shell: Pick<Shell, DialogsShell> }) {
   const state = useSelector(shell.ui.state, shownOf, { compare: shallow });
-  const voice = useSelector(shell.build.voice, (value) => value);
+  const voice = useSelector(shell.voice, (value) => value);
   const row = useRef<HTMLButtonElement>(null);
   const { strings } = shell;
   const send = (event: UiEvent): void => {

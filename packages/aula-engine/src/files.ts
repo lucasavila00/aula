@@ -37,8 +37,7 @@ export interface EngineFiles {
 }
 export type EngineFilesCapability = Capability<"engineFiles", EngineFiles>;
 
-/** The neural G2P of a host that runs it itself: the program has it in native code, and the browser runs that of the
- * engine. */
+/** The neural G2P of a host that runs it itself: the program has it in native code. The tests run that of the engine. */
 export interface NativeG2p {
   /** Gets the model file `file` of `language` ready: the symbols that the model writes. A Left says why there is no file. */
   load(language: NarrationLanguage, file: PinnedFile): Promise<Either<string, readonly string[]>>;

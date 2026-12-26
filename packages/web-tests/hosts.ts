@@ -50,21 +50,10 @@ export const ENGLISH_WEIGHTS = englishWeights;
 export const SITE_WEIGHTS = await siteUrlOf(bag, ENGLISH_WEIGHTS);
 
 /** The files of the English G2P. */
-export const ENGLISH_G2P = CATALOG.textModels.filter((one) => one.language === "en").flatMap((one) => one.files);
+const ENGLISH_G2P = CATALOG.textModels.filter((one) => one.language === "en").flatMap((one) => one.files);
 
-/** Whether `path` is the model file of the English G2P. The page reads it when a worker first reads text. */
+/** Whether `path` is the model file of the English G2P. No page asks for it. */
 export const isG2pFile = (path: string): boolean => /\/g2p_en-[0-9a-f]{8}\.safetensors$/.test(path);
-
-const SITE_URLS = new Map<string, string>([[ENGLISH_WEIGHTS.sha256, SITE_WEIGHTS]]);
-for (const file of [...ENGLISH_G2P, ...CATALOG.voices.flatMap((voice) => voice.files)])
-  SITE_URLS.set(file.sha256, await siteUrlOf(bag, file));
-
-/** Where a site with copies serves `file`, from the site root. */
-export function siteUrl(file: PinnedFile): string {
-  const url = SITE_URLS.get(file.sha256);
-  if (url == null) throw new Error(`no place for ${file.name}`);
-  return url;
-}
 
 /** Whether `url` is aula-voice's weight file of a site. */
 export const isSiteWeights = (url: string): boolean => new URL(url).pathname.endsWith(`/${SITE_WEIGHTS}`);

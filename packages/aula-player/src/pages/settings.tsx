@@ -39,7 +39,6 @@ import {
 } from "../ui/state.ts";
 import type { Shell } from "../shell.ts";
 import type { DialogsShell } from "./dialogs.tsx";
-import type { Pauses } from "aula-project";
 import { fill, type UiStrings } from "../ui-catalog/index.ts";
 
 /** The classes of a row of the settings menu. */
@@ -122,24 +121,19 @@ const captionsText = (strings: UiStrings, { on, size }: KeptCaptions): string =>
     ? `${valueLabel(strings, MENU_OPTIONS.captions[0].options, on)} · ${valueLabel(strings, MENU_OPTIONS.captions[1].options, size)}`
     : valueLabel(strings, MENU_OPTIONS.captions[0].options, on);
 
-/** The text of the pauses: "2 s · 1 s" (between paragraphs, then between sentences). */
-const pausesText = ({ paragraphPauseSeconds, sentencePauseSeconds }: Pauses): string =>
-  `${String(paragraphPauseSeconds)} s · ${String(sentencePauseSeconds)} s`;
-
 /** The text of the mix: its distance under the voice, "28 LU under the voice", in the
  * language of `text` (#1459). */
 const mixText = (strings: UiStrings, { underVoiceLu }: MusicMix): string =>
   fill(strings.menu.level, { value: underVoiceLu });
 
 /** The text of the value of each setting in the menu: the label of its option in the table of the
- * settings, or its own text (the captions, the pauses, the mix and the narrator). */
+ * settings, or its own text (the captions, the mix and the narrator). */
 const texts = (strings: UiStrings, state: UiState): { [K in MenuSetting]: (value: SettingValues[K]) => string } => ({
   narrator: (voice) => shownName(state, voice),
   captions: (value) => captionsText(strings, value),
   captionColors: (colors) => valueLabel(strings, MENU_OPTIONS.colors[0].options, colors),
   captionWords: (on) => valueLabel(strings, MENU_OPTIONS.words[0].options, on),
   speed: (speed) => labelOf(MENU_OPTIONS.speed[0].options, speed),
-  pauses: pausesText,
   mix: (value) => mixText(strings, value),
   mode: (mode) => valueLabel(strings, MENU_OPTIONS.mode[0].options, mode),
 });
@@ -268,7 +262,7 @@ function Reset({ state, id, strings }: { state: UiState; id: MenuRowId; strings:
   );
 }
 
-/** A number field of the Pauses or the Music submenu, controlled by the state. While the viewer
+/** A number field of the Music submenu, controlled by the state. While the viewer
  * types, the state keeps the text (`field input`) and the field shows it; leaving the field or
  * Enter applies its number (`field change`). A step (the stepper, an arrow key or the wheel: an
  * `input` event with no `inputType`) applies at once. Otherwise the field shows the number of its
@@ -368,31 +362,6 @@ function OptionsPanel({
           })}
         </div>
       ))}
-    </div>
-  );
-}
-
-/** The submenu of the pauses: a field for each pause, in seconds. */
-function PausesPanel({
-  state,
-  send,
-  hidden,
-  strings,
-}: {
-  state: UiState;
-  send: (event: UiEvent) => void;
-  hidden: boolean;
-  strings: UiStrings;
-}) {
-  return (
-    <div className="panel" data-panel="pauses" hidden={hidden}>
-      <Back id="pauses" strings={strings} />
-      <Note id="pauses" strings={strings} />
-      <Reset state={state} id="pauses" strings={strings} />
-      <div role="group" aria-label={rowLabel(strings, "pauses")} className="flex flex-col">
-        <NumberField state={state} send={send} id="pause:paragraph" label={strings.menu.betweenParagraphs} min={0} />
-        <NumberField state={state} send={send} id="pause:sentence" label={strings.menu.betweenSentences} min={0} />
-      </div>
     </div>
   );
 }
@@ -521,7 +490,6 @@ function SettingsMenu({
       {OPTION_ROWS.map((id) => (
         <OptionsPanel key={id} state={state} id={id} hidden={shown !== id} strings={strings} />
       ))}
-      <PausesPanel state={state} send={send} hidden={shown !== "pauses"} strings={strings} />
       <MixPanel state={state} send={send} hidden={shown !== "mix"} strings={strings} />
     </div>
   );

@@ -9,10 +9,8 @@
 
 import type { Capabilities, Capability } from "@beff/diy";
 
-import { type Diagnostic, type Either, error, PROVIDE } from "aula-engine";
+import { type Diagnostic, type Either, error } from "aula-engine";
 import type { BundleInput, RepositoryBundle } from "aula-engine/site";
-
-import { BROWSER_TARGETS } from "./browsers.ts";
 
 /** Bundles a repository. A Left has the errors of its code. */
 export type Bundle = (input: BundleInput) => Promise<Either<Diagnostic[], RepositoryBundle>>;
@@ -21,12 +19,9 @@ export type BundleCapability = Capability<"bundle", Bundle>;
 /** Bare specifiers and the URLs of their modules. */
 export type ImportMap = Readonly<Record<string, string>>;
 
-/** The packages that the player provides: external in every bundle. */
-const PROVIDED: readonly string[] = ["@beff/aula", "@beff/aula-method"];
-
-/** The names by which a bundle imports the packages that the player provides. Each host
- * links them to its own module URLs when it writes the files (`linkBundle` of `Site`). */
-export const PROVIDED_IMPORTS: ImportMap = Object.fromEntries(PROVIDED.map((name) => [name, `${PROVIDE}${name}`]));
+/** The packages of aula, which are external in every bundle: a host links them to its own module URLs when it writes the
+ * files (`linkBundle` of `Site`). */
+export const PROVIDED: readonly string[] = ["@beff/aula", "@beff/aula-method"];
 
 /** The start of the name of a source in the source maps of a bundle, before its path from the root. */
 export const SOURCE_PREFIX = "tree:";
@@ -41,8 +36,7 @@ export const bundleRepository = (
   capabilities: Capabilities<BundleCapability>,
   root: string,
   entry: RepositoryEntry,
-): Promise<Either<Diagnostic[], RepositoryBundle>> =>
-  capabilities.bundle({ root, ...entry, provided: PROVIDED, browsers: BROWSER_TARGETS });
+): Promise<Either<Diagnostic[], RepositoryBundle>> => capabilities.bundle({ root, ...entry, provided: PROVIDED });
 
 /** The folder of a path from the root. */
 export function dirname(path: string): string {

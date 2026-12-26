@@ -1,30 +1,18 @@
-# ADR 02: Worker pools
+# ADR 02: The workers of a page and the isolates of a command
 
-The page of a video has one pool of Web Workers. It speaks the sentences, builds the video and draws frames while the video plays. The commands do the work on the chapters in several V8 isolates. That is [another pool](#the-isolates-of-a-command). The next sections are about the page.
+A page has a fixed set of workers, each with one job. A command does the work on the chapters in several V8 isolates.
 
-## Dispatch
+## The workers of a page
 
-1. **One queue.** A task names a module, an exported function and one argument. The pool dispatches the first waiting task that has a compatible idle worker. A busy dedicated worker therefore blocks only its own tasks. The caller keeps the results in order.
-2. **The core has no platform in it.** The [pool](../../packages/aula-project/src/pool.ts) owns the queue, worker state, protocol and scheduling rules. The [browser transport](../../packages/aula-player/src/pool/pool-browser.ts) gives it Web Workers.
-3. **A task never waits for another task on the pool.** Otherwise all workers could wait at once. Only the page has a pool. Task capabilities exclude the pool. Calling `run` in a worker fails with `task-in-task`. The page splits work into tasks, such as one sentence.
+| Worker | Its job | Where |
+| --- | --- | --- |
+| `aula-paint` | It loads the saved files, mixes the sound and paints each frame | Each page |
+| `aula-voice` | It speaks one sentence at a time | Only [a dynamic page](64-a-player-is-dynamic-or-prebuilt.md) |
 
-## Shared workers
-
-Start workers for waiting tasks up to the pool limit. The [player build](06-player-buffer.md) controls how much work it submits. A worker loads a module on demand. Prefer an idle worker that has already run that module to avoid loading another copy.
-
-The [page](../../packages/aula-player/src/pool/page-pool.ts) allows one or two shared workers. It reserves a logical CPU for the page and budgets half the reported device memory when available.
-
-Keep idle workers.
-
-## Dedicated workers
-
-Tasks with the same affinity run in order on one dedicated worker. It keeps its state, takes no other tasks, and is exempt from the shared worker count. The player keeps the build on one worker and the canvas on another. A canvas cannot move between workers.
-
-## Data and failures
-
-The page compiles the engine modules once and sends them to workers. Each worker gets its own copy of the bytes of a hosted file, and its engine copies them into its own WebAssembly memory.
-
-A task error fails that task and leaves the worker available. A worker that stops during a task fails that task. The next task can start a replacement. A startup failure fails the pool because a replacement would face the same problem.
+1. **One copy of the voice model.** The model and its working memory are the largest part of a page that speaks. A second worker would double them. WebAssembly memory never gets smaller, so the page starts the worker one time and keeps it.
+2. **The voice takes its next sentence only when it ends one.** The Rust module of the paint worker picks it: the first sentence with no sound from the position of the viewer. So a seek waits for one sentence at most, and no list of old work stays.
+3. **The voice worker decides nothing.** It gets the tokens of a sentence and their lengths, and gives the samples.
+4. **A worker that stops is an error of the page.** Nothing starts it again.
 
 ## The isolates of a command
 

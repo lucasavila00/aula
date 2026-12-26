@@ -144,10 +144,11 @@ export type {
 export type { BedPick } from "./generated/interfaces/aula-engine-music.js";
 export type {
   CueSpeech,
+  MeasuredCue,
+  MeasuredSentence,
   Sentence,
   SentenceSpeech,
   SentenceTime,
-  SpeechClock,
   TokenBatch,
   VoiceAnswer,
   VoiceCall,
@@ -188,7 +189,7 @@ export {
 } from "./run.ts";
 export type { ChapterResult, Host, MediaSource, StackFrame } from "./run.ts";
 export { OP, SamplerModule, SceneSampler, getSamplerMemoized } from "./sampler.ts";
-export type { LoadRequest, SavedVideo, SavedVideoFile } from "./saved-video.ts";
+export type { LoadRequest, SavedVideo, SpokenSentence } from "./saved-video.ts";
 export type { FrameCommands, SceneInfo, TextureLevel } from "./sampler.ts";
 export { copyScene, readScene } from "./scene.ts";
 export type { SceneData } from "./scene.ts";
@@ -222,7 +223,6 @@ export {
   OP_WORDS,
   ORIGIN,
   PIXEL_WIDTH,
-  PROVIDE,
   PURE_YELLOW,
   RIGHT,
   SLOT,
@@ -247,9 +247,7 @@ export {
   timeline,
   unclearWords,
   unclearWordsFrom,
-  savedScript,
   videoMarkdown,
-  videoScript,
   videoPace,
 } from "./text.ts";
 export type { NarrationScript } from "./text.ts";

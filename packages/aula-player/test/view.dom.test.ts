@@ -46,7 +46,6 @@ const moment = (changes: Partial<Moment>): Moment => ({
   waiting: false,
   loading: false,
   wait: null,
-  error: null,
   chapter: 0,
   ready: [{ start: 0, end: 10 }],
   readyEnd: 10,
@@ -77,26 +76,15 @@ test("a wait: the indicator names its step and the chapter has the ring; the sou
     page.chapters(CHAPTERS, 40);
   });
   shown(() => {
-    page.render(waiting({ kind: "speak", chapter: 1, done: 1, total: 3 }, 1));
+    page.render(waiting({ kind: "sound", chapter: 1 }, 1));
   });
-  expect(busy()).toBe("Making the speech of chapter 1… 1/3 cues");
+  expect(busy()).toBe("Preparing the sound of chapter 1…");
   expect(rings()).toEqual([1]);
   shown(() => {
     page.render(moment({ chapter: 1 }));
   });
   expect(busy()).toBe("");
   expect(rings()).toEqual([]);
-});
-
-test("a failed build shows its error in the indicator", () => {
-  shown(() => {
-    page.chapters(CHAPTERS, 40);
-  });
-  shown(() => {
-    page.render(moment({ error: "The video could not be built.", chapter: 1 }));
-  });
-  expect(busy()).toBe("The video could not be built.");
-  expect(page.busy.getAttribute("data-wait")).toBe("failed");
 });
 
 test("the play button, the time, the seek bar and the playback state follow the moment", () => {
@@ -130,14 +118,14 @@ test("the label of the seek bar names the place under the pointer: its chapter, 
     page.chapters(CHAPTERS, 40);
   });
   shown(() => {
-    page.render(moment({ making: { start: 25, end: 35, wait: { kind: "draw", chapter: 3 } } }));
+    page.render(moment({ making: { start: 25, end: 35, wait: { kind: "picture", chapter: 3 } } }));
   });
   expect(page.tip.hidden).toBe(true);
   page.hoverAt(0.125);
   expect(page.tip.hidden).toBe(false);
   expect(page.tip.textContent).toBe("0:05 · Title · Ready");
   page.hoverAt(0.75);
-  expect(page.tip.textContent).toBe("0:30 · Three · Drawing chapter 3…");
+  expect(page.tip.textContent).toBe("0:30 · Three · Loading chapter 3…");
   page.hoverAt(0.95);
   expect(page.tip.textContent).toBe("0:38 · Three · Not made yet");
   // The pointer leaves the bar.
@@ -251,26 +239,25 @@ const BLOCKS: CaptionBlock[] = [
 const marked = (root: ParentNode, selector: string): string[] =>
   [...root.querySelectorAll(`${selector}[aria-current="true"]`)].map((element) => element.textContent);
 
-/** A drawn chapter of the transcript that starts at `start`, with `blocks`. */
+/** A chapter of the transcript that starts at `start`, with `blocks`. */
 const timed = (title: string, start: number, blocks: CaptionBlock[]): Transcribed => ({
   title,
   start,
   blocks,
-  timed: true,
 });
 
-/** The transcript of two drawn chapters: the first two blocks, then the last one. */
+/** The transcript of two chapters: the first two blocks, then the last one. */
 const TRANSCRIPT: Transcribed[] = [timed("Title", 0, BLOCKS.slice(0, 2)), timed("Six", 60, BLOCKS.slice(2))];
 
 /** The moment at `now` of a video of 70 s, with the caption there as the player finds it
- * (`captionAt`) in the drawn chapters of `transcript`. */
+ * (`captionAt`) in the chapters of `transcript`. */
 const playing = (now: number, transcript: readonly Transcribed[]): Moment => {
-  const chapter = transcript.findIndex((c) => c.timed && captionAt(c.blocks, now) != null);
+  const chapter = transcript.findIndex((c) => captionAt(c.blocks, now) != null);
   const at = chapter < 0 ? null : captionAt(transcript[chapter]?.blocks ?? [], now);
   return moment({ now, duration: 70, caption: at && { chapter, ...at } });
 };
 
-test("the transcript is text: for each drawn chapter its title as a heading, then a paragraph for each caption block that starts with its time; the block at the position is the current one", () => {
+test("the transcript is text: for each chapter its title as a heading, then a paragraph for each caption block that starts with its time; the block at the position is the current one", () => {
   shown(() => {
     page.transcript(TRANSCRIPT);
   });
@@ -364,7 +351,7 @@ test("the transcript marks the word at the position: the last one that starts at
   expect(clicked).toEqual([64]);
 });
 
-test("a new chapter keeps the rows of the drawn chapters: the focused button keeps the focus, and the marks stay right", () => {
+test("a new chapter keeps the rows of the chapters: the focused button keeps the focus, and the marks stay right", () => {
   const [title, six] = TRANSCRIPT;
   if (!title || !six) throw new Error("view.dom.test: the transcript has two chapters");
   shown(() => {
@@ -405,12 +392,11 @@ const later = <T extends Pick<CaptionBlock, "start" | "end" | "words">>(b: T): T
   words: b.words.map((w) => ({ ...w, start: videoTime((w.start?.seconds ?? 0) + 1) })),
 });
 
-test("a chapter with no times shows its text in grey rows with no time, no marks and no control; its times come into the same rows", () => {
+test("another voice gives other times to the same text: the rows stay, and the focus too", () => {
   const clicked: number[] = [];
   page.onChapter = (start) => clicked.push(start);
-  const untimed = TRANSCRIPT.map((c) => ({ ...c, timed: false }));
   shown(() => {
-    page.transcript(untimed);
+    page.transcript(TRANSCRIPT);
   });
   const text = transcriptText();
   const rows = (): HTMLElement[] => [...text.querySelectorAll<HTMLElement>("p")];
@@ -419,39 +405,9 @@ test("a chapter with no times shows its text in grey rows with no time, no marks
       if (part.tagName === "H2") return `# ${part.textContent}`;
       const at = part.querySelector<HTMLElement>("button.at");
       const time = at && !at.hidden ? at.textContent : "no time";
-      return `${part.classList.contains("untimed") ? "untimed " : ""}${time} | ${part.querySelector(".text")?.textContent ?? ""}`;
+      return `${time} | ${part.querySelector(".text")?.textContent ?? ""}`;
     });
-  expect(lines()).toEqual([
-    "# Title",
-    "untimed no time | The title.",
-    "untimed no time | First line second line.",
-    "# Six",
-    "untimed no time | Later.",
-  ]);
-  shown(() => {
-    page.render(moment({ now: 3.2, duration: 70, caption: null }));
-  });
-  expect(marked(text, "p")).toEqual([]);
-  expect(marked(text, ".word")).toEqual([]);
-  // A grey row has no control: a click on it, or on a word of it, gives nothing.
-  expect(text.querySelectorAll("button.at:not([hidden])")).toHaveLength(0);
-  shown(() => {
-    rows()[1]?.click();
-  });
-  shown(() => {
-    text.querySelectorAll<HTMLElement>(".word")[6]?.click();
-  });
-  expect(clicked).toEqual([]);
-  const sections = [...text.querySelectorAll("section")];
   const before = rows();
-  const words = [...text.querySelectorAll(".word")];
-  // The times come: the same elements get them.
-  shown(() => {
-    page.transcript(TRANSCRIPT);
-  });
-  expect([...text.querySelectorAll("section")]).toEqual(sections);
-  expect(rows().every((row, i) => row === before[i])).toBe(true);
-  expect([...text.querySelectorAll(".word")].every((word, i) => word === words[i])).toBe(true);
   expect(lines()).toEqual(["# Title", "0:00 | The title.", "0:02 | First line second line.", "# Six", "1:04 | Later."]);
   shown(() => {
     page.render(playing(3.2, TRANSCRIPT));
@@ -471,12 +427,6 @@ test("a chapter with no times shows its text in grey rows with no time, no marks
   expect(document.activeElement).toBe(button);
   expect(rows().every((row, i) => row === before[i])).toBe(true);
   expect(lines()[2]).toBe("0:03 | First line second line.");
-  // The build drops the drawing: the rows stay, grey again.
-  shown(() => {
-    page.transcript([title, { ...six, timed: false }]);
-  });
-  expect(rows().every((row, i) => row === before[i])).toBe(true);
-  expect(lines().at(-1)).toBe("untimed no time | Later.");
   expect(clicked).toEqual([]);
 });
 
@@ -511,7 +461,7 @@ test("clear empties the stage, the chapters and the indicator of the video befor
     page.chapters(CHAPTERS, 40);
   });
   shown(() => {
-    page.render(waiting({ kind: "draw", chapter: 2 }, 2));
+    page.render(waiting({ kind: "picture", chapter: 2 }, 2));
   });
   page.embed({
     key: "a",
@@ -521,9 +471,6 @@ test("clear empties the stage, the chapters and the indicator of the video befor
     offset: 0,
     playing: false,
     speed: 1,
-  });
-  shown(() => {
-    page.fail("The video could not be built.", []);
   });
   expect(page.stage.querySelector(".embed")).not.toBeNull();
   shown(() => {
@@ -596,7 +543,7 @@ const stubMedia = (media: HTMLMediaElement): { paused: boolean; currentTime: num
 };
 
 /** The error the side column shows, or null. */
-const shownError = (): string | null | undefined => page.side.state.error?.message;
+const shownError = (): string | null | undefined => page.side.state.error;
 
 test("a clip whose file is missing shows an error naming its path, never a silent poster", async () => {
   page.clipUrls(() => clipUrl(null));
@@ -683,7 +630,7 @@ test("a play() aborted by our own pause or seek shows no error, and the next pla
   expect(held.pauses).toBe(1);
   pending.at(-1)?.reject(namedError("AbortError", "The play() request was interrupted by a call to pause()"));
   await flushClip();
-  expect(shownError()).toBeUndefined();
+  expect(shownError()).toBeNull();
   // Playing again asks again; our seek to a later offset interrupts that pending play instead.
   shown(() => {
     page.embed(aClip({ playing: true }));
@@ -695,7 +642,7 @@ test("a play() aborted by our own pause or seek shows no error, and the next pla
   expect(held.currentTime).toBe(2);
   pending.at(-1)?.reject(namedError("AbortError", "The play() request was interrupted"));
   await flushClip();
-  expect(shownError()).toBeUndefined();
+  expect(shownError()).toBeNull();
   expect(query(".error").hidden).toBe(true);
   // An abort with no pause or seek of ours since that play either: this page is the element's sole
   // author, so an aborted play is its own interruption however it arrived, and nothing shows.
@@ -707,7 +654,7 @@ test("a play() aborted by our own pause or seek shows no error, and the next pla
   expect(plays).toBe(3);
   pending.at(-1)?.reject(namedError("AbortError", "The play() request was interrupted"));
   await flushClip();
-  expect(shownError()).toBeUndefined();
+  expect(shownError()).toBeNull();
   // And the next playing frame asks again (the media is paused again after the rejection).
   held.paused = true;
   shown(() => {
@@ -731,7 +678,7 @@ test("a media error event surfaces once, naming the clip, and embed asks play() 
     },
   });
   await flushClip();
-  expect(shownError()).toBeUndefined();
+  expect(shownError()).toBeNull();
   shown(() => {
     media.dispatchEvent(new Event("error"));
   });
@@ -864,7 +811,7 @@ test("the controls hide while the video plays, and show when it does not; the ce
   expect(page.box.getAttribute("data-controls")).toBe("hidden");
   expect(page.centerPlay.getAttribute("aria-label")).toBe("Pause");
   shown(() => {
-    page.render(waiting({ kind: "draw", chapter: 0 }, 0));
+    page.render(waiting({ kind: "picture", chapter: 0 }, 0));
   });
   expect(page.box.getAttribute("data-controls")).toBe("shown");
   expect(page.box.getAttribute("data-loading")).toBe("true");

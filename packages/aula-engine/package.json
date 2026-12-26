@@ -22,6 +22,7 @@
     "./lazy": "./src/lazy.ts",
     "./errors": "./src/errors.ts",
     "./capability": "./src/capability.ts",
+    "./browser-voice": "./src/browser-voice.ts",
     "./core-files": "./src/core-files.ts",
     "./run-storage": "./src/run-storage.ts",
     "./mark.svg": "./src/mark.svg",

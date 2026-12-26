@@ -9,14 +9,15 @@ import {
   type AssetsCapability,
   fault,
   getEngineMemoized,
+  type MeasuredSentence,
   once,
   type RunStorageCapability,
   type Sentence,
   textEngine,
   type VoiceCall,
 } from "aula-engine";
-import { type Narrator, type Narrators, nothingToSay } from "aula-voice";
-import { checkVoiceFiles, type FsCapability, hostedPath, keptSpeech, keptTime } from "aula-voice/program";
+import { type MeasuringNarrator, type Narrators, nothingToSay } from "aula-voice";
+import { checkVoiceFiles, type FsCapability, hostedPath, keptMeasured, keptSpeech, keptTime } from "aula-voice/program";
 
 import type { NativeCall, NativeVoiceCapability } from "./capabilities.ts";
 import { getCloud } from "./cloud.ts";
@@ -32,7 +33,11 @@ const getVersionMemoized = (capabilities: Capabilities<FsCapability | RunStorage
   once(capabilities, "aula-version", () => cliVersion(capabilities));
 
 /** The narrator of `language` in native code: its live voice, whose weight file is in the asset cache `cache`. */
-function nativeNarrator(capabilities: NarratingCapabilities, cache: string, language: NarrationLanguage): Narrator {
+function nativeNarrator(
+  capabilities: NarratingCapabilities,
+  cache: string,
+  language: NarrationLanguage,
+): MeasuringNarrator {
   const callOf = async (sentence: Sentence, { g2p, tokens }: VoiceCall): Promise<NativeCall> => {
     const { site } = await getEngineMemoized(capabilities);
     const weights = site.voiceFiles(language)[0] ?? fault(`no weight file for ${language}`, "report it");
@@ -40,15 +45,21 @@ function nativeNarrator(capabilities: NarratingCapabilities, cache: string, lang
     if (file._tag === "Left") fault(file.left);
     return { file: file.right, tokens: [...tokens], g2p, text: sentence.plain };
   };
+  const say = async (sentence: Sentence): Promise<MeasuredSentence> => {
+    const { tts } = await textEngine(capabilities, language);
+    const call = tts.voiceCallOf(sentence, language);
+    if (call.tag === "err") throw nothingToSay(sentence);
+    const { samples, sound, ...said } = await capabilities.nativeVoice.speak(await callOf(sentence, call.val));
+    const frames = Uint32Array.from(said.frames);
+    const speech = tts.placeSpeech(sentence, language, { samples, sound, frames });
+    if (speech.tag === "err") throw nothingToSay(sentence);
+    return { speech: speech.val, sound, tokens: call.val.tokens, frames };
+  };
   return {
-    speak: async (sentence) => {
-      const { tts } = await textEngine(capabilities, language);
-      const call = tts.voiceCallOf(sentence, language);
-      if (call.tag === "err") throw nothingToSay(sentence);
-      const { frames, ...said } = await capabilities.nativeVoice.speak(await callOf(sentence, call.val));
-      const spoken = tts.placeSpeech(sentence, language, { ...said, frames: Uint32Array.from(frames) });
-      if (spoken.tag === "err") throw nothingToSay(sentence);
-      return spoken.val;
+    speak: async (sentence) => (await say(sentence)).speech,
+    measure: async (sentences, pause) => {
+      const spoken = await Promise.all(sentences.map(say));
+      return (await getEngineMemoized(capabilities)).tts.joinMeasured(spoken, pause);
     },
     predict: async (sentence) => {
       const { tts } = await textEngine(capabilities, language);
@@ -67,7 +78,7 @@ function nativeNarrator(capabilities: NarratingCapabilities, cache: string, lang
 export function keptNarrators(capabilities: NarratingCapabilities, cache: string): Narrators {
   const files = async (language: NarrationLanguage) =>
     checkVoiceFiles(capabilities, cache, await getCloud(capabilities), language);
-  const ready = async (language: NarrationLanguage): Promise<Narrator> => {
+  const ready = async (language: NarrationLanguage): Promise<MeasuringNarrator> => {
     const result = await files(language);
     if (result._tag === "Left") {
       const { site } = await getEngineMemoized(capabilities);
@@ -80,6 +91,10 @@ export function keptNarrators(capabilities: NarratingCapabilities, cache: string
     of: (language) => ({
       speak: (sentence) =>
         keptSpeech(capabilities, cache, language, sentence, async () => (await ready(language)).speak(sentence)),
+      measure: (sentences, pause) =>
+        keptMeasured(capabilities, cache, language, sentences, pause, async () =>
+          (await ready(language)).measure(sentences, pause),
+        ),
       predict: async (sentence) =>
         keptTime(capabilities, cache, await getVersionMemoized(capabilities), language, sentence, async () =>
           (await ready(language)).predict(sentence),

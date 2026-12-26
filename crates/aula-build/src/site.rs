@@ -95,11 +95,11 @@ fn link_ids(scope: Scope<'_, '_, '_>, args: Args<'_>, given: Return<'_>) {
     }
 }
 
-/// `linkBundle(code, player)`: the linked code.
+/// `linkBundle(code, provided)`: the linked code.
 fn link_bundle(scope: Scope<'_, '_, '_>, args: Args<'_>, mut given: Return<'_>) {
     let input = arguments::<(String, Vec<(String, String)>)>(scope, &args, 2, "site.linkBundle");
-    let Some((code, player)) = input else { return };
-    given.set(string(scope, &aula_site::link_bundle(&code, &player)).into());
+    let Some((code, provided)) = input else { return };
+    given.set(string(scope, &aula_site::link_bundle(&code, &provided)).into());
 }
 
 /// The array `[path, bytes][]`.
@@ -132,7 +132,7 @@ fn site_files(scope: Scope<'_, '_, '_>, args: Args<'_>, given: Return<'_>) {
     let Some(media) = media(scope, args.get(5)) else {
         return throw_type(scope, "site.siteFiles: give the path and the Uint8Array of each file");
     };
-    options.code.media = media;
+    options.media = media;
     let files = aula_site::site_files(&videos, &source, &page, &page_files, &options);
     answer(scope, given, &Either::from(files));
 }

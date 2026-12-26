@@ -1,24 +1,26 @@
-// The saved video of a prebuilt page (crates/aula-stage/src/saved.rs), in the module of the sampler
+// The saved video of the page (crates/aula-stage/src/saved.rs), in the module of the sampler
 // (crates/aula-sampler): which files to load at a position, and the sound of the player from the loaded parts. This file
 // only moves the values in and out of the memory of the module.
 
 import { fault } from "./errors.ts";
 import type { Time } from "./generated/interfaces/aula-engine-engine.js";
+import type { BedMix } from "./generated/interfaces/aula-engine-music.js";
 import type { SamplerExports } from "./generated/sampler-exports.ts";
 
-/** A scene or a picture of a video. */
-export interface SavedVideoFile {
-  kind: "scene" | "picture";
-  /** Its size. */
-  bytes: number;
-  /** The chapters that show it, in order. */
-  chapters: readonly number[];
+/** The exports that a core module needs to take bytes and to tell its error. */
+interface Staged {
+  memory: { buffer: ArrayBuffer };
+  stage(length: number): number;
+  error_ptr(): number;
+  error_len(): number;
 }
 
-/** The samples of the sound of a chapter, and of its music after them. */
-export interface SavedVideoSound {
-  samples: number;
-  tail: number;
+/** A sentence that the voice speaks: its place in the video, and its tokens followed by the frames of each one. */
+export interface SpokenSentence {
+  chapter: number;
+  cue: number;
+  index: number;
+  sentence: Uint32Array<ArrayBuffer>;
 }
 
 /** The timeline of a saved video, from its samples. */
@@ -47,8 +49,7 @@ export function savedTimeline(
   return { sampleRate, chapters, times: new Map([...samples].map((sample) => [sample, { sample, seconds: next() }])) };
 }
 
-/** A request for the bytes `first` to `last` of the file `file`: the sound of chapter `n` is file `n`, and the scenes and
- * the pictures come after the sounds. */
+/** A request for the bytes `first` to `last` of the file `file` (`SavedVideo.names`). */
 export interface LoadRequest {
   id: number;
   file: number;
@@ -64,7 +65,7 @@ export interface VideoPiece {
 }
 
 /** Writes the bytes of `data` where the next call of the module reads them. */
-export function stage(e: SamplerExports, data: Uint8Array | Int32Array | Uint32Array): void {
+export function stage(e: Staged, data: Uint8Array | Int32Array | Uint32Array | Float32Array): void {
   const at = e.stage(data.byteLength);
   new Uint8Array(e.memory.buffer, at, data.byteLength).set(
     new Uint8Array(data.buffer, data.byteOffset, data.byteLength),
@@ -72,23 +73,49 @@ export function stage(e: SamplerExports, data: Uint8Array | Int32Array | Uint32A
 }
 
 /** The error that the last call of the module kept. */
-export const problemOf = (e: SamplerExports): string =>
+export const problemOf = (e: Staged): string =>
   new TextDecoder().decode(new Uint8Array(e.memory.buffer, e.error_ptr(), e.error_len()));
 
 /** The open video of the module: a module has one. */
 export class SavedVideo {
   readonly #exports: SamplerExports;
 
+  /** The name of each file, by its index. */
+  readonly names: readonly string[];
+
   /** @internal Made by `SamplerModule.openVideo`. */
-  constructor(exports: SamplerExports, sounds: readonly SavedVideoSound[], files: readonly SavedVideoFile[]) {
+  constructor(exports: SamplerExports, times: Uint8Array) {
     this.#exports = exports;
-    const list = [
-      sounds.length,
-      ...sounds.flatMap(({ samples, tail }) => [samples, tail]),
-      ...files.flatMap(({ kind, bytes, chapters }) => [kind === "scene" ? 0 : 1, bytes, chapters.length, ...chapters]),
-    ];
-    stage(exports, new Uint32Array(list));
-    this.#check(exports.saved_open());
+    stage(exports, times);
+    const length = exports.saved_open();
+    this.#check(length);
+    this.names = new TextDecoder().decode(this.#bytes(length)).split("\n");
+  }
+
+  /** Takes the WAV file of the stem `index` of the music. */
+  stem(index: number, wav: Uint8Array): void {
+    stage(this.#exports, wav);
+    this.#check(this.#exports.saved_stem(index));
+  }
+
+  /** The player plays the music with the mix `mix`. Each stem came before. */
+  music(mix: BedMix): void {
+    const { pulse, piano, pad, bass } = mix.ducksDb;
+    const times = [mix.holdSeconds, mix.duckLeadSeconds, mix.releaseDelaySeconds, mix.duckReleaseSeconds] as const;
+    this.#check(this.#exports.saved_music(mix.underVoiceLu, ...times, mix.cardDuckDb, pulse, piano, pad, bass));
+  }
+
+  /** The sentence to speak next: null when there is none. */
+  next(): SpokenSentence | null | undefined {
+    const [chapter, cue, index, ...sentence] = this.#words(this.#exports.saved_next());
+    if (chapter == null || cue == null || index == null) return null;
+    return { chapter, cue, index, sentence: new Uint32Array(sentence) };
+  }
+
+  /** Takes the speech of a sentence of `next`. */
+  speech({ chapter, cue, index }: Omit<SpokenSentence, "sentence">, samples: Float32Array): void {
+    stage(this.#exports, samples);
+    this.#check(this.#exports.saved_speech(chapter, cue, index));
   }
 
   /** The player plays at `rate` samples a second. No piece is made before. */
@@ -135,14 +162,7 @@ export class SavedVideo {
 
   /** Takes the bytes of the loaded scene or picture `file`, one time: keep them while `files` has it. */
   take(file: number): Uint8Array<ArrayBuffer> {
-    const e = this.#exports;
-    const length = e.saved_take(file);
-    return new Uint8Array(e.memory.buffer.slice(e.saved_bytes_ptr(), e.saved_bytes_ptr() + length));
-  }
-
-  /** The first sample of each chapter in the sound of the player. */
-  starts(): number[] {
-    return this.#words(this.#exports.saved_starts());
+    return this.#bytes(this.#exports.saved_take(file));
   }
 
   /** Makes the next piece after the position: null when no piece can be made now. */
@@ -162,6 +182,11 @@ export class SavedVideo {
   /** The indexes of the pieces that the player keeps. Another piece that `make` gave is not valid any more. */
   pieces(): number[] {
     return this.#words(this.#exports.saved_pieces());
+  }
+
+  #bytes(length: number): Uint8Array<ArrayBuffer> {
+    const e = this.#exports;
+    return new Uint8Array(e.memory.buffer.slice(e.saved_bytes_ptr(), e.saved_bytes_ptr() + length));
   }
 
   #words(length: number): number[] {

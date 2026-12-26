@@ -35,7 +35,8 @@ test("the page plays the saved scenes and sounds of the site, with no engine, no
   const [name = "", ...others] = files.filter(isTimes);
   expect(others).toEqual([]);
   const times: VideoTimes = JSON.parse(readFileSync(join(folder, name), "utf8"));
-  const sounds = times.chapters.map(({ sound }) => sound);
+  const sounds = times.chapters.flatMap(({ sound }) => (sound.kind === "saved" ? [sound.file] : []));
+  expect(sounds).toHaveLength(times.chapters.length);
   /** The scenes that the player shows. The site has the thumbnail and the texts of the slides too. */
   const scenes = times.chapters.flatMap(({ scene }) => [scene.scene, ...scene.pictures].map((file) => file.name));
   const asked: string[] = [];
@@ -70,7 +71,7 @@ test("the page plays the saved scenes and sounds of the site, with no engine, no
   await expect.poll(length, { timeout: 60_000 }).toBeCloseTo(samples / 24_000, 3);
   const before = await length();
   audio.resolve(undefined);
-  await expect(main).toHaveAttribute("data-build", "done", { timeout: 60_000 });
+  await expect(main).toHaveAttribute("data-working", "false", { timeout: 60_000 });
   expect(await length()).toBe(before);
 
   const row = (label: RegExp) => page.getByRole("menuitem", { name: label });
@@ -141,10 +142,7 @@ test("the page shows the skeleton of the video before the stylesheet and the sce
   // The page paints with no stylesheet.
   await expect.poll(() => page.evaluate(() => window.performance.getEntriesByName("first-paint").length)).toBe(1);
   const place = await picture.boundingBox();
-  // The page has nothing of the loading card. A screen reader gets one word.
-  const html = await page.content();
-  expect(html).not.toContain("splash-stages");
-  expect(html).not.toContain("Loading the engine");
+  // A screen reader gets one word.
   await expect(skeleton.getByRole("status")).toHaveText("Loading", { useInnerText: true });
 
   // The spinner is not visible before its delay, and is visible after its fade.

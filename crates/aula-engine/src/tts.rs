@@ -13,9 +13,9 @@ use aula_voice_tts::{Engine, G2p, HOP, Options, SAMPLE_RATE};
 use crate::bindings::aula::engine::types::Diagnostic;
 use crate::bindings::exports::aula::engine::engine::LexiconEntry;
 use crate::bindings::exports::aula::engine::tts::{
-    CueClock, CueSpeech, CueTime, CueTiming, Encoding, Guest, GuestTtsModel, MissingSpeech,
-    NoSpeech, Sentence, SentenceSpeech, SentenceTime, SpeakOptions, SpeechClock, SpokenTime,
-    TokenBatch, TtsModel, TtsOutput, VoiceAnswer, VoiceCall,
+    CueSpeech, CueTime, CueTiming, Encoding, Guest, GuestTtsModel, MeasuredCue, MeasuredSentence,
+    MissingSpeech, NoSpeech, Sentence, SentenceSpeech, SentenceTime, SpeakOptions, SpokenTime,
+    TimedSpeech, TokenBatch, TtsModel, TtsOutput, VoiceAnswer, VoiceCall,
 };
 use crate::lexicon::FrontEnd;
 use crate::speech::{self, Readings, Said};
@@ -137,6 +137,26 @@ impl Guest for Component {
             sentences: places(clock.sentences),
         }
     }
+    fn join_measured(sentences: Vec<MeasuredSentence>, pause: f64) -> MeasuredCue {
+        let (mut clocks, mut sounds, mut speech) = (vec![], vec![], vec![]);
+        for MeasuredSentence { speech: one, sound, tokens, frames } in sentences {
+            speech.push(TimedSpeech { samples: one.samples.len() as u32, sound, tokens, frames });
+            clocks.push(clock(one.samples.len(), &one.words));
+            sounds.push(one.samples);
+        }
+        let clock = pace::pace_cue(&clocks, pause, RATE);
+        let samples = pace::join_sentences(&sounds, pause, RATE);
+        MeasuredCue {
+            samples: clock.samples as u32,
+            sample_rate: RATE,
+            words: places(clock.words),
+            sentences: places(clock.sentences),
+            gap: pace::sentence_gap(pause, RATE) as u32,
+            // JSON has no infinity: silence is the level of the gate.
+            loudness: aula_stage::loudness::loudness(&samples).max(-70.0),
+            speech,
+        }
+    }
     fn join_times(times: Vec<SentenceTime>, pause: f64) -> CueTime {
         if times.is_empty() {
             return CueTime::NoSpeech(NoSpeech::NoPhonemes);
@@ -161,17 +181,6 @@ impl Guest for Component {
             spoken,
             guesses,
         })
-    }
-    fn join_clocks(sentences: Vec<SpeechClock>, pause: f64) -> CueClock {
-        let clocks: Vec<_> =
-            sentences.iter().map(|s| clock(s.samples as usize, &s.words)).collect();
-        let clock = pace::pace_cue(&clocks, pause, RATE);
-        CueClock {
-            samples: clock.samples as u32,
-            sample_rate: RATE,
-            words: places(clock.words),
-            sentences: places(clock.sentences),
-        }
     }
     fn warped_speech(
         audio: Vec<f32>,
@@ -242,6 +251,14 @@ impl Guest for Component {
             aula_contract::SpokenSentence { plain: sentence.plain, words: sentence.words };
         run(|| crate::stored::hash(&voice, language, sentence))
     }
+    fn cue_hash(
+        voice: String,
+        language: crate::bindings::aula::engine::types::NarrationLanguage,
+        sentences: Vec<Sentence>,
+        pause: f64,
+    ) -> Result<String, Diagnostic> {
+        run(|| crate::stored::cue_hash(&voice, language, sentences, pause))
+    }
     fn site_speech(
         language: crate::bindings::aula::engine::types::NarrationLanguage,
         prebuilt_voices: Vec<(String, Vec<String>)>,
@@ -279,6 +296,12 @@ impl Guest for Component {
         time: SentenceTime,
     ) -> Result<(), Diagnostic> {
         run(|| crate::stored::keep_time(&cache, &version, &hash, time))
+    }
+    fn kept_measured(cache: String, hash: String) -> Result<Option<MeasuredCue>, Diagnostic> {
+        run(|| crate::stored::kept_measured(&cache, &hash))
+    }
+    fn keep_measured(cache: String, hash: String, cue: MeasuredCue) -> Result<(), Diagnostic> {
+        run(|| crate::stored::keep_measured(&cache, &hash, cue))
     }
     fn speech_wav(wav: Vec<u8>) -> Result<Vec<f32>, Diagnostic> {
         run(|| crate::stored::speech_wav(&wav))

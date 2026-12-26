@@ -1,0 +1,144 @@
+//! The voice of a live player as a small core WebAssembly module, with no component model and no imports. The voice
+//! worker of the web app loads it and speaks one sentence at a time.
+//!
+//! `aula build` saves the tokens of each sentence, the length of each token, and where the sound starts and ends. So
+//! this module reads no text and guesses no word, and it samples no length: the speech has exactly as many
+//! samples as the times of the video have for it. The build measured it with the same model in native code, whose sound is
+//! near this one, not equal (`packages/tts-tests/test/native.test.ts` has the limits).
+//!
+//! The exports, in the order of use:
+//!
+//! - `stage(len) -> ptr`: the place in memory where the caller writes `len` bytes for the next call.
+//! - `load() -> status`: takes the staged weight file of the voice. A negative status is an error, here and in `speak`: the
+//!   bytes at `error_ptr()` (`error_len()` of them, UTF-8) say why.
+//! - `speak() -> n`: speaks the staged sentence, a list of `u32`: the first sample of its sound in the audio of
+//!   the model and the sample after its last one, its tokens, then the frames of each one. The `n` samples
+//!   (`f32`, mono, 24,000 a second) are at `samples_ptr()` until the next call.
+//!
+//! The pointers are byte addresses in the memory of the module. The memory can grow in `stage`, `load` and `speak`:
+//! after them, the caller makes its views of the memory again.
+//!
+//! The functions are safe Rust. Only the names of the exports need `no_mangle`, which the workspace lint
+//! `unsafe_code` counts as unsafe.
+#![allow(unsafe_code)]
+
+use std::cell::RefCell;
+
+use aula_script::pace::{SentenceSound, cut_sentence};
+use aula_voice_tts::{Engine, Options, SAMPLE_RATE};
+
+/// The voice, the staged bytes, and what the last call gave.
+#[derive(Default)]
+struct State {
+    voice: Option<Engine>,
+    staged: Vec<u8>,
+    samples: Vec<f32>,
+    error: String,
+}
+
+thread_local! {
+    static STATE: RefCell<State> = RefCell::new(State::default());
+}
+
+fn with<T>(f: impl FnOnce(&mut State) -> T) -> T {
+    STATE.with(|s| f(&mut s.borrow_mut()))
+}
+
+/// The value of `result`, or -1 with its error kept.
+fn status(s: &mut State, result: Result<i32, String>) -> i32 {
+    result.unwrap_or_else(|error| {
+        s.error = error;
+        -1
+    })
+}
+
+/// The speech of the sentence `list`, as [`speak`] takes it.
+fn speech(voice: &mut Engine, list: &[u32]) -> Result<Vec<f32>, String> {
+    let [start, end, call @ ..] = list else { return Err("the sentence has no sound".into()) };
+    let (ids, frames) = call.split_at(call.len() / 2);
+    let options = Options { voice: None, durations: Some(frames) };
+    let spoken = voice.speak(ids, &options).map_err(|error| error.to_string())?;
+    let sound = SentenceSound { start: (*start).into(), end: (*end).into() };
+    let mut samples = cut_sentence(&spoken.audio, sound, SAMPLE_RATE.into());
+    voice.equalize(&mut samples);
+    Ok(samples)
+}
+
+/// The address of `len` bytes for the next call.
+#[unsafe(no_mangle)]
+pub extern "C" fn stage(len: u32) -> u32 {
+    with(|s| {
+        s.staged = vec![0; len as usize];
+        s.staged.as_ptr() as usize as u32
+    })
+}
+
+/// Takes the staged weight file.
+#[unsafe(no_mangle)]
+pub extern "C" fn load() -> i32 {
+    with(|s| {
+        let file = std::mem::take(&mut s.staged);
+        let loaded = Engine::new(&file).map(|voice| s.voice = Some(voice));
+        status(s, loaded.map(|()| 0).map_err(|error| error.to_string()))
+    })
+}
+
+/// Speaks the staged sentence: the number of its samples.
+#[unsafe(no_mangle)]
+pub extern "C" fn speak() -> i32 {
+    with(|s| {
+        let bytes = std::mem::take(&mut s.staged);
+        let list: Vec<u32> = bytes.as_chunks().0.iter().map(|n| u32::from_le_bytes(*n)).collect();
+        let voice = s.voice.as_mut().expect("a loaded voice");
+        let spoken = speech(voice, &list).map(|samples| {
+            s.samples = samples;
+            s.samples.len() as i32
+        });
+        status(s, spoken)
+    })
+}
+
+/// The address of the samples of the last [`speak`].
+#[unsafe(no_mangle)]
+pub extern "C" fn samples_ptr() -> u32 {
+    with(|s| s.samples.as_ptr() as usize as u32)
+}
+
+/// The address of the message of the last error.
+#[unsafe(no_mangle)]
+pub extern "C" fn error_ptr() -> u32 {
+    with(|s| s.error.as_ptr() as usize as u32)
+}
+
+/// The length in bytes of the message of the last error.
+#[unsafe(no_mangle)]
+pub extern "C" fn error_len() -> u32 {
+    with(|s| s.error.len() as u32)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn staged(bytes: &[u8]) {
+        stage(bytes.len() as u32);
+        with(|s| s.staged.copy_from_slice(bytes));
+    }
+
+    #[test]
+    fn the_speech_of_a_saved_sentence_has_its_saved_samples() {
+        staged(b"no weights");
+        assert_eq!(load(), -1);
+        assert!(error_len() > 0);
+        staged(&aula_voice_tts::synthetic_weight_file(|_, _| ()));
+        assert_eq!(load(), 0);
+        // The start mark, two sounds, the period and the end mark.
+        let (ids, frames) = ([0, 50, 51, 4, 0], [10, 6, 8, 4, 12]);
+        let sound = [3000, 7200];
+        let list = sound.iter().chain(&ids).chain(&frames).flat_map(|n: &u32| n.to_le_bytes());
+        staged(&list.collect::<Vec<u8>>());
+        // 0.15 seconds before the sound and 0.2 seconds after it.
+        assert_eq!(speak(), 7200 - 3000 + 3600 + 4800);
+        with(|s| assert!(s.samples.iter().any(|sample| *sample != 0.0)));
+    }
+}

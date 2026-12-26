@@ -9,10 +9,9 @@
 //! | Record | Who writes it | Who reads it |
 //! | --- | --- | --- |
 //! | `BuildMetadata`, with its `Snapshot` | `aula build --for-server` | The host |
-//! | `VideoScript`, in the bundle of a video | `aula build` | The player |
 //! | `MissingSpeech` | The host | `aula narrate` |
 //! | `SiteMix` | `aula mix` | The host. Its `player` is for the player of the same release |
-//! | `VideoTimes`, next to the scenes and the final sounds of a video | `aula mix`, or `aula build --prebuilt` | The player of the same release |
+//! | `VideoTimes`, next to the scenes of a video | `aula mix` or `aula build` | The player of the same release |
 //! | `HostData` | The host | The player |
 //! | `FullStart` | The host | The full player |
 //! | `LiteStart` | The host | The lite player |
@@ -50,10 +49,10 @@ pub const PLAYER_FOLDER: &str = "aula-npm/";
 /// The folder of the speech in a store: in a host, and in the cache of the CLI. A file is the speech of a sentence,
 /// with the name [`speech_hash`]. No page reads it.
 pub const SPEECH_FOLDER: &str = "aula-speech/";
-/// The folder of what `aula mix` makes, in a site and in a host. The name of a file is the SHA-256 of its bytes, in
+/// The folder of what `aula mix` and `aula build` make of the videos, in a site and in a host. The name of a file is the SHA-256 of its bytes, in
 /// lowercase hex ([`file_name`]). A file is one of these:
 ///
-/// - The final sound of a chapter: the speech and the music, mono, 24,000 samples a second, as Opus packets of 20 ms and
+/// - The final sound of a chapter by a prebuilt voice: the speech and the music, mono, 24,000 samples a second, as Opus packets of 20 ms and
 ///   240 bytes, with no header. When the music goes on in the next chapter, the sound is 2 seconds longer than the
 ///   chapter.
 /// - The scene of a chapter, of the texts of its slides, or of a thumbnail, with gzip. Only the sampler of the same
@@ -98,41 +97,6 @@ impl SpeechClock {
     }
 }
 
-/// The finished narration script of a video: a file of its bundle. The player speaks and shows this text. It never
-/// makes the text again from the chapters, because the readings of the words need the G2P.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-pub struct VideoScript {
-    /// The cues of each chapter. The first chapter is the title card.
-    pub chapters: Vec<Vec<VideoCue>>,
-}
-
-/// A cue of a [`VideoScript`]. It has no pause: the viewer can change the pauses.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-pub struct VideoCue {
-    /// What it is.
-    pub kind: CueKind,
-    /// Its text as written.
-    pub text: String,
-    /// The words to speak: one for each word of `text`. A word with a reading is `[word](/phonemes/)`.
-    pub words: Vec<String>,
-    /// Each word of `words` for a voice that reads text.
-    pub plain: Vec<String>,
-    /// The number of the first word of each sentence. The first word is 0.
-    pub sentences: Vec<u32>,
-}
-
-/// What a cue is.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[serde(rename_all = "lowercase")]
-pub enum CueKind {
-    /// The title of the video.
-    Title,
-    /// The heading of a chapter.
-    Heading,
-    /// A paragraph of a chapter.
-    Paragraph,
-}
-
 /// The name of a file in [`MIX_FOLDER`]: the SHA-256 of `bytes`, in lowercase hex.
 pub fn file_name(bytes: &[u8]) -> String {
     format!("{:x}", Sha256::digest(bytes))
@@ -154,7 +118,7 @@ pub struct VideoMix {
     pub starts: BTreeMap<String, Starts>,
     /// What the player of this build reads of the video. A host keeps it and gives it back in the host data. It reads
     /// nothing of it.
-    #[ts(as = "PrebuiltVideo")]
+    #[ts(as = "VideoFiles")]
     pub player: Value,
 }
 
@@ -167,15 +131,6 @@ pub struct Starts {
     pub paragraphs: Vec<Vec<f64>>,
     /// The length of the video.
     pub end: f64,
-}
-
-/// The files of a video that its player loads first.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-pub struct PrebuiltMix {
-    /// Its thumbnail: a scene of one frame.
-    pub thumbnail: SavedScene,
-    /// The name of the file of the times ([`VideoTimes`]) of each of its prebuilt voices, by its id.
-    pub times: BTreeMap<String, String>,
 }
 
 /// A file in [`MIX_FOLDER`].
@@ -197,7 +152,7 @@ pub struct SavedScene {
 }
 
 /// A video by one voice: its text, its times, and the names of its files. The player has all that it shows from it, but
-/// the scenes, the pictures and the sounds. A time is a sample from the start of the video. There are 24,000 samples in
+/// the scenes, the pictures, the sounds and the speech. A time is a sample from the start of the video. There are 24,000 samples in
 /// a second. A frame is a frame of the scene of its chapter.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
 pub struct VideoTimes {
@@ -213,8 +168,35 @@ pub struct VideoTimes {
     pub markdown: String,
     /// The outlines of the glyphs of the captions, each one time ("The shaped captions").
     pub outlines: Vec<i32>,
+    /// The music under the sentences that the browser speaks. A video with no music has none, and a prebuilt voice has the
+    /// music in the files of its sound.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional = nullable)]
+    pub music: Option<VideoMusic>,
     /// Each chapter of the video, in order. The first one is the title card.
     pub chapters: Vec<ChapterTimes>,
+}
+
+/// The music of a video: a track of the library, and one file for each of its instruments, in their order.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct VideoMusic {
+    /// The id of the track.
+    pub track: String,
+    /// The files.
+    pub stems: Vec<StemFile>,
+}
+
+/// A file of the music library.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct StemFile {
+    /// The base URL of its folder on the host.
+    pub host: String,
+    /// Its name on the host.
+    pub name: String,
+    /// The number of its bytes.
+    pub bytes: u32,
+    /// Its SHA-256, in lowercase hex.
+    pub sha256: String,
 }
 
 /// The captions of a theme: what the player shows before the viewer picks.
@@ -258,12 +240,8 @@ pub struct ChapterTimes {
     pub title: String,
     /// The number of its samples: the narration and each wait for the picture. The next chapter starts after them.
     pub samples: u32,
-    /// The samples of the music after the chapter, at the end of the file of the sound: the player adds them to the
-    /// start of the next chapter.
-    pub tail: u32,
-    /// The name of the file of the final sound. After its pre-skip of 156 samples, it has `samples` samples of the chapter,
-    /// then `tail` samples. The decoded samples after them are not of the sound.
-    pub sound: String,
+    /// Its sound.
+    pub sound: ChapterSound,
     /// The scene, drawn on the times of the voice.
     pub scene: SavedScene,
     /// The width of the frame of the scene in pixels.
@@ -286,6 +264,63 @@ pub struct ChapterTimes {
     pub clips: Vec<ClipTimes>,
     /// Its caption blocks.
     pub captions: Vec<CaptionTimes>,
+}
+
+/// The sound of a chapter.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
+#[serde(tag = "kind", rename_all = "lowercase")]
+pub enum ChapterSound {
+    /// The file of the final sound, by a prebuilt voice.
+    Saved {
+        /// The name of the file. After its pre-skip of 156 samples, it has the samples of the chapter, then `tail`
+        /// samples. The decoded samples after them are not of the sound.
+        file: String,
+        /// The samples of the music after the chapter: the player adds them to the start of the next chapter.
+        tail: u32,
+    },
+    /// The browser speaks it.
+    Spoken {
+        /// The speech of each cue, as in [`ChapterTimes::cues`].
+        cues: Vec<SpokenCue>,
+    },
+}
+
+/// The speech of a cue that the browser speaks.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
+pub struct SpokenCue {
+    /// The places of its speech in the chapter, in order: a picture that needs more time parts it.
+    pub pieces: Vec<SpeechPiece>,
+    /// The samples of silence between two sentences.
+    pub gap: u32,
+    /// The loudness of its speech, in LUFS: the level of the music under it comes from it. -70 for less.
+    pub loudness: f64,
+    /// Its sentences.
+    pub sentences: Vec<SpeechSentence>,
+}
+
+/// A piece of the speech of a cue.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct SpeechPiece {
+    /// Its first sample in the speech of the cue.
+    pub from: u32,
+    /// The sample of the chapter where it goes.
+    pub at: u32,
+    /// The number of its samples.
+    pub samples: u32,
+}
+
+/// What the voice of the browser speaks for a sentence, and how long.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct SpeechSentence {
+    /// The number of the samples of its speech, with the silence at its start and its end.
+    pub samples: u32,
+    /// The first sample of its sound in the audio that the model makes of `tokens` and `frames`, and the sample after its
+    /// last one. The speech is this sound with 0.15 seconds before it and 0.2 seconds after it.
+    pub sound: (u32, u32),
+    /// The number of each sound and mark in the table of the voice.
+    pub tokens: Vec<u32>,
+    /// The length of each of them, in frames of the voice.
+    pub frames: Vec<u32>,
 }
 
 /// A paragraph of a chapter.
@@ -801,16 +836,18 @@ pub enum SpanChange {
     Removed,
 }
 
-/// The initial narrator and the prebuilt voices of a video.
+/// The voices of a video, and the names of the files that its player loads first.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[serde(rename_all = "camelCase")]
-pub struct PrebuiltVideo {
-    /// The id of the initial narrator. It is one of `prebuiltVoices`.
+pub struct VideoFiles {
+    /// The id of the initial narrator. It is one of `voices`.
     pub narrator: String,
-    /// The ids of the prebuilt voices: the player offers only these.
-    pub prebuilt_voices: Vec<String>,
-    /// Its files in `mixFolder`: its thumbnail, and the times ([`VideoTimes`]) of each of these voices.
-    pub mix: PrebuiltMix,
+    /// The ids of its voices: the player offers only these. In a site whose sentences the browser speaks, it is the voice
+    /// of the browser.
+    pub voices: Vec<String>,
+    /// Its thumbnail: a scene of one frame.
+    pub thumbnail: SavedScene,
+    /// The name of the file of its times ([`VideoTimes`]) by each of its voices.
+    pub times: BTreeMap<String, String>,
 }
 
 /// The host data, `aula-host.json`. A URL is absolute, or relative to the URL of the file.
@@ -819,17 +856,17 @@ pub struct HostData {
     /// The origin of the page that shows the player in a frame. The player sends its messages
     /// (`PlayerMessage`) only to it.
     pub app: String,
-    /// The audio of the videos.
-    pub prebuilt: PrebuiltSite,
+    /// The files of the videos.
+    pub saved: SavedSite,
 }
 
-/// The data that makes a page prebuilt: the scenes and the audio that a host has, or that a site of `aula build --prebuilt` has.
-/// The player reads it in the host data, or in the data of the page.
+/// The files that `aula build` or `aula mix` made of the videos of a site, for its player. The player reads it in the
+/// host data, or in the data of the page.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
-pub struct PrebuiltSite {
+pub struct SavedSite {
     /// The `player` of the [`VideoMix`] of each video, by its id.
-    #[ts(as = "BTreeMap<String, PrebuiltVideo>")]
+    #[ts(as = "BTreeMap<String, VideoFiles>")]
     pub videos: BTreeMap<String, Value>,
     /// The base URL of the files of the videos ([`MIX_FOLDER`]): the name of a file comes after it. It ends
     /// with `/`.

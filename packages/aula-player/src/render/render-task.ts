@@ -1,6 +1,5 @@
-// The render task of the player's pool (src/pool/): the page runs each message of render/protocol.ts
-// as a `take` task with the affinity "render", so one worker holds the canvas of the stage. That
-// worker holds the sampler of each loaded chapter (the core wasm module of crates/aula-sampler,
+// The render task of the paint worker (src/workers/paint-worker.ts): the page runs each message of render/protocol.ts
+// as a `take` call. The worker holds the canvas of the stage. It holds the sampler of each loaded chapter (the core wasm module of crates/aula-sampler,
 // aula-engine) and paints the frame that the page asks for on the canvas, with Canvas
 // 2D (paint.ts). The page's thread only asks for the frame to show, so a long frame does not stop
 // the controls or the sound.
@@ -405,15 +404,12 @@ function renderWorker(capabilities: Capabilities<AssetsCapability | ClockCapabil
   // the player at a speed), and for the settled frame when it lands; across chapters it cuts,
   // as the video cuts to a chapter card.
   //
-  // The chapter bytes never cross the page's thread (#1324): the build worker sends each
-  // chapter's scene and text scenes straight to this worker over a `MessagePort` between the
-  // two, with their buffers transferred (`slidePort`, installed one time). This worker keeps
-  // the transferred bytes by their key; only the bytes are kept, one sampler at a time. The page
-  // sends only small messages that name a chapter (`show` with its key and frame), and a
-  // `show` whose chapter has not arrived yet waits here for its bytes: the build worker sends
-  // the bytes before it tells the page the chapter is ready, but the two messages travel to
-  // different workers, so the wait is what orders them. A `show` that arrives before any canvas
-  // paints nothing instead (`loadSlidePicture`, #1386).
+  // The chapter bytes never cross the page's thread (#1324): the videos (src/saved/host.ts), in
+  // this worker too, give each chapter's scene and the scene of its texts (`slideChapter`) before they
+  // tell the page that the chapter is ready. This worker keeps the bytes by their key, and one sampler at
+  // a time. The page sends only small messages that name a chapter (`show` with its key and frame). A
+  // `show` that arrives before any canvas
+  // paints nothing (`loadSlidePicture`, #1386).
 
   /** The slide canvas and what it shows now. */
   let slideCanvas: OffscreenCanvas | null | undefined = null;
@@ -427,40 +423,8 @@ function renderWorker(capabilities: Capabilities<AssetsCapability | ClockCapabil
   let slideText: { key: string; sampler: SceneSampler } | null | undefined = null;
   /** The last slide shown: its paint again on a resize. */
   let slideShown: Extract<ToSlide, { kind: "show" }> | null | undefined = null;
-  /** The chapter bytes this worker has received, by their key, and the `show`s that wait for a
-   * key's bytes. */
+  /** The chapters whose bytes this worker has, by their key. */
   const slideChapters = new Map<string, SlideChapterBytes>();
-  const slideWaiters = new Map<string, ((chapter: SlideChapterBytes) => void)[]>();
-
-  /** Keeps a chapter's bytes and wakes the `show`s that wait for them. */
-  function rememberChapter(chapter: SlideChapterBytes): void {
-    slideChapters.set(chapter.key, chapter);
-    const waiters = slideWaiters.get(chapter.key);
-    if (waiters == null) return;
-    slideWaiters.delete(chapter.key);
-    for (const wake of waiters) wake(chapter);
-  }
-
-  /** The bytes of chapter `key`, when they arrive: the metadata reached the page and its
-   * `show` came here, but the bytes travel from the build worker on their own port (#1324). */
-  function chapterBytes(key: string): Promise<SlideChapterBytes> {
-    const found = slideChapters.get(key);
-    if (found != null) return Promise.resolve(found);
-    return new Promise((resolve) => {
-      const waiters = slideWaiters.get(key) ?? [];
-      waiters.push(resolve);
-      slideWaiters.set(key, waiters);
-    });
-  }
-
-  /** Installs the listener of the port from the build worker (#1324): the build task lives in
-   * its worker on its port, and so does this one, in this worker, after the task returns. */
-  function listenSlides(port: MessagePort): void {
-    port.addEventListener("message", (event: MessageEvent<SlideChapterBytes>) => {
-      rememberChapter(event.data);
-    });
-    port.start();
-  }
 
   /** Frees the picture scene of the slide canvas and its textures. */
   function dropSlidePicture(): void {
@@ -472,7 +436,7 @@ function renderWorker(capabilities: Capabilities<AssetsCapability | ClockCapabil
 
   /** Loads the picture scene `scene` (of key `key`) for the slide canvas and makes its
    * textures for the canvas's size, as `paintStills` does. With no canvas given yet it loads
-   * nothing and paints nothing, as a `show` whose bytes never came does: a page the viewer
+   * nothing and paints nothing: a page the viewer
    * toggled away from while its chapter loaded sent its `show` after its canvas was gone
    * (#1386), and the mount that replaced it gives its canvas and paints its own `show`. */
   async function loadSlidePicture(module: SamplerModule, key: string, scene: SceneFile): Promise<void> {
@@ -554,15 +518,11 @@ function renderWorker(capabilities: Capabilities<AssetsCapability | ClockCapabil
         return { frame: slideShown?.frame ?? -1 };
       case "show": {
         if (slidePicture?.key !== message.key) {
-          // The chapter's sampler loads here, from the transferred bytes, as it did when the
-          // page posted them (#1324): the bytes arrived from the build worker on the port.
-          const chapter = await chapterBytes(message.key);
-          if (chapter == null || chapter.scene.bytes.byteLength === 0) return { frame: message.frame };
+          const chapter = slideChapters.get(message.key) ?? fault("the slides have no such chapter", "report it");
           await loadSlidePicture(module, message.key, chapter.scene);
         }
         if (message.textFrame != null && slideText?.key !== message.key) {
           slideText?.sampler.release();
-          // The texts of this chapter arrived with its scene, in the one message.
           const texts = slideChapters.get(message.key)?.texts ?? fault("the slides have no texts", "report it");
           slideText = { key: message.key, sampler: module.load(texts) };
         }
@@ -575,7 +535,14 @@ function renderWorker(capabilities: Capabilities<AssetsCapability | ClockCapabil
     }
   }
 
-  return { take: takeMessage, scenePort: listenScenes, slidePort: listenSlides, slide: takeSlide };
+  return {
+    take: takeMessage,
+    scenePort: listenScenes,
+    slide: takeSlide,
+    slideChapter: (chapter: SlideChapterBytes): void => {
+      slideChapters.set(chapter.key, chapter);
+    },
+  };
 }
 
 /** The render task's state of this worker, made on its first task. */
@@ -601,14 +568,12 @@ export function take(
   return getRenderWorkerMemoized(capabilities).take(message);
 }
 
-/** Installs the listener of the port from the build worker: the build task lives in its worker
- * on its port, and so does this one, in this worker, after the task returns. */
-export function slidePort(
+/** Keeps the bytes of a chapter for its slides. */
+export function slideChapter(
   capabilities: Capabilities<AssetsCapability | ClockCapability | RunStorageCapability>,
-  { port }: { port: MessagePort },
-): Promise<void> {
-  getRenderWorkerMemoized(capabilities).slidePort(port);
-  return Promise.resolve();
+  chapter: SlideChapterBytes,
+): void {
+  getRenderWorkerMemoized(capabilities).slideChapter(chapter);
 }
 
 /** Takes one slide message: gives the canvas, sizes it, or paints one slide frame. */

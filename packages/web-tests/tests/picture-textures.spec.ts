@@ -1,7 +1,7 @@
 import type { Page } from "@playwright/test";
 
 import { expect, test } from "@playwright/test";
-import { fastNarrators } from "../fast-narrator.ts";
+import { fakeVoice, quietVoice } from "../fake-voice.ts";
 import { waitForPage } from "../test.ts";
 
 // The textures of the pictures (#896): the render worker plans each texture from the scene for the
@@ -24,10 +24,10 @@ async function made(page: Page): Promise<number> {
 
 /** Opens the example image-scene (five pictures in its chapter 1) and shows chapter 1. */
 async function open(page: Page): Promise<void> {
-  await page.addInitScript(fastNarrators, 20);
+  await fakeVoice(page, quietVoice, 20);
   await page.goto("image-scene/");
   const main = page.locator("main");
-  await expect(main).toHaveAttribute("data-build", "done", { timeout: 2 * 60_000 });
+  await expect(main).toHaveAttribute("data-working", "false", { timeout: 2 * 60_000 });
   await page.evaluate(() => {
     const seek = document.querySelector<HTMLInputElement>(".seek");
     const tick = document.querySelector<HTMLElement>(".ticks span");

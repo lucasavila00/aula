@@ -686,14 +686,6 @@ impl Guest for Component {
     ) -> Result<bindings::exports::aula::engine::engine::SlideText, Diagnostic> {
         plan::slides::slide_layout(paragraphs, face)
     }
-    fn sound_start(start: u32, sample_rate: f64, sound_rate: u32, speed: f64) -> u32 {
-        aula_stage::timeline::sound_start(
-            i64::from(start),
-            sample_rate,
-            f64::from(sound_rate),
-            speed,
-        ) as u32
-    }
     fn shape_text(
         content: String,
         face: bindings::exports::aula::engine::engine::FaceStyle,
@@ -2683,17 +2675,6 @@ impl Guest for Component {
         notice: Option<String>,
     ) -> String {
         aula_stage::markdown::video(&title, &chapters, notice.as_deref())
-    }
-    fn saved_script(
-        chapters: Vec<Vec<bindings::exports::aula::engine::engine::SavedCue>>,
-        paragraph_pause: f64,
-        sentence_pause: f64,
-    ) -> Vec<Vec<bindings::exports::aula::engine::engine::ScriptCue>> {
-        let pauses = aula_script::narration::Pauses {
-            paragraphs: paragraph_pause,
-            sentences: sentence_pause,
-        };
-        text::saved_script(chapters, pauses)
     }
     fn narration_script(
         language: crate::bindings::aula::engine::types::NarrationLanguage,

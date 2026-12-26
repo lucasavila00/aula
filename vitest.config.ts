@@ -50,7 +50,6 @@ class SlowestFirstSequencer extends BaseSequencer {
 // from a project.
 const DOM_TESTS = ["packages/*/**/*.dom.test.ts", "packages/*/**/*.dom.test.tsx"];
 const NARRATION_TESTS = [
-  "packages/dev-scripts/test/estimate-rate.test.ts",
   "packages/dev-scripts/test/music-level.test.ts",
   "packages/dev-scripts/test/true-peak.test.ts",
   "packages/dev-scripts/test/sound-margins.test.ts",
@@ -120,13 +119,13 @@ export function testsIn(folder?: string): ViteUserConfig {
     // The workspace root, also when Vitest runs in a package folder.
     root: import.meta.dirname,
     plugins: [rawText(), aulaFiles()],
-    // The packages that a host provides to the bundle of a repository (`PROVIDED_IMPORTS` of
-    // aula-project): the bundle and the test have one engine.
+    // The packages that the bundle of a repository imports by name (`PROVIDED` of aula-project): the bundle is in a
+    // folder with no `node_modules`, and it has the engine of the test.
     resolve: {
-      alias: {
-        "aula-provide:@beff/aula": join(import.meta.dirname, "packages/aula/src/index.ts"),
-        "aula-provide:@beff/aula-method": join(import.meta.dirname, "packages/aula-method/src/index.ts"),
-      },
+      alias: [
+        { find: /^@beff\/aula$/, replacement: join(import.meta.dirname, "packages/aula/src/index.ts") },
+        { find: /^@beff\/aula-method$/, replacement: join(import.meta.dirname, "packages/aula-method/src/index.ts") },
+      ],
     },
     test: {
       exclude: EXCLUDE,

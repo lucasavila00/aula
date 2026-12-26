@@ -3,40 +3,36 @@
 // site, the workers, the store of the settings; src/capabilities.ts). The player full (the page
 // of a site, src/main.ts) and the player lite (the page of the card of aula-cloud,
 // src/main-lite.ts) are two entries of the one app (`PlayerPage`). Every
-// other value of the page is a function of the bag: the worker pool (src/pool/page-pool.ts), the
-// narrator on it (src/narrator/live-voices.ts), the build, the stills and the slides (app.ts).
+// other value of the page is a function of the bag: the workers (src/workers/page-workers.ts),
+// the videos (src/saved/page-videos.ts), the stills and the slides (app.ts).
 // What the page's data and the browser say of the site (`Site`) is data: the app takes it as a
 // parameter. `createApp` is the whole app.
 
 import { Capabilities } from "@beff/diy";
-import { memoryStorage, once, settled } from "aula-engine";
+import { fault, memoryStorage, settled } from "aula-engine";
 import { crashOf, ForeignError, placeStack, placeText } from "aula-ui/crash";
 
 import { type App, pageApp } from "./app.ts";
 import type { FilesModule, PageCapabilities, PageIo } from "./capabilities.ts";
 import { RELOAD_MARK } from "./reload-mark.ts";
-import { liveVoices } from "./narrator/live.ts";
 import { pageData, readSite } from "./page-data.ts";
 import type { Card, WebApp } from "./frame-host.ts";
 import type { PageModeSource } from "./page-mode.ts";
 import type { PlayerEventHandler } from "./player-events.ts";
-import { compileWasm } from "./pool/wasm.ts";
 import type { SettingStore } from "./settings.ts";
 import type { LoadReact } from "./shell.ts";
 import { screenWake } from "./wake.ts";
 import { webAudio } from "./webaudio.ts";
+import { compileWasm } from "./workers/wasm.ts";
 // oxlint-disable-next-line import/default -- Vite gives the URL of the bundled module of the worklet
 import playerWorklet from "./player-worklet.ts?worker&url";
 
 /** The browser globals the app uses: the entry file passes `window`. */
 export interface Platform {
   document: Document;
-  /** `wakeLock` is undefined in a browser with no Screen Wake Lock API. `hardwareConcurrency`
-   * sets the size of the worker pool. */
+  /** `wakeLock` is undefined in a browser with no Screen Wake Lock API. */
   navigator: {
     readonly wakeLock?: WakeLock | null | undefined;
-    readonly hardwareConcurrency?: number | null | undefined;
-    readonly deviceMemory?: number | null | undefined;
     /** The browser, for the bug report of the error screen. */
     readonly userAgent: string;
     /** The clipboard: the error screen copies its bug report there. A page that is not a secure
@@ -99,10 +95,12 @@ export type PageEntry = EntryParts &
 interface EntryParts {
   /** The files of the site. */
   files: FilesModule;
-  /** The URL of a worker of the pool: the entry chunk `pool-worker` (vite.ts), or `saved-worker` on a prebuilt page. */
-  worker: URL;
+  /** The URL of the paint worker: the entry chunk `paint-worker` (vite.ts). */
+  paintWorker: URL;
+  /** The URL of the voice worker: the entry chunk `voice-worker`. Null: the page has none. */
+  voiceWorker: URL | null | undefined;
   /** Starts the worker at `url` (a module worker), named `name` in the browser's tools. */
-  startWorker(url: URL, name: string): Worker;
+  startWorker: (url: URL, name: string) => Worker;
   /** The store of the player's settings (src/settings.ts, #1024). An error of the storage goes
    * up. */
   settings: SettingStore;
@@ -123,10 +121,10 @@ interface EntryParts {
 export async function createApp(platform: Platform, entry: PageEntry): Promise<App> {
   const { AudioContext, AudioWorkletNode } = platform;
   // The page's data resolves now, against the site root: a relative URL of the weights (`aula
-  // dev`, `aula build --copy-cdn`) is from the root of the site. A click on a video puts the URL
+  // build --copy-cdn`) is from the root of the site. A click on a video puts the URL
   // of the video in the history, and a page with no `<base>` (the list) then has the video's URL
   // as its base.
-  const data = pageData(platform.document);
+  const { live } = pageData(platform.document);
   // The values of the page: they live as long as the page.
   const runStorage = memoryStorage();
   const cache = { caches: entry.caches, subtle: platform.crypto.subtle };
@@ -146,18 +144,7 @@ export async function createApp(platform: Platform, entry: PageEntry): Promise<A
     },
     assets: {
       wasm: (url) => compileWasm(url.href, (at) => platform.fetch(at)),
-      // The page reads only aula-voice's weight file, one time: a worker asks for the other hosted
-      // files.
-      hosted: async (file) => {
-        const weights = data.live;
-        if (file.sha256 !== weights?.sha256)
-          return { _tag: "Left" as const, left: `the page reads no hosted file (${file.name}): a worker asks for it` };
-        const read = async () =>
-          (await liveVoices(capabilities)).readWeights(capabilities, weights, platform.aulaVoice, () =>
-            platform.performance.now(),
-          );
-        return { _tag: "Right" as const, right: await once(capabilities, "voice-weights", read) };
-      },
+      voice: live == null ? null : platform.aulaVoice,
       cache,
     },
     document: platform.document,
@@ -170,15 +157,9 @@ export async function createApp(platform: Platform, entry: PageEntry): Promise<A
       platform.navigator.userAgent,
     ),
     thread: {
-      start: (name) => entry.startWorker(entry.worker, name),
-      script: entry.worker.href,
-      cores: platform.navigator.hardwareConcurrency,
-      memory: platform.navigator.deviceMemory,
-    },
-    // The first request comes after the build's first project load (and the engine's): so the
-    // workers of the speech start then, and the engine's first load has the network and the CPU.
-    narrator: {
-      speak: async (...request) => (await liveVoices(capabilities)).speak(capabilities, ...request),
+      start: entry.startWorker,
+      paint: entry.paintWorker,
+      voice: entry.voiceWorker,
     },
     page: {
       frame: (callback) => {
@@ -234,9 +215,6 @@ export async function createApp(platform: Platform, entry: PageEntry): Promise<A
       player: entry.page,
     },
   });
-  // The engine compiles at once, off the main thread (the browser compiles a wasm module on its
-  // own threads): the first worker that asks for it waits less. The page never runs the engine and
-  // calls no video code: each pool worker opens its run (pool/pool-worker.ts). A prebuilt page has no engine.
-  if (data.live != null) (await liveVoices(capabilities)).startEngine(capabilities);
-  return pageApp(capabilities, readSite(capabilities, await entry.files.files()?.prebuilt()), entry.react);
+  const files = entry.files.files() ?? fault("the page has no files of a site", "report it");
+  return pageApp(capabilities, readSite(capabilities, await files.saved()), entry.react);
 }

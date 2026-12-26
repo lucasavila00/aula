@@ -79,9 +79,6 @@ export interface SnapshotVideoData {
 /** What one check of a video gives: a step after the check reads it here and draws nothing again. */
 export interface VideoCheck {
   model: VideoTimeline;
-  /** True when a chapter that the check drew has a formula. The check draws every chapter and the title card when it
-   * has no target and finds no error. */
-  formula: boolean;
   /** The data of the snapshot: none when the caller does not ask for it, and after an error. */
   snapshot: SnapshotVideoData | null | undefined;
 }
@@ -237,7 +234,6 @@ async function checkTimelineOf(
   });
   const unclear = timed?.unclear;
   const titleRun = timed?.runs.get(0);
-  const formula = [...(timed?.runs.values() ?? [])].some((run) => run.formula);
   const model = engine.engine.videoCheck(chapters, {
     name: project.id,
     title: project.title,
@@ -258,11 +254,11 @@ async function checkTimelineOf(
     warningsAreErrors,
     openMovesAreErrors,
   });
-  if (!snapshot || model.errors > 0) return { model, formula, snapshot: null };
+  if (!snapshot || model.errors > 0) return { model, snapshot: null };
   const snapshotChapters: SnapshotChapterData[] = [];
   for (const index of indexes) {
     const run = timed?.runs.get(index);
-    if (run?.scene == null || run.files == null) return { model, formula, snapshot: null };
+    if (run?.scene == null || run.files == null) return { model, snapshot: null };
     snapshotChapters.push({
       scene: run.scene.bytes,
       script: cues[index] ?? [],
@@ -270,11 +266,10 @@ async function checkTimelineOf(
       files: run.files,
     });
   }
-  if (titleRun?.scene == null || titleRun.timeline == null) return { model, formula, snapshot: null };
+  if (titleRun?.scene == null || titleRun.timeline == null) return { model, snapshot: null };
   const description = cues.flat().find((cue) => cue.kind === "paragraph")?.text;
   return {
     model,
-    formula,
     snapshot: {
       description,
       narrator: project.theme.narration.narrator,
@@ -306,8 +301,8 @@ export function checkModel(
   return videoTimeline(capabilities, project, host, work, given, parts, project.warningsAreErrors, openMovesAreErrors);
 }
 
-/** The check of one video of a repository, for the targets `given` (every chapter when none): its model, whether it
- * draws a formula and, with `snapshot`, the data of its snapshot. Each scene, script and file comes from the timed run
+/** The check of one video of a repository, for the targets `given` (every chapter when none): its model and,
+ * with `snapshot`, the data of its snapshot. Each scene, script and file comes from the timed run
  * of its chapter: no chapter is drawn a second time. `working` gets a line for each part that ended. */
 export function checkVideo(
   capabilities: TimelineCapabilities,

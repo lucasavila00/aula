@@ -54,9 +54,6 @@ import {
 // The frames of this module are never the line of a use of a file.
 ownModule(new Error("chapter-run.ts"));
 
-/** What a pass over the code of a chapter or of a thumbnail gives: `T`, and whether that code made a formula. */
-export type Passed<T> = T & { formula: boolean };
-
 /** Runs one pass of a chapter (`renderChapter`, `readChapter`, `checkChapter`); a throw is a
  * diagnostic at the line of the chapter file `file`, with the fields of `where`. At its end, also after an error, the
  * engine frees the chapter and the objects of the pass (`closeRun`). A trap or a full call stack stops the engine:
@@ -66,9 +63,9 @@ function attempt<T extends { diagnostics: Diagnostic[] }>(
   host: Host,
   where: Pick<Diagnostic, "chapter">,
   f: () => T,
-): ChapterResult<Passed<T>> {
+): ChapterResult<T> {
   using _run = openRun();
-  using pass = openPass();
+  using _pass = openPass();
   const run = runUserCode(f);
   if (run._tag === "Left") {
     const thrown = diagnosticOf(currentRun().capabilities, run.left, file, host);
@@ -79,7 +76,7 @@ function attempt<T extends { diagnostics: Diagnostic[] }>(
     return { ok: false, diagnostics: [diagnostic] };
   }
   const { diagnostics } = run.right;
-  return { ok: !diagnostics.some(isError), diagnostics, value: { ...run.right, formula: pass.formula } };
+  return { ok: !diagnostics.some(isError), diagnostics, value: run.right };
 }
 
 /** Chapter `index` (from 1) of `project`. */
@@ -454,7 +451,7 @@ export function renderThumbnail(
   video: Pick<ResolvedVideo, "id" | "theme" | "language" | "call">,
   module: unknown,
   options: ReadOptions,
-): ChapterResult<Passed<SceneRun>> {
+): ChapterResult<SceneRun> {
   const host = options.host ?? stackHost(currentRun().capabilities);
   const thumbnail: unknown = typeof module === "object" && module != null ? Reflect.get(module, "default") : undefined;
   if (!isAulaThumbnail(thumbnail)) {
@@ -486,8 +483,7 @@ export interface RenderOptions extends ReadOptions {
   /** Record every look and every key, and no description of an animation (default `false`).
    * Only the tests that compare the frames against this recording turn it on. */
   oracle?: boolean | undefined | null;
-  /** Only draw (default `false`): no rule of the theme runs, nothing measures the scene, and no word gets a reading, so it needs no G2P. The
-   * player draws so: its narration has the words to speak. */
+  /** Only draw (default `false`): no rule of the theme runs, nothing measures the scene, and no word gets a reading, so it needs no G2P. */
   drawOnly?: boolean | undefined | null;
 }
 
@@ -524,7 +520,7 @@ export function renderChapter(
   project: Pick<ResolvedVideo, "id" | "title" | "chapters" | "theme" | "call" | "language">,
   index: number,
   options: RenderOptions,
-): ChapterResult<Passed<ChapterRun>> {
+): ChapterResult<ChapterRun> {
   const host = options.host ?? stackHost(currentRun().capabilities);
   const drawOnly = options.drawOnly ?? false;
   const { theme } = drawOnly ? unruled(project) : project;

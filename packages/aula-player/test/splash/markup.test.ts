@@ -3,8 +3,7 @@ import { runInNewContext } from "node:vm";
 import { expect, test } from "vitest";
 
 import { keepChoice, type SettingStore, viewer } from "../../src/settings.ts";
-import { CARD_STYLE } from "../../src/splash/card-markup.ts";
-import { splashScript } from "../../src/splash/markup.ts";
+import { SCREEN_STYLE, splashScript } from "../../src/splash/markup.ts";
 import { skeletonStyle } from "../../src/splash/skeleton.ts";
 import { PAGE_STYLE, PAGE_TOKENS } from "aula-engine";
 
@@ -29,8 +28,6 @@ const contrast = (fg: string, bg: string): number => {
 test("the splash text has 4.5:1 contrast in light mode and in dark mode (#1270)", () => {
   for (const mode of ["light", "dark"] as const) {
     const tokens = PAGE_TOKENS[mode];
-    // The status line and the labels of the rows that load; the name and the details of the rows
-    // (waiting or not) are `--aula-page-fg-2`.
     expect(contrast(tokens["--aula-page-fg"], tokens["--aula-page-bg"])).toBeGreaterThanOrEqual(4.5);
     expect(contrast(tokens["--aula-page-fg-2"], tokens["--aula-page-bg"])).toBeGreaterThanOrEqual(4.5);
     // The failed line and the accent (a bar and a mark, not text) on the page.
@@ -40,13 +37,10 @@ test("the splash text has 4.5:1 contrast in light mode and in dark mode (#1270)"
 });
 
 test("the splash has no colour of its own: it uses the page tokens (#1270)", () => {
-  // No colour literal in the styles, and the drifted greys of #6e6e73/#8e8e93 are gone: a
-  // waiting row is `--aula-page-fg-2`, in each mode.
-  for (const style of [CARD_STYLE, skeletonStyle("")]) {
+  for (const style of [SCREEN_STYLE, skeletonStyle("")]) {
     expect(style).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
     expect(style).toContain("background:var(--aula-page-bg)");
   }
-  expect(CARD_STYLE).toContain("color:var(--aula-page-fg-2)");
   // PAGE_STYLE is the one copy, in the page before the styles of the loading screens (vite.ts), for each mode.
   for (const mode of ["light", "dark"] as const) {
     for (const [token, colour] of Object.entries(PAGE_TOKENS[mode])) {

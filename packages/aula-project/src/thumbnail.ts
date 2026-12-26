@@ -1,5 +1,5 @@
 // The thumbnail of a video as a lazy part (ADR 16): `AulaVideo({ thumbnail: () => import("./t.ts") })`.
-// A command and the page call the thunk, and draw the module that it gives with the theme and the
+// A command calls the thunk, and draws the module that it gives with the theme and the
 // language of the video.
 
 import * as Engine from "@beff/aula";
@@ -37,21 +37,14 @@ export async function thumbnailModule(
   return { _tag: "Right", right: loaded.right };
 }
 
-/** The drawn thumbnail of a video. */
-export interface DrawnThumbnail {
-  scene: SceneFile;
-  /** True when it draws a formula. */
-  formula: boolean;
-}
-
 /** The thumbnail of `video` that `module` gives (`renderThumbnail`); a Left has the
  * diagnostics. Call it in an open `videoRun`. */
 export function thumbnailScene(
   video: Pick<Engine.LazyVideo, "id" | "theme" | "language" | "call">,
   module: unknown,
   host: Host,
-): Either<Diagnostic[], DrawnThumbnail> {
+): Either<Diagnostic[], SceneFile> {
   const run = Engine.renderThumbnail(video, module, { host });
   if (!run.ok || run.value == null) return { _tag: "Left", left: run.diagnostics };
-  return { _tag: "Right", right: { scene: run.value.scene, formula: run.value.formula } };
+  return { _tag: "Right", right: run.value.scene };
 }

@@ -1,7 +1,6 @@
 // The live narrator, with no platform in it: aula-voice on aula's engine (crates/aula-voice-tts), one voice
-// for each language. It loads on its first sentence from the weight file of `assets.hosted` (a worker of the page: the
-// bytes that the page downloaded). The page and the tests use it. The commands run the same model in native code
-// (`aula-voice.ts` of the CLI), whose samples are near these ones, not equal.
+// for each language. It loads on its first sentence from the weight file of `assets.hosted`. Only the tests use it. The
+// commands run the same model in native code (`aula-voice.ts` of the CLI), whose samples are near these ones, not equal.
 
 import type { NarrationLanguage } from "@beff/aula";
 import type { Capabilities, Capability } from "@beff/diy";
@@ -10,6 +9,7 @@ import {
   type Either,
   type EngineClient,
   fault,
+  type MeasuredCue,
   once,
   type RunStorageCapability,
   type Sentence,
@@ -29,6 +29,13 @@ export interface Narrator {
   predict(sentence: Sentence): Promise<SentenceTime>;
 }
 
+/** A narrator that also measures: what `aula build` saves for the voice of the browser. */
+export interface MeasuringNarrator extends Narrator {
+  /** The cue of `sentences` with `pause` seconds between them, measured in its audio, with no samples: the clock of the
+   * cue, and what the voice of the browser needs to speak it on this clock. A sentence with nothing to say is an error. */
+  measure(sentences: readonly Sentence[], pause: number): Promise<MeasuredCue>;
+}
+
 /** A file of a voice that could not be had: its URL, the HTTP status (null when the answer came
  * but its bytes are wrong) and the reason. */
 export interface VoiceDownload {
@@ -43,7 +50,7 @@ export type NarratorCapability = Capability<"narrator", Narrators>;
 /** The narrators of one process: a command asks for the narrator of the language of each project. */
 export interface Narrators {
   /** The narrator of `language`: its live voice. */
-  of(language: NarrationLanguage): Narrator;
+  of(language: NarrationLanguage): MeasuringNarrator;
   /** Gets the files of the live voice of `language` into the models folder, and checks their size and
    * SHA-256. A Left is the file that could not be had: `aula` reports it as `voice-download` at the
    * project's AulaVideo call. */

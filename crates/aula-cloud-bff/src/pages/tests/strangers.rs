@@ -576,7 +576,7 @@ async fn a_stranger_opens_one_video_with_its_key_and_nothing_else() {
     let host = install.read(&format!("/v/{link_id}/{main}/aula-host.json")).await;
     let host: Value = serde_json::from_str(&host.body).unwrap();
     // What the CLI wrote for the player, with no change.
-    assert_eq!(host["prebuilt"]["videos"], json!({ "bonds": { "of the player": "bonds" } }));
+    assert_eq!(host["saved"]["videos"], json!({ "bonds": { "of the player": "bonds" } }));
 
     // The player for a page of another site: the lite player, in an opaque origin.
     let embed = install.read(&format!("/embed/{link_id}")).await;

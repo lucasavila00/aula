@@ -1,5 +1,5 @@
-// The skeletons of a prebuilt page: the empty shape of the page, which shows until its first picture is drawn. It has no
-// text and no progress: a prebuilt page has no engine and no voice, and it opens in about a second.
+// The skeletons of a page: the empty shape of the page, which shows until its first picture is drawn. It has no
+// text and no progress: the first picture of a video needs a few small files.
 //
 // Its boxes have the classes of the page itself (src/layout.ts), so nothing moves when the video appears. The build puts
 // the CSS of these classes into the page (`generated/skeleton.css` of aula-ui), because the skeleton paints before the

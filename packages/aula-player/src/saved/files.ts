@@ -1,4 +1,4 @@
-// The files of the saved videos (`MIX_FOLDER` of the contract), from the host of a prebuilt page. Each name is the
+// The files of the saved videos (`MIX_FOLDER` of the contract), from the host of the page. Each name is the
 // SHA-256 of the bytes, so the HTTP cache of the browser keeps a scene or a picture for the player, the article and the
 // slides. It keeps no sound (`partRequest`).
 
@@ -77,13 +77,20 @@ export async function readScene(
   return { bytes, pictures: files };
 }
 
+/** The times of a video by a voice, and the bytes of their file, which the sampler reads too. */
+export interface TimesFile {
+  times: VideoTimes;
+  bytes: Uint8Array;
+}
+
 /** The times of a video by a voice: the file `name` of `folder`, read one time. */
 export const getTimesMemoized = (
   capabilities: Capabilities<HttpCapability | RunStorageCapability>,
   folder: string,
   name: string,
-): Promise<VideoTimes> =>
+): Promise<TimesFile> =>
   once(capabilities, `times:${name}`, async () => {
-    const times = readVideoTimes(new TextDecoder().decode(await wholeFile(capabilities, folder + name)));
-    return "refused" in times ? fault(times.refused, "build the site again") : times.value;
+    const bytes = new Uint8Array(await wholeFile(capabilities, folder + name));
+    const read = readVideoTimes(new TextDecoder().decode(bytes));
+    return "refused" in read ? fault(read.refused, "build the site again") : { times: read.value, bytes };
   });

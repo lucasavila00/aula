@@ -1,14 +1,12 @@
 // The player's error screen. An error that no code
 // handles goes up to the one handler of the page (the `error` and `unhandledrejection` events of
-// the window, and the errors of the narrator workers). The handler stops the app and puts the
+// the window, and the errors of the workers). The handler stops the app and puts the
 // error screen of aula-ui (`CrashScreen`, the same screen as the aula-cloud web app) in place of
 // the page, in the language of the page. The app does not go on in a broken state.
 //
-// A worker with the engine (the build, the cues, the frames) makes the diagnostic of its error
-// with the engine, as a command does (pool/worker-crash.ts), and posts the crash to the page
-// (`CrashError` of aula-ui). The page has no engine: an error of its own has the place that the
-// browser's `error` event gives, and the stack as the browser wrote it. This file is of the page
-// only: a worker does not import it (it has React).
+// A worker posts the crash to the page (`CrashError` of aula-ui, workers/serve.ts). An error of the page has the place that
+// the browser's `error` event gives, and the stack as the browser wrote it. This file is of the page only: a worker does
+// not import it (it has React).
 
 import type { Crash } from "aula-ui/crash";
 import { CrashScreen } from "aula-ui/crash-screen";

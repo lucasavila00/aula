@@ -73,6 +73,7 @@
 //! bits on every machine. It calls no `exp`, `log`, `sin` or `pow` of the platform: [`decibels`] and
 //! [`loudness`] have their own polynomials, and the filters have literal coefficients.
 
+use std::ops::Range;
 use std::sync::Arc;
 
 use aula_kernels::{Biquad, Filter, decibels};
@@ -84,6 +85,8 @@ use crate::loudness::loudness;
 /// Samples per second of the bed: the rate of the stems and of the narration. The coefficients
 /// of [`DIP`] are for this rate.
 pub const RATE: f64 = 24_000.0;
+/// The clock of the bed.
+const CLOCK: Clock = Clock { rate: RATE, fps: FPS };
 /// The distance of the bed under the voice while the narrator speaks, in LU: it is over the 20 dB
 /// that WCAG 2.2 (1.4.7) asks for, so the voice stays clear.
 pub const UNDER_VOICE: f64 = 28.0;
@@ -289,6 +292,20 @@ pub struct Span {
     pub kind: SpanKind,
 }
 
+/// The spans of a chapter: the places of the speech of each cue (the first one, the title or the heading, is a card), and
+/// its clips.
+pub(crate) fn spans<'a>(
+    cues: impl Iterator<Item = &'a [crate::timeline::Piece]>,
+    clips: impl Iterator<Item = (u32, u32, SpanKind)>,
+) -> Vec<Span> {
+    let speech = cues.enumerate().flat_map(|(i, pieces)| {
+        let kind = if i == 0 { SpanKind::Card } else { SpanKind::Speech };
+        let spoken = pieces.iter().filter(|piece| piece.samples > 0);
+        spoken.map(move |piece| (piece.at as u32, (piece.at + piece.samples) as u32, kind))
+    });
+    speech.chain(clips).map(|(start, end, kind)| Span { start, end, kind }).collect()
+}
+
 /// The loudness of the speech of one cue of a chapter.
 #[derive(Clone, Copy, Debug)]
 pub struct Voice {
@@ -327,21 +344,9 @@ impl Chapter {
         index: u32,
         count: u32,
     ) -> Chapter {
-        let span = |at: i64, samples: i64, kind| Span {
-            start: at as u32,
-            end: (at + samples) as u32,
-            kind,
-        };
-        let mut spans: Vec<Span> = timeline
-            .cues
-            .iter()
-            .enumerate()
-            .flat_map(|(i, c)| {
-                let kind = if i == 0 { SpanKind::Card } else { SpanKind::Speech };
-                c.pieces.iter().filter(|p| p.samples > 0).map(move |p| span(p.at, p.samples, kind))
-            })
-            .collect();
-        spans.extend(timeline.clips.iter().map(|c| span(c.at, c.samples, SpanKind::Speech)));
+        let clips = timeline.clips.iter();
+        let clips = clips.map(|c| (c.at as u32, (c.at + c.samples) as u32, SpanKind::Speech));
+        let spans = spans(timeline.cues.iter().map(|cue| cue.pieces.as_slice()), clips);
         let voices = timeline
             .cues
             .iter()
@@ -358,6 +363,11 @@ impl Chapter {
             spans,
             voices,
         }
+    }
+
+    /// True for the last chapter of the video.
+    fn last(&self) -> bool {
+        self.index >= self.count.saturating_sub(1)
     }
 
     /// The timeline of this chapter when it plays at `speed` (issue #1247): the length, each
@@ -401,6 +411,35 @@ pub struct Bed {
 }
 
 impl Bed {
+    /// The bed of the track `track` with `stems`, one take of each of its instruments in their order, and the mix `mix`
+    /// with the ducks `ducks`. An error when the library has no such track, when there is not one stem for each
+    /// instrument, and for the errors of [`Bed::new`].
+    pub fn of(track: &str, stems: Vec<Vec<i16>>, mix: Mix, ducks: &Ducks) -> Result<Bed, String> {
+        let found =
+            self::track(track).ok_or_else(|| format!("the music library has no track {track}"))?;
+        if stems.len() != found.instruments.len() {
+            return Err("a music bed has one stem for each instrument".into());
+        }
+        let stem = |(samples, instrument): (Vec<i16>, &Instrument)| {
+            let duck_db = match instrument.name {
+                "pulse" => ducks.pulse,
+                "piano" => ducks.piano,
+                "pad" => ducks.pad,
+                "bass" => ducks.bass,
+                other => return Err(format!("the music library has no instrument {other}")),
+            };
+            Ok(Stem {
+                samples,
+                gain_db: instrument.gain_db,
+                duck_db,
+                duck_reference_db: instrument.duck_db,
+                enter: instrument.enter,
+            })
+        };
+        let stems = stems.into_iter().zip(found.instruments).map(stem);
+        Bed::new(stems.collect::<Result<_, _>>()?, RATE, mix)
+    }
+
     /// A bed of `stems` at `sample_rate`, with the mix `mix`. An error when there is no stem, when
     /// a stem is empty, when two stems have loops of different lengths, when the stems have no
     /// sound, or when the rate is not [`RATE`].
@@ -446,8 +485,13 @@ impl Bed {
         loudness.clamp(QUIETEST_CUE, LOUDEST_CUE) - self.mix.under_voice - self.loudness
     }
 
-    /// The music of `chapter`: `chapter.length` samples, and [`TAIL`] seconds more when it is
-    /// not the last chapter. Only the stems of the arc that play in the chapter are in it. An
+    /// The samples of the music of `chapter`: its own, and [`TAIL`] seconds more when it is not the last chapter.
+    pub fn samples(chapter: &Chapter) -> usize {
+        let tail = if chapter.last() { 0 } else { CLOCK.samples(TAIL) };
+        chapter.length as usize + tail as usize
+    }
+
+    /// The music of `chapter`: [`Bed::samples`]. Only the stems of the arc that play in the chapter are in it. An
     /// error when the chapter's rate is not the rate of the stems.
     pub fn chapter(&self, chapter: &Chapter) -> Result<Vec<f32>, String> {
         if chapter.sample_rate != RATE {
@@ -456,15 +500,17 @@ impl Bed {
                 chapter.sample_rate
             ));
         }
-        let clock = Clock { rate: RATE, fps: FPS };
+        Ok(self.part(chapter, 0..Bed::samples(chapter)))
+    }
+
+    /// The samples `range` of the music of `chapter`, with the bits that they have in [`Bed::chapter`]. The level
+    /// needs only the loudness of the cues that start before the end of the range, and that of the first cue.
+    pub fn part(&self, chapter: &Chapter, range: Range<usize>) -> Vec<f32> {
         let length = chapter.length as usize;
-        let first = chapter.index == 0;
-        let last = chapter.index >= chapter.count.saturating_sub(1);
-        let tail = if last { 0 } else { clock.samples(TAIL) as usize };
-        let total = length + tail;
+        let total = Bed::samples(chapter);
         let mix = self.mix;
-        let (speech, card) = fractions(&chapter.spans, total, &clock, &mix);
-        let mut out = vec![0.0f32; total];
+        let (speech, card) = fractions(&chapter.spans, total, &range, &CLOCK, &mix);
+        let mut out = vec![0.0f32; range.len()];
         // The arc: the position of the chapter in the video is `index / (count - 1)`, and a stem
         // plays from its `enter` on. The values of the library (0, 0.25 and 0.5) are exact, so
         // every machine gives the same chapters. A video of one chapter plays every stem.
@@ -477,8 +523,8 @@ impl Bed {
             let len = stem.samples.len();
             let mut seen = (f64::NAN, f64::NAN);
             let mut gain = 0.0;
-            for (n, value) in out.iter_mut().enumerate() {
-                let key = (speech[n], card[n]);
+            for ((n, value), key) in range.clone().zip(&mut out).zip(speech.iter().zip(&card)) {
+                let key = (*key.0, *key.1);
                 if key != seen {
                     let duck = (key.0 * stem.duck_db).min(key.1 * mix.card_duck);
                     gain = decibels(stem.gain_db + duck);
@@ -487,42 +533,30 @@ impl Bed {
                 *value += (f64::from(stem.samples[n % len]) * gain) as f32;
             }
         }
-        let fade_in = clock.samples(FADE_IN) as usize;
+        let fade_in = CLOCK.samples(FADE_IN) as usize;
         // The fade out starts after the last word, and ends at the end of the chapter.
         let words_end = chapter.spans.iter().map(|s| s.end as usize).max().unwrap_or(0);
         let fade_from =
-            length.saturating_sub(clock.samples(FADE_OUT) as usize).max(words_end.min(length));
+            length.saturating_sub(CLOCK.samples(FADE_OUT) as usize).max(words_end.min(length));
         let fade_out = length - fade_from;
-        let cross = clock.samples(TAIL) as usize;
-        // The level: a chapter with no speech has the level of the quietest cue.
-        let mut moves =
-            chapter.voices.iter().map(|v| (v.at as usize, self.target(v.loudness))).peekable();
-        let mut target = moves.peek().map_or_else(|| self.target(QUIETEST_CUE), |m| m.1);
-        let (mut start, mut from) = (0usize, target);
-        let mut level = target;
-        let mut level_gain = decibels(level);
-        for (n, value) in out.iter_mut().enumerate() {
-            while let Some((at, next)) = moves.next_if(|m| m.0 <= n) {
-                (start, from, target) = (at, level, next);
+        let cross = CLOCK.samples(TAIL) as usize;
+        let tail = total - length;
+        let mut level = self.level(chapter, range.start);
+        let mut gain = (f64::NAN, 0.0);
+        for (n, value) in range.zip(&mut out) {
+            let level = level.at(n);
+            if level != gain.0 {
+                gain = (level, decibels(level));
             }
-            if level != target {
-                let moved = MOVE * (n - start) as f64 / RATE;
-                level = if target > from {
-                    (from + moved).min(target)
-                } else {
-                    (from - moved).max(target)
-                };
-                level_gain = decibels(level);
-            }
-            let mut g = level_gain;
-            if first {
+            let mut g = gain.1;
+            if chapter.index == 0 {
                 if n < fade_in {
                     g *= n as f64 / fade_in as f64;
                 }
             } else if n < cross {
                 g *= (n as f64 / cross as f64).sqrt();
             }
-            if last {
+            if chapter.last() {
                 if n >= fade_from {
                     g *= (length - n) as f64 / fade_out as f64;
                 }
@@ -531,7 +565,58 @@ impl Bed {
             }
             *value = (f64::from(*value) * g) as f32;
         }
-        Ok(out)
+        out
+    }
+
+    /// The level of the music of `chapter`, for its samples from `from` on. A chapter with no speech has the level of
+    /// the quietest cue.
+    fn level(&self, chapter: &Chapter, from: usize) -> Level {
+        let moves = chapter.voices.iter().map(|v| (v.at as usize, self.target(v.loudness)));
+        let moves: Vec<_> = moves.collect();
+        let first = moves.first().map_or_else(|| self.target(QUIETEST_CUE), |one| one.1);
+        let mut level = Level { moves, next: 0, start: 0, from: first, target: first };
+        level.reach(from);
+        level
+    }
+}
+
+/// The level of the music in a chapter: it moves to the target of each cue from the start of the cue on.
+struct Level {
+    /// The start and the target of each cue.
+    moves: Vec<(usize, f64)>,
+    /// The next one of them.
+    next: usize,
+    /// The start of the move in work, its first level and its target.
+    start: usize,
+    from: f64,
+    target: f64,
+}
+
+impl Level {
+    /// Goes to the last move that starts at sample `n` or before.
+    fn reach(&mut self, n: usize) {
+        while let Some(&(at, target)) = self.moves.get(self.next).filter(|one| one.0 <= n) {
+            // A move starts from the level of the sample before it.
+            self.from = if at > self.start { self.now(at - 1) } else { self.from };
+            (self.start, self.target) = (at, target);
+            self.next += 1;
+        }
+    }
+
+    /// The level at sample `n` of the move in work.
+    fn now(&self, n: usize) -> f64 {
+        let moved = MOVE * (n - self.start) as f64 / RATE;
+        if self.target > self.from {
+            (self.from + moved).min(self.target)
+        } else {
+            (self.from - moved).max(self.target)
+        }
+    }
+
+    /// The level at sample `n`: each call has a later sample.
+    fn at(&mut self, n: usize) -> f64 {
+        self.reach(n);
+        self.now(n)
     }
 }
 
@@ -584,13 +669,19 @@ fn joined(spans: &[Span], clock: &Clock, hold: f64) -> Vec<(usize, usize, SpanKi
     out
 }
 
-/// For each of `total` samples, how much of the speech duck and of the card duck applies: 1 in a
+/// For each sample of `range` of the `total` samples, how much of the speech duck and of the card duck applies: 1 in a
 /// joined span ([`joined`]) and for the release delay of `mix` after it, 0 far from every span,
 /// and the curve [`smooth`] over its duck lead before a span and over its duck release after the
 /// delay. Where spans are near, the largest value.
-fn fractions(spans: &[Span], total: usize, clock: &Clock, mix: &Mix) -> (Vec<f64>, Vec<f64>) {
-    let mut speech = vec![0.0f64; total];
-    let mut card = vec![0.0f64; total];
+fn fractions(
+    spans: &[Span],
+    total: usize,
+    range: &Range<usize>,
+    clock: &Clock,
+    mix: &Mix,
+) -> (Vec<f64>, Vec<f64>) {
+    let mut speech = vec![0.0f64; range.len()];
+    let mut card = vec![0.0f64; range.len()];
     let lead = clock.samples(mix.duck_lead) as usize;
     let delay = clock.samples(mix.release_delay) as usize;
     let release = clock.samples(mix.duck_release) as usize;
@@ -598,18 +689,20 @@ fn fractions(spans: &[Span], total: usize, clock: &Clock, mix: &Mix) -> (Vec<f64
         let out = if kind == SpanKind::Speech { &mut speech } else { &mut card };
         let start = start.min(total);
         let end = end.clamp(start, total);
-        for (n, value) in out.iter_mut().enumerate().take(start).skip(start.saturating_sub(lead)) {
-            let f = smooth(1.0 - (start - n) as f64 / lead as f64);
-            *value = value.max(f);
-        }
         let held = (end + delay).min(total);
-        for value in &mut out[start..held] {
-            *value = 1.0;
-        }
-        for (n, value) in out.iter_mut().enumerate().take((held + release).min(total)).skip(held) {
-            let f = 1.0 - smooth((n - held + 1) as f64 / release as f64);
-            *value = value.max(f);
-        }
+        let mut raise = |from: usize, to: usize, value: &dyn Fn(usize) -> f64| {
+            for n in from.max(range.start)..to.min(range.end) {
+                let own = &mut out[n - range.start];
+                *own = own.max(value(n));
+            }
+        };
+        raise(start.saturating_sub(lead), start, &|n| {
+            smooth(1.0 - (start - n) as f64 / lead as f64)
+        });
+        raise(start, held, &|_| 1.0);
+        raise(held, (held + release).min(total), &|n| {
+            1.0 - smooth((n - held + 1) as f64 / release as f64)
+        });
     }
     (speech, card)
 }

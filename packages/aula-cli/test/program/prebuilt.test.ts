@@ -4,12 +4,20 @@ import { createHash } from "node:crypto";
 import * as fs from "node:fs/promises";
 import path from "node:path";
 
-import type { BuildBuilt, PrebuiltSite, PrebuiltMix, SavedScene, SiteMix, VideoTimes } from "aula-engine/contract";
+import type {
+  BuildBuilt,
+  ChapterSound,
+  SavedScene,
+  SavedSite,
+  SiteMix,
+  VideoFiles,
+  VideoTimes,
+} from "aula-engine/contract";
 import { siteSpeech } from "aula-engine/test";
 import { expect, test } from "vitest";
 
 import { wrongHashes } from "../fixtures/hashed-names.ts";
-import { aula, dynamicFiles, newCache, NO_PROGRAMS, repositoryIn, ROOT, temporary } from "./run.ts";
+import { aula, liveFiles, newCache, NO_PROGRAMS, repositoryIn, ROOT, temporary } from "./run.ts";
 
 const MIX = "site/aula-mix/";
 
@@ -20,10 +28,23 @@ const seconds = (sample: number): number => sample / 24_000;
 const sceneNames = (saved: SavedScene | null | undefined): string[] =>
   saved == null ? [] : [saved.scene.name, ...saved.pictures.map(({ name }) => name)];
 
+/** The file of `sound`: null when the browser speaks it. */
+const soundFile = (sound: ChapterSound): string | null | undefined => (sound.kind === "saved" ? sound.file : null);
+
+/** The pictures and the length of each chapter. */
+const picturesOf = ({ chapters }: VideoTimes) =>
+  chapters.map(({ scene, slideTexts, samples }) => ({ scene, slideTexts, samples }));
+
 /** The names of the files of a video with the files `mix` and the times `times`. */
-const namesOf = (mix: PrebuiltMix, { chapters }: VideoTimes): string[] => {
-  const parts = chapters.flatMap((one) => [one.sound, ...sceneNames(one.scene), ...sceneNames(one.slideTexts)]);
-  return [...new Set([...Object.values(mix.times), ...sceneNames(mix.thumbnail), ...parts])];
+const namesOf = (mix: VideoFiles, { chapters }: VideoTimes): string[] => {
+  const parts = chapters.flatMap((one) => [
+    soundFile(one.sound),
+    ...sceneNames(one.scene),
+    ...sceneNames(one.slideTexts),
+  ]);
+  return [...new Set([...Object.values(mix.times), ...sceneNames(mix.thumbnail), ...parts])].filter(
+    (name) => name != null,
+  );
 };
 
 /** The short video with a new asset cache, which has no speech. */
@@ -41,22 +62,22 @@ async function narrating() {
     run,
     /** Builds the site with its saved videos: the bytes of each saved file by its name, the names in
      * its page, the times of the video, and the page. */
-    build: async () => {
-      const done = await run("build", path.join(out, "site"), "--prebuilt");
+    build: async (...options: string[]) => {
+      const done = await run("build", path.join(out, "site"), ...options);
       expect([done.code, done.stderr]).toEqual([0, ""]);
       const files = new Map(
         [...done.files].flatMap(([file, bytes]) => (file.startsWith(MIX) ? [[file.slice(MIX.length), bytes]] : [])),
       );
       const page = String(done.files.get("site/index.html"));
-      const start: { host: { prebuilt: PrebuiltSite } } = JSON.parse(
+      const start: { host: { saved: SavedSite } } = JSON.parse(
         /<script id="aula-page" type="application\/json">(.*?)<\/script>/s.exec(page)?.[1] ?? "",
       );
-      const { prebuilt } = start.host;
-      const [mix] = Object.values(prebuilt.videos).map((video) => video.mix);
+      const { saved } = start.host;
+      const [mix] = Object.values(saved.videos);
       if (mix == null) throw new Error("the page names no saved video");
       const times: VideoTimes = JSON.parse(String(files.get(Object.values(mix.times)[0] ?? "")));
       expect([...done.files.keys()].filter((file) => file.startsWith("site/aula-speech/"))).toEqual([]);
-      return { files, mix, prebuilt, times, page };
+      return { all: done.files, files, mix, saved, times, page };
     },
     [Symbol.asyncDispose]: temp[Symbol.asyncDispose],
   };
@@ -68,10 +89,16 @@ test(
   async () => {
     await using made = await narrating();
     const { at, cache, cwd } = made;
-    const first = await made.build();
-    const voices = { narrator: "aula/george", prebuiltVoices: ["aula/george"] };
-    expect(first.prebuilt).toEqual({
-      videos: { "one-frame-streak": { ...voices, mix: first.mix } },
+    const first = await made.build("--prebuilt");
+    expect(first.saved).toEqual({
+      videos: {
+        "one-frame-streak": {
+          narrator: "aula/george",
+          voices: ["aula/george"],
+          thumbnail: first.mix.thumbnail,
+          times: { "aula/george": expect.any(String) },
+        },
+      },
       mixFolder: "aula-mix/",
     });
     // The page names the times and the thumbnail. The times name each other file. The name of a file is the SHA-256 of its bytes.
@@ -82,7 +109,7 @@ test(
     // A sound has the samples of the timeline: this video has no music that goes on in the next chapter.
     // Its file has Opus packets of 480 samples and 240 bytes, after a pre-skip of 156 samples.
     for (const { sound, samples } of chapters)
-      expect(first.files.get(sound)?.length).toBe(240 * Math.ceil((156 + samples) / 480));
+      expect(first.files.get(soundFile(sound) ?? "")?.length).toBe(240 * Math.ceil((156 + samples) / 480));
 
     // A host makes the same files, in a cache of its own.
     const hosted = await newCache(at("hosted-cache"));
@@ -106,7 +133,7 @@ test(
     const mix: SiteMix = JSON.parse(String(files.get("mix.json")));
     const video = mix.videos["one-frame-streak"];
     // The player of the site and that of a host read the same.
-    expect(video?.player).toEqual(first.prebuilt.videos["one-frame-streak"]);
+    expect(video?.player).toEqual(first.saved.videos["one-frame-streak"]);
     // The host reads the names of all the files and the starts, which are those of the times.
     files.delete("mix.json");
     expect(video?.files.toSorted()).toEqual([...files.keys()].toSorted());
@@ -141,7 +168,7 @@ test(
     const text = await fs.readFile(chapter, "utf8");
     // The new sentence is longer: a scene has only frames, so with the same number of frames it stays the same file.
     await fs.writeFile(chapter, text.replace("A cup appears and waits.", "A big white cup appears and waits."));
-    const next = await made.build();
+    const next = await made.build("--prebuilt");
     // The build used the silent sentences, and spoke one more.
     for (const [name, bytes] of quiet) expect(await fs.readFile(path.join(kept, name))).toEqual(bytes);
     expect(await fs.readdir(kept)).toHaveLength(5);
@@ -150,14 +177,19 @@ test(
     const changed = [Object.values(next.mix.times)[0] ?? "", next.times.chapters[1]?.scene.scene.name ?? ""];
     for (const name of changed) expect([next.files.has(name), first.files.has(name)]).toEqual([true, false]);
 
-    // Without the option, the site has no final sound.
-    const plain = await made.run("build", path.join(made.out, "site"));
-    expect([...plain.files.keys()].filter((file) => file.startsWith(MIX))).toEqual([]);
-    expect(String(plain.files.get("site/index.html"))).not.toContain('"prebuilt":{');
-    // Its page is dynamic: the site has the engine and each other file that only such a page loads.
-    const dynamic = await dynamicFiles();
-    expect(dynamic.filter((file) => !plain.files.has(`site/${file}`))).toEqual([]);
-    expect(dynamic).toContainEqual(expect.stringMatching(/\/aula\.core-[0-9a-f]{8}\.wasm$/));
+    // Without the option, the site has the same scenes and the same lengths, and no sound: the browser speaks. The build
+    // makes no speech.
+    const plain = await made.build();
+    expect(await fs.readdir(kept)).toHaveLength(5);
+    expect([...plain.files.keys()].toSorted()).toEqual(namesOf(plain.mix, plain.times).toSorted());
+    expect(picturesOf(plain.times)).toEqual(picturesOf(next.times));
+    expect(plain.times.chapters.map(({ sound }) => soundFile(sound))).toEqual([null, null]);
+    // Its page loads the voice, and no code of the video.
+    expect(plain.page).toContain('"live":');
+    const live = await liveFiles();
+    expect(live.filter((file) => !plain.all.has(`site/${file}`))).toEqual([]);
+    expect(live).toContainEqual(expect.stringMatching(/\/browser-voice-[0-9a-f]{8}\.wasm$/));
+    expect([...plain.all.keys()].filter((file) => /\/code\/|\/aula\.core-/.test(file))).toEqual([]);
   },
 );
 
@@ -199,8 +231,8 @@ test(
     // With `--copy-cdn` too, the site has no model and no stem.
     const files = [...copied.files.keys()].map((file) => file.slice("site/".length));
     expect(files.filter((file) => file.startsWith("aula-cdn/"))).toEqual([]);
-    const dynamic = await dynamicFiles();
-    expect(files.filter((file) => dynamic.includes(file))).toEqual([]);
+    const live = await liveFiles();
+    expect(files.filter((file) => live.includes(file))).toEqual([]);
     // The folder of the video has no code and no script, and of the imported files only those of the `embed`.
     const video = files.filter((file) => file.startsWith("one-frame-streak/"));
     expect(video.map((file) => file.replace(/-[0-9a-f]{8}\./, ".")).toSorted()).toEqual([

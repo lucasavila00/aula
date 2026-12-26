@@ -38,7 +38,7 @@ export interface Card {
   readonly commented: (at: Paragraph) => void;
   /** Tells the card that the video paused there. */
   paused(at: Paragraph): void;
-  /** Tells the card the voice of the viewer (`prebuiltVoice` of ui/state.ts). */
+  /** Tells the card the voice of the viewer (`shownVoice` of ui/state.ts). */
   narrated(narrator: string): void;
 }
 
@@ -61,7 +61,7 @@ export interface WebApp {
   readonly commented: (at: Paragraph) => void;
   /** Calls `take` when the web app takes a comment on the video. */
   onTakesComment(take: () => void): void;
-  /** Tells the web app the voice of the viewer (`prebuiltVoice` of ui/state.ts). */
+  /** Tells the web app the voice of the viewer (`shownVoice` of ui/state.ts). */
   narrated(narrator: string): void;
   /** Calls `go` with each paragraph that the web app moves to. */
   onGo(go: (at: Paragraph) => void): void;

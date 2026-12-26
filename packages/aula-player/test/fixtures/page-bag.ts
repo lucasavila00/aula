@@ -1,17 +1,17 @@
 // The bag of the page for the tests of its views (the stills, the slides, the whole page): only
 // I/O, all of it fake. The ports of the page (`page.channel`) give each message to the other port
-// at once, and the build worker's end of each port answers the questions of the views about the
-// stills, the thumbnails and the slides. The workers of the pool (`thread.start`) answer each task
-// of the render task module. So the views run on their real build client and their real pool.
+// at once, and the videos' end of each port answers the questions of the views about the
+// stills, the thumbnails and the slides. The paint worker (`thread.start`) answers each call of the render tasks. So the
+// views run on their real client of the videos and their real calls.
 
 import { Capabilities } from "@beff/diy";
 import type { NarrationLanguage } from "@beff/aula";
 import { memoryStorage, PAGE_DATA_ID, type SceneFile } from "aula-engine";
 
-import type { ChapterSlidesMeta, ChapterStills, FromBuild, Thumbnailed, ToBuild } from "../../src/build/protocol.ts";
-import type { PageCapabilities, PageIo } from "../../src/capabilities.ts";
-import type { FromWorker, ToWorker } from "../../src/pool/messages.ts";
+import type { FilesLike, PageCapabilities, PageIo } from "../../src/capabilities.ts";
 import type { ToSlide } from "../../src/render/protocol.ts";
+import type { ChapterSlidesMeta, ChapterStills, FromVideos, ToVideos } from "../../src/saved/protocol.ts";
+import type { FromWorker, ToWorker } from "../../src/workers/calls.ts";
 
 /** A part of the page that a test does not use. */
 export const unused = (): never => {
@@ -36,49 +36,47 @@ export function syncChannel(): MessageChannel {
   return { port1: port(0), port2: port(1) } as unknown as MessageChannel;
 }
 
-/** The answers of the fake build worker to the views. */
-interface FakeBuild {
+/** The answers of the fake videos to the views. */
+interface FakeVideos {
   stills(name: string, chapter: number): Promise<ChapterStills | null | undefined>;
-  thumbnail(name: string): Promise<Thumbnailed>;
-  slides(name: string, chapter: number, key: string): Promise<ChapterSlidesMeta | null | undefined>;
+  thumbnail(name: string): Promise<SceneFile>;
+  slides(name: string, chapter: number, key: string): Promise<ChapterSlidesMeta>;
 }
 
-/** The answers of the fake render worker to the tasks of the views. */
+/** The answers of the fake paint worker to the calls of the views. */
 interface FakeRender {
   stills(scene: SceneFile, frames: number[]): Promise<Blob[]>;
   thumbnail(scene: SceneFile): Promise<ImageBitmap>;
   slide(message: ToSlide): Promise<{ frame: number }>;
 }
 
-/** The build worker's end of a port of the page: it answers the stills, the thumbnails and the
+/** The videos' end of a port of the page: it answers the stills, the thumbnails and the
  * slides that the page asks for. */
-function answerBuild(port: MessagePort, build: FakeBuild): void {
-  const post = (message: FromBuild): void => {
+function answerVideos(port: MessagePort, videos: FakeVideos): void {
+  const post = (message: FromVideos): void => {
     port.postMessage(message, []);
   };
-  port.addEventListener("message", (event: MessageEvent<ToBuild>) => {
+  port.addEventListener("message", (event: MessageEvent<ToVideos>) => {
     const message = event.data;
     if (message.kind === "stills")
-      void build.stills(message.name, message.chapter).then((stills) => {
+      void videos.stills(message.name, message.chapter).then((stills) => {
         post({ kind: "stilled", id: message.id, stills });
       });
     else if (message.kind === "thumbnail")
-      void build.thumbnail(message.name).then((found) => {
-        post({ kind: "thumbnailed", id: message.id, ...found });
+      void videos.thumbnail(message.name).then((scene) => {
+        post({ kind: "thumbnailed", id: message.id, scene });
       });
     else if (message.kind === "slides")
-      void build.slides(message.name, message.chapter, message.key).then((slides) => {
+      void videos.slides(message.name, message.chapter, message.key).then((slides) => {
         post({ kind: "slided", id: message.id, slides });
       });
   });
 }
 
-/** The result of the task `name` of the module `module`: the build lives on its port, so its
- * `open` only starts it; the render tasks are `render`'s. */
-function runTask(render: FakeRender, module: string, name: string, arg: unknown): Promise<unknown> {
-  if (module === "build") return Promise.resolve(undefined);
-  if (module !== "render") throw new Error(`the test's pool has no task module ${module}`);
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the page and the pool write the argument of each task in the same run
+/** The result of the function `name` of the paint worker: the videos live on their port, so their
+ * `open` does nothing; the render tasks are `render`'s. */
+function runCall(render: FakeRender, name: string, arg: unknown): Promise<unknown> {
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the page writes the argument of each call in the same run
   const given = arg as { scene: SceneFile; frames: number[] } & ToSlide;
   switch (name) {
     case "stills":
@@ -92,17 +90,17 @@ function runTask(render: FakeRender, module: string, name: string, arg: unknown)
   }
 }
 
-/** A worker of the pool that runs each task with `render`: it is ready at once. */
-function taskWorker(render: FakeRender): Worker {
+/** A paint worker that runs each call with `render`: it listens at once. */
+function paintWorker(render: FakeRender): Worker {
   let listener: ((event: MessageEvent<FromWorker>) => void) | null | undefined = null;
   const reply = (message: FromWorker): void => {
-    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the pool reads only `data`
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the page reads only `data`
     listener?.({ data: message } as MessageEvent<FromWorker>);
   };
   const worker = {
     postMessage: (message: ToWorker): void => {
-      if (message.kind !== "task") return;
-      void runTask(render, message.module, message.name, message.arg).then((value) => {
+      if (message.kind !== "call") return;
+      void runCall(render, message.name, message.arg).then((value) => {
         reply({ kind: "result", id: message.id, value });
       });
     },
@@ -115,7 +113,7 @@ function taskWorker(render: FakeRender): Worker {
     },
     terminate: () => undefined,
   };
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the pool uses only these members of a Worker
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the page uses only these members of a Worker
   return worker as unknown as Worker;
 }
 
@@ -124,8 +122,7 @@ export const pageDataJson = (language: NarrationLanguage): string =>
   JSON.stringify({
     list: "site.json",
     language,
-    live: { url: "aula-voice.avw", host: "https://host.example/", name: "aula-voice.avw", bytes: 0, sha256: "" },
-    host: { kind: "static", version: "ab" },
+    host: { kind: "static", version: "ab", saved: { videos: {}, mixFolder: "aula-mix/" } },
   });
 
 /** A document with only the page's data of a site in `language`, and no splash. */
@@ -142,32 +139,39 @@ export function dataDocument(language: NarrationLanguage): Document {
 /** The parts of the page that a test gives: the others are `unused`. */
 export interface FakePage {
   document: Document;
-  build: FakeBuild;
+  videos: FakeVideos;
   render: FakeRender;
   /** `requestAnimationFrame`. */
   frame?: ((callback: (time: number) => void) => void) | null | undefined;
   /** A URL of a blob. */
   blobUrl?: ((blob: Blob) => Promise<string>) | null | undefined;
-  /** The end of a URL of a blob. */
 }
 
-/** The bag of a page with no files and no voice, whose build and render worker are `given`'s. */
+/** The files of a site with no video. */
+const FILES: FilesLike = {
+  catalog: unused,
+  listing: unused,
+  manifestUrl: unused,
+  media: unused,
+  hosted: unused,
+  saved: () => Promise.resolve({ videos: {}, mixFolder: "aula-mix/" }),
+};
+
+/** The bag of a page with no video and no voice, whose videos and paint worker are `given`'s. */
 export function fakePageBag(given: FakePage): PageCapabilities {
   return Capabilities.create<PageIo>({
     runStorage: memoryStorage(),
     document: given.document,
-    files: { files: () => null, voices: unused },
+    files: { files: () => FILES },
     settings: { getItem: () => null, setItem: () => undefined, removeItem: () => undefined },
     thread: {
-      start: () => taskWorker(given.render),
-      script: "https://host.example/site/assets/pool-worker.js",
-      cores: 2,
-      memory: null,
+      start: () => paintWorker(given.render),
+      paint: new URL("https://host.example/site/assets/paint-worker.js"),
+      voice: null,
     },
-    narrator: { speak: unused },
     http: unused,
     log: { out: () => undefined, write: () => undefined, err: () => undefined },
-    assets: { wasm: unused, hosted: unused, cache: { caches: null, subtle: null } },
+    assets: { wasm: () => new Promise(() => undefined), voice: null, cache: { caches: null, subtle: null } },
     audio: {
       resume: unused,
       changed: unused,
@@ -184,7 +188,7 @@ export function fakePageBag(given: FakePage): PageCapabilities {
     page: {
       channel: () => {
         const pair = syncChannel();
-        answerBuild(pair.port1, given.build);
+        answerVideos(pair.port1, given.videos);
         return pair;
       },
       frame: given.frame ?? unused,

@@ -1,5 +1,5 @@
 // The classes that give each part of the page its place and its size. The markup of the page (markup.ts, src/pages/) and
-// the skeletons that a prebuilt page shows while it loads (splash/skeleton.ts) both use them, so nothing moves when the
+// the skeletons that a page shows while it loads (splash/skeleton.ts) both use them, so nothing moves when the
 // video appears. The skeleton paints before the stylesheet loads: `aula-ui` builds the CSS of the classes of this file
 // and of skeleton.ts into a small file of its own (its scripts/css.ts), which goes into the page.
 

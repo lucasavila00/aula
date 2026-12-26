@@ -184,7 +184,7 @@ export type {
   Still,
   StillEmbed,
 } from "aula-engine";
-export type { ChapterCheckOptions, FontProject, Passed, ReadOptions, RenderOptions } from "./chapter-run.ts";
+export type { ChapterCheckOptions, FontProject, ReadOptions, RenderOptions } from "./chapter-run.ts";
 export type { Lexicon, Reading } from "aula-engine";
 export { checkThemePart, themePartProblems } from "./theme.ts";
 export type { Captions, Theme, ThemePart, Track } from "./theme.ts";

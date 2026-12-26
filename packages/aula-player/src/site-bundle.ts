@@ -1,17 +1,14 @@
-// The files of the page: the site list at the site root and the bundle of each video
-// (`<video>/`), as `aula build` writes them (ADR 04). The page's data names the site list
+// The files of the page: the site list at the site root and the media of each video, as `aula build` writes them (ADR 04).
+// The page's data names the site list
 // (`PageData.list`, src/page-data.ts): its name has the hash of its content, so a page never reads a
 // list of another build (#1314). The list is a `SiteList` of aula-engine: what the site lists (its
-// title, its playlists and their videos, so the list shows before the engine loads), the folder and the
+// title, its playlists and their videos), the folder and the
 // manifest of the bundle of each video, the hosted files of the site and the catalog.
 //
-// A video plays from its bundle: the build worker reads its manifest (`aula-bundle-<hash>.json`,
-// which the list names) with the engine, imports its entry file (`code/…`, ADR 16) and reads the
-// files that its scenes import (`media/`): the manifest gives the file of each path of the
-// repository. The page only downloads the files of the folder. So a bundle plays from any folder
-// that the list names. The article of a video reads the loaded video, as the player does (#1283): it
-// waits for the engine with the player. The page finds a hosted file in
-// the list (`hosted`), by its SHA-256: a prebuilt site lists none.
+// The scenes, the times and the sounds of a video are files that the data of the page names (`FilesLike.saved`). The files
+// that its scenes import (a clip) are in the folder of the video: its manifest gives the file of each path of the
+// repository. The page finds a hosted file in the list (`hosted`), by its SHA-256: a site whose browser does not speak
+// lists none.
 //
 // The list comes from a host, so it is not data this build wrote: it is validated here, at the
 // load boundary. A list that does not decode, or whose shape is not the shape this build reads,
@@ -19,12 +16,14 @@
 
 import { printErrors } from "@beff/client";
 import { Lazy, parseJson, settled } from "aula-engine";
-import type { PinnedFile, SiteList } from "aula-engine";
-import type { ListedBundle } from "aula-project";
+import type { SiteList } from "aula-engine";
 import { Parsers } from "aula-engine/parsers";
 import { FileError } from "aula-ui/crash";
 
 import type { FilesLike } from "./capabilities.ts";
+
+/** The bundle of a video in the list: the folder and the manifest of its files. */
+type ListedBundle = Pick<SiteList["playlists"][number]["videos"][number], "bundle" | "manifest">;
 
 const encode = (path: string): string => path.split("/").map(encodeURIComponent).join("/");
 
@@ -59,16 +58,14 @@ function siteOf(site: SiteList, only: string): SiteList {
 
 /** The files of the site at `siteRoot`. `download` gets the bytes at a URL from the site root (an
  * HTTP error throws); `list` is the URL of the site list from the site root (`PageData.list`);
- * `aula` is the version of aula of this page;
- * `prebuilt` gives the data of a prebuilt page;
+ * `saved` gives the voices and the saved files of each video;
  * `only` is the one video of the page (null: each video of the list). A hosted file's URL in the list is from the site root, or absolute. Each file is downloaded at most
  * one time; `await using` closes the downloads. */
 export function siteFiles(
   download: (url: string) => Promise<Uint8Array>,
   list: string,
-  aula: string,
   siteRoot: URL,
-  prebuilt: FilesLike["prebuilt"],
+  saved: FilesLike["saved"],
   only: string | null | undefined,
 ): FilesLike & AsyncDisposable {
   const lazies = Lazy.scope();
@@ -102,28 +99,18 @@ export function siteFiles(
     return read(video, file);
   };
   return {
-    root: siteRoot.href,
-    videos: async () => {
-      const { bundles } = await getSite();
-      return { aula, videos: [...bundles.values()].map(({ id, bundle, manifest }) => ({ id, bundle, manifest })) };
-    },
     manifestUrl: async (video) => {
       const { bundle, manifest } = await bundleOf(video);
       return new URL(`${bundle}${encode(manifest)}`, siteRoot).href;
     },
-    file: (video, path) => settled(read(video, path)),
     media: (video, path) => settled(readMedia(video, path)),
     listing: async () => {
       const { root, title, description, playlists } = (await getSite()).json;
       return { root, title, description, playlists };
     },
     catalog: async () => (await getSite()).json.catalog,
-    prebuilt,
-    hostedUrl: async (file: Pick<PinnedFile, "name" | "sha256">) => {
-      const url = (await getSite()).hosted.get(file.sha256);
-      if (url == null) throw new Error(`the site has no hosted file ${file.name} (${file.sha256})`);
-      return url;
-    },
+    saved,
+    hosted: async () => (await getSite()).hosted,
     [Symbol.asyncDispose]: () => lazies[Symbol.asyncDispose](),
   };
 }

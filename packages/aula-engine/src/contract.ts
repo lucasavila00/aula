@@ -11,7 +11,6 @@ import {
   type LiteStart,
   type PageMessage,
   type PlayerMessage,
-  type VideoScript,
   type VideoTimes,
 } from "./generated/contract.ts";
 import { parseJson } from "./errors.ts";
@@ -47,15 +46,6 @@ export function readHostData(value: unknown): Read<HostData> {
 function parsedText<T>(text: string, parser: Parser<T>, notOfType: (error: string) => string): Read<T> {
   const json = parseJson(text);
   return json._tag === "Left" ? { refused: notOfType(json.left.message) } : parsed(json.right, parser, notOfType);
-}
-
-/** The narration script of a video, from the text of its file in the bundle of the video. */
-export function readVideoScript(text: string): Read<VideoScript> {
-  return parsedText<VideoScript>(
-    text,
-    Parsers.VideoScript,
-    (error) => `the script of the video is not of the contract: ${error}`,
-  );
 }
 
 /** The times of a video by a voice, from the text of their file. */

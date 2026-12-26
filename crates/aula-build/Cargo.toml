@@ -26,7 +26,6 @@ rolldown_common = "=1.6.0"
 rolldown_fs = { version = "=1.6.0", features = ["memory"] }
 rolldown_resolver = "=1.6.0"
 oxc = { version = "=0.164.0", features = ["ast_visit"] }
-itertools = "0.14"
 hyper = { version = "1", default-features = false }
 nix = { version = "0.32", default-features = false, features = ["signal"] }
 reqwest = { version = "0.13", default-features = false, features = ["rustls-no-provider"] }

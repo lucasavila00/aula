@@ -16,7 +16,7 @@ Every other value is a plain function of the bag.
 
 ### Values built from I/O
 
-Pass plain data such as the language as parameters. Derive services such as the engine, pool and narrator from the bag. Only the synchronous authoring API reads the engine from the [open run](18-local-video-run.md).
+Pass plain data such as the language as parameters. Derive services such as the engine and the narrator from the bag. Only the synchronous authoring API reads the engine from the [open run](18-local-video-run.md).
 
 ### How a value is kept
 

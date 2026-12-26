@@ -2,7 +2,7 @@
 
 ## Decision
 
-When `aula.json` sets `cloud`, each page of a video loads the CDN files (the voices, the text models and the music) from that aula-cloud install, at `<cloud>/aula-cdn/<key>`. It does not load them from aula's CDN. The install serves [the same files with the same keys](38-asset-host.md).
+When `aula.json` sets `cloud`, each page of a video loads the CDN files (the voice and the music) from that aula-cloud install, at `<cloud>/aula-cdn/<key>`. It does not load them from aula's CDN. The install serves [the same files with the same keys](38-asset-host.md).
 
 This is so for each page whose browser speaks: the site that `aula build` writes. A [prebuilt page](64-a-player-is-dynamic-or-prebuilt.md) loads no CDN file. With no `cloud`, the files come from aula's CDN.
 

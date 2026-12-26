@@ -9,7 +9,6 @@ import type {
   PageMessage,
   PlayerMessage,
   Snapshot,
-  VideoScript,
   VideoTimes,
 } from "./generated/contract.ts";
 import type { BundleManifest, PageData, SiteList } from "./generated/site.ts";
@@ -23,7 +22,6 @@ export const Parsers = parse.buildParsers<{
   PlayerMessage: PlayerMessage;
   PageMessage: PageMessage;
   Snapshot: Snapshot;
-  VideoScript: VideoScript;
   VideoTimes: VideoTimes;
   PageData: PageData;
   BundleManifest: BundleManifest;

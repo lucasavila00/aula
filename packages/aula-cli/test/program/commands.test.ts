@@ -7,7 +7,7 @@ import path from "node:path";
 import { expect, test } from "vitest";
 
 import { decodePng, diff } from "../png.ts";
-import { aula, dynamicFiles, NO_PROGRAMS, ROOT, ROUNDING, repositoryIn, temporary, writeFiles } from "./run.ts";
+import { aula, liveFiles, NO_PROGRAMS, ROOT, ROUNDING, repositoryIn, temporary, writeFiles } from "./run.ts";
 
 const { version }: { version: string } = JSON.parse(
   await fs.readFile(new URL("../../package.json", import.meta.url), "utf8"),
@@ -152,15 +152,15 @@ test("build writes the site, its metadata and the thumbnails", { tags: ["program
       "thumbnails/two-columns.png",
     ]
   `);
-  // The pages of a host are prebuilt: the site has the sampler, and no file that only a dynamic page loads.
+  // The pages of a host play files: the site has the sampler, and no file of the voice.
   expect([...names]).toEqual(
     expect.arrayContaining([
       "site/aula-npm/assets/sampler-<hash>.wasm",
       "site/aula-npm/third-party-licenses-<hash>.md",
     ]),
   );
-  const dynamic = await dynamicFiles();
-  expect(dynamic.filter((file) => built.files.has(`site/${file}`))).toEqual([]);
+  const live = await liveFiles();
+  expect(live.filter((file) => built.files.has(`site/${file}`))).toEqual([]);
   expect(JSON.parse(String(built.files.get("aula-build.json")))).toMatchObject({
     aula: version,
     result: "built",

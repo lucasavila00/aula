@@ -57,13 +57,18 @@
 //!   each one, then samples of the video. Gives `n` `f64` at `saved_seconds_ptr()`: the samples in a second, the sample and
 //!   the second of the start and of the end of each chapter, then the second of each sample.
 //!
-//! The saved video of a prebuilt page (`aula_stage::saved`), one at a time:
+//! The saved video of the page (`aula_stage::saved`), one at a time:
 //!
-//! - `saved_open() -> status`: opens the staged video, a list of `u32`: the number of its chapters, the samples and the tail
-//!   of each one, then for each scene and picture 0 or 1 (a scene or a picture), its bytes, the number of its chapters and
-//!   their indexes. A negative status is an error, here and in the next functions.
+//! - `saved_open() -> n`: opens the video of the staged JSON of its times (`VideoTimes` of the contract), and gives the
+//!   bytes of the names of its files at `saved_bytes_ptr()`: one name on each line, by the index of the file. A negative
+//!   number is an error, here and in the next functions.
+//! - `saved_stem(index) -> status`: takes the staged WAV file of a stem of the music. `saved_music(…) -> status`: plays the
+//!   music with a mix, when each stem is there.
+//! - `saved_next() -> n`: the sentence to speak next, `n` `u32` at `saved_words_ptr()`: its chapter, its cue, its index
+//!   in the cue, the two samples of its sound, its tokens, then the frames of each token. 0 when there is none.
+//!   `saved_speech(chapter, cue, index) -> status`: takes the staged samples (`f32`) of its speech.
 //! - `saved_rate(rate) -> status` and `saved_speed(speed) -> status`: the sound of the player. `saved_place(at)`: its position in seconds.
-//! - `saved_starts() -> n`: the first sample of each chapter in that sound. `saved_pieces() -> n`: the pieces that the player keeps. `saved_files() -> n`:
+//! - `saved_pieces() -> n`: the pieces that the player keeps. `saved_files() -> n`:
 //!   the loaded scenes and pictures, by the index of their file. `saved_plan() -> n`: the number of requests to stop, their
 //!   ids, then the id, the file, the first byte and the last byte of each new request. Each one gives `n` `u32` at
 //!   `saved_words_ptr()`.
@@ -87,10 +92,15 @@ use aula_caption::{Colors, Commands, Size};
 use aula_scene::Sampler;
 use aula_stage::chapter::FPS;
 use aula_stage::clock::Clock;
-use aula_stage::loader::Kind;
-use aula_stage::saved::{CLOCK, Chapter, File, Piece, SavedVideo};
+use aula_stage::music::{Ducks, Mix};
+use aula_stage::saved::{CLOCK, Piece, SavedVideo};
+use aula_stage::spoken::Sentence;
 use aula_stage::timeline::spans;
 use aula_texture::{Plan, Source, Texture};
+
+mod video;
+
+use video::Video;
 
 /// The samplers, by handle, the staged scene, picture file or numbers, the last plan, the last texture, the
 /// outlines of the captions and the last caption.
@@ -104,7 +114,7 @@ struct State {
     outlines: Vec<i32>,
     caption: Commands,
     /// The saved video of the page, and what its last calls gave.
-    saved: Option<SavedVideo>,
+    saved: Option<Video>,
     words: Vec<u32>,
     seconds: Vec<f64>,
     bytes: Vec<u8>,
@@ -449,24 +459,6 @@ pub extern "C" fn pick(
     level as f64 + share
 }
 
-/// The chapters and the files of the staged list `words` ([`saved_open`]). None when it ends too soon.
-fn video(words: &[u32]) -> Option<(Vec<Chapter>, Vec<File>)> {
-    let mut words = words.iter().copied();
-    let mut chapters = Vec::new();
-    for _ in 0..words.next()? {
-        chapters.push(Chapter { samples: words.next()?, tail: words.next()? });
-    }
-    let mut files = Vec::new();
-    while let Some(kind) = words.next() {
-        let kind = if kind == 0 { Kind::Scene } else { Kind::Picture };
-        let bytes = words.next()?;
-        let count = words.next()?;
-        let chapters = (0..count).map(|_| words.next()).collect::<Option<_>>()?;
-        files.push(File { kind, bytes, chapters });
-    }
-    Some((chapters, files))
-}
-
 /// 0, or -1 with the error of `result` kept.
 fn status(s: &mut State, result: Result<(), String>) -> i32 {
     result.map_or_else(
@@ -480,7 +472,12 @@ fn status(s: &mut State, result: Result<(), String>) -> i32 {
 
 /// Runs `f` on the open video.
 fn saved<T>(s: &mut State, f: impl FnOnce(&mut SavedVideo) -> T) -> T {
-    f(s.saved.as_mut().expect("an open video"))
+    f(&mut open(s).saved)
+}
+
+/// The open video.
+fn open(s: &mut State) -> &mut Video {
+    s.saved.as_mut().expect("an open video")
 }
 
 /// Keeps `words` for the caller: their number.
@@ -511,15 +508,72 @@ pub extern "C" fn saved_seconds_ptr() -> u32 {
     with(|s| s.seconds.as_ptr() as usize as u32)
 }
 
-/// Opens the staged video.
+/// Opens the video of the staged times.
 #[unsafe(no_mangle)]
 pub extern "C" fn saved_open() -> i32 {
     with(|s| {
-        let list: Vec<u32> = staged(s).into_iter().map(i32::cast_unsigned).collect();
-        let video = video(&list).ok_or_else(|| "the list of the video ends too soon".to_owned());
-        let opened = video.and_then(|(chapters, files)| SavedVideo::new(&chapters, &files));
-        let opened = opened.map(|video| s.saved = Some(video));
-        status(s, opened)
+        let times = std::mem::take(&mut s.staged);
+        match Video::open(&times) {
+            Ok(video) => {
+                s.bytes = video.names.join("\n").into_bytes();
+                s.saved = Some(video);
+                s.bytes.len() as i32
+            }
+            Err(error) => status(s, Err(error)),
+        }
+    })
+}
+
+/// Takes the staged file of the stem `index` of the music.
+#[unsafe(no_mangle)]
+pub extern "C" fn saved_stem(index: u32) -> i32 {
+    with(|s| {
+        let wav = std::mem::take(&mut s.staged);
+        let done = open(s).stem(index as usize, &wav);
+        status(s, done)
+    })
+}
+
+/// Plays the music with this mix: the fields of `Mix`, then those of `Ducks`.
+#[unsafe(no_mangle)]
+pub extern "C" fn saved_music(
+    under_voice: f64,
+    hold: f64,
+    duck_lead: f64,
+    release_delay: f64,
+    duck_release: f64,
+    card_duck: f64,
+    pulse: f64,
+    piano: f64,
+    pad: f64,
+    bass: f64,
+) -> i32 {
+    let mix = Mix { under_voice, hold, duck_lead, release_delay, duck_release, card_duck };
+    with(|s| {
+        let done = open(s).music(mix, &Ducks { pulse, piano, pad, bass });
+        status(s, done)
+    })
+}
+
+/// The sentence to speak next.
+#[unsafe(no_mangle)]
+pub extern "C" fn saved_next() -> u32 {
+    with(|s| {
+        let list = open(s).next();
+        words(s, list)
+    })
+}
+
+/// Takes the staged speech of a sentence.
+#[unsafe(no_mangle)]
+pub extern "C" fn saved_speech(chapter: u32, cue: u32, index: u32) -> i32 {
+    let [chapter, cue, index] = [chapter, cue, index].map(|n| n as usize);
+    with(|s| {
+        let bytes = std::mem::take(&mut s.staged);
+        let samples: Vec<f32> =
+            bytes.as_chunks().0.iter().map(|n| f32::from_le_bytes(*n)).collect();
+        let done = saved(s, |video| video.speech(Sentence { chapter, cue, index }, samples));
+        status(s, done)
     })
 }
 
@@ -555,15 +609,6 @@ pub extern "C" fn saved_plan() -> u32 {
         let mut list = vec![plan.stop.len() as u32];
         list.extend(plan.stop);
         list.extend(plan.start.iter().flat_map(|one| [one.id, one.file, one.first, one.last]));
-        words(s, list)
-    })
-}
-
-/// The first sample of each chapter in the sound of the player.
-#[unsafe(no_mangle)]
-pub extern "C" fn saved_starts() -> u32 {
-    with(|s| {
-        let list = saved(s, |video| video.starts());
         words(s, list)
     })
 }
@@ -617,7 +662,7 @@ pub extern "C" fn saved_take(file: u32) -> u32 {
     })
 }
 
-/// Where the bytes of the last [`saved_take`] are.
+/// Where the bytes of the last [`saved_open`] or [`saved_take`] are.
 #[unsafe(no_mangle)]
 pub extern "C" fn saved_bytes_ptr() -> u32 {
     with(|s| s.bytes.as_ptr() as usize as u32)

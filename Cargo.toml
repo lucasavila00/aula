@@ -12,6 +12,7 @@
 # aula-highlight (syntax highlighting of m.Code), aula-install (the plan of `aula install`),
 # aula-kernels (the shared float kernels of the narrator and the neural G2P), aula-voice-g2p
 # (text -> phonemes), aula-voice-tts (the narrator's inference engine: tokens -> audio),
+# aula-browser-voice (that engine as a small core wasm module for the live player),
 # aula-engine (the engine component), aula-build (the build host: V8 that runs the build of a release),
 # aula-cli (the aula program: the commands and the files of a release in one executable file),
 # aula-git-server (the git server of aula-cloud, a native library), aula-cloud-build (the build runner of
@@ -155,6 +156,6 @@ opt-level = "s"
 opt-level = "s"
 [profile.release.package.bincode]
 opt-level = "s"
-# The decoder is in the first load of a prebuilt page. Built for size, it has the same speed.
+# The decoder is in the first load of each page. Built for size, it has the same speed.
 [profile.release.package.opus-pure]
 opt-level = "s"
