@@ -5,7 +5,7 @@
 The sampler of aula's scene as a small core WebAssembly module, with no component model and
 no imports. The render worker of the web app loads it, gives it the bytes of each scene, and
 reads the draw commands of a frame from its memory. The export runs the same sampler as
-native code (`aula-build`), so the web app and the export draw the same commands.
+native code (`aula-runtime`), so the web app and the export draw the same commands.
 
 The exports, in the order of use:
 

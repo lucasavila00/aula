@@ -2,7 +2,7 @@
 //! chapter from `aula-scene`): the pictures for a review, the contact sheets and the frames of a
 //! video. The sampler of `aula-scene` gives the commands of a frame, and vello_cpu draws them.
 //!
-//! The build host (`aula-build`) draws with it on all the cores. The web app draws the same commands
+//! The runtime (`aula-runtime`) draws with it on all the cores. The web app draws the same commands
 //! with Canvas 2D, so the browser does not have this crate.
 //!
 //! vello_cpu uses the vector instructions of the machine, so the frames of two machines can differ a

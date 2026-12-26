@@ -1,5 +1,5 @@
 // The bundle of a repository. The native code of the aula program makes it with Rolldown (`host.bundle`,
-// crates/aula-build/src/bundle.rs): from the entry module, it follows the imports in the files of a folder,
+// crates/aula-runtime/src/bundle.rs): from the entry module, it follows the imports in the files of a folder,
 // strips the types, and writes ES modules with their source maps, split at each `import()` (ADR 16).
 // `@beff/aula` and `@beff/aula-method` stay external: each host gives them the URL of its module, so every
 // bundle shares one engine.

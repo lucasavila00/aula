@@ -7,7 +7,7 @@
 // file, in a video and in a kit. Each module loader of aula has one rule for an import of a file
 // with an extension of `ASSET_EXTENSIONS`: its module is `assetModule`, whose default export is an
 // `Asset`, the file as the loader names it (the name of a stack frame of that file). The loaders
-// are the bundler of the aula program (crates/aula-build/src/bundle.rs, which has the errors of an import)
+// are the bundler of the aula program (crates/aula-runtime/src/bundle.rs, which has the errors of an import)
 // and the plugin of the tests.
 //
 // The host names the file from the repository of the run (`Host.name`) and reads it (`Host.media`).

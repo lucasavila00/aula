@@ -6,7 +6,7 @@ use std::{env, fs};
 
 fn main() -> Result<(), Box<dyn Error>> {
     for file in env::args().skip(1) {
-        let code = aula_build::compile(&fs::read_to_string(&file)?)?;
+        let code = aula_runtime::compile(&fs::read_to_string(&file)?)?;
         fs::write(format!("{file}.code"), code)?;
     }
     Ok(())

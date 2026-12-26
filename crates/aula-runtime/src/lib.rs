@@ -1,4 +1,4 @@
-//! The build host of aula: runs the JavaScript and WebAssembly of a release in V8 isolates.
+//! The runtime of the aula commands: runs the JavaScript and WebAssembly of a release in V8 isolates.
 //!
 //! aula ships as code: JavaScript modules, and the WebAssembly that they load. This crate runs that
 //! code for the `aula` command and for the aula-cloud server, with no Node. The code exports one
@@ -9,15 +9,15 @@
 //! use std::collections::BTreeMap;
 //! use std::time::Duration;
 //!
-//! # fn example(my_host: impl aula_build::Host + 'static) -> Result<(), aula_build::RunError> {
+//! # fn example(my_host: impl aula_runtime::Host + 'static) -> Result<(), aula_runtime::RunError> {
 //! let modules = BTreeMap::from([(
 //!     "main.js".to_owned(),
 //!     "export const run = async (args, host) => { host.stdout(args[0]); return 0; }".to_owned().into(),
 //! )]);
-//! let program = aula_build::Program {
+//! let program = aula_runtime::Program {
 //!     modules: &modules,
 //!     entry: "main.js",
-//!     limits: aula_build::Limits::Run { memory: 2 << 30, time: Duration::from_secs(60) },
+//!     limits: aula_runtime::Limits::Run { memory: 2 << 30, time: Duration::from_secs(60) },
 //! };
 //! let exit_code = program.run(&["check".to_owned()], my_host)?;
 //! # Ok(())
@@ -183,10 +183,10 @@
 //! | `Machine` | A person who runs their own code | The JavaScript heap of each isolate has the limit of Node on that machine. The array buffers and the WebAssembly memories have none. | No limit |
 //! | `Run` | A server | `memory`: the JavaScript heap, the array buffers and the WebAssembly memories of all the isolates together, and the models of `voice` with their work spaces | `time`, since the start of the run |
 //!
-//! A run that goes over a limit in one of its isolates ends with an error, and the host continues. The limits are for code
-//! that has a defect. They are not a wall against code that attacks the host:
+//! A run that goes over a limit in one of its isolates ends with an error, and the runtime continues. The limits are for code
+//! that has a defect. They are not a wall against code that attacks the runtime:
 //!
-//! - The host looks at the limits of `Run` each 10 ms, and only between two steps of the code. One call
+//! - The runtime looks at the limits of `Run` each 10 ms, and only between two steps of the code. One call
 //!   of a built-in function on a very large value can go over them before it ends.
 //! - V8 stops the process, and not only the isolate, when code asks for an array over its largest size
 //!   (`split("")` on a text of 268 million characters). Node does the same.

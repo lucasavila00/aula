@@ -2,7 +2,7 @@
 //!
 //! The program has all the files of its release in it: the JavaScript of the commands, the WebAssembly
 //! and the player. The JavaScript has the commands and their arguments (`run(args, host)`), and
-//! [`aula-build`](../aula-build) runs it. This crate gives it the terminal, the environment and the
+//! [`aula-runtime`](../aula-runtime) runs it. This crate gives it the terminal, the environment and the
 //! files:
 //!
 //! | Path | Files |
@@ -68,7 +68,7 @@
 //! It writes the files of the release into `crates/aula-cli/dist` (`pnpm build:bare`), it compiles their JavaScript
 //! (`aula-compile`), and then it builds the program. The build of the crate stops when `dist` is not there, or when git does not give the commit.
 //!
-//! `pnpm test rust` runs the tests of `aula-build`. The tests of the commands (the tag `program` of
+//! `pnpm test rust` runs the tests of `aula-runtime`. The tests of the commands (the tag `program` of
 //! Vitest, `packages/aula-cli/test/program/`) start `target/aula`: run `pnpm build:aula` first. No test
 //! uses the internet.
 
@@ -84,8 +84,8 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::{env, process, thread};
 
-use aula_build::{Disk, Env, Files, Host, Limits, MayFetch, Program};
 use aula_install::StepResult;
+use aula_runtime::{Disk, Env, Files, Host, Limits, MayFetch, Program};
 use rustix::process::{getpriority_process, setpriority_process};
 use signal_hook::consts::SIGTERM;
 use signal_hook::flag;

@@ -4,7 +4,7 @@ use std::io::{self, ErrorKind};
 use std::sync::Arc;
 use std::time::Duration;
 
-use aula_build::{Env, Folders, Limits, MayFetch};
+use aula_runtime::{Env, Folders, Limits, MayFetch};
 use serde::Deserialize;
 
 /// The variable that a server sets.

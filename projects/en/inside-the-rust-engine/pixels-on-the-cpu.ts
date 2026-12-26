@@ -10,9 +10,9 @@ const { FAINT, GREY, INK, arrow, label } = kit.aula;
 
 const PLAYER = "../../crates/aula-render/src/player.rs";
 const SHEET = "../../crates/aula-render/src/sheet.rs";
-const JOBS = "../../crates/aula-build/src/jobs.rs";
+const JOBS = "../../crates/aula-runtime/src/jobs.rs";
 const BROWSER = "../../packages/aula-player/src/render/render-task.ts";
-const DRAW = "../../crates/aula-build/src/draw.rs";
+const DRAW = "../../crates/aula-runtime/src/draw.rs";
 const GOLDEN = "../../packages/web-tests/tests/golden.spec.ts";
 const SAMPLER = "../../crates/aula-scene/src/sample.rs";
 
