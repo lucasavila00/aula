@@ -1,4 +1,5 @@
-// The inputs of a test run (#1461): an English repository with no repository theme.
+// `@beff/aula/test`: the inputs of a test run (#1461), an English repository with no repository theme. The tests of this
+// repository import it. npm does not get it.
 import {
   type AulaChapter,
   type AulaVideo,

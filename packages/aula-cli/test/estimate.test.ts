@@ -3,7 +3,7 @@ import { expect, test } from "vitest";
 import { AulaChapter, AulaThumbnail, AulaVideo, m, paragraph, readChapter, say, show, videoRun } from "@beff/aula";
 import { estimateNarration, narrationScript } from "aula-engine";
 import type { ThemePart } from "@beff/aula";
-import { lazy, resolvedVideo } from "./test-inputs.ts";
+import { lazy, resolvedVideo } from "@beff/aula/test";
 import { pageEngine } from "aula-engine/test";
 
 /** The root bag of the tests. */

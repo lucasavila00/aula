@@ -19,7 +19,8 @@
     "directory": "packages/aula"
   },
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./test": "./test/test-inputs.ts"
   },
   "files": [
     "dist",
