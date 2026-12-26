@@ -31,7 +31,7 @@ A video is a chain of four assets. Each one is made from the one before it:
 | Sources | the extracts that the facts come from | `notes/<video>/`, or the place that the project skill gives |
 | Script | the chapters, the paragraphs and the spoken words | each `paragraph` (`mechanism`, `sources`) and each `say` item |
 | Storyboard | the visual idea: the recurring objects, the metaphor of each chapter, what each move shows | the `storyboard` header, each `metaphor` and `camera`, the note and the timing of each `show` |
-| Animation | the code that draws each move | the function of each `show`, and the kit functions of the recurring objects |
+| Animation | the code that draws each move | the function of each `show`, and the functions of the recurring objects (`assets.ts` and the kit) |
 
 A fifth asset is outside the chain: **the look** (the theme, the initial voice, the music and the title, in the video module). No other asset is made from it, and it is made from none.
 
@@ -74,7 +74,7 @@ The script and the storyboard are written together (Scripts 6), in the video mod
 
 - Read the sources. List the claims, numbers and examples that the video can use.
 - Choose the chapters: one idea for each chapter, a first move that shows the central object, a recap last (Scripts 9).
-- Write the video module: the `title`, the `music` (Scripts 13), the `storyboard` header (the recurring objects, symbols and colours) and the `chapters` in order.
+- Write the video module: the `title`, the `music` (Scripts 13), the `storyboard` header (the recurring objects, symbols and colours: each thing that comes back in the video, for example a logo or a bicycle) and the `chapters` in order.
 - For each chapter, write the `heading`, the `metaphor`, the `camera` (Storyboards 8) and the items. Write the `say` items and the notes together, for the ear (Scripts 5 and 14), in paragraphs of 2 to 4 sentences (Scripts 8). Pick the timing of each `show` for that move (Scripts 8).
 
 **Check**: `aula check` has no error and no script [warning](#the-warnings). It also checks that each path in `sources` is a file. Then one [text review](REVIEW.md#the-text-review) of the finished text, against the sources and RULES.md. This check is worth its cost before any animation: a text finding on an animated paragraph deletes its functions.
@@ -83,9 +83,32 @@ When the project skill has a text gate, the person approves the text here: give 
 
 ### Animation
 
-The animation is the function of each `show`, and one kit function for each recurring object of the `storyboard` header. The goal: each note becomes the picture that it says, and nothing more.
+The animation is the function of each `show`, and one function for each recurring object of the `storyboard` header. The goal: each note becomes the picture that it says, and nothing more.
 
-Make the kit functions of the recurring objects first. Each chapter, and the recap, draws the object with that function, so that it looks the same in each chapter (Storyboards 5). The kit function of a recurring icon returns an `m.Image` of its SVG file (Pictures 14). Draw each SVG and each recurring object with [`aula draw`](reference/cli.md#draw) before you use it in a chapter, in each state and at the smallest size that you need. Then the chapters are independent, and they can be animated in parallel. A chapter starts when the text review gives no finding on it. Do not animate a paragraph before its text passes: a finding on it deletes the functions.
+#### The recurring objects first
+
+Write the functions of the recurring objects before you draw in a chapter. They go in `assets.ts`, a usual module in the folder of the video. An object that more than one video uses goes in the kit ([Where a component goes](reference/kits.md#where-a-component-goes)). An object that one chapter shows one time stays in that chapter.
+
+Draw all of them in one picture with [`aula draw`](reference/cli.md#draw), in each state and at the smallest size that you need, and look at it. Keep the code of the picture in `asset-examples.ts`, so that the next agent can draw it again:
+
+```ts
+// bikes/asset-examples.ts
+import { m } from "@beff/aula";
+import { bicycle, lamp } from "./assets.ts";
+
+export default () => m.VGroup(bicycle(3), bicycle(0.7), lamp(false), lamp(true)).arrange(m.RIGHT);
+```
+
+```sh
+cd bikes
+npx aula draw /tmp/assets.png --repository .. < asset-examples.ts
+```
+
+Each chapter, and the recap, draws the object with its function, so that it looks the same in each chapter (Storyboards 5). When the function does not give the form that you need, add an option to it, also when it is in the kit. The default value of the option keeps the old pictures. Do not draw the object again in the chapter.
+
+#### The moves of a chapter
+
+A chapter starts when the text review gives no finding on it. Do not animate a paragraph before its text passes: a finding on it deletes the functions.
 
 **Where to look**: the names and signatures of the API are in the `.d.ts` files of `node_modules/@beff/aula/dist/`: the mobjects, the animations and the scene `s` (`class Scene` of `engine.d.ts`). Search the folder for the name; do not read the files. This command gives the file and the line of the signature of `m.FadeIn`. For `m.Circle` or `s.play`, put `Circle` or `play` in place of `FadeIn`:
 
@@ -162,10 +185,10 @@ No role is fixed. Divide the work by the context that each part needs:
 
 - **A check needs no memory of the work.** An agent that made an asset reads what it meant, not what is there. So a check runs in a context that did not make the asset: a new agent, or, with no way to start one, a pass that reads only what [the reviewer](REVIEW.md#the-reviewer) reads.
 - **The pictures of a chapter fill a context.** `aula preview` writes about 10 contact sheets for each minute of a chapter, so one agent can hold the sheets of a chapter or two, not of a video (refer to [What costs context](#what-costs-context)).
-- **Chapters are independent after the storyboard.** They can be animated, and their pictures reviewed, in parallel. Do not wait for a group: each chapter goes on when its agent finishes.
+- **Chapters are independent after the storyboard and [the recurring objects](#the-recurring-objects-first).** They can be animated, and their pictures reviewed, in parallel. Do not wait for a group: each chapter goes on when its agent finishes.
 - **A new version of an asset must not see the old version.** An agent that reads the old version makes a small variation of it.
 
-A new agent knows only its brief. Give it the goal and the reasons, the asset and the part (the video, the chapter and its file), the effort level, the paths of the method files (in a project, METHOD.md, RULES.md and REVIEW.md are in `node_modules/@beff/aula-method/`), the project skill with its guide, its kit and its extra rubric items, the sources, the last line of `aula check`, and the findings to fix. Do not tell an agent that checks what to find. End each brief with: "If aula is wrong, follow "When aula is wrong" in METHOD.md and say so in your report."
+A new agent knows only its brief. Give it the goal and the reasons, the asset and the part (the video, the chapter and its file), the effort level, the paths of the method files (in a project, METHOD.md, RULES.md and REVIEW.md are in `node_modules/@beff/aula-method/`), the project skill with its guide, its kit and its extra rubric items, the `assets.ts` of the video, the sources, the last line of `aula check`, and the findings to fix. Do not tell an agent that checks what to find. End each brief with: "If aula is wrong, follow "When aula is wrong" in METHOD.md and say so in your report."
 
 ## The commands
 
