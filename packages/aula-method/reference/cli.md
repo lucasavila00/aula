@@ -92,7 +92,9 @@ Each file that a video uses is in the folder of `aula.json`, or in a folder belo
 | `"../other/names.ts"` in `index.ts` beside `aula.json` | The error `import-outside`: the path goes out of the folder. |
 | `"/home/me/names.ts"` | The error `import-outside`: an absolute path. |
 
-No setting turns off this error. Move the file into the folder. When two repositories need the same file, each has its own copy. `entry` and `theme` of `aula.json` also name files in the folder (`bad-entry`).
+An import of a package gives a kit or a method. aula loads only ES modules and TypeScript: a CommonJS package is the error `module-error` at its import. Use a package that has ES modules.
+
+No setting turns off the error `import-outside`. Move the file into the folder. When two repositories need the same file, each has its own copy. `entry` and `theme` of `aula.json` also name files in the folder (`bad-entry`).
 
 ### The layout of the method
 
@@ -119,6 +121,7 @@ finance/
 ## check
 
 - It checks each video of the repository, or the one that `--video` names.
+- With `--video`, aula reads the files of that video and the `index.ts` of each video, and no other chapter. The rules of the repository read only the files that the entry, the theme and that video load, and say nothing about another file. A check with no `--video` reads all of them.
 - With chapter numbers, it loads and runs only those chapters. Another chapter can be half-written.
 - A clean video in a repository of more than one video prints no line. The last line gives the totals: `<name>: N videos, N errors, M warnings, T open moves, N notes`. The count line of one video is `<id>: N errors, M warnings, T open moves, N notes`.
 - A run that is not clean ends with one `next:` line. With an error, it gives `aula check --video <id>` to fix the first error of each file. With a warning, a note or an open move, it gives `aula timeline --video <id>`.
@@ -276,7 +279,7 @@ A code that is not in this list is a rule of the theme. The rules of the method 
 | Engine limits | `limit-group-depth`, `limit-animation-depth`, `limit-curves`, `limit-shapes`, `limit-recording`, `limit-scene`, `limit-memory`, `sentence-too-long` |
 | Slides | `slide-empty` |
 | Narration | `empty-title`, `title-no-spoken`, `heading-no-spoken`, `paragraph-no-spoken`, `cue-no-spoken`, `pronounce-word`, `pronounce-empty`, `pronounce-error`, `lexicon-reading`, `lexicon-shape`, `lexicon-key`, `lexicon-empty-reading`, `g2p-read-error` |
-| Video, files, fonts | `id-invalid`, `id-duplicate`, `link-id-missing`, `link-id-invalid`, `link-id-duplicate`, `thumbnail-missing`, `thumbnail-invalid`, `drawing-invalid`, `chapter-static-import`, `voice-unknown`, `voice-language`, `track-unknown`, `voice-download`, `pause-invalid`, `no-aula-json`, `bad-aula-json`, `bad-entry`, `no-chapter`, `import-missing`, `import-outside`, `import-kind`, `asset-path`, `asset-kind`, `asset-missing`, `asset-file`, `font-file`, `unknown-font`, `missing-font-weight`, `missing-font-italic` |
-| Commands | `wrong-argument`, `show-open-move`, `bundle-error`, `not-listed`, `version-mismatch` |
+| Video, files, fonts | `id-invalid`, `id-duplicate`, `link-id-missing`, `link-id-invalid`, `link-id-duplicate`, `thumbnail-missing`, `thumbnail-invalid`, `drawing-invalid`, `chapter-static-import`, `voice-unknown`, `voice-language`, `track-unknown`, `voice-download`, `pause-invalid`, `no-aula-json`, `bad-aula-json`, `bad-entry`, `no-chapter`, `import-missing`, `import-outside`, `import-kind`, `module-error`, `asset-path`, `asset-kind`, `asset-missing`, `asset-file`, `font-file`, `unknown-font`, `missing-font-weight`, `missing-font-italic` |
+| Commands | `wrong-argument`, `show-open-move`, `not-listed`, `version-mismatch` |
 
 These codes are bugs of aula, not of the video. Report them with the chapter line: `engine-error`, `engine-part-tape`, `engine-stopped`, `paragraph-no-cue`, `narration-speech-mismatch`, `narration-error`, `g2p-not-loaded`, `g2p-load-error`, `tts-error`, `tts-g2p`, `warp-error`, `music-error`, `music-load`, `task-in-task`.

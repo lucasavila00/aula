@@ -4,9 +4,8 @@
 // diagnostics; this module gives it what the host reads.
 //
 // The core keeps an Error at each call that needs a place, and the host reads its frames
-// (`frames`) when the chapter runs: in a command, from the text of its stack (`stackFrames`, the
-// default); in the browser, the app maps the bundle's frames back to the checkout's files. The
-// host also says how a frame's file is named in diagnostics (`name`). Frames that `name` drops
+// (`frames`) when the chapter runs: from the text of its stack (`stackFrames`), each at its place in
+// the file of the author. The host also says how a frame's file is named in diagnostics (`name`). Frames that `name` drops
 // (the engine, the runner) are glue, never a chapter place. It also says if a file exists
 // (`exists`), for the paragraph checks.
 import type { Capabilities } from "@beff/diy";

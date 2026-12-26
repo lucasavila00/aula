@@ -27,14 +27,14 @@ There is no flag, no setting and no cache: each command makes its own program in
 
 The order of a command:
 
-1. aula makes the bundle, which runs no code of the author. At the same time, `tsc` reads the project.
-2. aula checks the entry, and then runs its code.
+1. aula loads the entry and the files that it imports with a statement, and runs no code of them. At the same time, `tsc` reads the project.
+2. aula checks the types of these files, and then runs their code.
 3. An `import()` of a chapter waits for the check of the chapter: some thousandths of a second. The chapters that load together are one question. Then their code runs.
 
 ## Why
 
 - aula removes the types and runs the code. Without a check, a missing field is a bad error, and an option that does not exist is a wrong picture with no error.
-- The options say what a video has when it runs: ES2024, the import rules of the bundler, and `console`. There is no Node and no page.
+- The options say what a video has when it runs: ES2024, the import rules of the loader ([ADR 16](16-lazy-entries.md)), and `console`. There is no Node and no page.
 - The native TypeScript checks one chapter in some tenths of a second, with about 50 MB of memory.
 
 ## Consequences
@@ -47,4 +47,4 @@ The order of a command:
 - With a type error in a chapter, the code of the entry ran already, so what it wrote with `console` is in the output.
 - An author installs nothing for the check and does not run `tsc`.
 - A video with a type error does not build, in aula-cloud too.
-- An import that the bundler cannot find, and a syntax error, keep the error of the bundler: it has a fix.
+- An import that aula cannot find, and a syntax error, keep the error of the loader: it has a fix. aula does not check the types of that part.

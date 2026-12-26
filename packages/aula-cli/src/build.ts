@@ -36,7 +36,7 @@ import {
   type RunStorageCapability,
   type SceneFile,
 } from "aula-engine";
-import { type BundleCapability, firstParagraph, type LoadedRepository, type LocalVideo } from "aula-project";
+import { firstParagraph, type LoadedRepository, type LocalVideo } from "aula-project";
 import type { SiteBuilt, SiteContent, SiteFiles, SiteHost, SiteSource, SiteSourceVideo } from "aula-engine/site";
 import { diskPath, type SiteCapability, type FsCapability } from "aula-project/program";
 import type { NarratorCapability } from "aula-voice";
@@ -368,7 +368,6 @@ type BuildCapabilities = Capabilities<
   | LogCapability
   | NarratorCapability
   | NativeVoiceCapability
-  | BundleCapability
   | RepositoryModulesCapability
   | RunStorageCapability
   | SiteCapability
@@ -453,7 +452,7 @@ export async function runBuild(capabilities: BuildCapabilities, cwd: string, opt
 
   start = capabilities.clock.now();
   capabilities.log.progress?.("making the site");
-  const resolved = await resolveRepositoryProjects(capabilities, "build", options.folder);
+  const resolved = await resolveRepositoryProjects(capabilities, "build", cwd, options.folder);
   if (resolved._tag === "Left") throw new Problems(resolved.left);
   const { language, projects } = resolved.right;
   const listed = options.prebuilt || forServer != null ? await listCues(capabilities, language, projects) : null;

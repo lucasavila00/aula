@@ -7,9 +7,8 @@
 // holds the files of their repository (i_overlay: github.com/iShape-Rust/iOverlay, i_key_sort:
 // github.com/iShape-Rust/iKeySort; ts-rs: github.com/Aleph-Alpha/ts-rs; objc2-core-foundation and objc2-io-kit, which only macOS has:
 // github.com/madsmtm/objc2; v8: github.com/denoland/rusty_v8, with the license of each part of
-// V8 that its library has, at the commits of its submodules; the crates of github.com/oxc-project,
-// github.com/rolldown/rolldown and github.com/Nugine/simd; base-encode and typedmap: their repositories have no license
-// file, so the folder has the text of the license that they name), for that one version, so a new version stops the build until
+// V8 that its library has, at the commits of its submodules; the crates of github.com/oxc-project
+// and github.com/Nugine/simd), for that one version, so a new version stops the build until
 // someone checks its license again. Any other crate with no license file stops the build.
 // - engine-build.ts writes the file (`writeRustLicenses`) next to the engine component, so it
 //   always matches the wasm; the player copies it.
@@ -117,7 +116,6 @@ const HELD = fileURLToPath(new URL("../licenses", import.meta.url));
 
 /** The crates with the license files of another crate: one repository publishes them together, at one version. */
 const FAMILIES: ReadonlyArray<readonly [crates: RegExp, head: string]> = [
-  [/^(?:rolldown_.+|string_wizard)$/, "rolldown"],
   [/^oxc_.+$/, "oxc"],
   [/^vsimd$/, "base64-simd"],
 ];

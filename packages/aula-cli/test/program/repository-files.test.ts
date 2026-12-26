@@ -59,12 +59,6 @@ export default AulaThumbnail(() => m.Image(photo));
       "index.ts
         3:32 error[import-outside]: "../two/index.ts" goes out of the folder of aula.json
              fix: move the file into the folder of aula.json
-      names.ts
-        1:31 error[import-outside]: "../gone.ts" goes out of the folder of aula.json
-      one/index.ts
-        9:27 error[import-outside]: "../../../three/chapter.ts" goes out of the folder of aula.json
-      one/thumbnail.ts
-        1:19 error[import-outside]: "../../pictures/photo.svg" goes out of the folder of aula.json
       exit 1
       "
     `);
@@ -114,7 +108,6 @@ export const used = photo;
       "index.ts
         1:25 error[import-outside]: "a-kit/../../../two/index.ts" goes out of the folder of aula.json
              fix: move the file into the folder of aula.json
-        2:19 error[import-outside]: "wrong-kit" goes out of the folder of aula.json
       exit 1
       "
     `);

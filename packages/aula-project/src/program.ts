@@ -4,55 +4,15 @@
 // playlist (`AulaPlaylist`: its videos, in order) or a library (`AulaLibrary`: its playlists, in order).
 
 import path from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { fileURLToPath } from "node:url";
 
 import type { Capabilities } from "@beff/diy";
 
 import { type Host, getEngine, once, type RunStorageCapability, stackFrames } from "aula-engine";
-import type { CodeOutput } from "aula-engine/site";
-import type { LoadFile } from "./loaded-repository.ts";
 import type { FsCapability } from "./fs.ts";
 
 export type { FsCapability } from "./fs.ts";
 export type { Site, SiteCapability } from "./site.ts";
-
-/** Imports a module by its URL (`import()` of the caller). */
-export type LoadModule = (url: string) => Promise<unknown>;
-
-/** The path of the file `file` of a bundle in `folder`. */
-export const fileAt = (folder: string, file: string): string => path.join(folder, ...file.split("/"));
-
-/** The function that imports the files that `writtenBundle` wrote into `folder`, by their paths in the bundle, with
- * `load`. */
-export const loadWritten =
-  (folder: string, load: LoadModule): LoadFile =>
-  async (file) => {
-    const url = pathToFileURL(fileAt(folder, file)).href;
-    return { url, exports: await load(url) };
-  };
-
-/** Writes `files` (the files of a `RepositoryBundle`) into `folder`, each linked to the provided
- * packages with `link`, and gives the function that imports them by their paths in the bundle, with
- * `load`. A file names no source map: a test runner maps the frames of a file through the map
- * that it names, and the frames of a bundle stay plain, as in the app. `written` gets the path and
- * the source map of each file. */
-export async function writtenBundle(
-  capabilities: Capabilities<FsCapability>,
-  folder: string,
-  files: readonly Pick<CodeOutput, "path" | "code" | "map">[],
-  link: (code: string) => string,
-  load: LoadModule,
-  written?: ((at: string, map: string) => void) | null | undefined,
-): Promise<LoadFile> {
-  for (const file of files) {
-    const at = fileAt(folder, file.path);
-    await capabilities.fs.mkdir(path.dirname(at), { recursive: true });
-    const code = link(file.code).replace(/^\/\/# sourceMappingURL=.*$/m, "");
-    await capabilities.fs.writeFile(at, code);
-    written?.(at, file.map);
-  }
-  return loadWritten(folder, load);
-}
 
 /** Absolute paths that mark engine frames (never a chapter place). In the workspace these are
  * the `aula-engine` / `@beff/aula` package folders; in the published CLI bundle the engine

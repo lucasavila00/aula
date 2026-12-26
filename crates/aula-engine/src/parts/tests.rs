@@ -1,12 +1,12 @@
 use super::*;
-use crate::bindings::exports::aula::engine::engine::{BundlePart, ModuleImport, ModuleImports};
+use crate::bindings::exports::aula::engine::engine::{ModuleImports, ModulePart};
 
 fn at(file: &str, line: u32) -> Location {
     Location { file: file.into(), line, col: 1 }
 }
 
-fn part(module: Option<&str>, loads: &[&str]) -> BundlePart {
-    BundlePart { module: module.map(Into::into), loads: loads.iter().map(|&s| s.into()).collect() }
+fn part(module: Option<&str>, loads: &[&str]) -> ModulePart {
+    ModulePart { module: module.map(Into::into), loads: loads.iter().map(|&s| s.into()).collect() }
 }
 
 fn imports(module: &str, of: &[&str]) -> ModuleImports {
@@ -22,7 +22,7 @@ fn imports(module: &str, of: &[&str]) -> ModuleImports {
 
 #[test]
 fn a_chapter_part_that_loads_another_chapter_is_no_finding() {
-    let graph = BundleGraph {
+    let graph = ModuleGraph {
         parts: vec![
             part(None, &["index.ts"]),
             part(Some("one.ts"), &["one.ts", "two.ts"]),
@@ -30,11 +30,12 @@ fn a_chapter_part_that_loads_another_chapter_is_no_finding() {
         ],
         imports: vec![imports("one.ts", &["two.ts"])],
     };
-    let video = BundleVideo {
+    let video = LoadedVideo {
         id: "demo".into(),
         file: "index.ts".into(),
         place: at("index.ts", 1),
         chapters: vec![at("one.ts", 1), at("two.ts", 1)],
+        checked: true,
     };
     let found = static_chapters(&graph, &[video]);
     assert!(found.len() == 1 && found[0].is_empty(), "{found:?}");

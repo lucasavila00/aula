@@ -22,13 +22,14 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use aula_diagnostic::{Diagnostic, Location};
-use aula_site::bundle::{TypesBundle, TypesInput, in_folder, outside_import};
+use aula_site::modules::{TypesInput, in_folder, outside_import};
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 
 use crate::host::Failure;
 use crate::imports::{How, Place, Written, imports_of};
+use crate::load::Loader;
 use crate::{Files, TSCONFIG};
 use client::{Open, Tsc};
 use reader::Reader;
@@ -129,14 +130,6 @@ struct Source {
     lazy: Vec<((Place, Place), String)>,
 }
 
-/// What a check asks for.
-pub enum Ask {
-    /// The errors of the entry.
-    Bundled(TypesBundle),
-    /// The errors of the modules of these lazy parts, which load now.
-    Load(Vec<String>),
-}
-
 /// The check of a repository.
 pub struct Check {
     tsc: Arc<Tsc>,
@@ -149,9 +142,8 @@ pub struct Check {
     seen: HashSet<String>,
     /// The errors at an `import()` of a module that no code loaded, by the path of the module.
     later: HashMap<String, Vec<Diagnostic>>,
-    broken: Vec<Diagnostic>,
-    /// The names in the imports of each file that the bundler found.
-    found: HashMap<String, HashSet<String>>,
+    /// What finds the file of an import when the code runs.
+    loader: Arc<Loader>,
 }
 
 /// The check of the repository `input`, with its `tsc` in `open`, or a new one of the program `tsc` (`Host::tsc`).
@@ -160,6 +152,7 @@ pub fn start(
     files: Arc<dyn Files>,
     tsc: &Path,
     input: TypesInput,
+    loader: Arc<Loader>,
 ) -> Result<Check, Failure> {
     let failed = |what: &str| {
         let what = what.to_owned();
@@ -181,8 +174,7 @@ pub fn start(
         project: None,
         seen: HashSet::new(),
         later: HashMap::new(),
-        broken: Vec::new(),
-        found: HashMap::new(),
+        loader,
     })
 }
 
@@ -253,19 +245,8 @@ impl Check {
         Ok(())
     }
 
-    /// The errors of what `ask` asks for. None when the types are correct.
-    pub fn errors(&mut self, ask: Ask) -> Result<Vec<Diagnostic>, String> {
-        let modules = match ask {
-            Ask::Bundled(TypesBundle { broken, found, .. }) => {
-                self.broken = broken;
-                self.found = found
-                    .into_iter()
-                    .map(|(file, names)| (file, names.into_iter().collect()))
-                    .collect();
-                vec![self.input.entry.clone()]
-            }
-            Ask::Load(modules) => modules,
-        };
+    /// The errors of `modules`, which load now: the entry, or lazy parts. None when the types are correct.
+    pub fn errors(&mut self, modules: &[String]) -> Result<Vec<Diagnostic>, String> {
         let paths: Vec<String> = modules
             .iter()
             .map(|module| self.root.join(module).to_string_lossy().into_owned())
@@ -274,14 +255,6 @@ impl Check {
             paths.iter().filter_map(|path| self.later.remove(path)).flatten().collect();
         let sources = self.sources(paths)?;
         errors.extend(self.errors_of(&sources)?);
-        if errors.is_empty() {
-            return Ok(errors);
-        }
-        let of_these = |one: &&Diagnostic| {
-            let file = one.location.as_ref().map(|at| &at.file);
-            sources.iter().any(|source| Some(&source.name) == file)
-        };
-        errors.extend(self.broken.iter().filter(of_these).cloned());
         // Each file has its errors together, in the order of its lines.
         errors.sort_by(|a, b| a.location.cmp(&b.location));
         Ok(errors)
@@ -350,18 +323,7 @@ impl Check {
         let ask = json!({ "files": checked });
         let syntax: Option<Vec<TypeError>> = self.ask("getSyntacticDiagnostics", ask.clone())?;
         let types: Option<Vec<TypeError>> = self.ask("getSemanticDiagnostics", ask)?;
-        let syntax = syntax.unwrap_or_default();
-        let broken = |file: &str| {
-            self.broken.iter().filter_map(|one| one.location.as_ref()).any(|at| at.file == file)
-        };
-        // The bundler has the syntax error already, and the types of such a file mean nothing.
-        let unreadable: HashSet<String> = own()
-            .filter(|source| syntax.iter().any(|one| one.file_name == source.path))
-            .filter(|source| broken(&source.name))
-            .map(|source| source.path.clone())
-            .collect();
-        let mut known: HashSet<Location> =
-            self.broken.iter().filter_map(|one| one.location.clone()).collect();
+        let mut known = HashSet::new();
         let mut errors = Vec::new();
         for source in own() {
             for Written { specifier, at, .. } in &source.imports {
@@ -374,9 +336,9 @@ impl Check {
                 }
             }
         }
-        for one in syntax.into_iter().chain(types.unwrap_or_default()) {
+        for one in syntax.into_iter().flatten().chain(types.unwrap_or_default()) {
             let Some(source) = own().find(|source| source.path == one.file_name) else { continue };
-            if unreadable.contains(&source.path) || self.is_no_error(source, &one) {
+            if self.is_no_error(source, &one) {
                 continue;
             }
             let at = place_of(&one);
@@ -398,7 +360,7 @@ impl Check {
         Ok(errors)
     }
 
-    /// Whether the code runs with `error`: a package with no types is `any`, and so is a file that only the bundler
+    /// Whether the code runs with `error`: a package with no types is `any`, and so is a file that only the loader
     /// finds.
     fn is_no_error(&self, source: &Source, error: &TypeError) -> bool {
         if error.code != NO_MODULE {
@@ -406,9 +368,7 @@ impl Check {
         }
         let at = place_of(error);
         let written = source.imports.iter().find(|one| one.at == at);
-        written.is_some_and(|one| {
-            self.found.get(&source.name).is_some_and(|names| names.contains(&one.specifier))
-        })
+        written.is_some_and(|one| self.loader.resolve(&source.name, &one.specifier).is_ok())
     }
 
     /// `text` as aula shows it. `typeof import("…")` has the path of a module: from the project, or the name of the

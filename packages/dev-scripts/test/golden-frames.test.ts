@@ -35,7 +35,7 @@ import {
 import { cueSpeech, narratedChapter } from "aula-voice";
 import { texts } from "aula-video";
 import type { FsCapability } from "aula-project/program";
-import { loadFixture } from "../../aula-project/test/bundled-repository.ts";
+import { loadFixture } from "../../aula-project/test/loaded-fixture.ts";
 import { Capabilities } from "@beff/diy";
 import { expect, test } from "vitest";
 

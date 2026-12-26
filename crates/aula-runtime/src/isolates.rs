@@ -13,7 +13,7 @@ use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::PathBuf;
 use std::process::Command;
 use std::sync::atomic::Ordering;
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
 use std::thread;
 use std::time::Instant;
 
@@ -22,6 +22,7 @@ use crate::host::{Args, Failure, Return, Scope, set};
 use crate::jobs::{self, RESERVE, Threads, Waiting, text_of_panic};
 use crate::kept::Kept;
 use crate::limits::Own;
+use crate::load::Loader;
 use crate::modules::Modules;
 use crate::run::{Printed, Start, State, call, ended, in_isolate, string, text_of};
 use crate::web::throw_type;
@@ -56,6 +57,7 @@ struct Source {
     version: Arc<str>,
     env: Env,
     files: Arc<dyn Files>,
+    repository: Arc<OnceLock<Arc<Loader>>>,
     own: Own,
     kept: Arc<Kept>,
     free: FreeMemory,
@@ -73,7 +75,13 @@ pub struct Isolates {
 }
 
 impl Isolates {
-    pub fn new(program: &Program<'_>, host: &dyn Host, start: Instant, own: &Own) -> Self {
+    pub fn new(
+        program: &Program<'_>,
+        host: &dyn Host,
+        start: Instant,
+        own: &Own,
+        repository: Arc<OnceLock<Arc<Loader>>>,
+    ) -> Self {
         let env = host.env();
         Self {
             threads: Threads::new(env.cores, ISOLATE_MEMORY),
@@ -84,6 +92,7 @@ impl Isolates {
                 version: program.version.into(),
                 env,
                 files: host.files(),
+                repository,
                 own: own.of_others(),
                 kept: Arc::clone(&program.kept),
                 free: host.free_memory(),
@@ -261,6 +270,7 @@ fn serve<'a>(
         start: source.start,
         host: Box::new(Worker { env: source.env.clone(), files: Arc::clone(&source.files) }),
         modules: Modules::new(&source.modules),
+        repository: Arc::clone(&source.repository),
         isolates: None,
         kept: Arc::clone(&source.kept),
         version: Arc::clone(&source.version),

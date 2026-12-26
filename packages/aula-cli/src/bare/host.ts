@@ -1,9 +1,8 @@
 // What a host gives to the commands of aula (`run`, run.ts), next to the globals of a bare V8 context
 // that scripts/build-bare.ts lists. This type is the contract with the host.
 
-import type { Diagnostic, Highlight } from "aula-engine";
-import type { Bundle } from "aula-project";
-import type { TypesBundle, TypesInput } from "aula-engine/site";
+import type { Diagnostic, Highlight, ModuleGraph } from "aula-engine";
+import type { ModulesInput, TypesInput } from "aula-engine/site";
 import type { Site } from "aula-project/program";
 
 import type { CheckVersion, Drawing, Ffmpeg, HostedPath, NativeVoice } from "../capabilities.ts";
@@ -65,13 +64,11 @@ export interface Host {
   readonly fs: HostFs;
   /** The check of the types of the videos (ADR 51): a run has one. */
   readonly types: {
-    /** Starts it for a repository, before its bundle: a promise of the type errors, which has no value while the types are
-     * correct. */
+    /** Starts it for the open repository: a promise of the type errors, which has no value while the types are
+     * correct. From then on, an `import()` or an `importModule` of a module of the repository asks for its errors and those
+     * of the files that it imports, and runs its code when they are correct. After a type error, neither of the two goes
+     * on. */
     readonly start: (input: TypesInput) => Promise<readonly Diagnostic[]>;
-    /** Asks for the errors of the entry, when the bundle is made: a promise that has its value when its types are correct.
-     * From then on, an `import()` of a lazy part, and an `importModule`, asks for those of the part, and runs its code
-     * when they are correct. After a type error, neither of the two goes on. */
-    readonly bundled: (bundle: TypesBundle) => Promise<void>;
   };
   /** Installs this version of aula in `folder` (`aula install`): the lines to print, and an error for each
    * step that failed. With `dryRun`, it changes nothing and gives what it would do. A host that does not
@@ -87,8 +84,20 @@ export interface Host {
   readonly draw: Drawing;
   /** The functions of crates/aula-site that only a command uses. */
   readonly site: Site;
-  /** Bundles a repository while the code goes on. It reads the files of `fs`. */
-  readonly bundle: Bundle;
+  /** The modules of a repository, by the URL `tree:///<path from the root of the tree>`. The host finds and reads the file
+   * of a module when an import asks for it, one time for all the isolates of the run, and removes its types. */
+  readonly modules: {
+    /** Gives the run its repository: a run has one. */
+    readonly open: (input: ModulesInput) => void;
+    /** The file, the line and the column of a place in the code of a module, or null for another URL. */
+    readonly original: (
+      url: string,
+      line: number,
+      column: number,
+    ) => readonly [file: string, line: number, column: number] | null | undefined;
+    /** The modules that the run loaded. */
+    readonly graph: () => ModuleGraph;
+  };
   /** The highlighter of `m.Code`. The process compiles each grammar one time, for all its isolates. */
   readonly highlight: Highlight;
   /** Runs ffmpeg while the code goes on. A host that starts no program rejects. */

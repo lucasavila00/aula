@@ -28,7 +28,7 @@ import { loadMusicBed, pickBed, musicStems } from "aula-music";
 import type { FsCapability } from "aula-project/program";
 import { texts } from "../../aula-video/src/chapters.ts";
 import { exportAudio } from "../../aula-video/src/export.ts";
-import { loadFixture } from "../../aula-project/test/bundled-repository.ts";
+import { loadFixture } from "../../aula-project/test/loaded-fixture.ts";
 import { loudness, truePeak } from "./loudness.ts";
 import { programSpeech } from "./program-voice.ts";
 import { narrationScript, pageEngine } from "aula-engine/test";

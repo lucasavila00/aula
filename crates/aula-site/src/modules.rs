@@ -1,5 +1,5 @@
-//! The bundle of a repository, as the bundler of the `aula` program gives it, and the rules of an import.
-//! The bundler is in `aula-runtime`, which has V8. Its types are here, as those of `render`: `pnpm install`
+//! The modules of a repository: what the loader of the `aula` program gets, what it loaded, and the rules of an
+//! import. The loader is in `aula-runtime`, which has V8. Its types are here, as those of `render`: `pnpm install`
 //! makes the TypeScript of this crate.
 //!
 //! Each path is from the root of the tree, `/`-separated, with no `/` at its start. The tree is the
@@ -10,11 +10,9 @@ use aula_media::{FileUse, extension, is_asset_file};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-use crate::CodeOutput;
-
-/// What the bundler bundles.
-#[derive(Debug, Deserialize, TS)]
-pub struct BundleInput {
+/// The repository whose modules a run loads.
+#[derive(Debug, PartialEq, Eq, Deserialize, TS)]
+pub struct ModulesInput {
     /// The absolute path of the root of the tree.
     pub root: String,
     /// The folder of `aula.json`: `""` for the root.
@@ -25,47 +23,24 @@ pub struct BundleInput {
     pub text: String,
     /// The code on stdin of `aula draw`, a module that is no file too: its path and its text.
     pub stdin: Option<(String, String)>,
-    /// The packages of aula that the host provides: they stay imports.
+    /// The names of the packages that aula provides.
     pub provided: Vec<String>,
 }
 
-/// The bundle of a repository, split at each `import()` (ADR 16).
-#[derive(Debug, Serialize, TS)]
-pub struct RepositoryBundle {
-    /// The path of the entry file in `files`.
-    pub entry: String,
-    /// The entry file, one file for each module that an `import()` loads, and the files of the code that
-    /// they share.
-    pub files: Vec<CodeOutput>,
-    /// Each module and the modules that it imports with `import()`.
-    pub lazy: Vec<(String, Vec<String>)>,
-    /// What loads with what.
-    #[ts(type = "BundleGraph")]
-    pub graph: BundleGraph,
-    /// Each module and the names in its imports that the bundler found, as written.
-    pub found: Vec<(String, Vec<String>)>,
-    /// The files that the bundler read: the modules, and the files that the scenes import.
-    pub inputs: Vec<String>,
-    /// The errors of the modules that do not build. Each of them is a module that throws its error, and
-    /// loads only with a lazy part.
-    #[ts(type = "Array<Diagnostic>")]
-    pub broken: Vec<Diagnostic>,
-}
-
-/// What a bundle loads (`bundle-graph` of the engine, which has the TypeScript types).
+/// The modules that a run loaded (`module-graph` of the engine, which has the TypeScript types).
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
-pub struct BundleGraph {
-    /// The entry file, and the file of each `import()`.
-    pub parts: Vec<BundlePart>,
+pub struct ModuleGraph {
+    /// The entry, and each module that an `import()` loaded.
+    pub parts: Vec<ModulePart>,
     /// The `import` statements of each module.
     pub imports: Vec<ModuleImports>,
 }
 
-/// A file that the page loads by itself.
+/// A module that loads by itself, with the modules that its `import` statements load.
 #[derive(Debug, Serialize)]
-pub struct BundlePart {
-    /// The module whose `import()` it is the entry of; none for the entry file.
+pub struct ModulePart {
+    /// The module of the `import()`; none for the entry.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub module: Option<String>,
     /// The modules that load with it.
@@ -93,7 +68,7 @@ pub struct ModuleImport {
     pub place: Location,
 }
 
-/// What the check of the types of a repository starts with, before its bundle.
+/// What the check of the types of a repository starts with, before its code loads.
 #[derive(Debug, Deserialize, TS)]
 pub struct TypesInput {
     /// The absolute path of the root of the tree.
@@ -113,23 +88,11 @@ pub struct TypesInput {
     pub provided: Vec<String>,
 }
 
-/// What the check of the types needs of the bundle.
-#[derive(Debug, Deserialize, TS)]
-pub struct TypesBundle {
-    /// `broken` of the bundle.
-    #[ts(type = "Array<Diagnostic>")]
-    pub broken: Vec<Diagnostic>,
-    /// `found` of the bundle.
-    pub found: Vec<(String, Vec<String>)>,
-    /// The URL of the file of each lazy part, and its module.
-    pub parts: Vec<(String, String)>,
-}
-
 /// The code of an import that leaves the folder of `aula.json`.
-pub const OUTSIDE: &str = "import-outside";
+const OUTSIDE: &str = "import-outside";
 
 /// The extensions of the modules that aula imports.
-const MODULES: [&str; 7] = ["ts", "mts", "cts", "js", "mjs", "cjs", "json"];
+const MODULES: [&str; 5] = ["ts", "mts", "js", "mjs", "json"];
 
 /// `text` in quotes, as in JavaScript.
 fn quoted(text: &str) -> String {
@@ -235,7 +198,7 @@ pub fn is_relative(specifier: &str) -> bool {
 
 /// The error of the import of `specifier` in the module `importer`, when it is a path that leaves the folder
 /// `folder` of `aula.json` (ADR 58). It reads the path as written: a symbolic link in the folder is a file of
-/// the folder. A module of a package and the name of a package give none: the bundler checks the file that
+/// the folder. A module of a package and the name of a package give none: the loader checks the file that
 /// they find.
 #[must_use]
 pub fn outside_import(folder: &str, importer: &str, specifier: &str) -> Option<Diagnostic> {

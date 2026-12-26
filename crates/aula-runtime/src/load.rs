@@ -1,0 +1,255 @@
+//! The loader of a repository. When an import asks for a module, the loader finds its file, reads it, removes the types
+//! and gives V8 the JavaScript. A file that no import asked for is never read.
+//!
+//! All the isolates of a run have one loader: it reads each file one time, so they all run the same text.
+
+mod tree;
+
+use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+
+use aula_diagnostic::{Diagnostic, Location};
+use aula_media::{extension, is_asset_file};
+use aula_site::modules::{
+    ModuleGraph, ModuleImport, ModuleImports, ModulePart, ModulesInput, in_package,
+};
+use oxc::allocator::Allocator;
+use oxc::ast::ast::TaggedTemplateExpression;
+use oxc::ast_visit::{VisitMut, walk_mut};
+use oxc::codegen::{Codegen, CodegenOptions};
+use oxc::diagnostics::OxcDiagnostic;
+use oxc::parser::Parser;
+use oxc::semantic::SemanticBuilder;
+use oxc::span::{SPAN, SourceType};
+use oxc::transformer::{TransformOptions, Transformer};
+use serde_json::{Value, json};
+
+use crate::Files;
+use crate::imports::{How, Place, Written, imports, place_in};
+pub use tree::Named;
+use tree::{Tree, common_js};
+
+/// The start of the URL of a module of the repository, before its path in the tree.
+pub const TREE: &str = "tree:///";
+
+/// The code of an error that has no code of its own.
+const ERROR: &str = "module-error";
+
+/// The names that only a CommonJS module uses, with no `import` or `export` in it.
+const COMMON_JS: [&str; 3] = ["module", "exports", "require"];
+
+/// A module as V8 gets it.
+#[derive(Default)]
+pub struct Converted {
+    pub code: String,
+    /// The places of the code, in their order, each with its place in the file. From 0.
+    map: Vec<(Place, Place)>,
+    /// The imports in the file, but not those of types.
+    imports: Vec<Written>,
+}
+
+/// The modules of the repository of a run.
+pub struct Loader {
+    tree: Tree,
+    modules: Mutex<BTreeMap<String, Result<Arc<Converted>, Diagnostic>>>,
+    /// What each name in an import names, by the module that has the import.
+    named: Mutex<HashMap<(String, String), Result<Named, Diagnostic>>>,
+}
+
+/// The error `message`, at `place` in the module `path`.
+pub fn module_error(message: String, path: &str, place: Option<Place>) -> Diagnostic {
+    let place = place.map(|(line, col)| Location::new(path, line, col));
+    Diagnostic::error(message).code(ERROR).at_opt(place)
+}
+
+fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
+    mutex.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+impl Loader {
+    pub fn new(files: Arc<dyn Files>, input: ModulesInput) -> Self {
+        Self { tree: Tree::new(files, input), modules: Mutex::default(), named: Mutex::default() }
+    }
+
+    pub fn input(&self) -> &ModulesInput {
+        &self.tree.input
+    }
+
+    /// What `specifier` names in the module `importer`, or the error, at the import.
+    pub fn resolve(&self, importer: &str, specifier: &str) -> Result<Named, Diagnostic> {
+        let key = (importer.to_owned(), specifier.to_owned());
+        let mut named = lock(&self.named);
+        let found = named.entry(key).or_insert_with(|| self.tree.resolve(importer, specifier));
+        found.clone().map_err(|problem| self.at_import(problem, importer, specifier))
+    }
+
+    /// `problem` with a place: when it has none, that of the import of `specifier` in the module `importer`.
+    pub fn at_import(
+        &self,
+        mut problem: Diagnostic,
+        importer: &str,
+        specifier: &str,
+    ) -> Diagnostic {
+        problem.code.get_or_insert_with(|| ERROR.to_owned());
+        if problem.location.is_none()
+            && let Some(Ok(module)) = lock(&self.modules).get(importer)
+            && let Some(one) = module.imports.iter().find(|one| one.specifier == specifier)
+        {
+            problem.location = Some(Location::new(importer, one.at.0, one.at.1));
+        }
+        problem
+    }
+
+    /// The module `path`. An error with no place is one of the import.
+    pub fn module(&self, path: &str) -> Result<Arc<Converted>, Diagnostic> {
+        let mut modules = lock(&self.modules);
+        let made = || self.convert(path).map(Arc::new);
+        modules.entry(path.to_owned()).or_insert_with(made).clone()
+    }
+
+    fn convert(&self, path: &str) -> Result<Converted, Diagnostic> {
+        if is_asset_file(path) {
+            // `assetModule` of `aula-engine` gives the same object.
+            let file = json!(path);
+            let code = format!(
+                "export default Object.freeze({{ file: {file}, [Symbol.for(\"aula.asset\")]: true }});\n"
+            );
+            return Ok(Converted { code, ..Converted::default() });
+        }
+        let text = self.tree.read(path);
+        let text =
+            text.map_err(|error| module_error(format!("cannot read {path}: {error}"), path, None))?;
+        if extension(path) == "json" {
+            serde_json::from_str::<Value>(&text).map_err(|error| {
+                module_error(
+                    error.to_string(),
+                    path,
+                    Some((error.line() as u32, error.column() as u32)),
+                )
+            })?;
+            return Ok(Converted {
+                code: format!("export default {text};\n"),
+                ..Converted::default()
+            });
+        }
+        javascript(path, &text)
+    }
+
+    /// The place in the file `path` of a place in its code. From 1. `None`: the code there is of no place in the file.
+    pub fn original(&self, path: &str, (line, col): Place) -> Option<Place> {
+        let module = lock(&self.modules).get(path)?.clone().ok()?;
+        let at = (line.checked_sub(1)?, col.checked_sub(1)?);
+        let next = module.map.partition_point(|(code, _)| *code <= at);
+        let (code, (line, col)) = module.map.get(next.checked_sub(1)?)?;
+        (code.0 == at.0).then_some((line + 1, col + 1))
+    }
+
+    /// The modules that the run loaded, and their `import` statements.
+    pub fn graph(&self) -> ModuleGraph {
+        let modules: BTreeMap<String, Arc<Converted>> = lock(&self.modules)
+            .iter()
+            .filter_map(|(path, one)| Some((path.clone(), Arc::clone(one.as_ref().ok()?))))
+            .collect();
+        let imported = |module: &str, how: How| -> Vec<ModuleImport> {
+            let written = modules[module].imports.iter().filter(|one| one.how == how);
+            written
+                .filter_map(|one| match self.resolve(module, &one.specifier) {
+                    Ok(Named::File(file)) if modules.contains_key(&file) => Some(ModuleImport {
+                        module: file,
+                        place: Location::new(module, one.at.0, one.at.1),
+                    }),
+                    _ => None,
+                })
+                .collect()
+        };
+        let statements: BTreeMap<&str, Vec<ModuleImport>> =
+            modules.keys().map(|path| (path.as_str(), imported(path, How::Import))).collect();
+        let lazy: BTreeSet<String> = modules
+            .keys()
+            .flat_map(|path| imported(path, How::Lazy))
+            .map(|one| one.module)
+            .collect();
+        let part = |module: Option<String>| {
+            let mut loads = BTreeSet::new();
+            let mut waiting = vec![module.as_deref().unwrap_or(&self.input().entry)];
+            while let Some(path) = waiting.pop() {
+                if loads.insert(path.to_owned()) {
+                    waiting
+                        .extend(statements.get(path).into_iter().flatten().map(|one| &*one.module));
+                }
+            }
+            ModulePart { loads: loads.into_iter().collect(), module }
+        };
+        ModuleGraph {
+            parts: [None].into_iter().chain(lazy.into_iter().map(Some)).map(part).collect(),
+            imports: statements
+                .into_iter()
+                .map(|(path, imports)| ModuleImports {
+                    module: path.to_owned(),
+                    package_module: in_package(path),
+                    imports,
+                })
+                .collect(),
+        }
+    }
+}
+
+/// The JavaScript of the module `path` with the text `text`.
+fn javascript(path: &str, text: &str) -> Result<Converted, Diagnostic> {
+    let is_javascript = matches!(extension(path).as_str(), "js" | "mjs");
+    let kind = if is_javascript { SourceType::mjs() } else { SourceType::ts() };
+    let failed = |one: &OxcDiagnostic| {
+        let place = one.labels.first().map(|label| place_in(text, label.offset()));
+        module_error(one.to_string(), path, place)
+    };
+    let allocator = Allocator::default();
+    let parsed = Parser::new(&allocator, text, kind).parse();
+    if let Some(one) = parsed.diagnostics.errors().next() {
+        return Err(failed(one));
+    }
+    let mut program = parsed.program;
+    let mut found = imports(&program, text);
+    found.retain(|one| !matches!(one.how, How::Types | How::TypeName));
+    Tags.visit_program(&mut program);
+    let checked =
+        SemanticBuilder::new().with_check_syntax_error(true).with_enum_eval(true).build(&program);
+    if let Some(one) = checked.diagnostics.errors().next() {
+        return Err(failed(one));
+    }
+    let scoping = checked.semantic.into_scoping();
+    let unknown = scoping.root_unresolved_references();
+    if parsed.module_record.is_none_or(|one| !one.has_module_syntax)
+        && unknown.keys().any(|name| COMMON_JS.contains(&name.as_str()))
+    {
+        return Err(common_js(path));
+    }
+    let changed = Transformer::new(&allocator, Path::new(path), &TransformOptions::default())
+        .build_with_scoping(scoping, &mut program);
+    if let Some(one) = changed.diagnostics.errors().next() {
+        return Err(failed(one));
+    }
+    let options =
+        CodegenOptions { source_map_path: Some(PathBuf::from(path)), ..CodegenOptions::default() };
+    let printed =
+        Codegen::new().with_options(options).with_scoping(Some(changed.scoping)).build(&program);
+    let tokens = printed.map.iter().flat_map(|map| map.get_tokens());
+    let map = tokens
+        .map(|one| {
+            ((one.get_dst_line(), one.get_dst_col()), (one.get_src_line(), one.get_src_col()))
+        })
+        .collect();
+    Ok(Converted { code: printed.code, map, imports: found })
+}
+
+/// Removes the place of the template of each tagged template. V8 gives the place of the template to the frame of
+/// the call of the tag. With no place of its own in the source map, it has the place of the tag: the start of
+/// `say` in a text with the tag `say`.
+struct Tags;
+
+impl<'a> VisitMut<'a> for Tags {
+    fn visit_tagged_template_expression(&mut self, it: &mut TaggedTemplateExpression<'a>) {
+        it.quasi.span = SPAN;
+        walk_mut::walk_tagged_template_expression(self, it);
+    }
+}
