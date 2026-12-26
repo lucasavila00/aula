@@ -19,6 +19,7 @@ use std::time::Instant;
 
 use aula_install::StepResult;
 
+use crate::gate::Place;
 use crate::host::{Args, Failure, Return, Scope, set};
 use crate::jobs::{self, Threads, Waiting, text_of_panic};
 use crate::kept::Kept;
@@ -95,6 +96,7 @@ impl Isolates {
 impl Drop for Isolates {
     fn drop(&mut self) {
         self.source.own.stop.store(true, Ordering::Relaxed);
+        self.source.kept.steps.wake();
         self.threads.end();
     }
 }
@@ -159,6 +161,13 @@ pub fn run(scope: Scope<'_, '_, '_>, args: Args<'_>, mut given: Return<'_>) {
     grow(scope);
 }
 
+impl Source {
+    /// Waits for a place in which an isolate works. `None`: the run ended.
+    fn place(&self) -> Option<Place<'_>> {
+        self.kept.steps.enter(self.own.run, || self.own.ended())
+    }
+}
+
 fn grow(scope: Scope<'_, '_, '_>) {
     let State { address, isolates, .. } = State::of(scope);
     let Some(Isolates { source, threads, free, .. }) = isolates else { return };
@@ -177,6 +186,8 @@ fn grow(scope: Scope<'_, '_, '_>) {
 fn work(run: usize, source: &Source, waiting: &Waiting<Task>) {
     let mut first = None;
     while let Some(task) = first.take().or_else(|| jobs::next(waiting)) {
+        // An isolate starts in a place too.
+        let Some(place) = source.place() else { return };
         // The task that has no answer yet.
         let open = Cell::new(Some(task.0));
         let answer = |result: Result<Answer, Failure>| {
@@ -184,7 +195,7 @@ fn work(run: usize, source: &Source, waiting: &Waiting<Task>) {
                 platform::post_call(run, move |scope| finish(scope, id, result));
             }
         };
-        let serve = || serve(source, waiting, task, &open, &answer);
+        let serve = || serve(source, waiting, place, task, &open, &answer);
         let error = match catch_unwind(AssertUnwindSafe(serve)) {
             Ok(Ok(next)) => {
                 first = next;
@@ -200,11 +211,12 @@ fn work(run: usize, source: &Source, waiting: &Waiting<Task>) {
     }
 }
 
-/// Does `task` and the next ones in one isolate. `open` has the task that runs, until `answer` gets its result. It gives a
+/// Does `task` in `place`, and the next ones, in one isolate. `open` has the task that runs, until `answer` gets its result. It gives a
 /// task that it took and that needs another isolate.
-fn serve(
-    source: &Source,
+fn serve<'a>(
+    source: &'a Source,
     waiting: &Waiting<Task>,
+    place: Place<'a>,
     task: (u32, Task),
     open: &Cell<Option<u32>>,
     answer: &dyn Fn(Result<Answer, Failure>),
@@ -226,6 +238,7 @@ fn serve(
         // The code of the run loads the same modules, and has their output.
         State::of(scope).printed.clear();
         let mut now = task;
+        let mut place = place;
         loop {
             open.set(Some(now.0));
             v8::scope!(let scope, scope);
@@ -240,6 +253,7 @@ fn serve(
             };
             let printed = std::mem::take(&mut State::of(tc).printed);
             answer(Ok(Answer { value, printed }));
+            drop(place);
             if last {
                 return Ok(None);
             }
@@ -248,6 +262,10 @@ fn serve(
                 Some(next) if !Arc::ptr_eq(&next.1.start, &first) => return Ok(Some(next)),
                 Some(next) => now = next,
             }
+            place = match source.place() {
+                Some(place) => place,
+                None => return Ok(None),
+            };
         }
     })
 }

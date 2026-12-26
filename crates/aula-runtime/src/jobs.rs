@@ -10,6 +10,7 @@ use std::thread::{self, JoinHandle};
 
 use crate::ffmpeg::Stop;
 use crate::host::{Failure, set};
+use crate::kept::Kept;
 use crate::platform;
 use crate::run::{State, string};
 use crate::web::{bytes, floats};
@@ -120,12 +121,15 @@ type Work = Box<dyn FnOnce(&Stop) -> Result<Done, Failure> + Send>;
 pub struct Jobs {
     threads: Threads<Work>,
     stop: Arc<Stop>,
+    /// The number of the run.
+    run: u64,
+    kept: Arc<Kept>,
 }
 
 impl Jobs {
-    /// Jobs on at most `cores` threads.
-    pub fn new(cores: u32) -> Self {
-        Self { threads: Threads::new(cores, JOB_MEMORY), stop: Arc::default() }
+    /// Jobs of the run `run`, on at most `cores` threads.
+    pub fn new(cores: u32, run: u64, kept: Arc<Kept>) -> Self {
+        Self { threads: Threads::new(cores, JOB_MEMORY), stop: Arc::default(), run, kept }
     }
 
     /// Whether a job has no result yet.
@@ -140,10 +144,11 @@ impl Jobs {
 
     /// The threads for the jobs of the isolate with the address `isolate`.
     fn grow(&mut self, isolate: usize, free: u64) {
-        let stop = &self.stop;
-        self.threads.grow(free, |waiting| {
-            let stop = Arc::clone(stop);
-            thread::spawn(move || work(isolate, &waiting, &stop))
+        let Self { threads, stop, run, kept } = self;
+        let run = *run;
+        threads.grow(free, |waiting| {
+            let (stop, kept) = (Arc::clone(stop), Arc::clone(kept));
+            thread::spawn(move || work(isolate, &waiting, &stop, run, &kept))
         });
     }
 }
@@ -151,19 +156,19 @@ impl Jobs {
 impl Drop for Jobs {
     fn drop(&mut self) {
         self.stop.end();
+        self.kept.jobs.wake();
         self.threads.end();
     }
 }
 
 /// One thread: does the jobs of `waiting` until the run ends.
-fn work(isolate: usize, waiting: &Waiting<Work>, stop: &Stop) {
+fn work(isolate: usize, waiting: &Waiting<Work>, stop: &Stop, run: u64, kept: &Kept) {
     while let Some((id, job)) = next(waiting) {
-        if stop.check().is_err() {
-            return;
-        }
+        let Some(place) = kept.jobs.enter(run, || stop.check().is_err()) else { return };
         let result = catch_unwind(AssertUnwindSafe(|| job(stop))).unwrap_or_else(|panic| {
             Err(format!("a defect of aula: {}", text_of_panic(&*panic)).into())
         });
+        drop(place);
         platform::post_call(isolate, move |scope| finish(scope, id, result));
     }
 }
