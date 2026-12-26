@@ -44,8 +44,12 @@ import {
   type ToSlide,
   type TextureMade,
 } from "./protocol.ts";
+import { screenGate, type ScreenCapability } from "./screen-gate.ts";
 
 type Image = ImageBitmap | OffscreenCanvas;
+
+/** What the render task uses. */
+type TaskIo = AssetsCapability | ClockCapability | RunStorageCapability | ScreenCapability;
 
 /** A loaded chapter: its sampler and what the painter keeps. */
 interface Loaded extends PaintedScene<Path2D, Image> {
@@ -117,7 +121,7 @@ export async function thumbnail(
 /** The worker's state of the render task, for the run of the worker: the canvas of the stage and
  * its loaded chapters, and the canvas, the picture and the chapter
  * bytes of the slides. Its clock times the paints. */
-function renderWorker(capabilities: Capabilities<AssetsCapability | ClockCapability | RunStorageCapability>) {
+function renderWorker(capabilities: Capabilities<TaskIo>) {
   const chapters = new Map<number, Loaded>();
   let canvas: OffscreenCanvas | null | undefined = null;
   let context: OffscreenCanvasRenderingContext2D | null | undefined = null;
@@ -142,6 +146,7 @@ function renderWorker(capabilities: Capabilities<AssetsCapability | ClockCapabil
   const times = once(capabilities, PAINT_TIMES, (): number[] => []);
   /** The chapters with textures to make, in order. */
   const planning = new Set<Loaded>();
+  const gate = screenGate(capabilities);
   /** The scratch canvas of the blend of two levels: at the size of the blend that uses it. A canvas
    * that only grew gave other pixels in WebKit: the same frame then had other pixels after a frame
    * with a larger blend (the golden frame picture-zoom after picture-zoom-middle). */
@@ -369,6 +374,7 @@ function renderWorker(capabilities: Capabilities<AssetsCapability | ClockCapabil
   async function takeMessage(message: ToRender): Promise<Rendered> {
     const module = await getSamplerMemoized(capabilities);
     const made = await apply(message, module);
+    if (message.kind === "show") await gate();
     return { made, more: planning.size > 0 };
   }
 
@@ -518,31 +524,21 @@ function renderWorker(capabilities: Capabilities<AssetsCapability | ClockCapabil
 }
 
 /** The render task's state of this worker, made on its first task. */
-const getRenderWorkerMemoized = (
-  capabilities: Capabilities<AssetsCapability | ClockCapability | RunStorageCapability>,
-): ReturnType<typeof renderWorker> => once(capabilities, "render-worker", () => renderWorker(capabilities));
+const getRenderWorkerMemoized = (capabilities: Capabilities<TaskIo>): ReturnType<typeof renderWorker> =>
+  once(capabilities, "render-worker", () => renderWorker(capabilities));
 
 /** Takes one message of the page: the frame shows when the task ends. It says whether textures
  * wait to be made (the page then asks for "texture" tasks), and the texture that it made. */
-export function take(
-  capabilities: Capabilities<AssetsCapability | ClockCapability | RunStorageCapability>,
-  message: ToRender,
-): Promise<Rendered> {
+export function take(capabilities: Capabilities<TaskIo>, message: ToRender): Promise<Rendered> {
   return getRenderWorkerMemoized(capabilities).take(message);
 }
 
 /** Keeps the bytes of a chapter for its slides. */
-export function slideChapter(
-  capabilities: Capabilities<AssetsCapability | ClockCapability | RunStorageCapability>,
-  chapter: SlideChapterBytes,
-): void {
+export function slideChapter(capabilities: Capabilities<TaskIo>, chapter: SlideChapterBytes): void {
   getRenderWorkerMemoized(capabilities).slideChapter(chapter);
 }
 
 /** Takes one slide message: gives the canvas, sizes it, or paints one slide frame. */
-export function slide(
-  capabilities: Capabilities<AssetsCapability | ClockCapability | RunStorageCapability>,
-  message: ToSlide,
-): Promise<void> {
+export function slide(capabilities: Capabilities<TaskIo>, message: ToSlide): Promise<void> {
   return getRenderWorkerMemoized(capabilities).slide(message);
 }

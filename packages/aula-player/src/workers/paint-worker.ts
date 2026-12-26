@@ -35,6 +35,11 @@ const capabilities = Capabilities.create<PaintIo>({
     hosted: (file) => Promise.resolve({ _tag: "Left", left: `the paint worker reads no hosted file (${file.name})` }),
   },
   clock: workerClock,
+  screen: {
+    frame: (then) => {
+      requestAnimationFrame(then);
+    },
+  },
   http: workerHttp,
   kept: {
     // Not in the player lite, whose origin is opaque: it has no hosted file.

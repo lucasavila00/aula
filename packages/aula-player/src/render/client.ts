@@ -42,21 +42,39 @@ const STEP = 1 / 20;
 /** `from`, nearer to `to`: by `most` or less. */
 const toward = (from: number, to: number, most: number): number => from + Math.min(Math.max(to - from, -most), most);
 
-/** The paints that `pace` looks at. */
+/** The last paints that `pace` looks at. */
 const PAINTS = 32;
+/** The refreshes that these paints were late, together, that lower the rate: the screen then gets less than 80% of the
+ * pictures. One paint counts for `MOST` or less, so one long stop does not lower it. */
+const LATE = 8;
+const MOST = 4;
+/** The milliseconds until a lower rate tries the higher one again: two times as long after each try that fails. */
+const FIRST_TRY = 1000;
+const LAST_TRY = 60_000;
 
-/** The refreshes of the screen for each picture: the number in which 3 of 4 of the last paints ended. So a few late
- * paints do not halve the rate, and a computer that is too slow for each refresh gets a lower rate that is regular. */
+/** The refreshes of the screen for each picture. A computer that is too slow for each refresh gets a lower rate, which
+ * is regular. */
 function pace() {
-  const paints = Array.from({ length: PAINTS }, () => 1);
   let every = 1;
+  /** The refreshes that each of the last paints was late. */
+  let late: number[] = [];
+  /** The time of the last change of the rate, and the time from it to the next try. */
+  let changed = 0;
+  let wait = FIRST_TRY;
+  /** The last change was a try of a higher rate. */
+  let tried = false;
   return {
     every: () => every,
-    /** A paint ended in `refreshes` refreshes. */
-    painted: (refreshes: number): void => {
-      paints.shift();
-      paints.push(refreshes);
-      every = paints.toSorted((a, b) => a - b)[PAINTS * 0.75] ?? 1;
+    /** A paint ended in `refreshes` refreshes, at the animation frame of time `time`. */
+    painted: (refreshes: number, time: number): void => {
+      late = [...late.slice(1 - PAINTS), Math.min(Math.max(refreshes - every, 0), MOST)];
+      const slower = late.reduce((sum, one) => sum + one, 0) >= LATE;
+      if (!slower && (every === 1 || time - changed < wait)) return;
+      every += slower ? 1 : -1;
+      if (slower && tried) wait = Math.min(wait * 2, LAST_TRY);
+      tried = !slower;
+      changed = time;
+      late = [];
     },
   };
 }
@@ -79,6 +97,8 @@ function screenDelay() {
   return {
     /** The animation frame now: a picture that the page asks for has this number. */
     frame: () => frames,
+    /** The time of the animation frame now, in milliseconds. */
+    time: () => last ?? 0,
     /** A paint ended in `count` refreshes. */
     painted: (count: number): void => {
       refreshes = toward(refreshes, count, STEP);
@@ -125,7 +145,7 @@ export function renderClient(run: (message: ToRender) => Promise<Rendered>): Ren
     const answer = await run(message);
     const refreshes = delay.frame() - asked + 1;
     delay.painted(refreshes);
-    rate.painted(refreshes);
+    rate.painted(refreshes, delay.time());
     painting = false;
     answered(answer);
   };

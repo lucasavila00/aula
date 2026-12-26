@@ -49,6 +49,7 @@ const taskCapabilities = {
     pause: () => Promise.resolve(),
     after: () => ({ [Symbol.dispose]: () => undefined }),
   },
+  screen: { frame: () => undefined },
   assets: {
     ...tested.assets,
     wasm: (url: FileUrl) => {

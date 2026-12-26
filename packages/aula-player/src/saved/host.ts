@@ -27,6 +27,7 @@ import {
   stills as paintStills,
   thumbnail as paintThumbnail,
 } from "../render/render-task.ts";
+import type { ScreenCapability } from "../render/screen-gate.ts";
 import type { Voice } from "../voice/protocol.ts";
 import { getTimesMemoized, readScene, type TimesFile } from "./files.ts";
 import { type VideoLoader, videoLoader } from "./loader.ts";
@@ -38,7 +39,13 @@ import { statePost } from "./state-post.ts";
 type KeptFilesCapability = Capability<"kept", AssetStore>;
 
 /** The bag of the paint worker. */
-export type PaintIo = AssetsCapability | ClockCapability | HttpCapability | KeptFilesCapability | RunStorageCapability;
+export type PaintIo =
+  | AssetsCapability
+  | ClockCapability
+  | HttpCapability
+  | KeptFilesCapability
+  | RunStorageCapability
+  | ScreenCapability;
 
 /** The start of a video. */
 const START: Time = { sample: 0, seconds: 0 };
