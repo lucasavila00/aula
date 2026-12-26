@@ -58,6 +58,7 @@ export type {
   LexiconEntry,
   LoadedFont,
   Narration,
+  HighlightedCode,
   NarrationCue,
   NarrationSentence,
   NarrationWord,
@@ -138,6 +139,9 @@ export type {
   EngineFiles,
   EngineFilesCapability,
   FileUrl,
+  Highlight,
+  HighlightCapability,
+  SourceCode,
   NativeG2p,
   NativeG2pCapability,
 } from "./files.ts";

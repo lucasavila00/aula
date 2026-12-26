@@ -28,6 +28,7 @@ import {
   narrationScript,
   type TexCapability,
   type AssetsCapability,
+  type HighlightCapability,
   type RunStorageCapability,
 } from "aula-engine";
 import { expect, test } from "vitest";
@@ -42,7 +43,9 @@ const tested = await pageEngine();
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const FIXTURE = path.join(ROOT, "fixtures/video-fonts");
-const capabilities = Capabilities.create<AssetsCapability | FsCapability | RunStorageCapability | TexCapability>({
+const capabilities = Capabilities.create<
+  AssetsCapability | FsCapability | HighlightCapability | RunStorageCapability | TexCapability
+>({
   ...tested,
   fs: { ...fs, existsSync, statSync, readFileSync, realpathSync },
 });

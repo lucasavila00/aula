@@ -6,6 +6,7 @@ import type { Capabilities } from "@beff/diy";
 import {
   type AssetsCapability,
   type EngineClient,
+  type HighlightCapability,
   type NarrationLanguage,
   fault,
   getEngine,
@@ -22,7 +23,9 @@ import {
 } from "aula-engine";
 
 /** The capabilities of the entry that opens an aula run. */
-export type RunCapabilities = Capabilities<AssetsCapability | RunStorageCapability | TexCapability>;
+export type RunCapabilities = Capabilities<
+  AssetsCapability | HighlightCapability | RunStorageCapability | TexCapability
+>;
 
 /** One pass over the code of a chapter or of a thumbnail. */
 interface Pass {

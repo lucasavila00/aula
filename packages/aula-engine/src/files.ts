@@ -6,7 +6,9 @@
 import type { Capability } from "@beff/diy";
 
 import type { Either } from "./errors.ts";
+import type { HighlightedCode } from "./generated/interfaces/aula-engine-engine.js";
 import type { G2pReading } from "./generated/interfaces/aula-engine-g2p.js";
+import type { Diagnostic } from "./generated/interfaces/aula-engine-types.js";
 import type { NarrationLanguage, PinnedFile } from "./generated/site.ts";
 import type { CoreModule } from "./load.ts";
 
@@ -45,6 +47,19 @@ export interface NativeG2p {
   read(language: NarrationLanguage, text: string): G2pReading;
 }
 export type NativeG2pCapability = Capability<"nativeG2p", NativeG2p>;
+
+/** Source code for `Highlight`. */
+export interface SourceCode {
+  readonly code: string;
+  /** A language name or file extension. Null: plain text. */
+  readonly language: string | null | undefined;
+  readonly style: "dark" | "light";
+}
+
+/** The highlighter of `m.Code`, which only the `aula` program has (crates/aula-highlight): the lines with their
+ * colours. A Left is the error of a language with no grammar. */
+export type Highlight = (source: SourceCode) => Either<Diagnostic, HighlightedCode>;
+export type HighlightCapability = Capability<"highlight", Highlight>;
 
 /** The `g2p` import of the engine. */
 export type EngineG2p = Pick<NativeG2p, "read">;
