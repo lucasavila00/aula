@@ -51,12 +51,9 @@ export interface EngineClient {
   readonly engine: Omit<typeof EngineExports, keyof EngineClient["report"]>;
   /** Keeps `f`, a callback, for the engine: the id that a call of the engine takes. */
   readonly register: (f: (...args: never[]) => unknown) => number;
-  /** The functions that read an error, name its files and write the diagnostics and the report of a check, of an
+  /** The functions that read an error, name its files and write the diagnostics, of an
    * instance that runs only them: they work also after a trap stopped the engine. */
-  readonly report: Pick<
-    typeof EngineExports,
-    "CheckRun" | "checkErrorJson" | "renderDiagnostics" | "stackFrames" | "syntaxPlace" | "thrownDiagnostic"
-  >;
+  readonly report: Pick<typeof EngineExports, "renderDiagnostics" | "stackFrames" | "syntaxPlace" | "thrownDiagnostic">;
   /** What stopped the engine (a trap, or a full call stack: `fullStack`): each later call throws `error`. `ends`
    * takes an error of the code of the chapter, and is true when the engine is stopped. `at` gives `error` its
    * diagnostic at the line of the chapter. */

@@ -23,6 +23,7 @@ import {
 import type { ClockCapability, HttpCapability, Log, LogCapability } from "aula-engine/capability";
 import type { FsCapability, SiteCapability } from "aula-project/program";
 import type { Command } from "aula-engine/command";
+import type { ChecksCapability } from "aula-video";
 import type { NarratorCapability, Narrators } from "aula-voice";
 
 import { keptNarrators } from "../aula-voice.ts";
@@ -51,6 +52,7 @@ import { mathjax } from "./mathjax.ts";
 type HostCapability =
   | AssetsCapability
   | ChaptersCapability
+  | ChecksCapability
   | ClockCapability
   | DrawCapability
   | EnvCapability
@@ -129,6 +131,7 @@ function bagOf(host: Host, log: Log, runStorage: RunStorage): Capabilities<HostC
       files: (language) => getNarratorsMemoized().files(language),
     },
     chapters: host.chapters,
+    checks: host.checks,
   });
   return capabilities;
 }

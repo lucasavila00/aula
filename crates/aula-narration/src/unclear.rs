@@ -2,13 +2,13 @@
 
 use aula_voice_g2p::neural::{Doubt, Guess, clean};
 use aula_voice_g2p::spoken::{self, Sure};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use crate::lexicon::{self, FrontEnd};
 
 /// Why the reading of a word is not clear.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, TS)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "lowercase")]
 pub enum UnclearKind {
     /// It has two readings, and the context decides. aula gives it one.
@@ -22,7 +22,7 @@ pub enum UnclearKind {
 }
 
 /// A word whose reading is not clear.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct UnclearWord {
     /// The word.
     pub word: String,

@@ -6,9 +6,10 @@
 /// A place in a chapter file: `packages/aula/…/chapter.js:42:9` (the column of the
 /// call). It displays as `file:line`.
 pub use aula_diagnostic::Location as Place;
+use serde::{Deserialize, Deserializer};
 
 /// One `say` line: the next words of the narration.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
 pub struct Say {
     /// Where it is.
     pub place: Place,
@@ -27,7 +28,7 @@ impl Say {
 }
 
 /// One part of a `say` text: plain text, or one written word with its reading (`pronounce`).
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
 pub struct SayPart {
     /// The text as written.
     pub text: String,
@@ -99,7 +100,7 @@ pub(crate) fn word_spans(text: &str) -> Vec<(usize, &str)> {
 }
 
 /// One move: an open move (no animation yet) or a `show` (animated below it).
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
 pub struct Move {
     /// Where it is.
     pub place: Place,
@@ -115,7 +116,8 @@ pub struct Move {
 }
 
 /// What a prepared clip is.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "lowercase")]
 pub enum EmbedKind {
     /// A video with its sound.
     Video,
@@ -124,7 +126,7 @@ pub enum EmbedKind {
 }
 
 /// One `embed`: a prepared clip that plays between two `say` items, while the narration is silent.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
 pub struct Embed {
     /// Where it is.
     pub place: Place,
@@ -145,12 +147,24 @@ pub struct Embed {
 /// The frames of silence after a clip, before the next `say` (0.25 s at 60 frames a second).
 pub const EMBED_TAIL: i64 = 15;
 
+/// The notes of a paragraph, from the JSON of JavaScript: `{ "key": …, "values": … }` for each one.
+fn notes<'de, D: Deserializer<'de>>(from: D) -> Result<Vec<(String, Vec<String>)>, D::Error> {
+    #[derive(Deserialize)]
+    struct Note {
+        key: String,
+        values: Vec<String>,
+    }
+    let notes = Vec::<Note>::deserialize(from)?;
+    Ok(notes.into_iter().map(|Note { key, values }| (key, values)).collect())
+}
+
 /// One paragraph: one narration cue.
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq, Deserialize)]
 pub struct ParagraphText {
     /// Where its `paragraph` call is.
     pub place: Option<Place>,
     /// The notes of its `paragraph` item: each key with its values, in order.
+    #[serde(deserialize_with = "notes")]
     pub notes: Vec<(String, Vec<String>)>,
     /// The seconds of silence after it (`paragraphPauseSeconds` of its `paragraph` item). None:
     /// the pause between paragraphs of the theme.
@@ -189,7 +203,8 @@ impl ParagraphText {
 }
 
 /// The text of one chapter.
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct ChapterText {
     /// Where its `chapter` call is.
     pub place: Option<Place>,

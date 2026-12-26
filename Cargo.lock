@@ -227,6 +227,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "aula-check"
+version = "0.1.0"
+dependencies = [
+ "aula-contract",
+ "aula-diagnostic",
+ "aula-narration",
+ "aula-scene",
+ "aula-script",
+ "aula-stage",
+ "aula-typescript",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "ts-rs",
+]
+
+[[package]]
 name = "aula-cli"
 version = "0.1.0"
 dependencies = [
@@ -558,6 +575,7 @@ name = "aula-runtime"
 version = "0.1.0"
 dependencies = [
  "aula-cdn",
+ "aula-check",
  "aula-command",
  "aula-contract",
  "aula-diagnostic",
@@ -651,6 +669,7 @@ dependencies = [
  "aula-kernels",
  "aula-mobject",
  "opus-pure",
+ "serde",
 ]
 
 [[package]]

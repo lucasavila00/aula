@@ -1,14 +1,10 @@
 //! The contact sheets of `aula preview`.
 
-use std::collections::HashSet;
-
-use aula_diagnostic::report;
 use aula_stage::timeline::motion_frames;
 
-use crate::bindings::aula::engine::types::{Diagnostic, EmbedKind, Severity};
+use crate::bindings::aula::engine::types::EmbedKind;
 use crate::bindings::exports::aula::engine::engine::{
-    ChapterFindings, CheckEnd, CheckLines, DrawnTimeline, PreviewCheck, PreviewTiming, Sheet,
-    Still, Tile, TileEmbed,
+    DrawnTimeline, Sheet, Still, Tile, TileEmbed,
 };
 
 /// The size of a picture on a sheet of `motion/`, in pixels: a full sheet is 1920×1080. Claude makes
@@ -84,140 +80,6 @@ pub(crate) fn preview_thumbnail_file(out: &str) -> String {
     format!("{}/thumbnail.png", out.trim_end_matches('/'))
 }
 
-/// One chapter folder of the written sheets: its folder, and for each category
-/// (`stills`, `motion`) its sheet files in order.
-struct FolderSheets {
-    folder: String,
-    categories: Vec<(String, Vec<String>)>,
-}
-
-/// The line of `folder` and its categories, with a range for more than one sheet:
-/// `<folder>: stills/sheet-00..02.png, motion/sheet-00..10.png`.
-fn folder_line(group: &FolderSheets) -> String {
-    let entries: Vec<String> = group
-        .categories
-        .iter()
-        .map(|(category, files)| {
-            if files.len() == 1 {
-                return format!("{category}/{}", files.first().map_or("", String::as_str));
-            }
-            let numbers: Vec<u32> = files
-                .iter()
-                .filter_map(|file| {
-                    file.strip_prefix("sheet-")
-                        .and_then(|name| name.strip_suffix(".png"))
-                        .and_then(|number| number.parse().ok())
-                })
-                .collect();
-            if numbers.len() == files.len() && !numbers.is_empty() {
-                let first = numbers.first().copied().unwrap_or(0);
-                let last = numbers.last().copied().unwrap_or(first);
-                format!("{category}/sheet-{first:02}..{last:02}.png")
-            } else {
-                let names: Vec<String> =
-                    files.iter().map(|file| format!("{category}/{file}")).collect();
-                names.join(", ")
-            }
-        })
-        .collect();
-    format!("{}: {}", group.folder, entries.join(", "))
-}
-
-/// The written sheet paths grouped by chapter folder and category, in order.
-fn written_lines(written: &[String]) -> Vec<String> {
-    let mut groups: Vec<FolderSheets> = Vec::new();
-    let mut other: Vec<String> = Vec::new();
-    for path in written {
-        let mut parts = path.rsplitn(3, '/');
-        let (Some(file), Some(category), Some(folder)) = (parts.next(), parts.next(), parts.next())
-        else {
-            other.push(path.clone());
-            continue;
-        };
-        let group = match groups.iter_mut().find(|group| group.folder == folder) {
-            Some(group) => group,
-            None => {
-                groups.push(FolderSheets { folder: folder.to_string(), categories: vec![] });
-                groups.last_mut().unwrap_or_else(|| unreachable!())
-            }
-        };
-        match group.categories.iter_mut().find(|(name, _)| name == category) {
-            Some((_, files)) => files.push(file.to_string()),
-            None => group.categories.push((category.to_string(), vec![file.to_string()])),
-        }
-    }
-    let mut out: Vec<String> = groups.iter().map(folder_line).collect();
-    out.extend(other);
-    out
-}
-
-/// The lines at the end of `aula preview` (`preview-end`): the errors and the count line when a
-/// finding is an error (a chapter stopped it), or one line for each chapter folder, the
-/// thumbnail, and the count line when a count is not 0.
-pub(crate) fn preview_end(
-    checked: PreviewCheck,
-    timing: Vec<PreviewTiming>,
-    written: Vec<String>,
-    thumbnail: Option<String>,
-    notes: u32,
-) -> CheckEnd {
-    let timing_for = |chapter: u32| -> Vec<Diagnostic> {
-        timing
-            .iter()
-            .find(|each| each.chapter == chapter)
-            .map(|each| each.findings.clone())
-            .unwrap_or_default()
-    };
-    let mut checked_chapters = checked.chapters;
-    checked_chapters.sort_by_key(|each| each.index);
-    let title_card = checked_chapters
-        .iter()
-        .position(|each| each.index == 0)
-        .map(|at| checked_chapters.remove(at).chapter.findings)
-        .unwrap_or(ChapterFindings {
-            read: vec![],
-            rules: vec![],
-            order: None,
-            timing: vec![],
-            unspoken: vec![],
-        });
-    let mut title_card = title_card;
-    title_card.timing = timing_for(0);
-    let chapters = checked_chapters
-        .into_iter()
-        .filter(|each| each.index > 0)
-        .map(|each| {
-            let mut chapter = each.chapter;
-            chapter.findings.timing = timing_for(each.index);
-            chapter
-        })
-        .collect();
-    let found = crate::check::order_check(checked.video, title_card, chapters);
-    let stopped = found.errors > 0;
-    let count = crate::check::count_line(
-        &checked.name,
-        found.errors,
-        found.warnings,
-        found.open_moves,
-        notes,
-    );
-    let mut out = if stopped {
-        let errors = found.findings.iter().filter(|d| matches!(d.severity, Severity::Error));
-        let errors: Vec<_> = errors.map(crate::check::finding_entry).collect();
-        report::lines(&errors, Some(&checked.name), &mut HashSet::new())
-    } else {
-        let mut out = written_lines(&written);
-        if let Some(thumbnail) = thumbnail {
-            out.push(thumbnail);
-        }
-        out
-    };
-    if stopped || found.warnings > 0 || found.open_moves > 0 || notes > 0 {
-        out.push(count);
-    }
-    CheckEnd { lines: CheckLines { out, err: vec![] }, ok: !stopped }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -287,75 +149,6 @@ mod tests {
             stills,
             paragraphs,
         }
-    }
-
-    #[test]
-    fn the_end_of_a_preview_orders_its_chapters_and_stops_on_an_error() {
-        use crate::bindings::exports::aula::engine::engine::{CheckedChapter, PreviewChapter};
-        let error = |message: &str| Diagnostic {
-            severity: Severity::Error,
-            code: None,
-            message: message.into(),
-            location: None,
-            chapter: None,
-            source: None,
-            stack: vec![],
-            hint: None,
-            related: vec![],
-        };
-        let chapter = |name: &str, findings: ChapterFindings| PreviewChapter {
-            index: if name == "title" { 0 } else { u32::from(name.as_bytes()[0] - b'a' + 1) },
-            chapter: CheckedChapter {
-                name: name.into(),
-                text: None,
-                camera: "off".into(),
-                findings,
-                timeline: None,
-                pace: None,
-            },
-        };
-        let none = || ChapterFindings {
-            read: vec![],
-            rules: vec![],
-            order: None,
-            timing: vec![],
-            unspoken: vec![],
-        };
-        let with_error =
-            |message: &str| ChapterFindings { order: Some(vec![error(message)]), ..none() };
-        let checked = PreviewCheck {
-            name: "v".into(),
-            video: vec![],
-            chapters: vec![
-                chapter("b", with_error("second")),
-                chapter("title", with_error("card")),
-                chapter("a", with_error("first")),
-            ],
-        };
-        let end = preview_end(checked, vec![], vec![], None, 0);
-        assert!(!end.ok);
-        assert!(!end.lines.out.is_empty());
-        assert_eq!(
-            end.lines.out.last().map(String::as_str),
-            Some("v: 3 errors, 0 warnings, 0 open moves, 0 notes")
-        );
-        let body = end.lines.out[..end.lines.out.len() - 1].join("\n");
-        assert!(body.contains("card") && body.contains("first") && body.contains("second"));
-
-        let clean = PreviewCheck {
-            name: "v".into(),
-            video: vec![],
-            chapters: vec![chapter("title", none()), chapter("a", none())],
-        };
-        let end = preview_end(
-            clean,
-            vec![],
-            vec!["/out/a/stills/sheet-00.png".into(), "/out/a/stills/sheet-01.png".into()],
-            Some("/out/thumbnail.png".into()),
-            0,
-        );
-        assert!(end.ok);
-        assert_eq!(end.lines.out, ["/out/a: stills/sheet-00..01.png", "/out/thumbnail.png"]);
     }
 
     #[test]

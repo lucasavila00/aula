@@ -1,10 +1,13 @@
 //! The narration of one chapter (or its estimate) and the word clock: the audio sample of a
 //! word of a cue, by its number. The WIT record `narration` has the same fields.
 
+use serde::Deserialize;
+
 use crate::text::word_spans;
 
 /// One spoken word of a cue. Word i of a cue is word i of its text ([`crate::words`]).
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Word {
     /// The word as written.
     pub text: String,
@@ -15,7 +18,8 @@ pub struct Word {
 /// Where one sentence of a cue starts: its first word (word i of the cue's text) and the audio
 /// sample where the samples of the sentence start. A voice keeps some of its audio before the
 /// first sound of a sentence (a soft onset), so this is before the start of its first word.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Sentence {
     /// The first word of the sentence.
     pub word: usize,
@@ -24,7 +28,8 @@ pub struct Sentence {
 }
 
 /// One narration cue: the title, a chapter heading or a paragraph.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Cue {
     /// The spoken text.
     pub text: String,
@@ -48,7 +53,8 @@ pub struct Cue {
 
 /// The narration of one chapter (the title card or a chapter), or its estimate from the script:
 /// its cues, in audio samples from the chapter start.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Narration {
     /// Audio samples per second.
     pub sample_rate: f64,

@@ -15,7 +15,7 @@ use crate::files::{Files, Kind};
 use crate::jobs::{self, Done};
 use crate::run::{State, string};
 use crate::web::{IN_HEAP, bytes, method, number, throw_type};
-use crate::{Env, chapters, draw, highlight, hosted, outside, project, site, voice, wasm};
+use crate::{Env, chapters, check, draw, highlight, hosted, outside, project, site, voice, wasm};
 
 pub type Scope<'a, 's, 'i> = &'a mut v8::PinScope<'s, 'i>;
 pub type Args<'s> = v8::FunctionCallbackArguments<'s>;
@@ -98,6 +98,8 @@ pub fn object<'s>(scope: &mut v8::PinScope<'s, '_>) -> v8::Local<'s, v8::Object>
         method(scope, chapters, "check", chapters::check);
         method(scope, chapters, "draw", chapters::draw);
         set(scope, host, "chapters", chapters.into());
+        let checks = check::object(scope);
+        set(scope, host, "checks", checks.into());
     }
     host
 }

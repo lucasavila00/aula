@@ -10,8 +10,8 @@
 mod caption;
 mod caption_words;
 mod chapter;
-mod check;
 mod convert;
+mod file_use;
 mod mobject;
 mod music;
 mod parts;
@@ -512,7 +512,6 @@ impl Guest for Component {
     type Animation = AnimationRes;
     type Tracker = mobject::TrackerRes;
     type Chapter = chapter::ChapterRes;
-    type CheckRun = check::CheckRunRes;
 
     // shapes, animations and constants: see mobject.rs; text rules: text.rs
     fn text(content: String, settings: TextSettings) -> Result<mobject::Handle, Diagnostic> {
@@ -598,15 +597,6 @@ impl Guest for Component {
     ) -> Vec<bindings::exports::aula::engine::engine::Sheet> {
         plan::preview::preview_plan(timeline, paragraph)
     }
-    fn preview_end(
-        checked: bindings::exports::aula::engine::engine::PreviewCheck,
-        timing: Vec<bindings::exports::aula::engine::engine::PreviewTiming>,
-        written: Vec<String>,
-        thumbnail: Option<String>,
-        notes: u32,
-    ) -> bindings::exports::aula::engine::engine::CheckEnd {
-        plan::preview::preview_end(checked, timing, written, thumbnail, notes)
-    }
     fn export_format(
         height: Option<u32>,
         fps: Option<u32>,
@@ -652,7 +642,7 @@ impl Guest for Component {
     fn image(path: String, bytes: Vec<u8>) -> Result<mobject::Handle, Diagnostic> {
         let picture = aula_media::probe_picture(&bytes).map_err(|problem| {
             convert::err_code(
-                format!("m.Image: {} {problem}", check::quoted(&path)),
+                format!("m.Image: {} {problem}", file_use::quoted(&path)),
                 None,
                 "asset-file",
             )
@@ -662,7 +652,7 @@ impl Guest for Component {
         mobject::image(path, mime.into(), width as u32, height as u32, bytes)
     }
     fn check_file(used: String, path: String, size: Option<u64>) -> Option<Diagnostic> {
-        check::check_file(&used, &path, size).err()
+        file_use::check_file(&used, &path, size).err()
     }
     fn probe_clip(
         path: String,
@@ -670,7 +660,7 @@ impl Guest for Component {
         with_image: bool,
     ) -> Result<bindings::exports::aula::engine::engine::ClipFile, Diagnostic> {
         use bindings::exports::aula::engine::engine::ClipFile;
-        let quoted = check::quoted(&path);
+        let quoted = file_use::quoted(&path);
         let kind = |message: String| convert::err_code(message, None, "asset-kind");
         match aula_media::probe_clip(&bytes) {
             Err(problem) => {
@@ -691,7 +681,7 @@ impl Guest for Component {
         }
     }
     fn probe_clip_image(path: String, bytes: Vec<u8>) -> Result<(), Diagnostic> {
-        let quoted = check::quoted(&path);
+        let quoted = file_use::quoted(&path);
         match aula_media::probe_clip(&bytes) {
             Err(problem) => {
                 Err(convert::err_code(format!("embed: {quoted} {problem}"), None, "asset-file"))
@@ -2677,12 +2667,6 @@ impl Guest for Component {
     fn matches_glob(pattern: String, path: String) -> bool {
         glob_match::glob_match(&pattern, &path)
     }
-    fn video_check(
-        chapters: Vec<bindings::exports::aula::engine::engine::CheckedChapter>,
-        options: bindings::exports::aula::engine::engine::CheckOptions,
-    ) -> Result<bindings::exports::aula::engine::engine::CheckedVideo, Diagnostic> {
-        check::video_check(chapters, options)
-    }
     fn static_chapters(
         graph: bindings::exports::aula::engine::engine::ModuleGraph,
         videos: Vec<bindings::exports::aula::engine::engine::LoadedVideo>,
@@ -2706,28 +2690,6 @@ impl Guest for Component {
         folder: String,
     ) -> Vec<Diagnostic> {
         self::parts::part_findings(parts, module, scene, &tree_root, &host_repository, &folder)
-    }
-    fn word_notes(
-        script: Vec<Vec<bindings::exports::aula::engine::engine::ScriptCue>>,
-        scope: Option<Vec<u32>>,
-        unclear: Vec<Vec<Vec<bindings::exports::aula::engine::engine::UnclearWord>>>,
-    ) -> Vec<bindings::exports::aula::engine::engine::WordNote> {
-        check::word_notes(&script, scope.as_deref(), &unclear)
-    }
-    fn check_error_json(name: String, findings: Vec<Diagnostic>) -> String {
-        check::check_error_json(name, findings)
-    }
-    fn check_snapshot(
-        aula: String,
-        videos: Vec<bindings::exports::aula::engine::engine::SnapshotVideo>,
-    ) -> String {
-        check::snapshot(&aula, &videos)
-    }
-    fn timeline_text(v: bindings::exports::aula::engine::engine::CheckedVideo) -> String {
-        check::timeline_text(&v)
-    }
-    fn timeline_json(v: bindings::exports::aula::engine::engine::CheckedVideo) -> String {
-        check::timeline_json(v)
     }
 }
 

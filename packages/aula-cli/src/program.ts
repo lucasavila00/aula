@@ -19,7 +19,7 @@ import {
 } from "aula-engine";
 import type { ClockCapability, HttpCapability, LogCapability } from "aula-engine/capability";
 import type { FsCapability, SiteCapability } from "aula-project/program";
-import { targetChapters } from "aula-video";
+import { type ChecksCapability, targetChapters } from "aula-video";
 import type { NarratorCapability } from "aula-voice";
 import type { Command } from "aula-engine/command";
 
@@ -46,6 +46,7 @@ import { openProject, selectVideo, withRepository } from "./repository-load.ts";
 type CommandCapability =
   | AssetsCapability
   | ChaptersCapability
+  | ChecksCapability
   | ClockCapability
   | DrawCapability
   | EnvCapability
@@ -83,7 +84,7 @@ export async function withErrors(
 /** Runs `start`, which runs `command`: the exit code. With `--json`, an error that stops the command is one JSON object on
  * stdout, not text. */
 export async function withJson(
-  capabilities: Capabilities<AssetsCapability | LogCapability | RunStorageCapability>,
+  capabilities: Capabilities<ChecksCapability | LogCapability | RunStorageCapability>,
   cwd: string,
   command: Command,
   start: () => Promise<number>,

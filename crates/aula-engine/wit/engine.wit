@@ -1282,14 +1282,6 @@ interface engine {
   /// captions").
   record timed-video { sample-rate: f64, end: time, chapters: list<video-chapter>, outlines: list<s32> }
 
-  /// Why the reading of a word is not clear. `ambiguous`: the context decides its reading, and
-  /// aula's lexicon gives it one reading. `unknown`: the G2P does not know it and guesses.
-  /// `unsure`: the G2P knows it, and is not sure of it here. `unread`: it has a digit or a sign, and
-  /// no rule reads all of it.
-  enum unclear-kind { ambiguous, unknown, unsure, unread }
-  /// One use of a word whose reading is not clear: the written word with no marks around it,
-  /// and its reading now in words ("gigabytes"), which only an `ambiguous` and an `unread` word have.
-  record unclear-word { word: string, kind: unclear-kind, reading: option<string> }
   /// One narration chapter being built: the items of the chapter format.
   resource chapter {
     /// The text pass of chapter `chapter` of `count`: no move, no narration, no frames, no checks.
@@ -1525,27 +1517,9 @@ interface engine {
   /// has only the columns and rows that its tiles fill. A still has the size of the frame on its
   /// sheet, and a picture of `motion/` is smaller. A folder with no tiles has no sheet.
   preview-plan: func(timeline: drawn-timeline, paragraph: option<u32>) -> list<sheet>;
-  /// The findings of the drawing of one chapter of a preview: the chapter (0 is the title card)
-  /// and the findings of its drawing.
-  record preview-timing { chapter: u32, findings: list<diagnostic> }
-  /// One checked chapter of a preview: its index and its checked chapter.
-  record preview-chapter { index: u32, chapter: checked-chapter }
-  /// What a preview checked before its end: its name, the findings of the video, and its checked
-  /// chapters in any order (the title card is index 0).
-  record preview-check {
-    name: string,
-    video: list<diagnostic>,
-    chapters: list<preview-chapter>,
-  }
   /// The path of the thumbnail picture of `aula preview` in the output folder `out`:
   /// `<out>/thumbnail.png`.
   preview-thumbnail-file: func(out: string) -> string;
-  /// The lines at the end of a preview, and whether it found no error: the errors and the count
-  /// line when a finding is an error (a chapter stopped it), or one line for each chapter folder
-  /// in `written`, the path of `thumbnail` when there, and the count line when a count is not 0.
-  /// `notes` is the number of word notes. The chapters are put in their index order, with the
-  /// title card separate.
-  preview-end: func(checked: preview-check, timing: list<preview-timing>, written: list<string>, thumbnail: option<string>, notes: u32) -> check-end;
   /// The picture and rate of `aula export`: its width and height in pixels, and its frames a
   /// second.
   record video-format { width: u32, height: u32, fps: u32 }
@@ -1707,174 +1681,10 @@ interface engine {
   /// folders, `?` is one character, `[a-z]` is one character of a set, and `{a,b}` is one of its parts.
   matches-glob: func(pattern: string, path: string) -> bool;
 
-  /// One note of a check: a word of the narration whose reading is not clear. `ambiguous`: the
-  /// context decides its reading, and aula's lexicon gives it one reading. `unknown`: the
-  /// G2P does not know it and guesses it. `unsure`: the G2P is not sure of it. `unread`: it has a
-  /// digit or a sign, and no rule reads all of it. It is an `unclear-word`, with
-  /// `uses` the number of times the narration has the word;
-  /// `place` the first use (`file:line`), none for the title.
-  record word-note { word: string, kind: unclear-kind, reading: option<string>, uses: u32, place: option<string> }
-  /// What the passes of one chapter of a check gave. `read` is the read of its text, or why it
-  /// did not load; `rules` the rules of its text; `order` its order pass, which takes the place
-  /// of `read` when it ran; `timing` its timed run; `unspoken` a `cue-no-spoken`
-  /// for each of its cues with no spoken words. The engine joins them: `order` (else `read`),
-  /// `rules`, the errors of `timing`, `unspoken`, then the warnings of `timing`.
-  record chapter-findings {
-    read: list<diagnostic>,
-    rules: list<diagnostic>,
-    order: option<list<diagnostic>>,
-    timing: list<diagnostic>,
-    unspoken: list<diagnostic>,
-  }
-  /// One chapter of a check, as its runs give it. `text` is none when it did not load; its open
-  /// moves are counted. `timeline` and `pace` are those of its timed run, none
-  /// when it is not timed.
-  record checked-chapter {
-    name: string,
-    text: option<chapter-text>,
-    camera: string,
-    findings: chapter-findings,
-    timeline: option<drawn-timeline>,
-    pace: option<pace>,
-  }
-  /// A target of a check: chapter `chapter` of the list, whole, or only the paragraph `cue`
-  /// (from 1) that holds its line `line`.
-  record check-target { chapter: u32, line: option<u32>, cue: option<u32> }
-  /// What a check is of. `findings` are those of the video (its fonts, lexicon, title and lazy
-  /// parts), and `title-card` what the passes of the title card gave: both are the video's.
-  /// `title-timeline` is the timeline of the title card, none when it is not timed.
-  /// `script` is the narration script (the title card first) and `scope` its chapters
-  /// (all when none); `unclear` the unclear words of each cue that the clock found. `warnings-are-errors` makes each warning an error, the counts too. `open-moves-are-errors`
-  /// (`aula export`: a video has no hold for a move that is not written) adds a `show-open-move`
-  /// error for each open move.
-  record check-options {
-    name: string,
-    title: string,
-    storyboard: string,
-    voice: string,
-    findings: list<diagnostic>,
-    title-card: chapter-findings,
-    title-timeline: option<drawn-timeline>,
-    targets: list<check-target>,
-    script: list<list<script-cue>>,
-    scope: option<list<u32>>,
-    unclear: list<list<list<unclear-word>>>,
-    language: narration-language,
-    warnings-are-errors: bool,
-    open-moves-are-errors: bool,
-  }
-  /// One item of a checked chapter: the timeline item with the findings and the notes that it
-  /// owns. `timing` is there for a move, `notes` for a paragraph, `still` (the name of its still
-  /// in `preview`, `L0131` or `E0020`) for a move and an `embed`.
-  record checked-item {
-    kind: item-kind,
-    line: u32,
-    col: u32,
-    seconds: option<f64>,
-    text: string,
-    timing: option<string>,
-    notes: option<list<note>>,
-    clip: option<item-clip>,
-    still: option<string>,
-    findings: list<diagnostic>,
-    unclear: list<word-note>,
-  }
-  /// One chapter of the model of a check, with the findings and the notes that no item owns.
-  /// `start` is its start in the video in seconds, none when the check does not time each chapter.
-  /// `line` is there for a `<chapter>:<line>` target, which has only the items of its paragraph.
-  record chapter-check {
-    name: string,
-    heading: string,
-    file: string,
-    metaphor: string,
-    camera: string,
-    start: option<f64>,
-    seconds: option<f64>,
-    findings: list<diagnostic>,
-    notes: list<word-note>,
-    items: list<checked-item>,
-    pace: option<pace>,
-    line: option<u32>,
-  }
-  /// The length of a video in seconds, with its title card, and the length of the title card.
-  record video-length { seconds: f64, title-card: f64 }
-  /// The model of a check: the findings and the notes of the video, each chapter, the pace and
-  /// the length of the video (none when the check does not time each chapter) and the counts.
-  record checked-video {
-    name: string,
-    title: string,
-    storyboard: string,
-    voice: string,
-    errors: u32,
-    warnings: u32,
-    open-moves: u32,
-    findings: list<diagnostic>,
-    notes: list<word-note>,
-    chapters: list<chapter-check>,
-    video: option<pace>,
-    length: option<video-length>,
-  }
-  /// The model of a check: each finding on its item, on its chapter or on the video, the notes
-  /// of the words, the seconds and the pace of each timed chapter, and the counts.
-  video-check: func(chapters: list<checked-chapter>, options: check-options) -> result<checked-video, diagnostic>;
-  /// The music of a video in a snapshot: the track of its bed and the seed that picks its takes.
-  record snapshot-music { track: string, seed: string }
-  /// One chapter of a snapshot besides its checked items: the bytes of its scene, its narration
-  /// script, its clips, and the bytes of each file that it shows (the pictures and the clips).
-  record snapshot-chapter {
-    scene: list<u8>,
-    script: list<script-cue>,
-    clips: list<chapter-clip>,
-    files: list<list<u8>>,
-  }
-  /// The captions of a theme (`theme.captions`) in a snapshot.
-  record snapshot-captions { on: bool, size: caption-size, colors: caption-colors }
-  /// One checked video of a snapshot: its checked model, its description, its narrator, its
-  /// language, its notice, its captions, its music, the bytes of the scene and the narration
-  /// script of the title card with its timeline, the bytes of the scene of the thumbnail, and for
-  /// each chapter of `checked` its scene, script, clips and files.
-  record snapshot-video {
-    checked: checked-video,
-    description: option<string>,
-    narrator: string,
-    language: narration-language,
-    notice: option<string>,
-    captions: snapshot-captions,
-    music: option<snapshot-music>,
-    title-card: list<u8>,
-    title-script: list<script-cue>,
-    title-timeline: drawn-timeline,
-    thumbnail: list<u8>,
-    chapters: list<snapshot-chapter>,
-  }
-  /// The JSON text of the snapshot of `videos`, made by aula version
-  /// `aula`: each video with its id, title, head hash, seconds of its title card and chapters, and each chapter with its id,
-  /// heading, fingerprint and items.
-  check-snapshot: func(aula: string, videos: list<snapshot-video>) -> string;
   /// The lines of a step of a check, on stdout (`out`) and on stderr (`err`).
   record check-lines { out: list<string>, err: list<string> }
   /// The lines at the end of a check, and whether it found no error.
   record check-end { lines: check-lines, ok: bool }
-  /// The result of a check run: its videos, the lines of each step, its counts and its exit sense.
-  resource check-run {
-    /// A check of `videos` (the result of `run-videos`) with the repository `label`: their ids,
-    /// in order. With `json`, each result is one JSON object; with
-    /// `warnings-are-errors`, each warning of the playlist checks becomes an error. With `site`,
-    /// these are the checks of a plain `aula build`: they print no `next:` line.
-    constructor(label: string, videos: list<string>, json: bool, warnings-are-errors: bool, site: bool);
-    /// True when the run found no error so far.
-    ok: func() -> bool;
-    /// The progress line of video `index`. None when the run has one video.
-    started: func(index: u32) -> check-lines;
-    /// Records video `index` of the run with its checked model `v`. The lines come from `end`.
-    checked: func(index: u32, v: checked-video) -> check-lines;
-    /// A video whose check stopped with an error.
-    failed: func(index: u32, findings: list<diagnostic>) -> check-lines;
-    /// The findings of the playlist checks.
-    playlist: func(name: string, findings: list<diagnostic>) -> check-lines;
-    /// The whole report of the run, in the order of its videos, and whether the check passed.
-    end: func() -> check-end;
-  }
   /// A part of a repository (ADR 16): `module` is the module of the tree that it is the lazy entry
   /// of (`() => import()`), none for the entry; `loads` the modules of the tree
   /// that load with it.
@@ -1945,21 +1755,6 @@ interface engine {
   /// (paths from `host-repository`), all names from the folder `folder` of `aula.json`. The
   /// thumbnail findings come before `parts`: the module's when they are there, else the scene's.
   part-findings: func(parts: list<diagnostic>, module: list<diagnostic>, scene: list<diagnostic>, tree-root: string, host-repository: string, folder: string) -> list<diagnostic>;
-  /// The notes of the words of `script` in `scope`, as `video-check` gives them. `unclear` is the unclear
-  /// words of each cue.
-  word-notes: func(
-    script: list<list<script-cue>>,
-    scope: option<list<u32>>,
-    unclear: list<list<list<unclear-word>>>,
-  ) -> list<word-note>;
-  /// `aula check --json` for an error that stops the command: one JSON object with the finding
-  /// `findings` of the video `name`, as a check with no chapters prints it.
-  check-error-json: func(name: string, findings: list<diagnostic>) -> string;
-  /// `aula timeline`: the storyboard, each chapter with its items and the findings and notes
-  /// under them, the pace, and the count line.
-  timeline-text: func(v: checked-video) -> string;
-  /// `aula timeline --json`: the model.
-  timeline-json: func(v: checked-video) -> string;
 }
 
 /// The narrator aula-voice: its inference engine (crates/aula-voice-tts) and the speech of a sentence,

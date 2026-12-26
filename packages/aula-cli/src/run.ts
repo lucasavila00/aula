@@ -11,7 +11,7 @@ import { wrongArgument, type AssetsCapability, getEngine, type Host, type RunSto
 import type { Command } from "aula-engine/command";
 import type { CommandProjectCapability, DrawCapability, EnvCapability, FfmpegCapability } from "./capabilities.ts";
 import type { SiteCapability, FsCapability } from "aula-project/program";
-import type { ChapterWork } from "aula-video";
+import type { ChapterWork, ChecksCapability } from "aula-video";
 import type { NarratorCapability } from "aula-voice";
 import type { ChapterPrint } from "./chapter-steps.ts";
 import * as commands from "./commands.ts";
@@ -31,6 +31,7 @@ export function argumentAt({ positional }: Command, index: number): string {
 export async function run(
   capabilities: Capabilities<
     | AssetsCapability
+    | ChecksCapability
     | CommandProjectCapability
     | DrawCapability
     | EnvCapability
