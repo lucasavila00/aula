@@ -1,6 +1,7 @@
 //! The module loader: the modules are in memory, by their URL, and an import finds only these. The
 //! code can add modules with `importModule`: it gives their text.
 
+use std::borrow::Cow;
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::Path;
 
@@ -97,6 +98,21 @@ fn load_code<'s>(
     Some(module)
 }
 
+/// The text of a module of the program. V8 reads a text of ASCII in place when it lives as long as the process
+/// (`Cow::Borrowed` of `'static`). It copies each other text.
+fn source_text<'s>(
+    scope: &v8::PinScope<'s, '_>,
+    text: Cow<'static, str>,
+) -> v8::Local<'s, v8::String> {
+    match text {
+        Cow::Borrowed(text) if text.is_ascii() => {
+            v8::String::new_external_onebyte_static(scope, text.as_bytes())
+                .unwrap_or_else(|| v8::String::empty(scope))
+        }
+        text => string(scope, &text),
+    }
+}
+
 /// The module `url`, compiled one time. Its text is that of the caller, or else that of `source`.
 /// `None`: V8 has the exception.
 fn compile(
@@ -110,7 +126,7 @@ fn compile(
         return Some(loaded.clone());
     }
     let (text, code, source) = if let Some(Module { text, code }) = modules.given.remove(url) {
-        (string(scope, &text), code, None)
+        (source_text(scope, text), code, None)
     } else {
         let text = match source {
             Some(source) => {

@@ -294,7 +294,7 @@ pub struct Program<'a> {
 /// A JavaScript module of a program.
 #[derive(Clone, Debug)]
 pub struct Module {
-    /// Its source.
+    /// Its source. V8 does not copy a borrowed source of ASCII: all the isolates read it in place.
     pub text: Cow<'static, str>,
     /// What `compile` made of the source. When V8 refuses it, the import of the module throws an error. `None`: V8
     /// compiles the source.

@@ -1,7 +1,7 @@
 {
   "name": "aula-voice",
   "private": true,
-  "description": "The narration glue of aula around the engine: the live narrator of each language, the join of a cue, of a chapter and of a script, and the voices and their pinned files. `./program` has the parts that only the command uses: the asset cache on the disk and the download.",
+  "description": "The narration glue of aula around the engine: what a narrator is, the join of a cue, of a chapter and of a script, and the voices and their pinned files. `./program` has the parts that only the command uses: the asset cache on the disk and the download.",
   "type": "module",
   "sideEffects": false,
   "exports": {

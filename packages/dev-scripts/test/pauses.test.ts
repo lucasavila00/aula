@@ -1,13 +1,10 @@
-// The pauses that the viewer hears (#1009): two paragraphs of two sentences each, spoken by aula-voice with the
+// The pauses that the viewer hears (#1009): two paragraphs of two sentences each, spoken by the aula program with the
 // default pauses, each speech at its place in the engine's narration of the chapter (no music, no waits). The
 // silences are measured in the audio: a 10 ms frame is sound when its RMS level is above -50 dBFS: the quiet
 // end of a word is speech too, and the engine ends a sentence at that level. Between the paragraphs the pause
 // is 2.0 s, and between the sentences of a paragraph 1.0 s. The engine starts a sentence at -40 dBFS, and a
 // soft first sound is a little above -50 dBFS before that, so a pause can be some frames of the scan shorter
 // (the test hears 1.00, 1.99 and 0.98 s).
-//
-// It gets the models as the CLI does (assets.ts: the asset cache, downloaded on first use). It
-// runs the models. `pnpm test` runs it with the narration tests.
 
 import path from "node:path";
 
@@ -15,8 +12,8 @@ import { Lazy, narrationScript, stackFrames } from "aula-engine";
 import { AulaChapter, AulaThumbnail, AulaVideo, m, paragraph, readChapter, say, videoRun } from "@beff/aula";
 import { expect, test } from "vitest";
 
-import { narrateScript, liveNarrator } from "aula-voice";
-import { sharedStorage, voiceBag } from "../assets.ts";
+import { narrateScript } from "aula-voice";
+import { programSpeech } from "./program-voice.ts";
 import { lazy, resolvedVideo, spokenSamples } from "./test-inputs.ts";
 import { pageEngine } from "aula-engine/test";
 
@@ -82,7 +79,7 @@ async function paragraphs() {
   return (narrationScript(tested, project, [read.value])[1] ?? []).slice(1);
 }
 
-test("the pauses that the viewer hears are the set pauses", { timeout: 600_000 }, async () => {
+test("the pauses that the viewer hears are the set pauses", { tags: ["program"], timeout: 600_000 }, async () => {
   await using _run = await videoRun(await pageEngine());
   await using _lazies = Lazy.scope();
   const cues = await paragraphs();
@@ -91,13 +88,8 @@ test("the pauses that the viewer hears are the set pauses", { timeout: 600_000 }
     [2, 1],
   ]);
   expect(cues[0]?.pause).toBe(2);
-  const narrator = liveNarrator(voiceBag(sharedStorage), "en");
-  const chapters = await narrateScript(
-    tested,
-    (sentence) => narrator.speak(sentence),
-    [cues],
-    () => undefined,
-  );
+  const speak = await programSpeech(tested, "en", cues);
+  const chapters = await narrateScript(tested, speak, [cues], () => undefined);
   const [chapter] = chapters;
   if (!chapter) throw new Error("no chapter");
   const samples = spokenSamples(chapter);

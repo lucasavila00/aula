@@ -1,38 +1,31 @@
-// Writes the output of ONNX Runtime that test/release.test.ts compares the engine with:
-// `onnx-output/<release>.f32` (src/onnx-output.ts). Run it for each new release of the Spanish
+// Writes the output of ONNX Runtime that crates/aula-site/tests/voice_releases.rs compares the engine with:
+// `<release>.f32` beside that test, which has the form of the file. Run it for each new release of the Spanish
 // voice, commit the new file and delete the old one:
 //
 //   node packages/tts-tests/scripts/onnx-output.ts
 //
-// First set the size and the SHA-256 of `model.onnx` of the release below. ONNX Runtime needs about
+// First set the tag of the release and the SHA-256 of its `model.onnx`. ONNX Runtime needs about
 // a minute to open the model: no test does it.
 //
 // The reference is ONNX Runtime's plain graph. Its optimized graph drifts from its own plain graph,
 // so a comparison with it measures ONNX Runtime and not the engine.
-import { mkdir } from "node:fs/promises";
+import { createHash } from "node:crypto";
+import { writeFile } from "node:fs/promises";
 
 import { getEngine } from "aula-engine";
 import { pageEngine } from "aula-engine/test";
-import { AULA_VOICE_RELEASE_ES, type ModelFile } from "aula-voice";
-import { hostedFiles } from "aula-voice/program";
 import * as ort from "onnxruntime-web";
 
-import { ASSETS, sharedStorage, voiceBag } from "../../dev-scripts/assets.ts";
 import { levels } from "../src/mel.ts";
-import { writeOnnxOutput } from "../src/onnx-output.ts";
-import { releaseFile } from "../src/release-files.ts";
 
-/** The ONNX export of the release. aula does not use it, so its pin is here. */
-const MODEL: ModelFile = {
-  name: "model.onnx",
-  bytes: 42_747_194,
-  sha256: "8bba75d427d1bfaf7ebb301b8ff79bc7e6b8a6bdf232d7f118887fa770edcfb5",
-};
+const RELEASE = "v0.0.5-es-419";
+/** The SHA-256 of the ONNX export of the release. */
+const MODEL = "8bba75d427d1bfaf7ebb301b8ff79bc7e6b8a6bdf232d7f118887fa770edcfb5";
 
 /** The cue: with `¿` and `¡` (#1418). */
 const CUE = "¿Por qué espera la jugada? ¡Empieza en la primera palabra de su frase, y no antes!";
 
-/** The tensor of the graph with the spectrum that the model asks for: `TtsOutput.spectrum`. */
+/** The tensor of the graph with the spectrum that the model asks for (`Engine::spectrum` of crates/aula-voice-tts). */
 const SPECTRUM = "/out/Add_output_0";
 
 /** A protobuf field with bytes. */
@@ -46,13 +39,13 @@ function withSpectrum(onnx: Uint8Array): Uint8Array {
   return Uint8Array.from([...onnx, ...field(7, field(12, name))]);
 }
 
-const engine = await pageEngine();
-const [batch, ...more] = getEngine(engine).tts.tokenBatches(CUE, "es", []);
+const [batch, ...more] = getEngine(await pageEngine()).tts.tokenBatches(CUE, "es", []);
 if (batch == null || more.length > 0) throw new Error("the cue is not one call of the model");
 const ids = [0, ...batch.ids, 0];
 
-const [model] = await hostedFiles(voiceBag(sharedStorage), ASSETS, [releaseFile(engine, MODEL, AULA_VOICE_RELEASE_ES)]);
-if (model == null) throw new Error(`no bytes for ${MODEL.name} of ${AULA_VOICE_RELEASE_ES}`);
+const url = `https://github.com/lucasavila00/aula-voice/releases/download/${RELEASE}/model.onnx`;
+const model = new Uint8Array(await (await fetch(url)).arrayBuffer());
+if (createHash("sha256").update(model).digest("hex") !== MODEL) throw new Error(`${url} has another SHA-256`);
 ort.env.wasm.numThreads = 1;
 const session = await ort.InferenceSession.create(withSpectrum(model), {
   executionProviders: ["wasm"],
@@ -70,10 +63,6 @@ const spectrum = out[SPECTRUM]?.data;
 if (!(audio instanceof Float32Array) || !(durations instanceof BigInt64Array) || !(spectrum instanceof Float32Array)) {
   throw new Error("the graph has no audio, durations or spectrum");
 }
-await mkdir(new URL("../onnx-output", import.meta.url), { recursive: true });
-await writeOnnxOutput(AULA_VOICE_RELEASE_ES, {
-  ids,
-  durations: Array.from(durations, Number),
-  levels: levels(spectrum),
-  audio,
-});
+const values = [ids.length, ...ids, ...Array.from(durations, Number), ...levels(spectrum), ...audio];
+const file = new URL(`../../../crates/aula-site/tests/${RELEASE}.f32`, import.meta.url);
+await writeFile(file, new Uint8Array(Float32Array.from(values).buffer));

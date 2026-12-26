@@ -10,8 +10,7 @@
 // - the duck in the pause after the heading is within 1.5 dB of the duck in the pauses between
 //   the paragraphs: the bed does not swell after a heading;
 // - each set of the arc is louder than the set before it: the arc adds instruments.
-// It gets the weight file and the stems as the CLI does (assets.ts: the asset cache, downloaded on
-// first use). It runs the model. `pnpm test` runs it with the narration tests.
+// It gets the stems as the CLI does (assets.ts: the asset cache, downloaded on first use). `pnpm test` runs it with the narration tests.
 
 import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
 import * as fs from "node:fs/promises";
@@ -32,13 +31,14 @@ import {
 } from "aula-engine";
 import { expect, test } from "vitest";
 
-import { cueSpeech, liveNarrator, narratedChapter, type Speech } from "aula-voice";
+import { cueSpeech, narratedChapter, type Speech } from "aula-voice";
 import { loadMusicBed, pickBed, musicStems } from "aula-music";
 import { type FsCapability } from "aula-voice/program";
 import { sharedStorage, voiceBag } from "../assets.ts";
 import { texts } from "../../aula-video/src/chapters.ts";
 import { loadFixture } from "../../aula-project/test/bundled-repository.ts";
 import { loudness } from "./loudness.ts";
+import { programSpeech } from "./program-voice.ts";
 import { pageEngine } from "aula-engine/test";
 
 /** The root bag of a test. */
@@ -81,7 +81,7 @@ const GAINS = [0, 6, -6];
 
 test(
   "the bed is as far under the voice as the mix says, ducks, does not swell after the heading, and grows with the arc",
-  { timeout: 1_200_000 },
+  { tags: ["program"], timeout: 1_200_000 },
   async () => {
     await using _run = await videoRun(await pageEngine());
     const MIX = getEngine(tested).catalog.mix;
@@ -95,9 +95,9 @@ test(
       const stems = await musicStems(voiceBag(sharedStorage), pickBed(tested, track, SEED).files);
       beds.push({ track, bed: loadMusicBed(tested, track, stems, MIX) });
     }
-    const narrator = liveNarrator(voiceBag(sharedStorage), LANGUAGE);
+    const speak = await programSpeech(tested, LANGUAGE, cues);
     const spoken: Speech[] = [];
-    for (const cue of cues) spoken.push(await cueSpeech(tested, cue, (sentence) => narrator.speak(sentence)));
+    for (const cue of cues) spoken.push(await cueSpeech(tested, cue, speak));
     for (const gain of GAINS) {
       const speeches = spoken.map((speech) => ({
         ...speech,

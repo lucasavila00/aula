@@ -1,5 +1,5 @@
-// The log-mel distance of two versions of the same speech of the narrator (24 kHz): of their audio,
-// and of the levels that the model asks for (`levelDifference`), which do not depend on the phase.
+// The log-mel distance of two versions of the same speech of the narrator (24 kHz), and the levels that its model asks
+// for.
 
 import { fft } from "./fft.ts";
 
@@ -11,7 +11,7 @@ export const LOG_MEL_GATES = { mean: 0.1, p99: 0.25 } as const;
 const MEL_WINDOW = 1024;
 const MEL_HOP = 300;
 /** The mel bands of a frame. */
-export const MEL_BANDS = 80;
+const MEL_BANDS = 80;
 const RATE = 24000;
 
 /** The mel of a frequency (HTK), and back. */
@@ -72,7 +72,7 @@ const MODEL_FILTERS = melFilters(MODEL_WINDOW);
 /** The power of a log magnitude, at the limit of the head. */
 const power = (log: number): number => Math.exp(2 * Math.min(log, 6));
 
-/** The log-mel levels (dB) of a `spectrum` of the model (`TtsOutput.spectrum`), MEL_BANDS values for
+/** The log-mel levels (dB) of a `spectrum` of the model (`Engine::spectrum` of crates/aula-voice-tts), MEL_BANDS values for
  * each frame: the power of the voice and of the noise in each bin, with no phase. */
 export function levels(spectrum: ArrayLike<number>): Float32Array {
   const out = new Float32Array((spectrum.length / (3 * BINS)) * MEL_BANDS);
@@ -86,12 +86,6 @@ export function levels(spectrum: ArrayLike<number>): Float32Array {
   return out;
 }
 
-/** The frames of `levels`. */
-const levelFrames = (values: Float32Array): Float64Array[] =>
-  Array.from({ length: values.length / MEL_BANDS }, (_, t) =>
-    Float64Array.from(values.subarray(t * MEL_BANDS, (t + 1) * MEL_BANDS)),
-  );
-
 /** The mean and the 99th percentile over the frames of a distance (dB). */
 interface Distance {
   mean: number;
@@ -101,10 +95,6 @@ interface Distance {
 /** The distance of the audio `ours` from `reference`. */
 export const logMelDifference = (ours: ArrayLike<number>, reference: ArrayLike<number>): Distance =>
   distance(logMel(ours), logMel(reference));
-
-/** The distance of `levels` from those of `reference`. */
-export const levelDifference = (ours: Float32Array, reference: Float32Array): Distance =>
-  distance(levelFrames(ours), levelFrames(reference));
 
 /** The mean difference (dB) over the mel bands of each frame, then its mean and its 99th
  * percentile over the frames. */
