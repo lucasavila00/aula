@@ -29,6 +29,7 @@ rolldown_resolver = "=1.6.0"
 oxc = { version = "=0.164.0", features = ["ast_visit"] }
 hyper = { version = "1", default-features = false }
 nix = { version = "0.32", default-features = false, features = ["signal"] }
+rayon = "1"
 reqwest = { version = "0.13", default-features = false, features = ["rustls-no-provider"] }
 rustls = { version = "0.23", default-features = false, features = ["aws_lc_rs", "std", "tls12"] }
 serde = { version = "1", features = ["derive"] }

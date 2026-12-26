@@ -262,9 +262,9 @@ export function pageApp(capabilities: PageCapabilities, site: Site, loadReact: L
   /** A clip that does not load is an error in the player, and the browser does not say why. A new version of the site
    * has a site list with another name: when the list is not on the server, its files are not. */
   const checkVideo = async (): Promise<void> => {
-    const list = current()?.listUrl;
-    if (capabilities.page.events == null || openVideo() == null || list == null) return;
-    if (!(await capabilities.page.onServer(list))) events.missing(list);
+    const listUrl = current()?.listUrl;
+    if (capabilities.page.events == null || openVideo() == null || listUrl == null) return;
+    if (!(await capabilities.page.onServer(listUrl))) events.missing(listUrl);
   };
   page.onFail = () => {
     void checkVideo();

@@ -1599,8 +1599,8 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       await shared.body?.cancel();
       const list = await listUrl(card, async (url) => (await openFile(url)).text());
       const listName = list.slice(`${root}two-columns/`.length);
-      const listed: unknown = await (await openFile(list)).json();
-      expect(Reflect.get(Object(listed), "title")).toBe("Two Columns");
+      const siteList: unknown = await (await openFile(list)).json();
+      expect(Reflect.get(Object(siteList), "title")).toBe("Two Columns");
       expect(await (await openFile(`${APP}/card/${token}/s/${site}/aula-host.json`)).json()).toEqual(HOST_DATA);
       expect(sound).toMatch(/^[0-9a-f]{64}$/);
       expect(
