@@ -5,7 +5,8 @@ A chapter is one module: the script, the storyboard notes and the animations, as
 ## The chapter module
 
 ```ts
-import { m, AulaChapter, paragraph, say, show } from "@beff/aula";
+import { m, AulaChapter, say, show } from "@beff/aula";
+import { paragraph } from "@beff/aula-method";
 
 const tile = (center: m.Point) => m.Square({ sideLength: 1 }).setFill(m.YELLOW, { opacity: 0.5 }).moveTo(center);
 
@@ -18,7 +19,7 @@ export default AulaChapter({
     const first = tile([-0.5, 0.5]);
     const area = m.Text("area 1", { fontSize: 36 }).moveTo([0, -1.6]);
     return [
-      paragraph(),
+      paragraph`a square with sides of one unit has an area of one.`({ sources: ["notes/squares/areas.md"] }),
       say`A square with sides of one unit has an area of one.`,
       show`a yellow unit square fades in, with its area under it``25%`((s) => {
         s.play(m.FadeIn(first), m.FadeIn(area));
