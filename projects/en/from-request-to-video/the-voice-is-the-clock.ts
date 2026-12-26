@@ -24,9 +24,15 @@ export default AulaChapter({
     const second = group(-1.4, 1.6);
     const third = group(3.4, 6);
     const line = time(1.3).moveTo([-5, y]);
-    const flat = m.Line([-5, y], [6, y]).setStroke(SOUND, { width: 5 });
-    const end = (x: number) => m.Line([x, y - 0.3], [x, y + 0.3]).setStroke(SOUND, { width: 5 });
-    const ends = [end(-5), end(6)];
+    // The predicted time of each sentence: a flat line with two ends, in the place of its bars.
+    const spans: [number, number][] = [
+      [-5, -2],
+      [-1.4, 1.6],
+      [3.4, 6],
+    ];
+    const green = (from: m.Point, to: m.Point) => m.Line(from, to).setStroke(SOUND, { width: 5 });
+    const flats = spans.map(([left, right]) => green([left, y], [right, y]));
+    const ends = spans.map(([left, right]) => [left, right].map((x) => green([x, y - 0.3], [x, y + 0.3])));
     const heard = m.VGroup(group(-5, -1.9), group(-1.3, 1.8), group(3.5, 6.4));
 
     return [
@@ -66,27 +72,38 @@ export default AulaChapter({
 
       paragraph`while the agent works, aula predicts the times with no sound.`({ sources: [CLOCKS] }),
       say`While the agent works, there is no sound.`,
-      show`the speaker and the white line fade out, and the green bars shrink into a flat green line``50%`((s) => {
-        s.play(m.FadeOut(loud), m.FadeOut(line), { runTime: 0.5 });
-        s.play(...[first, second, third].map((bars) => bars.animate.stretch(0.08, 1)), m.FadeIn(flat), { runTime: 1 });
-        s.remove(first, second, third);
-      }),
-      say`aula predicts how long each sentence takes, because that is fast.`,
-      show`the two ends of the flat line come up quickly, first the left one and then the right one, and nothing plays``25%`(
+      show`the speaker and the white line fade out, and each group of green bars shrinks into its own flat green line``50%`(
         (s) => {
-          s.play(m.GrowFromCenter(ends[0] ?? flat), { runTime: 0.5 });
-          s.play(m.GrowFromCenter(ends[1] ?? flat), { runTime: 0.5 });
+          s.play(m.FadeOut(loud), m.FadeOut(line), { runTime: 0.5 });
+          s.play(
+            ...[first, second, third].map((bars) => bars.animate.stretch(0.08, 1)),
+            ...flats.map((flat) => m.FadeIn(flat)),
+            { runTime: 1 },
+          );
+          s.remove(first, second, third);
+        },
+      ),
+      say`aula predicts how long each sentence takes, because that is fast.`,
+      show`each flat line gets its two ends, one line after the other from left to right, and nothing plays``50%`(
+        (s) => {
+          s.play(
+            m.LaggedStart(
+              ...ends.map((pair) => m.LaggedStart(...pair.map((end) => m.GrowFromCenter(end)), { lagRatio: 0.6 })),
+              { lagRatio: 0.9 },
+            ),
+            { runTime: 2 },
+          );
         },
       ),
 
       paragraph`for the finished video, aula makes the real voice and takes the times from it.`({ sources: [CLOCKS] }),
       say`For the finished video, aula makes the real voice, and takes the times from it.`,
-      show`the speaker comes back, and the green bars grow out of the flat line; they pass the right end of the line a little``60%`(
+      show`the speaker comes back, and each group of green bars grows out of its own flat line, and is a little longer than the line``60%`(
         (s) => {
           s.play(m.FadeIn(loud), { runTime: 0.6 });
           const target = heard.copy();
           heard.stretch(0.08, 1);
-          s.play(m.Transform(heard, target), m.FadeOut(flat, ...ends), { runTime: 1.3 });
+          s.play(m.Transform(heard, target), m.FadeOut(...flats, ...ends.flat()), { runTime: 1.3 });
         },
       ),
       say`The pictures follow the voice that the viewer hears.`,

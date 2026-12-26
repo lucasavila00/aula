@@ -1,7 +1,7 @@
 import { AulaChapter, m, say, show } from "@beff/aula";
 import { paragraph } from "@beff/aula-method";
 
-import { code, comeOut, goAround, magnifier, mark, panel, robot } from "./assets.ts";
+import { after, code, comeOut, goAround, magnifier, mark, panel, robot } from "./assets.ts";
 
 const METHOD = "../../packages/aula-method/METHOD.md";
 const RULES = "../../packages/aula-method/RULES.md";
@@ -12,7 +12,7 @@ export default AulaChapter({
   id: "code-draws-each-note",
   heading: say`Code draws each note`,
   metaphor: "the panel: code turns the white sketch in it into a finished picture that moves.",
-  camera: "breathe",
+  camera: "drift",
   timeline: () => {
     // The Moon starts at this angle of its orbit, and is on the other side after half of the way.
     const start = 0.9;
@@ -28,7 +28,8 @@ export default AulaChapter({
     const note = panel(4.8, "sketch", half).moveTo([-4.2, 0.6]);
     const reviewer = robot(2).moveTo([-0.4, 0.4]);
     const glass = magnifier(1.1).moveTo([-3.4, 0.4]);
-    const wrongPlace = mark(false).moveTo([3.8, 1.55]);
+    const sunAt: m.Point = [2.664, 0.6];
+    const wrongPlace = mark(false).moveTo([3.72, 1.2]);
     const rightPlace = mark(true).moveTo([6.25, 1.3]);
 
     return [
@@ -69,12 +70,9 @@ export default AulaChapter({
         sources: [METHOD, RULES],
       }),
       say`aula finds the mistakes that a program can measure.`,
-      show`the robot fades out; the code tile moves the Sun to the left, until the Sun lies on the edge of the panel``60%`(
-        (s) => {
-          s.play(m.FadeOut(agent), { runTime: 0.5 });
-          s.play(tile.animate.shift([-0.2, 0]), picture.sun.animate.moveTo([-4.1, 0.6]), { runTime: 1.2 });
-        },
-      ),
+      show`the code tile moves the Sun to the left, until the Sun lies on the edge of the panel``60%`((s) => {
+        s.play(tile.animate.shift([-0.2, 0]), picture.sun.animate.moveTo([-4.1, 0.6]), { runTime: 1.2 });
+      }),
       say`This Sun is too near the edge, so the agent moves it back.`,
       show`a red cross comes up on the Sun; the code tile moves the Sun back to its place, and the cross becomes a white tick``80%`(
         (s) => {
@@ -94,14 +92,14 @@ export default AulaChapter({
         sources: [METHOD, REVIEW],
       }),
       say`A second agent then compares each picture with its note.`,
-      show`the tick and the code tile fade out; the finished panel goes to the right, and the sketch of the note comes out of it to the left; the second robot comes in between them, and its magnifier passes from the sketch to the picture``100%`(
+      show`the tick, the code tile and the robot fade out; the finished panel goes to the right, and the sketch of the note comes out of it to the left; the second robot comes in between them, and its magnifier passes under it, from the sketch to the picture``100%`(
         (s) => {
-          s.play(m.FadeOut(sunTick), m.FadeOut(tile), { runTime: 0.5 });
+          s.play(m.FadeOut(sunTick), m.FadeOut(tile), m.FadeOut(agent), { runTime: 0.5 });
           s.play(m.VGroup(drawn.frame, picture.picture).animate.scale(0.8).moveTo([4.2, 0.6]), comeOut(note, place), {
             runTime: 1.1,
           });
           s.play(m.FadeIn(reviewer), comeOut(glass, reviewer), { runTime: 0.8 });
-          s.play(glass.animate.moveTo([4, 0.4]), { runTime: 1.5 });
+          s.play(m.MoveAlongPath(glass, m.ArcBetweenPoints([-3.4, 0.4], [4, 0.4], { angle: 1.7 })), { runTime: 1.6 });
           s.play(glass.animate.moveTo([1.1, -0.3]), { runTime: 0.7 });
         },
       ),
@@ -110,24 +108,25 @@ export default AulaChapter({
         s.play(goAround(note, half, 2.4, { runTime: 3 }));
       }),
       say`In this picture, it goes around the Sun.`,
-      show`in the finished panel, the Moon goes over to the right side of the Sun and moves there; then a red cross comes up on it``90%`(
+      show`in the finished panel, the Moon leaves its orbit and swings around the right side of the Sun, its lit half always to the Sun; a red cross comes up on it``90%`(
         (s) => {
-          s.play(picture.moon.animate.moveTo([3.4, 0]), { runTime: 0.7 });
-          s.play(m.MoveAlongPath(picture.moon, m.ArcBetweenPoints([3.4, 0], [3.4, 1.2], { angle: 1.6 })), {
-            runTime: 1.1,
-          });
-          s.play(m.GrowFromCenter(wrongPlace), { runTime: 0.5 });
+          s.play(picture.moon.animate.moveTo([sunAt[0] + 0.95, sunAt[1]]), { runTime: 0.6 });
+          s.play(
+            m.Rotate(picture.moon, 1.2, { aboutPoint: sunAt, rateFunc: (t) => -Math.sin(m.TAU * t), runTime: 2.2 }),
+            after(1.7, m.GrowFromCenter(wrongPlace, { runTime: 0.5 })),
+          );
         },
       ),
       say`The agent corrects the code, and the words stay.`,
-      show`the magnifier leaves, and the code tile comes back beside the finished panel; the Moon goes back to its orbit around the Earth, and the cross becomes a white tick``70%`(
+      show`the magnifier leaves, and the code tile comes back beside the finished panel; the Moon goes back to its orbit and along it, around the Earth, and the cross becomes a white tick``70%`(
         (s) => {
           tile.scale(0.6).moveTo([1.05, 0.5]);
           s.play(m.FadeOut(glass), { runTime: 0.5 });
           s.play(comeOut(tile, reviewer), { runTime: 0.6 });
-          s.play(tile.animate.shift([0.12, 0]), m.FadeOut(wrongPlace), picture.moon.animate.moveTo([5.916, 0.753]), {
-            runTime: 1,
+          s.play(tile.animate.shift([0.12, 0]), m.FadeOut(wrongPlace), picture.moon.animate.moveTo([4.145, 1.095]), {
+            runTime: 0.6,
           });
+          s.play(goAround(picture, 2.6, half + 2.4 - m.TAU - 2.6), { runTime: 1 });
           s.play(m.GrowFromCenter(rightPlace), { runTime: 0.5 });
         },
       ),

@@ -97,6 +97,11 @@ export default AulaChapter({
         },
       ),
       say`The facts, the plan and the words stay.`,
+      show`on the laptop, the Sun becomes orange, and nothing else in the frame moves``60%`((s) => {
+        const laptopSun = sun(computer.screen.sun.height, "orange").moveTo(computer.screen.sun.getCenter());
+        s.play(m.FadeOut(computer.screen.sun), m.FadeIn(laptopSun), { runTime: 1 });
+        computer.screen.picture.remove(computer.screen.sun).add(laptopSun);
+      }),
 
       paragraph`recap: five checked steps, pictures that follow the voice, and a request that starts it all.`({
         sources: [METHOD, CHAPTERS, CLOCKS, START],

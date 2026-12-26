@@ -33,7 +33,7 @@ The objects (heights in units, largest to smallest; assets.ts draws them, asset-
 - The words: teal dashes, or one real sentence in teal: The Moon goes around the Earth.
 - The time: a thin white line that runs over the voice from left to right.
 - The code: an amber tile with the sign </>. 1.4 to 0.5.
-- The voice: a green speaker with a row of green bars (sound), or a flat green line with two ends (the time that aula predicts, with no sound). Widths 9 to 1.6.
+- The voice: a green speaker with a row of green bars (sound), or, for each sentence, a flat green line with two ends (the time that aula predicts, with no sound). Widths 9 to 1.6.
 - The laptop: the video as the person watches it. Widths of its screen 6 to 1.6.
 - The five steps: the page, the plan, the three finished things, the storyboard and the finished panel, joined by grey arrows. Their names are on the screen: Sources, Plan, Objects, Script, Animation.
 

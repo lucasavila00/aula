@@ -29,8 +29,9 @@ export default AulaChapter({
     const firstRow = rowAt(-4.5);
     const otherRows = [rowAt(0), rowAt(4.5)];
     const rows = [firstRow, ...otherRows];
-    const reviewer = robot(2).moveTo([5.8, 0.5]);
-    const source = page(2).moveTo([3.75, 0.4]);
+    // The second robot and its page wait at the right of the frame.
+    const reviewer = robot(2).moveTo([10.8, 0.5]);
+    const source = page(2).moveTo([8.75, 0.4]);
     const glass = magnifier(0.9).moveTo([3.85, 0.2]);
     const tickX = [-5.05, -1.85, 1.35];
     const ticks = tickX.map((x) => mark(true, 0.55).moveTo([x + 1, 1.4]));
@@ -44,7 +45,8 @@ export default AulaChapter({
       }),
       say`One sentence says that the Moon goes around the Earth.`,
       show`the teal dashes become one readable sentence: The Moon goes around the Earth.``50%`((s) => {
-        s.play(m.FadeOut(dashes), m.FadeIn(spoken));
+        s.play(m.FadeOut(dashes), { runTime: 0.5 });
+        s.play(m.FadeIn(spoken), { runTime: 0.6 });
       }),
 
       paragraph`the storyboard is a text note for each picture; this video draws the note as a sketch.`({
@@ -70,9 +72,8 @@ export default AulaChapter({
       say`The agent writes the words and the notes together, with one change on the screen for each idea.`,
       show`the storyboard shrinks and goes to the left, and its sentence becomes teal dashes; two more storyboards come out of it to the right, with dashes too, and with the Moon farther on its orbit``70%`(
         (s) => {
-          s.play(m.FadeOut(spoken), first.animate.scale(0.78).moveTo([-4.5, 0.8]), comeOut(firstRow, spoken), {
-            runTime: 1.1,
-          });
+          s.play(m.FadeOut(spoken), { runTime: 0.5 });
+          s.play(first.animate.scale(0.78).moveTo([-4.5, 0.8]), comeOut(firstRow, spoken), { runTime: 1.1 });
           s.play(...others.map((sketch) => comeOut(sketch, first)), ...otherRows.map((row) => comeOut(row, firstRow)), {
             runTime: 1.2,
           });
@@ -102,7 +103,7 @@ export default AulaChapter({
               .moveTo([-2.2, 0.5]),
             { runTime: 0.9 },
           );
-          s.play(m.FadeIn(reviewer), m.FadeIn(source), { runTime: 0.7 });
+          s.play(m.VGroup(reviewer, source).animate.shift([-5, 0]), { runTime: 0.9 });
         },
       ),
       say`It compares each sentence with the sources,`,
@@ -110,6 +111,7 @@ export default AulaChapter({
         (s) => {
           const over = (row: m.Mobject) => row.getCenter();
           s.play(comeOut(glass, reviewer), { runTime: 0.5 });
+          s.play(m.Wait(0.5));
           s.play(glass.animate.moveTo(over(rows[2] ?? source)), { runTime: 0.7 });
           s.play(glass.animate.moveTo(over(firstRow)), { runTime: 1.1 });
         },

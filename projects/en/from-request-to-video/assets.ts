@@ -196,9 +196,9 @@ export function laptop(width: number): m.Mobject & { screen: Panel; body: m.Mobj
 export function plan(height: number): m.Mobject & { board: m.Mobject; things: m.Mobject[] } {
   const board = m.Image(clipboardSvg, { height });
   const things = [
-    sun(height * 0.27, "sketch").moveTo([0, height * 0.2]),
-    earth(height * 0.2, "sketch").moveTo([0, -height * 0.06]),
-    moon(height * 0.17, "sketch").moveTo([0, -height * 0.29]),
+    sun(height * 0.27, "sketch").moveTo([0, height * 0.16]),
+    earth(height * 0.2, "sketch").moveTo([0, -height * 0.1]),
+    moon(height * 0.17, "sketch").moveTo([0, -height * 0.33]),
   ];
   return Object.assign(m.VGroup(board, ...things), { board, things });
 }

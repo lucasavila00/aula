@@ -33,9 +33,8 @@ export default AulaChapter({
     const request = bubble(moon(0.9)).moveTo([-2.7, 1.3]);
     const computer = laptop(4.2).moveTo([0.6, 0.6]);
     const requestAtTheEdge = bubble(moon(0.9)).moveTo([-5.4, 0.5]);
-    // The five steps, their arrows (arrow i goes to step i + 1), and the agent above them.
+    // The five steps, their arrows (arrow i goes to step i + 1).
     const row = steps().shift([0, -0.2]);
-    const worker = robot(1.4).moveTo([0, 2.2]);
     const glass = magnifier(1).moveTo([-6.3, 0.6]);
     const markX = [-5.05, -2.5, 0.65, 3.2, 6.2];
     const cross = mark(false, 0.6).moveTo([-2.5, 0.6]);
@@ -45,7 +44,7 @@ export default AulaChapter({
     const nextStep = (s: m.Scene, i: number) =>
       s.play(
         ...row.arrows.slice(i - 1, i).map((arrow) => m.GrowArrow(arrow)),
-        ...row.items.slice(i, i + 1).map((item) => comeOut(item, row.items[i - 1] ?? worker)),
+        ...row.items.slice(i, i + 1).map((item) => comeOut(item, row.items[i - 1] ?? agent)),
         ...row.names.slice(i, i + 1).map((name) => m.FadeIn(name)),
       );
 
@@ -84,27 +83,27 @@ export default AulaChapter({
         sources: [METHOD],
       }),
       say`This video follows the work between the request and the screen.`,
-      show`the person and the robot fade out; the laptop shrinks and goes to the right edge, and the bubble with the Moon comes out of the place of the person at the left edge; the space between them is empty``50%`(
+      show`the person fades out; the laptop shrinks and goes to the right edge, the bubble with the Moon comes out of the place of the person at the left edge, and the robot shrinks and goes to the top centre, between the two``50%`(
         (s) => {
-          s.play(m.FadeOut(asker), m.FadeOut(agent), { runTime: 0.6 });
-          s.play(computer.animate.scale(0.6).moveTo([4.9, 0.5]), comeOut(requestAtTheEdge, [-6.4, -0.3]), {
-            runTime: 1.2,
-          });
+          s.play(m.FadeOut(asker), { runTime: 0.5 });
+          s.play(
+            agent.animate.scale(1.4 / 2.6).moveTo([0, 2.2]),
+            computer.animate.scale(0.6).moveTo([4.9, 0.5]),
+            comeOut(requestAtTheEdge, [-6.4, -0.3]),
+            { runTime: 1.2 },
+          );
         },
       ),
       say`The agent works in five steps:`,
-      show`the bubble and the laptop leave through the two edges, and the robot comes up small at the top centre``60%`(
-        (s) => {
-          s.play(m.FadeOut(requestAtTheEdge, { shift: [-2.5, 0] }), m.FadeOut(computer, { shift: [3, 0] }), {
-            runTime: 0.8,
-          });
-          s.play(m.FadeIn(worker, { shift: m.UP }), { runTime: 0.8 });
-        },
-      ),
+      show`the bubble and the laptop leave through the two edges, and the robot stays at the top centre``60%`((s) => {
+        s.play(m.FadeOut(requestAtTheEdge, { shift: [-2.5, 0] }), m.FadeOut(computer, { shift: [3, 0] }), {
+          runTime: 0.8,
+        });
+      }),
       say`the sources,`,
       show`a page comes out of the robot to the first place of the row, with its name Sources under it``80%`((s) => {
         s.play(
-          ...row.items.slice(0, 1).map((item) => comeOut(item, worker)),
+          ...row.items.slice(0, 1).map((item) => comeOut(item, agent)),
           ...row.names.slice(0, 1).map((name) => m.FadeIn(name)),
         );
       }),
@@ -146,14 +145,14 @@ export default AulaChapter({
       say`So the agent checks each step before it starts the next one.`,
       show`the robot comes down with a magnifier and passes along the row from left to right: a white tick takes the place of the cross on the plan, each step gets its tick, and the next step comes back after the tick before it; the robot moves at one speed and does not stop``100%`(
         (s) => {
-          s.play(worker.animate.moveTo([-6.1, 2.2]), { runTime: 0.8 });
+          s.play(agent.animate.moveTo([-6.1, 2.2]), { runTime: 0.8 });
           s.play(m.FadeIn(glass), { runTime: 0.5 });
           // The agent passes along the row in 4.6 seconds. Each thing happens when the magnifier is there.
           const seconds = 4.6;
           const way = 11.8;
           const at = (x: number) => (seconds * (x + 5.7)) / way;
           s.play(
-            m.VGroup(worker, glass).animate({ rateFunc: m.linear, runTime: seconds }).shift([way, 0]),
+            m.VGroup(agent, glass).animate({ rateFunc: m.linear, runTime: seconds }).shift([way, 0]),
             after(at(-2.7), m.FadeOut(cross, { runTime: 0.3 })),
             ...ticks.map((tick, i) => after(at(markX[i] ?? 0) - 0.1, m.GrowFromCenter(tick, { runTime: 0.4 }))),
             ...[2, 3, 4].map((i) => after(at(markX[i - 1] ?? 0) + 0.2, m.FadeIn(step(i), { runTime: 0.6 }))),

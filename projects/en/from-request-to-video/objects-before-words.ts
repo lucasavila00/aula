@@ -71,6 +71,7 @@ export default AulaChapter({
           s.play(m.FadeOut(list), { runTime: 0.5 });
           s.play(m.FadeIn(source), ...drawings.map((drawing) => drawing.animate.scale(1 / 0.3)), { runTime: 0.8 });
           s.play(comeOut(glass, agent), { runTime: 0.6 });
+          s.play(m.Wait(0.5));
           s.play(glass.animate.moveTo([4.9, 0.4]), { runTime: 2.2 });
         },
       ),
