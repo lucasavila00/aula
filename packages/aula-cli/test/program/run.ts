@@ -32,8 +32,11 @@ export interface Ran {
 }
 
 /** A new temporary folder. */
-export async function temporary() {
-  const folder = await fs.mkdtempDisposable(path.join(await fs.realpath(os.tmpdir()), "aula-program-"));
+export const temporary = () => temporaryIn(os.tmpdir());
+
+/** A new temporary folder in `parent`. */
+export async function temporaryIn(parent: string) {
+  const folder = await fs.mkdtempDisposable(path.join(await fs.realpath(parent), "aula-program-"));
   return {
     at: (...names: string[]): string => path.join(folder.path, ...names),
     [Symbol.asyncDispose]: () => folder[Symbol.asyncDispose](),

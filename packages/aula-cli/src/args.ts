@@ -92,7 +92,7 @@ const repositoryOptions = (command: CommandName): readonly OptionName[] =>
  * (crates/aula-cli/src/isolation.rs). Only the help has it. */
 const ISOLATION: readonly [string, string] = [
   "--isolation <none|process>",
-  "none: the command runs in the background process that all commands share; process: it runs in a process of its own, which ends with it, for the sandbox of an agent (default: none)",
+  "none: the command runs in the background process that all commands share; process: it runs in a process of its own, which ends with it (default: none)",
 ];
 
 /** A command: its arguments and options in the order of its usage line, the options that it

@@ -1,4 +1,5 @@
 // The process that the aula program keeps open between commands, and the isolation of a command.
+import { once } from "node:events";
 import * as fs from "node:fs/promises";
 import net from "node:net";
 import path from "node:path";
@@ -7,11 +8,14 @@ import { expect, test } from "vitest";
 
 import { decodePng, diff } from "../png.ts";
 import { AULA } from "../program.ts";
-import { aula, NO_PROGRAMS, type Ran, ROUNDING, repositoryIn, said, startAula, temporary } from "./run.ts";
+import { aula, NO_PROGRAMS, type Ran, ROUNDING, repositoryIn, said, startAula, temporary, temporaryIn } from "./run.ts";
+
+/** The parent of the folders with a socket: the path of a socket is short, and the temporary folder of macOS is long. */
+const SHORT = "/tmp";
 
 /** A temporary folder, with the daemons of the commands that `run` runs. They stop at the end. */
 async function daemonFolder() {
-  const temp = await temporary();
+  const temp = await temporaryIn(SHORT);
   await fs.mkdir(temp.at("run"), { mode: 0o700 });
   const env = { ...NO_PROGRAMS, XDG_RUNTIME_DIR: temp.at("run") };
   let last = 0;
@@ -75,6 +79,38 @@ test("aula daemon says that no daemon runs", LIMITS, async () => {
   );
   expect(said(await run("stop"))).toBe(`${NO_DAEMON}exit 0\n`);
   expect(said(await run("nothing"))).toBe("error: aula daemon takes status or stop\nexit 1\n");
+});
+
+test("the socket has a place in the temporary folder of this computer", LIMITS, async () => {
+  await using temp = await temporary();
+  const env = { ...NO_PROGRAMS, XDG_RUNTIME_DIR: "" };
+  const { stderr } = await aula(["daemon", "status"], { cwd: temp.at("."), out: temp.at("out"), input: "", env });
+  expect(stderr).toBe("");
+});
+
+test("a daemon has many clients, and keeps no file of its first client", LIMITS, async () => {
+  await using daemon = await daemonFolder();
+  const cwd = await daemon.repository("repository");
+  // The limit of open files of a Mac, and one more file: a copy of stdout. `run` waits until no process has it.
+  const limited = 'ulimit -S -n 256 && exec "$0" "$@" 3>&1';
+  expect((await daemon.runOf("/bin/sh", cwd, ["-c", limited, AULA, "check"])).code).toBe(0);
+  const [socket = ""] = await daemon.filesOf(".sock");
+  // Each client has more than one open file in the daemon: all of them are more than the limit.
+  const clients: net.Socket[] = [];
+  using _ = { [Symbol.dispose]: () => clients.forEach((client) => client.destroy()) };
+  for (let n = 0; n < 150; n += 1) {
+    const client = net.connect(socket);
+    clients.push(client);
+    await once(client, "connect");
+  }
+  const log = socket.replace(/sock$/, "log");
+  expect((await daemon.run(cwd, ["daemon", "status"])).stdout).toContain(`\nlog ${log}\n`);
+  expect(said(await daemon.run(cwd, ["daemon", "stop"]))).toBe("the aula daemon stopped\nexit 0\n");
+  expect(await daemon.run(cwd, ["daemon", "status"])).toMatchObject({
+    code: 1,
+    stdout: expect.stringContaining(NO_DAEMON),
+  });
+  expect(await fs.readFile(log, "utf8")).not.toContain("a client got no answer");
 });
 
 test("the code of a video has one time zone and one language", LIMITS, async () => {
@@ -142,8 +178,8 @@ test("a killed daemon is replaced, and its log stays", LIMITS, async () => {
   const first = await daemon.pid(AULA);
   const [socket = ""] = await daemon.filesOf(".sock");
   const client = net.connect(socket);
-  await new Promise((resolve) => client.once("connect", resolve));
-  const closed = new Promise((resolve) => client.once("close", resolve));
+  await once(client, "connect");
+  const closed = once(client, "close");
   process.kill(first, "SIGKILL");
   await closed;
   expect((await daemon.run(cwd, ["check"])).code).toBe(0);

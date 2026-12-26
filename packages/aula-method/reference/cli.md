@@ -39,18 +39,6 @@ The first command starts the background process. It ends 10 minutes after the la
 | `aula daemon status` | It prints the build and the version of TypeScript. Then it prints the process id (`pid`), the path of the log (`log`), and one line `running: <folder>: aula <arguments>` for each command that runs. | 0, or 1 when no background process runs |
 | `aula daemon stop` | It ends the background process and the commands that run in it. | 0 |
 
-### A sandbox
-
-The sandbox of an agent, or a container, can forbid the background process. The command then ends with this error, and exit code 1:
-
-```text
-error: aula cannot use its background process here: <reason>
-  aula keeps one process open for its commands, and talks to it through the socket <path>
-  fix: add --isolation process to the command. It then runs in a process of its own, and starts slower.
-```
-
-In such a place, give `--isolation process` on each of these commands.
-
 ## Exit codes
 
 - Exit code 1: an error, or a command that cannot run.
