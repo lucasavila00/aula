@@ -62,7 +62,18 @@ function surface(): { made: StillSurface<Path, string, Blob>; painted: string[][
     makeCanvas: () => {
       const ops: string[] = [];
       painted.push(ops);
+      /** The path that the painter draws on the context itself. */
+      let own = new Path();
       const ctx: ContextLike<Path, string> = {
+        moveTo: (x, y) => {
+          own.moveTo(x, y);
+        },
+        bezierCurveTo: () => {
+          own.bezierCurveTo();
+        },
+        closePath: () => {
+          own.closePath();
+        },
         setTransform: () => undefined,
         fillStyle: "",
         strokeStyle: "",
@@ -77,10 +88,13 @@ function surface(): { made: StillSurface<Path, string, Blob>; painted: string[][
         clearRect: () => ops.push("clear"),
         save: () => undefined,
         restore: () => undefined,
-        beginPath: () => undefined,
+        beginPath: () => {
+          own = new Path();
+        },
         rect: () => undefined,
         clip: () => undefined,
-        fill: (path) => ops.push(`fill ${String(ctx.fillStyle)} ${String(path.calls.length)}`),
+        fill: (path: Path | CanvasFillRule) =>
+          ops.push(`fill ${String(ctx.fillStyle)} ${String((typeof path === "string" ? own : path).calls.length)}`),
         stroke: () => ops.push(`stroke ${String(ctx.strokeStyle)} ${ctx.globalAlpha.toFixed(2)}`),
         drawImage: (image: string) => ops.push(`picture ${image}`),
       };

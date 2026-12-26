@@ -39,26 +39,35 @@ interface CaptionPicture {
 }
 
 /** The painter of the stage: it paints one picture of the video, the bars of `fit` and the caption. `surfacePixels` is
- * the limit of the hidden canvas. */
-export function stagePainter(surfacePixels: number) {
-  const strip = hiddenCanvas();
-  const scratch = hiddenCanvas();
+ * the limit of a hidden canvas, which `hidden` makes. */
+export function stagePainter(
+  surfacePixels: number,
+  given: Omit<Tools<Path2D, Image>, "scratch">,
+  hidden: typeof hiddenCanvas,
+) {
+  const strip = hidden();
+  const tools = { ...given, scratch: hidden() };
+  /** The fit of the strip that it paints now: one record for all the strips. */
+  const at: Fit = { width: 0, height: 0, scale: 0, x: 0, y: 0 };
   return (
     stage: OffscreenCanvasRenderingContext2D,
     frame: FrameCommands,
     scene: PaintedScene<Path2D, Image>,
     fit: Fit,
-    given: Omit<Tools<Path2D, Image>, "scratch">,
     caption: CaptionPicture | null | undefined,
   ): void => {
-    const tools = { ...given, scratch };
     const { count, rows } = stripsOf(fit.width, fit.height, surfacePixels);
     const { context, image } = strip(fit.width, rows);
+    at.width = fit.width;
+    at.height = rows;
+    at.scale = fit.scale;
+    at.x = fit.x;
     stage.setTransform(1, 0, 0, 1, 0, 0);
     stage.globalAlpha = 1;
     for (let top = 0; top < count * rows; top += rows) {
       // The first command fills the whole strip: nothing of the strip before it stays.
-      paint(context, frame, scene, { ...fit, height: rows, y: fit.y - top }, tools);
+      at.y = fit.y - top;
+      paint(context, frame, scene, at, tools);
       stage.drawImage(image, 0, top);
     }
     clearBars(stage, fit);

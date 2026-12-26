@@ -56,8 +56,9 @@ const LAST_TRY = 60_000;
  * is regular. */
 function pace() {
   let every = 1;
-  /** The refreshes that each of the last paints was late. */
-  let late: number[] = [];
+  /** The refreshes that each of the last paints was late, in a ring: `at` is the place of the next one. */
+  const late = new Uint8Array(PAINTS);
+  let at = 0;
   /** The time of the last change of the rate, and the time from it to the next try. */
   let changed = 0;
   let wait = FIRST_TRY;
@@ -67,14 +68,17 @@ function pace() {
     every: () => every,
     /** A paint ended in `refreshes` refreshes, at the animation frame of time `time`. */
     painted: (refreshes: number, time: number): void => {
-      late = [...late.slice(1 - PAINTS), Math.min(Math.max(refreshes - every, 0), MOST)];
-      const slower = late.reduce((sum, one) => sum + one, 0) >= LATE;
+      late[at] = Math.min(Math.max(refreshes - every, 0), MOST);
+      at = (at + 1) % PAINTS;
+      let sum = 0;
+      for (const one of late) sum += one;
+      const slower = sum >= LATE;
       if (!slower && (every === 1 || time - changed < wait)) return;
       every += slower ? 1 : -1;
       if (slower && tried) wait = Math.min(wait * 2, LAST_TRY);
       tried = !slower;
       changed = time;
-      late = [];
+      late.fill(0);
     },
   };
 }
