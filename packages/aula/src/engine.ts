@@ -563,16 +563,10 @@ function redraw(make: () => Mobject): void {
 
 /** An integer property key, as Python indexes (negative from the end). */
 const INDEX = /^-?\d+$/;
-
-/** `group[i]`: child `i` (negative from the end), or undefined. */
-const indexing: ProxyHandler<Mobject> = {
+const indexing: ProxyHandler<object> = {
   get(target, key, receiver) {
-    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the receiver is the Proxy of this Mobject
     if (typeof key === "string" && INDEX.test(key)) return (receiver as Mobject).split().at(Number(key));
-    const value: unknown = Reflect.get(target, key, receiver);
-    if (typeof value !== "function" || typeof key !== "string" || !isMethod(target, key)) return value;
-    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the receiver is the Proxy of this Mobject, and a method takes any arguments
-    return bound(receiver as Mobject, key, value as (...args: never[]) => unknown);
+    return Reflect.get(target, key, receiver);
   },
 };
 
@@ -589,34 +583,45 @@ export interface BoundMethod {
   readonly [METHOD_FUNC]: (...args: never[]) => unknown;
 }
 
-const boundMethods = new WeakMap<Mobject, Map<string, BoundMethod>>();
-
-/** True when `key` is a method of the class of `target` (not a getter, not the constructor). */
-function isMethod(target: object, key: string): boolean {
-  if (key === "constructor") return false;
-  for (let o: object | null | undefined = Object.getPrototypeOf(target); o != null; o = Object.getPrototypeOf(o)) {
-    const d = Object.getOwnPropertyDescriptor(o, key);
-    if (d != null) return typeof d.value === "function";
+const BOUND = Symbol("bound");
+const prepared = new WeakSet<object>();
+function prepare(made: Function): void {
+  if (prepared.has(made)) return;
+  prepared.add(made);
+  for (let c: any = made.prototype; ; c = Object.getPrototypeOf(c)) {
+    if (c !== made.prototype && prepared.has(c.constructor)) return;
+    prepared.add(c.constructor);
+    for (const key of Object.getOwnPropertyNames(c)) {
+      const f = Object.getOwnPropertyDescriptor(c, key)!.value;
+      if (key === "constructor" || typeof f !== "function") continue;
+      Object.defineProperty(c, key, {
+        configurable: true,
+        get(this: Mobject) {
+          return bound(this, f);
+        },
+        set(this: Mobject, value: unknown) {
+          Object.defineProperty(this, key, { value, writable: true, configurable: true, enumerable: true });
+        },
+      });
+    }
+    if (c === Mobject.prototype) {
+      Object.setPrototypeOf(c, new Proxy({}, indexing));
+      return;
+    }
   }
-  return false;
 }
-
-function bound(self: Mobject, key: string, f: (...args: never[]) => unknown): BoundMethod {
-  let methods = boundMethods.get(self);
-  if (methods == null) {
-    methods = new Map();
-    boundMethods.set(self, methods);
+function bound(self: Mobject, f: (...args: never[]) => unknown): BoundMethod {
+  const methods = (self[BOUND] ??= new Map());
+  let method = methods.get(f);
+  if (method == null) {
+    const made: any = (...args: never[]): unknown => Reflect.apply(f, self, args);
+    made[METHOD_SELF] = self;
+    made[METHOD_FUNC] = f;
+    method = made as BoundMethod;
+    methods.set(f, method);
   }
-  const known = methods.get(key);
-  if (known != null && known[METHOD_FUNC] === f) return known;
-  const method = Object.assign((...args: never[]): unknown => Reflect.apply(f, self, args), {
-    [METHOD_SELF]: self,
-    [METHOD_FUNC]: f,
-  });
-  methods.set(key, method);
   return method;
 }
-
 /** One node of the picture tree. Each node has one Mobject: `group[0] === circle` when `circle`
  * is the first child of `group`. As in Manim, `mob[i]`, `length` and `for (const m of mob)` use
  * `split()`: the node itself when it has points of its own, then its children. Methods that
@@ -630,6 +635,7 @@ export class Mobject {
   /** The run that made it (`REDRAWN` after `alwaysRedraw` freed it).
    * @internal */
   [RUN]: number;
+  [BOUND]: Map<unknown, BoundMethod> | null = null;
   /** Item `i` of `split()` (Manim `mob[i]`); negative counts from the end. */
   readonly [index: number]: Mobject;
   /** Manim's `name`: "Mobject" unless the options give one. */
@@ -654,12 +660,11 @@ export class Mobject {
     this[RAW] = handle;
     this[RUN] = current.run;
     this[ID] = handle.id();
-    const self = new Proxy(this, indexing);
+    prepare(new.target);
+    const self = this;
     current.wrappers.set(this[ID], new WeakRef(self));
     collected.register(self, { state: new WeakRef(current), id: this[ID] });
     redrawing?.made.push(self);
-    // oxlint-disable-next-line no-constructor-return -- the Proxy gives `group[i]`; it is the one wrapper of the node
-    return self;
   }
 
   // tree

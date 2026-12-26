@@ -403,7 +403,7 @@ async function buildEngine(): Promise<void> {
     } else if (name.endsWith(".d.ts")) {
       writeFileSync(path, widenOptions(Buffer.from(bytes).toString("utf8")));
     } else {
-      writeFileSync(path, name.endsWith(".wasm") ? stripNames(bytes) : bytes);
+      writeFileSync(path, bytes);
     }
   }
 }
