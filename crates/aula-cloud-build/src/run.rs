@@ -8,14 +8,11 @@ use std::future::pending;
 use std::io;
 use std::os::unix::process::ExitStatusExt as _;
 use std::path::{Path, PathBuf};
-use std::time::Duration;
 
 use aula_contract::{MIX_FILE, MissingSpeech, SiteMix};
-use serde_json::json;
 use sha2::{Digest as _, Sha256};
 use tokio::io::AsyncReadExt as _;
 use tokio::process::{ChildStderr, ChildStdout, Command};
-use tokio::time::sleep;
 use url::Url;
 
 use crate::group::Group;
@@ -29,8 +26,13 @@ pub const REPOSITORY: &str = "repository";
 pub const SITE: &str = "dist";
 /// The metadata file in the repository.
 const METADATA: &str = "aula-build.json";
-/// The time between two looks at the memory of the process.
-const LOOK: Duration = Duration::from_millis(50);
+/// The folder of the thumbnails in the repository.
+const THUMBNAILS: &str = "aula-thumbnails";
+/// The folder of `aula mix` in the repository, with the speech and what the command makes of it.
+const MIX: &str = "aula-mix";
+/// The options of a command that runs the code of the videos. aula itself then limits its files, its addresses, its memory
+/// and its time.
+const SANDBOX: [&str; 2] = ["--isolation", "sandbox"];
 /// The most bytes of stderr that a failure has: the end of it.
 const ERRORS: usize = 20_000;
 /// The most bytes of a line of the program.
@@ -49,20 +51,17 @@ pub async fn build(
     let from = repository.to_owned();
     let ready = work.blocking(move || {
         // The commit can have the files that the build makes, or links in their places.
-        for made in [SITE, METADATA] {
-            let made = from.join(made);
-            if made.symlink_metadata().is_ok() {
-                remove(&made)?;
-            }
+        for made in [SITE, METADATA, THUMBNAILS] {
+            clear(&from.join(made))?;
         }
         Ok(new.iter().try_for_each(fs::create_dir)?)
     });
     ready.await?;
-    let thumbnails = temp.join("thumbnails");
-    let args = ["build", SITE, "--for-server", METADATA, "--thumbnails"].map(OsStr::new);
-    let args = args.into_iter().chain([thumbnails.as_os_str()]);
+    let thumbnails = repository.join(THUMBNAILS);
+    let args = ["build", SITE, "--for-server", METADATA, "--thumbnails", THUMBNAILS];
+    let args = args.into_iter().chain(SANDBOX).map(OsStr::new);
     let name = Step::AulaBuild.name();
-    let run = Run { name, program, folder: repository, temp: &temp, cache: &cache, speech: None };
+    let run = Run { name, program, folder: repository, temp: &temp, cache: &cache };
     run.aula(install, &[work], args, pending(), say).await?;
     let from = repository.to_owned();
     let metadata = work.blocking(move || {
@@ -104,7 +103,7 @@ pub async fn narrate(
         speech.as_str().as_ref(),
     ];
     let name = "aula narrate";
-    let run = Run { name, program, folder: &out, temp: &out, cache: &cache, speech: Some(speech) };
+    let run = Run { name, program, folder: &out, temp: &out, cache: &cache };
     run.aula(install, &[work, folder], args, stop, say).await?;
     let names: Vec<_> = missing.iter().map(|one| one.hash.clone()).collect();
     let made = folder.blocking(move || {
@@ -129,12 +128,15 @@ pub async fn mix(
     let Site { program, work, .. } = site;
     let cache = cache(work);
     let names = site.speech()?;
-    // A new folder: the code of the videos wrote no file in it.
-    let temp = work.path().join("mix");
-    let (from, out) = (temp.join("speech"), temp.join("out"));
-    let (kept, copies) = (cache.clone(), from.clone());
+    let repository = work.path().join(REPOSITORY);
+    let (speech_folder, out_folder) = (format!("{MIX}/speech"), format!("{MIX}/out"));
+    let made = repository.join(MIX);
+    let (kept, new, copies) = (cache.clone(), made.clone(), repository.join(&speech_folder));
+    let out = repository.join(&out_folder);
     let ready = work.blocking(move || {
         check_cache(&kept)?;
+        // The code of the videos can have made it.
+        clear(&new)?;
         fs::create_dir_all(&copies)?;
         for MissingSpeech { hash, .. } in names {
             // A copy: the code can write in the folder.
@@ -143,15 +145,16 @@ pub async fn mix(
         Ok(())
     });
     ready.await?;
-    let args = ["mix".as_ref(), from.as_os_str(), out.as_os_str()];
-    let folder = &work.path().join(REPOSITORY);
+    let args = ["mix", &speech_folder, &out_folder];
+    let args = args.into_iter().chain(SANDBOX).map(OsStr::new);
     let name = Step::AulaMix.name();
-    let run = Run { name, program, folder, temp: &temp, cache: &cache, speech: None };
+    let temp = work.path().join("temp");
+    let run = Run { name, program, folder: &repository, temp: &temp, cache: &cache };
     run.aula(install, &[work], args, pending(), say).await?;
     let voices = site.metadata.videos.iter();
     let voices = voices.map(|video| (video.id.clone(), video.prebuilt_voices.clone())).collect();
     let mixed = work.blocking(move || {
-        only_files(&temp)?;
+        only_files(&made)?;
         mixed(out, voices).map_err(Failure::failed)
     });
     mixed.await
@@ -224,6 +227,11 @@ fn sha256(path: &Path) -> io::Result<String> {
     Ok(format!("{:x}", hash.finalize()))
 }
 
+/// Removes the file, the link or the folder `path`, if it is there.
+fn clear(path: &Path) -> io::Result<()> {
+    if path.symlink_metadata().is_ok() { remove(path) } else { Ok(()) }
+}
+
 /// Removes the file, the link or the folder `path`.
 fn remove(path: &Path) -> io::Result<()> {
     if path.symlink_metadata()?.is_dir() { fs::remove_dir_all(path) } else { fs::remove_file(path) }
@@ -259,13 +267,11 @@ struct Run<'a> {
     folder: &'a Path,
     temp: &'a Path,
     cache: &'a Path,
-    /// The speech service. The program can send a request only to it and to the web app.
-    speech: Option<&'a Url>,
 }
 
 impl Run<'_> {
-    /// Runs `aula <args>`, which works in `works`, in the limits of `install`. When `stop` ends, the program gets
-    /// `SIGTERM`. `say` gets each line that it prints. The failure has the end of its stderr, or the limit.
+    /// Runs `aula <args>`, which works in `works`, with the hosted files of the web app. When `stop` ends, the program gets
+    /// `SIGTERM`. `say` gets each line that it prints. The failure has the end of its stderr.
     async fn aula<'b>(
         &self,
         install: &Install,
@@ -275,37 +281,19 @@ impl Run<'_> {
         say: Say<'_>,
     ) -> Result<(), Failure> {
         let failed = |error: &dyn Display| Failure::failed(error.to_string());
-        let limits = install.limits;
-        let origin = |url: &Url| url.origin().ascii_serialization();
-        let cloud = origin(&install.app);
-        let origins: Vec<_> = [cloud.clone()].into_iter().chain(self.speech.map(origin)).collect();
-        let server = json!({
-            "cloud": cloud,
-            "origins": origins,
-            "memory": limits.memory,
-            "seconds": limits.time.as_secs(),
-        });
         // Its arguments have the folders and the addresses of the server.
         say(&format!("$ {}", self.name));
         let mut command = Command::new(self.program);
         command
             .args(args)
+            .args(["--cloud", &install.app.origin().ascii_serialization()])
             .current_dir(self.folder)
             .env_clear()
             .env("HOME", self.temp)
             .env("TMPDIR", self.temp)
-            .env("AULA_CACHE", self.cache)
-            .env("AULA_SERVER", server.to_string());
+            .env("AULA_CACHE", self.cache);
         let group = Group::start(&mut command, works).await.map_err(|error| failed(&error))?;
-        let id = group.id();
-        let ended = tokio::select! {
-            ended = group.end(stop, say) => Ok(ended.map_err(|error| failed(&error))?),
-            () = over(id, limits.memory) => {
-                Err(format!("the run used more than its {} MB of memory", limits.memory >> 20))
-            }
-            () = sleep(limits.time) => Err(format!("the run took more than its {:?}", limits.time)),
-        };
-        let (status, errors) = ended.map_err(|limit| failed(&limit))?;
+        let (status, errors) = group.end(stop, say).await.map_err(|error| failed(&error))?;
         if status.success() {
             return Ok(());
         }
@@ -406,39 +394,11 @@ impl End {
     }
 }
 
-/// Waits until the resident memory of all the processes of the group `leader` together is more than `most` bytes.
-async fn over(leader: u32, most: u64) {
-    loop {
-        let kilobytes: u64 = processes(leader).filter_map(resident).sum();
-        if kilobytes * 1024 > most {
-            return;
-        }
-        sleep(LOOK).await;
-    }
-}
-
-/// The processes of the group `leader`: the program, and each one that it started.
-fn processes(leader: u32) -> impl Iterator<Item = u32> {
-    let ids = fs::read_dir("/proc").into_iter().flatten().flatten();
-    let ids = ids.filter_map(|entry| entry.file_name().to_str()?.parse::<u32>().ok());
-    ids.filter(move |id| {
-        // `<id> (<name>) <state> <parent> <group> …`: a name can have each character.
-        let stat = fs::read_to_string(format!("/proc/{id}/stat")).unwrap_or_default();
-        let group = stat.rsplit_once(')').and_then(|(_, rest)| rest.split_whitespace().nth(2));
-        group.is_some_and(|group| group.parse() == Ok(leader))
-    })
-}
-
-/// The resident memory of the process `id` in kilobytes.
-fn resident(id: u32) -> Option<u64> {
-    let status = fs::read_to_string(format!("/proc/{id}/status")).ok()?;
-    let line = status.lines().find_map(|line| line.strip_prefix("VmRSS:"))?;
-    line.trim().strip_suffix(" kB")?.parse().ok()
-}
-
 #[cfg(test)]
 mod tests {
     use std::os::unix::fs::symlink;
+
+    use serde_json::json;
 
     use super::*;
 

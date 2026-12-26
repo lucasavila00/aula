@@ -400,24 +400,17 @@ export default AulaPlaylist({ id: "all", title: "All", videos: [silent, drawn] }
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn a_build_over_a_limit_ends() {
-    let forever = "for (;;);";
-    let shared =
-        "const all = []; for (;;) all.push(new Uint8Array(new SharedArrayBuffer(1e7)).fill(1));";
-    for (code, memory, seconds, expected) in [
-        (forever, 2 << 30, 3, "the run took more than its 3s"),
-        (shared, 700 << 20, 10, "the run used more than its 700 MB of memory"),
-    ] {
-        let mut server = Server::start().await;
-        server.keep_program();
-        server.install.limits.memory = memory;
-        server.install.limits.time = Duration::from_secs(seconds);
-        server.files.insert("index.ts".into(), video(code));
-        let start = Instant::now();
-        let errors = server.build(&server.commit(|_| ()), "work").await.result.unwrap_err();
-        assert_eq!(errors, Failure::failed(expected));
-        assert!(start.elapsed() < BUILT);
-    }
+async fn a_build_over_its_memory_ends() {
+    let mut server = Server::start().await;
+    server.keep_program();
+    let code =
+        "const all = []; for (;;) all.push(new Uint8Array(new SharedArrayBuffer(1e8)).fill(1));";
+    server.files.insert("index.ts".into(), video(code));
+    let start = Instant::now();
+    let errors = server.build(&server.commit(|_| ()), "work").await.result.unwrap_err();
+    let expected = Failure::failed("error: the run used more than its 4096 MB of memory");
+    assert_eq!(errors, Failure { printed: true, ..expected });
+    assert!(start.elapsed() < BUILT);
 }
 
 #[tokio::test(flavor = "multi_thread")]

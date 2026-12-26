@@ -1,6 +1,5 @@
 //! `--isolation` and `--cloud`: the process in which a command runs, and what its code reaches.
 
-use std::collections::BTreeMap;
 use std::error::Error;
 
 use url::Url;
@@ -33,10 +32,7 @@ pub struct Options {
 }
 
 /// Takes `--isolation <level>` and `--cloud <origin>` out of `args`. Without `--isolation`, the level is `none`.
-pub fn take(
-    args: &mut Vec<String>,
-    variables: &BTreeMap<String, String>,
-) -> Result<Options, Box<dyn Error>> {
+pub fn take(args: &mut Vec<String>) -> Result<Options, Box<dyn Error>> {
     let command = args.first().cloned().unwrap_or_default();
     let runs_a_video = COMMANDS.contains(&command.as_str());
     let level = value_of(args, ISOLATION, LEVELS)?;
@@ -55,14 +51,7 @@ pub fn take(
         return Err(format!("error: {CLOUD} {takes}, and it is {cloud}").into());
     }
     let help = args.iter().any(|arg| arg == "--help" || arg == "-h");
-    let runs_in = if !runs_a_video || help {
-        RunsIn::ThisProcess
-    } else if variables.contains_key("AULA_SERVER") {
-        // Two builds of a server share no process.
-        RunsIn::OwnDaemon
-    } else {
-        place
-    };
+    let runs_in = if !runs_a_video || help { RunsIn::ThisProcess } else { place };
     Ok(Options { runs_in, cloud })
 }
 

@@ -51,11 +51,6 @@ impl Group {
         Ok(Self { child: Some(child), works: works.iter().copied().cloned().collect() })
     }
 
-    /// The id of the leader.
-    pub fn id(&self) -> u32 {
-        self.child.as_ref().and_then(Child::id).unwrap_or_default()
-    }
-
     /// Reads the output of the program to its end, and gives each line to `say` when it comes: how the program ended,
     /// and the end of its stderr. A process that the program leaves behind is killed when the program ends.
     ///

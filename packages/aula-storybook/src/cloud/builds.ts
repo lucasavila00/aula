@@ -129,7 +129,7 @@ const SERVER_STOPPED = ended(
 /** A scene that never ends: the server gives a run of the program 15 minutes. */
 const TOO_LONG = ended(
   "failed",
-  "the run took more than its 900s",
+  "error: the run took more than its 15 minutes",
   passed.lines.slice(
     0,
     passed.lines.findIndex(({ text }) => text?.startsWith("checked 8/") === true),
