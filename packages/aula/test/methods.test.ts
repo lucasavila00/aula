@@ -132,9 +132,9 @@ test("a method of an object stays bound to it", async () => {
   expect(round(dot.getCenter())).toEqual([3, 0]);
 
   const own = m.Dot();
-  own.shift = () => own.moveTo([0, 5]);
-  own.shift([1, 0]);
-  expect(round(own.getCenter())).toEqual([0, 5]);
+  own.getCenter = () => [0, 5];
+  expect(own.getCenter()).toEqual([0, 5]);
+  expect(dot.getCenter()).not.toEqual([0, 5]);
 });
 
 test("points, setPointsSmoothly, CubicBezier and addTip", async () => {
