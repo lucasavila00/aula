@@ -292,6 +292,7 @@ async function saveFiles(
 async function writeSite(
   capabilities: Capabilities<
     | AssetsCapability
+    | EnvCapability
     | RunStorageCapability
     | FsCapability
     | HostedFilesCapability
