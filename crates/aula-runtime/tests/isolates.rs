@@ -24,7 +24,7 @@ fn folders(roots: &[&Path]) -> Folders {
 fn run(serve: &str, run: &str) -> Result<(i32, Output), RunError> {
     let main = format!(
         "export async function serve(start, host) {{ {serve} }}
-         export async function run(args, host) {{
+         export async function run(command, host) {{
              const start = host.isolates.add({{ base: 100 }});
              const go = (value) => host.isolates.run(start, value);
              {run}
@@ -131,7 +131,7 @@ fn an_isolate_has_no_more_than_the_run() {
              'isolates' in host || 'types' in host,
              Object.getOwnPropertyNames(globalThis).includes('host'),
          ] }});
-         export async function run(args, host) {{
+         export async function run(command, host) {{
              const {{ value }} = await host.isolates.run(host.isolates.add(null), null);
              host.stdout(value.join('|'));
              return 0;
@@ -158,7 +158,7 @@ fn an_isolate_has_no_more_than_the_run() {
 fn the_voice_has_the_threads_that_the_memory_holds() {
     let main = "
         export const serve = (_, host) => () => ({ value: host.voice.atOnce });
-        export async function run(args, host) {
+        export async function run(command, host) {
             const { value } = await host.isolates.run(host.isolates.add(null), null);
             host.stdout([host.voice.atOnce, value].join());
             return 0;
@@ -168,7 +168,7 @@ fn the_voice_has_the_threads_that_the_memory_holds() {
         let (mut host, output) = host(folders(&[]));
         host.cores = cores;
         host.free = Arc::new(move || free);
-        let ran = program(&modules).run(&[], host);
+        let ran = program(&modules).run(&support::command(), host);
         assert_eq!(ran, Ok(0));
         output.stdout.take()
     };
@@ -227,7 +227,7 @@ const STEP: Duration = Duration::from_millis(500);
 fn one_step(task: &str) -> BTreeMap<String, Module> {
     let main = format!(
         "export const serve = (_, host) => {task};
-         export async function run(args, host) {{
+         export async function run(command, host) {{
              const {{ value }} = await host.isolates.run(host.isolates.add(null), null);
              return value;
          }}"
@@ -242,18 +242,18 @@ fn a_step_with_no_end_ends_its_run() {
     let ran = |task: &str| {
         let modules = one_step(task);
         let program = Program { kept: Arc::clone(&kept), step: STEP, ..program(&modules) };
-        program.run(&[], host(folders(&[])).0)
+        program.run(&support::command(), host(folders(&[])).0)
     };
     assert_eq!(ran("() => { for (;;); }"), Err(RunError::Step(STEP)));
     // A module that the code of the run loads, as a chapter: the first isolate runs it.
     let chapter = "
-        export async function run(args, host) {
+        export async function run(command, host) {
             await host.importModule('file:///made/chapter.js', () => 'for (;;) {}');
             return 0;
         }";
     let modules = [("main.js".to_owned(), chapter.to_owned().into())].into();
     let program = Program { step: STEP, ..program(&modules) };
-    assert_eq!(program.run(&[], host(folders(&[])).0), Err(RunError::Step(STEP)));
+    assert_eq!(program.run(&support::command(), host(folders(&[])).0), Err(RunError::Step(STEP)));
     assert_eq!(ran("() => ({ value: 7 })"), Ok(7));
 }
 
@@ -270,7 +270,7 @@ fn a_step_that_waits_for_a_job_is_not_a_loop() {
     });
     let program = Program { step: STEP, ..program(&modules) };
     // The empty file is no scene.
-    assert_eq!(program.run(&[], host(Held(Mutex::new(held))).0), Ok(2));
+    assert_eq!(program.run(&support::command(), host(Held(Mutex::new(held))).0), Ok(2));
     job.join().expect("no panic");
 }
 
@@ -284,7 +284,7 @@ fn with_little_free_memory_one_isolate_does_all_the_calls() {
             await new Promise((done) => setTimeout(done, 5));
             return { value: ++calls };
         };
-        export async function run(args, host) {
+        export async function run(command, host) {
             const start = host.isolates.add(null);
             const all = await Promise.all([1, 2, 3, 4].map(() => host.isolates.run(start, null)));
             host.stdout(all.map(({ value }) => value).sort().join());
@@ -294,6 +294,6 @@ fn with_little_free_memory_one_isolate_does_all_the_calls() {
     let (mut host, output) = host(folders(&[]));
     let run = thread::current().id();
     host.free = Arc::new(move || if thread::current().id() == run { 5 << 32 } else { 0 });
-    assert_eq!(program(&modules).run(&[], host), Ok(0));
+    assert_eq!(program(&modules).run(&support::command(), host), Ok(0));
     assert_eq!(output.stdout.take(), "1,2,3,4");
 }

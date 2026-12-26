@@ -246,7 +246,7 @@ fn accept(shared: &Arc<Shared>, listener: &UnixListener) {
 /// Does the request of one client. A connection that breaks needs no answer.
 fn connection(shared: &Shared, mut client: Client) {
     let done = match read::<Request>(&mut client.reader) {
-        Ok(Some(Request::Run(run))) => command(shared, client, run),
+        Ok(Some(Request::Run(run))) => command(shared, client, *run),
         Ok(Some(Request::Status)) => answer(&client.writer, &Answer::Status(shared.status())),
         Ok(Some(Request::Stop)) => {
             shared.close_door("stop");

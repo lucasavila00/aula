@@ -11,6 +11,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::{env, fs, process, thread};
 
+use aula_command::{Command, CommandName};
 use aula_runtime::Folders;
 use rustls::{ServerConnection, StreamOwned};
 use tls::tls;
@@ -55,8 +56,8 @@ fn npm_is_asked_one_time_and_the_next_command_says_it() {
     let own = folder.join("own.pem");
     fs::write(&own, authority).expect("a file");
     let main = format!(
-        "export async function run([command], host) {{
-            const checked = host.checkVersion(command, '{0}');
+        "export async function run(command, host) {{
+            const checked = host.checkVersion(command.name, '{0}');
             while (host.fs.stat('{0}/node_modules/.cache/aula/update.json') == null && performance.now() < 5000)
                 await new Promise((resolve) => setTimeout(resolve, 5));
             host.stdout(String(checked));
@@ -66,23 +67,24 @@ fn npm_is_asked_one_time_and_the_next_command_says_it() {
         folder.display()
     );
     let modules = BTreeMap::from([("main.js".to_owned(), main.into())]);
-    let ran = |command: &str| {
+    let ran = |command: CommandName| {
         let (mut host, output) = support::host(Folders::open([&folder]).expect("the folder opens"));
         host.variables.extend([
             ("NODE_USE_ENV_PROXY".to_owned(), "1".to_owned()),
             ("HTTPS_PROXY".to_owned(), proxy.clone()),
             ("NODE_EXTRA_CA_CERTS".to_owned(), own.to_string_lossy().into_owned()),
         ]);
-        let code = support::program(&modules).run(&[command.to_owned()], host);
+        let code =
+            support::program(&modules).run(&Command { name: command, ..support::command() }, host);
         assert_eq!((code, output.stdout.take()), (Ok(1), "null".to_owned()));
         output.stderr.take()
     };
     let own = "the command\n";
     let outdated = "aula 1.0.0 is out of date: 9.0.0 is the latest. Run npx -y @beff/aula-cli@latest install and read the changelogs.\n";
-    assert_eq!(ran("check"), own);
-    assert_eq!(ran("check"), format!("{own}{outdated}"));
+    assert_eq!(ran(CommandName::Check), own);
+    assert_eq!(ran(CommandName::Check), format!("{own}{outdated}"));
     // The output of `mix` is for a server.
-    assert_eq!(ran("mix"), own);
+    assert_eq!(ran(CommandName::Mix), own);
     assert_eq!(requests.load(Ordering::SeqCst), 1);
     fs::remove_dir_all(folder).expect("the folder goes");
 }

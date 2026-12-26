@@ -6,7 +6,7 @@ The runtime of the aula commands: runs the JavaScript and WebAssembly of a relea
 
 aula ships as code: JavaScript modules, and the WebAssembly that they load. This crate runs that
 code for the `aula` command and for the aula-cloud server, with no Node. The code exports one
-function, `run(args, host)`, which gives the exit code of a command. `host` is all that the code
+function, `run(command, host)`, which gives the exit code of a command. `host` is all that the code
 can do outside the isolate.
 
 ```rust
@@ -14,9 +14,11 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 use std::time::Duration;
 
+use aula_command::{Command, CommandName};
+
 let modules = BTreeMap::from([(
     "main.js".to_owned(),
-    "export const run = async (args, host) => { host.stdout(args[0]); return 0; }".to_owned().into(),
+    "export const run = async (command, host) => { host.stdout(command.name); return 0; }".to_owned().into(),
 )]);
 let program = aula_runtime::Program {
     modules: &modules,
@@ -27,7 +29,7 @@ let program = aula_runtime::Program {
     kept: Arc::new(aula_runtime::Kept::new(8)),
     stop: aula_runtime::RunStop::default(),
 };
-let exit_code = program.run(&["check".to_owned()], my_host)?;
+let exit_code = program.run(&Command::new(CommandName::Check), my_host)?;
 ```
 
 ### What the code can use
@@ -129,7 +131,7 @@ a file, is an `Error` with its `diagnostic`, which has the place in the file.
 
 ```js
 export const serve = (start, host) => (call) => ({ value: start + call });
-export const run = async (args, host) => {
+export const run = async (command, host) => {
   const start = host.isolates.add(100);
   const all = await Promise.all([1, 2, 3].map((call) => host.isolates.run(start, call)));
   …

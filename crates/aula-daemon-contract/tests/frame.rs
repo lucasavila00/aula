@@ -2,10 +2,12 @@
 
 use std::io::ErrorKind;
 
+use aula_command::{Command, CommandName};
 use aula_daemon_contract::{Answer, Request, Run, Stream, read, write};
 
 fn run() -> Request {
-    Request::Run(Run {
+    Request::Run(Box::new(Run {
+        command: Command::new(CommandName::Draw),
         args: vec!["draw".to_owned(), "a.png".to_owned()],
         cwd: "/work".to_owned(),
         home: "/home/a".to_owned(),
@@ -16,7 +18,7 @@ fn run() -> Request {
         stdin: Some("export default 1;".to_owned()),
         sandbox: false,
         cloud: None,
-    })
+    }))
 }
 
 #[test]

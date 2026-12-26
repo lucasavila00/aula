@@ -103,7 +103,6 @@ export type {
   VideoClip,
   VideoCue,
   VideoFormat,
-  CommandName,
 } from "./generated/interfaces/aula-engine-engine.js";
 export type {
   ChapterText,

@@ -1,7 +1,7 @@
 //! The `aula` program: the commands of a release in an executable file, with no Node.
 //!
 //! The program has all the files of its release in it: the JavaScript of the commands, the WebAssembly
-//! and the player. The JavaScript has the commands and their arguments (`run(args, host)`), and
+//! and the player. The JavaScript has the commands (`run(command, host)`), and
 //! [`aula-runtime`](../aula-runtime) runs it. This crate gives it the terminal, the environment and the
 //! files:
 //!
@@ -40,7 +40,8 @@
 //! | Command | Where it runs |
 //! | --- | --- |
 //! | `check`, `timeline`, `preview`, `draw`, `build`, `export` and `mix`: they run the code of a video | In a daemon |
-//! | `install`, `narrate`, `--help` and `--version` | In the process of the command |
+//! | `install` and `narrate` | In the process of the command |
+//! | `--help`, `--version` and wrong arguments | In the process of the command, with no JavaScript |
 //!
 //! The first ones always send one message to a daemon and print its answers (`src/client.rs`). The trait `Runner` is the
 //! daemon. Each runner gets the same bytes ([`aula-daemon-contract`](../aula-daemon-contract)), and the same code runs
@@ -121,13 +122,14 @@ use std::error::Error;
 use std::ffi::OsString;
 use std::io::{self, ErrorKind, IsTerminal, Write};
 use std::path::{Path, PathBuf};
-use std::process::Command;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 use std::{env, process};
 
+use aula_command::{Command, Line};
 use aula_daemon::machine;
+use aula_diagnostic::report;
 use aula_runtime::{
     Disk, Env, Files, FreeMemory, Host, Kept, MayFetch, Program, RunStop, StepResult,
 };
@@ -199,7 +201,7 @@ fn print(mut to: impl Write, text: &str) -> io::Result<()> {
     }
 }
 
-/// The host of a command that runs no code of a video: `install`, `narrate`, `--help` and `--version`.
+/// The host of a command that runs no code of a video: `install` and `narrate`.
 struct Terminal {
     env: Env,
     files: Arc<dyn Files>,
@@ -248,7 +250,7 @@ impl Host for Terminal {
     fn may_fetch(&self) -> MayFetch {
         Arc::new(|_| Ok(()))
     }
-    fn ffmpeg(&self) -> io::Result<Command> {
+    fn ffmpeg(&self) -> io::Result<process::Command> {
         Err(only_with_a_video())
     }
     fn tsc(&self) -> io::Result<PathBuf> {
@@ -260,8 +262,8 @@ fn only_with_a_video() -> io::Error {
     io::Error::new(ErrorKind::Unsupported, "only a command that runs the code of a video has this")
 }
 
-/// Runs `aula <args>`, which runs no code of a video: the exit code. `cloud` is the origin of `--cloud`.
-fn here(args: &[String], cloud: Option<String>) -> Result<i32, Box<dyn Error>> {
+/// Runs `command`, which runs no code of a video: the exit code. `cloud` is the origin of `--cloud`.
+fn here(command: &Command, cloud: Option<String>) -> Result<i32, Box<dyn Error>> {
     lower_priority()?;
     let host = Terminal::new(cloud)?;
     fix_time_zone_and_language();
@@ -274,7 +276,7 @@ fn here(args: &[String], cloud: Option<String>) -> Result<i32, Box<dyn Error>> {
         kept: Arc::new(Kept::new(host.env.cores)),
         stop: RunStop::default(),
     };
-    Ok(program.run(args, host)?)
+    Ok(program.run(command, host)?)
 }
 
 /// Runs `aula <args>`: the exit code.
@@ -294,11 +296,26 @@ fn aula(mut args: Vec<String>) -> Result<i32, Box<dyn Error>> {
         return daemon::command(&args[1..]);
     }
     let Options { runs_in, cloud } = isolation::take(&mut args)?;
+    let line =
+        aula_command::read(&args).map_err(|error| report::text(&[error]).trim_end().to_owned())?;
+    let command = match line {
+        Line::Help(text) => {
+            print(io::stdout().lock(), &format!("{text}\n"))?;
+            return Ok(0);
+        }
+        // The command line has nothing to do.
+        Line::Nothing(commands) => return Err(commands.into()),
+        Line::Version => {
+            print(io::stdout().lock(), &format!("{}\n", release::version()?))?;
+            return Ok(0);
+        }
+        Line::Run(command) => command,
+    };
     match runs_in {
-        RunsIn::SharedDaemon => client::run(args, cloud, &SharedDaemon::new()?),
-        RunsIn::OwnDaemon => client::run(args, cloud, &OwnDaemon),
-        RunsIn::Sandbox => sandbox::run(args, cloud),
-        RunsIn::ThisProcess => here(&args, cloud),
+        RunsIn::SharedDaemon => client::run(command, args, cloud, &SharedDaemon::new()?),
+        RunsIn::OwnDaemon => client::run(command, args, cloud, &OwnDaemon),
+        RunsIn::Sandbox => sandbox::run(command, args, cloud),
+        RunsIn::ThisProcess => here(&command, cloud),
     }
 }
 

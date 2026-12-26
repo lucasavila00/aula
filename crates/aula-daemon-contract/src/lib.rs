@@ -31,6 +31,7 @@ mod place;
 
 use std::collections::BTreeMap;
 
+use aula_command::Command;
 use serde::{Deserialize, Serialize};
 
 pub use build::build_id;
@@ -41,7 +42,7 @@ pub use place::Place;
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Request {
     /// Run a command.
-    Run(Run),
+    Run(Box<Run>),
     /// Say what the daemon does: `aula daemon status`.
     Status,
     /// Stop the commands and end the daemon: `aula daemon stop`.
@@ -51,7 +52,9 @@ pub enum Request {
 /// A command, with all that a process of its own would have.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Run {
-    /// The arguments after `aula`.
+    /// What it runs.
+    pub command: Command,
+    /// The arguments as the person wrote them, for the status and the log of the daemon.
     pub args: Vec<String>,
     /// The current folder, an absolute path.
     pub cwd: String,

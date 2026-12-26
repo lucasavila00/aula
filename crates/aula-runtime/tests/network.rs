@@ -181,7 +181,7 @@ fn the_end_of_the_run_ends_the_requests() {
         }
     });
     let main = format!(
-        "export async function run(args, host) {{
+        "export async function run(command, host) {{
             await host.fetch('{url}', {{ method: 'GET', headers: {{}}, body: null }});
         }}"
     );
@@ -214,7 +214,7 @@ fn serve_tls() -> (u16, String) {
 /// error with the reason, and stderr.
 fn got(url: &str, folder: &Path, variables: &[(&str, &str)]) -> (String, String) {
     let main = format!(
-        "export async function run(args, host) {{
+        "export async function run(command, host) {{
             try {{
                 const {{ body }} = await host.fetch('{url}', {{ method: 'GET', headers: {{}}, body: null }});
                 host.stdout(new TextDecoder().decode(body));
@@ -226,7 +226,7 @@ fn got(url: &str, folder: &Path, variables: &[(&str, &str)]) -> (String, String)
     let variables = variables.iter().map(|(name, value)| ((*name).to_owned(), (*value).to_owned()));
     host.variables.extend(variables);
     let modules = BTreeMap::from([("main.js".to_owned(), main.into())]);
-    assert_eq!(support::program(&modules).run(&[], host), Ok(0));
+    assert_eq!(support::program(&modules).run(&support::command(), host), Ok(0));
     (output.stdout.take(), output.stderr.take())
 }
 

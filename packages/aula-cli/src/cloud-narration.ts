@@ -145,9 +145,9 @@ export async function narrate(
   capabilities: NarrateCapabilities,
   file: string,
   folder: string,
-  url: string | number | null | undefined,
+  url: string | null | undefined,
 ): Promise<void> {
-  if (typeof url !== "string") throw wrongArgument("narrate needs --narrator-url", "run `aula narrate --help`");
+  if (url == null) throw wrongArgument("narrate needs --narrator-url", "run `aula narrate --help`");
   const service = url.replace(/\/$/, "");
   const json = parseJson(await capabilities.fs.readFile(file, "utf8"));
   if (json._tag === "Left") throw json.left;

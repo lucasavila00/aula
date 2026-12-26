@@ -1,4 +1,4 @@
-// The commands of aula as one function (#2535): `run(args, host)` is `aula <args>`, with its output,
+// The commands of aula as one function (#2535): `run(command, host)` runs one command, with its output,
 // its files and its exit code. It runs in a bare V8 context: scripts/build-bare.ts bundles it with no
 // import of Node.
 //
@@ -13,7 +13,6 @@ import { Capabilities } from "@beff/diy";
 import {
   type Assets,
   type AssetsCapability,
-  type CommandName,
   fault,
   type HighlightCapability,
   memoryStorage,
@@ -26,9 +25,9 @@ import {
 } from "aula-engine";
 import type { ClockCapability, HttpCapability, Log, LogCapability } from "aula-engine/capability";
 import type { FsCapability, SiteCapability } from "aula-project/program";
+import type { Command } from "aula-engine/command";
 import type { NarratorCapability, Narrators } from "aula-voice";
 
-import { commandLine, type Args } from "../args.ts";
 import { keptNarrators } from "../aula-voice.ts";
 import type {
   CheckVersionCapability,
@@ -45,7 +44,7 @@ import type {
 } from "../capabilities.ts";
 import { type ChapterAnswer, type ChapterCall, type ChapterStart, serveChapters } from "../chapter-isolates.ts";
 import { getCloud } from "../cloud.ts";
-import { printInstall, runCommand, runLine, startCommand, withErrors } from "../program.ts";
+import { printInstall, runCommand, startCommand, withErrors, withJson } from "../program.ts";
 import { type ProgressReader, runLog, type RunLog } from "../run-log.ts";
 import { repositoryOf } from "../run.ts";
 import { hostHttp } from "./host-http.ts";
@@ -109,11 +108,10 @@ const providedModule = (name: string, names: readonly string[]): string =>
 const randomName = (): string =>
   Array.from(crypto.getRandomValues(new Uint8Array(8)), (byte) => byte.toString(16).padStart(2, "0")).join("");
 
-/** Who reads the progress of `aula <args>`. A server runs `narrate`, `mix` and `build --for-server`
+/** Who reads the progress of a command. A server runs `narrate`, `mix` and `build --for-server`
  * (docs/contracts/build-play.md). */
-function readerOf([command, ...given]: readonly string[], terminal: boolean): ProgressReader {
-  const forServer = command === "build" && given.includes("--for-server");
-  if (command === "narrate" || command === "mix" || forServer) return "server";
+function readerOf({ name, forServer }: Command, terminal: boolean): ProgressReader {
+  if (name === "narrate" || name === "mix" || forServer != null) return "server";
   return terminal ? "terminal" : "none";
 }
 
@@ -210,20 +208,18 @@ export async function serve(
   return await serveChapters(capabilities, start);
 }
 
-/** Runs `aula <args>` on `host`: the exit code. */
-export async function run(args: readonly string[], host: Host, provided: Provided): Promise<number> {
+/** Runs `command` on `host`: the exit code. */
+export async function run(command: Command, host: Host, provided: Provided): Promise<number> {
   const { cwd } = host.env;
-  using output = outputOf(host, readerOf(args, host.env.terminal));
+  using output = outputOf(host, readerOf(command, host.env.terminal));
   await using runStorage = memoryStorage();
   const capabilities = bagOf(host, provided, output.log, runStorage);
-  const start = async (command: CommandName, given: Args): Promise<number> => {
+  const start = async (): Promise<number> => {
     // `install` puts the three aula packages at one version: it runs on any versions.
-    if (command === "install") {
-      return printInstall(capabilities, host.install(repositoryOf(cwd, given), given.flags.has("--dry-run")));
+    if (command.name === "install") {
+      return printInstall(capabilities, host.install(repositoryOf(cwd, command), command.dryRun));
     }
-    return await startCommand(capabilities, cwd, command, given, (repositoryCommand) =>
-      runCommand(capabilities, cwd, repositoryCommand, given),
-    );
+    return await startCommand(capabilities, cwd, command, () => runCommand(capabilities, cwd, command));
   };
-  return await withErrors(capabilities, cwd, () => runLine(capabilities, cwd, commandLine(args), start));
+  return await withErrors(capabilities, cwd, () => withJson(capabilities, cwd, command, start));
 }

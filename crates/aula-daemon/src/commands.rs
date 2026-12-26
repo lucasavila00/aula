@@ -56,7 +56,7 @@ impl Commands {
         };
         let kept = Arc::new(Kept::new(machine::cores()?));
         let (client, stop) = (Arc::new(Mutex::new(to)), RunStop::default());
-        self.run(&kept, run, (from, client), &stop, || process::exit(1), None)?;
+        self.run(&kept, *run, (from, client), &stop, || process::exit(1), None)?;
         Ok(())
     }
 
@@ -104,12 +104,12 @@ impl Commands {
         client: &Writer,
         stop: &RunStop,
     ) -> Result<i32, RunError> {
-        let args = run.args.clone();
+        let command = run.command.clone();
         let (remote, memory) = remote::of(self, run, Arc::clone(client))
             .map_err(|error| RunError::Code(error.to_string()))?;
         let Self { modules, entry, version, step, .. } = self;
         let (kept, stop) = (Arc::clone(kept), stop.clone());
-        Program { modules, entry, version, memory, step: *step, kept, stop }.run(&args, remote)
+        Program { modules, entry, version, memory, step: *step, kept, stop }.run(&command, remote)
     }
 }
 

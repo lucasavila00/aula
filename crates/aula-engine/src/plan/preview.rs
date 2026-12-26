@@ -1,5 +1,8 @@
 //! The contact sheets of `aula preview`.
 
+use std::collections::HashSet;
+
+use aula_diagnostic::report;
 use aula_stage::timeline::motion_frames;
 
 use crate::bindings::aula::engine::types::{Diagnostic, EmbedKind, Severity};
@@ -199,13 +202,9 @@ pub(crate) fn preview_end(
         notes,
     );
     let mut out = if stopped {
-        let errors: Vec<Diagnostic> = found
-            .findings
-            .iter()
-            .filter(|d| matches!(d.severity, Severity::Error))
-            .cloned()
-            .collect();
-        crate::check::render_diagnostics(&errors, Some(&checked.name), true)
+        let errors = found.findings.iter().filter(|d| matches!(d.severity, Severity::Error));
+        let errors: Vec<_> = errors.map(crate::check::finding_entry).collect();
+        report::lines(&errors, Some(&checked.name), &mut HashSet::new())
     } else {
         let mut out = written_lines(&written);
         if let Some(thumbnail) = thumbnail {

@@ -52,7 +52,7 @@ impl Repository {
                 const failed = (loading) => loading.then(() => "it loads", shown);
                 return {{ load, shown, failed, graph: () => host.modules.graph() }};
             }};
-            export async function run(args, host) {{
+            export async function run(command, host) {{
                 host.modules.open({input});
                 const {{ load, shown, failed, graph }} = of(host);
                 host.stdout(String(await (async () => {{ {body} }})()));
@@ -66,7 +66,7 @@ impl Repository {
         let folders = Folders::open([&self.root]).expect("the folder opens");
         let modules = BTreeMap::from([("main.js".to_owned(), main.into())]);
         let (host, output) = support::host(folders);
-        support::program(&modules).run(&[], host).expect("the run ends");
+        support::program(&modules).run(&support::command(), host).expect("the run ends");
         output.stdout.take()
     }
 

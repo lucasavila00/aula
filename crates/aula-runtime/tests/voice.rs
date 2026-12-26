@@ -46,7 +46,7 @@ fn a_kept_sentence_is_not_made_again() {
         fs::create_dir_all(place.parent().unwrap()).unwrap();
         fs::write(place, "no model").unwrap();
     }
-    let main = "export async function run(args, host) {
+    let main = "export async function run(command, host) {
          const { speak, measure, predict } = host.voice;
          const call = { language: 'en' };
          const sentence = { words: ['Hi.'], plain: 'Hi.' };
@@ -65,7 +65,7 @@ fn a_kept_sentence_is_not_made_again() {
     let (mut host, output) = support::host(files);
     host.variables.insert("AULA_CACHE".to_owned(), folder.to_string_lossy().into_owned());
     let modules = BTreeMap::from([("main.js".to_owned(), main.to_owned().into())]);
-    let ran = support::program(&modules).run(&[], host);
+    let ran = support::program(&modules).run(&support::command(), host);
     fs::remove_dir_all(&folder).unwrap();
     assert_eq!(ran, Ok(0));
     let text = output.stdout.take();

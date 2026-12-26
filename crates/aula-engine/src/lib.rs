@@ -2635,7 +2635,8 @@ impl Guest for Component {
         text::estimate_narration(&title, texts, pauses, front_end)
     }
     fn render_diagnostics(findings: Vec<Diagnostic>) -> String {
-        check::render_diagnostics_text(&findings)
+        let findings: Vec<_> = findings.into_iter().map(convert::from_wit).collect();
+        aula_diagnostic::report::text(&findings)
     }
     fn thrown_diagnostic(
         chain: Vec<bindings::exports::aula::engine::engine::Thrown>,
@@ -2742,9 +2743,6 @@ impl Guest for Component {
     }
     fn timeline_json(v: bindings::exports::aula::engine::engine::CheckedVideo) -> String {
         check::timeline_json(v)
-    }
-    fn narrates(command: bindings::exports::aula::engine::engine::CommandName) -> bool {
-        command::narrates(command)
     }
     fn package_path(path: String) -> Option<PackageParts> {
         command::package_path(&path)

@@ -361,3 +361,33 @@ test(
     expect(stderr).toMatch(/^aula \S+ is out of date: 999\.0\.0 is the latest\..*\n$/s);
   },
 );
+
+test(
+  "the command line: no command, the version, a help and a wrong argument",
+  { timeout: 10_000, tags: "program" },
+  async () => {
+    await using temp = await temporary();
+    const run = (args: readonly string[]) =>
+      aula(args, { cwd: temp.at(), out: temp.at(args.join() || "none"), input: "", env: NO_PROGRAMS });
+    const [none, list, said, help, wrong] = await Promise.all([
+      run([]),
+      run(["help"]),
+      run(["--version"]),
+      run(["check", "--help"]),
+      run(["check", "--fps", "30"]),
+    ]);
+    expect(list).toMatchObject({
+      code: 0,
+      stderr: "",
+      stdout: expect.stringContaining("\naula check [<chapter> ...]"),
+    });
+    expect(none).toMatchObject({ code: 1, stderr: list.stdout, stdout: "" });
+    expect(said).toMatchObject({ code: 0, stderr: "", stdout: `${version}\n` });
+    expect(help).toMatchObject({ code: 0, stderr: "", stdout: expect.stringMatching(/^aula check .*\n\nThe gate: /) });
+    expect(wrong).toMatchObject({
+      code: 1,
+      stdout: "",
+      stderr: "error[wrong-argument]: aula check takes no --fps\nfix: run `aula check --help`\n",
+    });
+  },
+);

@@ -6,7 +6,6 @@
 import type { Capability } from "@beff/diy";
 
 import type {
-  CommandName,
   CueTime,
   Diagnostic,
   Either,
@@ -18,6 +17,7 @@ import type {
   VideoText,
 } from "aula-engine";
 import type { Clip, ModulesInput, Pictures, Ran, TypesInput, TypesVideos } from "aula-engine/site";
+import type { CommandName } from "aula-engine/command";
 import type { VoiceDownload } from "aula-voice";
 
 import type { ChapterAnswer, ChapterCall, ChapterStart } from "./chapter-isolates.ts";
