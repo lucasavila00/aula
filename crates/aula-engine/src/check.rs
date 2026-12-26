@@ -327,7 +327,7 @@ pub(crate) fn video_check(
     chapters: Vec<CheckedChapter>,
     o: CheckOptions,
 ) -> Result<CheckedVideo, Diagnostic> {
-    let front_end = crate::lexicon::FrontEnd::of(o.language.into());
+    let front_end = aula_narration::lexicon::FrontEnd::of(o.language.into());
     let unclear = match &o.unclear {
         Some(lists) => lists.clone(),
         None => o

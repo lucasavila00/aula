@@ -3,7 +3,7 @@
 //! start with. Each language has one list, with the same groups. A noun, an adjective and a verb
 //! that is not in the list are [`Class::Other`].
 
-use crate::lexicon::FrontEnd;
+use aula_narration::lexicon::FrontEnd;
 
 /// The group of a word for a line break.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

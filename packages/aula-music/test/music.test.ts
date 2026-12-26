@@ -57,7 +57,6 @@ const CUES: ScriptCue[] = [
 /** One second of speech for each cue, at the rate of the library. */
 const timings: Timing[] = CUES.map(() => ({
   samples: RATE,
-  sampleRate: RATE,
   sentences: undefined,
   words: Uint32Array.of(0, RATE / 2),
 }));
@@ -65,7 +64,7 @@ const timings: Timing[] = CUES.map(() => ({
 const SPEECHES = CUES.map(() =>
   Float32Array.from({ length: RATE }, (_, n) => 0.1 * Math.sin((2 * Math.PI * 200 * n) / RATE)),
 );
-const narrationOf = (): Narration => timeChapter(tested, CUES, timings);
+const narrationOf = (): Narration => timeChapter(tested, CUES, timings, RATE);
 
 /** A WAV file of `samples` (mono, 16-bit) at `rate`: its header as words (the tests run on a
  * little-endian machine), then the samples. */
@@ -222,6 +221,7 @@ test("the heading joins its paragraph, and the music goes up only in a long paus
     tested,
     CUES.map((cue, i) => (i === 1 ? { ...cue, pause: 8 } : cue)),
     timings,
+    RATE,
   );
   const a = loadMusicBed(tested, "major-125", stems, MIX).chapter(plain(long), SPEECHES, 1, 3);
   const level = (from: number, to: number): number =>

@@ -18,6 +18,7 @@ aula-voice-g2p.workspace = true
 aula-diagnostic.workspace = true
 aula-media.workspace = true
 aula-scene = { workspace = true, features = ["svg"] }
+aula-narration.workspace = true
 aula-script.workspace = true
 aula-cdn.workspace = true
 aula-contract.workspace = true

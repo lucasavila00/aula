@@ -164,7 +164,7 @@ export function unclearWords(
 }
 
 /** Like `unclearWords`, but the caller gives the words that the G2P guesses in the spoken cue
- * (`CueTiming.guesses`). No new G2P pass. */
+ * (`CueTime.guesses`). No new G2P pass. */
 export function unclearWordsFrom(
   capabilities: Capabilities<RunStorageCapability>,
   language: NarrationLanguage,
