@@ -3,11 +3,11 @@
 // chat" of the toolbar have a card of 320, 480 and 720 px.
 
 import type { Card } from "../../../aula-cloud-client/src/generated/contract.ts";
-import { type CardActions, CARD_CLASS, cardView } from "../../../aula-cloud-client/src/card-view.ts";
+import { type CardActions, type CardPlay, CARD_CLASS, cardView } from "../../../aula-cloud-client/src/card-view.ts";
 import { playerFile } from "../happy-path/data.ts";
 import { NARRATOR, PARAGRAPHS } from "../happy-path/paragraphs.ts";
 import { VIDEO } from "../happy-path/team.ts";
-import { PLAYING, pressedAt } from "../happy-path/video-page.tsx";
+import { pressedAt } from "../happy-path/video-page.tsx";
 
 /** The style variables that a chat gives the card (`applyContext` of card.ts), from the page tokens:
  * the card then follows the mode of the toolbar. */
@@ -35,16 +35,29 @@ const CHAT: Record<"refuses" | "takes" | "waits", CardActions["say"]> = {
   waits: () => new Promise(() => undefined),
 };
 
-/** The cards. A click on Play plays the video and presses the comment button. */
+/** What the card gets for its video. */
+const VIDEO_OF: Record<"builds" | "failed" | "plays" | "refused" | "waits", () => Promise<CardPlay>> = {
+  builds: async () => ({ state: "loading" }),
+  failed: async () => ({ state: "error" }),
+  plays: async () => ({ frame: await picturePage(), paragraphs: PARAGRAPHS }),
+  refused: async () => ({
+    refused: "The card did not get the video. Press Full player.\nThe person did not allow the tool.",
+  }),
+  waits: () => new Promise(() => undefined),
+};
+
+/** The cards. With `second`, a card presses the comment button of its player when it opens. */
 export function CardFrame({
   cards,
   chat,
   second,
+  video,
 }: {
   readonly cards: readonly Card[];
   readonly chat?: keyof typeof CHAT | null | undefined;
   /** The second of the video at the press. */
   readonly second?: number | null | undefined;
+  readonly video?: keyof typeof VIDEO_OF | null | undefined;
 }) {
   // A plain ref callback: React calls it on each render and it paints the cards from nothing.
   const paint = (element: HTMLElement | null | undefined): void => {
@@ -53,11 +66,11 @@ export function CardFrame({
       open: () => undefined,
       listen: (_, heard) => {
         heard({ type: "aula-narrator", narrator: NARRATOR });
-        heard(pressedAt(second ?? PLAYING));
+        if (second != null) heard(pressedAt(second));
       },
       say: CHAT[chat ?? "refuses"],
       tell: () => undefined,
-      play: async () => ({ frame: await picturePage(), paragraphs: PARAGRAPHS }),
+      play: VIDEO_OF[video ?? "plays"],
     };
     element.replaceChildren(...cards.map((card) => cardView(card, actions)));
   };

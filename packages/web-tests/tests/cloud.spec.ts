@@ -1387,7 +1387,6 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await using chat = { page: await page.context().newPage(), [Symbol.asyncDispose]: () => chat.page.close() };
     const { view } = await showInHost(chat.page, bearer, [link]);
     const card = view.getByRole("article");
-    await card.getByRole("button", { name: "Play" }).click();
     const lite = card.frameLocator("iframe");
     await expect(lite.locator("main")).toHaveAttribute("data-working", "false", { timeout: 120_000 });
     await lite.locator("main .play").click();
@@ -1473,7 +1472,6 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await using chat = { page: await page.context().newPage(), [Symbol.asyncDispose]: () => chat.page.close() };
     const { view } = await showInHost(chat.page, bearer, [link]);
     const card = view.getByRole("article");
-    await card.getByRole("button", { name: "Play" }).click();
     const lite = card.frameLocator("iframe");
     await expect(lite.locator("main")).toHaveAttribute("data-working", "false", { timeout: 120_000 });
     await openVoices(lite);
@@ -1589,7 +1587,6 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await using chat = { page: await page.context().newPage(), [Symbol.asyncDispose]: () => chat.page.close() };
     const { view, log } = await showInHost(chat.page, bearer, [link]);
     const card = view.getByRole("article");
-    await card.getByRole("button", { name: "Play" }).click();
     const frame = card.frameLocator("iframe");
     const player = frame.locator("main");
     await expect(player).toHaveAttribute("data-working", "false", { timeout: 120_000 });
@@ -1735,7 +1732,6 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await expect(draft).not.toContainText(base.slice(0, 7));
     const open = draft.getByRole("link", { name: "Full player", exact: true });
     await expect(open).toHaveAttribute("href", link);
-    await expect(draft.getByRole("button", { name: "Play" })).toBeVisible();
     await open.click();
     await expect.poll(() => log.opened, { timeout: 30_000 }).toEqual([link]);
 
@@ -1744,68 +1740,65 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await expect(publishedCard.getByText("Published", { exact: true })).toBeVisible();
     const openPublished = publishedCard.getByRole("link", { name: "Full player", exact: true });
     await expect(openPublished).toHaveAttribute("href", publishedLink);
-    await expect(publishedCard.getByRole("button", { name: "Play" })).toBeVisible();
     await openPublished.click();
     await expect.poll(() => log.opened, { timeout: 30_000 }).toEqual([link, publishedLink]);
 
     await expect(view.getByRole("button", { name: "Publish", exact: true })).toHaveCount(0);
-    // With no click on Play, the card calls no tool and loads nothing.
-    expect(log.calls).toEqual([]);
+    // Each card loads its player when it opens, from the app only, and tells the agent nothing before a video pauses.
+    for (const card of [draft, publishedCard])
+      await expect(card.frameLocator("iframe").locator("main")).toHaveAttribute("data-working", "false", {
+        timeout: 120_000,
+      });
+    expect(log.calls.map((call) => call.params.name)).toEqual(["watch", "watch"]);
     expect(log.context).toEqual([]);
-    expect(log.requests).toEqual([]);
+    expect(log.requests.filter((url) => !url.startsWith(`${APP}/`))).toEqual([]);
     expect(log.blocked).toEqual([]);
 
     // A published draft takes no comment.
-    await draft.getByRole("button", { name: "Play" }).click();
     const player = draft.frameLocator("iframe");
-    await expect(player.locator("main")).toHaveAttribute("data-working", "false", { timeout: 120_000 });
     await expect(player.getByRole("button", { name: "Comment", exact: true })).toHaveCount(0);
   });
 
-  await step(
-    "Play of a card plays the video in the card, from the app only; the code of the video calls no tool",
-    async () => {
-      const link = preview("carol/columns", "two-columns");
-      const callsBeforePlay = cloud.speechCalls.length;
-      const buildsOfBase = `SELECT id FROM builds WHERE project = '${financeId}' AND "commit" = '${base}'`;
-      const buildsBefore = await local.rows(buildsOfBase);
-      await using chat = { page: await page.context().newPage(), [Symbol.asyncDispose]: () => chat.page.close() };
-      const { view, log } = await showInHost(chat.page, bearer, [link]);
-      const card = view.getByRole("article");
-      await card.getByRole("button", { name: "Play" }).click();
-      // The player is a nested frame of a blob: document, with scripts only.
-      const nested = card.locator("iframe");
-      await expect(nested).toHaveAttribute("sandbox", "allow-scripts");
-      expect(await nested.getAttribute("src")).toMatch(/^blob:/);
-      const frame = card.frameLocator("iframe");
-      const player = frame.locator("main");
-      await expect(player).toHaveAttribute("data-working", "false", { timeout: 120_000 });
-      // The person starts the sound with the play button of the player.
-      await frame.locator("main .play").click();
-      await expect(frame.locator("main .caption-text")).toHaveText(/\S/u, { timeout: 60_000 });
-      await expect(frame.getByRole("alert")).toBeHidden();
-      expect(cloud.speechCalls).toHaveLength(callsBeforePlay);
-      await expectNoNarratorRow(frame);
-      // The button stays.
-      await card.getByRole("link", { name: "Review and publish", exact: true }).click();
-      const draftPage = `${APP}/projects/finance/drafts/carol/columns`;
-      await expect.poll(() => log.opened, { timeout: 30_000 }).toEqual([draftPage]);
-      // The host got the call of watch only: the code of the video posted a call of retry to each
-      // window above it, and it made no build.
-      expect(log.calls.map((call) => Reflect.get(Object(call.params), "name"))).toEqual(["watch"]);
-      expect(await local.rows(buildsOfBase)).toEqual(buildsBefore);
-      // The card and its player made requests to the app only: the sounds of the
-      // build, with no speech of a sentence and no stem of the music.
-      expect(log.requests.filter((url) => !url.startsWith(`${APP}/`))).toEqual([]);
-      expect(log.requests.some((url) => /\/aula-mix\/[0-9a-f]{64}$/.test(url))).toBe(true);
-      expect(log.requests.filter((url) => /\/aula-speech\/|\.wav$/.test(url))).toEqual([]);
-      // No voice model file, and no chunk of the code that reads it.
-      expect(
-        log.requests.filter((url) => url.endsWith(`/${weightsName}`) || /\/assets\/live-voices-[\w-]+\.js$/.test(url)),
-      ).toEqual([]);
-      expect(log.blocked).toEqual([]);
-    },
-  );
+  await step("a card plays the video in the chat, from the app only; the code of the video calls no tool", async () => {
+    const link = preview("carol/columns", "two-columns");
+    const callsBeforePlay = cloud.speechCalls.length;
+    const buildsOfBase = `SELECT id FROM builds WHERE project = '${financeId}' AND "commit" = '${base}'`;
+    const buildsBefore = await local.rows(buildsOfBase);
+    await using chat = { page: await page.context().newPage(), [Symbol.asyncDispose]: () => chat.page.close() };
+    const { view, log } = await showInHost(chat.page, bearer, [link]);
+    const card = view.getByRole("article");
+    // The player is a nested frame of a blob: document, with scripts only.
+    const nested = card.locator("iframe");
+    await expect(nested).toHaveAttribute("sandbox", "allow-scripts");
+    expect(await nested.getAttribute("src")).toMatch(/^blob:/);
+    const frame = card.frameLocator("iframe");
+    const player = frame.locator("main");
+    await expect(player).toHaveAttribute("data-working", "false", { timeout: 120_000 });
+    // The person starts the sound with the play button of the player.
+    await frame.locator("main .play").click();
+    await expect(frame.locator("main .caption-text")).toHaveText(/\S/u, { timeout: 60_000 });
+    await expect(frame.getByRole("alert")).toBeHidden();
+    expect(cloud.speechCalls).toHaveLength(callsBeforePlay);
+    await expectNoNarratorRow(frame);
+    // The button stays.
+    await card.getByRole("link", { name: "Review and publish", exact: true }).click();
+    const draftPage = `${APP}/projects/finance/drafts/carol/columns`;
+    await expect.poll(() => log.opened, { timeout: 30_000 }).toEqual([draftPage]);
+    // The host got the call of watch only: the code of the video posted a call of retry to each
+    // window above it, and it made no build.
+    expect(log.calls.map((call) => Reflect.get(Object(call.params), "name"))).toEqual(["watch"]);
+    expect(await local.rows(buildsOfBase)).toEqual(buildsBefore);
+    // The card and its player made requests to the app only: the sounds of the
+    // build, with no speech of a sentence and no stem of the music.
+    expect(log.requests.filter((url) => !url.startsWith(`${APP}/`))).toEqual([]);
+    expect(log.requests.some((url) => /\/aula-mix\/[0-9a-f]{64}$/.test(url))).toBe(true);
+    expect(log.requests.filter((url) => /\/aula-speech\/|\.wav$/.test(url))).toEqual([]);
+    // No voice model file, and no chunk of the code that reads it.
+    expect(
+      log.requests.filter((url) => url.endsWith(`/${weightsName}`) || /\/assets\/live-voices-[\w-]+\.js$/.test(url)),
+    ).toEqual([]);
+    expect(log.blocked).toEqual([]);
+  });
 
   await step("show refuses a link that is not a video of the app", async () => {
     const other = "https://example.com/v/3q2-7wAAECk0NTY3ODkxMg";
@@ -1828,7 +1821,6 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await using chat = { page: await page.context().newPage(), [Symbol.asyncDispose]: () => chat.page.close() };
     const { view } = await showInHost(chat.page, bearer, [link]);
     const card = view.getByRole("article");
-    await card.getByRole("button", { name: "Play" }).click();
     await expect(card.getByText("Loading…", { exact: true })).toBeVisible();
     await expect(card.locator("iframe")).toHaveCount(0);
     await local.run(`UPDATE builds SET state = 'failed', ended_at = '${at}' WHERE id = '${financeId}@${commit}/1'`);

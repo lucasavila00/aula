@@ -1,7 +1,7 @@
 //! The cards of the videos in a chat (MCP Apps): what the tools `show` and `watch` answer.
 //!
-//! `show` gives a card for each link, and its line of text for the agent. A click on Play in a card calls
-//! `watch`: the URL of the player, and the video with a token that works while the MCP client is
+//! `show` gives a card for each link, and its line of text for the agent. A card calls
+//! `watch` when it opens: the URL of the player, and the video with a token that works while the MCP client is
 //! signed in. The view of the cards is `packages/aula-cloud-client/src/card.ts`. The types of the two answers
 //! are in `aula-cloud-contract`.
 
