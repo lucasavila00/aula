@@ -21,7 +21,7 @@ The work on a video has five steps. Each one uses the result of the one before i
 | 4. Script and storyboard | each `paragraph` and `say`; each `metaphor`, `camera`, and the note and the timing of each `show` |
 | 5. Animation | the function of each `show` |
 
-The look (the theme, the initial voice, the music and the title, in the video module) is outside the steps. The theme of the method is `method` of `@beff/aula-method`, exported by the repository's `theme.ts` (named by its `aula.json`): it gives the rules of the method; the style values are in `m.theme`. Give the repository one when a new playlist or video has none. A repository can give `"warningsAreErrors": true` in its `aula.json` (refer to [Arguments](../../reference/cli.md#arguments)).
+The look (the theme, the initial voice, the music and the title) is outside the steps. A repository with no `theme.ts` gets one first ([The theme of the repository](../../reference/kits.md#the-theme-of-the-repository-and-the-two-contracts)). A repository can give `"warningsAreErrors": true` in its `aula.json` (refer to [Arguments](../../reference/cli.md#arguments)).
 
 **The rule**: start at the earliest step that is missing or rejected, in the smallest part that holds the problem, and do each step after it in that part. Keep the result of each step before it. A new video starts with the sources, the plan and the objects. A video with open moves has its animation missing there. When a note or a move needs a new object, go back to step 3 for that object.
 

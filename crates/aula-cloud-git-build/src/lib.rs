@@ -201,6 +201,7 @@ fn lock(data: &Path) -> Result<File, Failure> {
 mod tests {
     use std::process::Command;
     use std::thread::sleep;
+    use std::time::Duration;
     use std::time::Instant;
 
     use super::*;

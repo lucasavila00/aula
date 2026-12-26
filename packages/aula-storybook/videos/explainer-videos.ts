@@ -1,5 +1,5 @@
 import { AulaPlaylist, AulaThumbnail, m, say } from "@beff/aula";
-import { kit, theme } from "example-kit";
+import { kit } from "example-kit";
 
 import bankFunding from "fixture-videos/bank-funding-and-solvency";
 import { box, label, path, storyVideo } from "./story-video.ts";
@@ -223,7 +223,6 @@ export const explainerVideos = [
   AulaPlaylist({
     id: "how-banks-work",
     title: "How banks work",
-    theme,
     videos: [
       // The video that the stories play.
       { ...bankFunding, thumbnail: () => Promise.resolve({ default: AulaThumbnail(twoColumns) }) },
@@ -242,7 +241,7 @@ export const explainerVideos = [
   AulaPlaylist({
     id: "reading-the-numbers",
     title: "Reading the numbers",
-    theme: m.mergeTheme(theme, { picture: { background: "#14283F" } }),
+    theme: { picture: { background: "#14283F" } },
     videos: [
       storyVideo({ id: "equity-in-one-line", title: say`Equity in One Line`, chapters: 1, picture: equityFormula }),
       storyVideo({ id: "cash-is-not-profit", title: say`Cash Is Not Profit`, chapters: 3, picture: cashFlow }),
@@ -252,7 +251,6 @@ export const explainerVideos = [
   AulaPlaylist({
     id: "markets",
     title: "Markets",
-    theme,
     videos: [
       storyVideo({
         id: "bond-prices",

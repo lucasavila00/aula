@@ -2,7 +2,7 @@ import type { Lexicon } from "@beff/aula";
 
 /** The names that the example projects and fixtures use, as a teacher says them, in words. It is the lexicon of the
  * kit's `theme`; a project adds its own words in its part:
- * `theme: m.mergeTheme(theme, { narration: { lexicon: { aula: { say: "owlah" } } } })`. */
+ * `theme: { narration: { lexicon: { aula: { say: "owlah" } } } }`. */
 export const lexicon: Lexicon = {
   Mobject: { say: "M object" },
   Mobjects: { say: "M objects" },

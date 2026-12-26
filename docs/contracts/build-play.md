@@ -102,8 +102,6 @@ Between two steps of a build, the host keeps a file of the folder of `AULA_CACHE
 
 `aula build --for-server`, `aula narrate` and `aula mix` write their progress on stdout, one line at a time, while they run. An error that stops the command is on stderr. The lines are text for a person: their words can change, and the code of a video can print there too.
 
-The program plans its threads for `memory`. It has no limit of its own for the memory and the time of the run: the host looks at the process and its children from outside, and kills them. The [level `sandbox`](../../packages/aula-method/reference/cli.md#isolation) of `--isolation` has these limits in aula.
-
 ### The narration step
 
 The CLI gives the host the cues of each video in `BuildBuilt.cues`, in the order of the video. The host pairs each sentence of a cue with the ID of each prebuilt voice of that video.

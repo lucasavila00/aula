@@ -4094,15 +4094,14 @@ export interface Heading {
 }
 
 /** The notice of a theme (`theme.picture.notice`): its text, or `false` for no notice. */
-export type Notice = string | { readonly text: string } | false;
+export type Notice = string | false;
 
 /** The share of the height of the frame that the notice band takes, always reserved. */
 export const NOTICE_BAND_SHARE = constants.NOTICE_BAND / FRAME_HEIGHT;
 
 /** The text of `notice`, or undefined for no notice. */
 export function noticeText(notice: Notice): string | undefined | null {
-  if (notice === false) return undefined;
-  return typeof notice === "string" ? notice : notice.text;
+  return notice === false ? undefined : notice;
 }
 
 /** The chapter card: it plays while the heading is spoken and leaves the docked heading. aula

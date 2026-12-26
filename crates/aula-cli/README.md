@@ -59,6 +59,9 @@ With `--isolation sandbox`, the code of the video gets only the files and the ad
 (`aula-daemon`), and no program but `tsc`, which gets its files from aula. The process of the command ends the daemon
 when it goes over its memory or its time (`src/sandbox.rs`). aula-cloud runs its builds in this way.
 
+`--isolation sandbox` uses `OwnDaemon` too. The command gets only the files and the addresses of `Permissions` (`aula-daemon`), and the command
+ends the daemon when it goes over its memory or its time (`src/sandbox.rs`).
+
 ### The time zone and the language
 
 The code of a video sees the time zone UTC and the language `en-US` on each computer. V8 reads them from the

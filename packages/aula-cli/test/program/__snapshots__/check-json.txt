@@ -426,7 +426,7 @@
       "message": "AulaVideo: theme.narration.narrator: \"aula/dora-pt\" cannot speak a en video",
       "location": {
         "file": "voice-language/index.ts",
-        "line": 6,
+        "line": 5,
         "col": 16
       },
       "stack": [],
@@ -448,7 +448,7 @@
       "message": "fonts: \"bad-font/notes.ttf\" is not a font file: aula reads TTF and OTF files",
       "location": {
         "file": "bad-font/index.ts",
-        "line": 6,
+        "line": 5,
         "col": 16
       },
       "stack": [],
@@ -470,7 +470,7 @@
       "message": "pronounce: the written part must be one word: \"lead pipes\"",
       "location": {
         "file": "bad-title/index.ts",
-        "line": 9,
+        "line": 8,
         "col": 10
       },
       "stack": [],
@@ -483,7 +483,7 @@
       "message": "pronounce: the reading of \"GB\" has no spoken words",
       "location": {
         "file": "bad-title/index.ts",
-        "line": 9,
+        "line": 8,
         "col": 10
       },
       "stack": [],
@@ -505,7 +505,7 @@
       "message": "lexicon: the key \"two words\" is not one word",
       "location": {
         "file": "bad-lexicon/index.ts",
-        "line": 4,
+        "line": 3,
         "col": 16
       },
       "stack": [],
