@@ -24,6 +24,7 @@ import type {
 } from "../../aula-cloud-client/src/generated/contract.ts";
 import { MODE_SCRIPT } from "../../aula-cloud-client/src/appearance.ts";
 import { clockOf } from "../../aula-cloud-client/src/clock.ts";
+import { clickToHear } from "../click-browser.ts";
 import { showInChat } from "../chat-host.ts";
 import { pickSetting, press, twiceSpeed } from "../controls.ts";
 import {
@@ -1101,7 +1102,7 @@ test("the web app ignores the message of a player from another window and from a
 async function openChat(
   page: Page,
   media: string,
-  watch: () => Watched | object,
+  watch: () => Watched | object | Promise<object>,
   holdsMessages?: boolean | null | undefined,
 ) {
   let watches = 0;
@@ -1111,12 +1112,11 @@ async function openChat(
     result: { content: [], structuredContent: { cards: [publishedCard] } },
     app: new URL(media).origin,
     holdsMessages,
-    call: () => {
+    call: async () => {
       watches += 1;
-      return { content: [], structuredContent: watch() };
+      return { content: [], structuredContent: await watch() };
     },
   });
-  await view.getByRole("button", { name: "Play" }).click();
   return { card: view, watches: () => watches, ...chat };
 }
 
@@ -1152,6 +1152,80 @@ for (const again of [false, true]) {
     expect(watches()).toBe(2);
   });
 }
+
+test("the card opens with the player of its video, and one click plays it", async ({ page }) => {
+  await clickToHear(page);
+  let sounds = 0;
+  await using media = await mediaServer(
+    () => "http://127.0.0.1/",
+    () => true,
+    {
+      head: 0,
+      rest: () => {
+        sounds += 1;
+        return Promise.resolve();
+      },
+    },
+  );
+  const { card, watches } = await openChat(page, media.url, () => watched(media.url));
+  const player = card.frameLocator("iframe");
+  // The thumbnail and the one play button of the player. The card has none.
+  await expect(player.locator(".stage > canvas.frame")).toHaveAttribute("data-index", "thumbnail", { timeout: 60_000 });
+  await expect(player.locator(".center-play")).toBeVisible();
+  await expect(card.getByRole("button", { name: "Play" })).toHaveCount(0);
+  await player.locator(".center-play").click();
+  await expect(player.locator("main")).toHaveAttribute("data-playback", "playing", { timeout: 60_000 });
+  expect(await player.locator("main").evaluate(() => window.videoSounds)).toBe(1);
+  expect(sounds).toBeGreaterThan(0);
+  expect(watches()).toBe(1);
+});
+
+test("the card: while the chat asks the person, it says so; a refused call shows why, and the link", async ({
+  page,
+}) => {
+  const { promise, reject } = Promise.withResolvers<never>();
+  const { card } = await openChat(page, "http://127.0.0.1/", () => promise);
+  await expect(card.getByText("If the chat asks you, allow the card to load it, or press Full player.")).toBeVisible();
+  reject(new Error("The person refused the tool"));
+  await expect(card.getByText("The card did not get the video. Press Full player.")).toBeVisible();
+  await expect(card.getByText("The person refused the tool")).toBeVisible();
+  await expect(card.getByRole("link", { name: "Full player" })).toBeVisible();
+});
+
+test("the card: while the build runs, it asks only when the person can see the page, and it stops after a refusal", async ({
+  page,
+}) => {
+  test.setTimeout(60_000);
+  await page.clock.install();
+  let refuses = false;
+  const { card, watches } = await openChat(page, "http://127.0.0.1/", async () => {
+    if (refuses) throw new Error("The person refused the tool");
+    return { state: "loading" };
+  });
+  const hide = (hidden: boolean) =>
+    card.locator("html").evaluate((html, value) => {
+      Object.defineProperty(html.ownerDocument, "hidden", { value, configurable: true });
+      if (!value) html.ownerDocument.dispatchEvent(new Event("visibilitychange"));
+    }, hidden);
+  await expect(card.getByText("Loading…", { exact: true })).toBeVisible();
+  await expect.poll(watches).toBe(1);
+  await hide(true);
+  await page.clock.runFor(20_000);
+  expect(watches()).toBe(1);
+  await hide(false);
+  await expect.poll(watches).toBe(2);
+  refuses = true;
+  // The answer comes to the card before its next timer starts.
+  await expect
+    .poll(async () => {
+      await page.clock.runFor(5000);
+      return card.getByText("The person refused the tool").isVisible();
+    })
+    .toBe(true);
+  const asked = watches();
+  await page.clock.runFor(20_000);
+  expect(watches()).toBe(asked);
+});
 
 test("the card: a video plays its saved scenes and sounds, and its player asks for no other file", async ({ page }) => {
   const asked: string[] = [];

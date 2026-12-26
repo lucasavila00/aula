@@ -1147,6 +1147,8 @@ async fn a_person_publishes_a_draft_and_watches_it_in_a_chat() {
     let watch = tools.iter().find(|tool| tool["name"] == "watch").unwrap();
     let ui = json!({ "resourceUri": "ui://aula-cloud/videos.html", "visibility": ["app"] });
     assert_eq!(watch["_meta"]["ui"], ui);
+    // A chat can ask the person before a card calls a tool that writes.
+    assert_eq!(watch["annotations"], json!({ "readOnlyHint": true }));
     let (_, view) = install.mcp("resources/read", json!({ "uri": ui["resourceUri"] })).await;
     let view = &view["contents"][0];
     assert_eq!(view["text"], "<p>the cards</p>");

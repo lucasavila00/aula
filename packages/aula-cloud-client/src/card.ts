@@ -2,7 +2,7 @@
 // with the host through `App` of the official package: the handshake, the messages and the size of the view are
 // there. The button of a card asks the host to open its link. The card does not publish.
 //
-// A click on Play calls the tool watch through the host, gets the lite page of the player (the
+// Each card calls the tool watch through the host when it opens, gets the lite page of the player (the
 // player lite) from the app with `fetch`, makes each URL of it absolute (no `<base>`:
 // Claude's CSP has `base-uri 'self'`), adds the `aula-lite` element (the lite start data of
 // the contract: the site, the video and its page) as the first element of its head, and plays it in a
@@ -10,7 +10,7 @@
 // there, in an opaque origin. `App` reads only the messages of the host (`window.parent`), so the frame cannot call a
 // tool or answer for the host. It can send
 // only a `PlayerMessage`. When a file did not load, the card makes the player again, one time for each
-// click on Play. When the person pressed the comment button, the card opens its text box, and sends the text to
+// card that opens. When the person pressed the comment button, the card opens its text box, and sends the text to
 // the chat as a message of the person. When the video paused, the card tells the agent the place.
 // The card itself loads no script of the app and puts none of its HTML in its own
 // document.
@@ -53,15 +53,20 @@ function applyContext({ theme, styles }: McpUiHostContext): void {
   if (styles?.variables != null) applyHostStyleVariables(styles.variables);
 }
 
+/** The line of a card that got no video: the chat or the person refused the call of the tool, or the app did. */
+const noVideo = (card: Card, why: string): CardPlay => ({
+  refused: `The card did not get the video. Press ${buttonOf(card)}.\n${why}`,
+});
+
 /** The `blob:` document of the player of the video of `card`, the state of a build that is not
  * ready, or why it does not play. */
 async function playerFrame(card: Card): Promise<CardPlay> {
   const answer = await settled(app.callServerTool({ name: "watch", arguments: { link: card.link } }, NO_END));
   if (answer._tag === "Left") {
-    return { refused: answer.left instanceof Error ? answer.left.message : String(answer.left) };
+    return noVideo(card, answer.left instanceof Error ? answer.left.message : String(answer.left));
   }
   const result = answer.right;
-  if (result.isError === true) return { refused: text(result) };
+  if (result.isError === true) return noVideo(card, text(result));
   const watched = watchedParser.safeParse(result.structuredContent);
   if (!watched.success) return { refused: `This card cannot read the answer of aula-cloud. Press ${buttonOf(card)}.` };
   if (watched.data.state !== "ready") return { state: watched.data.state };

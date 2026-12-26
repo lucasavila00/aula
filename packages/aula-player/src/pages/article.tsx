@@ -1,7 +1,8 @@
 // The article of a video (#1261), a route of the app (#1281): it reads the loaded video, as
 // the player does (#1283) — the title and the headings from its timeline, the text of each
 // paragraph (`VideoState.paragraphs`), in the side state of the page. It shows
-// nothing until the times of the video came: the loading splash stays until then. The title of
+// nothing until the times of the video came. The loading splash stays until the pictures in the first
+// view of the page are painted (stills.ts). The title of
 // the video is its one `h1` (id `c0`, as the title card); each chapter
 // is a section with its `h2` (id `c<n>`) and for each paragraph its text, then its still below
 // its text (#1265), both in an element with the id `c<n>p<m>`: the text is
@@ -20,11 +21,11 @@ import { Banner, LayerCard } from "@cloudflare/kumo";
 import { useParams } from "@tanstack/react-router";
 import { useSelector } from "@tanstack/react-store";
 import { shallow } from "@tanstack/store";
-import { Suspense, use, useRef } from "react";
 
 import { PAGE_PART } from "../focus.ts";
 import { ARTICLE, ARTICLE_PLACE, ARTICLE_TEXT } from "../layout.ts";
 import type { Shell } from "../shell.ts";
+import { stillKey } from "../stills.ts";
 
 /** The picture of the still of paragraph `paragraph` of chapter `chapter`, once it is painted. */
 function Still({
@@ -38,8 +39,8 @@ function Still({
   chapter: number;
   paragraph: number;
 }) {
-  const stills = shell.stills();
-  const still = use(stills.still(video, chapter, paragraph));
+  const key = stillKey(video, chapter, paragraph);
+  const still = useSelector(shell.stills().painted, (stills) => stills.get(key));
   // The picture has the size of the still (1280×720): its box is the figure's from its first frame.
   return still == null ? null : (
     <img src={still.src} alt={still.alt} width={1280} height={720} className="block size-full" />
@@ -69,25 +70,27 @@ export function Article({ shell }: { shell: Pick<Shell, ArticleShell> }) {
   // The loaded video of the URL: its timeline and its paragraphs are there together, from the
   // same state of the video (`VideoState`), and the chosen video is this one.
   const ready = video != null && chosen === video && chapters.length > 0 && paragraphs.length === chapters.length;
-  // The view shows its content: the loading splash goes. A plain ref callback (#1554) that does its
-  // work one time for each article element.
-  const attached = useRef<HTMLElement>(null);
-  const shows = (article: HTMLElement | null | undefined): void => {
-    if (article == null || attached.current === article) return;
-    attached.current = article;
+  if (!ready || video == null) return null;
+  // The loading splash goes when the view shows its content: the Markdown at once, and the text with the pictures of its first
+  // view (stills.ts). A new callback of a later render starts again, and paints no still two times.
+  const settled = (): void => {
     shell.splash.settled();
   };
-  if (!ready || video == null) return null;
+  const paints = (text: HTMLElement | null | undefined): (() => void) =>
+    text == null ? () => undefined : shell.stills().article(text, video, settled);
   const title = chapters[0]?.title ?? "";
   return (
     <div className={`${ARTICLE_PLACE} ${PAGE_PART}`}>
-      <LayerCard render={<article />} ref={shows} className={`article ${ARTICLE}`}>
+      <LayerCard render={<article />} className={`article ${ARTICLE}`}>
         {asMarkdown ? (
-          <pre className="markdown m-0 mx-auto max-w-[70ch] font-code text-[14px] leading-6 wrap-break-word whitespace-pre-wrap">
+          <pre
+            ref={settled}
+            className="markdown m-0 mx-auto max-w-[70ch] font-code text-[14px] leading-6 wrap-break-word whitespace-pre-wrap"
+          >
             {markdown}
           </pre>
         ) : (
-          <div className={ARTICLE_TEXT}>
+          <div key={video} ref={paints} className={ARTICLE_TEXT}>
             {notice == null ? null : (
               // A print has no backgrounds: there, a line shows the box.
               <Banner variant="secondary" size="sm" className="notice mb-6 print:border print:border-kumo-line">
@@ -113,10 +116,12 @@ export function Article({ shell }: { shell: Pick<Shell, ArticleShell> }) {
                   {(paragraphs[at + 1] ?? []).map((paragraph, p) => (
                     <div key={p} id={`${id}p${String(p + 1)}`} className="mb-6 print:break-inside-avoid">
                       <p className="m-0">{paragraph}</p>
-                      <figure className="m-0 mt-4 aspect-video w-full overflow-hidden rounded-lg">
-                        <Suspense>
-                          <Still shell={shell} video={video} chapter={at} paragraph={p} />
-                        </Suspense>
+                      <figure
+                        data-chapter={at}
+                        data-paragraph={p}
+                        className="m-0 mt-4 aspect-video w-full overflow-hidden rounded-lg"
+                      >
+                        <Still shell={shell} video={video} chapter={at} paragraph={p} />
                       </figure>
                     </div>
                   ))}

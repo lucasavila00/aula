@@ -1,5 +1,5 @@
 // The DOM of the MCP card view (aula-cloud-client/src/card.ts) and of the Storybook card stories:
-// one card per video, with the player box (Play, then Loading… while its build runs, Error when it
+// one card per video, with the player box (Loading… until the player comes and while its build runs, Error when it
 // failed, or the player in a nested frame, 16:9, as wide as the card), and one row below it: its
 // title, its draft (or published), and its button: Review and publish for an open draft, else Full
 // player. The video is the purpose of the card: the row is thin at each width, and nothing else takes
@@ -110,10 +110,23 @@ export const CARD_REFUSED = "refused text-[color:var(--color-text-danger,light-d
 /** The text of a build state in the player box. */
 const stateText = (state: CardVideoState): string => (state === "loading" ? "Loading…" : "Error");
 
-/** The box of the player: Play, then the player in a frame of scripts only (never
+/** How long the box says Loading… before it says that the chat can ask the person. */
+const ASKS_MS = 3000;
+
+/** The time from the answer that a build runs to the next question. */
+const BUILDS_MS = 5000;
+
+/** Calls `run` now, or when the person sees the page again. */
+function whenVisible(run: () => void): void {
+  if (document.hidden) document.addEventListener("visibilitychange", run, { once: true });
+  else run();
+}
+
+/** The box of the player: it asks for the player when the card opens. It has the player in a frame of scripts only (never
  * `allow-same-origin`: the video's code runs in an opaque origin), Loading… or Error while the
- * build of the link runs or failed, or the refusal of the video. When the player has a missing file,
- * the box makes the player again, one time for each click on Play (ADR 43). `comment` gets each press of the
+ * build of the link runs or failed, or the refusal of the video. A chat can ask the person before it lets the card
+ * call the tool: when no answer comes, the box says so. When the player has a missing file,
+ * the box makes the player again, one time for each card that opens (ADR 43). `comment` gets each press of the
  * comment button. The frame runs the code of the video: its messages have the numbers of a paragraph, and the
  * words come from the server. */
 function playerBox(card: Card, actions: CardActions, comment: (heard: Heard) => void): HTMLElement {
@@ -122,18 +135,11 @@ function playerBox(card: Card, actions: CardActions, comment: (heard: Heard) => 
     "player flex aspect-video w-full items-center justify-center overflow-hidden bg-black",
     "",
   );
-  const showState = (state: CardVideoState): void => {
-    const status = element("p", "status m-0 text-[14px] leading-5 text-white/70", stateText(state));
+  const showStatus = (state: CardVideoState | "waiting", words: string): void => {
+    const status = element("p", "status m-0 px-4 text-center text-[14px] leading-5 text-white/70", words);
     status.dataset["state"] = state;
     box.replaceChildren(status);
   };
-  const play = element(
-    "button",
-    "play flex cursor-pointer items-center gap-2 rounded-full border-0 bg-white px-5 py-2 [font:inherit] [font-weight:var(--font-semibold,600)] text-black disabled:cursor-default disabled:opacity-60",
-    "Play",
-  );
-  play.insertAdjacentHTML("afterbegin", iconHtml("play", "size-4 fill-current"));
-  play.type = "button";
   const showError = (message: string): void => {
     box.replaceChildren(
       element(
@@ -143,55 +149,59 @@ function playerBox(card: Card, actions: CardActions, comment: (heard: Heard) => 
       ),
     );
   };
-  play.addEventListener("click", () => {
-    play.disabled = true;
-    let again = true;
-    const attempt = (): void => {
-      void actions.play(card).then((answer) => {
-        if ("refused" in answer) {
-          showError(answer.refused);
+  showStatus("loading", stateText("loading"));
+  const asks = window.setTimeout(() => {
+    showStatus(
+      "waiting",
+      `The video is not here yet. If the chat asks you, allow the card to load it, or press ${buttonOf(card)}.`,
+    );
+  }, ASKS_MS);
+  let again = true;
+  const attempt = (): void => {
+    void actions.play(card).then((answer) => {
+      window.clearTimeout(asks);
+      if ("refused" in answer) {
+        showError(answer.refused);
+        return;
+      }
+      if ("state" in answer) {
+        showStatus(answer.state, stateText(answer.state));
+        // A build of the link ends in about a minute: ask again until it turns into the video or
+        // an error, or until a refusal. The card stops when the host removes it.
+        if (answer.state === "loading" && box.isConnected) window.setTimeout(whenVisible, BUILDS_MS, attempt);
+        return;
+      }
+      const frame = document.createElement("iframe");
+      frame.setAttribute("sandbox", "allow-scripts");
+      frame.className = "block h-full w-full border-0";
+      frame.title = "The video";
+      frame.src = answer.frame;
+      const paragraphAt = ({ chapterNumber, number }: Paragraph): VideoParagraph | null | undefined =>
+        answer.paragraphs.find((one) => one.chapterNumber === chapterNumber && one.number === number);
+      let missing = false;
+      let narrator: string | null | undefined = null;
+      actions.listen(frame, (message) => {
+        if (message.type === "aula-file-missing") {
+          if (missing) return;
+          missing = true;
+          if (again) attempt();
+          else showError(`A file of the video did not load. Press ${buttonOf(card)}.`);
+          again = false;
           return;
         }
-        if ("state" in answer) {
-          showState(answer.state);
-          // A build of the link ends in about a minute: ask again until it turns into the video or
-          // an error. The card stops when the host removes it.
-          if (answer.state === "loading" && box.isConnected) window.setTimeout(attempt, 2000);
+        if (message.type === "aula-narrator") {
+          narrator = message.narrator;
           return;
         }
-        const frame = document.createElement("iframe");
-        frame.setAttribute("sandbox", "allow-scripts");
-        frame.className = "block h-full w-full border-0";
-        frame.title = "The video";
-        frame.src = answer.frame;
-        const paragraphAt = ({ chapterNumber, number }: Paragraph): VideoParagraph | null | undefined =>
-          answer.paragraphs.find((one) => one.chapterNumber === chapterNumber && one.number === number);
-        let missing = false;
-        let narrator: string | null | undefined = null;
-        actions.listen(frame, (message) => {
-          if (message.type === "aula-file-missing") {
-            if (missing) return;
-            missing = true;
-            if (again) attempt();
-            else showError(`A file of the video did not load. Press ${buttonOf(card)}.`);
-            again = false;
-            return;
-          }
-          if (message.type === "aula-narrator") {
-            narrator = message.narrator;
-            return;
-          }
-          const paragraph = paragraphAt(message.at);
-          if (paragraph == null) return;
-          if (message.type === "aula-paused") actions.tell(pauseLine(card, { paragraph, narrator }));
-          else comment({ paragraph, narrator });
-        });
-        box.replaceChildren(frame);
+        const paragraph = paragraphAt(message.at);
+        if (paragraph == null) return;
+        if (message.type === "aula-paused") actions.tell(pauseLine(card, { paragraph, narrator }));
+        else comment({ paragraph, narrator });
       });
-    };
-    attempt();
-  });
-  box.append(play);
+      box.replaceChildren(frame);
+    });
+  };
+  attempt();
   return box;
 }
 

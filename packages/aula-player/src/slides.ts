@@ -99,12 +99,21 @@ function paragraphAtFrame(data: ChapterSlidesMeta, k: number): number | null | u
   return at < 0 ? null : at;
 }
 
-/** True when the focus is in a link, a button or a field: Home and End then do not walk the
- * slides (the link or button keeps its own keys). */
+/** True when the focus is in a link, a button or a field out of the slides: Home and End then do
+ * not walk the slides (the link or button keeps its own keys). */
 function inControl(target: EventTarget | null | undefined): boolean {
   return (
-    target instanceof HTMLElement && target.closest("a, button, input, textarea, select, [contenteditable]") != null
+    target instanceof HTMLElement &&
+    target.closest("a, button, input, textarea, select, [contenteditable]") != null &&
+    target.closest(".slides") == null
   );
+}
+
+/** Moves the focus from the tab that opened the slides to the slides: the tabs move with the arrow keys and
+ * keep them from the page. With the focus at another place (a load of the page), nothing moves. */
+function takeFocus(canvas: HTMLCanvasElement): void {
+  if (canvas.ownerDocument.activeElement?.matches("[role=tab]") !== true) return;
+  canvas.closest<HTMLElement>(".slides")?.focus({ preventScroll: true });
 }
 
 /** The `input` types that hold text, whose Left and Right move the caret. A missing or unknown
@@ -365,6 +374,7 @@ function videoSlides(capabilities: SlidesCapabilities): Slides {
               void slideTask({ kind: "size", ...backingSize(element) });
             });
       observer?.observe(element);
+      takeFocus(element);
       open();
       return () => {
         observer?.disconnect();
@@ -381,9 +391,10 @@ function videoSlides(capabilities: SlidesCapabilities): Slides {
     go,
     step,
     // Left and Right step the slides wherever the focus is in the app — on a button (Next,
-    // Previous, a dot, a tab), a link, a select or the body — except in a text field, where they
-    // move the caret. They step from the target (#1324), like the buttons and the swipe. Home and
-    // End walk the slides only when the focus is not in a control.
+    // Previous, a dot), a link, a select or the body — except in a text field, where they
+    // move the caret, and on a tab, where they move between the tabs. They step from the target
+    // (#1324), like the buttons and the swipe. Home and End walk the slides when the focus is not
+    // in a control out of the slides.
     key: (event) => {
       if (canvasNow == null) return;
       if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
