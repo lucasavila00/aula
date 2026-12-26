@@ -1,4 +1,4 @@
-import type { Page, Route } from "@playwright/test";
+import type { Page, Route, Worker } from "@playwright/test";
 
 import { chaptersTab, openPlaylist, playlistItems } from "../test.ts";
 import { expect, test } from "@playwright/test";
@@ -107,7 +107,9 @@ test("an error thrown in the paint worker stops the app with the error screen an
   // A page of its own, where the paint worker cannot answer the page: it posts the state of the video on a port.
   await using other = await browser.newPage();
   await fakeVoice(other, idleVoice, 0);
-  const changed = other.waitForEvent("worker").then((worker) =>
+  // The page also starts the bitmap worker, and either of the two can come first.
+  const isPaintWorker = (worker: Worker) => worker.url().includes("paint-worker");
+  const changed = other.waitForEvent("worker", isPaintWorker).then((worker) =>
     worker.evaluate(() => {
       Object.defineProperty(MessagePort.prototype, "postMessage", { value: undefined });
     }),
