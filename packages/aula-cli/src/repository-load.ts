@@ -246,7 +246,11 @@ export async function withRepository<T>(
   return await withModules(capabilities, repository, folder, checked, declaredEntry, async (declared, host) => {
     capabilities.log.progress?.("loading the videos");
     const loaded = await loadBuiltVideos(capabilities, declared, host, loadEntryOf(capabilities), options.rules);
-    if (loaded._tag === "Left") return loaded;
+    if (loaded._tag === "Left") {
+      // No video is known: the check of the types leaves out nothing.
+      if (checked.checksTypes) capabilities.typeCheck.use({ used: [], unused: [] });
+      return loaded;
+    }
     const ids = planned(capabilities, () =>
       engine.engine.runVideos(
         {

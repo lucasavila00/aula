@@ -57,6 +57,7 @@ pub fn object<'s>(scope: &mut v8::PinScope<'s, '_>) -> v8::Local<'s, v8::Object>
     set(scope, host, "env", env.into());
     method(scope, host, "stdout", stdout);
     method(scope, host, "stderr", stderr);
+    method(scope, host, "progress", progress);
     method(scope, host, "stdin", stdin);
     method(scope, host, "importModule", import_module);
     method(scope, host, "install", install);
@@ -268,6 +269,13 @@ fn stdout(scope: Scope<'_, '_, '_>, args: Args<'_>, _: Return<'_>) {
 fn stderr(scope: Scope<'_, '_, '_>, args: Args<'_>, _: Return<'_>) {
     if let Some(text) = text(scope, &args, 0) {
         let written = State::of(scope).say(&text, true);
+        settled(scope, written);
+    }
+}
+
+fn progress(scope: Scope<'_, '_, '_>, args: Args<'_>, _: Return<'_>) {
+    if let Some(text) = text(scope, &args, 0) {
+        let written = State::of(scope).progress(&text);
         settled(scope, written);
     }
 }

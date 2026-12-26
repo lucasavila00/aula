@@ -29,7 +29,8 @@ pub struct Questions {
     entry: String,
     /// The entry loaded, and no question had it. Each question has it.
     entry_waits: bool,
-    videos: TypesVideos,
+    /// From `types.use` on.
+    videos: Option<TypesVideos>,
     /// The lazy parts that load now: one question has them all.
     loading: Vec<String>,
     /// The code of the parts that load now. It runs after the question.
@@ -55,6 +56,17 @@ impl Questions {
         }
     }
 
+    /// Whether only the entry loaded, and the videos of the command are not known. A question would have all the videos.
+    pub fn too_early(&self) -> bool {
+        self.entry_waits && self.videos.is_none() && self.loading.is_empty()
+    }
+
+    /// Whether the types of all that loaded are correct.
+    pub fn passed(&self) -> bool {
+        let asked = self.loading.is_empty() && !self.entry_waits;
+        asked && !self.own.types.open() && !self.own.types.wrong()
+    }
+
     /// Asks for the types of all that loaded, when no question had it.
     pub fn ask(&mut self) {
         if self.loading.is_empty() && !self.entry_waits {
@@ -63,7 +75,11 @@ impl Questions {
         self.entry_waits = false;
         self.own.types.ask();
         let parts = std::mem::take(&mut self.loading);
-        if self.asks.send(Question { parts, videos: self.videos.clone() }).is_err() {
+        if self
+            .asks
+            .send(Question { parts, videos: self.videos.clone().unwrap_or_default() })
+            .is_err()
+        {
             // The check ended with its error.
             self.own.types.answer(None);
         }
@@ -132,11 +148,12 @@ pub fn start(scope: Scope<'_, '_, '_>, args: Args<'_>, mut given: Return<'_>) {
     }
 }
 
-/// `types.use(videos)`: gives the check the videos, when the entry ran. Before that, a question leaves out no video.
+/// `types.use(videos)`: gives the check the videos, when the entry ran. From then on, the code waits for the types before it
+/// changes something. With no videos, a question leaves out nothing.
 pub fn use_videos(scope: Scope<'_, '_, '_>, args: Args<'_>, _: Return<'_>) {
     let Some(videos) = json::<TypesVideos>(scope, &args, "types.use") else { return };
     if let Some(types) = &mut State::of(scope).types {
-        types.videos = videos;
+        types.videos = Some(videos);
     }
 }
 
@@ -163,7 +180,7 @@ fn started(
         asks,
         entry,
         entry_waits: false,
-        videos: TypesVideos::default(),
+        videos: None,
         loading: Vec::new(),
         waiting: Vec::new(),
     })
@@ -193,10 +210,11 @@ fn answers(
         let ends = wrong.is_some();
         own.types.answer(wrong);
         if ends {
-            // The code of the run is busy, or it waits for other work.
+            // The code of the run is busy.
             code.terminate_execution();
-            platform::post_call(*address, |_| {});
         }
+        // The run can wait for other work.
+        platform::post_call(*address, |scope| State::of(scope).types_answered());
         if failed {
             return;
         }

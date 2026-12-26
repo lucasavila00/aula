@@ -118,8 +118,8 @@ function readerOf([command, ...given]: readonly string[], terminal: boolean): Pr
 }
 
 /** The output of a run, for its reader. */
-function outputOf({ stdout, stderr }: Host, reader: ProgressReader): RunLog {
-  return runLog(stdout, stderr, reader, () => performance.now());
+function outputOf({ stdout, stderr, progress }: Host, reader: ProgressReader): RunLog {
+  return runLog({ stdout, stderr, progress }, reader, () => performance.now());
 }
 
 /** The bag of an isolate on `host`. */

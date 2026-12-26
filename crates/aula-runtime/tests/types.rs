@@ -216,6 +216,19 @@ fn the_code_does_not_wait_for_the_types_and_its_effects_do() {
 }
 
 #[test]
+fn the_text_of_the_entry_comes_when_the_types_of_the_command_pass() {
+    let index = "declare const console: { log(text: string): void };
+import \"./used.ts\";\nimport \"./other.ts\";\nconsole.log(\"entry\");\n";
+    let wrong = "export const side: number = \"a\";\n";
+    let files = |used| [("index.ts", index), ("used.ts", used), ("other.ts", wrong)];
+    let body = "await entry(); use(['used.ts'], ['other.ts']); host.stdout('end'); return 0";
+    let ran = run(&repository("text", &files("")), body, Disk::default());
+    assert_eq!(ran, (Ok(0), "entry\nend".to_owned()));
+    let ran = run(&repository("no-text", &files(wrong)), body, Disk::default());
+    assert_eq!(ran, (Ok(1), "TS2322 used.ts:1".to_owned()));
+}
+
+#[test]
 fn a_type_error_ends_code_that_does_not_end() {
     let folder = repository("endless", &[("index.ts", ""), ("one.ts", "export default 1;\n")]);
     fs::write(folder.join("videos/one.ts"), "export const side: number = \"a\";\nfor (;;) {}\n")

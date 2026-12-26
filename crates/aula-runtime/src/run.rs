@@ -50,7 +50,8 @@ pub struct State {
     pub jobs: Jobs,
     /// The other isolates of the run. `None` in one of them: it starts no isolate.
     pub isolates: Option<Isolates>,
-    /// What the code of another isolate wrote: the run takes it.
+    /// What the code of another isolate wrote: the run takes it. In the first isolate, what the code wrote before the videos
+    /// of the command were known: it goes out when the types pass.
     pub printed: Vec<Printed>,
     /// What the process keeps from one run to the next.
     pub kept: Arc<Kept>,
@@ -91,8 +92,13 @@ impl State {
         value
     }
 
-    /// Waits until the types of all that loaded are correct. With `false`, the run ends: do nothing more.
+    /// Waits until the types of all that loaded are correct. With `false`, the run ends: do nothing more. While the code of
+    /// the entry runs, it does not wait: only aula itself can then change something, and `say` keeps its text.
     pub fn types_pass(&mut self) -> bool {
+        self.types.as_ref().is_some_and(Questions::too_early) || self.all_types_pass()
+    }
+
+    fn all_types_pass(&mut self) -> bool {
         if let Some(types) = &mut self.types {
             types.ask();
             self.step.pause();
@@ -105,16 +111,45 @@ impl State {
 
     /// Writes `text` to the output, or to the messages with `message`. The types are correct then.
     pub fn say(&mut self, text: &str, message: bool) -> Result<(), Failure> {
-        if self.isolates.is_none() {
+        let early = self.types.as_ref().is_some_and(Questions::too_early);
+        if self.isolates.is_none() || early {
             self.printed.push(Printed { message, text: text.to_owned() });
             return Ok(());
         }
         if !self.types_pass() {
             return Ok(());
         }
+        self.write_kept()?;
+        self.write(text, message)
+    }
+
+    fn write(&mut self, text: &str, message: bool) -> Result<(), Failure> {
         let written =
             self.waits(|host| if message { host.stderr(text) } else { host.stdout(text) });
         written.map_err(|error| Failure::of_file(&error, "write"))
+    }
+
+    /// Writes the text from before the videos were known.
+    fn write_kept(&mut self) -> Result<(), Failure> {
+        for Printed { message, text } in std::mem::take(&mut self.printed) {
+            self.write(&text, message)?;
+        }
+        Ok(())
+    }
+
+    /// A question has its answer.
+    pub fn types_answered(&mut self) {
+        if self.types.as_ref().is_some_and(Questions::passed)
+            && let Err(failure) = self.write_kept()
+        {
+            self.uncaught.get_or_insert(failure.message);
+        }
+    }
+
+    /// Writes a line of the progress of aula to the terminal. It does not wait for the types: it has nothing from the code of
+    /// the repository.
+    pub fn progress(&mut self, text: &str) -> Result<(), Failure> {
+        self.write(text, true)
     }
 }
 
@@ -262,7 +297,12 @@ fn run_one(
         State::of(scope).step.start();
         let made = code_of_run(scope, program, args);
         // A type error is before each other end of the run.
-        if State::of(scope).types_pass() { made } else { Err(String::new()) }
+        let state = State::of(scope);
+        if !state.all_types_pass() {
+            return Err(String::new());
+        }
+        state.write_kept().map_err(|failure| failure.message)?;
+        made
     });
     (made, own.types.take(), host, stdin)
 }

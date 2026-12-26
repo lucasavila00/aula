@@ -38,8 +38,8 @@ use crate::{Files, TSCONFIG};
 use client::{Base, Open, Tsc};
 use reader::Reader;
 
-/// The codes of TypeScript for an import with no file, and for one with no types.
-const NO_MODULE: u32 = 2307;
+/// The codes of TypeScript for an import with no file, also one of no names (`import "./a.ts"`), and for one with no types.
+const NO_MODULE: [u32; 2] = [2307, 2882];
 const NO_TYPES: u32 = 7016;
 
 /// The file of a lazy part that no code loaded. `never` is right at each place, and changes no type next to it: `any`
@@ -459,7 +459,7 @@ impl Check {
     /// Whether the code runs with `error`: a package with no types is `any`, and so is a file that only the loader
     /// finds.
     fn is_no_error(&self, source: &Source, error: &TypeError) -> bool {
-        if error.code != NO_MODULE {
+        if !NO_MODULE.contains(&error.code) {
             return error.code == NO_TYPES;
         }
         let at = place_of(error);

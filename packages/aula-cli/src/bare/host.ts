@@ -59,6 +59,8 @@ export interface Host {
   /** Writes the exact text: it adds no newline. */
   readonly stdout: (text: string) => void;
   readonly stderr: (text: string) => void;
+  /** Writes a line of the progress of aula to stderr, a terminal. It does not wait for the types of the repository. */
+  readonly progress: (text: string) => void;
   /** All the text on stdin, or an empty text when a person can type there. */
   readonly stdin: () => string;
   readonly fs: HostFs;

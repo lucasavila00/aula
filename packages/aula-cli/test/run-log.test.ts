@@ -6,8 +6,11 @@ import { runLog } from "../src/run-log.ts";
 test("a terminal replaces one progress line and clears it before a result; a server gets each one as a line", () => {
   const written: string[] = [];
   const output = runLog(
-    (text) => written.push(`out ${text}`),
-    (text) => written.push(`err ${text}`),
+    {
+      stdout: (text) => written.push(`out ${text}`),
+      stderr: (text) => written.push(`err ${text}`),
+      progress: (text) => written.push(`now ${text}`),
+    },
     "terminal",
     () => 0,
   );
@@ -16,22 +19,17 @@ test("a terminal replaces one progress line and clears it before a result; a ser
   run.log.progress?.("checking 2/2 b");
   run.log.out("done");
   expect(written).toEqual([
-    "err \r\x1b[2Kchecking 1/2 a",
-    "err \r\x1b[2Kchecking 2/2 b",
-    "err \r\x1b[2K",
+    "now \r\x1b[2Kchecking 1/2 a",
+    "now \r\x1b[2Kchecking 2/2 b",
+    "now \r\x1b[2K",
     "out done\n",
   ]);
-  const piped = runLog(
-    () => undefined,
-    () => undefined,
-    "none",
-    () => 0,
-  );
+  const nothing = () => undefined;
+  const piped = runLog({ stdout: nothing, stderr: nothing, progress: nothing }, "none", () => 0);
   expect(piped.log.progress).toBeNull();
   const lines: string[] = [];
   using server = runLog(
-    (text) => lines.push(`out ${text}`),
-    (text) => lines.push(`err ${text}`),
+    { stdout: (text) => lines.push(`out ${text}`), stderr: nothing, progress: nothing },
     "server",
     () => 0,
   );
@@ -45,7 +43,8 @@ test("a long part of a command prints a line only after 5 seconds with no other 
   let now = 0;
   const lines: string[] = [];
   const write = (text: string) => void lines.push(text);
-  using server = runLog(write, write, "server", () => now);
+  const writers = { stdout: write, stderr: write, progress: write };
+  using server = runLog(writers, "server", () => now);
   server.log.progress?.("checking 1/1 a");
   now = 4000;
   server.log.working?.("a: drew 1/9 chapters");
@@ -54,6 +53,6 @@ test("a long part of a command prints a line only after 5 seconds with no other 
   now = 6000;
   server.log.working?.("a: drew 3/9 chapters");
   expect(lines).toEqual(["checking 1/1 a\n", "a: drew 2/9 chapters\n"]);
-  using terminal = runLog(write, write, "terminal", () => now);
+  using terminal = runLog(writers, "terminal", () => now);
   expect(terminal.log.working).toBeNull();
 });

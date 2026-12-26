@@ -74,9 +74,12 @@
 //! | The code calls | What the check does |
 //! | --- | --- |
 //! | `types.start(repository)`, after `modules.open` | When no `tsc`, the native TypeScript of `Host::tsc`, is open for the project, it starts one. `tsc` reads the types of the language and of aula. It gives a promise of the type errors. |
+//! | `stdout` or `stderr`, before `types.use` | It keeps the text, and writes it in its order when the types pass. |
 //! | `types.use({ used, unused })`, after the code of the entry ran | The next questions leave out the modules `unused`: those of the videos that the command does not use. |
 //! | `importModule`, or an `import()`, of a lazy part | It looks for the errors of the entry, of the part, and of the files that they import with a statement. The code of the part does not wait. Parts that load together are one question. |
-//! | A function that changes something outside, or the end of `run` | It waits for each answer. When no question had the entry, it asks for the entry first. |
+//! | A function that changes something outside, after `types.use`, or the end of `run` | It waits for each answer. When no question had the entry, it asks for the entry first. |
+//!
+//! `progress(text)` writes to stderr at once: it is for the progress lines of aula in a terminal.
 //!
 //! Errors end the code of all the isolates. `run` is then called again in a new isolate. There, `types.start` gives a promise
 //! that has the errors at once, or is rejected when the check failed, and no code of the repository runs. In the first

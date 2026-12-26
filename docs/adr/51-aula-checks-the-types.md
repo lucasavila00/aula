@@ -41,12 +41,14 @@ The order of a command:
 1. aula loads the entry and the files that it imports with a statement, and runs their code. The code says which videos there are.
 2. The chapters of the command load. aula asks `tsc` for the errors of the entry, of the chapters and of all that they import: one question.
 3. The code of the chapters runs at the same time.
-4. What the code or the command prints, writes, sends or starts waits for the answer. Most times the answer is there before.
+4. What the code or the command prints, writes, sends or starts waits for the answer. Most times the answer is there before. The progress lines of aula in a terminal do not wait.
 5. A type error ends all the code of the command, also code that never ends. aula then shows only the type errors.
 
 To show the errors, the program runs again in a new isolate, with the errors and with no code of the project. So a type error has the same form as each other error, also with `--json` and in the metadata file of `aula build --for-server`.
 
-When the code of the entry fails or prints before the videos are known, aula asks for the types of the entry with nothing left out. A type error is before each other error.
+aula keeps the text that the code of the entry prints, and shows it when the types of the command pass. So a `console.log` in the `index.ts` of the project does not wait, and it checks no other video.
+
+When the code of the entry fails, aula asks for the types of the entry with nothing left out. A type error is before each other error.
 
 ## Why
 
@@ -61,7 +63,7 @@ When the code of the entry fails or prints before the videos are known, aula ask
 - `aula`, and not the system, keeps `tsc` in the project: a defect in `tsc` could read another file.
 - On a server, the memory limit of a build is for `aula` and `tsc` together.
 - A type error takes about 40 ms more to show than with code that waits: the program starts a second time. A check with no type error takes about 50 ms less.
-- When the `index.ts` of the project prints with `console.log`, a type error in another video stops the check of a chapter.
+- When the code of the entry never ends, its text comes only at the time limit.
 - The check of one chapter does not find an error in the module of another video, or in a list of videos that has a wrong value next to a video that is left out. The check of all does.
 - An author installs nothing for the check and does not run `tsc`.
 - A video with a type error does not build, in aula-cloud too.
