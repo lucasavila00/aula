@@ -37,7 +37,7 @@ import { pageEngine } from "aula-engine/test";
 /** The root bag of the tests. */
 const tested = await pageEngine();
 
-test("the engine memory after 20 chapters is that after 2", { timeout: 120_000 }, async () => {
+test("the engine memory after 20 chapters is that after 2", { timeout: 10_000 }, async () => {
   await using _run = await videoRun(await pageEngine());
   const project = await resolvedVideo(
     AulaVideo({
@@ -157,7 +157,7 @@ test("a run that an error stops also frees its objects", async () => {
   ]);
 });
 
-test("two engine clients one after the other run chapters with objects of their own", { timeout: 60_000 }, async () => {
+test("two engine clients one after the other run chapters with objects of their own", { timeout: 10_000 }, async () => {
   const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
   await using firstStorage = memoryStorage();
   await using secondStorage = memoryStorage();

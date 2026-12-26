@@ -101,7 +101,7 @@ async function push(
 
 test(
   "the pre-push hook stops a push with a check error, names the check and its fix",
-  { timeout: 60_000 },
+  { timeout: 30_000 },
   async () => {
     await using folder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-pre-push-"));
     const { worktree, subfolder } = await setup(folder.path);

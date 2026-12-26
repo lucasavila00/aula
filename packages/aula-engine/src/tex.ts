@@ -23,27 +23,28 @@ export interface TexClient {
   ): Glyph[][];
 }
 
-/** Loads MathJax and makes a new client of it: the `texClient` of `tex-mathjax.ts` (`aula-engine/mathjax`). */
-export type TexCapability = Capability<"tex", () => MathjaxClient>;
+/** Loads MathJax and makes a new client of it for the engine of the run (`getTexMemoized` calls it one time). */
+export type TexCapability = Capability<"tex", (capabilities: Capabilities<RunStorageCapability>) => TexClient>;
 
-/** The MathJax client of the run: it loads one time, on the first call. The engine of each call shapes the text parts,
- * and its errors are AulaErrors. */
+/** The client of `mathjax`: the engine of each call shapes the text parts, and its errors are AulaErrors. */
+export function texClientOf(capabilities: Capabilities<RunStorageCapability>, mathjax: MathjaxClient): TexClient {
+  return {
+    texGlyphs: (name, parts, separators, fontSize) =>
+      mathjax.texGlyphs(
+        {
+          fontsId: () => getEngine(capabilities).engine.fontsId(),
+          shapeText: (text, face) => getEngine(capabilities).engine.shapeText(text, face),
+          fault,
+        },
+        name,
+        parts,
+        separators,
+        fontSize,
+      ),
+  };
+}
+
+/** The MathJax client of the run: it loads one time, on the first call. */
 export function getTexMemoized(capabilities: Capabilities<RunStorageCapability | TexCapability>): TexClient {
-  return once(capabilities, "tex", () => {
-    const mathjax = capabilities.tex();
-    return {
-      texGlyphs: (name, parts, separators, fontSize) =>
-        mathjax.texGlyphs(
-          {
-            fontsId: () => getEngine(capabilities).engine.fontsId(),
-            shapeText: (text, face) => getEngine(capabilities).engine.shapeText(text, face),
-            fault,
-          },
-          name,
-          parts,
-          separators,
-          fontSize,
-        ),
-    };
-  });
+  return once(capabilities, "tex", () => capabilities.tex(capabilities));
 }

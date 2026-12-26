@@ -21,7 +21,7 @@ import { getEngine, getEngineMemoized } from "../src/load.ts";
 import { memoryStorage, type RunStorageCapability } from "../src/run-storage.ts";
 import { scriptCues } from "../src/text.ts";
 import { texClient } from "../src/tex-mathjax.ts";
-import type { TexCapability } from "../src/tex.ts";
+import { type TexCapability, texClientOf } from "../src/tex.ts";
 
 /** The part of the WebAssembly API that the compile uses: the lib of this package has no WebAssembly
  * types. */
@@ -101,7 +101,7 @@ const bag: PageBag = Capabilities.create<PageCapability>({
     ...diskFiles,
     hosted: async (file) => ({ _tag: "Right" as const, right: await hostedFile(file) }),
   },
-  tex: texClient,
+  tex: (capabilities) => texClientOf(capabilities, texClient()),
   highlight,
 });
 

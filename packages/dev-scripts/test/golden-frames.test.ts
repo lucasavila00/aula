@@ -125,7 +125,7 @@ test.skipIf(UPDATE)("frames.json lists each golden file, and each golden file is
 
 test.each(FRAMES)(
   "the export draws the golden frame $name: $shows",
-  { tags: ["rust"], timeout: 120_000 },
+  { tags: ["rust"], timeout: 10_000 },
   async (golden) => {
     await using _run = await videoRun(await pageEngine());
     const file = path.join(GOLDEN, `${golden.name}.png`);

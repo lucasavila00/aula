@@ -10,7 +10,7 @@ import { aulaJson, CHAPTER, NO_THEME, ONE_CHAPTER, thumbnailWith, videoModule, w
 
 const FINDINGS = path.join(ROOT, "packages/aula-cli/test/fixtures/findings");
 
-test("check and timeline give each finding at its line", { tags: ["program"], timeout: 120_000 }, async () => {
+test("check and timeline give each finding at its line", { tags: ["program"], timeout: 30_000 }, async () => {
   await using temp = await temporary();
   const run = async (...args: string[]): Promise<string> =>
     said(await aula(args, { cwd: FINDINGS, out: temp.at("out"), input: "", env: NO_PROGRAMS }));
@@ -21,7 +21,7 @@ test("check and timeline give each finding at its line", { tags: ["program"], ti
   await expect(timelines.join("\n")).toMatchFileSnapshot("__snapshots__/timeline.txt");
 });
 
-test("check gives a new linkId for one that is missing or wrong", { tags: ["program"], timeout: 120_000 }, async () => {
+test("check gives a new linkId for one that is missing or wrong", { tags: ["program"], timeout: 10_000 }, async () => {
   const linkIds = {
     missing: "",
     wrong: 'linkId: "my-first-video",',
@@ -84,7 +84,7 @@ export default AulaPlaylist({ id: "all", title: "All", videos: [${ids.join(", ")
 
 test(
   "a file that does not load is an error at its import, and the other videos are checked",
-  { tags: ["program"], timeout: 120_000 },
+  { tags: ["program"], timeout: 10_000 },
   async () => {
     const ids = ["no-file", "not-a-module", "not-parsed", "static", "drawn", "linked", "kit", "good"];
     await using loaded = await writtenRepository({
@@ -175,7 +175,7 @@ export default AulaPlaylist({ id: "all", title: "All", videos: [${ids.map((_, i)
 
 test(
   "a type error of an imported file stops check and build at its line",
-  { tags: ["program"], timeout: 120_000 },
+  { tags: ["program"], timeout: 10_000 },
   async () => {
     await using typed = await writtenRepository({
       "aula.json": aulaJson({}),
@@ -246,7 +246,7 @@ test(
 
 test(
   "a type error of a chapter stops only a command that loads the chapter",
-  { tags: ["program"], timeout: 120_000 },
+  { tags: ["program"], timeout: 10_000 },
   async () => {
     await using typed = await writtenRepository({
       "aula.json": aulaJson({}),
@@ -301,7 +301,7 @@ test(
 
 test(
   "the code of a chapter with a type error does not run, and the command saves nothing",
-  { tags: ["program"], timeout: 120_000 },
+  { tags: ["program"], timeout: 10_000 },
   async () => {
     await using typed = await writtenRepository({
       "aula.json": aulaJson({}),
@@ -331,7 +331,7 @@ test(
   },
 );
 
-test("the types of a JavaScript file are not checked", { tags: ["program"], timeout: 120_000 }, async () => {
+test("the types of a JavaScript file are not checked", { tags: ["program"], timeout: 10_000 }, async () => {
   await using script = await writtenRepository({
     "aula.json": aulaJson({}),
     "theme.ts": NO_THEME,
@@ -355,7 +355,7 @@ const portugueseVideo = (id: string, fields: string): string =>
 // The sentence has a word that the G2P does not know, and a word that it is not sure of.
 test(
   "check has a note for each word that the G2P guesses, and none when the lexicon has its reading",
-  { tags: ["program"], timeout: 120_000 },
+  { tags: ["program"], timeout: 10_000 },
   async () => {
     const chapter = CHAPTER.replace("Vello draws a square.", "O Vrelkin de GB roda o nginx às 3:00.").replace(
       '      s.warn("test-warning", "a warning of a move");\n',
@@ -391,7 +391,7 @@ export default AulaPlaylist({ id: "all", title: "All", videos: [guessed, read] }
 
 test(
   "a word with signs has a note with the words that the voice says, and none with a reading",
-  { tags: ["program"], timeout: 120_000 },
+  { tags: ["program"], timeout: 10_000 },
   async () => {
     const says = [
       "A file named __init__, and the rest.",
@@ -423,7 +423,7 @@ test(
 
 test(
   "a sentence of few long words is an error at the line of its text, before any narration",
-  { tags: ["program"], timeout: 120_000 },
+  { tags: ["program"], timeout: 10_000 },
   async () => {
     // 16 words: the limit of words does not find it.
     const long =
@@ -450,7 +450,7 @@ test(
 
 test(
   "warningsAreErrors of aula.json makes each warning of a check an error, and no note",
-  { tags: ["program"], timeout: 120_000 },
+  { tags: ["program"], timeout: 10_000 },
   async () => {
     await using strict = await writtenRepository({
       "aula.json": aulaJson({ warningsAreErrors: true }),
@@ -485,7 +485,7 @@ const noRust = (text: string): string => text.replaceAll(/panicked at \S+/g, "pa
 // The engine has no more memory, or an engine bug: the engine traps, and no call can enter it again (#2971).
 test(
   "an error that stops the engine in a callback is at its line, with the video and the chapter",
-  { tags: ["program"], timeout: 120_000 },
+  { tags: ["program"], timeout: 30_000 },
   async () => {
     // Rust cannot make a list of 2 GB.
     await using trap = await moving("s.add(m.Dot().addUpdater(() => m.VMobject().insertNCurves(2 ** 25)));");
@@ -540,7 +540,7 @@ test(
 
 test(
   "an error of a callback has the line of the call that the chapter made",
-  { tags: ["program"], timeout: 120_000 },
+  { tags: ["program"], timeout: 10_000 },
   async () => {
     // A native function has no frame of the chapter. The error is that of the first updater, at the call of the
     // chapter, and not at the call of the engine that the second updater makes.
@@ -584,7 +584,7 @@ const writes = (name: string, moves: number): string =>
 // The chapters run at the same time, each in an isolate of the command. The first ones here take the longest.
 test(
   "the output is in the order of the chapters, and an engine that stops ends only the check of its video",
-  { tags: ["program"], timeout: 120_000 },
+  { tags: ["program"], timeout: 10_000 },
   async () => {
     const three = ["a", "b", "c"].map((name) => `() => import("./${name}.ts")`).join(", ");
     await using repository = await writtenRepository({

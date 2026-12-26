@@ -5,6 +5,7 @@ import {
   type RunStorageCapability,
   Lazy,
   type TexCapability,
+  texClientOf,
   memoryStorage,
 } from "aula-engine";
 import { texClient } from "aula-engine/mathjax";
@@ -53,9 +54,9 @@ test("a run loads MathJax at its first formula, one time", async () => {
   const counted = Capabilities.create<AssetsCapability | HighlightCapability | RunStorageCapability | TexCapability>({
     ...bag,
     runStorage,
-    tex: () => {
+    tex: (capabilities) => {
       loads += 1;
-      return texClient();
+      return texClientOf(capabilities, texClient());
     },
   });
   await using _run = await videoRun(counted);

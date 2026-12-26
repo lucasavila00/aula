@@ -6,6 +6,6 @@ export default AulaPlaylist({
   id: "aula-videos-pt-br",
   title: "Vídeos do aula",
   description:
-    "Como o aula faz um vídeo narrado a partir de um pedido: o processo, o módulo de capítulo e o motor em Rust.",
+    "Como o aula faz um vídeo narrado a partir de um pedido: as fontes, o plano, os objetos, o roteiro e a animação.",
   videos: [fromRequestToVideo],
 });

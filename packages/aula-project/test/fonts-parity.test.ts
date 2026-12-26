@@ -131,7 +131,7 @@ async function loadEveryKind(): Promise<() => Record<string, m.Mobject>> {
 
 test(
   "fixtures/video-fonts: aula check passes, and with no fonts each chapter draws another scene",
-  { timeout: 120_000 },
+  { timeout: 10_000 },
   async () => {
     await using _run = await videoRun(await pageEngine());
     const loaded = await loadFixture(capabilities, path.join(ROOT, "fixtures"), "video-fonts");
@@ -159,7 +159,7 @@ test(
   },
 );
 
-test("fixtures/video-fonts: no kind of text has a glyph of a built-in face", { timeout: 120_000 }, async () => {
+test("fixtures/video-fonts: no kind of text has a glyph of a built-in face", { timeout: 10_000 }, async () => {
   await using _opened = await videoRun(await pageEngine());
   const loaded = await loadFixture(capabilities, path.join(ROOT, "fixtures"), "video-fonts");
   const project = loaded.project;

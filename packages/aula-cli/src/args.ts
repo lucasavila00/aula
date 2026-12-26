@@ -88,6 +88,13 @@ export type OptionName = keyof typeof OPTIONS;
 const repositoryOptions = (command: CommandName): readonly OptionName[] =>
   command === "narrate" ? [] : ["--repository"];
 
+/** The option that the `aula` program takes out of the arguments before the parser gets them
+ * (crates/aula-cli/src/isolation.rs). Only the help has it. */
+const ISOLATION: readonly [string, string] = [
+  "--isolation <none|process>",
+  "none: the command runs in the background process that all commands share; process: it runs in a process of its own, which ends with it (default: none)",
+];
+
 /** A command: its arguments and options in the order of its usage line, the options that it
  * needs (`required`), a one-line summary for the list of the commands, and the description of its
  * help. */
@@ -182,7 +189,7 @@ export const COMMANDS = {
     options: ["--for-server", "--thumbnails", "--base", "--copy-cdn", "--prebuilt"],
     summary: "A website of the videos, as plain files for any static host.",
     description:
-      "A website of the videos: the files that the entry module imports with their packages, and the web app, as plain files in <out> for any static host. To show it on this machine, start a file server (`python3 -m http.server --directory <out>`), and give the person its address. After an edit, build again, and tell the person to load the page again. With --prebuilt, the command speaks each sentence that is not in the asset cache yet, mixes the final sound of each chapter, and the site has these sounds. The title is the title of the entry module. With --for-server <file>, it makes the site for a server, with no HTML pages, and writes the metadata of the videos to <file>. A check error goes in <file>, and the exit code is then 0. With --thumbnails <folder>, it draws a PNG of each video into <folder>/<id>.png. A thumbnail that cannot be drawn gives result failed in the metadata file.",
+      "A website of the videos: the files that the entry module imports with their packages, and the web app, as plain files in <out> for any static host. To show it on this machine, start a file server (`npx -y serve --listen 8000 <out>`), and give the person its address. After an edit, build again, and tell the person to load the page again. With --prebuilt, the command speaks each sentence that is not in the asset cache yet, mixes the final sound of each chapter, and the site has these sounds. The title is the title of the entry module. With --for-server <file>, it makes the site for a server, with no HTML pages, and writes the metadata of the videos to <file>. A check error goes in <file>, and the exit code is then 0. With --thumbnails <folder>, it draws a PNG of each video into <folder>/<id>.png. A thumbnail that cannot be drawn gives result failed in the metadata file.",
   },
 } as const satisfies Readonly<Record<CommandName, Command>>;
 
@@ -257,12 +264,14 @@ export function commandHelp(command: CommandName): string {
     "",
     ...(args.length === 0 ? [] : ["Arguments:", ...columns(args.map((argument) => [argument.name, argument.about]))]),
     "Options:",
-    ...columns(
-      options.map((name): [string, string] => {
+    ...columns([
+      ...options.map((name): [string, string] => {
         const option: Option = OPTIONS[name];
         return [option.value == null ? name : `${name} ${option.value}`, option.about];
       }),
-    ),
+      // The other two run no code of a video.
+      ...(command === "install" || command === "narrate" ? [] : [ISOLATION]),
+    ]),
     "",
     EXIT,
   ].join("\n");
@@ -283,6 +292,11 @@ export function commandList(): string {
     "",
     "Run `aula <command> --help` for the arguments and the options of a command.",
     "Run `aula --version` for the version.",
+    ...wrap(
+      "aula keeps one process open in the background, so the next command starts faster. Run `aula daemon status` to see it, and `aula daemon stop` to end it.",
+      WIDTH,
+      "",
+    ),
     EXIT,
   ].join("\n");
 }

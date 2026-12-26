@@ -1,8 +1,8 @@
 name: Test on macOS
 
 # Each day on main, and by hand (`gh workflow run macos-test.yml`): a Mac installs the npm package of the aula program for
-# macOS and exports a video with it. ci.yml and publish.yml do not wait for this test: GitHub has few Macs, and sometimes
-# a job gets none. This workflow then fails: run it again by hand.
+# macOS, exports a video with it, and starts and ends its daemon. ci.yml and publish.yml do not wait for this test: GitHub
+# has few Macs, and sometimes a job gets none. This workflow then fails: run it again by hand.
 on:
   schedule:
     - cron: "23 5 * * *" # UTC
@@ -38,4 +38,7 @@ jobs:
       - run: >
           pnpm exec vitest run packages/aula-cli/test/program/export.test.ts
           -t "export writes a video with the voice, the frames and the captions"
+        timeout-minutes: 2
+      # The socket, the open files and the build id of a daemon are different on macOS (crates/aula-daemon).
+      - run: pnpm exec vitest run packages/aula-cli/test/program/daemon.test.ts
         timeout-minutes: 2

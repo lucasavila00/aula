@@ -7,7 +7,7 @@ The program that starts the isolates chooses the files, the same for each isolat
 
 | Program | Files | Value |
 | --- | --- | --- |
-| The `aula` command | All the files of the disk that the person can read or write | `Disk` |
+| The `aula` command, and the background process that runs it ([ADR 67](67-one-aula-process-stays-open.md)) | All the files of the disk that the person can read or write | `Disk`, with the umask of the command |
 | The `aula` command that a server starts ([`AULA_SERVER`](../contracts/build-play.md#the-variable-aula_server)) | Only the folders that the server gives | `Folders` |
 
 ## The CLI

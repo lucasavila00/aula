@@ -13,33 +13,6 @@ use rustix::process::geteuid;
 /// The most bytes of the path of a socket. macOS permits 104.
 const MOST: usize = 100;
 
-/// The folder of the sockets of aula for this user. It makes the folder when it is not there: `$XDG_RUNTIME_DIR/aula`, or
-/// `aula-<user id>` in `temp`, the folder of the temporary files. Only the user can read it.
-///
-/// # Errors
-///
-/// The folder cannot be made, or another user can reach what is at its path (`ErrorKind::PermissionDenied`).
-pub fn folder(variables: &BTreeMap<String, String>, temp: &Path) -> io::Result<PathBuf> {
-    let user = geteuid().as_raw();
-    let runtime = variables.get("XDG_RUNTIME_DIR").filter(|folder| !folder.is_empty());
-    let folder = match runtime {
-        Some(runtime) => Path::new(runtime).join("aula"),
-        None => temp.join(format!("aula-{user}")),
-    };
-    match DirBuilder::new().mode(0o700).create(&folder) {
-        Err(error) if error.kind() != ErrorKind::AlreadyExists => return Err(error),
-        _ => {}
-    }
-    // Not what is after a link.
-    let found = fs::symlink_metadata(&folder)?;
-    if found.is_dir() && found.uid() == user && found.mode() & 0o077 == 0 {
-        Ok(folder)
-    } else {
-        let why = format!("{} is not a folder of this user only", folder.display());
-        Err(io::Error::new(ErrorKind::PermissionDenied, why))
-    }
-}
-
 /// The files of the daemon of one build.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Place {
@@ -52,12 +25,21 @@ pub struct Place {
 }
 
 impl Place {
-    /// The place in `folder` of the daemon of the program with the build id `build_id`.
+    /// The place of the daemon of the program with the build id `build_id`, for this user: in `$XDG_RUNTIME_DIR/aula`, or
+    /// in `aula-<user id>` of `temp`, the folder of the temporary files. It makes no file and no folder.
     ///
     /// # Errors
     ///
     /// The path of the socket is longer than the system permits (`ErrorKind::InvalidInput`).
-    pub fn of(folder: &Path, build_id: &str) -> io::Result<Self> {
+    pub fn of(
+        variables: &BTreeMap<String, String>,
+        temp: &Path,
+        build_id: &str,
+    ) -> io::Result<Self> {
+        let folder = match variables.get("XDG_RUNTIME_DIR").filter(|folder| !folder.is_empty()) {
+            Some(runtime) => Path::new(runtime).join("aula"),
+            None => temp.join(format!("aula-{}", geteuid().as_raw())),
+        };
         // The whole id is too long for the path of a socket.
         let short: String = build_id.chars().take(16).collect();
         let socket = folder.join(format!("daemon-{short}.sock"));
@@ -66,6 +48,27 @@ impl Place {
             return Err(io::Error::new(ErrorKind::InvalidInput, why));
         }
         Ok(Self::beside(&socket))
+    }
+
+    /// Makes the folder of the socket when it is not there. Only the user can read it.
+    ///
+    /// # Errors
+    ///
+    /// The folder cannot be made, or another user can reach what is at its path (`ErrorKind::PermissionDenied`).
+    pub fn make_folder(&self) -> io::Result<()> {
+        let folder = self.socket.parent().unwrap_or(Path::new("/"));
+        match DirBuilder::new().mode(0o700).create(folder) {
+            Err(error) if error.kind() != ErrorKind::AlreadyExists => return Err(error),
+            _ => {}
+        }
+        // Not what is after a link.
+        let found = fs::symlink_metadata(folder)?;
+        if found.is_dir() && found.uid() == geteuid().as_raw() && found.mode() & 0o077 == 0 {
+            Ok(())
+        } else {
+            let why = format!("{} is not a folder of this user only", folder.display());
+            Err(io::Error::new(ErrorKind::PermissionDenied, why))
+        }
     }
 
     /// The place with the socket `socket`: the other files have the same name next to it.

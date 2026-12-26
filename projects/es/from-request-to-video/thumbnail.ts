@@ -1,9 +1,4 @@
 import { AulaThumbnail } from "@beff/aula";
+import { thumbnail } from "example-kit/request-video";
 
-import { kit } from "example-kit";
-
-import { NAMES } from "./names.ts";
-
-const { chain } = kit.request;
-
-export default AulaThumbnail(() => chain({ names: NAMES, made: 4, named: true }).group);
+export default AulaThumbnail(thumbnail);

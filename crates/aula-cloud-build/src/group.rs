@@ -73,8 +73,10 @@ impl Group {
         let ended = async {
             // `NOWAIT` does not take the end: until `Child::wait` does, no other process gets the id of the group.
             let options = WaitIdOptions::EXITED | WaitIdOptions::NOWAIT;
-            let ended =
-                spawn_blocking(move || retry_on_intr(|| waitid(WaitId::Pid(leader), options)));
+            // The status stays in its thread: on macOS it has a pointer.
+            let ended = spawn_blocking(move || {
+                retry_on_intr(|| waitid(WaitId::Pid(leader), options)).map(drop)
+            });
             ended.await??;
             // The others of the group can have the output open.
             self.kill();

@@ -1,5 +1,5 @@
-// The objects that come back in From Request to Video. The `storyboard` of index.ts gives the meaning of each one,
-// and asset-examples.ts draws all of them in one picture. Nothing here is added to a scene: a move does it.
+// The objects that come back in From Request to Video. The `storyboard` of each video's index.ts gives the meaning of
+// each one, and asset-examples.ts draws all of them in one picture. Nothing here is added to a scene: a move does it.
 import { type Asset, m } from "@beff/aula";
 
 import clipboardSvg from "./pictures/clipboard.svg";
@@ -96,8 +96,7 @@ export function words(width: number, thickness = 0.1): m.Mobject {
 }
 
 /** One real sentence of the script. */
-export const sentence = (fontSize = 40): m.Mobject =>
-  m.Text("The Moon goes around the Earth.", { fontSize, color: WORDS });
+export const sentence = (text: string, fontSize = 40): m.Mobject => m.Text(text, { fontSize, color: WORDS });
 
 /** The parts of a panel. */
 export type Panel = m.Mobject & {
@@ -255,11 +254,12 @@ export function voice(width: number, height: number, heard: boolean): m.Mobject 
 export const time = (height: number): m.Mobject =>
   m.Line([0, -height / 2], [0, height / 2]).setStroke(INK, { width: 5 });
 
-const NAMES = ["Sources", "Plan", "Objects", "Script", "Animation"] as const;
+/** The names of the five steps on the screen, in order: the sources, the plan, the objects, the script, the animation. */
+export type StepNames = readonly [string, string, string, string, string];
 
-/** The five steps in a row, joined by arrows, each with its result and its name. `drawnSun` is the Sun of the step
- * Objects, and `screen` is the picture of the step Animation. */
-export function steps(): m.Mobject & {
+/** The five steps in a row, joined by arrows, each with its result and its name. `drawnSun` is the Sun of the third
+ * step, and `screen` is the picture of the fifth step. */
+export function steps(stepNames: StepNames): m.Mobject & {
   items: m.Mobject[];
   names: m.Mobject[];
   arrows: m.Mobject[];
@@ -271,7 +271,7 @@ export function steps(): m.Mobject & {
   const items = [page(1.5), plan(1.6), drawn, storyboard(1.9), screen];
   const x = [-5.7, -3.2, -0.5, 2.3, 5.3];
   items.forEach((item, i) => item.moveTo([x[i] ?? 0, 0]));
-  const names = NAMES.map((name, i) =>
+  const names = stepNames.map((name, i) =>
     m.Text(name, { fontSize: 30, color: INK }).nextTo([x[i] ?? 0, -0.95], m.DOWN, { buff: 0.1 }),
   );
   const arrows = items.slice(1).map((item, i) => {

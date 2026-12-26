@@ -224,7 +224,7 @@ export {
   VIEWS,
   WHITE,
 } from "./generated/constants.ts";
-export { getTexMemoized } from "./tex.ts";
+export { getTexMemoized, texClientOf } from "./tex.ts";
 export type { TexCapability, TexClient } from "./tex.ts";
 export {
   chapterNarration,

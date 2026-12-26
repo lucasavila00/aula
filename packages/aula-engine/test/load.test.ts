@@ -12,7 +12,7 @@ const CORE_FILES = Object.keys(CORE);
 
 // The page of the player compiles each core file of the engine for its pool workers. A file of the
 // list that the engine build did not write stops the page: here it is an error.
-test("each core file of the engine component compiles, from one read of each file", { timeout: 30_000 }, async () => {
+test("each core file of the engine component compiles, from one read of each file", { timeout: 10_000 }, async () => {
   const assets = countingAssets();
   await using runStorage = memoryStorage();
   const modules = Object.values(await getEngineModulesMemoized({ assets, runStorage }));
@@ -24,7 +24,7 @@ test("each core file of the engine component compiles, from one read of each fil
   expect(assets.reads.toSorted()).toEqual(CORE_FILES.toSorted());
 });
 
-test("the engine of a bag reads each file one time, for all its calls", { timeout: 30_000 }, async () => {
+test("the engine of a bag reads each file one time, for all its calls", { timeout: 10_000 }, async () => {
   const assets = countingAssets();
   await using runStorage = memoryStorage();
   const bag = { assets, runStorage };
@@ -49,7 +49,7 @@ test("getEngine reads the loaded engine, and before the load it faults with its 
   expect(getEngine(bag)).toBe(client);
 });
 
-test("two clients of the same modules share no state", { timeout: 30_000 }, async () => {
+test("two clients of the same modules share no state", { timeout: 10_000 }, async () => {
   await using runStorage = memoryStorage();
   const modules = await getEngineModulesMemoized({ assets: countingAssets(), runStorage });
   const client = () => engineClient(modules, browserFiles);

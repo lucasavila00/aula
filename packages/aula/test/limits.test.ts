@@ -165,7 +165,7 @@ test("animations nested 100 levels deep play, and one more level is an error at 
 /** `count` points on a straight line across the frame. */
 const points = (count: number): m.Point[] => Array.from({ length: count }, (_, i) => [-6 + (12 * i) / count, 0]);
 
-test("a path of 100 000 curves draws, and one more curve is an error at the call", { timeout: 120_000 }, async () => {
+test("a path of 100 000 curves draws, and one more curve is an error at the call", { timeout: 10_000 }, async () => {
   await using _run = await videoRun(await pageEngine());
   expect(
     await firstError(() => moving((s) => s.add(m.VMobject().setPointsAsCorners(points(100_001)))), 1),
@@ -191,7 +191,7 @@ const grid = (count: number): m.Mobject[] =>
 
 test(
   "a move that shows 20 000 shapes draws, and one more shape is an error at the play",
-  { timeout: 120_000 },
+  { timeout: 10_000 },
   async () => {
     await using _run = await videoRun(await pageEngine());
     expect(await firstError(() => moving((s) => s.play(m.FadeIn(m.VGroup(...grid(20_000))))), 1)).toBeUndefined();
@@ -213,7 +213,7 @@ test(
   },
 );
 
-test("a recording over 1 GiB is an error at the play that goes over", { timeout: 300_000 }, async () => {
+test("a recording over 1 GiB is an error at the play that goes over", { timeout: 10_000 }, async () => {
   await using _run = await videoRun(await pageEngine());
   let line = 0;
   // A curve of 25 000 points that an updater turns on each frame for 20 s: the recording keeps

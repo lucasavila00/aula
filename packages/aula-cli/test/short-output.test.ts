@@ -51,7 +51,7 @@ async function repositoryWithChapter(theme: string, chapter: string): Promise<st
 
 test(
   "aula timeline prints the items of each chapter, the pace and the length",
-  { timeout: 60_000, tags: "program" },
+  { timeout: 10_000, tags: "program" },
   () => {
     const timeline = run(FIXTURES, ["timeline", "--video", "two-columns"]);
     expect(timeline).toEqual({
@@ -124,7 +124,7 @@ const ruleTheme = (findings: number): string => `export default {
 
 test(
   "a repository with 6 findings of one code prints the fix once, caps the code and names --json",
-  { timeout: 60_000, tags: "program" },
+  { timeout: 10_000, tags: "program" },
   async () => {
     const folder = await repositoryWithChapter(ruleTheme(6), CHAPTER);
     try {

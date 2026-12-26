@@ -2341,6 +2341,20 @@ impl Guest for Component {
         let (angle, about) = (num("Rotate", "angle", angle)?, pt("Rotate", "aboutPoint", about)?);
         Ok(AnimationRes::handle(aula_mobject::motion::rotate(&mobject::of(&m), angle, about)))
     }
+    fn rotating(
+        m: mobject::Borrow<'_>,
+        angle: f64,
+        about: Option<(f64, f64)>,
+        edge: (f64, f64),
+    ) -> Result<mobject::AnimHandle, Diagnostic> {
+        use aula_mobject::motion::{Pivot, rotating};
+        let l = "Rotating";
+        let pivot = match about {
+            Some(p) => Pivot::Point(pt(l, "aboutPoint", p)?),
+            None => Pivot::Edge(pt(l, "aboutEdge", edge)?),
+        };
+        Ok(AnimationRes::handle(rotating(&mobject::of(&m), num(l, "angle", angle)?, pivot)))
+    }
     fn move_along_path(
         m: mobject::Borrow<'_>,
         path: mobject::Borrow<'_>,
