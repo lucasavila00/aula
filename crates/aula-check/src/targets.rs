@@ -1,16 +1,85 @@
 //! The videos and the chapter targets of a run.
 
-use crate::bindings::aula::engine::types::{ChapterText, Diagnostic};
-use crate::bindings::exports::aula::engine::engine::{
-    PreviewJob, PreviewRun, PreviewTargetPlan, RunPlan, RunTarget, VideoRun,
-};
+use aula_diagnostic::Diagnostic;
+use aula_stage::ChapterText;
+use serde::{Deserialize, Serialize};
+use ts_rs::TS;
 
-/// The videos of a run (`run-videos`).
-pub(crate) fn run_videos(run: VideoRun, videos: Vec<String>) -> Result<Vec<String>, Diagnostic> {
+/// What a command runs on.
+#[derive(Clone, Debug, Deserialize, TS)]
+pub struct VideoRun {
+    /// The name of the command (`check`, `preview`).
+    pub command: String,
+    /// The entry file of the project, as the messages name it.
+    pub entry: String,
+    /// Whether the project lists a playlist or a library.
+    pub playlist: bool,
+    /// The `--video <id>`.
+    pub only: Option<String>,
+    /// Whether the command needs one video: every command but `check` of whole videos, and `build`.
+    pub one: bool,
+}
+
+/// One target of `check` and `timeline`: a chapter (0 is the title card), and the line of a paragraph in it.
+#[derive(Clone, Debug)]
+pub struct RunTarget {
+    /// The index of the chapter.
+    pub chapter: u32,
+    /// Its name.
+    pub name: String,
+    /// The line of a paragraph.
+    pub line: Option<u32>,
+    /// The folder of its pictures (`<chapter>` or `<chapter>-L<line>`).
+    folder: String,
+}
+
+/// The targets of a command.
+#[derive(Clone, Debug)]
+pub struct RunPlan {
+    /// Each target.
+    pub targets: Vec<RunTarget>,
+    /// The chapters that they need: every chapter when none.
+    pub chapters: Option<Vec<u32>>,
+}
+
+/// One job of `aula preview`.
+#[derive(Clone, Debug, Serialize, TS)]
+pub struct PreviewJob {
+    /// The index of the chapter: 0 is the title card.
+    pub chapter: u32,
+    /// The folder of its pictures.
+    pub folder: String,
+    /// The paragraph to draw (1 is the first one): the whole chapter when none.
+    pub cue: Option<u32>,
+}
+
+/// The targets of `aula preview`, before the text of each chapter is read.
+#[derive(Clone, Debug, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct PreviewTargetPlan {
+    /// The chapters that they need: every chapter when none.
+    pub chapters: Option<Vec<u32>>,
+    /// Whether it draws the thumbnail.
+    pub thumbnail: bool,
+    /// Whether it draws only the thumbnail.
+    pub thumbnail_only: bool,
+}
+
+/// The error of a wrong argument.
+fn wrong_argument(message: impl Into<String>) -> Diagnostic {
+    Diagnostic::error(message).code("wrong-argument")
+}
+
+/// The ids of the videos of a run, in the order of `videos`, those of the project. With `only`, that video; with `one` and
+/// no `only`, the video of a project that is not a playlist.
+///
+/// # Errors
+///
+/// No video has the id `only`, or the command needs one video.
+pub fn run_videos(run: VideoRun, videos: Vec<String>) -> Result<Vec<String>, Diagnostic> {
     let command = &run.command;
     let ids = format!("the ids of the videos: {}", videos.join(", "));
-    let wrong =
-        |message: String| Err(crate::convert::err_code(message, Some(&ids), "wrong-argument"));
+    let wrong = |message: String| Err(wrong_argument(message).hint(ids.as_str()));
     if let Some(only) = run.only {
         if !videos.contains(&only) {
             return wrong(format!("aula {command}: {} has no video {only}", run.entry));
@@ -90,51 +159,54 @@ fn plan_targets(
     Ok((targets, Some(indexes), thumbnail))
 }
 
-/// The targets of `check` and `timeline` (`run-targets`).
-pub(crate) fn run_targets(names: Vec<String>, given: Vec<String>) -> Result<RunPlan, Diagnostic> {
-    let (targets, chapters, _) = plan_targets(&names, &given, false)?;
+/// The targets `given` (`<chapter>`, `<chapter>:<line>`) of `check` and `timeline`, for a video whose chapters have the
+/// names `names`, the title card first: every chapter when none is given.
+///
+/// # Errors
+///
+/// A chapter is not a number of the video.
+pub fn run_targets(names: &[String], given: &[String]) -> Result<RunPlan, Diagnostic> {
+    let (targets, chapters, _) = plan_targets(names, given, false)?;
     Ok(RunPlan { targets, chapters })
 }
 
-/// The targets of `aula preview` (`preview-targets`).
-pub(crate) fn preview_targets(
-    names: Vec<String>,
-    given: Vec<String>,
+/// The targets `given` (`<chapter>`, `<chapter>:<line>`, `thumbnail`) of `aula preview`.
+///
+/// # Errors
+///
+/// A chapter is not a number of the video.
+pub fn preview_targets(
+    names: &[String],
+    given: &[String],
 ) -> Result<PreviewTargetPlan, Diagnostic> {
-    let (targets, chapters, thumbnail) = plan_targets(&names, &given, true)?;
-    Ok(PreviewTargetPlan {
-        jobs: targets.len() as u32,
-        chapters,
-        thumbnail,
-        thumbnail_only: targets.is_empty() && thumbnail,
-    })
+    let (targets, chapters, thumbnail) = plan_targets(names, given, true)?;
+    Ok(PreviewTargetPlan { chapters, thumbnail, thumbnail_only: targets.is_empty() && thumbnail })
 }
 
-/// The jobs of `aula preview` (`preview-jobs`): each target with the cue of its paragraph.
-pub(crate) fn preview_jobs(
-    names: Vec<String>,
-    given: Vec<String>,
-    texts: Vec<ChapterText>,
-) -> Result<PreviewRun, Diagnostic> {
-    let (targets, chapters, thumbnail) = plan_targets(&names, &given, true)?;
+/// The jobs of `aula preview`: each target with the cue of its paragraph. `text` gives the text of a chapter.
+///
+/// # Errors
+///
+/// A chapter is not a number of the video, or a line is in no paragraph.
+pub fn preview_jobs(
+    names: &[String],
+    given: &[String],
+    text: impl Fn(u32) -> Option<ChapterText>,
+) -> Result<Vec<PreviewJob>, Diagnostic> {
+    let (targets, ..) = plan_targets(names, given, true)?;
     let mut jobs = Vec::with_capacity(targets.len());
     for target in targets {
         let cue = match (target.chapter, target.line) {
             (0, _) | (_, None) => None,
             (chapter, Some(line)) => {
-                let text = texts.get(chapter as usize - 1).cloned().ok_or_else(|| {
-                    crate::convert::err_code(
-                        format!("no text of chapter {}", target.name),
-                        None,
-                        "wrong-argument",
-                    )
-                })?;
-                Some(paragraph_cue(text, target.name, line)?)
+                let text = text(chapter)
+                    .ok_or_else(|| wrong_argument(format!("no text of chapter {}", target.name)))?;
+                Some(paragraph_cue(&text, &target.name, line)?)
             }
         };
         jobs.push(PreviewJob { chapter: target.chapter, folder: target.folder, cue });
     }
-    Ok(PreviewRun { jobs, chapters, thumbnail })
+    Ok(jobs)
 }
 
 /// A target `<chapter>:<line>` as its chapter and its line; any other target as a chapter.
@@ -157,21 +229,21 @@ fn chapter_index(count: usize, name: &str) -> Result<usize, Diagnostic> {
         && name.bytes().all(|b| b.is_ascii_digit());
     match name.parse::<usize>() {
         Ok(at) if number && at <= count => Ok(at),
-        _ => Err(crate::convert::err_code(
-            format!(
-                "no chapter '{name}': give the number of the chapter, from 1 to {count} (0 is the title card)"
-            ),
-            Some(
-                "the number of a chapter is its place in chapters, as the chapter list of the page numbers it",
-            ),
-            "wrong-argument",
+        _ => Err(wrong_argument(format!(
+            "no chapter '{name}': give the number of the chapter, from 1 to {count} (0 is the title card)"
+        ))
+        .hint(
+            "the number of a chapter is its place in chapters, as the chapter list of the page numbers it",
         )),
     }
 }
 
-/// The cue of the paragraph that holds a line (`paragraph-cue`).
-pub(crate) fn paragraph_cue(text: ChapterText, name: String, line: u32) -> Result<u32, Diagnostic> {
-    let text = crate::convert::chapter_text(text);
+/// The paragraph (1 is the first one) of the chapter `name` that holds the line `line`.
+///
+/// # Errors
+///
+/// The line is in no paragraph: the error lists where the paragraphs start.
+pub fn paragraph_cue(text: &ChapterText, name: &str, line: u32) -> Result<u32, Diagnostic> {
     if let Some(at) = text.paragraph_at(line) {
         return Ok(at as u32 + 1);
     }
@@ -184,16 +256,18 @@ pub(crate) fn paragraph_cue(text: ChapterText, name: String, line: u32) -> Resul
         Some((last, rest)) if !rest.is_empty() => format!("{} and {last}", rest.join(", ")),
         _ => starts.concat(),
     };
-    Err(crate::convert::err_code(
-        format!("line {line} of {name} is in no paragraph; the paragraphs start at lines {list}"),
-        None,
-        "wrong-argument",
-    ))
+    Err(wrong_argument(format!(
+        "line {line} of {name} is in no paragraph; the paragraphs start at lines {list}"
+    )))
 }
 
 #[cfg(test)]
-mod run_targets_tests {
+mod tests {
+    use aula_diagnostic::Location;
+    use aula_stage::text::ParagraphText;
+
     use super::*;
+
     fn names() -> Vec<String> {
         ["title", "intro", "middle"].map(String::from).to_vec()
     }
@@ -203,7 +277,7 @@ mod run_targets_tests {
     }
 
     fn plan(targets: &[&str]) -> RunPlan {
-        run_targets(names(), given(targets)).unwrap()
+        run_targets(&names(), &given(targets)).unwrap()
     }
 
     fn folders(plan: &RunPlan) -> Vec<(u32, &str, Option<u32>)> {
@@ -232,26 +306,22 @@ mod run_targets_tests {
 
     #[test]
     fn preview_has_thumbnail_and_no_chapter_jobs() {
-        let only = preview_targets(names(), given(&["thumbnail"])).unwrap();
+        let only = preview_targets(&names(), &given(&["thumbnail"])).unwrap();
         assert_eq!(
-            (only.jobs, only.chapters, only.thumbnail, only.thumbnail_only),
-            (0, Some(vec![]), true, true)
+            (only.chapters, only.thumbnail, only.thumbnail_only),
+            (Some(vec![]), true, true)
         );
-        let all = preview_targets(names(), given(&[])).unwrap();
+        let all = preview_targets(&names(), &given(&[])).unwrap();
+        assert_eq!((all.chapters, all.thumbnail, all.thumbnail_only), (None, true, false));
+        let with = preview_targets(&names(), &given(&["thumbnail", "0"])).unwrap();
         assert_eq!(
-            (all.jobs, all.chapters, all.thumbnail, all.thumbnail_only),
-            (3, None, true, false)
-        );
-        let with = preview_targets(names(), given(&["thumbnail", "0"])).unwrap();
-        assert_eq!(
-            (with.jobs, with.chapters, with.thumbnail, with.thumbnail_only),
-            (1, Some(vec![0]), true, false)
+            (with.chapters, with.thumbnail, with.thumbnail_only),
+            (Some(vec![0]), true, false)
         );
     }
 
     #[test]
     fn preview_jobs_have_the_cue_of_the_paragraph_of_a_line() {
-        use crate::bindings::aula::engine::types::{ChapterText, Location, ParagraphText};
         let chapter = ChapterText {
             place: None,
             heading: String::new(),
@@ -266,16 +336,16 @@ mod run_targets_tests {
                 embeds: vec![],
             }],
         };
-        let texts = vec![chapter.clone(), chapter];
-        let run = preview_jobs(names(), given(&["2:5", "0", "1"]), texts).unwrap();
-        let jobs: Vec<_> = run.jobs.iter().map(|j| (j.chapter, j.folder.as_str(), j.cue)).collect();
+        let run =
+            preview_jobs(&names(), &given(&["2:5", "0", "1"]), |_| Some(chapter.clone())).unwrap();
+        let jobs: Vec<_> = run.iter().map(|j| (j.chapter, j.folder.as_str(), j.cue)).collect();
         assert_eq!(jobs, [(2, "middle-L5", Some(1)), (0, "title", None), (1, "intro", None)]);
     }
 
     #[test]
     fn a_chapter_that_is_not_a_number_of_the_video_is_an_error() {
         for wrong in ["3", "intro", "01", "-1", "", "thumbnail"] {
-            let d = run_targets(names(), given(&[wrong])).unwrap_err();
+            let d = run_targets(&names(), &given(&[wrong])).unwrap_err();
             assert_eq!(d.code.as_deref(), Some("wrong-argument"));
             assert_eq!(
                 d.message,
@@ -291,16 +361,15 @@ mod run_targets_tests {
             );
         }
         assert_eq!(
-            run_targets(names(), given(&["x:3"])).unwrap_err().message.split(':').next(),
+            run_targets(&names(), &given(&["x:3"])).unwrap_err().message.split(':').next(),
             Some("no chapter 'x'")
         );
-        assert_eq!(preview_targets(names(), given(&["thumbnail"])).unwrap().jobs, 0);
-        assert!(preview_targets(names(), given(&["x:3"])).is_err());
+        assert_eq!(preview_jobs(&names(), &given(&["thumbnail"]), |_| None).unwrap().len(), 0);
+        assert!(preview_targets(&names(), &given(&["x:3"])).is_err());
     }
 
     #[test]
     fn a_line_in_no_paragraph_lists_where_the_paragraphs_start() {
-        use crate::bindings::aula::engine::types::{Location, ParagraphText};
         let paragraph = |line| ParagraphText {
             place: Some(Location { file: "chapter.ts".into(), line, col: 3 }),
             notes: vec![],
@@ -316,13 +385,13 @@ mod run_targets_tests {
             metaphor: String::new(),
             paragraphs: lines.iter().map(|&l| paragraph(l)).collect(),
         };
-        assert_eq!(paragraph_cue(text(&[5, 9]), "intro".into(), 10).ok(), Some(2));
-        let d = paragraph_cue(text(&[5, 9, 14]), "intro".into(), 2).unwrap_err();
+        assert_eq!(paragraph_cue(&text(&[5, 9]), "intro", 10).ok(), Some(2));
+        let d = paragraph_cue(&text(&[5, 9, 14]), "intro", 2).unwrap_err();
         assert_eq!(
             d.message,
             "line 2 of intro is in no paragraph; the paragraphs start at lines 5, 9 and 14"
         );
-        let one = paragraph_cue(text(&[5]), "intro".into(), 2).unwrap_err();
+        let one = paragraph_cue(&text(&[5]), "intro", 2).unwrap_err();
         assert_eq!(
             one.message,
             "line 2 of intro is in no paragraph; the paragraphs start at lines 5"

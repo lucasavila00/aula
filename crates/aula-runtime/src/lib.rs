@@ -27,7 +27,7 @@
 //!     kept: Arc::new(aula_runtime::Kept::new(8)),
 //!     stop: aula_runtime::RunStop::default(),
 //! };
-//! let exit_code = program.run(&Command::new(CommandName::Check), my_host)?;
+//! let exit_code = program.run(&Command::new(CommandName::Preview), my_host)?;
 //! # Ok(())
 //! # }
 //! ```
@@ -46,7 +46,8 @@
 //! `console` writes a text with its control characters escaped (`\u{1b}`): only a newline and a tab stay. The same is true for
 //! the message of an error and for the text of a diagnostic.
 //!
-//! `run` gets `host`, and no global has it:
+//! `aula check` and `aula timeline` are native code. They do not call `run`: they ask the code only for steps on the project
+//! (see The steps). `run` does the other commands, and it gets `host`, which no global has:
 //!
 //! | Part | What it does |
 //! | --- | --- |
@@ -127,7 +128,7 @@
 //! | `place(url, line, column)` | Gives the file, the line and the column of a place in the code of a module, or null for another URL |
 //! | `mediaSize(path)`, `readMedia(path)` | Give the size and the bytes of a picture, a clip or a font. The path is the one that its import gave. A file that no import loaded has no size. |
 //! | `file(name)` | Gives the path on the disk of a picture or a clip, for `ffmpeg` |
-//! | `graph()` | Gives the modules that the run loaded, and their `import` statements |
+//! | `staticChapters(videos)` | Gives the error of each chapter that loads with the entry, or with a lazy part that is not a chapter |
 //!
 //! An import finds a file as [ADR 16](../../docs/adr/16-lazy-entries.md) says, and it cannot leave the folder of `aula.json`
 //! ([ADR 58](../../docs/adr/58-every-file-is-in-the-folder-of-aula-json.md)). An error of an import, or of the text of
@@ -136,55 +137,55 @@
 //! The code of a drawing gets `project` with only `load`, `name`, `place`, `mediaSize` and `readMedia`, and next to it `wasm`
 //! and `highlight`.
 //!
-//! ### `chapters`
+//! ### The steps
 //!
 //! ```js
-//! export const serve = (host) => (step) => ({ value: { _tag: "Right", right: text(step.video, step.chapter) } });
-//! export const run = async (command, host) => {
-//!   const { value, drawn, printed } = await host.chapters.check(call, (line) => {});
-//!   …
-//! };
+//! export const serve = (host) => async (step) => ({ value: { _tag: "Right", right: valueOf(step) }, last: false });
 //! ```
 //!
-//! The native code does the work on the chapters of a video, on a thread for each call. `aula-narration` has the types
-//! (`chapters`).
+//! The program exports `serve(host)`. It gives a function that does one step: it takes data and gives data. This is all that
+//! the native code asks of the code of a project.
+//!
+//! | Steps | Types | Isolate |
+//! | --- | --- | --- |
+//! | `list`, `load`, `rules`: the videos of the project, what a check reads of them, and the rules of their themes | `aula-check` (`steps`) | The first isolate of the run |
+//! | `read`, `order`, `draw`: one chapter | `aula-narration` (`chapters`) | The other isolates of the run |
+//!
+//! A step is JSON. Its answer has `value`, an `Either`: a `Left` has the diagnostics of an error. The value is JSON, or a copy
+//! as that of `structuredClone` for a drawing that JavaScript gets. `bytes` has the files of the value. After an error, and
+//! after a step that gives `last: true`, the next step of a chapter gets a new isolate.
+//!
+//! Each other isolate has its own thread, loads the same module as the run, and does one step at a time. The number of
+//! isolates follows `Env::cores` and `Host::free_memory`, as that of the threads that draw. Each isolate after the first one
+//! starts only when 1 GB and the memory of an isolate (384 MB) are free at that moment: other runs and programs use the same
+//! memory. The `host` of such an isolate reads the files of the run and changes none. Its output goes to the run with the
+//! result of the step. Each other change, a request and a program are an error. It has no `chapters` and no `checks`, and it
+//! cannot open a project. The end of the run ends each isolate.
+//!
+//! ### `chapters`
+//!
+//! The work on the chapters of a video, for the commands in JavaScript. The native code does it, on a thread for each call.
 //!
 //! | The code calls | What it gets |
 //! | --- | --- |
-//! | `chapters.check(call, working)` | A promise of the check of chapters. The native code reads the chapters, makes the narration script, runs the chapters in order with no clock, predicts the times of the narration, and draws the chapters on them. After an error, it does not draw. `working` gets a line for each part that ended. |
+//! | `chapters.check(call)` | A promise of the check of chapters. The native code reads the chapters, makes the narration script, runs the chapters in order with no clock, predicts the times of the narration, and draws the chapters on them. After an error, it does not draw. |
 //! | `chapters.draw(call)` | A promise of the drawings of chapters on a narration that the caller has |
 //!
 //! `value` is an `Either`, `drawn` has the drawings, and `printed` has what the code of the chapters wrote.
 //!
-//! The code of a chapter runs in another isolate, on its own thread. The isolate loads the same module as the run, calls
-//! `serve(host)`, and then calls the function that `serve` gives, for one step at a time. A step is JSON. Its result has
-//! `value`: JSON, or a copy as that of `structuredClone` for a drawing. After an error, and after a step that gives
-//! `last: true`, the next step gets a new isolate.
-//!
-//! The number of isolates follows `Env::cores` and `Host::free_memory`, as that of the threads that draw. Each isolate after the first one starts only when 1 GB and the memory of an isolate
-//! (384 MB) are free at that moment: other runs and programs use the same memory. The `host` of
-//! an isolate reads the files of the run and changes none. Its output goes to the run with the result of the
-//! step. Each other change, a request and a program are an error. It has no `chapters` and no `checks`, and it cannot open a project. The end of the
-//! run ends each isolate.
-//!
 //! ### `checks`
 //!
-//! ```js
-//! const model = host.checks.model(chapters, options);
-//! const { lines, ok } = host.checks.end({ label, videos: [{ outcome: "checked", model }], … });
-//! ```
-//!
-//! The model of the check of a video, and what the commands print of it. `aula-check` has the types and the work.
+//! The parts of the check that the commands in JavaScript use. `aula-check` has the types and the work.
 //!
 //! | The code calls | What it gets |
 //! | --- | --- |
-//! | `checks.model(chapters, options)` | The model of a video, from what the chapters gave |
-//! | `checks.end(run)` | The lines of `aula check`, and whether it passed |
-//! | `checks.errorJson(name, findings)` | The JSON of an error that stops a command |
-//! | `checks.timelineText(model)`, `checks.timelineJson(model)` | What `aula timeline` prints |
-//! | `checks.wordNotes(script, scope, unclear)` | The notes of the words of a script |
-//! | `checks.previewEnd(checked, timing, written, thumbnail, notes)` | The last lines of `aula preview`, and whether it passed |
-//! | `checks.snapshot(aula, videos, bytes)` | The JSON of the snapshot of a build |
+//! | `checks.runVideos(run, ids)` | The ids of the videos of a command |
+//! | `checks.project(build, steps, line)` | A promise of the check of `aula build`. `steps` is the function of `serve`, and `line` gets each line of the progress. |
+//! | `checks.export(id, loaded)` | A promise of the check of `aula export` |
+//! | `checks.findings(problems)` | The findings of a project that does not load, as a build writes them |
+//! | `checks.previewTargets(names, given)` | The chapters that `aula preview` needs |
+//! | `checks.previewJobs(names, given, texts)` | The jobs of `aula preview` |
+//! | `checks.previewEnd(checked, timing, written, thumbnail)` | The last lines of `aula preview`, and whether it passed |
 //!
 //! ### The version of aula
 //!
@@ -320,6 +321,7 @@
 mod alone;
 mod chapters;
 mod check;
+mod checking;
 mod draw;
 mod drawing;
 mod ffmpeg;

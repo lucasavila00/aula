@@ -80,7 +80,7 @@ struct ParagraphText {
 }
 
 /// The script of a video, and the problems of its text.
-#[derive(Clone, Debug, Serialize, TS)]
+#[derive(Clone, Debug, Serialize, Deserialize, TS)]
 pub struct Script {
     /// The cues of each chapter, the title card first.
     pub cues: Vec<Vec<Cue>>,

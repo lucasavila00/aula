@@ -3,6 +3,10 @@
 //!
 //! | Module | What it has |
 //! | --- | --- |
+//! | `targets` | The videos and the chapters of a command, from its arguments |
+//! | `steps` | The steps that run the code of a project, and what each one gives |
+//! | `modules` | A chapter that loads with the entry, and the facts of a project for the rules of a theme |
+//! | `video` | The check of one video |
 //! | `types` | What a check takes and gives |
 //! | `model` | The model: each finding on its item, on its chapter or on the video, and the counts |
 //! | `text` | The lines of `aula check` and the view of `aula timeline` |
@@ -16,11 +20,15 @@
 //! `src/bin/check-types.rs` gives the types to TypeScript.
 
 pub mod model;
+pub mod modules;
 pub mod preview;
 pub mod run;
 pub mod snapshot;
+pub mod steps;
+pub mod targets;
 pub mod text;
 pub mod types;
+pub mod video;
 
 #[cfg(test)]
 mod tests;

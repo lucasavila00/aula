@@ -42,7 +42,7 @@ import {
 } from "aula-engine/contract";
 import { chapterMixer, type LoadedBed, loadMusicBed, musicStems, pickBed } from "aula-music";
 import { type LocalVideo, paragraphsOf, slideTextSeconds } from "aula-project";
-import type { SiteCapability, FsCapability } from "aula-project/program";
+import type { FsCapability } from "aula-project/program";
 import type { DeclaredRepository } from "aula-engine/site";
 import {
   cueSentences,
@@ -53,7 +53,7 @@ import {
   timeChapter,
 } from "aula-voice";
 
-import type { CommandProjectCapability, ProjectCapability } from "./capabilities.ts";
+import type { ChecksCapability, CommandProjectCapability, ProjectCapability } from "./capabilities.ts";
 import { resolveRepositoryProjects } from "./repository-load.ts";
 
 /** What makes the sound of a video uses. */
@@ -326,13 +326,13 @@ const drawThumbnail: ThumbnailOf = async (project) => {
 export async function mix(
   capabilities: Capabilities<
     | AssetsCapability
+    | ChecksCapability
     | FsCapability
     | LogCapability
     | NarratorCapability
     | CommandProjectCapability
     | ProjectCapability
     | RunStorageCapability
-    | SiteCapability
   >,
   cwd: string,
   declared: DeclaredRepository,

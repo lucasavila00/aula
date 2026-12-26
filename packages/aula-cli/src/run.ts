@@ -9,11 +9,16 @@ import type { Capabilities } from "@beff/diy";
 import type { ResolvedVideo } from "@beff/aula";
 import { wrongArgument, type AssetsCapability, getEngine, type Host, type RunStorageCapability } from "aula-engine";
 import type { Command } from "aula-engine/command";
-import type { CommandProjectCapability, DrawCapability, EnvCapability, FfmpegCapability } from "./capabilities.ts";
+import type {
+  ChaptersCapability,
+  ChecksCapability,
+  CommandProjectCapability,
+  DrawCapability,
+  EnvCapability,
+  FfmpegCapability,
+} from "./capabilities.ts";
 import type { SiteCapability, FsCapability } from "aula-project/program";
-import type { ChapterWork, ChecksCapability } from "aula-video";
 import type { NarratorCapability } from "aula-voice";
-import type { ChapterPrint } from "./chapter-steps.ts";
 import * as commands from "./commands.ts";
 
 /** The repository of a command (absolute): the current folder `cwd`, or the folder of `--repository`. */
@@ -27,10 +32,11 @@ export function argumentAt({ positional }: Command, index: number): string {
 }
 
 /** Runs `command`, whose name is `name`, on `project`, which the CLI entry loaded; resolves true when it found no error. `cwd` is the
- * working directory of the command line: paths are relative to it. `work` does the steps of its chapters. */
+ * working directory of the command line: paths are relative to it. */
 export async function run(
   capabilities: Capabilities<
     | AssetsCapability
+    | ChaptersCapability
     | ChecksCapability
     | CommandProjectCapability
     | DrawCapability
@@ -43,22 +49,20 @@ export async function run(
     | SiteCapability
   >,
   cwd: string,
-  name: "timeline" | "preview" | "export",
+  name: "preview" | "export",
   command: Command,
   project: ResolvedVideo,
   files: Host,
-  work: ChapterWork & ChapterPrint,
 ): Promise<boolean> {
   const { positional } = command;
-  // `preview` and `timeline` time the cues with the durations of the live voice (#1384).
+  // `preview` times the cues with the durations of the live voice (#1384).
   if (name === "preview") {
     const out = path.resolve(cwd, argumentAt(command, 0));
-    return await commands.preview(capabilities, project, out, positional.slice(1), command.noGuides, files, work);
+    return await commands.preview(capabilities, project, out, positional.slice(1), command.noGuides, files);
   }
-  if (name === "timeline") return await commands.timeline(capabilities, project, positional, command.json, files, work);
   const format = getEngine(capabilities).engine.exportFormat(command.resolution, command.fps);
   const file = argumentAt(command, 0);
-  return await commands.exportVideo(capabilities, cwd, project, file, format, command.captions, files, work);
+  return await commands.exportVideo(capabilities, cwd, project, file, format, command.captions, files);
 }
 
 /** The options of `build`: the repository and the output folder (absolute), the base path (null: the
