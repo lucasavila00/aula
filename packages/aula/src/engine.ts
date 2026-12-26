@@ -3032,15 +3032,15 @@ export interface ImageOptions {
  * imported file: `import shot from "./pictures/shot.png"`, then `m.Image(shot)`. PNG, JPEG and
  * WebP are shown as they are, a GIF shows its first frame, and an SVG is a picture. It is 2 units
  * high, as wide as the file's ratio gives. `aula check` reports a file that is not a picture or
- * that is too large at the line of this call. Make it in a move, in the timeline or in a card (the
- * title card too). A picture has no stroke. */
+ * that is too large at the line of this call. Make it in a move, in the timeline, in a card (the
+ * title card too) or in the function of a thumbnail. A picture has no stroke. */
 export function Image(file: Asset, opts: ImageOptions = {}): Mobject {
   const used = new Error("m.Image");
   const { height, width } = opts;
   if (placing == null) {
     fault(
       `m.Image(${JSON.stringify(isAsset(file) ? file.file : file)}): called outside a chapter`,
-      "make the picture in the timeline, in a move or in a card, which run in a chapter",
+      "make the picture in the timeline, in a move, in a card or in the function of the thumbnail, not at the top of a module",
     );
   }
   const found = placing.asset(file, used, "m.Image");
@@ -4361,11 +4361,10 @@ function clipFile(
 // The frames of this module are never the line of a use of a file.
 ownModule(new Error("engine.ts"));
 
-/** The chapter that runs: where `m.Image` finds its file. */
+/** The chapter, the thumbnail or the construct that runs: where `m.Image` finds its file. */
 let placing: ChapterSlot | undefined | null;
 
-/** `slot` is the chapter that runs until the scope ends (`using`); then the chapter before it is
- * again, also after an error. */
+/** `slot` is what runs until the scope ends (`using`); then the one before it is again, also after an error. */
 function placed(slot: ChapterSlot): Disposable {
   const before = placing;
   placing = slot;
@@ -4763,6 +4762,7 @@ export interface SceneRun {
  * `m.Image`. */
 export function drawScene(draw: (s: Scene) => void, slot: ChapterSlot): SceneRun {
   const handle = engine().Chapter.scene();
+  using _chapterSlot = placed(slot);
   draw(Scene.of(handle, slot));
   handle.finish();
   const trace = parseJson(handle.trace());

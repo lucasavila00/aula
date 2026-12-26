@@ -6,6 +6,7 @@ import path from "node:path";
 
 import { expect, test } from "vitest";
 
+import { copiedFixture } from "../copied-fixture.ts";
 import { decodePng, diff } from "../png.ts";
 import { aula, liveFiles, NO_PROGRAMS, ROOT, ROUNDING, repositoryIn, temporary, writeFiles } from "./run.ts";
 
@@ -25,6 +26,13 @@ async function repository(kind: Parameters<typeof repositoryIn>[1]) {
     run: (args: readonly string[], input: string) => aula(args, { cwd, out, input, env: NO_PROGRAMS }),
     [Symbol.asyncDispose]: temp[Symbol.asyncDispose],
   };
+}
+
+/** The red, green and blue of the PNG file `file` at `x` and `y`, from 0 to 1. */
+function pixel(file: Buffer | null | undefined, x: number, y: number): number[] {
+  const { width, height, rgba } = decodePng(file ?? Buffer.of());
+  const at = (Math.round(y * height) * width + Math.round(x * width)) * 4;
+  return [...rgba.subarray(at, at + 3)];
 }
 
 /** The names of the first `count` motion stills. */
@@ -82,6 +90,31 @@ two-columns: 1 error, 0 warnings, 0 open moves, 0 notes
     stderr: "",
     files: new Map(),
   });
+});
+
+test("preview draws the image of a thumbnail", { tags: ["program"], timeout: 60_000 }, async () => {
+  await using temp = await temporary();
+  const cwd = temp.at("repository");
+  const out = temp.at("out");
+  await copiedFixture("image-scene", cwd, path.join(cwd, "shared/example-kit"));
+  await writeFiles(cwd, {
+    "aula.json": JSON.stringify({ entry: "./index.ts", theme: "./theme.ts", language: "en" }),
+    "theme.ts": "export default {};\n",
+  });
+  const preview = () => aula(["preview", out, "thumbnail"], { cwd, out, input: "", env: NO_PROGRAMS });
+
+  const drawn = await preview();
+  expect({ ...drawn, files: null }).toEqual({ code: 0, stdout: "<out>/thumbnail.png\n", stderr: "", files: null });
+  // The left circle of the SVG file.
+  expect(pixel(drawn.files.get("thumbnail.png"), 0.37, 0.5)).toEqual([255, 179, 71]);
+
+  await fs.writeFile(path.join(cwd, "pictures/diagram.svg"), "<svg");
+  const failed = await preview();
+  expect([failed.code, failed.stdout, failed.files.size]).toEqual([
+    1,
+    expect.stringMatching(/^thumbnail\.ts\n {2}4:\d+ error\[asset-file\]: m\.Image: "pictures\/diagram\.svg" /),
+    0,
+  ]);
 });
 
 // #861: a transform of a group of many objects into a path of many points stored the outline of each object
