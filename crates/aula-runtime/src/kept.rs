@@ -36,6 +36,11 @@ impl Kept {
         }
     }
 
+    /// Frees the work spaces of the models. The next sentence makes one again. Call it when no run goes on.
+    pub fn trim(&self) {
+        self.models.trim();
+    }
+
     /// The number of a new run.
     pub(crate) fn new_run(&self) -> u64 {
         self.last_run.fetch_add(1, Ordering::Relaxed) + 1

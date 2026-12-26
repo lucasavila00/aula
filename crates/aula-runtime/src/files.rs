@@ -2,7 +2,8 @@
 //! a program of the person has it, and `Folders` is some folders and nothing else.
 #![expect(clippy::missing_errors_doc, reason = "each error is that of the system")]
 
-use std::io;
+use std::io::{self, Write};
+use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt};
 use std::path::{Path, PathBuf};
 
 use cap_std::ambient_authority;
@@ -67,15 +68,21 @@ macro_rules! entries {
 }
 
 /// The whole disk, with the rights of this process.
-#[derive(Clone, Copy, Debug)]
-pub struct Disk;
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Disk {
+    /// The rights that a new file or folder does not get, more than those of the umask of this process. A process that
+    /// works for one person has 0 here. The daemon has the umask 0, and the one of each client is here.
+    pub umask: u32,
+}
 
 impl Files for Disk {
     fn read(&self, path: &Path) -> io::Result<Vec<u8>> {
         std::fs::read(path)
     }
     fn write(&self, path: &Path, bytes: &[u8]) -> io::Result<()> {
-        std::fs::write(path, bytes)
+        let mut open = std::fs::OpenOptions::new();
+        open.write(true).create(true).truncate(true).mode(0o666 & !self.umask);
+        open.open(path)?.write_all(bytes)
     }
     fn list(&self, path: &Path) -> io::Result<Vec<(String, Kind)>> {
         entries!(std::fs::read_dir(path)?)
@@ -85,7 +92,7 @@ impl Files for Disk {
         Ok((Kind::new(found.is_symlink(), found.is_dir()), found.len()))
     }
     fn make_folder(&self, path: &Path) -> io::Result<()> {
-        std::fs::create_dir_all(path)
+        std::fs::DirBuilder::new().recursive(true).mode(0o777 & !self.umask).create(path)
     }
     fn remove_file(&self, path: &Path) -> io::Result<()> {
         std::fs::remove_file(path)

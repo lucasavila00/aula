@@ -13,14 +13,18 @@ path = "src/main.rs"
 
 [dependencies]
 aula-contract.workspace = true
+aula-daemon.workspace = true
+aula-daemon-contract.workspace = true
 aula-diagnostic.workspace = true
 aula-runtime.workspace = true
-nix = { version = "0.32", default-features = false }
-rustix = { version = "1", features = ["process"] }
+nix = { version = "0.32", default-features = false, features = ["signal"] }
+rustix = { version = "1", features = ["fs", "process", "stdio"] }
 serde = { version = "1", features = ["derive"] }
 serde_json.workspace = true
 signal-hook = { version = "0.4", default-features = false }
-sysinfo = { version = "0.38", default-features = false, features = ["system"] }
+
+[build-dependencies]
+serde_json.workspace = true
 
 [lints]
 workspace = true

@@ -30,6 +30,7 @@ export default AulaChapter({
 ```
 
 - `timeline` makes the objects and returns the items. aula calls it again for each pass. Each call must return the same items: use no `Date` or `Math.random`.
+- The time zone of the code is UTC, and its language is `en-US`, on each computer.
 - Make every object in `timeline`, not at the module top: the engine frees the objects of a pass when it ends.
 - An object that a move makes and a later move uses: `let x: T;` before `return [`.
 - aula draws the cards and the docked heading (`m.card`). Keep the picture below the heading.

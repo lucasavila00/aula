@@ -11,6 +11,9 @@ use aula_diagnostic::Diagnostic;
 use aula_runtime::{Disk, Files, Kind, StepResult, TSCONFIG, error_text};
 use nix::errno::Errno;
 
+/// The disk, with the umask of the person.
+const DISK: Disk = Disk { umask: 0 };
+
 /// The package managers, by the name of their lockfile.
 const LOCKFILES: [(&str, &str); 5] = [
     ("pnpm-lock.yaml", "pnpm"),
@@ -90,7 +93,7 @@ impl Install<'_> {
         let hint = format!("ask the person to allow writes to {}", self.folder.display());
         self.step(&format!("write {name}"), hint, || {
             make_parent(&file)?;
-            told(Disk.write(&file, text.as_bytes()), || format!("open '{}'", file.display()))
+            told(DISK.write(&file, text.as_bytes()), || format!("open '{}'", file.display()))
         });
     }
 
@@ -113,7 +116,7 @@ impl Install<'_> {
     /// Links each skill of the installed `@beff/aula-method`.
     fn skills(&mut self) {
         let skills = self.folder.join(SKILLS);
-        let listed = told(Disk.list(&skills), || format!("scandir '{}'", skills.display()));
+        let listed = told(DISK.list(&skills), || format!("scandir '{}'", skills.display()));
         let mut skills = match listed {
             Ok(skills) => skills,
             Err(_) if self.dry_run => {
@@ -145,7 +148,7 @@ impl Install<'_> {
         let at = self.folder.join(&name);
         let target = self.folder.join(SKILLS).join(skill);
         let text = format!("link {name} to {SKILLS}/{skill}");
-        let found = Disk.stat(&at, false).ok().map(|(kind, _)| kind);
+        let found = DISK.stat(&at, false).ok().map(|(kind, _)| kind);
         if let Some(kind @ (Kind::File | Kind::Folder)) = found {
             let kind = if kind == Kind::File { "a file" } else { "a folder" };
             let hint = format!("remove or rename {name}, then run {INSTALL_COMMAND} again");
@@ -156,7 +159,7 @@ impl Install<'_> {
         );
         let removed = found.is_none()
             || self.step(&format!("remove {name}"), hint.clone(), || {
-                told(Disk.remove_file(&at), || format!("unlink '{}'", at.display()))
+                told(DISK.remove_file(&at), || format!("unlink '{}'", at.display()))
             });
         if removed {
             self.step(&text, hint, || {
@@ -179,7 +182,7 @@ fn package_manager(folder: &Path) -> &'static str {
 
 /// True when a file, a folder or a link is at `path`.
 fn exists(path: &Path) -> bool {
-    Disk.stat(path, false).is_ok()
+    DISK.stat(path, false).is_ok()
 }
 
 /// Runs a command of the package manager in `folder`, with its output on the output of this program. The error is
@@ -204,7 +207,7 @@ fn start(command: &str, args: &[String], folder: &Path) -> Result<(), String> {
 /// Makes the folder of `path`, and gives it.
 fn make_parent(path: &Path) -> Result<&Path, String> {
     let parent = path.parent().unwrap_or(Path::new("/"));
-    told(Disk.make_folder(parent), || {
+    told(DISK.make_folder(parent), || {
         // The first folder that is not there is the one that failed.
         let failed = parent.ancestors().take_while(|folder| !folder.exists()).last();
         format!("mkdir '{}'", failed.unwrap_or(parent).display())
