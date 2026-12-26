@@ -9,6 +9,7 @@
 | Which commands? | `check`, `timeline`, `preview`, `draw`, `build`, `export` and `mix`. `install`, `narrate`, `--help` and `--version` run no code of a video: they run in the process of the command. |
 | How many daemons? | One for each build of the program and each user. All projects share it. |
 | When does it start and end? | The first command starts it. It ends after 10 minutes with no command, when its program file is replaced, or with `aula daemon stop`. |
+| What about the type checker? | One `tsc` stays open for each project, as the TypeScript of an editor does. The commands of the project take turns: one question at a time. It ends after 10 minutes with no command of the project. When it fails, the command that asked it gets the error, and the next command starts a new one. |
 | What does it keep? | What aula made: the compiled engine and the voice models. Nothing that the code of a video made: each command runs that code in new isolates. |
 | What if it cannot start, or a command cannot reach it? | The command ends with an error that names `--isolation process`. It never chooses another way alone. |
 | What if it crashes? | Its commands end with an error and the last lines of its log. The next command starts a new one. A command never runs a second time. |
@@ -60,6 +61,6 @@ The limits of `ulimit` and the cgroup of a command do not reach the daemon.
 
 ## Consequences
 
-- The daemon uses about 200 MB for 10 minutes after the last command.
+- The daemon uses about 200 MB for 10 minutes after the last command, and the `tsc` of each project about 100 MB more.
 - The daemon lives in the cgroup or the container of its first command, and ends with it. In CI, it ends with the job.
 - A command in a sandbox or a container that sees another file system than the daemon gets the error, not wrong files. The check compares the namespaces of the two processes on Linux. A sandbox with no namespaces that permits sockets is not seen.

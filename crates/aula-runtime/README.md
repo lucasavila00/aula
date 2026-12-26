@@ -71,7 +71,7 @@ The types of a file are correct before its code runs ([ADR 51](../../docs/adr/51
 
 | The code calls | What the check does |
 | --- | --- |
-| `types.start(repository)`, before the bundle | It starts `tsc`, the native TypeScript of `Host::tsc`, and reads the project. It gives a promise of the type errors. |
+| `types.start(repository)`, before the bundle | `tsc`, the native TypeScript of `Host::tsc`, reads the project. When no `tsc` is open for the project, it starts one. It gives a promise of the type errors. |
 | `types.bundled(bundle)` | It looks for the errors of the entry, and of the files that the entry imports with a statement. It gives a promise that ends when there is none. |
 | `importModule`, or an `import()`, of the file of a lazy part of the bundle | It looks for the errors of the module of the part, and of the files that it imports with a statement. With none, the code of the part runs. Parts that load together are one question. |
 
@@ -80,7 +80,7 @@ caller gives the promise a race with its work. A check that fails rejects the pr
 run also while it waits.
 
 `tsc --api` gets JSON-RPC messages on its stdin. It opens no file of the project: it asks for each one, and gets it
-from the files of `fs`, by the rule of an import. `tsc` ends with the run. It also ends when its stdin closes, thus at
+from the files of `fs`, by the rule of an import. It stays open in `kept`, and the runs of the project take turns: one question at a time. It also ends when its stdin closes, thus at
 each end of this process.
 
 The other isolates of a run do not check: the run gives them the work on a lazy part after it loaded the part itself.
@@ -240,7 +240,7 @@ So code that a person does not trust runs in a process of its own, and another p
 
 | Part of `Program` | What it does |
 | --- | --- |
-| `kept` | The process keeps the compiled WebAssembly modules and the weights of `voice` in it. The next run does not make them again. Each run has new isolates, so no value of its code is there in the next run. |
+| `kept` | The process keeps the compiled WebAssembly modules and the weights of `voice` in it. The next run does not make them again. It also keeps one `tsc` open for each project, until the process calls `Kept::end_unused`. Each run has new isolates, so no value of its code is there in the next run. |
 | `kept`, for runs at the same time | The runs share the cores: together, they do no more steps in other isolates and no more jobs at the same time than `Kept::new` got cores. The next free place goes to the run that has the fewest places. |
 | `stop` | `RunStop::stop` ends the run from another thread, as a limit does: also the other isolates and the jobs. |
 

@@ -145,6 +145,28 @@ test("each level gives the same answer, after each change", LIMITS, async () => 
   expect(codes).toEqual([0, 0, 1, 0]);
 });
 
+test("four commands at the same time see each change of the types", LIMITS, async () => {
+  await using daemon = await daemonFolder();
+  const cwd = await daemon.repository("repository");
+  const chapter = path.join(cwd, "a-bank-in-two-columns.ts");
+  const good = await fs.readFile(chapter, "utf8");
+  const uses = `import { side } from "./side.ts";\n${good}\nexport const twice: number = side;\n`;
+  const steps = [
+    { file: chapter, text: uses, code: 1 },
+    { file: path.join(cwd, "side.ts"), text: "export const side = 1;\n", code: 0 },
+    { file: path.join(cwd, "side.ts"), text: 'export const side = "a";\n', code: 1 },
+    { file: chapter, text: good, code: 0 },
+  ];
+  for (const { file, text, code } of steps) {
+    await fs.writeFile(file, text);
+    const [alone, ...shared] = await Promise.all(
+      ["process", "none", "none", "none", "none"].map((level) => daemon.run(cwd, ["check", "--isolation", level])),
+    );
+    expect(alone?.code).toBe(code);
+    for (const one of shared) expect(one).toEqual(alone);
+  }
+});
+
 test("the commands of all projects share one daemon", LIMITS, async () => {
   await using daemon = await daemonFolder();
   const folders = await Promise.all(["one", "two"].map((name) => daemon.repository(name)));
