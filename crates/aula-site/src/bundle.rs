@@ -13,7 +13,7 @@ use ts_rs::TS;
 use crate::CodeOutput;
 
 /// What the bundler bundles.
-#[derive(Debug, Deserialize, TS)]
+#[derive(Debug, PartialEq, Eq, Deserialize, TS)]
 pub struct BundleInput {
     /// The absolute path of the root of the tree.
     pub root: String,

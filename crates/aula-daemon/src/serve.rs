@@ -154,6 +154,8 @@ impl Shared {
     /// Waits until the daemon leaves and no command runs: the reason. While no command runs, it looks for a reason.
     fn until_the_end(&self) -> &'static str {
         loop {
+            // A project goes as the daemon does: after the same time with no use.
+            self.kept.forget_unused(self.daemon.idle);
             let state = self.state();
             let quiet = state.running.is_empty();
             if let Some(why) = state.leaving.filter(|_| quiet) {
@@ -210,6 +212,7 @@ impl Shared {
             typescript: (*typescript).to_owned(),
             log: place.log.display().to_string(),
             running: self.state().running.values().map(|one| one.shown.clone()).collect(),
+            projects: self.kept.projects().iter().map(|one| one.display().to_string()).collect(),
         }
     }
 

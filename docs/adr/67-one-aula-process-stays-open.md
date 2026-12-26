@@ -9,7 +9,7 @@
 | Which commands? | `check`, `timeline`, `preview`, `draw`, `build`, `export` and `mix`. `install`, `narrate`, `--help` and `--version` run no code of a video: they run in the process of the command. |
 | How many daemons? | One for each build of the program and each user. All projects share it. |
 | When does it start and end? | The first command starts it. It ends after 10 minutes with no command, when its program file is replaced, or with `aula daemon stop`. |
-| What does it keep? | What aula made: the compiled engine and the voice models. Nothing that the code of a video made: each command runs that code in new isolates. |
+| What does it keep? | [What aula made](#what-stays-in-memory). Nothing that the code of a video made: each command runs that code in new isolates. |
 | What if it cannot start, or a command cannot reach it? | The command ends with an error that names `--isolation process`. It never chooses another way alone. |
 | What if it crashes? | Its commands end with an error and the last lines of its log. The next command starts a new one. A command never runs a second time. |
 
@@ -50,6 +50,26 @@ The limits are outside the process that they are for. So they also hold when the
 | The arguments, the current folder, the home folder, the folder for temporary files, the environment variables, the umask, and the text on stdin for `draw` | The time zone UTC, the language `en-US`, and the low priority |
 
 The limits of `ulimit` and the cgroup of a command do not reach the daemon.
+
+### What stays in memory
+
+| What | For how long |
+| --- | --- |
+| The compiled engine and the voice models | Until the end of the daemon |
+| The last bundle of each of the last 8 projects. A project is the folder of an `aula.json`. | Until no command used the project for 10 minutes |
+
+**A kept bundle is used only when it is the bundle that aula would make now.** The bundler gets each file from aula, so aula writes down each of its questions and the answer ([`recorded.rs`](../../crates/aula-runtime/src/recorded.rs)). The next command asks all of them again:
+
+| Question | Answer that must be the same |
+| --- | --- |
+| The bytes of a file | Their SHA-256 |
+| What is at a path | A file, a folder or nothing, and its size |
+| The names in a folder | The names and their kinds |
+| The path with no link in it | The path |
+
+One other answer, and aula makes a new bundle. So a file that was not there and is there now counts too. No file time is used, and nothing watches the files. A file that changes while the bundler works gives two answers to one question: aula does not keep that bundle.
+
+The absolute path of the project is a part of what must be equal, so a project never gets the bundle of another one.
 
 ## Why
 

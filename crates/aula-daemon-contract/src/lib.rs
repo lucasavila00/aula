@@ -123,6 +123,8 @@ pub struct Status {
     pub log: String,
     /// The commands that run, in the order of their start.
     pub running: Vec<Running>,
+    /// The folder of each project that it keeps, the one with the newest use last.
+    pub projects: Vec<String>,
 }
 
 /// A command that runs.

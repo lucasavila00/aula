@@ -18,6 +18,11 @@ use aula_runtime::{
 /// The memory of the computer of the tests: the heap of an isolate is soon full.
 const MEMORY: u64 = 256 << 20;
 
+/// What a new process keeps: nothing.
+pub fn new_kept() -> Arc<Kept> {
+    Arc::new(Kept::new(4))
+}
+
 /// The program of `modules`, whose entry is `main.js`. It keeps nothing from another run.
 pub fn program(modules: &BTreeMap<String, Module>) -> Program<'_> {
     Program {
@@ -25,7 +30,7 @@ pub fn program(modules: &BTreeMap<String, Module>) -> Program<'_> {
         entry: "main.js",
         memory: MEMORY,
         step: Duration::from_secs(10),
-        kept: Arc::new(Kept::new(4)),
+        kept: new_kept(),
         stop: RunStop::default(),
     }
 }

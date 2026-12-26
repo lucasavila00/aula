@@ -217,7 +217,7 @@
 //!
 //! | Part of `Program` | What it does |
 //! | --- | --- |
-//! | `kept` | The process keeps the compiled WebAssembly modules and the weights of `voice` in it. The next run does not make them again. Each run has new isolates, so no value of its code is there in the next run. |
+//! | `kept` | The process keeps the compiled WebAssembly modules and the weights of `voice` in it. The next run does not make them again. It also keeps the last bundle of each of the last 8 projects, and `host.bundle` gives it when each file that the bundler read is the same. The process calls `forget_unused` for the projects that nobody uses. Each run has new isolates, so no value of its code is there in the next run. |
 //! | `kept`, for runs at the same time | The runs share the cores: together, they do no more steps in other isolates and no more jobs at the same time than `Kept::new` got cores. The next free place goes to the run that has the fewest places. |
 //! | `stop` | `RunStop::stop` ends the run from another thread, as a limit does: also the other isolates and the jobs. |
 //!
@@ -250,7 +250,9 @@ mod modules;
 mod network;
 mod outside;
 mod platform;
+mod projects;
 mod proxy;
+mod recorded;
 mod run;
 mod site;
 mod types;

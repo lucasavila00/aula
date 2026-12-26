@@ -63,7 +63,7 @@ The first command starts the background process. It ends 10 minutes after the la
 
 | Command | What it does | Exit code |
 | --- | --- | --- |
-| `aula daemon status` | It prints the build and the version of TypeScript. Then it prints the process id (`pid`), the path of the log (`log`), and one line `running: <folder>: aula <arguments>` for each command that runs. | 0, or 1 when no background process runs |
+| `aula daemon status` | It prints the build and the version of TypeScript. Then it prints the process id (`pid`), the path of the log (`log`), one line `running: <folder>: aula <arguments>` for each command that runs, and one line `keeps: <folder>` for each project whose bundle it keeps. | 0, or 1 when no background process runs |
 | `aula daemon stop` | It ends the background process and the commands that run in it. | 0 |
 
 ## Exit codes

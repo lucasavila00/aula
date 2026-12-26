@@ -8,7 +8,18 @@ import { expect, test } from "vitest";
 
 import { decodePng, diff } from "../png.ts";
 import { AULA } from "../program.ts";
-import { aula, NO_PROGRAMS, type Ran, ROUNDING, repositoryIn, said, startAula, temporary, temporaryIn } from "./run.ts";
+import {
+  aula,
+  NO_PROGRAMS,
+  type Ran,
+  ROUNDING,
+  repositoryIn,
+  said,
+  startAula,
+  temporary,
+  temporaryIn,
+  writeFiles,
+} from "./run.ts";
 
 /** The parent of the folders with a socket: the path of a socket is short, and the temporary folder of macOS is long. */
 const SHORT = "/tmp";
@@ -135,14 +146,29 @@ test("each level gives the same answer, after each change", LIMITS, async () => 
   const good = await fs.readFile(chapter, "utf8");
   const changed = good.replace("it owes deposits.", "it owes many deposits.");
   expect(changed).not.toBe(good);
+  /** The place of an error in a module that does not build has the temporary folder of its run. */
+  const check = async (isolation: readonly string[]): Promise<Ran> => {
+    const ran = await daemon.run(cwd, ["check", "--json", ...isolation]);
+    return { ...ran, stdout: ran.stdout.replaceAll(/aula-repository-\w+/g, "aula-repository") };
+  };
   const codes: (number | null | undefined)[] = [];
-  for (const text of [good, changed, `${good}\nthrow new Error("no");\n`, good]) {
-    await fs.writeFile(chapter, text);
-    const shared = await daemon.run(cwd, ["check", "--json"]);
-    expect(await daemon.run(cwd, ["check", "--json", "--isolation", "process"])).toEqual(shared);
-    codes.push(shared.code);
+  const more = 'import { TEXT } from "./more.ts";\nconsole.log(TEXT);\n';
+  const steps: Readonly<Record<string, string>>[] = [
+    { "a-bank-in-two-columns.ts": good },
+    { "a-bank-in-two-columns.ts": changed },
+    { "a-bank-in-two-columns.ts": `${more}${good}` },
+    { "more.ts": 'export const TEXT = "one";\n' },
+    { "more.ts": 'throw new Error("no");\nexport const TEXT = "one";\n' },
+  ];
+  for (const files of steps) {
+    await writeFiles(cwd, files);
+    const [shared, own] = await Promise.all([[], ["--isolation", "process"]].map((isolation) => check(isolation)));
+    expect(own).toEqual(shared);
+    codes.push(shared?.code);
   }
-  expect(codes).toEqual([0, 0, 1, 0]);
+  expect(codes).toEqual([0, 0, 1, 0, 1]);
+  const { stdout } = await daemon.run(cwd, ["daemon", "status"]);
+  expect(stdout).toContain(`\nkeeps: ${cwd}\n`);
 });
 
 test("the commands of all projects share one daemon", LIMITS, async () => {

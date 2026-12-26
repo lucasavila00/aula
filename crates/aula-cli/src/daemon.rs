@@ -235,6 +235,9 @@ fn status() -> Result<i32, Box<dyn Error>> {
     for command in status.running {
         println!("running: {}: aula {}", command.cwd, command.args.join(" "));
     }
+    for project in status.projects {
+        println!("keeps: {project}");
+    }
     Ok(0)
 }
 

@@ -8,14 +8,10 @@ use std::thread;
 use std::time::Duration;
 
 use aula_runtime::{Folders, Kept, Program, RunError, RunStop};
-use support::{host, program};
+use support::{host, new_kept, program};
 
 fn no_files() -> Folders {
     Folders::open::<&str>([]).expect("no folder opens")
-}
-
-fn new_kept() -> Arc<Kept> {
-    Arc::new(Kept::new(4))
 }
 
 /// Runs `body` as the body of `run`, with `kept`: the text that it writes.

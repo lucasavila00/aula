@@ -18,7 +18,7 @@ use crate::modules::import_module;
 use crate::run::{State, string};
 use crate::types::questions;
 use crate::web::{IN_HEAP, bytes, method, number, throw_type};
-use crate::{Env, bundle, draw, highlight, isolates, outside, site, voice, wasm};
+use crate::{Env, draw, highlight, isolates, outside, site, voice, wasm};
 
 pub type Scope<'a, 's, 'i> = &'a mut v8::PinScope<'s, 'i>;
 pub type Args<'s> = v8::FunctionCallbackArguments<'s>;
@@ -485,11 +485,13 @@ fn first_frame(scope: Scope<'_, '_, '_>, args: Args<'_>, given: Return<'_>) {
 /// `bundle(repository)`: a promise of the bundle, or of the errors of the repository.
 fn bundle_repository(scope: Scope<'_, '_, '_>, args: Args<'_>, given: Return<'_>) {
     let Some(input) = json::<BundleInput>(scope, &args, "bundle") else { return };
-    let State { host, files, .. } = State::of(scope);
-    let (cores, files) = (host.env().cores, Arc::clone(files));
+    let State { host, files, kept, .. } = State::of(scope);
+    let (cores, files, kept) = (host.env().cores, Arc::clone(files), Arc::clone(kept));
     jobs::start(scope, given, move |_| {
-        let bundle = Either::from(bundle::bundle(files, &input, cores)?);
-        serde_json::to_string(&bundle).map(Done::Json).map_err(|error| error.to_string().into())
+        let bundled = kept.projects.bundle(files, input, cores)?;
+        serde_json::to_string(&Either::from(bundled.as_ref().as_ref()))
+            .map(Done::Json)
+            .map_err(|error| error.to_string().into())
     });
 }
 
