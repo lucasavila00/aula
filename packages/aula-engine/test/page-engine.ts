@@ -63,21 +63,28 @@ export async function hostedFile({ sha256 }: PinnedFile): Promise<Uint8Array> {
   return readFile(at);
 }
 
-/** The bytes of the weight file of the live voice of `language`. */
-export async function voiceWeights(language: NarrationLanguage): Promise<Uint8Array> {
+/** The weight file of the live voice of `language`. */
+async function weightFile(language: NarrationLanguage): Promise<PinnedFile> {
   const { catalog } = await getEngineMemoized(bag);
   const [weights] = catalogVoice(catalog, catalogLanguage(catalog, language).defaultVoice).files;
   if (weights == null) throw new Error(`the live voice of ${language} has no weight file`);
-  return hostedFile(weights);
+  return weights;
 }
 
-/** Gets the files that the narrator of `language` needs into the asset cache: the weight file and the model of its G2P. */
-export async function narratorFiles(language: NarrationLanguage): Promise<void> {
+/** The bytes of the weight file of the live voice of `language`. */
+export const voiceWeights = async (language: NarrationLanguage): Promise<Uint8Array> =>
+  hostedFile(await weightFile(language));
+
+/** Gets the files that the narrator of `language` needs into the asset cache: the weight file and the model of its G2P.
+ * It gives the names of their folders there. */
+export async function narratorFiles(language: NarrationLanguage): Promise<string[]> {
   const { catalog } = await getEngineMemoized(bag);
   // The other files of a text model are its licenses.
   const [model] = catalog.textModels.find((one) => one.language === language)?.files ?? [];
   if (model == null) throw new Error(`no text model of ${language}`);
-  await Promise.all([voiceWeights(language), hostedFile(model)]);
+  const files = [await weightFile(language), model];
+  await Promise.all(files.map(hostedFile));
+  return files.map(({ sha256 }) => sha256);
 }
 
 /** The highlighter of the program. */

@@ -60,7 +60,8 @@
 //!
 //! The caller gives `Disk`, the whole disk, or `Folders`, some folders and nothing else.
 //! [ADR 45](../../docs/adr/45-files-of-the-cli-and-the-cloud.md) says which program gives which, and
-//! what a link does in each. [cap-std](https://docs.rs/cap-std) resolves the paths of `Folders`.
+//! what a link does in each. [cap-std](https://docs.rs/cap-std) resolves the paths of `Folders`. The code
+//! only reads a folder of `Folders::and_read`. aula itself writes the asset cache with `Host::cache_files`.
 //!
 //! An error has the `code` and the message that Node gives.
 //!
@@ -414,6 +415,11 @@ pub trait Host {
     fn stopping(&mut self) -> io::Result<bool>;
     /// The files of the run: `Disk` or `Folders`.
     fn files(&self) -> Arc<dyn Files>;
+    /// The files with which aula itself reads and writes the asset cache: the downloads, the speech and the times. The code
+    /// of the run does not get them.
+    fn cache_files(&self) -> Arc<dyn Files> {
+        self.files()
+    }
     /// The URLs that the code can send a request to.
     fn may_fetch(&self) -> MayFetch;
     /// The command that starts ffmpeg, with no argument: `Command::new("ffmpeg")` for the one on the

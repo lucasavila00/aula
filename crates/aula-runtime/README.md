@@ -61,7 +61,8 @@ import finds only the modules of the caller: any other import is an error that n
 
 The caller gives `Disk`, the whole disk, or `Folders`, some folders and nothing else.
 [ADR 45](../../docs/adr/45-files-of-the-cli-and-the-cloud.md) says which program gives which, and
-what a link does in each. [cap-std](https://docs.rs/cap-std) resolves the paths of `Folders`.
+what a link does in each. [cap-std](https://docs.rs/cap-std) resolves the paths of `Folders`. The code
+only reads a folder of `Folders::and_read`. aula itself writes the asset cache with `Host::cache_files`.
 
 An error has the `code` and the message that Node gives.
 

@@ -1,7 +1,6 @@
 //! What a command can use when the person does not trust the code of the video (`--isolation sandbox`).
 
 use std::io::{self, ErrorKind};
-use std::path::Path;
 use std::sync::Arc;
 
 use aula_runtime::{Env, Files, Folders, FreeMemory, MayFetch, asset_cache};
@@ -17,14 +16,23 @@ pub struct Permissions {
 }
 
 impl Permissions {
-    /// The files that the code reaches: the current folder, the asset cache and the folder of the temporary files.
+    /// The files that the code reaches: the current folder, the folder of the temporary files, and the asset cache, which it
+    /// only reads.
     ///
     /// # Errors
     ///
-    /// A folder is not there.
+    /// A folder is not there, or the asset cache shares files with another folder.
     pub fn files(env: &Env) -> io::Result<Arc<dyn Files>> {
-        let cache = asset_cache(env);
-        Ok(Arc::new(Folders::open([Path::new(&env.cwd), &cache, Path::new(&env.temp)])?))
+        Ok(Arc::new(Folders::open([&env.cwd, &env.temp])?.and_read(&asset_cache(env))?))
+    }
+
+    /// The files of the asset cache for aula itself, which writes them.
+    ///
+    /// # Errors
+    ///
+    /// The asset cache is not there.
+    pub fn cache_files(env: &Env) -> io::Result<Arc<dyn Files>> {
+        Ok(Arc::new(Folders::open([asset_cache(env)])?))
     }
 
     /// The addresses that the code reaches.

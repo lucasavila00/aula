@@ -32,6 +32,8 @@ pub fn asset_cache(env: &Env) -> PathBuf {
 pub struct Hosted {
     /// The asset cache.
     pub folder: PathBuf,
+    /// The files that aula itself writes there.
+    pub files: Arc<dyn Files>,
     /// The download of each file that was not there, by its URL. A run asks for a file one time, also after an error.
     downloads: HashMap<String, Arc<OnceCell<Got>>>,
 }
@@ -57,8 +59,9 @@ impl Failed {
 }
 
 impl Hosted {
-    pub fn new(env: &Env) -> Self {
-        Self { folder: asset_cache(env), downloads: HashMap::new() }
+    pub fn new(host: &dyn Host) -> Self {
+        let folder = asset_cache(&host.env());
+        Self { folder, files: host.cache_files(), downloads: HashMap::new() }
     }
 
     /// The path of `file`.
@@ -128,7 +131,7 @@ pub fn get(
         .into_iter()
         .filter_map(|file| {
             let path = hosted.path(&file);
-            Missing::new(&**files, file, path)
+            Missing::new(&*hosted.files, file, path)
         })
         .collect();
     let Some(first) = missing.first() else {
@@ -149,7 +152,7 @@ pub fn get(
             (one, Arc::clone(download))
         })
         .collect();
-    let files = Arc::clone(files);
+    let files = Arc::clone(&hosted.files);
     let work = move |going: Going| async move {
         let client = client?;
         for (one, download) in missing {
@@ -188,11 +191,12 @@ pub fn hosted_alone(host: &mut dyn Host, call: &HostedCall) -> Result<PathBuf, D
 
 /// Gets `file` with no isolate: its path.
 pub fn get_alone(host: &mut dyn Host, file: HostedFile) -> Result<PathBuf, Diagnostic> {
-    let files = host.files();
-    let path = Hosted::new(&host.env()).path(&file);
+    let hosted = Hosted::new(host);
+    let outside = host.files();
+    let (files, path) = (Arc::clone(&hosted.files), hosted.path(&file));
     if let Some(missing) = Missing::new(&*files, file, path.clone()) {
         let failed = |failure: Failure| Diagnostic::error(failure.message);
-        let client = new_client(host, &*files).map_err(failed)?;
+        let client = new_client(host, &*outside).map_err(failed)?;
         let going = Going::default();
         let download = missing.download(&client, &*files, &going);
         let got = new_runtime().map_err(failed)?.block_on(download);

@@ -173,6 +173,7 @@ struct Voice {
     /// The version of aula.
     version: Arc<str>,
     kept: Arc<Kept>,
+    /// Those of the asset cache.
     files: Arc<dyn Files>,
 }
 
@@ -184,7 +185,7 @@ impl Voice {
     /// The voice of the first argument of the function `name`. `None`: V8 has the exception.
     fn of(scope: Scope<'_, '_, '_>, args: &Args<'_>, name: &str) -> Option<(Self, VoiceCall)> {
         let call = json::<VoiceCall>(scope, args, name)?;
-        let State { hosted, version, kept, files, .. } = State::of(scope);
+        let State { hosted, version, kept, .. } = State::of(scope);
         let voice = Self {
             language: call.language,
             g2p: hosted.path(&call.g2p()),
@@ -192,7 +193,7 @@ impl Voice {
             cache: hosted.folder.clone(),
             version: Arc::clone(version),
             kept: Arc::clone(kept),
-            files: Arc::clone(files),
+            files: Arc::clone(&hosted.files),
         };
         Some((voice, call))
     }
@@ -409,7 +410,7 @@ pub(crate) fn script_alone(
 ) -> Result<Script, Diagnostic> {
     let front_end = FrontEnd::of(call.language);
     let file = get_alone(host, call.g2p())?;
-    let mut g2p = new_g2p(&*host.files(), call.language, &file).map_err(problem)?;
+    let mut g2p = new_g2p(&*host.cache_files(), call.language, &file).map_err(problem)?;
     let mut reader = Reader { front_end, g2p: &mut g2p };
     let lexicon = Lexicon::default();
     let parts = (0..text.parts()).map(|part| text.read(part, &lexicon, &mut reader)).collect();
