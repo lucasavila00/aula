@@ -10,7 +10,7 @@ type Hidden = Scratch<Path2D, OffscreenCanvas>;
 
 /** The strips of a picture of `width`×`height`: how many, and the rows of each. Each has `surfacePixels` pixels or
  * less, or one row. The last one can go below the end of the picture. */
-export function stripsOf(width: number, height: number, surfacePixels: number): { count: number; rows: number } {
+function stripsOf(width: number, height: number, surfacePixels: number): { count: number; rows: number } {
   const count = Math.ceil(height / Math.max(1, Math.floor(surfacePixels / width)));
   return { count, rows: Math.ceil(height / count) };
 }
@@ -33,7 +33,7 @@ export function hiddenCanvas(): (width: number, height: number) => Hidden {
 }
 
 /** The picture of a caption, and its first row on the stage, in whole pixels. */
-export interface CaptionPicture {
+interface CaptionPicture {
   image: OffscreenCanvas;
   top: number;
 }
