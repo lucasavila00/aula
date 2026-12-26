@@ -33,7 +33,9 @@ import {
 } from "aula-engine";
 import type { ClockCapability } from "aula-engine/capability";
 
-import { clearBars, fitOf, type Fit, paint, type PaintedScene, rowsOf, type Scratch, type Tools } from "./paint.ts";
+import { LIMITS } from "./limits.ts";
+import { clearBars, fitOf, type Fit, paint, type PaintedScene, rowsOf, type Tools } from "./paint.ts";
+import { hiddenCanvas, stagePainter } from "./stage.ts";
 import { paintStills, STILL_SIZE, type StillSize, type StillSurface } from "./still.ts";
 import {
   PAINT_TIMES,
@@ -148,29 +150,15 @@ function renderWorker(capabilities: Capabilities<TaskIo>) {
   /** The chapters with textures to make, in order. */
   const planning = new Set<Loaded>();
   const gate = screenGate(capabilities);
-  /** The scratch canvas of the blends (paint.ts): at the size of the canvas that shows them. A canvas that only grew
-   * gave other pixels in WebKit: the same frame then had other pixels after a frame with a larger blend. So a larger
-   * one is not kept for a smaller canvas. */
-  let scratch: Scratch<Path2D, Image> | null | undefined = null;
-
-  function scratchOf(width: number, height: number): Scratch<Path2D, Image> {
-    if (scratch == null || !(scratch.image instanceof OffscreenCanvas)) {
-      const image = new OffscreenCanvas(width, height);
-      const found = image.getContext("2d");
-      if (found == null) throw new Error("the worker has no Canvas 2D");
-      scratch = { context: found, image };
-    } else if (scratch.image.width !== width || scratch.image.height !== height) {
-      scratch.image.width = width;
-      scratch.image.height = height;
-    }
-    return scratch;
-  }
+  const paintStage = stagePainter(LIMITS.surfacePixels);
+  /** The scratch canvas of the slides (paint.ts). */
+  const scratch = hiddenCanvas();
 
   /** What the painter makes and computes, with the sampler module `module`. */
   const toolsOf = (module: SamplerModule): Tools<Path2D, Image> => ({
     newPath: () => new Path2D(),
     pick: (...args) => module.pick(...args),
-    scratch: scratchOf,
+    scratch,
   });
 
   /** Paints the wanted frame, when it is not the one on the canvas. */
@@ -187,16 +175,10 @@ function renderWorker(capabilities: Capabilities<TaskIo>) {
     }
     const start = capabilities.clock.now();
     const fit: Fit = fitOf(chapter.info.width, chapter.info.height, canvas.width, canvas.height);
-    paint(context, chapter.sampler.frame(seconds, camera), chapter, fit, tools);
-    clearBars(context, fit);
-    // The caption after the frame, as the export draws it.
-    if (over != null && over.index === chapter.index) {
-      // In whole pixels, so the letters stay sharp.
-      const lift = Math.round((captionWanted?.lift ?? 0) * canvas.height);
-      context.setTransform(1, 0, 0, 1, 0, 0);
-      context.globalAlpha = 1;
-      context.drawImage(over.image, 0, over.top - lift);
-    }
+    // In whole pixels, so the letters stay sharp.
+    const lift = Math.round((captionWanted?.lift ?? 0) * canvas.height);
+    const caption = over?.index === chapter.index ? { image: over.image, top: over.top - lift } : null;
+    paintStage(context, chapter.sampler.frame(seconds, camera), chapter, fit, tools, caption);
     if (times.length >= 100_000) times.splice(0, 50_000);
     times.push(capabilities.clock.now() - start);
   }
