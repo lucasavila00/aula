@@ -83,7 +83,16 @@ The storyboard is the `metaphor` and the `camera` of each chapter, the `storyboa
 3. **A note is a picture, not a slide.** No captions, bullets, cards, quote boxes or text that appears.
 4. **The sound-off test.** For each paragraph, ask: "With the sound off, what does a viewer understand from this picture?" If the answer is "they read the words", the paragraph fails. If the answer is "they see the square grow and its four tiles fill it", it passes.
 5. **One symbol, one meaning. One word, one object.** The `storyboard` header defines the recurring objects, symbols and colours one time. A recurring device (a dashed outline, a cap line, a thread) has the same meaning each time, and other things look different. Do not use one narration word for two objects. Each colour keeps one meaning in the full video. A colour is never the only difference between two meanings. Two states of one object also differ in shape, fill, position or a mark: a pass is a filled lamp, a finding is a lamp with a cross. [project: its colour meanings]
-6. **New objects grow from objects that are on screen.** When a chapter needs a new view (a time axis, a ladder), derive it visibly from the recurring object. For example, lift one block out of the stack onto the time axis.
+6. **The next picture comes from the picture on the screen.** The viewer must see what stayed, and where each new object comes from. For each object, the note says one of these:
+
+   | The object | The note says | The code |
+   | --- | --- | --- |
+   | It is in both pictures. | It moves, or it changes its size or form. It does not leave and come back. | `object.animate`, or `m.Transform(object, newForm)` |
+   | It is new, and it comes from an object on the screen. | It comes out of that object. | `m.FadeIn(object, { targetPosition: source })`. From a shape to a shape, also `m.TransformFromCopy(source, object)` |
+   | It has no relation to the other picture. | It fades out, or it fades in. | `m.FadeOut(object)`, `m.FadeIn(object)` |
+
+   Transform only a shape into a shape. The letters of a text are not readable during a transform, and an `m.Image` does not change its form.
+   For example, when a chapter needs a time axis, lift one block out of the stack onto the axis.
 7. **It can be built.** The kit or `m` can draw it, and a viewer can read it on a phone: each text is large enough to read. A picture that needs smaller text has too much text: show fewer words, or show a part of the object larger. [check: `layout-tiny`, `layout-glyph`, `picture-too-large`]
 8. **A camera mode for each chapter.** The `camera` of the chapter is a slow pulse of the whole picture. Choose it from the picture of the metaphor: `"breathe"` for one picture in the centre (the usual choice), `"drift"` for a wide picture or one that reads from left to right, `"off"` for a picture to read in detail (code, a table) or a chapter whose own motion runs all the time. Choose again for each chapter: do not copy one mode onto every chapter. No mode moves content of the safe area (Pictures 11) out of the frame. Refer to [Camera modes](reference/chapters.md#camera-modes). [core: chapter-no-camera, chapter-bad-camera]
 
@@ -97,7 +106,7 @@ The storyboard is the `metaphor` and the `camera` of each chapter, the `storyboa
 6. **Every number on screen is data.** Show a number, a scale step or a ruler only when it is true and the narration speaks it. When the sizes of a picture are not data, show no numbers and no scale: let the shapes compare. Do not label a picture as schematic, illustrative or fictional.
 7. **Actors act.** An actor (a person, an institution, a force) pushes, cuts, routes, moves or pays an object of the picture. It is not a stamp on the picture.
 8. **Show a contrast as two pictures** that behave differently, side by side. Do not write "A ≠ B".
-9. **No leftovers.** An object that has done its job leaves fully. Half-faded ghosts, stray bars, old labels, and frozen mid-transit dots from a stopped stream confuse the next picture.
+9. **No leftovers.** An object that has done its job leaves fully. It leaves in about 1 second or less. A run time is a share of the move, not seconds ([How long a move takes](reference/chapters.md#how-long-a-move-takes)). In a move of 3 seconds, a fade-out before one usual play takes 1.5 seconds, and with `{ runTime: 0.5 }` it takes 1 second. When the `say` is long, give the `show` a smaller share. Half-faded ghosts, stray bars, old labels, and frozen mid-transit dots from a stopped stream confuse the next picture.
 10. **Banned:**
     - a box, card or pill that contains only a claim, a key point or a question;
     - a list of reasons as stacked labels with arrows into a title. Show each cause as it acts on the object;
