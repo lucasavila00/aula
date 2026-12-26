@@ -18,7 +18,6 @@ import { createHash } from "node:crypto";
 
 import type { Capabilities } from "@beff/diy";
 import {
-  BrowserVoice,
   getEngine,
   type AssetsCapability,
   Lazy,
@@ -28,6 +27,7 @@ import {
   type ScriptCue,
   stackFrames,
 } from "aula-engine";
+import { BrowserVoice } from "aula-engine/browser-voice";
 import {
   AulaChapter,
   AulaThumbnail,

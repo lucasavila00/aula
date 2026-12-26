@@ -2,7 +2,8 @@
 // model. It speaks one sentence at a time, for the paint worker.
 
 import type { Capabilities } from "@beff/diy";
-import { type AssetsCapability, BrowserVoice } from "aula-engine";
+import type { AssetsCapability } from "aula-engine";
+import { BrowserVoice } from "aula-engine/browser-voice";
 
 import type { FromVoice } from "./protocol.ts";
 
