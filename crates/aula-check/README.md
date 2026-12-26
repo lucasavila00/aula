@@ -16,6 +16,7 @@ pace. `aula check` and `aula timeline` print it.
 | `text` | The lines of `aula check` and the view of `aula timeline` |
 | `run` | The end of a check of videos, and the JSON of the commands |
 | `preview` | The last lines of `aula preview`, which have the same counts |
+| `sheets` | The contact sheets of `aula preview` |
 | `snapshot` | The snapshot of a build: the hashes of what each chapter shows and says |
 
 It is a separate crate because only the commands check a video: the engine of the browser has no part of it. It has no

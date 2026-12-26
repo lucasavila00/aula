@@ -205,7 +205,7 @@
 //! ### `draw`
 //!
 //! The engine gives the scene of a chapter: its draw commands over time. `aula-render` draws its frames
-//! here, on threads: the functions give a promise, and the code goes on while they draw. They read and
+//! here, on threads: the functions of `draw` give a promise, and the code goes on while they draw. They read and
 //! write the files of `fs`, and no other file.
 //!
 //! The number of threads follows `Env::cores` and `Host::free_memory`: a
