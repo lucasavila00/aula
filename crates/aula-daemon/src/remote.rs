@@ -93,7 +93,12 @@ impl Host for Remote {
         // The one on the `PATH` of the client.
         let mut command = Command::new("ffmpeg");
         command.env_clear().envs(&self.env.variables).current_dir(&self.env.cwd);
-        let mask = Mode::from_raw_mode(self.umask.try_into().map_err(io::Error::other)?);
+        #[cfg_attr(
+            target_os = "linux",
+            expect(clippy::useless_conversion, reason = "the type of a mode is `u16` on macOS")
+        )]
+        let mask = self.umask.try_into().map_err(io::Error::other)?;
+        let mask = Mode::from_raw_mode(mask);
         // SAFETY: the function is one system call, and it uses no memory of another thread.
         unsafe {
             command.pre_exec(move || {
