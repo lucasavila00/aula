@@ -94,9 +94,9 @@ The program then permits only this to the code of the repository:
 
 Between two steps of a build, the host keeps a file of the folder of `AULA_CACHE` only when the name of its folder is the SHA-256 of its bytes. It deletes each other file. So the CLI can keep its own files there, and the host knows none of their names.
 
-With `AULA_SERVER`, each command writes its progress on stdout, one line at a time, while it runs. An error that stops the command is on stderr. The lines are text for a person: their words can change, and the code of a video can print there too.
+`aula build --for-server`, `aula narrate` and `aula mix` write their progress on stdout, one line at a time, while they run. An error that stops the command is on stderr. The lines are text for a person: their words can change, and the code of a video can print there too.
 
-A run that goes over a limit ends with an exit code that is not `0`. The host must also give the process a memory limit, and kill it at its deadline: the program does not count all of its own memory, and none of `tsc`.
+The program plans its threads for `memory`. It has no limit of its own for the memory and the time of the run: the host looks at the process and its children from outside, and kills them. The [level `sandbox`](../../packages/aula-method/reference/cli.md#isolation) of `--isolation` has these limits in aula.
 
 ### The narration step
 

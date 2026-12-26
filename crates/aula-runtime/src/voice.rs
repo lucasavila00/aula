@@ -27,7 +27,6 @@ use crate::host::{
 };
 use crate::jobs::{self, Done};
 use crate::kept::Kept;
-use crate::limits::Own;
 use crate::run::{State, string};
 
 /// The models of a process.
@@ -45,33 +44,17 @@ type ByKey<K, M> = Mutex<HashMap<K, Arc<Mutex<Option<Arc<Pool<M>>>>>>>;
 trait Model: Sized {
     /// One with the same weights in memory and a work space of its own.
     fn another(&self) -> Self;
-    /// The bytes of the weights.
-    fn weight_bytes(&self) -> usize;
-    /// The bytes of the work space.
-    fn work_bytes(&self) -> usize;
 }
 
 impl Model for Engine {
     fn another(&self) -> Self {
         self.another()
     }
-    fn weight_bytes(&self) -> usize {
-        self.weight_bytes()
-    }
-    fn work_bytes(&self) -> usize {
-        self.work_bytes()
-    }
 }
 
 impl Model for NeuralG2p {
     fn another(&self) -> Self {
         self.another()
-    }
-    fn weight_bytes(&self) -> usize {
-        self.weight_bytes()
-    }
-    fn work_bytes(&self) -> usize {
-        self.work_bytes()
     }
 }
 
@@ -82,18 +65,11 @@ struct Pool<M> {
 }
 
 impl<M: Model> Pool<M> {
-    /// Does `call` in a work space. The run of `own` has the memory by which the work space grows.
-    fn with<T>(&self, own: &Own, call: impl FnOnce(&mut M) -> T) -> T {
+    /// Does `call` in a work space.
+    fn with<T>(&self, call: impl FnOnce(&mut M) -> T) -> T {
         let free = lock(&self.free).pop();
-        let (mut model, before) = match free {
-            Some(model) => {
-                let before = model.work_bytes();
-                (model, before)
-            }
-            None => (self.first.another(), 0),
-        };
+        let mut model = free.unwrap_or_else(|| self.first.another());
         let made = call(&mut model);
-        own.hold_native(before, model.work_bytes());
         lock(&self.free).push(model);
         made
     }
@@ -107,7 +83,6 @@ fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
 /// error of `load`, the next call reads the model again.
 fn with<K: Eq + Hash, M: Model, T, E>(
     models: &ByKey<K, M>,
-    own: &Own,
     key: K,
     load: impl FnOnce() -> Result<M, E>,
     call: impl FnOnce(&mut M) -> Result<T, E>,
@@ -118,12 +93,11 @@ fn with<K: Eq + Hash, M: Model, T, E>(
         Some(pool) => Arc::clone(pool),
         None => {
             let first = load()?;
-            own.hold_native(0, first.weight_bytes() + first.work_bytes());
             Arc::clone(place.insert(Arc::new(Pool { first, free: Mutex::default() })))
         }
     };
     drop(place);
-    pool.with(own, call)
+    pool.with(call)
 }
 
 #[derive(Serialize)]
@@ -190,7 +164,6 @@ struct VoiceCall {
 #[derive(Clone)]
 struct Voice {
     call: Arc<VoiceCall>,
-    own: Own,
     kept: Arc<Kept>,
     files: Arc<dyn Files>,
 }
@@ -203,8 +176,8 @@ impl Voice {
     /// The voice of the first argument of the function `name`. `None`: V8 has the exception.
     fn of(scope: Scope<'_, '_, '_>, args: &Args<'_>, name: &str) -> Option<Self> {
         let call = Arc::new(json::<VoiceCall>(scope, args, name)?);
-        let State { own, kept, files, .. } = State::of(scope);
-        Some(Self { call, own: own.clone(), kept: Arc::clone(kept), files: Arc::clone(files) })
+        let State { kept, files, .. } = State::of(scope);
+        Some(Self { call, kept: Arc::clone(kept), files: Arc::clone(files) })
     }
 
     fn cache(&self) -> Cache<'_> {
@@ -238,7 +211,7 @@ impl Voice {
     ) -> Result<T, Diagnostic> {
         let VoiceCall { language, g2p, .. } = &*self.call;
         let load = || new_g2p(&*self.files, *language, g2p).map_err(problem);
-        with(&self.kept.models.g2ps, &self.own, *language, load, |g2p| {
+        with(&self.kept.models.g2ps, *language, load, |g2p| {
             work(&mut Reader { front_end: FrontEnd::of(*language), g2p })
         })
     }
@@ -255,7 +228,7 @@ impl Voice {
             engine.check_g2p(g2p_name(*language)).map_err(|error| failed(&error))?;
             Ok(engine)
         };
-        with(&self.kept.models.voices, &self.own, voice.clone(), load, work).map_err(problem)
+        with(&self.kept.models.voices, voice.clone(), load, work).map_err(problem)
     }
 
     /// The speech of `sentence`, which the model speaks.
@@ -373,11 +346,11 @@ pub fn load_g2p(scope: Scope<'_, '_, '_>, args: Args<'_>, given: Return<'_>) {
     let (Some(spoken), Some(file)) = (language(scope, &args), text(scope, &args, 1)) else {
         return;
     };
-    let State { own, kept, files, .. } = State::of(scope);
-    let (own, kept, files) = (own.clone(), Arc::clone(kept), Arc::clone(files));
+    let State { kept, files, .. } = State::of(scope);
+    let (kept, files) = (Arc::clone(kept), Arc::clone(files));
     jobs::start(scope, given, move |_| {
         let load = || new_g2p(&*files, spoken, &file);
-        with(&kept.models.g2ps, &own, spoken, load, |g2p| {
+        with(&kept.models.g2ps, spoken, load, |g2p| {
             serde_json::to_string(g2p.symbols()).map(Done::Json).map_err(|error| failed(&error))
         })
     });
@@ -388,10 +361,10 @@ pub fn read_g2p(scope: Scope<'_, '_, '_>, args: Args<'_>, mut given: Return<'_>)
     let (Some(spoken), Some(text)) = (language(scope, &args), text(scope, &args, 1)) else {
         return;
     };
-    let State { own, kept, .. } = State::of(scope);
-    let (own, kept) = (own.clone(), Arc::clone(kept));
+    let State { kept, .. } = State::of(scope);
+    let kept = Arc::clone(kept);
     let load = || Err("voice.readG2p: call voice.loadG2p first".to_owned().into());
-    let reading = with(&kept.models.g2ps, &own, spoken, load, |g2p| {
+    let reading = with(&kept.models.g2ps, spoken, load, |g2p| {
         let reading = g2p.read(&text)?;
         let guesses = reading.guesses.into_iter().map(|guess| Guess {
             word: guess.word,

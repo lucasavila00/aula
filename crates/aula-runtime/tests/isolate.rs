@@ -2,6 +2,8 @@
 
 #[path = "support/runs.rs"]
 mod runs;
+#[path = "support/stop.rs"]
+mod stop;
 mod support;
 
 use std::collections::BTreeMap;
@@ -13,9 +15,9 @@ use std::time::{Duration, Instant};
 
 use aula_mobject::color::WHITE;
 use aula_mobject::shapes::square;
-use aula_runtime::{Disk, Folders, Limits, Module, RunError, compile};
+use aula_runtime::{Disk, Folders, Module, RunError, compile};
 use aula_scene::Recording;
-use runs::{LIMITS, MEMORY, run_with, run_with_ffmpeg, text_in};
+use runs::{run_until, run_with, text_in};
 
 fn folders(roots: &[&Path]) -> Folders {
     Folders::open(roots).expect("the folders open")
@@ -66,7 +68,7 @@ fn an_import_finds_only_the_modules_of_the_program() {
         let dynamic = text(&format!("return import({name:?})"));
         assert_eq!(message(dynamic), expected, "{what}");
         let fixed = format!("import {name:?}; export const run = () => 0");
-        assert_eq!(message(run_with(&fixed, &[], LIMITS, folders(&[]))), expected, "{what}");
+        assert_eq!(message(run_with(&fixed, &[], folders(&[]))), expected, "{what}");
     }
 }
 
@@ -76,7 +78,7 @@ fn a_module_runs_from_its_compiled_code_and_v8_refuses_the_code_of_another_text(
         let module = Module { text: text.into(), code: Some(code.into()) };
         let modules = BTreeMap::from([("main.js".to_owned(), module)]);
         let (host, output) = support::host(folders(&[]));
-        support::program(&modules, LIMITS).run(&[], host).map(|_| output.stdout.take())
+        support::program(&modules).run(&[], host).map(|_| output.stdout.take())
     };
     let main = "export const run = (_, host) => { host.stdout(new Error().stack); return 0; }";
     let code = compile(main).expect("the text is right");
@@ -92,47 +94,28 @@ fn a_module_runs_from_its_compiled_code_and_v8_refuses_the_code_of_another_text(
 }
 
 #[test]
-fn a_run_over_its_memory_fails_and_the_host_continues() {
+fn a_run_with_a_full_heap_fails_and_the_host_continues() {
     for (what, body) in [
         ("the heap", "const all = []; for (;;) all.push({ all: [1, 2, 3] })"),
         ("one large array", "return new Array(1e8).fill(0).length"),
         ("large arrays", "const all = []; for (;;) all.push(new Array(1e6).fill(all.length))"),
         ("texts", "const all = []; for (;;) all.push('é'.repeat(1e6) + all.length)"),
-        ("buffers", "const all = []; for (;;) all.push(new Uint8Array(1e6).fill(1))"),
-        (
-            "encoded texts",
-            "const all = []; const t = 'a'.repeat(1e6); for (;;) all.push(new TextEncoder().encode(t))",
-        ),
-        (
-            "a WebAssembly memory",
-            "const memory = new WebAssembly.Memory({ initial: 1 }); for (;;) { const old = memory.grow(16); new Uint8Array(memory.buffer, old * 65536).fill(1) }",
-        ),
         (
             "caught",
             "for (;;) try { const all = []; for (;;) all.push(new Array(1e5).fill(0)) } catch {}",
         ),
-        ("promises", "const all = []; for (;;) { all.push(new Uint8Array(1e5)); await null }"),
     ] {
-        assert_eq!(text(body), Err(RunError::Memory(MEMORY)), "{what}");
+        let full = text(body);
+        assert!(matches!(full, Err(RunError::Memory(_))), "{what}: {full:?}");
         the_host_continues();
     }
 }
 
 #[test]
-fn garbage_is_not_over_the_memory() {
-    let body =
-        "for (let i = 0; i < 100; i++) new WebAssembly.Memory({ initial: 1000 }).grow(1); return 1";
-    assert_eq!(text(body).as_deref(), Ok("1"));
-    let body = "let sum = 0; for (let i = 0; i < 2000; i++) sum += new Uint8Array(1e6).fill(1)[i]; return sum";
-    assert_eq!(text(body).as_deref(), Ok("2000"));
-}
-
-#[test]
-fn the_code_of_a_person_has_only_the_heap_limit_of_the_machine() {
-    let limits = Limits::Machine { memory: 256 << 20 };
+fn only_the_heap_has_a_limit() {
     let run = |body: &str| {
         let main = format!("export async function run() {{ {body} }}");
-        run_with(&main, &[], limits, folders(&[])).map(|(code, _)| code)
+        run_with(&main, &[], folders(&[])).map(|(code, _)| code)
     };
     assert_eq!(run("return new Uint8Array(1e9).fill(1)[9]"), Ok(1));
     assert_eq!(run("await new Promise((done) => setTimeout(done, 50)); return 0"), Ok(0));
@@ -140,14 +123,10 @@ fn the_code_of_a_person_has_only_the_heap_limit_of_the_machine() {
     let compile =
         "await WebAssembly.compile(new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0])); return 0";
     assert_eq!(run(compile), Ok(0));
-    let full = run("const all = []; for (;;) all.push({ all })");
-    assert!(matches!(full, Err(RunError::Memory(_))), "{full:?}");
 }
 
 #[test]
-fn a_run_over_its_time_fails_and_the_host_continues() {
-    let time = Duration::from_millis(300);
-    let limits = Limits::Run { memory: MEMORY, time };
+fn a_stop_ends_each_code_and_the_host_continues() {
     for (what, body) in [
         ("a loop", "for (;;);"),
         ("caught", "for (;;) try { for (;;); } catch {} finally { for (;;); }"),
@@ -162,8 +141,9 @@ fn a_run_over_its_time_fails_and_the_host_continues() {
     ] {
         let start = Instant::now();
         let main = format!("export async function run() {{ {body} }}");
-        let ran = run_with(&main, &[], limits, folders(&[])).map(|(code, _)| code);
-        assert_eq!(ran, Err(RunError::Time(time)), "{what}");
+        let stop = stop::stop_after(Duration::from_millis(300));
+        let ran = run_until(stop, None, &main, &[], folders(&[])).map(|(code, _)| code);
+        assert_eq!(ran, Err(RunError::Stopped), "{what}");
         assert!(start.elapsed() < Duration::from_secs(5), "{what}");
         the_host_continues();
     }
@@ -191,7 +171,7 @@ fn an_error_ends_the_run() {
     }
     let handled = "const p = Promise.reject(1); try { await p } catch (e) { return e }";
     assert_eq!(text(handled).as_deref(), Ok("1"));
-    let failure = |main| message(run_with(main, &[], LIMITS, folders(&[])).map(|(code, _)| code));
+    let failure = |main| message(run_with(main, &[], folders(&[])).map(|(code, _)| code));
     assert_eq!(failure("export const run = () => 'a'"), "run of main.js gave no exit code");
     assert_eq!(failure("export const other = 1"), "main.js exports no function run");
 }
@@ -430,12 +410,11 @@ fn the_jobs_stop_when_the_run_ends() {
     let count = drawn();
     assert!(count < 2000, "{count} jobs ran");
 
-    let time = Duration::from_millis(300);
     let main =
         format!("export async function run(args, host) {{ {jobs} await new Promise(() => {{}}) }}");
-    let ran = run_with(&main, &[], Limits::Run { memory: MEMORY, time }, Disk::default())
-        .map(|(code, _)| code);
-    assert_eq!(ran, Err(RunError::Time(time)));
+    let stop = stop::stop_after(Duration::from_millis(300));
+    let ran = run_until(stop, None, &main, &[], Disk::default()).map(|(code, _)| code);
+    assert_eq!(ran, Err(RunError::Stopped));
     let count = drawn();
     assert!(count < 2000, "{count} jobs ran");
 
@@ -480,10 +459,8 @@ fn ffmpeg_ends_when_the_run_ends() {
             }}"
         );
         let start = Instant::now();
-        // The memory for two jobs at the same time.
-        let limits = Limits::Run { memory: 2 << 30, time: Duration::from_secs(2) };
-        let ran =
-            run_with_ffmpeg(Some("sh"), &main, &[], limits, Disk::default()).map(|(code, _)| code);
+        let stop = stop::stop_after(Duration::from_secs(2));
+        let ran = run_until(stop, Some("sh"), &main, &[], Disk::default()).map(|(code, _)| code);
         assert_eq!(ran.is_ok(), name == "returns", "{ran:?}");
         assert!(start.elapsed() < Duration::from_secs(8), "the run waits for ffmpeg");
         for n in 0..2 {

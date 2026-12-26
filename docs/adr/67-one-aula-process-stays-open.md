@@ -19,8 +19,21 @@
 | --- | --- |
 | `none` | The daemon that all commands share |
 | `process` | A daemon for this one command (`aula daemon run --once`), which ends with it |
+| `sandbox` | As `process`. The command gets only some files and addresses, and the process that started the daemon looks at its memory and its time. |
 
-**There is one way to run such a command.** The `aula` command is always a client: it sends one message to a daemon, and prints the answers. The messages are the same bytes for each level ([`aula-daemon-contract`](../../crates/aula-daemon-contract)), and the same code runs the command ([`aula-daemon`](../../crates/aula-daemon)). Only the connection is different: a socket for `none`, and the stdin and the stdout of the daemon for `process`.
+**There is one way to run such a command.** The `aula` command is always a client: it sends one message to a daemon, and prints the answers. The messages are the same bytes for each level ([`aula-daemon-contract`](../../crates/aula-daemon-contract)), and the same code runs the command ([`aula-daemon`](../../crates/aula-daemon)). Only the connection is different: a socket for `none`, and the stdin and the stdout of the daemon for `process` and `sandbox`.
+
+### The sandbox
+
+A command that runs code that the person does not trust does not use the shared daemon:
+
+| Why | |
+| --- | --- |
+| The memory | Much of it is native, and the process does not know which command has it. With one command in the process, its memory is that of the command. |
+| The end | A command that does not end is killed with its process. No other command is in it. |
+| What stays | A shared daemon keeps things for the next command. Nothing goes from one repository to another here. |
+
+The limits are outside the process that they are for. So they also hold when the code or a native thread hangs.
 
 ### The socket
 
@@ -28,7 +41,7 @@
 - Its name has the build id of the program, a hash that the linker writes. So a command and its daemon are always the same build, and a message has no version.
 - The command makes the socket before it starts the daemon, under a lock. So a connection waits for the daemon, and two commands do not start two daemons.
 - A daemon that ends removes its socket first. A command that connects at that moment gets no `Started`, and connects again to a new daemon.
-- With `process` there is no socket, because the sandbox of an agent can forbid them.
+- With `process` and `sandbox` there is no socket, because the sandbox of an agent can forbid them.
 
 ### What a command gets
 

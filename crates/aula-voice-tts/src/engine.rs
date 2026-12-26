@@ -139,17 +139,7 @@ impl Engine {
 
     /// The bytes that the engine holds: the weights and the work space.
     pub fn memory_bytes(&self) -> usize {
-        self.weight_bytes() + self.work_bytes()
-    }
-
-    /// The bytes of the weights, which the engines of [`Engine::another`] share.
-    pub fn weight_bytes(&self) -> usize {
-        self.voice.model.weight_bytes()
-    }
-
-    /// The bytes of the work space of this engine.
-    pub fn work_bytes(&self) -> usize {
-        self.scratch.bytes()
+        self.voice.model.weight_bytes() + self.scratch.bytes()
     }
 
     /// Chooses the inverse DFT: a matrix product, as ONNX Runtime does (`true`), or an FFT

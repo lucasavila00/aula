@@ -1,14 +1,11 @@
-//! A build on a server (the variable `AULA_SERVER`): what the code of other people gets.
+//! A build on a server (the variable `AULA_SERVER`): its code is of other people, so it gets only some files and addresses.
 
 use std::collections::BTreeMap;
-use std::io::{self, ErrorKind};
-use std::sync::Arc;
-use std::time::Duration;
+use std::io;
 
-use aula_runtime::{Disk, Env, Files, Folders, Limits, MayFetch};
 use serde::Deserialize;
 
-use crate::machine;
+use crate::Permissions;
 
 /// The variable that a server sets.
 const VARIABLE: &str = "AULA_SERVER";
@@ -18,12 +15,10 @@ const VARIABLE: &str = "AULA_SERVER";
 pub struct Server {
     /// The origin of the server. The hosted files come from it, and not from the `cloud` of `aula.json`.
     pub cloud: String,
-    /// The origins that the code can send a request to, for example `https://videos.example.com`.
+    /// The origins that the code can send a request to.
     origins: Vec<String>,
-    /// The most memory of the code in bytes: its JavaScript heap, array buffers and WebAssembly memories.
-    memory: usize,
-    /// The most time of the run in seconds.
-    seconds: u64,
+    /// The memory that the server gives the command, in bytes.
+    memory: u64,
 }
 
 impl Server {
@@ -39,39 +34,9 @@ impl Server {
             .map_err(|error| io::Error::other(format!("{VARIABLE}: {error}")))
     }
 
-    /// The addresses that the code can reach.
+    /// The permissions of its command.
     #[must_use]
-    pub fn may_fetch(&self) -> MayFetch {
-        let origins = self.origins.clone();
-        Arc::new(move |url| {
-            let mut paths = origins.iter().filter_map(|origin| url.strip_prefix(origin));
-            paths.any(|path| path.starts_with('/'))
-        })
+    pub fn permissions(self) -> Permissions {
+        Permissions { origins: self.origins, memory: self.memory }
     }
-}
-
-/// The files and the limits of a command: those of a build when a server started it, and else `disk` and the memory of
-/// the computer.
-///
-/// # Errors
-///
-/// A folder of the build is not there.
-pub fn files_and_limits(
-    server: Option<&Server>,
-    env: &Env,
-    disk: Disk,
-) -> io::Result<(Arc<dyn Files>, Limits)> {
-    let Some(server) = server else {
-        return Ok((Arc::new(disk), Limits::Machine { memory: machine::most_memory() }));
-    };
-    let cache = env.variables.get("AULA_CACHE");
-    let cache = cache.ok_or_else(|| io::Error::other(format!("{VARIABLE} needs AULA_CACHE")))?;
-    // The current folder, the asset cache and the folder of the temporary files.
-    let folders = Folders::open([&env.cwd, cache, &env.temp])?;
-    let time = Duration::from_secs(server.seconds);
-    Ok((Arc::new(folders), Limits::Run { memory: server.memory, time }))
-}
-
-pub fn refused(why: &str) -> io::Error {
-    io::Error::new(ErrorKind::PermissionDenied, why)
 }

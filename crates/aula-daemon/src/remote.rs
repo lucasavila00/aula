@@ -7,13 +7,13 @@ use std::process::Command;
 use std::sync::Arc;
 
 use aula_daemon_contract::{Answer, Run, Stream};
-use aula_runtime::{Disk, Env, Files, FreeMemory, Host, Limits, MayFetch, StepResult};
+use aula_runtime::{Disk, Env, Files, FreeMemory, Host, MayFetch, StepResult};
 use rustix::fs::Mode;
 use rustix::process::umask;
 
 use crate::commands::{Commands, Writer, answer};
-use crate::machine;
-use crate::server::{self, Server, files_and_limits};
+use crate::permissions::refused;
+use crate::{Permissions, SANDBOX, Server, machine};
 
 /// The host of one command.
 pub struct Remote {
@@ -23,13 +23,21 @@ pub struct Remote {
     client: Writer,
     files: Arc<dyn Files>,
     tsc: PathBuf,
-    /// The server that started the command.
-    server: Option<Server>,
+    /// Those of a command whose code the person does not trust.
+    permissions: Option<Permissions>,
 }
 
-/// The host and the limits of the command `run` of `client`: all that the command has from its client is here.
-pub fn of(commands: &Commands, run: Run, client: Writer) -> io::Result<(Remote, Limits)> {
+/// The host of the command `run` of `client`, and the memory of its computer: all that the command has from its client is
+/// here.
+pub fn of(commands: &Commands, run: Run, client: Writer) -> io::Result<(Remote, u64)> {
     let server = Server::of(&run.variables)?;
+    let cloud = server.as_ref().map(|server| server.cloud.clone()).or(run.cloud);
+    let permissions = if run.sandbox {
+        let origin = cloud.clone().unwrap_or_else(|| aula_cdn::HOSTED_ORIGIN.to_owned());
+        Some(Permissions { origins: vec![origin], memory: SANDBOX.memory })
+    } else {
+        server.map(Server::permissions)
+    };
     let env = Env {
         cwd: run.cwd,
         home: run.home,
@@ -37,9 +45,15 @@ pub fn of(commands: &Commands, run: Run, client: Writer) -> io::Result<(Remote, 
         cores: machine::cores()?,
         terminal: run.terminal,
         variables: run.variables,
-        cloud: server.as_ref().map(|server| server.cloud.clone()),
+        cloud,
     };
-    let (files, limits) = files_and_limits(server.as_ref(), &env, Disk { umask: run.umask })?;
+    let files: Arc<dyn Files> = match &permissions {
+        Some(_) => Permissions::files(&env)?,
+        None => Arc::new(Disk { umask: run.umask }),
+    };
+    let computer = machine::most_memory();
+    let memory =
+        permissions.as_ref().map_or(computer, |permissions| permissions.memory.min(computer));
     let remote = Remote {
         env,
         umask: run.umask,
@@ -47,9 +61,9 @@ pub fn of(commands: &Commands, run: Run, client: Writer) -> io::Result<(Remote, 
         client,
         files: (commands.files)(files),
         tsc: commands.program.with_file_name("typescript").join("tsc"),
-        server,
+        permissions,
     };
-    Ok((remote, limits))
+    Ok((remote, memory))
 }
 
 impl Remote {
@@ -65,7 +79,10 @@ impl Host for Remote {
         self.env.clone()
     }
     fn free_memory(&self) -> FreeMemory {
-        Arc::new(machine::free_memory)
+        match &self.permissions {
+            Some(permissions) => permissions.free_memory(),
+            None => Arc::new(machine::free_memory),
+        }
     }
     fn stdout(&mut self, text: &str) -> io::Result<()> {
         self.write(Stream::Stdout, text);
@@ -76,13 +93,10 @@ impl Host for Remote {
         Ok(())
     }
     fn stdin(&mut self) -> io::Result<String> {
-        if self.server.is_some() {
-            return Err(server::refused("a build on a server reads no stdin"));
-        }
         self.stdin.clone().ok_or_else(|| io::Error::other("the client sent no stdin"))
     }
     fn install(&mut self, _: &str, _: &str, _: bool) -> io::Result<StepResult> {
-        Err(server::refused("a daemon installs nothing"))
+        Err(refused("a daemon installs nothing"))
     }
     fn stopping(&mut self) -> io::Result<bool> {
         // A signal goes to the client. Its end stops the command.
@@ -92,15 +106,19 @@ impl Host for Remote {
         Arc::clone(&self.files)
     }
     fn may_fetch(&self) -> MayFetch {
-        self.server.as_ref().map_or_else(|| Arc::new(|_: &str| true) as MayFetch, Server::may_fetch)
+        match &self.permissions {
+            Some(permissions) => permissions.may_fetch(),
+            None => Arc::new(|_| Ok(())),
+        }
     }
     #[expect(
         unsafe_code,
         reason = "a new process gets its umask only between its fork and its start"
     )]
     fn ffmpeg(&self) -> io::Result<Command> {
-        if self.server.is_some() {
-            return Err(server::refused("a build on a server starts no ffmpeg"));
+        if self.permissions.is_some() {
+            let why = "a command with --isolation sandbox starts no other program (ffmpeg)";
+            return Err(refused(why));
         }
         // The one on the `PATH` of the client.
         let mut command = Command::new("ffmpeg");
