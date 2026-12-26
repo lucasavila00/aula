@@ -61,13 +61,18 @@ The timeline of a saved video, before it opens:
   each one, then samples of the video. Gives `n` `f64` at `saved_seconds_ptr()`: the samples in a second, the sample and
   the second of the start and of the end of each chapter, then the second of each sample.
 
-The saved video of a prebuilt page (`aula_stage::saved`), one at a time:
+The saved video of the page (`aula_stage::saved`), one at a time:
 
-- `saved_open() -> status`: opens the staged video, a list of `u32`: the number of its chapters, the samples and the tail
-  of each one, then for each scene and picture 0 or 1 (a scene or a picture), its bytes, the number of its chapters and
-  their indexes. A negative status is an error, here and in the next functions.
+- `saved_open() -> n`: opens the video of the staged JSON of its times (`VideoTimes` of the contract), and gives the
+  bytes of the names of its files at `saved_bytes_ptr()`: one name on each line, by the index of the file. A negative
+  number is an error, here and in the next functions.
+- `saved_stem(index) -> status`: takes the staged WAV file of a stem of the music. `saved_music(…) -> status`: plays the
+  music with a mix, when each stem is there.
+- `saved_next() -> n`: the sentence to speak next, `n` `u32` at `saved_words_ptr()`: its chapter, its cue, its index
+  in the cue, the two samples of its sound, its tokens, then the frames of each token. 0 when there is none.
+  `saved_speech(chapter, cue, index) -> status`: takes the staged samples (`f32`) of its speech.
 - `saved_rate(rate) -> status` and `saved_speed(speed) -> status`: the sound of the player. `saved_place(at)`: its position in seconds.
-- `saved_starts() -> n`: the first sample of each chapter in that sound. `saved_pieces() -> n`: the pieces that the player keeps. `saved_files() -> n`:
+- `saved_pieces() -> n`: the pieces that the player keeps. `saved_files() -> n`:
   the loaded scenes and pictures, by the index of their file. `saved_plan() -> n`: the number of requests to stop, their
   ids, then the id, the file, the first byte and the last byte of each new request. Each one gives `n` `u32` at
   `saved_words_ptr()`.

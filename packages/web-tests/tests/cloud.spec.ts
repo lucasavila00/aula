@@ -101,6 +101,8 @@ const NAME = expect.stringMatching(/^[0-9a-f]{64}$/);
 
 /** The files of a video with the one prebuilt voice `voice`, as the page names them. */
 const savedBy = (voice: string) => ({
+  narrator: voice,
+  voices: [voice],
   thumbnail: { scene: { name: NAME, bytes: expect.any(Number) }, pictures: expect.any(Array) },
   times: { [voice]: NAME },
 });
@@ -108,10 +110,8 @@ const savedBy = (voice: string) => ({
 /** The host data (`aula-host.json`) of each site of the install, on both routes. */
 const HOST_DATA = {
   app: APP,
-  prebuilt: {
-    videos: expect.objectContaining({
-      "two-columns": { narrator: VOICE.id, prebuiltVoices: [VOICE.id], mix: savedBy(VOICE.id) },
-    }),
+  saved: {
+    videos: expect.objectContaining({ "two-columns": savedBy(VOICE.id) }),
     mixFolder: "aula-mix/",
   },
 };
@@ -1439,9 +1439,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     const { frame: videoPage, get } = await sitePage(link, session);
     const host: unknown = JSON.parse(await get(new URL("../aula-host.json", videoPage).href));
     expect(host).toMatchObject({
-      prebuilt: {
-        videos: { "two-columns": { narrator: GEORGE.id, prebuiltVoices: [GEORGE.id], mix: savedBy(GEORGE.id) } },
-      },
+      saved: { videos: { "two-columns": savedBy(GEORGE.id) } },
     });
     await page.goto(link);
     const full = page.frameLocator("iframe");

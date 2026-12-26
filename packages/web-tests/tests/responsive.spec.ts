@@ -174,7 +174,7 @@ async function fillsViewport(page: Page): Promise<void> {
 /** True when the one element of the shown panel that matches `selector` (the current block or
  * chapter) is inside the panel, to half a pixel, and the panel scrolled to it (`scrolled`). One
  * read in the page: during play the app makes the rows of the transcript and of the chapters again
- * when the build adds a chapter, so a row found in one read can be gone in the next. */
+ * when a chapter loads, so a row found in one read can be gone in the next. */
 const currentInView = (page: Page, selector: string, scrolled: boolean): Promise<boolean> =>
   shownPanel(page).evaluate(
     (panel, [match, mustScroll]) => {

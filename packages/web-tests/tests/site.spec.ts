@@ -6,11 +6,11 @@ import { siteServer } from "../site-server.ts";
 import { FIXTURES_SITE } from "../sites.ts";
 
 // A site that `aula build` made of fixtures/ (see sites.ts), served as static files, with the real
-// narrator: the weight file comes from the site's copy (`--copy-cdn`).
+// voice: the weight file comes from the site's copy (`--copy-cdn`).
 
 test.describe.configure({ mode: "serial" });
 
-test("one click plays a video to its end with the real narrator", async ({ page }) => {
+test("one click plays a video to its end with the real voice", async ({ page }) => {
   await page.goto("/");
   // A short fixture video (fixtures/short): the test plays it in real time. One click on its card
   // of the landing page plays it to its end.
@@ -50,7 +50,7 @@ test("videos with an embed clip, an m.Image and a voice of the speech server pla
   expect(others).toEqual([]);
 });
 
-test("a video plays with the real narrator in a frame of a page of another origin, on a host with no special headers", async ({
+test("a video plays with the real voice in a frame of a page of another origin, on a host with no special headers", async ({
   page,
   baseURL,
 }) => {

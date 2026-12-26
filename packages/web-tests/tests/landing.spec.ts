@@ -9,7 +9,7 @@ import { manifestUrl } from "../site-names.ts";
 // files of a site (the paths, the titles, the Open Graph tags, the site list, `media/`, the splash)
 // need no browser: the program tests of @beff/aula-cli check them. The URL of each video and the
 // title of the page are rules of the repository (aula-player's repository-state.test.ts); routes.spec.ts
-// keeps one test of them in a browser. The narrator is a fake, so CI downloads no model.
+// keeps one test of them in a browser. The voice is a fake, so CI downloads no model.
 
 /** The title of the site: the title of the AulaLibrary of fixtures/index.ts. */
 const SITE_TITLE = "Aula fixtures";

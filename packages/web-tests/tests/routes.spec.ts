@@ -584,15 +584,15 @@ test("the slides target moves at the click (#1324): the dot changes in the click
   await expect(slides(page).locator(".slide-dot[data-state='current']")).toHaveAttribute("data-slide", "c1");
 });
 
-test("stepping into a chapter whose bytes are in the render worker shows no loading indicator (#1324)", async ({
+test("stepping into a chapter whose bytes are in the paint worker shows no loading indicator (#1324)", async ({
   page,
 }) => {
   await page.goto("start-here/slides/");
   await settled(page, "c0");
   // Settling the title slide asked for chapter 1 ahead of time (that ask is checked in
-  // slides.dom.test.ts, where the chapter's build is held or fast at the test's word; here
-  // the real chapter's build takes as long as it takes, so the step into it and back puts
-  // its bytes in the render worker first). Record every text the indicator shows from the
+  // slides.dom.test.ts, where the test holds the scene of a chapter; here
+  // the scene loads in its own time, so the step into it and back puts
+  // its bytes in the paint worker first). Record every text the indicator shows from the
   // next step on, in the busy element's own dataset.
   await slides(page).getByRole("button", { name: "Next slide" }).click();
   await settled(page, "c1");

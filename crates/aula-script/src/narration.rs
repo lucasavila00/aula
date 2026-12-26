@@ -270,15 +270,14 @@ pub fn narration(lines: &[Line], spoken: &[Spoken], sample_rate: f64) -> Result<
 }
 
 /// Characters per second of the sound of the aula-voice narrator: its clock (`time`) on the
-/// paragraphs of `projects/`, with no pause between sentences. `packages/dev-scripts/test/estimate-rate.test.ts`
-/// measures it again on each run, and fails when the estimate is more than 5 % from the narrator.
+/// paragraphs of `projects/`, with no pause between sentences.
 pub(crate) const CHARS_PER_SECOND: f64 = 17.6;
 
 /// Characters a second of the pt-BR aula-voice on the paragraphs of `fixtures/language-pt-br/`
 /// (#1429): 637 characters over 41.9 s of sound (48.0 s measured, less 4 s of pauses between
 /// sentences and 2.1 s of margins), measured with the pinned narrator's clock on those
 /// paragraphs, with no pause between sentences and no margins (the same measure as the English
-/// rate, `packages/dev-scripts/test/estimate-rate.test.ts`).
+/// rate).
 pub const PT_CHARS_PER_SECOND: f64 = 15.2;
 
 /// Characters a second of the Spanish aula-voice on the paragraphs of `fixtures/language-es/`
@@ -291,8 +290,8 @@ pub(crate) const ESTIMATE_RATE: f64 = 100.0;
 
 /// The narration of a chapter estimated from its script `lines`, without running the narrator:
 /// each cue speaks `CHARS_PER_SECOND`, with its pause between two sentences, and no word times
-/// and no margins: so a chapter has the length of its narration. The web app uses it for
-/// the length of a chapter until the chapter is narrated; the tests use it as a fixed clock.
+/// and no margins: so a chapter has the length of its narration. The
+/// tests use it as a fixed clock.
 pub fn estimate(lines: &[Line]) -> Narration {
     estimate_with(lines, CHARS_PER_SECOND)
 }

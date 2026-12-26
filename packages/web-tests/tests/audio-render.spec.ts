@@ -9,7 +9,7 @@ import { test } from "../test.ts";
 // the player's audio worklet (aula-player's player-worklet.ts) in an audio context, with the gain
 // node of the page. A recorder node takes the output of the gain on the audio thread, so each
 // sample is there; nothing is connected to the destination, so no sound goes to a device. The
-// player opens its context at the browser's default rate (webaudio.ts), and the build mixes the
+// player opens its context at the browser's default rate (webaudio.ts), and the paint worker mixes the
 // sound at that rate: the processor gets a mix at the rate of the context and plays it from its
 // start. At the default rate, at 48 kHz and at 44.1 kHz, the output is the samples of the mix: no
 // filter, no resample, no change of level.

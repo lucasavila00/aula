@@ -118,8 +118,12 @@ export function videosHost(
   /** The WAV file of a stem of the music. */
   const stem = (sha256: string): Promise<Uint8Array> => {
     const url = hosted.get(sha256) ?? fault(`the site has no file of the music (${sha256})`, "build the site again");
-    const { kept, http } = capabilities;
-    return checkedFile(kept, url, assetResponse(kept, url, http), sha256);
+    return checkedFile(
+      capabilities.kept,
+      url,
+      assetResponse(capabilities.kept, url, (from) => capabilities.http(from)),
+      sha256,
+    );
   };
   const videoOf = (name: string): VideoFiles =>
     (Object.hasOwn(site.videos, name) ? site.videos[name] : null) ??

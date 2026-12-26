@@ -77,8 +77,7 @@ test("the estimated narration pauses after each cue as the narration does", asyn
 // 15.2 in pt-BR (#1429) and 15.8 in es (#1418), the constants of crates/aula-script/src/narration.rs.
 // The paragraph cue has 18 characters and one sentence, so its length in frames (hundredths of a
 // second) is the rounded characters over the rate: 102, 118 and 114. This pins the branch per
-// language with no model run; `estimate-rate.test.ts` of dev-scripts measures the English rate
-// against the narrator's clock on each run.
+// language with no model run.
 test("the estimate of a paragraph cue speaks at the rate of its language", async () => {
   await using _run = await videoRun(await pageEngine());
   const chapter = AulaChapter({

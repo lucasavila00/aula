@@ -50,6 +50,9 @@ import type { FsCapability } from "aula-voice/program";
 import type { RepositoryModulesCapability, TypeCheckCapability } from "./capabilities.ts";
 import { resolveRepositoryProjects } from "./repository-load.ts";
 
+/** What makes the sound of a video uses. */
+type SoundCapabilities = Capabilities<AssetsCapability | RunStorageCapability>;
+
 /** What `saveSite` uses: it asks no voice. */
 type SaveCapabilities = Capabilities<AssetsCapability | FsCapability | LogCapability | RunStorageCapability>;
 
@@ -105,7 +108,7 @@ export async function musicBed(
 
 /** The prebuilt voices of each video, whose final sounds are files: `speech` gives their speech. */
 export const soundFiles =
-  (capabilities: SaveCapabilities, speech: SpeechOf): SiteVoices =>
+  (capabilities: SoundCapabilities, speech: SpeechOf): SiteVoices =>
   async (project) => {
     const { music, tts } = await getEngineMemoized(capabilities);
     const bed = await musicBed(capabilities, project.music);
@@ -142,7 +145,7 @@ export const soundFiles =
 
 /** The voice of the browser: `drawn` has the chapters of each video on its clock, by the id of the video. */
 export const browserSpeech =
-  (capabilities: SaveCapabilities, drawn: (id: string) => readonly DrawnChapter[]): SiteVoices =>
+  (capabilities: SoundCapabilities, drawn: (id: string) => readonly DrawnChapter[]): SiteVoices =>
   async ({ id, language, music }) => {
     const { site } = await getEngineMemoized(capabilities);
     const voice = site.defaultVoice(language);

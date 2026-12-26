@@ -140,7 +140,6 @@ export type {
   Sentence,
   SentenceSpeech,
   SentenceTime,
-  SpeechClock,
   TokenBatch,
 } from "./generated/interfaces/aula-engine-tts.js";
 export type { DownloadFailure, ViewName } from "./generated/interfaces/aula-engine-site.js";

@@ -123,7 +123,7 @@ async function untilEquals(stage: Locator, expected: Buffer): Promise<Buffer> {
   }
 }
 
-test("a video, its article, the article of another video, that video, its article, then Back and Forward: the player is at its place, and the build does not run again", async ({
+test("a video, its article, the article of another video, that video, its article, then Back and Forward: the player is at its place, and the files do not load again", async ({
   page,
   baseURL,
 }) => {

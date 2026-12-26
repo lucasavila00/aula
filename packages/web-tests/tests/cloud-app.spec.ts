@@ -247,7 +247,7 @@ for (const deploys of [true, false]) {
     await using media = await mediaServer(
       () => appUrl,
       (path) => {
-        const gone = path === `/${playerChunk("saved-worker")}`;
+        const gone = path === `/${playerChunk("paint-worker")}`;
         if (gone && deploys) app.version = "1.0.1";
         return !gone;
       },
@@ -266,7 +266,7 @@ for (const deploys of [true, false]) {
     }
     // The file is missing again after the load: the frame shows its error, and nothing loads again.
     await expect(page.frameLocator("iframe").getByRole("alert")).toContainText(
-      `${playerChunk("saved-worker")} did not load`,
+      `${playerChunk("paint-worker")} did not load`,
     );
     await expect.poll(() => app.visits.length).toBe(deploys ? 2 : 1);
     expect(loads()).toBe(deploys ? 2 : 1);
@@ -1084,7 +1084,7 @@ for (const again of [false, true]) {
     let asked = 0;
     await using media = await mediaServer(
       () => "http://127.0.0.1/",
-      (path) => path !== `/${playerChunk("saved-worker")}` || (++asked > 1 && !again),
+      (path) => path !== `/${playerChunk("paint-worker")}` || (++asked > 1 && !again),
       ALL_SOUNDS,
     );
     const { card, watches } = await openChat(page, media.url, () => watched(media.url));
