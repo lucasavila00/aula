@@ -4,11 +4,11 @@ use std::collections::HashMap;
 
 use aula_cloud_contract::{
     LOGIN, Playlist, ProjectCounts, ProjectHead, ProjectPath, ProjectProps, ProjectRow,
-    ProjectSettingsProps, Published, PublishedVideo, SiteRoot, VideosProps, WelcomeProps,
+    ProjectSettingsProps, Published, PublishedVideo, VideosProps, WelcomeProps,
 };
 use aula_cloud_store::projects::Project;
 use aula_cloud_store::stored::Said;
-use aula_contract::{BuildRoot, BuildSite};
+use aula_contract::BuildRoot;
 use aula_inertia::{Reply, Request, failure, page_here};
 use axum::http::{HeaderMap, StatusCode};
 
@@ -127,8 +127,8 @@ pub async fn head_of(
 ) -> sqlx::Result<ProjectHead> {
     let listed: Vec<_> =
         published.into_iter().flat_map(|published| published.site.playlists()).collect();
-    let kind = published.map_or(SiteRoot::Playlist, |published| kind_of(&published.site.site));
-    let playlists = (kind != SiteRoot::Video).then_some(listed.len());
+    let kind = published.map_or(BuildRoot::Playlist, |published| published.site.site.root);
+    let playlists = (kind != BuildRoot::Video).then_some(listed.len());
     let videos = listed.iter().map(|(_, videos)| videos.len()).sum();
     Ok(ProjectHead {
         address: project.address.to_string(),
@@ -142,15 +142,6 @@ pub async fn head_of(
     })
 }
 
-/// What the root of `site` is.
-pub const fn kind_of(site: &BuildSite) -> SiteRoot {
-    match site.root {
-        BuildRoot::Video => SiteRoot::Video,
-        BuildRoot::Playlist => SiteRoot::Playlist,
-        BuildRoot::Library => SiteRoot::Library,
-    }
-}
-
 /// The videos of the published version `published`, by playlist. `said` is what they say.
 async fn playlists_of(
     server: &Server,
@@ -159,7 +150,7 @@ async fn playlists_of(
     said: Option<&Said>,
 ) -> Result<Published, Failure> {
     let Some(Passed { site, .. }) = published else {
-        return Ok(Published { kind: SiteRoot::Playlist, playlists: Vec::new() });
+        return Ok(Published { kind: BuildRoot::Playlist, playlists: Vec::new() });
     };
     let lost = match said {
         Some(said) => server.lost_comments(&project.id, &said.snapshot).await?,
@@ -179,5 +170,5 @@ async fn playlists_of(
             videos: videos.collect(),
         });
     }
-    Ok(Published { kind: kind_of(&site.site), playlists: shown })
+    Ok(Published { kind: site.site.root, playlists: shown })
 }

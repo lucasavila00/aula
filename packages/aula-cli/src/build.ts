@@ -495,15 +495,7 @@ export async function runBuild(capabilities: BuildCapabilities, cwd: string, opt
         check,
         site: elapsed(start),
       },
-      site: {
-        root: built.root,
-        playlists: built.playlists.map(({ id, title, description, videos }) => ({
-          id,
-          title,
-          description: description == null ? null : description,
-          videos,
-        })),
-      },
+      site: built.site,
       videos: built.videos.map(({ id, title, description, chapters, page }) => ({
         id,
         title,

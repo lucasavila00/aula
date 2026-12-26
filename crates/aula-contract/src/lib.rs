@@ -535,7 +535,7 @@ impl fmt::Display for Finding {
 }
 
 /// What a site lists.
-#[derive(Clone, Debug, Serialize, Deserialize, TS)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct BuildSite {
     /// What the root of the site is.
     pub root: BuildRoot,
@@ -556,7 +556,7 @@ pub enum BuildRoot {
 }
 
 /// A playlist of a site.
-#[derive(Clone, Debug, Serialize, Deserialize, TS)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct BuildPlaylist {
     /// Its id.
     pub id: String,

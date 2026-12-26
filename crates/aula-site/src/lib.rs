@@ -43,7 +43,7 @@ pub use code::{BundledContent, BundledFile, NamedFile, named_files};
 pub use files::{
     BundleManifest, CodeOutput, CopyFile, FileRepository, PROVIDE, PageData, PlayerPage,
     PlayerPageData, SavedVideos, SiteContent, SiteFile, SiteFiles, SiteFilesOptions, SiteHost,
-    SiteRoot, SiteSource, SiteSourcePlaylist, SiteSourceVideo, VIDEO_PAGE_MARK, View, content_type,
+    SiteSource, SiteSourcePlaylist, SiteSourceVideo, VIDEO_PAGE_MARK, View, content_type,
     earlier_files, escape_html, link_bundle, player_page, site_files,
 };
 pub use out::SiteRemoval;

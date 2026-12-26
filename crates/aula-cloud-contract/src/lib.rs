@@ -28,7 +28,7 @@
 
 use std::collections::BTreeMap;
 
-use aula_contract::{ChangeSpan, ChangeState, Finding, LiteStart};
+use aula_contract::{BuildRoot, ChangeSpan, ChangeState, Finding, LiteStart};
 use aula_inertia::{Once, Props};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -712,12 +712,9 @@ data! {
     }
     /// What the site root of a build is, and its playlists with their videos, in the order of its site.
     pub struct Published {
-        pub kind: SiteRoot,
+        pub kind: BuildRoot,
         pub playlists: Vec<Playlist>,
     }
-    /// What the site root of a build is: one video, one playlist or a library.
-    #[derive(Copy, Deserialize, PartialEq)]
-    pub enum SiteRoot { Video, Playlist, Library }
     /// A video link in a list or a detail page of a build or a version.
     pub struct VideoLink {
         pub video: String,
@@ -1334,7 +1331,7 @@ data! {
         pub project: ProjectHead,
         /// The URL of the MCP server of the app, which a person gives to the agent.
         pub connector: String,
-        pub kind: SiteRoot,
+        pub kind: BuildRoot,
         pub playlists: Vec<Playlist>,
         /// The open comments whose video is not in the published version, the oldest first.
         pub comments: Vec<Comment>,
@@ -1756,7 +1753,7 @@ data! {
     pub struct ListedProject {
         pub address: String,
         pub name: String,
-        pub kind: SiteRoot,
+        pub kind: BuildRoot,
         pub playlists: Vec<ListedPlaylist>,
     }
     /// A playlist of a listed project, with its published videos.
