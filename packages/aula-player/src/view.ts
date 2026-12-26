@@ -93,12 +93,12 @@ export function waitText(wait: WaitReason, { waits }: UiStrings): string {
 }
 
 /** The state of video second `at` in words, for the tooltip of the seek bar: "Ready" in a ready
- * part, what loads in the part that loads now, else "Not made yet". */
+ * part, what loads in the part that loads now, else "Not ready yet". */
 export function placeState(moment: Pick<Moment, "ready" | "making">, at: number, strings: UiStrings): string {
   if (readyEnd(moment.ready, at) > at) return strings.place.ready;
   const { making } = moment;
   if (making && making.start <= at && at < making.end) return waitText(making.wait, strings);
-  return strings.place.notMadeYet;
+  return strings.place.notReadyYet;
 }
 
 /** The name of chapter `index` in the marks of the canvas. */

@@ -37,7 +37,7 @@ export const ENGLISH_CATALOG = {
   },
   place: {
     ready: "Ready",
-    notMadeYet: "Not made yet",
+    notReadyYet: "Not ready yet",
     readyTo: "ready to {clock}",
     notReady: "not ready",
     seek: "{now} of {duration}, {state}",
