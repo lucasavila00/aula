@@ -16,10 +16,11 @@ import type {
   ThreadCapability,
 } from "../src/capabilities.ts";
 import { type Clip, createPlayer, type View } from "../src/player.ts";
-import { THUMBNAIL } from "../src/render/protocol.ts";
+import { THUMBNAIL, type ToRender } from "../src/render/protocol.ts";
 import type { FromVideos, ToVideos } from "../src/saved/protocol.ts";
 import { statePost } from "../src/saved/state-post.ts";
 import type { HeardPiece, Place, VideoState } from "../src/saved/state.ts";
+import { transferables } from "../src/workers/transfer.ts";
 import { FADE, type FromProcessor, type ToProcessor, Transport } from "../src/worklet.ts";
 import { dataDocument, syncChannel, unused } from "./fixtures/page-bag.ts";
 
@@ -126,7 +127,7 @@ function setup() {
     const video = {
       sampleRate: OUT,
       end: videoTime(duration),
-      outlines: new Int32Array(),
+      outlines: Int32Array.of(1, 2, 3),
       chapters: lengths.map((length, i) => {
         const [part, start] = [parts[i], starts[i] ?? 0];
         return {
@@ -194,6 +195,8 @@ function setup() {
   const cameras: number[] = [];
   const clips: (Clip | null | undefined)[] = [];
   const loads: number[] = [];
+  /** The messages of the chapters, as the paint worker gets them. */
+  const added: Extract<ToRender, { kind: "add" }>[] = [];
   const removed: number[] = [];
   /** The chapters of each `transcript` call, a line for the title of each, then its blocks as
    * "start-end text @word starts". */
@@ -333,7 +336,10 @@ function setup() {
     },
   });
   const view: View = {
-    add: (index) => {
+    add: (index, { scene }, captions) => {
+      // The message to the paint worker, as the worker gets it: the post moves the buffers.
+      const message: Extract<ToRender, { kind: "add" }> = { kind: "add", index, id: scene, captions };
+      added.push(structuredClone(message, { transfer: transferables(message) }));
       loads.push(index);
     },
     thumbnail: () => undefined,
@@ -389,6 +395,7 @@ function setup() {
     cameras,
     audio,
     loads,
+    added,
     removed,
     clips,
     wake,
@@ -626,6 +633,17 @@ describe("the player", () => {
     expect(bars.slice(-2)).toEqual([
       { starts: [0, 4], duration: 8 },
       { starts: [0, 4], duration: 10 },
+    ]);
+  });
+
+  test("two chapters whose scenes come at the same time each give the paint worker the captions of the video", async () => {
+    await using _run = await videoRun(await pageEngine());
+    const { player, publish, added } = setup();
+    player.choose("a", true);
+    publish([4, 4], [done(4), done(4)]);
+    expect(added.map(({ index, captions }) => [index, [...captions.outlines]])).toEqual([
+      [0, [1, 2, 3]],
+      [1, [1, 2, 3]],
     ]);
   });
 
