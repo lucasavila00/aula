@@ -4,6 +4,7 @@ use std::collections::BTreeMap;
 use std::error::Error;
 use std::io;
 use std::path::{Component, Path, PathBuf};
+use std::sync::Arc;
 
 use aula_runtime::{Files, Kind, Module};
 use rustix::io::Errno;
@@ -26,9 +27,9 @@ pub fn modules() -> Result<BTreeMap<String, Module>, Box<dyn Error>> {
     Ok([(ENTRY.to_owned(), Module { text, code })].into())
 }
 
-/// The files of the release below `PACKAGE`, and those of `D` for each other path. A write below `PACKAGE`
-/// goes to `D`, which refuses it: the release does not change.
-pub struct Release<D>(pub D);
+/// The files of the release below `PACKAGE`, and the other files for each other path. A write below `PACKAGE`
+/// goes to these, which refuse it: the release does not change.
+pub struct Release(pub Arc<dyn Files>);
 
 /// The path in the package of `path`. `None` for a path of the disk.
 fn packaged(path: &Path) -> Option<&Path> {
@@ -53,7 +54,7 @@ fn entries(path: &Path) -> io::Result<Vec<(String, Kind)>> {
     if found.is_empty() { Err(Errno::NOENT.into()) } else { Ok(found.into_iter().collect()) }
 }
 
-impl<D: Files> Files for Release<D> {
+impl Files for Release {
     fn read(&self, path: &Path) -> io::Result<Vec<u8>> {
         match packaged(path) {
             Some(path) => file(path).map(<[u8]>::to_vec).ok_or_else(|| Errno::NOENT.into()),

@@ -57,4 +57,7 @@ runs:
     - shell: bash
       env:
         TARGET: ${{ steps.target.outputs.name }}
-      run: cargo clean --package v8 --locked --target "$TARGET"
+      # Without `--release`, cargo cleans only the `dev` profile. The program is a `release` build.
+      run: |
+        cargo clean --package v8 --locked --target "$TARGET"
+        cargo clean --package v8 --locked --target "$TARGET" --release

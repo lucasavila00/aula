@@ -187,7 +187,7 @@ impl Server {
             programs,
             app: url("/"),
             language: NarrationLanguage::En,
-            limits: Limits { memory: 2 << 30, time: Duration::from_secs(60) },
+            limits: Limits { memory: 2 << 30, time: BUILT },
         };
         let mut server = Self { temp, install, shared, files: repository(Some(&app)) };
         let program = json!({ "version": version() });
@@ -311,11 +311,16 @@ pub fn processes(folder: &Path) -> Vec<String> {
     inside.map(|process| process.file_name().into_string().unwrap()).collect()
 }
 
-/// Waits some seconds for `done`.
-pub async fn until(done: impl AsyncFn() -> bool) {
+/// The most time of a wait for a row, a file, a request or a process.
+pub const SOON: Duration = Duration::from_secs(5);
+/// The most time of a wait for a real build, or for one of its steps.
+pub const BUILT: Duration = Duration::from_secs(10);
+
+/// Waits for `done`, for `time` at most. `what` is what it waits for.
+pub async fn until(time: Duration, what: &str, done: impl AsyncFn() -> bool) {
     let start = Instant::now();
     while !done().await {
-        assert!(start.elapsed() < Duration::from_secs(60), "it does not come");
+        assert!(start.elapsed() < time, "after {time:?}, this did not come: {what}");
         tokio::time::sleep(Duration::from_millis(20)).await;
     }
 }

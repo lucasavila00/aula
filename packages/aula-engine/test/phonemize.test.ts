@@ -14,7 +14,7 @@ const TEXTS = new URL("../../../crates/aula-voice-g2p/tests/data/neural_en.tsv",
  * lexicon, or a text with no letter, which the model does not read. */
 const CHANGED = /[\d²³]|\w\.\w|\bjson\b|^\P{L}*$/u;
 
-test("the engine gives the phonemes of the Python model", { timeout: 120_000 }, async () => {
+test("the engine gives the phonemes of the Python model", { timeout: 60_000 }, async () => {
   const bag = await pageEngine();
   const rows = readFileSync(TEXTS, "utf8")
     .split("\n")

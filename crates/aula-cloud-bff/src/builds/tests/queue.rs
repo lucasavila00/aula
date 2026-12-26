@@ -4,6 +4,7 @@ use std::env;
 use std::fs;
 use std::path::PathBuf;
 use std::process::{Child, Command};
+use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
 use aula_cloud_git_build::queue::start;
@@ -15,7 +16,7 @@ use tokio::net::TcpListener;
 use tokio::time::sleep;
 use url::Url;
 
-use super::support::{processes, until, video};
+use super::support::{BUILT, SOON, processes, until, video};
 use super::{Install, git_settings};
 use crate::builds::{move_to_top, restart, stop};
 use crate::pages::tests::ana;
@@ -23,7 +24,7 @@ use crate::pages::tests::ana;
 /// The variable that gives `a_server_to_stop` its install.
 const INSTALL: &str = "AULA_CLOUD_TEST_INSTALL";
 /// The code of a video whose build runs for some minutes. The bundler removes a loop with no effect, so this one counts.
-const SLOW: &str =
+pub const SLOW: &str =
     "let count = 0; const end = Date.now() + 200000; while (Date.now() < end) count++;";
 
 /// A second process on the volumes of an install: its git + build server.
@@ -37,9 +38,9 @@ impl Other {
             assert!(Command::new("kill").arg("-TERM").arg(id).status().unwrap().success());
             sleep(Duration::from_millis(100)).await;
         }
-        while self.0.try_wait().unwrap().is_none() {
-            sleep(Duration::from_millis(20)).await;
-        }
+        let child = Mutex::new(&mut self.0);
+        let ended = async || child.lock().unwrap().try_wait().unwrap().is_some();
+        until(BUILT, "the end of the server", ended).await;
         assert!(self.0.wait().unwrap().success());
     }
 }
@@ -70,7 +71,7 @@ impl Install {
         let start = Instant::now();
         other.terminate().await;
         let time = start.elapsed();
-        until(async || processes(&self.work()).is_empty()).await;
+        until(SOON, "the end of the processes", async || processes(&self.work()).is_empty()).await;
         self.git_build._data_lock.try_lock().unwrap();
         time
     }
@@ -116,7 +117,7 @@ impl Install {
     /// Waits until the build `n` of `commit` runs the code of its video.
     async fn runs(&self, commit: &str, n: i64) {
         let id = self.build(commit, n).await;
-        until(async || {
+        until(BUILT, "a build that runs the code of its video", async || {
             let build = self.server.store.build(&id).await.unwrap();
             build.is_some_and(|build| build.step.as_deref() == Some("aula build"))
                 && !processes(&self.work()).is_empty()
@@ -263,7 +264,7 @@ async fn stopped_narration(voice: &str, count: usize, during: impl AsyncFn(&Inst
     let other = install.other_server();
     during(&install).await;
     let time = install.terminate(other).await;
-    assert!(time < Duration::from_secs(15), "{time:?}");
+    assert!(time < BUILT, "{time:?}");
     let (stored, asked) = (install.stored(), install.asked());
     assert_eq!(install.ended(&install.build(&commit, 1).await).await.0, "Stopped");
     install.queue = start(&install.git_build);
@@ -289,7 +290,7 @@ async fn a_stopped_server_keeps_the_sentences_that_the_speech_server_makes() {
         let unspoken = install.fakes.shared.unspoken.clone();
         unspoken.send_replace(Some(("", None)));
         // The program asks for 8 sentences at the same time.
-        until(async || install.asked() == 8).await;
+        until(BUILT, "8 requests for speech", async || install.asked() == 8).await;
         tokio::spawn(async move {
             sleep(Duration::from_secs(1)).await;
             unspoken.send_replace(None);
@@ -303,7 +304,7 @@ async fn a_stopped_server_keeps_the_sentences_that_the_engine_makes() {
     const COUNT: usize = 20;
     let stored = stopped_narration("aula/george", COUNT, async |install| {
         // The first file with the name of a hash.
-        until(async || {
+        until(BUILT, "the file of a sentence", async || {
             let folders = fs::read_dir(install.work()).unwrap().flatten();
             let files = folders.filter_map(|folder| fs::read_dir(folder.path()).ok()).flatten();
             files.flatten().any(|file| file.file_name().len() == 64)
@@ -315,17 +316,17 @@ async fn a_stopped_server_keeps_the_sentences_that_the_engine_makes() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn a_stopped_server_waits_20_seconds_for_a_speech_server() {
+async fn a_stopped_server_does_not_wait_longer_for_a_speech_server() {
     let mut install = Install::new(4).await;
     install.stop_queue().await;
     install.fakes.shared.unspoken.send_replace(Some(("", None)));
     let commit = install.push().await;
     let other = install.other_server();
     // The program asks for the 3 sentences at the same time.
-    until(async || install.asked() == 3).await;
+    until(BUILT, "3 requests for speech", async || install.asked() == 3).await;
     let time = install.terminate(other).await.as_secs();
-    // Kubernetes gives 30 seconds.
-    assert!((20..30).contains(&time), "{time}");
+    let most = install.git_build.settings.narrated.as_secs();
+    assert!((most..most + 5).contains(&time), "{time}");
     let states = [(commit.clone(), 1, "stopped".to_owned()), (commit, 2, "queued".to_owned())];
     assert_eq!(install.states().await, states);
 }
@@ -340,7 +341,10 @@ async fn a_stopped_server_answers_a_call_that_waits_for_a_build() {
     let retry = install.tool("retry", json!({ "build": format!("finance@{commit}/1") }));
     let next = install.build(&commit, 2).await;
     let stop = async {
-        until(async || install.server.store.build(&next).await.unwrap().is_some()).await;
+        until(SOON, "the row of the next build", async || {
+            install.server.store.build(&next).await.unwrap().is_some()
+        })
+        .await;
         install.server.stopping.send_replace(true);
         Instant::now()
     };
@@ -423,9 +427,9 @@ async fn a_build_whose_lock_another_queue_took_ends_with_no_write() {
         row.fetch_one(&install.server.store.database).await.unwrap()
     };
     let first = lock().await;
-    until(async || lock().await > first).await;
+    until(SOON, "a later time of the lock", async || lock().await > first).await;
     install.sql("UPDATE builds SET lock_token = 'other', lock_until = 'infinity'").await;
-    until(async || {
+    until(SOON, "the end of the work of the build", async || {
         processes(&install.work()).is_empty() && fs::read_dir(install.work()).unwrap().count() == 0
     })
     .await;
@@ -493,7 +497,7 @@ async fn a_person_stops_and_restarts_a_build() {
 
     // The stop of a build that runs leaves no process and no work folder.
     stop(&install.server, &two, by).await.unwrap();
-    until(async || {
+    until(SOON, "the end of the work of the build", async || {
         processes(&install.work()).is_empty() && fs::read_dir(install.work()).unwrap().count() == 0
     })
     .await;

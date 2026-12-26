@@ -19,7 +19,7 @@ The chapters, each with its idea and its central object:
 6. The voice is the clock: a picture starts to move with its words. The voice.
 7. Watch, then ask: the person asks for a change, and only a part is made again. The laptop. The last paragraph is the recap.
 
-The objects (heights in units, largest to smallest; assets.ts draws them, asset-examples.ts shows them):
+The objects (heights in units, largest to smallest; example-kit/request-video draws them, and its asset-examples.ts shows them):
 - The person: a smiling person. 2.6 to 0.8.
 - The agent: a robot with one antenna. The reviewer is a second one. 2.6 to 0.8.
 - The magnifier: the check, and only that. It passes over the thing that an agent checks. 1.5 to 0.55.

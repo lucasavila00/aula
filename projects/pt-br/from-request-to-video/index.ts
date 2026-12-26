@@ -7,26 +7,45 @@ export default AulaVideo({
   title: say`Do pedido ao vídeo`,
   // As cores do kit. O léxico dele é para a narração em inglês.
   theme: { picture: theme.picture },
-  storyboard: `Como um pedido em palavras simples vira um vídeo narrado do aula, em linhas gerais: a pessoa, o agente, as quatro peças do método e suas verificações, a voz como relógio e o ato de assistir. Cada afirmação vem de um arquivo deste repositório; cada parágrafo nomeia seus arquivos em \`sources\`.
+  storyboard: `Como um pedido com palavras simples vira um vídeo narrado: a pessoa, o agente, as cinco etapas com as suas verificações, a voz como relógio, e o momento de assistir. O espectador ouve falar do aula pela primeira vez. Cada afirmação sobre o aula vem de um arquivo deste repositório.
 
-Objetos recorrentes:
-- A pessoa: uma pequena figura branca (uma cabeça redonda sobre um corpo arredondado) à esquerda do quadro. O agente: um pequeno quadrado branco de cantos arredondados, com dois pontos como olhos. Um segundo agente (o revisor) é a mesma figura. Os dois agem: carregam, empurram e largam objetos.
-- O pedido: uma linha curta de palavras em verde-azulado que vai da pessoa ao agente.
-- A cadeia: quatro blocos arredondados em fileira, da esquerda para a direita, ligados por setas cinza, cada um com seu nome acima: Fontes (uma pilha de páginas cinza), Roteiro (linhas verde-azuladas), Storyboard (linhas verde-azuladas em quadros pequenos), Animação (um plugue âmbar). Um bloco só de contorno ainda falta; um bloco preenchido está feito.
-- A verificação: uma barra cinza curta atravessando a seta depois de um bloco. Ela sobe quando o bloco passa. Um problema é um ponto vermelho com uma cruz escura que rola de volta para o bloco que ele rejeita.
-- A pilha de fontes: páginas cinza; um fio cinza fino liga um parágrafo à sua página.
-- A coluna da linha do tempo: um capítulo como uma pilha vertical de blocos, em ordem cronológica. Um parágrafo é uma barra cinza fina, um say é um bloco verde-azulado com linhas curtas de palavras, um show é um bloco âmbar com um encaixe à direita. Um plugue âmbar no encaixe é a sua animação; um encaixe vazio ainda não tem uma.
-- O quadro de vídeo: um retângulo 16:9 com uma barra de reprodução cinza, dentro de uma janela azul de navegador.
-- A linha de tempo: uma linha horizontal. Uma barra verde é áudio falado, uma marca branca curta é o início de uma palavra, uma barra âmbar sob a linha é um movimento.
-- aula: uma caixa violeta, os comandos que leem a pasta.
+Um vídeo pequeno passa por todas as etapas: uma pessoa pede um vídeo sobre a Lua. Os fatos dele vêm de uma página da National Geographic Brasil (notes/from-request-to-video/national-geographic-fases-da-lua.md): a Lua orbita em torno da Terra, e o Sol sempre ilumina metade dela.
 
-Cores: verde-azulado é texto (o pedido, as palavras dos says e as notas), âmbar é código que roda (a animação), verde é áudio de narração, azul é o navegador, violeta é o aula, vermelho é um problema, branco é um ator (a pessoa, os agentes). Cinza é estrutura.
+Os capítulos, cada um com a sua ideia e o seu objeto central:
+1. Um pedido vira um vídeo: uma pessoa pede, um agente trabalha em cinco etapas, e a pessoa assiste. As cinco etapas em fileira.
+2. As fontes vêm primeiro: um vídeo diz só o que as suas fontes dizem. A página.
+3. Os objetos antes das palavras: o plano lista o que volta no vídeo, e o agente desenha isso e compara com a página. A Lua.
+4. Palavras e imagens juntas: cada frase tem a sua nota, desenhada aqui como um esboço, e um segundo agente lê as duas. O storyboard.
+5. O código desenha cada nota: o código transforma um esboço numa imagem que se move, e a imagem é conferida. O painel.
+6. A voz é o relógio: uma imagem começa a se mover com as suas palavras. A voz.
+7. Primeiro assistir, depois pedir: a pessoa pede uma mudança, e só uma parte é refeita. O laptop. O último parágrafo é a recapitulação.
 
-Os números falados são exatos: quatro peças, um décimo de segundo antes da primeira palavra, uma espera de um segundo.`,
+Os objetos (example-kit/request-video os desenha, e o asset-examples.ts dele os mostra):
+- A pessoa: uma pessoa que sorri.
+- O agente: um robô com uma antena. O revisor é um segundo robô.
+- A lupa: a verificação, e só ela. Passa por cima da coisa que um agente confere.
+- A marca: um disco branco com um visto quando uma verificação passou, um disco vermelho com uma cruz num problema.
+- O balão: o que uma pessoa ou um agente pergunta ou pede. A coisa de que ele fala está dentro dele.
+- A página: uma fonte, com uma imagem da Lua meio iluminada e linhas de texto.
+- O plano: uma prancheta com um esboço do Sol, da Terra e da Lua.
+- O Sol, a Terra, a Lua: cada um como um esboço branco (ainda não feito) e nas suas cores (pronto). O Sol está à esquerda da Lua, então a metade esquerda da Lua é clara. Uma Lua com a metade direita clara é o erro que uma verificação encontra. O Sol também é laranja: a mudança que a pessoa pede no capítulo 7.
+- O painel: uma imagem do vídeo da Lua, num quadro 16:9: um esboço (o que a nota descreve), ou pronta.
+- O storyboard: um painel com o esboço e as suas palavras embaixo.
+- As palavras: traços verde-azulados, ou uma frase real: A Lua gira em torno da Terra.
+- O tempo: uma linha branca fina que corre sobre a voz da esquerda para a direita.
+- O código: uma peça âmbar com o sinal </>.
+- A voz: um alto-falante verde com uma fileira de barras verdes (som) ou, para cada frase, uma linha verde reta com duas pontas (o tempo que o aula prevê, sem som).
+- O laptop: o vídeo como a pessoa o assiste.
+- As cinco etapas: a página, o plano, as três coisas prontas, o storyboard e o painel pronto, ligados por setas cinza. Os seus nomes estão na tela: Fontes, Plano, Objetos, Roteiro, Animação.
+
+Cores: branco é um ator, uma marca ou um esboço; verde-azulado são as palavras do roteiro; âmbar é código; verde é som; vermelho, sempre com uma cruz, é um problema; cinza é estrutura. O Sol, a Terra e a Lua têm as suas próprias cores.
+
+O único número falado é exato: cinco etapas.`,
   thumbnail: () => import("./thumbnail.ts"),
   chapters: [
     () => import("./a-request-becomes-a-video.ts"),
     () => import("./sources-come-first.ts"),
+    () => import("./objects-before-words.ts"),
     () => import("./words-and-pictures-together.ts"),
     () => import("./code-draws-each-note.ts"),
     () => import("./the-voice-is-the-clock.ts"),

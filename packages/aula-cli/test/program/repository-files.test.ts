@@ -31,7 +31,7 @@ const SVG =
 
 test(
   "check and build refuse each import that leaves the folder of aula.json, one time",
-  { tags: ["program"], timeout: 120_000 },
+  { tags: ["program"], timeout: 10_000 },
   async () => {
     await using written = await writtenRepository({
       "aula.json": aulaJson({}),
@@ -140,7 +140,7 @@ export const used = photo;
 
 test(
   "the rule does not touch a package: a linked one keeps its chapters and its files",
-  { tags: ["program"], timeout: 120_000 },
+  { tags: ["program"], timeout: 10_000 },
   async () => {
     await using written = await writtenRepository({
       "aula.json": aulaJson({}),

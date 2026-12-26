@@ -43,7 +43,7 @@ export default AulaPlaylist({ id: "all", title: 'A & "B" <c>', videos: [${ids.jo
 
 test(
   "a site has the pages of its playlists and videos and the files that they import, and a second build takes the others away",
-  { tags: ["program"], timeout: 120_000 },
+  { tags: ["program"], timeout: 30_000 },
   async () => {
     await using written = await writtenRepository({
       "aula.json": aulaJson({}),
@@ -203,7 +203,7 @@ test(
   "a command draws a chapter one time for each clock and its thumbnail one time, and the steps after the check read its text one time",
   {
     tags: ["program"],
-    timeout: 180_000,
+    timeout: 30_000,
   },
   async () => {
     await using written = await writtenRepository({
@@ -249,7 +249,7 @@ export default AulaThumbnail(() => {
 
 test(
   "a site that aula cannot build is an error, and the old site stays",
-  { tags: ["program"], timeout: 120_000 },
+  { tags: ["program"], timeout: 30_000 },
   async () => {
     await using written = await writtenRepository({
       "aula.json": aulaJson({}),

@@ -79,7 +79,7 @@ async function paragraphs() {
   return (narrationScript(tested, project, [read.value])[1] ?? []).slice(1);
 }
 
-test("the pauses that the viewer hears are the set pauses", { tags: ["program"], timeout: 600_000 }, async () => {
+test("the pauses that the viewer hears are the set pauses", { tags: ["program"], timeout: 10_000 }, async () => {
   await using _run = await videoRun(await pageEngine());
   await using _lazies = Lazy.scope();
   const cues = await paragraphs();

@@ -5,6 +5,7 @@ mod support;
 use std::sync::Arc;
 use std::sync::mpsc::channel;
 use std::thread;
+use std::time::Duration;
 
 use aula_runtime::{Folders, Kept, Limits, Program, RunError, RunStop};
 use support::{host, program};
@@ -61,7 +62,7 @@ fn stops(what: &str, main: &str) {
             host.wrote = Some(wrote);
             Program { stop: stop.clone(), ..program(&modules, LIMITS) }.run(&[], host)
         });
-        written.recv().expect("the code writes");
+        written.recv_timeout(Duration::from_secs(5)).expect("the code writes");
         stop.stop();
         run.join().expect("no panic")
     });
@@ -117,7 +118,7 @@ fn a_step_that_does_not_end_does_not_stop_another_run() {
             let kept = Arc::clone(&kept);
             Program { kept, stop: stop.clone(), ..program(&endless, LIMITS) }.run(&[], host)
         });
-        written.recv().expect("the code writes");
+        written.recv_timeout(Duration::from_secs(5)).expect("the code writes");
         let second = Program { kept: Arc::clone(&kept), ..program(&sum, LIMITS) };
         assert_eq!(second.run(&[], host(no_files()).0), Ok(10));
         stop.stop();

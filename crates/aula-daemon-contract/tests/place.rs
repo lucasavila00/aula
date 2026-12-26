@@ -6,7 +6,7 @@ use std::os::unix::fs::{PermissionsExt, symlink};
 use std::path::{Path, PathBuf};
 use std::{env, fs, process};
 
-use aula_daemon_contract::{Place, build_id, folder};
+use aula_daemon_contract::{Place, build_id};
 
 /// A new folder of the test `test`, for `XDG_RUNTIME_DIR`.
 fn runtime(test: &str) -> (PathBuf, BTreeMap<String, String>) {
@@ -16,23 +16,24 @@ fn runtime(test: &str) -> (PathBuf, BTreeMap<String, String>) {
     (runtime, variables)
 }
 
+const ID: &str = "0123456789abcdef0123";
+
 #[test]
 fn the_folder_is_for_the_user_only() {
     let (runtime, variables) = runtime("own");
-    let made = folder(&variables, Path::new("/nonexistent")).expect("a folder");
-    assert_eq!(made, runtime.join("aula"));
-    assert_eq!(fs::metadata(&made).expect("a folder").permissions().mode() & 0o777, 0o700);
-    assert_eq!(folder(&variables, Path::new("/nonexistent")).expect("the same folder"), made);
-    // With no variable, it is in the temporary folder.
-    let other = folder(&BTreeMap::new(), &runtime).expect("a folder");
-    assert_eq!(other.parent(), Some(&*runtime));
+    let place = Place::of(&variables, Path::new("/nonexistent"), ID).expect("a place");
+    place.make_folder().expect("a folder");
+    let mode = fs::metadata(runtime.join("aula")).expect("a folder").permissions().mode();
+    assert_eq!(mode & 0o777, 0o700);
+    place.make_folder().expect("the same folder");
     fs::remove_dir_all(&runtime).expect("the folder goes");
 }
 
 #[test]
 fn a_folder_that_others_can_reach_is_refused() {
     let (runtime, variables) = runtime("others");
-    let refused = || folder(&variables, Path::new("/nonexistent")).expect_err("no folder").kind();
+    let place = Place::of(&variables, Path::new("/nonexistent"), ID).expect("a place");
+    let refused = || place.make_folder().expect_err("no folder").kind();
     let at = runtime.join("aula");
     fs::create_dir(&at).expect("a folder");
     fs::set_permissions(&at, fs::Permissions::from_mode(0o755)).expect("the rights change");
@@ -48,12 +49,18 @@ fn a_folder_that_others_can_reach_is_refused() {
 
 #[test]
 fn the_files_of_a_daemon_have_the_build_id_in_their_names() {
-    let place = Place::of(Path::new("/run/aula"), "0123456789abcdef0123").expect("a place");
-    assert_eq!(place.socket, Path::new("/run/aula/daemon-0123456789abcdef.sock"));
-    assert_eq!(place.lock, Path::new("/run/aula/daemon-0123456789abcdef.lock"));
-    assert_eq!(place.log, Path::new("/run/aula/daemon-0123456789abcdef.log"));
-    let long = Path::new("/").join("a".repeat(100));
-    let error = Place::of(&long, "0123").expect_err("a long path");
+    let of = |runtime: &str, temp: &str| {
+        let variables = [("XDG_RUNTIME_DIR".to_owned(), runtime.to_owned())].into();
+        Place::of(&variables, Path::new(temp), ID)
+    };
+    let place = of("/run/1", "/tmp").expect("a place");
+    assert_eq!(place.socket, Path::new("/run/1/aula/daemon-0123456789abcdef.sock"));
+    assert_eq!(place.lock, Path::new("/run/1/aula/daemon-0123456789abcdef.lock"));
+    assert_eq!(place.log, Path::new("/run/1/aula/daemon-0123456789abcdef.log"));
+    // With no variable, it is in the temporary folder.
+    let socket = of("", "/tmp").expect("a place").socket;
+    assert_eq!(socket.parent().and_then(Path::parent), Some(Path::new("/tmp")));
+    let error = of(&"/a".repeat(50), "/tmp").expect_err("a long path");
     assert_eq!(error.kind(), ErrorKind::InvalidInput);
 }
 

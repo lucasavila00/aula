@@ -1058,6 +1058,9 @@ interface engine {
   }
   flash: func(p: point, options: flash-settings) -> result<animation, diagnostic>;
   rotate: func(m: borrow<mobject>, angle: f64, about: point) -> result<animation, diagnostic>;
+  /// Turns `m` at one speed about the point `about`, or else about the critical point of `m` in the
+  /// direction `edge` when the animation begins (Manim `Rotating`).
+  rotating: func(m: borrow<mobject>, angle: f64, about: option<point>, edge: point) -> result<animation, diagnostic>;
   /// The centre of `m` goes along the own path of `path`, by its length (Manim `MoveAlongPath`).
   move-along-path: func(m: borrow<mobject>, path: borrow<mobject>) -> result<animation, diagnostic>;
   /// Parts of `source` and `target` with the same key morph, in order; the others fade.

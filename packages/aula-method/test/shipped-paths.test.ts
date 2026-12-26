@@ -60,7 +60,7 @@ test("each node_modules/@beff/aula path in the method is in the packed @beff/aul
     return !files.has(clean) && ![...files].some((f) => f.startsWith(`${clean}/`));
   });
   expect(missing).toEqual([]);
-}, 300_000);
+}, 30_000);
 
 test("each skill of the packed method is a folder with SKILL.md, and each local link of its Markdown files names a packed file", () => {
   const files = packList(METHOD);
@@ -81,4 +81,4 @@ test("each skill of the packed method is a folder with SKILL.md, and each local 
     }
   }
   expect(broken).toEqual([]);
-}, 60_000);
+}, 10_000);

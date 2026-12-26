@@ -16,7 +16,7 @@ A page has a fixed set of workers, each with one job. A command does the work on
 
 ## The isolates of a command
 
-A command (`aula check`, `timeline`, `preview`, `export` and `build`) runs in one V8 isolate. It gives the work on each chapter to other isolates of the same process, each on its own thread. Native threads draw the pictures ([`crates/aula-runtime`](../../crates/aula-runtime)).
+A command (`aula check`, `timeline`, `preview`, `export` and `build`) runs in one V8 isolate of the background process ([ADR 67](67-one-aula-process-stays-open.md)). It gives the work on each chapter to other isolates of the same process, each on its own thread. Native threads draw the pictures ([`crates/aula-runtime`](../../crates/aula-runtime)).
 
 | Part | Where |
 | --- | --- |

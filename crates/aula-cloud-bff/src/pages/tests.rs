@@ -6,7 +6,6 @@ use std::num::NonZeroU32;
 use std::path::Path;
 use std::process::Command;
 use std::sync::{Arc, Mutex};
-use std::time::Duration;
 
 use aula_cloud_git_build::{By, GitBuild, take_link_ids};
 use aula_cloud_s2s_contract::{CommitId, OneCommit, RepositoryId};
@@ -26,10 +25,10 @@ use serde_json::{Value, json};
 use sha2::{Digest as _, Sha256};
 use tempfile::TempDir;
 use tokio::task::JoinHandle;
-use tokio::time::sleep;
 use tower::ServiceExt as _;
 use url::Url;
 
+use crate::builds::tests::support::{SOON, until};
 use crate::builds::tests::{access, git_settings, listens, origin};
 use crate::server::{Server, router};
 use crate::settings::{Limits, Settings};
@@ -1035,9 +1034,10 @@ async fn a_draft_fixes_a_comment_and_removes_the_paragraph_of_another() {
     let waiting = async |count: i64| {
         let sql = "SELECT COUNT(*) FROM pg_stat_activity
                    WHERE datname = current_database() AND wait_event_type = 'Lock'";
-        while sqlx::query_scalar::<_, i64>(sql).fetch_one(database).await.unwrap() < count {
-            sleep(Duration::from_millis(10)).await;
-        }
+        until(SOON, "a request that waits for the lock", async || {
+            sqlx::query_scalar::<_, i64>(sql).fetch_one(database).await.unwrap() >= count
+        })
+        .await;
     };
     let (main, late, ()) = tokio::join!(
         publish("ana/fix", &fix, &main),

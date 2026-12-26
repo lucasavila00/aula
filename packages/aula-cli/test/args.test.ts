@@ -155,6 +155,11 @@ describe("aula", () => {
     expect(commandList()).not.toContain("--repository");
   });
 
+  test("--isolation is in the help of the commands that run the code of a video", () => {
+    const listed = NAMES.filter((name) => commandHelp(name).includes("  --isolation <none|process>"));
+    expect(listed).toEqual(NAMES.filter((name) => name !== "install" && name !== "narrate"));
+  });
+
   test("export --resolution and --fps take only their choices, as numbers", () => {
     expectFails(["export", "b.mp4", "--resolution", "999"], "--resolution 999 must be one of 720, 1080, 1440, 2160");
     expectFails(["export", "b.mp4", "--fps", "24"], "--fps 24 must be one of 30, 60");
@@ -169,7 +174,7 @@ describe("aula", () => {
     });
   });
 
-  test("the entry point: bare aula, --version and check --help", { timeout: 60_000, tags: "program" }, async () => {
+  test("the entry point: bare aula, --version and check --help", { timeout: 10_000, tags: "program" }, async () => {
     const run = (args: string[]) =>
       new Promise<{ code: number | null | undefined; stdout: string; stderr: string }>((resolve) => {
         const child = spawn(AULA, args, { cwd: fileURLToPath(ROOT), stdio: ["ignore", "pipe", "pipe"] });
