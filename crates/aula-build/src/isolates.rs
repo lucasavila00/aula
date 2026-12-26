@@ -24,6 +24,7 @@ use crate::jobs::{self, Threads, Waiting, text_of_panic};
 use crate::limits::Own;
 use crate::modules::Modules;
 use crate::run::{Printed, Start, State, call, ended, in_isolate, string, text_of};
+use crate::voice::Models;
 use crate::wasm::Compiled;
 use crate::web::throw_type;
 use crate::{Env, Files, Host, Limits, MayFetch, Module, Program, RunError, host, platform};
@@ -56,6 +57,7 @@ struct Source {
     files: Arc<dyn Files>,
     own: Own,
     compiled: Compiled,
+    models: Models,
 }
 
 /// The other isolates of a run. The drop ends their code, and waits for their threads.
@@ -74,6 +76,7 @@ impl Isolates {
         start: Instant,
         own: &Own,
         compiled: &Compiled,
+        models: &Models,
     ) -> Self {
         let env = host.env();
         Self {
@@ -86,6 +89,7 @@ impl Isolates {
                 files: host.files(),
                 own: own.of_others(),
                 compiled: compiled.clone(),
+                models: models.clone(),
             }),
             starts: Vec::new(),
             free: None,
@@ -223,6 +227,7 @@ fn serve(
         modules: Modules::new(&source.modules),
         isolates: None,
         compiled: source.compiled.clone(),
+        models: source.models.clone(),
     };
     in_isolate(&source.own, start, |scope| {
         let first = Arc::clone(&task.1.start);

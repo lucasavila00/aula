@@ -118,6 +118,24 @@
 //! The number of threads follows `Env::cores` and `Host::free_memory`. When the run ends, a job stops
 //! at its next picture, and the jobs that wait do not start.
 //!
+//! ### `voice`
+//!
+//! The model of the narrator (`aula-voice-tts`) and the neural G2P (`aula-voice-g2p`). They are code and weights of aula,
+//! so they need no WebAssembly around them, and native code is faster: it uses the wide instructions of the CPU and one
+//! thread for each sentence. The engine gives the tokens of a sentence and gets the answer.
+//!
+//! | The code calls | What it gets |
+//! | --- | --- |
+//! | `voice.speak(call)` | A promise of the samples, cut to their sound and equalized. The cut and the equalizer are here because the equalizer is in the weight file and comes after the cut. |
+//! | `voice.durations(call)` | A promise of the frames of each token, with no sound |
+//! | `voice.loadG2p(language, file)` | A promise of the symbols that the G2P writes |
+//! | `voice.readG2p(language, text)` | The phonemes. The engine asks for them in the middle of a call, so it is synchronous. |
+//! | `voice.atOnce` | The number of sentences that run at the same time: `Env::cores` |
+//!
+//! All the isolates of a run share the weights. A voice has 42 MB of weights and a G2P has 11 MB. Each sentence that runs at
+//! the same time as others has a work space, which stays for the next one: about 56 MB for a sentence of 15 s, and 38 MB for
+//! the G2P. When the run ends, the sentences that run end first, and those that wait do not start.
+//!
 //! ### `bundle`
 //!
 //! [Rolldown](https://rolldown.rs) makes the bundle of a repository, on threads: the function gives a promise. It gets
@@ -162,7 +180,7 @@
 //! | `Limits` | For | Memory | Time |
 //! | --- | --- | --- | --- |
 //! | `Machine` | A person who runs their own code | The JavaScript heap of each isolate has the limit of Node on that machine. The array buffers and the WebAssembly memories have none. | No limit |
-//! | `Run` | A server | `memory`: the JavaScript heap, the array buffers and the WebAssembly memories of all the isolates together | `time`, since the start of the run |
+//! | `Run` | A server | `memory`: the JavaScript heap, the array buffers and the WebAssembly memories of all the isolates together, and the models of `voice` with their work spaces | `time`, since the start of the run |
 //!
 //! A run that goes over a limit in one of its isolates ends with an error, and the host continues. The limits are for code
 //! that has a defect. They are not a wall against code that attacks the host:
@@ -186,8 +204,8 @@
 //!
 //! ## Work on this crate
 //!
-//! `pnpm test rust` runs the tests. It needs `pnpm install`: one test compares the speech of the voices
-//! in the isolate with that in Node. The tests of the commands are in `packages/aula-cli/test/program/`. Cargo downloads the
+//! `pnpm test rust` runs the tests. It needs `pnpm install`. The test of `voice` is
+//! `packages/tts-tests/test/native.test.ts`, and the tests of the commands are in `packages/aula-cli/test/program/`. Cargo downloads the
 //! prebuilt library of V8 (40 MB) on the first build.
 
 mod bundle;
@@ -207,6 +225,7 @@ mod proxy;
 mod run;
 mod site;
 mod types;
+mod voice;
 mod wasm;
 mod web;
 

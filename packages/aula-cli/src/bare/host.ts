@@ -1,12 +1,12 @@
 // What a host gives to the commands of aula (`run`, run.ts), next to the globals of a bare V8 context
 // that scripts/build-bare.ts lists. This type is the contract with the host.
 
-import type { Diagnostic } from "aula-engine";
+import type { Diagnostic, NarrationLanguage, NativeG2p } from "aula-engine";
 import type { Bundle } from "aula-project";
 import type { TypesBundle, TypesInput } from "aula-engine/site";
 import type { Site } from "aula-project/program";
 
-import type { Drawing, Ffmpeg } from "../capabilities.ts";
+import type { Drawing, Ffmpeg, NativeVoice } from "../capabilities.ts";
 import type { ChapterAnswer, ChapterCall, ChapterStart } from "../chapter-isolates.ts";
 
 /** What is at a path. */
@@ -109,6 +109,14 @@ export interface Host {
   readonly wasm: {
     readonly get: (name: string) => unknown;
     readonly keep: (name: string, module: unknown) => void;
+  };
+  /** The voice model and the neural G2P of aula in native code. The host reads each model file of `fs` one time, and all
+   * the isolates of the run use the same weights. */
+  readonly voice: NativeVoice & {
+    /** Gets the G2P of `language` ready from its model file: the symbols that it writes. */
+    readonly loadG2p: (language: NarrationLanguage, file: string) => Promise<readonly string[]>;
+    /** Reads `text`, after `loadG2p` of the language: a synchronous call. */
+    readonly readG2p: NativeG2p["read"];
   };
   /** Other isolates of the run, each on its own thread: as many as the cores and the free memory hold. An isolate calls
    * `serve(start, host)` of the module of `run`, and then the function that it gives, for one call at a time. Each value

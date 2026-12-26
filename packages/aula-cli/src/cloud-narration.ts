@@ -25,9 +25,9 @@ import { cueSentences, type NarratorCapability, warpedSpeech } from "aula-voice"
 import type { LocalVideo } from "aula-project";
 import { type FsCapability, writeAtomic } from "aula-voice/program";
 
-import type { StoppingCapability } from "./capabilities.ts";
+import type { NativeVoiceCapability, StoppingCapability } from "./capabilities.ts";
 
-/** The sentences that a host speaks at the same time for a build. */
+/** The sentences that the speech server of a host speaks at the same time for a build. */
 const AT_ONCE = 8;
 
 /** What the narration uses. */
@@ -37,6 +37,7 @@ type NarrateCapabilities = Capabilities<
   | HttpCapability
   | LogCapability
   | NarratorCapability
+  | NativeVoiceCapability
   | RunStorageCapability
   | StoppingCapability
 >;
@@ -93,9 +94,8 @@ export async function listCues(
 /** `sentence` with the lists of the engine's type. */
 const mutable = ({ words, plain }: SpeechKey["sentence"]): Sentence => ({ words: [...words], plain });
 
-/** Calls `make`, which speaks a sentence and stores its speech, for each of `missing`: `atOnce` at the same time. The engine
- * speaks in this thread, so for it more than one at a time gives no speed, and a group of sentences ends at one moment.
- * When `stopping` is true, it starts no other sentence. It gives how many it made. */
+/** Calls `make`, which speaks a sentence and stores its speech, for each of `missing`: `atOnce` at the same time. When
+ * `stopping` is true, it starts no other sentence, and those that it started end. It gives how many it made. */
 async function speakEach(
   capabilities: Capabilities<LogCapability>,
   missing: readonly MissingSpeech[],
@@ -122,7 +122,9 @@ async function speakEach(
  * live voice. The narrator of the CLI keeps it in the `aula-speech/` folder of the asset cache, and speaks only a
  * sentence that is not there. */
 export async function narrateSite(
-  capabilities: Capabilities<AssetsCapability | LogCapability | NarratorCapability | RunStorageCapability>,
+  capabilities: Capabilities<
+    AssetsCapability | LogCapability | NarratorCapability | NativeVoiceCapability | RunStorageCapability
+  >,
   { language, picks, cues }: Listed,
 ): Promise<void> {
   const { tts } = await getEngineMemoized(capabilities);
@@ -131,7 +133,7 @@ export async function narrateSite(
   await speakEach(
     capabilities,
     tts.siteSpeech(language, voices, said),
-    1,
+    capabilities.nativeVoice.atOnce,
     () => false,
     ({ key }) => capabilities.narrator.of(language).speak(mutable(key.sentence)),
   );
@@ -192,7 +194,7 @@ export async function narrate(
   const made = await speakEach(
     capabilities,
     missing,
-    byEngine ? 1 : AT_ONCE,
+    byEngine ? capabilities.nativeVoice.atOnce : AT_ONCE,
     () => capabilities.stopping(),
     async ({ hash, key }) => writeAtomic(capabilities, path.join(folder, hash), tts.speechBytes(await speak(key))),
   );

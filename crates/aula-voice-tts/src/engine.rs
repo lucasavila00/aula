@@ -15,7 +15,7 @@
 
 use std::sync::Arc;
 
-use crate::config::{G2p, Settings};
+use crate::config::Settings;
 use crate::model::{HOP, Model, Scratch};
 use crate::weights::{CHANNELS, Weights};
 
@@ -121,12 +121,18 @@ impl Engine {
         Engine { voice: Arc::clone(&self.voice), scratch: Scratch::default() }
     }
 
-    /// The G2P whose phonemes the model reads: `g2p` of its config.json.
-    pub fn g2p(&self) -> G2p {
-        self.voice.settings.g2p
+    /// An error when the model does not read the phonemes of the G2P with the name `writes` ([`G2p::name`]).
+    pub fn check_g2p(&self, writes: &str) -> Result<(), Error> {
+        let reads = self.voice.settings.g2p.name();
+        if reads == writes {
+            return Ok(());
+        }
+        Err(Error::new(format!(
+            "the model of the voice reads the phonemes of {reads}, and the text has those of {writes}"
+        )))
     }
 
-    /// Samples a frame: 300.
+    /// Samples a frame: [`HOP`].
     pub fn hop(&self) -> usize {
         HOP
     }

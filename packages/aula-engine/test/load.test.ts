@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 
 import { CORE } from "../src/core-files.ts";
-import { browserFiles } from "../src/files.ts";
+import { browserFiles, browserG2p } from "../src/files.ts";
 import { getEngine, getEngineMemoized, engineClient, getEngineModulesMemoized, textEngine } from "../src/load.ts";
 import { memoryStorage } from "../src/run-storage.ts";
 import { runUserCode } from "../src/user-code.ts";
@@ -52,7 +52,8 @@ test("getEngine reads the loaded engine, and before the load it faults with its 
 test("two clients of the same modules share no state", { timeout: 30_000 }, async () => {
   await using runStorage = memoryStorage();
   const modules = await getEngineModulesMemoized({ assets: countingAssets(), runStorage });
-  const [first, second] = await Promise.all([engineClient(modules, browserFiles), engineClient(modules, browserFiles)]);
+  const client = () => engineClient(modules, browserFiles, browserG2p);
+  const [first, second] = await Promise.all([client(), client()]);
   expect(first.engine).not.toBe(second.engine);
   first.engine.setInk("#123456");
   second.engine.setInk("#654321");
@@ -61,7 +62,7 @@ test("two clients of the same modules share no state", { timeout: 30_000 }, asyn
 });
 
 test("a client refuses a value that is not a compiled core module", async () => {
-  await expect(engineClient({}, browserFiles)).rejects.toThrow(/has no compiled core module/);
+  await expect(engineClient({}, browserFiles, browserG2p)).rejects.toThrow(/has no compiled core module/);
 });
 
 /** The reads of `assets` that are not a core file of the engine. */

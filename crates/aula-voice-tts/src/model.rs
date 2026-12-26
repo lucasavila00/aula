@@ -19,6 +19,7 @@ use crate::weights::{
 
 // The head "convnext-src" of aula-voice. The values that config.json also has are checked against the
 // model's config.json when the engine loads it (config.rs, aula issue #792).
+/// Samples a frame of the model.
 pub const HOP: usize = 300;
 /// The window of the head's STFT and inverse STFT (`head_fft` of config.json, aula issue #746).
 pub(crate) const FFT: usize = 600;
@@ -376,7 +377,7 @@ fn forward(basis: &[f32], frame: &[f32], spectrum: &mut [f32]) {
 
 #[inline(always)]
 fn forward_rows(basis: &[f32], frame: &[f32], spectrum: &mut [f32]) {
-    for (group, rows) in basis.chunks_exact(ROWS * FFT).enumerate() {
+    for (group, rows) in basis.as_chunks::<{ ROWS * FFT }>().0.iter().enumerate() {
         let mut sums = [0.0f64; ROWS];
         for (rows, &x) in rows.as_chunks::<ROWS>().0.iter().zip(frame) {
             for j in 0..ROWS {

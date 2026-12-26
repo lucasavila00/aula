@@ -20,7 +20,7 @@ use crate::modules::import_module;
 use crate::run::{State, string};
 use crate::types::questions;
 use crate::web::{IN_HEAP, bytes, method, number, throw_type};
-use crate::{Env, bundle, draw, isolates, outside, site, wasm};
+use crate::{Env, bundle, draw, isolates, outside, site, voice, wasm};
 
 pub type Scope<'a, 's, 'i> = &'a mut v8::PinScope<'s, 'i>;
 pub type Args<'s> = v8::FunctionCallbackArguments<'s>;
@@ -72,6 +72,15 @@ pub fn object<'s>(scope: &mut v8::PinScope<'s, '_>) -> v8::Local<'s, v8::Object>
     method(scope, wasm, "get", wasm::get);
     method(scope, wasm, "keep", wasm::keep);
     set(scope, host, "wasm", wasm.into());
+    let voice = v8::Object::new(scope);
+    let cores = State::of(scope).host.env().cores;
+    let cores = v8::Integer::new_from_unsigned(scope, cores);
+    set(scope, voice, "atOnce", cores.into());
+    method(scope, voice, "speak", voice::speak);
+    method(scope, voice, "durations", voice::durations);
+    method(scope, voice, "loadG2p", voice::load_g2p);
+    method(scope, voice, "readG2p", voice::read_g2p);
+    set(scope, host, "voice", voice.into());
     if State::of(scope).isolates.is_some() {
         let types = v8::Object::new(scope);
         method(scope, types, "start", questions::start);

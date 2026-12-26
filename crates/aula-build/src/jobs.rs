@@ -9,10 +9,10 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::thread::{self, JoinHandle};
 
 use crate::ffmpeg::Stop;
-use crate::host::Failure;
+use crate::host::{Failure, set};
 use crate::platform;
 use crate::run::{State, string};
-use crate::web::bytes;
+use crate::web::{bytes, floats};
 
 /// The memory that a job can use, in bytes. A contact sheet of 16 pictures took about 80 MB; large
 /// pictures in the scene take more.
@@ -30,6 +30,8 @@ pub enum Done {
     Bytes(Vec<u8>),
     /// The value of a JSON text.
     Json(String),
+    /// The object of the JSON text `rest`, with a `Float32Array` as its `samples`.
+    Sound { samples: Vec<f32>, rest: String },
 }
 
 /// The way of the work to the threads: each piece with its id.
@@ -188,12 +190,34 @@ fn finish(scope: &mut v8::PinScope<'_, '_>, id: u32, result: Result<Done, Failur
         Ok(Done::Bytes(file)) => bytes(scope, &file)
             .map(Into::into)
             .ok_or_else(|| "there is no memory for the result".to_owned().into()),
-        Ok(Done::Json(json)) => v8::json::parse(scope, string(scope, &json))
-            .ok_or_else(|| "the result is not JSON".to_owned().into()),
+        Ok(Done::Json(json)) => of_json(scope, &json),
+        Ok(Done::Sound { samples, rest }) => sound(scope, &samples, &rest),
         Err(failure) => Err(failure),
     };
     match value {
         Ok(value) => promise.resolve(scope, value),
         Err(failure) => promise.reject(scope, failure.error(scope)),
     };
+}
+
+fn of_json<'s>(
+    scope: &v8::PinScope<'s, '_>,
+    json: &str,
+) -> Result<v8::Local<'s, v8::Value>, Failure> {
+    let value = v8::json::parse(scope, string(scope, json));
+    value.ok_or_else(|| "the result is not JSON".to_owned().into())
+}
+
+/// The object of `Done::Sound`.
+fn sound<'s>(
+    scope: &v8::PinScope<'s, '_>,
+    samples: &[f32],
+    rest: &str,
+) -> Result<v8::Local<'s, v8::Value>, Failure> {
+    let samples = floats(scope, samples).ok_or("there is no memory for the result".to_owned())?;
+    let value = of_json(scope, rest)?;
+    if let Ok(object) = value.try_cast() {
+        set(scope, object, "samples", samples.into());
+    }
+    Ok(value)
 }

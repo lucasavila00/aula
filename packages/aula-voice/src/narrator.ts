@@ -1,7 +1,7 @@
 // The live narrator, with no platform in it: aula-voice on aula's engine (crates/aula-voice-tts), one voice
-// for each language. It loads on its first sentence from the weight file of `assets.hosted` (the CLI: the
-// asset cache; a worker of the page: the bytes that the page downloaded), so a sentence gives the same
-// samples in a command and in the browser.
+// for each language. It loads on its first sentence from the weight file of `assets.hosted` (a worker of the page: the
+// bytes that the page downloaded). The page and the tests use it. The commands run the same model in native code
+// (`aula-voice.ts` of the CLI), whose samples are near these ones, not equal.
 
 import type { NarrationLanguage } from "@beff/aula";
 import type { Capabilities, Capability } from "@beff/diy";
@@ -50,6 +50,10 @@ export interface Narrators {
   files(language: NarrationLanguage): Promise<Either<VoiceDownload, void>>;
 }
 
+/** The error of a sentence that a narrator cannot speak. */
+export const nothingToSay = (sentence: Sentence): Error =>
+  new Error(`Nothing to say: ${JSON.stringify(sentence.plain)} has no spoken sounds`);
+
 /** The narrator of `language` in this thread: its live voice (`voice-files` of the engine). The model loads
  * on the first sentence, one time for each thread. */
 export function liveNarrator(
@@ -68,7 +72,7 @@ export function liveNarrator(
     speak: async (sentence) => {
       const spoken = (await loaded()).speakSentence(sentence, language);
       if (spoken.tag === "ok") return spoken.val;
-      throw new Error(`Nothing to say: ${JSON.stringify(sentence.plain)} has no spoken sounds`);
+      throw nothingToSay(sentence);
     },
     predict: async (sentence) => (await loaded()).timeSentence(sentence, language),
   };

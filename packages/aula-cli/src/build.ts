@@ -76,6 +76,7 @@ import type {
   EnvCapability,
   HostedFilesCapability,
   IsolatesCapability,
+  NativeVoiceCapability,
   RepositoryModulesCapability,
   TypeCheckCapability,
 } from "./capabilities.ts";
@@ -346,7 +347,7 @@ function filesOf(
  * gets them from there. */
 async function narrateAndMix(
   capabilities: Capabilities<
-    AssetsCapability | FsCapability | LogCapability | NarratorCapability | RunStorageCapability
+    AssetsCapability | FsCapability | LogCapability | NarratorCapability | NativeVoiceCapability | RunStorageCapability
   >,
   { listed, folder }: MixInputs,
   projects: readonly LocalVideo[],
@@ -368,6 +369,7 @@ async function writeSite(
     | HostedFilesCapability
     | LogCapability
     | NarratorCapability
+    | NativeVoiceCapability
     | SiteCapability
   >,
   options: BuildArguments,
@@ -443,6 +445,7 @@ type BuildCapabilities = Capabilities<
   | IsolatesCapability
   | LogCapability
   | NarratorCapability
+  | NativeVoiceCapability
   | BundleCapability
   | RepositoryModulesCapability
   | RunStorageCapability

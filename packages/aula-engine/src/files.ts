@@ -6,7 +6,8 @@
 import type { Capability } from "@beff/diy";
 
 import type { Either } from "./errors.ts";
-import type { PinnedFile } from "./generated/site.ts";
+import type { Reading } from "./generated/interfaces/aula-engine-g2p.js";
+import type { NarrationLanguage, PinnedFile } from "./generated/site.ts";
 import type { CoreModule } from "./load.ts";
 
 /** The URL of a file of an aula package (a `URL` of `import.meta.url`). Only its `href` is named:
@@ -23,7 +24,7 @@ export interface Assets {
 }
 export type AssetsCapability = Capability<"assets", Assets>;
 
-/** Throws the error of a WIT `result` of the `files` import: jco catches an `Error` with its
+/** Throws the error of a WIT `result` of an import: jco catches an `Error` with its
  * `payload` as the error text (the type of an import gives the value, as its `read` does). */
 function err(reason: string): never {
   throw Object.assign(new Error(reason), { payload: reason });
@@ -35,6 +36,24 @@ export interface EngineFiles {
   writeAtomic(path: string, bytes: Uint8Array): void;
 }
 export type EngineFilesCapability = Capability<"engineFiles", EngineFiles>;
+
+/** The neural G2P of a host that runs it itself: the program has it in native code, and the browser runs that of the
+ * engine. */
+export interface NativeG2p {
+  /** Gets the model file `file` of `language` ready: the symbols that the model writes. A Left says why there is no file. */
+  load(language: NarrationLanguage, file: PinnedFile): Promise<Either<string, readonly string[]>>;
+  /** The phonemes of `text`, after `load` of the language. */
+  read(language: NarrationLanguage, text: string): Reading;
+}
+export type NativeG2pCapability = Capability<"nativeG2p", NativeG2p>;
+
+/** The `g2p` import of the engine. */
+export type EngineG2p = Pick<NativeG2p, "read">;
+
+/** The `g2p` import of the browser: the engine does not call it. */
+export const browserG2p: EngineG2p = {
+  read: () => err("no native G2P in the browser"),
+};
 
 /** The `files` import of the browser: every call throws an error. */
 export const browserFiles: EngineFiles = {

@@ -66,6 +66,20 @@ const START: f64 = 0.01;
 /// end of "each month" is below -40 dBFS 0.18 s before it is below -50 dBFS.
 const END: f64 = 0.003_162;
 
+/// The speech of the sentence `text` in `audio`, all the audio that a voice gave for it: its sound ([`sound_by_level`])
+/// with its margins ([`cut_sentence`]), after `equalize`, and where that sound is in `audio`.
+pub fn speech_by_level(
+    audio: &[f32],
+    text: &str,
+    sample_rate: f64,
+    equalize: impl FnOnce(&mut [f32]),
+) -> Result<(Vec<f32>, SentenceSound), String> {
+    let sound = sound_by_level(audio, text, sample_rate)?;
+    let mut samples = cut_sentence(audio, sound, sample_rate);
+    equalize(&mut samples);
+    Ok((samples, sound))
+}
+
 /// The sound of `audio`, the audio of the sentence `text`: from the start of its first 10 ms frame above -40 dBFS
 /// RMS to the end of its last one above -50 dBFS (a last frame that is shorter counts too). A sentence with no
 /// sound is an error that names it.

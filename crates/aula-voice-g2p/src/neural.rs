@@ -13,10 +13,10 @@
 //! Each language has its own model file, with its characters, its symbols and its words. Two
 //! rules are only for English: the sounds of the possessive "'s", and the titles ("Mr").
 //!
-//! The arithmetic is that of `aula-kernels`: the same output on every target.
+//! The arithmetic is that of `aula-kernels`.
 
 use std::collections::HashMap;
-use std::sync::OnceLock;
+use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
 
 use aula_kernels::json::{self, Value};
 use aula_kernels::transformer::{
@@ -299,6 +299,7 @@ fn word_shape(symbols: &[String]) -> Result<Regex, String> {
 
 /// The buffers of one inference, in one [`Arena`] with space for [`MAX_SLOTS`] slots.
 struct Work {
+    arena: Arena,
     stack: StackWork,
     /// The input of the model for each character.
     ids: Vec<usize, Arena>,
@@ -328,12 +329,19 @@ impl Work {
             x: fill(&arena, MAX_SLOTS * CHANNELS),
             hidden: fill(&arena, MAX_SLOTS * CHANNELS),
             scores: fill(&arena, MAX_SLOTS * columns),
+            arena,
         }
     }
 }
 
 /// The neural G2P: a model and its work space.
 pub struct NeuralG2p {
+    model: Arc<Model>,
+    work: Work,
+}
+
+/// What does not change after the load, and the readings.
+struct Model {
     language: Language,
     characters: HashMap<char, usize>,
     symbols: Vec<String>,
@@ -344,10 +352,9 @@ pub struct NeuralG2p {
     slot_layers: usize,
     shape: Shape,
     tensors: Vec<Vec<f32>>,
-    work: Work,
     /// The reading of each sentence of the run: the checks, the clock and the voice read the same
     /// texts.
-    kept: HashMap<(Vec<char>, Vec<Given>), Reading>,
+    kept: Mutex<HashMap<(Vec<char>, Vec<Given>), Reading>>,
 }
 
 impl NeuralG2p {
@@ -451,7 +458,7 @@ impl NeuralG2p {
             tensors.push(if matrix { pack(&values, shape[0], shape[1]) } else { values });
         }
         let work = Work::new(shape.feedforward, symbols.len() + 1);
-        Ok(NeuralG2p {
+        let model = Model {
             language,
             characters: characters.into_iter().zip(1..).collect(),
             symbols,
@@ -462,27 +469,45 @@ impl NeuralG2p {
             slot_layers,
             shape,
             tensors,
-            work,
-            kept: HashMap::new(),
-        })
+            kept: Mutex::default(),
+        };
+        Ok(NeuralG2p { model: Arc::new(model), work })
+    }
+
+    /// A G2P with the same model and the same readings in memory, and a work space of its own: for another thread.
+    pub fn another(&self) -> NeuralG2p {
+        let Model { shape, symbols, .. } = &*self.model;
+        let work = Work::new(shape.feedforward, symbols.len() + 1);
+        NeuralG2p { model: Arc::clone(&self.model), work }
+    }
+
+    /// The bytes of the weights, which the G2Ps of [`NeuralG2p::another`] share.
+    pub fn weight_bytes(&self) -> usize {
+        self.model.tensors.iter().map(|t| t.len() * size_of::<f32>()).sum()
+    }
+
+    /// The bytes of the work space of this G2P.
+    pub fn work_bytes(&self) -> usize {
+        self.work.arena.capacity()
     }
 
     /// The symbols that the G2P writes: a space, a mark, a consonant, or a whole vowel with its
     /// stress.
     pub fn symbols(&self) -> &[String] {
-        &self.symbols
+        &self.model.symbols
     }
 
     /// The phonemes of `text`, and its words whose phonemes can be wrong. A word in the inline form
     /// `[word](/phonemes/)` has its phonemes.
     pub fn read(&mut self, text: &str) -> Result<Reading, String> {
         let mut out = Reading::default();
-        for key in cut(text, self.language) {
-            let reading = if let Some(kept) = self.kept.get(&key) {
-                kept.clone()
+        for key in cut(text, self.model.language) {
+            let kept = self.model.kept().get(&key).cloned();
+            let reading = if let Some(kept) = kept {
+                kept
             } else {
                 let reading = self.sentence(&key.0, &key.1)?;
-                self.kept.insert(key, reading.clone());
+                self.model.kept().insert(key, reading.clone());
                 reading
             };
             if !out.phonemes.is_empty() && !reading.phonemes.is_empty() {
@@ -513,20 +538,26 @@ impl NeuralG2p {
         for (first, last) in words(chars) {
             if !choices.iter().any(|c| c.given && first < c.last && c.first < last) {
                 let word: String = chars[first..last].iter().collect();
-                choices.push(Choice { first, last, readings: self.find(&word), given: false });
+                choices.push(Choice {
+                    first,
+                    last,
+                    readings: self.model.find(&word),
+                    given: false,
+                });
             }
         }
         choices.sort_by_key(|c| c.first);
         let slots = self.work.edges[chars.len()];
-        let scores = &self.work.scores[..slots * (self.symbols.len() + 1)];
-        Ok(self.choose(chars, &self.work.edges, scores, &choices))
+        let scores = &self.work.scores[..slots * (self.model.symbols.len() + 1)];
+        Ok(self.model.choose(chars, &self.work.edges, scores, &choices))
     }
 
     /// One inference: the log chance of each symbol in each slot of the sentence `chars`, in the work
     /// space. It allocates nothing. A sentence with too many slots for the work space is an error.
     pub fn infer(&mut self, chars: &[char]) -> Result<&[f32], String> {
-        let Work { stack: work, ids, edges, x, hidden, scores } = &mut self.work;
-        let id = |c: &char| self.characters.get(c).copied().unwrap_or(BLANK);
+        let model = &*self.model;
+        let Work { stack: work, ids, edges, x, hidden, scores, .. } = &mut self.work;
+        let id = |c: &char| model.characters.get(c).copied().unwrap_or(BLANK);
         let width = |c: &char| if id(c) == BLANK { 1 } else { slots(*c) };
         let total: usize = chars.iter().map(width).sum();
         if total > MAX_SLOTS {
@@ -544,13 +575,13 @@ impl NeuralG2p {
             end += width(c);
             end
         }));
-        let t = &self.tensors;
+        let t = &model.tensors;
         for (row, &id) in x.as_chunks_mut::<CHANNELS>().0.iter_mut().zip(ids.iter()) {
             row.copy_from_slice(&t[0][id * CHANNELS..][..CHANNELS]);
         }
-        let encoder = 4..4 + self.layers * BLOCK_TENSORS + 2;
+        let encoder = 4..4 + model.layers * BLOCK_TENSORS + 2;
         let decoder = encoder.end..t.len();
-        stack(self.shape, &t[encoder], self.layers, x, ids.len(), hidden, work);
+        stack(model.shape, &t[encoder], model.layers, x, ids.len(), hidden, work);
         for (i, h) in hidden.as_chunks::<CHANNELS>().0[..ids.len()].iter().enumerate() {
             for slot in edges[i]..edges[i + 1] {
                 let within = &t[1][(slot - edges[i]) * CHANNELS..][..CHANNELS];
@@ -559,12 +590,18 @@ impl NeuralG2p {
                 }
             }
         }
-        stack(self.shape, &t[decoder], self.slot_layers, x, total, hidden, work);
-        let n = self.symbols.len() + 1;
+        stack(model.shape, &t[decoder], model.slot_layers, x, total, hidden, work);
+        let n = model.symbols.len() + 1;
         let scores = &mut scores[..total * n];
         linear(hidden, total, CHANNELS, &t[2], &t[3], n, scores, false, &mut work.gemm);
         scores.chunks_exact_mut(n).for_each(log_softmax);
         Ok(scores)
+    }
+}
+
+impl Model {
+    fn kept(&self) -> MutexGuard<'_, HashMap<(Vec<char>, Vec<Given>), Reading>> {
+        self.kept.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
     /// True when each word of `ipa` can be a word, and there is one or more: each has the shape of
