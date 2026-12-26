@@ -7,7 +7,9 @@ use aula_cloud_contract::{
     DiffFromKind, DraftState, ListedBuild, ProjectPath, Squashed, TopBarDraft, TopBarLevel,
     VideoDiffProps,
 };
-use aula_cloud_s2s_contract::{Commit, CommitId};
+use aula_cloud_s2s_contract::{
+    BranchOf, Commit, CommitId, Log, OneCommit, SquashedBy, VersionCommits,
+};
 use aula_cloud_store::iso;
 use aula_cloud_store::projects::{Address, Project};
 use aula_cloud_store::records::{
@@ -166,9 +168,12 @@ pub async fn draft_page(
     };
     let comments = server.draft_comments(&project, &of, None).await?;
     // The commits of a published draft are in its version.
+    let repository = id.repository().clone();
     let squashed = match version {
-        Some((_, main)) => server.git.version_commits(id, main).await?,
-        None => server.git.squashed(id, head).await?,
+        Some((_, main)) => {
+            server.git.call(VersionCommits { repository, commit: main.clone() }).await?
+        }
+        None => server.git.call(SquashedBy { repository, commit: head.clone() }).await?,
     };
     let threads = server.threads(id, branch).await?;
     let open_threads = threads.iter().filter(|thread| thread.open).count();
@@ -267,7 +272,9 @@ pub async fn commits_page(
     };
     let name = name.ok_or_else(|| missing("no draft at this link"))?;
     let count = shown.saturating_add(COMMITS);
-    let log = server.git.log(&project.id, &path.branch, 0, None).await?;
+    let repository = project.id.repository().clone();
+    let log = Log { repository, at: path.branch.clone(), offset: 0, limit: None };
+    let log = server.git.call(log).await?;
     let first = log.get(..count).unwrap_or(&log);
     let versions = server.store.versions(&project.id).await?;
     let (commits, _) = with_builds(server, &project, &versions, first).await?;
@@ -311,7 +318,7 @@ impl View {
         &self,
         project: &Project,
         versions: &[VersionRow],
-        squashed: &[aula_cloud_s2s_contract::Squashed],
+        squashed: &[Squashed],
     ) -> Result<(Vec<CommitRow>, Vec<ListedBuild>), Failure> {
         if !self.person.code_mode {
             return Ok((Vec::new(), Vec::new()));
@@ -319,7 +326,9 @@ impl View {
         let git = &self.server.git;
         let mut commits = Vec::new();
         for squashed in squashed.iter().rev().take(COMMITS) {
-            commits.extend(git.commit(&project.id, &squashed.commit).await?);
+            let repository = project.id.repository().clone();
+            let commit = squashed.commit.clone();
+            commits.extend(git.call(OneCommit { repository, commit }).await?);
         }
         with_builds(&self.server, project, versions, &commits).await
     }
@@ -365,7 +374,8 @@ pub async fn commit(
     let server = &app.server;
     let project = view.project(&path.address).await?;
     let id = CommitId::parse(&path.commit).ok_or_else(|| missing("not found"))?;
-    let commit = server.git.commit(&project.id, &id).await?;
+    let repository = project.id.repository().clone();
+    let commit = server.git.call(OneCommit { repository, commit: id.clone() }).await?;
     let commit = commit.ok_or_else(|| missing("no commit at this link"))?;
     let builds = server.store.builds_of(&project.id, id.as_str()).await?;
     let passed = server.passed(current(&builds)).await?;
@@ -374,7 +384,7 @@ pub async fn commit(
         Some(build) => build.branch.clone(),
         None => server
             .git
-            .branch_of(&project.id, &id)
+            .call(BranchOf { repository: project.id.repository().clone(), commit: id.clone() })
             .await?
             .ok_or_else(|| missing("no commit at this link"))?,
     };
@@ -388,7 +398,7 @@ pub async fn commit(
     // The newest commit of the draft, when it is another one.
     let newest = draft
         .filter(|_| !is_head)
-        .map(|draft| Squashed { commit: draft.head.to_string(), subject: draft.subject });
+        .map(|draft| Squashed { commit: draft.head, subject: draft.subject });
     let base = base_of(server, &project, &versions, &id).await?;
     let changes = server.changes(&project, &base, said.as_ref(), id.as_str(), |_| None).await?;
     let code_changes =

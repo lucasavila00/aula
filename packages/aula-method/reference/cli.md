@@ -65,7 +65,7 @@ finance/
     ├── index.ts                AulaVideo
     ├── thumbnail.ts
     ├── what-interest-is.ts     a chapter
-    └── names.ts  chart.svg     the other files of the video
+    └── assets.ts  chart.svg    the other files of the video
 ```
 
 - The module of a video is `<id>/index.ts`. A chapter module is a file directly in the folder of its video (`repository-layout`).
@@ -116,7 +116,7 @@ It draws one object, from code on stdin, into one PNG file:
 ```sh
 npx aula draw /tmp/scale.png <<'EOF'
 import { m } from "@beff/aula";
-import { balanceScale } from "./bikes/parts.ts";
+import { balanceScale } from "./bikes/assets.ts";
 import bicycle from "./bikes/bicycle.svg";
 
 export default () =>

@@ -4,7 +4,7 @@
 use aula_cloud_contract::{
     Base, BeforeAfter, Changes, ChapterChange, HeadChange, ParagraphChange, VideoChange,
 };
-use aula_cloud_s2s_contract::CommitId;
+use aula_cloud_s2s_contract::{Base as BaseOf, CommitId};
 use aula_cloud_store::projects::{Project, ProjectId};
 use aula_cloud_store::records::{VersionRow, current};
 use aula_cloud_store::stored::Said;
@@ -140,7 +140,8 @@ pub async fn base_of(
     if let Some(version) = version_at(versions, commit) {
         return Ok(base_of_version(versions, version));
     }
-    let base = server.git.base(&project.id, commit).await?;
+    let repository = project.id.repository().clone();
+    let base = server.git.call(BaseOf { repository, commit: commit.clone() }).await?;
     let base = base.and_then(|base| versions.iter().find(|version| version.commit == base));
     Ok(match base {
         Some(base) => as_base(base),

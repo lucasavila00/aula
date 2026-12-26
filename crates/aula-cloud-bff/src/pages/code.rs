@@ -6,7 +6,9 @@ use aula_cloud_contract::{
     CodeEntryKind, CodeFile, CodeLocation, CodePath, CodeProps, CodeTree, ProjectPath, RAW_CODE,
     TREE, TREE_ROOT, code_key,
 };
-use aula_cloud_s2s_contract::{Commit, CommitId, Entry, EntryType, text_of};
+use aula_cloud_s2s_contract::{
+    ChangesOf, Commit, CommitId, Entry, Log, OneCommit, Paths, Tree, text_of,
+};
 use aula_cloud_store::projects::Project;
 use aula_cloud_store::records::VersionRow;
 use aula_inertia::{Reply, Request};
@@ -104,7 +106,10 @@ pub async fn page(view: &View, place: Place) -> Result<CodeProps, Reply> {
         return Ok(props);
     }
     let paths = match &commit {
-        Some(commit) => view.server.git.paths(&project.id, commit).await?,
+        Some(commit) => {
+            let repository = project.id.repository().clone();
+            view.server.git.call(Paths { repository, commit: commit.clone() }).await?
+        }
         None => None,
     };
     if let (Some(commit), Some(paths)) = (&commit, paths) {
@@ -126,7 +131,8 @@ pub async fn page(view: &View, place: Place) -> Result<CodeProps, Reply> {
                 }
                 None => None,
             };
-            let entries = folder.map(|entries| entries.into_iter().map(entry_of).collect());
+            let entry = |Entry { name, kind, .. }| CodeEntry { name, kind };
+            let entries = folder.map(|entries| entries.into_iter().map(entry).collect());
             (Some(CodeTree { paths, folder: entries }), file)
         };
     }
@@ -150,7 +156,9 @@ pub async fn commits(
     offset: usize,
 ) -> Result<CodeCommits, Failure> {
     let server = &view.server;
-    let mut log = server.git.log(&project.id, at, offset, Some(COMMITS + 1)).await?;
+    let repository = project.id.repository().clone();
+    let log = Log { repository, at: at.to_owned(), offset, limit: Some(COMMITS + 1) };
+    let mut log = server.git.call(log).await?;
     let more = log.len() > COMMITS;
     log.truncate(COMMITS);
     let versions = server.store.versions(&project.id).await?;
@@ -165,9 +173,13 @@ pub async fn commit(
 ) -> Result<Option<CodeCommitChanges>, Failure> {
     let server = &view.server;
     let Some(id) = CommitId::parse(commit) else { return Ok(None) };
-    let Some(commit) = server.git.commit(&project.id, &id).await? else { return Ok(None) };
+    let repository = project.id.repository();
+    let commit = OneCommit { repository: repository.clone(), commit: id.clone() };
+    let Some(commit) = server.git.call(commit).await? else { return Ok(None) };
     let versions = server.store.versions(&project.id).await?;
-    let changes = server.git.changes(&project.id, commit.parents.first().cloned(), &id).await?;
+    let base = commit.parents.first().cloned();
+    let changes = ChangesOf { repository: repository.clone(), base, head: id };
+    let changes = server.git.call(changes).await?;
     Ok(Some(CodeCommitChanges { commit: row(&commit, &versions), changes }))
 }
 
@@ -185,7 +197,8 @@ impl View {
         if !self.person.code_mode || request.keeps(&key) {
             return Ok(None);
         }
-        Ok(Some(self.server.git.changes(&project.id, base, head).await?))
+        let repository = project.id.repository().clone();
+        Ok(Some(self.server.git.call(ChangesOf { repository, base, head: head.clone() }).await?))
     }
 
     /// The changes of the code from the version `base`. `None` also with no such version.
@@ -267,15 +280,16 @@ enum Found {
 impl Files<'_> {
     /// What is at `path`. An empty path is the root folder.
     async fn find(&self, path: &str) -> Result<Option<Found>, Failure> {
-        let (git, project) = (&self.view.server.git, &self.project.id);
+        let (git, repository) = (&self.view.server.git, self.project.id.repository());
         let mut names = path.split('/').filter(|name| !name.is_empty());
         let mut id = self.commit.as_str().to_owned();
         loop {
-            let Some(entries) = git.tree(project, &id).await? else { return Ok(None) };
+            let folder = Tree { repository: repository.clone(), id };
+            let Some(entries) = git.call(folder).await? else { return Ok(None) };
             let Some(name) = names.next() else { return Ok(Some(Found::Folder(entries))) };
             let entry = entries.into_iter().find(|entry| entry.name == name);
             match entry {
-                Some(entry) if entry.kind == EntryType::Tree => id = entry.id,
+                Some(entry) if entry.kind == CodeEntryKind::Tree => id = entry.id,
                 Some(entry) if names.next().is_none() => return Ok(Some(Found::File(entry.id))),
                 _ => return Ok(None),
             }
@@ -306,25 +320,15 @@ impl Files<'_> {
 
 /// The folders first, then the files, by name.
 fn sorted(mut entries: Vec<Entry>) -> Vec<Entry> {
-    entries.sort_by_cached_key(|entry| (entry.kind != EntryType::Tree, entry.name.to_lowercase()));
     entries
-}
-
-fn entry_of(entry: Entry) -> CodeEntry {
-    let kind = match entry.kind {
-        EntryType::Tree => CodeEntryKind::Tree,
-        EntryType::Blob => CodeEntryKind::Blob,
-        EntryType::Exec => CodeEntryKind::Exec,
-        EntryType::Symlink => CodeEntryKind::Symlink,
-        EntryType::Gitlink => CodeEntryKind::Gitlink,
-    };
-    CodeEntry { name: entry.name, kind }
+        .sort_by_cached_key(|entry| (entry.kind != CodeEntryKind::Tree, entry.name.to_lowercase()));
+    entries
 }
 
 /// Whether the page shows the file below the entries of its folder: the rule of `findReadme` of the web app.
 fn is_readme(entry: &Entry) -> bool {
     const NAMES: [&str; 4] = ["readme", "readme.md", "readme.markdown", "readme.txt"];
-    entry.kind == EntryType::Blob && NAMES.contains(&&*entry.name.to_ascii_lowercase())
+    entry.kind == CodeEntryKind::Blob && NAMES.contains(&&*entry.name.to_ascii_lowercase())
 }
 
 /// A commit. Its author is the checked person (`person_of`), not the author that the commit names.

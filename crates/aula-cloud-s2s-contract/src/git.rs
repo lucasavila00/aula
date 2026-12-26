@@ -1,9 +1,8 @@
 //! What git has: the values of the answers.
 
+use aula_cloud_contract::{CodeEntryKind, CommitId, Squashed};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
-
-use crate::CommitId;
 
 /// A published version: a commit of `main`, from its message (`docs/contracts/git.md`).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -28,15 +27,6 @@ pub struct Version {
     pub aula: String,
     /// The commits of the draft that it has, oldest first.
     pub squashed: Vec<Squashed>,
-}
-
-/// A commit of a draft that a version has.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-pub struct Squashed {
-    /// The commit.
-    pub commit: CommitId,
-    /// The first line of its message.
-    pub subject: String,
 }
 
 /// A person of a commit.
@@ -84,35 +74,6 @@ impl Commit {
     }
 }
 
-/// What an entry of a folder is.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[serde(rename_all = "camelCase")]
-pub enum EntryType {
-    /// A folder.
-    Tree,
-    /// A file.
-    Blob,
-    /// A program.
-    Exec,
-    /// A symbolic link.
-    Symlink,
-    /// A commit of another repository.
-    Gitlink,
-}
-
-impl EntryType {
-    /// Its mode, as git writes it.
-    pub fn mode(self) -> &'static str {
-        match self {
-            Self::Tree => "40000",
-            Self::Blob => "100644",
-            Self::Exec => "100755",
-            Self::Symlink => "120000",
-            Self::Gitlink => "160000",
-        }
-    }
-}
-
 /// An entry of a folder.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct Entry {
@@ -121,7 +82,7 @@ pub struct Entry {
     /// The id of its object.
     pub id: String,
     /// What it is.
-    pub kind: EntryType,
+    pub kind: CodeEntryKind,
 }
 
 /// The text of a file, or `None` when it is binary: as git does, a zero byte in the first 8000 bytes says so, and also

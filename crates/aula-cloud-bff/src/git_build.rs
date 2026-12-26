@@ -7,11 +7,9 @@
 
 use std::time::Duration;
 
-use aula_cloud_contract::CodeChanges;
 use aula_cloud_s2s_contract::{
-    AnotherContract, Base, BranchOf, BuildHead, CONTRACT, Call, ChangesOf, CloseDraft, Commit,
-    CommitId, EMAIL, Entry, Log, MakeRepository, NoBuild, OneCommit, PERSON, Paths, Publish,
-    READ_FILE, ReadFile, Squashed, SquashedBy, Tree, VersionCommits,
+    AnotherContract, BuildHead, CONTRACT, Call, CloseDraft, CommitId, EMAIL, NoBuild, PERSON,
+    Publish, READ_FILE, ReadFile,
 };
 use aula_cloud_store::activity::Actor;
 use aula_cloud_store::projects::ProjectId;
@@ -66,102 +64,12 @@ impl GitBuild {
         }
     }
 
-    async fn call<C: Call>(&self, call: C) -> Result<C::Answer, Failure> {
+    /// Sends the call `call`, and gives its answer.
+    pub async fn call<C: Call>(&self, call: C) -> Result<C::Answer, Failure> {
         let request = self.post(C::PATH)?.timeout(LONGEST).json(&call);
         let answer = self.send(request).await?.error_for_status()?;
         let answer = answer.bytes().await.map_err(|error| down(causes(&error)))?;
         Ok(serde_json::from_slice(&answer)?)
-    }
-
-    /// The commits of a branch or of a commit id, newest first: at most `limit`, after `offset` commits.
-    pub async fn log(
-        &self,
-        project: &ProjectId,
-        at: &str,
-        offset: usize,
-        limit: Option<usize>,
-    ) -> Result<Vec<Commit>, Failure> {
-        let repository = project.repository().clone();
-        self.call(Log { repository, at: at.to_owned(), offset, limit }).await
-    }
-
-    /// The commit `commit`.
-    pub async fn commit(
-        &self,
-        project: &ProjectId,
-        commit: &CommitId,
-    ) -> Result<Option<Commit>, Failure> {
-        let repository = project.repository().clone();
-        self.call(OneCommit { repository, commit: commit.clone() }).await
-    }
-
-    /// The commit of `main` of the newest version in the history of `commit`.
-    pub async fn base(
-        &self,
-        project: &ProjectId,
-        commit: &CommitId,
-    ) -> Result<Option<CommitId>, Failure> {
-        let repository = project.repository().clone();
-        self.call(Base { repository, commit: commit.clone() }).await
-    }
-
-    /// The commits that a publish of `commit` puts in its version, oldest first.
-    pub async fn squashed(
-        &self,
-        project: &ProjectId,
-        commit: &CommitId,
-    ) -> Result<Vec<Squashed>, Failure> {
-        let repository = project.repository().clone();
-        self.call(SquashedBy { repository, commit: commit.clone() }).await
-    }
-
-    /// The commits that the version with the commit `commit` of `main` squashed, oldest first. Empty when the commit is
-    /// no version.
-    pub async fn version_commits(
-        &self,
-        project: &ProjectId,
-        commit: &CommitId,
-    ) -> Result<Vec<Squashed>, Failure> {
-        let repository = project.repository().clone();
-        self.call(VersionCommits { repository, commit: commit.clone() }).await
-    }
-
-    /// The branch of `commit`: `main` for a version, the draft of the version that squashed it, or else the first branch
-    /// whose history has it.
-    pub async fn branch_of(
-        &self,
-        project: &ProjectId,
-        commit: &CommitId,
-    ) -> Result<Option<String>, Failure> {
-        let repository = project.repository().clone();
-        self.call(BranchOf { repository, commit: commit.clone() }).await
-    }
-
-    /// The entries of the folder `id`. The id of a commit gives its root folder.
-    pub async fn tree(&self, project: &ProjectId, id: &str) -> Result<Option<Vec<Entry>>, Failure> {
-        let repository = project.repository().clone();
-        self.call(Tree { repository, id: id.to_owned() }).await
-    }
-
-    /// The path of each file of a commit.
-    pub async fn paths(
-        &self,
-        project: &ProjectId,
-        commit: &CommitId,
-    ) -> Result<Option<Vec<String>>, Failure> {
-        let repository = project.repository().clone();
-        self.call(Paths { repository, commit: commit.clone() }).await
-    }
-
-    /// The changes of the files from the commit `base` to the commit `head`. With no `base`, each file is new.
-    pub async fn changes(
-        &self,
-        project: &ProjectId,
-        base: Option<CommitId>,
-        head: &CommitId,
-    ) -> Result<CodeChanges, Failure> {
-        let repository = project.repository().clone();
-        self.call(ChangesOf { repository, base, head: head.clone() }).await
     }
 
     /// The bytes of the file with the object `id`.
@@ -173,11 +81,6 @@ impl GitBuild {
         }
         let bytes = answer.error_for_status()?.bytes().await;
         Ok(Some(bytes.map_err(|error| down(causes(&error)))?.into()))
-    }
-
-    /// Makes the repository of a project, with no commit. One that is there does not change.
-    pub async fn create(&self, project: &ProjectId) -> Result<(), Failure> {
-        self.call(MakeRepository { repository: project.repository().clone() }).await
     }
 
     /// Publishes a draft at its head: a new version with its rows. It gives why it cannot.
