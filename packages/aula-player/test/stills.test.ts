@@ -3,6 +3,9 @@ import { expect, test } from "vitest";
 import { getStillsMemoized } from "../src/stills.ts";
 import { dataDocument, fakePageBag, unused } from "./fixtures/page-bag.ts";
 
+/** The size of the box of a thumbnail. */
+const SIZE = { width: 320, height: 180 };
+
 /** A bitmap of the width `width`, which records its close in `closed`. */
 const bitmap = (width: number, closed: number[]): ImageBitmap => ({
   width,
@@ -65,9 +68,9 @@ test("a still is its chapter's picture with its alt text; the same request is th
 
 test("8 thumbnails are made at a time in the order of the asks; a box that leaves before its turn leaves the queue", async () => {
   const { stills, drawn, closed } = stillsOf();
-  const [first, second] = ["a", "b", "c", "d", "e", "f", "g", "h"].map((name) => stills.thumbnail(name));
-  const gone = stills.thumbnail("gone");
-  void stills.thumbnail("last");
+  const [first, second] = ["a", "b", "c", "d", "e", "f", "g", "h"].map((name) => stills.thumbnail(name, SIZE));
+  const gone = stills.thumbnail("gone", SIZE);
+  void stills.thumbnail("last", SIZE);
   // Eight in flight; "gone" and "last" wait.
   expect(drawn.map((one) => one.name)).toEqual(["a", "b", "c", "d", "e", "f", "g", "h"]);
   gone.leave();
@@ -83,7 +86,7 @@ test("8 thumbnails are made at a time in the order of the asks; a box that leave
 
 test("a box that leaves the view closes its bitmap; when it comes back, it gets a new one", async () => {
   const { stills, drawn, closed } = stillsOf();
-  const first = stills.thumbnail("a");
+  const first = stills.thumbnail("a", SIZE);
   drawn[0]?.answer();
   expect((await first.image).width).toBe(0);
   expect(closed).toEqual([]);
@@ -91,7 +94,7 @@ test("a box that leaves the view closes its bitmap; when it comes back, it gets 
   await first.image;
   await Promise.resolve();
   expect(closed).toEqual([0]);
-  const again = stills.thumbnail("a");
+  const again = stills.thumbnail("a", SIZE);
   // A box that leaves before its picture comes closes it when it comes.
   again.leave();
   drawn[1]?.answer();

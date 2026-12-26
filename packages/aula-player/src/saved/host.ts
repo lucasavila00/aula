@@ -289,8 +289,8 @@ export function videosHost(
   };
 
   /** The thumbnail of a video for a box of a list. */
-  const thumbnail = async (id: number, name: string): Promise<void> => {
-    const picture = await paintThumbnail(capabilities, await thumbnailOf(name));
+  const thumbnail = async ({ id, name, size }: Extract<ToVideos, { kind: "thumbnail" }>): Promise<void> => {
+    const picture = await paintThumbnail(capabilities, await thumbnailOf(name), size);
     post({ kind: "thumbnailed", id, picture }, [picture]);
   };
 
@@ -338,7 +338,7 @@ export function videosHost(
         void slides(message);
         return;
       case "thumbnail":
-        void thumbnail(message.id, message.name);
+        void thumbnail(message);
         return;
       case "mix":
         mix = message.mix;

@@ -104,11 +104,31 @@ test("the landing page draws each thumbnail one time, with no picture file", asy
   for (const id of firstScreen) expect(canvases[id], id).toBe(1);
   expect(blobs.count).toBe(0);
   await expect(landing.locator(".thumbnail img")).toHaveCount(0);
-  const sizes = await landing
-    .locator(".thumbnail canvas")
-    .evaluateAll((all) => all.map((canvas) => (canvas instanceof HTMLCanvasElement ? canvas.width : 0)));
-  expect(new Set(sizes)).toEqual(new Set([640]));
 });
+
+// The browser does not scale the canvas of a thumbnail: a scaled canvas breaks the thin lines of the picture. The
+// browser starts with the ratio of its screen: with the ratio of a Playwright context, it gives the size of an element in
+// the pixels of a screen with the ratio 1.
+for (const ratio of [1, 2])
+  test(`each pixel of a thumbnail is one pixel of a screen with ${String(ratio)} pixels for each CSS pixel, also after its box gets smaller`, async ({
+    playwright,
+    baseURL,
+  }) => {
+    await using browser = await playwright.chromium.launch({
+      args: [`--force-device-scale-factor=${String(ratio)}`],
+    });
+    await using page = await browser.newPage({ deviceScaleFactor: ratio });
+    await page.goto(`${baseURL ?? ""}basics/`);
+    expect(await page.evaluate(() => window.devicePixelRatio)).toBe(ratio);
+    const box = page.locator(".playlist-page .thumbnail").first();
+    const width = () => box.locator("canvas").evaluate((canvas: HTMLCanvasElement) => canvas.width);
+    const css = await box.evaluate((element) => element.getBoundingClientRect().width);
+    await expect.poll(width, { timeout: 30_000 }).toBe(css * ratio);
+    await box.evaluate((element: HTMLElement) => {
+      element.style.width = "101px";
+    });
+    await expect.poll(width).toBe(101 * ratio);
+  });
 
 test("the landing page and the page of a playlist draw every thumbnail from its saved scene, and ask for no other saved file", async ({
   page,
@@ -176,7 +196,6 @@ test("the page of a playlist: a link up to the page of all videos, its thumbnail
     await expect(thumbnails.first()).toHaveAttribute("data-video", "bank-funding-and-solvency");
     const picture = thumbnails.first().locator("canvas");
     await expect(picture).toBeVisible({ timeout: 30_000 });
-    expect(await picture.evaluate((canvas: HTMLCanvasElement) => canvas.width)).toBe(640);
   });
   await test.step("the list: a row for each video, with its number, its title and its count of chapters", async () => {
     const items = playlist.locator("ol.videos .item");

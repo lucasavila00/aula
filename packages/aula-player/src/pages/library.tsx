@@ -25,8 +25,10 @@ import { ListHead, PlaylistPage, type PlaylistPageVideo } from "aula-ui/playlist
 import { listedVideos, type Shown, shownAt } from "../library.ts";
 import { fill, plural, type UiStrings } from "../ui-catalog/index.ts";
 
+import { watchDeviceSize } from "../device-size.ts";
 import { PAGE_PART } from "../focus.ts";
 import { LIST } from "../layout.ts";
+import type { StillSize } from "../render/still.ts";
 import type { Shell } from "../shell.ts";
 import type { ThumbnailAsk } from "../stills.ts";
 import { UpLink } from "./up-link.tsx";
@@ -85,9 +87,9 @@ export function useListPage(
 }
 
 /** The thumbnail of the video `video`: a 16:9 box of the colour of the player box. It
- * asks for its picture when it comes less than one screen from the view, and when it goes away it
- * leaves the queue, or drops its picture (stills.ts closes the bitmap); it asks again when it comes
- * back. */
+ * asks for its picture, at its size in device pixels, when it comes less than one screen from the view, and when it goes
+ * away it leaves the queue, or drops its picture (stills.ts closes the bitmap); it asks again when it comes
+ * back. When its size changes, it keeps its picture until the one of the new size comes. */
 function PaintedThumbnail({
   shell,
   video,
@@ -105,28 +107,51 @@ function PaintedThumbnail({
   const watched = (box: HTMLElement | null | undefined): (() => void) => {
     const view = box?.ownerDocument.defaultView;
     if (box == null || view == null) return () => undefined;
-    let ask: ThumbnailAsk | null | undefined = null;
-    const near = new view.IntersectionObserver(
+    let near = false;
+    let size: StillSize = { width: 0, height: 0 };
+    /** The last ask, with its size, and the ask whose picture shows. */
+    let last: (ThumbnailAsk & { size: StillSize }) | null | undefined = null;
+    let drawnAsk: ThumbnailAsk | null | undefined = null;
+    const leave = (): void => {
+      last?.leave();
+      drawnAsk?.leave();
+      last = null;
+      drawnAsk = null;
+    };
+    const update = (): void => {
+      if (!near || size.width === 0 || size.height === 0) {
+        if (last == null) return;
+        leave();
+        setShown(null);
+        return;
+      }
+      if (last?.size.width === size.width && last.size.height === size.height) return;
+      if (last !== drawnAsk) last?.leave();
+      const asked = { ...stills.thumbnail(video, size), size };
+      last = asked;
+      void asked.image.then((painted) => {
+        if (last !== asked) return;
+        setShown({ video, image: painted });
+        drawnAsk?.leave();
+        drawnAsk = asked;
+      });
+    };
+    const observer = new view.IntersectionObserver(
       ([entry]) => {
-        if (entry?.isIntersecting === true && ask == null) {
-          const asked = stills.thumbnail(video);
-          ask = asked;
-          void asked.image.then((painted) => {
-            if (ask === asked) setShown({ video, image: painted });
-          });
-        } else if (entry?.isIntersecting === false && ask != null) {
-          ask.leave();
-          ask = null;
-          setShown(null);
-        }
+        near = entry?.isIntersecting === true;
+        update();
       },
       { rootMargin: "100%" },
     );
-    near.observe(box);
+    observer.observe(box);
+    const stop = watchDeviceSize(box, view, (now) => {
+      size = now;
+      update();
+    });
     return () => {
-      near.disconnect();
-      ask?.leave();
-      ask = null;
+      observer.disconnect();
+      stop();
+      leave();
     };
   };
   return (
