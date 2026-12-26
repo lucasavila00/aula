@@ -1,5 +1,7 @@
 // `m.Loop`: an object that plays an animation again and again. The tests read where the shapes of a loop are in the
 // frames of the scene, so they check the loop from the chapter to the painter.
+import { readFileSync } from "node:fs";
+
 import { expect, test } from "vitest";
 
 import {
@@ -22,9 +24,14 @@ import {
   FPS,
   FRAME_WIDTH,
   type FrameCommands,
+  fileAsset,
+  getEngine,
   getSamplerMemoized,
+  type Host,
   narrationScript,
   readScene,
+  type SceneInfo,
+  stackFrames,
 } from "aula-engine";
 import * as engineConstants from "aula-engine";
 import { pageEngine } from "aula-engine/test";
@@ -40,15 +47,21 @@ interface Shape {
   at: m.Point;
   opacity: number;
   width: number;
+  /** The first side of a picture file: from its top left corner to its top right corner. */
+  side?: m.Point | null | undefined;
 }
 
 /** The middle of the least and the largest value. */
 const middle = (values: number[]) => (Math.min(...values) + Math.max(...values)) / 2;
 
-/** The fills and the strokes of `frame`, from the bottom, for a frame of `pixels` pixels. */
-function shapesOf(frame: FrameCommands, pixels: [number, number]): Shape[] {
+/** The color of a picture file in `Shape`. */
+const PICTURE = "PICTURE";
+
+/** The shapes of `frame`, a frame of a scene with `info`, from the bottom. */
+function shapesOf(frame: FrameCommands, info: SceneInfo): Shape[] {
   const { words, floats } = frame;
-  const scale = pixels[0] / FRAME_WIDTH;
+  const scale = info.width / FRAME_WIDTH;
+  const place = (x: number, y: number): m.Point => [(x - info.width / 2) / scale, (info.height / 2 - y) / scale];
   const out: Shape[] = [];
   let i = frame.commands;
   while (i < frame.commands + frame.length) {
@@ -67,9 +80,20 @@ function shapesOf(frame: FrameCommands, pixels: [number, number]): Shape[] {
       );
       out.push({
         color: `#${hex.join("")}`.toUpperCase(),
-        at: [(middle(xs) - pixels[0] / 2) / scale, (pixels[1] / 2 - middle(ys)) / scale],
+        at: place(middle(xs), middle(ys)),
         opacity,
         width: op === OP.STROKE ? width * Math.hypot(a, b) : 0,
+      });
+    }
+    if (op === OP.PICTURE) {
+      const [a = 0, b = 0, c = 0, d = 0, e = 0, f = 0, opacity = 0] = floats.subarray(i + 2, i + 9);
+      const { width: w, height: h } = info.pictures[words[i + 1] ?? 0] ?? { width: 0, height: 0 };
+      out.push({
+        color: PICTURE,
+        at: place(e + (a * w + c * h) / 2, f + (b * w + d * h) / 2),
+        opacity,
+        width: 0,
+        side: [(a * w) / scale, (-b * w) / scale],
       });
     }
     i +=
@@ -84,8 +108,13 @@ function shapesOf(frame: FrameCommands, pixels: [number, number]): Shape[] {
   return out;
 }
 
-/** The project whose chapter has `timeline`, and whose card is `card`. */
-const projectOf = async (timeline: () => TimelineItem[], card?: ((s: m.Scene) => void) | null | undefined) =>
+/** The project whose chapter has `timeline` and the camera mode `camera` (no motion by default), and whose card is
+ * `card`. */
+const projectOf = async (
+  timeline: () => TimelineItem[],
+  card?: ((s: m.Scene) => void) | null | undefined,
+  camera?: AulaChapter["camera"] | null | undefined,
+) =>
   await resolvedVideo(
     AulaVideo({
       thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
@@ -93,30 +122,34 @@ const projectOf = async (timeline: () => TimelineItem[], card?: ((s: m.Scene) =>
       music: false,
       title: say`Loops`,
       theme: { picture: { card: card ?? (() => undefined) } },
-      chapters: [lazy(AulaChapter({ id: "loops", heading: say`Loops`, metaphor: "a loop", camera: "off", timeline }))],
+      chapters: [
+        lazy(AulaChapter({ id: "loops", heading: say`Loops`, metaphor: "a loop", camera: camera ?? "off", timeline })),
+      ],
     }),
   );
 
-/** The shapes of each frame of the chapter of `project`, and the kinds of the segments of its scene. */
-async function framesOf(project: Awaited<ReturnType<typeof projectOf>>) {
+/** The shapes of each frame of the chapter of `project`, the kinds of the segments of its scene, and its timeline. */
+async function framesOf(project: Awaited<ReturnType<typeof projectOf>>, host?: Host | null | undefined) {
   const engine = await pageEngine();
   const read = readChapter(project, 1, {});
   if (read.value == null) throw new Error("the chapter did not read");
   const narration = estimateNarration(engine, narrationScript(engine, project, [read.value])[1] ?? [], "en");
-  const run = renderChapter(project, 1, { narration });
+  const run = renderChapter(project, 1, { narration, ...(host == null ? {} : { host }) });
   if (run.value == null) throw new Error(run.diagnostics.map((d) => d.message).join("\n"));
-  using sampler = (await getSamplerMemoized(engine)).load(run.value.scene);
-  const { frames: count, width, height } = sampler.info;
-  const frames = Array.from({ length: count }, (_, k) => shapesOf(sampler.frame(k, k), [width, height]));
-  const kinds = readScene(engine, run.value.scene).layers.flatMap((l) => l.segments.map((s) => s.kind));
-  return { frames, kinds };
+  const { scene, timeline } = run.value;
+  using sampler = (await getSamplerMemoized(engine)).load(scene);
+  const { info } = sampler;
+  const frames = Array.from({ length: info.frames }, (_, k) => shapesOf(sampler.frame(k, k), info));
+  const kinds = readScene(engine, scene).layers.flatMap((l) => l.segments.map((s) => s.kind));
+  return { frames, kinds, timeline };
 }
 
 /** The timeline of a chapter in which no play is. */
 const still = () => [paragraph({}, {}), say`A shape moves.`, show`nothing``50%`(() => undefined)];
 
 /** The frames of the plays of `move`, which keep their run times: frame `k` is `(k + 1) / FPS` seconds after the start. */
-const play = async (move: (s: m.Scene) => void) => (await framesOf(await projectOf(still, move))).frames;
+const play = async (move: (s: m.Scene) => void, host?: Host | null | undefined) =>
+  (await framesOf(await projectOf(still, move), host)).frames;
 
 /** The shapes of colour `color` at second `time` of `frames`. */
 const at = (frames: Shape[][], time: number, color: string): Shape[] =>
@@ -392,6 +425,104 @@ test("a round of a loop is the picture of the animation in a play", async () => 
         });
       }
     }
+  }
+});
+
+test.each(["breathe", "drift"] as const)("the camera %s moves a loop as the rest of the picture", async (camera) => {
+  await using _opened = await videoRun(await pageEngine());
+  const { frames } = await framesOf(
+    await projectOf(
+      () => [
+        paragraph({}, {}),
+        say`A dot goes around the middle of the screen, and it continues for a long time.`,
+        show`two dots that stand still, and a loop``50%`((s) => {
+          s.add(dot([-5, -2], GREEN), dot([5, 2], BLUE), m.Loop(around(1)));
+        }),
+        say`The camera moves so slowly that nobody sees it, but after some seconds the place of each thing is another one.`,
+        say`So the loop must have the place that the camera gives to all the other things of the picture.`,
+      ],
+      null,
+      camera,
+    ),
+  );
+  // The two dots that stand still give the map of the camera, and its inverse gives the place of the loop.
+  const seen = frames.flatMap((shapes, k) => {
+    const [red, green, blue] = [RED, GREEN, BLUE].map((color) => shapes.find((s) => s.color === color));
+    if (red == null || green == null || blue == null) return [];
+    const zoom = (blue.at[0] - green.at[0]) / 10;
+    const move: m.Point = [(blue.at[0] + green.at[0]) / 2, (blue.at[1] + green.at[1]) / 2];
+    return [{ k, red, zoom, move }];
+  });
+  const [first] = seen;
+  if (first == null) throw new Error("the loop does not show");
+  const start = Math.atan2(first.red.at[1] - first.move[1], first.red.at[0] - first.move[0]) / m.TAU;
+  expect(start).toBeLessThan(2 / FPS);
+  let most = 0;
+  for (const { k, red, zoom, move } of seen) {
+    const [x, y] = turned(start + (k - first.k) / FPS);
+    expect(away(red, [x * zoom + move[0], y * zoom + move[1]])).toBeLessThan(0.002);
+    most = Math.max(most, away(red, [x, y]));
+  }
+  // The camera did move.
+  expect(most).toBeGreaterThan(0.01);
+});
+
+test("each picture of an export at 30 a second has the loop at the place of its time", async () => {
+  await using _opened = await videoRun(await pageEngine());
+  const engine = await pageEngine();
+  const { frames, timeline } = await framesOf(
+    await projectOf(still, (s) => {
+      s.add(m.Loop(around(0.7)));
+      s.wait(3);
+    }),
+  );
+  // The frames that `aula export --fps 30` reads of the scene.
+  const { chapters } = getEngine(engine).engine.videoTimeline([{ tag: "drawn", val: timeline }], 30, "en");
+  const read = [...(chapters[0]?.frames ?? [])];
+  const shown = read.filter((k) => k < 3 * FPS);
+  expect(shown).toHaveLength(90);
+  for (const [j, k] of shown.entries()) {
+    expect(Math.abs(k - 2 * j)).toBeLessThanOrEqual(1);
+    expect(away(one(frames, (k + 1) / FPS, RED), turned((k + 1) / FPS / 0.7))).toBeLessThan(0.002);
+  }
+});
+
+test("a picture file in a loop turns, moves and fades with it", async () => {
+  await using _opened = await videoRun(await pageEngine());
+  const logo = new Uint8Array(
+    readFileSync(new URL("../../../fixtures/image-scene/pictures/logo.svg", import.meta.url)),
+  );
+  const engine = await pageEngine();
+  const host: Host = {
+    frames: (made: Error) => stackFrames(engine, made),
+    name: (file) => file,
+    exists: () => true,
+    media: () => ({ size: logo.length, read: () => logo }),
+  };
+  let width = 0;
+  const frames = await play((s) => {
+    const picture = m.Image(fileAsset("logo.svg"), { height: 1 }).shift([2, 0]);
+    ({ width } = picture);
+    const loop = m.Loop(m.Rotating(picture, { aboutPoint: m.ORIGIN, runTime: 1 }));
+    s.add(loop);
+    s.wait(1);
+    s.play(loop.animate({ rateFunc: m.linear }).shift([3, 0]));
+    s.play(loop.animate({ rateFunc: m.linear }).scale(0.5));
+    s.play(m.FadeOut(loop, { rateFunc: m.linear }));
+  }, host);
+  const cases: [time: number, turns: number, scale: number, x: number, opacity: number][] = [
+    [0.1, 0.1, 1, 0, 1],
+    [0.75, 0.75, 1, 0, 1],
+    [1.6, 0.6, 1, 1.8, 1],
+    [2.5, 0.5, 0.75, 3, 1],
+    [3.25, 0.25, 0.5, 3, 0.75],
+  ];
+  for (const [time, turns, scale, x, opacity] of cases) {
+    const picture = one(frames, time, PICTURE);
+    expect(away(picture, turned(turns, 2 * scale, [x, 0]))).toBeLessThan(0.002);
+    const side = turned(turns, width * scale);
+    expect(Math.hypot((picture.side?.[0] ?? 0) - side[0], (picture.side?.[1] ?? 0) - side[1])).toBeLessThan(0.002);
+    expect(picture.opacity).toBeCloseTo(opacity, 2);
   }
 });
 

@@ -1735,6 +1735,52 @@ mod tests {
         assert!(a < between && between < b);
     }
 
+    /// A loop has a place at each moment: between two frames, it is the place of the formula, and
+    /// not a place on the line between the places of the two frames.
+    #[test]
+    fn a_loop_between_two_frames_is_at_the_place_of_its_formula() {
+        use aula_mobject::motion::{Pivot, rotating};
+        let mark = rectangle(0.2, 0.2).set_fill(Color::hex("#FF0000"), 1.0).shift([2.0, 0.0]);
+        // One round is 0.1 seconds: 6 frames.
+        let turn =
+            rotating(&mark, std::f64::consts::TAU, Pivot::Point([0.0, 0.0])).with_run_time(0.1);
+        let turning = crate::looped(turn, 0.0).unwrap();
+        let mut r = Recording::default();
+        for k in 0..30 {
+            r.record(std::slice::from_ref(&turning), Some(k), &HashSet::new());
+        }
+        let bytes = r.scene([0.0; 3]).to_bytes();
+        let scene = SceneView::new(&bytes).unwrap();
+        let layer = (0..scene.layers()).map(|i| scene.layer(i)).find(|l| l.parent != NO_LOOP);
+        let layer = layer.unwrap();
+        let words: Vec<u32> = (0..scene.words() as u32).map(|k| scene.word(k)).collect();
+        // Six times in each frame.
+        for step in 0..150u32 {
+            let t = f64::from(step) / 6.0;
+            let mut clocks = vec![(0, 0.0); scene.clocks()];
+            let (mut commands, mut geometry, mut loops) =
+                (vec![op::CLEAR, 0, 0, 0], vec![], vec![]);
+            let mut out = Out {
+                commands: &mut commands,
+                geometry: &mut geometry,
+                clocks: Clocks { values: &mut clocks, stamp: 1 },
+                loops: &mut loops,
+            };
+            shape(&scene, &layer, t, IDENTITY, &mut out);
+            let frame = Frame { commands: &commands, geometry: &geometry };
+            let [fill] = <[Command; 1]>::try_from(fills(frame)).unwrap();
+            let [a, b, c, d, e, f] = fill.transform.map(f64::from);
+            let points = outline_points(&words, fill.path[1]);
+            // The middle of the square: of its first and its third corner (points 0 and 6).
+            let [x, y] = [0, 1].map(|k| (points[0][k] + points[6][k]) / 2.0);
+            let at = [a * x + c * y + e, b * x + d * y + f];
+            // The loop starts one frame before frame 0.
+            let (sin, cos) = ((t + 1.0) / 6.0 * std::f64::consts::TAU).sin_cos();
+            let right = pixel([2.0 * cos, 2.0 * sin]);
+            assert!((at[0] - right[0]).hypot(at[1] - right[1]) < 0.01, "{t}: {at:?} {right:?}");
+        }
+    }
+
     #[test]
     fn bytes_that_are_not_a_scene_are_refused() {
         let mut bytes = Recording::default().scene([0.0; 3]).to_bytes();
