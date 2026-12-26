@@ -15,7 +15,6 @@ import {
   type Host,
   type MediaSource,
   Problems,
-  textEngine,
   type RunStorageCapability,
   type TexCapability,
 } from "aula-engine";
@@ -101,7 +100,6 @@ export async function loadFixtures(
   await using _run = await videoRun(capabilities);
   const loaded = await loadBuiltVideos(capabilities, parts, declared, host, load, true);
   if (loaded._tag === "Left") throw new Problems(loaded.left);
-  await Promise.all([...new Set(loaded.right.videos.map((v) => v.language))].map((l) => textEngine(capabilities, l)));
   const videos = loaded.right.videos.filter((each) => videoId == null || each.id === videoId);
   return { projects: await Promise.all(videos.map((video) => resolveChapters(video))), host };
 }

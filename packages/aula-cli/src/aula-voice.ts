@@ -8,17 +8,18 @@ import {
   type AssetsCapability,
   type Diagnostic,
   type Either,
+  error,
   fault,
   getEngineMemoized,
   once,
-  type PinnedFile,
   Problems,
   type RunStorageCapability,
+  scriptCues,
 } from "aula-engine";
 import type { Narrators } from "aula-voice";
 import { checkVoiceFiles, type FsCapability, hostedPath } from "aula-voice/program";
 
-import type { EnvCapability, NativeVoiceCapability, VoiceCall } from "./capabilities.ts";
+import type { EnvCapability, G2pCall, NativeVoiceCapability, VoiceCall } from "./capabilities.ts";
 import { getCloud } from "./cloud.ts";
 import { cliVersion } from "./package.ts";
 
@@ -40,30 +41,44 @@ function valueOf<T>(answer: Either<Diagnostic, T>): T {
 export function keptNarrators(capabilities: NarratingCapabilities, cache: string): Narrators {
   const files = async (language: NarrationLanguage) =>
     checkVoiceFiles(capabilities, cache, getCloud(capabilities), language);
-  /** The path of the model file `file`. */
-  const pathOf = async (file: PinnedFile | null | undefined, what: string): Promise<string> => {
-    const got = await hostedPath(capabilities, cache, getCloud(capabilities), file ?? fault(`no ${what}`, "report it"));
-    return got._tag === "Left" ? fault(got.left) : got.right;
-  };
+  const getG2pMemoized = (language: NarrationLanguage): Promise<G2pCall> =>
+    once(capabilities, `g2p:${language}`, async () => {
+      const { catalog } = await getEngineMemoized(capabilities);
+      // The model is the first file of the row; its license files come after it.
+      const [model] = catalog.textModels.find((one) => one.language === language)?.files ?? [];
+      const file = model ?? fault(`the catalog has no text model of ${language}`);
+      const got = await hostedPath(capabilities, cache, getCloud(capabilities), file);
+      if (got._tag === "Right") return { language, g2p: got.right };
+      throw new Problems([error(got.left, { code: "voice-download", hint: "check the network, and try again" })]);
+    });
   const getVoiceMemoized = (language: NarrationLanguage): Promise<VoiceCall> =>
     once(capabilities, `voice:${language}`, async () => {
-      const { catalog, site } = await getEngineMemoized(capabilities);
+      const { site } = await getEngineMemoized(capabilities);
       const result = await files(language);
       if (result._tag === "Left") {
         const { hint, message } = site.downloadError(result.left.url, result.left.reason);
         fault(message, hint);
       }
-      const model = catalog.textModels.find((one) => one.language === language);
+      const [weights] = site.voiceFiles(language);
+      const voice = await hostedPath(
+        capabilities,
+        cache,
+        getCloud(capabilities),
+        weights ?? fault(`no weight file for ${language}`, "report it"),
+      );
       return {
-        language,
-        voice: await pathOf(site.voiceFiles(language)[0], `weight file for ${language}`),
-        g2p: await pathOf(model?.files[0], `text model of ${language}`),
+        ...(await getG2pMemoized(language)),
+        voice: voice._tag === "Left" ? fault(voice.left) : voice.right,
         cache,
         version: await cliVersion(capabilities),
       };
     });
   return {
     of: (language) => ({
+      script: async (text) => {
+        const script = valueOf(await capabilities.nativeVoice.script(await getG2pMemoized(language), text));
+        return { ...script, cues: scriptCues(script) };
+      },
       speak: async (sentence) => {
         const spoken = await capabilities.nativeVoice.speak(await getVoiceMemoized(language), sentence);
         const { samples, words } = valueOf(spoken);

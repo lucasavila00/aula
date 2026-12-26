@@ -2,10 +2,8 @@
 
 use aula_diagnostic::Diagnostic;
 use aula_script::narration;
-use aula_voice_g2p::neural::{Doubt, NeuralG2p, Reading, clean, has_words};
+use aula_voice_g2p::neural::{NeuralG2p, Reading, clean, has_words};
 use aula_voice_tts::tokens::MAX_CALL_PHONEMES;
-use serde::Serialize;
-use ts_rs::TS;
 
 use crate::lexicon::FrontEnd;
 
@@ -51,50 +49,6 @@ impl Reader<'_> {
     pub fn phonemes(&mut self, text: &str) -> Result<String, Diagnostic> {
         Ok(self.read(text)?.phonemes)
     }
-
-    /// The words of `text` that the G2P guesses, each use.
-    pub fn guesses(&mut self, text: &str) -> Result<Vec<UnclearWord>, Diagnostic> {
-        Ok(guesses(self.read(text)?).collect())
-    }
-}
-
-/// The words that the G2P guesses in `reading`.
-pub(crate) fn guesses(reading: Reading) -> impl Iterator<Item = UnclearWord> {
-    reading.guesses.into_iter().map(|guess| UnclearWord {
-        word: guess.word,
-        kind: match guess.doubt {
-            Doubt::New => UnclearKind::Unknown,
-            Doubt::Unsure => UnclearKind::Unsure,
-        },
-        reading: None,
-    })
-}
-
-/// Why the reading of a word is not clear.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, TS)]
-#[serde(rename_all = "lowercase")]
-pub enum UnclearKind {
-    /// It has two readings, and the context decides. aula gives it one.
-    Ambiguous,
-    /// The G2P does not know it, and guesses.
-    Unknown,
-    /// The G2P is not sure of it.
-    Unsure,
-    /// It has a digit or a sign that no rule of aula reads.
-    Unread,
-}
-
-/// A word whose reading is not clear.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
-pub struct UnclearWord {
-    /// The word.
-    pub word: String,
-    /// Why it is not clear.
-    pub kind: UnclearKind,
-    /// The reading that aula gives it, in words.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    #[ts(optional = nullable)]
-    pub reading: Option<String>,
 }
 
 /// The error of a G2P of `front_end` whose model writes the symbols `writes`: a reading cannot use one of them

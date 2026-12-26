@@ -339,28 +339,6 @@ function motionNumbers(): Record<string, number[]> {
   const squaredFrames = sampleAnim(squared, squaredCentres);
   squared.interpolate(0.5);
   squaredFrames.push(...squaredCentres());
-  const dot = m.Square();
-  // oxlint-disable-next-line typescript/unbound-method -- ApplyMethod needs the bound method
-  const spinning = m.ApplyMethod(dot.shift, m.RIGHT);
-  spinning.setRateFunc(m.linear);
-  spinning.setRunTime(1);
-  m.turnAnimationIntoUpdater(spinning);
-  const updater: number[] = [];
-  for (let i = 0; i < 16; i++) {
-    dot.update(1 / 15);
-    updater.push(...dot.getCenter(), dot.getUpdaters().length);
-  }
-  const held = m.Square();
-  // oxlint-disable-next-line typescript/unbound-method -- ApplyMethod needs the bound method
-  const waiting = m.ApplyMethod(held.shift, m.RIGHT);
-  waiting.setRateFunc(m.linear);
-  waiting.setRunTime(1);
-  m.turnAnimationIntoUpdater(waiting, { delay: 0.2 });
-  const delayed: number[] = [];
-  for (let i = 0; i < 4; i++) {
-    held.update(0.1);
-    delayed.push(...held.getCenter());
-  }
   const curve = m.VMobject().setPoints([
     [0, 0],
     [1, 1],
@@ -391,8 +369,6 @@ function motionNumbers(): Record<string, number[]> {
       ...(src.submobjects[1]?.getCenter() ?? []),
     ]),
     fadePiecesSquared: squaredFrames,
-    updater,
-    updaterDelay: delayed,
     curves: parts.submobjects.flatMap((part) => part.getPoints().flat()),
     vgroup: [...m.Square().shift(m.LEFT).getCenter(), ...m.Circle().shift(m.RIGHT).getCenter()],
     complex: [...incremented, ...set],

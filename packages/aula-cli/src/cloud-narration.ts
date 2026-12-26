@@ -21,7 +21,7 @@ import {
   type SentenceSpeech,
 } from "aula-engine";
 import type { HttpCapability, LogCapability } from "aula-engine/capability";
-import { cueSentences, type NarratorCapability, warpedSpeech } from "aula-voice";
+import { cueSentences, type NarratorCapability, projectScript, warpedSpeech } from "aula-voice";
 import type { LocalVideo } from "aula-project";
 import { type FsCapability, writeAtomic } from "aula-voice/program";
 
@@ -70,7 +70,7 @@ async function answer(
 
 /** The sentences of the videos `projects` of a repository in `language`, and the voices of each video. */
 export async function listCues(
-  capabilities: Capabilities<AssetsCapability | RunStorageCapability>,
+  capabilities: Capabilities<AssetsCapability | NarratorCapability | RunStorageCapability>,
   language: NarrationLanguage,
   projects: readonly LocalVideo[],
 ): Promise<Listed> {
@@ -82,9 +82,10 @@ export async function listCues(
     const { id, linkId, narrator, prebuiltVoices } = project;
     picks.set(id, { linkId, narrator, prebuiltVoices: [...prebuiltVoices] });
     for (const voice of prebuiltVoices) cacheNumbers[voice] = catalogVoice(catalog, voice).cache;
-    const read = project.script();
+    const read = project.text();
     if (read._tag === "Left") throw new Problems(read.left);
-    for (const [chapterNumber, spoken] of read.right.script.entries()) {
+    const script = await projectScript(capabilities, language, read.right);
+    for (const [chapterNumber, spoken] of script.entries()) {
       for (const cue of spoken) cues.push({ video: id, chapterNumber, sentences: cueSentences(capabilities, cue) });
     }
   }

@@ -1,7 +1,7 @@
 // The readings of words (#1132): of `pronounce`, and of the project lexicon
-// (`theme.narration.lexicon`, issue #483), in the engine's form. The engine
+// (`theme.narration.lexicon`, issue #483), in the form of the narrator. The narrator
 // (crates/aula-narration/src/lexicon.rs) finds the words of the lexicon in each `say`.
-import type { LexiconEntry } from "./generated/interfaces/aula-engine-engine.js";
+import type { LexiconEntry } from "./generated/narration.ts";
 
 /** How the voices say a word: `say` is the text that each voice says in place of the written word. */
 export interface Reading {
@@ -33,7 +33,7 @@ export function readingProblem(reading: unknown): string | undefined | null {
 
 const isReading = (reading: unknown): reading is Reading => readingProblem(reading) == null;
 
-/** The entries of `lexicon` in the engine's form, in its order. A reading with the wrong shape
+/** The entries of `lexicon` in the form of the narrator, in its order. A reading with the wrong shape
  * is left out: `badReadings` gives it. */
 export function lexiconEntries(lexicon: Lexicon): LexiconEntry[] {
   const all: unknown = lexicon;

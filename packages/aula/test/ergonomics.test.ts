@@ -3,7 +3,7 @@
 import { expect, test } from "vitest";
 
 import { AulaThumbnail, AulaVideo, m, renderChapter, say, videoRun } from "../src/index.ts";
-import { estimateNarration, getEngine, narrationScript } from "aula-engine";
+import { estimateNarration, getEngine } from "aula-engine";
 import { resolvedVideo } from "./test-inputs.ts";
 import { pageEngine } from "aula-engine/test";
 
@@ -36,7 +36,7 @@ async function runMove(move: (s: m.Scene) => void): Promise<void> {
       chapters: [],
     }),
   );
-  const narration = estimateNarration(tested, narrationScript(tested, project, [])[0] ?? [], "en");
+  const narration = estimateNarration(tested, project, [], 0);
   const render = renderChapter(project, 0, { narration });
   if (!render.ok) throw new Error(render.diagnostics.map((d) => d.message).join("\n"));
 }

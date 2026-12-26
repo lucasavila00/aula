@@ -140,6 +140,8 @@ Most motion is an animation in `s.play`: it starts, it ends, and the move contin
 | A number counts | `m.ChangeDecimalToValue(number, 250)` |
 | A movement that your code computes: wheels that turn only while the car moves, a ball that bounces | `m.UpdateFromAlphaFunc`, with a function of `alpha` |
 
+There is no `dt`. A function that you give to aula gets the object, and never the time. Do not count the calls of a function to get the time: the number of calls in a second is not fixed.
+
 ### A loop
 
 `m.Loop(animation)` makes a new object. It shows the object of the animation, and it plays the animation again and again while it is on the screen. It is not in `s.play`, so the move does not wait for it.
@@ -313,24 +315,3 @@ s.play(
 ```
 
 For a simulation (a ball that bounces), compute all the places first, in a plain `for` of the chapter code. Then the function of `alpha` reads the place from that list. A movement that is computed cannot be a loop (`loop-no-formula`).
-
-## Updaters in a move
-
-A move runs one time, and aula scales its parts after it ends. An updater has one of two clocks:
-
-- **The clock of the move:** an updater with no `dt` (`alwaysRedraw`, `always`), or with `{ clock: "move" }`. Its `dt` is Manim seconds.
-- **The real clock:** every other updater with `dt` (`alwaysShift`, `alwaysRotate`, `cycleAnimation`, your flow). It runs at the same speed in the move and in the hold after it.
-
-Rules for an object with a real-clock updater:
-
-- After the first part of a move, the move cannot read, change or animate it. `FadeOut` of it, or of its group, is an error.
-- To stop or fade it: animate `ValueTracker`s that its updater reads, then `s.remove` it. Keep it out of `s.fadeAll` with `keep`.
-- An object that only follows others (a line between two dots) needs an updater with no `dt`.
-
-```ts
-// A flow: a real-clock updater reads `rate`. A later move stops it:
-s.play(rate.animate.setValue(0), opacity.animate.setValue(0));
-s.remove(stream);
-```
-
-Mutate a fixed pool of objects in a real-clock updater. `become` there makes new layers on each frame.

@@ -7,7 +7,7 @@ use aula_stage::timeline as tl;
 
 use crate::bindings::aula::engine::types::{
     ChapterText, Diagnostic, Embed, EmbedKind, Frame, Location, Move, Note, ParagraphText, Related,
-    Say, Severity,
+    Say, SayPart, Severity,
 };
 use crate::bindings::exports::aula::engine::engine as w;
 use crate::bindings::exports::aula::engine::engine::{
@@ -188,8 +188,7 @@ pub(crate) fn wit_text(x: &t::ChapterText) -> ChapterText {
     ChapterText {
         place: x.place.as_ref().map(location),
         heading: x.heading.clone(),
-        heading_spoken: x.heading_spoken.clone(),
-        heading_plain: x.heading_plain.clone(),
+        heading_parts: wit_parts(&x.heading_parts),
         metaphor: x.metaphor.clone(),
         paragraphs: x
             .paragraphs
@@ -208,8 +207,7 @@ pub(crate) fn wit_text(x: &t::ChapterText) -> ChapterText {
                     .map(|s| Say {
                         place: location(&s.place),
                         text: s.text.clone(),
-                        spoken: s.spoken.clone(),
-                        plain: s.plain.clone(),
+                        parts: wit_parts(&s.parts),
                     })
                     .collect(),
                 moves: p
@@ -246,8 +244,7 @@ pub(crate) fn chapter_text(x: ChapterText) -> t::ChapterText {
     t::ChapterText {
         place: x.place.as_ref().map(place),
         heading: x.heading,
-        heading_spoken: x.heading_spoken,
-        heading_plain: x.heading_plain,
+        heading_parts: x.heading_parts.into_iter().map(say_part).collect(),
         metaphor: x.metaphor,
         paragraphs: x
             .paragraphs
@@ -262,8 +259,7 @@ pub(crate) fn chapter_text(x: ChapterText) -> t::ChapterText {
                     .map(|s| t::Say {
                         place: place(&s.place),
                         text: s.text,
-                        spoken: s.spoken,
-                        plain: s.plain,
+                        parts: s.parts.into_iter().map(say_part).collect(),
                     })
                     .collect(),
                 moves: p
@@ -614,27 +610,12 @@ impl From<aula_contract::NarrationLanguage>
     }
 }
 
-/// The part of a `say` as `aula-narration` has it.
-pub(crate) fn say_part(part: w::SayPart) -> aula_narration::lexicon::SayPart {
-    let w::SayPart { text, say } = part;
-    aula_narration::lexicon::SayPart { text, say }
+/// The part of a `say` as `aula-stage` has it.
+pub(crate) fn say_part(SayPart { text, say }: SayPart) -> t::SayPart {
+    t::SayPart { text, say }
 }
 
-/// The entries of a project lexicon as `aula-narration` has them.
-pub(crate) fn entries(entries: Vec<w::LexiconEntry>) -> Vec<aula_narration::lexicon::LexiconEntry> {
-    let entry = |w::LexiconEntry { word, say }| aula_narration::lexicon::LexiconEntry { word, say };
-    entries.into_iter().map(entry).collect()
-}
-
-/// The WIT form of a word whose reading is not clear.
-pub(crate) fn unclear_word(word: aula_narration::text::UnclearWord) -> w::UnclearWord {
-    use aula_narration::text::UnclearKind;
-    let aula_narration::text::UnclearWord { word, kind, reading } = word;
-    let kind = match kind {
-        UnclearKind::Ambiguous => w::UnclearKind::Ambiguous,
-        UnclearKind::Unknown => w::UnclearKind::Unknown,
-        UnclearKind::Unsure => w::UnclearKind::Unsure,
-        UnclearKind::Unread => w::UnclearKind::Unread,
-    };
-    w::UnclearWord { word, kind, reading }
+/// The WIT form of the parts of a `say`.
+fn wit_parts(parts: &[t::SayPart]) -> Vec<SayPart> {
+    parts.iter().map(|part| SayPart { text: part.text.clone(), say: part.say.clone() }).collect()
 }

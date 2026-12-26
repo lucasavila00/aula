@@ -104,12 +104,12 @@ test("the command reaches the address of --cloud, and not that of aula.json", LI
     });
   const refused = await check(1);
   expect(refused.code).toBe(1);
-  expect(refused.stderr).toContain("sends requests only to https://");
-  expect(refused.stderr).toContain("give --cloud <its origin>");
+  expect(refused.stdout).toContain("sends requests only to https://");
+  expect(refused.stdout).toContain("give --cloud <its origin>");
   // The request goes: no server listens there.
   const sent = await check(2, "--cloud", "http://127.0.0.1:9");
   expect(sent.code).toBe(1);
-  expect(sent.stderr).toContain("ECONNREFUSED");
+  expect(sent.stdout).toContain("ECONNREFUSED");
 });
 
 test("the end of the process is the error of the command", LIMITS, async () => {

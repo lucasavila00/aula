@@ -40,7 +40,7 @@ fn the_facts_of_the_stage_do_not_depend_on_the_mode() {
 /// Keeps the keys of the camera that the chapter gives.
 struct Keys(std::rc::Rc<std::cell::RefCell<Vec<aula_stage::camera::Key>>>);
 impl aula_stage::FrameSink for Keys {
-    fn frame(&mut self, _: &[Mob], _: Option<i64>, _: &std::collections::HashSet<usize>) {}
+    fn frame(&mut self, _: &[Mob], _: Option<i64>) {}
     fn camera(&mut self, keys: &[aula_stage::camera::Key]) {
         *self.0.borrow_mut() = keys.to_vec();
     }

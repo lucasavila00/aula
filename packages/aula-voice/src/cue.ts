@@ -3,14 +3,7 @@
 // pause of the cue between them (`joinSpeech`).
 
 import type { Capabilities } from "@beff/diy";
-import {
-  type CueSpeech,
-  getEngine,
-  type RunStorageCapability,
-  type ScriptCue,
-  type Sentence,
-  type UnclearWord,
-} from "aula-engine";
+import { type CueSpeech, getEngine, type RunStorageCapability, type ScriptCue, type Sentence } from "aula-engine";
 
 import type { Narrator } from "./narrator.ts";
 
@@ -31,8 +24,6 @@ export interface Timing {
   sentences?: ArrayLike<number> | null | undefined;
   /** The number of words that the narrator speaks: a number is its words. */
   spoken?: number | null | undefined;
-  /** The words that the G2P guesses, for the notes of `aula check`. */
-  guesses?: readonly UnclearWord[] | null | undefined;
 }
 
 /** The sentences of `cue`: all that a voice gets. */

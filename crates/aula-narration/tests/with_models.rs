@@ -1,0 +1,610 @@
+//! The readings, the script and the problems of a text with the real models of the G2P. The files (11 MB for each
+//! language) come from the asset cache. A file that is not there is downloaded one time.
+
+use std::path::PathBuf;
+use std::process::Command;
+use std::{env, fs, process};
+
+use aula_contract::NarrationLanguage;
+use aula_diagnostic::{Diagnostic, Severity};
+use aula_narration::lexicon::FrontEnd;
+use aula_narration::script::{Cue, Lexicon, Script, VideoText};
+use aula_narration::speech::token_batches;
+use aula_narration::text::Reader;
+use aula_narration::unclear::UnclearWord;
+use aula_voice_g2p::neural::NeuralG2p;
+use aula_voice_tts::tokens;
+use serde_json::{Value, json};
+use sha2::{Digest, Sha256};
+
+const EN: NarrationLanguage = NarrationLanguage::En;
+const PT: NarrationLanguage = NarrationLanguage::PtBr;
+const ES: NarrationLanguage = NarrationLanguage::Es;
+
+/// The model file of the G2P of `language`. A file at its place in the cache was checked.
+fn model_file(language: NarrationLanguage) -> Vec<u8> {
+    let cache = env::var_os("AULA_CACHE")
+        .map_or_else(|| env::home_dir().unwrap().join(".cache/aula/assets"), PathBuf::from);
+    let file = &aula_site::text_models::text_model(language)[0];
+    let place = cache.join(&file.sha256).join(&file.name);
+    if let Ok(bytes) = fs::read(&place) {
+        return bytes;
+    }
+    let url = aula_site::hosted_file(file, None).url;
+    let got = Command::new("curl").args(["-sSfL", &url]).output().unwrap();
+    assert!(got.status.success(), "{url}: {}", String::from_utf8_lossy(&got.stderr));
+    let sha: String = Sha256::digest(&got.stdout).iter().map(|b| format!("{b:02x}")).collect();
+    assert_eq!(sha, file.sha256, "{url}");
+    fs::create_dir_all(place.parent().unwrap()).unwrap();
+    let part = place.with_extension(format!("{}.part", process::id()));
+    fs::write(&part, &got.stdout).unwrap();
+    fs::rename(part, place).unwrap();
+    got.stdout
+}
+
+/// The G2P of a language.
+struct Model {
+    front_end: FrontEnd,
+    g2p: NeuralG2p,
+}
+
+impl Model {
+    fn of(language: NarrationLanguage) -> Model {
+        let front_end = FrontEnd::of(language);
+        let g2p = NeuralG2p::new(front_end.language(), &model_file(language)).unwrap();
+        Model { front_end, g2p }
+    }
+
+    fn reader(&mut self) -> Reader<'_> {
+        Reader { front_end: self.front_end, g2p: &mut self.g2p }
+    }
+
+    /// The phonemes and the token ids that the voice gets for `text`.
+    fn tokens(&mut self, text: &str) -> (String, Vec<u32>) {
+        token_batches(&mut self.reader(), text).unwrap().unwrap_or_default()
+    }
+
+    fn phonemes(&mut self, text: &str) -> String {
+        self.tokens(text).0
+    }
+
+    fn script(&mut self, text: Value) -> Script {
+        let front_end = self.front_end;
+        let text: VideoText = serde_json::from_value(text).unwrap();
+        let lexicon = Lexicon::default();
+        let mut reader = self.reader();
+        let parts = (0..text.parts()).map(|part| text.read(part, &lexicon, &mut reader)).collect();
+        text.script(parts, &lexicon, front_end)
+    }
+
+    /// The unclear words of a paragraph with the text `text`.
+    fn unclear(&mut self, text: &str) -> Vec<String> {
+        let script = self.script(video("Yes", &[], "Yes", &[text]));
+        unclear(script).pop().unwrap()
+    }
+}
+
+/// The unclear words of each cue of a video with one chapter, as the note of `aula check` gives them: `kind word: reading`.
+fn unclear(script: Script) -> Vec<Vec<String>> {
+    let line = |word: UnclearWord| {
+        let word = serde_json::to_value(word).unwrap();
+        let [kind, word, reading] = ["kind", "word", "reading"].map(|key| word[key].as_str());
+        let reading = reading.map(|reading| format!(": {reading}")).unwrap_or_default();
+        format!("{} {}{reading}", kind.unwrap(), word.unwrap())
+    };
+    let lines = |words: Vec<UnclearWord>| words.into_iter().map(line).collect();
+    script.unclear.into_iter().flatten().map(lines).collect()
+}
+
+/// The parts of a `say`: `written=reading|text|…`, where a part with a `=` is a `pronounce` word.
+fn parts(text: &str) -> Value {
+    text.split('|')
+        .map(|part| match part.split_once('=') {
+            Some((text, say)) => json!({ "text": text, "say": say }),
+            None => json!({ "text": part }),
+        })
+        .collect()
+}
+
+/// A text at `line`.
+fn say(line: u32, text: &str) -> Value {
+    json!({ "place": place(line), "parts": parts(text) })
+}
+
+fn place(line: u32) -> Value {
+    json!({ "file": "video.ts", "line": line, "col": 1 })
+}
+
+/// A video with the title at line 1, the lexicon at line 2, and one chapter: its heading at line 3 and one paragraph, whose
+/// says start at line 5.
+fn video(title: &str, lexicon: &[(&str, &str)], heading: &str, says: &[&str]) -> Value {
+    let entries: Vec<_> =
+        lexicon.iter().map(|(word, say)| json!({ "word": word, "say": say })).collect();
+    let says: Vec<_> = says.iter().zip(5..).map(|(text, line)| say(line, text)).collect();
+    json!({
+        "title": say(1, title),
+        "lexicon": { "place": place(2), "entries": entries },
+        "paragraphPauseSeconds": 1.0,
+        "sentencePauseSeconds": 0.5,
+        "chapters": [{
+            "place": place(3),
+            "headingParts": parts(heading),
+            "paragraphs": [{ "place": place(4), "says": says }],
+        }],
+    })
+}
+
+/// The code, the line and the message of each error.
+fn errors(problems: &[Diagnostic]) -> Vec<(&str, u32, &str)> {
+    let error = |d: &Diagnostic| assert_eq!(d.severity, Severity::Error);
+    problems.iter().for_each(error);
+    let line = |d: &Diagnostic| d.location.as_ref().unwrap().line;
+    problems.iter().map(|d| (d.code.as_deref().unwrap_or(""), line(d), &*d.message)).collect()
+}
+
+/// The cues of `script`, which has no problem: the title, the heading and the paragraph.
+fn cues(script: Script) -> [Cue; 3] {
+    assert_eq!(script.lexicon, []);
+    assert_eq!(script.texts.concat(), []);
+    script.cues.concat().try_into().unwrap()
+}
+
+/// The texts of `data`, with their phonemes from the Python model, that the spoken step does not change: a digit, a
+/// symbol, a file name, a word of aula's lexicon, or a text with no letter, which the model does not read.
+fn python(data: &str, changed: impl Fn(&str) -> bool) -> Vec<(&str, &str)> {
+    let file_name = |text: &str| {
+        let chars: Vec<char> = text.chars().collect();
+        chars.windows(3).any(|w| w[1] == '.' && w[0].is_alphanumeric() && w[2].is_alphanumeric())
+    };
+    let rows = data.lines().filter(|line| !line.is_empty());
+    let rows = rows.map(|line| {
+        let mut row = line.split('\t');
+        (row.next().unwrap(), row.next().unwrap_or(""))
+    });
+    rows.filter(|(text, _)| {
+        text.contains(char::is_alphabetic)
+            && !text.contains(|c: char| c.is_ascii_digit() || matches!(c, '²' | '³'))
+            && !file_name(text)
+            && !changed(text)
+    })
+    .collect()
+}
+
+#[test]
+fn the_english_voice_gets_the_phonemes_of_python() {
+    let mut en = Model::of(EN);
+    let json = |text: &str| text.split(|c: char| !c.is_alphanumeric()).any(|word| word == "json");
+    let rows = python(include_str!("../../aula-voice-g2p/tests/data/neural_en.tsv"), json);
+    assert_eq!(rows.len(), 1098);
+    for (text, phonemes) in rows {
+        assert_eq!(en.reader().phonemes(text).unwrap(), phonemes, "{text}");
+    }
+    for text in ["", " ", "\n\t "] {
+        assert_eq!(en.phonemes(text), "");
+    }
+}
+
+/// A symbol that is not in the token table is dropped, as the tokenizer of aula-voice does.
+fn has_the_tokens_of_python(language: NarrationLanguage, data: &str, count: usize) {
+    let mut model = Model::of(language);
+    let rows = python(data, |text| text.contains('/'));
+    assert_eq!(rows.len(), count);
+    for (text, phonemes) in rows {
+        let ids = tokens::tokenize(&tokens::keep_vocab(phonemes)).0;
+        assert_eq!(model.tokens(text).1, ids, "{text}");
+    }
+}
+
+#[test]
+fn the_portuguese_voice_gets_the_tokens_of_python() {
+    let data = include_str!("../../aula-voice-g2p/tests/data/neural_pt.tsv");
+    has_the_tokens_of_python(PT, data, 397);
+}
+
+#[test]
+fn the_spanish_voice_gets_the_tokens_of_python() {
+    let data = include_str!("../../aula-voice-g2p/tests/data/neural_es.tsv");
+    has_the_tokens_of_python(ES, data, 363);
+}
+
+#[test]
+fn english_texts_have_their_phonemes() {
+    let mut en = Model::of(EN);
+    for (text, phonemes) in [
+        // The punctuation and the stress marks stay.
+        (
+            "A bank lends the deposits of savers to borrowers, plus interest.",
+            "ə bˈæŋk lˈɛndz ðə dɪpˈɒzɪts əv sˈeɪvəz tə bˈɔːɹəʊəz, plˈʌs ˈɪntɹɪst.",
+        ),
+        (
+            "In 2023, it covered $250,000 per depositor!",
+            "ɪn twˈɛnti twˈɛnti θɹˈiː, ɪt kˈʌvəd tˈuː hˈʌndɹəd fˈɪfti θˈaʊzənd dˈɒləz pˈɜː dɪpˈɒzɪtə!",
+        ),
+        // A number is read whole, with its currency after it.
+        ("$1", "wˈʌn dˈɒlə"),
+        ("$1.5 million", "wˈʌn pˈɔɪnt fˈaɪv mˈɪljən dˈɒləz"),
+        ("$250,000", "tˈuː hˈʌndɹəd fˈɪfti θˈaʊzənd dˈɒləz"),
+        ("1, 2, 3", "wˈʌn, tˈuː, θɹˈiː"),
+        ("1,500", "wˈʌn θˈaʊzənd fˈaɪv hˈʌndɹəd"),
+        ("10%", "tˈɛn pəsˈɛnt"),
+        ("3,000.50", "θɹˈiː θˈaʊzənd pˈɔɪnt fˈaɪv zˈɪəɹəʊ"),
+        ("€40,000", "fˈɔːti θˈaʊzənd jˈʊəɹəʊz"),
+        // aula's lexicon.
+        ("stdout", "stˈændəd ˈaʊt"),
+        ("kHz", "kˈɪləʊhɜːts"),
+        ("simd", "sˈɪmdiː"),
+        ("SIMD", "sˈɪmdiː"),
+        ("JSON", "ʤˈeɪsən"),
+        ("json", "ʤˈeɪsən"),
+        ("WASM", "wˈɒzəm"),
+        ("TOML", "tˈɒməl"),
+        ("println", "pɹˈɪnt lˈaɪn"),
+        ("Noether", "nˈɜːtə"),
+        ("YAML", "jˈæməl"),
+        ("IDEs", "ˌaɪdˌiːˈiːz"),
+        ("NaN", "nˈæn"),
+        ("Config", "kˈɒnfɪɡ"),
+        ("sinh", "ʃˈaɪn"),
+        // A file name is said with "dot" between its parts, and a full stop does not change.
+        ("It ends here.", "ɪt ˈɛndz hˈɪə."),
+        ("Node.js", "nˈəʊd dˈɒt ʤˌeɪˈɛs"),
+        ("e.g. this", "fə ɪɡzˈɑːmpəl ðˈɪs"),
+        ("index.ts", "ˈɪndɛks dˈɒt tˌiːˈɛs"),
+        ("join.wasm", "ʤˈɔɪn dˈɒt wˈɒzəm"),
+        ("package.json", "pˈækɪʤ dˈɒt ʤˈeɪsən"),
+        ("size.lock", "sˈaɪz dˈɒt lˈɒk"),
+        // A word of the lexicon with marks, a possessive or a new line. The lexicon keeps a word joined to another word
+        // (`x(Noether`) as the G2P reads it. A sign that no rule reads is a gap, so `a/Noether` is two words.
+        ("'TOML'", "\"tˈɒməl\""),
+        ("(WASM)", "(wˈɒzəm)"),
+        ("A [Noether] note", "ˈeɪ (nˈɜːtə) nˈəʊt"),
+        ("Noether's voice", "nˈɜːtəz vˈɔɪs"),
+        ("One line\nNoether on the next", "wˈʌn lˈaɪn nˈɜːtə ɒn ðə nˈɛkst"),
+        ("Open package.json's keys.", "ˈəʊpən pˈækɪʤ dˈɒt ʤˈeɪsənz kˈiːz."),
+        ("The JSON's keys.", "ðə ʤˈeɪsənz kˈiːz."),
+        ("a/Noether", "ə nˈɜːtə"),
+        ("the WASM-based file", "ðə wˈɒzəm bˈeɪst fˈaɪl"),
+        ("x(Noether", "ˈɛks(nəʊðə"),
+        ("“WASM”", "“wˈɒzəm”"),
+        // Symbols, units, maths, times and dates.
+        (".ts", "dˈɒt tˌiːˈɛs"),
+        ("03/04", "zˈɪəɹəʊ θɹˈiː zˈɪəɹəʊ fˈɔː"),
+        ("2026-12-02", "tˈuː dɪsˈɛmbə twˈɛnti twˈɛnti sˈɪks"),
+        ("25°C", "twˈɛnti fˈaɪv dɪɡɹˈiːz sˈɛlsiəs"),
+        ("3/4", "θɹˈiː kwˈɔːtəz"),
+        ("50 ms", "fˈɪfti mˈɪlɪsˌɛkəndz"),
+        ("8GB", "ˈeɪt ɡˈɪɡəbˌaɪts"),
+        ("9:30am", "nˈaɪn θˈɜːti ˌeɪˈɛm"),
+        ("The value is n!", "ðə vˈæljuː ɪz ˈɛn!"),
+        ("a => b", "ə ˈæɹəʊ bˈiː"),
+        ("a file named __, and the rest", "ə fˈaɪl nˈeɪmd, ənd ðə ɹˈɛst"),
+        ("a file named __init__, and the rest", "ə fˈaɪl nˈeɪmd ˈɪnɪt, ənd ðə ɹˈɛst"),
+        ("f'(x)", "ˈɛf pɹˈaɪm əv ˈɛks"),
+        ("x ≠ y", "ˈɛks nˈɒt ˈiːkwəl tə wˈaɪ"),
+        ("x²", "ˈɛks skwˈɛəd"),
+        ("∑", "sˈʌm"),
+    ] {
+        assert_eq!(en.phonemes(text), phonemes, "{text}");
+    }
+}
+
+/// Each form has the phonemes of its words: the spoken step runs before the G2P, so it gets no digit.
+fn reads_the_same(language: NarrationLanguage, pairs: &[(&str, &str)]) {
+    let mut model = Model::of(language);
+    for (text, words) in pairs {
+        assert_eq!(model.phonemes(text), model.phonemes(words), "{text}");
+    }
+}
+
+#[test]
+fn portuguese_forms_are_said_as_words() {
+    reads_the_same(
+        PT,
+        &[
+            ("em 50 ms", "em 50 milissegundos"),
+            ("em 8 GB", "em 8 gigabytes"),
+            ("a 25°C", "a 25 graus Celsius"),
+            ("em 3 s", "em 3 segundos"),
+            ("a 10 km/h", "a 10 quilômetros por hora"),
+            ("a => b", "a seta b"),
+            ("a != b", "a diferente de b"),
+            ("a < b", "a menor que b"),
+            ("o # aqui", "o cerquilha aqui"),
+            ("∑ de tudo", "soma de tudo"),
+            ("x ∈ A", "x pertence a A"),
+            ("package.json", "package ponto json"),
+            (".ts", "ponto T S"),
+            ("x²", "x ao quadrado"),
+            ("10⁻³", "10 elevado a menos 3"),
+            ("custa R$ 3,5 milhões", "custa 3,5 milhões de reais"),
+            ("custa R$ 20", "custa 20 reais"),
+            ("em 12%", "em 12 por cento"),
+            ("3,5", "três vírgula cinco"),
+            ("1.024", "mil e vinte e quatro"),
+            ("2024", "dois mil e vinte e quatro"),
+        ],
+    );
+}
+
+#[test]
+fn spanish_forms_are_said_as_words() {
+    reads_the_same(
+        ES,
+        &[
+            ("en 50 ms", "en 50 milisegundos"),
+            ("en 8 GB", "en 8 gigabytes"),
+            ("a 25°C", "a 25 grados Celsius"),
+            ("en 3 s", "en 3 segundos"),
+            ("a 10 km/h", "a 10 kilómetros por hora"),
+            ("a => b", "a flecha b"),
+            ("a != b", "a distinto de b"),
+            ("a < b", "a menor que b"),
+            ("el # aquí", "el numeral aquí"),
+            ("∑ de todo", "suma de todo"),
+            ("x ∈ A", "x pertenece a A"),
+            ("package.json", "package punto json"),
+            (".ts", "punto T S"),
+            ("x²", "x al cuadrado"),
+            ("10⁻³", "10 elevado a menos 3"),
+            ("cuesta $ 3,5 millones", "cuesta 3,5 millones de pesos"),
+            ("cuesta US$ 20", "cuesta 20 dólares"),
+            ("en 12%", "en 12 por ciento"),
+            ("Mira la figura No. 5. Es clara.", "Mira la figura número 5. Es clara."),
+            ("3,5", "tres coma cinco"),
+            ("1.024", "mil veinticuatro"),
+            ("2024", "dos mil veinticuatro"),
+        ],
+    );
+    // The voice has no token for the opening marks.
+    let mut es = Model::of(ES);
+    for text in ["¿Quién llama? ¡Nadie!", "Dime, ¿cuándo llegas?", "¿¡Cómo!?"] {
+        let (phonemes, ids) = es.tokens(text);
+        assert!(!phonemes.contains(['¿', '¡']), "{phonemes}");
+        assert_eq!(ids.len(), phonemes.chars().count());
+    }
+}
+
+/// The spoken words of the first paragraph `text` of a video with the lexicon `lexicon`.
+fn spoken(model: &mut Model, lexicon: &[(&str, &str)], text: &str) -> String {
+    let [_, _, cue] = cues(model.script(video("Words", lexicon, "Words", &[text])));
+    cue.words.join(" ")
+}
+
+#[test]
+fn a_word_of_the_project_lexicon_has_its_reading_in_each_language() {
+    let mut pt = Model::of(PT);
+    let words = spoken(&mut pt, &[("nginx", "engine xis")], "o nginx roda");
+    let phonemes = pt.phonemes(&words);
+    assert_eq!(phonemes, "ʊ ˈe\u{303}ʤi\u{303} ʃˈis xˈɔdɐ");
+    assert_ne!(phonemes, pt.phonemes("o nginx roda"));
+    let mut es = Model::of(ES);
+    for (text, phonemes) in
+        [("el nginx corre", "el ˈenʧin ˈekis kˈore"), ("¿nginx corre?", "ˈenʧin ˈekis kˈore?")]
+    {
+        let words = spoken(&mut es, &[("nginx", "énchin equis")], text);
+        assert_eq!(es.phonemes(&words), phonemes);
+    }
+}
+
+const LEXICON: [(&str, &str); 3] =
+    [("aula", "owlah"), ("Mobject", "M object"), ("GB", "Great Britain")];
+
+/// The screen has the written word, and the narrator says its reading: one spoken word for each written word, so the word
+/// has its time.
+#[test]
+fn a_word_of_the_project_lexicon_is_spoken_with_its_reading() {
+    let mut en = Model::of(EN);
+    let [object, britain, gigabytes] =
+        ["M object", "Great Britain", "gigabytes"].map(|text| en.phonemes(text));
+    let text = "So (aula's) Mobject is here.";
+    let [title, heading, cue] =
+        cues(en.script(video("Aula and GB", &LEXICON, "What aula's Mobject draws", &[text])));
+    assert_eq!(title.text, "Aula and GB.");
+    assert_eq!(title.words, ["[Aula](/ˈaʊlə/)", "and", &format!("[GB](/{britain}/).")]);
+    assert_eq!(heading.text, "What aula's Mobject draws.");
+    let object = format!("[Mobject](/{object}/)");
+    assert_eq!(heading.words, ["What", "[aula's](/ˈaʊləz/)", &object, "draws."]);
+    assert_eq!(cue.text, text);
+    assert_eq!(cue.words, ["So", "([aula's](/ˈaʊləz/))", &object, "is", "here."]);
+    for (text, words) in [
+        // The case is the same, but a lowercase key has its word with a capital first letter too. Only the whole word.
+        ("Aula and aula.", "[Aula](/ˈaʊlə/) and [aula](/ˈaʊlə/)."),
+        ("AULA, mobject, MOBJECT, gb and Gb.", "AULA, mobject, MOBJECT, gb and Gb."),
+        ("aulas, Mobjects and GBs.", "aulas, Mobjects and GBs."),
+        // `pronounce` comes before the lexicon.
+        (
+            "The file is 4 |GB=gigabytes|, in GB.",
+            &format!("The file is 4 [GB](/{gigabytes}/), in [GB](/{britain}/)."),
+        ),
+        // The words next to a `pronounce` word are spoken as they are with no `pronounce`.
+        (
+            "Mobject and/or |GB=gigabytes|, and/or aula.",
+            &format!("{object} and/or [GB](/{gigabytes}/), and/or [aula](/ˈaʊlə/)."),
+        ),
+    ] {
+        assert_eq!(spoken(&mut en, &LEXICON, text), words);
+    }
+    // aula's lexicon reads "GB" as "gigabytes", and the entry of the project replaces it.
+    assert_eq!(en.phonemes("GB"), gigabytes);
+    let words = spoken(&mut en, &LEXICON, "It is GB.");
+    assert_eq!(en.phonemes(&words), en.phonemes("It is Great Britain."));
+    let words = spoken(&mut en, &[], "Yes and/or |GB=gigabytes|.");
+    assert_eq!(en.phonemes(&words), en.phonemes("Yes and/or gigabytes."));
+}
+
+#[test]
+fn pronounce_gives_the_reading_of_a_word_in_the_title_a_heading_and_a_say() {
+    let mut en = Model::of(EN);
+    let led = format!("[lead](/{}/)", en.phonemes("led"));
+    let text = "Why |lead=led| pipes failed.";
+    let [title, heading, cue] = cues(en.script(video(
+        "The |GB=Great Britain| story",
+        &[("GB", "gigabytes")],
+        "Why |lead=led| pipes failed",
+        &[text],
+    )));
+    assert_eq!(title.words, ["The", "[GB](/ɡɹˈeɪt bɹˈɪtən/)", "story."]);
+    assert_eq!(heading.words, ["Why", &led, "pipes", "failed."]);
+    assert_eq!((heading.text, heading.words), (cue.text, cue.words));
+}
+
+/// `plain` has the words of each reading for a voice that reads text.
+#[test]
+fn a_cue_has_the_text_of_each_word_and_the_first_word_of_each_sentence() {
+    let mut en = Model::of(EN);
+    let text = "It takes 50 ms. Then the |GB=Gee Bee| drive and the |lead=led| pipe end.";
+    let [_, heading, cue] = cues(en.script(video("Pipes", &[], "Units", &[text])));
+    assert_eq!(
+        cue.plain.join("|"),
+        "It|takes|fifty|milliseconds.|Then|the|Gee Bee|drive|and|the|led|pipe|end."
+    );
+    assert_eq!(cue.sentences, [0, 4]);
+    assert_eq!(heading.plain, ["Units."]);
+    let lexicon = [("Felix", "fee-lix"), ("GB", "Great Britain")];
+    let text = "Felix's GB and |read=red|.";
+    let [_, _, cue] = cues(en.script(video("Pipes", &lexicon, "Units", &[text])));
+    assert_eq!(cue.plain, ["fee-lix's", "Great Britain", "and", "red."]);
+    // Each language has its rules.
+    let mut pt = Model::of(PT);
+    let [title, _, _] = cues(pt.script(video("Dez ms", &[], "Fim", &["Fim."])));
+    assert_eq!(title.plain, ["Dez", "milissegundos."]);
+}
+
+#[test]
+fn a_sentence_over_the_limit_is_an_error_at_its_say() {
+    let mut en = Model::of(EN);
+    let words = |count: usize| vec!["Word"; count].join(" ");
+    let long = |count: usize, multi: &str| {
+        format!(
+            "this sentence is too long to narrate: \"{}…\" has {count} spoken words{multi}; a \
+             sentence has at most 22 spoken words",
+            words(8),
+        )
+    };
+    let at_the_limit = format!("{}.", words(22));
+    let over = format!("Short. {}.", words(23));
+    let script = en.script(video("Pipes", &[], "Long", &[&at_the_limit, &over]));
+    assert_eq!(errors(&script.texts[1]), [("sentence-too-long", 6, &*long(23, ""))]);
+    // A word of the lexicon counts as its spoken words, and the error names it. A number counts as its words.
+    for (last, multi) in [("CPM", " (\"CPM\" is 3)"), ("120", " (\"120\" is 3)")] {
+        let text = format!("{} {last}.", words(20));
+        let script = en.script(video("Pipes", &[("CPM", "C P M")], "Long", &[&text]));
+        assert_eq!(errors(&script.texts[1]), [("sentence-too-long", 5, &*long(23, multi))]);
+    }
+    let script = en.script(video(&format!("{}.", words(23)), &[], "Long", &["Yes."]));
+    assert_eq!(errors(&script.texts[0]), [("sentence-too-long", 1, &*long(23, ""))]);
+}
+
+#[test]
+fn a_text_that_the_narrator_cannot_say_is_an_error_at_its_line() {
+    let mut en = Model::of(EN);
+    let bad = "The |lead pipes=led pipes| |GB= ";
+    let script = en.script(video(bad, &[], bad, &["Yes.", bad]));
+    let messages = |found: &[Diagnostic]| -> Vec<(u32, String)> {
+        errors(found).into_iter().map(|(_, line, text)| (line, text.to_owned())).collect()
+    };
+    let wanted = |line| {
+        [
+            "pronounce: the written part must be one word: \"lead pipes\"",
+            "pronounce: the reading of \"GB\" has no spoken words",
+        ]
+        .map(|text| (line, text.to_owned()))
+    };
+    assert_eq!(messages(&script.texts[0]), wanted(1));
+    assert_eq!(messages(&script.texts[1]), [wanted(3), wanted(6)].concat());
+    let joined = en.script(video("Pipes", &[], "Pipes", &["It is 4|GB=gigabytes|."]));
+    assert_eq!(
+        messages(&joined.texts[1]),
+        [(5, "pronounce: the written part must be one word: \"GB\"".to_owned())]
+    );
+
+    let empty = en.script(video("", &[], "...", &["..."]));
+    assert_eq!(errors(&empty.texts[0]), [("empty-title", 1, "AulaVideo: empty title")]);
+    assert_eq!(
+        errors(&empty.texts[1]),
+        [
+            ("heading-no-spoken", 3, "AulaChapter: heading \"...\" has no spoken words"),
+            ("paragraph-no-spoken", 4, "paragraph \"...\" has no spoken words"),
+        ]
+    );
+    let dots = en.script(video("...", &[], "Pipes", &["Yes."]));
+    let message = "AulaVideo: title \"...\" has no spoken words";
+    assert_eq!(errors(&dots.texts[0]), [("title-no-spoken", 1, message)]);
+
+    // A reading of more than 4,096 slots is too long for the G2P: the word is not spoken as it is written.
+    let long = format!("The |lead={}| story", "nine ".repeat(4000));
+    let script = en.script(video(&long, &[], "Pipes", &["Yes."]));
+    assert_eq!(errors(&script.texts[0])[0].0, "g2p-read-error");
+}
+
+#[test]
+fn a_bad_entry_of_the_lexicon_is_an_error_at_the_video_and_the_others_apply() {
+    let mut en = Model::of(EN);
+    let lexicon =
+        [("two words", "two"), ("(aula)", "owlah"), ("GB", " "), ("aula", "owlah"), ("Felix", "")];
+    let script = en.script(video("Words", &lexicon, "Words", &["aula GB Felix"]));
+    assert_eq!(
+        errors(&script.lexicon),
+        [
+            ("lexicon-key", 2, "lexicon: the key \"two words\" is not one word"),
+            ("lexicon-key", 2, "lexicon: the key \"(aula)\" is not one word"),
+            ("lexicon-empty-reading", 2, "lexicon: the reading of \"GB\" has no spoken words"),
+            ("lexicon-empty-reading", 2, "lexicon: the reading of \"Felix\" has no spoken words"),
+        ]
+    );
+    assert_eq!(script.cues[1][1].words, ["[aula](/ˈaʊlə/)", "GB", "Felix"]);
+}
+
+#[test]
+fn an_unclear_word_has_its_kind() {
+    let mut en = Model::of(EN);
+    let none: [&str; 0] = [];
+    // The word has no marks around it and no possessive, and each use is in the list.
+    let text = "(Vrelkin) and “Vrelkin's” file. Vrelkin, then.";
+    assert_eq!(en.unclear(text), ["unknown Vrelkin"; 3]);
+    // The common words, the numbers, the symbols and the words of aula's lexicon are known.
+    let text = "The river is 50 ms wide at 9:30am, with x² ≤ 1, on GitHub.";
+    assert_eq!(en.unclear(text), none);
+    assert_eq!(
+        en.unclear("The sin of x and cos x. Sin is here."),
+        ["ambiguous sin: sine", "ambiguous cos: koz", "ambiguous Sin: sine"]
+    );
+    assert_eq!(
+        en.unclear("In GB, (GB) is a code. a * 2"),
+        ["ambiguous GB: gigabytes", "ambiguous GB: gigabytes", "ambiguous *: times"]
+    );
+    assert_eq!(
+        en.unclear("At 3:00 we meet, or at 14:30."),
+        ["ambiguous 3:00: three o'clock", "ambiguous 14:30: fourteen thirty"]
+    );
+    // A unit after a number and a time with "am" or "pm" have one reading.
+    let text = "It is 4 GB or 8GB, at 9:30am and 3:00pm. The MB and 2 * 3.";
+    assert_eq!(en.unclear(text), ["ambiguous *: times"]);
+    // `GB` and `3:00` are ambiguous in English only. "nginx" is a word of the training that the model is not sure of.
+    let mut pt = Model::of(PT);
+    let text = "O Vrelkin de GB roda o nginx às 3:00.";
+    assert_eq!(pt.unclear(text), ["unknown Vrelkin", "unsure nginx"]);
+    assert_eq!(pt.unclear("O café e o pão estão na mesa."), none);
+    let mut es = Model::of(ES);
+    let text = "¿Vrelkin usa GB a las 3:00? El laser corta el metal.";
+    assert_eq!(es.unclear(text), ["unknown Vrelkin", "unsure laser"]);
+    assert_eq!(es.unclear("El café y el pan están en la mesa."), none);
+}
+
+#[test]
+fn a_word_that_pronounce_or_the_lexicon_decides_is_clear() {
+    let mut en = Model::of(EN);
+    let mut found = |lexicon: &[(&str, &str)], says: &[&str]| {
+        let script = en.script(video("The lexicon of sin", lexicon, "Lottie in GB", says));
+        unclear(script).into_iter().map(|words| words.join(", ")).collect::<Vec<_>>()
+    };
+    // Only the use with no `pronounce`.
+    let says = ["|Manim=man im| has |sin=sine| and 4 |GB=gigabytes|.", "Then sin is here."];
+    assert_eq!(
+        found(&[], &says),
+        ["ambiguous sin: sine", "ambiguous GB: gigabytes", "ambiguous sin: sine"]
+    );
+    let lexicon = [("Vrelkin", "vrel kin"), ("GB", "gigabytes"), ("sin", "sine")];
+    let says = ["Vrelkin's GB and Lottie, with sin and (Vrelkin)."];
+    assert_eq!(found(&lexicon, &says), ["", "", ""]);
+}

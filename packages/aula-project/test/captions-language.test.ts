@@ -11,11 +11,11 @@ import {
   type AssetsCapability,
   type HighlightCapability,
   getEngine,
-  narrationScript,
   type RunStorageCapability,
   type TexCapability,
   type Sentence,
   type SentenceSpeech,
+  videoText,
 } from "aula-engine";
 import { expect, test } from "vitest";
 
@@ -24,7 +24,7 @@ import { loadFixture } from "./bundled-repository.ts";
 import { renderChapter, videoRun } from "@beff/aula";
 import { texts } from "aula-video";
 import { narrateScript } from "aula-voice";
-import { pageEngine } from "aula-engine/test";
+import { narrationScript, pageEngine } from "aula-engine/test";
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const tested = await pageEngine();
@@ -52,7 +52,7 @@ async function chapterLines(folder: string): Promise<string[][]> {
   const narrated = await narrateScript(
     capabilities,
     (sentence) => Promise.resolve(speak(sentence)),
-    narrationScript(capabilities, project, texts(project, host)),
+    await narrationScript(project.language, videoText(project, texts(project, host), host)),
     () => undefined,
   );
   const drawn = narrated.map(({ narration }, index) => {

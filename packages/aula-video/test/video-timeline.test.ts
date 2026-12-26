@@ -26,8 +26,7 @@ const place = (line: number) => ({ file: "chapter.ts", line, col: 1 });
 function sampleText(): ChapterText {
   return {
     heading: "The teacher",
-    headingSpoken: "The teacher",
-    headingPlain: "The teacher".split(" "),
+    headingParts: [{ text: "The teacher" }],
     metaphor: "a sentence of bars",
     place: place(1),
     paragraphs: [
@@ -41,8 +40,7 @@ function sampleText(): ChapterText {
           {
             place: place(11),
             text: "The narrator reads a sentence as a list of sounds.",
-            spoken: "The narrator reads a sentence as a list of sounds.",
-            plain: "The narrator reads a sentence as a list of sounds.".split(" "),
+            parts: [{ text: "The narrator reads a sentence as a list of sounds." }],
           },
         ],
         moves: [
@@ -66,8 +64,7 @@ function sampleText(): ChapterText {
           {
             place: place(21),
             text: "Each sound gets a length.",
-            spoken: "Each sound gets a length.",
-            plain: "Each sound gets a length.".split(" "),
+            parts: [{ text: "Each sound gets a length." }],
           },
         ],
         moves: [
@@ -110,6 +107,7 @@ const check = (chapters: CheckedChapter[], findings: Diagnostic[], more: Partial
     titleCard: { read: [], rules: [], timing: [], unspoken: [] },
     targets: chapters.map((_, chapter) => ({ chapter })),
     script: [],
+    unclear: [],
     language: "en",
     warningsAreErrors: false,
     openMovesAreErrors: false,
@@ -208,8 +206,7 @@ test("an embed item has its clip and the name of its still", async () => {
   await using _run = await videoRun(await pageEngine());
   const text: ChapterText = {
     heading: "Clip",
-    headingSpoken: "Clip",
-    headingPlain: "Clip".split(" "),
+    headingParts: [{ text: "Clip" }],
     metaphor: "a sheet",
     place: place(1),
     paragraphs: [
@@ -220,14 +217,12 @@ test("an embed item has its clip and the name of its still", async () => {
           {
             place: place(6),
             text: "A clip plays.",
-            spoken: "A clip plays.",
-            plain: "A clip plays.".split(" "),
+            parts: [{ text: "A clip plays." }],
           },
           {
             place: place(10),
             text: "Then words again.",
-            spoken: "Then words again.",
-            plain: "Then words again.".split(" "),
+            parts: [{ text: "Then words again." }],
           },
         ],
         moves: [{ place: place(11), note: "the sheet", timing: "25%", done: false, say: 1 }],

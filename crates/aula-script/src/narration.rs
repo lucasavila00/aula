@@ -94,62 +94,91 @@ impl Line {
     }
 }
 
-/// A title or a heading as it is spoken: its written text and its spoken text, each ended with a
-/// period when the written text has no final mark.
-fn with_stop(text: &str, spoken: &str) -> (String, String) {
-    let (text, spoken) = (text.trim(), spoken.trim());
-    if text.is_empty() || crate::sentences::ends_sentence(text) {
-        (text.to_string(), spoken.to_string())
-    } else {
-        (format!("{text}."), format!("{spoken}."))
+/// One text that the narrator speaks: the title, a heading or a paragraph.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Text {
+    /// The text as written.
+    pub text: String,
+    /// The words that the narrator speaks: one for each of the [`aula_stage::words`] of `text`.
+    pub words: Vec<String>,
+    /// Where it is.
+    pub place: Option<aula_stage::Place>,
+    /// The pause of a paragraph that has one of its own ([`aula_stage::ParagraphText::pause`]).
+    pub pause: Option<f64>,
+}
+
+impl Text {
+    /// The text `text`, spoken as it is written.
+    pub fn written(text: &str) -> Text {
+        let words = aula_stage::words(text).into_iter().map(str::to_string).collect();
+        Text { text: text.to_string(), words, place: None, pause: None }
+    }
+
+    /// The cue of the text of a card (a title or a heading): it ends with a period when the written text has no
+    /// final mark.
+    fn card(mut self, kind: Kind) -> Line {
+        self.text = self.text.trim().to_string();
+        if !self.text.is_empty() && !crate::sentences::ends_sentence(&self.text) {
+            self.text.push('.');
+            if let Some(last) = self.words.last_mut() {
+                last.push('.');
+            }
+        }
+        self.line(kind)
+    }
+
+    fn line(self, kind: Kind) -> Line {
+        Line::new(self.text, self.words, kind, self.place.map(|place| place.to_string()))
+    }
+}
+
+/// The texts of a chapter: its heading, then its paragraphs.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Texts {
+    /// The heading.
+    pub heading: Text,
+    /// The text of each paragraph.
+    pub paragraphs: Vec<Text>,
+}
+
+impl Texts {
+    /// The texts of `chapter`, spoken as they are written.
+    pub fn written(chapter: &ChapterText) -> Texts {
+        let paragraph = |p: &aula_stage::ParagraphText| Text {
+            place: p.place.clone(),
+            pause: p.pause,
+            ..Text::written(&p.text())
+        };
+        Texts {
+            heading: Text { place: chapter.place.clone(), ..Text::written(&chapter.heading) },
+            paragraphs: chapter.paragraphs.iter().map(paragraph).collect(),
+        }
     }
 }
 
 /// The narration script of a project, one list of cues for each chapter: the title card (the
-/// title), then each chapter (its heading and the text of each paragraph).
-///
-/// The title is its written text `title` and its spoken text `title_spoken`. A heading is the
-/// `heading` and the `heading_spoken` of its chapter text. The spoken text has each `pronounce`
-/// word and each word of the project lexicon in the inline form, as each `say` has. So the
-/// narrator reads a word in one way in all of the video. The words of the cue are the words of
-/// the spoken text ([`aula_stage::words`]): spoken word i is written word i. `pauses` sets the
-/// pause after each paragraph with no pause of its own ([`aula_stage::ParagraphText::pause`]).
-pub fn script(
-    title: &str,
-    title_spoken: &str,
-    texts: &[ChapterText],
-    pauses: Pauses,
-) -> Vec<Vec<Line>> {
-    let card = |text: &str, spoken: &str, kind, place| {
-        let (text, spoken) = with_stop(text, spoken);
-        let words = aula_stage::words(&spoken).into_iter().map(str::to_string).collect();
-        Line::new(text, words, kind, place)
-    };
-    let mut chapters = vec![vec![card(title, title_spoken, Kind::Title, None)]];
-    for t in texts {
-        let place = |p: &Option<aula_stage::Place>| p.as_ref().map(ToString::to_string);
-        let mut lines = vec![card(&t.heading, &t.heading_spoken, Kind::Heading, place(&t.place))];
-        for p in &t.paragraphs {
-            lines.push(Line::new(p.text(), p.spoken_words(), Kind::Paragraph, place(&p.place)));
-        }
-        chapters.push(lines);
+/// title), then each chapter (its heading and the text of each paragraph). `pauses` sets the
+/// pause after each paragraph with no pause of its own.
+pub fn script(title: Text, chapters: Vec<Texts>, pauses: Pauses) -> Vec<Vec<Line>> {
+    let mut out = vec![vec![title.card(Kind::Title)]];
+    let mut own: Vec<Vec<Option<f64>>> = vec![vec![None]];
+    for Texts { heading, paragraphs } in chapters {
+        own.push(std::iter::once(None).chain(paragraphs.iter().map(|p| p.pause)).collect());
+        let mut lines = vec![heading.card(Kind::Heading)];
+        lines.extend(paragraphs.into_iter().map(|p| p.line(Kind::Paragraph)));
+        out.push(lines);
     }
-    pace(&mut chapters, texts, pauses);
-    chapters
+    pace(&mut out, &own, pauses);
+    out
 }
 
-/// Sets the pauses of each cue of the script `chapters` (the title card, then the cues of each of
-/// `texts`) from the pauses `pauses` of the theme and the own pause of each paragraph.
-fn pace(chapters: &mut [Vec<Line>], texts: &[ChapterText], pauses: Pauses) {
-    for lines in chapters.iter_mut() {
+/// Sets the pauses of each cue of `chapters` from the pauses `pauses` of the theme and the own pause of each cue.
+fn pace(chapters: &mut [Vec<Line>], own: &[Vec<Option<f64>>], pauses: Pauses) {
+    for (lines, own) in chapters.iter_mut().zip(own) {
         set_pauses(lines, pauses);
-    }
-    for (lines, text) in chapters[1..].iter_mut().zip(texts) {
-        for (line, paragraph) in lines[1..].iter_mut().zip(&text.paragraphs) {
-            line.pause = paragraph.pause.unwrap_or(line.pause);
+        for (line, own) in lines.iter_mut().zip(own) {
+            line.pause = own.unwrap_or(line.pause);
         }
-    }
-    for lines in chapters.iter_mut() {
         if let Some(last) = lines.last_mut() {
             last.pause = last.pause.max(CHAPTER_GAP);
         }
@@ -341,8 +370,7 @@ mod tests {
         let text = ChapterText {
             place: Some(at.clone()),
             heading: "A line".into(),
-            heading_spoken: "A line".into(),
-            heading_plain: aula_stage::words("A line").into_iter().map(str::to_string).collect(),
+            heading_parts: vec![],
             metaphor: String::new(),
             paragraphs: vec![ParagraphText {
                 place: Some(at),
@@ -353,7 +381,8 @@ mod tests {
                 embeds: vec![],
             }],
         };
-        let chapters = script("Lines!", "Lines!", &[text], Pauses::default());
+        let chapters =
+            script(Text::written("Lines!"), vec![Texts::written(&text)], Pauses::default());
         let texts: Vec<Vec<&str>> =
             chapters.iter().map(|c| c.iter().map(|l| l.text.as_str()).collect()).collect();
         assert_eq!(
@@ -386,16 +415,12 @@ mod tests {
             .map(|&n| ChapterText {
                 place: Some(at.clone()),
                 heading: "A heading".into(),
-                heading_spoken: "A heading".into(),
-                heading_plain: aula_stage::words("A heading")
-                    .into_iter()
-                    .map(str::to_string)
-                    .collect(),
+                heading_parts: vec![],
                 metaphor: String::new(),
                 paragraphs: (0..n).map(|_| paragraph()).collect(),
             })
             .collect();
-        script("Title", "Title", &texts, set)
+        script(Text::written("Title"), texts.iter().map(Texts::written).collect(), set)
             .iter()
             .map(|c| c.iter().map(|l| l.pause).collect())
             .collect()
@@ -434,10 +459,11 @@ mod tests {
         };
         let texts = [chapter(&[Some(5.0), None, Some(0.0), Some(0.5)]), chapter(&[Some(5.0)])];
         let set = Pauses { paragraphs: 3.0, sentences: 1.0 };
-        let made: Vec<Vec<f64>> = script("Title", "Title", &texts, set)
-            .iter()
-            .map(|c| c.iter().map(|l| l.pause).collect())
-            .collect();
+        let made: Vec<Vec<f64>> =
+            script(Text::written("Title"), texts.iter().map(Texts::written).collect(), set)
+                .iter()
+                .map(|c| c.iter().map(|l| l.pause).collect())
+                .collect();
         // The end of a chapter has the gap at least, and the end of the video has no pause.
         assert_eq!(made, [vec![2.0], vec![1.5, 5.0, 3.0, 0.0, 2.0], vec![1.5, 0.0]]);
     }
@@ -522,28 +548,13 @@ mod tests {
         }
     }
 
-    /// The narration of the one paragraph cue of `says`, with word i of the narrator at
+    /// The narration of the one paragraph cue `paragraph`, with word i of the narrator at
     /// second i.
-    fn narrated(says: Vec<aula_stage::Say>) -> (Line, Narration) {
-        use aula_stage::{ParagraphText, Place};
-        let at = Place::new("a.ts", 4, 3);
-        let text = ChapterText {
-            place: Some(at.clone()),
-            heading: "Files".into(),
-            heading_spoken: "[Files](/fˈIlz/)".into(),
-            heading_plain: aula_stage::words("Files").into_iter().map(str::to_string).collect(),
-            metaphor: String::new(),
-            paragraphs: vec![ParagraphText {
-                place: Some(at),
-                notes: vec![],
-                pause: None,
-                says,
-                moves: vec![],
-                embeds: vec![],
-            }],
-        };
+    fn narrated(paragraph: Text) -> (Line, Narration) {
+        let heading = Text { words: vec!["[Files](/fˈIlz/)".into()], ..Text::written("Files") };
+        let chapter = Texts { heading, paragraphs: vec![paragraph] };
         // The heading has a reading (`pronounce` or the project lexicon).
-        let chapters = script("Sizes", "Sizes", &[text], Pauses::default());
+        let chapters = script(Text::written("Sizes"), vec![chapter], Pauses::default());
         assert_eq!(chapters[0][0].words, ["Sizes."]);
         assert_eq!(chapters[1][0].text, "Files.");
         assert_eq!(chapters[1][0].words, ["[Files](/fˈIlz/)."]);
@@ -569,18 +580,9 @@ mod tests {
 
     #[test]
     fn a_pronounce_word_after_an_emoji_has_the_time_of_its_spoken_word() {
-        use aula_stage::{Place, Say};
-        let at = Place::new("a.ts", 4, 3);
-        let (cue, n) = narrated(vec![
-            Say::plain(at.clone(), "🙂 Look:"),
-            Say {
-                place: at.clone(),
-                text: "𝑥 is 4 GB.".into(),
-                spoken: "𝑥 is 4 [GB](/ɡˈɪɡə bˌIts/).".into(),
-                plain: Vec::new(),
-            },
-            Say::plain(at, "Then 🙂 stop."),
-        ]);
+        let mut paragraph = Text::written("🙂 Look: 𝑥 is 4 GB. Then 🙂 stop.");
+        paragraph.words[5] = "[GB](/ɡˈɪɡə bˌIts/).".into();
+        let (cue, n) = narrated(paragraph);
         assert_eq!(cue.words.len(), 9);
         let words: Vec<(&str, i64)> =
             n.cues[0].words.iter().map(|w| (w.text.as_str(), w.start_frame)).collect();
@@ -602,15 +604,7 @@ mod tests {
 
     #[test]
     fn an_empty_title_or_heading_does_not_become_a_lone_stop() {
-        let empty = ChapterText {
-            place: None,
-            heading: String::new(),
-            heading_spoken: String::new(),
-            heading_plain: vec![],
-            metaphor: String::new(),
-            paragraphs: vec![],
-        };
-        let chapters = script("", "", &[empty], Pauses::default());
+        let chapters = script(Text::default(), vec![Texts::default()], Pauses::default());
         assert_eq!(chapters[0][0].text, "");
         assert!(chapters[0][0].words.is_empty());
         assert_eq!(chapters[1][0].text, "");

@@ -8,7 +8,7 @@
 
 import path from "node:path";
 
-import { Lazy, narrationScript, stackFrames } from "aula-engine";
+import { Lazy, stackFrames, videoText } from "aula-engine";
 import { AulaChapter, AulaThumbnail, AulaVideo, m, paragraph, readChapter, say, videoRun } from "@beff/aula";
 import { expect, test } from "vitest";
 
@@ -16,7 +16,7 @@ import { narrateScript } from "aula-voice";
 import { programSpeech } from "./program-voice.ts";
 import { lazy, resolvedVideo } from "@beff/aula/test";
 import { spokenSamples } from "./test-inputs.ts";
-import { pageEngine } from "aula-engine/test";
+import { narrationScript, pageEngine } from "aula-engine/test";
 
 /** The root bag of the tests. */
 const tested = await pageEngine();
@@ -76,7 +76,7 @@ async function paragraphs() {
   if (read.value == null) throw new Error("the chapter did not read");
   // The two paragraph cues, without the heading: the pause after the first is the pause between
   // paragraphs.
-  return (narrationScript(tested, project, [read.value])[1] ?? []).slice(1);
+  return ((await narrationScript("en", videoText(project, [read.value], host)))[1] ?? []).slice(1);
 }
 
 test("the pauses that the viewer hears are the set pauses", { tags: ["program"], timeout: 10_000 }, async () => {

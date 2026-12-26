@@ -7,9 +7,8 @@ import type { Capability } from "@beff/diy";
 
 import type { Either } from "./errors.ts";
 import type { HighlightedCode } from "./generated/interfaces/aula-engine-engine.js";
-import type { G2pReading } from "./generated/interfaces/aula-engine-g2p.js";
 import type { Diagnostic } from "./generated/interfaces/aula-engine-types.js";
-import type { NarrationLanguage, PinnedFile } from "./generated/site.ts";
+import type { PinnedFile } from "./generated/site.ts";
 import type { CoreModule } from "./load.ts";
 
 /** The URL of a file of an aula package (a `URL` of `import.meta.url`). Only its `href` is named:
@@ -39,15 +38,6 @@ export interface EngineFiles {
 }
 export type EngineFilesCapability = Capability<"engineFiles", EngineFiles>;
 
-/** The neural G2P of a host that runs it itself: the program has it in native code. The tests run that of the engine. */
-export interface NativeG2p {
-  /** Gets the model file `file` of `language` ready: the symbols that the model writes. A Left says why there is no file. */
-  load(language: NarrationLanguage, file: PinnedFile): Promise<Either<string, readonly string[]>>;
-  /** The phonemes of `text`, after `load` of the language. */
-  read(language: NarrationLanguage, text: string): G2pReading;
-}
-export type NativeG2pCapability = Capability<"nativeG2p", NativeG2p>;
-
 /** Source code for `Highlight`. */
 export interface SourceCode {
   readonly code: string;
@@ -60,14 +50,6 @@ export interface SourceCode {
  * colours. A Left is the error of a language with no grammar. */
 export type Highlight = (source: SourceCode) => Either<Diagnostic, HighlightedCode>;
 export type HighlightCapability = Capability<"highlight", Highlight>;
-
-/** The `g2p` import of the engine. */
-export type EngineG2p = Pick<NativeG2p, "read">;
-
-/** The `g2p` import of the browser: the engine does not call it. */
-export const browserG2p: EngineG2p = {
-  read: () => err("no native G2P in the browser"),
-};
 
 /** The `files` import of the browser: every call throws an error. */
 export const browserFiles: EngineFiles = {

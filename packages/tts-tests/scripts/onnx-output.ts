@@ -10,10 +10,8 @@
 // The reference is ONNX Runtime's plain graph. Its optimized graph drifts from its own plain graph,
 // so a comparison with it measures ONNX Runtime and not the engine.
 import { createHash } from "node:crypto";
-import { writeFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
 
-import { getEngine } from "aula-engine";
-import { pageEngine } from "aula-engine/test";
 import * as ort from "onnxruntime-web";
 
 import { levels } from "../src/mel.ts";
@@ -22,8 +20,9 @@ const RELEASE = "v0.0.5-es-419";
 /** The SHA-256 of the ONNX export of the release. */
 const MODEL = "8bba75d427d1bfaf7ebb301b8ff79bc7e6b8a6bdf232d7f118887fa770edcfb5";
 
-/** The cue: with `¿` and `¡` (#1418). */
-const CUE = "¿Por qué espera la jugada? ¡Empieza en la primera palabra de su frase, y no antes!";
+/** The phonemes of "¿Por qué espera la jugada? ¡Empieza en la primera palabra de su frase, y no antes!", the cue of the
+ * test. */
+const PHONEMES = "poɾ kˈe espˈeɾa la xuɡˈada? empjˈesa en la pɾimˈeɾa palˈabɾa de su fɾˈase, i nˈo ˈantes!";
 
 /** The tensor of the graph with the spectrum that the model asks for (`Engine::spectrum` of crates/aula-voice-tts). */
 const SPECTRUM = "/out/Add_output_0";
@@ -39,9 +38,15 @@ function withSpectrum(onnx: Uint8Array): Uint8Array {
   return Uint8Array.from([...onnx, ...field(7, field(12, name))]);
 }
 
-const [batch, ...more] = getEngine(await pageEngine()).tts.tokenBatches(CUE, "es", []);
-if (batch == null || more.length > 0) throw new Error("the cue is not one call of the model");
-const ids = [0, ...batch.ids, 0];
+const tokenizer: { model: { vocab: Readonly<Record<string, number>> } } = JSON.parse(
+  await readFile(new URL("../../dev-scripts/fixtures/kokoro-tokenizer.json", import.meta.url), "utf8"),
+);
+const tokens = Array.from(PHONEMES, (symbol) => {
+  const id = tokenizer.model.vocab[symbol];
+  if (id == null) throw new Error(`the tokenizer has no ${symbol}`);
+  return id;
+});
+const ids = [0, ...tokens, 0];
 
 const url = `https://github.com/lucasavila00/aula-voice/releases/download/${RELEASE}/model.onnx`;
 const model = new Uint8Array(await (await fetch(url)).arrayBuffer());

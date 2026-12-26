@@ -18,7 +18,7 @@ import {
   AulaThumbnail,
   videoRun,
 } from "../src/index.ts";
-import { estimateNarration, narrationScript, readScene } from "aula-engine";
+import { estimateNarration, readScene } from "aula-engine";
 
 import { card, chapterCard, dockedHeading, NUMBER_GAP } from "../src/card.ts";
 import { KIND } from "./scene.ts";
@@ -37,21 +37,22 @@ interface Seen {
   opacity: number;
 }
 
-/** Draws chapter 3 of 4, with the heading `LONG`, with the card `played`. On each frame, a
- * scene updater measures the gap from the end of the heading to the number. The chrome of the
+/** Draws chapter 3 of 4, with the heading `LONG`, with the card `played`. On each frame, an
+ * updater measures the gap from the end of the heading to the number. The chrome of the
  * card gives the two objects: the card (its heading first) and the number. `stored` is the number of
  * the segments of the scene that keep the look of a shape on each frame. */
 async function frames(played: Card): Promise<{ seen: Seen[]; stored: number }> {
   const seen: Seen[] = [];
   const watched: Card = (s, heading) => {
     let chrome: m.Mobject[] = [];
-    s.addUpdater(() => {
+    const watch = m.VGroup().addUpdater(() => {
       const [big, number] = chrome;
       const title = big?.submobjects[0];
       if (title == null || number == null) return;
       const opacity = number.getFamily().at(-1)?.getFillOpacity() ?? 0;
       if (opacity > 0) seen.push({ gap: number.getLeft()[0] - title.getRight()[0], opacity });
     });
+    s.add(watch);
     const chromeOf = (...mobjects: m.Mobject[]): void => {
       chrome = mobjects;
       heading.chrome(...mobjects);
@@ -87,7 +88,7 @@ async function frames(played: Card): Promise<{ seen: Seen[]; stored: number }> {
     if (read.value == null) throw new Error(`chapter ${i} did not read`);
     return read.value;
   });
-  const narration = estimateNarration(tested, narrationScript(tested, project, texts)[3] ?? [], "en");
+  const narration = estimateNarration(tested, project, texts, 3);
   const drawn = renderChapter(project, 3, { narration });
   expect(drawn.diagnostics.filter((d) => d.severity === "error" && d.code !== "slide-empty")).toEqual([]);
   if (drawn.value == null) throw new Error("the chapter did not draw");

@@ -5,10 +5,11 @@
 // `check`, `timeline` and `preview` time the cues only on the predicted clock (#1362, #1384,
 // `clockPredicted`): the duration predictor of aula-voice alone, whatever the voice of the run.
 
-import { checkFonts, checkLexicon, checkNarrator, checkTitle, type ResolvedVideo } from "@beff/aula";
+import { checkFonts, checkLexicon, checkNarrator, type ResolvedVideo } from "@beff/aula";
 import type { Capabilities } from "@beff/diy";
 import {
   type AssetsCapability,
+  type CueTime,
   type Either,
   getEngineMemoized,
   type RunStorageCapability,
@@ -16,12 +17,9 @@ import {
   chapterNames,
   type Host,
   isError,
-  narrationScript,
-  unclearWords,
-  unclearWordsFrom,
   type ChapterText,
   type Narration,
-  type NarrationLanguage,
+  type NarrationScript,
   type ScriptCue,
   type UnclearWord,
   type Diagnostic,
@@ -30,16 +28,10 @@ import {
   type OrderChecked,
   type DrawnTimeline,
   type Pace,
+  videoText,
 } from "aula-engine";
 
-import {
-  cueSentences,
-  type Narrator,
-  type NarratorCapability,
-  projectNarrator,
-  type Timing,
-  timeChapter,
-} from "aula-voice";
+import { cueSentences, type Narrator, type NarratorCapability, projectNarrator, timeChapter } from "aula-voice";
 
 import { type ChapterWork, inChapterOrder } from "./chapter-work.ts";
 
@@ -52,10 +44,10 @@ export type Working = ((line: string) => void) | null | undefined;
 async function timeCues(
   capabilities: Capabilities<AssetsCapability | RunStorageCapability>,
   narrator: Narrator,
-  chapters: readonly ScriptCue[][],
+  chapters: NarrationScript,
   only: readonly number[] | null | undefined,
   working: Working,
-): Promise<{ timings: Map<number, Timing[]>; unspoken: Map<number, Diagnostic[]> }> {
+): Promise<{ timings: Map<number, CueTime[]>; unspoken: Map<number, Diagnostic[]> }> {
   const engine = await getEngineMemoized(capabilities);
   const wanted = [...chapters.entries()].filter(([index]) => only == null || only.includes(index));
   const count = wanted.reduce((sum, [, cues]) => sum + cues.length, 0);
@@ -72,7 +64,7 @@ async function timeCues(
   );
   const cues = wanted.flatMap(([index, own]) => own.map((cue) => ({ index, cue })));
   const timed = times.flat();
-  const timings = new Map<number, Timing[]>();
+  const timings = new Map<number, CueTime[]>();
   const unspoken = new Map<number, Diagnostic[]>();
   for (const [i, { index, cue }] of cues.entries()) {
     const time = timed[i];
@@ -87,58 +79,35 @@ async function timeCues(
   return { timings, unspoken };
 }
 
-/** The result of the predicted clock: the narrations and the unclear words of each cue (one list
- * per chapter, one list per cue). The unclear lists come from the guesses of the G2P on each
- * `Timing`. `aula check` gives `unclear` to the engine's model of the check. A cue with no spoken
- * words stops the clock: `unspoken` has its finding, by chapter, and there are no narrations. */
+/** The result of the predicted clock. A cue with no spoken words stops the clock: `unspoken` has its
+ * finding, by chapter, and there are no narrations. */
 export interface Clocked {
   narrations: ReadonlyMap<number, Narration>;
-  unclear: readonly (readonly (readonly UnclearWord[])[])[];
   unspoken: ReadonlyMap<number, Diagnostic[]>;
 }
 
-/** The unclear words of one cue in `language` from the guesses that `predict` already returned. When
- * the clock has no `guesses` (a fake narrator in a test), fall back to `unclearWords`. */
-function unclearFromTiming(
-  capabilities: Capabilities<RunStorageCapability>,
-  language: NarrationLanguage,
-  words: readonly string[],
-  timing: Timing,
-): UnclearWord[] {
-  const { guesses } = timing;
-  if (guesses == null) return unclearWords(capabilities, language, words);
-  return unclearWordsFrom(capabilities, language, words, guesses);
-}
-
 /** The narration of chapters `only` (all when null) of `chapters`, the narration script of `project`, on the predicted
- * clock (#1362, #1384), and the unclear words of each cue: the cues are timed by aula-voice's duration predictor
+ * clock (#1362, #1384): the cues are timed by aula-voice's duration predictor
  * alone, whatever the voice of the run, so `check` and `timeline` make no sound and run no other
- * voice. Each `predict` runs the G2P of the cue once; this turns its guesses into the note lists. */
+ * voice. */
 export async function clockPredicted(
   capabilities: Capabilities<AssetsCapability | NarratorCapability | RunStorageCapability>,
   project: ResolvedVideo,
   host: Host,
-  chapters: readonly ScriptCue[][],
+  chapters: NarrationScript,
   only: readonly number[] | null | undefined,
   working: Working,
 ): Promise<Clocked> {
-  const { language } = project;
   const narrator = await projectNarrator(capabilities, project, host);
   const { timings, unspoken } = await timeCues(capabilities, narrator, chapters, only, working);
   const { sampleRate } = (await getEngineMemoized(capabilities)).catalog;
   const narrations = new Map<number, Narration>();
-  const unclear: UnclearWord[][][] = chapters.map((cues) => cues.map(() => []));
-  if (unspoken.size > 0) return { narrations, unclear, unspoken };
+  if (unspoken.size > 0) return { narrations, unspoken };
   for (const [index, cues] of chapters.entries()) {
     if (only != null && !only.includes(index)) continue;
-    const chapterTimings = timings.get(index) ?? [];
-    narrations.set(index, timeChapter(capabilities, cues, chapterTimings, sampleRate));
-    unclear[index] = cues.map((cue, i) => {
-      const timing = chapterTimings[i];
-      return timing == null ? [] : unclearFromTiming(capabilities, language, cue.words, timing);
-    });
+    narrations.set(index, timeChapter(capabilities, cues, timings.get(index) ?? [], sampleRate));
   }
-  return { narrations, unclear, unspoken };
+  return { narrations, unspoken };
 }
 
 /** The narration of chapter `index`. */
@@ -170,8 +139,7 @@ export const NO_FINDINGS: ChapterFindings = { read: [], rules: [], timing: [], u
  * checked counts as empty, so each chapter keeps its index. */
 const EMPTY: ChapterText = {
   heading: "",
-  headingSpoken: "",
-  headingPlain: [],
+  headingParts: [],
   metaphor: "",
   paragraphs: [],
 };
@@ -181,13 +149,15 @@ export interface CheckedAndTimed<T> {
   checked: Checked;
   /** The narration script of every chapter (a chapter that did not load is empty). */
   cues: ScriptCue[][];
+  /** The words of each cue whose reading is not clear. */
+  unclear: UnclearWord[][][];
   /** The result of the clock, or null when the order pass has an error. */
   timed: T | null | undefined;
 }
 
 /** `check` on one project: reads chapters `only` (all when null; their text and text problems)
- * and checks the text of each that loaded: the code of the other chapters does not run. With no error in chapters `only` (all when null), it gives
- * the narration script to `time` (the clock of the cues) and, while the clock runs, runs their
+ * and makes the narration script, with the problems of each text: the code of the other chapters
+ * does not run. With no error in chapters `only` (all when null), it gives the narration script to `time` (the clock of the cues) and, while the clock runs, runs their
  * moves in order with no clock (`checkChapter`), with the engine's checks and the rules of the
  * theme: their play, paragraph and chapter hooks run then, one time. The order pass needs no narration. With an error, the result of the clock is
  * dropped (a failed clock too: the error of the order pass is the one to report), and `timed` is
@@ -196,7 +166,7 @@ export interface CheckedAndTimed<T> {
  * video have `parts` too: the diagnostics of the lazy parts (the thumbnail, and a
  * chapter that loads with the entry), which the caller runs from the bundle (ADR 16). */
 export async function checkTimed<T>(
-  capabilities: Capabilities<RunStorageCapability>,
+  capabilities: Capabilities<NarratorCapability>,
   project: ResolvedVideo,
   host: Host,
   work: ChapterWork,
@@ -212,13 +182,15 @@ export async function checkTimed<T>(
   const unloaded = new Set<number>();
   for (const [index, r] of reads) if (r.text == null) unloaded.add(index);
   const all = project.chapters.map((_, i) => reads.get(i + 1)?.text ?? EMPTY);
-  // What the read of each chapter gave, and the rules of the text of each that loaded. The order
-  // pass keeps the rules and does not run them again.
+  const script = await capabilities.narrator.of(project.language).script(videoText(project, all, host));
+  const { cues, lexicon } = script;
+  const unclear = script.unclear.map((chapter) => chapter.map((words) => [...words]));
+  const [title = [], ...rules] = script.texts;
+  // What the read of each chapter gave, and what the narrator found in its text. The order pass keeps both.
   const passes = new Map<number, ChapterFindings>();
-  for (const [index, { diagnostics, rules }] of reads) {
-    passes.set(index, { ...NO_FINDINGS, read: diagnostics, rules });
+  for (const [index, { diagnostics }] of reads) {
+    passes.set(index, { ...NO_FINDINGS, read: diagnostics, rules: [...(rules[index - 1] ?? [])] });
   }
-  const cues = narrationScript(capabilities, project, all);
   const targets = (only ?? chapterNames(project).map((_, i) => i)).filter((i) => !unloaded.has(i));
   let timing: Promise<Either<unknown, T>> | undefined | null;
   // A chapter that did not load is not run: its error does not stop the order pass of the others.
@@ -233,7 +205,7 @@ export async function checkTimed<T>(
       working?.(`ran ${String(done)}/${String(targets.length)} chapters`);
       return { index, order };
     });
-    // The narrator never gets a text with an error of the read (a paragraph that is too long).
+    // The narrator never times a text with an error (a paragraph that is too long).
     timing = settled(time(cues));
     for (const { index, order } of await inChapterOrder(running)) {
       passes.set(index, { ...(passes.get(index) ?? NO_FINDINGS), order });
@@ -246,15 +218,16 @@ export async function checkTimed<T>(
     ...checkNarrator(project, { host }),
     ...checkFonts(project, { host }),
     ...checkLexicon(project, { host }),
-    ...checkTitle(project, { host }),
+    ...lexicon,
+    ...title,
     ...(only == null ? parts : []),
   ];
   const failed = [...video, ...[...passes.values()].flatMap((f) => [...(f.order ?? f.read), ...f.rules])].some(isError);
   const checked: Checked = { texts: all, video, chapters: passes, unloaded, failed };
-  if (timing == null || failed) return { checked, cues, timed: null };
+  if (timing == null || failed) return { checked, cues, unclear, timed: null };
   const timed = await timing;
   if (timed._tag === "Left") throw timed.left;
-  return { checked, cues, timed: timed.right };
+  return { checked, cues, unclear, timed: timed.right };
 }
 
 /** The findings of `checked` (the passes of the checked chapters of `project`), with what the

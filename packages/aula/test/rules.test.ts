@@ -20,7 +20,7 @@ import {
   AulaThumbnail,
   videoRun,
 } from "../src/index.ts";
-import { estimateNarration, narrationScript } from "aula-engine";
+import { estimateNarration } from "aula-engine";
 import { EN, resolvedVideo, lazy } from "./test-inputs.ts";
 import type { ResolvedVideo } from "../src/video.ts";
 import { pageEngine } from "aula-engine/test";
@@ -104,7 +104,7 @@ test("the clock calls timedMove for each move and timedChapter for the chapter",
   const project = await video({ "every-hook": every });
   const text = readChapter(project, 1, {}).value;
   if (text == null) throw new Error("the chapter did not read");
-  const narration = estimateNarration(tested, narrationScript(tested, project, [text])[1] ?? [], "en");
+  const narration = estimateNarration(tested, project, [text], 1);
   expect(lines(renderChapter(project, 1, { narration, lint: true }).diagnostics)).toEqual([
     "warning every-hook 16: move timed",
     "warning every-hook 10: timed chapter 1",

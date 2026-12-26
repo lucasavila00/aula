@@ -3,18 +3,15 @@
 // chapters (their order, the narration script, the findings of the video) is in check.ts and video-timeline.ts.
 
 import { checkChapter, readChapter, renderChapter, type ResolvedVideo } from "@beff/aula";
-import type { Capabilities } from "@beff/diy";
 import {
   type ChapterText,
   type Diagnostic,
   type DrawnTimeline,
   type Either,
-  getEngine,
   type Host,
   type MediaSource,
   type Narration,
   type Pace,
-  type RunStorageCapability,
   type SceneFile,
   settled,
   takesFile,
@@ -24,8 +21,6 @@ import {
 interface ChapterRead {
   text: ChapterText | null | undefined;
   diagnostics: Diagnostic[];
-  /** The findings of the rules of the text. */
-  rules: Diagnostic[];
 }
 
 /** One chapter drawn on its narration. After an error it has only the findings. */
@@ -44,7 +39,7 @@ type DrawKeeps = "timeline" | "scene" | "files";
 
 /** The steps of the work on a chapter. A video is its id, and a chapter its index: 0 is the title card. */
 export interface ChapterWork {
-  /** Reads the text of the chapter, and checks it. */
+  /** Reads the text of the chapter. */
   read(video: string, chapter: number): Promise<ChapterRead>;
   /** Runs the moves in order with no clock (`checkChapter`), on the text of `read`: the findings. */
   order(video: string, chapter: number, text: ChapterText | null | undefined): Promise<Diagnostic[]>;
@@ -79,17 +74,11 @@ function recordingHost(host: Host, files: Map<string, MediaSource>): Host {
 }
 
 /** The work on the chapters of the videos that `projectOf` gives by their ids, done here. */
-export function chapterWork(
-  capabilities: Capabilities<RunStorageCapability>,
-  projectOf: (video: string) => ResolvedVideo,
-  host: Host,
-): ChapterWork {
-  const engine = getEngine(capabilities);
+export function chapterWork(projectOf: (video: string) => ResolvedVideo, host: Host): ChapterWork {
   return {
     read: async (video, chapter) => {
-      const project = projectOf(video);
-      const { value, diagnostics } = readChapter(project, chapter, { host });
-      return { text: value, diagnostics, rules: value == null ? [] : engine.engine.check(project.language, value) };
+      const { value, diagnostics } = readChapter(projectOf(video), chapter, { host });
+      return { text: value, diagnostics };
     },
     order: async (video, chapter, text) => checkChapter(projectOf(video), chapter, { host, text }).diagnostics,
     draw: async (video, chapter, narration, keeps) => {
