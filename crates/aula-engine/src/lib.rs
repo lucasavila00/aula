@@ -2364,6 +2364,12 @@ impl Guest for Component {
         mobject::points_of_its_own(&route, "MoveAlongPath")?;
         Ok(AnimationRes::handle(aula_mobject::motion::move_along_path(&mobject::of(&m), &route)))
     }
+    fn looped(a: AnimationBorrow<'_>, start_at: f64) -> Result<mobject::Handle, Diagnostic> {
+        mobject::loop_checks(start_at)?;
+        let anim = take(a.get::<AnimationRes>(), "Loop", "this animation")?;
+        let made = mobject::looped(anim, start_at)?;
+        Ok(mobject::wrap(made))
+    }
     fn driven(
         m: Option<mobject::Borrow<'_>>,
         begin: u32,
@@ -2374,7 +2380,7 @@ impl Guest for Component {
         let run_time =
             chapter::seconds("Animation", "runTime", run_time, 0.0, "a number of seconds >= 0")?;
         fn call(cb: &Callback, alpha: f64) {
-            bindings::aula::engine::host::call_alpha(cb.id(), alpha);
+            mobject::in_function(|| bindings::aula::engine::host::call_alpha(cb.id(), alpha));
         }
         let (b, s, f) = (Callback(begin), Callback(step), Callback(finish));
         Ok(AnimationRes::handle(aula_mobject::anim::driven(

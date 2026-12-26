@@ -483,6 +483,9 @@ pub struct Chapter {
     pub(crate) place: Place,
     /// The chapter line that first showed each object, by mobject id (the order pass).
     pub(crate) first_shown: HashMap<usize, Place>,
+    /// For each loop, by mobject id, the group of its objects at the start of a round, for the
+    /// facts of the stage.
+    pub(crate) loops: HashMap<usize, Mob>,
     /// The facts of the last [`Chapter::stage_facts`].
     pub(crate) facts: StageFacts,
     /// The first two animations of the last play that change the same object.
@@ -585,6 +588,7 @@ impl Chapter {
             notice: vec![],
             place: Place::default(),
             first_shown: HashMap::new(),
+            loops: HashMap::new(),
             facts: StageFacts::default(),
             shared: None,
             timed: vec![],
@@ -1533,10 +1537,11 @@ impl Chapter {
         }
     }
 
-    /// The error of the first limit of the sink that the frames drawn so far went over, at
-    /// `place`: the call that drew them.
+    /// The error of a loop that an animation gave another shape, or of the first limit of the sink
+    /// that the frames drawn so far went over, at `place`: the call that drew them.
     fn within_limits(&mut self, place: &Place) -> Result<(), Diagnostic> {
-        match self.sink.as_mut().and_then(|sink| sink.over()) {
+        let looping = aula_mobject::looping::take_breach().err();
+        match looping.or_else(|| self.sink.as_mut().and_then(|sink| sink.over())) {
             None => Ok(()),
             Some(b) => {
                 Err(Diagnostic::error(b.message).code(b.code).at(place.clone()).hint(b.hint))

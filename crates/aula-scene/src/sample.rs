@@ -27,6 +27,10 @@
 //! the progress `u` of a segment of an animation comes from its clock, and each clock is
 //! computed one time for each frame.
 //!
+//! A loop layer ([`crate::scene::LoopLayer`]) has no command. For each layer that is in it, the
+//! sampler puts the place and the opacity of the loop on the command, and finds the segment at the
+//! part of the round that is done.
+//!
 //! The sampler keeps its buffers ([`Sampler::new`] sizes them for the frame that needs the most):
 //! after the first frame, a frame allocates only for the kinds that compute a path with the
 //! functions of `aula-mobject` (`partial`, `border-fill` and `along`).
@@ -38,16 +42,17 @@
 //! ([`TEXT_DEPTH`]), so the picture and the text are one frame, painted by the same painter,
 //! and never overlap.
 
-use aula_mobject::declare::Window;
-use aula_mobject::geometry::{Affine, IDENTITY, compose};
+use aula_mobject::SCALE;
+use aula_mobject::declare::{Window, pixel};
+use aula_mobject::geometry::{Affine, IDENTITY, apply, compose};
 use aula_mobject::path::{part_piece, part_range, point_at_share};
 use aula_mobject::rate::{Named, table_at};
 
 use crate::binary::{
-    CHROME, FILL, LayerRef, NOTICE, PICTURE, STROKE, SceneView, SegmentRef, TIME, TrackRef, kind,
-    slot, window,
+    CHROME, FILL, LOOP, LayerRef, NO_LOOP, NOTICE, PICTURE, STROKE, SceneView, SegmentRef, TIME,
+    TrackRef, kind, slot, window,
 };
-use crate::scene::RATE_TABLE;
+use crate::scene::{RATE_LOOP, RATE_TABLE};
 
 /// The ops of the commands.
 pub mod op {
@@ -132,6 +137,17 @@ pub struct Sampler {
     stamp: u32,
     /// The layers of the nodes of the index of a frame, in the order that they draw.
     layers: Vec<u32>,
+    /// The loop layers of a frame, each with where it is.
+    loops: Vec<(u32, Option<Round>)>,
+}
+
+/// Where a loop is at the time of one frame: the map of its round to the pixels of the frame, its
+/// opacity, and the part of the round that is done.
+#[derive(Clone, Copy, Debug)]
+struct Round {
+    place: Affine,
+    opacity: f64,
+    done: f64,
 }
 
 /// The command buffer of one frame.
@@ -307,7 +323,16 @@ impl Sampler {
             events.push((layer.start, 1));
             events.push((layer.stop, -1));
             let most = (layer.first..layer.first + layer.segments)
-                .map(|k| geometry_words(&scene, &scene.segment(k)))
+                .map(|k| {
+                    let seg = scene.segment(k);
+                    // A stretched loop makes the outline of a stroke again.
+                    let again = match layer.parent {
+                        NO_LOOP => 0,
+                        _ if seg.kind == kind::RAW => 0,
+                        _ => scene.outline_words(scene.outline(scene.word(seg.data))),
+                    };
+                    geometry_words(&scene, &seg) + again
+                })
                 .max()
                 .unwrap_or(0);
             if most > 0 {
@@ -329,6 +354,7 @@ impl Sampler {
         let geometry_most = peak(&mut geometry);
         let clocks = vec![(0, 0.0); scene.clocks()];
         let layers = Vec::with_capacity(scene.layers());
+        let count = (0..scene.layers()).filter(|&i| scene.layer(i).flags & LOOP != 0).count();
         Ok(Sampler {
             bytes,
             commands: Vec::with_capacity(commands_most),
@@ -336,6 +362,7 @@ impl Sampler {
             clocks,
             stamp: 0,
             layers,
+            loops: Vec::with_capacity(count),
         })
     }
 
@@ -479,8 +506,10 @@ impl Sampler {
             commands: &mut self.commands,
             geometry: &mut self.geometry,
             clocks: Clocks { values: &mut self.clocks, stamp: self.stamp },
+            loops: &mut self.loops,
         };
         out.commands.clear();
+        out.loops.clear();
         out.geometry.clear();
         out.commands.push(op::CLEAR);
         out.commands.extend(scene.background().map(f32::to_bits));
@@ -500,12 +529,14 @@ impl Sampler {
             if !chrome && layer.flags & CHROME != 0 && layer.flags & NOTICE == 0 {
                 continue;
             }
+            if layer.flags & LOOP != 0 {
+                continue;
+            }
             let view = if layer.flags & (CHROME | NOTICE) != 0 { IDENTITY } else { camera };
-            let seg = segment_at(&scene, &layer, t);
             if layer.flags & PICTURE != 0 {
-                picture(&scene, &layer, &seg, t, view, &mut out);
+                picture(&scene, &layer, t, view, &mut out);
             } else {
-                shape(&scene, &layer, &seg, t, view, &mut out);
+                shape(&scene, &layer, t, view, &mut out);
             }
         }
         Frame { commands: &self.commands, geometry: &self.geometry }
@@ -522,6 +553,8 @@ struct Out<'a> {
     commands: &'a mut Vec<u32>,
     geometry: &'a mut Vec<u32>,
     clocks: Clocks<'a>,
+    /// The loop layers that the frame computed.
+    loops: &'a mut Vec<(u32, Option<Round>)>,
 }
 
 /// The values of the clocks at the time of one frame.
@@ -539,7 +572,8 @@ impl Clocks<'_> {
         }
         let c = scene.clock(id);
         let parent = if c.parent == TIME { t } else { self.at(scene, c.parent, t) };
-        let value = rate(scene, c.rate, c.a * parent - c.b);
+        let x = c.a * parent - c.b;
+        let value = if c.rate == RATE_LOOP { x.rem_euclid(1.0) } else { rate(scene, c.rate, x) };
         self.values[id as usize] = (self.stamp, value);
         value
     }
@@ -610,22 +644,59 @@ fn push_transform_at(commands: &mut [u32], at: usize, m: Affine) {
     }
 }
 
-/// The transform (its pixels to the pixels of the frame, with no camera) and the opacity of
-/// picture layer `layer` at time `t`, in segment `seg`; none when it does not show. The picture is
-/// on the corners of its rectangle at `t`: the first three vertices of the first path of the
-/// outline are its top right, its top left and its bottom left corner.
-fn picture_at(
+/// Where loop layer `id` is at time `t`; none when it does not show, or when a loop that it is in
+/// does not.
+fn round_at(scene: &SceneView, id: u32, t: f64, out: &mut Out) -> Option<Round> {
+    if let Some((_, round)) = out.loops.iter().rev().find(|(loop_, _)| *loop_ == id) {
+        return *round;
+    }
+    let layer = scene.layer(id as usize);
+    let round = (|| {
+        let (drawn, outer) = drawn_in_loop(scene, &layer, t, out)?;
+        let opacity = drawn.paint[3];
+        if opacity < SHOWN {
+            return None;
+        }
+        let [x, o, y] = corners(scene, &drawn, out);
+        // In the round, the three points are the pixels of (1, 0), (0, 0) and (0, 1), and y is down.
+        let across = [(x[0] - o[0]) / SCALE, (x[1] - o[1]) / SCALE];
+        let down = [(o[0] - y[0]) / SCALE, (o[1] - y[1]) / SCALE];
+        let origin = pixel([0.0, 0.0]);
+        let place = [
+            across[0],
+            across[1],
+            down[0],
+            down[1],
+            o[0] - across[0] * origin[0] - down[0] * origin[1],
+            o[1] - across[1] * origin[0] - down[1] * origin[1],
+        ];
+        let (place, opacity) = match outer {
+            Some(outer) => (compose(outer.place, place), outer.opacity * opacity.min(1.0)),
+            None => (place, opacity.min(1.0)),
+        };
+        Some(Round { place, opacity, done: out.clocks.at(scene, layer.extra, t) })
+    })();
+    out.loops.push((id, round));
+    round
+}
+
+/// What `layer` draws at time `t`, in its loop, and where the loop is.
+fn drawn_in_loop(
     scene: &SceneView,
     layer: &LayerRef,
-    seg: &SegmentRef,
     t: f64,
     out: &mut Out,
-) -> Option<(Affine, f64)> {
-    let drawn = drawn(scene, seg, t, out)?;
-    let opacity = drawn.paint[3];
-    if opacity < SHOWN {
-        return None;
-    }
+) -> Option<(Drawn, Option<Round>)> {
+    let round = match layer.parent {
+        NO_LOOP => None,
+        id => Some(round_at(scene, id, t, out)?),
+    };
+    let seg = segment_at(scene, layer, round.map_or(t, |r| r.done));
+    Some((drawn(scene, &seg, t, out)?, round))
+}
+
+/// The first three vertices of the first path of `drawn`, in pixels.
+fn corners(scene: &SceneView, drawn: &Drawn, out: &Out) -> [[f64; 2]; 3] {
     let ([id, at], m) = (drawn.path, drawn.place);
     // The words of the outline: the number of paths, then the points and the closed flag of the
     // first path, then its points. The vertices are three points apart.
@@ -635,26 +706,32 @@ fn picture_at(
             let bits = if id == 0 { out.geometry[w as usize] } else { scene.word(w) };
             f64::from(f32::from_bits(bits))
         };
-        let (x, y) = (word(0), word(1));
-        [m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5]]
+        apply(&m, [word(0), word(1)])
     };
-    let (top_right, top_left, bottom_left) = (corner(0), corner(1), corner(2));
+    [corner(0), corner(1), corner(2)]
+}
+
+/// The transform (its pixels to the pixels of the frame, with no camera) and the opacity of
+/// picture layer `layer` at time `t`; none when it does not show. The picture is on the corners of
+/// its rectangle at `t`: the first three vertices of the first path of the outline are its top
+/// right, its top left and its bottom left corner.
+fn picture_at(scene: &SceneView, layer: &LayerRef, t: f64, out: &mut Out) -> Option<(Affine, f64)> {
+    let (drawn, round) = drawn_in_loop(scene, layer, t, out)?;
+    let opacity = drawn.paint[3].min(1.0) * round.map_or(1.0, |r| r.opacity);
+    if opacity < SHOWN {
+        return None;
+    }
+    let [top_right, top_left, bottom_left] = corners(scene, &drawn, out);
     let size = scene.picture(layer.extra as usize);
     let (w, h) = (f64::from(size.width), f64::from(size.height));
     let across = [(top_right[0] - top_left[0]) / w, (top_right[1] - top_left[1]) / w];
     let down = [(bottom_left[0] - top_left[0]) / h, (bottom_left[1] - top_left[1]) / h];
-    Some(([across[0], across[1], down[0], down[1], top_left[0], top_left[1]], opacity.min(1.0)))
+    let m = [across[0], across[1], down[0], down[1], top_left[0], top_left[1]];
+    Some((round.map_or(m, |r| compose(r.place, m)), opacity))
 }
 
-fn picture(
-    scene: &SceneView,
-    layer: &LayerRef,
-    seg: &SegmentRef,
-    t: f64,
-    view: Affine,
-    out: &mut Out,
-) {
-    let Some((m, opacity)) = picture_at(scene, layer, seg, t, out) else { return };
+fn picture(scene: &SceneView, layer: &LayerRef, t: f64, view: Affine, out: &mut Out) {
+    let Some((m, opacity)) = picture_at(scene, layer, t, out) else { return };
     out.commands.push(op::PICTURE);
     out.commands.push(layer.extra);
     push_transform(out.commands, compose(view, m));
@@ -670,7 +747,7 @@ fn picture(
 pub fn picture_reach(scene: &SceneView) -> Vec<[f64; 2]> {
     let mut reach = vec![[0.0f64; 2]; scene.pictures()];
     let mut clocks = vec![(0, 0.0); scene.clocks()];
-    let (mut commands, mut geometry) = (Vec::new(), Vec::new());
+    let (mut commands, mut geometry, mut loops) = (Vec::new(), Vec::new(), Vec::new());
     for i in 0..scene.layers() {
         let layer = scene.layer(i);
         let Some(most) = reach.get_mut(layer.extra as usize).filter(|_| layer.flags & PICTURE != 0)
@@ -681,14 +758,15 @@ pub fn picture_reach(scene: &SceneView) -> Vec<[f64; 2]> {
             let t = f64::from(k);
             let view =
                 if layer.flags & (CHROME | NOTICE) != 0 { IDENTITY } else { camera_at(scene, t) };
-            let seg = segment_at(scene, &layer, t);
             geometry.clear();
+            loops.clear();
             let mut out = Out {
                 commands: &mut commands,
                 geometry: &mut geometry,
                 clocks: Clocks { values: &mut clocks, stamp: k + 1 },
+                loops: &mut loops,
             };
-            if let Some((m, _)) = picture_at(scene, &layer, &seg, t, &mut out) {
+            if let Some((m, _)) = picture_at(scene, &layer, t, &mut out) {
                 let m = compose(view, m);
                 most[0] = most[0].max(m[0].hypot(m[1]));
                 most[1] = most[1].max(m[2].hypot(m[3]));
@@ -756,17 +834,49 @@ struct Drawn {
     paint: Paint,
 }
 
-fn shape(
-    scene: &SceneView,
-    layer: &LayerRef,
-    seg: &SegmentRef,
-    t: f64,
-    view: Affine,
-    out: &mut Out,
-) {
-    if let Some(Drawn { path, place, paint }) = drawn(scene, seg, t, out) {
-        draw(layer, path, compose(view, place), &paint, out.commands);
+fn shape(scene: &SceneView, layer: &LayerRef, t: f64, view: Affine, out: &mut Out) {
+    let Some((drawn, round)) = drawn_in_loop(scene, layer, t, out) else { return };
+    let Drawn { path, place, paint } = match round {
+        Some(round) => in_round(scene, drawn, &round, out.geometry),
+        None => drawn,
+    };
+    draw(layer, path, compose(view, place), &paint, out.commands);
+}
+
+/// `drawn` at the place and with the opacity of its loop. A stroke keeps its width in the frame,
+/// as that of a shape that is scaled. When the loop is stretched, no width of the outline does
+/// this: the outline of a stroke is made again at its place.
+fn in_round(scene: &SceneView, drawn: Drawn, round: &Round, geometry: &mut Vec<u32>) -> Drawn {
+    let Drawn { path, place, mut paint } = drawn;
+    paint[3] = paint[3].min(1.0) * round.opacity;
+    paint[7] = paint[7].min(1.0) * round.opacity;
+    let m = compose(round.place, place);
+    let [a, b, c, d, ..] = round.place;
+    let scale = (a * d - b * c).abs().sqrt();
+    let similar = (a * a + b * b - c * c - d * d).abs() < 1e-6 && (a * c + b * d).abs() < 1e-6;
+    if similar || paint[7] < SHOWN {
+        paint[8] /= scale.max(1e-9);
+        return Drawn { path, place: m, paint };
     }
+    // The width is in the pixels of the outline, which its own place scales.
+    paint[8] *= place[0].hypot(place[1]);
+    let at = geometry.len();
+    let words =
+        if path[0] == 0 { outline_len(geometry, path[1]) } else { scene.outline_words(path[1]) };
+    for k in path[1]..path[1] + words {
+        geometry.push(if path[0] == 0 { geometry[k as usize] } else { scene.word(k) });
+    }
+    let mut k = at + 1;
+    for _ in 0..geometry[at] {
+        let points = geometry[k] as usize;
+        k += 2;
+        for point in geometry[k..k + 2 * points].as_chunks_mut::<2>().0 {
+            let p = apply(&m, point.map(|w| f64::from(f32::from_bits(w))));
+            *point = p.map(|x| (x as f32).to_bits());
+        }
+        k += 2 * points;
+    }
+    Drawn { path: [0, at as u32], place: IDENTITY, paint }
 }
 
 /// The transform that moves by `at`.
@@ -1305,6 +1415,7 @@ mod tests {
                 stop: 3,
                 chrome: false,
                 notice: false,
+                parent: None,
                 content: Content::Shape(Shape {
                     segments: vec![Segment {
                         from: f64::NEG_INFINITY,
@@ -1622,6 +1733,52 @@ mod tests {
         let (a, b) =
             (fills(s.frame(20, 20.0))[0].transform[0], fills(s.frame(21, 21.0))[0].transform[0]);
         assert!(a < between && between < b);
+    }
+
+    /// A loop has a place at each moment: between two frames, it is the place of the formula, and
+    /// not a place on the line between the places of the two frames.
+    #[test]
+    fn a_loop_between_two_frames_is_at_the_place_of_its_formula() {
+        use aula_mobject::motion::{Pivot, rotating};
+        let mark = rectangle(0.2, 0.2).set_fill(Color::hex("#FF0000"), 1.0).shift([2.0, 0.0]);
+        // One round is 0.1 seconds: 6 frames.
+        let turn =
+            rotating(&mark, std::f64::consts::TAU, Pivot::Point([0.0, 0.0])).with_run_time(0.1);
+        let turning = crate::looped(turn, 0.0).unwrap();
+        let mut r = Recording::default();
+        for k in 0..30 {
+            r.record(std::slice::from_ref(&turning), Some(k), &HashSet::new());
+        }
+        let bytes = r.scene([0.0; 3]).to_bytes();
+        let scene = SceneView::new(&bytes).unwrap();
+        let layer = (0..scene.layers()).map(|i| scene.layer(i)).find(|l| l.parent != NO_LOOP);
+        let layer = layer.unwrap();
+        let words: Vec<u32> = (0..scene.words() as u32).map(|k| scene.word(k)).collect();
+        // Six times in each frame.
+        for step in 0..150u32 {
+            let t = f64::from(step) / 6.0;
+            let mut clocks = vec![(0, 0.0); scene.clocks()];
+            let (mut commands, mut geometry, mut loops) =
+                (vec![op::CLEAR, 0, 0, 0], vec![], vec![]);
+            let mut out = Out {
+                commands: &mut commands,
+                geometry: &mut geometry,
+                clocks: Clocks { values: &mut clocks, stamp: 1 },
+                loops: &mut loops,
+            };
+            shape(&scene, &layer, t, IDENTITY, &mut out);
+            let frame = Frame { commands: &commands, geometry: &geometry };
+            let [fill] = <[Command; 1]>::try_from(fills(frame)).unwrap();
+            let [a, b, c, d, e, f] = fill.transform.map(f64::from);
+            let points = outline_points(&words, fill.path[1]);
+            // The middle of the square: of its first and its third corner (points 0 and 6).
+            let [x, y] = [0, 1].map(|k| (points[0][k] + points[6][k]) / 2.0);
+            let at = [a * x + c * y + e, b * x + d * y + f];
+            // The loop starts one frame before frame 0.
+            let (sin, cos) = ((t + 1.0) / 6.0 * std::f64::consts::TAU).sin_cos();
+            let right = pixel([2.0 * cos, 2.0 * sin]);
+            assert!((at[0] - right[0]).hypot(at[1] - right[1]) < 0.01, "{t}: {at:?} {right:?}");
+        }
     }
 
     #[test]
@@ -2135,6 +2292,7 @@ mod tests {
             stop: i + 10,
             chrome: false,
             notice: false,
+            parent: None,
             content: Content::Shape(Shape {
                 segments: vec![Segment {
                     from: f64::NEG_INFINITY,

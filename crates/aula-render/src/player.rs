@@ -657,6 +657,7 @@ mod tests {
                 stop: 6,
                 chrome: false,
                 notice: false,
+                parent: None,
                 content: Content::Shape(Shape {
                     segments: vec![Segment {
                         from: f64::NEG_INFINITY,

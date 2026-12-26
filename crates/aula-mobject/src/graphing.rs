@@ -142,6 +142,7 @@ impl Mob {
     pub fn set_points_smoothly(&self, points: &[P]) -> Mob {
         self.node_mut().path =
             if points.is_empty() { Path::default() } else { Path::single(smooth_subpath(points)) };
+        crate::looping::repointed(self);
         self.clone()
     }
 
@@ -171,6 +172,7 @@ impl Mob {
         if let [p] = points {
             self.node_mut().path =
                 Path::single(Subpath { start: *p, curves: vec![], closed: true });
+            crate::looping::repointed(self);
             return Some(self.clone());
         }
         if !points.len().is_multiple_of(4) {
@@ -191,6 +193,7 @@ impl Mob {
             s.closed = s.end().sub(s.start).norm() < 1e-6;
         }
         self.node_mut().path = Path { subpaths };
+        crate::looping::repointed(self);
         Some(self.clone())
     }
 }

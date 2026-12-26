@@ -67,6 +67,7 @@ impl BorderThenFill {
 
 impl Animation for BorderThenFill {
     fn begin(&mut self, stage: &mut Stage) {
+        crate::looping::reshapes(&self.mob);
         if !self.erase {
             stage.add(&self.mob);
         }
@@ -302,6 +303,7 @@ pub(crate) struct PassingFlash {
 
 impl Animation for PassingFlash {
     fn begin(&mut self, stage: &mut Stage) {
+        crate::looping::reshapes(&self.group);
         stage.add(&self.group);
         let clock = stage.outbox.clock;
         self.declared = clock.is_some();
@@ -549,6 +551,9 @@ impl Animation for BannerExpand {
     fn mobject(&self) -> Option<Mob> {
         None
     }
+    fn formula(&self) -> bool {
+        false
+    }
     fn set_rate(&mut self, rate: Rate) {
         self.rate = rate;
     }
@@ -661,6 +666,9 @@ impl Animation for BannerSpiralIn {
     }
     fn mobject(&self) -> Option<Mob> {
         Some(self.shapes.clone())
+    }
+    fn formula(&self) -> bool {
+        false
     }
     fn set_rate(&mut self, rate: Rate) {
         self.rate = rate;

@@ -1417,6 +1417,11 @@ fn hash_picture_scene(hash: &mut Sha256, scene: &[u8]) {
         let layer = view.layer(index);
         hash_u32(hash, layer.flags);
         hash_u32(hash, layer.extra);
+        hash_u32(hash, layer.parent);
+        if layer.flags & binary::LOOP != 0 {
+            // The length of a round is a number of the video, not a time of the narration.
+            hash_f64(hash, view.clock(layer.extra).a);
+        }
         hash_u32(hash, layer.segments);
         for at in 0..layer.segments {
             let segment = view.segment(layer.first + at);

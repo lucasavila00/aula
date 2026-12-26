@@ -42,6 +42,7 @@ import {
   split,
   sub,
   thereAndBack,
+  wrap,
   wrong,
 } from "./engine.ts";
 import { BLUE_B, BLUE_D, BLUE_E, GREY, GREY_BROWN } from "./generated/colors-palette.ts";
@@ -1600,7 +1601,8 @@ export function PhaseFlow(
   return a;
 }
 
-/** Moves the center of the mobject along `path` (Manim `MoveAlongPath`). */
+/** Moves the mobject along `path`, from its start to its end (Manim `MoveAlongPath`). For a
+ * steady speed, give `rateFunc: m.linear`. For a flow that does not end, give it to `m.Loop`. */
 export function MoveAlongPath(mobject: Mobject, path: Mobject, opts: AnimationOptions = {}): Animation {
   const options = { suspendMobjectUpdating: false, ...opts };
   return engineAnimation(Animation, engine().moveAlongPath(raw(mobject), raw(path)), mobject, options, {});
@@ -1686,8 +1688,10 @@ export function Rotate(mobject: Mobject, angle: number = PI, opts: RotateOptions
   );
 }
 
-/** Turns the mobject by `angle` (TAU) over the run time (Manim `Rotating`; 5 seconds, rate
- * `linear`). */
+/** Turns the mobject by `angle` at a steady speed (Manim `Rotating`): one full turn,
+ * counterclockwise, in 5 seconds by default. `angle: -m.TAU` is clockwise. It turns around the
+ * centre of the mobject, or around `aboutPoint`. For a turn that
+ * does not end, give it to `m.Loop`. */
 export function Rotating(
   mobject: Mobject,
   opts: AnimationOptions & {
@@ -1948,6 +1952,27 @@ export function Add(...args: (Mobject | AnimationOptions)[]): Animation {
   const first = items[0];
   const mob = items.length === 1 && first != null ? first : VGroup(items);
   return new Animation(mob, { runTime: 0, introducer: true, ...o });
+}
+
+/** The options of Loop. */
+export interface LoopOptions {
+  /** The part of the first round that is already done, from 0 to 1. With 0.25, the first round
+   * starts after a quarter of its time. Default 0. */
+  startAt?: number | null | undefined;
+}
+
+/** A new object that shows the object of `animation` and plays the animation again and again
+ * while it is on the screen. One round is the `runTime` of the animation, in real seconds.
+ * It is an object as each other: add it, group it, shift it, scale it, turn it, fade it, remove
+ * it, or give it to another loop. Its box is around the whole motion of one round.
+ * It takes the object as it is at this line: add the loop, not the object that you gave.
+ * The animation must have a formula: an animation of `m` that is not a function, or a group of
+ * such animations (`AnimationGroup`, `LaggedStart`, `Succession`, `Broadcast`).
+ * Not in Manim. Use it where Manim has `cycle_animation` or an updater with `dt`. */
+export function Loop(animation: Animation, options: LoopOptions = {}): Mobject {
+  const [handle] = animations("Loop", [animation]);
+  if (handle == null) return wrong("Loop", "the animation is missing", "give an animation: Loop(m.Rotating(wheel))");
+  return wrap(engine().looped(handle, options.startAt ?? 0));
 }
 
 // --- matching parts -------------------------------------------------------------------

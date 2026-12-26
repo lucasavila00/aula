@@ -22,6 +22,9 @@
 //! Layers keep the engine's drawing order. Text is already glyph outlines, so there are no text
 //! layers or fonts. A picture ([`aula_mobject::Kind::Image`]) is a rectangle with the bytes of its
 //! file: its layer has the segments of a shape, and the painter places the picture on the corners.
+//! A loop ([`aula_mobject::Kind::Loop`]) is a leaf of three points. When it comes onto the screen,
+//! the recording takes the layers of its round and gives them a clock that starts there
+//! ([`Run`]); the layers come after the layer of each span of the loop.
 //!
 //! **Times.** Each recorded frame has its time on the output frame grid. Outside a move, it is
 //! a whole frame. A move runs once and records each of its parts on a tape that is never
@@ -470,6 +473,8 @@ pub(crate) struct Span {
     /// The bytes of the looks that the span keeps ([`RECORDING_BYTES`]): [`Recording::write`]
     /// takes them from [`Recording::bytes`] when it frees the looks.
     pub(crate) bytes: usize,
+    /// The run of a loop, in [`Recording::runs`].
+    pub(crate) run: Option<usize>,
 }
 
 /// A stretch of recorded frames of a span where a declared animation drew the leaf: from
@@ -510,6 +515,7 @@ impl Span {
             decls: Vec::new(),
             restart: false,
             bytes: 0,
+            run: None,
         }
     }
 
@@ -687,6 +693,10 @@ pub struct Recording {
     pub(crate) clocks: Vec<SceneClock>,
     /// The place in `clocks` of each clock of the engine.
     pub(crate) clock_ids: HashMap<u32, u32>,
+    /// The run of each loop that is on the stage, in `runs`.
+    pub(crate) loops: HashMap<usize, usize>,
+    /// The runs of the loops of the chapter.
+    pub(crate) runs: Vec<Run>,
     /// The outlines of the scene, each one time.
     pub(crate) outlines: crate::scene::Outlines,
     /// The tables of the rates that are not built in ([`crate::scene::Scene::rates`]).
@@ -710,6 +720,18 @@ pub(crate) enum ClockParent {
     Clock(u32),
     /// The time: the clock goes from 0 to 1 over `frames` recorded frames from frame `first`.
     Root { first: usize, frames: usize },
+    /// The time, for a loop that comes onto the screen at recorded frame `first`: rounds of
+    /// `seconds`, from the part `start_at` of the first one.
+    Loop { first: usize, seconds: f64, start_at: f64 },
+}
+
+/// A loop from the frame where it comes onto the stage to the frame where it leaves: its clock
+/// and the layers of its round.
+pub(crate) struct Run {
+    pub(crate) clock: u32,
+    /// The layers of the round ([`crate::looping::Round`]) with the numbers of the clocks, the
+    /// rates, the outlines and the picture files of this recording.
+    pub(crate) layers: Vec<Layer>,
 }
 
 /// A clock of the scene, before the frames have their output times.
@@ -981,6 +1003,7 @@ impl Recording {
                 if !self.on_stage.insert(id) {
                     continue;
                 }
+                self.run_of(&m, f);
                 let declared = self.drawn_by_declaration(&m, f, held.contains(&id));
                 let open = self.open.get(&id).map(|&s| &self.spans[s]);
                 if let Some(span) = open.filter(|_| declared || (!all && !written.contains(&id))) {
@@ -1001,7 +1024,13 @@ impl Recording {
                 }
             }
         }
-        let shapes = drawn.iter().filter(|d| !self.chrome.contains(&d.0.id())).count();
+        self.loops.retain(|id, _| self.on_stage.contains(id));
+        let shapes: usize = drawn
+            .iter()
+            .map(|d| d.0.id())
+            .filter(|id| !self.chrome.contains(id))
+            .map(|id| self.loops.get(&id).map_or(1, |&run| self.runs[run].layers.len()))
+            .sum();
         if shapes > SHAPES {
             self.stop(Breach {
                 message: format!(
@@ -1095,7 +1124,8 @@ impl Recording {
                     fresh += 1;
                     fresh_bytes += look_bytes(&l);
                     let s = self.spans.len();
-                    self.spans.push(Span::new(id, f, z, l));
+                    let run = self.loops.get(&id).copied();
+                    self.spans.push(Span { run, ..Span::new(id, f, z, l) });
                     self.first_shown(id);
                     self.open.insert(id, s);
                     self.of_leaf.entry(id).or_default().push(s);
@@ -1114,6 +1144,18 @@ impl Recording {
         self.scratch.drawn = drawn;
         self.rank_valid = true;
         Some((fresh, fresh_bytes))
+    }
+
+    /// The run of `m` when it is a loop: the one that it has since it came onto the stage, or a new
+    /// one from recorded frame `f`.
+    fn run_of(&mut self, m: &Mob, f: usize) -> Option<usize> {
+        if let Some(&run) = self.loops.get(&m.id()) {
+            return Some(run);
+        }
+        let run = self.start_round(&*m.loop_body()?, f);
+        self.runs.push(run);
+        self.loops.insert(m.id(), self.runs.len() - 1);
+        Some(self.runs.len() - 1)
     }
 
     /// Leaf `id` shows: when it is the first time, the call that runs showed it.
@@ -1345,7 +1387,8 @@ impl Recording {
             let Some(l) = look(m, &mut self.pool) else { continue };
             let z = m.z_index();
             let s = self.spans.len();
-            self.spans.push(Span::new(id, f, z, l));
+            let run = self.run_of(m, f);
+            self.spans.push(Span { run, ..Span::new(id, f, z, l) });
             self.first_shown(id);
             self.open.insert(id, s);
             self.of_leaf.entry(id).or_default().push(s);
@@ -1392,22 +1435,17 @@ impl Recording {
     fn write(&mut self, s: usize) {
         let (start, stop) = (self.shown(self.spans[s].start), self.shown(self.spans[s].end));
         let pool = self.outlines.bytes();
+        let drawn = self.drawn(&self.spans[s], None);
         let layer = (stop > start).then(|| {
             let span = &self.spans[s];
-            let picture = match &span.first().image {
-                Some(file) => {
-                    let at = self.files.iter().position(|f| **f == **file).unwrap_or_else(|| {
-                        self.files.push(file.clone());
-                        self.files.len() - 1
-                    });
-                    Some(at as u32)
-                }
-                None => None,
+            let drawn = match &span.first().image {
+                Some(file) => crate::scene::Drawn::Picture(file_of(&mut self.files, file)),
+                None => drawn,
             };
             let content = crate::scene::content(
                 (&mut self.keying, &mut self.outlines),
                 crate::scene::How { prune: !self.full, every: self.every },
-                (span, picture),
+                (span, drawn),
                 &self.times,
             );
             Box::new(Layer {
@@ -1415,6 +1453,7 @@ impl Recording {
                 stop: stop as u32,
                 chrome: false,
                 notice: false,
+                parent: None,
                 content,
             })
         });
@@ -1444,6 +1483,15 @@ impl Recording {
             }
         }
     }
+}
+
+/// The place of `file` in `files`, which gets it when it is a new one.
+pub(crate) fn file_of(files: &mut Vec<Rc<ImageFile>>, file: &Rc<ImageFile>) -> u32 {
+    let at = files.iter().position(|f| **f == **file).unwrap_or_else(|| {
+        files.push(file.clone());
+        files.len() - 1
+    });
+    at as u32
 }
 
 /// Marks the members of one longest strictly increasing subsequence of `xs`.
