@@ -13,7 +13,7 @@
 
 import type { NarrationCatalog, NarrationLanguage, Theme } from "@beff/aula";
 import type { MusicMix } from "aula-music";
-import { uiStrings } from "./ui-catalog/index.ts";
+import type { UiStrings } from "./ui-catalog/index.ts";
 
 import { type CaptionColors, type CaptionSize, parseJson } from "aula-engine";
 import type { PageMode } from "aula-engine/contract";
@@ -204,147 +204,83 @@ export const SETTINGS_DEFAULTS = {
   mode: "light",
 } satisfies Pick<SettingValues, "captions" | "captionColors" | "captionWords" | "speed" | "volume" | "mode">;
 
-/** An option of a setting in the menu: the id of its item, the value that it picks, and its text. */
-export interface MenuOption<T> {
-  id: string;
-  value: T;
-  label: string;
-}
-
-/** A group of options of a setting: its label, and its options. */
-export interface MenuGroup<T> {
-  label: string;
-  options: readonly MenuOption<T>[];
-}
+/** An option of a setting in the menu: the id of its item, and the value that it picks. Its text is in the
+ * strings of the language, under its id. The text of a speed is the same in each language, so its option has it. */
+export type MenuOption<T> =
+  | { id: keyof UiStrings["menu"]["options"]; value: T }
+  | { id: `speed:${Speed}`; value: T; label: string };
 
 /** The option of each speed in the Speed submenu: "1×", "1.25×". */
-export const SPEED_OPTIONS: readonly (MenuOption<Speed> & { id: `speed:${Speed}` })[] = SPEEDS.map((speed) => ({
+export const SPEED_OPTIONS: readonly Extract<MenuOption<Speed>, { label: string }>[] = SPEEDS.map((speed) => ({
   id: `speed:${speed}`,
   value: speed,
   label: `${speed}×`,
 }));
 
-/** A row of the settings menu: the label of its row and of its panel, the panel that holds it, the
- * setting that it shows (none for the Advanced row), and the note at the top of its submenu
- * (#1266: it is also the accessible description of the row; none for the Narrator row, whose
- * dialog explains itself). */
+/** A row of the settings menu: the panel that holds it, and the setting that it shows (none for the
+ * Advanced row). The strings of the language have its label and the note at the top of its submenu
+ * (#1266), under its id. The Narrator row has no note: its dialog explains itself. */
 interface MenuRow {
-  label: string;
   panel: "main" | "advanced";
   setting?: MenuSetting | null | undefined;
-  note?: string | null | undefined;
 }
-
-/** The English text of the app (ui-catalog of aula-video, #1459): the labels and notes of
- * the menu tables below are its entries, so no UI literal lives here; each panel shows the entry
- * of its own language (pages/settings.tsx). */
-const EN = uiStrings("en");
 
 /** The rows of the settings menu, in the order of each panel: the main panel has the rows that a
  * viewer uses, and the Advanced panel has the others (#1245). A row with a setting shows the
  * value of the setting, and opens its submenu (or, for the narrator, its dialog). */
 export const MENU_ROWS = {
-  captions: {
-    label: EN.menu.rows.captions,
-    panel: "main",
-    setting: "captions",
-    note: EN.menu.notes.captions,
-  },
-  narrator: { label: EN.menu.rows.narrator, panel: "main", setting: "narrator" },
-  speed: {
-    label: EN.menu.rows.speed,
-    panel: "main",
-    setting: "speed",
-    note: EN.menu.notes.speed,
-  },
-  advanced: {
-    label: EN.menu.rows.advanced,
-    panel: "main",
-    note: EN.menu.notes.advanced,
-  },
-  words: {
-    label: EN.menu.rows.words,
-    panel: "advanced",
-    setting: "captionWords",
-    note: EN.menu.notes.words,
-  },
-  colors: {
-    label: EN.menu.rows.colors,
-    panel: "advanced",
-    setting: "captionColors",
-    note: EN.menu.notes.colors,
-  },
-  mix: {
-    label: EN.menu.rows.mix,
-    panel: "advanced",
-    setting: "mix",
-    note: EN.menu.notes.mix,
-  },
-  mode: {
-    label: EN.menu.rows.mode,
-    panel: "advanced",
-    setting: "mode",
-    note: EN.menu.notes.mode,
-  },
+  captions: { panel: "main", setting: "captions" },
+  narrator: { panel: "main", setting: "narrator" },
+  speed: { panel: "main", setting: "speed" },
+  advanced: { panel: "main" },
+  words: { panel: "advanced", setting: "captionWords" },
+  colors: { panel: "advanced", setting: "captionColors" },
+  mix: { panel: "advanced", setting: "mix" },
+  mode: { panel: "advanced", setting: "mode" },
 } as const satisfies Record<string, MenuRow>;
 
 /** The id of a row of the settings menu. */
 export type MenuRowId = keyof typeof MENU_ROWS;
 
-/** The options of each setting that the menu shows as radio items: the captions have two groups
- * (Show and Size), and each other setting has one, labelled as its row. */
+/** The groups of options of each setting that the menu shows as radio items: the captions have two
+ * (Show and Size), and each other setting has one. */
 export const MENU_OPTIONS = {
   captions: [
-    {
-      label: EN.menu.groups.show,
-      options: [
-        { id: "show:off", value: false, label: EN.menu.options["show:off"] },
-        { id: "show:on", value: true, label: EN.menu.options["show:on"] },
-      ],
-    },
-    {
-      label: EN.menu.groups.size,
-      options: [
-        { id: "size:small", value: "small", label: EN.menu.options["size:small"] },
-        { id: "size:medium", value: "medium", label: EN.menu.options["size:medium"] },
-        { id: "size:large", value: "large", label: EN.menu.options["size:large"] },
-      ],
-    },
+    [
+      { id: "show:off", value: false },
+      { id: "show:on", value: true },
+    ],
+    [
+      { id: "size:small", value: "small" },
+      { id: "size:medium", value: "medium" },
+      { id: "size:large", value: "large" },
+    ],
   ],
   colors: [
-    {
-      label: MENU_ROWS.colors.label,
-      options: [
-        { id: "colors:white-on-dark", value: "white-on-dark", label: EN.menu.options["colors:white-on-dark"] },
-        { id: "colors:yellow-on-dark", value: "yellow-on-dark", label: EN.menu.options["colors:yellow-on-dark"] },
-      ],
-    },
+    [
+      { id: "colors:white-on-dark", value: "white-on-dark" },
+      { id: "colors:yellow-on-dark", value: "yellow-on-dark" },
+    ],
   ],
   words: [
-    {
-      label: MENU_ROWS.words.label,
-      options: [
-        { id: "words:off", value: false, label: EN.menu.options["words:off"] },
-        { id: "words:on", value: true, label: EN.menu.options["words:on"] },
-      ],
-    },
+    [
+      { id: "words:off", value: false },
+      { id: "words:on", value: true },
+    ],
   ],
-  speed: [{ label: MENU_ROWS.speed.label, options: SPEED_OPTIONS }],
+  speed: [SPEED_OPTIONS],
   mode: [
-    {
-      label: MENU_ROWS.mode.label,
-      options: [
-        { id: "mode:light", value: "light", label: EN.menu.options["mode:light"] },
-        { id: "mode:dark", value: "dark", label: EN.menu.options["mode:dark"] },
-      ],
-    },
+    [
+      { id: "mode:light", value: "light" },
+      { id: "mode:dark", value: "dark" },
+    ],
   ],
 } as const satisfies {
-  captions: readonly [MenuGroup<boolean>, MenuGroup<CaptionSize>];
-  colors: readonly [MenuGroup<CaptionColors>];
-  words: readonly [MenuGroup<boolean>];
-  speed: readonly [MenuGroup<Speed>];
-  mode: readonly [MenuGroup<PageMode>];
+  captions: readonly [readonly MenuOption<boolean>[], readonly MenuOption<CaptionSize>[]];
+  colors: readonly [readonly MenuOption<CaptionColors>[]];
+  words: readonly [readonly MenuOption<boolean>[]];
+  speed: readonly [readonly MenuOption<Speed>[]];
+  mode: readonly [readonly MenuOption<PageMode>[]];
 };
 
 /** The place of the mix before the page reads the catalog: no setting reads it, and the catalog's

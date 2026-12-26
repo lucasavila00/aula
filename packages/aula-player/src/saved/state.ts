@@ -1,17 +1,12 @@
 // What the player shows of the watched video: the state that the paint worker posts after each change (host.ts).
 
-import type { CaptionBlock, SceneFile, TimedVideo, VideoChapter } from "aula-engine";
+import type { CaptionBlock, SceneFile, TimedVideo, VideoChapter, VideoPiece } from "aula-engine";
 import type { NarrationLanguage, Theme } from "@beff/aula";
 
 import type { Span } from "../ready.ts";
 
 /** A piece of the sound of the video, at the speed and the rate of the player. The pieces follow each other with no gap. */
-export interface HeardPiece {
-  /** Its place in the row of the pieces. */
-  index: number;
-  /** Its first sample in the sound of the player. */
-  start: number;
-  samples: Float32Array<ArrayBuffer>;
+export interface HeardPiece extends VideoPiece {
   /** The part of the video that it plays, in seconds. */
   part: Span;
 }

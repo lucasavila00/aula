@@ -5,6 +5,7 @@ import { openPage, shown, type TestPage } from "../fixtures/page.ts";
 import { MENU_ROWS, readSettings, SETTINGS, type SettingStore, type Speed, VIDEO, viewer } from "../../src/settings.ts";
 import type { Offered } from "../../src/host-data.ts";
 import type { Outside } from "../../src/ui/edge.ts";
+import { uiStrings } from "../../src/ui-catalog/index.ts";
 import { isItem, ITEMS, type Panel, setting } from "../../src/ui/state.ts";
 
 // The settings menu, the dialog of the voices and the Info dialog (src/pages/settings.tsx, dialogs.tsx) in
@@ -163,10 +164,11 @@ const heading = (section: Element | undefined | null): string | null | undefined
   section && document.getElementById(section.getAttribute("aria-labelledby") ?? "")?.textContent;
 
 /** Checks that the row `id` of the menu is in its panel, with its label. */
-const checkRow = (id: string, { label, panel: panelId }: { label: string; panel: string }): void => {
+const checkRow = (id: string, { panel: panelId }: { panel: string }): void => {
+  const labels: Readonly<Record<string, string>> = uiStrings("en").menu.rows;
   expect(isItem(id)).toBe(true);
   const element = item(id);
-  expect(element.querySelector(".name")?.textContent).toBe(label);
+  expect(element.querySelector(".name")?.textContent).toBe(labels[id]);
   expect(element.closest("[data-panel]")?.getAttribute("data-panel")).toBe(panelId);
   expect(element.getAttribute("role")).toBe("menuitem");
   expect(element.getAttribute("tabindex")).toBe("-1");
@@ -288,15 +290,15 @@ test("the menu closed, open on its main panel, open on the Captions submenu, clo
 test("each row that opens a submenu is described by the note at the top of its submenu (#1266); the Narrator row has none", async () => {
   const { page } = await settingsPage(memory(), null);
   const submenus = ["captions", "speed", "advanced", "words", "colors", "mix", "mode"] as const;
-  // The list is each row of the table with a note.
-  expect(submenus).toHaveLength(Object.values(MENU_ROWS).filter((entry) => "note" in entry).length);
+  // The list is each note of the strings.
+  expect(submenus.toSorted()).toEqual(Object.keys(uiStrings("en").menu.notes).toSorted());
   for (const id of submenus) {
     const element = item(id);
     expect(element.getAttribute("data-open")).toBe(id);
     expect(element.getAttribute("aria-describedby")).toBe(`settings-note-${id}`);
     const noted = document.getElementById(`settings-note-${id}`);
     if (noted == null) throw new Error(`the page has no #settings-note-${id}`);
-    expect(noted.textContent).toBe(MENU_ROWS[id].note);
+    expect(noted.textContent).toBe(uiStrings("en").menu.notes[id]);
     expect(noted.textContent?.trim()).not.toBe("");
     expect(noted.getAttribute("aria-hidden")).toBe("true");
     expect(noted.hasAttribute("data-item")).toBe(false);
