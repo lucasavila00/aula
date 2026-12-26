@@ -29,6 +29,7 @@ use serde_json::{Value, json};
 use sha2::{Digest as _, Sha256};
 use ssri::Integrity;
 use tokio::net::TcpListener;
+use tokio::sync::{Semaphore, SemaphorePermit};
 use tokio::task::JoinHandle;
 use tokio::time::{sleep, timeout};
 use url::Url;
@@ -45,6 +46,8 @@ use crate::web_app::WebApp;
 
 #[path = "tests/queue.rs"]
 mod of_queue;
+
+use of_queue::SLOW;
 
 const ANA: &str = "ana@acme.com";
 /// The sign-in of the chat (`sign_in`). The one of the browser is 1.
@@ -87,6 +90,10 @@ fn lock_aula(fakes: &mut support::Server, version: &str) {
     fakes.shared.files.lock().unwrap().insert(path, about.to_string().into_bytes());
 }
 
+/// The installs that run at the same time. Each one makes real builds, and with more of them each build is too slow for
+/// `BUILT`.
+static PLACES: Semaphore = Semaphore::const_new(2);
+
 pub struct Install {
     pub server: Arc<Server>,
     pub git_build: Arc<GitBuild>,
@@ -98,6 +105,7 @@ pub struct Install {
     listen: [JoinHandle<std::io::Result<()>>; 2],
     /// The queue of the builds, with one place.
     pub queue: JoinHandle<()>,
+    _place: SemaphorePermit<'static>,
 }
 
 /// An origin of a test, for example `http://app.test`.
@@ -135,6 +143,7 @@ pub fn git_settings(
             builds_at_once: 1.try_into().unwrap(),
         },
         npm_registry_url: fakes.join("registry/").unwrap(),
+        narrated: Duration::from_secs(4),
     }
 }
 
@@ -148,6 +157,7 @@ pub async fn listens(app: axum::Router) -> (Url, JoinHandle<std::io::Result<()>>
 impl Install {
     /// An install that listens, with a project at `finance`. A person has `hourly` builds in an hour.
     pub async fn new(hourly: u32) -> Self {
+        let place = PLACES.acquire().await.unwrap();
         let mut fakes = support::Server::start().await;
         fakes.keep_program();
         lock_aula(&mut fakes, &support::version());
@@ -168,8 +178,17 @@ impl Install {
             files
         };
         let queue = queue::start(&git_build);
-        let mut install =
-            Self { server, git_build, fakes, databases, bucket, http: client(), listen, queue };
+        let mut install = Self {
+            server,
+            git_build,
+            fakes,
+            databases,
+            bucket,
+            http: client(),
+            listen,
+            queue,
+            _place: place,
+        };
         install.narrator(VOICE);
         install
     }
@@ -391,7 +410,8 @@ impl Install {
 
     /// The build `id` when it ended: its state and its error.
     pub async fn ended(&self, id: &BuildId) -> (String, String) {
-        let build = super::ended(&self.server, id).await.unwrap();
+        let ended = timeout(support::BUILT, super::ended(&self.server, id)).await;
+        let build = ended.unwrap_or_else(|_| panic!("the build {} did not end", id.key())).unwrap();
         (format!("{:?}", build.state), build.error.unwrap_or_default())
     }
 
@@ -629,7 +649,7 @@ async fn a_build_that_does_not_end_keeps_the_speech_that_it_made() {
             sleep(Duration::from_millis(50)).await;
         }
     };
-    timeout(Duration::from_secs(60), both).await.unwrap();
+    timeout(support::BUILT, both).await.expect("the store gets two sentences");
 
     let asked = || {
         let mut requests = shared.requests.lock().unwrap();
@@ -868,34 +888,38 @@ impl Install {
 async fn the_queue_has_the_builds_that_are_not_ended() {
     let mut install = Install::new(10).await;
     install.sign_in().await;
-    // The bundler removes a loop with no effect, so this one counts.
-    let work = "let count = 0;\nconst end = Date.now() + 3000;\nwhile (Date.now() < end) count++;";
-    install.fakes.files.insert("index.ts".to_owned(), support::video(work));
+    // The first one runs until a person stops it.
+    let index = install.fakes.files.insert("index.ts".to_owned(), support::video(SLOW)).unwrap();
     let mut commits = Vec::new();
     for at in 0..3 {
         install.fakes.files.insert("push.txt".to_owned(), at.to_string());
         let commit = install.push().await;
         let id = install.build(&commit, 1).await;
         // It is in the queue before the next push.
-        while !install.server.store.build(&id).await.unwrap().unwrap().is_active() {
-            tokio::task::yield_now().await;
-        }
-        tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+        support::until(support::SOON, "the build in the queue", async || {
+            install.server.store.build(&id).await.unwrap().unwrap().is_active()
+        })
+        .await;
+        sleep(Duration::from_millis(100)).await;
         commits.push(commit);
+        install.fakes.files.insert("index.ts".to_owned(), index.clone());
     }
     // The page until its queue is `wanted`: the commit, the state and the place of each build.
     let queue = async |wanted: Value| {
-        loop {
-            let props = install.props("/builds").await;
-            let builds = props["queue"]["builds"].as_array().unwrap();
-            let rows = builds.iter().map(|one| &one["build"]);
-            let rows: Vec<_> =
-                rows.map(|row| json!([row["commit"], row["state"], row["place"]])).collect();
-            if json!(rows) == wanted {
-                return props;
+        let comes = async {
+            loop {
+                let props = install.props("/builds").await;
+                let builds = props["queue"]["builds"].as_array().unwrap();
+                let rows = builds.iter().map(|one| &one["build"]);
+                let rows: Vec<_> =
+                    rows.map(|row| json!([row["commit"], row["state"], row["place"]])).collect();
+                if json!(rows) == wanted {
+                    return props;
+                }
+                sleep(Duration::from_millis(50)).await;
             }
-            tokio::time::sleep(std::time::Duration::from_millis(50)).await;
-        }
+        };
+        timeout(support::BUILT, comes).await.unwrap_or_else(|_| panic!("the queue is not {wanted}"))
     };
     let [one, two, three] = &commits[..] else { unreachable!() };
     let props =
@@ -914,9 +938,13 @@ async fn the_queue_has_the_builds_that_are_not_ended() {
     assert_eq!(draft["check"]["place"], 2);
 
     // The first one ends: it is in the list below, and the places move up.
+    let first = install.build(one, 1).await;
+    let first = install.server.store.build(&first).await.unwrap().unwrap();
+    super::stop(&install.server, &first, Actor::web(&ana())).await.unwrap();
     let props = queue(json!([[two, "running", null], [three, "queued", 1]])).await;
     assert_eq!(props["builds"]["total"], 1);
     assert_eq!(props["builds"]["items"][0]["commit"], json!(one));
+    queue(json!([[three, "running", null]])).await;
     let props = queue(json!([])).await;
     assert_eq!(json!([props["queue"]["inUse"], props["builds"]["total"]]), json!([0, 3]));
 }
@@ -925,11 +953,11 @@ async fn the_queue_has_the_builds_that_are_not_ended() {
 async fn a_signed_in_person_reads_the_log_of_a_build_while_it_runs() {
     let mut install = Install::new(10).await;
     install.sign_in().await;
-    // It prints, and works for some seconds. The bundler removes a loop with no effect, so this one counts.
+    // It prints, and works for a moment. The bundler removes a loop with no effect, so this one counts.
     let code = r#"console.log("  12:3 warning[layout-tiny]: tiny text\n  14:1 error[layout-frame]: out of the frame");
 console.log("\u001b[31m<script>alert(1)</script>\u001b[0m");
 let count = 0;
-const end = Date.now() + 4000;
+const end = Date.now() + 1000;
 while (Date.now() < end) count++;"#;
     install.fakes.files.insert("index.ts".to_owned(), support::video(code));
     install.occupy().await;
@@ -944,21 +972,24 @@ while (Date.now() < end) count++;"#;
     assert_eq!(queue, [(&json!("queue"), &Value::Null)]);
     install.free().await;
     let script = json!("<script>alert(1)</script>");
-    let (next, count) = loop {
-        let log = install.lines(&page, 0).await;
-        let lines = log["lines"].as_array().unwrap();
-        if let Some(line) = lines.iter().find(|line| line["text"] == script) {
-            assert_eq!((&line["step"], &line["level"]), (&json!("aula build"), &json!(null)));
-            let level = |text: &str| {
-                let line = lines.iter().find(|line| line["text"] == text);
-                line.unwrap_or_else(|| panic!("no {text}: {lines:?}"))["level"].clone()
-            };
-            assert_eq!(level("  12:3 warning[layout-tiny]: tiny text"), "warning");
-            assert_eq!(level("  14:1 error[layout-frame]: out of the frame"), "error");
-            break (log["next"].as_u64().unwrap(), lines.len());
+    let shown = async {
+        loop {
+            let log = install.lines(&page, 0).await;
+            let lines = log["lines"].as_array().unwrap();
+            if let Some(line) = lines.iter().find(|line| line["text"] == script) {
+                assert_eq!((&line["step"], &line["level"]), (&json!("aula build"), &json!(null)));
+                let level = |text: &str| {
+                    let line = lines.iter().find(|line| line["text"] == text);
+                    line.unwrap_or_else(|| panic!("no {text}: {lines:?}"))["level"].clone()
+                };
+                assert_eq!(level("  12:3 warning[layout-tiny]: tiny text"), "warning");
+                assert_eq!(level("  14:1 error[layout-frame]: out of the frame"), "error");
+                break (log["next"].as_u64().unwrap(), lines.len());
+            }
+            sleep(Duration::from_millis(50)).await;
         }
-        tokio::time::sleep(std::time::Duration::from_millis(50)).await;
     };
+    let (next, count) = timeout(support::BUILT, shown).await.expect("the page shows the line");
     assert!(install.server.store.build(&id).await.unwrap().unwrap().is_active());
 
     // Only who can open the page gets the log.

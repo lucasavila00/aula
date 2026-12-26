@@ -466,3 +466,45 @@ test("the scene stores no frame of a Transform between an open and a closed shap
   expect(kinds.toSorted()).toEqual(["HOLD", "MORPH"]);
   expect(error).toBeLessThan(0.012);
 });
+
+test("the scene stores no frame of a MoveAlongPath, also when its path changes its colour", async () => {
+  await using _opened = await videoRun(await pageEngine());
+  const { kinds, error } = await sceneOf((s) => {
+    const dot = m.Dot();
+    const loop = m.Circle({ radius: 1 });
+    const label = m.VGroup(m.Square(), m.Circle({ radius: 0.2 }));
+    s.add(dot, loop, label);
+    s.play(m.MoveAlongPath(dot, loop), loop.animate.setColor(m.BLUE));
+    s.play(m.MoveAlongPath(label, m.Arc({ radius: 2, angle: 3 }), { reverseRateFunction: true }));
+  });
+  expect(kinds.toSorted()).toEqual(["ALONG", "HOLD", "TRANSFORM"]);
+  expect(error).toBeLessThan(0.01);
+});
+
+test("a MoveAlongPath follows a path that moves in the same play", async () => {
+  await using _opened = await videoRun(await pageEngine());
+  const { error } = await sceneOf((s) => {
+    const dot = m.Dot();
+    const loop = m.Circle({ radius: 1 });
+    const pair = m.VGroup(m.Square(), m.Circle({ radius: 0.5 }));
+    s.add(dot, loop, pair);
+    s.play(m.MoveAlongPath(dot, loop), loop.animate.shift([2, 0]));
+    s.play(m.AnimationGroup(loop.animate.shift([-2, 0]), m.MoveAlongPath(dot, loop)));
+    // The path is a part of the object that moves.
+    s.play(m.MoveAlongPath(pair, pair.submobjects[1] ?? loop));
+  });
+  expect(error).toBeLessThan(0.01);
+});
+
+test("the scene stores no frame of a Rotating, which turns about the place of the object when it begins", async () => {
+  await using _opened = await videoRun(await pageEngine());
+  const { kinds, error } = await sceneOf((s) => {
+    const group = m.VGroup(m.Square(), m.Circle({ radius: 0.3, fillOpacity: 0.5 }).shift([2, 0]));
+    s.add(group);
+    s.play(m.Succession(group.animate.shift([1, 0]), m.Rotating(group, { aboutEdge: m.UR, runTime: 1 })));
+    s.play(m.Rotating(group, { aboutPoint: [1, 2], angle: -2, runTime: 1, rateFunc: m.smooth }));
+    expect(group.getCenter()[0]).not.toBeCloseTo(0);
+  });
+  expect(kinds.toSorted()).toEqual(["HOLD", "TRANSFORM"]);
+  expect(error).toBeLessThan(0.01);
+});

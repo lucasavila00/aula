@@ -161,7 +161,7 @@ test("a point above the limit passes only with the error of the limit", () => {
   expect(verdict([...plain, above({ kind: "ok" })], limited).causes).toHaveLength(1);
 });
 
-test("each case draws at a small size with no diagnostic", { tags: "program", timeout: 60_000 }, async () => {
+test("each case draws at a small size with no diagnostic", { tags: "program", timeout: 30_000 }, async () => {
   await using folder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-stress-"));
   await writeStress(
     folder.path,

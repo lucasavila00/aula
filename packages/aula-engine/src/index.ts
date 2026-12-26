@@ -146,17 +146,8 @@ export type {
   NativeG2pCapability,
 } from "./files.ts";
 export type { BedPick } from "./generated/interfaces/aula-engine-music.js";
-export type {
-  CueSpeech,
-  MeasuredCue,
-  MeasuredSentence,
-  Sentence,
-  SentenceSpeech,
-  SentenceTime,
-  TokenBatch,
-  VoiceAnswer,
-  VoiceCall,
-} from "./generated/interfaces/aula-engine-tts.js";
+export type { CueSpeech, Sentence, SentenceSpeech, TokenBatch } from "./generated/interfaces/aula-engine-tts.js";
+export type { CueTime, MeasuredCue } from "./generated/narration.ts";
 export type { DownloadFailure, ViewName } from "./generated/interfaces/aula-engine-site.js";
 export type {
   BedDucks,
@@ -238,7 +229,7 @@ export {
   VIEWS,
   WHITE,
 } from "./generated/constants.ts";
-export { getTexMemoized } from "./tex.ts";
+export { getTexMemoized, texClientOf } from "./tex.ts";
 export type { TexCapability, TexClient } from "./tex.ts";
 export {
   chapterNarration,

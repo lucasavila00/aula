@@ -127,22 +127,23 @@ test("the narrator speaks the words of the cue, and the word times are on the wr
     ["3.", 7],
   ]);
   // The clock with no audio puts the words at the same places.
-  const { samples, sampleRate, words: times } = speech(cue.words);
+  const { samples, words: times } = speech(cue.words);
   expect(
     timeChapter(
       tested,
       [cue],
-      [{ samples: samples.length, sampleRate, words: times, sentences: undefined }],
+      [{ samples: samples.length, words: times, sentences: undefined }],
+      10,
     ).cues[0]?.words.map((w) => [w.text, w.startFrame]),
   ).toEqual(words);
   // The words that the narrator spoke go to the cue: the engine counts them.
   expect(
-    timeChapter(tested, [cue], [{ samples: samples.length, sampleRate, words: times, spoken: 7, sentences: undefined }])
-      .cues[0]?.spoken,
+    timeChapter(tested, [cue], [{ samples: samples.length, words: times, spoken: 7, sentences: undefined }], 10).cues[0]
+      ?.spoken,
   ).toBe(7);
   // A clock with no word times (an estimate) gives none.
   expect(
-    timeChapter(tested, [cue], [{ samples: 8, sampleRate, words: undefined, sentences: undefined }]).cues[0]?.words,
+    timeChapter(tested, [cue], [{ samples: 8, words: undefined, sentences: undefined }], 10).cues[0]?.words,
   ).toEqual([]);
 });
 
@@ -175,8 +176,8 @@ test("the start of each sentence of a speech reaches its cue, and the clock give
     { word: 0, startFrame: 0 },
     { word: 2, startFrame: 2 },
   ]);
-  const timing = { samples: spoken.samples.length, sampleRate: 10, words: spoken.words, sentences: spoken.sentences };
-  expect(timeChapter(tested, [cue], [timing]).cues[0]?.sentences).toEqual(narration.cues[0]?.sentences);
+  const timing = { samples: spoken.samples.length, words: spoken.words, sentences: spoken.sentences };
+  expect(timeChapter(tested, [cue], [timing], 10).cues[0]?.sentences).toEqual(narration.cues[0]?.sentences);
   // Another number of sentence starts is an error.
   expect(() => narratedChapter(tested, [cue], [{ ...spoken, sentences: Uint32Array.of(0) }])).toThrow(
     'the narrator gave 1 sentence starts for the 2 sentences of "It runs. Then stops."',

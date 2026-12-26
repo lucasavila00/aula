@@ -23,14 +23,14 @@ const TEXTS = {
 
 test.for(["en", "pt-BR", "es"] as const)(
   "%s: the program speaks as a page does",
-  { tags: ["program"], timeout: 240_000 },
+  { tags: ["program"], timeout: 30_000 },
   async (language) => {
     const tested = await pageEngine();
     const { site, tts } = getEngine(tested);
     const sentences = TEXTS[language].map((plain) => ({ words: plain.split(" "), plain }));
     const cues = sentences.map(({ words }) => ({ words, plain: words, sentences: Uint32Array.of(0) }));
     const speak = await programSpeech(tested, language, cues);
-    const saved = await savedSentences(language, TEXTS[language]);
+    const saved = await savedSentences(tested, language, TEXTS[language]);
     const capabilities = voiceBag(sharedStorage);
     const file = site.voiceFiles(language)[0];
     const weights = file == null ? null : await capabilities.assets.hosted(file);

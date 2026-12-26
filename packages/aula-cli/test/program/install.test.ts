@@ -189,7 +189,7 @@ async function installIn({ make, script, none, mode }: Omit<Case, "name" | "code
   };
 }
 
-test.each(CASES)("install in $name", { tags: ["program"], timeout: 30_000 }, async (one) => {
+test.each(CASES)("install in $name", { tags: ["program"], timeout: 10_000 }, async (one) => {
   await using made = await installIn(one);
   const { folder, env, plain } = made;
   const run = (...more: string[]) => {
@@ -237,7 +237,7 @@ export default AulaChapter({
 `,
 };
 
-test("a video in a new folder has no type error", { tags: ["program"], timeout: 120_000 }, async () => {
+test("a video in a new folder has no type error", { tags: ["program"], timeout: 10_000 }, async () => {
   await using made = await installIn({ make: nothing });
   const { folder, env } = made;
   expect(spawnSync(AULA, ["install"], { cwd: folder, env }).status).toBe(0);
@@ -252,13 +252,13 @@ test("a video in a new folder has no type error", { tags: ["program"], timeout: 
 
 test.each(["SIGINT", "SIGTERM"] as const)(
   "%s of the terminal stops install and its package manager",
-  { tags: ["program"], timeout: 120_000 },
+  { tags: ["program"], timeout: 10_000 },
   async (signal) => {
     await using made = await installIn({ make: nothing, script: "#!/bin/sh\necho started\nexec /bin/sleep 60\n" });
     const { folder, env } = made;
     const child = spawn(AULA, ["install"], { cwd: folder, detached: true, env, stdio: ["ignore", "pipe", "ignore"] });
     // The output closes when the last process that has it ends: the package manager too.
-    const ends = once(child, "close", { signal: AbortSignal.timeout(30_000) });
+    const ends = once(child, "close", { signal: AbortSignal.timeout(5_000) });
     await once(child.stdout, "data");
     if (child.pid == null) throw new Error("the program did not start");
     process.kill(-child.pid, signal);

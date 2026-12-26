@@ -1600,20 +1600,10 @@ export function PhaseFlow(
   return a;
 }
 
-/** Manim `MoveAlongPath`: the center goes along the path. */
-class AlongPath extends Animation {
-  path: Mobject | undefined | null;
-  override interpolateMobject(alpha: number): void {
-    const p = this.path?.pointFromProportion(this.rateFunc(alpha));
-    if (p != null) this.mobject?.moveTo(p);
-  }
-}
-
 /** Moves the center of the mobject along `path` (Manim `MoveAlongPath`). */
 export function MoveAlongPath(mobject: Mobject, path: Mobject, opts: AnimationOptions = {}): Animation {
-  const a = new AlongPath(mobject, { suspendMobjectUpdating: false, ...opts });
-  a.path = path;
-  return a;
+  const options = { suspendMobjectUpdating: false, ...opts };
+  return engineAnimation(Animation, engine().moveAlongPath(raw(mobject), raw(path)), mobject, options, {});
 }
 
 // --- numbers --------------------------------------------------------------------------
@@ -1696,19 +1686,6 @@ export function Rotate(mobject: Mobject, angle: number = PI, opts: RotateOptions
   );
 }
 
-/** Manim `Rotating`: turns by `angle` over the run time. */
-class RotatingAnimation extends Animation {
-  angle = TAU;
-  about: { aboutPoint?: Point | null | undefined; aboutEdge?: Point | null | undefined } = {};
-  override interpolateMobject(alpha: number): void {
-    const m = this.mobject;
-    const start = this.startingMobject;
-    if (m == null || start == null) return;
-    m.become(start);
-    m.rotate(this.rateFunc(alpha) * this.angle, { aboutPoint: aboutOf(m, this.about) });
-  }
-}
-
 /** Turns the mobject by `angle` (TAU) over the run time (Manim `Rotating`; 5 seconds, rate
  * `linear`). */
 export function Rotating(
@@ -1719,12 +1696,9 @@ export function Rotating(
     aboutEdge?: Point | null | undefined;
   } = {},
 ): Animation {
-  const { angle: givenAngle, aboutPoint, aboutEdge, ...rest } = opts;
-  const angle = givenAngle ?? TAU;
-  const a = new RotatingAnimation(mobject, { runTime: 5, rateFunc: linear, ...rest });
-  a.angle = angle;
-  a.about = { ...(aboutPoint == null ? {} : { aboutPoint }), ...(aboutEdge == null ? {} : { aboutEdge }) };
-  return a;
+  const { angle, aboutPoint, aboutEdge, ...rest } = opts;
+  const handle = engine().rotating(raw(mobject), angle ?? TAU, aboutPoint, aboutEdge ?? [0, 0]);
+  return engineAnimation(Animation, handle, mobject, { runTime: 5, ...rest }, { rate: linear });
 }
 
 // --- specialized ----------------------------------------------------------------------

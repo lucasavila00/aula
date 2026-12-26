@@ -18,7 +18,6 @@ import {
 } from "aula-engine";
 import type { LogCapability } from "aula-engine/capability";
 import { type ChapterWork, chapterWork } from "aula-video";
-import type { NarratorCapability } from "aula-voice";
 import type { FsCapability } from "aula-voice/program";
 
 import type { IsolatesCapability, RepositoryModulesCapability } from "./capabilities.ts";
@@ -56,7 +55,7 @@ export interface ChapterPrint {
 interface ChapterIsolates extends ChapterWork, ChapterPrint, Disposable {}
 
 /** The steps, in the order of a check. */
-const STEPS: readonly (keyof ChapterWork)[] = ["read", "order", "time", "draw"];
+const STEPS: readonly (keyof ChapterWork)[] = ["read", "order", "draw"];
 
 /** The work on the chapters `only` (all when null) of the videos of `built`, in other isolates. The steps of one chapter
  * follow each other: a second isolate for the same chapter takes more time to start than it saves. */
@@ -101,7 +100,6 @@ export function chapterIsolates(
   return {
     read: step("read"),
     order: step("order"),
-    time: step("time"),
     draw: step("draw"),
     print,
     [Symbol.dispose]: print,
@@ -111,9 +109,7 @@ export function chapterIsolates(
 /** The steps of `chapterIsolates` in one isolate: it loads the videos of `start`, and gives the function that does a
  * step. The caller has an aula run open (`videoRun`). */
 export async function serveChapters(
-  capabilities: Capabilities<
-    AssetsCapability | FsCapability | NarratorCapability | RepositoryModulesCapability | RunStorageCapability
-  >,
+  capabilities: Capabilities<AssetsCapability | FsCapability | RepositoryModulesCapability | RunStorageCapability>,
   { repository, videos: ids, only }: ChapterStart,
 ): Promise<(call: ChapterCall) => Promise<ChapterAnswer>> {
   const { videos, host } = await loadCopy(capabilities, repository);

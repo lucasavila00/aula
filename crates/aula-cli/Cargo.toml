@@ -19,12 +19,16 @@ aula-diagnostic.workspace = true
 aula-runtime.workspace = true
 nix = { version = "0.32", default-features = false, features = ["signal"] }
 rustix = { version = "1", features = ["fs", "process", "stdio"] }
-serde = { version = "1", features = ["derive"] }
 serde_json.workspace = true
 signal-hook = { version = "0.4", default-features = false }
 
 [build-dependencies]
 serde_json.workspace = true
+
+[target.'cfg(target_os = "linux")'.dependencies]
+libmimalloc-sys = { version = "0.1", default-features = false, features = ["extended"] }
+# `override`: V8 and the C code use it too. `no_thp`: no pages of 2 MB, which make the peak memory much larger.
+mimalloc = { version = "0.1", default-features = false, features = ["no_thp", "override"] }
 
 [lints]
 workspace = true

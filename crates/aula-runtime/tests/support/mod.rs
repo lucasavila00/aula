@@ -21,7 +21,7 @@ pub fn program(modules: &BTreeMap<String, Module>, limits: Limits) -> Program<'_
         modules,
         entry: "main.js",
         limits,
-        step: Duration::from_secs(60),
+        step: Duration::from_secs(10),
         kept: Arc::new(Kept::new(4)),
         stop: RunStop::default(),
     }

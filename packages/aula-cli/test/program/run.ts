@@ -32,8 +32,11 @@ export interface Ran {
 }
 
 /** A new temporary folder. */
-export async function temporary() {
-  const folder = await fs.mkdtempDisposable(path.join(await fs.realpath(os.tmpdir()), "aula-program-"));
+export const temporary = () => temporaryIn(os.tmpdir());
+
+/** A new temporary folder in `parent`. */
+export async function temporaryIn(parent: string) {
+  const folder = await fs.mkdtempDisposable(path.join(await fs.realpath(parent), "aula-program-"));
   return {
     at: (...names: string[]): string => path.join(folder.path, ...names),
     [Symbol.asyncDispose]: () => folder[Symbol.asyncDispose](),
@@ -96,14 +99,50 @@ export async function newCache(folder: string): Promise<string> {
 /** The exit code of a command and all its text. */
 export const said = ({ code, stdout, stderr }: Ran): string => `${stdout}${stderr}exit ${String(code)}\n`;
 
+/** Starts `aula <args>` in `cwd`, and waits until its stdout has `text`: a test does something while it runs. */
+export async function startAula(
+  args: readonly string[],
+  { cwd, env, text }: { cwd: string; env: Readonly<Record<string, string>>; text: string },
+) {
+  const child = spawn(AULA, args, { cwd, env: { ...process.env, ...env }, stdio: ["ignore", "pipe", "pipe"] });
+  const closed = once(child, "close");
+  const stderr = consumers.text(child.stderr);
+  let stdout = "";
+  for await (const chunk of child.stdout.iterator({ destroyOnReturn: false })) {
+    stdout += String(chunk);
+    if (stdout.includes(text)) break;
+  }
+  child.stdout.resume();
+  return {
+    child,
+    /** Its exit code and its stderr, when no process has its stdout and its stderr. */
+    ended: async () => {
+      const [code] = await closed;
+      return { code, stderr: await stderr };
+    },
+  };
+}
+
 /** Runs `aula <args>` in `cwd` with `input` on its stdin. It writes its files in `out`, which is not there
  * before the call and after it. */
 export async function aula(
   args: readonly string[],
-  { cwd, out, input, env }: { cwd: string; out: string; input: string; env: Readonly<Record<string, string>> },
+  {
+    cwd,
+    out,
+    input,
+    env,
+    program,
+  }: {
+    cwd: string;
+    out: string;
+    input: string;
+    env: Readonly<Record<string, string>>;
+    program?: string | null | undefined;
+  },
 ): Promise<Ran> {
   await fs.mkdir(out);
-  const child = spawn(AULA, args, { cwd, env: { ...process.env, ...env } });
+  const child = spawn(program ?? AULA, args, { cwd, env: { ...process.env, ...env } });
   child.stdin.on("error", () => undefined);
   child.stdin.end(input);
   const [stdout, stderr, [code]] = await Promise.all([

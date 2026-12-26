@@ -100,32 +100,30 @@ function cueOf(sentences: readonly string[]): ScriptCue {
 
 test.for(["en", "pt-BR", "es"] as const)(
   "%s: the predicted time is near the time of the audio, and the cut keeps the quiet sound around each sentence",
-  { tags: ["program"], timeout: 600_000 },
+  { tags: ["program"], timeout: 30_000 },
   async (language) => {
     await using _run = await videoRun(await pageEngine());
-    const { tts } = getEngine(tested);
     const speak = await programSpeech(
       tested,
       language,
       SENTENCES[language].map((plain) => cueOf([plain])),
     );
-    const saved = await savedSentences(language, SENTENCES[language]);
+    const saved = await savedSentences(tested, language, SENTENCES[language]);
     const voice = await plainVoice(language);
     for (const [i, plain] of SENTENCES[language].entries()) {
       const sentence = { words: plain.split(" "), plain };
       const speech = await speak(sentence);
-      const { samples, sound, tokens, frames } = saved[i] ?? fault(`no saved sentence for ${plain}`, "build it");
+      const { samples, sound, tokens, frames, predicted } =
+        saved[i] ?? fault(`no saved sentence for ${plain}`, "build it");
       expect(speech.samples).toHaveLength(samples);
-      const time = tts.placeTime(sentence, language, Uint32Array.from(frames));
-      if (time.tag !== "time") throw new Error(`no time of ${plain}`);
       // The voice does not end a sentence exactly where its lengths say: the largest difference that we measured in
       // 67 sentences of the three languages is 0.17 s. A word inside a sentence has the same place in the audio in
       // both, but its time counts from the start of the sound: the measured start and the predicted one differ by at
       // most 0.05 s in these sentences.
-      expect(Math.abs(samples - time.val.samples) / RATE).toBeLessThanOrEqual(0.2);
-      expect(speech.words).toHaveLength(time.val.words.length);
+      expect(Math.abs(samples - predicted.samples) / RATE).toBeLessThanOrEqual(0.2);
+      expect(speech.words).toHaveLength(predicted.words.length);
       for (const [word, at] of speech.words.entries())
-        expect(Math.abs(at - (time.val.words[word] ?? 0)) / RATE).toBeLessThanOrEqual(0.06);
+        expect(Math.abs(at - (predicted.words[word] ?? 0)) / RATE).toBeLessThanOrEqual(0.06);
       // All the audio of the model: a sound from its first sample to its last one has all of it between the margins.
       const length = frames.reduce((sum, count) => sum + count, 0) * HOP;
       const whole = voice.speak(Uint32Array.from([0, length, ...tokens, ...frames]));
@@ -139,7 +137,7 @@ test.for(["en", "pt-BR", "es"] as const)(
 
 test(
   "a wait at the first word of a later sentence comes before the margin of that sentence",
-  { tags: ["program"], timeout: 600_000 },
+  { tags: ["program"], timeout: 10_000 },
   async () => {
     await using _run = await videoRun(await pageEngine());
     // Two sentences with soft onsets: the wait placement is the same for every sentence.
@@ -220,7 +218,7 @@ function soundAfter(samples: Float32Array, from: number): number {
 
 test.for(["en", "pt-BR", "es"] as const)(
   "%s: a move starts 0.1 s before the viewer hears its word",
-  { tags: ["program"], timeout: 600_000 },
+  { tags: ["program"], timeout: 10_000 },
   async (language) => {
     await using _run = await videoRun(await pageEngine());
     await using _lazies = Lazy.scope();

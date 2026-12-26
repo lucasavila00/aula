@@ -37,9 +37,27 @@ The JavaScript reads all the other ones.
 | --- | --- |
 | `aula --commit` | It prints the hash of the commit that the program is made from. |
 | `aula --highlight` | It reads the argument of `host.highlight` as JSON on stdin, and prints its answer. The tests of `m.Code` that run in Node get their colours from it. |
+| `--isolation <none or process>` | On a command that runs the code of a video: the process that runs it (below). The default is `none`. |
 | `aula daemon run <socket>` | It is the daemon ([`aula-daemon`](../aula-daemon)): a process that stays open and runs the commands of its clients. Its stdin is the socket at the path `<socket>`, on which it listens. |
+| `aula daemon run --once` | It is a daemon for one command. The messages are on its stdin and its stdout, and it ends with the command. |
 | `aula daemon status` | It shows the daemon of this build of the program. |
 | `aula daemon stop` | It ends that daemon. |
+
+### Where a command runs
+
+| Command | Where it runs |
+| --- | --- |
+| `check`, `timeline`, `preview`, `draw`, `build`, `export` and `mix`: they run the code of a video | In a daemon |
+| `install`, `narrate`, `--help` and `--version` | In the process of the command |
+
+The first ones always send one message to a daemon and print its answers (`src/client.rs`). The trait `Runner` is the
+daemon. Each runner gets the same bytes ([`aula-daemon-contract`](../aula-daemon-contract)), and the same code runs
+the command ([`aula-daemon`](../aula-daemon)):
+
+| Runner | When | The connection |
+| --- | --- | --- |
+| `SharedDaemon` | `--isolation none`, the default | A socket. The command starts the daemon when none runs (`src/daemon.rs`). |
+| `OwnDaemon` | `--isolation process`, and `AULA_SERVER` | The stdin and the stdout of `aula daemon run --once`, a child of the command. It makes no socket, because the sandbox of an agent can forbid them. |
 
 ### The time zone and the language
 
@@ -57,7 +75,8 @@ of the person.
 There is no program for Windows (WSL runs the Linux one) and none for a Mac with an Intel processor.
 `packages/dev-scripts/pack-program.sh` builds the program of a release. Linux builds the one for macOS too,
 with Zig and the names of the functions in `macos-sdk/` (`packages/dev-scripts/build-aula.ts`). CI runs all
-the tests on Linux x64, and one export of a video on each of the other two: on a Mac, one time each day.
+the tests on Linux x64, and one export of a video on each of the other two. On a Mac it also runs the tests of the
+daemon, one time each day.
 
 ### The start
 

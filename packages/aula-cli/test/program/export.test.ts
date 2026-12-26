@@ -88,7 +88,7 @@ async function exporting() {
 
 test(
   "export writes a video with the voice, the frames and the captions, and a second export speaks nothing",
-  { tags: ["program"], timeout: 120_000 },
+  { tags: ["program"], timeout: 30_000 },
   async () => {
     await using made = await exporting();
     const done = await made.export();
@@ -138,7 +138,7 @@ test(
   },
 );
 
-test("export --captions picture draws the captions", { tags: ["program"], timeout: 120_000 }, async () => {
+test("export --captions picture draws the captions", { tags: ["program"], timeout: 30_000 }, async () => {
   await using made = await exporting();
   const done = await made.export("--captions", "picture");
   expect([done.code, [...done.files.keys()]]).toEqual([0, ["a.mp4"]]);
@@ -158,7 +158,7 @@ test.each([
     script: '#!/bin/sh\nfor arg; do [ "$arg" = -version ] && exit 0; done\necho "no codec" >&2\nexit 3\n',
     error: /ffmpeg failed: no codec/,
   },
-])("$name is an error", { tags: ["program"], timeout: 120_000 }, async ({ script, error }) => {
+])("$name is an error", { tags: ["program"], timeout: 10_000 }, async ({ script, error }) => {
   await using temp = await temporary();
   await fs.mkdir(temp.at("bin"));
   if (script != null) await fs.writeFile(temp.at("bin/ffmpeg"), script, { mode: 0o755 });

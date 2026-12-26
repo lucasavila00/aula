@@ -47,8 +47,17 @@ export default AulaChapter({ id: "chapter", heading: say\`One\`, metaphor: "a sq
     show\`a square\`\`50%\`((s) => { s.play(m.FadeIn(m.Square())); })] });`,
 });
 
-/** The sentences `texts` as `aula build` measures and saves them for the voice of a page. */
-export async function savedSentences(language: NarrationLanguage, texts: readonly string[]): Promise<SpeechSentence[]> {
+/** A sentence that `aula build` measures and saves for the voice of a page, with the time that it predicted before. */
+interface SavedSentence extends SpeechSentence {
+  predicted: { samples: number; words: readonly number[] };
+}
+
+/** The sentences `texts` as `aula build` saves them. */
+export async function savedSentences(
+  capabilities: Capabilities<RunStorageCapability>,
+  language: NarrationLanguage,
+  texts: readonly string[],
+): Promise<SavedSentence[]> {
   await using temp = await temporary();
   await writeFiles(temp.at("repository"), repository(language, texts));
   const env = { ...NO_PROGRAMS, AULA_CACHE: await newCache(temp.at("cache")) };
@@ -64,6 +73,17 @@ export async function savedSentences(language: NarrationLanguage, texts: readonl
   const sentences = chapters.flatMap(({ sound }) =>
     sound.kind === "spoken" ? sound.cues.flatMap((cue) => cue.sentences) : [],
   );
-  // The first one is the heading.
-  return sentences.slice(-texts.length);
+  const { site, tts } = getEngine(capabilities);
+  const [version] = await fs.readdir(temp.at("cache", "aula-times"));
+  // The first sentence is the heading.
+  const saved = sentences.slice(-texts.length).entries();
+  return Promise.all(
+    Array.from(saved, async ([i, sentence]) => {
+      const plain = texts[i] ?? "";
+      const name = tts.speechHash(site.defaultVoice(language), language, { words: plain.split(" "), plain });
+      const file = temp.at("cache", "aula-times", version ?? "", `${name}.json`);
+      const time: { spoken: SavedSentence["predicted"] } = JSON.parse(await fs.readFile(file, "utf8"));
+      return { ...sentence, predicted: time.spoken };
+    }),
+  );
 }

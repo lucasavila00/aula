@@ -1,11 +1,14 @@
 //! A build on a server (the variable `AULA_SERVER`): what the code of other people gets.
 
+use std::collections::BTreeMap;
 use std::io::{self, ErrorKind};
 use std::sync::Arc;
 use std::time::Duration;
 
-use aula_runtime::{Env, Folders, Limits, MayFetch};
+use aula_runtime::{Disk, Env, Files, Folders, Limits, MayFetch};
 use serde::Deserialize;
+
+use crate::machine;
 
 /// The variable that a server sets.
 const VARIABLE: &str = "AULA_SERVER";
@@ -18,24 +21,26 @@ pub struct Server {
     /// The origins that the code can send a request to, for example `https://videos.example.com`.
     origins: Vec<String>,
     /// The most memory of the code in bytes: its JavaScript heap, array buffers and WebAssembly memories.
-    pub memory: usize,
+    memory: usize,
     /// The most time of the run in seconds.
     seconds: u64,
 }
 
 impl Server {
-    /// The server that started this program, or `None` for a person.
-    pub fn of(env: &Env) -> io::Result<Option<Self>> {
-        let Some(value) = env.variables.get(VARIABLE) else { return Ok(None) };
+    /// The server that started the command, or `None` for a person.
+    ///
+    /// # Errors
+    ///
+    /// The value of the variable is wrong.
+    pub fn of(variables: &BTreeMap<String, String>) -> io::Result<Option<Self>> {
+        let Some(value) = variables.get(VARIABLE) else { return Ok(None) };
         serde_json::from_str(value)
             .map(Some)
             .map_err(|error| io::Error::other(format!("{VARIABLE}: {error}")))
     }
 
-    pub fn limits(&self) -> Limits {
-        Limits::Run { memory: self.memory, time: Duration::from_secs(self.seconds) }
-    }
-
+    /// The addresses that the code can reach.
+    #[must_use]
     pub fn may_fetch(&self) -> MayFetch {
         let origins = self.origins.clone();
         Arc::new(move |url| {
@@ -45,11 +50,26 @@ impl Server {
     }
 }
 
-/// The folders of a build: the current folder, the asset cache and the folder of the temporary files.
-pub fn folders(env: &Env) -> io::Result<Folders> {
+/// The files and the limits of a command: those of a build when a server started it, and else `disk` and the memory of
+/// the computer.
+///
+/// # Errors
+///
+/// A folder of the build is not there.
+pub fn files_and_limits(
+    server: Option<&Server>,
+    env: &Env,
+    disk: Disk,
+) -> io::Result<(Arc<dyn Files>, Limits)> {
+    let Some(server) = server else {
+        return Ok((Arc::new(disk), Limits::Machine { memory: machine::most_memory() }));
+    };
     let cache = env.variables.get("AULA_CACHE");
     let cache = cache.ok_or_else(|| io::Error::other(format!("{VARIABLE} needs AULA_CACHE")))?;
-    Folders::open([&env.cwd, cache, &env.temp])
+    // The current folder, the asset cache and the folder of the temporary files.
+    let folders = Folders::open([&env.cwd, cache, &env.temp])?;
+    let time = Duration::from_secs(server.seconds);
+    Ok((Arc::new(folders), Limits::Run { memory: server.memory, time }))
 }
 
 pub fn refused(why: &str) -> io::Error {

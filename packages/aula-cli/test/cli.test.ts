@@ -13,7 +13,7 @@ import { aulaJson, CHAPTER, ONE_CHAPTER, videoModule, writtenRepository } from "
 describe("aula CLI", () => {
   test(
     "--repository from another folder: the sources of a paragraph are paths from the repository, not from the working directory",
-    { timeout: 60_000, tags: "program" },
+    { timeout: 10_000, tags: "program" },
     async () => {
       await using written = await writtenRepository({
         "aula.json": aulaJson({}),
@@ -40,7 +40,7 @@ describe("aula CLI", () => {
 
   test(
     "another version of @beff/aula stops each command with version-mismatch; --version still prints",
-    { timeout: 60_000, tags: "program" },
+    { timeout: 10_000, tags: "program" },
     async () => {
       await using temp = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-mismatch-"));
       const folder = path.join(temp.path, "node_modules", "@beff", "aula");
@@ -68,7 +68,7 @@ describe("aula CLI", () => {
 
   test(
     "a closed output pipe does not stop a command: it runs to the end, with no error",
-    { timeout: 60_000, tags: "program" },
+    { timeout: 10_000, tags: "program" },
     async () => {
       // As `aula timeline --video first-video | head -0` in fixtures: the reader closes stdout before the first line.
       const child = spawn(AULA, ["timeline", "--video", "first-video"], {
