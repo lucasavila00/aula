@@ -23,7 +23,7 @@ const TEXTS = {
 
 test.for(["en", "pt-BR", "es"] as const)(
   "%s: the program speaks as a page does",
-  { tags: ["program"], timeout: 240_000 },
+  { tags: ["program"], timeout: 30_000 },
   async (language) => {
     const tested = await pageEngine();
     const { site, tts } = getEngine(tested);

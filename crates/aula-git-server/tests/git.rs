@@ -617,19 +617,19 @@ fn the_client_goes_away() {
         .unwrap()
         .stdout;
     let body = push_body(&commit, "report-status side-band-64k", &pack);
-    let minute = Duration::from_secs(60);
+    let most = Duration::from_secs(5);
     let connection = send(&site, "POST", RECEIVE_PACK, &headers("ana"), &body);
     // A server that did not start the request can drop it with its connection. From here it runs.
     let started = site.pushes.started.lock().unwrap();
     let (started, _) =
-        site.pushes.starts.wait_timeout_while(started, minute, |started| *started == 0).unwrap();
+        site.pushes.starts.wait_timeout_while(started, most, |started| *started == 0).unwrap();
     assert_eq!(*started, 1, "the server did not start the push");
     drop(started);
     // Nothing reads the answer.
     drop(connection);
     let pushes = site.pushes.all.lock().unwrap();
     let (pushes, _) =
-        site.pushes.added.wait_timeout_while(pushes, minute, |all| all.is_empty()).unwrap();
+        site.pushes.added.wait_timeout_while(pushes, most, |all| all.is_empty()).unwrap();
     assert_eq!(pushes.len(), 1, "the server told of no push");
     drop(pushes);
     assert_eq!(site.at("refs/heads/raw"), Some(commit.clone()));

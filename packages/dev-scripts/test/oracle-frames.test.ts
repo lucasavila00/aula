@@ -451,7 +451,7 @@ function betweenTapeFrames(oracle: SceneFile): Set<number> {
   return frames;
 }
 
-test("each chapter of the fixtures draws the frames of the oracle", { timeout: 900_000 }, async () => {
+test("each chapter of the fixtures draws the frames of the oracle", { timeout: 60_000 }, async () => {
   await using _run = await videoRun(await pageEngine());
   // The videos of fixtures/index.ts.
   const loaded = await loadFixtures(capabilities, path.join(ROOT, "fixtures"));

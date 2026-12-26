@@ -37,10 +37,6 @@ const CHECK: Duration = Duration::from_secs(1);
 /// How many times the queue makes a build again because it lost its lock.
 const STALLED: i64 = 1;
 
-/// The most time that a narration has for the sentences that it started, when its build stops. Kubernetes gives 30 seconds
-/// for the whole stop.
-const NARRATED: Duration = Duration::from_secs(20);
-
 /// The most time of the site and its audio.
 const RUNNING: Duration = Duration::from_secs(60 * 60);
 
@@ -143,7 +139,7 @@ async fn run(server: Arc<GitBuild>, lock: Lock, order: Order, waited: f64) {
     // The end of this select drops the work, which kills its processes.
     let ended = tokio::select! {
         ended = work(&server, &order, &mut steps, &mut warnings, stopping()) => Some(ended),
-        () = stopped(stopping(), &news) => None,
+        () = stopped(stopping(), &news, server.settings.narrated) => None,
         // The row has its end, or it is of another queue: there is nothing to write.
         () = hold(&server, &lock, &news) => return,
     };
@@ -168,14 +164,14 @@ async fn asked(mut stop: watch::Receiver<bool>) {
 
 /// The stop of the server, for a build that runs. It ends when the work of the build can be dropped: a narration first
 /// ends the sentences that it started, and each other step stops at once.
-async fn stopped(stop: impl Future<Output = ()>, news: &News) {
+async fn stopped(stop: impl Future<Output = ()>, news: &News, narrated: Duration) {
     stop.await;
     let narration = async {
         while news.step().as_deref() == Some(NARRATION) {
             sleep(SHOW).await;
         }
     };
-    let _ = timeout(NARRATED, narration).await;
+    let _ = timeout(narrated, narration).await;
 }
 
 /// Shows a build that runs in the database, and renews its lock, each second. It ends when the lock is lost: the row is

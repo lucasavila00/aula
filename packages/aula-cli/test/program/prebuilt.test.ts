@@ -85,7 +85,7 @@ async function narrating() {
 
 test(
   "the saved videos of a site are those of a host, and a build speaks only the new sentences",
-  { tags: ["program"], timeout: 240_000 },
+  { tags: ["program"], timeout: 30_000 },
   async () => {
     await using made = await narrating();
     const { at, cache, cwd } = made;
@@ -195,7 +195,7 @@ test(
 
 test(
   "a prebuilt site has no engine, no code of a video, no file that makes speech and no music, and a host takes no such site",
-  { tags: ["program"], timeout: 240_000 },
+  { tags: ["program"], timeout: 10_000 },
   async () => {
     await using made = await narrating();
     // Two chapters show one picture.

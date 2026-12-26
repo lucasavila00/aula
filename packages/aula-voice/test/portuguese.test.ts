@@ -6,7 +6,7 @@ import { engineCapabilities, engineTokens, pythonTokens, reader } from "./python
 
 const phonemize = reader({}, "pt-BR");
 
-test("the engine gives the voice the tokens of the Python model", { timeout: 120_000 }, async () => {
+test("the engine gives the voice the tokens of the Python model", { timeout: 30_000 }, async () => {
   await using _run = await videoRun(engineCapabilities);
   const python = pythonTokens("pt-BR");
   expect(python.length).toBe(397);

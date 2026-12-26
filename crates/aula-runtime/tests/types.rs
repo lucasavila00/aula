@@ -30,7 +30,7 @@ fn repository(name: &str, files: &[(&str, &str)]) -> PathBuf {
 /// correct. There, `load` loads a lazy part, whose code writes its name.
 fn run(folder: &Path, body: &str, files: impl Files + 'static) -> Ran {
     let (host, output) = support::host(files);
-    let made = run_on(host, folder, body, Duration::from_secs(20));
+    let made = run_on(host, folder, body, Duration::from_secs(10));
     (made, output.stdout.take())
 }
 

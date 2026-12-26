@@ -66,6 +66,7 @@ pnpm test:web         # Playwright
 - Write an e2e or integration test (fixtures, stills, Playwright). Do not keep a unit test when a test of an upper layer checks the same behaviour.
 - Tests live in the package's `test/` folder, mirroring `src/` (`src/render/x.ts` is tested by `test/render/x.test.ts`), never in `src/`. Fixtures and fakes that only tests use live in `test/` too.
 - Tests use plain fake capabilities. Mocks are forbidden in TypeScript (`oxlint.config.ts`).
+- A wait in a test without a browser gives up after 5 seconds, at most 10.
 - A `ci.yml` job takes 10 minutes or less, setup included. Make a slow test faster; do not raise the limit.
 - A failed CI job: retry it once, assuming it is a flake, and watch the new run. If the same job fails twice, it is not a flake: find and fix the root cause, and do not retry it again as a workaround.
 - Tests download pinned files into `~/.cache/aula/assets/` (or `AULA_CACHE`). Playwright never downloads from the internet.

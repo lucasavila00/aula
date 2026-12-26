@@ -81,7 +81,7 @@ const GAINS = [0, 6, -6];
 
 test(
   "the bed is as far under the voice as the mix says, ducks, does not swell after the heading, and grows with the arc",
-  { tags: ["program"], timeout: 1_200_000 },
+  { tags: ["program"], timeout: 60_000 },
   async () => {
     await using _run = await videoRun(await pageEngine());
     const MIX = getEngine(tested).catalog.mix;

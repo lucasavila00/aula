@@ -174,7 +174,7 @@ describe("aula", () => {
     });
   });
 
-  test("the entry point: bare aula, --version and check --help", { timeout: 60_000, tags: "program" }, async () => {
+  test("the entry point: bare aula, --version and check --help", { timeout: 10_000, tags: "program" }, async () => {
     const run = (args: string[]) =>
       new Promise<{ code: number | null | undefined; stdout: string; stderr: string }>((resolve) => {
         const child = spawn(AULA, args, { cwd: fileURLToPath(ROOT), stdio: ["ignore", "pipe", "pipe"] });
