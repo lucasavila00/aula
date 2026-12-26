@@ -134,14 +134,15 @@ async function framesOf(project: Awaited<ReturnType<typeof projectOf>>, host?: H
   if (read.value == null) throw new Error("the chapter did not read");
   const narration = estimateNarration(engine, project, [read.value], 1);
   const run = renderChapter(project, 1, { narration, ...(host == null ? {} : { host }) });
-  if (run.value == null) throw new Error(run.diagnostics.map((d) => d.message).join("\n"));
-  const { scene, timeline } = run.value;
-  using sampler = (await getSamplerMemoized(engine)).load(scene);
+  if (run.value?.scene == null) throw new Error(run.diagnostics.map((d) => d.message).join("\n"));
+  const { timeline } = run.value;
+  const file = run.value.scene;
+  using sampler = (await getSamplerMemoized(engine)).load(file);
   const { info } = sampler;
   const frames = Array.from({ length: Math.round(info.seconds * FPS) }, (_, k) =>
     shapesOf(sampler.frame(k / FPS, k / FPS), info),
   );
-  const kinds = readScene(engine, scene).layers.flatMap((l) => l.segments.map((s) => s.kind));
+  const kinds = readScene(engine, file).layers.flatMap((l) => l.segments.map((s) => s.kind));
   return { frames, kinds, timeline };
 }
 

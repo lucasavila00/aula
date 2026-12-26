@@ -867,6 +867,14 @@ impl Recording {
 
     /// The bytes of [`Recording::scene`], and its pictures: the bytes have only their hashes.
     pub fn scene_file(&self, background: [f64; 3]) -> (Vec<u8>, Vec<Picture>) {
+        let (mut bytes, pictures) = self.scene_without_reach(background);
+        crate::binary::save_reach(&mut bytes);
+        (bytes, pictures)
+    }
+
+    /// [`Recording::scene_file`] with zeros for the largest scale of each picture: the search of the scale takes time, and
+    /// a check does not read it.
+    pub(crate) fn scene_without_reach(&self, background: [f64; 3]) -> (Vec<u8>, Vec<Picture>) {
         let (layers, pictures, pool) = self.layers();
         let head = crate::binary::Head {
             width: PIXEL_WIDTH,

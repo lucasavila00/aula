@@ -217,7 +217,9 @@ impl Scene {
             clocks: &self.clocks,
             rates: &self.rates,
         };
-        bytes_of(&head, &self.camera, self.layers.iter(), &pools, &self.pictures)
+        let mut bytes = bytes_of(&head, &self.camera, self.layers.iter(), &pools, &self.pictures);
+        save_reach(&mut bytes);
+        bytes
     }
 }
 
@@ -370,7 +372,7 @@ pub(crate) fn bytes_of(
         pictures.extend(p.file.width.to_le_bytes());
         pictures.extend(p.file.height.to_le_bytes());
         pictures.extend(p.hash);
-        // The largest scale: it is known when the scene is complete, below.
+        // The largest scale: `save_reach` writes it when the scene is complete.
         pictures.extend([0; PICTURE_SIZE - REACH]);
     }
     let mut clocks: Vec<u8> = Vec::with_capacity(pools.clocks.len() * CLOCK);
@@ -428,12 +430,6 @@ pub(crate) fn bytes_of(
         for piece in *section {
             piece.write(&mut out);
         }
-    }
-    let reach = picture_reach(&SceneView { bytes: &out, head: header_of(&out) });
-    for (i, most) in reach.iter().enumerate() {
-        let at = offsets[at::PICTURES - at::LAYERS] as usize + i * PICTURE_SIZE + REACH;
-        out[at..at + 8].copy_from_slice(&most[0].to_le_bytes());
-        out[at + 8..at + 16].copy_from_slice(&most[1].to_le_bytes());
     }
     out
 }
@@ -569,6 +565,17 @@ fn u32_at(bytes: &[u8], at: usize) -> u32 {
 
 fn f64_at(bytes: &[u8], at: usize) -> f64 {
     f64::from_le_bytes(bytes[at..at + 8].try_into().expect("8 bytes"))
+}
+
+/// Finds the largest scale of each picture of the scene `bytes`, and writes it in them.
+pub(crate) fn save_reach(bytes: &mut [u8]) {
+    let head = header_of(bytes);
+    let reach = picture_reach(&SceneView { bytes, head });
+    for (i, most) in reach.iter().enumerate() {
+        let at = head[at::PICTURES] as usize + i * PICTURE_SIZE + REACH;
+        bytes[at..at + 8].copy_from_slice(&most[0].to_le_bytes());
+        bytes[at + 8..at + 16].copy_from_slice(&most[1].to_le_bytes());
+    }
 }
 
 /// The words of the header.

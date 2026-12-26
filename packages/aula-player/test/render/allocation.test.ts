@@ -75,7 +75,7 @@ async function movingScene(): Promise<SceneFile> {
   if (read.value == null) throw new Error("chapter 1 did not read");
   const narration = estimateNarration(tested, project, [read.value], 1);
   const drawn = renderChapter(project, 1, { host: photoHost, narration });
-  if (drawn.value == null) throw new Error("chapter 1 did not draw");
+  if (drawn.value?.scene == null) throw new Error("chapter 1 did not draw");
   return drawn.value.scene;
 }
 
