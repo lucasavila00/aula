@@ -62,8 +62,8 @@ const HEIGHT = 240;
 
 /** The player at the size of a golden frame, at a whole pixel, with nothing over the canvas: no
  * controls (#1039). */
-const STAGE = `
-.player { width: ${String(WIDTH)}px !important; height: ${String(HEIGHT)}px !important; max-width: none !important; margin: 0 !important; border-radius: 0 !important; }
+const stageStyle = (width: number, height: number): string => `
+.player { width: ${String(width)}px !important; height: ${String(height)}px !important; max-width: none !important; margin: 0 !important; border-radius: 0 !important; }
 .stage { aspect-ratio: auto !important; }
 .stage > :not(canvas), .player > :not(.stage) { visibility: hidden !important; }
 `;
@@ -197,6 +197,25 @@ test.use({ deviceScaleFactor: 1, viewport: { width: 1280, height: 720 } });
 /** The frames of each example, in the order of frames.json. */
 const EXAMPLES = Map.groupBy(FRAMES, (golden) => golden.example);
 
+/** Opens the video `example` of `server` with a player of `width`×`height` pixels. */
+async function openStage(page: Page, server: string, example: string, width: number, height: number): Promise<void> {
+  await page.addInitScript(PAGE);
+  await page.addInitScript(watchPaints);
+  await page.goto(`${server}${example}/`);
+  await page.addStyleTag({ content: stageStyle(width, height) });
+}
+
+/** Waits until the render worker has the textures of the pictures of `golden`. */
+async function waitForPictures(page: Page, golden: Golden): Promise<void> {
+  const canvas = page.locator(".stage > canvas.frame");
+  const ready = async (): Promise<number> => {
+    const marks = (await canvas.getAttribute("data-textures")) ?? "";
+    const mark = marks.split(" ").find((m) => m.startsWith(`${String(golden.chapter)}:`));
+    return Number(mark?.split(":")[1] ?? 0);
+  };
+  await expect.poll(ready, { timeout: 60_000 }).toBeGreaterThanOrEqual(golden.pictures ?? 0);
+}
+
 // One page for each example: it opens the video one time, and each frame of
 // the example is a seek on that page. The frame does not depend on what the page showed before.
 for (const [example, frames] of EXAMPLES) {
@@ -207,11 +226,8 @@ for (const [example, frames] of EXAMPLES) {
 
     test.beforeAll(async ({ browser }) => {
       page = await browser.newPage();
-      await page.addInitScript(PAGE);
-      await page.addInitScript(watchPaints);
       server = await goldenServer([example]);
-      await page.goto(`${server.url}${example}/`);
-      await page.addStyleTag({ content: STAGE });
+      await openStage(page, server.url, example, WIDTH, HEIGHT);
       // The golden frames are frames of the scene: the player's captions setting is off, so the
       // render worker draws no caption over them.
       const captions = page.locator(".controls .captions");
@@ -230,14 +246,7 @@ for (const [example, frames] of EXAMPLES) {
         test.setTimeout(4 * 60_000);
         await showFrame(page, golden.chapter, golden.frame);
         const canvas = page.locator(".stage > canvas.frame");
-        if (golden.pictures != null) {
-          const ready = async (): Promise<number> => {
-            const marks = (await canvas.getAttribute("data-textures")) ?? "";
-            const mark = marks.split(" ").find((m) => m.startsWith(`${String(golden.chapter)}:`));
-            return Number(mark?.split(":")[1] ?? 0);
-          };
-          await expect.poll(ready, { timeout: 60_000 }).toBeGreaterThanOrEqual(golden.pictures);
-        }
+        await waitForPictures(page, golden);
         expect(await canvas.boundingBox()).toEqual({
           x: expect.any(Number),
           y: expect.any(Number),
@@ -263,5 +272,40 @@ for (const [example, frames] of EXAMPLES) {
         expect(share, "the share of pixels that are far from the export's pixels around them").toBeLessThan(0.01);
       });
     }
+  });
+}
+
+/** Players with more pixels than one hidden canvas of the player has (`LIMITS` of aula-player): the player draws the
+ * picture in strips. An edge between two strips goes through what `shows` says. */
+const IN_STRIPS = [
+  { name: "strips-text", golden: "text", width: 2560, height: 1440, caption: false, shows: "letters" },
+  {
+    name: "strips-pictures",
+    golden: "picture-overlap",
+    width: 2200,
+    height: 2520,
+    caption: true,
+    shows: "turned pictures, and the caption",
+  },
+] as const;
+
+for (const { name, golden: of, width, height, caption, shows } of IN_STRIPS) {
+  test(`the player draws the golden frame ${name}, in strips with an edge through ${shows} (#3363)`, async ({
+    page,
+  }) => {
+    test.setTimeout(4 * 60_000);
+    const golden = FRAMES.find((one) => one.name === of);
+    if (golden == null) throw new Error(`frames.json has no frame ${of}`);
+    await page.setViewportSize({ width, height });
+    await using server = await goldenServer([golden.example]);
+    await openStage(page, server.url, golden.example, width, height);
+    if (!caption) await page.locator(".controls .captions").dispatchEvent("click");
+    await showFrame(page, golden.chapter, golden.frame);
+    await waitForPictures(page, golden);
+    await expect(page.locator("main .caption-text")).toHaveText(caption ? /\S/u : "");
+    const canvas = page.locator(".stage > canvas.frame");
+    await expect(canvas).toHaveAttribute("width", String(width));
+    await expect(canvas).toHaveAttribute("height", String(height));
+    await expect(canvas).toHaveScreenshot(`${name}.png`, { threshold: 0, maxDiffPixels: 0 });
   });
 }
