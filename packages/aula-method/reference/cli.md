@@ -13,18 +13,6 @@ When a newer aula is on npm, `check`, `timeline`, `preview`, `export` and `build
 
 `check`, `timeline` and `preview` make no sound. They time the moves on aula-voice's predicted clock, whatever the voice. `export` and the page of a site narrate with the real voice, so a timing finding near a limit can move a little.
 
-## What to use for each check
-
-| To check | Use |
-| --- | --- |
-| Errors, open moves, timing warnings | `aula check` |
-| The text, the moves in order, each finding at its item | `aula timeline` |
-| The pictures | `aula preview` |
-| One icon or one component alone, before a chapter uses it | `aula draw` |
-| The narration and the whole video, with sound | the person, on the page of `aula build` or in the MP4 of `aula export` |
-
-Do not use `export` for your own checks. It is the slowest command, and it shows nothing new.
-
 ## Exit codes
 
 - Exit code 1: an error, or a command that cannot run.

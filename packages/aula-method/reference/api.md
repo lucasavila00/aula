@@ -60,7 +60,7 @@ const picture = m.Image(photo, { height: 3 });
 - A raster picture shown larger than its pixels is soft.
 - A picture that shows more pixels on screen (at 1280×720, with the camera zoom) than `picture-too-large` allows is a warning (`picture-too-large`, [Editorial rules](./kits.md#editorial-rules)). Show it smaller.
 
-Prefer one SVG file for an icon ([Pictures 14](../RULES.md#pictures)). In a move:
+An icon in a move:
 
 ```ts
 import person from "./pictures/person.svg";

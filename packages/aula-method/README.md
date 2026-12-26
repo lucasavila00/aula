@@ -5,8 +5,8 @@ The aula method: one way to make a narrated explainer video with [aula](https://
 | File | Contents |
 | --- | --- |
 | [skills/aula-video-research/SKILL.md](skills/aula-video-research/SKILL.md) | The skill `aula-video-research`: find the sources for a video, and save one file of word-for-word extracts for each source in `notes/<video>/`. It writes no script. |
-| [skills/aula-video/SKILL.md](skills/aula-video/SKILL.md) | The skill `aula-video`: make a new video, or change a video that exists. It makes the earliest asset that is missing or rejected (sources, script, storyboard, animation), and each asset after it, and keeps the others. |
-| [METHOD.md](METHOD.md) | What the two skills share: the assets of a video and the check of each one, the commands, the effort levels, when a new agent pays off, and the rewrites. |
+| [skills/aula-video/SKILL.md](skills/aula-video/SKILL.md) | The skill `aula-video`: make a new video, or change a video that exists. It starts at the earliest step that is missing or rejected (sources, plan, objects, script and storyboard, animation), does each step after it, and keeps the rest. |
+| [METHOD.md](METHOD.md) | What the two skills share: the steps of the work and the check of each one, the commands, the effort levels, when a new agent pays off, and the rewrites. |
 | [RULES.md](RULES.md) | The rules for scripts, storyboards and pictures. |
 | [REVIEW.md](REVIEW.md) | What blocks a review, what is polish, and the text review and the picture review: the checks of the script and storyboard, and of the animation. |
 | `reference/` | The reference of aula: [chapters](reference/chapters.md), [the API](reference/api.md), [kits](reference/kits.md), [the commands](reference/cli.md), [narration](reference/narration.md) and [the web app and a site](reference/site.md). A skill reads a file only when it needs it. |

@@ -1,6 +1,6 @@
 # The aula method
 
-The two skills of `@beff/aula-method` use this file. [aula-video-research](skills/aula-video-research/SKILL.md) finds and saves the sources for a video. [aula-video](skills/aula-video/SKILL.md) makes a video, or changes a video that exists. This file gives the words, the assets of a video and the check of each one, the commands, the effort levels, when a new agent pays off, the rewrites, and how a project adds to the skills. [RULES.md](RULES.md) has the rules for scripts, storyboards and pictures. [REVIEW.md](REVIEW.md) has the text review and the picture review.
+The two skills of `@beff/aula-method` use this file. [aula-video-research](skills/aula-video-research/SKILL.md) finds and saves the sources for a video. [aula-video](skills/aula-video/SKILL.md) makes a video, or changes a video that exists. This file gives the words, the steps of the work and the check of each one, the commands, the effort levels, when a new agent pays off, the rewrites, and how a project adds to the skills. [RULES.md](RULES.md) has the rules for scripts, storyboards and pictures. [REVIEW.md](REVIEW.md) has the text review and the picture review.
 
 The skills keep no state. `aula check` tells where a video is.
 
@@ -22,45 +22,41 @@ The files of `reference/` give the full format: [Chapters](reference/chapters.md
 - **Address**: `<chapter file>:<line>`. Each command prints it, and each finding cites it. Lines move when an agent adds functions. When a later fix uses an earlier finding, find the item by its quoted text, not by its old line.
 - **Clock**: the word times. `check`, `timeline` and `preview` time the moves on the predicted clock, with no audio. The page of `aula build` and `aula export` narrate. Refer to [Arguments](reference/cli.md#arguments).
 
-## The assets
+## The steps
 
-A video is a chain of four assets. Each one is made from the one before it:
+The work on a video has five steps. Each one uses the result of the one before it:
 
-| Asset | What it is | Where it is |
+| Step | What the agent makes | Where it is |
 | --- | --- | --- |
-| Sources | the extracts that the facts come from | `notes/<video>/`, or the place that the project skill gives |
-| Script | the chapters, the paragraphs and the spoken words | each `paragraph` (`mechanism`, `sources`) and each `say` item |
-| Storyboard | the visual idea: the recurring objects, the metaphor of each chapter, what each move shows | the `storyboard` header, each `metaphor` and `camera`, the note and the timing of each `show` |
-| Animation | the code that draws each move | the function of each `show`, and the functions of the recurring objects (`assets.ts` and the kit) |
+| 1. Sources | the extracts that the facts come from | `notes/<video>/`, or the place that the project skill gives |
+| 2. Plan | the chapters, and the list of the objects that come back, with the states and the sizes of each one | the `storyboard` header |
+| 3. Objects | an SVG file for each icon, a function for each object, and one picture of all of them | `assets.ts` and `asset-examples.ts` in the folder of the video, and the kit |
+| 4. Script and storyboard | the spoken words, and what each move shows | each `paragraph` and `say`; each `metaphor`, `camera`, and the note and the timing of each `show` |
+| 5. Animation | the code that draws each move | the function of each `show` |
 
-A fifth asset is outside the chain: **the look** (the theme, the initial voice, the music and the title, in the video module). No other asset is made from it, and it is made from none.
+**The look** (the theme, the initial voice, the music and the title, in the video module) is outside the steps. No step uses it, and it uses none.
 
-```mermaid
-flowchart LR
-    S[Sources] --> SC[Script] --> SB[Storyboard] --> A[Animation] --> W((Watch))
-    L[Look] --> W
-```
-
-This order matters: an asset is made from the asset before it, and it is checked before the next one is built on it. A defect that a check finds late deletes each asset that was built on it. Inside an asset, the order of the work is free.
+This order matters: each step is checked before the next one starts. A defect that a check finds late deletes the work of each step after it. Inside a step, the order of the work is free. A thing that comes back in the video, for example a phone or a bank, is an **object**.
 
 ### The cost of rework
 
-When a person rejects an asset, that asset and each asset after it in the chain are made again, because they were made from the rejected one. Each asset before it stays as it is: the person did not reject it.
+When a person rejects a step, that step and each later step that uses the rejected part are made again. The rest stays as it is.
 
 | The person rejects | Made again | Kept | Cost |
 | --- | --- | --- | --- |
 | Some items ("the date is wrong", "that arrow points the wrong way", "it says G-B") | those items, with the checks of [Rewrites](#rewrites) | everything else | lowest |
+| An object ("this phone is ugly") | that object, with the check of [Objects](#objects) | everything else | low: a preview of each chapter that shows it |
 | The look ("a darker background", "a male voice") | the video module | everything else | low: the pictures are drawn again, and nothing is written again |
-| The animation, and the notes are fine ("keep the plan, the moves are ugly") | animation | sources, script, storyboard | medium: the picture review of each chapter is most of the time of a video |
-| The pictures ("the pictures are bad", "redo the animation from scratch") | storyboard and animation | sources, script | medium, plus the text review of the new notes |
-| The script ("the facts are right, but it explains nothing") | script, storyboard and animation | sources | high |
+| The animation, and the notes are fine ("keep the plan, the moves are ugly") | the animation | the rest | medium: the picture review of each chapter is most of the time of a video |
+| The pictures ("the pictures are bad", "redo the animation from scratch") | the storyboard and the animation, and the objects that do not show the idea | the sources, the chapters and the spoken words | medium, plus the text review of the new notes |
+| The script ("the facts are right, but it explains nothing") | the plan and each step after it; an object that the new plan also has stays | the sources | high |
 | The research ("it missed the main paper") | everything | nothing | highest |
 
-The cost column is a ranking, not a measure. Each row makes again more than the row above it. The size of the part multiplies it: some rows < a paragraph < a chapter < the video. A picture change also reaches past its paragraph: the later paragraphs of the chapter start from the picture that it leaves, so they are drawn and checked again too.
+The cost column is a ranking, not a measure. The size of the part multiplies it: some rows < a paragraph < a chapter < the video. A picture change also reaches past its paragraph: the later paragraphs of the chapter start from the picture that it leaves, so they are drawn and checked again too.
 
-The right response is the latest asset that is wrong, in the smallest part that holds the problem. Too far back wastes work and loses what the person liked: a new script for a bad picture throws away a good script. Not far enough back loops: fixes inside a bad visual idea fix one move at a time, and each new review finds the same defect in another move.
+The right response is the latest step that is wrong, in the smallest part that holds the problem. Too far back loses what the person liked. Not far enough back loops: each new review finds the same defect in another move.
 
-## Make each asset
+## Make each step
 
 ### Sources
 
@@ -68,28 +64,27 @@ The sources are the files that the script states facts from. The request gives t
 
 **Check**: each file has a URL or a path, and word-for-word extracts (refer to aula-video-research). The script states only what the sources say.
 
-### Script and storyboard
+### Plan
 
-The script and the storyboard are written together (Scripts 6), in the video module and the chapter modules, with no functions. The goal: a script that the sources support, for the ear, and a storyboard whose pictures show each mechanism with no text, that obey RULES.md and the project guide.
+The plan says what the video explains, and with which objects. Write it in the `storyboard` header of the video module, before any chapter module.
 
 - Read the sources. List the claims, numbers and examples that the video can use.
-- Choose the chapters: one idea for each chapter, a first move that shows the central object, a recap last (Scripts 9).
-- Write the video module: the `title`, the `music` (Scripts 13), the `storyboard` header (the recurring objects, symbols and colours: each thing that comes back in the video, for example a logo or a bicycle) and the `chapters` in order.
-- For each chapter, write the `heading`, the `metaphor`, the `camera` (Storyboards 8) and the items. Write the `say` items and the notes together, for the ear (Scripts 5 and 14), in paragraphs of 2 to 4 sentences (Scripts 8). Pick the timing of each `show` for that move (Scripts 8).
+- Choose the chapters, a recap last (Scripts 9). Write the idea of each one and its central object.
+- List each object that comes back in the video, with each state that it needs ("the lamp: off, on") and its largest and smallest size. Add the symbols and the colours (Storyboards 5).
 
-**Check**: `aula check` has no error and no script [warning](#the-warnings). It also checks that each path in `sources` is a file. Then one [text review](REVIEW.md#the-text-review) of the finished text, against the sources and RULES.md. This check is worth its cost before any animation: a text finding on an animated paragraph deletes its functions.
+**Check**: each chapter has its central object, and the object can show the idea of the chapter with no text (Storyboards 1 and 4).
 
-When the project skill has a text gate, the person approves the text here: give the person the link of the site ([Watch](#watch)), where they read and listen to the script.
+### Objects
 
-### Animation
+Draw the objects before you write the script: a note can then use only what works in a picture. For each object of the plan, take the first of these that is true:
 
-The animation is the function of each `show`, and one function for each recurring object of the `storyboard` header. The goal: each note becomes the picture that it says, and nothing more.
+1. The kit or `shared/` has it: use it. When a form or a state is missing, add an option. The default value of the option keeps the old pictures.
+2. It is an icon: draw an SVG file, and show it with [`m.Image`](reference/api.md#images) (Pictures 14).
+3. Its parts move, change colour or show a quantity, for example a tank whose level falls: build it from shapes of `m`.
 
-#### The recurring objects first
+Each object has one function in `assets.ts`, a usual module in the folder of the video. When a second video needs the object, move it to the kit. An object that one chapter shows one time stays in that chapter.
 
-Write the functions of the recurring objects before you draw in a chapter. They go in `assets.ts`, a usual module in the folder of the video. An object that more than one video uses goes in the kit ([Where a component goes](reference/kits.md#where-a-component-goes)). An object that one chapter shows one time stays in that chapter.
-
-Draw all of them in one picture with [`aula draw`](reference/cli.md#draw), in each state and at the smallest size that you need, and look at it. Keep the code of the picture in `asset-examples.ts`, so that the next agent can draw it again:
+Draw all of them in one picture with [`aula draw`](reference/cli.md#draw), in each state and at the smallest size of the plan. Keep the code of the picture in `asset-examples.ts`:
 
 ```ts
 // bikes/asset-examples.ts
@@ -104,9 +99,24 @@ cd bikes
 npx aula draw /tmp/assets.png --repository .. < asset-examples.ts
 ```
 
-Each chapter, and the recap, draws the object with its function, so that it looks the same in each chapter (Storyboards 5). When the function does not give the form that you need, add an option to it, also when it is in the kit. The default value of the option keeps the old pictures. Do not draw the object again in the chapter.
+**Check**: open the picture with your image tool, and correct the objects until a viewer can name each one at its smallest size and see the difference between its states.
 
-#### The moves of a chapter
+When a later step needs a new object or a new state, come back to this step for it: add the function or the option, add it to `asset-examples.ts`, and draw the picture again. A chapter only calls the function: it does not draw the object again (Storyboards 5).
+
+### Script and storyboard
+
+The script and the storyboard are written together (Scripts 6), in the video module and the chapter modules, with no functions. The goal: a script that the sources support, for the ear, and a storyboard whose pictures show each mechanism with no text, that obey RULES.md and the project guide.
+
+- Complete the video module: the `title`, the `music` (Scripts 13) and the `chapters` in order.
+- For each chapter, write the `heading`, the `metaphor`, the `camera` (Storyboards 8) and the items. Write the `say` items and the notes together, for the ear (Scripts 5 and 14), in paragraphs of 2 to 4 sentences (Scripts 8). Pick the timing of each `show` for that move (Scripts 8). A note uses the objects of `asset-examples.ts`, or a thing that only this chapter shows, one time.
+
+**Check**: `aula check` has no error and no script [warning](#the-warnings). It also checks that each path in `sources` is a file. Then one [text review](REVIEW.md#the-text-review) of the finished text, against the sources and RULES.md.
+
+When the project skill has a text gate, the person approves the text here: give the person the link of the site ([Watch](#watch)), where they read and listen to the script.
+
+### Animation
+
+The animation is the function of each `show`, with the functions of [Objects](#objects). The goal: each note becomes the picture that it says, and nothing more.
 
 A chapter starts when the text review gives no finding on it. Do not animate a paragraph before its text passes: a finding on it deletes the functions.
 
@@ -149,22 +159,22 @@ Any static file server works. Give the person the link of the video: `http://loc
 
 **In Claude chat or a cloud session**, where the person cannot open an address of your machine: run `aula export <file.mp4>` and give the MP4 file, which has the captions. Export again after each change.
 
-The person watches the video, and approves it or asks for changes. A change goes to the asset that it rejects (refer to [The cost of rework](#the-cost-of-rework)). The project skill can give a different watch gate. With no person and no gate, the video is done when each check passed or its open findings are listed.
+The person watches the video, and approves it or asks for changes. A change goes to the step that it rejects (refer to [The cost of rework](#the-cost-of-rework)). The project skill can give a different watch gate. With no person and no gate, the video is done when each check passed or its open findings are listed.
 
 **Share, only when the person asks**: run `aula export <file.mp4>` and give the MP4 file to the person. It plays in browsers, chat apps and video players. Do not use `export` to check the video yourself: the person who watches is the check of the narration and the whole video.
 
 ## Checks and findings
 
-Each asset has one check, and it runs on the finished asset, not on parts of it while they are made. A finding goes to the asset that it rejects:
+Each step has one check, and it runs on the finished step, not on parts of it while they are made. A finding goes to the step that it rejects:
 
 - The animation is wrong, and the note is correct: fix the function.
-- The picture needs a new object, or a move must show something else, and the words stay: a new note and a new function. The note always says what the picture shows. The new note gets the text review of [Rewrites](#rewrites).
+- The picture needs a new object, or a move must show something else, and the words stay: the object ([Objects](#objects)), a new note and a new function. The note always says what the picture shows. The new note gets the text review of [Rewrites](#rewrites).
 - The note or the words are wrong, or the picture cannot show the mechanism: the script or the storyboard of that paragraph is made again, with its text review, and then its animation. Do not hide a bad script with a picture.
 - A finding names one move, but its rule applies to the full chapter: fix each move of the chapter that breaks the same rule, in the same edit.
 - A kit component could prevent the defect in all videos: correct the kit first.
 - aula could prevent it with a check or a better default: report it (refer to [When aula is wrong](#when-aula-is-wrong)), then continue.
 
-A check that fails sends its specific findings back to the agent that made the asset. That agent fixes them, and the check runs again on the changed parts, with the earlier findings. After 3 checks of one asset, stop: the findings that are left are **open findings**. Give the open findings, and the polish findings that the [effort](#effort) level does not fix, to the person with the video. Do not hide them.
+A check that fails sends its specific findings back to the agent that did the step. That agent fixes them, and the check runs again on the changed parts, with the earlier findings. After 3 checks of one step, stop: the findings that are left are **open findings**. Give the open findings, and the polish findings that the [effort](#effort) level does not fix, to the person with the video. Do not hide them.
 
 ## Effort
 
@@ -174,7 +184,7 @@ The effort level says whether to finish fast or to use the time and the resource
 | --- | --- | --- |
 | `fast` | Not fixed: they go to the person as open findings. | Finish fast. |
 | `standard` (default) | Fixed with the blocking findings. | Use the time that the checks need. |
-| `thorough` | Fixed with the blocking findings. | Use more time on each asset. |
+| `thorough` | Fixed with the blocking findings. | Use more time on each step. |
 
 - Each check runs at each level, and each blocking finding is fixed. A `fast` video has the same claims and the same sources as a `thorough` video.
 - A level never makes the research smaller or larger. A person who wants less content names a smaller subject or gives the sources. The research skill does the same work at each level.
@@ -183,12 +193,12 @@ The effort level says whether to finish fast or to use the time and the resource
 
 No role is fixed. Divide the work by the context that each part needs:
 
-- **A check needs no memory of the work.** An agent that made an asset reads what it meant, not what is there. So a check runs in a context that did not make the asset: a new agent, or, with no way to start one, a pass that reads only what [the reviewer](REVIEW.md#the-reviewer) reads.
+- **A check needs no memory of the work.** An agent that did the work reads what it meant, not what is there. So a check runs in a context that did not do the work: a new agent, or, with no way to start one, a pass that reads only what [the reviewer](REVIEW.md#the-reviewer) reads.
 - **The pictures of a chapter fill a context.** `aula preview` writes about 10 contact sheets for each minute of a chapter, so one agent can hold the sheets of a chapter or two, not of a video (refer to [What costs context](#what-costs-context)).
-- **Chapters are independent after the storyboard and [the recurring objects](#the-recurring-objects-first).** They can be animated, and their pictures reviewed, in parallel. Do not wait for a group: each chapter goes on when its agent finishes.
-- **A new version of an asset must not see the old version.** An agent that reads the old version makes a small variation of it.
+- **Chapters are independent after the objects and the storyboard.** They can be animated, and their pictures reviewed, in parallel. Do not wait for a group: each chapter goes on when its agent finishes.
+- **A new version must not see the old version.** An agent that reads the old version makes a small variation of it.
 
-A new agent knows only its brief. Give it the goal and the reasons, the asset and the part (the video, the chapter and its file), the effort level, the paths of the method files (in a project, METHOD.md, RULES.md and REVIEW.md are in `node_modules/@beff/aula-method/`), the project skill with its guide, its kit and its extra rubric items, the `assets.ts` of the video, the sources, the last line of `aula check`, and the findings to fix. Do not tell an agent that checks what to find. End each brief with: "If aula is wrong, follow "When aula is wrong" in METHOD.md and say so in your report."
+A new agent knows only its brief. Give it the goal and the reasons, the step and the part (the video, the chapter and its file), the effort level, the paths of the method files (in a project, METHOD.md, RULES.md and REVIEW.md are in `node_modules/@beff/aula-method/`), the project skill with its guide, its kit and its extra rubric items, the `assets.ts` of the video, the sources, the last line of `aula check`, and the findings to fix. Do not tell an agent that checks what to find. End each brief with: "If aula is wrong, follow "When aula is wrong" in METHOD.md and say so in your report."
 
 ## The commands
 
@@ -199,7 +209,7 @@ The skill uses five commands, each with one job.
 | `aula timeline` | **The view of the agent**: read the video here. The storyboard header, each chapter file, metaphor and camera mode, each paragraph with its notes, each `say` and move with its line, its second and its note, the findings (with the [warnings](#the-warnings)) and the notes under their items, the pace, the start of each chapter, the length of the video, and the count line `<name>: N errors, M warnings, T open moves, N notes`. `<chapter>:<line>` prints only the paragraph that holds that line. |
 | `aula check` | **The gate**: the same findings as `timeline`, with no items, then the same count line. It runs on every video (with `--video <id>`, only on that video): use it for "is it clean?" and in CI. With chapters, it runs only those chapters, prints only their findings, and the count line counts only those chapters. A note is a finding with the severity `note`: it does not change the exit code. `--json` prints it all as one JSON object. `warningsAreErrors` in `aula.json` applies here ([Exit codes](reference/cli.md#exit-codes)). |
 | `aula preview` | **The pictures**, for the image tool: for each chapter, a folder with one still for each move (its end state, just before the next move, named by its line: `stills/L0131.png`), one frame each 0.5 seconds and contact sheets. `<chapter>:<line>` draws only the paragraph that holds that line. An error stops it. It prints one line for each chapter folder, the thumbnail, and the count line when a count is not 0, not the findings. |
-| `aula draw <file.png>` | **One object alone**, for the image tool: code on stdin gives an icon or a component, and the command draws it in a full frame. Use it before a chapter has the object. |
+| `aula draw <file.png>` | **One object alone**, for the image tool: code on stdin gives an icon or a component, and the command draws it in a full frame. |
 | `aula build <out>` | **For the person only**: a site that plays each video of the repository, in the order of its playlists, with its narration. The person watches and listens here. The agent serves the folder, gives the person the link, and does not use it to check. After an edit, the agent builds again and tells the person to reload the page. When the person cannot open an address of the agent's machine, give the MP4 of `aula export` instead (refer to [Watch](#watch)). |
 
 `aula export` writes the video as one MP4 file (H.264 and AAC, by default 1280 × 720 at 60 fps; `--resolution <720|1080|1440|2160>` gives the height in pixels (the width is the height × 16 / 9), and `--fps <30|60>` gives the frame rate) that plays everywhere. Use it only to give a file to a person, also as the watch gate when the person cannot open the site of `aula build` (refer to [What to use for each check](#what-to-use-for-each-check)). It runs `check` first and stops on an error or an open move, then narrates the video. It needs `ffmpeg` on the `PATH`.
@@ -232,13 +242,13 @@ The only cost is what an agent reads into its context: each picture that it open
 
 ### The warnings
 
-`aula timeline` prints each finding of the rules of the method under its item, and `aula check` prints the same findings. A clock or storyboard rule is for the script, and a picture rule is for the animation. The agent that makes the asset fixes each warning at each effort level. [Editorial rules](reference/kits.md#editorial-rules) gives each rule of the method and its defaults.
+`aula timeline` prints each finding of the rules of the method under its item, and `aula check` prints the same findings. A clock or storyboard rule is for the script, and a picture rule is for the animation. The agent that does the step fixes each warning at each effort level. [Editorial rules](reference/kits.md#editorial-rules) gives each rule of the method and its defaults.
 
 aula-cloud runs the same check on each pushed commit, and its tool `warnings` gives the warnings of the build. A build that passes can have warnings. Read them, and correct those that are right. A warning that stays does not stop the review or the publish. If a git command fails and the answer gives no fix, run it again after 30 seconds.
 
 ## Rewrites
 
-A small change gets the checks of what it changed, not a new review of the asset. It gets a text review only when it adds a claim or changes what a picture shows.
+A small change gets the checks of what it changed, not a new review of the step. It gets a text review only when it adds a claim or changes what a picture shows.
 
 | Change | Edit | Check again |
 | --- | --- | --- |
@@ -282,7 +292,7 @@ A project writes its own short skill. It names the skill that it wraps: "follow 
 - **Sources**: what a source is, how a paragraph names it, and the place of the source files (with no place, `notes/<video>/`). `aula check` checks that a path is a file, not the reviewer.
 - **Rules**: the project guide adds rules. A rule that replaces a rule of RULES.md names it.
 - **Rubric**: extra review items, each blocking or polish, and the review that has them (the text review or the picture review).
-- **Pipeline**: extra inputs, commands or gates for an asset. The order of the assets does not change.
+- **Pipeline**: extra inputs, commands or gates for a step. The order of the steps does not change.
 - **Gates**: the text gate (after the check of the script and the storyboard) and the watch gate. With no gate, the work continues.
 
 The project's kit can add checks in code: its theme gives its own rules in `rules`, which adds up over the rules of the repository theme (`method` of `@beff/aula-method` in the repository's `theme.ts`), written on the same API. Refer to [RULES.md](RULES.md) for who changes a rule, and to [Editorial rules](reference/kits.md#editorial-rules) for how to set it.

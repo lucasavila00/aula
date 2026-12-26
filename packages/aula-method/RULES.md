@@ -1,6 +1,6 @@
 # Rules
 
-These are the rules of the aula method for scripts, storyboards and pictures. [METHOD.md](METHOD.md) gives the assets that use them. [REVIEW.md](REVIEW.md) gives what blocks a review.
+These are the rules of the aula method for scripts, storyboards and pictures. [METHOD.md](METHOD.md) gives the steps that use them. [REVIEW.md](REVIEW.md) gives what blocks a review.
 
 The narrator says every word. The picture has one job: it shows the **mechanism**. It shows what connects to what, what moves, what grows or drains, what blocks what, and what is bigger than what. A viewer with the sound off must be able to say what happens in each chapter. A video that puts the words of the narration on screen is a slideshow. It fails, also when its animation is good.
 
@@ -12,7 +12,7 @@ Each rule has a tag when a program finds it:
 `aula timeline` prints the finding of a [check] or [core] rule under its item, and `aula check` prints the same findings (refer to [The commands](METHOD.md#the-commands)). These rules passed when the count line has no warnings.
 - **[project]**: the project adds its part, in its guide or in its kit.
 
-A rule with no tag is for the agent that makes the asset and for the reviewer.
+A rule with no tag is for the agent that does the step and for the reviewer.
 
 A project can add rules in its own guide. When a project rule replaces a rule of this file, the project guide names the rule that it replaces, for example "replaces Pictures 5". The project rule wins.
 
@@ -82,7 +82,7 @@ The storyboard is the `metaphor` and the `camera` of each chapter, the `storyboa
 2. **One move for each change.** A note says what changes on screen: which object, and how. When a note adds an object, it says where the object comes from (Storyboards 6). A move is a change of state. A `say` has a maximum of one `show`: for two changes, split the `say`. To keep the picture still while a `say` is spoken, write no `show` under it. Write ``` show`note``25%` ``` with no function until the text review passes. Each `show` has its timing (Scripts 8). [check: `shared-object-play`, `embed-no-sentence`]
 3. **A note is a picture, not a slide.** No captions, bullets, cards, quote boxes or text that appears.
 4. **The sound-off test.** For each paragraph, ask: "With the sound off, what does a viewer understand from this picture?" If the answer is "they read the words", the paragraph fails. If the answer is "they see the square grow and its four tiles fill it", it passes.
-5. **One symbol, one meaning. One word, one object.** The `storyboard` header defines the recurring objects, symbols and colours one time. A recurring device (a dashed outline, a cap line, a thread) has the same meaning each time, and other things look different. Do not use one narration word for two objects. Each colour keeps one meaning in the full video. A colour is never the only difference between two meanings. Two states of one object also differ in shape, fill, position or a mark: a pass is a filled lamp, a finding is a lamp with a cross. [project: its colour meanings]
+5. **One symbol, one meaning. One word, one object.** The `storyboard` header defines the recurring objects, symbols and colours one time, and each object has one function ([Objects](METHOD.md#objects)). A recurring device (a dashed outline, a cap line, a thread) has the same meaning each time, and other things look different. Do not use one narration word for two objects. Each colour keeps one meaning in the full video. A colour is never the only difference between two meanings. Two states of one object also differ in shape, fill, position or a mark: a pass is a filled lamp, a finding is a lamp with a cross. [project: its colour meanings]
 6. **The next picture comes from the picture on the screen.** The viewer must see what stayed, and where each new object comes from. For each object, the note says one of these:
 
    | The object | The note says | The code |
@@ -116,14 +116,7 @@ The storyboard is the `metaphor` and the `camera` of each chapter, the `storyboa
 11. **Keep the content in the safe area.** The safe area is the frame less a small margin, and clear of the docked heading by the same margin. The stills of `aula preview` draw its edge as a blue dashed line. Refer to [Safe area](reference/chapters.md#safe-area). [check: `layout-frame`, `notice-overlap`]
 12. **Keep what the viewer must read above the caption band.** The caption band is the bottom quarter of the frame (y below −2). The captions show there: the web player draws them there, the exported MP4 has them as a subtitle track that players draw at the bottom, and the controls of a player cover the bottom edge when the viewer pauses. A caption hides what is under it. So put above the band each text, each number, and the object that the note of the move is about. The band can hold a shape that the viewer does not need to read at that moment: the lower part of a large shape, a ground line, an object that passes through or waits. Do not move a picture down to fill the frame: centre a small picture between the docked heading and the band, at about y 0.65. The stills of `aula preview` draw the top of the band as an amber dashed line. Refer to [Caption band](reference/chapters.md#caption-band). [check: `caption-overlap`]
 13. **Dim with a colour, not with opacity.** To take the attention off a text, change its colour to the grey of the palette (`m.GRAY_C`, or the secondary text colour of the kit). Do not lower the opacity of the text. To dim a fill under a text, lower the fill opacity. A text that the viewer must not read leaves (Pictures 9). [check: `layout-contrast`]
-14. **Prefer one SVG file for an icon.** An icon is a thing that the viewer recognizes by its outline: a person, a phone, a building, a logo. Draw it as an SVG file and show it with `m.Image`. The SVG is one picture, so it fades, moves and scales as one object, and other videos can use the file again. The function of a recurring icon returns this `m.Image` ([The recurring objects first](METHOD.md#the-recurring-objects-first)). In a group of shapes, each shape has its own opacity: when the group fades, the shapes show through each other where they overlap. Build the object from shapes of `m` when its parts move or change colour on their own, or show a quantity. Refer to [Images](reference/api.md#images).
-
-    | The object | How to draw it |
-    | --- | --- |
-    | A person who walks to the bank | An SVG |
-    | A phone that receives a payment | An SVG for the phone, a shape for the payment |
-    | A tank whose water level falls | Shapes: the level is a quantity |
-    | A stack of blocks that loses a block | Shapes: each block moves |
+14. **Prefer one SVG file for an icon.** An icon is a thing that the viewer recognizes by its outline: a person, a phone, a building, a logo. The SVG is one picture, so it fades, moves and scales as one object. In a group of shapes, each shape has its own opacity: when the group fades, the shapes show through each other where they overlap. Refer to [Objects](METHOD.md#objects) for when to use shapes.
 15. **Keep the scene small.** A viewer downloads the scene of a chapter before the chapter plays. Move a shape with a declared animation (`m.Transform`, `curve.animate`), not with code that draws it again on each frame. Refer to [The size of a scene](reference/api.md#the-size-of-a-scene). [check: `heavy-object`]
 
 ## Files

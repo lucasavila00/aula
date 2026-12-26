@@ -20,10 +20,6 @@ import { kit } from "../shared/my-kit/index.ts";
 - A component with ambient motion gives the `ValueTracker`s that its updater reads. It gives no method that changes the object. Refer to [Updaters in a move](./chapters.md#updaters-in-a-move).
 - A layout can scale or move a component. A component that keeps geometry numbers reads them again from its drawing (`follower` in `example-kit`).
 
-## Where a component goes
-
-A picture of one video stays in its folder. When a second video needs it, move it to the kit. Do not copy it.
-
 ## Domain checks
 
 - `throw new Error(message)` stops the chapter. Name the function, the wrong value and the rule in the message. Do not check what TypeScript checks.
