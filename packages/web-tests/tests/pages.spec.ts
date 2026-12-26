@@ -400,14 +400,14 @@ test("a seek into a chapter with no speech: its sound starts after the first sen
 /** The picture on the stage, if any: the canvas, when it shows a chapter. */
 const picture = () => page.locator(".stage > canvas[data-index]:not([hidden])");
 
-test("the player of a video opens with it chosen and paused at 0:00, and shows its picture", async () => {
+test("the player of a video opens with it chosen and paused at 0:00, and shows its thumbnail", async () => {
   // The URL of the first video: a test before this one chose another video.
   await page.goto("/a-long-music-video/");
   const main = page.locator("main");
   await expect(main).toHaveAttribute("data-playback", "paused");
   await expect(page.locator("main button.play")).toBeEnabled();
-  // The title card shows, with no click and no sound.
-  await expect(picture()).toHaveCount(1, { timeout: 60_000 });
+  // The thumbnail shows, with no click and no sound.
+  await expect(picture()).toHaveAttribute("data-index", "thumbnail", { timeout: 60_000 });
   await expect(main).toHaveAttribute("data-playback", "paused");
   expect(await page.evaluate(() => window.fakeAudio.starts)).toBe(0);
   await expect(page.locator(".video-title")).toHaveText("A Long Music Video");
@@ -736,8 +736,11 @@ const playAfterTheBackground = async (mode: FakeAudio["mode"]): Promise<void> =>
     window.fakeAudio.show();
   });
   await press(play);
-  // The player does not play during the interruption: the position stays until it ends.
-  await expect(main).toHaveAttribute("data-playback", "playing");
+  // The player does not play during the interruption, and it does not look as if it plays: the position stays until it
+  // ends, under the large play button.
+  await expect(main).toHaveAttribute("data-playback", "held");
+  await expect(page.locator(".center-play")).toBeVisible();
+  await expect(page.locator(".center-play svg:visible")).toHaveClass(/icon-play/);
   expect(await position()).toBe(paused);
   // Safari keeps resume() pending only when the click called it while interrupted.
   expect(await page.evaluate(() => window.fakeAudio.resumesWhileInterrupted)).toBeGreaterThan(0);
@@ -801,7 +804,7 @@ test(
     await page.evaluate(() => {
       window.fakeAudio.show();
     });
-    await expect(main).toHaveAttribute("data-playback", "playing");
+    await expect(main).toHaveAttribute("data-playback", "held");
     // The player asked to resume while interrupted, and the position stays until the clock runs.
     expect(await page.evaluate(() => window.fakeAudio.resumesWhileInterrupted)).toBeGreaterThan(0);
     expect(await position()).toBe(at);

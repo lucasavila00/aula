@@ -46,7 +46,7 @@ fn narration() -> Narration {
 
 struct Count(Rc<RefCell<usize>>);
 impl FrameSink for Count {
-    fn frame(&mut self, _: &[Mob], _: Option<i64>) {
+    fn frame(&mut self, _: &[Mob], _: Option<f64>) {
         *self.0.borrow_mut() += 1;
     }
 }

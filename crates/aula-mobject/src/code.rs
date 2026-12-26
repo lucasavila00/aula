@@ -15,7 +15,7 @@ use crate::geometry::P;
 use crate::mobject::{Kind, Mob, TextInfo};
 use crate::path::Path;
 use crate::shapes::{dot, rectangle, rounded_rectangle};
-use crate::text::{EM_PER_SIZE, FaceStyle, glyph_style, note_lacking, shape_line};
+use crate::text::{EM_PER_SIZE, FaceStyle, glyph_style, letter_at, note_lacking, shape_line};
 use crate::{LEFT, ORIGIN, RIGHT, UP};
 
 /// The background of a code block (Manim's `background`).
@@ -121,7 +121,7 @@ fn rows(
                 .into_iter()
                 .map(|(at, path)| {
                     let style = glyph_style(colors.get(at).copied().unwrap_or(WHITE));
-                    Mob::new(Kind::Shape, path, style).named("VMobjectFromSVGPath")
+                    Mob::glyph(letter_at(&text, at), path, style)
                 })
                 .collect();
             (line, at)

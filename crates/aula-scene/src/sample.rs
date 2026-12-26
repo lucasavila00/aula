@@ -49,8 +49,7 @@ use aula_mobject::path::{part_piece, part_range, point_at_share};
 use aula_mobject::rate::{Named, table_at};
 
 use crate::binary::{
-    CHROME, FILL, LOOP, LayerRef, NO_LOOP, NOTICE, PICTURE, STROKE, SceneView, SegmentRef, TIME,
-    TrackRef, kind, slot, window,
+    CHROME, LOOP, LayerRef, NO_LOOP, NOTICE, PICTURE, SceneView, SegmentRef, TIME, kind, window,
 };
 use crate::scene::{RATE_LOOP, RATE_TABLE};
 
@@ -77,55 +76,6 @@ pub mod op {
 
 /// The most words of one layer's commands: a fill and a stroke.
 const LAYER_WORDS: usize = op::FILL_WORDS as usize + op::STROKE_WORDS as usize;
-
-/// Where a track is at a time: on key `key`, or between `key` and the next at `w` (0 to 1).
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub(crate) enum At {
-    Key(u32),
-    Between(u32, f64),
-}
-
-/// Where `track` is at time `t`.
-pub(crate) fn locate(scene: &SceneView, track: TrackRef, t: f64) -> At {
-    let (first, count) = (track.first, track.count);
-    if count <= 1 || t <= scene.key(first).time {
-        return At::Key(first);
-    }
-    // The last key at or before `t`.
-    let (mut lo, mut hi) = (0, count);
-    while hi - lo > 1 {
-        let mid = (lo + hi) / 2;
-        if scene.key(first + mid).time <= t {
-            lo = mid;
-        } else {
-            hi = mid;
-        }
-    }
-    let key = first + lo;
-    if lo + 1 == count {
-        return At::Key(key);
-    }
-    let (a, b) = (scene.key(key), scene.key(key + 1));
-    if a.hold || t <= a.time {
-        return At::Key(key);
-    }
-    At::Between(key, (t - a.time) / (b.time - a.time))
-}
-
-/// The `N` numbers of `track` at time `t`.
-pub(crate) fn numbers<const N: usize>(scene: &SceneView, track: TrackRef, t: f64) -> [f64; N] {
-    let read = |key: u32| {
-        let at = scene.key(key).value;
-        std::array::from_fn(|k| f64::from(scene.float(at + k as u32)))
-    };
-    match locate(scene, track, t) {
-        At::Key(key) => read(key),
-        At::Between(key, w) => {
-            let (a, b): ([f64; N], [f64; N]) = (read(key), read(key + 1));
-            std::array::from_fn(|k| a[k] + w * (b[k] - a[k]))
-        }
-    }
-}
 
 /// The sampler of one scene ([the module](self)). It owns the scene buffer.
 pub struct Sampler {
@@ -233,25 +183,14 @@ fn geometry_words(scene: &SceneView, seg: &SegmentRef) -> u32 {
         kind::MORPH | kind::PARTIAL | kind::BORDER_FILL => {
             scene.outline_words(scene.outline(scene.word(seg.data)))
         }
-        kind::RAW => {
-            let (_, tracks) = scene.tracks(seg.data);
-            let (outlines, morph) = (tracks[slot::OUTLINE], tracks[slot::MORPH]);
-            // A shape draws an outline between two of its outlines where its `morph` track
-            // interpolates, or holds a share that is not 0.
-            let between = (0..morph.count).any(|k| {
-                let key = scene.key(morph.first + k);
-                !key.hold || scene.float(key.value + 1) != 0.0
-            });
-            if !between {
-                return 0;
+        // Between two keys with one outline, the shape is that outline, moved.
+        kind::KEYS => {
+            let of = |k: u32| scene.word(scene.key(seg.data, k).outline);
+            let keys = 0..scene.word(seg.data);
+            match keys.clone().all(|k| of(k) == of(0)) {
+                true => 0,
+                false => keys.map(|k| scene.outline_words(scene.outline(of(k)))).max().unwrap_or(0),
             }
-            (0..outlines.count)
-                .map(|k| {
-                    let id = scene.word(scene.key(outlines.first + k).value);
-                    scene.outline_words(scene.outline(id))
-                })
-                .max()
-                .unwrap_or(0)
         }
         _ => 0,
     }
@@ -328,7 +267,7 @@ impl Sampler {
                     // A stretched loop makes the outline of a stroke again.
                     let again = match layer.parent {
                         NO_LOOP => 0,
-                        _ if seg.kind == kind::RAW => 0,
+                        _ if seg.kind == kind::KEYS => 0,
                         _ => scene.outline_words(scene.outline(scene.word(seg.data))),
                     };
                     geometry_words(&scene, &seg) + again
@@ -798,11 +737,8 @@ fn progress(scene: &SceneView, seg: &SegmentRef, t: f64, clocks: &mut Clocks) ->
 }
 
 /// The commands of a shape: outline `path` placed by `m`, with paint `p`.
-/// The least opacity that a command draws, and the least width of a stroke in pixels. A segment
-/// of an animation draws a fill or a stroke as a key of the same value would: a key keeps an
-/// opacity to 0.0001 (`crate::keys::r2` of a percent) and a width to 0.001 px (`crate::keys::r3`),
-/// so less rounds to nothing. It also drops the float noise of a progress computed at another
-/// time than the engine's.
+/// The least opacity that a command draws, and the least width of a stroke in pixels: less does not
+/// show. So the float noise of a progress computed at another time than the engine's draws nothing.
 const SHOWN: f64 = 0.00005;
 const THINNEST: f64 = 0.0005;
 
@@ -919,25 +855,27 @@ fn drawn(scene: &SceneView, seg: &SegmentRef, t: f64, out: &mut Out) -> Option<D
             let u = progress(scene, seg, t, &mut out.clocks);
             let (a, b) = (start(), last());
             let p: Paint = std::array::from_fn(|k| lerp(a[k], b[k], u));
-            let end = |k: u32| (scene.word(d + 3 * k), [f(3 * k + 1), f(3 * k + 2)]);
-            let ((ia, at_a), (ib, at_b)) = (end(0), end(1));
-            if u == 0.0 || u >= 1.0 {
-                let (id, at) = if u == 0.0 { (ia, at_a) } else { (ib, at_b) };
-                return of_pool(id, moved(at), p);
+            Some(morph(scene, [placed(scene, d), placed(scene, d + 3)], (u, f(6)), p, out))
+        }
+        kind::KEYS => {
+            let u = progress(scene, seg, t, &mut out.clocks);
+            let key = |k: u32| scene.key(d, k);
+            let last = scene.word(d) - 1;
+            // The last key at or before `u`, or the first one.
+            let (mut lo, mut hi) = (0, last + 1);
+            while hi - lo > 1 {
+                let mid = (lo + hi) / 2;
+                if key(mid).at <= u { lo = mid } else { hi = mid }
             }
-            let arc = f(6);
-            let (wa, wb) = (scene.outline(ia), scene.outline(ib));
-            let path = between(scene, (wa, at_a), (wb, at_b), out.geometry, |p, q| {
-                if arc == 0.0 {
-                    [p[0] + u * (q[0] - p[0]), p[1] + u * (q[1] - p[1])]
-                } else {
-                    aula_mobject::anim::along_arc(p, q, u, arc)
-                }
-            });
-            match path {
-                Some(path) => Some(Drawn { path, place: IDENTITY, paint: p }),
-                None => of_pool(ia, moved(at_a), p),
-            }
+            let ends = [key(lo), key((lo + 1).min(last))];
+            let length = ends[1].at - ends[0].at;
+            let w = if length > 0.0 { ((u - ends[0].at) / length).max(0.0) } else { 0.0 };
+            // A shape that changes in one step does so in the middle of the step: at its ends, it is
+            // one of the two keys, also when `u` is not exact.
+            let w = if ends[0].step { w.round() } else { w };
+            let [a, b] = ends.map(|key| paint(scene, key.paint));
+            let p: Paint = std::array::from_fn(|k| lerp(a[k], b[k], w));
+            Some(morph(scene, ends.map(|key| placed(scene, key.outline)), (w, 0.0), p, out))
         }
         kind::PARTIAL => {
             let u = progress(scene, seg, t, &mut out.clocks);
@@ -968,7 +906,7 @@ fn drawn(scene: &SceneView, seg: &SegmentRef, t: f64, out: &mut Out) -> Option<D
             let place = [f(1) + at[0] - f(6), f(2) + at[1] - f(7)];
             of_pool(scene.word(d), moved(place), start())
         }
-        _ => raw(scene, d, t, out),
+        _ => None,
     }
 }
 
@@ -1073,81 +1011,40 @@ impl Iterator for Curves<'_> {
     }
 }
 
-/// What a `raw` segment whose data starts at word `data` draws.
-fn raw(scene: &SceneView, data: u32, t: f64, out: &mut Out) -> Option<Drawn> {
-    let (flags, tracks) = scene.tracks(data);
-    let mut p: Paint = [0.0; 9];
-    if flags & FILL != 0 {
-        let [a] = numbers::<1>(scene, tracks[slot::FILL_OPACITY], t);
-        if a > 0.0 {
-            let c = numbers::<3>(scene, tracks[slot::FILL_COLOR], t);
-            p[..4].copy_from_slice(&[c[0], c[1], c[2], a]);
-        }
-    }
-    if flags & STROKE != 0 {
-        let [a] = numbers::<1>(scene, tracks[slot::STROKE_OPACITY], t);
-        let [width] = numbers::<1>(scene, tracks[slot::STROKE_WIDTH], t);
-        if a > 0.0 && width > 0.0 {
-            let c = numbers::<3>(scene, tracks[slot::STROKE_COLOR], t);
-            p[4..].copy_from_slice(&[c[0], c[1], c[2], a, width]);
-        }
-    }
-    if p[3] <= 0.0 && p[7] <= 0.0 {
-        return None;
-    }
-    let [x, y] = numbers::<2>(scene, tracks[slot::POSITION], t);
-    let [sx, sy] = numbers::<2>(scene, tracks[slot::SCALE], t);
-    let (path, at) = outline(scene, tracks, t, out.geometry);
-    let place = [sx, 0.0, 0.0, sy, x + sx * at[0], y + sy * at[1]];
-    Some(Drawn { path, place, paint: p })
+/// The placed outline at word `at` of the scene: its number, and the place of its first point.
+fn placed(scene: &SceneView, at: u32) -> (u32, [f64; 2]) {
+    (scene.word(at), [f64::from(scene.float(at + 1)), f64::from(scene.float(at + 2))])
 }
 
-/// The value `k + w` of a `morph` track at time `t`.
-fn morph_at(scene: &SceneView, track: TrackRef, t: f64) -> f64 {
-    let read = |key: u32| {
-        let at = scene.key(key).value;
-        f64::from(scene.word(at)) + f64::from(scene.float(at + 1))
-    };
-    match locate(scene, track, t) {
-        At::Key(key) => read(key),
-        At::Between(key, w) => {
-            let (a, b) = (read(key), read(key + 1));
-            a + w * (b - a)
-        }
-    }
-}
-
-/// The outline of a `raw` segment at `t`, and where its first point is: an outline of the scene,
-/// or (id 0) an outline between two outlines of the segment in `geometry`, relative to the place
-/// that this gives.
-fn outline(
+/// The shape at `u` between two placed outlines, with paint `paint`: each point goes on a line, or
+/// on an arc of `arc` radians. An outline of the scene, or an outline between the two in the
+/// geometry (id 0).
+fn morph(
     scene: &SceneView,
-    tracks: [TrackRef; crate::binary::TRACKS],
-    t: f64,
-    geometry: &mut Vec<u32>,
-) -> ([u32; 2], [f64; 2]) {
-    let outlines = tracks[slot::OUTLINE];
-    let v = morph_at(scene, tracks[slot::MORPH], t);
-    let last = outlines.count.saturating_sub(1);
-    let k = (v.floor().max(0.0) as u32).min(last);
-    let w = v - f64::from(k);
-    let placed = |k: u32| {
-        let at = scene.key(outlines.first + k).value;
-        let id = scene.word(at);
-        (id, [f64::from(scene.float(at + 1)), f64::from(scene.float(at + 2))])
-    };
-    let (ia, at_a) = placed(k);
-    if w <= 0.0 || k == last {
-        return (pool(scene, ia), at_a);
+    [(ia, at_a), (ib, at_b)]: [(u32, [f64; 2]); 2],
+    (u, arc): (f64, f64),
+    paint: Paint,
+    out: &mut Out,
+) -> Drawn {
+    let of_pool = |id: u32, at: [f64; 2]| Drawn { path: pool(scene, id), place: moved(at), paint };
+    let line = |p: [f64; 2], q: [f64; 2]| [p[0] + u * (q[0] - p[0]), p[1] + u * (q[1] - p[1])];
+    if u == 0.0 {
+        return of_pool(ia, at_a);
     }
-    let (ib, at_b) = placed(k + 1);
-    let lerp2 = |p: [f64; 2], q: [f64; 2]| [p[0] + w * (q[0] - p[0]), p[1] + w * (q[1] - p[1])];
-    let at = lerp2(at_a, at_b);
-    // The points relative to the place between the two places.
+    if u >= 1.0 {
+        return of_pool(ib, at_b);
+    }
+    if ia == ib && arc == 0.0 {
+        return of_pool(ia, line(at_a, at_b));
+    }
     let (wa, wb) = (scene.outline(ia), scene.outline(ib));
-    match between(scene, (wa, [0.0, 0.0]), (wb, [0.0, 0.0]), geometry, lerp2) {
-        Some(path) => (path, at),
-        None => (pool(scene, ia), at_a),
+    let path = between(scene, (wa, at_a), (wb, at_b), out.geometry, |p, q| match arc {
+        0.0 => line(p, q),
+        _ => aula_mobject::anim::along_arc(p, q, u, arc),
+    });
+    match path {
+        Some(path) => Drawn { path, place: IDENTITY, paint },
+        None => of_pool(ia, at_a),
     }
 }
 
@@ -1355,10 +1252,12 @@ mod tests {
         r.frame(stage.mobjects());
         let mut anim = transform(&from, &to);
         anim.0.begin(&mut stage);
+        r.steps(8, None);
         for k in 1..=8 {
             anim.0.interpolate(k as f64 / 8.0, &mut stage);
             r.frame(stage.mobjects());
         }
+        r.played();
         anim.0.finish(&mut stage);
         r.frame(stage.mobjects());
         let mut s = sampler(&r);
@@ -1370,75 +1269,6 @@ mod tests {
     }
 
     #[test]
-    fn a_line_between_two_keys_is_in_the_geometry_of_the_frame() {
-        use crate::scene::{
-            Content, Key as K, Kind, Layer, Morph, PaintTrack, Path, Placed, RawShape, Scene,
-            Segment, Shape, StrokeTrack,
-        };
-        let key = |time: f64, hold: bool, value| K { time, hold, value };
-        let path = |x: f32| {
-            vec![Path { closed: false, points: vec![[0.0, 0.0], [x, 0.0], [x, 0.0], [x, 0.0]] }]
-        };
-        fn one<T>(value: T) -> Vec<K<T>> {
-            vec![K { time: 0.0, hold: true, value }]
-        }
-        let raw = RawShape {
-            outlines: vec![
-                Placed { outline: 0, at: [0.0, 0.0] },
-                Placed { outline: 1, at: [0.0, 0.0] },
-            ],
-            morph: vec![
-                key(0.0, false, Morph { k: 0, w: 0.0 }),
-                key(2.0, true, Morph { k: 1, w: 0.0 }),
-            ],
-            position: one([0.0, 0.0]),
-            scale: one([1.0, 1.0]),
-            fill: None,
-            stroke: Some(StrokeTrack {
-                paint: PaintTrack { color: one([1.0, 1.0, 1.0]), opacity: one(1.0) },
-                width: one(2.0),
-            }),
-        };
-        let scene = Scene {
-            width: 100,
-            height: 100,
-            frames: 3,
-            background: [0.0; 3],
-            camera: vec![],
-            pictures: vec![],
-            outlines: vec![path(10.0), path(30.0)],
-            clocks: vec![],
-            rates: vec![],
-            layers: vec![Layer {
-                start: 0,
-                stop: 3,
-                chrome: false,
-                notice: false,
-                parent: None,
-                content: Content::Shape(Shape {
-                    segments: vec![Segment {
-                        from: f64::NEG_INFINITY,
-                        kind: Kind::Raw(Box::new(raw)),
-                    }],
-                    cap: 1,
-                    join: 1,
-                }),
-            }],
-        };
-        let mut s = Sampler::new(scene.to_bytes()).unwrap();
-        let frame = s.frame(1, 1.0);
-        let c = commands(frame);
-        assert_eq!(c[0].op, op::STROKE);
-        assert_eq!(c[0].path, [0, 0]);
-        let g = frame.geometry;
-        // One path of 4 points, open, from (0, 0) to (20, 0).
-        assert_eq!(&g[..3], &[1, 4, 0]);
-        assert_eq!(f(g[3 + 6]), 20.0);
-        // At a key: the scene's own outline.
-        assert_ne!(commands(s.frame(2, 2.0))[0].path[0], 0);
-    }
-
-    #[test]
     fn a_frame_without_chrome_drops_the_chrome_and_keeps_the_content() {
         let recording = Rc::new(RefCell::new(Recording::default()));
         let mut sink = Recorder(recording.clone());
@@ -1447,7 +1277,7 @@ mod tests {
         let ids: Vec<usize> = bar.family().iter().map(|m| m.id()).collect();
         sink.chrome(&ids);
         for at in 0..10 {
-            sink.frame(&[bar.clone(), box_.clone()], Some(at));
+            sink.frame(&[bar.clone(), box_.clone()], Some(f64::from(at)));
         }
         let mut s = sampler(&recording.borrow());
         let whole = fills(s.frame(5, 5.0));
@@ -1471,7 +1301,7 @@ mod tests {
         sink.chrome(&strip.family().iter().map(|m| m.id()).collect::<Vec<_>>());
         sink.notice(&strip.family().iter().map(|m| m.id()).collect::<Vec<_>>());
         for at in 0..10 {
-            sink.frame(&[bar.clone(), strip.clone(), box_.clone()], Some(at));
+            sink.frame(&[bar.clone(), strip.clone(), box_.clone()], Some(f64::from(at)));
         }
         let mut s = sampler(&recording.borrow());
         let whole = fills(s.frame(5, 5.0));
@@ -1499,7 +1329,7 @@ mod tests {
         let mut sink = Recorder(recording.clone());
         let red = rectangle(2.0, 1.0).set_fill(Color::hex("#FF0000"), 1.0);
         for at in 0..120 {
-            sink.frame(std::slice::from_ref(&red), Some(at));
+            sink.frame(std::slice::from_ref(&red), Some(f64::from(at)));
         }
         let away = View { zoom: 0.5, shift: [1.0, 0.0] };
         sink.camera(&[
@@ -1550,7 +1380,7 @@ mod tests {
         // same point of the frame, so their travels differ only by the depth (and the fit).
         let red = rectangle(1.0, 1.0).set_fill(Color::hex("#FF0000"), 1.0);
         for at in 0..120 {
-            sink.frame(std::slice::from_ref(&red), Some(at));
+            sink.frame(std::slice::from_ref(&red), Some(f64::from(at)));
         }
         sink.camera(&[
             Key { frame: 30, view: View::default(), ease: EASE },
@@ -1611,7 +1441,7 @@ mod tests {
         let mut sink = Recorder(recording.clone());
         let red = rectangle(1.0, 1.0).set_fill(Color::hex("#FF0000"), 1.0);
         for at in 0..120 {
-            sink.frame(std::slice::from_ref(&red), Some(at));
+            sink.frame(std::slice::from_ref(&red), Some(f64::from(at)));
         }
         sink.camera(&[
             Key { frame: 30, view: View::default(), ease: EASE },
@@ -1713,7 +1543,7 @@ mod tests {
         let mut sink = Recorder(recording.clone());
         let box_ = rectangle(2.0, 1.0).set_fill(Color::hex("#FF0000"), 1.0);
         for at in 0..120 {
-            sink.frame(std::slice::from_ref(&box_), Some(at));
+            sink.frame(std::slice::from_ref(&box_), Some(f64::from(at)));
         }
         let away = View { zoom: 0.5, shift: [1.0, 0.0] };
         sink.camera(&[
@@ -1746,7 +1576,7 @@ mod tests {
         let turning = crate::looped(turn, 0.0).unwrap();
         let mut r = Recording::default();
         for k in 0..30 {
-            r.record(std::slice::from_ref(&turning), Some(k));
+            r.record(std::slice::from_ref(&turning), Some(f64::from(k)));
         }
         let bytes = r.scene([0.0; 3]).to_bytes();
         let scene = SceneView::new(&bytes).unwrap();
@@ -1852,7 +1682,7 @@ mod tests {
             let recording = Rc::new(RefCell::new(if every {
                 Recording::oracle()
             } else {
-                Recording::new(true)
+                Recording::default()
             }));
             let mut chapter =
                 aula_stage::Chapter::scene(Some(Box::new(Recorder(recording.clone()))));
@@ -1883,7 +1713,8 @@ mod tests {
                     p.iter().zip(q).map(|(p, q)| (p - q).abs()).fold(0.0, f32::max) <= e
                 };
                 assert!(near(&x.1, &y.1, 0.01), "frame {k}: {:?} and {:?}", x.1, y.1);
-                let error = crate::keys::POINT_ERROR as f32;
+                // The outlines of the two are rounded to 0.001 px.
+                let error = (crate::keys::POINT_ERROR + 0.001) as f32;
                 let miss = x.3.iter().zip(&y.3).map(|(p, q)| (p - q).abs()).fold(0.0, f32::max);
                 assert!(
                     near(&x.3, &y.3, error),
@@ -2167,9 +1998,8 @@ mod tests {
     }
 
     /// #1148: dots that an updater moves faster and faster (a curve in time, as a stream whose
-    /// speed a tracker animates) are drawn within the error of a point of every look: a pruned
-    /// key of the position is within `POINT_ERROR` of the line, and the rounding of its value
-    /// adds no more than the rounding of the outlines of every look.
+    /// speed a tracker animates) are drawn within the error of a point of every look: a step
+    /// that is not a key is within `POINT_ERROR` of the line.
     #[test]
     fn a_position_that_speeds_up_draws_the_frames_of_every_look() {
         use aula_mobject::shapes::circle;
@@ -2178,10 +2008,10 @@ mod tests {
                 let dot = circle(0.05).set_fill(Color::hex("#FFFFFF"), 1.0).shift([-6.0, 0.0]);
                 let gain = 0.3 + 0.07 * k as f64;
                 // The updater runs one time when it is added: it is then at speed 0.
-                let speed = std::cell::Cell::new(-gain / 60.0);
+                let speed = std::cell::Cell::new(-gain / 240.0);
                 dot.add_updater(move |m| {
-                    speed.set(speed.get() + gain / 60.0);
-                    m.shift([speed.get() / 60.0, 0.0]);
+                    speed.set(speed.get() + gain / 240.0);
+                    m.shift([speed.get() / 240.0, 0.0]);
                 });
                 c.add(&dot);
             }
@@ -2198,10 +2028,81 @@ mod tests {
                 most = x.3.iter().zip(&y.3).map(|(p, q)| (p - q).abs()).fold(most, f32::max);
             }
         }
-        // The pruned key, and the outlines of each side rounded to 0.001 px.
+        // The step that is not a key, and the outlines of each side rounded to 0.001 px.
         let error = (crate::keys::POINT_ERROR + 0.001) as f32;
         assert!(most <= error, "the outlines differ by {most} px");
         assert!(most > 0.0, "the scene keeps every key");
+    }
+
+    /// The keys of the segment of `s` that has the most, or none.
+    fn most_keys(s: &Sampler) -> Vec<crate::binary::KeyRef> {
+        let scene = s.scene();
+        let mut most = Vec::new();
+        for layer in (0..scene.layers()).map(|i| scene.layer(i)) {
+            for seg in (layer.first..layer.first + layer.segments).map(|k| scene.segment(k)) {
+                if seg.kind == kind::KEYS && scene.word(seg.data) as usize > most.len() {
+                    most = (0..scene.word(seg.data)).map(|k| scene.key(seg.data, k)).collect();
+                }
+            }
+        }
+        most
+    }
+
+    /// An object goes to `[3, 1]` in `seconds`, and an updater draws a shape again with `draw`, from
+    /// the centre of the object.
+    fn followed(
+        rate: aula_mobject::rate::Named,
+        seconds: f64,
+        draw: impl Fn([f64; 2]) -> Mob + Copy + 'static,
+    ) -> (Sampler, Sampler) {
+        both(|c| {
+            let m = rectangle(1.0, 1.0).set_fill(Color::hex("#00FF00"), 1.0);
+            c.add(&m);
+            let target = m.clone();
+            let shape = draw([0.0, 0.0]);
+            shape.add_updater(move |shape| {
+                shape.become_copy_of(&draw(target.get_center()));
+            });
+            c.add(&shape);
+            let to = m.copy().shift([3.0, 1.0]);
+            play(c, aula_mobject::anim::transform(&m, &to).rate(rate), seconds);
+        })
+    }
+
+    /// A shape that code draws again beside an object has two keys, because the keys are on the
+    /// speed curve of the play; when the curve turns back, they are on its time.
+    #[test]
+    fn a_shape_that_follows_an_object_has_two_keys() {
+        use aula_mobject::rate::Named;
+        let label = |at: [f64; 2]| {
+            rectangle(0.5, 0.2).set_fill(Color::hex("#FF0000"), 1.0).move_to([at[0], at[1] + 1.0])
+        };
+        let plays = [
+            (Named::Smooth, 1.0, 2..=2),
+            (Named::Smooth, 8.0, 2..=2),
+            (Named::ThereAndBack, 1.0, 3..=90),
+        ];
+        for (rate, seconds, keys) in plays {
+            let (mut few, mut kept) = followed(rate, seconds, label);
+            assert_same_frames(&mut few, &mut kept);
+            let count = most_keys(&few).len();
+            assert!(keys.contains(&count), "{rate:?}, {seconds} s: {count} keys");
+        }
+    }
+
+    /// Where the number of points changes, the shape changes in one step: no line, and no shape
+    /// between the two.
+    #[test]
+    fn a_shape_whose_points_change_changes_in_one_step() {
+        use aula_mobject::shapes::star;
+        let (mut few, mut kept) = followed(aula_mobject::rate::Named::Smooth, 1.0, |at| {
+            let corners = if at[0] < 1.5 { 5 } else { 6 };
+            let star = star(corners, 0.5, None, 2.0, std::f64::consts::FRAC_PI_2).unwrap();
+            star.set_fill(Color::hex("#FF0000"), 1.0).move_to([at[0], at[1] + 1.0])
+        });
+        assert_same_frames(&mut few, &mut kept);
+        let steps: Vec<bool> = most_keys(&few).iter().map(|key| key.step).collect();
+        assert_eq!(steps, [false, true, false, false], "a line, a step, and a line");
     }
 
     /// Two animations of one object in one play, and nested groups: a lagged start of a

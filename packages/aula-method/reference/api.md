@@ -122,7 +122,7 @@ export default AulaThumbnail((theme) => m.Circle({ radius: 2, color: theme.pictu
 - `music` is required: `{ seed }` or `false`.
 - `theme` is optional: only what this video changes. The look of the kit comes from the repository ([Themes](./kits.md#themes)).
 - `chapters` lists the chapter modules in order, each as `() => import("./chapter.ts")`. Do not import a chapter module with an `import` statement: the page then loads it to list the videos (`chapter-static-import`).
-- `thumbnail` is required: `() => import("./thumbnail.ts")`, the picture of the video in the lists of the site. The module exports `AulaThumbnail((theme) => m.Mobject)` as its default. It imports only what it draws, never a chapter: move the shapes that both use to a module of their own. aula puts the one mobject (`m.VGroup` for more) on `theme.picture.background` in the 16:9 frame and draws one frame in the browser. It gets no scene: no `play`, no `wait`, no narration. Do not write the title in it. `aula check` runs it with the whole video, not with one chapter.
+- `thumbnail` is required: `() => import("./thumbnail.ts")`, the picture of the video in the lists of the site, and in the player before the first play, with a large play button over its middle. The module exports `AulaThumbnail((theme) => m.Mobject)` as its default. It imports only what it draws, never a chapter: move the shapes that both use to a module of their own. aula puts the one mobject (`m.VGroup` for more) on `theme.picture.background` in the 16:9 frame and draws one frame in the browser. It gets no scene: no `play`, no `wait`, no narration. Do not write the title in it. `aula check` runs it with the whole video, not with one chapter.
 - `title` and `heading` are a ``say`…` ``, not a string.
 - Each chapter `id` is unique in the video.
 
@@ -172,18 +172,20 @@ Each names the line, and what takes the most bytes:
 
 | Cause | Fix |
 | --- | --- |
-| Code draws the shape again on each frame (`alwaysRedraw`, an updater, an animation in JavaScript): the scene keeps each outline | A move that the engine can describe. The scene then keeps the start and the end |
+| Code draws the shape again (`alwaysRedraw`, an updater, an animation in JavaScript), and the scene keeps many shapes of it | For a curve, a larger step in `xRange`. Or a move that the engine can describe: the scene then keeps the start and the end |
 | The shapes have very many points | Fewer points |
 | Code moves many objects one by one | One animation of their group |
 
 ```ts
-// The scene keeps the outline of the curve 60 times a second:
-s.add(m.alwaysRedraw(() => curveAt(t.getValue())));
-s.play(t.animate.setValue(1));
+// The scene keeps the shapes of the curve that its movement needs, each with 120 parts:
+s.add(m.alwaysRedraw(() => axes.plot((x) => Math.sin(k.getValue() * x), { xRange: [0, 6, 0.05] })));
+s.play(k.animate.setValue(3));
 
-// The scene keeps two outlines:
-s.play(m.Transform(curve, curveAt(1)));
+// The scene keeps two shapes:
+s.play(m.Transform(curve, curveAt(3)));
 ```
+
+The function of `alwaysRedraw` and an updater run 240 times each second. The scene keeps only the shapes that a straight line between two others does not give within 0.1 pixels. A shape that follows an object, such as an arrow or a brace, takes few shapes. A curve that bends takes more.
 
 ## Differences from Manim CE
 

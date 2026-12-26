@@ -119,6 +119,8 @@ export function videosHost(
   let open: Open | null | undefined = null;
   /** The chapters of the voice before a change of it: the player shows each one until the new one is loaded. */
   let held: (LoadedChapter | undefined | null)[] = [];
+  /** The number of the scene of the thumbnail of the watched video, when it is loaded. */
+  let cover: number | null | undefined = null;
   /** The number of the last `load`: an older one that ends is dropped. */
   let loads = 0;
 
@@ -167,7 +169,7 @@ export function videosHost(
 
   /** Posts `state` to the page, and drops the scenes that are not in it. */
   const send = (watch: number, state: VideoState): void => {
-    const kept = new Set(state.chapters.map((chapter) => chapter?.scene));
+    const kept = new Set([cover, ...state.chapters.map((chapter) => chapter?.scene)]);
     for (const id of scenes.keys()) if (!kept.has(id)) scenes.delete(id);
     states.send(watch, state);
   };
@@ -179,7 +181,15 @@ export function videosHost(
     const player = { place: { ...place }, speed };
     if (open == null) {
       const video = { sampleRate: 1, end: START, chapters: [], outlines: new Int32Array() };
-      const empty = { timeline: [], duration: 0, paragraphs: [], chapters: [], pieces: [], markdown: "" };
+      const empty = {
+        timeline: [],
+        duration: 0,
+        paragraphs: [],
+        chapters: [],
+        pieces: [],
+        markdown: "",
+        thumbnail: null,
+      };
       send(watched.watch, { ...player, ...empty, working: true, video, voice: "", theme: null });
       return;
     }
@@ -195,6 +205,7 @@ export function videosHost(
       paragraphs: times.chapters.map(({ paragraphs }) => paragraphs.map(({ text }) => text)),
       markdown: times.markdown,
       chapters: times.chapters.map((_, index) => (open == null ? null : chapterNow(open, index))),
+      thumbnail: cover,
       pieces: loader.pieces(),
     };
     send(watched.watch, state);
@@ -264,10 +275,22 @@ export function videosHost(
     post({ kind: "stilled", id, stills: painted }, []);
   };
 
-  /** The thumbnail of a video. Its scene is kept: a box that comes back into view asks again. */
+  /** The scene of the thumbnail of a video, kept: the player and each box of a list that comes back into view use it. */
+  const thumbnailOf = (name: string): Promise<SceneFile> =>
+    once(capabilities, `thumbnail:${name}`, () => read(videoOf(name).thumbnail));
+
+  /** Loads the thumbnail of the watched video `name` for the player. */
+  const loadCover = async (name: string): Promise<void> => {
+    const scene = await thumbnailOf(name);
+    if (watched?.name !== name || cover != null) return;
+    cover = ++last;
+    scenes.set(cover, scene);
+    changed();
+  };
+
+  /** The thumbnail of a video for a box of a list. */
   const thumbnail = async ({ id, name, size }: Extract<ToVideos, { kind: "thumbnail" }>): Promise<void> => {
-    const scene = await once(capabilities, `thumbnail:${name}`, () => read(videoOf(name).thumbnail));
-    const picture = await paintThumbnail(capabilities, scene, size);
+    const picture = await paintThumbnail(capabilities, await thumbnailOf(name), size);
     post({ kind: "thumbnailed", id, picture }, [picture]);
   };
 
@@ -279,11 +302,13 @@ export function videosHost(
           open?.loader[Symbol.dispose]();
           open = null;
           held = [];
+          cover = null;
           place = { chapter: 0, seconds: 0 };
         }
         watched = { watch: message.watch, name: message.name };
         changed();
         void load();
+        if (cover == null) void loadCover(message.name);
         return;
       case "seek":
         if (watched?.name !== message.name) return;

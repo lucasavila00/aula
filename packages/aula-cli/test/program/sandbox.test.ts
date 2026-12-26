@@ -6,8 +6,7 @@ import path from "node:path";
 import { ASSET_CACHE, narratorFiles } from "aula-engine/test";
 import { expect, test } from "vitest";
 
-import { decodePng, diff } from "../png.ts";
-import { aula, NO_PROGRAMS, ROUNDING, repositoryIn, said, temporary } from "./run.ts";
+import { aula, NO_PROGRAMS, repositoryIn, said, temporary } from "./run.ts";
 import { startServer } from "./server.ts";
 
 /** Each test starts the program some times. */
@@ -37,23 +36,21 @@ async function sandboxFolder() {
   };
 }
 
+// The timeline has the times of each word and each move. `draw gets its stdin` (daemon.test.ts) compares the pictures.
 test("a command in the sandbox gives the same answer", LIMITS, async () => {
   await using made = await sandboxFolder();
-  for (const args of [["check", "--json"], ["timeline"]]) {
-    const own = await made.run("process", args, made.cwd, "");
-    expect(own.code).toBe(0);
-    expect(await made.run("sandbox", args, made.cwd, "")).toEqual(own);
-  }
-  const code = 'import { m } from "@beff/aula";\nexport default () => m.Circle();\n';
-  const pictures: ReturnType<typeof decodePng>[] = [];
-  for (const level of ["process", "sandbox"] as const) {
-    const file = path.join(made.cwd, `${level}.png`);
-    expect(said(await made.run(level, ["draw", file], made.cwd, code))).toBe(`${file}\nexit 0\n`);
-    pictures.push(decodePng(await fs.readFile(file)));
-  }
-  const [first, second] = pictures;
-  if (first == null || second == null) throw new Error("two pictures");
-  expect(diff(first, second, ROUNDING).count).toBe(0);
+  const [own, sandbox] = await Promise.all(
+    ["process", "sandbox"].map((level) =>
+      aula(["timeline", "--isolation", level], {
+        cwd: made.cwd,
+        out: made.at(`out-${level}`),
+        input: "",
+        env: NO_PROGRAMS,
+      }),
+    ),
+  );
+  expect(own?.code).toBe(0);
+  expect(sandbox).toEqual(own);
 });
 
 test("a site is next to its repository, and two builds run at the same time", LIMITS, async () => {

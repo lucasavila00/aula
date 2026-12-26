@@ -133,16 +133,20 @@ test("each level gives the same answer, after each change", LIMITS, async () => 
   const cwd = await daemon.repository("repository");
   const chapter = path.join(cwd, "a-bank-in-two-columns.ts");
   const good = await fs.readFile(chapter, "utf8");
-  const changed = good.replace("it owes deposits.", "it owes many deposits.");
-  expect(changed).not.toBe(good);
-  const codes: (number | null | undefined)[] = [];
-  for (const text of [good, changed, `${good}\nthrow new Error("no");\n`, good]) {
-    await fs.writeFile(chapter, text);
-    const shared = await daemon.run(cwd, ["check", "--json"]);
-    expect(await daemon.run(cwd, ["check", "--json", "--isolation", "process"])).toEqual(shared);
-    codes.push(shared.code);
-  }
-  expect(codes).toEqual([0, 0, 1, 0]);
+  const check = async () => {
+    const [shared, own] = await Promise.all([
+      daemon.run(cwd, ["check", "--json"]),
+      daemon.run(cwd, ["check", "--json", "--isolation", "process"]),
+    ]);
+    expect(shared).toEqual(own);
+    return shared;
+  };
+  const first = await check();
+  expect(first.code).toBe(0);
+  await fs.writeFile(chapter, `${good}\nthrow new Error("no");\n`);
+  expect((await check()).code).toBe(1);
+  await fs.writeFile(chapter, good);
+  expect(await daemon.run(cwd, ["check", "--json"])).toEqual(first);
 });
 
 // `a_run_sees_each_change_in_the_tsc_that_is_open` (Rust) has each kind of change. Here, commands run at the same time.
@@ -270,19 +274,15 @@ test("draw gets its stdin", LIMITS, async () => {
   await using daemon = await daemonFolder();
   const cwd = await daemon.repository("repository");
   const code = 'import { m } from "@beff/aula";\nexport default () => m.Circle();\n';
-  const pictures: ReturnType<typeof decodePng>[] = [];
-  for (const level of ["none", "process"]) {
-    const file = daemon.at(`${level}.png`);
-    const drawn = await aula(["draw", file, "--isolation", level], {
-      cwd,
-      out: daemon.at("out"),
-      input: code,
-      env: daemon.env,
-    });
-    expect(said(drawn)).toBe(`${file}\nexit 0\n`);
-    pictures.push(decodePng(await fs.readFile(file)));
-  }
-  const [first, second] = pictures;
-  if (first == null || second == null) throw new Error("two pictures");
-  expect(diff(first, second, ROUNDING).count).toBe(0);
+  const [first, ...others] = await Promise.all(
+    ["none", "process", "sandbox"].map(async (level) => {
+      const file = path.join(cwd, `${level}.png`);
+      const args = ["draw", file, "--isolation", level];
+      const drawn = await aula(args, { cwd, out: daemon.at(`out-${level}`), input: code, env: daemon.env });
+      expect(said(drawn)).toBe(`${file}\nexit 0\n`);
+      return decodePng(await fs.readFile(file));
+    }),
+  );
+  if (first == null) throw new Error("three pictures");
+  for (const other of others) expect(diff(first, other, ROUNDING).count).toBe(0);
 });

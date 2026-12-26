@@ -7,7 +7,8 @@
 // position is, and starts the audio clock. The page shows only what the state gives (`shown`).
 //
 // A video is chosen to play (a click) or paused at 0:00 (the first video when the page opens: its files
-// load, and the page shows its first frame). The choice acts at once: the sound of the video
+// load, and the page shows its thumbnail). The thumbnail is a scene of one frame: the paint worker paints it on the
+// canvas of the stage, as a chapter, at the size of the stage. The choice acts at once: the sound of the video
 // before it stops, and the stage and the chapters are empty until the times of the new video come. Until
 // the first sound of the chosen video, a wanted playback is `starting`; it is `playing` from the
 // first sound on.
@@ -102,15 +103,17 @@ import {
   type Event,
   type Facts,
   IDLE,
+  type Look,
   next,
   position as positionOf,
   shown,
+  showsThumbnail,
   type State,
   type WaitReason,
   wants,
 } from "./playback.ts";
 import { readyEnd, readyParts, type Span } from "./ready.ts";
-import type { ShapedCaptions } from "./render/protocol.ts";
+import { type ShapedCaptions, THUMBNAIL } from "./render/protocol.ts";
 import { getVideosMemoized, type VideosIo } from "./saved/page-videos.ts";
 import type {
   HeardPiece,
@@ -137,6 +140,8 @@ export interface View {
   /** Adds chapter `index`'s scene (its number) and its size, hidden, with its captions:
    * the paint worker draws them. */
   add(index: number, chapter: Pick<LoadedChapter, "scene" | "width" | "height">, captions: ShapedCaptions): void;
+  /** Adds the scene of the thumbnail (its number), hidden: `show` shows it as the chapter `THUMBNAIL`. */
+  thumbnail(scene: number): void;
   /** Removes chapter `index`'s scene, if loaded. */
   remove(index: number): void;
   /** Shows chapter `index` at second `seconds` of the chapter with the camera at its second
@@ -198,8 +203,9 @@ export interface Clip {
 export interface Moment {
   now: number;
   duration: number;
-  /** `starting`: the viewer wants playback, and the chosen video has played no sound yet. */
-  playback: "starting" | "playing" | "paused" | "ended";
+  /** What the video does, and what is in the middle of the picture (`Look` of playback.ts). */
+  playback: Look["playback"];
+  center: Look["center"];
   /** The caption block at the position and its word (`captionAt`), in a loaded chapter; else null. */
   caption: CaptionPlace | null | undefined;
   /** True while the viewer wants playback, the sound clock runs, and the ready part after the position is too short to
@@ -248,6 +254,8 @@ interface Video {
   duration: number;
   /** Each chapter whose scene is loaded, by index. */
   loaded: (LoadedChapter | undefined | null)[];
+  /** The scene of its thumbnail that the view has. */
+  thumbnail: number | null | undefined;
   /** The voice of the last state, or null before the first state. */
   voice: string | null | undefined;
   /** The speed of the sound of the last state, or null before the first state. */
@@ -481,17 +489,23 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
     click((known) => ({ type, to, facts: known }));
   };
 
-  /** Moves the video to its asked start. Each move of the timeline calls it again. */
-  const toStart = (current: Video): void => {
+  /** Moves the video to its asked start, with an event of the kind `type`. Each move of the timeline calls it again. */
+  const toStart = (current: Video, type: "seek" | "start"): void => {
     const to = current.start && startSecond(current.video.chapters, current.start);
-    if (to != null && position() !== to) dispatch(current, { type: "seek", to, facts: facts(current) });
+    if (to != null && position() !== to) dispatch(current, { type, to, facts: facts(current) });
   };
 
-  /** Shows the frame of video second `now`, or nothing while its scene is not loaded. A clip plays
+  /** Shows the frame of video second `now`, or nothing while its scene is not loaded. Before the first sound, it shows
+   * the thumbnail (`showsThumbnail`). A clip plays
    * at `clipRate`: the speed of the clock. The camera reads the frame divided by that speed (#1247),
    * so it moves at its 1× pace in real time, and the picture is a function of the position and the
    * speed: the same after a seek or a pause. Returns the caption there (`captionAt`). */
   const draw = (current: Video, now: number, running: boolean, clipRate: number): CaptionPlace | null | undefined => {
+    if (showsThumbnail(state)) {
+      view.show(THUMBNAIL, 0, 0);
+      view.embed(null);
+      return null;
+    }
     const index = chapterAt(current.chapters, now);
     const chapter = current.loaded[index];
     if (!chapter) {
@@ -591,10 +605,12 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
       const chapter = now.chapters[index];
       if (chapter !== current.loaded[index]) take(current, index, chapter);
     }
+    if (now.thumbnail != null && now.thumbnail !== current.thumbnail) view.thumbnail(now.thumbnail);
+    current.thumbnail = now.thumbnail;
     view.transcript(transcriptOf(current));
     view.article(now.paragraphs, now.markdown);
     refresh(current, speed);
-    toStart(current);
+    toStart(current, "start");
     view.working(now.working);
     dispatch(current, { type: "changed", facts: facts(current) });
     sync(current);
@@ -611,6 +627,7 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
         chapters: [],
         duration: 0,
         loaded: [],
+        thumbnail: null,
         voice: null,
         speed: null,
         expected: null,
@@ -645,7 +662,7 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
     go: (at) => {
       if (!video) return;
       video.start = at;
-      toStart(video);
+      toStart(video, "seek");
     },
     paragraph: () => paragraphAt(video?.video.chapters ?? [], position()),
     position,
@@ -687,6 +704,7 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
         now,
         duration: current.duration,
         playback: show.playback,
+        center: show.center,
         caption,
         waiting: show.waiting,
         loading: show.loading,

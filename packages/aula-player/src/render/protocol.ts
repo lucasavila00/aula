@@ -18,7 +18,10 @@ export interface ShapedCaptions {
  * (paint-worker.ts) gives them to a benchmark as `aulaPaintTimes`. */
 export const PAINT_TIMES = "paint-times";
 
-/** A message from the page to the render worker. */
+/** The index of the thumbnail of the video: a scene of one frame, which the worker paints as a chapter. */
+export const THUMBNAIL = -1;
+
+/** A message from the page to the render worker. An `index` is the one of a chapter, or `THUMBNAIL`. */
 export type ToRender =
   /** The canvas of the stage, one time, and its size in pixels. */
   | { kind: "canvas"; canvas: OffscreenCanvas; width: number; height: number }

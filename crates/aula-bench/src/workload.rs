@@ -146,7 +146,7 @@ fn run(paragraphs: usize, stretch: f64, sink: Box<dyn FrameSink>) {
 /// A sink that draws nothing: the cost of the moves alone.
 struct Nothing;
 impl FrameSink for Nothing {
-    fn frame(&mut self, _: &[Mob], _: Option<i64>) {}
+    fn frame(&mut self, _: &[Mob], _: Option<f64>) {}
 }
 
 /// Runs the moves of the workload and records no frame.

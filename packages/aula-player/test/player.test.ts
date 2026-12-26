@@ -16,6 +16,7 @@ import type {
   ThreadCapability,
 } from "../src/capabilities.ts";
 import { type Clip, createPlayer, type View } from "../src/player.ts";
+import { THUMBNAIL } from "../src/render/protocol.ts";
 import type { FromVideos, ToVideos } from "../src/saved/protocol.ts";
 import { statePost } from "../src/saved/state-post.ts";
 import type { HeardPiece, Place, VideoState } from "../src/saved/state.ts";
@@ -180,6 +181,7 @@ function setup() {
       speed,
       theme: null,
       chapters,
+      thumbnail: null,
       pieces: row.flat(),
       paragraphs: lengths.map(() => []),
       markdown: "",
@@ -334,6 +336,7 @@ function setup() {
     add: (index) => {
       loads.push(index);
     },
+    thumbnail: () => undefined,
     remove: (index) => {
       removed.push(index);
     },
@@ -654,11 +657,11 @@ describe("the player", () => {
     player.choose("a", true);
     publish([4], [done(4)], { working: false });
     expect(audio.resumes).toHaveLength(1);
-    expect(player.tick(0)?.playback).toBe("starting");
+    expect(player.tick(0)?.playback).toBe("held");
     // A click on play asks again, while the first start still waits.
     player.toggle();
     expect(audio.resumes).toHaveLength(2);
-    expect(player.tick(0)?.playback).toBe("starting");
+    expect(player.tick(0)?.playback).toBe("held");
     audio.set("running");
     expect(plays()).toHaveLength(1);
     expect(player.tick(0)?.playback).toBe("playing");
@@ -674,7 +677,7 @@ describe("the player", () => {
     expect(audio.resumes).toHaveLength(1);
   });
 
-  test("a video chosen with no play stays paused at 0:00, shows its first frame with no sound made, and plays on a click", async () => {
+  test("a video chosen with no play stays paused at 0:00, shows its thumbnail with no sound made, and plays on a click", async () => {
     await using _run = await videoRun(await pageEngine());
     const { player, publish, plays, shown, audio } = setup();
     // Before a click, the browser holds the clock.
@@ -683,13 +686,13 @@ describe("the player", () => {
     expect(audio.resumes).toEqual([]);
     expect(player.tick(0)).toMatchObject({ now: 0, playback: "paused" });
     publish([4, 4], [heard(4, 0), null]);
-    expect(player.tick(0)).toMatchObject({ now: 0, playback: "paused" });
-    expect(shown.at(-1)).toBe(0);
+    expect(player.tick(0)).toMatchObject({ now: 0, playback: "paused", center: "start" });
+    expect(shown.at(-1)).toBe(THUMBNAIL);
     publish([4, 4], [done(4), null]);
     expect(plays()).toEqual([]);
     player.play();
     expect(audio.resumes).toHaveLength(1);
-    expect(player.tick(0)?.playback).toBe("starting");
+    expect(player.tick(0)?.playback).toBe("held");
     audio.set("running");
     expect(plays()).toEqual([0]);
     expect(player.tick(0)?.playback).toBe("playing");

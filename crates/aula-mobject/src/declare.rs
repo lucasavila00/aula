@@ -26,9 +26,9 @@ use crate::rate::Rate;
 /// The parent of a clock.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Parent {
-    /// A root clock: it goes from 0 to 1 over this many frames, from the next frame that the
-    /// sink records (the first frame of the play).
-    Frames(usize),
+    /// A root clock: it goes from 0 to 1 over this many steps, from the next step that the
+    /// sink records (the first step of the play).
+    Steps(usize),
     /// The clock with this id.
     Clock(u32),
 }
@@ -200,7 +200,7 @@ impl Outbox {
     /// that begins next ([`Outbox::run_on`]); none when declarations are off.
     pub fn root(&mut self, frames: usize) -> Option<u32> {
         self.on
-            .then(|| self.make(Parent::Frames(frames), 1.0, 0.0, crate::rate::Named::Linear.into()))
+            .then(|| self.make(Parent::Steps(frames), 1.0, 0.0, crate::rate::Named::Linear.into()))
     }
 
     /// The animations that begin next run on `clock` (none: they do not declare).
@@ -257,6 +257,16 @@ impl Outbox {
     /// its animation must see each frame.
     pub fn moves_a_route(&self) -> bool {
         self.segments.iter().any(|s| self.routes.contains(&s.leaf.id()))
+    }
+
+    /// The sink records `per_frame` steps for each frame of the play that begins: the root clocks
+    /// that the play made count these steps.
+    pub fn in_steps(&mut self, per_frame: usize) {
+        for clock in &mut self.clocks {
+            if let Parent::Steps(count) = &mut clock.parent {
+                *count *= per_frame;
+            }
+        }
     }
 
     /// Takes the clocks and the segments declared since the last call.

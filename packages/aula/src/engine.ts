@@ -310,7 +310,7 @@ export function openRun(): Disposable {
 export function raw(m: Mobject): RawMobject {
   if (m[RUN] === REDRAWN) {
     fault(
-      `${m.name}: the make function of alwaysRedraw made this object for one frame, and the engine freed it after that frame`,
+      `${m.name}: the make function of alwaysRedraw made this object for one step, and the engine freed it after that step`,
       "use the objects that the make function makes only in its return value; make an object to keep outside the make function",
     );
   }
@@ -539,7 +539,7 @@ let redrawing: { made: Mobject[]; read: Mobject[] } | undefined | null;
 /** Runs `make` (the make function of `alwaysRedraw`), hands its result to the engine, and frees
  * each wrapper that `make` made: it leaves `wrappers`, and its handle is dropped. A chapter
  * runs in one JS job, and a `WeakRef` keeps its target alive to the end of the job, so without
- * this each frame of a redraw keeps its objects (and the arguments of their handles, such as the
+ * this each step of a redraw keeps its objects (and the arguments of their handles, such as the
  * points of a path) to the end of the chapter. */
 function redraw(make: () => Mobject): void {
   const outer = redrawing;

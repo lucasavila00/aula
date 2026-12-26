@@ -13,24 +13,20 @@ use crate::bindings::exports::aula::engine::engine::{
 pub(crate) fn parts(bytes: &[u8]) -> Result<SceneParts, Diagnostic> {
     let scene = SceneView::new(bytes)
         .map_err(|message| crate::convert::err_code(message, None, "scene-error"))?;
-    let key = |i: u32| {
-        let k = scene.key(i);
-        SceneKey { time: k.time, hold: k.hold, value: k.value }
-    };
+    let paint_at = |at: u32| (at..at + 9).map(|k| scene.float(k)).collect::<Vec<f32>>();
     let segment = |i: u32| {
         let s = scene.segment(i);
-        let paint = kind::paint_at(s.kind)
-            .map_or_else(Vec::new, |at| (0..9).map(|k| scene.float(s.data + at + k)).collect());
-        let (flags, tracks) = if s.kind == kind::RAW {
-            let (flags, tracks) = scene.tracks(s.data);
-            (
-                flags,
-                tracks.iter().map(|t| (t.first..t.first + t.count).map(key).collect()).collect(),
-            )
-        } else {
-            (0, Vec::new())
-        };
-        SceneSegment { from: s.from, kind: s.kind, data: s.data, paint, flags, tracks }
+        let paint = kind::paint_at(s.kind).map_or_else(Vec::new, |at| paint_at(s.data + at));
+        let count = if s.kind == kind::KEYS { scene.word(s.data) } else { 0 };
+        let keys = (0..count).map(|k| scene.key(s.data, k)).map(|key| SceneKey {
+            at: key.at,
+            step: key.step,
+            outline: scene.word(key.outline),
+            x: scene.float(key.outline + 1),
+            y: scene.float(key.outline + 2),
+            paint: paint_at(key.paint),
+        });
+        SceneSegment { from: s.from, kind: s.kind, data: s.data, paint, keys: keys.collect() }
     };
     let layers = (0..scene.layers())
         .map(|i| {

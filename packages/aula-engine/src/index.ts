@@ -205,7 +205,6 @@ export {
   PIXEL_WIDTH,
   PURE_YELLOW,
   RIGHT,
-  SLOT,
   SMALL_BUFF,
   TRACKS,
   UL,

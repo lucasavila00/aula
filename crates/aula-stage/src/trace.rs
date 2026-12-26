@@ -47,7 +47,11 @@ pub struct Trace {
 }
 
 impl FrameSink for Trace {
-    fn frame(&mut self, mobjects: &[Mob], _at: Option<i64>) {
+    fn frame(&mut self, mobjects: &[Mob], at: Option<f64>) {
+        // A step between two frames is not a frame.
+        if at.is_some_and(|at| at.fract() != 0.0) {
+            return;
+        }
         let mut leaves = Vec::new();
         for top in mobjects {
             for m in top.family() {

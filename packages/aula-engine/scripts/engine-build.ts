@@ -228,27 +228,16 @@ interface GeneratedConstants {
   fps: number;
   ops: { clear: number; fill: number; stroke: number; picture: number };
   opWords: { clear: number; fill: number; stroke: number; picture: number };
-  slots: {
-    outline: number;
-    position: number;
-    scale: number;
-    fillColor: number;
-    fillOpacity: number;
-    strokeColor: number;
-    strokeOpacity: number;
-    strokeWidth: number;
-    morph: number;
-  };
   kinds: {
     hold: number;
     transform: number;
     morph: number;
-    raw: number;
+    keys: number;
     partial: number;
     borderFill: number;
     along: number;
   };
-  layers: { chrome: number; picture: number; fill: number; stroke: number; notice: number; loop: number };
+  layers: { chrome: number; picture: number; notice: number; loop: number };
   videoPageMark: string;
   /** The constants that the file has with these names and values. */
   named: Record<string, unknown>;
@@ -307,22 +296,11 @@ function constantsSource(c: GeneratedConstants): string {
       ["STROKE", c.opWords.stroke],
       ["PICTURE", c.opWords.picture],
     ]),
-    objectText("SLOT", [
-      ["OUTLINE", c.slots.outline],
-      ["POSITION", c.slots.position],
-      ["SCALE", c.slots.scale],
-      ["FILL_COLOR", c.slots.fillColor],
-      ["FILL_OPACITY", c.slots.fillOpacity],
-      ["STROKE_COLOR", c.slots.strokeColor],
-      ["STROKE_OPACITY", c.slots.strokeOpacity],
-      ["STROKE_WIDTH", c.slots.strokeWidth],
-      ["MORPH", c.slots.morph],
-    ]),
     objectText("KIND", [
       ["HOLD", c.kinds.hold],
       ["TRANSFORM", c.kinds.transform],
       ["MORPH", c.kinds.morph],
-      ["RAW", c.kinds.raw],
+      ["KEYS", c.kinds.keys],
       ["PARTIAL", c.kinds.partial],
       ["BORDER_FILL", c.kinds.borderFill],
       ["ALONG", c.kinds.along],
@@ -330,8 +308,6 @@ function constantsSource(c: GeneratedConstants): string {
     objectText("LAYER", [
       ["CHROME", c.layers.chrome],
       ["PICTURE", c.layers.picture],
-      ["FILL", c.layers.fill],
-      ["STROKE", c.layers.stroke],
       ["NOTICE", c.layers.notice],
       ["LOOP", c.layers.loop],
     ]),

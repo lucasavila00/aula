@@ -10,7 +10,8 @@ const offline = 8769;
 
 // The web app in Chromium, Firefox and WebKit (the engine of Safari), on sites that `aula build` made.
 // - "player": the site of the fixtures, the same as "site". landing.spec.ts: the landing page and the
-//   media files in a page; first-play.spec.ts: a page that speaks with the real voice worker;
+//   media files in a page; first-screen.spec.ts: the thumbnail and the large play button;
+//   first-play.spec.ts: a page that speaks with the real voice worker;
 //   settings-menu.spec.ts; responsive.spec.ts: the layout of the
 //   page on a phone, a tablet and a desktop. spanish.spec.ts plays the site of the Spanish fixture.
 // - "pages": the site of fixtures/pages/. Its tests put a fake voice in

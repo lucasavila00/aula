@@ -204,9 +204,18 @@ pub fn svg_path(d: &str, m: &Affine) -> Result<Path, String> {
     Ok(Path { subpaths })
 }
 
+/// The letter of a glyph of a formula ([`Mob::letter`]), from its path data `d` in the font: it is
+/// the same at each size and place.
+pub fn letter_of(d: &str) -> u64 {
+    use std::hash::{Hash, Hasher};
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    d.hash(&mut h);
+    h.finish()
+}
+
 /// A formula (Manim's `MathTex` or `Tex`, named `name`): one child per part, one filled
-/// glyph per path in `color`, centred on the origin.
-pub fn tex(parts: Vec<Vec<Path>>, color: Color, name: &'static str) -> Mob {
+/// glyph per letter ([`letter_of`]) and path in `color`, centred on the origin.
+pub fn tex(parts: Vec<Vec<(u64, Path)>>, color: Color, name: &'static str) -> Mob {
     let style = Style {
         fill: color,
         fill_opacity: 1.0,
@@ -219,10 +228,8 @@ pub fn tex(parts: Vec<Vec<Path>>, color: Color, name: &'static str) -> Mob {
         .into_iter()
         .map(|glyphs| {
             let part = Mob::new(Kind::Group, Path::default(), style).named("SingleStringMathTex");
-            *part.node_mut().children_mut() = glyphs
-                .into_iter()
-                .map(|p| Mob::new(Kind::Shape, p, style).named("VMobjectFromSVGPath"))
-                .collect();
+            *part.node_mut().children_mut() =
+                glyphs.into_iter().map(|(letter, path)| Mob::glyph(letter, path, style)).collect();
             part
         })
         .collect();
@@ -297,7 +304,7 @@ mod tests {
     fn a_formula_has_parts_of_glyphs_centred() {
         let square = svg_path("M0 0H1V1H0Z", &ID).unwrap();
         let bar = svg_path("M2 0H4V1H2Z", &ID).unwrap();
-        let f = tex(vec![vec![square], vec![], vec![bar]], WHITE, "MathTex");
+        let f = tex(vec![vec![(1, square)], vec![], vec![(2, bar)]], WHITE, "MathTex");
         assert_eq!(f.class_name(), "MathTex");
         assert_eq!(f.children().len(), 3);
         assert_eq!(f.children()[2].children()[0].class_name(), "VMobjectFromSVGPath");

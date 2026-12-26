@@ -4,9 +4,9 @@
 import { expect, type FrameLocator, type Locator, type Page } from "@playwright/test";
 
 /** Moves the mouse over the player of `target`'s page, then clicks `target`. `frame` is the
- * iframe of `target` when the player is in one (the app's video page): its stage is there. */
+ * iframe of `target` when the player is in one (the app's video page). */
 export async function press(target: Locator, frame?: FrameLocator | null | undefined): Promise<void> {
-  await (frame ?? target.page()).locator("main .player .stage").hover({ position: { x: 8, y: 8 } });
+  await (frame ?? target.page()).locator("main .player").hover({ position: { x: 8, y: 8 } });
   await target.click();
 }
 

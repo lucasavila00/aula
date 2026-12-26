@@ -5,7 +5,6 @@ import { expect, test } from "vitest";
 
 import { AulaThumbnail, AulaVideo, m, renderChapter, say, videoRun } from "../src/index.ts";
 import { estimateNarration, readScene, type SceneFile } from "aula-engine";
-import { KIND, LAYER, SLOT } from "./scene.ts";
 import { resolvedVideo } from "./test-inputs.ts";
 import { pageEngine } from "aula-engine/test";
 
@@ -465,15 +464,10 @@ test("become with matchHeight and matchCenter, matchPoints, and set", async () =
 /** The pure red or blue fills of the layers of the scene, top first: the fill colour of the first
  * segment of each layer that fills. */
 function layerFills(scene: SceneFile): string[] {
-  const { floats, layers } = readScene(tested, scene);
+  const { layers } = readScene(tested, scene);
   return layers
     .flatMap((l) => l.segments.slice(0, 1))
-    .flatMap((s) => {
-      if (s.kind !== KIND.RAW) return (s.paint[3] ?? 0) > 0 ? [s.paint.slice(0, 3).join()] : [];
-      if ((s.flags & LAYER.FILL) === 0) return [];
-      const at = s.tracks[SLOT.FILL_COLOR]?.[0]?.value ?? 0;
-      return [[floats[at], floats[at + 1], floats[at + 2]].join()];
-    })
+    .flatMap((s) => ((s.paint[3] ?? 0) > 0 ? [s.paint.slice(0, 3).join()] : []))
     .map((c) => (c === "1,0,0" ? "red" : c === "0,0,1" ? "blue" : ""))
     .filter((c) => c !== "")
     .toReversed();
