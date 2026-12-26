@@ -12,14 +12,6 @@ import type { RunStorageCapability } from "./run-storage.ts";
  * word where each outline starts), with `floats`: the same words as numbers. */
 export type SceneData = SceneParts & { floats: Float32Array };
 
-/** A copy of `scene` with buffers of its own: `postMessage` can move them. */
-export function copyScene({ bytes, pictures }: SceneFile): SceneFile {
-  return {
-    bytes: new Uint8Array(bytes),
-    pictures: pictures.map((picture) => ({ name: picture.name, bytes: new Uint8Array(picture.bytes) })),
-  };
-}
-
 /** The parts of `scene`, read by the engine. */
 export function readScene(capabilities: Capabilities<RunStorageCapability>, scene: SceneFile): SceneData {
   const { layers, words, outlines } = getEngine(capabilities).engine.readScene(scene.bytes);

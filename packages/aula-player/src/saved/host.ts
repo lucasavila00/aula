@@ -10,6 +10,7 @@ import {
   type AssetsCapability,
   fault,
   getSamplerMemoized,
+  once,
   type RunStorageCapability,
   type SamplerModule,
   type SceneFile,
@@ -20,9 +21,13 @@ import type { ChapterTimes, SavedSite, VideoFiles, VideoTimes } from "aula-engin
 import type { MusicMix } from "aula-music";
 
 import { assetResponse, type AssetStore, checkedFile } from "../asset-cache.ts";
-import type { SlideChapterBytes } from "../render/protocol.ts";
+import {
+  getScenesMemoized,
+  slideChapter,
+  stills as paintStills,
+  thumbnail as paintThumbnail,
+} from "../render/render-task.ts";
 import type { Voice } from "../voice/protocol.ts";
-import { transferables } from "../workers/transfer.ts";
 import { getTimesMemoized, readScene, type TimesFile } from "./files.ts";
 import { type VideoLoader, videoLoader } from "./loader.ts";
 import type { FromVideos, ToVideos } from "./protocol.ts";
@@ -78,8 +83,8 @@ interface Open {
   times: VideoTimes;
   video: PlayedVideo;
   loader: VideoLoader;
-  /** What the page shows of each chapter whose scene is loaded. */
-  shown: Map<number, LoadedChapter>;
+  /** Each chapter whose scene is loaded: the scene, and what the page shows. */
+  shown: Map<number, { scene: SceneFile; chapter: LoadedChapter }>;
 }
 
 /** What the videos have besides the bag. */
@@ -91,16 +96,18 @@ export interface VideosOptions {
   hosted: ReadonlyMap<string, string>;
   /** Posts a message to the page. */
   post: (message: FromVideos, transfer: Transferable[]) => void;
-  /** Gives the scenes of a slide to the render task. */
-  slides: (chapter: SlideChapterBytes) => void;
 }
 
 /** The videos of `site`. Give it each message of the page. */
 export function videosHost(
   capabilities: Capabilities<PaintIo>,
-  { site, voice, hosted, post, slides: sendSlides }: VideosOptions,
+  { site, voice, hosted, post }: VideosOptions,
 ): (message: ToVideos) => void {
   const states = statePost(post);
+  /** The scenes of the last state that went to the page, by their numbers: the render task paints them. */
+  const scenes = getScenesMemoized(capabilities);
+  /** The number of the last scene. */
+  let last = 0;
   /** The voice that the viewer picked: null for the initial narrator. */
   let picked: string | null | undefined = null;
   let rate: number | null | undefined = null;
@@ -150,11 +157,19 @@ export function videosHost(
       return held[index];
     }
     const known = shown.get(index);
-    if (known?.scene === scene) return known;
+    if (known?.scene === scene) return known.chapter;
     const { width, height, background } = chapter;
-    const made: LoadedChapter = { scene, width, height, background, stale: false };
-    shown.set(index, made);
+    const made: LoadedChapter = { scene: ++last, width, height, background, stale: false };
+    scenes.set(made.scene, scene);
+    shown.set(index, { scene, chapter: made });
     return made;
+  };
+
+  /** Posts `state` to the page, and drops the scenes that are not in it. */
+  const send = (watch: number, state: VideoState): void => {
+    const kept = new Set(state.chapters.map((chapter) => chapter?.scene));
+    for (const id of scenes.keys()) if (!kept.has(id)) scenes.delete(id);
+    states.send(watch, state);
   };
 
   /** Posts the state of the open video. Before the times came, it has no chapter. During a change of the voice, the page
@@ -165,7 +180,7 @@ export function videosHost(
     if (open == null) {
       const video = { sampleRate: 1, end: START, chapters: [], outlines: new Int32Array() };
       const empty = { timeline: [], duration: 0, paragraphs: [], chapters: [], pieces: [], markdown: "" };
-      states.send(watched.watch, { ...player, ...empty, working: true, video, voice: "", theme: null });
+      send(watched.watch, { ...player, ...empty, working: true, video, voice: "", theme: null });
       return;
     }
     const { loader, times, video, voice: spoken } = open;
@@ -182,7 +197,7 @@ export function videosHost(
       chapters: times.chapters.map((_, index) => (open == null ? null : chapterNow(open, index))),
       pieces: loader.pieces(),
     };
-    states.send(watched.watch, state);
+    send(watched.watch, state);
   };
 
   /** The second of the video at the position of the player. */
@@ -232,25 +247,28 @@ export function videosHost(
   const slides = async ({ id, name, chapter, key }: Extract<ToVideos, { kind: "slides" }>): Promise<void> => {
     const { scene, slideTexts, cardFrame, paragraphs } = await chapterOf(name, chapter);
     const [picture, texts] = await Promise.all([read(scene), slideTexts == null ? null : read(slideTexts)]);
-    const bytes: SlideChapterBytes = { key, scene: picture, texts };
-    sendSlides(bytes);
+    slideChapter(capabilities, { key, scene: picture, texts });
     post({ kind: "slided", id, slides: { key, cardFrame, paragraphs } }, []);
   };
 
-  /** The stills of a chapter for the article. A chapter with no paragraph has none. */
+  /** The still of each paragraph of a chapter, for the article. */
   const stills = async ({ id, name, chapter }: Extract<ToVideos, { kind: "stills" }>): Promise<void> => {
     const { scene, paragraphs } = await chapterOf(name, chapter + 1);
     if (paragraphs.length === 0) {
-      post({ kind: "stilled", id, stills: null }, []);
+      post({ kind: "stilled", id, stills: [] }, []);
       return;
     }
-    const picture = await read(scene);
-    post({ kind: "stilled", id, stills: { scene: picture, paragraphs } }, transferables(picture));
+    const frames = paragraphs.map(({ still }) => still);
+    const pictures = await paintStills(capabilities, await read(scene), frames);
+    const stills = pictures.map((picture, at) => ({ picture, alt: paragraphs[at]?.alt ?? "" }));
+    post({ kind: "stilled", id, stills }, []);
   };
 
+  /** The thumbnail of a video. Its scene is kept: a box that comes back into view asks again. */
   const thumbnail = async (id: number, name: string): Promise<void> => {
-    const scene = await read(videoOf(name).thumbnail);
-    post({ kind: "thumbnailed", id, scene }, transferables(scene));
+    const scene = await once(capabilities, `thumbnail:${name}`, () => read(videoOf(name).thumbnail));
+    const picture = await paintThumbnail(capabilities, scene);
+    post({ kind: "thumbnailed", id, picture }, [picture]);
   };
 
   return (message) => {

@@ -13,7 +13,10 @@
 // frames use the old one. When the backing size gets smaller, it makes nothing: a frame takes a
 // smaller level, and never upscales.
 //
-// The `stills` task paints the stills of a chapter of an article (#1265, still.ts) on canvases of
+// The scenes stay in this worker: the videos (src/saved/host.ts) load them, and the page names each one by its number
+// (`getScenesMemoized`).
+//
+// `stills` paints the stills of a chapter of an article (#1265, still.ts) on canvases of
 // its own, with the same sampler module: the page has one.
 
 import type { Capabilities } from "@beff/diy";
@@ -35,7 +38,6 @@ import { paintStills, STILL_SIZE, type StillSurface, THUMBNAIL_SIZE } from "./st
 import {
   PAINT_TIMES,
   type Rendered,
-  type RenderScene,
   type ShapedCaptions,
   type SlideChapterBytes,
   type ToRender,
@@ -88,10 +90,15 @@ const STILLS = surfaceOf((made) => made.convertToBlob({ type: "image/png" }));
  * decode. */
 const THUMBNAILS = surfaceOf((made) => Promise.resolve(made.transferToImageBitmap()));
 
+/** The scenes of the player by their numbers: those of the last state that the videos sent to the page. */
+export const getScenesMemoized = (capabilities: Capabilities<RunStorageCapability>): Map<number, SceneFile> =>
+  once(capabilities, "scenes", () => new Map<number, SceneFile>());
+
 /** Paints the still of each frame of `frames` of `scene` (#1265): a PNG blob each, in order. */
 export async function stills(
   capabilities: Capabilities<AssetsCapability | RunStorageCapability>,
-  { scene, frames }: { scene: SceneFile; frames: number[] },
+  scene: SceneFile,
+  frames: readonly number[],
 ): Promise<Blob[]> {
   return paintStills(await getSamplerMemoized(capabilities), scene, frames, STILL_SIZE, STILLS);
 }
@@ -99,7 +106,7 @@ export async function stills(
 /** Paints the thumbnail scene `scene` (ADR 16): the bitmap of its one frame, at `THUMBNAIL_SIZE`. */
 export async function thumbnail(
   capabilities: Capabilities<AssetsCapability | RunStorageCapability>,
-  { scene }: { scene: SceneFile },
+  scene: SceneFile,
 ): Promise<ImageBitmap> {
   const [picture] = await paintStills(await getSamplerMemoized(capabilities), scene, [0], THUMBNAIL_SIZE, THUMBNAILS);
   if (picture == null) throw new Error("the thumbnail has no picture");
@@ -107,7 +114,7 @@ export async function thumbnail(
 }
 
 /** The worker's state of the render task, for the run of the worker: the canvas of the stage and
- * its loaded chapters, the scene bytes of the player, and the canvas, the picture and the chapter
+ * its loaded chapters, and the canvas, the picture and the chapter
  * bytes of the slides. Its clock times the paints. */
 function renderWorker(capabilities: Capabilities<AssetsCapability | ClockCapability | RunStorageCapability>) {
   const chapters = new Map<number, Loaded>();
@@ -280,36 +287,7 @@ function renderWorker(capabilities: Capabilities<AssetsCapability | ClockCapabil
     return null;
   }
 
-  /** The bytes of the player's scenes that came on the scene port, by their id, and the `add`
-   * tasks that wait for theirs (protocol.ts `RenderScene`). An `add` takes its bytes out. */
-  const scenes = new Map<number, SceneFile>();
-  const sceneWaiters = new Map<number, (scene: SceneFile) => void>();
-
-  /** Installs the listener of the page's scene port. */
-  function listenScenes(port: MessagePort): void {
-    port.addEventListener("message", ({ data }: MessageEvent<RenderScene>) => {
-      const wake = sceneWaiters.get(data.id);
-      sceneWaiters.delete(data.id);
-      if (wake) wake(data.scene);
-      else scenes.set(data.id, data.scene);
-    });
-    port.start();
-  }
-
-  /** The bytes of scene `id`, when they arrive: the page posts them before the `add`, but on
-   * another channel. */
-  function sceneBytes(id: number): Promise<SceneFile> {
-    const found = scenes.get(id);
-    scenes.delete(id);
-    if (found) return Promise.resolve(found);
-    return new Promise((resolve) => sceneWaiters.set(id, resolve));
-  }
-
-  function apply(
-    message: ToRender,
-    module: SamplerModule,
-    scene: SceneFile | null | undefined,
-  ): Promise<TextureMade | null | undefined> | null | undefined {
+  function apply(message: ToRender, module: SamplerModule): Promise<TextureMade | null | undefined> | null | undefined {
     const tools = toolsOf(module);
     switch (message.kind) {
       case "canvas":
@@ -334,7 +312,9 @@ function renderWorker(capabilities: Capabilities<AssetsCapability | ClockCapabil
         }
         break;
       case "add": {
-        if (scene == null) throw new Error(`the scene ${String(message.id)} came without its bytes`);
+        const scene = getScenesMemoized(capabilities).get(message.id);
+        // The videos dropped it: their next state takes it from the page too.
+        if (scene == null) return null;
         drop(message.index);
         const loaded = module.load(scene);
         const chapter: Loaded = {
@@ -389,8 +369,7 @@ function renderWorker(capabilities: Capabilities<AssetsCapability | ClockCapabil
    * wait to be made (the page then asks for "texture" tasks), and the texture that it made. */
   async function takeMessage(message: ToRender): Promise<Rendered> {
     const module = await getSamplerMemoized(capabilities);
-    const scene = message.kind === "add" ? await sceneBytes(message.id) : null;
-    const made = await apply(message, module, scene);
+    const made = await apply(message, module);
     return { made, more: planning.size > 0 };
   }
 
@@ -537,7 +516,6 @@ function renderWorker(capabilities: Capabilities<AssetsCapability | ClockCapabil
 
   return {
     take: takeMessage,
-    scenePort: listenScenes,
     slide: takeSlide,
     slideChapter: (chapter: SlideChapterBytes): void => {
       slideChapters.set(chapter.key, chapter);
@@ -549,15 +527,6 @@ function renderWorker(capabilities: Capabilities<AssetsCapability | ClockCapabil
 const getRenderWorkerMemoized = (
   capabilities: Capabilities<AssetsCapability | ClockCapability | RunStorageCapability>,
 ): ReturnType<typeof renderWorker> => once(capabilities, "render-worker", () => renderWorker(capabilities));
-
-/** Installs the listener of the page's scene port. */
-export function scenePort(
-  capabilities: Capabilities<AssetsCapability | ClockCapability | RunStorageCapability>,
-  { port }: { port: MessagePort },
-): Promise<void> {
-  getRenderWorkerMemoized(capabilities).scenePort(port);
-  return Promise.resolve();
-}
 
 /** Takes one message of the page: the frame shows when the task ends. It says whether textures
  * wait to be made (the page then asks for "texture" tasks), and the texture that it made. */

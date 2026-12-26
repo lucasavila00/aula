@@ -1,14 +1,12 @@
 // The page's side of the videos in its paint worker (host.ts), on the port that the task `open` got.
 //
-// The worker posts the state of the watched video after each change, with only the chapters and the pieces of the sound
-// that changed: the page keeps the rest, so a chapter that did not change is the same object, and a piece that did not
-// change has the same samples (the player loads only what changed).
+// The worker posts the state of the watched video after each change, with only the pieces of the sound that changed: the
+// page keeps the rest, so a piece that did not change has the same samples (the player loads only what changed).
 
-import type { SceneFile } from "aula-engine";
 import type { MusicMix } from "aula-music";
 
-import type { ChapterSlidesMeta, ChapterStills, FromVideos, ToVideos } from "./protocol.ts";
-import type { HeardPiece, LoadedChapter, Place, VideoState } from "./state.ts";
+import type { ChapterSlidesMeta, FromVideos, ParagraphStill, ToVideos } from "./protocol.ts";
+import type { HeardPiece, Place, VideoState } from "./state.ts";
 
 /** The page's port to the videos. */
 export interface VideosPort {
@@ -34,14 +32,14 @@ export interface Videos {
   speed(speed: number): void;
   /** The mix of the music of the viewer (#1115). */
   mix(mix: MusicMix): void;
-  /** The stills of chapter `chapter` (0: the first after the title card) of the video `name`, for
+  /** The still of each paragraph of chapter `chapter` (0: the first after the title card) of the video `name`, for
    * its article (#1265). */
-  stills(name: string, chapter: number): Promise<ChapterStills | null | undefined>;
+  stills(name: string, chapter: number): Promise<readonly ParagraphStill[]>;
   /** What the page shows of the slides of timeline chapter `chapter` (0: the title card) of
    * the video `name`, for its slides page (#1262), under `key` in the render task. */
   slides(name: string, chapter: number, key: string): Promise<ChapterSlidesMeta>;
-  /** The scene of the thumbnail of the video `name`. */
-  thumbnail(name: string): Promise<SceneFile>;
+  /** The thumbnail of the video `name`: a new bitmap for each call. */
+  thumbnail(name: string): Promise<ImageBitmap>;
   /** Stops for good: an error stopped the app. */
   stop(): void;
 }
@@ -71,31 +69,23 @@ export function videosClient(port: VideosPort): Videos {
   /** The number of the current watch, and what gets its states. */
   let watch = 0;
   let changed: ((state: VideoState) => void) | null | undefined = null;
-  let chapters: (LoadedChapter | undefined | null)[] = [];
   /** The pieces of the sound, by their index. */
   let pieces = new Map<number, HeardPiece>();
-  const stills = questions<ChapterStills | null | undefined>();
+  const stills = questions<readonly ParagraphStill[]>();
   const slides = questions<ChapterSlidesMeta>();
-  const thumbnails = questions<SceneFile>();
+  const thumbnails = questions<ImageBitmap>();
 
   /** Takes a state, then gives it to the player. A state of a watch before the
    * current one is dropped: a click on another video does not wait for the video before it. */
   const take = (message: Extract<FromVideos, { kind: "state" }>): void => {
     if (message.watch !== watch || changed == null) return;
-    chapters.length = message.count;
-    for (const [index, chapter] of message.chapters) {
-      const scene = chapter?.scene ?? chapters[index]?.scene;
-      if (chapter != null && scene == null)
-        throw new Error(`the worker kept the scene of chapter ${String(index)}, and the page has none`);
-      chapters[index] = chapter == null || scene == null ? undefined : { ...chapter, scene };
-    }
     const heard = message.pieces.map((piece) => {
       const known = typeof piece === "number" ? pieces.get(piece) : piece;
       if (known == null) throw new Error("the worker kept a piece of the sound that the page does not have");
       return known;
     });
     pieces = new Map(heard.map((piece) => [piece.index, piece]));
-    changed({ ...message.state, chapters: [...chapters], pieces: heard });
+    changed({ ...message.state, pieces: heard });
   };
 
   port.addEventListener("message", ({ data }) => {
@@ -110,7 +100,7 @@ export function videosClient(port: VideosPort): Videos {
         slides.answer(data.id, data.slides);
         return;
       case "thumbnailed":
-        thumbnails.answer(data.id, data.scene);
+        thumbnails.answer(data.id, data.picture);
         return;
     }
   });
@@ -120,7 +110,6 @@ export function videosClient(port: VideosPort): Videos {
     watch: (name, listener) => {
       watch++;
       changed = listener;
-      chapters = [];
       pieces = new Map();
       port.postMessage({ kind: "watch", watch, name });
     },

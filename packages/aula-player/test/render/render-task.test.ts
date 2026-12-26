@@ -22,7 +22,6 @@ import {
   type FileUrl,
   type Host,
   narrationScript,
-  copyScene,
   type SceneFile,
   stackFrames,
   memoryStorage,
@@ -31,7 +30,7 @@ import { SAMPLER } from "aula-engine/capability";
 import { beforeAll, expect, test } from "vitest";
 import { lazy, resolvedVideo } from "../test-inputs.ts";
 import { pageEngine } from "aula-engine/test";
-import { scenePort, slide, slideChapter, take } from "../../src/render/render-task.ts";
+import { getScenesMemoized, slide, slideChapter, take } from "../../src/render/render-task.ts";
 
 /** The root bag of a test. */
 const tested = await pageEngine();
@@ -109,7 +108,7 @@ beforeAll(async () => {
   });
   const good = drawn.value?.scene;
   if (good == null) throw new Error("chapter 1 did not draw");
-  bad = copyScene(good);
+  bad = structuredClone(good);
   const picture = bad.pictures[0];
   if (picture == null) throw new Error("the scene has no picture");
   picture.bytes.fill(0, 8);
@@ -133,17 +132,16 @@ function fakeCanvas(): OffscreenCanvas {
 test("the player's texture task fails with the decode message, and fails again instead of never retrying the picture (#1326)", async () => {
   await using _run = await videoRun(await pageEngine());
   if (bad == null) throw new Error("the bad scene was not made");
-  const channel = new MessageChannel();
-  await scenePort(taskCapabilities, { port: channel.port2 });
   await take(taskCapabilities, { kind: "canvas", canvas: fakeCanvas(), width: 1280, height: 720 });
-  channel.port1.postMessage({ id: 1, scene: copyScene(bad) });
-  await take(taskCapabilities, { kind: "add", index: 0, id: 1, captions: { outlines: new Int32Array(), blocks: [] } });
+  // A scene that the videos dropped: nothing, and the state after it corrects the page.
+  const add = { kind: "add", index: 0, id: 1, captions: { outlines: new Int32Array(), blocks: [] } } as const;
+  expect(await take(taskCapabilities, add)).toEqual({ made: null, more: false });
+  getScenesMemoized(taskCapabilities).set(1, bad);
+  await take(taskCapabilities, add);
   await expect(take(taskCapabilities, { kind: "texture" })).rejects.toThrow(/^picture 0: PNG:/);
   // No `serves` of Infinity: the next texture task meets the same fault, not silence.
   await expect(take(taskCapabilities, { kind: "texture" })).rejects.toThrow(/^picture 0: PNG:/);
   await take(taskCapabilities, { kind: "clear" });
-  channel.port1.close();
-  channel.port2.close();
 });
 
 // Before the slide decode test below gives one: this module's slide canvas is still none here.
@@ -153,7 +151,7 @@ test("the player's texture task fails with the decode message, and fails again i
 test("a slide show before any canvas is given paints nothing instead of failing (#1386)", async () => {
   await using _run = await videoRun(await pageEngine());
   if (bad == null) throw new Error("the bad scene was not made");
-  slideChapter(taskCapabilities, { key: "chapter-early", scene: copyScene(bad), texts: null });
+  slideChapter(taskCapabilities, { key: "chapter-early", scene: structuredClone(bad), texts: null });
   await expect(
     slide(taskCapabilities, {
       kind: "show",
@@ -170,7 +168,7 @@ test("a slide whose picture does not decode fails the slide task with the decode
   await using _run = await videoRun(await pageEngine());
   if (bad == null) throw new Error("the bad scene was not made");
   await slide(taskCapabilities, { kind: "canvas", canvas: fakeCanvas(), width: 1280, height: 720 });
-  slideChapter(taskCapabilities, { key: "chapter-1", scene: copyScene(bad), texts: null });
+  slideChapter(taskCapabilities, { key: "chapter-1", scene: structuredClone(bad), texts: null });
   await expect(
     slide(taskCapabilities, { kind: "show", key: "chapter-1", frame: 0, camera: 0, chrome: false, textFrame: null }),
   ).rejects.toThrow(/^picture 0: PNG:/);

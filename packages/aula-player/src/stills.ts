@@ -1,19 +1,18 @@
-// The stills of the article (#1265): one picture of each paragraph, below its text. The videos (saved/host.ts) give the
-// scene of a chapter and the frame of each paragraph's still, and the render task paints them (render/still.ts). The page
-// paints no still two times: the pictures of each chapter are kept for the life of the page.
+// The stills of the article (#1265): one picture of each paragraph, below its text. The paint worker loads the
+// scene of a chapter and paints them (saved/host.ts, render/still.ts). The page asks for no still two times: the pictures of each chapter are kept for the life of the page.
 //
 // The article asks for each still in the order of the page, and each chapter is asked for one time:
 // the first stills show when the scene of their chapter is loaded, before the chapters after them.
 //
-// The thumbnails of the lists of the site take the same path: the render task paints a bitmap that moves to the page,
+// The thumbnails of the lists of the site take the same path: the worker paints a bitmap that moves to the page,
 // with no PNG to make and decode, for the box's canvas. A box asks when it comes near the
-// view, and the worker loads the scenes in their order, `THUMBNAILS_IN_FLIGHT` at a time. A box that leaves before its turn leaves the queue. The scene of each is kept until the
-// files change; its bitmap only while its box is near the view: a box that comes back paints again.
+// view, and the worker makes them in their order, `THUMBNAILS_IN_FLIGHT` at a time. A box that leaves before its turn
+// leaves the queue. The worker keeps the scene of each one; the page has its bitmap only while its box is near the view:
+// a box that comes back asks again.
 
 import type { Capabilities } from "@beff/diy";
-import { copyScene, once, type SceneFile } from "aula-engine";
+import { once } from "aula-engine";
 
-import { paintStills, paintThumbnail } from "./render/client.ts";
 import { getVideosMemoized, type VideosIo } from "./saved/page-videos.ts";
 
 /** What the stills use: the videos of the page. */
@@ -50,21 +49,17 @@ export function getStillsMemoized(capabilities: StillsCapabilities): Stills {
   return once(capabilities, "stills", () => articleStills(capabilities));
 }
 
-/** The pictures of chapter `chapter` of the video `name`, painted one time; null when the
- * chapter has no paragraph. */
+/** The pictures of chapter `chapter` of the video `name`, painted one time. */
 function getStillsChapterMemoized(
   capabilities: StillsCapabilities,
   name: string,
   chapter: number,
-): Promise<StillImage[] | null | undefined> {
+): Promise<StillImage[]> {
   return once(capabilities, `stills-chapter:${String(chapter)}/${name}`, async () => {
-    const found = await getVideosMemoized(capabilities).stills(name, chapter);
-    if (found == null) return null;
-    const { scene, paragraphs } = found;
-    const frames = paragraphs.map(({ still }) => still);
-    const blobs = await paintStills(capabilities, scene, frames);
-    const urls = await Promise.all(blobs.map((blob) => capabilities.page.blobUrl(blob)));
-    return urls.map((src, at) => ({ src, alt: paragraphs[at]?.alt ?? "" }));
+    const stills = await getVideosMemoized(capabilities).stills(name, chapter);
+    return Promise.all(
+      stills.map(async ({ picture, alt }) => ({ src: await capabilities.page.blobUrl(picture), alt })),
+    );
   });
 }
 
@@ -79,7 +74,7 @@ function getStillMemoized(
   return once(
     capabilities,
     `still:${String(chapter)}/${String(paragraph)}/${name}`,
-    async () => (await getStillsChapterMemoized(capabilities, name, chapter))?.[paragraph],
+    async () => (await getStillsChapterMemoized(capabilities, name, chapter))[paragraph],
   );
 }
 
@@ -90,56 +85,34 @@ function articleStills(capabilities: StillsCapabilities): Stills {
   };
 }
 
-/** One thumbnail of the queue: its scene, the boxes that wait for it, and its state. */
-interface Pending {
-  scene: Promise<SceneFile>;
-  resolve: (scene: SceneFile) => void;
-  waiters: number;
-  loading: boolean;
-}
-
-/** The scenes of thumbnails that load at one time: enough for the thumbnails of a
- * screen, and few enough that the scene of a box that leaves the view before its turn is not loaded. */
+/** The thumbnails that load and paint at one time: enough for the thumbnails of a screen, and few enough that the scene
+ * of a box that leaves the view before its turn is not loaded. */
 const THUMBNAILS_IN_FLIGHT = 8;
 
-/** The thumbnails, in the order of the asks, `THUMBNAILS_IN_FLIGHT` at a time.
- * The scenes are kept by video; the bitmaps are not: each ask has its own, painted
- * when the scene comes back and closed when its box leaves the view. */
+/** The thumbnails, in the order of the asks, `THUMBNAILS_IN_FLIGHT` at a time. Each ask has its own bitmap, closed when
+ * its box leaves the view. */
 function thumbnailQueue(capabilities: StillsCapabilities): (name: string) => ThumbnailAsk {
-  const kept = new Map<string, Pending>();
-  const queue: string[] = [];
+  /** The asks that wait for their turn. */
+  const queue: (() => Promise<void>)[] = [];
   let inFlight = 0;
-  // A copy: the render task takes the bytes it is given, and the kept scene paints again when its box comes back.
-  const paint = (scene: SceneFile): Promise<ImageBitmap> => paintThumbnail(capabilities, copyScene(scene));
   const next = (): void => {
     if (inFlight >= THUMBNAILS_IN_FLIGHT) return;
-    const name = queue.shift();
-    const pending = name == null ? undefined : kept.get(name);
-    if (name == null || pending == null) return;
+    const start = queue.shift();
+    if (start == null) return;
     inFlight++;
-    pending.loading = true;
-    void getVideosMemoized(capabilities)
-      .thumbnail(name)
-      .then((scene) => {
-        pending.resolve(scene);
-        inFlight--;
-        next();
-      });
-    next();
+    void start().then(() => {
+      inFlight--;
+      next();
+    });
   };
   return (name) => {
-    let pending = kept.get(name);
-    if (pending == null) {
-      const { promise, resolve } = Promise.withResolvers<SceneFile>();
-      pending = { scene: promise, resolve, waiters: 0, loading: false };
-      kept.set(name, pending);
-      queue.push(name);
-    }
-    const asked = pending;
-    asked.waiters++;
+    const { promise: image, resolve } = Promise.withResolvers<ImageBitmap>();
+    const start = async (): Promise<void> => {
+      resolve(await getVideosMemoized(capabilities).thumbnail(name));
+    };
+    queue.push(start);
     next();
     let left = false;
-    const image = asked.scene.then(paint);
     return {
       image,
       leave: () => {
@@ -149,10 +122,8 @@ function thumbnailQueue(capabilities: StillsCapabilities): (name: string) => Thu
         void image.then((painted) => {
           painted.close();
         });
-        asked.waiters--;
-        if (asked.waiters > 0 || asked.loading || kept.get(name) !== asked) return;
-        queue.splice(queue.indexOf(name), 1);
-        kept.delete(name);
+        const at = queue.indexOf(start);
+        if (at >= 0) queue.splice(at, 1);
       },
     };
   };

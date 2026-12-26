@@ -12,7 +12,7 @@
 
 import { createStore, type Store } from "@tanstack/store";
 
-import { copyScene, type Either, FRAME_HEIGHT, type Listing, NOTICE_BAND } from "aula-engine";
+import { type Either, FRAME_HEIGHT, type Listing, NOTICE_BAND } from "aula-engine";
 
 import type { NarrationCatalog, NarrationLanguage } from "@beff/aula";
 import { readyEnd, type Span } from "./ready.ts";
@@ -227,9 +227,7 @@ export class Page implements View {
   readonly canvas: HTMLCanvasElement;
   /** The paint worker, once the canvas is its own. */
   private renderer: RenderLike | null | undefined = null;
-  /** The id of the last scene given to the paint worker. */
-  private scenes = 0;
-  /** The loaded chapters, and the id of the scene of each. */
+  /** The loaded chapters, and the number of the scene of each. */
   private loaded = new Map<number, number>();
   /** The textures that the paint worker made for each loaded chapter, the ones it made again
    * too. */
@@ -524,7 +522,7 @@ export class Page implements View {
     this.drawnCaption = "";
   }
 
-  /** Marks the canvas with the loaded chapters and the id of each scene ("0:1 1:4"), and the
+  /** Marks the canvas with the loaded chapters and the number of each scene ("0:1 1:4"), and the
    * textures that the worker made for each one ("1:5"): the canvas shows the chapter of its `data-index`. The web
    * tests read these marks, and `data-textures-ready` (in `startRenderer`): no texture waits to be made. */
   private mark(): void {
@@ -550,13 +548,10 @@ export class Page implements View {
     { scene, width, height }: Pick<LoadedChapter, "scene" | "width" | "height">,
     captions: ShapedCaptions,
   ): void {
-    const id = ++this.scenes;
     // The picture takes the aspect ratio of the scene.
     this.writes.style(this.main, "--aula-ratio", `${String(width)} / ${String(height)}`);
-    // The bytes leave the page now, on the scene port; the `add` task may wait for the worker.
-    this.renderer?.scene({ id, scene: copyScene(scene) });
-    this.post({ kind: "add", index, id, captions });
-    this.loaded.set(index, id);
+    this.post({ kind: "add", index, id: scene, captions });
+    this.loaded.set(index, scene);
     this.textures.delete(index);
     this.mark();
     if (this.shown === index) this.seconds = -1;
