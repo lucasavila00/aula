@@ -472,9 +472,7 @@ dependencies = [
  "aula-stage",
  "aula-voice-tts",
  "glob-match",
- "serde",
  "serde_json",
- "sha2 0.10.9",
  "wit-bindgen",
 ]
 
