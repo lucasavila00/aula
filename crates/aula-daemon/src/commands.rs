@@ -54,7 +54,7 @@ impl Commands {
         let Some(Request::Run(run)) = read(&mut from)? else {
             return Err(io::Error::new(ErrorKind::InvalidData, "no command came"));
         };
-        let kept = Arc::new(Kept::new(machine::cores()?));
+        let kept = Arc::new(Kept::new(machine::cores()?, machine::memory(run.sandbox)));
         let (client, stop) = (Arc::new(Mutex::new(to)), RunStop::default());
         self.run(&kept, *run, (from, client), &stop, || process::exit(1), None)?;
         Ok(())

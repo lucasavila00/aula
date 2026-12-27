@@ -29,11 +29,14 @@ use serde::Deserialize;
 
 use crate::host::{Failure, read, write_whole};
 use crate::hosted::{self, Failed, Got, get_alone};
-use crate::jobs;
+use crate::jobs::{self, Piece};
 use crate::kept::Kept;
 use crate::limits::Own;
 use crate::run::State;
 use crate::{Files, Host};
+
+/// The memory of the voice for one sentence, or for a part of the script: the models are there already.
+pub const SENTENCE_MEMORY: u64 = 56 << 20;
 
 /// The models of a process.
 #[derive(Default)]
@@ -167,17 +170,17 @@ impl VoiceCall {
 /// The live voice of a language, for a thread.
 #[derive(Clone)]
 pub struct Voice {
-    language: NarrationLanguage,
+    pub language: NarrationLanguage,
     /// The paths of the model files of the G2P and of the voice.
-    g2p: PathBuf,
-    weights: PathBuf,
+    pub g2p: PathBuf,
+    pub weights: PathBuf,
     /// The asset cache.
-    cache: PathBuf,
+    pub cache: PathBuf,
     /// The version of aula.
-    version: Arc<str>,
-    kept: Arc<Kept>,
+    pub version: Arc<str>,
+    pub kept: Arc<Kept>,
     /// Those of the asset cache.
-    files: Arc<dyn Files>,
+    pub files: Arc<dyn Files>,
 }
 
 fn problem(failure: Failure) -> Diagnostic {
@@ -221,7 +224,7 @@ impl Voice {
     }
 
     /// Does `work` with the G2P of the language.
-    fn reads<T>(
+    pub fn reads<T>(
         &self,
         work: impl FnOnce(&mut Reader<'_>) -> Result<T, Diagnostic>,
     ) -> Result<T, Diagnostic> {
@@ -246,7 +249,7 @@ impl Voice {
     }
 
     /// The speech of `sentence`, which the model speaks.
-    fn speech(&self, sentence: &SpokenSentence) -> Result<SpokenSpeech, Diagnostic> {
+    pub fn speech(&self, sentence: &SpokenSentence) -> Result<SpokenSpeech, Diagnostic> {
         let model = |tokens: &[u32]| {
             self.runs(|engine| {
                 let spoken = engine.speak(tokens, &Options::default());
@@ -345,7 +348,7 @@ impl Narrator {
     /// Ends the work of another thread: its value has no use.
     pub fn stop(&self) {
         self.stopped.store(true, Ordering::Relaxed);
-        self.voice.kept.jobs.wake();
+        self.voice.kept.gate.wake();
     }
 
     /// Waits for a model file.
@@ -358,13 +361,14 @@ impl Narrator {
         Ok(kept.insert(got).clone())
     }
 
-    /// Does `pieces` at the same time, at most `most`, as far as the cores hold them.
+    /// Does `works` at the same time, each one on a sentence or on a part of the script.
     fn at_once<T: Send>(
         &self,
-        most: usize,
-        pieces: Vec<impl FnOnce() -> Result<T, Diagnostic> + Send>,
+        works: impl IntoIterator<Item = impl FnOnce() -> Result<T, Diagnostic> + Send>,
     ) -> Result<Vec<T>, Diagnostic> {
-        let made = jobs::at_once(&self.voice.kept, self.own.run, most, || self.ended(), pieces);
+        let piece = |work| Piece { memory: SENTENCE_MEMORY, work };
+        let pieces = works.into_iter().map(piece).collect();
+        let made = jobs::at_once(&self.voice.kept, self.own.run, || self.ended(), pieces);
         made.ok_or_else(ended)?.into_iter().collect()
     }
 
@@ -376,7 +380,7 @@ impl Narrator {
             let lexicon = &lexicon;
             move || voice.reads(|reader| Ok(text.read(part, lexicon, reader)))
         };
-        let parts = self.at_once(text.parts(), (0..text.parts()).map(read).collect())?;
+        let parts = self.at_once((0..text.parts()).map(read))?;
         Ok(text.script(parts, &lexicon, FrontEnd::of(voice.language)))
     }
 
@@ -389,17 +393,17 @@ impl Narrator {
     /// The speech of `sentence`. It is in the asset cache after the first call.
     pub fn sentence(&self, sentence: &SpokenSentence) -> Result<SentenceSpeech, Diagnostic> {
         self.ready()?;
-        let jobs = &self.voice.kept.jobs;
-        let _place = jobs.enter(self.own.run, || self.ended()).ok_or_else(ended)?;
+        let gate = &self.voice.kept.gate;
+        let place = gate.enter(self.own.run, SENTENCE_MEMORY, || self.ended());
+        let _place = place.ok_or_else(ended)?;
         self.voice.kept_speech(sentence)
     }
 
-    /// Each of `cues` measured in its speech. It is in the asset cache after the first call. At most `most` sentences run at the
-    /// same time. `done` gets the number of the sentences that ended, and of those that are not in the cache.
+    /// Each of `cues` measured in its speech. It is in the asset cache after the first call. `done` gets the number of the
+    /// sentences that ended, and of those that are not in the cache.
     pub fn measure(
         &self,
         cues: &[&Cue],
-        most: usize,
         done: impl Fn(usize, usize) + Sync,
     ) -> Result<Vec<MeasuredCue>, Diagnostic> {
         self.ready()?;
@@ -420,7 +424,7 @@ impl Narrator {
             done(ends.fetch_add(1, Ordering::Relaxed) + 1, count);
             Ok(speech)
         };
-        let speech = self.at_once(most, new.into_iter().map(|one| || speech(one)).collect())?;
+        let speech = self.at_once(new.into_iter().map(|one| || speech(one)))?;
         let mut speech = speech.into_iter();
         let cue = |(pause, sentences, file, kept): (f64, Vec<_>, PathBuf, _)| match kept {
             Some(kept) => Ok(kept),
@@ -453,7 +457,7 @@ impl Narrator {
             done(ends.fetch_add(1, Ordering::Relaxed) + 1);
             Ok(time(times, cue.sentence_pause))
         };
-        self.at_once(cues.len(), cues.iter().map(|cue| || time_of(cue)).collect())
+        self.at_once(cues.iter().map(|cue| || time_of(cue)))
     }
 }
 

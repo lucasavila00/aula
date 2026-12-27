@@ -253,13 +253,6 @@ pub fn checked(
     Ok(Checked { chapters: CheckedChapters { chapters: passes, script, timed }, drawn, text })
 }
 
-/// The pool of the run, before its first step.
-pub fn pool_of(state: &State) -> Option<Arc<Pool>> {
-    let pool = Arc::clone(&state.isolates.as_ref()?.0);
-    pool.measure();
-    Some(pool)
-}
-
 /// What `work` makes. A panic is a defect of aula.
 pub fn guarded<T>(work: impl FnOnce() -> Result<T, Failed>) -> Result<T, Failed> {
     catch_unwind(AssertUnwindSafe(work)).unwrap_or_else(|panic| {

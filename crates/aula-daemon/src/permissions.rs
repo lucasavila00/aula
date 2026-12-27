@@ -5,16 +5,12 @@ use std::iter;
 use std::path::Path;
 use std::sync::Arc;
 
-use aula_runtime::{Env, Files, Folders, FreeMemory, MayFetch, asset_cache, cdn_files};
+use aula_runtime::{Env, Files, Folders, MayFetch, asset_cache, cdn_files};
 
-use crate::machine;
-
-/// The command gets only these files and addresses, and plans for this memory. Without them, it has the disk and all addresses.
+/// The command gets only these files and addresses. Without them, it has the disk and all addresses.
 pub struct Permissions {
     /// The origins that the code can send a request to, for example `https://videos.example.com`.
     pub origins: Vec<String>,
-    /// The memory that the command plans for, in bytes. `watch` ends it when it uses more.
-    pub memory: u64,
 }
 
 impl Permissions {
@@ -54,13 +50,6 @@ impl Permissions {
   fix: if you trust that server, give --cloud <its origin>"
             ))
         })
-    }
-
-    /// The memory that is free for the command now. The number of its threads follows it.
-    #[must_use]
-    pub fn free_memory(&self) -> FreeMemory {
-        let most = self.memory;
-        Arc::new(move || machine::free_memory().min(most))
     }
 }
 

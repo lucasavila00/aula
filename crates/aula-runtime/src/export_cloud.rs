@@ -19,12 +19,12 @@ use serde::de::DeserializeOwned;
 
 use crate::Files;
 use crate::chapters::{Failed, guarded};
-use crate::checking::problems;
+use crate::checking::{mix_memory, problems};
 use crate::draw::Scene;
 use crate::host::read;
-use crate::jobs::Jobs;
+use crate::jobs::{Jobs, Piece};
 use crate::kept::Kept;
-use crate::mp4::{Did, Ffmpeg, Film, Made, Mp4, WorkFolder, Works};
+use crate::mp4::{Did, Ffmpeg, Film, Made, Mp4, WorkFolder, Works, holds_clip};
 
 /// The time between two lines of the progress of the drawing.
 const QUIET: Duration = Duration::from_secs(5);
@@ -40,10 +40,8 @@ pub struct ExportCloud<'a> {
     pub cwd: String,
     /// The folder of the temporary files.
     pub temp: String,
-    /// The number of cores that it can use.
-    pub cores: u32,
-    /// The free memory in bytes.
-    pub free: u64,
+    /// Its cores and its memory.
+    pub kept: Arc<Kept>,
     /// Gives the command that starts ffmpeg, with no argument.
     pub ffmpeg: &'a (dyn Fn() -> process::Command + Sync),
     /// Prints a line of the progress, or the result.
@@ -126,7 +124,9 @@ pub fn export_cloud(command: &Command, with: &ExportCloud<'_>) -> Result<(), Vec
 }
 
 fn export(command: &Command, with: &ExportCloud<'_>) -> Result<(), Failed> {
-    let ExportCloud { files, cwd, temp, cores, free, ffmpeg, say } = with;
+    let ExportCloud { files, cwd, temp, kept, ffmpeg, say } = with;
+    let format = VideoFormat::new(Some(command.resolution.unwrap_or(HEIGHT)), command.fps);
+    holds_clip(kept, format)?;
     let place = |at: usize| command.positional.get(at).map_or("", String::as_str);
     let out = mp4_file(cwd, place(1))?;
     let folder = Folder { files: *files, path: resolve(cwd, place(0)).into() };
@@ -138,8 +138,7 @@ fn export(command: &Command, with: &ExportCloud<'_>) -> Result<(), Failed> {
             .code("wrong-argument")
             .hint(format!("give one of its voices: {}", voices.join(", ")))
     })?;
-    let kept = Arc::new(Kept::new(*cores));
-    let jobs = Jobs::new(*cores, Arc::clone(&kept));
+    let jobs = Jobs::new(Arc::clone(kept));
     let (stop, command_of) = (jobs.stop(), || Ok(ffmpeg()));
     let ffmpeg = Ffmpeg { command: &command_of, stop: &stop };
     ffmpeg.starts()?;
@@ -148,8 +147,11 @@ fn export(command: &Command, with: &ExportCloud<'_>) -> Result<(), Failed> {
     let times: VideoTimes = folder.json(times)?;
     let chapters = &times.chapters;
     let ended = Box::new(|| false);
-    let works = Works { kept: &kept, run: 0, most: jobs.at_once(*free) as usize, ended };
-    let sounds = works.at_once(chapters.iter().map(|one| || folder.sound(one)).collect())?;
+    let works = Works { kept, run: 0, ended };
+    let sounds = chapters
+        .iter()
+        .map(|one| Piece { memory: mix_memory(one.samples), work: || folder.sound(one) });
+    let sounds = works.at_once(sounds)?;
     let parts = sounds.iter().zip(chapters);
     let parts: Vec<_> = parts.map(|(samples, one)| Part { samples, length: one.samples }).collect();
     let sound = join(&parts);
@@ -157,7 +159,6 @@ fn export(command: &Command, with: &ExportCloud<'_>) -> Result<(), Failed> {
     let scenes = scenes.collect::<Result<Vec<_>, _>>()?;
     let frames = scenes.iter().map(Scene::frames).collect::<Result<Vec<_>, _>>()?;
 
-    let format = VideoFormat::new(Some(command.resolution.unwrap_or(HEIGHT)), command.fps);
     let all = saved_video(&times, &frames, format.fps);
     let clips = all.video.chapters.iter().flat_map(|chapter| &chapter.clips);
     let clips = clips.map(|one| {

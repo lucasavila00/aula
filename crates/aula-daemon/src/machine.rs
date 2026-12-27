@@ -1,8 +1,12 @@
 //! The cores and the memory of the computer.
 
-use std::{io, thread};
+use std::{io, process, thread};
 
-use sysinfo::System;
+use aula_runtime::{Memory, MemoryNow};
+use sysinfo::{CGroupLimits, System};
+
+use crate::SANDBOX;
+use crate::watch::resident;
 
 /// The physical cores that this process can use: two threads of one core do not make the work faster.
 ///
@@ -15,23 +19,39 @@ pub fn cores() -> io::Result<u32> {
     Ok(u32::try_from(cores).unwrap_or(u32::MAX))
 }
 
-/// The memory of the computer now.
-fn memory() -> System {
+/// The memory of the computer now, and of the container of this process.
+fn memory_now() -> (System, Option<CGroupLimits>) {
     let mut system = System::new();
     system.refresh_memory();
-    system
+    let container = system.cgroup_limits();
+    (system, container)
 }
 
-/// The free memory in bytes.
+/// The memory that this process can have in bytes: that of the computer, of its container, or of the `sandbox`.
 #[must_use]
-pub fn free_memory() -> u64 {
-    memory().available_memory()
-}
-
-/// The memory that this process can have in bytes: that of its container, or of the computer.
-#[must_use]
-pub fn most_memory() -> u64 {
-    let system = memory();
+pub fn most_memory(sandbox: bool) -> u64 {
+    let (system, container) = memory_now();
     let computer = system.total_memory();
-    system.cgroup_limits().map_or(computer, |container| container.total_memory.min(computer))
+    let most = container.map_or(computer, |container| container.total_memory.min(computer));
+    if sandbox { most.min(SANDBOX.memory) } else { most }
+}
+
+/// The memory of this process, for `Kept::new`.
+#[must_use]
+pub fn memory(sandbox: bool) -> Memory {
+    let now = move || {
+        // With no answer of the system, the process counts only its estimates.
+        let own = resident(&mut System::new(), process::id()).unwrap_or(0);
+        let (system, container) = memory_now();
+        let mut free = system.available_memory();
+        if let Some(container) = container {
+            // Its own number for the free memory counts the file cache as used.
+            free = free.min(container.total_memory.saturating_sub(container.rss));
+        }
+        if sandbox {
+            free = free.min(SANDBOX.memory.saturating_sub(own));
+        }
+        MemoryNow { free, own }
+    };
+    Memory { all: most_memory(sandbox), now: Box::new(now) }
 }

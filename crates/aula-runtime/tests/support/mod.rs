@@ -11,14 +11,20 @@ use std::sync::mpsc::Sender;
 use std::time::Duration;
 
 use aula_command::BuildStep;
-use aula_runtime::{Env, Files, FreeMemory, Host, Kept, MayFetch, Module, Program, RunStop};
+use aula_runtime::{Env, Files, Host, Kept, MayFetch, Memory, MemoryNow, Module, Program, RunStop};
 
 /// The memory of the computer of the tests: the heap of an isolate is soon full.
 const MEMORY: u64 = 256 << 20;
 
 /// What a new process keeps.
 pub fn new_kept() -> Arc<Kept> {
-    Arc::new(Kept::new(4))
+    kept(4, 16 << 30)
+}
+
+/// What a process keeps on a computer with `cores` cores and `free` bytes of free memory.
+pub fn kept(cores: u32, free: u64) -> Arc<Kept> {
+    let now = Box::new(move || MemoryNow { free, own: 0 });
+    Arc::new(Kept::new(cores, Memory { all: 16 << 30, now }))
 }
 
 /// The program of `modules`, whose entry is `main.js`. It keeps nothing from another run.
@@ -52,8 +58,6 @@ pub struct TestHost {
     pub variables: BTreeMap<String, String>,
     /// The program `tsc`: that of aula.
     pub tsc: PathBuf,
-    pub cores: u32,
-    pub free: FreeMemory,
     /// Gets a message when the code writes to stdout.
     pub wrote: Option<Sender<()>>,
 }
@@ -70,8 +74,6 @@ pub fn host(files: impl Files + 'static) -> (TestHost, Output) {
             cloud: None,
             variables: [("NAME".to_owned(), "é".to_owned())].into(),
             tsc: tsc(),
-            cores: 4,
-            free: Arc::new(|| 5 << 32),
             wrote: None,
         },
         output,
@@ -93,14 +95,10 @@ impl Host for TestHost {
             cwd: self.cwd.clone(),
             home: "/home/a".to_owned(),
             temp: "/tmp".to_owned(),
-            cores: self.cores,
             terminal: true,
             variables: self.variables.clone(),
             cloud: self.cloud.clone(),
         }
-    }
-    fn free_memory(&self) -> FreeMemory {
-        Arc::clone(&self.free)
     }
     fn stdout(&mut self, text: &str) -> io::Result<()> {
         self.output.stdout.borrow_mut().push_str(text);

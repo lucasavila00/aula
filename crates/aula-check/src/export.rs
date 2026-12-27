@@ -137,8 +137,10 @@ fn subtitle_language(language: NarrationLanguage) -> String {
 
 /// The ffmpeg arguments of one chapter video of `aula export`: the raw RGBA frames on its stdin,
 /// encoded to `out` as H.264 with `yuv420p` at CRF 20, the `superfast` preset tuned for animation,
-/// with one thread because the chapters encode in parallel.
-fn clip_args(format: &VideoFormat, out: &str) -> Vec<String> {
+/// with one thread because the chapters encode in parallel. `clip_memory` of `aula-runtime` has its memory: these arguments
+/// decide it.
+#[must_use]
+pub fn clip_args(format: &VideoFormat, out: &str) -> Vec<String> {
     let size = format!("{}x{}", format.width, format.height);
     vec![
         "-f".into(),

@@ -164,7 +164,7 @@ impl Checking {
         let work = || work().inspect_err(|_| next.store(count, Ordering::Relaxed));
         let own = |(_, key): &(String, SpeechKey)| key.voice == default_voice(language);
         let most = if missing.iter().all(own) {
-            self.most()?
+            self.kept.gate.places()
         } else {
             self.own.speech_requests_at_once.get() as usize
         };

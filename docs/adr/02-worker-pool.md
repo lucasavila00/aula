@@ -15,7 +15,9 @@ One worker loads the files, mixes the sound and paints. One makes the bitmaps of
 The native code of a command gives the steps that run the code of a chapter to more than one V8 isolate ([the runtime](../../crates/aula-runtime/README.md)).
 
 - **A step takes data and gives data.** The output does not depend on the number of isolates.
-- **There is one way, also with one core.** No option gives the number of isolates: it follows the cores and the free memory.
+- **There is one way, also with one core.** No option gives the number of isolates: it follows the cores and the memory.
 - **An error is data.** The command shows the first error in the order of the chapters. A chapter that stops its engine stops only its isolate.
 - **A step has a time limit.**
-- **The runs of one process share the cores.** The next free place goes to the run that has the fewest.
+- **The runs of one process share the cores and the memory.** One gate starts all their work: the steps, the voice, the pictures and `ffmpeg`. Work starts when the estimate of its memory fits, and 1 GB stays free. The next piece is that of the run that has the fewest.
+- **A run with no work that runs does not wait for the end of other work.** So a check is fast during an export.
+- **Large work waits, and always gets its turn.** Small work can start in its place, but not without end.

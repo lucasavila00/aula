@@ -15,8 +15,9 @@ use aula_stage::ChapterText;
 
 use super::Checking;
 use crate::chapters::{Checked, Failed, Steps, checked, is_error, of_json};
-use crate::draw::{Pictures, Scene, make_folder, pictures, write};
+use crate::draw::{PICTURES_MEMORY, Pictures, Scene, make_folder, pictures, write};
 use crate::host::{Failure, remove};
+use crate::jobs::Piece;
 
 /// The end of the command after the errors of the thumbnail.
 fn stopped(problems: Vec<Diagnostic>) -> CheckEnd {
@@ -111,13 +112,14 @@ impl Checking {
             let guides = !command.no_guides;
             // One job for each contact sheet, so that each thread that draws has work.
             let draws = pages.into_iter().map(|(scene, out, page)| {
-                move || {
+                let work = move || {
                     let job = Pictures { scene, out: &out, page, guides };
                     let file_of = |name: &str| self.project.file(name);
                     Ok(pictures(&*self.files, job, file_of, || self.goes_on())?)
-                }
+                };
+                Piece { memory: PICTURES_MEMORY, work }
             });
-            self.at_once(draws.collect())?;
+            self.works().at_once(draws)?;
             if with_thumbnail {
                 match self.thumbnail(id, &out)? {
                     Ok(file) => written.push(file),

@@ -1,6 +1,5 @@
-//! The other isolates of a run: each one is on its own thread, and does the steps of the chapters. The number of them
-//! follows the cores, the free memory and the steps that wait, as that of the threads that draw (`jobs`). A run with a
-//! memory limit has no more memory than that limit.
+//! The other isolates of a run: each one is on its own thread, and does the steps of the chapters. The gate of the process
+//! says when a step starts, and whether it gets a new isolate (`gate`).
 //!
 //! An isolate calls `serve(declared, host)` of the same module as the run, which gives a function, and calls that function for each
 //! step. A step is JSON. Its answer is JSON too, with a list of files.
@@ -13,24 +12,24 @@ use std::path::PathBuf;
 use std::process::Command;
 use std::sync::atomic::Ordering;
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
-use std::sync::{Arc, Condvar, Mutex, MutexGuard, OnceLock, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
 use std::thread::{self, JoinHandle};
 
 use aula_command::BuildStep;
 
-use crate::gate::Place;
+use crate::gate::Isolate;
 use crate::host::serve;
-use crate::jobs::{RESERVE, text_of_panic};
+use crate::jobs::text_of_panic;
 use crate::kept::Kept;
 use crate::limits::{LOOK, Own};
 use crate::modules::Modules;
 use crate::project::Project;
 use crate::run::{Printed, Start, State, ended, in_isolate, load, string, text_of};
 use crate::web::contents;
-use crate::{Env, Files, FreeMemory, Host, MayFetch, Module, Program, RunError};
+use crate::{Env, Files, Host, MayFetch, Module, Program, RunError};
 
-/// The memory that an isolate can use, in bytes: about 200 MB for the chapters of a video with large pictures.
-const ISOLATE_MEMORY: u64 = 384 << 20;
+/// The memory of an isolate, with the steps that it does.
+pub const ISOLATE_MEMORY: u64 = 224 << 20;
 
 /// The stack of a thread: more than V8 uses of it (1 MB).
 const STACK: usize = 4 << 20;
@@ -90,10 +89,6 @@ struct Work {
     /// The number of steps with no answer.
     open: usize,
     threads: Vec<JoinHandle<()>>,
-    /// The number of isolates that the run has now.
-    count: usize,
-    /// The memory for them, before the first one starts.
-    free: Option<u64>,
     /// The run ended.
     ended: bool,
 }
@@ -108,10 +103,7 @@ pub struct Pool {
     project: Arc<OnceLock<Arc<Project>>>,
     pub own: Own,
     pub kept: Arc<Kept>,
-    free: FreeMemory,
     work: Mutex<Work>,
-    /// `work` has a step more, or the run ended.
-    changed: Condvar,
 }
 
 /// The other isolates of a run. The drop ends their code, and waits for their threads. It does not wait when the run has a
@@ -134,9 +126,7 @@ impl Isolates {
             project,
             own: own.of_others(),
             kept: Arc::clone(&program.kept),
-            free: host.free_memory(),
             work: Mutex::default(),
-            changed: Condvar::new(),
         }))
     }
 }
@@ -145,14 +135,13 @@ impl Drop for Isolates {
     fn drop(&mut self) {
         let Self(pool) = self;
         pool.own.stop.store(true, Ordering::Relaxed);
-        pool.kept.steps.wake();
         let mut work = pool.work();
         work.ended = true;
         // Their answers do not come.
         work.waiting.clear();
         let threads = std::mem::take(&mut work.threads);
         drop(work);
-        pool.changed.notify_all();
+        pool.kept.gate.end_steps(pool.own.run);
         if !pool.own.types.wrong() {
             for thread in threads {
                 let _ = thread.join();
@@ -166,11 +155,6 @@ impl Pool {
         self.work.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    /// Looks at the free memory before the first isolate starts: their memory is not free when the next one starts.
-    pub fn measure(&self) {
-        self.work().free.get_or_insert_with(|| (self.free)());
-    }
-
     /// Gives `step` to an isolate. `answer` waits for what comes.
     pub fn begin(self: &Arc<Self>, step: String) -> Receiver<Got> {
         let (answer, got) = channel();
@@ -179,9 +163,8 @@ impl Pool {
             work.open += 1;
             work.waiting.push_back(Task { step, answer });
             self.grow(&mut work);
+            self.kept.gate.add_step(self.own.run);
         }
-        drop(work);
-        self.changed.notify_one();
         got
     }
 
@@ -196,17 +179,9 @@ impl Pool {
         }
     }
 
-    /// Whether one more isolate can start now: the memory is free. The first one always starts.
-    fn room(&self, work: &Work) -> bool {
-        work.count == 0 || (self.free)() >= RESERVE + ISOLATE_MEMORY
-    }
-
-    /// Starts a thread for each step with none, as far as the cores and the memory hold them.
+    /// Starts a thread for each step with none, as far as the gate has places.
     fn grow(self: &Arc<Self>, work: &mut Work) {
-        work.threads.retain(|thread| !thread.is_finished());
-        let hold = work.free.unwrap_or(0).saturating_sub(RESERVE) / ISOLATE_MEMORY;
-        let most = hold.min(self.env.cores.into()).max(1).min(work.open as u64);
-        while (work.threads.len() as u64) < most && self.room(work) {
+        while work.threads.len() < work.open.min(self.kept.gate.places()) {
             let pool = Arc::clone(self);
             let thread = thread::Builder::new().stack_size(STACK).spawn(move || pool.serves());
             // As `thread::spawn`, which gives no stack size.
@@ -214,25 +189,9 @@ impl Pool {
         }
     }
 
-    /// The next step. `None`: the run ended.
+    /// The step that the gate started. `None`: the run ended.
     fn next(&self) -> Option<Task> {
-        let work = self.work();
-        let wait = |work: &mut Work| work.waiting.is_empty() && !work.ended;
-        let mut work = self.changed.wait_while(work, wait).unwrap_or_else(PoisonError::into_inner);
-        work.waiting.pop_front()
-    }
-
-    /// Waits for a place in which an isolate works. `None`: the run ended.
-    fn place(&self) -> Option<Place<'_>> {
-        self.kept.steps.enter(self.own.run, || self.own.ended())
-    }
-
-    /// Counts one more isolate, when there is room for it.
-    fn one_more(&self) -> bool {
-        let mut work = self.work();
-        let room = self.room(&work);
-        work.count += usize::from(room);
-        room
+        self.work().waiting.pop_front()
     }
 
     /// Gives `got` to the one that waits for the step.
@@ -242,23 +201,14 @@ impl Pool {
         let _ = answer.send(got);
     }
 
-    /// One thread: does the steps in an isolate until the run ends. After an error, and when the function says so, the next
-    /// step gets a new isolate. With no memory for its isolate, the thread ends, and the isolates that the run has do its
-    /// step.
+    /// One thread: does the steps in an isolate until the run ends. After an error, when the function says so, and when other
+    /// work needs the memory of the isolate, the next step gets a new isolate.
     fn serves(&self) {
-        while let Some(task) = self.next() {
-            // An isolate starts in a place too.
-            let Some(place) = self.place() else { return };
-            // After the wait for the place: other runs can have the memory now.
-            if !self.one_more() {
-                self.work().waiting.push_front(task);
-                self.changed.notify_one();
-                return;
-            }
+        while let Some(isolate) = self.kept.gate.new_isolate(self.own.run, || self.own.ended()) {
             // Who waits for the step that has no answer yet.
             let open = Cell::new(None);
-            let served = catch_unwind(AssertUnwindSafe(|| self.serve(place, task, &open)));
-            self.work().count -= 1;
+            let served = catch_unwind(AssertUnwindSafe(|| self.serve(&isolate, &open)));
+            drop(isolate);
             let error = match served {
                 Ok(Ok(())) => continue,
                 Ok(Err(error)) => error.to_string(),
@@ -273,13 +223,13 @@ impl Pool {
         }
     }
 
-    /// Does `task` in `place`, and the next ones, in one isolate. `open` has who waits for the step that runs.
-    fn serve<'a>(
-        &'a self,
-        place: Place<'a>,
-        task: Task,
+    /// Does steps in `isolate`. `open` has who waits for the step that runs.
+    fn serve(
+        &self,
+        isolate: &Isolate<'_>,
         open: &Cell<Option<Sender<Got>>>,
     ) -> Result<(), RunError> {
+        let Some(task) = self.next() else { return Ok(()) };
         let start = Start {
             host: Box::new(Worker { env: self.env.clone(), files: Arc::clone(&self.files) }),
             modules: Modules::new(&self.modules, &self.entry),
@@ -298,7 +248,6 @@ impl Pool {
             // The code of the run loads the same modules, and has their output.
             State::of(scope).printed.clear();
             let mut now = task;
-            let mut place = place;
             loop {
                 open.set(Some(now.answer.clone()));
                 v8::scope!(let scope, scope);
@@ -309,14 +258,11 @@ impl Pool {
                 clock.stop();
                 open.take();
                 self.give(&now.answer, Ok(Answer { value, bytes, printed }));
-                drop(place);
-                if last {
+                if last || !isolate.next_step(|| self.own.ended()) {
                     return Ok(());
                 }
                 let Some(next) = self.next() else { return Ok(()) };
                 now = next;
-                let Some(next) = self.place() else { return Ok(()) };
-                place = next;
                 clock.start();
             }
         });
@@ -339,9 +285,6 @@ fn refused<T>() -> io::Result<T> {
 impl Host for Worker {
     fn env(&self) -> Env {
         self.env.clone()
-    }
-    fn free_memory(&self) -> FreeMemory {
-        Arc::new(|| 0)
     }
     fn stdout(&mut self, _: &str) -> io::Result<()> {
         refused()
