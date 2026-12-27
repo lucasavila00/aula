@@ -114,7 +114,7 @@
 //! | `mediaSize(path)`, `readMedia(path)` | Give the size and the bytes of a picture, a clip or a font. The path is the one that its import gave. A file that no import loaded has no size. |
 //!
 //! An import finds a file as [ADR 16](../../docs/adr/16-lazy-entries.md) says, and it cannot leave the folder of `aula.json`
-//! ([ADR 58](../../docs/adr/58-every-file-is-in-the-folder-of-aula-json.md)). An error of an import, or of the text of
+//! ([ADR 24](../../docs/adr/24-one-unit-a-project.md)). An error of an import, or of the text of
 //! a file, is an `Error` with its `diagnostic`, which has the place in the file.
 //!
 //! ### The steps
