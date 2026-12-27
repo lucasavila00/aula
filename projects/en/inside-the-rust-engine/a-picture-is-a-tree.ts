@@ -151,7 +151,9 @@ export default AulaChapter({
       say`so it covers a part of its orbit.`,
       show`the camera goes close to the panel; the Moon in it goes a little along its orbit and back, and the line of the orbit goes under it and comes out again``100%`(
         (s) => {
-          s.play(s.camera.autoZoom(shown, { margin: 0.7 }), { runTime: 0.8 });
+          s.play(s.camera.autoZoom(shown, { margin: 0.7 }).shift([0, -0.07 * shown.height]), {
+            runTime: 0.8,
+          });
           s.play(goAround(shown, start, 0.7), { runTime: 1 });
           s.play(goAround(shown, start + 0.7, -0.7), { runTime: 1 });
         },
