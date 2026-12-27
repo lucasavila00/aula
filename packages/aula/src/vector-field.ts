@@ -1,7 +1,7 @@
 // Manim CE's vector fields: VectorField, ArrowVectorField and StreamLines. A vector field is a
 // function from a point to a vector. StreamLines traces agents that move with the field, and
 // its flow animation runs on an updater, as in Manim.
-import { engine, register, seededRandom } from "./run-engine.ts";
+import { engine, register, SeededRandom } from "./run-engine.ts";
 import { type Animation, type AnimationOptions, Mobject, polyline, add, mul, norm, raw, YELLOW } from "./engine.ts";
 import { type Color, type Point, type Mobject as RawMobject } from "aula-engine";
 import { AnimationGroup, Create } from "./animations.ts";
@@ -250,7 +250,7 @@ export interface StreamLinesOptions extends VectorFieldOptions {
 export class StreamLinesMobject extends VectorFieldMobject {
   virtualTime = 3;
   #lines: Mobject[] = [];
-  #random = seededRandom(0);
+  #random = new SeededRandom(0);
 
   /** The lines (Manim `stream_lines`). */
   get streamLines(): Mobject[] {
@@ -276,10 +276,9 @@ export class StreamLinesMobject extends VectorFieldMobject {
   ): Animation {
     const time =
       runTime == null ? this.virtualTime : typeof runTime === "function" ? runTime(this.virtualTime) : runTime;
-    const lag = engine().streamLinesLag(lagRatio, time, this.submobjects.length);
-    const randoms = Float64Array.from(this.#lines.slice(1), () => this.#random());
-    const order = Array.from(engine().streamLinesOrder(this.#lines.length, randoms));
-    const animations = order.map((i) => Create(this.#lines[i] ?? this, { ...opts, runTime: time }));
+    const lag = lagRatio ?? time / 2 / Math.max(1, this.submobjects.length);
+    const order = this.#random.shuffled(this.#lines.length);
+    const animations = Array.from(order, (i) => Create(this.#lines[i] ?? this, { ...opts, runTime: time }));
     return AnimationGroup(...animations, { lagRatio: lag });
   }
 }

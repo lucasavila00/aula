@@ -149,8 +149,10 @@ test(
       },
     });
     expect(files).toEqual(first.files);
-    // A site for a host has no sound of its own.
-    expect(await fs.readdir(at("hosted"))).not.toContain("aula-mix");
+    // A site for a host has no sound of its own and no player.
+    const own = await fs.readdir(at("hosted"));
+    expect(own).not.toContain("aula-mix");
+    expect(own).not.toContain("aula-npm");
     // The step makes no speech.
     await fs.rm(path.join(at("speech"), missing[0]?.hash ?? ""));
     const silent = await host("mix", at("speech"), at("out/mix"));
@@ -192,6 +194,21 @@ test(
     expect(live.filter((file) => !plain.all.has(`site/${file}`))).toEqual([]);
     expect(live).toContainEqual(expect.stringMatching(/\/browser-voice-[0-9a-f]{8}\.wasm$/));
     expect([...plain.all.keys()].filter((file) => /\/code\/|\/aula\.core-/.test(file))).toEqual([]);
+  },
+);
+
+// The computers with an ARM processor and with macOS run this test too (program.yml and macos-test.yml).
+test(
+  "a build gives the same files in each folder, and the same sound on each computer",
+  { tags: ["program"], timeout: 30_000 },
+  async () => {
+    await using first = await narrating();
+    await using second = await narrating();
+    const { files, times } = await first.build("--prebuilt");
+    expect((await second.build("--prebuilt")).files).toEqual(files);
+    // The title card has only music. A change of the music, the mix or the encoder gives another name.
+    const [title] = times.chapters.map(({ sound }) => soundFile(sound));
+    expect(title).toBe("dc8189644e949a98628b6714b2bd04c1135eb2ed1a8663b0fe58bcb2ce5f09e6");
   },
 );
 
@@ -253,8 +270,53 @@ test(
     const page = String(copied.files.get("site/index.html"));
     expect(page).not.toContain("data-aula-voice");
     expect(page).not.toContain('"live":');
+    // `aula player` writes the same player, with the list of its files. It needs no project.
+    const player = await aula(["player", made.out], { cwd: made.at(), out: made.out, input: "", env: NO_PROGRAMS });
+    expect([player.code, player.stderr]).toEqual([0, ""]);
+    const list: { full: string; lite: string; files: string[] } = JSON.parse(String(player.files.get("player.json")));
+    player.files.delete("player.json");
+    const folder = "site/aula-npm/";
+    const sitePlayer = [...copied.files].flatMap(([file, bytes]) =>
+      file.startsWith(folder) ? [[file.slice(folder.length), bytes] as const] : [],
+    );
+    expect(player.files).toEqual(new Map(sitePlayer));
+    expect(list.files.toSorted()).toEqual([...player.files.keys()].toSorted());
+    expect(list.files).toEqual(expect.arrayContaining([list.full, list.lite]));
     const both = await made.run("build", site, "--prebuilt", "--for-server", made.at("aula-build.json"));
     expect([both.code, both.files.size]).toEqual([1, 0]);
     expect(both.stderr).toContain("error[wrong-argument]: --prebuilt and --for-server cannot be together");
   },
 );
+
+test("aula player writes only in a new or an empty folder", { tags: ["program"], timeout: 10_000 }, async () => {
+  await using temp = await temporary();
+  await fs.mkdir(temp.at("full"));
+  await fs.writeFile(temp.at("full/file"), "text");
+  await fs.mkdir(temp.at("locked"), { mode: 0o555 });
+  const run = async (folder: string) => {
+    const { code, stderr } = await aula(["player", folder], {
+      cwd: temp.at(),
+      out: temp.at("out"),
+      input: "",
+      env: NO_PROGRAMS,
+    });
+    expect(code).toBe(1);
+    return stderr.replaceAll(temp.at(), "<temp>");
+  };
+  expect(await run("full")).toMatchInlineSnapshot(`
+    "error[wrong-argument]: the folder <temp>/full is not empty
+    fix: give a new or an empty folder
+    "
+  `);
+  expect(await run("full/file")).toMatchInlineSnapshot(`
+    "error[wrong-argument]: <temp>/full/file is a file
+    fix: give a new or an empty folder
+    "
+  `);
+  expect(await run("locked/player")).toMatchInlineSnapshot(`
+    "error[wrong-argument]: cannot make the folder <temp>/locked/player/assets: Permission denied (os error 13)
+    fix: give a new or an empty folder that you can write to
+    "
+  `);
+  expect(await fs.readdir(temp.at("full"))).toEqual(["file"]);
+});

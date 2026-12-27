@@ -17,6 +17,18 @@ impl Random {
     pub fn new(seed: u32) -> Self {
         Random(seed)
     }
+    /// The state after the last number: a generator that starts there goes on.
+    pub fn state(&self) -> u32 {
+        self.0
+    }
+    /// The numbers from 0 to `count - 1` in a random order (Fisher-Yates, from the last one down).
+    pub fn shuffled(&mut self, count: u32) -> Vec<u32> {
+        let mut order: Vec<u32> = (0..count).collect();
+        for i in (1..order.len()).rev() {
+            order.swap(i, (self.next() * (i + 1) as f64) as usize);
+        }
+        order
+    }
     /// The next number, from 0 to 1 (below 1).
     #[allow(clippy::should_implement_trait)]
     pub fn next(&mut self) -> f64 {

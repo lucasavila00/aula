@@ -3,9 +3,9 @@
 //! packages/aula-engine.
 
 use aula_contract::{
-    AulaPlayer, BuildMetadata, CONTRACT, FullStart, HOST_FILE, HostData, LiteStart, MIX_FILE,
-    MIX_FOLDER, MODE_FRAME, MissingSpeech, PLAYER_FOLDER, PageMessage, PlayerMessage,
-    SPEECH_FOLDER, SiteMix, VideoTimes,
+    BuildMetadata, CONTRACT, FullStart, HOST_FILE, HostData, LiteStart, MIX_FILE, MIX_FOLDER,
+    MODE_FRAME, MissingSpeech, PLAYER_FOLDER, PageMessage, PlayerMessage, SPEECH_FOLDER, SiteMix,
+    VideoTimes,
 };
 use aula_typescript::File;
 
@@ -20,7 +20,6 @@ fn main() {
     file.add::<LiteStart>();
     file.add::<PlayerMessage>();
     file.add::<PageMessage>();
-    file.add::<AulaPlayer>();
     file.constant(
         "CONTRACT",
         "The number of the contract of a build. A host accepts only its own number.",

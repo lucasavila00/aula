@@ -6,23 +6,17 @@ use std::f64::consts::TAU;
 
 use crate::ORIGIN;
 use crate::color::Color;
-use crate::geometry::{P, Vec2Ext, js_max, js_min, js_round, js_sign};
+use crate::geometry::{P, Vec2Ext, sign};
 use crate::mobject::{Mob, Style};
 use crate::numbers::{Number, decimal_number};
 use crate::path::{Path, Subpath};
 use crate::shapes::line;
 
-/// NumPy's `arange(start, stop, step)`: `start + i * step` while below `stop` (above it for a
-/// negative step).
+/// NumPy's `arange(start, stop, step)`: `start + i * step` for `ceil((stop - start) / step)`
+/// values. A step of 0 gives none.
 pub fn arange(start: f64, stop: f64, step: f64) -> Vec<f64> {
-    let n = if step > 0.0 {
-        ((stop - start) / step).ceil()
-    } else if step < 0.0 {
-        ((start - stop) / -step).ceil()
-    } else {
-        0.0
-    };
-    let n = if n.is_nan() { 0.0 } else { n.max(0.0) } as usize;
+    let n = ((stop - start) / step).ceil();
+    let n = if n.is_finite() { n as usize } else { 0 };
     (0..n).map(|i| start + i as f64 * step).collect()
 }
 
@@ -405,29 +399,6 @@ pub fn input_to_graph_point(
     Some(p)
 }
 
-/// The grid of `implicit_curves`: its `side`, and its sample points in the order
-/// `values[i * (side + 1) + j]` (column `i`, row `j`).
-pub fn implicit_grid(
-    min_depth: f64,
-    max_quads: f64,
-    (x0, x1): (f64, f64),
-    (y0, y1): (f64, f64),
-) -> (usize, Vec<P>) {
-    let depth = if min_depth.is_nan() { f64::NAN } else { min_depth.max(1.0) };
-    let side = (2f64.powf(depth)).max(js_round(max_quads.sqrt()));
-    let side = if side.is_finite() && side > 0.0 { side as usize } else { 0 };
-    let n = side as f64;
-    let mut points = Vec::with_capacity((side + 1) * (side + 1));
-    for i in 0..=side {
-        let x = x0 + ((x1 - x0) * i as f64) / n;
-        for j in 0..=side {
-            let y = y0 + ((y1 - y0) * j as f64) / n;
-            points.push([x, y]);
-        }
-    }
-    (side, points)
-}
-
 /// The antiderivative of `f` through `y_intercept` at 0 (Manim
 /// `CoordinateSystem.plot_antiderivative_graph`), with the trapezoid rule on `samples` points.
 /// `f` is the author's function.
@@ -622,15 +593,15 @@ pub fn secant_slope_group(
             all.scale_to_fit_height(height);
         }
     }
-    let sign = js_sign(dx);
+    let side = sign(dx);
     if let Some(mob) = dx_label {
         let buff = mob.height() / 2.0;
-        mob.next_to(&dx_line, [0.0, -sign], buff).set_color(s.dx_line_color);
+        mob.next_to(&dx_line, [0.0, -side], buff).set_color(s.dx_line_color);
         group.add(mob);
     }
     if let Some(mob) = dy_label {
         let buff = mob.height() / 2.0;
-        mob.next_to(&df_line, [sign, 0.0], buff).set_color(s.dy_line_color);
+        mob.next_to(&df_line, [side, 0.0], buff).set_color(s.dy_line_color);
         group.add(mob);
     }
     if s.include_secant_line {
@@ -668,20 +639,16 @@ pub fn parallel_line_shifts(
 
 /// The fraction nearest to `x` with a denominator up to `max` (Python's `limit_denominator`).
 pub fn fraction(x: f64, max: u32) -> (f64, f64) {
-    let mut best = (js_round(x), 1.0);
+    let mut best = (x.round(), 1.0);
     for d in 1..=max {
         let d = d as f64;
-        let n = js_round(x * d);
+        let n = (x * d).round();
+        // The first of two equal fractions stays: it is the one in lowest terms.
         if (n / d - x).abs() < (best.0 / best.1 - x).abs() - 1e-12 {
             best = (n, d);
         }
     }
-    fn gcd(a: f64, b: f64) -> f64 {
-        if b == 0.0 { a.abs() } else { gcd(b, a % b) }
-    }
-    let k = gcd(best.0, best.1);
-    let k = if k == 0.0 || k.is_nan() { 1.0 } else { k };
-    (best.0 / k, best.1 / k)
+    best
 }
 
 /// One azimuth label of a polar plane: its turn, its point on the circle and the scaled value
@@ -821,17 +788,14 @@ pub fn bar_chart_layout(
         return Err("values is empty".into());
     }
     let y_length = y_length.unwrap_or(crate::FRAME_HEIGHT - 4.0);
-    let max = values.iter().copied().fold(f64::NEG_INFINITY, js_max);
-    let step = js_round((max / y_length) * 100.0) / 100.0;
+    let max = values.iter().copied().fold(f64::NEG_INFINITY, f64::max);
+    let step = ((max / y_length) * 100.0).round() / 100.0;
     let step = if step == 0.0 || step.is_nan() { 1.0 } else { step };
     let y_range = match y_range {
-        None => [values.iter().copied().fold(0.0, js_min), js_max(0.0, max), step],
-        Some(r) if r.len() == 2 => [r[0], r[1], step],
-        Some(r) => [
-            r.first().copied().unwrap_or(f64::NAN),
-            r.get(1).copied().unwrap_or(f64::NAN),
-            r.get(2).copied().unwrap_or(1.0),
-        ],
+        None => [values.iter().copied().fold(0.0, f64::min), max.max(0.0), step],
+        Some([low, high]) => [*low, *high, step],
+        Some([low, high, step]) => [*low, *high, *step],
+        Some(_) => return Err("yRange must be [min, max] or [min, max, step]".into()),
     };
     let x_length = x_length.unwrap_or_else(|| (values.len() as f64).min(crate::FRAME_WIDTH - 2.0));
     Ok(BarChartLayout { x_range: [0.0, values.len() as f64, 1.0], y_range, x_length, y_length })

@@ -378,10 +378,13 @@ impl Install {
         let mut database = self.server.store.database.acquire().await.unwrap();
         take_link_ids(&mut database, &ProjectId::of(project.clone()), site).await.unwrap().unwrap();
         for (key, text) in [
-            ("npm/1.9.0/index-01234567.js", "player"),
-            ("npm/1.9.0.json", r#"{"full":"full-01234567.html","lite":"lite-01234567.html"}"#),
-            ("npm/1.9.0/lite-01234567.html", "<html><head><title>aula</title></head></html>"),
-            ("npm/1.9.0/full-01234567.html", "<html><head><title>full</title></head></html>"),
+            ("player/1.9.0/index-01234567.js", "player"),
+            (
+                "player/1.9.0.json",
+                r#"{"full":"full-01234567.html","lite":"lite-01234567.html","files":[]}"#,
+            ),
+            ("player/1.9.0/lite-01234567.html", "<html><head><title>aula</title></head></html>"),
+            ("player/1.9.0/full-01234567.html", "<html><head><title>full</title></head></html>"),
         ] {
             self.server.store.bucket.put(key, text.as_bytes().to_vec().into()).await.unwrap();
         }
@@ -542,7 +545,7 @@ async fn a_stranger_opens_one_video_with_its_key_and_nothing_else() {
     let script = install.read("/aula-npm/1.9.0/index-01234567.js").await;
     assert_eq!((&*script.body, script.header("cache-control")), ("player", Some(hashed)));
 
-    // The page of the video: the server writes it, with the player of npm. Only the app shows it in a frame.
+    // The page of the video: the server writes it, with the player of its aula version. Only the app shows it in a frame.
     for view in ["", "article/", "slides/"] {
         let page = install.read(&format!("/v/{link_id}/{main}/bonds/{view}")).await;
         assert_eq!(
@@ -906,7 +909,7 @@ async fn anyone_sees_the_published_videos_of_a_listed_project_and_nothing_else()
     let bar = install.page_of("none", &format!("/v/{link_id}")).await.1["bar"].clone();
     let video = |id: &str, title: &str, link_id: &str| {
         json!({
-            "video": id, "title": title, "description": null, "chapters": 1, "seconds": 7,
+            "video": id, "title": title, "description": null, "chapters": 1, "seconds": 7.0,
             "link": format!("/v/{link_id}"), "still": still,
         })
     };

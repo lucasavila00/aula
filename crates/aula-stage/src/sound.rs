@@ -10,11 +10,10 @@
 //! A decoder continues from the packets before the one that it decodes. After [`WARM`] packets, a new decoder gives the
 //! samples of a decoder that started at the first packet: in our sounds, the difference is at most 0.001.
 //!
-//! The encoder and the decoder are the crate `opus-pure`. The native code of the encoder uses the vector instructions of the
-//! CPU, which round in another way. So the same samples give the same bytes on one kind of CPU, and a sound with
-//! no audible difference on another.
+//! The encoder and the decoder are the crate `kodecs-opus`. It uses no vector instructions of the CPU, because those of two
+//! kinds of CPU round in different ways. So the same samples give the same bytes on each computer.
 
-use opus_pure::{Application, OpusDecoder, OpusEncoder, RateControl};
+use kodecs_opus::{Application, Encoder, Error, Mapping};
 
 use crate::music::RATE;
 
@@ -41,41 +40,77 @@ pub fn packets(samples: usize) -> usize {
 /// The bytes of the file of `samples`.
 pub fn encode(samples: &[f32]) -> Result<Vec<u8>, String> {
     let fail = |error| format!("the sound cannot be encoded: {error}");
-    let mut encoder = OpusEncoder::new(RATE as i32, 1, Application::Audio).map_err(fail)?;
-    encoder.bitrate_bps = BITRATE as i32;
-    encoder.rate_control = RateControl::Cbr;
+    let mut encoder = Encoder::new(RATE as u32, 1, Application::Audio).map_err(fail)?;
+    encoder.set_bitrate(BITRATE).map_err(fail)?;
     let count = packets(samples.len());
     let mut input: Vec<f32> = samples.iter().map(|sample| sample.clamp(-1.0, 1.0)).collect();
     input.resize(count * PACKET, 0.0);
     let mut file = vec![0; count * BYTES];
     for (samples, packet) in input.chunks(PACKET).zip(file.chunks_mut(BYTES)) {
-        let size = encoder.encode(samples, PACKET, packet).map_err(fail)?;
-        if size != BYTES {
-            return Err(format!("a packet of the sound has {size} bytes, not {BYTES}"));
-        }
+        let size = encoder.encode_float(samples, packet).map_err(fail)?;
+        fill(packet, size);
     }
     Ok(file)
 }
 
+/// Makes the packet in the first `size` bytes of `packet` as long as `packet`: the encoder gives a short packet for silence. The
+/// packet gets the form with a number of frames and with padding (RFC 6716, section 3.2.5).
+fn fill(packet: &mut [u8], size: usize) {
+    const ONE_FRAME: u8 = 1;
+    const PADDED: u8 = 0x40;
+    let start = match packet.len() - size {
+        0 => return,
+        1 => {
+            packet.copy_within(1..size, 2);
+            packet[1] = ONE_FRAME;
+            2
+        }
+        free => {
+            packet.copy_within(1..size, 3);
+            packet[1] = ONE_FRAME | PADDED;
+            packet[2] = (free - 2) as u8;
+            3
+        }
+    };
+    packet[0] |= 3;
+    packet[start + size - 1..].fill(0);
+}
+
 /// The decoder of a file.
-pub struct Decoder(OpusDecoder);
+pub struct Decoder(kodecs_opus::Decoder);
 
 impl Decoder {
     /// A decoder that has read no packet.
     pub fn new() -> Result<Decoder, String> {
-        OpusDecoder::new(RATE as i32, 1).map(Decoder).map_err(wrong)
+        let mono = Mapping::family0(1).map_err(wrong)?;
+        kodecs_opus::Decoder::new(RATE as u32, &mono).map(Decoder).map_err(wrong)
     }
 
     /// The samples of the next `packets`: [`PACKET`] for each one.
     pub fn decode(&mut self, packets: &[u8]) -> Result<Vec<f32>, String> {
         let mut samples = vec![0.0; packets.len() / BYTES * PACKET];
         for (packet, out) in packets.chunks(BYTES).zip(samples.chunks_mut(PACKET)) {
-            self.0.decode(packet, PACKET, out).map_err(wrong)?;
+            self.0.decode_float(packet, out).map_err(wrong)?;
         }
         Ok(samples)
     }
 }
 
-fn wrong(error: opus_pure::Error) -> String {
+fn wrong(error: Error) -> String {
     format!("the final sound cannot be decoded: {error}")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_short_packet_becomes_a_full_packet_with_the_same_frame() {
+        for size in 1..=BYTES {
+            let mut packet = [7; BYTES];
+            packet[0] = 0;
+            fill(&mut packet, size);
+            assert_eq!(kodecs_opus::packet::frame_sizes(&packet).unwrap(), [size - 1]);
+        }
+    }
 }

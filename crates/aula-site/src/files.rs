@@ -27,7 +27,7 @@ use crate::{HostedFile, SiteOptions, encode_component, hosted_file, site_paths};
 /// file of a scene).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum FileSource {
-    /// A file of the built page, as `page_files` names it.
+    /// A file of the player, as `player_files` names it.
     Page,
     /// A file of the project, as `SiteFilesOptions::media` names it.
     Project,
@@ -155,8 +155,6 @@ pub struct SiteFilesOptions {
     /// True when the browser speaks the sentences: the site has the model of the voice and the music. False: the final
     /// sounds are files.
     pub live: bool,
-    /// The files of the built page that only a page whose browser speaks loads: another site has none of them.
-    pub live_files: Vec<String>,
 }
 
 /// The files of a site, how many of them are copies (its media files and its hosted files), and
@@ -582,17 +580,18 @@ fn saved_site(mix: &SiteMix) -> SavedSite {
     SavedSite { videos: videos.collect(), mix_folder: MIX_FOLDER.to_owned() }
 }
 
-/// The files of the site of `projects`, with the built page `page` (its `index.html`) whose files
-/// are `page_files` (paths from its folder): each file of the page, the site list, on a static host the root page,
-/// the page of each playlist and of each view of each video, on another host the data of the page of each video, the media files of each video, `llms.txt`, with `local_assets` the copies of the hosted files, and the files of the
-/// videos (`saved`). A site that is not `live` has no hosted file and none of `live_files`. `source` is what the project
-/// gives the site. An error when the page is not a template of this version, when `--base` does not start and end with `/`,
-/// or when a site of a static host has no `saved`.
+/// The files of the site of `projects`, with the built page `page` (its `index.html`) and the files `player_files` of
+/// the player (paths from the folder of the page): each file of the player, the site list, on a static host the root
+/// page, the page of each playlist and of each view of each video, on another host the data of the page of each video,
+/// the media files of each video, `llms.txt`, with `local_assets` the copies of the hosted files, and the files of the
+/// videos (`saved`). A site that is not `live` has no hosted file. `source` is what the project gives the site. An
+/// error when the page is not a template of this version, when `--base` does not start and end with `/`, or when a site
+/// of a static host has no `saved`.
 pub fn site_files(
     projects: &[SiteSourceVideo],
     source: &SiteSource,
     page: &str,
-    page_files: &[String],
+    player_files: &[String],
     options: &SiteFilesOptions,
 ) -> Result<SiteFiles, Diagnostic> {
     if let Some(base) = &options.base
@@ -638,10 +637,8 @@ pub fn site_files(
     let live = weights.and_then(|weights| {
         paths.hosted.iter().find(|file| file.sha256 == weights.sha256).cloned()
     });
-    let mut files: Vec<SiteFile> = page_files
+    let mut files: Vec<SiteFile> = player_files
         .iter()
-        .filter(|one| *one != "index.html")
-        .filter(|one| options.live || !options.live_files.contains(one))
         .map(|one| {
             file(
                 one.as_str(),
@@ -725,11 +722,7 @@ pub fn site_files(
                 }],
                 hosted: paths.hosted.clone(),
                 catalog: narration_catalog(),
-                files: every
-                    .iter()
-                    .filter(|path| path.starts_with(&folder) || page_files.contains(path))
-                    .cloned()
-                    .collect(),
+                files: every.iter().filter(|path| path.starts_with(&folder)).cloned().collect(),
             });
             let name = list_name(&list);
             let data = json(&PageData {
@@ -956,7 +949,6 @@ mod tests {
             host: SiteHost::Static,
             saved: Some(saved()),
             live: true,
-            live_files: vec!["aula-npm/assets/live-0a1b2c3d.js".into()],
         }
     }
 
@@ -965,12 +957,8 @@ mod tests {
         SiteFilesOptions { live: false, saved: None, ..options() }
     }
 
-    fn page_files() -> Vec<String> {
-        vec![
-            "index.html".into(),
-            "aula-npm/assets/index-0a1b2c3d.js".into(),
-            "aula-npm/assets/live-0a1b2c3d.js".into(),
-        ]
+    fn player_files() -> Vec<String> {
+        vec!["aula-npm/assets/index-0a1b2c3d.js".into()]
     }
 
     /// The name of the site list of `files`.
@@ -1043,7 +1031,7 @@ mod tests {
         let options =
             SiteFilesOptions { host: SiteHost::Cloud("aula-host.json".into()), ..hosted() };
         let library = SiteSource { root: BuildRoot::Library, ..source() };
-        let site = site_files(&videos, &library, PAGE, &page_files(), &options).unwrap();
+        let site = site_files(&videos, &library, PAGE, &player_files(), &options).unwrap();
         // The host writes the pages.
         assert!(!site.files.iter().any(|file| file.path.ends_with(".html")));
         let built = site.built;
@@ -1086,7 +1074,7 @@ mod tests {
         let cloud = SiteFilesOptions { host: SiteHost::Cloud("aula-host.json".into()), ..hosted() };
         for options in [own, cloud] {
             let files =
-                site_files(&videos, &source(), PAGE, &page_files(), &options).unwrap().files;
+                site_files(&videos, &source(), PAGE, &player_files(), &options).unwrap().files;
             let page: Vec<&str> = files
                 .iter()
                 .map(|file| file.path.as_str())
@@ -1118,12 +1106,12 @@ mod tests {
     #[test]
     fn the_files_of_a_site_of_two_videos_with_copies_of_the_hosted_files() {
         let videos = [video("start-here", true), video("next", false)];
-        let files = site_files(&videos, &source(), PAGE, &page_files(), &options()).unwrap().files;
+        let files =
+            site_files(&videos, &source(), PAGE, &player_files(), &options()).unwrap().files;
         assert_eq!(
             masked(&listing(&files)),
             concat!(
                 "aula-npm/assets/index-<hash>.js | text/javascript | copy Page aula-npm/assets/index-<hash>.js\n",
-                "aula-npm/assets/live-<hash>.js | text/javascript | copy Page aula-npm/assets/live-<hash>.js\n",
                 "start-here/media/intro/logo-<hash>.svg | image/svg+xml | copy Project intro/logo.svg\n",
                 "llms.txt | text/plain; charset=utf-8 | text\n",
                 "aula-cdn/aula-ost/stems/major-125-pulse-0-<hash>.wav | audio/wav | hosted <origin>/aula-cdn/aula-ost/stems/major-125-pulse-0-<hash>.wav\n",
@@ -1172,7 +1160,7 @@ mod tests {
     #[test]
     fn each_file_has_the_hash_of_its_bytes_in_its_name_and_names_only_files_of_the_site() {
         let videos = [video("start-here", true), video("next", false)];
-        let site = site_files(&videos, &source(), PAGE, &page_files(), &options()).unwrap();
+        let site = site_files(&videos, &source(), PAGE, &player_files(), &options()).unwrap();
         let bytes = |file: &SiteFile| match &file.content {
             SiteContent::Text(text) => text.clone(),
             SiteContent::Copy(_) => "<svg/>".to_owned(),
@@ -1214,7 +1202,7 @@ mod tests {
         let videos = [video("a", false)];
         let unknown = PAGE.replace("</body>", "{{aula:splash.loadingAula}}</body>");
         let error =
-            site_files(&videos, &source(), &unknown, &page_files(), &options()).unwrap_err();
+            site_files(&videos, &source(), &unknown, &player_files(), &options()).unwrap_err();
         assert_eq!(error.code.as_deref(), Some("site-page"));
         assert!(error.message.contains("`{{aula:splash.loadingAula}}`"), "{}", error.message);
     }

@@ -6,9 +6,7 @@ use std::rc::Rc;
 
 use crate::color::{Color, WHITE};
 use crate::defaults::{DEFAULT_ARROW_TIP_LENGTH, DEFAULT_STROKE_WIDTH, MED_SMALL_BUFF};
-use crate::geometry::{
-    P, Vec2Ext, arc_geometry, js_max, js_min, js_number, js_sign, kahan_norm, line_intersection,
-};
+use crate::geometry::{P, Vec2Ext, arc_geometry, js_number, line_intersection, sign};
 use crate::mobject::{ImageFile, Kind, Mob, Style};
 use crate::path::{Path, Subpath, path_length, straight};
 
@@ -489,11 +487,6 @@ impl StyleArgs {
     }
 }
 
-/// `x` limited to -1 .. 1, with NaN kept.
-fn clamp_unit(x: f64) -> f64 {
-    js_max(-1.0, js_min(1.0, x))
-}
-
 fn dot_product(a: P, b: P) -> f64 {
     a[0] * b[0] + a[1] * b[1]
 }
@@ -503,13 +496,13 @@ fn cross(a: P, b: P) -> f64 {
 }
 
 fn normalize(v: P) -> P {
-    let n = kahan_norm(v);
+    let n = v.norm();
     if n > 0.0 { v.mul(1.0 / n) } else { [0.0, 0.0] }
 }
 
 fn unit_vector(m: &Mob) -> P {
     let v = m.end().sub(m.start());
-    let n = kahan_norm(v);
+    let n = v.norm();
     if n == 0.0 { [0.0, 0.0] } else { v.mul(1.0 / n) }
 }
 
@@ -541,7 +534,7 @@ pub fn put_ends_on(m: &Mob, (s0, e0): (P, P), (start, end): (P, P)) -> Mob {
     if v0[0] == 0.0 && v0[1] == 0.0 {
         return m.shift(start.sub(s0));
     }
-    let k = kahan_norm(v1) / kahan_norm(v0);
+    let k = v1.norm() / v0.norm();
     let angle = v1[1].atan2(v1[0]) - v0[1].atan2(v0[0]);
     m.scale_about(k, s0).rotate_about(angle, s0).shift(start.sub(s0))
 }
@@ -569,7 +562,7 @@ pub fn arc_between_points(
     if let Some(radius) = radius {
         let sign = if radius < 0.0 { -2.0 } else { 2.0 };
         let r = radius.abs();
-        let half = kahan_norm(end.sub(start)) / 2.0;
+        let half = end.sub(start).norm() / 2.0;
         if r < half {
             return Err(format!(
                 "ArcBetweenPoints: the radius {} is smaller than half the distance between the points ({})",
@@ -596,7 +589,7 @@ pub fn circle_surround(m: &Mob, other: &Mob, dim: usize, stretch: bool, buffer_f
         };
         m.move_to_mob(other);
     }
-    let width = kahan_norm([other.width(), other.height()]);
+    let width = [other.width(), other.height()].norm();
     m.scale_to_fit_width(width);
     m.scale(buffer_factor);
 }
@@ -614,7 +607,7 @@ pub fn tangential_arc(
         .ok_or_else(|| "TangentialArc: the lines are parallel".to_string())?;
     let u1 = unit_vector(line1).mul(corner[0]);
     let u2 = unit_vector(line2).mul(corner[1]);
-    let corner_angle = clamp_unit(dot_product(u1, u2)).acos();
+    let corner_angle = dot_product(u1, u2).clamp(-1.0, 1.0).acos();
     let d = radius / (corner_angle / 2.0).tan();
     let t1 = at.add(u1.mul(d));
     let t2 = at.add(u2.mul(d));
@@ -631,7 +624,7 @@ pub fn arc_polygon_from_arcs(arcs: &[Mob]) -> Mob {
         let own = a1.points();
         ps.extend_from_slice(&own);
         let (from, to) = (a1.end(), a2.start());
-        let ratio = kahan_norm(to.sub(from)) / path_length(&own);
+        let ratio = to.sub(from).norm() / path_length(&own);
         if !ratio.is_finite() {
             continue;
         }
@@ -667,9 +660,9 @@ pub fn angle(
     };
     let dist = |l: &Mob, q: f64| {
         let p = if q == 1.0 { l.end() } else { l.start() };
-        kahan_norm(p.sub(inter))
+        p.sub(inter).norm()
     };
-    let nearest = js_min(dist(line1, quadrant[0]), dist(line2, quadrant[1]));
+    let nearest = dist(line1, quadrant[0]).min(dist(line2, quadrant[1]));
     let r = radius.unwrap_or(if nearest < 0.6 { (2.0 / 3.0) * nearest } else { 0.4 });
     let u1 = unit_vector(line1);
     let u2 = unit_vector(line2);
@@ -712,7 +705,7 @@ fn vertex_groups(m: &Mob) -> Vec<Vec<P>> {
     for c in ps.as_chunks::<4>().0 {
         group.push(c[0]);
         let first = group[0];
-        if kahan_norm(c[3].sub(first)) <= 1e-6 {
+        if c[3].sub(first).norm() <= 1e-6 {
             groups.push(std::mem::take(&mut group));
         }
     }
@@ -742,10 +735,10 @@ pub fn round_corners(
             let d2 = v3.sub(v2);
             let r = if radii.is_empty() { 0.0 } else { radii[i % radii.len()] };
             let mut angle =
-                clamp_unit(dot_product(normalize(d1), normalize(d2))).acos() * js_sign(r);
-            let max_cut = js_min(kahan_norm(d1), kahan_norm(d2)) / 2.0;
-            let cut = js_max(-max_cut, js_min(max_cut, r * (angle / 2.0).tan()));
-            angle *= js_sign(cross(d1, d2));
+                dot_product(normalize(d1), normalize(d2)).clamp(-1.0, 1.0).acos() * sign(r);
+            let max_cut = d1.norm().min(d2.norm()) / 2.0;
+            let cut = (r * (angle / 2.0).tan()).clamp(-max_cut, max_cut);
+            angle *= sign(cross(d1, d2));
             let start = v2.sub(normalize(d1).mul(cut));
             let end = v2.add(normalize(d2).mul(cut));
             let (a, _) =
@@ -771,7 +764,7 @@ pub fn round_corners(
             out.extend_from_slice(&a1.points());
             let (from, to) = (a1.end(), a2.start());
             let k = if evenly_distribute_anchors {
-                js_max(1.0, (kahan_norm(to.sub(from)) / average).ceil() + 1.0) as usize
+                ((to.sub(from).norm() / average).ceil() + 1.0).max(1.0) as usize
             } else {
                 1
             };
@@ -797,43 +790,23 @@ pub fn add_grid(
 ) {
     let corner: P = [-width / 2.0, height / 2.0];
     let mut lines: Vec<Mob> = Vec::new();
-    let rule = |step: Option<f64>| -> Option<f64> {
-        step.filter(|s| *s != 0.0 && !s.is_nan()).map(f64::abs)
-    };
-    let style_line = |l: &Mob| {
+    // The lines that `ends` gives, each `step` further along a side of length `side`.
+    let mut rule = |side: f64, step: Option<f64>, ends: fn(f64, P) -> (P, P)| {
+        let Some(step) = step.map(f64::abs).filter(|step| *step > 0.0) else { return };
+        let group = Mob::group((1..(side / step) as usize).map(|i| {
+            let (a, b) = ends(i as f64 * step, [width, height]);
+            line(corner.add(a), corner.add(b))
+        }));
         if let Some(c) = color {
-            l.restyle(true, |s| {
+            group.restyle(true, |s| {
                 s.fill = c;
                 s.stroke = c;
             });
         }
+        lines.push(group);
     };
-    if let Some(step) = rule(grid_xstep) {
-        let count = js_max(0.0, (width / step).trunc() - 1.0);
-        let mut children = Vec::new();
-        let mut i = 0.0;
-        while i < count {
-            let x = (i + 1.0) * step;
-            let l = line(corner.add([x, 0.0]), corner.add([x, -height]));
-            style_line(&l);
-            children.push(l);
-            i += 1.0;
-        }
-        lines.push(Mob::group(children));
-    }
-    if let Some(step) = rule(grid_ystep) {
-        let count = js_max(0.0, (height / step).trunc() - 1.0);
-        let mut children = Vec::new();
-        let mut i = 0.0;
-        while i < count {
-            let y = (i + 1.0) * step;
-            let l = line(corner.add([0.0, -y]), corner.add([width, -y]));
-            style_line(&l);
-            children.push(l);
-            i += 1.0;
-        }
-        lines.push(Mob::group(children));
-    }
+    rule(width, grid_xstep, |x, [_, height]| ([x, 0.0], [x, -height]));
+    rule(height, grid_ystep, |y, [width, _]| ([0.0, -y], [width, -y]));
     if !lines.is_empty() {
         m.add(&Mob::group(lines));
     }
@@ -912,7 +885,7 @@ pub fn brace(
     let turned = mobject.copy().rotate_about(-angle, [0.0, 0.0]);
     let left = turned.critical([-1.0, -1.0]);
     let target_width = turned.critical([1.0, -1.0])[0] - left[0];
-    let linear = js_max(0.0, (target_width * sharpness - MIN_WIDTH) / 2.0);
+    let linear = ((target_width * sharpness - MIN_WIDTH) / 2.0).max(0.0);
     if !linear.is_finite() {
         return Err("the brace is too wide".into());
     }
@@ -939,9 +912,9 @@ pub fn brace(
     let bottom = outline.get_bottom();
     let mut tip = 0usize;
     if let Some((&first, rest)) = points.split_first() {
-        let mut best = kahan_norm(first.sub(bottom));
+        let mut best = first.sub(bottom).norm();
         for (i, &p) in rest.iter().enumerate() {
-            let d = kahan_norm(p.sub(bottom));
+            let d = p.sub(bottom).norm();
             if d < best {
                 best = d;
                 tip = i + 1;
@@ -1003,7 +976,7 @@ pub fn arc_brace(
     } else {
         brace(&line_mobject, direction, buff, sharpness)?
     };
-    brace_mobject.shift([js_max(g.radius, 0.3).ln(), 0.0]);
+    brace_mobject.shift([g.radius.max(0.3).ln(), 0.0]);
     apply_exponential(&brace_mobject);
     brace_mobject.shift(g.center);
     Ok((brace_mobject, tip))

@@ -15,7 +15,7 @@ test-support = []
 aula-kernels.workspace = true
 aula-mobject.workspace = true
 aula-diagnostic.workspace = true
-opus-pure.workspace = true
+kodecs-opus.workspace = true
 serde = { version = "1", features = ["derive"] }
 
 [lints]

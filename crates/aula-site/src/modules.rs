@@ -60,15 +60,10 @@ const OUTSIDE: &str = "import-outside";
 /// The extensions of the modules that aula imports.
 const MODULES: [&str; 5] = ["ts", "mts", "js", "mjs", "json"];
 
-/// `text` in quotes, as in JavaScript.
-fn quoted(text: &str) -> String {
-    serde_json::Value::from(text).to_string()
-}
-
 /// The error of the import of `specifier` when there is no file at `looked`.
 #[must_use]
 pub fn missing_file(specifier: &str, looked: &str) -> Diagnostic {
-    Diagnostic::error(format!("no file {} (looked for {looked})", quoted(specifier)))
+    Diagnostic::error(format!("no file {specifier:?} (looked for {looked})"))
         .code("import-missing")
         .hint(
             "add the file, or correct the path: it starts at the folder of this file, like \"./pictures/shot.png\"",
@@ -83,7 +78,7 @@ pub fn outside_file(specifier: &str) -> Diagnostic {
     } else {
         ("goes out of the folder of aula.json", "move the file into the folder of aula.json")
     };
-    Diagnostic::error(format!("{} {what}", quoted(specifier))).code(OUTSIDE).hint(hint)
+    Diagnostic::error(format!("{specifier:?} {what}")).code(OUTSIDE).hint(hint)
 }
 
 /// The error of the import of `specifier`, a file that is neither a module nor a file that a scene loads.
@@ -96,7 +91,7 @@ pub fn unknown_file(specifier: &str) -> Diagnostic {
             assets.push(one);
         }
     }
-    Diagnostic::error(format!("{} is not a module or a file that aula loads", quoted(specifier)))
+    Diagnostic::error(format!("{specifier:?} is not a module or a file that aula loads"))
         .code("import-kind")
         .hint(format!(
             "import a module ({modules}) or a file with one of these extensions: {}",
