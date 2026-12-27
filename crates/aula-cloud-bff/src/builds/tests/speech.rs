@@ -68,7 +68,7 @@ impl Install {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_sentence_is_paid_one_time_for_each_build_and_each_narration_url() {
-    let install = Install::new(10).await;
+    let mut install = Install::new(10).await;
     install.sign_in().await;
     let url = install.narration_url().await;
     let voices = install.says(install.http.get(format!("{url}/voices"))).await;
@@ -100,29 +100,13 @@ async fn a_sentence_is_paid_one_time_for_each_build_and_each_narration_url() {
 
     // Another project with the same sentences pays for none, also with no speech in the asset cache of aula.
     fs::remove_dir_all(builds.join("cache/aula-speech")).unwrap();
-    let server = &install.server;
-    server.create_project(&address("money"), "money", Actor::web(&ana())).await.unwrap();
-    let money = server.store.owner("money").await.unwrap().and_then(Owner::open).unwrap();
-    let bare = format!("{}.git", install.finance().await.key());
-    let repositories = &install.git_build.settings.repositories;
-    let pushed = Command::new("git")
-        .arg("--git-dir")
-        .arg(repositories.join(bare))
-        .args(["push", "--quiet"])
-        .arg(repositories.join(format!("{}.git", money.id.key())))
-        .arg(format!("{commit}:refs/heads/draft"))
-        .status();
-    assert!(pushed.unwrap().success());
-    let push = Push {
-        repository: money.id.repository().clone(),
-        reference: "refs/heads/draft".to_owned(),
-        old: None,
-        new: CommitId::parse(&commit).unwrap(),
-        by: "ana".to_owned(),
-    };
-    install.git_build.pushed(&push).await.unwrap();
-    let (state, error) = install.ended(&JobId::of_build(&money.id, &commit, 1)).await;
-    assert_eq!(state, "Passed", "{error}");
+    let created =
+        install.server.create_project(&address("money"), "money", Actor::web(&ana())).await;
+    assert!(created.unwrap());
+    let (of_finance, of_money) = (LINK.strip_prefix("/v/").unwrap(), "bW9uZXktbW9uZXktbW9uZQ");
+    install.links(of_finance, of_money);
+    drafts(&install, "money", "draft", None).await;
+    install.links(of_money, of_finance);
     assert_eq!(install.paid(), [""; 0]);
     assert_eq!(install.new_speech().await, [(2, OTHERS.concat().len()), (0, 0)]);
     assert_eq!(install.of_urls().await, [(1, SENTENCE.len())]);

@@ -11,12 +11,13 @@ use aula_cloud_store::jobs::JobId;
 use aula_cloud_store::new_build::Order;
 use aula_cloud_store::projects::ProjectId;
 use aula_cloud_store::records::CommitColumn;
-use aula_cloud_store::stored::{BuildResult, StepTime};
+use aula_cloud_store::stored::{BuildResult, SiteFile, StepTime};
 use aula_contract::Finding;
 use aula_diagnostic::causes;
 use sqlx::{PgConnection, PgPool};
 
 use crate::steps::Steps;
+use crate::versions::take_link_ids;
 use crate::{GitBuild, players, sites};
 
 /// A job of the kind build.
@@ -25,8 +26,8 @@ pub struct BuildJob {
     order: Order,
     /// The warnings of its check. A build that stops after its check has them too.
     warnings: Vec<Finding>,
-    /// The hash of its site file, after its work.
-    site: Option<String>,
+    /// Its site file with the hash of it, after its work.
+    site: Option<(String, SiteFile)>,
     /// The hash of its result file, after `keep`.
     result: Option<String>,
 }
@@ -55,6 +56,15 @@ impl BuildJob {
         Ok(())
     }
 
+    /// Gives the project the link ids of its videos ([`take_link_ids`]).
+    pub async fn take_link_ids(
+        &self,
+        change: &mut PgConnection,
+    ) -> Result<Result<(), Vec<Finding>>, Failure> {
+        let (_, site) = self.site.as_ref().ok_or("a build that passed has no site")?;
+        take_link_ids(change, &self.order.project, site).await
+    }
+
     /// Writes the result file.
     pub async fn keep(
         &mut self,
@@ -76,7 +86,8 @@ impl BuildJob {
         state: BuildState,
     ) -> Result<(), Failure> {
         // A stop of the server can come after the work.
-        let site = self.site.as_deref().filter(|_| state == BuildState::Passed);
+        let site = self.site.as_ref().filter(|_| state == BuildState::Passed);
+        let site = site.map(|(hash, _)| hash.as_str());
         sqlx::query!(
             "UPDATE builds SET site = $1, result = $2, warnings = $3 WHERE job = $4",
             site,
@@ -114,7 +125,7 @@ impl BuildJob {
     }
 }
 
-/// Makes the build `id` of `order`: the hash of its site file. Everything that its players ask for is in the bucket
+/// Makes the build `id` of `order`: its site file, with the hash of it. Everything that its players ask for is in the bucket
 /// then. `warnings` gets the warnings of its check.
 async fn make(
     server: &Arc<GitBuild>,
@@ -122,7 +133,7 @@ async fn make(
     order: &Order,
     steps: &mut Steps,
     warnings: &mut Vec<Finding>,
-) -> Result<String, BuildFailure> {
+) -> Result<(String, SiteFile), BuildFailure> {
     let work = server.work()?;
     let git = server.repositories.command(order.project.repository());
     let git = git

@@ -86,7 +86,7 @@ One row for each project. The list of the projects comes from this table.
 
 ### `link_ids`
 
-The project of each `linkId` that was published ([ADR 66](../adr/66-the-link-of-a-video-is-in-its-code.md)). The transaction that publishes a version makes the rows of its new links. A row never changes and is never deleted, so no other project can take the link.
+The project of each `linkId` of a build that passed ([ADR 66](../adr/66-the-link-of-a-video-is-in-its-code.md)). The transaction that ends a build as `passed` makes the rows of its new links. When another project has one of them, it makes no row, and the build ends as `failed`. A row never changes and is never deleted, so no other project can take the link.
 
 | Column | Type | Null | Meaning |
 | --- | --- | --- | --- |
