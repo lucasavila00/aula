@@ -778,26 +778,37 @@ export async function registerClient(name: string, redirect: string, app?: strin
   return String(Reflect.get(Object(await registered.json()), "client_id"));
 }
 
-/** The person opens `authorize` in `context`, allows the client `name` and signs in at Keycloak as alice,
+/** A person at the sign-in page of Keycloak. */
+export interface Person {
+  readonly issuer: string;
+  readonly user: string;
+  readonly password: string;
+}
+
+const ALICE: Person = { issuer: ISSUER, user: "alice", password: "alice" };
+
+/** The person opens `authorize` in `context`, allows the client `name` and signs in at Keycloak (as alice, with no `person`),
  * if they are not signed in. Gives the query that the browser takes back to `redirect`. */
 export async function allowClient(
   context: BrowserContext,
   authorize: string,
   name: string,
   redirect: string,
+  person?: Person | null | undefined,
 ): Promise<URLSearchParams> {
+  const { issuer, user, password } = person ?? ALICE;
   const page = await context.newPage();
   await page.goto(authorize, { timeout: 60_000 });
   await expect(page.getByText(`Allow ${name} to use aula-cloud?`)).toBeVisible();
   await expect(page.getByText("An app on your computer")).toBeVisible();
   await page.getByRole("button", { name: "Allow" }).click();
   const back = (url: URL) => url.href.startsWith(`${redirect}?`);
-  await page.waitForURL((url) => back(url) || url.href.startsWith(`${ISSUER}/protocol/openid-connect/auth`), {
+  await page.waitForURL((url) => back(url) || url.href.startsWith(`${issuer}/protocol/openid-connect/auth`), {
     timeout: 60_000,
   });
   if (!back(new URL(page.url()))) {
-    await page.locator("#username").fill("alice");
-    await page.locator("#password").fill("alice");
+    await page.locator("#username").fill(user);
+    await page.locator("#password").fill(password);
     await page.locator("#kc-login").click();
     await page.waitForURL(back, { timeout: 60_000 });
   }
@@ -807,12 +818,13 @@ export async function allowClient(
 }
 
 /** An MCP client that signs in at the app as Claude Code does, with no client ID or port of its
- * own: it registers (/register), the person allows it and signs in at Keycloak as alice in
+ * own: it registers (/register), the person allows it and signs in at Keycloak in
  * `context` (a browser context of its own: the web app signs in in another), and the client takes
  * the tokens of the code (/token). */
 export async function signIn(
   context: BrowserContext,
   app?: string | null | undefined,
+  person?: Person | null | undefined,
 ): Promise<{ client: string } & Tokens> {
   await using callback = await callbackServer();
   const clientName = "the MCP client of the tests";
@@ -830,7 +842,7 @@ export async function signIn(
   ] as const) {
     authorize.searchParams.set(name, value);
   }
-  const returned = await allowClient(context, authorize.href, clientName, callback.url);
+  const returned = await allowClient(context, authorize.href, clientName, callback.url, person);
   expect(returned.get("state")).toBe("the state of the client");
   const { status, tokens } = await appToken(
     {

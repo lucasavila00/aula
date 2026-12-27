@@ -19,7 +19,7 @@ import { plays } from "../host-page.ts";
 const HOST = "aula.localhost";
 const APP = `https://${HOST}`;
 const AUTH = `https://auth.${HOST}`;
-const PERSON = { email: "bia@example.com", password: "the password of Bia" };
+const PERSON = { issuer: `${AUTH}/realms/aula`, user: "bia@example.com", password: "the password of Bia" };
 const ADMIN_PASSWORD = "the-password-of-the-admin";
 const MAIL = { user: "videos@example.com", password: "the-password-of-the-mail" };
 const ORG = "bia";
@@ -131,7 +131,7 @@ async function invite(page: Page): Promise<void> {
   await page.getByRole("link", { name: "aula", exact: true }).click();
   await page.getByRole("link", { name: "Users", exact: true }).click();
   await page.getByText("Create new user").click();
-  await page.getByRole("textbox", { name: "Email" }).fill(PERSON.email);
+  await page.getByRole("textbox", { name: "Email" }).fill(PERSON.user);
   await page.getByRole("button", { name: "Create", exact: true }).click();
   await page.getByRole("tab", { name: "Credentials" }).click();
   await page.getByRole("button", { name: "Credential Reset" }).click();
@@ -147,7 +147,7 @@ async function linkOfEmail(mail: string): Promise<string> {
   const { messages }: { messages: { ID: string; To: { Address: string }[] }[] } = await (
     await fetch(`${mail}/api/v1/messages`)
   ).json();
-  expect(messages.map(({ To }) => To.map(({ Address }) => Address))).toEqual([[PERSON.email]]);
+  expect(messages.map(({ To }) => To.map(({ Address }) => Address))).toEqual([[PERSON.user]]);
   const { Text }: { Text: string } = await (await fetch(`${mail}/api/v1/message/${messages[0]?.ID ?? ""}`)).json();
   return /https:\S+/.exec(Text)?.[0] ?? "";
 }
@@ -168,7 +168,7 @@ async function choosePassword(page: Page, link: string): Promise<void> {
 /** The person signs in to the web app in `page`. */
 async function signInToApp(page: Page): Promise<void> {
   await page.goto(`${APP}/login`);
-  await page.locator("#username").fill(PERSON.email);
+  await page.locator("#username").fill(PERSON.user);
   await page.locator("#password").fill(PERSON.password);
   await page.locator("#kc-login").click();
   await page.waitForURL((url) => url.origin === APP);
@@ -260,7 +260,7 @@ test("one VM: an invited person publishes a video, and a backup puts all of it o
     for (const tgz of [aula, cli, ...programs]) await npm.npm.publish(tgz);
     await signInToApp(page);
     await act(person, "/actions/org/create", { address: ORG, name: "Bia" });
-    const { access } = await signIn(person, APP);
+    const { access } = await signIn(person, APP, PERSON);
     const { text } = await tool(access, "remote", { address: `${ORG}/first` }, APP);
     const token = /Authorization: Bearer ([^"\s]+)"/.exec(text)?.[1] ?? "";
     const project = join(temp.path, "project");
@@ -268,7 +268,7 @@ test("one VM: an invited person publishes a video, and a backup puts all of it o
     gitOk(project, "init", "--quiet", "--initial-branch", "bia-first");
     for (const [name, value] of [
       ["user.name", "Bia"],
-      ["user.email", PERSON.email],
+      ["user.email", PERSON.user],
       ["http.sslCAInfo", root],
       ["http.extraHeader", `Authorization: Bearer ${token}`],
     ] as const)
