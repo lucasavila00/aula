@@ -13,7 +13,6 @@
     "aula-cloud-client": "workspace:*",
     "aula-engine": "workspace:*",
     "aula-ui": "workspace:*",
-    "aula-voice": "workspace:*",
     "es-check": "^9.9.1"
   },
   "devDependencies": {}

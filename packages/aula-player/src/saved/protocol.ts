@@ -3,7 +3,7 @@
 // their types.
 
 import type { ParagraphTimes } from "aula-engine/contract";
-import type { MusicMix } from "aula-music";
+import type { BedMix } from "aula-engine";
 
 import type { StillSize } from "../render/still.ts";
 import type { HeardPiece, Place, VideoState } from "./state.ts";
@@ -20,7 +20,7 @@ export type ToVideos =
   /** The speed of the player (#1151). */
   | { kind: "speed"; speed: number }
   /** The mix of the music of the viewer (#1115). */
-  | { kind: "mix"; mix: MusicMix }
+  | { kind: "mix"; mix: BedMix }
   /** The still of paragraph `paragraph` of chapter `chapter` (0: the first chapter after the title card) of
    * video `name`, for its article (#1265): it comes back with `stilled` and this `id`. */
   | { kind: "still"; id: number; name: string; chapter: number; paragraph: number }

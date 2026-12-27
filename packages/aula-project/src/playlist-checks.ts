@@ -3,8 +3,7 @@
 
 import { type LazyVideo, playlistFindings, rulesOf, type VideoFacts } from "@beff/aula";
 import type { Capabilities } from "@beff/diy";
-import { definedAt, type Host, type Diagnostic, type RunStorageCapability } from "aula-engine";
-import { pickBed } from "./music.ts";
+import { definedAt, type Diagnostic, getEngine, type Host, type RunStorageCapability } from "aula-engine";
 
 /** What the playlist hook reads of a video: no chapter. */
 type PlaylistVideo = Pick<LazyVideo, "id" | "theme" | "music" | "call" | "language">;
@@ -22,7 +21,7 @@ function factsOf(capabilities: Capabilities<RunStorageCapability>, video: Playli
         ? undefined
         : {
             seed: video.music.seed,
-            bed: pickBed(capabilities, video.music.track, video.music.seed).name,
+            bed: getEngine(capabilities).music.pickBed(video.music.track, video.music.seed).name,
           },
   };
 }

@@ -8,6 +8,7 @@
 import type { Capabilities, Capability } from "@beff/diy";
 import {
   type AssetsCapability,
+  type BedMix,
   fault,
   getSamplerMemoized,
   once,
@@ -18,7 +19,6 @@ import {
 } from "aula-engine";
 import type { ClockCapability, HttpCapability } from "aula-engine/capability";
 import type { ChapterTimes, SavedSite, VideoFiles, VideoTimes } from "aula-engine/contract";
-import type { MusicMix } from "aula-music";
 
 import { assetResponse, type AssetStore, checkedFile } from "../asset-cache.ts";
 import {
@@ -120,7 +120,7 @@ export function videosHost(
   /** The voice that the viewer picked: null for the initial narrator. */
   let picked: string | null | undefined = null;
   let rate: number | null | undefined = null;
-  let mix: MusicMix | null | undefined = null;
+  let mix: BedMix | null | undefined = null;
   let speed = 1;
   let place: Place = { chapter: 0, seconds: 0 };
   /** The video that the page watches, with the number of the watch: null before the first one. */

@@ -5,10 +5,9 @@
 
 import type { NarrationCatalog, NarrationLanguage } from "@beff/aula";
 import { catalogVoice } from "aula-engine";
-import type { InstrumentName, MusicMix } from "aula-music";
 import { uiStrings } from "../ui-catalog/index.ts";
 
-import type { CaptionColors, CaptionSize } from "aula-engine";
+import type { BedMix, CaptionColors, CaptionSize } from "aula-engine";
 import type { PageMode } from "aula-engine/contract";
 import type { PlayerPage } from "../capabilities.ts";
 import type { Offered } from "../host-data.ts";
@@ -170,7 +169,7 @@ type ResetId = `reset:${SettingRow}`;
 /** A number field of the Music submenu (#1115): an input in the markup. */
 export type FieldId =
   | "mix:level"
-  | `mix:${InstrumentName}`
+  | `mix:${keyof BedMix["ducksDb"]}`
   | "mix:card"
   | "mix:hold"
   | "mix:lead"
@@ -235,8 +234,8 @@ const PANELS: Record<Panel, readonly ItemId[]> = {
 /** A number field of the mix: its lowest value (null: none), and its number in a mix. */
 interface Field {
   min: number | null | undefined;
-  get(value: MusicMix): number;
-  set(value: MusicMix, n: number): MusicMix;
+  get(value: BedMix): number;
+  set(value: BedMix, n: number): BedMix;
 }
 
 /** A field of the mix: the distance under the voice in LU or a time in seconds (both 0 or more),
@@ -250,7 +249,7 @@ const mixField = (
 });
 
 /** The field of the duck of an instrument, in decibels. */
-const duck = (name: InstrumentName): Field => ({
+const duck = (name: keyof BedMix["ducksDb"]): Field => ({
   min: null,
   get: (value) => value.ducksDb[name],
   set: (value, n) => ({ ...value, ducksDb: { ...value.ducksDb, [name]: n } }),

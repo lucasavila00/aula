@@ -29,11 +29,10 @@ import {
 import { paragraph } from "@beff/aula-method";
 import { expect, test } from "vitest";
 
-import { cueSpeech, narratedChapter } from "aula-voice";
 import { programSpeech, savedSentences } from "./program-voice.ts";
 import { EN, lazy, resolvedVideo } from "@beff/aula/test";
 import { spokenSamples } from "./test-inputs.ts";
-import { narrationScript, pageEngine, voiceWeights } from "aula-engine/test";
+import { cueSpeech, narratedChapter, narrationScript, pageEngine, voiceWeights } from "aula-engine/test";
 
 /** The root bag of the tests. */
 const tested = await pageEngine();

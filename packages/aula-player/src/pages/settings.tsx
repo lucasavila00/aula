@@ -11,7 +11,7 @@ import { useSelector } from "@tanstack/react-store";
 import { lazy, Suspense, useState } from "react";
 import { createPortal } from "react-dom";
 
-import type { MusicMix } from "aula-music";
+import type { BedMix } from "aula-engine";
 import { Icon } from "aula-ui/icon";
 
 import type { KeptCaptions } from "../parsers.ts";
@@ -112,7 +112,7 @@ const captionsText = (strings: UiStrings, { on, size }: KeptCaptions): string =>
 
 /** The text of the mix: its distance under the voice, "28 LU under the voice", in the
  * language of `text` (#1459). */
-const mixText = (strings: UiStrings, { underVoiceLu }: MusicMix): string =>
+const mixText = (strings: UiStrings, { underVoiceLu }: BedMix): string =>
   fill(strings.menu.level, { value: underVoiceLu });
 
 /** The text of the value of each setting in the menu: the label of its option in the table of the

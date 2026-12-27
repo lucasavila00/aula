@@ -43,9 +43,7 @@
     "@typescript/typescript-linux-arm64": "7.1.2",
     "@typescript/typescript-linux-x64": "7.1.2",
     "aula-engine": "workspace:*",
-    "aula-music": "workspace:*",
     "aula-project": "workspace:*",
-    "aula-voice": "workspace:*",
     "rolldown": "~1.3.2"
   },
   "engines": {

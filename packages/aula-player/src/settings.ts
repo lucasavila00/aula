@@ -12,10 +12,9 @@
 // finds its value. An error of the storage goes up: nothing here catches it.
 
 import type { NarrationCatalog, NarrationLanguage, Theme } from "@beff/aula";
-import type { MusicMix } from "aula-music";
 import type { UiStrings } from "./ui-catalog/index.ts";
 
-import { type CaptionColors, type CaptionSize, parseJson } from "aula-engine";
+import { type BedMix, type CaptionColors, type CaptionSize, parseJson } from "aula-engine";
 import type { PageMode } from "aula-engine/contract";
 import { type KeptCaptions, type KeptVolume, Parsers } from "./parsers.ts";
 
@@ -68,7 +67,7 @@ export interface SettingValues {
   captionWords: boolean;
   speed: Speed;
   volume: KeptVolume;
-  mix: MusicMix;
+  mix: BedMix;
   /** The size of the picture while the video plays. Its "video's value" is the size that the player chooses for this
    * computer (src/render/resolution.ts): Auto. */
   resolution: Resolution;
@@ -133,7 +132,7 @@ const times =
  * - `aula.captionWords`: `{ "on": true }` (#1198).
  * - `aula.speed`: `{ "speed": 1.5 }` (#1151).
  * - `aula.volume`: `{ "level": 0.5, "muted": false }`. A level under 0 or over 1 is not valid here.
- * - `aula.mix`: `MusicMix` of `aula-voice`, as the catalog's mix: `{ "underVoiceLu": 28,
+ * - `aula.mix`: `BedMix`, as the catalog's mix: `{ "underVoiceLu": 28,
  *   "ducksDb": { "pulse": -14, "piano": -12, "pad": -11, "bass": -6 }, "cardDuckDb": -6,
  *   "holdSeconds": 4, "duckLeadSeconds": 1, "releaseDelaySeconds": 0.5, "duckReleaseSeconds": 5 }`
  *   (#1115). A distance or a time under 0 is not valid here.
@@ -319,7 +318,7 @@ export const MENU_OPTIONS = {
 
 /** The place of the mix before the page reads the catalog: no setting reads it, and the catalog's
  * event gives the video its mix. */
-const NO_MIX: MusicMix = {
+const NO_MIX: BedMix = {
   underVoiceLu: 0,
   ducksDb: { pulse: 0, piano: 0, pad: 0, bass: 0 },
   cardDuckDb: 0,

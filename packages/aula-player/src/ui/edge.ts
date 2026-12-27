@@ -1,7 +1,7 @@
 // The browser, behind one interface (#1049): the UI loop (ui.ts) does each effect of the state
 // (state.ts) only through a `UiEdge`. Tests give a plain fake.
 
-import type { MusicMix } from "aula-music";
+import type { BedMix } from "aula-engine";
 
 import { fillScreen, type LockWindow } from "../fill-screen.ts";
 import type { SettingStore, Speed } from "../settings.ts";
@@ -19,7 +19,7 @@ export interface Outside {
   /** The video plays at `speed` (#1151). */
   useSpeed(speed: Speed): void;
   /** The music plays with the mix `mix` (#1115). */
-  useMix(mix: MusicMix): void;
+  useMix(mix: BedMix): void;
 }
 
 export interface UiEdge extends Outside {

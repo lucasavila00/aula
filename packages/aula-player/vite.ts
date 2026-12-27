@@ -8,7 +8,6 @@ import { createRequire } from "node:module";
 import { basename, dirname, join, parse } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { AULA_VOICE_RELEASE } from "aula-voice";
 import compat from "core-js-compat";
 import { type HtmlTagDescriptor, type Manifest, type Plugin, type UserConfig } from "vite";
 
@@ -21,6 +20,9 @@ import { faviconHref, PAGE_DATA_ID, PAGE_STYLE, VIDEO_PAGE_MARK } from "aula-eng
 import { PLAYER_FOLDER } from "aula-engine/contract";
 import { nameFiles, reactCompiler } from "aula-engine/web";
 import { KUMO_BODY } from "aula-ui/kumo";
+
+/** The release of aula-voice (https://github.com/lucasavila00/aula-voice) of the English voice. */
+const AULA_VOICE_RELEASE = "v0.0.11-george";
 
 const here = (path: string): string => fileURLToPath(new URL(path, import.meta.url));
 

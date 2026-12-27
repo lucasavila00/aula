@@ -20,8 +20,7 @@ import { expect, test } from "vitest";
 import { loadFixture } from "./loaded-fixture.ts";
 import { renderChapter, videoRun } from "@beff/aula";
 import { texts } from "./texts.ts";
-import { cueSpeech, narratedChapter } from "aula-voice";
-import { narrationScript, pageEngine } from "aula-engine/test";
+import { cueSpeech, narratedChapter, narrationScript, pageEngine } from "aula-engine/test";
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const tested = await pageEngine();

@@ -12,11 +12,10 @@ import { Lazy, stackFrames, videoText } from "aula-engine";
 import { AulaChapter, AulaThumbnail, AulaVideo, m, paragraph, readChapter, say, videoRun } from "@beff/aula";
 import { expect, test } from "vitest";
 
-import { cueSpeech, narratedChapter } from "aula-voice";
 import { programSpeech } from "./program-voice.ts";
 import { lazy, resolvedVideo } from "@beff/aula/test";
 import { spokenSamples } from "./test-inputs.ts";
-import { narrationScript, pageEngine } from "aula-engine/test";
+import { cueSpeech, narratedChapter, narrationScript, pageEngine } from "aula-engine/test";
 
 /** The root bag of the tests. */
 const tested = await pageEngine();

@@ -32,7 +32,6 @@ import {
   type SceneFile,
   videoText,
 } from "aula-engine";
-import { cueSpeech, narratedChapter } from "aula-voice";
 import { texts } from "../../aula-project/test/texts.ts";
 import { loadFixture } from "../../aula-project/test/loaded-fixture.ts";
 import { Capabilities } from "@beff/diy";
@@ -40,7 +39,7 @@ import { expect, test } from "vitest";
 
 import { drawFrame } from "./draw-frames.ts";
 import { type Bitmap, decodePng, diff, encodePng } from "../../aula-cli/test/png.ts";
-import { narrationScript, pageEngine } from "aula-engine/test";
+import { cueSpeech, narratedChapter, narrationScript, pageEngine } from "aula-engine/test";
 
 /** The root bag of a test. */
 const tested = await pageEngine();
