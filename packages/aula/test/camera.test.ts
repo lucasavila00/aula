@@ -1,4 +1,4 @@
-// The camera of a chapter (`s.camera`) and its window (`s.zoomedCamera`, `s.zoomedDisplay`): the scene shows each move
+// The camera of a chapter (`s.camera`), and `s.zoomedCamera` with `s.zoomedDisplay`: the scene shows each move
 // of their frames as the plays drew it, and the checks read where the camera is.
 import { pageEngine } from "aula-engine/test";
 import { expect, test } from "vitest";
@@ -161,7 +161,7 @@ test("the camera frame is only set: a read is a type error", async () => {
   expect(errors).toEqual([]);
 });
 
-test("the window shows each move of its small frame and of its display as the plays drew it", async () => {
+test("the zoomed display shows each move of the small frame and of itself as the plays drew it", async () => {
   await using _run = await videoRun(await pageEngine());
   const ways: ((s: m.Scene, dot: m.Mobject) => void)[] = [
     (s) => {
@@ -188,12 +188,12 @@ test("the window shows each move of its small frame and of its display as the pl
       way(s, dot);
       s.wait(0.2);
     });
-    // The window shows an error of the picture as many times larger as the part.
+    // The zoomed display shows an error of the picture as many times larger as the part.
     expect(error).toBeLessThan(KEY_ERROR / 0.15);
   }
 });
 
-test("the window has the sizes of Manim, and its small frame is no region", async () => {
+test("the zoomed camera has the sizes of Manim, and its small frame is no region", async () => {
   await using _run = await videoRun(await pageEngine());
   const { errors, regions } = await checked((s) => {
     const { zoomedDisplay, zoomedCamera } = s;
@@ -212,9 +212,9 @@ test("the window has the sizes of Manim, and its small frame is no region", asyn
   expect(regions).toEqual([[], [3, 3], [0.16]]);
 });
 
-test("the window cannot be in screen space", async () => {
+test("the zoomed display cannot be in screen space", async () => {
   await using _run = await videoRun(await pageEngine());
-  const fixed = ["window-fixed", "add it with s.activateZooming()"];
+  const fixed = ["zoomed-display-fixed", "add it with s.activateZooming()"];
   for (const own of [(s: m.Scene) => s.zoomedCamera.frame, (s: m.Scene) => m.VGroup(s.zoomedDisplay)])
     expect((await checked((s) => s.addFixedInFrameMobjects(own(s)))).errors).toEqual([fixed]);
 });

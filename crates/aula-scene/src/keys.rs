@@ -26,7 +26,7 @@ pub(crate) const POINT_ERROR: f64 = 0.1 * std::f64::consts::FRAC_1_SQRT_2;
 /// of one level of an 8-bit channel.
 pub(crate) const PAINT_ERROR: f64 = 0.001;
 
-/// The most that x or y of a corner of the camera frame, or of the view of the window, may be from that
+/// The most that x or y of a corner of the camera frame, or of the view of the zoomed camera, may be from that
 /// of the code, in pixels: the screen shows this part larger, up to ten times in a close view, and the error with it.
 pub(crate) const VIEW_ERROR: f64 = POINT_ERROR / 10.0;
 

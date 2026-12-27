@@ -155,7 +155,7 @@ struct Kept {
 /// The paths of a frame: the kept paths of the keys, and the buffers of the paths between keys.
 #[derive(Default)]
 struct Paths {
-    /// By the path id, and true for a path in the window: it shows a key a second time, at another scale.
+    /// By the path id, and true for a path in the zoomed display: it shows a key a second time, at another scale.
     kept: HashMap<(u32, bool), Kept>,
     /// The number of the frame that draws now.
     frame: u64,

@@ -1,4 +1,4 @@
-//! The window of Manim's `ZoomedScene`: a small frame on a part of the scene (`s.zoomedCamera.frame`),
+//! The zoomed camera of Manim's `ZoomedScene`: a small frame on a part of the scene (`s.zoomedCamera.frame`),
 //! and the display that shows this part larger (`s.zoomedDisplay`).
 //!
 //! The two are ordinary objects of the chapter: it adds them, moves them and fades them. The display
@@ -27,7 +27,7 @@ const EDGE: f64 = 0.5;
 const FRAME_STROKE: f64 = 2.0;
 const DISPLAY_STROKE: f64 = 3.0;
 
-/// The objects of the window of a chapter ([the module](self)).
+/// The objects of the zoomed camera of a chapter ([the module](self)).
 #[derive(Clone, Debug)]
 pub struct Zoomed {
     /// The small frame.
@@ -77,19 +77,19 @@ impl Zoomed {
 const EMPTY: f64 = 1e-6;
 
 impl Stage {
-    /// The window of the chapter: the first call makes it, with a display of the colour `background`.
+    /// The zoomed camera of the chapter: the first call makes it, with a display of the colour `background`.
     pub fn zoomed(&mut self, background: Color) -> &Zoomed {
         let zoomed = self.zoomed.get_or_insert_with(|| Zoomed::new(background));
         self.outbox.read_in_steps(zoomed.frame.id());
         zoomed
     }
 
-    /// The window, when the chapter uses it.
+    /// The zoomed camera, when the chapter uses it.
     pub fn used_zoomed(&self) -> Option<&Zoomed> {
         self.zoomed.as_ref()
     }
 
-    /// The error of `objects` that a chapter puts in screen space: the window shows a part of world
+    /// The error of `objects` that a chapter puts in screen space: the zoomed display shows a part of world
     /// space, so it is in world space too.
     pub fn check_fixed_in_frame(&self, objects: &[Mob]) -> Result<(), Breach> {
         let own: Vec<Mob> = self.zoomed.iter().flat_map(Zoomed::members).collect();
@@ -97,10 +97,10 @@ impl Stage {
             return Ok(());
         }
         Err(Breach {
-            message: "the window of s.zoomedCamera cannot be in screen space: it shows a part of world space"
+            message: "s.zoomedDisplay and s.zoomedCamera.frame cannot be in screen space: they show a part of world space"
                 .into(),
             hint: "add it with s.activateZooming()",
-            code: "window-fixed",
+            code: "zoomed-display-fixed",
         })
     }
 }

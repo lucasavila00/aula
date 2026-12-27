@@ -123,35 +123,39 @@ s.play(m.Restore(s.camera.frame)); // back to the full picture
 | `layout-tiny` | The size of the text on the screen. A close camera makes a small text large enough. |
 | `layout-frame`, `notice-overlap` | Only the texts that the edge of the view cuts, or that are in the notice band. A shape can go past the edge, and a text fully outside the view is no finding. Move the camera frame, or make it wider. |
 | `caption-overlap` | The place of the text on the screen: the captions cover the bottom quarter of each view. |
+| `layout-overlap`, `layout-arrow`, `layout-shape` | The same as in the full picture. |
 
-## The window
+A text has one finding for each view: it can be good in the full picture and cut in a close one.
 
-A window shows a part of the picture larger, next to the full picture. It has the names of Manim's `ZoomedScene`.
+### The zoomed camera
+
+The zoomed camera shows a small part of the picture a second time, larger, and the full picture stays. It has the names of Manim's `ZoomedScene`. The viewer sees two rectangles:
+
+| Object | What the viewer sees |
+| --- | --- |
+| `s.zoomedCamera.frame` | The small frame: a rectangle around the part. The default is a square of 0.45 units in the centre of the picture. |
+| `s.zoomedDisplay` | The zoomed display: a rectangle that shows this part larger. The default is a square of 3 units in the top right corner. `s.zoomedDisplay.displayFrame` is its border. |
 
 ```ts
-s.zoomedDisplay.stretchToFitWidth(4).stretchToFitHeight(3).toCorner(m.UR); // the size and the place of the window
-s.zoomedCamera.frame.stretchToFitWidth(1).stretchToFitHeight(0.75).moveTo(valve); // the part that it shows
-s.activateZooming({ animate: true });
-s.play(s.zoomedCamera.frame.animate.moveTo(pump)); // the window shows the next part
-s.play(m.FadeOut(s.zoomedDisplay, s.zoomedCamera.frame)); // the end of the window
+s.zoomedDisplay.stretchToFitWidth(4).stretchToFitHeight(3).toCorner(m.UR); // the size and the place of the zoomed display
+s.zoomedCamera.frame.stretchToFitWidth(1).stretchToFitHeight(0.75).moveTo(valve); // the small frame goes on the valve
+s.activateZooming({ animate: true }); // show the two rectangles
+s.play(s.zoomedCamera.frame.animate.moveTo(pump)); // the zoomed display now shows the pump
+s.play(m.FadeOut(s.zoomedDisplay, s.zoomedCamera.frame)); // remove the two rectangles
 ```
 
 | Call | What it does |
 | --- | --- |
-| `s.zoomedCamera.frame` | The small frame on the part. The default is a square of 0.45 units in the centre of the picture. |
-| `s.zoomedDisplay` | The window. The default is a square of 3 units in the top right corner. `s.zoomedDisplay.displayFrame` is its border. |
-| `s.activateZooming({ animate })` | Shows the two, in front of the other objects. With `animate: true`, the small frame first goes from the edges of the screen to the part, and the window comes out of it. |
+| `s.activateZooming({ animate })` | Shows the two rectangles, in front of the other objects. With `animate: true`, the small frame first goes from the edges of the screen to the part. Then the zoomed display comes out of it. |
 | `s.getZoomInAnimation({ runTime })`, `s.getZoomedDisplayPopOutAnimation({ runTime })` | These two animations, for your own `s.play`. |
-| `s.getZoomFactor()` | The height of the small frame divided by the height of the window. |
+| `s.getZoomFactor()` | The height of the small frame divided by the height of the zoomed display. |
 
-- The small frame and the window are ordinary objects: move, scale, colour and read them as each other object. Give them their sizes before `activateZooming`.
-- The window stretches the part to its own size. Give the two the same proportions.
-- The window shows the objects of the picture, without itself. It does not show an object in screen space.
-- The window is a part of the picture, so the camera moves it. In `s.addFixedInFrameMobjects`, it is the error `window-fixed`.
-- `aula check` does not read what is in the window: a text that only the window makes large enough keeps its `layout-tiny`. It does not say when the window covers the part that it shows. Look at the stills.
-| `layout-overlap`, `layout-arrow`, `layout-shape` | The same as in the full picture. |
-
-A text has one finding for each view: it can be good in the full picture and cut in a close one.
+- The two rectangles are ordinary objects: you can move, scale, colour and read them. Set their sizes before `activateZooming`.
+- Give the two the same proportions. If not, the zoomed display stretches the part.
+- The zoomed display shows the objects of the picture. It does not show the two rectangles, or an object in screen space.
+- `s.camera` moves the two rectangles with the picture. They cannot be in screen space: in `s.addFixedInFrameMobjects` they are the error `zoomed-display-fixed`.
+- `aula check` does not read the texts in the zoomed display. A text that is too small in the picture has the finding `layout-tiny`, also when the zoomed display makes it large enough.
+- `aula check` does not say when the zoomed display covers the part that it shows. Look at the stills.
 
 ## The end of a chapter
 

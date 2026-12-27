@@ -113,7 +113,7 @@ fn chapter_fingerprint(chapter: &SnapshotChapter, bytes: &ChapterBytes) -> Strin
 /// The words of a paint in the data of a segment.
 const PAINT_WORDS: u32 = (size_of::<aula_scene::scene::Paint>() / size_of::<f32>()) as u32;
 
-/// The words of a view of the camera or of the window in the data of a segment.
+/// The words of a view of the camera or of the zoomed camera in the data of a segment.
 const VIEW_WORDS: u32 = (size_of::<aula_scene::scene::View>() / size_of::<f32>()) as u32;
 
 /// Adds the picture of a scene to `hash`, without the times that come from the narration. The

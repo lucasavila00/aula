@@ -100,13 +100,13 @@ The storyboard is the `metaphor` and the `ambientMotion` of each chapter, the `s
    | The `say` is about | Way | The note says | The code |
    | --- | --- | --- | --- |
    | A part that is too small to read, and the viewer needs only this part | **The camera goes close.** | "the camera goes close to the valve" | `s.camera.autoZoom([valve])` |
-   | A part that is too small to read, and the viewer must also see its place in the full picture | **A window** shows the part larger. | "a window shows the valve larger" | `s.zoomedCamera`, `s.activateZooming()` |
+   | A part that is too small to read, and the viewer must also see its place in the full picture | **The zoomed camera** shows the part a second time, larger, and the full picture stays. | "the zoomed display shows the valve larger" | `s.zoomedCamera`, `s.activateZooming()` |
 
-   - End it. When the narration goes to the next part, the camera goes there. When the narration goes back to the full picture, the camera goes back (`m.Restore`), or the window fades out.
+   - End it. When the narration goes to the next part, the camera goes there. When the narration goes back to the full picture, the camera goes back (`m.Restore`), or the small frame and the zoomed display fade out.
    - A camera move takes a small share of its `say`: give its `show` a short timing, or the camera moves during all the words.
    - Do not move the camera in each move, or on a picture with one part.
 
-   Refer to [The camera](reference/chapters.md#the-camera) and [The window](reference/chapters.md#the-window) for the code. [core: camera-frame-shape, window-fixed]
+   Refer to [The camera](reference/chapters.md#the-camera) and [The zoomed camera](reference/chapters.md#the-zoomed-camera) for the code. [core: camera-frame-shape, zoomed-display-fixed]
 
 ## Pictures
 

@@ -4206,8 +4206,8 @@ export class Camera {
   }
 }
 
-/** The display of the window (Manim `zoomed_display`): `s.zoomedDisplay`. It shows larger what is in
- * `s.zoomedCamera.frame`, stretched to its own size. */
+/** The zoomed display (Manim `zoomed_display`): `s.zoomedDisplay`. It is a large rectangle that shows what
+ * is in `s.zoomedCamera.frame`, stretched to its own size. */
 export class ZoomedDisplayMobject extends Mobject {
   /** The border of the display (Manim `display_frame`). */
   get displayFrame(): Mobject {
@@ -4215,7 +4215,8 @@ export class ZoomedDisplayMobject extends Mobject {
   }
 }
 
-/** The camera of the window (Manim `zoomed_camera`): `s.zoomedCamera`. */
+/** The zoomed camera (Manim `zoomed_camera`): `s.zoomedCamera`. It shows a small part of the picture a
+ * second time, larger, and the full picture stays. */
 export class ZoomedCamera {
   readonly #raw: RawChapter;
   #frame: Mobject | undefined | null;
@@ -4224,15 +4225,15 @@ export class ZoomedCamera {
     this.#raw = handle;
   }
 
-  /** The camera of the window of the chapter `handle`.
+  /** The zoomed camera of the chapter `handle`.
    * @internal */
   static of(handle: RawChapter): ZoomedCamera {
     return new ZoomedCamera(handle);
   }
 
-  /** The small frame on the part that the window shows: an ordinary object of the picture. It is a
-   * square of 0.45 units in the centre of the picture. Move it to the part: when it moves, the window shows
-   * the next part. */
+  /** The small frame: a rectangle around the part that `s.zoomedDisplay` shows larger. It is an ordinary
+   * object of the picture: a square of 0.45 units, in the centre. Move it to the part. When it moves, the
+   * zoomed display shows what is in it then. */
   get frame(): Mobject {
     this.#frame ??= wrap(this.#raw.zoomedFrame());
     return this.#frame;
@@ -4251,8 +4252,8 @@ export class Scene {
   /** The camera of the chapter: the same one in each move. Move it with `camera.frame` and
    * `camera.autoZoom`. */
   readonly camera: Camera;
-  /** The camera of the window (Manim `ZoomedScene`): its `frame` is on the part that the window shows
-   * larger. */
+  /** The zoomed camera (Manim `ZoomedScene`). It shows a small part of the picture a second time, larger,
+   * and the full picture stays: put `zoomedCamera.frame` on the part, and call `activateZooming`. */
   readonly zoomedCamera: ZoomedCamera;
   #zoomedDisplay: ZoomedDisplayMobject | undefined | null;
 
@@ -4286,15 +4287,15 @@ export class Scene {
     return this.#at ?? placeIn(new Error("place"), this.#slot);
   }
 
-  /** The display of the window: an ordinary object of the picture. It is a square of 3 units in the top
-   * right corner. Give it its size and its place before `activateZooming`. */
+  /** The zoomed display: it shows the part in `zoomedCamera.frame` larger. It is an ordinary object of the
+   * picture: a square of 3 units, in the top right corner. Give it its size and its place before `activateZooming`. */
   get zoomedDisplay(): ZoomedDisplayMobject {
     this.#zoomedDisplay ??= new ZoomedDisplayMobject(this.#raw.zoomedDisplay());
     return this.#zoomedDisplay;
   }
 
-  /** Shows the window: `s.zoomedCamera.frame` and `s.zoomedDisplay`. With `animate: true`, it plays
-   * `getZoomInAnimation()`, then `getZoomedDisplayPopOutAnimation()`. To end the window:
+  /** Shows `s.zoomedCamera.frame` and `s.zoomedDisplay`. With `animate: true`, it plays
+   * `getZoomInAnimation()`, then `getZoomedDisplayPopOutAnimation()`. To remove the two:
    * `s.play(m.FadeOut(s.zoomedDisplay, s.zoomedCamera.frame))`. */
   activateZooming(opts: { animate?: boolean | null | undefined } = {}): void {
     if (opts.animate ?? false) {
@@ -4304,8 +4305,8 @@ export class Scene {
     this.addForegroundMobjects(this.zoomedCamera.frame, this.zoomedDisplay);
   }
 
-  /** The animation of the small frame of the window: it starts as large as the screen, and it goes to the
-   * part, in 2 seconds. */
+  /** The animation of `zoomedCamera.frame`: it starts as large as the screen, and it goes to the part, in
+   * 2 seconds. */
   getZoomInAnimation(opts: AnimationOptions = {}): Animation {
     const { frame } = this.zoomedCamera;
     frame.saveState();
@@ -4313,7 +4314,7 @@ export class Scene {
     return engineAnimation(Animation, engine().restore(raw(frame)), frame, { runTime: 2, ...opts }, {});
   }
 
-  /** The animation of the display of the window: it starts on the small frame, and it goes to its place. */
+  /** The animation of the zoomed display: it starts on the small frame, and it goes to its place. */
   getZoomedDisplayPopOutAnimation(opts: AnimationOptions = {}): Animation {
     const display = this.zoomedDisplay;
     display.saveState();
@@ -4321,7 +4322,7 @@ export class Scene {
     return engineAnimation(Animation, engine().restore(raw(display)), display, opts, {});
   }
 
-  /** The height of the small frame of the window divided by the height of its display. */
+  /** The height of `zoomedCamera.frame` divided by the height of the zoomed display. */
   getZoomFactor(): number {
     return this.zoomedCamera.frame.height / this.zoomedDisplay.height;
   }

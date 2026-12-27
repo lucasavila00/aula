@@ -5,12 +5,12 @@
 //!
 //! | Section | Record |
 //! | --- | --- |
-//! | header | 30 `u32`: the magic `AULS`, the width and height, the length (`f64`, two words), the background (3 `f32`), the counts of layers, ambient motion keys, pictures, words, segments, clocks, outlines, index words and rate tables, the first segment of the camera frame and the number of its segments (0 for a camera that stays at the full picture), the same two for the small frame of the window, then the offset of each section |
+//! | header | 30 `u32`: the magic `AULS`, the width and height, the length (`f64`, two words), the background (3 `f32`), the counts of layers, ambient motion keys, pictures, words, segments, clocks, outlines, index words and rate tables, the first segment of the camera frame and the number of its segments (0 for a camera that stays at the full picture), the same two for the small frame of the zoomed camera, then the offset of each section |
 //! | layers | 36 bytes each: `start` and `stop` (`f64`), then 5 `u32`: the flags ([`FIXED_IN_FRAME`], [`PICTURE`], [`ZOOMED_MEMBER`], [`ZOOMED_DISPLAY`], [`LOOP`]), the cap and join (`cap + (join << 8)`), the picture or the clock of the loop, the first segment, the number of segments, and the loop layer that it is in ([`NO_LOOP`] for none) |
 //! | ambient motion | 8 `f64` each: the time, the position (x, y), the scale, the ease (`x1`, `y1`, `x2`, `y2`) |
 //! | pictures | 56 bytes each: the width and the height (`u32`), the SHA-256 of the file (32 bytes), and the largest scale across and down at which the picture shows ([`PictureRef::reach`], 2 `f64`). The file is not in the scene |
 //! | words | `u32` or `f32`: the outlines, the rate tables and the data of the segments |
-//! | segments | the segments of the layers, then those of the camera frame, then those of the small frame of the window. 40 bytes each: `from` (`f64`), the kind ([`kind`]), the word where its data starts, the clock, the rate, `a` and `b` (`f64`) |
+//! | segments | the segments of the layers, then those of the camera frame, then those of the small frame of the zoomed camera. 40 bytes each: `from` (`f64`), the kind ([`kind`]), the word where its data starts, the clock, the rate, `a` and `b` (`f64`) |
 //! | clocks | 24 bytes each: the parent ([`TIME`] for the time), the rate ([`crate::scene::RATE_LOOP`] for the clock of a loop), `a` and `b` (`f64`) |
 //! | outlines | `u32`: the word where each outline starts, then the end of the last |
 //! | index | a tree over the seconds of the scene ([`SceneView::nodes`]): for each node, the first place and the count of its layers in the list after the nodes; then the list of layers |
@@ -39,7 +39,7 @@
 //! | [`kind::VIEW_MOVE`] | the view of each end |
 //! | [`kind::VIEW_KEYS`] | the number of keys, then for each key (6 words) its progress (`f64`, two words) and the view |
 //!
-//! The last three are the segments of the camera frame and of the small frame of the window
+//! The last three are the segments of the camera frame and of the small frame of the zoomed camera
 //! ([`crate::scene::ViewSegment`]). A view is the centre (x, y), the width and the height, 4 `f32` in the pixels of the full picture
 //! ([`crate::scene::View`]).
 //!
@@ -76,9 +76,9 @@ pub const TIME: u32 = crate::scene::TIME;
 pub const FIXED_IN_FRAME: u32 = 1;
 /// A layer flag: a picture layer.
 pub const PICTURE: u32 = 2;
-/// A layer flag: the small frame, or a member of the display of the window, which the window does not show.
+/// A layer flag: the small frame, or a member of the zoomed display, which does not show it.
 pub const ZOOMED_MEMBER: u32 = 4;
-/// A layer flag: the display of the window ([`crate::scene::ZoomedRole::Display`]).
+/// A layer flag: the zoomed display ([`crate::scene::ZoomedRole::Display`]).
 pub const ZOOMED_DISPLAY: u32 = 8;
 /// A layer flag: a loop layer, which draws nothing and places the layers that are in it.
 pub const LOOP: u32 = 32;
@@ -355,7 +355,7 @@ fn content(w: &mut Writer, content: &Content) -> (u32, u32) {
     }
 }
 
-/// The buffer of a scene with `head`, `ambient_motion`, the camera frame and the small frame of the window, the layers, the `pools` and the `pictures` ([the module](self)).
+/// The buffer of a scene with `head`, `ambient_motion`, the camera frame and the small frame of the zoomed camera, the layers, the `pools` and the `pictures` ([the module](self)).
 pub(crate) fn bytes_of(
     head: &Head,
     ambient_motion_keys: &[AmbientMotionKey],
@@ -781,12 +781,12 @@ impl<'a> SceneView<'a> {
         (self.head[17], self.head[18])
     }
 
-    /// True when the scene has a window.
+    /// True when the scene has a zoomed display.
     pub(crate) fn zoomed_displays(&self) -> bool {
         (0..self.layers()).any(|i| self.layer(i).flags & ZOOMED_DISPLAY != 0)
     }
 
-    /// The segments of the small frame of the window: the first one, and their number.
+    /// The segments of the small frame of the zoomed camera: the first one, and their number.
     pub fn zoomed_frame(&self) -> (u32, u32) {
         (self.head[19], self.head[20])
     }

@@ -1,4 +1,4 @@
-//! The window in the scene (`s.zoomedCamera`, `s.zoomedDisplay`): the display shows a second time, larger,
+//! The zoomed camera in the scene (`s.zoomedCamera`, `s.zoomedDisplay`): the display shows a second time, larger,
 //! the part of the world that the small frame is on.
 
 use std::cell::RefCell;
@@ -40,7 +40,8 @@ fn chapter(
         end_frame,
         words: vec![],
     };
-    let cues = vec![cue("A heading.", 0, 42000), cue("The window shows it.", 48000, 238000)];
+    let cues =
+        vec![cue("A heading.", 0, 42000), cue("The zoomed display shows it.", 48000, 238000)];
     let narration = Narration { sample_rate: 24000.0, end_frame: 240000, cues };
     let recording = Rc::new(RefCell::new(Recording::default()));
     let sink = Box::new(Recorder(recording.clone()));
@@ -51,8 +52,8 @@ fn chapter(
     s.add(&part);
     s.add_fixed_in_frame(&[logo]).unwrap();
     s.paragraph(&here!(), vec![])?;
-    s.say(&here!(), "The window shows it.")?;
-    s.show(&here!(), "a window shows the box larger", Some("6s"))?;
+    s.say(&here!(), "The zoomed display shows it.")?;
+    s.show(&here!(), "a zoomed display shows the box larger", Some("6s"))?;
     play(&mut s, &part)?;
     s.finish()?;
     Ok(recording.borrow().scene([0.0; 3]))
@@ -63,7 +64,7 @@ const PART: [f64; 2] = [-4.0, -2.0];
 const DISPLAY: [f64; 2] = [64.0 / 9.0 - 2.0, 2.0];
 
 /// The fills of one frame in their order, each with its colour, its opacity, its centre and its width in
-/// pixels, and whether it is in the window.
+/// pixels, and whether it is in the zoomed display.
 struct Fill {
     colour: [f64; 3],
     opacity: f64,
@@ -120,8 +121,8 @@ fn red(fill: &&Fill) -> bool {
     fill.colour == [1.0, 0.0, 0.0]
 }
 
-/// Puts the small frame on `part` and shows the window.
-fn window(s: &mut Chapter, part: &Mob) -> [Mob; 2] {
+/// Puts the small frame on `part` and shows the zoomed display.
+fn zoom(s: &mut Chapter, part: &Mob) -> [Mob; 2] {
     let zoomed = s.zoomed();
     let [frame, display] = [zoomed.frame.clone(), zoomed.display.clone()];
     frame.move_to(part.get_center());
@@ -137,33 +138,33 @@ fn pixel(p: [f64; 2]) -> [f64; 2] {
     aula_mobject::declare::pixel(p)
 }
 
-/// The window draws the world again: not the object in screen space, and not its own objects.
+/// The zoomed display draws the world again: not the object in screen space, and not its own objects.
 #[test]
-fn the_window_shows_the_part_larger_at_its_display() {
+fn the_zoomed_display_shows_the_part_larger() {
     let scene = chapter("off", |s, part| {
-        window(s, part);
+        zoom(s, part);
         s.hold(&here!(), None)
     })
     .unwrap();
     let seen = fills(&mut sampler(&scene), 5.0, 5.0);
-    let in_window: Vec<&Fill> = seen.iter().filter(|f| f.clipped).collect();
-    assert_eq!(in_window.len(), 1);
-    assert!(red(&in_window[0]));
-    assert!(near(in_window[0].centre, pixel(DISPLAY), 0.02), "{:?}", in_window[0].centre);
+    let in_display: Vec<&Fill> = seen.iter().filter(|f| f.clipped).collect();
+    assert_eq!(in_display.len(), 1);
+    assert!(red(&in_display[0]));
+    assert!(near(in_display[0].centre, pixel(DISPLAY), 0.02), "{:?}", in_display[0].centre);
     // 0.45 units of the scene fill the 3 units of the display.
     let width = 0.4 * SCALE * 3.0 / 0.45;
-    assert!((in_window[0].width - width).abs() < 0.05, "{}", in_window[0].width);
+    assert!((in_display[0].width - width).abs() < 0.05, "{}", in_display[0].width);
     // The box itself stays as it is.
     let own = seen.iter().find(|f| !f.clipped && red(f)).unwrap();
     assert!(near(own.centre, pixel(PART), 0.01));
 }
 
-/// A move of the small frame moves what the window shows, by the same share of its size, and the camera
-/// moves the window with the world.
+/// A move of the small frame moves what the zoomed display shows, by the same share of its size, and the camera
+/// moves the zoomed display with the world.
 #[test]
-fn the_window_follows_the_small_frame_and_the_camera() {
+fn the_zoomed_display_follows_the_small_frame_and_the_camera() {
     let scene = chapter("off", |s, part| {
-        let [frame, _] = window(s, part);
+        let [frame, _] = zoom(s, part);
         s.play(&here!(), animate(&frame, |f| drop(f.shift([0.15, 0.0]))))?;
         let camera = s.camera_frame();
         s.play(&here!(), animate(&camera, |f| drop(f.scale(2.0))))
@@ -194,14 +195,14 @@ fn the_window_follows_the_small_frame_and_the_camera() {
     assert!((half_width - width / 2.0).abs() < 0.1);
 }
 
-/// The content of the window fades with its display, and after the fade nothing draws in a clip.
+/// The content of the zoomed display fades with it, and after the fade nothing draws in a clip.
 #[test]
-fn the_window_fades_out_with_what_it_shows() {
+fn the_zoomed_display_fades_out_with_what_it_shows() {
     let scene = chapter("breathe", |s, part| {
-        let [frame, display] = window(s, part);
+        let [frame, display] = zoom(s, part);
         s.play(&here!(), fade_out(&Mob::group([display.clone(), frame])))?;
         assert_eq!(s.mobjects(), std::slice::from_ref(part));
-        // The window can show again.
+        // The zoomed display can show again.
         assert_eq!(display.fill_opacity(), 1.0);
         Ok(())
     })
@@ -217,11 +218,11 @@ fn the_window_fades_out_with_what_it_shows() {
 }
 
 #[test]
-fn a_window_in_screen_space_is_an_error() {
+fn a_zoomed_display_in_screen_space_is_an_error() {
     chapter("off", |s, part| {
-        let [frame, display] = window(s, part);
+        let [frame, display] = zoom(s, part);
         for own in [frame, Mob::group([display])] {
-            assert_eq!(s.add_fixed_in_frame(&[own]).unwrap_err().code, "window-fixed");
+            assert_eq!(s.add_fixed_in_frame(&[own]).unwrap_err().code, "zoomed-display-fixed");
         }
         s.hold(&here!(), None)
     })

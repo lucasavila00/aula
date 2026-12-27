@@ -24,7 +24,7 @@ import videoLexicon from "./video-lexicon/index.ts";
 import twoColumns from "./two-columns/index.ts";
 import twoColumnsDraft from "./two-columns-draft/index.ts";
 import twoColumnsShort from "./two-columns-short/index.ts";
-import window from "./window/index.ts";
+import zoomedCamera from "./zoomed-camera/index.ts";
 import serverVoice from "./server-voice/index.ts";
 
 // The fixtures and the test fixtures: every video, in these playlists, in this order. A folder that
@@ -50,14 +50,14 @@ export default AulaLibrary({
       id: "layouts",
       title: "Layouts and clips",
       description:
-        "Two columns, pictures, pictures that overlap, a window, one-frame moves and the clips of embed items.",
+        "Two columns, pictures, pictures that overlap, the zoomed camera, one-frame moves and the clips of embed items.",
       videos: [
         twoColumns,
         twoColumnsShort,
         twoColumnsDraft,
         imageScene,
         pictureOverlap,
-        window,
+        zoomedCamera,
         oneFrameStreak,
         counter,
         embedClip,

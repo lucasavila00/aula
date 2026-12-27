@@ -408,8 +408,8 @@ impl Chapter {
         }
     }
 
-    /// How many times larger than on the screen the window shows `m`: 1 when it does not show it, or when it
-    /// shows it smaller.
+    /// How many times larger than on the screen the zoomed display shows `m`: 1 when it does not show it, or
+    /// when it shows it smaller.
     fn zoomed_scale(&self, m: &Mob) -> f64 {
         let Some(zoomed) = self.stage.used_zoomed() else { return 1.0 };
         let (small, own) = (Bounds::of(&zoomed.frame), Bounds::of(m));
@@ -474,7 +474,7 @@ impl Chapter {
                 contrast,
             })
             .collect();
-        // The small frame of the window is on the part that it shows: it is no region.
+        // The small frame of the zoomed camera is on the part that it shows: it is no region.
         let zoomed = self.stage.used_zoomed();
         let in_small_frame = |m: &Mob| zoomed.is_some_and(|zoomed| zoomed.frame == *m);
         let regions: Vec<RegionFact> = members

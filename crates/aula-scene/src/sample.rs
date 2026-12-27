@@ -34,9 +34,10 @@
 //! sampler puts the place and the opacity of the loop on the command, and finds the segment at the
 //! part of the round that is done.
 //!
-//! The display of the window ([`crate::scene::ZoomedRole::Display`]) draws its own fill, then the world a
+//! The zoomed display ([`crate::scene::ZoomedRole::Display`]) draws its own fill, then the world a
 //! second time: a `CLIP` with its outline, the commands of each layer in world space that is not of the
-//! window itself, and an `UNCLIP`. In them, the box of the small frame goes to the corners of the display.
+//! zoomed camera itself, and an `UNCLIP`. In them, the box of the small frame goes to the corners of the
+//! display.
 //!
 //! The sampler keeps its buffers ([`Sampler::new`] sizes them for the frame that needs the most):
 //! after the first frame, a frame allocates only for the kinds that compute a path with the
@@ -230,7 +231,7 @@ fn geometry_words(scene: &SceneView, seg: &SegmentRef) -> u32 {
 /// Appends the commands of `text` (after its clear) to `commands`, under the transform `m`. An
 /// outline of the scene of `text` (a path id that is not 0) is copied into `geometry` and drawn
 /// with id 0: a painter resolves an id in one scene only, and the geometry of a frame is its own.
-/// Only the fills and the strokes of `text` draw: a text scene has no picture and no window.
+/// Only the fills and the strokes of `text` draw: a text scene has no picture and no zoomed display.
 fn copy_frame(text: &OwnedFrame, m: Affine, commands: &mut Vec<u32>, geometry: &mut Vec<u32>) {
     if text.commands.len() <= 4 || text.words.is_empty() {
         return;
@@ -315,7 +316,7 @@ impl Sampler {
             }
             most as usize
         };
-        // A window draws the layers a second time.
+        // A zoomed display draws the layers a second time.
         let times = if scene.zoomed_displays() { 2 } else { 1 };
         let clip = (op::CLIP_WORDS + op::UNCLIP_WORDS) as usize * (times - 1);
         let commands_most = 4 + clip + times * LAYER_WORDS * peak(&mut events);
@@ -659,7 +660,7 @@ fn camera_frame_at(scene: &SceneView, t: f64, clocks: &mut Clocks) -> Option<Aff
     (to_screen != IDENTITY).then_some(to_screen)
 }
 
-/// The view of `segments` (those of the camera frame or of the small frame of the window) at time `t`:
+/// The view of `segments` (those of the camera frame or of the small frame of the zoomed camera) at time `t`:
 /// its centre, its width and its height. With no segment, it is the full picture.
 fn view_at(scene: &SceneView, segments: (u32, u32), t: f64, clocks: &mut Clocks) -> [f64; 4] {
     if segments.1 == 0 {
@@ -683,10 +684,10 @@ fn view_at(scene: &SceneView, segments: (u32, u32), t: f64, clocks: &mut Clocks)
     }
 }
 
-/// The flags of a layer that the window does not show: it shows only the world, without itself.
+/// The flags of a layer that the zoomed display does not show: it shows only the world, without itself.
 const NOT_ZOOMED: u32 = FIXED_IN_FRAME | ZOOMED_MEMBER | ZOOMED_DISPLAY | LOOP;
 
-/// The window at one time.
+/// The zoomed display at one time.
 struct ZoomedNow {
     /// The path of the display, and the transform that places it, as in [`Drawn`].
     path: [u32; 2],
@@ -697,7 +698,7 @@ struct ZoomedNow {
     opacity: f64,
 }
 
-/// The window of the display `layer` at time `t`; none when it does not show, or when a path that an
+/// The zoomed display `layer` at time `t`; none when it does not show, or when a path that an
 /// animation draws has not its three corners yet.
 fn zoomed_at(scene: &SceneView, layer: &LayerRef, t: f64, out: &mut Out) -> Option<ZoomedNow> {
     let (drawn, _) = drawn_in_loop(scene, layer, t, out)?;
@@ -854,9 +855,8 @@ fn picture(scene: &SceneView, layer: &LayerRef, t: f64, (view, by): (Affine, f64
 
 /// The largest scale of each picture of `scene` on the frames where it shows: for picture `i`,
 /// the most length of the first column (`a`, `b`) and of the second column (`c`, `d`) of the
-/// transforms of its [`op::PICTURE`] commands, over every frame, with the ambient motion, in the window
-/// too. So picture `i`
-/// is never shown larger than `width × reach[i][0]` by `height × reach[i][1]` pixels of the
+/// transforms of its [`op::PICTURE`] commands, over every frame, with the ambient motion, in the
+/// zoomed display too. So picture `i` is never shown larger than `width × reach[i][0]` by `height × reach[i][1]` pixels of the
 /// frame. A picture that never shows has `[0, 0]`. It reads the picture layers only, at each
 /// 1/60 second. Between two of these moments a picture can be larger by a part of one step: a texture
 /// needs no more. The scene has the result ([`PictureRef::reach`](crate::binary::PictureRef::reach)).

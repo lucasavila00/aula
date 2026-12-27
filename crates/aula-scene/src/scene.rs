@@ -8,8 +8,8 @@
 //!   that is not in screen space;
 //! - where the camera frame is, when the chapter moves it ([`Scene::camera_frame`]): the part of
 //!   the scene that the frame of the picture shows;
-//! - where the small frame of the window is ([`Scene::zoomed_frame`]): the part of the scene that the
-//!   window shows larger, on its display ([`ZoomedRole::Display`]);
+//! - where the small frame of the zoomed camera is ([`Scene::zoomed_frame`]): the part of the scene that
+//!   the zoomed display ([`ZoomedRole::Display`]) shows larger;
 //! - the layers, from bottom to top. A layer is one leaf on screen: it shows when
 //!   `start <= time < stop`. A layer has its segments in time order ([`Segment`]). A
 //!   loop layer draws nothing: it places the layers that are in it ([`LoopLayer`]). A picture
@@ -331,13 +331,13 @@ impl Content {
     }
 }
 
-/// What a layer is of the window (`s.zoomedDisplay`).
+/// What a layer is of the zoomed camera (`s.zoomedCamera`, `s.zoomedDisplay`).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum ZoomedRole {
-    /// An object of the scene: the window shows it.
+    /// An object of the scene: the zoomed display shows it.
     #[default]
     Not,
-    /// The small frame, or a member of the display: the window does not show it.
+    /// The small frame, or a member of the zoomed display, which does not show it.
     Member,
     /// The display. The first three vertices of its outline are its top right, its top left and its
     /// bottom left corner. After its fill, the part of the scene in [`Scene::zoomed_frame`] is drawn
@@ -354,7 +354,7 @@ pub struct Layer {
     pub stop: f64,
     /// In screen space: the ambient motion does not move it.
     pub fixed_in_frame: bool,
-    /// What it is of the window.
+    /// What it is of the zoomed camera.
     pub zoomed: ZoomedRole,
     /// The loop layer that it is in, by its place in [`Scene::layers`]; none for a layer of the
     /// frame. The two show at the same times.
@@ -399,7 +399,7 @@ pub struct AmbientMotionKey {
     pub ease: [f64; 4],
 }
 
-/// A rectangle of the scene that the camera or the window shows, in the pixels of the full picture.
+/// A rectangle of the scene that the camera or the zoomed display shows, in the pixels of the full picture.
 /// That of the camera has the shape of the frame.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct View {
@@ -451,7 +451,7 @@ pub enum ViewKind {
     },
 }
 
-/// A segment of the view of the camera or of the window: it says where the view is after the time
+/// A segment of the view of the camera or of the zoomed camera: it says where the view is after the time
 /// `from` (the first one also before it).
 #[derive(Clone, Debug, PartialEq)]
 pub struct ViewSegment {
@@ -494,8 +494,8 @@ pub struct Scene {
     pub ambient_motion: Vec<AmbientMotionKey>,
     /// Where the camera frame is, in time order; none: the full picture for the whole chapter.
     pub camera_frame: Vec<ViewSegment>,
-    /// Where the small frame of the window is, in time order; none: the full picture for the whole
-    /// chapter, or no window.
+    /// Where the small frame of the zoomed camera is, in time order; none: the full picture for the whole
+    /// chapter, or no zoomed camera.
     pub zoomed_frame: Vec<ViewSegment>,
     /// The layers, from bottom to top.
     pub layers: Vec<Layer>,
@@ -876,7 +876,7 @@ impl Recording {
         }
     }
 
-    /// What the leaf `id` is of the window.
+    /// What the leaf `id` is of the zoomed camera.
     fn zoomed_role(&self, id: usize) -> ZoomedRole {
         match &self.zoomed {
             Some(zoomed) if zoomed.display.id() == id => ZoomedRole::Display,
@@ -890,7 +890,7 @@ impl Recording {
         self.view_segments(self.camera_frame.as_ref())
     }
 
-    /// Where the view of the window is ([`Recording::view_segments`]).
+    /// Where the view of the zoomed camera is ([`Recording::view_segments`]).
     fn zoomed_frame(&self) -> Vec<ViewSegment> {
         self.view_segments(self.zoomed.as_ref().map(|zoomed| &zoomed.view))
     }

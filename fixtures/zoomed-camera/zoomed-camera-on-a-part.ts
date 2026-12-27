@@ -1,11 +1,11 @@
 import { m, AulaChapter, paragraph, say, show } from "@beff/aula";
 import logo from "./pictures/logo.svg";
 
-// The golden frame window: the window has a picture file, a shape that its edge cuts, a text and a stroke, each a
+// The golden frame zoomed-camera: the zoomed display has a picture file, a shape that its edge cuts, a text and a stroke, each a
 // second time and larger, and the camera is close.
 export default AulaChapter({
-  id: "a-window-on-a-part",
-  heading: say`A window on a part`,
+  id: "zoomed-camera-on-a-part",
+  heading: say`Zoom on a small part`,
   metaphor: "a magnifying glass over a map.",
   ambientMotion: "breathe",
   timeline: () => {
@@ -22,8 +22,8 @@ export default AulaChapter({
       }),
 
       paragraph(),
-      say`A window shows this part larger, next to the map.`,
-      show`a window shows the part larger``50%`((s) => {
+      say`A rectangle shows this part larger, next to the map.`,
+      show`the zoomed display shows the part larger``50%`((s) => {
         s.zoomedDisplay.stretchToFitWidth(3.2).stretchToFitHeight(2.4).toCorner(m.UR, { buff: 0.8 });
         s.zoomedCamera.frame.stretchToFitWidth(1.8).stretchToFitHeight(1.35).moveTo([-3, 0.6]);
         s.activateZooming({ animate: true });

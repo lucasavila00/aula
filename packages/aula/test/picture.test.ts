@@ -191,7 +191,7 @@ describe("aula check", () => {
     // 2 units high and 4 wide: 360 pixels across in the 720p export (60.05 a unit), times 1.02 for
     // the most zoom of the ambient motion. The rule picture-too-large of @beff/aula-method reads them.
     expect(await sized((s, logo) => s.play(logo.animate.scale(30)))).toEqual(["pictures/logo.svg: 11025×5512"]);
-    // The window shows 0.5 units of the picture on 3 units.
+    // The zoomed display shows 0.5 units of the picture on 3 units.
     const seen = await sized((s) => {
       s.zoomedCamera.frame.stretchToFitWidth(0.5).stretchToFitHeight(0.5);
       s.activateZooming();

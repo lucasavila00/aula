@@ -54,7 +54,7 @@ pub struct Stage {
     pub outbox: Outbox,
     /// The camera frame, from its first use ([`Stage::camera_frame`]).
     pub(crate) camera_frame: Option<Mob>,
-    /// The window, from its first use ([`Stage::zoomed`]).
+    /// The zoomed camera, from its first use ([`Stage::zoomed`]).
     pub(crate) zoomed: Option<crate::zoomed::Zoomed>,
 }
 

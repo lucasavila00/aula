@@ -181,7 +181,7 @@ pub struct Outbox {
     routes: Vec<usize>,
     /// An animation changes an object that the sink must read on each step ([`Outbox::reads_steps`]).
     reads_steps: bool,
-    /// The small frame of the window ([`Outbox::read_in_steps`]).
+    /// The small frame of the zoomed camera ([`Outbox::read_in_steps`]).
     read: Option<usize>,
 }
 
@@ -272,7 +272,7 @@ impl Outbox {
     }
 
     /// Whether an animation since the last [`Outbox::take`] changes the camera frame in a way that it
-    /// did not declare, or changes the small frame of the window: the sink must see each step.
+    /// did not declare, or changes the small frame of the zoomed camera: the sink must see each step.
     pub fn reads_steps(&self) -> bool {
         self.reads_steps
     }

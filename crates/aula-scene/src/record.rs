@@ -377,9 +377,9 @@ pub struct Recording {
     pub(crate) fixed_in_frame: IdSet,
     /// The camera frame of the chapter, from its first use: a leaf that no layer draws.
     pub(crate) camera_frame: Option<Mob>,
-    /// The window of the chapter, from its first use. Its view is a leaf that no layer draws.
+    /// The zoomed camera of the chapter, from its first use. Its view is a leaf that no layer draws.
     pub(crate) zoomed: Option<Zoomed>,
-    /// The leaves of the window: its small frame and its display, with the members that they had.
+    /// The leaves of the zoomed camera: its small frame and its display, with the members that they had.
     pub(crate) zoomed_members: IdSet,
     /// The keys of the ambient motion ([`aula_stage::ambient_motion`]): with keys, the file
     /// has an ambient motion layer, and it is the parent of each layer that is not in screen space.
@@ -842,7 +842,7 @@ impl Recording {
         self.pool.give(std::mem::replace(&mut self.spans[s].last, l));
     }
 
-    /// True for the leaf of the camera frame and for that of the view of the window.
+    /// True for the leaf of the camera frame and for that of the view of the zoomed camera.
     pub(crate) fn is_view(&self, id: usize) -> bool {
         let is = |view: &Mob| view.id() == id;
         self.camera_frame.as_ref().is_some_and(is)

@@ -191,7 +191,7 @@ pub trait FrameSink {
     /// The chapter uses its camera frame ([`Chapter::camera_frame`]) from the next step on: the sink
     /// reads where it is on each step.
     fn camera_frame(&mut self, _frame: &Mob) {}
-    /// The chapter uses its window ([`Chapter::zoomed`]), with these members, from the next step on: the
+    /// The chapter uses its zoomed camera ([`Chapter::zoomed`]), with these members, from the next step on: the
     /// sink reads where its view is on each step.
     fn zoomed(&mut self, _zoomed: &Zoomed) {}
     /// The chapter line of the call that draws the next frames.
@@ -1278,7 +1278,7 @@ impl Chapter {
         }
     }
 
-    /// Runs the updaters of a step, looks at the shape of the camera frame on it, and gives the window
+    /// Runs the updaters of a step, looks at the shape of the camera frame on it, and gives the zoomed camera
     /// the place of its small frame.
     fn update_stage(&mut self) {
         self.stage.update();
@@ -1421,7 +1421,7 @@ impl Chapter {
         self.within_limits(&place)
     }
 
-    /// Gives the sink the leaves of the objects in screen space and of the window as they are now, before
+    /// Gives the sink the leaves of the objects in screen space and of the zoomed camera as they are now, before
     /// a call draws frames: such an object can get new leaves after its call (`become` in an updater), and
     /// the limit of the shapes of a frame does not count those in screen space.
     fn renew_leaves(&mut self) {
@@ -1674,7 +1674,7 @@ impl Chapter {
     /// ambient motion does not move them (Manim `ThreeDScene.add_fixed_in_frame_mobjects`). Every other
     /// object is in world space. The notice of the video is in screen space. `clear`, `canvas` and
     /// `mobjects` are for world space only, and the facts of the stage mark an object in screen space.
-    /// An error for an object of the window.
+    /// An error for the small frame and for the zoomed display.
     pub fn add_fixed_in_frame(&mut self, mobs: &[Mob]) -> Result<(), Breach> {
         self.stage.check_fixed_in_frame(mobs)?;
         self.fix_in_frame(mobs);
@@ -1704,7 +1704,7 @@ impl Chapter {
         frame
     }
 
-    /// The window of the chapter (Manim `ZoomedScene`): its small frame and its display, the same objects
+    /// The zoomed camera of the chapter (Manim `ZoomedScene`): its small frame and its display, the same objects
     /// in the whole chapter. They are not on the stage until the chapter adds them.
     pub fn zoomed(&mut self) -> &Zoomed {
         let background = self.background;
