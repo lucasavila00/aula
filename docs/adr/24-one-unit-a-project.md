@@ -2,7 +2,7 @@
 
 ## Decision
 
-A project is a folder with `aula.json`, with all its rules: its entry module, its theme, its `base`, its language, its kit and its videos. aula has no other name for it. In aula-cloud, one git repository is one project, with `aula.json` at its top. aula-cloud adds no shape of its own.
+A project is a folder with `aula.json`, with all its rules: its entry module, its theme, its language, its aula-cloud install (`cloud`), its kit and its videos. aula has no other name for it. In aula-cloud, one git repository is one project, with `aula.json` at its top. aula-cloud adds no shape of its own.
 
 | aula-cloud shows | It is |
 | --- | --- |

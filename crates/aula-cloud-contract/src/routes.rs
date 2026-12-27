@@ -248,8 +248,6 @@ routes! {
         WRITE_MESSAGE: "/actions/thread/write" (WriteMessage), Person;
         SHOW_CLOSED_COMMENTS: "/actions/comments/closed" (ShowClosedComments), Person;
         SHOW_COMMITS: "/actions/commits/show" (ShowCommits), Person;
-        SHOW_CODE_COMMITS: "/actions/code/commits" (ShowCodeCommits), Person;
-        SHOW_CODE_COMMIT: "/actions/code/commit" (ShowCodeCommit), Person;
         SHOW_BUILDS: "/actions/builds/show" (ShowBuilds), Person;
         SHOW_WARNINGS: "/actions/build/warnings" (ShowWarnings), Person;
         SHOW_ACTIVITY: "/actions/activity/show" (ShowActivity), Person;

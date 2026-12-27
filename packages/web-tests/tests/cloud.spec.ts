@@ -3200,12 +3200,13 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     ).toBeVisible();
   });
 
-  await step("the Code tab shows the files and the commits", async () => {
+  await step("the Code tab shows the files, and its tab Commits opens the page of the commits", async () => {
     await page.goto(`${APP}/projects/finance`);
     await page.getByRole("tab", { name: "Code", exact: true }).click();
     await page.waitForURL((url) => url.pathname.startsWith("/projects/finance/tree"));
     await expect(page.getByRole("main").getByRole("link", { name: "aula.json", exact: true })).toBeVisible();
     await page.getByRole("tab", { name: "Commits", exact: true }).click();
+    await page.waitForURL(`${APP}/projects/finance/commits/main`);
     await expect(page.getByRole("main").getByRole("link", { name: "two columns", exact: true }).first()).toBeVisible();
   });
 

@@ -35,7 +35,7 @@ export const storyCapabilities = Capabilities.create<CloudAppCapability>({
 
 type Post = typeof storyCapabilities.inertia.post;
 /** An action that the server did. `props` are those of the page that it gives. */
-export const doneWith =
+const doneWith =
   (props: object): Post =>
   async (_action, _body, options) => {
     options?.onSuccess?.({

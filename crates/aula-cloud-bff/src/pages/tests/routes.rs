@@ -116,8 +116,6 @@ impl Examples<'_> {
             Name::WRITE_MESSAGE => action!(WRITE_MESSAGE),
             Name::SHOW_CLOSED_COMMENTS => action!(SHOW_CLOSED_COMMENTS),
             Name::SHOW_COMMITS => action!(SHOW_COMMITS),
-            Name::SHOW_CODE_COMMITS => action!(SHOW_CODE_COMMITS),
-            Name::SHOW_CODE_COMMIT => action!(SHOW_CODE_COMMIT),
             Name::SHOW_BUILDS => action!(SHOW_BUILDS),
             Name::SHOW_WARNINGS => action!(SHOW_WARNINGS),
             Name::SHOW_ACTIVITY => action!(SHOW_ACTIVITY),

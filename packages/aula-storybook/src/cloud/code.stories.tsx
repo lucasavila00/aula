@@ -1,17 +1,17 @@
-// The Code page of the aula-cloud web app: the Kumo Artifacts file tree, file view and commits, with a signed-in user.
+// The Code page of the aula-cloud web app: the Kumo Artifacts file tree, and file view, with a signed-in user.
 import type { Meta, StoryObj } from "@storybook/react-vite";
 
 import { Code } from "../../../aula-cloud-client/src/pages.tsx";
 
-import { codeCommits, codeEmptyWriter, codeFileWriter, codeLongNames, codeTreeWriter } from "./fixtures.ts";
-import { doneWith, PageStory, storyCapabilities } from "./inertia.tsx";
+import { codeAtCommit, codeEmptyWriter, codeFileWriter, codeLongNames, codeTreeWriter } from "./fixtures.ts";
+import { PageStory, storyCapabilities } from "./inertia.tsx";
 
 const meta = {
   title: "Cloud/Code",
   component: Code,
   parameters: { layout: "fullscreen" },
   args: { capabilities: storyCapabilities },
-  render: (args) => <PageStory component={Code} name="Code" props={args} post={doneWith(codeCommits)} />,
+  render: (args) => <PageStory component={Code} name="Code" props={args} />,
 } satisfies Meta<typeof Code>;
 
 export default meta;
@@ -22,9 +22,4 @@ export const Empty: Story = { args: codeEmptyWriter };
 export const Typical: Story = { args: codeTreeWriter };
 export const File: Story = { args: codeFileWriter };
 export const LongNames: Story = { args: codeLongNames };
-export const Commits: Story = {
-  args: codeFileWriter,
-  play: async ({ canvas, userEvent }) => {
-    await userEvent.click(await canvas.findByRole("tab", { name: "Commits" }));
-  },
-};
+export const AtCommit: Story = { args: codeAtCommit };

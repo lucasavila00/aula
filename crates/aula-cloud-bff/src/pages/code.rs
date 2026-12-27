@@ -1,62 +1,40 @@
-//! The code of a project: the files at a ref, a file or a README, and the bytes of a file. The tab Commits of the page asks
-//! for its commits with the actions `ShowCodeCommits` and `ShowCodeCommit`.
+//! The code of a project: the files at a ref, a file or a README, and the bytes of a file.
 
 use aula_cloud_contract::{
-    BLOB, Base, CodeBranch, CodeChanges, CodeCommit, CodeCommitChanges, CodeCommits, CodeEntry,
-    CodeEntryKind, CodeFile, CodeLocation, CodePath, CodeProps, CodeTree, ProjectPath, RAW_CODE,
-    TREE, TREE_ROOT, code_key,
+    Base, CodeBranch, CodeChanges, CodeEntry, CodeEntryKind, CodeFile, CodeLocation, CodePath,
+    CodeProps, CodeTree, ProjectPath, RAW_CODE, code_key,
 };
-use aula_cloud_s2s_contract::{
-    ChangesOf, Commit, CommitId, Entry, Log, OneCommit, Paths, Tree, text_of,
-};
+use aula_cloud_s2s_contract::{ChangesOf, CommitId, Entry, Paths, Tree, text_of};
 use aula_cloud_store::projects::Project;
-use aula_cloud_store::records::VersionRow;
 use aula_inertia::{Reply, Request};
 use axum::extract;
 use axum::http::{HeaderName, HeaderValue, header};
 use axum::response::{IntoResponse as _, Response};
 
 use super::WebApp;
-use super::drafts::person_of;
-use super::view::{View, head, iso_time, missing};
+use super::view::{View, head, missing};
 use crate::answer::Failure;
 
-/// The number of the commits that the tab Commits adds each time.
-const COMMITS: usize = 50;
 /// The most bytes of a file that the page shows.
 const FILE_BYTES: usize = 4 << 20;
 
 /// What the link of a page of the code names.
-pub struct Place {
-    pub address: String,
+struct Place {
+    address: String,
     /// A ref, then a path. Empty: the root folder of `main`.
     path: String,
     /// Whether the path is that of a file.
     is_file: bool,
 }
 
-impl Place {
-    /// The place of the page at the path `link`.
-    pub fn read(link: &str) -> Option<Self> {
-        let folder = |CodePath { address, path }| Self { address, path, is_file: false };
-        let root = TREE_ROOT.read(link).map(|ProjectPath { address }| root_of(address));
-        let file = || Some(Self { is_file: true, ..folder(BLOB.read(link)?) });
-        root.or_else(|| TREE.read(link).map(folder)).or_else(file)
-    }
-}
-
-const fn root_of(address: String) -> Place {
-    Place { address, path: String::new(), is_file: false }
-}
-
 pub async fn root(
     _: WebApp,
     view: View,
     _: Request,
-    path: ProjectPath,
+    ProjectPath { address }: ProjectPath,
     (): (),
 ) -> Result<CodeProps, Reply> {
-    page(&view, root_of(path.address)).await
+    page(&view, Place { address, path: String::new(), is_file: false }).await
 }
 
 /// A folder at a ref.
@@ -81,8 +59,8 @@ pub async fn file(
     page(&view, Place { address, path, is_file: true }).await
 }
 
-/// The page of a place, with no commits.
-pub async fn page(view: &View, place: Place) -> Result<CodeProps, Reply> {
+/// The page of a place.
+async fn page(view: &View, place: Place) -> Result<CodeProps, Reply> {
     let project = view.project(&place.address).await?;
     let branches = branches(view, &project).await?;
     let (at, path) = split(&branches, &place.path);
@@ -97,8 +75,6 @@ pub async fn page(view: &View, place: Place) -> Result<CodeProps, Reply> {
         branches: Vec::new(),
         tree: None,
         file: None,
-        commits: None,
-        commit: None,
     };
     let commit = commit_at(&branches, &at);
     if commit.is_none() && at == "main" {
@@ -146,41 +122,6 @@ pub async fn page(view: &View, place: Place) -> Result<CodeProps, Reply> {
     props.location = Some(CodeLocation { repo, at, path: Some(folder), file });
     props.branches = branches;
     Ok(props)
-}
-
-/// The commits of a ref after the first `offset` ones.
-pub async fn commits(
-    view: &View,
-    project: &Project,
-    at: &str,
-    offset: usize,
-) -> Result<CodeCommits, Failure> {
-    let server = &view.server;
-    let repository = project.id.repository().clone();
-    let log = Log { repository, at: at.to_owned(), offset, limit: Some(COMMITS + 1) };
-    let mut log = server.git.call(log).await?;
-    let more = log.len() > COMMITS;
-    log.truncate(COMMITS);
-    let versions = server.store.versions(&project.id).await?;
-    Ok(CodeCommits { items: log.iter().map(|commit| row(commit, &versions)).collect(), more })
-}
-
-/// A commit and its changes, or `None` when there is no such commit.
-pub async fn commit(
-    view: &View,
-    project: &Project,
-    commit: &str,
-) -> Result<Option<CodeCommitChanges>, Failure> {
-    let server = &view.server;
-    let Some(id) = CommitId::parse(commit) else { return Ok(None) };
-    let repository = project.id.repository();
-    let commit = OneCommit { repository: repository.clone(), commit: id.clone() };
-    let Some(commit) = server.git.call(commit).await? else { return Ok(None) };
-    let versions = server.store.versions(&project.id).await?;
-    let base = commit.parents.first().cloned();
-    let changes = ChangesOf { repository: repository.clone(), base, head: id };
-    let changes = server.git.call(changes).await?;
-    Ok(Some(CodeCommitChanges { commit: row(&commit, &versions), changes }))
 }
 
 impl View {
@@ -329,17 +270,6 @@ fn sorted(mut entries: Vec<Entry>) -> Vec<Entry> {
 fn is_readme(entry: &Entry) -> bool {
     const NAMES: [&str; 4] = ["readme", "readme.md", "readme.markdown", "readme.txt"];
     entry.kind == CodeEntryKind::Blob && NAMES.contains(&&*entry.name.to_ascii_lowercase())
-}
-
-/// A commit. Its author is the checked person (`person_of`), not the author that the commit names.
-fn row(commit: &Commit, versions: &[VersionRow]) -> CodeCommit {
-    CodeCommit {
-        hash: commit.id.to_string(),
-        message: commit.message.clone(),
-        author: person_of(commit, versions).to_owned(),
-        time: iso_time(commit.committer.time),
-        parents: commit.parents.iter().map(ToString::to_string).collect(),
-    }
 }
 
 /// The drafts, then `main` when it has a version.

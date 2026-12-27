@@ -75,8 +75,6 @@ impl Routes {
             WRITE_MESSAGE: action_handler(actions::write_message),
             SHOW_CLOSED_COMMENTS: action_handler(actions::show_closed_comments),
             SHOW_COMMITS: action_handler(actions::show_commits),
-            SHOW_CODE_COMMITS: action_handler(actions::show_code_commits),
-            SHOW_CODE_COMMIT: action_handler(actions::show_code_commit),
             SHOW_BUILDS: action_handler(actions::show_builds),
             SHOW_WARNINGS: action_handler(actions::show_warnings),
             SHOW_ACTIVITY: action_handler(actions::show_activity),

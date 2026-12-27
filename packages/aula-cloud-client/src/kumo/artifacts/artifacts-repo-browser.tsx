@@ -597,11 +597,13 @@ export function ArtifactsRepoTabs({ className }: { className?: string }) {
   if (hasCompare) {
     items.push({ value: "compare", label: labels.compare, icon: GitDiffIcon });
   }
-  items.push({
-    value: "commits",
-    label: labels.commits,
-    icon: GitCommitIcon,
-  });
+  if (props.commitsTab) {
+    items.push({
+      value: "commits",
+      label: labels.commits,
+      icon: GitCommitIcon,
+    });
+  }
   if (props.tokens) {
     items.push({ value: "tokens", label: labels.tokens, icon: LockSimpleIcon });
   }

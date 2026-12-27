@@ -98,12 +98,8 @@ async fn only_an_admin_with_the_setting_opens_the_pages() {
     assert_eq!(install.sees("bruno", video).await.status, StatusCode::OK);
     install.archive().await;
 
-    // The actions of the Code page only read.
-    let link = "/projects/finance/tree";
-    let code = [
-        ("code/commits", json!({ "link": link, "at": "main", "offset": 0 })),
-        ("code/commit", json!({ "link": link, "commit": finance.main })),
-    ];
+    // This action only reads.
+    let commits = json!({ "address": "finance", "branch": "main", "cursor": null });
     // Bruno, also with the setting in the database, and Ana with the setting off: there is no project.
     let hidden = async |person: &str| {
         for path in &paths {
@@ -118,11 +114,9 @@ async fn only_an_admin_with_the_setting_opens_the_pages() {
                 assert_eq!((answer.body, answer.headers), (none.body, none.headers), "{path}");
             }
         }
-        for (action, body) in &code {
-            let (status, page) = install.act_of(person, action, body.clone()).await;
-            let no_project = (StatusCode::NOT_FOUND, &json!(NO_PROJECT));
-            assert_eq!((status, &page["props"]["message"]), no_project, "{action}");
-        }
+        let (status, page) = install.act_of(person, "commits/show", commits.clone()).await;
+        let no_project = (StatusCode::NOT_FOUND, &json!(NO_PROJECT));
+        assert_eq!((status, &page["props"]["message"]), no_project);
         let gone = install.sees(person, video).await;
         assert_eq!(gone, install.sees(person, &format!("/v/{NO_LINK_ID}")).await);
         assert_eq!(gone.status, StatusCode::NOT_FOUND, "{gone:?}");
@@ -164,9 +158,7 @@ async fn only_an_admin_with_the_setting_opens_the_pages() {
     assert_eq!(props["builds"]["total"], json!(2));
     let (_, props) = install.page(&format!("/projects/finance/commit/{}", finance.draft)).await;
     assert_eq!(props["retryable"], json!(false));
-    for (action, body) in &code {
-        assert_eq!(install.act(action, body.clone()).await.0, StatusCode::OK, "{action}");
-    }
+    assert_eq!(install.act("commits/show", commits.clone()).await.0, StatusCode::OK);
     let (_, activity) = install.page("/activity").await;
     assert_eq!(activity["activity"]["items"][0]["href"], "/projects/finance");
 
@@ -371,8 +363,6 @@ async fn the_agent_of_an_admin_reads_and_nobody_writes() {
         "project/create",
         "comments/closed",
         "commits/show",
-        "code/commits",
-        "code/commit",
         "build/warnings",
         // The two work on a build of an archived project, which has a place in the queue.
         "build/stop",
