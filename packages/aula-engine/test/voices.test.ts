@@ -14,11 +14,10 @@ test("the catalog has the languages, the voices and the shared numbers", { timeo
   const catalog = await getCatalogMemoized(bag);
   expect(await getCatalogMemoized(bag)).toBe(catalog);
   expect(catalog.languages.map((row) => row.language)).toEqual(["en", "pt-BR", "es"]);
-  expect(catalogLanguage(catalog, "es").locales).toEqual(["es-419"]);
-  expect(catalog.voices[0]?.id).toBe("aula/george");
+  expect(catalogLanguage(catalog, "es").defaultVoice).toBe("aula/dora-es");
   expect(catalog.languages.map((row) => row.defaultVoice)).toEqual(["aula/george", "aula/dora-pt", "aula/dora-es"]);
   expect(getEngine(bag).site.defaultVoice("pt-BR")).toBe("aula/dora-pt");
-  expect(catalog.voices.map((voice) => voice.id)).toContain("phonon/hugh");
+  expect(catalog.voices.map((voice) => voice.id)).toEqual(["aula/george", "aula/dora-pt", "aula/dora-es"]);
   expect({
     rate: catalog.sampleRate,
     fps: catalog.fps,
@@ -30,7 +29,6 @@ test("the catalog has the languages, the voices and the shared numbers", { timeo
     frame: 1 / 60,
     words: 22,
   });
-  // The engine speaks a voice with files. A voice with none is of the speech server.
-  expect(catalogVoice(catalog, "phonon/hugh").files).toEqual([]);
+  expect(catalogVoice(catalog, "aula/george").files).toHaveLength(1);
   expect(() => catalogVoice(catalog, "nope")).toThrow("the catalog has no voice nope");
 });

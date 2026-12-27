@@ -392,6 +392,7 @@ dependencies = [
  "chrono",
  "getrandom 0.4.4",
  "jsonc-parser",
+ "reqwest",
  "serde",
  "serde_json",
  "sha2 0.10.9",

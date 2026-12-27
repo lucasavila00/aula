@@ -2,17 +2,14 @@
   "languages": [
     {
       "language": "en",
-      "locales": ["en-GB", "en-US"],
       "defaultVoice": "aula/george"
     },
     {
       "language": "pt-BR",
-      "locales": ["pt-BR"],
       "defaultVoice": "aula/dora-pt"
     },
     {
       "language": "es",
-      "locales": ["es-419"],
       "defaultVoice": "aula/dora-es"
     }
   ],
@@ -32,7 +29,7 @@
           "sha256": "473addc5bd1a0e558156e031e5a4daf22afc6c788ac5fd5f610400319703cf58"
         }
       ],
-      "cache": 11
+      "version": "11"
     },
     {
       "id": "aula/dora-pt",
@@ -49,7 +46,7 @@
           "sha256": "cc929f360f6b9c4bba035b898bec6872171b1817f4262655ac2576c14170b795"
         }
       ],
-      "cache": 8
+      "version": "8"
     },
     {
       "id": "aula/dora-es",
@@ -66,257 +63,7 @@
           "sha256": "476f560d664e09f99ed61e7922a90bb054a6f19a6362dbbb08458af7e5ce83c5"
         }
       ],
-      "cache": 8
-    },
-    {
-      "id": "phonon/zoey",
-      "locale": "en-US",
-      "name": "Zoey",
-      "gender": "female",
-      "description": "Playful, upbeat and Gen Z energy voice with a standard American accent. Perfect for engaging conversations!",
-      "license": "Apache-2.0",
-      "files": [],
-      "cache": 1
-    },
-    {
-      "id": "phonon/juniper",
-      "locale": "en-US",
-      "name": "Juniper",
-      "gender": "female",
-      "description": "Cheerful presence with real resonance under it, personable when the copy turns intimate and decisive on the final line.",
-      "license": "Apache-2.0",
-      "files": [],
-      "cache": 1
-    },
-    {
-      "id": "phonon/everly",
-      "locale": "en-US",
-      "name": "Everly",
-      "gender": "female",
-      "description": "Rounded, soft-edged tone with gentle lift at the end of phrases and an easy, relaxed delivery.",
-      "license": "Apache-2.0",
-      "files": [],
-      "cache": 1
-    },
-    {
-      "id": "phonon/harper",
-      "locale": "en-US",
-      "name": "Harper",
-      "gender": "female",
-      "description": "Modern, confident and friendly voice with a standard American accent.",
-      "license": "Apache-2.0",
-      "files": [],
-      "cache": 1
-    },
-    {
-      "id": "phonon/hadley",
-      "locale": "en-US",
-      "name": "Hadley",
-      "gender": "female",
-      "description": "Settled, even-toned and genuinely kind, with crisp consonants that hold up over a handset.",
-      "license": "Apache-2.0",
-      "files": [],
-      "cache": 1
-    },
-    {
-      "id": "phonon/delia",
-      "locale": "en-US",
-      "name": "Delia",
-      "gender": "female",
-      "description": "Low, grounded and quick to the point, with a sincerity that keeps an apology honest.",
-      "license": "Apache-2.0",
-      "files": [],
-      "cache": 1
-    },
-    {
-      "id": "phonon/easton",
-      "locale": "en-US",
-      "name": "Easton",
-      "gender": "male",
-      "description": "Punchy and close in, with crisp consonant attack that cuts through a music bed and pitch that lifts across each line.",
-      "license": "Apache-2.0",
-      "files": [],
-      "cache": 1
-    },
-    {
-      "id": "phonon/micah",
-      "locale": "en-US",
-      "name": "Micah",
-      "gender": "male",
-      "description": "Buoyant and high in energy, with a playful lift at the ends of phrases and clean attack that survives a loud mix.",
-      "license": "Apache-2.0",
-      "files": [],
-      "cache": 1
-    },
-    {
-      "id": "phonon/trevor",
-      "locale": "en-US",
-      "name": "Trevor",
-      "gender": "male",
-      "description": "Buoyant energy over a resonant mid-low core, phrases landing softly and consonants cutting through a handset.",
-      "license": "Apache-2.0",
-      "files": [],
-      "cache": 1
-    },
-    {
-      "id": "phonon/russell",
-      "locale": "en-US",
-      "name": "Russell",
-      "gender": "male",
-      "description": "A high-energy American adult voice that pushes and encourages with the intensity of someone who genuinely believes in you.",
-      "license": "Apache-2.0",
-      "files": [],
-      "cache": 1
-    },
-    {
-      "id": "phonon/preston",
-      "locale": "en-US",
-      "name": "Preston",
-      "gender": "male",
-      "description": "Trim, focused delivery with clean edges on every consonant and a steady, low-set core that carries through phone bandwidth.",
-      "license": "Apache-2.0",
-      "files": [],
-      "cache": 1
-    },
-    {
-      "id": "phonon/miles",
-      "locale": "en-US",
-      "name": "Miles",
-      "gender": "male",
-      "description": "Resonant and decisive, with genuine dynamic range, dropping right down for one clause then driving back up.",
-      "license": "Apache-2.0",
-      "files": [],
-      "cache": 1
-    },
-    {
-      "id": "phonon/maeve",
-      "locale": "en-GB",
-      "name": "Maeve",
-      "gender": "female",
-      "description": "A sparky, attentive British English adult voice that gets to the point with a smile. Ideal for fast, efficient customer support and helpful voice assistants.",
-      "license": "Apache-2.0",
-      "files": [],
-      "cache": 1
-    },
-    {
-      "id": "phonon/freya",
-      "locale": "en-GB",
-      "name": "Freya",
-      "gender": "female",
-      "description": "A young British voice, glossy and confident with fast, girly chatter and bubbly sparkle, perfect for a friendly receptionist or assistant.",
-      "license": "Apache-2.0",
-      "files": [],
-      "cache": 1
-    },
-    {
-      "id": "phonon/pippa",
-      "locale": "en-GB",
-      "name": "Pippa",
-      "gender": "female",
-      "description": "A confident, upbeat British English adult voice with infectious energy. Perfect for proactive assistants and motivating customer success calls.",
-      "license": "Apache-2.0",
-      "files": [],
-      "cache": 1
-    },
-    {
-      "id": "phonon/elodie-rose",
-      "locale": "en-GB",
-      "name": "Elodie-Rose",
-      "gender": "female",
-      "description": "A young British voice with sharp, enthusiastic energy and crisp articulation, sparky and to the point for customer support and care.",
-      "license": "Apache-2.0",
-      "files": [],
-      "cache": 1
-    },
-    {
-      "id": "phonon/imogen",
-      "locale": "en-GB",
-      "name": "Imogen",
-      "gender": "female",
-      "description": "A bubbly, friendly British English adult voice that puts callers instantly at ease. Great for onboarding assistants and warm concierge interactions.",
-      "license": "Apache-2.0",
-      "files": [],
-      "cache": 1
-    },
-    {
-      "id": "phonon/lottie",
-      "locale": "en-GB",
-      "name": "Lottie",
-      "gender": "female",
-      "description": "Sparky and to the point, high forward energy with clean edges on the consonants and the range to drop low for one line then climb back.",
-      "license": "Apache-2.0",
-      "files": [],
-      "cache": 1
-    },
-    {
-      "id": "phonon/alfie",
-      "locale": "en-GB",
-      "name": "Alfie",
-      "gender": "male",
-      "description": "Punchy and forward, with crisp consonant attack and a pitch that lifts across a line, sitting high over a music bed.",
-      "license": "Apache-2.0",
-      "files": [],
-      "cache": 1
-    },
-    {
-      "id": "phonon/hugh",
-      "locale": "en-GB",
-      "name": "Hugh",
-      "gender": "male",
-      "description": "Soft and close, airy in texture, with lively pitch movement and an attentive, sincere delivery.",
-      "license": "Apache-2.0",
-      "files": [],
-      "cache": 1
-    },
-    {
-      "id": "phonon/edwin",
-      "locale": "en-GB",
-      "name": "Edwin",
-      "gender": "male",
-      "description": "Efficient and firm, sincere in attention, with tidy articulation that holds up at phone bandwidth.",
-      "license": "Apache-2.0",
-      "files": [],
-      "cache": 1
-    },
-    {
-      "id": "phonon/spencer",
-      "locale": "en-GB",
-      "name": "Spencer",
-      "gender": "male",
-      "description": "Light and airy, sitting a touch higher, with crisp consonants and a slow, patient delivery.",
-      "license": "Apache-2.0",
-      "files": [],
-      "cache": 1
-    },
-    {
-      "id": "phonon/toby",
-      "locale": "en-GB",
-      "name": "Toby",
-      "gender": "male",
-      "description": "A sparky, attentive British English adult voice that gets to the point with a smile. Ideal for fast, efficient customer support and helpful voice assistants.",
-      "license": "Apache-2.0",
-      "files": [],
-      "cache": 1
-    },
-    {
-      "id": "phonon/teddy",
-      "locale": "en-GB",
-      "name": "Teddy",
-      "gender": "male",
-      "description": "Sparky and close in, quick off the mark, with firm consonants and the range to drop right down for a clause then come back up.",
-      "license": "Apache-2.0",
-      "files": [],
-      "cache": 1
-    },
-    {
-      "id": "phonon/bryony",
-      "locale": "en-GB",
-      "name": "Bryony",
-      "gender": "female",
-      "description": "Full, rich mid-range tones, softly relaxed and spoken close to the mic, moving briskly with light pitch play.",
-      "license": "Apache-2.0",
-      "files": [],
-      "cache": 1
+      "version": "8"
     }
   ],
   "sampleRate": 24000,

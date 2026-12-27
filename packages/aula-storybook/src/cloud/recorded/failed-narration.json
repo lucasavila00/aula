@@ -2,7 +2,7 @@
   "ms": 34637,
   "errors": [
     {
-      "message": "error[api-error]: the speech of \"When a new bond promises more, nobody pays the full price for the old one.\" failed: HTTP 502: the speech server gave no answer: error sending request for url (http://127.0.0.1:9/speech?voice=phonon%2Fzoey): client error (Connect): tcp connect error: Connection refused (os error 111)\nfix: fix the cause, and push again"
+      "message": "error[api-error]: the speech server refuses the sentence \"When a new bond promises more, nobody pays the full price for the old one.\": the provider does not speak a price\nfix: change the sentence, or give the video another voice"
     }
   ],
   "warnings": [],
@@ -278,12 +278,12 @@
     {
       "ms": 34619,
       "step": "narration",
-      "text": "error[api-error]: the speech of \"When a new bond promises more, nobody pays the full price for the old one.\" failed: HTTP 502: the speech server gave no answer: error sending request for url (http://127.0.0.1:9/speech?voice=phonon%2Fzoey): client error (Connect): tcp connect error: Connection refused (os error 111)"
+      "text": "error[api-error]: the speech server refuses the sentence \"When a new bond promises more, nobody pays the full price for the old one.\": the provider does not speak a price"
     },
     {
       "ms": 34619,
       "step": "narration",
-      "text": "fix: fix the cause, and push again"
+      "text": "fix: change the sentence, or give the video another voice"
     }
   ]
 }

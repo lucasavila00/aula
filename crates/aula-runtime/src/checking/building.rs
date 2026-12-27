@@ -18,7 +18,7 @@ use aula_contract::{
 };
 use aula_diagnostic::{Diagnostic, Severity, report};
 use aula_narration::script::VideoText;
-use aula_site::catalog::known_voice;
+use aula_site::catalog::voice;
 use aula_site::out::{earlier_site, is_list_name, site_line, site_out};
 use aula_site::paths::resolve;
 use aula_site::{
@@ -224,10 +224,10 @@ impl Checking {
         times: BuildTimes,
     ) -> Result<BuildMetadata, Failed> {
         let ProjectChecked { project, videos, .. } = checked;
-        let (mut cache_numbers, mut cues) = (BTreeMap::new(), Vec::new());
+        let (mut versions, mut cues) = (BTreeMap::new(), Vec::new());
         for Written { listed, cues: own, .. } in videos {
-            for voice in listed.voices() {
-                cache_numbers.insert(voice.clone(), known_voice(voice)?.cache);
+            for own in listed.voices().iter().filter_map(|id| voice(id)) {
+                versions.insert(own.id.to_owned(), own.version.to_owned());
             }
             for (chapter_number, own) in (0..).zip(own) {
                 for cue in own {
@@ -265,7 +265,7 @@ impl Checking {
             },
             videos: videos.iter().map(video).collect(),
             language: self.project.declared.json.language,
-            cache_numbers,
+            versions,
             cues,
             snapshot,
         }))

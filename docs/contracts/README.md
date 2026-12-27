@@ -10,6 +10,7 @@ A contract says what two programs exchange, or what a program stores.
 | [Public URLs](public-urls.md) | The URLs of aula-cloud, and which ones keep working after v1 |
 | [CDN](cdn.md) | The large files that a player loads |
 | [Voices](voices.md) | The ids of the voices, and who speaks each one |
+| [Speech server](speech-server.md) | The two requests of a server that speaks the voices that are not of aula |
 
 ## The rules
 

@@ -1077,15 +1077,16 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       ).status,
     ).toBe(404);
     expect(await listed("finance", "other-language")).toMatch(
-      /theme\.narration\.prebuiltVoices: "aula\/dora-pt" cannot speak a en video\s+fix: give a voice of en: aula\/george, /,
+      /theme\.narration\.prebuiltVoices: "aula\/dora-pt" cannot speak a en video\s+fix: give a voice of en, for example aula\/george/,
     );
     const noCloud = await listed("finance", "no-cloud");
     expect(noCloud).toContain('aula.json has no cloud: set "cloud": "');
     expect(noCloud).toMatch(/\) at git checkout\n/);
     const mute = await listed("finance", "mute");
     expect(mute).toMatch(/\) at narration\n/);
-    expect(mute).toContain("the speech server gave 500: ");
-    expect(mute).toMatch(/the test fails the text "[^"]*it owes xyzzy deposits\."/);
+    expect(mute).toMatch(
+      /the speech server refuses the sentence "[^"]*it owes xyzzy deposits\.": a word that the test refuses/,
+    );
     expect(mute).not.toContain("/videos/");
     // A build of the same cues again asks the speech server for none.
     const spoken = cloud.speechCalls;

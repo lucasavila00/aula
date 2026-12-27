@@ -9,7 +9,10 @@ use std::io;
 use std::os::unix::process::ExitStatusExt as _;
 use std::path::{Path, PathBuf};
 
-use aula_contract::{BUILD_FILE, MIX_FILE, MissingSpeech, PLAYER_LIST, PlayerList, SiteMix};
+use aula_contract::{
+    BUILD_FILE, MIX_FILE, MissingSpeech, PLAYER_LIST, PlayerList, ServerVoice, ServerVoices,
+    SiteMix, VOICES_FILE,
+};
 use tokio::io::AsyncReadExt as _;
 use tokio::process::{ChildStderr, ChildStdout, Command};
 use url::Url;
@@ -126,16 +129,19 @@ pub async fn player(
         .await
 }
 
-/// Runs `aula mix` for `site`, with the speech that `speech` gives by its name.
+/// Runs `aula mix` for `site`, with the voices `voices` of the speech server and the speech that `speech` gives by its name.
 pub async fn mix(
     install: &Install,
     site: &Site,
+    voices: &[ServerVoice],
     speech: impl Fn(&str) -> io::Result<File> + Send + 'static,
     say: Say<'_>,
 ) -> Result<Mixed, Failure> {
     let Site { program, work, .. } = site;
     let cache = cache(work);
-    let names = site.speech()?;
+    let names = site.speech(voices)?;
+    let voices =
+        serde_json::to_vec(&ServerVoices { voices: voices.to_vec() }).map_err(io::Error::from)?;
     let project = work.path().join(PROJECT);
     let (speech_folder, out_folder) = (format!("{MIX}/speech"), format!("{MIX}/out"));
     let (new, copies) = (project.join(MIX), project.join(&speech_folder));
@@ -144,6 +150,7 @@ pub async fn mix(
         // The commit can have it.
         clear(&new)?;
         fs::create_dir_all(&copies)?;
+        fs::write(copies.join(VOICES_FILE), voices)?;
         for MissingSpeech { hash, .. } in names {
             io::copy(&mut speech(&hash)?, &mut File::create(copies.join(hash))?)?;
         }

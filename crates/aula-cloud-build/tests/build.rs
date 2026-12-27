@@ -46,7 +46,7 @@ fn files(folder: &Path) -> BTreeMap<String, Vec<u8>> {
 #[tokio::test(flavor = "multi_thread")]
 async fn a_commit_gives_the_site_of_aula_build_and_its_audio() {
     let mut server = Server::start().await;
-    let theme = r#"export default { narration: { narrator: "phonon/zoey", prebuiltVoices: ["phonon/zoey", "aula/george"] } };"#;
+    let theme = r#"export default { narration: { narrator: "acme/zoey", prebuiltVoices: ["acme/zoey", "aula/george"] } };"#;
     server.files.insert("theme.ts".into(), theme.into());
     server.publish_program(&version(), &fs::read(support::aula()).unwrap(), false);
     // The server had another host name when a person wrote the commit.
@@ -94,7 +94,7 @@ async fn a_commit_gives_the_site_of_aula_build_and_its_audio() {
     });
     assert_eq!(said[..said.len() - 1], expected);
     assert!(said.last().unwrap().starts_with("dist/aula-build.json: 1 video, "), "{said:?}");
-    let mut site = one.result.unwrap();
+    let site = one.result.unwrap();
     assert_eq!(fs::read_dir(&server.install.programs).unwrap().count(), 1);
 
     // The site is that of a project with the address of the server.
@@ -108,7 +108,8 @@ async fn a_commit_gives_the_site_of_aula_build_and_its_audio() {
     assert_eq!(json!(site.metadata), json!(expected));
     assert_eq!(site.metadata.videos.len(), 1);
 
-    let speech = site.speech().unwrap();
+    let mut voices = support::voices().voices;
+    let speech = site.speech(&voices).unwrap();
     assert_eq!(speech.len(), 6);
     server.shared.requests.lock().unwrap().clear();
     let mut said = Vec::new();
@@ -127,7 +128,7 @@ async fn a_commit_gives_the_site_of_aula_build_and_its_audio() {
     let mut requests = server.shared.requests.lock().unwrap().clone();
     requests.sort();
     let sentences = ["A square.", "The first video.", "Vello draws a square."];
-    let expected = sentences.map(|text| format!("POST /speech?voice=phonon%2Fzoey {text}"));
+    let expected = sentences.map(support::asked);
     assert_eq!(requests, expected);
 
     // The final sounds and the scenes of a title card and a chapter by each of the two voices, the times of each voice,
@@ -136,7 +137,7 @@ async fn a_commit_gives_the_site_of_aula_build_and_its_audio() {
     let mut said = Vec::new();
     let mut say = |line: &str| said.push(line.to_owned());
     let stored = move |name: &str| fs::File::open(audio.join(name));
-    let mixed = mix(&server.install, &site, stored, &mut say).await;
+    let mixed = mix(&server.install, &site, &voices, stored, &mut say).await;
     assert_eq!((said.len(), &*said[0]), (9, "$ aula mix"));
     assert_eq!(said[7..], ["saved 4/4 chapters", "aula mix: 13 files"]);
     let step = mixed.steps[0].step;
@@ -146,7 +147,7 @@ async fn a_commit_gives_the_site_of_aula_build_and_its_audio() {
     assert!(video.files.iter().all(|name| mixed.folder.join(name).is_file()));
     let thumbnail = &video.thumbnail;
     assert!(thumbnail.ends_with(".png") && video.files.contains(thumbnail), "{thumbnail}");
-    assert_eq!(video.starts.keys().collect::<Vec<_>>(), ["aula/george", "phonon/zoey"]);
+    assert_eq!(video.starts.keys().collect::<Vec<_>>(), ["acme/zoey", "aula/george"]);
     // The one chapter has one paragraph, after its heading.
     for starts in video.starts.values() {
         let [chapter] = *starts.chapters else { panic!("{starts:?}") };
@@ -156,13 +157,13 @@ async fn a_commit_gives_the_site_of_aula_build_and_its_audio() {
     let requests = server.shared.requests.lock().unwrap().clone();
     assert!(!requests.iter().any(|request| request.contains("/speech")), "{requests:?}");
 
-    // A new cache number of a voice gives new names to the speech of that voice only.
-    *site.metadata.cache_numbers.get_mut("phonon/zoey").unwrap() += 1;
-    let next = site.speech().unwrap();
+    // Another version of a voice gives new names to the speech of that voice only.
+    voices[0].version = "2".to_owned();
+    let next = site.speech(&voices).unwrap();
     let new: Vec<_> =
         next.iter().filter(|one| !speech.iter().any(|old| old.hash == one.hash)).collect();
     assert_eq!(new.len(), 3);
-    assert!(new.iter().all(|one| one.key.voice == "phonon/zoey"));
+    assert!(new.iter().all(|one| one.key.voice == "acme/zoey"));
 }
 
 #[tokio::test(flavor = "multi_thread")]

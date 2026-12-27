@@ -59,6 +59,7 @@ pub mod projects;
 pub mod records;
 mod secrets;
 pub mod settings;
+pub mod speech_server;
 pub mod stored;
 mod time;
 

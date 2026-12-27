@@ -1,12 +1,13 @@
 // The network of the aula program: the downloads of the voices and `aula narrate`, with a server of this
-// machine in place of aula's CDN, of an aula-cloud install and of a narration service.
+// machine in place of aula's CDN, of an aula-cloud install and of a speech server.
+import { createHash } from "node:crypto";
 import * as fs from "node:fs/promises";
 import type http from "node:http";
 import path from "node:path";
 import { buffer } from "node:stream/consumers";
 
 import type { BuildBuilt } from "aula-engine/contract";
-import { ASSET_CACHE, siteSpeech } from "aula-engine/test";
+import { ASSET_CACHE } from "aula-engine/test";
 import { expect, test } from "vitest";
 
 import { speechWav } from "../fixtures/speech-wav.ts";
@@ -37,7 +38,7 @@ async function hostedFiles(): Promise<Map<string, string>> {
   );
 }
 
-/** Starts a server of aula's CDN and of a narration service on a free port of this machine. */
+/** Starts a server of aula's CDN and of a speech server on a free port of this machine. */
 async function startCdn(): Promise<Cdn> {
   const files = await hostedFiles();
   let requests: string[] = [];
@@ -48,7 +49,7 @@ async function startCdn(): Promise<Cdn> {
     const { "user-agent": agent, "content-type": type } = request.headers;
     requests.push([request.method, request.url, url.startsWith("/aula-cdn/") ? agent : type, body].join(" "));
     if (state.mode === "down") return void response.writeHead(503).end("closed for today\n");
-    if (url.startsWith("/speech")) return void response.end(speechWav(body));
+    if (url === "/speech") return void response.end(speechWav(JSON.parse(body).text));
     const file = files.get(url);
     if (file == null) return void response.writeHead(404).end();
     const bytes = await fs.readFile(file);
@@ -67,6 +68,9 @@ async function startCdn(): Promise<Cdn> {
   };
   return state;
 }
+
+/** A voice of the speech server. */
+const SERVER_VOICE = "acme/maeve";
 
 const CHECKED = "two-columns: 0 errors, 0 warnings, 0 open moves, 0 notes\n";
 
@@ -114,8 +118,14 @@ async function online() {
   /** The arguments of `aula narrate` for the first sentence of the site in each of `voices`. */
   const narrate = async (...voices: string[]): Promise<string[]> => {
     const list = at("missing.json");
-    const videos = built.videos.map((video) => ({ ...video, prebuiltVoices: voices }));
-    await fs.writeFile(list, JSON.stringify(await siteSpeech({ ...built, videos })));
+    const [cue] = built.cues;
+    const { plain, words } = cue?.sentences[0] ?? { plain: "", words: [] };
+    // A host makes the hash in this way (docs/contracts/build-play.md).
+    const missing = voices.map((voice) => {
+      const key = { language: built.language, sentence: { plain, words }, version: "1", voice };
+      return { hash: createHash("sha256").update(JSON.stringify(key)).digest("hex"), key };
+    });
+    await fs.writeFile(list, JSON.stringify(missing));
     return ["narrate", list, path.join(out, "speech"), "--narrator-url", server.url];
   };
   return {
@@ -164,11 +174,13 @@ test("build --copy-cdn puts the files of the voices in the site", { tags: ["prog
 test("narrate writes the cues of a list", { tags: ["program"], timeout: 10_000 }, async () => {
   await using made = await online();
   // `narrate` has no project: its downloads would come from aula's host. The cache has the files.
-  const args = await made.narrate("aula/george", "phonon/maeve");
+  const args = await made.narrate("aula/george", SERVER_VOICE);
   const narrated = await made.run(args, made.kept, {});
   expect([narrated.code, narrated.files.size]).toEqual([0, 2]);
   // aula speaks the live voice of the language, and the speech server speaks the other one.
-  expect(made.server.taken()).toEqual([expect.stringMatching(/^POST \/speech\?voice=phonon%2Fmaeve text\/plain/)]);
+  expect(made.server.taken()).toEqual([
+    expect.stringMatching(/^POST \/speech application\/json \{"voice":"acme\/maeve","text":"[^"]+"\}$/),
+  ]);
 });
 
 test("check says why a download failed", { tags: ["program"], timeout: 10_000 }, async () => {
@@ -192,7 +204,7 @@ test("check says why a download failed", { tags: ["program"], timeout: 10_000 },
 
 test("narrate gives the error of the speech server", { tags: ["program"], timeout: 10_000 }, async () => {
   await using made = await online();
-  const args = await made.narrate("phonon/maeve");
+  const args = await made.narrate(SERVER_VOICE);
   made.server.mode = "down";
   const closed = await made.run(args, made.kept, {});
   expect(closed).toMatchObject({ code: 1, files: new Map() });

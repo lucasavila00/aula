@@ -6,30 +6,24 @@ A voice has one id, no matter who speaks it: the browser, `aula export` or an in
 
 | Term | Meaning | Example |
 | --- | --- | --- |
-| `<voice id>` | The id of a voice: `<family>/<speaker>`. | `phonon/zoey` |
-| `<family>` | The first part of the id. It names the maker of the voice. | `aula`, `phonon` |
+| `<voice id>` | The id of a voice: `<family>/<speaker>`. | `acme/zoey` |
+| `<family>` | The first part of the id. It names the maker of the voice. | `aula`, `acme` |
 | `<speaker>` | The last part of the id. It names the voice in its family. | `zoey` |
 | `<language>` | The language of an install: the setting `videoLanguage` of its two servers. | `en` |
-| narrator | The voice that a video plays when it starts: `theme.narration.narrator`. | `phonon/zoey` |
-| prebuilt voices | The voices whose final sound a host, or `aula build --prebuilt`, makes before a person watches: `theme.narration.prebuiltVoices`. | `["phonon/zoey", "aula/george"]` |
-| cloud voice | A voice that an install of aula-cloud makes: its build makes the finished audio of each sentence of a video in this voice. | `phonon/zoey` |
+| narrator | The voice that a video plays when it starts: `theme.narration.narrator`. | `acme/zoey` |
+| prebuilt voices | The voices whose final sound a host, or `aula build --prebuilt`, makes before a person watches: `theme.narration.prebuiltVoices`. | `["acme/zoey", "aula/george"]` |
+| cloud voice | A voice that an install of aula-cloud makes: its build makes the finished audio of each sentence of a video in this voice. | `acme/zoey` |
 | live voice | The one voice of a language that the engine of aula speaks, on the computer of the viewer or of the author. | `aula/george` |
-| speech server | A server that answers a text with a WAV file. The setting `speechServerUrl` of an install gives its URL. | [`phonon-native-en`](https://github.com/lucasavila00/phonon-native-en) |
+| speech server | A server that speaks the voices that are not of aula: [the contract](speech-server.md). | [`phonon-native-en`](https://github.com/lucasavila00/phonon-native-en) |
+| version | A text of a voice. When it changes, all the speech of the voice is made again. | `1` |
 
 ## The voice id
 
-- The id does not say who speaks the voice. The catalogue says it: `crates/aula-site/src/voices.rs`.
-- The id stays when the model of the voice changes, also in the speech server of an install. A person then adds 1 to the [cache number](../adr/59-speech-is-one-sentence.md#the-cache-number) of the voice, and all its speech is made again. A new speaker gets a new id. An id is never used again for another voice.
-- The name of a stored speech includes the voice id and the cache number ([Build and play](build-play.md#the-narration-step)). So an install keeps the speech of a voice until its cache number changes.
+- A voice of the family `aula` is of aula. Its row is in the catalogue, `crates/aula-site/src/voices.rs`. Each other voice is of a speech server, and only that server has its name and its description.
+- The id stays when the model of the voice changes. The [version](../adr/59-speech-is-one-sentence.md#the-version-of-a-voice) of the voice then changes. A new speaker gets a new id. An id is never used again for another voice.
+- The name of a stored speech includes the voice id and the version ([Build and play](build-play.md#the-narration-step)).
 
 ## Who speaks a voice
-
-The field `files` of the row of a voice in the catalogue gives the answer.
-
-| `files` | Meaning |
-| --- | --- |
-| One or more files | The voice is live: the engine speaks it with these files. It is the default voice of its language, and `aula narrate` needs no speech server for it. |
-| Empty | The speech server speaks each sentence, and `aula narrate` finds the word times in its sound. |
 
 | Who | Speaks or offers a voice when |
 | --- | --- |
@@ -41,17 +35,19 @@ The field `files` of the row of a voice in the catalogue gives the answer.
 
 ## The cloud voices
 
-The cloud voices are all the voices of the catalogue in the language of the install.
+The cloud voices are the voices in the language of the install, from two lists:
 
-| Voice id | Who speaks it |
-| --- | --- |
-| `aula/george` | `aula narrate`, in the build. |
-| `phonon/<speaker>`, for example `phonon/zoey` | The speech server. |
+| Voice id | Who speaks it | Who has the list |
+| --- | --- | --- |
+| `aula/george` | aula, in the build | The catalogue of aula |
+| `<family>/<speaker>`, for example `acme/zoey` | The speech server | The speech server: `GET /voices` |
 
 - These are the English voices: an install is only in English for now ([ADR 46](../adr/46-cloud-server.md#one-language)).
+- An install with no speech server has only the voice of aula.
+- A build with a voice that is not of aula reads the list of the server first. A voice that is not there stops the build before the first sentence.
+- The build saves the name and the description of each voice of a video. So a video plays when its voice is no longer in the list.
+- The MCP tool `voices` gives the two lists together.
 - The finished audio of `aula/george` is the same as in the browser, rounded to 16 bits. For one video and one voice, a player uses one source for all the sentences.
-- The MCP tool `voices` gives these voices, with the name and the description of the catalogue.
-- The speech server has its own list of its voices. A new voice in the catalogue needs a server that speaks it first.
 
 ## What a video can name
 
@@ -70,8 +66,8 @@ interface Narration {
 | aula-cloud | The cloud voices. | The build of the install gives `voice-not-on-cloud`. |
 | `aula export` | The live voice of the language. | The error `voice-not-live`. With `--narrator <voice id>`, the file has this live voice, and the source does not change. |
 | `aula build --prebuilt` | The live voice of the language. | The error `voice-not-live`: only an install of aula-cloud makes the speech. |
-| `aula build` | Each voice of the language. | None: the browser speaks with the live voice. |
+| `aula build` | The live voice of the language, and each voice that is not of aula. | None: the browser speaks with the live voice. |
 
-An id that is not in the catalogue is the error `voice-unknown`. A voice of another language is the error `voice-language`.
+An id of the family `aula` that is not in the catalogue, and an id with another form than `<family>/<speaker>`, are the error `voice-unknown`. A voice of aula in another language is the error `voice-language`. `aula check` needs no speech server: it gives no finding for a voice of another family.
 
 The voices that a player offers depend on its mode: [ADR 64](../adr/64-a-player-is-dynamic-or-prebuilt.md).

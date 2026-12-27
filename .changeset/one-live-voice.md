@@ -8,7 +8,7 @@ The voices of Phonon no longer run in the browser and in the `aula` program. aul
 
 What an author loses:
 
-- `aula export` and `aula build --prebuilt` do not speak the 25 English `phonon/<speaker>` voices: they give the error `voice-not-live`. An aula-cloud install still makes the speech of these voices.
+- `aula export` and `aula build --prebuilt` do not speak the 25 English `phonon/<speaker>` voices: they give the error `voice-not-live`. An aula-cloud install speaks them when its speech server has them.
 - The 12 Portuguese and 25 Spanish `phonon/<speaker>` voices are gone, with their CC BY-NC notice on the frames, in the pages and in the MP4 file.
 - `aula export --voice` and `bundle.voices` of `aula.json` are gone.
 

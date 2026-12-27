@@ -10,15 +10,15 @@ A voice makes the sound of one sentence. aula adds each silence later, when it p
 
 ## The name of a speech
 
-The name is a hash of what the voice reads: the voice with its cache number, the language and the text. It has no pause, position, setting or version of aula.
+The name is a hash of what the voice reads: the voice with its version, the language and the text. It has no pause, position, setting or version of aula.
 
 **Stored speech is made one time.** A speech server can give another sound for the same text. So the first write wins, and the sound and the times of its words stay together.
 
 A build makes only the sentences that are missing. A build that fails keeps those that it made.
 
-## The cache number
+## The version of a voice
 
-Each voice has a cache number, in [the registry of the voices](../../crates/aula-site/src/voices.rs). A person adds 1 when all the speech of the voice must be made again. Nothing changes it automatically, also when a new aula reads a word in another way.
+Each voice has a version. That of a voice of aula is in [the registry of the voices](../../crates/aula-site/src/voices.rs), and [the speech server](../contracts/speech-server.md#the-voices) gives that of each other voice. A person changes it when all the speech of the voice must be made again. Nothing changes it automatically, also when a new aula reads a word in another way.
 
 ## The two clocks
 

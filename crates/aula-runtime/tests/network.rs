@@ -12,13 +12,13 @@ use std::io::{self, BufRead, BufReader, Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::mpsc::{Receiver, channel};
 use std::time::Duration;
 use std::{fs, thread};
 
 use aula_command::{Command, CommandName};
-use aula_contract::{MissingSpeech, NarrationLanguage, SpeechKey, SpokenSentence};
-use aula_narration::stored::hash;
+use aula_contract::{MissingSpeech, NarrationLanguage, SpeechKey, SpokenSentence, speech_hash};
 use aula_runtime::{Folders, Program, RunError, RunStop};
 use rustls::{ServerConnection, StreamOwned};
 use support::Output;
@@ -68,9 +68,10 @@ fn serve(answer: impl Fn(&Got) -> Vec<u8> + Send + Sync + 'static) -> String {
     url
 }
 
-/// The path of the requests of `narrate`, and the text that it sends.
-const PATH: &str = "/speech?voice=phonon%2Fzoey";
+/// The path of the requests of `narrate`, the sentence that it sends, and its body.
+const PATH: &str = "/speech";
 const TEXT: &str = "é";
+const BODY: &str = r#"{"voice":"acme/zoey","text":"é"}"#;
 
 fn folder() -> (TempDir, PathBuf) {
     let folder = tempfile::tempdir().expect("a temporary folder");
@@ -87,9 +88,9 @@ fn narrate(
     stop: RunStop,
 ) -> (Result<i32, RunError>, Output) {
     let sentence = SpokenSentence { words: vec![TEXT.to_owned()], plain: TEXT.to_owned() };
-    let (voice, language) = ("phonon/zoey", NarrationLanguage::En);
-    let hash = hash(voice, language, &sentence).expect("a known voice");
-    let key = SpeechKey { cache: 0, language, sentence, voice: voice.to_owned() };
+    let (language, version) = (NarrationLanguage::En, "1".to_owned());
+    let key = SpeechKey { language, sentence, version, voice: "acme/zoey".to_owned() };
+    let hash = speech_hash(&key);
     let list = serde_json::to_vec(&[MissingSpeech { hash, key }]).expect("JSON");
     let file = folder.join("list.json");
     fs::write(&file, list).expect("the folder is open");
@@ -153,7 +154,7 @@ fn a_request_follows_the_redirects_and_gives_the_answer() {
     assert_eq!(
         error(&url),
         format!(
-            "HTTP 404: POST {PATH} HTTP/1.1 user-agent: aula, accept-encoding: identity, content-type: text/plain; charset=utf-8 {TEXT}"
+            "HTTP 404: POST {PATH} HTTP/1.1 user-agent: aula, accept-encoding: identity, content-type: application/json {BODY}"
         )
     );
     // The request after a redirect has no body.
@@ -162,6 +163,37 @@ fn a_request_follows_the_redirects_and_gives_the_answer() {
     assert_eq!(error(&format!("{url}/seen")), moved);
     let without_end = error(&format!("{url}/loop"));
     assert!(without_end.ends_with(": redirect count exceeded"), "{without_end}");
+}
+
+#[test]
+fn only_an_answer_that_says_try_again_later_gets_another_request() {
+    // The answers of a server in order, and the text of the command with the number of requests.
+    let answers = |answers: Vec<&'static str>| {
+        let asked = Arc::new(AtomicUsize::new(0));
+        let next = Arc::clone(&asked);
+        let url = serve(move |_| {
+            let answer = answers[next.fetch_add(1, Ordering::Relaxed)];
+            format!("HTTP/1.1 {answer}").into_bytes()
+        });
+        let (_open, folder) = folder();
+        let (ran, output) = narrate(&url, &folder, &[], RunStop::default());
+        assert_eq!(ran, Ok(1));
+        (output.stderr.take(), asked.load(Ordering::Relaxed))
+    };
+    let refused = format!(
+        "error[api-error]: the speech server refuses the sentence \"{TEXT}\": a bad word\nfix: change the sentence, or give the video another voice\n"
+    );
+    let busy = "429 Wait\r\nRetry-After: 1\r\n\r\nbusy";
+    assert_eq!(answers(vec![busy, "422 No\r\n\r\na bad word\n"]), (refused, 2));
+    let failed = |why: &str| {
+        format!(
+            "error[api-error]: the speech of \"{TEXT}\" failed: HTTP {why}\nfix: correct the speech server of the install, then build again\n"
+        )
+    };
+    assert_eq!(answers(vec!["500 No\r\n\r\nno money"]), (failed("500: no money"), 1));
+    // The command waits for 2 minutes at most.
+    let long = "429 Wait\r\nRetry-After: 121\r\n\r\nbusy";
+    assert_eq!(answers(vec![long]), (failed("429: busy"), 1));
 }
 
 #[test]

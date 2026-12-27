@@ -18,8 +18,9 @@ use aula_cloud_store::projects::{Address, Owner, Project, Unarchived};
 use aula_cloud_store::records::{
     Build, DraftRow, ShownBuild, VersionRow, build_name, open_threads,
 };
+use aula_cloud_store::speech_server;
 use aula_cloud_store::stored::{BuildResult, SiteFile, SiteVideo, StepTime};
-use aula_contract::ChangeState;
+use aula_contract::{ChangeState, ServerVoice};
 use aula_diagnostic::plural;
 use aula_site::catalog;
 use axum::http::request::Parts;
@@ -76,7 +77,7 @@ pub fn service(server: Arc<Server>) -> Service {
 
 /// The view of the cards of `show`: the host of the chat reads it and gives it their data.
 /// The `narrator` of the tools that take or give a time (ADR 57).
-const NARRATOR: &str = "The id of the voice that the person hears in the player, for example phonon/zoey: each voice says a sentence at another time. With no narrator, it is the first narrator of the video.";
+const NARRATOR: &str = "The id of the voice that the person hears in the player, for example aula/george: each voice says a sentence at another time. With no narrator, it is the first narrator of the video.";
 const CARD_URI: &str = "ui://aula-cloud/videos.html";
 const CARD_TYPE: &str = "text/html;profile=mcp-app";
 
@@ -315,7 +316,7 @@ impl ServerHandler for Tools {
         let input = call.arguments.unwrap_or_default();
         let mut data = None;
         let answer = match &*call.name {
-            "voices" => self.voices(),
+            "voices" => self.voices().await,
             "list" => self.list(person).await,
             "remote" => match read(input) {
                 Ok(input) => self.remote(person, input).await,
@@ -416,8 +417,8 @@ fn read<T: DeserializeOwned>(input: Map<String, Value>) -> Result<T, String> {
 }
 
 impl Tools {
-    /// The voices that the install makes.
-    fn voices(&self) -> Answer {
+    /// The voices that the install makes: that of aula, and those of its speech server.
+    async fn voices(&self) -> Answer {
         #[derive(Serialize)]
         struct Offered<'a> {
             id: &'a str,
@@ -425,14 +426,27 @@ impl Tools {
             description: &'a str,
             languages: [&'a str; 1],
         }
-        let language = self.server.settings.video_language;
-        let voices = catalog::cloud_voices(language).map(|voice| Offered {
-            id: voice.id,
-            name: voice.name,
-            description: voice.description,
+        let settings = &self.server.settings;
+        let language = settings.video_language;
+        let url = settings.speech_server_url.as_ref();
+        let server = match speech_server::voices(&self.server.http, url).await {
+            Ok(voices) => voices,
+            Err(why) => {
+                return Ok(Err(format!(
+                    "{why}. The person who runs the install must correct the speech server. A video with no \
+                     theme.narration needs no speech server: its voice is {}",
+                    catalog::default_voice(language)
+                )));
+            }
+        };
+        let voices = catalog::cloud_voices(language, server);
+        let offered = voices.iter().map(|ServerVoice { voice, .. }| Offered {
+            id: &voice.id,
+            name: &voice.name,
+            description: &voice.description,
             languages: [language.tag()],
         });
-        Ok(Ok(serde_json::to_string(&voices.collect::<Vec<_>>())?))
+        Ok(Ok(serde_json::to_string(&offered.collect::<Vec<_>>())?))
     }
 
     /// Each project with its newest version, `main` and its open drafts. For an admin, the archived ones too, last.

@@ -17,3 +17,5 @@ Any voice of its language can speak a video. If a check depended on the voice, a
 ## With `cloud` in `aula.json`
 
 Each voice of the list must be [a cloud voice](../contracts/voices.md#the-cloud-voices): a voice that the install makes. The default voice of the language is one. So a video that names no voice builds on each install.
+
+Only the build of the install knows these voices: `aula check` says nothing about a voice that is not of aula.

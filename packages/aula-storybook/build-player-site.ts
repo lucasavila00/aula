@@ -61,7 +61,7 @@ const missing = speech.filter(({ hash }) => !existsSync(path.join(SPEECH, hash))
 if (missing.length > 0) {
   const list = path.join(OUT, "missing.json");
   writeFileSync(list, JSON.stringify(missing));
-  // The voice of the videos is of aula: `aula narrate` asks no narration service.
+  // The voice of the videos is of aula: `aula narrate` asks no speech server.
   aula("narrate", list, SPEECH, "--narrator-url", "http://127.0.0.1");
 }
 
@@ -76,7 +76,7 @@ for (const [id, { thumbnail }] of Object.entries(mix.videos))
 
 /** The second voice of each video, so that the settings menu has the Narrator row. It has no
  * sound: no story picks it. */
-const SECOND: PlayerVoice = { id: "phonon/zoey", name: "Zoey", locale: "en-US", gender: "female", description: "" };
+const SECOND: PlayerVoice = { id: "acme/zoey", name: "Zoey", locale: "en-US", gender: "female", description: "" };
 /** The origin of `pnpm storybook`. */
 const ORIGIN = "http://localhost:6006";
 const list: { full: string } = JSON.parse(readFileSync(path.join(PLAYER, "player.json"), "utf8"));

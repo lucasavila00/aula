@@ -18,7 +18,8 @@ import { fill, type UiStrings } from "../ui-catalog/index.ts";
 import { shownName, type UiEvent, type UiState } from "../ui/state.ts";
 
 /** The heading of each group of voices in the dialog of the voices, in order, by the locale of its voices
- * (`PlayerVoice.locale`), in the language of the page (#1459). No branch on a language tag: a new group is a row. */
+ * (`PlayerVoice.locale`), in the language of the page (#1459). A speech server can have a voice with another locale:
+ * its group comes after these, with the name that the browser gives the locale. */
 const GROUPS: Readonly<Record<string, (strings: UiStrings) => string>> = {
   "en-GB": (strings) => strings.menu.british,
   "en-US": (strings) => strings.menu.american,
@@ -92,14 +93,16 @@ function Voices({
 }) {
   const current = state.settings.narrator._tag === "video" ? "" : state.settings.narrator.value;
   const sections: ReactNode[] = [];
-  for (const [index, [locale, heading]] of Object.entries(GROUPS).entries()) {
+  const names = new Intl.DisplayNames([strings.language], { type: "language" });
+  const locales = new Set([...Object.keys(GROUPS), ...offered.voices.map((voice) => voice.locale)]);
+  for (const [index, locale] of [...locales].entries()) {
     const shown = offered.voices.filter((voice) => voice.locale === locale);
     if (shown.length === 0) continue;
     sections.push(
       <section key={locale} aria-labelledby={`voices-group-${String(index)}`}>
         <div className="px-3 pt-4 pb-1">
           <Text as="h3" variant="secondary" size="sm" id={`voices-group-${String(index)}`}>
-            {heading(strings)}
+            {GROUPS[locale]?.(strings) ?? names.of(locale)}
           </Text>
         </div>
         {shown.map(({ id, name, gender, description }) => {

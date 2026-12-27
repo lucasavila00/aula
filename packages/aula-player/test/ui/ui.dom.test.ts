@@ -46,7 +46,7 @@ const THEME: VideoTheme = {
 };
 
 /** The voices of a video that starts with Maeve. */
-const MAEVE: Offered = { initial: "phonon/maeve", voices: voices(spokenBy("en")) };
+const MAEVE: Offered = { initial: "acme/maeve", voices: voices(spokenBy("en")) };
 
 /** What the app and the page give the UI, as plain fakes on the store `settings`. They record what
  * the UI asks: the calls of the voice, the output levels and the calls of the full screen API. They
@@ -429,12 +429,12 @@ test("a pick keeps the voice; a new page on the same store starts with it, and s
 
 test("kept values that do not parse here: each setting is its default, with no toast, and the keys stay", () => {
   const store = memory();
-  const values = ['{"voices":["hugh"]}', '{"narrator":"phonon/nobody"}'];
+  const values = ['{"voices":["hugh"]}', '{"narrator":"acme/nobody"}'];
   for (const value of values) {
     store.setItem(SETTINGS.narrator.key, value);
     store.setItem(SETTINGS.captions.key, '{"on":false,"size":"huge"}');
     const ui = open(fakeEdge(store), null, MAEVE);
-    expect(shownVoice(ui.state)).toBe("phonon/maeve");
+    expect(shownVoice(ui.state)).toBe("acme/maeve");
     expect(setting(ui.state, "captions")).toEqual({ on: true, size: "medium" });
     expect(toast()).toBe("");
     expect(currentVoice()).toBe("Use initial (Maeve)");
@@ -615,7 +615,7 @@ test("Left goes back to the row of the submenu; Up on the settings button opens 
 
 test("the Narrator row closes the menu and opens the dialog of the voices, whose current row is the voice of the setting", () => {
   const store = memory();
-  store.setItem(SETTINGS.narrator.key, '{"narrator":"phonon/hugh"}');
+  store.setItem(SETTINGS.narrator.key, '{"narrator":"acme/hugh"}');
   open(fakeEdge(store), null, MAEVE);
   settingsButton().click();
   menuItem("narrator").click();
@@ -628,10 +628,10 @@ const rows = (): (string | null | undefined)[] =>
   [...document.body.querySelectorAll(".voices-list [data-voice]")].map((row) => row.getAttribute("data-voice"));
 
 test("the dialog has only the voices of the video, each in its group, after 'Use initial'", () => {
-  open(fakeEdge(memory()), null, { initial: "phonon/zoey", voices: voices(["phonon/zoey", "aula/george"]) });
+  open(fakeEdge(memory()), null, { initial: "acme/zoey", voices: voices(["acme/zoey", "aula/george"]) });
   settingsButton().click();
   menuItem("narrator").click();
-  expect(rows()).toEqual(["", "aula/george", "phonon/zoey"]);
+  expect(rows()).toEqual(["", "aula/george", "acme/zoey"]);
   expect(voiceRow("Use initial (Zoey)").getAttribute("data-voice")).toBe("");
 });
 
@@ -650,7 +650,7 @@ const rowShows = (): boolean => {
 };
 
 test("a video with one voice has no Narrator row and plays with that voice, not with the voice that the browser kept; with two voices the row shows", () => {
-  const zoey = "phonon/zoey";
+  const zoey = "acme/zoey";
   const both = [zoey, "aula/george"];
   const videos = { one: [zoey], two: both, three: both };
   const store = memory();

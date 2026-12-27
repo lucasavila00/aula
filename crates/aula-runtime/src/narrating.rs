@@ -9,22 +9,24 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::mpsc::channel;
 use std::thread;
+use std::time::{Duration, Instant};
 
 use aula_command::Command;
-use aula_contract::{MissingSpeech, NarrationLanguage, SpeechKey, SpokenSentence};
+use aula_contract::{
+    MissingSpeech, NarrationLanguage, SpeechKey, SpeechRequest, SpokenSentence, speech_hash,
+};
 use aula_diagnostic::{Diagnostic, report};
 use aula_narration::speech::{SentenceSpeech, warped};
-use aula_narration::stored::{bytes, hash, speech_wav};
+use aula_narration::stored::{bytes, speech_wav};
 use aula_site::catalog::default_voice;
 use aula_site::paths::resolve;
-use url::Url;
 
 use crate::Files;
 use crate::chapters::{Failed, guarded};
 use crate::checking::problems;
 use crate::host::{Failure, read, write_whole};
 use crate::hosted::wait;
-use crate::limits::Own;
+use crate::limits::{LOOK, Own};
 use crate::network::{Request, Response};
 use crate::outside::{First, on_thread};
 use crate::run::State;
@@ -32,6 +34,10 @@ use crate::voice::{Narrator, VoiceCall};
 
 /// The sentences that the speech server of a host speaks at the same time for a build.
 const AT_ONCE: usize = 8;
+/// The most time that a sentence waits for a speech server that says "try again later", and the seconds between two tries
+/// when it does not give them.
+const BUSY: Duration = Duration::from_secs(120);
+const PAUSE: u64 = 5;
 
 fn error(message: String) -> Diagnostic {
     Diagnostic::error(message).code("api-error")
@@ -50,9 +56,9 @@ fn sentences(files: &dyn Files, file: &str) -> Result<Vec<MissingSpeech>, Failed
     })?;
     let mut hashes = HashSet::new();
     for MissingSpeech { hash: given, key } in &list {
-        if hash(&key.voice, key.language, &key.sentence)? != *given {
+        if speech_hash(key) != *given {
             let wrong = error(format!("wrong speech hash {given}"));
-            return Err(wrong.hint("use the version of aula that made the site").into());
+            return Err(wrong.hint("give the SHA-256 of the JSON of `key`").into());
         }
         if !hashes.insert(given) {
             return Err(error(format!("duplicate speech {given}")).into());
@@ -76,16 +82,15 @@ struct Narrating {
 }
 
 impl Narrating {
-    /// The answer of the speech server for `text` by `voice`: a WAV file.
-    fn sound(&self, voice: &str, text: &str) -> Result<Vec<u8>, Failed> {
-        let mut url = Url::parse(&format!("{}/speech", self.server))
-            .map_err(|why| error(format!("the URL {}: {why}", self.server)))?;
-        url.query_pairs_mut().append_pair("voice", voice);
+    /// The answer of the speech server for `text` by `voice`.
+    fn asked(&self, voice: &str, text: &str) -> Result<Response, Failed> {
+        let body = SpeechRequest { voice: voice.to_owned(), text: text.to_owned() };
+        let body = serde_json::to_vec(&body).map_err(|why| error(why.to_string()))?;
         let request = Request {
-            url: url.into(),
+            url: format!("{}/speech", self.server),
             method: "POST".to_owned(),
-            headers: vec![("Content-Type".to_owned(), "text/plain; charset=utf-8".to_owned())],
-            body: Some(text.as_bytes().to_vec()),
+            headers: vec![("Content-Type".to_owned(), "application/json".to_owned())],
+            body: Some(body),
         };
         let (send, got) = channel();
         let begun = self.first.ask(move |scope| {
@@ -96,19 +101,45 @@ impl Narrating {
                 let _ = send.send(answer);
             })
         });
-        let what = format!("the speech of \"{text}\" failed");
-        let failed = |failure: Failure| error(format!("{what}: {}", failure.message));
+        let failed = |failure: Failure| {
+            error(format!("the speech of \"{text}\" failed: {}", failure.message))
+        };
         begun.ok_or_else(ended)?.map_err(failed)?;
         let answer = wait(&got, || self.own.ended()).ok_or_else(ended)?;
-        let Response { status, body } = answer.map_err(failed)?;
-        if (200..300).contains(&status) {
-            return Ok(body);
+        Ok(answer.map_err(failed)?)
+    }
+
+    /// The sound of `text` by `voice`: a WAV file (docs/contracts/speech-server.md). It asks again only after a 429: after
+    /// another failure, the provider of the voice can already have taken the money.
+    fn sound(&self, voice: &str, text: &str) -> Result<Vec<u8>, Failed> {
+        let start = Instant::now();
+        loop {
+            let Response { status, retry_after, body } = self.asked(voice, text)?;
+            if status == 200 {
+                return Ok(body);
+            }
+            let pause = Duration::from_secs(retry_after.unwrap_or(PAUSE).max(1));
+            if status == 429 && start.elapsed().saturating_add(pause) <= BUSY {
+                let next = Instant::now() + pause;
+                while let Some(left) = next.checked_duration_since(Instant::now()) {
+                    if self.own.ended() {
+                        return Err(ended());
+                    }
+                    thread::sleep(left.min(LOOK));
+                }
+                continue;
+            }
+            let why = String::from_utf8_lossy(&body);
+            let why = why.trim();
+            let why = if why.is_empty() { String::new() } else { format!(": {why}") };
+            return Err(match status {
+                422 => error(format!("the speech server refuses the sentence \"{text}\"{why}"))
+                    .hint("change the sentence, or give the video another voice"),
+                _ => error(format!("the speech of \"{text}\" failed: HTTP {status}{why}"))
+                    .hint("correct the speech server of the install, then build again"),
+            }
+            .into());
         }
-        let body = String::from_utf8_lossy(&body);
-        let body = body.trim();
-        let body = if body.is_empty() { String::new() } else { format!(": {body}") };
-        let failed = error(format!("{what}: HTTP {status}{body}"));
-        Err(failed.hint("fix the cause, and push again").into())
     }
 
     /// The speech of `key`. The speech server gives a sound with no word times: they come from the speech of the voice of this

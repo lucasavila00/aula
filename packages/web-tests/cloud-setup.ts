@@ -120,7 +120,7 @@ interface SpeechCall {
   readonly text: string;
 }
 
-/** A word that the speech server of the tests does not speak. */
+/** A word that the speech server of the tests refuses. */
 const UNSPOKEN = /xyzzy/i;
 
 /** `server`, whose output goes to the file `log` of the test's results when it stops. */
@@ -233,7 +233,7 @@ export async function installImages(
     dataFolder: "/data",
     repositoriesFolderName: "repositories",
     buildsFolder: "/builds",
-    speechServerUrl: fakes?.speech ?? "http://127.0.0.1:9",
+    speechServerUrl: fakes?.speech,
     limits,
     cdnUrl: fakes?.host.url,
     npmRegistryUrl: fakes == null ? undefined : `${fakes.npm.url}/`,
@@ -312,7 +312,7 @@ export async function installImages(
 }
 
 /** The speech server of the voices: the image phonon-native-en, behind a server that records each
- * sentence and does not speak `UNSPOKEN`. Its files are in the asset cache. */
+ * sentence and refuses `UNSPOKEN`. Its files are in the asset cache. */
 async function speechServer(): Promise<{
   url: string;
   calls: SpeechCall[];
@@ -332,13 +332,20 @@ async function speechServer(): Promise<{
   const origin = /listening on (\S+)/.exec(phonon.output)?.[1] ?? "";
   const calls: SpeechCall[] = [];
   const speak = async (request: IncomingMessage, response: ServerResponse) => {
-    const text = await textOf(request);
-    calls.push({ voice: new URL(request.url ?? "", origin).searchParams.get("voice") ?? "", text });
-    if (UNSPOKEN.test(text)) {
-      response.writeHead(500).end(`the test fails the text "${text}"`);
-      return;
+    const body = await textOf(request);
+    if (request.method === "POST") {
+      const call: SpeechCall = JSON.parse(body);
+      calls.push(call);
+      if (UNSPOKEN.test(call.text)) {
+        response.writeHead(422).end("a word that the test refuses");
+        return;
+      }
     }
-    const answer = await fetch(`${origin}${request.url ?? ""}`, { method: request.method ?? "GET", body: text });
+    const answer = await fetch(`${origin}${request.url ?? ""}`, {
+      method: request.method ?? "GET",
+      headers: { "Content-Type": request.headers["content-type"] ?? "" },
+      body: request.method === "POST" ? body : null,
+    });
     response.writeHead(answer.status, { "Content-Type": answer.headers.get("content-type") ?? "text/plain" });
     response.end(Buffer.from(await answer.arrayBuffer()));
   };

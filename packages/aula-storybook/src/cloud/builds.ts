@@ -455,7 +455,7 @@ const fullName: StoryDraft = {
       hash: "50c8e4376955cfaf40db5678efa1a84007224cb8",
       subject: "Read each video with a new voice",
       time: "2026-12-22T16:58:00Z",
-      files: { [THEME]: themeFile("phonon/zoey") },
+      files: { [THEME]: themeFile("acme/zoey") },
       runs: [{ state: "running", at: "2026-12-22T16:58:12Z", recorded: passedVoice }],
     },
   ],
@@ -705,7 +705,7 @@ const INFO: Info = {
   aula: "0.53.1",
   voices: [
     { videos: VIDEOS.filter(({ id }) => id !== BOND).map(({ title }) => title), narrator: "aula/george", others: [] },
-    { videos: VIDEOS.filter(({ id }) => id === BOND).map(({ title }) => title), narrator: "phonon/zoey", others: [] },
+    { videos: VIDEOS.filter(({ id }) => id === BOND).map(({ title }) => title), narrator: "acme/zoey", others: [] },
   ],
 };
 

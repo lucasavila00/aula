@@ -71,10 +71,10 @@ impl Guest for Component {
             .collect();
         let speech = answer(|| stored::site_speech(language.into(), &prebuilt_voices, &cues))?;
         let missing = |aula_contract::MissingSpeech { hash, key }| {
-            let aula_contract::SpeechKey { cache, sentence, voice, .. } = key;
+            let aula_contract::SpeechKey { sentence, version, voice, .. } = key;
             let SpokenSentence { plain, words } = sentence;
             let sentence = Sentence { words, plain };
-            MissingSpeech { hash, key: SpeechKey { cache, language, sentence, voice } }
+            MissingSpeech { hash, key: SpeechKey { language, sentence, version, voice } }
         };
         Ok(speech.into_iter().map(missing).collect())
     }
