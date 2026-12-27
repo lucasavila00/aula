@@ -713,11 +713,6 @@ impl Guest for Component {
             .collect::<Result<Vec<_>, _>>()?;
         Ok(aula_mobject::path::remap(&c, n as usize).into_iter().map(points).collect())
     }
-    fn path_part(points_: Vec<(f64, f64)>, a: f64, b: f64) -> Result<Vec<(f64, f64)>, Diagnostic> {
-        let l = "pointwiseBecomePartial";
-        let ps = pts(l, "points", &points_)?;
-        Ok(points(aula_mobject::path::path_part(&ps, num(l, "a", a)?, num(l, "b", b)?)))
-    }
     fn path_length(points_: Vec<(f64, f64)>) -> Result<f64, Diagnostic> {
         Ok(aula_mobject::path::path_length(&pts("arcLength", "points", &points_)?))
     }
@@ -2534,44 +2529,12 @@ impl Guest for Component {
     }
 
     // text rules
-    fn script_markdown(
-        title: String,
-        texts: Vec<bindings::aula::engine::types::ChapterText>,
-    ) -> String {
-        text::script_markdown(title, texts)
-    }
-    fn video_markdown(
-        title: String,
-        chapters: Vec<(String, Vec<String>)>,
-        notice: Option<String>,
-    ) -> String {
-        aula_stage::markdown::video(&title, &chapters, notice.as_deref())
-    }
     fn chapter_narration(
         cues: Vec<bindings::exports::aula::engine::engine::ScriptCue>,
         spoken: Vec<bindings::exports::aula::engine::engine::SpokenCue>,
         sample_rate: f64,
     ) -> Result<bindings::exports::aula::engine::engine::Narration, Diagnostic> {
         text::chapter_narration(cues, spoken, sample_rate)
-    }
-    fn timeline(
-        narration: Option<bindings::exports::aula::engine::engine::Narration>,
-        t: bindings::aula::engine::types::ChapterText,
-        starts: Vec<u32>,
-    ) -> Vec<bindings::exports::aula::engine::engine::TimelineEntry> {
-        text::timeline(narration, t, starts)
-    }
-    fn video_pace(
-        chapters: Vec<bindings::exports::aula::engine::engine::Pace>,
-    ) -> bindings::exports::aula::engine::engine::Pace {
-        let paces: Vec<aula_stage::Pace> = chapters.iter().map(convert::engine_pace).collect();
-        convert::pace_record(&aula_stage::Pace::video(&paces))
-    }
-    fn paragraph_frames(
-        narration: bindings::exports::aula::engine::engine::Narration,
-        t: bindings::aula::engine::types::ChapterText,
-    ) -> Vec<u32> {
-        text::paragraph_frames(narration, t)
     }
     fn estimate_narration(
         language: crate::bindings::aula::engine::types::NarrationLanguage,

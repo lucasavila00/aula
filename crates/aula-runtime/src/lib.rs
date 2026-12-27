@@ -374,8 +374,7 @@ pub fn compile(text: &str) -> Result<Vec<u8>, RunError> {
 }
 
 impl Program<'_> {
-    /// Calls `run(command, host)` in a new isolate, on this thread: the exit code. For `aula draw` it calls
-    /// `drawing(input, host)`. Its other isolates are on their own
+    /// Runs `command`: the exit code. The first isolate of the run is on this thread. The other isolates are on their own
     /// threads, and end before it gives the exit code.
     ///
     /// # Errors

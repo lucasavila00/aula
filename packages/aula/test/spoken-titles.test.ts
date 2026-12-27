@@ -18,7 +18,7 @@ import {
   videoRun,
 } from "../src/index.ts";
 import type { Card } from "../src/engine.ts";
-import { diagnosticOf, runUserCode, scriptMarkdown, stackFrames, videoText } from "aula-engine";
+import { diagnosticOf, runUserCode, stackFrames, videoText } from "aula-engine";
 import { type ThemePart } from "../src/index.ts";
 import { resolvedVideo, lazy } from "./test-inputs.ts";
 import { pageEngine } from "aula-engine/test";
@@ -85,8 +85,6 @@ test("a title and a heading with pronounce show the written text and keep the re
   expect(project.title).toBe("The GB story");
   expect(chapter.heading).toBe("Why lead pipes failed");
   expect(text.heading).toBe("Why lead pipes failed");
-  expect(scriptMarkdown(tested, project.title, [text])).toContain("# The GB story\n");
-  expect(scriptMarkdown(tested, project.title, [text])).toContain("## Why lead pipes failed\n");
   // The narrator gets the readings.
   expect(video.title).toMatchObject({
     place: { file: "spoken-titles.test.ts", line },

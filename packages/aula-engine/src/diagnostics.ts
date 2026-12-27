@@ -4,16 +4,9 @@
 import type { Capabilities } from "@beff/diy";
 
 import { Problems } from "./errors.ts";
-import { diagnosticOf, error, type Host } from "./run.ts";
+import { diagnosticOf, type Host } from "./run.ts";
 import type { RunStorageCapability } from "./run-storage.ts";
 import type { Diagnostic } from "./generated/interfaces/aula-engine-types.js";
-
-/** The error of a wrong argument, such as an unknown project or chapter name: the message
- * says the fix, and `hint` is only for a message that does not list the valid choices. It has no
- * location and no frames, because aula's own code is not at fault. */
-export function wrongArgument(message: string, hint?: string | null | undefined): Problems {
-  return new Problems([error(message, { code: "wrong-argument", ...(hint == null ? {} : { hint }) })]);
-}
 
 /** The diagnostics of anything thrown: Problems as they are, any other error as one diagnostic
  * (an AulaError and an engine error with their own, an error of a repository module at its line,

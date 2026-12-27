@@ -70,16 +70,6 @@ export function fault(message: string, hint?: string | null | undefined, cause?:
   throw aulaError(message, hint, cause);
 }
 
-/** Runs `run`, the step `name`. Its error goes up as `<name> failed: <message>`, with the error as
- * its `cause`: the error screen says which step failed, and why. */
-export async function inStep<T>(name: string, run: () => T | Promise<T>): Promise<T> {
-  try {
-    return await run();
-  } catch (error: unknown) {
-    throw new Error(`${name} failed: ${error instanceof Error ? error.message : String(error)}`, { cause: error });
-  }
-}
-
 /** `text` as JSON, or `Left` with the `SyntaxError` of bad JSON: `JSON.parse` reports bad JSON
  * only by a throw, and this is its one adapter. Any other error goes up. */
 export function parseJson(text: string): Either<SyntaxError, unknown> {

@@ -550,9 +550,6 @@ interface engine {
   /// The curves split into `n` curves, the earlier ones into more pieces (Manim `bezier_remap`).
   /// The curves are of any degree.
   curves-remap: func(curves: list<list<point>>, n: u32) -> result<list<list<point>>, diagnostic>;
-  /// The part from proportion `a` to `b` of control points, four for each curve, counted by
-  /// curve (Manim `pointwise_become_partial`). An empty part has no points.
-  path-part: func(points: list<point>, a: f64, b: f64) -> result<list<point>, diagnostic>;
   /// The arc length of control points, four for each curve.
   path-length: func(points: list<point>) -> result<f64, diagnostic>;
   /// The control points of the part of `points` from `a` to `b` (Manim's `becomePartial`),
@@ -1245,6 +1242,9 @@ interface engine {
     cues: list<cue-place>,
     clips: list<chapter-clip>,
     moves: list<u32>,
+    /// The spans in which the light of the camera is on, in order: the first sample of the chapter, and the sample
+    /// after the last one.
+    lights: list<tuple<u32, u32>>,
     /// The frame of the card: 60 % of the way to the end of its heading (of its frames on the
     /// title card), while the title is big.
     card-frame: u32,
@@ -1452,12 +1452,6 @@ interface engine {
   read-scene: func(scene: list<u8>) -> result<scene-parts, diagnostic>;
 
   // text rules (pure)
-  /// `# title`, then each chapter's script with its chapter lines: for people to read.
-  script-markdown: func(title: string, texts: list<chapter-text>) -> string;
-  /// The text of a video as Markdown (the player's article view makes it): its notice, when it has one, in a YAML
-  /// front matter block, its `#` title, then per chapter its numbered `##` heading and its paragraphs.
-  /// `chapters` has the heading and the text of each paragraph of each chapter.
-  video-markdown: func(title: string, chapters: list<tuple<string, list<string>>>, notice: option<string>) -> string;
   /// What a cue of the narration script is: it sets the pauses.
   enum cue-kind { title, heading, paragraph }
   /// One cue of the narration script (`Script` of `aula-narration`): its text as written, the words that the narrator speaks
@@ -1493,40 +1487,6 @@ interface engine {
   /// `speech-start-frame`. A speech with another number of starts than the words of its cue is
   /// an error.
   chapter-narration: func(cues: list<script-cue>, spoken: list<spoken-cue>, sample-rate: f64) -> result<narration, diagnostic>;
-  /// The kind of an item of the timeline: a paragraph, a `say`, a move with its function, an
-  /// open move, or an `embed`.
-  enum item-kind { paragraph, say, show, open, embed }
-  /// The clip of an `embed` item: its file as written, and its length (`2.0 s`).
-  record item-clip { path: string, length: string }
-  /// One item of the timeline of a chapter.
-  record timeline-entry {
-    kind: item-kind,
-    /// The chapter line of the item (a paragraph can have none).
-    place: option<location>,
-    /// Seconds from the start of the chapter, on the frame grid of the picture; none when the
-    /// timeline has no narration.
-    seconds: option<f64>,
-    /// The words of a `say`, or the note of a move or an `embed`. Empty for a paragraph.
-    text: string,
-    /// The timing of a move as written (`25%`, `2s`). Empty for the other items.
-    timing: string,
-    /// The notes of a paragraph, in order. Empty for the other items.
-    notes: list<note>,
-    /// The clip of an `embed` item.
-    clip: option<item-clip>,
-  }
-  /// Each paragraph, say, move and embed of a chapter, in order, with its line and, with a
-  /// `narration`, its second. `starts` is the frame where each move started in the drawing
-  /// (`move-starts` of the chapter), in order; a move that is not in it gets the second of its
-  /// say. With no narration (an error stopped the clock), every item is there with no second.
-  timeline: func(narration: option<narration>, text: chapter-text, starts: list<u32>) -> list<timeline-entry>;
-  /// The frame where each paragraph of a chapter starts (its cue start), in order, up to the
-  /// last narrated one: scene frames from the chapter start, on the engine's frame grid. The
-  /// frame where each move starts is the drawing's (`move-starts` of the chapter).
-  paragraph-frames: func(narration: narration, text: chapter-text) -> list<u32>;
-  /// The pace of a video from the pace of its chapters: the sums, and the longest stretch of
-  /// each kind (the first of equal ones), with the time and the item in its chapter.
-  video-pace: func(chapters: list<pace>) -> pace;
   /// The estimated narration of each chapter of a video, the title card first, with no narrator: from the
   /// written title and the written texts of the chapters, at the rate of `language`. For the tests.
   estimate-narration: func(language: narration-language, title: string, texts: list<chapter-text>, paragraph-pause: f64, sentence-pause: f64) -> list<narration>;
@@ -1602,9 +1562,6 @@ interface tts {
   speech-bytes: func(speech: sentence-speech) -> list<u8>;
   /// The speech of `bytes` (`speech-bytes`). Other bytes are an error.
   read-speech: func(bytes: list<u8>) -> result<sentence-speech, diagnostic>;
-  /// The samples of the speech `wav` of a voice service (a WAV file of 16-bit PCM or 32-bit float),
-  /// mono, at the rate of the voices (24,000 a second). Another file is an error.
-  speech-wav: func(wav: list<u8>) -> result<list<f32>, diagnostic>;
 }
 
 /// The music bed (crates/aula-stage/src/music.rs): looped stems under the narration, with

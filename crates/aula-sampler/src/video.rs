@@ -65,20 +65,24 @@ impl Video {
             .map_err(|error| format!("the times of the video: {error}"))?;
         let (files, own) = files(&times.chapters);
         let (mut sounds, mut names, mut cues) = (Vec::new(), Vec::new(), Vec::new());
+        let mut all_lights = Vec::new();
         for chapter in &times.chapters {
             match &chapter.sound {
                 ChapterSound::Saved { file, tail } => {
                     sounds.push(Chapter { samples: chapter.samples, tail: *tail });
                     names.push(file.clone());
                 }
-                ChapterSound::Spoken { cues: own } => cues.push(own.clone()),
+                ChapterSound::Spoken { cues: own, lights } => {
+                    cues.push(own.clone());
+                    all_lights.push(lights.clone());
+                }
             }
         }
         let saved = if cues.is_empty() {
             SavedVideo::new(&sounds, &files)?
         } else if sounds.is_empty() {
             let mut start = 0;
-            let script = |(chapter, cues): (&ChapterTimes, &Vec<SpokenCue>)| {
+            let script = |((chapter, cues), lights): ((&ChapterTimes, &Vec<SpokenCue>), _)| {
                 let span =
                     |clip: &ClipTimes| (clip.start.in_chapter(start), clip.end.in_chapter(start));
                 let clips = chapter.clips.iter().map(span).collect();
@@ -87,9 +91,10 @@ impl Video {
                     samples: chapter.samples as usize,
                     cues: cues.iter().map(cue).collect(),
                     clips,
+                    lights,
                 }
             };
-            let scripts = times.chapters.iter().zip(&cues).map(script).collect();
+            let scripts = times.chapters.iter().zip(&cues).zip(all_lights).map(script).collect();
             SavedVideo::spoken(scripts, times.music.is_some(), &files)?
         } else {
             return Err("some chapters of the video have no file of their sound".to_owned());
@@ -144,10 +149,10 @@ mod tests {
 
     const SAMPLES: u32 = 480_000;
 
-    /// A chapter with no speech and the clips `clips`.
-    fn chapter(clips: &Value) -> Value {
+    /// A chapter with no speech, the clips `clips` and the lights `lights`.
+    fn chapter(clips: &Value, lights: &Value) -> Value {
         json!({
-            "title": "", "samples": SAMPLES, "sound": { "kind": "spoken", "cues": [] },
+            "title": "", "samples": SAMPLES, "sound": { "kind": "spoken", "cues": [], "lights": lights },
             "scene": { "scene": { "name": "scene", "bytes": 1 }, "pictures": [] },
             "width": 854, "height": 480, "background": "#000", "cardSeconds": 0.0,
             "paragraphs": [], "cues": [], "clips": clips, "captions": [],
@@ -155,15 +160,17 @@ mod tests {
     }
 
     #[test]
-    fn the_music_goes_down_at_a_clip_of_a_later_chapter() {
+    fn the_music_goes_down_at_a_clip_and_a_light_of_a_later_chapter() {
         // In the file, the clip starts 120,000 samples after the start of its chapter, which is the second one.
         let clip = json!({ "path": "clip.mp4", "kind": "video", "start": SAMPLES + 120_000, "end": SAMPLES + 240_000 });
+        // The samples of a light are from the start of its chapter.
+        let light = json!([[180_000, 360_000]]);
         let track = TRACKS[0].id;
         let times = json!({
             "language": "en", "markdown": "", "outlines": [],
             "captions": { "on": false, "size": "medium", "colors": "white-on-dark" },
             "music": { "track": track, "stems": [] },
-            "chapters": [chapter(&json!([])), chapter(&json!([clip]))],
+            "chapters": [chapter(&json!([]), &json!([])), chapter(&json!([clip]), &light)],
         });
         let mut video = Video::open(&serde_json::to_vec(&times).unwrap()).unwrap();
         let stem = |at: i16| (0..90_001).map(|n| ((n * 37) % 9_000) as i16 + at).collect();
@@ -180,19 +187,21 @@ mod tests {
             played.extend(piece.samples);
         }
         // The sound of the export: each chapter has its own times.
-        let mix = |(index, spans): (u32, Vec<Span>)| {
+        let mix = |(index, spans, lights): (u32, Vec<Span>, Vec<Span>)| {
             let chapter = Chapter {
                 sample_rate: RATE,
                 length: SAMPLES,
                 index,
                 count: 2,
                 spans,
+                lights,
                 voices: vec![],
             };
             ChapterMix::new(&bed, &chapter).unwrap().mix(&[]).unwrap()
         };
         let clip = Span { start: 120_000, end: 240_000, kind: SpanKind::Speech };
-        let mixes = [(0, vec![]), (1, vec![clip])].map(mix);
+        let light = Span { start: 180_000, end: 360_000, kind: SpanKind::Light };
+        let mixes = [(0, vec![], vec![]), (1, vec![clip], vec![light])].map(mix);
         let want = join(&mixes.each_ref().map(|samples| Part { samples, length: SAMPLES }));
         let worst = played.iter().zip(&want).map(|(a, b)| (a - b).abs()).fold(0.0, f32::max);
         assert!(

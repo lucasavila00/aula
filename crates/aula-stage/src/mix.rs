@@ -113,7 +113,7 @@ mod tests {
     use crate::music::{Mix, RATE, Span, SpanKind, Stem, TAIL};
 
     fn chapter(length: u32, index: u32, count: u32, spans: Vec<Span>) -> Chapter {
-        Chapter { sample_rate: RATE, length, index, count, spans, voices: vec![] }
+        Chapter { sample_rate: RATE, length, index, count, spans, lights: vec![], voices: vec![] }
     }
 
     fn bed() -> Bed {
