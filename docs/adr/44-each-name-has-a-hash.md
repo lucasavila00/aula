@@ -16,7 +16,7 @@ The name of each file that aula serves has a hash of the content of that file, f
 | Only the browser | `private, max-age=31536000, immutable` | A file with a hash in its name that needs a sign-in or the token of a card |
 | Nobody | `private, no-store` | Each other answer: a page, an action, an error, a redirect, a file with no hash in its name |
 
-- The row of an endpoint in [the table of the routes](../../crates/aula-cloud-contract/src/routes.rs) says who can keep its files.
+- Each scope of [the table of the routes](../../crates/aula-cloud-contract/src/routes.rs) says who can keep the files of its rows: `cache: CdnAndBrowser`, `BrowserOnly` or `Nobody`.
 - `Routes::answer` of [`aula-cloud-bff`](../../crates/aula-cloud-bff/src/routes.rs) is the one place that writes the header.
 - So [a CDN](../cloud/install.md#a-cdn) needs one rule for the whole host name.
 

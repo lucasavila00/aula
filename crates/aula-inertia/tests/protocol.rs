@@ -3,12 +3,13 @@
 use std::collections::BTreeMap;
 
 use aula_inertia::{
-    Action, App, Endpoint, Fault, Inertia, Let, Lets, Page, Params, Props, Reply, Request,
+    App, Cache, Fault, Inertia, Let, Lets, Method, Page, Params, Props, Reply, Request,
     action_handler, away, endpoint_handler, failure, page_again, page_at, page_handler, redirect,
 };
 use axum::Router;
+use axum::body::to_bytes;
 use axum::extract::{Request as Asked, State};
-use axum::http::{HeaderMap, HeaderName, HeaderValue, Method, StatusCode};
+use axum::http::{HeaderMap, HeaderName, HeaderValue, StatusCode};
 use axum::response::{IntoResponse as _, Response};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -74,6 +75,11 @@ struct Remote {
     project: String,
 }
 
+#[derive(Deserialize, Serialize)]
+struct File {
+    name: String,
+}
+
 impl Props for HomeProps {
     const COMPONENT: &str = "Home";
 }
@@ -116,22 +122,66 @@ struct RetryJob {
 #[derive(Deserialize)]
 struct Leave {}
 
-/// Each person with no header `X-Signed-Out`: the handler gets the name of the header `X-Name`. The project `old` has the
-/// main name `demo`.
-struct Person;
+/// Who can ask for a path.
+pub mod who {
+    /// Each person with no header `X-Signed-Out`: the handler gets the name of the header `X-Name`. The project `old` has
+    /// the main name `demo`.
+    pub struct Person;
+    /// Anyone. The handler does not learn who asks.
+    pub struct Anyone;
+}
 
-const HOME: Page<(), (), HomeProps, Person> = Page::new("/", Person);
-const BRANCH: Page<Branch, (), Branch, Person> =
-    Page::new("/projects/{project}/drafts/{...branch}", Person);
-const COMMITS: Page<Branch, CommitsSearch, CommitsProps, Person> =
-    Page::new("/projects/{project}/commits/{...branch}", Person);
-const JOB: Page<Job, (), Job, Person> =
-    Page::new("/projects/{project}/jobs/{commit}/{kind}/{n}", Person);
-const PUBLISH: Action<PublishDraft, Person> = Action::new("/actions/draft/publish", Person);
-const RETRY: Action<RetryJob, Person> = Action::new("/actions/job/retry", Person);
-const LEAVE: Action<Leave, Person> = Action::new("/actions/leave", Person);
-const REMOTE: Endpoint<Remote, Person> =
-    Endpoint::new(&[Method::GET, Method::POST], "/git/{project}", Person, 0);
+/// The same as data.
+#[derive(Clone, Copy, Debug)]
+pub enum Who {
+    /// `who::Person`.
+    Person,
+    /// `who::Anyone`.
+    Anyone,
+}
+
+impl Who {
+    const fn needs_no_sign_in(&self) -> bool {
+        matches!(self, Self::Anyone)
+    }
+}
+
+/// The paths of the client, with the names of the types.
+#[derive(Default)]
+pub struct Declaration(Vec<String>);
+
+impl Declaration {
+    fn page<P, S>(&mut self, path: &str, component: &str) {
+        self.0.push(format!("{path} {component} {} {}", name_of::<P>(), name_of::<S>()));
+    }
+
+    fn action<B>(&mut self, path: &str) {
+        self.0.push(format!("{path} {}", name_of::<B>()));
+    }
+}
+
+fn name_of<T>() -> &'static str {
+    std::any::type_name::<T>().rsplit("::").next().unwrap()
+}
+
+aula_inertia::routes! {
+    scope who: Person, cache: Nobody {
+        page "/" => HOME() -> HomeProps;
+        page "/projects/{project}/drafts/{...branch}" => BRANCH(path: Branch) -> Branch;
+        page "/projects/{project}/commits/{...branch}" => COMMITS(path: Branch, query: CommitsSearch) -> CommitsProps;
+        page "/projects/{project}/jobs/{commit}/{kind}/{n}" => JOB(path: Job) -> Job;
+
+        action "/actions/draft/publish" => PUBLISH(body: PublishDraft);
+        action "/actions/job/retry" => RETRY(body: RetryJob);
+        action "/actions/leave" => LEAVE(body: Leave);
+
+        get | post "/git/{project}" => REMOTE(path: Remote);
+    }
+
+    scope who: Anyone, cache: CdnAndBrowser {
+        any "/files/{name}" => FILE(path: File), max_body: 8;
+    }
+}
 
 #[derive(Clone)]
 struct Server {
@@ -163,12 +213,12 @@ impl App for Server {
     }
 }
 
-impl Lets<Person> for Server {
+impl Lets<who::Person> for Server {
     type Asker = String;
 
     async fn let_in(
         &self,
-        _: &Person,
+        _: &who::Person,
         request: &Request,
         params: &Params,
     ) -> Result<Let<String>, Reply> {
@@ -188,6 +238,20 @@ async fn home(_: Server, _: String, _: Request, (): (), (): ()) -> Result<HomePr
 
 async fn branch(_: Server, _: String, _: Request, path: Branch, (): ()) -> Result<Branch, Reply> {
     Ok(path)
+}
+
+impl Lets<who::Anyone> for Server {
+    type Asker = ();
+
+    async fn let_in(&self, _: &who::Anyone, _: &Request, _: &Params) -> Result<Let<()>, Reply> {
+        Ok(Let::new(()))
+    }
+}
+
+async fn file(_: Server, (): (), request: Asked, path: File) -> String {
+    let (parts, body) = request.into_parts();
+    let body = to_bytes(body, FILE.most()).await.unwrap();
+    format!("{} {}: {}", parts.method, path.name, String::from_utf8_lossy(&body))
 }
 
 async fn remote(_: Server, name: String, request: Asked, path: Remote) -> String {
@@ -280,17 +344,19 @@ const HEADERS: [&str; 7] =
 
 #[tokio::test]
 async fn each_request_gets_its_answer() {
-    let inertia = Inertia::new()
-        .page(HOME, page_handler(home))
-        .page(BRANCH, page_handler(branch))
-        .page(COMMITS, page_handler(commits))
-        .page(JOB, page_handler(job))
-        .action(PUBLISH, action_handler(publish))
-        .action(RETRY, action_handler(retry))
-        .action(LEAVE, action_handler(leave))
-        .endpoint(REMOTE, endpoint_handler(remote));
+    let handlers = Handlers {
+        HOME: page_handler(home),
+        BRANCH: page_handler(branch),
+        COMMITS: page_handler(commits),
+        JOB: page_handler(job),
+        PUBLISH: action_handler(publish),
+        RETRY: action_handler(retry),
+        LEAVE: action_handler(leave),
+        REMOTE: endpoint_handler(remote),
+        FILE: endpoint_handler(file),
+    };
     let server = Server { url: ORIGIN.parse().unwrap() };
-    let router = Router::new().fallback(answer).with_state((server, Arc::new(inertia)));
+    let router = Router::new().fallback(answer).with_state((server, Arc::new(handlers.table())));
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let address = format!("http://{}", listener.local_addr().unwrap());
     tokio::spawn(async move { axum::serve(listener, router).await });
@@ -327,6 +393,47 @@ async fn each_request_gets_its_answer() {
 #[test]
 #[should_panic(expected = "the parameters of /projects/{name} are the fields of its type")]
 fn a_page_whose_type_is_not_its_path_is_refused() {
-    let page: Page<Branch, (), Branch, Person> = Page::new("/projects/{name}", Person);
+    let page: Page<Branch, (), Branch, who::Person> = Page::new("/projects/{name}", who::Person);
     let _ = Inertia::<Server>::new().page(page, page_handler(branch));
+}
+
+#[test]
+fn a_table_has_the_data_of_its_rows() {
+    let rows = ROUTES.iter().map(|row| {
+        let methods: Vec<_> = row.methods.iter().map(Method::as_str).collect();
+        format!("{:?} {:?} {:?} {}", row.name, row.kind, row.who, methods.join(","))
+    });
+    let expected = [
+        "HOME Page Person GET,HEAD",
+        "BRANCH Page Person GET,HEAD",
+        "COMMITS Page Person GET,HEAD",
+        "JOB Page Person GET,HEAD",
+        "PUBLISH Action Person POST",
+        "RETRY Action Person POST",
+        "LEAVE Action Person POST",
+        "REMOTE Endpoint Person GET,HEAD,POST",
+        "FILE Endpoint Anyone ",
+    ];
+    assert_eq!(rows.collect::<Vec<_>>(), expected);
+
+    assert!(is_page("/projects/demo/drafts/a/b"));
+    assert!(!is_page("/git/demo") && !is_page("/actions/leave") && !is_page("/none"));
+    assert_eq!(cache("/files/a"), Cache::CdnAndBrowser);
+    for path in ["/", "/git/demo", "/none"] {
+        assert_eq!(cache(path), Cache::Nobody, "{path}");
+    }
+
+    let mut client = Declaration::default();
+    declare_pages(&mut client);
+    declare_actions(&mut client);
+    let expected = [
+        "/ Home () ()",
+        "/projects/{project}/drafts/{...branch} Branch Branch ()",
+        "/projects/{project}/commits/{...branch} Commits Branch CommitsSearch",
+        "/projects/{project}/jobs/{commit}/{kind}/{n} Job Job ()",
+        "/actions/draft/publish PublishDraft",
+        "/actions/job/retry RetryJob",
+        "/actions/leave Leave",
+    ];
+    assert_eq!(client.0, expected);
 }

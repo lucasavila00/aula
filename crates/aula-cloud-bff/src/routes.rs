@@ -7,10 +7,10 @@
 
 use std::sync::Arc;
 
-use aula_cloud_contract::{Credential, Guards, Handlers, Kept, Visibility, kept, who};
+use aula_cloud_contract::{Credential, Handlers, Visibility, cache, who};
 use aula_cloud_store::projects::Project;
 use aula_inertia::{
-    Inertia, Let, Lets, Params, Reply, Request, action_handler, endpoint_handler, failure,
+    Cache, Inertia, Let, Lets, Params, Reply, Request, action_handler, endpoint_handler, failure,
     page_handler,
 };
 use axum::extract;
@@ -146,14 +146,12 @@ fn cache_control(path: &str, status: StatusCode) -> &'static str {
     let file =
         matches!(status, StatusCode::OK | StatusCode::PARTIAL_CONTENT | StatusCode::NOT_MODIFIED)
             && aula_cdn::has_hash(&percent_decode_str(path).decode_utf8_lossy());
-    match kept(path) {
-        Kept::ByAnyone if file => aula_cdn::IMMUTABLE,
-        Kept::ByTheBrowser if file => "private, max-age=31536000, immutable",
-        Kept::ByAnyone | Kept::ByTheBrowser | Kept::ByNobody => "private, no-store",
+    match cache(path) {
+        Cache::CdnAndBrowser if file => aula_cdn::IMMUTABLE,
+        Cache::BrowserOnly if file => "private, max-age=31536000, immutable",
+        Cache::CdnAndBrowser | Cache::BrowserOnly | Cache::Nobody => "private, no-store",
     }
 }
-
-impl Guards for WebApp {}
 
 impl Lets<who::Anyone> for WebApp {
     type Asker = ();
@@ -163,12 +161,12 @@ impl Lets<who::Anyone> for WebApp {
     }
 }
 
-impl Lets<who::Visitor> for WebApp {
+impl Lets<who::PersonOrStranger> for WebApp {
     type Asker = Visitor;
 
     async fn let_in(
         &self,
-        _: &who::Visitor,
+        _: &who::PersonOrStranger,
         request: &Request,
         _: &Params,
     ) -> Result<Let<Visitor>, Reply> {
@@ -176,12 +174,12 @@ impl Lets<who::Visitor> for WebApp {
     }
 }
 
-impl Lets<who::Listed> for WebApp {
+impl Lets<who::PersonOrStrangerIfListed> for WebApp {
     type Asker = Visitor<Project>;
 
     async fn let_in(
         &self,
-        _: &who::Listed,
+        _: &who::PersonOrStrangerIfListed,
         request: &Request,
         params: &Params,
     ) -> Result<Let<Visitor<Project>>, Reply> {
@@ -227,14 +225,14 @@ impl Lets<who::Admin> for WebApp {
     }
 }
 
-impl Lets<who::LinkId> for WebApp {
+impl Lets<who::PersonOrStrangerIfPublic> for WebApp {
     type Asker = Visitor<Opened>;
 
     /// A closed link id gets the sign-in for each reason, with nothing more. A search engine can list only a video of a listed
     /// project.
     async fn let_in(
         &self,
-        _: &who::LinkId,
+        _: &who::PersonOrStrangerIfPublic,
         request: &Request,
         params: &Params,
     ) -> Result<Let<Visitor<Opened>>, Reply> {
@@ -251,16 +249,21 @@ impl Lets<who::LinkId> for WebApp {
     }
 }
 
-impl Lets<who::Own> for WebApp {
+impl Lets<who::CredentialHolder> for WebApp {
     type Asker = ();
 
-    async fn let_in(&self, who: &who::Own, _: &Request, _: &Params) -> Result<Let<()>, Reply> {
+    async fn let_in(
+        &self,
+        who: &who::CredentialHolder,
+        _: &Request,
+        _: &Params,
+    ) -> Result<Let<()>, Reply> {
         let headers = match who.0 {
             Credential::LinkId => HeaderMap::from_iter([UNLISTED]),
             Credential::Session
             | Credential::CardToken
             | Credential::Bearer
-            | Credential::Client
+            | Credential::ClientSecret
             | Credential::GitToken => HeaderMap::new(),
         };
         Ok(Let { headers, ..Let::new(()) })

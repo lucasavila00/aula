@@ -36,8 +36,8 @@
 //!
 //! # A new page
 //!
-//! 1. Add a row to the table of the routes, `crates/aula-cloud-contract/src/routes.rs`: the path with its types, and who
-//!    can ask.
+//! 1. Add a row to the table of the routes, `crates/aula-cloud-contract/src/routes.rs`, in the scope that has
+//!    who can ask.
 //! 2. Add its handler in `src/routes.rs`. The handler gets the person who asks from the guard.
 //! 3. Run `pnpm install`: the web app gets the types.
 //! 4. Add an example of its parameters in `src/pages/tests/routes.rs`.

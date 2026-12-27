@@ -2,7 +2,7 @@
 
 A person who signs in to an install has access to all its projects. A new project is private: each of its links needs a sign-in. An admin can make it [public](#a-public-project).
 
-[The table of the routes](../../crates/aula-cloud-contract/src/routes.rs) says who can ask for each path. A path is closed to a person with no sign-in, unless its row opens it. [The contract of the URLs](../contracts/public-urls.md#who-can-open-what) has the answers.
+[The table of the routes](../../crates/aula-cloud-contract/src/routes.rs) says who can ask for each path. A path is closed to a person with no sign-in, unless the scope of its row opens it. [The contract of the URLs](../contracts/public-urls.md#who-can-open-what) has the answers.
 
 ## One origin
 

@@ -1,5 +1,5 @@
-//! The contract between the frontend server and the web app of aula-cloud: the table of the routes (`routes.rs`), and the types
-//! of the data of each page and action. It is the one source of both sides: `aula-cloud-bff` uses the
+//! The contract between the frontend server and the web app of aula-cloud: the table of the routes (`routes.rs`), who can
+//! ask for each one (`access.rs`), and the types of the data of each page and action. It is the one source of both sides: `aula-cloud-bff` uses the
 //! types, and the program of this crate writes them as TypeScript with `aula-typescript`.
 //!
 //! `pnpm install` and `pnpm build:engine` run the program and write
@@ -17,8 +17,8 @@
 //!
 //! # Change a page or an action
 //!
-//! 1. Change the type here. A new page or action is a row of `routes!` (`routes.rs`), and a new component a line of
-//!    `components!`.
+//! 1. Change the type here. A new page or action is a row of the table of the routes (`routes.rs`): `routes!` of
+//!    `aula-inertia` says how to write it. A new component is a line of `components!`.
 //! 2. Give a new row its handler in `Handlers`, in `aula-cloud-bff` (`routes.rs`). A row that has no handler does
 //!    not compile.
 //! 3. Run `pnpm install`. `pnpm check:static` then gives an error for each place in the web app that does not
@@ -34,11 +34,15 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
+mod access;
 mod commit_id;
+mod paths;
 mod routes;
 mod typescript;
 
+pub use access::*;
 pub use commit_id::CommitId;
+pub use paths::*;
 pub use routes::*;
 pub use typescript::typescript;
 

@@ -4,6 +4,7 @@
 use crate::git::remote;
 use aula_cloud_contract::*;
 use aula_contract::PLAYER_FOLDER;
+use aula_inertia::{Cache, Kind, Route};
 use axum::http::Method;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
@@ -17,7 +18,7 @@ const FROM: &str = "http://app.test/people";
 const TO_SIGN_IN: &str = "/login?next=";
 /// The rows whose files each cache can keep, the CDN too. A new row here is a file that anyone can read for one year.
 const KEPT_BY_ANYONE: [Name; 4] =
-    [Name::APP_FILE, Name::CDN_FILE, Name::WATCH_FILE, Name::PLAYER_FILE];
+    [Name::APP_FILE, Name::CDN_FILE, Name::PLAYER_FILE, Name::WATCH_FILE];
 /// The rows whose files only the browser can keep.
 const KEPT_BY_THE_BROWSER: [Name; 3] = [Name::STILL, Name::SITE_FILE, Name::CARD_FILE];
 const BY_ANYONE: &str = "public, max-age=31536000, immutable";
@@ -227,7 +228,7 @@ impl Install {
 }
 
 /// The answers to a stranger, to a person and to an admin. `public`: the project is listed.
-fn expected(route: &Route, public: bool) -> [StatusCode; 3] {
+fn expected(route: &Route<Name, Who>, public: bool) -> [StatusCode; 3] {
     const SIGN_IN: StatusCode = StatusCode::FOUND;
     const NO: StatusCode = StatusCode::FORBIDDEN;
     let passed = match route.kind {
@@ -244,17 +245,19 @@ fn expected(route: &Route, public: bool) -> [StatusCode; 3] {
             Name::CALLBACK | Name::AUTHORIZE | Name::REGISTER => [StatusCode::BAD_REQUEST; 3],
             _ => [passed; 3],
         },
-        Who::Visitor => [passed; 3],
-        Who::Listed | Who::LinkId => [if public { passed } else { SIGN_IN }, passed, passed],
+        Who::PersonOrStranger => [passed; 3],
+        Who::PersonOrStrangerIfListed | Who::PersonOrStrangerIfPublic => {
+            [if public { passed } else { SIGN_IN }, passed, passed]
+        }
         Who::Person => [SIGN_IN, passed, passed],
         Who::Admin(_) => [SIGN_IN, NO, passed],
-        Who::Own(Credential::LinkId) => [open(public); 3],
-        Who::Own(Credential::Session) => [NO, passed, passed],
-        Who::Own(Credential::CardToken) => [NO; 3],
-        Who::Own(Credential::Bearer) => [StatusCode::UNAUTHORIZED; 3],
+        Who::CredentialHolder(Credential::LinkId) => [open(public); 3],
+        Who::CredentialHolder(Credential::Session) => [NO, passed, passed],
+        Who::CredentialHolder(Credential::CardToken) => [NO; 3],
+        Who::CredentialHolder(Credential::Bearer) => [StatusCode::UNAUTHORIZED; 3],
         // Git reads the refusal in the body.
-        Who::Own(Credential::GitToken) => [StatusCode::OK; 3],
-        Who::Own(Credential::Client) => [StatusCode::BAD_REQUEST; 3],
+        Who::CredentialHolder(Credential::GitToken) => [StatusCode::OK; 3],
+        Who::CredentialHolder(Credential::ClientSecret) => [StatusCode::BAD_REQUEST; 3],
     }
 }
 
@@ -263,9 +266,9 @@ async fn each_row_says_who_can_ask_and_who_can_keep_the_answer() {
     let finance = Finance::new().await;
     let install = &finance.install;
     install.gives_public_files().await;
-    let of = |kept| ROUTES.iter().filter(move |row| row.kept == kept).map(|row| row.name);
-    assert_eq!(of(Kept::ByAnyone).collect::<Vec<_>>(), KEPT_BY_ANYONE);
-    assert_eq!(of(Kept::ByTheBrowser).collect::<Vec<_>>(), KEPT_BY_THE_BROWSER);
+    let of = |cache| ROUTES.iter().filter(move |row| row.cache == cache).map(|row| row.name);
+    assert_eq!(of(Cache::CdnAndBrowser).collect::<Vec<_>>(), KEPT_BY_ANYONE);
+    assert_eq!(of(Cache::BrowserOnly).collect::<Vec<_>>(), KEPT_BY_THE_BROWSER);
     install.sign_in("bruno").await;
     finance.set("public-listed").await;
     let link_id = finance.link_id("bonds").await;
@@ -430,7 +433,7 @@ async fn an_old_address_goes_to_the_main_one_after_the_guard() {
             let moved = (StatusCode::SEE_OTHER, Some(&*to));
             assert_eq!((person.status, person.header("location")), moved, "{path}");
             let stranger = install.request_of(&Method::GET, &path, "none").await;
-            if public && matches!(route.who, Who::Listed) {
+            if public && matches!(route.who, Who::PersonOrStrangerIfListed) {
                 assert_eq!((stranger.status, stranger.header("location")), moved, "{path}");
                 continue;
             }

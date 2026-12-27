@@ -9,11 +9,11 @@
 //!
 //! | Who | Rows | What decides |
 //! | --- | --- | --- |
-//! | `Visitor` | The home page, and the action that shows another page of its projects | [`Server::listed_projects`]. With none, the home page is the same for each install. |
-//! | `LinkId` | `/v/<link id>` | [`Server::opens`] |
-//! | `Own(Credential::LinkId)` | `/embed/<link id>` and `/v/<link id>/<site id>/<path>` | [`Server::opens`], and [`Server::opens_file`], which first asks it |
-//! | `Listed` | The page of a project, and those of its playlists | [`Server::listed`] |
-//! | `Listed` | The picture of a video | [`Server::listed`], and then only a picture of the published version |
+//! | `PersonOrStranger` | The home page, and the action that shows another page of its projects | [`Server::listed_projects`]. With none, the home page is the same for each install. |
+//! | `PersonOrStrangerIfPublic` | `/v/<link id>` | [`Server::opens`] |
+//! | `CredentialHolder`, with `needs: Credential::LinkId` | `/embed/<link id>` and `/v/<link id>/<site id>/<path>` | [`Server::opens`], and [`Server::opens_file`], which first asks it |
+//! | `PersonOrStrangerIfListed` | The page of a project, and those of its playlists | [`Server::listed`] |
+//! | `PersonOrStrangerIfListed` | The picture of a video | [`Server::listed`], and then only a picture of the published version |
 //!
 //! All else is closed: each other page, each other action, a site by its id, git and MCP. The guard gives their handlers
 //! a [`Person`](crate::sign_in::Person), which a stranger cannot make, or the handler checks its own credential.
