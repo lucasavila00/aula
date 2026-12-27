@@ -116,6 +116,7 @@ fn set(command: &mut Command, option: &OptionRow, value: String) -> Result<(), S
         "--video" => command.video = Some(value),
         "--json" => command.json = true,
         "--for-server" => command.for_server = true,
+        "--narrator" => command.narrator = Some(value),
         "--narrator-url" => command.narrator_url = Some(value),
         "--dry-run" => command.dry_run = true,
         "--no-guides" => command.no_guides = true,
