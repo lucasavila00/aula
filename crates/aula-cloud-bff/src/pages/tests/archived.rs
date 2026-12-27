@@ -333,6 +333,11 @@ async fn the_agent_of_an_admin_reads_and_nobody_writes() {
 
     // No action writes. Each action of a project is here.
     let (main, draft) = (&finance.main, &finance.draft);
+    let with = |more: Value| {
+        let mut body = with(more);
+        body["address"] = json!("finance");
+        body
+    };
     let writes = [
         (
             "project/rename",

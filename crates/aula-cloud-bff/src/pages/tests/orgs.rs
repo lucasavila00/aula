@@ -574,7 +574,7 @@ async fn an_organization_keeps_an_admin() {
             install.act_of(by, "people/level", json!({ "person": person, "level": level })).await;
         (status, page["props"]["message"].clone())
     };
-    let done = (StatusCode::SEE_OTHER, json!(null));
+    let done = (StatusCode::OK, json!(null));
     let refused = (
         StatusCode::FORBIDDEN,
         json!("An organization has one admin or more. Make another person an admin first."),
