@@ -30,7 +30,7 @@ Find two answers in the words of the person:
 - **Where**: some items, a paragraph, a chapter or the whole video. The person points with words they heard, a heading, or a time in the video. `aula timeline` prints each item with its second. When the words do not give the "where", ask the person.
 - **Which step**: the latest step that is wrong, from the table of [The cost of rework](../../METHOD.md#the-cost-of-rework).
 
-"Redo the animation" or "redo the pictures" rejects the storyboard, unless the person says to keep the notes: a bad visual idea is the usual cause of bad pictures. With no specific change ("make it better", "polish it"), the checks of the steps give the items to fix. "Finish it" or "continue it" is a video with missing steps.
+"Redo the animation" or "redo the pictures" rejects the storyboard, unless the person says to keep the notes: a bad visual idea is the usual cause of bad pictures. With no specific change ("make it better", "polish it"), the checks of the steps give the items to fix: for finished pictures, first the [picture review](../../REVIEW.md#the-picture-review). "Finish it" or "continue it" is a video with missing steps.
 
 **Sources**: use the sources that the request gives, or the files of `notes/<video>/`. When the request gives none and `notes/<video>/` has no file, or a change adds content that no source supports, follow [aula-video-research](../aula-video-research/SKILL.md) for that content first, and then continue with no stop.
 

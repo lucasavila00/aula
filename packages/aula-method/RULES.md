@@ -95,21 +95,20 @@ The storyboard is the `metaphor` and the `ambientMotion` of each chapter, the `s
    For example, when a chapter needs a time axis, lift one block out of the stack onto the axis.
 7. **It can be built.** The kit or `m` can draw it, and a viewer can read it on a phone: each text is large enough to read. A picture that needs smaller text has too much text: show fewer words, or show a part of the object larger. [check: `layout-tiny`, `layout-glyph`, `picture-too-large`]
 8. **An ambient motion for each chapter.** The `ambientMotion` of the chapter is a slow pulse of the whole picture. Choose it from the picture of the metaphor: `"breathe"` for one picture in the centre (the usual choice), `"drift"` for a wide picture or one that reads from left to right, `"off"` for a picture to read in detail (code, a table) or a chapter whose own motion runs all the time. Choose again for each chapter: do not copy one ambient motion onto every chapter. None of them moves content of the safe area (Pictures 11) out of the frame. The ambient motion continues during a camera move (Storyboards 9) and after it: write nothing for it. Refer to [Ambient motion](reference/chapters.md#ambient-motion). [core: chapter-no-ambient-motion, chapter-bad-ambient-motion]
-9. **Show where to look.** Most moves need nothing: a part that moves, changes or is new shows where to look. If the viewer can miss it, give it its own `show`. When a `say` is about a part that does not change, first make the picture simpler: a part with no job leaves (Pictures 9). When the other parts must stay, show the full picture first. Then use one way of this table, and write its words in the note of the `show`.
+9. **Show where to look.** Most moves need nothing: a part that moves, changes or is new shows where to look. If the viewer can miss it, give it its own `show`. When a `say` is about a part that does not change, or that is too small to see, first make the picture simpler: a part with no job leaves (Pictures 9). When the other parts must stay, show the full picture first. Then use one way of this table, and write its words in the note of the `show`. With the camera and the zoomed camera, the part can also move.
 
    | The `say` is about | Way | The note says | The code |
    | --- | --- | --- | --- |
    | A cause that goes through two or more parts in order: the key pushes the lever, and the lever throws the hammer | **The active colour**: each part gets it at the moment that the cause reaches it. | "the active colour goes from the key to the lever to the hammer" | One play for each part: `part.animate.setColor(ACTIVE)` |
    | One or more parts that stand still, and are large enough to see | **The light**: the rest of the picture gets darker, and stays readable. | "the light comes on the valve" | `s.camera.autoLight([valve, valveLabel])` |
-   | A detail that is too small to see. The viewer needs only this detail now, and the full picture after it | **The camera goes close.** | "the camera goes close to the valve" | `s.camera.autoZoom([valve], { margin })` |
+   | A detail that is too small to see. The viewer needs only this detail now | **The camera goes close.** | "the camera goes close to the valve" | `s.camera.autoZoom([valve], { margin })` |
    | A detail that is too small to see, and the viewer must see its place in the full picture at the same time | **The zoomed camera** shows the detail a second time, larger. | "the zoomed display shows the valve larger" | `s.zoomedCamera`, `s.activateZooming()` |
 
-   - **Decide on the picture.** After the first preview, open the still of each move with a way. Remove the way if the viewer finds the part with no help.
+   - **Decide on the picture.** After the first preview, look at each move with a way, on its still and on the motion sheet. Remove the way if the viewer finds the part with no help. With the camera close, look for an object that the edge cuts, and for the caption band (Pictures 12).
    - A way shows where to look, not what happens: it is not the only move of a paragraph (Storyboards 4).
-   - A way ends with the words about its part. It goes to the next part, or it goes back: `m.Restore` for the light and the camera, a fade-out for the small frame and the zoomed display, and its own colour for each part.
+   - A way stays for the words about its part. At the start of the next move it goes to the next part, or it goes back: `m.Restore` for the light and the camera, a fade-out for the small frame and the zoomed display, and its own colour for each part. At the end of a chapter, the light and the camera can stay.
    - Light a part with its label. The narrator does not say a text that is not lit. [check: `unlit-text`]
    - The camera does not repair a small text: each text is readable in the full picture (Storyboards 7).
-   - A way comes in a short time, and then the picture stands still.
 
    Refer to [The camera](reference/chapters.md#the-camera) for the code. [core: camera-frame-shape, zoomed-display-fixed]
 
