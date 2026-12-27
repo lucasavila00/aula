@@ -92,6 +92,9 @@ test("check says why a download failed", { tags: ["program"], timeout: 10_000 },
   expect(await failed()).toMatch(/Connection refused/);
 });
 
+/** `answer` for each sentence: the command asks for 8 at the same time. */
+const all = (answer: Cloud["answers"][number]) => Array.from({ length: 8 }, () => answer);
+
 /** A project of `online` with the voice `voice`, and its builds with an asset cache that has no speech at the start. */
 async function spokenBy(voice: string) {
   const made = await online();
@@ -131,8 +134,6 @@ test(
 
 test("build-cloud says who can correct an error of the speech", { tags: ["program"], timeout: 10_000 }, async () => {
   await using made = await spokenBy(SERVER_VOICE);
-  // The command asks for 8 sentences at the same time.
-  const all = (answer: Cloud["answers"][number]) => Array.from({ length: 8 }, () => answer);
   made.server.answers = all([422, {}, "a bad word\n"]);
   const refused = await made.build();
   expect(refused).toMatchObject({ code: 0, result: "failed" });
