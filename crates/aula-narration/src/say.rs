@@ -5,6 +5,7 @@ use ts_rs::TS;
 
 /// A part of a `say`: plain text, or one written word with a reading (`pronounce`).
 #[derive(Clone, Debug, Deserialize, TS)]
+#[ts(rename = "ScriptSayPart")]
 pub struct SayPart {
     /// The text as the author wrote it.
     pub text: String,

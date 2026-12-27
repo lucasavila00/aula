@@ -86,7 +86,7 @@ export function isAssetFile(path: string): boolean {
 export const takesFile = (use: AssetUse, path: string): boolean => extensionsOf(use).includes(extension(path));
 
 /** What `resolveAsset` needs of the host (`Host` in run.ts). */
-export interface AssetHost {
+interface AssetHost {
   frames(error: Error): readonly Frame[];
   name(file: string): string | undefined | null;
   media?: ((path: string) => MediaSource | undefined | null) | null | undefined;

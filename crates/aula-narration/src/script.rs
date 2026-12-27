@@ -61,6 +61,7 @@ struct LexiconText {
 /// The text of a chapter. The default is that of a chapter that did not load.
 #[derive(Clone, Debug, Default, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
+#[ts(rename = "ScriptChapterText")]
 pub struct ChapterText {
     #[ts(optional = nullable, type = "Location | null")]
     place: Option<Location>,
@@ -71,6 +72,7 @@ pub struct ChapterText {
 
 /// The text of a paragraph.
 #[derive(Clone, Debug, Deserialize, TS)]
+#[ts(rename = "ScriptParagraphText")]
 struct ParagraphText {
     #[ts(optional = nullable, type = "Location | null")]
     place: Option<Location>,

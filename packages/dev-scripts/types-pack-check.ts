@@ -1,8 +1,7 @@
 // Checks the types of the tarballs of @beff/aula and @beff/aula-method (AULA_TGZ and METHOD_TGZ) as a user gets them
 // (#1070). pack-check.sh makes them and runs it, in CI and before a publish.
-// - The names that `dist/index.d.ts` exports are the names that `src/index.ts` exports.
-// - `dist/index.d.ts` documents as many of its names (the names of the index and of `m`) as
-//   `src/index.ts` does.
+// - `dist/index.d.ts` exports each name that `src/index.ts` exports, and documents each name (of the index and of
+//   `m`) that `src/index.ts` documents. The build adds the other types of the modules.
 // - No comment of a declaration of @beff/aula has an issue number or names a private package.
 // - `tsc` makes the declarations of fixtures/kit-logo (a `AulaPlaylist` index, a kit that imports
 //   `type FontFile`) and of example-kit, with `@beff/aula` and `@beff/aula-method` from the
@@ -73,25 +72,30 @@ symlinkSync(join(app, "examples"), join(modules, "example-kit"));
 const problems: string[] = [];
 using compiler = new API();
 
-/** The exported names of `file` as the compiler sees them, and the count of its public names (those of the index
- * and of `m`) with documentation. */
-function exportsOf(file: string, options: RawCompilerOptions): { names: Set<string>; documented: number } {
+/** The exported names of `file` as the compiler sees them, and which of its public names (those of the index, and
+ * those of `m` as `m.<name>`) have documentation. */
+function exportsOf(file: string, options: RawCompilerOptions): { names: Set<string>; documented: Set<string> } {
   using program = compiler.createProgram([file], { ...options, noEmit: true });
   const { checker } = program.getProject();
   const symbol = checker.getSymbolOfSourceFile(file);
   if (symbol == null) throw new Error(`${file} is not a module`);
   const resolve = (s: Symbol): Symbol => (s.flags & SymbolFlags.Alias ? checker.getAliasedSymbol(s) : s);
   const exported = checker.getExportsOfModule(symbol);
-  const documented = exported
-    .flatMap((name) => (name.name === "m" ? [...checker.getExportsOfModule(resolve(name))] : [name]))
-    .filter((name) => resolve(name).getDocumentationComment(checker).trim() !== "").length;
+  const documented = new Set<string>();
+  const read = (names: readonly Symbol[], prefix: string): void => {
+    for (const name of names) {
+      const target = resolve(name);
+      if (prefix === "" && name.name === "m") read(checker.getExportsOfModule(target), "m.");
+      else if (target.getDocumentationComment(checker).trim() !== "") documented.add(prefix + name.name);
+    }
+  };
+  read(exported, "");
   return { names: new Set(exported.map((name) => name.name)), documented };
 }
 
 const config = compiler.parseConfigFile(join(AULA, "tsconfig.json"));
 if (config.errors.length > 0) throw new Error(`packages/aula/tsconfig.json: ${JSON.stringify(config.errors)}`);
 const sourceTypes = exportsOf(join(AULA, "src/index.ts"), config.options);
-const source = sourceTypes.names;
 const dtsTypes = exportsOf(join(modules, "@beff/aula/dist/index.d.ts"), {
   module: ModuleKind.NodeNext,
   moduleResolution: ModuleResolutionKind.NodeNext,
@@ -100,16 +104,11 @@ const dtsTypes = exportsOf(join(modules, "@beff/aula/dist/index.d.ts"), {
   types: [],
 });
 const dts = dtsTypes.names;
-if (dtsTypes.documented !== sourceTypes.documented) {
-  problems.push(
-    `dist/index.d.ts documents ${String(dtsTypes.documented)} public names, src/index.ts ${String(sourceTypes.documented)}`,
-  );
+for (const name of sourceTypes.documented) {
+  if (!dtsTypes.documented.has(name)) problems.push(`dist/index.d.ts has no documentation of ${name}`);
 }
-for (const name of source) {
+for (const name of sourceTypes.names) {
   if (!dts.has(name)) problems.push(`dist/index.d.ts does not export ${name}`);
-}
-for (const name of dts) {
-  if (!source.has(name)) problems.push(`dist/index.d.ts exports ${name}, src/index.ts does not`);
 }
 // The comments of the declarations are the hover texts of the user: no issue number (`#1409`) and
 // no name of a private package of the workspace.
@@ -217,4 +216,6 @@ if (problems.length > 0) {
   console.error(problems.join("\n"));
   process.exit(1);
 }
-console.log(`types pack check ok: ${String(dts.size)} names, ${String(dtsTypes.documented)} documented public names`);
+console.log(
+  `types pack check ok: ${String(dts.size)} names, ${String(dtsTypes.documented.size)} documented public names`,
+);

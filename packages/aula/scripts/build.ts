@@ -2,14 +2,114 @@
 // of aula-engine in dist/engine/, so the types do not import the private package. The code of the
 // engine is in the aula program, not in this package.
 import { execFileSync } from "node:child_process";
-import { cpSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { appendFileSync, cpSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
+
+import {
+  getCombinedModifierFlags,
+  isClassDeclaration,
+  isExportDeclaration,
+  isIdentifier,
+  isInterfaceDeclaration,
+  isNamedExports,
+  isTypeAliasDeclaration,
+  isVariableStatement,
+  type SourceFile,
+} from "typescript/ast";
+import { API, ModifierFlags, ModuleKind, ModuleResolutionKind, ScriptTarget } from "typescript/sync";
 
 function stringProp(obj: object, key: string): string {
   const v = Reflect.get(obj, key);
   if (typeof v !== "string") throw new Error(`${key} is not a string`);
   return v;
+}
+
+/** The names of the types, the classes and the constants at the top of `file` that it does not export. */
+function hiddenNames(file: SourceFile): string[] {
+  const hidden: string[] = [];
+  // The names here of `export { here as there }`: they are exports, with or without another name.
+  const listed = new Set<string>();
+  for (const statement of file.statements) {
+    if (isExportDeclaration(statement)) {
+      const { exportClause, moduleSpecifier } = statement;
+      if (moduleSpecifier == null && exportClause != null && isNamedExports(exportClause))
+        for (const one of exportClause.elements) listed.add((one.propertyName ?? one.name).text);
+    } else if (isVariableStatement(statement)) {
+      for (const one of statement.declarationList.declarations)
+        if (isIdentifier(one.name) && (getCombinedModifierFlags(one) & ModifierFlags.Export) === 0)
+          hidden.push(one.name.text);
+    } else if (
+      isInterfaceDeclaration(statement) ||
+      isTypeAliasDeclaration(statement) ||
+      isClassDeclaration(statement)
+    ) {
+      if (statement.name != null && (getCombinedModifierFlags(statement) & ModifierFlags.Export) === 0)
+        hidden.push(statement.name.text);
+    }
+  }
+  return hidden.filter((name) => !listed.has(name));
+}
+
+/** The modules of `dist/` that are no source of types for the index. */
+const NOT_IN_INDEX = [
+  // The index, and `m`, which the index exports as a namespace.
+  /^(engine\/)?index\.d\.ts$/,
+  /^manim\.d\.ts$/,
+  // The declarations with no import and no export: the globals and the modules of the imported files.
+  /^(files|globals)\.d\.ts$/,
+  // component-types.d.ts gives the types of the interfaces.
+  /^engine\/generated\/interfaces\//,
+  // Only values, which are in engine.d.ts and utils.d.ts too.
+  /^(engine\/generated\/constants|generated\/colors-palette)\.d\.ts$/,
+  // The types of the contract that a video sees are in site.d.ts too.
+  /^engine\/(generated\/)?contract\.d\.ts$/,
+  // They need the types of Node, of the browser or of @beff/client, which a project does not have.
+  /^engine\/(browser-voice|capability|core-files|parsers)\.d\.ts$/,
+];
+
+/** Makes the index of `dist/` export all the types of all the modules, so that a kit can name each type in its own
+ * declarations. The source exports only what our code uses: knip finds the other exports. A name that the index
+ * has already stays as it is. */
+function exportAllTypes(index: string): void {
+  const files = readdirSync(DIST, { recursive: true, encoding: "utf8" })
+    .map((file) => file.split(sep).join("/"))
+    .filter((file) => file.endsWith(".d.ts") && !NOT_IN_INDEX.some((other) => other.test(file)))
+    .toSorted();
+  using compiler = new API();
+  using program = compiler.createProgram([index, ...files.map((file) => join(DIST, file))], {
+    module: ModuleKind.NodeNext,
+    moduleResolution: ModuleResolutionKind.NodeNext,
+    target: ScriptTarget.ES2022,
+    types: [],
+    noEmit: true,
+  });
+  const project = program.getProject();
+  const exportsOf = (at: string): string[] => {
+    const symbol = project.checker.getSymbolOfSourceFile(at);
+    if (symbol == null) throw new Error(`${at} is not a module`);
+    return project.checker.getExportsOfModule(symbol).map((one) => one.name);
+  };
+  const named = new Set(exportsOf(index));
+  const from = new Map<string, string>();
+  for (const file of files) {
+    const at = join(DIST, file);
+    const source = project.program.getSourceFile(at);
+    if (source == null) throw new Error(`the compiler did not read ${at}`);
+    const hidden = hiddenNames(source);
+    for (const name of [...exportsOf(at), ...hidden]) {
+      const other = from.get(name);
+      // `export *` leaves out a name that two modules have, with no error.
+      if (other != null && !named.has(name))
+        throw new Error(
+          `${other} and ${file} both have the name ${name}: change one, or export one of them by its name in src/index.ts`,
+        );
+      from.set(name, file);
+    }
+    if (hidden.length > 0) appendFileSync(at, `export type { ${hidden.join(", ")} };\n`);
+  }
+  const lines = files.map((file) => `export type * from "./${file.replace(/\.d\.ts$/, ".js")}";\n`);
+  appendFileSync(index, lines.join(""));
 }
 
 const PACKAGE = fileURLToPath(new URL("..", import.meta.url));
@@ -39,7 +139,6 @@ for (const file of readdirSync(DIST, { recursive: true, encoding: "utf8" })) {
     at,
     body
       .replaceAll('from "aula-engine"', `from "${specifier}/index.js"`)
-      .replaceAll('from "aula-engine/types"', `from "${specifier}/types.js"`)
       // tsc keeps the `.ts` of a relative import in a declaration; NodeNext and the package
       // checks load the `.js` next to it. Only a declaration's `from` lines, not its comments.
       .replace(/^(\s*(?:(?:import|export)\b[^\n]*?|\})\s+from\s+["'])(\.{1,2}\/[^"']+)\.ts(["'])/gm, "$1$2.js$3")
@@ -68,6 +167,7 @@ cpSync(join(PACKAGE, "src/files.d.ts"), join(DIST, "files.d.ts"));
 // The globals of a video.
 cpSync(join(PACKAGE, "src/globals.d.ts"), join(DIST, "globals.d.ts"));
 const index = join(DIST, "index.d.ts");
+exportAllTypes(index);
 writeFileSync(index, `/// <reference path="./globals.d.ts" />\n${readFileSync(index, "utf8")}`);
 
 const pkgRaw: unknown = JSON.parse(readFileSync(join(PACKAGE, "package.json"), "utf8"));

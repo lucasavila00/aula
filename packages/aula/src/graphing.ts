@@ -194,7 +194,7 @@ function arange(start: number, stop: number, step: number): number[] {
 }
 
 /** The settings that a NumberLine keeps for its methods. */
-export interface LineSettings {
+interface LineSettings {
   xRange: readonly [number, number, number];
   tickSize: number;
   longerTickMultiple: number;
@@ -217,8 +217,6 @@ const defaultLabel: LabelConstructor = MathTex;
  * method. */
 const POINTS_NOW = Symbol("aula.pointsNow");
 const NUMBERS_NOW = Symbol("aula.numbersNow");
-// Only their types: a declaration file that names a member of the axes needs them.
-export type { NUMBERS_NOW, POINTS_NOW };
 
 /** A number line: Manim's `NumberLine`, a `Line`. Its own path is the line; its submobjects
  * are the tip (with `includeTip`), the ticks, the numbers and the labels of `addLabels`. As in
@@ -1731,7 +1729,7 @@ export class PolarPlaneMobject extends AxesMobject {
   }
 }
 
-export type PolarSettings = Required<
+type PolarSettings = Required<
   Pick<
     PolarPlaneOptions,
     | "azimuthStep"
