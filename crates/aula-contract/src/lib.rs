@@ -353,6 +353,11 @@ pub struct ParagraphTimes {
 pub struct VideoSample(u32);
 
 impl VideoSample {
+    /// The sample `sample` of the video.
+    pub fn new(sample: u32) -> VideoSample {
+        VideoSample(sample)
+    }
+
     /// The same sample from the start of a chapter, which starts at the sample `start` of the video.
     pub fn in_chapter(self, start: u32) -> u32 {
         self.0 - start
