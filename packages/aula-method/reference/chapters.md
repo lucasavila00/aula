@@ -97,7 +97,7 @@ The bottom quarter of the frame (y from −4 to −2) holds the captions. Keep e
 `s.camera` moves the camera to a part of the picture. It has the names of Manim's `MovingCameraScene`. A chapter starts with the full picture, and a camera move changes no object.
 
 ```ts
-s.play(s.camera.autoZoom([valve], { margin: valve.height * 1.1 })); // close to the valve, with room for the captions below it
+s.play(s.camera.autoZoom([valve], { margin: valve.height }).shift([0, -0.2 * valve.height])); // close to the valve; the shift puts it above the captions
 s.play(s.camera.frame.animate.moveTo(pump)); // to the next part, at the same size
 s.play(m.Restore(s.camera.frame)); // back to the full picture
 ```
@@ -177,6 +177,7 @@ show`the light goes back``20%`((s) => {
 | --- | --- |
 | The light on parts, or on the next parts | `s.play(s.camera.autoLight([valve, valveLabel]))`, or one object: `s.camera.autoLight(valve)`. It lights the real shape of the parts, a little larger, with a soft edge. |
 | All of the picture lit again | `s.play(m.Restore(s.camera.light))` |
+| The light on line 4 of an `m.Code` | `s.play(s.camera.autoLight(code.codeLines.submobjects.slice(3, 4)))` |
 | The camera close and the part lit | `s.play(s.camera.autoZoom([valve]), s.camera.autoLight([valve]))` |
 | The light for a moment | `s.play(s.camera.autoLight(valve), { rateFunc: m.thereAndBack })` |
 
@@ -190,7 +191,7 @@ show`the light goes back``20%`((s) => {
 | Code | When | Fix |
 | --- | --- | --- |
 | `bad-argument` (error) | `autoLight([])`, or parts that have no size. | Give the parts to light. |
-| `unlit-text` (warning) | The narrator says the words of a text that is on the screen and not lit in any part of that `say`. | Light the text too (`autoLight([part, text])`), or `m.Restore(s.camera.light)` before that `say`. |
+| `unlit-text` (warning) | The narrator says all the words of a text, in their order, and less than half of it is lit during the whole `say`. Capital letters and punctuation do not count. All of an `m.Code` is one text, so a word or a line of it gives no warning. | Light the text too (`autoLight([part, text])`), or `m.Restore(s.camera.light)` before that `say`. |
 
 ### The active colour
 

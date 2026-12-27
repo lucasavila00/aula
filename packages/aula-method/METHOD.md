@@ -232,7 +232,7 @@ Never use `aula export` for your own checks. It is the slowest command: it narra
 The only cost is what an agent reads into its context: each picture that it opens and each long command output. `aula preview` writes one motion sheet for each 8 seconds of a chapter (16 frames, one each 0.5 s) and one still sheet for each 9 moves: about 10 sheets for each minute of a chapter. A video of 5 to 9 chapters has 50 to 90 sheets, too many for one context. So plan the reading, not the commands:
 
 - After each preview, open the still sheets of the chapter.
-- After each correction, draw the whole chapter into a new folder. Do not draw again into the folder of the last review. `diff -rq <old folder>/<id>/motion <new folder>/<id>/motion | grep sheet`, with the `id` of the chapter, lists the motion sheets that changed. Open them. With no output, no motion picture changed.
+- After each correction, draw the whole chapter into a new folder. Do not draw again into the folder of the last review. `diff -rq <old folder>/<id>/motion <new folder>/<id>/motion | grep sheet`, with the `id` of the chapter, lists the motion sheets that changed. Open them. A camera move can change each sheet of its chapter a little: then open those at the time of the move.
 - Open a single frame at full size only when a sheet is too small to read.
 - Give a command the chapter or the `<chapter>:<line>` that you work on, so that its output stays short.
 
@@ -244,7 +244,7 @@ aula-cloud runs the same check on each pushed commit, and its tool `warnings` gi
 
 ## Rewrites
 
-A small change gets the checks of what it changed, not a new review of the step. It gets a text review only when it adds a claim or changes what a picture shows.
+A small change gets the checks of what it changed, not a new review of the step. It gets a text review only when it adds a claim or changes what a picture shows. A way of Storyboards 9 does not change that.
 
 | Change | Edit | Check again |
 | --- | --- | --- |
