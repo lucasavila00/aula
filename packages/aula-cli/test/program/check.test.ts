@@ -457,6 +457,9 @@ function runtimeNames(page: string, heading: string, column: number): string[] {
   return cells.flatMap((cell) => [...cell.matchAll(/`([A-Za-z_]\w*)`/g)].map((match) => match[1] ?? ""));
 }
 
+/** A chapter whose module uses `names`. */
+const chapterWith = (names: readonly string[]): string => `${CHAPTER}\nexport const names = [${names.join(", ")}];\n`;
+
 // A name that is there passes the types, and is there when the chapter runs.
 test(
   "the code of a video has the names that the reference gives, and no name that it says is not there",
@@ -468,15 +471,14 @@ test(
     const gone = runtimeNames(page, "What is not there", 1);
     expect(there).toContain("Intl");
     expect(gone).toContain("fetch");
-    const chapter = (names: readonly string[]): string => `${CHAPTER}\nexport const names = [${names.join(", ")}];\n`;
     await using project = await writtenProject({
       "aula.json": aulaJson({}),
       "theme.ts": NO_THEME,
       "index.ts": videoModule("one", ONE_CHAPTER),
-      "chapter.ts": chapter(there),
+      "chapter.ts": chapterWith(there),
     });
     expect(said(await project.run(["check"]))).toContain("one: 0 errors");
-    await project.write({ "chapter.ts": chapter(gone) });
+    await project.write({ "chapter.ts": chapterWith(gone) });
     const { stderr } = await project.run(["check"]);
     const refused = [...stderr.matchAll(/error\[TS\d+\]: Cannot find name '(\w+)'/g)].map((match) => match[1]);
     expect(refused).toEqual(gone);
