@@ -120,6 +120,7 @@ pub fn git_settings(
         access: access(database, bucket),
         repositories: folder.join(format!("data/repositories-{names}")),
         builds_folder: folder.join("builds"),
+        cache: aula_results::BUILT_IN,
         video_language: NarrationLanguage::En,
         speech_server_url: Some(fakes.clone()),
         limits: limits(hourly),
