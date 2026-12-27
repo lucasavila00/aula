@@ -587,7 +587,6 @@ dependencies = [
  "aula-diagnostic",
  "aula-highlight",
  "aula-media",
- "aula-mobject",
  "aula-narration",
  "aula-render",
  "aula-scene",
