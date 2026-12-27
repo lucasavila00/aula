@@ -54,14 +54,52 @@ function places(frame: FrameCommands): number[] {
       i += OP_WORDS.PICTURE;
     } else if (op === OP.CLEAR) i += OP_WORDS.CLEAR;
     else if (op === OP.UNCLIP) i += OP_WORDS.UNCLIP;
+    else if (op === OP.LIGHT) i += OP_WORDS.LIGHT;
     else {
       const [a = 0, b = 0, c = 0, d = 0, e = 0, f = 0] = floats.subarray(i + 3, i + 9);
       const outlines = words[i + 1] === 0 ? frame.geometry : frame.scene;
       for (const [x, y] of outlinePoints(words, floats, outlines + (words[i + 2] ?? 0)))
         out.push(a * x + c * y + e, b * x + d * y + f);
       if (op === OP.CLIP) i += OP_WORDS.CLIP;
+      else if (op === OP.AREA) i += OP_WORDS.AREA;
       else i += op === OP.FILL ? OP_WORDS.FILL : OP_WORDS.STROKE;
     }
+  }
+  return out;
+}
+
+/** The light of a frame: the names of all its commands, the strength, and of each area the middle and the width in
+ * pixels, the soft edge and the share. */
+export interface LightAt {
+  ops: string[];
+  strength: number;
+  areas: { x: number; width: number; softEdge: number; share: number }[];
+}
+
+function lightAt(frame: FrameCommands): LightAt {
+  const { words, floats } = frame;
+  const names = new Map<number, string>(Object.entries(OP).map(([name, op]) => [op, name]));
+  const size = new Map(Object.entries(OP_WORDS));
+  const out: LightAt = { ops: [], strength: 0, areas: [] };
+  let i = frame.commands;
+  while (i < frame.commands + frame.length) {
+    const name = names.get(words[i] ?? 0) ?? "";
+    out.ops.push(name);
+    if (name === "LIGHT") out.strength = floats[i + 4] ?? 0;
+    if (name === "AREA") {
+      const outlines = words[i + 1] === 0 ? frame.geometry : frame.scene;
+      const xs = outlinePoints(words, floats, outlines + (words[i + 2] ?? 0)).map(
+        ([x, y]) => (floats[i + 3] ?? 0) * x + (floats[i + 5] ?? 0) * y + (floats[i + 7] ?? 0),
+      );
+      const [low, high] = [Math.min(...xs), Math.max(...xs)];
+      out.areas.push({
+        x: (low + high) / 2,
+        width: high - low,
+        softEdge: floats[i + 9] ?? 0,
+        share: floats[i + 10] ?? 0,
+      });
+    }
+    i += size.get(name) ?? 1;
   }
   return out;
 }
@@ -77,11 +115,17 @@ export const KEY_ERROR = 0.102;
  * of the scene one time, and `error` is the largest distance, in pixels, between a point of a frame of the scene and
  * the same point of a recording that stores each step. `halfway` is the largest distance, in pixels, between a point
  * at half a frame and the middle of the same point at the two frames around it. A shape that code draws again has the kind `KEYS`: `keys` has
- * the key shapes of each such segment. */
+ * the key shapes of each such segment. `lights` has the light of each frame. */
 export async function sceneOf(
   move: (s: m.Scene) => void,
   host?: Host | null | undefined,
-): Promise<{ kinds: string[]; keys: { at: number; step: boolean }[][]; error: number; halfway: number }> {
+): Promise<{
+  kinds: string[];
+  keys: { at: number; step: boolean }[][];
+  error: number;
+  halfway: number;
+  lights: LightAt[];
+}> {
   const project = await resolvedVideo(
     AulaVideo({
       thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
@@ -111,6 +155,7 @@ export async function sceneOf(
   let error = 0;
   let halfway = 0;
   let last: number[] = [];
+  const lights: LightAt[] = [];
   for (let k = 0; k < Math.round(stored.info.seconds * FPS); k++) {
     // The next frame writes over the memory of this one, so each list is made before the next frame.
     const seen = places(stored.frame(k / FPS, k / FPS));
@@ -121,8 +166,9 @@ export async function sceneOf(
     if (between.length === seen.length && between.length === last.length)
       between.forEach((v, i) => (halfway = Math.max(halfway, Math.abs(v - (seen[i] ?? 0) / 2 - (last[i] ?? 0) / 2))));
     last = seen;
+    lights.push(lightAt(stored.frame(k / FPS, k / FPS)));
   }
   const segments = readScene(engine, file).layers.flatMap((l) => l.segments);
   const kinds = Object.entries(KIND).flatMap(([name, kind]) => (segments.some((s) => s.kind === kind) ? [name] : []));
-  return { kinds, keys: segments.flatMap((s) => (s.kind === KIND.KEYS ? [s.keys] : [])), error, halfway };
+  return { kinds, keys: segments.flatMap((s) => (s.kind === KIND.KEYS ? [s.keys] : [])), error, halfway, lights };
 }

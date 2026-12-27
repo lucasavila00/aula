@@ -110,7 +110,8 @@ impl Voice<'_> {
 enum Sound {
     /// The bytes of its file, and the samples of its music after the chapter.
     File(Vec<u8>, u32),
-    Spoken(Vec<SpokenCue>),
+    /// What the browser speaks, and the spans of the light of the camera.
+    Spoken(Vec<SpokenCue>, Vec<(u32, u32)>),
 }
 
 /// Names, each one time, in their order.
@@ -350,7 +351,13 @@ impl Checking {
         let times = measured.iter().map(|own| own.iter().map(time_of).collect()).collect();
         let (timelines, scenes) = self.scenes(video, times)?;
         let sounds = timelines.iter().zip(measured);
-        let sounds = sounds.map(|(timeline, own)| Sound::Spoken(spoken(timeline, own))).collect();
+        let sounds = sounds
+            .map(|(timeline, own)| {
+                let lights = timeline.chapter.lights.iter();
+                let lights = lights.map(|&(start, end)| (start as u32, end as u32)).collect();
+                Sound::Spoken(spoken(timeline, own), lights)
+            })
+            .collect();
         Ok((timelines, scenes, sounds))
     }
 
@@ -413,7 +420,7 @@ impl Checking {
                     Sound::File(bytes, tail) => {
                         ChapterSound::Saved { file: folder.add(&bytes)?.name, tail }
                     }
-                    Sound::Spoken(cues) => ChapterSound::Spoken { cues },
+                    Sound::Spoken(cues, lights) => ChapterSound::Spoken { cues, lights },
                 };
                 let spans = of_video.cues.iter().zip(&cues[index]);
                 let cues = spans.map(|((start, end), cue)| CueTimes {

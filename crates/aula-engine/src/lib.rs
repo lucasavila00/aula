@@ -40,11 +40,12 @@ mod bindings {
 
 use bindings::aula::engine::types::Diagnostic;
 use bindings::exports::aula::engine::engine::{
-    AnimationBorrow, BarChartLayoutInfo, BooleanOp, CircumscribeFrame, CircumscribeSettings,
-    CodeSettings, ExpandDirection, FieldRange, FlashSettings, Glyph, GraphLayout, Guest,
-    GuestAnimation, HighlightedCode, InputSampleType, LayoutOptions, MarkedText, Mismatches,
-    PolarLabel, PolarPlaneSettings, Rate, RateName, RiemannRectangle, RiemannSamples,
-    SecantSettings, StreamLine as StreamLineRecord, StyleOptions, TableGridOptions, TextSettings,
+    AnimationBorrow, BarChartLayoutInfo, BooleanOp, CameraLightChange, CircumscribeFrame,
+    CircumscribeSettings, CodeSettings, ExpandDirection, FieldRange, FlashSettings, Glyph,
+    GraphLayout, Guest, GuestAnimation, HighlightedCode, InputSampleType, LayoutOptions,
+    MarkedText, Mismatches, PolarLabel, PolarPlaneSettings, Rate, RateName, RiemannRectangle,
+    RiemannSamples, SecantSettings, StreamLine as StreamLineRecord, StyleOptions, TableGridOptions,
+    TextSettings,
 };
 
 /// The component.
@@ -1484,6 +1485,16 @@ impl Guest for Component {
         );
         Ok(())
     }
+    fn outline(
+        mobjects: Vec<mobject::Borrow<'_>>,
+        buff: f64,
+    ) -> Result<mobject::Handle, Diagnostic> {
+        let buff = convert::at_least_0("Outline", "buff", buff)?;
+        let mobjects: Vec<Mob> = mobjects.iter().map(mobject::of).collect();
+        aula_mobject::outline::outline(&mobjects, buff)
+            .map(mobject::wrap)
+            .ok_or_else(|| convert::no_size("Outline"))
+    }
     fn box_around(
         mobjects: Vec<mobject::Borrow<'_>>,
         buff: (f64, f64),
@@ -1969,6 +1980,23 @@ impl Guest for Component {
         aula_mobject::anim::restore(&mobject::of(&m))
             .map(AnimationRes::handle)
             .ok_or_else(|| mobject::no_saved_state("Restore"))
+    }
+    fn change_camera_light(
+        change: CameraLightChange<'_>,
+    ) -> Result<mobject::AnimHandle, Diagnostic> {
+        let change = convert::camera_light_change(&change)?;
+        Ok(AnimationRes::handle(aula_mobject::camera_light::change(change)))
+    }
+    fn auto_camera_light(
+        mobs: Vec<mobject::Borrow<'_>>,
+    ) -> Result<mobject::AnimHandle, Diagnostic> {
+        let objects: Vec<_> = mobs.iter().map(mobject::of).collect();
+        aula_mobject::camera_light::auto(&objects)
+            .map(AnimationRes::handle)
+            .ok_or_else(|| convert::no_size("s.camera.autoLight"))
+    }
+    fn restore_camera_light() -> mobject::AnimHandle {
+        AnimationRes::handle(aula_mobject::camera_light::restore())
     }
     fn auto_zoom(
         frame: mobject::Borrow<'_>,

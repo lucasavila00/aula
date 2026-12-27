@@ -402,6 +402,7 @@ fn title_timeline() -> ChapterTimeline {
         cues: vec![],
         moves: vec![],
         clips: vec![],
+        lights: vec![],
     }
 }
 

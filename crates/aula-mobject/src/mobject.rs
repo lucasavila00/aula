@@ -183,6 +183,9 @@ pub enum Kind {
     /// The rectangle that the camera shows ([`crate::camera_frame`]): it draws nothing. A copy of it
     /// is a [`Kind::Shape`].
     CameraFrame,
+    /// The leaf of an area of the light of the camera ([`crate::camera_light`]): it draws nothing
+    /// itself. A copy of it is a [`Kind::Shape`].
+    CameraLight,
 }
 
 /// One node of the scene tree.
@@ -495,6 +498,7 @@ impl Mob {
                 Kind::Image(_) => "ImageMobject",
                 Kind::Loop(_) => "Loop",
                 Kind::CameraFrame => "ScreenRectangle",
+                Kind::CameraLight => "CameraLight",
             },
             kind,
             letter: 0,
@@ -1185,7 +1189,7 @@ impl Mob {
             children: n.children.iter().map(Mob::copy).collect(),
             arranged: 0,
             kind: match &n.kind {
-                Kind::CameraFrame => Kind::Shape,
+                Kind::CameraFrame | Kind::CameraLight => Kind::Shape,
                 kind => kind.clone(),
             },
             name: n.name,

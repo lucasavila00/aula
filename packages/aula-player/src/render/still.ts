@@ -22,7 +22,7 @@ export const STILL_SIZE: StillSize = { width: 1280, height: 720 };
  * of an article, the bitmap of a thumbnail. */
 interface StillCanvas<P extends PathLike, I, O> {
   context: ContextLike<P, I>;
-  /** The canvas as a drawable: the scratch of a blend. */
+  /** The canvas as a drawable. */
   image: I;
   picture(): Promise<O>;
 }
@@ -63,14 +63,16 @@ export async function paintStills<P extends PathLike, I, O>(
       }),
     );
     const painted: PaintedScene<P, I> = { info, paths: new Map(), textures };
-    let scratch: Scratch<P, I> | null | undefined = null;
+    /** The hidden canvases, by their number and their size. */
+    const canvases = new Map<string, Scratch<P, I>>();
     const tools: Tools<P, I> = {
       newPath: () => surface.newPath(),
       pick: (...args) => module.pick(...args),
-      scratch: (width, height): Scratch<P, I> => {
-        // Each still has the size of the others.
-        scratch ??= surface.makeCanvas(width, height);
-        return scratch;
+      canvas: (canvas, width, height): Scratch<P, I> => {
+        const key = `${String(canvas)} ${String(width)} ${String(height)}`;
+        const made = canvases.get(key) ?? surface.makeCanvas(width, height);
+        canvases.set(key, made);
+        return made;
       },
     };
     const pictures = new Map(

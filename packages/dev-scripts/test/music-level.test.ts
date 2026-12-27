@@ -120,6 +120,7 @@ test(
         cues: places,
         clips: [],
         moves: new Uint32Array(),
+        lights: [],
         width: 854,
         height: 480,
         cardFrame: 0,

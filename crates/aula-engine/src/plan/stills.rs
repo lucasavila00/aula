@@ -218,6 +218,7 @@ mod tests {
             cues: vec![],
             clips,
             moves,
+            lights: vec![],
         }
     }
 

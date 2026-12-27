@@ -1,0 +1,112 @@
+// The light of the camera (`s.camera.light`, `s.camera.autoLight`): what the picture of each frame has of it, and that the
+// scene has it as the plays drew it. A unit is 60 pixels of the frame, which is 854 pixels wide.
+import { pageEngine } from "aula-engine/test";
+import { expect, test } from "vitest";
+
+import { m, videoRun } from "../src/index.ts";
+import { KEY_ERROR, sceneOf } from "./scene.ts";
+
+const box = (x: number) => m.Square({ sideLength: 2 }).setFill(m.RED, { opacity: 1 }).moveTo([x, 0]);
+const middle = (x: number) => 427 + 60 * x;
+
+/** The light of each second of `move`, and at the end of it. */
+async function lightsOf(move: (s: m.Scene) => void) {
+  await using _run = await videoRun(await pageEngine());
+  const { lights, error } = await sceneOf((s) => {
+    move(s);
+    s.wait(0.5);
+  });
+  expect(error).toBeLessThan(KEY_ERROR);
+  return lights;
+}
+
+test("autoLight lights the shape of the parts and follows them, and the light fades from one to the next", async () => {
+  const lights = await lightsOf((s) => {
+    const [left, right] = [box(-4), box(3)];
+    s.add(left, right);
+    s.play(s.camera.autoLight(left), { runTime: 1 });
+    s.play(s.camera.autoLight([right]), { runTime: 1, rateFunc: m.linear });
+    s.play(right.animate.shift([1, 0]), s.camera.frame.animate.scale(0.5).moveTo([4, 0]), { runTime: 1 });
+    s.play(m.Restore(s.camera.light), { runTime: 1 });
+  });
+  expect(lights[0]?.strength).toBeCloseTo(0, 2);
+  const on = lights[59];
+  expect(on?.areas).toHaveLength(1);
+  expect(on?.areas[0]?.x).toBeCloseTo(middle(-4), 0);
+  // The square with its line, and 0.1 more on each side.
+  expect(on?.areas[0]?.width).toBeCloseTo(60 * 2.24, 0);
+  expect(on?.areas[0]?.softEdge).toBeCloseTo(60 * 0.17, 1);
+  // Between the two parts, the picture outside them stays as dark.
+  const between = lights[90];
+  expect(between?.strength).toBeCloseTo(on?.strength ?? 0, 2);
+  expect(between?.areas.map((area) => Math.round(area.share * 10) / 10)).toEqual([0.5, 0.5]);
+  // The part and the camera move, and the part is in the middle of the screen.
+  expect(lights[179]?.areas).toHaveLength(1);
+  expect(lights[179]?.areas[0]?.x).toBeCloseTo(middle(0), 0);
+  expect(lights[179]?.areas[0]?.width).toBeCloseTo(120 * 2.24, 0);
+  expect(lights.at(-1)?.ops).not.toContain("LIGHT");
+});
+
+test("the light changes the world, and not the zoomed display or a thing on the screen", async () => {
+  const lights = await lightsOf((s) => {
+    const part = box(-4);
+    s.add(part);
+    s.addFixedInFrameMobjects(m.Dot());
+    s.zoomedCamera.frame.moveTo(part);
+    s.activateZooming();
+    s.camera.light.set({ area: m.Outline(part, { buff: 0.1 }) });
+    s.wait(0.2);
+  });
+  const ops = lights.at(-1)?.ops ?? [];
+  expect(ops.filter((op) => op === "LIGHT")).toHaveLength(1);
+  expect(ops.indexOf("FILL")).toBeLessThan(ops.indexOf("AREA"));
+  expect(ops.indexOf("LIGHT")).toBe(ops.indexOf("AREA") + 1);
+  expect(ops.indexOf("CLIP")).toBeGreaterThan(ops.indexOf("LIGHT"));
+  expect(ops.lastIndexOf("FILL")).toBeGreaterThan(ops.indexOf("UNCLIP"));
+});
+
+test("set and animate.set change what they name, and a chain is one animation", async () => {
+  const lights = await lightsOf((s) => {
+    const spot = m.Circle({ radius: 1 }).moveTo([-2, 0]);
+    const { light } = s.camera;
+    expect(light.set({ strength: 0.5 })).toBe(light);
+    light.set({ area: spot }).set({ softEdge: 1 });
+    // The light goes back to what it was.
+    s.play(light.animate({ rateFunc: m.thereAndBack, runTime: 1 }).set({ strength: 1 }).set({ softEdge: 2 }));
+    // An area that is not on the scene moves, and the light with it.
+    s.play(spot.animate.shift([4, 0]), { runTime: 1 });
+  });
+  const seen = [0, 30, 60, 120].map((k) => {
+    const [area] = lights[k]?.areas ?? [];
+    return [lights[k]?.strength ?? 0, area?.softEdge ?? 0, area?.x ?? 0].map((n) => Math.round(n * 100) / 100);
+  });
+  const [start, half, back, moved] = seen;
+  expect(half?.[0]).toBeCloseTo(2 * (start?.[0] ?? 0), 1);
+  expect((start?.[1] ?? 0) / 60).toBeCloseTo(1, 1);
+  expect((half?.[1] ?? 0) / 60).toBeCloseTo(2, 1);
+  // The frame has not its exact end.
+  back?.forEach((n, i) => expect(Math.abs(n - (start?.[i] ?? 0))).toBeLessThan(0.5));
+  expect(moved?.[2]).toBeCloseTo(middle(2), 0);
+});
+
+test("fadeAll ends the light", async () => {
+  const lights = await lightsOf((s) => {
+    const part = box(0);
+    s.add(part);
+    s.camera.light.set({ area: part });
+    s.wait(0.2);
+    s.fadeAll();
+  });
+  expect(lights[0]?.ops).toContain("LIGHT");
+  expect(lights.at(-1)?.ops).not.toContain("LIGHT");
+});
+
+test("the outline of some parts is one shape, and autoLight of nothing is an error", async () => {
+  await using _run = await videoRun(await pageEngine());
+  await sceneOf((s) => {
+    const outline = m.Outline(box(-1), box(0.5), { buff: 0.5 });
+    expect(outline.width).toBeCloseTo(3.5 + 2 * 0.52, 1);
+    s.add(outline);
+  });
+  await expect(sceneOf((s) => s.play(s.camera.autoLight([])))).rejects.toThrow("s.camera.autoLight");
+});

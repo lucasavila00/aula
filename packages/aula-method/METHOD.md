@@ -109,6 +109,7 @@ The script and the storyboard are written together (Scripts 6), in the video mod
 
 - Complete the video module: the `title`, the `music` (Scripts 13) and the `chapters` in order.
 - For each chapter, write the `heading`, the `metaphor`, the `ambientMotion` (Storyboards 8) and the items. Write the `say` items and the notes together, for the ear (Scripts 5 and 14), in paragraphs of 2 to 4 sentences (Scripts 8). Pick the timing of each `show` for that move (Scripts 8). A note uses the objects of `asset-examples.ts`, or a thing that only this chapter shows, one time.
+- For each `say`, ask: "Does the viewer know where to look, and can they see it?" The answer is usually yes, because the part moves or is new. If not, follow Storyboards 9.
 
 **Check**: `aula check` has no error and no script [warning](#the-warnings). It also checks that each path in `sources` is a file. Then one [text review](REVIEW.md#the-text-review) of the finished text, against the sources and RULES.md.
 
@@ -126,11 +127,11 @@ A chapter starts when the text review gives no finding on it. Do not animate a p
 grep -rnE "^ *(export declare (function|const|class) )?FadeIn\b" node_modules/@beff/aula/dist --include="*.d.ts"
 ```
 
-The docs: [Timing on spoken words](reference/chapters.md#timing-on-spoken-words), [How long a move takes](reference/chapters.md#how-long-a-move-takes), [Run times](reference/api.md#run-times), [Safe area](reference/chapters.md#safe-area) and [Motion that repeats or follows](reference/chapters.md#motion-that-repeats-or-follows) (a wheel that turns, an arrow that follows, a number that counts).
+The docs: [Timing on spoken words](reference/chapters.md#timing-on-spoken-words), [How long a move takes](reference/chapters.md#how-long-a-move-takes), [Run times](reference/api.md#run-times), [Safe area](reference/chapters.md#safe-area), [Motion that repeats or follows](reference/chapters.md#motion-that-repeats-or-follows) (a wheel that turns, an arrow that follows, a number that counts) and [The camera](reference/chapters.md#the-camera) (the camera, the zoomed camera, the light and the active colour).
 
 - Give each ``` show`note``25%` ``` its function: ``` show`note``25%`((s) => { … }) ```. As Manim's `construct()`, the function runs one time for each drawing.
 - The frame is `m.FRAME_WIDTH` by `m.FRAME_HEIGHT` (about 14.2 by 8 units), with the origin at the center. Keep the content in the safe area (Pictures 11), and each text and the object of each move above the caption band (Pictures 12). Objects for the whole chapter go before the `return [` of `timeline`. An object that one move makes and a later move uses is a `let` before `return [`.
-- Write the plays as in Manim. The timing after the note gives the length of the move, and a `runTime` or a wait only changes the share of its part. To start a move on a later word, split its `say` at that word into two adjacent `say` items. Change the share when the motion is too fast or too slow on the motion sheets. Do not change the words or the notes. When a note cannot be drawn, the storyboard is wrong: refer to [Checks and findings](#checks-and-findings).
+- Write the plays as in Manim. The timing after the note gives the length of the move, and a `runTime` or a wait only changes the share of its part. To start a move on a later word, split its `say` at that word into two adjacent `say` items. Change the share when the motion is too fast or too slow on the motion sheets. Do not change the words or the notes, but remove a way of Storyboards 9, also from its note, when the picture does not need it. When a note cannot be drawn, the storyboard is wrong: refer to [Checks and findings](#checks-and-findings).
 - Each command that loads the videos checks their types. With a type error, it gives only the type errors. A name that `m` or a mobject does not have, an option that does not exist and a missing field are errors `TS<number>` at their line. Do not run `tsc`.
 - After each change, run `aula timeline <chapter>` for the findings, and fix each finding under its item. Then run `aula preview <new folder> <chapter>:<line>` (one paragraph) or `<chapter>` (the chapter) for the pictures, and open the still of the line (`stills/L<line>.png`) and the contact sheets `sheet-*.png` of `stills/` and `motion/` with your image tool (in Claude Code: `Read` on the PNG), as [What costs context](#what-costs-context) plans them. The file names are in [preview](reference/cli.md#preview).
 
@@ -250,7 +251,7 @@ A small change gets the checks of what it changed, not a new review of the step.
 | The words of a sentence | the `say` text | `aula check`; `preview <chapter>:<line>`, because the timing moved. A text review of the paragraph only when the sentence adds a claim |
 | Many spoken lines after the pictures exist | the `say` texts | a text review of each changed paragraph; then the picture review of the chapter. A clean `aula check` is not enough |
 | The narrator reads one word wrong in its context | give the word a reading ([Pronunciation](reference/narration.md#pronunciation), Scripts 12) | `preview <chapter>:<line>`, because the timing moved |
-| One animation | the function of one `show` | `preview <chapter>:<line>`; the picture review of the chapter |
+| One animation, or a way of Storyboards 9 (add, change or remove) | the function of one `show`, and for a way its words in the note | `preview <chapter>:<line>`; the picture review of the chapter |
 | The picture of one move | delete the function, write a new note | a text review of the note; then the animation and the picture review of the chapter |
 | Move or remove paragraphs | the items from one `paragraph` to the next | a text review of the chapter; the picture review of the moved paragraphs and each later paragraph of the chapter, because the picture state moves with them |
 | Move or remove chapters | the `chapters` list | a text review of the recap and of each sentence that refers to another chapter |

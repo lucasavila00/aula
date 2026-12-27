@@ -97,7 +97,7 @@ The bottom quarter of the frame (y from −4 to −2) holds the captions. Keep e
 `s.camera` moves the camera to a part of the picture. It has the names of Manim's `MovingCameraScene`. A chapter starts with the full picture, and a camera move changes no object.
 
 ```ts
-s.play(s.camera.autoZoom([valve], { margin: 1 })); // as close as shows the valve, with a margin
+s.play(s.camera.autoZoom([valve], { margin: valve.height * 1.1 })); // close to the valve, with room for the captions below it
 s.play(s.camera.frame.animate.moveTo(pump)); // to the next part, at the same size
 s.play(m.Restore(s.camera.frame)); // back to the full picture
 ```
@@ -120,7 +120,7 @@ s.play(m.Restore(s.camera.frame)); // back to the full picture
 
 | Check | With the camera close or far |
 | --- | --- |
-| `layout-tiny` | The size of the text on the screen. A close camera makes a small text large enough. |
+| `layout-tiny` | The size of the text on the screen, in each view. A close camera does not correct a text that is too small in the full picture. |
 | `layout-frame`, `notice-overlap` | Only the texts that the edge of the view cuts, or that are in the notice band. A shape can go past the edge, and a text fully outside the view is no finding. Move the camera frame, or make it wider. |
 | `caption-overlap` | The place of the text on the screen: the captions cover the bottom quarter of each view. |
 | `layout-overlap`, `layout-arrow`, `layout-shape` | The same as in the full picture. |
@@ -154,8 +154,63 @@ s.play(m.FadeOut(s.zoomedDisplay, s.zoomedCamera.frame)); // remove the two rect
 - `replace(s.zoomedDisplay, { stretch: true })` gives the small frame the proportions of the zoomed display. With other proportions, the zoomed display stretches the part.
 - The zoomed display shows the objects of the picture. The line of the small frame is one of them: it shows at the edge. An object in screen space is not.
 - `s.camera` moves the two rectangles with the picture. They cannot be in screen space: in `s.addFixedInFrameMobjects` they are the error `zoomed-display-fixed`.
-- `aula check` does not read the texts in the zoomed display. A text that is too small in the picture has the finding `layout-tiny`, also when the zoomed display makes it large enough.
+- `aula check` does not read the texts in the zoomed display. A text that is too small in the picture has the finding `layout-tiny`, also when the zoomed display makes it large enough. So the zoomed display is for a detail of a shape, not for a small text.
 - `aula check` does not say when the zoomed display covers the part that it shows. Look at the stills.
+
+### The light
+
+The camera has a light. `s.camera.autoLight(parts)` lights the parts, and the rest of the picture gets darker. It is not in Manim.
+
+```ts
+show`the light comes on the valve``25%`((s) => {
+  s.play(s.camera.autoLight([valve, valveLabel]));
+}),
+show`the light goes to the pump``25%`((s) => {
+  s.play(s.camera.autoLight([pump]));
+}),
+show`the light goes back``20%`((s) => {
+  s.play(m.Restore(s.camera.light));
+}),
+```
+
+| You want | You write |
+| --- | --- |
+| The light on parts, or on the next parts | `s.play(s.camera.autoLight([valve, valveLabel]))`, or one object: `s.camera.autoLight(valve)`. It lights the real shape of the parts, a little larger, with a soft edge. |
+| All of the picture lit again | `s.play(m.Restore(s.camera.light))` |
+| The camera close and the part lit | `s.play(s.camera.autoZoom([valve]), s.camera.autoLight([valve]))` |
+| The light for a moment | `s.play(s.camera.autoLight(valve), { rateFunc: m.thereAndBack })` |
+
+- At the start of a chapter the light is off: all of the picture is lit. `m.Restore` goes back to that. No `saveState()` is needed.
+- From one part to the next, the old light fades out while the new one fades in.
+- The light stays on its parts when the parts move, and when the camera moves.
+- A thing on the screen, the zoomed display, the notice and the captions do not change.
+- The light stays until `m.Restore`. `s.fadeAll()` and the end of the chapter also end it.
+- `autoLight` is a shortcut. For a light that it cannot make (a place in a photo, a weaker light, a light that slides), the types of `s.camera.light.set` have the area, the soft edge and the strength. You can only set them, never read them.
+
+| Code | When | Fix |
+| --- | --- | --- |
+| `bad-argument` (error) | `autoLight([])`, or parts that have no size. | Give the parts to light. |
+| `unlit-text` (warning) | The narrator says the words of a text that is on the screen and not lit in any part of that `say`. | Light the text too (`autoLight([part, text])`), or `m.Restore(s.camera.light)` before that `say`. |
+
+### The active colour
+
+The active colour means "the cause is here now". It needs no function: give it to each part in one play, in the order of the cause, and give each part its own colour back after.
+
+```ts
+const ACTIVE = m.YELLOW; // or the active colour of the kit
+const chain = [key, lever, hammer];
+
+show`the active colour goes from the key to the lever to the hammer``80%`((s) => {
+  for (const part of chain) s.play(part.animate.setColor(ACTIVE));
+}),
+show`the key, the lever and the hammer get their own colour back``20%`((s) => {
+  s.play(...chain.map((part) => part.animate.setColor(m.WHITE)));
+}),
+```
+
+- The plays share the time of the move. To make the colour reach a part on its word, split the `say` at that word, and give each part its own `show`.
+- When the cause also moves the part, put the movement in the same play: `lever.animate.setColor(ACTIVE).rotate(0.3)`.
+- `setStroke` for a line, `setFill` for a fill, `setColor` for both. An `m.Image` does not change its colour: use the light.
 
 ## The end of a chapter
 

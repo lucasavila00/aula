@@ -24,11 +24,12 @@
 **The order of the drawing:**
 
 1. The world, with its focus and its light. The camera move and the ambient motion move it, and the last fade covers it.
-2. The things in screen space.
-3. The post-processing.
-4. The captions.
+2. The zoomed display ([The zoomed camera](../../packages/aula-method/reference/chapters.md#the-zoomed-camera)). The light does not change it.
+3. The things in screen space.
+4. The post-processing.
+5. The captions.
 
-The light, the focus and the post-processing are decided and not built yet: [#3389](https://github.com/lucasavila00/aula/issues/3389), [#3380](https://github.com/lucasavila00/aula/issues/3380).
+The focus and the post-processing are decided and not built yet: [#3389](https://github.com/lucasavila00/aula/issues/3389), [#3380](https://github.com/lucasavila00/aula/issues/3380).
 
 ## Why
 

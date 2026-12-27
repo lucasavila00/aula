@@ -10,7 +10,7 @@
 - aula has each effect two times: in the browser for the player, and in Rust for the stills and the export. A golden frame compares the two.
 - A person who needs another effect adds it to the engine, or makes a fork.
 
-No effect is built yet: [#3389](https://github.com/lucasavila00/aula/issues/3389), [#3380](https://github.com/lucasavila00/aula/issues/3380).
+The light is built. The other effects are not built yet: [#3389](https://github.com/lucasavila00/aula/issues/3389), [#3380](https://github.com/lucasavila00/aula/issues/3380).
 
 ## Why
 

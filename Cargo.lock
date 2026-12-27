@@ -536,6 +536,7 @@ version = "0.1.0"
 name = "aula-mobject"
 version = "0.1.0"
 dependencies = [
+ "i_overlay",
  "rustybuzz",
  "valo-pathops",
 ]
@@ -569,6 +570,8 @@ dependencies = [
  "aula-scene",
  "aula-stage",
  "aula-texture",
+ "fearless_simd",
+ "fearless_simd_macros",
  "i_overlay",
  "jpeg-decoder",
  "png",

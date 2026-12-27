@@ -8,6 +8,7 @@
 pub mod anim;
 pub mod boolean;
 pub mod camera_frame;
+pub mod camera_light;
 pub mod code;
 pub mod color;
 pub mod declare;
@@ -25,6 +26,7 @@ pub mod markup;
 pub mod mobject;
 pub mod motion;
 pub mod numbers;
+pub mod outline;
 pub mod path;
 pub mod random;
 pub mod rate;

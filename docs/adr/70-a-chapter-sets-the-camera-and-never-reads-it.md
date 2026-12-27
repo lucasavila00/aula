@@ -18,7 +18,7 @@ A chapter saves only its own changes of the post-processing. aula joins them in 
 | `aula preview <chapter>`, and a jump to a chapter in `aula dev` | This chapter, and the ones before it without drawing them |
 | A build and an export | All |
 
-The light, the focus and the post-processing are decided and not built yet: [#3389](https://github.com/lucasavila00/aula/issues/3389), [#3380](https://github.com/lucasavila00/aula/issues/3380). Until the post-processing is built, `aula preview <chapter>` runs only this chapter.
+The focus and the post-processing are decided and not built yet: [#3389](https://github.com/lucasavila00/aula/issues/3389), [#3380](https://github.com/lucasavila00/aula/issues/3380). Until the post-processing is built, `aula preview <chapter>` runs only this chapter.
 
 ## Why
 

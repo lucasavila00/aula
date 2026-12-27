@@ -21,7 +21,7 @@ A **blocking** finding stops the video until it is fixed:
 
 A **polish** finding does not block: a bad transition, a small overlap, a leftover, a label that almost does not fit. The picture reviewer lists each polish defect that is cheap to fix. No other check looks for polish findings. They are fixed with the blocking findings, unless the effort level is `fast` (refer to [Effort](METHOD.md#effort)). The warnings of `aula check` and `aula preview` are not polish findings: the agent that makes the script or the animation fixes them (refer to [The warnings](METHOD.md#the-warnings)).
 
-A picture finding that adds an object, or changes what a move shows, is never polish, also when it is small. Mark it blocking.
+A picture finding that adds an object, or changes what a move shows, is never polish, also when it is small. Mark it blocking. A finding about a way of Storyboards 9 is polish, unless the viewer then misses the mechanism.
 
 When you do not know if a finding is blocking, ask: "Does the viewer learn something false, or not learn the mechanism?" If yes, it is blocking.
 
@@ -63,6 +63,7 @@ The check of the script and the storyboard. Read the output of `aula timeline` a
    5. Is a note a slide (Storyboards 3, Pictures 10)?
    6. Can the kit or `m` build it, and can a viewer read it at 480p?
    7. Does the `ambientMotion` of the chapter fit its metaphor (Storyboards 8)? `aula timeline` gives it in the `Ambient motion:` line of the chapter. `"breathe"` on a wide picture, or on one that reads from left to right, is a finding: it needs `"drift"`. Do not choose `"off"` because the content is near the edges: move the content into the safe area (Pictures 11).
+   8. Is a way of Storyboards 9 on a part that moves, changes or is new, or is it the only move of its paragraph? Then it goes away. Does a note say that nothing changes, while the `say` is about some parts of the picture? Then the note needs a way.
 4. **The video:** Does the video module set `music` to a seed of its own, or to `false` only when the request asks for no music (Scripts 13)? The brief gives the `music` line of the video module. Is the frame correct (Scripts 9)? Does the recap only repeat (Scripts 10)? Does each symbol, word and colour keep one meaning (Storyboards 5)? Do two meanings differ only in colour (Storyboards 5)?
 5. **Verdict:** `PASS`, or the list of findings.
 
@@ -72,8 +73,14 @@ The check of the animation of one chapter. Review the chapter as soon as its ani
 
 1. **The recurring objects.** Draw the picture of [`asset-examples.ts`](METHOD.md#objects), and look at it first. A chapter that draws one of these objects in another way is a polish finding (Storyboards 5).
 2. **The sheets, before the words.** Open each contact sheet of each chapter before you run `aula timeline <chapter>` and read the words of each move. Write, for each chapter, what it shows in three sentences or fewer: the sound-off test (Storyboards 4). These sentences are part of the result. On the motion sheets, does an object fade out when the next picture has it again (Storyboards 6), or take more than 1 second to leave (Pictures 9)?
-3. **Compare.** Run `aula timeline <chapter>` (the line, second, words and note of each move, and the findings under it) and read RULES.md. For each move: Does the picture agree with its note? Is something crowded, unreadable, a slide, a leftover, or not the metaphor? Does the picture obey its own arithmetic (Pictures 5)? Is each label inside or next to the object that it names (Pictures 4)? Is the content inside the blue dashed line of the safe area (Pictures 11)? Is each text, and the object that the note of the move is about, above the amber dashed line of the caption band (Pictures 12)? On the motion sheets, does the ambient motion fit the picture (Storyboards 8)? A wrong one is polish: give the change of the `ambientMotion`. With the camera close, does the viewer know where the part is, and does the camera go back when the narration goes back to the full picture (Storyboards 9)? Does the zoomed display (`s.zoomedDisplay`) cover the part that it shows, or a text? Then move it. Does each recurring object, symbol and colour keep the look and the meaning that the `storyboard` header gives it (Storyboards 5)? The header makes the chapters agree, so no review of the whole video follows.
-4. **Verdict:** `PASS` (no blocking finding) or `FAIL`, with the sound-off sentences and the findings, each blocking or polish.
+3. **Compare.** Run `aula timeline <chapter>` (the line, second, words and note of each move, and the findings under it) and read RULES.md. For each move: Does the picture agree with its note? Is something crowded, unreadable, a slide, a leftover, or not the metaphor? Does the picture obey its own arithmetic (Pictures 5)? Is each label inside or next to the object that it names (Pictures 4)? Is the content inside the blue dashed line of the safe area (Pictures 11)? Is each text, and the object that the note of the move is about, above the amber dashed line of the caption band (Pictures 12)? On the motion sheets, does the ambient motion fit the picture (Storyboards 8)? A wrong one is polish: give the change of the `ambientMotion`. Does each recurring object, symbol and colour keep the look and the meaning that the `storyboard` header gives it (Storyboards 5)? The header makes the chapters agree, so no review of the whole video follows.
+4. **Where to look (Storyboards 9).** For each move: does your eye go to the part that the words are about, and can you see it? When not, the other parts leave, or the note gets a way. For each way:
+   - Does the viewer find the part with no help? Then remove the way.
+   - Can the viewer read the part, and each text that the `say` needs?
+   - Does the zoomed display cover the part that it shows, or a text?
+   - Does the active colour go in the order of the cause?
+   - Does the way end with its words? When not, it is a leftover (Pictures 9).
+5. **Verdict:** `PASS` (no blocking finding) or `FAIL`, with the sound-off sentences and the findings, each blocking or polish.
 
 When the check runs again after a fix, open all still sheets, and the motion sheets that changed since the last review ([What costs context](METHOD.md#what-costs-context)). Write the sound-off sentences again, and say for each earlier finding if it is fixed.
 

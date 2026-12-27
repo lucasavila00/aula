@@ -23,6 +23,8 @@
 
 import { type FrameCommands, OP, OP_WORDS, type SceneInfo } from "aula-engine";
 
+import { type Box, CANVAS, light, litOf, type SoftArea, softMask } from "./light.ts";
+
 /** The part of a Path2D that the painter uses. */
 export interface PathLike {
   moveTo(x: number, y: number): void;
@@ -32,6 +34,7 @@ export interface PathLike {
 
 /** The part of a Canvas 2D context that the painter uses. */
 export interface ContextLike<P extends PathLike, I> extends PathLike {
+  readonly canvas: I;
   setTransform(a: number, b: number, c: number, d: number, e: number, f: number): void;
   fillStyle: unknown;
   strokeStyle: unknown;
@@ -41,6 +44,7 @@ export interface ContextLike<P extends PathLike, I> extends PathLike {
   lineJoin: CanvasLineJoin;
   miterLimit: number;
   globalCompositeOperation: GlobalCompositeOperation;
+  imageSmoothingEnabled: boolean;
   imageSmoothingQuality: ImageSmoothingQuality;
   fillRect(x: number, y: number, w: number, h: number): void;
   clearRect(x: number, y: number, w: number, h: number): void;
@@ -86,14 +90,15 @@ export interface PaintedScene<P, I> {
   textures: (PaintTexture<I> | undefined | null)[];
 }
 
-/** The canvas on which the painter blends levels, and its context. */
+/** A hidden canvas of the painter, and its context. */
 export interface Scratch<P extends PathLike, I> {
   context: ContextLike<P, I>;
   image: I;
 }
 
 /** What the painter makes and computes: an empty path, the level of a draw of a texture
- * (`SamplerModule.pick`), and the scratch canvas, of `width`×`height` pixels: the same one while the size is the same. */
+ * (`SamplerModule.pick`), and the hidden canvas `canvas` (`CANVAS`), of `width`×`height` pixels: the same one while the
+ * size is the same. */
 export interface Tools<P extends PathLike, I> {
   newPath: () => P;
   pick: (
@@ -107,7 +112,7 @@ export interface Tools<P extends PathLike, I> {
     d: number,
     levels: number,
   ) => number;
-  scratch: (width: number, height: number) => Scratch<P, I>;
+  canvas: (canvas: number, width: number, height: number) => Scratch<P, I>;
 }
 
 /** Where the frame of the scene goes on the canvas: its scale and its offset. */
@@ -330,7 +335,7 @@ function blendFrom<P extends PathLike, I>(
     x += blend.boxWidth;
     row = Math.max(row, blend.boxHeight);
   }
-  const { context } = tools.scratch(fit.width, fit.height);
+  const { context } = tools.canvas(CANVAS.BLEND, fit.width, fit.height);
   context.setTransform(1, 0, 0, 1, 0, 0);
   context.globalCompositeOperation = "source-over";
   context.clearRect(0, 0, fit.width, fit.height);
@@ -381,25 +386,95 @@ function wordsOf(op: number | null | undefined): number {
   if (op === OP.FILL) return OP_WORDS.FILL;
   if (op === OP.STROKE) return OP_WORDS.STROKE;
   if (op === OP.PICTURE) return OP_WORDS.PICTURE;
+  if (op === OP.AREA) return OP_WORDS.AREA;
+  if (op === OP.LIGHT) return OP_WORDS.LIGHT;
   if (op === OP.CLIP) return OP_WORDS.CLIP;
   if (op === OP.UNCLIP) return OP_WORDS.UNCLIP;
   throw new Error(`the sampler gave the unknown op ${String(op)}`);
 }
 
+/** The commands of a frame with a light: `world` is before the light, and `screen` is after it. */
+export interface FrameParts {
+  world: FrameCommands;
+  light: FrameCommands;
+  screen: FrameCommands;
+}
+
+/** The parts of `frame`, or null when it has no light. */
+export function partsOf(frame: FrameCommands): FrameParts | null | undefined {
+  const end = frame.commands + frame.length;
+  let first = end;
+  let last = end;
+  for (let i = frame.commands; i < end; i += wordsOf(frame.words[i])) {
+    const op = frame.words[i];
+    if (op === OP.AREA && first === end) first = i;
+    if (op === OP.LIGHT) last = i + OP_WORDS.LIGHT;
+  }
+  if (first === end) return null;
+  const part = (from: number, to: number): FrameCommands => ({ ...frame, commands: from, length: to - from });
+  return { world: part(frame.commands, first), light: part(first, last), screen: part(last, end) };
+}
+
+/** The box around the points that it gets, each with the transform `a` to `f`. */
+class Around implements PathLike {
+  left = 0;
+  top = 0;
+  right = 0;
+  bottom = 0;
+  #a = 1;
+  #b = 0;
+  #c = 0;
+  #d = 1;
+  #e = 0;
+  #f = 0;
+
+  start(a: number, b: number, c: number, d: number, e: number, f: number): void {
+    this.#a = a;
+    this.#b = b;
+    this.#c = c;
+    this.#d = d;
+    this.#e = e;
+    this.#f = f;
+    this.left = this.top = Infinity;
+    this.right = this.bottom = -Infinity;
+  }
+
+  moveTo(px: number, py: number): void {
+    const x = this.#a * px + this.#c * py + this.#e;
+    const y = this.#b * px + this.#d * py + this.#f;
+    this.left = Math.min(this.left, x);
+    this.right = Math.max(this.right, x);
+    this.top = Math.min(this.top, y);
+    this.bottom = Math.max(this.bottom, y);
+  }
+
+  bezierCurveTo(ax: number, ay: number, bx: number, by: number, x: number, y: number): void {
+    this.moveTo(ax, ay);
+    this.moveTo(bx, by);
+    this.moveTo(x, y);
+  }
+
+  closePath(): void {}
+}
+
+/** The one that every frame uses again: an outline can have thousands of points. */
+const around = new Around();
+
+/** The box around the shape of the command at word `i` of `frame`, a fill or an area, in the pixels of the canvas. */
+function boxOf(frame: FrameCommands, i: number, { scale, x, y }: Fit): Box {
+  const { words, floats } = frame;
+  const [a = 0, b = 0, c = 0, d = 0, e = 0, f = 0] = floats.subarray(i + 3, i + 9);
+  around.start(scale * a, scale * b, scale * c, scale * d, scale * e + x, scale * f + y);
+  outline(words, floats, (words[i + 1] === 0 ? frame.geometry : frame.scene) + (words[i + 2] ?? 0), around);
+  const { left, top, right, bottom } = around;
+  return { x: left, y: top, width: right - left, height: bottom - top };
+}
+
 /** The rows of the canvas of the first shape of `frame`, in whole pixels. */
-export function rowsOf(frame: FrameCommands, { scale, y }: Fit): { top: number; height: number } {
-  const { words, floats, commands } = frame;
-  const [, b = 0, , d = 0, , f = 0] = floats.subarray(commands + 3, commands + 9);
-  const ys: number[] = [];
-  const take = (...points: number[]): void => {
-    for (let i = 0; i < points.length; i += 2) {
-      ys.push(scale * (b * (points[i] ?? 0) + d * (points[i + 1] ?? 0) + f) + y);
-    }
-  };
-  const at = frame.geometry + (words[commands + 2] ?? 0);
-  outline(words, floats, at, { moveTo: take, bezierCurveTo: take, closePath: () => undefined });
-  const top = Math.floor(Math.min(...ys));
-  return { top, height: Math.ceil(Math.max(...ys)) - top };
+export function rowsOf(frame: FrameCommands, fit: Fit): { top: number; height: number } {
+  const { y, height } = boxOf(frame, frame.commands, fit);
+  const top = Math.floor(y);
+  return { top, height: Math.ceil(y + height) - top };
 }
 
 /** Clears the bars that `fit` leaves beside, or above and below, the picture: the canvas is
@@ -437,7 +512,41 @@ function keptPath<P extends PathLike, I>(
   return path;
 }
 
-/** Paints `frame` of `scene` on `context` at `fit`, with `tools`. */
+/** The areas of the light whose first area is the command at word `first` of `frame`. */
+function areasFrom<P extends PathLike, I>(
+  frame: FrameCommands,
+  first: number,
+  scene: PaintedScene<P, I>,
+  fit: Fit,
+  tools: Tools<P, I>,
+): SoftArea<P, I>[] {
+  const { scale, x, y } = fit;
+  const { words, floats } = frame;
+  const areas: SoftArea<P, I>[] = [];
+  for (let i = first; words[i] === OP.AREA; i += OP_WORDS.AREA) {
+    const id = words[i + 1] ?? 0;
+    const at = words[i + 2] ?? 0;
+    const [a = 0, b = 0, c = 0, d = 0, e = 0, f = 0] = floats.subarray(i + 3, i + 9);
+    areas.push({
+      transform: [scale * a, scale * b, scale * c, scale * d, scale * e + x, scale * f + y],
+      box: boxOf(frame, i, fit),
+      softEdge: scale * (floats[i + 9] ?? 0),
+      share: floats[i + 10] ?? 0,
+      fill: (context: ContextLike<P, I>) => {
+        if (id !== 0) {
+          context.fill(keptPath(frame, id, at, scene, tools), "nonzero");
+          return;
+        }
+        context.beginPath();
+        outline(words, floats, frame.geometry + at, context);
+        context.fill("nonzero");
+      },
+    });
+  }
+  return areas;
+}
+
+/** Paints `frame` of `scene` on `context` at `fit`, with `tools`. A light changes all that is on the canvas. */
 export function paint<P extends PathLike, I>(
   context: ContextLike<P, I>,
   frame: FrameCommands,
@@ -506,10 +615,18 @@ export function paint<P extends PathLike, I>(
       }
       const blend = next < blended ? blends[next] : null;
       if (blend?.word === i) {
-        drawBlend(context, blend, tools.scratch(fit.width, fit.height).image, opacity);
+        drawBlend(context, blend, tools.canvas(CANVAS.BLEND, fit.width, fit.height).image, opacity);
         next += 1;
       }
       i += OP_WORDS.PICTURE;
+    } else if (op === OP.AREA) {
+      // The areas of a light are just before it.
+      const areas = areasFrom(frame, i, scene, fit, tools);
+      i += areas.length * OP_WORDS.AREA;
+      const lit = litOf(tools.canvas, fit.width, fit.height, scale * scene.info.height);
+      const over = color(floats[i + 1] ?? 0, floats[i + 2] ?? 0, floats[i + 3] ?? 0);
+      light(lit, context, softMask(lit, areas), over, floats[i + 4] ?? 0);
+      i += OP_WORDS.LIGHT;
     } else if (op === OP.CLIP) {
       const at = words[i + 2] ?? 0;
       context.save();

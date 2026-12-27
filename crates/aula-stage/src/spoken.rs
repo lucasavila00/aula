@@ -13,7 +13,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::ops::Range;
 
-use crate::music::{Bed, Channel, Chapter, RATE, SpanKind, Voice, spans};
+use crate::music::{Bed, Channel, Chapter, RATE, SpanKind, Voice, lights, spans};
 use crate::resample::Resampler;
 use crate::timeline::{Piece, sound_start};
 
@@ -39,6 +39,8 @@ pub struct Script {
     pub cues: Vec<Cue>,
     /// The first sample of each clip that plays in it, and the sample after its last one.
     pub clips: Vec<(u32, u32)>,
+    /// The first sample of each span in which the light of the camera is on, and the sample after its last one.
+    pub lights: Vec<(u32, u32)>,
 }
 
 /// A sentence: the indexes of its chapter, of its cue and of itself in the cue.
@@ -251,6 +253,7 @@ impl Spoken {
                 chapter.cues.iter().map(|cue| cue.pieces.as_slice()),
                 chapter.clips.iter().map(|&(start, end)| (start, end, SpanKind::Speech)),
             ),
+            lights: lights(chapter.lights.iter().copied()),
             voices: voices.collect(),
         }
     }
@@ -308,6 +311,7 @@ mod tests {
                     cue(&[(0, samples as i64 - 60_000, 50_000)], &[50_000]),
                 ],
                 clips: vec![(200_000, 230_000)],
+                lights: vec![(150_000, 330_000)],
             };
             for (number, cue) in own.cues.iter_mut().enumerate() {
                 let speeches = cue.sentences.iter().enumerate().map(|(place, &samples)| {

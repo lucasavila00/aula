@@ -15,6 +15,7 @@
 | `FRAME_WIDTH`, `FRAME_HEIGHT` | Manim's `config.frame_width` and `config.frame_height`. |
 | `easeInSine`, `easeOutSine`, `easeInOutSine`, `easeInQuad`, `easeOutQuad`, `easeInOutQuad`, `easeInCubic`, `easeOutCubic`, `easeInOutCubic`, `easeInQuart`, `easeOutQuart`, `easeInOutQuart`, `easeInQuint`, `easeOutQuint`, `easeInOutQuint`, `easeInExpo`, `easeOutExpo`, `easeInOutExpo`, `easeInCirc`, `easeOutCirc`, `easeInOutCirc`, `easeInBack`, `easeOutBack`, `easeInOutBack`, `easeInElastic`, `easeOutElastic`, `easeInOutElastic`, `easeInBounce`, `easeOutBounce`, `easeInOutBounce` | Manim's `rate_functions.ease_*`, which `from manim import *` does not import. |
 | `add`, `sub`, `mul`, `norm` | NumPy operators on points. |
+| `Outline` | The area of the light of the camera: the real shape of the parts, as one shape. `SurroundingRectangle` is only a box. |
 | `METHOD_SELF`, `METHOD_FUNC` | Types only: Python's `__self__` and `__func__`. |
 | `Image` | A picture file (Images). |
 | `Loop` | An object that plays an animation again and again. In Manim: `cycle_animation`, an updater with `dt`. |
