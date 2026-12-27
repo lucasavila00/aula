@@ -8,7 +8,7 @@ use std::io;
 use std::os::unix::process::ExitStatusExt as _;
 use std::path::{Path, PathBuf};
 
-use aula_contract::{BUILD_JSON, COMPUTER_SETTINGS, PLAYER_LIST, PlayerList};
+use aula_contract::{BUILD_JSON, PLAYER_LIST, PlayerList};
 use rustix::process::Signal;
 use serde_json::json;
 use tokio::io::AsyncReadExt as _;
@@ -131,14 +131,16 @@ impl Run<'_> {
         say: Say<'_>,
     ) -> Result<(), BuildFailure> {
         let failed = |error: &dyn Display| BuildFailure::failed(error.to_string());
-        let settings = json!({ "maxMemoryGigabytes": self.install.max_memory }).to_string();
-        let file = self.temp.join(COMPUTER_SETTINGS);
-        works[0]
-            .blocking(move || {
-                file.parent().map_or(Ok(()), fs::create_dir_all)?;
-                Ok(fs::write(file, settings)?)
-            })
-            .await?;
+        // The home folder of the program is `temp`: this is its settings file.
+        let folder = self.temp.join(".config/aula");
+        let Install { max_memory, speech_requests_at_once, .. } = self.install;
+        let limits = json!({ "maxMemoryGigabytes": max_memory, "speechRequestsAtOnce": speech_requests_at_once });
+        let settings = json!({ "limits": limits }).to_string();
+        let written = move || {
+            fs::create_dir_all(&folder)?;
+            Ok(fs::write(folder.join("config.jsonc"), settings)?)
+        };
+        works[0].blocking(written).await?;
         // Its arguments have the folders and the addresses of the server.
         say(&format!("$ {}", self.name));
         let mut command = Command::new(self.program);

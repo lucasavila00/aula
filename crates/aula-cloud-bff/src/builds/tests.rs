@@ -94,6 +94,11 @@ pub fn limits(hourly: u32) -> Limits {
         mcp_tool_calls_per_person_per_hour: 5.try_into().unwrap(),
         builds_per_person_per_hour: hourly.try_into().unwrap(),
         builds_at_once: 1.try_into().unwrap(),
+        max_memory_gigabytes: 4.0.try_into().unwrap(),
+        speech_requests_at_once: 8.try_into().unwrap(),
+        export_days: 3.try_into().unwrap(),
+        max_project_media_megabytes: 500.try_into().unwrap(),
+        max_file_megabytes: 50.try_into().unwrap(),
     }
 }
 
@@ -121,7 +126,6 @@ pub fn git_settings(
         repositories: folder.join(format!("data/repositories-{names}")),
         builds_folder: folder.join("builds"),
         cache: aula_results::BUILT_IN,
-        max_memory: 4.0.try_into().unwrap(),
         video_language: NarrationLanguage::En,
         speech_server_url: Some(fakes.clone()),
         limits,

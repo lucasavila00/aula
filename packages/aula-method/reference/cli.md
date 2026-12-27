@@ -41,7 +41,7 @@ It is for a project that you do not trust. The code gets this:
 | Addresses | The origin of `--cloud`. Without `--cloud`: aula's host of the voice files. |
 | Environment variables | None |
 | Other programs | None. `export` needs ffmpeg, so it ends with an error. |
-| Memory | 4 GB, or [`maxMemoryGigabytes`](#the-settings-of-the-computer). aula looks every 5 seconds, and ends a command that uses more. |
+| Memory | 4 GB, or [`limits.maxMemoryGigabytes`](#the-settings-of-the-computer). aula looks every 5 seconds, and ends a command that uses more. |
 | Time | 15 minutes. Then the command ends. |
 
 - The asset cache cannot be in the current folder, and the current folder cannot be in it: the command then ends with an error.
@@ -217,6 +217,7 @@ aula build out --prebuilt --speech-server "https://videos.example.com/speech/<se
 - For a voice of aula-cloud, an admin of the install makes the URL. No other person can make it, and this computer has no other way to speak the voice. Without the option, the error is `voice-not-live`: ask the person to get a URL from an admin.
 - The URL is a secret. Do not write it in a file of the project. The commands do not print it, and the code of a video does not get it.
 - The server can take money for each sentence. The command keeps each sentence in the asset cache, and does not ask for it again while [the file is there](#files).
+- The command asks for 8 sentences at the same time. When the provider permits another number, a person can write it in [the settings of the computer](#the-settings-of-the-computer): `{ "limits": { "speechRequestsAtOnce": 2 } }`.
 - An error of the server is `speech-server`, with the text of the server. A sentence that the server refuses is `sentence-refused`. A voice that is not in the list of the server is `voice-not-on-server`.
 
 ## player
@@ -283,22 +284,26 @@ A person can write settings in the file `~/.config/aula/config.jsonc`. When `XDG
 
 ```jsonc
 {
-  // Keep more speech, for a longer time.
+  // The size of the asset cache.
   "cache": {
     "speech": { "maxGigabytes": 30, "unusedDays": 365 },
   },
-  // Leave memory to the other programs.
-  "maxMemoryGigabytes": 8,
+  "limits": {
+    // The sentences that a command asks of the speech server at the same time.
+    "speechRequestsAtOnce": 2,
+    // Leave memory to the other programs.
+    "maxMemoryGigabytes": 8,
+  },
 }
 ```
 
 | Setting | What it is | Without it |
 | --- | --- | --- |
 | `cache.<setting>` | The limits of a folder of [the asset cache](#the-size-of-the-asset-cache). An entry needs the two numbers. `maxGigabytes` is larger than 0. `unusedDays` is a whole number of 3 or more. | The numbers of the table of the asset cache |
-| `maxMemoryGigabytes` | The most memory of one process of aula, with the programs that it starts. It is a number of 1 or more. | The memory of the computer. For `--isolation sandbox`, 4 GB. |
+| `limits.speechRequestsAtOnce` | The sentences that a command asks of [the speech server](#a-voice-that-is-not-of-aula) at the same time. It is a whole number of 1 or more. | 8 |
+| `limits.maxMemoryGigabytes` | The most memory of one process of aula, with the programs that it starts. It is a number of 1 or more. | The memory of the computer. For `--isolation sandbox`, 4 GB. |
 
 - The file is for all the projects of the person. These are not settings of a project, so `aula.json` does not take them.
-- Without the file, each setting has the value of the last column.
 - With less memory, aula does less work at the same time, and is slower. Only a command with `--isolation sandbox` ends when it uses more than `maxMemoryGigabytes`.
 - A change needs no restart. A wrong file stops each command, with an error that names the setting.
 

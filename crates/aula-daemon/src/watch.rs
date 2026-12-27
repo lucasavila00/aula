@@ -88,7 +88,7 @@ pub fn until_over(
         if resident(&mut system, process)? > limits.memory {
             let gigabytes = (limits.memory as f64 / f64::from(1 << 30) * 1000.0).round() / 1000.0;
             return Ok(Some(format!(
-                "error: the run used more than its {gigabytes} GB of memory. The setting maxMemoryGigabytes has this limit"
+                "error: the run used more than its {gigabytes} GB of memory. The setting limits.maxMemoryGigabytes has this limit"
             )));
         }
     }

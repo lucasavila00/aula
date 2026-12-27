@@ -106,11 +106,22 @@ impl Commands {
         stop: &RunStop,
     ) -> Result<i32, RunError> {
         let command = run.command.clone();
+        let speech_requests_at_once = run.speech_requests_at_once;
         let (remote, memory) = remote::of(self, run, Arc::clone(client))
             .map_err(|error| RunError::Code(error.to_string()))?;
         let Self { modules, entry, version, step, .. } = self;
         let (kept, stop) = (Arc::clone(kept), stop.clone());
-        Program { modules, entry, version, memory, step: *step, kept, stop }.run(&command, remote)
+        let program = Program {
+            modules,
+            entry,
+            version,
+            memory,
+            step: *step,
+            speech_requests_at_once,
+            kept,
+            stop,
+        };
+        program.run(&command, remote)
     }
 }
 

@@ -217,6 +217,7 @@ impl Server {
             cache: temp.path().join("cache"),
             language: NarrationLanguage::En,
             max_memory: MaxMemoryGigabytes::try_from(4.0).unwrap(),
+            speech_requests_at_once: 8.try_into().unwrap(),
         };
         let mut server =
             Self { temp, install, speech: url("/"), shared, files: project(Some(&app)) };

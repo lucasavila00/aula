@@ -10,7 +10,7 @@ use std::{fs, io, thread};
 
 use aula_command::{BuildStep, Command, CommandName};
 use aula_contract::{SAVE_LINE, SPEAK_LINE};
-use aula_daemon::{Limits, watch};
+use aula_daemon::{Config, Limits, watch};
 use aula_daemon_contract::{Request, Run, write};
 use aula_runtime::{Env, asset_cache, cdn_files};
 
@@ -18,12 +18,12 @@ use crate::client::{Connection, Failed, OwnDaemon, Runner, answers, message};
 use crate::environment;
 
 /// Runs `command` in the sandbox, and prints its output: the exit code. The person wrote it as `args`. `cloud` is the
-/// origin of `--cloud`, and `max_memory` that of `Run`.
+/// origin of `--cloud`, and `config` has the settings of the computer.
 pub fn run(
     mut command: Command,
     args: Vec<String>,
     cloud: Option<String>,
-    max_memory: Option<u64>,
+    config: &Config,
 ) -> Result<i32, Box<dyn Error>> {
     let env = environment()?;
     // The code reaches this new folder, and not the other temporary files of the person. The drop removes it.
@@ -41,7 +41,8 @@ pub fn run(
         ..env
     };
     fs::create_dir_all(cdn_files(&env))?;
-    let run = Run { sandbox: true, ..message(command, args, cloud, max_memory, env)? };
+    let max_memory = config.max_memory(true);
+    let run = Run { sandbox: true, max_memory, ..message(command, args, cloud, config, env)? };
     let request = Request::Run(Box::new(run));
     let Connection { mut to, mut from, process } = OwnDaemon.connect()?;
     let process = process.ok_or("error: the sandbox has no process")?;

@@ -1,8 +1,8 @@
-//! The setting `maxMemoryGigabytes`.
+//! The setting `limits.maxMemoryGigabytes`.
 
 use serde::{Deserialize, Serialize};
 
-/// The setting `maxMemoryGigabytes` of a computer and of aula-cloud: the most memory of one process of aula, with the programs
+/// The setting `limits.maxMemoryGigabytes` of a computer and of aula-cloud: the most memory of one process of aula, with the programs
 /// that it starts. It is a number of 1 or more.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(try_from = "f64", into = "f64")]
@@ -23,7 +23,7 @@ impl TryFrom<f64> for MaxMemoryGigabytes {
         if number >= 1.0 {
             return Ok(Self(number));
         }
-        Err(format!("maxMemoryGigabytes is {number}, but it must be 1 or more"))
+        Err(format!("it is {number}, but it must be 1 or more"))
     }
 }
 

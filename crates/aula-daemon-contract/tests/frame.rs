@@ -1,6 +1,7 @@
 //! A message on a stream.
 
 use std::io::ErrorKind;
+use std::num::NonZeroU32;
 
 use aula_command::{Command, CommandName};
 use aula_daemon_contract::{Answer, Request, Run, Stream, read, write};
@@ -18,6 +19,7 @@ fn run() -> Request {
         stdin: Some("export default 1;".to_owned()),
         sandbox: false,
         max_memory: Some(1 << 30),
+        speech_requests_at_once: NonZeroU32::MIN,
         cloud: None,
     }))
 }

@@ -99,7 +99,7 @@
 //!
 //! | What | Limit |
 //! | --- | --- |
-//! | The memory of a process | The setting `maxMemoryGigabytes`. `--isolation sandbox` and `aula export-cloud` end when they use more. The other commands only start less work at the same time. |
+//! | The memory of a process | The setting `limits.maxMemoryGigabytes`. `--isolation sandbox` and `aula export-cloud` end when they use more. The other commands only start less work at the same time. |
 //! | The time of a command | Only `--isolation sandbox` has one. |
 //! | One step of the code | The code of a chapter that runs for 60 s with no end stops the command. |
 //! | The JavaScript heap | What V8 chooses for that memory: 4 GB with 16 GB or more. |
@@ -352,16 +352,13 @@ fn aula(mut args: Vec<String>) -> Result<i32, Box<dyn Error>> {
     };
     let home = env::home_dir().unwrap_or_default();
     let config = Config::read(&Config::path(&home.to_string_lossy(), &variables()))?;
-    let max_memory = config.max_memory(runs_in == RunsIn::Sandbox);
     match runs_in {
-        RunsIn::SharedDaemon => {
-            client::run(command, args, cloud, max_memory, &SharedDaemon::new()?)
-        }
-        RunsIn::OwnDaemon => client::run(command, args, cloud, max_memory, &OwnDaemon),
-        RunsIn::Sandbox => sandbox::run(command, args, cloud, max_memory),
+        RunsIn::SharedDaemon => client::run(command, args, cloud, &config, &SharedDaemon::new()?),
+        RunsIn::OwnDaemon => client::run(command, args, cloud, &config, &OwnDaemon),
+        RunsIn::Sandbox => sandbox::run(command, args, cloud, &config),
         RunsIn::ThisProcess if command.name == CommandName::Install => install(&command),
         RunsIn::ThisProcess if command.name == CommandName::ExportCloud => {
-            export_of_cloud(&command, max_memory)
+            export_of_cloud(&command, config.max_memory(false))
         }
         RunsIn::ThisProcess => player(&command),
     }

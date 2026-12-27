@@ -156,7 +156,7 @@ async fn a_build_has_the_memory_of_the_install() {
     let index = format!("{code}{}", server.files["index.ts"]);
     server.files.insert("index.ts".into(), index);
     let failure = server.build(&server.commit(|_| ()), "large").await.result.unwrap_err();
-    let error = "error: the run used more than its 1 GB of memory. The setting maxMemoryGigabytes has this limit";
+    let error = "error: the run used more than its 1 GB of memory. The setting limits.maxMemoryGigabytes has this limit";
     assert!(failure.to_string().contains(error), "{failure}");
 }
 

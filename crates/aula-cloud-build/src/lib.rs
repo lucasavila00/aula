@@ -74,7 +74,7 @@
 //!
 //! ## The limits
 //!
-//! `Install::max_memory` is the most memory of a build and of an export. The runner writes it as `maxMemoryGigabytes` in the settings
+//! `Install::max_memory` is the most memory of a build and of an export. The runner writes it as `limits.maxMemoryGigabytes` in the settings
 //! file of a computer, in the home folder of the run. So the program reads its limit in one way, on a computer and on a
 //! server. It starts less work at the same time when the limit is small, and it ends a run that goes over it. It looks every
 //! 5 seconds, and a run can get more memory between two looks. So give the container of the server more memory than the runs
@@ -107,6 +107,7 @@ mod source;
 mod steps;
 mod work;
 
+use std::num::NonZeroU32;
 use std::path::{Path, PathBuf};
 
 use aula_contract::{
@@ -139,6 +140,8 @@ pub struct Install {
     pub language: NarrationLanguage,
     /// The most memory of one run of the program.
     pub max_memory: MaxMemoryGigabytes,
+    /// The sentences that a build asks of its speech server at the same time.
+    pub speech_requests_at_once: NonZeroU32,
 }
 
 /// A commit of a bare repository, to build.

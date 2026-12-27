@@ -239,7 +239,6 @@ export async function installImages(
       times: { maxGigabytes: 0.5, unusedDays: 30 },
       measured: { maxGigabytes: 0.5, unusedDays: 30 },
     },
-    maxMemoryGigabytes: 4,
     speechServerUrl: fakes?.speech,
     limits,
     cdnUrl: fakes?.host.url ?? HOSTED_ORIGIN,
@@ -666,16 +665,26 @@ export const TOKEN_SIGNING_SECRET = "the signing secret of the tests!";
 interface InstallLimits {
   readonly buildsPerPersonPerHour: number;
   readonly buildsAtOnce: number;
+  readonly maxMemoryGigabytes: number;
   readonly gitTokensPerPersonPerHour: number;
   readonly mcpToolCallsPerPersonPerHour: number;
+  readonly speechRequestsAtOnce: number;
+  readonly exportDays: number;
+  readonly maxProjectMediaMegabytes: number;
+  readonly maxFileMegabytes: number;
 }
 
 /** The limits of an install of a test that builds nothing. */
 export const LOW_LIMITS: InstallLimits = {
   buildsPerPersonPerHour: 1,
   buildsAtOnce: 1,
+  maxMemoryGigabytes: 4,
   gitTokensPerPersonPerHour: 1,
   mcpToolCallsPerPersonPerHour: 1,
+  speechRequestsAtOnce: 1,
+  exportDays: 1,
+  maxProjectMediaMegabytes: 1,
+  maxFileMegabytes: 1,
 };
 
 /** The SHA-256 of each file of aula's host, by its path (the rows of `aula-cdn/hosted.tsv`). */

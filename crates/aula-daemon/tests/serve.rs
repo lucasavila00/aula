@@ -3,6 +3,7 @@
 //! waits for a message, for a line of the log, for the end of a file or for the end of the daemon.
 
 use std::io::{self, Write};
+use std::num::NonZeroU32;
 use std::os::unix::fs::{PermissionsExt, symlink};
 use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::{Path, PathBuf};
@@ -154,6 +155,7 @@ impl Served {
             stdin: Some(format!("// {name}")),
             sandbox: false,
             max_memory: None,
+            speech_requests_at_once: NonZeroU32::MIN,
             cloud: None,
         })))
     }

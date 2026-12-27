@@ -25,6 +25,7 @@
 
 pub mod aula_json;
 mod max_memory;
+pub mod settings_file;
 
 use std::collections::BTreeMap;
 use std::fmt;
@@ -45,9 +46,6 @@ pub use max_memory::MaxMemoryGigabytes;
 ///
 /// [ADR 27]: ../../docs/adr/27-cloud-reset-before-v1.md
 pub const CONTRACT: u64 = 1;
-/// The settings file of a computer in the home folder of the person (`Config` of `crates/aula-daemon`). A host writes one in the
-/// home folder of a run.
-pub const COMPUTER_SETTINGS: &str = ".config/aula/config.jsonc";
 /// The command that installs and updates aula in a project.
 pub const INSTALL_COMMAND: &str = "npx -y @beff/aula-cli@latest install";
 /// The id of the element with the [`Start`] of a player, in the page that a host shows.

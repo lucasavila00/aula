@@ -27,7 +27,7 @@ Before it installs the locked packages, the host reads `aula.json` of the projec
 Then the host runs this command in the project. One process checks the videos, speaks their sentences and saves what plays them.
 
 ```sh
-AULA_CACHE=<cache> TMPDIR=<temp> \
+AULA_CACHE=<cache> HOME=<temp> TMPDIR=<temp> \
 aula build-cloud <out> --speech-server <url> --language <language> --cloud <origin>
 ```
 
@@ -40,6 +40,7 @@ aula build-cloud <out> --speech-server <url> --language <language> --cloud <orig
 | `--cloud <origin>` | The origin of the install. The program gets each [CDN file](cdn.md) from it. |
 | `AULA_CACHE` | [The asset cache](#the-asset-cache) |
 | `TMPDIR` | A folder of this build, for the temporary files |
+| `HOME` | The same folder. The host writes `.config/aula/config.jsonc` in it, with `limits.speechRequestsAtOnce` and `limits.maxMemoryGigabytes` of [its own settings](../cloud/install.md#the-settings). |
 
 | Step | What it does |
 | --- | --- |
@@ -127,7 +128,7 @@ The code of the videos comes from other people. So `aula build-cloud` always run
 
 | Limit | Value |
 | --- | --- |
-| The memory of the process | 4 GB, or `maxMemoryGigabytes` of the settings file `.config/aula/config.jsonc` in the home folder of the program. aula-cloud writes this file for each build. |
+| The memory of the process | 4 GB, or `limits.maxMemoryGigabytes` of the settings file in `HOME` |
 | The time of the check, and the time of the save | 15 minutes each |
 
 The program ends a run that goes over a limit, with an exit code that is not `0`. The speech has no limit: the host has one for the whole build. aula-cloud gives a build 60 minutes.

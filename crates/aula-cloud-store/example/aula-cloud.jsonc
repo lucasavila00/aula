@@ -48,11 +48,6 @@
     // The measured times of the speech.
     "measured": { "maxGigabytes": 0.5, "unusedDays": 30 },
   },
-  // The most memory of one build, and of one export of an MP4 file, in GiB. aula ends a run that uses more. The memory of the
-  // server must be larger than `maxMemoryGigabytes` x `buildsAtOnce`. For example, 4 and 2 are for a server with 16 GiB: the rest is
-  // for Postgres, the bucket and the two servers.
-  "maxMemoryGigabytes": 4,
-
   "limits": {
     // The write tokens of git that the tool remote gives one person in one hour.
     "gitTokensPerPersonPerHour": 30,
@@ -62,5 +57,17 @@
     "buildsPerPersonPerHour": 30,
     // The builds and the exports that run at the same time.
     "buildsAtOnce": 2,
+    // The most memory of one build, and of one export, in GiB. aula ends a run that uses more. The memory of the server must be
+    // larger than `maxMemoryGigabytes` x `buildsAtOnce`: Postgres, the bucket and the two servers need the rest.
+    "maxMemoryGigabytes": 4,
+    // The sentences that the whole install asks of the speech server at the same time. The next one waits. A provider that
+    // you pay can permit fewer.
+    "speechRequestsAtOnce": 16,
+    // The days that people can download an MP4 file. The lifecycle rule of the bucket must have the same number.
+    "exportDays": 7,
+    // The clips and the pictures of all the videos of one project together, in MB. A build with more fails.
+    "maxProjectMediaMegabytes": 500,
+    // The largest file in a push, in MB. A push with a larger one is refused. Git keeps each file for ever.
+    "maxFileMegabytes": 50,
   },
 }

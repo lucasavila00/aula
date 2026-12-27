@@ -103,7 +103,7 @@ V8 compiles the WebAssembly of the engine one time at each start, for all the is
 
 | What | Limit |
 | --- | --- |
-| The memory of a process | The setting `maxMemoryGigabytes`. `--isolation sandbox` and `aula export-cloud` end when they use more. The other commands only start less work at the same time. |
+| The memory of a process | The setting `limits.maxMemoryGigabytes`. `--isolation sandbox` and `aula export-cloud` end when they use more. The other commands only start less work at the same time. |
 | The time of a command | Only `--isolation sandbox` has one. |
 | One step of the code | The code of a chapter that runs for 60 s with no end stops the command. |
 | The JavaScript heap | What V8 chooses for that memory: 4 GB with 16 GB or more. |
