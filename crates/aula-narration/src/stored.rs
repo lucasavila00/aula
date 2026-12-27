@@ -10,7 +10,7 @@ use aula_contract::{
     speech_hash,
 };
 use aula_diagnostic::Diagnostic;
-use aula_site::catalog::{SAMPLE_RATE, default_voice, known_voice};
+use aula_site::catalog::{SAMPLE_RATE, live_voice};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use sha2::{Digest, Sha256};
@@ -21,23 +21,16 @@ use crate::speech::{SentenceSpeech, SentenceTime};
 /// The value of a sample of 1 in a stored speech.
 const FULL: f32 = 32_767.0;
 
-/// The name of the speech of `sentence` by `voice`, a voice of aula, in `language`.
-///
-/// # Errors
-///
-/// `voice-unknown`: `voice` is not a voice of aula.
-pub fn hash(
-    voice: &str,
-    language: NarrationLanguage,
-    sentence: &SpokenSentence,
-) -> Result<String, Diagnostic> {
-    let voice = known_voice(voice)?;
-    Ok(speech_hash(&SpeechKey {
+/// The name of the speech of `sentence` by the live voice of `language`.
+#[must_use]
+pub fn name(language: NarrationLanguage, sentence: &SpokenSentence) -> String {
+    let voice = live_voice(language);
+    speech_hash(&SpeechKey {
         language,
         sentence: sentence.clone(),
         version: voice.version.to_owned(),
         voice: voice.id.to_owned(),
-    }))
+    })
 }
 
 /// The bytes of a stored speech: the form is at [`SPEECH_START`].
@@ -130,31 +123,23 @@ pub struct Cache<'a> {
 }
 
 impl Cache<'_> {
-    fn name(&self, sentence: &SpokenSentence) -> Result<String, Diagnostic> {
-        hash(default_voice(self.language), self.language, sentence)
-    }
-
     /// The file of the speech of `sentence`.
-    pub fn speech(&self, sentence: &SpokenSentence) -> Result<PathBuf, Diagnostic> {
-        Ok(self.folder.join(SPEECH_FOLDER).join(self.name(sentence)?))
+    pub fn speech(&self, sentence: &SpokenSentence) -> PathBuf {
+        self.folder.join(SPEECH_FOLDER).join(name(self.language, sentence))
     }
 
     /// The file of the predicted time of `sentence`.
-    pub fn time(&self, sentence: &SpokenSentence) -> Result<PathBuf, Diagnostic> {
-        let name = format!("{}.json", self.name(sentence)?);
-        Ok(self.folder.join("aula-times").join(self.version).join(name))
+    pub fn time(&self, sentence: &SpokenSentence) -> PathBuf {
+        let name = format!("{}.json", name(self.language, sentence));
+        self.folder.join("aula-times").join(self.version).join(name)
     }
 
     /// The file of the measured cue of `sentences` with `pause` seconds between them. Its name is of the names of the speech
     /// of its sentences.
-    pub fn measured(
-        &self,
-        sentences: &[SpokenSentence],
-        pause: f64,
-    ) -> Result<PathBuf, Diagnostic> {
-        let names = sentences.iter().map(|one| self.name(one)).collect::<Result<Vec<_>, _>>()?;
+    pub fn measured(&self, sentences: &[SpokenSentence], pause: f64) -> PathBuf {
+        let names: Vec<_> = sentences.iter().map(|one| name(self.language, one)).collect();
         let name = Sha256::digest(format!("{} {pause}", names.join(" ")));
-        Ok(self.folder.join("aula-measured").join(format!("{name:x}.json")))
+        self.folder.join("aula-measured").join(format!("{name:x}.json"))
     }
 }
 

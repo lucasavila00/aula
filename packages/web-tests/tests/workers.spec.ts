@@ -1,11 +1,9 @@
 import { type BrowserContext, expect, type Page } from "@playwright/test";
-import { CATALOG, ENGLISH_WEIGHTS, SITE_WEIGHTS } from "../hosts.ts";
+import { ENGLISH_WEIGHTS, SITE_WEIGHTS, STEMS } from "../hosts.ts";
 import { press } from "../controls.ts";
 import { fakeVoice, idleVoice, quietVoice } from "../fake-voice.ts";
 import { profileContext } from "../profile.ts";
 import { test } from "../test.ts";
-
-const STEMS = CATALOG.tracks.find((track) => track.id === "major-125")?.instruments.length ?? 0;
 
 // The page downloads aula-voice's weight file and the stems of the first video's music from the
 // site's copy (`aula build --copy-cdn`), one time, and checks their SHA-256. It keeps them in

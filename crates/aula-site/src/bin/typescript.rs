@@ -2,8 +2,9 @@
 //! (packages/aula-engine/scripts/engine-build.ts) writes it as `src/generated/site.ts` of
 //! packages/aula-engine.
 
+use aula_contract::PinnedFile;
 use aula_site::project::DeclaredProject;
-use aula_site::{NarrationCatalog, PageData, SiteList};
+use aula_site::{PageData, SiteList};
 use aula_typescript::File;
 
 fn main() {
@@ -11,6 +12,6 @@ fn main() {
     file.add::<PageData>();
     file.add::<DeclaredProject>();
     file.add::<SiteList>();
-    file.add::<NarrationCatalog>();
+    file.add::<PinnedFile>();
     print!("{}", file.text("aula-site", ""));
 }

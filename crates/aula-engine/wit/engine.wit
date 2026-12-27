@@ -1479,59 +1479,12 @@ interface engine {
 /// The narrator aula-voice: its inference engine (crates/aula-voice-tts) and the speech of a sentence,
 /// 24,000 samples a second. One thread; the same bytes on every run and on every machine. The
 /// language of a sentence is the `language` of each call.
-interface tts {
-  use types.{diagnostic, narration-language};
-
-  /// All that a voice gets for one sentence: its words (a part of the words of its cue), and its text for
-  /// a voice that reads text (the same part of the plain words, with one space).
-  record sentence { words: list<string>, plain: string }
-  /// The speech of one sentence: its samples, with a short margin before and after its sound, and the
-  /// sample where each of its words starts.
-  record sentence-speech { samples: list<f32>, words: list<u32> }
-  /// The speech of a cue: its samples, the samples a second, its length in seconds, and the sample where
-  /// each word and the samples of each sentence start.
-  record cue-speech { samples: list<f32>, sample-rate: f64, seconds: f64, words: list<u32>, sentences: list<u32> }
-  /// The sentences of a cue: its words, its plain words and the first word of each sentence.
-  cue-sentences: func(words: list<string>, plain: list<string>, sentences: list<u32>) -> result<list<sentence>, diagnostic>;
-  /// The speech of a cue from the speech of each of its sentences, with `pause` seconds from the last
-  /// sound of a sentence to the first sound of the next (`pause`). No other
-  /// function puts a pause in speech.
-  join-speech: func(sentences: list<sentence-speech>, pause: f64) -> cue-speech;
-  /// The name of the speech of `sentence` by `voice` in `language`, in each store (`speech_hash` of
-  /// the contract). It has the version of the voice. `voice-unknown` when `voice` is not a voice of aula.
-  speech-hash: func(voice: string, language: narration-language, sentence: sentence) -> result<string, diagnostic>;
-  /// The bytes of a stored speech: its clock and its samples (16-bit).
-  speech-bytes: func(speech: sentence-speech) -> list<u8>;
-  /// The speech of `bytes` (`speech-bytes`). Other bytes are an error.
-  read-speech: func(bytes: list<u8>) -> result<sentence-speech, diagnostic>;
-}
-
 /// The files of a site of `aula build` (crates/aula-site): every file and every path
 /// of a site, and the HTML of each page, are made here. The CLI reads the built page, writes
 /// the files, and writes the paths into the site list; the page reads them and never
 /// calls this interface.
 interface site {
   use types.{diagnostic, narration-language};
-  /// A file that aula loads from a host, as it is pinned: its host (the base URL of its CDN folder
-  /// on the host, which ends with `/`), its name on the host (with the hash of its content), its size
-  /// and its SHA-256.
-  record pinned-file { host: string, name: string, bytes: u32, sha256: string }
-  /// The duck of each instrument of a bed under speech and clips, in decibels.
-  record bed-ducks { pulse: f64, piano: f64, pad: f64, bass: f64 }
-  /// The mix of a bed (#1115): the distance of the bed under the voice while the narrator
-  /// speaks in LU, the duck of each instrument under speech and clips in decibels, the duck of
-  /// every stem under a card with no speech near it in decibels, and the times of the duck in seconds: the shortest pause in which the duck
-  /// ends (`hold`), the start before the speech (`duck-lead`), the full duck after the speech
-  /// (`release-delay`) and the end (`duck-release`).
-  record bed-mix {
-    under-voice-lu: f64,
-    ducks-db: bed-ducks,
-    card-duck-db: f64,
-    hold-seconds: f64,
-    duck-lead-seconds: f64,
-    release-delay-seconds: f64,
-    duck-release-seconds: f64,
-  }
   /// A view of a video: the player, the article or the slides.
   enum view-name { video, article, slides }
   /// The origin of aula's host (`https://` and a host name, with no `/` at the end): every URL of
@@ -1551,11 +1504,6 @@ interface site {
   /// them. An error (`site-page`) when a path has no hash of a bundler. The Vite builds of the web apps call it.
   named-files: func(files: list<bundled-file>) -> result<list<named-file>, diagnostic>;
 
-  /// The registry of the narration languages and of the voices (crates/aula-site), the files
-  /// of the text models, the music library (the tracks and their files, and the mix), and the numbers that
-  /// the TypeScript side shares with the engine, as the JSON of `NarrationCatalog` of crates/aula-site.
-  /// The site list has the same JSON for the page. TypeScript has its type from the Rust type.
-  catalog: func() -> string;
   /// The default voice of `language`: its live voice.
   default-voice: func(language: narration-language) -> string;
 }
@@ -1563,6 +1511,5 @@ interface site {
 world aula {
   import host;
   export engine;
-  export tts;
   export site;
 }

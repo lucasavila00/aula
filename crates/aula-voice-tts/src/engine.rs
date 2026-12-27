@@ -51,8 +51,6 @@ impl std::error::Error for Error {}
 /// short input (aula issue #527).
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Options<'a> {
-    /// The voice. Default 0.
-    pub voice: Option<u32>,
     /// The frames of each token, in place of the predicted ones.
     pub durations: Option<&'a [u32]>,
 }
@@ -97,12 +95,6 @@ pub struct Engine {
 struct Voice {
     settings: Settings,
     model: Model,
-}
-
-/// The checked input of a call.
-struct Call<'a> {
-    voice: usize,
-    given: Option<&'a [u32]>,
 }
 
 impl Engine {
@@ -150,7 +142,7 @@ impl Engine {
         voice.model.set_parity(parity);
     }
 
-    fn check<'a>(&self, ids: &[u32], o: &Options<'a>) -> Result<Call<'a>, Error> {
+    fn check(&self, ids: &[u32], o: &Options) -> Result<(), Error> {
         if ids.is_empty() {
             return Err(Error::new("no tokens"));
         }
@@ -166,40 +158,33 @@ impl Engine {
                 "token id {id} (at {i}) is out of range: the ids are below {vocab}"
             )));
         }
-        let voice = o.voice.unwrap_or(0) as usize;
-        if voice >= self.voice.model.voices {
-            return Err(Error::new(format!(
-                "no voice {voice}: the voices are below {}",
-                self.voice.model.voices
-            )));
-        }
         if let Some(d) = o.durations {
             if d.len() != ids.len() {
                 return Err(Error::new(format!("{} durations for {} tokens", d.len(), ids.len())));
             }
             frame_count(d)?;
         }
-        Ok(Call { voice, given: o.durations })
+        Ok(())
     }
 
     /// The frames of each token, without the audio. The slice is the engine's buffer, or the
     /// durations the caller passed in. It allocates only for a text that is longer than
     /// those before.
     pub fn durations<'a>(&'a mut self, ids: &[u32], o: &Options<'a>) -> Result<&'a [u32], Error> {
-        let call = self.check(ids, o)?;
-        if let Some(given) = call.given {
+        self.check(ids, o)?;
+        if let Some(given) = o.durations {
             return Ok(given);
         }
-        self.voice.model.encode(ids, call.voice, &mut self.scratch);
+        self.voice.model.encode(ids, &mut self.scratch);
         Ok(self.voice.model.durations(ids, &mut self.scratch))
     }
 
     /// The audio and the frames of each token. The equalizer of the voice (`eq` of the model's settings) has changed
     /// only its voiced frames (`voiced_filters`): [`Engine::equalize`] is the rest of it.
     pub fn speak(&mut self, ids: &[u32], o: &Options) -> Result<Speech, Error> {
-        let call = self.check(ids, o)?;
-        self.voice.model.encode(ids, call.voice, &mut self.scratch);
-        let durations = match call.given {
+        self.check(ids, o)?;
+        self.voice.model.encode(ids, &mut self.scratch);
+        let durations = match o.durations {
             Some(given) => given.to_vec(),
             None => self.voice.model.durations(ids, &mut self.scratch).to_vec(),
         };
@@ -207,7 +192,7 @@ impl Engine {
         if frames == 0 {
             return Err(Error::new("the utterance has no frames"));
         }
-        let mut audio = self.voice.model.audio(ids, &durations, call.voice, &mut self.scratch);
+        let mut audio = self.voice.model.audio(ids, &durations, &mut self.scratch);
         if let Some(eq) = &self.voice.settings.eq {
             eq.apply_voiced(&mut audio, &self.scratch.voiced[..frames]);
         }
@@ -233,8 +218,8 @@ impl Engine {
     /// The encoder output and the duration logits, for tests that compare the engine with ONNX
     /// Runtime stage by stage.
     pub fn encode(&mut self, ids: &[u32], o: &Options) -> Result<Encoding, Error> {
-        let call = self.check(ids, o)?;
-        self.voice.model.encode(ids, call.voice, &mut self.scratch);
+        self.check(ids, o)?;
+        self.voice.model.encode(ids, &mut self.scratch);
         let logits = self.voice.model.logits(ids, &mut self.scratch).to_vec();
         Ok(Encoding { encoder: self.scratch.hidden[..ids.len() * CHANNELS].to_vec(), logits })
     }

@@ -9,7 +9,7 @@ use std::sync::Arc;
 use std::sync::mpsc::{Receiver, RecvTimeoutError, channel};
 
 use aula_diagnostic::Diagnostic;
-use aula_site::{CDN_FOLDER, HostedFile, catalog, download_failure};
+use aula_site::{CDN_FOLDER, HostedFile, catalog};
 use serde::Deserialize;
 use sha2::{Digest, Sha256};
 use tokio::sync::OnceCell;
@@ -53,16 +53,16 @@ pub type Got = Result<(), Failed>;
 #[derive(Clone, Debug)]
 pub struct Failed {
     pub url: String,
-    /// The HTTP status, when it is the reason.
-    pub status: Option<u16>,
     pub reason: String,
 }
 
 impl Failed {
     /// `cannot download <file> from <url>: <reason>`, with what to do.
     pub fn diagnostic(&self) -> Diagnostic {
-        let failure = download_failure(&self.url, &self.reason);
-        Diagnostic::error(failure.message).hint(failure.hint)
+        let Failed { url, reason } = self;
+        let file = url.rsplit('/').next().unwrap_or(url);
+        Diagnostic::error(format!("cannot download {file} from {url}: {reason}"))
+            .hint("check the network, and run the command again; if it fails again, report it")
     }
 }
 
@@ -100,21 +100,21 @@ impl Missing {
     /// Gets the file with one request, while `going` goes on.
     async fn download(&self, client: &Client, files: &dyn Files, going: &Going) -> Got {
         let HostedFile { url, sha256, .. } = &self.file;
-        let failed = |status, reason| Failed { url: url.clone(), status, reason };
+        let failed = |reason| Failed { url: url.clone(), reason };
         let headers = vec![("Connection".to_owned(), "close".to_owned())];
         let method = "GET".to_owned();
         let answer = client.fetch(Request { url: url.clone(), method, headers, body: None }).await;
-        let answer = answer.map_err(|failure| failed(None, failure.message))?;
+        let answer = answer.map_err(|failure| failed(failure.message))?;
         if !(200..300).contains(&answer.status) {
-            return Err(failed(Some(answer.status), format!("HTTP {}", answer.status)));
+            return Err(failed(format!("HTTP {}", answer.status)));
         }
         if format!("{:x}", Sha256::digest(&answer.body)) != *sha256 {
-            return Err(failed(None, "the download has the wrong SHA-256".to_owned()));
+            return Err(failed("the download has the wrong SHA-256".to_owned()));
         }
         going
             .hold(|| write_whole(files, &self.path, &answer.body))
             .unwrap_or_else(|| Err("the run ended".to_owned().into()))
-            .map_err(|failure| failed(None, failure.message))
+            .map_err(|failure| failed(failure.message))
     }
 }
 
@@ -133,11 +133,9 @@ fn downloads(
         })
         .collect();
     let first = missing.first()?;
-    let client = outside.client(&mut **host, &**files).map_err(|failure| Failed {
-        url: first.file.url.clone(),
-        status: None,
-        reason: failure.message,
-    });
+    let client = outside
+        .client(&mut **host, &**files)
+        .map_err(|failure| Failed { url: first.file.url.clone(), reason: failure.message });
     let missing: Vec<_> = missing
         .into_iter()
         .map(|one| {

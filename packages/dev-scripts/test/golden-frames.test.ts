@@ -26,8 +26,6 @@ import {
   type AssetsCapability,
   type HighlightCapability,
   type RunStorageCapability,
-  type Sentence,
-  type SentenceSpeech,
   type TexCapability,
   type SceneFile,
   videoText,
@@ -39,7 +37,14 @@ import { expect, test } from "vitest";
 
 import { drawFrame } from "./draw-frames.ts";
 import { type Bitmap, decodePng, diff, encodePng } from "../../aula-cli/test/png.ts";
-import { cueSpeech, narratedChapter, narrationScript, pageEngine } from "aula-engine/test";
+import {
+  cueSpeech,
+  narratedChapter,
+  narrationScript,
+  pageEngine,
+  type Sentence,
+  type SentenceSpeech,
+} from "aula-engine/test";
 
 /** The root bag of a test. */
 const tested = await pageEngine();
@@ -103,8 +108,8 @@ async function sceneOf(example: string, chapter: number): Promise<SceneFile> {
   const video = loaded.video;
   const disk = loaded.host;
   const cues = narrationScript(video.language, videoText(video, texts(video, disk), disk))[chapter] ?? [];
-  const speeches = await Promise.all(cues.map((cue) => cueSpeech(tested, cue, speak)));
-  const { narration } = narratedChapter(tested, cues, speeches);
+  const speeches = await Promise.all(cues.map((cue) => cueSpeech(cue, speak)));
+  const { narration } = narratedChapter(cues, speeches);
   const drawn = renderChapter(video, chapter, { host: disk, narration });
   if (drawn.value?.scene == null) throw new Error(drawn.diagnostics.map((d) => d.message).join("\n"));
   return drawn.value.scene;

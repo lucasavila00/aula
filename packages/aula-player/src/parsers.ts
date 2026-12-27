@@ -3,7 +3,8 @@
 // (src/settings.ts). Each shape is an
 // object, and a parser ignores the fields that it does not know.
 
-import type { BedMix, Captions } from "@beff/aula";
+import type { Captions } from "@beff/aula";
+import type { BedMix } from "aula-engine";
 import type { PageMode } from "aula-engine/contract";
 
 import parse from "../generated/parser.js";

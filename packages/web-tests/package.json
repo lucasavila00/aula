@@ -9,7 +9,6 @@
     "typecheck": "tsc --noEmit -p . --incremental --tsBuildInfoFile node_modules/.cache/typecheck.tsbuildinfo"
   },
   "dependencies": {
-    "@beff/diy": "^0.0.39",
     "aula-engine": "workspace:*"
   },
   "devDependencies": {

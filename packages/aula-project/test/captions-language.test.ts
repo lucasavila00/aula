@@ -11,8 +11,6 @@ import {
   getEngine,
   type RunStorageCapability,
   type TexCapability,
-  type Sentence,
-  type SentenceSpeech,
   videoText,
 } from "aula-engine";
 import { expect, test } from "vitest";
@@ -20,7 +18,14 @@ import { expect, test } from "vitest";
 import { loadFixture } from "./loaded-fixture.ts";
 import { renderChapter, videoRun } from "@beff/aula";
 import { texts } from "./texts.ts";
-import { cueSpeech, narratedChapters, narrationScript, pageEngine } from "aula-engine/test";
+import {
+  cueSpeech,
+  narratedChapters,
+  narrationScript,
+  pageEngine,
+  type Sentence,
+  type SentenceSpeech,
+} from "aula-engine/test";
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const tested = await pageEngine();
@@ -46,12 +51,10 @@ async function chapterLines(folder: string): Promise<string[][]> {
   const { video: resolved, host } = await loadFixture(capabilities, path.join(ROOT, folder));
   const script = narrationScript(resolved.language, videoText(resolved, texts(resolved, host), host));
   const speeches = await Promise.all(
-    script.map((cues) =>
-      Promise.all(cues.map((cue) => cueSpeech(capabilities, cue, (one) => Promise.resolve(speak(one))))),
-    ),
+    script.map((cues) => Promise.all(cues.map((cue) => cueSpeech(cue, (one) => Promise.resolve(speak(one)))))),
   );
   const chapters = script.map((cues, index) => ({ cues, speeches: speeches[index] ?? [] }));
-  const drawn = narratedChapters(capabilities, chapters).map(({ narration }, index) => {
+  const drawn = narratedChapters(chapters).map(({ narration }, index) => {
     const { value } = renderChapter(resolved, index, { host, narration });
     if (value == null) throw new Error(`chapter ${String(index)} did not draw`);
     return { tag: "drawn" as const, val: value.timeline };

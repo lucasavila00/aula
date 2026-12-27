@@ -151,7 +151,7 @@ async fn a_project_that_the_install_does_not_build_is_refused_before_the_speech(
     for (file, from, to, rule) in [
         ("aula.json", r#""language":"en""#, r#""language":"pt-BR""#, "wrong-language"),
         ("theme.ts", "acme/zoey", "aula/nobody", "voice-unknown"),
-        ("theme.ts", "acme/zoey", "acme/nobody", "voice-not-on-cloud"),
+        ("theme.ts", "acme/zoey", "acme/nobody", "voice-not-on-server"),
         ("index.ts", id, "", "link-id-missing"),
     ] {
         let mut server = Server::start().await;

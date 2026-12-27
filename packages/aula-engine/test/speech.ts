@@ -1,17 +1,30 @@
 // The narration of a chapter from the speech of its sentences, for the tests. A person's narration is made in Rust
 // (crates/aula-narration).
-import type { Capabilities } from "@beff/diy";
-
-import {
-  type CueSpeech,
-  getEngine,
-  type Narration,
-  type RunStorageCapability,
-  type Sentence,
-  type SentenceSpeech,
-} from "../src/index.ts";
+import { fault, type Narration } from "../src/index.ts";
 import type { Cue } from "../src/generated/narration.ts";
-import { narrations } from "./page-engine.ts";
+import { joinedSpeech, narrations } from "./page-engine.ts";
+
+/** The samples a second of each voice of aula. */
+const RATE = 24_000;
+
+/** A sentence to speak: its words, and its text. */
+export interface Sentence {
+  words: readonly string[];
+  plain: string;
+}
+
+/** The speech of a sentence: its samples, and the sample where each of its words starts. */
+export interface SentenceSpeech {
+  samples: Float32Array;
+  words: Uint32Array;
+}
+
+/** The speech of a cue: its samples, and the sample where each word and each sentence starts. */
+export interface CueSpeech {
+  samples: Float32Array;
+  words: readonly number[];
+  sentences: readonly number[];
+}
 
 /** Gives the audio and the word times of a sentence. */
 export type Speak = (sentence: Sentence) => Promise<SentenceSpeech>;
@@ -26,45 +39,57 @@ export interface NarratedChapter {
 export type CueText = Pick<Cue, "words" | "plain" | "sentences">;
 
 /** The sentences of `cue`: all that a voice gets. */
-export const cueSentences = (capabilities: Capabilities<RunStorageCapability>, cue: CueText): Sentence[] =>
-  getEngine(capabilities).tts.cueSentences([...cue.words], [...cue.plain], Uint32Array.from(cue.sentences));
+export const cueSentences = ({ words, plain, sentences }: CueText): Sentence[] =>
+  sentences.map((from, i) => ({
+    words: words.slice(from, sentences[i + 1]),
+    plain: plain.slice(from, sentences[i + 1]).join(" "),
+  }));
 
 /** The speech of `cue`, whose sentences `speak` gives. */
-export async function cueSpeech(
-  capabilities: Capabilities<RunStorageCapability>,
-  cue: Cue,
-  speak: Speak,
-): Promise<CueSpeech> {
-  const sentences = await Promise.all(cueSentences(capabilities, cue).map(speak));
-  return getEngine(capabilities).tts.joinSpeech(sentences, cue.sentencePause);
-}
-
-/** The samples of `speech`. */
-const spoken = ({ samples, words, sentences }: CueSpeech) => ({
-  samples: samples.length,
-  words: [...words],
-  sentences: [...sentences],
-});
+export const cueSpeech = async (cue: Cue, speak: Speak): Promise<CueSpeech> =>
+  joinedSpeech(await Promise.all(cueSentences(cue).map(speak)), cue.sentencePause);
 
 /** The narration of each of `chapters`, from sample 0: `speeches[i]` speaks `cues[i]`. */
 export function narratedChapters(
-  capabilities: Capabilities<RunStorageCapability>,
   chapters: readonly { cues: readonly Cue[]; speeches: readonly CueSpeech[] }[],
 ): NarratedChapter[] {
   const made = narrations(
-    chapters.map(({ cues, speeches }) => [cues, speeches.map(spoken)]),
-    getEngine(capabilities).catalog.sampleRate,
+    chapters.map(({ cues, speeches }) => [cues, speeches.map((one) => ({ ...one, samples: one.samples.length }))]),
+    RATE,
   );
   return made.map((narration, index) => ({ speeches: chapters[index]?.speeches ?? [], narration }));
 }
 
 /** The narration of the `cues` of one chapter: that of `narratedChapters`. */
-export function narratedChapter(
-  capabilities: Capabilities<RunStorageCapability>,
-  cues: readonly Cue[],
-  speeches: readonly CueSpeech[],
-): NarratedChapter {
-  const [made] = narratedChapters(capabilities, [{ cues, speeches }]);
+export function narratedChapter(cues: readonly Cue[], speeches: readonly CueSpeech[]): NarratedChapter {
+  const [made] = narratedChapters([{ cues, speeches }]);
   if (made == null) throw new Error("the program gave no narration");
   return made;
+}
+
+/** The start of a stored speech, and the bytes before the JSON of its clock: the start, and the length of the JSON
+ * (`SPEECH_START` of crates/aula-contract). */
+const START = "aulaspk1";
+const HEAD = START.length + 4;
+
+/** The speech of `bytes`, a file of `aula-speech/` of the asset cache. */
+export function storedSpeech(bytes: Buffer): SentenceSpeech {
+  if (bytes.toString("latin1", 0, START.length) !== START) fault("the bytes are not a stored speech");
+  const audio = HEAD + bytes.readUInt32LE(START.length);
+  const { words, samples }: { words: number[]; samples: number } = JSON.parse(bytes.toString("utf8", HEAD, audio));
+  return {
+    samples: Float32Array.from({ length: samples }, (_, i) => bytes.readInt16LE(audio + 2 * i) / 32_767),
+    words: Uint32Array.from(words),
+  };
+}
+
+/** A stored speech of silence with `count` words, each one of `seconds` seconds. */
+export function silentSpeech(count: number, seconds: number): Buffer {
+  const word = Math.round(RATE * seconds);
+  const clock = Buffer.from(
+    JSON.stringify({ samples: count * word, words: Array.from({ length: count }, (_, i) => i * word) }),
+  );
+  const head = Buffer.alloc(HEAD, START, "latin1");
+  head.writeUInt32LE(clock.length, START.length);
+  return Buffer.concat([head, clock, Buffer.alloc(2 * count * word)]);
 }
