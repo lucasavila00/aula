@@ -1079,6 +1079,12 @@ mod tests {
         });
         let voices = voices.to_vec();
         let bits = |x: &[f32]| x.iter().map(|v| v.to_bits()).collect::<Vec<_>>();
+        // A hash of all the bits (FNV-1a).
+        let hash = |x: &[f32]| {
+            bits(x).iter().fold(0xcbf2_9ce4_8422_2325u64, |h, &x| {
+                (h ^ u64::from(x)).wrapping_mul(0x0000_0100_0000_01b3)
+            })
+        };
         // A chapter of each set of the arc: 1 of 8 is the pad and the bass, 2 of 8 adds the pulse,
         // and 4 of 8 is all four.
         for (index, want) in
@@ -1089,12 +1095,16 @@ mod tests {
             let a = bed.chapter(&chapter).unwrap();
             let b = bed.chapter(&chapter).unwrap();
             assert_eq!(bits(&a), bits(&b));
-            // The same bits on every machine: a hash of all of them (FNV-1a), pinned.
-            let hash = bits(&a).iter().fold(0xcbf2_9ce4_8422_2325u64, |h, &x| {
-                (h ^ u64::from(x)).wrapping_mul(0x0000_0100_0000_01b3)
-            });
+            // The same bits on every machine: the hash is pinned.
+            let hash = hash(&a);
             assert_eq!(hash, want, "chapter {index} of 8: {hash:#x}");
         }
+        // A last chapter of 3 s whose word ends after 1 s: from 1 s to 2 s, the crossfade in and the fade out apply
+        // at the same time.
+        let last =
+            Chapter { voices: vec![voices[0]], ..chapter(at(3.0), 7, 8, vec![card(0.1, 1.0)]) };
+        let hash = hash(&bed.chapter(&last).unwrap());
+        assert_eq!(hash, 0x92ce_d736_9f8a_0e4e, "the last chapter of 8: {hash:#x}");
     }
 
     #[test]
