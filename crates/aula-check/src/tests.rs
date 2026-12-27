@@ -155,12 +155,12 @@ A square doubles.
 ## 01-a
 Metaphor: a square
 Ambient motion: off
-Double the side (75.3 s, starts at 4.9 s)  a.ts
+Double the side (75.2 s, starts at 4.9 s)  a.ts
     4    0.0s paragraph
         sources: a, b
               note[unknown]: \"GB\": aula does not know it, and guesses how it sounds
               fix: write it as it sounds, in words: { say: \"…\" }, with pronounce or in the video lexicon
-    5    0.3s   say  The side doubles.
+    5    0.2s   say  The side doubles.
               warning[narration-waits]: the narration waits
     6    2.0s   show the square grows (25%)
               8:5 error[show-x]: a move fails
@@ -168,7 +168,7 @@ Double the side (75.3 s, starts at 4.9 s)  a.ts
 
 Pace: 120 words a minute (150 words in 1 min 15 s of narration)
   Longest paragraph: 60 words, 24.1 s  a.ts:4
-  Silence: 17% (12.3 s)
+  Silence: 16% (12.2 s)
   Longest silence: 2.5 s at 10.0 s
   Longest still picture: none
   Mean shot length: 7.5 s (4 shots)
