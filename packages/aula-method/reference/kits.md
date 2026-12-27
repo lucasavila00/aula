@@ -77,7 +77,7 @@ The rules of the method, their default severity, their options and their values 
 | `layout-overlap` | `warn` | `gap = 0.06`, `seenOpacity = 0.2` | — | Two texts are nearer than the gap. |
 | `layout-shape` | `warn` | `seenOpacity = 0.2` | — | A text crosses the edge of a shape. |
 | `layout-contrast` | `warn` | `minContrast = 4.5`, `seenOpacity = 0.2` | — | A text has a contrast below the minimum on its backdrop. |
-| `unlit-text` | `warn` | `seenOpacity = 0.2` | — | The narrator says a text that is on the screen and not lit. |
+| `unlit-text` | `warn` | `seenOpacity = 0.2` | — | The narrator says a text that is on the screen and dark or blurred. |
 | `embed-no-sentence` | `warn` | — | — | An embed is under a say that does not end a sentence. |
 | `paragraph-no-move` | `warn` | — | — | A paragraph has no move and no embed. |
 | `held-picture-says` | `warn` | `maxBareSays = 1` | — | More than the maximum spoken lines in a row have no new picture. |

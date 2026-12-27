@@ -77,6 +77,7 @@ The check of the animation of one chapter. Review the chapter as soon as its ani
 4. **Where to look (Storyboards 9).** For each move, on the motion sheets: does your eye go to the part that the words are about, and can you see it? When not, the other parts leave, or the note gets a way. For each way:
    - Does the viewer find the part with no help? Then remove the way.
    - Can the viewer read the part, and each text that the `say` needs?
+   - Does the focus blur a thing that the `say` names, or that the viewer compares? Then use the light.
    - Does the zoomed display cover the part that it shows, or a text?
    - Does the active colour go in the order of the cause?
    - Does the way go back at the start of the next move, or stay to the end of the chapter? When not, it is a leftover (Pictures 9).

@@ -30,6 +30,8 @@ export function watchThenAsk(stepNames: StepNames) {
   const marks = (y: number) => markX.map((x) => mark(true, 0.6).moveTo([x, y]));
   const ticks = marks(0.6);
   const [objectsTick, animationTick] = [ticks.slice(2, 3), ticks.slice(4)];
+  // The step that the change goes to, with its name and its tick.
+  const objects = [row.items, row.names, ticks].flatMap((parts) => parts.slice(2, 3));
   const objectsSun = sun(row.drawnSun.height, "orange").moveTo(row.drawnSun.getCenter());
   const screen = row.screen;
   const screenSun = sun(screen.sun.height, "orange").moveTo(screen.sun.getCenter());
@@ -62,13 +64,16 @@ export function watchThenAsk(stepNames: StepNames) {
       });
       s.play(comeOut(row, computer), { runTime: 0.8 });
       s.play(...ticks.map((tick) => m.FadeIn(tick)), { runTime: 0.5 });
-      s.play(ask.animate.shift([0, -0.25]), m.FadeOut(...objectsTick), { runTime: 0.6 });
+      s.play(ask.animate.shift([0, -0.25]), m.FadeOut(...objectsTick), s.camera.autoFocus([ask, ...objects]), {
+        runTime: 0.6,
+      });
     },
     drawSunAgain: (s: m.Scene) => {
       s.play(m.FadeOut(row.drawnSun), m.FadeIn(objectsSun), { runTime: 0.8 });
       // The orange Sun is now a part of the row: it moves with it, and the yellow one does not come back.
       row.items[2]?.remove(row.drawnSun).add(objectsSun);
-      s.play(m.FadeIn(...objectsTick), m.FadeOut(...animationTick), { runTime: 0.6 });
+      s.play(m.FadeIn(...objectsTick), { runTime: 0.4 });
+      s.play(m.Restore(s.camera.focus), m.FadeOut(...animationTick), { runTime: 0.5 });
       s.play(m.FadeOut(screen.sun), m.FadeIn(screenSun), { runTime: 0.8 });
       screen.picture.remove(screen.sun).add(screenSun);
       s.play(m.FadeIn(glass), { runTime: 0.4 });

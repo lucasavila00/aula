@@ -118,8 +118,8 @@ interface engine {
   /// `missing-glyphs` are the characters that no font of the video has. `contrast` is, for each
   /// line, the contrast ratio (WCAG 2.2) of its drawn colour on its backdrop (the frame
   /// background with each filled object that covers the line and is drawn before it): none over
-  /// a picture. `lit` is false when the light of the camera is on and less than half of the box of the text
-  /// is in its area.
+  /// a picture. `lit` is false when the light or the focus of the camera is on and less than half of the box of
+  /// the text is in its area.
   record text-fact { id: u32, kind: string, place: location, box: rect, screen-box: rect, fixed-in-frame: bool, text: string, content: string, lines: list<rect>, font-size: f64, screen-font-size: f64, opacity: f64, missing-glyphs: list<string>, contrast: list<option<f64>>, lit: bool }
   /// A painted region that is not a part of a text: a closed outline, a fill or a picture. `box`
   /// is the box of its own path; `opacity` is the larger of its fill and stroke opacity;
