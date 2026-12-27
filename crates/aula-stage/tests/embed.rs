@@ -152,10 +152,8 @@ fn the_text_pass_has_the_embeds_with_their_say() {
     let embed = &s.text().paragraphs[0].embeds[0];
     assert_eq!((embed.say, embed.frames, embed.kind), (0, 90, EmbedKind::Sound));
     assert_eq!(embed.image.as_deref(), Some("a.png"));
-    assert!(
-        aula_stage::markdown::script("T", &[s.text().clone()])
-            .contains("> embed: a sound plays (a.wav, 1.5 s)")
-    );
+    assert_eq!((&*embed.note, &*embed.path), ("a sound plays", "a.wav"));
+    assert_eq!(embed.length(), "1.5 s");
 }
 
 #[test]

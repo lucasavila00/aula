@@ -394,34 +394,6 @@ pub(crate) fn pace_record(
     }
 }
 
-/// The engine's pace from its WIT form (the derived numbers are computed again).
-pub(crate) fn engine_pace(
-    x: &crate::bindings::exports::aula::engine::engine::Pace,
-) -> aula_stage::Pace {
-    use aula_stage::pace::{Paragraph, Stretch};
-    let stretch = |s: &crate::bindings::exports::aula::engine::engine::PaceStretch| Stretch {
-        seconds: s.seconds,
-        at: s.at,
-        place: s.place.as_ref().map(place),
-    };
-    aula_stage::Pace {
-        seconds: x.seconds,
-        words: x.words as usize,
-        silence: x.silence,
-        longest_paragraph: x.longest_paragraph.as_ref().map(|p| Paragraph {
-            words: p.words as usize,
-            seconds: p.seconds,
-            place: p.place.as_ref().map(place),
-        }),
-        longest_silence: x.longest_silence.as_ref().map(stretch),
-        longest_still: x.longest_still.as_ref().map(stretch),
-        shots: x.shots as usize,
-        shot_seconds: x.shot_seconds,
-        waits: x.waits as usize,
-        wait_seconds: x.wait_seconds,
-    }
-}
-
 /// The WIT form of a chapter timeline.
 pub(crate) fn timeline_record(x: tl::ChapterTimeline) -> w::DrawnTimeline {
     let u = |v: i64| v as u32;

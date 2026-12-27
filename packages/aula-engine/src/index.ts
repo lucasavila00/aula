@@ -4,11 +4,9 @@
 export {
   ASSET_EXTENSIONS,
   takesFile,
-  assetModule,
   assetName,
   fileAsset,
   isAsset,
-  isAssetFile,
   isDiagnostic,
   notAsset,
   ownModule,
@@ -16,8 +14,8 @@ export {
 } from "./asset.ts";
 export type { Asset, AssetPlace, AssetUse, ResolvedAsset } from "./asset.ts";
 export { captionAt } from "./caption.ts";
-export { diagnosticsOf, wrongArgument } from "./diagnostics.ts";
-export { AulaError, Problems, aulaError, fault, inStep, parseJson, settled } from "./errors.ts";
+export { diagnosticsOf } from "./diagnostics.ts";
+export { AulaError, Problems, fault, parseJson, settled } from "./errors.ts";
 export type { Either } from "./errors.ts";
 export { PAGE_DATA_ID } from "./site.ts";
 export type { Listing, Playlist, Video } from "./site.ts";
@@ -30,9 +28,7 @@ export type {
   CameraFact,
   CapStyle,
   CaptionBlock,
-  CaptionWord,
   ChapterClip,
-  ChapterSource,
   CuePlace,
   DrawnTimeline,
   ClipFile,
@@ -62,7 +58,6 @@ export type {
   RoleFont,
   SayPart,
   ScriptCue,
-  SpokenCue,
   StageFacts,
   Still,
   StillEmbed,
@@ -73,10 +68,8 @@ export type {
   TimedParagraph,
   TimedVideo,
   Time,
-  TimelineEntry,
   VideoChapter,
   VideoClip,
-  VideoCue,
 } from "./generated/interfaces/aula-engine-engine.js";
 export type {
   ChapterText,
@@ -94,29 +87,19 @@ export type {
   Say,
   Severity,
 } from "./generated/interfaces/aula-engine-types.js";
-export { READING_FORM, badReadings, lexiconEntries, readingProblem } from "./lexicon.ts";
+export { READING_FORM, badReadings, readingProblem } from "./lexicon.ts";
 export type { Lexicon, Reading } from "./lexicon.ts";
 export { Lazy } from "./lazy.ts";
 export type { LazyScope } from "./lazy.ts";
 export { once, memoryStorage } from "./run-storage.ts";
 export type { RunStorage, RunStorageCapability } from "./run-storage.ts";
 export { getCatalogMemoized } from "./run-engine.ts";
-export { getEngine, getEngineMemoized, engineClient, getEngineModulesMemoized } from "./load.ts";
+export { getEngine, getEngineMemoized } from "./load.ts";
 export type { CoreModule, EngineClient } from "./load.ts";
 export type { Assets, AssetsCapability, FileUrl, Highlight, HighlightCapability, SourceCode } from "./files.ts";
 export type { BedPick } from "./generated/interfaces/aula-engine-music.js";
 export type { CueSpeech, Sentence, SentenceSpeech } from "./generated/interfaces/aula-engine-tts.js";
-export type {
-  ChapterDrawing,
-  ChapterRead,
-  ChapterStep,
-  CueTime,
-  DrawKeeps,
-  MeasuredCue,
-  Script,
-  UnclearWord,
-  VideoText,
-} from "./generated/narration.ts";
+export type { ChapterDrawing, ChapterRead, ChapterStep } from "./generated/narration.ts";
 export type {
   ChapterDrawn,
   ListedProject,
@@ -149,8 +132,6 @@ export type {
   NarrationLanguage,
   PinnedFile,
   SiteList,
-  SiteListPlaylist,
-  SiteListVideo,
   Voice,
 } from "./generated/site.ts";
 export { faviconHref, faviconLink, inlineMark } from "./mark.ts";
@@ -158,7 +139,6 @@ export { PAGE_STYLE, PAGE_STYLE_MEDIA, PAGE_TOKENS } from "./page-tokens.ts";
 export {
   FPS,
   stackHost,
-  TITLE,
   chapterNames,
   definedAt,
   diagnosticOf,
@@ -170,14 +150,12 @@ export {
 } from "./run.ts";
 export type { ChapterResult, Host, MediaSource, StackFrame } from "./run.ts";
 export { OP, SamplerModule, SceneSampler, getSamplerMemoized } from "./sampler.ts";
-export type { LoadRequest, SavedVideo, SpokenSentence, VideoPiece } from "./saved-video.ts";
+export type { VideoPiece } from "./saved-video.ts";
 export type { FrameCommands, SceneInfo, TextureLevel } from "./sampler.ts";
 export { readScene } from "./scene.ts";
-export type { SceneData } from "./scene.ts";
 export type {
   LineWeight,
   SceneFile,
-  SceneKey,
   SceneLayer,
   ScenePicture,
   SceneWeight,
@@ -217,18 +195,6 @@ export {
 } from "./generated/constants.ts";
 export { getTexMemoized, texClientOf } from "./tex.ts";
 export type { TexCapability, TexClient } from "./tex.ts";
-export {
-  chapterNarration,
-  engineCues,
-  estimateNarration,
-  paragraphFrames,
-  scriptCues,
-  scriptMarkdown,
-  timeline,
-  videoMarkdown,
-  videoPace,
-  videoText,
-} from "./text.ts";
-export type { NarratedVideo, NarrationScript } from "./text.ts";
+export { chapterNarration, engineCues, estimateNarration, videoText } from "./text.ts";
 export { importUserModule, runUserCode } from "./user-code.ts";
 export { catalogLanguage, catalogVoice } from "./voices.ts";
