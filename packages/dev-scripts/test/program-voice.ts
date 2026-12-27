@@ -79,7 +79,8 @@ export async function savedSentences(
   const [version] = await fs.readdir(temp.at("cache", "aula-times"));
   // The first sentence is the heading.
   const saved = sentences.slice(-texts.length).entries();
-  return Promise.all(
+  // `await`: the folder closes when this function returns.
+  return await Promise.all(
     Array.from(saved, async ([i, sentence]) => {
       const plain = texts[i] ?? "";
       const name = tts.speechHash(site.defaultVoice(language), language, { words: plain.split(" "), plain });
