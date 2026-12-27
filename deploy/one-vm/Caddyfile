@@ -1,0 +1,7 @@
+{$HOST_NAME} {
+	reverse_proxy aula-cloud-bff:8787
+}
+
+auth.{$HOST_NAME} {
+	reverse_proxy keycloak:8080
+}
