@@ -1,5 +1,5 @@
 //! The contract between aula and a host of its videos ([the records](../../docs/contracts/build-play.md)):
-//! what `aula build` writes, and what a player reads. It is the one source of both sides. A host in Rust
+//! what `aula build-cloud` writes, and what a player reads. It is the one source of both sides. A host in Rust
 //! uses the types of this crate, and its program writes them as TypeScript for the CLI and the player.
 //!
 //! `pnpm install` and `pnpm build:engine` run the program and write
@@ -21,7 +21,7 @@
 //! 1. Change the type here.
 //! 2. Run `pnpm install`. `cargo check` and `pnpm check:static` then give an error for each place that does
 //!    not agree with the change.
-//! 3. If the behaviour changes, correct `docs/contracts/build-play.md`. It does not copy the types.
+//! 3. If what a host does with it changes, correct `docs/contracts/build-play.md`. It does not copy the types.
 
 pub mod aula_json;
 
@@ -57,9 +57,8 @@ pub const SPEECH_FOLDER: &str = "aula-speech/";
 /// its bytes, in lowercase hex ([`file_name`]). A clip and a PNG file have their extension after it, because a file host
 /// gives the type of a file by its extension. A file is one of these:
 ///
-/// - The final sound of a chapter by a prebuilt voice: the speech and the music, mono, 24,000 samples a second, as Opus packets of 20 ms and
-///   240 bytes, with no header. When the music goes on in the next chapter, the sound is 2 seconds longer than the
-///   chapter.
+/// - The final sound of a chapter by a prebuilt voice: the speech and the music, as Opus packets (`aula_stage::sound`). When
+///   the music goes on in the next chapter, the sound is 2 seconds longer than the chapter.
 /// - The scene of a chapter, of the texts of its slides, or of a thumbnail, with gzip. Only the sampler of the same
 ///   build of aula reads it. It has the SHA-256 of each of its pictures, and not their bytes.
 /// - A picture of a scene: the bytes of the file of the project.
@@ -76,6 +75,8 @@ pub const VIDEO_FILE: &str = "video.json";
 /// 2. The clock: a [`SpeechClock`] in JSON.
 /// 3. The samples: mono, 24,000 a second, as signed 16-bit PCM, little-endian. A sample from -1 to 1 is
 ///    multiplied by 32,767 and rounded. A reader divides by 32,767.
+///
+/// Each release reads the speech that another one stored, so from aula v1 this form and [`speech_hash`] never change.
 pub const SPEECH_START: &[u8; 8] = b"aulaspk1";
 
 /// The clock of a stored speech ([`SPEECH_START`]).
@@ -154,7 +155,7 @@ pub struct VideoTimes {
     pub captions: ThemeCaptions,
     /// The text of the video as Markdown.
     pub markdown: String,
-    /// The outlines of the glyphs of the captions, each one time ("The shaped captions").
+    /// The outlines of the glyphs of the captions, each one time (`Outlines` of `aula-caption`).
     pub outlines: Vec<i32>,
     /// The music under the sentences that the browser speaks. A video with no music has none, and a prebuilt voice has the
     /// music in the files of its sound.
@@ -390,7 +391,7 @@ pub struct CaptionTimes {
     pub lines: Vec<String>,
     /// Its words.
     pub words: Vec<CaptionWordTimes>,
-    /// What the player draws it from ("The shaped captions").
+    /// What the player draws it from (`Outlines` of `aula-caption`).
     pub shape: Vec<i32>,
 }
 

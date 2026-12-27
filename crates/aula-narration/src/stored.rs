@@ -1,7 +1,7 @@
 //! The stored speech of a sentence ([ADR 59](../../../docs/adr/59-speech-is-one-sentence.md)): its name, its
-//! bytes, and its file in the asset cache. aula-cloud has the same bytes at the same names. The
-//! predicted time of a sentence is in the cache too, at the name of its speech by the default voice, and so is the measured
-//! speech of a cue. The samples of the audio that a speech server gives are read here too.
+//! bytes, and its file in the asset cache. The predicted time of a sentence is in the cache too, at the name of its speech
+//! by the default voice, and so is the measured speech of a cue. The samples of the audio that a speech server gives are
+//! read here too.
 
 use std::path::{Path, PathBuf};
 

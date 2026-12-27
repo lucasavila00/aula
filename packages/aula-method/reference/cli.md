@@ -15,7 +15,7 @@ When a newer aula is on npm, `check`, `timeline`, `preview`, `export` and `build
 
 ## Isolation
 
-`check`, `timeline`, `preview`, `draw`, `build`, `export` and `mix` run the code of a video. The option `--isolation <level>` says in which process:
+`check`, `timeline`, `preview`, `draw`, `build` and `export` run the code of a video. The option `--isolation <level>` says in which process:
 
 | Level | The command runs in |
 | --- | --- |
@@ -29,7 +29,7 @@ The result is the same:
 npx aula check 3 --isolation process
 ```
 
-`install`, `narrate`, `--help` and `--version` run no code of a video. `--isolation` on them is an error.
+`--isolation` on another command is an error. `build-cloud` always runs in the sandbox.
 
 ### The level `sandbox`
 
@@ -56,7 +56,7 @@ V8, the JavaScript engine, keeps the code inside. A defect of V8 can let it out.
 
 ### `--cloud <origin>`
 
-The commands that run the code of a video, and `narrate`, get the voice files from this aula-cloud install, and not from the `cloud` of `aula.json`. The value is a scheme and a host, with no path: `https://videos.example.com`. A project in the sandbox whose `aula.json` has a `cloud` needs this option: the person decides which address the code reaches, and not the project.
+The commands that run the code of a video get the voice files from this aula-cloud install, and not from the `cloud` of `aula.json`. The value is a scheme and a host, with no path: `https://videos.example.com`. A project in the sandbox whose `aula.json` has a `cloud` needs this option: the person decides which address the code reaches, and not the project.
 
 ### The background process
 
