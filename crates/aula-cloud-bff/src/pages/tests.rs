@@ -740,7 +740,7 @@ async fn a_project_with_a_version_and_a_draft() {
     assert_eq!(install.stores("png").await, PICTURE);
     let still = format!("/acme/s/{}/bonds/{PICTURE}", install.site_of(main).await);
     assert_eq!(install.get(&still).await, (StatusCode::OK, b"png".to_vec()));
-    assert_eq!(install.get("/acme/s/none/bonds/none").await.0, StatusCode::FORBIDDEN);
+    assert_eq!(install.get("/acme/s/none/bonds/none").await.0, StatusCode::NOT_FOUND);
 
     // With no session, the browser signs in and comes back.
     let answer = install.send("/acme/projects/finance?a=b", &[]).await;
