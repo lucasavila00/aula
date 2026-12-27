@@ -13,16 +13,23 @@ import type { BuildBuilt, MissingSpeech } from "../src/contract.ts";
 import type { Assets, AssetsCapability, Highlight, HighlightCapability } from "../src/files.ts";
 import { type Either, Problems } from "../src/errors.ts";
 import type { NarrationLanguage, PinnedFile } from "../src/generated/site.ts";
-import type { Script, VideoText } from "../src/generated/narration.ts";
-import type { Diagnostic, ScriptCue, Sentence } from "../src/index.ts";
+import type { Cue, Script, VideoText } from "../src/generated/narration.ts";
+import type { Diagnostic, Narration, Sentence } from "../src/index.ts";
 import { getEngine, getEngineMemoized } from "../src/load.ts";
 import { memoryStorage, type RunStorageCapability } from "../src/run-storage.ts";
-import { engineCues } from "../src/text.ts";
 import { catalogLanguage, catalogVoice } from "../src/voices.ts";
 import { texClient } from "../src/tex-mathjax.ts";
 import { type TexCapability, texClientOf } from "../src/tex.ts";
 
-export { cueSentences, cueSpeech, type CueText, type NarratedChapter, narratedChapter, type Speak } from "./speech.ts";
+export {
+  cueSentences,
+  cueSpeech,
+  type CueText,
+  type NarratedChapter,
+  narratedChapter,
+  narratedChapters,
+  type Speak,
+} from "./speech.ts";
 
 /** The part of the WebAssembly API that the compile uses: the lib of this package has no WebAssembly
  * types. */
@@ -95,13 +102,41 @@ export const highlight: Highlight = (source) => hostCall("highlight", [source]);
 
 /** The cues of the narration script of the written text `text` (`videoText`) in `language`, as the program makes them. A
  * problem of the text is an error. */
-export function narrationScript(language: NarrationLanguage, text: VideoText): ScriptCue[][] {
+export function narrationScript(language: NarrationLanguage, text: VideoText): Script["cues"] {
   const answer: Either<Diagnostic, Script> = hostCall("voice.script", [{ language }, text]);
   if (answer._tag === "Left") throw new Problems([answer.left]);
   const { lexicon, texts } = answer.right;
   const problems = [...lexicon, ...texts.flat()];
   if (problems.length > 0) throw new Problems(problems);
-  return answer.right.cues.map(engineCues);
+  return answer.right.cues;
+}
+
+export type { Cue };
+
+/** The speech of a cue in samples from its start: its length, and where each word and each sentence starts. `spoken` is
+ * the number of words that the narrator speaks. A fake one has no sentences: then its speech has no margins. */
+export interface Spoken {
+  samples: number;
+  words: readonly number[];
+  sentences?: readonly number[] | null | undefined;
+  spoken?: number | null | undefined;
+}
+
+/** The narration of each of `chapters` at `sampleRate`, as the program makes it: `spoken[i]` speaks `cues[i]`. */
+export function narrations(
+  chapters: readonly (readonly [cues: readonly Cue[], spoken: readonly Spoken[]])[],
+  sampleRate: number,
+): Narration[] {
+  const answer: Either<Diagnostic, Narration[]> = hostCall("narrations", [chapters, sampleRate]);
+  if (answer._tag === "Left") throw new Problems([answer.left]);
+  return answer.right;
+}
+
+/** The narration of one chapter: that of `narrations`. */
+export function chapterNarration(cues: readonly Cue[], spoken: readonly Spoken[], sampleRate: number): Narration {
+  const [made] = narrations([[cues, spoken]], sampleRate);
+  if (made == null) throw new Error("the program gave no narration");
+  return made;
 }
 
 /** What `pageEngine` gives. */

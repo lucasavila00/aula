@@ -10,8 +10,9 @@ use std::sync::OnceLock;
 
 use aula_contract::SpokenSentence;
 use aula_diagnostic::{Diagnostic, Location};
-use aula_script::narration::{self, Kind, Line, Pauses, Text, Texts};
+use aula_script::narration::{self, Kind, Line, Pauses, Spoken, Text, Texts};
 use aula_script::sentences::{Sentence, cue_sentences};
+use aula_stage::Narration;
 use aula_voice_tts::tokens;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
@@ -131,6 +132,23 @@ pub struct Cue {
 }
 
 impl Cue {
+    /// Its line, for the clock of its chapter.
+    fn line(&self) -> Line {
+        Line {
+            text: self.text.clone(),
+            words: self.words.clone(),
+            kind: match self.kind {
+                CueKind::Title => Kind::Title,
+                CueKind::Heading => Kind::Heading,
+                CueKind::Paragraph => Kind::Paragraph,
+            },
+            place: self.place.clone(),
+            pause: self.pause,
+            sentences: self.sentences.iter().map(|&word| word as usize).collect(),
+            sentence_pause: self.sentence_pause,
+        }
+    }
+
     /// Its sentences, as a voice gets them.
     pub fn spoken_sentences(&self) -> Result<Vec<SpokenSentence>, Diagnostic> {
         let sentences = cue_sentences(&self.words, &self.plain, &self.sentences)
@@ -159,6 +177,25 @@ impl Cue {
         .at_opt(place)
         .hint(format!("give the {kind} words that the narrator can say"))
     }
+}
+
+/// The narration of a chapter from its `cues` and the speech of each cue, at `sample_rate`: each cue is its speech and its
+/// pause.
+///
+/// # Errors
+///
+/// `spoken` is not the speech of `cues`: a defect of aula.
+pub fn narration(
+    cues: &[Cue],
+    spoken: &[Spoken],
+    sample_rate: f64,
+) -> Result<Narration, Diagnostic> {
+    let error = |message| Diagnostic::error(message).code("narration-error");
+    if spoken.len() != cues.len() {
+        return Err(error(format!("{} speeches for {} cues", spoken.len(), cues.len())));
+    }
+    let lines: Vec<_> = cues.iter().map(Cue::line).collect();
+    narration::narration(&lines, spoken, sample_rate).map_err(error)
 }
 
 /// The project lexicon of a script. The first part that reads a word makes it.

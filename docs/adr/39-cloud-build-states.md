@@ -16,7 +16,7 @@ A build is one row of the database and one function, which runs from the start t
 Git has a commit before the database has its build. So the server can stop between the two.
 
 - `copy_from_git` writes the rows of a branch from git, and `follow` then gives the head of a draft its first build.
-- Both can run again and make no second build. They run after a push, at the start of the server, and at a Retry of a commit with no build.
+- Both can run again and make no second build. They run after a push, in [the check of each minute](46-cloud-server.md#the-check-of-each-minute), and at a Retry of a commit with no build.
 - One transaction writes a build and all that comes with it.
 
 ## The queue

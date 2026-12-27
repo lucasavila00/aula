@@ -10,6 +10,7 @@ license.workspace = true
 [dependencies]
 aula-stage.workspace = true
 aula-voice-g2p.workspace = true
+serde = { version = "1", features = ["derive"] }
 
 [dev-dependencies]
 aula-stage = { path = "../aula-stage", features = ["test-support"] }

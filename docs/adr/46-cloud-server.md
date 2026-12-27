@@ -24,6 +24,21 @@ A retry is only a row, which the queue reads. The frontend server calls the othe
 
 When the git + build server does not answer, the videos, the lists, the comments and the sign-in work. What needs git says "Try again after 30 seconds."
 
+## The check of each minute
+
+A push can lose its rows or its build, for example when Postgres does not answer. So the git + build server compares git with Postgres at its start and then each minute, and repairs what is different:
+
+| For each project | The repair |
+| --- | --- |
+| Postgres has the head of each branch, and knows if the draft is closed | Copy it from git |
+| Postgres has each version of `main` | Copy it from git |
+| The head of each open draft has a build | Start the build |
+
+- **There is one repair:** the function that also follows a push.
+- **After the start, it repairs a difference only when two rounds see the same one.** A push that is not complete is a difference too, and only the push knows its person.
+- **We keep no mark of the last good check.** To compare costs little, and a mark is one more fact that can be wrong.
+- Each repair writes one line in the log. A problem that stays, for example a repository that is missing, does not write its line again each minute.
+
 ## The built videos have no backup
 
 | Place | What it has | Backup |

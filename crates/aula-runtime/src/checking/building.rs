@@ -271,7 +271,7 @@ impl Checking {
     ) -> Result<BuildMetadata, Failed> {
         let (mut cache_numbers, mut cues) = (BTreeMap::new(), Vec::new());
         for Written { listed, cues: own, .. } in videos {
-            for voice in &listed.voices {
+            for voice in listed.voices() {
                 cache_numbers.insert(voice.clone(), known_voice(voice)?.cache);
             }
             for (chapter_number, own) in (0..).zip(own) {
@@ -293,7 +293,7 @@ impl Checking {
                 page,
                 thumbnail: thumbnails.map(|folder| thumbnail_file(folder, &one.id)),
                 narrator: loaded.look.narrator.clone(),
-                prebuilt_voices: listed.voices.clone(),
+                prebuilt_voices: listed.voices().to_vec(),
                 id: one.id,
             })
         };

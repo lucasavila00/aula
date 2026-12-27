@@ -2,21 +2,16 @@
 // program (crates/aula-runtime/src/chapters.rs) starts them, each in an isolate of the run.
 
 import { checkChapter, readChapter, renderChapter, type ResolvedVideo } from "@beff/aula";
-import type { Capabilities } from "@beff/diy";
 import {
   type ChapterDrawing,
   type ChapterDrawn,
   type ChapterRead,
   type ChapterStep,
-  chapterNarration,
   type Diagnostic,
-  engineCues,
   fault,
-  getEngine,
   type Host,
   type MediaSource,
   type PreviewDrawn,
-  type RunStorageCapability,
   type SceneDrawn,
   type SceneFile,
   takesFile,
@@ -54,23 +49,11 @@ export const sceneBytes = ({ bytes, pictures }: SceneFile): { pictures: string[]
 });
 
 /** Draws `chapter` of `project` on its narration. */
-function drawn(
-  capabilities: Capabilities<RunStorageCapability>,
-  project: ResolvedVideo,
-  chapter: number,
-  { cues, times, keeps }: ChapterDrawing,
-  host: Host,
-): ChapterMade {
+function drawn(project: ResolvedVideo, chapter: number, { narration, keeps }: ChapterDrawing, host: Host): ChapterMade {
   const media = new Map<string, MediaSource>();
-  const { sampleRate } = getEngine(capabilities).catalog;
-  const spoken = times.map((time) => ({
-    ...time,
-    words: Uint32Array.from(time.words),
-    sentences: Uint32Array.from(time.sentences),
-  }));
   const { ok, value, diagnostics } = renderChapter(project, chapter, {
     host: keeps === "files" ? recordingHost(host, media) : host,
-    narration: chapterNarration(capabilities, engineCues(cues), spoken, sampleRate),
+    narration,
     scene: keeps !== "timeline",
   });
   if (!ok || value == null) return { value: { diagnostics, pictures: [] } };
@@ -85,13 +68,8 @@ function drawn(
 }
 
 /** Does `step` on its chapter of `project`, whose other chapters need no load. */
-export function chapterStep(
-  capabilities: Capabilities<RunStorageCapability>,
-  project: ResolvedVideo,
-  step: ChapterStep,
-  host: Host,
-): ChapterMade {
-  if (step.step === "draw") return drawn(capabilities, project, step.chapter, step, host);
+export function chapterStep(project: ResolvedVideo, step: ChapterStep, host: Host): ChapterMade {
+  if (step.step === "draw") return drawn(project, step.chapter, step, host);
   if (step.step === "order")
     return { value: checkChapter(project, step.chapter, { host, text: step.text }).diagnostics };
   const { value, diagnostics } = readChapter(project, step.chapter, { host });
