@@ -309,7 +309,6 @@ test("a reload in the background that fails changes nothing on the page, and the
     place: null,
     warningCount: 0,
     step: null,
-    errors: [],
   };
   let [polls, commit] = [0, branchChanges.commit];
   await using server = await appServer(

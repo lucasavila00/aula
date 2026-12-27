@@ -5,11 +5,11 @@
 //! from the player of its aula version.
 
 use aula_cloud_contract::{
-    CARD_FILE, CardFilePath, LinkFilePath, PlayerPath, SITE_FILE, STILL, SiteFilePath, WATCH_FILE,
+    CARD_FILE, CardFilePath, LinkFilePath, PlayerPath, SITE_FILE, SiteFilePath, WATCH_FILE,
     WatchPath,
 };
 use aula_cloud_store::bucket::{Bucket, Object};
-use aula_cloud_store::sites::{StoredFile, key};
+use aula_cloud_store::stored::{StoredFile, file as key};
 use aula_contract::Start;
 use aula_site::{View, content_type};
 use axum::body::Body;
@@ -27,7 +27,7 @@ use crate::pages::WebApp;
 use crate::players;
 use crate::server::Server;
 use crate::sign_in::Person;
-use crate::sites::Played;
+use crate::sites::{Played, VideoFile};
 use crate::strangers::OpenedFile;
 
 /// The headers of a file for anyone: a page of another origin can read it.
@@ -57,8 +57,7 @@ const QUOTED: &AsciiSet = &CONTROLS.add(b'"');
 pub fn guard(path: &str, answer: &mut Response) {
     let of_build = SITE_FILE.read(path).is_some()
         || WATCH_FILE.read(path).is_some()
-        || CARD_FILE.read(path).is_some()
-        || STILL.read(path).is_some();
+        || CARD_FILE.read(path).is_some();
     if of_build {
         for (name, value) in GUARD {
             answer.headers_mut().entry(name).or_insert(value);
@@ -93,8 +92,8 @@ pub async fn watch_file(
             let folder = WATCH_FILE.href(&LinkFilePath { link_id, site, path: String::new() });
             return video_page(&app.server, &folder, played).await;
         }
-        Some(OpenedFile::Stored(file)) => {
-            stored(&app.server.store.bucket, &headers, &path, &file).await?
+        Some(OpenedFile::File(file)) => {
+            stored(&app.server.store.bucket, &headers, &path, file).await?
         }
         None => return Ok(not_found()),
     };
@@ -127,13 +126,11 @@ pub async fn site_file(
     let person = server.person(&headers).await?;
     let access = grants::access(server, person, &site, Person::in_web_app).await?;
     if let (Access::Open, Some(video)) = (&access, page_of(&path)) {
-        return match server.played(&site, video).await? {
-            Some(played) => {
-                let path = format!("{video}/");
-                video_page(server, &SITE_FILE.href(&SiteFilePath { site, path }), played).await
-            }
-            None => Ok(not_found()),
-        };
+        let Some(found) = server.site(&site).await? else { return Ok(not_found()) };
+        let Some(of) = found.video(video) else { return Ok(not_found()) };
+        let played = server.played(&found, of).await?;
+        let path = format!("{video}/");
+        return video_page(server, &SITE_FILE.href(&SiteFilePath { site, path }), played).await;
     }
     with_access(server, &headers, &site, &path, access, "sign in to watch this video").await
 }
@@ -156,11 +153,11 @@ pub async fn card_file(
     Ok(answer)
 }
 
-/// The file at `path` of the site `id`, for a person with the access `access`: the id of its video, `/` and its name. `denied` is why there is none.
+/// The file at `path` of the site `hash`, for a person with the access `access`: the id of its video, `/` and its name. `denied` is why there is none.
 async fn with_access(
     server: &Server,
     headers: &HeaderMap,
-    id: &str,
+    hash: &str,
     path: &str,
     access: Access,
     denied: &str,
@@ -168,8 +165,13 @@ async fn with_access(
     Ok(match access {
         Access::Open => {
             let (video, name) = path.split_once('/').unwrap_or((path, ""));
-            match server.video_file(id, video, name).await? {
-                Some(file) => stored(&server.store.bucket, headers, name, &file).await?,
+            let site = server.site(hash).await?;
+            let file = match site.as_ref().and_then(|site| site.video(video)) {
+                Some(video) => server.file_of(video, name).await?,
+                None => None,
+            };
+            match file {
+                Some(file) => stored(&server.store.bucket, headers, name, file).await?,
                 None => not_found(),
             }
         }
@@ -233,17 +235,26 @@ async fn player(
     Ok(answer)
 }
 
-/// The file `name` of a video, or the part of it that the request asks for.
+/// The file `name` of a video, or the part of it that the request asks for. A picture always comes whole.
 async fn stored(
     bucket: &Bucket,
     headers: &HeaderMap,
     name: &str,
-    file: &StoredFile,
+    file: VideoFile,
 ) -> Result<Response, Failure> {
-    let mut answer = ranged(bucket, headers, name, file).await?;
+    let (mut answer, kind) = match file {
+        VideoFile::Picture => {
+            let picture = whole(bucket, headers, &key(name)).await?;
+            let picture = picture.ok_or_else(|| format!("the bucket has no picture {name}"))?;
+            (picture, HeaderValue::from_static("image/png"))
+        }
+        VideoFile::Stored(file) => {
+            (ranged(bucket, headers, name, &file).await?, HeaderValue::from_str(&file.kind)?)
+        }
+    };
     put(&mut answer, [SAME_ORIGIN]);
     if answer.status() != StatusCode::NOT_MODIFIED {
-        put(&mut answer, [(header::CONTENT_TYPE, HeaderValue::from_str(&file.kind)?)]);
+        put(&mut answer, [(header::CONTENT_TYPE, kind)]);
     }
     Ok(answer)
 }

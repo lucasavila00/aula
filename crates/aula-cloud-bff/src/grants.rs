@@ -2,8 +2,8 @@
 //!
 //! | What | Where it is |
 //! | --- | --- |
-//! | The cookie of the web app (`session.rs`) | The browser of a person: `/s/<site id>/<path>` |
-//! | A card token | The path of the card of a chat, which has no cookie: `/card/<token>/s/<site id>/<path>` |
+//! | The cookie of the web app (`session.rs`) | The browser of a person: `/s/<site>/<path>` |
+//! | A card token | The path of the card of a chat, which has no cookie: `/card/<token>/s/<site>/<path>` |
 //!
 //! Each one is a key of a sign-in, and `Server::renew` says if it still works. It opens a site of an archived
 //! project only while the person can read that project. A card token opens one site. It is signed: a JSON payload and

@@ -17,6 +17,7 @@ use aula_cloud_contract::{
 };
 use aula_cloud_s2s_contract::CommitId;
 use aula_cloud_store::projects::{Address, Project, ProjectId};
+use aula_cloud_store::stored::SiteVideo;
 use aula_contract::SnapshotVideo;
 use aula_inertia::{Reply, Request, failure, page_here};
 use aula_site::snapshot::paragraph_at;
@@ -31,7 +32,6 @@ use crate::comments::{ClosedOf, ClosedPage, DraftSaid, paragraphs_of, takes};
 use crate::embed::code;
 use crate::levels::Reader;
 use crate::server::Server;
-use crate::sites::SiteVideo;
 use crate::strangers::Opened;
 
 /// The published video of a link id.
@@ -80,12 +80,16 @@ pub struct VideoAt {
 impl VideoAt {
     /// The video of the link with the path `path`. `None`: it is not a video link, or its link id or its project does not
     /// exist for `reader`.
-    pub async fn read(server: &Server, path: &str, reader: Reader) -> sqlx::Result<Option<Self>> {
+    pub async fn read(
+        server: &Server,
+        path: &str,
+        reader: Reader,
+    ) -> Result<Option<Self>, Failure> {
         if let Some(path) = WATCH.read(path) {
             return Self::published(server, &path, reader).await;
         }
         match COMMIT_VIDEO.read(path) {
-            Some(path) => Self::of_commit(server, path, reader).await,
+            Some(path) => Ok(Self::of_commit(server, path, reader).await?),
             None => Ok(None),
         }
     }
@@ -95,7 +99,7 @@ impl VideoAt {
         server: &Server,
         path: &WatchPath,
         reader: Reader,
-    ) -> sqlx::Result<Option<Self>> {
+    ) -> Result<Option<Self>, Failure> {
         let row = sqlx::query!(
             r#"SELECT l.project AS "project: ProjectId", a.address AS "address: Address"
                FROM link_ids l
@@ -163,13 +167,12 @@ async fn page_of_stranger(
     WatchPath { link_id }: WatchPath,
     opened: Opened,
 ) -> Result<WatchProps, Failure> {
-    let Opened { address, visibility, site, video, .. } = opened;
+    let Opened { address, visibility, hash, site, video, .. } = opened;
     // The site is in the URL, so the player loads each file from one version.
-    let file = LinkFilePath { link_id, site: site.clone(), path: format!("{}/", video.id) };
+    let file = LinkFilePath { link_id, site: hash, path: format!("{}/", video.id) };
     let frame = format!("{}{}", server.settings.app_url.url, WATCH_FILE.href(&file));
     let (mut playlist, mut next) = (None, None);
     if visibility == Visibility::PublicListed
-        && let Some(site) = server.site(&site).await?
         && let Some((shown, of)) = playlist_of(&site.site, &address, None, &video.id)
     {
         let after = of.videos.get(shown.position).and_then(|id| site.video(id));
@@ -199,12 +202,11 @@ pub async fn video_page(
     let address = &project.address;
     let Passed { build, id, site } = shown_build(view, project, commit.as_ref()).await?;
     let known = site.video(video).ok_or_else(no_video)?;
-    let said = server.store.said_video(&id, video).await?.ok_or_else(no_video)?;
+    let said = server.said(known).await?;
     let playlist = playlist_of(&site.site, address, commit.as_ref(), video);
-    let spoken = said.video(video).ok_or_else(no_video)?;
     let bar = bar_of(view, project, &build, commit.as_ref()).await?;
     // A place that the video does not have does not count.
-    let start = query.at.as_ref().and_then(|at| start_of(spoken.video, at)).unwrap_or_default();
+    let start = query.at.as_ref().and_then(|at| start_of(&said.video, at)).unwrap_or_default();
     let page = SiteFilePath { site: id, path: format!("{video}/") };
     let row = match commit {
         Some(_) => server.store.draft(&project.id, &build.branch).await?,
@@ -220,20 +222,16 @@ pub async fn video_page(
         (Some(branch), Some(commit)) => {
             let versions = server.store.versions(&project.id).await?;
             let base = base_of(server, project, &versions, commit).await?;
-            let published = match versions.first() {
-                Some(main) => server.said_video(&project.id, main.commit.as_str(), video).await?,
-                None => None,
-            };
+            let published = server.published(&project.id).await?.map(|published| published.site);
             let version = row.and_then(|draft| draft.version).map(|(_, commit)| commit);
-            let before = &server.before(project, &base, published, Some(video)).await?;
+            let before = &server.before(project, &base, published).await?;
             let of =
-                DraftSaid { branch, commit, version: version.as_ref(), said: Some(&said), before };
+                DraftSaid { branch, commit, version: version.as_ref(), site: Some(&site), before };
             (Vec::new(), server.draft_comments(project, &of, Some(video)).await?)
         }
-        _ => (server.comments_of_video(&project.id, video, &said).await?, Vec::new()),
+        _ => (server.comments_of_video(&project.id, &said).await?, Vec::new()),
     };
-    let closed =
-        server.closed_comments(project, ClosedOf::Video(video), Some(&said), shown).await?;
+    let closed = server.closed_comments(project, ClosedOf::Video(&said), shown).await?;
     let closed = closed.map_err(|why| failure(StatusCode::BAD_REQUEST, why))?;
     let shared = commit.is_none() && project.archived.is_none();
     Ok(VideoProps {
@@ -245,7 +243,7 @@ pub async fn video_page(
         frame: format!("{}{}{start}", server.settings.app_url.url, SITE_FILE.href(&page)),
         playlist: playlist.map(|(playlist, _)| playlist),
         share: shared.then(|| share_of(server, project, known)),
-        paragraphs: paragraphs_of(spoken),
+        paragraphs: paragraphs_of(&said),
         comments,
         draft_comments,
         closed,

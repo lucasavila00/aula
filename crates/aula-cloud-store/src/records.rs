@@ -17,11 +17,8 @@ use sqlx::error::BoxDynError;
 use sqlx::postgres::{PgTypeInfo, PgValueRef};
 use sqlx::{Decode, PgExecutor, Postgres, Result, Type};
 
-use sqlx::types::Json;
-
 use crate::Store;
 use crate::projects::{Address, ProjectId};
-use crate::stored::BuildResult;
 
 /// The id of a build: `<project id>@<commit>/<n>`. It is only for the database and the files, so it has no
 /// `Display`: `Build::name` is for people and agents.
@@ -69,8 +66,10 @@ pub struct Build {
     pub place: Option<i64>,
     /// The step that runs, or the last one.
     pub step: Option<String>,
-    /// The id of its site, when it passed.
+    /// The hash of its site file, when it passed.
     pub site: Option<String>,
+    /// The hash of its result file, when it ended.
+    pub result: Option<String>,
     /// The first line of its error.
     pub error: Option<String>,
     /// The number of the warnings of the check.
@@ -262,6 +261,8 @@ pub struct VersionRow {
     pub published_by: String,
     /// The time of the commit of `main`.
     pub published_at: DateTime<Utc>,
+    /// What it changed, in one line.
+    pub summary: String,
 }
 
 /// The rows of `versions` of the end of a query.
@@ -272,7 +273,7 @@ macro_rules! versions {
             $crate::records::VersionRow,
             r#"SELECT number, "commit" AS "commit: aula_cloud_store::records::CommitColumn", draft, source AS "source: aula_cloud_store::records::CommitColumn", title,
                  (SELECT email FROM people WHERE people.id = published_by) AS "published_by!",
-                 published_at
+                 published_at, summary
                FROM versions "# + $end
             $(, $value)*
         )
@@ -292,7 +293,7 @@ macro_rules! builds {
                  CASE WHEN state = 'queued' THEN (SELECT place FROM (
                    SELECT id, ROW_NUMBER() OVER (ORDER BY moved_at DESC NULLS LAST, queued_at, id) AS place
                    FROM builds WHERE state = 'queued'
-                 ) AS waiting WHERE waiting.id = builds.id) END AS place, step, site, error, warnings,
+                 ) AS waiting WHERE waiting.id = builds.id) END AS place, step, site, result, error, warnings,
                  (SELECT email FROM people WHERE people.id = pushed_by) AS "person!",
                  platform, created_at, started_at, ended_at,
                  (SELECT email FROM people WHERE people.id = stopped_by) AS stopped_by FROM builds "# + $end,
@@ -435,15 +436,5 @@ impl Store {
         .fetch_optional(&self.database)
         .await?;
         Ok(name.unwrap_or_else(|| branch.to_owned()))
-    }
-
-    /// The result of a build that is ended.
-    pub async fn result(&self, build: &Build) -> sqlx::Result<Option<BuildResult>> {
-        let result = sqlx::query_scalar!(
-            r#"SELECT result AS "result: Json<BuildResult>" FROM builds WHERE id = $1"#,
-            build.id.key(),
-        );
-        let result = result.fetch_optional(&self.database).await?;
-        Ok(result.flatten().map(|Json(result)| result))
     }
 }

@@ -29,7 +29,7 @@ People share some links of aula-cloud, and other programs keep some of its paths
 | `<commit>`       | A commit id: 40 lowercase hexadecimal characters.                                                          | `3f2a…`                                       |
 | `<video>`        | The id of a video (`BuildVideo.id`, `docs/contracts/build-play.md`).                                       | `first-week`                                  |
 | `<playlist>`     | The id of a playlist of the site (`BuildPlaylist.id`, `docs/contracts/build-play.md`).                        | `money`                                       |
-| `<site id>`      | The id of the site of a build (`docs/contracts/stored-data.md`).                                           | `k3j…`                                        |
+| `<site>`         | The hash of the site file of a build (`docs/contracts/stored-data.md`).                                    | `5d1c…`                                       |
 | `<path>`         | A path in a site, from its root.                                                                           | `first-week/`                                 |
 | `<hash>`         | The name of the speech of one sentence: 64 lowercase hexadecimal characters.                               | `0a7f…`                                       |
 | `<link id>`      | The `linkId` of a published video, from its code ([Video links](#video-links)).                            | `3q2-7wAAECk0NTY3ODkxMg`                      |
@@ -153,10 +153,12 @@ The access of a signed-in person stops when the person signs out in that browser
 
 | URL                                       | What it gives                                                                                         | Who can open it                     |
 | ----------------------------------------- | ----------------------------------------------------------------------------------------------------- | ----------------------------------- |
-| `<app>/s/<site id>/<video>/`, and `article/` and `slides/` in it | The page of the video, with the full player. The server writes it.             | A person who is signed in.          |
-| `<app>/s/<site id>/<video>/<name>`      | A [file](build-play.md#the-mix-step) of this video.                                                   | A person who is signed in.          |
-| `<app>/card/<token>/s/<site id>/<video>/<name>` | The same files for the card of `watch`, with no page. No cookie is sent or needed.               | Anyone with the token, while the MCP client is signed in. |
-| `<app>/v/<link id>/<site id>/<path>`        | The page and the files of the video of the link, for the pages `<app>/v/<link id>` and `<app>/embed/<link id>`. | Anyone with the link.             |
+| `<app>/s/<site>/<video>/`, and `article/` and `slides/` in it | The page of the video, with the full player. The server writes it.             | A person who is signed in.          |
+| `<app>/s/<site>/<video>/<name>`      | A [file](build-play.md#the-mix-step) of this video.                                                   | A person who is signed in.          |
+| `<app>/card/<token>/s/<site>/<video>/<name>` | The same files for the card of `watch`, with no page. No cookie is sent or needed.               | Anyone with the token, while the MCP client is signed in. |
+| `<app>/v/<link id>/<site>/<path>`        | The page and the files of the video of the link, for the pages `<app>/v/<link id>` and `<app>/embed/<link id>`. | Anyone with the link.             |
+
+`<name>` can also be the picture of the video. A page with a list of videos shows the picture from `/s/` for a person, and from `/v/` for anyone.
 
 A card token is valid only for the site that it names. Each answer of the card route has `Access-Control-Allow-Origin: *`, because the frame of the card has an opaque origin.
 
@@ -179,7 +181,7 @@ Each answer of aula-cloud has one of three values. The answer must have the stat
 | Path | `Cache-Control` |
 | --- | --- |
 | `/app/…`, `/aula-cdn/…`, `/aula-npm/…`, `/v/<link id>/<site>/…` | `public, max-age=31536000, immutable` |
-| `/s/<site>/…`, `/card/<token>/s/<site>/…`, `/stills/…` | `private, max-age=31536000, immutable` |
+| `/s/<site>/…`, `/card/<token>/s/<site>/…` | `private, max-age=31536000, immutable` |
 | Each other path, each page and each error | `private, no-store` |
 
 ### What a link id opens

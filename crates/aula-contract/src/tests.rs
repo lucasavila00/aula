@@ -19,9 +19,9 @@ fn the_name_of_speech_is_the_hash_of_its_json_in_javascript() {
         ),
         (
             "en",
-            "phonon/zoey",
+            "acme/zoey",
             "1",
-            "0fb52de0c31a3fe87a056b3529ec3ff9a3dd8107785e1fcad77b2e49fc943d76",
+            "907995ab64ab9b7f8e114b6c792c75c4e1705a0f857c17780af9eb27f4518379",
         ),
         (
             "es",

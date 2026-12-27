@@ -27,6 +27,11 @@ aula-cloud has three places for data: git, the bucket and Postgres.
 
 A row in Postgres costs more than an object in the bucket: it is in each backup, and it makes the database larger forever. A file that never changes gets nothing for that cost. So Postgres has only the facts of a file that a page searches or lists, and the hash of the file.
 
-Fast is not a reason alone. The question is: does a person see that the page is slow without the copy?
+| Postgres has a copy of | Why the file is too slow |
+| --- | --- |
+| The number of warnings and the first error of a build | The lists of builds show them for each row. |
+| What a version changes, in one line | The tab History shows it for each version. |
 
-The text, the times, the player data and the file list of a built video are still in Postgres. [#3457](https://github.com/lucasavila00/aula/issues/3457) moves them to the bucket.
+A page reads the other facts of a build from its files. The frontend server keeps in its memory at most 64 MB of the files that it read: a file never changes, so this copy is never old.
+
+Fast is not a reason alone. The question is: does a person see that the page is slow without the copy?

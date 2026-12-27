@@ -15,8 +15,8 @@ The metadata of a build has the contract number (`CONTRACT`), and a host accepts
 | `<hash>`         | The name of the speech of one sentence: 64 lowercase hexadecimal characters. | `0a7f…`                                       |
 | The final sound  | The voice and the music of one chapter, mixed by the build. | |
 | The saved scene  | The drawing of one chapter, made by the build. The player paints each frame from it, with no engine. | |
-| `<page>`         | The URL of the page of a video. It ends with `/`.                                                            | `https://videos.example.com/s/k3j…/first-week/` |
-| `<files>`        | The URL of the folder of the files of a video. It ends with `/`.                                             | `https://videos.example.com/s/k3j…/first-week/` |
+| `<page>`         | The URL of the page of a video. It ends with `/`.                                                            | `https://videos.example.com/s/5d1c…/first-week/` |
+| `<files>`        | The URL of the folder of the files of a video. It ends with `/`.                                             | `https://videos.example.com/s/5d1c…/first-week/` |
 | The web app      | The pages of aula-cloud. The page of a video shows the full player in a frame.                               |                                               |
 | The card         | The view of aula-cloud in a chat. It shows the lite player in a sandboxed frame.                             |                                               |
 | The app origin   | The origin of the web app: `app` of [the start](#the-start-of-the-player).                                    | `https://videos.example.com`                  |
@@ -384,7 +384,7 @@ The host gives each player a [`Start`](../../crates/aula-contract/src/lib.rs), s
 ```json
 {
   "app": "https://videos.example.com",
-  "files": "https://videos.example.com/s/k3j…/first-week/",
+  "files": "https://videos.example.com/s/5d1c…/first-week/",
   "player": { "id": "first-week", "title": "The first week", "…": "…" }
 }
 ```

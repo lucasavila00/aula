@@ -21,8 +21,8 @@ use crate::pages::tests::ana;
 use crate::server::router;
 use crate::session::parameter;
 
-/// The site of the build that `start` makes, and a file of it.
-const SITE: &str = "01234567";
+/// The commit of the build that `start` makes, and a file of its site.
+const COMMIT: &str = "0123456701234567012345670123456701234567";
 const PICTURE: &str = "bonds/a.svg";
 const DAY: i64 = 24 * 3600;
 
@@ -36,6 +36,8 @@ struct Keys {
     access: String,
     refresh: String,
     git: String,
+    /// The hash of the site of the build.
+    site: String,
 }
 
 /// The keys of the browser, then those of the MCP client.
@@ -129,14 +131,17 @@ impl Keys {
         let (access, refresh) = chat(server, &client).await;
         let mcp = newest(server).await;
         let finance = server.store.owner("finance").await.unwrap().and_then(Owner::open).unwrap();
+        let site = sqlx::query_scalar("SELECT site FROM builds");
+        let site: String = site.fetch_one(&server.store.database).await.unwrap();
         Self {
             ids: [web, mcp],
             session,
-            card: path_of(&card_url(server, mcp, SITE, PICTURE).unwrap()),
+            card: path_of(&card_url(server, mcp, &site, PICTURE).unwrap()),
             client,
             access,
             refresh,
             git: server.git_token(&finance, mcp).await.unwrap(),
+            site,
         }
     }
 
@@ -150,7 +155,7 @@ impl Keys {
                 .header("x-inertia", "true")
                 .header("x-inertia-version", "1.10.0")
                 .body(Body::empty()),
-            "file" => on_app(&format!("/s/{SITE}/{PICTURE}"))
+            "file" => on_app(&format!("/s/{}/{PICTURE}", self.site))
                 .header(header::COOKIE, &self.session)
                 .body(Body::empty()),
             "card" => on_app(&self.card).body(Body::empty()),
@@ -228,21 +233,17 @@ async fn row(server: &Server, id: i64) -> Option<i64> {
     row.fetch_optional(&server.store.database).await.unwrap()
 }
 
-/// An install with the project `finance`, and a build of it that has the site `SITE`.
+/// An install with the project `finance`, and a build of it.
 async fn start(issuer: &Provider) -> crate::pages::tests::Install {
     let install = install(issuer).await;
     let finance = aula_cloud_store::projects::Address::parse("finance").unwrap();
     assert!(install.server.create_project(&finance, "finance", Actor::web(&ana())).await.unwrap());
-    install.passed("ana/bonds", &SITE.repeat(5), "2026-12-01T10:00:00.000Z", json!([])).await;
+    install.passed("ana/bonds", COMMIT, "2026-12-01T10:00:00.000Z", json!([])).await;
     let text = "the picture of bonds";
     install.stores_file("a.svg", text).await;
     let file = json!({ "size": text.len(), "type": "image/svg+xml" });
-    sqlx::query("UPDATE site_videos SET files = $1 WHERE site = $2")
-        .bind(json!({ "a.svg": file }))
-        .bind(SITE)
-        .execute(&install.server.store.database)
-        .await
-        .unwrap();
+    let play = install.plays_with("bonds", &json!({}), &json!({ "a.svg": file })).await;
+    install.edits_site(COMMIT, |site| site.videos[0].play = play).await;
     install
 }
 

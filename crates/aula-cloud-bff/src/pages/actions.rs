@@ -208,13 +208,19 @@ pub async fn write_comment(
     let commit = CommitId::parse(&commit).filter(|commit| version_at(&versions, commit).is_some());
     let commit = commit.ok_or_else(|| bad("a comment is on a published version"))?;
     let by = Actor::web(&view.person.id);
-    let comment =
-        NewComment { commit: &commit, video: &video, chapter: &chapter, number, text: &text, by };
-    let said = app.server.said_video(&project.id, commit.as_str(), &video).await?;
-    if app.server.write_comment(&project, said.as_ref(), comment).await?.is_none() {
-        return Err(missing("the version has no such paragraph"));
+    let comment = NewComment { commit: &commit, chapter: &chapter, number, text: &text, by };
+    let site = app.server.site_of(&project.id, commit.as_str()).await?;
+    let written = match site.as_ref().and_then(|site| site.video(&video)) {
+        Some(video) => {
+            let said = app.server.said(video).await?;
+            app.server.write_comment(&project, &said, comment).await?
+        }
+        None => None,
+    };
+    match written {
+        Some(_) => Ok(redirect(back)),
+        None => Err(missing("the version has no such paragraph")),
     }
-    Ok(redirect(back))
 }
 
 /// Closes a comment, with why. The page `back` shows why the text is refused.

@@ -1,35 +1,37 @@
-//! What a commit changes: the diff of the snapshots of two builds, with the titles, the headings and
-//! the links.
+//! What a commit changes: the diff of the videos of two builds, with the titles, the headings and the links.
+//!
+//! A video changed when its text file is another one. The page reads what a video says only then.
 
 use aula_cloud_contract::{
     Base, BeforeAfter, Changes, ChapterChange, HeadChange, ParagraphChange, VideoChange,
 };
 use aula_cloud_s2s_contract::{Base as BaseOf, CommitId};
-use aula_cloud_store::projects::{Project, ProjectId};
-use aula_cloud_store::records::{VersionRow, current};
-use aula_cloud_store::stored::Said;
+use aula_cloud_store::projects::Project;
+use aula_cloud_store::records::VersionRow;
+use aula_cloud_store::stored::{SiteFile, SiteVideo, changes_line};
 use aula_contract::{ChangeState, SnapshotChapter};
 use aula_diagnostic::plural;
-use aula_site::snapshot::{SnapshotDiff, VideoDiff, diff_snapshots};
+use aula_site::snapshot::{VideoDiff, video_diff, whole_video};
 
 use super::view::video_at;
 use crate::answer::Failure;
 use crate::server::Server;
+use crate::sites::Said;
 
 /// What a draft changes: the published version, and the base of the draft. They are often the same version, and the
 /// server then reads it one time.
 pub struct Before {
-    published: Option<Said>,
-    /// What the base says, when it is not the published version.
-    older: Option<Option<Said>>,
+    published: Option<SiteFile>,
+    /// The base, when it is not the published version.
+    older: Option<Option<SiteFile>>,
 }
 
 impl Before {
-    pub fn published(&self) -> Option<&Said> {
+    pub fn published(&self) -> Option<&SiteFile> {
         self.published.as_ref()
     }
 
-    pub fn base(&self) -> Option<&Said> {
+    pub fn base(&self) -> Option<&SiteFile> {
         self.older.as_ref().unwrap_or(&self.published).as_ref()
     }
 }
@@ -42,7 +44,7 @@ impl Server {
         &self,
         project: &Project,
         base: &Base,
-        head: Option<&Said>,
+        head: Option<&SiteFile>,
         commit: &str,
         href: impl Fn(&str) -> Option<String>,
     ) -> Result<Option<Changes>, Failure> {
@@ -50,82 +52,69 @@ impl Server {
             return Ok(None);
         }
         let before = match commit_of(base) {
-            Some(base) => self.said(&project.id, base).await?,
+            Some(base) => self.site_of(&project.id, base).await?,
             None => None,
         };
-        Ok(self.changes_from(project, (base, before.as_ref()), head, commit, href))
+        self.changes_from(project, (base, before.as_ref()), head, commit, href).await
     }
 
-    /// `changes`, for a page that read already what the base says.
-    pub fn changes_from(
+    /// `changes`, for a page that read already the site of the base.
+    pub async fn changes_from<'a>(
         &self,
         project: &Project,
-        (base, before): (&Base, Option<&Said>),
-        head: Option<&Said>,
+        (base, before): (&Base, Option<&'a SiteFile>),
+        head: Option<&'a SiteFile>,
         commit: &str,
         href: impl Fn(&str) -> Option<String>,
-    ) -> Option<Changes> {
-        let head = head?;
+    ) -> Result<Option<Changes>, Failure> {
+        let Some(head) = head else { return Ok(None) };
         let base = commit_of(base);
         if base.is_some() && before.is_none() {
-            return None;
+            return Ok(None);
         }
-        let SnapshotDiff { aula, videos } =
-            diff_snapshots(before.map(|before| &before.snapshot), &head.snapshot);
-        let videos = videos.into_iter().map(|video| {
+        let changes = head.changes_from(before);
+        let read = |site: Option<&'a SiteFile>| {
+            let videos = site.into_iter().flat_map(|site| &site.videos);
+            let same = |id: &str| {
+                changes.iter().any(|(one, state)| one.id == id && *state == ChangeState::Same)
+            };
+            videos.filter(|video| !same(&video.id)).collect::<Vec<_>>()
+        };
+        let before = self.said_of(&read(before)).await?;
+        let after = self.said_of(&read(Some(head))).await?;
+        let mut videos = Vec::new();
+        for (video, state) in &changes {
             // Only the base has a removed video.
-            let commit = base.filter(|_| video.state == ChangeState::Removed).unwrap_or(commit);
+            let commit = base.filter(|_| *state == ChangeState::Removed).unwrap_or(commit);
             let link = self.commit_link(&project.address, commit, &video.id);
             let href = href(&video.id);
-            video_change(video, before, head, link, href)
-        });
-        let videos: Vec<_> = videos.collect();
+            videos.push(match (before.get(&video.id), after.get(&video.id)) {
+                (None, None) => same_video(video, link, href),
+                (before, after) => video_change(before, after, link, href),
+            });
+        }
         let changed = videos.iter().flat_map(|video| &video.chapters);
         let changed = changed.filter(|chapter| chapter.state != ChangeState::Same).count();
-        let many = aula.is_some() || changed > 10;
-        Some(Changes { many, line: changes_line(many, &videos), videos })
+        let many = changed > 10;
+        Ok(Some(Changes { many, line: line_of(many, &videos), videos }))
     }
 
-    /// What the published version of a project and the base `base` of a draft say. `published` is that of the
-    /// published version. With `video`, it reads only what this video says.
+    /// The site of the published version of a project and that of the base `base` of a draft. `published` is that of the
+    /// published version.
     pub async fn before(
         &self,
         project: &Project,
         base: &Base,
-        published: Option<Said>,
-        video: Option<&str>,
+        published: Option<SiteFile>,
     ) -> Result<Before, Failure> {
         let main = self.latest(&project.id).await?;
         let main = main.as_ref().map(|main| main.commit.as_str());
         let older = match commit_of(base) {
             Some(base) if Some(base) == main => None,
-            Some(base) => Some(match video {
-                Some(video) => self.said_video(&project.id, base, video).await?,
-                None => self.said(&project.id, base).await?,
-            }),
+            Some(base) => Some(self.site_of(&project.id, base).await?),
             None => Some(None),
         };
         Ok(Before { published, older })
-    }
-
-    /// What the videos of the current build of a commit say.
-    pub async fn said(&self, project: &ProjectId, commit: &str) -> Result<Option<Said>, Failure> {
-        let builds = self.store.builds_of(project, commit).await?;
-        Ok(self.said_of(current(&builds)).await?)
-    }
-
-    /// What the video `video` of the current build of a commit says.
-    pub async fn said_video(
-        &self,
-        project: &ProjectId,
-        commit: &str,
-        video: &str,
-    ) -> Result<Option<Said>, Failure> {
-        let builds = self.store.builds_of(project, commit).await?;
-        Ok(match current(&builds).and_then(|build| build.site.as_deref()) {
-            Some(site) => self.store.said_video(site, video).await?,
-            None => None,
-        })
     }
 }
 
@@ -173,15 +162,45 @@ pub fn commit_of(base: &Base) -> Option<&str> {
     }
 }
 
+/// A video that is the same in the base.
+fn same_video(video: &SiteVideo, link: String, href: Option<String>) -> VideoChange {
+    let none = || BeforeAfter { before: None, after: None };
+    let chapters = video.chapters.iter().map(|chapter| ChapterChange {
+        id: chapter.id.clone(),
+        heading: chapter.heading.clone(),
+        state: ChangeState::Same,
+        narration: false,
+        picture: false,
+        paragraphs: Vec::new(),
+        fingerprint: none(),
+        link: None,
+    });
+    VideoChange {
+        id: video.id.clone(),
+        title: video.title.clone(),
+        state: ChangeState::Same,
+        whole: false,
+        seconds: video.seconds,
+        head: HeadChange { changed: false, sides: none() },
+        link: Some(link),
+        href,
+        chapters: chapters.collect(),
+    }
+}
+
+/// A video that is new, changed or removed. `before` is the one of the base, and `after` the one of the commit.
 fn video_change(
-    video: VideoDiff,
-    base: Option<&Said>,
-    head: &Said,
+    before: Option<&Said>,
+    after: Option<&Said>,
     link: String,
     href: Option<String>,
 ) -> VideoChange {
-    let before = base.and_then(|base| base.video(&video.id));
-    let after = head.video(&video.id);
+    let video: VideoDiff = match (before, after) {
+        (Some(before), Some(after)) => video_diff(&before.video, &after.video),
+        (Some(before), None) => whole_video(&before.video, ChangeState::Removed),
+        (None, Some(after)) => whole_video(&after.video, ChangeState::New),
+        (None, None) => unreachable!("a video of a diff is in one of the two builds"),
+    };
     let chapters = video.chapters.into_iter().map(|chapter| {
         let find =
             |chapters: &[SnapshotChapter]| chapters.iter().position(|one| one.id == chapter.id);
@@ -244,15 +263,12 @@ fn video_change(
     }
 }
 
-/// What a version changes, in one line: "3 videos: 1 new, 1 changed, 1 unchanged."
-fn changes_line(many: bool, videos: &[VideoChange]) -> String {
-    const NONE: &str = "This version changes no video.";
-    let same = videos.iter().filter(|video| video.state == ChangeState::Same).count();
-    if same == videos.len() && !many || videos.is_empty() {
-        return NONE.to_owned();
-    }
-    let count = plural(videos.len(), "video", "videos");
+/// What a version changes, in one line. With `many` changed chapters, it counts the chapters too.
+fn line_of(many: bool, videos: &[VideoChange]) -> String {
+    let states: Vec<_> = videos.iter().map(|video| video.state).collect();
     if many {
+        let same = states.iter().filter(|state| **state == ChangeState::Same).count();
+        let count = plural(videos.len(), "video", "videos");
         let chapters: Vec<_> = videos.iter().flat_map(|video| &video.chapters).collect();
         let picture = chapters.iter().filter(|chapter| chapter.picture).count();
         let narration = chapters.iter().filter(|chapter| chapter.narration).count();
@@ -265,15 +281,5 @@ fn changes_line(many: bool, videos: &[VideoChange]) -> String {
         let picture = plural(picture, "chapter", "chapters");
         return format!("{head} The picture changed in {picture}, the narration in {narration}.");
     }
-    let states = [
-        (ChangeState::New, "new"),
-        (ChangeState::Changed, "changed"),
-        (ChangeState::Removed, "removed"),
-        (ChangeState::Same, "unchanged"),
-    ];
-    let parts = states.into_iter().filter_map(|(state, word)| {
-        let count = videos.iter().filter(|video| video.state == state).count();
-        (count > 0).then(|| format!("{count} {word}"))
-    });
-    format!("{count}: {}.", parts.collect::<Vec<_>>().join(", "))
+    changes_line(&states)
 }

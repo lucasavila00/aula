@@ -778,7 +778,6 @@ const checkOf = ({ hash, runs }: StoryCommit): Check | null | undefined => {
     place,
     warningCount: recorded?.warnings.length ?? 0,
     step: isActive(run) ? null : stepOf(run),
-    errors: recorded?.errors ?? [],
   };
 };
 const baseOf = (draft: StoryDraft): BranchProps["base"] =>
@@ -933,6 +932,7 @@ const draftPage = (at: Place): BranchProps => {
     closed: null,
     version: null,
     check,
+    errors: check == null ? [] : (commit.runs[check.n - 1]?.recorded?.errors ?? []),
     builds: byTime(commits.flatMap((one) => rowsOf(draft, one).map((row) => ({ ...row, subject: one.subject })))),
     retryable: commit.runs.every((run) => !isActive(run)),
     commits: commits.toReversed().map((one) => {
@@ -1136,7 +1136,6 @@ const versionWith = (state: Check["state"] | null | undefined, error?: string | 
           place: null,
           warningCount: 0,
           step: null,
-          errors: error == null ? [] : [{ message: error }],
         },
   builds: state == null ? [] : version3.builds.map((build) => ({ ...build, state, error, milliseconds: null })),
   current: null,

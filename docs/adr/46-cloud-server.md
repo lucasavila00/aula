@@ -64,13 +64,13 @@ This is on purpose: do not move the built videos to `data`, and do not ask for a
 
 - The first write of a key wins. A retry, a publish and an archive leave each stored file as it is, so each link keeps its bytes.
 - The name of a file comes from its bytes, or from what made it: the player of a version of aula, a file of the CDN, or [the speech of a sentence](59-speech-is-one-sentence.md). [The contract of the stored data](../contracts/stored-data.md) has the keys.
-- An object of the bucket says nothing about access. The rows of the database decide.
+- An object of the bucket says nothing about access. The rows of the database, and the files that they name, decide.
 - When S3 fails, the build stops or the request gets an error. The server does not try again.
 - `/aula-cdn/` gives [the CDN files](38-asset-host.md) to anyone, but only a file of the manifest.
 
 ### The form of the stored JSON
 
-A row can have JSON that never changes. Before aula v1, change its type in place ([ADR 27](27-cloud-reset-before-v1.md)). From aula v1, a server must read what each earlier 1.x release wrote: add only a field that can be absent. [The contract](../contracts/stored-data.md#the-stored-json) says which types have this rule.
+The files of the bucket have JSON that never changes. Before aula v1, change its type in place ([ADR 27](27-cloud-reset-before-v1.md)). From aula v1, a server must read what each earlier 1.x release wrote: add only a field that can be absent. [The contract](../contracts/stored-data.md#the-stored-json) says which types have this rule.
 
 ## The migrations
 
