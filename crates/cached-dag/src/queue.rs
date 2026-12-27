@@ -224,17 +224,13 @@ impl<N: Node> NewWorker<N> {
             return;
         };
         let error = match ended {
-            Ok(Ok(())) => no_output().into(),
+            // A defect of `Node::work`: the one that waits for the output panics.
+            Ok(Ok(())) => return,
             Ok(Err(error)) => error,
             Err(panic) => Error::Panic(panic).into(),
         };
         let _ = answer.send((Err(error), entry));
     }
-}
-
-/// The error of a worker that ended with no output of its node: a defect of `Node::work`.
-pub(crate) fn no_output() -> Error {
-    Error::Panic(Box::new("a worker ended with no output of its node"))
 }
 
 impl<N: Node> Worker<N> {

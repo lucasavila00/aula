@@ -34,7 +34,7 @@ use crate::ffmpeg::cannot_run;
 use crate::host::{Failure, read};
 use crate::hosted;
 use crate::mp4::{Did, Ffmpeg, Film, Made, Mp4, WorkFolder, holds_clip};
-use crate::nodes::{Output, Place, VideoNode, wrong_kind};
+use crate::nodes::{Place, run};
 use crate::run::State;
 use crate::speech_server::SpeechServer;
 
@@ -313,11 +313,7 @@ impl Checking {
                 let (bed, speech) = (bed.clone(), Arc::clone(own));
                 let chapter = timeline.chapter.clone();
                 let place = Place { chapter: index, ..Place::default() };
-                let node = VideoNode::Mix { bed, chapter, speech, index, count };
-                match self.runner.run(place, node).await? {
-                    Output::Sound(sound) => Ok(sound),
-                    _ => Err(wrong_kind()),
-                }
+                run!(self.runner, place, Mix { bed, chapter, speech, index, count })
             },
         );
         let mixes = in_order(mixes).await?;

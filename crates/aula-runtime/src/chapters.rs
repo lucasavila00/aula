@@ -18,7 +18,7 @@ use serde_json::Value;
 
 use crate::host::{Either, Failure};
 use crate::isolates::Answer;
-use crate::nodes::{Output, Place, Runner, VideoNode, wrong_kind};
+use crate::nodes::{Place, Runner, run};
 use crate::project::Project;
 use crate::run::{Printed, State};
 use crate::voice::{Narrator, VoiceCall};
@@ -117,11 +117,11 @@ impl Steps {
 
     async fn read(&self, chapters: &[u32]) -> Result<Vec<ChapterRead>, Failed> {
         let answer = async |&chapter: &u32| {
-            let node = VideoNode::ReadChapter { video: self.video.clone(), chapter };
-            match self.runner.run(self.place(chapter), node).await? {
-                Output::ReadChapter(answer) => Ok(answer),
-                _ => Err(wrong_kind()),
-            }
+            run!(
+                self.runner,
+                self.place(chapter),
+                ReadChapter { video: self.video.clone(), chapter }
+            )
         };
         let done = |done, count| format!("read {done}/{count} chapters");
         self.all(chapters.iter().map(answer), |answer| of_json(&answer.value), done).await
@@ -130,11 +130,7 @@ impl Steps {
     async fn order(&self, passes: &[CheckedPasses]) -> Result<Vec<Vec<Diagnostic>>, Failed> {
         let answer = async |one: &CheckedPasses| {
             let (video, chapter, text) = (self.video.clone(), one.chapter, one.text.clone());
-            let node = VideoNode::OrderChapter { video, chapter, text };
-            match self.runner.run(self.place(chapter), node).await? {
-                Output::OrderChapter(answer) => Ok(answer),
-                _ => Err(wrong_kind()),
-            }
+            run!(self.runner, self.place(chapter), OrderChapter { video, chapter, text })
         };
         let done = |done, count| format!("ran {done}/{count} chapters");
         self.all(passes.iter().map(answer), |answer| of_json(&answer.value), done).await
@@ -143,11 +139,11 @@ impl Steps {
     /// Draws each chapter of `drawings` on its narration.
     pub async fn draw(&self, drawings: Vec<(u32, ChapterDrawing)>) -> Result<Vec<Drawn>, Failed> {
         let answer = async |(chapter, drawing)| {
-            let node = VideoNode::DrawChapter { video: self.video.clone(), chapter, drawing };
-            match self.runner.run(self.place(chapter), node).await? {
-                Output::DrawChapter(answer) => Ok(answer),
-                _ => Err(wrong_kind()),
-            }
+            run!(
+                self.runner,
+                self.place(chapter),
+                DrawChapter { video: self.video.clone(), chapter, drawing }
+            )
         };
         let done = |done, count| format!("drew {done}/{count} chapters");
         let taken = |answer: &mut Answer| {

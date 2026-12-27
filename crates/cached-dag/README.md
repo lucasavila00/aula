@@ -98,17 +98,18 @@ A graph is plain code. Await the output of each node that the next node depends 
 
 ```rust
 async fn thumbnail(runner: &Runner<PictureNode>, place: usize, file: PathBuf) -> Result<Picture, Failed> {
-    let picture = open(runner.run(place, PictureNode::Decode { file }).await?)?;
+    let picture = open(runner.run(place, PictureNode::Decode { file }).await?);
     // The edge: the output of `Decode` is an input of `Resize`.
     let picture = Arc::new(picture);
-    open(runner.run(place, PictureNode::Resize { picture, width: 320 }).await?)
+    Ok(open(runner.run(place, PictureNode::Resize { picture, width: 320 }).await?))
 }
 
 let all = files.into_iter().enumerate().map(|(place, file)| thumbnail(&runner, place, file));
 let thumbnails = in_order(all).await?;
 ```
 
-- `open` is a small function of the program: a `match` that takes the picture out of `Output`.
+- `open` is a small function or macro of the program: a `match` that takes the picture out of `Output`. The output of another
+  kind is a defect of the program, so `open` panics.
 - `in_order` runs many parts of the graph that do not depend on each other. Its error is the first one in the order of the list,
   so it is the same in each run.
 - `both` runs two different parts at the same time.
@@ -154,7 +155,7 @@ fn bytes(output: &Output) -> Result<Vec<u8>, Failed> {
 
 fn read(&self, bytes: &[u8]) -> Result<Output, Failed> {
     match self {
-        Self::Decode { .. } => Err(not_kept()),
+        Self::Decode { .. } => unreachable!("it has no file"),
         Self::Resize { .. } => Ok(Output::Picture(Picture::from_bytes(bytes)?)),
     }
 }

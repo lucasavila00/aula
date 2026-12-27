@@ -16,7 +16,7 @@ use aula_contract::{
 use aula_diagnostic::{Diagnostic, Location};
 use aula_narration::cue::{CueTime, MeasuredCue, measured, time};
 use aula_narration::lexicon::FrontEnd;
-use aula_narration::script::{Cue, Lexicon, Part, Script, VideoText};
+use aula_narration::script::{Cue, Lexicon, Script, VideoText};
 use aula_narration::speech::{self, Said, SentenceSpeech, SentenceTime, SpokenSpeech, g2p_name};
 use aula_narration::stored::SpeechKey;
 use aula_narration::text::{Reader, check_symbols};
@@ -35,7 +35,7 @@ use crate::files::lock_files;
 use crate::host::{Failure, read};
 use crate::hosted::{self, Arrival, get_alone};
 use crate::kept::Kept;
-use crate::nodes::{Context, OfProject, Output, Place, Runner, VideoNode, wrong_kind};
+use crate::nodes::{Context, OfProject, Place, Runner, run};
 use crate::project::Project;
 use crate::run::State;
 use crate::{Files, Host};
@@ -324,20 +324,9 @@ impl Narrator {
         })
     }
 
-    /// Runs `node`, which reads a part of the script.
-    async fn part(&self, place: Place, node: VideoNode) -> Result<Part, Failed> {
-        match self.runner.run(place, node).await? {
-            Output::Script(part) => Ok(part),
-            _ => Err(wrong_kind()),
-        }
-    }
-
     /// The predicted time of `sentence`.
     async fn time(&self, place: Place, sentence: SpokenSentence) -> Result<SentenceTime, Failed> {
-        match self.runner.run(place, VideoNode::Time { sentence }).await? {
-            Output::Time(time) => Ok(time),
-            _ => Err(wrong_kind()),
-        }
+        run!(self.runner, place, Time { sentence })
     }
 
     /// The speech of `sentence`, to measure it.
@@ -346,22 +335,17 @@ impl Narrator {
         place: Place,
         sentence: SpokenSentence,
     ) -> Result<SpokenSpeech, Failed> {
-        match self.runner.run(place, VideoNode::Measure { sentence }).await? {
-            Output::Measured(speech) => Ok(speech),
-            _ => Err(wrong_kind()),
-        }
+        run!(self.runner, place, Measure { sentence })
     }
 
     /// The narration script of `text`. The title and the chapters are read at the same time. `place` is that of the video.
     pub async fn script(&self, place: Place, text: &Arc<VideoText>) -> Result<Script, Failed> {
         self.g2p.clone().await.map_err(|failed| no_file(&failed))?;
         let lexicon = Arc::new(Lexicon::default());
-        let read = |part| {
+        let read = async |part| {
             let (text, lexicon) = (Arc::clone(text), Arc::clone(&lexicon));
-            self.part(
-                Place { chapter: part, ..place },
-                VideoNode::ReadScript { text, part, lexicon },
-            )
+            let place = Place { chapter: part, ..place };
+            run!(self.runner, place, ReadScript { text, part, lexicon })
         };
         let parts = in_order((0..text.parts()).map(read)).await?;
         Ok(text.script(parts, &lexicon, FrontEnd::of(self.voice.language)))
@@ -380,10 +364,7 @@ impl Narrator {
         sentence: &SpokenSentence,
     ) -> Result<SentenceSpeech, Failed> {
         self.ready().await?;
-        match self.runner.run(place, VideoNode::Speak { sentence: sentence.clone() }).await? {
-            Output::Speech(speech) => Ok(speech),
-            _ => Err(wrong_kind()),
-        }
+        run!(self.runner, place, Speak { sentence: sentence.clone() })
     }
 
     /// Each of `cues` measured in its speech. It is in the asset cache after the first call. `new` gets the number of the

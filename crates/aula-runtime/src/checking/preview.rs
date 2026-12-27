@@ -19,7 +19,7 @@ use super::Checking;
 use crate::chapters::{Checked, Failed, Steps, checked, is_error, of_json};
 use crate::draw::{Scene, make_folder, write};
 use crate::host::remove;
-use crate::nodes::{Place, VideoNode};
+use crate::nodes::{Place, run};
 
 /// The end of the command after the errors of the thumbnail.
 fn stopped(problems: Vec<Diagnostic>) -> CheckEnd {
@@ -117,10 +117,9 @@ impl Checking {
             }
             let guides = !command.no_guides;
             // One `VideoNode` for each contact sheet, so that each thread that draws has work.
-            let draws = pages.into_iter().enumerate().map(|(at, (scene, out, page))| {
+            let draws = pages.into_iter().enumerate().map(async |(at, (scene, out, page))| {
                 let place = Place { chapter: at, ..Place::default() };
-                self.runner
-                    .run(place, VideoNode::Sheet { scene: Arc::clone(scene), out, page, guides })
+                run!(self.runner, place, Sheet { scene: Arc::clone(scene), out, page, guides })
             });
             in_order(draws).await?;
             if with_thumbnail {

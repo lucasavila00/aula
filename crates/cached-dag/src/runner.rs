@@ -18,7 +18,7 @@ use futures_util::stream::{FuturesOrdered, StreamExt};
 use tokio::sync::oneshot;
 use tokio::task::{JoinHandle, spawn_blocking};
 
-use crate::queue::{AnswerTo, Entry, Given, NewWorker, Started, no_output};
+use crate::queue::{AnswerTo, Entry, Given, NewWorker, Started};
 use crate::{Claim, Error, LockFiles, Node, Queue, claim};
 
 /// The stack of the thread of a worker: an interpreter uses more of it than other code.
@@ -123,14 +123,16 @@ impl<N: Node> Runner<N> {
         started: Started<N>,
         node: N,
     ) -> Result<N::Output, N::Failed> {
-        let Started::Worker { nodes, new } = started else { return Err(no_output().into()) };
+        let Started::Worker { nodes, new } = started else {
+            unreachable!("the queue gives a worker to a node of a worker")
+        };
         let (answer, made) = oneshot::channel();
         let _ = nodes.send(Given { node, waits: AnswerTo { answer, entry } });
         if let Some(new) = new {
             self.start_worker(new);
         }
         // The place comes back here, as in `start`.
-        let (made, _entry) = made.await.map_err(|_| no_output())?;
+        let (made, _entry) = made.await.expect("a worker gives the output of each of its nodes");
         made
     }
 

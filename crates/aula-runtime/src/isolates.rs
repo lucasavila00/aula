@@ -145,7 +145,7 @@ impl IsolateStart {
             let mut next = Some(first);
             while let Some(node) = next {
                 v8::scope!(let scope, scope);
-                let (step, output) = node.step()?;
+                let (step, output) = node.step();
                 let step = serde_json::to_string(&step).map_err(|error| error.to_string())?;
                 let step = v8::json::parse(scope, string(scope, &step));
                 let made = ended(scope, function, &[step.ok_or("a step is JSON")?])?;

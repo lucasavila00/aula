@@ -27,7 +27,7 @@ use crate::files::lock_files;
 use crate::host::{Failure, read};
 use crate::kept::Kept;
 use crate::mp4::{Did, Ffmpeg, Film, Made, Mp4, WorkFolder, holds_clip};
-use crate::nodes::{Context, Output, Place, Runner, VideoNode, guarded, wrong_kind};
+use crate::nodes::{Context, Place, Runner, guarded, run};
 use crate::outside::new_runtime;
 
 /// The time between two lines of the progress of the drawing.
@@ -160,10 +160,7 @@ async fn export(command: &Command, with: &ExportCloud) -> Result<(), Failed> {
     let sounds = (0..chapters.len()).map(async |chapter| {
         let (folder, times) = (folder.clone(), Arc::clone(&times));
         let place = Place { chapter, ..Place::default() };
-        match runner.run(place, VideoNode::SavedSound { folder, times, chapter }).await? {
-            Output::Sound(sound) => Ok(sound),
-            _ => Err(wrong_kind()),
-        }
+        run!(runner, place, SavedSound { folder, times, chapter })
     });
     let sounds = in_order(sounds).await?;
     let parts = sounds.iter().zip(chapters);
