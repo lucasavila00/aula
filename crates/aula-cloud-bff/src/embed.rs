@@ -20,15 +20,13 @@ use crate::server::Server;
 use crate::sites::Played;
 use crate::strangers::Opened;
 
-const HEADERS: [(HeaderName, HeaderValue); 3] = [
+const HEADERS: [(HeaderName, HeaderValue); 2] = [
     (
         header::CONTENT_SECURITY_POLICY,
         HeaderValue::from_static(
             "sandbox allow-scripts allow-popups allow-popups-to-escape-sandbox; frame-ancestors *",
         ),
     ),
-    // The page of now: a new version has another one.
-    (header::CACHE_CONTROL, HeaderValue::from_static("no-store")),
     // A site with cross-origin isolation can show it too.
     (
         HeaderName::from_static("cross-origin-resource-policy"),

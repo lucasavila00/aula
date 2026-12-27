@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 use aula_cloud_contract::FilePath;
 use aula_site::escape_html;
 use axum::extract::Request;
-use axum::http::{HeaderValue, StatusCode, header};
+use axum::http::StatusCode;
 use axum::response::{Html, IntoResponse as _, Response};
 use serde::Deserialize;
 use tower_http::services::ServeDir;
@@ -55,14 +55,12 @@ pub async fn file(
     app: pages::WebApp,
     (): (),
     request: Request,
-    FilePath { path }: FilePath,
+    _: FilePath,
 ) -> Result<Response, Failure> {
     let folder = ServeDir::new(&app.server.web_app.folder);
     let mut files = folder.append_index_html_on_directories(false);
     let mut answer = files.try_call(request).await?.into_response();
     if answer.status().is_success() || answer.status() == StatusCode::NOT_MODIFIED {
-        let kept = HeaderValue::from_static(aula_cdn::cache_control(&path, false));
-        answer.headers_mut().insert(header::CACHE_CONTROL, kept);
         answer.headers_mut().extend([SAME_ORIGIN]);
     }
     Ok(answer)

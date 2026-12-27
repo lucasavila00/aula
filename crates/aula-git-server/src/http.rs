@@ -117,9 +117,7 @@ async fn serve<H: Host>(State(server): State<Arc<Server<H>>>, request: Request) 
     match done {
         Ok(body) => {
             let kind = exchange.content_type();
-            let headers =
-                [(header::CONTENT_TYPE, kind.as_str()), (header::CACHE_CONTROL, "no-cache")];
-            (headers, body).into_response()
+            ([(header::CONTENT_TYPE, kind.as_str())], body).into_response()
         }
         Err(error) => {
             eprintln!("git {} of {repository}: {error}", exchange.service.name());
