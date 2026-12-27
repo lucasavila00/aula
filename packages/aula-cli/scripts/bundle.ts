@@ -15,8 +15,6 @@ import { transform } from "rolldown/utils";
 
 import { type AulaPlayer, PLAYER_FOLDER } from "aula-engine/contract";
 
-import type { PlayerFiles } from "../src/parsers.ts";
-
 const PACKAGE = fileURLToPath(new URL("..", import.meta.url));
 const DIST = join(PACKAGE, "dist");
 
@@ -32,7 +30,11 @@ writeFileSync(join(DIST, "proxy.js"), proxy.code, { mode: 0o755 });
 // (`.vite/`), which only its tests read.
 const SITE = join(DIST, "web/site");
 const PLAYER = join(PACKAGE, "web/site");
-const page: PlayerFiles = JSON.parse(readFileSync(join(PLAYER, ".player.json"), "utf8"));
+/** The names of the files of the player that its build writes: the pages of the full and of the lite player, and the files
+ * that only a page whose browser speaks loads. */
+const page: { full: string; lite: string; live: string[] } = JSON.parse(
+  readFileSync(join(PLAYER, ".player.json"), "utf8"),
+);
 cpSync(PLAYER, SITE, {
   recursive: true,
   filter: (from) => {

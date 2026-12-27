@@ -9,12 +9,9 @@ use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use aula_check::steps::{
-    BuildSave, LoadStep, LoadedVideo, ProjectChecked, ProjectStep, SavedFiles, SceneTimeline,
-    SlideTextsStep, ThumbnailDrawn, ThumbnailStep,
-};
-use aula_check::types::{SnapshotCaptions, SnapshotMusic};
-use aula_command::{Command, CommandName};
+use aula_check::steps::{LoadStep, ProjectStep, SceneTimeline, SlideTextsStep};
+use aula_check::types::{CheckEnd, SnapshotCaptions, SnapshotMusic};
+use aula_command::Command;
 use aula_contract::{
     CaptionTimes, CaptionWordTimes, ChapterSound, ChapterTimes, ClipKind, ClipTimes, CueTimes,
     MIX_FILE, NarrationLanguage, ParagraphTimes, SPEECH_FOLDER, SavedFile, SavedScene, SiteMix,
@@ -25,11 +22,11 @@ use aula_diagnostic::Diagnostic;
 use aula_narration::captions::{Block, captioned};
 use aula_narration::cue::{CueSpeech, CueTime, MeasuredCue, joined, time};
 use aula_narration::lexicon::FrontEnd;
-use aula_narration::script::{Cue, VideoText};
+use aula_narration::script::Cue;
 use aula_narration::speech::SentenceTime;
 use aula_narration::stored;
 use aula_site::paths::resolve;
-use aula_site::{catalog, stems};
+use aula_site::{SavedVideos, catalog, stems};
 use aula_stage::EmbedKind;
 use aula_stage::chapter::FPS;
 use aula_stage::music::Bed;
@@ -37,7 +34,7 @@ use aula_stage::timeline::{Time, Timed, VideoChapter};
 use serde_json::to_vec;
 
 use super::export::{mixed, no_music};
-use super::{Checking, ended};
+use super::{Checking, ListedVideo, Loaded, Written, ended};
 use crate::Files;
 use crate::chapters::{Failed, Steps, written};
 use crate::draw::{Scene, make_folder};
@@ -109,17 +106,6 @@ impl Voice<'_> {
     }
 }
 
-/// A video whose text is read.
-struct Written {
-    id: String,
-    /// The ids of its prebuilt voices.
-    voices: Vec<String>,
-    loaded: LoadedVideo,
-    text: VideoText,
-    /// The cues of each chapter, the title card first.
-    cues: Vec<Vec<Cue>>,
-}
-
 /// The sound of a chapter before it is saved.
 enum Sound {
     /// The bytes of its file, and the samples of its music after the chapter.
@@ -169,9 +155,9 @@ impl Folder<'_> {
         self.write(file_name(bytes), bytes)
     }
 
-    fn scene(&mut self, Scene { bytes, pictures }: Scene) -> Result<SavedScene, Failure> {
-        let scene = self.add(&aula_scene::gzip(&bytes))?;
-        let pictures = pictures.into_iter().map(|(name, bytes)| self.write(name, &bytes));
+    fn scene(&mut self, Scene { bytes, pictures }: &Scene) -> Result<SavedScene, Failure> {
+        let scene = self.add(&aula_scene::gzip(bytes))?;
+        let pictures = pictures.iter().map(|(name, bytes)| self.write(name.clone(), bytes));
         Ok(SavedScene { scene, pictures: pictures.collect::<Result<_, _>>()? })
     }
 }
@@ -268,20 +254,20 @@ struct Progress {
 }
 
 impl Checking {
-    /// Reads the text of the videos of `command`, which it loads.
-    fn written(&self, command: CommandName) -> Result<Vec<Written>, Failed> {
-        let selected = self.select(command, None, false)?;
-        let step = LoadStep { videos: selected.ids.clone(), chapters: None, thumbnails: false };
-        let loaded = self.load(step)?.0;
-        let one = |(video, loaded): (&super::ListedVideo, super::Loaded)| {
-            let (loaded, _) = loaded.map_err(Failed::Problems)?;
+    /// Loads the videos of `command` and reads their text, with no check.
+    fn written(&self, command: &Command) -> Result<Vec<Written>, Failed> {
+        let selected = self.select(command.name, None, false)?;
+        let step = LoadStep { videos: selected.ids.clone(), chapters: None };
+        let loaded = self.load(step)?;
+        let one = |(video, loaded): (&ListedVideo, Loaded)| {
+            let loaded = loaded.map_err(Failed::Problems)?;
             let steps = Steps::new(Arc::clone(&self.pool), video.id.clone(), None);
             let text = loaded.text.clone();
             let written = written(&steps, &self.narrator.another(), text, video.chapters);
             self.print(steps.printed());
             let (text, cues) = written?;
-            let (id, voices) = (video.id.clone(), video.voices.clone());
-            Ok(Written { id, voices, loaded, text, cues })
+            let thumbnail = self.thumbnail_of(&video.id)?.0.map_err(Failed::Problems)?;
+            Ok(Written { listed: video.clone(), loaded, text, cues, thumbnail, clips: vec![] })
         };
         selected.videos().zip(loaded).map(one).collect()
     }
@@ -289,10 +275,12 @@ impl Checking {
     /// Makes the speech of the prebuilt voices of `videos`, each sentence one time, in the asset cache. A prebuilt voice of a
     /// site that this computer makes is the voice of this computer.
     fn narrate(&self, videos: &[Written]) -> Result<(), Failed> {
+        let listed = videos.iter().map(|video| &video.listed);
         let voices: Vec<_> =
-            videos.iter().map(|video| (video.id.clone(), video.voices.clone())).collect();
+            listed.clone().map(|video| (video.id.clone(), video.voices.clone())).collect();
         let cues = videos.iter().flat_map(|video| {
-            video.cues.iter().flatten().map(|cue| Ok((video.id.clone(), cue.spoken_sentences()?)))
+            let id = &video.listed.id;
+            video.cues.iter().flatten().map(|cue| Ok((id.clone(), cue.spoken_sentences()?)))
         });
         let cues = cues.collect::<Result<Vec<_>, Diagnostic>>()?;
         let language = self.project.declared.json.language;
@@ -324,7 +312,7 @@ impl Checking {
         times: Vec<Vec<CueTime>>,
     ) -> Result<(Vec<SceneTimeline>, Vec<Scene>), Failed> {
         let chapters = video.cues.iter().cloned().zip(times);
-        let drawn = self.drawn(&video.id, chapters, |_, _| {})?.map_err(Failed::Problems)?;
+        let drawn = self.drawn(&video.listed.id, chapters, |_, _| {})?.map_err(Failed::Problems)?;
         Ok(drawn.into_iter().unzip())
     }
 
@@ -377,14 +365,16 @@ impl Checking {
         folder: &mut Folder<'_>,
         progress: &mut Progress,
     ) -> Result<VideoMix, Failed> {
-        let Written { id, voices, loaded, text, cues } = video;
+        let Written {
+            listed: ListedVideo { id, voices, .. }, loaded, text, cues, thumbnail, ..
+        } = video;
         let language = self.project.declared.json.language;
         let title = || std::iter::once(loaded.title.clone());
         let titles: Vec<_> = title().chain(text.headings()).collect();
         let texts: Vec<_> = std::iter::once(vec![]).chain(text.paragraphs()).collect();
         let slide_texts = self.slide_texts(id, &texts)?.into_iter();
         let slide_texts: Vec<_> = slide_texts
-            .map(|scene| scene.map(|scene| folder.scene(scene)).transpose())
+            .map(|scene| scene.map(|scene| folder.scene(&scene)).transpose())
             .collect::<Result<_, _>>()?;
         let look = &loaded.look;
         let chapters: Vec<_> = titles.iter().cloned().zip(texts.iter().cloned()).skip(1).collect();
@@ -438,7 +428,7 @@ impl Checking {
                     title: titles[index].clone(),
                     samples: timeline.chapter.samples as u32,
                     sound,
-                    scene: folder.scene(scene)?,
+                    scene: folder.scene(&scene)?,
                     width: timeline.width,
                     height: timeline.height,
                     background: loaded.background.clone(),
@@ -467,10 +457,7 @@ impl Checking {
             all_starts.insert(voice.clone(), starts(&timed.video.chapters, timed.video.end));
         }
 
-        let step = ProjectStep::Thumbnail(ThumbnailStep { video: id });
-        let (ThumbnailDrawn { diagnostics, pictures }, bytes, _) = self.step(&step)?;
-        let scene = Scene::of(bytes, pictures).ok_or(Failed::Problems(diagnostics))?;
-        let thumbnail = folder.scene(scene)?;
+        let thumbnail = folder.scene(thumbnail)?;
         let (narrator, voices) = (narrator.clone(), voices.to_vec());
         let player = serde_json::to_value(VideoFiles { narrator, voices, thumbnail, times });
         Ok(VideoMix {
@@ -486,9 +473,9 @@ impl Checking {
         videos: &[Written],
         speech: &Speech<'_>,
         out: &Path,
-    ) -> Result<SavedFiles, Failed> {
+    ) -> Result<SavedVideos, Failed> {
         let voices = |video: &Written| match speech {
-            Speech::Stored(..) => video.voices.len(),
+            Speech::Stored(..) => video.listed.voices.len(),
             Speech::Browser => 1,
         };
         let count = videos.iter().map(|video| video.cues.len() * voices(video)).sum();
@@ -499,41 +486,45 @@ impl Checking {
         let mut folder = Folder { files: &*self.files, path: out.to_owned(), all, own };
         let mut progress = Progress { done: 0, count };
         let video = |video: &Written| {
-            Ok((video.id.clone(), self.save_video(video, speech, &mut folder, &mut progress)?))
+            let saved = self.save_video(video, speech, &mut folder, &mut progress)?;
+            Ok((video.listed.id.clone(), saved))
         };
         let videos = videos.iter().map(video).collect::<Result<_, Failed>>()?;
-        Ok(SavedFiles { files: folder.all.list, mix: SiteMix { videos } })
+        Ok(SavedVideos { files: folder.all.list, mix: SiteMix { videos } })
     }
 
-    /// The saved files of `aula build`.
-    pub(super) fn saved(&self, build: &BuildSave) -> Result<SavedFiles, Failed> {
-        let videos = self.written(CommandName::Build)?;
-        let out = Path::new(&build.folder);
-        if !build.prebuilt {
-            return self.save(&videos, &Speech::Browser, out);
+    /// The saved files of `aula build`, in the folder `out`. With `prebuilt`, the final sound of each chapter is a file, and
+    /// the browser speaks nothing.
+    pub(super) fn saved(
+        &self,
+        videos: &[Written],
+        prebuilt: bool,
+        out: &Path,
+    ) -> Result<SavedVideos, Failed> {
+        if !prebuilt {
+            return self.save(videos, &Speech::Browser, out);
         }
-        self.narrate(&videos)?;
+        self.narrate(videos)?;
         let cache = self.first.ask(|scope| {
             let hosted = &State::of(scope).hosted;
             (Arc::clone(&hosted.files), hosted.folder.join(SPEECH_FOLDER))
         });
         let (files, folder) = cache.ok_or_else(ended)?;
-        self.save(&videos, &Speech::Stored(&*files, &folder), out)
+        self.save(videos, &Speech::Stored(&*files, &folder), out)
     }
 
     /// `aula mix <speech> <out>`: the saved files of the videos with their final sounds, and the record of them for the host.
     /// The folder `speech` has the speech of each sentence, as `aula narrate` writes it. It checks no video: `aula build` did.
-    pub(super) fn mix(&self, cwd: &str, command: &Command) -> Result<ProjectChecked, Failed> {
+    pub(super) fn mix(&self, cwd: &str, command: &Command) -> Result<CheckEnd, Failed> {
         let place = |at: usize| resolve(cwd, command.positional.get(at).map_or("", String::as_str));
         let (speech, out) = (place(0), place(1));
-        let videos = self.written(command.name)?;
+        let videos = self.written(command)?;
         let speech = Speech::Stored(&*self.files, Path::new(&speech));
-        let SavedFiles { files, mix } = self.save(&videos, &speech, Path::new(&out))?;
+        let SavedVideos { files, mix } = self.save(&videos, &speech, Path::new(&out))?;
         let mut record = to_vec(&mix).map_err(|error| Failed::Isolate(error.to_string()))?;
         record.push(b'\n');
         self.write(&format!("{out}/{MIX_FILE}"), &record)?;
-        let lines = vec![format!("aula mix: {} files", files.len())];
-        Ok(ProjectChecked { lines, ok: true, findings: vec![], snapshot: None })
+        Ok(CheckEnd { lines: vec![format!("aula mix: {} files", files.len())], ok: true })
     }
 }
 

@@ -97,10 +97,9 @@ fn narrate(
     fs::write(&file, list).expect("the folder is open");
     let place = |path: &Path| path.to_string_lossy().into_owned();
     let command = Command {
-        name: CommandName::Narrate,
         positional: vec![place(&file), place(&folder.join("out"))],
         narrator_url: Some(url.to_owned()),
-        ..support::command()
+        ..Command::new(CommandName::Narrate)
     };
     let (mut host, output) = support::host(Folders::open([folder]).expect("the folder opens"));
     let variables = variables.iter().map(|(name, value)| ((*name).to_owned(), (*value).to_owned()));

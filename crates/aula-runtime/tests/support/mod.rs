@@ -10,7 +10,6 @@ use std::sync::Arc;
 use std::sync::mpsc::Sender;
 use std::time::Duration;
 
-use aula_command::CommandName;
 use aula_diagnostic::Diagnostic;
 use aula_runtime::{
     Env, Files, FreeMemory, Host, Kept, MayFetch, Module, Program, RunStop, StepResult,
@@ -22,11 +21,6 @@ const MEMORY: u64 = 256 << 20;
 /// What a new process keeps.
 pub fn new_kept() -> Arc<Kept> {
     Arc::new(Kept::new(4))
-}
-
-/// The command of the tests: one whose work is in JavaScript.
-pub fn command() -> aula_command::Command {
-    aula_command::Command::new(CommandName::Build)
 }
 
 /// The program of `modules`, whose entry is `main.js`. It keeps nothing from another run.
@@ -71,7 +65,7 @@ pub fn host(files: impl Files + 'static) -> (TestHost, Output) {
             files: Arc::new(files),
             output: output.clone(),
             cwd: "/work".to_owned(),
-            stdin: String::new(),
+            stdin: "export {};".to_owned(),
             variables: [("NAME".to_owned(), "é".to_owned())].into(),
             tsc: tsc(),
             cores: 4,

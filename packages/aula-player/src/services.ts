@@ -132,17 +132,6 @@ export async function createApp(platform: Platform, entry: PageEntry): Promise<A
   const capabilities: PageCapabilities = Capabilities.create<PageIo>({
     runStorage,
     http: (url, init) => platform.fetch(url, init),
-    log: {
-      out: (line) => {
-        console.info(line);
-      },
-      write: (text) => {
-        console.info(text);
-      },
-      err: (line) => {
-        console.warn(line);
-      },
-    },
     assets: {
       wasm: (url) => compileWasm(url.href, (at) => platform.fetch(at)),
       voice: live == null ? null : platform.aulaVoice,

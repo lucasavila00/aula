@@ -1,19 +1,17 @@
-//! The object `host` of `run(command, host)`: the functions of the caller (`Host`), as JavaScript has
-//! them. An error of the caller is a JavaScript error.
+//! The object `host` of `serve(declared, host)` and `drawing(input, host)`: all that the code of aula in an isolate can call.
+//! JavaScript gives the arguments of a function and gets its value as JSON. An error is a JavaScript error.
 
 use std::io::{self, ErrorKind};
-use std::path::{Path, PathBuf};
-use std::sync::Arc;
+use std::path::Path;
 
 use nix::errno::Errno;
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 
 use crate::files::{Files, Kind};
-use crate::jobs::{self, Done};
-use crate::run::{State, string};
-use crate::web::{IN_HEAP, bytes, method, number, throw_type};
-use crate::{Env, check, draw, highlight, hosted, project, site, voice, wasm};
+use crate::run::{State, call, string};
+use crate::web::{method, throw_type};
+use crate::{highlight, project, wasm};
 
 pub type Scope<'a, 's, 'i> = &'a mut v8::PinScope<'s, 'i>;
 pub type Args<'s> = v8::FunctionCallbackArguments<'s>;
@@ -54,55 +52,27 @@ impl<L, R> From<Result<R, L>> for Either<L, R> {
     }
 }
 
-/// Makes `host`.
+/// Makes `host`: all that the code of aula in an isolate can call. The project is open.
 pub fn object<'s>(scope: &mut v8::PinScope<'s, '_>) -> v8::Local<'s, v8::Object> {
     let host = v8::Object::new(scope);
-    let env = env(scope);
-    set(scope, host, "env", env.into());
-    method(scope, host, "stdout", stdout);
-    method(scope, host, "stderr", stderr);
-    method(scope, host, "progress", progress);
-    method(scope, host, "install", install);
-    let fs = files(scope);
-    set(scope, host, "fs", fs.into());
-
-    let draw = v8::Object::new(scope);
-    method(scope, draw, "firstFrame", first_frame);
-    set(scope, host, "draw", draw.into());
-    let project = project::object(scope, true);
+    method(scope, host, "wasm", wasm::wasm);
+    method(scope, host, "highlight", highlight_code);
+    let project = project::object(scope);
     set(scope, host, "project", project.into());
-    add_own(scope, host);
-    let site = site::object(scope);
-    set(scope, host, "site", site.into());
-
-    let voice = v8::Object::new(scope);
-    set(scope, host, "voice", voice.into());
-    if State::of(scope).isolates.is_some() {
-        method(scope, host, "hosted", hosted::hosted);
-        method(scope, voice, "script", voice::script);
-        let checks = check::object(scope);
-        set(scope, host, "checks", checks.into());
-    }
     host
 }
 
-/// Gives `host` the code of aula that each isolate uses: the compiled engine, and the highlighter.
-pub fn add_own(scope: &v8::PinScope<'_, '_>, host: v8::Local<'_, v8::Object>) {
-    method(scope, host, "wasm", wasm::wasm);
-    method(scope, host, "highlight", highlight_code);
-}
-
-/// Makes `fs`.
-fn files<'s>(scope: &mut v8::PinScope<'s, '_>) -> v8::Local<'s, v8::Object> {
-    let fs = v8::Object::new(scope);
-    method(scope, fs, "readFile", read_file);
-    method(scope, fs, "writeFile", write_file);
-    method(scope, fs, "readdir", readdir);
-    method(scope, fs, "stat", stat);
-    method(scope, fs, "mkdir", mkdir);
-    method(scope, fs, "rm", rm);
-    method(scope, fs, "rename", rename);
-    fs
+/// Calls the function `serve` of `exports`, the module of the program, with the open project: the function that does a step.
+pub fn serve<'s>(
+    scope: &mut v8::PinScope<'s, '_>,
+    exports: v8::Local<'s, v8::Object>,
+) -> Result<v8::Local<'s, v8::Function>, String> {
+    let project = State::of(scope).project.get().ok_or("no project is open")?;
+    let declared = serde_json::to_string(&project.declared).map_err(|error| error.to_string())?;
+    let declared = v8::json::parse(scope, string(scope, &declared)).ok_or("the project is JSON")?;
+    let host = object(scope).into();
+    let steps = call(scope, exports, "serve", &[declared, host])?;
+    v8::Local::<v8::Function>::try_from(steps).map_err(|_| "serve gave no function".to_owned())
 }
 
 pub fn set(
@@ -113,21 +83,6 @@ pub fn set(
 ) {
     let key = string(scope, name).into();
     on.create_data_property(scope, key, value);
-}
-
-fn env<'s>(scope: &mut v8::PinScope<'s, '_>) -> v8::Local<'s, v8::Object> {
-    let state = State::of(scope);
-    let version = state.version.to_string();
-    let Env { cwd, temp, terminal, cloud, .. } = state.host.env();
-    let env = v8::Object::new(scope);
-    for (name, value) in [("cwd", cwd), ("temp", temp), ("version", version)] {
-        set(scope, env, name, string(scope, &value).into());
-    }
-    set(scope, env, "terminal", v8::Boolean::new(scope, terminal).into());
-    if let Some(cloud) = cloud {
-        set(scope, env, "cloud", string(scope, &cloud).into());
-    }
-    env
 }
 
 /// Why a function of the host failed: the JavaScript error, as another thread can make it.
@@ -161,12 +116,7 @@ impl From<String> for Failure {
     }
 }
 
-/// The value of `result`. With an error, `None`: V8 has it as the exception. `call` is what failed.
-pub fn give<T>(scope: &v8::PinScope<'_, '_>, result: io::Result<T>, call: &str) -> Option<T> {
-    settled(scope, result.map_err(|error| Failure::of_file(&error, call)))
-}
-
-/// As `give`, of a failure that is made.
+/// The value of `result`. With an error, `None`: V8 has it as the exception.
 pub fn settled<T>(scope: &v8::PinScope<'_, '_>, result: Result<T, Failure>) -> Option<T> {
     result
         .inspect_err(|failure| {
@@ -226,51 +176,6 @@ pub fn text(scope: &v8::PinScope<'_, '_>, args: &Args<'_>, i: i32) -> Option<Str
     None
 }
 
-/// Does `work` with the files of the caller and the path of the first argument. `call` is its name in
-/// the message of an error.
-fn with_path<T>(
-    scope: Scope<'_, '_, '_>,
-    args: &Args<'_>,
-    call: &str,
-    work: impl FnOnce(&dyn Files, &Path) -> io::Result<T>,
-) -> Option<T> {
-    let path = PathBuf::from(text(scope, args, 0)?);
-    let done = work(&*State::of(scope).files, &path);
-    give(scope, done, &format!("{call} '{}'", path.display()))
-}
-
-fn stdout(scope: Scope<'_, '_, '_>, args: Args<'_>, _: Return<'_>) {
-    if let Some(text) = text(scope, &args, 0) {
-        let written = State::of(scope).say(&text, false);
-        settled(scope, written);
-    }
-}
-
-fn stderr(scope: Scope<'_, '_, '_>, args: Args<'_>, _: Return<'_>) {
-    if let Some(text) = text(scope, &args, 0) {
-        let written = State::of(scope).say(&text, true);
-        settled(scope, written);
-    }
-}
-
-fn progress(scope: Scope<'_, '_, '_>, args: Args<'_>, _: Return<'_>) {
-    if let Some(text) = text(scope, &args, 0) {
-        let written = State::of(scope).progress(&text);
-        settled(scope, written);
-    }
-}
-
-/// `install(folder, dryRun)`: the lines and the errors.
-fn install(scope: Scope<'_, '_, '_>, args: Args<'_>, given: Return<'_>) {
-    let Some(folder) = text(scope, &args, 0) else { return };
-    let state = State::of(scope);
-    let version = Arc::clone(&state.version);
-    let done = state.waits(|host| host.install(&folder, &version, args.get(1).is_true()));
-    if let Some(done) = give(scope, done, "install") {
-        site::answer(scope, given, &done);
-    }
-}
-
 /// The bytes of the file `path`.
 pub fn read(files: &dyn Files, path: &str) -> Result<Vec<u8>, Failure> {
     files.read(Path::new(path)).map_err(|error| {
@@ -279,37 +184,6 @@ pub fn read(files: &dyn Files, path: &str) -> Result<Vec<u8>, Failure> {
         let call = if folder { "read".to_owned() } else { format!("open '{path}'") };
         Failure::of_file(&error, &call)
     })
-}
-
-fn read_file(scope: Scope<'_, '_, '_>, args: Args<'_>, mut given: Return<'_>) {
-    let Some(path) = text(scope, &args, 0) else { return };
-    let file = read(&*State::of(scope).files, &path);
-    if let Some(file) = settled(scope, file)
-        && let Some(file) = bytes(scope, &file)
-    {
-        given.set(file.into());
-    }
-}
-
-fn write_file(scope: Scope<'_, '_, '_>, args: Args<'_>, _: Return<'_>) {
-    let Ok(file) = v8::Local::<v8::Uint8Array>::try_from(args.get(1)) else {
-        return throw_type(scope, "fs.writeFile: give a Uint8Array");
-    };
-    let mut storage = [0; IN_HEAP];
-    let file = file.get_contents(&mut storage);
-    if may_change(scope).is_none() {
-        return;
-    }
-    with_path(scope, &args, "open", |files, path| files.write(path, file));
-}
-
-/// Waits until the code can change something outside the isolates: its types are correct. Only the first isolate of a run can.
-/// `None`: V8 has the exception, or the run ends.
-pub fn may_change(scope: Scope<'_, '_, '_>) -> Option<()> {
-    let first = State::of(scope).isolates.is_some();
-    let refused = || "only the first isolate of a run does this".to_owned().into();
-    settled(scope, first.then_some(()).ok_or_else(refused))?;
-    State::of(scope).types_pass().then_some(())
 }
 
 /// Writes the whole file `path`, and the folder that has it. Another process sees the whole file, or the one that was there.
@@ -328,63 +202,6 @@ pub fn write_whole(files: &dyn Files, path: &Path, bytes: &[u8]) -> Result<(), F
     files.rename(&made, path).map_err(failed("rename", &made))
 }
 
-fn name_of(kind: Kind) -> &'static str {
-    match kind {
-        Kind::File => "file",
-        Kind::Folder => "folder",
-        Kind::Link => "link",
-    }
-}
-
-/// `readdir(path)`, in the order of the names, as Node.
-fn readdir(scope: Scope<'_, '_, '_>, args: Args<'_>, mut given: Return<'_>) {
-    let Some(mut all) = with_path(scope, &args, "scandir", |files, path| files.list(path)) else {
-        return;
-    };
-    all.sort_by(|(a, _), (b, _)| a.cmp(b));
-    let all: Vec<v8::Local<'_, v8::Value>> = all
-        .into_iter()
-        .map(|(name, kind)| {
-            let entry = v8::Object::new(scope);
-            set(scope, entry, "name", string(scope, &name).into());
-            set(scope, entry, "kind", string(scope, name_of(kind)).into());
-            entry.into()
-        })
-        .collect();
-    given.set(v8::Array::new_with_elements(scope, &all).into());
-}
-
-fn stat(scope: Scope<'_, '_, '_>, args: Args<'_>, mut given: Return<'_>) {
-    match with_path(scope, &args, "stat", |files, path| look(files, path, true)) {
-        Some(Some((kind, size))) => {
-            let found = v8::Object::new(scope);
-            set(scope, found, "kind", string(scope, name_of(kind)).into());
-            set(scope, found, "size", number(scope, size).into());
-            given.set(found.into());
-        }
-        Some(None) => given.set_null(),
-        None => {}
-    }
-}
-
-fn mkdir(scope: Scope<'_, '_, '_>, args: Args<'_>, _: Return<'_>) {
-    if may_change(scope).is_none() {
-        return;
-    }
-    with_path(scope, &args, "mkdir", |files, path| files.make_folder(path));
-}
-
-/// `rm(path)`: a path where nothing is stays so. A link goes, and not its target.
-fn rm(scope: Scope<'_, '_, '_>, args: Args<'_>, _: Return<'_>) {
-    if may_change(scope).is_none() {
-        return;
-    }
-    if let Some(path) = text(scope, &args, 0) {
-        let removed = remove(&*State::of(scope).files, Path::new(&path));
-        settled(scope, removed);
-    }
-}
-
 /// Removes what is at `path`: a path where nothing is stays so. A link goes, and not its target.
 pub fn remove(files: &dyn Files, path: &Path) -> Result<(), Failure> {
     let failed =
@@ -395,16 +212,6 @@ pub fn remove(files: &dyn Files, path: &Path) -> Result<(), Failure> {
         }
         Some(_) => files.remove_file(path).map_err(|error| failed(&error, "unlink")),
         None => Ok(()),
-    }
-}
-
-fn rename(scope: Scope<'_, '_, '_>, args: Args<'_>, _: Return<'_>) {
-    if let (Some(from), Some(to)) = (text(scope, &args, 0), text(scope, &args, 1)) {
-        if may_change(scope).is_none() {
-            return;
-        }
-        let done = State::of(scope).files.rename(Path::new(&from), Path::new(&to));
-        give(scope, done, &format!("rename '{from}' -> '{to}'"));
     }
 }
 
@@ -429,16 +236,35 @@ pub fn from_json<T: DeserializeOwned>(
         .ok()
 }
 
-/// `draw.firstFrame(scene)`: a promise of the PNG file.
-fn first_frame(scope: Scope<'_, '_, '_>, args: Args<'_>, given: Return<'_>) {
-    let Some(scene) = text(scope, &args, 0) else { return };
-    let files = Arc::clone(&State::of(scope).files);
-    jobs::start(scope, given, move |_| draw::first_frame(&*files, &scene).map(Done::Bytes));
-}
-
 /// `highlight(code)`: the lines with their colours, or the error of a language with no grammar.
 fn highlight_code(scope: Scope<'_, '_, '_>, args: Args<'_>, given: Return<'_>) {
     if let Some(code) = json(scope, &args, "highlight") {
-        site::answer(scope, given, &highlight::highlight(&code));
+        answer(scope, given, &highlight::highlight(&code));
+    }
+}
+
+/// The first `count` arguments of the function `name`, as a tuple. `None`: V8 has the exception.
+pub fn arguments<T: DeserializeOwned>(
+    scope: Scope<'_, '_, '_>,
+    args: &Args<'_>,
+    count: i32,
+    name: &str,
+) -> Option<T> {
+    let all: Vec<v8::Local<'_, v8::Value>> = (0..count).map(|i| args.get(i)).collect();
+    let all = v8::Array::new_with_elements(scope, &all);
+    from_json(scope, all.into(), name)
+}
+
+/// Gives `value` to JavaScript.
+pub fn answer(scope: Scope<'_, '_, '_>, mut given: Return<'_>, value: &impl Serialize) {
+    match serde_json::to_string(value) {
+        Ok(json) => {
+            let json = string(scope, &json);
+            // Without a value, V8 has the exception.
+            if let Some(value) = v8::json::parse(scope, json) {
+                given.set(value);
+            }
+        }
+        Err(error) => throw_type(scope, &error.to_string()),
     }
 }

@@ -394,9 +394,9 @@ fn title_timeline() -> CheckedTimeline {
     }
 }
 
-/// The JSON of a snapshot string, for tests.
+/// The JSON of a snapshot, for tests.
 fn snapshot_json(aula: &str, videos: &[(SnapshotVideo, SnapshotBytes)]) -> serde_json::Value {
-    serde_json::from_str(&snapshot(aula, videos)).expect("the snapshot is JSON")
+    serde_json::to_value(snapshot(aula, videos)).expect("the snapshot is JSON")
 }
 
 /// The head hash of the first video, the fingerprint and the picture hash of its first chapter,
@@ -416,9 +416,8 @@ fn hashes(value: &serde_json::Value) -> (String, String, String, serde_json::Val
 #[test]
 fn a_snapshot_names_the_model_and_hashes_only_what_shows_and_says() {
     let base = snapshot_video();
-    let text = snapshot("0.38.0", std::slice::from_ref(&base));
-    assert_eq!(text, snapshot("0.38.0", std::slice::from_ref(&base)));
     let first = snapshot_json("0.38.0", std::slice::from_ref(&base));
+    assert_eq!(first, snapshot_json("0.38.0", std::slice::from_ref(&base)));
     assert_eq!(first["aula"], "0.38.0");
     let video = &first["videos"][0];
     assert_eq!(video["id"], "v");

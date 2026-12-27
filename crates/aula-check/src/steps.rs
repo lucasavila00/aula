@@ -1,9 +1,10 @@
 //! The steps of a check that run the code of the whole project: the list of its videos, their load and the rules of their
 //! themes. The steps of one chapter are those of `aula-narration`.
 
-use aula_contract::{Finding, SiteMix};
-use aula_diagnostic::{Diagnostic, Location, Severity};
+use aula_contract::BuildRoot;
+use aula_diagnostic::{Diagnostic, Location};
 use aula_narration::script::VideoText;
+use aula_site::SiteSourcePlaylist;
 use aula_stage::timeline::ChapterTimeline;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
@@ -34,8 +35,6 @@ pub struct LoadStep {
     pub videos: Vec<String>,
     /// The chapters to load of each video, from 1: every chapter when none.
     pub chapters: Option<Vec<u32>>,
-    /// Whether it draws the thumbnail of each video. The answer has the scene of each one: it is empty after an error.
-    pub thumbnails: bool,
 }
 
 /// The thumbnail to draw.
@@ -124,8 +123,15 @@ pub struct RulesStep<'a> {
 /// What the entry of a project gives.
 #[derive(Clone, Debug, Deserialize, TS)]
 pub struct ListedProject {
-    /// Whether the entry is one video, and not a playlist or a library.
-    pub single: bool,
+    /// What the entry is.
+    #[ts(type = "BuildRoot")]
+    pub root: BuildRoot,
+    /// Its title.
+    pub title: String,
+    /// Its description.
+    pub description: Option<String>,
+    /// Its playlists, in their order. A video or a playlist is one playlist.
+    pub playlists: Vec<SiteSourcePlaylist>,
     /// The videos, in their order.
     pub videos: Vec<ListedVideo>,
 }
@@ -138,6 +144,8 @@ pub struct ListedVideo {
     pub id: String,
     /// Its link id, as its author wrote it.
     pub link_id: Option<String>,
+    /// The id of its playlist.
+    pub playlist: String,
     /// The place of its `AulaVideo` call, from the root of the tree of the modules.
     #[ts(type = "Location")]
     pub place: Location,
@@ -168,9 +176,6 @@ pub struct LoadedVideo {
     /// The findings of its narrator, its fonts and its lexicon.
     #[ts(type = "Array<Diagnostic>")]
     pub findings: Vec<Diagnostic>,
-    /// The findings of its thumbnail, when the step draws it.
-    #[ts(type = "Array<Diagnostic>")]
-    pub thumbnail: Vec<Diagnostic>,
     /// Its theme and its music.
     pub look: SnapshotLook,
     /// The background of its pictures (`#RRGGBB`).
@@ -186,58 +191,4 @@ pub struct RuleFindings {
     /// Those of the hook `repository`.
     #[ts(type = "Array<Diagnostic>")]
     pub repository: Vec<Diagnostic>,
-}
-
-/// How `aula build` checks its project.
-#[derive(Clone, Copy, Debug, Default, Deserialize, TS)]
-pub struct BuildCheck {
-    /// Whether the output has no `next:` line: that of a plain `aula build`.
-    pub site: bool,
-    /// Whether it makes the snapshot of the videos.
-    pub snapshot: bool,
-    /// Whether each prebuilt voice must be one that this computer speaks (`--prebuilt`).
-    pub prebuilt: bool,
-}
-
-/// How `aula build` saves the files of its videos.
-#[derive(Clone, Debug, Deserialize, TS)]
-pub struct BuildSave {
-    /// The folder that gets the files.
-    pub folder: String,
-    /// Whether the final sound of each chapter is a file (`--prebuilt`), and the browser speaks nothing.
-    pub prebuilt: bool,
-}
-
-/// The saved files of the videos.
-#[derive(Clone, Debug, Serialize, TS)]
-pub struct SavedFiles {
-    /// The name of each file, one time.
-    pub files: Vec<String>,
-    /// The record of each video.
-    #[ts(type = "SiteMix")]
-    pub mix: SiteMix,
-}
-
-/// What the check of a project gives.
-#[derive(Clone, Debug, Serialize, TS)]
-pub struct ProjectChecked {
-    /// The lines that it prints.
-    pub lines: Vec<String>,
-    /// Whether it found no error.
-    pub ok: bool,
-    /// The findings of the videos in their order, then those of the project.
-    pub findings: Vec<CheckFinding>,
-    /// The JSON of the snapshot, for a check that makes it and found no error.
-    pub snapshot: Option<String>,
-}
-
-/// One finding of the check of a project.
-#[derive(Clone, Debug, Serialize, TS)]
-pub struct CheckFinding {
-    /// Its severity.
-    #[ts(type = "Diagnostic[\"severity\"]")]
-    pub severity: Severity,
-    /// The finding, as the metadata file of a build has it.
-    #[ts(type = "Finding")]
-    pub finding: Finding,
 }

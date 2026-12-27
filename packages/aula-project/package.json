@@ -1,12 +1,11 @@
 {
   "name": "aula-project",
   "private": true,
-  "description": "The projects of aula: repositories, playlists, the video load. `./program` has the parts that only the command uses: the files of the disk and the load of a video from them.",
+  "description": "The code of a project in an isolate: the videos of its entry and their load, a thumbnail, and the drawing of `aula draw`.",
   "type": "module",
   "sideEffects": false,
   "exports": {
-    ".": "./src/index.ts",
-    "./program": "./src/program.ts"
+    ".": "./src/index.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit -p . --incremental --tsBuildInfoFile node_modules/.cache/typecheck.tsbuildinfo"
