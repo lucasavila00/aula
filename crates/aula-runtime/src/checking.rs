@@ -1,5 +1,5 @@
 //! The commands that check a project: `aula check`, `aula timeline`, `aula preview` (`preview`), `aula export` (`export`),
-//! `aula build` (`building`) and `aula build-cloud` (`cloud`). The work is on a thread of its own. JavaScript
+//! `aula build` (`building`) and `aula build-cloud` (`cloud`). The work is one future (`runner`). JavaScript
 //! does only the steps that run the code of the project: the first isolate lists the videos, loads them and calls the rules
 //! of their themes (`ProjectStep`), and the other isolates do the steps of the chapters (`chapters`).
 
