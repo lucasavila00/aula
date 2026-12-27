@@ -23,7 +23,7 @@ static ARRIVED: Condvar = Condvar::new();
 pub fn start() {
     static START: Once = Once::new();
     START.call_once(|| {
-        // Out-of-bounds accesses of WebAssembly are found by the pages of the memory, as in Node: the
+        // Out-of-bounds accesses of WebAssembly are found by the pages of the memory: the
         // code then has no check at each access.
         v8::V8::enable_web_assembly_trap_handler(true);
         // Unprotected: an isolate can run on a thread that is not a child of this one.

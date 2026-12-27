@@ -93,14 +93,14 @@ pub fn write(files: &dyn Files, path: &Path, bytes: &[u8]) -> Result<String, Fai
     let name = path.display().to_string();
     match files.write(path, bytes) {
         Ok(()) => Ok(name),
-        Err(error) => Err(Failure::of_file(&error, &format!("open '{name}'"))),
+        Err(error) => Err(Failure::of_file(&error, &format!("write {name}"))),
     }
 }
 
 pub fn make_folder(files: &dyn Files, folder: &Path) -> Result<(), Failure> {
     files
         .make_folder(folder)
-        .map_err(|error| Failure::of_file(&error, &format!("mkdir '{}'", folder.display())))
+        .map_err(|error| Failure::of_file(&error, &format!("make the folder {}", folder.display())))
 }
 
 /// Starts ffmpeg.
@@ -132,7 +132,9 @@ pub fn clip(
                 match stdin.write_all(picture) {
                     // ffmpeg stopped: its exit code and its message say why.
                     Err(error) if error.kind() == ErrorKind::BrokenPipe => break,
-                    written => written.map_err(|error| Failure::of_file(&error, "write"))?,
+                    written => {
+                        written.map_err(|error| Failure::of_file(&error, "write to ffmpeg"))?
+                    }
                 }
             }
             Ok(())

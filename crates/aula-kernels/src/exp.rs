@@ -1,5 +1,5 @@
 //! Exp and the softmax's exp as ONNX Runtime's MLAS computes them (onnxruntime 1.31.1), step by
-//! step in float32. packages/engine/test/parity/reference.ts has the same steps. Erf and GELU
+//! step in float32. Erf and GELU
 //! are in `gelu.rs`.
 //!
 //! Each function computes all of its branches and then selects, so the compiler can run four or

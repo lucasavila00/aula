@@ -1,5 +1,4 @@
-// The engine side of a run, for the commands and the web app's in-browser build
-// alike: stack frames, the host, and every failure turned into a diagnostic at its chapter line
+// The engine side of a run: stack frames, the host, and every failure turned into a diagnostic at its chapter line
 // (an engine rule, a kit error, a JS error). The engine reads the stacks and makes the
 // diagnostics; this module gives it what the host reads.
 //
@@ -183,7 +182,6 @@ function thrownOf(capabilities: Capabilities<RunStorageCapability>, value: unkno
   const inFunction =
     value === stopped && fullStack != null && host.frames(fullStack).every((f) => host.name(f.file) != null);
   const frames = framesOf(inFunction ? fullStack : value);
-  const syntax = getEngine(capabilities).report.syntaxPlace(value.stack ?? "");
   const own = engineDiagnostic(value);
   // An error of a define call with no place of its own is at the caller of that call. An error
   // that a module loader found is at its place (`AulaError.at`).
@@ -195,7 +193,6 @@ function thrownOf(capabilities: Capabilities<RunStorageCapability>, value: unkno
     message: value.message,
     frames,
     ...(hint == null ? {} : { hint }),
-    ...(syntax == null ? {} : { place: named(syntax) }),
     ...(own == null ? {} : { diagnostic: own }),
     ...(defined == null ? {} : { defined: named(defined) }),
   };

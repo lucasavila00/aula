@@ -6,10 +6,9 @@ use std::time::{Duration, Instant};
 
 use aula_command::{Command, CommandName};
 use aula_diagnostic::{Diagnostic, plain, report};
-use aula_site::paths::resolve;
 use v8::script_compiler::CompileOptions;
 
-use crate::host::{Failure, error_text};
+use crate::host::Failure;
 use crate::hosted::Hosted;
 use crate::isolates::Isolates;
 use crate::jobs::Jobs;
@@ -22,7 +21,7 @@ use crate::platform::Arrival;
 use crate::project::Project;
 use crate::types::questions::{Questions, ask_loading};
 use crate::types::verdict::Wrong;
-use crate::{Files, Host, Program, RunError, StepResult, checking, drawing, platform, web};
+use crate::{Files, Host, Program, RunError, checking, drawing, platform, web};
 
 /// A `setTimeout` that waits: its function and the arguments of the call.
 pub struct Timer {
@@ -38,7 +37,6 @@ pub struct Printed {
 
 /// What the callbacks of an isolate use: V8 keeps it in a slot of the isolate.
 pub struct State {
-    pub start: Instant,
     /// The address of the isolate.
     pub address: usize,
     pub own: Own,
@@ -133,7 +131,7 @@ impl State {
     fn write(&mut self, text: &str, message: bool) -> Result<(), Failure> {
         let written =
             self.waits(|host| if message { host.stderr(text) } else { host.stdout(text) });
-        written.map_err(|error| Failure::of_file(&error, "write"))
+        written.map_err(|error| Failure::of_file(&error, "write the output"))
     }
 
     /// Writes the text from before the videos were known.
@@ -207,7 +205,6 @@ macro_rules! thrown {
 
 /// What starts the code of an isolate.
 pub struct Start {
-    pub start: Instant,
     pub host: Box<dyn Host>,
     pub modules: Modules,
     pub project: Arc<OnceLock<Arc<Project>>>,
@@ -241,10 +238,9 @@ pub fn in_isolate<T>(
         isolate.set_host_initialize_import_meta_object_callback(modules::fill_import_meta);
         isolate.set_promise_reject_callback(keep_rejection);
         isolate.add_message_listener(keep_uncaught);
-        let Start { start, host, modules, project, isolates, wrong, kept, version } = start;
+        let Start { host, modules, project, isolates, wrong, kept, version } = start;
         let env = host.env();
         isolate.set_slot(State {
-            start,
             address,
             own: own.clone(),
             step,
@@ -301,7 +297,7 @@ pub fn run(program: &Program<'_>, command: &Command, host: Box<dyn Host>) -> Res
     }
     let errors = wrong.unwrap_or_else(|failed| vec![Diagnostic::error(failed).code("thrown")]);
     host.stderr(&report::text(&errors))
-        .map_err(|error| RunError::Code(Failure::of_file(&error, "write").message))?;
+        .map_err(|error| RunError::Code(Failure::of_file(&error, "write the output").message))?;
     Ok(1)
 }
 
@@ -312,13 +308,11 @@ fn run_one(
     host: Box<dyn Host>,
     wrong: Option<Wrong>,
 ) -> (Result<i32, RunError>, Option<Wrong>, Box<dyn Host>) {
-    let start = Instant::now();
     let own = Own::new(program.kept.new_run(), program.memory, program.step, program.stop.clone());
     let project = Arc::default();
     let first = Start {
-        start,
         modules: Modules::new(program.modules, program.entry),
-        isolates: Some(Isolates::new(program, &*host, start, &own, Arc::clone(&project))),
+        isolates: Some(Isolates::new(program, &*host, &own, Arc::clone(&project))),
         project,
         wrong,
         kept: Arc::clone(&program.kept),
@@ -330,7 +324,6 @@ fn run_one(
         let made = match command.name {
             CommandName::Draw => drawing::run(scope, program.entry, command),
             CommandName::Narrate => narrating::run(scope, command),
-            CommandName::Install => install(scope, command),
             _ => checking::run(scope, program.entry, command),
         };
         // A type error is before each other end of the run.
@@ -345,22 +338,6 @@ fn run_one(
         made
     });
     (made, own.types.take(), host)
-}
-
-/// `aula install`: the steps that it did, or would do with `--dry-run`, then the error of each step that failed.
-fn install(scope: &mut v8::PinScope<'_, '_>, command: &Command) -> Result<i32, String> {
-    let state = State::of(scope);
-    let folder = resolve(&state.host.env().cwd, command.project.as_deref().unwrap_or("."));
-    let version = Arc::clone(&state.version);
-    let done = state.waits(|host| host.install(&folder, &version, command.dry_run));
-    let StepResult { lines, failed } = done.map_err(|error| error_text(&error, "install"))?;
-    let lines: String = lines.iter().map(|line| format!("{line}\n")).collect();
-    for (text, message) in [(lines, false), (report::text(&failed), true)] {
-        if !text.is_empty() {
-            state.say(&text, message).map_err(|failure| failure.message)?;
-        }
-    }
-    Ok(i32::from(!failed.is_empty()))
 }
 
 /// Compiles a module with the text `text`, and each function in it.

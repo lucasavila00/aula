@@ -6,14 +6,14 @@ use aula_contract::ItemKind;
 use aula_diagnostic::report::{self, Entry, finding_line, location_prefix};
 use aula_diagnostic::{Diagnostic, Location, Severity, plural};
 use aula_narration::unclear::UnclearKind;
-use aula_stage::numbers::{duration_text, fixed};
+use aula_stage::numbers::duration_text;
 
 use crate::model::{findings, note_place, notes};
 use crate::types::{
     ChapterCheck, CheckedItem, CheckedVideo, Pace, PaceStretch, VideoLength, WordNote,
 };
 
-/// `s` as a JSON string (`JSON.stringify`).
+/// `s` as a JSON string.
 fn quoted(s: &str) -> String {
     serde_json::json!(s).to_string()
 }
@@ -234,7 +234,7 @@ fn under(
 
 /// The second column of an item: `  12.5s`, or `      -` when the chapter is not timed.
 fn seconds_text(seconds: Option<f64>) -> String {
-    seconds.map_or("      -".into(), |s| format!("{:>6}s", fixed(s, 1)))
+    seconds.map_or("      -".into(), |s| format!("{s:>6.1}s"))
 }
 
 /// The lines of one item: its line, its second, its kind and its text, and the notes of a
@@ -276,9 +276,7 @@ fn chapter_text(c: &ChapterCheck, seen_fixes: &mut HashSet<String>) -> String {
     let loaded = !c.file.is_empty() || !c.items.is_empty();
     if loaded {
         let start = c.start.map_or(String::new(), |s| format!(", starts at {}", duration_text(s)));
-        let length = c.seconds.map_or(String::new(), |s| {
-            format!(" ({} s{start})", fixed((s * 10.0 + 0.5).floor() / 10.0, 1))
-        });
+        let length = c.seconds.map_or(String::new(), |s| format!(" ({s:.1} s{start})"));
         lines.push(format!("Metaphor: {}", c.metaphor));
         lines.push(format!("Ambient motion: {}", c.ambient_motion));
         lines.push(format!("{}{length}  {}", c.heading, c.file));
@@ -300,15 +298,15 @@ fn place_text(place: Option<&Location>) -> String {
 
 fn stretch_text(stretch: Option<&PaceStretch>) -> String {
     stretch.map_or("none".into(), |s| {
-        format!("{} s at {} s{}", fixed(s.seconds, 1), fixed(s.at, 1), place_text(s.place.as_ref()))
+        format!("{:.1} s at {:.1} s{}", s.seconds, s.at, place_text(s.place.as_ref()))
     })
 }
 
 /// The line of the length of the video: whole seconds from a minute, as `duration_text`.
 fn length_text(length: &VideoLength) -> String {
     let digits = if length.seconds < 60.0 { 1 } else { 0 };
-    let title_card = fixed(length.title_card, digits);
-    format!("Length: {} (title card {title_card} s)\n", duration_text(length.seconds))
+    let title_card = length.title_card;
+    format!("Length: {} (title card {title_card:.digits$} s)\n", duration_text(length.seconds))
 }
 
 /// The pace report of a chapter or of the video.
@@ -317,23 +315,22 @@ fn pace_text(pace: Option<&Pace>) -> String {
         return "Pace: none (the narrator did not count the words)\n".into();
     };
     let longest = p.longest_paragraph.as_ref().map_or("none".into(), |l| {
-        format!("{} words, {} s{}", l.words, fixed(l.seconds, 1), place_text(l.place.as_ref()))
+        format!("{} words, {:.1} s{}", l.words, l.seconds, place_text(l.place.as_ref()))
     });
-    let shot =
-        p.mean_shot.map_or("none".into(), |m| format!("{} s ({} shots)", fixed(m, 1), p.shots));
+    let shot = p.mean_shot.map_or("none".into(), |m| format!("{m:.1} s ({} shots)", p.shots));
     let lines = [
         format!(
-            "Pace: {} words a minute ({} words in {} of narration)",
-            fixed(p.words_a_minute, 0),
+            "Pace: {:.0} words a minute ({} words in {} of narration)",
+            p.words_a_minute,
             p.words,
             duration_text(p.seconds)
         ),
         format!("  Longest paragraph: {longest}"),
-        format!("  Silence: {}% ({} s)", fixed(p.silence_share * 100.0, 0), fixed(p.silence, 1)),
+        format!("  Silence: {:.0}% ({:.1} s)", p.silence_share * 100.0, p.silence),
         format!("  Longest silence: {}", stretch_text(p.longest_silence.as_ref())),
         format!("  Longest still picture: {}", stretch_text(p.longest_still.as_ref())),
         format!("  Mean shot length: {shot}"),
-        format!("  Waits: {} ({} s)", p.waits, fixed(p.wait_seconds, 1)),
+        format!("  Waits: {} ({:.1} s)", p.waits, p.wait_seconds),
     ];
     format!("{}\n", lines.join("\n"))
 }

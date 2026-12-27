@@ -1,4 +1,4 @@
-//! A thrown JS value as a diagnostic: the frames of a stack (V8, SpiderMonkey, JavaScriptCore),
+//! A thrown JS value as a diagnostic: the frames of a stack of V8,
 //! and the diagnostic of an error and its causes at its line in the chapter file.
 //!
 //! The host reads the stack of each error with [`stack_frames`], maps each frame to its
@@ -21,9 +21,6 @@ pub struct Thrown {
     /// Its frames as the host maps and names them, the innermost first. Frames of files that
     /// are not user code are left out.
     pub frames: Vec<Frame>,
-    /// The place that a module loader names on the first line of the stack (a syntax error of
-    /// an imported module), named by the host ([`syntax_place`]).
-    pub place: Option<Location>,
     /// The engine's own diagnostic: an engine rule or an `AulaError`.
     pub own: Option<Diagnostic>,
     /// The place of an `AulaError` with no place of its own: the caller of its define call, or
@@ -76,20 +73,11 @@ fn split_place(text: &str) -> Option<(&str, u32, u32)> {
     Some((file, number(line)?, number(col)?))
 }
 
-/// One line of a stack as a frame: V8 (`at f (url:1:2)`) or SpiderMonkey and JavaScriptCore
-/// (`f@url:1:2`), with `file:` URLs as paths. None for a line that is not a frame.
+/// One line of a stack as a frame (`at f (url:1:2)`), with `file:` URLs as paths. None for a line that is not a frame.
 fn parse_frame(raw: &str) -> Option<Frame> {
-    let text = raw.trim();
-    let (function, at) = if let Some(body) = text.strip_prefix("at ") {
-        match body.strip_suffix(')').and_then(|b| b.rsplit_once(" (")) {
-            Some((function, at)) => (function, at),
-            None => ("", body),
-        }
-    } else {
-        let (file, _, _) = split_place(text)?;
-        let sign = file.rfind('@')?;
-        (&text[..sign], &text[sign + 1..])
-    };
+    let body = raw.trim().strip_prefix("at ")?;
+    let (function, at) =
+        body.strip_suffix(')').and_then(|b| b.rsplit_once(" (")).unwrap_or(("", body));
     let (file, line, col) = split_place(at)?;
     let function = function
         .strip_prefix("async ")
@@ -101,36 +89,9 @@ fn parse_frame(raw: &str) -> Option<Frame> {
     })
 }
 
-/// The frames of the text of a stack of V8, SpiderMonkey or JavaScriptCore, the innermost
-/// first, with `file:` URLs as paths. Lines that are not frames are left out.
+/// The frames of the text of a stack of V8, the innermost first, with `file:` URLs as paths. Lines that are not frames are left out.
 pub fn stack_frames(stack: &str) -> Vec<Frame> {
     stack.lines().filter_map(parse_frame).collect()
-}
-
-/// The place of a syntax error in an imported module: V8 and Node's TypeScript parser start
-/// the stack with `file:line` (a `file:` URL or an absolute path). Column 0.
-pub fn syntax_place(stack: &str) -> Option<Location> {
-    let first = stack.split('\n').next().unwrap_or("");
-    if !(first.starts_with("file:") || first.starts_with('/'))
-        || first.chars().any(char::is_whitespace)
-    {
-        return None;
-    }
-    let number = |s: &str| {
-        (!s.is_empty() && s.bytes().all(|b| b.is_ascii_digit())).then(|| s.parse::<u32>().ok())?
-    };
-    // `file:line:col`, else `file:line`. The file has at least one character.
-    let (file, line) = match split_place(first) {
-        Some((file, line, _)) if !file.is_empty() && file != "file" => (file, line),
-        _ => {
-            let (file, line) = first.rsplit_once(':')?;
-            (file, number(line)?)
-        }
-    };
-    if file.is_empty() || file == "file" {
-        return None;
-    }
-    Some(Location::new(frame_path(file), line, 0))
 }
 
 /// The text of one value of the chain after the first: `caused by: <Name>: <message>`.
@@ -200,9 +161,6 @@ fn error_diagnostic(thrown: &Thrown, chapter_file: &str) -> Diagnostic {
         match thrown.name.as_str() {
             "SyntaxError" => {
                 code = "syntax-error".into();
-                if let Some(place) = &thrown.place {
-                    location = Some(place.clone());
-                }
                 if !message.contains("does not provide an export named") {
                     message = format!("syntax error: {message}");
                 }
@@ -257,41 +215,8 @@ mod tests {
     }
 
     #[test]
-    fn reads_a_spidermonkey_stack() {
-        let stack =
-            "draw@http://localhost:5173/bundle.js:12:3\n@http://localhost:5173/bundle.js:40:1\n";
-        assert_eq!(
-            stack_frames(stack),
-            [
-                frame("draw", "http://localhost:5173/bundle.js", 12, 3),
-                frame("", "http://localhost:5173/bundle.js", 40, 1),
-            ]
-        );
-    }
-
-    #[test]
-    fn reads_a_javascriptcore_stack() {
-        let stack =
-            "draw@file:///work/chapter.ts:12:3\nnew Shape@file:///work/kit.ts:7:15\nglobal code";
-        assert_eq!(
-            stack_frames(stack),
-            [frame("draw", "/work/chapter.ts", 12, 3), frame("Shape", "/work/kit.ts", 7, 15)]
-        );
-    }
-
-    #[test]
     fn a_line_that_is_not_a_frame_is_left_out() {
         assert_eq!(stack_frames("Error: something failed\n    at native\nnot a frame"), []);
-    }
-
-    #[test]
-    fn reads_the_place_of_a_syntax_error() {
-        assert_eq!(
-            syntax_place("file:///work/chapter.ts:7\n  bad code\nSyntaxError: x"),
-            Some(Location::new("/work/chapter.ts", 7, 0))
-        );
-        assert_eq!(syntax_place("/work/kit.ts:3:9\n"), Some(Location::new("/work/kit.ts", 3, 0)));
-        assert_eq!(syntax_place("SyntaxError: x\n    at f (/a.ts:1:1)"), None);
     }
 
     fn error(name: &str, message: &str, frames: Vec<Frame>) -> Thrown {

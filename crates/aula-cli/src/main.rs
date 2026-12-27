@@ -91,8 +91,8 @@
 //! ## Limits
 //!
 //! Only `--isolation sandbox` has a limit of the memory and of the time of a command. The code of a chapter that runs for 60 s with no end stops the command. The JavaScript heap has the limit that
-//! Node has on the same machine (4 GB with 16 GB of memory or more). The array buffers and the
-//! WebAssembly memories have no limit, as in Node.
+//! V8 chooses for the computer (4 GB with 16 GB of memory or more). The array buffers and the
+//! WebAssembly memories have no limit.
 //!
 //! ## Work on this crate
 //!
@@ -125,12 +125,11 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 use std::{env, process};
 
-use aula_command::{Command, Line};
+use aula_command::{Command, CommandName, Line};
 use aula_daemon::machine;
 use aula_diagnostic::report;
-use aula_runtime::{
-    Disk, Env, Files, FreeMemory, Host, Kept, MayFetch, Program, RunStop, StepResult,
-};
+use aula_runtime::{Disk, Env, Files, FreeMemory, Host, Kept, MayFetch, Program, RunStop};
+use aula_site::paths::resolve;
 use rustix::process::{getpriority_process, setpriority_process};
 use signal_hook::consts::SIGTERM;
 use signal_hook::flag;
@@ -199,7 +198,7 @@ fn print(mut to: impl Write, text: &str) -> io::Result<()> {
     }
 }
 
-/// The host of a command that runs no code of a video: `install` and `narrate`.
+/// The host of `narrate`, which runs no code of a video, and of `aula --host`.
 struct Terminal {
     env: Env,
     files: Arc<dyn Files>,
@@ -230,9 +229,6 @@ impl Host for Terminal {
     fn stdin(&mut self) -> io::Result<String> {
         Err(only_with_a_video())
     }
-    fn install(&mut self, folder: &str, version: &str, dry_run: bool) -> io::Result<StepResult> {
-        Ok(install::install(folder, version, dry_run))
-    }
     fn stopping(&mut self) -> io::Result<bool> {
         if let Some(stopping) = &self.stopping {
             return Ok(stopping.load(Ordering::Relaxed));
@@ -260,7 +256,7 @@ fn only_with_a_video() -> io::Error {
     io::Error::new(ErrorKind::Unsupported, "only a command that runs the code of a video has this")
 }
 
-/// Runs `command`, which runs no code of a video: the exit code. `cloud` is the origin of `--cloud`.
+/// Runs `narrate`: the exit code. `cloud` is the origin of `--cloud`.
 fn here(command: &Command, cloud: Option<String>) -> Result<i32, Box<dyn Error>> {
     lower_priority()?;
     let host = Terminal::new(cloud)?;
@@ -275,6 +271,18 @@ fn here(command: &Command, cloud: Option<String>) -> Result<i32, Box<dyn Error>>
         stop: RunStop::default(),
     };
     Ok(program.run(command, host)?)
+}
+
+/// Runs `aula install`: the exit code.
+fn install(command: &Command) -> Result<i32, Box<dyn Error>> {
+    lower_priority()?;
+    let cwd = env::current_dir()?;
+    let folder = resolve(&cwd.to_string_lossy(), command.project.as_deref().unwrap_or("."));
+    let done = install::install(&folder, &release::version()?, command.dry_run);
+    let lines: String = done.lines.iter().map(|line| format!("{line}\n")).collect();
+    print(io::stdout().lock(), &lines)?;
+    print(io::stderr().lock(), &report::text(&done.failed))?;
+    Ok(i32::from(!done.failed.is_empty()))
 }
 
 /// Runs `aula <args>`: the exit code.
@@ -313,6 +321,7 @@ fn aula(mut args: Vec<String>) -> Result<i32, Box<dyn Error>> {
         RunsIn::SharedDaemon => client::run(command, args, cloud, &SharedDaemon::new()?),
         RunsIn::OwnDaemon => client::run(command, args, cloud, &OwnDaemon),
         RunsIn::Sandbox => sandbox::run(command, args, cloud),
+        RunsIn::ThisProcess if command.name == CommandName::Install => install(&command),
         RunsIn::ThisProcess => here(&command, cloud),
     }
 }

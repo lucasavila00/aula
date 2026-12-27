@@ -36,7 +36,7 @@ pub(crate) fn check_file(used: &str, path: &str, size: Option<u64>) -> Result<()
     }
 }
 
-/// `s` as a JSON string (`JSON.stringify`).
+/// `s` as a JSON string.
 pub(crate) fn quoted(s: &str) -> String {
     serde_json::to_string(s).unwrap_or_default()
 }

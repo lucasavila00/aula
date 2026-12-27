@@ -10,8 +10,7 @@
 // - `package.json`: the version.
 //
 // The module needs these globals of its host, next to JavaScript and WebAssembly: `TextEncoder`,
-// `TextDecoder` (UTF-8 and UTF-16), `URL`, `performance.now`, `setTimeout`, `clearTimeout`,
-// `crypto.getRandomValues`, `crypto.subtle.digest` (SHA-256) and `console`.
+// `TextDecoder` (only UTF-8), `URL` (only `href`), `setTimeout`, `clearTimeout`, `queueMicrotask` and `console`.
 //
 // A bare V8 context has no Node. A module may import a part of Node for a function that the entry does not use: the
 // bundler drops the function and the import. An import of Node that stays stops this script.
