@@ -1,6 +1,6 @@
 // The texts and the links that the pages of the web app write from their data. No I/O and no React.
 
-import type { Link } from "aula-inertia";
+import type { PageLink } from "aula-inertia";
 
 import type { CloudDecl } from "./app.ts";
 import { clockOf } from "./clock.ts";
@@ -21,7 +21,7 @@ type LinkLocation = {
 
 /** The link of the code browser at a place: the tree and blob paths of GitHub, with the ref before
  * the path. The tab Commits has the link of the page of the commits of a branch. */
-export const codeLink = (address: string, location: LinkLocation): Link<CloudDecl> => {
+export const codeLink = (address: string, location: LinkLocation): PageLink<CloudDecl> => {
   if (location.view === "create") return { to: "/projects/{address}", params: { address } };
   const ref = location.ref == null || location.ref === "" ? "main" : location.ref;
   if (location.tab === "commits") {

@@ -8,7 +8,7 @@
 //
 // Each move between pages of the app is an Inertia visit (#2246), through the `inertia` capability
 // of the bag (capabilities.ts) that each page gets as its `capabilities` prop and passes down: a
-// `Link` of aula-inertia, `navigate` (the `onNavigate` of the top bar, the `onPlay` of the
+// `InertiaLink` of aula-inertia, `navigate` (the `onNavigate` of the top bar, the `onPlay` of the
 // playlist, a click on a table row), and the actions of `cloudApp` (`useAction`, or
 // `capabilities.inertia.post`). Only a move out of the app (sign in, sign out) loads a document.
 import type { Capabilities } from "@beff/diy";
@@ -30,8 +30,8 @@ import {
 import { MODE_FRAME } from "aula-engine/contract";
 import { usePage } from "@inertiajs/react";
 import { CaretDownIcon, DownloadSimpleIcon, FolderOpenIcon, WarningCircleIcon } from "@phosphor-icons/react";
-import type { Link as LinkOf } from "aula-inertia";
-import { Link as InertiaLink, navigate, useAction } from "aula-inertia/react";
+import type { PageLink } from "aula-inertia";
+import { InertiaLink, navigate, useAction } from "aula-inertia/react";
 import { useId, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 
 import { cloudApp, type CloudDecl } from "./app.ts";
@@ -44,7 +44,7 @@ import type {
   BranchProps,
   BranchesProps,
   BuildsProps,
-  CodeChanges as CodeChangesData,
+  CodeChanges,
   CodeProps,
   CommitProps,
   CommitsProps,
@@ -57,7 +57,7 @@ import type {
   PeopleProps,
   PersonRow,
   PlaylistProps,
-  ProjectHead as ProjectHeadData,
+  ProjectHead,
   TabVideos,
   BuildProps,
   Base,
@@ -74,7 +74,7 @@ import type {
   WatchProps,
   WelcomeProps,
   ListedHomeProps,
-  PageHead as PageHeadData,
+  PageHead,
   ListedPlaylistProps,
   ListedProjectProps,
   VideosProps,
@@ -92,7 +92,7 @@ import {
 } from "./page-texts.ts";
 import { Annotations, DraftErrors } from "./annotations.tsx";
 import { BuildReport } from "./build-report.tsx";
-import { DoneBy, Person } from "./done-by.tsx";
+import { DoneByLine, Person } from "./done-by.tsx";
 import { BranchBuilds, BuildsList, BuildTime, QueueAndBuilds } from "./builds-table.tsx";
 import { DownloadsList } from "./downloads-table.tsx";
 import { DraftBadge } from "./draft-badge.tsx";
@@ -120,7 +120,7 @@ import { PageHeader } from "aula-ui/page-header";
 import { PageAfterControls, PageControls } from "./page-controls.tsx";
 import { PlaylistPage } from "aula-ui/playlist-page";
 import { FactsLine } from "./facts-line.tsx";
-import { BranchRef, BuildState, CommitRef, stateText, WarningCount } from "./git-parts.tsx";
+import { BranchRef, BuildStateLabel, CommitRef, stateText, WarningBadge } from "./git-parts.tsx";
 import { CommitBuilds } from "./commit-builds.tsx";
 import { CommitsTable } from "./commits-table.tsx";
 import { ItemHead } from "./item-head.tsx";
@@ -136,13 +136,20 @@ import { NewIssueDialog } from "./new-issue-dialog.tsx";
 import { NewThreadDialog } from "./new-thread-dialog.tsx";
 import { useField } from "./reason-dialog.tsx";
 import { onPlayer, PLAYER_FRAME, type PlayerHeard, sendMode, sendTakes } from "./player-messages.ts";
-import { PLAYLIST_STRINGS, PlaylistRows, ProjectBox, ProjectCounts, ProjectPanel, videoOfList } from "./project.tsx";
+import {
+  PLAYLIST_STRINGS,
+  PlaylistRows,
+  ProjectBox,
+  ProjectCountsLine,
+  ProjectPanel,
+  videoOfList,
+} from "./project.tsx";
 import { SettingsSections } from "./project-settings.tsx";
 import { ReloadWhileBuilding } from "./reload-while-building.tsx";
 import { RenameDialog } from "./rename-dialog.tsx";
 import { ListedRows } from "./listed.tsx";
-import { PageHead } from "./page-head.tsx";
-import { Share } from "./share.tsx";
+import { DocumentHead } from "./document-head.tsx";
+import { ShareButton } from "./share.tsx";
 import { VISIBILITY } from "./visibility.ts";
 import { CodeId, VideoList } from "./videos.tsx";
 
@@ -207,7 +214,7 @@ const showArchived = (capabilities: Capabilities<CloudInertiaCapability>, shown:
 type TabItem<Id extends string> = {
   readonly id: Id;
   readonly label: string;
-  readonly link?: LinkOf<CloudDecl> | null | undefined;
+  readonly link?: PageLink<CloudDecl> | null | undefined;
   /** A number after the label. On a link, a screen reader reads `name` in the place of the two. */
   readonly counter?: { readonly count: number; readonly name: string } | null | undefined;
 };
@@ -313,13 +320,13 @@ function Shell({
 }: {
   readonly capabilities: Capabilities<CloudShellCapability>;
   readonly bar: TopBarData;
-  readonly head: PageHeadData;
+  readonly head: PageHead;
   readonly children: ReactNode;
 }) {
   const { url } = usePage();
   return (
     <div className="min-h-dvh bg-page-canvas">
-      <PageHead head={head} />
+      <DocumentHead head={head} />
       <TopBar
         capabilities={capabilities}
         data={bar}
@@ -346,8 +353,8 @@ function ProjectShell({
 }: {
   readonly capabilities: Capabilities<CloudShellCapability>;
   readonly bar: TopBarData;
-  readonly head: PageHeadData;
-  readonly project: ProjectHeadData;
+  readonly head: PageHead;
+  readonly project: ProjectHead;
   readonly tab: ProjectTab;
   readonly children: ReactNode;
 }) {
@@ -393,9 +400,9 @@ function ProjectShell({
           </>
         }
         title={name}
-        below={<ProjectCounts codeMode={bar.codeMode} address={address} counts={counts} archived={archived} />}
+        below={<ProjectCountsLine codeMode={bar.codeMode} address={address} counts={counts} archived={archived} />}
       >
-        {share == null ? null : <Share title={name} share={share} large />}
+        {share == null ? null : <ShareButton title={name} share={share} large />}
       </PageHeader>
       <PageTabs capabilities={capabilities} label="Project tabs" current={tab} tabs={tabs} />
       {children}
@@ -651,7 +658,7 @@ export function Branches({
                           </InertiaLink>
                           <DraftBadge state={draft.state} />
                           {draft.state === "open" && draft.check?.state !== "passed" && (
-                            <BuildState
+                            <BuildStateLabel
                               capabilities={capabilities}
                               address={address}
                               build={draft.check}
@@ -833,7 +840,7 @@ const gitFacts = (
 ) => [
   {
     id: "state",
-    fact: <BuildState capabilities={capabilities} address={address} build={build} place={build?.place} link />,
+    fact: <BuildStateLabel capabilities={capabilities} address={address} build={build} place={build?.place} link />,
   },
   { id: "commit", fact: <CommitRef capabilities={capabilities} address={address} commit={commit} /> },
   { id: "branch", fact: <BranchRef capabilities={capabilities} address={address} branch={branch} /> },
@@ -910,7 +917,7 @@ function CommitsView({
 }
 
 /** The changes of the code of a draft or of a version, from its base. */
-function CodeChanges({
+function ChangedCode({
   capabilities,
   address,
   base,
@@ -919,7 +926,7 @@ function CodeChanges({
   readonly capabilities: Capabilities<CloudInertiaCapability>;
   readonly address: string;
   readonly base: Base;
-  readonly changes: CodeChangesData | null | undefined;
+  readonly changes: CodeChanges | null | undefined;
 }) {
   return (
     <section aria-label="Code changes" className="flex flex-col gap-2">
@@ -1158,7 +1165,7 @@ export function Branch({
             Draft{" "}
             <DraftBadge state={state}>
               {closed != null ? (
-                <DoneBy what="Closed" by={closed} />
+                <DoneByLine what="Closed" by={closed} />
               ) : version == null ? null : (
                 <>
                   Published as{" "}
@@ -1281,7 +1288,7 @@ export function Branch({
                 base={base}
               />
               {bar.codeMode && (
-                <CodeChanges capabilities={capabilities} address={address} base={base} changes={codeChanges} />
+                <ChangedCode capabilities={capabilities} address={address} base={base} changes={codeChanges} />
               )}
             </>
           )}
@@ -1449,7 +1456,7 @@ export function Commit({
             {
               id: "state",
               fact: (
-                <BuildState
+                <BuildStateLabel
                   capabilities={capabilities}
                   address={address}
                   build={build}
@@ -1672,7 +1679,7 @@ function PersonItem({
         </div>
         {levelSet != null && (
           <div className="mt-1 max-w-80 text-kumo-subtle upto640:w-44">
-            <DoneBy what="Set" by={levelSet} />
+            <DoneByLine what="Set" by={levelSet} />
           </div>
         )}
       </Table.Cell>
@@ -1860,7 +1867,7 @@ function Attempts({
             }
           >
             <span className="flex w-full items-center gap-2">
-              <BuildState
+              <BuildStateLabel
                 capabilities={capabilities}
                 address={attempt.address}
                 build={attempt}
@@ -2029,7 +2036,7 @@ export function Build({
       <ItemHead
         title={
           <span className="flex items-center gap-2.5">
-            <BuildState
+            <BuildStateLabel
               capabilities={capabilities}
               address={address}
               build={build}
@@ -2095,7 +2102,7 @@ export function Build({
                   <span className="font-medium text-kumo-default">
                     {stateText(state, codeMode ? build.place : null)}
                   </span>
-                  {build.warningCount > 0 && <WarningCount count={build.warningCount} />}
+                  {build.warningCount > 0 && <WarningBadge count={build.warningCount} />}
                 </span>
               ),
             },
@@ -2193,7 +2200,7 @@ export function Playlist({
         stacked
         videos={videos.map((video) => videoOfList(video, false))}
         strings={{ ...PLAYLIST_STRINGS, play: "Play" }}
-        actions={share != null && <Share title={title} share={share} large />}
+        actions={share != null && <ShareButton title={title} share={share} large />}
         onPlay={(video) => navigate(capabilities, { href: video.href })}
       />
     </Shell>
@@ -2214,7 +2221,7 @@ export function ListedProject({
   };
   return (
     <Shell capabilities={capabilities} bar={bar} head={head}>
-      <PageHeader title={name} below={<ProjectCounts codeMode={false} address={address} counts={counts} />} />
+      <PageHeader title={name} below={<ProjectCountsLine codeMode={false} address={address} counts={counts} />} />
       {playlists.length === 0 ? (
         <Empty title="No video yet" description="Each published video of this project shows here." />
       ) : (
@@ -2284,7 +2291,7 @@ export function Video({
   });
   return (
     <div className={`min-h-dvh bg-page-canvas ${PAGE}`}>
-      <PageHead head={head} />
+      <DocumentHead head={head} />
       <div className="flex h-[calc(100dvh-4rem)] flex-col">
         <TopBar
           capabilities={capabilities}
@@ -2306,7 +2313,7 @@ export function Video({
             href={downloads}
             onClick={(event) => follow(capabilities, event, downloads)}
           />
-          {share != null && <Share title={title} share={share} />}
+          {share != null && <ShareButton title={title} share={share} />}
         </TopBar>
         <main className="grid min-h-0 flex-1">
           <VideoFrame
@@ -2592,7 +2599,7 @@ export function Version({
                 base={base}
               />
               {bar.codeMode && base.kind === "version" && (
-                <CodeChanges capabilities={capabilities} address={address} base={base} changes={codeChanges} />
+                <ChangedCode capabilities={capabilities} address={address} base={base} changes={codeChanges} />
               )}
             </>
           )}
@@ -2691,7 +2698,7 @@ export function Watch({
   return (
     <div className={`min-h-dvh bg-page-canvas ${PAGE}`}>
       <div className="flex h-[calc(100dvh-4rem)] flex-col">
-        <PageHead head={head} />
+        <DocumentHead head={head} />
         <TopBar
           capabilities={capabilities}
           full

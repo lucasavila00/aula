@@ -1,7 +1,7 @@
 // The web app asks the server if it has a new version (ADR 43). A chunk of the web app that is
 // missing (missing-chunks.ts) and a message of the player (player-messages.ts) both use `versionCheck`.
 
-import type { RouterOptions } from "aula-inertia/react";
+import type { VisitOptions } from "aula-inertia/react";
 
 /** Asks for a new version. The page loads in full when there is one, else `stays` runs. */
 export type AskVersion = (stays: () => void) => void;
@@ -11,7 +11,7 @@ export type AskVersion = (stays: () => void) => void;
  * on the page: it is a partial reload with none of the props, because a new URL of the frame of a
  * video would load the player again.
  * One question runs at a time. */
-export function versionCheck(visit: (url: string, options: RouterOptions) => void, url: () => string): AskVersion {
+export function versionCheck(visit: (url: string, options: VisitOptions) => void, url: () => string): AskVersion {
   let waiting: (() => void)[] | null | undefined = null;
   return (stays) => {
     if (waiting != null) {

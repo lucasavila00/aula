@@ -1,7 +1,7 @@
 // The link of a draft, by its name.
 import type { Capabilities } from "@beff/diy";
 import { Link } from "@cloudflare/kumo";
-import { Link as InertiaLink } from "aula-inertia/react";
+import { InertiaLink } from "aula-inertia/react";
 
 import type { CloudInertiaCapability } from "./capabilities.ts";
 

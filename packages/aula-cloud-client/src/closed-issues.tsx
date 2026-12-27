@@ -2,7 +2,7 @@
 // shows: nobody writes on a closed issue.
 import type { Capabilities } from "@beff/diy";
 import { Badge, Button, Link, Text } from "@cloudflare/kumo";
-import { Link as InertiaLink, useAction } from "aula-inertia/react";
+import { InertiaLink, useAction } from "aula-inertia/react";
 import { type ReactNode, type Ref, useState } from "react";
 
 import type { CloudInertiaCapability } from "./capabilities.ts";

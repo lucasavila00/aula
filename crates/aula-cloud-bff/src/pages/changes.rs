@@ -5,7 +5,7 @@
 use aula_cloud_contract::{
     Base, BeforeAfter, Changes, ChapterChange, HeadChange, ParagraphChange, VideoChange,
 };
-use aula_cloud_s2s_contract::{Base as BaseOf, CommitId};
+use aula_cloud_s2s_contract::{BaseOf, CommitId};
 use aula_cloud_store::projects::Project;
 use aula_cloud_store::records::VersionRow;
 use aula_cloud_store::stored::{SiteFile, changes_line};

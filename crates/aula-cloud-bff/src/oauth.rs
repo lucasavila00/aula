@@ -14,7 +14,7 @@
 //! It is our own: the core of `oxide-auth` has had no release since June 2024, and the newer crates have
 //! almost no users.
 
-mod authorize;
+pub mod authorize;
 mod client;
 mod token;
 
@@ -29,8 +29,6 @@ use axum::response::{IntoResponse, Response};
 use futures_util::StreamExt as _;
 use serde_json::json;
 
-#[cfg(test)]
-pub use self::authorize::tests as sign_ins;
 pub use self::authorize::{authorize, callback};
 use crate::answer::{Failure, text};
 use crate::pages::WebApp;

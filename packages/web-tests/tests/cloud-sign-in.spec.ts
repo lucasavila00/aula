@@ -4,7 +4,7 @@ import { mkdtempDisposable, readFile, writeFile } from "node:fs/promises";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { text as textOf } from "node:stream/consumers";
+import * as consumers from "node:stream/consumers";
 import { setTimeout } from "node:timers/promises";
 
 import { expect } from "@playwright/test";
@@ -193,7 +193,7 @@ async function plainIssuer(
       send(answer == null ? 404 : 200, answer?.(issuer) ?? {});
       return;
     }
-    const form = new URLSearchParams(await textOf(request));
+    const form = new URLSearchParams(await consumers.text(request));
     const { client, refresh, status } = await next(form);
     if (status != null && status !== 200) {
       send(status, { error: "invalid_grant" });

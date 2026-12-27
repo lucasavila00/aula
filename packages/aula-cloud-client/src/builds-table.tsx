@@ -2,14 +2,14 @@
 import type { Capabilities } from "@beff/diy";
 import { Empty, LayerCard, Link, Table, Text } from "@cloudflare/kumo";
 import { ClockIcon } from "@phosphor-icons/react";
-import { Link as InertiaLink, navigate } from "aula-inertia/react";
+import { InertiaLink, navigate } from "aula-inertia/react";
 import type { ReactNode } from "react";
 
 import { BuildMenu } from "./active-build.tsx";
 import type { CalendarCapability, CloudInertiaCapability } from "./capabilities.ts";
 import { FactsLine } from "./facts-line.tsx";
 import type { BuildsProps, ListedBuild, QueuedBuild } from "./generated/contract.ts";
-import { BranchRef, BuildState, CommitRef, StateIcon, stateText, WarningCount } from "./git-parts.tsx";
+import { BranchRef, BuildStateLabel, CommitRef, StateIcon, stateText, WarningBadge } from "./git-parts.tsx";
 import { LocalTime } from "./local-time.tsx";
 import { PageAfterControls } from "./page-controls.tsx";
 import { actorOf, duration, isActive, plural } from "./page-texts.ts";
@@ -103,7 +103,7 @@ function BuildItem({
     <Table.Row className="cursor-pointer align-top hover:bg-kumo-tint" onClick={() => navigate(capabilities, link)}>
       <Table.Cell>
         <div className="flex">
-          <BuildState
+          <BuildStateLabel
             capabilities={capabilities}
             address={address}
             build={build}
@@ -149,7 +149,7 @@ function BuildItem({
                       ),
                     },
                   ]),
-              ...(warningCount === 0 ? [] : [{ id: "warnings", fact: <WarningCount count={warningCount} /> }]),
+              ...(warningCount === 0 ? [] : [{ id: "warnings", fact: <WarningBadge count={warningCount} /> }]),
             ]}
           />
           {note != null && note !== "" && <span>{note}</span>}

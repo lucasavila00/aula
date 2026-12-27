@@ -26,7 +26,7 @@ use std::fmt;
 
 pub use aula_cloud_contract::CommitId;
 pub use calls::{
-    Base, BranchOf, BuildHead, Call, ChangesOf, CloseDraft, Log, MakeRepository, NoBuild,
+    BaseOf, BranchOf, BuildHead, Call, ChangesOf, CloseDraft, Log, MakeRepository, NoBuild,
     OneCommit, Paths, Publish, READ_FILE, ReadFile, SquashedBy, Tree, VersionCommits,
 };
 pub use contract::contract;

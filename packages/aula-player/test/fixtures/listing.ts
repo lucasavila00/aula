@@ -18,7 +18,7 @@ export const video = (
 });
 
 /** The playlist `id` titled `title`, with `videos`. */
-export const playlist = (
+export const playlistOf = (
   id: string,
   title: string,
   videos: SiteListVideo[],
@@ -35,7 +35,7 @@ export const playlistListing = (title: string, videos: SiteListVideo[]): Listing
   root: "playlist",
   title,
   description: null,
-  playlists: [playlist("course", title, videos)],
+  playlists: [playlistOf("course", title, videos)],
 });
 
 /** A site whose root is a library titled `title`, with `all` its playlists. */

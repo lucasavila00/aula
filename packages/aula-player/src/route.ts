@@ -7,7 +7,7 @@
 
 import { type ViewName, VIEWS } from "aula-engine";
 
-import type { Start } from "./timeline.ts";
+import type { Paragraph } from "aula-engine/contract";
 
 /** The place of a URL: its video (null: the list) and its view. */
 export interface Place {
@@ -30,7 +30,7 @@ export function placeAt(pathname: string, root: string): Place {
 /** The place where the first video starts: `chapterNumber` and `paragraph` of the query `search` of the URL of the
  * page. The host writes them (docs/contracts/build-play.md). The page reads them one time, when it opens, and
  * nothing in the page writes them. Null: at 0:00. */
-export function startOf(search: string): Start | null | undefined {
+export function startOf(search: string): Paragraph | null | undefined {
   const query = new URLSearchParams(search);
   const chapterNumber = Number(query.get("chapterNumber"));
   return chapterNumber > 0 ? { chapterNumber, number: Number(query.get("paragraph")) } : null;

@@ -8,18 +8,20 @@ use std::path::{Component, Path};
 use aula_contract::{BUILD_JSON, BuildEnd, BuildJson, BuiltSite, CONTRACT, Finding};
 use serde_json::Value;
 
-use crate::{Failure, State};
+use crate::{BuildFailure, State};
 
 /// The result file, as the program wrote it.
 pub struct Read(BuildJson);
 
 impl Read {
     /// The failure of a result file that is not one.
-    pub fn none(why: impl fmt::Display) -> Failure {
-        Failure::failed(format!("aula build-cloud wrote no {BUILD_JSON} of the contract: {why}"))
+    pub fn none(why: impl fmt::Display) -> BuildFailure {
+        BuildFailure::failed(format!(
+            "aula build-cloud wrote no {BUILD_JSON} of the contract: {why}"
+        ))
     }
 
-    pub fn parse(text: &[u8]) -> Result<Self, Failure> {
+    pub fn parse(text: &[u8]) -> Result<Self, BuildFailure> {
         let value: Value = serde_json::from_slice(text).map_err(Self::none)?;
         let contract = value["contract"].as_u64();
         if let Some(contract) = contract.filter(|contract| *contract != CONTRACT) {
@@ -29,7 +31,7 @@ impl Read {
             } else {
                 "update aula-cloud"
             };
-            return Err(Failure::failed(format!(
+            return Err(BuildFailure::failed(format!(
                 "aula {aula} writes contract {contract}: this install reads contract {CONTRACT}: {fix}"
             )));
         }
@@ -42,17 +44,17 @@ impl Read {
     }
 
     /// The site that aula `version` made, or the errors of the build.
-    pub fn built(self, version: &str) -> Result<BuiltSite, Failure> {
+    pub fn built(self, version: &str) -> Result<BuiltSite, BuildFailure> {
         let site = match self.0.end {
             BuildEnd::Built(site) => site,
             BuildEnd::Failed { errors } | BuildEnd::Stopped { errors } if errors.is_empty() => {
                 return Err(Self::none("a build with no video has no error"));
             }
             BuildEnd::Stopped { errors } => {
-                return Err(Failure { state: State::Stopped, errors, printed: true });
+                return Err(BuildFailure { state: State::Stopped, errors, printed: true });
             }
             BuildEnd::Failed { errors } => {
-                return Err(Failure { printed: true, ..Failure::check(errors) });
+                return Err(BuildFailure { printed: true, ..BuildFailure::check(errors) });
             }
         };
         if self.0.aula != version {
@@ -72,7 +74,7 @@ impl Read {
             }
             // The activity has the title of a video in a JSONB, which refuses this character.
             if video.title.contains('\0') {
-                return Err(Failure::failed(format!(
+                return Err(BuildFailure::failed(format!(
                     "the title of the video {id} has the character NUL"
                 )));
             }

@@ -540,7 +540,7 @@ fn show(
         props.remove(once.prop);
     }
     let version = app.version();
-    let page = PageObject { component, props, url, version, once };
+    let page = PageObject { component, props, url, version, once_props: once };
     let json = serde_json::to_string(&page)?;
     let vary = (VARY, HeaderValue::from_static("X-Inertia"));
     Ok(if request.is_visit() {

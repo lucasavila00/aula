@@ -11,7 +11,7 @@ use std::fs::{self, File};
 use std::io;
 use std::path::Path;
 
-use aula_cloud_build::{Failure as Unbuilt, Site, Work};
+use aula_cloud_build::{BuildFailure, Site, Work};
 use aula_cloud_store::Failure;
 use aula_cloud_store::bucket::{Bucket, hash_of};
 use aula_cloud_store::projects::ProjectId;
@@ -27,8 +27,8 @@ const LARGEST: u64 = 500_000_000;
 /// How many files a build sends at the same time.
 const AT_ONCE: usize = 16;
 
-fn refused(why: &str) -> Unbuilt {
-    Unbuilt::failed(format!("the site of aula build-cloud is refused: {why}"))
+fn refused(why: &str) -> BuildFailure {
+    BuildFailure::failed(format!("the site of aula build-cloud is refused: {why}"))
 }
 
 /// Sends the new files of `site`, a site of the project `project`: the hash of its site file.
@@ -37,9 +37,9 @@ pub async fn send(
     work: &Work,
     project: &ProjectId,
     site: Site,
-) -> Result<String, Unbuilt> {
+) -> Result<String, BuildFailure> {
     let bucket = &server.store.bucket;
-    let lost = |error: Failure| Unbuilt::stopped(causes(&*error));
+    let lost = |error: Failure| BuildFailure::stopped(causes(&*error));
     let Site { aula, built, out, .. } = site;
     let keys = |folder: &str, names: Vec<&String>| {
         names.into_iter().map(|name| format!("{folder}/{name}")).collect::<Vec<_>>()
@@ -90,7 +90,7 @@ pub async fn send(
     }
     let project = project.key().to_owned();
     let site = SiteFile { project, aula, site: built.site, videos: built.videos };
-    let site = serde_json::to_vec(&site).map_err(Unbuilt::stopped)?;
+    let site = serde_json::to_vec(&site).map_err(BuildFailure::stopped)?;
     bucket.keep(SITES, site).await.map_err(lost)
 }
 
@@ -107,7 +107,7 @@ async fn missing(bucket: &Bucket, mut keys: Vec<String>) -> Result<Vec<String>, 
 }
 
 /// Refuses the file `key` of `folder` when its name, with no extension, is not the hash of its bytes.
-fn check_name(folder: &Path, key: &str) -> Result<(), Unbuilt> {
+fn check_name(folder: &Path, key: &str) -> Result<(), BuildFailure> {
     let path = folder.join(key);
     let hash = hash_of(File::open(&path)?)?;
     if path.file_prefix().is_some_and(|name| *name == *hash) {

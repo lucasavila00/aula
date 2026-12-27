@@ -2,6 +2,6 @@
 
 import { createLink } from "@tanstack/react-router";
 
-import { UpLink as PlainUpLink } from "aula-ui/up-link";
+import { UpLink } from "aula-ui/up-link";
 
-export const UpLink = createLink(PlainUpLink);
+export const RouterUpLink = createLink(UpLink);

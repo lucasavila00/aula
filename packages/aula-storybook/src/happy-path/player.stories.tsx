@@ -3,7 +3,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 
 import { Skeleton } from "../splash/skeleton.tsx";
-import { modeOf, Overview as Steps } from "./overview.tsx";
+import { modeOf, StorySteps } from "./overview.tsx";
 import { type Moment, PlayerAt } from "./player.tsx";
 
 const TITLE = "Player happy path";
@@ -20,7 +20,7 @@ const at = (name: string, moment: Moment) =>
 
 export const Overview: Story = {
   render: (_, { globals }) => (
-    <Steps
+    <StorySteps
       title={TITLE}
       steps={{
         Loading,

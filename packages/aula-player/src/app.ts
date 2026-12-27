@@ -30,10 +30,9 @@ import { uiStrings, type UiStrings } from "./ui-catalog/index.ts";
 import { markup } from "./markup.ts";
 import type { LoadReact } from "./shell.ts";
 import type { Paragraph, Writing } from "aula-engine/contract";
-import { bugReport } from "./report.ts";
+import { playerBugReport } from "./report.ts";
 import type { Place, Router } from "./route.ts";
 import { createPlayer } from "./player.ts";
-import type { Start } from "./timeline.ts";
 import { playerEvents } from "./player-events.ts";
 import { getSplashMemoized } from "./splash/splash.ts";
 import { getSideMemoized } from "./page-views.ts";
@@ -50,7 +49,7 @@ import {
   type ProjectEffect,
   next,
   pageView,
-  start as startProject,
+  startProject,
   type ProjectState,
   type ProjectEvent,
 } from "./project-state.ts";
@@ -68,7 +67,7 @@ interface Opening {
   /** The first video plays. */
   plays: boolean;
   /** Where the first video starts. Null: at 0:00. */
-  first: Start | null | undefined;
+  first: Paragraph | null | undefined;
 }
 
 /** The app of a page: its start on the URL. */
@@ -99,7 +98,7 @@ export function pageApp(capabilities: PageCapabilities, site: PageStart, loadRea
    * the URL, and says if the first video plays (`firstPlays`) and where it starts (`firstAt`). */
   let state: ProjectState = startProject(null, "video");
   let firstPlays = false;
-  let firstAt: Start | null | undefined = null;
+  let firstAt: Paragraph | null | undefined = null;
   // The UI (src/ui/) does the effects of the settings through the app: for a pick of a voice, the player's
   // wait for the new voice, and the video with it.
   const page = new Page(
@@ -178,7 +177,7 @@ export function pageApp(capabilities: PageCapabilities, site: PageStart, loadRea
       {
         reload: capabilities.page.reload,
         report: () =>
-          bugReport({
+          playerBugReport({
             tag,
             commit,
             url: capabilities.document.URL,

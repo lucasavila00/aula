@@ -42,7 +42,7 @@ import {
   type ItemId,
   level,
   setting,
-  start as startState,
+  startState,
   type UiEvent,
 } from "./ui/state.ts";
 import { createUi, type Ui } from "./ui/ui.ts";

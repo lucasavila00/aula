@@ -50,14 +50,12 @@ export const paragraphStart = (
   { chapterNumber, number }: Paragraph,
 ): number | null | undefined => (number > 0 ? chapters[chapterNumber]?.cues[number]?.start.seconds : null);
 
-/** The place where a video starts: a paragraph of a chapter, or the start of the chapter (`number` 0). */
-export type Start = Paragraph;
-
-/** `start` in video seconds: the start of its chapter when the chapter has no such paragraph. Null: the video
+/** `start` (the place where a video starts: a paragraph of a chapter, or the start of the chapter when its `number` is 0)
+ * in video seconds: the start of its chapter when the chapter has no such paragraph. Null: the video
  * has no such chapter. */
 export const startSecond = (
   chapters: readonly (SpokenChapters[number] & { readonly start: { readonly seconds: number } })[],
-  start: Start,
+  start: Paragraph,
 ): number | null | undefined => paragraphStart(chapters, start) ?? chapters[start.chapterNumber]?.start.seconds;
 
 /** The played part of a seek bar `pixels` wide at `share` (0 to 1), in whole pixels. */

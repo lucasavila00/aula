@@ -10,7 +10,7 @@ use ssri::{Integrity, IntegrityChecker};
 use tokio::io::AsyncWriteExt as _;
 use url::Url;
 
-use crate::{Failure, Install, REGISTRY};
+use crate::{BuildFailure, Install, REGISTRY};
 
 /// What the registry says of a version of a package.
 #[derive(Deserialize)]
@@ -35,22 +35,24 @@ pub async fn package(
     name: &str,
     version: &str,
     folder: &Path,
-) -> Result<PathBuf, Failure> {
+) -> Result<PathBuf, BuildFailure> {
     let (about, archive) = (folder.join("package.json"), folder.join("package.tgz"));
     download(&install.http, &at(install, &format!("{name}/{version}"))?, &about, |_| ()).await?;
     let id = format!("{name}@{version}");
-    let Published { dist } = serde_json::from_slice(&tokio::fs::read(about).await?)
-        .map_err(|error| Failure::failed(format!("the package.json of {id} on npm: {error}")))?;
+    let Published { dist } =
+        serde_json::from_slice(&tokio::fs::read(about).await?).map_err(|error| {
+            BuildFailure::failed(format!("the package.json of {id} on npm: {error}"))
+        })?;
     let Some(path) = dist.tarball.strip_prefix(REGISTRY) else {
-        return Err(Failure::failed(format!("{id} is not in {REGISTRY}")));
+        return Err(BuildFailure::failed(format!("{id} is not in {REGISTRY}")));
     };
     tarball(install, &at(install, path)?, dist.integrity, &id, &archive).await?;
     Ok(archive)
 }
 
 /// The URL of `path` in the registry. Not `Url::join`: the path can be a whole URL.
-fn at(install: &Install, path: &str) -> Result<Url, Failure> {
-    Url::parse(&format!("{}{path}", install.registry)).map_err(Failure::stopped)
+fn at(install: &Install, path: &str) -> Result<Url, BuildFailure> {
+    Url::parse(&format!("{}{path}", install.registry)).map_err(BuildFailure::stopped)
 }
 
 /// Downloads the tarball at `url` to the new file `archive`. Its bytes must have `integrity`, which is that of the
@@ -61,15 +63,15 @@ pub async fn tarball(
     integrity: Integrity,
     of: &str,
     archive: &Path,
-) -> Result<(), Failure> {
+) -> Result<(), BuildFailure> {
     if integrity.hashes.is_empty() {
-        return Err(Failure::failed(format!("{of} has no integrity")));
+        return Err(BuildFailure::failed(format!("{of} has no integrity")));
     }
     let mut checker = IntegrityChecker::new(integrity);
     download(&install.http, url, archive, |bytes| checker.input(bytes)).await?;
     match checker.result() {
         Ok(_) => Ok(()),
-        Err(_) => Err(Failure::failed(format!("{url} does not have the integrity of {of}"))),
+        Err(_) => Err(BuildFailure::failed(format!("{url} does not have the integrity of {of}"))),
     }
 }
 
@@ -91,13 +93,13 @@ pub async fn download(
     url: &Url,
     to: &Path,
     mut see: impl FnMut(&[u8]),
-) -> Result<(), Failure> {
-    let lost = |error: reqwest::Error| Failure::stopped(causes(&error));
+) -> Result<(), BuildFailure> {
+    let lost = |error: reqwest::Error| BuildFailure::stopped(causes(&error));
     let mut answer = http.get(url.clone()).send().await.map_err(lost)?;
     match answer.status() {
         StatusCode::OK => {}
-        StatusCode::NOT_FOUND => return Err(Failure::failed(format!("{url} gave 404"))),
-        status => return Err(Failure::stopped(format!("{url} gave {}", status.as_u16()))),
+        StatusCode::NOT_FOUND => return Err(BuildFailure::failed(format!("{url} gave 404"))),
+        status => return Err(BuildFailure::stopped(format!("{url} gave {}", status.as_u16()))),
     }
     let mut file = tokio::fs::File::create_new(to).await?;
     while let Some(bytes) = answer.chunk().await.map_err(lost)? {

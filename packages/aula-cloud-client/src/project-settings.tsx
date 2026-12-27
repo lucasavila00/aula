@@ -7,7 +7,7 @@ import { useAction } from "aula-inertia/react";
 import { type FormEvent, useId, useState } from "react";
 
 import type { CloudInertiaCapability } from "./capabilities.ts";
-import { DoneBy } from "./done-by.tsx";
+import { DoneByLine } from "./done-by.tsx";
 import { type ProjectHead, projectErrorsParser, type TopBarData, type Visibility } from "./generated/contract.ts";
 import { DeleteDialog } from "./kumo/artifacts/artifacts-actions.tsx";
 import { Part } from "./part.tsx";
@@ -165,7 +165,7 @@ function WhoCanWatch({
       />
       <Text variant="secondary" id={about}>
         {MEANS[visibility]}
-        {visibilitySet != null && <DoneBy what="Set" by={visibilitySet} />}
+        {visibilitySet != null && <DoneByLine what="Set" by={visibilitySet} />}
         {level !== "admin" && <span className="block">{ONLY_ADMIN}</span>}
       </Text>
       <LayerDialog.Alert open={asks} onOpenChange={setAsks} dismissDisabled={change.pending}>

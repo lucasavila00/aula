@@ -107,7 +107,7 @@ import {
   IDLE,
   type Look,
   next,
-  position as positionOf,
+  positionOf,
   shown,
   showsThumbnail,
   type State,
@@ -127,7 +127,7 @@ import type {
   TimelineChapter,
   VideoState,
 } from "./saved/state.ts";
-import { chapterAt, makingAt, placeAt, paragraphAt, type Start, startSecond } from "./timeline.ts";
+import { chapterAt, makingAt, placeAt, paragraphAt, startSecond } from "./timeline.ts";
 import type { FromProcessor } from "./worklet.ts";
 
 /** True when two timeline chapters show the same. */
@@ -252,7 +252,7 @@ interface Video {
   name: string;
   /** The place that `choose` or `go` asked for, until the sound plays from it or the viewer seeks. Null after
    * that. */
-  start?: Start | null | undefined;
+  start?: Paragraph | null | undefined;
   /** The times of the chapters, of their cues and of their clips. */
   video: PlayedVideo;
   /** The sound around the position. */
@@ -289,7 +289,7 @@ const partsOf = (current: Video, counts: (chapter: LoadedChapter) => boolean): S
 export interface Player {
   /** Starts watching `name` at `start` (null: at 0:00). With `play`, it plays: call it inside the click,
    * which unlocks the sound. Without, it stays paused and shows the frame there when its scene is loaded. */
-  choose(name: string, play: boolean, start?: Start | null | undefined): void;
+  choose(name: string, play: boolean, start?: Paragraph | null | undefined): void;
   toggle(): void;
   play(): void;
   pause(): void;
@@ -299,7 +299,7 @@ export interface Player {
   chapter(start: number): void;
   /** Goes to the start of a paragraph, as `choose` with a start: the position stays at that paragraph when the
    * timeline moves. */
-  go(at: Start): void;
+  go(at: Paragraph): void;
   /** The last paragraph that starts at or before the position (`paragraphAt`). */
   paragraph(): Paragraph | null | undefined;
   /** The position now, in video seconds: 0 before a video is chosen. */

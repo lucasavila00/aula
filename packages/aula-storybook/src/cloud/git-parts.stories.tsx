@@ -1,7 +1,7 @@
 // The state of a build, a commit and a branch, as each page of aula-cloud shows them. The toolbar gives the dark mode.
 import type { Meta, StoryObj } from "@storybook/react-vite";
 
-import { BranchRef, BuildState, CommitRef } from "../../../aula-cloud-client/src/git-parts.tsx";
+import { BranchRef, BuildStateLabel, CommitRef } from "../../../aula-cloud-client/src/git-parts.tsx";
 
 import { storyCapabilities } from "./inertia.tsx";
 
@@ -35,8 +35,8 @@ export const States: Story = {
         null,
       ].map((build, at) => (
         <li key={at} className="flex items-center gap-6">
-          <BuildState {...PART} build={build} link word="label" />
-          <BuildState {...PART} build={build} link />
+          <BuildStateLabel {...PART} build={build} link word="label" />
+          <BuildStateLabel {...PART} build={build} link />
         </li>
       ))}
     </ul>

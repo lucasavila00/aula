@@ -12,7 +12,7 @@ use crate::{BuildLog, ProjectErrors, Shown, TextErrors, Watched, write_component
 /// The TypeScript file: the types, their parsers, and the declaration of the web app.
 #[must_use]
 pub fn typescript() -> String {
-    let mut file = File::default();
+    let mut file = Declaration::default();
     file.table("components", write_components);
     file.table("pages", declare_pages);
     file.table("actions", declare_actions);
@@ -45,14 +45,14 @@ pub fn typescript() -> String {
 
 /// The parts of the file.
 #[derive(Default)]
-pub struct File {
+pub struct Declaration {
     types: aula_typescript::File,
     /// The names of the types that need a parser.
     checked: BTreeSet<String>,
     tables: String,
 }
 
-impl File {
+impl Declaration {
     fn table(&mut self, name: &str, write: fn(&mut Self)) {
         let _ = writeln!(self.tables, "  {name}: {{");
         write(self);

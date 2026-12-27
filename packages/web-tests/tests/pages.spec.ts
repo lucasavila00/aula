@@ -880,10 +880,8 @@ test(
 // another entry script. The tests answer the document requests with a changed index.html: the
 // script's own fetch is not a document request, so it gets the real file.
 
-const DIST = PAGES_SITE;
-
 /** The built index.html. */
-const builtPage = (): string => readFileSync(join(DIST, "index.html"), "utf8");
+const builtPage = (): string => readFileSync(join(PAGES_SITE, "index.html"), "utf8");
 
 /** index.html as an old build made it: another version, and an entry script that is not on the server. */
 const oldPage = (): string =>

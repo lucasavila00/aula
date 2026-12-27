@@ -2,7 +2,7 @@ import { afterEach, expect, test, vi } from "vitest";
 
 import type { Listing, SiteListVideo } from "aula-engine";
 import { playlistListing, video } from "../fixtures/listing.ts";
-import { type LoadedText, openPage, shown, type TestPage } from "../fixtures/page.ts";
+import { type LoadedText, openPage, showSync, type TestPage } from "../fixtures/page.ts";
 import { appRouter } from "../../src/pages/router.tsx";
 import { AULA_URL } from "../../src/markup.ts";
 import type { Moment } from "../../src/player.ts";
@@ -38,7 +38,7 @@ const ROOT_VIDEO: Listing = { ...playlistListing("Intro", [VIDEOS[0] ?? video("i
  * timeline and its paragraphs, as the build gives them). */
 async function article(): Promise<TestPage> {
   const page = await openPage("intro/article/", { intro: LOADED }, undefined, [], "en");
-  shown(() => {
+  showSync(() => {
     page.page.videos(COURSE);
     page.page.pick("intro");
     page.page.chapters(
@@ -123,7 +123,7 @@ test("the still of each paragraph (#1265): below its text, in the element of its
 test("the notice of the video (#1319, #1345) is in the title block, under the title, and at the top of the article, before its first heading, on the screen and in a print; a video with none has no such line", async () => {
   open = await article();
   expect(document.querySelectorAll(".notice")).toHaveLength(0);
-  shown(() => {
+  showSync(() => {
     open?.page.notice("Confidential — do not share");
   });
   const block = document.querySelector(".side .title-block");
@@ -134,7 +134,7 @@ test("the notice of the video (#1319, #1345) is in the title block, under the ti
   const top = document.querySelector("main article .notice");
   expect(top?.textContent).toBe("Confidential — do not share");
   expect(top?.nextElementSibling?.id).toBe("c0");
-  shown(() => {
+  showSync(() => {
     open?.page.notice(null);
   });
   expect(document.querySelectorAll(".notice")).toHaveLength(0);
@@ -142,7 +142,7 @@ test("the notice of the video (#1319, #1345) is in the title block, under the ti
 
 test("the side column order (#1393): the link up to the playlist, the title, the views, the errors, then the tab bar and the panels", async () => {
   open = await openPage("intro/", { intro: LOADED }, undefined, [], "en");
-  shown(() => {
+  showSync(() => {
     open?.page.videos(COURSE);
     open?.page.pick("intro");
     open?.page.chapters(
@@ -181,7 +181,7 @@ test("the side column order (#1393): the link up to the playlist, the title, the
 test("opened at the root with no `<base>`, a move to the article in the app keeps each link of the switch resolving to its page", async () => {
   open = await openPage("", { intro: LOADED }, undefined, [], "en");
   const { router } = open;
-  shown(() => {
+  showSync(() => {
     open?.page.videos(ROOT_VIDEO);
     open?.page.pick("intro");
     open?.page.chapters(
@@ -216,7 +216,7 @@ test("a root video, the page of a video on aula-cloud, has no way out of its fol
   for (const path of ["intro/", "intro/article/", "intro/slides/"]) {
     open?.root.unmount();
     open = await openPage(path, { intro: LOADED }, undefined, [], "en");
-    shown(() => {
+    showSync(() => {
       open?.page.videos(only);
       open?.page.pick("intro");
       open?.page.article(LOADED.paragraphs, MARKDOWN);
@@ -311,7 +311,7 @@ const at = (now: number, duration: number, chapter: number, caption: Moment["cap
 test("the Chapters panel scrolls itself to the current chapter (useReveal, #1554), and does not while the Transcript tab shows", async () => {
   open = await openPage("intro/", {}, undefined, [], "en");
   const { page } = open;
-  shown(() => {
+  showSync(() => {
     page.chapters(
       Array.from({ length: 10 }, (_, index) => ({ title: `Chapter ${String(index)}`, start: index * 10 })),
       100,
@@ -319,24 +319,24 @@ test("the Chapters panel scrolls itself to the current chapter (useReveal, #1554
   });
   const panel = element("#panel-chapters");
   layout(panel, [...panel.querySelectorAll<HTMLElement>("li > button")]);
-  shown(() => {
+  showSync(() => {
     page.render(at(65, 100, 6, null));
   });
   // Row 6 is at 300..350 in a box of 100: the box scrolls to have it in its middle.
   expect(panel.scrollTop).toBe(275);
-  shown(() => {
+  showSync(() => {
     page.render(at(15, 100, 1, null));
   });
   expect(panel.scrollTop).toBe(25);
-  shown(() => {
+  showSync(() => {
     element('[data-tab="transcript"]').click();
   });
-  shown(() => {
+  showSync(() => {
     page.render(at(85, 100, 8, null));
   });
   expect(panel.scrollTop).toBe(25);
   // The tab selected again: the panel shows the current chapter at once.
-  shown(() => {
+  showSync(() => {
     element('[data-tab="chapters"]').click();
   });
   expect(panel.scrollTop).toBe(375);
@@ -354,7 +354,7 @@ test("the Transcript panel follows the block at the position (useReveal, #1554),
     shape: new Int32Array(),
     words: [{ text: `Block ${String(index)}.`, start: time(index * 10) }],
   }));
-  shown(() => {
+  showSync(() => {
     page.chapters([{ title: "Title", start: 0 }], 80);
     page.transcript([
       {
@@ -367,15 +367,15 @@ test("the Transcript panel follows the block at the position (useReveal, #1554),
   const panel = element("#panel-transcript");
   layout(panel, [...panel.querySelectorAll<HTMLElement>("p.cue")]);
   // The panel is hidden: the block changes, but it does not scroll.
-  shown(() => {
+  showSync(() => {
     page.render(at(51, 80, 0, { chapter: 0, block: 5, word: 0 }));
   });
   expect(panel.scrollTop).toBe(0);
-  shown(() => {
+  showSync(() => {
     element('[data-tab="transcript"]').click();
   });
   expect(panel.scrollTop).toBe(225);
-  shown(() => {
+  showSync(() => {
     page.render(at(71, 80, 0, { chapter: 0, block: 7, word: 0 }));
   });
   expect(panel.scrollTop).toBe(325);

@@ -16,7 +16,7 @@ use url::Url;
 
 use crate::group::Group;
 use crate::steps::within;
-use crate::{Commit, Failure, Say, Step, Work};
+use crate::{BuildFailure, Commit, Say, Step, Work};
 
 /// The most time of the checkout.
 const TIME: Duration = Duration::from_secs(45);
@@ -29,7 +29,7 @@ pub async fn checkout(
     work: &Work,
     project: &Path,
     say: Say<'_>,
-) -> Result<(), Failure> {
+) -> Result<(), BuildFailure> {
     say(&format!("commit {} {}", commit.id, commit.subject));
     let folder = project.to_owned();
     work.blocking(move || Ok(std::fs::create_dir(folder)?)).await?;
@@ -48,7 +48,7 @@ pub async fn checkout(
         say(&plural(count, "file", "files"));
         return Ok(());
     }
-    Err(Failure::stopped(format!("git checkout of {} failed: {error}", commit.id)))
+    Err(BuildFailure::stopped(format!("git checkout of {} failed: {error}", commit.id)))
 }
 
 /// How many files `folder` has, with those of its folders.
@@ -96,28 +96,30 @@ struct Cli {
 }
 
 /// Fails when the project is not one of an aula-cloud. The web app is at `app`.
-pub fn check(app: &Url, project: &Path) -> Result<(), Failure> {
+pub fn check(app: &Url, project: &Path) -> Result<(), BuildFailure> {
     const FILE: &str = "aula.json";
-    let text = needed(project, FILE).map_err(Failure::failed)?;
+    let text = needed(project, FILE).map_err(BuildFailure::failed)?;
     let config = aula_json::read(FILE, Some(&text)).map_err(|problem| {
-        Failure::check(vec![Finding { file: Some(FILE.to_owned()), ..problem.into() }])
+        BuildFailure::check(vec![Finding { file: Some(FILE.to_owned()), ..problem.into() }])
     })?;
     if config.cloud.is_none() {
         let app = app.origin().ascii_serialization();
-        return Err(Failure::failed(format!("aula.json has no cloud: set \"cloud\": \"{app}\"")));
+        return Err(BuildFailure::failed(format!(
+            "aula.json has no cloud: set \"cloud\": \"{app}\""
+        )));
     }
     Ok(())
 }
 
 /// The version of aula that the project installed.
-pub fn version(project: &Path) -> Result<String, Failure> {
+pub fn version(project: &Path) -> Result<String, BuildFailure> {
     const CLI: &str = "node_modules/@beff/aula-cli/package.json";
     let no_cli = "the project has no @beff/aula-cli: add it to package.json";
-    let cli = json::<Cli>(project, CLI).map_err(|_| Failure::failed(no_cli))?;
+    let cli = json::<Cli>(project, CLI).map_err(|_| BuildFailure::failed(no_cli))?;
     // It is a part of a URL and of the name of a file.
     let exact = Version::parse(&cli.version).is_ok_and(|version| version.build.is_empty());
     if !exact {
-        return Err(Failure::failed(
+        return Err(BuildFailure::failed(
             "the version of the installed @beff/aula-cli is not x.y.z: install @beff/aula-cli from npm again",
         ));
     }

@@ -4,7 +4,7 @@ use std::io;
 use std::sync::Arc;
 
 use aula_cloud_s2s_contract::{
-    ASK_SPEECH, AnotherContract, AskSpeech, Base, BranchOf, BuildHead, CONTRACT, Call, ChangesOf,
+    ASK_SPEECH, AnotherContract, AskSpeech, BaseOf, BranchOf, BuildHead, CONTRACT, Call, ChangesOf,
     CloseDraft, Log, MakeRepository, OneCommit, Paths, Publish, READ_FILE, ReadFile, RepositoryId,
     SquashedBy, Tree, VersionCommits,
 };
@@ -44,7 +44,7 @@ pub fn router(server: &Arc<GitBuild>) -> io::Result<Router> {
         .merge(on(|server, OneCommit { repository, commit }| async move {
             server.git.read(&id(repository), |git| git.commit(&commit))
         }))
-        .merge(on(|server, Base { repository, commit }| async move {
+        .merge(on(|server, BaseOf { repository, commit }| async move {
             server.git.base(&id(repository), &commit).await
         }))
         .merge(on(|server, SquashedBy { repository, commit }| async move {
