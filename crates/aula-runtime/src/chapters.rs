@@ -1,5 +1,5 @@
 //! The work on the chapters of a video: the read, the run in order, the predicted times of the narration and the drawing.
-//! Other isolates do the steps (`isolates`), and native code gives the times (`voice`). The work on
+//! Other isolates run the code of the chapters (`isolates`), and native code gives the times (`voice`). The work on
 //! one video is one future.
 
 use std::cell::RefCell;
@@ -7,18 +7,18 @@ use std::sync::Arc;
 
 use aula_diagnostic::{Diagnostic, Severity};
 use aula_narration::chapters::{
-    ChapterDrawing, ChapterRead, ChapterStep, ChaptersToCheck, CheckedChapters, CheckedPasses,
-    StepWork,
+    ChapterDrawing, ChapterRead, ChaptersToCheck, CheckedChapters, CheckedPasses,
 };
 use aula_narration::cue::CueTime;
 use aula_narration::script::{Script, SpokenChapter, VideoText};
 use cached_dag::both;
+use futures_util::stream::{FuturesOrdered, StreamExt};
 use serde::de::DeserializeOwned;
 use serde_json::Value;
 
 use crate::host::{Either, Failure};
-use crate::isolates::{Answer, Pool};
-use crate::nodes::{Layer, Place};
+use crate::isolates::Answer;
+use crate::nodes::{Output, Place, Runner, VideoNode, wrong_kind};
 use crate::project::Project;
 use crate::run::{Printed, State};
 use crate::voice::{Narrator, VoiceCall};
@@ -45,10 +45,8 @@ impl From<Diagnostic> for Failed {
 
 /// The steps of the chapters of one video.
 pub struct Steps {
-    pool: Arc<Pool>,
+    runner: Runner,
     video: String,
-    /// That of the steps.
-    layer: Layer,
     /// That of the video.
     place: Place,
     /// What the code of the chapters wrote, in the order of the steps and of the chapters.
@@ -70,14 +68,13 @@ pub type Drawn = (Vec<u8>, Vec<Vec<u8>>);
 
 impl Steps {
     pub fn new(
-        pool: &Arc<Pool>,
+        runner: &Runner,
         video: &str,
-        layer: Layer,
         place: Place,
         working: Option<Box<dyn Fn(String)>>,
     ) -> Self {
-        let (pool, video) = (Arc::clone(pool), video.to_owned());
-        Self { pool, video, layer, place, printed: RefCell::default(), working }
+        let (runner, video) = (runner.clone(), video.to_owned());
+        Self { runner, video, place, printed: RefCell::default(), working }
     }
 
     /// What the code of the chapters wrote.
@@ -91,29 +88,22 @@ impl Steps {
         }
     }
 
-    /// Does the step of each chapter of `steps` at the same time, and gives what `read` makes of each answer, in the order of
-    /// the chapters. An error is the first one in that order, and not the first in time. `done` gets the number of the ones
-    /// that ended.
+    /// Awaits `answers`, one for each chapter, at the same time. All of them end, and the values are in the order of the chapters. An
+    /// error is the first one in that order, and not the first in time. `done` gets the number of the ones that ended.
     async fn all<T>(
         &self,
-        steps: impl IntoIterator<Item = (u32, StepWork)>,
+        answers: impl IntoIterator<Item = impl Future<Output = Result<Answer, Failed>>>,
         read: impl Fn(&mut Answer) -> Result<T, Failed>,
         done: impl Fn(usize, usize) -> String,
     ) -> Result<Vec<T>, Failed> {
-        let begin = |(chapter, work)| {
-            let step = ChapterStep { video: self.video.clone(), chapter, work };
-            let step = serde_json::to_string(&step).map_err(|e| Failed::Isolate(e.to_string()))?;
-            let place = Place { chapter: chapter as usize, ..self.place };
-            Ok(self.pool.step(self.layer, place, step))
-        };
-        let begun = steps.into_iter().map(begin).collect::<Result<Vec<_>, Failed>>()?;
-        let count = begun.len();
+        let mut answers: FuturesOrdered<_> = answers.into_iter().collect();
+        let count = answers.len();
         let mut ended = Vec::with_capacity(count);
-        for (i, one) in begun.into_iter().enumerate() {
-            ended.push(one.await.map_err(Failed::Isolate).and_then(|mut answer| {
+        while let Some(answer) = answers.next().await {
+            ended.push(answer.and_then(|mut answer| {
                 let made = read(&mut answer);
                 self.printed.borrow_mut().extend(answer.printed);
-                self.say(|| done(i + 1, count));
+                self.say(|| done(ended.len() + 1, count));
                 made
             }));
         }
@@ -121,26 +111,49 @@ impl Steps {
         ended.into_iter().collect()
     }
 
+    fn place(&self, chapter: u32) -> Place {
+        Place { chapter: chapter as usize, ..self.place }
+    }
+
     async fn read(&self, chapters: &[u32]) -> Result<Vec<ChapterRead>, Failed> {
-        let steps = chapters.iter().map(|&chapter| (chapter, StepWork::Read));
+        let answer = async |&chapter: &u32| {
+            let node = VideoNode::ReadChapter { video: self.video.clone(), chapter };
+            match self.runner.run(self.place(chapter), node).await? {
+                Output::ReadChapter(answer) => Ok(answer),
+                _ => Err(wrong_kind()),
+            }
+        };
         let done = |done, count| format!("read {done}/{count} chapters");
-        self.all(steps, |answer| of_json(&answer.value), done).await
+        self.all(chapters.iter().map(answer), |answer| of_json(&answer.value), done).await
     }
 
     async fn order(&self, passes: &[CheckedPasses]) -> Result<Vec<Vec<Diagnostic>>, Failed> {
-        let step = |one: &CheckedPasses| (one.chapter, StepWork::Order { text: one.text.clone() });
+        let answer = async |one: &CheckedPasses| {
+            let (video, chapter, text) = (self.video.clone(), one.chapter, one.text.clone());
+            let node = VideoNode::OrderChapter { video, chapter, text };
+            match self.runner.run(self.place(chapter), node).await? {
+                Output::OrderChapter(answer) => Ok(answer),
+                _ => Err(wrong_kind()),
+            }
+        };
         let done = |done, count| format!("ran {done}/{count} chapters");
-        self.all(passes.iter().map(step), |answer| of_json(&answer.value), done).await
+        self.all(passes.iter().map(answer), |answer| of_json(&answer.value), done).await
     }
 
     /// Draws each chapter of `drawings` on its narration.
     pub async fn draw(&self, drawings: Vec<(u32, ChapterDrawing)>) -> Result<Vec<Drawn>, Failed> {
-        let steps = drawings.into_iter().map(|(chapter, one)| (chapter, StepWork::Draw(one)));
+        let answer = async |(chapter, drawing)| {
+            let node = VideoNode::DrawChapter { video: self.video.clone(), chapter, drawing };
+            match self.runner.run(self.place(chapter), node).await? {
+                Output::DrawChapter(answer) => Ok(answer),
+                _ => Err(wrong_kind()),
+            }
+        };
         let done = |done, count| format!("drew {done}/{count} chapters");
         let taken = |answer: &mut Answer| {
             Ok((std::mem::take(&mut answer.value), std::mem::take(&mut answer.bytes)))
         };
-        self.all(steps, taken, done).await
+        self.all(drawings.into_iter().map(answer), taken, done).await
     }
 }
 

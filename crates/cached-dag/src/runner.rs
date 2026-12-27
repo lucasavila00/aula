@@ -9,27 +9,39 @@ use std::cell::Cell;
 use std::future::{Future, pending, poll_fn};
 use std::panic::{AssertUnwindSafe, catch_unwind, resume_unwind};
 use std::pin::pin;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, PoisonError};
 use std::task::Poll;
+use std::thread;
 
 use futures_util::future::{Either, select};
 use futures_util::stream::{FuturesOrdered, StreamExt};
+use tokio::sync::oneshot;
 use tokio::task::{JoinHandle, spawn_blocking};
 
+use crate::queue::{AnswerTo, Given, NewWorker, Started, no_output};
 use crate::{Error, Node, Queue};
+
+/// The stack of the thread of a worker: an interpreter uses more of it than other code.
+const STACK: usize = 4 << 20;
 
 /// Runs the nodes of one run.
 pub struct Runner<N: Node> {
     queue: Arc<Queue<N>>,
     run: u64,
     context: Arc<N::Context>,
+    /// Those of the workers.
+    threads: Arc<Mutex<Vec<thread::JoinHandle<()>>>>,
 }
 
 // `derive` needs a node that is `Clone`.
 impl<N: Node> Clone for Runner<N> {
     fn clone(&self) -> Self {
-        let (queue, context) = (Arc::clone(&self.queue), Arc::clone(&self.context));
-        Self { queue, run: self.run, context }
+        Self {
+            queue: Arc::clone(&self.queue),
+            run: self.run,
+            context: Arc::clone(&self.context),
+            threads: Arc::clone(&self.threads),
+        }
     }
 }
 
@@ -37,10 +49,12 @@ impl<N: Node> Runner<N> {
     /// That of the run `run`, a number that no other run of `queue` has. Each node of the run gets `context`.
     #[must_use]
     pub fn new(queue: &Arc<Queue<N>>, run: u64, context: N::Context) -> Self {
-        Self { queue: Arc::clone(queue), run, context: Arc::new(context) }
+        let (queue, context) = (Arc::clone(queue), Arc::new(context));
+        Self { queue, run, context, threads: Arc::default() }
     }
 
-    /// Runs `node` on a thread of its own, when the queue lets it start. `place` is its place among the nodes of its layer.
+    /// Runs `node` when the queue lets it start: on a thread of its own, or in a worker of the run ([`Node::in_worker`]). `place`
+    /// is its place among the nodes of its layer.
     ///
     /// The node is ready: it has all its inputs, so it goes into the queue now. All that it depends on, such as a download or the
     /// output of another node, is an `await` before this call, with no place and no memory.
@@ -49,15 +63,47 @@ impl<N: Node> Runner<N> {
     ///
     /// The node failed or panicked, or its memory is more than the budget of the queue.
     pub async fn run(&self, place: N::Place, node: N) -> Result<N::Output, N::Failed> {
-        let entry = self.queue.enter(self.run, place, &node).await.map_err(Error::TooLarge)?;
-        let context = Arc::clone(&self.context);
-        let made = joined(spawn_blocking(move || {
-            let made = catch_unwind(AssertUnwindSafe(|| node.run(&context)));
-            (made.unwrap_or_else(|panic| Err(Error::Panic(panic).into())), entry)
-        }));
+        let entered = self.queue.enter(self.run, place, &node).await;
+        let (entry, started) = entered.map_err(Error::TooLarge)?;
         // The place comes back here, on the thread of the futures: no node starts between an error and `in_order`.
-        let (made, _entry) = made.await.unwrap_or_else(|panic| resume_unwind(panic));
+        let (made, _entry) = match started {
+            Started::Thread => {
+                let context = Arc::clone(&self.context);
+                let made = joined(spawn_blocking(move || {
+                    let made = catch_unwind(AssertUnwindSafe(|| node.run(&context)));
+                    (made.unwrap_or_else(|panic| Err(Error::Panic(panic).into())), entry)
+                }));
+                made.await.unwrap_or_else(|panic| resume_unwind(panic))
+            }
+            Started::Worker { nodes, new } => {
+                let (answer, made) = oneshot::channel();
+                let given = Given { node, waits: AnswerTo { answer, entry } };
+                let _ = nodes.send(given);
+                if let Some(new) = new {
+                    self.start(new);
+                }
+                made.await.map_err(|_| no_output())?
+            }
+        };
         made
+    }
+
+    /// Starts the thread of a worker.
+    fn start(&self, worker: NewWorker<N>) {
+        let context = Arc::clone(&self.context);
+        let thread = thread::Builder::new().stack_size(STACK).spawn(move || worker.work(&context));
+        // As `thread::spawn`, which gives no stack size.
+        let thread = thread.expect("the system starts a thread");
+        let mut threads = self.threads.lock().unwrap_or_else(PoisonError::into_inner);
+        threads.retain(|thread| !thread.is_finished());
+        threads.push(thread);
+    }
+
+    /// Call it at the end of the run: its workers get no other node. The threads that it gives end after their last node.
+    #[must_use = "a thread can still do a node"]
+    pub fn end_workers(&self) -> Vec<thread::JoinHandle<()>> {
+        self.queue.end_workers(self.run);
+        std::mem::take(&mut *self.threads.lock().unwrap_or_else(PoisonError::into_inner))
     }
 }
 
@@ -139,9 +185,60 @@ mod tests {
     use tokio::time::timeout;
 
     use super::*;
+    use crate::Worker;
 
     /// A node of a test: a closure. A real program has an enum.
     struct Work(Box<dyn FnOnce() -> Result<(), String> + Send>);
+
+    /// A node that a worker does: it gives the number of the nodes that the worker did before it.
+    enum Step {
+        Count,
+        Fail,
+        /// The worker does no other node.
+        Last,
+    }
+
+    impl Node for Step {
+        /// Whether no worker can start.
+        type Context = bool;
+        type Place = ();
+        type Output = usize;
+        type Failed = String;
+
+        fn name(&self) -> &'static str {
+            "a step"
+        }
+        fn layer(&self) -> u8 {
+            0
+        }
+        fn in_worker(&self) -> bool {
+            true
+        }
+        fn memory(&self) -> u64 {
+            MB
+        }
+        fn run(self, _: &bool) -> Result<usize, String> {
+            unreachable!("a worker does each step")
+        }
+        fn work(worker: &Worker<Self>, broken: &bool) -> Result<(), String> {
+            if *broken {
+                return Err("no worker".to_owned());
+            }
+            let mut count = 0;
+            while let Some(step) = worker.next() {
+                let last = matches!(step, Self::Last);
+                if matches!(step, Self::Fail) {
+                    return Err("the step".to_owned());
+                }
+                worker.made(Ok(count), !last);
+                if last {
+                    break;
+                }
+                count += 1;
+            }
+            Ok(())
+        }
+    }
 
     impl Node for Work {
         type Context = ();
@@ -198,7 +295,7 @@ mod tests {
 
     /// The runner of a run on a computer with `cores` cores.
     fn runner(cores: usize) -> Runner<Work> {
-        Runner::new(&Arc::new(Queue::new(cores, 16 << 30, 0, 0)), 1, ())
+        Runner::new(&Arc::new(Queue::new(cores, 16 << 30, 0)), 1, ())
     }
 
     /// What `work` gives. It fails when `what` does not come.
@@ -294,6 +391,28 @@ mod tests {
         let made = ends("the error", in_order(chapters));
         assert_eq!(made, Err("the chapter 1".to_owned()));
         assert_eq!(log.take(), ["the chapter 2 ends"]);
+    }
+
+    #[test]
+    fn a_worker_does_the_steps_of_a_run_until_an_error_or_its_last_step() {
+        let queue = Arc::new(Queue::new(1, 16 << 30, 0));
+        let runner = Runner::new(&queue, 1, false);
+        let made = ends("the steps", async {
+            let mut made = Vec::new();
+            for step in [Step::Count, Step::Count, Step::Fail, Step::Count, Step::Last, Step::Count] {
+                made.push(runner.run((), step).await);
+            }
+            made
+        });
+        let failed = Err("the step".to_owned());
+        assert_eq!(made, [Ok(0), Ok(1), failed, Ok(0), Ok(1), Ok(0)]);
+        // The last worker waits for a step.
+        for thread in runner.end_workers() {
+            thread.join().expect("the worker ends");
+        }
+        let broken = Runner::new(&queue, 2, true);
+        let made = ends("the error of the start", broken.run((), Step::Count));
+        assert_eq!(made, Err("no worker".to_owned()));
     }
 
     #[test]

@@ -19,7 +19,7 @@ use super::Checking;
 use crate::chapters::{Checked, Failed, Steps, checked, is_error, of_json};
 use crate::draw::{Scene, make_folder, write};
 use crate::host::remove;
-use crate::nodes::{Layer, Place, VideoNode};
+use crate::nodes::{Place, VideoNode};
 
 /// The end of the command after the errors of the thumbnail.
 fn stopped(problems: Vec<Diagnostic>) -> CheckEnd {
@@ -73,7 +73,7 @@ impl Checking {
             keeps: DrawKeeps::Pictures,
             failed: loaded.findings.iter().any(is_error),
         };
-        let steps = Steps::new(&self.pool, id, Layer::Check, Place::default(), None);
+        let steps = Steps::new(&self.runner, id, Place::default(), None);
         let made = checked(&steps, &self.narrator, check).await;
         self.print(steps.printed());
         let Checked { chapters: passes, drawn, .. } = made?;

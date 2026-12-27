@@ -42,7 +42,7 @@ use crate::Files;
 use crate::chapters::{Failed, Steps};
 use crate::draw::{Scene, make_folder, write};
 use crate::host::Failure;
-use crate::nodes::{Layer, Output, Place, VideoNode, wrong_kind};
+use crate::nodes::{Output, Place, VideoNode, wrong_kind};
 use crate::run::Printed;
 
 /// The seconds of a scene of the texts of the slides that show one paragraph.
@@ -463,7 +463,7 @@ impl Checking {
             }
         };
 
-        let steps = Steps::new(&self.pool, &video.listed.id, Layer::Draw, place, None);
+        let steps = Steps::new(&self.runner, &video.listed.id, place, None);
         let made = drawn(&steps, [(index, &*video.cues[index], times)], |_, _| {}).await;
         saving.printed.borrow_mut().insert(place, steps.printed());
         let made = made?.map_err(Failed::Problems)?.pop();

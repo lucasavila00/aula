@@ -1,4 +1,4 @@
-//! The nodes of the graph of a video: the native work that needs a core and memory. [`VideoNode`] is the whole list, and each fact
+//! The nodes of the graph of a video: the work that needs a core and memory. [`VideoNode`] is the whole list, and each fact
 //! of a kind is a line of a `match` here. `cached-dag` runs them, and its README says how to build a graph.
 //!
 //! To add a node, add a variant with its inputs, and then a line to each `match` that the compiler shows.
@@ -13,6 +13,7 @@ use aula_check::export::{ClipFile, ExportChapter, VideoFormat};
 use aula_check::sheets::Sheet;
 use aula_contract::{SpokenSentence, VideoTimes};
 use aula_diagnostic::Diagnostic;
+use aula_narration::chapters::{ChapterDrawing, ChapterStep, DrawKeeps, StepWork};
 use aula_narration::cue::{CueSpeech, CueTime};
 use aula_narration::script::{Cue, Lexicon, Part, VideoText};
 use aula_narration::speech::{SentenceSpeech, SentenceTime, SpokenSpeech};
@@ -20,6 +21,7 @@ use aula_stage::music::Bed;
 use aula_stage::timeline::ChapterTimeline;
 use cached_dag::{Error, TooLarge};
 use futures_util::future::FutureExt;
+use serde_json::Value;
 
 use crate::Files;
 use crate::chapters::Failed;
@@ -27,6 +29,7 @@ use crate::checking::{ChapterToSave, SavedChapter, StoredVoice, mix_memory, mixe
 use crate::draw::{PICTURES_MEMORY, Pictures, Scene, clip_memory, pictures};
 use crate::export_cloud::Folder;
 use crate::ffmpeg::Stop;
+use crate::isolates::{Answer, ISOLATE_MEMORY, IsolateStart};
 use crate::mp4::{Did, PROBE_MEMORY, probe, render};
 use crate::project::Project;
 use crate::voice::{Found, SENTENCE_MEMORY, Voice};
@@ -38,7 +41,7 @@ pub const NO_WORK: u64 = 360 << 20;
 pub const MORE: &str =
     "set a larger limits.maxMemoryGigabytes, or give the computer or the container more memory";
 
-/// What a `VideoNode` or a step makes. The first one here starts first: the checks, because a person waits for them, and then the
+/// What a `VideoNode` makes. The first one here starts first: the checks, because a person waits for them, and then the
 /// last thing that a file needs, so that few pictures and sounds wait in memory.
 #[derive(Clone, Copy)]
 pub enum Layer {
@@ -61,7 +64,7 @@ pub type Queue = cached_dag::Queue<VideoNode>;
 /// Runs each `VideoNode` of a run.
 pub type Runner = cached_dag::Runner<VideoNode>;
 
-/// The place of a `VideoNode` or a step in its run, in the order of the project. The comparison of two values is the whole rule.
+/// The place of a `VideoNode` in its run, in the order of the project. The comparison of two values is the whole rule.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Place {
     pub video: usize,
@@ -72,6 +75,12 @@ pub struct Place {
 
 /// A node of the graph of a video, with its inputs.
 pub enum VideoNode {
+    /// Runs the code of `chapter` to read its text. An isolate does it, as the two next ones.
+    ReadChapter { video: String, chapter: u32 },
+    /// Runs the moves of `chapter` in order, with no clock. `text` is that of the read.
+    OrderChapter { video: String, chapter: u32, text: Option<Value> },
+    /// Draws `chapter` on its narration.
+    DrawChapter { video: String, chapter: u32, drawing: ChapterDrawing },
     /// Reads a part of the script: the title or a chapter.
     ReadScript { text: Arc<VideoText>, part: usize, lexicon: Arc<Lexicon> },
     /// Predicts the time of a sentence.
@@ -110,6 +119,9 @@ pub enum VideoNode {
 
 /// The output of a [`VideoNode`].
 pub enum Output {
+    ReadChapter(Answer),
+    OrderChapter(Answer),
+    DrawChapter(Answer),
     Script(Part),
     Time(SentenceTime),
     Speech(Found<SentenceSpeech>),
@@ -135,6 +147,7 @@ pub struct Context {
 pub struct OfProject {
     pub project: Arc<Project>,
     pub voice: Arc<Voice>,
+    pub isolate: Arc<IsolateStart>,
 }
 
 impl Context {
@@ -149,6 +162,28 @@ impl Context {
     }
 }
 
+/// Makes the output of a node from the answer of its step.
+pub type OutputOf = fn(Answer) -> Output;
+
+impl VideoNode {
+    /// The step of a node that an isolate does, and what makes the output of its answer.
+    pub fn step(self) -> Result<(ChapterStep, OutputOf), String> {
+        let step = |video, chapter, work| ChapterStep { video, chapter, work };
+        match self {
+            Self::ReadChapter { video, chapter } => {
+                Ok((step(video, chapter, StepWork::Read), Output::ReadChapter))
+            }
+            Self::OrderChapter { video, chapter, text } => {
+                Ok((step(video, chapter, StepWork::Order { text }), Output::OrderChapter))
+            }
+            Self::DrawChapter { video, chapter, drawing } => {
+                Ok((step(video, chapter, StepWork::Draw(drawing)), Output::DrawChapter))
+            }
+            _ => Err(defect(&"an isolate got native work")),
+        }
+    }
+}
+
 impl cached_dag::Node for VideoNode {
     type Context = Context;
     type Place = Place;
@@ -157,6 +192,9 @@ impl cached_dag::Node for VideoNode {
 
     fn name(&self) -> &'static str {
         match self {
+            Self::ReadChapter { .. } | Self::OrderChapter { .. } | Self::DrawChapter { .. } => {
+                "the code of a chapter"
+            }
             Self::ReadScript { .. } | Self::Time { .. } => "a check",
             Self::Probe { .. } | Self::Render { .. } => "the video of a chapter",
             Self::Save(_) | Self::Mix { .. } | Self::SavedSound { .. } => "the sound of a chapter",
@@ -167,6 +205,11 @@ impl cached_dag::Node for VideoNode {
 
     fn layer(&self) -> u8 {
         let layer = match self {
+            Self::ReadChapter { .. } | Self::OrderChapter { .. } => Layer::Check,
+            Self::DrawChapter { drawing, .. } => match drawing.keeps {
+                DrawKeeps::Scene => Layer::Draw,
+                DrawKeeps::Timeline | DrawKeeps::Files | DrawKeeps::Pictures => Layer::Check,
+            },
             Self::ReadScript { .. } | Self::Time { .. } => Layer::Check,
             Self::Probe { .. } | Self::Render { .. } => Layer::Render,
             Self::Save(_) => Layer::Save,
@@ -177,9 +220,19 @@ impl cached_dag::Node for VideoNode {
         layer as u8
     }
 
+    fn in_worker(&self) -> bool {
+        matches!(
+            self,
+            Self::ReadChapter { .. } | Self::OrderChapter { .. } | Self::DrawChapter { .. }
+        )
+    }
+
     /// `src/peaks.rs` measures them.
     fn memory(&self) -> u64 {
         match self {
+            Self::ReadChapter { .. } | Self::OrderChapter { .. } | Self::DrawChapter { .. } => {
+                ISOLATE_MEMORY
+            }
             Self::ReadScript { .. }
             | Self::Time { .. }
             | Self::Speak { .. }
@@ -196,6 +249,9 @@ impl cached_dag::Node for VideoNode {
 
     fn run(self, context: &Context) -> Result<Output, Failed> {
         Ok(match self {
+            Self::ReadChapter { .. } | Self::OrderChapter { .. } | Self::DrawChapter { .. } => {
+                return Err(Failed::Isolate(defect(&"the code of a chapter has no isolate")));
+            }
             Self::ReadScript { text, part, lexicon } => {
                 let read = context.voice()?.reads(|reader| Ok(text.read(part, &lexicon, reader)));
                 Output::Script(read?)
@@ -229,6 +285,11 @@ impl cached_dag::Node for VideoNode {
                 Output::Video
             }
         })
+    }
+
+    /// A worker is an isolate.
+    fn work(worker: &cached_dag::Worker<Self>, context: &Context) -> Result<(), Failed> {
+        context.of_project()?.isolate.work(worker)
     }
 }
 
@@ -279,7 +340,7 @@ mod tests {
 
     #[test]
     fn a_node_that_never_fits_and_a_panic_are_errors_of_aula() {
-        let queue = Queue::new(8, 1 << 30, NO_WORK, 0);
+        let queue = Queue::new(8, 1 << 30, NO_WORK);
         let error = queue.holds("a chapter at --resolution 2160", 1000 << 20);
         let error = too_large(&error.expect_err("it never fits"), "use less");
         assert_eq!(

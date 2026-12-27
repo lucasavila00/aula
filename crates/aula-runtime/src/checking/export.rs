@@ -34,7 +34,7 @@ use crate::ffmpeg::cannot_run;
 use crate::host::{Failure, read};
 use crate::hosted;
 use crate::mp4::{Did, Ffmpeg, Film, Made, Mp4, WorkFolder, holds_clip};
-use crate::nodes::{Layer, Output, Place, VideoNode, wrong_kind};
+use crate::nodes::{Output, Place, VideoNode, wrong_kind};
 use crate::run::State;
 use crate::speech_server::SpeechServer;
 
@@ -145,7 +145,7 @@ impl Checking {
         let video =
             VideoToCheck { parts, open_moves_are_errors: true, ..self.video(id, loaded, plan) };
         let warnings_are_errors = video.warnings_are_errors;
-        let steps = Steps::new(&self.pool, id, Layer::Check, Place::default(), None);
+        let steps = Steps::new(&self.runner, id, Place::default(), None);
         let made = made_of(&steps, &self.narrator, video).await;
         self.print(steps.printed());
         let ((model, _), _, cues) = made?;
@@ -292,7 +292,7 @@ impl Checking {
         let timed = |own: &Arc<Vec<CueSpeech>>| own.iter().map(time).collect();
         let drew =
             |at: usize, ok| self.told(drawn_line(at + 1, names.len(), &names[at], ok), false);
-        let steps = Steps::new(&self.pool, id, Layer::Draw, Place::default(), None);
+        let steps = Steps::new(&self.runner, id, Place::default(), None);
         let drawings = cues.iter().zip(narrated.iter().map(timed)).enumerate();
         let drawings = drawings.map(|(at, (cues, times))| (at, &**cues, times));
         let drawn = drawn(&steps, drawings, drew).await;
