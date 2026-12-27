@@ -1023,11 +1023,14 @@ mod tests {
                 .map(|file| file.path.as_str())
                 .filter(|path| !path.starts_with("start-here/") && !path.ends_with(".html"))
                 .collect();
+            let saved = options.saved.is_some();
             let mix: &[&str] =
-                if options.saved.is_some() { &["aula-mix/ab", "aula-mix/cd.svg"] } else { &[] };
+                if saved { &["aula-mix/ab", "aula-mix/cd.svg", "aula-mix/ef.png"] } else { &[] };
             let first = ["aula-npm/assets/index-0a1b2c3d.js", "llms.txt"];
             assert_eq!(page, [&first, mix, &[list_of(&files)]].concat());
-            assert!(text(&files, list_of(&files)).contains("\"hosted\":[]"));
+            let list = text(&files, list_of(&files));
+            assert!(list.contains("\"hosted\":[]"));
+            assert_eq!(list.contains("\"thumbnail\":\"aula-mix/ef.png\""), saved, "{list}");
             if options.saved.is_some() {
                 let html = text(&files, "start-here/index.html");
                 assert!(!html.contains("speak()") && !html.contains("\"live\""), "{html}");
