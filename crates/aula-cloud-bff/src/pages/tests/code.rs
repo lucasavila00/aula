@@ -1,5 +1,5 @@
-//! The Code page and the code diffs of a project, through the router: the files at a ref, a file, the commits, and what
-//! each page shows of a path that is not what its link says.
+//! The Code page and the code diffs of a project, through the router: the files at a ref, a file, and what each
+//! page shows of a path that is not what its link says.
 
 use super::*;
 
@@ -57,7 +57,6 @@ async fn the_code_of_a_project() {
     let readme =
         |url: String| json!({ "kind": "text", "text": "# Finance\n", "size": 10, "url": url });
     assert_eq!(root["file"], readme(raw(&main, "README.md")));
-    assert_eq!((&root["commits"], &root["commit"]), (&json!(null), &json!(null)));
     let docs = code(&format!("tree/{DRAFT}/docs")).await;
     assert_eq!(docs["file"], readme(raw(&second, "docs/README.md")));
     assert_eq!(docs["location"], json!({ "repo": "finance", "ref": DRAFT, "path": "docs" }));
@@ -108,8 +107,14 @@ async fn the_code_of_a_project() {
     }
 
     // The changes of a commit. The page of the commit and that of the draft have the same ones with code mode on.
-    let opened = install.code_commit(&second).await;
-    let files = opened["changes"]["files"].as_array().unwrap();
+    let pages = [format!("drafts/{DRAFT}"), format!("commit/{second}"), "history/1".to_owned()];
+    for page in &pages {
+        assert_eq!(code(page).await["codeChanges"], json!(null), "{page}");
+    }
+    install.sql("UPDATE people SET code_mode = TRUE").await;
+    let changes = code(&pages[1]).await["codeChanges"].take();
+    assert_eq!(code(&pages[0]).await["codeChanges"], changes);
+    let files = changes["files"].as_array().unwrap();
     let changed: Vec<_> =
         files.iter().map(|file| json!([file["path"], file["oldPath"], file["status"]])).collect();
     let expected = json!([
@@ -121,17 +126,6 @@ async fn the_code_of_a_project() {
     let notes = json!({ "kind": "text", "additions": 1, "deletions": 1,
         "patch": "@@ -1,2 +1,2 @@\n one\n-two\n+three\n", "old": "one\ntwo\n", "new": "one\nthree\n" });
     assert_eq!(files[0]["diff"], notes);
-    assert_eq!(opened["commit"]["parents"], json!([main]));
-    assert_eq!(install.code_commit("none").await, json!(null));
-    assert_eq!(install.code_commit(&none).await, json!(null));
-    let pages = [format!("drafts/{DRAFT}"), format!("commit/{second}"), "history/1".to_owned()];
-    for page in &pages {
-        assert_eq!(code(page).await["codeChanges"], json!(null), "{page}");
-    }
-    install.sql("UPDATE people SET code_mode = TRUE").await;
-    for page in &pages[..2] {
-        assert_eq!(code(page).await["codeChanges"], opened["changes"], "{page}");
-    }
     // The browser loads the page again while a build runs. It says which changes it has: the server does not make them
     // again, and the answer leaves them out.
     let again = async |page: &str, key: &str| {
@@ -166,28 +160,4 @@ async fn the_code_of_a_project() {
     assert_eq!(shown, json!([third, "third"]));
     // The first version has no base.
     assert_eq!(code(&pages[2]).await["codeChanges"], json!(null));
-
-    // The commits of a ref, 50 each time.
-    for n in 0..50 {
-        install.git(&["commit", "-q", "--allow-empty", "-m", &format!("commit {n}")]);
-    }
-    install.commit(DRAFT, "last").await;
-    let page = install.code_commits(DRAFT, 0).await;
-    let messages = |page: &Value| {
-        let items = page["items"].as_array().unwrap().iter();
-        items
-            .map(|commit| commit["message"].as_str().unwrap().trim().to_owned())
-            .collect::<Vec<_>>()
-    };
-    let names = messages(&page);
-    assert_eq!((names.len(), &*names[0], &page["more"]), (50, "last", &json!(true)));
-    let rest = install.code_commits(DRAFT, 50).await;
-    assert_eq!(
-        (&messages(&rest)[..2], &rest["more"]),
-        (&["commit 0".into(), "third".into()][..], &json!(false))
-    );
-    let none = install.code_commits("none", 0).await;
-    assert_eq!(none, json!({ "items": [], "more": false }));
-    let elsewhere = json!({ "link": "/people", "at": "main", "offset": 0 });
-    assert_eq!(install.act("code/commits", elsewhere).await.0, StatusCode::BAD_REQUEST);
 }

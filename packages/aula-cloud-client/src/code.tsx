@@ -1,18 +1,16 @@
-// The code of a project: the browser of the files and of the commits (Cloudflare's Kumo block, kumo/artifacts/), and
-// the changed files between two commits. The props of the page have the data. The block reads it with functions that
-// give a promise: here, the props of the page, or the answer of an action for the tab Commits.
+// The code of a project: the browser of the files (Cloudflare's Kumo block, kumo/artifacts/), and the changed files
+// between two commits. The props of the page have the data. The block reads it with functions that give a promise. The tab
+// Commits is a link to the page of the commits of the branch.
 
 import type { Capabilities } from "@beff/diy";
-import { usePage } from "@inertiajs/react";
-import { type PostOptions, navigate } from "aula-inertia/react";
-import { useState } from "react";
+import { navigate } from "aula-inertia/react";
 
 import { cloudApp } from "./app.ts";
 import type { CloudInertiaCapability } from "./capabilities.ts";
-import type { ChangedFile, CodeChanges, CodeCommit, CodeLocation, CodeProps } from "./generated/contract.ts";
+import type { ChangedFile, CodeChanges, CodeLocation, CodeProps } from "./generated/contract.ts";
 import { ArtifactsProvider } from "./kumo/artifacts/artifacts-context.tsx";
 import { ArtifactsRepoBrowser } from "./kumo/artifacts/artifacts-repo-browser.tsx";
-import type { ArtifactsCommit, ArtifactsDiffFile, ArtifactsFile } from "./kumo/artifacts/artifacts-types.ts";
+import type { ArtifactsDiffFile, ArtifactsFile } from "./kumo/artifacts/artifacts-types.ts";
 import {
   ArtifactsDiffBrowser,
   ArtifactsLayout,
@@ -65,15 +63,6 @@ export function CodeDiff({ changes }: { readonly changes: CodeChanges }) {
   );
 }
 
-/** A commit as the block takes it. */
-const commitOf = ({ hash, message, author, time, parents }: CodeCommit): ArtifactsCommit => ({
-  hash,
-  message,
-  author: { name: author, email: author },
-  parents,
-  committedAt: time,
-});
-
 /** The data of the page that the block reads. */
 type CodeData = Pick<CodeProps, "branches" | "tree" | "file"> & { readonly location: CodeLocation };
 
@@ -93,43 +82,9 @@ function fileOf({ location, tree, file }: CodeData, path: string): ArtifactsFile
 
 const noRef = ({ ref, repo }: CodeLocation): Error => refusal("REF_NOT_FOUND", `Ref "${ref}" not found in "${repo}"`);
 
-/** The props of the page after an action. */
-async function after(post: (options: PostOptions) => Promise<void>, only: keyof CodeProps): Promise<CodeProps> {
-  let props: CodeProps | null | undefined;
-  await post({
-    only: [only],
-    preserveScroll: true,
-    preserveState: true,
-    // The block shows the error, with a button to try again.
-    onHttpException: () => false,
-    onNetworkError: () => false,
-    onSuccess: (page) => {
-      props = cloudApp.decl.components.Code.parse(page.props);
-    },
-  });
-  if (props == null) throw new Error("The server did not answer.");
-  return props;
-}
-
-/** The functions that the block reads the data with. `link` is that of the page. */
-function loadersOf(
-  capabilities: Capabilities<CloudInertiaCapability>,
-  link: string,
-  data: CodeData,
-): Omit<ArtifactsLoaders, "repos"> {
+/** The functions that the block reads the data with. */
+function loadersOf(data: CodeData): Omit<ArtifactsLoaders, "repos"> {
   const { location, branches, tree } = data;
-  const commit = async ({ hash }: { readonly hash: string }) => {
-    const post = (options: PostOptions) =>
-      capabilities.inertia.post("/actions/code/commit", { link, commit: hash }, options);
-    const found = (await after(post, "commit")).commit;
-    if (found == null) throw refusal("NOT_FOUND", "There is no such commit.");
-    const [parent] = found.commit.parents;
-    return {
-      commit: commitOf(found.commit),
-      parent: parent == null ? null : { hash: parent },
-      ...diffOf(found.changes),
-    };
-  };
   return {
     repo: async () => ({ name: location.repo }),
     refs: async () => ({
@@ -147,33 +102,11 @@ function loadersOf(
       return tree.folder.map(({ name, kind }) => ({ name, type: kind }));
     },
     file: async ({ path }) => fileOf(data, path),
-    commits: async ({ ref, offset }) => {
-      const post = (options: PostOptions) =>
-        capabilities.inertia.post("/actions/code/commits", { link, at: ref, offset }, options);
-      const page = (await after(post, "commits")).commits;
-      return { items: page?.items.map(commitOf) ?? [], hasMore: page?.more ?? false };
-    },
-    commitDiff: commit,
   };
 }
 
-/** The tab of the code browser, and the open commit of the commits tab: a state of the page in the
- * browser (ADR 48). */
-interface CodeView {
-  readonly tab: "files" | "commits";
-  readonly commit?: string | null | undefined;
-}
-
 /** The place of a page as the block takes it: a missing field is left out. */
-function blockLocation(location: CodeLocation, view: CodeView): ArtifactsRepoLocation {
-  if (view.tab === "commits") {
-    return {
-      repo: location.repo,
-      ref: location.ref,
-      tab: "commits",
-      ...(view.commit == null ? {} : { commit: view.commit }),
-    };
-  }
+function blockLocation(location: CodeLocation): ArtifactsRepoLocation {
   return {
     repo: location.repo,
     ref: location.ref,
@@ -182,8 +115,7 @@ function blockLocation(location: CodeLocation, view: CodeView): ArtifactsRepoLoc
   };
 }
 
-/** The code browser of a project, at the ref and the path of the URL of the page. The tab and the open commit are its
- * state. */
+/** The code browser of a project, at the ref and the path of the URL of the page. */
 export function CodeBrowser({
   capabilities,
   address,
@@ -193,31 +125,20 @@ export function CodeBrowser({
   readonly address: string;
   readonly data: CodeData;
 }) {
-  const { url } = usePage();
-  const [view, setView] = useState<CodeView>({ tab: "files" });
-  const { location } = data;
+  const { location, branches } = data;
   const props: ArtifactsProps = {
-    ...loadersOf(capabilities, url, data),
+    ...loadersOf(data),
     // The block shows one repository, and no list.
     repos: async () => ({ items: [] }),
-    location: blockLocation(location, view),
+    location: blockLocation(location),
+    // The page of the commits is that of a branch.
+    commitsTab: branches.some(({ name }) => name === location.ref),
     onLocationChange: (next, details) => {
-      if (next == null || next.view === "create") return;
-      const commits = next.tab === "commits";
-      setView(commits ? { tab: "commits", commit: next.commit } : { tab: "files" });
-      // Another tab of the same ref keeps the page: its folder or its file shows again on the tab Files.
-      const tabOnly = commits || (view.tab === "commits" && next.path == null && next.file == null);
-      if (tabOnly && next.ref === location.ref) return;
+      if (next == null) return;
       navigate(capabilities, pageLink(codeUrl(address, next)), { preserveState: true, replace: details.replace });
     },
     getHref: (next) => {
       if (next == null) return cloudApp.href({ to: "/projects/{address}", params: { address } });
-      if (next.view !== "create" && next.commit != null) {
-        return cloudApp.href({
-          to: "/projects/{address}/commit/{commit}",
-          params: { address, commit: next.commit },
-        });
-      }
       return codeUrl(address, next);
     },
   };

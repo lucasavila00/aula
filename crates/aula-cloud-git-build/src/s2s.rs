@@ -37,9 +37,8 @@ pub fn router(server: &Arc<GitBuild>) -> io::Result<Router> {
         .merge(on(|server, MakeRepository { repository }| async move {
             server.git.create(&id(repository)).await
         }))
-        .merge(on(|server, Log { repository, at, offset, limit }| async move {
-            let limit = limit.unwrap_or(usize::MAX);
-            server.git.read(&id(repository), |git| git.log(&at, offset, limit))
+        .merge(on(|server, Log { repository, at }| async move {
+            server.git.read(&id(repository), |git| git.log(&at))
         }))
         .merge(on(|server, OneCommit { repository, commit }| async move {
             server.git.read(&id(repository), |git| git.commit(&commit))

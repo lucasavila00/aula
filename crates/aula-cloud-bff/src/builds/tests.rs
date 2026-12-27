@@ -396,7 +396,7 @@ impl Install {
     /// The commit of `main` in git.
     async fn main(&self) -> String {
         let repository = self.finance().await.repository().clone();
-        let log = Log { repository, at: "main".to_owned(), offset: 0, limit: Some(1) };
+        let log = Log { repository, at: "main".to_owned() };
         let log = self.server.git.call(log).await.unwrap();
         log[0].id.to_string()
     }

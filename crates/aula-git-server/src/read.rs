@@ -126,17 +126,13 @@ impl Repository {
         }))
     }
 
-    /// The commits of a branch or of a commit id, newest first, along the first parents: at most
-    /// `limit`, after `offset` commits.
-    pub fn log(&self, at: &str, offset: usize, limit: usize) -> io::Result<Vec<Commit>> {
+    /// The commits of a branch or of a commit id, newest first, along the first parents.
+    pub fn log(&self, at: &str) -> io::Result<Vec<Commit>> {
         let mut commits = Vec::new();
         let mut next = self.resolve(at)?;
-        for index in 0..offset.saturating_add(limit) {
-            let Some(commit) = next.map_or(Ok(None), |id| self.commit(&id))? else { break };
+        while let Some(commit) = next.map_or(Ok(None), |id| self.commit(&id))? {
             next = commit.parents.first().cloned();
-            if index >= offset {
-                commits.push(commit);
-            }
+            commits.push(commit);
         }
         Ok(commits)
     }
@@ -162,7 +158,7 @@ impl Repository {
     /// The versions of `main`, newest first.
     pub fn versions(&self, refs: &Refs) -> io::Result<Vec<Version>> {
         let Some(main) = refs.main() else { return Ok(Vec::new()) };
-        let log = self.log(main.as_str(), 0, usize::MAX)?;
+        let log = self.log(main.as_str())?;
         let count = log.len();
         log.iter()
             .enumerate()

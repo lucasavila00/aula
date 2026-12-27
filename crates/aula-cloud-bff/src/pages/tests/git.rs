@@ -99,8 +99,7 @@ async fn only_a_frontend_server_with_the_same_calls_and_database_gets_an_answer(
     let mut next = Server::open(settings(access, git.url.clone()), next).await.unwrap();
     // The server of another version, with the same calls.
     let repository = install.id("finance").await.repository().clone();
-    let main =
-        || Log { repository: repository.clone(), at: "main".to_owned(), offset: 0, limit: None };
+    let main = || Log { repository: repository.clone(), at: "main".to_owned() };
     assert!(next.git.call(main()).await.is_ok());
     Arc::get_mut(&mut next).unwrap().git.contract = "other".to_owned();
     refused(&self::asks(&next, REFS, &[&install.token().await]).await, AGAIN);

@@ -1206,14 +1206,14 @@ fn the_pages_read_a_repository() {
         assert_eq!(repository.base(&id(&fourth), &versions).unwrap(), Some(newest));
         assert_eq!(repository.squashed(&id(&fourth), &versions).unwrap().len(), 2);
 
-        let log = |at: &str, offset, limit| -> Vec<String> {
-            let commits = repository.log(at, offset, limit).unwrap();
+        let log = |at: &str| -> Vec<String> {
+            let commits = repository.log(at).unwrap();
             commits.iter().map(|commit| commit.id.to_string()).collect()
         };
-        assert_eq!(log("ana/third", 1, 2), [second.clone(), first.clone()]);
-        assert_eq!(log(&second, 0, 9), [second.clone(), first.clone()]);
-        assert_eq!(log("main", 0, 9), [two.to_string(), one.to_string()]);
-        assert!(log("none", 0, 9).is_empty());
+        assert_eq!(log("ana/third")[1..], [second.clone(), first.clone()]);
+        assert_eq!(log(&second), [second.clone(), first.clone()]);
+        assert_eq!(log("main"), [two.to_string(), one.to_string()]);
+        assert!(log("none").is_empty());
         let commit = repository.commit(&id(&first)).unwrap().unwrap();
         assert_eq!(commit.message, "columns\n\nMore text.");
         assert_eq!((commit.author.name.as_str(), commit.author.email.as_str()), ("ana", ANA));

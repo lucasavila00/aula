@@ -266,33 +266,13 @@ pub struct ShowClosedComments {
     pub cursor: Option<String>,
 }
 
-/// Shows the newest commits of a branch: those that the page shows, and the next ones. It changes
-/// nothing on the server.
+/// Shows another page of the commits of a branch. It changes nothing on the server.
 #[derive(Deserialize, TS)]
 pub struct ShowCommits {
     pub address: String,
     pub branch: String,
-    /// How many commits the page shows.
-    pub shown: f64,
-}
-
-/// Shows the next commits of the tab Commits of the Code page. It changes nothing on the server.
-#[derive(Deserialize, TS)]
-pub struct ShowCodeCommits {
-    /// The link of the page.
-    pub link: String,
-    /// A branch or a commit id.
-    pub at: String,
-    /// How many commits come before the first one.
-    pub offset: f64,
-}
-
-/// Shows a commit on the tab Commits of the Code page, with its changes. It changes nothing on the server.
-#[derive(Deserialize, TS)]
-pub struct ShowCodeCommit {
-    /// The link of the page.
-    pub link: String,
-    pub commit: String,
+    /// The `previousCursor` or the `nextCursor` of the page on the screen. `null`: the first page.
+    pub cursor: Option<String>,
 }
 
 /// Shows another page of a list of builds. It changes nothing on the server.
@@ -1392,7 +1372,7 @@ data! {
         /// Null when no build has videos to show.
         pub info: Option<Info>,
     }
-    /// The commits of a branch of a project, newest first: the first ones.
+    /// The commits of a branch of a project, newest first.
     pub struct CommitsProps {
         pub bar: TopBarData,
         pub head: PageHead,
@@ -1403,9 +1383,7 @@ data! {
         pub name: String,
         /// The branch of git: the id of the draft, or `main`.
         pub branch: String,
-        pub commits: Vec<CommitRow>,
-        /// The number of all the commits of the branch.
-        pub total: usize,
+        pub commits: Page<CommitRow>,
     }
     /// The page of one commit.
     pub struct CommitProps {
@@ -1505,10 +1483,6 @@ data! {
         pub tree: Option<CodeTree>,
         /// The open file, or the README of the open folder. Null for a folder with no README.
         pub file: Option<CodeFile>,
-        /// Only the answer of `ShowCodeCommits` has it.
-        pub commits: Option<CodeCommits>,
-        /// Only the answer of `ShowCodeCommit` has it. Null when there is no such commit.
-        pub commit: Option<CodeCommitChanges>,
     }
     /// A branch and its head.
     pub struct CodeBranch {
@@ -1540,28 +1514,6 @@ data! {
         TooLarge,
         Folder,
         Missing,
-    }
-    /// A page of the commits of a ref, newest first.
-    pub struct CodeCommits {
-        pub items: Vec<CodeCommit>,
-        /// Whether there are older commits.
-        pub more: bool,
-    }
-    /// A commit on the Code page.
-    pub struct CodeCommit {
-        pub hash: String,
-        /// The whole message.
-        pub message: String,
-        /// The email of the person who published it or pushed it.
-        pub author: String,
-        /// The time (ISO 8601).
-        pub time: String,
-        pub parents: Vec<String>,
-    }
-    /// A commit, and its changes from its first parent.
-    pub struct CodeCommitChanges {
-        pub commit: CodeCommit,
-        pub changes: CodeChanges,
     }
     /// The page of all the builds.
     pub struct BuildsProps {

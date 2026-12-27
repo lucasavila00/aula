@@ -15,12 +15,14 @@ type LinkLocation = {
 };
 
 /** The URL of the code browser at a place: the tree and blob paths of GitHub, with the ref before
- * the path. The commits of a ref have the URL of its tree. */
+ * the path. The tab Commits has the URL of the page of the commits of a branch. */
 export const codeUrl = (address: string, location: LinkLocation): string => {
   if (location.view === "create") return cloudApp.href({ to: "/projects/{address}", params: { address } });
   const ref = location.ref == null || location.ref === "" ? "main" : location.ref;
   const tree = { to: "/projects/{address}/tree/{...path}", params: { address, path: ref } } as const;
-  if (location.tab != null && location.tab !== "files") return cloudApp.href(tree);
+  if (location.tab === "commits") {
+    return cloudApp.href({ to: "/projects/{address}/commits/{...branch}", params: { address, branch: ref } });
+  }
   if (location.file != null && location.file !== "") {
     return cloudApp.href({
       to: "/projects/{address}/blob/{...path}",
