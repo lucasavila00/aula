@@ -308,7 +308,7 @@ The files are private to the version of aula, so the host runs the program of th
 
 - The picture comes from the saved scenes, and the sound from the final sounds. The command loads no project, runs no code of a video, makes no speech and uses no network. It reads no asset cache.
 - It draws and encodes the file with the code of `aula export`. With the same options and the same voice, the frames are the same. The sound is that of the site, which is Opus.
-- It needs `ffmpeg` on the `PATH`, with the encoders `libx264` and `aac`.
+- It needs `ffmpeg` on the `PATH`, with the encoders `libx264` and `aac`. `ffmpeg` reads only files, and a clip only as MP4, WebM, WAV or MP3.
 - It keeps its work files in a folder of `TMPDIR`, and removes the folder at its end. A signal that kills the command leaves the folder and can leave its `ffmpeg` processes. So the host stops the process group and removes `TMPDIR`.
 - The exit code is `0` when the file is complete. With another exit code, the host ignores the file, and the error is on stderr.
 
