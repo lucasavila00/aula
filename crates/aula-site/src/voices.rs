@@ -39,7 +39,7 @@ pub(crate) const VOICES: [Voice; 28] = [
         gender: Gender::Male,
         description: "aula's own voice.",
         license: "Apache-2.0",
-        files: &[hosted("1c637ab883b487b013e8b12650882daa03fcb4ec464df4a5a635e8b1a6d5d615")],
+        files: &[hosted("473addc5bd1a0e558156e031e5a4daf22afc6c788ac5fd5f610400319703cf58")],
         cache: 11,
     },
     Voice {

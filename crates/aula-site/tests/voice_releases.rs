@@ -40,10 +40,10 @@ struct Release {
 const RELEASES: [Release; 3] = [
     Release {
         language: NarrationLanguage::En,
-        tag: "v0.0.11-george",
-        model: "d6bd3678fea181506aad0cfa490cdee97df9b3f5cc0992051af3a728951b04c7",
-        config: "5e988e0ec2d15ae5590002b1a04193a99905c09f88e48b075251aa44b54f8896",
-        float32: "c4b9298e1feb40e9bfd212d854e6ba013a72640557adbd20a2c295340c06c662",
+        tag: "v0.0.12-george",
+        model: "4302eabfcf243cc4362baf0f29b70cd60de27cd634cccf5f5cfb3d3da9a93e31",
+        config: "8d663cfae9a5973ca14fbf3239cb4a742a6d612bb16e51ec0b96caaac85e4128",
+        float32: "fbb285ad91821d3129b01864c8d1d234dcf3af7d4a580139ccedff881b5c743c",
         calls: &[
             "wˈʌn ɹɪkwˈɛst, θɹˈiː lˈeɪəz.",
             "ɪn twˈɛnti twˈɛnti θɹˈiː, ɪt kˈʌvəd tˈuː hˈʌndɹəd fˈɪfti θˈaʊzənd dˈɒləz pˈɜː dɪpˈɒzɪtə!",
