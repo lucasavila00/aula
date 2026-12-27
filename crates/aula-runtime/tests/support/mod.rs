@@ -29,6 +29,7 @@ pub fn program(modules: &BTreeMap<String, Module>) -> Program<'_> {
         version: "1.0.0",
         memory: MEMORY,
         step: Duration::from_secs(10),
+        speech_requests_at_once: 8.try_into().unwrap(),
         kept: new_kept(),
         stop: RunStop::default(),
     }

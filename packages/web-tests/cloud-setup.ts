@@ -667,6 +667,10 @@ interface InstallLimits {
   readonly buildsAtOnce: number;
   readonly gitTokensPerPersonPerHour: number;
   readonly mcpToolCallsPerPersonPerHour: number;
+  readonly speechRequestsAtOnce: number;
+  readonly exportDays: number;
+  readonly maxProjectMediaMegabytes: number;
+  readonly maxFileMegabytes: number;
 }
 
 /** The limits of an install of a test that builds nothing. */
@@ -675,6 +679,10 @@ export const LOW_LIMITS: InstallLimits = {
   buildsAtOnce: 1,
   gitTokensPerPersonPerHour: 1,
   mcpToolCallsPerPersonPerHour: 1,
+  speechRequestsAtOnce: 1,
+  exportDays: 1,
+  maxProjectMediaMegabytes: 1,
+  maxFileMegabytes: 1,
 };
 
 /** The SHA-256 of each file of aula's host, by its path (the rows of `aula-cdn/hosted.tsv`). */

@@ -120,6 +120,46 @@ async fn a_sentence_is_paid_one_time_for_each_build_and_each_narration_url() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn two_builds_share_the_places_at_the_speech_server() {
+    let one = 1.try_into().unwrap();
+    let two = 2.try_into().unwrap();
+    let limits = Limits { builds_at_once: two, speech_requests_at_once: one, ..limits(10) };
+    let mut install = Install::with(limits).await;
+    let answers = &install.fakes.shared.clone().unspoken;
+    answers.send_replace(Some(("", None)));
+    let (_, square) = push_draft(&install, "finance", "square", None).await;
+    let chapter = install.fakes.files.get_mut("chapter.ts").unwrap();
+    *chapter = chapter.replace("square", "circle").replace("m.Square", "m.Circle");
+    let (_, circle) = push_draft(&install, "finance", "circle", None).await;
+    let builds = [square, circle];
+    for build in &builds {
+        support::until(support::BUILT, "the speech of the two builds", async || {
+            install.log(build).await.contains("speaking 3 sentences")
+        })
+        .await;
+    }
+    sleep(Duration::from_millis(500)).await;
+    // The two builds have 5 other sentences, and the speech server gets none of them.
+    let first = install.paid();
+    assert_eq!(first.len(), 1);
+    answers.send_replace(None);
+    for build in &builds {
+        assert_eq!(install.ended(build).await, ("Passed".to_owned(), String::new()));
+    }
+    // They have the title in common.
+    let mut paid = [first, install.paid()].concat();
+    paid.sort();
+    let all = [
+        "A circle.",
+        "A square.",
+        "The first video.",
+        "Vello draws a circle.",
+        "Vello draws a square.",
+    ];
+    assert_eq!(paid, all.map(support::asked));
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn a_narration_url_gives_each_error() {
     let install = Install::new(10).await;
     install.sign_in().await;

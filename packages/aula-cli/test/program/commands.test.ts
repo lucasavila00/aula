@@ -381,6 +381,7 @@ test("a wrong settings file of the computer stops a command", { timeout: 10_000,
     speechLimit('{ "maxGigabytes": 20 }'),
     speechLimit('{ "maxGigabytes": 0, "unusedDays": 90 }'),
     speechLimit('{ "maxGigabytes": 20, "unusedDays": 2 }'),
+    '{ "limits": { "speechRequestsAtOnce": 0 } }',
   ];
   const said: string[] = [];
   for (const text of errors) {

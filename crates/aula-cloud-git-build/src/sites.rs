@@ -22,8 +22,6 @@ use futures_util::{StreamExt as _, TryStreamExt as _, stream};
 
 use crate::GitBuild;
 
-/// The most bytes of the clips and the pictures of a site.
-const LARGEST: u64 = 500_000_000;
 /// How many files a build sends at the same time.
 const AT_ONCE: usize = 16;
 
@@ -49,6 +47,7 @@ pub async fn send(
     let texts = missing(bucket, texts).await.map_err(lost)?;
     let plays = missing(bucket, plays).await.map_err(lost)?;
     let (from, all, new) = (out.clone(), built.videos.clone(), plays.clone());
+    let most = server.settings.limits.max_project_media_megabytes.get();
     let files = work.blocking(move || {
         let (mut sizes, mut files) = (BTreeMap::new(), Vec::new());
         for video in &all {
@@ -71,9 +70,11 @@ pub async fn send(
         }
         let bytes: u64 =
             sizes.iter().filter(|(name, _)| name.contains('.')).map(|(_, size)| size).sum();
-        if bytes > LARGEST {
-            let most = LARGEST / 1_000_000;
-            return Err(refused(&format!("its clips and pictures have more than {most} MB")));
+        if bytes > u64::from(most) * 1_000_000 {
+            return Err(BuildFailure::failed(format!(
+                "the clips and the pictures of all the videos of this project have more than {most} MB together \
+                 (maxProjectMediaMegabytes): make them smaller, or move some of the videos to another project"
+            )));
         }
         Ok(files)
     });

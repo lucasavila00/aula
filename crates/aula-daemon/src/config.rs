@@ -5,10 +5,11 @@ use std::collections::BTreeMap;
 use std::fmt::Display;
 use std::fs;
 use std::io::ErrorKind;
+use std::num::NonZeroU32;
 use std::path::{Path, PathBuf};
 
+use aula_contract::settings_file;
 use aula_results::{CacheLimits, FolderLimit};
-use jsonc_parser::{ParseOptions, parse_to_serde_value};
 use serde::Deserialize;
 
 /// The settings file of a computer.
@@ -18,9 +19,28 @@ pub struct Config {
     /// The limits of the folders of the asset cache.
     #[serde(default)]
     pub cache: CacheLimits<Option<FolderLimit>>,
+    /// The other limits.
+    #[serde(default)]
+    limits: Limits,
 }
 
+/// `limits` of the file.
+#[derive(Clone, Copy, Debug, Default, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct Limits {
+    speech_requests_at_once: Option<NonZeroU32>,
+}
+
+/// `limits.speechRequestsAtOnce` on a computer whose person gives none.
+const SPEECH_REQUESTS_AT_ONCE: NonZeroU32 = NonZeroU32::new(8).unwrap();
+
 impl Config {
+    /// The sentences that a command asks of the speech server at the same time.
+    #[must_use]
+    pub fn speech_requests_at_once(&self) -> NonZeroU32 {
+        self.limits.speech_requests_at_once.unwrap_or(SPEECH_REQUESTS_AT_ONCE)
+    }
+
     /// The path of the file, for a person with the home folder `home` and the environment `variables`.
     #[must_use]
     pub fn path(home: &str, variables: &BTreeMap<String, String>) -> PathBuf {
@@ -48,8 +68,7 @@ impl Config {
             text => text.map_err(|error| wrong(&error))?,
         };
         // A file with only comments has no settings.
-        let config: Option<Self> =
-            parse_to_serde_value(&text, &ParseOptions::default()).map_err(|error| wrong(&error))?;
+        let config: Option<Self> = settings_file::read(&text).map_err(|error| wrong(&error))?;
         let config = config.unwrap_or_default();
         config.cache.check().map_err(|why| wrong(&why))?;
         Ok(config)
