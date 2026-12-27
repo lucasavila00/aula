@@ -63,7 +63,7 @@ struct Paragraph {
 /// paragraph. The `show`, `open` and `embed` items are not in the diff.
 ///
 /// The stored starts and the comments have the numbers of this count, and each player counts in the same way: it never
-/// changes ("The command" of docs/contracts/build-play.md).
+/// changes ("The files of a build" of docs/contracts/build-play.md).
 fn paragraphs_of(items: &[SnapshotItem]) -> Vec<Paragraph> {
     let mut paragraphs = Vec::new();
     let mut current: Option<Paragraph> = None;

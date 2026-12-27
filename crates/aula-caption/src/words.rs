@@ -82,7 +82,7 @@ fn units(ems: f64) -> i32 {
 }
 
 /// The numbers of `path` as an outline of a scene: the number of its paths, then for each path the
-/// number of its points, 1 (it is closed), and its points.
+/// number of its points, 1 (it is closed), and its points ([`Outlines`]).
 fn outline(path: &Path) -> Rc<[i32]> {
     let mut out = vec![path.subpaths.len() as i32];
     for sub in &path.subpaths {
@@ -109,7 +109,18 @@ pub fn shape(words: &[&str], face: Chosen) -> Vec<Word> {
     words.iter().enumerate().map(word).collect()
 }
 
-/// The outlines of the glyphs of the captions of a video, each one time.
+/// The outlines of the glyphs of the captions of a video, each one time. [`Outlines::block`] gives the shape of a caption block,
+/// which names them.
+///
+/// The two are lists of whole numbers. One em is 3,000 units ([`EM`]), and y goes up. An outline is the number of its paths, then
+/// for each path the number of its points, 1 (it is closed), and x and y of each point from the origin of the glyph: the start,
+/// then the two handles and the end of each curve.
+///
+/// For example, the shape of one line with the words "A B":
+///
+/// ```json
+/// [1, 2, 2187, 771, 0, 1, 0, 0, 0, 2028, 0, 0, 1, 81, 0, 0]
+/// ```
 #[derive(Default)]
 pub struct Outlines {
     numbers: Vec<i32>,

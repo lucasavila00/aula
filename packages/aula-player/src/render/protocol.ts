@@ -7,7 +7,7 @@ import type { CaptionColors, CaptionSize, SceneFile } from "aula-engine";
 
 import type { Resolution } from "../settings.ts";
 
-/** The captions of a chapter, shaped (docs/contracts/build-play.md, "The shaped captions"). */
+/** The captions of a chapter, shaped (`Outlines` of crates/aula-caption). */
 export interface ShapedCaptions {
   /** The outlines of the glyphs of the captions of its video. */
   outlines: Int32Array;

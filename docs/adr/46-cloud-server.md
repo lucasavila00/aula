@@ -102,4 +102,4 @@ The server gives the list of its voices and the sound of a sentence, and [aula f
 An install has one language, `videoLanguage` of its settings, for all its projects and voices. A company with videos in two languages has two installs.
 
 - For now it can only be English: a server does not start with another value.
-- A build of a project in another language fails before its packages are installed.
+- A build of a project in another language fails in its check, before a sentence is spoken.
