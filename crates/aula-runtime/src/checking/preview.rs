@@ -27,14 +27,14 @@ fn stopped(problems: Vec<Diagnostic>) -> CheckEnd {
 impl Checking {
     /// Writes the thumbnail of the video `id` into `<out>/thumbnail.png`: its path, or its problems.
     fn thumbnail(&self, id: &str, out: &str) -> Result<Result<String, Vec<Diagnostic>>, Failed> {
-        let scene = match self.thumbnail_of(id)?.0 {
-            Ok(scene) => scene,
+        let thumbnail = match self.thumbnail_of(id)?.0 {
+            Ok(thumbnail) => thumbnail,
             Err(problems) => return Ok(Err(problems)),
         };
         self.may_change()?;
         let files = &*self.files;
         make_folder(files, Path::new(out))?;
-        let picture = scene.first_frame()?;
+        let picture = thumbnail.scene.first_frame()?;
         Ok(Ok(write(files, &Path::new(out).join("thumbnail.png"), &picture)?))
     }
 

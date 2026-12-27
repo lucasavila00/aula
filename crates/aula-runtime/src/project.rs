@@ -76,7 +76,7 @@ impl Project {
     }
 
     /// The name of the module or the file `path` in the messages. `None`: it is a file of aula.
-    fn name(&self, path: &str) -> Option<String> {
+    pub fn name(&self, path: &str) -> Option<String> {
         let in_tree = !path.is_empty() && !path.starts_with('/') && !path.contains(":/");
         in_tree.then(|| self.declared.name(&self.cwd, path))?
     }
