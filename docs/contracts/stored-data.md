@@ -143,6 +143,7 @@ The number `n` is unique for each project and commit.
 | --- | --- | --- |
 | `builds_commit_n` | `project`, `"commit"`, `n` | Yes |
 | `builds_project_created_at` | `project`, `created_at` | No |
+| `builds_created_at` | `created_at`, `id` | No |
 | `builds_pushed_by_queued_at` | `pushed_by`, `queued_at` | No |
 | `builds_site` | `site` | No |
 | `builds_active` | `state`, only of the builds that are `queued` or `running` | No |

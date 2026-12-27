@@ -118,6 +118,8 @@ CREATE TABLE builds (
 );
 CREATE UNIQUE INDEX builds_commit_n ON builds (project, "commit", n);
 CREATE INDEX builds_project_created_at ON builds (project, created_at);
+-- The list of the builds of all the projects.
+CREATE INDEX builds_created_at ON builds (created_at, id);
 CREATE INDEX builds_pushed_by_queued_at ON builds (pushed_by, queued_at);
 CREATE INDEX builds_site ON builds (site);
 -- The queue: the builds that wait or run.
