@@ -7,7 +7,6 @@ import type { Capabilities } from "@beff/diy";
 import * as Engine from "@beff/aula";
 import {
   type Either,
-  definedAt,
   diagnosticOf,
   type Host,
   getEngineMemoized,
@@ -15,13 +14,9 @@ import {
   propertyOf,
   runUserCode,
   error,
-  type ChapterText,
   type Diagnostic,
-  type Location,
-  type VideoText,
   type AssetsCapability,
   type RunStorageCapability,
-  videoText,
 } from "aula-engine";
 import type { DeclaredRepository } from "aula-engine/site";
 import { placeOf } from "./thumbnail.ts";
@@ -34,41 +29,10 @@ const ENTRY_HINT =
  * that of the module `theme`. */
 export type LoadEntry = () => Promise<unknown>;
 
-/** One project of the repository, as the engine runs it. `text` and `clips` run the code of the video: call them in an open `videoRun`. */
-export interface LocalVideo {
-  /** The id of the video (`AulaVideo({ id })`): its URL. */
-  id: string;
-  /** `AulaVideo({ linkId })`. */
-  linkId: string | null | undefined;
-  /** The place of its `AulaVideo` call. */
-  place: Location;
-  /** The id of its playlist (`ResolvedVideo.playlist`). */
-  playlist: string;
-  title: string;
-  /** The music of `AulaVideo({ music })`: false, or the seed of its bed and the track of its
-   * theme (`theme.music.track`, #1379), fixed for the build. */
-  music: Engine.ResolvedMusic;
-  /** The initial narrator. */
-  narrator: string;
-  prebuiltVoices: readonly string[];
-  /** The text of the notice of the video (`theme.picture.notice`), for the Markdown of the article and `llms.txt`:
-   * null or undefined for none. */
-  notice: string | null | undefined;
-  /** The written text of the title and of the chapters, which the narrator makes the script from. A Left has the
-   * diagnostics of the chapters. The project reads it one time and keeps it. */
-  text(): Either<Diagnostic[], VideoText>;
-  /** The files that the video plays: the clip and the picture of each `embed`, by their paths from the repository. A
-   * Left has the diagnostics of the chapters. */
-  clips(): Either<Diagnostic[], string[]>;
-  /** The place of the `AulaChapter` call of each loaded chapter: the entry of the site must not load
-   * its module (`chapter-static-import`). */
-  chapterPlaces: Location[];
-}
-
-/** The videos of a repository, in order, with their chapters not loaded (`loadProject`), and what
+/** The videos of a repository, in order, with their chapters not loaded (`loadedVideo`), and what
  * its root gives the site: its kind, its title, its description and its playlists (`ResolvedRoot` of
  * `@beff/aula`). */
-export interface LoadedRepository {
+interface LoadedRepository {
   root: Engine.ResolvedRoot["kind"];
   title: string;
   description: string | null | undefined;
@@ -108,26 +72,6 @@ function themePartOf(
   if (problems.length > 0) return { _tag: "Left", left: problems };
   // `checkThemePart` has validated the export as a theme part above.
   return { _tag: "Right", right: exported };
-}
-
-/** Loads the videos of the repository `declared`: gets the
- * engine (`getEngineMemoized(capabilities)`), then the videos of its entry (`entryVideos`). With `rules`, the theme `rules` of each video
- * stays (`aula check`); without it, the site and the page check nothing. */
-export async function loadBuiltVideos(
-  capabilities: Capabilities<AssetsCapability | RunStorageCapability>,
-  declared: DeclaredRepository,
-  host: Host,
-  load: LoadEntry,
-  rules?: boolean | null | undefined,
-): Promise<Either<Diagnostic[], LoadedRepository>> {
-  await getEngineMemoized(capabilities);
-  const loaded = await entryVideos(capabilities, declared, host, load);
-  if (loaded._tag === "Left") return loaded;
-  const videos =
-    rules === true
-      ? loaded.right.videos
-      : loaded.right.videos.map((video) => ({ ...video, theme: { ...video.theme, rules: {} } }));
-  return { _tag: "Right", right: { ...loaded.right, videos } };
 }
 
 /** The exports of the entry, which it imports through `load`. A Left has the error of the import. */
@@ -201,21 +145,6 @@ export async function entryVideos(
   };
 }
 
-/** The written text of each paragraph of the chapters of `text`, by index, the title card first with none. */
-export const paragraphsOf = (text: VideoText): string[][] => [
-  [],
-  ...text.chapters.map(({ paragraphs }) =>
-    paragraphs.map(({ says }) => says.map(({ parts }) => parts.map((part) => part.text).join("")).join(" ")),
-  ),
-];
-
-/** The text of the first paragraph of `project`, or null when it has none (or its text does not
- * read). */
-export function firstParagraph(project: Pick<LocalVideo, "text">): string | null | undefined {
-  const text = project.text();
-  return text._tag === "Left" ? null : paragraphsOf(text.right).flat()[0];
-}
-
 /** `video` with its chapters (`resolveChapters`); a Left has the error of an import or of a chapter
  * module. */
 export async function loadedVideo(
@@ -227,62 +156,4 @@ export async function loadedVideo(
   if (loaded._tag === "Left")
     return { _tag: "Left", left: [diagnosticOf(capabilities, loaded.left, placeOf(video, host).file, host)] };
   return loaded;
-}
-
-/** `video` with its chapters, run on the engine, on `host` (`localProject`); a Left has the error of an import or of a chapter module. */
-export async function loadProject(
-  capabilities: Capabilities<AssetsCapability | RunStorageCapability>,
-  video: Engine.LazyVideo,
-  host: Host,
-): Promise<Either<Diagnostic[], LocalVideo>> {
-  await getEngineMemoized(capabilities);
-  const loaded = await loadedVideo(capabilities, video, host);
-  return loaded._tag === "Left" ? loaded : { _tag: "Right", right: localProject(loaded.right, host) };
-}
-
-/** One resolved video, run on the engine, on `host`. */
-export function localProject(definition: Engine.ResolvedVideo, host: Host): LocalVideo {
-  /** The text of each chapter that the engine reads, or the diagnostics of every chapter that it
-   * cannot read. */
-  const reads = (): Either<Diagnostic[], ChapterText[]> => {
-    const runs: ChapterText[] = [];
-    const failed: Diagnostic[] = [];
-    for (const i of definition.chapters.keys()) {
-      const { value, diagnostics } = Engine.readChapter(definition, i + 1, { host });
-      if (value == null) failed.push(...diagnostics);
-      else runs.push(value);
-    }
-    return failed.length > 0 ? { _tag: "Left", left: failed } : { _tag: "Right", right: runs };
-  };
-  const readText = (): ReturnType<LocalVideo["text"]> => {
-    const read = reads();
-    return read._tag === "Left" ? read : { _tag: "Right", right: videoText(definition, read.right, host) };
-  };
-  /** The text, after its first use. */
-  let made: ReturnType<LocalVideo["text"]> | null | undefined;
-  const text: LocalVideo["text"] = () => (made ??= readText());
-  const place = definedAt(definition, host);
-  return {
-    id: definition.id,
-    linkId: definition.linkId,
-    place: { file: place.file, line: place.line, col: place.col },
-    playlist: definition.playlist,
-    title: definition.title,
-    music: definition.music,
-    narrator: definition.theme.narration.narrator,
-    prebuiltVoices: definition.theme.narration.prebuiltVoices ?? [definition.theme.narration.narrator],
-    notice: Engine.noticeText(definition.theme.picture.notice),
-    text,
-    clips: () => {
-      const read = [...definition.chapters.keys()].map((i) => Engine.chapterClips(definition, i + 1, { host }));
-      const failed = read.flatMap(({ value, diagnostics }) => (value == null ? diagnostics : []));
-      if (failed.length > 0) return { _tag: "Left", left: failed };
-      return { _tag: "Right", right: read.flatMap(({ value }) => value?.clips ?? []) };
-    },
-    chapterPlaces: definition.chapters.flatMap((chapter, i) => {
-      if (definition.unloaded.has(i + 1)) return [];
-      const frame = definedAt(chapter, host);
-      return [{ file: frame.file, line: frame.line, col: frame.col }];
-    }),
-  };
 }

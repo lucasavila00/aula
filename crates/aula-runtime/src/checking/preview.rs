@@ -5,7 +5,6 @@ use std::path::Path;
 
 use aula_check::preview::preview_end;
 use aula_check::sheets::{PreviewDrawn, preview_sheets};
-use aula_check::steps::{ProjectChecked, ProjectStep, ThumbnailDrawn, ThumbnailStep};
 use aula_check::targets::{preview_jobs, preview_targets};
 use aula_check::types::{CheckEnd, PreviewCheck};
 use aula_command::Command;
@@ -23,24 +22,20 @@ fn is_error(problem: &Diagnostic) -> bool {
     matches!(problem.severity, Severity::Error)
 }
 
-/// The end of the command: `lines`, and whether it found no error.
-fn end(CheckEnd { lines, ok }: CheckEnd) -> ProjectChecked {
-    ProjectChecked { lines, ok, findings: vec![], snapshot: None }
-}
-
 /// The end of the command after the errors of the thumbnail.
-fn stopped(problems: Vec<Diagnostic>) -> ProjectChecked {
+fn stopped(problems: Vec<Diagnostic>) -> CheckEnd {
     let problems: Vec<_> = problems.into_iter().filter(is_error).collect();
     let lines = report::text(&problems).lines().map(str::to_owned).collect();
-    end(CheckEnd { lines, ok: false })
+    CheckEnd { lines, ok: false }
 }
 
 impl Checking {
     /// Writes the thumbnail of the video `id` into `<out>/thumbnail.png`: its path, or its problems.
     fn thumbnail(&self, id: &str, out: &str) -> Result<Result<String, Vec<Diagnostic>>, Failed> {
-        let step = ProjectStep::Thumbnail(ThumbnailStep { video: id });
-        let (ThumbnailDrawn { diagnostics, pictures }, bytes, _) = self.step(&step)?;
-        let Some(scene) = Scene::of(bytes, pictures) else { return Ok(Err(diagnostics)) };
+        let scene = match self.thumbnail_of(id)?.0 {
+            Ok(scene) => scene,
+            Err(problems) => return Ok(Err(problems)),
+        };
         self.may_change()?;
         let files = &*self.files;
         make_folder(files, Path::new(out))?;
@@ -51,7 +46,7 @@ impl Checking {
     /// `aula preview`: checks the chapters (all, or the given ones) and draws them on the predicted times of their narration
     /// into `<out>/<chapter>/` (or `<chapter>-L<line>/`, the frames of that paragraph): one still for each move, a motion
     /// still each half second, and the contact sheets. An error of a chapter stops it before it draws.
-    pub(super) fn preview(&self, cwd: &str, command: &Command) -> Result<ProjectChecked, Failed> {
+    pub(super) fn preview(&self, cwd: &str, command: &Command) -> Result<CheckEnd, Failed> {
         let selected = self.select(command.name, command.video.as_deref(), true)?;
         let listed = selected.videos().next();
         let listed = listed.ok_or_else(|| Failed::Isolate("no video".to_owned()))?;
@@ -62,7 +57,7 @@ impl Checking {
         let targets = preview_targets(&numbers(Some(listed)), given)?;
         if targets.thumbnail_only {
             return Ok(match self.thumbnail(id, &out)? {
-                Ok(file) => end(CheckEnd { lines: vec![file], ok: true }),
+                Ok(file) => CheckEnd { lines: vec![file], ok: true },
                 Err(problems) => stopped(problems),
             });
         }
@@ -83,7 +78,7 @@ impl Checking {
         let steps = Steps::new(self.pool.clone(), id.clone(), None);
         let made = checked(&steps, &self.narrator.another(), check);
         self.print(steps.printed());
-        let Checked { chapters: passes, drawn } = made?;
+        let Checked { chapters: passes, drawn, .. } = made?;
         let mut timing = HashMap::new();
         let mut scenes = HashMap::new();
         for (chapter, (value, bytes)) in chapters.into_iter().zip(drawn) {
@@ -137,7 +132,6 @@ impl Checking {
         }
         let check = PreviewCheck { name: id.clone(), findings: loaded.findings, checked: passes };
         preview_end(check, timing, written, thumbnail)
-            .map(end)
             .map_err(|error| Failed::Isolate(format!("the text of a chapter: {error}")))
     }
 

@@ -2,7 +2,7 @@
 //! follows the cores, the free memory and the steps that wait, as that of the threads that draw (`jobs`). A run with a
 //! memory limit has no more memory than that limit.
 //!
-//! An isolate calls `serve(host)` of the same module as the run, which gives a function, and calls that function for each
+//! An isolate calls `serve(declared, host)` of the same module as the run, which gives a function, and calls that function for each
 //! step. A step is JSON. Its answer is JSON too, with a list of files.
 
 use std::cell::Cell;
@@ -18,14 +18,15 @@ use std::thread::{self, JoinHandle};
 use std::time::Instant;
 
 use crate::gate::Place;
+use crate::host::serve;
 use crate::jobs::{RESERVE, text_of_panic};
 use crate::kept::Kept;
 use crate::limits::{LOOK, Own};
 use crate::modules::Modules;
 use crate::project::Project;
-use crate::run::{Printed, Start, State, call, ended, in_isolate, load, string, text_of};
+use crate::run::{Printed, Start, State, ended, in_isolate, load, string, text_of};
 use crate::web::contents;
-use crate::{Env, Files, FreeMemory, Host, MayFetch, Module, Program, RunError, StepResult, host};
+use crate::{Env, Files, FreeMemory, Host, MayFetch, Module, Program, RunError, StepResult};
 
 /// The memory that an isolate can use, in bytes: about 200 MB for the chapters of a video with large pictures.
 const ISOLATE_MEMORY: u64 = 384 << 20;
@@ -296,11 +297,8 @@ impl Pool {
         let (served, _) = in_isolate(&self.own, start, |scope| {
             let clock = Arc::clone(&State::of(scope).step);
             clock.start();
-            let host = host::object(scope).into();
             let exports = load(scope, &self.entry)?;
-            let function = call(scope, exports, "serve", &[host])?;
-            let function = v8::Local::<v8::Function>::try_from(function)
-                .map_err(|_| format!("serve of {} gave no function", self.entry))?;
+            let function = serve(scope, exports)?;
             // The code of the run loads the same modules, and has their output.
             State::of(scope).printed.clear();
             let mut now = task;

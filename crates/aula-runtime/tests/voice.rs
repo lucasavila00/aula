@@ -42,10 +42,9 @@ fn a_kept_sentence_is_not_made_again() {
         let list = folder.join("list.json");
         fs::write(&list, serde_json::to_vec(&[one]).unwrap()).unwrap();
         let command = Command {
-            name: CommandName::Narrate,
             positional: vec![text(&list), text(&folder.join("out"))],
             narrator_url: Some("http://127.0.0.1:9".to_owned()),
-            ..support::command()
+            ..Command::new(CommandName::Narrate)
         };
         let (mut host, output) = support::host(Folders::open([&folder]).unwrap());
         host.variables.insert("AULA_CACHE".to_owned(), text(&folder));

@@ -235,8 +235,8 @@ export default AulaThumbnail(() => {
     expect(await draws("build", written.at("host"), "--for-server", metadata)).toEqual({
       move: 2,
       thumbnail: 1,
-      // Before the speech, the text is read; at the drawing of a chapter, it is read again.
-      text: plain.text - 2,
+      // The drawing on the clock of the speech reads the text again.
+      text: plain.text - 1,
     });
     expect(await draws("build", written.at("prebuilt"), "--prebuilt")).toEqual(plain);
     // A process of its own, on checked code: only the clock of the voice.

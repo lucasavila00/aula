@@ -1,5 +1,5 @@
-// Makes the commands of aula with no Node (`run(command, host)` and `serve(start, host)`, src/bare/run.ts):
-// `pnpm build:bare` writes one self-contained ES module and the files that it reads at run time into
+// Makes the JavaScript of the `aula` program: the code that runs a project (`serve`, src/bare/serve.ts, and `drawing`,
+// src/bare/drawing.ts) and the packages that the videos import. `pnpm build:bare` writes one self-contained ES module and the files that it reads at run time into
 // crates/aula-cli/dist, for the `aula` program. It is a package folder as npm has it (its dist/ mirrors
 // this package):
 // - `dist/src/run.js`: the entry, with no import;
@@ -13,10 +13,8 @@
 // `TextDecoder` (UTF-8 and UTF-16), `URL`, `performance.now`, `setTimeout`, `clearTimeout`,
 // `crypto.getRandomValues`, `crypto.subtle.digest` (SHA-256) and `console`.
 //
-// A bare V8 context has no Node. So the build puts path-browserify in place of `node:path`, and
-// src/bare/node-url.ts in place of `node:url`. A module of the CLI may
-// import another part of Node for a function that the entry does not use: the bundler drops the function
-// and the import. An import of Node that stays stops this script.
+// A bare V8 context has no Node. A module may import a part of Node for a function that the entry does not use: the
+// bundler drops the function and the import. An import of Node that stays stops this script.
 import { execFileSync } from "node:child_process";
 import { isAscii } from "node:buffer";
 import { cpSync, mkdirSync, readdirSync, readFileSync, rmSync } from "node:fs";
@@ -26,33 +24,27 @@ import { fileURLToPath } from "node:url";
 import { build, type Plugin } from "rolldown";
 
 const PACKAGE = fileURLToPath(new URL("..", import.meta.url));
-/** The module in place of each module of Node that the bundle needs. */
-const NODE: Readonly<Record<string, string>> = {
-  "node:path": fileURLToPath(import.meta.resolve("path-browserify")),
-  "node:url": join(PACKAGE, "src/bare/node-url.ts"),
-};
 const ENGINE = join(PACKAGE, "../aula-engine/src/generated");
 
 /** The name of the WebAssembly of the program. */
 const OWN = "aulaWebAssembly";
 
-/** The entry of the bundle: the videos get the `@beff/aula` and the `@beff/aula-method` of the commands (`provided`). */
+/** The entry of the bundle: the videos get the `@beff/aula` and the `@beff/aula-method` of the program (`provided`). */
 const ENTRY = `
 import * as aula from "@beff/aula";
 import * as method from "../aula-method/src/index.ts";
 export const provided = { "@beff/aula": aula, "@beff/aula-method": method };
 export { drawing } from "./src/bare/drawing.ts";
-export { run, serve } from "./src/bare/run.ts";
+export { serve } from "./src/bare/serve.ts";
 `;
 
-/** No module of Node: the ones of `NODE` in place of those that the code uses. */
+/** Leaves each import of Node to the bundler, which drops one that nothing uses. */
 const NO_NODE: Plugin = {
   name: "no-node",
-  resolveId: (source) =>
-    source.startsWith("node:") ? (NODE[source] ?? { id: source, external: true, moduleSideEffects: false }) : null,
+  resolveId: (source) => (source.startsWith("node:") ? { id: source, external: true, moduleSideEffects: false } : null),
 };
 
-/** Writes the module of the commands to `outfile`, with all that it imports in one file. Gives the absolute paths of the
+/** Writes the module of the program to `outfile`, with all that it imports in one file. Gives the absolute paths of the
  * files that it inlines. The file has only ASCII characters, and the others are escapes: V8 then reads its text in the
  * memory of the program, with no copy (crates/aula-runtime/src/modules.rs). */
 export async function bundleBare(outfile: string): Promise<string[]> {
@@ -81,7 +73,7 @@ export async function bundleBare(outfile: string): Promise<string[]> {
   });
   const [{ imports, dynamicImports, moduleIds }] = output;
   const kept = [...imports, ...dynamicImports];
-  if (kept.length > 0) throw new Error(`the commands import ${kept.join(", ")}`);
+  if (kept.length > 0) throw new Error(`the program imports ${kept.join(", ")}`);
   if (!isAscii(readFileSync(outfile))) throw new Error(`${outfile} has a character that is not ASCII`);
   return moduleIds;
 }
@@ -103,7 +95,7 @@ function writeTypes(out: string): void {
   });
 }
 
-/** Writes the package folder of the commands with no Node into `out`. */
+/** Writes the package folder of the program into `out`. */
 async function writeBare(out: string): Promise<void> {
   const src = join(out, "dist/src");
   await bundleBare(join(src, "run.js"));

@@ -1,10 +1,10 @@
 //! The snapshot of a build: the hashes of what each chapter shows and says.
 
+use aula_contract::Snapshot;
 use aula_narration::script::{Cue, CueKind};
 use aula_scene::{SceneView, binary};
 use sha2::{Digest, Sha256};
 
-use crate::run::json_text;
 use crate::types::{
     ChapterBytes, ChapterCheck, CheckedItem, SnapshotBytes, SnapshotChapter, SnapshotVideo,
 };
@@ -288,7 +288,7 @@ fn snapshot_video((v, bytes): &(SnapshotVideo, SnapshotBytes)) -> aula_contract:
 
 /// The JSON of the snapshot of `videos`, made by aula version `aula`.
 #[must_use]
-pub fn snapshot(aula: &str, videos: &[(SnapshotVideo, SnapshotBytes)]) -> String {
+pub fn snapshot(aula: &str, videos: &[(SnapshotVideo, SnapshotBytes)]) -> Snapshot {
     let videos = videos.iter().map(snapshot_video).collect();
-    json_text(&aula_contract::Snapshot { aula: aula.to_string(), videos })
+    Snapshot { aula: aula.to_string(), videos }
 }

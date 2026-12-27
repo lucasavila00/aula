@@ -9,7 +9,7 @@
 import type { Capabilities, Capability } from "@beff/diy";
 import type { NarrationLanguage } from "@beff/aula";
 import type { Assets, Either, Listing, NarrationCatalog, RunStorageCapability } from "aula-engine";
-import type { HttpCapability, LogCapability } from "aula-engine/capability";
+import type { HttpCapability } from "aula-engine/capability";
 import type { SavedSite } from "aula-engine/contract";
 import type { HostedFile } from "aula-engine/site";
 import type { Crash } from "aula-ui/crash";
@@ -165,7 +165,6 @@ export type PageIo =
   | DocumentCapability
   | FilesCapability
   | HttpCapability
-  | LogCapability
   | PageAssetsCapability
   | PageCapability
   | RunStorageCapability

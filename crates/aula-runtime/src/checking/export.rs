@@ -4,16 +4,14 @@
 use std::path::{Path, PathBuf};
 use std::process;
 use std::sync::Arc;
+use std::sync::mpsc::Receiver;
 
 use aula_check::export::{
     ClipFile, ExportOptions, VideoFormat, drawn_line, export_plan, export_sync, mp4_file,
     narrating_line, result_line, stopped_line,
 };
 use aula_check::run::end;
-use aula_check::steps::{
-    LoadedVideo, ProjectChecked, ProjectStep, SceneDrawn, SceneTimeline, ThumbnailDrawn,
-    ThumbnailStep,
-};
+use aula_check::steps::{LoadedVideo, SceneDrawn, SceneTimeline};
 use aula_check::targets::run_targets;
 use aula_check::types::{CheckEnd, CheckRun, SnapshotMusic, VideoOutcome};
 use aula_check::video::VideoToCheck;
@@ -24,7 +22,7 @@ use aula_narration::chapters::{ChapterDrawing, DrawKeeps};
 use aula_narration::cue::{CueSpeech, CueTime};
 use aula_narration::lexicon::FrontEnd;
 use aula_narration::script::Cue;
-use aula_site::{catalog, hosted_file, stems};
+use aula_site::{HostedFile, catalog, hosted_file, stems};
 use aula_stage::mix::{ChapterMix, Part, Sound, join};
 use aula_stage::music::{self, Bed, Ducks, Mix};
 use aula_stage::timeline::{ChapterTimeline, Timed, sounds};
@@ -35,16 +33,16 @@ use crate::chapters::{Checked, Failed, Steps, checked, cloud_of, of_json};
 use crate::draw::{Encoder, Scene, clip, make_folder};
 use crate::ffmpeg::{Ran, Stop, cannot_run};
 use crate::host::{Failure, read, remove};
-use crate::hosted;
+use crate::hosted::{self, Got};
 use crate::run::State;
 
 /// The arguments of an ffmpeg that writes only errors, and asks nothing.
 const QUIET: [&str; 5] = ["-hide_banner", "-loglevel", "error", "-nostdin", "-y"];
 
 /// The folder of the files that the command needs only until its end: the drop removes it.
-struct WorkFolder<'a> {
+pub(super) struct WorkFolder<'a> {
     files: &'a dyn Files,
-    path: PathBuf,
+    pub path: PathBuf,
 }
 
 impl Drop for WorkFolder<'_> {
@@ -52,11 +50,6 @@ impl Drop for WorkFolder<'_> {
         // It is in the folder of the temporary files: the system removes what stays.
         let _ = remove(self.files, &self.path);
     }
-}
-
-/// The end of the command: `lines`, and whether it wrote the video.
-fn finished(lines: Vec<String>, ok: bool) -> ProjectChecked {
-    ProjectChecked { lines, ok, findings: vec![], snapshot: None }
 }
 
 /// An error of the music.
@@ -124,7 +117,7 @@ impl Checking {
         self.files.write(Path::new(file), bytes).map_err(failed)
     }
 
-    fn work_folder(&self) -> Result<WorkFolder<'_>, Failed> {
+    pub(super) fn work_folder(&self) -> Result<WorkFolder<'_>, Failed> {
         let temp = self.first.ask(|scope| State::of(scope).host.env().temp).ok_or_else(ended)?;
         let mut random = [0; 8];
         getrandom::fill(&mut random).map_err(|error| Failure::from(error.to_string()))?;
@@ -135,9 +128,7 @@ impl Checking {
 
     /// Checks the video `id`, with each open move an error: the end of the check, and the script of each chapter.
     fn before(&self, id: &str, loaded: LoadedVideo) -> Result<(CheckEnd, Vec<Vec<Cue>>), Failed> {
-        let step = ProjectStep::Thumbnail(ThumbnailStep { video: id });
-        let (ThumbnailDrawn { diagnostics, .. }, bytes, _) = self.step(&step)?;
-        let parts = if bytes.is_empty() { diagnostics } else { vec![] };
+        let parts = self.thumbnail_of(id)?.0.err().unwrap_or_default();
         let plan = run_targets(&loaded.names, &[])?;
         let video =
             VideoToCheck { parts, open_moves_are_errors: true, ..self.video(id, loaded, plan) };
@@ -145,7 +136,7 @@ impl Checking {
         let steps = Steps::new(Arc::clone(&self.pool), id.to_owned(), None);
         let made = checked(&steps, &self.narrator.another(), video.passes());
         self.print(steps.printed());
-        let Checked { chapters, drawn } = made?;
+        let Checked { chapters, drawn, .. } = made?;
         let cues = chapters.script.cues.clone();
         let drawn = drawn.into_iter().map(super::drawing).collect::<Result<Vec<_>, _>>()?;
         let (model, _) = video.model(chapters, drawn)?;
@@ -161,7 +152,7 @@ impl Checking {
     }
 
     /// Writes what the code of the chapters wrote, then `lines`.
-    fn say(&self, lines: &[String]) -> Result<(), Failed> {
+    pub(super) fn say(&self, lines: &[String]) -> Result<(), Failed> {
         let (printed, text) = (self.take_printed(), text_of(lines));
         let said = self.first.ask(move |scope| say(State::of(scope), printed, &text, false));
         Ok(said.ok_or_else(ended)??)
@@ -205,16 +196,17 @@ impl Checking {
         Ok(if failed { Err(problems) } else { Ok(drawn) })
     }
 
-    /// The bed of the music of the video.
-    pub(super) fn bed(&self, SnapshotMusic { track, seed }: &SnapshotMusic) -> Result<Bed, Failed> {
-        let files = stems::pick(track, seed).map_err(no_music)?.files;
-        let names: Vec<_> = files.iter().map(|file| file.name.clone()).collect();
+    /// The aula-cloud install that the hosted files of the command come from.
+    pub(super) fn cloud(&self) -> Result<Option<String>, Failed> {
         let project = Arc::clone(&self.project);
+        self.first.ask(move |scope| cloud_of(State::of(scope), &project)).ok_or_else(ended)
+    }
+
+    /// The bytes of each of `files`, which come to the asset cache first.
+    pub(super) fn hosted(&self, files: Vec<HostedFile>) -> Result<Vec<Vec<u8>>, Failed> {
         let begun = self.first.ask(move |scope| {
             let state = State::of(scope);
-            let cloud = cloud_of(state, &project);
             let one = |file| {
-                let file = hosted_file(&file, cloud.as_deref());
                 let path = state.hosted.path(&file);
                 hosted::begin(state, file).map(|got| (path, got))
             };
@@ -222,19 +214,28 @@ impl Checking {
             Ok::<_, Failure>((begun, Arc::clone(&state.hosted.files)))
         });
         let (begun, files) = begun.ok_or_else(ended)??;
-        let mut stems = Vec::new();
-        for ((path, got), name) in begun.into_iter().zip(names) {
+        let one = |(path, got): (PathBuf, Receiver<Got>)| {
             let got = hosted::wait(&got, || self.own.ended()).ok_or_else(ended)?;
-            got.map_err(|failed| Failed::Isolate(failed.diagnostic().message))?;
-            let wav = read(&*files, &path.to_string_lossy())?;
-            stems.push(stems::samples(&wav, &name).map_err(no_music)?);
-        }
+            got.map_err(|failed| failed.diagnostic())?;
+            Ok(read(&*files, &path.to_string_lossy())?)
+        };
+        begun.into_iter().map(one).collect()
+    }
+
+    /// The bed of the music of the video.
+    pub(super) fn bed(&self, SnapshotMusic { track, seed }: &SnapshotMusic) -> Result<Bed, Failed> {
+        let files = stems::pick(track, seed).map_err(no_music)?.files;
+        let cloud = self.cloud()?;
+        let hosted = files.iter().map(|file| hosted_file(file, cloud.as_deref())).collect();
+        let stems = self.hosted(hosted)?.into_iter().zip(&files);
+        let stems = stems.map(|(wav, file)| stems::samples(&wav, &file.name).map_err(no_music));
+        let stems = stems.collect::<Result<_, _>>()?;
         Bed::of(track, stems, Mix::DEFAULT, &Ducks::DEFAULT).map_err(no_music)
     }
 
     /// `aula export`: checks the video as `aula check` does, with each open move an error, and stops on an error. Then it
     /// narrates the script, draws each chapter on the narration, mixes the sound, and writes one MP4 file (H.264 and AAC).
-    pub(super) fn export(&self, cwd: &str, command: &Command) -> Result<ProjectChecked, Failed> {
+    pub(super) fn export(&self, cwd: &str, command: &Command) -> Result<CheckEnd, Failed> {
         let selected = self.select(command.name, command.video.as_deref(), true)?;
         let id = selected.one()?;
         let loaded = self.load_one(id, None)?;
@@ -249,7 +250,7 @@ impl Checking {
         let (CheckEnd { mut lines, ok }, cues) = self.before(id, loaded)?;
         if !ok {
             lines.push(stopped_line(id));
-            return Ok(finished(lines, false));
+            return Ok(CheckEnd { lines, ok: false });
         }
         // The rest takes long: the person reads the warnings before it.
         self.say(&lines)?;
@@ -271,8 +272,8 @@ impl Checking {
         let chapters = match drawn {
             Ok(chapters) => chapters,
             Err(problems) => {
-                let text = report::text(&problems);
-                return Ok(finished(text.trim_end().lines().map(str::to_owned).collect(), false));
+                let lines = report::text(&problems).trim_end().lines().map(str::to_owned).collect();
+                return Ok(CheckEnd { lines, ok: false });
             }
         };
         let bed = look.music.as_ref().map(|music| self.bed(music)).transpose()?;
@@ -344,6 +345,6 @@ impl Checking {
             self.write(&srt, plan.captions.1.as_bytes())?;
             lines.push(srt);
         }
-        Ok(finished(lines, true))
+        Ok(CheckEnd { lines, ok: true })
     }
 }

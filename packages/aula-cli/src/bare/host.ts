@@ -1,80 +1,36 @@
-// What a host gives to the commands of aula (`run`, run.ts), next to the globals of a bare V8 context
-// that scripts/build-bare.ts lists. This type is the contract with the host.
+// What the native code gives to the code of aula in an isolate (`serve` and `drawing`), next to the globals of a bare V8
+// context that scripts/build-bare.ts lists. crates/aula-runtime/src/host.rs makes it. This type is the contract.
 
+import type { Capability } from "@beff/diy";
 import type { CoreModule, Highlight } from "aula-engine";
-import type { Site } from "aula-project/program";
 
-import type { Checks, CommandProject, Drawing, HostedPath, NativeVoice, Project } from "../capabilities.ts";
-import type { Installed } from "../program.ts";
-
-/** What is at a path. */
-interface Entry {
-  readonly kind: "file" | "folder" | "link";
-  /** The bytes of a file. */
-  readonly size: number;
+/** The open project. A path is from the root of the tree, which has the folder of the project. */
+interface Project {
+  /** Imports the entry: the exports of the entry module and of the theme module of `aula.json` (`entryVideos`). An import
+   * reads its file: a module that nothing imports is never read. */
+  readonly load: () => Promise<unknown>;
+  /** The name of a file in the messages, or null for a file of aula. */
+  readonly name: (path: string) => string | null | undefined;
+  /** The file, the line and the column of a place in the code of a module, from its URL. Null for a module that is not one
+   * of the project. */
+  readonly place: (
+    url: string,
+    line: number,
+    column: number,
+  ) => readonly [file: string, line: number, column: number] | null | undefined;
+  /** Whether the project has the file `path`, from the folder of its `aula.json`. */
+  readonly exists: (path: string) => boolean;
+  /** The size of the picture, the clip or the font `path`, or null when no import of the run loaded it. */
+  readonly mediaSize: (path: string) => number | null | undefined;
+  readonly readMedia: (path: string) => Uint8Array;
 }
-
-/** The files of the host. Each path is absolute, and each call is synchronous. A call that fails
- * throws an `Error` with the `code` and the message of Node: `ENOENT` and
- * `ENOENT: no such file or directory, open '/a/b'`. */
-export interface HostFs {
-  readonly readFile: (path: string) => Uint8Array;
-  /** Writes a file, over the one that is there. Its folder is there. */
-  readonly writeFile: (path: string, bytes: Uint8Array) => void;
-  readonly readdir: (path: string) => readonly { readonly name: string; readonly kind: Entry["kind"] }[];
-  /** What is at `path`, after its links: never a `link`. Null when nothing is there. */
-  readonly stat: (path: string) => Entry | null | undefined;
-  /** Makes a folder and the folders above it. A folder that is there is no error. */
-  readonly mkdir: (path: string) => void;
-  /** Removes a file, a link, or a folder with all that is in it. Nothing there is no error. */
-  readonly rm: (path: string) => void;
-  readonly rename: (from: string, to: string) => void;
-}
+export type ProjectCapability = Capability<"project", Project>;
 
 export interface Host {
-  readonly env: {
-    readonly cwd: string;
-    /** The version of aula. */
-    readonly version: string;
-    /** The folder of the temporary files. */
-    readonly temp: string;
-    /** Whether stderr is a terminal. */
-    readonly terminal: boolean;
-    /** The address of the server that builds. */
-    readonly cloud?: string | null | undefined;
-  };
-  /** Writes the exact text: it adds no newline. */
-  readonly stdout: (text: string) => void;
-  readonly stderr: (text: string) => void;
-  /** Writes a line of the progress of aula to stderr, a terminal. It does not wait for the types of the project. */
-  readonly progress: (text: string) => void;
-  readonly fs: HostFs;
-  readonly project: CommandProject & Project;
-  /** Installs this version of aula in `folder` (`aula install`): the lines to print, and an error for each
-   * step that failed. With `dryRun`, it changes nothing and gives what it would do. A host that does not
-   * install throws. */
-  readonly install: (folder: string, dryRun: boolean) => Installed;
-  readonly hosted: HostedPath;
-  /** Draws while the code goes on. It reads and writes the files of `fs`. A job that fails rejects with an
-   * `Error`: for a file, the one that the call of `fs` throws. */
-  readonly draw: Drawing;
-  /** The functions of crates/aula-site that only a command uses. */
-  readonly site: Site;
+  readonly project: Project;
   /** The highlighter of `m.Code`. The process compiles each grammar one time, for all its isolates. */
   readonly highlight: Highlight;
   /** The compiled WebAssembly module of a file of aula, by its `file:` URL. The process compiles each file one time, for
    * all its isolates. */
   readonly wasm: (url: string) => CoreModule;
-  /** The neural G2P of aula in native code. */
-  readonly voice: NativeVoice;
-  /** The check of the project. Its work on the chapters is in the other isolates of the run, each on its own thread. An
-   * isolate calls `serve(host)` of the module of `run`, and then the function that it gives, for one step at a time. There,
-   * `host` has the files, and no server and no `checks`. */
-  readonly checks: Checks;
-}
-
-/** What a host gives to the drawing of `aula draw` (`drawing`, drawing.ts): all that its code can use. */
-export interface DrawingHost extends Pick<Host, "highlight" | "wasm"> {
-  /** It is open. */
-  readonly project: Project;
 }

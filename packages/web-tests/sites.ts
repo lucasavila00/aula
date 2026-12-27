@@ -1,4 +1,4 @@
-// The sites that the web tests serve, each made by `aula build` (packages/aula-cli/src/build.ts)
+// The sites that the web tests serve, each made by `aula build` (crates/aula-runtime/src/checking/building.rs)
 // into a folder of this package, which Git ignores.
 import { fileURLToPath } from "node:url";
 

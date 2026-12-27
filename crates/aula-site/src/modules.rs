@@ -1,14 +1,11 @@
 //! The modules of a repository: what the loader of the `aula` program gets, what it loaded, and the rules of an
-//! import. The loader is in `aula-runtime`, which has V8. Its types are here, as those of `render`: `pnpm install`
-//! makes the TypeScript of this crate.
+//! import. The loader is in `aula-runtime`, which has V8.
 //!
 //! Each path is from the root of the tree, `/`-separated, with no `/` at its start. The tree is the
 //! folder that has the repository and its packages.
 
 use aula_diagnostic::{Diagnostic, Location};
 use aula_media::{FileUse, extension, is_asset_file};
-use serde::Deserialize;
-use ts_rs::TS;
 
 /// The modules that a run loaded.
 #[derive(Debug)]
@@ -49,7 +46,7 @@ pub struct ModuleImport {
 }
 
 /// The modules that call `AulaVideo`, by what the command does with their videos.
-#[derive(Debug, Clone, Default, Deserialize, TS)]
+#[derive(Debug, Clone, Default)]
 pub struct TypesVideos {
     /// Those of the videos of the command.
     pub used: Vec<String>,

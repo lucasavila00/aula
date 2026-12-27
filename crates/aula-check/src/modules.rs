@@ -8,19 +8,17 @@ use std::collections::{HashMap, HashSet};
 use aula_diagnostic::{Diagnostic, Location};
 use aula_site::modules::{ModuleGraph, ModuleImport};
 use aula_site::paths::{relative, resolve};
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 use ts_rs::TS;
 
 /// A video of a project, with places from the root of the tree of the modules.
-#[derive(Clone, Debug, Deserialize, TS)]
+#[derive(Clone, Debug)]
 pub struct PlacedVideo {
     /// Its id.
     pub id: String,
     /// The place of its `AulaVideo` call.
-    #[ts(type = "Location")]
     pub place: Location,
     /// The place of the `AulaChapter` call of each chapter that loaded.
-    #[ts(type = "Array<Location>")]
     pub chapters: Vec<Location>,
 }
 

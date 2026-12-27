@@ -3,17 +3,19 @@
 
 #[path = "support/project.rs"]
 mod project;
+#[path = "support/seen.rs"]
+mod seen;
 #[path = "support/steps.rs"]
 mod steps;
 mod support;
 
-use std::collections::BTreeMap;
 use std::fs;
 use std::path::Path;
 
+use aula_command::{Command, CommandName};
 use aula_runtime::Folders;
-use serde_json::{Value, json};
-use steps::STEPS;
+use seen::Seen;
+use serde_json::json;
 use tempfile::TempDir;
 
 /// A repository in a new temporary folder, with files by their paths from it.
@@ -31,48 +33,47 @@ impl Repository {
             fs::create_dir_all(path.parent().expect("a folder")).expect("the folder");
             fs::write(path, text).expect("the file");
         }
-        Self { root, folder: "" }
+        Self { root, folder: "." }
     }
 
-    /// Runs `body`, which has `load(host)`, `failed(loading)` and `shown(error)`: the text that it returns. No types are
-    /// checked. The code of the run
-    /// reaches only the root. In the other isolates, `serve` gives what `other` returns.
-    fn run_with(&self, body: &str, other: &str) -> String {
-        let main = format!(
-            r#"{STEPS}
-            export const provided = {{ "@beff/aula": {{ m: "the m of aula" }} }};
-            const load = async (host) => (await host.project.load()).default;
+    /// Runs `aula mix`, which checks no types. `serve` is the body of the function `serve` of the program, with `host`,
+    /// `load()`, `failed(loading)` and `shown(error)`: the message of the error of the run. The code reaches only the root,
+    /// through `Seen` with `read`.
+    fn mix(&self, serve: &str, read: impl Fn(&Path) + Send + Sync + 'static) -> String {
+        let modules = steps::modules(&format!(
+            r#"
+            provided["@beff/aula"] = {{ m: "the m of aula" }};
             const shown = (error) => {{
                 const {{ code, message, location: at }} = error.diagnostic ?? {{ message: error.stack }};
                 return `${{at?.file}}:${{at?.line}}:${{at?.col}} ${{code}}: ${{message}}`;
             }};
             const failed = (loading) => loading.then(() => "it loads", shown);
-            export async function run(command, host) {{
-                const opened = host.project.open({folder:?}, "mix");
-                if (opened._tag === "Left") throw new Error(JSON.stringify(opened.left));
-                host.stdout(String(await (async () => {{ {body} }})()));
-                return 0;
-            }}
-            export async function serve(host) {{
-                return serves(async () => ({{ value: await (async () => {{ {other} }})() }}));
-            }}"#,
-            folder = self.root.path().join(self.folder),
-        );
-        let folders = Folders::open([self.root.path()]).expect("the folder opens");
-        let modules = BTreeMap::from([("main.js".to_owned(), main.into())]);
-        let (mut host, output) = support::host(folders);
+            export const serve = (declared, host) => {{
+                const load = async () => (await host.project.load()).default;
+                {serve}
+            }};"#
+        ));
+        let files = Folders::open([self.root.path()]).expect("the folder opens");
+        let (mut host, output) = support::host(Seen { files, read });
         host.cwd = self.root.path().display().to_string();
-        support::program(&modules).run(&support::command(), host).expect("the run ends");
-        output.stdout.take()
+        let positional = vec!["speech".to_owned(), "out".to_owned()];
+        let repository = Some(self.folder.to_owned());
+        let command = Command { positional, repository, ..Command::new(CommandName::Mix) };
+        support::program(&modules).run(&command, host).expect("the run ends");
+        let messages = output.stderr.take();
+        let error = messages.split_once("error[step]: ").expect("a step gives an error").1;
+        serde_json::from_str(error.lines().next().unwrap_or_default()).expect("JSON")
     }
 
+    /// Runs `body` in a step of the first isolate: the text that it returns.
     fn run(&self, body: &str) -> String {
-        self.run_with(body, "return null")
+        let list = format!("left(JSON.stringify(String(await (async () => {{ {body} }})())))");
+        self.mix(&format!("return steps([], null, {{ list: async () => {list} }});"), |_| ())
     }
 
     /// The error of the load of the entry: its place, its code and its message.
     fn error(&self) -> String {
-        self.run("return await failed(load(host))")
+        self.run("return await failed(load())")
     }
 }
 
@@ -88,21 +89,7 @@ fn a_module_loads_when_an_import_asks_for_it() {
         ("two.ts", "export default (;\n"),
         ("shared.ts", "export const SIZE: number = 2;\n"),
     ]);
-    let ran = repository.run(
-        "const video = await load(host);
-        const place = { file: 'shared.ts', line: 1, col: 1 };
-        const errors = () => host.project.staticChapters([{ id: 'v', place, chapters: [place] }]);
-        const before = errors();
-        const { default: size } = await video.one();
-        return JSON.stringify({ size, before, after: errors() });",
-    );
-    let ran: Value = serde_json::from_str(&ran).expect("JSON");
-    assert_eq!(ran["size"], 2);
-    // The part `one.ts` loads `shared.ts` with a statement, and it is no chapter.
-    assert_eq!(ran["before"], json!([[]]));
-    assert_eq!(ran["after"][0][0]["code"], "chapter-static-import");
-    let message = ran["after"][0][0]["message"].as_str().expect("a message");
-    assert!(message.contains("an import statement in one.ts imports it"), "{message}");
+    assert_eq!(repository.run("return (await (await load()).one()).default"), "2");
 }
 
 #[test]
@@ -124,7 +111,7 @@ export default [m, twice(2), Side.Right, logo.file, logo[Symbol.for(\"aula.asset
         ("a font.ttf", ""),
         ("sizes.json", "{ \"a\": 5 }"),
     ];
-    let values = Repository::new(&files).run("return JSON.stringify(await load(host))");
+    let values = Repository::new(&files).run("return JSON.stringify(await load())");
     let expected =
         json!(["the m of aula", 4, 2, "pictures/logo.svg", true, "a font.ttf", 5]).to_string();
     assert_eq!(values, expected);
@@ -140,7 +127,7 @@ fn modules_that_import_each_other_load() {
         ("two.ts", "import { one } from \"./index.ts\";\nexport const two = () => one + 1;\n"),
     ];
     let cycle = Repository::new(&files);
-    assert_eq!(cycle.run("return (await load(host))()"), "3");
+    assert_eq!(cycle.run("return (await load())()"), "3");
 }
 
 #[test]
@@ -149,7 +136,7 @@ fn an_import_call_with_a_path_in_a_variable_loads_the_file() {
     let files = [("index.ts", index), ("one.ts", "export default 1;\n")];
     let repository = Repository::new(&files);
     let ran = repository.run(
-        "const get = await load(host);
+        "const get = await load();
         return `${(await get('one')).default}, ${await failed(get('gone'))}`;",
     );
     let gone = "import-missing: no file \"./gone.ts\" (looked for gone.ts)";
@@ -163,15 +150,22 @@ fn the_isolates_run_the_same_text_and_have_their_own_modules() {
     let repository = Repository::new(&[("index.ts", index), ("count.ts", count)]);
     let file = repository.root.path().join("count.ts");
     // The file changes while the run goes on.
-    let body = format!(
-        "const next = await load(host);
-        next();
-        host.fs.writeFile({file:?}, new TextEncoder().encode('export const count = {{ now: 50 }};'));
-        const other = (await goes(host)(null)).value;
-        return `${{next()}} ${{other}}`;"
-    );
-    let ran = repository.run_with(&body, "return (await load(host))()");
-    assert_eq!(ran, "1 0");
+    let serve =
+        "return steps(['v'], async () => ({ value: `${(await load())()} in the other one` }), {
+        load: async () => {
+            const next = await load();
+            next();
+            try { host.wasm('file:///change') } catch {}
+            if (next() !== 1) throw new Error('the module of the first isolate is another one');
+            return right([{ _tag: 'Right', right: loaded }]);
+        },
+    });";
+    let ran = repository.mix(serve, move |path| {
+        if path == Path::new("/change") {
+            fs::write(&file, "export const count = { now: 50 };").expect("the file changes");
+        }
+    });
+    assert_eq!(ran, "0 in the other one");
 }
 
 #[test]
@@ -238,7 +232,7 @@ fn a_common_js_module_is_an_error_at_its_import() {
     // A script that uses none of the names of CommonJS is an ES module with no exports.
     let index = "import \"./plain.js\";\nexport default globalThis.plain;\n";
     let files = [("index.ts", index), ("plain.js", "globalThis.plain = 1;\n")];
-    assert_eq!(Repository::new(&files).run("return await load(host)"), "1");
+    assert_eq!(Repository::new(&files).run("return await load()"), "1");
 }
 
 #[test]
@@ -292,7 +286,7 @@ fn a_package_is_found_as_node_finds_it() {
         ("path", "path/a.js", "{}", "a.js"),
     ] {
         let repository = of(name, import, manifest, file);
-        assert_eq!(repository.run("return await load(host)"), "found it", "{name}");
+        assert_eq!(repository.run("return await load()"), "found it", "{name}");
     }
     for (name, manifest, expected) in [
         ("empty", "{}", "node_modules/empty/package.json gives no target for \".\""),
@@ -313,13 +307,13 @@ fn only_a_file_that_an_import_loaded_is_media() {
     let files =
         [("index.ts", index), ("pictures/logo.svg", "<svg/>"), ("pictures/other.svg", "<svg/>")];
     let ran = Repository::new(&files).run(
-        "const { file } = await load(host);
+        "const { file } = await load();
         const { project } = host;
         const text = new TextDecoder().decode(project.readMedia(file));
         const sizes = [file, 'pictures/other.svg', 'pictures/../pictures/logo.svg', 'index.ts', 'aula.json'];
-        return JSON.stringify([text, sizes.map(project.mediaSize), project.file(file).endsWith('/' + file)]);",
+        return JSON.stringify([text, sizes.map(project.mediaSize)]);",
     );
-    assert_eq!(ran, r#"["<svg/>",[6,null,null,null,null],true]"#);
+    assert_eq!(ran, r#"["<svg/>",[6,null,null,null,null]]"#);
 }
 
 #[test]
@@ -331,7 +325,7 @@ export default (): never => {
 };
 ";
     let ran = Repository::new(&[("index.ts", index)]).run(
-        "const fail = await load(host);
+        "const fail = await load();
         try { fail(); } catch (error) {
             const [, line, col] = /tree:...index.ts:(\\d+):(\\d+)/.exec(error.stack);
             const place = host.project.place('tree:///index.ts', Number(line), Number(col));
