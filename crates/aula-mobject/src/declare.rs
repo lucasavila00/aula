@@ -272,7 +272,7 @@ impl Outbox {
     }
 
     /// Whether an animation since the last [`Outbox::take`] changes the camera frame in a way that it
-    /// did not declare, or changes the object of [`Outbox::read_in_steps`]: the sink must see each step.
+    /// did not declare, or changes the small frame of the window: the sink must see each step.
     pub fn reads_steps(&self) -> bool {
         self.reads_steps
     }

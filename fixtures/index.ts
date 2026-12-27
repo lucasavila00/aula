@@ -49,7 +49,8 @@ export default AulaLibrary({
     AulaPlaylist({
       id: "layouts",
       title: "Layouts and clips",
-      description: "Two columns, pictures, pictures that overlap, a window, one-frame moves and the clips of embed items.",
+      description:
+        "Two columns, pictures, pictures that overlap, a window, one-frame moves and the clips of embed items.",
       videos: [
         twoColumns,
         twoColumnsShort,

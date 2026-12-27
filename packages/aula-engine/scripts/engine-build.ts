@@ -226,8 +226,8 @@ interface GeneratedConstants {
   white: string;
   black: string;
   fps: number;
-  ops: { clear: number; fill: number; stroke: number; picture: number };
-  opWords: { clear: number; fill: number; stroke: number; picture: number };
+  ops: { clear: number; fill: number; stroke: number; picture: number; clip: number; unclip: number };
+  opWords: { clear: number; fill: number; stroke: number; picture: number; clip: number; unclip: number };
   kinds: {
     hold: number;
     transform: number;
