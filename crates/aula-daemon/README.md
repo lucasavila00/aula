@@ -17,6 +17,7 @@ connections, and gives each command its environment, its output and its end.
 | A client does not see the files that the daemon sees | It runs nothing, and says so. |
 | A client asks for the stop | It stops all the commands, and ends. |
 | Its program file was replaced | It starts no new command, and ends after those that run. |
+| A command uses an asset cache that no command before it used | It cleans the results in it (`aula-results`), now and then every 10 minutes, on a thread of its own. |
 | No command ran for some time (`Daemon::idle`) | It ends. |
 
 The code of a command runs in new isolates. Nothing that it made is there for the next command.
@@ -48,6 +49,12 @@ daemon, or a newer one. A daemon never removes the socket of a newer one: it loo
 | The arguments, the current folder, the home folder, the temporary folder, the environment variables, the text on stdin, the umask | The cores and the memory of the computer, `tsc`, the time zone and the language |
 
 `ffmpeg` is the one on the `PATH` of the client.
+
+### The settings of the computer
+
+`Config` (`src/config.rs`) reads `~/.config/aula/config.jsonc`, and no other code does: a new setting of the computer goes
+there. The `aula` command reads the file at its start, and stops when it is wrong. The daemon reads it before each cleaning, so
+a change needs no restart.
 
 ### The log
 

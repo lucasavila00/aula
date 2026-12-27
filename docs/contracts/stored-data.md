@@ -29,10 +29,16 @@ The bucket has [all that the builds make, and the files of the web app](#the-buc
 | --- | --- | --- | --- |
 | `data` | `<repositoriesFolderName>/<project>.git` | The git repository of each project, with the [refs and published commits](git.md). | No. |
 | `data` | `aula-cloud.lock` | Nothing: the server that runs has the lock of this file. | When the server is stopped. |
-| `builds` | `cache/` | [The asset cache](build-play.md#the-asset-cache) of all the builds: the speech of each sentence, the word times and the CDN files. A speech is written one time and never changes. | Yes. The builds make it again. |
+| `builds` | `cache/` | [The asset cache](build-play.md#the-asset-cache) of all the builds: the speech of each sentence, the word times and the CDN files. A speech is written one time and never changes. The server [removes the old ones](#the-size-of-the-asset-cache). | Yes. The builds make it again. |
 | `builds` | `sounds/<hash>.wav` | [The sound of each sentence](speech-server.md#the-speech-that-is-kept) of the speech server, as it gave it. A file is written under another name first, and never changes. | Yes. But the speech server speaks each sentence again, and [this can cost money](../cloud/install.md#the-cost-of-a-lost-volume). |
 | `builds` | `programs/aula-<aula version>/` | The aula program of each version that a project pins, `aula`, and its TypeScript, `typescript/`. | Yes. A build gets it again. |
 | `builds` | `tmp/` | The files that are being written, and the work folder of each build and of each export. | When the server is stopped. |
+
+### The size of the asset cache
+
+The git + build server cleans the folders of the speech and of the times in `cache/` every 10 minutes, as [aula does it on a computer](../../packages/aula-method/reference/cli.md#the-size-of-the-asset-cache). The limits come from [`cache` of the settings file](../cloud/install.md#the-settings), which must have each folder.
+
+The CDN files (`cdn/`) and the files in `sounds/` and `programs/` always stay.
 
 ## The database
 
@@ -74,7 +80,7 @@ One row for each project. The list of the projects comes from this table.
 
 ### `link_ids`
 
-The project of each `linkId` that was published ([ADR 66](../adr/66-the-link-of-a-video-is-in-its-code.md)). The transaction that publishes a version makes the rows of its new links. A row never changes and is never deleted, so no other project can take the link.
+The project of each `linkId` of a build that passed ([ADR 66](../adr/66-the-link-of-a-video-is-in-its-code.md)). The transaction that ends a build as `passed` makes the rows of its new links. When another project has one of them, it makes no row, and the build ends as `failed`. A row never changes and is never deleted, so no other project can take the link.
 
 | Column | Type | Null | Meaning |
 | --- | --- | --- | --- |

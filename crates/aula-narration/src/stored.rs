@@ -6,8 +6,8 @@
 use std::path::{Path, PathBuf};
 
 use aula_contract::{
-    NarrationLanguage, SPEECH_FOLDER, SPEECH_START, SpeechClock, SpeechKey, SpokenSentence,
-    speech_hash,
+    MEASURED_FOLDER, NarrationLanguage, SPEECH_FOLDER, SPEECH_START, SpeechClock, SpeechKey,
+    SpokenSentence, TIMES_FOLDER, speech_hash,
 };
 use aula_diagnostic::Diagnostic;
 use aula_site::catalog::{SAMPLE_RATE, live_voice};
@@ -131,7 +131,7 @@ impl Cache<'_> {
     /// The file of the predicted time of `sentence`.
     pub fn time(&self, sentence: &SpokenSentence) -> PathBuf {
         let name = format!("{}.json", name(self.language, sentence));
-        self.folder.join("aula-times").join(self.version).join(name)
+        self.folder.join(TIMES_FOLDER).join(self.version).join(name)
     }
 
     /// The file of the measured cue of `sentences` with `pause` seconds between them. Its name is of the names of the speech
@@ -139,7 +139,7 @@ impl Cache<'_> {
     pub fn measured(&self, sentences: &[SpokenSentence], pause: f64) -> PathBuf {
         let names: Vec<_> = sentences.iter().map(|one| name(self.language, one)).collect();
         let name = Sha256::digest(format!("{} {pause}", names.join(" ")));
-        self.folder.join("aula-measured").join(format!("{name:x}.json"))
+        self.folder.join(MEASURED_FOLDER).join(format!("{name:x}.json"))
     }
 }
 

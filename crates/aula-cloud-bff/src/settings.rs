@@ -50,7 +50,6 @@ impl Settings {
     /// The settings of the file at `path`, and of the variables that `variable` gives.
     pub fn read(path: &Path, variable: impl Fn(&str) -> Option<String>) -> Result<Self, Failure> {
         let file = File::read(path)?;
-        let hosted = || Url::parse(aula_cdn::HOSTED_ORIGIN).expect("a constant is a URL");
         Ok(Self {
             app_url: file.app_url,
             spaces: spaces(path, file.space_manager, &variable)?,
@@ -59,7 +58,7 @@ impl Settings {
             access: Access::of(path, file.database_url, file.s3, &variable)?,
             git_build_url: file.git_build_url,
             limits: file.limits,
-            cdn_url: file.cdn_url.unwrap_or_else(hosted),
+            cdn_url: file.cdn_url,
         })
     }
 }

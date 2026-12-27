@@ -1,8 +1,7 @@
 //! The daemon and its clients, on a socket in a temporary folder. Each command is `aula draw`, and the program is a
-//! small one: the code on stdin has only the name of a function of it. No test
-//! sleeps: each one waits for a message, for a line of the log or for the end of the daemon.
+//! small one: the code on stdin has only the name of a function of it. A test
+//! waits for a message, for a line of the log, for the end of a file or for the end of the daemon.
 
-use std::collections::BTreeMap;
 use std::io::{self, Write};
 use std::os::unix::fs::{PermissionsExt, symlink};
 use std::os::unix::net::{UnixListener, UnixStream};
@@ -11,7 +10,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::thread::{self, JoinHandle};
-use std::time::Duration;
+use std::time::{Duration, Instant, SystemTime};
 use std::{env, fs, process};
 
 use aula_command::{Command, CommandName};
@@ -82,6 +81,11 @@ struct Served {
 
 impl Served {
     fn start(test: &str, idle: Duration) -> Self {
+        Self::start_at(test, idle, SystemTime::now)
+    }
+
+    /// `now` is the clock of the daemon.
+    fn start_at(test: &str, idle: Duration, now: fn() -> SystemTime) -> Self {
         // As the process of the daemon.
         umask(Mode::empty());
         let folder = env::temp_dir().join(format!("aula-daemon-{test}-{}", process::id()));
@@ -117,6 +121,7 @@ impl Served {
             place,
             idle,
             give_back: || (),
+            now,
         };
         let (lines, log) = channel();
         let thread = thread::spawn(move || daemon.serve(listener, Lines(lines)));
@@ -139,7 +144,12 @@ impl Served {
             home: "/home/a".to_owned(),
             temp: "/tmp".to_owned(),
             terminal: false,
-            variables: BTreeMap::new(),
+            variables: [("AULA_CACHE", "cache"), ("XDG_CONFIG_HOME", "config")]
+                .map(|(name, folder)| {
+                    let folder = self.folder.join(folder);
+                    (name.to_owned(), folder.to_string_lossy().into_owned())
+                })
+                .into(),
             umask,
             stdin: Some(format!("// {name}")),
             sandbox: false,
@@ -268,6 +278,34 @@ fn a_client_that_goes_away_stops_its_command() {
         drop(client);
         daemon.logs(": stopped");
     }
+    daemon.stop();
+    daemon.ends("stop");
+}
+
+/// The clock of the daemon is 40 days later than that of the files. The person gives another limit only for the speech.
+#[test]
+fn it_cleans_the_asset_cache_of_a_command() {
+    let later = || SystemTime::now() + Duration::from_secs(40 * 24 * 3600);
+    let daemon = Served::start_at("cleans", LONG, later);
+    let write = |file: &str, text: &str| {
+        let file = daemon.folder.join(file);
+        fs::create_dir_all(file.parent().expect("a folder")).expect("a folder");
+        fs::write(&file, text).expect("a file");
+        file
+    };
+    let limit =
+        "{ \"cache\": { \"speech\": { \"maxGigabytes\": 1, \"unusedDays\": 35 } } } // for all";
+    write("config/aula/config.jsonc", limit);
+    let files =
+        ["cache/aula-speech/a", "cache/aula-times/a", "cache/cdn/a"].map(|at| write(at, "a"));
+    let mut client = daemon.run("prints");
+    while next(&mut client).is_some() {}
+    let start = Instant::now();
+    while files[0].exists() || files[1].exists() {
+        assert!(start.elapsed() < SOON, "the results stay");
+        thread::sleep(Duration::from_millis(5));
+    }
+    assert!(files[2].exists());
     daemon.stop();
     daemon.ends("stop");
 }

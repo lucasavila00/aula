@@ -33,6 +33,9 @@
 //! | `aula daemon status` | It shows the daemon of this build of the program. |
 //! | `aula daemon stop` | It ends that daemon. |
 //!
+//! Each command first reads the settings of the computer, `~/.config/aula/config.jsonc` (`Config` of
+//! [`aula-daemon`](../aula-daemon)). When this file is wrong, the command stops.
+//!
 //! ## Where a command runs
 //!
 //! | Command | Where it runs |
@@ -129,7 +132,7 @@ use std::time::Duration;
 use std::{env, process};
 
 use aula_command::{BuildStep, Command, CommandName, Line};
-use aula_daemon::machine;
+use aula_daemon::{Config, machine};
 use aula_diagnostic::report;
 use aula_runtime::{
     Disk, Env, ExportCloud, Files, FreeMemory, Host, MayFetch, export_cloud, write_player,
@@ -344,6 +347,8 @@ fn aula(mut args: Vec<String>) -> Result<i32, Box<dyn Error>> {
         }
         Line::Run(command) => command,
     };
+    let home = env::home_dir().unwrap_or_default();
+    Config::read(&Config::path(&home.to_string_lossy(), &variables()))?;
     match runs_in {
         RunsIn::SharedDaemon => client::run(command, args, cloud, &SharedDaemon::new()?),
         RunsIn::OwnDaemon => client::run(command, args, cloud, &OwnDaemon),

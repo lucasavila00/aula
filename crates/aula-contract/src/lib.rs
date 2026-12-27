@@ -53,6 +53,12 @@ pub const PLAYER_LIST: &str = "player.json";
 /// The folder of the speech in the asset cache. A file is the speech of a sentence, with the name [`speech_hash`]. No page
 /// reads it.
 pub const SPEECH_FOLDER: &str = "aula-speech/";
+
+/// The folder of the predicted times of the sentences in the asset cache, with a folder for each version of aula.
+pub const TIMES_FOLDER: &str = "aula-times/";
+
+/// The folder of the measured speech of the cues in the asset cache.
+pub const MEASURED_FOLDER: &str = "aula-measured/";
 /// The folder of the files of the videos in the site of `aula build`. The name of a file is the SHA-256 of
 /// its bytes, in lowercase hex ([`file_name`]). A clip and a PNG file have their extension after it, because a file host
 /// gives the type of a file by its extension. A file is one of these:

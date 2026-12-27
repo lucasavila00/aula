@@ -108,6 +108,9 @@ impl Files for Release {
     fn remove_folder(&self, path: &Path) -> io::Result<()> {
         self.0.remove_folder(path)
     }
+    fn mark_used(&self, path: &Path) -> io::Result<()> {
+        self.0.mark_used(path)
+    }
     fn rename(&self, from: &Path, to: &Path) -> io::Result<()> {
         self.0.rename(from, to)
     }

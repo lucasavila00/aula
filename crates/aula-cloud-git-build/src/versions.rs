@@ -1,4 +1,4 @@
-//! The published versions: Publish, and the rows of a version.
+//! The published versions: Publish, and the rows of a version. Also the link ids that a build takes.
 
 use aula_cloud_s2s_contract::{Publish, Version};
 use aula_cloud_store::activity::{Action, Actor, Draft, record};
@@ -8,16 +8,16 @@ use aula_cloud_store::projects::{self, ProjectId};
 use aula_cloud_store::records::{self, ShownBuild, current, not_publishable, open_threads};
 use aula_cloud_store::stored::{SITES, SiteFile, changes_line};
 use aula_cloud_store::{Failure, random_bytes, time_of};
-use aula_contract::SiteVideo;
+use aula_contract::Finding;
 use aula_site::link_id::link_id;
-use sqlx::{Connection as _, PgConnection, Result};
+use sqlx::{PgConnection, Result};
 
 use crate::drafts::{By, Copied, person_with};
 use crate::{ARCHIVED, GitBuild};
 
 impl GitBuild {
     /// Publishes a draft at its head, with the name of the draft: a new version with its rows. It gives why it cannot
-    /// ([`not_publishable`], [`take_link_ids`], or a refusal of git).
+    /// ([`not_publishable`], or a refusal of git).
     pub(crate) async fn publish(&self, asked: Publish) -> Result<Result<(), String>, Failure> {
         let Publish { repository, draft, commit, base, email } = asked;
         let project = ProjectId::of(repository);
@@ -41,11 +41,6 @@ impl GitBuild {
             return Ok(Err(why));
         }
         let site = site.ok_or_else(|| format!("the build of {commit} has no site"))?;
-        // Git does not move when another project has a link id.
-        let mut links = change.begin().await?;
-        if let Err(why) = take_link_ids(&mut links, &project, &site).await? {
-            return Ok(Err(why));
-        }
         let publish = aula_git_server::Publish {
             draft: &draft,
             commit: &commit,
@@ -55,11 +50,6 @@ impl GitBuild {
             aula: &site.aula,
         };
         let published = self.git.publish(&project, &publish).await?;
-        // A draft that git refuses takes no link id.
-        match &published {
-            Ok(_) => links.commit().await?,
-            Err(_) => links.rollback().await?,
-        }
         // Also after a refusal: an earlier publish can have lost its rows.
         let copied = self.copy_from_git(&mut change, &project, "main", By::Git).await?;
         change.commit().await?;
@@ -86,26 +76,18 @@ impl GitBuild {
         let known = usize::try_from(newest.map_or(0, |version| version.number))?;
         let mut wrote = false;
         for version in self.git.versions(project).await?.iter().rev().skip(known) {
-            let mut rows = change.begin().await?;
-            match self.write_version(&mut rows, project, version).await? {
-                Ok(written) => {
-                    rows.commit().await?;
-                    wrote |= written;
-                }
-                Err(why) => {
-                    // It can have taken some link ids.
-                    rows.rollback().await?;
-                    return Ok(Err(why));
-                }
+            match self.write_version(change, project, version).await? {
+                Ok(written) => wrote |= written,
+                Err(why) => return Ok(Err(why)),
             }
         }
         Ok(Ok(wrote))
     }
 
     /// Writes the row of `version`, and gives its commit of `main` the newest build of the draft that passed, because the two
-    /// commits have the same tree. It also takes the link ids and closes the issues that the draft fixes. `false`: the commit
-    /// has its build already. It gives why it cannot: the draft has no build that passed, nobody has the email of the publisher,
-    /// or [`take_link_ids`]. The caller then drops what it wrote.
+    /// commits have the same tree: the project has its link ids already. It also closes the issues that the draft fixes.
+    /// `false`: the commit has its build already. It gives why it cannot, and then it wrote nothing: the draft has no build
+    /// that passed, or nobody has the email of the publisher.
     async fn write_version(
         &self,
         change: &mut PgConnection,
@@ -132,9 +114,6 @@ impl GitBuild {
             )));
         };
         let site = self.site(&passed.site).await?;
-        if let Err(why) = take_link_ids(change, project, &site).await? {
-            return Ok(Err(why));
-        }
         let summary = match site_before(&mut *change, project, *number).await? {
             Some(before) => {
                 let before = self.site(&before).await?;
@@ -234,15 +213,17 @@ async fn close_fixed(
     Ok(())
 }
 
-/// Gives the project the link ids of the videos of the site `site`: in a space, a link id is of the first project that
-/// publishes it, forever. It gives why it cannot: another project has one of them.
+/// Gives the project the link ids of the videos of the site `site`: in a space, a link id is of the first project with a
+/// build that passed with it, forever. It gives an error for each video whose link id is of another project of the space: the
+/// caller then drops what it wrote.
 pub async fn take_link_ids(
     database: &mut PgConnection,
     project: &ProjectId,
     site: &SiteFile,
-) -> Result<Result<(), String>, Failure> {
+) -> Result<Result<(), Vec<Finding>>, Failure> {
     let ids: Vec<_> = site.videos.iter().map(|video| video.link_id.clone()).collect();
-    // In one order, so two publishes do not wait for each other.
+    // When another build ends at this moment with one of them, this waits for its end. All take them in one order, so two
+    // builds never wait for each other.
     sqlx::query!(
         "INSERT INTO link_ids (space, link_id, project)
          SELECT space, link_id, id FROM projects, UNNEST($2::TEXT[]) AS link_id WHERE id = $1 ORDER BY link_id
@@ -259,10 +240,16 @@ pub async fn take_link_ids(
         project.key(),
     );
     let taken = taken.fetch_all(&mut *database).await?;
-    let video = site.videos.iter().find(|video| taken.contains(&video.link_id));
-    let Some(SiteVideo { id: video, .. }) = video else { return Ok(Ok(())) };
-    let new = link_id(random_bytes()?);
-    Ok(Err(format!(
-        "another project has the linkId of the video {video}. Write a new one in its AulaVideo: linkId: \"{new}\","
-    )))
+    let mut errors = Vec::new();
+    for video in site.videos.iter().filter(|video| taken.contains(&video.link_id)) {
+        let new = link_id(random_bytes()?);
+        errors.push(Finding {
+            video: Some(video.id.clone()),
+            message: "another project of the space has the linkId of this video".to_owned(),
+            fix: Some(format!("write this line in its AulaVideo: linkId: \"{new}\",")),
+            rule: Some("link-id-taken".to_owned()),
+            ..Finding::default()
+        });
+    }
+    Ok(if errors.is_empty() { Ok(()) } else { Err(errors) })
 }

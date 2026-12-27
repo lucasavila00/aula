@@ -31,13 +31,13 @@ fn refused(why: &str) -> BuildFailure {
     BuildFailure::failed(format!("the site of aula build-cloud is refused: {why}"))
 }
 
-/// Sends the new files of `site`, a site of the project `project`: the hash of its site file.
+/// Sends the new files of `site`, a site of the project `project`: its site file, with the hash of it.
 pub async fn send(
     server: &GitBuild,
     work: &Work,
     project: &ProjectId,
     site: Site,
-) -> Result<String, BuildFailure> {
+) -> Result<(String, SiteFile), BuildFailure> {
     let bucket = &server.store.bucket;
     let lost = |error: Failure| BuildFailure::stopped(causes(&*error));
     let Site { aula, built, out, .. } = site;
@@ -90,8 +90,8 @@ pub async fn send(
     }
     let project = project.key().to_owned();
     let site = SiteFile { project, aula, site: built.site, videos: built.videos };
-    let site = serde_json::to_vec(&site).map_err(BuildFailure::stopped)?;
-    bucket.keep(SITES, site).await.map_err(lost)
+    let bytes = serde_json::to_vec(&site).map_err(BuildFailure::stopped)?;
+    Ok((bucket.keep(SITES, bytes).await.map_err(lost)?, site))
 }
 
 /// The keys of `keys` that the bucket does not have, each one time.

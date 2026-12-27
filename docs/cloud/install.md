@@ -37,8 +37,8 @@ The servers must reach these addresses:
 | The issuer | The frontend server | The sign-in. |
 | The URL of the app | The git + build server | A build downloads its voice files from the app, as a browser does. |
 | The speech server | The git + build server | The list of its voices, and the audio of the videos. |
-| `registry.npmjs.org` | The git + build server | The packages of a project, and the program of each version of aula. |
-| aula's CDN: the constant `HOSTED_ORIGIN` in [`lib.rs`](../../crates/aula-cdn/src/lib.rs) | The frontend server | The voice files and the music. |
+| npm: the setting `npmRegistryUrl` | The git + build server | The packages of a project, and the program of each version of aula. |
+| aula's CDN: the setting `cdnUrl` | The frontend server | The voice files and the music. |
 
 ## Install it
 
@@ -141,7 +141,7 @@ The person with the email of `FORCED_ADMIN_EMAIL` is always an admin, and nobody
 
 ## The settings
 
-The two servers read one file, `aula-cloud.jsonc`, one time, when they start. Each setting is necessary, but not `speechServerUrl`.
+The two servers read one file, `aula-cloud.jsonc`, one time, when they start. Each setting is necessary, but not `speechServerUrl`. A server does not start when a setting is missing or wrong, and the error names it.
 
 | Setting | Which server uses it | What it is |
 | --- | --- | --- |
@@ -156,14 +156,19 @@ The two servers read one file, `aula-cloud.jsonc`, one time, when they start. Ea
 | `oidcIssuerUrl` | The frontend server | The URL of the OIDC issuer, as its discovery document gives it. |
 | `oidcClientId` | The frontend server | The client of the app at the issuer. |
 | `gitBuildUrl` | The frontend server | The URL of the git + build server, for example `http://aula-cloud-git-build:8080`. |
+| `cdnUrl` | The frontend server | The URL of aula's CDN, which has the voice files and the music. Keep the value of the example. |
 | `limits.gitTokensPerPersonPerHour` | The frontend server | The git write tokens that one person gets in one hour, from the MCP tool `remote`. |
 | `limits.mcpToolCallsPerPersonPerHour` | The frontend server | The MCP tool calls of one person in one hour. |
 | `dataFolder` | The git + build server | The folder of the volume `data` in the container. Keep `/data`. |
 | `repositoriesFolderName` | The git + build server | The name of the folder of the git repositories in `dataFolder`, for example `repositories-054`. |
 | `buildsFolder` | The git + build server | The folder of the volume `builds` in the container. Keep `/builds`. |
+| `cache.speech` | The git + build server | The limits of [the folder](../contracts/stored-data.md#the-size-of-the-asset-cache) of the speech of the sentences, for example `{ "maxGigabytes": 10, "unusedDays": 90 }`. A file goes when no build used it for `unusedDays`. When the folder is larger than `maxGigabytes`, the files with the oldest last use go. |
+| `cache.times` | The git + build server | The same for the predicted times of the sentences. |
+| `cache.measured` | The git + build server | The same for the measured times of the speech. |
+| `npmRegistryUrl` | The git + build server | The URL of npm, which has the packages of the projects and the program of each version of aula. It ends with `/`. Keep the value of the example. |
 | `speechServerUrl` | The git + build server | Optional: the URL of [the speech server](#the-speech-server). With no URL, the install has only the voice of aula. |
 
-Each limit is a whole number of 1 or more.
+Each limit of `limits` is a whole number of 1 or more. In `cache`, `maxGigabytes` is larger than 0, and `unusedDays` is a whole number of 3 or more: a file with a use in the last 2 days always stays.
 
 `repositoriesFolderName` is one name, with no `/`, and not `..`. The servers make the database and the folder when they do not exist. Change the name of the database and that of the folder together: they belong to [one set of data](#start-with-no-data).
 
@@ -352,6 +357,10 @@ When the speech server is stopped, this is what works:
 The two volumes are of the git + build server. It runs as the user 1000. A Docker volume has the correct owner. If you use a folder of the computer in its place, give the folder to the user 1000.
 
 Only one git + build server can use the volumes. A second one on the same `data` does not start.
+
+### The size of the volume `builds`
+
+The server removes the speech and the times that no build used for a long time. The setting `cache` gives the largest size of each folder: 11 GB together in the example. It never removes the sounds of the speech server, the voice and music files or the `aula` programs, so the volume needs more space than this.
 
 ### The cost of a lost volume
 

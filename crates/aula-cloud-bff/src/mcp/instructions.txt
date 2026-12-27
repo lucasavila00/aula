@@ -10,7 +10,7 @@ The work, in order. Each tool gives its own rules in its text:
 7. Give the person the link of the draft page: list and git push give it. Only a person publishes, on that page. No tool publishes.
 
 The rules that no tool and no refusal gives:
-- The app builds only a project whose aula.json has "cloud": "{app}" and "language": "{language}". Each video then needs a linkId: aula check gives a new one to copy.
+- The app builds only a project whose aula.json has "cloud": "{app}" and "language": "{language}". Each video then needs a linkId: aula check gives a new one to copy. Two projects cannot have the same linkId: in a copy of a project, the build fails, and its errors give a new one for each video.
 - Never give a write token to the person, and never write it into a commit or a file.
 - Give the person only the links that list, git push or export gave.
 - Write an issue (write_issue) or start a thread (start_thread) only when the person asks. An issue asks for a change of a published video: never write praise as an issue.

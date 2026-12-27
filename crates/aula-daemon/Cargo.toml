@@ -11,9 +11,12 @@ license.workspace = true
 aula-cdn.workspace = true
 aula-command.workspace = true
 aula-daemon-contract.workspace = true
+aula-results.workspace = true
 aula-runtime.workspace = true
+jsonc-parser.workspace = true
 nix = { version = "0.32", default-features = false, features = ["socket"] }
 rustix = { version = "1", features = ["fs", "process"] }
+serde = { version = "1", features = ["derive"] }
 sysinfo = { version = "0.38", default-features = false, features = ["system"] }
 
 [dev-dependencies]

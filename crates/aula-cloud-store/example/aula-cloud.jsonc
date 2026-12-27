@@ -41,10 +41,14 @@
   },
   // The git + build server. Only the frontend server reaches it.
   "gitBuildUrl": "http://aula-cloud-git-build:8080",
+  // aula's CDN: the voice files and the music.
+  "cdnUrl": "https://aula.lucasavila.com",
 
   // For the git + build server.
   // Optional: a speech server, for more voices than that of aula. https://github.com/lucasavila00/phonon-native-en is one.
   "speechServerUrl": "http://phonon-native-en:8080",
+  // npm: the packages of the projects, and the program of each version of aula. The URL ends with a slash.
+  "npmRegistryUrl": "https://registry.npmjs.org/",
   // The two volumes. `dataFolder` has the git repositories: back it up together with the database.
   // `buildsFolder` has the speech and the programs that a build can make again: it needs no backup. With a speech
   // server that you pay, back up its folder `sounds`.
@@ -53,6 +57,16 @@
   // database in `databaseUrl`. The old data stays.
   "repositoriesFolderName": "repositories-054",
   "buildsFolder": "/builds",
+  // The folders of the asset cache in `buildsFolder`. A file goes when no build used it for `unusedDays`. When a folder is
+  // larger than `maxGigabytes`, the files that nobody used for the longest time go first.
+  "cache": {
+    // The speech of the sentences.
+    "speech": { "maxGigabytes": 10, "unusedDays": 90 },
+    // The predicted times of the sentences.
+    "times": { "maxGigabytes": 0.5, "unusedDays": 30 },
+    // The measured times of the speech.
+    "measured": { "maxGigabytes": 0.5, "unusedDays": 30 },
+  },
 
   "limits": {
     // The write tokens of git that the tool remote gives one person in one hour.

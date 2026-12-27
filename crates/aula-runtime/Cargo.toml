@@ -41,6 +41,7 @@ v8 = "=158.1.0"
 webpki-roots = "1"
 
 [dev-dependencies]
+aula-results.workspace = true
 rcgen = { version = "0.14", default-features = false, features = ["aws_lc_rs", "pem"] }
 tempfile = "3"
 

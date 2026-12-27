@@ -1579,8 +1579,10 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       "the draft moved: review its new changes, then publish it",
     );
     expect(main()).toBe("");
-    // A project owns a link only from the publish.
-    expect(await local.rows("SELECT link_id FROM link_ids")).toEqual([]);
+    // A project owns a link from the first build that passed, before a publish.
+    expect(await local.rows("SELECT link_id FROM link_ids")).toContainEqual({
+      link_id: linkIdOf("finance", "two-columns"),
+    });
 
     expect(await publishAs(session, { ...draft, branch: "broken", commit: commits["broken"] ?? "" })).toContain(
       "the build of the draft failed",
@@ -2107,6 +2109,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await expect(tabs.getByRole("tab")).toHaveText([
       "Videos",
       /^Drafts/,
+      /^Issues/,
       "History",
       "Downloads",
       "Code",

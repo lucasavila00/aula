@@ -37,6 +37,9 @@ It starts two other programs:
 | `aula daemon status` | It shows the daemon of this build of the program. |
 | `aula daemon stop` | It ends that daemon. |
 
+Each command first reads the settings of the computer, `~/.config/aula/config.jsonc` (`Config` of
+[`aula-daemon`](../aula-daemon)). When this file is wrong, the command stops.
+
 ### Where a command runs
 
 | Command | Where it runs |

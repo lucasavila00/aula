@@ -108,9 +108,16 @@ configs:
         "oidcIssuerUrl": "http://127.0.0.1:8082/realms/aula",
         "oidcClientId": "aula-cloud",
         "gitBuildUrl": "http://127.0.0.1:8080",
+        "cdnUrl": "https://aula.lucasavila.com",
+        "npmRegistryUrl": "https://registry.npmjs.org/",
         "dataFolder": "/data",
         "repositoriesFolderName": "repositories",
         "buildsFolder": "/builds",
+        "cache": {
+          "speech": { "maxGigabytes": 10, "unusedDays": 90 },
+          "times": { "maxGigabytes": 0.5, "unusedDays": 30 },
+          "measured": { "maxGigabytes": 0.5, "unusedDays": 30 },
+        },
         "speechServerUrl": "http://127.0.0.1:8081",
         "limits": {
           "gitTokensPerPersonPerHour": 30,
