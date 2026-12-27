@@ -33,6 +33,9 @@ pub enum CommandName {
     Draw,
     /// `aula export`.
     Export,
+    /// `aula export-cloud`.
+    #[serde(rename = "export-cloud")]
+    ExportCloud,
     /// `aula narrate`.
     Narrate,
     /// `aula mix`.
@@ -54,6 +57,7 @@ impl CommandName {
             Self::Preview => "preview",
             Self::Draw => "draw",
             Self::Export => "export",
+            Self::ExportCloud => "export-cloud",
             Self::Narrate => "narrate",
             Self::Mix => "mix",
             Self::Build => "build",

@@ -47,8 +47,8 @@ use crate::draw::Scene;
 use crate::ffmpeg::Stop;
 use crate::host::{Either, Failure, files_of, look, serve};
 use crate::isolates::{Pool, Stepped};
-use crate::jobs;
 use crate::limits::Own;
+use crate::mp4::Works;
 use crate::outside::{First, keep_function, on_thread};
 use crate::project::{self, Project};
 use crate::run::{Printed, State, load};
@@ -374,14 +374,18 @@ impl Checking {
         Ok(most.ok_or_else(ended)? as usize)
     }
 
+    /// Where the works of the drawing run.
+    fn works(&self) -> Result<Works<'_>, Failed> {
+        let ended = Box::new(|| self.own.ended());
+        Ok(Works { kept: &self.kept, run: self.own.run, most: self.most()?, ended })
+    }
+
     /// Does `works` at the same time (`most`): what each one gave, in their order.
     fn at_once<T: Send>(
         &self,
         works: Vec<impl FnOnce() -> Result<T, Failed> + Send>,
     ) -> Result<Vec<T>, Failed> {
-        let most = self.most()?;
-        let made = jobs::at_once(&self.kept, self.own.run, most, || self.own.ended(), works);
-        made.ok_or_else(ended)?.into_iter().collect()
+        self.works()?.at_once(works)
     }
 
     /// What the code of the chapters wrote since the last call.

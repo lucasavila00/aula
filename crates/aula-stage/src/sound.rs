@@ -76,6 +76,21 @@ fn fill(packet: &mut [u8], size: usize) {
     packet[start + size - 1..].fill(0);
 }
 
+/// The sound of `samples` samples that is in `file`.
+///
+/// # Errors
+///
+/// `file` is not a final sound, or it is shorter.
+pub fn decode(file: &[u8], samples: usize) -> Result<Vec<f32>, String> {
+    let mut sound = Decoder::new()?.decode(file)?;
+    if sound.len() < LEAD + samples {
+        return Err(format!("the final sound has {} samples, and not {samples}", sound.len()));
+    }
+    sound.drain(..LEAD);
+    sound.truncate(samples);
+    Ok(sound)
+}
+
 /// The decoder of a file.
 pub struct Decoder(kodecs_opus::Decoder);
 

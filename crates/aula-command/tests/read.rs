@@ -4,13 +4,14 @@ use aula_command::{Captions, Command, CommandName, Line, command_help, command_l
 use aula_diagnostic::Diagnostic;
 
 /// Each command with values for its required arguments.
-const COMMANDS: [(CommandName, &[&str]); 10] = [
+const COMMANDS: [(CommandName, &[&str]); 11] = [
     (CommandName::Install, &[]),
     (CommandName::Check, &[]),
     (CommandName::Timeline, &[]),
     (CommandName::Preview, &["out"]),
     (CommandName::Draw, &["a.png"]),
     (CommandName::Export, &["a.mp4"]),
+    (CommandName::ExportCloud, &["video", "a.mp4"]),
     (CommandName::Narrate, &["list.json", "out"]),
     (CommandName::Mix, &["speech", "out"]),
     (CommandName::Build, &["out"]),
@@ -72,7 +73,7 @@ fn each_command_has_its_help_in_80_columns() {
             let used = usage.split(['[', ']', ' ']).any(|word| word == option[0]);
             assert_eq!(used, taken && option[0] != "--project");
         }
-        let program = !["install", "narrate", "player"].contains(&name);
+        let program = !["install", "export-cloud", "narrate", "player"].contains(&name);
         assert_eq!(help.contains("\n  --isolation <none|process|sandbox>"), program, "{name}");
         assert_eq!(help.contains("\n  --cloud <origin>"), program || name == "narrate", "{name}");
     }
@@ -136,6 +137,14 @@ fn a_value_is_one_of_the_choices_of_its_option() {
         (&["--captions", "x"], "--captions x must be one of picture, track, srt, off"),
     ] {
         assert_eq!(error(&[&["export", "a.mp4"], args].concat()).0, message);
+    }
+    for (args, message) in [
+        (["--fps", "24"], "--fps 24 must be one of 30, 60"),
+        (["--resolution", "1440"], "--resolution 1440 must be one of 720, 1080"),
+        (["--resolution", "2160"], "--resolution 2160 must be one of 720, 1080"),
+        (["--captions", "srt"], "--captions srt must be one of picture, track, off"),
+    ] {
+        assert_eq!(error(&[&["export-cloud", "video", "a.mp4"], &args[..]].concat()).0, message);
     }
     let given = ["export", "a.mp4", "--fps", "30", "--resolution", "1080", "--captions", "srt"];
     let expected = Command {
