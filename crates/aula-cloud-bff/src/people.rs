@@ -72,13 +72,6 @@ impl Server {
         Ok(cursor_of(index, ROWS_OF_PAGE))
     }
 
-    /// The email of a person.
-    pub async fn email_of(&self, person: &PersonId) -> Result<String> {
-        sqlx::query_scalar!("SELECT email FROM people WHERE id = $1", person.key())
-            .fetch_one(&self.store.database)
-            .await
-    }
-
     /// Shows the archived projects to an admin in the web app, or hides them.
     pub async fn set_show_archived(&self, by: &Allowed, on: bool) -> Result<()> {
         sqlx::query!("UPDATE people SET show_archived = $1 WHERE id = $2", on, by.person.key())

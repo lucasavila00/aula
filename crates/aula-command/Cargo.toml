@@ -9,9 +9,7 @@ license.workspace = true
 
 [dependencies]
 aula-diagnostic.workspace = true
-aula-typescript.workspace = true
 serde = { version = "1", features = ["derive"] }
-ts-rs = "12"
 
 [lints]
 workspace = true
