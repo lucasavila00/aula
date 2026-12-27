@@ -51,6 +51,7 @@ import type {
   ErrorProps,
   HistoryProps,
   Level,
+  NarrationUrlsProps,
   PeopleProps,
   PersonRow,
   PlaylistProps,
@@ -122,7 +123,8 @@ import { LocalTime } from "./local-time.tsx";
 import { RetryButton } from "./retry-button.tsx";
 import { RowsPart } from "./part.tsx";
 import { AskAgent } from "./prompt-dialog.tsx";
-import { buildPrompt } from "./prompts.ts";
+import { NarrationUrlsList } from "./narration-urls.tsx";
+import { buildPrompt, NEW_NARRATION_URL } from "./prompts.ts";
 import { clockOf } from "./clock.ts";
 import { NewCommentDialog } from "./new-comment-dialog.tsx";
 import { NewThreadDialog } from "./new-thread-dialog.tsx";
@@ -272,16 +274,17 @@ function PageTabs<Id extends string>({
   );
 }
 
-type HomeTab = "projects" | "activity" | "people" | "builds";
+type HomeTab = "projects" | "activity" | "people" | "narrationUrls" | "builds";
 
-/** The tabs of the home pages: Projects, Activity and People, then Builds with code mode on. */
+/** The tabs of the home pages: Projects, Activity and People, for an admin Narration URLs, then Builds with code mode
+ * on. */
 function HomeTabs({
   capabilities,
-  codeMode,
+  bar: { codeMode, level },
   current,
 }: {
   readonly capabilities: Capabilities<CloudInertiaCapability>;
-  readonly codeMode: boolean;
+  readonly bar: TopBarData;
   readonly current: HomeTab;
 }) {
   const tabs: TabItem<HomeTab>[] = [
@@ -289,6 +292,7 @@ function HomeTabs({
     { id: "activity", link: { to: "/activity" }, label: "Activity" },
     { id: "people", link: { to: "/people" }, label: "People" },
   ];
+  if (level === "admin") tabs.push({ id: "narrationUrls", link: { to: "/narration-urls" }, label: "Narration URLs" });
   const codeTabs: TabItem<HomeTab>[] = [{ id: "builds", link: { to: "/builds" }, label: "Builds" }];
   // The tab of this page stays when a person turns code mode off on it.
   tabs.push(...codeTabs.filter(({ id }) => codeMode || id === current));
@@ -446,7 +450,7 @@ export function Videos({
       New project
     </Button>
   );
-  const tabs = <HomeTabs capabilities={capabilities} codeMode={bar.codeMode} current="projects" />;
+  const tabs = <HomeTabs capabilities={capabilities} bar={bar} current="projects" />;
   return (
     <Shell capabilities={capabilities} bar={bar} head={head}>
       {projects.length === 0 ? (
@@ -1584,7 +1588,7 @@ export function Activity({
   return (
     <Shell capabilities={capabilities} bar={bar} head={head}>
       <PageHeader title="Activity" />
-      <HomeTabs capabilities={capabilities} codeMode={bar.codeMode} current="activity" />
+      <HomeTabs capabilities={capabilities} bar={bar} current="activity" />
       {items.length === 0 ? (
         <Empty title="No activity yet" description="Each action in a project shows here." />
       ) : (
@@ -1685,7 +1689,7 @@ export function People({
   return (
     <Shell capabilities={capabilities} bar={bar} head={head}>
       <PageHeader title="People" />
-      <HomeTabs capabilities={capabilities} codeMode={bar.codeMode} current="people" />
+      <HomeTabs capabilities={capabilities} bar={bar} current="people" />
       {!admin && (
         <Text variant="secondary" id={refusal}>
           Only an admin can change a level.
@@ -1725,6 +1729,35 @@ export function People({
   );
 }
 
+/** The page of the narration URLs, only for an admin. It changes nothing: the agent of the admin makes and expires a
+ * URL. */
+export function NarrationUrls({
+  capabilities,
+  bar,
+  head,
+  urls,
+}: NarrationUrlsProps & { readonly capabilities: Capabilities<CloudShellCapability> }) {
+  return (
+    <Shell capabilities={capabilities} bar={bar} head={head}>
+      <PageHeader title="Narration URLs">
+        <AskAgent capabilities={capabilities} prompt={NEW_NARRATION_URL} place="page" />
+      </PageHeader>
+      <HomeTabs capabilities={capabilities} bar={bar} current="narrationUrls" />
+      <NarrationUrlsList capabilities={capabilities} urls={urls.items} />
+      <PageAfterControls
+        page={urls}
+        onCursor={(cursor) =>
+          void capabilities.inertia.post(
+            "/actions/narration-urls/show",
+            { cursor },
+            { only: ["urls"], preserveScroll: true, preserveState: true },
+          )
+        }
+      />
+    </Shell>
+  );
+}
+
 /** The global page of the builds: the queue, then each commit whose newest build ended, newest first. */
 export function Builds({
   capabilities,
@@ -1736,7 +1769,7 @@ export function Builds({
   return (
     <Shell capabilities={capabilities} bar={bar} head={head}>
       <PageHeader title="Builds" />
-      <HomeTabs capabilities={capabilities} codeMode={bar.codeMode} current="builds" />
+      <HomeTabs capabilities={capabilities} bar={bar} current="builds" />
       <QueueAndBuilds capabilities={capabilities} queue={queue} builds={builds} />
     </Shell>
   );
@@ -2696,6 +2729,7 @@ export const pages = {
   ProjectBuilds,
   Activity,
   People,
+  NarrationUrls,
   Build,
   History,
   ProjectSettings,

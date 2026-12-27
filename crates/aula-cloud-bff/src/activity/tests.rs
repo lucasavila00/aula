@@ -102,6 +102,14 @@ fn a_stored_action_never_changes() {
             r#"{"kind":"threadArchived","project":"p","projectName":"Finance course","branch":"intro","draftName":"Fix the intro","thread":"t"}"#,
             "archived a comment on the draft Fix the intro in Finance course",
         ),
+        (
+            r#"{"kind":"narrationUrlMade","narrationUrl":3,"name":"For Ben"}"#,
+            "made the narration URL For Ben",
+        ),
+        (
+            r#"{"kind":"narrationUrlExpired","narrationUrl":3,"name":"For Ben"}"#,
+            "expired the narration URL For Ben",
+        ),
     ];
     for (row, says) in stored {
         let action: Action = serde_json::from_str(row).unwrap();

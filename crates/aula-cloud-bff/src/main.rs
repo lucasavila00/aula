@@ -49,6 +49,8 @@
 //!
 //! `src/people.rs` has the persons who signed in, and `src/levels.rs` what the level of a person lets them do.
 //!
+//! `src/narration_urls.rs` has the narration URLs that an admin makes with their agent.
+//!
 //! `src/strangers.rs` says what a request with no sign-in can read: the home page, one published video of a public
 //! project, with its link id, and the pages of a listed project. `src/embed.rs` is the player of such a video in a page of
 //! another site.
@@ -96,6 +98,7 @@ mod log;
 mod mcp;
 mod media;
 mod memory;
+mod narration_urls;
 mod oauth;
 mod pages;
 mod paging;
