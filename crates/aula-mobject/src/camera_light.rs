@@ -148,6 +148,11 @@ impl Stage {
         self.light.iter().flat_map(|light| &light.casts)
     }
 
+    /// True while the light has an area: also when it comes in or goes out.
+    pub fn has_light(&self) -> bool {
+        self.casts().next().is_some()
+    }
+
     /// Changes the light now.
     pub fn set_camera_light(&mut self, change: Change) {
         let mut change = ChangeLight::new(Goal::Values(change));

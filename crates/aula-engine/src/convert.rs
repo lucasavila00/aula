@@ -497,6 +497,7 @@ pub(crate) fn timeline_record(x: tl::ChapterTimeline) -> w::DrawnTimeline {
             })
             .collect(),
         moves: x.moves.into_iter().map(u).collect(),
+        lights: x.lights.into_iter().map(|(start, end)| (u(start), u(end))).collect(),
         // The stills of the text of the chapter (`plan::stills::drawn_timeline`).
         card_frame: 0,
         stills: vec![],
@@ -540,6 +541,7 @@ pub(crate) fn timeline(x: w::DrawnTimeline) -> tl::ChapterTimeline {
             })
             .collect(),
         moves: x.moves.into_iter().map(i).collect(),
+        lights: x.lights.into_iter().map(|(start, end)| (i(start), i(end))).collect(),
     }
 }
 

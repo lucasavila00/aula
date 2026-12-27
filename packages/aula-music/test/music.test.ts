@@ -147,6 +147,7 @@ const plain = (n: Narration): DrawnTimeline => ({
   }),
   clips: [],
   moves: new Uint32Array(),
+  lights: [],
   width: 854,
   height: 480,
   cardFrame: 0,
