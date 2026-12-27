@@ -4,7 +4,9 @@
 // the CDN and the npm registry of cloud-setup.ts. Caddy makes a local certificate for a name of `localhost`.
 import { execFile, execFileSync } from "node:child_process";
 import { createHmac } from "node:crypto";
+import { createServer, setGlobalProxyFromEnv } from "node:http";
 import { chmod, cp, mkdir, mkdtempDisposable, readFile, writeFile } from "node:fs/promises";
+import { connect } from "node:net";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import process from "node:process";
@@ -13,7 +15,7 @@ import { promisify } from "node:util";
 
 import { type BrowserContext, expect, type Page, test } from "@playwright/test";
 
-import { fakeHost, fakeNpm, findVoice, gitOk, packPackages, ROOT, signIn, tool } from "../cloud-setup.ts";
+import { fakeHost, fakeNpm, findVoice, gitOk, listening, packPackages, ROOT, signIn, tool } from "../cloud-setup.ts";
 import { plays } from "../host-page.ts";
 
 const HOST = "aula.localhost";
@@ -26,7 +28,7 @@ const ORG = "bia";
 
 /** The text of `compose.override.yaml`. */
 const OVERRIDE = `services:
-  caddy: { restart: "no" }
+  caddy: { restart: "no", ports: !override ["127.0.0.1::443"] }
   postgres: { restart: "no" }
   s3: { restart: "no" }
   keycloak:
@@ -92,6 +94,24 @@ function codeOf(secret: string): string {
 
 /** The URL of a server of this process, for a container: through the gateway of Docker. */
 const inContainer = (url: string) => url.replace("127.0.0.1", "host.docker.internal");
+
+/** A proxy that sends the host names of the VM to the port of Caddy on this computer, and the others to their host.
+ * Something on a computer of CI can have the port 443. */
+async function vmProxy(caddyPort: () => string) {
+  const server = createServer();
+  server.on("connect", (request, socket, head: Buffer) => {
+    const { hostname, port } = new URL(`https://${request.url ?? ""}`);
+    const isVm = hostname.endsWith(HOST);
+    const there = connect(Number(isVm ? caddyPort() : port || 443), isVm ? "127.0.0.1" : hostname, () => {
+      socket.write("HTTP/1.1 200 OK\r\n\r\n");
+      there.write(head);
+      there.pipe(socket).pipe(there);
+    });
+    there.on("error", () => socket.destroy());
+    socket.on("error", () => there.destroy());
+  });
+  return listening(server);
+}
 
 /** The folder of the VM, with its files. `fakes` are the CDN and npm. */
 async function vmFolder(vm: string, fakes: { cdn: string; npm: string }): Promise<void> {
@@ -218,7 +238,10 @@ test("one VM: an invited person publishes a video, and a backup puts all of it o
       await compose("down", "--volumes");
     },
   };
-  const newContext = () => browser.newContext({ ignoreHTTPSErrors: true });
+  let caddyPort = "";
+  await using proxy = await vmProxy(() => caddyPort);
+  setGlobalProxyFromEnv({ https_proxy: proxy.url });
+  const newContext = () => browser.newContext({ ignoreHTTPSErrors: true, proxy: { server: proxy.url } });
   const isReady = () => expect.poll(async () => (await fetch(`${APP}/health`)).status, { timeout: 60_000 }).toBe(200);
   const watch = `${APP}/${ORG}/v/ITzFgZG3dHjaoMiy0VBbgA`;
   /** Anyone plays the public link. */
@@ -234,6 +257,7 @@ test("one VM: an invited person publishes a video, and a backup puts all of it o
   /** Starts Caddy. The servers and this process then trust its local certificates. */
   const startCaddy = async () => {
     await compose("up", "--detach", "--wait", "caddy");
+    caddyPort = (await compose("port", "caddy", "443")).split(":")[1] ?? "";
     const made = "caddy:/data/caddy/pki/authorities/local/root.crt";
     await expect(() => compose("cp", made, root)).toPass({ timeout: 10_000 });
     await chmod(root, 0o644);
@@ -274,6 +298,7 @@ test("one VM: an invited person publishes a video, and a backup puts all of it o
       ["user.name", "Bia"],
       ["user.email", PERSON.user],
       ["http.sslCAInfo", root],
+      ["http.proxy", proxy.url],
       ["http.extraHeader", `Authorization: Bearer ${token}`],
     ] as const)
       gitOk(project, "config", name, value);

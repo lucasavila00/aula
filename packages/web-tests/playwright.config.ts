@@ -31,7 +31,6 @@ const offline = 8769;
 //   server. cloud-conformance.spec.ts: the official MCP tests against the server.
 //   cloud-lock.spec.ts: two git + build servers on one folder.
 // - "one-vm": one-vm.spec.ts installs aula-cloud with deploy/one-vm/, with the same two images, and puts a backup back.
-//   It uses the ports 80 and 443.
 // - "cloud-app": the web app and the card of aula-cloud with a server of the test (cloud-app.spec.ts). It needs no
 //   image and no Keycloak, so it is not in the group "cloud".
 // - "base": the site of fixtures/playlist, served under a base path (`--base`). routes.spec.ts
