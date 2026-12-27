@@ -12,7 +12,7 @@
 //! The CLI reads the built page, gives it here with what its project says (`site_files`), and writes
 //! each file of the list; the page reads the paths from the site list and builds
 //! none. The media files of a video have the same bytes at every URL. It also plans the load of a project (`project`), reads the folder of an earlier
-//! site (`out::earlier_files_in`), checks that the project folder and the output folder do not hold each other,
+//! site (`out::earlier_site`), checks that the project folder and the output folder do not hold each other,
 //! and writes the summary line of `aula build`. The id of a video or of a playlist is percent-encoded
 //! in a URL as `encodeURIComponent` does, and stays as written in the name of a file. A hosted
 //! file (a weight file of a voice, a stem of the music) is at

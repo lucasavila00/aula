@@ -17,7 +17,7 @@ use aula_contract::{
 };
 use aula_diagnostic::{Diagnostic, Severity, report};
 use aula_site::catalog::known_voice;
-use aula_site::out::{self, earlier_files_in, site_line, site_out};
+use aula_site::out::{earlier_site, is_list_name, site_line, site_out};
 use aula_site::paths::resolve;
 use aula_site::{
     BuiltVideo, CopyFile, FileSource, SavedVideos, SiteBuilt, SiteContent, SiteFilesOptions,
@@ -28,7 +28,7 @@ use super::{BuildCheck, Checking, ProjectChecked, Scope, Written, ended, finding
 use crate::Files;
 use crate::chapters::Failed;
 use crate::draw::{make_folder, write};
-use crate::host::{Failure, look, read, remove};
+use crate::host::{Failure, read, remove};
 use crate::player::{Player, write_in};
 use crate::run::{Printed, State};
 
@@ -84,36 +84,6 @@ pub(super) fn refused(
     let metadata = failed(&state.version, findings_of(None, None, problems), check);
     write_metadata(&*state.files, file, &metadata)?;
     Ok(CheckEnd { lines: vec![], ok: true })
-}
-
-/// The files of the output folder, for `earlier_files_in`. A path where nothing is gives `None`.
-struct Earlier<'a>(&'a dyn Files);
-
-impl Earlier<'_> {
-    fn is_there(&self, path: &str) -> Result<bool, String> {
-        look(self.0, Path::new(path), true)
-            .map(|found| found.is_some())
-            .map_err(|error| Failure::of_file(&error, &format!("read {path}")).message)
-    }
-}
-
-impl out::Folder for Earlier<'_> {
-    fn list(&self, folder: &str) -> Result<Option<Vec<String>>, String> {
-        if !self.is_there(folder)? {
-            return Ok(None);
-        }
-        match self.0.list(Path::new(folder)) {
-            Ok(entries) => Ok(Some(entries.into_iter().map(|(name, _)| name).collect())),
-            Err(error) => Err(Failure::of_file(&error, &format!("list {folder}")).message),
-        }
-    }
-
-    fn read(&self, path: &str) -> Result<Option<Vec<u8>>, String> {
-        if !self.is_there(path)? {
-            return Ok(None);
-        }
-        read(self.0, path).map(Some).map_err(|failure| failure.message)
-    }
 }
 
 /// What a file of the site has.
@@ -219,11 +189,20 @@ impl Checking {
         self.may_change()?;
         let folder = Path::new(out);
         make_folder(&*self.files, folder)?;
-        let earlier = earlier_files_in(&Earlier(&*self.files), out)?;
+        let inside = self
+            .files
+            .list(folder)
+            .map_err(|error| Failure::of_file(&error, &format!("list {out}")))?;
+        let mut lists = Vec::new();
+        for (name, _) in inside.into_iter().filter(|(name, _)| is_list_name(name)) {
+            let list = read(&*self.files, &folder.join(&name).display().to_string())?;
+            lists.push((name, String::from_utf8_lossy(&list).into_owned()));
+        }
+        let earlier = earlier_site(lists)?;
         for file in earlier.files {
             remove(&*self.files, &folder.join(file))?;
         }
-        for parent in earlier.folders {
+        for parent in earlier.folders.into_iter().rev() {
             let parent = folder.join(parent);
             if self.files.list(&parent).is_ok_and(|inside| inside.is_empty()) {
                 remove(&*self.files, &parent)?;

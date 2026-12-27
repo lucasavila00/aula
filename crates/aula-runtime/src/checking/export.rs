@@ -259,8 +259,7 @@ impl Checking {
         let chapters = match drawn {
             Ok(chapters) => chapters,
             Err(problems) => {
-                let lines = report::text(&problems).trim_end().lines().map(str::to_owned).collect();
-                return Ok(CheckEnd { lines, ok: false });
+                return Ok(CheckEnd { lines: report::error_lines(&problems), ok: false });
             }
         };
         let bed = look.music.as_ref().map(|music| self.bed(music)).transpose()?;

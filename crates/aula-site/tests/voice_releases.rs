@@ -71,7 +71,7 @@ const RELEASES: [Release; 3] = [
 ];
 
 fn sha256(bytes: &[u8]) -> String {
-    Sha256::digest(bytes).iter().map(|byte| format!("{byte:02x}")).collect()
+    format!("{:x}", Sha256::digest(bytes))
 }
 
 /// The file `name` in the asset cache, downloaded from `url` when it is not there. A file at its place was checked.

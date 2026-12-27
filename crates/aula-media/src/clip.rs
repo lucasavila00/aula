@@ -1,7 +1,7 @@
 //! The files that an `embed` plays: what a file is and how long it is, read from its header.
 
-use crate::bytes::{ascii, be32, be64, byte, le16, le32, starts};
-use crate::wav::{Chunk, chunks};
+use crate::bytes::{be32, be64, byte, bytes, has_at};
+use crate::wav::{Wav, wav};
 
 /// The formats that an `embed` plays, for the messages.
 const MEDIA_FORMATS: &str = "MP4 (H.264, AAC) or WebM (VP8 or VP9, Opus or Vorbis) video; WAV (PCM) or MP3 sound; PNG or JPEG picture";
@@ -36,19 +36,19 @@ type Found = Result<Clip, String>;
 /// What the file `bytes` is, or why aula cannot play it (a problem that fits after the path of
 /// the file).
 pub fn probe_clip(b: &[u8]) -> Found {
-    if starts(b, &[0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]) {
+    if b.starts_with(b"\x89PNG\r\n\x1a\n") {
         return Ok(Clip::Image { format: "png" });
     }
-    if starts(b, &[0xff, 0xd8, 0xff]) {
+    if b.starts_with(&[0xff, 0xd8, 0xff]) {
         return Ok(Clip::Image { format: "jpeg" });
     }
-    if b.len() >= 12 && ascii(b, 0, 4) == "RIFF" && ascii(b, 8, 4) == "WAVE" {
+    if has_at(b, 0, b"RIFF") && has_at(b, 8, b"WAVE") {
         return probe_wav(b);
     }
-    if b.len() >= 12 && ascii(b, 4, 4) == "ftyp" {
+    if has_at(b, 4, b"ftyp") {
         return probe_mp4(b);
     }
-    if starts(b, &[0x1a, 0x45, 0xdf, 0xa3]) {
+    if b.starts_with(&[0x1a, 0x45, 0xdf, 0xa3]) {
         return probe_webm(b);
     }
     if let Some(mp3) = probe_mp3(b) {
@@ -69,32 +69,12 @@ fn length_of(seconds: f64) -> Result<f64, String> {
 // --- WAV ------------------------------------------------------------------------------------
 
 fn probe_wav(b: &[u8]) -> Found {
-    let len = b.len() as u64;
-    let mut byte_rate = 0;
-    let mut format: i64 = -1;
-    for Chunk { id, size, body } in chunks(b) {
-        if id == "fmt " && body + 16 <= len {
-            format = i64::from(le16(b, body as usize));
-            // WAVE_FORMAT_EXTENSIBLE: the format is the first two bytes of its sub-format.
-            if format == 0xfffe && size >= 26 && body + 26 <= len {
-                format = i64::from(le16(b, body as usize + 24));
-            }
-            byte_rate = le32(b, body as usize + 8);
-        } else if id == "data" {
-            if format != 1 {
-                return Err(format!("is a WAV file that is not PCM (format {format})"));
-            }
-            // A size that is 0 or past the end of the file (a stream) is the rest of the file.
-            let length = if size == 0 || size > len - body { len - body } else { size };
-            let seconds = if byte_rate > 0 { length as f64 / byte_rate as f64 } else { 0.0 };
-            return Ok(Clip::Sound { format: "wav", seconds: length_of(seconds)? });
-        }
+    let Wav { code, byte_rate, data, .. } = wav(b).map_err(|why| format!("is {why}"))?;
+    if code != 1 {
+        return Err(format!("is a WAV file that is not PCM (format {code})"));
     }
-    Err(if format == -1 {
-        "has a WAV header with no fmt chunk".into()
-    } else {
-        "has a WAV header with no data chunk".into()
-    })
+    let seconds = length_of(data.len() as f64 / f64::from(byte_rate))?;
+    Ok(Clip::Sound { format: "wav", seconds })
 }
 
 // --- MP3 ------------------------------------------------------------------------------------
@@ -141,17 +121,17 @@ fn mp3_frame(b: &[u8], at: usize) -> Option<Mp3Frame> {
         };
     let padding = usize::from((b2 >> 1) & 1);
     let samples = if mpeg1 { 1152 } else { 576 };
-    let per = if mpeg1 { 144_000.0 } else { 72_000.0 };
-    let length = (per * f64::from(bitrate) / f64::from(rate)).floor() as usize + padding;
+    let length = (samples * 125 * bitrate / rate) as usize + padding;
     (length > 4).then_some(Mp3Frame { length, samples, rate })
 }
 
 /// An MP3 file (None when the bytes are not one): the sum of the samples of its frames.
 fn probe_mp3(b: &[u8]) -> Option<Found> {
     let mut at = 0;
-    if b.len() >= 10 && ascii(b, 0, 3) == "ID3" {
-        let size = (byte(b, 6) << 21) | (byte(b, 7) << 14) | (byte(b, 8) << 7) | byte(b, 9);
-        at = 10 + size as usize;
+    if let [b'I', b'D', b'3', _, _, _, size @ ..] = b
+        && let Some(size) = size.first_chunk::<4>()
+    {
+        at = 10 + size.iter().fold(0, |size, &x| (size << 7) | usize::from(x));
     }
     // The first frame must start at once (after the tag): a file with another format has no
     // frames.
@@ -164,9 +144,7 @@ fn probe_mp3(b: &[u8]) -> Option<Found> {
     }
     let first = first?;
     let first_at = at;
-    if mp3_frame(b, at + first.length).is_none()
-        && ((at + first.length) as i64) < b.len() as i64 - 128
-    {
+    if mp3_frame(b, at + first.length).is_none() && at + first.length + 128 < b.len() {
         return None;
     }
     let mut samples: u64 = 0;
@@ -181,8 +159,8 @@ fn probe_mp3(b: &[u8]) -> Option<Found> {
         at += frame.length;
     }
     // A Xing or Info frame has no sound: it is the first frame, and it is not in the length.
-    let head = ascii(b, first_at + 4, 40);
-    let tag = head.contains("Xing") || head.contains("Info");
+    let head = b[first_at..].iter().skip(4).take(40).copied().collect::<Vec<_>>();
+    let tag = head.windows(4).any(|word| word == b"Xing" || word == b"Info");
     let sound = samples - if tag && frames > 1 { u64::from(first.samples) } else { 0 };
     Some(
         length_of(sound as f64 / f64::from(first.rate))
@@ -212,25 +190,21 @@ impl Box4 {
 /// The boxes of `b` from `from` to `to`. A box that does not fit stops the list.
 fn boxes(b: &[u8], from: usize, to: usize) -> Vec<Box4> {
     let mut out = vec![];
-    let mut at = from as u64;
-    let to = to as u64;
-    while at + 8 <= to {
-        let mut size = be32(b, at as usize);
-        let kind = [4, 5, 6, 7].map(|i| byte(b, at as usize + i) as u8);
-        let mut head = 8;
-        if size == 1 {
-            if at + 16 > to {
-                break;
+    let mut at = from;
+    while let Some(rest) = b.get(at..to) {
+        let (Ok(short), Ok(kind)) = (be32(rest, 0), bytes(rest, 4)) else { break };
+        let (head, size) = match short {
+            0 => (8, rest.len()),
+            1 => {
+                let Ok(size) = be64(rest, 8) else { break };
+                (16, usize::try_from(size).unwrap_or(usize::MAX))
             }
-            size = be64(b, at as usize + 8);
-            head = 16;
-        } else if size == 0 {
-            size = to - at;
-        }
-        if size < head || at.saturating_add(size) > to {
+            size => (8, size as usize),
+        };
+        if size < head || size > rest.len() {
             break;
         }
-        out.push(Box4 { kind, start: (at + head) as usize, end: (at + size) as usize });
+        out.push(Box4 { kind, start: at + head, end: at + size });
         at += size;
     }
     out
@@ -252,9 +226,8 @@ fn aac_object_type(b: &[u8], entry: Box4) -> Option<u8> {
             if *at >= esds.end {
                 break;
             }
-            let x = byte(b, *at);
             *at += 1;
-            if x & 0x80 == 0 {
+            if b[*at - 1] & 0x80 == 0 {
                 break;
             }
         }
@@ -274,7 +247,7 @@ fn aac_object_type(b: &[u8], entry: Box4) -> Option<u8> {
         at += 2;
     }
     if flags & 0x40 != 0 {
-        at += 1 + byte(b, at) as usize;
+        at += 1 + usize::from(*b.get(at)?);
     }
     if flags & 0x20 != 0 {
         at += 2;
@@ -286,9 +259,13 @@ fn aac_object_type(b: &[u8], entry: Box4) -> Option<u8> {
     b.get(at).copied()
 }
 
-/// The time scale of a movie header.
-fn scale_of(b: &[u8], mvhd: Box4) -> u64 {
-    be32(b, mvhd.start + 4 + if byte(b, mvhd.start) == 1 { 16 } else { 8 })
+/// The time scale of the movie header `mvhd`, and its length in that scale.
+fn length_in(b: &[u8], mvhd: Box4) -> Result<(u32, u64), String> {
+    if byte(b, mvhd.start)? == 1 {
+        Ok((be32(b, mvhd.start + 20)?, be64(b, mvhd.start + 24)?))
+    } else {
+        Ok((be32(b, mvhd.start + 12)?, be32(b, mvhd.start + 16)?.into()))
+    }
 }
 
 fn probe_mp4(b: &[u8]) -> Found {
@@ -298,46 +275,30 @@ fn probe_mp4(b: &[u8]) -> Found {
                 .into(),
         );
     };
-    let mvhd = child_of(b, Some(moov), "mvhd", 0);
-    let mut seconds = 0.0;
-    if let Some(mvhd) = mvhd {
-        let wide = byte(b, mvhd.start) == 1;
-        let at = mvhd.start + 4 + if wide { 16 } else { 8 };
-        if at + if wide { 12 } else { 8 } <= mvhd.end {
-            let scale = be32(b, at);
-            let duration = if wide { be64(b, at + 4) } else { be32(b, at + 4) };
-            seconds = if scale > 0 { duration as f64 / scale as f64 } else { 0.0 };
-        }
-        if seconds == 0.0 {
-            // A fragmented file has its length in `mvex/mehd`.
-            let mehd = child_of(b, child_of(b, Some(moov), "mvex", 0), "mehd", 0);
-            if let Some(mehd) = mehd
-                && scale_of(b, mvhd) > 0
-            {
-                let fragment = if byte(b, mehd.start) == 1 {
-                    be64(b, mehd.start + 4)
-                } else {
-                    be32(b, mehd.start + 4)
-                };
-                seconds = fragment as f64 / scale_of(b, mvhd) as f64;
-            }
-        }
+    let mvhd = child_of(b, Some(moov), "mvhd", 0).ok_or("has no length in its header")?;
+    let (scale, mut length) = length_in(b, mvhd)?;
+    // A fragmented file has its length in `mvex/mehd`.
+    if length == 0
+        && let Some(mehd) = child_of(b, child_of(b, Some(moov), "mvex", 0), "mehd", 0)
+    {
+        let at = mehd.start + 4;
+        length = if byte(b, mehd.start)? == 1 { be64(b, at)? } else { be32(b, at)?.into() };
     }
+    let seconds = length as f64 / f64::from(scale);
     let mut video: Option<String> = None;
     let mut audio: Option<String> = None;
     for trak in boxes(b, moov.start, moov.end).into_iter().filter(|x| x.is("trak")) {
         let mdia = child_of(b, Some(trak), "mdia", 0);
-        let handler =
-            child_of(b, mdia, "hdlr", 0).map_or(String::new(), |h| ascii(b, h.start + 8, 4));
+        let handler = child_of(b, mdia, "hdlr", 0).and_then(|h| bytes(b, h.start + 8).ok());
         let stsd = child_of(b, child_of(b, child_of(b, mdia, "minf", 0), "stbl", 0), "stsd", 0);
         // version and flags (4), the number of entries (4), then the first entry.
         let Some(entry) = stsd.and_then(|s| boxes(b, s.start + 8, s.end).into_iter().next()) else {
             continue;
         };
-        if handler == "vide" && video.is_none() {
+        if handler == Some(*b"vide") && video.is_none() {
             video = Some(entry.kind());
         }
-        if handler == "soun" {
+        if handler == Some(*b"soun") {
             if audio.is_none() {
                 audio = Some(entry.kind());
             }
@@ -441,9 +402,9 @@ const CODEC: u32 = 0x86;
 const SCALE: u32 = 0x2ad7b1;
 const DURATION: u32 = 0x4489;
 
-/// The text of the body of `e`.
-fn text_of(b: &[u8], e: Element) -> String {
-    ascii(b, e.start, e.end_in(b.len()).saturating_sub(e.start))
+/// The body of `e`.
+fn body(b: &[u8], e: Element) -> &[u8] {
+    b.get(e.start..e.end_in(b.len())).unwrap_or_default()
 }
 
 fn probe_webm(b: &[u8]) -> Found {
@@ -451,7 +412,7 @@ fn probe_webm(b: &[u8]) -> Found {
     let top = children(b, 0, Some(b.len()));
     let doc_type =
         find(&top, EBML_HEADER).and_then(|h| find(&children(b, h.start, h.end), DOC_TYPE));
-    if doc_type.is_none_or(|d| text_of(b, d) != "webm") {
+    if doc_type.is_none_or(|d| body(b, d) != b"webm") {
         return Err(format!(
             "has the EBML header of a file that is not WebM: aula plays {MEDIA_FORMATS}"
         ));
@@ -465,32 +426,28 @@ fn probe_webm(b: &[u8]) -> Found {
     };
     let fields = children(b, info.start, info.end);
     let timecode = find(&fields, SCALE).map_or(1_000_000.0, |scale| {
-        (scale.start..scale.end_in(b.len())).fold(0.0, |t, i| t * 256.0 + f64::from(byte(b, i)))
+        body(b, scale).iter().fold(0.0, |t, &x| t * 256.0 + f64::from(x))
     });
-    let mut seconds = 0.0;
-    if let Some(long) = find(&fields, DURATION) {
-        let raw = |n: usize| -> u64 {
-            (0..n).fold(0, |v, i| (v << 8) | u64::from(byte(b, long.start + i)))
-        };
-        match long.end.map(|e| e - long.start) {
-            Some(4) => seconds = f64::from(f32::from_bits(raw(4) as u32)) * timecode / 1e9,
-            Some(8) => seconds = f64::from_bits(raw(8)) * timecode / 1e9,
-            _ => {}
-        }
-    }
+    let long = match find(&fields, DURATION).map(|long| body(b, long)) {
+        Some(&[a, b, c, d]) => f64::from(f32::from_be_bytes([a, b, c, d])),
+        Some(&[a, b, c, d, e, f, g, h]) => f64::from_be_bytes([a, b, c, d, e, f, g, h]),
+        _ => 0.0,
+    };
+    let seconds = long * timecode / 1e9;
     let mut video = false;
     for entry in children(b, tracks.start, tracks.end).into_iter().filter(|e| e.id == ENTRY) {
         let fields = children(b, entry.start, entry.end);
-        let kind = find(&fields, TYPE).map(|t| byte(b, t.start));
-        let name = find(&fields, CODEC).map_or(String::new(), |c| text_of(b, c));
-        if kind == Some(1) {
+        let kind = find(&fields, TYPE).map(|t| body(b, t));
+        let name =
+            find(&fields, CODEC).map(|c| String::from_utf8_lossy(body(b, c))).unwrap_or_default();
+        if kind == Some(&[1]) {
             video = true;
             if name != "V_VP8" && name != "V_VP9" {
                 return Err(format!(
                     "has the video codec {name}, and aula plays VP8 or VP9 in WebM"
                 ));
             }
-        } else if kind == Some(2) && name != "A_OPUS" && name != "A_VORBIS" {
+        } else if kind == Some(&[2]) && name != "A_OPUS" && name != "A_VORBIS" {
             return Err(format!(
                 "has the audio codec {name}, and aula plays Opus or Vorbis in WebM"
             ));

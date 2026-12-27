@@ -39,13 +39,9 @@ impl Row {
         if bytes.len() != self.bytes {
             return Some(format!("{} bytes, not {}", bytes.len(), self.bytes));
         }
-        let sha = hex(&Sha256::digest(bytes));
+        let sha = format!("{:x}", Sha256::digest(bytes));
         (sha != self.sha256).then(|| format!("the SHA-256 {sha}"))
     }
-}
-
-fn hex(bytes: &[u8]) -> String {
-    bytes.iter().map(|byte| format!("{byte:02x}")).collect()
 }
 
 /// The folder of the repository.

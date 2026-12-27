@@ -21,8 +21,7 @@ use crate::host::{Failure, remove};
 /// The end of the command after the errors of the thumbnail.
 fn stopped(problems: Vec<Diagnostic>) -> CheckEnd {
     let problems: Vec<_> = problems.into_iter().filter(is_error).collect();
-    let lines = report::text(&problems).lines().map(str::to_owned).collect();
-    CheckEnd { lines, ok: false }
+    CheckEnd { lines: report::error_lines(&problems), ok: false }
 }
 
 impl Checking {

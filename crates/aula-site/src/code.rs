@@ -12,7 +12,7 @@ const HASH: usize = 8;
 
 /// The SHA-256 of `bytes`, in hex.
 pub fn sha256(bytes: &[u8]) -> String {
-    Sha256::digest(bytes).iter().map(|byte| format!("{byte:02x}")).collect()
+    format!("{:x}", Sha256::digest(bytes))
 }
 
 /// The path of a file with the content `bytes`: `path` with the first 8 hex digits of its SHA-256

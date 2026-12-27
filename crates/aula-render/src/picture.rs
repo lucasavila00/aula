@@ -14,6 +14,14 @@ use vello_cpu::kurbo::{Affine, Rect};
 use vello_cpu::peniko::{BlendMode, Compose, Extend, ImageQuality, ImageSampler, Mix};
 use vello_cpu::{Image, ImageSource, Pixmap, RenderContext};
 
+/// How a picture is drawn at a size that is not its own.
+pub(crate) const SAMPLER: ImageSampler = ImageSampler {
+    x_extend: Extend::Pad,
+    y_extend: Extend::Pad,
+    quality: ImageQuality::Medium,
+    alpha: 1.0,
+};
+
 /// The texture of one picture, as pixmaps of vello_cpu: level 0 first.
 struct Levels(Vec<Arc<Pixmap>>);
 
@@ -102,12 +110,7 @@ impl Pictures {
             context.set_transform(transform * Affine::scale_non_uniform(own.0 / pw, own.1 / ph));
             context.set_paint(Image {
                 image: ImageSource::Pixmap(pixmap.clone()),
-                sampler: ImageSampler {
-                    x_extend: Extend::Pad,
-                    y_extend: Extend::Pad,
-                    quality: ImageQuality::Medium,
-                    alpha,
-                },
+                sampler: ImageSampler { alpha, ..SAMPLER },
             });
             context.fill_rect(&Rect::new(0.0, 0.0, pw, ph));
         };
@@ -128,7 +131,7 @@ impl Pictures {
 }
 
 /// A level of a texture as a pixmap of vello_cpu (the same premultiplied RGBA bytes).
-fn pixmap(level: aula_texture::Level) -> Pixmap {
+pub(crate) fn pixmap(level: aula_texture::Level) -> Pixmap {
     let side = |n: u32| u16::try_from(n).unwrap_or(u16::MAX);
     let mut out = Pixmap::new(side(level.width), side(level.height));
     out.data_as_u8_slice_mut().copy_from_slice(&level.pixels);

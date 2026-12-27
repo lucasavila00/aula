@@ -13,8 +13,8 @@
 //! Two keys are not constants: the engine reads `g2p` ([`G2p`]), and `eq`, the equalizer of the voice
 //! ([`crate::eq`]), which a model can have.
 
-use aula_kernels::json::Value;
 use aula_kernels::transformer::HEADS;
+use serde_json::Value;
 
 use crate::Error;
 use crate::eq::{EQ, Equalizer};
@@ -167,7 +167,7 @@ pub(crate) fn check(settings: &Value, vocab: usize, head_blocks: usize) -> Resul
             || key == EQ
             || NOT_USED.contains(&key)
     };
-    if let Some((key, value)) = fields.iter().find(|(key, _)| !known(key)) {
+    if let Some((key, value)) = fields.iter().find(|&(key, _)| !known(key)) {
         return Err(Error::new(format!(
             "the model's config.json has {key} {value}, a setting that the engine does not know"
         )));
@@ -204,18 +204,17 @@ pub(crate) fn check(settings: &Value, vocab: usize, head_blocks: usize) -> Resul
 #[cfg(test)]
 mod tests {
     use super::*;
-    use aula_kernels::json;
-
     use crate::weights::STUDENT_CONFIG as FITS;
 
     /// FITS with `key` set to the JSON `value`, or removed if `value` is None.
     fn with(key: &str, value: Option<&str>) -> Value {
-        let Value::Object(mut fields) = json::parse(FITS.as_bytes()).unwrap() else { panic!() };
-        fields.retain(|(k, _)| k != key);
+        let mut settings: Value = serde_json::from_str(FITS).unwrap();
+        let fields = settings.as_object_mut().unwrap();
+        fields.remove(key);
         if let Some(v) = value {
-            fields.push((key.to_string(), json::parse(v.as_bytes()).unwrap()));
+            fields.insert(key.to_string(), serde_json::from_str(v).unwrap());
         }
-        Value::Object(fields)
+        settings
     }
 
     fn message(settings: &Value) -> String {
@@ -224,7 +223,7 @@ mod tests {
 
     #[test]
     fn a_model_with_the_engine_values_loads() {
-        check(&json::parse(FITS.as_bytes()).unwrap(), 178, 8).unwrap();
+        check(&serde_json::from_str(FITS).unwrap(), 178, 8).unwrap();
         // The language is metadata that the engine does not use.
         check(&with("language", Some("\"pt-BR\"")), 178, 8).unwrap();
         // 600.0 and 600 are the same number.
@@ -247,7 +246,7 @@ mod tests {
                 Setting::Text(_) => "\"other\"".to_string(),
                 Setting::Flag(b) => format!("{}", !b),
             };
-            let shown = json::parse(other.as_bytes()).unwrap();
+            let shown: Value = serde_json::from_str(&other).unwrap();
             assert_eq!(
                 message(&with(key, Some(&other))),
                 format!("the model's config.json has {key} {shown}; the engine has {want}"),
@@ -349,7 +348,7 @@ mod tests {
             "the model's config.json has no source_phase; the engine has \"seeded\""
         );
         assert_eq!(
-            check(&json::parse(b"[]").unwrap(), 178, 8).unwrap_err().to_string(),
+            check(&serde_json::json!([]), 178, 8).unwrap_err().to_string(),
             "the model's config.json: student_config is not an object"
         );
     }

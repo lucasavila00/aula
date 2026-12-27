@@ -1,29 +1,55 @@
 //! The WAV files that aula reads and writes itself: the chunks of a RIFF file, the stems of the
 //! music library (mono 16-bit PCM) and the audio track of `aula export` (mono 32-bit float).
 
-use crate::bytes::{ascii, le16, le32};
+use crate::bytes::{has_at, le16, le32};
 
-/// One chunk of a RIFF file: its id, its size in its header and the offset of its body.
-pub(crate) struct Chunk {
-    pub(crate) id: String,
-    pub(crate) size: u64,
-    pub(crate) body: u64,
+/// A WAV file: what its `fmt ` chunk says, and the bytes of its samples.
+pub(crate) struct Wav<'a> {
+    /// The format of a sample: 1 is PCM, and 3 is float.
+    pub(crate) code: u16,
+    channels: u16,
+    rate: u32,
+    /// The bytes of a second of sound.
+    pub(crate) byte_rate: u32,
+    bits: u16,
+    pub(crate) data: &'a [u8],
 }
 
-/// The chunks of the RIFF file `b`, after its 12 bytes of header, in order. A chunk of an odd
-/// size has a pad byte after it.
-pub(crate) fn chunks(b: &[u8]) -> impl Iterator<Item = Chunk> + '_ {
-    let len = b.len() as u64;
-    let mut at: u64 = 12;
-    std::iter::from_fn(move || {
-        if at + 8 > len {
-            return None;
+/// The WAV file `b`. The error is what `b` is: "a WAV file with no data".
+pub(crate) fn wav(b: &[u8]) -> Result<Wav<'_>, String> {
+    if !has_at(b, 0, b"RIFF") || !has_at(b, 8, b"WAVE") {
+        return Err("not a WAV file".into());
+    }
+    let cut = |_| "a WAV file that is cut short in its header".to_string();
+    let mut format = None;
+    let mut at = 12;
+    while let Some(rest) = b.get(at..).filter(|rest| rest.len() >= 8) {
+        let size = le32(rest, 4).map_err(cut)? as usize;
+        let body = &rest[8..];
+        if rest.starts_with(b"fmt ") {
+            let mut code = le16(body, 0).map_err(cut)?;
+            // WAVE_FORMAT_EXTENSIBLE: the format is the first two bytes of its sub-format.
+            if code == 0xfffe && size >= 26 {
+                code = le16(body, 24).map_err(cut)?;
+            }
+            format = Some(Wav {
+                code,
+                channels: le16(body, 2).map_err(cut)?,
+                rate: le32(body, 4).map_err(cut)?,
+                byte_rate: le32(body, 8).map_err(cut)?,
+                bits: le16(body, 14).map_err(cut)?,
+                data: &[],
+            });
+        } else if rest.starts_with(b"data") {
+            let format = format.ok_or("a WAV file with no format before its data")?;
+            // A size that is 0 or past the end of the file (a stream) is the rest of the file.
+            let size = if size == 0 { body.len() } else { size.min(body.len()) };
+            return Ok(Wav { data: &body[..size], ..format });
         }
-        let chunk =
-            Chunk { id: ascii(b, at as usize, 4), size: le32(b, at as usize + 4), body: at + 8 };
-        at = chunk.body + chunk.size + chunk.size % 2;
-        Some(chunk)
-    })
+        // A chunk of an odd size has a byte after it.
+        at = at.saturating_add(8 + size % 2).saturating_add(size);
+    }
+    Err("a WAV file with no data".into())
 }
 
 /// The samples of the stem `name` of the music library: a mono 16-bit PCM WAV file at `rate`
@@ -43,76 +69,37 @@ fn stem(b: &[u8], rate: u32, loop_samples: Option<u32>) -> Result<Vec<i16>, Stri
     let Some(loop_samples) = loop_samples else {
         return Err("no track of the library has it".into());
     };
-    if b.len() < 44 || ascii(b, 0, 4) != "RIFF" || ascii(b, 8, 4) != "WAVE" {
-        return Err("not a WAV file".into());
+    let Wav { code: 1, channels: 1, bits: 16, rate: found, data, .. } = wav(b)? else {
+        return Err("not mono 16-bit PCM".into());
+    };
+    if found != rate {
+        return Err(format!("not {rate} samples a second"));
     }
-    // The code, the channels, the rate and the bits of the `fmt ` chunk.
-    let mut format: Option<(u32, u32, u64, u32)> = None;
-    for chunk in chunks(b) {
-        let body = chunk.body as usize;
-        if chunk.id == "fmt " {
-            format =
-                Some((le16(b, body), le16(b, body + 2), le32(b, body + 4), le16(b, body + 14)));
-        } else if chunk.id == "data" {
-            let Some((1, 1, found, 16)) = format else {
-                return Err("not mono 16-bit PCM".into());
-            };
-            if found != u64::from(rate) {
-                return Err(format!("not {rate} samples a second"));
-            }
-            let count = chunk.size.min(b.len() as u64 - chunk.body) / 2;
-            if count != u64::from(loop_samples) {
-                return Err(format!("{count} samples, not {loop_samples}"));
-            }
-            let data = &b[body..body + 2 * count as usize];
-            return Ok(data.as_chunks::<2>().0.iter().map(|s| i16::from_le_bytes(*s)).collect());
-        }
+    let count = data.len() / 2;
+    if count != loop_samples as usize {
+        return Err(format!("{count} samples, not {loop_samples}"));
     }
-    Err("no data".into())
+    Ok(data.as_chunks::<2>().0.iter().map(|s| i16::from_le_bytes(*s)).collect())
 }
 
 /// The samples of the speech `b` that a voice service gave, and their rate: a WAV file of 16-bit
 /// PCM or 32-bit float, with any number of channels (their mean). Any other file is an error.
 pub fn speech_samples(b: &[u8]) -> Result<(u32, Vec<f32>), String> {
-    if b.len() < 44 || ascii(b, 0, 4) != "RIFF" || ascii(b, 8, 4) != "WAVE" {
-        return Err("the speech is not a WAV file".into());
-    }
-    // The code, the channels, the rate and the bits of the `fmt ` chunk.
-    let mut format: Option<(u32, u32, u64, u32)> = None;
-    for chunk in chunks(b) {
-        let body = chunk.body as usize;
-        if chunk.id == "fmt " {
-            format =
-                Some((le16(b, body), le16(b, body + 2), le32(b, body + 4), le16(b, body + 14)));
-        } else if chunk.id == "data" {
-            let Some((code, channels, rate, bits)) = format else {
-                return Err("the speech has no format before its data".into());
-            };
-            let size = chunk.size.min(b.len() as u64 - chunk.body) as usize;
-            let data = &b[body..body + size];
-            let mono: Vec<f32> = match (code, bits) {
-                (1, 16) => data
-                    .as_chunks::<2>()
-                    .0
-                    .iter()
-                    .map(|s| f32::from(i16::from_le_bytes(*s)) / 32_768.0)
-                    .collect(),
-                (3, 32) => data.as_chunks::<4>().0.iter().map(|s| f32::from_le_bytes(*s)).collect(),
-                _ => return Err("the speech is not 16-bit PCM or 32-bit float".into()),
-            };
-            let rate = u32::try_from(rate).map_err(|_| "the speech has no rate".to_string())?;
-            if channels == 0 || rate == 0 {
-                return Err("the speech has no channel or no rate".into());
-            }
-            let channels = channels as usize;
-            let samples = mono
-                .chunks_exact(channels)
-                .map(|frame| frame.iter().sum::<f32>() / channels as f32)
-                .collect();
-            return Ok((rate, samples));
+    let Wav { code, channels, rate, bits, data, .. } =
+        wav(b).map_err(|why| format!("the speech is {why}"))?;
+    let mono: Vec<f32> = match (code, bits) {
+        (1, 16) => {
+            let samples = data.as_chunks::<2>().0.iter();
+            samples.map(|s| f32::from(i16::from_le_bytes(*s)) / 32_768.0).collect()
         }
+        (3, 32) => data.as_chunks::<4>().0.iter().map(|s| f32::from_le_bytes(*s)).collect(),
+        _ => return Err("the speech is not 16-bit PCM or 32-bit float".into()),
+    };
+    if channels == 0 || rate == 0 {
+        return Err("the speech has no channel or no rate".into());
     }
-    Err("the speech has no data".into())
+    let frames = mono.chunks_exact(channels.into());
+    Ok((rate, frames.map(|frame| frame.iter().sum::<f32>() / f32::from(channels)).collect()))
 }
 
 /// A mono 32-bit float WAV file (format 3, IEEE float) of `samples` at `rate`. The samples are
@@ -205,7 +192,7 @@ mod tests {
         );
         let mut no_data = pcm(&samples, 24_000, 1);
         no_data[36..40].copy_from_slice(b"junk");
-        assert_eq!(why(&no_data, Some(100)), format!("{prefix}no data"));
+        assert_eq!(why(&no_data, Some(100)), format!("{prefix}a WAV file with no data"));
     }
 
     #[test]

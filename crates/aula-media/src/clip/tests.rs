@@ -58,6 +58,8 @@ fn the_length_of_a_wav_is_its_samples_over_its_rate() {
 fn a_wav_that_is_not_pcm_a_wav_with_no_samples_and_a_truncated_file_are_problems() {
     assert_eq!(probe_clip(&wav(100, 3)), Err("is a WAV file that is not PCM (format 3)".into()));
     assert_eq!(probe_clip(&wav(0, 1)), Err("has no length in its header".into()));
+    let cut = "is a WAV file that is cut short in its header";
+    assert_eq!(probe_clip(&wav(100, 1)[..30]), Err(cut.into()));
     assert!(probe_clip(&file("clips/demo.mp4")[..40]).is_err());
     assert!(probe_clip(&file("clips/demo.webm")[..30]).is_err());
 }

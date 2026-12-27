@@ -569,7 +569,7 @@ mod tests {
         let mut asked = Vec::new();
         loop {
             let plan = sound.plan();
-            assert_eq!(plan.stop, []);
+            assert!(plan.stop.is_empty());
             for request in &plan.start {
                 assert!(answer(files, request).len() <= 120_000);
                 for bytes in answer(files, request).chunks(size) {

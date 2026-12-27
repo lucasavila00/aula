@@ -40,11 +40,11 @@ fn findings_model(name: &str, findings: Vec<Diagnostic>) -> CheckedVideo {
     }
 }
 
-/// The JSON object of `aula check --json` with `findings` and no chapters, without its last newline: for the checks of the
+/// The JSON object of `aula check --json` with `findings` and no chapters: for the checks of the
 /// project, and for an error that stops the command.
 #[must_use]
 pub fn findings_json(name: &str, findings: Vec<Diagnostic>) -> String {
-    check_json(&findings_model(name, findings)).trim_end().to_string()
+    check_json(&findings_model(name, findings))
 }
 
 /// The report of `run`, in the order of its videos, and whether the check passed.
@@ -71,19 +71,13 @@ pub fn end(run: CheckRun) -> CheckEnd {
         });
     }
     let lines = if json {
-        let mut lines: Vec<String> =
-            checked.iter().map(|v| check_json(v).trim_end().to_string()).collect();
+        let mut lines: Vec<String> = checked.iter().map(check_json).collect();
         if !playlist.is_empty() {
             lines.push(findings_json(&label, playlist));
         }
         lines
     } else {
-        let report = check_report(&label, &checked, &playlist, site);
-        if report.is_empty() {
-            vec![]
-        } else {
-            report.trim_end().split('\n').map(str::to_string).collect()
-        }
+        check_report(&label, &checked, &playlist, site)
     };
     CheckEnd { lines, ok }
 }
@@ -106,8 +100,7 @@ pub fn timeline_json(v: &CheckedVideo) -> String {
     json_text(v)
 }
 
-/// `value` as JSON, with a last newline.
-pub(crate) fn json_text(value: &impl serde::Serialize) -> String {
-    let text = serde_json::to_string_pretty(value).expect("the value is JSON");
-    format!("{text}\n")
+/// `value` as JSON.
+fn json_text(value: &impl Serialize) -> String {
+    serde_json::to_string_pretty(value).expect("the value is JSON")
 }
