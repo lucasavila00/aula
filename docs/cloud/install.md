@@ -286,8 +286,8 @@ When the speech server is stopped, this is what works:
 | --- | --- | --- |
 | The volume of Postgres | The database. Nobody can make it again. | With `data`: the two are one backup. |
 | `data` | The git repositories of the projects. Nobody can make them again. | Each day, for example. |
-| The bucket | All that the builds make. A build can make it again, but [the pages do not open](#when-the-bucket-is-lost) until then. | Use a bucket that keeps copies of its objects, as the bucket of a cloud does. |
-| `builds` | The sounds of the speech server, the speech and the files of aula, and the `aula` programs. aula-cloud makes or downloads all of it again. | Not necessary. With a provider that you pay, refer to [the cost of a lost volume](#the-cost-of-a-lost-volume). |
+| The bucket | All that the builds make. It is the only place of the published videos. | Make a backup, or use a bucket that keeps copies of its objects. After a loss, put it back. |
+| `builds` | The sounds of the speech server, the speech, the voice and music files of aula, and the `aula` programs. The git + build server makes or gets them again. | Not necessary. With a provider that you pay, refer to [the cost of a lost volume](#the-cost-of-a-lost-volume). |
 
 The two volumes are of the git + build server. It runs as the user 1000. A Docker volume has the correct owner. If you use a folder of the computer in its place, give the folder to the user 1000.
 
@@ -295,7 +295,7 @@ Only one git + build server can use the volumes. A second one on the same `data`
 
 ### The cost of a lost volume
 
-aula-cloud asks the speech server for each sentence one time, for all the builds and all the [narration URLs](../adr/65-two-access-levels.md#a-narration-url). It keeps the sound in the folder `sounds/` of the volume `builds`. With a provider that you pay, only this folder costs money: when it is lost, you pay again for each sentence that a build or a narration URL needs again. If this cost is important, make a backup of `sounds/` too.
+aula-cloud asks the speech server for each sentence one time, for all the builds and all the [narration URLs](../adr/65-two-access-levels.md#a-narration-url), and keeps its sound in the volume `builds`. When this volume is lost, the next build of each project asks for all the sentences of its videos again. With a provider that you pay, you pay again for each sentence of each project that is built again.
 
 The page of a build says how many new sentences the speech server spoke for it. The page **Narration URLs** says it for each URL.
 
@@ -347,13 +347,7 @@ docker run --rm --volume aula-cloud-data:/data --volume "$PWD:/backup:ro" \
   alpine tar -xzf /backup/aula-cloud-data.tar.gz -C /data
 ```
 
-### When the bucket is lost
-
-The pages with the videos of a project give an error until its commits are built again.
-
-1. Make an empty bucket, and start the servers. The git + build server then builds the newest commit of each open draft and the newest version of each project again, one after the other. This does not count for `limits.buildsPerPersonPerHour`.
-2. To watch an older version too, turn on **Code mode** in the profile menu and open **Builds**: this page needs no bucket, and it has the project and the commit of each build. Ask your agent to call the tool `retry` for the newest build of that version.
-3. When one of the new builds fails, correct the cause and retry it: the server does not start another one.
+An object of the bucket never changes and is never deleted. So its backup can be of a later moment than that of the database, but not of an earlier one.
 
 ## Start with no data
 

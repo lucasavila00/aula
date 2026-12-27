@@ -12,7 +12,7 @@ use crate::stored::StepTime;
 
 /// The id of a job. That of a build is `<project id>@<commit>/<n>`. It is only for the database and the log of the
 /// server, so it has no `Display`: `Build::name` is for people and agents.
-#[derive(Clone, Debug, PartialEq, Eq, Hash, sqlx::Type)]
+#[derive(Clone, Debug, PartialEq, Eq, sqlx::Type)]
 #[sqlx(transparent)]
 pub struct JobId(String);
 
