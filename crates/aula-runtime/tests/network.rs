@@ -305,7 +305,7 @@ fn serve_proxy() -> (String, Receiver<String>) {
 }
 
 #[test]
-fn the_variables_of_node_give_a_proxy() {
+fn the_variables_give_a_proxy() {
     let (port, authority) = serve_tls();
     let (_open, folder) = folder();
     let own = folder.join("own.pem");
@@ -313,7 +313,6 @@ fn the_variables_of_node_give_a_proxy() {
     let own = ("NODE_EXTRA_CA_CERTS", &*own.to_string_lossy());
     let direct = serve(|_| b"HTTP/1.1 500 No\r\n\r\ndirect".to_vec());
     let (address, seen) = serve_proxy();
-    let on = ("NODE_USE_ENV_PROXY", "1");
     let proxy = &*format!("http://me:a%20b@{address}");
     // `none`: no request came to the proxy.
     let ran = |url: &str, variables: &[(&str, &str)]| {
@@ -327,27 +326,26 @@ fn the_variables_of_node_give_a_proxy() {
     // The proxy, and not this machine, finds the host.
     let sent = is("HTTP 500: proxied", &format!("POST http://aula.test{PATH} HTTP/1.1 {user}"));
     let url = "http://aula.test";
-    assert_eq!(ran(url, &[on, ("HTTP_PROXY", proxy)]), sent);
-    assert_eq!(ran(url, &[on, ("http_proxy", proxy), ("HTTP_PROXY", "http://127.0.0.1:8")]), sent);
+    assert_eq!(ran(url, &[("HTTP_PROXY", proxy)]), sent);
+    assert_eq!(ran(url, &[("http_proxy", proxy), ("HTTP_PROXY", "http://127.0.0.1:8")]), sent);
 
     let secure = &*format!("https://127.0.0.1:{port}");
     let tunnel = is("HTTP 500: ok", &format!("CONNECT 127.0.0.1:{port} HTTP/1.1 {user}"));
-    assert_eq!(ran(secure, &[on, own, ("HTTPS_PROXY", proxy)]), tunnel);
-    assert_eq!(ran(secure, &[on, own, ("HTTP_PROXY", proxy)]), tunnel);
+    assert_eq!(ran(secure, &[own, ("HTTPS_PROXY", proxy)]), tunnel);
+    assert_eq!(ran(secure, &[own, ("HTTP_PROXY", proxy)]), tunnel);
 
     let not = is("HTTP 500: direct", "none");
-    assert_eq!(ran(&direct, &[("HTTP_PROXY", proxy)]), not);
-    assert_eq!(ran(&direct, &[on, ("HTTPS_PROXY", proxy)]), not);
-    assert_eq!(ran(&direct, &[on, ("http_proxy", ""), ("HTTP_PROXY", proxy)]), not);
+    assert_eq!(ran(&direct, &[("HTTPS_PROXY", proxy)]), not);
+    assert_eq!(ran(&direct, &[("http_proxy", ""), ("HTTP_PROXY", proxy)]), not);
     let host = direct.trim_start_matches("http://");
     for no in ["*", "127.0.0.1", "a.test, 127.0.0.1", "a.test 0.0.1", host] {
-        assert_eq!(ran(&direct, &[on, ("HTTP_PROXY", proxy), ("NO_PROXY", no)]), not, "{no}");
+        assert_eq!(ran(&direct, &[("HTTP_PROXY", proxy), ("NO_PROXY", no)]), not, "{no}");
     }
     for no in ["ula.test", "*.aula.test", "aula.test:81", "b.aula.test"] {
-        assert_eq!(ran(url, &[on, ("HTTP_PROXY", proxy), ("NO_PROXY", no)]), sent, "{no}");
+        assert_eq!(ran(url, &[("HTTP_PROXY", proxy), ("NO_PROXY", no)]), sent, "{no}");
     }
 
-    let why = |url: &str, proxy: &str| ran(url, &[on, ("HTTP_PROXY", proxy)]).0;
+    let why = |url: &str, proxy: &str| ran(url, &[("HTTP_PROXY", proxy)]).0;
     assert_eq!(why(url, "http://127.0.0.1:8"), "connect ECONNREFUSED 127.0.0.1:8");
     assert_eq!(why(secure, "http://127.0.0.1:8"), "connect ECONNREFUSED 127.0.0.1:8");
     assert_eq!(why("http://moved.test", proxy), "this run may not fetch http://aula.test/refused");

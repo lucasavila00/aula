@@ -205,8 +205,8 @@ program. Neither reads the certificates of the system. The variable `NODE_EXTRA_
 a PEM file of `Host::files` with more trusted certificates, as in Node: a server decides both. With a
 file that it cannot use, the run writes a warning and goes on.
 
-With the variable `NODE_USE_ENV_PROXY=1` of `Env`, the requests go through a proxy, by the rules of
-`fetch` in Node. The names in lower case are first.
+These variables of `Env` send the requests through a proxy, by the rules of `fetch` in Node. The names in
+lower case are first.
 
 | Variable | Value |
 | --- | --- |
