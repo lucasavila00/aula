@@ -466,7 +466,7 @@ export async function resolveChapters(
 
 /** A playlist of a run: its id, its title, its description (null: none) and the ids of its videos,
  * in order. */
-interface ResolvedPlaylist {
+export interface ResolvedPlaylist {
   readonly id: string;
   readonly title: string;
   readonly description: string | null | undefined;
