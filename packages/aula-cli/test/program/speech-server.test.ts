@@ -19,16 +19,21 @@ async function speaking(voice: string) {
   const AULA_CACHE = await newCache(temp.at("cache"));
   const server = await startCloud();
   /** The end of a command, and the requests that the server got. */
-  const run = async (args: readonly string[], url: string | null | undefined) => {
+  const run = async (
+    args: readonly string[],
+    url: string | null | undefined,
+    env: Readonly<Record<string, string>> = {},
+  ) => {
     server.taken();
     const option = url == null ? [] : ["--speech-server", url];
-    const ran = await aula([...args, ...option], { cwd, out, input: "", env: { AULA_CACHE } });
+    const ran = await aula([...args, ...option], { cwd, out, input: "", env: { AULA_CACHE, ...env } });
     return { ...ran, asked: server.taken() };
   };
   return {
     server,
     url: server.url + SECRET,
-    build: (url: string | null | undefined) => run(["build", path.join(out, "site"), "--prebuilt"], url),
+    build: (url: string | null | undefined, env?: Readonly<Record<string, string>>) =>
+      run(["build", path.join(out, "site"), "--prebuilt"], url, env),
     export: (url: string | null | undefined, ...args: string[]) =>
       run(["export", path.join(out, "a.mp4"), "--fps", "30", ...args], url),
     [Symbol.asyncDispose]: async () => {
@@ -62,6 +67,19 @@ test(
     expect([own.code, own.stderr, own.asked]).toEqual([0, "", []]);
   },
 );
+
+test("the requests use the proxy of the person", { tags: ["program"], timeout: 20_000 }, async () => {
+  await using made = await speaking(SERVER_VOICE);
+  // The server answers as the proxy of an address that is not on this machine.
+  const far = "http://cloud.test";
+  const proxied = await made.build(far + SECRET, { HTTP_PROXY: made.server.url });
+  expect([proxied.code, proxied.stderr]).toEqual([0, ""]);
+  expect(proxied.asked).toHaveLength(5);
+  for (const one of proxied.asked) expect(one).toContain(` ${far}${SECRET}/`);
+  // An address of `NO_PROXY` gets the request itself.
+  const direct = await made.build(made.url, { HTTP_PROXY: "http://127.0.0.1:9", NO_PROXY: "127.0.0.1" });
+  expect([direct.code, direct.stderr, direct.asked]).toEqual([0, "", [LIST]]);
+});
 
 test("export gives the video the voice of --narrator", { tags: ["program"], timeout: 20_000 }, async () => {
   await using made = await speaking("aula/george");

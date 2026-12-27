@@ -10,7 +10,6 @@ use std::time::{Duration, Instant};
 use aula_contract::{ServerVoice, SpeechRequest};
 use aula_diagnostic::Diagnostic;
 use aula_site::catalog::server_voices;
-use rustls::RootCertStore;
 use url::{Position, Url};
 
 use crate::MayFetch;
@@ -71,8 +70,12 @@ impl SpeechServer {
             Ok(to) if to.origin() == origin => Ok(()),
             _ => Err("the speech server sends the request to another server".to_owned()),
         });
-        // The client trusts the certificates of Mozilla, as for the CDN. The empty store is for more of them.
-        let client = Client::new(may_fetch, RootCertStore::empty(), vec![])?;
+        // The certificates and the proxies of the downloads.
+        let client = first.ask(move |scope| {
+            let State { host, files, outside, .. } = State::of(scope);
+            outside.client(&mut **host, &**files)?.only(may_fetch)
+        });
+        let client = client.ok_or_else(ended)??;
         Ok(Self { url, secret, client, first, own })
     }
 
