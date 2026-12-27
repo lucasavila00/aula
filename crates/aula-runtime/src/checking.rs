@@ -612,52 +612,50 @@ impl Checking {
             vec![vec![]; loaded.len()]
         };
         let count = selected.ids.len();
-        let one =
-            async |at, id: &String, loaded: Loaded, parts, thumbnail: Option<ThumbnailScene>| {
-                let order = Order { video: at, ..Order::first(Layer::Check) };
-                let loaded = match loaded {
-                    Ok(loaded) => loaded,
-                    Err(problems) => return (Err(problems), Vec::new()),
-                };
-                let (first, video) = (self.first.clone(), id.clone());
-                let working = Box::new(move |line| tell(&first, format!("{video}: {line}"), true));
-                let steps = Steps::new(&self.pool, id, order, Some(working));
-                let made = guarded(async {
-                    let plan = run_targets(loaded.last_chapter(), given)?;
-                    let keeps = match build {
-                        Some(BuildCheck::Cloud) => DrawKeeps::Files,
-                        _ => DrawKeeps::Timeline,
-                    };
-                    let kept = build.map(|_| loaded.clone());
-                    let listed = selected.videos().find(|video| video.id == *id).cloned();
-                    let video = VideoToCheck { parts, keeps, ..self.video(id, loaded, plan) };
-                    let ((model, snapshot), text, cues) =
-                        made_of(&steps, &self.narrator, video).await?;
-                    // Only the hashes stay: the scenes and the files of all the videos together are large.
-                    let written = listed.zip(kept).zip(thumbnail);
-                    let said = snapshot.zip(written.as_ref());
-                    let said = said.map(|((video, mut bytes), ((listed, loaded), thumbnail))| {
-                        bytes.thumbnail.clone_from(&thumbnail.scene.bytes);
-                        let module = thumbnail.module.as_ref();
-                        let files =
-                            self.shown(&selected.project, listed, loaded, module, &video)?;
-                        for (chapter, files) in bytes.chapters.iter_mut().zip(files) {
-                            chapter.files = files;
-                        }
-                        Ok::<_, Failed>(snapshot_video(&video, &bytes))
-                    });
-                    let said = said.transpose()?;
-                    let written = written.map(|((listed, loaded), thumbnail)| Written {
-                        listed,
-                        loaded,
-                        text,
-                        cues: Arc::new(cues),
-                        thumbnail: thumbnail.scene,
-                    });
-                    Ok((model, said, written))
-                });
-                (made.await.map_err(problems), steps.printed())
+        let one = async |at, id: &String, loaded: Loaded, parts, scene: Option<ThumbnailScene>| {
+            let order = Order { video: at, ..Order::first(Layer::Check) };
+            let loaded = match loaded {
+                Ok(loaded) => loaded,
+                Err(problems) => return (Err(problems), Vec::new()),
             };
+            let (first, video) = (self.first.clone(), id.clone());
+            let working = Box::new(move |line| tell(&first, format!("{video}: {line}"), true));
+            let steps = Steps::new(&self.pool, id, order, Some(working));
+            let made = guarded(async {
+                let plan = run_targets(loaded.last_chapter(), given)?;
+                let keeps = match build {
+                    Some(BuildCheck::Cloud) => DrawKeeps::Files,
+                    _ => DrawKeeps::Timeline,
+                };
+                let kept = build.map(|_| loaded.clone());
+                let listed = selected.videos().find(|video| video.id == *id).cloned();
+                let video = VideoToCheck { parts, keeps, ..self.video(id, loaded, plan) };
+                let ((model, snapshot), text, cues) =
+                    made_of(&steps, &self.narrator, video).await?;
+                // Only the hashes stay: the scenes and the files of all the videos together are large.
+                let written = listed.zip(kept).zip(scene);
+                let said = snapshot.zip(written.as_ref());
+                let said = said.map(|((video, mut bytes), ((listed, loaded), thumbnail))| {
+                    bytes.thumbnail.clone_from(&thumbnail.scene.bytes);
+                    let module = thumbnail.module.as_ref();
+                    let files = self.shown(&selected.project, listed, loaded, module, &video)?;
+                    for (chapter, files) in bytes.chapters.iter_mut().zip(files) {
+                        chapter.files = files;
+                    }
+                    Ok::<_, Failed>(snapshot_video(&video, &bytes))
+                });
+                let said = said.transpose()?;
+                let written = written.map(|((listed, loaded), thumbnail)| Written {
+                    listed,
+                    loaded,
+                    text,
+                    cues: Arc::new(cues),
+                    thumbnail: thumbnail.scene,
+                });
+                Ok((model, said, written))
+            });
+            (made.await.map_err(problems), steps.printed())
+        };
         let scenes = thumbnails.into_iter().map(Result::ok).chain(std::iter::repeat_with(|| None));
         let of_videos = selected.ids.iter().zip(loaded).zip(parts).zip(scenes);
         let running = (1..).zip(of_videos).map(|(at, (((id, loaded), parts), thumbnail))| {

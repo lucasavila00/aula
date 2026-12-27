@@ -180,7 +180,7 @@ fn each_start_order_gives_the_same_files_and_texts() {
     let now = Box::new(|| MemoryNow { all: 16 << 30, free: 16 << 30, own: 0 });
     let kept = Arc::new(Kept::new(2, now));
     let url = speech_server();
-    let args = ["build", &out.to_string_lossy(), "--prebuilt", "--speech-server", &url];
+    let args = ["build-cloud", &out.to_string_lossy(), "--speech-server", &url, "--language", "en"];
     let Ok(Line::Run(command)) = read(&args.map(str::to_owned)) else { panic!("a command") };
 
     let build = |seed| {
@@ -214,11 +214,18 @@ fn each_start_order_gives_the_same_files_and_texts() {
         assert_eq!(ran, Ok(0), "{}{}", stdout.take(), stderr.take());
         let files = files_in(&out);
         fs::remove_dir_all(&out).expect("the files of the build");
-        (stdout.take(), files)
+        // The other lines are the progress, which also says that a slow computer still works. `build.json` has the rest.
+        let printed = |line: &&str| ["short-dot", "short-formula"].contains(line);
+        let text: Vec<_> = stdout.take().lines().filter(printed).map(str::to_owned).collect();
+        (text, files)
     };
     // The order of the commands.
     let (text, files) = build(0);
-    assert!(text.contains("short-dot\n") && text.contains("2 videos"), "{text}");
+    assert_eq!(
+        text.len(),
+        10,
+        "each chapter runs 3 times for the check and one time for each voice"
+    );
     assert!(files.len() > 10, "{:?}", files.keys());
     for seed in 1..=ORDERS {
         let (other_text, other_files) = build(seed);
