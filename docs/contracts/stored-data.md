@@ -30,8 +30,9 @@ The bucket has [all that the builds make](#the-bucket). The volumes have the res
 | `data` | `<repositoriesFolderName>/<project>.git` | The git repository of each project, with the [refs and published commits](git.md). | No. |
 | `data` | `aula-cloud.lock` | Nothing: the server that runs has the lock of this file. | When the server is stopped. |
 | `builds` | `cache/` | [The asset cache](build-play.md#the-asset-cache) of all the builds: the speech of each sentence, the word times and the CDN files. A speech is written one time and never changes. | Yes. The builds make it again. |
+| `builds` | `sounds/<hash>.wav` | [The sound of each sentence](speech-server.md#the-speech-that-is-kept) of the speech server, as it gave it. A file is written under another name first, and never changes. | Yes. But the speech server speaks each sentence again, and [this can cost money](../cloud/install.md#the-cost-of-a-lost-volume). |
 | `builds` | `programs/aula-<aula version>/` | The aula program of each version that a project pins, `aula`, and its TypeScript, `typescript/`. | Yes. A build gets it again. |
-| `builds` | `tmp/` | The files that are being written, and the work folder of each build. | When the server is stopped. |
+| `builds` | `tmp/` | The files that are being written, and the work folder of each build and of each export. | When the server is stopped. |
 
 ## The database
 
@@ -168,6 +169,8 @@ One row for each build: what only a build has. The row of [its job](#jobs) has i
 | `site` | `TEXT` | Yes | `<site>` of a passed build. It is null for each build that did not pass. |
 | `result` | `TEXT` | Yes | `<hash>` of [the result](#the-result-of-a-build) of an ended build. It is null while the build did not end. |
 | `warnings` | `BIGINT` | No | The number of the warnings of the check. `result` has their texts. |
+| `new_sentences` | `BIGINT` | No | The number of the sentences that the speech server spoke for the build. The server adds 1 after it wrote the sound, so a build that did not pass has them too. |
+| `new_characters` | `BIGINT` | No | The number of the characters of these sentences. |
 
 The number `n` is unique for each project and commit: the build id has the three.
 
@@ -356,9 +359,9 @@ One row for each [narration URL](../adr/65-two-access-levels.md#a-narration-url)
 | `expires_at` | `TIMESTAMPTZ` | No | The end of its last day: 1, 7 or 30 times 24 hours after `made_at`. |
 | `expired_by` | `TEXT`, foreign key of `people` | Yes | The admin who expired it before that time. It is null when nobody did. |
 | `expired_at` | `TIMESTAMPTZ` | Yes | The time when the admin expired it. It is null when nobody did. |
-| `sentences` | `BIGINT` | No | The number of the new sentences that it spoke. Nothing adds to it yet. |
-| `characters` | `BIGINT` | No | The number of the characters of these sentences. Nothing adds to it yet. |
-| `used_at` | `TIMESTAMPTZ` | Yes | The time of its last use. It is null when nobody used it. Nothing writes it yet. |
+| `sentences` | `BIGINT` | No | The number of the new sentences that it spoke: those that no build and no other URL paid for before. |
+| `characters` | `BIGINT` | No | The number of the characters of these sentences. |
+| `used_at` | `TIMESTAMPTZ` | Yes | The time of its last use. It is null when nobody used it. |
 
 ### `sign_ins`
 

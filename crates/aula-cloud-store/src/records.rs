@@ -57,6 +57,10 @@ pub struct Build {
     pub error: Option<String>,
     /// The number of the warnings of the check.
     pub warnings: i64,
+    /// The number of the sentences that the speech server spoke for it.
+    pub new_sentences: i64,
+    /// The number of their characters.
+    pub new_characters: i64,
     /// The email of the person who pushed, retried or published.
     pub person: String,
     /// The column `platform`.
@@ -278,6 +282,7 @@ macro_rules! builds {
                    SELECT id, ROW_NUMBER() OVER (ORDER BY moved_at DESC NULLS LAST, queued_at, id) AS place
                    FROM jobs WHERE state = 'queued'
                  ) AS waiting WHERE waiting.id = jobs.id) END AS place, step, site, result, error, warnings,
+                 new_sentences, new_characters,
                  (SELECT email FROM people WHERE people.id = asked_by) AS "person!",
                  platform, created_at, started_at, ended_at,
                  (SELECT email FROM people WHERE people.id = stopped_by) AS stopped_by FROM builds JOIN jobs ON jobs.id = builds.job "# + $end,

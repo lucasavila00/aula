@@ -137,6 +137,9 @@ CREATE TABLE builds (
   -- The SHA-256 of its result file: the object `results/<result>`. NULL: the build did not end.
   result TEXT,
   warnings BIGINT NOT NULL DEFAULT 0,
+  -- The sentences that the speech server spoke for it, and their characters.
+  new_sentences BIGINT NOT NULL DEFAULT 0,
+  new_characters BIGINT NOT NULL DEFAULT 0,
   CHECK (site IS NULL OR result IS NOT NULL)
 );
 CREATE INDEX builds_commit ON builds ("commit", n);

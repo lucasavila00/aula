@@ -359,8 +359,10 @@ dependencies = [
  "axum",
  "chrono",
  "futures-util",
+ "reqwest",
  "serde",
  "serde_json",
+ "sha2 0.10.9",
  "sqlx",
  "tempfile",
  "tokio",
@@ -372,6 +374,7 @@ name = "aula-cloud-s2s-contract"
 version = "0.1.0"
 dependencies = [
  "aula-cloud-contract",
+ "http",
  "serde",
  "sha2 0.10.9",
  "ts-rs",
@@ -391,7 +394,6 @@ dependencies = [
  "chrono",
  "getrandom 0.4.4",
  "jsonc-parser",
- "reqwest",
  "serde",
  "serde_json",
  "sha2 0.10.9",

@@ -30,6 +30,7 @@ and the old data stays.
 | `data` | `<repositoriesFolderName>/<id>.git` | The git repository of each project. |
 | `data` | `aula-cloud.lock` | An empty file. The server that runs has its lock: a second one does not start. |
 | `builds` | `cache/` | The asset cache of all builds: the CDN files, the speech of each sentence and its times (`docs/contracts/stored-data.md`). |
+| `builds` | `sounds/<hash>.wav` | The sound of each sentence of the speech server: with a provider that you pay, this is what costs money. |
 | `builds` | `programs/aula-<version>/` | The aula program of each version that a project pins, with its TypeScript. |
 | `builds` | `tmp/` | The work folder of each build and of each export. |
 
@@ -40,8 +41,8 @@ that moved, and `copy_from_git` of `drafts.rs` writes its rows: `versions.rs` ha
 compares git with the rows at the start and then each minute, and calls `follow` for what is different. `queue.rs`
 runs the jobs that wait: it reads the rows each second. `jobs.rs` gives a job to the code of its kind. `making.rs` is
 the kind build: it makes one build, and `sites.rs` puts its new files in the bucket. `exporting.rs` is the kind export: it
-makes one MP4 file. `aula build-cloud` asks the speech server
-(`docs/contracts/speech-server.md`): `speechServerUrl` of the settings has its URL.
+makes one MP4 file. `speech.rs` is the speech server of the builds and of the narration URLs: it asks the one of
+`speechServerUrl` only for a new sentence.
 
 ## Change a query
 

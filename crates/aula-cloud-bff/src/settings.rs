@@ -32,8 +32,6 @@ pub struct Settings {
     pub access: Access,
     /// The URL of the git + build server.
     pub git_build_url: Url,
-    /// The URL of the speech server: the tool `voices` gives its voices.
-    pub speech_server_url: Option<Url>,
     pub limits: Limits,
     /// The origin of aula's CDN.
     pub cdn_url: Url,
@@ -54,7 +52,6 @@ impl Settings {
             video_language: file.video_language,
             access: Access::of(path, file.database_url, file.s3, &variable)?,
             git_build_url: file.git_build_url,
-            speech_server_url: file.speech_server_url,
             limits: file.limits,
             cdn_url: file.cdn_url.unwrap_or_else(hosted),
         })

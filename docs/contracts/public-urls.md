@@ -18,6 +18,7 @@ People share some links of aula-cloud, and other programs keep some of its paths
 | `<app>/.well-known/oauth-protected-resource/mcp`, `<app>/.well-known/oauth-authorization-server`, `<app>/authorize`, `<app>/token`, `<app>/register` | Each MCP client, which can keep the addresses that it read |
 | `<app>/callback` | The identity provider, where the operator registered it |
 | `<app>/aula-cdn/<key>` | Each site that `aula build` made with `cloud`, on any web server ([ADR 38](../adr/38-asset-host.md#with-aula-cloud-the-files-come-from-the-install)) |
+| `<app>/speech/<secret>/voices`, `<app>/speech/<secret>/speech` | The person with a [narration URL](speech-server.md#aula-cloud-is-a-speech-server), until it expires |
 | `<app>/health` | The probes of the operator |
 
 ## Terms

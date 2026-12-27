@@ -26,6 +26,7 @@
 //! | `data` | `<repositoriesFolderName>/<id>.git` | The git repository of each project. |
 //! | `data` | `aula-cloud.lock` | An empty file. The server that runs has its lock: a second one does not start. |
 //! | `builds` | `cache/` | The asset cache of all builds: the CDN files, the speech of each sentence and its times (`docs/contracts/stored-data.md`). |
+//! | `builds` | `sounds/<hash>.wav` | The sound of each sentence of the speech server: with a provider that you pay, this is what costs money. |
 //! | `builds` | `programs/aula-<version>/` | The aula program of each version that a project pins, with its TypeScript. |
 //! | `builds` | `tmp/` | The work folder of each build and of each export. |
 //!
@@ -36,8 +37,8 @@
 //! compares git with the rows at the start and then each minute, and calls `follow` for what is different. `queue.rs`
 //! runs the jobs that wait: it reads the rows each second. `jobs.rs` gives a job to the code of its kind. `making.rs` is
 //! the kind build: it makes one build, and `sites.rs` puts its new files in the bucket. `exporting.rs` is the kind export: it
-//! makes one MP4 file. `aula build-cloud` asks the speech server
-//! (`docs/contracts/speech-server.md`): `speechServerUrl` of the settings has its URL.
+//! makes one MP4 file. `speech.rs` is the speech server of the builds and of the narration URLs: it asks the one of
+//! `speechServerUrl` only for a new sentence.
 //!
 //! # Change a query
 //!
@@ -73,6 +74,7 @@ pub mod queue;
 mod s2s;
 pub mod settings;
 mod sites;
+mod speech;
 mod steps;
 mod versions;
 
@@ -81,6 +83,7 @@ pub use drafts::By;
 pub use project_git::ProjectGit;
 pub use s2s::router;
 use settings::Settings;
+use speech::Speech;
 pub use versions::take_link_ids;
 
 /// Why a project that was archived a moment ago does not change.
@@ -90,6 +93,10 @@ const ARCHIVED: &str = "the project is archived";
 pub struct GitBuild {
     /// The settings.
     pub settings: Settings,
+    /// The port where it listens: a build asks it for the speech.
+    port: u16,
+    /// The voices and the sentences of the speech server.
+    speech: Speech,
     /// The database and the bucket.
     store: Store,
     /// The contract of the calls of this server.
@@ -111,12 +118,12 @@ pub struct GitBuild {
 }
 
 impl GitBuild {
-    /// The git and the builds of `settings`, with their folders. `queue::start` starts the builds.
+    /// The git and the builds of `settings`, with their folders, for a server that listens at `port`. `queue::start` starts the builds.
     ///
     /// # Errors
     ///
     /// The database or the bucket does not open, or another server uses the folder `data`.
-    pub async fn open(settings: Settings) -> Result<Arc<Self>, Failure> {
+    pub async fn open(settings: Settings, port: u16) -> Result<Arc<Self>, Failure> {
         fs::create_dir_all(&settings.data_folder)?;
         let data_lock = lock(&settings.data_folder)?;
         let store = Store::open(&settings.access).await?;
@@ -139,12 +146,15 @@ impl GitBuild {
             registry: settings.npm_registry_url.clone(),
             programs,
             app: settings.app_url.root.clone(),
-            speech: settings.speech_server_url.clone(),
             cache,
             language: settings.video_language,
         };
+        let sounds = settings.builds_folder.join("sounds");
+        let speech = Speech::open(settings.speech_server_url.clone(), sounds)?;
         Ok(Arc::new(Self {
             settings,
+            port,
+            speech,
             store,
             contract: aula_cloud_s2s_contract::contract(),
             token,

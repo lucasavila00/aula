@@ -138,12 +138,16 @@ aula_inertia::routes! {
         action "/actions/archived-projects" => SET_SHOW_ARCHIVED(body: SetShowArchived), needs: Right::ShowArchived;
     }
 
-    // The servers for an agent and for git, and the player in another site. The handler checks the credential.
+    // The servers for an agent, for git and for the voices, and the player in another site. The handler checks the credential.
     scope who: CredentialHolder, cache: Nobody {
         any "/token" => TOKEN(), needs: Credential::ClientSecret, max_body: MIB;
         any "/mcp" => MCP(), needs: Credential::Bearer, max_body: MIB;
         // The rest of the path is of git: `aula-git-server` reads it, and makes the link of a project.
         any "/git/{...path}" => GIT(path: FilePath), needs: Credential::GitToken, max_body: UNLIMITED;
+        // The speech server of a narration URL (docs/contracts/speech-server.md).
+        get "/speech/{secret}/voices" => NARRATION_VOICES(path: NarrationPath), needs: Credential::NarrationUrl;
+        post "/speech/{secret}/speech"
+            => NARRATION_SPEECH(path: NarrationPath), needs: Credential::NarrationUrl, max_body: 16 * KIB;
         get "/embed/{linkId}" => EMBED(path: WatchPath), needs: Credential::LinkId;
     }
 

@@ -81,7 +81,6 @@ fn settings(access: Access, git_build_url: Url) -> Settings {
         video_language: NarrationLanguage::En,
         access,
         git_build_url,
-        speech_server_url: None,
         limits: Limits {
             git_tokens_per_person_per_hour: NonZeroU32::MIN,
             mcp_tool_calls_per_person_per_hour: NonZeroU32::MIN,
@@ -119,7 +118,7 @@ impl Install {
         let mut of_git =
             git_settings(folder.path(), &fakes, 1, "054", 80, database.clone(), &bucket.0);
         of_git.app_url = origin("http://app.test");
-        let git_build = GitBuild::open(of_git).await.unwrap();
+        let git_build = GitBuild::open(of_git, 0).await.unwrap();
         let calls = Arc::<Mutex<Vec<String>>>::default();
         let log = calls.clone();
         let writes = map_request(move |request: extract::Request| {

@@ -130,15 +130,13 @@ pub struct Install {
     pub programs: PathBuf,
     /// The origin of the web app. It serves the CDN files at `/aula-cdn/<key>`.
     pub app: Url,
-    /// The URL of the speech server: it speaks each voice that is not of aula (`docs/contracts/speech-server.md`).
-    pub speech: Option<Url>,
     /// The asset cache of all builds.
     pub cache: PathBuf,
     /// The language of the projects that the server builds.
     pub language: NarrationLanguage,
 }
 
-/// A commit of a bare repository.
+/// A commit of a bare repository, to build.
 #[derive(Debug)]
 pub struct Commit<'a> {
     /// The git command in the repository. The build adds the checkout to it, and only reads the repository.
@@ -147,6 +145,9 @@ pub struct Commit<'a> {
     pub id: &'a str,
     /// The first line of its message, for the log.
     pub subject: &'a str,
+    /// The URL of the speech server of this build: it speaks each voice that is not of aula
+    /// (`docs/contracts/speech-server.md`).
+    pub speech: Option<Url>,
 }
 
 /// A commit whose build passed, in the work folder.
@@ -182,6 +183,7 @@ async fn site(
     steps: &mut Steps<impl FnMut(Event<'_>) + Send>,
 ) -> Result<Site, Failure> {
     let project = work.path().join(run::PROJECT);
+    let speech = commit.speech.clone();
     steps.start(Step::GitCheckout);
     source::checkout(commit, work, &project, &mut |line| steps.say(line)).await?;
     let (app, from) = (install.app.clone(), project.clone());
@@ -198,7 +200,8 @@ async fn site(
         SAVE_LINE => steps.start(Step::Save),
         line => steps.say(line),
     };
-    let (out, mut read) = run::build(install, &program, work, &project, &mut say).await?;
+    let (out, mut read) =
+        run::build(install, &program, work, &project, speech.as_ref(), &mut say).await?;
     steps.warnings = read.take_warnings();
     let built = read.built(&version)?;
     Ok(Site { aula: version, built, out, program, work: work.clone() })
