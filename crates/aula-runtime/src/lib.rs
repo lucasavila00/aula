@@ -286,7 +286,7 @@
 //!    pictures wait in memory.
 //! 3. The order of the videos, the voices, the chapters and the sentences.
 //!
-//! The order changes no file and no text: `src/orders.rs` builds a project in 50 other orders.
+//! The order changes no file and no text: `src/orders.rs` builds a project in other orders.
 //!
 //! | Event | What happens |
 //! | --- | --- |
