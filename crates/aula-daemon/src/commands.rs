@@ -12,7 +12,7 @@ use std::{process, thread};
 use aula_daemon_contract::{Answer, Request, Run, Stream, read, write};
 use aula_runtime::{Files, Kept, Module, Program, RunError, RunStop};
 
-use crate::{Config, machine, remote};
+use crate::{machine, remote};
 
 /// The commands of the program.
 pub struct Commands {
