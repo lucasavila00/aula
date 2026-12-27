@@ -322,28 +322,44 @@
       "word": "Vrelkin",
       "kind": "unknown",
       "uses": 2,
-      "place": "notes/words.ts:10"
+      "place": {
+        "file": "notes/words.ts",
+        "line": 10,
+        "col": 5
+      }
     },
     {
       "word": "sin",
       "kind": "ambiguous",
       "reading": "sine",
       "uses": 1,
-      "place": "notes/words.ts:10"
+      "place": {
+        "file": "notes/words.ts",
+        "line": 10,
+        "col": 5
+      }
     },
     {
       "word": "GB",
       "kind": "ambiguous",
       "reading": "gigabytes",
       "uses": 1,
-      "place": "notes/words.ts:16"
+      "place": {
+        "file": "notes/words.ts",
+        "line": 16,
+        "col": 5
+      }
     },
     {
       "word": "Ca2+",
       "kind": "unread",
       "reading": "Ca two",
       "uses": 1,
-      "place": "notes/words.ts:16"
+      "place": {
+        "file": "notes/words.ts",
+        "line": 16,
+        "col": 5
+      }
     }
   ]
 }
