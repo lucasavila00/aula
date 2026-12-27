@@ -51,6 +51,18 @@ impl Job {
         }
     }
 
+    /// Takes what a job that passed must have for its project alone, or gives the errors with which it fails. The caller
+    /// writes the end of the job in the same transaction.
+    pub async fn take(
+        &self,
+        change: &mut PgConnection,
+    ) -> Result<Result<(), Vec<Finding>>, Failure> {
+        match self {
+            Self::Build(build) => build.take_link_ids(change).await,
+            Self::Export(_) => Ok(Ok(())),
+        }
+    }
+
     /// Puts the files of the end of the job in the bucket. `end` then writes their hashes.
     pub async fn keep(
         &mut self,

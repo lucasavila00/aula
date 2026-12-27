@@ -88,7 +88,7 @@ fn count(page: &Value) -> usize {
 }
 
 /// The limits of a test, with `hourly` builds of a person in one hour.
-fn limits(hourly: u32) -> Limits {
+pub fn limits(hourly: u32) -> Limits {
     Limits {
         git_tokens_per_person_per_hour: 1.try_into().unwrap(),
         mcp_tool_calls_per_person_per_hour: 5.try_into().unwrap(),
@@ -108,7 +108,7 @@ pub fn access(database_url: Url, bucket: &str) -> Access {
 pub fn git_settings(
     folder: &Path,
     fakes: &Url,
-    hourly: u32,
+    limits: Limits,
     names: &str,
     port: u16,
     database: Url,
@@ -123,7 +123,7 @@ pub fn git_settings(
         cache: aula_results::BUILT_IN,
         video_language: NarrationLanguage::En,
         speech_server_url: Some(fakes.clone()),
-        limits: limits(hourly),
+        limits,
         npm_registry_url: fakes.join("registry/").unwrap(),
     }
 }
@@ -138,12 +138,17 @@ pub async fn listens(app: axum::Router) -> (Url, JoinHandle<std::io::Result<()>>
 impl Install {
     /// An install that listens, with a project at `finance`. A person has `hourly` builds in an hour.
     pub async fn new(hourly: u32) -> Self {
+        Self::with(limits(hourly)).await
+    }
+
+    /// An install that listens, with a project at `finance`.
+    async fn with(limits: Limits) -> Self {
         let place = PLACES.acquire().await.unwrap();
         let mut fakes = support::Server::start().await;
         fakes.keep_program();
         let (databases, bucket) = (Databases::new().await, TestBucket::new().await);
         let (server, git_build, listen) =
-            Self::serve(&fakes, &databases, &bucket, hourly, "052", 0).await;
+            Self::serve(&fakes, &databases, &bucket, limits, "052", 0).await;
         assert!(
             server
                 .create_project(&address("finance"), "finance", Actor::web(&ana()))
@@ -178,7 +183,7 @@ impl Install {
         fakes: &support::Server,
         databases: &Databases,
         bucket: &TestBucket,
-        hourly: u32,
+        limits: Limits,
         names: &str,
         port: u16,
     ) -> (Arc<Server>, Arc<GitBuild>, [JoinHandle<std::io::Result<()>>; 2]) {
@@ -187,7 +192,7 @@ impl Install {
         let database = databases.url(names);
         let folder = fakes.at("");
         let app = &fakes.install.app;
-        let git = git_settings(&folder, app, hourly, names, port, database.clone(), &bucket.0);
+        let git = git_settings(&folder, app, limits, names, port, database.clone(), &bucket.0);
         let git_listener = TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
         let of_git = git_listener.local_addr().unwrap();
         let git_build = GitBuild::open(git, of_git.port()).await.unwrap();
@@ -204,7 +209,7 @@ impl Install {
             video_language: NarrationLanguage::En,
             access: access(database, &bucket.0),
             git_build_url: url,
-            limits: limits(hourly),
+            limits,
             cdn_url: app.clone(),
         };
         let server = Server::open(settings, web_app(&folder)).await.unwrap();
@@ -298,7 +303,7 @@ impl Install {
     async fn start(&mut self, names: &str) {
         let port = self.server.settings.app_url.root.port().unwrap();
         (self.server, self.git_build, self.listen) =
-            Self::serve(&self.fakes, &self.databases, &self.bucket, 10, names, port).await;
+            Self::serve(&self.fakes, &self.databases, &self.bucket, limits(10), names, port).await;
         self.queue = queue::start(&self.git_build).await;
         self.http = client();
     }
@@ -323,6 +328,13 @@ impl Install {
             "export default {{ narration: {{ narrator: \"{voice}\", prebuiltVoices: [\"{voice}\"] }} }};"
         );
         self.fakes.files.insert("theme.ts".to_owned(), theme);
+    }
+
+    /// Writes the link id `to` in the video of the project, in place of the link id `from`.
+    fn links(&mut self, from: &str, to: &str) {
+        let video = self.fakes.files.get_mut("index.ts").unwrap();
+        assert!(video.contains(from), "{video}");
+        *video = video.replace(from, to);
     }
 
     /// Commits the files of the project, pushes them and starts their build: the commit.
@@ -1561,9 +1573,14 @@ async fn the_server_cleans_the_results_in_the_asset_cache() {
     rounds.abort();
 }
 
-/// Pushes the files of the test as the draft `draft` of the project at `address`, from its version `main`, and waits
-/// until the build passes: what the page of the draft sends to publish it.
-async fn drafts(install: &Install, address: &str, draft: &str, main: Option<&str>) -> Value {
+/// Pushes the files of the test as the draft `draft` of the project at `address`, from its version `main`: the commit and
+/// its build.
+async fn push_draft(
+    install: &Install,
+    address: &str,
+    draft: &str,
+    main: Option<&str>,
+) -> (String, JobId) {
     let project = install.server.store.owner(address).await.unwrap().and_then(Owner::open).unwrap();
     let bare = format!("{}.git", project.id.key());
     let bare = install.git_build.settings.repositories.join(bare);
@@ -1587,7 +1604,14 @@ async fn drafts(install: &Install, address: &str, draft: &str, main: Option<&str
         by: "ana".to_owned(),
     };
     install.git_build.pushed(&push).await.unwrap();
-    let (state, error) = install.ended(&JobId::of_build(&project.id, &commit, 1)).await;
+    let build = JobId::of_build(&project.id, &commit, 1);
+    (commit, build)
+}
+
+/// Pushes a draft as `push_draft` does, and waits until its build passes: what the page of the draft sends to publish it.
+async fn drafts(install: &Install, address: &str, draft: &str, main: Option<&str>) -> Value {
+    let (commit, build) = push_draft(install, address, draft, main).await;
+    let (state, error) = install.ended(&build).await;
     assert_eq!(state, "Passed", "{error}");
     json!({ "address": address, "branch": draft, "commit": commit, "base": main })
 }
@@ -1602,28 +1626,44 @@ async fn a_link_comes_from_the_code_and_is_of_one_project() {
         (status == StatusCode::SEE_OTHER, page["props"]["refused"].clone())
     };
     let first = drafts(&install, "finance", "first", None).await;
-    assert_eq!(publish(&install, first).await, (true, json!(null)));
-    assert_eq!(install.props(LINK).await["video"], "one");
 
-    // A copy of the repository in another project does not get the link.
+    // The first build of a copy of the project fails, also when nobody published the project.
     assert!(
         install.server.create_project(&address("copy"), "copy", Actor::web(&ana())).await.unwrap()
     );
+    let taken = "one [link-id-taken]: another project has the linkId of this video";
+    let refused = ("Failed".to_owned(), taken.to_owned());
     install.fakes.files.insert("README.md".to_owned(), "A copy".to_owned());
-    let copy = drafts(&install, "copy", "first", None).await;
-    let (published, why) = publish(&install, copy).await;
-    let why = why.as_str().unwrap();
-    let start = "Publish refused: another project has the linkId of the video one. Write a new one in its AulaVideo: linkId: \"";
-    assert!(!published && why.starts_with(start), "{why}");
+    let (commit, build) = push_draft(&install, "copy", "first", None).await;
+    assert_eq!(install.ended(&build).await, refused);
+    let copy = install.server.store.owner("copy").await.unwrap().and_then(Owner::open).unwrap();
+    let again = retry(&install.server, &copy, &commit, Actor::web(&ana())).await.unwrap();
+    assert_eq!(install.ended(&again.map_err(NoBuild::why).unwrap()).await, refused);
+    let (_, listed) = install.tool("list", json!({})).await;
+    let listed = listed["content"][0]["text"].as_str().unwrap();
+    assert!(listed.contains(taken), "{listed}");
+    let (_, errors) = install.tool("errors", json!({ "build": format!("copy@{commit}/2") })).await;
+    let error = &errors["structuredContent"]["errors"]["items"][0];
+    let fix = error["fix"].as_str().unwrap();
+    let of_copy = fix.strip_prefix("write this line in its AulaVideo: linkId: \"").unwrap();
+    let of_copy = of_copy.strip_suffix("\",").unwrap().to_owned();
+    assert_eq!((&error["video"], of_copy.len()), (&json!("one"), 22));
+    let page = install.props(&format!("/projects/copy/commit/{commit}")).await;
+    assert_eq!(page["commit"]["builds"][0]["errors"][0]["video"], "one");
+
+    // With the new link id, the next build passes.
+    let of_finance = LINK.strip_prefix("/v/").unwrap();
+    install.links(of_finance, &of_copy);
+    let second = drafts(&install, "copy", "second", None).await;
+    install.links(&of_copy, of_finance);
+    assert_eq!(publish(&install, second).await, (true, json!(null)));
+    assert_eq!(publish(&install, first).await, (true, json!(null)));
     assert_eq!(install.props(LINK).await["address"], "finance");
+    assert_eq!(install.props(&format!("/v/{of_copy}")).await["address"], "copy");
 
     // The video has another id: the link stays.
-    let edit = |install: &mut Install, from: &str, to: &str| {
-        let video = install.fakes.files.get_mut("index.ts").unwrap();
-        assert!(video.contains(from), "{video}");
-        *video = video.replace(from, to);
-    };
-    edit(&mut install, "id: \"one\"", "id: \"two\"");
+    let video = install.fakes.files.get_mut("index.ts").unwrap();
+    *video = video.replace("id: \"one\"", "id: \"two\"");
     let main = install.main().await;
     let second = drafts(&install, "finance", "second", Some(&main)).await;
     assert_eq!(install.props("/projects/finance/drafts/second").await["newLinks"], json!([]));
@@ -1632,7 +1672,7 @@ async fn a_link_comes_from_the_code_and_is_of_one_project() {
 
     // The video has another link id: the page of the draft says it, and the old link opens nothing.
     let new = "dHdvLXR3by10d28tdHdvLQ";
-    edit(&mut install, LINK.strip_prefix("/v/").unwrap(), new);
+    install.links(of_finance, new);
     let main = install.main().await;
     let third = drafts(&install, "finance", "third", Some(&main)).await;
     let page = install.props("/projects/finance/drafts/third").await;
@@ -1649,6 +1689,44 @@ async fn a_link_comes_from_the_code_and_is_of_one_project() {
     let count: i64 =
         sqlx::query_scalar(row).fetch_one(&install.server.store.database).await.unwrap();
     assert_eq!(count, 2);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn one_of_two_builds_that_end_at_the_same_time_gets_the_link_id() {
+    let mut install =
+        Install::with(Limits { builds_at_once: 2.try_into().unwrap(), ..limits(10) }).await;
+    assert!(
+        install.server.create_project(&address("copy"), "copy", Actor::web(&ana())).await.unwrap()
+    );
+    // The two builds come to their end, and wait there for a transaction that has the link id.
+    let database = &install.server.store.database;
+    let mut first = database.begin().await.unwrap();
+    sqlx::query("INSERT INTO link_ids (link_id, project) VALUES ($1, $2)")
+        .bind(LINK.strip_prefix("/v/").unwrap())
+        .bind(install.finance().await.key())
+        .execute(&mut *first)
+        .await
+        .unwrap();
+    let (_, finance) = push_draft(&install, "finance", "first", None).await;
+    install.fakes.files.insert("README.md".to_owned(), "A copy".to_owned());
+    let (_, copy) = push_draft(&install, "copy", "first", None).await;
+    let waiting = "SELECT COUNT(*) FROM pg_stat_activity
+                   WHERE datname = current_database() AND wait_event_type = 'Lock'";
+    support::until(support::BUILT, "the end of the two builds", async || {
+        let waiting: i64 = sqlx::query_scalar(waiting).fetch_one(database).await.unwrap();
+        waiting == 2
+    })
+    .await;
+    first.rollback().await.unwrap();
+
+    let mut ends = [install.ended(&finance).await, install.ended(&copy).await];
+    ends.sort();
+    let taken = "one [link-id-taken]: another project has the linkId of this video";
+    assert_eq!(
+        ends,
+        [("Failed", taken), ("Passed", "")]
+            .map(|(state, error)| (state.to_owned(), error.to_owned()))
+    );
 }
 
 #[tokio::test(flavor = "multi_thread")]
