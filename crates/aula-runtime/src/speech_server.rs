@@ -48,6 +48,11 @@ fn broken(message: String) -> Diagnostic {
     )
 }
 
+/// The error of a URL that does not work any more, or that the server does not know. It can be a URL for one person.
+fn gone(message: String) -> Diagnostic {
+    broken(message).hint("ask for a new URL, then run the command again")
+}
+
 fn ended() -> Failed {
     Failed::Isolate("the run ended".to_owned())
 }
@@ -118,7 +123,9 @@ impl SpeechServer {
         let what = "the speech server gave no list of its voices";
         let Response { status, body, .. } = self.asked("voices", None, what)?;
         if status != 200 {
-            return Err(broken(format!("{what}: HTTP {status}{}", self.why(&body))).into());
+            let message = format!("{what}: HTTP {status}{}", self.why(&body));
+            let error = if [404, 410].contains(&status) { gone(message) } else { broken(message) };
+            return Err(error.into());
         }
         let wrong = |why| broken(format!("the list of the speech server is wrong: {why}"));
         Ok(server_voices(&body).map_err(wrong)?)
@@ -146,6 +153,7 @@ impl SpeechServer {
                         .hint("change the sentence, or give the video another voice")
                         .into());
                 }
+                410 => return Err(gone(format!("{what}: HTTP 410{}", self.why(&body))).into()),
                 _ => return Err(broken(format!("{what}: HTTP {status}{}", self.why(&body))).into()),
             }
         }
