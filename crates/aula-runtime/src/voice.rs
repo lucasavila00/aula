@@ -25,11 +25,13 @@ use aula_site::{HostedFile, hosted_file};
 use aula_voice_g2p::neural::NeuralG2p;
 use aula_voice_tts::{Engine, Options, SAMPLE_RATE};
 use serde::Deserialize;
+use tokio::sync::Semaphore;
 
 use crate::chapters::Failed;
-use crate::host::{Failure, read, write_whole};
+use crate::host::{Failure, read};
 use crate::hosted::{self, Arrival, get_alone};
 use crate::kept::Kept;
+use crate::results::{Claim, Found, claim, free};
 use crate::run::State;
 use crate::runner::{Runner, in_order};
 use crate::{Files, Host};
@@ -213,12 +215,23 @@ impl Voice {
         }
     }
 
-    /// Writes `made` to the file `path`, and gives it as the file has it: the first run and the next ones have the same
-    /// value.
-    fn keep<T: Stored>(&self, path: &Path, made: &T) -> Result<T, Diagnostic> {
-        let bytes = made.to_bytes();
-        write_whole(&*self.files, path, &bytes).map_err(problem)?;
-        T::from_bytes(&bytes)
+    /// The value of the file `path`, which `make` gives when the file is not there. It is always as the file has it: the
+    /// first run and the next ones have the same value.
+    fn one_time<T: Stored>(
+        &self,
+        path: &Path,
+        make: impl FnOnce() -> Result<T, Diagnostic>,
+    ) -> Result<Found<T>, Diagnostic> {
+        let bytes = match claim(&self.files, path).map_err(problem)? {
+            Claim::Here(bytes) => bytes,
+            Claim::Own(making) => {
+                let bytes = make()?.to_bytes();
+                making.keep(&bytes).map_err(problem)?;
+                bytes
+            }
+            Claim::Taken => return Ok(Found::Taken),
+        };
+        T::from_bytes(&bytes).map(Found::Here)
     }
 
     /// Does `work` with the G2P of the language.
@@ -261,29 +274,15 @@ impl Voice {
         self.reads(|reader| speech::speak(reader, sentence, model))
     }
 
-    /// The speech of `sentence`: the kept one, or that of the model.
-    fn kept_speech(&self, sentence: &SpokenSentence) -> Result<SentenceSpeech, Diagnostic> {
-        let file = self.cache().speech(sentence);
-        match self.kept(&file)? {
-            Some(kept) => Ok(kept),
-            None => self.keep(&file, &self.speech(sentence)?.speech),
-        }
-    }
-
-    /// The predicted time of `sentence`: the kept one, or that of the model.
+    /// The predicted time of `sentence`, which the model gives.
     fn time(&self, sentence: &SpokenSentence) -> Result<SentenceTime, Diagnostic> {
-        let file = self.cache().time(sentence);
-        if let Some(kept) = self.kept(&file)? {
-            return Ok(kept);
-        }
         let model = |tokens: &[u32]| {
             self.runs(|engine| {
                 let frames = engine.durations(tokens, &Options::default());
                 frames.map(<[u32]>::to_vec).map_err(|error| failed(&error))
             })
         };
-        let made = self.reads(|reader| speech::predict(reader, sentence, model))?;
-        self.keep(&file, &made)
+        self.reads(|reader| speech::predict(reader, sentence, model))
     }
 }
 
@@ -342,8 +341,27 @@ impl Narrator {
     /// The speech of `sentence`. It is in the asset cache after the first call.
     pub async fn sentence(&self, sentence: &SpokenSentence) -> Result<SentenceSpeech, Failed> {
         self.ready().await?;
+        let file = self.voice.cache().speech(sentence);
         let sentence = sentence.clone();
-        self.run(move |voice| voice.kept_speech(&sentence)).await
+        self.one_time(file, move |voice| Ok(voice.speech(&sentence)?.speech)).await
+    }
+
+    /// The value of the file `path`, which `make` gives when the file is not there. While another one makes it, this waits
+    /// with no place.
+    async fn one_time<T: Stored + Send + 'static>(
+        &self,
+        path: PathBuf,
+        make: impl Fn(&Voice) -> Result<T, Diagnostic> + Send + Sync + 'static,
+    ) -> Result<T, Failed> {
+        let work = Arc::new((path, make));
+        loop {
+            let own = Arc::clone(&work);
+            let found = self.run(move |voice| voice.one_time(&own.0, || (own.1)(voice))).await?;
+            match found {
+                Found::Here(value) => return Ok(value),
+                Found::Taken => free(&self.voice.files, &work.0).await?,
+            }
+        }
     }
 
     /// Each of `cues` measured in its speech. It is in the asset cache after the first call. `done` gets the number of the
@@ -363,24 +381,44 @@ impl Narrator {
         };
         let all = cues.iter().map(kept).collect::<Result<Vec<_>, Diagnostic>>()?;
         let new = all.iter().filter(|(.., kept)| kept.is_none());
-        let new: Vec<_> = new.flat_map(|(_, sentences, ..)| sentences).collect();
-        let (ends, count) = (Cell::new(0), new.len());
-        let speech = in_order(new.into_iter().map(async |sentence| {
-            let sentence = sentence.clone();
-            let speech = self.run(move |voice| voice.speech(&sentence)).await?;
-            ends.set(ends.get() + 1);
+        let count = new.map(|(_, sentences, ..)| sentences.len()).sum();
+        let ends = Cell::new(0);
+        let ended = |sentences: usize| {
+            ends.set(ends.get() + sentences);
             done(ends.get(), count);
-            Ok(speech)
-        }));
-        let mut speech = speech.await?.into_iter();
-        let cue = |(pause, sentences, file, kept): (f64, Vec<_>, PathBuf, _)| match kept {
-            Some(kept) => Ok(kept),
-            None => {
-                let own = speech.by_ref().take(sentences.len()).collect();
-                Ok(voice.keep(&file, &measured(own, pause))?)
+        };
+        // A cue has its lock while its sentences wait for a place. So only as many cues as places start at the same time.
+        let turns = Semaphore::new(voice.kept.gate.places());
+        let cue = async |(pause, sentences, file, kept): (f64, Vec<SpokenSentence>, PathBuf, _)| {
+            if let Some(kept) = kept {
+                return Ok(kept);
+            }
+            loop {
+                let turn = turns.acquire().await.map_err(|error| failed(&error))?;
+                let making = match claim(&voice.files, &file)? {
+                    Claim::Here(bytes) => {
+                        ended(sentences.len());
+                        return Ok(MeasuredCue::from_bytes(&bytes)?);
+                    }
+                    Claim::Own(making) => making,
+                    Claim::Taken => {
+                        drop(turn);
+                        free(&voice.files, &file).await?;
+                        continue;
+                    }
+                };
+                let speech = in_order(sentences.iter().map(async |sentence| {
+                    let sentence = sentence.clone();
+                    let speech = self.run(move |voice| voice.speech(&sentence)).await?;
+                    ended(1);
+                    Ok(speech)
+                }));
+                let bytes = measured(speech.await?, pause).to_bytes();
+                making.keep(&bytes)?;
+                return Ok(MeasuredCue::from_bytes(&bytes)?);
             }
         };
-        all.into_iter().map(cue).collect()
+        in_order(all.into_iter().map(cue)).await
     }
 
     /// The predicted time of each of `cues`: `None` for one with nothing to say. The times of the sentences are in the asset
@@ -400,11 +438,11 @@ impl Narrator {
         let ends = Cell::new(0);
         let times = cues.iter().map(async |cue| {
             let (sentences, pause) = (cue.spoken_sentences()?, cue.sentence_pause);
-            let time = self.run(move |voice| {
-                let times = sentences.iter().map(|one| voice.time(one));
-                Ok(time(times.collect::<Result<_, _>>()?, pause))
-            });
-            let time = time.await?;
+            let times = in_order(sentences.into_iter().map(|sentence| {
+                let file = self.voice.cache().time(&sentence);
+                self.one_time(file, move |voice| voice.time(&sentence))
+            }));
+            let time = time(times.await?, pause);
             ends.set(ends.get() + 1);
             done(ends.get());
             Ok(time)

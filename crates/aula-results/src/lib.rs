@@ -34,9 +34,12 @@
 //! takes 60 minutes at most, and it does not lose a file that it made or read. A command that finds a file and reads it only
 //! later sets its modified time, when that time is older than one day.
 //!
+//! A program writes a result to `<name>.part`, and has the lock of this file until the result has its name. The job never removes a
+//! file whose lock is taken. The file of a program that was killed has no lock, and goes as each other one.
+//!
 //! The job removes no folder: a command can write a file into it at the same moment.
 
-use std::fs;
+use std::fs::{self, File, TryLockError};
 use std::io::{self, ErrorKind};
 use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
@@ -184,12 +187,12 @@ pub trait Files {
     ///
     /// That of the system.
     fn used(&self, path: &Path) -> io::Result<SystemTime>;
-    /// Removes the file `path`.
+    /// Removes the file `path`. `false`: it stays, because a program writes it.
     ///
     /// # Errors
     ///
     /// That of the system.
-    fn remove(&self, path: &Path) -> io::Result<()>;
+    fn remove(&self, path: &Path) -> io::Result<bool>;
 }
 
 /// The files of the disk.
@@ -224,8 +227,18 @@ impl Files for Disk {
     fn used(&self, path: &Path) -> io::Result<SystemTime> {
         last_use(&fs::symlink_metadata(path)?)
     }
-    fn remove(&self, path: &Path) -> io::Result<()> {
-        fs::remove_file(path)
+    fn remove(&self, path: &Path) -> io::Result<bool> {
+        // The remove is before the drop of the lock. A program that opened the file before it then sees that the file is gone.
+        let _lock = if path.extension().is_some_and(|end| end == "part") {
+            let part = File::options().write(true).open(path)?;
+            match part.try_lock() {
+                Err(TryLockError::WouldBlock) => return Ok(false),
+                done => done.map(|()| Some(part))?,
+            }
+        } else {
+            None
+        };
+        fs::remove_file(path).map(|()| true)
     }
 }
 
@@ -271,6 +284,7 @@ pub fn clean(storage: &[Storage], now: SystemTime, files: &dyn Files) -> Result<
                 other => other.map(|_| None),
             };
             match removed {
+                Ok(Some(false)) => {}
                 Ok(_) => bytes -= file.bytes,
                 Err(error) => fails(&error, "remove", &file.path),
             }

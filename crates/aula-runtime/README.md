@@ -184,6 +184,8 @@ A command first gets the model files that it needs, as each other hosted file.
 
 The commands speak and measure with the same voice. They read a file of the asset cache when it is there, and write it when it is
 not: `aula-speech/`, `aula-measured/` and `aula-times/`. `aula-results` cleans these folders.
+Each file is made one time, also when two commands need it at the same moment: the file `<name>.part` has the lock
+(`src/results.rs`). So the asset cache must be on a file system with locks.
 [The cores and the memory](#the-cores-and-the-memory) decide how many sentences run at the same time.
 
 All the runs with the same `Kept` share the weights. A voice has 42 MB of weights and a G2P has 11 MB. Each sentence that runs at

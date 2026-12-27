@@ -114,7 +114,7 @@ impl Files for Release {
     fn rename(&self, from: &Path, to: &Path) -> io::Result<()> {
         self.0.rename(from, to)
     }
-    fn link(&self, from: &Path, to: &Path) -> io::Result<()> {
-        self.0.link(from, to)
+    fn lock(&self, path: &Path) -> io::Result<Option<std::fs::File>> {
+        self.0.lock(path)
     }
 }
