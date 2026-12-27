@@ -21,6 +21,18 @@ const AUDIO: [&str; 10] =
 /// The share of the height of the frame that the notice band takes, always reserved.
 const NOTICE_BAND_SHARE: f64 = aula_mobject::NOTICE_BAND / aula_mobject::FRAME_HEIGHT;
 
+/// The arguments for ffmpeg to read `file`, a clip or a picture of the author: only as a file of the disk, and only as one of
+/// `formats`, the names of ffmpeg. The content of a file can be of another format than its name says.
+fn author_input(formats: &str, file: &str) -> [String; 6] {
+    ["-protocol_whitelist", "file", "-format_whitelist", formats, "-i", file].map(str::to_owned)
+}
+
+/// The arguments for ffmpeg to read the clip `file`: an MP4, WebM, WAV or MP3 file, as `embed` takes.
+#[must_use]
+pub fn clip_input(file: &str) -> [String; 6] {
+    author_input("mp4,webm,wav,mp3", file)
+}
+
 /// The size and the rate of the video.
 #[derive(Clone, Copy, Debug)]
 pub struct VideoFormat {
@@ -402,15 +414,16 @@ fn overlay_args(clips: &[Placed<'_>], options: &ExportOptions<'_>) -> Vec<String
         let length = format!("{:.3}", clip.seconds);
         let main = count;
         count += 1;
-        inputs.extend(["-t".into(), length.clone(), "-i".into(), clip.file.into()]);
+        inputs.extend(["-t".into(), length.clone()]);
+        inputs.extend(clip_input(clip.file));
         let mut picture = main;
         if let Some(file) = clip.picture {
             picture = count;
             count += 1;
             inputs.extend(
-                ["-loop", "1", "-framerate", &fps.to_string(), "-t", &length, "-i", file]
-                    .map(str::to_string),
+                ["-loop", "1", "-framerate", &fps.to_string(), "-t", &length].map(str::to_string),
             );
+            inputs.extend(author_input("png_pipe,jpeg_pipe,image2", file));
         }
         if clip.seen {
             graph.push(format!("[{picture}:v]{fit},setpts=PTS-STARTPTS+{at}/TB[o{i}]"));

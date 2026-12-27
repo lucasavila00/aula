@@ -12,12 +12,14 @@ use aula_contract::Finding;
 use sqlx::{PgConnection, PgPool};
 
 use crate::GitBuild;
+use crate::exporting::ExportJob;
 use crate::making::BuildJob;
 use crate::steps::Steps;
 
 /// A job that runs, with what its kind needs.
 pub enum Job {
     Build(BuildJob),
+    Export(ExportJob),
 }
 
 impl Job {
@@ -25,6 +27,7 @@ impl Job {
     pub async fn open(database: &PgPool, id: &JobId, kind: JobKind) -> Result<Self, Failure> {
         match kind {
             JobKind::Build => Ok(Self::Build(BuildJob::open(database, id).await?)),
+            JobKind::Export => Ok(Self::Export(ExportJob::open(database, id).await?)),
         }
     }
 
@@ -32,6 +35,7 @@ impl Job {
     pub const fn kind(&self) -> JobKind {
         match self {
             Self::Build(_) => JobKind::Build,
+            Self::Export(_) => JobKind::Export,
         }
     }
 
@@ -39,6 +43,7 @@ impl Job {
     pub async fn work(&mut self, server: &Arc<GitBuild>, steps: &mut Steps) -> Result<(), Unmade> {
         match self {
             Self::Build(build) => build.work(server, steps).await,
+            Self::Export(export) => export.work(server, steps).await,
         }
     }
 
@@ -51,6 +56,8 @@ impl Job {
     ) -> Result<(), Failure> {
         match self {
             Self::Build(build) => build.keep(bucket, errors, steps).await,
+            // Its work puts the file there.
+            Self::Export(_) => Ok(()),
         }
     }
 
@@ -63,6 +70,7 @@ impl Job {
     ) -> Result<(), Failure> {
         match self {
             Self::Build(build) => build.end(change, id, state).await,
+            Self::Export(export) => export.end(change, id, state).await,
         }
     }
 
@@ -70,10 +78,11 @@ impl Job {
     pub fn next(&self) -> (JobId, String) {
         match self {
             Self::Build(build) => build.next(),
+            Self::Export(_) => (JobId::of_export(), "The work starts again by itself.".to_owned()),
         }
     }
 
-    /// Writes the row of the job `next`, which does the same work as this job, in the table of its kind.
+    /// Writes the job `next`, which does the same work as this job, in the table of its kind.
     pub async fn write_next(
         &self,
         change: &mut PgConnection,
@@ -82,6 +91,7 @@ impl Job {
     ) -> Result<(), Failure> {
         match self {
             Self::Build(_) => BuildJob::write_next(change, id, next).await,
+            Self::Export(_) => ExportJob::write_next(change, id, next).await,
         }
     }
 }

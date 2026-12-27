@@ -52,6 +52,13 @@ impl Server {
         .await
     }
 
+    /// The number of the jobs that run, of each kind: each one has a place of `buildsAtOnce`.
+    pub async fn running_jobs(&self) -> Result<usize, Failure> {
+        let running =
+            sqlx::query_scalar!(r#"SELECT COUNT(*) AS "count!" FROM jobs WHERE state = 'running'"#);
+        Ok(usize::try_from(running.fetch_one(&self.store.database).await?)?)
+    }
+
     /// The page at `cursor` of the commits that have a build, each with its newest build, or why there is none. The
     /// newest build is first. It is of one project, or of all the projects that are not archived. The list of all the
     /// projects has only builds that ended: the others are in the queue.

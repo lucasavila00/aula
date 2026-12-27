@@ -11,6 +11,8 @@
 //! | --- | --- |
 //! | `build` | The videos of a commit with the folder of their files, or why there is none |
 //! | `player` | The files of the player of the program, and their list |
+//! | `program` | The program of a version of aula |
+//! | `export` | The MP4 file of a video, from its saved files |
 //!
 //! ```no_run
 //! use aula_cloud_build::{Commit, Event, Install, Work, build, player};
@@ -76,7 +78,10 @@
 //! between two looks. So give the container of the server more memory than the builds that run at the same time can have:
 //! the system can stop the server when its container is full. There is no limit of the disk.
 //!
-//! `aula player` runs no code of a video, and it has no limit.
+//! `aula player` and `aula export-cloud` run no code of a video, and they have no limit.
+//!
+//! `aula export-cloud` starts `ffmpeg`, which must be on the `PATH` of the server. The two get only the `PATH` and the folders
+//! of the run.
 //!
 //! ## The processes
 //!
@@ -99,7 +104,7 @@ mod source;
 mod steps;
 mod work;
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use aula_contract::{BuiltSite, NarrationLanguage, PlayerList, SAVE_LINE, SPEAK_LINE};
 use reqwest::Client;
@@ -200,6 +205,50 @@ async fn site(
     steps.warnings = read.take_warnings();
     let built = read.built(&version)?;
     Ok(Site { aula: version, built, out, program, work: work.clone() })
+}
+
+/// The options of an MP4 file.
+#[derive(Clone, Copy, Debug)]
+pub struct ExportOptions<'a> {
+    /// The id of the voice.
+    pub narrator: &'a str,
+    /// The lines of the picture.
+    pub height: i64,
+    /// The frames of a second.
+    pub fps: i64,
+    /// `track`, `picture` or `off`.
+    pub captions: &'a str,
+}
+
+/// The program of aula `version`, as a build gets it. `work` has the download.
+///
+/// # Errors
+///
+/// npm does not give the program.
+pub async fn program(
+    install: &Install,
+    version: &str,
+    work: &Work,
+    say: Say<'_>,
+) -> Result<PathBuf, Failure> {
+    program::program(install, version, work, say).await
+}
+
+/// Makes the MP4 file of a video in the work folder `work`: its path. `program` is of the version that built the video, and
+/// `folder` has the saved files of the video. `say` gets each line of the program. A drop kills the program and its ffmpeg.
+///
+/// # Errors
+///
+/// The program fails.
+pub async fn export(
+    install: &Install,
+    program: &Path,
+    work: &Work,
+    folder: &Path,
+    options: &ExportOptions<'_>,
+    say: Say<'_>,
+) -> Result<PathBuf, Failure> {
+    run::export(program, install, work, folder, options, say).await
 }
 
 /// Writes the player of the aula version of `site` in the empty folder `folder`: the list of its files. It comes from the

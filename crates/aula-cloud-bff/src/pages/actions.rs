@@ -68,7 +68,7 @@ fn text_refused(back: String, text: String) -> Reply {
 }
 
 /// The path and the query of the page `back` of the app.
-fn page_of(app: &WebApp, back: &str) -> Result<String, Reply> {
+pub fn page_of(app: &WebApp, back: &str) -> Result<String, Reply> {
     let root = &app.server.settings.app_url.root;
     let page = root.join(back).ok().filter(|page| page.origin() == root.origin());
     // A path of no page can be `//other.test/`, which a browser reads as another site.

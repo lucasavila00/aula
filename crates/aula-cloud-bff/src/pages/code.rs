@@ -163,13 +163,7 @@ pub async fn raw(
     path: CodePath,
 ) -> Result<Response, Failure> {
     let (parts, _) = request.into_parts();
-    match raw_of(&view, &path).await {
-        Ok(answer) => Ok(answer),
-        Err(reply) => {
-            let request = Request::new(&app, &parts);
-            Ok(aula_inertia::answer(&app, &request, reply).await?)
-        }
-    }
+    app.answer_of(&parts, raw_of(&view, &path).await).await
 }
 
 async fn raw_of(view: &View, link: &CodePath) -> Result<Response, Reply> {

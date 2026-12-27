@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "UPDATE jobs SET step = $1 WHERE id = $2 AND state = 'running'",
+  "query": "UPDATE exports SET job = $1 WHERE job = $2",
   "describe": {
     "columns": [],
     "parameters": {
@@ -11,5 +11,5 @@
     },
     "nullable": []
   },
-  "hash": "f1b31a5f74540c22def798e5cca51f5f32564e427d43ab8bd68b13c8247da297"
+  "hash": "401ec6200b9395c24f30e66b5d8fd3c0e0f2e72c0a12a2249662632dbc22fb30"
 }
