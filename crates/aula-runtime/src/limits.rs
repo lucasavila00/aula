@@ -28,7 +28,7 @@ const PRINTED: usize = 16 << 20;
 pub struct Own {
     /// The number of the run in its process.
     pub run: u64,
-    /// The memory of the computer (`Program::memory`).
+    /// The most memory of the process (`Program::memory`).
     pub memory: u64,
     /// The most time of one step.
     step: Duration,

@@ -102,7 +102,7 @@
 //! | The memory of a process | The setting `limits.maxMemoryGigabytes`. `--isolation sandbox` and `aula export-cloud` end when they use more. The other commands only start less work at the same time. |
 //! | The time of a command | Only `--isolation sandbox` has one. |
 //! | One step of the code | The code of a chapter that runs for 60 s with no end stops the command. |
-//! | The JavaScript heap | What V8 chooses for that memory: 4 GB with 16 GB or more. |
+//! | The JavaScript heap | What V8 chooses for that memory: half of it, and 4 GB at most. |
 //!
 //! ## Work on this crate
 //!
@@ -286,7 +286,7 @@ fn player(command: &Command) -> Result<i32, Box<dyn Error>> {
 
 /// Runs `aula export-cloud`: the exit code. A server reads its progress on stdout. The process ends when it uses more than
 /// `max_memory` with its `ffmpeg`.
-fn export_of_cloud(command: &Command, max_memory: Option<u64>) -> Result<i32, Box<dyn Error>> {
+fn export_of_cloud(command: &Command, max_memory: u64) -> Result<i32, Box<dyn Error>> {
     lower_priority()?;
     let Env { cwd, temp, .. } = environment()?;
     let say = |line: &str| {
@@ -294,16 +294,14 @@ fn export_of_cloud(command: &Command, max_memory: Option<u64>) -> Result<i32, Bo
         let _ = print(io::stdout().lock(), &format!("{line}\n"));
     };
     let ffmpeg = || process::Command::new("ffmpeg");
-    if let Some(memory) = max_memory {
-        thread::spawn(move || {
-            let (clock, messages) = channel();
-            // It has no most time.
-            let _ = clock.send(None);
-            let over = until_over(process::id(), Limits::new(memory), &messages);
-            eprintln!("{}", over.map_or_else(|error| error.to_string(), Option::unwrap_or_default));
-            process::exit(1);
-        });
-    }
+    thread::spawn(move || {
+        let (clock, messages) = channel();
+        // It has no most time.
+        let _ = clock.send(None);
+        let over = until_over(process::id(), Limits::new(max_memory), &messages);
+        eprintln!("{}", over.map_or_else(|error| error.to_string(), Option::unwrap_or_default));
+        process::exit(1);
+    });
     let kept = Arc::new(Kept::new(machine::cores()?, machine::memory(move || max_memory)));
     let made = export_cloud(
         command,
@@ -358,7 +356,7 @@ fn aula(mut args: Vec<String>) -> Result<i32, Box<dyn Error>> {
         RunsIn::Sandbox => sandbox::run(command, args, cloud, &config),
         RunsIn::ThisProcess if command.name == CommandName::Install => install(&command),
         RunsIn::ThisProcess if command.name == CommandName::ExportCloud => {
-            export_of_cloud(&command, config.max_memory(false))
+            export_of_cloud(&command, config.max_memory())
         }
         RunsIn::ThisProcess => player(&command),
     }

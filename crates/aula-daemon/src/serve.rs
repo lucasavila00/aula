@@ -7,6 +7,7 @@ use std::net::Shutdown;
 use std::os::unix::fs::{MetadataExt, OpenOptionsExt};
 use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant, SystemTime};
 use std::{process, thread};
@@ -54,8 +55,8 @@ fn file_id(path: &Path) -> io::Result<FileId> {
 struct Shared {
     daemon: Daemon,
     kept: Arc<Kept>,
-    /// The most memory of the process in bytes: `Run::max_memory` of the last command.
-    max_memory: Arc<Mutex<Option<u64>>>,
+    /// The most memory of the process in bytes: `Run::max_memory` of the last command. With no command yet, no limit.
+    max_memory: Arc<AtomicU64>,
     /// The program file and the file of the socket at the start.
     program: FileId,
     socket: FileId,
@@ -124,9 +125,9 @@ impl Daemon {
     ///
     /// The program file or the socket is not there, or the system starts no thread.
     pub fn serve(self, listener: UnixListener, log: impl Write + Send + 'static) -> io::Result<()> {
-        let max_memory = Arc::new(Mutex::new(None));
+        let max_memory = Arc::new(AtomicU64::new(u64::MAX));
         let limit = Arc::clone(&max_memory);
-        let memory = machine::memory(move || *lock(&limit));
+        let memory = machine::memory(move || limit.load(Ordering::Relaxed));
         let shared = Arc::new(Shared {
             kept: Arc::new(Kept::new(machine::cores()?, memory)),
             max_memory,
@@ -331,7 +332,7 @@ fn command(shared: &Arc<Shared>, client: Client, run: Run) -> io::Result<()> {
         state.running.insert(number, entry);
         number
     };
-    *lock(&shared.max_memory) = run.max_memory;
+    shared.max_memory.store(run.max_memory, Ordering::Relaxed);
     let config = Config::path(&run.home, &run.variables);
     keep_clean(shared, asset_cache(&run.home, &run.variables), config);
     let start = Instant::now();

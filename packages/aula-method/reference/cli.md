@@ -291,7 +291,7 @@ A person can write settings in the file `~/.config/aula/config.jsonc`. When `XDG
   "limits": {
     // The sentences that a command asks of the speech server at the same time.
     "speechRequestsAtOnce": 2,
-    // Leave memory to the other programs.
+    // More work at the same time.
     "maxMemoryGigabytes": 8,
   },
 }
@@ -301,7 +301,7 @@ A person can write settings in the file `~/.config/aula/config.jsonc`. When `XDG
 | --- | --- | --- |
 | `cache.<setting>` | The limits of a folder of [the asset cache](#the-size-of-the-asset-cache). An entry needs the two numbers. `maxGigabytes` is larger than 0. `unusedDays` is a whole number of 3 or more. | The numbers of the table of the asset cache |
 | `limits.speechRequestsAtOnce` | The sentences that a command asks of [the speech server](#a-voice-that-is-not-of-aula) at the same time. It is a whole number of 1 or more. | 8 |
-| `limits.maxMemoryGigabytes` | The most memory of one process of aula, with the programs that it starts. It is a number of 1 or more. | The memory of the computer. For `--isolation sandbox`, 4 GB. |
+| `limits.maxMemoryGigabytes` | The most memory of one process of aula, with the programs that it starts. It is a number of 1 or more. | 4 |
 
 - The file is for all the projects of the person. These are not settings of a project, so `aula.json` does not take them.
 - With less memory, aula does less work at the same time, and is slower. Only a command with `--isolation sandbox` ends when it uses more than `maxMemoryGigabytes`.

@@ -12,8 +12,8 @@ use aula_contract::{MaxMemoryGigabytes, settings_file};
 use aula_results::{CacheLimits, FolderLimit};
 use serde::Deserialize;
 
-/// `limits.maxMemoryGigabytes` of a command with `--isolation sandbox`, when the file has none. The other ones have no limit.
-const SANDBOX_MEMORY: u64 = 4 << 30;
+/// `limits.maxMemoryGigabytes` on a computer whose person gives none, in bytes.
+const MAX_MEMORY: u64 = 4 << 30;
 
 /// The settings file of a computer.
 #[derive(Clone, Copy, Debug, Default, Deserialize)]
@@ -56,11 +56,10 @@ impl Config {
         folder.join("aula/config.jsonc")
     }
 
-    /// The most memory of a process that runs a command, in bytes. `None`: that of the computer.
+    /// The most memory of a process that runs a command, in bytes.
     #[must_use]
-    pub fn max_memory(&self, sandbox: bool) -> Option<u64> {
-        let own = self.limits.max_memory_gigabytes.map(MaxMemoryGigabytes::bytes);
-        own.or_else(|| sandbox.then_some(SANDBOX_MEMORY))
+    pub fn max_memory(&self) -> u64 {
+        self.limits.max_memory_gigabytes.map_or(MAX_MEMORY, MaxMemoryGigabytes::bytes)
     }
 
     /// The settings in the file `path`. With no file, there are none.

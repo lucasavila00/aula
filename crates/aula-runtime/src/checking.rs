@@ -723,7 +723,7 @@ impl Checking {
         command: &Command,
         cloud: Option<Out>,
     ) -> (Result<CheckEnd, Failed>, Vec<Printed>) {
-        let fix = "give the computer or the container more memory";
+        let fix = "set a larger limits.maxMemoryGigabytes, or give the computer or the container more memory";
         if let Err(problem) = self.kept.gate.holds("a chapter", ISOLATE_MEMORY, fix) {
             return (Err(problem.into()), vec![]);
         }

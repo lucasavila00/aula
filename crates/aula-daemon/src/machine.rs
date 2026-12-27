@@ -28,31 +28,27 @@ fn memory_now() -> (System, Option<CGroupLimits>) {
 
 /// The memory that this process can have in bytes: that of the computer or of its container, and not more than `limit`.
 #[must_use]
-pub fn most_memory(limit: Option<u64>) -> u64 {
+pub fn most_memory(limit: u64) -> u64 {
     let (system, container) = memory_now();
     all(&system, container.as_ref(), limit)
 }
 
-fn all(system: &System, container: Option<&CGroupLimits>, limit: Option<u64>) -> u64 {
-    let computer = system.total_memory();
-    let most = container.map_or(computer, |container| container.total_memory.min(computer));
-    limit.map_or(most, |limit| limit.min(most))
+fn all(system: &System, container: Option<&CGroupLimits>, limit: u64) -> u64 {
+    let most = limit.min(system.total_memory());
+    container.map_or(most, |container| container.total_memory.min(most))
 }
 
 /// The memory of this process, for `Kept::new`. `limit` is the most of it now, as for `most_memory`.
-pub fn memory(limit: impl Fn() -> Option<u64> + Send + Sync + 'static) -> Memory {
+pub fn memory(limit: impl Fn() -> u64 + Send + Sync + 'static) -> Memory {
     Box::new(move || {
         // With no answer of the system, the process counts only its estimates.
         let own = resident(&mut System::new(), process::id()).unwrap_or(0);
         let (system, container) = memory_now();
         let limit = limit();
-        let mut free = system.available_memory();
+        let mut free = system.available_memory().min(limit.saturating_sub(own));
         if let Some(container) = &container {
             // Its own number for the free memory counts the file cache as used.
             free = free.min(container.total_memory.saturating_sub(container.rss));
-        }
-        if let Some(limit) = limit {
-            free = free.min(limit.saturating_sub(own));
         }
         MemoryNow { all: all(&system, container.as_ref(), limit), free, own }
     })
@@ -64,7 +60,7 @@ mod tests {
 
     #[test]
     fn a_process_with_a_limit_has_no_more_memory_than_it() {
-        let now = memory(|| Some(1 << 30));
+        let now = memory(|| 1 << 30);
         let MemoryNow { all, free, own } = now();
         assert_eq!(all, 1 << 30);
         assert!(own > 0 && free + own <= all, "{free} {own}");

@@ -18,7 +18,7 @@ fn run() -> Request {
         umask: 0o022,
         stdin: Some("export default 1;".to_owned()),
         sandbox: false,
-        max_memory: Some(1 << 30),
+        max_memory: 1 << 30,
         speech_requests_at_once: NonZeroU32::MIN,
         cloud: None,
     }))

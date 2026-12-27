@@ -100,7 +100,7 @@ pub fn message(
         stdin: if reads { Some(read_stdin()?) } else { None },
         sandbox: false,
         cloud,
-        max_memory: config.max_memory(false),
+        max_memory: config.max_memory(),
         speech_requests_at_once: config.speech_requests_at_once(),
     })
 }

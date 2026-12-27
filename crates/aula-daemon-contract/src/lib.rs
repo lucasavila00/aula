@@ -76,8 +76,8 @@ pub struct Run {
     pub sandbox: bool,
     /// The origin of `--cloud`: the server of the hosted files.
     pub cloud: Option<String>,
-    /// The most memory that the process can use, in bytes. `None`: that of the computer.
-    pub max_memory: Option<u64>,
+    /// The most memory that the process can use, in bytes.
+    pub max_memory: u64,
     /// The sentences that the command asks of the speech server at the same time.
     pub speech_requests_at_once: NonZeroU32,
 }

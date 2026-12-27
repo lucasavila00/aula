@@ -364,8 +364,8 @@ pub struct Program<'a> {
     pub entry: &'a str,
     /// The version of aula.
     pub version: &'a str,
-    /// The memory of the computer in bytes. The JavaScript heap of each isolate has the limit that V8 chooses for such a
-    /// computer.
+    /// The most memory of the process in bytes. The JavaScript heap of each isolate has the limit that V8 chooses for a
+    /// computer with this memory: half of it, and 4 GB at most.
     pub memory: u64,
     /// The most time of one step: what the code of the first isolate does from one wait to the next one, or what each
     /// other isolate does for one step. The time in which a step waits, for example for a sentence, does not count.

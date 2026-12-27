@@ -41,13 +41,12 @@ pub fn run(
         ..env
     };
     fs::create_dir_all(cdn_files(&env))?;
-    let max_memory = config.max_memory(true);
-    let run = Run { sandbox: true, max_memory, ..message(command, args, cloud, config, env)? };
+    let run = Run { sandbox: true, ..message(command, args, cloud, config, env)? };
     let request = Request::Run(Box::new(run));
     let Connection { mut to, mut from, process } = OwnDaemon.connect()?;
     let process = process.ok_or("error: the sandbox has no process")?;
     let (clock, messages) = channel();
-    let limits = Limits::new(max_memory.unwrap_or(u64::MAX));
+    let limits = Limits::new(config.max_memory());
     let watched = thread::spawn(move || watch(process, limits, &messages));
     // A process that ends early closes the pipe. The answers then say it.
     let _ = write(&mut to, &request);

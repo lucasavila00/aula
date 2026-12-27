@@ -154,7 +154,7 @@ impl Served {
             umask,
             stdin: Some(format!("// {name}")),
             sandbox: false,
-            max_memory: None,
+            max_memory: 4 << 30,
             speech_requests_at_once: NonZeroU32::MIN,
             cloud: None,
         })))
