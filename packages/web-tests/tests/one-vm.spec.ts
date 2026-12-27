@@ -8,7 +8,7 @@ import { chmod, cp, mkdir, mkdtempDisposable, readFile, writeFile } from "node:f
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import process from "node:process";
-import { setDefaultCACertificates } from "node:tls";
+import { getCACertificates, setDefaultCACertificates } from "node:tls";
 import { promisify } from "node:util";
 
 import { type BrowserContext, expect, type Page, test } from "@playwright/test";
@@ -235,7 +235,7 @@ test("one VM: an invited person publishes a video, and a backup puts all of it o
     const made = "caddy:/data/caddy/pki/authorities/local/root.crt";
     await expect(() => compose("cp", made, root)).toPass({ timeout: 10_000 });
     await chmod(root, 0o644);
-    setDefaultCACertificates([await readFile(root, "utf8")]);
+    setDefaultCACertificates([...getCACertificates("bundled"), await readFile(root, "utf8")]);
   };
   await step("the VM starts", async () => {
     await startCaddy();
