@@ -9,7 +9,7 @@ import path from "node:path";
 
 import { Capabilities } from "@beff/diy";
 
-import type { BuildBuilt, MissingSpeech } from "../src/contract.ts";
+import type { BuildBuilt, MissingSpeech, PlayerVoice } from "../src/contract.ts";
 import type { Assets, AssetsCapability, Highlight, HighlightCapability } from "../src/files.ts";
 import { type Either, Problems } from "../src/errors.ts";
 import type { NarrationLanguage, PinnedFile } from "../src/generated/site.ts";
@@ -161,13 +161,20 @@ export async function pageEngine(): Promise<PageBag> {
   return bag;
 }
 
+/** A voice of a speech server (`ServerVoice` of crates/aula-contract). */
+export type ServerVoice = PlayerVoice & { readonly version: string };
+
 /** The speech of each sentence of a built site by the prebuilt voices of its video, as a host asks `aula narrate` for
- * it. */
-export async function siteSpeech({ cues, language, videos }: BuildBuilt): Promise<MissingSpeech[]> {
+ * it. `server` has the voices of the speech server. */
+export async function siteSpeech(
+  { cues, language, versions, videos }: BuildBuilt,
+  server: readonly ServerVoice[],
+): Promise<MissingSpeech[]> {
+  const all = { ...versions, ...Object.fromEntries(server.map(({ id, version }) => [id, version])) };
   const voices = videos.map(({ id, prebuiltVoices }): [string, string[]] => [id, [...prebuiltVoices]]);
   const said = cues.map(({ video, sentences }): [string, Sentence[]] => [
     video,
     sentences.map(({ plain, words }) => ({ plain, words: [...words] })),
   ]);
-  return getEngine(await pageEngine()).tts.siteSpeech(language, voices, said);
+  return getEngine(await pageEngine()).tts.siteSpeech(language, Object.entries(all), voices, said);
 }

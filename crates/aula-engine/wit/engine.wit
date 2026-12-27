@@ -1506,9 +1506,10 @@ interface tts {
   /// A sentence to speak, with the name of its speech (`MissingSpeech` of the contract).
   record missing-speech { hash: string, key: speech-key }
   /// The speech that a site needs (`site_speech` of the contract): each sentence of `cues` by each
-  /// prebuilt voice of its video, one time for each name. `prebuilt-voices` has the voices of each video by its
-  /// id, and a cue is the id of its video and its sentences. `voice-unknown` when a voice is not one of aula.
-  site-speech: func(language: narration-language, prebuilt-voices: list<tuple<string, list<string>>>, cues: list<tuple<string, list<sentence>>>) -> result<list<missing-speech>, diagnostic>;
+  /// prebuilt voice of its video, one time for each name. `versions` has the version of each voice by its id.
+  /// `prebuilt-voices` has the voices of each video by its id, and a cue is the id of its video and its sentences.
+  /// An error when `versions` has no version of a voice.
+  site-speech: func(language: narration-language, versions: list<tuple<string, string>>, prebuilt-voices: list<tuple<string, list<string>>>, cues: list<tuple<string, list<sentence>>>) -> result<list<missing-speech>, diagnostic>;
   /// The bytes of a stored speech: its clock and its samples (16-bit).
   speech-bytes: func(speech: sentence-speech) -> list<u8>;
   /// The speech of `bytes` (`speech-bytes`). Other bytes are an error.

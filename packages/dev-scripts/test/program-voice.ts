@@ -2,7 +2,7 @@
 import * as fs from "node:fs/promises";
 
 import type { Capabilities } from "@beff/diy";
-import { getEngine, type NarrationLanguage, type RunStorageCapability } from "aula-engine";
+import { catalogVoice, getEngine, type NarrationLanguage, type RunStorageCapability } from "aula-engine";
 import type { SpeechSentence, VideoTimes } from "aula-engine/contract";
 import type { PageData } from "aula-engine/site";
 import { cueSentences, type CueText, type Speak } from "aula-engine/test";
@@ -18,10 +18,11 @@ export async function programSpeech(
   cues: readonly CueText[],
 ): Promise<Speak> {
   await using temp = await temporary();
-  const { site, tts } = getEngine(capabilities);
+  const { catalog, site, tts } = getEngine(capabilities);
   const voice = site.defaultVoice(language);
+  const { version } = catalogVoice(catalog, voice);
   const sentences = cues.flatMap((cue) => cueSentences(capabilities, cue));
-  const missing = tts.siteSpeech(language, [["video", [voice]]], [["video", sentences]]);
+  const missing = tts.siteSpeech(language, [[voice, version]], [["video", [voice]]], [["video", sentences]]);
   await fs.writeFile(temp.at("missing.json"), JSON.stringify(missing));
   // The program speaks this voice itself: it calls no server.
   const args = ["narrate", temp.at("missing.json"), temp.at("out"), "--narrator-url", "http://127.0.0.1:9"];

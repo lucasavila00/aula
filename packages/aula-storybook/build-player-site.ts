@@ -54,7 +54,7 @@ aula("build", path.join(OUT, "lists"));
 const built: BuildMetadata = JSON.parse(readFileSync(METADATA, "utf8"));
 if (built.result === "failed") throw new Error(built.errors.map(({ message }) => message).join("\n"));
 const { videos } = built;
-const speech = await siteSpeech(built);
+const speech = await siteSpeech(built, []);
 const names = new Set(speech.map(({ hash }) => hash));
 for (const old of readdirSync(SPEECH)) if (!names.has(old)) rmSync(path.join(SPEECH, old));
 const missing = speech.filter(({ hash }) => !existsSync(path.join(SPEECH, hash)));
