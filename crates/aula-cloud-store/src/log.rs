@@ -1,11 +1,11 @@
-//! The log of a build: its lines, each with its time and its step.
+//! The log of a job: its lines, each with its time and its step.
 //!
-//! The server writes the new lines of a build that runs each second (`show` of the queue), and the last ones with its
-//! end: a row of `build_log` for each line. After the end, the queue moves the log to the bucket: the object `logs/<hash>`.
-//! The page of the build reads the lines, while the build runs and after its end.
+//! The server writes the new lines of a job that runs each second (`show` of the queue), and the last ones with its
+//! end: a row of `job_log` for each line. After the end, the queue moves the log to the bucket: the object `logs/<hash>`.
+//! The page of a build reads the lines, while the build runs and after its end.
 //!
 //! The code of a video can print anything. So a line loses its terminal colours and its control characters, and the log
-//! has a limit. A line over the limit is dropped, and the build goes on.
+//! has a limit. A line over the limit is dropped, and the job goes on.
 
 use std::mem;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
@@ -14,13 +14,13 @@ use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use sqlx::{PgConnection, PgExecutor};
 
-use crate::records::BuildId;
+use crate::jobs::JobId;
 use crate::{Failure, Store};
 
 /// Each step of a build that passes, in order.
 pub const ORDER: [&str; 6] =
     [QUEUE, "git checkout", "npm ci", "aula program", "aula build-cloud", "store"];
-/// The step before the build has a place to run.
+/// The step before a job has a place to run.
 pub const QUEUE: &str = "queue";
 
 /// The folder of the logs in the bucket.
@@ -34,7 +34,7 @@ const MOST_OF_LINES: usize = 900_000;
 /// The bytes of a row, without its texts.
 const ROW: usize = 60;
 
-/// A line of a log: a row of `build_log`, or a line of the object of the log.
+/// A line of a log: a row of `job_log`, or a line of the object of the log.
 #[derive(Clone, Deserialize, Serialize)]
 pub struct Line {
     /// Its place in the log. The first is 1.
@@ -46,11 +46,11 @@ pub struct Line {
     pub step: String,
     /// What the step said. `None`: the step started.
     pub text: Option<String>,
-    /// Whether the line is of the error that ended the build.
+    /// Whether the line is of the error that ended the job.
     pub error: bool,
 }
 
-/// The log of a build that did not end. It gives lines, and `write` puts them in the database.
+/// The log of a job that did not end. It gives lines, and `write` puts them in the database.
 pub struct Log {
     news: News,
     /// The number of the last line.
@@ -93,16 +93,16 @@ impl News {
 }
 
 impl Log {
-    /// The log of a new build.
-    #[expect(clippy::new_without_default, reason = "it is the log of one build")]
+    /// The log of a new job.
+    #[expect(clippy::new_without_default, reason = "it is the log of one job")]
     pub fn new() -> Self {
         Self { news: News::default(), n: 0, size: 0, step: QUEUE.to_owned(), full: false }
     }
 
-    /// The log of the build `id`, to add lines after those that it has.
-    pub async fn open(database: impl PgExecutor<'_>, id: &BuildId) -> sqlx::Result<Self> {
+    /// The log of the job `id`, to add lines after those that it has.
+    pub async fn open(database: impl PgExecutor<'_>, id: &JobId) -> sqlx::Result<Self> {
         let last = sqlx::query!(
-            "SELECT n, step FROM build_log WHERE build = $1 ORDER BY n DESC LIMIT 1",
+            "SELECT n, step FROM job_log WHERE job = $1 ORDER BY n DESC LIMIT 1",
             id.key(),
         );
         let last = last.fetch_optional(database).await?;
@@ -135,7 +135,7 @@ impl Log {
         self.add(Some(&format!("{} failed:", self.step)), true, MOST);
     }
 
-    /// The step that runs ended the build with `errors`.
+    /// The step that runs ended the job with `errors`.
     pub fn errors(&mut self, errors: &str) {
         for line in errors.lines() {
             self.add(Some(line), true, MOST);
@@ -157,9 +157,9 @@ impl Log {
     }
 }
 
-/// Writes `lines` of the log of the build `id`. A line that is there already stays: a write that the server dropped can
+/// Writes `lines` of the log of the job `id`. A line that is there already stays: a write that the server dropped can
 /// have ended.
-pub async fn write(change: &mut PgConnection, id: &BuildId, lines: Vec<Line>) -> sqlx::Result<()> {
+pub async fn write(change: &mut PgConnection, id: &JobId, lines: Vec<Line>) -> sqlx::Result<()> {
     if lines.is_empty() {
         return Ok(());
     }
@@ -173,7 +173,7 @@ pub async fn write(change: &mut PgConnection, id: &BuildId, lines: Vec<Line>) ->
         error.push(line.error);
     }
     sqlx::query!(
-        "INSERT INTO build_log (build, n, at, step, text, error)
+        "INSERT INTO job_log (job, n, at, step, text, error)
          SELECT $1, * FROM UNNEST($2::BIGINT[], $3::TIMESTAMPTZ[], $4::TEXT[], $5::TEXT[], $6::BOOLEAN[])
          ON CONFLICT DO NOTHING",
         id.key(),
@@ -188,26 +188,26 @@ pub async fn write(change: &mut PgConnection, id: &BuildId, lines: Vec<Line>) ->
     Ok(())
 }
 
-/// The lines of the build `id` after the line `after` that are in the table `build_log`.
+/// The lines of the job `id` after the line `after` that are in the table `job_log`.
 pub async fn rows(
     database: impl PgExecutor<'_>,
-    id: &BuildId,
+    id: &JobId,
     after: i64,
 ) -> sqlx::Result<Vec<Line>> {
     let rows = sqlx::query_as!(
         Line,
-        "SELECT n, at, step, text, error FROM build_log WHERE build = $1 AND n > $2 ORDER BY n",
+        "SELECT n, at, step, text, error FROM job_log WHERE job = $1 AND n > $2 ORDER BY n",
         id.key(),
         after,
     );
     rows.fetch_all(database).await
 }
 
-/// The lines of the log of the build `id` after the line `after`.
-pub async fn read(store: &Store, id: &BuildId, after: i64) -> Result<Vec<Line>, Failure> {
+/// The lines of the log of the job `id` after the line `after`.
+pub async fn read(store: &Store, id: &JobId, after: i64) -> Result<Vec<Line>, Failure> {
     // The rows first: when the queue moves the log between the two queries, the second one gives the hash.
     let rows = rows(&store.database, id, after).await?;
-    let hash = sqlx::query_scalar!("SELECT log FROM builds WHERE id = $1", id.key());
+    let hash = sqlx::query_scalar!("SELECT log FROM jobs WHERE id = $1", id.key());
     let Some(hash) = hash.fetch_optional(&store.database).await?.flatten() else {
         return Ok(rows);
     };

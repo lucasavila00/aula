@@ -1,0 +1,26 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT id AS \"id: JobId\" FROM jobs\n           WHERE state NOT IN ('queued', 'running') AND id IN (SELECT job FROM job_log)",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id: JobId",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "jobs",
+            "name": "id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "93f5c18f7a902ac36d35d9dfb4c9a92c19aa88e6fa03133f3274d9c8a02ad70f"
+}

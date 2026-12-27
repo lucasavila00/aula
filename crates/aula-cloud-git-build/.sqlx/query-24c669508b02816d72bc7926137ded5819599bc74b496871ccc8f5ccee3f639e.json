@@ -1,0 +1,29 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT site AS \"site!\" FROM builds JOIN jobs ON jobs.id = job JOIN versions USING (project, \"commit\")\n           WHERE project = $1 AND number = $2 AND state = 'passed' ORDER BY n DESC LIMIT 1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "site!",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "builds",
+            "name": "site"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      true
+    ]
+  },
+  "hash": "24c669508b02816d72bc7926137ded5819599bc74b496871ccc8f5ccee3f639e"
+}

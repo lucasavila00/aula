@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT EXISTS (\n                 SELECT 1 FROM builds JOIN jobs ON jobs.id = job JOIN projects ON projects.id = jobs.project\n                 WHERE builds.site = $1 AND projects.archived_at IS NOT NULL\n               ) AS \"archived!\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "archived!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "4c257fb8edeec5e15352c5e6f2c2d3d14817dd6ff05760f76ff757646e22705f"
+}

@@ -12,8 +12,8 @@ use aula_cloud_contract::{
 };
 use aula_cloud_s2s_contract::{CommitId, NoBuild};
 use aula_cloud_store::activity::Actor;
+use aula_cloud_store::jobs::JobId;
 use aula_cloud_store::projects::{Address, Owner, Project, ProjectId};
-use aula_cloud_store::records::BuildId;
 use aula_inertia::{Reply, Request, failure, page_again, page_at, page_here, redirect};
 use axum::http::{HeaderMap, StatusCode};
 
@@ -436,7 +436,7 @@ async fn started(
     server: &Server,
     project: &Project,
     commit: String,
-    next: &BuildId,
+    next: &JobId,
     back: Option<String>,
 ) -> Result<Reply, Reply> {
     if let Some(back) = back {

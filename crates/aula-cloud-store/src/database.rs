@@ -56,7 +56,7 @@ async fn make(options: &PgConnectOptions) -> Result<(), Error> {
 
 /// Asks `database` one question. A probe of Kubernetes does not wait long for the answer.
 pub async fn check(database: &PgPool) -> Result<(), Failure> {
-    let asked = sqlx::query!("SELECT id FROM builds LIMIT 1").fetch_optional(database);
+    let asked = sqlx::query!("SELECT id FROM jobs LIMIT 1").fetch_optional(database);
     timeout(Duration::from_secs(2), asked).await??;
     Ok(())
 }

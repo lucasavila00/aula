@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE jobs SET state = $1, error = $2,\n           step = CASE $1 WHEN 'passed' THEN NULL ELSE COALESCE($3, step) END,\n           ended_at = now()\n         WHERE id = $4 AND state = 'running'",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "fd0f8494a417cc386f8347dc62689d09081c5ea4db49f00fd4d82c6f65a26b6e"
+}

@@ -17,8 +17,8 @@ use aula_cloud_git_build::{GitBuild, checks, queue};
 use aula_cloud_s2s_contract::{CommitId, Log, NoBuild};
 use aula_cloud_store::Failure;
 use aula_cloud_store::activity::Actor;
+use aula_cloud_store::jobs::JobId;
 use aula_cloud_store::projects::{Address, Owner, Project, ProjectId, Unarchived};
-use aula_cloud_store::records::BuildId;
 use aula_cloud_store::settings::{Access, Limits, Origin};
 use aula_cloud_store::stored::BuildResult;
 use aula_contract::{NarrationLanguage, PlayerList};
@@ -219,31 +219,32 @@ impl Install {
         // No page shows a project with no address.
         self.sql("INSERT INTO projects (id, name) VALUES ('00000000-0000-0000-0000-000000000000', 'occupied')").await;
         self.sql(
-            r#"INSERT INTO builds (id, project, branch, "commit", subject, n, state, pushed_by, platform, created_at)
-               VALUES ('occupied', '00000000-0000-0000-0000-000000000000', 'draft', '0', '', 1, 'running', 'ana', 'web', '2026-01-01T00:00:00.000Z')"#,
+            r#"INSERT INTO jobs (id, kind, project, asked_by, platform, state, created_at)
+               VALUES ('occupied', 'build', '00000000-0000-0000-0000-000000000000', 'ana', 'web', 'running', '2026-01-01T00:00:00.000Z');
+               INSERT INTO builds (job, branch, "commit", subject, n) VALUES ('occupied', 'draft', '0', '', 1)"#,
         )
         .await;
     }
 
     pub async fn free(&self) {
-        self.sql("DELETE FROM builds WHERE id = 'occupied'").await;
+        self.sql("DELETE FROM jobs WHERE id = 'occupied'").await;
         self.sql("DELETE FROM projects WHERE name = 'occupied'").await;
     }
 
     /// The result of an ended build.
-    pub async fn result(&self, id: &BuildId) -> Option<BuildResult> {
+    pub async fn result(&self, id: &JobId) -> Option<BuildResult> {
         let build = self.server.store.build(id).await.unwrap().unwrap();
         self.server.result(&build).await.unwrap()
     }
 
     /// Gives an ended build the errors or the warnings (`field`) `found`.
-    async fn sets(&self, id: &BuildId, field: &str, found: &[Value]) {
+    async fn sets(&self, id: &JobId, field: &str, found: &[Value]) {
         let mut result = serde_json::to_value(self.result(id).await.unwrap()).unwrap();
         result[field] = json!(found);
         let warnings = i64::try_from(result["warnings"].as_array().unwrap().len()).unwrap();
         let result: BuildResult = serde_json::from_value(result).unwrap();
         let result = result.keep(&self.server.store.bucket).await.unwrap();
-        sqlx::query("UPDATE builds SET result = $1, warnings = $2 WHERE id = $3")
+        sqlx::query("UPDATE builds SET result = $1, warnings = $2 WHERE job = $3")
             .bind(result)
             .bind(warnings)
             .bind(id)
@@ -253,15 +254,14 @@ impl Install {
     }
 
     /// The texts of the log of a build.
-    pub async fn log(&self, id: &BuildId) -> String {
+    pub async fn log(&self, id: &JobId) -> String {
         let lines = self.server.log(id, 0).await.unwrap().0;
         lines.into_iter().filter_map(|line| line.text).collect::<Vec<_>>().join("\n")
     }
 
     /// Waits until the log of each build that ended is in the bucket.
     pub async fn kept_logs(&self) {
-        let left =
-            "SELECT COUNT(*) FROM build_log JOIN builds ON id = build WHERE ended_at IS NOT NULL";
+        let left = "SELECT COUNT(*) FROM job_log JOIN jobs ON id = job WHERE ended_at IS NOT NULL";
         support::until(support::SOON, "the logs in the bucket", async || {
             let left: i64 =
                 sqlx::query_scalar(left).fetch_one(&self.server.store.database).await.unwrap();
@@ -401,18 +401,18 @@ impl Install {
     }
 
     /// The build `n` of a commit of the project.
-    pub async fn build(&self, commit: &str, n: i64) -> BuildId {
-        BuildId::of(&self.finance().await, commit, n)
+    pub async fn build(&self, commit: &str, n: i64) -> JobId {
+        JobId::of_build(&self.finance().await, commit, n)
     }
 
     /// Retries the newest build of a commit of the project.
-    pub async fn retry(&self, commit: &str) -> Result<BuildId, String> {
+    pub async fn retry(&self, commit: &str) -> Result<JobId, String> {
         let next = retry(&self.server, &self.project().await, commit, Actor::web(&ana())).await;
         next.unwrap().map_err(NoBuild::why)
     }
 
     /// The build `id` when it ended: its state and its error.
-    pub async fn ended(&self, id: &BuildId) -> (String, String) {
+    pub async fn ended(&self, id: &JobId) -> (String, String) {
         let ended = timeout(support::BUILT, super::ended(&self.server, id)).await;
         let build = ended.unwrap_or_else(|_| panic!("the build {} did not end", id.key())).unwrap();
         (format!("{:?}", build.state), build.error.unwrap_or_default())
@@ -832,7 +832,10 @@ async fn a_build_that_does_not_run_or_pass_says_why() {
     install.stop_queue().await;
     install.sql("UPDATE projects SET archived_by = 'ana', archived_at = '2026-01-01'").await;
     install
-        .sql("UPDATE builds SET state = 'running', ended_at = NULL, log = NULL, result = NULL")
+        .sql(
+            "UPDATE jobs SET state = 'running', ended_at = NULL, log = NULL;
+             UPDATE builds SET site = NULL, result = NULL",
+        )
         .await;
     install.queue = queue::start(&install.git_build).await;
     let (state, error) = install.ended(&id).await;
@@ -1060,7 +1063,7 @@ while (Date.now() < end) count++;"#;
     let ended = install.lines(&page, 0).await["lines"].take();
     // The bucket has the same lines.
     install.kept_logs().await;
-    let log = "SELECT log FROM builds WHERE id = $1";
+    let log = "SELECT log FROM jobs WHERE id = $1";
     let log = sqlx::query_scalar(log).bind(id.key()).fetch_one(&install.server.store.database);
     let log: String = log.await.unwrap();
     let object = install.server.store.bucket.text(&format!("logs/{log}")).await.unwrap();
@@ -1166,7 +1169,7 @@ async fn a_person_publishes_a_draft_and_watches_it_in_a_chat() {
     assert_eq!(comment(&published).await, json!(true));
 
     // A crash after git moved main: the next start gives main its version and its build.
-    install.sql("DELETE FROM versions; DELETE FROM builds WHERE branch = 'main'").await;
+    install.sql("DELETE FROM versions; DELETE FROM jobs USING builds WHERE job = id AND branch = 'main'").await;
     install.git_build.follow_git(None).await.unwrap();
     assert_eq!(of(&main).await.site, built.site);
 
@@ -1342,7 +1345,7 @@ async fn a_head_that_lost_its_build_gets_it_with_retry_or_at_the_start() {
     assert_eq!(builds(&commit).await, 1);
     let mut activity = vec![row("ana", "web", "buildRetried")];
     assert_eq!(install.activity().await, activity);
-    let by = "SELECT pushed_by FROM builds";
+    let by = "SELECT asked_by FROM jobs";
     let by: String = sqlx::query_scalar(by).fetch_one(&server.store.database).await.unwrap();
     assert_eq!(by, "ana");
     let draft = install.props(DRAFT).await;
@@ -1370,14 +1373,14 @@ async fn a_head_that_lost_its_build_gets_it_with_retry_or_at_the_start() {
     // The tool retry completes the publish too.
     install
         .sql(
-            "DELETE FROM versions; DELETE FROM builds WHERE branch = 'main';
+            "DELETE FROM versions; DELETE FROM jobs USING builds WHERE job = id AND branch = 'main';
              DELETE FROM activity WHERE action ->> 'kind' = 'draftPublished'",
         )
         .await;
     let retry = json!({ "build": format!("finance@{main}/1") });
     // The build of the draft is not there: its Retry comes first.
     let site = server.store.build(&install.build(&commit, 1).await).await.unwrap().unwrap().site;
-    install.sql("UPDATE builds SET state = 'stopped', site = NULL").await;
+    install.sql("UPDATE jobs SET state = 'stopped'; UPDATE builds SET site = NULL").await;
     let (_, refused) = install.tool("retry", retry.clone()).await;
     let first = "retry the build of the draft first";
     assert!(refused["isError"] == true && refused.to_string().contains(first), "{refused}");
@@ -1386,7 +1389,8 @@ async fn a_head_that_lost_its_build_gets_it_with_retry_or_at_the_start() {
     assert!(web.0 == StatusCode::CONFLICT && why.ends_with(first), "{why}");
     install.git_build.follow_git(None).await.unwrap();
     assert_eq!(builds(&main).await, 0);
-    let passed = sqlx::query("UPDATE builds SET state = 'passed', site = $1").bind(site);
+    install.sql("UPDATE jobs SET state = 'passed'").await;
+    let passed = sqlx::query("UPDATE builds SET site = $1").bind(site);
     passed.execute(&server.store.database).await.unwrap();
     let (_, retried) = install.tool("retry", retry).await;
     assert_ne!(retried["isError"], true, "{retried}");
@@ -1414,7 +1418,7 @@ async fn a_head_that_lost_its_build_gets_it_with_retry_or_at_the_start() {
     let bare = format!("{}.git", project.id.key());
     fs::remove_dir_all(install.git_build.settings.repositories.join(bare)).unwrap();
     install
-        .sql("DELETE FROM versions; DELETE FROM builds; DELETE FROM drafts; DELETE FROM activity")
+        .sql("DELETE FROM versions; DELETE FROM jobs; DELETE FROM drafts; DELETE FROM activity")
         .await;
     install.git_build.follow_git(None).await.unwrap();
     let id = install.build(&commit, 1).await;
@@ -1499,7 +1503,7 @@ async fn drafts(install: &Install, address: &str, draft: &str, main: Option<&str
         by: "ana".to_owned(),
     };
     install.git_build.pushed(&push).await.unwrap();
-    let (state, error) = install.ended(&BuildId::of(&project.id, &commit, 1)).await;
+    let (state, error) = install.ended(&JobId::of_build(&project.id, &commit, 1)).await;
     assert_eq!(state, "Passed", "{error}");
     json!({ "address": address, "branch": draft, "commit": commit, "base": main })
 }
