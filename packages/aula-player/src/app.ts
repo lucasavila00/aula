@@ -18,7 +18,7 @@
 
 import type { Capabilities } from "@beff/diy";
 import { once } from "aula-engine";
-import type { HttpCapability, LogCapability } from "aula-engine/capability";
+import type { HttpCapability } from "aula-engine/capability";
 
 import { offeredNarrators } from "./host-data.ts";
 import type { PageIo, Site } from "./capabilities.ts";
@@ -56,7 +56,7 @@ import {
 } from "./repository-state.ts";
 
 /** The bag of the page. */
-type PageCapabilities = Capabilities<Exclude<PageIo, HttpCapability | LogCapability>>;
+type PageCapabilities = Capabilities<Exclude<PageIo, HttpCapability>>;
 
 /** The place that the page opens with. */
 interface Opening {

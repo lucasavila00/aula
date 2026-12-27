@@ -96,17 +96,6 @@ pub fn write(files: &dyn Files, path: &Path, bytes: &[u8]) -> Result<String, Fai
     }
 }
 
-/// The PNG file of the first frame of the scene file `scene`.
-pub fn first_frame(files: &dyn Files, scene: &str) -> Result<Vec<u8>, Failure> {
-    Ok(load(files, scene)?.png(0))
-}
-
-/// The player of the scene file `scene`. The files of its pictures are in the same folder.
-fn load(files: &dyn Files, scene: &str) -> Result<Player, Failure> {
-    let folder = Path::new(scene).parent().unwrap_or(Path::new(""));
-    Player::load(read(files, scene)?, |name| read(files, &folder.join(name).display().to_string()))
-}
-
 pub fn make_folder(files: &dyn Files, folder: &Path) -> Result<(), Failure> {
     files
         .make_folder(folder)

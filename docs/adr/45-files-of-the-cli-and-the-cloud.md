@@ -1,7 +1,6 @@
 # ADR 45: The CLI reads the disk; aula-cloud reads only its folders
 
-The code of aula and of the videos runs in V8 isolates of the runtime ([`crates/aula-runtime`](../../crates/aula-runtime)). An isolate has no global that reaches a file. Only the functions `run(command, host)` and `serve(start, host)` of aula get `host`, and `host.fs` reads and writes the files. aula does not give `host` to the code of a video.
-The native drawing (`host.draw`), the native voice (`host.voice`) and the downloads (`host.hosted`) use the same files.
+The code of aula and of the videos runs in V8 isolates of the runtime ([`crates/aula-runtime`](../../crates/aula-runtime)). An isolate has no global that reaches a file. Native code reads and writes the files. An isolate gets only the modules that it imports, and the pictures, clips and fonts that an import loaded.
 
 The program that starts the isolates chooses the files, the same for each isolate:
 
@@ -26,7 +25,7 @@ The code in the sandbox reads the asset cache. Only aula itself writes it: the f
 
 Why: the repositories come from other people, and the server holds the files of all the projects.
 
-The rule of `host` is not sufficient for this. The code of a video is in the same isolates as the code of aula, so the code of a video can change the JavaScript functions that aula uses. `Folders` is outside the isolates: the code cannot change it.
+`Folders` is native code outside the isolates: the code of a video cannot change it.
 
 ## What follows
 

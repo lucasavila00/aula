@@ -1,7 +1,5 @@
 # aula-project
 
-The projects of aula: repositories, playlists and the load of a video.
+The code of a project in an isolate: the videos of its entry and their load, a thumbnail, and the drawing of `aula draw`.
 
-Each command of `aula` loads a video with this package. `./program` has the parts that only the command uses: the files of the disk and the load of a video from them.
-
-The types of a video, its theme and its player settings (`src/video-types.ts`) live here: the page (a shell) and the CLI tests read them from a core package.
+The `aula` program asks for each of these as a step (`packages/aula-cli/src/steps.ts`). The tests load the fixtures with the same functions.

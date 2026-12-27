@@ -2,7 +2,7 @@
 
 `aula build` writes a site: pages, the player and the media files of each video, as plain files. Any static file server serves it. There is no server of aula: an agent that shows a video on a computer builds the site and starts a file server on its folder. What the person sees there is the published site.
 
-[siteFiles](../../packages/aula-cli/src/build.ts) makes one map of paths, media types and bytes. `aula build` writes it to disk.
+[site_files](../../crates/aula-site/src/files.rs) makes one list of paths and what each file has. [`aula build`](../../crates/aula-runtime/src/checking/building.rs) writes it to disk.
 
 ## What the browser draws
 

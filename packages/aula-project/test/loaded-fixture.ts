@@ -18,7 +18,7 @@ import {
   type TexCapability,
 } from "aula-engine";
 import type { DeclaredRepository } from "aula-engine/site";
-import { loadBuiltVideos } from "../src/loaded-repository.ts";
+import { entryVideos } from "../src/loaded-repository.ts";
 import { diskHost, ROOT } from "./disk-host.ts";
 
 type LoadCapabilities = Capabilities<AssetsCapability | HighlightCapability | RunStorageCapability | TexCapability>;
@@ -74,7 +74,7 @@ export async function loadFixtures(
   };
   const host = diskHost(capabilities);
   await using _run = await videoRun(capabilities);
-  const loaded = await loadBuiltVideos(capabilities, declared, host, load, true);
+  const loaded = await entryVideos(capabilities, declared, host, load);
   if (loaded._tag === "Left") throw new Problems(loaded.left);
   const videos = loaded.right.videos.filter((each) => videoId == null || each.id === videoId);
   return { projects: await Promise.all(videos.map((video) => resolveChapters(video))), host };

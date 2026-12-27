@@ -257,8 +257,8 @@ function liveFiles(manifest: Manifest): string[] {
   return [...reached([VOICE_WORKER])].filter((file) => !plain.has(file)).toSorted();
 }
 
-/** The names of the files of the player that the CLI looks for (`PlayerFiles` of
- * packages/aula-cli/src/parsers.ts). `aula build` copies no hidden file into a site. */
+/** The names of the files of the player that `aula build` (crates/aula-runtime/src/checking/building.rs) and
+ * packages/aula-cli/scripts/bundle.ts look for. `aula build` copies no hidden file into a site. */
 const PLAYER_FILES = ".player.json";
 
 /** Puts the hash of its bytes in the name of the file `name` of `folder` (`lite.html`:

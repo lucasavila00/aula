@@ -4,270 +4,170 @@
 mod opened;
 #[path = "support/project.rs"]
 mod project;
-#[path = "support/seen.rs"]
-mod seen;
 #[path = "support/steps.rs"]
 mod steps;
 mod support;
 
 use std::collections::BTreeMap;
-use std::path::Path;
-use std::sync::mpsc::channel;
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
+use std::thread;
 use std::time::{Duration, Instant};
-use std::{fs, thread};
 
-use aula_runtime::{Folders, Kept, Module, Program, RunError};
+use aula_command::{Command, CommandName};
+use aula_runtime::{Kept, Program, RunError};
 use opened::host_in;
-use seen::Seen;
-use steps::STEPS;
-use support::{Output, host, program};
+use steps::modules;
+use support::{Output, program};
 
-/// Runs `main.js`, whose source is `main`, in the project `name`. The code reaches the project and `more`.
-fn ran(name: &str, main: &str, more: &[&Path]) -> Result<(i32, Output), RunError> {
-    let modules = [("main.js".to_owned(), main.to_owned().into())].into();
-    let (host, output) = host_in(name, more);
-    program(&modules).run(&support::command(), host).map(|code| (code, output))
+/// Checks the project `name`, whose code is `main` after that of the steps.
+fn ran(name: &str, main: &str) -> Result<(i32, Output), RunError> {
+    let modules = modules(main);
+    let (host, output) = host_in(name, &[]);
+    program(&modules).run(&Command::new(CommandName::Check), host).map(|code| (code, output))
 }
 
-fn folders(roots: &[&Path]) -> Folders {
-    Folders::open(roots).expect("the folders open")
+/// The values that the steps of the chapters gave (`steps`), in the order of the videos.
+fn values(output: &str) -> Vec<serde_json::Value> {
+    let error = |line: &str| {
+        let value = line.split_once("error[step]: ")?.1;
+        Some(serde_json::from_str(value).expect("the value is JSON"))
+    };
+    output.lines().filter_map(error).collect()
 }
 
-/// A run in the project `name` whose function `serve` gives `task`, a function of the calls, and whose `run` has the body `run`. There, `go(value)`
-/// gives a call to an isolate.
-fn run(name: &str, serve: &str, run: &str) -> Result<(i32, Output), RunError> {
-    let main = format!(
-        "{STEPS}
-         export const provided = {{}};
-         export async function serve(host) {{ {serve} }}
-         export async function run(command, host) {{
-             const go = goes(opened(host));
-             {run}
-             return 0;
-         }}"
-    );
-    ran(name, &main, &[])
-}
-
-/// The output of a run with the limits of the tests.
-fn output(name: &str, serve: &str, body: &str) -> String {
-    run(name, serve, body).expect("the run ends").1.stdout.take()
-}
-
-/// Each result is that of its call, with the output of that call.
+/// Each result is that of its step, and the output of the code is in the order of the videos.
 #[test]
-fn isolates_do_the_calls_of_a_run() {
-    let serve = "
-        console.log('loaded');
-        return serves(async (i) => {
-            console.log(`call ${i}`);
+fn isolates_do_the_steps_of_a_run() {
+    let main = "
+        const ids = Array.from({ length: 20 }, (_, i) => `v${i}`);
+        export const serve = () => steps(ids, async (id) => {
+            console.log(`step ${id}`);
             await new Promise((done) => setTimeout(done, 5));
-            return { value: { i } };
+            return { value: id };
         });";
-    let run = "
-        const calls = Array.from({ length: 20 }, (_, i) => go(i));
-        for (const [i, { value, printed }] of (await Promise.all(calls)).entries()) {
-            if (value.i !== i) throw new Error(`call ${i}`);
-            if (JSON.stringify(printed) !== `[{\"message\":false,\"text\":\"call ${i}\\\\n\"}]`) throw new Error(JSON.stringify(printed));
-        }
-        host.stdout('done');";
-    assert_eq!(output("calls", serve, run), "done");
+    let (code, output) = ran("calls", main).expect("the run ends");
+    let output = output.stdout.take();
+    let ids: Vec<String> = (0..20).map(|i| format!("v{i}")).collect();
+    assert_eq!((code, values(&output)), (1, ids.iter().map(|id| id.as_str().into()).collect()));
+    let printed: Vec<_> = output.lines().filter_map(|line| line.strip_prefix("step ")).collect();
+    assert_eq!(printed, ids);
 }
 
-/// After an error, and after `last`, the next call gets a new isolate.
+/// After an error, and after `last`, the next step gets a new isolate.
 #[test]
 fn an_isolate_that_ended_gets_a_new_one() {
-    let serve = "
-        let calls = 0;
-        return serves((what) => {
-            calls += 1;
-            if (what === 'throw') throw new Error('no');
-            return { value: calls, last: what === 'last' };
+    let main = "
+        const isolate = [...crypto.getRandomValues(new Uint8Array(8))].join('-');
+        const ids = Array.from({ length: 12 }, (_, i) => `v${i}`);
+        let count = 0;
+        export const serve = () => steps(ids, (id) => {
+            count += 1;
+            const at = Number(id.slice(1)) % 3;
+            const value = { isolate, count, ends: at !== 0 };
+            if (at === 1) throw new Error('error[step]: ' + JSON.stringify(value));
+            return { value, last: at === 2 };
         });";
-    let run = "
-        const all = [];
-        for (const what of ['a', 'b', 'throw', 'a', 'last', 'a'])
-            all.push(await go(what).then(({ value }) => value, (error) => error.message.split('\\n')[0]));
-        host.stdout(all.join());";
-    // One call at a time needs one isolate.
-    assert_eq!(output("ended", serve, run), "1,2,Error: no,1,2,1");
+    let (_, output) = ran("ended", main).expect("the run ends");
+    let mut isolates: BTreeMap<String, Vec<(u64, bool)>> = BTreeMap::new();
+    let values = values(&output.stdout.take());
+    assert_eq!(values.len(), 12, "{values:?}");
+    for value in values {
+        let of = isolates.entry(value["isolate"].to_string()).or_default();
+        of.push((value["count"].as_u64().expect("a number"), value["ends"] == true));
+    }
+    for (isolate, mut steps) in isolates {
+        steps.sort_unstable();
+        let last = steps.pop().expect("a step").0;
+        assert_eq!(last as usize, steps.len() + 1, "{isolate} did each of its steps");
+        assert!(steps.iter().all(|(_, ends)| !ends), "{isolate}: {steps:?}");
+    }
 }
 
 #[test]
-fn an_isolate_that_does_not_start_is_an_error_of_the_call() {
-    let error = "await go(1).catch((error) => host.stdout(error.message.split('\\n')[0]));";
-    assert_eq!(output("start", "throw new Error('no start')", error), "Error: no start");
-    assert_eq!(output("start", "return 1", error), "serve of main.js gave no function");
-    let none = format!(
-        "{STEPS}
-        export const provided = {{}};
-        export const run = (_, host) => goes(opened(host))(1).catch((error) => {{ host.stdout(error.message); return 0; }});"
-    );
-    let (_, none) = ran("start", &none, &[]).expect("the run ends");
-    assert_eq!(none.stdout.take(), "the program exports no function serve");
+fn a_program_with_no_steps_is_an_error_of_the_run() {
+    for (main, expected) in [
+        ("export const serve = () => { throw new Error('no start'); };", "Error: no start"),
+        ("export const serve = () => 1;", "serve gave no function"),
+        ("", "the program exports no function serve"),
+    ] {
+        let Err(RunError::Code(error)) = ran("start", main) else { panic!("no error") };
+        assert_eq!(error.lines().next(), Some(expected));
+    }
 }
 
-/// The end of the run ends each isolate, whatever it does.
+/// An isolate whose JavaScript heap is full ends the run, whatever the other isolates do.
 #[test]
-fn the_isolates_end_with_the_run() {
+fn a_full_heap_ends_all_the_isolates() {
     let start = Instant::now();
-    let endless = "return () => { for (;;); }";
-    assert_eq!(output("endless", endless, "void go(1); void go(2); host.stdout('end');"), "end");
-    let failed = run("endless", endless, "void go(1); void go(2); throw new Error('stop')");
-    assert!(matches!(failed, Err(RunError::Code(error)) if error.starts_with("Error: stop")));
+    let main = "export const serve = () => steps(['endless', 'full'], (id) => {
+        if (id === 'endless') for (;;);
+        const all = [];
+        for (;;) all.push({ all });
+    });";
+    let ran = ran("full", main);
+    assert!(matches!(ran, Err(RunError::Memory(_))), "{ran:?}");
     assert!(start.elapsed() < Duration::from_secs(5));
 }
 
-/// An isolate whose JavaScript heap is full ends the run.
+/// All that the code of a project can call, in the first isolate and in the other ones.
 #[test]
-fn a_full_heap_ends_all_the_isolates() {
-    let full = "return () => { const all = []; for (;;) all.push({ all }); }";
-    let ran = run("full", full, "await go(1).catch(() => host.stdout('caught'));");
-    assert!(matches!(ran, Err(RunError::Memory(_))), "{ran:?}");
-}
-
-/// An isolate reads the files of the run, and changes nothing.
-#[test]
-fn an_isolate_has_no_more_than_the_run() {
-    let folder = std::env::temp_dir().join(format!("aula-isolates-{}", std::process::id()));
-    fs::create_dir_all(&folder).expect("a folder");
-    fs::write(folder.join("a.txt"), "in").expect("a file");
-    let main = format!(
-        "{STEPS}
-         export const provided = {{}};
-         const text = (error) => `${{error.code ?? ''}} ${{error.cause?.message ?? error.message}}`.trim();
-         const tried = async (f) => {{ try {{ return String(await f()); }} catch (error) {{ return text(error); }} }};
-         export const serve = (host) => serves(async () => ({{ value: [
-             await tried(() => new TextDecoder().decode(host.fs.readFile('{0}/a.txt'))),
-             await tried(() => host.fs.readFile('/etc/passwd')),
-             await tried(() => host.install('{0}', false)),
-             await tried(() => host.fs.writeFile('{0}/a.txt', new Uint8Array(1))),
-             await tried(() => host.fs.mkdir('{0}/new')),
-             'checks' in host || 'open' in host.project,
-             Object.getOwnPropertyNames(globalThis).includes('host'),
-         ] }}));
-         export async function run(command, host) {{
-             const {{ value }} = await goes(opened(host))(null);
-             host.stdout(value.join('|'));
-             return 0;
-         }}",
-        folder.display()
-    );
-    let ran = ran("files", &main, &[&folder]);
-    let (_, output) = ran.expect("the run ends");
-    fs::remove_dir_all(&folder).expect("the folder goes");
-    let refused = "only the first isolate of a run does this";
-    let output = output.stdout.take();
-    let parts: Vec<&str> = output.split('|').collect();
-    assert_eq!(parts[0], "in");
-    assert!(parts[1].starts_with("EACCES"), "{output}");
-    assert!(parts[2].starts_with("EACCES"), "{output}");
-    for part in [3, 4] {
-        assert_eq!(parts[part], refused, "{output}");
+fn an_isolate_has_only_the_functions_of_the_project() {
+    // Every global that is not of JavaScript itself.
+    let main = r"
+        const js = /^(Array|ArrayBuffer|Boolean|DataView|Date|Error|Function|Infinity|JSON|Map|Math|NaN|Number|Object|Promise|Proxy|Reflect|RegExp|Set|String|Symbol|WeakMap|WeakRef|WeakSet|undefined|globalThis|eval|parse(Int|Float)|isNaN|isFinite|escape|unescape|(en|de)codeURI(Component)?|BigInt|FinalizationRegistry|Intl|Iterator|Temporal|(Async|Suppressed)?DisposableStack|.*Array|.*Error)$/;
+        export const serve = (declared, host) => {
+            const globals = () => Object.getOwnPropertyNames(globalThis).filter((name) => !js.test(name));
+            const all = () => [host, host.project].map(Object.getOwnPropertyNames).concat([globals()]).map((names) => names.sort().join());
+            const list = () => left(JSON.stringify(all()));
+            return steps(['other'], () => ({ value: all() }), FIRST);
+        };";
+    for first in ["{}", "{ list }"] {
+        let (_, output) = ran("functions", &main.replace("FIRST", first)).expect("the run ends");
+        let output = output.stdout.take() + &output.stderr.take();
+        let expected = serde_json::json!([[
+            "highlight,project,wasm",
+            "exists,load,mediaSize,name,place,readMedia",
+            "TextDecoder,TextEncoder,URL,clearTimeout,console,crypto,performance,queueMicrotask,setTimeout",
+        ]]);
+        assert_eq!(serde_json::Value::from(values(&output)), expected, "{first}");
     }
-    assert_eq!(parts[5..], ["false", "false"], "{output}");
-}
-
-/// The most time of a step in the two tests of it.
-const STEP: Duration = Duration::from_millis(500);
-
-/// The modules of a run that gives `task`, a function, one call.
-fn one_step(task: &str) -> BTreeMap<String, Module> {
-    let main = format!(
-        "{STEPS}
-         export const provided = {{}};
-         export const serve = (host) => serves({task});
-         export async function run(command, host) {{
-             const {{ value }} = await goes(opened(host))(null);
-             return value;
-         }}"
-    );
-    [("main.js".to_owned(), main.into())].into()
 }
 
 /// The step of one run ends with its time. The next run has the place of it.
 #[test]
 fn a_step_with_no_end_ends_its_run() {
+    const STEP: Duration = Duration::from_millis(500);
     let kept = Arc::new(Kept::new(1));
-    let ran = |task: &str| {
-        let modules = one_step(task);
+    let ran = |main: &str| {
+        let modules = modules(main);
         let program = Program { kept: Arc::clone(&kept), step: STEP, ..program(&modules) };
-        program.run(&support::command(), host_in("step", &[]).0)
+        let (host, output) = host_in("step", &[]);
+        program.run(&Command::new(CommandName::Check), host).map(|_| values(&output.stdout.take()))
     };
-    assert_eq!(ran("() => { for (;;); }"), Err(RunError::Step(STEP)));
-    // A module that the code of the run loads, as a chapter: the first isolate runs it.
-    let folder = Path::new(env!("CARGO_TARGET_TMPDIR")).join("endless");
-    fs::create_dir_all(&folder).expect("the folder is made");
-    for (name, text) in project::PROJECT.into_iter().chain([("index.ts", "for (;;) {}\n")]) {
-        fs::write(folder.join(name), text).expect("the file is written");
-    }
-    let chapter = format!(
-        "export const provided = {{}};
-        export async function run(command, host) {{
-            host.project.open({folder:?}, 'mix');
-            await host.project.load();
-            return 0;
-        }}"
-    );
-    let modules = [("main.js".to_owned(), chapter.into())].into();
-    let program = Program { step: STEP, ..program(&modules) };
-    let ended = program.run(&support::command(), host(folders(&[&folder])).0);
-    assert_eq!(ended, Err(RunError::Step(STEP)));
-    assert_eq!(ran("() => ({ value: 7 })"), Ok(7));
+    let chapter = "export const serve = () => steps(['v'], () => { for (;;); });";
+    assert_eq!(ran(chapter), Err(RunError::Step(STEP)));
+    let list = "export const serve = () => steps(['v'], null, { list: () => { for (;;); } });";
+    assert_eq!(ran(list), Err(RunError::Step(STEP)));
+    let ends = "export const serve = () => steps(['v'], () => ({ value: 7 }));";
+    assert_eq!(ran(ends), Ok(vec![7.into()]));
 }
 
-/// The job of the step ends after the most time of a step.
+/// The memory is free when the run gives its steps, and it is not when the threads start their isolates: one isolate does
+/// all the steps.
 #[test]
-fn a_step_that_waits_for_a_job_is_not_a_loop() {
-    let project = opened::folder("job");
-    let scene = project.join("scene");
-    fs::write(&scene, "").expect("the file is written");
-    let modules = one_step(&format!(
-        "() => host.draw.firstFrame({scene:?}).then(() => ({{ value: 1 }}), () => ({{ value: 2 }}))"
-    ));
-    let (send, held) = channel();
-    let job = thread::spawn(move || {
-        thread::sleep(STEP * 2);
-        send.send(()).expect("the job waits");
-    });
-    let program = Program { step: STEP, ..program(&modules) };
-    // The empty file is no scene.
-    let held = Mutex::new(held);
-    let read = move |path: &Path| {
-        if path.ends_with("scene") {
-            let held = held.lock().expect("no panic");
-            held.recv_timeout(Duration::from_secs(5)).expect("the test sends");
-        }
-    };
-    let (mut host, _) = host(Seen { files: folders(&[&project]), read });
-    host.cwd = project.display().to_string();
-    assert_eq!(program.run(&support::command(), host), Ok(2));
-    job.join().expect("no panic");
-}
-
-/// The memory is free when the run gives its calls, and it is not when the threads start their isolates: one isolate does
-/// all the calls.
-#[test]
-fn with_little_free_memory_one_isolate_does_all_the_calls() {
-    let main = format!(
-        "{STEPS}
-        export const provided = {{}};
-        let calls = 0;
-        export const serve = () => serves(async () => {{
+fn with_little_free_memory_one_isolate_does_all_the_steps() {
+    let modules = modules(
+        "let count = 0;
+        export const serve = () => steps(['a', 'b', 'c', 'd'], async () => {
             await new Promise((done) => setTimeout(done, 5));
-            return {{ value: ++calls }};
-        }});
-        export async function run(command, host) {{
-            const all = await Promise.all([1, 2, 3, 4].map(goes(opened(host))));
-            host.stdout(all.map(({{ value }}) => value).sort().join());
-            return 0;
-        }}"
+            return { value: ++count };
+        });",
     );
-    let modules = [("main.js".to_owned(), main.into())].into();
     let (mut host, output) = host_in("memory", &[]);
     let run = thread::current().id();
     host.free = Arc::new(move || if thread::current().id() == run { 5 << 32 } else { 0 });
-    assert_eq!(program(&modules).run(&support::command(), host), Ok(0));
-    assert_eq!(output.stdout.take(), "1,2,3,4");
+    assert_eq!(program(&modules).run(&Command::new(CommandName::Check), host), Ok(1));
+    let mut counts = values(&output.stdout.take());
+    counts.sort_by_key(serde_json::Value::as_u64);
+    assert_eq!(counts, [1, 2, 3, 4]);
 }

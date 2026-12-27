@@ -13,16 +13,14 @@ use aula_narration::chapters::{
 };
 use aula_narration::cue::CueTime;
 use aula_narration::script::{ChapterText, Cue, Script, VideoText};
-use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
 
-use crate::host::{Either, Failure, Return, Scope, set};
+use crate::host::{Either, Failure};
 use crate::isolates::{Answer, Pool};
-use crate::jobs::{Promise, text_of_panic};
-use crate::outside::{self, First};
+use crate::jobs::text_of_panic;
 use crate::project::Project;
-use crate::run::{Printed, State, string};
+use crate::run::{Printed, State};
 use crate::voice::{Narrator, VoiceCall};
 
 /// Why there is no value.
@@ -145,6 +143,8 @@ pub struct Checked {
     pub chapters: CheckedChapters,
     /// The drawing of each chapter of `ChapterCheck::draws`: none when the chapters have no times.
     pub drawn: Vec<Drawn>,
+    /// The text of the video. A chapter that did not load or is not checked has none.
+    pub text: VideoText,
 }
 
 fn timed_parts(done: usize, count: usize) -> String {
@@ -270,7 +270,7 @@ pub fn checked(steps: &Steps, narrator: &Narrator, call: ChapterCheck) -> Result
     }
     passes.extend(unread);
     passes.sort_by_key(|one| one.chapter);
-    Ok(Checked { chapters: CheckedChapters { chapters: passes, script, timed }, drawn })
+    Ok(Checked { chapters: CheckedChapters { chapters: passes, script, timed }, drawn, text })
 }
 
 /// The pool of the run, before its first step.
@@ -280,71 +280,11 @@ pub fn pool_of(state: &State) -> Option<Arc<Pool>> {
     Some(pool)
 }
 
-/// Starts `work` on a thread, and gives a promise of `{ value, printed }` to `given`. `value` is an `Either` of what the
-/// work gave.
-pub fn start<T: Serialize + Send + 'static>(
-    scope: Scope<'_, '_, '_>,
-    mut given: Return<'_>,
-    work: impl FnOnce(First) -> (Result<T, Failed>, Vec<Printed>) + Send + 'static,
-) {
-    let promise = outside::on_thread(scope, work, |scope, promise, (made, printed)| {
-        finish(scope, &promise, made, printed);
-    });
-    if let Some(promise) = promise {
-        given.set(promise.into());
-    }
-}
-
 /// What `work` makes. A panic is a defect of aula.
 pub fn guarded<T>(work: impl FnOnce() -> Result<T, Failed>) -> Result<T, Failed> {
     catch_unwind(AssertUnwindSafe(work)).unwrap_or_else(|panic| {
         Err(Failed::Isolate(format!("a defect of aula: {}", text_of_panic(&*panic))))
     })
-}
-
-/// Settles `promise`.
-fn finish<T: Serialize>(
-    scope: &mut v8::PinScope<'_, '_>,
-    promise: &Promise,
-    made: Result<T, Failed>,
-    printed: Vec<Printed>,
-) {
-    let promise = v8::Local::new(scope, promise);
-    // The run ends with its limit or its stop, and not with the error of the work.
-    if State::of(scope).own.ended() {
-        return;
-    }
-    match answer(scope, made, printed) {
-        Ok(value) => promise.resolve(scope, value.into()),
-        Err(failure) => promise.reject(scope, failure.error(scope)),
-    };
-}
-
-/// The answer for JavaScript.
-fn answer<'s, T: Serialize>(
-    scope: &mut v8::PinScope<'s, '_>,
-    made: Result<T, Failed>,
-    printed: Vec<Printed>,
-) -> Result<v8::Local<'s, v8::Object>, Failure> {
-    let either = match made {
-        Ok(right) => Either::Right { right },
-        Err(Failed::Problems(left)) => Either::Left { left },
-        Err(Failed::Isolate(error)) => return Err(error.into()),
-    };
-    let answer = v8::Object::new(scope);
-    let value = serde_json::to_string(&either).map_err(|error| error.to_string())?;
-    let value =
-        v8::json::parse(scope, string(scope, &value)).ok_or("the answer is JSON".to_owned())?;
-    set(scope, answer, "value", value);
-    let mut texts: Vec<v8::Local<'_, v8::Value>> = Vec::new();
-    for Printed { message, text } in printed {
-        let one = v8::Object::new(scope);
-        set(scope, one, "message", v8::Boolean::new(scope, message).into());
-        set(scope, one, "text", string(scope, &text).into());
-        texts.push(one.into());
-    }
-    set(scope, answer, "printed", v8::Array::new_with_elements(scope, &texts).into());
-    Ok(answer)
 }
 
 /// The aula-cloud install that the hosted files of the open project come from: the server that builds, or the `cloud` of

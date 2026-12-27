@@ -98,7 +98,7 @@ The host sets two environment variables:
 
 `aula narrate` runs no code of a video. It takes only `--cloud`.
 
-Between two steps of a build, the host keeps a file of the folder of `AULA_CACHE` only when the name of its folder is the SHA-256 of its bytes. It deletes each other file. So the CLI can keep its own files there, and the host knows none of their names.
+The host keeps the folder of `AULA_CACHE` for all the steps of a build, and changes nothing in it. The CLI can keep its own files there, and the host knows none of their names.
 
 `aula build --for-server`, `aula narrate` and `aula mix` write their progress on stdout, one line at a time, while they run. An error that stops the command is on stderr. The lines are text for a person: their words can change, and the code of a video can print there too.
 
@@ -176,11 +176,11 @@ A `<name>` is the SHA-256, in lowercase hexadecimal, of the bytes of the file.
 
 | Field of a video | Meaning | What the host does |
 | --- | --- | --- |
-| `files` | The name of each file of the video in `<out>` | It checks that each name is the SHA-256 of that file, and keeps the file. For a person with no sign-in, the key of the video opens only these names. |
+| `files` | The name of each file of the video in `<out>` | It keeps each file by its name. For a person with no sign-in, the key of the video opens only these names. |
 | `starts` | For each prebuilt voice: the start of each chapter and of each paragraph, and the length of the video, in seconds | It refuses a video with no starts of a prebuilt voice, or with another number of paragraphs than the snapshot. It shows these times around the player. |
 | `player` | What the player of this build reads of the video: its voices, and the names of its times and of its thumbnail | It gives it back in [the host data](#the-host-data-aula-hostjson), with no change. It reads nothing of it. |
 
-`mix.json` is the only file of `<out>` that the host reads. The code of the videos can write each file there, so the host uses a file only after the check of its name.
+`mix.json` is the only file of `<out>` that the host reads. It takes the other files as they are: the CLI makes each name from the bytes of the file.
 
 `player` names the times and the thumbnail of a video. The times name each other file. The player computes no name.
 

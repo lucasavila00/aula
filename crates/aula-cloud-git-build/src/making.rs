@@ -162,8 +162,7 @@ fn keep(files: &Files, folder: &Path, left: &mut Vec<String>) -> io::Result<()> 
     kept
 }
 
-/// Refuses a video with no good link id. `aula check` gives the same errors: the code of the video can write another
-/// metadata file.
+/// Refuses a video with no good link id. `aula check` gives the same errors.
 fn check_links(metadata: &BuildBuilt) -> Result<(), Failure> {
     let videos = metadata.videos.iter().map(|BuildVideo { id, link_id, .. }| LinkedVideo {
         id: id.clone(),

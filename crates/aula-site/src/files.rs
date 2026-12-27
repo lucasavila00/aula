@@ -25,8 +25,7 @@ use crate::{HostedFile, SiteOptions, encode_component, hosted_file, site_paths};
 
 /// Where a copied file comes from: a file of the built page, or a file of the repository (an imported
 /// file of a scene).
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, TS)]
-#[serde(rename_all = "lowercase")]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum FileRepository {
     /// A file of the built page, as `page_files` names it.
     Page,
@@ -35,7 +34,7 @@ pub enum FileRepository {
 }
 
 /// A file of a site that is a copy of a file of the page or of the repository.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct CopyFile {
     /// The page or the repository.
     pub source: FileRepository,
@@ -44,8 +43,7 @@ pub struct CopyFile {
 }
 
 /// Where the bytes of a file of a site come from.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
-#[serde(tag = "tag", content = "val", rename_all = "lowercase")]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum SiteContent {
     /// This text: a page, the site list or `llms.txt`.
     Text(String),
@@ -58,8 +56,7 @@ pub enum SiteContent {
 }
 
 /// A file of a site: its path from the site root, its media type and its content.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
-#[serde(rename_all = "camelCase")]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SiteFile {
     /// The path from the site root, the ids as written.
     pub path: String,
@@ -71,8 +68,7 @@ pub struct SiteFile {
 
 /// A video of a repository, as the shell reads it, for `site_files`: its id, title, playlist, first
 /// paragraph, chapters and what its theme asks the site to load.
-#[derive(Clone, Debug, PartialEq, Eq, Deserialize, TS)]
-#[serde(rename_all = "camelCase")]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SiteSourceVideo {
     /// The id of the video.
     pub id: String,
@@ -93,7 +89,7 @@ pub struct SiteSourceVideo {
 }
 
 /// The files of the videos of a site in [`MIX_FOLDER`].
-#[derive(Clone, Debug, PartialEq, Deserialize, TS)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct SavedVideos {
     /// The name of each file.
     pub files: Vec<String>,
@@ -114,8 +110,7 @@ pub struct SiteSourcePlaylist {
 }
 
 /// What a site's repository is, for `site_files`.
-#[derive(Clone, Debug, PartialEq, Eq, Deserialize, TS)]
-#[serde(rename_all = "camelCase")]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SiteSource {
     /// What the repository exports.
     pub root: BuildRoot,
@@ -131,12 +126,10 @@ pub struct SiteSource {
 
 /// The program that serves a site. The player reads it in the data of its page, and does for each
 /// host what the host needs (ADR 43).
-#[derive(Clone, Debug, PartialEq, Eq, Deserialize, TS)]
-#[serde(tag = "tag", content = "val", rename_all = "lowercase")]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum SiteHost {
     /// A static host: `aula build`. Its pages have the version of the site, and a script that
     /// compares it with the server.
-    #[serde(rename = "static-host")]
     Static,
     /// A host that follows the contract of aula-cloud (`aula build --for-server`), with the URL
     /// of its host data from the site root (`aula-host.json`).
@@ -144,14 +137,11 @@ pub enum SiteHost {
 }
 
 /// What a site is made with besides its videos and its page.
-#[derive(Clone, Debug, PartialEq, Deserialize, TS)]
-#[serde(rename_all = "camelCase")]
+#[derive(Clone, Debug, PartialEq)]
 pub struct SiteFilesOptions {
     /// The base path of the site; none: each page has its own.
     pub base: Option<String>,
-    /// Each file that a video plays (`SiteSourceVideo::clips`), by its path from the repository, and its bytes. The
-    /// caller adds them: JSON has no bytes.
-    #[serde(skip)]
+    /// Each file that a video plays (`SiteSourceVideo::clips`), by its path from the repository, and its bytes.
     pub media: Vec<(String, Vec<u8>)>,
     /// True when the page loads the hosted files from the site, which has copies of them.
     pub local_assets: bool,
@@ -171,7 +161,7 @@ pub struct SiteFilesOptions {
 
 /// The files of a site, how many of them are copies (its media files and its hosted files), and
 /// what the site is.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SiteFiles {
     /// Every file of the site, in order.
     pub files: Vec<SiteFile>,
@@ -181,7 +171,7 @@ pub struct SiteFiles {
 
 /// A video of a site, as the metadata file of `aula build --for-server` gives it: its id, title, first
 /// paragraph, chapter count, and the path of the data of its page.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct BuiltVideo {
     /// Its id.
     pub id: String,
@@ -197,7 +187,7 @@ pub struct BuiltVideo {
 }
 
 /// What a site is: what it lists, and each video in the order of the site.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SiteBuilt {
     /// What it lists.
     pub site: BuildSite,
@@ -1155,10 +1145,10 @@ mod tests {
                 "start-here/media/intro/logo-<hash>.svg | image/svg+xml | copy Repository intro/logo.svg\n",
                 "llms.txt | text/plain; charset=utf-8 | text\n",
                 "aula-cdn/aula-ost/stems/major-125-pulse-0-<hash>.wav | audio/wav | hosted <origin>/aula-cdn/aula-ost/stems/major-125-pulse-0-<hash>.wav\n",
+                "aula-cdn/aula-voice/models/aula-voice-george/aula-voice-<hash>.avw | application/octet-stream | hosted <origin>/aula-cdn/aula-voice/models/aula-voice-george/aula-voice-<hash>.avw\n",
                 "aula-cdn/aula-ost/stems/major-125-pad-0-<hash>.wav | audio/wav | hosted <origin>/aula-cdn/aula-ost/stems/major-125-pad-0-<hash>.wav\n",
                 "aula-cdn/aula-ost/stems/major-125-piano-1-<hash>.wav | audio/wav | hosted <origin>/aula-cdn/aula-ost/stems/major-125-piano-1-<hash>.wav\n",
                 "aula-cdn/aula-ost/stems/major-125-bass-3-<hash>.wav | audio/wav | hosted <origin>/aula-cdn/aula-ost/stems/major-125-bass-3-<hash>.wav\n",
-                "aula-cdn/aula-voice/models/aula-voice-george/aula-voice-<hash>.avw | application/octet-stream | hosted <origin>/aula-cdn/aula-voice/models/aula-voice-george/aula-voice-<hash>.avw\n",
                 "aula-mix/ab | application/octet-stream | saved ab\n",
                 "site-<hash>.json | application/json | text\n",
                 "index.html | text/html; charset=utf-8 | text\n",
@@ -1175,7 +1165,7 @@ mod tests {
             concat!(
                 "<!DOCTYPE html>\n<html data-aula-video lang=\"en\">\n  <head>\n    <base href=\"../../\" />\n",
                 "    <script id=\"aula-page\" type=\"application/json\">{\"list\":\"site-<hash>.json\",",
-                "\"language\":\"en\",\"live\":{\"path\":\"<sha256>/aula-voice-<hash>.avw\",\"url\":\"aula-cdn/aula-voice/models/aula-voice-george/aula-voice-<hash>.avw\",\"key\":\"aula-voice/models/aula-voice-george/aula-voice-<hash>.avw\",\"bytes\":25951920,\"sha256\":\"<sha256>\"},\"host\":{\"kind\":\"static\",\"version\":\"<sha256>\",",
+                "\"language\":\"en\",\"live\":{\"path\":\"<sha256>/aula-voice-<hash>.avw\",\"url\":\"aula-cdn/aula-voice/models/aula-voice-george/aula-voice-<hash>.avw\",\"key\":\"aula-voice/models/aula-voice-george/aula-voice-<hash>.avw\",\"bytes\":11779920,\"sha256\":\"<sha256>\"},\"host\":{\"kind\":\"static\",\"version\":\"<sha256>\",",
                 "\"saved\":{\"videos\":{\"start-here\":{\"narrator\":\"aula/george\"}},\"mixFolder\":\"aula-mix/\"}}}</script>\n",
                 "    <script data-aula-host=\"static\">check()</script>\n",
                 "    <script data-aula-voice>speak()</script>\n",

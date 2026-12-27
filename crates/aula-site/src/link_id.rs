@@ -6,8 +6,6 @@
 use aula_diagnostic::{Diagnostic, Location};
 use base64::Engine as _;
 use base64::prelude::BASE64_URL_SAFE_NO_PAD;
-use serde::Deserialize;
-use ts_rs::TS;
 
 /// The random bytes of a link id.
 pub type Random = [u8; 16];
@@ -18,15 +16,13 @@ pub fn link_id(random: Random) -> String {
 }
 
 /// What the check of the link ids reads of a video.
-#[derive(Clone, Debug, Deserialize, TS)]
-#[serde(rename_all = "camelCase")]
+#[derive(Clone, Debug)]
 pub struct LinkedVideo {
     /// Its id.
     pub id: String,
     /// Its link id, as its author wrote it.
     pub link_id: Option<String>,
     /// The place of its `AulaVideo` call. None: the reader does not know it.
-    #[ts(type = "{ file: string, line: number, col: number } | null")]
     pub place: Option<Location>,
 }
 

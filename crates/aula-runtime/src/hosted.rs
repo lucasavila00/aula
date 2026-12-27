@@ -14,11 +14,10 @@ use serde::Deserialize;
 use sha2::{Digest, Sha256};
 use tokio::sync::OnceCell;
 
-use crate::host::{Args, Either, Failure, Return, Scope, json, look, settled, write_whole};
-use crate::jobs::{self, Done, Promise};
+use crate::host::{Failure, look, write_whole};
 use crate::limits::LOOK;
 use crate::network::{Client, Request};
-use crate::outside::{self, Going, new_client, new_runtime};
+use crate::outside::{Going, new_client, new_runtime};
 use crate::run::State;
 use crate::{Env, Files, Host};
 
@@ -160,23 +159,6 @@ fn downloads(
     })
 }
 
-/// Gives a promise to `given`, and calls `then` with it when each of `wanted` is at its place.
-pub fn get(
-    scope: Scope<'_, '_, '_>,
-    given: Return<'_>,
-    wanted: Vec<HostedFile>,
-    then: impl FnOnce(&mut v8::PinScope<'_, '_>, Promise, Got) + Send + 'static,
-) {
-    match downloads(State::of(scope), wanted) {
-        Some(work) => outside::wait(scope, given, work, then),
-        None => {
-            if let Some(promise) = jobs::promise(scope, given) {
-                then(scope, promise, Ok(()));
-            }
-        }
-    }
-}
-
 /// Starts to get `file`, for another thread. The sender goes with no value when the run ends.
 pub fn begin(state: &mut State, file: HostedFile) -> Result<Receiver<Got>, Failure> {
     let (send, got) = channel();
@@ -202,24 +184,12 @@ pub fn wait<T>(got: &Receiver<T>, ended: impl Fn() -> bool) -> Option<T> {
     }
 }
 
-/// The argument of `host.hosted`.
+/// The argument of `aula --host hosted`.
 #[derive(Deserialize)]
 pub struct HostedCall {
     sha256: String,
     /// The origin of the aula-cloud install that has the file.
     cloud: Option<String>,
-}
-
-/// `hosted({ sha256, cloud })`: a promise of the path of a hosted file in the asset cache, or of the error of its download.
-pub fn hosted(scope: Scope<'_, '_, '_>, args: Args<'_>, given: Return<'_>) {
-    let Some(call) = json::<HostedCall>(scope, &args, "hosted") else { return };
-    let Some(file) = settled(scope, of_sha256(&call)) else { return };
-    let path = State::of(scope).hosted.path(&file);
-    get(scope, given, vec![file], move |scope, promise, got| {
-        let answer = Either::from(got.map(|()| path).map_err(|failed| failed.diagnostic()));
-        let answer = serde_json::to_string(&answer).map_err(|error| error.to_string().into());
-        jobs::resolve(scope, &promise, answer.map(Done::Json));
-    });
 }
 
 /// The path of a hosted file, with no isolate.

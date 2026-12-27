@@ -17,6 +17,8 @@ sysinfo = { version = "0.38", default-features = false, features = ["system"] }
 
 [dev-dependencies]
 aula-command.workspace = true
+aula-mobject.workspace = true
+aula-scene.workspace = true
 
 [lints]
 workspace = true

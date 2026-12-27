@@ -1,5 +1,7 @@
 //! A run with the check of its types: which code runs, and which files the check reads.
 
+#[path = "support/steps.rs"]
+mod steps;
 #[path = "support/stop.rs"]
 mod stop;
 mod support;
@@ -40,75 +42,119 @@ fn repository(name: &str, files: &[(&str, &str)]) -> PathBuf {
     folder
 }
 
-/// Checks the repository in `folder`, whose entry is `videos/index.ts`, and runs `body`. There, `entry()` loads the entry,
-/// and `load` loads a lazy part and writes its name. The output has the errors.
+/// The code on stdin of a drawing that uses the module `index.ts`.
+const INDEX: &str = "import * as videos from \"./index.ts\";\nexport default videos;\n";
+
+/// The error of a drawing whose code ran to its end.
+const RAN: &str = "error: it ran\n";
+
+/// Draws in the project `videos` of `folder` with the code `INDEX`, and with `body` as the code of the program. There,
+/// `entry()` loads the entry, and `load` loads a lazy part and writes its name. The output has the errors.
 fn run(folder: &Path, body: &str, files: impl Files + 'static) -> Ran {
     let (host, output) = support::host(files);
     let made = run_on(host, folder, body, RunStop::default());
-    (made, output.stdout.take())
+    (made, output.stdout.take() + &errors(&output.stderr.take()))
 }
 
-/// As `run`, on `host` and with a limit of the time.
+/// `code file:line` of each error in the messages `text`. The message of an error with no code stays.
+fn errors(text: &str) -> String {
+    let (mut file, mut found) = ("", Vec::new());
+    for line in text.lines() {
+        // The lines of the progress are before it.
+        let line = line.rsplit("\u{1b}[2K").next().unwrap_or_default();
+        let Some(line) = line.strip_prefix("  ") else {
+            file = line;
+            continue;
+        };
+        if let Some((at, error)) = line.split_once(" error[") {
+            let line = at.trim().split(':').next().unwrap_or_default();
+            let code = error.split(']').next().unwrap_or_default();
+            found.push(format!("{code} {file}:{line}"));
+        }
+    }
+    if found.is_empty() { text.to_owned() } else { found.join(", ") }
+}
+
+/// As `run`, on `host` and until `stop`.
 fn run_on(host: TestHost, folder: &Path, body: &str, stop: RunStop) -> Result<i32, RunError> {
-    run_in(&support::new_kept(), host, folder, body, None, stop)
+    run_in(&support::new_kept(), host, folder, body, INDEX, stop)
 }
 
-/// As `run_on`, in a process that keeps `kept`. With `drawing`, the command is `aula draw` with this code on stdin, and
-/// not `body`.
+/// As `run_on`, in a process that keeps `kept`, with `code` on stdin.
 fn run_in(
     kept: &Arc<Kept>,
     mut host: TestHost,
     folder: &Path,
     body: &str,
-    drawing: Option<&str>,
+    code: &str,
     stop: RunStop,
 ) -> Result<i32, RunError> {
-    let root = folder.join("videos");
-    let mut command = support::command();
-    if let Some(code) = drawing {
-        command.name = CommandName::Draw;
-        command.positional = vec!["a.png".to_owned()];
-        host.stdin = code.to_owned();
-    }
-    host.cwd = root.display().to_string();
+    code.clone_into(&mut host.stdin);
+    host.cwd = folder.join("videos").display().to_string();
     let main = format!(
         "export const provided = {{}};
         export async function drawing(input, host) {{
-            await (await host.project.load()).default();
-            return {{ left: [{{ severity: 'error', message: 'it ran', stack: [], related: [] }}] }};
-        }}
-        export async function run(command, host) {{
-            const show = (all) => {{
-                host.stdout(all.map(({{ code, location: at }}) => `${{code}} ${{at.file}}:${{at.line}}`).join(', '));
-                return 1;
+            const entry = async () => {{
+                const loaded = await host.project.load();
+                await loaded.default();
+                return loaded;
             }};
-            const opened = host.project.open({root:?}, 'check');
-            if (opened._tag === 'Left') return show(opened.left);
-            const entry = () => host.project.load();
             const load = async (name) => {{
                 await (await entry()).__aulaTheme(name);
                 console.log(name);
             }};
-            const use = (used, unused) => host.project.use({{ used, unused }});
             const failed = (error) => {{
                 if (error.diagnostic == null) throw error;
-                return show([error.diagnostic]);
+                return error.diagnostic;
             }};
-            return await (async () => {{ {body} }})().catch(failed);
+            const ran = {{ severity: 'error', message: 'it ran', stack: [], related: [] }};
+            return {{ left: [await (async () => {{ {body}; return ran; }})().catch(failed)] }};
         }}"
     );
     let modules = BTreeMap::from([("main.js".to_owned(), main.into())]);
     let kept = Arc::clone(kept);
+    let command = aula_command::Command {
+        positional: vec!["a.png".to_owned()],
+        ..aula_command::Command::new(CommandName::Draw)
+    };
     Program { stop, kept, ..support::program(&modules) }.run(&command, host)
+}
+
+/// Checks the video `v`, whose module is `used`, in the project of `host`. The project has the videos `unused` too. `task`
+/// is the code of the step of its chapter in another isolate, with `load`.
+fn check(
+    mut host: TestHost,
+    folder: &Path,
+    used: &str,
+    unused: &[String],
+    task: &str,
+) -> Result<i32, RunError> {
+    host.cwd = folder.display().to_string();
+    let unused = serde_json::to_string(unused).expect("JSON");
+    let modules = steps::modules(&format!(
+        "const at = (id, file) => ({{ id, linkId: null, playlist: 'all', place: {{ file, line: 1, col: 1 }}, chapters: 1, voices: [] }});
+        const videos = [at('v', '{used}'), ...{unused}.map((file, i) => at(`other-${{i}}`, file))];
+        export const serve = async (declared, host) => {{
+            const {{ __aulaTheme }} = await host.project.load();
+            const load = (name) => __aulaTheme(name);
+            const list = () => right({{ root: 'playlist', title: '', playlists: [{{ id: 'all', title: '' }}], videos }});
+            return steps([], async () => {{ {task}; return {{ value: 'it ran' }}; }}, {{ list }});
+        }};"
+    ));
+    let command = aula_command::Command {
+        video: Some("v".to_owned()),
+        ..aula_command::Command::new(CommandName::Check)
+    };
+    support::program(&modules).run(&command, host)
 }
 
 const WRONG: &[(&str, &str)] = &[("index.ts", "\nexport const side: number = \"a\";\n")];
 
 #[test]
 fn the_code_after_the_entry_runs_when_its_types_are_correct() {
-    let body = "await entry(); host.stdout('ran'); return 0";
+    let body = "await entry()";
     let good = repository("good", &[("index.ts", "export const side: number = 1;\n")]);
-    assert_eq!(run(&good, body, Disk::default()), (Ok(0), "ran".to_owned()));
+    assert_eq!(run(&good, body, Disk::default()), (Ok(1), RAN.to_owned()));
     let wrong = run(&repository("wrong", WRONG), body, Disk::default());
     assert_eq!(wrong, (Ok(1), "TS2322 index.ts:2".to_owned()));
 }
@@ -125,17 +171,17 @@ export const chapters: Chapter[] = [
     let two = ("two.ts", "import { side } from \"./kit.ts\";\nexport default side;\n");
     let files = [("index.ts", list), ("one.ts", "export default 1;\n"), two, kit];
     let folder = repository("lazy", &files);
-    let one = run(&folder, "await entry(); await load('one'); return 0", Disk::default());
-    assert_eq!(one, (Ok(0), "one\n".to_owned()));
+    let one = run(&folder, "await entry(); await load('one')", Disk::default());
+    assert_eq!(one, (Ok(1), format!("one\n{RAN}")));
     // The error at the `import()` of the list is one of the part.
-    let both = "await entry(); await load('one'); await load('two'); return 0";
+    let both = "await entry(); await load('one'); await load('two')";
     let found = "one\nTS2322 index.ts:4, TS2322 kit.ts:1";
     assert_eq!(run(&folder, both, Disk::default()), (Ok(1), found.to_owned()));
 
     // The other parts of the list have their own errors, and a wrong part has its error at the list.
     let files = [("index.ts", list), ("one.ts", "export const other = 1;\n"), two, kit];
     let folder = repository("no-default", &files);
-    let body = "await entry(); await load('one'); return 0";
+    let body = "await entry(); await load('one')";
     let found = "TS2322 index.ts:3";
     assert_eq!(run(&folder, body, Disk::default()), (Ok(1), found.to_owned()));
 
@@ -143,7 +189,7 @@ export const chapters: Chapter[] = [
     let wrong = "export const text: string = 1;\nexport default 1;\n";
     let folder =
         repository("together", &[("index.ts", list), ("one.ts", wrong), ("two.ts", wrong)]);
-    let body = "await entry(); await Promise.all(['one', 'two'].map(load)); return 0";
+    let body = "await entry(); await Promise.all(['one', 'two'].map(load))";
     let found = "TS2322 one.ts:1, TS2322 two.ts:1";
     assert_eq!(run(&folder, body, Disk::default()), (Ok(1), found.to_owned()));
 }
@@ -163,18 +209,10 @@ export const link: Link = 1;
         .expect("the link is made");
     // The folders of a build on a server: a link does not leave them.
     let files = Folders::open([folder.join("videos")]).expect("the folder opens");
-    let ran = run(&folder, "await entry(); return 0", files);
+    let ran = run(&folder, "await entry()", files);
     // With the text of the file, `side` and `link` have errors.
     let found = "import-outside index.ts:1, TS2307 index.ts:2";
     assert_eq!(ran, (Ok(1), found.to_owned()));
-}
-
-#[test]
-fn a_run_that_ends_first_stops_its_check() {
-    let start = Instant::now();
-    let ran = run(&repository("stops", WRONG), "host.stdout('no load'); return 1", Disk::default());
-    assert_eq!(ran, (Ok(1), "no load".to_owned()));
-    assert!(start.elapsed() < Duration::from_secs(10), "the check stopped");
 }
 
 /// A `tsc` that gives no answer.
@@ -195,7 +233,7 @@ fn a_stop_ends_a_run_that_waits_for_its_types() {
     host.tsc = silent(&folder);
     let start = Instant::now();
     let stop = stop::stop_after(Duration::from_millis(500));
-    let ran = run_on(host, &folder, "await entry(); return 0", stop);
+    let ran = run_on(host, &folder, "await entry()", stop);
     assert_eq!(ran, Err(RunError::Stopped));
     assert!(start.elapsed() < Duration::from_secs(10), "the run ended");
 }
@@ -214,9 +252,8 @@ fn the_code_does_not_wait_for_the_types_and_its_effects_do() {
     let body = format!(
         "await entry();
         await (await entry()).__aulaTheme('one');
-        host.fs.readFile('{PROJECT}/after.txt');
-        host.stdout('no');
-        return 0"
+        try {{ host.wasm('file://{PROJECT}/after.txt') }} catch {{}}
+        console.log('no')"
     );
     let stop = stop::stop_after(Duration::from_millis(500));
     let ran = run_on(host, Path::new("/project"), &body, stop);
@@ -230,11 +267,17 @@ fn the_text_of_the_entry_comes_when_the_types_of_the_command_pass() {
 import \"./used.ts\";\nimport \"./other.ts\";\nconsole.log(\"entry\");\n";
     let wrong = "export const side: number = \"a\";\n";
     let files = |used| [("index.ts", index), ("used.ts", used), ("other.ts", wrong)];
-    let body = "await entry(); use(['used.ts'], ['other.ts']); host.stdout('end'); return 0";
-    let ran = run(&repository("text", &files("")), body, Disk::default());
-    assert_eq!(ran, (Ok(0), "entry\nend".to_owned()));
-    let ran = run(&repository("no-text", &files(wrong)), body, Disk::default());
-    assert_eq!(ran, (Ok(1), "TS2322 used.ts:1".to_owned()));
+    let checked = |name: &str, used: &'static str| {
+        let folder = repository(name, &files(used)).join("videos");
+        let (host, output) = support::host(Disk::default());
+        let ran = check(host, &folder, "used.ts", &["other.ts".to_owned()], "");
+        assert_eq!(ran, Ok(1));
+        (output.stdout.take(), errors(&output.stderr.take()))
+    };
+    let (text, _) = checked("text", "");
+    assert!(text.starts_with("entry\n") && text.contains("it ran"), "{text}");
+    let (text, errors) = checked("no-text", wrong);
+    assert_eq!((&*text, &*errors), ("", "TS2322 used.ts:1"));
 }
 
 #[test]
@@ -242,17 +285,11 @@ fn a_type_error_ends_code_that_does_not_end() {
     let folder = repository("endless", &[("index.ts", ""), ("one.ts", "export default 1;\n")]);
     fs::write(folder.join("videos/one.ts"), "export const side: number = \"a\";\nfor (;;) {}\n")
         .expect("the file is written");
-    let written = folder.join("written.txt");
-    let body = format!(
-        "const {{ __aulaTheme }} = await entry();
+    let body = "const { __aulaTheme } = await entry();
         const loads = __aulaTheme('one');
-        const write = () => host.fs.writeFile({written:?}, new Uint8Array(1));
-        await Promise.all([loads, Promise.resolve().then(write)]);
-        return 0"
-    );
-    let ran = run(&folder, &body, Disk::default());
+        await Promise.all([loads, Promise.resolve().then(() => console.log('no'))])";
+    let ran = run(&folder, body, Disk::default());
     assert_eq!(ran, (Ok(1), "TS2322 one.ts:1".to_owned()));
-    assert!(!written.exists(), "nothing is written");
 }
 
 const LAZY: &str = "import { side } from \"./kit.ts\";
@@ -348,39 +385,35 @@ export const video: readonly Chapter[] = [{chapters}];
     files.insert("v7/3.ts".to_owned(), wrong.to_owned());
     assert!(files.len() > 10_000);
 
-    let unused: String =
-        (0..VIDEOS).filter(|at| *at != 7).map(|at| format!("'v{at}/index.ts', ")).collect();
-    let run_of = |body: &str, files: &BTreeMap<String, String>| {
-        let read = Arc::default();
+    let unused: Vec<_> =
+        (0..VIDEOS).filter(|at| *at != 7).map(|at| format!("v{at}/index.ts")).collect();
+    let memory = |read: &Arc<Mutex<BTreeSet<String>>>| {
         let folders = (0..VIDEOS).map(|at| Path::new(PROJECT).join(format!("v{at}")));
-        let memory = Memory {
-            files: files
-                .iter()
-                .map(|(name, text)| (Path::new(PROJECT).join(name), text.clone()))
-                .collect(),
+        let files = files.iter().map(|(name, text)| (Path::new(PROJECT).join(name), text.clone()));
+        Memory {
+            files: files.collect(),
             folders: folders.chain([PROJECT.into(), "/project".into()]).collect(),
-            read: Arc::clone(&read),
-        };
-        let ran = run(Path::new("/project"), body, memory);
-        (ran, read.lock().expect("no panic").clone())
+            read: Arc::clone(read),
+        }
     };
-    let body =
-        format!("await entry(); use(['v7/index.ts'], [{unused}]); await load('v7/2'); return 0");
     // The code of the entry imports the list of each video. The check adds only the last file.
     let mut expected: BTreeSet<String> = (0..VIDEOS).map(|at| format!("v{at}/index.ts")).collect();
     expected.extend(["index.ts", "kit.ts", "v7/2.ts", "v7/side.ts"].map(str::to_owned));
     expected.extend(BASE.map(|(name, _)| name.to_owned()));
-    let (ran, read) = run_of(&body, &files);
-    assert_eq!(ran, (Ok(0), "v7/2\n".to_owned()));
-    assert_eq!(read, expected);
+    let read = Arc::default();
+    let (host, output) = support::host(memory(&read));
+    let ran = check(host, Path::new(PROJECT), "v7/index.ts", &unused, "await load('v7/2')");
+    let messages = output.stdout.take() + &output.stderr.take();
+    assert_eq!((ran, messages.contains("it ran")), (Ok(1), true), "{messages}");
+    assert_eq!(*read.lock().expect("no panic"), expected);
 
     // A run that does not say which videos it uses sees the error of each list.
-    let (ran, _) = run_of("await entry(); return 0", &files);
+    let ran = run(Path::new("/project"), "await entry()", memory(&Arc::default()));
     assert_eq!(ran, (Ok(1), "TS2322 v8/index.ts:1".to_owned()));
 }
 
-/// What `aula draw` prints when the code on stdin ran.
-const RAN: &str = "error: it ran\n";
+/// What a run of `Again` prints when the types are correct.
+const LOADED: &str = "one\nerror: it ran\n";
 
 /// A project that is checked again and again, in one process.
 struct Again {
@@ -404,9 +437,11 @@ impl Again {
 
     fn check(&self, kept: &Arc<Kept>, drawing: Option<&str>, stop: RunStop) -> Ran {
         let (host, output) = support::host(Disk::default());
-        let body = "await entry(); await load('one'); return 0";
-        let ran = run_in(kept, host, &self.folder, body, drawing, stop);
-        (ran, output.stdout.take() + &output.stderr.take())
+        let body = "await entry(); await load('one')";
+        let ran = run_in(kept, host, &self.folder, body, drawing.unwrap_or(INDEX), stop);
+        let messages = output.stderr.take();
+        let messages = if drawing.is_some() { messages } else { errors(&messages) };
+        (ran, output.stdout.take() + &messages)
     }
 
     /// What a run prints: that the chapter loaded, or its errors. A new process must print the same.
@@ -428,7 +463,7 @@ impl Again {
     /// Runs one time, and gives the process of `tsc` that stays open.
     fn tsc(&self) -> String {
         let ran = self.check(&self.kept, None, RunStop::default());
-        assert_eq!(ran, (Ok(0), "one\n".to_owned()));
+        assert_eq!(ran, (Ok(1), LOADED.to_owned()));
         let open = self.open();
         assert_eq!(open.len(), 1, "one tsc is open");
         open[0].clone()
@@ -450,7 +485,7 @@ fn a_run_sees_each_change_in_the_tsc_that_is_open() {
     fs::remove_file(project.at("kit.ts")).expect("the file goes");
     assert_eq!(project.prints(None), "import-missing index.ts:1");
     project.write("kit.ts", GOOD[1].1);
-    assert_eq!(project.prints(None), "one\n");
+    assert_eq!(project.prints(None), LOADED);
     // A chapter gets a new file, with an error.
     project.write("one.ts", "import { more } from \"./more.ts\";\nexport default more;\n");
     project.write("more.ts", "export const more: number = \"a\";\n");
@@ -473,12 +508,12 @@ fn a_run_sees_each_change_in_the_tsc_that_is_open() {
     assert_eq!(project.prints(None), "module-error index.ts:1");
     let link = project.at("node_modules/kit");
     symlink("numbers", &link).expect("the link is made");
-    assert_eq!(project.prints(None), "one\n");
+    assert_eq!(project.prints(None), LOADED);
     fs::remove_file(&link).expect("the link goes");
     symlink("texts", &link).expect("the link is made");
     assert_eq!(project.prints(None), IN_INDEX);
     project.write("node_modules/texts/a.d.ts", "export declare const side: number;\n");
-    assert_eq!(project.prints(None), "one\n");
+    assert_eq!(project.prints(None), LOADED);
     project.write(
         "node_modules/texts/package.json",
         "{ \"main\": \"./a.js\", \"types\": \"./b.d.ts\" }",
@@ -488,12 +523,12 @@ fn a_run_sees_each_change_in_the_tsc_that_is_open() {
 
     // The code of `aula draw` is no file.
     let drawing = "import { side } from \"./kit.ts\";\nexport const twice: number = side * 2;\n";
-    assert_eq!(project.prints(Some(drawing)), RAN);
+    assert_eq!(project.prints(Some(drawing)), LOADED);
     let wrong = drawing.replace("number", "string");
     let error =
         "<stdin>.ts\n  2:14 error[TS2322]: Type 'number' is not assignable to type 'string'.\n";
     assert_eq!(project.prints(Some(&wrong)), error);
-    assert_eq!(project.prints(Some(drawing)), RAN);
+    assert_eq!(project.prints(Some(drawing)), LOADED);
     assert!(project.open().contains(&tsc), "it is the same tsc");
 }
 
@@ -507,7 +542,7 @@ fn the_runs_at_the_same_time_use_one_tsc() {
                 let project = &project;
                 // Each one draws another code: an odd one has an error.
                 let kind = if at % 2 == 0 { "number" } else { "string" };
-                let expected = if at % 2 == 0 { RAN } else { "error[TS2322]" };
+                let expected = if at % 2 == 0 { LOADED } else { "error[TS2322]" };
                 scope.spawn(move || {
                     let drawing =
                         format!("export const twice{at}: {kind} = {at};\nexport default 1;\n");
@@ -526,9 +561,9 @@ fn a_tsc_that_was_killed_is_the_error_of_one_run() {
     let tsc = project.tsc();
     signal("-9", &tsc);
     let start = Instant::now();
-    let (ran, _) = project.check(&project.kept, None, RunStop::default());
-    let Err(RunError::Code(error)) = ran else { panic!("{ran:?}") };
-    assert!(error.contains("the check of the types failed"), "{error}");
+    let (ran, messages) = project.check(&project.kept, None, RunStop::default());
+    assert_eq!(ran, Ok(1));
+    assert!(messages.contains("the check of the types failed"), "{messages}");
     assert_ne!(project.tsc(), tsc);
     assert!(start.elapsed() < Duration::from_secs(5), "no run waited");
 }

@@ -8,15 +8,17 @@ use std::sync::{Arc, Mutex, PoisonError};
 use rustls::RootCertStore;
 use tokio::runtime::{self, Runtime};
 
-use crate::host::{Args, Failure, Return, Scope, settled};
+use crate::host::{Args, Failure, Return, Scope};
 use crate::isolates::{Stepped, stepped};
-use crate::jobs::{self, Promise};
 use crate::limits::{LOOK, Own};
 use crate::network::{Client, certificates};
 use crate::platform;
 use crate::proxy::Proxies;
 use crate::run::{State, string, text_of};
 use crate::{Files, Host};
+
+/// A promise that is not settled.
+pub type Promise = v8::Global<v8::PromiseResolver>;
 
 /// The way back to the thread of a run, for other threads.
 #[derive(Clone)]
@@ -153,27 +155,6 @@ impl Drop for Outside {
             runtime.shutdown_background();
         }
     }
-}
-
-/// Starts `work` outside, and gives a promise of it to `given`. `then` settles the promise with what the work gave.
-pub fn wait<T: Send + 'static, F: Future<Output = T> + Send + 'static>(
-    scope: Scope<'_, '_, '_>,
-    given: Return<'_>,
-    work: impl FnOnce(Going) -> F,
-    then: impl FnOnce(&mut v8::PinScope<'_, '_>, Promise, T) + Send + 'static,
-) {
-    let runtime = State::of(scope).outside.runtime().map(|runtime| runtime.handle().clone());
-    let Some(runtime) = settled(scope, runtime) else { return };
-    let Some((id, thread)) = keep(scope, given) else { return };
-    let work = work(thread.going.clone());
-    runtime.spawn(async move { thread.settle(id, work.await, then) });
-}
-
-/// Makes a promise, gives it to `given` and keeps it: its id, and the way back to it.
-fn keep(scope: Scope<'_, '_, '_>, given: Return<'_>) -> Option<(u32, RunThread)> {
-    let promise = jobs::promise(scope, given)?;
-    let outside = &mut State::of(scope).outside;
-    Some((outside.keep(promise), outside.thread.clone()))
 }
 
 /// Keeps a function until the end of the run: its id, for `First`.

@@ -13,20 +13,6 @@ export interface Clock {
 }
 export type ClockCapability = Capability<"clock", Clock>;
 
-/** Output lines: `out` and `write` to stdout, `err` to stderr. `progress` says what a long
- * command does now, and is there only when someone reads it. On a terminal, `line` replaces itself, and a nullish
- * value clears it. For a server that builds, each one is a line of stdout. */
-export interface Log {
-  out(line: string): void;
-  write(text: string): void;
-  err(line: string): void;
-  progress?: ((line: string | null | undefined) => void) | null | undefined;
-  /** What one long part of a command did. It is there only for a server that builds, and it prints a line only after some
-   * seconds with no other one. */
-  working?: ((line: string) => void) | null | undefined;
-}
-export type LogCapability = Capability<"log", Log>;
-
 /** The network: the part of `fetch` that aula uses. A request with a `method` and a `body` is the
  * request of `aula narrate` to the narration service of the host: only the CLI sends one. */
 export type Http = (

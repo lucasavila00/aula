@@ -18,7 +18,7 @@ A page has a fixed set of workers, each with one job. A command runs the code of
 
 ## The isolates of a command
 
-The background process runs each command ([ADR 67](67-one-aula-process-stays-open.md)). `aula check`, `aula timeline`, `aula preview`, `aula export` and `aula mix` are native code ([`crates/aula-runtime`](../../crates/aula-runtime)): JavaScript does only the steps that run the code of the project. The code of `aula build` is JavaScript, in the first V8 isolate, and the native code does its check and writes its saved files.
+The background process runs each command ([ADR 67](67-one-aula-process-stays-open.md)). The commands are native code ([`crates/aula-runtime`](../../crates/aula-runtime)): JavaScript does only the steps that run the code of the project.
 
 The native code gives the steps that run the code of a chapter to other isolates of the same process, each on its own thread. The rest is on native threads: the narration script, the times of the narration and the pictures.
 
@@ -28,7 +28,7 @@ The native code gives the steps that run the code of a chapter to other isolates
 | The read of a chapter, its run in order and its drawing (`ChapterStep`) | The other isolates |
 | The order of the steps, the narration script, the predicted times, the findings and the output of a check, each request and each download | Native code |
 
-1. **Each step takes data and gives data.** One Rust type describes each step, and TypeScript has the same type. A step is JSON, and so is its result. The bytes of a scene are next to the result. Only a drawing that JavaScript gets is a copy of V8. A step loads its own chapter and no other one, so any isolate can do it. The native code puts the results in the order of the chapters: the output does not depend on the number of isolates.
+1. **Each step takes data and gives data.** One Rust type describes each step, and TypeScript has the same type. A step is JSON, and so is its result. The bytes of a scene are next to the result. A step loads its own chapter and no other one, so any isolate can do it. The native code puts the results in the order of the chapters: the output does not depend on the number of isolates.
 2. **There is one way.** With one core, one other isolate does all the steps. No option changes the number. It follows the cores, the free memory (in the sandbox, no more than its memory limit) and the steps that wait.
 3. **An isolate loads the same modules as the first one**: the isolates of a run share the text of each module ([ADR 16](16-lazy-entries.md)). V8 compiles the engine one time: the isolates share the machine code, and each one has its own engine and its own memory.
 4. **An error is data.** The native code gives the first error in the order of the chapters. A chapter that stops its engine stops only that isolate, and the next step gets a new one.
