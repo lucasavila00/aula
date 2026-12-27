@@ -232,6 +232,7 @@ pub fn in_isolate<T>(
             .heap_limits_from_system_memory(own.memory, 0);
         let isolate = &mut v8::Isolate::new(params);
         address = address_of(isolate);
+        platform::open(address);
         watch = Watch::start(isolate, address, own, Arc::clone(&step));
         isolate.set_microtasks_policy(v8::MicrotasksPolicy::Explicit);
         isolate.set_host_import_module_dynamically_callback(modules::import_dynamically);
@@ -274,11 +275,10 @@ pub fn in_isolate<T>(
         };
         // What works for the run ends before the address of the isolate is free.
         let state = isolate.remove_slot::<State>().expect("the isolate of a run has its state");
+        platform::close(address);
         (made, state.host)
     };
-    // The watch gives work to this address.
     drop(watch);
-    platform::forget(address);
     let made = made.map_err(|error| match own.over() {
         Some(limit) => limit,
         None if own.stopped() => RunError::Stopped,

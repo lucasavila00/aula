@@ -1918,7 +1918,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await expect(page.getByRole("link", { name: "Open player", exact: true })).toHaveCount(0);
     // The Videos tab: each video of the newest passed build, with its thumbnail
     // (a click plays it) and its chapters, each of which plays the video.
-    const bobLink = preview("bob/columns", "two-columns").slice(APP.length);
+    const bobLink = preview("bob/columns", "two-columns");
     await page.getByRole("tab", { name: "Videos", exact: true }).click();
     expect(page.url()).toBe(`${APP}/projects/finance/drafts/bob/columns`);
     const draftVideos = page.getByRole("region", { name: "Videos", exact: true });
@@ -2387,7 +2387,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await page.goto(`${APP}/projects/finance/builds/${base}/1`);
     await expect(page.getByRole("link", { name: "Two Columns", exact: true })).toHaveAttribute(
       "href",
-      preview("maria/two-columns", "two-columns").slice(APP.length),
+      preview("maria/two-columns", "two-columns"),
     );
 
     // At 375 px the top bar of a build page is one line, with only the nearest level: the tab Builds.

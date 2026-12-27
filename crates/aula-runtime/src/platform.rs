@@ -14,7 +14,7 @@ pub enum Arrival {
     Call(Box<dyn FnOnce(&mut v8::PinScope<'_, '_>) + Send>),
 }
 
-/// The waiting work of each isolate, by its address, with the time when it can run.
+/// The waiting work of each open isolate, by its address, with the time when it can run.
 static ARRIVALS: Mutex<Option<HashMap<usize, Vec<(Instant, Arrival)>>>> = Mutex::new(None);
 /// Work arrived.
 static ARRIVED: Condvar = Condvar::new();
@@ -63,16 +63,29 @@ pub fn wait(isolate: usize, until: Option<Instant>) -> Vec<Arrival> {
     }
 }
 
-/// Drops the work of an isolate that is gone.
-pub fn forget(isolate: usize) {
+/// From now on, `isolate` gets work.
+pub fn open(isolate: usize) {
+    arrivals().get_or_insert_default().insert(isolate, Vec::new());
+}
+
+/// Drops the work of `isolate`, which gets no more. Call it before the drop of the isolate: after it, an isolate of another
+/// thread can have the address.
+pub fn close(isolate: usize) {
     let gone = arrivals().as_mut().and_then(|all| all.remove(&isolate));
     drop(gone);
 }
 
-/// Gives `work` to the thread of `isolate`, which can do it from `due` on.
+/// Gives `work` to the thread of `isolate`, which can do it from `due` on. An isolate that is not open gets none.
 fn post(isolate: usize, work: Arrival, due: Instant) {
-    arrivals().get_or_insert_default().entry(isolate).or_default().push((due, work));
-    ARRIVED.notify_all();
+    let mut all = arrivals();
+    if let Some(own) = all.as_mut().and_then(|all| all.get_mut(&isolate)) {
+        own.push((due, work));
+        ARRIVED.notify_all();
+    } else {
+        // The drop of the work can post other work.
+        drop(all);
+        drop(work);
+    }
 }
 
 /// Calls `work` on the thread of `isolate`, with its context.
