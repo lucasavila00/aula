@@ -4,9 +4,9 @@ name: aula program
 # and linux-arm64. program-macos.yml has the program for macOS. Each job builds the program on its own system, packs it as
 # an npm package, installs it and starts it (packages/dev-scripts/pack-program.sh), and gives the artifact `program-<system>`. On arm64, one test
 # then exports a video: it uses V8, the engine, the voice and the drawing, so it shows that the program is
-# linked correctly. All the other tests of the program run on Linux x64 (ci.yml). The jobs of a
-# workflow that calls this one get the program with .github/actions/program. publish.yml publishes the
-# packages on npm.
+# linked correctly. A second test checks that a final sound has the same bytes as on x64. All the other tests of the
+# program run on Linux x64 (ci.yml). The jobs of a workflow that calls this one get the program with .github/actions/program.
+# publish.yml publishes the packages on npm.
 on:
   workflow_call:
     inputs:
@@ -45,8 +45,8 @@ jobs:
         uses: ./.github/actions/ffmpeg
       - if: matrix.system != 'linux-x64'
         run: >
-          pnpm exec vitest run packages/aula-cli/test/program/export.test.ts
-          -t "export writes a video with the voice, the frames and the captions"
+          pnpm exec vitest run packages/aula-cli/test/program/export.test.ts packages/aula-cli/test/program/prebuilt.test.ts
+          -t "export writes a video with the voice, the frames and the captions|the same sound on each computer"
         timeout-minutes: 2
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
