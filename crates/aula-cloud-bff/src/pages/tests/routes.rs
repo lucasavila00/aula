@@ -111,6 +111,7 @@ impl Examples<'_> {
             Name::BUILDS => page!(BUILDS, ()),
             Name::ACTIVITY => page!(ACTIVITY, ()),
             Name::PEOPLE => page!(PEOPLE, ()),
+            Name::NARRATION_URLS => page!(NARRATION_URLS, ()),
             Name::COMMIT_VIDEO => {
                 let params = CommitVideoPath { address, commit, video };
                 page!(COMMIT_VIDEO, params, VideoQuery { at: None })
@@ -133,6 +134,7 @@ impl Examples<'_> {
             Name::SHOW_WARNINGS => action!(SHOW_WARNINGS),
             Name::SHOW_ACTIVITY => action!(SHOW_ACTIVITY),
             Name::SHOW_PEOPLE => action!(SHOW_PEOPLE),
+            Name::SHOW_NARRATION_URLS => action!(SHOW_NARRATION_URLS),
             Name::SHOW_PROJECTS => action!(SHOW_PROJECTS),
             Name::SET_LEVEL => action!(SET_LEVEL),
             Name::RETRY_BUILD => action!(RETRY_BUILD),

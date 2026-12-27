@@ -126,12 +126,12 @@ Each person must have the role `offline_access` of the realm: with no such role,
 
 ## The levels
 
-Each person who signs in can use each page and each tool. A level decides the rest:
+Each person who signs in can use each page and each tool, but not those of an admin. A level decides these:
 
-| Level | Archive a project | Read an archived project | Make a project public | Change the level of a person |
-| --- | --- | --- | --- | --- |
-| `Write` | No | No | No | No |
-| `Admin` | Yes | Yes | Yes | Yes |
+| Level | Archive a project | Read an archived project | Make a project public | Change the level of a person | Make, list and expire a [narration URL](../adr/65-two-access-levels.md#a-narration-url) |
+| --- | --- | --- | --- | --- | --- |
+| `Write` | No | No | No | No | No |
+| `Admin` | Yes | Yes | Yes | Yes | Yes |
 
 A new person has the level `Write`. An admin changes a level on the page **People**. The change works at the next request of the person: they do not sign in again.
 

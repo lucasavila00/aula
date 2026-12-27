@@ -1,0 +1,29 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE narration_urls SET expired_by = $2, expired_at = now()\n             WHERE id = $1 AND expired_at IS NULL AND expires_at > now() RETURNING name",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "name",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "narration_urls",
+            "name": "name"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "edde9c8e637344a613285e50169cc94b0ae701a59ed14bd01a341ce3b2360dc7"
+}
