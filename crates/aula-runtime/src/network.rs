@@ -1,28 +1,20 @@
-//! The requests of a run as `fetch` of Node sends them: HTTP/1.1, on a thread of their
-//! own.
+//! The requests of a run: HTTP/1.1, on a thread of their own.
 
+use std::collections::BTreeMap;
 use std::error::Error;
-use std::fmt;
-use std::io::{self, ErrorKind, Read};
-use std::net::{IpAddr, SocketAddr};
+use std::iter;
 use std::sync::Arc;
 use std::time::Duration;
 
-use dns_lookup::{AddrInfoHints, LookupErrorKind, SockType, getaddrinfo};
-use flate2::read::MultiGzDecoder;
-use reqwest::dns::{Addrs, Name, Resolve, Resolving};
-use reqwest::header::{
-    ACCEPT_ENCODING, CONTENT_ENCODING, HeaderMap, HeaderName, HeaderValue, USER_AGENT,
-};
+use reqwest::header::{ACCEPT_ENCODING, HeaderMap, HeaderName, HeaderValue, USER_AGENT};
 use reqwest::redirect::{Attempt, Policy};
-use reqwest::{Method, Proxy, StatusCode, Url};
+use reqwest::{Method, NoProxy, Proxy, Url};
 use rustls::crypto::aws_lc_rs;
 use rustls::pki_types::CertificateDer;
 use rustls::pki_types::pem::PemObject;
 use rustls::{ClientConfig, RootCertStore};
 
-use crate::host::{Failure, code_of, read};
-use crate::proxy::Proxies;
+use crate::host::{Failure, read};
 use crate::{Files, MayFetch};
 
 /// The most redirects of a request, and the most time to connect and between two parts of an answer: those
@@ -40,7 +32,6 @@ pub struct Request {
 
 pub struct Response {
     pub status: u16,
-    /// With no content encoding.
     pub body: Vec<u8>,
 }
 
@@ -49,7 +40,6 @@ pub struct Response {
 pub struct Client {
     http: reqwest::Client,
     may_fetch: MayFetch,
-    proxies: Arc<Proxies>,
 }
 
 impl Client {
@@ -57,10 +47,8 @@ impl Client {
     pub fn new(
         may_fetch: MayFetch,
         extra: RootCertStore,
-        proxies: Proxies,
+        proxies: Vec<Proxy>,
     ) -> Result<Self, Failure> {
-        let proxies = Arc::new(proxies);
-        let chosen = Arc::clone(&proxies);
         let mut roots = extra;
         roots.extend(webpki_roots::TLS_SERVER_ROOTS.iter().cloned());
         let tls = ClientConfig::builder_with_provider(Arc::new(aws_lc_rs::default_provider()))
@@ -69,10 +57,10 @@ impl Client {
             .with_root_certificates(roots)
             .with_no_client_auth();
         let permitted = Arc::clone(&may_fetch);
+        // `no_proxy`: a request does not use the variables of the process.
         let http = reqwest::Client::builder()
+            .no_proxy()
             .tls_backend_preconfigured(tls)
-            .dns_resolver(System)
-            .proxy(Proxy::custom(move |url| chosen.of(url).cloned()))
             .referer(false)
             .connect_timeout(CONNECT)
             .read_timeout(SILENCE)
@@ -84,13 +72,13 @@ impl Client {
                 } else {
                     attempt.follow()
                 }
-            }))
-            .build()
-            .map_err(|error| error.to_string())?;
-        Ok(Self { http, may_fetch, proxies })
+            }));
+        let http = proxies.into_iter().fold(http, reqwest::ClientBuilder::proxy);
+        let http = http.build().map_err(|error| failure(&error))?;
+        Ok(Self { http, may_fetch })
     }
 
-    /// Sends `request`: the answer after redirects. The error has the text of Node.
+    /// Sends `request`: the answer after redirects. The error has the text of reqwest.
     pub async fn fetch(&self, request: Request) -> Result<Response, Failure> {
         let Request { url, method, headers, body } = request;
         let url = Url::parse(&url).map_err(|error| format!("{error}: {url}"))?;
@@ -98,76 +86,54 @@ impl Client {
         let method = Method::from_bytes(method.as_bytes()).map_err(|error| error.to_string())?;
         let mut sent = HeaderMap::new();
         sent.insert(USER_AGENT, HeaderValue::from_static("aula"));
-        sent.insert(ACCEPT_ENCODING, HeaderValue::from_static("gzip"));
+        // aula's host answers a request that accepts gzip with no bytes for some files.
+        sent.insert(ACCEPT_ENCODING, HeaderValue::from_static("identity"));
         for (name, value) in headers {
             let named = HeaderName::try_from(&name).map_err(|error| format!("{error}: {name}"))?;
             let value = HeaderValue::try_from(value).map_err(|error| format!("{error}: {name}"))?;
             sent.insert(named, value);
         }
-        let mut request = self.http.request(method, url.clone()).headers(sent);
+        let mut request = self.http.request(method, url).headers(sent);
         if let Some(body) = body {
             request = request.body(body);
         }
-        let response = request.send().await.map_err(|error| self.failure(&error, &url))?;
-        let status = response.status();
-        let from = response.url();
-        if status == StatusCode::PROXY_AUTHENTICATION_REQUIRED
-            && from.scheme() == "http"
-            && self.proxies.of(from).is_some()
-        {
-            return Err("Proxy Authentication Required (407)".to_owned().into());
-        }
-        let headers = response.headers().clone();
-        let body = response.bytes().await.map_err(|error| self.failure(&error, &url))?;
-        let body = decoded(&headers, body.into())?;
-        Ok(Response { status: status.as_u16(), body })
+        let response = request.send().await.map_err(|error| failure(&error))?;
+        let status = response.status().as_u16();
+        let body = response.bytes().await.map_err(|error| failure(&error))?.into();
+        Ok(Response { status, body })
     }
+}
 
-    /// Why the request to `url` failed, with the code and the message of Node.
-    fn failure(&self, error: &reqwest::Error, url: &Url) -> Failure {
-        // The connection is to the proxy, if there is one.
-        let url = error.url().unwrap_or(url);
-        let url = self.proxies.of(url).unwrap_or(url);
-        let call = if error.is_connect() {
-            let host = url.host_str().unwrap_or_default().trim_matches(['[', ']']);
-            let port = url.port_or_known_default().unwrap_or_default();
-            ("connect", format!(" {host}:{port}"))
-        } else {
-            ("read", String::new())
-        };
-        let coded = |code: &str| Failure {
-            code: Some(code.to_owned()),
-            message: format!("{} {code}{}", call.0, call.1),
-        };
-        let mut last: &(dyn Error + 'static) = error;
-        while let Some(source) = last.source() {
-            last = source;
-            if let Some(Unresolved(failure)) = last.downcast_ref() {
-                return failure.clone();
-            }
-            // A server that closes the connection before the end of its answer.
-            let closed = last
-                .downcast_ref::<hyper::Error>()
-                .is_some_and(hyper::Error::is_incomplete_message)
-                || last
-                    .downcast_ref::<io::Error>()
-                    .is_some_and(|error| error.kind() == ErrorKind::UnexpectedEof);
-            if closed {
-                return coded("ECONNRESET");
-            }
-            if let Some(code) = last.downcast_ref::<io::Error>().and_then(code_of) {
-                return coded(&format!("{code:?}"));
-            }
-        }
-        let why = last.to_string();
-        if error.is_timeout() {
-            coded("ETIMEDOUT")
-        } else if why.starts_with("tunnel error") {
-            format!("the proxy{}: {why}", call.1).into()
-        } else {
-            why.into()
-        }
-    }
+/// The text of `error` with its causes.
+fn failure(error: &reqwest::Error) -> Failure {
+    let causes = iter::successors(Some(error as &dyn Error), |error| (*error).source());
+    causes.map(ToString::to_string).collect::<Vec<_>>().join(": ").into()
+}
+
+/// The proxies of the environment variables `variables`.
+pub fn proxies(variables: &BTreeMap<String, String>) -> Result<Vec<Proxy>, Failure> {
+    // The name in lower case is first, also with an empty value.
+    let value = |lower: &str, upper: &str| {
+        let found = variables.get_key_value(lower).or_else(|| variables.get_key_value(upper));
+        found.filter(|(_, value)| !value.is_empty())
+    };
+    let http = value("http_proxy", "HTTP_PROXY");
+    let https = value("https_proxy", "HTTPS_PROXY").or(http);
+    let direct = value("no_proxy", "NO_PROXY").and_then(|(_, hosts)| NoProxy::from_string(hosts));
+    let made = |(name, url): (&String, &String), make: fn(&str) -> reqwest::Result<Proxy>| {
+        // reqwest sends the requests with no proxy when it does not know the scheme.
+        let known = url.split_once("://").is_none_or(|(scheme, _)| {
+            ["http", "https"].iter().any(|known| scheme.eq_ignore_ascii_case(known))
+        });
+        let proxy = if known { make(url).ok() } else { None };
+        // The value can have a password.
+        let proxy =
+            proxy.ok_or_else(|| format!("{name} is not the http: or https: URL of a proxy"))?;
+        Ok(proxy.no_proxy(direct.clone()))
+    };
+    let http = http.map(|http| made(http, |url| Proxy::http(url)));
+    let https = https.map(|https| made(https, |url| Proxy::https(url)));
+    http.into_iter().chain(https).collect()
 }
 
 /// The certificates of the PEM file `path` (`NODE_EXTRA_CA_CERTS`): all of them, or an error.
@@ -179,68 +145,4 @@ pub fn certificates(files: &dyn Files, path: &str) -> Result<RootCertStore, Stri
         roots.add(certificate).map_err(|error| error.to_string())?;
     }
     Ok(roots)
-}
-
-/// The values of the header `name`, as `Headers.get` gives them.
-fn value(headers: &HeaderMap, name: &HeaderName) -> String {
-    let values = headers.get_all(name).iter();
-    let values = values.map(|value| value.as_bytes().iter().copied().map(char::from).collect());
-    values.collect::<Vec<String>>().join(", ")
-}
-
-/// `body` with no content encoding: a request accepts only gzip.
-fn decoded(headers: &HeaderMap, body: Vec<u8>) -> Result<Vec<u8>, String> {
-    let encoding = value(headers, &CONTENT_ENCODING).to_ascii_lowercase();
-    match encoding.as_str() {
-        "" | "identity" => Ok(body),
-        // The answer to HEAD, and of some hosts to a request that accepts gzip.
-        "gzip" | "x-gzip" if body.is_empty() => Ok(body),
-        "gzip" | "x-gzip" => {
-            let mut plain = Vec::new();
-            let read = MultiGzDecoder::new(&*body).read_to_end(&mut plain);
-            read.map(|_| plain).map_err(|error| format!("the answer is no gzip: {error}"))
-        }
-        other => Err(format!("the answer has the content encoding {other}, and not gzip")),
-    }
-}
-
-/// A host with no address.
-#[derive(Debug)]
-struct Unresolved(Failure);
-
-impl fmt::Display for Unresolved {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(&self.0.message)
-    }
-}
-
-impl Error for Unresolved {}
-
-/// The addresses of `host`, in the order of the system.
-fn addresses(host: &str) -> Result<Vec<IpAddr>, Failure> {
-    let hints = AddrInfoHints { socktype: SockType::Stream.into(), ..AddrInfoHints::default() };
-    let found = getaddrinfo(Some(host), None, Some(hints)).map_err(|error| {
-        let code = match error.kind() {
-            LookupErrorKind::Again => "EAI_AGAIN",
-            LookupErrorKind::NoName | LookupErrorKind::NoData => "ENOTFOUND",
-            _ => return Failure::from(format!("getaddrinfo {host}: {}", io::Error::from(error))),
-        };
-        Failure { code: Some(code.to_owned()), message: format!("getaddrinfo {code} {host}") }
-    })?;
-    Ok(found.flatten().map(|one| one.sockaddr.ip()).collect())
-}
-
-/// The resolver of the system.
-struct System;
-
-impl Resolve for System {
-    fn resolve(&self, name: Name) -> Resolving {
-        Box::pin(async move {
-            let found = tokio::task::spawn_blocking(move || addresses(name.as_str())).await?;
-            let found = found.map_err(Unresolved)?;
-            // Port 0: that of the URL.
-            let found = found.into_iter().map(|address| SocketAddr::new(address, 0));
-            Ok(Box::new(found) as Addrs)
-        })
-    }
 }

@@ -95,13 +95,10 @@ impl Missing {
     async fn download(&self, client: &Client, files: &dyn Files, going: &Going) -> Got {
         let HostedFile { url, sha256, .. } = &self.file;
         let failed = |status, reason| Failed { url: url.clone(), status, reason };
-        // aula's host answers a request that accepts gzip with no bytes for some files.
-        let headers =
-            [("User-Agent", "aula"), ("Accept-Encoding", "identity"), ("Connection", "close")];
-        let headers = headers.map(|(name, value)| (name.to_owned(), value.to_owned())).into();
+        let headers = vec![("Connection".to_owned(), "close".to_owned())];
         let method = "GET".to_owned();
         let answer = client.fetch(Request { url: url.clone(), method, headers, body: None }).await;
-        let answer = answer.map_err(|failure| failed(None, short(failure)))?;
+        let answer = answer.map_err(|failure| failed(None, failure.message))?;
         if !(200..300).contains(&answer.status) {
             return Err(failed(Some(answer.status), format!("HTTP {}", answer.status)));
         }
@@ -113,11 +110,6 @@ impl Missing {
             .unwrap_or_else(|| Err("the run ended".to_owned().into()))
             .map_err(|failure| failed(None, failure.message))
     }
-}
-
-/// The code of `failure` (`ECONNREFUSED`), or its message.
-fn short(failure: Failure) -> String {
-    failure.code.unwrap_or(failure.message)
 }
 
 /// What gets each of `wanted` that is not at its place, while the run goes on. `None`: all are there. With an error, it is
@@ -138,7 +130,7 @@ fn downloads(
     let client = outside.client(&mut **host, &**files).map_err(|failure| Failed {
         url: first.file.url.clone(),
         status: None,
-        reason: short(failure),
+        reason: failure.message,
     });
     let missing: Vec<_> = missing
         .into_iter()

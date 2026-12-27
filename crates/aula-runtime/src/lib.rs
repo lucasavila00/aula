@@ -193,8 +193,8 @@
 //! ### The requests
 //!
 //! The code of a project sends no request. The native code sends those for the hosted files of aula, for the latest
-//! version of aula, and for the speech of `aula narrate`. A request is HTTP/1.1, and TLS with rustls. An answer and an error are those of `fetch`
-//! in Node. Many requests can run at the same time, and the end of the run ends them.
+//! version of aula, and for the speech of `aula narrate`. A request is HTTP/1.1, and TLS with rustls. An error has the
+//! text of reqwest with its causes. Many requests can run at the same time, and the end of the run ends them.
 //!
 //! `Host::may_fetch` gives a function that permits a URL or refuses it. It gets the URL of the request, and
 //! the URL of each redirect.
@@ -204,16 +204,17 @@
 //! a PEM file of `Host::files` with more trusted certificates, as in Node: a server decides both. With a
 //! file that it cannot use, the run writes a warning and goes on.
 //!
-//! These variables of `Env` send the requests through a proxy, by the rules of `fetch` in Node. The names in
-//! lower case are first.
+//! These variables of `Env` send the requests through a proxy, by the rules of reqwest. The names in lower
+//! case are first.
 //!
 //! | Variable | Value |
 //! | --- | --- |
 //! | `HTTP_PROXY` | The URL of the proxy of `http:` URLs, for example `http://user:password@proxy:8080` |
 //! | `HTTPS_PROXY` | The URL of the proxy of `https:` URLs. Without it, they use the one of `HTTP_PROXY`. |
-//! | `NO_PROXY` | The hosts that need no proxy: names, addresses or `*`, each with a port or not. A name has the hosts below it. |
+//! | `NO_PROXY` | The hosts that need no proxy: names, addresses, and networks (`10.0.0.0/8`), with a comma between them. A name has the hosts below it. `*` is each name, and no address. |
 //!
-//! `Host::may_fetch` gets the URL of the request, and not that of the proxy. A SOCKS proxy is an error.
+//! `Host::may_fetch` gets the URL of the request, and not that of the proxy. A SOCKS proxy is an error. A host of
+//! `NO_PROXY` with a port has no effect.
 //!
 //! ## The limits
 //!
@@ -284,7 +285,6 @@ mod network;
 mod outside;
 mod platform;
 mod project;
-mod proxy;
 mod run;
 mod types;
 mod update;

@@ -597,10 +597,7 @@ dependencies = [
  "aula-voice-g2p",
  "aula-voice-tts",
  "cap-std",
- "dns-lookup",
- "flate2",
  "getrandom 0.4.4",
- "hyper",
  "nix",
  "oxc",
  "rcgen",
@@ -1980,18 +1977,6 @@ dependencies = [
  "proc-macro2",
  "quote",
  "syn 3.0.10",
-]
-
-[[package]]
-name = "dns-lookup"
-version = "4.0.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "263c0ccfc6b3b6a93e959edad4f985779e76c0b36dbb2e13e3d27c690974adf1"
-dependencies = [
- "cfg-if",
- "libc",
- "socket2",
- "windows-sys 0.61.2",
 ]
 
 [[package]]
