@@ -141,6 +141,7 @@ fn set(command: &mut Command, option: &OptionRow, value: String) -> Result<(), S
         }
         "--resolution" => command.resolution = Some(number(option, &value)?),
         "--fps" => command.fps = Some(number(option, &value)?),
+        "--ignore-memory" => command.ignore_memory = true,
         "--base" => command.base = Some(value),
         "--copy-cdn" => command.copy_cdn = true,
         "--prebuilt" => command.prebuilt = true,
