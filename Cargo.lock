@@ -599,6 +599,7 @@ dependencies = [
  "aula-voice-g2p",
  "aula-voice-tts",
  "cap-std",
+ "futures-util",
  "getrandom 0.4.4",
  "mimalloc",
  "nix",

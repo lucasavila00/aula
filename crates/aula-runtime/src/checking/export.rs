@@ -1,10 +1,8 @@
 //! `aula export`: the check of a video, then its MP4 file. The narration, the drawing, the sound and the pictures are made here;
 //! ffmpeg encodes them.
 
-use std::path::PathBuf;
 use std::process;
 use std::sync::Arc;
-use std::sync::mpsc::Receiver;
 
 use aula_check::export::{VideoFormat, drawn_line, mp4_file, result_line, stopped_line};
 use aula_check::run::end;
@@ -24,18 +22,19 @@ use aula_site::{HostedFile, catalog, hosted_file, stems};
 use aula_stage::mix::{ChapterMix, Part, Sound, join};
 use aula_stage::music::{self, Bed, Ducks, Mix};
 use aula_stage::timeline::{ChapterTimeline, Timed, sounds};
+use futures_util::future::FutureExt;
 
 use super::saving::Voice;
 use super::speaking::Said;
-use super::{Checking, ended, made_of, say, text_of};
+use super::{Checking, made_of, say, text_of};
 use crate::chapters::{Failed, Steps, of_json};
 use crate::draw::Scene;
 use crate::ffmpeg::cannot_run;
 use crate::host::{Failure, read};
-use crate::hosted::{self, Got};
-use crate::jobs::Piece;
-use crate::mp4::{Ffmpeg, Film, Made, Mp4, WorkFolder, holds_clip};
+use crate::hosted;
+use crate::mp4::{Did, Ffmpeg, Film, Made, Mp4, WorkFolder, holds_clip};
 use crate::run::State;
+use crate::runner::in_order;
 use crate::speech_server::SpeechServer;
 
 /// An error of the music.
@@ -72,9 +71,9 @@ type Drawn = Vec<(SceneTimeline, Scene)>;
 
 impl Checking {
     /// The command of the ffmpeg of the run, with no argument.
-    fn ffmpeg(&self) -> Result<process::Command, Failed> {
+    async fn ffmpeg(&self) -> Result<process::Command, Failed> {
         let command = self.first.ask(|scope| State::of(scope).host.ffmpeg());
-        Ok(command.ok_or_else(ended)?.map_err(|error| cannot_run(&error))?)
+        Ok(command.await.map_err(|error| cannot_run(&error))?)
     }
 
     pub(super) fn work_folder(&self) -> Result<WorkFolder<'_>, Failed> {
@@ -82,14 +81,18 @@ impl Checking {
     }
 
     /// Checks the video `id`, with each open move an error: the end of the check, and the script of each chapter.
-    fn before(&self, id: &str, loaded: LoadedVideo) -> Result<(CheckEnd, Vec<Vec<Cue>>), Failed> {
-        let parts = self.thumbnail_of(id)?.0.err().unwrap_or_default();
+    async fn before(
+        &self,
+        id: &str,
+        loaded: LoadedVideo,
+    ) -> Result<(CheckEnd, Vec<Vec<Cue>>), Failed> {
+        let parts = self.thumbnail_of(id).await?.0.err().unwrap_or_default();
         let plan = run_targets(loaded.last_chapter(), &[])?;
         let video =
             VideoToCheck { parts, open_moves_are_errors: true, ..self.video(id, loaded, plan) };
         let warnings_are_errors = video.warnings_are_errors;
         let steps = Steps::new(Arc::clone(&self.pool), id.to_owned(), None);
-        let made = made_of(&steps, &self.narrator.another(), video);
+        let made = made_of(&steps, &self.narrator, video).await;
         self.print(steps.printed());
         let ((model, _), _, cues) = made?;
         let end = end(CheckRun {
@@ -104,19 +107,19 @@ impl Checking {
     }
 
     /// Writes what the code of the chapters wrote, then `lines`.
-    pub(super) fn say(&self, lines: &[String]) -> Result<(), Failed> {
+    pub(super) async fn say(&self, lines: &[String]) -> Result<(), Failed> {
         let (printed, text) = (self.take_printed(), text_of(lines));
         let said = self.first.ask(move |scope| say(State::of(scope), printed, &text, false));
-        Ok(said.ok_or_else(ended)??)
+        Ok(said.await?)
     }
 
     /// The voice of an export of `video`: `asked` (`--narrator`), or else `narrator`, that of the video.
-    fn narrator(
+    async fn narrator(
         &self,
         video: &str,
         asked: Option<&str>,
         narrator: &str,
-        server: Option<&SpeechServer>,
+        server: Option<&Arc<SpeechServer>>,
     ) -> Result<ServerVoice, Failed> {
         let language = self.project.declared.json.language;
         let ids = [asked.unwrap_or(narrator).to_owned()];
@@ -128,7 +131,7 @@ impl Checking {
             }
         }
         let [id] = &ids;
-        let voices = self.voices(&ids, server)?;
+        let voices = self.voices(&ids, server).await?;
         if let Some(voice) = voices.iter().find(|one| one.voice.id == *id) {
             return Ok(voice.clone());
         }
@@ -148,22 +151,24 @@ impl Checking {
     }
 
     /// The speech of the cues of each chapter of `cues` by `voice`.
-    fn narrated(
+    async fn narrated(
         &self,
         cues: &[Vec<Cue>],
         voice: &ServerVoice,
-        server: Option<&SpeechServer>,
-    ) -> Result<Vec<Vec<CueSpeech>>, Failed> {
-        let cache = self.speech_cache()?;
+        server: Option<&Arc<SpeechServer>>,
+    ) -> Result<Vec<Arc<Vec<CueSpeech>>>, Failed> {
+        let cache = self.speech_cache().await;
         let said = Said { cues, voices: std::slice::from_ref(&voice.voice.id) };
-        self.speak([said], std::slice::from_ref(voice), server, &cache)?;
-        let voice = Voice { cache: &cache, voice, language: self.project.declared.json.language };
-        Ok(cues.iter().map(|own| voice.speech(own)).collect::<Result<_, _>>()?)
+        self.speak([said], std::slice::from_ref(voice), server, &cache).await?;
+        let language = self.project.declared.json.language;
+        let voice = Voice { cache, voice: voice.clone(), language };
+        let speech = cues.iter().map(|own| voice.speech(own).map(Arc::new));
+        Ok(speech.collect::<Result<_, _>>()?)
     }
 
     /// The drawing of each chapter of the video `id` on the times of its cues, or the problems that stopped it. `drew` gets
     /// the index of each chapter, and whether it has its picture.
-    pub(super) fn drawn(
+    pub(super) async fn drawn(
         &self,
         id: &str,
         chapters: impl Iterator<Item = (Vec<Cue>, Vec<CueTime>)>,
@@ -174,7 +179,7 @@ impl Checking {
         };
         let drawings = (0..).zip(chapters).map(drawing).collect::<Result<_, Diagnostic>>()?;
         let steps = Steps::new(Arc::clone(&self.pool), id.to_owned(), None);
-        let made = steps.draw(drawings);
+        let made = steps.draw(drawings).await;
         self.print(steps.printed());
         let (mut drawn, mut problems, mut failed) = (Vec::new(), Vec::new(), false);
         for (at, (value, bytes)) in made?.into_iter().enumerate() {
@@ -193,7 +198,7 @@ impl Checking {
     }
 
     /// The bytes of each of `files`, which come to the asset cache first.
-    pub(super) fn hosted(&self, files: Vec<HostedFile>) -> Result<Vec<Vec<u8>>, Failed> {
+    pub(super) async fn hosted(&self, files: Vec<HostedFile>) -> Result<Vec<Vec<u8>>, Failed> {
         let begun = self.first.ask(move |scope| {
             let state = State::of(scope);
             let one = |file| {
@@ -203,80 +208,87 @@ impl Checking {
             let begun = files.into_iter().map(one).collect::<Result<Vec<_>, _>>()?;
             Ok::<_, Failure>((begun, Arc::clone(&state.hosted.files)))
         });
-        let (begun, files) = begun.ok_or_else(ended)??;
-        let one = |(path, got): (PathBuf, Receiver<Got>)| {
-            let got = hosted::wait(&got, || self.own.ended()).ok_or_else(ended)?;
-            got.map_err(|failed| failed.diagnostic())?;
-            Ok(read(&*files, &path.to_string_lossy())?)
-        };
-        begun.into_iter().map(one).collect()
+        let (begun, files) = begun.await?;
+        let mut all = Vec::with_capacity(begun.len());
+        for (path, got) in begun {
+            got.await.map_err(|failed| failed.diagnostic())?;
+            all.push(read(&*files, &path.to_string_lossy())?);
+        }
+        Ok(all)
     }
 
     /// The bed of the music of the video.
-    pub(super) fn bed(&self, SnapshotMusic { track, seed }: &SnapshotMusic) -> Result<Bed, Failed> {
+    pub(super) async fn bed(
+        &self,
+        SnapshotMusic { track, seed }: &SnapshotMusic,
+    ) -> Result<Arc<Bed>, Failed> {
         let files = stems::pick(track, seed).map_err(no_music)?.files;
         let hosted = files.iter().map(|file| hosted_file(file, self.cloud.as_deref())).collect();
-        let stems = self.hosted(hosted)?.into_iter().zip(&files);
+        let stems = self.hosted(hosted).await?.into_iter().zip(&files);
         let stems = stems.map(|(wav, file)| stems::samples(&wav, &file.name).map_err(no_music));
         let stems = stems.collect::<Result<_, _>>()?;
-        Bed::of(track, stems, Mix::DEFAULT, &Ducks::DEFAULT).map_err(no_music)
+        Bed::of(track, stems, Mix::DEFAULT, &Ducks::DEFAULT).map(Arc::new).map_err(no_music)
     }
 
     /// `aula export`: checks the video as `aula check` does, with each open move an error, and stops on an error. Then it
     /// narrates the script, draws each chapter on the narration, mixes the sound, and writes one MP4 file (H.264 and AAC).
-    pub(super) fn export(&self, cwd: &str, command: &Command) -> Result<CheckEnd, Failed> {
-        let selected = self.select(command.name, command.video.as_deref(), true)?;
+    pub(super) async fn export(&self, cwd: &str, command: &Command) -> Result<CheckEnd, Failed> {
+        let selected = self.select(command.name, command.video.as_deref(), true).await?;
         let id = selected.one()?;
-        let loaded = self.load_one(&selected, None)?;
+        let loaded = self.load_one(&selected, None).await?;
         let out = mp4_file(cwd, command.positional.first().map_or("", String::as_str))?;
         let format = VideoFormat::new(command.resolution, command.fps);
         holds_clip(&self.kept, format)?;
         let language = self.project.declared.json.language;
         let asked = command.narrator.as_deref();
-        let server = self.speech_server(command)?;
-        let voice = self.narrator(id, asked, &loaded.look.narrator, server.as_ref())?;
+        let server = self.speech_server(command).await?;
+        let voice = self.narrator(id, asked, &loaded.look.narrator, server.as_ref()).await?;
         let (names, look) = (loaded.names.clone(), loaded.look.clone());
         let background = loaded.background.clone();
-        let (CheckEnd { mut lines, ok }, cues) = self.before(id, loaded)?;
+        let (CheckEnd { mut lines, ok }, cues) = self.before(id, loaded).await?;
         if !ok {
             lines.push(stopped_line(id));
             return Ok(CheckEnd { lines, ok: false });
         }
         // The rest takes long: the person reads the warnings before it.
-        self.say(&lines)?;
-        self.may_change()?;
-        let command_of = || self.ffmpeg();
-        let ffmpeg = Ffmpeg { command: &command_of, stop: &self.stop };
-        ffmpeg.starts()?;
+        self.say(&lines).await?;
+        self.may_change().await?;
+        let command_of = || self.ffmpeg().boxed_local();
+        let ffmpeg = Ffmpeg { command: &command_of, stop: Arc::clone(&self.stop) };
+        ffmpeg.starts().await?;
 
         let work = self.work_folder()?;
-        let narrated = self.narrated(&cues, &voice, server.as_ref())?;
+        let narrated = self.narrated(&cues, &voice, server.as_ref()).await?;
         let time = |CueSpeech { samples, words, sentences }: &CueSpeech| CueTime {
             samples: samples.len() as u32,
             words: words.clone(),
             sentences: sentences.clone(),
             spoken: None,
         };
-        let timed = |own: &Vec<CueSpeech>| own.iter().map(time).collect();
+        let timed = |own: &Arc<Vec<CueSpeech>>| own.iter().map(time).collect();
         let drew =
             |at: usize, ok| self.told(drawn_line(at + 1, names.len(), &names[at], ok), false);
-        let drawn = self.drawn(id, cues.into_iter().zip(narrated.iter().map(timed)), drew)?;
+        let drawn = self.drawn(id, cues.into_iter().zip(narrated.iter().map(timed)), drew).await?;
         let chapters = match drawn {
             Ok(chapters) => chapters,
             Err(problems) => {
                 return Ok(CheckEnd { lines: report::error_lines(&problems), ok: false });
             }
         };
-        let bed = look.music.as_ref().map(|music| self.bed(music)).transpose()?;
+        let bed = match &look.music {
+            Some(music) => Some(self.bed(music).await?),
+            None => None,
+        };
         let count = chapters.len();
         let mixes =
             chapters.iter().zip(&narrated).enumerate().map(|(index, ((timeline, _), own))| {
-                let bed = bed.as_ref();
-                let work =
-                    move || mixed(bed, &timeline.chapter, own, (index, count)).map_err(no_music);
-                Piece { memory: mix_memory(timeline.chapter.samples as u32), work }
+                let (bed, own) = (bed.clone(), Arc::clone(own));
+                let chapter = timeline.chapter.clone();
+                self.runner.run(mix_memory(chapter.samples as u32), move || {
+                    mixed(bed.as_deref(), &chapter, &own, (index, count)).map_err(no_music)
+                })
             });
-        let mixes = self.works().at_once(mixes)?;
+        let mixes = in_order(mixes).await?;
         let parts = chapters.iter().zip(&mixes);
         let parts: Vec<_> = parts
             .map(|((timeline, _), samples)| Part {
@@ -286,7 +298,8 @@ impl Checking {
             .collect();
         let sound = join(&parts);
 
-        let (timelines, scenes): (Vec<_>, Vec<_>) = chapters.into_iter().unzip();
+        let chapters = chapters.into_iter().map(|(timeline, scene)| (timeline, Arc::new(scene)));
+        let (timelines, scenes): (Vec<_>, Vec<_>) = chapters.unzip();
         let timelines: Vec<_> =
             timelines.into_iter().map(|one| Timed::Drawn(one.chapter)).collect();
         let all = captioned(&timelines, format.fps.into(), FrontEnd::of(language));
@@ -305,8 +318,9 @@ impl Checking {
             language,
         };
         let file = Mp4 { out: &out, format, captions: command.captions };
-        let Made { seconds, srt } =
-            file.write(film, &*self.files, &work, &ffmpeg, &self.works(), &|_| {})?;
+        let did: Arc<dyn Fn(Did) + Send + Sync> = Arc::new(|_| {});
+        let written = file.write(film, &*self.files, &work, &ffmpeg, &self.runner, &did);
+        let Made { seconds, srt } = written.await?;
         let music = look.music.as_ref().map(|music| music.track.as_str());
         let mut lines = vec![result_line(&out, seconds, asked, music)];
         lines.extend(srt);

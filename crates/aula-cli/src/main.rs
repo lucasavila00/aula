@@ -281,16 +281,14 @@ fn player(command: &Command) -> Result<i32, Box<dyn Error>> {
 fn export_of_cloud(command: &Command) -> Result<i32, Box<dyn Error>> {
     lower_priority()?;
     let Env { cwd, temp, .. } = environment()?;
-    let say = |line: &str| {
+    let say: fn(&str) = |line| {
         // A closed output does not stop the work.
         let _ = print(io::stdout().lock(), &format!("{line}\n"));
     };
     let ffmpeg = || process::Command::new("ffmpeg");
+    let files = Arc::new(Disk::default());
     let kept = Arc::new(Kept::new(machine::cores()?, machine::memory(false)));
-    let made = export_cloud(
-        command,
-        &ExportCloud { files: &Disk::default(), cwd, temp, kept, ffmpeg: &ffmpeg, say: &say },
-    );
+    let made = export_cloud(command, &ExportCloud { files, cwd, temp, kept, ffmpeg, say });
     match made {
         Ok(()) => Ok(0),
         Err(problems) => {
