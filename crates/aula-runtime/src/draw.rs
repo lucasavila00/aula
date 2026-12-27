@@ -64,7 +64,7 @@ pub struct Pictures<'a> {
     pub scene: &'a Scene,
     /// The folder of the pictures of the chapter.
     pub out: &'a str,
-    pub page: Sheet,
+    pub page: &'a Sheet,
     /// Draw the dashed guide of the safe area on each picture.
     pub guides: bool,
 }
@@ -83,9 +83,9 @@ pub fn pictures(
     let mut drawn = Vec::with_capacity(tiles.len());
     for Tile { name, frame, embed } in tiles {
         stop()?;
-        let mut picture = scene.still(frame, pictures.guides);
+        let mut picture = scene.still(*frame, pictures.guides);
         if let Some(TileEmbed { picture: file, lines }) = embed {
-            let file = file.map(|file| read(files, &file_of(&file)?)).transpose()?;
+            let file = file.as_ref().map(|file| read(files, &file_of(file)?)).transpose()?;
             let lines: Vec<&str> = lines.iter().map(String::as_str).collect();
             picture = embed_still(&picture, file.as_deref(), &lines)?;
         }
@@ -95,7 +95,7 @@ pub fn pictures(
     let folder = Path::new(pictures.out).join(folder);
     make_folder(files, &folder)?;
     let tiles: Vec<_> = drawn.iter().map(|(name, picture)| (name.as_str(), picture)).collect();
-    let sheet = sheet(&tiles, (cols, rows), (width, height))?;
+    let sheet = sheet(&tiles, (*cols, *rows), (*width, *height))?;
     for (name, picture) in drawn {
         stop()?;
         write(files, &folder.join(format!("{name}.png")), &png(picture))?;
@@ -122,7 +122,7 @@ pub fn make_folder(files: &dyn Files, folder: &Path) -> Result<(), Failure> {
 /// Starts ffmpeg.
 pub struct Encoder<'a> {
     /// It has its arguments.
-    pub ffmpeg: Command,
+    pub ffmpeg: &'a mut Command,
     pub stop: &'a Stop,
 }
 

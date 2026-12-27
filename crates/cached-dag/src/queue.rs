@@ -424,7 +424,16 @@ mod tests {
         fn memory(&self) -> u64 {
             self.0
         }
-        fn run(self, (): &()) -> Result<(), crate::Error> {
+        fn file(&self, (): &()) -> Option<std::path::PathBuf> {
+            None
+        }
+        fn bytes((): &()) -> Result<Vec<u8>, crate::Error> {
+            Ok(vec![])
+        }
+        fn read(&self, _: &[u8]) -> Result<(), crate::Error> {
+            Ok(())
+        }
+        fn run(&mut self, (): &()) -> Result<(), crate::Error> {
             Ok(())
         }
     }
