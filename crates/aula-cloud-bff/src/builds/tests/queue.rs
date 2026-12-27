@@ -175,12 +175,19 @@ async fn a_killed_server_loses_no_build() {
 
     let other = install.other_server();
     install.runs(&first, 1).await;
+    // The log of a killed server can miss the lines of its last second.
+    let id = install.build(&first, 1).await;
+    let line = format!("commit {first} One");
+    until(SOON, "the line of the commit in the log", async || {
+        install.log(&id).await.contains(&line)
+    })
+    .await;
     install.kill(other);
 
     // The next server ends the first build when it starts, and the next build is before the two others.
     let other = install.other_server();
     install.runs(&first, 2).await;
-    let (state, error) = install.ended(&install.build(&first, 1).await).await;
+    let (state, error) = install.ended(&id).await;
     assert_eq!(state, "Stopped");
     assert!(error.ends_with("Build 2 of the commit starts by itself."), "{error}");
     let [b, c] = waiting;
@@ -209,9 +216,9 @@ async fn a_killed_server_loses_no_build() {
     assert_eq!(order, [first.clone(), second, third]);
     // The log of the first build has the lines from before the end of its server, then why it ended.
     install.kept_logs().await;
-    let lines = install.server.log(&install.build(&first, 1).await, 0).await.unwrap().0;
+    let lines = install.server.log(&id, 0).await.unwrap().0;
     let texts: Vec<_> = lines.iter().filter_map(|line| line.text.as_deref()).collect();
-    let start = ["the build has a place to run", &format!("commit {first} One")];
+    let start = ["the build has a place to run", &line];
     assert!(texts.windows(2).any(|two| two == start), "{texts:?}");
     let last = lines.last().unwrap();
     assert_eq!(last.level, Some(LogLevel::Error));
