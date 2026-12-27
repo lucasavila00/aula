@@ -5,7 +5,7 @@
 //! step. A step is JSON. Its answer is JSON too, with a list of files.
 
 use std::cell::Cell;
-use std::collections::{BTreeMap, VecDeque};
+use std::collections::BTreeMap;
 use std::io::{self, ErrorKind};
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::PathBuf;
@@ -22,6 +22,7 @@ use crate::host::serve;
 use crate::kept::Kept;
 use crate::limits::Own;
 use crate::modules::Modules;
+use crate::order::Order;
 use crate::project::Project;
 use crate::run::{Printed, Start, State, ended, in_isolate, load, string, text_of};
 use crate::runner::{defect, received};
@@ -78,6 +79,9 @@ pub struct Answer {
 type Got = Result<Answer, String>;
 
 struct Task {
+    order: Order,
+    /// Its number, in the order of the arrival.
+    number: u64,
     step: String,
     answer: Sender<Got>,
 }
@@ -85,7 +89,8 @@ struct Task {
 /// The steps that wait, and the isolates.
 #[derive(Default)]
 struct Work {
-    waiting: VecDeque<Task>,
+    waiting: Vec<Task>,
+    last: u64,
     /// The number of steps with no answer.
     open: usize,
     threads: Vec<JoinHandle<()>>,
@@ -155,15 +160,17 @@ impl Pool {
         self.work.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    /// Gives `step` to an isolate: its answer. The step starts also when no one awaits the answer yet.
-    pub fn step(self: &Arc<Self>, step: String) -> impl Future<Output = Got> + use<> {
+    /// Gives `step` to an isolate: its answer. `order` is its place in the command. The step starts also when no one awaits the answer yet.
+    pub fn step(self: &Arc<Self>, order: Order, step: String) -> impl Future<Output = Got> + use<> {
         let (answer, got) = channel();
         let mut work = self.work();
         if !work.ended {
             work.open += 1;
-            work.waiting.push_back(Task { step, answer });
+            work.last += 1;
+            let number = work.last;
+            work.waiting.push(Task { order, number, step, answer });
             self.grow(&mut work);
-            self.kept.gate.add_step(self.own.run);
+            self.kept.gate.add_step(self.own.run, order);
         }
         received(got)
     }
@@ -178,9 +185,12 @@ impl Pool {
         }
     }
 
-    /// The step that the gate started. `None`: the run ended.
+    /// The next step, in the order of the gate, which started one. `None`: the run ended.
     fn next(&self) -> Option<Task> {
-        self.work().waiting.pop_front()
+        let mut work = self.work();
+        let turn = |(_, one): &(usize, &Task)| self.kept.gate.turn(one.order, one.number);
+        let (at, _) = work.waiting.iter().enumerate().min_by_key(turn)?;
+        Some(work.waiting.remove(at))
     }
 
     /// Gives `got` to the one that waits for the step.
@@ -218,7 +228,7 @@ impl Pool {
         isolate: &Isolate<'_>,
         open: &Cell<Option<Sender<Got>>>,
     ) -> Result<(), RunError> {
-        let Some(Task { step, answer }) = self.next() else { return Ok(()) };
+        let Some(Task { step, answer, .. }) = self.next() else { return Ok(()) };
         open.set(Some(answer));
         let start = Start {
             host: Box::new(Worker { env: self.env.clone(), files: Arc::clone(&self.files) }),
@@ -250,7 +260,7 @@ impl Pool {
                 if last || !isolate.next_step(|| self.own.ended()) {
                     return Ok(());
                 }
-                let Some(Task { step, answer }) = self.next() else { return Ok(()) };
+                let Some(Task { step, answer, .. }) = self.next() else { return Ok(()) };
                 open.set(Some(answer));
                 now = step;
                 clock.start();
