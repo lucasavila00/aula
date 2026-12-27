@@ -18,6 +18,7 @@ crate with the macros `builds`, `drafts` and `versions`.
 | `jobs` | The rows of the queue |
 | `new_build` | A new build with its job, and the hourly limit of a person |
 | `log`, `stored` | The log of a job, and the other files of a build in the bucket |
+| `exports` | The id and the file of an MP4 file of a video |
 | `activity` | The row of an action of a person or an agent |
 | `players` | The keys of the player of each aula version |
 

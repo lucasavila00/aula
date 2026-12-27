@@ -6,8 +6,8 @@ A person can retry each failed commit, and a crash of the server loses no build.
 
 The git + build server runs jobs. A job is one row of the table `jobs` and one function, which runs from the start to the end.
 
-- A build is the only kind of job.
-- `jobs` has what each job has: who asked for it, its place, its state, its step, its times and its log. The table of the kind has only the rest: `builds` has the commit and the site.
+- There are two kinds of job: a build, and the export of an MP4 file.
+- `jobs` has what each job has: who asked for it, its place, its state, its step, its times and its log. The table of the kind has only the rest: `builds` has the commit and the site, and `exports` has the video and the options of the file.
 - The queue does not know a kind. It gives the job to the code of its kind ([`jobs.rs`](../../crates/aula-cloud-git-build/src/jobs.rs)). The kinds are a list in the code, and there is no plug-in system.
 - A job is `queued`, then `running`, and ends as `passed`, `failed`, `refused` or `stopped`. An ended job never changes.
 
@@ -16,6 +16,13 @@ The git + build server runs jobs. A job is one row of the table `jobs` and one f
 - A build that does not pass gives no links.
 - **Retry** makes a new build of the same commit, and runs the function from the start. It makes only the files that are not stored. A failed retry leaves the links of the last passed build.
 - **Publish** copies the result of the passed build of the draft. It runs no build.
+
+## An export
+
+- The program of the version that built the video makes the file (`aula export-cloud`), from the files of the build in the bucket. So it runs no code of the project.
+- Each request has its own file. A request that failed stays as it is: a person asks again.
+- After a stop of the server, the same request gets the next job.
+- The hourly limit of the builds does not count it.
 
 ## The first build of a commit
 
@@ -37,7 +44,7 @@ A task writes to the rows of its job only while the job is `running`. So the fir
 
 ## A job that the server stopped
 
-When the server stops, its jobs end as `stopped`. The same transaction puts one new job with the same work at the top of the queue, for the same person. For a build, it is the next build of the commit.
+When the server stops, its jobs end as `stopped`. The same transaction puts one new job with the same work at the top of the queue, for the same person. For a build, it is the next build of the commit. For an export, the request points to the new job.
 
 A step stops at once. The sentences that are complete stay in the volume `builds`, and the next build makes only the others.
 
@@ -50,9 +57,9 @@ One server has the queue ([ADR 46](46-cloud-server.md)). So a job that is `runni
 
 ## The stop by a person
 
-Each signed-in person can stop or restart a build that waits or runs.
+Each signed-in person can stop or restart a build that waits or runs, and can stop an export.
 
 - A stop is always a kill. **Restart** also puts a new build in the queue, for the person who asks.
 - An agent has no tool for this.
 
-`git` and aula each lead a process group. The server kills the group at each end of a build, so no process stays.
+`git` and aula each lead a process group. The server kills the group at each end of a job, so no process stays.

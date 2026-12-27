@@ -3,7 +3,7 @@
 <!-- cargo-rdme start -->
 
 The git + build server of aula-cloud: the git repositories, what comes after a push, the queue, and the steps of a
-build. `docs/adr/46-cloud-server.md` has its design.
+build and of an export. `docs/adr/46-cloud-server.md` has its design.
 
 It is a separate crate because an install has one copy of it, with a volume, and more than one copy of the frontend
 server (`crates/aula-cloud-bff`). The two share the rows and the bucket (`crates/aula-cloud-store`). It answers only
@@ -15,6 +15,9 @@ reach it. The library is only for the tests of the frontend server, which start 
 `aula-cloud-git-build <settings file>`, with the password of the database in `DATABASE_PASSWORD`, and the access key
 of the bucket in `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY`. `crates/aula-cloud-store/example/aula-cloud.jsonc`
 has each setting: the two servers read the same file. It listens on the port 8080. It ships only as a Docker image: `pnpm build:cloud-images`.
+
+The image has the `ffmpeg` of Alpine Linux for the MP4 files: a separate program with the license GPL 3.
+`docs/cloud/install.md` has the links to its source and to the text of its license.
 
 ## The two volumes
 
@@ -28,7 +31,7 @@ and the old data stays.
 | `data` | `aula-cloud.lock` | An empty file. The server that runs has its lock: a second one does not start. |
 | `builds` | `cache/` | The asset cache of all builds: the CDN files, the speech of each sentence and its times (`docs/contracts/stored-data.md`). |
 | `builds` | `programs/aula-<version>/` | The aula program of each version that a project pins, with its TypeScript. |
-| `builds` | `tmp/` | The work folder of each build. |
+| `builds` | `tmp/` | The work folder of each build and of each export. |
 
 ## The code
 
@@ -36,7 +39,8 @@ and the old data stays.
 that moved, and `copy_from_git` of `drafts.rs` writes its rows: `versions.rs` has those of `main`. `checks.rs`
 compares git with the rows at the start and then each minute, and calls `follow` for what is different. `queue.rs`
 runs the jobs that wait: it reads the rows each second. `jobs.rs` gives a job to the code of its kind. `making.rs` is
-the kind build: it makes one build, and `sites.rs` puts its new files in the bucket. `aula build-cloud` asks the speech server
+the kind build: it makes one build, and `sites.rs` puts its new files in the bucket. `exporting.rs` is the kind export: it
+makes one MP4 file. `aula build-cloud` asks the speech server
 (`docs/contracts/speech-server.md`): `speechServerUrl` of the settings has its URL.
 
 ## Change a query

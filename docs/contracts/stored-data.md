@@ -109,17 +109,18 @@ A kind and its fields never change and are never removed, because rows have them
 
 ### `jobs`
 
-One row for each job of the git + build server. The rows are its queue ([ADR 39](../adr/39-cloud-build-states.md)). The table of the kind has the rest of the job: [`builds`](#builds) for a build.
+One row for each job of the git + build server. The rows are its queue ([ADR 39](../adr/39-cloud-build-states.md)). The table of the kind has the rest of the job: [`builds`](#builds) for a build, and [`exports`](#exports) for an MP4 file.
 
 | Column | Type | Null | Meaning |
 | --- | --- | --- | --- |
-| `id` | `TEXT`, primary key | No | For a build: `<build id>` |
-| `kind` | `TEXT` | No | What the job makes. `build` is the only kind. |
+| `id` | `TEXT`, primary key | No | For a build: `<build id>`. For an export: a UUID. |
+| `kind` | `TEXT` | No | What the job makes. `build`: the site of a commit. `export`: an MP4 file. |
 | `project` | `TEXT`, foreign key of `projects` | No | `<project>` |
 | `asked_by` | `TEXT`, foreign key of `people` | No | The person who asked for the job. For a build: who pushed, retried or published. |
 | `platform` | `TEXT` | No | `web`: the person did it on a page. `mcp`: their agent did it with a tool, or pushed. |
 | `state` | `TEXT` | No | A `BuildState` (see [The states of a job](#the-states-of-a-job)). |
 | `step` | `TEXT` | Yes | What a running job does, for example `npm ci`, or did when it failed or stopped. |
+| `percent` | `BIGINT` | Yes | How much of its work a running export did, from 0 to 100. It is null before the first picture, and for a build. |
 | `error` | `TEXT` | Yes | The first line of the first error of a job that did not pass. |
 | `created_at` | `TIMESTAMPTZ` | No | The time of the row. For a push, it is the time of the push. |
 | `queued_at` | `TIMESTAMPTZ` | Yes | The time when the job went in the queue. It is null for a refused job, and for a publish, which has no run. |
@@ -174,6 +175,30 @@ The number `n` is unique for each project and commit: the build id has the three
 | --- | --- | --- |
 | `builds_commit` | `"commit"`, `n` | No |
 | `builds_site` | `site` | No |
+
+### `exports`
+
+One row for each request for the MP4 file of a video. Each request has its own file, also when two requests are equal. One transaction writes the row and [its job](#jobs), which has the project, the person, the state and the times.
+
+| Column | Type | Null | Meaning |
+| --- | --- | --- | --- |
+| `id` | `TEXT`, primary key | No | A UUID. It names the file in the bucket, and it is in the links. |
+| `job` | `TEXT`, unique, foreign key of `jobs` | No | The job that makes the file. After a stop of the server, the row gets the next job. |
+| `build` | `TEXT`, foreign key of `builds` | No | The build that has the video: the newest one of the commit that passed, at the time of the request. |
+| `video` | `TEXT` | No | The id of the video. |
+| `narrator` | `TEXT` | No | The id of the voice. |
+| `height` | `BIGINT` | No | 720 or 1080. |
+| `fps` | `BIGINT` | No | 30 or 60. |
+| `captions` | `TEXT` | No | `track`, `picture` or `off`. |
+| `asked_at` | `TIMESTAMPTZ` | No | The time of the request. |
+| `size` | `BIGINT` | Yes | The bytes of the file. It is null before the file is there. |
+| `expires_at` | `TIMESTAMPTZ` | Yes | The end of the 7 days of the file. It is null when `size` is null. |
+
+A file is expired after `expires_at`, or when the bucket does not have it any more. The row stays.
+
+| Index | Columns | Unique |
+| --- | --- | --- |
+| `exports_asked_at` | `asked_at`, `id` | No |
 
 ### `drafts`
 
@@ -351,7 +376,7 @@ The id of an MCP client is not in a table. It is the registration of the client 
 
 ## The bucket
 
-An object has only bytes. The database decides who gets it. A key never gets other bytes, and no object is deleted.
+An object has only bytes. The database decides who gets it. A key never gets other bytes, and aula-cloud deletes no object. The operator can give the bucket a rule that deletes [the old files of `exports/`](../cloud/install.md#the-mp4-files).
 
 | Key | What it is | When a build writes it |
 | --- | --- | --- |
@@ -360,6 +385,7 @@ An object has only bytes. The database decides who gets it. A key never gets oth
 | `results/<hash>` | [The result of a build](#the-result-of-a-build). | Before the row of the build ends |
 | `sites/<hash>` | [The site file](#the-files-of-a-build). | After all the files of its videos, and before the row of the build ends |
 | `logs/<hash>` | [The log of a job](#the-log-of-a-job). | After the end of the job |
+| `exports/<id>.mp4` | [An MP4 file](#exports). | Not a build: the job of the export, before its row ends |
 | `player/<aula version>/<path>` | One file of [the player of an aula version](build-play.md#the-player-of-a-version). | The first build of that version |
 | `player/<aula version>.json` | The list of the files of that player: a [`PlayerList`](../../crates/aula-contract/src/lib.rs), serde JSON. If it exists, all the files are there. | After all the files of the player |
 | `cdn/<key>` | A copy of a CDN file. | When the build needs it, or at the first request |
@@ -473,7 +499,7 @@ The column `state` of `jobs` is a [`BuildState`](../../crates/aula-cloud-contrac
 | --- | --- | --- | --- |
 | `queued` | No | It waits for a place of `buildsAtOnce`. | |
 | `running` | No | It has a place. | |
-| `passed` | Yes | The job made what the person asked for: a build made its site. | |
+| `passed` | Yes | The job made what the person asked for: a build made its site, or an export made its file. | |
 | `failed` | Yes | The video or the project is wrong. | A new commit fixes it. |
 | `stopped` | Yes | A person stopped the job (`stopped_by`), or the install did: its server stopped, for example in a deploy or a crash, or the job came to a deadline. | They retry it. After a stop of the server, the first line of the error says if the next job starts by itself. |
 | `refused` | Yes | The person has no build left in this hour (`buildsPerPersonPerHour`). | They retry the build at the time that the text gives. |
