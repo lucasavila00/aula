@@ -40,8 +40,8 @@ CREATE TABLE projects (
   CHECK ((visibility_by IS NULL) = (visibility_at IS NULL))
 );
 
--- The link id of each video that was published: the end of its link /v/<link id>. The publish writes it, and a row never
--- changes: a link id is of one project forever, as an address.
+-- The link id of each video of a build that passed: the end of its link /v/<link id>. The end of the build writes it, and a
+-- row never changes: a link id is of one project forever, as an address.
 CREATE TABLE link_ids (
   link_id TEXT PRIMARY KEY,
   project TEXT NOT NULL REFERENCES projects (id)

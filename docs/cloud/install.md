@@ -37,8 +37,8 @@ The servers must reach these addresses:
 | The issuer | The frontend server | The sign-in. |
 | The URL of the app | The git + build server | A build downloads its voice files from the app, as a browser does. |
 | The speech server | The git + build server | The list of its voices, and the audio of the videos. |
-| `registry.npmjs.org` | The git + build server | The packages of a project, and the program of each version of aula. |
-| aula's CDN: the constant `HOSTED_ORIGIN` in [`lib.rs`](../../crates/aula-cdn/src/lib.rs) | The frontend server | The voice files and the music. |
+| npm: the setting `npmRegistryUrl` | The git + build server | The packages of a project, and the program of each version of aula. |
+| aula's CDN: the setting `cdnUrl` | The frontend server | The voice files and the music. |
 
 ## Install it
 
@@ -141,7 +141,7 @@ The person with the email of `FORCED_ADMIN_EMAIL` is always an admin, and nobody
 
 ## The settings
 
-The two servers read one file, `aula-cloud.jsonc`, one time, when they start. Each setting is necessary, but not `speechServerUrl`.
+The two servers read one file, `aula-cloud.jsonc`, one time, when they start. Each setting is necessary, but not `speechServerUrl`. A server does not start when a setting is missing or wrong, and the error names it.
 
 | Setting | Which server uses it | What it is |
 | --- | --- | --- |
@@ -153,17 +153,26 @@ The two servers read one file, `aula-cloud.jsonc`, one time, when they start. Ea
 | `s3.bucketName` | The two | The name of the bucket. |
 | `limits.buildsPerPersonPerHour` | The two | The builds that one person starts in one hour. A retry and a restart are builds too. An export of an MP4 file is not. |
 | `limits.buildsAtOnce` | The two | The builds and the exports of MP4 files that run at the same time. The next one waits. |
+| `limits.speechRequestsAtOnce` | The git + build server | The sentences that all the builds and [the narration URLs](../adr/65-two-access-levels.md#a-narration-url) together ask of [the speech server](#the-speech-server) at the same time. The next one waits. |
+| `limits.exportDays` | The git + build server | The days that people can download [an MP4 file](#the-mp4-files). The rule of the bucket must have the same number. |
+| `limits.maxProjectMediaMegabytes` | The git + build server | The clips and the pictures of all the videos of one project together, in MB. A build with more fails. |
+| `limits.maxFileMegabytes` | The git + build server | The largest file in a push, in MB. A push with a larger one is refused. Git keeps each file for ever, in the volume `data`. |
 | `oidcIssuerUrl` | The frontend server | The URL of the OIDC issuer, as its discovery document gives it. |
 | `oidcClientId` | The frontend server | The client of the app at the issuer. |
 | `gitBuildUrl` | The frontend server | The URL of the git + build server, for example `http://aula-cloud-git-build:8080`. |
+| `cdnUrl` | The frontend server | The URL of aula's CDN, which has the voice files and the music. Keep the value of the example. |
 | `limits.gitTokensPerPersonPerHour` | The frontend server | The git write tokens that one person gets in one hour, from the MCP tool `remote`. |
 | `limits.mcpToolCallsPerPersonPerHour` | The frontend server | The MCP tool calls of one person in one hour. |
 | `dataFolder` | The git + build server | The folder of the volume `data` in the container. Keep `/data`. |
 | `repositoriesFolderName` | The git + build server | The name of the folder of the git repositories in `dataFolder`, for example `repositories-054`. |
 | `buildsFolder` | The git + build server | The folder of the volume `builds` in the container. Keep `/builds`. |
+| `cache.speech` | The git + build server | The limits of [the folder](../contracts/stored-data.md#the-size-of-the-asset-cache) of the speech of the sentences, for example `{ "maxGigabytes": 10, "unusedDays": 90 }`. A file goes when no build used it for `unusedDays`. When the folder is larger than `maxGigabytes`, the files with the oldest last use go. |
+| `cache.times` | The git + build server | The same for the predicted times of the sentences. |
+| `cache.measured` | The git + build server | The same for the measured times of the speech. |
+| `npmRegistryUrl` | The git + build server | The URL of npm, which has the packages of the projects and the program of each version of aula. It ends with `/`. Keep the value of the example. |
 | `speechServerUrl` | The git + build server | Optional: the URL of [the speech server](#the-speech-server). With no URL, the install has only the voice of aula. |
 
-Each limit is a whole number of 1 or more.
+Each limit of `limits` is a whole number of 1 or more. In `cache`, `maxGigabytes` is larger than 0, and `unusedDays` is a whole number of 3 or more: a file with a use in the last 2 days always stays.
 
 `repositoriesFolderName` is one name, with no `/`, and not `..`. The servers make the database and the folder when they do not exist. Change the name of the database and that of the folder together: they belong to [one set of data](#start-with-no-data).
 
@@ -253,18 +262,18 @@ docker run --detach --name s3 --restart unless-stopped \
 - The bucket must be there before the servers of aula-cloud start. The command above makes it.
 - Keep the bucket private. Only the servers of aula-cloud read it, and the frontend server checks who can watch.
 - The access key must be able to read and write the objects, and to list the bucket: with no `s3:ListBucket`, the frontend server does not start.
-- aula-cloud never deletes an object. The bucket deletes only [the MP4 files](#the-mp4-files), after 7 days.
+- aula-cloud never deletes an object. The bucket deletes only [the MP4 files](#the-mp4-files), after `limits.exportDays`.
 
 ### The MP4 files
 
-A person can download a video as an MP4 file: their agent gives [a link](../contracts/public-urls.md#the-link-of-an-mp4-file) in the chat, or they open the page **Downloads**. The file is in the bucket, in `exports/`, and people can download it for 7 days. Then aula-cloud shows it as expired. To delete the old files, give the bucket one lifecycle rule:
+A person can download a video as an MP4 file: their agent gives [a link](../contracts/public-urls.md#the-link-of-an-mp4-file) in the chat, or they open the page **Downloads**. The file is in the bucket, in `exports/`, and people can download it for `limits.exportDays` of [the settings](#the-settings). Then aula-cloud shows it as expired. To delete the old files, give the bucket one lifecycle rule. **The rule must have the same number of days as `limits.exportDays`:** when you change one, change the other one too.
 
 | Setting of the rule | Value |
 | --- | --- |
 | Prefix | `exports/` |
-| Expiration | 7 days |
+| Expiration | The number of `limits.exportDays`, for example 7 days |
 
-For example, with the AWS command line:
+For example, with the AWS command line and 7 days:
 
 ```bash
 aws s3api put-bucket-lifecycle-configuration --bucket aula-cloud --lifecycle-configuration \
@@ -326,6 +335,7 @@ docker run --detach --name phonon-native-en --restart unless-stopped \
 ```
 
 - When it starts for the first time, it downloads its voices (71 MB) into the volume. The volume needs no backup.
+- Set `limits.speechRequestsAtOnce` to the number of requests that the server, or the provider that you pay, permits at the same time.
 - Set `speechServerUrl` to its URL: `http://phonon-native-en:8080`. The container of the git + build server must reach this URL: `localhost` is the container itself.
 - A speech server has no authentication. Keep it in a private network.
 
@@ -355,7 +365,7 @@ Only one git + build server can use the volumes. A second one on the same `data`
 
 ### The size of the volume `builds`
 
-The server removes the speech and the times that no build used for a long time. They take 11 GB at most ([the numbers](../contracts/stored-data.md#the-size-of-the-asset-cache)). It never removes the sounds of the speech server, the voice and music files or the `aula` programs, so the volume needs more space than this.
+The server removes the speech and the times that no build used for a long time. The setting `cache` gives the largest size of each folder: 11 GB together in the example. It never removes the sounds of the speech server, the voice and music files or the `aula` programs, so the volume needs more space than this.
 
 ### The cost of a lost volume
 
@@ -413,7 +423,7 @@ docker run --rm --volume aula-cloud-data:/data --volume "$PWD:/backup:ro" \
   alpine tar -xzf /backup/aula-cloud-data.tar.gz -C /data
 ```
 
-An object of the bucket never changes. The bucket deletes only [the MP4 files](#the-mp4-files), after 7 days, and they need no backup. So the backup of the bucket can be of a later moment than that of the database, but not of an earlier one.
+An object of the bucket never changes. The bucket deletes only [the MP4 files](#the-mp4-files), after `limits.exportDays`, and they need no backup. So the backup of the bucket can be of a later moment than that of the database, but not of an earlier one.
 
 ## Start with no data
 

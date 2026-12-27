@@ -103,8 +103,10 @@ pub fn assets() -> &'static Path {
 
 /// Runs `aula <args>` in `folder`, as a person does.
 pub fn by_hand(folder: &Path, args: &[&str], cache: &Path) {
-    let ran = Command::new(aula()).args(args).current_dir(folder).env("AULA_CACHE", cache).output();
-    let ran = ran.unwrap();
+    let mut aula = Command::new(aula());
+    // Not the settings of the person who runs the tests.
+    aula.env("AULA_CACHE", cache).env("XDG_CONFIG_HOME", "/nonexistent");
+    let ran = aula.args(args).current_dir(folder).output().unwrap();
     assert!(ran.status.success(), "{ran:?}");
 }
 
@@ -214,6 +216,7 @@ impl Server {
             app: url("/"),
             cache: temp.path().join("cache"),
             language: NarrationLanguage::En,
+            speech_requests_at_once: 8.try_into().unwrap(),
         };
         let mut server =
             Self { temp, install, speech: url("/"), shared, files: project(Some(&app)) };

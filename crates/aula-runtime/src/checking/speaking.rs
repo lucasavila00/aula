@@ -7,7 +7,7 @@ use std::io::ErrorKind;
 use std::panic::resume_unwind;
 use std::path::PathBuf;
 use std::sync::Arc;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use aula_command::Command;
 use aula_contract::{
@@ -26,7 +26,7 @@ use crate::chapters::Failed;
 use crate::host::{Failure, write_first};
 use crate::run::State;
 use crate::runner::{in_order, joined};
-use crate::speech_server::{Answer, SpeechServer, Turn};
+use crate::speech_server::{Answer, Later, SpeechServer, Turn};
 use crate::voice::Narrator;
 
 /// The folder of the speech in the asset cache.
@@ -194,14 +194,17 @@ impl Checking {
             cache: Arc::clone(cache),
             hash,
             key,
-            start: Instant::now(),
         });
+        let mut busy = Duration::ZERO;
         loop {
             // A task of its own: it goes on to its end also when an error of another sentence drops this future.
-            let task = tokio::spawn(Arc::clone(&one).save());
+            let task = tokio::spawn(Arc::clone(&one).save(busy));
             let saved = joined(task).await.unwrap_or_else(|panic| resume_unwind(panic));
             match saved? {
-                Some(pause) => sleep(pause).await,
+                Some(later) => {
+                    sleep(later.pause).await;
+                    busy = later.busy;
+                }
                 None => return Ok(()),
             }
         }
@@ -217,18 +220,17 @@ struct Asked {
     cache: Arc<SpeechCache>,
     hash: String,
     key: SpeechKey,
-    start: Instant,
 }
 
 impl Asked {
-    /// Asks for the sound one time, and saves the speech. With a time, the server is busy: ask again after it. The sound has no
-    /// word times: they come from the speech of the voice of this computer.
-    async fn save(self: Arc<Self>) -> Result<Option<Duration>, Failed> {
-        let Self { server, narrator, cache, hash, key, start, .. } = &*self;
+    /// Asks for the sound one time, and saves the speech. With a `Later`, ask again. `busy` is that of the last one. The sound
+    /// has no word times: they come from the speech of the voice of this computer.
+    async fn save(self: Arc<Self>, busy: Duration) -> Result<Option<Later>, Failed> {
+        let Self { server, narrator, cache, hash, key, .. } = &*self;
         let SpeechKey { sentence, voice, .. } = key;
-        let sound = match server.sound(voice, &sentence.plain, *start).await? {
+        let sound = match server.sound(voice, &sentence.plain, busy).await? {
             Answer::Sound(sound) => sound,
-            Answer::Busy(pause) => return Ok(Some(pause)),
+            Answer::Later(later) => return Ok(Some(later)),
         };
         let own = narrator.sentence(sentence).await?;
         let speech = warped(&speech_wav(&sound)?, &sentence.plain, &own)?;
@@ -246,7 +248,7 @@ mod tests {
     use std::fs::{self, File, FileTimes};
     use std::time::{Duration, SystemTime};
 
-    use aula_results::{clean, storage};
+    use aula_results::{BUILT_IN, clean, storage};
 
     use super::*;
     use crate::Disk;
@@ -264,7 +266,8 @@ mod tests {
         let cache = SpeechCache { files: Arc::new(Disk::default()), folder };
         assert!(cache.has("found").unwrap());
         assert!(!cache.has("none").unwrap());
-        clean(&storage(asset_cache.path()), SystemTime::now(), &aula_results::Disk).unwrap();
+        clean(&storage(asset_cache.path(), &BUILT_IN), SystemTime::now(), &aula_results::Disk)
+            .unwrap();
         assert!(cache.folder.join("found").exists());
         assert!(!cache.folder.join("other").exists());
     }

@@ -214,11 +214,19 @@ async fn end(
     server: &GitBuild,
     id: &JobId,
     mut job: Job,
-    end: End,
+    mut end: End,
     steps: Steps,
 ) -> Result<(), Failure> {
-    let (times, news) = keep_end(server, &mut job, &end, steps).await?;
     let mut change = server.store.database.begin().await?;
+    if end.state == BuildState::Passed
+        && let Err(errors) = job.take(&mut change).await?
+    {
+        // A job that fails takes nothing.
+        change.rollback().await?;
+        change = server.store.database.begin().await?;
+        end = End { state: BuildState::Failed, errors };
+    }
+    let (times, news) = keep_end(server, &mut job, &end, steps).await?;
     if write_end(&mut change, id, &job, &end, &news).await? {
         change.commit().await?;
         tell_end(job.kind(), id, end.state, &end.errors, &times);

@@ -100,7 +100,7 @@ A published video has one link, `<app>/v/<link id>`. It is the same for each vis
 | Another `id`, title or folder of the video | The link stays the same. |
 | Another `linkId` | The new link opens the video. The old link opens nothing. |
 | The published version does not have the video | The link opens nothing. |
-| One project | The first project that publishes a `linkId` owns it forever. No other project can publish it. |
+| One project | The first project with a build that passed owns the `linkId`s of its videos forever, also when nobody publishes it. The build of another project with one of them fails. |
 
 The video of a commit is a [page of the app](#app-pages): `P/commit/<commit>/videos/<video>`.
 

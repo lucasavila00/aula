@@ -3,7 +3,7 @@
 //! project gets no address and no answer. The path of its URL can be a secret, so no text has it.
 
 use std::sync::Arc;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use aula_contract::{ServerVoice, SpeechRequest};
 use aula_diagnostic::Diagnostic;
@@ -18,10 +18,8 @@ use crate::network::{Client, Request, Response};
 use crate::outside::First;
 use crate::run::State;
 
-/// How many sentences it speaks at the same time for a build.
-const AT_ONCE: u32 = 8;
-/// The most time that a sentence waits for a server that says "try again later", and the seconds between two tries when it
-/// does not give them.
+/// The most time that a sentence waits after the answers "too many requests", and the seconds between two tries when the
+/// server does not give them.
 const BUSY: Duration = Duration::from_secs(120);
 const PAUSE: u64 = 5;
 /// The code of an error that the person who runs the server can fix, and not the author of the project.
@@ -36,6 +34,8 @@ pub struct SpeechServer {
     secret: String,
     client: Client,
     turns: Arc<Semaphore>,
+    /// The number of turns.
+    at_once: u32,
 }
 
 /// The turn of a sentence. It has it until its speech is saved.
@@ -45,8 +45,15 @@ pub type Turn = OwnedSemaphorePermit;
 pub enum Answer {
     /// The sound: a WAV file.
     Sound(Vec<u8>),
-    /// The server is busy: ask again after this time.
-    Busy(Duration),
+    /// The server has no place for the sentence now.
+    Later(Later),
+}
+
+/// When to ask for a sentence again.
+pub struct Later {
+    pub pause: Duration,
+    /// How long the sentence waits in all after the answers "too many requests".
+    pub busy: Duration,
 }
 
 fn broken(message: String) -> Diagnostic {
@@ -80,11 +87,13 @@ impl SpeechServer {
         });
         // The certificates and the proxies of the downloads.
         let client = first.ask(move |scope| {
-            let State { host, files, outside, .. } = State::of(scope);
-            outside.client(&mut **host, &**files)?.only(may_fetch)
+            let State { host, files, outside, own, .. } = State::of(scope);
+            let client = outside.client(&mut **host, &**files)?.only(may_fetch)?;
+            Ok::<_, Failure>((client, own.speech_requests_at_once.get()))
         });
-        let client = client.await?;
-        Ok(Self { url, secret, client, turns: Arc::new(Semaphore::new(AT_ONCE as usize)) })
+        let (client, at_once) = client.await?;
+        let turns = Arc::new(Semaphore::new(at_once as usize));
+        Ok(Self { url, secret, client, turns, at_once })
     }
 
     /// Waits for a turn. The sentences get one in the order in which they wait.
@@ -95,7 +104,7 @@ impl SpeechServer {
 
     /// Waits until no sentence has a turn.
     pub async fn quiet(&self) {
-        let _ = self.turns.acquire_many(AT_ONCE).await;
+        let _ = self.turns.acquire_many(self.at_once).await;
     }
 
     /// `text` with no secret: an error of the network and a page of a server can have the URL.
@@ -141,9 +150,9 @@ impl SpeechServer {
         Ok(server_voices(&body).map_err(wrong)?)
     }
 
-    /// Asks for the sound of `text` by `voice`, for a sentence that asked first at `start`. Ask again only after `Answer::Busy`
-    /// (a 429): after another failure, the provider of the voice can already have taken the money.
-    pub async fn sound(&self, voice: &str, text: &str, start: Instant) -> Result<Answer, Failed> {
+    /// Asks for the sound of `text` by `voice`. `busy` is that of the last `Later` of the sentence. Ask again only after
+    /// `Answer::Later`: after another failure, the provider of the voice can already have taken the money.
+    pub async fn sound(&self, voice: &str, text: &str, busy: Duration) -> Result<Answer, Failed> {
         let request = SpeechRequest { voice: voice.to_owned(), text: text.to_owned() };
         let request = serde_json::to_vec(&request).map_err(|why| broken(why.to_string()))?;
         let what = format!("the speech of \"{text}\" failed");
@@ -152,7 +161,11 @@ impl SpeechServer {
         let pause = Duration::from_secs(retry_after.unwrap_or(PAUSE).max(1));
         let error = match status {
             200 => return Ok(Answer::Sound(body)),
-            429 if start.elapsed().saturating_add(pause) <= BUSY => return Ok(Answer::Busy(pause)),
+            // Each sentence of a full server gets its turn: only the end of the run ends this wait.
+            202 => return Ok(Answer::Later(Later { pause, busy })),
+            429 if busy.saturating_add(pause) <= BUSY => {
+                return Ok(Answer::Later(Later { pause, busy: busy + pause }));
+            }
             422 => {
                 let why = self.why(&body);
                 let message = format!("the speech server refuses the sentence \"{text}\"{why}");

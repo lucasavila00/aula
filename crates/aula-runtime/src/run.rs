@@ -302,7 +302,7 @@ fn run_one(
     host: Box<dyn Host>,
     wrong: Option<Wrong>,
 ) -> (Result<i32, RunError>, Option<Wrong>, Box<dyn Host>) {
-    let own = Own::new(program.kept.new_run(), program.memory, program.step, program.stop.clone());
+    let own = Own::new(program);
     let project = Arc::default();
     let first = Start {
         modules: Modules::new(program.modules, program.entry),

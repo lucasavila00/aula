@@ -68,7 +68,7 @@ impl Install {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_sentence_is_paid_one_time_for_each_build_and_each_narration_url() {
-    let install = Install::new(10).await;
+    let mut install = Install::new(10).await;
     install.sign_in().await;
     let url = install.narration_url().await;
     let voices = install.says(install.http.get(format!("{url}/voices"))).await;
@@ -100,29 +100,13 @@ async fn a_sentence_is_paid_one_time_for_each_build_and_each_narration_url() {
 
     // Another project with the same sentences pays for none, also with no speech in the asset cache of aula.
     fs::remove_dir_all(builds.join("cache/aula-speech")).unwrap();
-    let server = &install.server;
-    server.create_project(&address("money"), "money", Actor::web(&ana())).await.unwrap();
-    let money = server.store.owner("money").await.unwrap().and_then(Owner::open).unwrap();
-    let bare = format!("{}.git", install.finance().await.key());
-    let repositories = &install.git_build.settings.repositories;
-    let pushed = Command::new("git")
-        .arg("--git-dir")
-        .arg(repositories.join(bare))
-        .args(["push", "--quiet"])
-        .arg(repositories.join(format!("{}.git", money.id.key())))
-        .arg(format!("{commit}:refs/heads/draft"))
-        .status();
-    assert!(pushed.unwrap().success());
-    let push = Push {
-        repository: money.id.repository().clone(),
-        reference: "refs/heads/draft".to_owned(),
-        old: None,
-        new: CommitId::parse(&commit).unwrap(),
-        by: "ana".to_owned(),
-    };
-    install.git_build.pushed(&push).await.unwrap();
-    let (state, error) = install.ended(&JobId::of_build(&money.id, &commit, 1)).await;
-    assert_eq!(state, "Passed", "{error}");
+    let created =
+        install.server.create_project(&address("money"), "money", Actor::web(&ana())).await;
+    assert!(created.unwrap());
+    let (of_finance, of_money) = (LINK.strip_prefix("/v/").unwrap(), "bW9uZXktbW9uZXktbW9uZQ");
+    install.links(of_finance, of_money);
+    drafts(&install, "money", "draft", None).await;
+    install.links(of_money, of_finance);
     assert_eq!(install.paid(), [""; 0]);
     assert_eq!(install.new_speech().await, [(2, OTHERS.concat().len()), (0, 0)]);
     assert_eq!(install.of_urls().await, [(1, SENTENCE.len())]);
@@ -133,6 +117,46 @@ async fn a_sentence_is_paid_one_time_for_each_build_and_each_narration_url() {
     install.says(install.http.get(format!("{url}/voices"))).await;
     assert_eq!(install.asks(&url, VOICE, SENTENCE).await.status, StatusCode::OK);
     assert_eq!(install.paid(), [support::asked(SENTENCE)]);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn two_builds_share_the_places_at_the_speech_server() {
+    let one = 1.try_into().unwrap();
+    let two = 2.try_into().unwrap();
+    let limits = Limits { builds_at_once: two, speech_requests_at_once: one, ..limits(10) };
+    let mut install = Install::with(limits).await;
+    let answers = &install.fakes.shared.clone().unspoken;
+    answers.send_replace(Some(("", None)));
+    let (_, square) = push_draft(&install, "finance", "square", None).await;
+    let chapter = install.fakes.files.get_mut("chapter.ts").unwrap();
+    *chapter = chapter.replace("square", "circle").replace("m.Square", "m.Circle");
+    let (_, circle) = push_draft(&install, "finance", "circle", None).await;
+    let builds = [square, circle];
+    for build in &builds {
+        support::until(support::BUILT, "the speech of the two builds", async || {
+            install.log(build).await.contains("speaking 3 sentences")
+        })
+        .await;
+    }
+    sleep(Duration::from_millis(500)).await;
+    // The two builds have 5 other sentences, and the speech server gets none of them.
+    let first = install.paid();
+    assert_eq!(first.len(), 1);
+    answers.send_replace(None);
+    for build in &builds {
+        assert_eq!(install.ended(build).await, ("Passed".to_owned(), String::new()));
+    }
+    // They have the title in common.
+    let mut paid = [first, install.paid()].concat();
+    paid.sort();
+    let all = [
+        "A circle.",
+        "A square.",
+        "The first video.",
+        "Vello draws a circle.",
+        "Vello draws a square.",
+    ];
+    assert_eq!(paid, all.map(support::asked));
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -205,7 +229,9 @@ impl Computer<'_> {
     async fn runs(&self, args: &[&str], url: &str) -> (bool, String) {
         let mut aula = tokio::process::Command::new(support::aula());
         aula.args(args).args(["--isolation", "process", "--speech-server", url]);
-        let ran = aula.current_dir(self.project).env("AULA_CACHE", self.cache.path()).output();
+        // Not the settings of the person who runs the tests.
+        aula.env("AULA_CACHE", self.cache.path()).env("XDG_CONFIG_HOME", "/nonexistent");
+        let ran = aula.current_dir(self.project).output();
         let ran = timeout(support::BUILT, ran).await.expect("the program ends").unwrap();
         let said = [ran.stdout, ran.stderr].concat();
         (ran.status.success(), String::from_utf8(said).unwrap())

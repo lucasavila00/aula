@@ -105,6 +105,7 @@ mod source;
 mod steps;
 mod work;
 
+use std::num::NonZeroU32;
 use std::path::{Path, PathBuf};
 
 use aula_contract::{BuiltSite, Finding, NarrationLanguage, PlayerList, SAVE_LINE, SPEAK_LINE};
@@ -133,6 +134,8 @@ pub struct Install {
     pub cache: PathBuf,
     /// The language of the projects that the server builds.
     pub language: NarrationLanguage,
+    /// The sentences that a build asks of its speech server at the same time.
+    pub speech_requests_at_once: NonZeroU32,
 }
 
 /// A commit of a bare repository, to build.

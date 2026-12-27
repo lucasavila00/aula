@@ -16,6 +16,7 @@ module of the program exports three things:
 
 ```rust
 use std::collections::BTreeMap;
+use std::num::NonZeroU32;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -28,6 +29,7 @@ let program = aula_runtime::Program {
     version: "1.0.0",
     memory: 16 << 30,
     step: Duration::from_secs(10),
+    speech_requests_at_once: NonZeroU32::new(8).unwrap(),
     kept: Arc::new(aula_runtime::Kept::new(
         8,
         aula_runtime::Memory {

@@ -4,6 +4,7 @@
 use std::collections::HashMap;
 use std::future::Future;
 use std::io;
+use std::num::NonZeroU32;
 use std::path::Path;
 use std::process::Stdio;
 use std::sync::{Arc, Mutex, PoisonError};
@@ -24,7 +25,7 @@ use tokio::process::{ChildStdout, Command};
 use tokio_util::io::{ReaderStream, StreamReader};
 
 use crate::git::command;
-use crate::hook::{HEADS, HOOK, HOOK_EMAIL, Head, Move, VERDICT, Verdict, heads_text};
+use crate::hook::{FILE_LIMIT, HEADS, HOOK, HOOK_EMAIL, Head, Move, VERDICT, Verdict, heads_text};
 use crate::pkt::{FLUSH, REPORT, TEXT, band, payloads, pkt, read_line};
 use crate::repositories::Repositories;
 
@@ -67,6 +68,8 @@ struct Server<H> {
     host: H,
     /// Has the hook (a link to this program) and the verdict of each push that runs.
     hooks: TempDir,
+    /// The most megabytes that a file of a push can have.
+    max_file_megabytes: NonZeroU32,
     /// The turn of each repository: one push at a time.
     turns: Mutex<HashMap<RepositoryId, Arc<tokio::sync::Mutex<()>>>>,
 }
@@ -79,11 +82,16 @@ impl<H> Server<H> {
     }
 }
 
-/// The routes of `/git/`.
-pub fn router<H: Host>(repositories: Repositories, host: H) -> io::Result<Router> {
+/// The routes of `/git/`. A push with a file of more than `max_file_megabytes` (10^6 bytes) is refused.
+pub fn router<H: Host>(
+    repositories: Repositories,
+    host: H,
+    max_file_megabytes: NonZeroU32,
+) -> io::Result<Router> {
     let hooks = tempfile::Builder::new().prefix("aula-git-").tempdir()?;
     std::os::unix::fs::symlink(std::env::current_exe()?, hooks.path().join(HOOK))?;
-    let server = Arc::new(Server { repositories, host, hooks, turns: Mutex::default() });
+    let server =
+        Arc::new(Server { repositories, host, hooks, max_file_megabytes, turns: Mutex::default() });
     Ok(Router::new().route("/git/{*path}", routing::any(serve::<H>)).with_state(server))
 }
 
@@ -217,6 +225,7 @@ async fn push<H: Host>(
         .env(HOOK_EMAIL, email)
         .env(VERDICT, verdict.path())
         .env(HEADS, heads.path())
+        .env(FILE_LIMIT, server.max_file_megabytes.to_string())
         .stdout(Stdio::piped())
         .stderr(Stdio::inherit());
     let mut body = plain(headers, body);

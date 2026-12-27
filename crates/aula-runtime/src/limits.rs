@@ -3,6 +3,7 @@
 //! cannot catch that end.
 
 use std::ffi::c_void;
+use std::num::NonZeroU32;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::mpsc::{RecvTimeoutError, Sender, channel};
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
@@ -10,7 +11,7 @@ use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
 use crate::types::verdict::Verdict;
-use crate::{RunError, RunStop, platform};
+use crate::{Program, RunError, RunStop, platform};
 
 /// The time between two looks at an isolate.
 const LOOK: Duration = Duration::from_millis(10);
@@ -31,6 +32,8 @@ pub struct Own {
     pub memory: u64,
     /// The most time of one step.
     step: Duration,
+    /// The sentences that the run asks of the speech server at the same time.
+    pub speech_requests_at_once: NonZeroU32,
     /// The limit that the code went over.
     over: Arc<OnceLock<RunError>>,
     /// Another thread sets it to end the code of the isolate.
@@ -44,17 +47,18 @@ pub struct Own {
 }
 
 impl Own {
-    /// Those of the code of the run `run`, which starts now and which `run_stop` ends. A step has the time `step`.
-    pub fn new(run: u64, memory: u64, step: Duration, run_stop: RunStop) -> Self {
+    /// Those of the code of a run of `program`, which starts now.
+    pub fn new(program: &Program<'_>) -> Self {
         Self {
-            run,
-            memory,
-            step,
+            run: program.kept.new_run(),
+            memory: program.memory,
+            step: program.step,
+            speech_requests_at_once: program.speech_requests_at_once,
             over: Arc::default(),
             stop: Arc::default(),
             printed: Arc::default(),
             types: Arc::default(),
-            run_stop,
+            run_stop: program.stop.clone(),
         }
     }
 

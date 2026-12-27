@@ -29,6 +29,7 @@ import { type BrowserContext, expect, test as base } from "@playwright/test";
 
 import { ASSET_CACHE } from "aula-engine/test";
 import { AULA } from "../aula-cli/test/program.ts";
+import { HOSTED_ORIGIN } from "./hosts.ts";
 
 export const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 const REALMS = fileURLToPath(new URL("keycloak", import.meta.url));
@@ -233,10 +234,15 @@ export async function installImages(
     dataFolder: "/data",
     repositoriesFolderName: "repositories",
     buildsFolder: "/builds",
+    cache: {
+      speech: { maxGigabytes: 10, unusedDays: 90 },
+      times: { maxGigabytes: 0.5, unusedDays: 30 },
+      measured: { maxGigabytes: 0.5, unusedDays: 30 },
+    },
     speechServerUrl: fakes?.speech,
     limits,
-    cdnUrl: fakes?.host.url,
-    npmRegistryUrl: fakes == null ? undefined : `${fakes.npm.url}/`,
+    cdnUrl: fakes?.host.url ?? HOSTED_ORIGIN,
+    npmRegistryUrl: `${fakes?.npm.url ?? "https://registry.npmjs.org"}/`,
   };
   const settingsFile = join(app, "aula-cloud.jsonc");
   await writeFile(settingsFile, JSON.stringify(settings, null, 2));
@@ -661,6 +667,10 @@ interface InstallLimits {
   readonly buildsAtOnce: number;
   readonly gitTokensPerPersonPerHour: number;
   readonly mcpToolCallsPerPersonPerHour: number;
+  readonly speechRequestsAtOnce: number;
+  readonly exportDays: number;
+  readonly maxProjectMediaMegabytes: number;
+  readonly maxFileMegabytes: number;
 }
 
 /** The limits of an install of a test that builds nothing. */
@@ -669,6 +679,10 @@ export const LOW_LIMITS: InstallLimits = {
   buildsAtOnce: 1,
   gitTokensPerPersonPerHour: 1,
   mcpToolCallsPerPersonPerHour: 1,
+  speechRequestsAtOnce: 1,
+  exportDays: 1,
+  maxProjectMediaMegabytes: 1,
+  maxFileMegabytes: 1,
 };
 
 /** The SHA-256 of each file of aula's host, by its path (the rows of `aula-cdn/hosted.tsv`). */

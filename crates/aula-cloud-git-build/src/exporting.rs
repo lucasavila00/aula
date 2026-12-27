@@ -33,8 +33,17 @@ pub struct ExportJob {
     height: i64,
     fps: i64,
     captions: String,
-    /// The bytes of the file, after its work.
-    size: Option<i64>,
+    /// The file, after its work.
+    made: Option<Made>,
+}
+
+/// What the row of an export gets.
+#[derive(Clone, Copy)]
+struct Made {
+    /// The bytes of the file.
+    size: i64,
+    /// `exportDays` of the settings.
+    days: i32,
 }
 
 impl ExportJob {
@@ -54,7 +63,7 @@ impl ExportJob {
             height: export.height,
             fps: export.fps,
             captions: export.captions,
-            size: None,
+            made: None,
         })
     }
 
@@ -98,7 +107,10 @@ impl ExportJob {
         steps.next("store");
         let size = fs::metadata(&film).await?.len();
         bucket.put_file(&self.id.file(), &film).await.map_err(lost)?;
-        self.size = Some(i64::try_from(size).map_err(BuildFailure::stopped)?);
+        self.made = Some(Made {
+            size: i64::try_from(size).map_err(BuildFailure::stopped)?,
+            days: server.settings.limits.export_days.get().into(),
+        });
         Ok(())
     }
 
@@ -110,10 +122,13 @@ impl ExportJob {
         state: BuildState,
     ) -> Result<(), Failure> {
         // A stop of the server can come after the work.
-        if state == BuildState::Passed {
+        if state == BuildState::Passed
+            && let Some(Made { size, days }) = self.made
+        {
             sqlx::query!(
-                "UPDATE exports SET size = $1, expires_at = now() + interval '7 days' WHERE job = $2",
-                self.size,
+                "UPDATE exports SET size = $1, expires_at = now() + make_interval(days => $2) WHERE job = $3",
+                size,
+                days,
                 id.key(),
             )
             .execute(change)
