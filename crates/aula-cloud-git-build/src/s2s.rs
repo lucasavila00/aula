@@ -4,9 +4,9 @@ use std::io;
 use std::sync::Arc;
 
 use aula_cloud_s2s_contract::{
-    AnotherContract, Base, BranchOf, BuildHead, CONTRACT, Call, ChangesOf, CloseDraft, Log,
-    MakeRepository, OneCommit, Paths, Publish, READ_FILE, ReadFile, RepositoryId, SquashedBy, Tree,
-    VersionCommits,
+    ASK_SPEECH, AnotherContract, AskSpeech, Base, BranchOf, BuildHead, CONTRACT, Call, ChangesOf,
+    CloseDraft, Log, MakeRepository, OneCommit, Paths, Publish, READ_FILE, ReadFile, RepositoryId,
+    SquashedBy, Tree, VersionCommits,
 };
 use aula_cloud_store::activity::Actor;
 use aula_cloud_store::people::PersonId;
@@ -21,11 +21,11 @@ use axum::response::{IntoResponse as _, Response};
 use axum::routing::{get, post};
 use axum::{Json, Router};
 
-use crate::GitBuild;
+use crate::{GitBuild, speech};
 
 type Server = State<Arc<GitBuild>>;
 
-/// The answer of each request. Only `/health` needs no token.
+/// The answer of each request. `/health` and the speech of the builds need no token.
 ///
 /// # Errors
 ///
@@ -34,6 +34,7 @@ pub fn router(server: &Arc<GitBuild>) -> io::Result<Router> {
     let git = aula_git_server::router(server.repositories.clone(), Git(server.clone()))?;
     let calls = Router::new()
         .route(READ_FILE, post(file))
+        .route(ASK_SPEECH, post(ask_speech))
         .merge(on(|server, MakeRepository { repository }| async move {
             server.git.create(&id(repository)).await
         }))
@@ -77,7 +78,11 @@ pub fn router(server: &Arc<GitBuild>) -> io::Result<Router> {
         .with_state(server.clone())
         .merge(git)
         .layer(middleware::from_fn_with_state(server.clone(), check));
-    Ok(Router::new().route("/health", get(health)).with_state(server.clone()).merge(calls))
+    Ok(Router::new()
+        .route("/health", get(health))
+        .merge(speech::router())
+        .with_state(server.clone())
+        .merge(calls))
 }
 
 /// The project of a repository.
@@ -108,6 +113,16 @@ async fn file(State(server): Server, Json(call): Json<ReadFile>) -> Response {
         Ok(Some(bytes)) => bytes.into_response(),
         Ok(None) => (StatusCode::NOT_FOUND, "there is no such file").into_response(),
         Err(failure) => failed(READ_FILE, &causes(&*failure)),
+    }
+}
+
+async fn ask_speech(State(server): Server, Json(call): Json<AskSpeech>) -> Response {
+    // The person who asks can go away: the server keeps the sound that it paid for.
+    match tokio::spawn(speech::of_url(server, call)).await {
+        Ok(Ok(Ok(bytes))) => bytes.into_response(),
+        Ok(Ok(Err(refusal))) => (StatusCode::UNPROCESSABLE_ENTITY, Json(refusal)).into_response(),
+        Ok(Err(failure)) => failed(ASK_SPEECH, &causes(&*failure)),
+        Err(error) => failed(ASK_SPEECH, &causes(&error)),
     }
 }
 

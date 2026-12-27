@@ -82,20 +82,11 @@ impl Bucket {
     /// The bucket at `place`, which must be there.
     pub async fn open(place: &Place, key: &Key) -> Result<Self, Failure> {
         let bucket = Self { client: client(place, key), name: place.bucket_name.clone() };
-        bucket.look(&format!("open it at {}", place.endpoint_url)).await?;
+        let opened = bucket.client.head_bucket().bucket(&bucket.name).send().await;
+        opened.map_err(|error| {
+            bucket.failed(&format!("open it at {}", place.endpoint_url), &error)
+        })?;
         Ok(bucket)
-    }
-
-    /// Fails when the bucket is not there. S3 gives the same answer to `has` for an object that is not there and for a
-    /// bucket that is not there.
-    pub async fn check(&self) -> Result<(), Failure> {
-        self.look("find it").await
-    }
-
-    async fn look(&self, what: &str) -> Result<(), Failure> {
-        let found = self.client.head_bucket().bucket(&self.name).send().await;
-        found.map_err(|error| self.failed(what, &error))?;
-        Ok(())
     }
 
     /// Whether the bucket has the object `key`.

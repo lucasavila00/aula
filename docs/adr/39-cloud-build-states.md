@@ -15,7 +15,6 @@ The git + build server runs jobs. A job is one row of the table `jobs` and one f
 
 - A build that does not pass gives no links.
 - **Retry** makes a new build of the same commit, and runs the function from the start. It makes only the files that are not stored. A failed retry leaves the links of the last passed build.
-- When the bucket lost the site of a head, [the check of each minute](46-cloud-server.md#the-check-of-each-minute) starts the next build of the commit, as a Retry does.
 - **Publish** copies the result of the passed build of the draft. It runs no build.
 
 ## The first build of a commit

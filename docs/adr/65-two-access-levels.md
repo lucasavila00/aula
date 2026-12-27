@@ -16,7 +16,7 @@
 
 ## A narration URL
 
-A narration URL is a secret URL, for the voices of the install on the computer of a person. Its use can cost money, so only an admin makes, lists or expires one. It answers nothing yet.
+A narration URL is a secret URL, for the voices of the install on the computer of a person. Its use can cost money, so only an admin makes, lists or expires one. It answers [the two requests of a speech server](../contracts/speech-server.md#aula-cloud-is-a-speech-server), and nothing else: it opens no project and no video.
 
 - **An agent makes and expires it**, with the MCP tools `make_narration_url`, `narration_urls` and `expire_narration_url`. The page **Narration URLs** only lists them.
 - **Each person sees the tools in the list of tools.** The server checks the level at each call. The refusal says that no other way exists, so the agent stops.

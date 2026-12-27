@@ -20,6 +20,8 @@ pub enum Credential {
     LinkId,
     /// The token of a card, in the path.
     CardToken,
+    /// The secret of a narration URL, in the path.
+    NarrationUrl,
     /// The access token of an MCP client.
     Bearer,
     /// The id and the secret of an MCP client.

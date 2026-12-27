@@ -35,7 +35,7 @@ aula build-cloud <out> --speech-server <url> --language <language> --cloud <orig
 | --- | --- |
 | The current folder | The project. It has `aula.json`, `package.json` and `package-lock.json`. |
 | `<out>` | A new or an empty folder outside the project. The command writes [its files](#the-files-of-a-build) there. |
-| `--speech-server <url>` | The URL of [the speech server](speech-server.md). An install with none does not give it: its videos can name only the voices of aula. |
+| `--speech-server <url>` | The URL of [the speech server](speech-server.md). An install with none does not give it: its videos can name only the voices of aula. In aula-cloud, it is [the git + build server](speech-server.md#aula-cloud-is-a-speech-server). |
 | `--language <language>` | The language of the install: `en`, `pt-BR` or `es`. |
 | `--cloud <origin>` | The origin of the install. The program gets each [CDN file](cdn.md) from it. |
 | `AULA_CACHE` | [The asset cache](#the-asset-cache) |
@@ -314,4 +314,4 @@ The host is the newest program of an install: a project never uses an aula newer
 - A release that must change a stable or a fixed part between the program and the host gets the next number. The host then says to update aula in the project.
 - What a player and its host exchange has no number, and its rule has no end. So the videos that a project built before continue to play.
 
-A new number is the last choice: the host cannot build an older version again. If the bucket of the install is lost, **Retry** does not bring such a video back, and someone publishes a new version with a newer aula.
+A new number is the last choice: the host cannot build an older version again.

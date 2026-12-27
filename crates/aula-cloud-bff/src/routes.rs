@@ -28,7 +28,7 @@ use crate::pages::{
 };
 use crate::server::{Server, health};
 use crate::strangers::Opened;
-use crate::{cdn, git, mcp, media, oauth, session, web_app};
+use crate::{cdn, git, mcp, media, narrator, oauth, session, web_app};
 
 /// The routes of an install.
 pub struct Routes {
@@ -106,6 +106,8 @@ impl Routes {
             REGISTER: endpoint_handler(oauth::register),
             TOKEN: endpoint_handler(oauth::token),
             MCP: endpoint_handler(oauth::tools),
+            NARRATION_VOICES: endpoint_handler(narrator::voices),
+            NARRATION_SPEECH: endpoint_handler(narrator::speech),
             GIT: endpoint_handler(git::answer),
             EMBED: endpoint_handler(media::embed),
             WATCH_FILE: endpoint_handler(media::watch_file),
@@ -263,6 +265,7 @@ impl Lets<who::CredentialHolder> for WebApp {
             Credential::LinkId => HeaderMap::from_iter([UNLISTED]),
             Credential::Session
             | Credential::CardToken
+            | Credential::NarrationUrl
             | Credential::Bearer
             | Credential::ClientSecret
             | Credential::GitToken => HeaderMap::new(),
