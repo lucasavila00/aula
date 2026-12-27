@@ -1071,12 +1071,10 @@ async fn the_queue_has_the_builds_that_are_not_ended() {
 async fn a_signed_in_person_reads_the_log_of_a_build_while_it_runs() {
     let mut install = Install::new(10).await;
     install.sign_in().await;
-    // It prints, and works for a moment.
+    // It prints, and its build waits for the speech.
+    install.fakes.shared.unspoken.send_replace(Some(("", None)));
     let code = r#"console.log("  12:3 warning[layout-tiny]: tiny text\n  14:1 error[layout-frame]: out of the frame");
-console.log("\u001b[31m<script>alert(1)</script>\u001b[0m");
-let count = 0;
-const end = Date.now() + 1000;
-while (Date.now() < end) count++;"#;
+console.log("\u001b[31m<script>alert(1)</script>\u001b[0m");"#;
     install.fakes.files.insert("index.ts".to_owned(), support::video(code));
     install.occupy().await;
     let commit = install.push().await;
@@ -1128,6 +1126,7 @@ while (Date.now() < end) count++;"#;
     let (status, ..) = install.get(&format!("{app}{page}/log?after=../a"), &ana).await;
     assert_eq!(status, StatusCode::BAD_REQUEST);
 
+    install.fakes.shared.unspoken.send_replace(None);
     assert_eq!(install.ended(&id).await.0, "Passed");
     let ended = install.lines(&page, 0).await["lines"].take();
     // The bucket has the same lines.

@@ -41,6 +41,9 @@
 //! A module is the only code: `eval` and `new Function` throw an error. V8 also has names that are newer than ES2024, and
 //! `SharedArrayBuffer` and `Atomics`: the runtime removes them.
 //!
+//! No code gets the time of now or a random number, so two runs of the same code give the same result: `Math.random()`,
+//! `Date.now()`, `Date()`, `new Date()` and the `format` of an `Intl.DateTimeFormat` with no date throw an error.
+//!
 //! The module of the program has more names while it starts: `WebAssembly`, `setTimeout`, `clearTimeout`,
 //! `queueMicrotask`, `TextEncoder`, `TextDecoder` (only UTF-8) and `URL` (only `href`). It keeps their values, mostly for the
 //! generated code that calls the engine. They then go from the global object, before the code of a project runs.
@@ -269,6 +272,7 @@ mod chapters;
 mod checking;
 mod draw;
 mod drawing;
+mod entropy;
 mod export_cloud;
 mod ffmpeg;
 mod files;
