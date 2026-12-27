@@ -89,6 +89,23 @@ test("set and animate.set change what they name, and a chain is one animation", 
   expect(moved?.[2]).toBeCloseTo(middle(2), 0);
 });
 
+test("a light on a line of code that goes away in another size keeps one outline in the scene", async () => {
+  await using _run = await videoRun(await pageEngine());
+  const { lights, bytes } = await sceneOf((s) => {
+    const code = m.Code({ codeString: "const moon = Circle();\nplay(moon, path);", language: "typescript" });
+    const [line] = code.codeLines.submobjects;
+    const moon = m.Circle({ radius: 0.2 }).shift([5, 2]);
+    if (line == null) throw new Error("the code has no line");
+    s.add(code, moon);
+    s.play(s.camera.autoLight([line, moon]), { runTime: 0.2 });
+    s.play(m.Restore(s.camera.light), code.animate.scale(0.1).moveTo([-4, 1]), { runTime: 0.4 });
+  });
+  const width = (k: number) => lights[k]?.areas[0]?.width ?? 0;
+  // The code goes away from the moon, and the light is on the two.
+  expect(width(24)).toBeGreaterThan(width(12));
+  expect(bytes).toBeLessThan(200_000);
+});
+
 test("fadeAll ends the light", async () => {
   const lights = await lightsOf((s) => {
     const part = box(0);
