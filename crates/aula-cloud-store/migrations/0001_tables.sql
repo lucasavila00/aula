@@ -56,7 +56,7 @@ CREATE TABLE project_addresses (
 -- A project has one main address.
 CREATE UNIQUE INDEX project_addresses_main ON project_addresses (project) WHERE main;
 
--- One row for each action of a person or an agent in a project. A higher id is a newer action.
+-- One row for each action of a person or an agent. A higher id is a newer action.
 CREATE TABLE activity (
   id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   at TIMESTAMPTZ NOT NULL,
@@ -65,8 +65,8 @@ CREATE TABLE activity (
   platform TEXT NOT NULL CHECK (platform IN ('web', 'mcp')),
   -- The JSON of an `Action` of ../src/activity.rs.
   action JSONB NOT NULL,
-  -- The project of the action. Each action has one.
-  project TEXT NOT NULL GENERATED ALWAYS AS (action ->> 'project') STORED REFERENCES projects (id)
+  -- The project of the action. NULL: the action is of no project, and only an admin sees it.
+  project TEXT GENERATED ALWAYS AS (action ->> 'project') STORED REFERENCES projects (id)
 );
 
 CREATE TABLE builds (
@@ -333,3 +333,25 @@ CREATE TABLE git_tokens (
   expires_at TIMESTAMPTZ NOT NULL
 );
 CREATE INDEX git_tokens_sign_in ON git_tokens (sign_in);
+
+-- The secret URLs that an admin makes: `<app>/speech/<secret>`. A row is never deleted.
+CREATE TABLE narration_urls (
+  -- A higher id is a newer URL.
+  id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  -- The SHA-256 of the secret, in hexadecimal.
+  secret_hash TEXT NOT NULL UNIQUE,
+  name TEXT NOT NULL,
+  made_by TEXT NOT NULL REFERENCES people (id),
+  made_at TIMESTAMPTZ NOT NULL,
+  -- The end of its last day: 1, 7 or 30 times 24 hours after made_at.
+  expires_at TIMESTAMPTZ NOT NULL,
+  -- The admin who expired it before that time. NULL: nobody did.
+  expired_by TEXT REFERENCES people (id),
+  expired_at TIMESTAMPTZ,
+  -- The new sentences that it spoke, and their characters.
+  sentences BIGINT NOT NULL DEFAULT 0,
+  characters BIGINT NOT NULL DEFAULT 0,
+  -- NULL: nobody used it.
+  used_at TIMESTAMPTZ,
+  CHECK ((expired_by IS NULL) = (expired_at IS NULL))
+);

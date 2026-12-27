@@ -94,7 +94,7 @@ The unique index `project_addresses_main` has `project` where `main` is 1: a pro
 
 ### `activity`
 
-One row for each action of a person or an agent in a project: a push, a publish, a rename and so on. The page **Activity** lists the rows, newest first. It shows the same action many times in a row on one day as one row.
+One row for each action of a person or an agent: a push, a publish, a rename and so on. The page **Activity** lists the rows, newest first. Only an admin sees a row with no `project`. It shows the same action many times in a row on one day as one row.
 
 | Column | Type | Null | Meaning |
 | --- | --- | --- | --- |
@@ -103,7 +103,7 @@ One row for each action of a person or an agent in a project: a push, a publish,
 | `person` | `TEXT`, foreign key of `people` | No | The person. |
 | `platform` | `TEXT` | No | `web`: the person did it on a page. `mcp`: their agent did it with a tool. A push is `mcp`: its token comes from the tool `remote`. |
 | `action` | `JSONB` | No | An [`Action`](../../crates/aula-cloud-store/src/activity.rs), serde JSON, with the names of the time of the action. |
-| `project` | `TEXT`, foreign key of `projects` | No | The project of the action. Postgres takes it from `action`: each action has one. |
+| `project` | `TEXT`, foreign key of `projects` | Yes | The project of the action. Postgres takes it from `action`. It is null for an action of no project: a [narration URL](#narration_urls) that was made or expired. |
 
 A kind and its fields never change and are never removed, because rows have them: an action that needs other data gets a new kind, such as `projectRenamedV2`.
 
@@ -304,6 +304,24 @@ The starts of the hourly limits. aula-cloud deletes a row when it is older than 
 | `at` | `TIMESTAMPTZ` | No | The time. |
 
 Index `starts_kind_person_at` on (`kind`, `person`, `at`).
+
+### `narration_urls`
+
+One row for each [narration URL](../adr/65-two-access-levels.md#a-narration-url), `<app>/speech/<secret>`. A row is never deleted. No row and no log has the secret.
+
+| Column | Type | Null | Meaning |
+| --- | --- | --- | --- |
+| `id` | `BIGINT`, primary key | No | The id of the URL, for the list and the tools. A higher id is a newer URL. |
+| `secret_hash` | `TEXT`, unique | No | The SHA-256 of the secret, in hexadecimal. The secret is 256 random bits in base64url. |
+| `name` | `TEXT` | No | The name that the admin gave it. Two URLs can have the same one. |
+| `made_by` | `TEXT`, foreign key of `people` | No | The admin who made it. |
+| `made_at` | `TIMESTAMPTZ` | No | The time when the admin made it. |
+| `expires_at` | `TIMESTAMPTZ` | No | The end of its last day: 1, 7 or 30 times 24 hours after `made_at`. |
+| `expired_by` | `TEXT`, foreign key of `people` | Yes | The admin who expired it before that time. It is null when nobody did. |
+| `expired_at` | `TIMESTAMPTZ` | Yes | The time when the admin expired it. It is null when nobody did. |
+| `sentences` | `BIGINT` | No | The number of the new sentences that it spoke. Nothing adds to it yet. |
+| `characters` | `BIGINT` | No | The number of the characters of these sentences. Nothing adds to it yet. |
+| `used_at` | `TIMESTAMPTZ` | Yes | The time of its last use. It is null when nobody used it. Nothing writes it yet. |
 
 ### `sign_ins`
 

@@ -7,6 +7,8 @@ pub enum Right {
     ChangeVisibility,
     ChangeLevels,
     ShowArchived,
+    /// To make, list and expire the narration URLs, and to see these actions in the activity.
+    NarrationUrls,
 }
 
 /// What gives access to an endpoint that checks it itself.

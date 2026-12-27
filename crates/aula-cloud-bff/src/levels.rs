@@ -53,6 +53,7 @@ impl Person {
             Right::ChangeVisibility => "Only an admin can change who watches a project.",
             Right::ChangeLevels => "Only an admin can change the level of a person.",
             Right::ShowArchived => "Only an admin can see the archived projects.",
+            Right::NarrationUrls => "Only an admin can see the narration URLs.",
         };
         match self.level {
             Level::Admin => Ok(Allowed { person: self.id.clone(), _checked: () }),
