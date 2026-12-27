@@ -16,7 +16,7 @@ These words are the same in the tables, the types, the MCP tools, the pages, the
 ## The rules
 
 1. **A run starts, ends and has a log.** It also has a state, its steps and its errors. It does not say what it makes. The task has the input, and a run that passes writes the result to the row of its task. A run that does not pass writes no result.
-2. **Retry is for a task, and stop is for a run.** Retry makes a new run of the same task, so the number of the build or the download stays the same.
+2. **Nobody retries a run.** Retry makes a new run of the same task: the run has a new number, and the build or the download keeps its number. The page of a run and the tool `retry` take the number of a run only to find its task. Stop is for a run.
 3. **A task has at most one run that is not ended.** An equal request finds the same task.
 4. **A stop of the server is no end of the task.** The queue makes a new run of the same task, for a build and for a download.
 5. **The queue knows only tasks and runs.** The queue, retry, stop, the limits, the log and the restart are one code. Only the work of a task is different for each kind. The kinds are one enum.
@@ -27,7 +27,7 @@ These words are the same in the tables, the types, the MCP tools, the pages, the
 | --- | --- |
 | `export` with the video | download 123, run 456 |
 | `run` with 456 | failed, and the log |
-| `retry` with 123 | download 123, run 457 |
+| `retry` with run 456 | download 123, run 457 |
 | `download` with 123 | the link, when run 457 passed |
 
 ## A new kind
