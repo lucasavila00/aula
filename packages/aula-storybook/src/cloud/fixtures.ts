@@ -237,6 +237,7 @@ const page = (up: TopBarData["up"], options?: PageOptions | null | undefined): P
     draft: options?.draft,
     user: options?.user ?? AUTHOR,
     level: options?.level ?? "admin",
+    narrationUrls: (options?.level ?? "admin") === "admin",
     codeMode: options?.codeMode ?? true,
     showArchived: false,
     archived: false,
@@ -248,7 +249,7 @@ const page = (up: TopBarData["up"], options?: PageOptions | null | undefined): P
         href: "https://github.com/lucasavila00/aula/commit/0123456789abcdef0123456789abcdef01234567",
       },
     },
-    signIn: "/acme/login",
+    signIn: "/login?next=%2Facme",
   },
 });
 
@@ -318,7 +319,7 @@ const TWO_PLAYLISTS = { playlists: 2, videos: 3 };
 const NOTHING_PUBLISHED = { playlists: 0, videos: 0 };
 
 /** The URL of the MCP server of the install. */
-const INSTALL = { connector: `${APP}/acme/mcp` };
+const INSTALL = { connector: `${APP}/mcp` };
 
 // The Videos page.
 const typicalProjects: VideosProps["projects"] = [
@@ -357,6 +358,7 @@ const typicalProjects: VideosProps["projects"] = [
 export const videosEmptyWriter: VideosProps = {
   ...page(null),
   org: "acme",
+  orgName: "Acme",
   app: APP,
   ...INSTALL,
   projects: [],
@@ -364,6 +366,7 @@ export const videosEmptyWriter: VideosProps = {
 export const videosOneWriter: VideosProps = {
   ...page(null),
   org: "acme",
+  orgName: "Acme",
   app: APP,
   ...INSTALL,
   projects: typicalProjects.slice(0, 1),
@@ -371,6 +374,7 @@ export const videosOneWriter: VideosProps = {
 export const videosTypicalWriter: VideosProps = {
   ...page(null),
   org: "acme",
+  orgName: "Acme",
   app: APP,
   ...INSTALL,
   projects: typicalProjects,
@@ -378,6 +382,7 @@ export const videosTypicalWriter: VideosProps = {
 export const videosCodeModeOff: VideosProps = {
   ...page(null, { codeMode: false }),
   org: "acme",
+  orgName: "Acme",
   app: APP,
   ...INSTALL,
   projects: typicalProjects,
@@ -1320,16 +1325,30 @@ export const videoOfPublic: VideoProps = {
     visibility: "public-unlisted",
   },
 };
-/** The home page of a person with no sign-in. */
-/** The page `/` of a person with a sign-in for two organizations. */
+/** The bar of the page `/`: it is of no organization. */
+const barOfNoOrg: TopBarData = {
+  ...page(null).bar,
+  org: null,
+  home: "/",
+  level: null,
+  narrationUrls: false,
+  codeMode: false,
+};
+/** The page `/` of a person in two organizations. */
 export const orgs: OrgsProps = {
-  head: { title: "aula-cloud", description: null },
+  bar: barOfNoOrg,
+  head: { title: "Your organizations · aula-cloud", description: null },
+  app: APP,
+  canCreate: true,
   orgs: [
     { name: "Acme", href: "/acme" },
     { name: "The finance team", href: "/finance-team" },
   ],
 };
-export const welcome: WelcomeProps = { signIn: "/acme/login" };
+/** The page `/` of a new person. */
+export const orgsEmpty: OrgsProps = { ...orgs, orgs: [] };
+/** The home page of a person with no sign-in. */
+export const welcome: WelcomeProps = { signIn: "/login?next=%2Facme" };
 /** The page of that video for anyone with its link. */
 export const watchTypical: WatchProps = {
   bar: { ...page(null).bar, user: null, level: null, codeMode: false },

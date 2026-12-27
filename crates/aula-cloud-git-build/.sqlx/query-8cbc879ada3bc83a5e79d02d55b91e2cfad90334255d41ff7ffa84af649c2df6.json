@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO link_ids (org, link_id, project)\n         SELECT org, link_id, id FROM projects, UNNEST($2::TEXT[]) AS link_id WHERE id = $1 ORDER BY link_id\n         ON CONFLICT DO NOTHING",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "TextArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "8cbc879ada3bc83a5e79d02d55b91e2cfad90334255d41ff7ffa84af649c2df6"
+}

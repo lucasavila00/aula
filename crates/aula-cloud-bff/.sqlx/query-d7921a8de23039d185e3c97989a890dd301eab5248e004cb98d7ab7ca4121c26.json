@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE org_addresses SET main = FALSE WHERE org = $1 AND main",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "d7921a8de23039d185e3c97989a890dd301eab5248e004cb98d7ab7ca4121c26"
+}

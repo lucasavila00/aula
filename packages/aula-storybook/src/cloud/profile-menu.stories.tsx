@@ -17,6 +17,7 @@ const data: TopBarProps["data"] = {
   draft: null,
   user: "alice@acme.test",
   level: "admin",
+  narrationUrls: true,
   codeMode: false,
   showArchived: false,
   archived: false,
@@ -25,7 +26,7 @@ const data: TopBarProps["data"] = {
     version: "0.43.2",
     commit: { hash: HASH, href: `https://github.com/lucasavila00/aula/commit/${HASH}` },
   },
-  signIn: "/acme/login",
+  signIn: "/login",
 };
 
 const meta = {

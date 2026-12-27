@@ -4,7 +4,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { screen, userEvent, within } from "storybook/test";
 
-import type { ProjectErrors } from "../../../aula-cloud-client/src/generated/contract.ts";
+import type { NameErrors } from "../../../aula-cloud-client/src/generated/contract.ts";
 import { ProjectSettings } from "../../../aula-cloud-client/src/pages.tsx";
 
 import { settingsLongName, settingsOfLevelWrite, settingsPrivate, settingsPublic } from "./fixtures.ts";
@@ -44,7 +44,7 @@ export const AddressTaken: Story = {
       name="ProjectSettings"
       props={args}
       post={async (_action, _params, _body, options) => {
-        options?.onError?.({ address: "Another project has this address. Change it." } satisfies ProjectErrors);
+        options?.onError?.({ address: "Another project has this address. Change it." } satisfies NameErrors);
       }}
     />
   ),

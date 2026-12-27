@@ -126,6 +126,7 @@ import { CommitBuilds } from "./commit-builds.tsx";
 import { CommitsTable } from "./commits-table.tsx";
 import { ItemHead } from "./item-head.tsx";
 import { LocalTime } from "./local-time.tsx";
+import { MoreMenu } from "./more-menu.tsx";
 import { RetryButton } from "./retry-button.tsx";
 import { RowsPart, WHOLE_ROW } from "./part.tsx";
 import { ProjectIssues } from "./project-issues.tsx";
@@ -204,12 +205,7 @@ const profileActions = (
     onCodeModeChange: (codeMode) =>
       void capabilities.inertia.post("/{org}/actions/code-mode", { org }, { codeMode, back }, stays),
     onShowArchivedChange: (shown) =>
-      void capabilities.inertia.post(
-        "/{org}/actions/archived-projects",
-        { org },
-        { showArchived: shown, back },
-        stays,
-      ),
+      void capabilities.inertia.post("/{org}/actions/archived-projects", { org }, { showArchived: shown, back }, stays),
   };
 };
 
@@ -411,13 +407,7 @@ function ProjectShell({
         }
         title={name}
         below={
-          <ProjectCountsLine
-            codeMode={bar.codeMode}
-            org={org}
-            address={address}
-            counts={counts}
-            archived={archived}
-          />
+          <ProjectCountsLine codeMode={bar.codeMode} org={org} address={address} counts={counts} archived={archived} />
         }
       >
         {share == null ? null : <ShareButton title={name} share={share} large />}
@@ -538,13 +528,7 @@ export function Videos({
           />
         </>
       )}
-      <NewProjectDialog
-        capabilities={capabilities}
-        org={org}
-        app={app}
-        open={creating}
-        onOpenChange={setCreating}
-      />
+      <NewProjectDialog capabilities={capabilities} org={org} app={app} open={creating} onOpenChange={setCreating} />
       <RenameOrgDialog
         capabilities={capabilities}
         org={org}
@@ -662,7 +646,7 @@ export function Project({
   kind,
   playlists,
 }: ProjectProps & { readonly capabilities: Capabilities<CloudShellCapability> }) {
-  const { address, name } = project;
+  const { org, address, name } = project;
   return (
     <ProjectShell capabilities={capabilities} bar={bar} head={head} project={project} tab="videos">
       {playlists.length === 0 && bar.archived ? (
@@ -676,6 +660,7 @@ export function Project({
           <PlaylistRows
             capabilities={capabilities}
             codeMode={bar.codeMode}
+            org={org}
             address={address}
             name={name}
             kind={kind}
@@ -757,12 +742,7 @@ export function Branches({
                         </span>
                         {bar.codeMode && (
                           <span className="mt-1 hidden upto640:flex upto640:w-0 upto640:min-w-full">
-                            <BranchRef
-                              capabilities={capabilities}
-                              org={org}
-                              address={address}
-                              branch={draft.branch}
-                            />
+                            <BranchRef capabilities={capabilities} org={org} address={address} branch={draft.branch} />
                           </span>
                         )}
                       </span>
@@ -911,14 +891,7 @@ function NoBuildBanner({
       tone="default"
       action={
         retryable && (
-          <RetryButton
-            capabilities={capabilities}
-            org={org}
-            address={address}
-            commit={commit}
-            back={url}
-            size="sm"
-          />
+          <RetryButton capabilities={capabilities} org={org} address={address} commit={commit} back={url} size="sm" />
         )
       }
     >
@@ -1409,13 +1382,7 @@ export function Branch({
               build={check?.state === "passed"}
             />
           ) : view === "commits" ? (
-            <CommitsView
-              capabilities={capabilities}
-              org={org}
-              address={address}
-              branch={branch}
-              commits={commits}
-            />
+            <CommitsView capabilities={capabilities} org={org} address={address} branch={branch} commits={commits} />
           ) : view === "builds" ? (
             <BranchBuilds capabilities={capabilities} builds={builds} />
           ) : (
@@ -1629,13 +1596,7 @@ export function Commit({
                     fact: (
                       <span className="whitespace-nowrap">
                         Commit{" "}
-                        <CommitRef
-                          capabilities={capabilities}
-                          org={org}
-                          address={address}
-                          commit={hash}
-                          link={false}
-                        />
+                        <CommitRef capabilities={capabilities} org={org} address={address} commit={hash} link={false} />
                       </span>
                     ),
                   },
@@ -1664,13 +1625,7 @@ export function Commit({
                   {
                     id: "draft",
                     fact: (
-                      <DraftLink
-                        capabilities={capabilities}
-                        org={org}
-                        address={address}
-                        branch={branch}
-                        name={name}
-                      />
+                      <DraftLink capabilities={capabilities} org={org} address={address} branch={branch} name={name} />
                     ),
                   },
                 ]),
@@ -2018,13 +1973,7 @@ function BuildSubject({
   }
   if (build.branch === "main") return "the published version";
   return (
-    <DraftLink
-      capabilities={capabilities}
-      org={build.org}
-      address={build.address}
-      branch={build.branch}
-      name={name}
-    />
+    <DraftLink capabilities={capabilities} org={build.org} address={build.address} branch={build.branch} name={name} />
   );
 }
 
@@ -2421,14 +2370,17 @@ export function ListedProject({
   head,
   project,
 }: ListedProjectProps & { readonly capabilities: Capabilities<CloudShellCapability> }) {
-  const { address, name, kind, playlists } = project;
+  const { org, address, name, kind, playlists } = project;
   const counts = {
     playlists: kind === "video" ? null : playlists.length,
     videos: playlists.flatMap((one) => one.videos).length,
   };
   return (
     <Shell capabilities={capabilities} bar={bar} head={head}>
-      <PageHeader title={name} below={<ProjectCountsLine codeMode={false} address={address} counts={counts} />} />
+      <PageHeader
+        title={name}
+        below={<ProjectCountsLine codeMode={false} org={org} address={address} counts={counts} />}
+      />
       {playlists.length === 0 ? (
         <Empty title="No video yet" description="Each published video of this project shows here." />
       ) : (
@@ -2883,7 +2835,7 @@ export function Error({
 /** The consent page of a sign-in of an MCP client: Allow sends the browser to sign in at the
  * issuer, then back to the client. The form is a plain post, not an Inertia visit: the answer is
  * a redirect out of the app. */
-function Authorize({ action, client, redirectHost, local, handle }: AuthorizeProps) {
+function Authorize({ client, redirectHost, local, handle }: AuthorizeProps) {
   return (
     <main className={`${PAGE} mx-auto flex max-w-[560px] flex-col gap-4 px-10 py-16 upto640:p-4`}>
       <Text variant="heading" size="lg">
@@ -2900,7 +2852,7 @@ function Authorize({ action, client, redirectHost, local, handle }: AuthorizePro
           description="Allow it only if you started this sign-in from that app just now."
         />
       )}
-      <form method="post" action={action} className="flex gap-2">
+      <form method="post" action="/authorize" className="flex gap-2">
         <input type="hidden" name="handle" value={handle} />
         <Button type="submit" variant="primary" name="decision" value="allow">
           Allow

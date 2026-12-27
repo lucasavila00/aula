@@ -22,7 +22,6 @@ import type { Start, VideoTimes } from "aula-engine/contract";
 
 import {
   APP,
-  SESSION_COOKIE,
   ORG,
   type Cloud,
   endIssuerSession,
@@ -144,7 +143,7 @@ const actionAs = (session: string | null | undefined, path: string, method: stri
     redirect: "manual",
     headers: {
       Origin: APP,
-      ...(session == null ? {} : { Cookie: `${SESSION_COOKIE}=${session}` }),
+      ...(session == null ? {} : { Cookie: `aula-session=${session}` }),
       ...(body == null ? {} : { "Content-Type": "application/json" }),
     },
     ...(body == null ? {} : { body: JSON.stringify(body) }),
@@ -171,7 +170,7 @@ const readStill = (path: string, cookie: string) =>
 
 /** The HTML of a page of the web app, with the session cookie `session`. */
 async function writerHtml(session: string, path: string): Promise<string> {
-  const answer = await fetch(`${APP}${path}`, { headers: { Cookie: `${SESSION_COOKIE}=${session}` } });
+  const answer = await fetch(`${APP}${path}`, { headers: { Cookie: `aula-session=${session}` } });
   expect(answer.status, path).toBe(200);
   return await answer.text();
 }
@@ -248,7 +247,7 @@ function pageData(html: string): { version: string; props: unknown } {
 
 /** The Inertia page data in the HTML of `link` (the first load of a browser), with `session`. */
 async function pageDataOf(link: string, session: string): Promise<{ version: string; props: unknown }> {
-  const answer = await fetch(link, { headers: { Cookie: `${SESSION_COOKIE}=${session}` } });
+  const answer = await fetch(link, { headers: { Cookie: `aula-session=${session}` } });
   expect(answer.status, link).toBe(200);
   return pageData(await answer.text());
 }
@@ -263,7 +262,7 @@ async function frameUrlOf(link: string, session: string): Promise<string> {
 /** The URL of the frame of the video at `link`, with the signed-in `session`, and the start of its player. */
 async function videoPage(link: string, session: string): Promise<{ frame: string; start: Start }> {
   const frame = await frameUrlOf(link, session);
-  const page = await fetch(frame, { headers: { Cookie: `${SESSION_COOKIE}=${session}` } });
+  const page = await fetch(frame, { headers: { Cookie: `aula-session=${session}` } });
   return { frame, start: startOf(await page.text()) };
 }
 
@@ -556,16 +555,16 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
   /** How many times the server asked the fake host for `path`. */
   const asked = (path: string): number => cloud.host.requests.filter((one) => one === path).length;
   await step("the discovery names the app as the authorization server of /mcp", async () => {
-    const resource = await fetch(`${APP}/.well-known/oauth-protected-resource/acme/mcp`);
+    const resource = await fetch(`${APP}/.well-known/oauth-protected-resource/mcp`);
     expect(resource.status).toBe(200);
-    expect(await resource.json()).toMatchObject({ resource: `${ORG}/mcp`, authorization_servers: [ORG] });
-    const server = await fetch(`${APP}/.well-known/oauth-authorization-server/acme`);
+    expect(await resource.json()).toMatchObject({ resource: `${APP}/mcp`, authorization_servers: [APP] });
+    const server = await fetch(`${APP}/.well-known/oauth-authorization-server`);
     expect(server.status).toBe(200);
     expect(await server.json()).toMatchObject({
-      issuer: ORG,
-      authorization_endpoint: `${ORG}/authorize`,
-      token_endpoint: `${ORG}/token`,
-      registration_endpoint: `${ORG}/register`,
+      issuer: APP,
+      authorization_endpoint: `${APP}/authorize`,
+      token_endpoint: `${APP}/token`,
+      registration_endpoint: `${APP}/register`,
     });
   });
 
@@ -573,7 +572,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     const calls: [string, object][] = [
       ["list", {}],
       ["remote", { address: "finance" }],
-      ["retry", { build: `finance@${"0".repeat(40)}/1` }],
+      ["retry", { build: `acme/finance@${"0".repeat(40)}/1` }],
     ];
     for (const [name, args] of calls) {
       expect((await mcp(null, "tools/call", { name, arguments: args })).status, name).toBe(401);
@@ -585,7 +584,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       const answer = await mcp(bearer, "tools/call", { name: "list", arguments: {} });
       expect(answer.status, what).toBe(401);
       expect(answer.headers.get("www-authenticate"), what).toContain(
-        `resource_metadata="${APP}/.well-known/oauth-protected-resource/acme/mcp"`,
+        `resource_metadata="${APP}/.well-known/oauth-protected-resource/mcp"`,
       );
     }
   });
@@ -721,7 +720,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await first.goto(ORG);
     await expect(first.getByRole("heading", { level: 1, name: "Projects", exact: true })).toBeVisible();
     await expect(first.getByText("A project keeps related videos together in playlists.")).toBeVisible();
-    await expect(first.getByText(`${ORG}/mcp`, { exact: true })).toBeVisible();
+    await expect(first.getByText(`${APP}/mcp`, { exact: true })).toBeVisible();
     await first.getByRole("button", { name: "New project", exact: true }).click();
     const dialog = first.getByRole("dialog", { name: "New project" });
     const name = dialog.getByRole("textbox", { name: "Name", exact: true });
@@ -766,7 +765,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       // Git shows the next step of the agent, and the page for the person. It pads each line with spaces.
       const told = pushed.split("\n").filter((line) => line.startsWith("remote: "));
       expect(told.map((line) => line.trimEnd())).toEqual([
-        `remote: Build finance@${commits["maria/two-columns"]}/1 started. Call list until it shows links or errors.`,
+        `remote: Build acme/finance@${commits["maria/two-columns"]}/1 started. Call list until it shows links or errors.`,
         "remote: Draft page, for the person to review when the build passed:",
         `remote:   ${ORG}/projects/finance/drafts/maria/two-columns`,
       ]);
@@ -781,7 +780,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
   await step(
     "an expired or wrong token, or two tokens, says how to fix it, and a push and fetch after the refresh work",
     async () => {
-      const message = `fatal: remote error: the aula-cloud token of this clone expired or is not for this address. Call the tool remote of aula-cloud with the address "finance", then run: git config http.${ORG}/git/.extraHeader "Authorization: Bearer <the new token>"`;
+      const message = `fatal: remote error: the aula-cloud token of this clone expired or is not for this address. Call the tool remote of aula-cloud with the address "acme/finance", then run: git config http.${ORG}/git/.extraHeader "Authorization: Bearer <the new token>"`;
       const fresh = await remoteGit(bearer, "finance");
       // Change one character of the token itself: the server refuses it with 401, as an expired token.
       const query = fresh.token.indexOf("?");
@@ -816,7 +815,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       );
       expect(twice.status).not.toBe(0);
       expect(twice.output).toContain(
-        `fatal: remote error: this request has two Authorization headers. A clone keeps one token: call the tool remote of aula-cloud with the address "finance", then run: git config http.${ORG}/git/.extraHeader "Authorization: Bearer <the new token>" (it replaces the old one), and do not also pass -c`,
+        `fatal: remote error: this request has two Authorization headers. A clone keeps one token: call the tool remote of aula-cloud with the address "acme/finance", then run: git config http.${ORG}/git/.extraHeader "Authorization: Bearer <the new token>" (it replaces the old one), and do not also pass -c`,
       );
     },
   );
@@ -902,7 +901,11 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       await edit(COLUMNS, "say`Two Columns`", "say`Two Columns by Carol`");
       const music = 'music: { seed: "a-second-music-video" },\n  theme: { music: { track: "major-125" } }';
       await edit(COLUMNS, "music: false", music);
-      await edit(CHAPTER, "export default AulaChapter(", `${intruder(`finance@${base}/1`)}export default AulaChapter(`);
+      await edit(
+        CHAPTER,
+        "export default AulaChapter(",
+        `${intruder(`acme/finance@${base}/1`)}export default AulaChapter(`,
+      );
     });
     // The other video of the project has more than two pages of warnings on the page of the build.
     await branch("broken", base, async () => {
@@ -1016,7 +1019,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       const [line, changesLine, steps, draftPage] = (await listed("finance", name)).split("\n");
       const draftName = name === "maria/two-columns" ? "two columns" : name;
       expect(line).toBe(
-        `  ${draftName} (${name}) @${commits[name] ?? ""}, pushed by alice@example.com: two-columns: ${preview(name, "two-columns")} · two-columns-short: ${preview(name, "two-columns-short")} (finance@${commits[name] ?? ""}/1)`,
+        `  ${draftName} (${name}) @${commits[name] ?? ""}, pushed by alice@example.com: two-columns: ${preview(name, "two-columns")} · two-columns-short: ${preview(name, "two-columns-short")} (acme/finance@${commits[name] ?? ""}/1)`,
       );
       expect(changesLine).toMatch(changes);
       expect(steps).toMatch(times);
@@ -1024,7 +1027,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     }
     const [firstWeekLine, firstWeekChanges, firstWeekSteps] = (await listed("onboarding", "first-week")).split("\n");
     expect(firstWeekLine).toBe(
-      `  your first week (first-week) @${firstWeek}, pushed by alice@example.com: two-columns-short: ${ORG}/projects/onboarding/commit/${firstWeek}/videos/two-columns-short (onboarding@${firstWeek}/1)`,
+      `  your first week (first-week) @${firstWeek}, pushed by alice@example.com: two-columns-short: ${ORG}/projects/onboarding/commit/${firstWeek}/videos/two-columns-short (acme/onboarding@${firstWeek}/1)`,
     );
     expect(firstWeekChanges).toMatch(changes);
     expect(firstWeekSteps).toMatch(times);
@@ -1043,7 +1046,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     expect(warned).toContain(`)
     passed with 2 warnings: call warnings with this build id, correct those that are right, and push again
     draft page: `);
-    const warnedBuild = `finance@${commits["warned"] ?? ""}/1`;
+    const warnedBuild = `acme/finance@${commits["warned"] ?? ""}/1`;
     const slow = {
       chapterNumber: 1,
       message: "part 1 is slow",
@@ -1074,7 +1077,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       (
         await fetch(preview("broken", "two-columns"), {
           redirect: "manual",
-          headers: { Cookie: `${SESSION_COOKIE}=${session}` },
+          headers: { Cookie: `aula-session=${session}` },
         })
       ).status,
     ).toBe(404);
@@ -1200,19 +1203,16 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
   });
 
   await step("the preview link of a commit stays on the app and plays in its frame", async () => {
-    const single = await frameUrlOf(
-      `${ORG}/projects/onboarding/commit/${firstWeek}/videos/two-columns-short`,
-      session,
-    );
+    const single = await frameUrlOf(`${ORG}/projects/onboarding/commit/${firstWeek}/videos/two-columns-short`, session);
     expect(new URL(single).pathname).toMatch(/^\/acme\/s\/[^/]+\/two-columns-short\/$/);
     const noVideo = await fetch(`${ORG}/projects/onboarding/commit/${firstWeek}/videos/none`, {
-      headers: { Cookie: `${SESSION_COOKIE}=${session}` },
+      headers: { Cookie: `aula-session=${session}` },
     });
     expect(noVideo.status).toBe(404);
     const link = preview("maria/two-columns", "two-columns");
     const target = await fetch(link, {
       redirect: "manual",
-      headers: { Cookie: `${SESSION_COOKIE}=${session}` },
+      headers: { Cookie: `aula-session=${session}` },
     });
     expect(target.status).toBe(200);
     // No kept setting: the player full of aula-cloud starts with the voice of the build (the
@@ -1266,7 +1266,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     expect(id).not.toBe("");
     site = id;
     const videoUrl = `${ORG}/s/${id}/two-columns/`;
-    const headers = { Cookie: `${SESSION_COOKIE}=${session}` };
+    const headers = { Cookie: `aula-session=${session}` };
     // The page has the start of the player: no other request says what the video is.
     const start = startOf(await (await fetch(videoUrl, { headers })).text());
     expect(start).toEqual({ app: APP, files: videoUrl, player: playerBy(VOICE.id) });
@@ -1583,7 +1583,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     const noProject = { ...draft, address: "nosuchproject" };
     expect((await actionAs(session, "/acme/actions/draft/publish", "POST", noProject)).status).toBe(404);
     const signedOut = await actionAs(null, "/acme/actions/draft/publish", "POST", draft);
-    expect(signedOut.headers.get("location")).toContain("/acme/login?next=");
+    expect(signedOut.headers.get("location")).toContain("/login?next=");
     expect(await publishAs(session, { ...draft, branch: "bob/columns" })).toContain(
       "the draft moved: review its new changes, then publish it",
     );
@@ -1837,7 +1837,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     }
     expect(await wrongHashes(served)).toEqual([]);
     // Nobody keeps a page of the web app.
-    const homePage = await fetch(ORG, { headers: { Cookie: `${SESSION_COOKIE}=${session}` } });
+    const homePage = await fetch(ORG, { headers: { Cookie: `aula-session=${session}` } });
     expect(homePage.headers.get("cache-control")).toBe("private, no-store");
     await homePage.body?.cancel();
     // The browser does not keep the 404 of an unknown file, and it is not a page.
@@ -2473,7 +2473,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       expect(listLine).toContain(
         `@${carol}, pushed by alice@example.com: two-columns: ${preview("carol/columns", "two-columns")}`,
       );
-      expect(listLine).toContain(`build 1 stopped: ${stoppedError} (finance@${carol}/1)`);
+      expect(listLine).toContain(`build 1 stopped: ${stoppedError} (acme/finance@${carol}/1)`);
       // The commit page lists both builds, newest first. A commit whose newest build passed has no Retry.
       await page.goto(`${ORG}/projects/finance/commit/${carol}`);
       const builds = page.getByRole("region", { name: "Builds" });
@@ -2510,7 +2510,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
          INSERT INTO builds (job, branch, "commit", subject, n)
          SELECT '${financeId}@${carol}/3', branch, "commit", subject, 3 FROM builds WHERE job = '${financeId}@${carol}/1'`,
       );
-      const refused = await tool(bearer, "retry", { build: `finance@${carol}/2` });
+      const refused = await tool(bearer, "retry", { build: `acme/finance@${carol}/2` });
       expect(refused.refused, refused.text).toBe(true);
       expect(refused.text).toContain("a build that is not ended (build 3 is running)");
       const retry = { address: "finance", commit: carol };
@@ -2519,7 +2519,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       expect(await webRefused.text()).toContain("this build cannot run again now: load its page again");
       const signedOut = await actionAs(null, "/acme/actions/build/retry", "POST", retry);
       expect(signedOut.status).toBe(302);
-      expect(signedOut.headers.get("location")).toContain("/acme/login?next=");
+      expect(signedOut.headers.get("location")).toContain("/login?next=");
       await page.goto(`${ORG}/projects/finance/builds/${carol}/2`);
       await expect(page.getByText("Passed", { exact: true }).first()).toBeVisible();
       await expect(page.getByRole("button", { name: "Retry", exact: true })).toHaveCount(0);
@@ -2743,7 +2743,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await text.fill("Say what equity is.");
     await written.getByRole("button", { name: "Save" }).click();
     await expect(written).toHaveCount(0);
-    expect((await tool(bearer, "issues", { address: "finance" })).text).toContain("Say what equity is.");
+    expect((await tool(bearer, "issues", { address: "acme/finance" })).text).toContain("Say what equity is.");
     // The list has the text of the issue, and not the paragraph.
     await expect(issues).toContainText("Say what equity is.");
     await expect(issues).not.toContainText("So the gap between them is the equity.");
@@ -2880,8 +2880,8 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await expect(heading).toBeFocused();
     await page.context().grantPermissions(["clipboard-read", "clipboard-write"], { origin: APP });
     for (const [stepTitle, button, text] of [
-      ["1. Connect Claude", "Copy the address", `${ORG}/mcp`],
-      ["1. Connect Claude", "Copy the command", `claude mcp add --transport http --scope user aula-cloud ${ORG}/mcp`],
+      ["1. Connect Claude", "Copy the address", `${APP}/mcp`],
+      ["1. Connect Claude", "Copy the command", `claude mcp add --transport http --scope user aula-cloud ${APP}/mcp`],
       [
         "2. Ask for a video",
         "Copy the prompt",
@@ -2894,7 +2894,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       await expect(item.getByText("Copied", { exact: true }).first()).toBeVisible();
       await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(text);
     }
-    expect((await tool(bearer, "list", {})).text).toContain("Safety training (safety): no version yet");
+    expect((await tool(bearer, "list", {})).text).toContain("Safety training (acme/safety): no version yet");
     const noName = await actionAs(session, "/acme/actions/project/create", "POST", { address: "nameless", name: " " });
     expect(await noName.text()).toContain("Type a name.");
 
@@ -2918,7 +2918,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     // The home page also says how to connect an agent.
     await page.getByRole("button", { name: "Connect your agent" }).click();
     const connect = page.getByRole("dialog", { name: "Connect your agent" });
-    await expect(connect.getByText(`${ORG}/mcp`, { exact: true })).toBeVisible();
+    await expect(connect.getByText(`${APP}/mcp`, { exact: true })).toBeVisible();
     await expect(connect.getByText("List my projects in aula-cloud.", { exact: true })).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(connect).toBeHidden();
@@ -2977,7 +2977,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     expect(await thumb.evaluate((image: HTMLImageElement) => image.complete && image.naturalWidth > 0)).toBe(true);
     // The name of a picture is the hash of its bytes, so the browser keeps it. It needs a session.
     const still = (await thumb.getAttribute("src")) ?? "";
-    const picture = await readStill(still, `${SESSION_COOKIE}=${session}`);
+    const picture = await readStill(still, `aula-session=${session}`);
     expect(picture.status).toBe(200);
     expect(picture.headers.get("content-type")).toBe("image/png");
     expect(picture.headers.get("cache-control")).toBe("private, max-age=31536000, immutable");
@@ -2985,9 +2985,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       .update(new Uint8Array(await picture.arrayBuffer()))
       .digest("hex");
     expect(still).toMatch(new RegExp(`^/acme/s/[0-9a-f]{64}/two-columns/${stillHash}[.]png$`));
-    expect((await readStill(still.replace(stillHash, "0".repeat(64)), `${SESSION_COOKIE}=${session}`)).status).toBe(
-      404,
-    );
+    expect((await readStill(still.replace(stillHash, "0".repeat(64)), `aula-session=${session}`)).status).toBe(404);
     expect((await readStill(still, "")).status).toBe(403);
 
     // The tab Settings changes the name of the project. Its address stays.
@@ -3018,7 +3016,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       "href",
       "/acme/projects/safety",
     );
-    expect((await tool(bearer, "list", {})).text).toContain("Safety 2027 (safety): no version yet");
+    expect((await tool(bearer, "list", {})).text).toContain("Safety 2027 (acme/safety): no version yet");
 
     // A page that throws in its render stops the web app with the error screen of the player and
     // its bug report (#2266). Here the home page gets the component of another page: the check of
@@ -3044,7 +3042,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
 
   await step("an agent asks for the MP4 file of a video, and a person downloads it", async () => {
     const start = Date.now();
-    const small = { address: "onboarding", video: "two-columns-short", height: 720, fps: 30 };
+    const small = { address: "acme/onboarding", video: "two-columns-short", height: 720, fps: 30 };
     const answer = await tool(bearer, "export", small);
     expect(answer.refused, answer.text).toBe(false);
     const id = /^\w.*: the file (\S+) /.exec(answer.text)?.[1] ?? "";
@@ -3056,7 +3054,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await expect(row).toContainText("v1");
     await expect(row).toContainText("Hugh, 720p, 30 fps");
     await expect(row).toContainText("alice@example.com's agent");
-    const state = await tool(bearer, "export", { address: "onboarding", id });
+    const state = await tool(bearer, "export", { address: "acme/onboarding", id });
     expect(state.text).toMatch(/^ready, /);
     // The link of the agent needs no sign-in: this request has no cookie.
     const film = await fetch(state.text.split("\n").at(-1) ?? "");
@@ -3122,7 +3120,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await expect(page.locator("dialog#inertia-error-dialog")).toHaveCount(0);
     expect(loads).toBe(loaded);
     // A request that is not an Inertia visit keeps the plain text answer.
-    const plain = await fetch(`${ORG}/projects/safety`, { headers: { Cookie: `${SESSION_COOKIE}=${session}` } });
+    const plain = await fetch(`${ORG}/projects/safety`, { headers: { Cookie: `aula-session=${session}` } });
     expect(plain.status).toBe(404);
     expect(plain.headers.get("content-type")).toBe("text/plain; charset=utf-8");
     expect(await plain.text()).toBe("there is no project safety");
@@ -3131,7 +3129,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     const rename = { address: "safety", name: "Closed", newAddress: "closed", back: "/acme" };
     expect((await actionAs(session, "/acme/actions/project/rename", "POST", rename)).status).toBe(404);
     await local.run("UPDATE projects SET archived_by = NULL, archived_at = NULL WHERE name = 'Safety 2027'");
-    expect((await tool(bearer, "list", {})).text).toContain("Safety 2027 (safety): ");
+    expect((await tool(bearer, "list", {})).text).toContain("Safety 2027 (acme/safety): ");
     expect((await actionAs(session, "/acme/actions/project/archive", "POST", { address: "safety" })).status).toBe(303);
   });
 
@@ -3453,7 +3451,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       const [ofMain, ofSteps] = (await listed("finance", "main")).split("\n");
       expect(ofSteps).toMatch(/^ {4}queue \d+ s · .* \(total \d+ s\)$/);
       expect(ofMain).toBe(
-        `  main @${third.commit}: two-columns: ${published("two-columns")} · two-columns-short: ${published("two-columns-short")} (finance@${third.commit}/1)`,
+        `  main @${third.commit}: two-columns: ${published("two-columns")} · two-columns-short: ${published("two-columns-short")} (acme/finance@${third.commit}/1)`,
       );
       expect(copiedBuilds[0]?.["site"]).toMatch(/^[0-9a-f]{64}$/);
       await page.goto(ORG);
@@ -3502,16 +3500,16 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
   );
 
   await step("remote names a new project, and refuses a name for one that exists", async () => {
-    const named = { address: "handbook", name: "Team handbook" };
+    const named = { address: "acme/handbook", name: "Team handbook" };
     const made = await tool(bearer, "remote", named);
     expect(made.refused, made.text).toBe(false);
     expect(made.text).toContain(`Git URL: ${ORG}/git/handbook.git`);
-    expect((await tool(bearer, "list", {})).text).toContain("Team handbook (handbook): no version yet");
+    expect((await tool(bearer, "list", {})).text).toContain("Team handbook (acme/handbook): no version yet");
     const again = await tool(bearer, "remote", { ...named, name: "Another name" });
     expect(again.refused).toBe(true);
     expect(again.text).toContain("the project handbook exists already: call remote with no name");
     await remoteGit(bearer, "handbook");
-    expect((await tool(bearer, "list", {})).text).toContain("Team handbook (handbook): ");
+    expect((await tool(bearer, "list", {})).text).toContain("Team handbook (acme/handbook): ");
   });
 
   await step("Publish refuses an old base", async () => {
@@ -3561,7 +3559,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
 
     // The clone has the old address: a pull and a push work, and the push starts a build. Its language
     // is not the one of the install, so the build ends at once.
-    const { text } = await tool(bearer, "remote", { address: "onboarding" });
+    const { text } = await tool(bearer, "remote", { address: "acme/onboarding" });
     expect(text).toContain(`Git URL: ${ORG}/git/first-steps.git`);
     expect(gitOk(onboarding, "remote", "get-url", "origin")).toBe(`${ORG}/git/onboarding.git`);
     gitOk(onboarding, "fetch", "origin");
@@ -3610,7 +3608,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
 
     // Its pages and links give 404. The tool show of an admin reads it, and remote and Publish refuse it.
     const archivedPage = await fetch(`${ORG}/projects/onboarding`, {
-      headers: { Cookie: `${SESSION_COOKIE}=${session}` },
+      headers: { Cookie: `aula-session=${session}` },
     });
     expect(archivedPage.status).toBe(404);
     expect(await archivedPage.text()).toBe("there is no project onboarding");
@@ -3618,14 +3616,14 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       publishedOf("onboarding", "two-columns-short"),
       `${ORG}/projects/onboarding/commit/${firstWeek}/videos/two-columns-short`,
     ]) {
-      const answer = await fetch(link, { redirect: "manual", headers: { Cookie: `${SESSION_COOKIE}=${session}` } });
+      const answer = await fetch(link, { redirect: "manual", headers: { Cookie: `aula-session=${session}` } });
       expect(answer.status, link).toBe(404);
       expect(await answer.text(), link).toBe("no video at this link");
     }
     const shown = await tool(bearer, "show", { links: [publishedOf("onboarding", "two-columns-short")] });
     expect(shown.refused, shown.text).toBe(false);
     expect(shown.text).toContain(", archived, published): ");
-    const refusedRemote = await tool(bearer, "remote", { address: "onboarding" });
+    const refusedRemote = await tool(bearer, "remote", { address: "acme/onboarding" });
     expect(refusedRemote.refused).toBe(true);
     expect(refusedRemote.text).toContain("the project onboarding is archived");
     const refusedPublish = await actionAs(session, "/acme/actions/draft/publish", "POST", {
@@ -3780,17 +3778,14 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     ]) {
       const answer = await fetch(closed, { redirect: "manual" });
       expect(answer.status, closed).toBe(302);
-      expect(answer.headers.get("location"), closed).toMatch(/^\/acme\/login\?next=/);
+      expect(answer.headers.get("location"), closed).toMatch(/^\/login\?next=/);
     }
 
     // Private closes the link: it signs in, as the link of a key that does not exist.
     await setVisibility("Private");
     for (const path of [link, "/acme/v/no-such-key"]) {
       const answer = await fetch(`${APP}${path}`, { redirect: "manual" });
-      expect([answer.status, answer.headers.get("location")]).toEqual([
-        302,
-        `/acme/login?next=${encodeURIComponent(path)}`,
-      ]);
+      expect([answer.status, answer.headers.get("location")]).toEqual([302, `/login?next=${encodeURIComponent(path)}`]);
     }
 
     // Listed: the same link, from the page of the project and of its playlist.
@@ -3829,7 +3824,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
 
     await setVisibility("Private");
     const closed = await fetch(`${ORG}/projects/finance`, { redirect: "manual" });
-    expect(closed.headers.get("location")).toMatch(/^\/acme\/login\?next=/);
+    expect(closed.headers.get("location")).toMatch(/^\/login\?next=/);
   });
 
   await step("an admin makes a person an admin, who archives a project, and takes the level back", async () => {
@@ -3950,7 +3945,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       await expect(page.getByRole("region", { name: "Builds" })).toContainText(reached);
       // A retry counts as a build of its person for buildsPerPersonPerHour: over the limit, it is
       // refused too.
-      const refusedRetry = await tool(bearer, "retry", { build: `finance@${refusedCommit}/1` });
+      const refusedRetry = await tool(bearer, "retry", { build: `acme/finance@${refusedCommit}/1` });
       expect(refusedRetry.refused, refusedRetry.text).toBe(true);
       expect(refusedRetry.text).toContain(reached);
       expect(
@@ -3985,7 +3980,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       await local.run(`INSERT INTO starts (kind, person, at)
        WITH RECURSIVE k(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM k WHERE i < ${String(tokens)})
        SELECT 'token', '${alice}', now() FROM k`);
-      const tokenRefused = await tool(bearer, "remote", { address: "finance" });
+      const tokenRefused = await tool(bearer, "remote", { address: "acme/finance" });
       expect(tokenRefused.refused, tokenRefused.text).toBe(true);
       expect(tokenRefused.text).toContain(
         `Token limit reached: ${String(tokens)} write tokens in one hour (gitTokensPerPersonPerHour) for ${email}.`,
@@ -4050,7 +4045,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
         const path = new URL(link).pathname;
         const answer = await fetch(link, { redirect: "manual" });
         expect(answer.status, link).toBe(302);
-        expect(answer.headers.get("location"), link).toBe(`/acme/login?next=${encodeURIComponent(path)}`);
+        expect(answer.headers.get("location"), link).toBe(`/login?next=${encodeURIComponent(path)}`);
       }
       // A path that cannot exist needs no sign-in.
       expect((await fetch(`${APP}/none`, { redirect: "manual" })).status).toBe(404);

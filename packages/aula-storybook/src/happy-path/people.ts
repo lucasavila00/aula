@@ -13,6 +13,7 @@ const person = (
   email,
   level,
   forced,
+  lastAdmin: false,
   levelSet: setBy == null ? null : { person: setBy, time: "2026-12-18T14:05:00.000Z" },
 });
 const LONG_PERSON = "alexandra.vandenberg-oliveira@international-division.acme-corporation.test";

@@ -10,6 +10,7 @@
     "draft": null,
     "user": "lucas@example.com",
     "level": "admin",
+    "narrationUrls": true,
     "codeMode": false,
     "showArchived": false,
     "archived": false,
@@ -21,7 +22,7 @@
         "href": "https://github.com/lucasavila00/aula/commit/0123456789abcdef0123456789abcdef01234567"
       }
     },
-    "signIn": "/acme/login"
+    "signIn": "/login"
   },
   "head": {
     "title": "Version 2 · test123 · aula-cloud",

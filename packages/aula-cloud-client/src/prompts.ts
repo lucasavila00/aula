@@ -1,7 +1,15 @@
 // What a person can ask the agent about a playlist and about a video: the items of their "…" menus, and
 // the prompt of each. Then what they ask about an issue, about a thread of a draft, about a build that failed, about an MP4 file, and about a narration URL. The app does none of this itself: the agent works in a clone of the project.
 
-import type { BranchProps, BuildRow, DownloadRow, Finding, NarrationUrl, ProjectPath, Thread } from "./generated/contract.ts";
+import type {
+  BranchProps,
+  BuildRow,
+  DownloadRow,
+  Finding,
+  NarrationUrl,
+  ProjectPath,
+  Thread,
+} from "./generated/contract.ts";
 import { findingFile, findingPlace, type Issue } from "./page-texts.ts";
 
 /** What a prompt names. */

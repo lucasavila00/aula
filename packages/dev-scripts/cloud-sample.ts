@@ -96,7 +96,7 @@ function browser() {
 
 /** Signs in as an MCP client does, and gives the access token. */
 async function signIn(): Promise<string> {
-  const registered = await fetch(`${ORG}/register`, {
+  const registered = await fetch(`${APP}/register`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
@@ -113,18 +113,18 @@ async function signIn(): Promise<string> {
     redirect_uri: REDIRECT,
     code_challenge: createHash("sha256").update(verifier).digest("base64url"),
     code_challenge_method: "S256",
-    resource: `${ORG}/mcp`,
+    resource: `${APP}/mcp`,
   });
   const visit = browser();
-  const consent = await visit(`${ORG}/authorize?${query.toString()}`);
+  const consent = await visit(`${APP}/authorize?${query.toString()}`);
   const handle = await partOf(consent, /"handle":"([^"]+)"/);
-  const login = await visit(`${ORG}/authorize`, { handle, decision: "allow" });
+  const login = await visit(`${APP}/authorize`, { handle, decision: "allow" });
   const action = await partOf(login, /<form[^>]* action="([^"]+)"/);
   const { username, password } = ALICE;
   const allowed = await visit(action.replaceAll("&amp;", "&"), { username, password });
   const code = new URL(allowed.headers.get("location") ?? REDIRECT).searchParams.get("code");
   if (code == null) throw new Error("the sign-in gave no code");
-  const token = await fetch(`${ORG}/token`, {
+  const token = await fetch(`${APP}/token`, {
     method: "POST",
     body: new URLSearchParams({
       grant_type: "authorization_code",
@@ -139,7 +139,7 @@ async function signIn(): Promise<string> {
 
 /** The text of a tool of the MCP server. */
 async function tool(access: string, name: string, args: object): Promise<string> {
-  const answer = await fetch(`${ORG}/mcp`, {
+  const answer = await fetch(`${APP}/mcp`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
@@ -253,7 +253,9 @@ let sample = await sampleOf(access);
 // A project of one line has no commit: an earlier run stopped before its push.
 if (sample == null || !sample.includes("\n")) {
   console.log("Making the sample.");
-  pushSample(await tool(access, "remote", { address: PROJECT, ...(sample == null ? { name: "Sample" } : {}) }));
+  pushSample(
+    await tool(access, "remote", { address: `acme/${PROJECT}`, ...(sample == null ? { name: "Sample" } : {}) }),
+  );
   sample = await sampleOf(access);
 }
 let commit = commitOf(sample ?? "");

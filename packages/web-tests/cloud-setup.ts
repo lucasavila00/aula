@@ -230,18 +230,12 @@ export async function installImages(
     videoLanguage: "en",
     databaseUrl: `postgres://aula@127.0.0.1:5432/${DATABASE}`,
     s3: { endpointUrl: "http://127.0.0.1:7070", region: "us-east-1", bucketName: BUCKET },
-    orgManager: {
-      kind: "static",
-      orgs: [
-        {
-          address: "acme",
-          name: "Acme",
-          // Keycloak gives alice's email in lower case: the server ignores the case.
-          forcedAdminEmail: "Alice@Example.com",
-          sso: { issuerUrl: issuer, clientId: CLIENT_ID, clientSecretVariable: "OIDC_CLIENT_SECRET" },
-        },
-      ],
-    },
+    oidcIssuerUrl: issuer,
+    oidcClientId: CLIENT_ID,
+    // Keycloak gives alice's email in lower case: the server ignores the case.
+    seedOrg: { address: "acme", name: "Acme", adminEmail: "Alice@Example.com" },
+    autoJoinOrg: "acme",
+    canCreateOrgs: false,
     gitBuildUrl: GIT_BUILD,
     dataFolder: "/data",
     repositoriesFolderName: "repositories",
@@ -665,9 +659,6 @@ export const test = base.extend<object, { cloud: Cloud }>({
 /** The test client of the Keycloak of the tests. */
 export const CLIENT_ID = "aula-cloud";
 
-/** The cookie of a sign-in with the test client. */
-export const SESSION_COOKIE = `aula-session-${createHash("sha256").update(`${ISSUER} ${CLIENT_ID}`).digest("hex").slice(0, 16)}`;
-
 /** The secret of the test client of the Keycloak of the tests. */
 const CLIENT_SECRET = "the client secret of the tests";
 
@@ -743,7 +734,7 @@ const fetchTimeout = (seconds: number): AbortSignal => AbortSignal.timeout(secon
 export async function appToken(
   grant: Record<string, string>,
 ): Promise<{ status: number; tokens: Tokens | null | undefined; error: string | null | undefined }> {
-  const answer = await fetch(`${ORG}/token`, {
+  const answer = await fetch(`${APP}/token`, {
     method: "POST",
     body: new URLSearchParams(grant),
     signal: fetchTimeout(120),
@@ -764,7 +755,7 @@ export async function appToken(
 
 /** Registers an MCP client with no secret (/register), and gives its ID. */
 export async function registerClient(name: string, redirect: string): Promise<string> {
-  const registered = await fetch(`${ORG}/register`, {
+  const registered = await fetch(`${APP}/register`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
@@ -816,7 +807,7 @@ export async function signIn(context: BrowserContext): Promise<{ client: string 
   const clientName = "the MCP client of the tests";
   const client = await registerClient(clientName, callback.url);
   const verifier = randomBytes(32).toString("base64url");
-  const authorize = new URL(`${ORG}/authorize`);
+  const authorize = new URL(`${APP}/authorize`);
   for (const [name, value] of [
     ["response_type", "code"],
     ["client_id", client],
@@ -824,7 +815,7 @@ export async function signIn(context: BrowserContext): Promise<{ client: string 
     ["code_challenge", createHash("sha256").update(verifier).digest("base64url")],
     ["code_challenge_method", "S256"],
     ["state", "the state of the client"],
-    ["resource", `${ORG}/mcp`],
+    ["resource", `${APP}/mcp`],
   ] as const) {
     authorize.searchParams.set(name, value);
   }
@@ -842,12 +833,12 @@ export async function signIn(context: BrowserContext): Promise<{ client: string 
   return { client, ...tokens };
 }
 
-/** The value of the cookie `SESSION_COOKIE` of the web app for `context`, after its sign-in at the issuer as `user`. The password
+/** The cookie `aula-session` of the web app for `context`, after its sign-in at the issuer as `user`. The password
  * of each test user is their name. */
 export async function webSession(context: BrowserContext, user: "alice" | "bob"): Promise<string> {
   const page = await context.newPage();
   try {
-    await page.goto(`${ORG}/login`, { timeout: 60_000 });
+    await page.goto(`${APP}/login?next=%2Facme`, { timeout: 60_000 });
     if (page.url().startsWith(`${ISSUER}/protocol/openid-connect/auth`)) {
       await page.locator("#username").fill(user);
       await page.locator("#password").fill(user);
@@ -857,8 +848,8 @@ export async function webSession(context: BrowserContext, user: "alice" | "bob")
   } finally {
     await page.close();
   }
-  const session = (await context.cookies(APP)).find((one) => one.name === SESSION_COOKIE)?.value;
-  if (session == null || session === "") throw new Error("the web app signed in with no cookie of the sign-in");
+  const session = (await context.cookies(APP)).find((one) => one.name === "aula-session")?.value;
+  if (session == null || session === "") throw new Error("the web app signed in with no aula-session cookie");
   return session;
 }
 
@@ -897,7 +888,7 @@ export async function endIssuerSession(): Promise<void> {
 
 /** A call of the MCP server, with the token `bearer`. */
 export const mcp = (bearer: string | null | undefined, method: string, params: object) =>
-  fetch(`${ORG}/mcp`, {
+  fetch(`${APP}/mcp`, {
     method: "POST",
     // A fresh connection for each call: a long git clone can outlive the idle keep-alive socket.
     headers: {
@@ -932,7 +923,7 @@ export async function remoteGit(
   bearer: string,
   address: string,
 ): Promise<{ url: string; token: string; command: string; text: string }> {
-  const { text, refused } = await tool(bearer, "remote", { address });
+  const { text, refused } = await tool(bearer, "remote", { address: `acme/${address}` });
   expect(refused, text).toBe(false);
   const url = new RegExp(`${ORG}/git/${address}\\.git`).exec(text)?.[0];
   if (url == null) throw new Error(`the tool remote gave no git URL: ${text}`);

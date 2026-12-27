@@ -257,6 +257,7 @@ const page = (up: TopBarData["up"]): { readonly bar: TopBarData; readonly head: 
     draft: null,
     user: ANA,
     level: "admin",
+    narrationUrls: true,
     codeMode: false,
     showArchived: false,
     archived: false,
@@ -355,9 +356,9 @@ const projects: readonly Row[] = [
   },
 ];
 
-const connector = `${APP}/acme/mcp`;
+const connector = `${APP}/mcp`;
 
-export const home: VideosProps = { ...homePage, org: "acme", app: APP, connector, projects };
+export const home: VideosProps = { ...homePage, org: "acme", orgName: "Acme", app: APP, connector, projects };
 /** The home page of an install with no project. */
 export const noProject: VideosProps = { ...home, projects: [] };
 /** The project just after its creation: no draft and no video. */

@@ -221,12 +221,7 @@ export function ProjectPanel({
       codeMode={codeMode}
       project={project}
       actions={
-        <DraftsLink
-          capabilities={capabilities}
-          org={project.org}
-          address={project.address}
-          openDrafts={openDrafts}
-        />
+        <DraftsLink capabilities={capabilities} org={project.org} address={project.address} openDrafts={openDrafts} />
       }
     >
       <PlaylistRows capabilities={capabilities} codeMode={codeMode} {...project} headingLevel={3} />
