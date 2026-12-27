@@ -130,7 +130,7 @@ impl Install {
         self.server.store.build(&self.build(commit, n).await).await.unwrap().unwrap()
     }
 
-    async fn stop_queue(&mut self) {
+    pub async fn stop_queue(&mut self) {
         self.queue.abort();
         assert!((&mut self.queue).await.unwrap_err().is_cancelled());
     }
@@ -141,8 +141,6 @@ impl Install {
         sqlx::query_as(rows).fetch_all(&self.server.store.database).await.unwrap()
     }
 }
-
-const EXPIRE: &str = "UPDATE builds SET lock_until = '2026-01-01' WHERE state = 'running'";
 
 /// The process that `other_server` starts.
 #[tokio::test(flavor = "multi_thread")]
@@ -177,15 +175,7 @@ async fn a_killed_server_loses_no_build() {
     install.runs(&first, 1).await;
     install.kill(other);
 
-    // The next server waits for the lock of the first one.
-    install.queue = start(&install.git_build);
-    sleep(Duration::from_millis(500)).await;
-    let [b, c] = waiting.clone();
-    assert_eq!(install.states().await, [row(&first, 1, "running"), b, c]);
-    install.stop_queue().await;
-
-    // After the lock expired, the first build ends, and its next one is before the two others.
-    install.sql(EXPIRE).await;
+    // The next server ends the first build when it starts, and the next build is before the two others.
     let other = install.other_server();
     install.runs(&first, 2).await;
     let (state, error) = install.ended(&install.build(&first, 1).await).await;
@@ -197,8 +187,7 @@ async fn a_killed_server_loses_no_build() {
 
     // It is lost too: there is no third one, and the others run in their order.
     install.kill(other);
-    install.sql(EXPIRE).await;
-    install.queue = start(&install.git_build);
+    install.queue = start(&install.git_build).await;
     for commit in [&second, &third] {
         assert_eq!(install.ended(&install.build(commit, 1).await).await.0, "Failed");
     }
@@ -245,7 +234,7 @@ async fn a_stopped_server_leaves_its_build_at_the_top_of_the_queue() {
         let waiting: Vec<_> = waiting.map(|one| (one.commit, one.n, one.place)).collect();
         assert_eq!(waiting, [(first.clone(), n + 1, Some(1)), (second.clone(), 1, Some(2))]);
     }
-    install.queue = start(&install.git_build);
+    install.queue = start(&install.git_build).await;
     install.runs(&first, 4).await;
     // The builds of the queue do not count for the limit of the person.
     install.fakes.files.insert("more.txt".to_owned(), String::new());
@@ -267,7 +256,7 @@ async fn stopped_narration(voice: &str, count: usize, during: impl AsyncFn(&Inst
     assert!(time < BUILT, "{time:?}");
     let (stored, asked) = (install.stored(), install.asked());
     assert_eq!(install.ended(&install.build(&commit, 1).await).await.0, "Stopped");
-    install.queue = start(&install.git_build);
+    install.queue = start(&install.git_build).await;
     let next = install.build(&commit, 2).await;
     let (state, error) = install.ended(&next).await;
     let log = install.log(&next).await;
@@ -378,10 +367,15 @@ async fn the_builds_start_in_the_order_of_their_places() {
     };
     assert_eq!(waiting().await, expected(&[(one, 1), (two, 1), (three, 1)]));
 
-    // The second one ran and lost its lock: its next build is at the top.
-    let lost = r#"UPDATE builds SET state = 'running', lock_token = 'lost', lock_until = '2026-01-01' WHERE "commit" = $1"#;
-    sqlx::query(lost).bind(two).execute(&install.server.store.database).await.unwrap();
-    install.ended(&install.build(two, 1).await).await;
+    // A server that stopped in the second one left it so: its next build is at the top.
+    let stopped = r#"UPDATE builds SET state = 'stopped' WHERE "commit" = $1"#;
+    let next = r#"INSERT INTO builds (id, project, branch, "commit", subject, n, state, pushed_by, platform, created_at, queued_at, moved_at, by_queue)
+                  SELECT $2, project, branch, "commit", subject, 2, 'queued', pushed_by, platform, now(), now(), now(), TRUE
+                  FROM builds WHERE "commit" = $1"#;
+    let database = &install.server.store.database;
+    sqlx::query(stopped).bind(two).execute(database).await.unwrap();
+    let id = install.build(two, 2).await;
+    sqlx::query(next).bind(two).bind(id.key()).execute(database).await.unwrap();
     assert_eq!(waiting().await, expected(&[(two, 2), (one, 1), (three, 1)]));
 
     // A person moves two builds to the top: the newest move is the first one.
@@ -416,32 +410,28 @@ async fn the_builds_start_in_the_order_of_their_places() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn a_build_whose_lock_another_queue_took_ends_with_no_write() {
+async fn a_build_whose_task_cannot_write_its_end_starts_again() {
     let mut install = Install::new(10).await;
-    install.fakes.files.insert("index.ts".to_owned(), video(SLOW));
+    install.occupy().await;
+    // Each build fails at once.
+    install.narrator("aula/dora-pt");
     let commit = install.push().await;
-    install.runs(&commit, 1).await;
-    // Each renewal gives a later time.
-    let lock = async || -> String {
-        let row = sqlx::query_scalar("SELECT lock_until::TEXT FROM builds");
-        row.fetch_one(&install.server.store.database).await.unwrap()
-    };
-    let first = lock().await;
-    until(SOON, "a later time of the lock", async || lock().await > first).await;
-    install.sql("UPDATE builds SET lock_token = 'other', lock_until = 'infinity'").await;
-    until(SOON, "the end of the work of the build", async || {
-        processes(&install.work()).is_empty() && fs::read_dir(install.work()).unwrap().count() == 0
-    })
-    .await;
-    // The end of the queue waits for the task of the build.
-    let id = install.build(&commit, 1).await;
-    let row: (String, String, String, Option<String>) =
-        sqlx::query_as("SELECT state, lock_token, lock_until::TEXT, ended_at::TEXT FROM builds")
-            .fetch_one(&install.server.store.database)
-            .await
-            .unwrap();
-    assert_eq!(row, ("running".to_owned(), "other".to_owned(), "infinity".to_owned(), None));
-    assert!(install.result(&id).await.is_none());
+    // The queue starts the build, and then its task cannot open the log.
+    install.sql("ALTER TABLE build_log RENAME TO away").await;
+    install.free().await;
+    let row = |n: i64, state: &str| (commit.clone(), n, state.to_owned());
+    until(SOON, "the start of the build", async || install.states().await == [row(1, "running")])
+        .await;
+    sleep(Duration::from_secs(2)).await;
+    assert_eq!(install.states().await, [row(1, "running")]);
+
+    // The same server ends it when the database works again.
+    install.sql("ALTER TABLE away RENAME TO build_log").await;
+    let (state, error) = install.ended(&install.build(&commit, 1).await).await;
+    assert_eq!(state, "Stopped");
+    assert!(error.ends_with("Build 2 of the commit starts by itself."), "{error}");
+    assert_eq!(install.ended(&install.build(&commit, 2).await).await.0, "Failed");
+    assert_eq!(install.states().await, [row(1, "stopped"), row(2, "failed")]);
 }
 
 #[tokio::test(flavor = "multi_thread")]

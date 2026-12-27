@@ -56,28 +56,26 @@ A build with `moved_at` is before the others, the newest one first. The others g
 
 The queue task looks at the rows each second, and at each end of a build. Nothing else tells it of a new row. Each look does this:
 
-1. It ends each build whose lock expired.
+1. It ends each [lost build](#a-lost-build).
 2. While fewer than `buildsAtOnce` builds run, it starts the first build of the queue. A task uses its place until its end.
 
-### The lock
+### A lost build
 
-A build that runs holds a lock in its row: a random token and a time. The rules and the numbers are those of [BullMQ](https://github.com/taskforcesh/bullmq).
+One server has the queue: it holds a lock on its folder `data` ([ADR 46](46-cloud-server.md)). So a row that is `running` and has no task in the memory of this server is lost. The queue task ends it as `stopped`, and the same transaction puts one new build of the commit at the top of the queue.
 
-| Moment | Rule |
+| When the queue task looks for lost builds | Why a build is lost |
 | --- | --- |
-| Take | One statement changes the row from `queued` to `running`, with a new token and a lock of 30 seconds. |
-| Renew | Each second, one transaction sets the lock to 30 seconds from now, and writes the step and the new lines of [the log](../contracts/stored-data.md#build_log). |
-| Each write of the task | It changes the row only if the row has the token. A task that lost its lock, or whose row ended, sees it in one second: it kills its processes, and writes nothing more. |
-| The lock expired | The build ends as `stopped`, and the same transaction puts one new build of the commit at the top of the queue. |
+| When the server starts, before it starts a build | The server before it stopped in the middle of the build: a crash or a `SIGKILL`. |
+| After a task that ended with an error or a panic, and after an error of the queue | The end of the build is not in the database. |
 
-This rule covers a crash, a `SIGKILL` and a task that ended in an unexpected way. A lock that is still valid is not taken: a new server waits 30 seconds at most for the builds of the old one.
+Each second, the task of a build writes the step and the new lines of [the log](../contracts/stored-data.md#build_log), only when the row is `running`. When a person stopped the build, the task sees it there: it kills its processes, and writes nothing more.
 
 The new build is for the same person. It does not count for their hourly limit (`by_queue`), and has no row in the activity. There is no new build in these cases:
 
 - The lost build is already the new one of a lost build. A build that makes the server crash runs two times at most, and then a person retries.
 - The project is archived.
 
-BullMQ puts the same job back in the queue. aula makes a new build, because a build runs one time: its result and the id of its site never change.
+The queue makes a new build and does not start the same one again, because a build runs one time: its result and the id of its site never change.
 
 ### The stop by a person
 
@@ -105,18 +103,18 @@ When its server stops, a build that runs stops in this way:
 
 On `SIGTERM` or `SIGINT`, the server does this:
 
-1. The queue task starts no other build, and stops each build that runs. A narration keeps its lock during this time.
-2. Each of these builds ends as `stopped`. The same transaction puts one new build of the commit at the top of the queue, as for a lost lock. A deploy is not a fault of the build, so there is a new build after each deploy.
+1. The queue task starts no other build, and stops each build that runs.
+2. Each of these builds ends as `stopped`. The same transaction puts one new build of the commit at the top of the queue, as for a lost build. A deploy is not a fault of the build, so there is a new build after each deploy.
 3. A call of `retry` that waits for a build gets its answer: a build in the queue waits for the next server.
 
-The next server has no lock to wait for, so it starts these builds at once. When the system kills the server before step 2, their locks expire.
+The next server starts these builds. When the system kills the server before step 2, they are lost builds.
 
 ### The processes
 
-`git` and the aula program each lead a process group. At each end of a run (its end, a limit, a lost lock), [the build runner](../../crates/aula-cloud-build/README.md) sends `SIGKILL` to the group, so no process of a build stays. A file step runs in its own thread and ends by itself. The last one that uses the work folder removes it.
+`git` and the aula program each lead a process group. At each end of a run (its end, a limit, a stop), [the build runner](../../crates/aula-cloud-build/README.md) sends `SIGKILL` to the group, so no process of a build stays. A file step runs in its own thread and ends by itself. The last one that uses the work folder removes it.
 
 ## The end
 
-An ended build is passed, failed, refused or stopped. One statement writes the end and [the result](../contracts/stored-data.md#the-result-of-a-build), only when the row is `running` and has the token of the task: the first end stays. The same transaction writes the rows of the site and the last lines of the log. An ended row never changes.
+An ended build is passed, failed, refused or stopped. One statement writes the end and [the result](../contracts/stored-data.md#the-result-of-a-build), only when the row is `running`: the first end stays. The same transaction writes the rows of the site and the last lines of the log. An ended row never changes.
 
 The page of a build and the tool `retry` read the row each second until the build ends.

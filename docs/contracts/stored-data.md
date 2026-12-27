@@ -132,10 +132,8 @@ One row for each build. The rows are the queue of the builds ([ADR 39](../adr/39
 | `queued_at` | `TIMESTAMPTZ` | Yes | The time when the build went in the queue. It is null for a refused build, and for a publish, which has no run. |
 | `started_at` | `TIMESTAMPTZ` | Yes | The time when the build got a place to run. |
 | `ended_at` | `TIMESTAMPTZ` | Yes | The time when the build ended. |
-| `lock_token` | `TEXT` | Yes | [The lock](../adr/39-cloud-build-states.md#the-lock) of a running build: a random token of the task that took it. An ended build keeps its last one. |
-| `lock_until` | `TIMESTAMPTZ` | Yes | The time when the lock expires. It is null when `lock_token` is null. |
-| `stalled` | `BIGINT` | No | How many builds before this one, for the same request, lost their lock: 0 or 1. |
-| `by_queue` | `BOOLEAN` | No | Whether the queue made the build, after a lost lock or a stop of the server. It does not count for the hourly limit. |
+| `stalled` | `BIGINT` | No | How many builds before this one, for the same request, were [lost](../adr/39-cloud-build-states.md#a-lost-build): 0 or 1. |
+| `by_queue` | `BOOLEAN` | No | Whether the queue made the build, after a lost build or a stop of the server. It does not count for the hourly limit. |
 | `moved_at` | `TIMESTAMPTZ` | Yes | The time when a person, or the server for a build that it made, put the build at the top of the queue. When it is null, `queued_at` gives the place. |
 | `stopped_by` | `TEXT`, foreign key of `people` | Yes | The person who stopped the build. When it is null, no person did. |
 

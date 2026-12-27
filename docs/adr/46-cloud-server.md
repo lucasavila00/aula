@@ -122,7 +122,7 @@ The rows of `builds` are the queue ([ADR 39](39-cloud-build-states.md)). A build
 
 Each step that can run for long is a program (`git` or aula) in a process group of its own, so the server can kill it. A server for each build would need a second writer of the database and of the files, and could not live longer than the container.
 
-A stop of the git + build server ends its builds. After their locks expire, the next server ends them as `stopped` and makes each one again, one time ([ADR 39](39-cloud-build-states.md#the-lock)). A build that waits keeps its place.
+A stop of the git + build server ends its builds. After a crash, the next server ends them as `stopped` when it starts, and makes each one again, one time ([ADR 39](39-cloud-build-states.md#a-lost-build)). A build that waits keeps its place.
 
 ## The speech is another server
 

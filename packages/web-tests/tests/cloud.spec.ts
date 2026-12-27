@@ -2316,8 +2316,8 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     // A build that waits is in the queue. When it ends, it goes to the list below, with no click.
     await expect(page.getByRole("region", { name: "Queue" })).toHaveCount(0);
     const failedBuild = `WHERE id = '${financeId}@${broken}/1'`;
-    // Builds of a project with no address, which no page shows, have all the places, and no lock that expires: the
-    // server does not start the build that waits.
+    // Builds of a project with no address, which no page shows, have all the places: the server does not start the
+    // build that waits.
     const places = HIGH_LIMITS.buildsAtOnce;
     const hidden = randomUUID();
     await local.run(`INSERT INTO projects (id, name) VALUES ('${hidden}', 'Hidden')`);
