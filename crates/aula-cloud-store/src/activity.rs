@@ -1,4 +1,4 @@
-//! The actions of persons and agents in the projects: the rows of the table `activity`.
+//! The actions of persons and agents: the rows of the table `activity`.
 
 use aula_cloud_contract::{Platform, Visibility};
 use serde::{Deserialize, Serialize};
@@ -44,7 +44,8 @@ pub fn platform(column: &str) -> Platform {
 }
 
 /// One action, as the column `action` of `activity` has it in JSON. It has the names of the time of the
-/// action. The column `project` of `activity` is its field `project`, so each variant has one.
+/// action. The column `project` of `activity` is its field `project`. An action with no such field is of no
+/// project, and only an admin sees it.
 ///
 /// A variant and its fields never change, and are never removed: rows have them. An action that needs other
 /// data gets a new variant, such as `ProjectRenamedV2`.
@@ -141,6 +142,10 @@ pub enum Action {
     ThreadReopened(OnDraft),
     /// A thread that its agent took back.
     ThreadArchived(OnDraft),
+    /// A new narration URL.
+    NarrationUrlMade(OnNarrationUrl),
+    /// A narration URL that an admin expired.
+    NarrationUrlExpired(OnNarrationUrl),
 }
 
 /// The draft of an action. Its fields are fields of the variant, with the same rule.
@@ -181,6 +186,16 @@ pub struct OnDraft {
     pub draft: Draft,
     /// The id of the thread.
     pub thread: String,
+}
+
+/// The narration URL of an action, with no secret. Its fields are fields of the variant, with the same rule.
+#[derive(Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct OnNarrationUrl {
+    /// The id of the URL.
+    pub narration_url: i64,
+    /// The name of the URL.
+    pub name: String,
 }
 
 impl Draft {

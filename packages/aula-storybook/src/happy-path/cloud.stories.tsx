@@ -7,6 +7,7 @@ import { screen, userEvent, within } from "storybook/test";
 import {
   Branch,
   Branches,
+  NarrationUrls as NarrationUrlsPage,
   People as PeoplePage,
   Playlist as PlaylistPage,
   History as HistoryPage,
@@ -36,6 +37,7 @@ import {
   video,
 } from "./data.ts";
 import { modeOf, Overview as Steps } from "./overview.tsx";
+import { narrationUrls } from "./narration-urls.ts";
 import { people } from "./people.ts";
 import { PROJECT_NAME } from "./team.ts";
 import { nextParagraph, openComment, PLAYING, VideoPage } from "./video-page.tsx";
@@ -73,6 +75,7 @@ export const Overview: Story = {
         Settings,
         Activity,
         People,
+        NarrationUrls,
         VideoCard,
         VideoCardComment,
         CodeMode,
@@ -169,6 +172,10 @@ export const Activity = {
 export const People = {
   name: "People",
   render: () => <PageStory component={PeoplePage} name="People" props={{ ...people, ...bag }} />,
+} satisfies Story;
+export const NarrationUrls = {
+  name: "Narration URLs",
+  render: () => <PageStory component={NarrationUrlsPage} name="NarrationUrls" props={{ ...narrationUrls, ...bag }} />,
 } satisfies Story;
 export const VideoCard = {
   name: "Video card in the chat",

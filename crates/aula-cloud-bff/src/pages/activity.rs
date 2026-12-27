@@ -1,4 +1,4 @@
-//! The page of the activity: the actions of all the projects.
+//! The page of the activity: the actions of all the projects, and those of an admin in no project.
 
 use aula_cloud_contract::ActivityProps;
 use aula_inertia::{Reply, Request, failure};
@@ -19,7 +19,7 @@ pub async fn activity(
 
 /// The page at `cursor` of the actions.
 pub async fn activity_page(view: &View, cursor: Option<&str>) -> Result<ActivityProps, Reply> {
-    let activity = view.server.activity(cursor, view.person.in_web_app()).await?;
+    let activity = view.server.activity(cursor, &view.person).await?;
     let activity = activity.map_err(|why| failure(StatusCode::BAD_REQUEST, why))?;
     Ok(ActivityProps { bar: view.bar_of_home(), head: head(&["Activity"]), activity })
 }
