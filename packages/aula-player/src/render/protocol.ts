@@ -5,6 +5,8 @@
 
 import type { CaptionColors, CaptionSize, SceneFile } from "aula-engine";
 
+import type { Resolution } from "../settings.ts";
+
 /** The captions of a chapter, shaped (docs/contracts/build-play.md, "The shaped captions"). */
 export interface ShapedCaptions {
   /** The outlines of the glyphs of the captions of its video. */
@@ -20,13 +22,36 @@ export const PAINT_TIMES = "paint-times";
 /** The index of the thumbnail of the video: a scene of one frame, which the worker paints as a chapter. */
 export const THUMBNAIL = -1;
 
+/** Asks for the picture of a caption: block `block` of chapter `index`, in `size` and `colors`, with the word of index
+ * `mark` as the spoken word (none: no mark). The worker makes it (`caption` of the sampler) from the shape that came with
+ * the scene, for a stage of `width`×`height` pixels. `cssHeight` is the CSS height of the stage: the caption has the same
+ * CSS size at each size of the player. */
+export interface ToCaption {
+  index: number;
+  block: number;
+  size: CaptionSize;
+  colors: CaptionColors;
+  mark: number | null | undefined;
+  width: number;
+  height: number;
+  cssHeight: number;
+}
+
+/** The picture of a caption: as wide as the stage, with only the rows of the caption. `top` is its first row on the
+ * stage, in pixels. */
+export interface CaptionPicture {
+  image: ImageBitmap;
+  top: number;
+}
+
 /** A message from the page to the render worker. An `index` is the one of a chapter, or `THUMBNAIL`. */
 export type ToRender =
-  /** The canvas of the stage, one time, and its size in pixels. The answer comes when the chapters have the bitmaps for
-   * this size. */
-  | { kind: "canvas"; canvas: OffscreenCanvas; width: number; height: number }
-  /** The stage has a new size in pixels. The answer is that of `canvas`. */
-  | { kind: "size"; width: number; height: number }
+  /** The canvas of the picture, one time, and the size of the stage in pixels. The canvas gets `share` of the width and of
+   * the height: the browser makes it as large as the stage. The answer comes when the chapters have the bitmaps for the
+   * whole stage. */
+  | { kind: "canvas"; canvas: OffscreenCanvas; width: number; height: number; share: Resolution }
+  /** The stage has a new size in pixels, or the picture has a new share of it. The answer is that of `canvas`. */
+  | { kind: "size"; width: number; height: number; share: Resolution }
   /** The scene with the number `id` (`LoadedChapter.scene`) is chapter `index`, in place of the one it had, with its
    * captions. The worker gets the bitmaps of its pictures, and then answers with `Prepared`. The answer is nothing for a
    * chapter that is dropped before. It does nothing for a scene that the last state of the
@@ -37,22 +62,6 @@ export type ToRender =
   /** Shows chapter `index` at its second `seconds`, with the ambient motion at its second `ambientSeconds`
    * (#1247: `seconds / speed`), or no picture (null). The worker paints that exact time. */
   | { kind: "show"; index: number | null | undefined; seconds: number; ambientSeconds: number }
-  /** The caption over the frame: block `block` of chapter `index` (null: no caption), in `size`
-   * and `colors`, with the word of index `mark` as the spoken word (none: no mark). The worker
-   * makes its picture (`caption` of the sampler) from the shape that came with the scene,
-   * and paints it after each frame of that chapter, higher by `lift` (a share of the height of
-   * the canvas) while the controls cover the bottom. `height` is the CSS height of the stage: the
-   * caption has the same CSS size at each size of the player. */
-  | {
-      kind: "caption";
-      index: number;
-      block: number | null | undefined;
-      size: CaptionSize;
-      colors: CaptionColors;
-      mark: number | null | undefined;
-      lift: number;
-      height: number;
-    }
   /** Every chapter is gone. */
   | { kind: "clear" };
 

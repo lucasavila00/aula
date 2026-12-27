@@ -40,6 +40,11 @@ export interface KeptVolume {
   muted: boolean;
 }
 
+/** The kept resolution of the picture: one of `RESOLUTIONS` of src/settings.ts. */
+export interface KeptResolution {
+  resolution: number;
+}
+
 /** The kept mode of the page (#1214): light or dark. */
 export interface KeptMode {
   mode: PageMode;
@@ -54,4 +59,5 @@ export const Parsers = parse.buildParsers<{
   KeptVolume: KeptVolume;
   BedMix: BedMix;
   KeptMode: KeptMode;
+  KeptResolution: KeptResolution;
 }>();

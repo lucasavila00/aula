@@ -150,7 +150,7 @@ test.each([
       const before = v8.getHeapStatistics().total_allocated_bytes;
       for (let k = 0; k < FRAMES; k++) {
         const seconds = (info.seconds * k) / FRAMES;
-        paintStage(context, sampler.frame(seconds, seconds), scene, fit, null);
+        paintStage(context, sampler.frame(seconds, seconds), scene, fit);
       }
       return (v8.getHeapStatistics().total_allocated_bytes - before) / FRAMES;
     };

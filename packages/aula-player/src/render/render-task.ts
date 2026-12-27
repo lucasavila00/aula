@@ -5,22 +5,17 @@
 // the controls or the sound.
 //
 // The pictures of a chapter (#896) are bitmaps that the bitmap worker makes (bitmaps.ts). When a chapter loads, this worker
-// plans the size of each bitmap from the scene for the backing size of the canvas (its CSS size times the device pixel
-// ratio). It sends one job at a time: first those of the chapter that shows, then those of the chapters after it, then
-// the others. A chapter is prepared when it has all its bitmaps, and the page plays only a prepared chapter. When the
-// backing size grows, the worker asks again only for the bitmaps whose planned size is now larger than what they
-// serve; until a new one is there, frames use the old one. When the backing size gets smaller, it asks for nothing: a
-// frame takes a smaller level, and never upscales.
-//
-// The scenes stay in this worker: the videos (src/saved/host.ts) load them, and the page names each one by its number
-// (`getScenesMemoized`).
-//
-// `still` paints a still of an article (#1265, still.ts) on a canvas of
-// its own, with the same sampler module: the page has one.
+// plans the size of each bitmap from the scene for the size of the stage in pixels (its CSS size times the device pixel
+// ratio), also when the picture has fewer pixels. It sends one job at a time: first those of the chapter that shows,
+// then those of the chapters after it, then the others. A chapter is prepared when it has all its bitmaps, and the page
+// plays only a prepared chapter. When the stage grows, the worker asks again only for the bitmaps whose planned size is
+// now larger than what they serve; until a new one is there, frames use the old one. When the stage gets smaller, it
+// asks for nothing: a frame takes a smaller level, and never upscales.  The scenes stay in this worker: the videos
+// (src/saved/host.ts) load them, and the page names each one by its number (`getScenesMemoized`).  `still` paints a
+// still of an article (#1265, still.ts) on a canvas of its own, with the same sampler module: the page has one.
 
 import type { Capabilities } from "@beff/diy";
 import {
-  type FrameCommands,
   type SamplerModule,
   type SceneFile,
   type SceneSampler,
@@ -39,10 +34,12 @@ import { clearBars, fitOf, type Fit, paint, type PaintedScene, rowsOf, type Tool
 import { hiddenCanvas, hiddenCanvases, stagePainter } from "./stage.ts";
 import { paintStills, STILL_SIZE, type StillSize, type StillSurface } from "./still.ts";
 import {
+  type CaptionPicture,
   PAINT_TIMES,
   type Prepared,
   type ShapedCaptions,
   type SlideChapterBytes,
+  type ToCaption,
   type ToRender,
   type ToSlide,
 } from "./protocol.ts";
@@ -131,6 +128,8 @@ function renderWorker(capabilities: Capabilities<TaskIo>) {
   const chapters = new Map<number, Loaded>();
   let canvas: OffscreenCanvas | null | undefined = null;
   let context: OffscreenCanvasRenderingContext2D | null | undefined = null;
+  /** The size of the stage in pixels: the canvas has a share of it. */
+  let stage = { width: 0, height: 0 };
   /** What shows now (a chapter, its second and the second of its ambient motion), and what was painted last
    * (so a picture is not painted two times). */
   let wanted: { index: number | null | undefined; seconds: number; ambientSeconds: number } = {
@@ -142,11 +141,6 @@ function renderWorker(capabilities: Capabilities<TaskIo>) {
     | { index: number | null | undefined; seconds: number; ambientSeconds: number; chapter: Loaded | null | undefined }
     | null
     | undefined = null;
-  /** The caption that the page asks for, the picture of it with its place on the canvas, and the key of what that
-   * picture shows. The picture is painted one time for each key: the letters cost much on a large canvas (#3344). */
-  let captionWanted: Extract<ToRender, { kind: "caption" }> | null | undefined = null;
-  let over: { index: number; image: OffscreenCanvas; top: number } | null | undefined = null;
-  let overKey = "";
   /** The milliseconds of each paint (the last 100 000). A benchmark reads them in the worker
    * (`pnpm bench:fps`, as `aulaPaintTimes`, which the worker's entry gives). */
   const times = once(capabilities, PAINT_TIMES, (): number[] => []);
@@ -182,64 +176,32 @@ function renderWorker(capabilities: Capabilities<TaskIo>) {
     }
     const start = capabilities.clock.now();
     const fit: Fit = fitOf(chapter.info.width, chapter.info.height, canvas.width, canvas.height);
-    // In whole pixels, so the letters stay sharp.
-    const lift = Math.round((captionWanted?.lift ?? 0) * canvas.height);
-    const caption = over?.index === chapter.index ? { image: over.image, top: over.top - lift } : null;
     paintStage ??= stagePainter(LIMITS.surfacePixels, tools, hiddenCanvas);
-    paintStage(context, chapter.sampler.frame(seconds, ambientSeconds), chapter, fit, caption);
+    paintStage(context, chapter.sampler.frame(seconds, ambientSeconds), chapter, fit);
     if (times.length >= 100_000) times.splice(0, 50_000);
     times.push(capabilities.clock.now() - start);
   }
 
-  /** Paints the caption of `commands` on a canvas of its rows of `on`. The canvas has the full width: WebKit draws the
-   * letters on a very small canvas in another way. */
-  function captionImage(commands: FrameCommands, chapter: Loaded, on: OffscreenCanvas, tools: Tools<Path2D, Image>) {
-    const fit = fitOf(chapter.info.width, chapter.info.height, on.width, on.height);
+  /** The picture of the caption that `want` asks for, or nothing when the worker does not have its chapter. It has
+   * the full width of the stage: WebKit draws the letters on a very small canvas in another way. */
+  async function captionPicture(want: ToCaption): Promise<CaptionPicture | null | undefined> {
+    const module = await getSamplerMemoized(capabilities);
+    const chapter = chapters.get(want.index);
+    const shape = chapter?.captions.blocks[want.block];
+    if (chapter == null || shape == null) return null;
+    const { size, colors, mark, width, height: pixels, cssHeight } = want;
+    const fit = fitOf(chapter.info.width, chapter.info.height, width, pixels);
+    // The CSS height of the picture on the screen: the stage less the bands of its fit.
+    const height = (chapter.info.height * fit.scale * cssHeight) / pixels;
+    const commands = module.caption({ outlines: chapter.captions.outlines, shape, size, colors, mark, height });
+    if (commands.length === 0) return null;
     // The first shape is the backdrop: the letters are in it.
-    const { top, height } = rowsOf(commands, fit);
-    const image = new OffscreenCanvas(on.width, height);
+    const { top, height: rows } = rowsOf(commands, fit);
+    const image = new OffscreenCanvas(width, rows);
     const found = image.getContext("2d");
     if (found == null) throw new Error("the worker has no Canvas 2D");
-    paint(found, commands, chapter, { ...fit, y: fit.y - top }, tools);
-    return { image, top };
-  }
-
-  /** Makes the picture of the wanted caption from the shape of its block, when it changed, and
-   * paints the frame again. */
-  function paintCaption(tools: Tools<Path2D, Image>, module: SamplerModule): void {
-    const want = captionWanted;
-    const chapter = want == null ? null : chapters.get(want.index);
-    const shape = want?.block == null ? null : chapter?.captions.blocks[want.block];
-    // The CSS height of the picture on the screen: the stage less the bands of its fit.
-    const height =
-      chapter && canvas
-        ? (chapter.info.height * fitOf(chapter.info.width, chapter.info.height, canvas.width, canvas.height).scale) /
-          (canvas.height / (want?.height ?? canvas.height))
-        : 0;
-    const key =
-      want && chapter && shape && height > 0
-        ? JSON.stringify([
-            chapter.id,
-            want.block,
-            want.size,
-            want.colors,
-            want.mark,
-            Math.round(height * 10),
-            canvas?.width,
-            canvas?.height,
-          ])
-        : "";
-    if (key !== overKey) {
-      overKey = key;
-      over = null;
-      if (canvas && want && chapter && shape && height > 0) {
-        const { size, colors, mark } = want;
-        const commands = module.caption({ outlines: chapter.captions.outlines, shape, size, colors, mark, height });
-        if (commands.length > 0) over = { index: chapter.index, ...captionImage(commands, chapter, canvas, tools) };
-      }
-    }
-    painted = null;
-    draw(tools);
+    paint(found, commands, chapter, { ...fit, y: fit.y - top }, toolsOf(module));
+    return { image: image.transferToImageBitmap(), top };
   }
 
   /** Frees chapter `index`. */
@@ -253,10 +215,10 @@ function renderWorker(capabilities: Capabilities<TaskIo>) {
     settle(old);
   }
 
-  /** Plans the bitmaps of `chapter` again (after its load, or when the canvas grows). */
+  /** Plans the bitmaps of `chapter` again (after its load, or when the stage grows). */
   function replan(chapter: Loaded): void {
     if (chapter.info.pictures.length === 0 || !canvas) return;
-    const scale = fitOf(chapter.info.width, chapter.info.height, canvas.width, canvas.height).scale;
+    const { scale } = fitOf(chapter.info.width, chapter.info.height, stage.width, stage.height);
     chapter.plans = chapter.sampler.plan(scale);
     settle(chapter);
   }
@@ -328,24 +290,30 @@ function renderWorker(capabilities: Capabilities<TaskIo>) {
     return null;
   }
 
+  /** Gives the canvas `on` its share of the new size of the stage. A new size clears it. */
+  function resize(on: OffscreenCanvas, { width, height, share }: Extract<ToRender, { kind: "canvas" | "size" }>): void {
+    stage = { width, height };
+    const [across, down] = [Math.max(1, Math.round(width * share)), Math.max(1, Math.round(height * share))];
+    if (on.width !== across) on.width = across;
+    if (on.height !== down) on.height = down;
+  }
+
   /** Does what `message` asks. The answer of a message that needs bitmaps comes when they are there. */
   function apply(message: ToRender, tools: Tools<Path2D, Image>, module: SamplerModule): Taken {
     let answer: Taken = null;
     switch (message.kind) {
       case "canvas":
         canvas = message.canvas;
-        canvas.width = message.width;
-        canvas.height = message.height;
         context = canvas.getContext("2d");
+        resize(canvas, message);
         for (const chapter of chapters.values()) replan(chapter);
         answer = { later: allPrepared() };
         break;
       case "size":
-        if (canvas && (canvas.width !== message.width || canvas.height !== message.height)) {
-          const grows = message.width > canvas.width || message.height > canvas.height;
-          canvas.width = message.width;
-          canvas.height = message.height;
-          // A larger canvas can need larger bitmaps; a smaller one takes smaller levels.
+        if (canvas) {
+          const grows = message.width > stage.width || message.height > stage.height;
+          resize(canvas, message);
+          // A larger stage can need larger bitmaps; a smaller one takes smaller levels.
           if (grows) for (const chapter of chapters.values()) replan(chapter);
         }
         answer = { later: allPrepared() };
@@ -384,17 +352,14 @@ function renderWorker(capabilities: Capabilities<TaskIo>) {
         wanted = { index: message.index, seconds: message.seconds, ambientSeconds: message.ambientSeconds };
         draw(tools);
         return null;
-      case "caption":
-        captionWanted = message;
-        break;
       case "clear":
         for (const index of chapters.keys()) drop(index);
         wanted = { index: null, seconds: 0, ambientSeconds: 0 };
         break;
     }
-    // A change of the canvas, of the chapters or of the caption: paint the wanted frame again. The caption keeps its CSS
-    // size: its picture is made again for a new fit, and for a new shape.
-    paintCaption(tools, module);
+    // A change of the canvas or of the chapters: paint the wanted frame again.
+    painted = null;
+    draw(tools);
     return answer;
   }
 
@@ -545,6 +510,7 @@ function renderWorker(capabilities: Capabilities<TaskIo>) {
 
   return {
     take: takeMessage,
+    caption: captionPicture,
     slide: takeSlide,
     slideChapter: (chapter: SlideChapterBytes): void => {
       slideChapters.set(chapter.key, chapter);
@@ -559,6 +525,14 @@ const getRenderWorkerMemoized = (capabilities: Capabilities<TaskIo>): ReturnType
 /** Takes one message of the page: the frame shows when the task ends. The answer is the one of `ToRender`. */
 export function take(capabilities: Capabilities<TaskIo>, message: ToRender): Promise<Taken> {
   return getRenderWorkerMemoized(capabilities).take(message);
+}
+
+/** Makes the picture of a caption. */
+export function caption(
+  capabilities: Capabilities<TaskIo>,
+  message: ToCaption,
+): Promise<CaptionPicture | null | undefined> {
+  return getRenderWorkerMemoized(capabilities).caption(message);
 }
 
 /** Keeps the bytes of a chapter for its slides. */

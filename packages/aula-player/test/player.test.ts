@@ -635,7 +635,7 @@ describe("the player", () => {
         paint(canvas.context, sampler.frame(message.seconds, message.ambientSeconds), loaded, fit, tools);
         tips.push(canvas.tip());
         return Promise.resolve(null);
-      });
+      }, unused);
       const { at, audio: sound } = blockAudio();
       const { player, publish, audio } = setup({
         heard: (time) => sound.heard(time),
