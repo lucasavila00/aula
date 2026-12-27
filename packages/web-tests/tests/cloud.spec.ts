@@ -2425,7 +2425,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       await expect(page.getByRole("button", { name: "Restart", exact: true })).toBeEnabled();
       await expect(retryButton).toHaveCount(0);
       await expect(page.getByText("Passed", { exact: true }).first()).toBeVisible({ timeout: 180_000 });
-      await expect(retryButton).toBeEnabled();
+      await expect(retryButton).toHaveCount(0);
       // The draft is open: a person can review it.
       await expect(page.locator(".aula-top-bar").getByRole("link", { name: "Review and publish" })).toHaveAttribute(
         "href",
@@ -2451,12 +2451,12 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
         `@${carol}, pushed by alice@example.com: two-columns: ${preview("carol/columns", "two-columns")}`,
       );
       expect(listLine).toContain(`build 1 stopped: ${stoppedError} (finance@${carol}/1)`);
-      // The commit page lists both builds, newest first, and passed builds can be retried.
+      // The commit page lists both builds, newest first. A commit whose newest build passed has no Retry.
       await page.goto(`${APP}/projects/finance/commit/${carol}`);
       const builds = page.getByRole("region", { name: "Builds" });
       await expect(builds.getByRole("row")).toHaveText([/Passed.*Attempt 2/, /Stopped.*Attempt 1/]);
       await expect(builds.getByRole("row").last()).toContainText(stoppedError);
-      await expect(builds.getByRole("button", { name: "Retry", exact: true })).toBeEnabled();
+      await expect(builds.getByRole("button", { name: "Retry", exact: true })).toHaveCount(0);
       // The state in the head opens the newest build, and a row opens its own build. The parent is a commit too.
       const content = page.getByRole("main");
       await content.getByRole("link", { name: "Passed", exact: true }).first().click();
@@ -2479,8 +2479,8 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     "a retry by the MCP tool or the web app is refused while a newer build of the commit is not ended",
     async () => {
       const carol = commits["carol/columns"] ?? "";
-      // A retry of a commit whose newest build is not ended is refused, and the buttons are
-      // disabled. A request with no session goes to the sign-in page.
+      // A retry of a commit whose newest build is not ended is refused, and its pages have no
+      // Retry. A request with no session goes to the sign-in page.
       const at = new Date().toISOString();
       await local.run(
         `INSERT INTO jobs (id, kind, project, asked_by, platform, state, created_at) VALUES ('${financeId}@${carol}/3', 'build', '${financeId}', '${await personId("alice@example.com")}', 'web', 'running', '${at}');
@@ -2498,22 +2498,24 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       expect(signedOut.status).toBe(302);
       expect(signedOut.headers.get("location")).toContain("/login?next=");
       await page.goto(`${APP}/projects/finance/builds/${carol}/2`);
-      await expect(page.getByRole("button", { name: "Retry", exact: true })).toBeDisabled();
+      await expect(page.getByText("Passed", { exact: true }).first()).toBeVisible();
+      await expect(page.getByRole("button", { name: "Retry", exact: true })).toHaveCount(0);
       // The page of the commit loads again while the build runs, also when an older build passed.
       await page.goto(`${APP}/projects/finance/commit/${carol}`);
       const retryOfCommit = page
         .getByRole("region", { name: "Builds" })
         .getByRole("button", { name: "Retry", exact: true });
-      await expect(retryOfCommit).toBeDisabled();
+      await expect(page.getByRole("region", { name: "Builds" })).toContainText("Attempt 3");
+      await expect(retryOfCommit).toHaveCount(0);
       // A person stops the build that runs, on its page.
       await page.goto(`${APP}/projects/finance/builds/${carol}/3`);
       await page.getByRole("button", { name: "Stop", exact: true }).click();
       await expect(page.getByRole("main")).toContainText("alice@example.com stopped this build");
       await expect(page.getByRole("button", { name: "Retry", exact: true })).toBeEnabled();
       await page.goto(`${APP}/projects/finance/commit/${carol}`);
+      await expect(retryOfCommit).toBeEnabled();
       await local.run("DELETE FROM activity WHERE action ->> 'kind' = 'buildStopped'");
       await local.run(`DELETE FROM jobs WHERE id = '${financeId}@${carol}/3'`);
-      await expect(retryOfCommit).toBeEnabled();
     },
   );
 

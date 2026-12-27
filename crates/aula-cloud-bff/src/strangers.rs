@@ -116,8 +116,8 @@ impl Server {
     /// What `link_id` opens at `path` of the site `site`: the page of its video, or a file of the video by its name. `path` has no
     /// `%`.
     ///
-    /// The site can be that of each build of each published version that has the video, so a person who watches during a
-    /// publish or a Retry continues to the end.
+    /// The site can be that of each published version that has the video, so a person who watches during a publish
+    /// continues to the end.
     pub async fn opens_file(
         &self,
         link_id: &str,

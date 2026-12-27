@@ -1383,7 +1383,8 @@ data! {
         pub errors: Vec<Finding>,
         /// All the builds of `commits`, retries included, newest first.
         pub builds: Vec<ListedBuild>,
-        /// Whether the newest build of the commit is ended, or the commit has none: Retry is enabled then.
+        /// Whether the page shows Retry: the newest build of the commit failed, stopped or was refused, or the commit has
+        /// none.
         pub retryable: bool,
         /// The newest commits that Publish squashes or squashed, newest first. Empty with code mode off.
         pub commits: Vec<CommitRow>,
@@ -1444,8 +1445,8 @@ data! {
         pub code_changes: Option<CodeChanges>,
         /// Null when no build has videos to show.
         pub info: Option<Info>,
-        /// Whether the newest build of the commit is ended, or the commit has none and is the head of a draft or of
-        /// `main`: Retry is enabled then.
+        /// Whether the page shows Retry: the newest build of the commit failed, stopped or was refused, or the commit has
+        /// none and is the head of a draft or of `main`.
         pub retryable: bool,
     }
     /// The History tab: the versions of main, newest first.
@@ -1479,8 +1480,8 @@ data! {
         pub commit_count: usize,
         /// All the builds of the commit of the version, retries included, newest first.
         pub builds: Vec<ListedBuild>,
-        /// Whether Retry is possible: the newest build of the commit is ended, or the commit has none and is the
-        /// published one.
+        /// Whether the page shows Retry: the newest build of the commit failed, stopped or was refused, or the commit has
+        /// none and is the published one.
         pub retryable: bool,
         /// The videos of the version, or null until its build passes.
         pub current: Option<TabVideos>,
@@ -1663,7 +1664,7 @@ data! {
         pub new_sentences: i64,
         /// The number of the characters of these sentences.
         pub new_characters: i64,
-        /// Whether the newest build of the commit is ended: Retry is enabled then.
+        /// Whether the page shows Retry: the newest build of the commit failed, stopped or was refused.
         pub retryable: bool,
     }
     /// The consent page of the OAuth server of the MCP clients: the name that the client registered (not

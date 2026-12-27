@@ -635,7 +635,7 @@ async fn a_project_with_a_version_and_a_draft() {
     let commits = &props["commits"];
     assert_eq!((&commits["items"][1]["hash"], &commits["total"]), (&json!(first), &json!(2)));
     let (_, props) = install.page(&format!("/projects/finance/commit/{second}")).await;
-    assert_eq!((&props["name"], &props["retryable"]), (&json!("More bonds"), &json!(true)));
+    assert_eq!((&props["name"], &props["retryable"]), (&json!("More bonds"), &json!(false)));
     assert_eq!(props["info"], info);
     let of_draft = (&props["commit"]["parent"], &props["newest"]);
     assert_eq!(of_draft, (&json!(first), &json!(null)));
@@ -797,7 +797,7 @@ async fn a_project_with_a_version_and_a_draft() {
         };
         json!([of("commits", "hash"), of("builds", "commit"), of("builds", "n")])
     };
-    // A retry of `second` that failed: it is newer than the build of `third`.
+    // A second build of `second`, which failed: it is newer than the build of `third`.
     install
         .sql(
             r#"WITH old AS (

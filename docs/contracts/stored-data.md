@@ -219,7 +219,7 @@ One row for each published version: a copy of the [repository](git.md) ([ADR 31]
 
 The primary key is (`project`, `number`). A commit and a draft are each in one row of a project only.
 
-The site of a version is that of the newest build of its commit that passed. The page of a video for anyone, and each page of a person, read the site of the version with the highest number. While that version has the video, the files of the video in each earlier version and each earlier build of a version stay open, so a person who watches during a publish or a Retry can continue.
+The site of a version is that of the build of its commit that passed. The page of a video for anyone, and each page of a person, read the site of the version with the highest number. While that version has the video, the files of the video in each earlier version stay open, so a person who watches during a publish can continue.
 
 From aula v1, `drafts` and `versions` get only new columns that can be absent.
 
@@ -417,7 +417,7 @@ A build that passed has one site file, and each of its videos has a text file an
 ```
 
 - **A video changed when its `text` is different in two builds.** Another voice or another version of aula changes only the play file.
-- Builds share each file that is the same. A retry with no change has the same site. The site file has the project, so two projects never have the same site.
+- Builds share each file that is the same. Two builds that make the same files have the same site. The site file has the project, so two projects never have the same site.
 - A publish copies the hash of the site and of the result from the build of its draft.
 - For a file of a video, the server reads the site file and the play file, and gives only a file that they name. For a link, a published version of the project must have that site.
 - The frontend server keeps in its memory at most 64 MB of the site, text, play and result files that it read. The file that nobody read for the longest time goes first.
