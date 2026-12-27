@@ -1,6 +1,6 @@
 # ADR 31: Git owns the work of a project, and Postgres owns what people do about it
 
-Each fact has one owner.
+[Each fact has one source of truth](74-each-fact-has-one-source-of-truth.md). This ADR has the details for git and Postgres.
 
 | Owner | Data |
 | --- | --- |
