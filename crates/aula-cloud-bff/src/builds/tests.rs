@@ -753,14 +753,14 @@ async fn a_project_that_names_no_voice_needs_no_speech_server() {
     let result = install.result(&id).await.unwrap();
     assert!(result.errors.is_empty() && !result.steps.is_empty());
     let build = install.server.store.build(&id).await.unwrap().unwrap();
-    let site = build.site.unwrap();
+    let build_site = build.site.unwrap();
     // The row has the hashes, and the bucket has the files.
     let stored = async |folder: &str, hash: &str| -> Value {
         let text = install.server.store.bucket.text(&format!("{folder}/{hash}")).await.unwrap();
         assert_eq!(hash, format!("{:x}", Sha256::digest(&text)), "{folder}");
         serde_json::from_str(&text).unwrap()
     };
-    let site = stored("sites", &site).await;
+    let site = stored("sites", &build_site).await;
     let of_site = &site["videos"][0];
     let video = stored("texts", of_site["text"].as_str().unwrap()).await;
     let play = stored("plays", of_site["play"].as_str().unwrap()).await;
@@ -803,6 +803,12 @@ async fn a_project_that_names_no_voice_needs_no_speech_server() {
     let predicted = chapter + seconds(&video["chapters"][0]["seconds"]);
     assert!(0.0 < chapter && chapter < said && said < end, "{starts}");
     assert!((end - predicted).abs() < 0.5, "{starts}, not {predicted}");
+
+    // A retry with no change makes the same files: the site file is the same, and so each file that it names.
+    let next = install.retry(&commit).await.unwrap();
+    assert_eq!(install.ended(&next).await.0, "Passed");
+    let next = install.server.store.build(&next).await.unwrap().unwrap();
+    assert_eq!(next.site.unwrap(), build_site);
 }
 
 #[tokio::test(flavor = "multi_thread")]
