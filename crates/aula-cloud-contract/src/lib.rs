@@ -444,6 +444,7 @@ pub struct SetShowArchived {
 pub struct SignOut {}
 
 components! {
+    "Spaces": SpacesProps,
     "Videos": VideosProps,
     "Welcome": WelcomeProps,
     "ListedHome": ListedHomeProps,
@@ -474,15 +475,24 @@ components! {
     "Authorize": AuthorizeProps,
 }
 
+/// The path of a page or of an action of a space.
+#[derive(Deserialize, Serialize, TS)]
+pub struct SpacePath {
+    /// The address of the space.
+    pub space: String,
+}
+
 /// The path of a page of a project. The address can be each one of the project.
 #[derive(Deserialize, Serialize, TS)]
 pub struct ProjectPath {
+    pub space: String,
     pub address: String,
 }
 
 /// A draft, or `main`.
 #[derive(Deserialize, Serialize, TS)]
 pub struct BranchPath {
+    pub space: String,
     pub address: String,
     pub branch: String,
 }
@@ -490,6 +500,7 @@ pub struct BranchPath {
 /// The path of the diff of one video of a draft.
 #[derive(Deserialize, Serialize, TS)]
 pub struct BranchVideoPath {
+    pub space: String,
     pub address: String,
     pub video: String,
     pub branch: String,
@@ -498,6 +509,7 @@ pub struct BranchVideoPath {
 /// The path of the page of one commit.
 #[derive(Deserialize, Serialize, TS)]
 pub struct CommitPath {
+    pub space: String,
     pub address: String,
     pub commit: String,
 }
@@ -505,6 +517,7 @@ pub struct CommitPath {
 /// The path of the page of a playlist: the videos of the published build.
 #[derive(Deserialize, Serialize, TS)]
 pub struct PlaylistPath {
+    pub space: String,
     pub address: String,
     /// The id of the playlist.
     pub playlist: String,
@@ -513,6 +526,7 @@ pub struct PlaylistPath {
 /// The path of the page of a playlist: the videos of the build of a commit.
 #[derive(Deserialize, Serialize, TS)]
 pub struct CommitPlaylistPath {
+    pub space: String,
     pub address: String,
     pub commit: String,
     /// The id of the playlist.
@@ -522,6 +536,7 @@ pub struct CommitPlaylistPath {
 /// The path of the page of a version.
 #[derive(Deserialize, Serialize, TS)]
 pub struct VersionPath {
+    pub space: String,
     pub address: String,
     pub version: i64,
 }
@@ -529,6 +544,7 @@ pub struct VersionPath {
 /// The path of the page of the diff of one video of a version.
 #[derive(Deserialize, Serialize, TS)]
 pub struct VersionVideoPath {
+    pub space: String,
     pub address: String,
     pub version: i64,
     pub video: String,
@@ -537,6 +553,7 @@ pub struct VersionVideoPath {
 /// A ref, then a path in the code of the project.
 #[derive(Deserialize, Serialize, TS)]
 pub struct CodePath {
+    pub space: String,
     pub address: String,
     pub path: String,
 }
@@ -544,6 +561,7 @@ pub struct CodePath {
 /// The path of the page of a build.
 #[derive(Deserialize, Serialize, TS)]
 pub struct BuildPath {
+    pub space: String,
     pub address: String,
     pub commit: String,
     pub n: i64,
@@ -552,6 +570,7 @@ pub struct BuildPath {
 /// A video of the build of a commit.
 #[derive(Deserialize, Serialize, TS)]
 pub struct CommitVideoPath {
+    pub space: String,
     pub address: String,
     pub commit: String,
     pub video: String,
@@ -561,6 +580,7 @@ pub struct CommitVideoPath {
 #[derive(Deserialize, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct WatchPath {
+    pub space: String,
     pub link_id: String,
 }
 
@@ -568,6 +588,7 @@ pub struct WatchPath {
 #[derive(Deserialize, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct NarrationPath {
+    pub space: String,
     pub secret: String,
 }
 
@@ -593,6 +614,7 @@ pub struct DownloadsQuery {
 /// The path of an MP4 file of a project.
 #[derive(Deserialize, Serialize, TS)]
 pub struct DownloadPath {
+    pub space: String,
     pub address: String,
     /// The id of the file.
     pub file: String,
@@ -696,7 +718,9 @@ data! {
     // The top bar.
     /// What the top bar of a page shows.
     pub struct TopBarData {
-        /// The link of the mark of aula: the list of the projects.
+        /// The address of the space of the page, or null on a page of no space.
+        pub space: Option<String>,
+        /// The link of the mark of aula: the list of the projects of the space.
         pub home: String,
         /// The way up of the page, or null on the pages of the list of the projects.
         pub up: Option<TopBarUp>,
@@ -713,8 +737,8 @@ data! {
         /// Whether the page is of an archived project: it has no control that writes.
         pub archived: bool,
         pub about: TopBarAbout,
-        /// The link to sign in. The bar shows it when there is no user.
-        pub sign_in: String,
+        /// The link to sign in to the space. The bar shows it when there is no user. Null on a page of no space.
+        pub sign_in: Option<String>,
     }
     /// The way up of a page: its place in the app, which is the same from wherever a person came.
     pub struct TopBarUp {
@@ -790,6 +814,8 @@ data! {
     /// A project on the front page: its main address, its name, its kind, and its published playlists with their
     /// videos.
     pub struct ProjectRow {
+        /// The address of the space.
+        pub space: String,
         pub address: String,
         /// The name of the project: what people read.
         pub name: String,
@@ -885,6 +911,8 @@ data! {
     pub enum Captions { Track, Picture, Off }
     /// A build row of the lists.
     pub struct BuildRow {
+        /// The address of the space.
+        pub space: String,
         /// `<main address>@<commit>/<n>`.
         pub id: String,
         /// The main address of the project.
@@ -1435,7 +1463,7 @@ data! {
     pub struct VideosProps {
         pub bar: TopBarData,
         pub head: PageHead,
-        /// The origin of the app, for the address of a new project.
+        /// The URL of the space, for the address of a new project.
         pub app: String,
         /// The URL of the MCP server of the app, which a person gives to the agent.
         pub connector: String,
@@ -1449,6 +1477,8 @@ data! {
     }
     /// The head of each tab of a project.
     pub struct ProjectHead {
+        /// The address of the space.
+        pub space: String,
         /// The main address of the project.
         pub address: String,
         /// The name of the project: what people read.
@@ -1506,6 +1536,8 @@ data! {
     pub struct BranchProps {
         pub bar: TopBarData,
         pub head: PageHead,
+        /// The address of the space.
+        pub space: String,
         pub address: String,
         /// The name of the draft: what people read, and the title that Publish gives the version.
         pub name: String,
@@ -1561,6 +1593,8 @@ data! {
     pub struct CommitsProps {
         pub bar: TopBarData,
         pub head: PageHead,
+        /// The address of the space.
+        pub space: String,
         pub address: String,
         /// The name of the project: what people read.
         pub project_name: String,
@@ -1574,6 +1608,8 @@ data! {
     pub struct CommitProps {
         pub bar: TopBarData,
         pub head: PageHead,
+        /// The address of the space.
+        pub space: String,
         pub address: String,
         /// The name of the draft of the commit, or `main`.
         pub name: String,
@@ -1616,13 +1652,15 @@ data! {
         pub bar: TopBarData,
         pub head: PageHead,
         pub project: ProjectHead,
-        /// The origin of the app, for the address of the project.
+        /// The URL of the space, for the address of the project.
         pub app: String,
     }
     /// The page of one version, and what it changed from the version before it.
     pub struct VersionProps {
         pub bar: TopBarData,
         pub head: PageHead,
+        /// The address of the space.
+        pub space: String,
         pub address: String,
         pub version: Version,
         /// The name of the draft that the version published.
@@ -1822,10 +1860,23 @@ data! {
         /// Whether the page shows Retry: the newest build of the commit failed, stopped or was refused.
         pub retryable: bool,
     }
+    /// The page `/` of an install with more than one space: the spaces where the browser can have a sign-in. With none, the
+    /// page asks for the link of a space.
+    pub struct SpacesProps {
+        pub head: PageHead,
+        pub spaces: Vec<SpaceLink>,
+    }
+    /// A space on the page `/`.
+    pub struct SpaceLink {
+        pub name: String,
+        pub href: String,
+    }
     /// The consent page of the OAuth server of the MCP clients: the name that the client registered (not
     /// verified), the host that gets the tokens, whether that host is this computer, and the handle that
     /// the form sends back. The page has no path in the table.
     pub struct AuthorizeProps {
+        /// The path that the form posts to.
+        pub action: String,
         pub client: String,
         pub redirect_host: String,
         pub local: bool,
@@ -1845,6 +1896,8 @@ data! {
     pub struct VideoProps {
         pub bar: TopBarData,
         pub head: PageHead,
+        /// The address of the space.
+        pub space: String,
         pub address: String,
         /// The commit of the build of the page.
         pub commit: String,
@@ -1880,7 +1933,7 @@ data! {
     /// A link for the dialog **Share**: that of a published video, or that of the page of a listed project or of its
     /// playlist.
     pub struct Share {
-        /// For a video, `/v/<link id>`: the same for each visibility. It always plays the published version of now.
+        /// For a video, `/<space>/v/<link id>`: the same for each visibility. It always plays the published version of now.
         pub link: String,
         /// The code of an `<iframe>` with the player of the video, for a page of another site. Null when the project is
         /// private, and for a page of a project or of a playlist.
@@ -1933,6 +1986,8 @@ data! {
     }
     /// A listed project: only what anyone can see.
     pub struct ListedProject {
+        /// The address of the space.
+        pub space: String,
         pub address: String,
         pub name: String,
         pub kind: BuildRoot,

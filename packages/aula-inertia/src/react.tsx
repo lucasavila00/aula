@@ -6,7 +6,7 @@ import type { Capabilities, Capability } from "@beff/diy";
 import type { RequestPayload, Router, VisitHelperOptions, VisitOptions } from "@inertiajs/core";
 import { type MouseEvent, type ReactNode, useState } from "react";
 
-import { type App, type BodyOf, type Decl, href, type PageLink, type PropsOf } from "./index.ts";
+import { actionPath, type App, type BodyOf, type Decl, type DefaultParams, href, type PageLink, type PropsOf } from "./index.ts";
 
 export type { VisitOptions };
 
@@ -28,6 +28,7 @@ export interface Inertia<D extends Decl> {
   /** Posts the body of an action. The promise ends when the visit ends (Inertia's `onFinish`). */
   post<Path extends keyof D["actions"] & string>(
     action: Path,
+    params: DefaultParams<Path>,
     body: BodyOf<D, Path>,
     options?: VisitHelperOptions | null | undefined,
   ): Promise<void>;
@@ -52,9 +53,9 @@ export function inertia<D extends Decl>(app: App<D>, router: InertiaRouter): Ine
     visit: (url, options) => {
       router.visit(url, options ?? {});
     },
-    post: (action, body, options) =>
+    post: (action, params, body, options) =>
       new Promise<void>((finished) => {
-        router.post(action, payloadOf(body), {
+        router.post(actionPath(app, action, params), payloadOf(body), {
           ...options,
           onFinish: (visit) => {
             options?.onFinish?.(visit);
@@ -107,10 +108,11 @@ export function InertiaLink<D extends Decl>(props: LinkProps<D>) {
   );
 }
 
-/** Posts the body of an action. `pending` is true until the visit ends. */
+/** Posts the body of the action at `path` with the parameters `params`. `pending` is true until the visit ends. */
 export function useAction<D extends Decl, Path extends keyof D["actions"] & string>(
   capabilities: Capabilities<InertiaCapability<D>>,
   path: Path,
+  params: DefaultParams<Path>,
 ): {
   readonly submit: (body: BodyOf<D, Path>, options?: VisitHelperOptions | null | undefined) => Promise<void>;
   readonly pending: boolean;
@@ -120,7 +122,7 @@ export function useAction<D extends Decl, Path extends keyof D["actions"] & stri
     pending,
     submit: async (body, options) => {
       setPending(true);
-      await capabilities.inertia.post(path, body, options);
+      await capabilities.inertia.post(path, params, body, options);
       setPending(false);
     },
   };

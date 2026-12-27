@@ -33,12 +33,15 @@ pub enum Credential {
 }
 
 /// Who can ask for a path: a type for each case. The server has the guard of each one (`Lets`), and a handler
-/// gets what the guard gives.
+/// gets what the guard gives. Each guard but that of [`Anyone`](who::Anyone) first finds the space of `{space}`, and a
+/// person is a member of it.
 pub mod who {
     use super::{Credential, Right};
 
-    /// Anyone. The handler does not learn who asks.
+    /// Anyone, at a path of no space. The handler does not learn who asks.
     pub struct Anyone;
+    /// Anyone. The handler gets the space, and does not learn who asks.
+    pub struct AnyoneInSpace;
     /// Anyone. The handler gets a person, or a stranger, and answers both.
     pub struct PersonOrStranger;
     /// A person, or anyone when the project of `{address}` is listed and not archived (ADR 25). The handler gets a
@@ -60,6 +63,7 @@ pub mod who {
 #[derive(Clone, Copy, Debug)]
 pub enum Who {
     Anyone,
+    AnyoneInSpace,
     PersonOrStranger,
     PersonOrStrangerIfListed,
     Person,
@@ -71,6 +75,9 @@ pub enum Who {
 impl Who {
     /// Whether the answer needs no sign-in, so it is the same for each person who has the URL.
     pub(crate) const fn needs_no_sign_in(&self) -> bool {
-        matches!(self, Self::Anyone | Self::CredentialHolder(Credential::LinkId))
+        matches!(
+            self,
+            Self::Anyone | Self::AnyoneInSpace | Self::CredentialHolder(Credential::LinkId)
+        )
     }
 }

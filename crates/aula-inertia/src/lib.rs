@@ -42,7 +42,7 @@
 //!
 //! const DRAFT: Page<DraftPath, DraftQuery, DraftProps, Person> =
 //!     Page::new("/projects/{project}/drafts/{...branch}", Person);
-//! const CLOSE: Action<Close, Person> = Action::new("/actions/draft/close", Person);
+//! const CLOSE: Action<(), Close, Person> = Action::new("/actions/draft/close", Person);
 //!
 //! // The state of the server. Each handler gets a clone of it.
 //! #[derive(Clone)]

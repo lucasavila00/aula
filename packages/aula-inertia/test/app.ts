@@ -67,5 +67,5 @@ export const app = defineApp({
     "/projects/{project}/commits/{...branch}": { component: "Commits", search: CommitsSearch },
     "/projects/{project}/jobs/{commit}/{kind}/{n}": { component: "Job", params: JobParams },
   },
-  actions: { "/actions/draft/publish": PublishDraft },
+  actions: { "/{space}/actions/draft/publish": PublishDraft },
 });

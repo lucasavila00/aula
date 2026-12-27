@@ -36,7 +36,7 @@ function fakeBag(): {
     visit: (url) => {
       visits.push(url);
     },
-    post: async (action, body) => {
+    post: async (action, _params, body) => {
       posts.push({ action, body });
       await new Promise<void>((resolvePost) => {
         release = resolvePost;
@@ -108,7 +108,7 @@ test("useAction posts the body, and pending goes true then false", async () => {
   document.body.append(box);
   const root = createRoot(box);
   function Button() {
-    const publish = useAction(fake.capabilities, "/actions/draft/publish");
+    const publish = useAction(fake.capabilities, "/{space}/actions/draft/publish", { space: "acme" });
     return createElement(
       "button",
       {
@@ -116,7 +116,7 @@ test("useAction posts the body, and pending goes true then false", async () => {
         onClick: () => {
           void publish.submit({ project: "r", branch: "b", commit: "c" } satisfies BodyOf<
             AppDecl,
-            "/actions/draft/publish"
+            "/{space}/actions/draft/publish"
           >);
         },
       },
@@ -142,7 +142,7 @@ test("useAction posts the body, and pending goes true then false", async () => {
     root.render(createElement(Button));
   });
   expect(box.querySelector("button")?.textContent).toBe("Publish");
-  expect(fake.posts).toEqual([{ action: "/actions/draft/publish", body: { project: "r", branch: "b", commit: "c" } }]);
+  expect(fake.posts).toEqual([{ action: "/{space}/actions/draft/publish", body: { project: "r", branch: "b", commit: "c" } }]);
   root.unmount();
   box.remove();
 });
@@ -168,7 +168,7 @@ test("useAction over Inertia's router stays pending until the visit finishes", a
   document.body.append(box);
   const root = createRoot(box);
   function Button() {
-    const publish = useAction(capabilities, "/actions/draft/publish");
+    const publish = useAction(capabilities, "/{space}/actions/draft/publish", { space: "acme" });
     return createElement(
       "button",
       {
@@ -200,7 +200,7 @@ test("useAction over Inertia's router stays pending until the visit finishes", a
   });
   expect(box.querySelector("button")?.textContent).toBe("Wait");
   expect(posts.map(({ url, data, preserveScroll }) => [url, data, preserveScroll])).toEqual([
-    ["/actions/draft/publish", { project: "r", branch: "b", commit: "c" }, true],
+    ["/acme/actions/draft/publish", { project: "r", branch: "b", commit: "c" }, true],
   ]);
   flushSync(() => {
     posts[0]?.finish();
