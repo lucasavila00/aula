@@ -130,7 +130,7 @@ The settings let two builds or exports run at the same time, with 2 GiB for each
 
 | The server | Its most memory |
 | --- | --- |
-| Keycloak | 0.9 GiB. Its limit in `compose.yaml` is 1 GiB. |
+| Keycloak | 1 GiB, which is its limit in `compose.yaml`. The program itself uses 0.7 GiB. |
 | Postgres | 0.2 GiB |
 | Caddy, the S3 server and the frontend server together | 0.1 GiB |
 | The git + build server at rest | Less than 0.1 GiB |
