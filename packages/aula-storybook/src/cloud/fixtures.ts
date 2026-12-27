@@ -13,6 +13,8 @@ import type {
   CommitsProps,
   DraftState,
   ErrorProps,
+  DownloadRow,
+  DownloadsProps,
   HistoryProps,
   Info,
   Level,
@@ -574,7 +576,7 @@ const draftHead = (address: string, branch: string, commit: string) => ({
       subject: "Add the docs page and its screenshots",
     },
   ],
-  retryable: true,
+  retryable: false,
   commits: [
     commitRow(commit, "Add the docs page and its screenshots", OTHER_AUTHOR, "2026-12-18T14:05:00Z", passed),
     commitRow(
@@ -1118,6 +1120,78 @@ export const historyCodeMode: HistoryProps = {
   versions: typicalVersions,
 };
 
+const COMMIT = "959836a3fe54b636a255e4d9c999c1251616a73c";
+const file = (id: number, state: DownloadRow["state"], other: Partial<DownloadRow>): DownloadRow => ({
+  id: String(id),
+  video: "bond-prices",
+  title: "Bond prices",
+  commit: COMMIT,
+  version: "v12",
+  narrator: "aula/george",
+  height: 1080,
+  fps: 60,
+  captions: "track",
+  options: "George, 1080p, 60 fps",
+  person: "ana@acme.test",
+  platform: "mcp",
+  askedAt: "2026-12-22T16:55:00.000Z",
+  time: "5 min ago",
+  state,
+  ...other,
+});
+const small = {
+  narrator: "aula/emma",
+  height: 720,
+  fps: 30,
+  captions: "picture",
+  options: "Emma, 720p, 30 fps, captions in the picture",
+} as const;
+const downloadsOf = (items: readonly DownloadRow[], other: Partial<DownloadsProps>): DownloadsProps => ({
+  ...tabOf("demo-videos", TWO_PLAYLISTS),
+  query: {},
+  title: null,
+  downloads: { items, previousCursor: null, nextCursor: null },
+  ...other,
+});
+const readyFile = file(
+  4,
+  { kind: "ready", size: "84 MB", until: "2027-01-03T10:00:00.000Z", href: "/projects/demo-videos/downloads/4" },
+  { askedAt: "2026-12-22T14:00:00.000Z", time: "3 h ago" },
+);
+export const downloadsEmpty: DownloadsProps = downloadsOf([], {});
+export const downloadsAllStates: DownloadsProps = downloadsOf(
+  [
+    file(1, { kind: "waits", place: 2 }, {}),
+    file(2, { kind: "waits", place: 1 }, { ...small, version: "Say the price of an old bond" }),
+    file(3, { kind: "runs", percent: 40 }, { person: "ben@acme.test", time: "9 min ago" }),
+    readyFile,
+    file(
+      5,
+      { kind: "failed", error: "ffmpeg cannot read the clip demo.mp4 as an MP4, WebM, WAV or MP3 file" },
+      { time: "yesterday" },
+    ),
+    file(6, { kind: "failed", error: "stopped by ana@acme.test" }, { time: "yesterday" }),
+    file(7, { kind: "expired" }, { version: "v11", time: "9 days ago" }),
+  ],
+  {},
+);
+export const downloadsOfOneVideo: DownloadsProps = downloadsOf([readyFile], {
+  query: { video: "bond-prices" },
+  title: "Bond prices",
+});
+export const downloadsOneFile: DownloadsProps = downloadsOf([readyFile], { query: { file: "4" } });
+export const downloadsLongNames: DownloadsProps = downloadsOf(
+  [
+    file(
+      1,
+      { kind: "ready", size: "1240 MB", until: "2027-01-03T10:00:00.000Z", href: "/projects/demo-videos/downloads/1" },
+      { ...small, title: LONG_PLAYLIST, version: LONG_BRANCH, person: LONG_AUTHOR },
+    ),
+    file(2, { kind: "waits", place: 12 }, { title: LONG_PLAYLIST, person: LONG_AUTHOR }),
+  ],
+  {},
+);
+
 export const versionTypicalWriter: VersionProps = {
   codeChanges: DEMO_CHANGES,
   info: INFO,
@@ -1135,7 +1209,7 @@ export const versionTypicalWriter: VersionProps = {
       subject: "Add the doubling example",
     },
   ],
-  retryable: true,
+  retryable: false,
   current: draftCurrent(DEMO_MAIN, [
     { id: "compound-interest", title: "Compound interest", chapters: ["The doubling example", "The formula"] },
   ]),
@@ -1529,7 +1603,7 @@ const liquidityDraft = (count: number, codeMode: boolean): BranchProps => ({
   check: passed,
   errors: [],
   builds: [liquidityBuild],
-  retryable: true,
+  retryable: false,
   commits: liquidityRows,
   commitCount: liquidityRows.length,
   current: liquidityVideos(LIQUIDITY_HEAD, count, "2026-12-21T14:04:00Z"),
@@ -1564,7 +1638,7 @@ export const designVersion: VersionProps = {
   commits: liquidityRows,
   commitCount: liquidityRows.length,
   builds: [{ ...liquidityBuild, branch: "main", commit: DEMO_MAIN, version: 3 }],
-  retryable: true,
+  retryable: false,
   current: liquidityVideos(DEMO_MAIN, 3, "2026-12-21T15:02:00Z"),
   changes: scriptChanges,
   base: { kind: "version", number: 2, commit: DEMO_MAIN },

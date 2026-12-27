@@ -3,7 +3,10 @@
 use std::error::Error;
 
 use aula_narration::script::{Cue, narration};
+use aula_narration::{cue, stored};
 use aula_script::narration::Spoken;
+use aula_site::catalog::voice_files;
+use aula_site::text_models::text_model;
 use serde_json::Value;
 
 use crate::host::Either;
@@ -30,6 +33,18 @@ pub fn host_call(mut host: impl Host, name: &str, args: Value) -> Result<String,
             let one = |(cues, spoken): &(Vec<_>, Vec<_>)| narration(cues, spoken, sample_rate);
             let made: Result<Vec<_>, _> = chapters.iter().map(one).collect();
             serde_json::to_string(&Either::from(made))
+        }
+        "speech.join" => {
+            let (sentences, pause) = serde_json::from_value(args)?;
+            serde_json::to_string(&cue::joined(sentences, pause))
+        }
+        "speech.name" => {
+            let (language, sentence) = serde_json::from_value(args)?;
+            serde_json::to_string(&stored::name(language, &sentence))
+        }
+        "voice.files" => {
+            let (language,) = serde_json::from_value(args)?;
+            serde_json::to_string(&(voice_files(language), text_model(language)))
         }
         "voice.script" => {
             let (call, text) = serde_json::from_value(args)?;

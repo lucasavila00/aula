@@ -136,13 +136,11 @@ async fn make(
     let speech = secret.as_ref().map(|secret| secret.url(server.port)).transpose();
     let speech = speech.map_err(|error| Failure::stopped(causes(&error)))?;
     let commit = Commit { git, id: order.commit.as_str(), subject, speech };
-    steps.close();
     let report = build(&server.install, commit, &work, |event| match event {
-        Event::Started(step) => steps.say(step.name()),
+        Event::Started(step) => steps.next(step.name()),
         Event::Line(line) => steps.log.line(line),
     });
     let report = report.await;
-    steps.add(&report.steps);
     *warnings = report.warnings;
     let site = report.result?;
 

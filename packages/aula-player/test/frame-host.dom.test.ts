@@ -3,7 +3,7 @@ import { expect, test } from "vitest";
 import { webAppOf } from "../src/frame-host.ts";
 import { viewer } from "../src/settings.ts";
 import { shownVoice, reduce } from "../src/ui/state.ts";
-import { started, voices } from "./fixtures/catalog.ts";
+import { started, voices } from "./fixtures/voices.ts";
 
 const APP = "https://app.test";
 

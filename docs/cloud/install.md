@@ -5,7 +5,7 @@ This page is for the person who runs aula-cloud. An install is two servers of au
 | | The frontend server | The git + build server |
 | --- | --- | --- |
 | Image | `ghcr.io/lucasavila00/aula-cloud-bff` | `ghcr.io/lucasavila00/aula-cloud-git-build` |
-| What it does | The web app, the videos, MCP and the sign-in | The git repositories and the builds |
+| What it does | The web app, the videos, MCP and the sign-in | The git repositories, the builds and the MP4 files |
 | Port | 8787 | 8080 |
 | Who reaches it | The proxy | Only the frontend server: keep it private |
 | Copies | One or more | One |
@@ -23,7 +23,7 @@ To try it on your own computer first, with one command, refer to [Test aula-clou
 | A host name | For the app, for example `videos.example.com`. |
 | A proxy | It has the TLS certificate of the host name, and sends its requests to the frontend server. |
 | A Postgres | Version 18, for [the database](#postgres). |
-| An S3 bucket | It is for [all that the builds make](#the-s3-bucket). |
+| An S3 bucket | It is for [all that the builds make, and the files of the web app](#the-s3-bucket). |
 | An OIDC issuer | The sign-in of your company, for example Keycloak. |
 | [A speech server](#the-speech-server) | Optional. It speaks more voices than `aula/george`, the voice of aula. |
 
@@ -74,6 +74,8 @@ The servers must reach these addresses:
 The frontend server also runs when it cannot use the git + build server: the videos and the lists work, and what needs git says "Try again after 30 seconds." Its log says why, for example that their releases have different calls, or that they have different databases.
 
 For the probes of Kubernetes or a monitor, use `GET /health` of each server, on its port and with any `Host` header. It answers 200 when the server can read the database, and 503 when it cannot, or when the database does not answer in 2 seconds: the log then has the cause. The answer of the frontend server says nothing about the git + build server.
+
+The frontend server answers only after the bucket has the files of its web app. The first start of a release puts about 4 MB there, which takes less than one second with an S3 server in the same network. The default times of the probes of Kubernetes are enough. When the bucket does not work, the server does not start, and the log says why.
 
 To check that GitHub built an image from this repository:
 
@@ -149,8 +151,8 @@ The two servers read one file, `aula-cloud.jsonc`, one time, when they start. Ea
 | `s3.endpointUrl` | The two | The URL of [the S3 server](#the-s3-bucket), for example `https://s3.eu-central-1.amazonaws.com`. |
 | `s3.region` | The two | The region of the bucket. |
 | `s3.bucketName` | The two | The name of the bucket. |
-| `limits.buildsPerPersonPerHour` | The two | The builds that one person starts in one hour. A retry and a restart are builds too. |
-| `limits.buildsAtOnce` | The two | The builds that run at the same time. The next build waits. |
+| `limits.buildsPerPersonPerHour` | The two | The builds that one person starts in one hour. A retry and a restart are builds too. An export of an MP4 file is not. |
+| `limits.buildsAtOnce` | The two | The builds and the exports of MP4 files that run at the same time. The next one waits. |
 | `oidcIssuerUrl` | The frontend server | The URL of the OIDC issuer, as its discovery document gives it. |
 | `oidcClientId` | The frontend server | The client of the app at the issuer. |
 | `gitBuildUrl` | The frontend server | The URL of the git + build server, for example `http://aula-cloud-git-build:8080`. |
@@ -172,7 +174,7 @@ The secrets are not in the file. A server reads them from its environment variab
 | `DATABASE_PASSWORD` | The two | The password of Postgres |
 | `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` | The two | The access key of the bucket |
 | `OIDC_CLIENT_SECRET` | The frontend server | The secret of the client at the issuer |
-| `TOKEN_SIGNING_SECRET` | The frontend server | The secret of the install, with 32 characters or more. The keys of the sign-ins, the MCP clients and the cards come from it. |
+| `TOKEN_SIGNING_SECRET` | The frontend server | The secret of the install, with 32 characters or more. The keys of the sign-ins, the MCP clients, the cards and the links of the MP4 files come from it. |
 | `FORCED_ADMIN_EMAIL` | The frontend server | The email of the person who is always an admin ([the levels](#the-levels)) |
 
 Keep `TOKEN_SIGNING_SECRET`, and give the same one to each copy of the frontend server. After a change of it, each person signs in again and each MCP client connects again. A new `OIDC_CLIENT_SECRET` signs nobody out.
@@ -238,7 +240,7 @@ docker run --detach --name postgres --restart unless-stopped \
 
 ## The S3 bucket
 
-The bucket has all that the builds make: the files and the texts of the videos, the errors, the warnings and the logs of the builds, the players and the copies of the CDN files. Use the bucket of a cloud, or start an S3 server in the network of aula-cloud. This one is [Versity S3 Gateway](https://github.com/versity/versitygw):
+The bucket has all that the builds make: the files and the texts of the videos, the errors, the warnings and the logs of the builds, the MP4 files, the players and the copies of the CDN files. It also has the files of the web app of each release that you started. Use the bucket of a cloud, or start an S3 server in the network of aula-cloud. This one is [Versity S3 Gateway](https://github.com/versity/versitygw):
 
 ```bash
 docker run --detach --name s3 --restart unless-stopped \
@@ -250,8 +252,40 @@ docker run --detach --name s3 --restart unless-stopped \
 - Its settings are `"endpointUrl": "http://s3:7070"`, `"region": "us-east-1"` and `"bucketName": "aula-cloud"`.
 - The bucket must be there before the servers of aula-cloud start. The command above makes it.
 - Keep the bucket private. Only the servers of aula-cloud read it, and the frontend server checks who can watch.
-- The access key must be able to read and write the objects, and to list the bucket: with no `s3:ListBucket`, AWS answers 403 for an object that is not there.
-- aula-cloud never deletes an object.
+- The access key must be able to read and write the objects, and to list the bucket: with no `s3:ListBucket`, the frontend server does not start.
+- aula-cloud never deletes an object. The bucket deletes only [the MP4 files](#the-mp4-files), after 7 days.
+
+### The MP4 files
+
+A person can download a video as an MP4 file: their agent gives [a link](../contracts/public-urls.md#the-link-of-an-mp4-file) in the chat, or they open the page **Downloads**. The file is in the bucket, in `exports/`, and people can download it for 7 days. Then aula-cloud shows it as expired. To delete the old files, give the bucket one lifecycle rule:
+
+| Setting of the rule | Value |
+| --- | --- |
+| Prefix | `exports/` |
+| Expiration | 7 days |
+
+For example, with the AWS command line:
+
+```bash
+aws s3api put-bucket-lifecycle-configuration --bucket aula-cloud --lifecycle-configuration \
+  '{"Rules":[{"ID":"exports","Status":"Enabled","Filter":{"Prefix":"exports/"},"Expiration":{"Days":7}}]}'
+```
+
+- Add no rule for another prefix: the pages and the videos need the other objects.
+- With no rule, all works, and the old files stay in the bucket. If your S3 server has no lifecycle rules, delete the old files of `exports/` in another way.
+
+The export runs `ffmpeg` in the git + build server. `ffmpeg` reads only files, and only the media types of aula. Its license is in [the programs of the image](#the-programs-of-the-image).
+
+### The programs of the image
+
+The image of the git + build server has `ffmpeg` 8.0 of Alpine Linux, which makes the MP4 files. It is a separate program: aula-cloud starts it as a process. This build of it has the license GPL 3.
+
+| | Link |
+| --- | --- |
+| The license of FFmpeg | [LICENSE.md](https://github.com/FFmpeg/FFmpeg/blob/n8.0.1/LICENSE.md), and [the text of the GPL 3](https://github.com/FFmpeg/FFmpeg/blob/n8.0.1/COPYING.GPLv3) |
+| The source of FFmpeg | [ffmpeg-8.0.1.tar.xz](https://ffmpeg.org/releases/ffmpeg-8.0.1.tar.xz) |
+| How Alpine builds it | [APKBUILD](https://gitlab.alpinelinux.org/alpine/aports/-/raw/3.23-stable/community/ffmpeg/APKBUILD) |
+| x264, the video encoder (GPL 2 or later) | [videolan.org](https://www.videolan.org/developers/x264.html) |
 
 ## The speech server
 
@@ -286,7 +320,7 @@ When the speech server is stopped, this is what works:
 | --- | --- | --- |
 | The volume of Postgres | The database. Nobody can make it again. | With `data`: the two are one backup. |
 | `data` | The git repositories of the projects. Nobody can make them again. | Each day, for example. |
-| The bucket | All that the builds make. It is the only place of the published videos. | Make a backup, or use a bucket that keeps copies of its objects. After a loss, put it back. |
+| The bucket | All that the builds make, and the files of the web app. It is the only place of the published videos. | Make a backup, or use a bucket that keeps copies of its objects. After a loss, put it back. [The MP4 files](#the-mp4-files) need no backup. |
 | `builds` | The sounds of the speech server, the speech, the voice and music files of aula, and the `aula` programs. The git + build server makes or gets them again. | Not necessary. With a provider that you pay, refer to [the cost of a lost volume](#the-cost-of-a-lost-volume). |
 
 The two volumes are of the git + build server. It runs as the user 1000. A Docker volume has the correct owner. If you use a folder of the computer in its place, give the folder to the user 1000.
@@ -318,10 +352,12 @@ The strategy of an update and the grace period keep their defaults.
 
 A deploy can come at any time. Deploy the same release to the two servers, in any order. Replace the copies of the frontend server one at a time: a `Deployment` does this by default. Servers of two releases with the same calls work together during the deploy.
 
+A browser can load the page from a server of one release, and then ask a server of the other release for a file of the web app. Each server gives the files of the two releases, because the bucket has them. So a rolling update, the default of Kubernetes, works.
+
 | Server | What happens when it stops |
 | --- | --- |
 | The frontend server | It ends the requests that it started. A push that needs more than 30 seconds fails, and the agent runs it again. |
-| The git + build server | It ends the builds that run, and the next server starts them again before the builds that wait. The next build of a commit speaks only the sentences that the stopped build did not complete. |
+| The git + build server | It ends the builds and the exports that run, and the next server starts them again before those that wait. The next build of a commit speaks only the sentences that the stopped build did not complete. |
 
 Give each server 30 seconds to stop. That is the default grace period of Kubernetes, and `--stop-timeout 30` gives it to each `docker stop` of this page.
 
@@ -347,7 +383,7 @@ docker run --rm --volume aula-cloud-data:/data --volume "$PWD:/backup:ro" \
   alpine tar -xzf /backup/aula-cloud-data.tar.gz -C /data
 ```
 
-An object of the bucket never changes and is never deleted. So its backup can be of a later moment than that of the database, but not of an earlier one.
+An object of the bucket never changes. The bucket deletes only [the MP4 files](#the-mp4-files), after 7 days, and they need no backup. So the backup of the bucket can be of a later moment than that of the database, but not of an earlier one.
 
 ## Start with no data
 

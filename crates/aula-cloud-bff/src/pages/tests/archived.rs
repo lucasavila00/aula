@@ -304,6 +304,7 @@ async fn the_agent_of_an_admin_reads_and_nobody_writes() {
     let writes = [
         ("remote", of_project.clone()),
         ("retry", json!({ "build": build })),
+        ("export", json!({ "address": "finance", "video": "bonds" })),
         ("fixes", with(json!({ "comments": [comment] }))),
         ("answer", with(json!({ "thread": thread, "text": "Done." }))),
         ("start_thread", with(json!({ "text": "Say it again." }))),
@@ -365,6 +366,10 @@ async fn the_agent_of_an_admin_reads_and_nobody_writes() {
         // The two work on a build of an archived project, which has a place in the queue.
         "build/stop",
         "build/move-to-top",
+        // As those of a build.
+        "download/stop",
+        "download/move-to-top",
+        "downloads/show",
         "builds/show",
         "activity/show",
         "people/show",

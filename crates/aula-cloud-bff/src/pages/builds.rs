@@ -3,7 +3,7 @@
 use std::collections::HashMap;
 
 use aula_cloud_contract::{
-    BUILD_LOG, BuildDetail, BuildPath, BuildProps, BuildQueue, BuildState, BuildsProps, DraftState,
+    BUILD_LOG, BuildDetail, BuildPath, BuildProps, BuildQueue, BuildsProps, DraftState,
     ListedBuild, NewestBuild, PROJECT_BUILDS, ProjectBuildsProps, ProjectPath, QueuedBuild,
     RAW_BUILD_LOG, ShownWarnings, TopBarData, TopBarLevel,
 };
@@ -15,7 +15,7 @@ use aula_inertia::{Reply, Request, failure};
 use axum::http::StatusCode;
 
 use super::WebApp;
-use super::drafts::{draft_of, level_of};
+use super::drafts::{draft_of, level_of, retryable};
 use super::view::{View, head, info, milliseconds_of, missing, path_of};
 use crate::builds::{errors, summary_of};
 use crate::paging::page;
@@ -47,7 +47,7 @@ pub async fn builds_page(view: &View, cursor: Option<&str>) -> Result<BuildsProp
     }
     let row = |build: &Build| Some(listed(projects.get(&build.project)?, build));
     let places = server.settings.limits.builds_at_once.get();
-    let in_use = queue.iter().filter(|build| build.state == BuildState::Running).count();
+    let in_use = server.running_jobs().await?;
     let mut builds = Vec::new();
     for build in &queue {
         builds.push(match row(build) {
@@ -217,8 +217,7 @@ pub async fn build_page(
         warnings,
         new_sentences: build.new_sentences,
         new_characters: build.new_characters,
-        retryable: project.archived.is_none()
-            && newest(&all).is_none_or(|build| !build.is_active()),
+        retryable: retryable(&project, &all, false),
         build: BuildDetail {
             build: row,
             errors,

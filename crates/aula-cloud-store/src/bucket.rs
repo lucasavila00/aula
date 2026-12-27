@@ -1,12 +1,14 @@
-//! The S3 bucket: the files that never change, which is all that a build makes. `docs/contracts/stored-data.md` has its keys.
+//! The S3 bucket. It has the files that never change: all that a build makes, and the files of the web app. `docs/contracts/stored-data.md` has its keys.
 //!
 //! An object never changes, and its name and its existence say nothing about access: the database decides who gets it.
 
+use std::collections::HashSet;
 use std::error::Error;
 use std::fs::File;
 use std::io;
 use std::path::Path;
 
+use aula_contract::file_name;
 use aula_diagnostic::causes;
 use aws_sdk_s3::Client;
 use aws_sdk_s3::config::retry::RetryConfig;
@@ -55,12 +57,7 @@ pub struct Object {
     pub body: ByteStream,
 }
 
-/// The name of a file with the bytes `bytes`: their SHA-256, in hexadecimal.
-pub fn hash(bytes: &[u8]) -> String {
-    format!("{:x}", Sha256::digest(bytes))
-}
-
-/// As `hash`, for the bytes of `file`. It blocks its thread.
+/// As [`file_name`], for the bytes of `file`. It blocks its thread.
 pub fn hash_of(mut file: File) -> io::Result<String> {
     let mut digest = Sha256::new();
     io::copy(&mut file, &mut digest)?;
@@ -104,6 +101,18 @@ impl Bucket {
         }
     }
 
+    /// The key of each object whose key starts with `prefix`.
+    pub async fn list(&self, prefix: &str) -> Result<HashSet<String>, Failure> {
+        let list = self.client.list_objects_v2().bucket(&self.name).prefix(prefix);
+        let mut pages = list.into_paginator().send();
+        let mut keys = HashSet::new();
+        while let Some(page) = pages.next().await {
+            let page = page.map_err(|error| self.failed(&format!("list {prefix}"), &error))?;
+            keys.extend(page.contents.unwrap_or_default().into_iter().filter_map(|one| one.key));
+        }
+        Ok(keys)
+    }
+
     /// Writes the object `key`.
     pub async fn put(&self, key: &str, body: ByteStream) -> Result<(), Failure> {
         let put = self.client.put_object().bucket(&self.name).key(key).body(body);
@@ -113,7 +122,7 @@ impl Bucket {
 
     /// Writes `bytes` as the object `<folder>/<hash>`, and gives the hash.
     pub async fn keep(&self, folder: &str, bytes: Vec<u8>) -> Result<String, Failure> {
-        let hash = hash(&bytes);
+        let hash = file_name(&bytes);
         self.put(&format!("{folder}/{hash}"), bytes.into()).await?;
         Ok(hash)
     }

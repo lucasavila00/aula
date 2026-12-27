@@ -27,7 +27,7 @@ use super::view::{
     View, drafts_href, head as titled, info, iso_time, missing, project_href, relative_time,
 };
 use crate::answer::Failure;
-use crate::builds::errors;
+use crate::builds::{errors, retries};
 use crate::comments::{DraftSaid, takes};
 use crate::paging::page;
 use crate::server::Server;
@@ -68,10 +68,10 @@ pub fn level_of(project: &Project, branch: &str, name: &str) -> TopBarLevel {
     }
 }
 
-/// Whether the page of a commit offers Retry: its newest build is ended, or it has none and is the head of a branch.
-/// An archived project takes no build.
+/// Whether the page of a commit offers Retry: its newest build ended and did not pass, or it has none and is the head of a
+/// branch. An archived project takes no build.
 pub fn retryable(project: &Project, builds: &[Build], is_head: bool) -> bool {
-    let possible = newest(builds).map_or(is_head, |build| !build.is_active());
+    let possible = newest(builds).map_or(is_head, retries);
     possible && project.archived.is_none()
 }
 

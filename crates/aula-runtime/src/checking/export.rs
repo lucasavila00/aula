@@ -104,9 +104,10 @@ impl Checking {
         Ok(said.ok_or_else(ended)??)
     }
 
-    /// The voice of an export: `asked` (`--narrator`), or else `narrator`, that of the video.
+    /// The voice of an export of `video`: `asked` (`--narrator`), or else `narrator`, that of the video.
     fn narrator(
         &self,
+        video: &str,
         asked: Option<&str>,
         narrator: &str,
         server: Option<&SpeechServer>,
@@ -124,6 +125,11 @@ impl Checking {
         let voices = self.voices(&ids, server)?;
         if let Some(voice) = voices.iter().find(|one| one.voice.id == *id) {
             return Ok(voice.clone());
+        }
+        if server.is_some()
+            && let Some(problem) = catalog::not_on_server(video, &ids, &voices)
+        {
+            return Err(problem.into());
         }
         let voices: Vec<_> = voices.iter().map(|one| &*one.voice.id).collect();
         let message = format!(
@@ -220,7 +226,7 @@ impl Checking {
         let language = self.project.declared.json.language;
         let asked = command.narrator.as_deref();
         let server = self.speech_server(command)?;
-        let voice = self.narrator(asked, &loaded.look.narrator, server.as_ref())?;
+        let voice = self.narrator(id, asked, &loaded.look.narrator, server.as_ref())?;
         let (names, look) = (loaded.names.clone(), loaded.look.clone());
         let background = loaded.background.clone();
         let (CheckEnd { mut lines, ok }, cues) = self.before(id, loaded)?;

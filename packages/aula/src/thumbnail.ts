@@ -5,11 +5,10 @@
 // no scene: a thumbnail has no move, no narration and no heading. A command calls the thunk and
 // draws it with the theme of the video, and the browser paints the frame on
 // demand (the stills of the article, aula-player); `aula preview` writes it.
-import { AulaError, ownModule } from "aula-engine";
+import { AulaError, FPS, ownModule } from "aula-engine";
 
 import { type ChapterSlot, drawScene, FRAME_HEIGHT, FRAME_WIDTH, hasTag, Mobject, type SceneRun } from "./engine.ts";
 import { Rectangle } from "./geometry.ts";
-import { currentEngine } from "./run-engine.ts";
 import type { Theme } from "./theme.ts";
 
 // A frame of this module is never the line of a use: an error is at the `AulaThumbnail` call.
@@ -58,7 +57,7 @@ export function drawThumbnail(thumbnail: AulaThumbnail, theme: Theme, slot: Chap
       }),
       picture,
     );
-    s.wait(currentEngine().catalog.frameSeconds);
+    s.wait(1 / FPS);
   }, slot);
 }
 

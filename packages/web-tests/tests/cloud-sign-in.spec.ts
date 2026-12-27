@@ -65,8 +65,8 @@ test("a person signs in at Keycloak, comes back to the link, and signs out", asy
       "cache-control": "public, max-age=31536000, immutable",
       "cross-origin-resource-policy": "same-origin",
     });
-    const modified = file.headers.get("last-modified") ?? "";
-    const again = await fetch(`${APP}/app/${script}`, { headers: { "If-Modified-Since": modified } });
+    const tag = file.headers.get("etag") ?? "";
+    const again = await fetch(`${APP}/app/${script}`, { headers: { "If-None-Match": tag } });
     expect(again.status).toBe(304);
     const missing = await fetch(`${APP}/app/app-00000000.js`);
     expect(missing.status).toBe(404);

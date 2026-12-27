@@ -71,15 +71,17 @@ CREATE TABLE activity (
 
 -- The queue of the git + build server, and each job that ended. The table of the kind of a job has the rest of it.
 CREATE TABLE jobs (
-  -- For a build: `<project id>@<commit>/<n>`.
+  -- For a build: `<project id>@<commit>/<n>`. For an export: a UUID.
   id TEXT PRIMARY KEY,
-  kind TEXT NOT NULL CHECK (kind IN ('build')),
+  kind TEXT NOT NULL CHECK (kind IN ('build', 'export')),
   project TEXT NOT NULL REFERENCES projects (id),
   asked_by TEXT NOT NULL REFERENCES people (id),
   -- As in `activity`.
   platform TEXT NOT NULL CHECK (platform IN ('web', 'mcp')),
   state TEXT NOT NULL CHECK (state IN ('queued', 'running', 'passed', 'failed', 'refused', 'stopped')),
   step TEXT,
+  -- How much of its work is done, from 0 to 100. NULL: the job does not say it.
+  percent BIGINT CHECK (percent BETWEEN 0 AND 100),
   -- The first line of its first error.
   error TEXT,
   created_at TIMESTAMPTZ NOT NULL,
@@ -142,6 +144,28 @@ CREATE TABLE builds (
 );
 CREATE INDEX builds_commit ON builds ("commit", n);
 CREATE INDEX builds_site ON builds (site);
+
+-- One row for each MP4 file that a person asked for. The row of its job has who asked, its project, its state and its times.
+CREATE TABLE exports (
+  -- A UUID. The file is the object `exports/<id>.mp4`.
+  id TEXT PRIMARY KEY,
+  -- Its job. After a stop of the server, it is the job that does the work again.
+  job TEXT NOT NULL UNIQUE REFERENCES jobs (id),
+  -- The build that has the video: a build that passed. It gives the commit and the saved files.
+  build TEXT NOT NULL REFERENCES builds (job),
+  video TEXT NOT NULL,
+  -- The id of the voice.
+  narrator TEXT NOT NULL,
+  height BIGINT NOT NULL CHECK (height IN (720, 1080)),
+  fps BIGINT NOT NULL CHECK (fps IN (30, 60)),
+  captions TEXT NOT NULL CHECK (captions IN ('track', 'picture', 'off')),
+  asked_at TIMESTAMPTZ NOT NULL,
+  -- The bytes of the file, and the end of its time. NULL: the job did not make the file.
+  size BIGINT,
+  expires_at TIMESTAMPTZ,
+  CHECK ((size IS NULL) = (expires_at IS NULL))
+);
+CREATE INDEX exports_asked_at ON exports (asked_at, id);
 
 -- The columns that repeat git are a copy: docs/adr/31-cloud-git-owns-the-work.md.
 

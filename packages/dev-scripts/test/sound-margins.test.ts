@@ -125,11 +125,10 @@ test.for(["en", "pt-BR", "es"] as const)(
   async (language) => {
     await using _run = await videoRun(await pageEngine());
     const speak = await programSpeech(
-      tested,
       language,
       SENTENCES[language].map((plain) => cueOf([plain])),
     );
-    const saved = await savedSentences(tested, language, SENTENCES[language]);
+    const saved = await savedSentences(language, SENTENCES[language]);
     const voice = await plainVoice(language);
     for (const [i, plain] of SENTENCES[language].entries()) {
       const sentence = { words: plain.split(" "), plain };
@@ -163,9 +162,9 @@ test(
     await using _run = await videoRun(await pageEngine());
     // Two sentences with soft onsets: the wait placement is the same for every sentence.
     const cues = SENTENCES.en.slice(0, 2).map((second) => cueOf(["It runs.", second]));
-    const speak = await programSpeech(tested, "en", cues);
-    const said = cues.map(async (cue) => ({ cues: [cue], speeches: [await cueSpeech(tested, cue, speak)] }));
-    for (const narrated of narratedChapters(tested, await Promise.all(said))) {
+    const speak = await programSpeech("en", cues);
+    const said = cues.map(async (cue) => ({ cues: [cue], speeches: [await cueSpeech(cue, speak)] }));
+    for (const narrated of narratedChapters(await Promise.all(said))) {
       const { narration } = narrated;
       const samples = spokenSamples(narrated);
       const start = narration.cues[0]?.sentences[1];
@@ -275,10 +274,10 @@ test.for(["en", "pt-BR", "es"] as const)(
     const text = readChapter(project, 1, { host }).value;
     if (text == null) throw new Error("the chapter did not read");
     const cues = narrationScript(language, videoText(project, [text], host))[1] ?? [];
-    const speak = await programSpeech(tested, language, cues);
+    const speak = await programSpeech(language, cues);
     const speeches = [];
-    for (const cue of cues) speeches.push(await cueSpeech(tested, cue, speak));
-    const narrated = narratedChapter(tested, cues, speeches);
+    for (const cue of cues) speeches.push(await cueSpeech(cue, speak));
+    const narrated = narratedChapter(cues, speeches);
     const drawn = renderChapter(project, 1, { host, narration: narrated.narration }).value;
     if (drawn == null) throw new Error("the chapter did not draw");
     // The audio of the chapter: each piece of a speech at its place.

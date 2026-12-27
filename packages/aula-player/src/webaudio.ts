@@ -28,7 +28,7 @@ const SMOOTH = 0.01;
 type Attempt = { failed: false } | { failed: true; error: unknown };
 
 /** The audio context of the page, from `create`, at the rate of the device (the browser's
- * default): the build mixes the sound at this rate (`rate`), so the worklet writes the samples of
+ * default): the paint worker makes the sound at this rate (`rate`), so the worklet writes the samples of
  * the mix as they are, and neither the browser nor the system resamples them (#1110). A context at
  * the 24 kHz of the narration made the system resample it, with a steep cut near 10 kHz that
  * rang. It has the "playback" latency: a larger buffer of the device, so a late thread of the

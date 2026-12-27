@@ -68,6 +68,8 @@ pub struct News(Arc<Mutex<Unwritten>>);
 struct Unwritten {
     /// The step that runs. `None`: no step started since the server has this log.
     step: Option<String>,
+    /// How much of the work is done, from 0 to 100. `None`: the job does not say it.
+    percent: Option<i64>,
     lines: Vec<Line>,
 }
 
@@ -79,6 +81,11 @@ impl News {
     /// The step that runs.
     pub fn step(&self) -> Option<String> {
         self.now().step.clone()
+    }
+
+    /// How much of the work is done, from 0 to 100.
+    pub fn percent(&self) -> Option<i64> {
+        self.now().percent
     }
 
     /// The lines that are not written.
@@ -119,6 +126,11 @@ impl Log {
         step.clone_into(&mut self.step);
         self.news.now().step = Some(step.to_owned());
         self.add(None, false, MOST);
+    }
+
+    /// `percent` of 100 parts of the work are done.
+    pub fn percent(&mut self, percent: i64) {
+        self.news.now().percent = Some(percent);
     }
 
     /// The step that runs says `line`.

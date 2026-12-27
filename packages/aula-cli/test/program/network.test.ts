@@ -128,7 +128,7 @@ test(
     await using made = await spokenBy("acme/nobody");
     const { stderr, ...end } = await made.build();
     expect(end).toEqual({ code: 0, result: "failed", asked: ["GET /voices  "] });
-    expect(stderr).toContain("prebuiltVoices: aula/george, acme/maeve");
+    expect(stderr).toContain("give one of these voices: aula/george, acme/maeve");
   },
 );
 

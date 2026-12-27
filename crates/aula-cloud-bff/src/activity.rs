@@ -1,13 +1,15 @@
 //! The page of the activity: the actions of persons and agents. `aula_cloud_store::activity` writes them.
 
 use aula_cloud_contract::{ActivityRow, PageAfter, Right, Visibility};
-use aula_cloud_store::activity::{Action, Draft, OnNarrationUrl, OnVideo, platform};
+use aula_cloud_store::activity::{Action, Draft, OnExport, OnNarrationUrl, OnVideo, platform};
 use aula_cloud_store::iso;
 use aula_cloud_store::projects::Project;
 use sqlx::Result;
 use sqlx::types::Json;
 
 use crate::answer::Failure;
+use crate::exports::size_text;
+use crate::pages::downloads::download_href;
 use crate::pages::drafts::draft_href;
 use crate::pages::view::project_href;
 use crate::paging::{Asked, asked, page_after};
@@ -24,6 +26,8 @@ enum Target<'a> {
     Draft(&'a str),
     /// The id of a published video.
     Video(&'a str),
+    /// The id of an MP4 file.
+    Export(&'a str),
 }
 
 /// The id of the project of the action, and what the action names there. `None`: the action is of no project.
@@ -40,6 +44,10 @@ fn target(action: &Action) -> Option<(&str, Target<'_>)> {
             if branch == "main" =>
         {
             (project, Target::Project)
+        }
+        Action::ExportRequested(OnExport { project, export, .. })
+        | Action::ExportDownloaded { on: OnExport { project, export, .. }, .. } => {
+            (project, Target::Export(export))
         }
         Action::DraftRenamed { project, branch, .. }
         | Action::DraftCreated(Draft { project, branch, .. })
@@ -106,6 +114,10 @@ fn text(action: &Action) -> String {
         Action::ThreadClosed(on) => format!("closed a comment on {}", text_of(&on.draft)),
         Action::ThreadReopened(on) => format!("opened a comment again on {}", text_of(&on.draft)),
         Action::ThreadArchived(on) => format!("archived a comment on {}", text_of(&on.draft)),
+        Action::ExportRequested(on) => format!("asked for {}", file_text(on)),
+        Action::ExportDownloaded { on, size } => {
+            format!("downloaded {}: {}", file_text(on), size_text(*size))
+        }
         Action::NarrationUrlMade(OnNarrationUrl { name, .. }) => {
             format!("made the narration URL {name}")
         }
@@ -129,6 +141,19 @@ fn text(action: &Action) -> String {
 /// A draft in the text of an action.
 fn text_of(draft: &Draft) -> String {
     format!("the draft {} in {}", draft.draft_name, draft.project_name)
+}
+
+/// An MP4 file in the text of an action.
+fn file_text(OnExport { video_title, project_name, version, options, .. }: &OnExport) -> String {
+    format!("the MP4 file of the video {video_title} in {project_name} ({version}, {options})")
+}
+
+/// A time for a person: `45 s`, or `2 min 5 s`.
+fn duration_text(seconds: i64) -> String {
+    match (seconds / 60, seconds % 60) {
+        (0, seconds) => format!("{seconds} s"),
+        (minutes, seconds) => format!("{minutes} min {seconds} s"),
+    }
 }
 
 impl Server {
@@ -193,7 +218,7 @@ impl Server {
                 href: self.href_of(&action, &projects).await?,
                 person: row.email,
                 platform: platform(&row.platform),
-                text: text(&action),
+                text: self.text_of(&action).await?,
                 times: usize::try_from(row.times)?,
                 time: iso(row.at),
             });
@@ -203,6 +228,22 @@ impl Server {
             previous_cursor: page.previous_cursor,
             next_cursor: page.next_cursor,
         }))
+    }
+
+    /// The text of an action. That of a request for an MP4 file says how the work ended, when it ended.
+    async fn text_of(&self, action: &Action) -> Result<String, Failure> {
+        let text = text(action);
+        let Action::ExportRequested(OnExport { export, .. }) = action else { return Ok(text) };
+        let Some(export) = self.export_of(export).await? else { return Ok(text) };
+        let took = export.started_at.zip(export.ended_at);
+        let took = took.map(|(start, end)| duration_text((end - start).num_seconds()));
+        Ok(match (export.made, export.failure(), took) {
+            (Some((size, _)), _, Some(took)) => {
+                format!("{text}: made in {took}, {}", size_text(size))
+            }
+            (None, Some(why), _) => format!("{text}: {why}"),
+            _ => text,
+        })
     }
 
     /// The link of what an action names, if it is still there. `projects` are those that the person can read.
@@ -218,6 +259,7 @@ impl Server {
         let video = match target {
             Target::Project => return Ok(Some(project_href(&project.address))),
             Target::Draft(branch) => return Ok(Some(draft_href(&project.address, branch))),
+            Target::Export(id) => return Ok(Some(download_href(&project.address, id))),
             Target::Video(video) => video,
         };
         // A later version can remove the video.

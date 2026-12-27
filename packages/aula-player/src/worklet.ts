@@ -303,7 +303,6 @@ export class Transport {
       const stalls = !moving && this.want && !this.jump;
       // At the limit: there exactly.
       const there = stalls && this.limit === this.pos;
-      if (there) this.pos = this.limit;
       if (moving !== this.moving || this.jumped) {
         this.moving = moving;
         this.jumped = false;

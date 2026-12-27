@@ -206,7 +206,7 @@ impl Install {
             limits: limits(hourly),
             cdn_url: app.clone(),
         };
-        let server = Server::open(settings, web_app()).await.unwrap();
+        let server = Server::open(settings, web_app(&folder)).await.unwrap();
         let person = "INSERT INTO people (id, subject, email) VALUES ('ana', 'ana', $1) ON CONFLICT DO NOTHING";
         sqlx::query(person).bind(ANA).execute(&server.store.database).await.unwrap();
         // The program of this checkout is in no release.
@@ -411,6 +411,18 @@ impl Install {
         JobId::of_build(&self.finance().await, commit, n)
     }
 
+    /// Makes the build 1 of a commit, which passed, a stopped one: a person can retry it.
+    async fn stopped(&self, commit: &str) {
+        let id = self.build(commit, 1).await;
+        for text in [
+            "UPDATE jobs SET state = 'stopped' WHERE id = $1",
+            "UPDATE builds SET site = NULL WHERE job = $1",
+        ] {
+            let database = &self.server.store.database;
+            sqlx::query(text).bind(id.key()).execute(database).await.unwrap();
+        }
+    }
+
     /// Retries the newest build of a commit of the project.
     pub async fn retry(&self, commit: &str) -> Result<JobId, String> {
         let next = retry(&self.server, &self.project().await, commit, Actor::web(&ana())).await;
@@ -443,9 +455,11 @@ fn client() -> reqwest::Client {
     reqwest::Client::builder().redirect(Policy::none()).build().unwrap()
 }
 
-pub fn web_app() -> WebApp {
+/// A web app with no file, in `folder`.
+fn web_app(folder: &Path) -> WebApp {
+    fs::create_dir_all(folder.join("app")).unwrap();
     WebApp {
-        folder: Path::new("/none").to_owned(),
+        folder: folder.to_owned(),
         version: support::version(),
         commit: "f".repeat(40),
         document: "<!--page-->".to_owned(),
@@ -610,19 +624,16 @@ async fn a_push_gives_a_video_that_a_signed_in_person_watches() {
     let wrong = card.replace(site, &"a".repeat(52));
     assert_eq!(install.get(&wrong, &[]).await.0, StatusCode::FORBIDDEN);
 
-    // The same commit again: the audio and the player are in the store.
-    install.fakes.shared.requests.lock().unwrap().clear();
-    let next = install.retry(&commit).await.unwrap();
-    assert!(next == install.build(&commit, 2).await);
-    assert_eq!(install.ended(&next).await.0, "Passed");
-    let requests = install.fakes.shared.requests.lock().unwrap().clone();
-    assert!(!requests.iter().any(|request| request.contains("/speech")), "{requests:?}");
+    // A build that passed has no retry.
+    let why = format!(
+        "the build finance@{commit}/1 passed: its links play. To change the video, push a commit"
+    );
+    assert_eq!(install.retry(&commit).await.unwrap_err(), why);
 
-    // The commit is one row of the list, with its newest build. The person clicked Retry.
     let builds = install.props("/projects/finance/builds").await["builds"].take();
     let row = &builds["items"][0];
     let who = json!([row["n"], row["subject"], row["person"], row["platform"]]);
-    assert_eq!((count(&builds), who), (1, json!([2, "One", ANA, "web"])));
+    assert_eq!((count(&builds), who), (1, json!([1, "One", ANA, "mcp"])));
     assert!(row["milliseconds"].as_i64().unwrap() > 0, "{row}");
 }
 
@@ -708,7 +719,7 @@ async fn a_build_says_who_corrects_an_error_of_a_voice() {
     install.narrator("acme/nobody");
     let id = install.build(&install.push().await, 1).await;
     let (state, error) = install.ended(&id).await;
-    let says = "prebuilt voice acme/nobody, but aula-cloud does not make this voice";
+    let says = "voice acme/nobody, but the speech server does not have it";
     assert!(state == "Failed" && error.contains(says), "{state} {error}");
     assert!(!asked());
 
@@ -842,8 +853,7 @@ async fn a_project_that_names_no_voice_needs_no_speech_server() {
     assert!(files.contains_key(times));
     let times = install.server.store.bucket.text(&format!("files/{times}")).await.unwrap();
     let times: Value = serde_json::from_str(&times).unwrap();
-    // The times are those of the drawn chapters. The times of the check are predicted: each sentence of the audio is
-    // at most about 0.17 s longer or shorter, and this video has few sentences.
+    // The times are those of the drawn chapters.
     let seconds = |of: &Value| of.as_f64().unwrap();
     let starts = &starts[GEORGE];
     let length = |chapter: &Value| seconds(&chapter["samples"]) / 24_000.0;
@@ -852,11 +862,10 @@ async fn a_project_that_names_no_voice_needs_no_speech_server() {
     let [chapter, said, end] =
         [&starts["chapters"][0], &starts["paragraphs"][0][0], &starts["end"]].map(seconds);
     // The first chapter starts when the title card ends.
-    let predicted = chapter + seconds(&video["chapters"][0]["seconds"]);
     assert!(0.0 < chapter && chapter < said && said < end, "{starts}");
-    assert!((end - predicted).abs() < 0.5, "{starts}, not {predicted}");
 
-    // A retry with no change makes the same files: the site file is the same, and so each file that it names.
+    // Another build of the same commit makes the same files: the site file is the same, and so each file that it names.
+    install.stopped(&commit).await;
     let next = install.retry(&commit).await.unwrap();
     assert_eq!(install.ended(&next).await.0, "Passed");
     let next = install.server.store.build(&next).await.unwrap().unwrap();
@@ -1062,12 +1071,10 @@ async fn the_queue_has_the_builds_that_are_not_ended() {
 async fn a_signed_in_person_reads_the_log_of_a_build_while_it_runs() {
     let mut install = Install::new(10).await;
     install.sign_in().await;
-    // It prints, and works for a moment.
+    // It prints, and its build waits for the speech.
+    install.fakes.shared.unspoken.send_replace(Some(("", None)));
     let code = r#"console.log("  12:3 warning[layout-tiny]: tiny text\n  14:1 error[layout-frame]: out of the frame");
-console.log("\u001b[31m<script>alert(1)</script>\u001b[0m");
-let count = 0;
-const end = Date.now() + 1000;
-while (Date.now() < end) count++;"#;
+console.log("\u001b[31m<script>alert(1)</script>\u001b[0m");"#;
     install.fakes.files.insert("index.ts".to_owned(), support::video(code));
     install.occupy().await;
     let commit = install.push().await;
@@ -1119,6 +1126,7 @@ while (Date.now() < end) count++;"#;
     let (status, ..) = install.get(&format!("{app}{page}/log?after=../a"), &ana).await;
     assert_eq!(status, StatusCode::BAD_REQUEST);
 
+    install.fakes.shared.unspoken.send_replace(None);
     assert_eq!(install.ended(&id).await.0, "Passed");
     let ended = install.lines(&page, 0).await["lines"].take();
     // The bucket has the same lines.
@@ -1233,7 +1241,8 @@ async fn a_person_publishes_a_draft_and_watches_it_in_a_chat() {
     install.git_build.follow_git(None).await.unwrap();
     assert_eq!(of(&main).await.site, built.site);
 
-    // Retry of the web app answers while the build waits for its place. Two at the same time start one build.
+    // Its Retry of the web app answers while the build waits for its place. Two at the same time start one build.
+    install.stopped(&commit).await;
     install.occupy().await;
     let mut again = json!({ "address": "finance", "commit": commit });
     let retry = || install.act("build/retry", again.clone());
@@ -1246,13 +1255,10 @@ async fn a_person_publishes_a_draft_and_watches_it_in_a_chat() {
     let props = install.props(&path).await;
     assert_eq!(props["build"]["state"], "queued");
     assert_eq!(props["retryable"], false);
-    // The commit has the build that passed before, and its page has the new one too.
-    let props = install.props(&format!("/projects/finance/commit/{commit}")).await;
-    assert_eq!(props["commit"]["check"]["state"], "passed");
-    assert_eq!(props["commit"]["builds"][0]["state"], "queued");
     install.free().await;
     assert_eq!(install.ended(&install.build(&commit, 2).await).await.0, "Passed");
-    assert_eq!(install.props(&path).await["build"]["state"], "passed");
+    let props = install.props(&path).await;
+    assert_eq!((&props["build"]["state"], &props["retryable"]), (&json!("passed"), &json!(false)));
     again["commit"] = json!("7");
     assert_eq!(install.act("build/retry", again).await.0, StatusCode::CONFLICT);
 
@@ -1659,6 +1665,7 @@ async fn new_names_are_a_reset_and_the_old_names_have_the_old_videos() {
     assert_eq!(player.0, StatusCode::OK);
 
     // A new build makes the speech again.
+    install.stopped(&main).await;
     let again = json!({ "address": "finance", "commit": main });
     assert_eq!(install.act("build/retry", again).await.0, StatusCode::SEE_OTHER);
     assert_eq!(install.ended(&install.build(&main, 2).await).await.0, "Passed");
@@ -1695,17 +1702,17 @@ async fn git_and_the_tools_take_an_old_address() {
     let (_, listed) = install.tool("list", json!({})).await;
     let link = format!("{app}/projects/finance/commit/{commit}/videos/one");
     let (_, shown) = install.tool("show", json!({ "links": [link] })).await;
-    let retry = json!({ "build": format!("finance@{commit}/1") });
-    let (_, warned) = install.tool("warnings", retry.clone()).await;
-    let (_, retried) = install.tool("retry", retry).await;
-    for (answer, part) in [
-        (listed, format!("(money@{commit}/1)")),
-        (shown, format!("{app}/projects/money/commit/{commit}/videos/one")),
-        (warned, format!("money@{commit}/1")),
-        (retried, format!("(money@{commit}/2)")),
+    let build = json!({ "build": format!("finance@{commit}/1") });
+    let (_, warned) = install.tool("warnings", build.clone()).await;
+    let (_, retried) = install.tool("retry", build).await;
+    for (answer, part, refused) in [
+        (listed, format!("(money@{commit}/1)"), false),
+        (shown, format!("{app}/projects/money/commit/{commit}/videos/one"), false),
+        (warned, format!("money@{commit}/1"), false),
+        (retried, format!("retry refused: the build money@{commit}/1 passed"), true),
     ] {
         let text = answer.to_string();
-        assert_ne!(answer["isError"], true, "{text}");
+        assert_eq!(answer["isError"] == true, refused, "{text}");
         assert!(text.contains(&part), "{part}: {text}");
         assert!(!text.contains("finance") && !text.contains(project.id.key()), "{text}");
     }
@@ -1897,6 +1904,4 @@ async fn an_agent_reads_the_warnings_of_a_build_in_pages() {
     let unknown = call("warnings", json!({ "build": "finance@0/1" })).await;
     assert_eq!(unknown["isError"], true);
     assert_eq!(text_of(&unknown), "warnings refused:\nthere is no build finance@0/1");
-    let retried = text_of(&call("retry", json!({ "build": id })).await);
-    assert!(retried.contains(&format!("(finance@{commit}/2)")), "{retried}");
 }

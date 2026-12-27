@@ -311,6 +311,14 @@ export async function installImages(
   };
 }
 
+/** The streams of a media file: the codec and the type of each. `ffprobe` is that of the image. */
+export const streamsOf = (file: string): readonly string[] => {
+  const run = ["run", "--rm", "--network", "none", "--user", "0", "-v", `${file}:/film:ro`, "--entrypoint", "ffprobe"];
+  const show = ["-v", "error", "-show_entries", "stream=codec_name,codec_type", "-of", "csv=p=0", "/film"];
+  const streams = execFileSync("docker", [...run, "aula-cloud-git-build", ...show], { encoding: "utf8" });
+  return streams.trim().split("\n");
+};
+
 /** The speech server of the voices: the image phonon-native-en, behind a server that records each
  * sentence and refuses `UNSPOKEN`. Its files are in the asset cache. */
 async function speechServer(): Promise<{

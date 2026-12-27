@@ -1,6 +1,6 @@
 import { expect } from "@playwright/test";
 
-import { CATALOG, isG2pFile, isHosted, SITE_WEIGHTS } from "../hosts.ts";
+import { isG2pFile, isHosted, SITE_WEIGHTS, STEMS } from "../hosts.ts";
 import { press, twiceSpeed } from "../controls.ts";
 import { test } from "../test.ts";
 
@@ -41,7 +41,5 @@ test("with the hosts of aula blocked, the page loads the voice and the music fro
   expect(fromSite).toContain(SITE_WEIGHTS);
   // The build read the text: the page needs no G2P.
   expect(fromSite.filter((file) => isG2pFile(`/${file}`))).toEqual([]);
-  expect(fromSite.filter((file) => file.endsWith(".wav"))).toHaveLength(
-    CATALOG.tracks.find((track) => track.id === "major-125")?.instruments.length ?? 0,
-  );
+  expect(fromSite.filter((file) => file.endsWith(".wav"))).toHaveLength(STEMS);
 });

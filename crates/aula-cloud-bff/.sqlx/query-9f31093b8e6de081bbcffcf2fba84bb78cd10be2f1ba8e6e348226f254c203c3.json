@@ -1,0 +1,32 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT exports.id FROM exports JOIN jobs ON jobs.id = job\n                     WHERE project = $1 AND ($2::TEXT IS NULL OR video = $2) AND ($3::TEXT IS NULL OR exports.id = $3)\n                       AND (asked_at, exports.id) > (SELECT asked_at, id FROM exports WHERE id = $4)\n                     ORDER BY asked_at, exports.id LIMIT 1 OFFSET $5",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "exports",
+            "name": "id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "9f31093b8e6de081bbcffcf2fba84bb78cd10be2f1ba8e6e348226f254c203c3"
+}

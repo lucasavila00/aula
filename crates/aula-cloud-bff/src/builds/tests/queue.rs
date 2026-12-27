@@ -24,9 +24,8 @@ use crate::pages::tests::ana;
 
 /// The variable that gives `a_server_to_stop` its install.
 const INSTALL: &str = "AULA_CLOUD_TEST_INSTALL";
-/// The code of a video whose build runs for some minutes.
-pub const SLOW: &str =
-    "let count = 0; const end = Date.now() + 200000; while (Date.now() < end) count++;";
+/// The code of a video that has no end.
+pub const SLOW: &str = "let count = 0; while (count >= 0) count++;";
 
 /// A second process on the volumes of an install: its git + build server.
 struct Other(Child);
@@ -147,7 +146,7 @@ async fn a_server_to_stop() {
 async fn a_killed_server_loses_no_build() {
     let mut install = Install::new(4).await;
     install.stop_queue().await;
-    // One place and three builds. The first one runs for some minutes, and the others fail at once.
+    // One place and three builds. The first one has no end, and the others fail at once.
     let index = install.fakes.files.insert("index.ts".to_owned(), video(SLOW)).unwrap();
     let first = install.push().await;
     install.fakes.files.insert("index.ts".to_owned(), index);
@@ -230,8 +229,13 @@ async fn a_stopped_server_leaves_its_build_at_the_top_of_the_queue() {
         install.runs(&first, n).await;
         let time = install.terminate(other).await;
         assert!(time < Duration::from_secs(5), "{time:?}");
-        let (state, error) = install.ended(&install.build(&first, n).await).await;
+        let id = install.build(&first, n).await;
+        let (state, error) = install.ended(&id).await;
         assert_eq!(state, "Stopped");
+        // It keeps the time of each step that ran.
+        let steps = install.result(&id).await.unwrap().steps.into_iter();
+        let steps: Vec<_> = steps.map(|time| time.step).collect();
+        assert_eq!(steps, ["queue", "git checkout", "npm ci", "aula program", "check"]);
         let next = format!("Build {} of the commit starts by itself.", n + 1);
         assert!(error.ends_with(&next), "{error}");
         let waiting = install.server.queue().await.unwrap().into_iter();

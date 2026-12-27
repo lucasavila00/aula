@@ -166,7 +166,7 @@ The host runs the program of the version that built the video. `<video>` is a fo
 | `--fps` | `30` or `60` frames each second | `60` |
 | `--captions` | `track`: a subtitle track. `picture`: in the picture. `off`: none. | `track` |
 
-- The command needs `ffmpeg` on the `PATH`, with the encoders `libx264` and `aac`. It needs no project, no asset cache and no network.
+- The command needs `ffmpeg` on the `PATH`, with the encoders `libx264` and `aac`. `ffmpeg` reads only files, and a clip only as MP4, WebM, WAV or MP3. It needs no project, no asset cache and no network.
 - The exit code is `0` when the file is complete. With another exit code, the host ignores the file, and the error is on stderr.
 - It keeps its work files in `TMPDIR`. A signal that kills it can leave them and its `ffmpeg` processes. So the host stops the process group and removes `TMPDIR`.
 - Its progress is on stdout. The line `drew <n>/<count> frames` has a fixed form, and comes at most each 5 seconds. The other lines are text for a person.

@@ -94,11 +94,9 @@ export { Lazy } from "./lazy.ts";
 export type { LazyScope } from "./lazy.ts";
 export { once, memoryStorage } from "./run-storage.ts";
 export type { RunStorage, RunStorageCapability } from "./run-storage.ts";
-export { getCatalogMemoized } from "./run-engine.ts";
 export { getEngine, getEngineMemoized } from "./load.ts";
 export type { CoreModule, EngineClient } from "./load.ts";
 export type { Assets, AssetsCapability, FileUrl, Highlight, HighlightCapability, SourceCode } from "./files.ts";
-export type { CueSpeech, Sentence, SentenceSpeech } from "./generated/interfaces/aula-engine-tts.js";
 export type { ChapterDrawing, ChapterRead, ChapterStep } from "./generated/narration.ts";
 export type {
   ChapterDrawn,
@@ -119,21 +117,7 @@ export type {
 } from "./generated/check.ts";
 export type { ViewName } from "./generated/interfaces/aula-engine-site.js";
 export type { CaptionColors, CaptionSize } from "./generated/contract.ts";
-export type {
-  BedDucks,
-  BedMix,
-  Gender,
-  HostedFile,
-  LanguageFiles,
-  LanguageInfo,
-  MusicInstrument,
-  MusicTrack,
-  NarrationCatalog,
-  NarrationLanguage,
-  PinnedFile,
-  SiteList,
-  Voice,
-} from "./generated/site.ts";
+export type { BedMix, HostedFile, NarrationLanguage, PinnedFile, SiteList } from "./generated/site.ts";
 export { faviconHref, faviconLink, inlineMark } from "./mark.ts";
 export { PAGE_STYLE, PAGE_STYLE_MEDIA, PAGE_TOKENS } from "./page-tokens.ts";
 export {
@@ -197,4 +181,3 @@ export { getTexMemoized, texClientOf } from "./tex.ts";
 export type { TexCapability, TexClient } from "./tex.ts";
 export { estimateNarration, videoText } from "./text.ts";
 export { importUserModule, runUserCode } from "./user-code.ts";
-export { catalogLanguage, catalogVoice } from "./voices.ts";

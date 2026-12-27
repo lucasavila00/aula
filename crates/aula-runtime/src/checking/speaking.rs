@@ -15,7 +15,7 @@ use aula_diagnostic::plural;
 use aula_narration::script::Cue;
 use aula_narration::speech::warped;
 use aula_narration::stored::{bytes, speech_wav};
-use aula_site::catalog::{cloud_voices, default_voice, needs_speech_server, not_on_cloud};
+use aula_site::catalog::{cloud_voices, default_voice, needs_speech_server, not_on_server};
 
 use super::{Checking, Written, ended};
 use crate::Files;
@@ -89,7 +89,9 @@ impl Checking {
         let voices = self.voices(videos.iter().flat_map(|one| one.listed.voices()), server)?;
         let wrong: Vec<_> = videos
             .iter()
-            .filter_map(|Written { listed, .. }| not_on_cloud(&listed.id, listed.voices(), &voices))
+            .filter_map(|Written { listed, .. }| {
+                not_on_server(&listed.id, listed.voices(), &voices)
+            })
             .collect();
         if !wrong.is_empty() {
             return Err(Failed::Problems(wrong));
