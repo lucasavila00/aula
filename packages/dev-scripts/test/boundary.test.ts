@@ -45,8 +45,6 @@ const LAYERS: Readonly<Record<string, Layer>> = {
   "packages/aula-homepage": "shell",
   "packages/aula": "core",
   "packages/aula-engine": "core",
-  "packages/aula-voice": "core",
-  "packages/aula-music": "core",
   "packages/aula-project": "core",
   "packages/aula-ui": "core",
   "packages/aula-inertia": "core",
@@ -116,7 +114,6 @@ test("aula-cloud builds on aula: only its packages and the tooling import a pack
 test("the check sees the imports of the packages", () => {
   // A guard against a check that passes because it reads nothing.
   const all = EDGES.map(({ from, to }) => `${from} -> ${to}`);
-  expect(all).toContain("packages/aula-cli -> packages/aula-voice");
   expect(all).toContain("packages/aula-cli -> packages/aula-project");
   expect(all).toContain("packages/aula-player -> packages/aula-project");
   expect(all).toContain("packages/aula-cloud-client -> packages/aula-engine");
@@ -367,7 +364,7 @@ test("an import of a core package does no async work: no top-level await", { tim
   const core = Object.keys(LAYERS).filter((folder) => LAYERS[folder] === "core");
   const files = core.flatMap(entries);
   expect(files).toContain("packages/aula/src/index.ts");
-  expect(files).toContain("packages/aula-voice/src/index.ts");
+  expect(files).toContain("packages/aula-project/src/index.ts");
   const probe = [
     "const bad = [];",
     "for (const file of process.argv.slice(1)) {",

@@ -1,10 +1,9 @@
 import { AulaThumbnail, AulaVideo, m, say, videoRun } from "@beff/aula";
 import type { Rule, SayTimelineItem, VideoFacts } from "@beff/aula";
-import { type Host } from "aula-engine";
-import { pickBed } from "../src/music.ts";
+import { getEngine, type Host } from "aula-engine";
 import { expect, test } from "vitest";
 
-import { playlistChecks } from "../src/video-music.ts";
+import { playlistChecks } from "../src/playlist-checks.ts";
 import { resolvedVideo } from "@beff/aula/test";
 import { pageEngine } from "aula-engine/test";
 
@@ -59,7 +58,7 @@ test("the playlist hook of each rule runs one time with the facts of every video
       {
         id: "a",
         place: { file: "index.ts", line: 1, col: 1 },
-        music: { seed: "video-22", bed: pickBed(tested, "major-125", "video-22").name },
+        music: { seed: "video-22", bed: getEngine(tested).music.pickBed("major-125", "video-22").name },
       },
       { id: "b", place: { file: "index.ts", line: 1, col: 1 }, music: undefined },
       { id: "c", place: { file: "index.ts", line: 1, col: 1 }, music: undefined },

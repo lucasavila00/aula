@@ -39,8 +39,14 @@ import {
   videoText,
 } from "aula-engine";
 import type { DeclaredRepository } from "aula-engine/site";
-import { playlistChecks } from "aula-music";
-import { entryVideos, loadedVideo, slideTextScenes, thumbnailModule, thumbnailScene } from "aula-project";
+import {
+  entryVideos,
+  loadedVideo,
+  playlistChecks,
+  slideTextScenes,
+  thumbnailModule,
+  thumbnailScene,
+} from "aula-project";
 
 import { projectHost } from "./bare/bag.ts";
 import type { ProjectCapability } from "./bare/host.ts";

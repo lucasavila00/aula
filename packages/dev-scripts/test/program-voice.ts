@@ -4,7 +4,7 @@ import * as fs from "node:fs/promises";
 import type { Capabilities } from "@beff/diy";
 import { getEngine, type NarrationLanguage, type RunStorageCapability } from "aula-engine";
 import type { SavedSite, SpeechSentence, VideoTimes } from "aula-engine/contract";
-import { cueSentences, type CueText, type Speak } from "aula-voice";
+import { cueSentences, type CueText, type Speak } from "aula-engine/test";
 
 import { aula, cachesWith, NO_PROGRAMS, temporary, writeFiles } from "../../aula-cli/test/program/run.ts";
 

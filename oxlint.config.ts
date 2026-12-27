@@ -586,8 +586,6 @@ export default defineConfig({
         "packages/aula/**/*.ts",
         "packages/aula-engine/**/*.ts",
         "packages/aula-cli/**/*.ts",
-        "packages/aula-voice/**/*.ts",
-        "packages/aula-music/**/*.ts",
         "packages/aula-project/**/*.ts",
         "packages/aula-player/**/*.ts",
         "packages/aula-player/**/*.tsx",

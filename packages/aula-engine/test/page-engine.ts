@@ -22,6 +22,8 @@ import { catalogLanguage, catalogVoice } from "../src/voices.ts";
 import { texClient } from "../src/tex-mathjax.ts";
 import { type TexCapability, texClientOf } from "../src/tex.ts";
 
+export { cueSentences, cueSpeech, type CueText, type NarratedChapter, narratedChapter, type Speak } from "./speech.ts";
+
 /** The part of the WebAssembly API that the compile uses: the lib of this package has no WebAssembly
  * types. */
 declare const WebAssembly: { compile(bytes: Uint8Array): Promise<object> };

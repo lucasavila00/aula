@@ -114,15 +114,9 @@ importers:
       aula-engine:
         specifier: workspace:*
         version: link:../aula-engine
-      aula-music:
-        specifier: workspace:*
-        version: link:../aula-music
       aula-project:
         specifier: workspace:*
         version: link:../aula-project
-      aula-voice:
-        specifier: workspace:*
-        version: link:../aula-voice
       rolldown:
         specifier: ~1.3.2
         version: 1.3.4
@@ -245,18 +239,6 @@ importers:
         specifier: workspace:*
         version: link:../aula-engine
 
-  packages/aula-music:
-    dependencies:
-      '@beff/aula':
-        specifier: workspace:*
-        version: link:../aula
-      '@beff/diy':
-        specifier: ^0.0.39
-        version: 0.0.39
-      aula-engine:
-        specifier: workspace:*
-        version: link:../aula-engine
-
   packages/aula-player:
     dependencies:
       '@beff/aula':
@@ -311,18 +293,12 @@ importers:
       aula-engine:
         specifier: workspace:*
         version: link:../aula-engine
-      aula-music:
-        specifier: workspace:*
-        version: link:../aula-music
       aula-project:
         specifier: workspace:*
         version: link:../aula-project
       aula-ui:
         specifier: workspace:*
         version: link:../aula-ui
-      aula-voice:
-        specifier: workspace:*
-        version: link:../aula-voice
       rolldown:
         specifier: ~1.3.2
         version: 1.3.4
@@ -338,9 +314,6 @@ importers:
       aula-engine:
         specifier: workspace:*
         version: link:../aula-engine
-      aula-voice:
-        specifier: workspace:*
-        version: link:../aula-voice
 
   packages/aula-storybook:
     dependencies:
@@ -428,18 +401,6 @@ importers:
         specifier: ^4.3.5
         version: 4.3.5
 
-  packages/aula-voice:
-    dependencies:
-      '@beff/aula':
-        specifier: workspace:*
-        version: link:../aula
-      '@beff/diy':
-        specifier: ^0.0.39
-        version: 0.0.39
-      aula-engine:
-        specifier: workspace:*
-        version: link:../aula-engine
-
   packages/dev-scripts:
     dependencies:
       '@beff/aula':
@@ -460,9 +421,6 @@ importers:
       aula-ui:
         specifier: workspace:*
         version: link:../aula-ui
-      aula-voice:
-        specifier: workspace:*
-        version: link:../aula-voice
       es-check:
         specifier: ^9.9.1
         version: 9.9.1

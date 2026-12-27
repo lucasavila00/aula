@@ -3,7 +3,7 @@
 // The worker posts the state of the watched video after each change, with only the pieces of the sound that changed: the
 // page keeps the rest, so a piece that did not change has the same samples (the player loads only what changed).
 
-import type { MusicMix } from "aula-music";
+import type { BedMix } from "aula-engine";
 
 import type { StillSize } from "../render/still.ts";
 import type { ChapterSlidesMeta, FromVideos, ParagraphStill, ToVideos } from "./protocol.ts";
@@ -32,7 +32,7 @@ export interface Videos {
   /** The speed of the player (#1151). */
   speed(speed: number): void;
   /** The mix of the music of the viewer (#1115). */
-  mix(mix: MusicMix): void;
+  mix(mix: BedMix): void;
   /** The still of paragraph `paragraph` of chapter `chapter` (0: the first after the title card) of the video
    * `name`, for its article (#1265). */
   still(name: string, chapter: number, paragraph: number): Promise<ParagraphStill>;

@@ -2,8 +2,7 @@
 import { readChapter, renderChapter, type ResolvedVideo } from "@beff/aula";
 import type { Capabilities } from "@beff/diy";
 import { chapterNarration, type RunStorageCapability, stackHost, videoText } from "aula-engine";
-import type { NarratedChapter } from "aula-voice";
-import { narrationScript } from "aula-engine/test";
+import { type NarratedChapter, narrationScript } from "aula-engine/test";
 
 /** Reads and draws each chapter of `project` with a narration that no narrator made: each cue takes
  * `seconds`, with a word each 0.2 s. `drawn` is called after each chapter. */

@@ -8,6 +8,7 @@ import {
   type ChapterDrawn,
   type ChapterRead,
   type ChapterStep,
+  chapterNarration,
   type Diagnostic,
   engineCues,
   fault,
@@ -20,7 +21,6 @@ import {
   type SceneFile,
   takesFile,
 } from "aula-engine";
-import { timeChapter } from "aula-voice";
 
 /** What a step on a chapter gives, and its files. */
 export interface ChapterMade {
@@ -63,9 +63,14 @@ function drawn(
 ): ChapterMade {
   const media = new Map<string, MediaSource>();
   const { sampleRate } = getEngine(capabilities).catalog;
+  const spoken = times.map((time) => ({
+    ...time,
+    words: Uint32Array.from(time.words),
+    sentences: Uint32Array.from(time.sentences),
+  }));
   const { ok, value, diagnostics } = renderChapter(project, chapter, {
     host: keeps === "files" ? recordingHost(host, media) : host,
-    narration: timeChapter(capabilities, engineCues(cues), times, sampleRate),
+    narration: chapterNarration(capabilities, engineCues(cues), spoken, sampleRate),
     scene: keeps !== "timeline",
   });
   if (!ok || value == null) return { value: { diagnostics, pictures: [] } };

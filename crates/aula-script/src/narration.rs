@@ -527,6 +527,33 @@ mod tests {
     }
 
     #[test]
+    fn a_narration_has_the_start_of_each_sentence_and_needs_all_the_starts() {
+        let lines = [line("It runs. Then stops.", Kind::Paragraph)];
+        let made = |words: usize, sentences: usize| {
+            let spoken = Spoken {
+                samples: 4000,
+                words: Some([0, 1000, 2000, 3000][..words].to_vec()),
+                sentences: Some([0, 1900][..sentences].to_vec()),
+                spoken: Some(5),
+            };
+            narration(&lines, &[spoken], 1000.0)
+        };
+        let n = made(4, 2).unwrap();
+        let starts: Vec<_> = n.cues[0].sentences.iter().map(|s| (s.word, s.start_frame)).collect();
+        assert_eq!(starts, [(0, 0), (2, 1900)]);
+        // The words that the narrator counted.
+        assert_eq!(n.cues[0].spoken, Some(5));
+        assert_eq!(
+            made(3, 2).unwrap_err(),
+            r#"the narrator gave 3 word starts for the 4 words of "It runs. Then stops.""#
+        );
+        assert_eq!(
+            made(4, 1).unwrap_err(),
+            r#"the narrator gave 1 sentence starts for the 2 sentences of "It runs. Then stops.""#
+        );
+    }
+
+    #[test]
     fn the_last_sound_and_the_next_first_sound_are_the_pause_apart() {
         // Speeches of 150 + 500 + 200 samples at 1000 a second: the sound is samples 150 to 650.
         let spoken = || Spoken {

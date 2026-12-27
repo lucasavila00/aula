@@ -1,7 +1,7 @@
 {
   "name": "aula-project",
   "private": true,
-  "description": "The code of a project in an isolate: the videos of its entry and their load, a thumbnail, and the drawing of `aula draw`.",
+  "description": "The code of a project in an isolate: the videos of its entry and their load, a thumbnail, the playlist hook of the rules, and the drawing of `aula draw`.",
   "type": "module",
   "sideEffects": false,
   "exports": {
@@ -13,7 +13,6 @@
   "dependencies": {
     "@beff/aula": "workspace:*",
     "@beff/diy": "^0.0.39",
-    "aula-engine": "workspace:*",
-    "aula-voice": "workspace:*"
+    "aula-engine": "workspace:*"
   }
 }

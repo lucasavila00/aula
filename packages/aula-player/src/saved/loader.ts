@@ -14,9 +14,8 @@
 // so the worker takes the messages of the page and paints between.
 
 import type { Capabilities } from "@beff/diy";
-import { fault, type SamplerModule, type SceneFile } from "aula-engine";
+import { type BedMix, fault, type SamplerModule, type SceneFile } from "aula-engine";
 import type { ClockCapability, HttpCapability } from "aula-engine/capability";
-import type { MusicMix } from "aula-music";
 
 import type { Voice } from "../voice/protocol.ts";
 import { readFile, type TimesFile, unpacked } from "./files.ts";
@@ -35,7 +34,7 @@ export interface VideoLoader extends Disposable {
   speed(speed: number): void;
   /** The player plays the music with the mix `mix`: the pieces are made again. No piece of a video with music is made
    * before. */
-  mix(mix: MusicMix): void;
+  mix(mix: BedMix): void;
   /** The scene of chapter `chapter` with its pictures, when all is there. It is the same object while it is kept. */
   scene(chapter: number): SceneFile | null | undefined;
   /** The pieces that are made, in order. A piece that did not change is the same object. */
@@ -77,7 +76,7 @@ export function videoLoader(
   let speaking = false;
   /** The stems of the music are in the module. */
   let stems = false;
-  let mix: MusicMix | null | undefined = null;
+  let mix: BedMix | null | undefined = null;
   let closed = false;
 
   /** Takes the scenes and the pictures that came, and drops what the module dropped. */
