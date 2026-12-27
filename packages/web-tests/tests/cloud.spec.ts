@@ -715,7 +715,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     return String(rows[0]?.["project"]);
   };
   /** The number of the job of the build `n` of a commit. */
-  const jobOf = async (project: string, commit: string, n = 1): Promise<number> => {
+  const jobOf = async (project: string, commit: string, n: number): Promise<number> => {
     const rows = await local.rows(
       `SELECT job FROM builds JOIN jobs ON id = job WHERE project = '${project}' AND "commit" = '${commit}' AND n = ${String(n)}`,
     );
@@ -906,7 +906,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     // plays it, and the host gets no such call. Her video has music: its build mixes the stems,
     // which it gets from the app. The track and the seed of a video of the pages fixtures pick its stems, which the
     // asset cache has (build-sites.ts).
-    const jobOfBase = await jobOf(financeId, base);
+    const jobOfBase = await jobOf(financeId, base, 1);
     await branch("carol/columns", base, async () => {
       await edit(COLUMNS, "say`Two Columns`", "say`Two Columns by Carol`");
       const music = 'music: { seed: "a-second-music-video" },\n  theme: { music: { track: "major-125" } }';
@@ -1025,7 +1025,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       const [line, changesLine, steps, draftPage] = (await listed("finance", name)).split("\n");
       const draftName = name === "maria/two-columns" ? "two columns" : name;
       expect(line).toBe(
-        `  ${draftName} (${name}) @${commits[name] ?? ""}, pushed by alice@example.com: two-columns: ${preview(name, "two-columns")} · two-columns-short: ${preview(name, "two-columns-short")} (job ${String(await jobOf(financeId, commits[name] ?? ""))})`,
+        `  ${draftName} (${name}) @${commits[name] ?? ""}, pushed by alice@example.com: two-columns: ${preview(name, "two-columns")} · two-columns-short: ${preview(name, "two-columns-short")} (job ${String(await jobOf(financeId, commits[name] ?? "", 1))})`,
       );
       expect(changesLine).toMatch(changes);
       expect(steps).toMatch(times);
@@ -1033,7 +1033,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     }
     const [firstWeekLine, firstWeekChanges, firstWeekSteps] = (await listed("onboarding", "first-week")).split("\n");
     expect(firstWeekLine).toBe(
-      `  your first week (first-week) @${firstWeek}, pushed by alice@example.com: two-columns-short: ${ORG}/projects/onboarding/commit/${firstWeek}/videos/two-columns-short (job ${String(await jobOf(onboardingId, firstWeek))})`,
+      `  your first week (first-week) @${firstWeek}, pushed by alice@example.com: two-columns-short: ${ORG}/projects/onboarding/commit/${firstWeek}/videos/two-columns-short (job ${String(await jobOf(onboardingId, firstWeek, 1))})`,
     );
     expect(firstWeekChanges).toMatch(changes);
     expect(firstWeekSteps).toMatch(times);
@@ -1052,7 +1052,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     expect(warned).toContain(`)
     passed with 2 warnings: call warnings with this job, correct those that are right, and push again
     draft page: `);
-    const job = await jobOf(financeId, commits["warned"] ?? "");
+    const job = await jobOf(financeId, commits["warned"] ?? "", 1);
     const slow = {
       chapterNumber: 1,
       message: "part 1 is slow",
@@ -1789,7 +1789,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
        )
        INSERT INTO builds (job, branch, "commit", subject, n) SELECT id, 'waiting-draft', '${commit}', '', 1 FROM job`,
     );
-    const job = String(await jobOf(financeId, commit));
+    const job = String(await jobOf(financeId, commit, 1));
     const link = `${ORG}/projects/finance/commit/${commit}/videos/two-columns`;
     await using chat = { page: await page.context().newPage(), [Symbol.asyncDispose]: () => chat.page.close() };
     const { view } = await showInHost(chat.page, bearer, [link]);
@@ -2305,7 +2305,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
 
     // A build that waits is in the queue. When it ends, it goes to the list below, with no click.
     await expect(page.getByRole("region", { name: "Queue" })).toHaveCount(0);
-    const failedJob = String(await jobOf(financeId, broken));
+    const failedJob = String(await jobOf(financeId, broken, 1));
     // Builds of a project with no address, which no page shows, have all the places: the server does not start the
     // build that waits.
     const places = HIGH_LIMITS.buildsAtOnce;
@@ -3453,7 +3453,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       const [ofMain, ofSteps] = (await listed("finance", "main")).split("\n");
       expect(ofSteps).toMatch(/^ {4}queue \d+ s · .* \(total \d+ s\)$/);
       expect(ofMain).toBe(
-        `  main @${third.commit}: two-columns: ${published("two-columns")} · two-columns-short: ${published("two-columns-short")} (job ${String(await jobOf(financeId, third.commit))})`,
+        `  main @${third.commit}: two-columns: ${published("two-columns")} · two-columns-short: ${published("two-columns-short")} (job ${String(await jobOf(financeId, third.commit, 1))})`,
       );
       expect(copiedBuilds[0]?.["site"]).toMatch(/^[0-9a-f]{64}$/);
       await page.goto(ORG);
@@ -3947,7 +3947,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       await expect(page.getByRole("region", { name: "Builds" })).toContainText(reached);
       // A retry counts as a build of its person for buildsPerPersonPerHour: over the limit, it is
       // refused too.
-      const refusedRetry = await tool(bearer, "retry", { job: await jobOf(financeId, refusedCommit) });
+      const refusedRetry = await tool(bearer, "retry", { job: await jobOf(financeId, refusedCommit, 1) });
       expect(refusedRetry.refused, refusedRetry.text).toBe(true);
       expect(refusedRetry.text).toContain(reached);
       expect(
