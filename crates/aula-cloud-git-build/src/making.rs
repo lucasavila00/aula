@@ -5,6 +5,7 @@ use std::sync::Arc;
 use aula_cloud_build::{Commit, Event, Failure, build};
 use aula_cloud_contract::BuildState;
 use aula_cloud_s2s_contract::CommitId;
+use aula_cloud_store::bucket::Bucket;
 use aula_cloud_store::jobs::JobId;
 use aula_cloud_store::new_build::Order;
 use aula_cloud_store::projects::ProjectId;
@@ -23,6 +24,8 @@ pub struct BuildJob {
     warnings: Vec<Finding>,
     /// The hash of its site file, after its work.
     site: Option<String>,
+    /// The hash of its result file, after `keep`.
+    result: Option<String>,
 }
 
 impl BuildJob {
@@ -36,7 +39,7 @@ impl BuildJob {
         let build = build.fetch_one(database).await?;
         let commit = CommitId::from(build.commit);
         let order = Order { project: build.project, branch: build.branch, commit, n: build.n };
-        Ok(Self { order, warnings: Vec::new(), site: None })
+        Ok(Self { order, warnings: Vec::new(), site: None, result: None })
     }
 
     /// Makes the site.
@@ -45,25 +48,32 @@ impl BuildJob {
         Ok(())
     }
 
-    /// Writes the result file, and the end of the row of `builds`.
-    pub async fn end(
-        &self,
-        server: &GitBuild,
-        change: &mut PgConnection,
-        id: &JobId,
-        state: BuildState,
+    /// Writes the result file.
+    pub async fn keep(
+        &mut self,
+        bucket: &Bucket,
         errors: &[Finding],
         steps: &[StepTime],
     ) -> Result<(), aula_cloud_store::Failure> {
         let (errors, warnings) = (errors.to_vec(), self.warnings.clone());
         let result = BuildResult { errors, warnings, steps: steps.to_vec() };
-        let result = result.keep(&server.store.bucket).await?;
+        self.result = Some(result.keep(bucket).await?);
+        Ok(())
+    }
+
+    /// Writes the end of the row of `builds`.
+    pub async fn end(
+        &self,
+        change: &mut PgConnection,
+        id: &JobId,
+        state: BuildState,
+    ) -> Result<(), aula_cloud_store::Failure> {
         // A stop of the server can come after the work.
         let site = self.site.as_deref().filter(|_| state == BuildState::Passed);
         sqlx::query!(
             "UPDATE builds SET site = $1, result = $2, warnings = $3 WHERE job = $4",
             site,
-            result,
+            self.result,
             i64::try_from(self.warnings.len())?,
             id.key(),
         )

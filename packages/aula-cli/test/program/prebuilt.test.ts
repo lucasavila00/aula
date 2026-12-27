@@ -161,7 +161,7 @@ test(
     expect(files).toEqual(first.files);
     // The folder has nothing else.
     expect([...kept("texts/").keys(), ...kept("plays/").keys()]).toEqual([site.text, site.play]);
-    expect(hosted.files.size).toBe(files.size + 3);
+    expect(hosted.files.size).toBe(files.size + 2);
 
     // The samples of each kept sentence become silence: a sentence that is not silent is spoken again.
     const speech = path.join(cache, "aula-speech");

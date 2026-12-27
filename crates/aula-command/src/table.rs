@@ -82,7 +82,7 @@ pub const OPTIONS: &[OptionRow] = &[
         name: "--narrator-url",
         value: Some("<url>"),
         choices: &[],
-        about: "the URL of the speech server, which speaks each voice that is not of aula",
+        about: "the URL of the speech server, which speaks each voice that is not of aula. With none, a video names only voices of aula",
     },
     OptionRow {
         name: "--language",
@@ -143,6 +143,34 @@ pub const OPTIONS: &[OptionRow] = &[
         value: None,
         choices: &[],
         about: "the build makes the sound of each video in each voice of theme.narration.prebuiltVoices (default: only the initial narrator), and the page only plays the files (default: the browser speaks)",
+    },
+];
+
+/// The options of `aula export-cloud`. Those of `aula export` have other values and other defaults.
+pub const EXPORT_CLOUD_OPTIONS: &[OptionRow] = &[
+    OptionRow {
+        name: "--narrator",
+        value: Some("<voice>"),
+        choices: &[],
+        about: "one of the prebuilt voices of the video, for example aula/george (default: the narrator of the video)",
+    },
+    OptionRow {
+        name: "--captions",
+        value: Some("<picture|track|off>"),
+        choices: &["picture", "track", "off"],
+        about: "track: a clean picture and a subtitle track in the MP4; picture: draw the captions in the picture, as the player shows them; off: no captions (default: track)",
+    },
+    OptionRow {
+        name: "--resolution",
+        value: Some("<720|1080>"),
+        choices: &["720", "1080"],
+        about: "the height of the video in pixels; its width is the height × 16 / 9 (default: 1080)",
+    },
+    OptionRow {
+        name: "--fps",
+        value: Some("<30|60>"),
+        choices: &["30", "60"],
+        about: "the frame rate of the video (default: 60)",
     },
 ];
 
@@ -218,6 +246,21 @@ pub const COMMANDS: &[CommandRow] = &[
         description: "The video file to send to a person: narrated in this run, H.264 at 1280x720 and 60 fps by default (--resolution <720|1080|1440|2160> gives the height in pixels, and the width is the height × 16 / 9; --fps <30|60> gives the frame rate) and AAC-LC at 48 kHz, with the captions as a subtitle track in the MP4 by default (--captions draws them in the picture, writes an SRT file or removes them). It speaks only the voice of aula of the language: a video with another narrator needs --narrator <voice>. It prints the report of check, then one line with the file, its duration and its music. It needs ffmpeg. It is only to give a file to a person, never a check: use check, timeline or preview. A person who cannot open an address of this machine (Claude chat, a cloud session) watches this file. It needs one video: on a playlist, give --video <id>.",
     },
     CommandRow {
+        name: CommandName::ExportCloud,
+        arguments: &[
+            Argument {
+                name: "<video>",
+                repeated: false,
+                about: "the folder of the saved files of one video, with its video.json",
+            },
+            Argument { name: "<file.mp4>", repeated: false, about: "the video file to write" },
+        ],
+        options: &["--narrator", "--captions", "--resolution", "--fps"],
+        required: &[],
+        summary: "The video file of a video that a server has built.",
+        description: "Makes the MP4 file of one video from the files that a build saved: the scenes, the final sound of each chapter, the clips and the times. <video> has these files and video.json, the data of the player of the video. The command loads no project, runs no code of a video, makes no speech and uses no network. It needs ffmpeg, and it runs only for files of the same version of aula. A server uses it: aula export makes the file of a project on this machine.",
+    },
+    CommandRow {
         name: CommandName::Build,
         arguments: &[Argument { name: "<out>", repeated: false, about: "the output folder" }],
         options: &["--base", "--copy-cdn", "--prebuilt"],
@@ -233,7 +276,7 @@ pub const COMMANDS: &[CommandRow] = &[
             about: "a new or an empty folder, outside the project",
         }],
         options: &["--narrator-url", "--language"],
-        required: &["--narrator-url", "--language"],
+        required: &["--language"],
         summary: "The files of the videos for an aula-cloud server, with their sound.",
         description: "What an aula-cloud server runs to build a project. It checks the videos, speaks each sentence that is not in the asset cache, and writes the files that play the videos into <out>. build.json in <out> has the result: the videos, or the errors of the check. The exit code is 0 in the two cases. It always runs in the sandbox (--isolation sandbox of the other commands). The check and the last step each have 15 minutes.",
     },

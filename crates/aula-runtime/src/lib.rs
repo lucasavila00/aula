@@ -56,7 +56,7 @@
 //! | `highlight(code)` | Gives the lines of source code with their colours, for `m.Code`. The process compiles each grammar one time. |
 //! | `wasm(url)` | Gives the compiled WebAssembly module of a file of aula. The process compiles each file one time. |
 //!
-//! `aula player` and `aula install` run no JavaScript.
+//! `aula export-cloud`, `aula player` and `aula install` run no JavaScript.
 //!
 //! ### The files
 //!
@@ -186,8 +186,9 @@
 //!
 //! ### `ffmpeg`
 //!
-//! `aula export` starts ffmpeg, with a list of arguments and no shell: one for the video of each chapter, and one that writes
-//! the MP4 file. The caller gives it with `Host::ffmpeg`, or refuses it.
+//! `aula export` and `aula export-cloud` start ffmpeg, with a list of arguments and no shell: one for the video of each chapter,
+//! and one that writes the MP4 file. They share this code (`src/mp4.rs`). The caller of `aula export` gives ffmpeg with
+//! `Host::ffmpeg`, or refuses it.
 //! When the run ends, for an error or a limit too, each ffmpeg is killed. A signal that kills the caller
 //! ends no run: Ctrl-C in a terminal goes to ffmpeg too, and any other signal does not.
 //!
@@ -268,6 +269,7 @@ mod chapters;
 mod checking;
 mod draw;
 mod drawing;
+mod export_cloud;
 mod ffmpeg;
 mod files;
 mod gate;
@@ -281,6 +283,7 @@ mod kept;
 mod limits;
 mod load;
 mod modules;
+mod mp4;
 mod network;
 mod outside;
 mod platform;
@@ -304,6 +307,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 pub use alone::host_call;
+pub use export_cloud::{ExportCloud, export_cloud};
 pub use files::{Disk, Files, Folders, Kind};
 pub use host::Either;
 pub use hosted::{asset_cache, cdn_files};

@@ -148,10 +148,10 @@ async fn run(server: Arc<GitBuild>, id: JobId, kind: JobKind, waited: i64) -> Re
         () = show(&server, &id, &news) => return Ok(()),
     };
     match ended {
-        Some(ended) if !*server.stopping.borrow() => end(&server, &id, &job, ended, steps).await,
+        Some(ended) if !*server.stopping.borrow() => end(&server, &id, job, ended, steps).await,
         _ => {
             steps.printed = false;
-            end_stopped(&server, &id, &job, Why::Server, steps).await
+            end_stopped(&server, &id, job, Why::Server, steps).await
         }
     }
 }
@@ -213,12 +213,13 @@ async fn work(server: &Arc<GitBuild>, job: &mut Job, steps: &mut Steps) -> End {
 async fn end(
     server: &GitBuild,
     id: &JobId,
-    job: &Job,
+    mut job: Job,
     end: End,
     steps: Steps,
 ) -> Result<(), Failure> {
+    let (times, news) = keep_end(server, &mut job, &end, steps).await?;
     let mut change = server.store.database.begin().await?;
-    if let Some(times) = write_end(server, &mut change, id, job, &end, steps).await? {
+    if write_end(&mut change, id, &job, &end, &news).await? {
         change.commit().await?;
         tell_end(job.kind(), id, end.state, &end.errors, &times);
     }
@@ -278,7 +279,7 @@ async fn end_lost(server: &GitBuild, running: &mut Running) {
         let ended = async {
             let job = Job::open(&server.store.database, &row.id, row.kind).await?;
             let steps = Steps::new(Log::open(&server.store.database, &row.id).await?);
-            end_stopped(server, &row.id, &job, Why::Lost, steps).await
+            end_stopped(server, &row.id, job, Why::Lost, steps).await
         };
         if let Err(error) = ended.await {
             eprintln!("aula-cloud error: the lost job {}: {}", row.id.key(), causes(&*error));
@@ -301,7 +302,7 @@ enum Why {
 async fn end_stopped(
     server: &GitBuild,
     id: &JobId,
-    job: &Job,
+    mut job: Job,
     why: Why,
     steps: Steps,
 ) -> Result<(), Failure> {
@@ -331,8 +332,10 @@ async fn end_stopped(
         None => format!("Retry the {noun}."),
     };
     let end = stopped(format!("the {noun} stopped before it ended: {why}. {says}"));
-    let times = write_end(server, &mut change, id, job, &end, steps).await?;
-    let times = times.ok_or_else(|| format!("the {noun} does not run"))?;
+    let (times, news) = keep_end(server, &mut job, &end, steps).await?;
+    if !write_end(&mut change, id, &job, &end, &news).await? {
+        return Err(format!("the {noun} does not run").into());
+    }
     if let Some((next, _)) = next {
         sqlx::query!(
             "INSERT INTO jobs (id, kind, project, asked_by, platform, state, created_at, queued_at, moved_at, stalled, by_queue)
@@ -354,18 +357,27 @@ async fn end_stopped(
     Ok(())
 }
 
-/// Ends the rows of the job `id`, and writes the last lines of its log: the times of its steps. When the job does not run, it
-/// writes nothing and gives `None`, so the first end stays.
-async fn write_end(
+/// Puts the files of the end of a job in the bucket: the times of its steps, and the last lines of its log.
+async fn keep_end(
     server: &GitBuild,
+    job: &mut Job,
+    End { state, errors }: &End,
+    steps: Steps,
+) -> Result<(Vec<StepTime>, News), Failure> {
+    let (times, log) = steps.end(*state == BuildState::Failed, errors);
+    job.keep(&server.store.bucket, errors, &times).await?;
+    Ok((times, log.news()))
+}
+
+/// Ends the rows of the job `id`, and writes the last lines of its log. When the job does not run, it writes nothing and
+/// gives `false`, so the first end stays.
+async fn write_end(
     change: &mut PgConnection,
     id: &JobId,
     job: &Job,
     End { state, errors }: &End,
-    steps: Steps,
-) -> Result<Option<Vec<StepTime>>, Failure> {
-    let (times, log) = steps.end(*state == BuildState::Failed, errors);
-    let news = log.news();
+    news: &News,
+) -> Result<bool, Failure> {
     let column = serde_json::to_value(state)?;
     let error = errors.first().map(ToString::to_string);
     let error = error.as_deref().and_then(|error| error.lines().next()).map(log::plain);
@@ -381,11 +393,11 @@ async fn write_end(
         id.key(),
     );
     if ended.execute(&mut *change).await?.rows_affected() == 0 {
-        return Ok(None);
+        return Ok(false);
     }
-    job.end(server, change, id, *state, errors, &times).await?;
+    job.end(change, id, *state).await?;
     log::write(change, id, news.lines()).await?;
-    Ok(Some(times))
+    Ok(true)
 }
 
 /// The end of a job that did not end its work.

@@ -1029,7 +1029,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     expect(firstWeekSteps).toMatch(times);
     const broken = await listed("finance", "broken");
     expect(broken).toContain("the build failed");
-    expect(broken).toMatch(/\) at aula build-cloud\n/);
+    expect(broken).toMatch(/\) at check\n/);
     expect(broken).toContain("a broken chapter");
     expect(broken).not.toContain("/videos/");
     expect(broken).toContain(`\n    draft page: ${APP}/projects/finance/drafts/broken`);
@@ -1078,15 +1078,16 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       ).status,
     ).toBe(404);
     expect(await listed("finance", "other-language")).toMatch(
-      /theme\.narration\.prebuiltVoices: "aula\/dora-pt" cannot speak a en video\s+fix: give a voice of en: aula\/george, /,
+      /theme\.narration\.prebuiltVoices: "aula\/dora-pt" cannot speak a en video\s+fix: give a voice of en, for example aula\/george/,
     );
     const noCloud = await listed("finance", "no-cloud");
     expect(noCloud).toContain('aula.json has no cloud: set "cloud": "');
     expect(noCloud).toMatch(/\) at git checkout\n/);
     const mute = await listed("finance", "mute");
-    expect(mute).toMatch(/\) at aula build-cloud\n/);
-    expect(mute).toContain("the speech server gave 500: ");
-    expect(mute).toMatch(/the test fails the text "[^"]*it owes xyzzy deposits\."/);
+    expect(mute).toMatch(/\) at speak\n/);
+    expect(mute).toMatch(
+      /the speech server refuses the sentence "[^"]*it owes xyzzy deposits\.": a word that the test refuses/,
+    );
     expect(mute).not.toContain("/videos/");
     // A build of the same cues again asks the speech server for none.
     const spoken = cloud.speechCalls;
@@ -1095,7 +1096,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     // The command refuses another language before the check.
     const portuguese = await listed("finance", "portuguese");
     expect(portuguese).toContain("the project is in pt-BR: this install builds projects in en");
-    expect(portuguese).toMatch(/\) at aula build-cloud\n/);
+    expect(portuguese).toMatch(/\) at check\n/);
     const noVersion = await listed("finance", "no-version");
     const program = `${cloud.npm.url}/@beff/aula-cli-linux-x64`;
     expect(noVersion).toContain(`aula 99.0.0 has no program: ${program}/99.0.0 gave 404`);
@@ -1128,7 +1129,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     const html = await writerHtml(session, "/builds");
     expect(html).toContain('"state":"passed"');
     expect(html).toContain('"state":"failed"');
-    expect(html).toContain('"step":"aula build-cloud"');
+    expect(html).toContain('"step":"check"');
   });
 
   await step(
@@ -2336,10 +2337,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     );
     const steps = page.getByRole("region", { name: "Steps" });
     await expect(steps).toContainText(/npm ci passed\s*(\d+m )?\d+s\s*aula program passed\s*(\d+m )?\d+s/);
-    await expect(steps.getByRole("button", { name: /^aula build-cloud failed/ })).toHaveAttribute(
-      "aria-expanded",
-      "true",
-    );
+    await expect(steps.getByRole("button", { name: /^check failed/ })).toHaveAttribute("aria-expanded", "true");
     await expect(steps.getByRole("listitem").filter({ hasText: "a broken chapter" }).last()).toBeVisible();
     await expect(steps).not.toContainText("installed 1/");
     await steps.getByRole("button", { name: /^npm ci passed/ }).click();
@@ -2400,7 +2398,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       expect(siteBefore).toBe(String(before[0]?.site));
       const requestsBefore = cloud.host.requests.length;
       const callsBefore = cloud.speechCalls.length;
-      // The build 1 stopped in the middle: the server stopped during aula build-cloud. Its state is
+      // The build 1 stopped in the middle: the server stopped during the check. Its state is
       // `stopped`, with no site; the commit has no links until a build passes.
       const stoppedAt = new Date().toISOString();
       const stoppedError =
@@ -3121,11 +3119,11 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await page.goto(`${APP}/projects/finance/builds/${gitOk(work, "rev-parse", "HEAD")}/1`);
     const steps = page.getByRole("region", { name: "Steps" });
     await expect(steps.getByText("<b>a line of the code</b>", { exact: true })).toBeVisible({ timeout: 180_000 });
-    await expect(steps.getByRole("button", { name: /^aula build-cloud running/ })).toBeVisible();
+    await expect(steps.getByRole("button", { name: /^check running/ })).toBeVisible();
     await expect(page.getByRole("status")).toHaveText(/^Running/);
     // The build ends: the page has the last lines, and no step runs.
     await expect(page.getByRole("status")).toHaveText(/^Passed/, { timeout: 180_000 });
-    await steps.getByRole("button", { name: /^aula build-cloud passed/ }).click();
+    await steps.getByRole("button", { name: /^save passed/ }).click();
     await expect(steps).toContainText(/built \d+ videos?/);
     await page.goto(`${APP}/projects/finance/drafts/frank/log`);
     await page.getByRole("button", { name: /^More about/ }).click();

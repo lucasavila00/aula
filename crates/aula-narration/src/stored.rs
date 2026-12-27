@@ -21,32 +21,23 @@ use crate::speech::{SentenceSpeech, SentenceTime};
 /// The value of a sample of 1 in a stored speech.
 const FULL: f32 = 32_767.0;
 
-/// The name of the speech of `sentence` by `voice` in `language`.
+/// The name of the speech of `sentence` by `voice`, a voice of aula, in `language`.
 ///
 /// # Errors
 ///
-/// `voice-unknown`: `voice` is not a voice.
+/// `voice-unknown`: `voice` is not a voice of aula.
 pub fn hash(
     voice: &str,
     language: NarrationLanguage,
     sentence: &SpokenSentence,
 ) -> Result<String, Diagnostic> {
-    Ok(speech_hash(&key(voice, language, sentence)?))
-}
-
-/// What the name of the speech of `sentence` by `voice` in `language` is made from.
-///
-/// # Errors
-///
-/// `voice-unknown`: `voice` is not a voice.
-pub fn key(
-    voice: &str,
-    language: NarrationLanguage,
-    sentence: &SpokenSentence,
-) -> Result<SpeechKey, Diagnostic> {
     let voice = known_voice(voice)?;
-    let (cache, sentence, voice) = (voice.cache, sentence.clone(), voice.id.to_owned());
-    Ok(SpeechKey { cache, language, sentence, voice })
+    Ok(speech_hash(&SpeechKey {
+        language,
+        sentence: sentence.clone(),
+        version: voice.version.to_owned(),
+        voice: voice.id.to_owned(),
+    }))
 }
 
 /// The bytes of a stored speech: the form is at [`SPEECH_START`].

@@ -1499,7 +1499,7 @@ interface tts {
   /// function puts a pause in speech.
   join-speech: func(sentences: list<sentence-speech>, pause: f64) -> cue-speech;
   /// The name of the speech of `sentence` by `voice` in `language`, in each store (`speech_hash` of
-  /// the contract). It has the cache number of the voice. `voice-unknown` when `voice` is not a voice.
+  /// the contract). It has the version of the voice. `voice-unknown` when `voice` is not a voice of aula.
   speech-hash: func(voice: string, language: narration-language, sentence: sentence) -> result<string, diagnostic>;
   /// The bytes of a stored speech: its clock and its samples (16-bit).
   speech-bytes: func(speech: sentence-speech) -> list<u8>;

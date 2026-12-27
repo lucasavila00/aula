@@ -359,7 +359,7 @@ An object has only bytes. The database decides who gets it. A key never gets oth
 | `texts/<hash>`, `plays/<hash>` | What a video says and shows, and [what plays it](#the-files-of-a-build). | After the files of the video |
 | `results/<hash>` | [The result of a build](#the-result-of-a-build). | Before the row of the build ends |
 | `sites/<hash>` | [The site file](#the-files-of-a-build). | After all the files of its videos, and before the row of the build ends |
-| `logs/<hash>` | [The log of a build](#the-log-of-a-build). | After the end of the build |
+| `logs/<hash>` | [The log of a job](#the-log-of-a-job). | After the end of the job |
 | `player/<aula version>/<path>` | One file of [the player of an aula version](build-play.md#the-player-of-a-version). | The first build of that version |
 | `player/<aula version>.json` | The list of the files of that player: a [`PlayerList`](../../crates/aula-contract/src/lib.rs), serde JSON. If it exists, all the files are there. | After all the files of the player |
 | `cdn/<key>` | A copy of a CDN file. | When the build needs it, or at the first request |
@@ -463,7 +463,7 @@ From aula v1, the type of a stored JSON gets only new fields that can be absent 
 | Another step, for example `npm ci` | One error with only `message`: the end of the output of the step |
 | A stop or a refusal | One error with only `message`: why |
 
-The column `step` of `jobs` has the step that ended the build. The errors of the check are of the step `aula build-cloud`. The server never reads an error from the text of the output.
+The column `step` of `jobs` has the step that ended the build. The errors of the check are of the step `check`, and those of the speech are of `speak`. The server never reads an error from the text of the output.
 
 ## The states of a job
 

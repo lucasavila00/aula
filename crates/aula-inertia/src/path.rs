@@ -14,8 +14,6 @@ use crate::texts::{fields_of, read_texts};
 
 /// The methods of a page.
 pub(crate) const READ: &[Method] = &[Method::GET, Method::HEAD];
-/// The methods of an endpoint that takes each one: its handler gives the refusal.
-pub const ANY: &[Method] = &[];
 
 /// The parameters of a path as texts, by name.
 #[derive(Clone)]

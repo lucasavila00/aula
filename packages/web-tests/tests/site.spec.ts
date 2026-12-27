@@ -42,7 +42,7 @@ test("videos with an embed clip, an m.Image and a voice of the speech server pla
     await page.goto(`/${video}/`);
     await plays(page);
   }
-  // fixtures/server-voice names phonon/maeve.
+  // fixtures/server-voice names acme/maeve.
   await expectPlayingVoice(page, "voice George");
   await press(page.getByRole("button", { name: "Settings" }));
   await expect(page.getByRole("menuitem", { name: /^Speed/ })).toBeVisible();

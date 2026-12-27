@@ -38,7 +38,7 @@ aula build-cloud <out> --narrator-url <url> --language <language> --cloud <origi
 | --- | --- |
 | The current folder | The project. It has `aula.json`, `package.json` and `package-lock.json`. |
 | `<out>` | A new or an empty folder outside the project. The command writes [its files](#the-files-of-a-build) there. The code of a video cannot reach it. |
-| `--narrator-url <url>` | The URL of [the speech server](#the-speech-server). |
+| `--narrator-url <url>` | The URL of [the speech server](speech-server.md). An install with none does not give it: its videos can name only the voices of aula. |
 | `--language <language>` | The language of the install, as `aula.json` writes it: `en`, `pt-BR` or `es`. |
 | `--cloud <origin>` | The origin of the install. The program gets each CDN file from it. |
 | `AULA_CACHE` | [The asset cache](#the-asset-cache). All the builds of a host can share it. |
@@ -47,22 +47,25 @@ aula build-cloud <out> --narrator-url <url> --language <language> --cloud <origi
 | Step | What it does |
 | --- | --- |
 | Check | It checks the videos, as `aula build` does. |
-| Speak | It makes each sentence that the asset cache does not have, by each prebuilt voice of its video. |
+| Speak | It checks the voices, then makes each sentence that the asset cache does not have, by each prebuilt voice of its video. |
 | Save | It makes the scenes, the times and the final sounds, and writes `<out>`. |
 
 The check also refuses these, before the first sentence is spoken:
 
 - a project in a language that is not `<language>`
 - a video with no `linkId`, or with the `linkId` of another video
-- a prebuilt voice that is not a [cloud voice](voices.md#the-cloud-voices), and an initial voice that is not a prebuilt voice
+- an initial voice that is not a prebuilt voice
+
+When a video names a voice that is not of aula, the command reads [the list of the speech server](speech-server.md#the-voices) one time, after the check. A prebuilt voice that is not a [cloud voice](voices.md#the-cloud-voices) stops the build before the first sentence.
 
 | Result | Exit code | `<out>/build.json` |
 | --- | --- | --- |
 | The videos are saved. | `0` | `result: "built"` |
-| The check found errors. | `0` | `result: "failed"`, with the errors. `<out>` has no other file. |
-| The speech or the save failed, a defect of aula, or a wrong argument. | Not `0` | Do not read it. The last lines of stderr say why. |
+| The check found errors, or a video names a voice that is not there, or the speech server refused a sentence. The author can fix it. | `0` | `result: "failed"`, with the errors. `<out>` has no other file. |
+| The speech server does not work. The person who runs the install can fix it. | `0` | `result: "stopped"`, with the errors. `<out>` has no other file. |
+| The save failed, a defect of aula, or a wrong argument. | Not `0` | Do not read it. The last lines of stderr say why. |
 
-The command writes its progress on stdout, one line at a time, while it runs. The lines are text for a person: their words can change, and the code of a video can print there too.
+The command writes its progress on stdout, one line at a time, while it runs. The lines are text for a person: their words can change, and the code of a video can print there too. Two lines say that a step starts: `step: speak` and `step: save`. The host uses them only to show the step and its time.
 
 The host can kill the command at each moment. The complete sentences stay in the asset cache.
 
@@ -79,7 +82,7 @@ The host can kill the command at each moment. The complete sentences stay in the
 
 The host reads `build.json`, `texts/` and `plays/`. It reads no file of `files/`.
 
-`build.json` with `result: "built"` has `aula`, the version of the command, the warnings, the seconds of each step (`times`), the playlists, and one `SiteVideo` for each video:
+`build.json` with `result: "built"` has `aula`, the version of the command, the warnings, the playlists, and one `SiteVideo` for each video:
 
 | Field of a video | Meaning |
 | --- | --- |
@@ -99,7 +102,7 @@ A `PlayFile` has these fields:
 | `player` | What the player of this build reads of the video before it loads a file: its id, title, language and voices, and the names of its times and of its thumbnail | It gives it back in [the start](#the-start-of-the-player), with no change. It reads nothing of it. |
 | `files` | The size and the type of each file of the video, by its name | It keeps each file by its name. For a person with no sign-in, the key of the video opens only these names. |
 
-The host refuses a result with another contract or another version of aula than the installed one, a `built` result with no video, and a `failed` result with no error. It makes the hash of each file that it stores, and refuses a file with another name.
+The host refuses a result with another contract or another version of aula than the installed one, a `built` result with no video, and another result with no error. It makes the hash of each file that it stores, and refuses a file with another name.
 
 The errors and the warnings have one type, `Finding`. It has the video, the chapter, the message, the fix, the rule, and the file with its line. The CLI writes each field that it knows. `file` is a path from the root of the project.
 
@@ -145,7 +148,7 @@ The code of the videos comes from other people. So `aula build-cloud` always run
 
 The program ends a run that goes over a limit, with an error and an exit code that is not `0`. The speech has no limit of its own: the host has a limit for the whole build. aula-cloud gives a build 60 minutes.
 
-`aula player` runs no code of a video, and takes no option.
+`aula player` and `aula export-cloud` run no code of a video. They do not take the options of the sandbox.
 
 ### The asset cache
 
@@ -166,9 +169,11 @@ The command makes one speech for each sentence and each prebuilt voice of its vi
 The hash is the SHA-256, in lowercase hexadecimal, of the serde JSON of a [`SpeechKey`](../../crates/aula-contract/src/lib.rs). The bytes are important here: the fields are in the order of the type, with no space between them. This is also the canonical JSON of [RFC 8785](https://www.rfc-editor.org/rfc/rfc8785). For example:
 
 ```text
-{"cache":3,"language":"en","sentence":{"plain":"A bank owes deposits.","words":["A","bank","owes","deposits."]},"voice":"aula/george"}
-e17d8ff1830e57589db944a646c7d6c96128062157e31eca35defb3cbdfc45d3
+{"language":"en","sentence":{"plain":"A bank owes deposits.","words":["A","bank","owes","deposits."]},"version":"11","voice":"aula/george"}
+f14edf2294599658bf0e35cc995182994c7e41c1bbc0caf033fb150f2e92b5b5
 ```
+
+`version` is the version of the voice. For a voice of aula, the program has it. For each other voice, [the list of the speech server](speech-server.md#the-voices) has it.
 
 The hash has no pause, position, setting or version of aula ([ADR 59](../adr/59-speech-is-one-sentence.md)).
 
@@ -183,16 +188,12 @@ A speech has these bytes:
 | The clock | A [`SpeechClock`](../../crates/aula-contract/src/lib.rs), serde JSON. The samples are 24,000 a second |
 | The rest | The samples, mono, as signed 16-bit PCM, little-endian. A sample from -1 to 1 is multiplied by 32,767 and rounded. A reader divides by 32,767 |
 
-### The speech server
-
-The [catalogue](voices.md#who-speaks-a-voice) says who speaks a sentence:
+### Who speaks a sentence
 
 | Voice | What the command does |
 | --- | --- |
-| The live voice of the language | It speaks the sentence itself. |
-| Each other voice | It asks the speech server, and adds the word times. |
-
-The command sends the UTF-8 text of one sentence, its `plain`, to `POST /speech?voice=<id>` at the base URL of `--narrator-url`. The voice ID is URL-encoded, with its slash. The server returns a WAV file with 16-bit PCM or 32-bit floating-point samples. An answer that is not `200` fails the build, and the error has its text.
+| The voice of aula | It speaks the sentence itself. |
+| Each other voice | It asks [the speech server](speech-server.md) for the sound, and adds the word times. |
 
 ### The saved video
 
@@ -281,6 +282,47 @@ aula player <folder>
 `<folder>` is a new or an empty folder. The command writes the files of the player there, and then `player.json`, a [`PlayerList`](../../crates/aula-contract/src/lib.rs), serde JSON: the paths of all the files, of the page of the full player and of the page of the lite player. It needs no project, and it runs no code of a video. So the code of a project cannot change the player.
 
 The folder has no file that makes speech in the browser: each page of a host is [prebuilt](#play).
+
+### The MP4 file of a video
+
+This command makes the MP4 file of one video from its saved files:
+
+```sh
+aula export-cloud <video> <file.mp4>
+```
+
+`<video>` is a folder that the host makes. It has each file of `files` of the [`PlayFile`](#the-files-of-a-build) of the video, with its name, and one more file:
+
+| File | What it has |
+| --- | --- |
+| `video.json` | `player` of the `PlayFile`, as the CLI wrote it |
+
+The files are private to the version of aula, so the host runs the program of the version that built the video.
+
+| Option | Values | Default |
+| --- | --- | --- |
+| `--narrator` | The id of one of the prebuilt voices of the video | The narrator of the video |
+| `--resolution` | The height in pixels: `720` or `1080`. The width is the height × 16 / 9. | `1080` |
+| `--fps` | `30` or `60` frames each second | `60` |
+| `--captions` | `track`: a subtitle track. `picture`: in the picture. `off`: none. | `track` |
+
+- The picture comes from the saved scenes, and the sound from the final sounds. The command loads no project, runs no code of a video, makes no speech and uses no network. It reads no asset cache.
+- It draws and encodes the file with the code of `aula export`. With the same options and the same voice, the frames are the same. The sound is that of the site, which is Opus.
+- It needs `ffmpeg` on the `PATH`, with the encoders `libx264` and `aac`.
+- It keeps its work files in a folder of `TMPDIR`, and removes the folder at its end. A signal that kills the command leaves the folder and can leave its `ffmpeg` processes. So the host stops the process group and removes `TMPDIR`.
+- The exit code is `0` when the file is complete. With another exit code, the host ignores the file, and the error is on stderr.
+
+It writes its progress on stdout, one line at a time. During the drawing, a line comes at most each 5 seconds:
+
+```text
+reading the saved files
+drew 7200/18000 frames
+drew 18000/18000 frames
+writing the MP4 file
+/work/out/video.mp4: 5 min 7 s, voice aula/george
+```
+
+The line `drew <n>/<count> frames` has a fixed form: a host can show it as a percentage. The other lines are text for a person.
 
 ## Play
 
@@ -490,7 +532,9 @@ An install has programs of different versions of aula. The host is the newest: a
 | The rest of `Start`, and the name `aula-start`. `PageMessage`. The start of a video (`?chapterNumber=&paragraph=`). The mode of the page (`aula-mode-…`). What the host serves, with the range requests. What the player needs of its page | The host | The player | Stable |
 | `PlayerMessage` | The player | The page of the host | Stable |
 | The settings of the viewer in the storage of the browser | A player | The player of each release on the same origin | Stable: a key keeps its form, and a new form gets a new key |
-| The command lines of `aula build-cloud` and `aula player` | The host | The CLI | Fixed |
+| The command lines of `aula build-cloud`, `aula player` and `aula export-cloud` | The host | The CLI | Fixed |
+| `video.json` of `aula export-cloud`. The folder has it with the files of `files` of the `PlayFile` | The host, with `player` of the `PlayFile` | The CLI of the same release | Stable |
+| The line `drew <n>/<count> frames` of `aula export-cloud` | The CLI | The host | Stable |
 | The stored speech and its name | The CLI | The CLI of each release | Fixed |
 | The count of the paragraphs of a chapter | The CLI | The host, and the CLI and the player of each release | Fixed |
 

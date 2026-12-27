@@ -10,7 +10,7 @@ import { getEngine } from "aula-engine";
 import { ASSET_CACHE, pageEngine } from "aula-engine/test";
 
 import { installedProject } from "../aula-cli/test/copied-fixture.ts";
-import { speechWav } from "../aula-cli/test/fixtures/speech-wav.ts";
+import { serverVoices, speechWav } from "../aula-cli/test/fixtures/speech-wav.ts";
 import { startServer } from "../aula-cli/test/program/server.ts";
 
 /** The folder of `aula build-cloud` in the folder `site` of a host. */
@@ -52,8 +52,8 @@ export async function buildHosted(
   const cache = join(site, "cache");
   await shareHosted(ASSET_CACHE, cache);
   // The speech server of the voices that aula does not speak.
-  await using server = await startServer(async (_request, response) => {
-    response.end(speechWav("a sentence"));
+  await using server = await startServer(async (request, response) => {
+    response.end(request.url === "/voices" ? serverVoices() : speechWav("a sentence"));
   });
   const options = ["--narrator-url", server.url, "--language", "en", "--cloud", hosts.hostedOrigin()];
   const build = async (): Promise<string | null | undefined> => {

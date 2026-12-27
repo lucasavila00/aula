@@ -207,18 +207,22 @@ Open the picture with your image tool.
 
 `aula player <folder>` writes the web player of this version of aula into a new or an empty folder, for a server that shows the videos of `aula build-cloud`. A site of a plain `aula build` has the player already. The command needs no project.
 
+## export-cloud
+
+A server runs `aula export-cloud <video> <file.mp4>` to make the MP4 file of a video that it has built. `<video>` is a folder with the saved files of the video. The command needs no project, runs no code of a video and makes no speech. It takes `--narrator` (one of the prebuilt voices of the video), `--resolution` (720 or 1080), `--fps` and `--captions` (`track`, `picture` or `off`). For a project on your machine, use [`export`](#export).
+
 ## build-cloud
 
 A server that shows the videos, such as aula-cloud, runs `aula build-cloud` in the project. An author does not need it.
 
 ```sh
-aula build-cloud <out> --narrator-url <url> --language <language> --cloud <origin>
+aula build-cloud <out> --language <language> --cloud <origin> --narrator-url <url>
 ```
 
 | Argument | Meaning |
 | --- | --- |
 | `<out>` | A new or an empty folder outside the project. |
-| `--narrator-url <url>` | The speech server. It speaks each voice that is not of aula. |
+| `--narrator-url <url>` | The speech server. It speaks each voice that is not of aula. With none, a video can name only voices of aula. |
 | `--language <language>` | The language of the server. A project in another language is the error `wrong-language`. |
 | `--cloud <origin>` | The address of the server. The files that aula downloads come from it. |
 
@@ -226,7 +230,7 @@ aula build-cloud <out> --narrator-url <url> --language <language> --cloud <origi
 - It checks the videos as `aula build` does. Each video must also have a `linkId` that no other video has. An error stops the command before the first sentence is spoken.
 - It speaks each sentence that the asset cache does not have, in each voice of [`theme.narration.prebuiltVoices`](./narration.md#voices). A sentence that is complete stays in the asset cache, also when the command stops.
 - It writes into `<out>` what each video says and shows, the final sounds, the scenes, the pictures and the clips, and the record `build.json`.
-- When the check finds an error, `build.json` has the errors and the exit code is 0. A failure of the speech or of the save writes no `build.json`, and the exit code is 1.
+- When the check finds an error, `build.json` has the errors and the exit code is 0. It is the same when a voice is not there (`voice-not-on-cloud`), when the speech server refuses a sentence (`sentence-refused`), and when the server does not work (`speech-server`). A failure of the save writes no `build.json`, and the exit code is 1.
 
 ## Files
 

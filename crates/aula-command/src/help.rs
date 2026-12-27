@@ -25,7 +25,7 @@ fn usage_line(row: &CommandRow) -> String {
         true => format!("[{} ...]", argument.name),
         false => argument.name.to_owned(),
     };
-    let options = OPTIONS.iter().filter(|option| row.options.contains(&option.name));
+    let options = row.rows().iter().filter(|option| row.options.contains(&option.name));
     let option = |option: &OptionRow| match row.required.contains(&option.name) {
         true => with_value(option),
         false => format!("[{}]", with_value(option)),
@@ -78,12 +78,12 @@ pub fn command_help(name: CommandName) -> String {
         let rows = row.arguments.iter().map(|argument| (argument.name.to_owned(), argument.about));
         lines.extend(columns(&rows.collect::<Vec<_>>()));
     }
-    let own = OPTIONS.iter().filter(|option| row.options.contains(&option.name));
+    let own = row.rows().iter().filter(|option| row.options.contains(&option.name));
     let project = OPTIONS.iter().filter(|option| option.name == PROJECT && row.has_project());
     let mut options: Vec<_> =
         own.chain(project).map(|option| (with_value(option), option.about)).collect();
     let program: &[(&str, &str)] = match name {
-        CommandName::Install | CommandName::Player => &[],
+        CommandName::Install | CommandName::ExportCloud | CommandName::Player => &[],
         CommandName::BuildCloud => &[CLOUD],
         _ => &[ISOLATION, CLOUD],
     };

@@ -73,8 +73,11 @@ fn npm_is_asked_one_time_and_the_next_command_says_it() {
         }";
     let modules = BTreeMap::from([("main.js".to_owned(), main.to_owned().into())]);
     let out = env::temp_dir().join(format!("aula-runtime-update-out-{}", process::id()));
-    let ran = |name: CommandName| {
-        let (mut host, output) = support::host(Folders::open([&folder]).expect("the folder opens"));
+    fs::create_dir(&out).expect("a folder");
+    let out = out.canonicalize().expect("the folder is there");
+    let ended = |name: CommandName| {
+        let folders = Folders::open([&folder, &out]).expect("the folders open");
+        let (mut host, output) = support::host(folders);
         host.cwd = folder.to_string_lossy().into_owned();
         host.variables.extend([
             ("HTTPS_PROXY".to_owned(), proxy.clone()),
@@ -82,8 +85,12 @@ fn npm_is_asked_one_time_and_the_next_command_says_it() {
         ]);
         let positional = vec![out.to_string_lossy().into_owned()];
         let command = Command { positional, ..Command::new(name) };
-        assert_eq!(support::program(&modules).run(&command, host), Ok(1));
-        output.stderr.take()
+        (support::program(&modules).run(&command, host), output.stderr.take())
+    };
+    let ran = |name: CommandName| {
+        let (code, messages) = ended(name);
+        assert_eq!(code, Ok(1));
+        messages
     };
     let own = "error: the command\n";
     let outdated = "aula 1.0.0 is out of date: 9.0.0 is the latest. Run npx -y @beff/aula-cli@latest install and read the changelogs.\n";
@@ -94,9 +101,11 @@ fn npm_is_asked_one_time_and_the_next_command_says_it() {
     fs::remove_file(folder.join("aula.json")).expect("the file goes");
     let messages = ran(CommandName::Check);
     assert!(messages.contains("no-aula-json") && messages.ends_with(outdated), "{messages}");
-    // The output of `build-cloud` is for a server.
-    let messages = ran(CommandName::BuildCloud);
+    // The output of `build-cloud` is for a server, and its result has the error.
+    let (code, messages) = ended(CommandName::BuildCloud);
+    assert_eq!(code, Ok(0));
     assert!(messages.contains("no-aula-json") && !messages.contains(outdated), "{messages}");
     assert_eq!(requests.load(Ordering::SeqCst), 1);
     fs::remove_dir_all(folder).expect("the folder goes");
+    fs::remove_dir_all(out).expect("the folder goes");
 }

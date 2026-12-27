@@ -8,7 +8,7 @@ use std::path::{Component, Path};
 use aula_contract::{BUILD_JSON, BuildEnd, BuildJson, BuiltSite, CONTRACT, Finding};
 use serde_json::Value;
 
-use crate::{Failure, Step, StepTime};
+use crate::{Failure, State};
 
 /// The result file, as the program wrote it.
 pub struct Read(BuildJson);
@@ -36,25 +36,20 @@ impl Read {
         serde_json::from_value(value).map(Self).map_err(Self::none)
     }
 
-    /// The time of each part of the command. A build that failed has none.
-    pub fn times(&self) -> Option<Vec<StepTime>> {
-        let BuildEnd::Built(BuiltSite { times, .. }) = &self.0.end else { return None };
-        let parts =
-            [(Step::Check, times.check), (Step::Speak, times.speak), (Step::Save, times.save)];
-        Some(parts.map(|(step, ms)| StepTime { step, ms }).into())
-    }
-
     /// Takes the warnings of the check.
     pub fn take_warnings(&mut self) -> Vec<Finding> {
         mem::take(&mut self.0.warnings)
     }
 
-    /// The site that aula `version` made, or the errors of the check.
+    /// The site that aula `version` made, or the errors of the build.
     pub fn built(self, version: &str) -> Result<BuiltSite, Failure> {
         let site = match self.0.end {
             BuildEnd::Built(site) => site,
-            BuildEnd::Failed { errors } if errors.is_empty() => {
-                return Err(Self::none("a failed build has no error"));
+            BuildEnd::Failed { errors } | BuildEnd::Stopped { errors } if errors.is_empty() => {
+                return Err(Self::none("a build with no video has no error"));
+            }
+            BuildEnd::Stopped { errors } => {
+                return Err(Failure { state: State::Stopped, errors, printed: true });
             }
             BuildEnd::Failed { errors } => {
                 return Err(Failure { printed: true, ..Failure::check(errors) });
@@ -113,7 +108,7 @@ mod tests {
         let refused = |title: &str| {
             let result = json!({
                 "contract": CONTRACT, "aula": "1.9.0", "warnings": [], "result": "built",
-                "times": { "check": 1, "speak": 1, "save": 1 }, "root": "video", "playlists": [],
+                "root": "video", "playlists": [],
                 "videos": [{
                     "id": "one", "linkId": "k3j9", "title": title, "seconds": 1, "narrator": "nova",
                     "voices": ["nova"], "picture": "ab.png", "chapters": [], "text": "ab", "play": "cd",

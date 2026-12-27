@@ -54,12 +54,12 @@ rmSync(CLOUD, { recursive: true, force: true });
 rmSync(PROJECT, { recursive: true, force: true });
 await installedProject(VIDEOS, PROJECT);
 const host = getEngine(await pageEngine()).site.hostedOrigin();
-// The voice of the videos is of aula: the command asks no speech server.
-aula("build-cloud", CLOUD, "--narrator-url", "http://127.0.0.1", "--language", "en", "--cloud", host);
+// The voice of the videos is of aula: the command needs no speech server.
+aula("build-cloud", CLOUD, "--language", "en", "--cloud", host);
 aula("player", PLAYER);
 aula("build", path.join(OUT, "lists"));
 const built: BuildJson = JSON.parse(readFileSync(path.join(CLOUD, BUILD_JSON), "utf8"));
-if (built.result === "failed") throw new Error(built.errors.map(({ message }) => message).join("\n"));
+if (built.result !== "built") throw new Error(built.errors.map(({ message }) => message).join("\n"));
 const { videos } = built;
 const THUMBNAILS = path.join(OUT, "thumbnails");
 mkdirSync(THUMBNAILS, { recursive: true });
@@ -68,7 +68,7 @@ for (const { id, picture } of videos)
 
 /** The second voice of each video, so that the settings menu has the Narrator row. It has no
  * sound: no story picks it. */
-const SECOND: PlayerVoice = { id: "phonon/zoey", name: "Zoey", locale: "en-US", gender: "female", description: "" };
+const SECOND: PlayerVoice = { id: "acme/zoey", name: "Zoey", locale: "en-US", gender: "female", description: "" };
 /** The origin of `pnpm storybook`. */
 const ORIGIN = "http://localhost:6006";
 const list: { full: string } = JSON.parse(readFileSync(path.join(PLAYER, "player.json"), "utf8"));

@@ -37,6 +37,12 @@ impl Scene {
         })
     }
 
+    /// The number of its frames.
+    pub fn frames(&self) -> Result<usize, Failure> {
+        let scene = aula_scene::SceneView::new(&self.bytes).map_err(Failure::from)?;
+        Ok((scene.seconds() * aula_stage::chapter::FPS).round() as usize)
+    }
+
     /// The PNG file of its first frame.
     pub fn first_frame(&self) -> Result<Vec<u8>, Failure> {
         Ok(self.player()?.png(0))
@@ -118,12 +124,13 @@ pub struct Encoder<'a> {
 }
 
 /// Draws the frames of `chapter`, each with its caption over it, at `width` × `height` pixels. `encoder` encodes them to the
-/// video: how it ended. `None` when it is not on the PATH.
+/// video: how it ended. `None` when it is not on the PATH. It calls `drew` after each frame.
 pub fn clip(
     scene: &Scene,
     chapter: &ExportChapter,
     (width, height): (u16, u16),
     Encoder { ffmpeg, stop }: Encoder<'_>,
+    drew: &dyn Fn(),
 ) -> Result<Option<Ran>, Failure> {
     let mut scene = scene.player()?;
     stop.run(
@@ -143,6 +150,7 @@ pub fn clip(
                         written.map_err(|error| Failure::of_file(&error, "write to ffmpeg"))?
                     }
                 }
+                drew();
             }
             Ok(())
         }),

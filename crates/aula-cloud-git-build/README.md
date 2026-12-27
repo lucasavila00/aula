@@ -36,9 +36,8 @@ and the old data stays.
 that moved, and `copy_from_git` of `drafts.rs` writes its rows: `versions.rs` has those of `main`. `checks.rs`
 compares git with the rows at the start and then each minute, and calls `follow` for what is different. `queue.rs`
 runs the jobs that wait: it reads the rows each second. `jobs.rs` gives a job to the code of its kind. `making.rs` is
-the kind build: it makes one build, and `sites.rs` puts its new files in the bucket. The speech server is another
-program: `speechServerUrl` of the
-settings has its URL.
+the kind build: it makes one build, and `sites.rs` puts its new files in the bucket. `aula build-cloud` asks the speech server
+(`docs/contracts/speech-server.md`): `speechServerUrl` of the settings has its URL.
 
 ## Change a query
 

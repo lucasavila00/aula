@@ -269,7 +269,7 @@ test(
     // Two videos with one id.
     await build(out);
     await written.write({
-      "two/index.ts": videoModule("two", { ...NONE, fields: 'theme: { narration: { narrator: "phonon/hugh" } },' }),
+      "two/index.ts": videoModule("two", { ...NONE, fields: 'theme: { narration: { narrator: "acme/hugh" } },' }),
     });
     // A folder in the project.
     await build(path.join(written.cwd, "site"));
@@ -298,11 +298,11 @@ test(
       fix: give an output folder that is outside the project folder
       exit 1
 
-      error[voice-not-live]: this computer cannot speak phonon/hugh: only an aula-cloud install makes its speech
+      error[voice-not-live]: this computer cannot speak acme/hugh: only an aula-cloud install makes its speech
       fix: push the video to aula-cloud, or name only aula/george in theme.narration.narrator and prebuiltVoices
       exit 1
 
-      error[voice-not-live]: this computer cannot speak phonon/hugh: only an aula-cloud install makes its speech
+      error[voice-not-live]: this computer cannot speak acme/hugh: only an aula-cloud install makes its speech
       fix: add --narrator aula/george to export with the voice of aula, or share the link of aula-cloud
       exit 1
 

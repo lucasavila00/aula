@@ -5,6 +5,7 @@ use std::sync::Arc;
 use aula_cloud_build::Failure as Unmade;
 use aula_cloud_contract::BuildState;
 use aula_cloud_store::Failure;
+use aula_cloud_store::bucket::Bucket;
 use aula_cloud_store::jobs::{JobId, JobKind};
 use aula_cloud_store::stored::StepTime;
 use aula_contract::Finding;
@@ -41,18 +42,27 @@ impl Job {
         }
     }
 
-    /// Writes the end of the job in the table of its kind. The caller writes the row of `jobs` in the same transaction.
-    pub async fn end(
-        &self,
-        server: &GitBuild,
-        change: &mut PgConnection,
-        id: &JobId,
-        state: BuildState,
+    /// Puts the files of the end of the job in the bucket. `end` then writes their hashes.
+    pub async fn keep(
+        &mut self,
+        bucket: &Bucket,
         errors: &[Finding],
         steps: &[StepTime],
     ) -> Result<(), Failure> {
         match self {
-            Self::Build(build) => build.end(server, change, id, state, errors, steps).await,
+            Self::Build(build) => build.keep(bucket, errors, steps).await,
+        }
+    }
+
+    /// Writes the end of the job in the table of its kind. The caller writes the row of `jobs` in the same transaction.
+    pub async fn end(
+        &self,
+        change: &mut PgConnection,
+        id: &JobId,
+        state: BuildState,
+    ) -> Result<(), Failure> {
+        match self {
+            Self::Build(build) => build.end(change, id, state).await,
         }
     }
 

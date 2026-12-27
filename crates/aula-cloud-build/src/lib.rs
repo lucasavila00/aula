@@ -38,7 +38,9 @@
 //! | `git checkout` | Writes the files of the commit in the work folder. |
 //! | `npm ci` | Gets each package of `package-lock.json` from npm, checks its `integrity` and unpacks it. There is no npm and no Node, and no install script runs. |
 //! | `aula program` | Gets the program of the version from its npm package and checks the `integrity` of the registry. It never takes the program from the packages of the project. The server keeps each program: a second build of the same version downloads nothing. A program that is not there is downloaded again. |
-//! | `aula build-cloud` | Checks the videos, speaks the new sentences and saves each video. When it passes, the report has the times of its three parts in its place: `check`, `speak` and `save`. |
+//! | `check` | Starts `aula build-cloud`, which checks the videos. |
+//! | `speak` | The same command speaks the new sentences. |
+//! | `save` | The same command saves each video. |
 //!
 //! ## The lines
 //!
@@ -99,7 +101,7 @@ mod work;
 
 use std::path::PathBuf;
 
-use aula_contract::{BuiltSite, NarrationLanguage, PlayerList};
+use aula_contract::{BuiltSite, NarrationLanguage, PlayerList, SAVE_LINE, SPEAK_LINE};
 use reqwest::Client;
 use url::Url;
 
@@ -123,8 +125,8 @@ pub struct Install {
     pub programs: PathBuf,
     /// The origin of the web app. It serves the CDN files at `/aula-cdn/<key>`.
     pub app: Url,
-    /// The URL of the speech server: it speaks each voice that is not of aula (`docs/contracts/voices.md`).
-    pub speech: Url,
+    /// The URL of the speech server: it speaks each voice that is not of aula (`docs/contracts/speech-server.md`).
+    pub speech: Option<Url>,
     /// The asset cache of all builds.
     pub cache: PathBuf,
     /// The language of the projects that the server builds.
@@ -185,12 +187,13 @@ async fn site(
     let version = work.blocking(move || source::version(&from)).await?;
     steps.start(Step::AulaProgram);
     let program = program::program(install, &version, work, &mut |line| steps.say(line)).await?;
-    steps.start(Step::BuildCloud);
-    let mut say = |line: &str| steps.say(line);
+    steps.start(Step::Check);
+    let mut say = |line: &str| match line {
+        SPEAK_LINE => steps.start(Step::Speak),
+        SAVE_LINE => steps.start(Step::Save),
+        line => steps.say(line),
+    };
     let (out, mut read) = run::build(install, &program, work, &project, &mut say).await?;
-    if let Some(times) = read.times() {
-        steps.phases(times);
-    }
     steps.warnings = read.take_warnings();
     let built = read.built(&version)?;
     Ok(Site { aula: version, built, out, program, work: work.clone() })

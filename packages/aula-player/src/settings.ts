@@ -123,7 +123,7 @@ const times =
  * shape gets a new key. A value that this player cannot parse is ignored and kept: its key changes
  * only when the viewer changes that setting.
  *
- * - `aula.narrator`: `{ "narrator": "phonon/hugh" }` (#1040): a voice of the video. The id of a voice
+ * - `aula.narrator`: `{ "narrator": "aula/george" }` (#1040): a voice of the video. The id of a voice
  *   that is not a voice of the video (`PlayerVideo.voices`), for
  *   example a voice of the site of another language, is not valid here: the video uses its
  *   initial voice.

@@ -1,6 +1,6 @@
 # Install aula-cloud with Docker
 
-This page is for the person who runs aula-cloud. An install is two servers of aula-cloud, one Postgres, one S3 bucket and one speech server.
+This page is for the person who runs aula-cloud. An install is two servers of aula-cloud, one Postgres and one S3 bucket. A speech server is optional: it adds voices.
 
 | | The frontend server | The git + build server |
 | --- | --- | --- |
@@ -25,7 +25,7 @@ To try it on your own computer first, with one command, refer to [Test aula-clou
 | A Postgres | Version 18, for [the database](#postgres). |
 | An S3 bucket | It is for [all that the builds make](#the-s3-bucket). |
 | An OIDC issuer | The sign-in of your company, for example Keycloak. |
-| A speech server | It speaks the voices that aula does not speak: the image of [`phonon-native-en`](#the-speech-server). Its CPU must have AVX2. |
+| [A speech server](#the-speech-server) | Optional. It speaks more voices than `aula/george`, the voice of aula. |
 
 The servers must reach these addresses:
 
@@ -36,14 +36,14 @@ The servers must reach these addresses:
 | The git + build server | The frontend server | Git, and the pages that read it. |
 | The issuer | The frontend server | The sign-in. |
 | The URL of the app | The git + build server | A build downloads its voice files from the app, as a browser does. |
-| The speech server | The git + build server | The audio of the videos. |
+| The speech server | The two | The list of its voices, and the audio of the videos. |
 | `registry.npmjs.org` | The git + build server | The packages of a project, and the program of each version of aula. |
 | aula's CDN: the constant `HOSTED_ORIGIN` in [`lib.rs`](../../crates/aula-cdn/src/lib.rs) | The frontend server | The voice files and the music. |
 
 ## Install it
 
 1. Make a client for the app at your issuer. [The OIDC issuer](#the-oidc-issuer) has its settings.
-2. Make the network with `docker network create aula-cloud`, and start [Postgres](#postgres), [the S3 server](#the-s3-bucket) and the [speech server](#the-speech-server) in it.
+2. Make the network with `docker network create aula-cloud`, and start [Postgres](#postgres), [the S3 server](#the-s3-bucket) and, if you want more voices, a [speech server](#the-speech-server) in it.
 3. Copy [`aula-cloud.jsonc`](../../crates/aula-cloud-store/example/aula-cloud.jsonc), and change [the settings](#the-settings).
 4. Put the secret of the client in the environment variable `OIDC_CLIENT_SECRET`, the output of `openssl rand -base64 32` in `TOKEN_SIGNING_SECRET`, the password of Postgres in `DATABASE_PASSWORD`, the access key of the bucket in `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY`, and your email in `FORCED_ADMIN_EMAIL` ([the levels](#the-levels)).
 5. Start the two servers, in any order. Use the version of [a release](https://github.com/lucasavila00/aula/releases), without its `v`:
@@ -139,7 +139,7 @@ The person with the email of `FORCED_ADMIN_EMAIL` is always an admin, and nobody
 
 ## The settings
 
-The two servers read one file, `aula-cloud.jsonc`, one time, when they start. Each setting is necessary.
+The two servers read one file, `aula-cloud.jsonc`, one time, when they start. Each setting is necessary, but not `speechServerUrl`.
 
 | Setting | Which server uses it | What it is |
 | --- | --- | --- |
@@ -151,6 +151,7 @@ The two servers read one file, `aula-cloud.jsonc`, one time, when they start. Ea
 | `s3.bucketName` | The two | The name of the bucket. |
 | `limits.buildsPerPersonPerHour` | The two | The builds that one person starts in one hour. A retry and a restart are builds too. |
 | `limits.buildsAtOnce` | The two | The builds that run at the same time. The next build waits. |
+| `speechServerUrl` | The two | Optional: the URL of [the speech server](#the-speech-server). With no URL, the install has only the voice of aula. |
 | `oidcIssuerUrl` | The frontend server | The URL of the OIDC issuer, as its discovery document gives it. |
 | `oidcClientId` | The frontend server | The client of the app at the issuer. |
 | `gitBuildUrl` | The frontend server | The URL of the git + build server, for example `http://aula-cloud-git-build:8080`. |
@@ -159,7 +160,6 @@ The two servers read one file, `aula-cloud.jsonc`, one time, when they start. Ea
 | `dataFolder` | The git + build server | The folder of the volume `data` in the container. Keep `/data`. |
 | `repositoriesFolderName` | The git + build server | The name of the folder of the git repositories in `dataFolder`, for example `repositories-054`. |
 | `buildsFolder` | The git + build server | The folder of the volume `builds` in the container. Keep `/builds`. |
-| `speechServerUrl` | The git + build server | The URL of the speech server. |
 
 Each limit is a whole number of 1 or more.
 
@@ -255,7 +255,9 @@ docker run --detach --name s3 --restart unless-stopped \
 
 ## The speech server
 
-The speech server is another Docker image, [`phonon-native-en`](https://github.com/lucasavila00/phonon-native-en). Start it in the network of aula-cloud:
+aula-cloud speaks `aula/george` itself. A speech server gives it more voices: each HTTP server with [this API](../contracts/speech-server.md) is one. To use the voices of a provider that you pay, start a small server that calls the provider.
+
+[`phonon-native-en`](https://github.com/lucasavila00/phonon-native-en) is a free one, with English voices. Its CPU must have AVX2. Start it in the network of aula-cloud:
 
 ```bash
 docker run --detach --name phonon-native-en --restart unless-stopped \
@@ -264,18 +266,19 @@ docker run --detach --name phonon-native-en --restart unless-stopped \
 ```
 
 - When it starts for the first time, it downloads its voices (71 MB) into the volume. The volume needs no backup.
-- Set `speechServerUrl` to its URL: `http://phonon-native-en:8080`. The container of the git + build server must reach this URL: `localhost` is the container itself.
-- It has no authentication. Keep it in a private network.
+- Set `speechServerUrl` to its URL: `http://phonon-native-en:8080`. The containers of the two servers must reach this URL: `localhost` is the container itself.
+- A speech server has no authentication. Keep it in a private network.
 
-The servers of aula-cloud start without a speech server. Then this is what works:
+An agent sees the voices with the MCP tool `voices`. To add a voice, change only the speech server.
 
-| Part | Without a speech server |
+When the speech server is stopped, this is what works:
+
+| Part | With the speech server stopped |
 | --- | --- |
-| The sign-in, the web app, MCP and git | They work. |
+| The sign-in, the web app, MCP and git | They work. Only the tool `voices` gives an error. |
 | A video that has a build that passed | It plays, with its audio. |
-| A build with a voice of aula only, `aula/george` | It passes. |
-| A build with a new sentence in another voice | It fails at the step `aula build-cloud`. Start the speech server, then retry the build. |
-| A build in which each sentence has its audio from an earlier build | It passes. |
+| A build with only the voice of aula, `aula/george` | It passes. |
+| A build with another voice | It stops at the step `speak`. Start the speech server, then retry the build. |
 
 ## The volumes and the backup
 
@@ -284,11 +287,17 @@ The servers of aula-cloud start without a speech server. Then this is what works
 | The volume of Postgres | The database. Nobody can make it again. | With `data`: the two are one backup. |
 | `data` | The git repositories of the projects. Nobody can make them again. | Each day, for example. |
 | The bucket | All that the builds make. A build can make it again, but [the pages do not open](#when-the-bucket-is-lost) until then. | Use a bucket that keeps copies of its objects, as the bucket of a cloud does. |
-| `builds` | The speech, the voice and music files of aula, and the `aula` programs. Only the builds use them, and make them again. | Not necessary. |
+| `builds` | The speech, the voice and music files of aula, and the `aula` programs. Only the builds use them, and make them again. | Not necessary. With a provider that you pay, refer to [the cost of a lost volume](#the-cost-of-a-lost-volume). |
 
 The two volumes are of the git + build server. It runs as the user 1000. A Docker volume has the correct owner. If you use a folder of the computer in its place, give the folder to the user 1000.
 
 Only one git + build server can use the volumes. A second one on the same `data` does not start.
+
+### The cost of a lost volume
+
+aula-cloud asks the speech server for each sentence one time, and keeps its speech in the volume `builds`. When this volume is lost, the next build of each project asks for all the sentences of its videos again. With a provider that you pay, you pay again for each sentence of each project that is built again. If this cost is important, make a backup of `builds` too.
+
+The videos that have a build that passed play: their files are in the bucket.
 
 ## Kubernetes
 

@@ -68,26 +68,26 @@
     },
     {
       "ms": 264,
-      "step": "aula build-cloud"
+      "step": "check"
     },
     {
       "ms": 264,
-      "step": "aula build-cloud",
+      "step": "check",
       "text": "$ aula build-cloud"
     },
     {
       "ms": 685,
-      "step": "aula build-cloud",
+      "step": "check",
       "text": "loading the project"
     },
     {
       "ms": 2993,
-      "step": "aula build-cloud",
+      "step": "check",
       "text": "central-bank/one-rate-for-all.ts"
     },
     {
       "ms": 2993,
-      "step": "aula build-cloud",
+      "step": "check",
       "text": "  14:55 error[TS2304]: Cannot find name 'rate'."
     }
   ]

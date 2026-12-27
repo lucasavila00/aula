@@ -28,7 +28,7 @@ fn a_line_is_only_text() {
 #[test]
 fn a_log_does_not_grow_over_its_limit() {
     let mut log = Log::new();
-    log.step("aula build-cloud");
+    log.step("check");
     for _ in 0..20_000 {
         log.line(&"\"".repeat(100));
     }

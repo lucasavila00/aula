@@ -39,7 +39,9 @@ A report has the time of each step, by the name that the web app shows.
 | `git checkout` | Writes the files of the commit in the work folder. |
 | `npm ci` | Gets each package of `package-lock.json` from npm, checks its `integrity` and unpacks it. There is no npm and no Node, and no install script runs. |
 | `aula program` | Gets the program of the version from its npm package and checks the `integrity` of the registry. It never takes the program from the packages of the project. The server keeps each program: a second build of the same version downloads nothing. A program that is not there is downloaded again. |
-| `aula build-cloud` | Checks the videos, speaks the new sentences and saves each video. When it passes, the report has the times of its three parts in its place: `check`, `speak` and `save`. |
+| `check` | Starts `aula build-cloud`, which checks the videos. |
+| `speak` | The same command speaks the new sentences. |
+| `save` | The same command saves each video. |
 
 ### The lines
 

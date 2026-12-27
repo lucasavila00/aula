@@ -91,7 +91,7 @@ services:
     stop_grace_period: 30s
 
   phonon-native-en:
-    image: ghcr.io/lucasavila00/phonon-native-en@sha256:8cb58e4611eaa694e49bc5c177a36e945982617a37d8e33c703c6e3c65ef3091
+    image: ghcr.io/lucasavila00/phonon-native-en@sha256:d61460a91a5f53d6ada69a7bd8958e77c6001f36c0cf47456c3aa443fe7fa362
     command: ["127.0.0.1:8081", "/voices"]
     network_mode: service:keycloak
     volumes: ["voices:/voices"]

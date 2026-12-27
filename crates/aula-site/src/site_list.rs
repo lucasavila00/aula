@@ -68,18 +68,16 @@ pub struct SiteList {
 pub struct LanguageInfo {
     /// The language.
     pub language: NarrationLanguage,
-    /// The locales of the voices that speak it, in the order of the dialog of the voices.
-    pub locales: &'static [&'static str],
     /// The id of its default voice: its live voice.
     pub default_voice: &'static str,
 }
 
-/// A voice.
+/// A voice of aula: the engine speaks it.
 #[derive(Clone, Debug, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(rename = "Voice")]
 pub struct CatalogVoice {
-    /// `<family>/<speaker>`: the value of `theme.narration.narrator`.
+    /// `aula/<speaker>`: the value of `theme.narration.narrator`.
     pub id: &'static str,
     /// The locale of its speech (BCP 47).
     pub locale: &'static str,
@@ -91,19 +89,28 @@ pub struct CatalogVoice {
     pub description: &'static str,
     /// The license of its model.
     pub license: &'static str,
-    /// The files with which the engine speaks it. Empty: only aula-cloud makes its speech.
+    /// The files with which the engine speaks it.
     pub files: Vec<PinnedFile>,
-    /// Its cache number, a part of the name of its speech.
-    pub cache: u32,
+    /// Its version, a part of the name of its speech.
+    pub version: &'static str,
 }
 
 impl From<&catalog::Voice> for CatalogVoice {
     fn from(voice: &catalog::Voice) -> Self {
         // Each field has its name here: a new field of the registry does not compile until the
         // catalog has it.
-        let catalog::Voice { id, locale, name, gender, description, license, files: _, cache } =
+        let catalog::Voice { id, locale, name, gender, description, license, files: _, version } =
             *voice;
-        Self { id, locale, name, gender, description, license, files: voice.pinned_files(), cache }
+        Self {
+            id,
+            locale,
+            name,
+            gender,
+            description,
+            license,
+            files: voice.pinned_files(),
+            version,
+        }
     }
 }
 
@@ -220,11 +227,7 @@ pub fn narration_catalog() -> NarrationCatalog {
     NarrationCatalog {
         languages: catalog::languages()
             .iter()
-            .map(|row| LanguageInfo {
-                language: row.language,
-                locales: row.locales,
-                default_voice: row.default_voice,
-            })
+            .map(|row| LanguageInfo { language: row.language, default_voice: row.default_voice })
             .collect(),
         voices: catalog::voices().iter().map(CatalogVoice::from).collect(),
         sample_rate: catalog::SAMPLE_RATE,

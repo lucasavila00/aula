@@ -12,9 +12,9 @@ use aula_check::steps::{ProjectStep, SceneTimeline, SlideTextsStep};
 use aula_check::types::{SnapshotCaptions, SnapshotMusic};
 use aula_contract::{
     CaptionTimes, CaptionWordTimes, ChapterSound, ChapterTimes, ClipKind, ClipTimes, CueTimes,
-    NarrationLanguage, ParagraphTimes, PlayerVideo, SavedFile, SavedScene, SpeechClock,
-    SpeechPiece, SpokenCue, SpokenSentence, Starts, ThemeCaptions, VideoMusic, VideoSample,
-    VideoTimes, file_name,
+    NarrationLanguage, ParagraphTimes, PlayerVideo, SavedFile, SavedScene, ServerVoice,
+    SpeechClock, SpeechPiece, SpokenCue, SpokenSentence, Starts, ThemeCaptions, VideoMusic,
+    VideoSample, VideoTimes, file_name, speech_hash,
 };
 use aula_diagnostic::Diagnostic;
 use aula_narration::captions::{Block, captioned};
@@ -32,7 +32,7 @@ use serde_json::{Value, to_vec};
 use sha2::{Digest as _, Sha256};
 
 use super::export::{mixed, no_music};
-use super::speaking::{SpeechCache, narrated_line};
+use super::speaking::{SpeechCache, key, narrated_line};
 use super::{Checking, Written};
 use crate::Files;
 use crate::chapters::Failed;
@@ -44,9 +44,9 @@ const TEXT_SECONDS: f64 = 0.1;
 
 /// Where the speech of the videos comes from.
 pub(super) enum Speech<'a> {
-    /// The asset cache, with the stored speech of each sentence. The final sound of each chapter is then a file: the speech with the
-    /// music, as in the video of `aula export`.
-    Stored(&'a SpeechCache),
+    /// The asset cache, with the stored speech of each sentence, by the voices of the list. The final sound of each chapter is then a
+    /// file: the speech with the music, as in the video of `aula export`.
+    Stored(&'a SpeechCache, &'a [ServerVoice]),
     /// The browser speaks. The voice of this computer speaks each sentence one time, to measure it.
     Browser,
 }
@@ -54,14 +54,14 @@ pub(super) enum Speech<'a> {
 /// The stored speech of a voice.
 struct Voice<'a> {
     cache: &'a SpeechCache,
-    id: &'a str,
+    voice: &'a ServerVoice,
     language: NarrationLanguage,
 }
 
 impl Voice<'_> {
     /// The file of the speech of `sentence`.
     fn file(&self, sentence: &SpokenSentence) -> Result<Vec<u8>, Diagnostic> {
-        let path = self.cache.folder.join(stored::hash(self.id, self.language, sentence)?);
+        let path = self.cache.folder.join(speech_hash(&key(self.voice, self.language, sentence)));
         self.cache.files.read(&path).map_err(|error| {
             let failure = Failure::of_file(&error, &format!("read {}", path.display()));
             Diagnostic::error(failure.message).code("thrown")
@@ -416,6 +416,11 @@ impl Checking {
             (Speech::Stored(..), _) => (voices, &look.narrator, None),
             (Speech::Browser, music) => (&live[..], &live[0], music.as_ref()),
         };
+        let mut known = match speech {
+            Speech::Stored(_, known) => known.to_vec(),
+            Speech::Browser => catalog::cloud_voices(language, vec![]),
+        };
+        known.retain(|one| voices.contains(&one.voice.id));
         let music = music.map(|SnapshotMusic { track, seed }| {
             let stems = stems::pick(track, seed).map_err(no_music)?.files;
             Ok::<_, Failed>(VideoMusic { track: track.clone(), stems })
@@ -423,10 +428,10 @@ impl Checking {
         let music = music.transpose()?;
 
         let (mut times, mut all_starts) = (BTreeMap::new(), BTreeMap::new());
-        for voice in voices {
+        for voice in &known {
             let (timelines, scenes, sounds) = match *speech {
-                Speech::Stored(cache) => {
-                    self.voiced(video, &Voice { cache, id: voice, language }, bed.as_ref())?
+                Speech::Stored(cache, _) => {
+                    self.voiced(video, &Voice { cache, voice, language }, bed.as_ref())?
                 }
                 Speech::Browser => self.measured(video)?,
             };
@@ -478,20 +483,20 @@ impl Checking {
                 chapters,
             });
             let file = file.map_err(|error| Failed::Isolate(error.to_string()))?;
-            times.insert(voice.clone(), folder.add(&file)?.name);
-            all_starts.insert(voice.clone(), starts(&timed.video.chapters, timed.video.end));
+            let id = &voice.voice.id;
+            times.insert(id.clone(), folder.add(&file)?.name);
+            all_starts.insert(id.clone(), starts(&timed.video.chapters, timed.video.end));
         }
 
         let picture = thumbnail.list_picture()?;
         let picture = folder.add_as(format!("{}.png", file_name(&picture)), &picture)?.name;
         let thumbnail = folder.scene(thumbnail)?;
-        let known = catalog::voices().iter().filter(|one| voices.iter().any(|id| id == one.id));
         let player = serde_json::to_value(PlayerVideo {
             id: id.clone(),
             title: loaded.title.clone(),
             language,
             narrator: narrator.clone(),
-            voices: known.map(catalog::Voice::for_player).collect(),
+            voices: known.into_iter().map(|one| one.voice).collect(),
             thumbnail,
             times,
         });
@@ -532,8 +537,9 @@ impl Checking {
         let folder = Folder::new(&*self.files, out.to_owned())?;
         let saved = if prebuilt {
             let cache = self.speech_cache()?;
-            self.speak(videos, None, &cache)?;
-            self.save(videos, &Speech::Stored(&cache), folder)?
+            let voices = catalog::cloud_voices(self.project.declared.json.language, vec![]);
+            self.speak(videos, &voices, None, &cache)?;
+            self.save(videos, &Speech::Stored(&cache, &voices), folder)?
         } else {
             self.save(videos, &Speech::Browser, folder)?
         };

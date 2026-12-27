@@ -854,9 +854,22 @@
     "answer": {
       "status": 405,
       "headers": {
-        "allow": "GET,POST"
+        "allow": "GET,HEAD,POST"
       },
       "body": ""
+    }
+  },
+  {
+    "name": "an endpoint of each method gets the body",
+    "method": "PUT",
+    "path": "/files/a",
+    "body": "the body",
+    "answer": {
+      "status": 200,
+      "headers": {
+        "content-type": "text/plain; charset=utf-8"
+      },
+      "body": "PUT a: the body"
     }
   },
   {
