@@ -32,9 +32,9 @@ impl GitBuild {
     pub(crate) async fn heads(&self, project: &ProjectId) -> sqlx::Result<Vec<Head>> {
         let rows = sqlx::query!(
             r#"SELECT DISTINCT builds."commit", builds.branch, drafts.name AS "name?"
-               FROM builds LEFT JOIN drafts
-                 ON drafts.project = builds.project AND drafts.branch = builds.branch
-               WHERE builds.project = $1 AND builds.branch <> 'main'"#,
+               FROM builds JOIN jobs ON jobs.id = job LEFT JOIN drafts
+                 ON drafts.project = jobs.project AND drafts.branch = builds.branch
+               WHERE jobs.project = $1 AND builds.branch <> 'main'"#,
             project.key(),
         )
         .fetch_all(&self.store.database)

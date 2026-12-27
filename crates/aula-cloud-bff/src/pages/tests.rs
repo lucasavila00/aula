@@ -10,9 +10,9 @@ use std::sync::{Arc, Mutex};
 use aula_cloud_git_build::{By, GitBuild, take_link_ids};
 use aula_cloud_s2s_contract::{CommitId, OneCommit, RepositoryId};
 use aula_cloud_store::activity::Actor;
+use aula_cloud_store::jobs::JobId;
 use aula_cloud_store::people::PersonId;
 use aula_cloud_store::projects::{Address, Owner, Project, ProjectId, Unarchived, lock};
-use aula_cloud_store::records::BuildId;
 use aula_cloud_store::settings::{Access, Limits};
 use aula_cloud_store::stored::{RESULTS, SITES, SiteFile};
 use aula_contract::{NarrationLanguage, PLAYS, TEXTS};
@@ -214,7 +214,7 @@ impl Install {
 
     /// The path of the page of the published video `video` of the project at `address`.
     pub async fn video(&self, address: &str, video: &str) -> String {
-        let sites = r#"SELECT site FROM builds JOIN versions USING (project, "commit")
+        let sites = r#"SELECT site FROM builds JOIN jobs ON id = job JOIN versions USING (project, "commit")
                          JOIN project_addresses USING (project) WHERE address = $1 ORDER BY number DESC"#;
         let sites: Vec<String> = sqlx::query_scalar(sites)
             .bind(address)
@@ -319,7 +319,7 @@ impl Install {
     /// A build of a commit that passed, with one video that has the chapters `chapters`.
     pub async fn passed(&self, branch: &str, commit: &str, at: &str, chapters: Value) {
         let project = self.id("finance").await;
-        let id = BuildId::of(&project, commit, 1);
+        let id = JobId::of_build(&project, commit, 1);
         let of_git = CommitId::parse(commit).unwrap();
         // The commit of the sign-in tests is not in git.
         let of_git = OneCommit { repository: project.repository().clone(), commit: of_git };
@@ -368,8 +368,11 @@ impl Install {
         let site: SiteFile = serde_json::from_value(site).unwrap();
         let of_build = self.keeps(SITES, &site).await;
         sqlx::query(
-            r#"INSERT INTO builds (id, project, branch, "commit", subject, n, state, site, pushed_by, platform, created_at, ended_at, result)
-               VALUES ($1, $2, $3, $4, $8, 1, 'passed', $5, 'ana', 'mcp', $6::TIMESTAMPTZ, $6::TIMESTAMPTZ, $7)"#,
+            r#"WITH job AS (
+                 INSERT INTO jobs (id, kind, project, asked_by, platform, state, created_at, ended_at)
+                 VALUES ($1, 'build', $2, 'ana', 'mcp', 'passed', $6::TIMESTAMPTZ, $6::TIMESTAMPTZ)
+               )
+               INSERT INTO builds (job, branch, "commit", subject, n, site, result) VALUES ($1, $3, $4, $8, 1, $5, $7)"#,
         )
         .bind(&id)
         .bind(project.key())
@@ -750,7 +753,7 @@ async fn a_project_with_a_version_and_a_draft() {
 
     // The way up of a commit and of a build. Only code mode has the tab Builds. A commit that is not the newest
     // of its push has no build, as `first` and `third` here.
-    install.sql("DELETE FROM builds WHERE branch = 'ana/bonds'").await;
+    install.sql("DELETE FROM jobs USING builds WHERE job = id AND branch = 'ana/bonds'").await;
     let third = install.commit("ana/more-bonds", "third").await;
     let level = |title: &str, href: &str| {
         let level = json!({ "title": title, "href": href });
@@ -798,10 +801,16 @@ async fn a_project_with_a_version_and_a_draft() {
     // A retry of `second` that failed: it is newer than the build of `third`.
     install
         .sql(
-            r#"INSERT INTO builds (id, project, branch, "commit", subject, n, state, pushed_by, platform, created_at, ended_at, result)
-               SELECT replace(id, '/1', '/2'), project, branch, "commit", subject, 2, 'failed', 'ana', 'web',
-                      '2026-12-04T11:00:00.000Z', '2026-12-04T11:00:00.000Z', result
-               FROM builds WHERE branch = 'ana/more-bonds' AND created_at < '2026-12-04T10:00:00.000Z'"#,
+            r#"WITH old AS (
+                 SELECT * FROM builds JOIN jobs ON id = job
+                 WHERE branch = 'ana/more-bonds' AND created_at < '2026-12-04T10:00:00.000Z'
+               ), new AS (
+                 INSERT INTO jobs (id, kind, project, asked_by, platform, state, created_at, ended_at)
+                 SELECT replace(id, '/1', '/2'), kind, project, 'ana', 'web', 'failed',
+                   '2026-12-04T11:00:00.000Z', '2026-12-04T11:00:00.000Z' FROM old
+               )
+               INSERT INTO builds (job, branch, "commit", subject, n, result)
+               SELECT replace(id, '/1', '/2'), branch, "commit", subject, 2, result FROM old"#,
         )
         .await;
     let props = install.page("/projects/finance/drafts/ana/more-bonds").await.1;
@@ -1085,7 +1094,7 @@ async fn a_draft_fixes_a_comment_and_removes_the_paragraph_of_another() {
     install
         .sql(
             r#"DELETE FROM versions WHERE number = (SELECT max(number) FROM versions);
-               DELETE FROM builds WHERE branch = 'main' AND "commit" NOT IN (SELECT "commit" FROM versions)"#,
+               DELETE FROM jobs USING builds WHERE job = id AND branch = 'main' AND "commit" NOT IN (SELECT "commit" FROM versions)"#,
         )
         .await;
     install.git_build.follow_git(None).await.unwrap();
@@ -2095,7 +2104,7 @@ async fn the_activity_of_all_projects() {
     for text in ["Intro", "second", "third"] {
         commit = install.push("intro", text);
         install.git_build.follow_git(None).await.unwrap();
-        let build = BuildId::of(&project, &commit, 1);
+        let build = JobId::of_build(&project, &commit, 1);
         crate::builds::ended(&install.server, &build).await.unwrap();
     }
     for _ in 0..2 {
@@ -2192,10 +2201,16 @@ async fn the_builds_are_in_pages() {
     install.passed("ana/bonds", &first, "2026-12-01T10:00:00.000Z", chapters).await;
     // Two builds have each time.
     let add = async |from: i64, to: i64| {
-        let rows = r#"INSERT INTO builds (id, project, branch, "commit", subject, n, state, site, pushed_by, platform, created_at, ended_at, result)
-             SELECT 'copy-' || lpad(i::TEXT, 3, '0'), project, branch, 'copy-' || i, i::TEXT, 1, 'passed', site, pushed_by,
-               platform, created_at + (i / 2) * interval '1 minute', ended_at, result
-             FROM builds, generate_series($1::BIGINT, $2::BIGINT) AS i WHERE "commit" = $3"#;
+        let rows = r#"WITH copy AS (
+               SELECT 'copy-' || lpad(i::TEXT, 3, '0') AS copy, i, jobs.*, builds.*
+               FROM builds JOIN jobs ON id = job, generate_series($1::BIGINT, $2::BIGINT) AS i WHERE "commit" = $3
+             ), job AS (
+               INSERT INTO jobs (id, kind, project, asked_by, platform, state, created_at, ended_at)
+               SELECT copy, kind, project, asked_by, platform, state, created_at + (i / 2) * interval '1 minute', ended_at
+               FROM copy
+             )
+             INSERT INTO builds (job, branch, "commit", subject, n, site, result)
+             SELECT copy, branch, 'copy-' || i, i::TEXT, 1, site, result FROM copy"#;
         let rows = sqlx::query(rows).bind(from).bind(to).bind(&first);
         rows.execute(&install.server.store.database).await.unwrap();
     };
@@ -2229,7 +2244,7 @@ async fn the_builds_are_in_pages() {
         let back = show(&back["previousCursor"]).await;
         assert_eq!((subjects(&back), &back["previousCursor"]), (rows(125, 76), &json!(null)));
         install
-            .sql("DELETE FROM builds WHERE subject IN ('121', '122', '123', '124', '125')")
+            .sql("DELETE FROM jobs USING builds WHERE job = id AND subject IN ('121', '122', '123', '124', '125')")
             .await;
     }
 }

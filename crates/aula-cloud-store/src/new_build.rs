@@ -1,4 +1,4 @@
-//! A new row of `builds`, and the hourly limit of a person. The queue then finds the row, and each side can write one.
+//! A new build, with its job, and the hourly limit of a person. The queue then finds the job, and each side can write one.
 //! `docs/adr/39-cloud-build-states.md` has the states.
 
 use std::num::NonZeroU32;
@@ -7,15 +7,14 @@ use aula_cloud_contract::BuildState;
 use aula_cloud_s2s_contract::CommitId;
 use aula_contract::Finding;
 use chrono::TimeDelta;
-use serde_json::json;
 use sqlx::PgConnection;
 
 use crate::activity::{Action, Actor, Draft, record};
 use crate::bucket::Bucket;
+use crate::jobs::{JobId, JobKind, tell_end};
 use crate::log::{self, Log, QUEUE};
 use crate::people::PersonId;
 use crate::projects::ProjectId;
-use crate::records::BuildId;
 use crate::stored::{BuildResult, StepTime};
 use crate::{Failure, Store};
 
@@ -43,9 +42,9 @@ pub struct Order {
 }
 
 impl Order {
-    /// The id of the build.
-    pub fn id(&self) -> BuildId {
-        BuildId::of(&self.project, self.commit.as_str(), self.n)
+    /// The id of the build, and of its job.
+    pub fn id(&self) -> JobId {
+        JobId::of_build(&self.project, self.commit.as_str(), self.n)
     }
 }
 
@@ -57,7 +56,7 @@ pub enum Queued {
     Refused(BuildResult),
 }
 
-/// Writes the row of the build in its own transaction (`insert`). `most` is `buildsPerPersonPerHour`. Gives whether the build has its row.
+/// Writes the rows of the build in its own transaction (`insert`). `most` is `buildsPerPersonPerHour`. Gives whether the build has its rows.
 pub async fn start(
     store: &Store,
     order: Order,
@@ -74,13 +73,13 @@ pub async fn start(
     };
     change.commit().await?;
     if let Queued::Refused(refused) = queued {
-        tell_end(&id, BuildState::Refused, &refused);
+        tell_end(JobKind::Build, &id, BuildState::Refused, &refused.errors, &refused.steps);
     }
     Ok(true)
 }
 
-/// Writes the row of the build, when it is the next build of its commit and each other one is ended. Over the
-/// hourly limit `most` of the person, it ends as refused. `None`: the build has no row. `subject` is the first
+/// Writes the rows of the build, when it is the next build of its commit and each other one is ended. Over the
+/// hourly limit `most` of the person, it ends as refused. `None`: the build has no rows. `subject` is the first
 /// line of the message of the commit.
 pub async fn insert(
     bucket: &Bucket,
@@ -109,31 +108,41 @@ pub async fn insert(
         None => None,
     };
     let inserted = sqlx::query!(
-        r#"INSERT INTO builds (id, project, branch, "commit", n, state, error, result, pushed_by, platform, subject, created_at, queued_at, ended_at)
-           SELECT $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, now(),
+        r#"INSERT INTO jobs (id, kind, project, asked_by, platform, state, error, created_at, queued_at, ended_at)
+           SELECT $1, $2, $3, $4, $5, $6, $7, now(),
              CASE $6 WHEN 'queued' THEN now() END, CASE $6 WHEN 'refused' THEN now() END
-           WHERE $5 = 1 + (SELECT COALESCE(MAX(n), 0) FROM builds
-               WHERE project = $2 AND "commit" = $4)
-             AND NOT EXISTS (SELECT 1 FROM builds WHERE project = $2 AND "commit" = $4
-               AND state IN ('queued', 'running'))
+           WHERE $9 = 1 + (SELECT COALESCE(MAX(n), 0) FROM builds JOIN jobs ON jobs.id = job
+               WHERE project = $3 AND "commit" = $8)
+             AND NOT EXISTS (SELECT 1 FROM builds JOIN jobs ON jobs.id = job
+               WHERE project = $3 AND "commit" = $8 AND state IN ('queued', 'running'))
            ON CONFLICT DO NOTHING"#,
         id.key(),
+        JobKind::Build as JobKind,
         order.project.key(),
-        order.branch,
-        commit,
-        order.n,
-        state,
-        error,
-        result,
         by.person.key(),
         platform,
-        subject,
+        state,
+        error,
+        commit,
+        order.n,
     )
     .execute(&mut *change)
     .await?;
     if inserted.rows_affected() == 0 {
         return Ok(None);
     }
+    sqlx::query!(
+        r#"INSERT INTO builds (job, branch, "commit", subject, n, result)
+           VALUES ($1, $2, $3, $4, $5, $6)"#,
+        id.key(),
+        order.branch,
+        commit,
+        subject,
+        order.n,
+        result,
+    )
+    .execute(&mut *change)
+    .await?;
     let draft = Draft::of(&mut *change, &order.project, &order.branch).await?;
     let action = match cause {
         Cause::Retried => Action::BuildRetried(draft),
@@ -161,7 +170,7 @@ async fn over_limit(
     .await?;
     let hour = sqlx::query!(
         r#"SELECT COUNT(*) AS "started!", MIN(queued_at) AS oldest
-           FROM builds WHERE pushed_by = $1 AND NOT by_queue
+           FROM jobs WHERE kind = 'build' AND asked_by = $1 AND NOT by_queue
              AND queued_at >= now() - interval '1 hour'"#,
         person.key(),
     )
@@ -179,16 +188,4 @@ async fn over_limit(
         email,
         after.unwrap_or_default(),
     ))))
-}
-
-/// Tells the log of the server that the row of the build `id` ended with `state`.
-pub fn tell_end(id: &BuildId, state: BuildState, result: &BuildResult) {
-    let log = json!({
-        "message": "aula-cloud build ended",
-        "build": id.key(),
-        "result": state,
-        "errors": result.errors,
-        "steps": result.steps,
-    });
-    println!("{log}");
 }

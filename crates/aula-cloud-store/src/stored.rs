@@ -28,8 +28,8 @@ pub struct BuildResult {
     pub steps: Vec<StepTime>,
 }
 
-/// The time of one step of a build.
-#[derive(Debug, Deserialize, Serialize)]
+/// The time of one step of a job.
+#[derive(Clone, Debug, Deserialize, Serialize)]
 pub struct StepTime {
     /// The name of the step: `npm ci`.
     pub step: String,

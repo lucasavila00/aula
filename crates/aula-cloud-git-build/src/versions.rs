@@ -2,6 +2,7 @@
 
 use aula_cloud_s2s_contract::{Publish, Version};
 use aula_cloud_store::activity::{Action, Actor, Draft, record};
+use aula_cloud_store::jobs::JobKind;
 use aula_cloud_store::new_build::Order;
 use aula_cloud_store::projects::{self, ProjectId};
 use aula_cloud_store::records::{self, ShownBuild, current, not_publishable, open_threads};
@@ -114,7 +115,7 @@ impl GitBuild {
         let Version { number, source, commit: main, draft, published_by, .. } = version;
         let of_draft = Draft::of(&mut *change, project, draft).await?;
         let passed = sqlx::query!(
-            r#"SELECT site AS "site!", result, warnings FROM builds
+            r#"SELECT site AS "site!", result, warnings FROM builds JOIN jobs ON jobs.id = job
                WHERE project = $1 AND "commit" = $2 AND state = 'passed' ORDER BY n DESC LIMIT 1"#,
             project.key(),
             source.as_str(),
@@ -152,23 +153,31 @@ impl GitBuild {
         .id();
         let (main, platform) = (main.as_str(), by.column());
         let inserted = sqlx::query!(
-            r#"INSERT INTO builds (id, project, branch, "commit", n, state, site, warnings, result, pushed_by, platform, subject, created_at, ended_at)
-               VALUES ($1, $2, 'main', $3, 1, 'passed', $4, $5, $6, $7, $8, $9, now(), now()) ON CONFLICT DO NOTHING"#,
+            "INSERT INTO jobs (id, kind, project, asked_by, platform, state, created_at, ended_at)
+             VALUES ($1, $2, $3, $4, $5, 'passed', now(), now()) ON CONFLICT DO NOTHING",
             id.key(),
+            JobKind::Build as JobKind,
             project.key(),
-            main,
-            passed.site,
-            passed.warnings,
-            passed.result,
             by.person.key(),
             platform,
-            version.title,
         )
         .execute(&mut *change)
         .await?;
         if inserted.rows_affected() == 0 {
             return Ok(Ok(false));
         }
+        sqlx::query!(
+            r#"INSERT INTO builds (job, branch, "commit", subject, n, site, result, warnings)
+               VALUES ($1, 'main', $2, $3, 1, $4, $5, $6)"#,
+            id.key(),
+            main,
+            version.title,
+            passed.site,
+            passed.result,
+            passed.warnings,
+        )
+        .execute(&mut *change)
+        .await?;
         sqlx::query!(
             r#"INSERT INTO versions (project, number, "commit", draft, source, title, published_by, published_at, summary)
                VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)"#,
@@ -197,7 +206,7 @@ async fn site_before(
     number: usize,
 ) -> Result<Option<String>, Failure> {
     let before = sqlx::query_scalar!(
-        r#"SELECT site AS "site!" FROM builds JOIN versions USING (project, "commit")
+        r#"SELECT site AS "site!" FROM builds JOIN jobs ON jobs.id = job JOIN versions USING (project, "commit")
            WHERE project = $1 AND number = $2 AND state = 'passed' ORDER BY n DESC LIMIT 1"#,
         project.key(),
         i64::try_from(number)? - 1,

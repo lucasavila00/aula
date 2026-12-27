@@ -67,12 +67,12 @@ impl Server {
             // The build that is right before that page. `None`: it is the first page.
             Ok(Asked::Before(build)) => {
                 sqlx::query_scalar!(
-                    r#"SELECT id FROM builds WHERE (project = $1
+                    r#"SELECT id FROM builds JOIN jobs ON jobs.id = job WHERE (project = $1
                          OR ($1 IS NULL AND state NOT IN ('queued', 'running')
                            AND project IN (SELECT id FROM projects WHERE archived_at IS NULL)))
-                         AND n = (SELECT MAX(n) FROM builds AS other
-                           WHERE other.project = builds.project AND other."commit" = builds."commit")
-                         AND (created_at, id) > (SELECT created_at, id FROM builds WHERE id = $2)
+                         AND n = (SELECT MAX(other.n) FROM builds AS other JOIN jobs AS its ON its.id = other.job
+                           WHERE its.project = jobs.project AND other."commit" = builds."commit")
+                         AND (created_at, id) > (SELECT created_at, id FROM jobs WHERE id = $2)
                        ORDER BY created_at, id LIMIT 1 OFFSET $3"#,
                     project,
                     build,
@@ -87,10 +87,10 @@ impl Server {
             r#"WHERE (project = $1
                  OR ($1 IS NULL AND state NOT IN ('queued', 'running')
                    AND project IN (SELECT id FROM projects WHERE archived_at IS NULL)))
-                 AND n = (SELECT MAX(n) FROM builds AS other
-                   WHERE other.project = builds.project AND other."commit" = builds."commit")
+                 AND n = (SELECT MAX(other.n) FROM builds AS other JOIN jobs AS its ON its.id = other.job
+                   WHERE its.project = jobs.project AND other."commit" = builds."commit")
                  AND ($2::TEXT IS NULL
-                   OR (created_at, id) < (SELECT created_at, id FROM builds WHERE id = $2))
+                   OR (created_at, id) < (SELECT created_at, id FROM jobs WHERE id = $2))
                ORDER BY created_at DESC, id DESC LIMIT $3"#,
             project,
             after,

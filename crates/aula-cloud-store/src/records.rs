@@ -18,36 +18,19 @@ use sqlx::postgres::{PgTypeInfo, PgValueRef};
 use sqlx::{Decode, PgExecutor, Postgres, Result, Type};
 
 use crate::Store;
+use crate::jobs::JobId;
 use crate::projects::{Address, ProjectId};
-
-/// The id of a build: `<project id>@<commit>/<n>`. It is only for the database and the files, so it has no
-/// `Display`: `Build::name` is for people and agents.
-#[derive(Clone, Debug, PartialEq, Eq, sqlx::Type)]
-#[sqlx(transparent)]
-pub struct BuildId(String);
-
-impl BuildId {
-    /// The id of the build `n` of the commit `commit`.
-    pub fn of(project: &ProjectId, commit: &str, n: i64) -> Self {
-        Self(format!("{}@{commit}/{n}", project.key()))
-    }
-
-    /// The id as the database, the keys of the files and the log have it.
-    pub fn key(&self) -> &str {
-        &self.0
-    }
-}
 
 /// `<main address>@<commit>/<n>`: what people and agents call the build `n` of a commit.
 pub fn build_name(address: &Address, commit: &str, n: i64) -> String {
     format!("{address}@{commit}/{n}")
 }
 
-/// A row of `builds`.
+/// A build: a row of `builds`, and that of its job.
 #[derive(Clone)]
 pub struct Build {
-    /// Its id.
-    pub id: BuildId,
+    /// The id of its job.
+    pub id: JobId,
     /// Its project.
     pub project: ProjectId,
     /// The branch of its draft, or `main`.
@@ -62,7 +45,7 @@ pub struct Build {
     pub n: i64,
     /// Its state.
     pub state: BuildState,
-    /// The place of a build that waits: 1 for the next one that starts. It counts the builds of all the projects.
+    /// The place of a build that waits: 1 for the next one that starts. It counts the jobs of all the projects.
     pub place: Option<i64>,
     /// The step that runs, or the last one.
     pub step: Option<String>,
@@ -141,7 +124,7 @@ impl<'a> ShownBuild<'a> {
     }
 }
 
-/// The column `state` of `builds`: the text of a `BuildState`.
+/// The column `state` of `jobs`: the text of a `BuildState`.
 pub struct StateColumn(BuildState);
 
 impl Type<Postgres> for StateColumn {
@@ -280,23 +263,23 @@ macro_rules! versions {
     };
 }
 
-/// The rows of `builds` of the end of a query. The column `place` has the order of `take` of the queue.
+/// The builds of the end of a query, which can name each column of `builds` and of `jobs`. The column `place` has the order of `take` of the queue.
 #[macro_export]
 macro_rules! builds {
     ($end:literal $(, $value:expr)* $(,)?) => {
         sqlx::query_as!(
             $crate::records::Build,
-            r#"SELECT id AS "id: aula_cloud_store::records::BuildId", project AS "project: aula_cloud_store::projects::ProjectId", branch, "commit", subject,
-                 (SELECT number FROM versions WHERE versions.project = builds.project
+            r#"SELECT id AS "id: aula_cloud_store::jobs::JobId", project AS "project: aula_cloud_store::projects::ProjectId", branch, "commit", subject,
+                 (SELECT number FROM versions WHERE versions.project = jobs.project
                    AND versions."commit" = builds."commit" AND builds.branch = 'main') AS version, n,
                  state AS "state: aula_cloud_store::records::StateColumn",
                  CASE WHEN state = 'queued' THEN (SELECT place FROM (
                    SELECT id, ROW_NUMBER() OVER (ORDER BY moved_at DESC NULLS LAST, queued_at, id) AS place
-                   FROM builds WHERE state = 'queued'
-                 ) AS waiting WHERE waiting.id = builds.id) END AS place, step, site, result, error, warnings,
-                 (SELECT email FROM people WHERE people.id = pushed_by) AS "person!",
+                   FROM jobs WHERE state = 'queued'
+                 ) AS waiting WHERE waiting.id = jobs.id) END AS place, step, site, result, error, warnings,
+                 (SELECT email FROM people WHERE people.id = asked_by) AS "person!",
                  platform, created_at, started_at, ended_at,
-                 (SELECT email FROM people WHERE people.id = stopped_by) AS stopped_by FROM builds "# + $end,
+                 (SELECT email FROM people WHERE people.id = stopped_by) AS stopped_by FROM builds JOIN jobs ON jobs.id = builds.job "# + $end,
             $($value),*
         )
     };
@@ -410,7 +393,7 @@ impl Store {
     }
 
     /// The build with this id.
-    pub async fn build(&self, id: &BuildId) -> Result<Option<Build>> {
+    pub async fn build(&self, id: &JobId) -> Result<Option<Build>> {
         builds!("WHERE id = $1", id.key()).fetch_optional(&self.database).await
     }
 

@@ -1047,10 +1047,12 @@ async fn anyone_sees_the_published_videos_of_a_listed_project_and_nothing_else()
 impl Finance {
     /// Gives the published version a second build that passed, with another site, as a Retry does: its hash.
     async fn retries(&self) -> String {
-        let copy = r#"INSERT INTO builds (id, project, branch, "commit", subject, n, state, site, result, pushed_by, platform, created_at, ended_at)
-               SELECT id || '-retried', project, branch, "commit", subject, 2, state, site, result, pushed_by, platform,
-                 now(), now()
-               FROM builds WHERE "commit" = $1"#;
+        let copy = r#"WITH old AS (SELECT * FROM builds JOIN jobs ON id = job WHERE "commit" = $1), new AS (
+                 INSERT INTO jobs (id, kind, project, asked_by, platform, state, created_at, ended_at)
+                 SELECT id || '-retried', kind, project, asked_by, platform, state, now(), now() FROM old
+               )
+               INSERT INTO builds (job, branch, "commit", subject, n, site, result)
+               SELECT id || '-retried', branch, "commit", subject, 2, site, result FROM old"#;
         let database = &self.install.server.store.database;
         sqlx::query(copy).bind(&self.main).execute(database).await.unwrap();
         let first = r#"UPDATE builds SET site = $1 WHERE "commit" = $2 AND n = 1"#;
@@ -1076,11 +1078,15 @@ impl Finance {
             video.link_id = link_id[..22].to_owned();
         }
         let of_build = install.keeps(SITES, &site).await;
-        let from = BuildId::of(&ProjectId::of(self.project.clone()), &self.main, 1);
-        let build = BuildId::of(&id, &self.main, 1);
+        let from = JobId::of_build(&ProjectId::of(self.project.clone()), &self.main, 1);
+        let build = JobId::of_build(&id, &self.main, 1);
         sqlx::query(
-            r#"INSERT INTO builds (id, project, branch, "commit", subject, n, state, site, result, pushed_by, platform, created_at, ended_at)
-               SELECT $1, $2, branch, "commit", subject, n, state, $4, result, pushed_by, platform, created_at, ended_at FROM builds WHERE id = $3"#,
+            r#"WITH new AS (
+                 INSERT INTO jobs (id, kind, project, asked_by, platform, state, created_at, ended_at)
+                 SELECT $1, kind, $2, asked_by, platform, state, created_at, ended_at FROM jobs WHERE id = $3
+               )
+               INSERT INTO builds (job, branch, "commit", subject, n, site, result)
+               SELECT $1, branch, "commit", subject, n, $4, result FROM builds WHERE job = $3"#,
         )
         .bind(&build)
         .bind(id.key())
