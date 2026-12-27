@@ -161,14 +161,7 @@ function FileRow({
       <Table.Cell className="wrap-anywhere upto640:hidden">{actorOf(row)}</Table.Cell>
       <Table.Cell className="whitespace-nowrap upto640:hidden">{time}</Table.Cell>
       <Table.Cell>
-        <FileState
-          capabilities={capabilities}
-          org={org}
-          address={address}
-          archived={archived}
-          row={row}
-          back={back}
-        />
+        <FileState capabilities={capabilities} org={org} address={address} archived={archived} row={row} back={back} />
       </Table.Cell>
     </Table.Row>
   );
@@ -191,11 +184,7 @@ function Filter({
       <span className="wrap-anywhere">{text}</span>
       <Link
         render={
-          <InertiaLink
-            capabilities={capabilities}
-            to="/{org}/projects/{address}/downloads"
-            params={{ org, address }}
-          />
+          <InertiaLink capabilities={capabilities} to="/{org}/projects/{address}/downloads" params={{ org, address }} />
         }
       >
         Show all the files

@@ -90,8 +90,7 @@ function Did({
   if (platform !== "mcp" || !codeMode) return "closed it";
   return (
     <>
-      closed it with the commit{" "}
-      <CommitRef capabilities={capabilities} org={org} address={address} commit={commit} />
+      closed it with the commit <CommitRef capabilities={capabilities} org={org} address={address} commit={commit} />
     </>
   );
 }
