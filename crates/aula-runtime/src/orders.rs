@@ -10,7 +10,6 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::rc::Rc;
 use std::sync::Arc;
-use std::sync::atomic::Ordering;
 use std::time::Duration;
 use std::{env, fs, thread};
 
@@ -191,7 +190,7 @@ fn each_start_order_gives_the_same_files_and_texts() {
     let build = |seed| {
         // Each build predicts the times again.
         *kept.times.lock().expect("no panic") = Times::default();
-        kept.gate.shuffle.store(seed, Ordering::Relaxed);
+        kept.queue.shuffle(seed);
         let (stdout, stderr) = <(Rc<RefCell<String>>, Rc<RefCell<String>>)>::default();
         let host = InMemory {
             env: Env {

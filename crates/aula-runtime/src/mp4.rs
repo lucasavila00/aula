@@ -6,7 +6,7 @@ use std::process::Command;
 use std::sync::Arc;
 
 use aula_check::export::{
-    ClipFile, ExportOptions, VideoFormat, clip_input, export_plan, export_sync,
+    ClipFile, ExportChapter, ExportOptions, VideoFormat, clip_input, export_plan, export_sync,
 };
 use aula_check::types::SnapshotLook;
 use aula_command::Captions;
@@ -14,17 +14,16 @@ use aula_contract::NarrationLanguage;
 use aula_diagnostic::Diagnostic;
 use aula_narration::captions::CaptionedVideo;
 use aula_stage::music;
+use cached_jobs::in_order;
 use futures_util::future::LocalBoxFuture;
 
 use crate::Files;
 use crate::chapters::Failed;
 use crate::draw::{Encoder, Scene, clip, clip_memory, make_folder, write};
 use crate::ffmpeg::{Ran, Stop};
-use crate::gate::MORE;
 use crate::host::{Failure, remove};
+use crate::jobs::{Done, Job, MORE, Place, Runner, too_large, wrong_kind};
 use crate::kept::Kept;
-use crate::order::{Layer, Order};
-use crate::runner::{Runner, in_order};
 
 /// The arguments of an ffmpeg that writes only errors, and asks nothing.
 const QUIET: [&str; 5] = ["-hide_banner", "-loglevel", "error", "-nostdin", "-y"];
@@ -60,7 +59,8 @@ impl Drop for WorkFolder<'_> {
 pub fn holds_clip(kept: &Kept, format: VideoFormat) -> Result<(), Diagnostic> {
     let what = format!("a chapter at --resolution {}", format.height);
     let fix = format!("use a lower --resolution, {MORE}");
-    kept.gate.holds(&what, clip_memory(format), &fix)
+    let held = kept.queue.holds(&what, clip_memory(format));
+    held.map_err(|error| too_large(&error, &fix))
 }
 
 /// The ffmpeg on the PATH.
@@ -107,6 +107,31 @@ pub fn heard(mut ffmpeg: Command, stop: &Stop, file: &str) -> Result<bool, Faile
     }
     let error = format!("ffmpeg cannot read the clip {file} as an MP4, WebM, WAV or MP3 file");
     Err(Diagnostic::error(error).code("api-error").hint("save the clip again as MP4").into())
+}
+
+/// The clip `file` with its `picture`, and whether it has sound.
+pub fn probe(
+    ffmpeg: Command,
+    stop: &Stop,
+    file: String,
+    picture: Option<String>,
+) -> Result<ClipFile, Failed> {
+    let heard = heard(ffmpeg, stop, &file)?;
+    Ok(ClipFile { file, picture, heard })
+}
+
+/// Makes the video of `chapter`. `ffmpeg` has its arguments. `did` gets each frame.
+pub fn render(
+    ffmpeg: Command,
+    stop: &Stop,
+    scene: &Scene,
+    chapter: &ExportChapter,
+    format: VideoFormat,
+    did: &dyn Fn(Did),
+) -> Result<(), Failed> {
+    let size = (format.width as u16, format.height as u16);
+    let encoder = Encoder { ffmpeg, stop };
+    started(clip(scene, chapter, size, encoder, &|| did(Did::Frame))?)?.passed()
 }
 
 /// What a video shows and says.
@@ -163,14 +188,12 @@ impl Mp4<'_> {
         let Self { out, format, captions } = *self;
         let clips =
             in_order(film.clips.into_iter().enumerate().map(async |(at, (file, picture))| {
-                let (command, stop) = (ffmpeg.with(&[]).await?, Arc::clone(&ffmpeg.stop));
-                let work = move || {
-                    let heard = heard(command, &stop, &file)?;
-                    Ok(ClipFile { file, picture, heard })
-                };
-                runner
-                    .run(Order { sentence: at, ..Order::first(Layer::Render) }, PROBE_MEMORY, work)
-                    .await
+                let place = Place { sentence: at, ..Place::default() };
+                let job = Job::Probe { ffmpeg: ffmpeg.with(&[]).await?, file, picture };
+                match runner.run(place, job).await? {
+                    Done::Clip(clip) => Ok(clip),
+                    _ => Err(wrong_kind()),
+                }
             }));
         let clips = clips.await?;
         let plan = export_plan(
@@ -189,18 +212,14 @@ impl Mp4<'_> {
         );
         let sound = aula_media::float_wav(film.sound, music::RATE as u32);
         write(files, Path::new(&plan.audio), &sound)?;
-        let size = (format.width as u16, format.height as u16);
         let videos = plan.chapters.into_iter().zip(film.scenes).enumerate();
         let videos = videos.map(async |(at, (chapter, scene))| {
             let mut command = ffmpeg.with(&QUIET).await?;
             command.args(&chapter.ffmpeg);
-            let (scene, stop, did) = (Arc::clone(scene), Arc::clone(&ffmpeg.stop), Arc::clone(did));
-            let work = move || {
-                let encoder = Encoder { ffmpeg: command, stop: &stop };
-                started(clip(&scene, &chapter, size, encoder, &|| did(Did::Frame))?)?.passed()
-            };
-            let order = Order { chapter: at, ..Order::first(Layer::Render) };
-            runner.run(order, clip_memory(format), work).await
+            let (scene, did) = (Arc::clone(scene), Arc::clone(did));
+            let place = Place { chapter: at, ..Place::default() };
+            let job = Job::Render { ffmpeg: command, scene, chapter, format, did };
+            runner.run(place, job).await
         });
         // The other programs end before the work folder goes.
         in_order(videos).await.inspect_err(|_| ffmpeg.stop.end())?;

@@ -8,7 +8,7 @@ import { asTimeGoes, brush, description, edges, pixels, shapes, START, tree, TUR
 const SAMPLE = "../../crates/aula-scene/src/sample.rs";
 const RENDER = "../../crates/aula-render/src/lib.rs";
 const DRAW = "../../crates/aula-runtime/src/draw.rs";
-const RUNNER = "../../crates/aula-runtime/src/runner.rs";
+const JOBS = "../../crates/aula-runtime/src/jobs.rs";
 const PAINT = "../../packages/aula-player/src/render/render-task.ts";
 const SAMPLER = "../../crates/aula-sampler/src/lib.rs";
 const GOLDEN = "../../packages/web-tests/tests/golden.spec.ts";
@@ -149,7 +149,7 @@ export default AulaChapter({
       ),
 
       paragraph`the painter in the aula program draws many pictures at the same time.`({
-        sources: [RENDER, DRAW, RUNNER],
+        sources: [RENDER, DRAW, JOBS],
       }),
       say`One painter is in the aula program, and draws the small pictures that the agent looks at.`,
       show`the card fades out; the pixels become small and are the first picture of a sheet; the brush draws the other five pictures of the sheet, and the robot comes in at the right``100%`(

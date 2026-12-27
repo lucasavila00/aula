@@ -5,8 +5,8 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use crate::gate::Gate;
 use crate::isolates::ISOLATE_MEMORY;
+use crate::jobs::{NO_WORK, Queue};
 use crate::times::Times;
 use crate::types::client::Open;
 use crate::voice::Models;
@@ -23,7 +23,7 @@ pub struct Kept {
     /// The `tsc` of each project.
     pub(crate) open: Open,
     /// Which work of the runs starts next.
-    pub(crate) gate: Arc<Gate>,
+    pub(crate) queue: Arc<Queue>,
     last_run: AtomicU64,
 }
 
@@ -36,7 +36,7 @@ impl Kept {
             models: Models::default(),
             times: Mutex::default(),
             open: Open::default(),
-            gate: Arc::new(Gate::new(cores.max(1) as usize, max_memory, ISOLATE_MEMORY)),
+            queue: Arc::new(Queue::new(cores.max(1) as usize, max_memory, NO_WORK, ISOLATE_MEMORY)),
             last_run: AtomicU64::new(0),
         }
     }

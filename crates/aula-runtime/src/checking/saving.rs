@@ -30,21 +30,20 @@ use aula_stage::EmbedKind;
 use aula_stage::chapter::FPS;
 use aula_stage::music::Bed;
 use aula_stage::timeline::{Time, Timed, VideoChapter};
+use cached_jobs::in_order;
 use serde_json::{Value, to_vec};
 use sha2::{Digest as _, Sha256};
 use tokio::sync::OnceCell;
 
-use super::export::{drawn, mix_memory, mixed, no_music};
+use super::export::{drawn, mixed, no_music};
 use super::speaking::{SpeechCache, key, narrated_line};
 use super::{Checking, Written};
 use crate::Files;
 use crate::chapters::{Failed, Steps};
 use crate::draw::{Scene, make_folder, write};
 use crate::host::Failure;
-use crate::order::{Layer, Order};
+use crate::jobs::{DRAW, Done, Job, Place, wrong_kind};
 use crate::run::Printed;
-use crate::runner::in_order;
-use crate::voice::SENTENCE_MEMORY;
 
 /// The seconds of a scene of the texts of the slides that show one paragraph.
 const TEXT_SECONDS: f64 = 0.1;
@@ -60,13 +59,13 @@ pub(super) enum Speech<'a> {
 
 /// The stored speech of a voice.
 #[derive(Clone)]
-pub(super) struct Voice {
-    pub cache: Arc<SpeechCache>,
-    pub voice: ServerVoice,
-    pub language: NarrationLanguage,
+pub struct StoredVoice {
+    pub(super) cache: Arc<SpeechCache>,
+    pub(super) voice: ServerVoice,
+    pub(super) language: NarrationLanguage,
 }
 
-impl Voice {
+impl StoredVoice {
     /// The file of the speech of `sentence`.
     fn file(&self, sentence: &SpokenSentence) -> Result<Vec<u8>, Diagnostic> {
         let path = self.cache.folder.join(speech_hash(&key(&self.voice, self.language, sentence)));
@@ -77,7 +76,7 @@ impl Voice {
     }
 
     /// The time of each of `cues`, those of chapter `chapter`.
-    fn times(&self, chapter: usize, cues: &[Cue]) -> Result<Vec<CueTime>, Diagnostic> {
+    pub fn times(&self, chapter: usize, cues: &[Cue]) -> Result<Vec<CueTime>, Diagnostic> {
         let sentence = |one: &SpokenSentence| {
             let SpeechClock { samples, words } = SpeechClock::read(&mut &*self.file(one)?)
                 .map_err(|error| Diagnostic::error(error.to_string()))?;
@@ -310,9 +309,9 @@ struct Saving<'a> {
     sentences: Cell<usize>,
     measured: Cell<usize>,
     /// What the code of each chapter wrote.
-    printed: RefCell<BTreeMap<Order, Vec<Printed>>>,
+    printed: RefCell<BTreeMap<Place, Vec<Printed>>>,
     /// The first work with an error.
-    failed: Cell<Option<Order>>,
+    failed: Cell<Option<Place>>,
 }
 
 /// Adds `more` to `count`: its new value.
@@ -322,10 +321,10 @@ fn more(count: &Cell<usize>, more: usize) -> usize {
 }
 
 impl Saving<'_> {
-    /// Keeps the place of an error of the work `order`.
-    fn ended<T>(&self, order: Order, made: Result<T, Failed>) -> Result<T, Failed> {
+    /// Keeps the place of an error of the work `place`.
+    fn ended<T>(&self, place: Place, made: Result<T, Failed>) -> Result<T, Failed> {
         if made.is_err() {
-            let first = self.failed.get().map_or(order, |first| first.min(order));
+            let first = self.failed.get().map_or(place, |first| first.min(place));
             self.failed.set(Some(first));
         }
         made
@@ -336,7 +335,7 @@ impl Saving<'_> {
     fn printed(self) -> Vec<Printed> {
         let last = self.failed.get();
         let chapters = self.printed.into_inner().into_iter();
-        let shown = chapters.filter(|(order, _)| last.is_none_or(|last| *order <= last));
+        let shown = chapters.filter(|(place, _)| last.is_none_or(|last| *place <= last));
         shown.flat_map(|(_, printed)| printed).collect()
     }
 }
@@ -358,11 +357,55 @@ struct OfVideo<'a> {
 }
 
 /// A saved chapter: its timeline, its scene and its sound.
-type SavedChapter = (SceneTimeline, SavedScene, ChapterSound);
+pub type SavedChapter = (SceneTimeline, SavedScene, ChapterSound);
 
-/// The work on the chapters of the voice `voice` of the video `video`.
-fn order_of(video: usize, voice: usize) -> Order {
-    Order { video, voice, ..Order::first(Layer::Draw) }
+/// A drawn chapter, with all that its saved files need.
+pub struct ChapterToSave {
+    /// `None`: the browser speaks.
+    voice: Option<StoredVoice>,
+    /// What the browser speaks.
+    measured: Vec<MeasuredCue>,
+    timeline: SceneTimeline,
+    scene: Scene,
+    bed: Option<Arc<Bed>>,
+    own: Arc<Own>,
+    /// Those of the video.
+    cues: Arc<Vec<Vec<Cue>>>,
+    index: usize,
+    count: usize,
+}
+
+impl ChapterToSave {
+    /// The samples of its final sound: 0 when the browser speaks. The memory is then that of the bytes of a scene.
+    pub fn samples_to_mix(&self) -> u32 {
+        if self.voice.is_some() { self.timeline.chapter.samples as u32 } else { 0 }
+    }
+
+    /// Makes the final sound, and writes the files.
+    pub fn save(self) -> Result<SavedChapter, Failed> {
+        let Self { voice, measured, timeline, scene, bed, own, cues, index, count } = self;
+        let sound = match voice {
+            Some(voice) => {
+                let speech = voice.speech(&cues[index])?;
+                let sound = mixed(bed.as_deref(), &timeline.chapter, &speech, (index, count));
+                let sound = sound.map_err(no_music)?;
+                let bytes = aula_stage::sound::encode(&sound).map_err(no_music)?;
+                let tail = sound.len() as u32 - timeline.chapter.samples as u32;
+                ChapterSound::Saved { file: own.add(&bytes)?.name, tail }
+            }
+            None => {
+                let lights = timeline.chapter.lights.iter();
+                let lights = lights.map(|&(start, end)| (start as u32, end as u32)).collect();
+                ChapterSound::Spoken { cues: spoken(&timeline, measured), lights }
+            }
+        };
+        Ok((timeline, own.scene(&scene)?, sound))
+    }
+}
+
+/// The place of the chapters of the voice `voice` of the video `video`.
+fn place_of(video: usize, voice: usize) -> Place {
+    Place { video, voice, ..Place::default() }
 }
 
 impl Checking {
@@ -383,29 +426,31 @@ impl Checking {
     }
 
     /// Saves the chapter `index` of a video: its times by the voice `voice`, its picture on them, and its final sound. Its
-    /// place in the project is that of `order`.
+    /// place in the project is `place`.
     async fn chapter(
         &self,
         saving: &Saving<'_>,
         one: &OfVideo<'_>,
         voice: &ServerVoice,
-        order: Order,
+        place: Place,
     ) -> Result<SavedChapter, Failed> {
         let OfVideo { video, own, bed, .. } = one;
-        let (index, count) = (order.chapter, video.cues.len());
-        let speaks = Order { layer: Layer::Speech, ..order };
+        let (index, count) = (place.chapter, video.cues.len());
         let language = self.project.declared.json.language;
         let voice = match *saving.speech {
             Speech::Stored(cache, _) => {
-                Some(Voice { cache: Arc::clone(cache), voice: voice.clone(), language })
+                Some(StoredVoice { cache: Arc::clone(cache), voice: voice.clone(), language })
             }
             Speech::Browser => None,
         };
         let (times, measured) = match voice.clone() {
             Some(voice) => {
                 let cues = Arc::clone(&video.cues);
-                let times = move || Ok(voice.times(index, &cues[index])?);
-                (self.runner.run(speaks, SENTENCE_MEMORY, times).await?, vec![])
+                let job = Job::StoredTimes { voice, cues, chapter: index };
+                match self.runner.run(place, job).await? {
+                    Done::Times(times) => (times, vec![]),
+                    _ => return Err(wrong_kind()),
+                }
             }
             None => {
                 let new = |count| _ = more(&saving.sentences, count);
@@ -413,48 +458,30 @@ impl Checking {
                     let done = more(&saving.measured, count);
                     self.told(narrated_line(done, saving.sentences.get()), true);
                 };
-                let measured = self.narrator.measure(speaks, &video.cues[index], new, done).await?;
+                let measured = self.narrator.measure(place, &video.cues[index], new, done).await?;
                 (measured.iter().map(time_of).collect(), measured)
             }
         };
 
-        let steps = Steps::new(&self.pool, &video.listed.id, order, None);
+        let steps = Steps::new(&self.pool, &video.listed.id, DRAW, place, None);
         let made = drawn(&steps, [(index, &*video.cues[index], times)], |_, _| {}).await;
-        saving.printed.borrow_mut().insert(order, steps.printed());
+        saving.printed.borrow_mut().insert(place, steps.printed());
         let made = made?.map_err(Failed::Problems)?.pop();
         let (timeline, scene) =
             made.ok_or_else(|| Failed::Isolate("a chapter has no drawing".to_owned()))?;
 
-        let samples = timeline.chapter.samples as u32;
         let bed = match (&voice, &video.loaded.look.music) {
             (Some(_), Some(music)) => {
                 Some(Arc::clone(bed.get_or_try_init(|| self.bed(music)).await?))
             }
             _ => None,
         };
-        // With no sound, the memory is that of the bytes of a scene.
-        let memory = mix_memory(if voice.is_some() { samples } else { 0 });
         let (own, cues) = (Arc::clone(own), Arc::clone(&video.cues));
-        let saves = Order { layer: Layer::Save, ..order };
-        let saved = self.runner.run(saves, memory, move || {
-            let sound = match voice {
-                Some(voice) => {
-                    let speech = voice.speech(&cues[index])?;
-                    let sound = mixed(bed.as_deref(), &timeline.chapter, &speech, (index, count));
-                    let sound = sound.map_err(no_music)?;
-                    let bytes = aula_stage::sound::encode(&sound).map_err(no_music)?;
-                    let tail = sound.len() as u32 - samples;
-                    ChapterSound::Saved { file: own.add(&bytes)?.name, tail }
-                }
-                None => {
-                    let lights = timeline.chapter.lights.iter();
-                    let lights = lights.map(|&(start, end)| (start as u32, end as u32)).collect();
-                    ChapterSound::Spoken { cues: spoken(&timeline, measured), lights }
-                }
-            };
-            Ok((timeline, own.scene(&scene)?, sound))
-        });
-        let saved = saved.await?;
+        let job = ChapterToSave { voice, measured, timeline, scene, bed, own, cues, index, count };
+        let saved = match self.runner.run(place, Job::Save(Box::new(job))).await? {
+            Done::Saved(saved) => *saved,
+            _ => return Err(wrong_kind()),
+        };
         let done = more(&saving.saved, 1);
         self.told(format!("saved {done}/{} chapters", saving.chapters), false);
         Ok(saved)
@@ -485,14 +512,14 @@ impl Checking {
         saving: &Saving<'_>,
         one: &OfVideo<'_>,
         known: &ServerVoice,
-        order: Order,
+        place: Place,
     ) -> Result<(String, String, Starts), Failed> {
         let OfVideo { video, own, titles, texts, slide_texts, markdown, music, .. } = one;
         let Written { loaded, .. } = video;
         let (look, language) = (&loaded.look, self.project.declared.json.language);
         let chapters = (0..video.cues.len()).map(async |chapter| {
-            let order = Order { chapter, ..order };
-            saving.ended(order, self.chapter(saving, one, known, order).await)
+            let place = Place { chapter, ..place };
+            saving.ended(place, self.chapter(saving, one, known, place).await)
         });
         let made = in_order(chapters).await?;
         let timed: Vec<_> =
@@ -587,10 +614,10 @@ impl Checking {
         };
 
         let all = in_order(known.iter().enumerate().map(async |(voice, known)| {
-            let order = order_of(at, voice);
-            let made = self.save_voice(saving, &one, known, order).await;
+            let place = place_of(at, voice);
+            let made = self.save_voice(saving, &one, known, place).await;
             // An error of the voice itself comes after those of its chapters.
-            saving.ended(Order { chapter: usize::MAX, ..order }, made)
+            saving.ended(Place { chapter: usize::MAX, ..place }, made)
         }));
         let (mut times, mut all_starts) = (BTreeMap::new(), BTreeMap::new());
         for (id, file, starts) in all.await? {
@@ -644,7 +671,7 @@ impl Checking {
         let videos = videos.iter().enumerate();
         let saved = in_order(videos.map(async |(at, video)| {
             // An error of the video itself comes after those of its chapters.
-            let last = Order { chapter: usize::MAX, ..order_of(at, usize::MAX) };
+            let last = Place { chapter: usize::MAX, ..place_of(at, usize::MAX) };
             saving.ended(last, self.save_video(&saving, at, video).await)
         }));
         let saved = saved.await;

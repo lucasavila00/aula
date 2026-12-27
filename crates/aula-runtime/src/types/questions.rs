@@ -13,12 +13,12 @@ use aula_site::project::ENTRY;
 use super::client::{Open, Tsc};
 use super::{Check, Question};
 use crate::host::{Failure, Scope};
+use crate::jobs::defect;
 use crate::kept::Kept;
 use crate::limits::Own;
 use crate::platform;
 use crate::project::Project;
 use crate::run::State;
-use crate::runner::defect;
 
 /// The check of a run.
 pub struct Questions {

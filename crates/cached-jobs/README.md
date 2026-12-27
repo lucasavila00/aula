@@ -2,14 +2,93 @@
 
 <!-- cargo-rdme start -->
 
-Keeps the results of the work of a program in folders, so that the next run of the program does not make them again.
+Runs the jobs of a program, and keeps results in folders.
 
-The crate does two things:
+The crate does three things:
 
-- Each result is made one time, also when two programs need it at the same moment (`claim`).
-- The folders stay small: a job removes the results that nobody uses (`clean`).
+- It starts each job when a core and the memory for it are free (`Runner`).
+- Each kept result is made one time, also when two programs need it at the same moment (`claim`).
+- The folders of the results stay small: `clean` removes the results that nobody uses.
 
-It knows nothing of the program that uses it. The program gives the path of each result, and the limit of each folder.
+It knows nothing of the program that uses it. The program gives the list of its jobs, the path of each result, and the limit of
+each folder.
+
+## The jobs
+
+The jobs of a program are one enum. Each kind of job is a variant, and its fields are its inputs. The program implements the
+trait `Job` one time, for this enum. Each function is a `match`:
+
+```rust
+enum Job {
+    Decode { file: PathBuf },
+    Resize { picture: Arc<Picture>, width: u32 },
+}
+
+impl cached_jobs::Job for Job {
+    // …the types, and `name` and `layer`
+
+    fn memory(&self) -> u64 {
+        match self {
+            Self::Decode { .. } => 200 << 20,
+            Self::Resize { width, .. } => (4 << 20) + 8 * u64::from(*width).pow(2),
+        }
+    }
+
+    fn run(self, context: &Context) -> Result<Done, Failed> {
+        match self {
+            Self::Decode { file } => Ok(Done::Picture(decode(&context.files, &file)?)),
+            Self::Resize { picture, width } => Ok(Done::Picture(resize(&picture, width)?)),
+        }
+    }
+}
+```
+
+| Rule | Why |
+| --- | --- |
+| `run` of a job blocks. Only the call `runner.run(place, job).await` is async. | The work is plain code, on a thread of its own. |
+| A job gets all its inputs in its variant. It waits for no other job, and it gets no runner. | A job that runs has a core and memory. The job that it waits for can need them, and then no one moves. |
+| `Context` has only what does not change the result, for example a loaded model. | A reader sees in the variant all that the result comes from. |
+| `memory` is a fixed number for the inputs, above the largest measured peak. | The jobs share a fixed budget. A number from the memory that is free now can make a job wait with no end. |
+| The caller gives no memory and no layer. | Two callers can then not give two sizes for the same work. |
+| A job ends by itself. | Until then it has its core and its memory. |
+| A process has one `Queue`, and each command has one `Runner`. | Two queues count the memory two times. |
+
+A job that is larger than the whole budget is the error `TooLarge`, at once. Each other job starts in the end.
+
+### How to build a graph
+
+A graph is plain code. A job is a node, and an `await` before its call is an edge:
+
+```rust
+async fn thumbnail(runner: &Runner<Job>, place: usize, file: PathBuf) -> Result<Picture, Failed> {
+    let picture = Arc::new(open(runner.run(place, Job::Decode { file }).await?)?);
+    open(runner.run(place, Job::Resize { picture, width: 320 }).await?)
+}
+
+let all = files.into_iter().enumerate().map(|(place, file)| thumbnail(&runner, place, file));
+let thumbnails = in_order(all).await?;
+```
+
+- `open` is a small function of the program: a `match` that takes the picture out of `Done`.
+- `in_order` does many works at the same time. Its error is the first one in the order of the list, so it is the same in each run.
+- `both` does two different works at the same time.
+- When more jobs wait than can run, the least `layer` starts first, and then the least `place`. Give the last step of a file the
+  least layer: then few results wait in memory.
+- To stop a command, drop its future. No job that waits starts, and a job that runs keeps its core and its memory until its end.
+
+### How to add a job
+
+1. Add a variant with its inputs, and a variant of the results when no other one fits.
+2. Add a line to each `match` that the compiler shows.
+3. Measure the largest memory of the work alone, and give a number above it in `memory`.
+
+### What never to do
+
+| Never | Why |
+| --- | --- |
+| Wait in `run` for another job, for the network or with `block_on` | The job keeps a core and memory that others need. |
+| Give a `memory` below the peak | The system can end the program when the memory is full. |
+| Try a job again when it fails | It hides a defect. |
 
 ## A result is made one time
 

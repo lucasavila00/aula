@@ -254,9 +254,9 @@ So code that a person does not trust runs in a process of its own, and another p
 
 ### The cores and the memory
 
-One gate (`src/gate.rs`) starts each piece of work of all the runs with the same `Kept`: a step in an isolate, a
-sentence, a contact sheet, the sound of a chapter, or the video of a chapter with its `ffmpeg`. Each kind of work has
-an estimate of its memory, next to its code.
+One queue ([`cached-jobs`](../cached-jobs)) starts each piece of work of all the runs with the same `Kept`: a step in an
+isolate, or a job. `src/jobs.rs` has the list of the jobs: a sentence, a contact sheet, the sound of a chapter, or the video of
+a chapter with its `ffmpeg`. `Job::memory` gives the estimate of the memory of each one.
 
 ```text
 budget = the most memory of `Kept::new` - 360 MB
@@ -264,7 +264,7 @@ used   = the estimates of the native work that runs + 224 MB for each isolate th
 work starts when   used + its estimate  <=  budget
 ```
 
-The gate counts only these fixed sizes, and not what the process or the computer uses at that moment. Otherwise work can
+The queue counts only these fixed sizes, and not what the process or the computer uses at that moment. Otherwise work can
 wait with no end for memory that no work gives back. So the process can use more than its limit: for example, the
 `tsc` of each open project does not count. The first isolate of a run is in the 360 MB: it lives as long as
 the run, so it must not wait for memory, and nothing must wait for its memory.
@@ -281,12 +281,11 @@ the run, so it must not wait for memory, and nothing must wait for its memory.
 
 #### The order of the work
 
-A command is one future (`src/runner.rs`). A piece of native work is one call of `Runner::run`, and what the piece takes is an
-`await` before that call. A piece that waits for other work, for a download or for the speech server has no place.
+A command is one future. A job is one call of `Runner::run`, and what the job takes is an `await` before that call. A piece that waits for other work, for a download or for the speech server has no place.
 
 `aula check`, `aula build` and `aula build-cloud` have one path (`src/checking/running.rs`): the check, the speech, and then all
 the chapters of all the videos and voices at the same time. A build differs only in the folder of its files and in what it
-writes at the end. When more pieces wait than can run, the one that is first by these rules starts (`src/order.rs`):
+writes at the end. When more pieces wait than can run, the one that is first by these rules starts (`Job::layer`, then `Place`):
 
 1. The checks.
 2. The layer nearest to the end of the file: the video of a chapter, its saved files, its sound, its picture, the speech. So few

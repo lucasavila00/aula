@@ -15,19 +15,19 @@ use aula_diagnostic::Diagnostic;
 use aula_site::paths::resolve;
 use aula_stage::mix::{Part, join};
 use aula_stage::sound::decode;
+use cached_jobs::in_order;
 use futures_util::future::{FutureExt, ready};
 use serde::de::DeserializeOwned;
 
 use crate::Files;
 use crate::chapters::Failed;
-use crate::checking::{mix_memory, problems};
+use crate::checking::problems;
 use crate::draw::Scene;
 use crate::host::{Failure, read};
+use crate::jobs::{Context, Done, Job, Place, Runner, guarded, wrong_kind};
 use crate::kept::Kept;
 use crate::mp4::{Did, Ffmpeg, Film, Made, Mp4, WorkFolder, holds_clip};
-use crate::order::{Layer, Order};
 use crate::outside::new_runtime;
-use crate::runner::{Runner, guarded, in_order};
 
 /// The time between two lines of the progress of the drawing.
 const QUIET: Duration = Duration::from_secs(5);
@@ -53,7 +53,7 @@ pub struct ExportCloud {
 
 /// The folder of the saved files of a video.
 #[derive(Clone)]
-struct Folder {
+pub struct Folder {
     files: Arc<dyn Files>,
     path: PathBuf,
 }
@@ -84,7 +84,7 @@ impl Folder {
     }
 
     /// The final sound of `chapter`, with its tail.
-    fn sound(&self, chapter: &ChapterTimes) -> Result<Vec<f32>, Failed> {
+    pub fn sound(&self, chapter: &ChapterTimes) -> Result<Vec<f32>, Failed> {
         let ChapterSound::Saved { file, tail } = &chapter.sound else {
             let error = Diagnostic::error("the video has no final sound: the browser speaks it");
             return Err(error.code("api-error").hint("build it with prebuilt sound").into());
@@ -153,11 +153,16 @@ async fn export(command: &Command, with: &ExportCloud) -> Result<(), Failed> {
     let times: VideoTimes = folder.json(times)?;
     let times = Arc::new(times);
     let chapters = &times.chapters;
-    let runner = Runner::new(kept, kept.new_run());
-    let sounds = chapters.iter().enumerate().map(|(at, one)| {
+    let context =
+        Context { files: Arc::clone(files), stop: Arc::clone(&ffmpeg.stop), of_project: None };
+    let runner = Runner::new(&kept.queue, kept.new_run(), context);
+    let sounds = (0..chapters.len()).map(async |chapter| {
         let (folder, times) = (folder.clone(), Arc::clone(&times));
-        let order = Order { chapter: at, ..Order::first(Layer::Mix) };
-        runner.run(order, mix_memory(one.samples), move || folder.sound(&times.chapters[at]))
+        let place = Place { chapter, ..Place::default() };
+        match runner.run(place, Job::SavedSound { folder, times, chapter }).await? {
+            Done::Sound(sound) => Ok(sound),
+            _ => Err(wrong_kind()),
+        }
     });
     let sounds = in_order(sounds).await?;
     let parts = sounds.iter().zip(chapters);

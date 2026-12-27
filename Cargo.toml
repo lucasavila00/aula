@@ -17,7 +17,7 @@
 # aula-browser-voice (that engine as a small core wasm module for the live player),
 # aula-engine (the engine component), aula-runtime (the runtime of the aula commands: V8 and the native code),
 # aula-cli (the aula program: the commands and the files of a release in one executable file),
-# cached-jobs (the kept results of any program: the lock of a result, and the job that cleans the folders),
+# cached-jobs (the jobs of any program on its cores and in its memory, and its kept results: their lock and their cleaning),
 # aula-results (where the kept results of aula are, and how large their folders can be),
 # aula-machine (the cores and the memory of the computer),
 # aula-command (the command line: the commands, their options and the help),

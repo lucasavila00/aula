@@ -1,5 +1,5 @@
-//! The other isolates of a run: each one is on its own thread, and does the steps of the chapters. The gate of the process
-//! says when a step starts, and whether it gets a new isolate (`gate`).
+//! The other isolates of a run: each one is on its own thread, and does the steps of the chapters. The queue of the process
+//! says when a step starts, and whether it gets a new isolate (`cached_jobs::Queue`).
 //!
 //! An isolate calls `serve(declared, host)` of the same module as the run, which gives a function, and calls that function for each
 //! step. A step is JSON. Its answer is JSON too, with a list of files.
@@ -17,15 +17,14 @@ use std::thread::{self, JoinHandle};
 use aula_command::BuildStep;
 use tokio::sync::oneshot::{Sender, channel};
 
-use crate::gate::Isolate;
 use crate::host::serve;
+use crate::jobs::{Job, Place, defect};
 use crate::kept::Kept;
 use crate::limits::Own;
 use crate::modules::Modules;
-use crate::order::Order;
+use crate::outside::received;
 use crate::project::Project;
 use crate::run::{Printed, Start, State, ended, in_isolate, load, string, text_of};
-use crate::runner::{defect, received};
 use crate::web::contents;
 use crate::{Env, Files, Host, MayFetch, Module, Program, RunError};
 
@@ -79,7 +78,8 @@ pub struct Answer {
 type Got = Result<Answer, String>;
 
 struct Task {
-    order: Order,
+    layer: u8,
+    place: Place,
     /// Its number, in the order of the arrival.
     number: u64,
     step: String,
@@ -146,7 +146,7 @@ impl Drop for Isolates {
         work.waiting.clear();
         let threads = std::mem::take(&mut work.threads);
         drop(work);
-        pool.kept.gate.end_steps(pool.own.run);
+        pool.kept.queue.end_steps(pool.own.run);
         if !pool.own.types.wrong() {
             for thread in threads {
                 let _ = thread.join();
@@ -160,24 +160,29 @@ impl Pool {
         self.work.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    /// Gives `step` to an isolate: its answer. `order` is its place in the command. The step starts also when no one awaits the answer yet.
-    pub fn step(self: &Arc<Self>, order: Order, step: String) -> impl Future<Output = Got> + use<> {
+    /// Gives `step` to an isolate: its answer. `layer` and `place` say when it starts. The step starts also when no one awaits the answer yet.
+    pub fn step(
+        self: &Arc<Self>,
+        layer: u8,
+        place: Place,
+        step: String,
+    ) -> impl Future<Output = Got> + use<> {
         let (answer, got) = channel();
         let mut work = self.work();
         if !work.ended {
             work.open += 1;
             work.last += 1;
             let number = work.last;
-            work.waiting.push(Task { order, number, step, answer });
+            work.waiting.push(Task { layer, place, number, step, answer });
             self.grow(&mut work);
-            self.kept.gate.add_step(self.own.run, order);
+            self.kept.queue.add_step(self.own.run, layer, place);
         }
         received(got)
     }
 
-    /// Starts a thread for each step with none, as far as the gate has places.
+    /// Starts a thread for each step with none, as far as the queue has places.
     fn grow(self: &Arc<Self>, work: &mut Work) {
-        while work.threads.len() < work.open.min(self.kept.gate.places()) {
+        while work.threads.len() < work.open.min(self.kept.queue.places()) {
             let pool = Arc::clone(self);
             let thread = thread::Builder::new().stack_size(STACK).spawn(move || pool.serves());
             // As `thread::spawn`, which gives no stack size.
@@ -185,10 +190,11 @@ impl Pool {
         }
     }
 
-    /// The next step, in the order of the gate, which started one. `None`: the run ended.
+    /// The next step, in the order of the queue, which started one. `None`: the run ended.
     fn next(&self) -> Option<Task> {
         let mut work = self.work();
-        let turn = |(_, one): &(usize, &Task)| self.kept.gate.turn(one.order, one.number);
+        let turn =
+            |(_, one): &(usize, &Task)| self.kept.queue.turn(one.layer, one.place, one.number);
         let (at, _) = work.waiting.iter().enumerate().min_by_key(turn)?;
         Some(work.waiting.remove(at))
     }
@@ -203,7 +209,7 @@ impl Pool {
     /// One thread: does the steps in an isolate until the run ends. After an error, when the function says so, and when other
     /// work needs the memory of the isolate, the next step gets a new isolate.
     fn serves(&self) {
-        while let Some(isolate) = self.kept.gate.new_isolate(self.own.run, || self.own.ended()) {
+        while let Some(isolate) = self.kept.queue.new_worker(self.own.run, || self.own.ended()) {
             // Who waits for the step that has no answer yet.
             let open = Cell::new(None);
             let served = catch_unwind(AssertUnwindSafe(|| self.serve(&isolate, &open)));
@@ -225,7 +231,7 @@ impl Pool {
     /// Does steps in `isolate`. `open` has who waits for the step that runs.
     fn serve(
         &self,
-        isolate: &Isolate<'_>,
+        isolate: &cached_jobs::Worker<'_, Job>,
         open: &Cell<Option<Sender<Got>>>,
     ) -> Result<(), RunError> {
         let Some(Task { step, answer, .. }) = self.next() else { return Ok(()) };
