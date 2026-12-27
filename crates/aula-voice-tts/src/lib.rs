@@ -10,8 +10,9 @@
 //! pitch, the voicing and the energy of the frames. The noise is a function of the tokens, so the same text always gives
 //! the same bytes.
 //!
-//! A model can have an equalizer (`eq` in the `student_config` of its config.json: `src/eq.rs`). `Engine::equalize`
-//! applies it as the last step of a sentence, so each player and each stored speech of the voice has it.
+//! A model can have an equalizer (`eq` in the `student_config` of its config.json: `src/eq.rs`). `Engine::speak` applies
+//! its filters of the voiced frames, and `Engine::equalize` applies the others as the last step of a sentence. So each
+//! player and each stored speech of the voice has it.
 
 mod align;
 mod config;
