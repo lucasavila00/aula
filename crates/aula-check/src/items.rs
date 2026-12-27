@@ -2,7 +2,7 @@
 
 use aula_contract::ItemKind;
 use aula_stage::narration::sample_at;
-use aula_stage::{ChapterText, Narration, Place};
+use aula_stage::{ChapterText, Location, Narration};
 
 use crate::types::ItemClip;
 
@@ -13,7 +13,7 @@ pub(crate) struct TimelineEntry {
     /// What the item is.
     pub kind: ItemKind,
     /// The chapter line of the item (a paragraph can have none).
-    pub place: Option<Place>,
+    pub place: Option<Location>,
     /// Seconds from the start of the chapter, on the frame grid of the picture: none when the
     /// chapter has no narration (an error stopped the clock).
     pub seconds: Option<f64>,
@@ -58,7 +58,7 @@ pub(crate) fn timeline(
             None => None,
         };
         let at = |word: usize| cue.map(|(n, cue)| seconds_at(n, sample_at(cue, word)));
-        let item = |kind, place: &Place, seconds, text: &str| TimelineEntry {
+        let item = |kind, place: &Location, seconds, text: &str| TimelineEntry {
             kind,
             place: Some(place.clone()),
             seconds,
@@ -117,8 +117,8 @@ mod tests {
     use super::*;
     use aula_stage::{Move, ParagraphText, Say};
 
-    fn at() -> Place {
-        Place::new("chapter.js", 7, 3)
+    fn at() -> Location {
+        Location::new("chapter.js", 7, 3)
     }
 
     fn paragraph(says: &[&str], moves: &[(usize, &str)]) -> ParagraphText {
@@ -180,7 +180,7 @@ mod tests {
     /// A video clip of 120 frames at line 9, after say 0.
     fn clip() -> aula_stage::Embed {
         aula_stage::Embed {
-            place: Place::new("chapter.js", 9, 3),
+            place: Location::new("chapter.js", 9, 3),
             note: "the demo plays".into(),
             path: "clips/demo.mp4".into(),
             image: None,

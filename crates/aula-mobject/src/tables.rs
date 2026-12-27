@@ -7,7 +7,7 @@ use crate::shapes::{StyleArgs, line};
 use crate::{LEFT, ORIGIN, RIGHT};
 
 /// The options of the grid of a table (Manim's `arrange_in_grid` keyword arguments).
-pub struct GridOptions {
+pub struct TableGridOptions {
     /// The edge or corner of each cell that its entry goes to (the centre when it gives none).
     pub cell_alignment: P,
     /// One letter for each row: `u` (up), `c` (centre) or `d` (down).
@@ -40,7 +40,7 @@ fn char_at(s: Option<&String>, i: usize) -> Option<char> {
 
 /// Manim's `arrange_in_grid` with a buff for each direction: each cell as wide as its column
 /// and as high as its row; an entry goes to the `cellAlignment` of its cell.
-fn grid(table: &[Vec<Mob>], h_buff: f64, v_buff: f64, config: &GridOptions) {
+fn grid(table: &[Vec<Mob>], h_buff: f64, v_buff: f64, config: &TableGridOptions) {
     let rows = table.len();
     let cols = table.first().map_or(0, Vec::len);
     let heights: Vec<f64> = (0..rows)
@@ -120,7 +120,7 @@ pub fn table(
     without_labels: &[Mob],
     h_buff: f64,
     v_buff: f64,
-    grid_options: &GridOptions,
+    grid_options: &TableGridOptions,
     include_outer_lines: bool,
     include_inner_lines: bool,
     line_style: &StyleArgs,

@@ -14,7 +14,7 @@ import type {
   ArrowFact,
   CameraFact,
   Rect,
-  RawChapter,
+  ChapterHandle,
   Pace,
   PictureFact,
   RegionFact,
@@ -24,11 +24,11 @@ import type {
   TextFact,
   TimedMove,
   TimedParagraph,
-  ChapterText as RawChapterText,
+  ChapterText,
   Diagnostic,
   Location,
   NarrationLanguage,
-  ParagraphText as RawParagraphText,
+  ParagraphText,
 } from "aula-engine";
 import { Lazy, runUserCode } from "aula-engine";
 
@@ -84,7 +84,7 @@ export interface Stage {
 /** The text of a chapter, as the text pass wrote it (the heading, the metaphor, and each paragraph
  * with its notes, its says, its moves and its embeds, each with its place), with the chapter's
  * number (from 1) and the number of chapters of the video. */
-export interface ChapterFacts extends RawChapterText {
+export interface ChapterFacts extends ChapterText {
   number: number;
   count: number;
   /** True when `path`, from the project (the folder of `aula.json` in the CLI), is a file
@@ -93,7 +93,7 @@ export interface ChapterFacts extends RawChapterText {
 }
 
 /** One paragraph of the text, with its index in the chapter (from 0) and its notes. */
-export interface ParagraphFacts extends Omit<RawParagraphText, "notes"> {
+export interface ParagraphFacts extends Omit<ParagraphText, "notes"> {
   index: number;
   notes: Notes;
 }
@@ -101,7 +101,7 @@ export interface ParagraphFacts extends Omit<RawParagraphText, "notes"> {
 /** True when the say `say` of a paragraph ends a sentence: its last word ends with `.`, `!`, `?`
  * or `…`, with closing marks after it allowed (`It ends."`). The narration's own rule: the narration
  * stops after a say that ends a sentence. */
-export function endsSentence(say: RawParagraphText["says"][number]): boolean {
+export function endsSentence(say: ParagraphText["says"][number]): boolean {
   return engine().endsSentence(say.text);
 }
 
@@ -285,7 +285,7 @@ class Run {
 
 /** The stage of the last play of `handle`, with `read`: the engine measures it on the first
  * read. */
-function stageOf(handle: RawChapter, read: () => StageFacts): Stage {
+function stageOf(handle: ChapterHandle, read: () => StageFacts): Stage {
   const at = (k: number): TextFact | RegionFact => {
     const f = read();
     const found = k < f.texts.length ? f.texts[k] : f.regions[k - f.texts.length];
@@ -352,12 +352,12 @@ function stageOf(handle: RawChapter, read: () => StageFacts): Stage {
  * `paragraph` after the last move of each paragraph, `chapter` at its end. */
 export class OrderRules {
   readonly #run: Run;
-  readonly #handle: RawChapter;
+  readonly #handle: ChapterHandle;
   readonly #plays: boolean;
 
   constructor(
     rules: Readonly<Record<string, Rule>>,
-    handle: RawChapter,
+    handle: ChapterHandle,
     place: Location | undefined | null,
     language: NarrationLanguage,
   ) {

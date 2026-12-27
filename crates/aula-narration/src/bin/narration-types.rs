@@ -14,9 +14,10 @@ fn main() {
     file.add::<VideoText>();
     file.add::<Script>();
     let imports = "\nimport type {
-  ChapterText as WrittenChapter,
+  ChapterText,
   Diagnostic,
   Location,
+  SayPart,
 } from \"./interfaces/aula-engine-types.js\";
 import type { Narration } from \"./interfaces/aula-engine-engine.js\";\n";
     print!("{}", file.text("aula-narration", imports));

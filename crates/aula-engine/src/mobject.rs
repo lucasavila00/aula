@@ -10,36 +10,29 @@ use aula_mobject::{Color, Mob, motion};
 use crate::bindings::aula::engine::host;
 use crate::bindings::aula::engine::types::Diagnostic;
 use crate::bindings::exports::aula::engine::engine::{
-    Animation, ArrowOptions, CapStyle, CodeBackground, CodeSettings, FaceStyle, FontDefaults,
-    Glyph, GridOptions, GuestMobject, GuestTracker, HighlightedCode, JointType, LoadedFont,
-    Mobject, MobjectBorrow, NumberLineSettings, NumberSettings, ShapedText, StyleOptions, TextRole,
-    TextSettings, TextSlant,
+    AnimationHandle, ArrowOptions, CapStyle, CodeBackground, CodeSettings, FaceStyle, FontDefaults,
+    Glyph, GridSettings, GuestMobjectHandle, GuestTrackerHandle, HighlightedCode, JointType,
+    LoadedFont, MobjectHandle, MobjectHandleBorrow, NumberLineSettings, NumberSettings, ShapeStyle,
+    ShapedText, TextRole, TextSettings, TextSlant,
 };
 use crate::point;
 use crate::{AnimationRes, Callback, color, color_or, hex, num, num_or, pt, pts, run};
-
-/// An owned `mobject` handle.
-pub(crate) type Handle = Mobject;
-/// A borrowed `mobject`.
-pub(crate) type Borrow<'a> = MobjectBorrow<'a>;
-/// An owned `animation` handle.
-pub(crate) type AnimHandle = Animation;
 
 /// A shared handle to one node.
 pub(crate) struct MobjectRes(pub(crate) Mob);
 
 /// A new handle of `m`.
-pub(crate) fn wrap(m: Mob) -> Handle {
-    Mobject::new(MobjectRes(m))
+pub(crate) fn wrap(m: Mob) -> MobjectHandle {
+    MobjectHandle::new(MobjectRes(m))
 }
 
 /// The node of a borrowed handle.
-pub(crate) fn of(b: &Borrow<'_>) -> Mob {
+pub(crate) fn of(b: &MobjectHandleBorrow<'_>) -> Mob {
     b.get::<MobjectRes>().0.clone()
 }
 
 /// Text in its family.
-pub(crate) fn text(content: String, o: TextSettings) -> Result<Handle, Diagnostic> {
+pub(crate) fn text(content: String, o: TextSettings) -> Result<MobjectHandle, Diagnostic> {
     let size = num("Text", "fontSize", o.size.unwrap_or(DEFAULT_FONT_SIZE))?;
     let c = match o.color {
         Some(c) => color("Text", "color", &c)?,
@@ -76,7 +69,7 @@ pub(crate) fn text(content: String, o: TextSettings) -> Result<Handle, Diagnosti
 }
 
 /// The style options of a shape, checked (Manim's `styled` order: color, fill, stroke).
-pub(crate) fn style(o: StyleOptions) -> Result<aula_mobject::shapes::StyleArgs, Diagnostic> {
+pub(crate) fn style(o: ShapeStyle) -> Result<aula_mobject::shapes::StyleArgs, Diagnostic> {
     let color_of =
         |label: &str, c: Option<String>| c.map(|c| color(label, "color", &c)).transpose();
     let num_of =
@@ -179,7 +172,7 @@ pub(crate) fn image(
     width: u32,
     height: u32,
     bytes: Vec<u8>,
-) -> Result<Handle, Diagnostic> {
+) -> Result<MobjectHandle, Diagnostic> {
     if width == 0 || height == 0 {
         return Err(crate::convert::err_code(
             format!("Image: {path:?} has no size"),
@@ -207,10 +200,10 @@ pub(crate) fn image(
 }
 
 /// Source code (`m.Code`) that the highlighter of the `aula` program coloured.
-pub(crate) fn code(code: HighlightedCode, o: CodeSettings) -> Result<Handle, Diagnostic> {
-    use aula_mobject::code::{Background, CodeOptions as Options, Panel};
+pub(crate) fn code(code: HighlightedCode, o: CodeSettings) -> Result<MobjectHandle, Diagnostic> {
+    use aula_mobject::code::{Background, CodeOptions, Panel};
     let l = "Code";
-    let options = Options {
+    let options = CodeOptions {
         face: face_style(l, o.face)?,
         font_size: num(l, "paragraphConfig.fontSize", o.font_size)?,
         line_spacing: num(l, "paragraphConfig.lineSpacing", o.line_spacing)?,
@@ -250,7 +243,7 @@ pub(crate) fn tex(
     name: String,
     parts: Vec<Vec<Glyph>>,
     c: Option<String>,
-) -> Result<Handle, Diagnostic> {
+) -> Result<MobjectHandle, Diagnostic> {
     let c = match c {
         Some(c) => color(&name, "color", &c)?,
         None => aula_mobject::color::ink(),
@@ -477,14 +470,14 @@ pub(crate) fn loop_checks(start_at: f64) -> Result<(), Diagnostic> {
     Ok(())
 }
 
-impl GuestMobject for MobjectRes {
-    fn children(&self) -> Vec<Handle> {
+impl GuestMobjectHandle for MobjectRes {
+    fn children(&self) -> Vec<MobjectHandle> {
         self.m().children().into_iter().map(wrap).collect()
     }
     fn children_version(&self) -> f64 {
         self.m().children_version() as f64
     }
-    fn add(&self, m: Borrow<'_>) -> Result<(), Diagnostic> {
+    fn add(&self, m: MobjectHandleBorrow<'_>) -> Result<(), Diagnostic> {
         let child = of(&m);
         if self.m().is_camera_frame() {
             return Err(crate::convert::breach(aula_mobject::camera_frame::no_child()));
@@ -494,11 +487,11 @@ impl GuestMobject for MobjectRes {
         self.m().add(&child);
         Ok(())
     }
-    fn remove(&self, m: Borrow<'_>) -> Result<(), Diagnostic> {
+    fn remove(&self, m: MobjectHandleBorrow<'_>) -> Result<(), Diagnostic> {
         self.m().remove(&of(&m));
         Ok(())
     }
-    fn family(&self) -> Vec<Handle> {
+    fn family(&self) -> Vec<MobjectHandle> {
         self.m().family().into_iter().map(wrap).collect()
     }
     fn family_version(&self) -> f64 {
@@ -510,7 +503,7 @@ impl GuestMobject for MobjectRes {
     fn id(&self) -> u32 {
         self.m().id() as u32
     }
-    fn copy(&self) -> Handle {
+    fn copy(&self) -> MobjectHandle {
         wrap(self.m().copy())
     }
     fn bounds(&self) -> Option<((f64, f64), (f64, f64))> {
@@ -675,7 +668,7 @@ impl GuestMobject for MobjectRes {
         self.m().to_edge(pt(l, "edge", d)?, num(l, "buff", buff)?);
         Ok(())
     }
-    fn align_to(&self, other: Borrow<'_>, d: (f64, f64)) -> Result<(), Diagnostic> {
+    fn align_to(&self, other: MobjectHandleBorrow<'_>, d: (f64, f64)) -> Result<(), Diagnostic> {
         self.m().align_to(&of(&other), pt(label!("alignTo"), "direction", d)?);
         Ok(())
     }
@@ -684,7 +677,12 @@ impl GuestMobject for MobjectRes {
         self.m().align_to_point(pt(l, "mobjectOrPoint", p)?, pt(l, "direction", d)?);
         Ok(())
     }
-    fn replace(&self, other: Borrow<'_>, dim: u32, stretch: bool) -> Result<(), Diagnostic> {
+    fn replace(
+        &self,
+        other: MobjectHandleBorrow<'_>,
+        dim: u32,
+        stretch: bool,
+    ) -> Result<(), Diagnostic> {
         let other = of(&other);
         if stretch {
             self.m().replace_stretched(&other);
@@ -763,7 +761,7 @@ impl GuestMobject for MobjectRes {
         self.m().shift_onto_screen(buff);
         Ok(())
     }
-    fn arrange_in_grid(&self, o: GridOptions) -> Result<(), Diagnostic> {
+    fn arrange_in_grid(&self, o: GridSettings) -> Result<(), Diagnostic> {
         let l = label!("arrangeInGrid");
         let buff = [num(l, "buff[0]", o.buff.0)?, num(l, "buff[1]", o.buff.1)?];
         let cell_alignment = pt(l, "cellAlignment", o.cell_alignment)?;
@@ -781,7 +779,7 @@ impl GuestMobject for MobjectRes {
         };
         let row_heights = check_sizes("rowHeights", o.row_heights)?;
         let col_widths = check_sizes("colWidths", o.col_widths)?;
-        let options = aula_mobject::mobject::GridOptions {
+        let options = aula_mobject::mobject::GridSettings {
             rows: o.rows.map(|x| x as usize),
             cols: o.cols.map(|x| x as usize),
             buff,
@@ -797,7 +795,7 @@ impl GuestMobject for MobjectRes {
             .map(|_| ())
             .map_err(|e| crate::convert::err_code(format!("{l}: {e}"), None, "arrange-in-grid"))
     }
-    fn align_points(&self, other: Borrow<'_>) -> Result<(), Diagnostic> {
+    fn align_points(&self, other: MobjectHandleBorrow<'_>) -> Result<(), Diagnostic> {
         let other = of(&other);
         self.m().align_points(&other);
         aula_mobject::limits::curves(self.m(), self.m().class_name())
@@ -822,7 +820,7 @@ impl GuestMobject for MobjectRes {
             .map(|(a, b)| (a as u32, b as u32))
             .collect())
     }
-    fn match_style(&self, other: Borrow<'_>, family: bool) -> Result<(), Diagnostic> {
+    fn match_style(&self, other: MobjectHandleBorrow<'_>, family: bool) -> Result<(), Diagnostic> {
         self.m().match_style(&of(&other), family);
         loop_kept()
     }
@@ -938,7 +936,7 @@ impl GuestMobject for MobjectRes {
     }
     fn pointwise_become_partial(
         &self,
-        other: Borrow<'_>,
+        other: MobjectHandleBorrow<'_>,
         a: f64,
         b: f64,
     ) -> Result<(), Diagnostic> {
@@ -962,7 +960,7 @@ impl GuestMobject for MobjectRes {
     fn stroke_color(&self) -> String {
         hex(self.m().style().stroke)
     }
-    fn become_copy_of(&self, other: Borrow<'_>) -> Result<(), Diagnostic> {
+    fn become_copy_of(&self, other: MobjectHandleBorrow<'_>) -> Result<(), Diagnostic> {
         self.m().become_copy_of(&of(&other));
         loop_kept()
     }
@@ -1000,13 +998,13 @@ impl GuestMobject for MobjectRes {
             Ok(())
         })
     }
-    fn generate_target(&self) -> Handle {
+    fn generate_target(&self) -> MobjectHandle {
         wrap(self.m().generate_target())
     }
-    fn target(&self) -> Option<Handle> {
+    fn target(&self) -> Option<MobjectHandle> {
         self.m().target().map(wrap)
     }
-    fn set_target(&self, t: Borrow<'_>) {
+    fn set_target(&self, t: MobjectHandleBorrow<'_>) {
         self.m().set_target(of(&t));
     }
     fn save_state(&self) {
@@ -1085,7 +1083,7 @@ fn not_a_number(l: &str) -> Diagnostic {
 }
 
 /// A number (`m.DecimalNumber`, `m.Integer`).
-pub(crate) fn decimal_number(value: f64, o: NumberSettings) -> Result<Handle, Diagnostic> {
+pub(crate) fn decimal_number(value: f64, o: NumberSettings) -> Result<MobjectHandle, Diagnostic> {
     let l = "DecimalNumber";
     let number = aula_mobject::numbers::Number {
         value: num(l, "number", value)?,
@@ -1106,7 +1104,7 @@ pub(crate) fn decimal_number(value: f64, o: NumberSettings) -> Result<Handle, Di
 }
 
 /// A number line (`m.NumberLine`).
-pub(crate) fn number_line(o: NumberLineSettings) -> Result<Handle, Diagnostic> {
+pub(crate) fn number_line(o: NumberLineSettings) -> Result<MobjectHandle, Diagnostic> {
     let l = "NumberLine";
     let (min, max, step) = o.x_range;
     let (min, max, step) =
@@ -1186,7 +1184,7 @@ fn intern(name: String) -> &'static str {
 /// A number that animations change and updaters read.
 pub struct TrackerRes(motion::ValueTracker);
 
-impl GuestTracker for TrackerRes {
+impl GuestTrackerHandle for TrackerRes {
     fn new(value: f64) -> TrackerRes {
         TrackerRes(motion::ValueTracker::new(value))
     }
@@ -1197,14 +1195,14 @@ impl GuestTracker for TrackerRes {
         self.0.set_value(num("ValueTracker.setValue", "value", v)?);
         Ok(())
     }
-    fn animate_to(&self, v: f64) -> Result<AnimHandle, Diagnostic> {
+    fn animate_to(&self, v: f64) -> Result<AnimationHandle, Diagnostic> {
         Ok(AnimationRes::handle(self.0.animate_to(num(
             "ValueTracker.animate.setValue",
             "value",
             v,
         )?)))
     }
-    fn animate_by(&self, d: f64) -> Result<AnimHandle, Diagnostic> {
+    fn animate_by(&self, d: f64) -> Result<AnimationHandle, Diagnostic> {
         Ok(AnimationRes::handle(self.0.animate_by(num(
             "ValueTracker.animate.incrementValue",
             "delta",

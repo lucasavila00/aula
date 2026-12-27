@@ -1,6 +1,6 @@
 import { afterEach, expect, test, vi } from "vitest";
 
-import type { Listing, Video } from "aula-engine";
+import type { Listing, SiteListVideo } from "aula-engine";
 import { playlistListing, video } from "../fixtures/listing.ts";
 import { type LoadedText, openPage, shown, type TestPage } from "../fixtures/page.ts";
 import { appRouter } from "../../src/pages/router.tsx";
@@ -26,7 +26,7 @@ const LOADED: LoadedText = {
 /** The text of intro as Markdown, as the build makes it. */
 const MARKDOWN = "# Intro\n\n## 1. A dot appears\n\nA dot appears.\n\nIt moves.\n\n## 2. Two dots\n\nTwo dots.\n";
 
-const VIDEOS: Video[] = [video("intro", "Intro"), video("rates", "Rates", { chapters: 1 })];
+const VIDEOS: SiteListVideo[] = [video("intro", "Intro"), video("rates", "Rates", { chapters: 1 })];
 
 /** A root playlist "Course" with the two videos. */
 const COURSE = playlistListing("Course", VIDEOS);

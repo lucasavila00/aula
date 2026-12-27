@@ -76,14 +76,16 @@ export { importUserModule, runUserCode } from "./user-code.ts";
 // The types that other packages of this repository import. The build of `@beff/aula` exports all the types.
 export type { Asset, AssetPlace, AssetUse, ResolvedAsset } from "./asset.ts";
 export type { Either } from "./errors.ts";
-export type { Listing, Playlist, Video } from "./site.ts";
+export type { Listing } from "./site.ts";
 export type {
+  AnimationHandle,
   ArrowFact,
   CameraEffect,
   CameraEffectChange,
   CameraFact,
   CapStyle,
   CaptionBlock,
+  ChapterHandle,
   ChapterText,
   ClipFile,
   Color,
@@ -95,6 +97,7 @@ export type {
   JointType,
   LoadedFont,
   Location,
+  MobjectHandle,
   Narration,
   NumberSettings,
   Pace,
@@ -103,10 +106,6 @@ export type {
   Point,
   Rate,
   RateName,
-  RawAnimation,
-  RawChapter,
-  RawMobject,
-  RawTracker,
   Rect,
   RegionFact,
   Result,
@@ -123,6 +122,7 @@ export type {
   TimedMove,
   TimedParagraph,
   TimedVideo,
+  TrackerHandle,
   VideoChapter,
   ViewName,
 } from "./generated/component-types.ts";
@@ -145,7 +145,14 @@ export type {
   ThumbnailDrawn,
 } from "./generated/check.ts";
 export type { CaptionColors, CaptionSize } from "./generated/contract.ts";
-export type { BedMix, HostedFile, NarrationLanguage, SiteList } from "./generated/site.ts";
+export type {
+  BedMix,
+  HostedFile,
+  NarrationLanguage,
+  SiteList,
+  SiteListPlaylist,
+  SiteListVideo,
+} from "./generated/site.ts";
 export type { ChapterResult, Host, MediaSource, StackFrame } from "./run.ts";
 export type { VideoPiece } from "./saved-video.ts";
 export type { FrameCommands, SceneInfo, TextureLevel } from "./sampler.ts";

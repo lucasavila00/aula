@@ -5,7 +5,7 @@ import { engine } from "./run-engine.ts";
 import {
   type Animation,
   type DecimalNumberOptions,
-  type ShapeStyle,
+  type StyleOptions,
   type TexOptions,
   type TextOptions,
   BLACK,
@@ -22,7 +22,7 @@ import {
   wrap,
   wrong,
 } from "./engine.ts";
-import type { Color, Point, RawMobject } from "aula-engine";
+import type { Color, Point, MobjectHandle } from "aula-engine";
 import { AnimationGroup, Create, FadeIn, Write } from "./animations.ts";
 import { BackgroundRectangle, Polygon } from "./geometry.ts";
 
@@ -66,7 +66,7 @@ export interface GridConfig {
 }
 
 /** The style options as the engine's record. */
-function styleOptionsRecord(style: ShapeStyle) {
+function styleOptionsRecord(style: StyleOptions) {
   return {
     ...(style.color == null ? {} : { color: style.color }),
     ...(style.fillColor == null ? {} : { fillColor: style.fillColor }),
@@ -93,7 +93,7 @@ export interface TableOptions {
   elementToMobject?: ElementToMobject | null | undefined;
   elementToMobjectConfig?: ElementConfig | null | undefined;
   arrangeInGridConfig?: GridConfig | null | undefined;
-  lineConfig?: ShapeStyle | null | undefined;
+  lineConfig?: StyleOptions | null | undefined;
 }
 
 /** What Table keeps besides its node. */
@@ -116,7 +116,7 @@ export class TableMobject extends Mobject {
   vBuff: number;
   readonly #p: TableParts;
 
-  constructor(handle: RawMobject, parts: TableParts, hBuff: number, vBuff: number) {
+  constructor(handle: MobjectHandle, parts: TableParts, hBuff: number, vBuff: number) {
     super(handle);
     this.#p = parts;
     this.hBuff = hBuff;
@@ -188,7 +188,7 @@ export class TableMobject extends Mobject {
   }
   /** The rectangle of the cell at `pos` (`[row, column]`, from 1), with half the buffs around the
    * entries, as a Polygon with the style options. */
-  getCell(pos: readonly [number, number] = [1, 1], opts: ShapeStyle = {}): Mobject {
+  getCell(pos: readonly [number, number] = [1, 1], opts: StyleOptions = {}): Mobject {
     const cells = this.#p.mobTable.flat().map(raw);
     const rowLengths = Uint32Array.from(this.#p.mobTable, (row) => row.length);
     const corners = engine().tableCell(cells, rowLengths, [pos[0], pos[1]], this.hBuff, this.vBuff);
@@ -397,7 +397,7 @@ export class MatrixMobject extends Mobject {
   readonly #elements: Mobject;
   readonly #brackets: Mobject;
 
-  constructor(handle: RawMobject, mobMatrix: Mobject[][], elements: Mobject, brackets: Mobject) {
+  constructor(handle: MobjectHandle, mobMatrix: Mobject[][], elements: Mobject, brackets: Mobject) {
     super(handle);
     this.#mobMatrix = mobMatrix;
     this.#elements = elements;

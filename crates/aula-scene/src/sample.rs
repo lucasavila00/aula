@@ -1991,8 +1991,8 @@ mod tests {
         s.scene().outlines()
     }
 
-    fn here() -> aula_stage::Place {
-        aula_stage::Place::new(file!(), line!(), column!())
+    fn here() -> aula_stage::Location {
+        aula_stage::Location::new(file!(), line!(), column!())
     }
 
     fn play(c: &mut aula_stage::Chapter, anim: aula_mobject::anim::Anim, seconds: f64) {

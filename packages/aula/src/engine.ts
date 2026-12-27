@@ -23,20 +23,20 @@ import {
   engineCall,
   READING_FORM,
   readingProblem,
-  type RawAnimation,
-  type RawMobject,
-  type Rate as RawRate,
+  type AnimationHandle,
+  type MobjectHandle,
+  type Rate,
   type RateName,
-  type RawChapter,
+  type ChapterHandle,
   type CameraEffect,
   type CameraEffectChange,
   type DrawnTimeline,
   type Narration,
   type Pace,
-  type RawTracker,
+  type TrackerHandle,
   type NumberSettings,
-  type CapStyle as RawCapStyle,
-  type JointType as RawJointType,
+  type CapStyle,
+  type JointType,
   type NarrationLanguage,
   type SayPart,
   type ClipFile,
@@ -48,7 +48,7 @@ import {
   type Diagnostic,
   type Location,
   type Point,
-  type ChapterText as RawChapterText,
+  type ChapterText,
   type StackFrame,
   ORIGIN as ENGINE_ORIGIN,
   UP as ENGINE_UP,
@@ -164,7 +164,7 @@ export function builtinRate(name: RateName, f: RateFunc): RateFunc {
 }
 
 /** The engine's form of `f`: a built-in name, or a JS function in the callback table. */
-export function rawRate(f: RateFunc): RawRate {
+export function rawRate(f: RateFunc): Rate {
   const name = rateNames.get(f);
   return name == null ? { tag: "custom", val: register(f) } : { tag: "named", val: name };
 }
@@ -257,7 +257,7 @@ interface RunState {
   /** The run: one pass of one chapter. It ends at `closeRun`, which frees its objects. */
   run: number;
   /** The engine chapters of the run. */
-  chapters: RawChapter[];
+  chapters: ChapterHandle[];
   /** The one wrapper of each live node, by `id()`. A live wrapper holds its node, so the id of
    * a live wrapper is not used by another node. The map holds a wrapper that `alwaysRedraw` made to the end of its
    * step (`redraw`), and only a weak reference of another one. */
@@ -289,7 +289,7 @@ function wrapperOf(wrappers: RunState["wrappers"], id: number): Mobject | undefi
 const REDRAWN = -1;
 
 /** `handle`, a new engine chapter of the run. */
-function ofRun(handle: RawChapter): RawChapter {
+function ofRun(handle: ChapterHandle): ChapterHandle {
   state().chapters.push(handle);
   return handle;
 }
@@ -314,7 +314,7 @@ export function openRun(): Disposable {
 }
 
 /** The engine handle of a Mobject; an error when its run ended. */
-export function raw(m: Mobject): RawMobject {
+export function raw(m: Mobject): MobjectHandle {
   if (m[RUN] === REDRAWN) {
     fault(
       `${m.name}: the make function of alwaysRedraw made this object for one step, and the engine freed it after that step`,
@@ -340,7 +340,7 @@ export function wrong(label: string, message: string, hint?: string | null | und
 }
 
 /** The Mobjects of rest arguments, arrays flattened. */
-function mobjects(items: readonly Mobjects[]): RawMobject[] {
+function mobjects(items: readonly Mobjects[]): MobjectHandle[] {
   return items.flatMap((v) => (v instanceof Mobject ? [raw(v)] : mobjects(v)));
 }
 
@@ -410,15 +410,15 @@ function rgbUnit(c: Color): [number, number, number] {
   return [r, g, b];
 }
 
-const CAP_OF: Record<RawCapStyle, CapStyleType> = { auto: "AUTO", round: "ROUND", butt: "BUTT", square: "SQUARE" };
-const JOINT_OF: Record<RawJointType, LineJointType> = { auto: "AUTO", round: "ROUND", bevel: "BEVEL", miter: "MITER" };
+const CAP_OF: Record<CapStyle, CapStyleType> = { auto: "AUTO", round: "ROUND", butt: "BUTT", square: "SQUARE" };
+const JOINT_OF: Record<JointType, LineJointType> = { auto: "AUTO", round: "ROUND", bevel: "BEVEL", miter: "MITER" };
 
-function capName(c: CapStyleType): RawCapStyle {
-  const names: Record<CapStyleType, RawCapStyle> = { AUTO: "auto", ROUND: "round", BUTT: "butt", SQUARE: "square" };
+function capName(c: CapStyleType): CapStyle {
+  const names: Record<CapStyleType, CapStyle> = { AUTO: "auto", ROUND: "round", BUTT: "butt", SQUARE: "square" };
   return names[c];
 }
-function jointName(j: LineJointType): RawJointType {
-  const names: Record<LineJointType, RawJointType> = { AUTO: "auto", ROUND: "round", BEVEL: "bevel", MITER: "miter" };
+function jointName(j: LineJointType): JointType {
+  const names: Record<LineJointType, JointType> = { AUTO: "auto", ROUND: "round", BEVEL: "bevel", MITER: "miter" };
   return names[j];
 }
 
@@ -451,7 +451,7 @@ export interface AboutOptions {
 }
 
 /** The options of `arrangeInGrid` (Manim's keyword arguments). */
-export interface ArrangeInGridOptions {
+export interface GridOptions {
   rows?: number | null | undefined;
   cols?: number | null | undefined;
   /** The gap between cells, or `[horizontal, vertical]`. */
@@ -502,16 +502,16 @@ const collected = new FinalizationRegistry<{ state: WeakRef<RunState>; id: numbe
 /** The wrapper of the node of `handle`: the one that exists, or a new Mobject. An unused
  * handle is freed when it is collected (jco's dispose of a handle from a list frees the
  * wrong handle). */
-export function wrap(handle: RawMobject): Mobject {
+export function wrap(handle: MobjectHandle): Mobject {
   return wrapperOf(state().wrappers, handle.id()) ?? new Mobject(handle);
 }
 
 /** The handles that came in a list (`children`, `family`, `mobjects`): jco's dispose of one of
  * them frees the wrong handle, so only the garbage collector frees them. */
-const listed = new WeakSet<RawMobject>();
+const listed = new WeakSet<MobjectHandle>();
 
 /** `wrap` of a handle from a list. */
-function wrapListed(handle: RawMobject): Mobject {
+function wrapListed(handle: MobjectHandle): Mobject {
   listed.add(handle);
   return wrap(handle);
 }
@@ -651,7 +651,7 @@ function bindMethods(prototype: object): void {
  * `split()`: the node itself when it has points of its own, then its children. Methods that
  * change it return it, so they chain. */
 export class Mobject {
-  readonly [RAW]: RawMobject;
+  readonly [RAW]: MobjectHandle;
   /** The id of the node. */
   readonly [ID]: number;
   /** The run that made it (`REDRAWN` after `alwaysRedraw` freed it). */
@@ -672,7 +672,7 @@ export class Mobject {
 
   /** Only aula makes a Mobject (`m.Mobject(opts)`, `m.Square(…)`, …): a video has no node of the engine to give
    * to `new`. */
-  constructor(handle: RawMobject) {
+  constructor(handle: MobjectHandle) {
     const current = state();
     this[RAW] = handle;
     this[RUN] = current.run;
@@ -1330,7 +1330,7 @@ export class Mobject {
   /** Puts the submobjects in a grid and keeps the center of the group (Manim
    * `arrange_in_grid`). With no `rows` and `cols`, the grid is about square; with one of them,
    * the other fits all the submobjects. */
-  arrangeInGrid(opts: ArrangeInGridOptions = {}): this {
+  arrangeInGrid(opts: GridOptions = {}): this {
     const buff = opts.buff ?? MED_SMALL_BUFF;
     const [buffX, buffY]: readonly [number, number] = typeof buff === "number" ? [buff, buff] : buff;
     raw(this).arrangeInGrid({
@@ -2323,7 +2323,7 @@ export interface AnimationOptions {
 
 /** What an engine animation is made with, before its Animation exists. */
 interface EngineMade {
-  handle: RawAnimation;
+  handle: AnimationHandle;
   /** The rate function of the engine animation when none is given. */
   rate: RateFunc;
   lagRatio: number;
@@ -2372,7 +2372,7 @@ function familiesZipped(list: readonly Mobject[]): Mobject[][] {
  *   s.play(new Spin(square, { runTime: 2 }));
  */
 export class Animation {
-  readonly [ANIMATION]: RawAnimation;
+  readonly [ANIMATION]: AnimationHandle;
   /** The animated mobject (Manim `mobject`), or undefined (`Wait`, a group). */
   mobject: Mobject | undefined | null;
   /** The copy that `begin` keeps (Manim `starting_mobject`). */
@@ -2604,7 +2604,7 @@ export interface EngineDefaults {
  * `defaults` the defaults of the engine animation. */
 export function engineAnimation<T extends Animation>(
   Cls: new (mobject?: Mobject | null | undefined, opts?: AnimationOptions | null | undefined) => T,
-  handle: RawAnimation,
+  handle: AnimationHandle,
   mobject: Mobject | undefined | null,
   opts: AnimationOptions & {
     pathArc?: number | null | undefined;
@@ -2715,7 +2715,7 @@ export function animationList(items: readonly Animations[]): Animation[] {
   return items.flatMap((v) => (v instanceof Animation ? [v] : animationList(v)));
 }
 
-function animationOf(label: string, v: Animation, at: string): RawAnimation {
+function animationOf(label: string, v: Animation, at: string): AnimationHandle {
   if (v[ANIMATION].used()) {
     fault(
       `${label}: ${at} was already played or put in another animation`,
@@ -2739,8 +2739,8 @@ export function split<T, O>(args: readonly (T | O)[]): [T[], O | undefined | nul
 }
 
 /** The engine animations of rest arguments (arrays flatten), each checked. */
-export function animations(label: string, items: readonly Animations[]): RawAnimation[] {
-  const out: RawAnimation[] = [];
+export function animations(label: string, items: readonly Animations[]): AnimationHandle[] {
+  const out: AnimationHandle[] = [];
   const walk = (v: Animations, at: string): void => {
     if (v instanceof Animation) out.push(animationOf(label, v, at));
     else
@@ -2769,10 +2769,10 @@ export type TrackerBuilder = TrackerMethods & ((opts: AnimationOptions) => Track
 /** A number that an animation changes (`tracker.animate.setValue(3)`) and that the functions of
  * `alwaysRedraw` and `addUpdater` read (`tracker.getValue()`). */
 export class ValueTrackerObject {
-  readonly #raw: RawTracker;
+  readonly #raw: TrackerHandle;
 
   constructor(value = 0) {
-    this.#raw = new (engine().Tracker)(value);
+    this.#raw = new (engine().TrackerHandle)(value);
   }
 
   getValue(): number {
@@ -2823,7 +2823,7 @@ export function ValueTracker(value = 0): ValueTracker {
 
 /** The style options of every shape (Manim's VMobject keyword arguments). `color` sets the
  * fill and stroke colours; `fillColor` and `strokeColor` then replace one of them. */
-export interface ShapeStyle {
+export interface StyleOptions {
   color?: Color | null | undefined;
   fillColor?: Color | null | undefined;
   fillOpacity?: number | null | undefined;
@@ -2833,7 +2833,7 @@ export interface ShapeStyle {
 }
 
 /** `m` with the style options applied, in Manim's order. */
-export function styled<T extends Mobject>(m: T, style: ShapeStyle): T {
+export function styled<T extends Mobject>(m: T, style: StyleOptions): T {
   if (style.color != null) raw(m).setColor(style.color, true);
   raw(m).setFill(style.fillColor, style.fillOpacity, true);
   raw(m).setStroke(style.strokeColor, style.strokeWidth, style.strokeOpacity, true);
@@ -2841,7 +2841,7 @@ export function styled<T extends Mobject>(m: T, style: ShapeStyle): T {
 }
 
 /** A new shape with the style options applied, in Manim's order. */
-function shape(make: () => RawMobject, style: ShapeStyle): Mobject {
+function shape(make: () => MobjectHandle, style: StyleOptions): Mobject {
   return styled(wrap(make()), style);
 }
 
@@ -3261,7 +3261,7 @@ export class MathTexMobject extends Mobject {
   /** The whole LaTeX (Manim `tex_string`). */
   readonly texString: string;
 
-  constructor(handle: RawMobject, texStrings: readonly string[], texString: string) {
+  constructor(handle: MobjectHandle, texStrings: readonly string[], texString: string) {
     super(handle);
     this.#texStrings = texStrings;
     this.texString = texString;
@@ -3410,7 +3410,7 @@ export function Tex(...args: (string | TexOptions)[]): MathTexMobject {
 export type Mobjects = Mobject | readonly Mobjects[];
 
 /** The options of `m.VMobject` (Manim's keyword arguments). */
-export interface VMobjectOptions extends ShapeStyle {
+export interface VMobjectOptions extends StyleOptions {
   jointType?: LineJointType | null | undefined;
   capStyle?: CapStyleType | null | undefined;
   closeNewPoints?: boolean | null | undefined;
@@ -3469,8 +3469,8 @@ export function flatPoints(items: readonly Points[]): Point[] {
 
 /** An open polyline through `points`: the shapes of `m` use it. A chapter writes
  * `m.VMobject().setPointsAsCorners(points)` (Manim). */
-export function polyline(...args: (Points | ShapeStyle)[]): Mobject {
-  const [items, style] = split<Points, ShapeStyle>(args);
+export function polyline(...args: (Points | StyleOptions)[]): Mobject {
+  const [items, style] = split<Points, StyleOptions>(args);
   return shape(() => engine().polyline(flatPoints(items)), style ?? {});
 }
 export function CubicBezier(
@@ -3478,7 +3478,7 @@ export function CubicBezier(
   startHandle: Point,
   endHandle: Point,
   endAnchor: Point,
-  opts: ShapeStyle = {},
+  opts: StyleOptions = {},
 ): Mobject {
   return shape(() => engine().cubicBezier(startAnchor, startHandle, endHandle, endAnchor), opts);
 }
@@ -4239,17 +4239,21 @@ interface CameraEffectAnimation<Settings extends CameraAreaSettings> extends Ani
 }
 
 /** An animation of the light or of the focus: it has no Mobject. */
-function effectAnimation(handle: RawAnimation, opts: AnimationOptions = {}): Animation {
+function effectAnimation(handle: AnimationHandle, opts: AnimationOptions = {}): Animation {
   return engineAnimation(Animation, handle, undefined, opts, {});
 }
 
 /** The light or the focus of a chapter. */
 class CameraEffectOf<Settings extends CameraAreaSettings> {
-  readonly #raw: RawChapter;
+  readonly #raw: ChapterHandle;
   readonly #effect: CameraEffect;
   readonly #strength: (settings: Settings) => number | null | undefined;
 
-  constructor(handle: RawChapter, effect: CameraEffect, strength: (settings: Settings) => number | null | undefined) {
+  constructor(
+    handle: ChapterHandle,
+    effect: CameraEffect,
+    strength: (settings: Settings) => number | null | undefined,
+  ) {
     this.#raw = handle;
     this.#effect = effect;
     this.#strength = strength;
@@ -4313,21 +4317,21 @@ function zoomedTo(frame: Mobject, items: Mobjects, opts: AutoZoomOptions | null 
 /** The camera of a chapter (Manim `MovingCameraScene.camera`). The ambient motion of the chapter
  * continues during each move of the camera and after it. */
 export class Camera {
-  readonly #raw: RawChapter;
+  readonly #raw: ChapterHandle;
   #frame: Mobject | undefined | null;
   /** The light: a part of the picture stays as it is, and the rest gets darker. */
   readonly light: CameraLight;
   /** The focus: a part of the picture stays sharp, and the rest is blurred. */
   readonly focus: CameraFocus;
 
-  private constructor(handle: RawChapter) {
+  private constructor(handle: ChapterHandle) {
     this.#raw = handle;
     this.light = new CameraEffectOf<CameraLightSettings>(handle, "light", (settings) => settings.strength);
     this.focus = new CameraEffectOf<CameraFocusSettings>(handle, "focus", (settings) => settings.blur);
   }
 
   /** The camera of the chapter `handle`. */
-  static of(handle: RawChapter): Camera {
+  static of(handle: ChapterHandle): Camera {
     return new Camera(handle);
   }
 
@@ -4383,15 +4387,15 @@ export class ZoomedDisplayMobject extends Mobject {
 /** The zoomed camera (Manim `zoomed_camera`): `s.zoomedCamera`. It shows a small part of the picture a
  * second time, larger, and the full picture stays. */
 export class ZoomedCamera {
-  readonly #raw: RawChapter;
+  readonly #raw: ChapterHandle;
   #frame: Mobject | undefined | null;
 
-  private constructor(handle: RawChapter) {
+  private constructor(handle: ChapterHandle) {
     this.#raw = handle;
   }
 
   /** The zoomed camera of the chapter `handle`. */
-  static of(handle: RawChapter): ZoomedCamera {
+  static of(handle: ChapterHandle): ZoomedCamera {
     return new ZoomedCamera(handle);
   }
 
@@ -4431,7 +4435,7 @@ function restored(mobject: Mobject, opts: TransformOptions): Animation {
 
 /** The scene of a move, as `self` in a Manim `construct`: the picture calls. */
 export class Scene {
-  readonly #raw: RawChapter;
+  readonly #raw: ChapterHandle;
   readonly #slot: ChapterSlot;
   /** The place of every call, when the scene is not a chapter's (the card). */
   readonly #at: Location | undefined | null;
@@ -4447,7 +4451,7 @@ export class Scene {
   #zoomedDisplay: ZoomedDisplayMobject | undefined | null;
 
   private constructor(
-    handle: RawChapter,
+    handle: ChapterHandle,
     slot: ChapterSlot,
     at?: Location | null | undefined,
     rules?: OrderRules | null | undefined,
@@ -4462,7 +4466,7 @@ export class Scene {
 
   /** The scene of a move of the chapter `handle`. Only aula makes a scene. */
   static of(
-    handle: RawChapter,
+    handle: ChapterHandle,
     slot: ChapterSlot,
     at?: Location | null | undefined,
     rules?: OrderRules | null | undefined,
@@ -4752,7 +4756,7 @@ function noteList(notes: Notes): { key: string; values: string[] }[] {
 
 /** Gives the items to the engine in order; with a scene, it runs each move after its `show`. */
 function write(
-  handle: RawChapter,
+  handle: ChapterHandle,
   chapter: AulaChapter,
   items: readonly TimelineItemData[],
   slot: ChapterSlot,
@@ -4798,14 +4802,14 @@ function write(
 
 /** The facts of a chapter for its rules: its text (of the text pass), its number and count, and
  * `exists`. */
-function chapterFacts(text: RawChapterText, slot: ChapterSlot, exists: (path: string) => boolean): ChapterFacts {
+function chapterFacts(text: ChapterText, slot: ChapterSlot, exists: (path: string) => boolean): ChapterFacts {
   return { ...text, number: slot.number, count: slot.count, exists };
 }
 
 /** The facts of paragraph `index` of `text`, with the notes of its item. */
 function paragraphFacts(
   items: readonly TimelineItemData[],
-  text: RawChapterText,
+  text: ChapterText,
   index: number,
 ): ParagraphFacts | undefined | null {
   const p = text.paragraphs[index];
@@ -4819,7 +4823,7 @@ function paragraphFacts(
  * the stage before the card, in the notice band, in screen space. `renderChapter` gives the notice
  * of the run (`run-notice`); `checkChapter` gives the notice of the video. */
 function playCard(
-  handle: RawChapter,
+  handle: ChapterHandle,
   slot: ChapterSlot,
   at: Location,
   heading: Pick<Heading, "title" | "chapter" | "count" | "theme">,
@@ -4850,8 +4854,8 @@ function textOf(
   chapter: AulaChapter,
   items: readonly TimelineItemData[],
   slot: ChapterSlot,
-): { text: RawChapterText; problems: Diagnostic[] } {
-  const handle = ofRun(engine().Chapter.textPass(slot.number, slot.count + 1));
+): { text: ChapterText; problems: Diagnostic[] } {
+  const handle = ofRun(engine().ChapterHandle.textPass(slot.number, slot.count + 1));
   const files = write(handle, chapter, items, slot);
   handle.finish();
   return { text: handle.text(), problems: [...files, ...handle.problems()] };
@@ -4863,7 +4867,7 @@ function textOf(
 export function readTimeline(
   chapter: AulaChapter,
   slot: ChapterSlot,
-): { text: RawChapterText; diagnostics: Diagnostic[] } {
+): { text: ChapterText; diagnostics: Diagnostic[] } {
   const items = timelineOf(chapter, slot);
   const { text, problems } = textOf(chapter, items, slot);
   return { text, diagnostics: problems };
@@ -4880,11 +4884,11 @@ export function checkTimeline(
   theme: Theme,
   slot: ChapterSlot,
   exists: (path: string) => boolean,
-  read: RawChapterText | undefined | null,
+  read: ChapterText | undefined | null,
 ): { diagnostics: Diagnostic[] } {
   const items = timelineOf(chapter, slot);
   const text = read ?? textOf(chapter, items, slot).text;
-  const handle = ofRun(engine().Chapter.orderPass(slot.number, slot.count + 1, theme.picture.background));
+  const handle = ofRun(engine().ChapterHandle.orderPass(slot.number, slot.count + 1, theme.picture.background));
   const rules = new OrderRules(theme.rules, handle, text.place, slot.language);
   const scene = Scene.of(handle, slot, undefined, rules);
   const heading = { title: chapter.heading, chapter: slot.number, count: slot.count, theme };
@@ -4922,7 +4926,7 @@ export function checkTimeline(
  * they ask for. A chapter error is thrown. */
 export function walkTimeline(chapter: AulaChapter, theme: Theme, slot: ChapterSlot): void {
   const items = timelineOf(chapter, slot);
-  const handle = ofRun(engine().Chapter.orderPass(slot.number, slot.count + 1, theme.picture.background));
+  const handle = ofRun(engine().ChapterHandle.orderPass(slot.number, slot.count + 1, theme.picture.background));
   const heading = { title: chapter.heading, chapter: slot.number, count: slot.count, theme };
   write(handle, chapter, items, slot, Scene.of(handle, slot), () => {
     playCard(handle, slot, placeIn(chapter.call, slot), heading, noticeText(theme.picture.notice));
@@ -4939,7 +4943,7 @@ export function checkTitleCard(
   at: Location,
 ): { diagnostics: Diagnostic[] } {
   freshSeed();
-  const handle = ofRun(engine().Chapter.orderPass(0, slot.count + 1, theme.picture.background));
+  const handle = ofRun(engine().ChapterHandle.orderPass(0, slot.count + 1, theme.picture.background));
   const rules = new OrderRules(theme.rules, handle, at, slot.language);
   const scene = playCard(
     handle,
@@ -4992,7 +4996,7 @@ export interface ChapterRun {
 
 /** The findings of the rules of the theme on the narrator's clock, for a chapter with the facts `chapter`. */
 function timedRules(
-  handle: RawChapter,
+  handle: ChapterHandle,
   theme: Pick<Theme, "rules">,
   pace: Pace | null | undefined,
   language: NarrationLanguage,
@@ -5004,7 +5008,7 @@ function timedRules(
 }
 
 function finished(
-  handle: RawChapter,
+  handle: ChapterHandle,
   theme: Pick<Theme, "rules">,
   files: readonly Diagnostic[],
   language: NarrationLanguage,
@@ -5033,7 +5037,7 @@ function finished(
 export function drawTimeline(chapter: AulaChapter, theme: Theme, slot: ChapterSlot, drawing: Drawing): ChapterRun {
   const items = timelineOf(chapter, slot);
   const handle = ofRun(
-    engine().Chapter.render(
+    engine().ChapterHandle.render(
       drawing.narration,
       theme.picture.background,
       slot.number,
@@ -5055,7 +5059,7 @@ export function drawTimeline(chapter: AulaChapter, theme: Theme, slot: ChapterSl
 export function drawTitle(title: string, theme: Theme, slot: ChapterSlot, at: Location, drawing: Drawing): ChapterRun {
   freshSeed();
   const handle = ofRun(
-    engine().Chapter.render(
+    engine().ChapterHandle.render(
       drawing.narration,
       theme.picture.background,
       0,
@@ -5098,7 +5102,7 @@ export interface SceneRun {
  * the slot of the run (`renderScene` in run.ts makes it): its host finds the files of
  * `m.Image`. */
 export function drawScene(draw: (s: Scene) => void, slot: ChapterSlot): SceneRun {
-  const handle = engine().Chapter.scene();
+  const handle = engine().ChapterHandle.scene();
   using _chapterSlot = placed(slot);
   draw(Scene.of(handle, slot));
   handle.finish();

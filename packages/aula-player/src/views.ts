@@ -2,7 +2,7 @@
 // (`VIEWS` of the engine), the label of a view in the language of the site, its page title and
 // the labels of its chapters.
 
-import { type Video, type ViewName, VIEWS } from "aula-engine";
+import { type SiteListVideo, type ViewName, VIEWS } from "aula-engine";
 
 /** The view `name`. */
 export function viewOf(name: ViewName): (typeof VIEWS)[number] {
@@ -18,7 +18,7 @@ export function viewOf(name: ViewName): (typeof VIEWS)[number] {
  * writes only the title of the video in the pages of a site. */
 export function viewTitle(
   site: string,
-  video: Pick<Video, "title"> | null | undefined,
+  video: Pick<SiteListVideo, "title"> | null | undefined,
   view: ViewName,
   label: string,
 ): string {

@@ -460,7 +460,7 @@ fn axis_value(min: f64, max: f64, d: f64) -> f64 {
 /// The options of [`Mob::arrange_in_grid`] (Manim's keyword arguments of
 /// `arrange_in_grid`): rows, columns, gaps, alignments, sizes and flow order.
 #[derive(Clone, Debug)]
-pub struct GridOptions {
+pub struct GridSettings {
     /// The number of rows; none derives it from `row_alignments` or `row_heights`.
     pub rows: Option<usize>,
     /// The number of columns; none derives it from `col_alignments` or `col_widths`.
@@ -554,7 +554,7 @@ impl Mob {
     }
 
     /// The token of the declared animation that wrote the node last
-    /// ([`crate::declare::Segment`]), or 0: the last write was not one of a declared
+    /// ([`crate::declare::DeclaredSegment`]), or 0: the last write was not one of a declared
     /// animation. Each write clears it, and a declared animation sets it after its own write.
     pub fn owner(&self) -> u32 {
         self.0.owner.get()
@@ -1480,7 +1480,7 @@ impl Mob {
 
     /// Places each child in a cell of a grid and keeps the center of the group (Manim
     /// `arrange_in_grid`).
-    pub fn arrange_in_grid(&self, o: &GridOptions) -> Result<Mob, String> {
+    pub fn arrange_in_grid(&self, o: &GridSettings) -> Result<Mob, String> {
         let mobs = self.children();
         let start = self.get_center();
         let col_count = o

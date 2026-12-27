@@ -1,4 +1,4 @@
-import type { Listing, Playlist, Video, ViewName } from "aula-engine";
+import type { Listing, SiteListPlaylist, SiteListVideo, ViewName } from "aula-engine";
 import { uiStrings } from "../src/ui-catalog/index.ts";
 import { describe, expect, test } from "vitest";
 
@@ -13,21 +13,21 @@ import {
   type ProjectEvent,
 } from "../src/project-state.ts";
 
-const video = (name: string): Video => ({
+const video = (name: string): SiteListVideo => ({
   id: name,
   title: `The ${name}`,
   description: null,
   chapters: 2,
   thumbnail: `https://site.example/aula-mix/${name}.png`,
 });
-const playlist = (id: string, videos: Video[]): Playlist => ({
+const playlist = (id: string, videos: SiteListVideo[]): SiteListPlaylist => ({
   id,
   title: `The ${id} playlist`,
   description: null,
   videos,
 });
 const SITE = "The site";
-const listing = (root: Listing["root"], ...all: Playlist[]): Listing => ({
+const listing = (root: Listing["root"], ...all: SiteListPlaylist[]): Listing => ({
   root,
   title: SITE,
   description: null,

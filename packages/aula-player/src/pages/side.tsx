@@ -21,7 +21,7 @@ import { shallow } from "@tanstack/store";
 import { Fragment, type ReactElement, type Ref, type RefCallback, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 
-import { type Video, type ViewName, VIEWS } from "aula-engine";
+import { type SiteListVideo, type ViewName, VIEWS } from "aula-engine";
 import { shownAt } from "../library.ts";
 import { chapterLabel, viewOf } from "../views.ts";
 import { fill, type UiStrings } from "../ui-catalog/index.ts";
@@ -69,7 +69,15 @@ function showInArticle(shell: Pick<Shell, "ui">, document: Document, article: No
 /** The view switch of `video` (#1260): a link for each view, then a button for the Markdown of
  * its article (#1263: made in the browser), which has no page of its own. The arrow keys move the focus.
  * The path of the URL has the open view, and the UI state has the Markdown. */
-function ViewSwitch({ shell, video, view }: { shell: Pick<Shell, "strings" | "ui">; video: Video; view: ViewName }) {
+function ViewSwitch({
+  shell,
+  video,
+  view,
+}: {
+  shell: Pick<Shell, "strings" | "ui">;
+  video: SiteListVideo;
+  view: ViewName;
+}) {
   const navigate = useNavigate();
   const asMarkdown = useSelector(shell.ui.state, ({ article }) => article?.video === video.id && article.markdown);
   const markdown = view === "article" && asMarkdown;

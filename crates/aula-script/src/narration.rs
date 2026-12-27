@@ -5,7 +5,7 @@
 use aula_stage::narration::{Cue, Narration, Sentence, Word};
 
 use crate::pace::{LEAD_MARGIN, TRAIL_MARGIN};
-use aula_stage::{ChapterText, Clock, Place};
+use aula_stage::{ChapterText, Clock, Location};
 use serde::{Deserialize, Serialize};
 
 /// What a cue of the narration script is: it sets the pauses.
@@ -31,7 +31,7 @@ pub struct Line {
     /// What it is.
     pub kind: Kind,
     /// The chapter line of its `header` or `paragraph` item, none for the title.
-    pub place: Option<Place>,
+    pub place: Option<Location>,
     /// Seconds of silence after it ([`TITLE_PAUSE`], [`HEADING_PAUSE`], or the own pause of the
     /// paragraph or the pause between paragraphs of [`Pauses`]), from its last sound to the first
     /// sound of the next cue. The last cue of a chapter has at least [`CHAPTER_GAP`], and the last cue of the video has none. The
@@ -80,14 +80,14 @@ impl Default for Pauses {
 
 impl Line {
     /// The cue with no pauses: [`pace`] sets them.
-    fn new(text: String, words: Vec<String>, kind: Kind, place: Option<Place>) -> Line {
+    fn new(text: String, words: Vec<String>, kind: Kind, place: Option<Location>) -> Line {
         let sentences = crate::sentences::sentence_starts(&aula_stage::words(&text));
         Line { text, words, kind, place, pause: 0.0, sentences, sentence_pause: 0.0 }
     }
 
     /// A cue that is spoken as it is written.
     #[cfg(test)]
-    fn plain(text: String, kind: Kind, place: Option<Place>) -> Line {
+    fn plain(text: String, kind: Kind, place: Option<Location>) -> Line {
         let words = aula_stage::words(&text).into_iter().map(str::to_string).collect();
         let mut line = [Line::new(text, words, kind, place)];
         set_pauses(&mut line, Pauses::default());
@@ -104,7 +104,7 @@ pub struct Text {
     /// The words that the narrator speaks: one for each of the [`aula_stage::words`] of `text`.
     pub words: Vec<String>,
     /// Where it is.
-    pub place: Option<Place>,
+    pub place: Option<Location>,
     /// The pause of a paragraph that has one of its own ([`aula_stage::ParagraphText::pause`]).
     pub pause: Option<f64>,
 }
@@ -365,8 +365,8 @@ mod tests {
 
     #[test]
     fn the_script_is_the_title_then_each_heading_and_paragraph() {
-        use aula_stage::{ParagraphText, Place, Say};
-        let at = Place::new("a.ts", 4, 3);
+        use aula_stage::{Location, ParagraphText, Say};
+        let at = Location::new("a.ts", 4, 3);
         let says =
             ["A line ends there.", "It then restarts."].map(|t| Say::plain(at.clone(), t)).to_vec();
         let text = ChapterText {
@@ -402,8 +402,8 @@ mod tests {
     /// The pauses of each cue of a script of `chapters` (the paragraph count of each chapter),
     /// with the pauses `set`.
     fn pauses(chapters: &[usize], set: Pauses) -> Vec<Vec<f64>> {
-        use aula_stage::{ParagraphText, Place, Say};
-        let at = Place::new("a.ts", 4, 3);
+        use aula_stage::{Location, ParagraphText, Say};
+        let at = Location::new("a.ts", 4, 3);
         let paragraph = || ParagraphText {
             place: Some(at.clone()),
             notes: vec![],

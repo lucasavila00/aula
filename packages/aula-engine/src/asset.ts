@@ -21,7 +21,7 @@ import { FILE_USES } from "./generated/constants.ts";
 import { getEngine } from "./load.ts";
 import type { RunStorageCapability } from "./run-storage.ts";
 import type { Diagnostic, Location } from "./generated/interfaces/aula-engine-types.js";
-import type { MediaSource, StackFrame as Frame } from "./run.ts";
+import type { MediaSource, StackFrame } from "./run.ts";
 
 /** The key of the mark of an asset (`Symbol.for`): a loader makes the module of a file
  * (`assetModule`) apart from this module, with the same mark. */
@@ -87,7 +87,7 @@ export const takesFile = (use: AssetUse, path: string): boolean => extensionsOf(
 
 /** What `resolveAsset` needs of the host (`Host` in run.ts). */
 interface AssetHost {
-  frames(error: Error): readonly Frame[];
+  frames(error: Error): readonly StackFrame[];
   name(file: string): string | undefined | null;
   media?: ((path: string) => MediaSource | undefined | null) | null | undefined;
 }
@@ -109,7 +109,7 @@ export interface AssetPlace {
   related: readonly { label: string; location: Location }[];
   /** The file of the run when no frame of a use is a file of the user (a use in aula's own
    * code): the chapter file, or the project file for the title card. */
-  fallback: Frame | undefined | null;
+  fallback: StackFrame | undefined | null;
 }
 
 /** The files of aula's own modules: a frame in them is never the line of a use. */
@@ -121,7 +121,7 @@ export function ownModule(mark: Error): void {
 }
 
 /** The first frame of `call` in a file of the user, with its name. */
-function frameOf(host: AssetHost, call: Error): { frame: Frame; name: string } | undefined | null {
+function frameOf(host: AssetHost, call: Error): { frame: StackFrame; name: string } | undefined | null {
   const own = new Set(OWN.map((mark) => host.frames(mark)[0]?.file));
   for (const frame of host.frames(call)) {
     if (own.has(frame.file)) continue;

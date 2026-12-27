@@ -3,7 +3,7 @@
 // subclasses of `Animation` that override `interpolateMobject` or `interpolateSubmobject`,
 // exactly as in CE: the engine plays them with its clock (WIT `driven`).
 import { engine, register } from "./run-engine.ts";
-import { type RawAnimation, type Color, FPS, type Point } from "aula-engine";
+import { type AnimationHandle, type Color, FPS, type Point } from "aula-engine";
 import {
   Animation,
   type AnimationOptions,
@@ -148,7 +148,7 @@ export class TransformAnimation extends Animation {
   pathFunc: PathFunc | undefined | null;
   /** True when the target takes the place of the mobject at the end. */
   replaceMobjectWithTargetInScene = false;
-  #morph: RawAnimation | undefined | null;
+  #morph: AnimationHandle | undefined | null;
 
   override begin(): void {
     if (!isDriven(this)) {
@@ -224,7 +224,7 @@ export class TransformAnimation extends Animation {
 
 /** An engine morph as a TransformAnimation, with its CE fields and hooks. */
 function transformOf(
-  handle: RawAnimation,
+  handle: AnimationHandle,
   mobject: Mobject,
   target: Mobject | undefined | null,
   opts: TransformOptions,
@@ -1145,7 +1145,7 @@ export type GrowOptions = TransformOptions & {
 };
 
 function grow(
-  handle: RawAnimation,
+  handle: AnimationHandle,
   mobject: Mobject,
   point: Point,
   opts: GrowOptions,
@@ -1863,7 +1863,7 @@ function groupOf(
   label: string,
   items: readonly Animations[],
   o: (AnimationOptions & { group?: Mobject | null | undefined }) | null | undefined,
-  make: (raws: RawAnimation[]) => RawAnimation,
+  make: (raws: AnimationHandle[]) => AnimationHandle,
   lagRatio: number,
 ): AnimationGroupAnimation {
   const list = animationList(items);

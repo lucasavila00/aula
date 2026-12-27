@@ -182,7 +182,7 @@ test("bringToFront and bringToBack change the drawing order", async () => {
 
 /** The handles that the engine makes for the lists of Mobjects while `run` runs. */
 function listedBy(run: () => void): number {
-  const { prototype } = getEngine(tested).engine.Mobject;
+  const { prototype } = getEngine(tested).engine.MobjectHandle;
   const names = ["children", "family"] as const;
   const methods = names.map((name) => Object.getOwnPropertyDescriptor(prototype, name) ?? {});
   let made = 0;
