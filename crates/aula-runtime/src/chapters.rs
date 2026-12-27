@@ -17,6 +17,7 @@ use serde_json::Value;
 
 use crate::host::{Either, Failure};
 use crate::isolates::{Answer, Pool};
+use crate::order::Order;
 use crate::project::Project;
 use crate::run::{Printed, State};
 use crate::runner::both;
@@ -46,6 +47,8 @@ impl From<Diagnostic> for Failed {
 pub struct Steps {
     pool: Arc<Pool>,
     video: String,
+    /// That of the video.
+    order: Order,
     /// What the code of the chapters wrote, in the order of the steps and of the chapters.
     printed: RefCell<Vec<Printed>>,
     /// What gets the lines of a long check.
@@ -64,8 +67,14 @@ pub fn of_json<T: DeserializeOwned>(bytes: &[u8]) -> Result<T, Failed> {
 pub type Drawn = (Vec<u8>, Vec<Vec<u8>>);
 
 impl Steps {
-    pub fn new(pool: Arc<Pool>, video: String, working: Option<Box<dyn Fn(String)>>) -> Self {
-        Self { pool, video, printed: RefCell::default(), working }
+    pub fn new(
+        pool: &Arc<Pool>,
+        video: &str,
+        order: Order,
+        working: Option<Box<dyn Fn(String)>>,
+    ) -> Self {
+        let (pool, video) = (Arc::clone(pool), video.to_owned());
+        Self { pool, video, order, printed: RefCell::default(), working }
     }
 
     /// What the code of the chapters wrote.
@@ -91,7 +100,7 @@ impl Steps {
         let begin = |(chapter, work)| {
             let step = ChapterStep { video: self.video.clone(), chapter, work };
             let step = serde_json::to_string(&step).map_err(|e| Failed::Isolate(e.to_string()))?;
-            Ok(self.pool.step(step))
+            Ok(self.pool.step(Order { chapter: chapter as usize, ..self.order }, step))
         };
         let begun = steps.into_iter().map(begin).collect::<Result<Vec<_>, Failed>>()?;
         let count = begun.len();
@@ -188,7 +197,7 @@ pub async fn checked(
         }
     }
     let text = Arc::new(text);
-    let script = narrator.script(&text).await?;
+    let script = narrator.script(steps.order, &text).await?;
     let mut unread = Vec::new();
     let mut passes = Vec::new();
     if chapters.contains(&0) {
@@ -206,7 +215,8 @@ pub async fn checked(
         let all: Vec<_> = draws.iter().flat_map(cues).collect();
         let done = |done| steps.say(|| timed_parts(done, all.len()));
         // The narrator never times a text with an error: a paragraph that is too long.
-        let times = async { narrator.times(&all, text.place(), done).await.map_err(Some) };
+        let times =
+            async { narrator.times(steps.order, &all, text.place(), done).await.map_err(Some) };
         // An error of `None`: the times have no use.
         let orders = async {
             let orders = steps.order(&passes).await.map_err(Some)?;

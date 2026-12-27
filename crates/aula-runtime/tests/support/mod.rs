@@ -21,9 +21,9 @@ pub fn new_kept() -> Arc<Kept> {
     kept(4, 16 << 30)
 }
 
-/// What a process keeps on a computer with `cores` cores and `memory` bytes of memory.
+/// What a process keeps on a computer with `cores` cores, for a process with at most `memory` bytes.
 pub fn kept(cores: u32, memory: u64) -> Arc<Kept> {
-    Arc::new(Kept::new(cores, Box::new(move || memory)))
+    Arc::new(Kept::new(cores, memory))
 }
 
 /// The program of `modules`, whose entry is `main.js`. It keeps nothing from another run.

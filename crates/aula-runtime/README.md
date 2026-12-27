@@ -30,10 +30,7 @@ let program = aula_runtime::Program {
     memory: 16 << 30,
     step: Duration::from_secs(10),
     speech_requests_at_once: NonZeroU32::new(8).unwrap(),
-    kept: Arc::new(aula_runtime::Kept::new(
-        8,
-        Box::new(|| 16 << 30),
-    )),
+    kept: Arc::new(aula_runtime::Kept::new(8, 16 << 30)),
     stop: aula_runtime::RunStop::default(),
 };
 let exit_code = program.run(&Command::new(CommandName::Check), my_host)?;
@@ -259,27 +256,41 @@ sentence, a contact sheet, the sound of a chapter, or the video of a chapter wit
 an estimate of its memory, next to its code.
 
 ```text
-work starts when   360 MB + the estimates of what runs + its estimate + 1 GB  <=  the most memory of the process
+budget = the most memory of `Kept::new` - 360 MB
+used   = the estimates of the native work that runs + 224 MB for each isolate that lives
+work starts when   used + its estimate  <=  budget
 ```
 
-`Kept::new` gets the most memory. The gate counts only these estimates, and not what the process uses at that moment.
-Otherwise the memory that the process keeps, together with a command that never ends, stops the work of all the other
-commands. So the process can use more than this number: for example, the `tsc` of each open project does not count.
+The gate counts only these fixed sizes, and not what the process or the computer uses at that moment. Otherwise work can
+wait with no end for memory that no work gives back. So the process can use more than its limit: for example, the
+`tsc` of each open project does not count. The first isolate of a run is in the 360 MB: it lives as long as
+the run, so it must not wait for memory, and nothing must wait for its memory.
 
 | Rule | Why |
 | --- | --- |
 | At most one piece runs for each core that `Kept::new` got. | |
-| The next piece is that of the run with the fewest pieces, then the one that waits longest. | |
-| A run with no work that runs waits for no core, and can use the 1 GB. | `aula check <chapter>` does not wait for the end of a render. |
-| When nothing runs, the next piece always starts. | A computer with little memory does the work too, one piece at a time. |
-| A small piece starts in place of a large one that does not fit. No piece that becomes ready later goes before the large one, but the first of a run that has none. When the run of the large one has no work that runs, no piece at all goes before it. | The large piece always starts. |
-| An isolate has its estimate as long as it lives, and a step in it adds nothing. An isolate with no step ends when other work needs its memory. | |
-| Work that never fits is the error `not-enough-memory`, before it starts. | |
+| The next piece is that of the run with the fewest pieces. In a run, it is the first one of [the order of the work](#the-order-of-the-work). | |
+| A run with no work that runs waits for no core. | `aula check <chapter>` does not wait for the end of a render. |
+| When the next piece does not fit, it stays the next one, and the other work waits. Isolates with no step end. | Small pieces do not hold a large one back. |
+| Only a run with no work that runs starts a piece before it, while the run of the next piece has work that runs. | A check does not wait behind an export. The next piece still starts in the end. |
+| An isolate has its estimate as long as it lives, and a step in it adds nothing. | |
+| A piece that is larger than the budget is the error `not-enough-memory`, at once. | |
 
 #### The order of the work
 
 A command is one future (`src/runner.rs`). A piece of native work is one call of `Runner::run`, and what the piece takes is an
 `await` before that call. A piece that waits for other work, for a download or for the speech server has no place.
+
+`aula check`, `aula build` and `aula build-cloud` have one path (`src/checking/running.rs`): the check, the speech, and then all
+the chapters of all the videos and voices at the same time. A build differs only in the folder of its files and in what it
+writes at the end. When more pieces wait than can run, the one that is first by these rules starts (`src/order.rs`):
+
+1. The checks.
+2. The layer nearest to the end of the file: the video of a chapter, its saved files, its sound, its picture, the speech. So few
+   pictures wait in memory.
+3. The order of the videos, the voices, the chapters and the sentences.
+
+The order changes no file and no text: `src/orders.rs` builds a project in 50 other orders.
 
 | Event | What happens |
 | --- | --- |
@@ -307,7 +318,7 @@ systems can differ by the rounding of a colour.
 
 ### Work on this crate
 
-`pnpm test rust` runs the tests. It needs `pnpm install`. The test of the voice is
+`pnpm test rust` runs the tests. It needs `pnpm install` and `pnpm build:aula`. The test of the voice is
 `packages/tts-tests/test/native.test.ts`, and the tests of the commands are in `packages/aula-cli/test/program/`. Cargo downloads the
 prebuilt library of V8 (40 MB) on the first build.
 

@@ -4,8 +4,10 @@
 //! `aula-site` lists the files of the site. This module reads the page of the player and the files of the videos, and
 //! writes the bytes of each file of the list.
 
+use std::collections::BTreeSet;
 use std::io;
 use std::path::Path;
+use std::sync::Arc;
 
 use aula_check::types::{CheckEnd, SnapshotMusic};
 use aula_command::Command;
@@ -13,11 +15,12 @@ use aula_narration::script::VideoText;
 use aula_site::out::{earlier_site, is_list_name, site_line, site_out};
 use aula_site::paths::resolve;
 use aula_site::{
-    SavedVideos, SiteContent, SiteFilesOptions, SiteSource, SiteSourceVideo, site_files,
+    PageVideo, SavedVideos, SiteContent, SiteFilesOptions, SiteSource, SiteSourceVideo, site_files,
 };
 
-use super::saving::Speech;
-use super::{BuildCheck, Checking, ProjectChecked, Scope, Written};
+use super::running::Ran;
+use super::saving::{Folder, SavedVideo};
+use super::{Checking, ProjectChecked, Written};
 use crate::chapters::Failed;
 use crate::draw::{make_folder, write};
 use crate::host::{Failure, read, remove};
@@ -150,28 +153,31 @@ impl Checking {
     /// `aula build <out>`: checks the project, then writes its site. An error of the check stops it.
     pub(super) async fn build(&self, cwd: &str, command: &Command) -> Result<CheckEnd, Failed> {
         let out = resolve(cwd, command.positional.first().map_or("", String::as_str));
-        let server = self.speech_server(command).await?;
-        let build = BuildCheck::Site { only_aula: command.prebuilt && server.is_none() };
-        let scope = Scope { given: &[], only: None, build: Some(build) };
-        let checked = self.project(&scope, false).await?;
-        self.say(&checked.end.lines).await?;
-        if !checked.end.ok {
-            return Ok(CheckEnd { lines: vec![], ok: false });
-        }
-        let folder = &self.project.declared.folder;
-        self.told("making the site".to_owned(), false);
+        let project = &self.project.declared.folder;
+        let work = self.work_folder()?;
         // The final sounds and the bytes of each file, before the old site goes: a sentence that cannot be spoken, or a
         // file that cannot be read, stops the command with the old site in place.
-        site_out(folder, &out)?;
-        self.may_change().await?;
-        let work = self.work_folder()?;
-        let saved = match command.prebuilt {
-            true => self.saved_prebuilt(&checked.videos, server.as_ref(), &work.path).await?,
-            false => self.saved(&checked.videos, &Speech::Browser, &work.path).await?,
+        let folder = || {
+            self.told("making the site".to_owned(), false);
+            site_out(project, &out)?;
+            Ok(Folder::new(Arc::clone(&self.files), work.path.clone())?)
         };
+        let (checked, saved) = match self.run(command, Some(&folder)).await? {
+            Ran::Refused(problems) | Ran::Unspoken(_, problems) => {
+                return Err(Failed::Problems(problems));
+            }
+            Ran::Checked(_) => return Ok(CheckEnd { lines: vec![], ok: false }),
+            Ran::Saved(checked, saved) => (checked, saved),
+        };
+        let names: BTreeSet<_> = saved.iter().flat_map(|video| video.files.keys()).collect();
+        let names = names.into_iter().cloned().collect();
+        let ids = checked.videos.iter().map(|video| video.listed.id.clone());
+        let page = |one: SavedVideo| PageVideo { player: one.player, thumbnail: one.picture };
+        let saved =
+            SavedVideos { files: names, videos: ids.zip(saved.into_iter().map(page)).collect() };
         let files = self.site(command, &checked, saved).await?;
         let size = self.write_site(&files, &out, &work.path).await?;
-        let line = site_line(folder, &out, checked.videos.len(), files.len(), size);
+        let line = site_line(project, &out, checked.videos.len(), files.len(), size);
         Ok(CheckEnd { lines: vec![line], ok: true })
     }
 }

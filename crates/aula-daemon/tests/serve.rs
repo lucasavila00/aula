@@ -23,6 +23,7 @@ use rustix::fs::Mode;
 use rustix::process::umask;
 
 const LONG: Duration = Duration::from_secs(3600);
+const MAX_MEMORY: u64 = 4 << 30;
 /// The most time of a wait for a line of the log or for a message.
 const SOON: Duration = Duration::from_secs(5);
 
@@ -120,6 +121,7 @@ impl Served {
             build_id: "0123".to_owned(),
             typescript: "7.0.0",
             place,
+            max_memory: MAX_MEMORY,
             idle,
             give_back: || (),
             now,
@@ -137,8 +139,12 @@ impl Served {
     }
 
     fn send(&self, umask: u32, name: &str, picture: &str) -> UnixStream {
+        self.ask(&Request::Run(Box::new(self.command(umask, name, picture))))
+    }
+
+    fn command(&self, umask: u32, name: &str, picture: &str) -> Run {
         let positional = vec![picture.to_owned()];
-        self.ask(&Request::Run(Box::new(Run {
+        Run {
             command: Command { positional, ..Command::new(CommandName::Draw) },
             args: vec![name.to_owned()],
             cwd: self.folder.to_string_lossy().into_owned(),
@@ -154,10 +160,10 @@ impl Served {
             umask,
             stdin: Some(format!("// {name}")),
             sandbox: false,
-            max_memory: 4 << 30,
+            max_memory: MAX_MEMORY,
             speech_requests_at_once: NonZeroU32::MIN,
             cloud: None,
-        })))
+        }
     }
 
     fn draw(&self, umask: u32, name: &str, picture: &str) -> UnixStream {
@@ -348,10 +354,22 @@ fn a_replaced_program_file_ends_the_daemon() {
     let other = daemon.folder.join("other");
     fs::write(&other, "").expect("a file");
     fs::rename(&other, daemon.folder.join("aula")).expect("the program is another file");
-    assert_eq!(next(&mut daemon.send(0o022, "prints", "a.png")), Some(Answer::OtherProgram));
+    assert_eq!(next(&mut daemon.send(0o022, "prints", "a.png")), Some(Answer::OtherDaemon));
     assert!(!daemon.folder.join("s.sock").exists());
     drop(waits);
     daemon.ends("the program file was replaced");
+}
+
+/// The memory of the process is one number for all its commands.
+#[test]
+fn a_command_with_another_limit_of_memory_ends_the_daemon() {
+    let daemon = Served::start("memory", LONG);
+    let mut waits = daemon.run("waits");
+    assert_eq!(next(&mut waits), started());
+    let other = Run { max_memory: MAX_MEMORY / 2, ..daemon.command(0o022, "prints", "a.png") };
+    assert_eq!(next(&mut daemon.ask(&Request::Run(Box::new(other)))), Some(Answer::OtherDaemon));
+    drop(waits);
+    daemon.ends("a command has another limits.maxMemoryGigabytes");
 }
 
 #[test]

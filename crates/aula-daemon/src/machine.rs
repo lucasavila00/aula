@@ -2,7 +2,6 @@
 
 use std::{io, thread};
 
-use aula_runtime::Memory;
 use sysinfo::System;
 
 /// The physical cores that this process can use: two threads of one core do not make the work faster.
@@ -23,10 +22,4 @@ pub fn most_memory() -> u64 {
     system.refresh_memory();
     let computer = system.total_memory();
     system.cgroup_limits().map_or(computer, |container| container.total_memory.min(computer))
-}
-
-/// The memory of this process, for `Kept::new`. `limit` is the most of it now.
-pub fn memory(limit: impl Fn() -> u64 + Send + Sync + 'static) -> Memory {
-    let most = most_memory();
-    Box::new(move || most.min(limit()))
 }

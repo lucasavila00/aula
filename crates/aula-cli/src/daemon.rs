@@ -37,7 +37,7 @@ const NO_DAEMON: &str = "no aula daemon runs for this build";
 pub fn command(args: &[String]) -> Result<i32, Box<dyn Error>> {
     match args.iter().map(String::as_str).collect::<Vec<_>>()[..] {
         ["run", "--once"] => once(),
-        ["run", socket] => run(Path::new(socket)),
+        ["run", socket, max_memory] => run(Path::new(socket), max_memory.parse()?),
         ["status"] => status(),
         ["stop"] => stop(),
         _ => Err("error: aula daemon takes status or stop".into()),
@@ -45,7 +45,8 @@ pub fn command(args: &[String]) -> Result<i32, Box<dyn Error>> {
 }
 
 /// The daemon. A command starts it: its stdin is the socket `socket`, on which clients can connect already.
-fn run(socket: &Path) -> Result<i32, Box<dyn Error>> {
+/// The process has at most `max_memory` bytes.
+fn run(socket: &Path, max_memory: u64) -> Result<i32, Box<dyn Error>> {
     close_other_files()?;
     let listener = UnixListener::from(io::stdin().as_fd().try_clone_to_owned()?);
     if listener.local_addr().is_err() {
@@ -59,6 +60,7 @@ fn run(socket: &Path) -> Result<i32, Box<dyn Error>> {
         commands: commands(program)?,
         typescript: TYPESCRIPT,
         place: Place::beside(socket),
+        max_memory,
         idle: IDLE,
         give_back,
         now: SystemTime::now,
@@ -164,8 +166,8 @@ fn connect(place: &Place) -> io::Result<Option<UnixStream>> {
     }
 }
 
-/// A connection to the daemon at `place`. It starts the daemon of `program` when none runs.
-pub fn connect_or_start(place: &Place, program: &Path) -> io::Result<UnixStream> {
+/// A connection to the daemon at `place`. It starts the daemon of `program`, with at most `max_memory` bytes, when none runs.
+pub fn connect_or_start(place: &Place, program: &Path, max_memory: u64) -> io::Result<UnixStream> {
     place.make_folder()?;
     if let Some(stream) = connect(place)? {
         return Ok(stream);
@@ -176,13 +178,13 @@ pub fn connect_or_start(place: &Place, program: &Path) -> io::Result<UnixStream>
     if let Some(stream) = connect(place)? {
         return Ok(stream);
     }
-    start(place, program)?;
+    start(place, program, max_memory)?;
     UnixStream::connect(&place.socket)
 }
 
 /// Starts the daemon of `program`. The caller has the lock of `place`, and no daemon listens. The socket is there before
 /// the daemon starts, so a connection waits for the daemon.
-fn start(place: &Place, program: &Path) -> io::Result<()> {
+fn start(place: &Place, program: &Path, max_memory: u64) -> io::Result<()> {
     // The socket of a daemon that was killed.
     or_not_there(fs::remove_file(&place.socket))?;
     let listener = UnixListener::bind(&place.socket)?;
@@ -193,6 +195,7 @@ fn start(place: &Place, program: &Path) -> io::Result<()> {
     Command::new(program)
         .args(["daemon", "run"])
         .arg(&place.socket)
+        .arg(max_memory.to_string())
         .env_clear()
         // A panic in the log has its backtrace.
         .env("RUST_BACKTRACE", "1")

@@ -109,7 +109,7 @@ fn sentence() -> u64 {
         g2p: file(text_model(language).swap_remove(0)),
         weights: file(voice_files(language).swap_remove(0)),
         version: "".into(),
-        kept: Arc::new(Kept::new(1, Box::new(|| 0))),
+        kept: Arc::new(Kept::new(1, 0)),
         files: Arc::new(Disk::default()),
         cache: cache.clone(),
     };

@@ -7,7 +7,6 @@ use std::net::Shutdown;
 use std::os::unix::fs::{MetadataExt, OpenOptionsExt};
 use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant, SystemTime};
 use std::{process, thread};
@@ -36,6 +35,8 @@ pub struct Daemon {
     pub typescript: &'static str,
     /// The socket of this daemon, and the files next to it.
     pub place: Place,
+    /// The most memory of the process, in bytes. A command with another `Run::max_memory` needs another daemon.
+    pub max_memory: u64,
     /// The daemon ends when no command ran for this time.
     pub idle: Duration,
     /// Gives the free memory of the process back to the system. The daemon calls it when no command runs.
@@ -55,8 +56,6 @@ fn file_id(path: &Path) -> io::Result<FileId> {
 struct Shared {
     daemon: Daemon,
     kept: Arc<Kept>,
-    /// The most memory of the process in bytes: `Run::max_memory` of the last command. With no command yet, no limit.
-    max_memory: Arc<AtomicU64>,
     /// The program file and the file of the socket at the start.
     program: FileId,
     socket: FileId,
@@ -125,12 +124,8 @@ impl Daemon {
     ///
     /// The program file or the socket is not there, or the system starts no thread.
     pub fn serve(self, listener: UnixListener, log: impl Write + Send + 'static) -> io::Result<()> {
-        let max_memory = Arc::new(AtomicU64::new(u64::MAX));
-        let limit = Arc::clone(&max_memory);
-        let memory = machine::memory(move || limit.load(Ordering::Relaxed));
         let shared = Arc::new(Shared {
-            kept: Arc::new(Kept::new(machine::cores()?, memory)),
-            max_memory,
+            kept: Arc::new(Kept::new(machine::cores()?, self.max_memory)),
             program: file_id(&self.commands.program)?,
             socket: file_id(&self.place.socket)?,
             daemon: self,
@@ -315,9 +310,16 @@ fn command(shared: &Arc<Shared>, client: Client, run: Run) -> io::Result<()> {
     if run.sandbox {
         return Err(io::Error::other("a command in a sandbox needs a daemon of its own"));
     }
-    if shared.replaced() {
-        shared.close_door("the program file was replaced");
-        return answer(&writer, &Answer::OtherProgram);
+    let other = if shared.replaced() {
+        Some("the program file was replaced")
+    } else if run.max_memory != shared.daemon.max_memory {
+        Some("a command has another limits.maxMemoryGigabytes")
+    } else {
+        None
+    };
+    if let Some(why) = other {
+        shared.close_door(why);
+        return answer(&writer, &Answer::OtherDaemon);
     }
     let stop = RunStop::default();
     let shown = Running { cwd: run.cwd.clone(), args: run.args.clone() };
@@ -332,7 +334,6 @@ fn command(shared: &Arc<Shared>, client: Client, run: Run) -> io::Result<()> {
         state.running.insert(number, entry);
         number
     };
-    shared.max_memory.store(run.max_memory, Ordering::Relaxed);
     let config = Config::path(&run.home, &run.variables);
     keep_clean(shared, asset_cache(&run.home, &run.variables), config);
     let start = Instant::now();

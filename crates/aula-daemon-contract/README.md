@@ -15,7 +15,7 @@ One connection is one request. A message is JSON after its length: 4 bytes, litt
 | The client sends | The daemon answers |
 | --- | --- |
 | `Request::Run` | `Answer::Started`, then `Answer::Out` for each text of the command and `Answer::Step` for each step of `aula build-cloud`, then `Answer::End` |
-| `Request::Run`, after the program file of the daemon was replaced | `Answer::OtherProgram`: the client connects again, and gets a new daemon |
+| `Request::Run`, after the program file of the daemon was replaced, or with another `Run::max_memory` than that of the daemon | `Answer::OtherDaemon`: the client connects again, and gets a new daemon |
 | `Request::Run`, when the client does not see the files of the daemon | `Answer::OtherSystem` |
 | `Request::Status` | `Answer::Status` |
 | `Request::Stop` | `Answer::Stopping`. The connection closes when the daemon ends. |

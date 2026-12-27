@@ -11,7 +11,7 @@
 //! | The client sends | The daemon answers |
 //! | --- | --- |
 //! | `Request::Run` | `Answer::Started`, then `Answer::Out` for each text of the command and `Answer::Step` for each step of `aula build-cloud`, then `Answer::End` |
-//! | `Request::Run`, after the program file of the daemon was replaced | `Answer::OtherProgram`: the client connects again, and gets a new daemon |
+//! | `Request::Run`, after the program file of the daemon was replaced, or with another `Run::max_memory` than that of the daemon | `Answer::OtherDaemon`: the client connects again, and gets a new daemon |
 //! | `Request::Run`, when the client does not see the files of the daemon | `Answer::OtherSystem` |
 //! | `Request::Status` | `Answer::Status` |
 //! | `Request::Stop` | `Answer::Stopping`. The connection closes when the daemon ends. |
@@ -101,8 +101,9 @@ pub enum Answer {
         /// The exit code of the client.
         code: i32,
     },
-    /// The program file of the daemon was replaced. The daemon ran nothing, and it ends.
-    OtherProgram,
+    /// The command needs another daemon: the program file was replaced, or the daemon has another limit of memory. This
+    /// one ran nothing, and it ends when its commands end.
+    OtherDaemon,
     /// The client does not see the files that the daemon sees: it is in a sandbox or in a container. The daemon ran
     /// nothing.
     OtherSystem,
