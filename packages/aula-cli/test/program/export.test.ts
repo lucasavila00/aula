@@ -5,6 +5,7 @@ import path from "node:path";
 
 import { expect, test } from "vitest";
 
+import { outputOf } from "./output-of.ts";
 import { aula, cachesWith, type Ran, projectIn, startAula, temporary } from "./run.ts";
 
 const newCache = await cachesWith("en");
@@ -19,13 +20,6 @@ for arg; do
 done
 PATH="\${PATH#*:}" exec ffmpeg "$@"
 `;
-
-/** The output of `program` with `args`. */
-function outputOf(program: string, args: readonly string[]): string {
-  const { status, stdout, stderr, error } = spawnSync(program, args, { encoding: "utf8", maxBuffer: 1 << 28 });
-  if (status !== 0) throw new Error(`${program}: ${stderr}`, { cause: error });
-  return stdout;
-}
 
 /** The streams of the video in `file`, by their kinds. */
 function streamsOf(file: string): Record<string, unknown> {
