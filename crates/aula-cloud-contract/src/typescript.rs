@@ -6,7 +6,7 @@ use std::fmt::Write as _;
 
 use ts_rs::TS;
 
-use crate::routes::{write_actions, write_pages};
+use crate::routes::{declare_actions, declare_pages};
 use crate::{BuildLog, ProjectErrors, Shown, TextErrors, Watched, write_components};
 
 /// The TypeScript file: the types, their parsers, and the declaration of the web app.
@@ -14,8 +14,8 @@ use crate::{BuildLog, ProjectErrors, Shown, TextErrors, Watched, write_component
 pub fn typescript() -> String {
     let mut file = File::default();
     file.table("components", write_components);
-    file.table("pages", write_pages);
-    file.table("actions", write_actions);
+    file.table("pages", declare_pages);
+    file.table("actions", declare_actions);
     // The view of the cards trusts the answer of `show`.
     file.types.add::<Shown>();
     let watched = file.parser::<Watched>();
@@ -63,6 +63,11 @@ impl File {
     pub fn line<T: TS + 'static>(&mut self, name: &str) {
         let parser = self.parser::<T>();
         let _ = writeln!(self.tables, "    {name:?}: {parser},");
+    }
+
+    /// The line of an action.
+    pub fn action<B: TS + 'static>(&mut self, path: &str) {
+        self.line::<B>(path);
     }
 
     /// The line of a page. `()` is no path parameters, or no query.

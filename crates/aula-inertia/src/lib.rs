@@ -88,8 +88,11 @@
 //! answer. An endpoint that shows a page of the web app, or a `failure`, gives the
 //! reply to `answer`.
 //!
-//! A declaration with many paths can have its handlers in a struct, with a field for each: a missing handler is then an
-//! error of the compiler.
+//! # A table of the routes
+//!
+//! An app with many paths writes them in one table with `routes!`. It makes these constants, the struct of the handlers
+//! (a missing handler is an error of the compiler) and the declaration of the client. Its rows also say who can keep an
+//! answer.
 //!
 //! # Who can ask
 //!
@@ -119,12 +122,15 @@
 mod page;
 mod path;
 mod reply;
+mod routes;
 mod server;
 mod texts;
 
+pub use axum::http::Method;
 pub use page::{Once, Props};
-pub use path::{ANY, Action, Endpoint, Page, Params};
+pub use path::{Action, Endpoint, Page, Params};
 pub use reply::{Fault, Reply, away, failure, fault, page_again, page_at, page_here, redirect};
+pub use routes::{ANY, Cache, Kind, Needs, NeedsNothing, Route, UNLIMITED, needs, needs_nothing};
 pub use server::{
     ActionHandler, App, EndpointHandler, Inertia, Let, Lets, PageHandler, Request, action_handler,
     answer, endpoint_handler, page_handler,
