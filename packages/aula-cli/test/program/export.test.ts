@@ -130,7 +130,7 @@ test(
       A cup appears and waits.
 
       4
-      00:00:08,246 --> 00:00:10,176
+      00:00:08,246 --> 00:00:10,186
       Then it shrinks to the upper right.
 
       "
