@@ -10,9 +10,13 @@
 // then those of the chapters after it, then the others. A chapter is prepared when it has all its bitmaps, and the page
 // plays only a prepared chapter. When the stage grows, the worker asks again only for the bitmaps whose planned size is
 // now larger than what they serve; until a new one is there, frames use the old one. When the stage gets smaller, it
-// asks for nothing: a frame takes a smaller level, and never upscales.  The scenes stay in this worker: the videos
-// (src/saved/host.ts) load them, and the page names each one by its number (`getScenesMemoized`).  `still` paints a
-// still of an article (#1265, still.ts) on a canvas of its own, with the same sampler module: the page has one.
+// asks for nothing: a frame takes a smaller level, and never upscales.
+//
+// The scenes stay in this worker: the videos (src/saved/host.ts) load them, and the page names each one by its number
+// (`getScenesMemoized`).
+//
+// `still` paints a still of an article (#1265, still.ts) on a canvas of its own, with the same sampler module: the page
+// has one.
 
 import type { Capabilities } from "@beff/diy";
 import {
