@@ -100,7 +100,7 @@ cp -r examples/package.json examples/example-kit "$install/kit/"
   npx aula check
   npx aula timeline
   # The site has the player of the build of this commit. It has each file of the times and the scenes that its page names,
-  # and no code of the video.
+  # the picture of each video that its list names, and no code of the video.
   npx aula build ../../site
   diff -r "$root/packages/aula-cli/web/site/aula-npm" ../../site/aula-npm
   node -e '
@@ -111,7 +111,7 @@ cp -r examples/package.json examples/example-kit "$install/kit/"
       .filter((e) => e.isFile())
       .map((e) => `${e.parentPath}/${e.name}`.replaceAll("//", "/").slice(site.length));
     const page = /<script id="aula-page" type="application\/json">(.*?)<\/script>/s.exec(readFileSync(`${site}index.html`, "utf8"));
-    const { videos, files: folder } = JSON.parse(page[1]);
+    const { list, videos, files: folder } = JSON.parse(page[1]);
     const read = (name) => readFileSync(`${site}${folder}${name}`);
     const named = new Set();
     // Each saved file in the data has its name and its number of bytes.
@@ -134,8 +134,13 @@ cp -r examples/package.json examples/example-kit "$install/kit/"
       }
     }
     assert(named.size > 3, "the page names the times and the scenes");
+    for (const { videos } of JSON.parse(readFileSync(`${site}${list}`, "utf8")).playlists)
+      for (const { thumbnail } of videos) {
+        assert(thumbnail.startsWith(folder) && thumbnail.endsWith(".png"), `the picture ${thumbnail}`);
+        named.add(thumbnail.slice(folder.length));
+      }
     const saved = files.filter((file) => file.startsWith(folder)).map((file) => file.slice(folder.length));
-    assert.deepStrictEqual(saved.toSorted(), [...named].toSorted(), "the saved files are those that the page names");
+    assert.deepStrictEqual(saved.toSorted(), [...named].toSorted(), "the saved files are those that the page and the list name");
     const code = files.filter((file) => !file.startsWith("aula-npm/") && /\.([cm]?[jt]sx?|map|wasm)$/.test(file));
     assert.deepStrictEqual(code, [], "the site has no code of the video");
   '
