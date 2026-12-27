@@ -28,17 +28,17 @@ fn a_line_is_only_text() {
 #[test]
 fn a_log_does_not_grow_over_its_limit() {
     let mut log = Log::new();
-    log.step("aula build");
+    log.step("aula build-cloud");
     for _ in 0..20_000 {
         log.line(&"\"".repeat(100));
     }
-    log.step("aula mix");
+    log.step("store");
     log.line("short");
-    log.errors("aula mix failed:\nwhy");
+    log.errors("store failed:\nwhy");
     let texts = texts(&log);
     let end = &texts[texts.len() - 4..];
     let full = "the log has more than 1 MB: the next lines are not kept";
-    assert_eq!(end, [full, "-- aula mix", "! aula mix failed:", "! why"]);
+    assert_eq!(end, [full, "-- store", "! store failed:", "! why"]);
     log.errors(&"a\n".repeat(100_000));
     let lines = log.news().lines();
     let size =

@@ -17,8 +17,7 @@ use aula_cloud_contract::{
 };
 use aula_cloud_s2s_contract::CommitId;
 use aula_cloud_store::projects::{Address, Project, ProjectId};
-use aula_cloud_store::stored::SiteVideo;
-use aula_contract::SnapshotVideo;
+use aula_contract::{SiteVideo, SnapshotVideo};
 use aula_inertia::{Reply, Request, failure, page_here};
 use aula_site::snapshot::paragraph_at;
 use axum::http::{HeaderMap, StatusCode};

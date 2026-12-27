@@ -18,8 +18,8 @@ use aula_cloud_store::projects::{Address, Owner, Project, Unarchived};
 use aula_cloud_store::records::{
     Build, DraftRow, ShownBuild, VersionRow, build_name, open_threads,
 };
-use aula_cloud_store::stored::{BuildResult, SiteFile, SiteVideo, StepTime};
-use aula_contract::ChangeState;
+use aula_cloud_store::stored::{BuildResult, SiteFile, StepTime};
+use aula_contract::{ChangeState, SiteVideo};
 use aula_diagnostic::plural;
 use aula_site::catalog;
 use axum::http::request::Parts;

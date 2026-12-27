@@ -7,10 +7,8 @@ use std::sync::Arc;
 use aula_cloud_store::bucket::Object;
 use aula_cloud_store::projects::ProjectId;
 use aula_cloud_store::records::{Build, current};
-use aula_cloud_store::stored::{
-    BuildResult, PLAYS, PlayFile, RESULTS, SITES, SiteFile, SiteVideo, StoredFile, TEXTS,
-};
-use aula_contract::{SnapshotVideo, Starts};
+use aula_cloud_store::stored::{BuildResult, RESULTS, SITES, SiteFile};
+use aula_contract::{PLAYS, PlayFile, SiteVideo, SnapshotVideo, Starts, StoredFile, TEXTS};
 use futures_util::{StreamExt as _, TryStreamExt as _, stream};
 use serde::de::DeserializeOwned;
 use serde_json::Value;

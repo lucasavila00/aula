@@ -226,16 +226,41 @@ export const explainerVideos = [
     videos: [
       // The video that the stories play.
       { ...bankFunding, thumbnail: () => Promise.resolve({ default: AulaThumbnail(twoColumns) }) },
-      storyVideo({ id: "bank-reserves", title: say`Why Banks Keep a Reserve`, chapters: 3, picture: reserve }),
-      storyVideo({ id: "compound-interest", title: say`How Interest Compounds`, chapters: 2, picture: compound }),
+      storyVideo({
+        id: "bank-reserves",
+        linkId: "zEest1rCaI-nl5BTP3g28g",
+        title: say`Why Banks Keep a Reserve`,
+        chapters: 3,
+        picture: reserve,
+      }),
+      storyVideo({
+        id: "compound-interest",
+        linkId: "XY4-lRlapu9_pXIX4uaxYg",
+        title: say`How Interest Compounds`,
+        chapters: 2,
+        picture: compound,
+      }),
       storyVideo({
         id: "card-payment",
+        linkId: "bNZQMRQLhdKMIFfRIhS4EQ",
         title: say`What Happens Between the Moment You Tap Your Card and the Moment the Shop Gets Its Money`,
         chapters: 4,
         picture: payment,
       }),
-      storyVideo({ id: "mortgage", title: say`How a Mortgage Is Paid Off`, chapters: 3, picture: mortgage }),
-      storyVideo({ id: "central-bank", title: say`What a Central Bank Does`, chapters: 4, picture: centralBank }),
+      storyVideo({
+        id: "mortgage",
+        linkId: "5xIGGmTVqWZNP7y-GAfNOg",
+        title: say`How a Mortgage Is Paid Off`,
+        chapters: 3,
+        picture: mortgage,
+      }),
+      storyVideo({
+        id: "central-bank",
+        linkId: "OlNyhAteGWQetEZeYSxYmw",
+        title: say`What a Central Bank Does`,
+        chapters: 4,
+        picture: centralBank,
+      }),
     ],
   }),
   AulaPlaylist({
@@ -243,9 +268,27 @@ export const explainerVideos = [
     title: "Reading the numbers",
     theme: { picture: { background: "#14283F" } },
     videos: [
-      storyVideo({ id: "equity-in-one-line", title: say`Equity in One Line`, chapters: 1, picture: equityFormula }),
-      storyVideo({ id: "cash-is-not-profit", title: say`Cash Is Not Profit`, chapters: 3, picture: cashFlow }),
-      storyVideo({ id: "three-statements", title: say`The Three Statements`, chapters: 3, picture: statements }),
+      storyVideo({
+        id: "equity-in-one-line",
+        linkId: "cTaZwTuD8rmzpnDHvEfc8A",
+        title: say`Equity in One Line`,
+        chapters: 1,
+        picture: equityFormula,
+      }),
+      storyVideo({
+        id: "cash-is-not-profit",
+        linkId: "XHM0L5tG8ibWnp5mhjogzQ",
+        title: say`Cash Is Not Profit`,
+        chapters: 3,
+        picture: cashFlow,
+      }),
+      storyVideo({
+        id: "three-statements",
+        linkId: "2aq_zGCEZcUVPzuKVr7Ntw",
+        title: say`The Three Statements`,
+        chapters: 3,
+        picture: statements,
+      }),
     ],
   }),
   AulaPlaylist({
@@ -254,6 +297,7 @@ export const explainerVideos = [
     videos: [
       storyVideo({
         id: "bond-prices",
+        linkId: "De9aPVVBVFPKNBtzbn8Mww",
         title: say`Why Bond Prices Fall When Rates Rise`,
         chapters: 2,
         picture: seesaw,

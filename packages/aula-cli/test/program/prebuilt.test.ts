@@ -1,16 +1,15 @@
-// `aula build --prebuilt` of the aula program: the saved videos of a site, which are those that a host makes with
-// `aula narrate` and `aula mix` (ADR 63).
+// `aula build --prebuilt` of the aula program: the saved videos of a site, which are those of `aula build-cloud` (ADR 63).
 import { createHash } from "node:crypto";
 import * as fs from "node:fs/promises";
 import path from "node:path";
 
-import type { BuildBuilt, ChapterSound, PlayerVideo, SavedScene, SiteMix, VideoTimes } from "aula-engine/contract";
+import type { ChapterSound, PlayerVideo, SavedScene, VideoTimes } from "aula-engine/contract";
 import type { PageData } from "aula-engine/site";
-import { siteSpeech } from "aula-engine/test";
 import { expect, test } from "vitest";
 
 import { wrongHashes } from "../fixtures/hashed-names.ts";
 import { decodePng } from "../png.ts";
+import { buildCloud, onlyVideo, startCloud } from "./cloud.ts";
 import { aula, liveFiles, cachesWith, NO_PROGRAMS, projectIn, ROOT, temporary } from "./run.ts";
 
 const newCache = await cachesWith("en");
@@ -111,64 +110,53 @@ test(
     for (const { sound, samples } of chapters)
       expect(first.files.get(soundFile(sound) ?? "")?.length).toBe(240 * Math.ceil((156 + samples) / 480));
 
-    // A host makes the same files, in a cache of its own.
-    const hosted = await newCache(at("hosted-cache"));
-    const host = (...args: string[]) =>
-      aula(args, { cwd, out: at("out"), input: "", env: { AULA_CACHE: hosted, ...NO_PROGRAMS } });
-    expect((await host("build", at("hosted"), "--for-server")).code).toBe(0);
-    const built: BuildBuilt = JSON.parse(await fs.readFile(at("hosted/aula-build.json"), "utf8"));
-    const missing = await siteSpeech(built);
-    await fs.writeFile(at("missing.json"), JSON.stringify(missing));
-    expect((await host("narrate", at("missing.json"), at("speech"), "--narrator-url", "http://127.0.0.1")).code).toBe(
-      0,
-    );
-    // `aula build` accepted the code: the mix step does not check the types again.
-    const index = path.join(cwd, "index.ts");
-    const accepted = await fs.readFile(index, "utf8");
-    await fs.writeFile(index, `${accepted}\nexport const text: string = 1;\n`);
-    const mixed = await host("mix", at("speech"), at("out/mix"));
-    await fs.writeFile(index, accepted);
-    expect([mixed.code, mixed.stderr]).toEqual([0, ""]);
-    const files = new Map([...mixed.files].map(([file, bytes]) => [file.slice("mix/".length), bytes]));
-    const mix: SiteMix = JSON.parse(String(files.get("mix.json")));
-    const video = mix.videos["one-frame-streak"];
+    // `aula build-cloud` makes the same files, in a cache of its own.
+    await using cloud = await startCloud();
+    const hosted = await buildCloud(cloud, { cwd, out: at("out"), cache: at("hosted-cache") });
+    expect([hosted.code, hosted.stderr]).toEqual([0, ""]);
+    const { site, play } = onlyVideo(hosted);
+    const kept = (folder: string) =>
+      new Map(
+        [...hosted.files].flatMap(([file, bytes]) =>
+          file.startsWith(folder) ? [[file.slice(folder.length), bytes]] : [],
+        ),
+      );
+    const files = kept("files/");
     // The player of the site and that of a host read the same.
-    expect(video?.player).toEqual(first.saved.videos["one-frame-streak"]);
+    expect(play.player).toEqual(first.saved.videos["one-frame-streak"]);
     // The host reads the names of all the files and the starts, which are those of the times.
-    files.delete("mix.json");
-    expect(video?.files.toSorted()).toEqual([...files.keys()].toSorted());
+    expect(Object.keys(play.files).toSorted()).toEqual([...files.keys()].toSorted());
     const [title, said] = chapters;
     if (title == null || said == null) throw new Error("the times have no chapter");
-    expect(video?.starts).toEqual({
+    expect(play.starts).toEqual({
       "aula/george": {
         chapters: [seconds(title.samples)],
         paragraphs: [said.cues.slice(1).map(({ start }) => seconds(start))],
         end: seconds(title.samples + said.samples),
       },
     });
-    // Only the host gets a picture of the video: the player paints the scene of the thumbnail.
-    const thumbnail = files.get(video?.thumbnail ?? "") ?? Buffer.of();
-    expect(video?.thumbnail).toBe(`${createHash("sha256").update(thumbnail).digest("hex")}.png`);
+    expect(site).toMatchObject({
+      id: "one-frame-streak",
+      seconds: seconds(title.samples + said.samples),
+      chapters: [{ start: seconds(title.samples) }],
+    });
+    // The host also gets a picture of the video: the player paints the scene of the thumbnail.
+    const thumbnail = files.get(site.picture) ?? Buffer.of();
+    expect(site.picture).toBe(`${createHash("sha256").update(thumbnail).digest("hex")}.png`);
     expect(decodePng(thumbnail)).toMatchObject({ width: 854, height: 480 });
-    files.delete(video?.thumbnail ?? "");
+    files.delete(site.picture);
     expect(files).toEqual(first.files);
-    // A site for a host has no sound of its own and no player.
-    const own = await fs.readdir(at("hosted"));
-    expect(own).not.toContain("aula-mix");
-    expect(own).not.toContain("aula-npm");
-    // The step makes no speech.
-    await fs.rm(path.join(at("speech"), missing[0]?.hash ?? ""));
-    const silent = await host("mix", at("speech"), at("out/mix"));
-    expect(silent.code).toBe(1);
-    expect(silent.stderr).toMatch(/has no speech of ".*" by aula\/george/);
+    // The folder has nothing else.
+    expect([...kept("texts/").keys(), ...kept("plays/").keys()]).toEqual([site.text, site.play]);
+    expect(hosted.files.size).toBe(files.size + 3);
 
     // The samples of each kept sentence become silence: a sentence that is not silent is spoken again.
-    const kept = path.join(cache, "aula-speech");
+    const speech = path.join(cache, "aula-speech");
     const quiet = new Map<string, Buffer>();
-    for (const name of await fs.readdir(kept)) {
-      const speech = await fs.readFile(path.join(kept, name));
-      quiet.set(name, speech.fill(0, 12 + speech.readUInt32LE(8)));
-      await fs.writeFile(path.join(kept, name), speech);
+    for (const name of await fs.readdir(speech)) {
+      const sound = await fs.readFile(path.join(speech, name));
+      quiet.set(name, sound.fill(0, 12 + sound.readUInt32LE(8)));
+      await fs.writeFile(path.join(speech, name), sound);
     }
     expect(quiet.size).toBe(4);
     const chapter = path.join(cwd, "a-cup-shrinks.ts");
@@ -177,8 +165,8 @@ test(
     await fs.writeFile(chapter, text.replace("A cup appears and waits.", "A big white cup appears and waits."));
     const next = await made.build("--prebuilt");
     // The build used the silent sentences, and spoke one more.
-    for (const [name, bytes] of quiet) expect(await fs.readFile(path.join(kept, name))).toEqual(bytes);
-    expect(await fs.readdir(kept)).toHaveLength(5);
+    for (const [name, bytes] of quiet) expect(await fs.readFile(path.join(speech, name))).toEqual(bytes);
+    expect(await fs.readdir(speech)).toHaveLength(5);
     // The site has the files of this build only.
     expect([...next.files.keys()].toSorted()).toEqual(namesOf(next.mix, next.times).toSorted());
     const changed = [Object.values(next.mix.times)[0] ?? "", next.times.chapters[1]?.scene.scene.name ?? ""];
@@ -187,7 +175,7 @@ test(
     // Without the option, the site has the same scenes and the same lengths, and no sound: the browser speaks. The build
     // makes no speech.
     const plain = await made.build();
-    expect(await fs.readdir(kept)).toHaveLength(5);
+    expect(await fs.readdir(speech)).toHaveLength(5);
     expect([...plain.files.keys()].toSorted()).toEqual(namesOf(plain.mix, plain.times).toSorted());
     expect(picturesOf(plain.times)).toEqual(picturesOf(next.times));
     expect(plain.times.chapters.map(({ sound }) => soundFile(sound))).toEqual([null, null]);
@@ -216,7 +204,7 @@ test(
 );
 
 test(
-  "a prebuilt site has no engine, no code of a video, no file that makes speech and no music, and a host takes no such site",
+  "a prebuilt site has no engine, no code of a video, no file that makes speech and no music",
   { tags: ["program"], timeout: 10_000 },
   async () => {
     await using made = await narrating();
@@ -307,9 +295,6 @@ test(
     expect(player.files).toEqual(new Map(sitePlayer));
     expect(list.files.toSorted()).toEqual([...player.files.keys()].toSorted());
     expect(list.files).toEqual(expect.arrayContaining([list.full, list.lite]));
-    const both = await made.run("build", site, "--prebuilt", "--for-server");
-    expect([both.code, both.files.size]).toEqual([1, 0]);
-    expect(both.stderr).toContain("error[wrong-argument]: --prebuilt is for a website, and --for-server writes none");
   },
 );
 

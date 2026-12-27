@@ -12,17 +12,20 @@ const PARTS = [
  * picture of its thumbnail. */
 export const storyVideo = ({
   id,
+  linkId,
   title,
   chapters,
   picture,
 }: {
   readonly id: string;
+  readonly linkId: string;
   readonly title: SayTimelineItem;
   readonly chapters: number;
   readonly picture: () => m.Mobject;
 }): AulaVideo =>
   AulaVideo({
     id,
+    linkId,
     title,
     music: false,
     thumbnail: () => Promise.resolve({ default: AulaThumbnail(picture) }),

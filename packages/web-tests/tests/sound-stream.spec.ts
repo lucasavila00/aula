@@ -74,7 +74,7 @@ test("a video plays when the HTTP cache has the second part of a sound and not t
     // The player asks for the second part while the answer of the first waits.
     { head: 0, rest: ({ file, first }) => (file === sound && first === 0 ? delay(500) : Promise.resolve()) },
   );
-  await page.goto(`${media.url}aula-build.json`);
+  await page.goto(`${media.url}aula-npm/player.json`);
   const size = await page.evaluate(
     async ({ url, range }) => (await (await window.fetch(url, { headers: { Range: range } })).arrayBuffer()).byteLength,
     { url: `${media.url}${VIDEO}/${sound}`, range: `bytes=${String(part)}-${String(2 * part - 1)}` },

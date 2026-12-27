@@ -122,7 +122,6 @@ pub fn git_settings(
         speech_server_url: fakes.clone(),
         limits: limits(hourly),
         npm_registry_url: fakes.join("registry/").unwrap(),
-        narrated: Duration::from_secs(4),
     }
 }
 
@@ -483,17 +482,7 @@ async fn a_push_gives_a_video_that_a_signed_in_person_watches() {
         .collect();
     assert_eq!(
         steps,
-        [
-            "queue",
-            "git checkout",
-            "npm ci",
-            "aula program",
-            "aula check",
-            "aula build",
-            "store",
-            "narration",
-            "aula mix",
-        ]
+        ["queue", "git checkout", "npm ci", "aula program", "check", "speak", "save", "store",]
     );
     let speech = install.fakes.shared.requests.lock().unwrap().iter().any(|request| {
         request.starts_with(&format!("POST /speech?voice={} ", VOICE.replace('/', "%2F")))
@@ -600,7 +589,7 @@ async fn a_push_gives_a_video_that_a_signed_in_person_watches() {
         assert_eq!(install.get(&url, &[]).await.0, StatusCode::FORBIDDEN);
     }
     for speech in
-        fs::read_dir(install.git_build.settings.builds_folder.join("files/aula-speech")).unwrap()
+        fs::read_dir(install.git_build.settings.builds_folder.join("cache/aula-speech")).unwrap()
     {
         let speech = speech.unwrap().file_name().into_string().unwrap();
         let (status, ..) = install.get(&format!("{page}{speech}"), &cookie).await;
@@ -689,23 +678,27 @@ async fn a_build_that_does_not_end_keeps_the_speech_that_it_made() {
     let shared = install.fakes.shared.clone();
     shared.unspoken.send_replace(Some((LAST, None)));
     let commit = install.push().await;
-    // The store gets the two other sentences while `aula narrate` runs.
-    let stored = install.git_build.settings.builds_folder.join("files/aula-speech");
-    let count = || fs::read_dir(&stored).map_or(0, Iterator::count);
+    // The cache gets the two other sentences while the last one has no answer. A file with the name of a hash is
+    // complete. Each sentence also has the speech of the voice of aula, which gives the times of its words.
+    let cache = install.git_build.settings.builds_folder.join("cache/aula-speech");
+    let count = || {
+        let phonon = fs::read_dir(&cache).into_iter().flatten().flatten();
+        phonon.filter(|file| file.file_name().len() == 64).count()
+    };
     let both = async {
-        while count() < 2 {
+        while count() < 4 {
             sleep(Duration::from_millis(50)).await;
         }
     };
-    timeout(support::BUILT, both).await.expect("the store gets two sentences");
+    timeout(support::BUILT, both).await.expect("the cache gets two sentences");
 
     let asked = || {
         let mut requests = shared.requests.lock().unwrap();
         let asked: Vec<_> = requests.drain(..).filter(|one| one.starts_with("POST ")).collect();
         asked
     };
-    // The server stops in the narration, and starts again. The build that starts by itself asks only for the last
-    // sentence. It fails, and the store keeps the others.
+    // The server stops while it waits for the speech, and starts again. The build that starts by itself asks only for the last
+    // sentence. It fails, and the cache keeps the others.
     install.stop().await;
     asked();
     shared.unspoken.send_replace(Some((LAST, Some(StatusCode::SERVICE_UNAVAILABLE))));
@@ -713,16 +706,12 @@ async fn a_build_that_does_not_end_keeps_the_speech_that_it_made() {
     assert_eq!(install.ended(&install.build(&commit, 1).await).await.0, "Stopped");
     let failed = install.build(&commit, 2).await;
     assert_eq!(install.ended(&failed).await.0, "Failed");
-    assert_eq!(count(), 2);
+    assert_eq!(count(), 4);
     shared.unspoken.send_replace(None);
     let passed = install.retry(&commit).await.unwrap();
     assert_eq!(install.ended(&passed).await.0, "Passed");
-    for id in [&failed, &passed] {
-        let log = install.log(id).await;
-        assert!(log.contains("3 sentences: 1 to make, 2 on the server"), "{log}");
-    }
     let last = format!("POST /speech?voice=phonon%2Fzoey {LAST}");
-    assert_eq!((asked(), count()), (vec![last.clone(), last], 3));
+    assert_eq!((asked(), count()), (vec![last.clone(), last], 6));
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -1031,7 +1020,10 @@ while (Date.now() < end) count++;"#;
             let log = install.lines(&page, 0).await;
             let lines = log["lines"].as_array().unwrap();
             if let Some(line) = lines.iter().find(|line| line["text"] == script) {
-                assert_eq!((&line["step"], &line["level"]), (&json!("aula build"), &json!(null)));
+                assert_eq!(
+                    (&line["step"], &line["level"]),
+                    (&json!("aula build-cloud"), &json!(null))
+                );
                 let level = |text: &str| {
                     let line = lines.iter().find(|line| line["text"] == text);
                     line.unwrap_or_else(|| panic!("no {text}: {lines:?}"))["level"].clone()
@@ -1081,7 +1073,9 @@ while (Date.now() < end) count++;"#;
     assert_eq!(steps, aula_cloud_store::log::ORDER);
     let texts: Vec<_> =
         all.as_array().unwrap().iter().filter_map(|line| line["text"].as_str()).collect();
-    for start in [format!("commit {commit} "), "the player: ".to_owned(), "aula mix: ".to_owned()] {
+    for start in
+        [format!("commit {commit} "), "the player: ".to_owned(), "built 1 video".to_owned()]
+    {
         assert!(texts.iter().any(|text| text.starts_with(&start)), "{start}: {texts:?}");
     }
     let (_, headers, text) = install.get(&format!("{app}{page}/log.txt"), &ana).await;
@@ -1101,7 +1095,7 @@ while (Date.now() < end) count++;"#;
     let (state, error) = install.ended(&id).await;
     assert_eq!(state, "Passed", "{error}");
     let lines = install.server.log(&id, 0).await.unwrap().0;
-    assert_eq!(lines.last().unwrap().step, "aula mix");
+    assert_eq!(lines.last().unwrap().step, "store");
     let full = "the log has more than 1 MB: the next lines are not kept";
     assert!(lines.iter().any(|line| line.text.as_deref() == Some(full)), "{}", lines.len());
 }

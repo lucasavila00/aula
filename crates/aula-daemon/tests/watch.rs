@@ -43,6 +43,21 @@ fn a_process_over_its_memory_is_killed() {
     assert_eq!(over(&format!("({HOLD}) & wait"), limits).as_deref(), Some(error));
 }
 
+/// The first limit is shorter than the script. The script goes to its end with no limit, and is over the last one.
+#[test]
+fn a_message_starts_the_clock_again() {
+    let (clock, messages) = channel();
+    let limits = Limits { memory: u64::MAX, time: Duration::from_millis(500), look: LOOK };
+    let child = sh("exec sleep 20");
+    let watched = thread::spawn(move || watch(child, limits, &messages).expect("the watch works"));
+    clock.send(None).expect("the watch runs");
+    thread::sleep(Duration::from_secs(1));
+    assert!(!watched.is_finished());
+    clock.send(Some(Duration::from_millis(300))).expect("the watch runs");
+    let error = "error: the run took more than its 0.005 minutes";
+    assert_eq!(watched.join().expect("no panic").as_deref(), Some(error));
+}
+
 /// Another process of the person has much memory. The watch does not count it and does not end it.
 #[test]
 fn a_process_in_its_limits_goes_to_its_end() {

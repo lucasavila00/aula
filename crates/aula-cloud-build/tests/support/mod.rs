@@ -9,7 +9,7 @@ use std::process::Command;
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
-use aula_cloud_build::{Commit, Event, Install, Report, Site, Work, build};
+use aula_cloud_build::{Commit, Event, Install, Report, Work, build};
 use aula_contract::NarrationLanguage;
 use axum::Router;
 use axum::extract::State;
@@ -173,7 +173,10 @@ impl Server {
         let cdn = table.lines().map(|row| {
             let mut cells = row.split('\t');
             let (key, sha256) = (cells.next().unwrap(), cells.next().unwrap());
-            (format!("/{key}"), assets.join(sha256).join(Path::new(key).file_name().unwrap()))
+            (
+                format!("/{key}"),
+                assets.join("cdn").join(sha256).join(Path::new(key).file_name().unwrap()),
+            )
         });
         let shared = Arc::new(Shared { cdn: cdn.collect(), ..Shared::default() });
         let app = serve(Arc::clone(&shared)).await;
@@ -186,6 +189,8 @@ impl Server {
             registry: url("/registry/"),
             programs,
             app: url("/"),
+            speech: url("/"),
+            cache: temp.path().join("cache"),
             language: NarrationLanguage::En,
         };
         let mut server = Self { temp, install, shared, files: project(Some(&app)) };
@@ -275,7 +280,7 @@ impl Server {
     }
 
     /// Builds the commit `id` in the work folder `work`.
-    pub async fn build(&self, commit: &(PathBuf, String), work: &str) -> Report<Site> {
+    pub async fn build(&self, commit: &(PathBuf, String), work: &str) -> Report {
         self.build_with(commit, work, |_| ()).await
     }
 
@@ -285,12 +290,21 @@ impl Server {
         (repository, id): &(PathBuf, String),
         work: &str,
         happens: impl FnMut(Event<'_>) + Send,
-    ) -> Report<Site> {
+    ) -> Report {
         let work = tempfile::Builder::new().prefix(work).rand_bytes(0).tempdir_in(&self.temp);
         let work = Work::new(work.unwrap()).unwrap();
         let mut git = Command::new("git");
         git.arg("--git-dir").arg(repository);
         build(&self.install, Commit { git, id, subject: "a commit" }, &work, happens).await
+    }
+
+    /// The requests for a sentence, in the order of their texts.
+    pub fn spoken(&self) -> Vec<String> {
+        let requests = self.shared.requests.lock().unwrap();
+        let mut spoken: Vec<_> =
+            requests.iter().filter(|request| request.contains("/speech")).cloned().collect();
+        spoken.sort();
+        spoken
     }
 
     /// The errors of the build of `files`.

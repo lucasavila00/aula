@@ -29,7 +29,8 @@ pub const SANDBOX: Limits =
     Limits { memory: 4 << 30, time: Duration::from_secs(15 * 60), look: Duration::from_secs(5) };
 
 /// Waits for the end of `child`, which started now. It kills the child when it goes over one of `limits`: the error for the
-/// person. After `ended` has a message or is closed, it only waits.
+/// person. A message of `clock` starts the clock again, with the most time from then on: `None` is no limit. After `clock` is
+/// closed, it only waits.
 ///
 /// It looks at the child and at the processes whose parent is the child. The process group can have other programs of the
 /// person, for example in `aula build … | tee log`.
@@ -38,8 +39,12 @@ pub const SANDBOX: Limits =
 ///
 /// The system does not give the memory of the child: the child is then killed too, because nothing limits it. Or the
 /// system does not kill the child, or does not give its end.
-pub fn watch(mut child: Child, limits: Limits, ended: &Receiver<()>) -> io::Result<Option<String>> {
-    let over = until_over(child.id(), limits, ended);
+pub fn watch(
+    mut child: Child,
+    limits: Limits,
+    clock: &Receiver<Option<Duration>>,
+) -> io::Result<Option<String>> {
+    let over = until_over(child.id(), limits, clock);
     if !matches!(over, Ok(None)) {
         child.kill()?;
     }
@@ -47,14 +52,28 @@ pub fn watch(mut child: Child, limits: Limits, ended: &Receiver<()>) -> io::Resu
     over
 }
 
-/// Looks at `process` until it goes over one of `limits`: the error for the person. `None`: `ended` has a message or is
-/// closed.
-fn until_over(process: u32, limits: Limits, ended: &Receiver<()>) -> io::Result<Option<String>> {
-    let start = Instant::now();
+/// Looks at `process` until it goes over one of `limits`: the error for the person. `None`: `clock` is closed.
+fn until_over(
+    process: u32,
+    limits: Limits,
+    clock: &Receiver<Option<Duration>>,
+) -> io::Result<Option<String>> {
+    let (mut start, mut most) = (Instant::now(), Some(limits.time));
+    let mut look = Instant::now() + limits.look;
     let mut system = System::new();
-    while ended.recv_timeout(limits.look) == Err(RecvTimeoutError::Timeout) {
-        if start.elapsed() > limits.time {
-            let minutes = limits.time.as_secs_f64() / 60.0;
+    loop {
+        match clock.recv_timeout(look.saturating_duration_since(Instant::now())) {
+            Ok(next) => {
+                (start, most) = (Instant::now(), next);
+                continue;
+            }
+            Err(RecvTimeoutError::Disconnected) => return Ok(None),
+            Err(RecvTimeoutError::Timeout) => look = Instant::now() + limits.look,
+        }
+        if let Some(most) = most
+            && start.elapsed() > most
+        {
+            let minutes = most.as_secs_f64() / 60.0;
             return Ok(Some(format!("error: the run took more than its {minutes} minutes")));
         }
         if resident(&mut system, process)? > limits.memory {
@@ -62,7 +81,6 @@ fn until_over(process: u32, limits: Limits, ended: &Receiver<()>) -> io::Result<
             return Ok(Some(format!("error: the run used more than its {megabytes} MB of memory")));
         }
     }
-    Ok(None)
 }
 
 /// The resident memory of the process `parent` and of its children together, in bytes.

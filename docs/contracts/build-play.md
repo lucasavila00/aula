@@ -4,7 +4,7 @@ The host runs the CLI that the project pins and shows the videos. This contract 
 
 The host must support the features the video needs. For example, it must offer the requested prebuilt voices. See [ADR 61](../adr/61-the-api-can-break-a-built-video-plays.md).
 
-The metadata of a build has the contract number (`CONTRACT`), and a host accepts only its own number. The number is `1` until aula v1: before it, a format changes in place ([ADR 27](../adr/27-cloud-reset-before-v1.md)). [What can change](#what-can-change) has the rule from aula v1. The Rust types of [`crates/aula-contract`](../../crates/aula-contract/src/lib.rs) define the data below. Each record is [serde JSON](README.md#the-rules). The TypeScript of aula comes from them.
+The result of a build (`build.json`) has the contract number (`CONTRACT`), and a host accepts only its own number. The number is `1` until aula v1: before it, a format changes in place ([ADR 27](../adr/27-cloud-reset-before-v1.md)). [What can change](#what-can-change) has the rule from aula v1. The Rust types of [`crates/aula-contract`](../../crates/aula-contract/src/lib.rs) define the data below. Each record is [serde JSON](README.md#the-rules). The TypeScript of aula comes from them.
 
 ## Terms
 
@@ -25,32 +25,89 @@ The metadata of a build has the contract number (`CONTRACT`), and a host accepts
 
 ### The command
 
-After installing the locked dependencies, the host reads `version` from `node_modules/@beff/aula-cli/package.json`. The host also reads `language` from the project's `aula.json`. It must be the language of the install. A project with no `language`, or with another one, is refused before its packages are installed. Each program writes a language as this file does: `en`, `pt-BR` or `es`. The host also reads the `cloud` URL. A project without it is refused before its packages are installed. The build does not use its value: the [address of the server](#the-sandbox) takes its place, so an old commit builds after a change of the host name. The host reads `aula.json` with the reader of the CLI ([`AulaJson`](../../crates/aula-contract/src/aula_json.rs)), and ignores a field that it does not know. Each prebuilt voice of a video must be a [cloud voice](voices.md#the-cloud-voices), and the initial voice must be a prebuilt voice. The pinned CLI interprets the rest of the project.
+After installing the locked dependencies, the host reads `version` from `node_modules/@beff/aula-cli/package.json`. It also reads the `cloud` URL from the project's `aula.json`, with the reader of the CLI ([`AulaJson`](../../crates/aula-contract/src/aula_json.rs)). A project without `cloud` is refused before its packages are installed. The build does not use its value: the option `--cloud` takes its place, so an old commit builds after a change of the host name.
 
-The host runs this command in the project.
+The host runs this command in the project. It is one process, with one result: it checks the videos, speaks their sentences and saves what plays them.
 
 ```sh
-aula build dist --for-server --isolation sandbox --cloud <origin>
+AULA_CACHE=<cache> TMPDIR=<temp> \
+aula build-cloud <out> --narrator-url <url> --language <language> --cloud <origin>
 ```
 
-| Argument                 | Meaning                                                                          |
-| ------------------------ | -------------------------------------------------------------------------------- |
-| The current folder       | The project. It has `aula.json`, `package.json` and `package-lock.json`.      |
-| `dist`                   | The folder where the command writes `aula-build.json`, the metadata (`BuildMetadata`). |
-| `--for-server`           | The command writes this file, and no website.                                    |
-| `--isolation sandbox`, `--cloud <origin>` | [The sandbox](#the-sandbox) and the origin of the server. |
+| Argument | Meaning |
+| --- | --- |
+| The current folder | The project. It has `aula.json`, `package.json` and `package-lock.json`. |
+| `<out>` | A new or an empty folder outside the project. The command writes [its files](#the-files-of-a-build) there. The code of a video cannot reach it. |
+| `--narrator-url <url>` | The URL of [the speech server](#the-speech-server). |
+| `--language <language>` | The language of the install, as `aula.json` writes it: `en`, `pt-BR` or `es`. |
+| `--cloud <origin>` | The origin of the install. The program gets each CDN file from it. |
+| `AULA_CACHE` | [The asset cache](#the-asset-cache). All the builds of a host can share it. |
+| `TMPDIR` | A folder of this build. The program makes its temporary folder in it. |
 
-| Result                                 | Exit code | `aula-build.json`                                        |
-| -------------------------------------- | --------- | -------------------------------------------------------- |
-| The check passed.                      | `0`       | `result: "built"`                                        |
-| The check found errors.                | `0`       | `result: "failed"`, with the errors.                     |
-| A defect of aula, or a wrong argument. | Not `0`   | Do not read it. The last line of the output says why. |
+| Step | What it does |
+| --- | --- |
+| Check | It checks the videos, as `aula build` does. |
+| Speak | It makes each sentence that the asset cache does not have, by each prebuilt voice of its video. |
+| Save | It makes the scenes, the times and the final sounds, and writes `<out>`. |
 
-Use the build only after exit code `0` and a valid `built` result. The host checks that `BuildBuilt.aula` matches the installed CLI version. On failure, a folder can contain files from a previous run or files written before the failure. The host uses the snapshot (`Snapshot` of the same crate) in a successful result to compare builds and publish a version.
+The check also refuses these, before the first sentence is spoken:
 
-In the snapshot, the `head` of a video and the `fingerprint` of each of its chapters change when the video changes: what it shows, what it says, its captions, its notice and its music. Two builds with the same version of aula, the same `head` and the same list of fingerprints give the same MP4 for the narrator of the theme.
+- a project in a language that is not `<language>`
+- a video with no `linkId`, or with the `linkId` of another video
+- a prebuilt voice that is not a [cloud voice](voices.md#the-cloud-voices), and an initial voice that is not a prebuilt voice
 
-A paragraph of a chapter is the `say` items after one `paragraph` item of its snapshot, with one space between their texts. A paragraph with no text does not count. The CLI, the player and the host count the paragraphs in this way, and the starts, the messages and the comments have these numbers. So the count never changes.
+| Result | Exit code | `<out>/build.json` |
+| --- | --- | --- |
+| The videos are saved. | `0` | `result: "built"` |
+| The check found errors. | `0` | `result: "failed"`, with the errors. `<out>` has no other file. |
+| The speech or the save failed, a defect of aula, or a wrong argument. | Not `0` | Do not read it. The last lines of stderr say why. |
+
+The command writes its progress on stdout, one line at a time, while it runs. The lines are text for a person: their words can change, and the code of a video can print there too.
+
+The host can kill the command at each moment. The complete sentences stay in the asset cache.
+
+### The files of a build
+
+| File | What it is |
+| --- | --- |
+| `<out>/build.json` | A [`BuildJson`](../../crates/aula-contract/src/lib.rs), serde JSON |
+| `<out>/texts/<sha256>` | What one video says and shows: a `SnapshotVideo` of the same crate, serde JSON |
+| `<out>/plays/<sha256>` | What plays one video: a `PlayFile` of the same crate, serde JSON |
+| `<out>/files/<name>` | The files of the videos: [the times](#the-times-of-a-video), the scenes, [the final sounds](#the-file-of-a-final-sound), the pictures and the clips |
+
+`<sha256>` is the SHA-256, in lowercase hexadecimal, of the bytes of the file. A `<name>` is the same. A clip and a picture have their extension after it, for example `<sha256>.mp4`: a file host gives the type of a file by its extension. The extension is in lowercase.
+
+The host reads `build.json`, `texts/` and `plays/`. It reads no file of `files/`.
+
+`build.json` with `result: "built"` has `aula`, the version of the command, the warnings, the seconds of each step (`times`), the playlists, and one `SiteVideo` for each video:
+
+| Field of a video | Meaning |
+| --- | --- |
+| `id`, `linkId`, `title`, `description` | Those of its source |
+| `seconds` | Its length by its first voice |
+| `narrator`, `voices` | Its initial voice and its prebuilt voices |
+| `picture` | The PNG file of its thumbnail, a name of `files/` |
+| `chapters` | The id, the heading and the start of each chapter |
+| `text` | The name of its file in `texts/`. When two builds have the same name, the video did not change. |
+| `play` | The name of its file in `plays/` |
+
+A `PlayFile` has these fields:
+
+| Field | Meaning | What the host does |
+| --- | --- | --- |
+| `starts` | For each prebuilt voice: the start of each chapter and of each paragraph, and the length of the video, in seconds | It shows these times around the player. |
+| `player` | What the player of this build reads of the video before it loads a file: its id, title, language and voices, and the names of its times and of its thumbnail | It gives it back in [the start](#the-start-of-the-player), with no change. It reads nothing of it. |
+| `files` | The size and the type of each file of the video, by its name | It keeps each file by its name. For a person with no sign-in, the key of the video opens only these names. |
+
+The host refuses a result with another contract or another version of aula than the installed one, a `built` result with no video, and a `failed` result with no error. It makes the hash of each file that it stores, and refuses a file with another name.
+
+The errors and the warnings have one type, `Finding`. It has the video, the chapter, the message, the fix, the rule, and the file with its line. The CLI writes each field that it knows. `file` is a path from the root of the project.
+
+A project chooses the bytes of its clips, so the host gives a `Content-Type` only by the extension. aula-cloud refuses a build with a file that is not an MP4, WebM, WAV or MP3 clip, or a PNG, JPEG or SVG picture ([ADR 25](../adr/25-cloud-visibility.md#one-origin)). A file with no extension has `application/octet-stream`: only the player reads it. aula-cloud also refuses a build whose clips and pictures with an extension have more than 500 MB.
+
+In the text of a video, its `head` and the `fingerprint` of each chapter change when the video changes: what it shows, what it says, its captions, its notice and its music. Two builds with the same version of aula, the same `head` and the same list of fingerprints give the same MP4 for the narrator of the theme.
+
+A paragraph of a chapter is the `say` items after one `paragraph` item of its text, with one space between their texts. A paragraph with no text does not count. The CLI, the player and the host count the paragraphs in this way, and the starts, the messages and the comments have these numbers. So the count never changes.
 
 ### The program
 
@@ -78,36 +135,35 @@ A build fails when npm does not have the version, or when the archive has anothe
 
 #### The sandbox
 
-The code of the videos comes from other people. So the host runs `aula build` and `aula mix` with these options:
+The code of the videos comes from other people. So `aula build-cloud` always runs in [the sandbox](../../packages/aula-method/reference/cli.md#the-level-sandbox). The code reads only the project, a new temporary folder and the folder `cdn/` of the asset cache. It sends requests only to `<origin>`. It cannot read the options of the command, and it cannot reach the speech server or the speech ([ADR 45](../adr/45-files-of-the-cli-and-the-cloud.md)). Two builds share no process ([ADR 67](../adr/67-one-aula-process-stays-open.md)).
 
-```sh
---isolation sandbox --cloud <origin>
-```
-
-`<origin>` is the origin of the server. The program gets each CDN file from it. The `cloud` of `aula.json` does not count.
-
-The [sandbox](../../packages/aula-method/reference/cli.md#the-level-sandbox) gives the code only some files and one address, and it limits the memory and the time. Two builds share no process ([ADR 67](../adr/67-one-aula-process-stays-open.md)). The program ends a run that goes over a limit, with an error and an exit code that is not `0`. The host needs no limit of its own.
-
-The host sets two environment variables:
-
-| Variable | Value |
+| Limit | Value |
 | --- | --- |
-| `AULA_CACHE` | A folder of this build, outside the current folder of the program. The program keeps the CDN files in it. The code of a video only reads it. |
-| `TMPDIR` | A folder of this build. The program makes its temporary folder in it. |
+| The memory of the process | 4 GB |
+| The time of the check | 15 minutes |
+| The time of the save | 15 minutes |
 
-`aula narrate` and `aula player` run no code of a video. `aula narrate` takes only `--cloud`, and `aula player` takes no option.
+The program ends a run that goes over a limit, with an error and an exit code that is not `0`. The speech has no limit of its own: the host has a limit for the whole build. aula-cloud gives a build 60 minutes.
 
-The host keeps the folder of `AULA_CACHE` for all the steps of a build, and changes nothing in it. The CLI can keep its own files there, and the host knows none of their names.
+`aula player` runs no code of a video, and takes no option.
 
-`aula build --for-server`, `aula narrate` and `aula mix` write their progress on stdout, one line at a time, while they run. An error that stops the command is on stderr. The lines are text for a person: their words can change, and the code of a video can print there too.
+### The asset cache
 
-### The narration step
+The program keeps its own files in the folder `AULA_CACHE`:
 
-The CLI gives the host the cues of each video in `BuildBuilt.cues`, in the order of the video. The host pairs each sentence of a cue with the ID of each prebuilt voice of that video.
+| Folder | What it has |
+| --- | --- |
+| `cdn/` | The CDN files, each after a check of its hash |
+| `aula-speech/` | [The speech](#the-speech) of each sentence |
+| `aula-times/` | The word times that a voice predicts for a sentence |
 
-A cue is a [`BuildCue`](../../crates/aula-contract/src/lib.rs). A speech that the host lacks is a [`MissingSpeech`](../../crates/aula-contract/src/lib.rs): its hash, and all that the hash is made from (`SpeechKey`).
+The host keeps the folder between the builds, and changes nothing in it. Several builds can use it at the same time. When it is lost, the next build makes its files again.
 
-The hash is the SHA-256, in lowercase hexadecimal, of the serde JSON of `key`. The bytes are important here: the fields are in the order of the type, with no space between them. This is also the canonical JSON of [RFC 8785](https://www.rfc-editor.org/rfc/rfc8785). For example:
+### The speech
+
+The command makes one speech for each sentence and each prebuilt voice of its video. The file `aula-speech/<hash>` has it. A file is written under another name and then gets its own name, so a file with the name `<hash>` is complete. The first one stays.
+
+The hash is the SHA-256, in lowercase hexadecimal, of the serde JSON of a [`SpeechKey`](../../crates/aula-contract/src/lib.rs). The bytes are important here: the fields are in the order of the type, with no space between them. This is also the canonical JSON of [RFC 8785](https://www.rfc-editor.org/rfc/rfc8785). For example:
 
 ```text
 {"cache":3,"language":"en","sentence":{"plain":"A bank owes deposits.","words":["A","bank","owes","deposits."]},"voice":"aula/george"}
@@ -116,30 +172,9 @@ e17d8ff1830e57589db944a646c7d6c96128062157e31eca35defb3cbdfc45d3
 
 The hash has no pause, position, setting or version of aula ([ADR 59](../adr/59-speech-is-one-sentence.md)).
 
-The host computes the name of each speech, and the CLI of each release computes it again. So the fields of `SpeechKey`, and of its sentence, never change.
-
 The length of a cue with a voice is the sum of the lengths of its speeches, and `gap` between each two of them.
 
-The host writes a list to `missing.json` (`Vec<MissingSpeech>`, serde JSON) with one `MissingSpeech` for each distinct hash it lacks. If the array has entries, the host runs this command with the CLI of the build.
-
-```sh
-aula narrate missing.json out --narrator-url http://narration --cloud <origin>
-```
-
-The CLI checks every requested hash. The [catalogue](voices.md#who-speaks-a-voice) gives what it does then:
-
-| Voice | What the CLI does |
-| --- | --- |
-| The live voice of the language | It speaks the sentence itself. |
-| Each other voice | It asks the host for the speech of each sentence, and adds the word times. |
-
-For the speech of a sentence, the CLI sends its UTF-8 text to `POST /speech?voice=<id>` at the base URL of `--narrator-url`. The voice ID is URL-encoded, with its slash. The CLI sends each sentence of the array one time, and the host can refuse any other request with `403`. The text of a sentence is its `plain`. The host returns a WAV file with 16-bit PCM or 32-bit floating-point samples.
-
-The CLI writes one speech to `out/<hash>` for each entry. It writes the file under another name and then moves it, so a file with the name `<hash>` is complete. The host can store it while the command runs, and also when the command fails. A failed command or a missing output fails the build.
-
-The host can stop the command with `SIGTERM`. The CLI then starts no other sentence, writes the speech of those that it started, and ends with the code 0.
-
-The host must store each speech unchanged. It can read the length of a speech from the start of the file:
+A speech has these bytes:
 
 | Bytes | What they are |
 | --- | --- |
@@ -148,45 +183,18 @@ The host must store each speech unchanged. It can read the length of a speech fr
 | The clock | A [`SpeechClock`](../../crates/aula-contract/src/lib.rs), serde JSON. The samples are 24,000 a second |
 | The rest | The samples, mono, as signed 16-bit PCM, little-endian. A sample from -1 to 1 is multiplied by 32,767 and rounded. A reader divides by 32,767 |
 
-### The mix step
+### The speech server
 
-After the narration step, the host runs this command in the project, with the CLI of the build.
+The [catalogue](voices.md#who-speaks-a-voice) says who speaks a sentence:
 
-```sh
-aula mix <speech> <out> --isolation sandbox --cloud <origin>
-```
-
-| Argument | Meaning |
+| Voice | What the command does |
 | --- | --- |
-| `<speech>` | A folder with [the speech](#the-narration-step) of each sentence of the videos by each prebuilt voice of its video: `<speech>/<hash>` |
-| `<out>` | The folder where the command writes the files below |
+| The live voice of the language | It speaks the sentence itself. |
+| Each other voice | It asks the speech server, and adds the word times. |
 
-The command runs the code of the videos, so it needs [the sandbox](#the-sandbox). The two folders are in the project, because the code reaches no other folder of the host. It makes no speech: a speech that is not there stops it. It does not check the types again: run it only on a project that `aula build` accepted.
+The command sends the UTF-8 text of one sentence, its `plain`, to `POST /speech?voice=<id>` at the base URL of `--narrator-url`. The voice ID is URL-encoded, with its slash. The server returns a WAV file with 16-bit PCM or 32-bit floating-point samples. An answer that is not `200` fails the build, and the error has its text.
 
-| File | What it is |
-| --- | --- |
-| `<out>/mix.json` | A [`SiteMix`](../../crates/aula-contract/src/lib.rs), serde JSON, for the host. For each video: `files`, `thumbnail`, `starts` and `player` |
-| `<out>/<name>`, times | [The times](#the-times-of-a-video) of one video by one voice |
-| `<out>/<name>`, sound | [The final sound](#the-file-of-a-final-sound) of one chapter by one voice |
-| `<out>/<name>`, scene | A scene, with gzip: that of one chapter by one voice, that of the slide texts of one chapter, or that of the thumbnail of one video |
-| `<out>/<name>`, picture | The bytes of one picture file. Each scene that shows it names this one file |
-| `<out>/<name>`, clip | A copy of a clip of an `embed`, or of the picture of its sound |
-| `<out>/<name>`, thumbnail | The PNG file of the thumbnail of one video, for the pages of the host |
-
-A `<name>` is the SHA-256, in lowercase hexadecimal, of the bytes of the file. A clip, the picture of its sound and the PNG file of a thumbnail have their extension after it, for example `<hash>.mp4`: a file host gives the type of a file by its extension. The extension is in lowercase.
-
-The command copies a clip in parts, and makes the hash from the bytes of the copy. A clip in two places of the videos is one file.
-
-| Field of a video | Meaning | What the host does |
-| --- | --- | --- |
-| `files` | The name of each file of the video in `<out>` | It keeps each file by its name. For a person with no sign-in, the key of the video opens only these names. |
-| `thumbnail` | The name of the PNG file of its thumbnail, one of `files` | It shows this picture in its pages. |
-| `starts` | For each prebuilt voice: the start of each chapter and of each paragraph, and the length of the video, in seconds | It refuses a video with no starts of a prebuilt voice, or with another number of paragraphs than the snapshot. It shows these times around the player. |
-| `player` | What the player of this build reads of the video before it loads a file: its id, title, language and voices, and the names of its times and of its thumbnail | It gives it back in [the start](#the-start-of-the-player), with no change. It reads nothing of it. |
-
-`mix.json` is the only file of `<out>` that the host reads. It takes the other files as they are: the CLI makes each name from the bytes of the file.
-
-A project chooses the bytes of its clips, so the host gives a `Content-Type` only by the extension. aula-cloud refuses a video with a file that is not an MP4, WebM, WAV or MP3 clip, or a PNG, JPEG or SVG picture ([ADR 25](../adr/25-cloud-visibility.md#one-origin)). A file with no extension has `application/octet-stream`: only the player reads it. aula-cloud also refuses a build whose clips and pictures with an extension have more than 500 MB.
+### The saved video
 
 `player` names the times and the thumbnail of a video. The times name each other file. The player computes no name.
 
@@ -212,7 +220,7 @@ The times, a saved scene and a final sound are only for the player of their own 
 
 #### The speech of the browser
 
-A plain `aula build` puts no sound in the site. It speaks each sentence to measure it, and saves what the voice of the browser says, with the length of each sentence. The page speaks each sentence to that length, and mixes the music as `aula mix` does. So a chapter with the sound `spoken` has `lights` and its cues. `lights` gives the start and the end of each time that the camera has a light, in samples from the start of the chapter: the music is quieter there.
+A plain `aula build` puts no sound in the site. It speaks each sentence to measure it, and saves what the voice of the browser says, with the length of each sentence. The page speaks each sentence to that length, and mixes the music as the build does for a final sound. So a chapter with the sound `spoken` has `lights` and its cues. `lights` gives the start and the end of each time that the camera has a light, in samples from the start of the chapter: the music is quieter there.
 
 | Field of a cue | Meaning |
 | --- | --- |
@@ -247,25 +255,19 @@ The encoder uses no vector instructions of the processor. So the same samples gi
 
 #### In a site of `aula build`
 
-`aula build <out> --prebuilt` makes the speech for its own site, with no host ([ADR 63](../adr/63-aula-build-and-aula-cloud-share-each-step.md)). It runs the same steps as a host, in one command:
+`aula build <out> --prebuilt` makes the speech for its own site, with no host ([ADR 63](../adr/63-aula-build-and-aula-cloud-share-each-step.md)). It has the same steps as `aula build-cloud`:
 
 | What | Where |
 | --- | --- |
 | The sentences to speak | The same list: each sentence by each prebuilt voice of its video, one time for each hash. |
 | The voices | The computer speaks each one, so each must be a [live voice](voices.md#who-speaks-a-voice). |
 | The speech that the command keeps | The folder `aula-speech/` of its asset cache. The next build speaks only the new sentences. |
-| The saved scenes, the clips, the final sounds and the times of each video | `aula-mix/<name>`, as [`aula mix`](#the-mix-step) makes them. The site has no speech of a sentence, and no PNG file of a thumbnail: the player paints the scene. |
+| The saved scenes, the clips, the final sounds and the times of each video | `aula-mix/<name>`, as [`aula build-cloud`](#the-files-of-a-build) makes them. The site has no speech of a sentence, and no PNG file of a thumbnail: the player paints the scene. |
 | What the player reads of each video | `videos` of the data of each page: the same `player` as in [the start](#the-start-of-the-player), for each video of the site. `files` is `aula-mix/`, relative to the root of the site. |
 
-The web host of the site must answer [range requests](#range-requests). `--prebuilt` with `--for-server` is an error: a host makes the sound of its videos.
+The web host of the site must answer [range requests](#range-requests).
 
 A plain `aula build <out>` writes the same files, but no final sound: the times have [the speech of the browser](#the-speech-of-the-browser), by the live voice of the language. The data of each page also has `live`, the weight file of that voice.
-
-### The metadata file
-
-`aula-build.json` is a [`BuildMetadata`](../../crates/aula-contract/src/lib.rs), serde JSON. The CLI writes it, and the host reads it after exit code `0`. The host refuses a file of another contract, a `built` result with no video and a `failed` result with no error.
-
-The errors and the warnings have one type, `Finding`. It has the video, the chapter, the message, the fix, the rule, and the file with its line. The CLI writes each field that it knows. `file` is a path from the root of the project.
 
 ### The player of a version
 
@@ -390,7 +392,7 @@ The host gives each player a [`Start`](../../crates/aula-contract/src/lib.rs), s
 | --- | --- |
 | `app` | The app origin |
 | `files` | `<files>`: the URL of a file of the video is this text, then its name |
-| `player` | `player` of the video in [`mix.json`](#the-mix-step), as the CLI wrote it |
+| `player` | `player` of the [`PlayFile`](#the-files-of-a-build) of the video, as the CLI wrote it |
 | `comment` | `true`: the page takes a comment. Only the lite player reads it. |
 | `fills` | `true`: the player fills its frame. Only the lite player reads it. |
 
@@ -481,18 +483,19 @@ An install has programs of different versions of aula. The host is the newest: a
 
 | What | Who writes it | Who reads it | Rule |
 | --- | --- | --- | --- |
-| Each file of `<out>` of `aula mix`, but not `mix.json`. `player` of `mix.json`, which is also `player` of the start. The files that the CLI keeps in `AULA_CACHE` | The CLI | The player and the CLI of the same release | Private |
-| `BuildMetadata`. `files` and `starts` of `mix.json`. `version` of the package. `player.json`. The name and the file `aula` of the package of the program. `language` and `cloud` of `aula.json` | The CLI | The host | Stable |
-| `AULA_CACHE` and `TMPDIR`. `missing.json`. The answer to `POST /speech` | The host | The CLI | Stable |
+| Each file of `<out>/files/`. `player` of a `PlayFile`, which is also `player` of the start. The files that the CLI keeps in `AULA_CACHE` | The CLI | The player and the CLI of the same release | Private |
+| `build.json`. The files of `texts/`. `starts` and `files` of a `PlayFile`. `version` of the package. `player.json`. The name and the file `aula` of the package of the program. `cloud` of `aula.json` | The CLI | The host | Stable |
+| `AULA_CACHE` and `TMPDIR`. The answer to `POST /speech` | The host | The CLI | Stable |
 | The rest of `Start`, and the name `aula-start`. `PageMessage`. The start of a video (`?chapterNumber=&paragraph=`). The mode of the page (`aula-mode-…`). What the host serves, with the range requests. What the player needs of its page | The host | The player | Stable |
 | `PlayerMessage` | The player | The page of the host | Stable |
 | The settings of the viewer in the storage of the browser | A player | The player of each release on the same origin | Stable: a key keeps its form, and a new form gets a new key |
-| The command lines of `aula build`, `aula player`, `aula narrate` and `aula mix` | The host | The CLI | Fixed |
-| The stored speech and its name. The count of the paragraphs of a chapter | The CLI | The host, and the CLI and the player of each release | Fixed |
+| The command lines of `aula build-cloud` and `aula player` | The host | The CLI | Fixed |
+| The stored speech and its name | The CLI | The CLI of each release | Fixed |
+| The count of the paragraphs of a chapter | The CLI | The host, and the CLI and the player of each release | Fixed |
 
 ### The contract number
 
-The number is for what the CLI and the host exchange. A host builds a project only when the metadata has its own number.
+The number is for what the CLI and the host exchange. A host builds a project only when `build.json` has its own number.
 
 | When | What happens to the number |
 | --- | --- |

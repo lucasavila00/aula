@@ -11,8 +11,9 @@ use aula_cloud_contract::{
 use aula_cloud_store::activity::platform;
 use aula_cloud_store::projects::{Address, Project, ProjectId, Unarchived};
 use aula_cloud_store::records::{Build, ShownBuild, VersionRow, published};
-use aula_cloud_store::stored::{SiteFile, SiteVideo};
+use aula_cloud_store::stored::SiteFile;
 use aula_cloud_store::{iso, time_of};
+use aula_contract::SiteVideo;
 use aula_inertia::{Reply, failure};
 use axum::http::StatusCode;
 use chrono::{DateTime, Utc};

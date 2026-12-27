@@ -261,7 +261,7 @@ The servers of aula-cloud start without a speech server. Then this is what works
 | The sign-in, the web app, MCP and git | They work. |
 | A video that has a build that passed | It plays, with its audio. |
 | A build with a voice of aula only, `aula/george` | It passes. |
-| A build with a new sentence in another voice | It fails at the step `narration`. Start the speech server, then retry the build. |
+| A build with a new sentence in another voice | It fails at the step `aula build-cloud`. Start the speech server, then retry the build. |
 | A build in which each sentence has its audio from an earlier build | It passes. |
 
 ## The volumes and the backup
@@ -271,7 +271,7 @@ The servers of aula-cloud start without a speech server. Then this is what works
 | The volume of Postgres | The database. Nobody can make it again. | With `data`: the two are one backup. |
 | `data` | The git repositories of the projects. Nobody can make them again. | Each day, for example. |
 | The bucket | All that the builds make. A build can make it again, but [the pages do not open](#when-the-bucket-is-lost) until then. | Use a bucket that keeps copies of its objects, as the bucket of a cloud does. |
-| `builds` | The speech and the `aula` programs. Only the builds use them, and make them again. | Not necessary. |
+| `builds` | The speech, the voice and music files of aula, and the `aula` programs. Only the builds use them, and make them again. | Not necessary. |
 
 The two volumes are of the git + build server. It runs as the user 1000. A Docker volume has the correct owner. If you use a folder of the computer in its place, give the folder to the user 1000.
 
@@ -297,7 +297,7 @@ A deploy can come at any time. Deploy the same release to the two servers, in an
 | Server | What happens when it stops |
 | --- | --- |
 | The frontend server | It ends the requests that it started. A push that needs more than 30 seconds fails, and the agent runs it again. |
-| The git + build server | It ends the builds that run, and the next server starts them again before the builds that wait. A build that makes speech first ends the sentences that it started, in 20 seconds at most, so the next build does not make them again. |
+| The git + build server | It ends the builds that run, and the next server starts them again before the builds that wait. The next build of a commit speaks only the sentences that the stopped build did not complete. |
 
 Give each server 30 seconds to stop. That is the default grace period of Kubernetes, and `--stop-timeout 30` gives it to each `docker stop` of this page.
 

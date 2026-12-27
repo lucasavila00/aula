@@ -1,11 +1,10 @@
 //! The project of a build: the files of its commit, and what the server reads of them.
 
-use std::future::pending;
 use std::io::{self, ErrorKind, Read as _};
 use std::path::Path;
 use std::time::Duration;
 
-use aula_contract::{Finding, NarrationLanguage, aula_json};
+use aula_contract::{Finding, aula_json};
 use aula_diagnostic::plural;
 use cap_std::ambient_authority;
 use cap_std::fs::Dir;
@@ -41,8 +40,7 @@ pub async fn checkout(
         .arg(project)
         .args(["checkout", "--quiet", "--force", commit.id, "--", "."])
         .current_dir(project);
-    let ran =
-        async { Ok(Group::start(&mut git, &[work]).await?.end(pending(), &mut |_| ()).await?) };
+    let ran = async { Ok(Group::start(&mut git, &[work]).await?.end(&mut |_| ()).await?) };
     let (status, error) = within(Step::GitCheckout, TIME, ran).await?;
     if status.success() {
         let folder = project.to_owned();
@@ -97,8 +95,8 @@ struct Cli {
     version: String,
 }
 
-/// Fails when the install, with the web app at `app` and the language `expected`, does not build the project.
-pub fn check(app: &Url, expected: NarrationLanguage, project: &Path) -> Result<(), Failure> {
+/// Fails when the project is not one of an aula-cloud. The web app is at `app`.
+pub fn check(app: &Url, project: &Path) -> Result<(), Failure> {
     const FILE: &str = "aula.json";
     let text = needed(project, FILE).map_err(Failure::failed)?;
     let config = aula_json::read(FILE, Some(&text)).map_err(|problem| {
@@ -108,13 +106,7 @@ pub fn check(app: &Url, expected: NarrationLanguage, project: &Path) -> Result<(
         let app = app.origin().ascii_serialization();
         return Err(Failure::failed(format!("aula.json has no cloud: set \"cloud\": \"{app}\"")));
     }
-    if config.language == expected {
-        return Ok(());
-    }
-    let (language, expected) = (config.language.tag(), expected.tag());
-    Err(Failure::failed(format!(
-        "the project is in {language}: this install builds projects in {expected}. Set \"language\": \"{expected}\" in aula.json"
-    )))
+    Ok(())
 }
 
 /// The version of aula that the project installed.

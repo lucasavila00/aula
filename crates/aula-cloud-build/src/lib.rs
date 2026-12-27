@@ -9,18 +9,12 @@
 //!
 //! | Function | What it gives |
 //! | --- | --- |
-//! | `build` | The metadata of the videos of a commit, or why there is none |
-//! | `Site::speech` | The speech of each sentence that the videos need, with its name |
+//! | `build` | The videos of a commit with the folder of their files, or why there is none |
 //! | `player` | The files of the player of the program, and their list |
-//! | `narrate` | The speech that the server does not have |
-//! | `mix` | The files of `aula mix`, and for each video the names of its files and its starts |
 //!
 //! ```no_run
-//! use std::{fs::File, path::Path};
-//!
-//! use aula_cloud_build::{Commit, Event, Install, Work, build, mix, narrate};
-//! # async fn example(install: Install, commit: Commit<'_>, stored: impl Fn(&str) -> bool)
-//! # -> Result<(), aula_cloud_build::Failure> {
+//! use aula_cloud_build::{Commit, Event, Install, Work, build, player};
+//! # async fn example(install: Install, commit: Commit<'_>) -> Result<(), aula_cloud_build::Failure> {
 //! let work = Work::new(tempfile::tempdir()?)?;
 //! let report = build(&install, commit, &work, |event| match event {
 //!     Event::Started(step) => println!("{}", step.name()),
@@ -28,15 +22,9 @@
 //! })
 //! .await;
 //! let site = report.result?;
-//! let missing: Vec<_> = site.speech()?.into_iter().filter(|one| !stored(&one.hash)).collect();
-//! let speech = "http://127.0.0.1:9000".parse().expect("a URL");
-//! let mut say = |line: &str| println!("  {line}");
 //! let folder = Work::new(tempfile::tempdir()?)?;
-//! let stop = std::future::pending();
-//! narrate(&install, &site, &missing, &speech, &folder, stop, &mut say).await.result?;
-//! // The server keeps the files of `folder` in its store, also while `narrate` runs.
-//! let stored = |name: &str| File::open(Path::new("store").join(name));
-//! let mixed = mix(&install, &site, stored, &mut say).await.result?;
+//! let list = player(&install, &site, &folder, &mut |line| println!("  {line}")).await?;
+//! println!("{} videos, {} files of the player", site.built.videos.len(), list.files.len());
 //! # Ok(())
 //! # }
 //! ```
@@ -50,9 +38,7 @@
 //! | `git checkout` | Writes the files of the commit in the work folder. |
 //! | `npm ci` | Gets each package of `package-lock.json` from npm, checks its `integrity` and unpacks it. There is no npm and no Node, and no install script runs. |
 //! | `aula program` | Gets the program of the version from its npm package and checks the `integrity` of the registry. It never takes the program from the packages of the project. The server keeps each program: a second build of the same version downloads nothing. A program that is not there is downloaded again. |
-//! | `aula check`, `aula build` | Runs `aula build`. The program gives the time of the two parts. |
-//! | `narration` | Runs `aula narrate`. |
-//! | `aula mix` | Runs `aula mix` in the project, with a copy of the speech of the server. |
+//! | `aula build-cloud` | Checks the videos, speaks the new sentences and saves each video. When it passes, the report has the times of its three parts in its place: `check`, `speak` and `save`. |
 //!
 //! ## The lines
 //!
@@ -64,29 +50,31 @@
 //!
 //! ## The work folder
 //!
-//! The caller gives an empty folder for each build and removes it at the end. The CDN files (the voice
-//! weights) are in it too: the program gets them from the server, at `<app>/aula-cdn/<key>`. Two builds
-//! never share this folder.
+//! The caller gives an empty folder for each build and removes it at the end. It has the project, the temporary folder of
+//! the program, and `out`: the folder that `aula build-cloud` writes. Two builds never share this folder.
+//!
+//! ## The asset cache
+//!
+//! All builds share one asset cache, the folder `cache` of the install. It has the CDN files (the voice weights), the speech
+//! of each sentence and the times of its words. The program gets the CDN files from the server, at `<app>/aula-cdn/<key>`.
+//! Each file there is complete when it has its name, so two builds can write it at the same time, and a build that is killed
+//! loses only the sentences that it did not end. A build that finds no cache makes all of it again.
 //!
 //! ## The sandbox
 //!
-//! `aula build` and `aula mix` run the code of the videos. The runner starts them as child processes with an empty
-//! environment, and with `--isolation sandbox --cloud <origin of the server>`. The code then reaches the folder of the
-//! project, the temporary folder of the command and that origin, and nothing else. It also reads the asset cache of
-//! the build, which only aula itself writes ([ADR 45](../../docs/adr/45-files-of-the-cli-and-the-cloud.md)).
-//! So the folders that these commands write are in the folder of the project: `dist` and `aula-mix`. The runner removes what a commit has there.
-//!
-//! Native code of aula writes the files that come back, and gives each file of `aula mix` the SHA-256 of its bytes as its
-//! name. So the runner takes the files as they are.
+//! `aula build-cloud` runs the code of the videos, always in the sandbox of aula. The runner starts it with an empty
+//! environment. The code then reaches the folder of the project, the temporary folder of the command and the origin of the
+//! web app, and it reads the CDN files. It reaches nothing else: not `out`, not the speech, and not the speech server
+//! ([ADR 45](../../docs/adr/45-files-of-the-cli-and-the-cloud.md)).
 //!
 //! ## The limits
 //!
-//! The sandbox of aula ends a run over 4 GB of memory or 15 minutes. The runner has no limit of its own. aula looks
-//! every 5 seconds, and the program can get more memory between two looks. So give the container of the server more
-//! memory than the builds that run at the same time can have: the system can stop the server when its container is
-//! full. There is no limit of the disk.
+//! The sandbox of aula ends a run over 4 GB of memory. The check and the save have 15 minutes each, and the speech has no
+//! limit of its own. The runner has no limit of its own. aula looks every 5 seconds, and the program can get more memory
+//! between two looks. So give the container of the server more memory than the builds that run at the same time can have:
+//! the system can stop the server when its container is full. There is no limit of the disk.
 //!
-//! `aula narrate` and `aula player` run no code of a video, and they have no limit.
+//! `aula player` runs no code of a video, and it has no limit.
 //!
 //! ## The processes
 //!
@@ -95,28 +83,23 @@
 //! in a thread of its own, and a drop does not wait for it: it ends by itself. The last one that uses the work folder
 //! removes it.
 //!
-//! One program can end its work first: `aula narrate` gets `SIGTERM` when the caller asks for it (`stop` of `narrate`).
-//!
 //! ## Work on this crate
 //!
 //! `pnpm test rust-cloud` runs the tests. They start `target/aula`: run `pnpm build:aula` first.
 
 mod group;
-mod metadata;
 mod packages;
 mod program;
 mod registry;
+mod result;
 mod run;
 mod source;
 mod steps;
 mod work;
 
-use std::collections::BTreeMap;
-use std::fs::File;
-use std::io;
 use std::path::PathBuf;
 
-use aula_contract::{BuildBuilt, MissingSpeech, NarrationLanguage, PlayerList, VideoMix};
+use aula_contract::{BuiltSite, NarrationLanguage, PlayerList};
 use reqwest::Client;
 use url::Url;
 
@@ -140,6 +123,10 @@ pub struct Install {
     pub programs: PathBuf,
     /// The origin of the web app. It serves the CDN files at `/aula-cdn/<key>`.
     pub app: Url,
+    /// The URL of the speech server: it speaks each voice that is not of aula (`docs/contracts/voices.md`).
+    pub speech: Url,
+    /// The asset cache of all builds.
+    pub cache: PathBuf,
     /// The language of the projects that the server builds.
     pub language: NarrationLanguage,
 }
@@ -158,34 +145,14 @@ pub struct Commit<'a> {
 /// A commit whose build passed, in the work folder.
 #[derive(Debug)]
 pub struct Site {
-    /// The metadata file.
-    pub metadata: BuildBuilt,
+    /// The version of aula that the project pins.
+    pub aula: String,
+    /// Its videos.
+    pub built: BuiltSite,
+    /// The folder of the files of the videos: `texts/`, `plays/` and `files/`.
+    pub out: PathBuf,
     program: PathBuf,
     work: Work,
-}
-
-/// What `aula mix` made for a site.
-#[derive(Debug)]
-pub struct Mixed {
-    /// The folder of the files.
-    pub folder: PathBuf,
-    /// Each video, by its id. Each name of its `files` starts with the SHA-256 of that file, and its `starts` are those of its
-    /// prebuilt voices.
-    pub videos: BTreeMap<String, VideoMix>,
-}
-
-impl Site {
-    /// Each cue of each video in each of its prebuilt voices, one time for each hash.
-    ///
-    /// # Errors
-    ///
-    /// The metadata has a cue of a video that is not there.
-    pub fn speech(&self) -> Result<Vec<MissingSpeech>, Failure> {
-        let BuildBuilt { language, cache_numbers, videos, cues, .. } = &self.metadata;
-        let voices = videos.iter().map(|video| (&*video.id, &*video.prebuilt_voices)).collect();
-        let cues = cues.iter().map(|cue| (&*cue.video, &*cue.sentences));
-        aula_contract::site_speech(*language, cache_numbers, &voices, cues).map_err(Failure::failed)
-    }
 }
 
 /// Makes the site of `commit` in the empty folder `work`. `happens` gets each step when it starts, and
@@ -195,7 +162,7 @@ pub async fn build(
     commit: Commit<'_>,
     work: &Work,
     happens: impl FnMut(Event<'_>) + Send,
-) -> Report<Site> {
+) -> Report {
     let mut steps = Steps::new(happens);
     let result = site(install, commit, work, &mut steps).await;
     steps.end(result)
@@ -210,22 +177,23 @@ async fn site(
     let project = work.path().join(run::PROJECT);
     steps.start(Step::GitCheckout);
     source::checkout(commit, work, &project, &mut |line| steps.say(line)).await?;
-    let (app, language) = (install.app.clone(), install.language);
-    let from = project.clone();
-    work.blocking(move || source::check(&app, language, &from)).await?;
+    let (app, from) = (install.app.clone(), project.clone());
+    work.blocking(move || source::check(&app, &from)).await?;
     steps.start(Step::NpmCi);
     packages::install(install, work, &project, &mut |line| steps.say(line)).await?;
     let from = project.clone();
     let version = work.blocking(move || source::version(&from)).await?;
     steps.start(Step::AulaProgram);
     let program = program::program(install, &version, work, &mut |line| steps.say(line)).await?;
-    steps.start(Step::AulaBuild);
+    steps.start(Step::BuildCloud);
     let mut say = |line: &str| steps.say(line);
-    let mut metadata = run::build(install, &program, work, &project, &mut say).await?;
-    steps.phases(metadata.times());
-    steps.warnings = metadata.take_warnings();
-    let metadata = metadata.built(&version)?;
-    Ok(Site { metadata, program, work: work.clone() })
+    let (out, mut read) = run::build(install, &program, work, &project, &mut say).await?;
+    if let Some(times) = read.times() {
+        steps.phases(times);
+    }
+    steps.warnings = read.take_warnings();
+    let built = read.built(&version)?;
+    Ok(Site { aula: version, built, out, program, work: work.clone() })
 }
 
 /// Writes the player of the aula version of `site` in the empty folder `folder`: the list of its files. It comes from the
@@ -234,43 +202,11 @@ async fn site(
 /// # Errors
 ///
 /// The program fails, or it writes no list.
-pub async fn player(site: &Site, folder: &Work, say: Say<'_>) -> Result<PlayerList, Failure> {
-    run::player(site, folder, say).await
-}
-
-/// Makes the speech `missing` of `site` with the speech service at `speech`. It writes the audio of each one in
-/// `folder`, in a file with the name of its hash. The file is complete when it has this name, so the caller can keep it
-/// while this runs, and after a failure. `folder` is empty, and the code of the videos cannot write in it.
-///
-/// The program asks `POST <speech>/speech?voice=<id>` for each sentence. `say` gets each line of the step.
-///
-/// When `stop` ends, the program starts no other sentence and ends after those that it started: the report has a
-/// failure when a sentence is not made.
-pub async fn narrate(
+pub async fn player(
     install: &Install,
     site: &Site,
-    missing: &[MissingSpeech],
-    speech: &Url,
     folder: &Work,
-    stop: impl Future<Output = ()>,
     say: Say<'_>,
-) -> Report<()> {
-    let mut steps = Steps::new(|_| ());
-    steps.start(Step::Narration);
-    let result = run::narrate(install, site, missing, speech, folder, stop, say).await;
-    steps.end(result)
-}
-
-/// Makes the final sound of each chapter of `site` by each of its prebuilt voices. `speech` gives the file of the speech
-/// with a name of `Site::speech`. Call it one time for a site. `say` gets each line of the step.
-pub async fn mix(
-    install: &Install,
-    site: &Site,
-    speech: impl Fn(&str) -> io::Result<File> + Send + 'static,
-    say: Say<'_>,
-) -> Report<Mixed> {
-    let mut steps = Steps::new(|_| ());
-    steps.start(Step::AulaMix);
-    let result = run::mix(install, site, speech, say).await;
-    steps.end(result)
+) -> Result<PlayerList, Failure> {
+    run::player(install, site, folder, say).await
 }

@@ -2,10 +2,14 @@
 
 use std::error::Error;
 
+use aula_command::CommandName;
 use url::Url;
 
 /// The commands that run the code of a video.
-const COMMANDS: [&str; 7] = ["check", "timeline", "preview", "draw", "build", "export", "mix"];
+const COMMANDS: [&str; 6] = ["check", "timeline", "preview", "draw", "build", "export"];
+
+/// The command of a server. It is always in the sandbox.
+const BUILD_CLOUD: &str = CommandName::BuildCloud.as_str();
 
 const ISOLATION: &str = "--isolation";
 const LEVELS: &str = "none, process or sandbox";
@@ -42,15 +46,22 @@ pub fn take(args: &mut Vec<String>) -> Result<Options, Box<dyn Error>> {
     }
     let place = level.as_deref().map_or(Ok(RunsIn::SharedDaemon), place)?;
     let cloud = value_of(args, CLOUD, "an origin, for example https://videos.example.com")?;
-    if cloud.is_some() && !runs_a_video && command != "narrate" {
-        let why = "is for narrate and for the commands that run the code of a video";
+    if cloud.is_none() && command == BUILD_CLOUD {
+        return Err(format!("error: {BUILD_CLOUD} needs {CLOUD} <origin>").into());
+    }
+    if cloud.is_some() && !runs_a_video && command != BUILD_CLOUD {
+        let why = "is for the commands that run the code of a video";
         return Err(format!("error: {CLOUD} {why}").into());
     }
     if let Some(cloud) = cloud.as_deref().filter(|cloud| !is_origin(cloud)) {
         let takes = "takes an origin, for example https://videos.example.com";
         return Err(format!("error: {CLOUD} {takes}, and it is {cloud}").into());
     }
-    let runs_in = if runs_a_video { place } else { RunsIn::ThisProcess };
+    let runs_in = match runs_a_video {
+        true => place,
+        false if command == BUILD_CLOUD => RunsIn::Sandbox,
+        false => RunsIn::ThisProcess,
+    };
     Ok(Options { runs_in, cloud })
 }
 

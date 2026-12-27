@@ -13,16 +13,11 @@ the server and the program is [`docs/contracts/build-play.md`](../../docs/contra
 
 | Function | What it gives |
 | --- | --- |
-| `build` | The metadata of the videos of a commit, or why there is none |
-| `Site::speech` | The speech of each sentence that the videos need, with its name |
+| `build` | The videos of a commit with the folder of their files, or why there is none |
 | `player` | The files of the player of the program, and their list |
-| `narrate` | The speech that the server does not have |
-| `mix` | The files of `aula mix`, and for each video the names of its files and its starts |
 
 ```rust
-use std::{fs::File, path::Path};
-
-use aula_cloud_build::{Commit, Event, Install, Work, build, mix, narrate};
+use aula_cloud_build::{Commit, Event, Install, Work, build, player};
 let work = Work::new(tempfile::tempdir()?)?;
 let report = build(&install, commit, &work, |event| match event {
     Event::Started(step) => println!("{}", step.name()),
@@ -30,15 +25,9 @@ let report = build(&install, commit, &work, |event| match event {
 })
 .await;
 let site = report.result?;
-let missing: Vec<_> = site.speech()?.into_iter().filter(|one| !stored(&one.hash)).collect();
-let speech = "http://127.0.0.1:9000".parse().expect("a URL");
-let mut say = |line: &str| println!("  {line}");
 let folder = Work::new(tempfile::tempdir()?)?;
-let stop = std::future::pending();
-narrate(&install, &site, &missing, &speech, &folder, stop, &mut say).await.result?;
-// The server keeps the files of `folder` in its store, also while `narrate` runs.
-let stored = |name: &str| File::open(Path::new("store").join(name));
-let mixed = mix(&install, &site, stored, &mut say).await.result?;
+let list = player(&install, &site, &folder, &mut |line| println!("  {line}")).await?;
+println!("{} videos, {} files of the player", site.built.videos.len(), list.files.len());
 ```
 
 ### The steps
@@ -50,9 +39,7 @@ A report has the time of each step, by the name that the web app shows.
 | `git checkout` | Writes the files of the commit in the work folder. |
 | `npm ci` | Gets each package of `package-lock.json` from npm, checks its `integrity` and unpacks it. There is no npm and no Node, and no install script runs. |
 | `aula program` | Gets the program of the version from its npm package and checks the `integrity` of the registry. It never takes the program from the packages of the project. The server keeps each program: a second build of the same version downloads nothing. A program that is not there is downloaded again. |
-| `aula check`, `aula build` | Runs `aula build`. The program gives the time of the two parts. |
-| `narration` | Runs `aula narrate`. |
-| `aula mix` | Runs `aula mix` in the project, with a copy of the speech of the server. |
+| `aula build-cloud` | Checks the videos, speaks the new sentences and saves each video. When it passes, the report has the times of its three parts in its place: `check`, `speak` and `save`. |
 
 ### The lines
 
@@ -64,29 +51,31 @@ The errors of a program that fails are what it wrote on stderr. Its progress is 
 
 ### The work folder
 
-The caller gives an empty folder for each build and removes it at the end. The CDN files (the voice
-weights) are in it too: the program gets them from the server, at `<app>/aula-cdn/<key>`. Two builds
-never share this folder.
+The caller gives an empty folder for each build and removes it at the end. It has the project, the temporary folder of
+the program, and `out`: the folder that `aula build-cloud` writes. Two builds never share this folder.
+
+### The asset cache
+
+All builds share one asset cache, the folder `cache` of the install. It has the CDN files (the voice weights), the speech
+of each sentence and the times of its words. The program gets the CDN files from the server, at `<app>/aula-cdn/<key>`.
+Each file there is complete when it has its name, so two builds can write it at the same time, and a build that is killed
+loses only the sentences that it did not end. A build that finds no cache makes all of it again.
 
 ### The sandbox
 
-`aula build` and `aula mix` run the code of the videos. The runner starts them as child processes with an empty
-environment, and with `--isolation sandbox --cloud <origin of the server>`. The code then reaches the folder of the
-project, the temporary folder of the command and that origin, and nothing else. It also reads the asset cache of
-the build, which only aula itself writes ([ADR 45](../../docs/adr/45-files-of-the-cli-and-the-cloud.md)).
-So the folders that these commands write are in the folder of the project: `dist` and `aula-mix`. The runner removes what a commit has there.
-
-Native code of aula writes the files that come back, and gives each file of `aula mix` the SHA-256 of its bytes as its
-name. So the runner takes the files as they are.
+`aula build-cloud` runs the code of the videos, always in the sandbox of aula. The runner starts it with an empty
+environment. The code then reaches the folder of the project, the temporary folder of the command and the origin of the
+web app, and it reads the CDN files. It reaches nothing else: not `out`, not the speech, and not the speech server
+([ADR 45](../../docs/adr/45-files-of-the-cli-and-the-cloud.md)).
 
 ### The limits
 
-The sandbox of aula ends a run over 4 GB of memory or 15 minutes. The runner has no limit of its own. aula looks
-every 5 seconds, and the program can get more memory between two looks. So give the container of the server more
-memory than the builds that run at the same time can have: the system can stop the server when its container is
-full. There is no limit of the disk.
+The sandbox of aula ends a run over 4 GB of memory. The check and the save have 15 minutes each, and the speech has no
+limit of its own. The runner has no limit of its own. aula looks every 5 seconds, and the program can get more memory
+between two looks. So give the container of the server more memory than the builds that run at the same time can have:
+the system can stop the server when its container is full. There is no limit of the disk.
 
-`aula narrate` and `aula player` run no code of a video, and they have no limit.
+`aula player` runs no code of a video, and it has no limit.
 
 ### The processes
 
@@ -94,8 +83,6 @@ full. There is no limit of the disk.
 or a drop of the build by the caller), the runner kills the group, so no process of a build stays. Each file step runs
 in a thread of its own, and a drop does not wait for it: it ends by itself. The last one that uses the work folder
 removes it.
-
-One program can end its work first: `aula narrate` gets `SIGTERM` when the caller asks for it (`stop` of `narrate`).
 
 ### Work on this crate
 

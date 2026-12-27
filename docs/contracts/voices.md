@@ -20,7 +20,7 @@ A voice has one id, no matter who speaks it: the browser, `aula export` or an in
 
 - The id does not say who speaks the voice. The catalogue says it: `crates/aula-site/src/voices.rs`.
 - The id stays when the model of the voice changes, also in the speech server of an install. A person then adds 1 to the [cache number](../adr/59-speech-is-one-sentence.md#the-cache-number) of the voice, and all its speech is made again. A new speaker gets a new id. An id is never used again for another voice.
-- The name of a stored speech includes the voice id and the cache number ([Build and play](build-play.md#the-narration-step)). So an install keeps the speech of a voice until its cache number changes.
+- The name of a stored speech includes the voice id and the cache number ([Build and play](build-play.md#the-speech)). So an install keeps the speech of a voice until its cache number changes.
 
 ## Who speaks a voice
 
@@ -28,8 +28,8 @@ The field `files` of the row of a voice in the catalogue gives the answer.
 
 | `files` | Meaning |
 | --- | --- |
-| One or more files | The voice is live: the engine speaks it with these files. It is the default voice of its language, and `aula narrate` needs no speech server for it. |
-| Empty | The speech server speaks each sentence, and `aula narrate` finds the word times in its sound. |
+| One or more files | The voice is live: the engine speaks it with these files. It is the default voice of its language, and `aula build-cloud` needs no speech server for it. |
+| Empty | The speech server speaks each sentence, and `aula build-cloud` finds the word times in its sound. |
 
 | Who | Speaks or offers a voice when |
 | --- | --- |
@@ -45,7 +45,7 @@ The cloud voices are all the voices of the catalogue in the language of the inst
 
 | Voice id | Who speaks it |
 | --- | --- |
-| `aula/george` | `aula narrate`, in the build. |
+| `aula/george` | `aula build-cloud` itself. |
 | `phonon/<speaker>`, for example `phonon/zoey` | The speech server. |
 
 - These are the English voices: an install is only in English for now ([ADR 46](../adr/46-cloud-server.md#one-language)).

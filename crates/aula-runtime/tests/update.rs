@@ -72,6 +72,7 @@ fn npm_is_asked_one_time_and_the_next_command_says_it() {
             return async () => ({ value: { _tag: 'Left', left }, last: false });
         }";
     let modules = BTreeMap::from([("main.js".to_owned(), main.to_owned().into())]);
+    let out = env::temp_dir().join(format!("aula-runtime-update-out-{}", process::id()));
     let ran = |name: CommandName| {
         let (mut host, output) = support::host(Folders::open([&folder]).expect("the folder opens"));
         host.cwd = folder.to_string_lossy().into_owned();
@@ -79,7 +80,9 @@ fn npm_is_asked_one_time_and_the_next_command_says_it() {
             ("HTTPS_PROXY".to_owned(), proxy.clone()),
             ("NODE_EXTRA_CA_CERTS".to_owned(), own.to_string_lossy().into_owned()),
         ]);
-        assert_eq!(support::program(&modules).run(&Command::new(name), host), Ok(1));
+        let positional = vec![out.to_string_lossy().into_owned()];
+        let command = Command { positional, ..Command::new(name) };
+        assert_eq!(support::program(&modules).run(&command, host), Ok(1));
         output.stderr.take()
     };
     let own = "error: the command\n";
@@ -91,8 +94,8 @@ fn npm_is_asked_one_time_and_the_next_command_says_it() {
     fs::remove_file(folder.join("aula.json")).expect("the file goes");
     let messages = ran(CommandName::Check);
     assert!(messages.contains("no-aula-json") && messages.ends_with(outdated), "{messages}");
-    // The output of `mix` is for a server.
-    let messages = ran(CommandName::Mix);
+    // The output of `build-cloud` is for a server.
+    let messages = ran(CommandName::BuildCloud);
     assert!(messages.contains("no-aula-json") && !messages.contains(outdated), "{messages}");
     assert_eq!(requests.load(Ordering::SeqCst), 1);
     fs::remove_dir_all(folder).expect("the folder goes");

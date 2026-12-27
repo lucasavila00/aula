@@ -7,7 +7,7 @@ use std::path::PathBuf;
 use std::process::Child;
 use std::{env, fs, process};
 
-use aula_command::{Command, CommandName};
+use aula_command::{BuildStep, Command, CommandName};
 use aula_daemon_contract::{Answer, Place, Request, Run, Stream, build_id, read, write};
 use aula_runtime::Env;
 use rustix::fs::Mode;
@@ -60,7 +60,7 @@ pub fn run(
         let Connection { mut to, mut from, process } = runner.connect()?;
         // A process at its end can close the connection first. The answers then say it.
         let _ = write(&mut to, &request);
-        let ended = answers(&mut from)?;
+        let ended = answers(&mut from, |_| ())?;
         drop(to);
         if let Some(mut process) = process {
             process.wait()?;
@@ -117,8 +117,12 @@ fn read_stdin() -> io::Result<String> {
     if stdin.is_terminal() { Ok(String::new()) } else { io::read_to_string(stdin) }
 }
 
-/// Prints the output of the command until its end: its exit code.
-pub fn answers(from: &mut impl Read) -> Result<Result<i32, Failed>, Box<dyn Error>> {
+/// Prints the output of the command until its end: its exit code. `begins` gets each step of `aula build-cloud` when it
+/// starts.
+pub fn answers(
+    from: &mut impl Read,
+    begins: impl Fn(BuildStep),
+) -> Result<Result<i32, Failed>, Box<dyn Error>> {
     let mut started = false;
     loop {
         let answer = match read::<Answer>(from) {
@@ -138,6 +142,7 @@ pub fn answers(from: &mut impl Read) -> Result<Result<i32, Failed>, Box<dyn Erro
             Some(Answer::Started) => started = true,
             Some(Answer::Out { to: Stream::Stdout, text }) => print(io::stdout().lock(), &text)?,
             Some(Answer::Out { to: Stream::Stderr, text }) => print(io::stderr().lock(), &text)?,
+            Some(Answer::Step(step)) => begins(step),
             Some(Answer::End { code }) => return Ok(Ok(code)),
             Some(Answer::OtherSystem) => return Ok(Err(Failed::OtherSystem)),
             Some(Answer::Status(_) | Answer::Stopping) => {

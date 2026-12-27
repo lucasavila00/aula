@@ -97,6 +97,9 @@ fn command(row: &'static CommandRow, args: &[String]) -> Result<Command, Diagnos
         };
         set(&mut command, option, value).map_err(|why| error(format!("{arg} {why}")))?;
     }
+    if let Some(missing) = row.required.iter().find(|name| !given.contains(name)) {
+        return Err(error(format!("missing {missing}")));
+    }
     let mut required = row.arguments.iter().filter(|argument| !argument.repeated);
     if let Some(missing) = required.nth(command.positional.len()) {
         return Err(error(format!("missing {}", missing.name)));
@@ -115,8 +118,9 @@ fn set(command: &mut Command, option: &OptionRow, value: String) -> Result<(), S
         PROJECT => command.project = Some(value),
         "--video" => command.video = Some(value),
         "--json" => command.json = true,
-        "--for-server" => command.for_server = true,
         "--narrator-url" => command.narrator_url = Some(value),
+        "--language" if option.choices.contains(&&*value) => command.language = Some(value),
+        "--language" => return Err(not_a_choice(option, &value)),
         "--dry-run" => command.dry_run = true,
         "--no-guides" => command.no_guides = true,
         "--captions" => {
@@ -154,7 +158,7 @@ fn not_a_choice(option: &OptionRow, value: &str) -> String {
 impl CommandRow {
     /// Whether the command works on a project. It then takes `--project`.
     pub(crate) fn has_project(&self) -> bool {
-        !matches!(self.name, CommandName::Narrate | CommandName::Player)
+        self.name != CommandName::Player
     }
 
     fn takes(&self, option: &OptionRow) -> bool {

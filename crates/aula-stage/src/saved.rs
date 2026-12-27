@@ -1,4 +1,4 @@
-//! A saved video: what `aula build` and `aula mix` make of a video by a voice, in a player. Each chapter has a file of
+//! A saved video: what `aula build` and `aula build-cloud` make of a video by a voice, in a player. Each chapter has a file of
 //! its scene and the files of its pictures. The player loads the files around its position ([`crate::loader`]). A
 //! [`SavedVideo`] gives it each scene and each picture as a whole file ([`SavedVideo::take`]), and makes its sound. There is
 //! nothing to draw.

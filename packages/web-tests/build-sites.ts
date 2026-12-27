@@ -7,25 +7,18 @@
 // product's download. So the web tests never download from the internet (#1530). A failed build
 // stops with its error and its exit code.
 import { spawn } from "node:child_process";
-import { rm } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { AULA } from "../aula-cli/test/program.ts";
 import { selectedGroups } from "./groups.ts";
-import { writeHostedSpeech } from "./hosted-speech.ts";
+import { buildHosted } from "./hosted-site.ts";
 import {
   BASE_PATH,
   BASE_SITE,
   FIXTURES_SITE,
-  GOLDEN_METADATA,
-  GOLDEN_MIX,
   GOLDEN_SITE,
-  GOLDEN_SPEECH,
-  HOSTED_METADATA,
-  HOSTED_MIX,
   HOSTED_SITE,
-  HOSTED_SPEECH,
   OFFLINE_SITE,
   PAGES_SITE,
   PREBUILT_SITE,
@@ -36,11 +29,9 @@ const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 
 type Site = "pages" | "hosted" | "golden" | "fixtures" | "spanish" | "base" | "offline" | "prebuilt";
 
-/** The project of each site, and the arguments of `aula build` in it. */
+/** The project of each static site, and the arguments of `aula build` in it. */
 const BUILDS: readonly (readonly [Site, string, readonly string[]])[] = [
   ["pages", "fixtures/pages", [PAGES_SITE, "--copy-cdn"]],
-  ["hosted", "fixtures/pages", [HOSTED_SITE, "--for-server"]],
-  ["golden", "fixtures", [GOLDEN_SITE, "--for-server"]],
   ["fixtures", "fixtures", [FIXTURES_SITE, "--copy-cdn"]],
   ["spanish", "fixtures/language-es", [SPANISH_SITE, "--copy-cdn"]],
   ["base", "fixtures/playlist", [BASE_SITE, "--base", BASE_PATH, "--copy-cdn"]],
@@ -60,12 +51,24 @@ const SITE_OF_GROUP: Readonly<Record<string, readonly Site[]>> = {
   "cloud-app": ["hosted"],
 };
 
-/** Runs `aula <args>` in the project `project`; resolves to null when it succeeds, else to the reason. */
-const aula = (project: string, args: readonly string[]): Promise<string | null | undefined> =>
+/** The project of each site of a host, its folder, and the seconds of a word in its speech. */
+const HOSTED: readonly (readonly [Site, string, string, number])[] = [
+  ["hosted", "fixtures/pages", HOSTED_SITE, 1],
+  ["golden", "fixtures", GOLDEN_SITE, 0.3],
+];
+
+/** Runs `aula <args>` in the project `project`, with more variables of the environment `env`; resolves to null when it
+ * succeeds, else to the reason. */
+const aula = (
+  project: string,
+  args: readonly string[],
+  env?: Readonly<Record<string, string>> | null | undefined,
+): Promise<string | null | undefined> =>
   new Promise((resolve) => {
     const child = spawn(AULA, args, {
-      cwd: path.join(ROOT, project),
+      cwd: path.resolve(ROOT, project),
       stdio: "inherit",
+      env: { ...process.env, ...env },
     });
     child.on("error", (error) => resolve(error.message));
     child.on("exit", (code, signal) =>
@@ -73,36 +76,21 @@ const aula = (project: string, args: readonly string[]): Promise<string | null |
     );
   });
 
-/** The sites of a host: the metadata, the speech and the seconds of a word in it, and the folder of the final sounds. */
-const HOSTED: Readonly<Partial<Record<Site, readonly [string, string, number, string]>>> = {
-  hosted: [HOSTED_METADATA, HOSTED_SPEECH, 1, HOSTED_MIX],
-  golden: [GOLDEN_METADATA, GOLDEN_SPEECH, 0.3, GOLDEN_MIX],
-};
-
-/** Builds a site. A host also gets the player, and mixes the final sounds. */
-const build = async ([site, project, args]: (typeof BUILDS)[number]): Promise<string | null | undefined> => {
-  const failure = await aula(project, ["build", ...args]);
-  const hosted = HOSTED[site];
-  if (failure != null || hosted == null) return failure;
-  const [metadata, speech, seconds, mix] = hosted;
-  const player = path.join(args[0] ?? "", "aula-npm");
-  await rm(player, { recursive: true, force: true });
-  const unwritten = await aula(project, ["player", player]);
-  if (unwritten != null) return unwritten;
-  await writeHostedSpeech(metadata, speech, seconds);
-  return aula(project, ["mix", speech, mix]);
-};
-
 const started = performance.now();
 const groups = selectedGroups(process.argv.slice(2));
 const needed = groups == null ? null : new Set([...groups].flatMap((group) => SITE_OF_GROUP[group] ?? []));
-const builds = BUILDS.filter(([site]) => needed == null || needed.has(site));
-const results = await Promise.all(builds.map(build));
-
-const failed = builds.flatMap(([, project, args], i) => {
-  const reason = results[i];
-  return reason == null ? [] : [`${project}: aula build ${args.join(" ")}: ${reason}`];
-});
+const isNeeded = (site: Site) => needed == null || needed.has(site);
+const builds = [
+  ...BUILDS.filter(([site]) => isNeeded(site)).map(async ([, project, args]) => {
+    const reason = await aula(project, ["build", ...args]);
+    return reason == null ? null : `${project}: aula build ${args.join(" ")}: ${reason}`;
+  }),
+  ...HOSTED.filter(([site]) => isNeeded(site)).map(async ([, project, site, seconds]) => {
+    const reason = await buildHosted(project, site, seconds, aula);
+    return reason == null ? null : `${project}: the site of a host: ${reason}`;
+  }),
+];
+const failed = (await Promise.all(builds)).filter((reason) => reason != null);
 if (failed.length > 0) {
   for (const line of failed) console.error(line);
   process.exit(1);

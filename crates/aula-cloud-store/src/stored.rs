@@ -1,15 +1,12 @@
 //! The JSON files of a build in the bucket: its result, its site, and for each video what it says and what plays it.
-//! `docs/contracts/stored-data.md` has each one.
+//! `docs/contracts/stored-data.md` has each one. `aula build-cloud` writes the last two, so `aula-contract` has their types.
 //!
 //! The name of a file is the SHA-256 of its bytes, so a file never changes. The rows and the other files name it. The git +
 //! build server writes them, and the frontend server reads them.
 
-use std::collections::BTreeMap;
-
-use aula_contract::{BuildPlaylist, BuildSite, ChangeState, Finding, Starts};
+use aula_contract::{BuildPlaylist, BuildSite, ChangeState, FILES, Finding, SiteVideo};
 use aula_diagnostic::plural;
 use serde::{Deserialize, Serialize};
-use serde_json::Value;
 
 use crate::Failure;
 use crate::bucket::Bucket;
@@ -18,10 +15,6 @@ use crate::bucket::Bucket;
 pub const RESULTS: &str = "results";
 /// The folder of the sites: a [`SiteFile`] for each file.
 pub const SITES: &str = "sites";
-/// The folder of what the videos say and show: an [`aula_contract::SnapshotVideo`] for each file.
-pub const TEXTS: &str = "texts";
-/// The folder of what plays the videos: a [`PlayFile`] for each file.
-pub const PLAYS: &str = "plays";
 
 /// `results/<hash>`: why a build has no site, the warnings of its check, and the time of each step that ran.
 #[derive(Debug, Deserialize, Serialize)]
@@ -29,7 +22,7 @@ pub struct BuildResult {
     /// Why the build has no site: the errors of its check, or one error with the text of the step that ended it. A build that
     /// passed has none.
     pub errors: Vec<Finding>,
-    /// `warnings` of the metadata file. It is empty when the build has none.
+    /// `warnings` of `build.json`. It is empty when the build has none.
     pub warnings: Vec<Finding>,
     /// The steps that ran, in order.
     pub steps: Vec<StepTime>,
@@ -70,71 +63,9 @@ pub struct SiteFile {
     pub videos: Vec<SiteVideo>,
 }
 
-/// A video of a site.
-#[derive(Clone, Debug, Deserialize, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct SiteVideo {
-    /// Its id.
-    pub id: String,
-    /// `linkId` of its `AulaVideo`: the end of its link when it is published. It is in `link_ids` only after a publish.
-    pub link_id: String,
-    /// Its title.
-    pub title: String,
-    /// The first paragraph of its description.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub description: Option<String>,
-    /// Its length with its first narrator.
-    pub seconds: f64,
-    /// Its first narrator.
-    pub narrator: String,
-    /// The ids of its prebuilt voices.
-    pub voices: Vec<String>,
-    /// The name of its picture: `files/<picture>`.
-    pub picture: String,
-    /// Its chapters, in order.
-    pub chapters: Vec<SiteChapter>,
-    /// The hash of what it says and shows: `texts/<text>`. When it is the same in two builds, the video did not change.
-    pub text: String,
-    /// The hash of what plays it: `plays/<play>`.
-    pub play: String,
-}
-
-/// A chapter of a video of a site.
-#[derive(Clone, Debug, Deserialize, Serialize)]
-pub struct SiteChapter {
-    /// Its id.
-    pub id: String,
-    /// Its heading.
-    pub heading: String,
-    /// Its start with the first narrator of the video, in seconds.
-    pub start: f64,
-}
-
-/// `plays/<hash>`: what plays a video.
-#[derive(Debug, Deserialize, Serialize)]
-pub struct PlayFile {
-    /// When its parts start, by the id of each prebuilt voice.
-    pub starts: BTreeMap<String, Starts>,
-    /// `player` of a [`Start`](aula_contract::Start), as `aula mix` wrote it. Only the player of the version `aula` of the
-    /// site reads it.
-    pub player: Value,
-    /// Each file of the video by its name: the file is `files/<name>`.
-    pub files: BTreeMap<String, StoredFile>,
-}
-
-/// A file that a viewer loads. Its name is the SHA-256 of its bytes, and the extension of a clip or of a PNG file.
-#[derive(Debug, Deserialize, Serialize)]
-pub struct StoredFile {
-    /// Its size in bytes.
-    pub size: u64,
-    /// Its `Content-Type`.
-    #[serde(rename = "type")]
-    pub kind: String,
-}
-
 /// The key of the file `name` of a video.
 pub fn file(name: &str) -> String {
-    format!("files/{name}")
+    format!("{FILES}/{name}")
 }
 
 impl SiteFile {

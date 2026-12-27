@@ -131,10 +131,7 @@ pub fn open(
         Err(problem) => return Ok(Err(vec![problem])),
     };
     let _ = state.project.set(Arc::clone(&project));
-    // `aula mix` is a step of a host on a project that `aula build` accepted.
-    if command != CommandName::Mix {
-        questions::start(scope, &project)?;
-    }
+    questions::start(scope, &project)?;
     Ok(Ok(project))
 }
 

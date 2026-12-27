@@ -10,7 +10,7 @@
 //!
 //! | The client sends | The daemon answers |
 //! | --- | --- |
-//! | `Request::Run` | `Answer::Started`, then `Answer::Out` for each text of the command, then `Answer::End` |
+//! | `Request::Run` | `Answer::Started`, then `Answer::Out` for each text of the command and `Answer::Step` for each step of `aula build-cloud`, then `Answer::End` |
 //! | `Request::Run`, after the program file of the daemon was replaced | `Answer::OtherProgram`: the client connects again, and gets a new daemon |
 //! | `Request::Run`, when the client does not see the files of the daemon | `Answer::OtherSystem` |
 //! | `Request::Status` | `Answer::Status` |
@@ -31,7 +31,7 @@ mod place;
 
 use std::collections::BTreeMap;
 
-use aula_command::Command;
+use aula_command::{BuildStep, Command};
 use serde::{Deserialize, Serialize};
 
 pub use build::build_id;
@@ -88,6 +88,8 @@ pub enum Answer {
         /// The text, with no added newline.
         text: String,
     },
+    /// A step of `aula build-cloud` started.
+    Step(BuildStep),
     /// The command ended. It is the last message.
     End {
         /// The exit code of the client.

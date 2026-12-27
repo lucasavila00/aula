@@ -13,10 +13,16 @@ use std::fs;
 use std::path::Path;
 
 use aula_command::{Command, CommandName};
-use aula_runtime::Folders;
+use aula_runtime::{Folders, Program};
 use seen::Seen;
 use serde_json::json;
 use tempfile::TempDir;
+
+/// The package of the types of aula.
+const TYPES: [(&str, &str); 1] = [(
+    "types/node_modules/@beff/aula/package.json",
+    r#"{ "exports": { ".": { "types": "./index.d.ts" } } }"#,
+)];
 
 /// A project in a new temporary folder, with files by their paths from it.
 struct Project {
@@ -28,7 +34,7 @@ struct Project {
 impl Project {
     fn new(files: &[(&str, &str)]) -> Self {
         let root = TempDir::new().expect("a folder");
-        for (path, text) in project::PROJECT.iter().chain(files) {
+        for (path, text) in project::PROJECT.iter().chain(&TYPES).chain(files) {
             let path = root.path().join(path);
             fs::create_dir_all(path.parent().expect("a folder")).expect("the folder");
             fs::write(path, text).expect("the file");
@@ -36,11 +42,11 @@ impl Project {
         Self { root, folder: "." }
     }
 
-    /// Runs `aula mix`, which checks no types. `serve` is the body of the function `serve` of the program, with `host`,
+    /// Runs `aula check` with a `tsc` that finds no error. `serve` is the body of the function `serve` of the program, with `host`,
     /// `load()`, `failed(loading)` and `shown(error)`: the message of the error of the run. The code reaches only the root,
     /// through `Seen` with `read`.
-    fn mix(&self, serve: &str, read: impl Fn(&Path) + Send + Sync + 'static) -> String {
-        let modules = steps::modules(&format!(
+    fn check(&self, serve: &str, read: impl Fn(&Path) + Send + Sync + 'static) -> String {
+        let mut modules = steps::modules(&format!(
             r#"
             provided["@beff/aula"] = {{ m: "the m of aula" }};
             const shown = (error) => {{
@@ -56,19 +62,24 @@ impl Project {
         let files = Folders::open([self.root.path()]).expect("the folder opens");
         let (mut host, output) = support::host(Seen { files, read });
         host.cwd = self.root.path().display().to_string();
-        let positional = vec!["speech".to_owned(), "out".to_owned()];
+        host.tsc = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/support/no-errors-tsc.sh").into();
+        // The types of aula are next to its module.
+        let entry = &format!("{}/main.js", host.cwd.trim_start_matches('/'));
+        let main = modules.remove("main.js").expect("the program");
+        modules.insert(entry.clone(), main);
         let project = Some(self.folder.to_owned());
-        let command = Command { positional, project, ..Command::new(CommandName::Mix) };
-        support::program(&modules).run(&command, host).expect("the run ends");
-        let messages = output.stderr.take();
-        let error = messages.split_once("error[step]: ").expect("a step gives an error").1;
+        let command = Command { project, ..Command::new(CommandName::Check) };
+        Program { entry, ..support::program(&modules) }.run(&command, host).expect("the run ends");
+        // The error of a chapter is in the report.
+        let messages = output.stderr.take() + &output.stdout.take();
+        let error = messages.split_once("error[step]: ").unwrap_or_else(|| panic!("{messages}")).1;
         serde_json::from_str(error.lines().next().unwrap_or_default()).expect("JSON")
     }
 
     /// Runs `body` in a step of the first isolate: the text that it returns.
     fn run(&self, body: &str) -> String {
         let list = format!("left(JSON.stringify(String(await (async () => {{ {body} }})())))");
-        self.mix(&format!("return steps([], null, {{ list: async () => {list} }});"), |_| ())
+        self.check(&format!("return steps([], null, {{ list: async () => {list} }});"), |_| ())
     }
 
     /// The error of the load of the entry: its place, its code and its message.
@@ -160,7 +171,7 @@ fn the_isolates_run_the_same_text_and_have_their_own_modules() {
             return right([{ _tag: 'Right', right: loaded }]);
         },
     });";
-    let ran = project.mix(serve, move |path| {
+    let ran = project.check(serve, move |path| {
         if path == Path::new("/change") {
             fs::write(&file, "export const count = { now: 50 };").expect("the file changes");
         }

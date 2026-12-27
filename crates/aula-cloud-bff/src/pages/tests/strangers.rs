@@ -1,9 +1,9 @@
 //! What a request with no sign-in can read (`src/strangers.rs`), through the router.
 
-use aula_cloud_store::stored::SiteVideo;
 use std::collections::HashMap;
 
 use aula_cloud_contract::typescript;
+use aula_contract::SiteVideo;
 use axum::http::{HeaderMap, Method};
 
 use super::*;

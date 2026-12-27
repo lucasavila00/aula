@@ -164,7 +164,7 @@ A card token is valid only for the site that it names. Each answer of the card r
 
 ### The headers of a file of a build
 
-A build gives only the files of `aula mix` ([ADR 25](../adr/25-cloud-visibility.md#one-origin)). Each answer at a path of a site has these headers, an error too:
+A build gives only the files of `aula build-cloud` ([ADR 25](../adr/25-cloud-visibility.md#one-origin)). Each answer at a path of a site has these headers, an error too:
 
 | Header | Value |
 | --- | --- |

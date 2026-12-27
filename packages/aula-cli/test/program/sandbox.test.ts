@@ -86,8 +86,10 @@ test("a command reads the asset cache, and only aula itself writes it", LIMITS, 
   await using made = await sandboxFolder();
   const cache = made.at("cache");
   // A link to the cache of this machine leaves the folders of the sandbox.
-  for (const name of narrator) await fs.cp(path.join(ASSET_CACHE, name), path.join(cache, name), { recursive: true });
+  for (const name of narrator)
+    await fs.cp(path.join(ASSET_CACHE, "cdn", name), path.join(cache, "cdn", name), { recursive: true });
   const hosted = await fs.readdir(cache);
+  const files = await fs.readdir(cache, { recursive: true });
   const run = (args: readonly string[], AULA_CACHE: string) =>
     aula([...args, "--isolation", "sandbox"], {
       cwd: made.cwd,
@@ -95,9 +97,15 @@ test("a command reads the asset cache, and only aula itself writes it", LIMITS, 
       input: 'import { m } from "@beff/aula";\nexport default () => m.Circle();\n',
       env: { ...NO_PROGRAMS, AULA_CACHE },
     });
-  const drawn = await run(["draw", path.join(cache, "new.png")], cache);
+  const drawn = await run(["draw", path.join(cache, "cdn/new.png")], cache);
   expect(drawn).toMatchObject({ code: 1, stderr: expect.stringContaining("the run only reads this folder") });
-  expect(await fs.readdir(cache)).toEqual(hosted);
+  expect(await fs.readdir(cache, { recursive: true })).toEqual(files);
+  // The code reads only the hosted files of the cache.
+  const other = await run(["draw", path.join(cache, "new.png")], cache);
+  expect(other).toMatchObject({
+    code: 1,
+    stderr: expect.stringContaining("the path is outside the folders of the run"),
+  });
   expect(await run(["timeline"], cache)).toMatchObject({ code: 0, stderr: "" });
   const kept = (await fs.readdir(cache)).filter((name) => !hosted.includes(name));
   expect(kept).toContain("aula-times");
@@ -121,12 +129,6 @@ test("the command reaches the address of --cloud, and not that of aula.json", LI
   });
   const json = { entry: "./index.ts", theme: "./theme.ts", language: "en", cloud: server.url };
   await fs.writeFile(path.join(made.cwd, "aula.json"), JSON.stringify(json));
-  const module = path.join(made.cwd, "index.ts");
-  const text = await fs.readFile(module, "utf8");
-  await fs.writeFile(
-    module,
-    text.replace('id: "two-columns",', 'id: "two-columns", linkId: "3q2-7wAAECk0NTY3ODkxMg",'),
-  );
   const check = (n: number, ...more: string[]) =>
     aula(["check", "--isolation", "sandbox", ...more], {
       cwd: made.cwd,
@@ -138,7 +140,7 @@ test("the command reaches the address of --cloud, and not that of aula.json", LI
   expect(refused.code).toBe(1);
   expect(refused.stdout).toContain("sends requests only to https://");
   expect(refused.stdout).toContain("give --cloud <its origin>");
-  expect([requests, await fs.readdir(made.at("cache-1"))]).toEqual([0, []]);
+  expect([requests, await fs.readdir(made.at("cache-1", "cdn"))]).toEqual([0, []]);
   // The request goes: no server listens there.
   const sent = await check(2, "--cloud", "http://127.0.0.1:9");
   expect(sent.code).toBe(1);
@@ -160,10 +162,7 @@ test("a wrong --cloud is an error", LIMITS, async () => {
   for (const [args, error] of [
     [["check", "--cloud"], takes],
     [["check", "--cloud", "https://a.test/path"], `${takes}, and it is https://a.test/path`],
-    [
-      ["install", "--cloud", "https://a.test"],
-      "error: --cloud is for narrate and for the commands that run the code of a video",
-    ],
+    [["install", "--cloud", "https://a.test"], "error: --cloud is for the commands that run the code of a video"],
   ] as const)
     expect(said(await aula(args, { cwd: made.cwd, out: made.at("out"), input: "", env: NO_PROGRAMS }))).toBe(
       `${error}\nexit 1\n`,

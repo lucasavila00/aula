@@ -1,23 +1,26 @@
 //! The commands that check a project: `aula check`, `aula timeline`, `aula preview` (`preview`), `aula export` (`export`),
-//! `aula build` (`building`) and `aula mix` (`saving`). The work is on a thread of its own. JavaScript
+//! `aula build` (`building`) and `aula build-cloud` (`cloud`). The work is on a thread of its own. JavaScript
 //! does only the steps that run the code of the project: the first isolate lists the videos, loads them and calls the rules
 //! of their themes (`ProjectStep`), and the other isolates do the steps of the chapters (`chapters`).
 
 mod building;
+mod cloud;
 mod export;
 mod preview;
 mod saving;
+mod speaking;
 
 use std::collections::{BTreeSet, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::thread;
+use std::time::Instant;
 
 use aula_check::modules::{
     PlacedVideo, ProjectInfo, part_findings, project_facts, static_chapters,
 };
 use aula_check::run::{end, findings_json, timeline_json};
-use aula_check::snapshot::snapshot;
+use aula_check::snapshot::snapshot_video;
 use aula_check::steps::{
     ListedProject, ListedVideo, LoadStep, LoadedVideo, ProjectStep, RuleFindings, RulesStep,
     RulesVideo, ThumbnailDrawn, ThumbnailStep,
@@ -28,8 +31,8 @@ use aula_check::types::{
     ChapterDrawn, CheckEnd, CheckRun, CheckedVideo, SnapshotMusic, VideoOutcome,
 };
 use aula_check::video::{Drawing, Made, VideoToCheck};
-use aula_command::{Command, CommandName};
-use aula_contract::{BuildRoot, Finding, Snapshot};
+use aula_command::{BuildStep, Command, CommandName};
+use aula_contract::{BuildRoot, Finding, SnapshotVideo};
 use aula_diagnostic::{Diagnostic, Severity, report};
 use aula_narration::chapters::DrawKeeps;
 use aula_narration::script::{Cue, VideoText};
@@ -40,6 +43,7 @@ use aula_site::paths::resolve;
 use aula_site::stems;
 use serde::de::DeserializeOwned;
 
+use self::cloud::Out;
 use crate::chapters::{
     Checked, Failed, Steps, checked, cloud_of, guarded, narrator, of_json, pool_of,
 };
@@ -126,15 +130,13 @@ struct Written {
     thumbnail: Scene,
 }
 
-/// How `aula build` checks its project.
-#[derive(Clone, Copy)]
-struct BuildCheck {
-    /// Whether the output has no `next:` line: that of a plain `aula build`.
-    site: bool,
-    /// Whether it makes the snapshot of the videos.
-    snapshot: bool,
-    /// Whether each prebuilt voice must be one that this computer speaks (`--prebuilt`).
-    prebuilt: bool,
+/// The build that a check is for.
+#[derive(Clone, Copy, PartialEq)]
+enum BuildCheck {
+    /// `aula build`. With `prebuilt`, each prebuilt voice must be one that this computer speaks.
+    Site { prebuilt: bool },
+    /// `aula build-cloud`. Each video needs a link id, and the check gives what each one says and shows.
+    Cloud,
 }
 
 /// What the check of a project gives.
@@ -145,8 +147,8 @@ struct ProjectChecked {
     project: ListedProject,
     /// The videos, for a build whose check found no error.
     videos: Vec<Written>,
-    /// For a build that needs it and whose check found no error.
-    snapshot: Option<Snapshot>,
+    /// What each of `videos` says and shows, for `BuildCheck::Cloud`.
+    texts: Vec<SnapshotVideo>,
 }
 
 /// What a check of a project checks.
@@ -155,7 +157,7 @@ struct Scope<'a> {
     given: &'a [String],
     /// `--video <id>`.
     only: Option<&'a str>,
-    /// How `aula build` checks them.
+    /// The build that checks them.
     build: Option<BuildCheck>,
 }
 
@@ -176,7 +178,7 @@ fn base_name(folder: &str) -> &str {
     folder.rsplit('/').next().unwrap_or(folder)
 }
 
-/// `problems` as the metadata file of a build has them. `chapter` is that of a problem that names none.
+/// `problems` as the result of a build has them. `chapter` is that of a problem that names none.
 fn findings_of<'a>(
     video: Option<&str>,
     chapter: Option<u32>,
@@ -424,8 +426,12 @@ impl Checking {
         Ok(CheckEnd { lines: vec![text], ok: model.errors == 0 })
     }
 
-    /// The problem of the link id of each listed video.
-    fn links(&self, project: &ListedProject) -> Result<Vec<Option<Diagnostic>>, Failed> {
+    /// The problem of the link id of each listed video. With `cloud`, each video needs one.
+    fn links(
+        &self,
+        project: &ListedProject,
+        cloud: bool,
+    ) -> Result<Vec<Option<Diagnostic>>, Failed> {
         let linked = |video: &ListedVideo| LinkedVideo {
             id: video.id.clone(),
             link_id: video.link_id.clone(),
@@ -436,7 +442,7 @@ impl Checking {
             let mut random = Random::default();
             getrandom::fill(&mut random).map(|()| random)
         };
-        link_id::problems(&videos, self.project.declared.json.cloud.is_some(), random)
+        link_id::problems(&videos, cloud, random)
             .map_err(|error| Failed::Isolate(format!("the link ids: {error}")))
     }
 
@@ -460,10 +466,11 @@ impl Checking {
         selected: &Selected,
         thumbnails: &[Thumbnail],
         placed: &[PlacedVideo],
+        cloud: bool,
     ) -> Result<Vec<Vec<Diagnostic>>, Failed> {
         let Project { cwd, declared, loader } = &*self.project;
         let modules = static_chapters(&loader.graph(), placed);
-        let links = self.links(&selected.project)?;
+        let links = self.links(&selected.project, cloud)?;
         let of = |(at, id): (usize, &String)| {
             let listed = selected.project.videos.iter().position(|video| video.id == *id);
             let link = listed.and_then(|at| links.get(at).cloned().flatten());
@@ -539,7 +546,7 @@ impl Checking {
         let selected = self.select(CommandName::Check, *only, !whole)?;
         let declared = &self.project.declared;
         let warnings_are_errors = declared.json.warnings_are_errors;
-        if build.is_some_and(|build| build.prebuilt) {
+        if *build == Some(BuildCheck::Site { prebuilt: true }) {
             let language = declared.json.language;
             let not_live = |video: &ListedVideo| catalog::not_live(video.voices(), language);
             let problems: Vec<_> = selected.videos().filter_map(not_live).collect();
@@ -566,7 +573,8 @@ impl Checking {
         let placed = self.placed(&selected, &loaded);
         let beds = loaded.iter().map(bed_name).collect::<Result<Vec<_>, _>>()?;
         let parts = if whole {
-            self.parts(&selected, &thumbnails, &placed)?
+            let cloud = declared.json.cloud.is_some() || *build == Some(BuildCheck::Cloud);
+            self.parts(&selected, &thumbnails, &placed, cloud)?
         } else {
             vec![vec![]; loaded.len()]
         };
@@ -581,15 +589,20 @@ impl Checking {
             let steps = Steps::new(Arc::clone(&self.pool), id.clone(), Some(working));
             let made = guarded(|| {
                 let plan = run_targets(loaded.last_chapter(), given)?;
-                let snapshot = build.is_some_and(|build| build.snapshot);
-                let keeps = if snapshot { DrawKeeps::Files } else { DrawKeeps::Timeline };
+                let keeps = match build {
+                    Some(BuildCheck::Cloud) => DrawKeeps::Files,
+                    _ => DrawKeeps::Timeline,
+                };
                 let kept = build.map(|_| loaded.clone());
                 let video = VideoToCheck { parts, keeps, ..self.video(id, loaded, plan) };
-                let ((model, mut snapshot), text, cues) =
+                let ((model, snapshot), text, cues) =
                     made_of(&steps, &self.narrator.another(), video)?;
-                if let (Some((_, bytes)), Some(thumbnail)) = (&mut snapshot, &thumbnail) {
+                // Only the hashes stay: the scenes and the files of all the videos together are large.
+                let said = snapshot.zip(thumbnail.as_ref());
+                let said = said.map(|((video, mut bytes), thumbnail)| {
                     bytes.thumbnail.clone_from(&thumbnail.bytes);
-                }
+                    snapshot_video(&video, &bytes)
+                });
                 let listed = selected.videos().find(|video| video.id == *id).cloned();
                 let written = listed.zip(kept).zip(thumbnail);
                 let written = written.map(|((listed, loaded), thumbnail)| Written {
@@ -599,7 +612,7 @@ impl Checking {
                     cues,
                     thumbnail,
                 });
-                Ok((model, snapshot, written))
+                Ok((model, said, written))
             });
             (made.map_err(problems), steps.printed())
         };
@@ -624,14 +637,14 @@ impl Checking {
         });
         let mut findings = Vec::new();
         let mut videos = Vec::new();
-        let mut snapshots = Vec::new();
+        let mut texts = Vec::new();
         let mut all_written = Vec::new();
         for (id, (made, printed)) in selected.ids.iter().zip(ends) {
             self.print(printed);
             match made {
-                Ok((model, snapshot, written)) => {
+                Ok((model, said, written)) => {
                     findings.extend(findings_of_model(&model));
-                    snapshots.extend(snapshot);
+                    texts.extend(said);
                     all_written.extend(written);
                     videos.push(VideoOutcome::Checked { model: Box::new(model) });
                 }
@@ -655,21 +668,28 @@ impl Checking {
             playlist,
             json,
             warnings_are_errors,
-            site: build.is_some_and(|build| build.site),
+            site: build.is_some(),
         });
-        let snapshot = build.is_some_and(|build| build.snapshot && end.ok);
-        let snapshot = snapshot.then(|| self::snapshot(&self.version, &snapshots));
         let project = selected.project;
-        Ok(ProjectChecked { end, findings, project, videos: all_written, snapshot })
+        Ok(ProjectChecked { end, findings, project, videos: all_written, texts })
     }
 
-    /// Does `command`: its end, and what the code of the chapters wrote.
-    fn of_command(self, cwd: &str, command: &Command) -> (Result<CheckEnd, Failed>, Vec<Printed>) {
+    /// Does `command`: its end, and what the code of the chapters wrote. `aula build-cloud` has `cloud`: its folder and its
+    /// start.
+    fn of_command(
+        self,
+        cwd: &str,
+        command: &Command,
+        cloud: Option<(Out, Instant)>,
+    ) -> (Result<CheckEnd, Failed>, Vec<Printed>) {
+        if let Some((out, start)) = cloud {
+            let made = guarded(|| self.build_cloud(command, out, start));
+            return (made, self.take_printed());
+        }
         let made = guarded(|| match command.name {
             CommandName::Timeline => self.timeline(command),
             CommandName::Preview => self.preview(cwd, command),
             CommandName::Export => self.export(cwd, command),
-            CommandName::Mix => self.mix(cwd, command),
             CommandName::Build => self.build(cwd, command),
             _ => {
                 let only = command.video.as_deref();
@@ -737,35 +757,34 @@ fn made(
 ) -> Result<Ended, String> {
     let failed = |failure: Failure| failure.message;
     let cwd = State::of(scope).host.env().cwd;
-    // A server runs `aula mix` and `aula build --for-server` (docs/contracts/build-play.md).
-    if command.name == CommandName::Mix || command.for_server {
-        State::of(scope).for_server();
-    }
-    if command.name == CommandName::Build
-        && let Err(problem) = building::permitted(command)
-    {
-        return Ok((Err(vec![problem]), vec![]));
+    let mut cloud = None;
+    if command.name == CommandName::BuildCloud {
+        let (state, start) = (State::of(scope), Instant::now());
+        state.for_server();
+        let begun = state.host.begins(BuildStep::Check);
+        begun.map_err(|error| error.to_string())?;
+        let out = resolve(&cwd, command.positional.first().map_or("", String::as_str));
+        match Out::new(state, &out, folder) {
+            Ok(out) => cloud = Some((out, start)),
+            Err(problem) => return Ok((Err(vec![problem]), vec![])),
+        }
     }
     let exports = load(scope, entry)?;
     State::of(scope).show(Some("loading the project")).map_err(failed)?;
     if let Err(problems) = project::open(scope, folder, command.name, None).map_err(failed)? {
-        let ended = if command.for_server {
-            let out = resolve(&cwd, command.positional.first().map_or("", String::as_str));
-            let state = State::of(scope);
-            Ok(building::refused(state, vec![], &out, &problems, 0).map_err(failed)?)
-        } else {
-            Err(problems)
+        let ended = match cloud {
+            Some((out, _)) => {
+                Ok(cloud::refused(State::of(scope), vec![], &out, &problems).map_err(failed)?)
+            }
+            None => Err(problems),
         };
         return Ok((ended, vec![]));
     }
-    // `aula mix` checks no types: `aula build` did.
-    if command.name != CommandName::Mix {
-        State::of(scope).show(Some("checking the types")).map_err(failed)?;
-    }
+    State::of(scope).show(Some("checking the types")).map_err(failed)?;
     State::of(scope).show(Some("loading the videos")).map_err(failed)?;
     let steps = serve(scope, exports)?;
     let checking = Checking::new(scope, steps).map_err(failed)?;
     let command = command.clone();
-    let (made, printed) = on_thread(scope, move || checking.of_command(&cwd, &command))?;
+    let (made, printed) = on_thread(scope, move || checking.of_command(&cwd, &command, cloud))?;
     Ok((made.map_err(problems), printed))
 }

@@ -3,12 +3,11 @@
 //! predicted time of a sentence is in the cache too, at the name of its speech by the default voice, and so is the measured
 //! speech of a cue. The samples of the audio that a speech server gives are read here too.
 
-use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use aula_contract::{
-    MissingSpeech, NarrationLanguage, SPEECH_FOLDER, SPEECH_START, SpeechClock, SpeechKey,
-    SpokenSentence, speech_hash,
+    NarrationLanguage, SPEECH_FOLDER, SPEECH_START, SpeechClock, SpeechKey, SpokenSentence,
+    speech_hash,
 };
 use aula_diagnostic::Diagnostic;
 use aula_site::catalog::{SAMPLE_RATE, default_voice, known_voice};
@@ -32,31 +31,22 @@ pub fn hash(
     language: NarrationLanguage,
     sentence: &SpokenSentence,
 ) -> Result<String, Diagnostic> {
-    let voice = known_voice(voice)?;
-    Ok(speech_hash(&SpeechKey {
-        cache: voice.cache,
-        language,
-        sentence: sentence.clone(),
-        voice: voice.id.to_owned(),
-    }))
+    Ok(speech_hash(&key(voice, language, sentence)?))
 }
 
-/// The speech that a site needs, with the cache numbers of the catalogue ([`aula_contract::site_speech`]).
+/// What the name of the speech of `sentence` by `voice` in `language` is made from.
 ///
 /// # Errors
 ///
-/// `voice-unknown`: one of `prebuilt_voices` is not a voice. Or a cue has a video that is not one of them.
-pub fn site_speech(
+/// `voice-unknown`: `voice` is not a voice.
+pub fn key(
+    voice: &str,
     language: NarrationLanguage,
-    prebuilt_voices: &[(String, Vec<String>)],
-    cues: &[(String, Vec<SpokenSentence>)],
-) -> Result<Vec<MissingSpeech>, Diagnostic> {
-    let ids = prebuilt_voices.iter().flat_map(|(_, voices)| voices);
-    let number = |id: &String| Ok((id.clone(), known_voice(id)?.cache));
-    let numbers = ids.map(number).collect::<Result<BTreeMap<_, _>, Diagnostic>>()?;
-    let voices = prebuilt_voices.iter().map(|(video, voices)| (&**video, &**voices)).collect();
-    let cues = cues.iter().map(|(video, sentences)| (&**video, &**sentences));
-    aula_contract::site_speech(language, &numbers, &voices, cues).map_err(Diagnostic::error)
+    sentence: &SpokenSentence,
+) -> Result<SpeechKey, Diagnostic> {
+    let voice = known_voice(voice)?;
+    let (cache, sentence, voice) = (voice.cache, sentence.clone(), voice.id.to_owned());
+    Ok(SpeechKey { cache, language, sentence, voice })
 }
 
 /// The bytes of a stored speech: the form is at [`SPEECH_START`].

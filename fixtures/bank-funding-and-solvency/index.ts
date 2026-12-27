@@ -3,6 +3,7 @@ import { accounting } from "./accounting.ts";
 
 export default AulaVideo({
   id: "bank-funding-and-solvency",
+  linkId: "8o7itQn-w5QDsDatN-CBMA",
   music: false,
   title: say`Bank Funding and Solvency`,
   theme: { rules: { "bank-accounting-cash": accounting } },

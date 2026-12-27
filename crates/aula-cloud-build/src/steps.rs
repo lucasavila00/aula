@@ -7,6 +7,8 @@ use std::time::{Duration, Instant};
 
 use aula_contract::Finding;
 
+use crate::Site;
+
 /// A step of a build.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Step {
@@ -16,14 +18,14 @@ pub enum Step {
     NpmCi,
     /// The program of the version of aula.
     AulaProgram,
-    /// The check, which is the first part of `aula build`. It has a time, and it never starts.
-    AulaCheck,
-    /// The command `aula build`.
-    AulaBuild,
-    /// The speech of the sentences.
-    Narration,
-    /// The final sounds of the chapters.
-    AulaMix,
+    /// The command `aula build-cloud`. When it passes, its three parts have a time in its place.
+    BuildCloud,
+    /// Its first part: the check of the videos.
+    Check,
+    /// Its second part: the speech of the new sentences.
+    Speak,
+    /// Its last part: the files of each video.
+    Save,
 }
 
 impl Step {
@@ -33,10 +35,10 @@ impl Step {
             Self::GitCheckout => "git checkout",
             Self::NpmCi => "npm ci",
             Self::AulaProgram => "aula program",
-            Self::AulaCheck => "aula check",
-            Self::AulaBuild => "aula build",
-            Self::Narration => "narration",
-            Self::AulaMix => "aula mix",
+            Self::BuildCloud => "aula build-cloud",
+            Self::Check => "check",
+            Self::Speak => "speak",
+            Self::Save => "save",
         }
     }
 }
@@ -62,15 +64,15 @@ pub enum Event<'a> {
 /// Gets each line of a step at the moment that it comes.
 pub type Say<'a> = &'a mut (dyn FnMut(&str) + Send);
 
-/// The end of a build or of its narration.
+/// The end of a build.
 #[derive(Debug)]
-pub struct Report<T> {
+pub struct Report {
     /// The steps that ran, in order. When the result is a failure, the last one failed.
     pub steps: Vec<StepTime>,
     /// The warnings of the check. A build that failed after its check has them too.
     pub warnings: Vec<Finding>,
     /// What it made, or why it made nothing.
-    pub result: Result<T, Failure>,
+    pub result: Result<Site, Failure>,
 }
 
 /// Why there is no site.
@@ -182,7 +184,7 @@ impl<F: FnMut(Event<'_>)> Steps<F> {
         self.phases = Some(phases);
     }
 
-    pub fn end<T>(mut self, result: Result<T, Failure>) -> Report<T> {
+    pub fn end(mut self, result: Result<Site, Failure>) -> Report {
         self.close();
         Report { steps: self.times, warnings: self.warnings, result }
     }

@@ -4,11 +4,11 @@
 import * as fs from "node:fs/promises";
 import path from "node:path";
 
-import type { BuildBuilt } from "aula-engine/contract";
-import { siteSpeech } from "aula-engine/test";
 import { expect, test } from "vitest";
 
 import { wrongHashes } from "../fixtures/hashed-names.ts";
+import { buildCloud, LINKED, startCloud } from "./cloud.ts";
+import type { Ran } from "./run.ts";
 import { aulaJson, NO_THEME, ONE_CHAPTER, videoModule, writtenProject } from "./written.ts";
 
 const LOGO =
@@ -209,7 +209,7 @@ test(
     await using written = await writtenProject({
       "aula.json": aulaJson({}),
       "theme.ts": 'export default { narration: { narrator: "aula/george", prebuiltVoices: ["aula/george"] } };\n',
-      "index.ts": videoModule("one", ONE_CHAPTER),
+      "index.ts": videoModule("one", { ...ONE_CHAPTER, fields: LINKED }),
       "chapter.ts": COUNTED,
       "thumbnail.ts": `import { AulaThumbnail, m } from "@beff/aula";
 export default AulaThumbnail(() => {
@@ -218,32 +218,21 @@ export default AulaThumbnail(() => {
 });
 `,
     });
-    const draws = async (...args: string[]): Promise<{ move: number; thumbnail: number; text: number }> => {
-      const { code, stdout, stderr } = await written.run(args);
+    const drawn = ({ code, stdout, stderr }: Ran): { move: number; thumbnail: number; text: number } => {
       expect({ code, stderr }).toEqual({ code: 0, stderr: "" });
       const count = (line: string): number => stdout.split("\n").filter((one) => one === line).length;
       return { move: count("#move"), thumbnail: count("#thumbnail"), text: count("#timeline") };
     };
+    const draws = async (...args: string[]) => drawn(await written.run(args));
     // The order, and the predicted clock.
     expect(await draws("check")).toMatchObject({ move: 2, thumbnail: 1 });
     // And the clock of the speech.
     const plain = await draws("build", written.at("site"));
     expect(plain).toMatchObject({ move: 3, thumbnail: 1 });
     expect(plain.text).toBeGreaterThan(0);
-    // The server makes the speech, so its build draws only on the predicted clock.
-    expect(await draws("build", written.at("host"), "--for-server")).toEqual({
-      move: 2,
-      thumbnail: 1,
-      // The drawing on the clock of the speech reads the text again.
-      text: plain.text - 1,
-    });
     expect(await draws("build", written.at("prebuilt"), "--prebuilt")).toEqual(plain);
-    // A process of its own, on checked code: only the clock of the voice.
-    const built: BuildBuilt = JSON.parse(await fs.readFile(written.at("host/aula-build.json"), "utf8"));
-    await fs.writeFile(written.at("missing.json"), JSON.stringify(await siteSpeech(built)));
-    const narrate = ["narrate", written.at("missing.json"), written.at("speech"), "--narrator-url", "http://127.0.0.1"];
-    expect((await written.run(narrate)).code).toBe(0);
-    expect(await draws("mix", written.at("speech"), written.at("mix"))).toMatchObject({ move: 1, thumbnail: 1 });
+    await using cloud = await startCloud();
+    expect(drawn(await buildCloud(cloud, written))).toEqual(plain);
   },
 );
 

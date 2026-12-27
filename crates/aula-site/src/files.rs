@@ -7,7 +7,7 @@
 //! (`{{aula:data}}`, the JSON of the page's data element). The page carries the text of each
 //! language, and shows the text of its `lang`: no host gives a string. Another slot is an error.
 
-use aula_contract::{BuildRoot, MIX_FOLDER, PinnedFile, PlayerVideo, SiteMix};
+use aula_contract::{BuildRoot, MIX_FOLDER, PinnedFile, PlayerVideo};
 use aula_diagnostic::Diagnostic;
 use aula_stage::markdown;
 use serde::{Deserialize, Serialize};
@@ -71,8 +71,8 @@ pub struct SiteSourceVideo {
 pub struct SavedVideos {
     /// The name of each file.
     pub files: Vec<String>,
-    /// The record of each video.
-    pub mix: SiteMix,
+    /// The `player` of each video, by its id.
+    pub players: BTreeMap<String, Value>,
 }
 
 /// A playlist of a site's project, for `site_files`.
@@ -468,11 +468,6 @@ struct HtmlPage<'a> {
     head: String,
 }
 
-/// What the player knows of each video of `mix`, by its id.
-fn players(mix: &SiteMix) -> BTreeMap<String, Value> {
-    mix.videos.iter().map(|(id, video)| (id.clone(), video.player.clone())).collect()
-}
-
 /// The files of the site of `projects`, with the built page `page` (its `index.html`) and the files `player_files` of
 /// the player (paths from the folder of the page): each file of the player, the site list, the root page, the page of each
 /// playlist and of each view of each video, `llms.txt`, with `local_assets` the copies of the hosted files, and the files
@@ -591,7 +586,7 @@ pub fn site_files(
     let list_file = list_name(&list);
     files.push(file(list_file.as_str(), SiteContent::Text(list)));
     let data =
-        PlayerPageData { list: list_file, language, live, videos: players(&options.saved.mix) };
+        PlayerPageData { list: list_file, language, live, videos: options.saved.players.clone() };
     for one in pages {
         let html = player_page(
             page,
@@ -668,8 +663,6 @@ pub fn earlier_files(bundle: &str) -> Result<Vec<String>, Diagnostic> {
 
 #[cfg(test)]
 mod tests {
-    use aula_contract::VideoMix;
-
     use super::*;
 
     /// A built page: the slots of the template, as the build of the page writes them.
@@ -727,10 +720,7 @@ mod tests {
     fn saved() -> SavedVideos {
         let player = serde_json::json!({ "narrator": "aula/george" });
         let files = vec!["ab".to_owned(), "cd.svg".to_owned()];
-        let video =
-            VideoMix { files: files.clone(), thumbnail: None, starts: BTreeMap::new(), player };
-        let videos = BTreeMap::from([("start-here".to_owned(), video)]);
-        SavedVideos { files, mix: SiteMix { videos } }
+        SavedVideos { files, players: BTreeMap::from([("start-here".to_owned(), player)]) }
     }
 
     fn options() -> SiteFilesOptions {
@@ -851,7 +841,7 @@ mod tests {
             concat!(
                 "<!DOCTYPE html>\n<html data-aula-video lang=\"en\">\n  <head>\n    <base href=\"../../\" />\n",
                 "    <script id=\"aula-page\" type=\"application/json\">{\"list\":\"site-<hash>.json\",",
-                "\"language\":\"en\",\"live\":{\"path\":\"<sha256>/aula-voice-<hash>.avw\",\"url\":\"aula-cdn/aula-voice/models/aula-voice-george/aula-voice-<hash>.avw\",\"key\":\"aula-voice/models/aula-voice-george/aula-voice-<hash>.avw\",\"bytes\":11779920,\"sha256\":\"<sha256>\"},\"version\":\"<sha256>\",",
+                "\"language\":\"en\",\"live\":{\"path\":\"cdn/<sha256>/aula-voice-<hash>.avw\",\"url\":\"aula-cdn/aula-voice/models/aula-voice-george/aula-voice-<hash>.avw\",\"key\":\"aula-voice/models/aula-voice-george/aula-voice-<hash>.avw\",\"bytes\":11779920,\"sha256\":\"<sha256>\"},\"version\":\"<sha256>\",",
                 "\"files\":\"aula-mix/\",\"videos\":{\"start-here\":{\"narrator\":\"aula/george\"}}}</script>\n",
                 "    <script data-aula-host=\"static\">check()</script>\n",
                 "    <script data-aula-voice>speak()</script>\n",
@@ -910,7 +900,7 @@ mod tests {
                 list: "/v/k3j9/site.json".into(),
                 language: NarrationLanguage::En,
                 live: Some(live()),
-                videos: players(&saved().mix),
+                videos: saved().players,
             },
         };
         let html = player_page(PAGE, &page).unwrap();
@@ -936,7 +926,7 @@ mod tests {
                     list: "site-1.json".into(),
                     language: NarrationLanguage::En,
                     live: None,
-                    videos: players(&saved().mix),
+                    videos: saved().players,
                 },
             };
             let html = player_page(PAGE, &page).unwrap();
@@ -957,7 +947,7 @@ mod tests {
                 list: list.into(),
                 language: NarrationLanguage::En,
                 live: Some(live()),
-                videos: players(&saved().mix),
+                videos: saved().players,
             },
         };
         let version = |template: &str, list: &str, title: &str| {

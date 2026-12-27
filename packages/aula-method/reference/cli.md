@@ -198,27 +198,38 @@ Open the picture with your image tool.
 - With `--copy-cdn`, the site holds the voice of aula for the language and the music stems that the videos use, each at `aula-cdn/<key>`. With `--prebuilt`, the site holds none of these files.
 - The site has what each chapter draws, saved in `aula-mix/`. The page only paints it: it loads no engine and does not run the code of the video.
 - A plain build has no speech in the site. The command speaks each sentence one time to measure it, and keeps the times in the asset cache: the next build speaks only the new sentences. The browser speaks each sentence to the length that the build saved, and mixes the music.
-- With `--prebuilt`, the site also has the final sound of each chapter, the voice and the music, and the browser only plays it. The command speaks each sentence in each voice of [`theme.narration.prebuiltVoices`](./narration.md#voices) and mixes the chapters. It keeps the speech in the asset cache, as `export` does: the next build speaks only the new sentences. The page has no setting of the music. The web host must answer range requests (`206`): most do. The site is larger by about 2.9 MB for each minute of speech and each voice. This computer must be able to speak each voice: another voice is the error `voice-not-live`. The option cannot be together with `--for-server`, where the host makes the speech.
+- With `--prebuilt`, the site also has the final sound of each chapter, the voice and the music, and the browser only plays it. The command speaks each sentence in each voice of [`theme.narration.prebuiltVoices`](./narration.md#voices) and mixes the chapters. It keeps the speech in the asset cache, as `export` does: the next build speaks only the new sentences. The page has no setting of the music. The web host must answer range requests (`206`): most do. The site is larger by about 2.9 MB for each minute of speech and each voice. This computer must be able to speak each voice: another voice is the error `voice-not-live`.
 - It copies the clips and the pictures of the `embed` items into `aula-mix/`.
 - Refer to [A site](./site.md#a-site) for the pages and the files.
 
-With `--for-server`, the command writes no website. It writes only `<out>/aula-build.json`, for a server that shows the videos. The file lists the text of each sentence and each video's initial narrator and prebuilt voices. If the check finds an error, the file has the error and the exit code is 0. The host makes the speech, the final sound and the other files of the videos.
-
 ## player
 
-`aula player <folder>` writes the web player of this version of aula into a new or an empty folder, for a server that shows the videos of `aula build --for-server`. A site of a plain `aula build` has the player already. The command needs no project.
+`aula player <folder>` writes the web player of this version of aula into a new or an empty folder, for a server that shows the videos of `aula build-cloud`. A site of a plain `aula build` has the player already. The command needs no project.
 
-## narrate
+## build-cloud
 
-A host runs `aula narrate <list.json> <folder> --narrator-url <url>` with the version of aula of the project. Each entry gives the voice id, the text of one sentence and its hash. The command checks all hashes before it writes the speech of a sentence at `<folder>/<hash>`. It speaks the voice of aula itself. It asks the server at `<url>` for the speech of each other voice, and finds the time of each word. It needs no project.
+A server that shows the videos, such as aula-cloud, runs `aula build-cloud` in the project. An author does not need it.
 
-## mix
+```sh
+aula build-cloud <out> --narrator-url <url> --language <language> --cloud <origin>
+```
 
-A host runs `aula mix <speech> <out>` in the project, after `narrate`. `<speech>` is a folder with the speech of each sentence. The command writes the scene and the final sound of each chapter by each prebuilt voice, the times of each video, and `mix.json`, the record of these files for the host. It makes no speech: a speech that is not there is an error.
+| Argument | Meaning |
+| --- | --- |
+| `<out>` | A new or an empty folder outside the project. |
+| `--narrator-url <url>` | The speech server. It speaks each voice that is not of aula. |
+| `--language <language>` | The language of the server. A project in another language is the error `wrong-language`. |
+| `--cloud <origin>` | The address of the server. The files that aula downloads come from it. |
+
+- It always runs in the sandbox.
+- It checks the videos as `aula build` does. Each video must also have a `linkId` that no other video has. An error stops the command before the first sentence is spoken.
+- It speaks each sentence that the asset cache does not have, in each voice of [`theme.narration.prebuiltVoices`](./narration.md#voices). A sentence that is complete stays in the asset cache, also when the command stops.
+- It writes into `<out>` what each video says and shows, the final sounds, the scenes, the pictures and the clips, and the record `build.json`.
+- When the check finds an error, `build.json` has the errors and the exit code is 0. A failure of the speech or of the save writes no `build.json`, and the exit code is 1.
 
 ## Files
 
-- The asset cache is `~/.cache/aula/assets/`. `AULA_CACHE` moves it. The first command that times or narrates downloads the narrator (about 20 MB).
+- The asset cache is `~/.cache/aula/assets/`. `AULA_CACHE` moves it. Its folder `cdn/` has the files that aula downloads. The first command that times or narrates downloads the narrator (about 20 MB).
 - A download that fails stops the command. Run the command again.
 - In CI, cache the asset folder between runs:
 

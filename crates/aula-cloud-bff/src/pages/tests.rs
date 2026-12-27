@@ -14,8 +14,8 @@ use aula_cloud_store::people::PersonId;
 use aula_cloud_store::projects::{Address, Owner, Project, ProjectId, Unarchived, lock};
 use aula_cloud_store::records::BuildId;
 use aula_cloud_store::settings::{Access, Limits};
-use aula_cloud_store::stored::{PLAYS, RESULTS, SITES, SiteFile, TEXTS};
-use aula_contract::NarrationLanguage;
+use aula_cloud_store::stored::{RESULTS, SITES, SiteFile};
+use aula_contract::{NarrationLanguage, PLAYS, TEXTS};
 use aula_git_server::Publish;
 use axum::body::{Body, to_bytes};
 use axum::extract;
@@ -343,7 +343,7 @@ impl Install {
         let result = json!({
             "errors": [],
             "warnings": [],
-            "steps": [{ "step": "aula check", "ms": 12 }],
+            "steps": [{ "step": "check", "ms": 12 }],
         });
         let of_site = chapters.as_array().unwrap().iter().enumerate().map(|(at, chapter)| {
             let start = &starts["nova"]["chapters"][at];

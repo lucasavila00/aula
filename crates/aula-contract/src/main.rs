@@ -3,16 +3,17 @@
 //! packages/aula-engine.
 
 use aula_contract::{
-    BUILD_FILE, BuildMetadata, CONTRACT, MIX_FILE, MIX_FOLDER, MODE_FRAME, MissingSpeech,
-    PLAYER_FOLDER, PageMessage, PlayerMessage, SPEECH_FOLDER, START_ID, SiteMix, Start, VideoTimes,
+    BUILD_JSON, BuildJson, CONTRACT, FILES, MIX_FOLDER, MODE_FRAME, PLAYER_FOLDER, PLAYS,
+    PageMessage, PlayFile, PlayerMessage, SPEECH_FOLDER, START_ID, SnapshotVideo, Start, TEXTS,
+    VideoTimes,
 };
 use aula_typescript::File;
 
 fn main() {
     let mut file = File::default();
-    file.add::<BuildMetadata>();
-    file.add::<MissingSpeech>();
-    file.add::<SiteMix>();
+    file.add::<BuildJson>();
+    file.add::<PlayFile>();
+    file.add::<SnapshotVideo>();
     file.add::<VideoTimes>();
     file.add::<Start>();
     file.add::<PlayerMessage>();
@@ -23,10 +24,13 @@ fn main() {
         &CONTRACT,
     );
     file.constant(
-        "BUILD_FILE",
-        "The file that `aula build --for-server` writes, in its folder.",
-        &BUILD_FILE,
+        "BUILD_JSON",
+        "The file of what `aula build-cloud` made, in its folder.",
+        &BUILD_JSON,
     );
+    file.constant("TEXTS", "The folder of each `SnapshotVideo` of `aula build-cloud`.", &TEXTS);
+    file.constant("PLAYS", "The folder of each `PlayFile` of `aula build-cloud`.", &PLAYS);
+    file.constant("FILES", "The folder of the files of the videos of `aula build-cloud`.", &FILES);
     file.constant(
         "START_ID",
         "The id of the element with the start of a player, in the page that a host shows.",
@@ -43,7 +47,6 @@ fn main() {
         "The folder of the saved scenes, the final sounds and their times in a site.",
         &MIX_FOLDER,
     );
-    file.constant("MIX_FILE", "The file of what `aula mix` made, in its folder.", &MIX_FILE);
     file.constant(
         "MODE_FRAME",
         "The start of the name of the frame of a player. The mode of the page comes after it.",

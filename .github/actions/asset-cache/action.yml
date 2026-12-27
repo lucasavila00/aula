@@ -1,6 +1,6 @@
 name: Keep aula's asset cache
 description: >
-  aula's asset cache (`~/.cache/aula/assets/<sha256>/<file>`) from the Actions cache, keyed by the
+  aula's asset cache (`~/.cache/aula/assets/cdn/<sha256>/<file>`) from the Actions cache, keyed by the
   files of the pins, as a user's CI keeps it (reference/cli.md of aula-method).
 
 inputs:
@@ -20,4 +20,4 @@ runs:
     - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
       with:
         path: ~/.cache/aula/assets
-        key: aula-assets-${{ inputs.files }}-${{ hashFiles('crates/aula-site/tests/voice_releases.rs', 'crates/aula-site/src/catalog.rs', 'crates/aula-site/src/voices.rs', 'crates/aula-site/src/stems.rs', 'crates/aula-site/src/text_models.rs', 'crates/aula-cdn/hosted.tsv') }}
+        key: aula-asset-cache-${{ inputs.files }}-${{ hashFiles('crates/aula-site/tests/voice_releases.rs', 'crates/aula-site/src/catalog.rs', 'crates/aula-site/src/voices.rs', 'crates/aula-site/src/stems.rs', 'crates/aula-site/src/text_models.rs', 'crates/aula-cdn/hosted.tsv') }}

@@ -7,25 +7,11 @@ const here = (path: string): string => fileURLToPath(new URL(path, import.meta.u
 /** The pages fixture videos: `aula build` in fixtures/pages. */
 export const PAGES_SITE = here("site/pages");
 
-/** The build of the pages fixture videos for a host, `aula build --for-server` (docs/contracts/build-play.md), with the
- * player of `aula player`. */
+/** The folder of a host (hosted-site.ts): its videos and the player. */
 export const HOSTED_SITE = here("site/hosted");
 
-/** The file that `aula build` wrote in `HOSTED_SITE`: the text of each sentence of its videos. */
-export const HOSTED_METADATA = here("site/hosted/aula-build.json");
-
-/** The speech of `HOSTED_SITE`, as `aula narrate` writes it (hosted-speech.ts). */
-export const HOSTED_SPEECH = here("site/hosted-speech");
-
-/** The final sounds and the times of the videos of `HOSTED_SITE`: `aula mix`. */
-export const HOSTED_MIX = here("site/hosted-mix");
-
-/** The fixture videos as a host has them, on the clock of the golden frames (golden.spec.ts): `aula build --for-server`,
- * its metadata, the speech and `aula mix`. */
+/** The fixture videos as a host has them, on the clock of the golden frames (golden.spec.ts). */
 export const GOLDEN_SITE = here("site/golden");
-export const GOLDEN_METADATA = here("site/golden/aula-build.json");
-export const GOLDEN_SPEECH = here("site/golden-speech");
-export const GOLDEN_MIX = here("site/golden-mix");
 
 /** The fixture videos, as fixtures/index.ts lists them: `aula build` in fixtures. */
 export const FIXTURES_SITE = here("site/fixtures");

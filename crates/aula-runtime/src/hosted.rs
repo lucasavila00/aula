@@ -1,4 +1,4 @@
-//! The hosted files of aula (the voices, the G2Ps and the music) in the asset cache, each at `<sha256>/<name>`. A missing
+//! The hosted files of aula (the voices, the G2Ps and the music) in the asset cache, each at `cdn/<sha256>/<name>`. A missing
 //! file comes from aula's host, or from an aula-cloud install. It gets its place only after the check of its SHA-256, so a
 //! file at its place is not checked again.
 
@@ -9,7 +9,7 @@ use std::sync::Arc;
 use std::sync::mpsc::{Receiver, RecvTimeoutError, channel};
 
 use aula_diagnostic::Diagnostic;
-use aula_site::{HostedFile, catalog, download_failure};
+use aula_site::{CDN_FOLDER, HostedFile, catalog, download_failure};
 use serde::Deserialize;
 use sha2::{Digest, Sha256};
 use tokio::sync::OnceCell;
@@ -28,6 +28,12 @@ pub fn asset_cache(env: &Env) -> PathBuf {
         Some(cache) => cache.into(),
         None => [&env.home, ".cache/aula/assets"].iter().collect(),
     }
+}
+
+/// The folder of the hosted files in the asset cache. The code of a project can read it.
+#[must_use]
+pub fn cdn_files(env: &Env) -> PathBuf {
+    asset_cache(env).join(CDN_FOLDER)
 }
 
 /// The hosted files of a run.
@@ -63,7 +69,7 @@ impl Failed {
 impl Hosted {
     pub fn new(host: &dyn Host) -> Self {
         let folder = asset_cache(&host.env());
-        Self { folder, files: host.cache_files(), downloads: HashMap::new() }
+        Self { folder, files: host.own_files(), downloads: HashMap::new() }
     }
 
     /// The path of `file`.

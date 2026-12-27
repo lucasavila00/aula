@@ -8,10 +8,8 @@
 //!
 //! | Record | Who writes it | Who reads it |
 //! | --- | --- | --- |
-//! | `BuildMetadata`, with its `Snapshot` | `aula build --for-server` | The host |
-//! | `MissingSpeech` | The host | `aula narrate` |
-//! | `SiteMix` | `aula mix` | The host. Its `player` is for the player of the same release |
-//! | `VideoTimes`, next to the scenes of a video | `aula mix` or `aula build` | The player of the same release |
+//! | `BuildJson`, with a `SnapshotVideo` and a `PlayFile` for each video | `aula build-cloud` | The host. `player` of a `PlayFile` is for the player of the same release |
+//! | `VideoTimes`, next to the scenes of a video | `aula build-cloud` or `aula build` | The player of the same release |
 //! | `Start` | The host, in the page of the player | The player |
 //! | `PlayerMessage` | The player in a frame | The page of the host |
 //! | `PageMessage` | The page of the host | The player in a frame |
@@ -27,7 +25,7 @@
 
 pub mod aula_json;
 
-use std::collections::{BTreeMap, HashSet};
+use std::collections::BTreeMap;
 use std::fmt;
 use std::io::{self, Read};
 
@@ -37,7 +35,7 @@ use serde_json::Value;
 use sha2::{Digest as _, Sha256};
 use ts_rs::TS;
 
-/// The number of the contract of a build: it is in `BuildMetadata`. A host accepts only its own number.
+/// The number of the contract of a build: it is in [`BuildJson`]. A host accepts only its own number.
 /// What a player and its host exchange has no number.
 ///
 /// It is 1 until aula v1: before it, a format changes in place ([ADR 27]).
@@ -46,18 +44,16 @@ use ts_rs::TS;
 pub const CONTRACT: u64 = 1;
 /// The command that installs and updates aula in a project.
 pub const INSTALL_COMMAND: &str = "npx -y @beff/aula-cli@latest install";
-/// The file that `aula build --for-server` writes: a [`BuildMetadata`].
-pub const BUILD_FILE: &str = "aula-build.json";
 /// The id of the element with the [`Start`] of a player, in the page that a host shows.
 pub const START_ID: &str = "aula-start";
 /// The folder of the player in a site. A path in it is of the player, and no path of a video is in it.
 pub const PLAYER_FOLDER: &str = "aula-npm/";
 /// The file of the [`PlayerList`], in the folder that `aula player` writes.
 pub const PLAYER_LIST: &str = "player.json";
-/// The folder of the speech in a store: in a host, and in the cache of the CLI. A file is the speech of a sentence,
-/// with the name [`speech_hash`]. No page reads it.
+/// The folder of the speech in the asset cache. A file is the speech of a sentence, with the name [`speech_hash`]. No page
+/// reads it.
 pub const SPEECH_FOLDER: &str = "aula-speech/";
-/// The folder of the files of the videos, which `aula mix` and `aula build` write, in a site and in a host. The name of a file is the SHA-256 of
+/// The folder of the files of the videos in the site of `aula build`. The name of a file is the SHA-256 of
 /// its bytes, in lowercase hex ([`file_name`]). A clip and a PNG file have their extension after it, because a file host
 /// gives the type of a file by its extension. A file is one of these:
 ///
@@ -68,11 +64,9 @@ pub const SPEECH_FOLDER: &str = "aula-speech/";
 ///   build of aula reads it. It has the SHA-256 of each of its pictures, and not their bytes.
 /// - A picture of a scene: the bytes of the file of the project.
 /// - A clip of an `embed`, or the picture of its sound: a copy of the file of the project, as `<hash>.<extension>`.
-/// - The PNG file of a thumbnail, `<hash>.png`. Only `aula mix` makes it: the player paints the scene.
+/// - The PNG file of a thumbnail, `<hash>.png`. Only `aula build-cloud` makes it: the player paints the scene.
 /// - The times of a video by a voice ([`VideoTimes`]).
 pub const MIX_FOLDER: &str = "aula-mix/";
-/// The file of the [`SiteMix`], in the folder that `aula mix` writes. Each other file there is one of [`MIX_FOLDER`].
-pub const MIX_FILE: &str = "mix.json";
 /// The first bytes of the stored speech of a sentence. After them:
 ///
 /// 1. The length of the clock in bytes: 4 bytes, little-endian.
@@ -111,30 +105,6 @@ impl SpeechClock {
 /// The name of a file in [`MIX_FOLDER`] with no extension: the SHA-256 of `bytes`, in lowercase hex.
 pub fn file_name(bytes: &[u8]) -> String {
     format!("{:x}", Sha256::digest(bytes))
-}
-
-/// What `aula mix` made: the file [`MIX_FILE`].
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
-pub struct SiteMix {
-    /// Each video, by its id.
-    pub videos: BTreeMap<String, VideoMix>,
-}
-
-/// What `aula mix` made of a video.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
-pub struct VideoMix {
-    /// The name of each file of the video in the folder, one time.
-    pub files: Vec<String>,
-    /// The name of the PNG file of its thumbnail. It is one of `files`.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[ts(optional = nullable)]
-    pub thumbnail: Option<String>,
-    /// When its parts start, by the id of each prebuilt voice.
-    pub starts: BTreeMap<String, Starts>,
-    /// What the player of this build reads of the video. A host keeps it and gives it back in the [`Start`]. It reads
-    /// nothing of it.
-    #[ts(as = "PlayerVideo")]
-    pub player: Value,
 }
 
 /// When the parts of a video start with one voice, in seconds.
@@ -442,71 +412,151 @@ pub enum ClipKind {
     Sound,
 }
 
-/// The metadata file of `aula build --for-server`: [`BUILD_FILE`].
-#[derive(Clone, Debug, Serialize, Deserialize, TS)]
-#[serde(tag = "result", rename_all = "lowercase")]
-pub enum BuildMetadata {
-    /// The check passed.
-    Built(BuildBuilt),
-    /// The check found errors.
-    Failed(BuildFailed),
+/// The file of the [`BuildJson`], in the folder that `aula build-cloud` writes. That folder has nothing else than this file
+/// and the three folders below.
+pub const BUILD_JSON: &str = "build.json";
+/// The folder of what the videos say and show: a [`SnapshotVideo`] for each file. The name of a file is the SHA-256 of its
+/// bytes ([`file_name`]), as in the two other folders.
+pub const TEXTS: &str = "texts";
+/// The folder of what plays the videos: a [`PlayFile`] for each file.
+pub const PLAYS: &str = "plays";
+/// The folder of the files that a viewer loads: those of [`MIX_FOLDER`]. The project chooses the bytes of a clip, so a
+/// server reads no JSON from this folder.
+pub const FILES: &str = "files";
+
+/// The kinds of the clips and the pictures that a video can have on a server, by the extension of the name, each with its
+/// `Content-Type`. The project chooses their bytes, and a site is on the origin of the app: a browser must run none of them.
+const TYPES: [(&str, &str); 8] = [
+    ("png", "image/png"),
+    ("jpg", "image/jpeg"),
+    ("jpeg", "image/jpeg"),
+    ("svg", "image/svg+xml"),
+    ("mp4", "video/mp4"),
+    ("webm", "video/webm"),
+    ("wav", "audio/wav"),
+    ("mp3", "audio/mpeg"),
+];
+
+/// The `Content-Type` of the file `name` of a video on a server. `None`: a server does not take it. Only the player reads a
+/// file with no extension: a sound, a scene, a picture of a scene or the times of a video.
+pub fn file_type(name: &str) -> Option<&'static str> {
+    let Some((_, extension)) = name.split_once('.') else {
+        return Some("application/octet-stream");
+    };
+    TYPES.iter().find(|(known, _)| extension == *known).map(|(_, kind)| *kind)
 }
 
-/// The metadata of a build that passed.
+/// What `aula build-cloud` made: the file [`BUILD_JSON`].
 #[derive(Clone, Debug, Serialize, Deserialize, TS)]
-#[serde(rename_all = "camelCase")]
-pub struct BuildBuilt {
+pub struct BuildJson {
     /// The contract that the CLI follows: `CONTRACT`.
     pub contract: u64,
     /// The version of the aula CLI that wrote the file.
     pub aula: String,
     /// The warnings of the check. They do not stop a build.
     pub warnings: Vec<Finding>,
-    /// The time of each part.
-    pub times: BuildTimes,
-    /// What the site lists.
-    pub site: BuildSite,
-    /// Each video, in the order of the site. A host refuses a build with no video.
-    pub videos: Vec<BuildVideo>,
-    /// The narration language of the project.
-    pub language: NarrationLanguage,
-    /// The cache number of each prebuilt voice, by its id.
-    pub cache_numbers: BTreeMap<String, u32>,
-    /// The cues of each video, in the order of the video.
-    pub cues: Vec<BuildCue>,
-    /// What each chapter says and shows.
-    pub snapshot: Snapshot,
+    /// Its result.
+    #[serde(flatten)]
+    pub end: BuildEnd,
 }
 
-/// The metadata of a build that failed.
+/// The result of `aula build-cloud`.
 #[derive(Clone, Debug, Serialize, Deserialize, TS)]
-pub struct BuildFailed {
-    /// The contract that the CLI follows: `CONTRACT`.
-    pub contract: u64,
-    /// The version of the aula CLI that wrote the file.
-    pub aula: String,
-    /// The errors. One or more.
-    pub errors: Vec<Finding>,
-    /// The warnings of the check.
-    pub warnings: Vec<Finding>,
-    /// The time of the check.
-    pub times: CheckTimes,
+#[serde(tag = "result", rename_all = "lowercase")]
+pub enum BuildEnd {
+    /// The check found errors.
+    Failed {
+        /// The errors. One or more.
+        errors: Vec<Finding>,
+    },
+    /// The files of the videos are in the folder.
+    Built(BuiltSite),
 }
 
-/// The time of each part of a build in milliseconds.
-#[derive(Clone, Copy, Debug, Serialize, Deserialize, TS)]
-pub struct BuildTimes {
-    /// The check.
-    pub check: u64,
-    /// The site.
-    pub site: u64,
+/// The site of a build that passed.
+#[derive(Clone, Debug, Serialize, Deserialize, TS)]
+pub struct BuiltSite {
+    /// The time of each step.
+    pub times: StepTimes,
+    /// `root` and `playlists`.
+    #[serde(flatten)]
+    pub site: BuildSite,
+    /// Its videos, in order. It has one or more.
+    pub videos: Vec<SiteVideo>,
 }
 
-/// The time of a check that found errors, in milliseconds.
+/// The time of each step of `aula build-cloud`, in milliseconds.
 #[derive(Clone, Copy, Debug, Serialize, Deserialize, TS)]
-pub struct CheckTimes {
-    /// The check.
+pub struct StepTimes {
+    /// The check of the project.
     pub check: u64,
+    /// The speech of the sentences that the asset cache does not have.
+    pub speak: u64,
+    /// The scenes, the final sounds and the other files.
+    pub save: u64,
+}
+
+/// A video of a site.
+#[derive(Clone, Debug, Deserialize, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct SiteVideo {
+    /// Its id.
+    pub id: String,
+    /// `linkId` of its `AulaVideo`: the end of its link when it is published.
+    pub link_id: String,
+    /// Its title.
+    pub title: String,
+    /// The first paragraph of its text.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional = nullable)]
+    pub description: Option<String>,
+    /// Its length with its first narrator.
+    pub seconds: f64,
+    /// Its first narrator.
+    pub narrator: String,
+    /// The ids of its prebuilt voices.
+    pub voices: Vec<String>,
+    /// The name of its picture in [`FILES`].
+    pub picture: String,
+    /// Its chapters, in order.
+    pub chapters: Vec<SiteChapter>,
+    /// The name of what it says and shows, in [`TEXTS`]. When it is the same in two builds, the video did not change.
+    pub text: String,
+    /// The name of what plays it, in [`PLAYS`].
+    pub play: String,
+}
+
+/// A chapter of a video of a site.
+#[derive(Clone, Debug, Deserialize, Serialize, TS)]
+pub struct SiteChapter {
+    /// Its id.
+    pub id: String,
+    /// Its heading.
+    pub heading: String,
+    /// Its start with the first narrator of the video, in seconds.
+    pub start: f64,
+}
+
+/// What plays a video: a file of [`PLAYS`].
+#[derive(Clone, Debug, Deserialize, Serialize, TS)]
+pub struct PlayFile {
+    /// When its parts start, by the id of each prebuilt voice.
+    pub starts: BTreeMap<String, Starts>,
+    /// `player` of a [`Start`]. Only the player of the version of aula of the site reads it.
+    #[ts(as = "PlayerVideo")]
+    pub player: Value,
+    /// Each file of the video by its name in [`FILES`].
+    pub files: BTreeMap<String, StoredFile>,
+}
+
+/// A file that a viewer loads. Its name is the SHA-256 of its bytes, and the extension of a clip or of a PNG file.
+#[derive(Clone, Debug, Deserialize, Serialize, TS)]
+pub struct StoredFile {
+    /// Its size in bytes.
+    pub size: u64,
+    /// Its `Content-Type` ([`file_type`]).
+    #[serde(rename = "type")]
+    pub kind: String,
 }
 
 /// An error or a warning of a build. The check gives each field that it knows. An error of another step of a host, for
@@ -604,43 +654,11 @@ pub struct BuildPlaylist {
     /// Its title.
     pub title: String,
     /// What it is about.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional = nullable)]
     pub description: Option<String>,
     /// The ids of its videos, in order.
     pub videos: Vec<String>,
-}
-
-/// A video of a site.
-#[derive(Clone, Debug, Serialize, Deserialize, TS)]
-#[serde(rename_all = "camelCase")]
-pub struct BuildVideo {
-    /// Its id.
-    pub id: String,
-    /// Its link id: `linkId` of its `AulaVideo`. `null`: it has none.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[ts(optional = nullable)]
-    pub link_id: Option<String>,
-    /// Its title.
-    pub title: String,
-    /// The first paragraph of its description.
-    pub description: Option<String>,
-    /// The number of its chapters.
-    pub chapters: u32,
-    /// The id of its initial narrator. It is one of `prebuiltVoices`.
-    pub narrator: String,
-    /// The ids of its prebuilt voices: the host makes their speech.
-    pub prebuilt_voices: Vec<String>,
-}
-
-/// A narration cue of a video: a title, a heading or a paragraph.
-#[derive(Clone, Debug, Serialize, Deserialize, TS)]
-#[serde(rename_all = "camelCase")]
-pub struct BuildCue {
-    /// The id of the video.
-    pub video: String,
-    /// The number of its chapter. The title card is 0. The first cue of a chapter is its heading.
-    pub chapter_number: u32,
-    /// Its sentences, in order.
-    pub sentences: Vec<SpokenSentence>,
 }
 
 /// The text of one sentence, for each voice.
@@ -657,9 +675,9 @@ pub struct SpokenSentence {
 /// [ADR 59]: ../../docs/adr/59-speech-is-one-sentence.md
 #[derive(Clone, Debug, Serialize, Deserialize, TS)]
 pub struct SpeechKey {
-    /// The cache number of the voice: `cacheNumbers` of the metadata.
+    /// The cache number of the voice in the catalogue of aula.
     pub cache: u32,
-    /// `language` of the metadata.
+    /// The language of the project.
     pub language: NarrationLanguage,
     /// The sentence.
     pub sentence: SpokenSentence,
@@ -667,8 +685,7 @@ pub struct SpeechKey {
     pub voice: String,
 }
 
-/// The name of the speech of one sentence in each store: in a host, in the cache of the CLI and in the
-/// memory of a player.
+/// The name of the speech of one sentence, in the asset cache and in the memory of a player.
 ///
 /// It is the SHA-256, in lowercase hex, of `key` in canonical JSON ([RFC 8785]). The fields of [`SpeechKey`]
 /// and of [`SpokenSentence`] are in the order of their names, as that form needs.
@@ -681,56 +698,6 @@ pub struct SpeechKey {
 pub fn speech_hash(key: &SpeechKey) -> String {
     let canonical = serde_json::to_vec(key).expect("a key is JSON");
     format!("{:x}", Sha256::digest(canonical))
-}
-
-impl MissingSpeech {
-    /// `sentence` in `language` by `voice`. None when `cache_numbers` has no number of the voice.
-    fn of(
-        language: NarrationLanguage,
-        cache_numbers: &BTreeMap<String, u32>,
-        voice: &str,
-        sentence: &SpokenSentence,
-    ) -> Option<Self> {
-        let key = SpeechKey {
-            cache: *cache_numbers.get(voice)?,
-            language,
-            sentence: sentence.clone(),
-            voice: voice.to_owned(),
-        };
-        Some(Self { hash: speech_hash(&key), key })
-    }
-}
-
-/// The speech that a site needs: each sentence of `cues` by each prebuilt voice of its video, one time for each
-/// name. `prebuilt_voices` has the voices of each video by its id, and a cue is the id of its video and its
-/// sentences.
-///
-/// The voices of a sentence are next to each other: the CLI keeps its last speeches, so it speaks a sentence
-/// one time for a voice of aula and for the times of the others.
-///
-/// # Errors
-///
-/// A cue is of a video that is not there, or a voice has no cache number.
-pub fn site_speech<'a>(
-    language: NarrationLanguage,
-    cache_numbers: &BTreeMap<String, u32>,
-    prebuilt_voices: &BTreeMap<&str, &[String]>,
-    cues: impl IntoIterator<Item = (&'a str, &'a [SpokenSentence])>,
-) -> Result<Vec<MissingSpeech>, String> {
-    let (mut hashes, mut speech) = (HashSet::new(), Vec::new());
-    for (video, sentences) in cues {
-        let voices = prebuilt_voices.get(video).ok_or_else(|| format!("invalid cue of {video}"))?;
-        for sentence in sentences {
-            for voice in *voices {
-                let one = MissingSpeech::of(language, cache_numbers, voice, sentence)
-                    .ok_or_else(|| format!("the build has no cache number of {voice}"))?;
-                if hashes.insert(one.hash.clone()) {
-                    speech.push(one);
-                }
-            }
-        }
-    }
-    Ok(speech)
 }
 
 /// The language of a narration: the required `language` of the `aula.json` of a project. The JSON has its tag
@@ -761,26 +728,7 @@ impl NarrationLanguage {
     }
 }
 
-/// A sentence to speak.
-#[derive(Clone, Debug, Serialize, Deserialize, TS)]
-pub struct MissingSpeech {
-    /// The name of its audio (`speech_hash`).
-    pub hash: String,
-    /// What to speak.
-    pub key: SpeechKey,
-}
-
-/// What each chapter of the videos of a build says and shows. The diff of two of them is what a change
-/// does.
-#[derive(Clone, Debug, Serialize, Deserialize, TS)]
-pub struct Snapshot {
-    /// The version of aula that made it.
-    pub aula: String,
-    /// Each video.
-    pub videos: Vec<SnapshotVideo>,
-}
-
-/// A video of a snapshot.
+/// What a video says and shows: a file of [`TEXTS`]. The diff of two of them is what a change does.
 #[derive(Clone, Debug, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct SnapshotVideo {
@@ -794,7 +742,7 @@ pub struct SnapshotVideo {
     pub chapters: Vec<SnapshotChapter>,
 }
 
-/// A chapter of a snapshot.
+/// What a chapter says and shows.
 #[derive(Clone, Debug, Serialize, Deserialize, TS)]
 pub struct SnapshotChapter {
     /// Its id.
@@ -811,7 +759,7 @@ pub struct SnapshotChapter {
     pub items: Vec<SnapshotItem>,
 }
 
-/// An item of a chapter of a snapshot.
+/// An item of what a chapter says and shows.
 #[derive(Clone, Debug, Serialize, Deserialize, TS)]
 pub struct SnapshotItem {
     /// What it is.
@@ -877,7 +825,7 @@ pub enum SpanChange {
     Removed,
 }
 
-/// What a player knows of a video before it loads a file: the `player` of a [`VideoMix`].
+/// What a player knows of a video before it loads a file: the `player` of a [`PlayFile`].
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct PlayerVideo {
     /// Its id.
@@ -931,7 +879,7 @@ pub struct Start {
     /// The URL of the folder of the files of the video: the name of a file comes after it. It is absolute, and it ends with
     /// `/`.
     pub files: String,
-    /// The video: `player` of its [`VideoMix`]. The host does not read it.
+    /// The video: `player` of its [`PlayFile`]. The host does not read it.
     #[ts(as = "PlayerVideo")]
     pub player: Value,
     /// True: the page takes a comment on the video. The player shows the comment button, and says where the video pauses.

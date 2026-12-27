@@ -14,7 +14,7 @@ use crate::items::TimelineEntry;
 use crate::model::*;
 use crate::preview::preview_end;
 use crate::run::*;
-use crate::snapshot::snapshot;
+use crate::snapshot;
 use crate::text::*;
 use crate::types::*;
 
@@ -406,15 +406,14 @@ fn title_timeline() -> ChapterTimeline {
     }
 }
 
-/// The JSON of a snapshot, for tests.
-fn snapshot_json(aula: &str, videos: &[(SnapshotVideo, SnapshotBytes)]) -> serde_json::Value {
-    serde_json::to_value(snapshot(aula, videos)).expect("the snapshot is JSON")
+/// The JSON of what a video says and shows, for tests.
+fn snapshot_json((video, bytes): &(SnapshotVideo, SnapshotBytes)) -> serde_json::Value {
+    serde_json::to_value(snapshot::snapshot_video(video, bytes)).expect("the snapshot is JSON")
 }
 
-/// The head hash of the first video, the fingerprint and the picture hash of its first chapter,
+/// The head hash of a video, the fingerprint and the picture hash of its first chapter,
 /// and its items.
-fn hashes(value: &serde_json::Value) -> (String, String, String, serde_json::Value) {
-    let video = &value["videos"][0];
+fn hashes(video: &serde_json::Value) -> (String, String, String, serde_json::Value) {
     let head = video["head"].as_str().expect("a head").to_string();
     let chapter = &video["chapters"][0];
     (
@@ -428,10 +427,9 @@ fn hashes(value: &serde_json::Value) -> (String, String, String, serde_json::Val
 #[test]
 fn a_snapshot_names_the_model_and_hashes_only_what_shows_and_says() {
     let base = snapshot_video();
-    let first = snapshot_json("0.38.0", std::slice::from_ref(&base));
-    assert_eq!(first, snapshot_json("0.38.0", std::slice::from_ref(&base)));
-    assert_eq!(first["aula"], "0.38.0");
-    let video = &first["videos"][0];
+    let first = snapshot_json(&base);
+    assert_eq!(first, snapshot_json(&base));
+    let video = &first;
     assert_eq!(video["id"], "v");
     assert_eq!(video["title"], "Squares");
     assert_eq!(video["chapters"][0]["id"], "01-a");
@@ -445,18 +443,18 @@ fn a_snapshot_names_the_model_and_hashes_only_what_shows_and_says() {
     assert!(video["chapters"][0]["items"][0].get("unclear").is_none());
 
     let (head, fingerprint, picture, items) = hashes(&first);
-    assert_eq!(first["videos"][0]["chapters"][0]["picture"].as_str().map(str::len), Some(64));
+    assert_eq!(first["chapters"][0]["picture"].as_str().map(str::len), Some(64));
 
     // A source line is not what a chapter shows or says.
     let mut same = base.clone();
     same.0.chapters[0].script[0].place = Some(at("b.ts", 40, 1));
-    let next = snapshot_json("0.38.0", &[same]);
+    let next = snapshot_json(&same);
     assert_eq!(hashes(&next), (head.clone(), fingerprint.clone(), picture.clone(), items.clone()));
 
     // A scene byte changes the fingerprint and the picture hash, and no head nor item.
     let mut scene = base.clone();
     scene.1.chapters[0].scene.push(9);
-    let next = snapshot_json("0.38.0", &[scene]);
+    let next = snapshot_json(&scene);
     let (next_head, next_fingerprint, next_picture, next_items) = hashes(&next);
     assert_eq!(next_head, head);
     assert_eq!(next_items, items);
@@ -466,8 +464,7 @@ fn a_snapshot_names_the_model_and_hashes_only_what_shows_and_says() {
     // A file byte changes the fingerprint and the picture hash, and no head nor item.
     let mut file = base.clone();
     file.1.chapters[0].files[0].push(9);
-    let (next_head, next_fingerprint, next_picture, next_items) =
-        hashes(&snapshot_json("0.38.0", &[file]));
+    let (next_head, next_fingerprint, next_picture, next_items) = hashes(&snapshot_json(&file));
     assert_eq!((next_head, next_items), (head.clone(), items.clone()));
     assert_ne!(next_fingerprint, fingerprint);
     assert_ne!(next_picture, picture);
@@ -475,8 +472,7 @@ fn a_snapshot_names_the_model_and_hashes_only_what_shows_and_says() {
     // The script changes the fingerprint, and no head, picture hash nor item.
     let mut script = base.clone();
     script.0.chapters[0].script[0].text = "Interest is a fee.".into();
-    let (next_head, next_fingerprint, next_picture, next_items) =
-        hashes(&snapshot_json("0.38.0", &[script]));
+    let (next_head, next_fingerprint, next_picture, next_items) = hashes(&snapshot_json(&script));
     assert_eq!(
         (next_head, next_picture, next_items),
         (head.clone(), picture.clone(), items.clone())
@@ -486,8 +482,7 @@ fn a_snapshot_names_the_model_and_hashes_only_what_shows_and_says() {
     // The place of a clip changes only the fingerprint.
     let mut clip = base.clone();
     clip.0.chapters[0].clips[0].at = 300;
-    let (next_head, next_fingerprint, next_picture, next_items) =
-        hashes(&snapshot_json("0.38.0", &[clip]));
+    let (next_head, next_fingerprint, next_picture, next_items) = hashes(&snapshot_json(&clip));
     assert_eq!(
         (next_head, next_picture, next_items),
         (head.clone(), picture.clone(), items.clone())
@@ -548,7 +543,7 @@ fn a_snapshot_names_the_model_and_hashes_only_what_shows_and_says() {
         },
     ];
     for changed in cases {
-        let next = snapshot_json("0.38.0", &[changed]);
+        let next = snapshot_json(&changed);
         let (next_head, next_fingerprint, next_picture, next_items) = hashes(&next);
         assert_ne!(next_head, head);
         assert_eq!(

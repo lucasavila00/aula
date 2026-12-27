@@ -57,14 +57,14 @@ the message of an error and for the text of a diagnostic.
 | `highlight(code)` | Gives the lines of source code with their colours, for `m.Code`. The process compiles each grammar one time. |
 | `wasm(url)` | Gives the compiled WebAssembly module of a file of aula. The process compiles each file one time. |
 
-`aula narrate`, `aula player` and `aula install` run no JavaScript.
+`aula player` and `aula install` run no JavaScript.
 
 #### The files
 
 The caller gives `Disk`, the whole disk, or `Folders`, some folders and nothing else.
 [ADR 45](../../docs/adr/45-files-of-the-cli-and-the-cloud.md) says which program gives which, and
 what a link does in each. [cap-std](https://docs.rs/cap-std) resolves the paths of `Folders`. A run
-only reads a folder of `Folders::and_read`. aula itself writes the asset cache with `Host::cache_files`.
+only reads a folder of `Folders::and_read`. aula itself writes the asset cache with `Host::own_files`.
 
 An error has the text of Rust: `cannot read /a: No such file or directory (os error 2)`.
 
@@ -155,7 +155,7 @@ than `Program::version`, the last line that the run writes to stderr says so, af
 #### The hosted files
 
 The asset cache is the folder `AULA_CACHE`, or `~/.cache/aula/assets` (`asset_cache`). It has each hosted file of aula
-(`aula_cdn::HOSTED`) at `<sha256>/<name>`. A missing file comes from aula's host, or from the aula-cloud install `cloud`,
+(`aula_cdn::HOSTED`) at `cdn/<sha256>/<name>`. A missing file comes from aula's host, or from the aula-cloud install `cloud`,
 with the client of the requests. The file gets its place only when its SHA-256 is right.
 
 A run asks for each file one time. The end of the run ends the downloads.
@@ -195,7 +195,7 @@ ends no run: Ctrl-C in a terminal goes to ffmpeg too, and any other signal does 
 #### The requests
 
 The code of a project sends no request. The native code sends those for the hosted files of aula, for the latest
-version of aula, and for the speech of `aula narrate`. A request is HTTP/1.1, and TLS with rustls. An error has the
+version of aula, and for the speech of `aula build-cloud`. A request is HTTP/1.1, and TLS with rustls. An error has the
 text of reqwest with its causes. Many requests can run at the same time, and the end of the run ends them.
 
 `Host::may_fetch` gives a function that permits a URL or refuses it. It gets the URL of the request, and

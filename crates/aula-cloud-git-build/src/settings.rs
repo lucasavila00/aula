@@ -2,16 +2,11 @@
 
 use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
-use std::time::Duration;
 
 use aula_cloud_store::Failure;
 use aula_cloud_store::settings::{Access, File, Limits, Origin, wrong};
 use aula_contract::NarrationLanguage;
 use url::Url;
-
-/// The most time that a narration has for the sentences that it started, when its build stops. Kubernetes gives 30 seconds
-/// for the whole stop.
-const NARRATED: Duration = Duration::from_secs(20);
 
 /// What the server reads of the install.
 pub struct Settings {
@@ -33,9 +28,6 @@ pub struct Settings {
     pub limits: Limits,
     /// npm's registry. It ends with `/`.
     pub npm_registry_url: Url,
-    /// The most time that a narration has for the sentences that it started, when its build stops. The file does not
-    /// have it: only the tests give another one.
-    pub narrated: Duration,
 }
 
 impl Settings {
@@ -64,7 +56,6 @@ impl Settings {
             speech_server_url: file.speech_server_url,
             limits: file.limits,
             npm_registry_url: file.npm_registry_url.unwrap_or_else(registry),
-            narrated: NARRATED,
         })
     }
 }

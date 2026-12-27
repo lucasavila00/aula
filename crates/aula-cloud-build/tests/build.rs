@@ -4,21 +4,16 @@ mod support;
 
 use std::collections::BTreeMap;
 use std::fs;
-use std::future::pending;
 use std::os::unix::fs::{PermissionsExt as _, symlink};
 use std::path::Path;
 use std::process::Command;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use aula_cloud_build::{Event, Failure, Step, Work, client, download, mix, narrate};
-use aula_contract::BuildBuilt;
-use aula_contract::Finding;
+use aula_cloud_build::{Event, Failure, Step, client, download};
+use aula_contract::{FILES, Finding, PLAYS, PlayFile};
 use serde_json::json;
-use support::{
-    BUILT, SOON, Server, Shared, assets, by_hand, processes, serve, tarball, until, version, video,
-    write,
-};
+use support::{BUILT, SOON, Server, Shared, processes, serve, tarball, until, version, video};
 use tempfile::TempDir;
 use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
 use tokio::net::TcpListener;
@@ -44,27 +39,26 @@ fn files(folder: &Path) -> BTreeMap<String, Vec<u8>> {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn a_commit_gives_the_site_of_aula_build_and_its_audio() {
+async fn a_commit_gives_its_videos_with_their_sound() {
     let mut server = Server::start().await;
     let theme = r#"export default { narration: { narrator: "phonon/zoey", prebuiltVoices: ["phonon/zoey", "aula/george"] } };"#;
     server.files.insert("theme.ts".into(), theme.into());
     server.publish_program(&version(), &fs::read(support::aula()).unwrap(), false);
     // The server had another host name when a person wrote the commit.
-    let config = server.files["aula.json"].clone();
     let old = support::project(Some("https://old.example.com"))["aula.json"].clone();
     server.files.insert("aula.json".into(), old);
     let commit = server.commit(|_| ());
-    // Two builds at the same time get the program.
+    // Two builds at the same time get the program, and use the same asset cache.
     let mut said = Vec::new();
     let one = server.build_with(&commit, "one", |event| match event {
         Event::Started(step) => said.push(format!("-- {}", step.name())),
         Event::Line(line) => said.push(line.to_owned()),
     });
     let (one, two) = tokio::join!(one, server.build(&commit, "two"));
-    assert!(two.result.is_ok(), "{two:?}");
     let steps: Vec<Step> = one.steps.iter().map(|time| time.step).collect();
     let expected =
-        [Step::GitCheckout, Step::NpmCi, Step::AulaProgram, Step::AulaCheck, Step::AulaBuild];
+        [Step::GitCheckout, Step::NpmCi, Step::AulaProgram, Step::Check, Step::Speak, Step::Save];
+    let site = one.result.unwrap();
     assert_eq!(steps, expected);
     let version = version();
     let expected = [
@@ -77,8 +71,8 @@ async fn a_commit_gives_the_site_of_aula_build_and_its_audio() {
         "-- aula program",
         &format!("aula {version}: the program comes from npm"),
         "the program has its integrity",
-        "-- aula build",
-        "$ aula build",
+        "-- aula build-cloud",
+        "$ aula build-cloud",
         "loading the project",
         "checking the types",
         "loading the videos",
@@ -86,83 +80,71 @@ async fn a_commit_gives_the_site_of_aula_build_and_its_audio() {
         "checking 1/1 one",
         "checked 1/1 one",
         "one: 0 errors, 0 warnings, 0 open moves, 0 notes",
+        "speaking 6 sentences",
+        "saving the chapters",
+        "built 1 video",
     ];
-    // On a slow computer, a long check says each part that ended.
+    // On a slow computer, a long step says each part that ended.
     said.retain(|line| {
-        let parts = [" chapters", " thumbnails", " parts of the narration"];
+        let parts = [" chapters", " thumbnails", " parts of the narration", " sentences"];
         !(line.contains('/') && parts.iter().any(|end| line.ends_with(end)))
     });
-    assert_eq!(said[..said.len() - 1], expected);
-    assert!(said.last().unwrap().starts_with("dist/aula-build.json: 1 video, "), "{said:?}");
-    let mut site = one.result.unwrap();
+    assert_eq!(said, expected);
     assert_eq!(fs::read_dir(&server.install.programs).unwrap().count(), 1);
 
-    // The site is that of a project with the address of the server.
-    server.files.insert("aula.json".into(), config);
-    let hand = server.at("hand");
-    write(&hand, &server.files);
-    by_hand(&hand, &["build", "dist", "--for-server"], assets());
-    let expected = fs::read(hand.join("dist/aula-build.json")).unwrap();
-    let mut expected: BuildBuilt = serde_json::from_slice(&expected).unwrap();
-    expected.times = site.metadata.times;
-    assert_eq!(json!(site.metadata), json!(expected));
-    assert_eq!(site.metadata.videos.len(), 1);
-
-    let speech = site.speech().unwrap();
-    assert_eq!(speech.len(), 6);
-    server.shared.requests.lock().unwrap().clear();
-    let mut said = Vec::new();
-    let mut say = |line: &str| said.push(line.to_owned());
-    let folder = Work::new(TempDir::new().unwrap()).unwrap();
-    let audio = folder.path().to_owned();
-    let app = &server.install.app;
-    let report = narrate(&server.install, &site, &speech, app, &folder, pending(), &mut say).await;
-    // A slow computer adds a line each 5 seconds.
-    said.retain(|line| !line.starts_with("narrated "));
-    assert_eq!(said, ["$ aula narrate", "aula narrate: 6 sentences"]);
-    report.result.unwrap();
-    for one in &speech {
-        assert!(fs::metadata(audio.join(&one.hash)).unwrap().len() > 1000);
-    }
-    let mut requests = server.shared.requests.lock().unwrap().clone();
-    requests.sort();
-    let sentences = ["A square.", "The first video.", "Vello draws a square."];
-    let expected = sentences.map(|text| format!("POST /speech?voice=phonon%2Fzoey {text}"));
-    assert_eq!(requests, expected);
-
+    let [video] = &*site.built.videos else { panic!("{:?}", site.built) };
+    assert_eq!((&*video.id, &*video.narrator), ("one", "phonon/zoey"));
     // The final sounds and the scenes of a title card and a chapter by each of the two voices, the times of each voice,
     // the texts of the slides of the chapter, and the scene and the PNG file of the thumbnail.
-    server.shared.requests.lock().unwrap().clear();
-    let mut said = Vec::new();
-    let mut say = |line: &str| said.push(line.to_owned());
-    let stored = move |name: &str| fs::File::open(audio.join(name));
-    let mixed = mix(&server.install, &site, stored, &mut say).await;
-    assert_eq!((said.len(), &*said[0]), (9, "$ aula mix"));
-    assert_eq!(said[7..], ["saved 4/4 chapters", "aula mix: 13 files"]);
-    let step = mixed.steps[0].step;
-    let mixed = mixed.result.unwrap();
-    let video = &mixed.videos["one"];
-    assert_eq!((step, video.files.len()), (Step::AulaMix, 13));
-    assert!(video.files.iter().all(|name| mixed.folder.join(name).is_file()));
-    let thumbnail = video.thumbnail.as_ref().unwrap();
-    assert!(thumbnail.ends_with(".png") && video.files.contains(thumbnail), "{thumbnail}");
-    assert_eq!(video.starts.keys().collect::<Vec<_>>(), ["aula/george", "phonon/zoey"]);
+    let play = fs::read(site.out.join(PLAYS).join(&video.play)).unwrap();
+    let PlayFile { starts, files, .. } = serde_json::from_slice(&play).unwrap();
+    assert_eq!(files.len(), 13);
+    for (name, file) in &files {
+        assert_eq!(fs::metadata(site.out.join(FILES).join(name)).unwrap().len(), file.size);
+    }
+    assert!(video.picture.ends_with(".png") && files.contains_key(&video.picture));
+    assert_eq!(starts.keys().collect::<Vec<_>>(), ["aula/george", "phonon/zoey"]);
     // The one chapter has one paragraph, after its heading.
-    for starts in video.starts.values() {
+    for starts in starts.values() {
         let [chapter] = *starts.chapters else { panic!("{starts:?}") };
         let [paragraph] = *starts.paragraphs[0] else { panic!("{starts:?}") };
         assert!(0.0 < chapter && chapter < paragraph && paragraph < starts.end, "{starts:?}");
     }
-    let requests = server.shared.requests.lock().unwrap().clone();
-    assert!(!requests.iter().any(|request| request.contains("/speech")), "{requests:?}");
 
-    // A new cache number of a voice gives new names to the speech of that voice only.
-    *site.metadata.cache_numbers.get_mut("phonon/zoey").unwrap() += 1;
-    let next = site.speech().unwrap();
-    let new: Vec<_> =
-        next.iter().filter(|one| !speech.iter().any(|old| old.hash == one.hash)).collect();
-    assert_eq!(new.len(), 3);
-    assert!(new.iter().all(|one| one.key.voice == "phonon/zoey"));
+    // The two builds have one speech of each sentence: each one gives the same videos.
+    assert_eq!(json!(two.result.unwrap().built.videos), json!(site.built.videos));
+    let mut spoken = server.spoken();
+    spoken.dedup();
+    let sentences = ["A square.", "The first video.", "Vello draws a square."];
+    let expected = sentences.map(|text| format!("POST /speech?voice=phonon%2Fzoey {text}"));
+    assert_eq!(spoken, expected);
+    // The next build speaks only the new sentence.
+    server.shared.requests.lock().unwrap().clear();
+    let chapter = server.files["chapter.ts"].replace("draws a square.", "draws one square.");
+    server.files.insert("chapter.ts".into(), chapter);
+    server.build(&server.commit(|_| ()), "three").await.result.unwrap();
+    assert_eq!(server.spoken(), ["POST /speech?voice=phonon%2Fzoey Vello draws one square."]);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_project_that_the_install_does_not_build_is_refused_before_the_speech() {
+    let id = "linkId: \"b25lLW9uZS1vbmUtb25lLQ\",";
+    for (file, from, to, rule) in [
+        ("aula.json", r#""language":"en""#, r#""language":"pt-BR""#, "wrong-language"),
+        ("theme.ts", "phonon/zoey", "aula/nobody", "voice-unknown"),
+        ("index.ts", id, "", "link-id-missing"),
+    ] {
+        let mut server = Server::start().await;
+        server.keep_program();
+        let text = server.files[file].replace(from, to);
+        assert_ne!(text, server.files[file]);
+        server.files.insert(file.into(), text);
+        let failure = server.build(&server.commit(|_| ()), "work").await.result.unwrap_err();
+        let rules: Vec<_> =
+            failure.errors.iter().filter_map(|error| error.rule.as_deref()).collect();
+        assert_eq!((rules, failure.printed), (vec![rule], true), "{failure}");
+        assert!(server.spoken().is_empty());
+    }
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -217,16 +199,6 @@ async fn a_package_that_is_not_as_npm_has_it_is_refused() {
     assert_eq!(message, "language: unknown variant `fr`, expected one of `en`, `pt-BR`, `es`");
     assert_eq!((rule.as_deref(), file.as_deref()), (Some("bad-aula-json"), Some("aula.json")));
     assert_eq!((fix.is_some(), *line), (true, Some(2)));
-
-    // Another language fails before the packages are looked at.
-    let mut server = Server::start().await;
-    server.files.insert("package.json".into(), r#"{ "dependencies": { "b": "2" } }"#.into());
-    let config = server.files["aula.json"].replace(r#""language":"en""#, r#""language":"pt-BR""#);
-    server.files.insert("aula.json".into(), config);
-    assert_eq!(
-        server.errors().await,
-        r#"the project is in pt-BR: this install builds projects in en. Set "language": "en" in aula.json"#
-    );
 }
 
 /// A server that loses a request on a connection that was idle for more than 1.5 s, as npm's registry can.
@@ -275,7 +247,7 @@ async fn a_program_that_is_open_for_writing_starts_when_it_is_closed() {
     let mut open = Some(fs::OpenOptions::new().append(true).open(&program).unwrap());
     let commit = server.commit(|_| ());
     let report = server.build_with(&commit, "work", |event| {
-        if let Event::Line("$ aula build") = event {
+        if let Event::Line("$ aula build-cloud") = event {
             let open = open.take();
             std::thread::spawn(move || {
                 std::thread::sleep(Duration::from_millis(300));
@@ -312,6 +284,7 @@ async fn the_code_of_a_video_reaches_only_its_build() {
     let secret = "work/secret.ts";
     for (what, code, expected) in [
         ("a file", "import \"./link.ts\";".to_owned(), "no file \"./link.ts\""),
+        ("the speech", "import \"./speech.ts\";".to_owned(), "no file \"./speech.ts\""),
         ("a package", "import \"a-package\";".to_owned(), "cannot find the package \"a-package\""),
         ("a process", "import \"node:child_process\";".to_owned(), "node:child_process"),
         (
@@ -323,9 +296,14 @@ async fn the_code_of_a_video_reaches_only_its_build() {
         let mut server = Server::start().await;
         server.keep_program();
         server.files.insert("index.ts".into(), video(&code));
-        // The file is next to the folder of the project, and a link in the folder points to it.
-        let commit =
-            server.commit(|folder| symlink("../secret.ts", folder.join("link.ts")).unwrap());
+        // The files are next to the folder of the project and in the asset cache, and links in the folder point to them.
+        let speech = server.install.cache.join("aula-speech");
+        fs::create_dir_all(&speech).unwrap();
+        fs::write(speech.join("secret.ts"), "export {};").unwrap();
+        let commit = server.commit(|folder| {
+            symlink("../secret.ts", folder.join("link.ts")).unwrap();
+            symlink(speech.join("secret.ts"), folder.join("speech.ts")).unwrap();
+        });
         let (built, ()) = tokio::join!(server.build(&commit, "work"), async {
             while fs::write(server.at(secret), "export {};").is_err() {
                 tokio::task::yield_now().await;

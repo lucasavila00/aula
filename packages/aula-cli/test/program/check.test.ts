@@ -5,6 +5,7 @@ import path from "node:path";
 
 import { expect, test } from "vitest";
 
+import { buildCloud, startCloud } from "./cloud.ts";
 import { aula, cachesWith, NO_PROGRAMS, ROOT, said, temporary } from "./run.ts";
 import { aulaJson, CHAPTER, NO_THEME, ONE_CHAPTER, thumbnailWith, videoModule, writtenProject } from "./written.ts";
 
@@ -234,12 +235,12 @@ test(
       exit 1
       "
     `);
-    const { files, stderr } = await typed.run(["build", typed.out, "--for-server"]);
-    // The output has the errors also when the metadata file has them.
+    await using cloud = await startCloud();
+    const { json, stderr } = await buildCloud(cloud, typed);
+    // The output has the errors also when `build.json` has them.
     expect(checked).toContain(stderr);
     expect(stderr).toContain("error[TS2551]: Property 'Sqare' does not exist");
-    const { result, errors } = JSON.parse(String(files.get("aula-build.json")));
-    expect({ result, error: errors[0] }).toMatchInlineSnapshot(`
+    expect({ result: json?.result, error: json?.result === "failed" ? json.errors[0] : null }).toMatchInlineSnapshot(`
       {
         "error": {
           "file": "name.ts",

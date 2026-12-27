@@ -41,6 +41,9 @@ impl<F: Files, R: Fn(&Path) + Send + Sync> Files for Seen<F, R> {
     fn rename(&self, from: &Path, to: &Path) -> io::Result<()> {
         self.files.rename(from, to)
     }
+    fn link(&self, from: &Path, to: &Path) -> io::Result<()> {
+        self.files.link(from, to)
+    }
     fn real(&self, path: &Path) -> io::Result<PathBuf> {
         self.files.real(path)
     }

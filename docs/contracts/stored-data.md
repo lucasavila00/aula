@@ -15,7 +15,6 @@ An aula-cloud install stores its data in a Postgres database, in an S3 bucket an
 | `<path>` | The path of a file of the player, in the folder that `aula player` writes. | `assets/index-3f9a1c2b.js` |
 | `<key>` | The key of a CDN file (`docs/contracts/cdn.md`). | `aula-ost/stems/major-125-pad-0-4c1e09ab.wav` |
 | `<hash>` | The SHA-256 of the bytes of a file: 64 lowercase hexadecimal characters. | `0a7f…` |
-| `<speech>` | The name of the speech of one sentence: 64 lowercase hexadecimal characters. | `77c1…` |
 | `<video>` | The id of a video. | `first-week` |
 | `<link id>` | The `linkId` of a video, from its code. | `3q2-7wAAECk0NTY3ODkxMg` |
 | `<draft>` | The name of a draft branch (`docs/contracts/git.md`). | `ana-intro-1219` |
@@ -30,7 +29,7 @@ The bucket has [all that the builds make](#the-bucket). The volumes have the res
 | --- | --- | --- | --- |
 | `data` | `<repositoriesFolderName>/<project>.git` | The git repository of each project, with the [refs and published commits](git.md). | No. |
 | `data` | `aula-cloud.lock` | Nothing: the server that runs has the lock of this file. | When the server is stopped. |
-| `builds` | `files/<key>` | The speech of one sentence by one voice, `aula-speech/<speech>` ([its form](build-play.md#the-narration-step)). A file is written one time and never changes. | Yes. A build makes it again. |
+| `builds` | `cache/` | [The asset cache](build-play.md#the-asset-cache) of all the builds: the speech of each sentence, the word times and the CDN files. A speech is written one time and never changes. | Yes. The builds make it again. |
 | `builds` | `programs/aula-<aula version>/` | The aula program of each version that a project pins, `aula`, and its TypeScript, `typescript/`. | Yes. A build gets it again. |
 | `builds` | `tmp/` | The files that are being written, and the work folder of each build. | When the server is stopped. |
 
@@ -424,11 +423,11 @@ The object `results/<hash>` is a [`BuildResult`](../../crates/aula-cloud-store/s
 
 ### The stored JSON
 
-From aula v1, the type of a stored JSON gets only new fields that can be absent ([ADR 46](../adr/46-cloud-server.md#the-form-of-the-stored-json)). The rule is for the files of `results/`, `sites/`, `texts/` and `plays/`, for `player/<aula version>.json`, for the lines of `logs/<hash>`, and for each type in them. Some of these types are also in the metadata of `aula build`: `SnapshotVideo` and `Finding`. `Starts` is also in `mix.json`. The rule holds for them there too, also when the contract number changes. No type of a page of the web app is in this JSON.
+From aula v1, the type of a stored JSON gets only new fields that can be absent ([ADR 46](../adr/46-cloud-server.md#the-form-of-the-stored-json)). The rule is for the files of `results/`, `sites/`, `texts/` and `plays/`, for `player/<aula version>.json`, for the lines of `logs/<hash>`, and for each type in them. Most of these types are also those of [the files of `aula build-cloud`](build-play.md#the-files-of-a-build). The rule holds for them there too, also when the contract number changes. No type of a page of the web app is in this JSON.
 
 ### The errors of a build
 
-`errors` of a result that did not pass is a list with one error or more, and `warnings` has the warnings of the check. An item of the two is a [`Finding`](../../crates/aula-contract/src/lib.rs), the type of the metadata file of `aula build`. A field that aula does not know is null or absent.
+`errors` of a result that did not pass is a list with one error or more, and `warnings` has the warnings of the check. An item of the two is a [`Finding`](../../crates/aula-contract/src/lib.rs), the type of the errors of `build.json`. A field that aula does not know is null or absent.
 
 ```json
 {
@@ -452,7 +451,7 @@ From aula v1, the type of a stored JSON gets only new fields that can be absent 
 | Another step, for example `npm ci` | One error with only `message`: the end of the output of the step |
 | A stop or a refusal | One error with only `message`: why |
 
-The column `step` of `builds` has the step that ended the build. The errors of the check are of the step `aula build`. The server never reads an error from the text of the output.
+The column `step` of `builds` has the step that ended the build. The errors of the check are of the step `aula build-cloud`. The server never reads an error from the text of the output.
 
 ## The build states
 

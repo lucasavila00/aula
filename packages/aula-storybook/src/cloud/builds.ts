@@ -994,7 +994,7 @@ const longLog: Place = {
       fail("2026-12-22T14:20:17Z", {
         ...failedScenes,
         lines: failedScenes.lines.flatMap((line) =>
-          line.text === "$ aula build"
+          line.text === "$ aula build-cloud"
             ? [line, ...Array.from({ length: 7400 }, (_, at) => ({ ...line, text: `checking ${String(at + 1)}/7400` }))]
             : [line],
         ),
@@ -1015,7 +1015,7 @@ const levelOf = (text: LogLine["text"], failed: boolean): LogLine["level"] => {
 const logOf = ({ hash, subject }: StoryCommit, run: Run): BuildLog => {
   const start = window.Date.parse(run.at);
   return {
-    steps: ["queue", "git checkout", "npm ci", "aula program", "aula build", "store", "narration", "aula mix"],
+    steps: ["queue", "git checkout", "npm ci", "aula program", "aula build-cloud", "store"],
     lines: linesOf(run).flatMap(({ ms, step, text, error }) => {
       const line = { at: start + ms, step, text, level: levelOf(text, error === true) };
       // The recorded commit is that of another repository.

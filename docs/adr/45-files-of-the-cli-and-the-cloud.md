@@ -4,7 +4,7 @@ The projects of an install come from other people, and its server has the files 
 
 | | A command on a computer | A command in aula-cloud (`--isolation sandbox`) |
 | --- | --- | --- |
-| The files | All that the person can read or write | The current folder and a new temporary folder. The asset cache, only to read. |
+| The files | All that the person can read or write | The current folder and a new temporary folder. The files that aula downloads (`cdn/` of the asset cache), only to read. |
 | A link that leaves the project | Works: npm and pnpm make such links | An error |
 | The addresses | All | One: that of the install |
 
@@ -15,5 +15,5 @@ The projects of an install come from other people, and its server has the files 
 
 The code of a project cannot reach the speech server.
 
-- `aula narrate` runs no code of a project. It gets the speech from a port that is open only while it runs.
-- `aula build` and `aula mix` run the code of the project, in the sandbox. This is why aula-cloud has one command for each step ([ADR 63](63-aula-build-and-aula-cloud-share-each-step.md)).
+- `aula build-cloud` runs the code of a project in the sandbox. The native code of the same process asks the speech server for each sentence.
+- The code cannot send a request to the speech server, read the options of the command, or read the speech in the asset cache. It gets only the answers of the functions of aula.

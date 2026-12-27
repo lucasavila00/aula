@@ -7,10 +7,10 @@ use std::path::Path;
 use std::sync::mpsc::channel;
 use std::{fs, io, thread};
 
-use aula_command::Command;
+use aula_command::{BuildStep, Command, CommandName};
 use aula_daemon::{SANDBOX, watch};
 use aula_daemon_contract::{Request, Run, write};
-use aula_runtime::{Env, asset_cache};
+use aula_runtime::{Env, asset_cache, cdn_files};
 
 use crate::client::{Connection, Failed, OwnDaemon, Runner, answers, message};
 use crate::environment;
@@ -18,7 +18,7 @@ use crate::environment;
 /// Runs `command` in the sandbox, and prints its output: the exit code. The person wrote it as `args`. `cloud` is the
 /// origin of `--cloud`.
 pub fn run(
-    command: Command,
+    mut command: Command,
     args: Vec<String>,
     cloud: Option<String>,
 ) -> Result<i32, Box<dyn Error>> {
@@ -26,22 +26,36 @@ pub fn run(
     // The code reaches this new folder, and not the other temporary files of the person. The drop removes it.
     let temp = tempfile::Builder::new().prefix("aula-").tempdir()?;
     let cache = real(&asset_cache(&env))?;
+    if command.name == CommandName::BuildCloud
+        && let Some(out) = command.positional.first_mut()
+    {
+        *out = real(Path::new(out))?;
+    }
     let env = Env {
         temp: real(temp.path())?,
         // The code gets no other variable of the person.
         variables: BTreeMap::from([("AULA_CACHE".to_owned(), cache)]),
         ..env
     };
+    fs::create_dir_all(cdn_files(&env))?;
     let run = Run { sandbox: true, ..message(command, args, cloud, env)? };
     let request = Request::Run(Box::new(run));
     let Connection { mut to, mut from, process } = OwnDaemon.connect()?;
     let process = process.ok_or("error: the sandbox has no process")?;
-    let (running, ended) = channel();
-    let watched = thread::spawn(move || watch(process, SANDBOX, &ended));
+    let (clock, messages) = channel();
+    let watched = thread::spawn(move || watch(process, SANDBOX, &messages));
     // A process that ends early closes the pipe. The answers then say it.
     let _ = write(&mut to, &request);
-    let ran = answers(&mut from);
-    drop((to, running));
+    let ran = answers(&mut from, |step| {
+        let most = match step {
+            BuildStep::Check | BuildStep::Save => Some(SANDBOX.time),
+            // It waits for the speech server.
+            BuildStep::Speak => None,
+        };
+        // An error: the watch ended the process, and gives the reason below.
+        let _ = clock.send(most);
+    });
+    drop((to, clock));
     let over = watched.join().map_err(|_| "error: the watch of the sandbox ended")??;
     if let Some(over) = over {
         return Err(over.into());
