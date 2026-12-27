@@ -77,7 +77,7 @@ pub type Failure = Box<dyn Error + Send + Sync>;
 pub struct Store {
     /// The database.
     pub database: PgPool,
-    /// The files that never change: all that a build makes.
+    /// The files that never change: all that a build makes, and the files of the web app.
     pub bucket: Bucket,
 }
 

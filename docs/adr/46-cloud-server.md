@@ -52,13 +52,21 @@ To watch a video and to build a video have different needs:
 | Place | What it has | Backup |
 | --- | --- | --- |
 | Postgres and `data` | What nobody can make again. The git repositories in `data` are the source of truth, and not a cache. | Yes, of the same moment |
-| The bucket | All that a viewer needs. It is the only place of the published videos. | Yes. It can be of a later moment, because an object never changes. |
+| The bucket | All that a viewer needs, and the files of the web app. It is the only place of the published videos. | Yes. It can be of a later moment, because an object never changes. |
 | `builds` | Only a cache of what is expensive to make or to download: the asset cache of `aula build-cloud`, with the speech and the CDN files, the sounds of the speech server, and the aula programs. All the builds share it. The frontend server never reads it. | None |
 
 - **When `builds` is lost,** no video stops and no data is lost. The next builds only take longer. With a provider that you pay, [they cost money again](../cloud/install.md#the-cost-of-a-lost-volume).
 - **A published video never goes down.** After a loss of the bucket, a person puts its backup back. Do not write code that repairs or builds again the lost files of the bucket.
 
 Do not move the built videos to `data`.
+
+## The files of the web app
+
+During a deploy, frontend servers of two releases answer at the same time, and a browser can ask one for a file of the other. So the bucket has the files of the web app of each release.
+
+- A frontend server puts the files that are not there when it starts. It answers a request only after that.
+- `/app/<path>` reads only the bucket. The image has the files only to put them there.
+- Nobody deletes the files of an old release: a tab can stay open for a long time.
 
 ## A file never changes
 

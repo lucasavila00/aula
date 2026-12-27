@@ -1,7 +1,8 @@
-//! The S3 bucket: the files that never change, which is all that a build makes. `docs/contracts/stored-data.md` has its keys.
+//! The S3 bucket: the files that never change: all that a build makes, and the files of the web app. `docs/contracts/stored-data.md` has its keys.
 //!
 //! An object never changes, and its name and its existence say nothing about access: the database decides who gets it.
 
+use std::collections::HashSet;
 use std::error::Error;
 use std::fs::File;
 use std::io;
@@ -102,6 +103,18 @@ impl Bucket {
             }
             Err(error) => Err(self.failed(&format!("look for {key}"), &error)),
         }
+    }
+
+    /// The key of each object whose key starts with `prefix`.
+    pub async fn list(&self, prefix: &str) -> Result<HashSet<String>, Failure> {
+        let list = self.client.list_objects_v2().bucket(&self.name).prefix(prefix);
+        let mut pages = list.into_paginator().send();
+        let mut keys = HashSet::new();
+        while let Some(page) = pages.next().await {
+            let page = page.map_err(|error| self.failed(&format!("list {prefix}"), &error))?;
+            keys.extend(page.contents.unwrap_or_default().into_iter().filter_map(|one| one.key));
+        }
+        Ok(keys)
     }
 
     /// Writes the object `key`.

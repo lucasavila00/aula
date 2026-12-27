@@ -35,6 +35,15 @@ pub struct Answer {
 }
 
 impl Answer {
+    /// The answer of `server` to `request`.
+    pub async fn of(server: &Arc<Server>, request: Request<Body>) -> Self {
+        let answer = router(server).oneshot(request).await.unwrap();
+        let (parts, body) = answer.into_parts();
+        let body = to_bytes(body, usize::MAX).await.unwrap();
+        let body = String::from_utf8_lossy(&body).into_owned();
+        Self { status: parts.status, headers: parts.headers, body }
+    }
+
     pub fn header(&self, name: &str) -> Option<&str> {
         self.headers.get(name).map(|value| value.to_str().unwrap())
     }
@@ -57,11 +66,7 @@ impl Install {
     }
 
     pub async fn answered(&self, request: Request<Body>) -> Answer {
-        let answer = router(&self.server).oneshot(request).await.unwrap();
-        let (parts, body) = answer.into_parts();
-        let body = to_bytes(body, usize::MAX).await.unwrap();
-        let body = String::from_utf8_lossy(&body).into_owned();
-        Answer { status: parts.status, headers: parts.headers, body }
+        Answer::of(&self.server, request).await
     }
 
     async fn read(&self, path: &str) -> Answer {

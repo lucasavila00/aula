@@ -266,12 +266,16 @@ pub fn put(answer: &mut Response, headers: impl IntoIterator<Item = (HeaderName,
     }
 }
 
-/// The answer of the object `key` of the bucket, or `None` when there is none.
+/// The answer of the object `key` of the bucket, or `None` when there is none. A key that a request chose can have a `..`:
+/// no object has such a key.
 pub async fn whole(
     bucket: &Bucket,
     request: &HeaderMap,
     key: &str,
 ) -> Result<Option<Response>, Failure> {
+    if key.split('/').any(|part| matches!(part, "" | "." | "..")) {
+        return Ok(None);
+    }
     let tag = match known(request, key)? {
         Tag::Known(answer) => return Ok(Some(answer)),
         Tag::New(tag) => tag,

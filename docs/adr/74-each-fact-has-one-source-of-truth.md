@@ -11,7 +11,7 @@ aula-cloud has three places for data: git, the bucket and Postgres.
 | Place | It is the source of truth for |
 | --- | --- |
 | **Git** | The source of the videos and its history: the commits, the branches and their heads. [ADR 31](31-cloud-git-owns-the-work.md) has the details. |
-| **The bucket** | Files that never change: all that a build makes, and the log of a build that ended |
+| **The bucket** | Files that never change: all that a build makes, the log of a build that ended, and the files of the web app |
 | **Postgres** | What people and the servers do: the projects, the people, the comments, the settings, the queue and the states of its jobs |
 
 ## A cache
