@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 
-use aula_contract::{CaptionColors, CaptionSize, ItemKind, NarrationLanguage};
+use aula_contract::{CaptionColors, CaptionSize, ItemKind, NarrationLanguage, ThemeCaptions};
 use aula_diagnostic::{Diagnostic, Location, Severity};
 use aula_narration::chapters::{CheckedChapters, CheckedPasses};
 use aula_narration::script::{Cue, Script};
@@ -326,7 +326,6 @@ fn snapshot_video() -> (SnapshotVideo, SnapshotBytes) {
     let mut video = model();
     video.chapters[0].items.truncate(1);
     video.chapters[0].items[0].kind = ItemKind::Say;
-    video.chapters[0].items[0].seconds = Some(1.25);
     video.chapters[0].items[0].text = "Interest is the price of money.".into();
     let cue = Cue {
         text: "Interest is the price of money.".into(),
@@ -359,7 +358,7 @@ fn snapshot_video() -> (SnapshotVideo, SnapshotBytes) {
         look: SnapshotLook {
             narrator: "aula/george".into(),
             notice: None,
-            captions: SnapshotCaptions {
+            captions: ThemeCaptions {
                 on: true,
                 size: CaptionSize::Medium,
                 colors: CaptionColors::WhiteOnDark,
@@ -435,7 +434,6 @@ fn a_snapshot_names_the_model_and_hashes_only_what_shows_and_says() {
     assert_eq!(video["chapters"][0]["id"], "01-a");
     assert_eq!(video["chapters"][0]["heading"], "Double the side");
     assert_eq!(video["chapters"][0]["items"][0]["kind"], "say");
-    assert_eq!(video["chapters"][0]["items"][0]["seconds"], 1.25);
     assert_eq!(video["chapters"][0]["items"][0]["text"], "Interest is the price of money.");
     assert!(video["chapters"][0]["items"][0].get("line").is_none());
     assert!(video["chapters"][0]["items"][0].get("col").is_none());

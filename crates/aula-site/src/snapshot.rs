@@ -31,8 +31,6 @@ pub struct ChapterDiff {
     pub id: String,
     /// What the change does to it.
     pub state: ChangeState,
-    /// Its length in seconds.
-    pub seconds: f64,
     /// Its narration changed. A new or a removed chapter has `false`.
     pub narration: bool,
     /// Its picture changed. A new or a removed chapter has `false`.
@@ -47,51 +45,31 @@ pub struct ChapterDiff {
 pub struct ParagraphDiff {
     /// What the change does to it.
     pub state: ChangeState,
-    /// Its time in the chapter, in seconds.
-    pub seconds: f64,
     /// Its words.
     pub text: Vec<ChangeSpan>,
 }
 
-/// One paragraph of narration: the `say` items between two `paragraph` items, joined.
-struct Paragraph {
-    seconds: f64,
-    text: String,
-}
-
-/// The paragraphs of narration of `items`: the `say` items between two `paragraph` items are one
+/// The paragraphs of narration of `items`: the `say` items between two `paragraph` items, joined, are one
 /// paragraph. The `show`, `open` and `embed` items are not in the diff.
 ///
 /// The stored starts and the comments have the numbers of this count, and each player counts in the same way: it never
 /// changes ("The files of a build" of docs/contracts/build-play.md).
-fn paragraphs_of(items: &[SnapshotItem]) -> Vec<Paragraph> {
-    let mut paragraphs = Vec::new();
-    let mut current: Option<Paragraph> = None;
-    let flush = |current: &mut Option<Paragraph>, paragraphs: &mut Vec<Paragraph>| {
-        if let Some(paragraph) = current.take()
-            && !paragraph.text.is_empty()
-        {
-            paragraphs.push(paragraph);
-        }
-    };
+fn paragraphs_of(items: &[SnapshotItem]) -> Vec<String> {
+    let mut paragraphs = vec![String::new()];
     for item in items {
         match item.kind {
-            ItemKind::Paragraph => {
-                flush(&mut current, &mut paragraphs);
-                current = Some(Paragraph { seconds: item.seconds, text: String::new() });
-            }
+            ItemKind::Paragraph => paragraphs.push(String::new()),
             ItemKind::Say => {
-                let paragraph =
-                    current.get_or_insert(Paragraph { seconds: item.seconds, text: String::new() });
-                if !paragraph.text.is_empty() {
-                    paragraph.text.push(' ');
+                let paragraph = paragraphs.last_mut().expect("the list starts with one");
+                if !paragraph.is_empty() {
+                    paragraph.push(' ');
                 }
-                paragraph.text.push_str(item.text.trim());
+                paragraph.push_str(item.text.trim());
             }
             ItemKind::Show | ItemKind::Open | ItemKind::Embed => {}
         }
     }
-    flush(&mut current, &mut paragraphs);
+    paragraphs.retain(|paragraph| !paragraph.is_empty());
     paragraphs
 }
 
@@ -102,16 +80,13 @@ pub struct Place {
     pub chapter: usize,
     /// Its number in the chapter. The first is 1.
     pub number: usize,
-    /// Its time in the chapter.
-    pub seconds: f64,
 }
 
 /// The text of the paragraph `number` of the chapter `chapter`.
 #[must_use]
 pub fn paragraph_at(video: &SnapshotVideo, chapter: &str, number: usize) -> Option<String> {
     let chapter = video.chapters.iter().find(|one| one.id == chapter)?;
-    let paragraph = paragraphs_of(&chapter.items).into_iter().nth(number.checked_sub(1)?)?;
-    Some(paragraph.text)
+    paragraphs_of(&chapter.items).into_iter().nth(number.checked_sub(1)?)
 }
 
 /// The paragraphs of the narration of a video, in order: the place and the text of each.
@@ -119,10 +94,8 @@ pub fn paragraph_at(video: &SnapshotVideo, chapter: &str, number: usize) -> Opti
 pub fn paragraphs(video: &SnapshotVideo) -> Vec<(Place, String)> {
     let mut all = Vec::new();
     for (chapter, one) in video.chapters.iter().enumerate() {
-        for (index, Paragraph { seconds, text }) in
-            paragraphs_of(&one.items).into_iter().enumerate()
-        {
-            all.push((Place { chapter, number: index + 1, seconds }, text));
+        for (index, text) in paragraphs_of(&one.items).into_iter().enumerate() {
+            all.push((Place { chapter, number: index + 1 }, text));
         }
     }
     all
@@ -208,22 +181,21 @@ fn plain_spans(text: &str, change: Option<SpanChange>) -> Vec<ChangeSpan> {
 }
 
 /// One paragraph that has one state for all its words.
-fn whole_paragraph(paragraph: &Paragraph, state: ChangeState) -> ParagraphDiff {
+fn whole_paragraph(text: &str, state: ChangeState) -> ParagraphDiff {
     let change = (state == ChangeState::Removed).then_some(SpanChange::Removed);
-    let text = plain_spans(&paragraph.text, change);
-    ParagraphDiff { state, seconds: paragraph.seconds, text }
+    ParagraphDiff { state, text: plain_spans(text, change) }
 }
 
 /// The paragraphs of a chapter that is new, removed, or whose narration did not change.
-fn whole_paragraphs(paragraphs: &[Paragraph], state: ChangeState) -> Vec<ParagraphDiff> {
+fn whole_paragraphs(paragraphs: &[String], state: ChangeState) -> Vec<ParagraphDiff> {
     paragraphs.iter().map(|paragraph| whole_paragraph(paragraph, state)).collect()
 }
 
 /// The paragraphs of a changed narration: the same, the changed words, a new paragraph or a
 /// removed paragraph.
-fn changed_paragraphs(before: &[Paragraph], after: &[Paragraph]) -> Vec<ParagraphDiff> {
-    let old: Vec<&str> = before.iter().map(|paragraph| paragraph.text.as_str()).collect();
-    let new: Vec<&str> = after.iter().map(|paragraph| paragraph.text.as_str()).collect();
+fn changed_paragraphs(before: &[String], after: &[String]) -> Vec<ParagraphDiff> {
+    let old: Vec<&str> = before.iter().map(String::as_str).collect();
+    let new: Vec<&str> = after.iter().map(String::as_str).collect();
     let diff = similar::TextDiff::from_slices(&old, &new);
     let mut before_at = 0;
     let mut after_at = 0;
@@ -252,12 +224,9 @@ fn changed_paragraphs(before: &[Paragraph], after: &[Paragraph]) -> Vec<Paragrap
         if tag == similar::ChangeTag::Delete
             && rows.get(at + 1).is_some_and(|(next, _, _)| *next == similar::ChangeTag::Insert)
         {
-            let old = &before[old_at];
-            let new = &after[rows[at + 1].2];
             paragraphs.push(ParagraphDiff {
                 state: ChangeState::Changed,
-                seconds: new.seconds,
-                text: word_spans(&old.text, &new.text),
+                text: word_spans(&before[old_at], &after[rows[at + 1].2]),
             });
             at += 2;
             continue;
@@ -293,17 +262,12 @@ pub fn paragraph_instead(
     if state == ChangeState::Removed {
         return None;
     }
-    let Paragraph { seconds, text } = after.into_iter().nth(news - 1)?;
-    Some((Place { chapter, number: news, seconds }, text))
+    Some((Place { chapter, number: news }, after.into_iter().nth(news - 1)?))
 }
 
 /// True when the narration of `before` and `after` differs.
 fn narration_changed(before: &[SnapshotItem], after: &[SnapshotItem]) -> bool {
-    let old = paragraphs_of(before);
-    let new = paragraphs_of(after);
-    old.iter()
-        .map(|paragraph| paragraph.text.as_str())
-        .ne(new.iter().map(|paragraph| paragraph.text.as_str()))
+    paragraphs_of(before) != paragraphs_of(after)
 }
 
 /// One chapter that is in the head snapshot only, or in the base snapshot only.
@@ -311,7 +275,6 @@ fn whole_chapter(chapter: &SnapshotChapter, state: ChangeState) -> ChapterDiff {
     ChapterDiff {
         id: chapter.id.clone(),
         state,
-        seconds: chapter.seconds,
         narration: false,
         picture: false,
         paragraphs: whole_paragraphs(&paragraphs_of(&chapter.items), state),
@@ -332,7 +295,6 @@ fn chapter_diff(base: &SnapshotChapter, head: &SnapshotChapter) -> ChapterDiff {
     ChapterDiff {
         id: head.id.clone(),
         state: if changed { ChangeState::Changed } else { ChangeState::Same },
-        seconds: head.seconds,
         narration,
         picture: changed && base.picture != head.picture,
         paragraphs,
@@ -379,12 +341,8 @@ mod tests {
     use super::*;
 
     /// One item of a snapshot for the diff tests.
-    fn snap_item(kind: &str, text: &str, seconds: f64, timing: Option<&str>) -> serde_json::Value {
-        let mut item = serde_json::json!({"kind": kind, "text": text, "seconds": seconds});
-        if let Some(timing) = timing {
-            item["timing"] = serde_json::Value::String(timing.into());
-        }
-        item
+    fn snap_item(kind: &str, text: &str) -> serde_json::Value {
+        serde_json::json!({"kind": kind, "text": text})
     }
 
     /// One chapter of a snapshot for the diff tests.
@@ -399,7 +357,6 @@ mod tests {
             "heading": "Heading",
             "fingerprint": fingerprint,
             "picture": picture,
-            "seconds": 12.0,
             "items": items
         })
     }
@@ -417,11 +374,11 @@ mod tests {
 
     /// One item line of the snapshot, with a `say`.
     fn say(text: &str) -> serde_json::Value {
-        snap_item("say", text, 1.0, None)
+        snap_item("say", text)
     }
 
-    fn paragraph(text: &str, seconds: f64) -> serde_json::Value {
-        snap_item("paragraph", text, seconds, None)
+    fn paragraph(text: &str) -> serde_json::Value {
+        snap_item("paragraph", text)
     }
 
     #[test]
@@ -447,12 +404,7 @@ mod tests {
                     "pic-1",
                     vec![say("Interest is the price of money.")],
                 ),
-                snap_chapter(
-                    "picture",
-                    "fp-4",
-                    "pic-4",
-                    vec![snap_item("say", "A square.", 2.0, None)],
-                ),
+                snap_chapter("picture", "fp-4", "pic-4", vec![say("A square.")]),
                 snap_chapter("new", "fp-5", "pic-5", vec![say("New.")]),
             ],
         );
@@ -522,11 +474,11 @@ mod tests {
                 "fp-1",
                 "pic-1",
                 vec![
-                    paragraph("Plan one", 0.0),
+                    paragraph("Plan one"),
                     say("Hello."),
                     say("World."),
-                    snap_item("show", "the formula", 1.0, Some("25%")),
-                    paragraph("Plan two", 4.0),
+                    snap_item("show", "the formula"),
+                    paragraph("Plan two"),
                     say("Next."),
                 ],
             )],
@@ -539,11 +491,11 @@ mod tests {
                 "fp-2",
                 "pic-1",
                 vec![
-                    paragraph("Plan one", 0.0),
+                    paragraph("Plan one"),
                     say("Hello."),
                     say("Earth."),
-                    snap_item("show", "the formula", 1.0, Some("50%")),
-                    paragraph("Plan two", 4.0),
+                    snap_item("show", "the formula"),
+                    paragraph("Plan two"),
                     say("Next."),
                 ],
             )],
@@ -554,7 +506,6 @@ mod tests {
         let paragraphs = chapter["paragraphs"].as_array().expect("paragraphs");
         assert_eq!(paragraphs.len(), 2);
         assert_eq!(paragraphs[0]["state"], "changed");
-        assert_eq!(paragraphs[0]["seconds"], 0.0);
         assert_eq!(
             paragraphs[0]["text"],
             serde_json::json!([
@@ -617,7 +568,7 @@ mod tests {
     #[test]
     fn a_paragraph_is_found_by_its_text() {
         let chapter = |id: &str, texts: &[&str]| {
-            let texts = texts.iter().flat_map(|text| [paragraph("Plan", 3.0), say(text)]);
+            let texts = texts.iter().flat_map(|text| [paragraph("Plan"), say(text)]);
             snap_chapter(id, "fp", "pic", texts.collect())
         };
         let video = |chapters| -> SnapshotVideo {

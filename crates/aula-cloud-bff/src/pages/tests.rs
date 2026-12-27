@@ -496,7 +496,7 @@ fn git(folder: &Path, arguments: &[&str]) -> String {
 fn chapter(id: &str, text: &str) -> Value {
     json!({
         "id": id, "heading": id.to_uppercase(), "fingerprint": text, "picture": "p", "seconds": 4.5,
-        "items": [{ "kind": "say", "seconds": 0.5, "text": text, "timing": null }],
+        "items": [{ "kind": "say", "text": text }],
     })
 }
 

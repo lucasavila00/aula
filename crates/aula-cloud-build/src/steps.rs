@@ -1,9 +1,9 @@
-//! The steps of a build, their times and their failures.
+//! The steps of a build and their failures.
 
 use std::fmt;
 use std::future::Future;
 use std::io;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use aula_contract::Finding;
 
@@ -40,15 +40,6 @@ impl Step {
     }
 }
 
-/// The time of a step.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct StepTime {
-    /// The step.
-    pub step: Step,
-    /// Its time in milliseconds.
-    pub ms: u64,
-}
-
 /// What a build does now.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Event<'a> {
@@ -64,8 +55,6 @@ pub type Say<'a> = &'a mut (dyn FnMut(&str) + Send);
 /// The end of a build.
 #[derive(Debug)]
 pub struct Report {
-    /// The steps that ran, in order. When the result is a failure, the last one failed.
-    pub steps: Vec<StepTime>,
     /// The warnings of the check. A build that failed after its check has them too.
     pub warnings: Vec<Finding>,
     /// What it made, or why it made nothing.
@@ -147,42 +136,4 @@ pub(crate) async fn within<T>(
 ) -> Result<T, Failure> {
     let late = |_| Failure::stopped(format!("{} took more than {most:?}", step.name()));
     tokio::time::timeout(most, work).await.map_err(late)?
-}
-
-/// Measures the steps.
-pub(crate) struct Steps<F> {
-    happens: F,
-    now: Option<(Step, Instant)>,
-    times: Vec<StepTime>,
-    /// The warnings of the check.
-    pub warnings: Vec<Finding>,
-}
-
-impl<F: FnMut(Event<'_>)> Steps<F> {
-    pub fn new(happens: F) -> Self {
-        Self { happens, now: None, times: Vec::new(), warnings: Vec::new() }
-    }
-
-    /// Ends the step that runs, and starts `step`.
-    pub fn start(&mut self, step: Step) {
-        self.close();
-        self.now = Some((step, Instant::now()));
-        (self.happens)(Event::Started(step));
-    }
-
-    /// The step that runs says `line`.
-    pub fn say(&mut self, line: &str) {
-        (self.happens)(Event::Line(line));
-    }
-
-    pub fn end(mut self, result: Result<Site, Failure>) -> Report {
-        self.close();
-        Report { steps: self.times, warnings: self.warnings, result }
-    }
-
-    fn close(&mut self) {
-        let Some((step, start)) = self.now.take() else { return };
-        let ms = u64::try_from(start.elapsed().as_millis()).unwrap_or(u64::MAX);
-        self.times.push(StepTime { step, ms });
-    }
 }

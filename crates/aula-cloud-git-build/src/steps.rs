@@ -32,27 +32,15 @@ impl Steps {
     pub fn next(&mut self, step: &'static str) {
         self.close();
         self.now = Some((step, Instant::now()));
-        self.say(step);
-    }
-
-    /// Shows `step`. Its time comes with `add`.
-    pub fn say(&mut self, step: &'static str) {
         self.log.step(step);
     }
 
     /// Ends the step that runs.
-    pub fn close(&mut self) {
+    fn close(&mut self) {
         if let Some((step, start)) = self.now.take() {
             let ms = u64::try_from(start.elapsed().as_millis()).unwrap_or(u64::MAX);
             self.times.push(StepTime { step: step.to_owned(), ms });
         }
-    }
-
-    /// Adds the steps that the build runner measured.
-    pub fn add(&mut self, steps: &[aula_cloud_build::StepTime]) {
-        let times =
-            steps.iter().map(|time| StepTime { step: time.step.name().to_owned(), ms: time.ms });
-        self.times.extend(times);
     }
 
     /// The job ends: the times of its steps, and its log with the errors. `failed`: what the person asked for is wrong.
