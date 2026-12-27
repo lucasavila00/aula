@@ -69,7 +69,7 @@ pub struct Repository {
 }
 
 impl Repositories {
-    /// The ids of the repositories, in the order of the letters.
+    /// The ids of the repositories, in no order.
     pub(crate) fn ids(&self) -> io::Result<Vec<RepositoryId>> {
         let mut ids = Vec::new();
         for entry in fs::read_dir(self.folder())? {
@@ -80,7 +80,6 @@ impl Repositories {
                     .and_then(RepositoryId::parse),
             );
         }
-        ids.sort_by_cached_key(|id| (id.as_str().to_lowercase(), id.as_str().to_owned()));
         Ok(ids)
     }
 

@@ -4,7 +4,7 @@ use std::error::Error;
 
 use axum::http::{HeaderMap, StatusCode};
 use serde::Serialize;
-use serde_json::value::{RawValue, to_raw_value};
+use serde_json::{Value, to_value};
 
 use crate::page::{Fields, Once, Props, fields};
 use crate::path::Page;
@@ -41,7 +41,7 @@ pub(crate) enum Kind {
     Away(String),
     Failure { status: StatusCode, message: String },
     Refused(String),
-    Again { href: String, errors: Box<RawValue> },
+    Again { href: String, errors: Value },
     Page { component: &'static str, props: Fields, once: Option<Once>, url: String },
     Fault(Fault),
 }
@@ -92,7 +92,7 @@ pub fn page_at<P: Serialize, S: Serialize, T: Props, W>(
 /// Each field of `errors` is an error of a form of the page, which the client gives to `onError`.
 #[must_use]
 pub fn page_again(href: impl Into<String>, errors: &impl Serialize) -> Reply {
-    match to_raw_value(errors) {
+    match to_value(errors) {
         Ok(errors) => Kind::Again { href: href.into(), errors }.reply(),
         Err(error) => error.into(),
     }

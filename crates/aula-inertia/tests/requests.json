@@ -9,7 +9,7 @@
         "content-type": "text/html; charset=utf-8",
         "vary": "X-Inertia"
       },
-      "body": "<html>{\"component\":\"Home\",\"props\":{\"errors\":{},\"title\":\"Home\"},\"url\":\"/\",\"version\":\"1\",\"flash\":{},\"rescuedProps\":[]}</html>"
+      "body": "<html>{\"component\":\"Home\",\"props\":{\"errors\":{},\"title\":\"Home\"},\"url\":\"/\",\"version\":\"1\"}</html>"
     }
   },
   {
@@ -47,9 +47,7 @@
           "title": "Home"
         },
         "url": "/",
-        "version": "1",
-        "flash": {},
-        "rescuedProps": []
+        "version": "1"
       }
     }
   },
@@ -63,7 +61,7 @@
         "content-type": "text/html; charset=utf-8",
         "vary": "X-Inertia"
       },
-      "body": "<html>{\"component\":\"Job\",\"props\":{\"errors\":{},\"project\":\"demo\",\"commit\":\"abc\",\"kind\":\"build\",\"n\":3},\"url\":\"/projects/demo/jobs/abc/build/3\",\"version\":\"1\",\"flash\":{},\"rescuedProps\":[]}</html>"
+      "body": "<html>{\"component\":\"Job\",\"props\":{\"commit\":\"abc\",\"errors\":{},\"kind\":\"build\",\"n\":3,\"project\":\"demo\"},\"url\":\"/projects/demo/jobs/abc/build/3\",\"version\":\"1\"}</html>"
     }
   },
   {
@@ -76,7 +74,7 @@
         "content-type": "text/html; charset=utf-8",
         "vary": "X-Inertia"
       },
-      "body": "<html>{\"component\":\"Job\",\"props\":{\"errors\":{},\"project\":\"\\u003c/script>\",\"commit\":\"abc\",\"kind\":\"build\",\"n\":3},\"url\":\"/projects/%3C%2Fscript%3E/jobs/abc/build/3\",\"version\":\"1\",\"flash\":{},\"rescuedProps\":[]}</html>"
+      "body": "<html>{\"component\":\"Job\",\"props\":{\"commit\":\"abc\",\"errors\":{},\"kind\":\"build\",\"n\":3,\"project\":\"\\u003c/script>\"},\"url\":\"/projects/%3C%2Fscript%3E/jobs/abc/build/3\",\"version\":\"1\"}</html>"
     }
   },
   {
@@ -128,16 +126,14 @@
           "n": -1
         },
         "url": "/projects/a%20b/jobs/%2Fc/%C3%A9/-1?x=%3C",
-        "version": "1",
-        "flash": {},
-        "rescuedProps": []
+        "version": "1"
       }
     }
   },
   {
     "name": "a parameter with a wrong encoding is no page",
     "method": "GET",
-    "path": "/projects/%zz/jobs/abc/build/3",
+    "path": "/projects/%ff/jobs/abc/build/3",
     "answer": {
       "status": 404,
       "headers": {
@@ -169,9 +165,7 @@
           "branch": "feat/x"
         },
         "url": "/projects/maths/drafts/feat/x",
-        "version": "1",
-        "flash": {},
-        "rescuedProps": []
+        "version": "1"
       }
     }
   },
@@ -212,9 +206,7 @@
           "view": "videos"
         },
         "url": "/projects/maths/commits/main?offset=30&view=videos&other=1",
-        "version": "1",
-        "flash": {},
-        "rescuedProps": []
+        "version": "1"
       }
     }
   },
@@ -242,9 +234,7 @@
           "offset": 0
         },
         "url": "/projects/maths/commits/main",
-        "version": "1",
-        "flash": {},
-        "rescuedProps": []
+        "version": "1"
       }
     }
   },
@@ -273,9 +263,7 @@
           "offset": 0
         },
         "url": "/projects/maths/commits/main",
-        "version": "1",
-        "flash": {},
-        "rescuedProps": []
+        "version": "1"
       }
     }
   },
@@ -302,9 +290,7 @@
           "errors": {}
         },
         "url": "/projects/maths/commits/main",
-        "version": "1",
-        "flash": {},
-        "rescuedProps": []
+        "version": "1"
       }
     }
   },
@@ -332,9 +318,7 @@
           "title": "Home"
         },
         "url": "/",
-        "version": "1",
-        "flash": {},
-        "rescuedProps": []
+        "version": "1"
       }
     }
   },
@@ -660,9 +644,7 @@
           "message": "no"
         },
         "url": "/",
-        "version": "1",
-        "flash": {},
-        "rescuedProps": []
+        "version": "1"
       }
     }
   },
@@ -718,9 +700,7 @@
           "message": "the server failed"
         },
         "url": "/projects/r/drafts/feat/x?a=1",
-        "version": "1",
-        "flash": {},
-        "rescuedProps": []
+        "version": "1"
       }
     }
   },
@@ -775,9 +755,7 @@
           "branch": "feat/x"
         },
         "url": "/projects/r/drafts/feat/x",
-        "version": "1",
-        "flash": {},
-        "rescuedProps": []
+        "version": "1"
       }
     }
   },
@@ -800,7 +778,7 @@
         "content-type": "text/html; charset=utf-8",
         "vary": "X-Inertia"
       },
-      "body": "<html>{\"component\":\"Home\",\"props\":{\"errors\":{\"id\":\"taken\"},\"title\":\"Home\"},\"url\":\"/\",\"version\":\"1\",\"flash\":{},\"rescuedProps\":[]}</html>"
+      "body": "<html>{\"component\":\"Home\",\"props\":{\"errors\":{\"id\":\"taken\"},\"title\":\"Home\"},\"url\":\"/\",\"version\":\"1\"}</html>"
     }
   },
   {
@@ -843,78 +821,6 @@
     }
   },
   {
-    "name": "a parameter with text before it, and a path that ends with /",
-    "method": "GET",
-    "path": "/r/demo/@abc/one%20two/",
-    "headers": {
-      "X-Inertia": "true",
-      "X-Inertia-Version": "1"
-    },
-    "answer": {
-      "status": 200,
-      "headers": {
-        "content-type": "application/json",
-        "vary": "X-Inertia",
-        "x-inertia": "true"
-      },
-      "body": {
-        "component": "Video",
-        "props": {
-          "errors": {},
-          "project": "demo",
-          "commit": "abc",
-          "video": "one two"
-        },
-        "url": "/r/demo/@abc/one%20two/",
-        "version": "1",
-        "flash": {},
-        "rescuedProps": []
-      }
-    }
-  },
-  {
-    "name": "the text before a parameter can be encoded",
-    "method": "GET",
-    "path": "/r/demo/%40abc/one%20two/",
-    "headers": {
-      "X-Inertia": "true",
-      "X-Inertia-Version": "1"
-    },
-    "answer": {
-      "status": 200,
-      "headers": {
-        "content-type": "application/json",
-        "vary": "X-Inertia",
-        "x-inertia": "true"
-      },
-      "body": {
-        "component": "Video",
-        "props": {
-          "errors": {},
-          "project": "demo",
-          "commit": "abc",
-          "video": "one two"
-        },
-        "url": "/r/demo/%40abc/one%20two/",
-        "version": "1",
-        "flash": {},
-        "rescuedProps": []
-      }
-    }
-  },
-  {
-    "name": "a path with no / at its end is no page of a pattern with one",
-    "method": "GET",
-    "path": "/r/demo/@abc/one",
-    "answer": {
-      "status": 404,
-      "headers": {
-        "content-type": "text/plain; charset=utf-8"
-      },
-      "body": "not found"
-    }
-  },
-  {
     "name": "a path with a / at its end is no page of a pattern with none",
     "method": "GET",
     "path": "/projects/demo/jobs/abc/build/3/",
@@ -927,33 +833,9 @@
     }
   },
   {
-    "name": "a segment with no text before its parameter is no page",
-    "method": "GET",
-    "path": "/r/demo/abc/one/",
-    "answer": {
-      "status": 404,
-      "headers": {
-        "content-type": "text/plain; charset=utf-8"
-      },
-      "body": "not found"
-    }
-  },
-  {
-    "name": "a parameter is not empty beside its text",
-    "method": "GET",
-    "path": "/r/demo/@/one/",
-    "answer": {
-      "status": 404,
-      "headers": {
-        "content-type": "text/plain; charset=utf-8"
-      },
-      "body": "not found"
-    }
-  },
-  {
     "name": "an endpoint gets who asks, the request and the parameters",
     "method": "POST",
-    "path": "/git/demo.git?service=a",
+    "path": "/git/demo?service=a",
     "headers": {
       "X-Name": "ana"
     },
@@ -962,25 +844,13 @@
       "headers": {
         "content-type": "text/plain; charset=utf-8"
       },
-      "body": "ana asks /git/demo.git?service=a for demo"
-    }
-  },
-  {
-    "name": "a parameter with no text after it is no endpoint",
-    "method": "GET",
-    "path": "/git/demo",
-    "answer": {
-      "status": 404,
-      "headers": {
-        "content-type": "text/plain; charset=utf-8"
-      },
-      "body": "not found"
+      "body": "ana asks /git/demo?service=a for demo"
     }
   },
   {
     "name": "an endpoint with a wrong method",
     "method": "PUT",
-    "path": "/git/demo.git",
+    "path": "/git/demo",
     "answer": {
       "status": 405,
       "headers": {
@@ -992,7 +862,7 @@
   {
     "name": "the guard answers before the endpoint",
     "method": "GET",
-    "path": "/git/demo.git",
+    "path": "/git/demo",
     "headers": {
       "X-Signed-Out": "1"
     },

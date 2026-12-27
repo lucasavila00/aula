@@ -191,19 +191,18 @@ fn verdict(input: &str, email: &str, heads: &str) -> io::Result<Verdict> {
             "This commit is already {owner}.\nMake a commit first, then push the new draft."
         )));
     }
-    if let Some((path, size)) = large_file(&git, new)? {
+    if let Some(path) = large_file(&git, new)? {
         return Ok(Verdict::Refused(format!(
-            "`{path}` has {}, and a file can have {} at most: make it smaller, and take it out of each commit of this push.",
-            megabytes(size),
-            megabytes(FILE_LIMIT)
+            "`{path}` has more than {} MB: make it smaller, and take it out of each commit of this push.",
+            FILE_LIMIT / 1_000_000
         )));
     }
     Ok(Verdict::Accepted(moved))
 }
 
-/// The path and the size of a file above the limit in the commits that no ref has yet. A file that a
+/// The path of a file above the limit in the commits that no ref has yet. A file that a
 /// later commit deletes counts too: git keeps it.
-fn large_file(git: &Git<'_>, new: &CommitId) -> io::Result<Option<(String, u64)>> {
+fn large_file(git: &Git<'_>, new: &CommitId) -> io::Result<Option<String>> {
     let list = |options: &[&str]| {
         let args = [&["rev-list", "--objects"], options, &[new.as_str(), "--not", "--all"]];
         git.run(&args.concat(), "")
@@ -214,22 +213,11 @@ fn large_file(git: &Git<'_>, new: &CommitId) -> io::Result<Option<(String, u64)>
     let Some(id) = listed.lines().find_map(|line| line.strip_prefix('~')) else {
         return Ok(None);
     };
-    let size = git.run(&["cat-file", "-s", id], "")?;
-    let size = size.trim().parse().map_err(io::Error::other)?;
     // Only the list with no filter has the path: `<id> <path>`.
     let named = list(&[])?;
     let path = named.lines().find_map(|line| line.strip_prefix(id)?.strip_prefix(' '));
     let path = path.ok_or_else(|| io::Error::other(format!("git gave no path of {id}")))?;
-    Ok(Some((path.to_owned(), size)))
-}
-
-/// `bytes` in MB, rounded up to one decimal: a file above the limit never shows the limit.
-fn megabytes(bytes: u64) -> String {
-    let tenths = bytes.div_ceil(100_000);
-    match tenths % 10 {
-        0 => format!("{} MB", tenths / 10),
-        tenth => format!("{}.{tenth} MB", tenths / 10),
-    }
+    Ok(Some(path.to_owned()))
 }
 
 /// Where `new` is already: in a version, or in another draft than `draft`

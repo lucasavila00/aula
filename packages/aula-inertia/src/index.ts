@@ -91,29 +91,24 @@ export interface App<D extends Decl = Decl> {
 
 type Part =
   | { readonly kind: "text"; readonly text: string }
-  | { readonly kind: "param"; readonly before: string; readonly name: string; readonly after: string }
+  | { readonly kind: "param"; readonly name: string }
   | { readonly kind: "rest"; readonly name: string };
-
-/** Whether a path of `pattern` ends with `/`. */
-function isFolder(pattern: string): boolean {
-  return pattern.length > 1 && pattern.endsWith("/");
-}
 
 /** The parts of a path pattern. A rest parameter is only at the end. */
 function partsOf(pattern: string): readonly Part[] | null | undefined {
-  const raw = pattern.slice(pattern.startsWith("/") ? 1 : 0, isFolder(pattern) ? -1 : undefined);
+  const raw = pattern.slice(1);
   if (raw === "") return [];
   const segments = raw.split("/");
   const parts: Part[] = [];
   for (const [index, segment] of segments.entries()) {
-    const [, before, dots, name, after] = /^([^{}]*)\{(\.\.\.)?([^{}.]+)\}([^{}]*)$/.exec(segment) ?? [];
-    if (before == null || name == null || after == null) {
+    const [, dots, name] = /^\{(\.\.\.)?([^{}.]+)\}$/.exec(segment) ?? [];
+    if (name == null) {
       if (segment.includes("{") || segment.includes("}")) return null;
       parts.push({ kind: "text", text: segment });
     } else if (dots == null) {
-      parts.push({ kind: "param", before, name, after });
+      parts.push({ kind: "param", name });
     } else {
-      if (index !== segments.length - 1 || isFolder(pattern) || before !== "" || after !== "") return null;
+      if (index !== segments.length - 1) return null;
       parts.push({ kind: "rest", name });
     }
   }
@@ -147,9 +142,9 @@ function writePath(pattern: string, params: object | null | undefined): string {
     const value = params == null ? undefined : field(params, part.name);
     const text = textOf(value);
     if (text == null) throw new Error(`the link of ${pattern} has no parameter ${part.name}`);
-    return part.kind === "rest" ? encodeRest(text) : `${part.before}${encodeSegment(text)}${part.after}`;
+    return part.kind === "rest" ? encodeRest(text) : encodeSegment(text);
   });
-  return `/${written.join("/")}${isFolder(pattern) ? "/" : ""}`;
+  return `/${written.join("/")}`;
 }
 
 function writeSearch(search: object | null | undefined): string {

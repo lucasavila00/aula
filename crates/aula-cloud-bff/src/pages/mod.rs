@@ -33,9 +33,8 @@ use axum::extract::Request;
 use axum::http::request::Parts;
 use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
 use axum::response::Response;
-use percent_encoding::{AsciiSet, NON_ALPHANUMERIC, utf8_percent_encode};
 use serde::Deserialize;
-use url::Url;
+use url::{Url, form_urlencoded};
 
 use self::view::{View, bar_below_projects, bar_of_stranger, head};
 use crate::answer::Failure;
@@ -80,8 +79,9 @@ impl WebApp {
 
     /// The sign-in, and then the page of `request`.
     pub fn sign_in(&self, request: &aula_inertia::Request) -> Reply {
-        let next = utf8_percent_encode(&request.page(), COMPONENT).to_string();
-        away(format!("{}?next={next}", LOGIN.href(&())), HeaderMap::new())
+        let mut query = form_urlencoded::Serializer::new(String::new());
+        let query = query.append_pair("next", &request.page()).finish();
+        away(format!("{}?{query}", LOGIN.href(&())), HeaderMap::new())
     }
 }
 
@@ -148,18 +148,6 @@ fn html_head(head: Option<PageHead>) -> String {
         "{title}\n<meta name=\"description\" content=\"{description}\" data-inertia=\"description\">"
     )
 }
-
-/// What `encodeURIComponent` of a browser writes with `%`.
-const COMPONENT: &AsciiSet = &NON_ALPHANUMERIC
-    .remove(b'-')
-    .remove(b'_')
-    .remove(b'.')
-    .remove(b'!')
-    .remove(b'~')
-    .remove(b'*')
-    .remove(b'\'')
-    .remove(b'(')
-    .remove(b')');
 
 /// The picture of a video.
 pub async fn still(

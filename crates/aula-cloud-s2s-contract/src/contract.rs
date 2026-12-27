@@ -12,11 +12,9 @@ use crate::{EMAIL, PERSON};
 /// A hash of the calls, of their types and of the names of the headers: 16 hexadecimal characters. Two servers with the
 /// same one can call each other. A comment does not change it.
 pub fn contract() -> String {
-    let hash = Sha256::digest(text());
-    hash.iter().take(8).fold(String::new(), |mut hash, byte| {
-        let _ = write!(hash, "{byte:02x}");
-        hash
-    })
+    let mut hash = format!("{:x}", Sha256::digest(text()));
+    hash.truncate(16);
+    hash
 }
 
 /// A line for each call and each header, then the TypeScript declaration of each type that a call has, in order.
