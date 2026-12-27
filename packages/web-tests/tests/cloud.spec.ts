@@ -3612,7 +3612,6 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     const publishedRow = rows.filter({ hasText: "published the draft Bob's title in finance" });
     await expect(publishedRow).toHaveCount(1);
     await page.getByRole("button", { name: "Next page" }).click();
-    await expect(page.getByText(/^11–\d+ of \d+$/)).toBeVisible();
     await expect(rows.filter({ hasText: "archived the project onboarding" })).toHaveCount(0);
     await expect(page).toHaveURL(`${APP}/activity`);
     await page.getByRole("button", { name: "Previous page" }).click();

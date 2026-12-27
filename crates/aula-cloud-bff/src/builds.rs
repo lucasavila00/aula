@@ -124,7 +124,8 @@ pub async fn retry(
         n: newest.n + 1,
     };
     let next = order.id();
-    let started = start(&server.store, order, &newest.subject, by, Cause::Retried).await?;
+    let most = server.settings.limits.builds_per_person_per_hour;
+    let started = start(&server.store, order, &newest.subject, by, Cause::Retried, most).await?;
     if started { Ok(Ok(next)) } else { old() }
 }
 
@@ -157,7 +158,9 @@ pub async fn restart(
         n: build.n + 1,
     };
     let next = order.id();
-    let refused = match insert(&mut change, order, &build.subject, by, Cause::Retried).await? {
+    let most = server.settings.limits.builds_per_person_per_hour;
+    let queued = insert(&mut change, order, &build.subject, by, Cause::Retried, most).await?;
+    let refused = match queued {
         Some(Queued::Waits) => None,
         Some(Queued::Refused(refused)) => refused.end.errors().first().map(ToString::to_string),
         None => return Err(format!("the build {} has a newer one", build.id.key()).into()),

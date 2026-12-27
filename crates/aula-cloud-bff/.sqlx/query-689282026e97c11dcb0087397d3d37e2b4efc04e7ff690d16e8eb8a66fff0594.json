@@ -1,10 +1,16 @@
 {
   "db_name": "PostgreSQL",
-  "query": "WITH actions AS (\n                 SELECT id, ((at AT TIME ZONE 'UTC')::DATE, platform, person, action) AS same FROM activity\n               ), pairs AS (SELECT *, LAG(same) OVER (ORDER BY id) AS before FROM actions),\n               runs AS (\n                 SELECT id, COUNT(*) FILTER (WHERE same IS DISTINCT FROM before) OVER (ORDER BY id) AS run FROM pairs\n               ), rows AS (SELECT MAX(id) AS id, COUNT(*) AS times FROM runs GROUP BY run)\n               SELECT at, email, platform, action AS \"action: Json<Action>\", times AS \"times!\"\n               FROM rows JOIN activity USING (id) JOIN people ON people.id = person\n               ORDER BY activity.id DESC LIMIT $1 OFFSET $2",
+  "query": "WITH actions AS (\n                 SELECT id, ((at AT TIME ZONE 'UTC')::DATE, platform, person, action) AS same\n                 FROM activity WHERE $1::BIGINT IS NULL OR id < $1\n               ), pairs AS (SELECT *, LAG(same) OVER (ORDER BY id) AS before FROM actions),\n               runs AS (\n                 SELECT id, COUNT(*) FILTER (WHERE same IS DISTINCT FROM before) OVER (ORDER BY id) AS run FROM pairs\n               ), rows AS (\n                 SELECT MIN(id) AS first, MAX(id) AS id, COUNT(*) AS times FROM runs GROUP BY run\n               )\n               SELECT first AS \"first!\", at, email, platform, action AS \"action: Json<Action>\", times AS \"times!\"\n               FROM rows JOIN activity USING (id) JOIN people ON people.id = person\n               ORDER BY activity.id DESC LIMIT $2",
   "describe": {
     "columns": [
       {
         "ordinal": 0,
+        "name": "first!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
         "name": "at",
         "type_info": "Timestamptz",
         "origin": {
@@ -15,7 +21,7 @@
         }
       },
       {
-        "ordinal": 1,
+        "ordinal": 2,
         "name": "email",
         "type_info": "Text",
         "origin": {
@@ -26,7 +32,7 @@
         }
       },
       {
-        "ordinal": 2,
+        "ordinal": 3,
         "name": "platform",
         "type_info": "Text",
         "origin": {
@@ -37,7 +43,7 @@
         }
       },
       {
-        "ordinal": 3,
+        "ordinal": 4,
         "name": "action: Json<Action>",
         "type_info": "Jsonb",
         "origin": {
@@ -48,7 +54,7 @@
         }
       },
       {
-        "ordinal": 4,
+        "ordinal": 5,
         "name": "times!",
         "type_info": "Int8",
         "origin": "Expression"
@@ -61,6 +67,7 @@
       ]
     },
     "nullable": [
+      null,
       false,
       false,
       false,
@@ -68,5 +75,5 @@
       null
     ]
   },
-  "hash": "8f646c3935dbf3c27795233028fb989dd49db7ca3f94426c24b895b37342dd7d"
+  "hash": "689282026e97c11dcb0087397d3d37e2b4efc04e7ff690d16e8eb8a66fff0594"
 }

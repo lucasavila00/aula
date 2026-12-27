@@ -45,7 +45,7 @@ pub async fn builds_page(view: &View, cursor: Option<&str>) -> Result<BuildsProp
         projects.insert(project.id.clone(), project);
     }
     let row = |build: &Build| Some(listed(projects.get(&build.project)?, build));
-    let places = server.builds_at_once().await?;
+    let places = server.settings.limits.builds_at_once.get();
     let in_use = queue.iter().filter(|build| build.state == BuildState::Running).count();
     let mut builds = Vec::new();
     for build in &queue {

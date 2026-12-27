@@ -1,7 +1,7 @@
 //! What only the pages and the tools read of the builds, the drafts and the published versions, and the name of a draft.
 //! `aula_cloud_store::records` has the rows.
 
-use aula_cloud_contract::Page;
+use aula_cloud_contract::PageAfter;
 use aula_cloud_store::activity::{Action, Actor, Draft, record};
 use aula_cloud_store::people::PersonId;
 use aula_cloud_store::projects::{Project, ProjectId, Unarchived};
@@ -10,7 +10,7 @@ use aula_cloud_store::{builds, drafts};
 use sqlx::Result;
 
 use crate::answer::Failure;
-use crate::paging::page;
+use crate::paging::{Asked, asked, page_after};
 use crate::server::Server;
 
 /// The most builds of a page of their list.
@@ -42,14 +42,6 @@ impl Server {
         .await
     }
 
-    /// The builds that run at the same time: a limit of the git + build server.
-    pub async fn builds_at_once(&self) -> Result<u32> {
-        let limit = sqlx::query_scalar!("SELECT builds_at_once FROM s2s")
-            .fetch_one(&self.store.database)
-            .await?;
-        Ok(u32::try_from(limit).unwrap_or_default())
-    }
-
     /// The builds that are not ended, of all the projects: those that run, then those that wait, in their order.
     pub async fn queue(&self) -> Result<Vec<Build>> {
         builds!(
@@ -67,42 +59,47 @@ impl Server {
         &self,
         project: Option<&ProjectId>,
         cursor: Option<&str>,
-    ) -> Result<std::result::Result<Page<Build>, String>, Failure> {
+    ) -> Result<std::result::Result<PageAfter<Build>, String>, Failure> {
         let project = project.map(ProjectId::key);
-        let total = sqlx::query_scalar!(
-            r#"SELECT COUNT(*) AS "count!" FROM builds WHERE (project = $1
-                 OR ($1 IS NULL AND state NOT IN ('queued', 'running')
-                   AND project IN (SELECT id FROM projects WHERE archived_at IS NULL)))
-                 AND n = (SELECT MAX(n) FROM builds AS other
-                   WHERE other.project = builds.project AND other."commit" = builds."commit")"#,
-            project,
-        )
-        .fetch_one(&self.store.database)
-        .await?;
-        let mut asked = 0..0;
-        let page = page(cursor, BUILDS_OF_PAGE, usize::try_from(total)?, |range| {
-            asked = range;
-            Vec::new()
-        });
-        let page = match page {
-            Ok(page) => page,
+        let after = match asked::<String>(cursor) {
+            Ok(Asked::First) => None,
+            Ok(Asked::After(build)) => Some(build),
+            // The build that is right before that page. `None`: it is the first page.
+            Ok(Asked::Before(build)) => {
+                sqlx::query_scalar!(
+                    r#"SELECT id FROM builds WHERE (project = $1
+                         OR ($1 IS NULL AND state NOT IN ('queued', 'running')
+                           AND project IN (SELECT id FROM projects WHERE archived_at IS NULL)))
+                         AND n = (SELECT MAX(n) FROM builds AS other
+                           WHERE other.project = builds.project AND other."commit" = builds."commit")
+                         AND (created_at, id) > (SELECT created_at, id FROM builds WHERE id = $2)
+                       ORDER BY created_at, id LIMIT 1 OFFSET $3"#,
+                    project,
+                    build,
+                    i64::try_from(BUILDS_OF_PAGE)?,
+                )
+                .fetch_optional(&self.store.database)
+                .await?
+            }
             Err(why) => return Ok(Err(why)),
         };
-        let (count, start) = (i64::try_from(asked.len())?, i64::try_from(asked.start)?);
         let items = builds!(
             r#"WHERE (project = $1
                  OR ($1 IS NULL AND state NOT IN ('queued', 'running')
                    AND project IN (SELECT id FROM projects WHERE archived_at IS NULL)))
                  AND n = (SELECT MAX(n) FROM builds AS other
                    WHERE other.project = builds.project AND other."commit" = builds."commit")
-               ORDER BY created_at DESC, id DESC LIMIT $2 OFFSET $3"#,
+                 AND ($2::TEXT IS NULL
+                   OR (created_at, id) < (SELECT created_at, id FROM builds WHERE id = $2))
+               ORDER BY created_at DESC, id DESC LIMIT $3"#,
             project,
-            count,
-            start,
+            after,
+            i64::try_from(BUILDS_OF_PAGE + 1)?,
         )
         .fetch_all(&self.store.database)
         .await?;
-        Ok(Ok(Page { items, ..page }))
+        let key = |build: &Build| build.id.key().to_owned();
+        Ok(Ok(page_after(items, BUILDS_OF_PAGE, after.as_ref(), key)))
     }
 
     /// The drafts of a project, the one with the newest push first.

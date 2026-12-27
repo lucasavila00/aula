@@ -113,6 +113,11 @@ pub fn origin(url: &str) -> Origin {
     Origin::try_from(Url::parse(url).unwrap()).unwrap()
 }
 
+/// The number of the items of a page of a list.
+fn count(page: &Value) -> usize {
+    page["items"].as_array().unwrap().len()
+}
+
 /// The limits of a test, with `hourly` builds of a person in one hour.
 fn limits(hourly: u32) -> Limits {
     Limits {
@@ -585,7 +590,7 @@ async fn a_push_gives_a_video_that_a_signed_in_person_watches() {
     let builds = install.props("/projects/finance/builds").await["builds"].take();
     let row = &builds["items"][0];
     let who = json!([row["n"], row["subject"], row["person"], row["platform"]]);
-    assert_eq!((&builds["total"], who), (&json!(1), json!([2, "One", ANA, "web"])));
+    assert_eq!((count(&builds), who), (1, json!([2, "One", ANA, "web"])));
     assert!(row["milliseconds"].as_i64().unwrap() > 0, "{row}");
 }
 
@@ -930,12 +935,12 @@ async fn the_queue_has_the_builds_that_are_not_ended() {
         queue(json!([[one, "running", null], [two, "queued", 1], [three, "queued", 2]])).await;
     assert_eq!(json!([props["queue"]["inUse"], props["queue"]["places"]]), json!([1, 1]));
     assert!(props["queue"]["builds"][2]["build"]["milliseconds"].is_i64());
-    assert_eq!(props["builds"]["total"], 0);
+    assert_eq!(count(&props["builds"]), 0);
     let place = install.props(&format!("/projects/finance/builds/{three}/1")).await;
     assert_eq!(place["build"]["place"], 2);
     let project = install.props("/projects/finance/builds").await;
     assert_eq!(
-        json!([project["builds"]["total"], project["builds"]["items"][0]["place"]]),
+        json!([count(&project["builds"]), project["builds"]["items"][0]["place"]]),
         json!([3, 2])
     );
     let draft = install.props("/projects/finance/drafts/draft").await;
@@ -946,11 +951,11 @@ async fn the_queue_has_the_builds_that_are_not_ended() {
     let first = install.server.store.build(&first).await.unwrap().unwrap();
     super::stop(&install.server, &first, Actor::web(&ana())).await.unwrap();
     let props = queue(json!([[two, "running", null], [three, "queued", 1]])).await;
-    assert_eq!(props["builds"]["total"], 1);
+    assert_eq!(count(&props["builds"]), 1);
     assert_eq!(props["builds"]["items"][0]["commit"], json!(one));
     queue(json!([[three, "running", null]])).await;
     let props = queue(json!([])).await;
-    assert_eq!(json!([props["queue"]["inUse"], props["builds"]["total"]]), json!([0, 3]));
+    assert_eq!(json!([props["queue"]["inUse"], count(&props["builds"])]), json!([0, 3]));
 }
 
 #[tokio::test(flavor = "multi_thread")]

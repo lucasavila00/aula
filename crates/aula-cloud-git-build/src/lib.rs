@@ -120,7 +120,6 @@ impl GitBuild {
         let data_lock = lock(&settings.data_folder)?;
         let store = Store::open(&settings.access).await?;
         let token = store.s2s_token().await?;
-        write_limits(&store, settings.limits).await?;
         let files = Files::open(&settings.builds_folder)?;
         fs::create_dir_all(&settings.repositories)?;
         let repositories =
@@ -148,21 +147,6 @@ impl GitBuild {
             _data_lock: data_lock,
         }))
     }
-}
-
-/// Shows the limits of the settings to the frontend server: it starts builds too, and shows the places of the queue.
-async fn write_limits(
-    store: &Store,
-    limits: aula_cloud_store::settings::Limits,
-) -> sqlx::Result<()> {
-    sqlx::query!(
-        "UPDATE s2s SET builds_per_person_per_hour = $1, builds_at_once = $2",
-        i64::from(limits.builds_per_person_per_hour.get()),
-        i64::from(limits.builds_at_once.get()),
-    )
-    .execute(&store.database)
-    .await?;
-    Ok(())
 }
 
 /// Runs `server` until a signal stops it. Then the queue ends its builds, and at the same time the requests that run get

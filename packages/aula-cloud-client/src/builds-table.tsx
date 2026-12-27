@@ -11,7 +11,7 @@ import { FactsLine } from "./facts-line.tsx";
 import type { BuildsProps, ListedBuild, QueuedBuild } from "./generated/contract.ts";
 import { BranchRef, BuildState, CommitRef, StateIcon, stateText, WarningCount } from "./git-parts.tsx";
 import { LocalTime } from "./local-time.tsx";
-import { PageControls } from "./page-controls.tsx";
+import { PageAfterControls } from "./page-controls.tsx";
 import { actorOf, duration, isActive, plural } from "./page-texts.ts";
 import { ReloadWhileBuilding } from "./reload-while-building.tsx";
 
@@ -398,7 +398,7 @@ function BuildsPage({
           <BuildItem key={build.id} capabilities={capabilities} build={build} scope={scope} attempts={build.n} />
         ))}
       </BuildsTable>
-      <PageControls
+      <PageAfterControls
         page={builds}
         onCursor={(cursor) =>
           void capabilities.inertia.post(
