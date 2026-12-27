@@ -57,7 +57,7 @@ the message of an error and for the text of a diagnostic.
 | `highlight(code)` | Gives the lines of source code with their colours, for `m.Code`. The process compiles each grammar one time. |
 | `wasm(url)` | Gives the compiled WebAssembly module of a file of aula. The process compiles each file one time. |
 
-`aula narrate`, `aula player` and `aula install` run no JavaScript.
+`aula narrate`, `aula export-cloud`, `aula player` and `aula install` run no JavaScript.
 
 #### The files
 
@@ -187,8 +187,9 @@ the G2P. When the run ends, the sentences that run end first, and those that wai
 
 #### `ffmpeg`
 
-`aula export` starts ffmpeg, with a list of arguments and no shell: one for the video of each chapter, and one that writes
-the MP4 file. The caller gives it with `Host::ffmpeg`, or refuses it.
+`aula export` and `aula export-cloud` start ffmpeg, with a list of arguments and no shell: one for the video of each chapter,
+and one that writes the MP4 file. They share this code (`src/mp4.rs`). The caller of `aula export` gives ffmpeg with
+`Host::ffmpeg`, or refuses it.
 When the run ends, for an error or a limit too, each ffmpeg is killed. A signal that kills the caller
 ends no run: Ctrl-C in a terminal goes to ffmpeg too, and any other signal does not.
 

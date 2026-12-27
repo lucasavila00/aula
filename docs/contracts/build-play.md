@@ -95,7 +95,7 @@ The host sets two environment variables:
 | `AULA_CACHE` | A folder of this build, outside the current folder of the program. The program keeps the CDN files in it. The code of a video only reads it. |
 | `TMPDIR` | A folder of this build. The program makes its temporary folder in it. |
 
-`aula narrate` and `aula player` run no code of a video. `aula narrate` takes only `--cloud`, and `aula player` takes no option.
+`aula narrate`, `aula player` and `aula export-cloud` run no code of a video. They do not take the options of the sandbox: `aula narrate` takes only `--cloud`.
 
 The host keeps the folder of `AULA_CACHE` for all the steps of a build, and changes nothing in it. The CLI can keep its own files there, and the host knows none of their names.
 
@@ -279,6 +279,47 @@ aula player <folder>
 `<folder>` is a new or an empty folder. The command writes the files of the player there, and then `player.json`, a [`PlayerList`](../../crates/aula-contract/src/lib.rs), serde JSON: the paths of all the files, of the page of the full player and of the page of the lite player. It needs no project, and it runs no code of a video. So the code of a project cannot change the player.
 
 The folder has no file that makes speech in the browser: each page of a host is [prebuilt](#play).
+
+### The MP4 file of a video
+
+This command makes the MP4 file of one video from its saved files:
+
+```sh
+aula export-cloud <video> <file.mp4>
+```
+
+`<video>` is a folder that the host makes. It has each file of `files` of the video in `mix.json`, with its name, and one more file:
+
+| File | What it has |
+| --- | --- |
+| `video.json` | `player` of the video in `mix.json`, as the CLI wrote it |
+
+The files are private to the version of aula, so the host runs the program of the version that built the video.
+
+| Option | Values | Default |
+| --- | --- | --- |
+| `--narrator` | The id of one of the prebuilt voices of the video | The narrator of the video |
+| `--resolution` | The height in pixels: `720` or `1080`. The width is the height × 16 / 9. | `1080` |
+| `--fps` | `30` or `60` frames each second | `60` |
+| `--captions` | `track`: a subtitle track. `picture`: in the picture. `off`: none. | `track` |
+
+- The picture comes from the saved scenes, and the sound from the final sounds. The command loads no project, runs no code of a video, makes no speech and uses no network. It reads no asset cache.
+- It draws and encodes the file with the code of `aula export`. With the same options and the same voice, the frames are the same. The sound is that of the site, which is Opus.
+- It needs `ffmpeg` on the `PATH`, with the encoders `libx264` and `aac`.
+- It keeps its work files in a folder of `TMPDIR`, and removes the folder at its end. A signal that kills the command leaves the folder and can leave its `ffmpeg` processes. So the host stops the process group and removes `TMPDIR`.
+- The exit code is `0` when the file is complete. With another exit code, the host ignores the file, and the error is on stderr.
+
+It writes its progress on stdout, one line at a time. During the drawing, a line comes at most each 5 seconds:
+
+```text
+reading the saved files
+drew 7200/18000 frames
+drew 18000/18000 frames
+writing the MP4 file
+/work/out/video.mp4: 5 min 7 s, voice aula/george
+```
+
+The line `drew <n>/<count> frames` has a fixed form: a host can show it as a percentage. The other lines are text for a person.
 
 ## Play
 
@@ -488,7 +529,9 @@ An install has programs of different versions of aula. The host is the newest: a
 | The rest of `Start`, and the name `aula-start`. `PageMessage`. The start of a video (`?chapterNumber=&paragraph=`). The mode of the page (`aula-mode-…`). What the host serves, with the range requests. What the player needs of its page | The host | The player | Stable |
 | `PlayerMessage` | The player | The page of the host | Stable |
 | The settings of the viewer in the storage of the browser | A player | The player of each release on the same origin | Stable: a key keeps its form, and a new form gets a new key |
-| The command lines of `aula build`, `aula player`, `aula narrate` and `aula mix` | The host | The CLI | Fixed |
+| `video.json` of `aula export-cloud`. The folder has it with the files of `<out>` of `aula mix` | The host, with `player` of `mix.json` | The CLI of the same release | Stable |
+| The line `drew <n>/<count> frames` of `aula export-cloud` | The CLI | The host | Stable |
+| The command lines of `aula build`, `aula player`, `aula narrate`, `aula mix` and `aula export-cloud` | The host | The CLI | Fixed |
 | The stored speech and its name. The count of the paragraphs of a chapter | The CLI | The host, and the CLI and the player of each release | Fixed |
 
 ### The contract number

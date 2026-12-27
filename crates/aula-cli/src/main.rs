@@ -16,7 +16,7 @@
 //! | Program | For | Where it is |
 //! | --- | --- | --- |
 //! | `tsc`, the native TypeScript | The types of the videos ([ADR 51](../../docs/adr/51-aula-checks-the-types.md)) | `typescript/tsc`, next to the `aula` program, with the types of the language |
-//! | `ffmpeg` | `aula export` | On `PATH` |
+//! | `ffmpeg` | `aula export` and `aula export-cloud` | On `PATH` |
 //!
 //! ## The arguments that this crate reads
 //!
@@ -38,7 +38,7 @@
 //! | Command | Where it runs |
 //! | --- | --- |
 //! | `check`, `timeline`, `preview`, `draw`, `build`, `export` and `mix`: they run the code of a video | In a daemon |
-//! | `install`, `narrate` and `player` | In the process of the command |
+//! | `install`, `narrate`, `player` and `export-cloud` | In the process of the command |
 //! | `--help`, `--version` and wrong arguments | In the process of the command, with no JavaScript |
 //!
 //! The first ones always send one message to a daemon and print its answers (`src/client.rs`). The trait `Runner` is the
@@ -129,7 +129,8 @@ use aula_command::{Command, CommandName, Line};
 use aula_daemon::machine;
 use aula_diagnostic::report;
 use aula_runtime::{
-    Disk, Env, Files, FreeMemory, Host, Kept, MayFetch, Program, RunStop, write_player,
+    Disk, Env, ExportCloud, Files, FreeMemory, Host, Kept, MayFetch, Program, RunStop,
+    export_cloud, write_player,
 };
 use aula_site::paths::resolve;
 use rustix::process::{getpriority_process, setpriority_process};
@@ -305,6 +306,37 @@ fn player(command: &Command) -> Result<i32, Box<dyn Error>> {
     }
 }
 
+/// Runs `aula export-cloud`: the exit code. A server reads its progress on stdout.
+fn export_of_cloud(command: &Command) -> Result<i32, Box<dyn Error>> {
+    lower_priority()?;
+    let Env { cwd, temp, cores, .. } = environment()?;
+    let say = |line: &str| {
+        // A closed output does not stop the work.
+        let _ = print(io::stdout().lock(), &format!("{line}\n"));
+    };
+    let ffmpeg = || process::Command::new("ffmpeg");
+    let free = machine::free_memory();
+    let made = export_cloud(
+        command,
+        &ExportCloud {
+            files: &Disk::default(),
+            cwd,
+            temp,
+            cores,
+            free,
+            ffmpeg: &ffmpeg,
+            say: &say,
+        },
+    );
+    match made {
+        Ok(()) => Ok(0),
+        Err(problems) => {
+            print(io::stderr().lock(), &report::text(&problems))?;
+            Ok(1)
+        }
+    }
+}
+
 /// Runs `aula <args>`: the exit code.
 fn aula(mut args: Vec<String>) -> Result<i32, Box<dyn Error>> {
     if args == ["--commit"] {
@@ -343,6 +375,9 @@ fn aula(mut args: Vec<String>) -> Result<i32, Box<dyn Error>> {
         RunsIn::Sandbox => sandbox::run(command, args, cloud),
         RunsIn::ThisProcess if command.name == CommandName::Install => install(&command),
         RunsIn::ThisProcess if command.name == CommandName::Player => player(&command),
+        RunsIn::ThisProcess if command.name == CommandName::ExportCloud => {
+            export_of_cloud(&command)
+        }
         RunsIn::ThisProcess => here(&command, cloud),
     }
 }

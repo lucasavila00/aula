@@ -209,6 +209,10 @@ With `--for-server`, the command writes no website. It writes only `<out>/aula-b
 
 `aula player <folder>` writes the web player of this version of aula into a new or an empty folder, for a server that shows the videos of `aula build --for-server`. A site of a plain `aula build` has the player already. The command needs no project.
 
+## export-cloud
+
+A server runs `aula export-cloud <video> <file.mp4>` to make the MP4 file of a video that it has built. `<video>` is a folder with the saved files of the video. The command needs no project, runs no code of a video and makes no speech. It takes `--narrator` (one of the prebuilt voices of the video), `--resolution` (720 or 1080), `--fps` and `--captions` (`track`, `picture` or `off`). For a project on your machine, use [`export`](#export).
+
 ## narrate
 
 A host runs `aula narrate <list.json> <folder> --narrator-url <url>` with the version of aula of the project. Each entry gives the voice id, the text of one sentence and its hash. The command checks all hashes before it writes the speech of a sentence at `<folder>/<hash>`. It speaks the voice of aula itself. It asks the server at `<url>` for the speech of each other voice, and finds the time of each word. It needs no project.

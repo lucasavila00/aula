@@ -20,7 +20,7 @@ It starts two other programs:
 | Program | For | Where it is |
 | --- | --- | --- |
 | `tsc`, the native TypeScript | The types of the videos ([ADR 51](../../docs/adr/51-aula-checks-the-types.md)) | `typescript/tsc`, next to the `aula` program, with the types of the language |
-| `ffmpeg` | `aula export` | On `PATH` |
+| `ffmpeg` | `aula export` and `aula export-cloud` | On `PATH` |
 
 ### The arguments that this crate reads
 
@@ -42,7 +42,7 @@ It starts two other programs:
 | Command | Where it runs |
 | --- | --- |
 | `check`, `timeline`, `preview`, `draw`, `build`, `export` and `mix`: they run the code of a video | In a daemon |
-| `install`, `narrate` and `player` | In the process of the command |
+| `install`, `narrate`, `player` and `export-cloud` | In the process of the command |
 | `--help`, `--version` and wrong arguments | In the process of the command, with no JavaScript |
 
 The first ones always send one message to a daemon and print its answers (`src/client.rs`). The trait `Runner` is the

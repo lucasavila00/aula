@@ -3,11 +3,11 @@
 //! `@beff/aula-method` reads the lines.
 
 use std::collections::BTreeMap;
-use std::io::Write;
+use std::io::{self, Read, Write};
 
 use aula_mobject::limits::{Breach, grouped};
 use aula_stage::Place;
-use flate2::{Compression, write::GzEncoder};
+use flate2::{Compression, read::GzDecoder, write::GzEncoder};
 
 use crate::binary::layer_bytes;
 use crate::record::Recording;
@@ -23,6 +23,17 @@ pub fn gzip(bytes: &[u8]) -> Vec<u8> {
     // A `Vec` takes each write.
     out.write_all(bytes).expect("gzip to memory");
     out.finish().expect("gzip to memory")
+}
+
+/// The bytes of the scene file `file`, before [`gzip`].
+///
+/// # Errors
+///
+/// It is not a file of [`gzip`].
+pub fn gunzip(file: &[u8]) -> io::Result<Vec<u8>> {
+    let mut out = Vec::new();
+    GzDecoder::new(file).read_to_end(&mut out)?;
+    Ok(out)
 }
 
 /// `bytes` as KB, with a space between the groups of three digits.

@@ -7,8 +7,7 @@ use std::sync::Arc;
 use std::sync::mpsc::Receiver;
 
 use aula_check::export::{
-    ClipFile, ExportOptions, VideoFormat, drawn_line, export_plan, export_sync, mp4_file,
-    narrating_line, result_line, stopped_line,
+    VideoFormat, drawn_line, mp4_file, narrating_line, result_line, stopped_line,
 };
 use aula_check::run::end;
 use aula_check::steps::{LoadedVideo, SceneDrawn, SceneTimeline};
@@ -29,40 +28,17 @@ use aula_stage::music::{self, Bed, Ducks, Mix};
 use aula_stage::timeline::{ChapterTimeline, Timed, sounds};
 
 use super::{Checking, ended, made_of, say, text_of};
-use crate::Files;
 use crate::chapters::{Failed, Steps, of_json};
-use crate::draw::{Encoder, Scene, clip, make_folder};
-use crate::ffmpeg::{Ran, cannot_run};
-use crate::host::{Failure, read, remove};
+use crate::draw::Scene;
+use crate::ffmpeg::cannot_run;
+use crate::host::{Failure, read};
 use crate::hosted::{self, Got};
+use crate::mp4::{Ffmpeg, Film, Made, Mp4, WorkFolder};
 use crate::run::State;
-
-/// The arguments of an ffmpeg that writes only errors, and asks nothing.
-const QUIET: [&str; 5] = ["-hide_banner", "-loglevel", "error", "-nostdin", "-y"];
-
-/// The folder of the files that the command needs only until its end: the drop removes it.
-pub(super) struct WorkFolder<'a> {
-    files: &'a dyn Files,
-    pub path: PathBuf,
-}
-
-impl Drop for WorkFolder<'_> {
-    fn drop(&mut self) {
-        // It is in the folder of the temporary files: the system removes what stays.
-        let _ = remove(self.files, &self.path);
-    }
-}
 
 /// An error of the music.
 pub(super) fn no_music(message: String) -> Failed {
     Diagnostic::error(message).code("music-error").into()
-}
-
-/// The end of an ffmpeg that is on the PATH.
-fn started(ran: Option<Ran>) -> Result<Ran, Failed> {
-    let missing =
-        || Diagnostic::error("ffmpeg is not on the PATH").code("api-error").hint("install ffmpeg");
-    ran.ok_or_else(|| missing().into())
 }
 
 /// The sound of chapter `index` of `count`: its music, and the speech of each cue at its place.
@@ -111,24 +87,10 @@ fn spoken(
 type Drawn = Vec<(SceneTimeline, Scene)>;
 
 impl Checking {
-    /// The ffmpeg of the run, with `args`.
-    fn ffmpeg(&self, args: &[&str]) -> Result<process::Command, Failed> {
+    /// The command of the ffmpeg of the run, with no argument.
+    fn ffmpeg(&self) -> Result<process::Command, Failed> {
         let command = self.first.ask(|scope| State::of(scope).host.ffmpeg());
-        let mut command = command.ok_or_else(ended)?.map_err(|error| cannot_run(&error))?;
-        command.args(args);
-        Ok(command)
-    }
-
-    /// Runs ffmpeg with `args`, and gives an error when it fails.
-    fn run_ffmpeg(&self, args: &[String]) -> Result<(), Failed> {
-        let mut command = self.ffmpeg(&QUIET)?;
-        command.args(args);
-        Ok(started(self.stop.run(command, None)?)?.passed()?)
-    }
-
-    /// What ffmpeg says about the media file `file`. With no output file, it always ends with an error.
-    fn probed(&self, file: &str) -> Result<Ran, Failed> {
-        started(self.stop.run(self.ffmpeg(&["-i", file])?, None)?)
+        Ok(command.ok_or_else(ended)?.map_err(|error| cannot_run(&error))?)
     }
 
     pub(super) fn write(&self, file: &str, bytes: &[u8]) -> Result<(), Failure> {
@@ -137,11 +99,7 @@ impl Checking {
     }
 
     pub(super) fn work_folder(&self) -> Result<WorkFolder<'_>, Failed> {
-        let mut random = [0; 8];
-        getrandom::fill(&mut random).map_err(|error| Failure::from(error.to_string()))?;
-        let path = Path::new(&self.temp).join(format!("aula-{:016x}", u64::from_ne_bytes(random)));
-        make_folder(&*self.files, &path)?;
-        Ok(WorkFolder { files: &*self.files, path })
+        Ok(WorkFolder::new(&*self.files, &self.temp)?)
     }
 
     /// Checks the video `id`, with each open move an error: the end of the check, and the script of each chapter.
@@ -264,7 +222,9 @@ impl Checking {
         // The rest takes long: the person reads the warnings before it.
         self.say(&lines)?;
         self.may_change()?;
-        self.run_ffmpeg(&["-version".to_owned()])?;
+        let command_of = || self.ffmpeg();
+        let ffmpeg = Ffmpeg { command: &command_of, stop: &self.stop };
+        ffmpeg.starts()?;
 
         let work = self.work_folder()?;
         let narrated = self.narrated(&cues)?;
@@ -299,7 +259,7 @@ impl Checking {
                 length: timeline.chapter.samples as u32,
             })
             .collect();
-        let sound = aula_media::float_wav(&join(&parts), music::RATE as u32);
+        let sound = join(&parts);
 
         let format = VideoFormat::new(command.resolution, command.fps);
         let (timelines, scenes): (Vec<_>, Vec<_>) = chapters.into_iter().unzip();
@@ -307,51 +267,26 @@ impl Checking {
             timelines.into_iter().map(|one| Timed::Drawn(one.chapter)).collect();
         let all = captioned(&timelines, format.fps.into(), FrontEnd::of(language));
         let clips = all.video.chapters.iter().flat_map(|chapter| &chapter.clips).map(|clip| {
-            move || {
-                let file = self.project.file(&clip.path)?;
-                let picture = clip.image.as_ref().map(|image| self.project.file(image));
-                let heard = self.probed(&file)?.sound();
-                Ok(ClipFile { file, picture: picture.transpose()?, heard })
-            }
+            let picture = clip.image.as_ref().map(|image| self.project.file(image));
+            Ok((self.project.file(&clip.path)?, picture.transpose()?))
         });
-        let clips = self.at_once(clips.collect())?;
-        let plan = export_plan(
-            &all,
-            &ExportOptions {
-                work: &work.path.to_string_lossy(),
-                out: &out,
-                chapters: &names,
-                format,
-                captions: command.captions,
-                look: &look,
-                background: &background,
-                language,
-                clips: &clips,
-            },
-        );
-        self.write(&plan.audio, &sound)?;
-        let size = (format.width as u16, format.height as u16);
-        let videos = plan.chapters.iter().zip(&scenes).map(|(chapter, scene)| {
-            let stop = &self.stop;
-            move || {
-                let mut ffmpeg = self.ffmpeg(&QUIET)?;
-                ffmpeg.args(&chapter.ffmpeg);
-                Ok(started(clip(scene, chapter, size, Encoder { ffmpeg, stop })?)?.passed()?)
-            }
-        });
-        self.at_once(videos.collect())?;
-        make_folder(&*self.files, Path::new(&out).parent().unwrap_or(Path::new("/")))?;
-        self.write(&plan.concat.0, plan.concat.1.as_bytes())?;
-        self.write(&plan.captions.0, plan.captions.1.as_bytes())?;
-        self.run_ffmpeg(&plan.ffmpeg)?;
-        let seconds = self.probed(&out)?.seconds(&out)?;
-        export_sync(&out, seconds, all.video.end.seconds, format.fps)?;
+        let film = Film {
+            names: &names,
+            scenes: &scenes,
+            times: &all,
+            sound: &sound,
+            clips: clips.collect::<Result<_, Failure>>()?,
+            look: &look,
+            background: &background,
+            language,
+        };
+        let file = Mp4 { out: &out, format, captions: command.captions };
+        let works = self.works()?;
+        let Made { seconds, srt } =
+            file.write(film, &*self.files, &work, &ffmpeg, &works, &|_| {})?;
         let music = look.music.as_ref().map(|music| music.track.as_str());
         let mut lines = vec![result_line(&out, seconds, asked, music)];
-        if let Some(srt) = plan.srt {
-            self.write(&srt, plan.captions.1.as_bytes())?;
-            lines.push(srt);
-        }
+        lines.extend(srt);
         Ok(CheckEnd { lines, ok: true })
     }
 }
