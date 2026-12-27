@@ -125,6 +125,12 @@ mod tests {
             ("10,", "0,", "cache.speech.maxGigabytes is 0, but it must be larger than 0"),
             ("10,", "-1,", "cache.speech.maxGigabytes is -1, but it must be larger than 0"),
             ("90 }", "2 }", "cache.speech.unusedDays is 2, but it must be 3 or more"),
+            ("\"exportDays\"", "// \"exportDays\"", "limits: missing field `exportDays`"),
+            (
+                "AtOnce\": 16",
+                "AtOnce\": 0",
+                "limits.speechRequestsAtOnce: invalid value: integer `0`",
+            ),
         ] {
             assert!(example.contains(from));
             fs::write(&path, example.replace(from, to)).unwrap();

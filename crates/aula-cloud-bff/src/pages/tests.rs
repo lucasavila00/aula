@@ -84,12 +84,7 @@ fn settings(access: Access, git_build_url: Url) -> Settings {
         video_language: NarrationLanguage::En,
         access,
         git_build_url,
-        limits: Limits {
-            git_tokens_per_person_per_hour: NonZeroU32::MIN,
-            mcp_tool_calls_per_person_per_hour: NonZeroU32::MIN,
-            builds_per_person_per_hour: NonZeroU32::MIN,
-            builds_at_once: NonZeroU32::MIN,
-        },
+        limits: Limits { mcp_tool_calls_per_person_per_hour: NonZeroU32::MIN, ..limits(1) },
         cdn_url: Url::parse(aula_cdn::HOSTED_ORIGIN).unwrap(),
     }
 }

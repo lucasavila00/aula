@@ -40,8 +40,15 @@ pub async fn build(
     say: Say<'_>,
 ) -> Result<(PathBuf, Read), BuildFailure> {
     let (out, temp) = (work.path().join(OUT), work.path().join(TEMP));
-    let made = temp.clone();
-    work.blocking(move || Ok(fs::create_dir(made)?)).await?;
+    // The home folder of the program is `temp`: this is its settings file.
+    let config = temp.join(".config/aula");
+    let at_once = install.speech_requests_at_once;
+    let settings = format!(r#"{{ "limits": {{ "speechRequestsAtOnce": {at_once} }} }}"#);
+    let written = move || {
+        fs::create_dir_all(&config)?;
+        Ok(fs::write(config.join("config.jsonc"), settings)?)
+    };
+    work.blocking(written).await?;
     let app = install.app.origin().ascii_serialization();
     let speech = speech.into_iter().flat_map(|url| ["--speech-server".into(), url.as_str().into()]);
     let args = [

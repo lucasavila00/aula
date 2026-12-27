@@ -24,6 +24,7 @@
 //! 3. If what a host does with it changes, correct `docs/contracts/build-play.md`. It does not copy the types.
 
 pub mod aula_json;
+pub mod settings_file;
 
 use std::collections::BTreeMap;
 use std::fmt;

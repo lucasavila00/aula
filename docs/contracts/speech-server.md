@@ -61,13 +61,16 @@ curl http://localhost:8080/speech -o speech.wav \
 | Answer | Meaning | What aula does |
 | --- | --- | --- |
 | `200`, `audio/wav` | The sound: 16-bit PCM, one channel, with the sample rate in the header | Keeps it |
-| `429` | Too many requests. `Retry-After` can give the seconds to wait. | Asks again, for 2 minutes at most |
+| `429` | Too many requests. `Retry-After` can give the seconds to wait. | Asks again. The waits for one sentence are 2 minutes at most together |
+| `202` | The sentence waits for its turn in the server. `Retry-After` can give the seconds to wait. | Asks again, with no limit: a full server is no error |
 | `422` and a text | The provider refuses this sentence | Stops the build, and shows the sentence and the text to the author |
 | `410` and a text; for `GET /voices`, also `404` | The URL has expired, or the server does not know it | Stops the command, shows the text, and says to ask for a new URL |
 | Each other status, and a text | An error of the server | Stops the command, and shows the text. It is for the person who runs the server. |
 
-- **aula asks again only after a `429`.** After another error, the provider can already have taken the money for the sentence.
-- aula asks for 8 sentences at most at the same time.
+- **aula asks again only after a `429` or a `202`.** After another answer, the provider can already have taken the money for the sentence.
+- With no `Retry-After`, aula asks again after 5 seconds.
+- aula waits for 5 minutes for an answer.
+- aula asks for some sentences at the same time: `limits.speechRequestsAtOnce` of [the settings of aula-cloud](../cloud/install.md#the-settings), or of [the computer](../../packages/aula-method/reference/cli.md#a-voice-that-is-not-of-aula).
 - aula finds the times of the words, changes the sample rate and removes the silence at the start and the end. The server does none of this.
 
 ## The security
@@ -86,6 +89,8 @@ Only the git + build server of aula-cloud asks the server of `speechServerUrl`. 
 | A person with a [narration URL](../adr/65-two-access-levels.md#a-narration-url) | `<app>/speech/<secret>`. The secret is the access: the request needs no sign-in. |
 
 - It gives [the sound that it has](#the-speech-that-is-kept). For a new sentence, it asks the server one time. It does not ask again after a `429`: aula does that.
+- The builds and the narration URLs together ask for `limits.speechRequestsAtOnce` sentences at the same time. Each build and each narration URL gets a turn before another one gets its next one.
+- A sentence that waits for its turn for 30 seconds gets the answer `202`. So the wait never looks like a speech server that gives no answer.
 - Each other answer of the server goes back with its status, its text and its `Retry-After`. The status is `502` when the server gives no answer, and `404` when its list does not have the voice.
 - A new sentence adds to the numbers of the build or of the narration URL.
 

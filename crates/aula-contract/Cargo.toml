@@ -10,6 +10,7 @@ license.workspace = true
 [dependencies]
 aula-diagnostic.workspace = true
 aula-typescript.workspace = true
+jsonc-parser.workspace = true
 # The JSON Schema of a type in an answer of the MCP server of aula-cloud.
 schemars = { version = "1", optional = true }
 serde = { version = "1", features = ["derive"] }

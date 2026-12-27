@@ -19,9 +19,8 @@ pub(crate) const HOOK_EMAIL: &str = "AULA_GIT_EMAIL";
 pub(crate) const VERDICT: &str = "AULA_GIT_VERDICT";
 /// The variable with the path of the file of the heads: a line of `heads_text` for each `Head`.
 pub(crate) const HEADS: &str = "AULA_GIT_HEADS";
-
-/// The most bytes that a file can have.
-const FILE_LIMIT: u64 = 50_000_000;
+/// The variable with the most megabytes that a file can have.
+pub(crate) const FILE_LIMIT: &str = "AULA_GIT_MAX_FILE_MEGABYTES";
 
 /// A commit that was the newest one of a push, and its draft.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -116,13 +115,14 @@ fn check() -> io::Result<bool> {
     let mut input = String::new();
     io::stdin().read_to_string(&mut input)?;
     let heads = fs::read_to_string(variable(HEADS)?)?;
-    let verdict = verdict(&input, &variable(HOOK_EMAIL)?, &heads)?;
+    let most = variable(FILE_LIMIT)?.parse().map_err(io::Error::other)?;
+    let verdict = verdict(&input, &variable(HOOK_EMAIL)?, &heads, most)?;
     verdict.write(Path::new(&variable(VERDICT)?))?;
     Ok(matches!(verdict, Verdict::Accepted(_)))
 }
 
-/// The rules of a push (`docs/contracts/git.md`). `input` has one line for each ref.
-fn verdict(input: &str, email: &str, heads: &str) -> io::Result<Verdict> {
+/// The rules of a push (`docs/contracts/git.md`). `input` has one line for each ref. A file can have `most` megabytes.
+fn verdict(input: &str, email: &str, heads: &str, most: u32) -> io::Result<Verdict> {
     let refused = |reason: &str| Ok(Verdict::Refused(reason.to_owned()));
     let mut lines = input.lines();
     let (Some(line), None) = (lines.next(), lines.next()) else {
@@ -191,24 +191,23 @@ fn verdict(input: &str, email: &str, heads: &str) -> io::Result<Verdict> {
             "This commit is already {owner}.\nMake a commit first, then push the new draft."
         )));
     }
-    if let Some(path) = large_file(&git, new)? {
+    if let Some(path) = large_file(&git, new, most)? {
         return Ok(Verdict::Refused(format!(
-            "`{path}` has more than {} MB: make it smaller, and take it out of each commit of this push.",
-            FILE_LIMIT / 1_000_000
+            "`{path}` has more than {most} MB (maxFileMegabytes): make it smaller, and take it out of each commit of this push."
         )));
     }
     Ok(Verdict::Accepted(moved))
 }
 
-/// The path of a file above the limit in the commits that no ref has yet. A file that a
+/// The path of a file with more than `most` megabytes in the commits that no ref has yet. A file that a
 /// later commit deletes counts too: git keeps it.
-fn large_file(git: &Git<'_>, new: &CommitId) -> io::Result<Option<String>> {
+fn large_file(git: &Git<'_>, new: &CommitId, most: u32) -> io::Result<Option<String>> {
     let list = |options: &[&str]| {
         let args = [&["rev-list", "--objects"], options, &[new.as_str(), "--not", "--all"]];
         git.run(&args.concat(), "")
     };
     // The filter leaves out each file of this size or more, and git prints its id after a `~`.
-    let filter = format!("--filter=blob:limit={}", FILE_LIMIT + 1);
+    let filter = format!("--filter=blob:limit={}", u64::from(most) * 1_000_000 + 1);
     let listed = list(&[&filter, "--filter-print-omitted"])?;
     let Some(id) = listed.lines().find_map(|line| line.strip_prefix('~')) else {
         return Ok(None);
