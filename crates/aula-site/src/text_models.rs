@@ -8,7 +8,7 @@ use aula_contract::PinnedFile;
 
 /// English: the model, its license and its notice.
 const EN: &[Pin] = &[
-    hosted("c61bcbd4a57c0755b5ac417d077861b0b0783667a8513d4dda991e84f3d00274"),
+    hosted("f1feaf10e1671da490c573eed51951fc964d2127d4d41fce47564ac506f847eb"),
     hosted("3b2890eacd851373001c4a14623458e3adaf1b1967939aa9c38a318e28d61c00"),
     hosted("e5d05fdf9fccd2272eac0b6cd973bb68e2de7544a9586db7c31707e106505e90"),
 ];

@@ -37,7 +37,7 @@ The list of videos is in index.ts.	ðə lˈɪst əv vˈɪdiəʊz ɪz ɪn ˈɪnd�
 Put the settings in config.json.	pˈʊt ðə sˈɛtɪŋz ɪn kˈɒnfɪɡ dˈɒt ʤˈeɪsən.	
 Every repository has one aula.json at the top.	ˈɛvəɹi ɹɪpˈɒzɪtəɹi hˈæz wˈʌn ˈɔːlə dˈɒt ʤˈeɪsən ət ðə tˈɒp.	
 Read package.json to find the scripts.	ɹˈiːd pˈækɪʤ dˈɒt ʤˈeɪsən tə fˈaɪnd ðə skɹˈɪpts.	
-Do not edit pnpm-lock.yaml by hand.	du nˈɒt ˈɛdɪt pˌiːˌɛnpˌiːˈɛm lˈɒk dˈɒt jˈæməl baɪ hˈænd.	
+Do not edit pnpm-lock.yaml by hand.	du nˈɒt ˈɛdɪt pˌiːˌɛnpˌiːˈɛm-lˈɒk dˈɒt jˈæməl baɪ hˈænd.	
 Cargo.toml names each crate.	kˈɑːɡˌəʊ dˈɒt tˈɒməl nˈeɪmz ˈiːʧ kɹˈeɪt.	
 Commit Cargo.lock with the change.	kəmˈɪt kˈɑːɡˌəʊ dˈɒt lˈɒk wɪð ðə ʧˈeɪnʤ.	
 The styles are in theme.css.	ðə stˈaɪlz ɑː ɪn θˈiːm dˈɒt sˌiːˌɛsˈɛs.	
@@ -57,7 +57,7 @@ The secret is in local.env, not in Git.	ðə sˈiːkɹɪt ɪz ɪn lˈəʊkəl d�
 The rows are in train.jsonl, one on each line.	ðə ɹˈəʊz ɑː ɪn tɹˈeɪn dˈɒt ʤˌeɪsənˈɛl, wˈʌn ɒn ˈiːʧ lˈaɪn.	
 Unpack photos.zip in a new folder.	ʌnpˈæk fˈəʊtˌəʊz dˈɒt zˈɪp ɪn ə njˈuː fˈəʊldə.	
 The error came from render.rs, near the end.	ði ˈɛɹə kˈeɪm fɹəm ɹˈɛndə dˈɒt ˌɑːˈɛs, nˈɪə ði ˈɛnd.	
-Open scene-two.tsx in the editor.	ˈəʊpən sˈiːn tˈuː dˈɒt tˌiːˌɛsˈɛks ɪn ði ˈɛdɪtə.	
+Open scene-two.tsx in the editor.	ˈəʊpən sˈiːn-tˈuː dˈɒt tˌiːˌɛsˈɛks ɪn ði ˈɛdɪtə.	
 Visit example.com for the full guide.	vˈɪzɪt ɪɡzˈɑːmpəl dˈɒt kˈɒm fə ðə fˈʊl ɡˈaɪd.	
 The docs are on github.com.	ðə dˈɒks ɑː ɒn ɡˈɪthʌb dˈɒt kˈɒm.	
 You can find the package on npmjs.com.	ju kən fˈaɪnd ðə pˈækɪʤ ɒn ˌɛnpˌiːˌɛmʤˌeɪˈɛs dˈɒt kˈɒm.	
@@ -179,7 +179,7 @@ Nobody reads the log until it breaks.	nˈəʊbədi ɹˈiːdz ðə lˈɒɡ ʌntˈ
 Our data has two holes in it.	aʊə dˈeɪtə hˈæz tˈuː hˈəʊlz ɪn ɪt.	
 The tilde points to your home folder.	ðə tˈɪldə pˈɔɪnts tə jɔː hˈəʊm fˈəʊldə.	
 The rhythm of the voice follows the commas.	ðə ɹˈɪðəm əv ðə vˈɔɪs fˈɒləʊz ðə kˈɒməz.	
-Two threads read the same buffer.	tˈuː θɹˈɛdz ɹˈiːd ðə sˈeɪm bˈʌfə.	
+Two threads read the same buffer.	tˈuː θɹˈɛdz ɹˈiːd ðə sˈeɪm bˈʌfə.	unsure read ɹˈiːd
 The script read the wrong file last night.	ðə skɹˈɪpt ɹˈɛd ðə ɹˈɒŋ fˈaɪl lˈɑːst nˈaɪt.	
 The cache holds the last ten answers.	ðə kˈæʃ hˈəʊldz ðə lˈɑːst tˈɛn ˈɑːnsəz.	
 A semaphore lets two workers in.	ə sˈɛməfˌɔː lˈɛts tˈuː wˈɜːkəz ɪn.	
@@ -187,11 +187,11 @@ The daemon wakes up each minute.	ðə dˈiːmən wˈeɪks ˈʌp ˈiːʧ mˈɪnɪ
 The hash of the file is in the manifest.	ðə hˈæʃ əv ðə fˈaɪl ɪz ɪn ðə mˈænɪfɛst.	
 Emacs opens the same file with other colours.	ˈiːmæks ˈəʊpənz ðə sˈeɪm fˈaɪl wɪð ˈʌðə kˈʌləz.	
 The Raspberry Pi in the kitchen runs Debian.	ðə ɹˈɑːzbəɹi pˈaɪ ɪn ðə kˈɪʧən ɹˈʌnz dˈɛbiən.	
-Ubuntu ships a new kernel in April.	ʊbˈʊntuː ʃˈɪps ə njˈuː kˈɜːnəl ɪn ˈeɪpɹəl.	
+Ubuntu ships a new kernel in April.	ʊbˈʊntuː ʃˈɪps ə njˈuː kˈɜːnəl ɪn ˈeɪpɹəl.	unsure ships ʃˈɪps
 The MP4 plays in every browser.	ði ˌɛmpˈiː fˈɔː plˈeɪz ɪn ˈɛvəɹi bɹˈaʊzə.	
 Export it as an MP3 for the radio.	ɪkspˈɔːt ɪt əz ən ˌɛmpˈiː θɹˈiː fə ðə ɹˈeɪdɪˌəʊ.	
 A 4K screen has four times the pixels.	ə fˈɔː kˈeɪ skɹˈiːn hˈæz fˈɔː tˈaɪmz ðə pˈɪksəlz.	
-UTF-8 can write every letter.	jˌuːtˌiːˈɛf ˈeɪt kən ɹˈaɪt ˈɛvəɹi lˈɛtə.	
+UTF-8 can write every letter.	jˌuːtˌiːˈɛf-ˈeɪt kən ɹˈaɪt ˈɛvəɹi lˈɛtə.	
 The S3 bucket is empty.	ði ˈɛs θɹˈiː bˈʌkɪt ɪz ˈɛmpti.	
 Unicode has a number for each character.	jˈuːnɪkəʊd hˈæz ə nˈʌmbə fə ˈiːʧ kˈæɹɪktə.	
 Merge the branch when the checks pass.	mˈɜːʤ ðə bɹˈɑːnʧ wɛn ðə ʧˈɛks pˈɑːs.	
@@ -309,7 +309,7 @@ Move the value from A to B.	mˈuːv ðə vˈæljuː fɹəm ˈeɪ tə bˈiː.
 A and B	ˈeɪ ənd bˈiː	
 We compare A and B.	wi kəmpˈɛə ˈeɪ ənd bˈiː.	
 Print it on A4 paper.	pɹˈɪnt ɪt ɒn ˈeɪ fˈɔː pˈeɪpə.	
-He passed his A-levels.	hi pˈɑːst hɪz ˈeɪ lˈɛvəlz.	
+He passed his A-levels.	hi pˈɑːst hɪz ˈeɪ-lˈɛvəlz.	
 The team chose A, because it is faster.	ðə tˈiːm ʧˈəʊz ˈeɪ, bɪkˈɒz ɪt ɪz fˈɑːstə.	
 Option B is faster.	ˈɒpʃən bˈiː ɪz fˈɑːstə.	
 Option B	ˈɒpʃən bˈiː	
@@ -475,13 +475,13 @@ Trail H goes through the forest.	tɹˈeɪl ˈeɪʧ ɡˈəʊz θɹˈuː ðə fˈ�
 We walked along trail H	wi wˈɔːkt əlˈɒŋ tɹˈeɪl ˈeɪʧ	
 We met at kiosk H this morning.	wi mˈɛt ət kˈiːɒsk ˈeɪʧ ðˈɪs mˈɔːnɪŋ.	
 Kiosk H	kˈiːɒsk ˈeɪʧ	
-The books on shelf I are old.	ðə bˈʊks ɒn ʃˈɛlf ˈaɪ ɑː ˈəʊld.	
+The books on shelf I are old.	ðə bˈʊks ɒn ʃˈɛlf ˈaɪ ɑː ˈəʊld.	unsure I ˈaɪ
 Shelf I	ʃˈɛlf ˈaɪ	
 Put the cups on tray I now.	pˈʊt ðə kˈʌps ɒn tɹˈeɪ aɪ nˈaʊ.	
 Put the cups on tray I	pˈʊt ðə kˈʌps ɒn tɹˈeɪ ˈaɪ	
 The train leaves from platform I at noon.	ðə tɹˈeɪn lˈiːvz fɹəm plˈætfˌɔːm ˈaɪ ət nˈuːn.	
 Platform I	plˈætfˌɔːm ˈaɪ	
-Lane I was slower today.	lˈeɪn ˈaɪ wəz slˈəʊə tədˈeɪ.	
+Lane I was slower today.	lˈeɪn aɪ wəz slˈəʊə tədˈeɪ.	
 We drove in lane I	wi dɹˈəʊv ɪn lˈeɪn ˈaɪ	
 The patients in wing I sleep well.	ðə pˈeɪʃənts ɪn wˈɪŋ aɪ slˈiːp wˈɛl.	
 Wing I	wˈɪŋ ˈaɪ	
@@ -491,7 +491,7 @@ My coat is in locker I near the door.	maɪ kˈəʊt ɪz ɪn lˈɒkə aɪ nˈɪə
 My coat is in locker I	maɪ kˈəʊt ɪz ɪn lˈɒkə ˈaɪ	
 Barrel I holds more water.	bˈæɹəl ˈaɪ hˈəʊldz mˈɔː wˈɔːtə.	
 Barrel I	bˈæɹəl ˈaɪ	
-Trail I goes through the forest.	tɹˈeɪl ˈaɪ ɡˈəʊz θɹˈuː ðə fˈɒɹɪst.	
+Trail I goes through the forest.	tɹˈeɪl aɪ ɡˈəʊz θɹˈuː ðə fˈɒɹɪst.	
 We walked along trail I	wi wˈɔːkt əlˈɒŋ tɹˈeɪl ˈaɪ	
 We met at kiosk I this morning.	wi mˈɛt ət kˈiːɒsk aɪ ðˈɪs mˈɔːnɪŋ.	
 Kiosk I	kˈiːɒsk ˈaɪ	
@@ -499,7 +499,7 @@ The books on shelf J are old.	ðə bˈʊks ɒn ʃˈɛlf ʤˈeɪ ɑː ˈəʊld.
 Shelf J	ʃˈɛlf ʤˈeɪ	
 Put the cups on tray J now.	pˈʊt ðə kˈʌps ɒn tɹˈeɪ ʤˈeɪ nˈaʊ.	
 Put the cups on tray J	pˈʊt ðə kˈʌps ɒn tɹˈeɪ ʤˈeɪ	
-The train leaves from platform J at noon.	ðə tɹˈeɪn lˈiːvz fɹəm plˈætfˌɔːm ʤˈeɪ ət nˈuːn.	
+The train leaves from platform J at noon.	ðə tɹˈeɪn lˈiːvz fɹəm plˈætfˌɔːm ʤˈeɪ ət nˈuːn.	unsure at ət
 Platform J	plˈætfˌɔːm ʤˈeɪ	
 Lane J was slower today.	lˈeɪn ʤˈeɪ wəz slˈəʊə tədˈeɪ.	
 We drove in lane J	wi dɹˈəʊv ɪn lˈeɪn ʤˈeɪ	
@@ -591,7 +591,7 @@ My coat is in locker N near the door.	maɪ kˈəʊt ɪz ɪn lˈɒkə ˈɛn nˈɪ
 My coat is in locker N	maɪ kˈəʊt ɪz ɪn lˈɒkə ˈɛn	
 Barrel N holds more water.	bˈæɹəl ˈɛn hˈəʊldz mˈɔː wˈɔːtə.	
 Barrel N	bˈæɹəl ˈɛn	
-Trail N goes through the forest.	tɹˈeɪl ˈɛn ɡˈəʊz θɹˈuː ðə fˈɒɹɪst.	
+Trail N goes through the forest.	tɹˈeɪl ˈɛn ɡˈəʊz θɹˈuː ðə fˈɒɹɪst.	unsure goes ɡˈəʊz
 We walked along trail N	wi wˈɔːkt əlˈɒŋ tɹˈeɪl ˈɛn	
 We met at kiosk N this morning.	wi mˈɛt ət kˈiːɒsk ˈɛn ðˈɪs mˈɔːnɪŋ.	
 Kiosk N	kˈiːɒsk ˈɛn	
@@ -1089,7 +1089,7 @@ It is a 'quoted' word, not the 'end of "it"'.	ɪt ɪz ə "kwˈəʊtɪd" wˈɜːd
 Wait... what? Yes -- that is it--really.	wˈeɪt… wˈɒt? jˈɛs — ðˈæt ɪz ɪt — ɹˈɪəli.	
 Mr. Smith and Mrs. Jones met Ms. Lee. (Mr. Brown was late.)	mˈɪstə smˈɪθ ənd mˈɪsɪz ʤˈəʊnz mˈɛt mˈɪz lˈiː. (mˈɪstə bɹˈaʊn wəz lˈeɪt.)	
 The range is 10–20, or 10 – 20, or 10 - 20.	ðə ɹˈeɪnʤ ɪz tˈɛn — twˈɛnti, ɔː tˈɛn — twˈɛnti, ɔː tˈɛn — twˈɛnti.	
-A - - b --- c ---- d.	ˈeɪ ˈaɪ— pbˈiː—sˈiː — dˈiː.	unsure A ˈeɪ|unsure b pbˈiː—sˈiː|unsure c pbˈiː—sˈiː
+A - - b --- c ---- d.	ˈeɪ — ˈaɪ-pbˈiː —sˈiː — dˈiː.	unsure c sˈiː
 He said "Stop!" Then he left. "Why?" she asked. e.g. this one.	hi sˈɛd "stˈɒp!" ðˈɛn hi lˈɛft. "wˈaɪ?" ʃi ˈɑːskt. fə ɪɡzˈɑːmpəl ðˈɪs wˈʌn.	
 “Curly quotes,” he said, “are common.”	“kˈɜːli kwˈəʊts,” hi sˈɛd, “ɑː kˈɒmən.”	
 A soft­hyphen and a zero​width space.	ə sˈɒfθˌaɪfən ənd ə zˈɪəɹəʊɪdθ spˈeɪs.	new softhyphen sˈɒfθˌaɪfən|new zerowidth zˈɪəɹəʊɪdθ
@@ -1097,13 +1097,13 @@ Café, naïve, über, façade, jalapeño and Zürich.	kˈæfeɪ, nˌaɪˈiːv, �
 What is x² + y³? It is 5°C, ½ of £3.50 or €20, about 50%.	wˈɒt ɪz ˈɛks skwˈɛəd plˈʌs wˈaɪ kjˈuːbd? ɪt ɪz fˈaɪv dɪɡɹˈiːz sˈɛlsiəs, ə hˈɑːf əv θɹˈiː pˈaʊndz ənd fˈɪfti pˈɛns ɔː twˈɛnti jˈʊəɹəʊz, əbˈaʊt fˈɪfti pəsˈɛnt.	
 Tabs and   many    spaces .	tˈæbz ənd mˈɛni spˈeɪsɪz .	
 “Is it?” “It is!” … “Good.”	“ɪz ɪt?” “ɪt ˈɪz!” … “ɡˈʊd.”	
-I like 日本語 and Привет, and emoji 🙂 too.	aɪ lˈaɪk ˈaɪˈəʊˈɑː ənd ˈæ, ənd ɪmˈəʊʤi tˈuː.	new 日本語 ˈaɪˈəʊˈɑː|new Привет ˈæ
+I like 日本語 and Привет, and emoji 🙂 too.	aɪ lˈaɪk ˈɛt ənd ˌaɪˌeɪdˈeɪ, ə nd ɪmˈəʊʤi tˈuː.	new 日本語 ˈɛt|new Привет ˌaɪˌeɪdˈeɪ|unsure and nd
 Rock 'n' roll in the '90s, and the dogs' owner's.	ɹˈɒk "ˈɛn" ɹˈəʊl ɪn ðə "nˈaɪntiz, ənd ðə dˈɒɡz" ˈəʊnəz.	
 'Twas the night. The cat's 'meow'!	"twəz ðə nˈaɪt. ðə kˈæts mɪˈaʊ"!	
 no capital here. and here. But here.	nˈəʊ kˈæpɪtəl hˈɪə. ənd hˈɪə. bət hˈɪə.	
 The router, the lead pipe, and the lead singer read the record.	ðə ɹˈuːtə, ðə lˈɛd pˈaɪp, ənd ðə lˈiːd sˈɪŋə ɹˈɛd ðə ɹˈɛkɔːd.	
-Bass's record; Reading's wound; the "minute" details; LEAD; US; us.	bˈæsɪz ɹˈɛkɔːd; ɹˈiːdɪŋz wˈuːnd; ðə "mˈɪnɪt" dˈiːteɪlz; lˈiːd; jˌuːˈɛs; ʌs.	
-I will present the present, and object to the object.	aɪ wɪl pɹɪzˈɛnt ðə pɹˈɛzənt, ənd əbʤˈɛkt tə ði ˈɒbʤɛkt.	unsure object əbʤˈɛkt
+Bass's record; Reading's wound; the "minute" details; LEAD; US; us.	bˈæsɪz ɹˈɛkɔːd; ɹˈiːdɪŋz wˈuːnd; ðə "mˈɪnɪt" dˈiːteɪlz; lˈiːd; jˌuːˈɛs; ʌs.	unsure LEAD lˈiːd
+I will present the present, and object to the object.	aɪ wɪl pɹɪzˈɛnt ðə pɹˈɛzənt, ənd əbʤˈɛkt tə ði ˈɒbʤɛkt.	
 ...		
 —		
 "		
@@ -1114,7 +1114,7 @@ The animation is code, with one function for each show. Each function draws the 
 The chapters are independent now, so several agents can animate them in parallel. Each chapter starts as soon as the review passes its text.	ðə ʧˈæptəz ɑː ˌɪndɪpˈɛndənt nˈaʊ, sˈəʊ sˈɛvəɹəl ˈeɪʤənts kən ˈænɪmeɪt ðəm ɪn pˈæɹəlˌɛl. ˈiːʧ ʧˈæptə stˈɑːts əz sˈuːn əz ðə ɹɪvjˈuː pˈɑːsɪz ɪts tˈɛkst.	
 aula reads each chapter and reports what a program can find. Here a label sits outside the safe area, too near the edge of the frame. The agent moves the label back inside, and the red mark goes away.	ˈɔːlə ɹˈiːdz ˈiːʧ ʧˈæptə ənd ɹɪpˈɔːts wˈɒt ə pɹˈəʊɡɹˌæm kən fˈaɪnd. hˈɪə ə lˈeɪbəl sˈɪts aʊtsˈaɪd ðə sˈeɪf ˈɛəɹiə, tˈuː nˈɪə ði ˈɛʤ əv ðə fɹˈeɪm. ði ˈeɪʤənt mˈuːvz ðə lˈeɪbəl bˈæk ɪnsˈaɪd, ənd ðə ɹˈɛd mˈɑːk ɡˈəʊz əwˈeɪ.	
 aula preview draws one still of each move, and sheets of frames every half second. A second agent compares each still with its note, and sends a failed move back to the code.	ˈɔːlə pɹˈiːvjˌuː dɹˈɔːz wˈʌn stˈɪl əv ˈiːʧ mˈuːv, ənd ʃˈiːts əv fɹˈeɪmz ˈɛvəɹi hˈɑːf sˈɛkənd. ə sˈɛkənd ˈeɪʤənt kəmpˈɛəz ˈiːʧ stˈɪl wɪð ɪts nˈəʊt, ənd sˈɛndz ə fˈeɪld mˈuːv bˈæk tə ðə kˈəʊd.	
-The script states only what the sources say. The person can give the sources: files, a folder, links or a text. With only a subject, the agent researches first, and saves word-for-word extracts in the notes folder.	ðə skɹˈɪpt stˈeɪts ˈəʊnli wˈɒt ðə sˈɔːsɪz sˈeɪ. ðə pˈɜːsən kən ɡˈɪv ðə sˈɔːsɪz: fˈaɪlz, ə fˈəʊldə, lˈɪŋks ɔː ə tˈɛkst. wɪð ˈəʊnli ə sˈʌbʤɪkt, ði ˈeɪʤənt ɹɪsˈɜːʧɪz fˈɜːst, ənd sˈeɪvz wˈɜːd fə wˈɜːd ˈɛkstɹˌækts ɪn ðə nˈəʊts fˈəʊldə.	
+The script states only what the sources say. The person can give the sources: files, a folder, links or a text. With only a subject, the agent researches first, and saves word-for-word extracts in the notes folder.	ðə skɹˈɪpt stˈeɪts ˈəʊnli wˈɒt ðə sˈɔːsɪz sˈeɪ. ðə pˈɜːsən kən ɡˈɪv ðə sˈɔːsɪz: fˈaɪlz, ə fˈəʊldə, lˈɪŋks ɔː ə tˈɛkst. wɪð ˈəʊnli ə sˈʌbʤɪkt, ði ˈeɪʤənt ɹɪsˈɜːʧɪz fˈɜːst, ənd sˈeɪvz wˈɜːd-fə-wˈɜːd ˈɛkstɹˌækts ɪn ðə nˈəʊts fˈəʊldə.	
 Each paragraph of the script names the files it comes from. A sentence with no source has no thread, so the agent removes it. A video is only as correct as its sources.	ˈiːʧ pˈæɹəɡɹˌɑːf əv ðə skɹˈɪpt nˈeɪmz ðə fˈaɪlz ɪt kˈʌmz fɹɒm. ə sˈɛntəns wɪð nˈəʊ sˈɔːs hˈæz nˈəʊ θɹˈɛd, sˈəʊ ði ˈeɪʤənt ɹɪmˈuːvz ɪt. ə vˈɪdiəʊ ɪz ˈəʊnli əz kəɹˈɛkt əz ɪts sˈɔːsɪz.	
 Research stops when each question of the video has a source. A question with no source is a gap, so the script leaves it out. The agent lists each gap for the person.	ɹˈiːsɜːʧ stˈɒps wɛn ˈiːʧ kwˈɛsʧən əv ðə vˈɪdiəʊ hˈæz ə sˈɔːs. ə kwˈɛsʧən wɪð nˈəʊ sˈɔːs ɪz ə ɡˈæp, sˈəʊ ðə skɹˈɪpt lˈiːvz ɪt ˈaʊt. ði ˈeɪʤənt lˈɪsts ˈiːʧ ɡˈæp fə ðə pˈɜːsən.	
 The narrator speaks every say, and its voice is the clock of the chapter. aula knows when each word starts.	ðə nəɹˈeɪtə spˈiːks ˈɛvəɹi sˈeɪ, ənd ɪts vˈɔɪs ɪz ðə klˈɒk əv ðə ʧˈæptə. ˈɔːlə nˈəʊz wɛn ˈiːʧ wˈɜːd stˈɑːts.	
@@ -1138,7 +1138,7 @@ aula check runs the moves in order with every rule. It needs no word times, and 
 A move can also give its length in seconds. A move longer than its say makes the narration wait. Preview warns when the narration waits for one second or more.	ə mˈuːv kən ˈɔːlsəʊ ɡˈɪv ɪts lˈɛŋθ ɪn sˈɛkəndz. ə mˈuːv lˈɒŋɡə ðən ɪts sˈeɪ mˈeɪks ðə nəɹˈeɪʃən wˈeɪt. pɹˈiːvjˌuː wˈɔːnz wɛn ðə nəɹˈeɪʃən wˈeɪts fə wˈʌn sˈɛkənd ɔː mˈɔː.	
 Preview draws the frames with a second WebAssembly component, the renderer. The renderer makes each frame a PNG image.	pɹˈiːvjˌuː dɹˈɔːz ðə fɹˈeɪmz wɪð ə sˈɛkənd wˈɛbəsˌɛmbli kəmpˈəʊnənt, ðə ɹˈɛndəɹə. ðə ɹˈɛndəɹə mˈeɪks ˈiːʧ fɹˈeɪm ə pˌiːˌɛnʤˈiː ˈɪmɪʤ.	
 Each chapter draws in its own Node child process. That process saves each image as a file.	ˈiːʧ ʧˈæptə dɹˈɔːz ɪn ɪts ˈəʊn nˈəʊd ʧˈaɪld pɹˈəʊsˌɛs. ðˈæt pɹˈəʊsˌɛs sˈeɪvz ˈiːʧ ˈɪmɪʤ əz ə fˈaɪl.	
-Preview draws only the frames that a review needs, one at each move and one each half second.	pɹˈiːvjˌuː dɹˈɔːz ˈəʊnli ðə fɹˈeɪmz ðət ə ɹɪvjˈuː nˈiːdz, wˈʌn ət ˈiːʧ mˈuːv ənd wˈʌn ˈiːʧ hˈɑːf sˈɛkənd.	unsure one wˈʌn
+Preview draws only the frames that a review needs, one at each move and one each half second.	pɹˈiːvjˌuː dɹˈɔːz ˈəʊnli ðə fɹˈeɪmz ðət ə ɹɪvjˈuː nˈiːdz, wˈʌn ət ˈiːʧ mˈuːv ənd wˈʌn ˈiːʧ hˈɑːf sˈɛkənd.	
 The renderer then tiles these pictures into contact sheets for the reviewer.	ðə ɹˈɛndəɹə ðˈɛn tˈaɪlz ðˈiːz pˈɪkʧəz ˈɪntə kˈɒntˌækt ʃˈiːts fə ðə ɹɪvjˈuːə.	
 To read a chapter, aula calls its timeline function and hands each item in turn to the engine. It never calls a move function.	tə ɹˈiːd ə ʧˈæptə, ˈɔːlə kˈɔːlz ɪts tˈaɪmlaɪn fˈʌŋkʃən ənd hˈændz ˈiːʧ ˈaɪtəm ɪn tˈɜːn tə ði ˈɛnʤɪn. ɪt nˈɛvə kˈɔːlz ə mˈuːv fˈʌŋkʃən.	
 The engine gives back the chapter text, which holds each paragraph with its words and its notes. Each of them still knows its file and its line.	ði ˈɛnʤɪn ɡˈɪvz bˈæk ðə ʧˈæptə tˈɛkst, wɪʧ hˈəʊldz ˈiːʧ pˈæɹəɡɹˌɑːf wɪð ɪts wˈɜːdz ənd ɪts nˈəʊts. ˈiːʧ əv ðəm stˈɪl nˈəʊz ɪts fˈaɪl ənd ɪts lˈaɪn.	
@@ -1173,9 +1173,9 @@ The video From Chapter Module to Video follows a chapter through Node. This one 
 A node holds its own points, a style for its fill and stroke, and its children. Its kind is group, shape, text, arrow or axis.	ə nˈəʊd hˈəʊldz ɪts ˈəʊn pˈɔɪnts, ə stˈaɪl fə ɪts fˈɪl ənd stɹˈəʊk, ənd ɪts ʧˈɪldɹən. ɪts kˈaɪnd ɪz ɡɹˈuːp, ʃˈeɪp, tˈɛkst, ˈæɹəʊ ɔː ˈæksɪs.	
 A text node makes no font call. Its children are the outlines of its letters, shaped from the house font.	ə tˈɛkst nˈəʊd mˈeɪks nˈəʊ fˈɒnt kˈɔːl. ɪts ʧˈɪldɹən ɑː ði ˈaʊtlˌaɪnz əv ɪts lˈɛtəz, ʃˈeɪpt fɹəm ðə hˈaʊs fˈɒnt.	
 A Mob is Rust's shared handle to one node. Clone the handle, and both names change the same node. Copy makes a new tree. Move a group through its handle, and every point of every node under it moves.	ə mˈɒb ɪz ɹˈʌsts ʃˈɛəd hˈændəl tə wˈʌn nˈəʊd. klˈəʊn ðə hˈændəl, ənd bˈəʊθ nˈeɪmz ʧˈeɪnʤ ðə sˈeɪm nˈəʊd. kˈɒpi mˈeɪks ə njˈuː tɹˈiː. mˈuːv ə ɡɹˈuːp θɹˈuː ɪts hˈændəl, ənd ˈɛvəɹi pˈɔɪnt əv ˈɛvəɹi nˈəʊd ˈʌndə ɪt mˈuːvz.	
-The stage lists the top-level nodes in drawing order.	ðə stˈeɪʤ lˈɪsts ðə tˈɒp lˈɛvəl nˈəʊdz ɪn dɹˈɔːɪŋ ˈɔːdə.	
+The stage lists the top-level nodes in drawing order.	ðə stˈeɪʤ lˈɪsts ðə tˈɒp-lˈɛvəl nˈəʊdz ɪn dɹˈɔːɪŋ ˈɔːdə.	
 After every play, the engine inspects the frame. It measures each visible text and puts a box around it.	ˈɑːftə ˈɛvəɹi plˈeɪ, ði ˈɛnʤɪn ɪnspˈɛkts ðə fɹˈeɪm. ɪt mˈɛʒəz ˈiːʧ vˈɪzɪbəl tˈɛkst ənd pˈʊts ə bˈɒks əɹˈaʊnd ɪt.	
-A text below size twenty-eight is a finding. So is a text that leaves the frame. So are two texts nearer than six hundredths of a unit.	ə tˈɛkst bɪlˈəʊ sˈaɪz twˈɛnti ˈeɪt ɪz ə fˈaɪndɪŋ. sˈəʊ ɪz ə tˈɛkst ðət lˈiːvz ðə fɹˈeɪm. sˈəʊ ɑː tˈuː tˈɛksts nˈɪəɹə ðən sˈɪks hˈʌndɹədθs əv ə jˈuːnɪt.	new hundredths hˈʌndɹədθs
+A text below size twenty-eight is a finding. So is a text that leaves the frame. So are two texts nearer than six hundredths of a unit.	ə tˈɛkst bɪlˈəʊ sˈaɪz twˈɛnti-ˈeɪt ɪz ə fˈaɪndɪŋ. sˈəʊ ɪz ə tˈɛkst ðət lˈiːvz ðə fɹˈeɪm. sˈəʊ ɑː tˈuː tˈɛksts nˈɪəɹə ðən sˈɪks hˈʌndɹədθs əv ə jˈuːnɪt.	new hundredths hˈʌndɹədθs
 Another finding is an arrow that crosses a text. A text that one move shows and removes is too brief to read.	ənˈʌðə fˈaɪndɪŋ ɪz ən ˈæɹəʊ ðət kɹˈɒsɪz ə tˈɛkst. ə tˈɛkst ðˈæt wˈʌn mˈuːv ʃˈəʊz ənd ɹɪmˈuːvz ɪz tˈuː bɹˈiːf tə ɹˈiːd.	
 Each finding carries the file and line of the call that played it, so it points at your chapter.	ˈiːʧ fˈaɪndɪŋ kˈæɹiz ðə fˈaɪl ənd lˈaɪn əv ðə kˈɔːl ðət plˈeɪd ɪt, sˈəʊ ɪt pˈɔɪnts ət jɔː ʧˈæptə.	
 These checks need no voice and no clock. The engine runs the moves in order, and each animation jumps to its end.	ðˈiːz ʧˈɛks nˈiːd nˈəʊ vˈɔɪs ənd nˈəʊ klˈɒk. ði ˈɛnʤɪn ɹˈʌnz ðə mˈuːvz ɪn ˈɔːdə, ənd ˈiːʧ ˌænɪmˈeɪʃən ʤˈʌmps tu ɪts ˈɛnd.	

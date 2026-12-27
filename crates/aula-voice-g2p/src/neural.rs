@@ -479,8 +479,8 @@ impl NeuralG2p {
         NeuralG2p { model: Arc::clone(&self.model), work }
     }
 
-    /// The symbols that the G2P writes: a space, a mark, a consonant, or a whole vowel with its
-    /// stress.
+    /// The symbols that the G2P writes: a space, a mark, a consonant, a whole vowel with its
+    /// stress, or, in English, the hyphen between two words that the text joins with one.
     pub fn symbols(&self) -> &[String] {
         &self.model.symbols
     }
@@ -650,15 +650,16 @@ impl Model {
             .chunks_exact(n)
             .map(|row| (1..n).fold(0, |top, i| if row[i] > row[top] { i } else { top }))
             .collect();
-        let space = 1 + self.symbols.iter().position(|s| s == " ").unwrap_or(0);
-        let spaces: Vec<usize> = (0..best.len()).filter(|&i| best[i] == space).collect();
+        // A space or a hyphen is between two words of the output.
+        let between = |b: usize| b != BLANK && matches!(self.symbols[b - 1].as_str(), " " | "-");
+        let spaces: Vec<usize> = (0..best.len()).filter(|&i| between(best[i])).collect();
         let own = |c: &Choice| (edges[c.first], edges[c.last]);
         let (mut out, mut done, mut guesses) = (String::new(), 0, Vec::new());
         for (k, choice) in choices.iter().enumerate() {
             let (first, last) = own(choice);
             let listed = !choice.readings.is_empty();
             let (mut start, mut end) = if choice.given {
-                // The output between the spaces of the output that the spaces beside the word gave.
+                // The output between the spaces (or hyphens) that the gaps beside the word gave.
                 let gap = |c: char| c == ' ' || c == '-';
                 let left = chars[..choice.first].iter().rposition(|&c| gap(c));
                 let right = chars[choice.last..].iter().position(|&c| gap(c));
@@ -671,18 +672,18 @@ impl Model {
                     let nearer = |j: usize| gap(chars[j]) && far(j, s) < far(i, s);
                     (!(0..chars.len()).any(nearer)).then_some(s)
                 };
-                // Slots side by side with a space give one space.
-                let after = |s: usize| s + best[s..].iter().take_while(|&&b| b == space).count();
+                // Slots side by side with a space (or a hyphen) give one.
+                let after = |s: usize| s + best[s..].iter().take_while(|&&b| between(b)).count();
                 let before =
-                    |s: usize| s + 1 - best[..=s].iter().rev().take_while(|&&b| b == space).count();
+                    |s: usize| s + 1 - best[..=s].iter().rev().take_while(|&&b| between(b)).count();
                 (
                     left.map_or(0, |i| near(i).map_or(first, after)),
                     right.map_or(best.len(), |i| near(choice.last + i).map_or(last, before)),
                 )
             } else {
                 // A sound can come out some slots early or late, so the word is the part between two
-                // spaces of the output that has most of its slots. The own slots of a word of the
-                // list are the word when that part has another word too.
+                // spaces (or hyphens) of the output that has most of its slots. The own slots of a word
+                // of the list are the word when that part has another word too.
                 let mut place = (0, best.len());
                 let mut most = i64::MIN;
                 for p in 0..=spaces.len() {

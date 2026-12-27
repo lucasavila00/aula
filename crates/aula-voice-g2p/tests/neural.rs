@@ -61,6 +61,7 @@ fn a_given_word_has_its_phonemes_and_the_other_words_stay() {
         ("‘[say](/x/)’ it", "\"x\" it"),
         ("a [b.c](/x/) d", "a x d"),
         ("a [b](/x/)-c d", "a x-c d"),
+        ("a b-[c](/x y/)-d", "a b-x y-d"),
         ("[a](/x/) [b](/y/) [c](/z/)", "x y z"),
         // The sentences are read one by one.
         ("a b. [c](/x/)? — d", "a b. x? — d"),
@@ -135,6 +136,8 @@ fn a_word_that_can_be_wrong_is_a_guess() {
     // A known word with a shape that no word has.
     let mut known = letters(Language::English, "{}", &ALL);
     assert_eq!(guesses(&mut known, "bit bt"), [guess(Doubt::Unsure, "bt", "bt")]);
+    // A hyphen is between two words, as a space.
+    assert_eq!(guesses(&mut known, "bit-bt"), [guess(Doubt::Unsure, "bt", "bt")]);
 }
 
 #[test]
