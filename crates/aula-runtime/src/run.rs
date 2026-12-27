@@ -6,9 +6,10 @@ use std::time::{Duration, Instant};
 
 use aula_command::{Command, CommandName};
 use aula_diagnostic::{Diagnostic, plain, report};
+use aula_site::paths::resolve;
 use v8::script_compiler::CompileOptions;
 
-use crate::host::Failure;
+use crate::host::{Failure, error_text};
 use crate::hosted::Hosted;
 use crate::isolates::Isolates;
 use crate::jobs::Jobs;
@@ -21,7 +22,7 @@ use crate::platform::Arrival;
 use crate::project::Project;
 use crate::types::questions::{Questions, ask_loading};
 use crate::types::verdict::Wrong;
-use crate::{Files, Host, Program, RunError, checking, drawing, host, platform, web};
+use crate::{Files, Host, Program, RunError, StepResult, checking, drawing, platform, web};
 
 /// A `setTimeout` that waits: its function and the arguments of the call.
 pub struct Timer {
@@ -250,7 +251,7 @@ pub fn in_isolate<T>(
             types: None,
             wrong,
             files: host.files(),
-            jobs: Jobs::new(env.cores, own.run, Arc::clone(&kept)),
+            jobs: Jobs::new(env.cores, Arc::clone(&kept)),
             isolates,
             printed: Vec::new(),
             kept,
@@ -329,12 +330,8 @@ fn run_one(
         let made = match command.name {
             CommandName::Draw => drawing::run(scope, program.entry, command),
             CommandName::Narrate => narrating::run(scope, command),
-            CommandName::Check
-            | CommandName::Timeline
-            | CommandName::Preview
-            | CommandName::Export
-            | CommandName::Mix => checking::run(scope, program.entry, command),
-            _ => code_of_run(scope, program, command),
+            CommandName::Install => install(scope, command),
+            _ => checking::run(scope, program.entry, command),
         };
         // A type error is before each other end of the run.
         let state = State::of(scope);
@@ -350,22 +347,20 @@ fn run_one(
     (made, own.types.take(), host)
 }
 
-/// Calls the function `run` of `program`: the exit code.
-fn code_of_run(
-    scope: &mut v8::PinScope<'_, '_>,
-    program: &Program<'_>,
-    command: &Command,
-) -> Result<i32, String> {
-    v8::tc_scope!(let tc, scope);
-    let exports = load(tc, program.entry)?;
-    let command = serde_json::to_string(command).map_err(|error| error.to_string())?;
-    let command = string(tc, &command);
-    let command = v8::json::parse(tc, command).ok_or("a command is JSON")?;
-    let host = host::object(tc).into();
-    let code = call(tc, exports, "run", &[command, host])?;
-    v8::Local::<v8::Int32>::try_from(code)
-        .map(|code| code.value())
-        .map_err(|_| format!("run of {} gave no exit code", program.entry))
+/// `aula install`: the steps that it did, or would do with `--dry-run`, then the error of each step that failed.
+fn install(scope: &mut v8::PinScope<'_, '_>, command: &Command) -> Result<i32, String> {
+    let state = State::of(scope);
+    let folder = resolve(&state.host.env().cwd, command.repository.as_deref().unwrap_or("."));
+    let version = Arc::clone(&state.version);
+    let done = state.waits(|host| host.install(&folder, &version, command.dry_run));
+    let StepResult { lines, failed } = done.map_err(|error| error_text(&error, "install"))?;
+    let lines: String = lines.iter().map(|line| format!("{line}\n")).collect();
+    for (text, message) in [(lines, false), (report::text(&failed), true)] {
+        if !text.is_empty() {
+            state.say(&text, message).map_err(|failure| failure.message)?;
+        }
+    }
+    Ok(i32::from(!failed.is_empty()))
 }
 
 /// Compiles a module with the text `text`, and each function in it.
@@ -472,10 +467,7 @@ pub fn settle<'s>(
             return Err(error);
         }
         // Asked before the look at the tasks: work that ends between the two is a task.
-        let State { jobs, outside, .. } = State::of(scope);
-        let job = jobs.any();
-        let working = job || outside.any();
-        let working = working || scope.has_pending_background_tasks();
+        let working = State::of(scope).outside.any() || scope.has_pending_background_tasks();
         let timer = State::of(scope).timers.keys().next().copied();
         let until = match timer {
             Some((due, _)) => Some(due),
@@ -484,14 +476,10 @@ pub fn settle<'s>(
         };
         if first {
             step.stop();
-        } else if job {
-            step.pause();
         }
         let arrived = platform::wait(address, until);
         if first {
             step.start();
-        } else {
-            step.go_on();
         }
         if !arrived.is_empty() {
             for work in arrived {

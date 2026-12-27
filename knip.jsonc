@@ -84,8 +84,8 @@
       "entry": [
         // The `aula` command of the npm package: scripts/bundle.ts writes it by its path.
         "src/proxy.ts",
-        // The commands of the aula program: scripts/build-bare.ts bundles these by their paths.
-        "src/bare/{drawing,run,globals,node-url}.ts",
+        // The JavaScript of the aula program: scripts/build-bare.ts bundles these by their paths.
+        "src/bare/{drawing,serve}.ts",
         // The repositories that the tests of test/program/ give to the program by their paths.
         "test/fixtures/findings/{index,theme}.ts",
         "test/fixtures/large-morph/{index,repository-theme}.ts",

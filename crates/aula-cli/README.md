@@ -4,18 +4,16 @@
 
 The `aula` program: the commands of a release in an executable file, with no Node.
 
-The program has all the files of its release in it: the JavaScript of the commands, the WebAssembly
-and the player. The JavaScript has the commands (`run(command, host)`), and
-[`aula-runtime`](../aula-runtime) runs it. This crate gives it the terminal, the environment and the
-files:
+The program has all the files of its release in it: the JavaScript that runs the code of a project, the WebAssembly
+and the player. [`aula-runtime`](../aula-runtime) does the commands. This crate gives it the terminal, the environment
+and the files:
 
 | Path | Files |
 | --- | --- |
 | `/dev/null/aula/…` | The files of the release, from the memory of the program. No disk can have a file at such a path. |
 | Each other path | The disk, or the folders of the sandbox |
 
-`aula install` starts the package manager and makes links, which JavaScript cannot do here: `src/install.rs`
-does its steps.
+`src/install.rs` does the steps of `aula install`: it starts the package manager and makes links.
 
 It starts two other programs:
 
@@ -26,12 +24,12 @@ It starts two other programs:
 
 ### The arguments that this crate reads
 
-The JavaScript reads all the other ones.
+[`aula-command`](../aula-command) reads all the other ones.
 
 | Arguments | What they do |
 | --- | --- |
 | `aula --commit` | It prints the hash of the commit that the program is made from. |
-| `aula --host <function>` | It reads the arguments of the function of `host` as a JSON array on stdin, and prints its answer as JSON. The functions are `highlight`, `hosted` and `voice.script`: the tests that run in Node use them. |
+| `aula --host <function>` | It reads the arguments of the function as a JSON array on stdin, and prints its answer as JSON. The functions are `highlight`, `hosted` and `voice.script`: the tests that run in Node use them. |
 | `--isolation <none, process or sandbox>` | On a command that runs the code of a video: the process that runs it (below). The default is `none`. |
 | `--cloud <origin>` | The aula-cloud install of the hosted files, in place of the `cloud` of `aula.json`. |
 | `aula daemon run <socket>` | It is the daemon ([`aula-daemon`](../aula-daemon)): a process that stays open and runs the commands of its clients. Its stdin is the socket at the path `<socket>`, on which it listens. |

@@ -2,11 +2,9 @@
 
 use aula_diagnostic::Diagnostic;
 use aula_stage::ChapterText;
-use serde::Deserialize;
-use ts_rs::TS;
 
 /// What a command runs on.
-#[derive(Clone, Debug, Deserialize, TS)]
+#[derive(Clone, Debug)]
 pub struct VideoRun {
     /// The name of the command (`check`, `preview`).
     pub command: String,

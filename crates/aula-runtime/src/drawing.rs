@@ -9,7 +9,7 @@ use aula_site::paths::resolve;
 use serde::Serialize;
 
 use crate::draw::Scene;
-use crate::host::{self, Failure, from_json, set, write_whole};
+use crate::host::{Failure, from_json, object, write_whole};
 use crate::project;
 use crate::run::{State, call, load, string};
 use crate::web::contents;
@@ -98,11 +98,8 @@ fn draw(
     let input = serde_json::to_string(&input).map_err(|error| error.to_string())?;
     let input = string(scope, &input);
     let input = v8::json::parse(scope, input).ok_or("the input is JSON")?;
-    let host = v8::Object::new(scope);
-    let project = project::object(scope, false);
-    set(scope, host, "project", project.into());
-    host::add_own(scope, host);
-    let made = call(scope, exports, "drawing", &[input, host.into()])?;
+    let host = object(scope).into();
+    let made = call(scope, exports, "drawing", &[input, host])?;
     let scene = scene_of(scope, made).ok_or("drawing gives a scene or its problems")?;
     Ok(scene.and_then(|scene| scene.first_frame().map_err(failed)))
 }

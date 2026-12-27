@@ -55,42 +55,43 @@ fn npm_is_asked_one_time_and_the_next_command_says_it() {
     let (proxy, requests, authority) = serve_npm();
     let own = folder.join("own.pem");
     fs::write(&own, authority).expect("a file");
-    let main = format!(
-        "export const provided = {{}};
-        export async function run(command, host) {{
-            const {{ left }} = host.project.open('{0}', command.name);
-            while (host.fs.stat('{0}/node_modules/.cache/aula/update.json') == null && performance.now() < 5000)
+    for (name, text) in [
+        ("aula.json", r#"{ "entry": "./index.ts", "theme": "./index.ts", "language": "en" }"#),
+        ("index.ts", "export default {};\n"),
+    ] {
+        fs::write(folder.join(name), text).expect("a file");
+    }
+    // The code waits for the answer of npm: a command does not.
+    let main = "export const provided = {};
+        export async function serve(declared, host) {
+            while (!host.project.exists('node_modules/.cache/aula/update.json') && performance.now() < 5000)
                 await new Promise((resolve) => setTimeout(resolve, 5));
-            host.stdout(left[0].code);
-            host.stderr('the command\\n');
-            return 1;
-        }}",
-        folder.display()
-    );
-    let modules = BTreeMap::from([("main.js".to_owned(), main.into())]);
-    let run = |command: CommandName| {
+            const left = [{ severity: 'error', message: 'the command', stack: [], related: [] }];
+            return async () => ({ value: { _tag: 'Left', left }, last: false });
+        }";
+    let modules = BTreeMap::from([("main.js".to_owned(), main.to_owned().into())]);
+    let ran = |name: CommandName| {
         let (mut host, output) = support::host(Folders::open([&folder]).expect("the folder opens"));
+        host.cwd = folder.to_string_lossy().into_owned();
         host.variables.extend([
             ("NODE_USE_ENV_PROXY".to_owned(), "1".to_owned()),
             ("HTTPS_PROXY".to_owned(), proxy.clone()),
             ("NODE_EXTRA_CA_CERTS".to_owned(), own.to_string_lossy().into_owned()),
         ]);
-        let code =
-            support::program(&modules).run(&Command { name: command, ..support::command() }, host);
-        assert_eq!(code, Ok(1));
-        (output.stdout.take(), output.stderr.take())
+        assert_eq!(support::program(&modules).run(&Command::new(name), host), Ok(1));
+        output.stderr.take()
     };
-    let ran = |command: CommandName| {
-        let (code, messages) = run(command);
-        assert_eq!(code, "no-aula-json");
-        messages
-    };
-    let own = "the command\n";
+    let own = "error: the command\n";
     let outdated = "aula 1.0.0 is out of date: 9.0.0 is the latest. Run npx -y @beff/aula-cli@latest install and read the changelogs.\n";
-    assert_eq!(ran(CommandName::Build), own);
-    assert_eq!(ran(CommandName::Build), format!("{own}{outdated}"));
+    let messages = ran(CommandName::Check);
+    assert!(messages.ends_with(own), "{messages}");
+    let messages = ran(CommandName::Check);
+    assert!(messages.ends_with(&format!("{own}{outdated}")), "{messages}");
+    fs::remove_file(folder.join("aula.json")).expect("the file goes");
+    let messages = ran(CommandName::Check);
+    assert!(messages.contains("no-aula-json") && messages.ends_with(outdated), "{messages}");
     // The output of `mix` is for a server.
-    let (_, messages) = run(CommandName::Mix);
+    let messages = ran(CommandName::Mix);
     assert!(messages.contains("no-aula-json") && !messages.contains(outdated), "{messages}");
     assert_eq!(requests.load(Ordering::SeqCst), 1);
     fs::remove_dir_all(folder).expect("the folder goes");

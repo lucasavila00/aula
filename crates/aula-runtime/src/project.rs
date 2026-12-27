@@ -4,18 +4,15 @@
 use std::path::Path;
 use std::sync::Arc;
 
-use aula_check::modules::{self as modules_check, PlacedVideo};
 use aula_command::CommandName;
 use aula_diagnostic::Diagnostic;
-use aula_site::modules::TypesVideos;
 use aula_site::paths::{relative, resolve};
 use aula_site::repository::{DeclaredRepository, declared, no_aula_json};
 
-use crate::host::{Args, Either, Failure, Return, Scope, json, look, read, settled, text};
+use crate::host::{Args, Failure, Return, Scope, answer, arguments, look, read, settled, text};
 use crate::load::{Input, Loader, TREE};
 use crate::modules;
 use crate::run::{State, string};
-use crate::site::{answer, arguments};
 use crate::types::questions;
 use crate::update::check_version;
 use crate::web::{bytes, method, number, throw_type};
@@ -141,23 +138,15 @@ pub fn open(
     Ok(Ok(project))
 }
 
-/// Makes `host.project`. The code of a drawing gets a part of it (`whole` is false): its project is open.
-pub fn object<'s>(scope: &mut v8::PinScope<'s, '_>, whole: bool) -> v8::Local<'s, v8::Object> {
+/// Makes `host.project`.
+pub fn object<'s>(scope: &mut v8::PinScope<'s, '_>) -> v8::Local<'s, v8::Object> {
     let project = v8::Object::new(scope);
     method(scope, project, "load", load);
     method(scope, project, "name", name);
     method(scope, project, "place", place);
+    method(scope, project, "exists", exists);
     method(scope, project, "mediaSize", media_size);
     method(scope, project, "readMedia", read_media);
-    if whole {
-        method(scope, project, "declared", declared_project);
-        method(scope, project, "staticChapters", static_chapters);
-        method(scope, project, "file", file);
-        if State::of(scope).isolates.is_some() {
-            method(scope, project, "open", open_project);
-            method(scope, project, "use", use_videos);
-        }
-    }
     project
 }
 
@@ -165,32 +154,6 @@ pub fn object<'s>(scope: &mut v8::PinScope<'s, '_>, whole: bool) -> v8::Local<'s
 fn opened(scope: Scope<'_, '_, '_>) -> Option<Arc<Project>> {
     let project = State::of(scope).project.get().cloned();
     settled(scope, project.ok_or_else(|| "no project is open".to_owned().into()))
-}
-
-/// `project.open(folder, command)`: what its `aula.json` declares, or the problems.
-fn open_project(scope: Scope<'_, '_, '_>, args: Args<'_>, given: Return<'_>) {
-    let input = arguments::<(String, CommandName)>(scope, &args, 2, "project.open");
-    let Some((folder, command)) = input else { return };
-    let opened = open(scope, &folder, command, None);
-    let Some(opened) = settled(scope, opened) else { return };
-    let declared = opened.as_ref().map(|project| &project.declared);
-    answer(scope, given, &Either::from(declared));
-}
-
-/// `project.declared()`: what the `aula.json` of the open project declares.
-fn declared_project(scope: Scope<'_, '_, '_>, _: Args<'_>, given: Return<'_>) {
-    if let Some(project) = opened(scope) {
-        answer(scope, given, &project.declared);
-    }
-}
-
-/// `project.use(videos)`: gives the check of the types the videos, when the entry ran. From then on, the code waits for the
-/// types before it changes something. With no videos, a question leaves out nothing.
-fn use_videos(scope: Scope<'_, '_, '_>, args: Args<'_>, _: Return<'_>) {
-    let Some(videos) = json::<TypesVideos>(scope, &args, "project.use") else { return };
-    if let Some(types) = &mut State::of(scope).types {
-        types.use_videos(videos);
-    }
 }
 
 /// `project.load()`: a promise of the exports of the entry.
@@ -225,13 +188,13 @@ fn place(scope: Scope<'_, '_, '_>, args: Args<'_>, given: Return<'_>) {
     answer(scope, given, &place);
 }
 
-/// `project.staticChapters(videos)`: the error of each chapter of `videos` that loads with the entry, by video.
-fn static_chapters(scope: Scope<'_, '_, '_>, args: Args<'_>, given: Return<'_>) {
-    let videos = json::<Vec<PlacedVideo>>(scope, &args, "project.staticChapters");
-    let Some(videos) = videos else { return };
-    if let Some(project) = opened(scope) {
-        answer(scope, given, &modules_check::static_chapters(&project.loader.graph(), &videos));
-    }
+/// `project.exists(path)`: whether the project has the file `path`, from the folder of its `aula.json`.
+fn exists(scope: Scope<'_, '_, '_>, args: Args<'_>, mut given: Return<'_>) {
+    let Some(path) = text(scope, &args, 0) else { return };
+    let Some(project) = opened(scope) else { return };
+    let at = resolve(&project.declared.folder, &path);
+    let found = look(&*State::of(scope).files, Path::new(&at), true);
+    given.set_bool(matches!(found, Ok(Some(_))));
 }
 
 /// `project.mediaSize(file)`: the size of a picture, a clip or a font that an import loaded, or null.
@@ -257,14 +220,5 @@ fn read_media(scope: Scope<'_, '_, '_>, args: Args<'_>, mut given: Return<'_>) {
         && let Some(read) = bytes(scope, &read)
     {
         given.set(read.into());
-    }
-}
-
-/// `project.file(name)`: the path on the disk of the picture or the clip with this name in the messages.
-fn file(scope: Scope<'_, '_, '_>, args: Args<'_>, mut given: Return<'_>) {
-    let Some(name) = text(scope, &args, 0) else { return };
-    let Some(project) = opened(scope) else { return };
-    if let Some(at) = settled(scope, project.file(&name)) {
-        given.set(string(scope, &at).into());
     }
 }

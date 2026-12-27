@@ -3,22 +3,9 @@ import type { TexCapability, AssetsCapability, RunStorageCapability } from "aula
 import type { DeclaredRepository } from "aula-engine/site";
 import { describe, expect, test } from "vitest";
 
-import {
-  AulaChapter,
-  AulaVideo,
-  AulaLibrary,
-  AulaPlaylist,
-  m,
-  paragraph,
-  resolveVideo,
-  say,
-  show,
-  AulaThumbnail,
-  resolveChapters,
-  videoRun,
-} from "@beff/aula";
+import { AulaVideo, AulaLibrary, AulaPlaylist, m, say, AulaThumbnail, videoRun } from "@beff/aula";
 
-import { loadBuiltVideos, loadProject, localProject } from "../src/loaded-repository.ts";
+import { entryVideos } from "../src/loaded-repository.ts";
 import { pageEngine } from "aula-engine/test";
 import { diskHost } from "./disk-host.ts";
 
@@ -50,10 +37,10 @@ const declared: DeclaredRepository = {
 /** The exports of the entry of a repository whose entry module exports `value`. */
 const rooted = (value: unknown) => ({ default: value, __aulaTheme: {} });
 
-describe("loadBuiltVideos", () => {
+describe("entryVideos", () => {
   test("gives the site and the videos of the entry", async () => {
     await using _run = await videoRun(await pageEngine());
-    const loaded = await loadBuiltVideos(engineCapabilities, declared, diskHost(files), () =>
+    const loaded = await entryVideos(engineCapabilities, declared, diskHost(files), () =>
       Promise.resolve(
         rooted(
           AulaLibrary({
@@ -88,75 +75,5 @@ describe("loadBuiltVideos", () => {
     expect(loaded.right.videos.map((v) => ({ id: v.id, playlist: v.playlist, title: v.title }))).toEqual([
       { id: "intro", playlist: "basics", title: "Intro" },
     ]);
-  });
-});
-
-/** A chapter `id` whose `timeline` throws. */
-const broken = (id: string) =>
-  AulaChapter({
-    id,
-    heading: say`Broken`,
-    metaphor: "a draft",
-    ambientMotion: "off",
-    timeline: () => {
-      throw new ReferenceError("halfEditedSymbol is not defined");
-    },
-  });
-
-describe("localProject", () => {
-  test("chapters that throw: the script gives the diagnostics of every one, each with its prefix", async () => {
-    await using _run = await videoRun(await pageEngine());
-    const good = AulaChapter({
-      id: "good",
-      heading: say`Good`,
-      metaphor: "a square",
-      ambientMotion: "off",
-      timeline: () => [
-        paragraph({}, {}),
-        say`A square appears.`,
-        show`square``25%`((s) => s.play(m.FadeIn(m.Square()))),
-      ],
-    });
-    const video = await resolveChapters(
-      resolveVideo(
-        AulaVideo({
-          thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
-          id: "w",
-          music: false,
-          title: say`W`,
-          chapters: [good, broken("first"), broken("second")].map(
-            (chapter) => () => Promise.resolve({ default: chapter }),
-          ),
-        }),
-        { repositoryTheme: {}, language: "en", warningsAreErrors: false },
-      ),
-    );
-    const project = localProject(video, diskHost(files));
-    const expected = ["halfEditedSymbol is not defined", "halfEditedSymbol is not defined"];
-    const text = project.text();
-    if (text._tag === "Right") throw new Error("the read did not fail");
-    expect(text.left.map((d) => d.message)).toEqual(expected);
-  });
-});
-
-describe("loadProject", () => {
-  test("a chapter module with no AulaChapter as its default export is an error of that chapter, at the AulaVideo call", async () => {
-    await using _run = await videoRun(await pageEngine());
-    const video = resolveVideo(
-      AulaVideo({
-        thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
-        id: "w",
-        music: false,
-        title: say`W`,
-        // @ts-expect-error The default export of a chapter module is a chapter.
-        chapters: [() => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) })],
-      }),
-      { repositoryTheme: {}, language: "en", warningsAreErrors: false },
-    );
-    const loaded = await loadProject(tested, video, diskHost(files));
-    if (loaded._tag !== "Right") throw new Error("the video loads");
-    const text = loaded.right.text();
-    if (text._tag !== "Left") throw new Error("its chapter does not read");
-    expect(text.left.map((d) => d.message)).toEqual(["the chapter module has no AulaChapter as its default export"]);
   });
 });

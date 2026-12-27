@@ -1,7 +1,7 @@
 {
   "name": "aula-voice",
   "private": true,
-  "description": "The narration glue of aula around the engine: what a narrator is, the join of a cue, of a chapter and of a script, and the voices and their pinned files.",
+  "description": "The narration of a chapter around the engine: the join of a cue and of a chapter, and their times.",
   "type": "module",
   "sideEffects": false,
   "exports": {

@@ -160,7 +160,6 @@ export function fakePageBag(given: FakePage): PageCapabilities {
       voice: null,
     },
     http: unused,
-    log: { out: () => undefined, write: () => undefined, err: () => undefined },
     assets: { wasm: () => new Promise(() => undefined), voice: null, cache: { caches: null, subtle: null } },
     audio: {
       resume: unused,

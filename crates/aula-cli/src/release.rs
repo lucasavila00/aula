@@ -16,7 +16,7 @@ include!(concat!(env!("OUT_DIR"), "/files.rs"));
 /// The folder of the package for the code. `/dev/null` is no folder, so the disk can have nothing here.
 const PACKAGE: &str = "/dev/null/aula";
 
-/// The path of the module that exports `run`.
+/// The path of the module that runs the code of a project (`serve` and `drawing`).
 pub const ENTRY: &str = "/dev/null/aula/dist/src/run.js";
 
 /// The JavaScript module of the release. `<name>.code` is its compiled code, which the program for macOS

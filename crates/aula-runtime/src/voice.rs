@@ -25,11 +25,11 @@ use aula_site::text_models::text_model;
 use aula_site::{HostedFile, hosted_file};
 use aula_voice_g2p::neural::NeuralG2p;
 use aula_voice_tts::{Engine, Options, SAMPLE_RATE};
-use serde::{Deserialize, Serialize};
+use serde::Deserialize;
 
-use crate::host::{Args, Either, Failure, Return, Scope, from_json, json, read, write_whole};
+use crate::host::{Failure, read, write_whole};
 use crate::hosted::{self, Failed, Got, get_alone};
-use crate::jobs::{self, Done, Work};
+use crate::jobs;
 use crate::kept::Kept;
 use crate::limits::Own;
 use crate::run::State;
@@ -139,7 +139,7 @@ fn new_g2p(
     Ok(g2p)
 }
 
-/// The first argument of the functions of `voice`: a language, which has one G2P and one live voice.
+/// A language, which has one G2P and one live voice.
 #[derive(Deserialize)]
 pub(crate) struct VoiceCall {
     pub language: NarrationLanguage,
@@ -185,12 +185,6 @@ fn problem(failure: Failure) -> Diagnostic {
 }
 
 impl Voice {
-    /// The voice of the first argument of the function `name`. `None`: V8 has the exception.
-    fn of(scope: Scope<'_, '_, '_>, args: &Args<'_>, name: &str) -> Option<(Self, VoiceCall)> {
-        let call = json::<VoiceCall>(scope, args, name)?;
-        Some((Self::new(State::of(scope), &call), call))
-    }
-
     fn new(State { hosted, version, kept, .. }: &State, call: &VoiceCall) -> Self {
         Self {
             language: call.language,
@@ -292,19 +286,6 @@ impl Voice {
     }
 }
 
-/// The `Either` of `result` for JavaScript.
-fn answer<T: Serialize>(result: Result<T, Diagnostic>) -> Result<Done, Failure> {
-    serde_json::to_string(&Either::from(result)).map(Done::Json).map_err(|error| failed(&error))
-}
-
-/// Does `work` when each of `models` is in the asset cache, and gives a promise of it to `given`.
-fn start(scope: Scope<'_, '_, '_>, given: Return<'_>, models: Vec<HostedFile>, work: Vec<Work>) {
-    hosted::get(scope, given, models, |scope, promise, got| match got {
-        Ok(()) => jobs::begin(scope, promise, work),
-        Err(failed) => jobs::resolve(scope, &promise, answer::<()>(Err(no_model(&failed)))),
-    });
-}
-
 /// The error of a model file that could not be had.
 fn no_model(failed: &Failed) -> Diagnostic {
     let error = Diagnostic::error(failed.diagnostic().message).code("voice-download");
@@ -319,30 +300,6 @@ fn no_voice(failed: &Failed, language: NarrationLanguage) -> Diagnostic {
         None => "run the command again; if it fails again, report it",
         Some(_) => "check the network, and run the command again",
     })
-}
-
-/// `voice.script(call, text)`: a promise of the narration script of a video from its written text, with the problems of the
-/// text. The title and the chapters are read at the same time.
-pub fn script(scope: Scope<'_, '_, '_>, args: Args<'_>, given: Return<'_>) {
-    let Some((voice, call)) = Voice::of(scope, &args, "voice.script") else { return };
-    let Some(text) = from_json::<VideoText>(scope, args.get(1), "voice.script") else { return };
-    let front_end = FrontEnd::of(call.language);
-    let parts = text.parts();
-    let all = Arc::new((voice, text, Lexicon::default()));
-    let read = |part| {
-        let all = Arc::clone(&all);
-        move || {
-            let (voice, text, lexicon) = &*all;
-            voice.reads(|reader| Ok(text.read(part, lexicon, reader)))
-        }
-    };
-    let pieces: Vec<_> = (0..parts).map(read).collect();
-    let work = jobs::split(pieces, move |parts| {
-        let parts = parts.into_iter().collect::<Result<Vec<_>, _>>();
-        let (_, text, lexicon) = &*all;
-        answer(parts.map(|parts| text.script(parts, lexicon, front_end)))
-    });
-    start(scope, given, vec![call.g2p()], work);
 }
 
 /// The voice of a run for a thread that is not that of an isolate.

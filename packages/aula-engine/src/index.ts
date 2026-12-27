@@ -120,18 +120,12 @@ export type {
   VideoText,
 } from "./generated/narration.ts";
 export type {
-  BuildCheck,
   ChapterDrawn,
-  CheckFinding,
   ListedProject,
   LoadedVideo,
   LoadStep,
-  PlacedVideo,
-  BuildSave,
-  SavedFiles,
   SceneDrawn,
   PreviewDrawn,
-  ProjectChecked,
   ProjectStep,
   RepositoryFacts,
   RepositoryFile,
@@ -141,7 +135,6 @@ export type {
   RuleFindings,
   RulesStep,
   ThumbnailDrawn,
-  VideoRun,
 } from "./generated/check.ts";
 export type { ViewName } from "./generated/interfaces/aula-engine-site.js";
 export type { CaptionColors, CaptionSize } from "./generated/contract.ts";

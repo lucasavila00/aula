@@ -3,6 +3,7 @@
 
 use std::path::PathBuf;
 use std::process::Command;
+use std::sync::Mutex;
 use std::{env, fs, process};
 
 use aula_contract::NarrationLanguage;
@@ -21,8 +22,11 @@ const EN: NarrationLanguage = NarrationLanguage::En;
 const PT: NarrationLanguage = NarrationLanguage::PtBr;
 const ES: NarrationLanguage = NarrationLanguage::Es;
 
-/// The model file of the G2P of `language`. A file at its place in the cache was checked.
+/// The model file of the G2P of `language`. A file at its place in the cache was checked. The tests run at the same time:
+/// one of them downloads the file, and the others wait for it.
 fn model_file(language: NarrationLanguage) -> Vec<u8> {
+    static ONE: Mutex<()> = Mutex::new(());
+    let _one = ONE.lock().unwrap();
     let cache = env::var_os("AULA_CACHE")
         .map_or_else(|| env::home_dir().unwrap().join(".cache/aula/assets"), PathBuf::from);
     let file = &aula_site::text_models::text_model(language)[0];

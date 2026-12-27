@@ -1,4 +1,4 @@
-//! The files that `host.fs` reaches. The caller gives one of two implementations: `Disk` is the disk as
+//! The files that a run reaches. The caller gives one of two implementations: `Disk` is the disk as
 //! a program of the person has it, and `Folders` is some folders and nothing else.
 #![expect(clippy::missing_errors_doc, reason = "each error is that of the system")]
 
@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 use cap_std::ambient_authority;
 use cap_std::fs::Dir;
 
-/// The functions of `host.fs`. The threads that draw use them too.
+/// The files of a run. All its threads use them.
 pub trait Files: Send + Sync {
     /// The bytes of the file `path`.
     fn read(&self, path: &Path) -> io::Result<Vec<u8>>;

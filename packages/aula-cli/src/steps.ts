@@ -34,19 +34,17 @@ import {
   type RuleFindings,
   type RulesStep,
   type RunStorageCapability,
-  type SceneFile,
   type ThumbnailDrawn,
   settled,
   videoText,
 } from "aula-engine";
-import type { LogCapability } from "aula-engine/capability";
+import type { DeclaredRepository } from "aula-engine/site";
 import { playlistChecks } from "aula-music";
-import { loadedVideo, slideTextScenes, thumbnailModule, thumbnailScene } from "aula-project";
-import type { FsCapability } from "aula-project/program";
+import { entryVideos, loadedVideo, slideTextScenes, thumbnailModule, thumbnailScene } from "aula-project";
 
-import type { CommandProjectCapability, ProjectCapability } from "./capabilities.ts";
+import { projectHost } from "./bare/bag.ts";
+import type { ProjectCapability } from "./bare/host.ts";
 import { type ChapterMade, chapterStep, sceneBytes } from "./chapter-work.ts";
-import { loadOpenProject } from "./repository-load.ts";
 
 /** What a step gives in an isolate, or its errors. */
 interface StepAnswer {
@@ -60,8 +58,8 @@ interface StepAnswer {
     | null
     | undefined
   >;
-  /** The files of the value: those of the drawing of a chapter, the scene of each thumbnail, the scene of one with its
-   * pictures, or the scene of the texts of each chapter. */
+  /** The files of the value: those of the drawing of a chapter, the scene of a thumbnail with its pictures, or the scene
+   * of the texts of each chapter. */
   bytes?: readonly Uint8Array[] | null | undefined;
   /** True when the step stopped the engine of the isolate: a new isolate does the next step of a chapter. */
   last: boolean;
@@ -89,8 +87,8 @@ const ownFindings = (project: ResolvedVideo, host: Host): Diagnostic[] => [
   ...checkLexicon(project, { host }),
 ];
 
-/** What a check reads of `project` besides its chapters. `thumbnail` has the findings of its thumbnail. */
-function loadedData(project: ResolvedVideo, host: Host, thumbnail: readonly Diagnostic[]): LoadedVideo {
+/** What a check reads of `project` besides its chapters. */
+function loadedData(project: ResolvedVideo, host: Host): LoadedVideo {
   const { theme, music } = project;
   return {
     title: project.title,
@@ -100,7 +98,6 @@ function loadedData(project: ResolvedVideo, host: Host, thumbnail: readonly Diag
     chapters: project.chapters.flatMap((chapter, at) => (project.unloaded.has(at + 1) ? [] : [placeOf(chapter, host)])),
     text: videoText(project, [], host),
     findings: ownFindings(project, host),
-    thumbnail,
     look: {
       narrator: theme.narration.narrator,
       notice: noticeText(theme.picture.notice),
@@ -112,15 +109,13 @@ function loadedData(project: ResolvedVideo, host: Host, thumbnail: readonly Diag
 }
 
 /** What the steps use. */
-type StepCapabilities = Capabilities<
-  AssetsCapability | CommandProjectCapability | FsCapability | LogCapability | ProjectCapability | RunStorageCapability
->;
+type StepCapabilities = Capabilities<AssetsCapability | ProjectCapability | RunStorageCapability>;
 
-/** Loads the open project, and gives the function that does a step on it. A chapter loads at its first step, with no other
- * one. `drawn` keeps the scene of each thumbnail that the load of the videos draws. The caller has an aula run open
- * (`videoRun`). */
-export async function projectSteps(capabilities: StepCapabilities, drawn: Map<string, SceneFile>): Promise<Steps> {
-  const { loaded, host } = await loadOpenProject(capabilities);
+/** Loads the open project `declared`, and gives the function that does a step on it. A chapter loads at its first step,
+ * with no other one. The caller has an aula run open (`videoRun`). */
+export async function projectSteps(capabilities: StepCapabilities, declared: DeclaredRepository): Promise<Steps> {
+  const host = projectHost(capabilities);
+  const loaded = await entryVideos(capabilities, declared, host, capabilities.project.load);
   const { stop } = getEngine(capabilities);
   const chapters = new Map<string, Promise<ResolvedVideo>>();
 
@@ -137,14 +132,18 @@ export async function projectSteps(capabilities: StepCapabilities, drawn: Map<st
   };
 
   const list = (): ListedProject => {
-    const { root, videos } = valueOf(loaded);
+    const { root, title, description, playlists, videos } = valueOf(loaded);
     return {
-      single: root === "video",
+      root,
+      title,
+      description,
+      playlists: [...playlists],
       videos: videos.map((each) => {
         const { narrator, prebuiltVoices } = each.theme.narration;
         return {
           id: each.id,
           linkId: each.linkId,
+          playlist: each.playlist,
           place: placeOf(each, host),
           chapters: each.chapters.length,
           voices: prebuiltVoices ?? [narrator],
@@ -153,35 +152,22 @@ export async function projectSteps(capabilities: StepCapabilities, drawn: Map<st
     };
   };
 
-  /** The scene of each thumbnail. */
-  const thumbnailsOf = async (projects: readonly ResolvedVideo[]): Promise<Either<Diagnostic[], SceneFile>[]> => {
-    // Each module loads before the first one is drawn: a thumbnail can import a chapter.
-    const modules = await Promise.all(projects.map((project) => thumbnailModule(capabilities, project, host)));
-    return projects.map((project, at) => {
-      const module = modules[at] ?? fault(`no thumbnail of ${project.id}`);
-      const scene = module._tag === "Left" ? module : thumbnailScene(project, module.right, host);
-      if (scene._tag === "Right") drawn.set(project.id, scene.right);
-      capabilities.log.working?.(`drew ${String(at + 1)}/${String(projects.length)} thumbnails`);
-      return scene;
-    });
-  };
-
-  const load = async (step: LoadStep): Promise<Pick<StepAnswer, "value" | "bytes">> => {
-    const videos = step.videos.map(video);
+  const load = async ({
+    videos,
+    chapters: numbers,
+  }: LoadStep): Promise<Either<readonly Diagnostic[], LoadedVideo>[]> => {
     // The errors of a video are at its `AulaVideo` call when its chapters are not the ones that the person asked for.
-    const projects = step.thumbnails
-      ? (await Promise.all(videos.map((each) => loadedVideo(capabilities, each, host)))).map(valueOf)
-      : await Promise.all(
-          videos.map((each) => resolveChapters(each, step.chapters == null ? null : [...step.chapters])),
-        );
-    const scenes = step.thumbnails ? await thumbnailsOf(projects) : [];
+    const loading = videos
+      .map(video)
+      .map(async (each) =>
+        numbers == null
+          ? valueOf(await loadedVideo(capabilities, each, host))
+          : await resolveChapters(each, [...numbers]),
+      );
     const errors = new Set<unknown>();
-    const right = await Promise.all(
-      projects.map(async (project, at): Promise<Either<readonly Diagnostic[], LoadedVideo>> => {
-        const scene = scenes[at];
-        const made = await settled(
-          Promise.resolve().then(() => loadedData(project, host, scene?._tag === "Left" ? scene.left : [])),
-        );
+    return await Promise.all(
+      (await Promise.all(loading)).map(async (project): Promise<Either<readonly Diagnostic[], LoadedVideo>> => {
+        const made = await settled(Promise.resolve().then(() => loadedData(project, host)));
         if (made._tag === "Right") return made;
         // A stopped engine gives its one error to each video after it: the first one reports it.
         if (errors.has(made.left)) return { _tag: "Left", left: [] };
@@ -189,19 +175,12 @@ export async function projectSteps(capabilities: StepCapabilities, drawn: Map<st
         return { _tag: "Left", left: diagnosticsOf(capabilities, made.left, host) };
       }),
     );
-    const bytes = scenes.map((scene) => (scene._tag === "Right" ? scene.right.bytes : new Uint8Array()));
-    return { value: { _tag: "Right", right }, bytes };
-  };
-
-  const drawnThumbnail = async (each: LazyVideo): Promise<Either<Diagnostic[], SceneFile>> => {
-    const module = await thumbnailModule(capabilities, each, host);
-    return module._tag === "Left" ? module : thumbnailScene(each, module.right, host);
   };
 
   const thumbnail = async (id: string): Promise<Pick<StepAnswer, "value" | "bytes">> => {
-    const kept = drawn.get(id);
-    const scene: Either<Diagnostic[], SceneFile> =
-      kept == null ? await drawnThumbnail(video(id)) : { _tag: "Right", right: kept };
+    const each = video(id);
+    const module = await thumbnailModule(capabilities, each, host);
+    const scene = module._tag === "Left" ? module : thumbnailScene(each, module.right, host);
     if (scene._tag === "Left") return { value: { _tag: "Right", right: { diagnostics: scene.left, pictures: [] } } };
     const { pictures, bytes } = sceneBytes(scene.right);
     return { value: { _tag: "Right", right: { diagnostics: [], pictures } }, bytes };
@@ -209,16 +188,15 @@ export async function projectSteps(capabilities: StepCapabilities, drawn: Map<st
 
   const rules = async ({ videos: ids, facts }: RulesStep): Promise<RuleFindings> => {
     const { videos } = valueOf(loaded);
-    const { language } = capabilities.commandProject.declared();
     return {
       playlist: playlistChecks(capabilities, ids.map(video), host),
-      repository: facts == null ? [] : await repositoryFindings(rulesOf(videos), language, async () => facts),
+      repository: facts == null ? [] : await repositoryFindings(rulesOf(videos), declared.language, async () => facts),
     };
   };
 
   const made = async (step: ChapterStep | ProjectStep): Promise<Pick<StepAnswer, "value" | "bytes">> => {
     if (step.step === "list") return { value: { _tag: "Right", right: list() } };
-    if (step.step === "load") return await load(step);
+    if (step.step === "load") return { value: { _tag: "Right", right: await load(step) } };
     if (step.step === "thumbnail") return await thumbnail(step.video);
     if (step.step === "slide-texts") {
       const { chapters: texts, seconds } = step;

@@ -1,10 +1,12 @@
-//! The daemon and its clients, on a socket in a temporary folder. The commands are small JavaScript programs. No test
+//! The daemon and its clients, on a socket in a temporary folder. Each command is `aula draw`, and the program is a
+//! small one: the code on stdin has only the name of a function of it. No test
 //! sleeps: each one waits for a message, for a line of the log or for the end of the daemon.
 
+use std::collections::BTreeMap;
 use std::io::{self, Write};
-use std::os::unix::fs::PermissionsExt;
+use std::os::unix::fs::{PermissionsExt, symlink};
 use std::os::unix::net::{UnixListener, UnixStream};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{Receiver, Sender, channel};
@@ -15,6 +17,8 @@ use std::{env, fs, process};
 use aula_command::{Command, CommandName};
 use aula_daemon::{Commands, Daemon};
 use aula_daemon_contract::{Answer, Place, Request, Run, Status, Stream, read, write};
+use aula_mobject::shapes::square;
+use aula_scene::Recording;
 use rustix::fs::Mode;
 use rustix::process::umask;
 
@@ -22,18 +26,35 @@ const LONG: Duration = Duration::from_secs(3600);
 /// The most time of a wait for a line of the log or for a message.
 const SOON: Duration = Duration::from_secs(5);
 
-/// The first argument is the name of the function that runs.
+/// The code on stdin is a comment with the name of the function that runs. `SCENE` is a scene file.
 const COMMANDS: &str = "
+    const no = { left: [{ severity: 'error', message: 'no picture', stack: [], related: [] }] };
     const commands = {
-        print: (args, host) => { host.stdout('out'); host.stderr('err'); return 3; },
-        shows: (args, host) => { host.stdout([host.env.cwd, host.env.temp].join()); return 0; },
-        writes: (args, host) => { host.fs.writeFile(args[1], new Uint8Array(1)); host.fs.mkdir(args[1] + '-folder'); return 0; },
+        prints: () => { console.log('out'); return no; },
+        draws: () => ({ right: { bytes: new Uint8Array(SCENE), pictures: [] } }),
         throws: () => { throw new Error('no'); },
-        endless: (args, host) => { host.stdout('started'); for (;;); },
-        waits: async (args, host) => { host.stdout('started'); await new Promise((done) => setTimeout(done, 3.6e6)); },
-        floods: (args, host) => { for (;;) host.stdout('a'.repeat(1e5)); },
+        endless: () => { console.log('started'); for (;;); },
+        waits: async () => { console.log('started'); await new Promise((done) => setTimeout(done, 3.6e6)); },
+        floods: () => { for (;;) console.log('a'.repeat(1e5)); },
     };
-    export const run = ({ positional }, host) => commands[positional[0]](positional, host);";
+    export const provided = {};
+    export const drawing = ({ code }) => commands[/\\w+/.exec(code.text)[0]]();";
+
+/// The program of the commands.
+fn program() -> String {
+    let mut recording = Recording::default();
+    recording.frame(&[square(2.0)]);
+    let scene = recording.scene([0.0; 3]).to_bytes();
+    COMMANDS.replace("SCENE", &format!("{scene:?}"))
+}
+
+/// The folder of the native TypeScript of aula, from npm.
+fn typescript() -> PathBuf {
+    let os = if cfg!(target_os = "macos") { "darwin" } else { "linux" };
+    let cpu = if cfg!(target_arch = "aarch64") { "arm64" } else { "x64" };
+    Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join(format!("../../packages/aula-cli/node_modules/@typescript/typescript-{os}-{cpu}/lib"))
+}
 
 /// Sends each line of the log to the test.
 struct Lines(Sender<String>);
@@ -68,10 +89,17 @@ impl Served {
         let listener = UnixListener::bind(&place.socket).expect("a socket");
         let program = folder.join("aula");
         fs::write(&program, "").expect("a file");
+        symlink(typescript(), folder.join("typescript")).expect("a link");
+        for (name, text) in [
+            ("aula.json", r#"{ "entry": "./index.ts", "theme": "./index.ts", "language": "en" }"#),
+            ("index.ts", "export default {};\n"),
+        ] {
+            fs::write(folder.join(name), text).expect("a file");
+        }
         let panics = Arc::<AtomicBool>::default();
         let for_files = Arc::clone(&panics);
         let commands = Commands {
-            modules: [("main.js".to_owned(), COMMANDS.to_owned().into())].into(),
+            modules: [("main.js".to_owned(), self::program().into())].into(),
             entry: "main.js",
             version: "1.0.0".to_owned(),
             files: Box::new(move |files| {
@@ -101,31 +129,31 @@ impl Served {
         client
     }
 
-    fn send(&self, umask: u32, args: &[&str]) -> UnixStream {
-        let args: Vec<_> = args.iter().map(|arg| (*arg).to_owned()).collect();
+    fn send(&self, umask: u32, name: &str, picture: &str) -> UnixStream {
+        let positional = vec![picture.to_owned()];
         self.ask(&Request::Run(Box::new(Run {
-            command: Command { positional: args.clone(), ..Command::new(CommandName::Build) },
-            args,
-            cwd: "/work".to_owned(),
+            command: Command { positional, ..Command::new(CommandName::Draw) },
+            args: vec![name.to_owned()],
+            cwd: self.folder.to_string_lossy().into_owned(),
             home: "/home/a".to_owned(),
             temp: "/tmp".to_owned(),
             terminal: false,
-            variables: [("NAME".to_owned(), "é".to_owned())].into(),
+            variables: BTreeMap::new(),
             umask,
-            stdin: Some("in".to_owned()),
+            stdin: Some(format!("// {name}")),
             sandbox: false,
             cloud: None,
         })))
     }
 
-    fn run_with(&self, umask: u32, args: &[&str]) -> UnixStream {
-        let mut client = self.send(umask, args);
+    fn draw(&self, umask: u32, name: &str, picture: &str) -> UnixStream {
+        let mut client = self.send(umask, name, picture);
         assert_eq!(next(&mut client), Some(Answer::Started));
         client
     }
 
-    fn run(&self, command: &str) -> UnixStream {
-        self.run_with(0o022, &[command])
+    fn run(&self, name: &str) -> UnixStream {
+        self.draw(0o022, name, "a.png")
     }
 
     /// Waits for a line of the log that has `text`.
@@ -157,7 +185,7 @@ fn out(to: Stream, text: &str) -> Option<Answer> {
 }
 
 fn started() -> Option<Answer> {
-    out(Stream::Stdout, "started")
+    out(Stream::Stdout, "started\n")
 }
 
 fn end(code: i32) -> Option<Answer> {
@@ -167,33 +195,27 @@ fn end(code: i32) -> Option<Answer> {
 #[test]
 fn a_command_gives_its_output_and_its_exit_code() {
     let daemon = Served::start("output", LONG);
-    let mut client = daemon.run("print");
-    assert_eq!(next(&mut client), out(Stream::Stdout, "out"));
-    assert_eq!(next(&mut client), out(Stream::Stderr, "err"));
-    assert_eq!(next(&mut client), end(3));
+    let mut client = daemon.run("prints");
+    assert_eq!(next(&mut client), out(Stream::Stdout, "out\n"));
+    assert_eq!(next(&mut client), out(Stream::Stderr, "error: no picture\n"));
+    assert_eq!(next(&mut client), end(1));
     assert_eq!(next(&mut client), None);
     daemon.stop();
     daemon.ends("stop");
 }
 
-#[test]
-fn the_environment_is_that_of_the_client() {
-    let daemon = Served::start("environment", LONG);
-    let mut client = daemon.run("shows");
-    assert_eq!(next(&mut client), out(Stream::Stdout, "/work,/tmp"));
-    assert_eq!(next(&mut client), end(0));
-    daemon.stop();
-    daemon.ends("stop");
-}
-
+/// The picture and its folder come from the current folder of the client.
 #[test]
 fn a_file_has_the_rights_of_the_umask_of_its_client() {
     let daemon = Served::start("umask", LONG);
     for (umask, file, folder) in [(0o022, 0o644, 0o755), (0o077, 0o600, 0o700)] {
-        let at = daemon.folder.join(format!("{umask:o}")).display().to_string();
-        assert_eq!(next(&mut daemon.run_with(umask, &["writes", &at])), end(0));
-        let mode = |at: &str| fs::metadata(at).expect("it is there").permissions().mode() & 0o777;
-        assert_eq!([mode(&at), mode(&format!("{at}-folder"))], [file, folder]);
+        let at = format!("{umask:o}/a.png");
+        let picture = daemon.folder.join(&at);
+        let mut client = daemon.draw(umask, "draws", &at);
+        assert_eq!(next(&mut client), out(Stream::Stdout, &format!("{}\n", picture.display())));
+        assert_eq!(next(&mut client), end(0));
+        let mode = |at: &Path| fs::metadata(at).expect("it is there").permissions().mode() & 0o777;
+        assert_eq!([mode(&picture), mode(picture.parent().expect("a folder"))], [file, folder]);
     }
     daemon.stop();
     daemon.ends("stop");
@@ -212,7 +234,7 @@ fn a_command_that_throws_does_not_end_the_others() {
     assert_eq!(next(&mut throws), end(1));
     daemon.logs("run 2: ended with 1 ");
     daemon.panics.store(true, Ordering::Relaxed);
-    let mut panics = daemon.run("print");
+    let mut panics = daemon.run("prints");
     let Some(Answer::Out { to: Stream::Stderr, text }) = next(&mut panics) else {
         panic!("no error");
     };
@@ -284,7 +306,7 @@ fn a_replaced_program_file_ends_the_daemon() {
     let other = daemon.folder.join("other");
     fs::write(&other, "").expect("a file");
     fs::rename(&other, daemon.folder.join("aula")).expect("the program is another file");
-    assert_eq!(next(&mut daemon.send(0o022, &["print"])), Some(Answer::OtherProgram));
+    assert_eq!(next(&mut daemon.send(0o022, "prints", "a.png")), Some(Answer::OtherProgram));
     assert!(!daemon.folder.join("s.sock").exists());
     drop(waits);
     daemon.ends("the program file was replaced");
