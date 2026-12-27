@@ -46,11 +46,9 @@ const GUARD: [(HeaderName, HeaderValue); 2] = [
     (header::X_CONTENT_TYPE_OPTIONS, HeaderValue::from_static("nosniff")),
     (header::CONTENT_SECURITY_POLICY, HeaderValue::from_static("sandbox; default-src 'none'")),
 ];
-/// The headers of the page of a video, which the server writes. Only the app shows it in a frame.
-const PAGE: [(HeaderName, HeaderValue); 2] = [
-    (header::CONTENT_SECURITY_POLICY, HeaderValue::from_static("frame-ancestors 'self'")),
-    (header::CACHE_CONTROL, HeaderValue::from_static("no-store")),
-];
+/// The policy of the page of a video, which the server writes. Only the app shows it in a frame.
+const PAGE: (HeaderName, HeaderValue) =
+    (header::CONTENT_SECURITY_POLICY, HeaderValue::from_static("frame-ancestors 'self'"));
 /// The bytes that an ETag cannot have.
 const QUOTED: &AsciiSet = &CONTROLS.add(b'"');
 
@@ -96,7 +94,7 @@ pub async fn watch_file(
             return video_page(&app.server, &folder, played).await;
         }
         Some(OpenedFile::Stored(file)) => {
-            stored(&app.server.store.bucket, &headers, &path, &file, false).await?
+            stored(&app.server.store.bucket, &headers, &path, &file).await?
         }
         None => return Ok(not_found()),
     };
@@ -171,7 +169,7 @@ async fn with_access(
         Access::Open => {
             let (video, name) = path.split_once('/').unwrap_or((path, ""));
             match server.video_file(id, video, name).await? {
-                Some(file) => stored(&server.store.bucket, headers, name, &file, true).await?,
+                Some(file) => stored(&server.store.bucket, headers, name, &file).await?,
                 None => not_found(),
             }
         }
@@ -213,7 +211,7 @@ async fn video_page(
     let full = players::player(&server.store.bucket, &aula).await?.full;
     let html = players::page(server, &aula, &full, &start).await?;
     let mut answer = html.into_response();
-    put(&mut answer, PAGE);
+    put(&mut answer, [PAGE]);
     Ok(answer)
 }
 
@@ -230,31 +228,20 @@ async fn player(
     else {
         return Ok(not_found());
     };
-    put(&mut answer, [SAME_ORIGIN]);
-    put(
-        &mut answer,
-        [
-            (header::CONTENT_TYPE, HeaderValue::from_static(content_type(path))),
-            (header::CACHE_CONTROL, HeaderValue::from_static(aula_cdn::cache_control(path, false))),
-        ],
-    );
+    let kind = (header::CONTENT_TYPE, HeaderValue::from_static(content_type(path)));
+    put(&mut answer, [SAME_ORIGIN, kind]);
     Ok(answer)
 }
 
-/// The file `name` of a video, or the part of it that the request asks for. `signed`: a person must sign in to get it.
+/// The file `name` of a video, or the part of it that the request asks for.
 async fn stored(
     bucket: &Bucket,
     headers: &HeaderMap,
     name: &str,
     file: &StoredFile,
-    signed: bool,
 ) -> Result<Response, Failure> {
     let mut answer = ranged(bucket, headers, name, file).await?;
     put(&mut answer, [SAME_ORIGIN]);
-    if answer.status() != StatusCode::RANGE_NOT_SATISFIABLE {
-        let kept = HeaderValue::from_static(aula_cdn::cache_control(name, signed));
-        put(&mut answer, [(header::CACHE_CONTROL, kept)]);
-    }
     if answer.status() != StatusCode::NOT_MODIFIED {
         put(&mut answer, [(header::CONTENT_TYPE, HeaderValue::from_str(&file.kind)?)]);
     }

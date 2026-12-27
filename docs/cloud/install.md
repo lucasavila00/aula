@@ -205,7 +205,20 @@ server {
 
 ### An install with a public project
 
-Anyone with the link of a published video of a public project can watch it, with no sign-in. The server has no limit for these requests. Put a proxy or a CDN with a rate limit by IP address in front of the host name. The CDN must obey `Cache-Control` and keep the `Host` header.
+Anyone with the link of a published video of a public project can watch it, with no sign-in. The server has no limit for these requests. Put a proxy or [a CDN](#a-cdn) with a rate limit by IP address in front of the host name.
+
+### A CDN
+
+A CDN is optional. Give it one rule for the whole host name: **cache each answer as its `Cache-Control` says.** Add no rule for a path.
+
+| The CDN must | Why |
+| --- | --- |
+| Have no cache time of its own: a minimum of 0, and no time that replaces `Cache-Control` | With another time, one person can get the page of another person. |
+| Send the full request to the server: each method, the `Host` header, the query, the cookies and `Authorization` | The sign-in, git and the MCP server need them. |
+
+For example, do not use the policy `CachingOptimized` of CloudFront, which has a minimum time, or the setting "Ignore cache-control header" of Cloudflare.
+
+The CDN keeps only files that anyone with their URL can get. It never keeps a page, or a file that needs a sign-in. When a public video becomes private, the CDN can keep its files for up to one year. A person who has the URL of such a file can still get it.
 
 ## Postgres
 

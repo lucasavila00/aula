@@ -8,13 +8,16 @@ The name of each file that aula serves has a hash of the content of that file, f
 - The saved files of a video have only the full SHA-256 as their name. A clip and a PNG file have their extension after it, because a file host gives the type by it.
 - [The speech of a sentence](59-speech-is-one-sentence.md) is the one exception. Its hash is of the text and the voice, because the server looks for it before it exists.
 
-## The two cache rules
+## Who can keep an answer of aula-cloud
 
-| Name | The browser |
-| --- | --- |
-| With a hash | Keeps the file, and never asks again. It is `private` when a person must sign in. |
-| Fixed | Asks the server each time. It keeps nothing when the answer is a secret. |
+| Who can keep it | `Cache-Control` | Answers |
+| --- | --- | --- |
+| Anyone, so a CDN too | `public, max-age=31536000, immutable` | A file with a hash in its name that needs no sign-in |
+| Only the browser | `private, max-age=31536000, immutable` | A file with a hash in its name that needs a sign-in or the token of a card |
+| Nobody | `private, no-store` | Each other answer: a page, an action, an error, a redirect, a file with no hash in its name |
 
-`cache_control` of [`aula-cdn`](../../crates/aula-cdn/src/lib.rs) is the one function that gives the header, from the path.
+- The row of an endpoint in [the table of the routes](../../crates/aula-cloud-contract/src/routes.rs) says who can keep its files.
+- `Routes::answer` of [`aula-cloud-bff`](../../crates/aula-cloud-bff/src/routes.rs) is the one place that writes the header.
+- So [a CDN](../cloud/install.md#a-cdn) needs one rule for the whole host name.
 
 A file has a fixed name only when something outside aula must know it: a page that people share, `llms.txt`, or an answer that the server makes for each request.

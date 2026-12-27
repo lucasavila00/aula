@@ -174,8 +174,7 @@ pub async fn still(
     }
     let answer = whole(&app.server.store.bucket, &headers, &key(&name)).await?;
     let mut answer = answer.ok_or_else(|| format!("the bucket has no picture {name}"))?;
-    let kept = HeaderValue::from_static(aula_cdn::cache_control(&name, true));
     let kind = HeaderValue::from_static("image/png");
-    put(&mut answer, [(header::CONTENT_TYPE, kind), (header::CACHE_CONTROL, kept)]);
+    put(&mut answer, [(header::CONTENT_TYPE, kind)]);
     Ok(answer)
 }

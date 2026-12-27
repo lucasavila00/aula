@@ -202,7 +202,7 @@ async function servedNames(page: string, init: RequestInit): Promise<void> {
   };
   for (const view of VIEWS) {
     await read(`${page}${view.path}`);
-    expect(caches.get(`${page}${view.path}`)).toBe("no-store");
+    expect(caches.get(`${page}${view.path}`)).toBe("private, no-store");
   }
   const { files, player } = startOf((await read(page)).toString("utf8"));
   const names = Object.values(player.times);
@@ -1819,14 +1819,14 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       });
     }
     expect(await wrongHashes(served)).toEqual([]);
-    // The pages of the web app are asked for again each time.
+    // Nobody keeps a page of the web app.
     const homePage = await fetch(`${APP}/`, { headers: { Cookie: `aula-session=${session}` } });
-    expect(homePage.headers.get("cache-control")).toBe("no-cache");
+    expect(homePage.headers.get("cache-control")).toBe("private, no-store");
     await homePage.body?.cancel();
     // The browser does not keep the 404 of an unknown file, and it is not a page.
     const unknown = await fetch(`${APP}/app/app-00000000.js`);
     expect(unknown.status).toBe(404);
-    expect(unknown.headers.get("cache-control")).toBe("no-cache");
+    expect(unknown.headers.get("cache-control")).toBe("private, no-store");
     expect(await unknown.text()).toBe("");
     const home = page.locator(".aula-top-bar").getByRole("link", { name: "Home", exact: true });
     await expect(home.locator("svg")).toHaveAttribute("viewBox", "0 0 32 32");
