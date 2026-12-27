@@ -65,6 +65,9 @@ export function siteFiles(
   const getSite = lazies.async(async () => {
     const site = decode(new URL(list, siteRoot).href, await download(list));
     const json = only == null ? site : siteOf(site, only);
+    // The picture of each video is from the site root too: a later move to another page changes the base of the document.
+    for (const video of json.playlists.flatMap((playlist) => playlist.videos))
+      if (video.thumbnail != null) video.thumbnail = new URL(video.thumbnail, siteRoot).href;
     const hosted = new Map(json.hosted.map((file) => [file.sha256, new URL(file.url, siteRoot).href]));
     return { json, hosted };
   });

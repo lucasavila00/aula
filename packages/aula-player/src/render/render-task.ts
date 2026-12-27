@@ -96,9 +96,6 @@ const surfaceOf = <O>(picture: (canvas: OffscreenCanvas) => Promise<O>): StillSu
 
 /** The stills of the articles: a PNG blob each, for an `img` with its alt text. */
 const STILLS = surfaceOf((made) => made.convertToBlob({ type: "image/png" }));
-/** The thumbnails: the bitmap of the canvas, which moves to the page with no PNG to make and
- * decode. */
-const THUMBNAILS = surfaceOf((made) => Promise.resolve(made.transferToImageBitmap()));
 
 /** The scenes of the player by their numbers: those of the last state that the videos sent to the page. */
 export const getScenesMemoized = (capabilities: Capabilities<RunStorageCapability>): Map<number, SceneFile> =>
@@ -112,17 +109,6 @@ export async function still(
 ): Promise<Blob> {
   const [picture] = await paintStills(await getSamplerMemoized(capabilities), scene, [seconds], STILL_SIZE, STILLS);
   return picture ?? fault("the still has no picture", "report it");
-}
-
-/** Paints the thumbnail scene `scene` (ADR 16): the bitmap of its one frame, at `size`. */
-export async function thumbnail(
-  capabilities: Capabilities<AssetsCapability | RunStorageCapability>,
-  scene: SceneFile,
-  size: StillSize,
-): Promise<ImageBitmap> {
-  const [picture] = await paintStills(await getSamplerMemoized(capabilities), scene, [0], size, THUMBNAILS);
-  if (picture == null) throw new Error("the thumbnail has no picture");
-  return picture;
 }
 
 /** The worker's state of the render task, for the run of the worker: the canvas of the stage and

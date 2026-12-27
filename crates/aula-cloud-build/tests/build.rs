@@ -143,7 +143,7 @@ async fn a_commit_gives_the_site_of_aula_build_and_its_audio() {
     let video = &mixed.videos["one"];
     assert_eq!((step, video.files.len()), (Step::AulaMix, 13));
     assert!(video.files.iter().all(|name| mixed.folder.join(name).is_file()));
-    let thumbnail = video.thumbnail.as_ref().unwrap();
+    let thumbnail = &video.thumbnail;
     assert!(thumbnail.ends_with(".png") && video.files.contains(thumbnail), "{thumbnail}");
     assert_eq!(video.starts.keys().collect::<Vec<_>>(), ["aula/george", "phonon/zoey"]);
     // The one chapter has one paragraph, after its heading.

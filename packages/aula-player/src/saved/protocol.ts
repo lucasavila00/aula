@@ -5,7 +5,6 @@
 import type { ParagraphTimes } from "aula-engine/contract";
 import type { BedMix } from "aula-engine";
 
-import type { StillSize } from "../render/still.ts";
 import type { HeardPiece, Place, VideoState } from "./state.ts";
 
 /** Page to paint worker. */
@@ -28,9 +27,7 @@ export type ToVideos =
    * slides page (#1262): they come back with `slided` and this `id`. `key` names this chapter's
    * scene in the render task (`slideChapterKey`), which gets the scene and the scene of the texts
    * under it (#1324): the page carries no bytes of a chapter. */
-  | { kind: "slides"; id: number; name: string; chapter: number; key: string }
-  /** The thumbnail of video `name` (ADR 16), of `size` pixels: it comes back with `thumbnailed` and this `id`. */
-  | { kind: "thumbnail"; id: number; name: string; size: StillSize };
+  | { kind: "slides"; id: number; name: string; chapter: number; key: string };
 
 /** The still of a paragraph for the article: a PNG, and its alt text (the notes of its `show` items, or empty). */
 export interface ParagraphStill {
@@ -69,6 +66,4 @@ export type FromVideos =
   /** The still of the request `id`. */
   | { kind: "stilled"; id: number; still: ParagraphStill }
   /** The slides of the request `id`: only what the page shows (`ChapterSlidesMeta`). */
-  | { kind: "slided"; id: number; slides: ChapterSlidesMeta }
-  /** The thumbnail of the request `id` (transferred). */
-  | { kind: "thumbnailed"; id: number; picture: ImageBitmap };
+  | { kind: "slided"; id: number; slides: ChapterSlidesMeta };

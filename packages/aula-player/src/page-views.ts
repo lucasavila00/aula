@@ -1,6 +1,6 @@
 // The values of the views of the page that live as long as the page, each a function of the bag
-// kept in its `runStorage`: what the side column shows here, the stills of the articles and the
-// thumbnails of the lists (stills.ts), and the slides of the videos (slides.ts).
+// kept in its `runStorage`: what the side column shows here, the stills of the articles
+// (stills.ts), and the slides of the videos (slides.ts).
 
 import { createStore, type Store } from "@tanstack/store";
 

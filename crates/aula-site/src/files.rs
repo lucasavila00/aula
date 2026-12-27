@@ -505,8 +505,17 @@ impl View {
     }
 }
 
-/// The playlists of the site list: the playlists of the project, each with its videos in order.
-fn listed_playlists(source: &SiteSource, projects: &[SiteSourceVideo]) -> Vec<SiteListPlaylist> {
+/// The playlists of the site list: the playlists of the project, each with its videos in order. `saved` has the
+/// thumbnails.
+fn listed_playlists(
+    source: &SiteSource,
+    projects: &[SiteSourceVideo],
+    saved: Option<&SavedVideos>,
+) -> Vec<SiteListPlaylist> {
+    let thumbnail = |id: &str| {
+        let video = saved?.mix.videos.get(id)?;
+        Some(format!("{MIX_FOLDER}{}", video.thumbnail))
+    };
     let videos = |id: &str| {
         projects
             .iter()
@@ -516,6 +525,7 @@ fn listed_playlists(source: &SiteSource, projects: &[SiteSourceVideo]) -> Vec<Si
                 title: project.title.clone(),
                 description: project.description.clone(),
                 chapters: project.chapters,
+                thumbnail: thumbnail(&project.id),
             })
             .collect()
     };
@@ -582,7 +592,7 @@ pub fn site_files(
         let (files, weights) = hosted_files(projects, language)?;
         (files, Some(weights))
     };
-    let playlists = listed_playlists(source, projects);
+    let playlists = listed_playlists(source, projects, options.saved.as_ref());
     let page_playlists: &[SiteListPlaylist] =
         if source.root == BuildRoot::Library { &playlists } else { &[] };
     let ids: Vec<String> = projects.iter().map(|video| video.id.clone()).collect();
@@ -867,9 +877,9 @@ mod tests {
     /// What the CLI made of the videos.
     fn saved() -> SavedVideos {
         let player = serde_json::json!({ "narrator": "aula/george" });
-        let files = vec!["ab".to_owned(), "cd.svg".to_owned()];
-        let video =
-            VideoMix { files: files.clone(), thumbnail: None, starts: BTreeMap::new(), player };
+        let files = vec!["ab".to_owned(), "cd.svg".to_owned(), "ef.png".to_owned()];
+        let thumbnail = "ef.png".to_owned();
+        let video = VideoMix { files: files.clone(), thumbnail, starts: BTreeMap::new(), player };
         let videos = BTreeMap::from([("start-here".to_owned(), video)]);
         SavedVideos { files, mix: SiteMix { videos } }
     }
@@ -1042,6 +1052,7 @@ mod tests {
                 "aula-cdn/aula-ost/stems/major-125-bass-3-<hash>.wav | audio/wav | hosted <origin>/aula-cdn/aula-ost/stems/major-125-bass-3-<hash>.wav\n",
                 "aula-mix/ab | application/octet-stream | saved ab\n",
                 "aula-mix/cd.svg | image/svg+xml | saved cd.svg\n",
+                "aula-mix/ef.png | image/png | saved ef.png\n",
                 "site-<hash>.json | application/json | text\n",
                 "index.html | text/html; charset=utf-8 | text\n",
                 "start-here/index.html | text/html; charset=utf-8 | text\n",

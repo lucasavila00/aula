@@ -23,6 +23,11 @@ pub struct SiteListVideo {
     pub description: Option<String>,
     /// Its chapter count, without the title card.
     pub chapters: u32,
+    /// The path of the PNG file of its thumbnail, from the root of the site. None: the site is for a host, whose
+    /// player shows no list.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional = nullable)]
+    pub thumbnail: Option<String>,
 }
 
 /// A playlist in the site list.
