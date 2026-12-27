@@ -97,6 +97,30 @@ pub(super) async fn drawn<'a>(
     Ok(if failed { Err(problems) } else { Ok(drawn) })
 }
 
+/// The least memory of an export with more than 1440 lines, in GB. With less, only one or two chapters are made at a time.
+const GIGABYTES_OF_4K: u64 = 8;
+
+/// An error for a 4K export when the process can use only `memory` bytes. A person can start it on a small server, and it then
+/// takes hours.
+fn enough_memory(command: &Command, memory: u64) -> Result<(), Diagnostic> {
+    let large = command.resolution.is_some_and(|height| height > 1440);
+    if command.ignore_memory || !large || memory >= GIGABYTES_OF_4K << 30 {
+        return Ok(());
+    }
+    let has = (memory as f64 / f64::from(1 << 30) * 10.0).floor() / 10.0;
+    let error = format!(
+        "a 4K export needs {GIGABYTES_OF_4K} GB of memory, and aula can use {has} GB here. It would be very slow, or fail
+  The limit is limits.maxMemoryGigabytes (4 when no file sets it), or the memory of the computer or container when that is less."
+    );
+    let fix = format!(
+        "on your computer, set \"limits\": {{ \"maxMemoryGigabytes\": {GIGABYTES_OF_4K} }} in ~/.config/aula/config.jsonc
+     in aula-cloud, set limits.maxMemoryGigabytes in aula-cloud.jsonc
+     or use --resolution 1440
+     or pass --ignore-memory to export anyway"
+    );
+    Err(Diagnostic::error(error).code("not-enough-memory").hint(fix))
+}
+
 impl Checking {
     /// The command of the ffmpeg of the run, with no argument.
     async fn ffmpeg(&self) -> Result<process::Command, Failed> {
@@ -230,6 +254,7 @@ impl Checking {
     /// `aula export`: checks the video as `aula check` does, with each open move an error, and stops on an error. Then it
     /// narrates the script, draws each chapter on the narration, mixes the sound, and writes one MP4 file (H.264 and AAC).
     pub(super) async fn export(&self, cwd: &str, command: &Command) -> Result<CheckEnd, Failed> {
+        enough_memory(command, self.kept.gate.most_memory())?;
         let selected = self.select(command.name, command.video.as_deref(), true).await?;
         let id = selected.one()?;
         let loaded = self.load_one(&selected, None).await?;

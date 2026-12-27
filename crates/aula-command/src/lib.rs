@@ -119,6 +119,8 @@ pub struct Command {
     pub resolution: Option<u32>,
     /// `--fps <30|60>`.
     pub fps: Option<u32>,
+    /// `--ignore-memory`.
+    pub ignore_memory: bool,
     /// `--base <path>`.
     pub base: Option<String>,
     /// `--copy-cdn`.
@@ -145,6 +147,7 @@ impl Command {
             captions: None,
             resolution: None,
             fps: None,
+            ignore_memory: false,
             base: None,
             copy_cdn: false,
             prebuilt: false,
