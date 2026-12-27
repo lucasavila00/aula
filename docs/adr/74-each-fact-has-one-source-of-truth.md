@@ -29,4 +29,4 @@ A row in Postgres costs more than an object in the bucket: it is in each backup,
 
 Fast is not a reason alone. The question is: does a person see that the page is slow without the copy?
 
-The text, the times, the player data and the file list of a built video, and the log of a build, are still in Postgres. [#3457](https://github.com/lucasavila00/aula/issues/3457) moves them to the bucket.
+The text, the times, the player data and the file list of a built video are still in Postgres. [#3457](https://github.com/lucasavila00/aula/issues/3457) moves them to the bucket.

@@ -1,4 +1,4 @@
-//! The S3 bucket: the files that the viewers load. `docs/contracts/stored-data.md` has its keys.
+//! The S3 bucket: the files that the viewers load, and the logs of the builds. `docs/contracts/stored-data.md` has its keys.
 //!
 //! An object never changes, and its name and its existence say nothing about access: the database decides who gets it.
 

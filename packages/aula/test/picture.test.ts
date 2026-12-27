@@ -168,7 +168,7 @@ describe("aula check", () => {
   test("an SVG that resvg cannot read, or that draws nothing, is an error at the call", async () => {
     await using _run = await videoRun(await pageEngine());
     const [broken] = await check("broken.svg");
-    expect(broken).toMatch(imageError('"broken\\.svg" does not parse as SVG: '));
+    expect(broken).toContain(`error ${String(IMAGE_LINE)}: m.Image: "broken.svg" does not parse as SVG: `);
     const [empty] = await check("empty.svg");
     expect(empty).toMatch(imageError('"empty\\.svg" draws nothing: '));
   });

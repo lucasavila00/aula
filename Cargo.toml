@@ -72,9 +72,10 @@ aula-typescript = { path = "crates/aula-typescript" }
 aula-voice-tts = { path = "crates/aula-voice-tts" }
 # SVG pictures (crates/aula-scene/src/svg.rs): no text, no raster images in the file.
 resvg = { version = "0.50", default-features = false }
+# Opus, in Rust: the final sounds (crates/aula-stage/src/sound.rs). It uses no vector instructions of a CPU, so each CPU gives
+# the same bytes. Another version can give other bytes for the same samples.
+kodecs-opus = "=0.3.1"
 rustybuzz = "0.20"
-# Opus, in Rust: the final sounds (crates/aula-stage/src/sound.rs). Another version can give other bytes for the same samples.
-opus-pure = "=0.2.7"
 serde_json = "1"
 sha2 = "0.10"
 flate2 = "1"
@@ -118,7 +119,7 @@ fearless_simd.opt-level = 3
 kurbo.opt-level = 3
 miniz_oxide.opt-level = 3
 # The final sounds.
-opus-pure.opt-level = 3
+kodecs-opus.opt-level = 3
 png.opt-level = 3
 polycool.opt-level = 3
 tiny-skia.opt-level = 3
@@ -167,5 +168,5 @@ opt-level = "s"
 [profile.release.package.aho-corasick]
 opt-level = "s"
 # The decoder is in the first load of each page. Built for size, it has the same speed.
-[profile.release.package.opus-pure]
+[profile.release.package.kodecs-opus]
 opt-level = "s"

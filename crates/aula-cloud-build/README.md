@@ -15,6 +15,7 @@ the server and the program is [`docs/contracts/build-play.md`](../../docs/contra
 | --- | --- |
 | `build` | The site of a commit and its metadata, or why there is none |
 | `Site::speech` | The speech of each sentence that the site needs, with its name |
+| `player` | The files of the player of the program, and their list |
 | `narrate` | The speech that the server does not have |
 | `mix` | The files of `aula mix`, and for each video the names of its files and its starts |
 
@@ -85,7 +86,7 @@ every 5 seconds, and the program can get more memory between two looks. So give 
 memory than the builds that run at the same time can have: the system can stop the server when its container is
 full. There is no limit of the disk.
 
-`aula narrate` runs no code of a video, and it has no limit.
+`aula narrate` and `aula player` run no code of a video, and they have no limit.
 
 ### The processes
 

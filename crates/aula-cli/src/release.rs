@@ -19,6 +19,9 @@ const PACKAGE: &str = "/dev/null/aula";
 /// The path of the module that runs the code of a project (`serve` and `drawing`).
 pub const ENTRY: &str = "/dev/null/aula/dist/src/run.js";
 
+/// The folder of the built player and its page.
+pub const PLAYER: &str = "/dev/null/aula/dist/web/site";
+
 /// The JavaScript module of the release. `<name>.code` is its compiled code, which the program for macOS
 /// does not have (`packages/dev-scripts/build-aula.ts`).
 pub fn modules() -> Result<BTreeMap<String, Module>, Box<dyn Error>> {

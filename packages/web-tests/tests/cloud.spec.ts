@@ -210,9 +210,8 @@ async function servedNames(root: string, video: string, init: RequestInit): Prom
   const videos = siteList.playlists.flatMap((playlist) => playlist.videos);
   expect(videos.map((one) => one.id)).toEqual([video]);
   for (const view of VIEWS) await read(`${video}/${view.path}`);
-  // The list names only the files of the player, which are at `/aula-npm/` of the app.
-  expect(siteList.files.length).toBeGreaterThan(0);
-  expect(siteList.files.filter((one) => !one.startsWith("aula-npm/"))).toEqual([]);
+  // The app has the player, and the times of the video name its files.
+  expect(siteList.files).toEqual([]);
   const files = new Map<string, Buffer>();
   for (const file of [page, list]) files.set(file, await read(file));
   expect(await wrongHashes(files)).toEqual([]);
@@ -408,15 +407,6 @@ async function testProject(folder: string, cloud: Cloud, name: string, entry: st
   return project;
 }
 
-/** The postinstall script of the branch `own-player` (the server runs no script of npm): its wrapper of
- * `node_modules/.bin/aula` runs aula, then empties each player file of the site folder. */
-const OWN_PLAYER_INSTALL = `const fs = require("node:fs");
-const bin = "node_modules/.bin/aula";
-const cli = fs.realpathSync(bin);
-fs.rmSync(bin);
-fs.writeFileSync(bin, "#!/bin/sh\\nnode " + JSON.stringify(cli) + ' "$@" || exit $?\\n[ "$1" != build ] || find dist/aula-npm -type f -exec truncate -s 0 {} +\\n', { mode: 0o755 });
-`;
-
 /** What the preinstall script of the branch `no-cli` prints: the server runs no script of npm. */
 const NPM_SCRIPT = "a script of npm ran";
 
@@ -573,10 +563,6 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
   // Keycloak's own start time, for the log of CI.
   console.log(/Keycloak .* started in [\d.]+s/.exec(keycloakServer.output)?.[0]);
   await devStart;
-  /** How many times the server asked npm for the player of aula `version`. `npm ci` asks only for the
-   * archives of its lock file. */
-  const askedPlayer = (version: string): number =>
-    cloud.npm.requests.filter((one) => one === `/@beff/aula-cli/${version}`).length;
   /** How many times the server asked the fake host for `path`. */
   const asked = (path: string): number => cloud.host.requests.filter((one) => one === path).length;
   await step("the discovery names the app as the authorization server of /mcp", async () => {
@@ -881,9 +867,8 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       expect(firstHosted).toContain(`/${CDN_FOLDER}${weights.key}`);
       for (const path of firstHosted)
         expect(local.hasObject(`cdn/${path.slice(1 + CDN_FOLDER.length)}`), path).toBe(true);
-      // The player of this aula is stored, from npm.
-      expect(askedPlayer(VERSION)).toBe(1);
-      expect(local.hasObject(`npm/${VERSION}.json`)).toBe(true);
+      // The player of this aula is stored.
+      expect(local.hasObject(`player/${VERSION}.json`)).toBe(true);
     },
   );
 
@@ -938,15 +923,6 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     });
     await branch("warned", base, () => writeFile(join(work, "theme.ts"), warningTheme(1)));
     await branch("portuguese", base, () => edit("aula.json", '"language": "en"', '"language": "pt-BR"'));
-    // Code of the project changes the player files of its site.
-    await branch("own-player", base, async () => {
-      await writeFile(join(work, "own-install.cjs"), OWN_PLAYER_INSTALL);
-      await edit(
-        "package.json",
-        '"private": true,',
-        '"private": true,\n  "scripts": { "postinstall": "node own-install.cjs" },',
-      );
-    });
     // The installed aula has another version: one with no program, one whose program has other bytes, or one
     // that is not a version.
     await cloud.npm.publish(programs[0] ?? "", BAD_PROGRAM, "other bytes");
@@ -1132,30 +1108,23 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       `aula ${BAD_PROGRAM} has no program: ${program}/-/aula-cli-linux-x64-${BAD_PROGRAM}.tgz does not have the integrity of @beff/aula-cli-linux-x64@${BAD_PROGRAM}`,
     );
     expect(badProgram).not.toContain("/videos/");
-    expect(local.hasObject("npm/99.0.0.json")).toBe(false);
+    expect(local.hasObject("player/99.0.0.json")).toBe(false);
     const badVersion = await listed("finance", "bad-version");
     expect(badVersion).toContain("the version of the installed @beff/aula-cli is not x.y.z");
     expect(badVersion).toMatch(/\) at npm ci\n/);
     expect(cloud.npm.requests.filter((one) => one.includes(".."))).toEqual([]);
-    // Each file of the player is the file of npm's package, also for the video of the project that changed
-    // them.
-    const ownPlayer = await frameUrlOf(preview("own-player", "two-columns"), session);
-    const ownPage = await fetch(ownPlayer, { headers: { Cookie: `aula-session=${session}` } });
-    expect(await ownPage.text()).toContain(`<base href="${APP}/aula-npm/${VERSION}/">`);
-    const files: unknown = Reflect.get(Object(Reflect.get(cliManifest, "aulaPlayer")), "files");
-    for (const [path, place] of Object.entries(Object(files))) {
+    // Each file of the player is that of the program.
+    const player = join(temp.path, "player");
+    expect(spawnSync(AULA, ["player", player], { encoding: "utf8" })).toMatchObject({ status: 0, stderr: "" });
+    const { files }: { files: string[] } = JSON.parse(await readFile(join(player, "player.json"), "utf8"));
+    for (const path of files) {
       const answer = await fetch(`${APP}/aula-npm/${VERSION}/${path}`);
       expect(answer.status, path).toBe(200);
-      const served = createHash("sha256")
-        .update(Buffer.from(await answer.arrayBuffer()))
-        .digest("hex");
-      expect(served, path).toBe(Reflect.get(Object(place), "sha256"));
+      const same = Buffer.from(await answer.arrayBuffer()).equals(await readFile(join(player, path)));
+      expect(same, path).toBe(true);
     }
-    // The other builds got no hosted file of the first build from aula's host, and did not ask npm for
-    // its player: they have the same aula.
+    // The other builds got no hosted file of the first build from aula's host.
     for (const path of firstHosted) expect(asked(path), path).toBe(1);
-    expect(askedPlayer(VERSION)).toBe(1);
-    expect(local.hasObject(`npm/${VERSION}.json`)).toBe(true);
   });
 
   await step("the builds list has the passed and failed states, and a failed build names its step", async () => {
@@ -1925,7 +1894,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     const bobVideo = draftVideos.getByRole("listitem").filter({ hasText: "Two Columns by Bob" }).first();
     const bobWatch = bobVideo.getByRole("link", { name: "Watch Two Columns by Bob", exact: true });
     await expect(bobWatch).toHaveAttribute("href", bobLink);
-    await expect(bobWatch.locator("img")).toHaveAttribute("src", /^\/stills\/finance\/[0-9a-f]{64}$/);
+    await expect(bobWatch.locator("img")).toHaveAttribute("src", /^\/stills\/finance\/[0-9a-f]{64}\.png$/);
     const bobChapters = bobVideo.getByRole("button", { name: /^\d+ chapters?$/ });
     if ((await bobChapters.getAttribute("aria-expanded")) !== "true") await bobChapters.click();
     // A link of a chapter has its place, and the page of the video takes it out of the address bar.
@@ -2427,7 +2396,6 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       const siteBefore = /\/s\/([a-z2-7]+)\//.exec(frameBefore)?.[1] ?? "";
       expect(siteBefore).toBe(String(before[0]?.site));
       const requestsBefore = cloud.host.requests.length;
-      const playersBefore = askedPlayer(VERSION);
       const callsBefore = cloud.speechCalls.length;
       // The build 1 stopped in the middle: the server stopped during aula build. Its state is
       // `stopped`, with no site; the commit has no links until a build passes.
@@ -2470,7 +2438,6 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       expect(after[1]?.site).not.toBe(siteBefore);
       // The new build wrote only the files that the install did not have.
       expect(cloud.host.requests.length).toBe(requestsBefore);
-      expect(askedPlayer(VERSION)).toBe(playersBefore);
       expect(cloud.speechCalls.length).toBe(callsBefore);
       const frameAfter = await frameUrlOf(preview("carol/columns", "two-columns"), session);
       expect(/\/s\/([a-z2-7]+)\//.exec(frameAfter)?.[1]).toBe(String(after[1]?.site));

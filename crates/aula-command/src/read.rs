@@ -154,7 +154,7 @@ fn not_a_choice(option: &OptionRow, value: &str) -> String {
 impl CommandRow {
     /// Whether the command works on a project. It then takes `--project`.
     pub(crate) fn has_project(&self) -> bool {
-        self.name != CommandName::Narrate
+        !matches!(self.name, CommandName::Narrate | CommandName::Player)
     }
 
     fn takes(&self, option: &OptionRow) -> bool {

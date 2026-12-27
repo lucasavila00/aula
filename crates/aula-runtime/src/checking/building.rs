@@ -24,21 +24,14 @@ use aula_site::{
     BuiltVideo, SavedVideos, SiteBuilt, SiteContent, SiteFilesOptions, SiteHost, SiteSource,
     SiteSourceVideo, site_files,
 };
-use serde::Deserialize;
 
 use super::{BuildCheck, Checking, ProjectChecked, Scope, Written, ended, findings_of, say};
 use crate::Files;
 use crate::chapters::Failed;
 use crate::draw::{make_folder, write};
-use crate::host::{Failure, look, read, remove};
+use crate::host::{Failure, read, remove};
+use crate::player::Player;
 use crate::run::{Printed, State};
-
-/// The names of the files of the player that its build writes next to its page.
-#[derive(Deserialize)]
-struct PlayerFiles {
-    /// The files that only a page whose browser speaks loads.
-    live: Vec<String>,
-}
 
 /// Why no `aula build` can have the options of `command`.
 pub(super) fn permitted(command: &Command) -> Result<(), Diagnostic> {
@@ -116,15 +109,7 @@ impl Checking {
         checked: &ProjectChecked,
         saved: Option<SavedVideos>,
     ) -> Result<Site, Failed> {
-        let page = &self.page;
-        let of_page = |name: &str| read(&*self.files, &page.join(name).to_string_lossy());
-        if look(&*self.files, &page.join("index.html"), true).ok().flatten().is_none() {
-            return Err(Diagnostic::error("the site page is not built")
-                .hint("run `pnpm --filter @beff/aula-player build`")
-                .into());
-        }
-        let player: PlayerFiles = serde_json::from_slice(&of_page(".player.json")?)
-            .map_err(|error| Failed::Isolate(format!(".player.json of the page: {error}")))?;
+        let player = Player::open(&*self.files, &self.page)?;
         let source = |video: &Written| {
             let Written { listed, loaded, text, .. } = video;
             let music = loaded.look.music.clone();
@@ -148,8 +133,9 @@ impl Checking {
             host: if for_server { SiteHost::Cloud(HOST_FILE.to_owned()) } else { SiteHost::Static },
             saved,
             live: !for_server && !command.prebuilt,
-            live_files: player.live,
         };
+        // A server has the player of each version one time (`aula player`).
+        let player_files = if for_server { vec![] } else { player.paths(options.live)? };
         let listed = site_files(
             &checked.videos.iter().map(source).collect::<Vec<_>>(),
             &SiteSource {
@@ -159,8 +145,8 @@ impl Checking {
                 language,
                 playlists: project.playlists.clone(),
             },
-            &String::from_utf8_lossy(&of_page("index.html")?),
-            &self.files_of(page, |_| false)?,
+            &String::from_utf8_lossy(&player.read("index.html")?),
+            &player_files,
             &options,
         )?;
         let content = |content| -> Result<Content, Failed> {
@@ -168,7 +154,7 @@ impl Checking {
                 SiteContent::Saved(name) => return Ok(Content::Saved(name)),
                 SiteContent::Text(text) => text.into_bytes(),
                 SiteContent::Hosted(file) => self.hosted(vec![file])?.remove(0),
-                SiteContent::Page(file) => of_page(&file)?,
+                SiteContent::Page(file) => player.read(&file)?,
             };
             Ok(Content::Bytes(bytes))
         };

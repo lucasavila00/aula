@@ -71,12 +71,12 @@ A bank in two columns (12.2 s, starts at 2.8 s)  two-columns/a-bank-in-two-colum
    29    6.7s   show a deposits block slides under the equity, which shrinks to the gap above it (25%)
    33    9.8s paragraph
    34   10.0s   say  So
-   35   10.3s   say  the gap between them is equity.
-   36   10.3s   show the gold equity block pulses (25%)
+   35   10.2s   say  the gap between them is equity.
+   36   10.2s   show the gold equity block pulses (25%)
 
 Pace: 113 words a minute (23 words in 12.2 s of narration)
   Longest paragraph: 11 words, 5.3 s  two-columns/a-bank-in-two-columns.ts:22
-  Silence: 27% (3.3 s)
+  Silence: 27% (3.2 s)
   Longest silence: 1.8 s at 8.2 s  two-columns/a-bank-in-two-columns.ts:22
   Longest still picture: 3.6 s at 3.1 s  two-columns/a-bank-in-two-columns.ts:24
   Mean shot length: 3.6 s (2 shots)

@@ -8,7 +8,7 @@ A person who signs in to an install has access to all its projects. A new projec
 
 An install has one host name, `<app>`, for the web app, git, MCP, the video links and the files of the videos. So a file of a build must never run in a browser:
 
-- A build gives only JSON, clips, pictures, and the files that only the player reads. A build with another file fails. The server writes the page of a video, with [the player of npm](../contracts/build-play.md#the-player-on-npm).
+- A build gives only JSON, clips, pictures, and the files that only the player reads. A build with another file fails. The server writes the page of a video, with [the player of the version](../contracts/build-play.md#the-player-of-a-version).
 - A file of a build has headers that stop each script in it.
 - The code of a video never runs in a page ([ADR 64](64-a-player-is-dynamic-or-prebuilt.md)).
 

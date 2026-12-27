@@ -8,7 +8,7 @@ The `aula` command of [aula](https://github.com/lucasavila00/aula): it runs chap
 
 aula is a native program for Linux (x64 and arm64) and for macOS 15 or later on Apple silicon. On Windows it runs in WSL. npm installs the program with this package: it is in `@beff/aula-cli-<system>`, an optional dependency, and npm takes only that of your system. The `aula` command starts it. When it is not there, the command says what to run.
 
-The package also has the web player of the version (`dist/web/`), for a host such as aula-cloud.
+The program also has the web player of the version. `aula player <folder>` writes it into a folder, for a host such as aula-cloud.
 
 The `aula` command of the package needs Node 22.15, or 24 or later. `aula export` needs ffmpeg. `aula --help` lists the commands. `reference/cli.md` of `@beff/aula-method` has the rest, and its `METHOD.md` has the setup.
 
@@ -20,4 +20,4 @@ Read [CHANGELOG.md](CHANGELOG.md) in this package: it lists the changes of each 
 
 ## Licenses
 
-aula's own code is MIT. The licenses of the packages in the player are in `dist/web/site/aula-npm/third-party-licenses-<hash>.md`. `third-party-licenses/` next to it has the notices of the engine (Skia PathOps, the fonts and the Rust crates). `aula build` writes the same files into each site.
+aula's own code is MIT. The package of the program has the licenses of the other code in its folder `licenses/`. The player has the licenses of its own code: `third-party-licenses-<hash>.md`, and the folder `third-party-licenses/` for the engine (Skia PathOps, the fonts and the Rust crates). `aula build` and `aula player` write them with the player.

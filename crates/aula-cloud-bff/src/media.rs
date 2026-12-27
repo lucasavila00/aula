@@ -2,7 +2,7 @@
 //!
 //! They are on the origin of the app, so nothing that a build gives runs there. A build gives only the kinds of file of
 //! `sites.rs`, and each answer at a path of a build has the headers of [`guard`]. The server writes the page of a video,
-//! from the player of npm.
+//! from the player of its aula version.
 
 use aula_cloud_contract::{
     CARD_FILE, CardFilePath, LinkFilePath, PlayerPath, SITE_FILE, STILL, SiteFilePath, WATCH_FILE,
@@ -208,7 +208,7 @@ async fn video_page(
     VideoPage { aula, page }: VideoPage,
 ) -> Result<Response, Failure> {
     let start = FullStart { site: format!("{}{folder}", server.settings.app_url.url), page };
-    let full = players::pages(&server.store.bucket, &aula).await?.full;
+    let full = players::player(&server.store.bucket, &aula).await?.full;
     let html = players::page(server, &aula, &full, "aula-full", &start).await?;
     let mut answer = html.into_response();
     put(&mut answer, PAGE);

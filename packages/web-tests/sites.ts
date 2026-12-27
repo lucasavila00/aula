@@ -8,7 +8,7 @@ const here = (path: string): string => fileURLToPath(new URL(path, import.meta.u
 export const PAGES_SITE = here("site/pages");
 
 /** The pages fixture videos as aula-cloud builds them: `aula build --for-server`, so the site has no page at its
- * root (docs/contracts/build-play.md). */
+ * root (docs/contracts/build-play.md). `aula player` puts the player in it. */
 export const HOSTED_SITE = here("site/hosted");
 
 /** The metadata of `HOSTED_SITE`: the text of each sentence of its videos. */

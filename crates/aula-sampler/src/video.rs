@@ -162,7 +162,7 @@ mod tests {
     #[test]
     fn the_music_goes_down_at_a_clip_and_a_light_of_a_later_chapter() {
         // In the file, the clip starts 120,000 samples after the start of its chapter, which is the second one.
-        let clip = json!({ "path": "clip.mp4", "kind": "video", "start": SAMPLES + 120_000, "end": SAMPLES + 240_000 });
+        let clip = json!({ "path": "clip.mp4", "file": "clip.mp4", "kind": "video", "start": SAMPLES + 120_000, "end": SAMPLES + 240_000 });
         // The samples of a light are from the start of its chapter.
         let light = json!([[180_000, 360_000]]);
         let track = TRACKS[0].id;
