@@ -1,4 +1,8 @@
-import { DotsThreeVerticalIcon, LockSimpleIcon, ProhibitIcon } from "@phosphor-icons/react";
+import {
+  DotsThreeVerticalIcon,
+  LockSimpleIcon,
+  ProhibitIcon,
+} from "@phosphor-icons/react";
 import { useMemo, useRef, useState } from "react";
 import { Badge, Button, LayerDialog, cn } from "@cloudflare/kumo";
 import { SheetAction } from "./artifacts-actions";
@@ -20,7 +24,10 @@ import {
 } from "./artifacts-shared";
 import type { ArtifactsError, ArtifactsToken } from "./artifacts-types";
 
-const TOKEN_ROW = cn(ROW_CLASSES, "@max-[360px]/artifacts:gap-1 @max-[360px]/artifacts:pr-2");
+const TOKEN_ROW = cn(
+  ROW_CLASSES,
+  "@max-[360px]/artifacts:gap-1 @max-[360px]/artifacts:pr-2",
+);
 
 function tokenTime(value: string) {
   return new Date(value).toLocaleString([], {
@@ -57,8 +64,12 @@ function TokenSummary({ token }: { token: ArtifactsToken }) {
           {token.id}
         </span>
         <span className="flex shrink-0 items-center gap-2">
-          <span className="hidden font-medium @min-[640px]/artifacts:inline">{scope}</span>
-          <Badge variant={STATE_BADGE[token.state]}>{labels.tokenState[token.state]}</Badge>
+          <span className="hidden font-medium @min-[640px]/artifacts:inline">
+            {scope}
+          </span>
+          <Badge variant={STATE_BADGE[token.state]}>
+            {labels.tokenState[token.state]}
+          </Badge>
         </span>
       </span>
       <span
@@ -83,10 +94,21 @@ function TokenRowSkeleton(index: number) {
     <div className={TOKEN_ROW}>
       <span className="grid min-w-0 flex-1 gap-0.5">
         <span className="flex items-center gap-2">
-          <ArtifactsSkeletonText width={100} delay={delay} className="w-24 @max-[640px]/artifacts:w-32" />
-          <ArtifactsSkeletonShape className="h-5 w-12 rounded-full" delay={delay} />
+          <ArtifactsSkeletonText
+            width={100}
+            delay={delay}
+            className="w-24 @max-[640px]/artifacts:w-32"
+          />
+          <ArtifactsSkeletonShape
+            className="h-5 w-12 rounded-full"
+            delay={delay}
+          />
         </span>
-        <ArtifactsSkeletonText size="xs" width={SKELETON_WIDTHS[index]!} delay={delay} />
+        <ArtifactsSkeletonText
+          size="xs"
+          width={SKELETON_WIDTHS[index]!}
+          delay={delay}
+        />
       </span>
       <ArtifactsSkeletonText
         size="xs"
@@ -94,7 +116,10 @@ function TokenRowSkeleton(index: number) {
         delay={delay}
         className="hidden w-28 shrink-0 @min-[640px]/artifacts:flex"
       />
-      <ArtifactsSkeletonShape className="ml-auto h-6.5 w-16 rounded-md @max-[640px]/artifacts:size-10" delay={delay} />
+      <ArtifactsSkeletonShape
+        className="ml-auto h-6.5 w-16 rounded-md @max-[640px]/artifacts:size-10"
+        delay={delay}
+      />
     </div>
   );
 }
@@ -114,7 +139,11 @@ export function ArtifactsTokens({ className }: ArtifactsTokensProps) {
   const [sheetId, setSheetId] = useState<string | null>(null);
   const trigger = useRef<HTMLButtonElement | null>(null);
   const container = useRef<HTMLDivElement>(null);
-  const selected = onRevokeToken && tokens?.data?.find((token) => token.id === sheetId && token.state === "active");
+  const selected =
+    onRevokeToken &&
+    tokens?.data?.find(
+      (token) => token.id === sheetId && token.state === "active",
+    );
   const pending = Boolean(tokens?.revoking);
   const confirmation = tokens?.revoking ?? confirming;
   const [failure, setFailure] = useState<ArtifactsError | null>(null);
@@ -157,7 +186,9 @@ export function ArtifactsTokens({ className }: ArtifactsTokensProps) {
     body = (
       <>
         {staleError(tokens, labels.loadTokensFailed)}
-        {failure && !selected && <ArtifactsErrorBanner title={labels.revokeFailed} error={failure} />}
+        {failure && !selected && (
+          <ArtifactsErrorBanner title={labels.revokeFailed} error={failure} />
+        )}
         {sortedTokens.length === 0 ? (
           <ArtifactsEmpty
             icon={<LockSimpleIcon size={32} />}
@@ -178,7 +209,12 @@ export function ArtifactsTokens({ className }: ArtifactsTokensProps) {
                         shape="square"
                         variant="ghost"
                         className="size-10 shrink-0 @min-[640px]/artifacts:hidden"
-                        icon={<DotsThreeVerticalIcon weight="bold" className="size-5" />}
+                        icon={
+                          <DotsThreeVerticalIcon
+                            weight="bold"
+                            className="size-5"
+                          />
+                        }
                         aria-label={labels.tokenActionsFor(token.id)}
                         aria-haspopup="dialog"
                         disabled={pending}
@@ -193,14 +229,22 @@ export function ArtifactsTokens({ className }: ArtifactsTokensProps) {
                         <Button
                           type="button"
                           size="sm"
-                          aria-label={confirmation === token.id ? labels.keep : labels.revokeTokenFor(token.id)}
+                          aria-label={
+                            confirmation === token.id
+                              ? labels.keep
+                              : labels.revokeTokenFor(token.id)
+                          }
                           disabled={pending}
                           onClick={() => {
                             setFailure(null);
-                            setConfirming(confirmation === token.id ? null : token.id);
+                            setConfirming(
+                              confirmation === token.id ? null : token.id,
+                            );
                           }}
                         >
-                          {confirmation === token.id ? labels.keep : labels.revoke}
+                          {confirmation === token.id
+                            ? labels.keep
+                            : labels.revoke}
                         </Button>
                         {confirmation === token.id && (
                           <Button
@@ -243,25 +287,39 @@ export function ArtifactsTokens({ className }: ArtifactsTokensProps) {
         }}
       >
         <LayerDialog.Content
-          finalFocus={() => (trigger.current?.getClientRects().length ? trigger.current : container.current)}
+          finalFocus={() =>
+            trigger.current?.getClientRects().length
+              ? trigger.current
+              : container.current
+          }
         >
-          <LayerDialog.Title>{confirmation ? labels.revokeTokenTitle : labels.tokenActions}</LayerDialog.Title>
+          <LayerDialog.Title>
+            {confirmation ? labels.revokeTokenTitle : labels.tokenActions}
+          </LayerDialog.Title>
           <LayerDialog.Description>
-            <span className="block text-pretty wrap-anywhere">{location?.repo}</span>
+            <span className="block text-pretty wrap-anywhere">
+              {location?.repo}
+            </span>
           </LayerDialog.Description>
           <LayerDialog.Body>
             {selected && (
               <>
                 <div className="grid gap-1 text-sm text-pretty text-kumo-subtle">
-                  <span className="font-mono wrap-anywhere text-kumo-default">{selected.id}</span>
+                  <span className="font-mono wrap-anywhere text-kumo-default">
+                    {selected.id}
+                  </span>
                   <span>
-                    {labels.tokenScope(selected.scope)} · {labels.tokenState[selected.state]}
+                    {labels.tokenScope(selected.scope)} ·{" "}
+                    {labels.tokenState[selected.state]}
                   </span>
                   <span>{labels.created(tokenTime(selected.created_at))}</span>
                   <span>{labels.expires(tokenTime(selected.expires_at))}</span>
                 </div>
                 {confirmation ? (
-                  <p aria-live="polite" className="mt-3 mb-0 text-sm text-pretty">
+                  <p
+                    aria-live="polite"
+                    className="mt-3 mb-0 text-sm text-pretty"
+                  >
                     {labels.revokeTokenHint}
                   </p>
                 ) : (
@@ -277,7 +335,12 @@ export function ArtifactsTokens({ className }: ArtifactsTokensProps) {
                     </ul>
                   </>
                 )}
-                {failure && <ArtifactsErrorBanner title={labels.revokeFailed} error={failure} />}
+                {failure && (
+                  <ArtifactsErrorBanner
+                    title={labels.revokeFailed}
+                    error={failure}
+                  />
+                )}
               </>
             )}
           </LayerDialog.Body>

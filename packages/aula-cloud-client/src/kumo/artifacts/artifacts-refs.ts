@@ -1,7 +1,11 @@
 import { useArtifactsView } from "./artifacts-context";
 import { resolveCurrentRef, resolveDefaultBranch } from "./artifacts-data";
 import type { ArtifactsLabels } from "./artifacts-labels";
-import type { ArtifactsRef, ArtifactsRefs, ArtifactsRepo } from "./artifacts-types";
+import type {
+  ArtifactsRef,
+  ArtifactsRefs,
+  ArtifactsRepo,
+} from "./artifacts-types";
 import { refLabel } from "./artifacts-utils";
 
 export type RefChoiceKind = "branch" | "tag" | "commit";
@@ -27,7 +31,10 @@ export interface RefChoiceGroup {
   items: RefChoice[];
 }
 
-export type RefChoiceLabels = Pick<ArtifactsLabels, "branches" | "tags" | "commitRef" | "defaultBranch">;
+export type RefChoiceLabels = Pick<
+  ArtifactsLabels,
+  "branches" | "tags" | "commitRef" | "defaultBranch"
+>;
 
 export interface RefChoicesInput {
   refs?: ArtifactsRefs | null | undefined;
@@ -47,14 +54,22 @@ export interface RefChoicesModel {
 
 /** Maps a chosen ref to `location.ref` (`""` represents the default branch). */
 export function refForLocation(next: string, defaultBranch: string): string {
-  return next === defaultBranch || next === `refs/heads/${defaultBranch}` ? "" : next;
+  return next === defaultBranch || next === `refs/heads/${defaultBranch}`
+    ? ""
+    : next;
 }
 
 /**
  * Filter the available branches, tags and current revision for both pickers.
  * The query itself is never a navigation target.
  */
-export function buildRefChoices({ refs, repo, ref, query, labels }: RefChoicesInput): RefChoicesModel {
+export function buildRefChoices({
+  refs,
+  repo,
+  ref,
+  query,
+  labels,
+}: RefChoicesInput): RefChoicesModel {
   const defaultBranch = resolveDefaultBranch(refs, repo);
   const requested = resolveCurrentRef(ref, refs, repo);
   const branches: readonly ArtifactsRef[] = refs?.branches.length
@@ -67,8 +82,10 @@ export function buildRefChoices({ refs, repo, ref, query, labels }: RefChoicesIn
   // Git ref names in routes, loader keys and picker selection.
   const heads = new Set(branches.map((item) => item.name));
   const tagNames = new Set(tags.map((item) => item.name));
-  const branchRef = (name: string) => (tagNames.has(name) ? `refs/heads/${name}` : name);
-  const tagRef = (name: string) => (heads.has(name) ? `refs/tags/${name}` : name);
+  const branchRef = (name: string) =>
+    tagNames.has(name) ? `refs/heads/${name}` : name;
+  const tagRef = (name: string) =>
+    heads.has(name) ? `refs/tags/${name}` : name;
   const current = heads.has(requested) ? branchRef(requested) : requested;
   const kind = branches.some(({ name }) => branchRef(name) === current)
     ? "branch"
@@ -77,7 +94,8 @@ export function buildRefChoices({ refs, repo, ref, query, labels }: RefChoicesIn
       : "commit";
 
   const lower = query.trim().toLowerCase();
-  const matches = (name: string) => !lower || name.toLowerCase().includes(lower);
+  const matches = (name: string) =>
+    !lower || name.toLowerCase().includes(lower);
 
   const branchItems: RefChoice[] = branches
     .filter((item) => matches(item.name))
