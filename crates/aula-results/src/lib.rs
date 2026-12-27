@@ -35,7 +35,7 @@ use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
 
-use aula_contract::SPEECH_FOLDER;
+use aula_contract::{MEASURED_FOLDER, SPEECH_FOLDER, TIMES_FOLDER};
 
 /// The time between two calls of [`clean`].
 pub const EVERY: Duration = Duration::from_secs(600);
@@ -46,29 +46,6 @@ const DAY: Duration = Duration::from_secs(24 * 60 * 60);
 pub const RECENT: Duration = Duration::from_secs(2 * DAY.as_secs());
 
 const MB: u64 = 1_000_000;
-
-/// A kind of result.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Layer {
-    /// The speech of a sentence.
-    Speech,
-    /// The predicted time of a sentence.
-    Times,
-    /// The measured speech of a cue.
-    Measured,
-}
-
-impl Layer {
-    /// Its folder in the asset cache.
-    #[must_use]
-    pub const fn folder(self) -> &'static str {
-        match self {
-            Self::Speech => SPEECH_FOLDER,
-            Self::Times => "aula-times",
-            Self::Measured => "aula-measured",
-        }
-    }
-}
 
 /// Where the results of a layer are.
 #[derive(Clone, Debug)]
@@ -87,18 +64,18 @@ pub enum Storage {
 /// The storage of each layer, for the asset cache `cache`.
 #[must_use]
 pub fn storage(cache: &Path) -> [Storage; 3] {
-    let disk = |layer: Layer, most, days| Storage::Disk {
-        folder: cache.join(layer.folder()),
+    let disk = |folder: &str, most, days| Storage::Disk {
+        folder: cache.join(folder),
         most,
         unused: DAY * days,
     };
     [
         // About 170 KB for a sentence: 60,000 sentences, or 200 videos by 6 voices. It is slow to make, and a speech server
         // can take money for it.
-        disk(Layer::Speech, 10_000 * MB, 90),
+        disk(SPEECH_FOLDER, 10_000 * MB, 90),
         // 4 KB of the disk for a file: about 120,000 sentences or cues. The voice of the computer makes them again.
-        disk(Layer::Times, 500 * MB, 30),
-        disk(Layer::Measured, 500 * MB, 30),
+        disk(TIMES_FOLDER, 500 * MB, 30),
+        disk(MEASURED_FOLDER, 500 * MB, 30),
     ]
 }
 

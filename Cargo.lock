@@ -553,7 +553,6 @@ dependencies = [
  "aula-diagnostic",
  "aula-media",
  "aula-mobject",
- "aula-results",
  "aula-script",
  "aula-site",
  "aula-stage",
