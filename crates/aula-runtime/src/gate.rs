@@ -314,8 +314,15 @@ impl Isolate<'_> {
         let mut state = gate.state();
         let of = state.of(*run);
         of.places -= 1;
-        of.idle += 1;
         works.set(false);
+        if of.fresh > 0 {
+            // The step came before the end of this one, and no thread has it yet. Perhaps this thread is the only one.
+            of.fresh -= 1;
+            of.again += 1;
+            state.reserved -= gate.isolate;
+        } else {
+            of.idle += 1;
+        }
         gate.look(&mut state);
         let wait = |state: &mut State| {
             let of = state.of(*run);
@@ -552,6 +559,26 @@ mod tests {
             runs = state.runs.iter().flat_map(|(run, of)| vec![*run; of.places]).collect();
         }
         panic!("the large piece waits");
+    }
+
+    /// The command has the answer of a step before the isolate waits for the next one. The run has only one thread.
+    #[test]
+    fn a_step_that_comes_before_the_isolate_waits_starts_in_it() {
+        let gate = Computer::with_free(40 * GB).gate(8);
+        let (done, does) = std::sync::mpsc::channel();
+        let of_thread = Arc::clone(&gate);
+        std::thread::spawn(move || {
+            of_thread.add_step(1);
+            let isolate = of_thread.new_isolate(1, || false).unwrap();
+            of_thread.add_step(1);
+            let next = isolate.next_step(|| false);
+            drop(isolate);
+            done.send(next).unwrap();
+        });
+        assert_eq!(does.recv_timeout(std::time::Duration::from_secs(5)), Ok(true));
+        let state = gate.state();
+        assert!(state.runs.values().all(|of| *of == Of::default()));
+        assert_eq!(state.reserved, 0);
     }
 
     /// Eight chapters of an export have all the places, and a check has none.
