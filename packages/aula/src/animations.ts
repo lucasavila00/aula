@@ -18,6 +18,7 @@ import {
   METHOD_FUNC,
   METHOD_SELF,
   type CameraFrame,
+  type CameraLight,
   Mobject,
   mobjectOf,
   pathAlongCircles,
@@ -37,6 +38,7 @@ import {
   doubleSmooth,
   engineAnimation,
   isDriven,
+  restoreLight,
   linear,
   norm,
   raw,
@@ -308,9 +310,18 @@ export function MoveToTarget(mobject: Mobject, opts: TransformOptions = {}): Tra
   return transformOf(handle, mobject, mobject.target, opts, {}, { check: checkTarget });
 }
 /** Morphs `mobject` back into the state that `saveState()` kept (Manim `Restore`). The camera frame
- * (`s.camera.frame`) goes back to the full picture. */
-export function Restore(mobject: Mobject | CameraFrame, opts: TransformOptions = {}): TransformAnimation {
-  const restored = mobjectOf(mobject);
+ * (`s.camera.frame`) goes back to the full picture. The light of the camera (`s.camera.light`) goes off. */
+export function Restore(mobject: Mobject | CameraFrame, opts?: TransformOptions | null | undefined): TransformAnimation;
+export function Restore(light: CameraLight, opts?: AnimationOptions | null | undefined): Animation;
+export function Restore(
+  mobject: Mobject | CameraFrame | CameraLight,
+  given?: TransformOptions | null | undefined,
+): Animation {
+  const opts = given ?? {};
+  const ended = restoreLight(mobject, opts);
+  if (ended != null) return ended;
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the light is handled above
+  const restored = mobjectOf(mobject as Mobject | CameraFrame);
   return transformOf(
     engine().restore(raw(restored)),
     restored,

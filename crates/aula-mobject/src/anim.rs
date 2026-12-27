@@ -30,6 +30,7 @@ use std::collections::{HashMap, HashSet};
 use std::f64::consts::TAU;
 use std::rc::Rc;
 
+use crate::camera_light::CameraLight;
 use crate::color::Color;
 use crate::declare::{Kind as Declared, Outbox, Window, drawable, same_ends, same_form};
 use crate::geometry::{P, Vec2Ext, js_min};
@@ -54,6 +55,8 @@ pub struct Stage {
     pub outbox: Outbox,
     /// The camera frame, from its first use ([`Stage::camera_frame`]).
     pub(crate) camera_frame: Option<Mob>,
+    /// The light of the camera, from its first use ([`crate::camera_light`]).
+    pub(crate) light: Option<CameraLight>,
     /// The zoomed camera, from its first use ([`Stage::zoomed`]).
     pub(crate) zoomed: Option<crate::zoomed::Zoomed>,
 }
@@ -236,11 +239,16 @@ impl Stage {
     }
 
     /// Runs the updaters of every object on stage (Manim `update_mobjects`), then those of the camera
-    /// frame: it can follow an object that an updater moves.
+    /// frame: it can follow an object that an updater moves. Then the light follows its
+    /// areas.
     pub fn update(&self) {
-        if crate::mobject::updaters_alive() == 0 {
-            return;
+        if crate::mobject::updaters_alive() > 0 {
+            self.run_updaters();
         }
+        self.follow_areas();
+    }
+
+    fn run_updaters(&self) {
         // The camera frame can also be in a group on the stage, which then updates it.
         let camera = self.camera_frame.clone().filter(|m| !self.ids().contains_key(&m.id()));
         for m in self.mobjects.iter().cloned().chain(camera).collect::<Vec<_>>() {
@@ -253,9 +261,15 @@ impl Stage {
         self.mobjects.iter().flat_map(|m| m.family()).collect()
     }
 
-    /// True when `m` is on stage, alone or inside another object, and for the camera frame.
+    /// True when `m` is on stage, alone or inside another object. Also for an object that an animation
+    /// must not add: the camera frame, and a leaf or an area of the light.
     pub fn contains(&self, m: &Mob) -> bool {
-        m.is_camera_frame() || self.ids().contains_key(&m.id())
+        m.is_camera_frame() || m.is_camera_light() || self.shows(m) || self.is_area(m)
+    }
+
+    /// True when `m` is on stage, alone or inside another object.
+    pub(crate) fn shows(&self, m: &Mob) -> bool {
+        self.ids().contains_key(&m.id())
     }
 }
 

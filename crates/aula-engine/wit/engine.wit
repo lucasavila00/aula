@@ -118,8 +118,9 @@ interface engine {
   /// `missing-glyphs` are the characters that no font of the video has. `contrast` is, for each
   /// line, the contrast ratio (WCAG 2.2) of its drawn colour on its backdrop (the frame
   /// background with each filled object that covers the line and is drawn before it): none over
-  /// a picture.
-  record text-fact { id: u32, kind: string, place: location, box: rect, screen-box: rect, fixed-in-frame: bool, text: string, content: string, lines: list<rect>, font-size: f64, screen-font-size: f64, opacity: f64, missing-glyphs: list<string>, contrast: list<option<f64>> }
+  /// a picture. `lit` is false when the light of the camera is on and less than half of the box of the text
+  /// is in its area.
+  record text-fact { id: u32, kind: string, place: location, box: rect, screen-box: rect, fixed-in-frame: bool, text: string, content: string, lines: list<rect>, font-size: f64, screen-font-size: f64, opacity: f64, missing-glyphs: list<string>, contrast: list<option<f64>>, lit: bool }
   /// A painted region that is not a part of a text: a closed outline, a fill or a picture. `box`
   /// is the box of its own path; `opacity` is the larger of its fill and stroke opacity;
   /// `in-arrow` is true for a part of an arrow (its tip).
@@ -786,6 +787,9 @@ interface engine {
   regular-groups: func(num-vertices: u32, density: option<u32>, radius: option<f64>, start-angle: option<f64>) -> result<list<list<point>>, diagnostic>;
   /// Adds the grid lines of a rectangle to `m` (`grid_xstep` and `grid_ystep`).
   add-grid: func(m: borrow<mobject>, width: f64, height: f64, grid-xstep: option<f64>, grid-ystep: option<f64>, color: option<color>) -> result<_, diagnostic>;
+  /// The outline of `mobjects` as they are now, `buff` units larger, as one shape with no line and no
+  /// fill. A text and a picture are their box. An error when no object has a size.
+  outline: func(mobjects: list<borrow<mobject>>, buff: f64) -> result<mobject, diagnostic>;
   /// The control points of a box around `mobjects`, `buff` out, with rounded corners.
   box-around: func(mobjects: list<borrow<mobject>>, buff: point, corner-radius: f64) -> result<list<point>, diagnostic>;
   /// Manim `Brace`: a curly brace on `m` in `direction`, and the index of its tip. `buff`
@@ -985,6 +989,16 @@ interface engine {
   /// width, with `margin` added to the size of the objects. With `only-in-frame`, an object that is
   /// fully outside `frame` does not count. An error when no object has a size.
   auto-zoom: func(frame: borrow<mobject>, mobs: list<borrow<mobject>>, margin: f64, only-in-frame: bool) -> result<tuple<point, f64>, diagnostic>;
+  /// What a chapter changes of the light of the camera, which gives the picture outside its area the colour
+  /// of the background: what is none stays. `soft-edge` is the width of the edge of the area in units, and
+  /// `strength` is 0 to 1.
+  record camera-light-change { area: option<borrow<mobject>>, soft-edge: option<f64>, strength: option<f64> }
+  /// The change of the light as an animation: a new area comes in while the old one goes out.
+  change-camera-light: func(change: camera-light-change) -> result<animation, diagnostic>;
+  /// The light goes to the outline of `mobs`, which follows them. An error when no object has a size.
+  auto-camera-light: func(mobs: list<borrow<mobject>>) -> result<animation, diagnostic>;
+  /// The light goes off, and its values go back to those of the start of a chapter.
+  restore-camera-light: func() -> animation;
   replacement-transform: func(m: borrow<mobject>, target: borrow<mobject>) -> animation;
   fade-in: func(m: borrow<mobject>) -> animation;
   fade-out: func(m: borrow<mobject>) -> animation;
@@ -1352,6 +1366,8 @@ interface engine {
     /// space that the screen shows. It is one object for the whole chapter, at the full picture until the
     /// chapter moves it, and it is not on the stage.
     camera-frame: func() -> result<mobject, diagnostic>;
+    /// Changes the light of the camera now.
+    set-camera-light: func(change: camera-light-change) -> result<_, diagnostic>;
     /// The small frame of the zoomed camera (Manim `ZoomedScene.zoomed_camera.frame`): the zoomed
     /// display shows what is in it. It is one object for the whole chapter, and it is not on the stage until the chapter adds it.
     zoomed-frame: func() -> result<mobject, diagnostic>;

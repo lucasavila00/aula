@@ -13,6 +13,16 @@
 //! | [`op::PICTURE`] | the picture, the transform, the opacity |
 //! | [`op::CLIP`] | the path, the transform: the commands up to the next `UNCLIP` draw only in this path (non-zero rule) |
 //! | [`op::UNCLIP`] | none |
+//! | [`op::AREA`] | the path, the transform, the width of the soft edge in the pixels of the frame, the share |
+//! | [`op::LIGHT`] | red, green, blue, the strength |
+//!
+//! The [`op::AREA`] commands just before an [`op::LIGHT`] are the mask of the light of the camera: the
+//! sum of the areas, each filled with the non-zero rule, with its soft edge (its outline is in the middle
+//! of the edge), times its share. The shares add up to 1. The light mixes the colour over all that is
+//! drawn before it: `strength × (1 − mask)` of it.
+//!
+//! The order is that of the camera: the world, the light, the zoomed display, then the things in screen
+//! space. The light does not change the last two.
 //!
 //! A path is two words: its id and the word where its outline starts (the form of
 //! [`crate::binary`]). An id that is not 0 is outline `id - 1` of the scene: it is in the words
@@ -58,8 +68,8 @@ use aula_mobject::rate::{Named, table_at};
 use aula_stage::chapter::FPS;
 
 use crate::binary::{
-    FIXED_IN_FRAME, LOOP, LayerRef, NO_LOOP, PICTURE, SceneView, SegmentRef, TIME, ZOOMED_DISPLAY,
-    ZOOMED_MEMBER, kind, window,
+    FIXED_IN_FRAME, LIGHT, LOOP, LayerRef, NO_LOOP, PICTURE, SceneView, SegmentRef, TIME,
+    ZOOMED_DISPLAY, ZOOMED_MEMBER, kind, window,
 };
 use crate::scene::{RATE_LOOP, RATE_TABLE, View};
 
@@ -77,6 +87,10 @@ pub mod op {
     pub const CLIP: u32 = 4;
     /// Draw on the full frame again.
     pub const UNCLIP: u32 = 5;
+    /// An area of the mask of the light.
+    pub const AREA: u32 = 6;
+    /// Mix a colour over what is drawn, outside the mask.
+    pub const LIGHT: u32 = 7;
 
     /// The words of a `CLEAR` command, the op word included.
     pub const CLEAR_WORDS: u32 = 4;
@@ -86,6 +100,10 @@ pub mod op {
     pub const STROKE_WORDS: u32 = 15;
     /// The words of a `PICTURE` command, the op word included.
     pub const PICTURE_WORDS: u32 = 9;
+    /// The words of an `AREA` command, the op word included.
+    pub const AREA_WORDS: u32 = 11;
+    /// The words of a `LIGHT` command, the op word included.
+    pub const LIGHT_WORDS: u32 = 5;
     /// The words of a `CLIP` command, the op word included.
     pub const CLIP_WORDS: u32 = 9;
     /// The words of an `UNCLIP` command: the op word.
@@ -100,14 +118,20 @@ pub mod op {
             PICTURE => (PICTURE_WORDS, Some(2)),
             CLIP => (CLIP_WORDS, Some(3)),
             UNCLIP => (UNCLIP_WORDS, None),
+            AREA => (AREA_WORDS, Some(3)),
+            LIGHT => (LIGHT_WORDS, None),
             _ => return None,
         };
         Some((words as usize, transform))
     }
 }
 
+/// How far the light of strength 1 takes the picture outside its area to the colour of the background.
+const LIGHT_MOST: f64 = 0.6;
 /// The most words of one layer's commands: a fill and a stroke.
 const LAYER_WORDS: usize = op::FILL_WORDS as usize + op::STROKE_WORDS as usize;
+/// The words of the commands of a frame that are of no layer.
+const FRAME_WORDS: usize = (op::CLEAR_WORDS + op::LIGHT_WORDS) as usize;
 
 /// The sampler of one scene ([the module](self)). It owns the scene buffer.
 pub struct Sampler {
@@ -319,7 +343,7 @@ impl Sampler {
         // A zoomed display draws the layers a second time.
         let times = if scene.zoomed_displays() { 2 } else { 1 };
         let clip = (op::CLIP_WORDS + op::UNCLIP_WORDS) as usize * (times - 1);
-        let commands_most = 4 + clip + times * LAYER_WORDS * peak(&mut events);
+        let commands_most = FRAME_WORDS + clip + times * LAYER_WORDS * peak(&mut events);
         let geometry_most = times * peak(&mut geometry);
         let clocks = vec![(0, 0.0); scene.clocks()];
         let layers = Vec::with_capacity(scene.layers());
@@ -426,6 +450,11 @@ impl Sampler {
                     std::array::from_fn(|k| f64::from(f32::from_bits(self.commands[at + k])));
                 push_transform_at(&mut self.commands, at, compose(fit, t));
             }
+            // The soft edge is smaller with the picture.
+            if self.commands[i] == op::AREA {
+                let edge = f64::from(f32::from_bits(self.commands[i + 9]));
+                self.commands[i + 9] = ((s * edge) as f32).to_bits();
+            }
             i += size;
         }
         shown
@@ -510,30 +539,45 @@ impl Sampler {
             self.layers.extend(range.map(|i| scene.indexed(i) as u32));
         }
         self.layers.sort_unstable();
-        for &id in &self.layers {
+        self.layers.retain(|&id| {
             let layer = scene.layer(id as usize);
-            if now < layer.start || now >= layer.stop {
-                continue;
+            now >= layer.start && now < layer.stop && layer.flags & LOOP == 0
+        });
+        let layers = || self.layers.iter().map(|&id| scene.layer(id as usize));
+        // The world, the light on it, the zoomed display, then the things in screen space.
+        let mut flags = 0;
+        for layer in layers() {
+            flags |= layer.flags;
+            if layer.flags & (NOT_ZOOMED | LIGHT) == 0 {
+                commands_of(&scene, &layer, t, (world, 1.0), &mut out);
             }
-            if layer.flags & LOOP != 0 {
-                continue;
-            }
-            let view = if layer.flags & FIXED_IN_FRAME != 0 { IDENTITY } else { world };
-            commands_of(&scene, &layer, t, (view, 1.0), &mut out);
-            if layer.flags & ZOOMED_DISPLAY == 0 {
-                continue;
-            }
-            let Some(zoomed) = zoomed_at(&scene, &layer, t, &mut out) else { continue };
-            out.commands.extend([op::CLIP, zoomed.path[0], zoomed.path[1]]);
-            push_transform(out.commands, compose(world, zoomed.outline));
-            let view = compose(world, zoomed.place);
-            for &id in &self.layers {
-                let layer = scene.layer(id as usize);
-                if now >= layer.start && now < layer.stop && layer.flags & NOT_ZOOMED == 0 {
+        }
+        if flags & LIGHT != 0 {
+            light(&scene, layers(), t, world, &mut out);
+        }
+        if flags & (ZOOMED_MEMBER | ZOOMED_DISPLAY) != 0 {
+            let above = FIXED_IN_FRAME | LIGHT;
+            for layer in
+                layers().filter(|l| l.flags & (NOT_ZOOMED | LIGHT) != 0 && l.flags & above == 0)
+            {
+                commands_of(&scene, &layer, t, (world, 1.0), &mut out);
+                if layer.flags & ZOOMED_DISPLAY == 0 {
+                    continue;
+                }
+                let Some(zoomed) = zoomed_at(&scene, &layer, t, &mut out) else { continue };
+                out.commands.extend([op::CLIP, zoomed.path[0], zoomed.path[1]]);
+                push_transform(out.commands, compose(world, zoomed.outline));
+                let view = compose(world, zoomed.place);
+                for layer in layers().filter(|l| l.flags & (NOT_ZOOMED | LIGHT) == 0) {
                     commands_of(&scene, &layer, t, (view, zoomed.opacity), &mut out);
                 }
+                out.commands.push(op::UNCLIP);
             }
-            out.commands.push(op::UNCLIP);
+        }
+        if flags & FIXED_IN_FRAME != 0 {
+            for layer in layers().filter(|l| l.flags & (FIXED_IN_FRAME | LIGHT) == FIXED_IN_FRAME) {
+                commands_of(&scene, &layer, t, (IDENTITY, 1.0), &mut out);
+            }
         }
         Frame { commands: &self.commands, geometry: &self.geometry }
     }
@@ -843,6 +887,46 @@ fn commands_of(
     } else {
         shape(scene, layer, t, (view, by), out);
     }
+}
+
+/// The commands of the light of the camera: its areas that show, then the light. While one area
+/// goes out and another one comes in, each has the share of its strength, and the light has the sum of
+/// their strengths.
+fn light(
+    scene: &SceneView,
+    layers: impl Iterator<Item = LayerRef>,
+    t: f64,
+    world: Affine,
+    out: &mut Out,
+) {
+    let bits = |x: f64| (x as f32).to_bits();
+    let first = out.commands.len();
+    let mut sum = 0.0;
+    for layer in layers.filter(|layer| layer.flags & LIGHT != 0) {
+        let Some((Drawn { path, place, paint }, _)) = drawn_in_loop(scene, &layer, t, out) else {
+            continue;
+        };
+        if paint[3] < SHOWN {
+            continue;
+        }
+        let view = if layer.flags & FIXED_IN_FRAME != 0 { IDENTITY } else { world };
+        let m = compose(view, place);
+        let scale = (m[0] * m[3] - m[1] * m[2]).abs().sqrt();
+        sum += paint[3];
+        out.commands.extend([op::AREA, path[0], path[1]]);
+        push_transform(out.commands, m);
+        out.commands.extend([bits(paint[8] * scale), bits(paint[3])]);
+    }
+    if out.commands.len() == first {
+        return;
+    }
+    for area in out.commands[first..].as_chunks_mut::<{ op::AREA_WORDS as usize }>().0 {
+        area[10] = bits(f64::from(f32::from_bits(area[10])) / sum);
+    }
+    let strength = sum.min(1.0);
+    out.commands.push(op::LIGHT);
+    out.commands.extend(scene.background().map(f32::to_bits));
+    out.commands.push(bits(strength * LIGHT_MOST));
 }
 
 fn picture(scene: &SceneView, layer: &LayerRef, t: f64, (view, by): (Affine, f64), out: &mut Out) {

@@ -309,6 +309,10 @@ pub enum Content {
     Picture(PictureLayer),
     /// The place of a loop.
     Loop(LoopLayer),
+    /// The segments of an area of the light of the camera ([`aula_mobject::camera_light`]), in time order: the
+    /// sampler gives all the areas of a time to the painter as one light. The outline is the area. The opacity of
+    /// the fill is how strong the light is, 0 to 1, and the width of the stroke is that of the soft edge.
+    Area(Vec<Segment>),
 }
 
 impl Content {
@@ -318,6 +322,7 @@ impl Content {
             Content::Shape(shape) => &shape.segments,
             Content::Picture(picture) => &picture.segments,
             Content::Loop(l) => &l.segments,
+            Content::Area(segments) => segments,
         }
     }
 
@@ -327,6 +332,7 @@ impl Content {
             Content::Shape(shape) => &mut shape.segments,
             Content::Picture(picture) => &mut picture.segments,
             Content::Loop(l) => &mut l.segments,
+            Content::Area(segments) => segments,
         }
     }
 }
@@ -845,6 +851,9 @@ impl Recording {
             })
             .collect();
         let [cap, join] = span.ends;
+        if span.light {
+            return Content::Area(segments);
+        }
         match (&span.image, span.run) {
             (Some(file), _) => {
                 Content::Picture(PictureLayer { picture: picture_of(pictures, file), segments })

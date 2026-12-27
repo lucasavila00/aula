@@ -28,6 +28,7 @@ import {
   type Rate as RawRate,
   type RateName,
   type Chapter as RawChapter,
+  type CameraLightChange,
   type DrawnTimeline,
   type Narration,
   type Pace,
@@ -4169,6 +4170,108 @@ export function mobjectOf(target: Mobject | CameraFrame): Mobject {
   return target as Mobject;
 }
 
+/** The values of `s.camera.light`. A value that you do not name stays as it is, also for the next
+ * `s.camera.autoLight`, until `m.Restore(s.camera.light)`. */
+export interface CameraLightSettings {
+  /** The shape that stays as it is; the rest of the picture gets darker. Its place is in units, as that of
+   * each shape, and only its outline counts: the camera does not draw it. At the start of a chapter
+   * there is no area, and the light is off.
+   *
+   * A new area always fades: the old one goes out while the new one comes in. To make it slide or
+   * change its shape, animate the shape itself, which does not have to be on the stage:
+   *
+   *     const spot = m.Circle({ radius: 1 }).moveTo(valve);
+   *     s.play(s.camera.light.animate.set({ area: spot }));
+   *     s.play(spot.animate.moveTo(pump)); */
+  area?: Mobject | null | undefined;
+  /** The width of the soft edge, in units. The outline of the area is in its middle. The start value
+   * is 0.17. For an edge that is easy to see: `s.camera.light.set({ softEdge: 0.6 })`. */
+  softEdge?: number | null | undefined;
+  /** How dark the rest of the picture gets, from 0 (as it is) to 1. More exactly: how far it goes
+   * toward the background colour, so on a light theme it gets lighter. The start value is 1, which is
+   * 0.6 of the way: the rest stays readable. For half of that:
+   * `s.camera.light.set({ strength: 0.5 })`. */
+  strength?: number | null | undefined;
+}
+
+/** The light of the camera: `s.camera.light`. It is not in Manim.
+ *
+ * The part of the picture in its area stays as it is, and the rest goes toward the background colour.
+ * `s.camera.autoLight(parts)` is the short way. The light changes the world only: a thing on the screen
+ * (`s.addFixedInFrameMobjects`), the notice and the captions stay as they are. You can only set it,
+ * never read it. `m.Restore(s.camera.light)`, `s.fadeAll()` and the end of the chapter end it. */
+export interface CameraLight {
+  /** Changes the light now. At the top of the first `show`, the chapter starts with the light on:
+   * `s.camera.light.set({ area: m.Outline(pump, { buff: 0.1 }) })`. */
+  set(settings: CameraLightSettings): this;
+  /** Changes the light in a play: `s.play(s.camera.light.animate.set({ strength: 0.5 }))`. With
+   * `s.camera.light.animate({ rateFunc: m.thereAndBack }).set({ strength: 0.5 })`, the light goes back to
+   * what it was. */
+  readonly animate: CameraLightAnimate;
+}
+
+/** `s.camera.light.animate`: `animate.set({ … })`, or `animate({ rateFunc }).set({ … })`. */
+export interface CameraLightAnimate {
+  (opts: AnimationOptions): { set(settings: CameraLightSettings): CameraLightAnimation };
+  set(settings: CameraLightSettings): CameraLightAnimation;
+}
+
+/** An Animation of the light of the camera. One more `set` changes more values in it. */
+export interface CameraLightAnimation extends Animation {
+  set(settings: CameraLightSettings): CameraLightAnimation;
+}
+
+/** An animation of the light: it has no Mobject. */
+function lightAnimation(handle: RawAnimation, opts: AnimationOptions = {}): Animation {
+  return engineAnimation(Animation, handle, undefined, opts, {});
+}
+
+/** The light of a chapter. */
+class ChapterLight implements CameraLight {
+  readonly #raw: RawChapter;
+
+  constructor(handle: RawChapter) {
+    this.#raw = handle;
+  }
+
+  #change({ area, softEdge, strength }: CameraLightSettings): CameraLightChange {
+    return { area: area == null ? undefined : raw(area), softEdge, strength };
+  }
+
+  set(settings: CameraLightSettings): this {
+    this.#raw.setCameraLight(this.#change(settings));
+    return this;
+  }
+
+  get animate(): CameraLightAnimate {
+    const withOptions = (opts: AnimationOptions) => ({
+      set: (settings: CameraLightSettings) => this.#animation(settings, opts),
+    });
+    return Object.assign(withOptions, withOptions({}));
+  }
+
+  /** The animation to `settings`. Its `set` gives one animation of the two changes. */
+  #animation(settings: CameraLightSettings, opts: AnimationOptions): CameraLightAnimation {
+    const animation = lightAnimation(engine().changeCameraLight(this.#change(settings)), opts);
+    return Object.assign(animation, {
+      set: ({ area, softEdge, strength }: CameraLightSettings) =>
+        this.#animation(
+          {
+            area: area ?? settings.area,
+            softEdge: softEdge ?? settings.softEdge,
+            strength: strength ?? settings.strength,
+          },
+          opts,
+        ),
+    });
+  }
+}
+
+/** The end of `target` when it is the light of the camera (`m.Restore`), or undefined. */
+export function restoreLight(target: object, opts: AnimationOptions): Animation | undefined | null {
+  return target instanceof ChapterLight ? lightAnimation(engine().restoreCameraLight(), opts) : undefined;
+}
+
 /** Where `frame` goes to show all of `items`: its centre and its width. */
 function zoomedTo(frame: Mobject, items: Mobjects, opts: AutoZoomOptions | null | undefined): [Point, number] {
   return engine().autoZoom(raw(frame), mobjects([items]), opts?.margin ?? 0, opts?.onlyMobjectsInFrame ?? false);
@@ -4179,9 +4282,12 @@ function zoomedTo(frame: Mobject, items: Mobjects, opts: AutoZoomOptions | null 
 export class Camera {
   readonly #raw: RawChapter;
   #frame: Mobject | undefined | null;
+  /** The light: a part of the picture stays as it is, and the rest gets darker. */
+  readonly light: CameraLight;
 
   private constructor(handle: RawChapter) {
     this.#raw = handle;
+    this.light = new ChapterLight(handle);
   }
 
   /** The camera of the chapter `handle`.
@@ -4214,6 +4320,13 @@ export class Camera {
     const [centre, width] = zoomedTo(frame, items, opts);
     if (opts?.animate ?? true) return frame.animate.moveTo(centre).set({ width });
     return frame.moveTo(centre).set({ width });
+  }
+
+  /** Lights `parts` (one, or a list): the rest of the picture gets darker. The light has the real shape
+   * of the parts, a little larger, and it follows them. From one part to the next, the old light goes
+   * out while the new one comes in. `s.play(s.camera.autoLight([valve, valveLabel]))` */
+  autoLight(parts: Mobjects): Animation {
+    return lightAnimation(engine().autoCameraLight(mobjects([parts])));
   }
 }
 

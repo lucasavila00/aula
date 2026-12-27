@@ -77,8 +77,10 @@ function surface(): { made: StillSurface<Path, string, Blob>; painted: string[][
         setTransform: () => undefined,
         fillStyle: "",
         strokeStyle: "",
+        canvas: "canvas",
         globalAlpha: 1,
         globalCompositeOperation: "source-over",
+        imageSmoothingEnabled: true,
         imageSmoothingQuality: "low",
         lineWidth: 1,
         lineCap: "butt",
@@ -307,7 +309,7 @@ test("a paragraph slide of a video with a notice paints the notice with its pict
     {
       newPath: () => made.newPath(),
       pick: (...args) => module.pick(...args),
-      scratch: (width, height): Scratch<Path, string> => {
+      canvas: (_canvas, width, height): Scratch<Path, string> => {
         const madeCanvas = made.makeCanvas(width, height);
         return { context: madeCanvas.context, image: madeCanvas.image };
       },
@@ -371,7 +373,7 @@ test("a slide paints its paragraph's text in a solid band in the same frame as i
     {
       newPath: () => made.newPath(),
       pick: (...args) => module.pick(...args),
-      scratch: (width, height): Scratch<Path, string> => {
+      canvas: (_canvas, width, height): Scratch<Path, string> => {
         const madeCanvas = made.makeCanvas(width, height);
         return { context: madeCanvas.context, image: madeCanvas.image };
       },

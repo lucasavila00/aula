@@ -13,6 +13,7 @@
 
 mod embed;
 mod encode;
+mod light;
 mod picture;
 mod player;
 mod sheet;

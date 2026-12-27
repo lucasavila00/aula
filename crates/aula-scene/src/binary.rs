@@ -6,7 +6,7 @@
 //! | Section | Record |
 //! | --- | --- |
 //! | header | 30 `u32`: the magic `AULS`, the width and height, the length (`f64`, two words), the background (3 `f32`), the counts of layers, ambient motion keys, pictures, words, segments, clocks, outlines, index words and rate tables, the first segment of the camera frame and the number of its segments (0 for a camera that stays at the full picture), the same two for the small frame of the zoomed camera, then the offset of each section |
-//! | layers | 36 bytes each: `start` and `stop` (`f64`), then 5 `u32`: the flags ([`FIXED_IN_FRAME`], [`PICTURE`], [`ZOOMED_MEMBER`], [`ZOOMED_DISPLAY`], [`LOOP`]), the cap and join (`cap + (join << 8)`), the picture or the clock of the loop, the first segment, the number of segments, and the loop layer that it is in ([`NO_LOOP`] for none) |
+//! | layers | 36 bytes each: `start` and `stop` (`f64`), then 5 `u32`: the flags ([`FIXED_IN_FRAME`], [`PICTURE`], [`ZOOMED_MEMBER`], [`ZOOMED_DISPLAY`], [`LIGHT`], [`LOOP`]), the cap and join (`cap + (join << 8)`), the picture or the clock of the loop, the first segment, the number of segments, and the loop layer that it is in ([`NO_LOOP`] for none) |
 //! | ambient motion | 8 `f64` each: the time, the position (x, y), the scale, the ease (`x1`, `y1`, `x2`, `y2`) |
 //! | pictures | 56 bytes each: the width and the height (`u32`), the SHA-256 of the file (32 bytes), and the largest scale across and down at which the picture shows ([`PictureRef::reach`], 2 `f64`). The file is not in the scene |
 //! | words | `u32` or `f32`: the outlines, the rate tables and the data of the segments |
@@ -80,6 +80,8 @@ pub const PICTURE: u32 = 2;
 pub const ZOOMED_MEMBER: u32 = 4;
 /// A layer flag: the zoomed display ([`crate::scene::ZoomedRole::Display`]).
 pub const ZOOMED_DISPLAY: u32 = 8;
+/// A layer flag: an area of the light of the camera ([`Content::Area`]).
+pub const LIGHT: u32 = 16;
 /// A layer flag: a loop layer, which draws nothing and places the layers that are in it.
 pub const LOOP: u32 = 32;
 /// The loop layer of a layer that is in no loop.
@@ -352,6 +354,7 @@ fn content(w: &mut Writer, content: &Content) -> (u32, u32) {
         Content::Shape(s) => (0, u32::from(s.cap) | u32::from(s.join) << 8),
         Content::Picture(p) => (PICTURE, p.picture),
         Content::Loop(l) => (LOOP, l.clock),
+        Content::Area(_) => (LIGHT, 0),
     }
 }
 
@@ -549,7 +552,7 @@ pub struct LayerRef {
     pub start: f64,
     /// It shows to just before this time.
     pub stop: f64,
-    /// [`FIXED_IN_FRAME`], [`PICTURE`], [`ZOOMED_MEMBER`], [`ZOOMED_DISPLAY`] and [`LOOP`].
+    /// [`FIXED_IN_FRAME`], [`PICTURE`], [`ZOOMED_MEMBER`], [`ZOOMED_DISPLAY`], [`LIGHT`] and [`LOOP`].
     pub flags: u32,
     /// The cap and the join of a shape (`cap | join << 8`), the picture of a picture layer, or the
     /// clock of a loop layer.

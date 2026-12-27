@@ -1,6 +1,7 @@
 //! Conversions between the engine's Rust types and the WIT records.
 
 use aula_diagnostic as d;
+use aula_mobject::camera_light::Change;
 use aula_narration::captions::{Block, CaptionedVideo};
 use aula_stage::narration as n;
 use aula_stage::text as t;
@@ -29,6 +30,40 @@ pub(crate) fn err_code(message: String, hint: Option<&str>, code: &str) -> Diagn
 /// the place of the author's call.
 pub(crate) fn breach(b: aula_mobject::limits::Breach) -> Diagnostic {
     err_code(b.message, Some(b.hint), b.code)
+}
+
+/// The error of `label`: none of the objects that it got has a size in the picture.
+pub(crate) fn no_size(label: &str) -> Diagnostic {
+    err_code(
+        format!("{label}: no object has a size in the picture"),
+        Some("give the parts of the picture: one object, or a list of objects"),
+        "bad-argument",
+    )
+}
+
+/// `x`, a finite number of 0 or more.
+pub(crate) fn at_least_0(label: &str, param: &str, x: f64) -> Result<f64, Diagnostic> {
+    let x = crate::num(label, param, x)?;
+    if x >= 0.0 {
+        return Ok(x);
+    }
+    Err(crate::wrong(label, param, "a number of 0 or more", format!("the number {x}")))
+}
+
+/// The change of the light with checked numbers.
+pub(crate) fn camera_light_change(change: &w::CameraLightChange<'_>) -> Result<Change, Diagnostic> {
+    let label = "s.camera.light.set";
+    if let Some(x) = change.strength
+        && !(0.0..=1.0).contains(&x)
+    {
+        let given = format!("the number {}", aula_mobject::geometry::js_number(x));
+        return Err(crate::wrong(label, "strength", "a number from 0 to 1", given));
+    }
+    Ok(Change {
+        area: change.area.as_ref().map(crate::mobject::of),
+        soft_edge: change.soft_edge.map(|x| at_least_0(label, "softEdge", x)).transpose()?,
+        strength: change.strength,
+    })
 }
 
 pub(crate) fn location(l: &d::Location) -> Location {
@@ -125,6 +160,7 @@ pub(crate) fn wit_stage(x: &aula_stage::StageFacts) -> StageFacts {
         opacity: t.opacity,
         missing_glyphs: t.missing_glyphs.iter().map(char::to_string).collect(),
         contrast: t.contrast.clone(),
+        lit: t.lit,
     };
     let region = |r: &aula_stage::RegionFact| RegionFact {
         id: r.object.id as u32,

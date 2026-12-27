@@ -36,7 +36,7 @@ import type { Later } from "../workers/calls.ts";
 import type { BitmapsCapability } from "./bitmaps.ts";
 import { LIMITS } from "./limits.ts";
 import { clearBars, fitOf, type Fit, paint, type PaintedScene, rowsOf, type Tools } from "./paint.ts";
-import { hiddenCanvas, stagePainter } from "./stage.ts";
+import { hiddenCanvas, hiddenCanvases, stagePainter } from "./stage.ts";
 import { paintStills, STILL_SIZE, type StillSize, type StillSurface } from "./still.ts";
 import {
   PAINT_TIMES,
@@ -154,13 +154,13 @@ function renderWorker(capabilities: Capabilities<TaskIo>) {
   let making = false;
   const gate = screenGate(capabilities);
   let paintStage: ReturnType<typeof stagePainter> | null | undefined = null;
-  /** The scratch canvas of the slides (paint.ts). */
-  const scratch = hiddenCanvas();
+  /** The hidden canvases of the slides (paint.ts). */
+  const canvases = hiddenCanvases(hiddenCanvas);
 
   /** What the painter makes and computes, with the one sampler module of this worker: made one time. */
   let kept: Tools<Path2D, Image> | null | undefined = null;
   const toolsOf = (module: SamplerModule): Tools<Path2D, Image> =>
-    (kept ??= { newPath: () => new Path2D(), pick: module.pick.bind(module), scratch });
+    (kept ??= { newPath: () => new Path2D(), pick: module.pick.bind(module), canvas: canvases });
 
   /** Paints the wanted frame, when it is not the one on the canvas. */
   function draw(tools: Tools<Path2D, Image>): void {

@@ -24,7 +24,7 @@ There is no second form: no `reset()`, and no list of keyframes outside the move
 - **A shortcut does nothing special.** `autoLight(parts)` does only what the author can write with the values below it.
 - **The method teaches the shortcuts.** The values below them (the area, the soft edge, the strength) are only in the comments of the types.
 
-The light, the focus and the strengths of the picture are decided and not built yet: [#3389](https://github.com/lucasavila00/aula/issues/3389), [#3380](https://github.com/lucasavila00/aula/issues/3380).
+The focus and the strengths of the picture are decided and not built yet: [#3389](https://github.com/lucasavila00/aula/issues/3389), [#3380](https://github.com/lucasavila00/aula/issues/3380).
 
 ## Why
 

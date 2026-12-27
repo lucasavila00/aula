@@ -109,6 +109,7 @@ The script and the storyboard are written together (Scripts 6), in the video mod
 
 - Complete the video module: the `title`, the `music` (Scripts 13) and the `chapters` in order.
 - For each chapter, write the `heading`, the `metaphor`, the `ambientMotion` (Storyboards 8) and the items. Write the `say` items and the notes together, for the ear (Scripts 5 and 14), in paragraphs of 2 to 4 sentences (Scripts 8). Pick the timing of each `show` for that move (Scripts 8). A note uses the objects of `asset-examples.ts`, or a thing that only this chapter shows, one time.
+- For each `say` about one part of a picture with many parts, ask: "Does the viewer know where to look?" If not, choose a way from the table of Storyboards 9, and write its words in the note.
 
 **Check**: `aula check` has no error and no script [warning](#the-warnings). It also checks that each path in `sources` is a file. Then one [text review](REVIEW.md#the-text-review) of the finished text, against the sources and RULES.md.
 
