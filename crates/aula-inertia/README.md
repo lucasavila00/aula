@@ -105,7 +105,8 @@ for a thing with more than one name: a page then redirects to its link with this
 
 | Type | Fields |
 | --- | --- |
-| A path, a query, a body | `String`, `f64`, `bool`, an enum of texts, and an `Option` of them |
+| A path, a query | A struct with fields of text and numbers, enums of texts, and an `Option` of them in a query |
+| A body | Each type that serde reads from JSON |
 | The props | Each type that serde writes as JSON |
 
 - A path parameter `{name}` is one segment, which can have text before and after it: `@{commit}`, `{name}.git`. A rest
@@ -114,7 +115,8 @@ for a thing with more than one name: a page then redirects to its link with this
 - A pattern that ends with `/` matches only a path that ends with `/`.
 - A page with no parameters or no query has the type `()` for it.
 - A body that has no fields is a struct with no fields.
-- A value of the wrong type gets 400, with the text that the Beff parsers give.
+- A path with a value of the wrong type is another path. A query or a body with one gets 400, with the text of serde.
+- A name of a query that is no field of its type does not count.
 
 ## The tests
 

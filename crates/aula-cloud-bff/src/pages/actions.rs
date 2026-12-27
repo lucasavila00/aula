@@ -20,7 +20,7 @@ use axum::http::{HeaderMap, StatusCode};
 use super::activity::activity_page;
 use super::builds::{at, build_page, builds_page, project_builds_page};
 use super::changes::version_at;
-use super::drafts::{commits_page, draft_href, draft_page, whole};
+use super::drafts::{commits_page, draft_href, draft_page};
 use super::listed::home_page;
 use super::people::people_page;
 use super::projects::videos_page;
@@ -210,7 +210,6 @@ pub async fn write_comment(
     let versions = app.server.store.versions(&project.id).await?;
     let commit = CommitId::parse(&commit).filter(|commit| version_at(&versions, commit).is_some());
     let commit = commit.ok_or_else(|| bad("a comment is on a published version"))?;
-    let number = whole(number).ok_or_else(|| bad("number is the number of a paragraph"))?;
     let by = Actor::web(&view.person.id);
     let comment =
         NewComment { commit: &commit, video: &video, chapter: &chapter, number, text: &text, by };
@@ -335,7 +334,6 @@ pub async fn show_warnings(
     body: ShowWarnings,
 ) -> Result<Reply, Reply> {
     let ShowWarnings { address, commit, n, group, cursor } = body;
-    let group = whole(group).ok_or_else(|| bad("group is a place in the groups"))?;
     let address = view.project(&address).await?.address.to_string();
     let path = BuildPath { address, commit, n };
     let page = build_page(&view, &path, group, cursor.as_deref()).await?;
@@ -442,8 +440,7 @@ async fn started(
         return Ok(redirect(back));
     }
     let build = server.store.build(next).await?.ok_or_else(|| missing("not found"))?;
-    let n = f64::from(u32::try_from(build.n)?);
-    let path = BuildPath { address: project.address.to_string(), commit, n };
+    let path = BuildPath { address: project.address.to_string(), commit, n: build.n };
     Ok(redirect(aula_cloud_contract::BUILD.href(&path, &())))
 }
 

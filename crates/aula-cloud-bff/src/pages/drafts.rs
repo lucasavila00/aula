@@ -355,17 +355,6 @@ fn row_of(commit: &Commit, versions: &[VersionRow], check: Option<Check>) -> Com
     }
 }
 
-/// A number of a link as a count: `None` when it is not one.
-#[expect(
-    clippy::cast_possible_truncation,
-    clippy::cast_sign_loss,
-    reason = "the number is whole, and in the range of a count"
-)]
-pub fn whole(number: f64) -> Option<usize> {
-    const MAX: f64 = 9_007_199_254_740_991.0;
-    (number.fract() == 0.0 && (0.0..=MAX).contains(&number)).then_some(number as usize)
-}
-
 pub async fn commit(
     app: WebApp,
     view: View,
