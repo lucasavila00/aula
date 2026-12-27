@@ -70,14 +70,14 @@ test("a person signs in at Keycloak, comes back to the link, and signs out", asy
     expect(again.status).toBe(304);
     const missing = await fetch(`${APP}/app/app-00000000.js`);
     expect(missing.status).toBe(404);
-    expect(missing.headers.get("cache-control")).toBe("no-cache");
+    expect(missing.headers.get("cache-control")).toBe("private, no-store");
     expect((await get("/app/%2e%2e%2faula-cloud-bff", {})).status).toBe(404);
 
     // With no session: a load goes to the sign-in, and a visit of the web app loads the sign-in in full.
     const next = `/login?next=${encodeURIComponent(PAGE)}`;
     const load = await get(PAGE, {});
     expect([load.status, load.headers.get("location")]).toEqual([302, next]);
-    expect(load.headers.get("cache-control")).toBe("no-cache");
+    expect(load.headers.get("cache-control")).toBe("private, no-store");
     const visit = await get(PAGE, { "X-Inertia": "true" });
     expect([visit.status, visit.headers.get("x-inertia-location")]).toEqual([409, next]);
 
@@ -278,7 +278,7 @@ const goesTo = (answer: Response) => new URL(answer.headers.get("location") ?? "
 /** The refusal of the OAuth server to a request: its status and its error code. No cache keeps it. */
 const refusal = async (path: string, init: RequestInit) => {
   const answer = await fetch(`${APP}${path}`, init);
-  expect(answer.headers.get("cache-control"), path).toBe("no-store");
+  expect(answer.headers.get("cache-control"), path).toBe("private, no-store");
   const json: unknown = await answer.json();
   return [answer.status, Reflect.get(Object(json), "error")];
 };
@@ -524,7 +524,7 @@ test("the OAuth server refuses a code, a token and a browser that are not the ri
   const other = await consent({});
   expect((await page.answer("allow", other.cookie)).status).toBe(400);
   const deny = await page.answer("deny", page.cookie);
-  expect(deny.headers.get("cache-control")).toBe("no-store");
+  expect(deny.headers.get("cache-control")).toBe("private, no-store");
   expect(deny.headers.getSetCookie()).toEqual([expect.stringContaining("Max-Age=0")]);
   expect(Object.fromEntries(goesTo(deny).searchParams)).toEqual({ error: "access_denied", state: "s", iss: APP });
   expect((await page.answer("allow", cookies(deny))).status).toBe(400);
@@ -543,7 +543,7 @@ test("the OAuth server refuses a code, a token and a browser that are not the ri
   const state = goesTo(allowed).searchParams.get("state") ?? "";
   const failed = await get(`/callback?error=access_denied&state=${state}`, { Cookie: cookies(allowed) });
   expect(goesTo(failed).searchParams.get("error")).toBe("access_denied");
-  expect(failed.headers.get("cache-control")).toBe("no-store");
+  expect(failed.headers.get("cache-control")).toBe("private, no-store");
   expect(failed.headers.getSetCookie()[0]).toContain("Max-Age=0");
 
   // A wrong verifier gets nothing. A code that comes again ends the tokens of its first use.

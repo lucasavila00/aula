@@ -350,9 +350,10 @@ pub fn drawn_line(done: usize, total: usize, name: &str, ok: bool) -> String {
 
 /// The result of an export: the MP4 file, its length in seconds and the track of its music.
 #[must_use]
-pub fn result_line(file: &str, seconds: f64, music: Option<&str>) -> String {
+pub fn result_line(file: &str, seconds: f64, voice: Option<&str>, music: Option<&str>) -> String {
+    let voice = voice.map(|id| format!(", voice {id}")).unwrap_or_default();
     let music = music.map(|track| format!(", music {track}")).unwrap_or_default();
-    format!("{file}: {}{music}", aula_stage::numbers::duration_text(seconds))
+    format!("{file}: {}{voice}{music}", aula_stage::numbers::duration_text(seconds))
 }
 
 /// A clip that plays in the video: its files, where it starts and how long it covers, whether it
@@ -465,8 +466,16 @@ mod tests {
         assert_eq!(drawn_line(2, 5, "intro", true), "[2/5] intro: drawn");
         assert_eq!(drawn_line(2, 5, "intro", false), "[2/5] intro: FAILED");
         let music = Some("major-125");
-        assert_eq!(result_line("out.mp4", 252.0, music), "out.mp4: 4 min 12 s, music major-125");
-        assert_eq!(result_line("out.mp4", 12.44, None), "out.mp4: 12.4 s");
+        assert_eq!(
+            result_line("out.mp4", 252.0, None, music),
+            "out.mp4: 4 min 12 s, music major-125"
+        );
+        let voice = Some("aula/george");
+        assert_eq!(
+            result_line("out.mp4", 12.44, voice, music),
+            "out.mp4: 12.4 s, voice aula/george, music major-125"
+        );
+        assert_eq!(result_line("out.mp4", 12.44, None, None), "out.mp4: 12.4 s");
     }
 
     #[test]

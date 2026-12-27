@@ -266,8 +266,8 @@ const PICTURE_WITH_SCRIPT: &str =
 /// The clips and the pictures of a site: the video of each, its name and its text.
 const FILES: [(&str, &str, &str); 3] = [
     ("bonds", "a1-art.svg", PICTURE_WITH_SCRIPT),
-    ("bonds", "a1-bell.wav", "the clip of Bonds"),
-    ("loans", "c3-bell.wav", "the clip of How loans work"),
+    ("bonds", "a1-bell-01234567.wav", "the clip of Bonds"),
+    ("loans", "c3-bell-01234567.wav", "the clip of How loans work"),
 ];
 
 /// Each path of a site that a player or a person can ask for with a link id.
@@ -287,10 +287,10 @@ fn paths() -> Vec<String> {
         "bonds/index.html",
         "bonds/none/",
         "bonds/a1-sound",
-        "bonds/../c3-bell.wav",
+        "bonds/../c3-bell-01234567.wav",
         "loans/",
         "loans/article/",
-        "loans/c3-bell.wav",
+        "loans/c3-bell-01234567.wav",
         "none/",
     ];
     let files = FILES.iter().map(|(_, name, _)| (*name).to_owned());
@@ -530,7 +530,7 @@ async fn a_stranger_opens_one_video_with_its_key_and_nothing_else() {
     }
     let hashed = "public, max-age=31536000, immutable";
     let page = install.read(&format!("/v/{link_id}/{main}/bonds/")).await;
-    assert_eq!(page.header("cache-control"), Some("no-store"));
+    assert_eq!(page.header("cache-control"), Some("private, no-store"));
     let script = install.read("/aula-npm/1.9.0/index-01234567.js").await;
     assert_eq!((&*script.body, script.header("cache-control")), ("player", Some(hashed)));
 
@@ -593,7 +593,7 @@ async fn a_stranger_opens_one_video_with_its_key_and_nothing_else() {
                 "sandbox allow-scripts allow-popups allow-popups-to-escape-sandbox; frame-ancestors *"
             ),
             ("cross-origin-resource-policy", "cross-origin"),
-            ("cache-control", "no-store"),
+            ("cache-control", "private, no-store"),
             ("x-robots-tag", "noindex"),
         ])
     );
@@ -697,8 +697,8 @@ async fn each_answer_at_a_path_of_a_build_runs_nothing() {
     }
 }
 
-/// A URL of a file names its video, for each of the three keys. `bonds` has `a1-bell.wav`, and `loans` of the same site has
-/// `c3-bell.wav`.
+/// A URL of a file names its video, for each of the three keys. `bonds` has `a1-bell-01234567.wav`, and `loans` of the same site has
+/// `c3-bell-01234567.wav`.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_file_opens_only_at_the_url_of_its_video() {
     let finance = Finance::new().await;
@@ -717,35 +717,35 @@ async fn a_file_opens_only_at_the_url_of_its_video() {
     // The site of a signed-in person and of a card: each video at its own URL.
     for (root, cookie) in [(&*format!("/s/{main}/"), signed), (card, "")] {
         for (path, expected) in [
-            ("bonds/a1-bell.wav", 200),
-            ("loans/c3-bell.wav", 200),
-            ("bonds/c3-bell.wav", 404),
-            ("loans/a1-bell.wav", 404),
-            ("none/a1-bell.wav", 404),
-            ("a1-bell.wav", 404),
+            ("bonds/a1-bell-01234567.wav", 200),
+            ("loans/c3-bell-01234567.wav", 200),
+            ("bonds/c3-bell-01234567.wav", 404),
+            ("loans/a1-bell-01234567.wav", 404),
+            ("none/a1-bell-01234567.wav", 404),
+            ("a1-bell-01234567.wav", 404),
         ] {
             assert_eq!(status(&format!("{root}{path}"), cookie).await, expected, "{root}{path}");
         }
     }
     // The key of one site, and no key.
     let draft = &finance.draft_site;
-    let other = format!("{}bonds/a1-bell.wav", card.replace(main, draft));
+    let other = format!("{}bonds/a1-bell-01234567.wav", card.replace(main, draft));
     assert_eq!(status(&other, "").await, 403);
-    assert_eq!(status(&format!("/s/{main}/bonds/a1-bell.wav"), "").await, 403);
+    assert_eq!(status(&format!("/s/{main}/bonds/a1-bell-01234567.wav"), "").await, 403);
     // A link id is of one video of a published version, also for a person who can read the project.
     for (path, expected) in [
-        (format!("{main}/a1-bell.wav"), 200),
-        (format!("{main}/c3-bell.wav"), 404),
-        (format!("{main}/bonds/a1-bell.wav"), 404),
-        (format!("{main}/loans/c3-bell.wav"), 404),
-        (format!("{draft}/a1-bell.wav"), 404),
+        (format!("{main}/a1-bell-01234567.wav"), 200),
+        (format!("{main}/c3-bell-01234567.wav"), 404),
+        (format!("{main}/bonds/a1-bell-01234567.wav"), 404),
+        (format!("{main}/loans/c3-bell-01234567.wav"), 404),
+        (format!("{draft}/a1-bell-01234567.wav"), 404),
     ] {
         for cookie in ["", signed] {
             assert_eq!(status(&format!("/v/{link_id}/{path}"), cookie).await, expected, "{path}");
         }
     }
     finance.set("private").await;
-    assert_eq!(status(&format!("/v/{link_id}/{main}/a1-bell.wav"), "").await, 404);
+    assert_eq!(status(&format!("/v/{link_id}/{main}/a1-bell-01234567.wav"), "").await, 404);
 }
 
 #[tokio::test(flavor = "multi_thread")]

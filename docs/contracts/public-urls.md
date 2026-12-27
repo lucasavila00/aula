@@ -126,7 +126,7 @@ A project is private, unlisted or listed ([ADR 25](../adr/25-cloud-visibility.md
 | --- | --- | --- |
 | `Content-Security-Policy` | `sandbox allow-scripts allow-popups allow-popups-to-escape-sandbox; frame-ancestors *` | The origin of the page is opaque, also when a person opens the URL directly: it has no cookie and no storage. Each site can show it. The link to the website of aula opens in a new window. |
 | `Cross-Origin-Resource-Policy` | `cross-origin` | A site with cross-origin isolation can show it. |
-| `Cache-Control` | `no-store` | A new version has another page. |
+| `Cache-Control` | `private, no-store` | A new version has another page. |
 | `X-Robots-Tag` | `noindex` | |
 
 The `*` of each `allow` is necessary: with no `*`, a permission is only for the origin of the URL, and the page has another one. A link id that opens nothing gives `404`: a sign-in does not work in a frame of another site.
@@ -172,11 +172,21 @@ A build gives only the files of `aula mix` ([ADR 25](../adr/25-cloud-visibility.
 | `X-Content-Type-Options` | `nosniff` |
 | `Content-Security-Policy` | `sandbox; default-src 'none'` |
 
-The page of a video is not a file of a build. It has `Content-Security-Policy: frame-ancestors 'self'` and `Cache-Control: no-store`.
+The page of a video is not a file of a build. It has `Content-Security-Policy: frame-ancestors 'self'`.
+
+### The `Cache-Control` of each answer
+
+Each answer of aula-cloud has one of three values. The answer must have the status `200`, `206` or `304`, and a hash in the name of its file, to get one of the first two. [ADR 44](../adr/44-each-name-has-a-hash.md#who-can-keep-an-answer-of-aula-cloud) has the reason.
+
+| Path | `Cache-Control` |
+| --- | --- |
+| `/app/…`, `/aula-cdn/…`, `/aula-npm/…`, `/v/<link id>/<site>/…` | `public, max-age=31536000, immutable` |
+| `/s/<site>/…`, `/card/<token>/s/<site>/…` | `private, max-age=31536000, immutable` |
+| Each other path, each page and each error | `private, no-store` |
 
 ### What a link id opens
 
-A link id opens only these paths of a site. The site is the one of a published version that has the video. A file of another video gives `404`, as each other path does. A file has `Access-Control-Allow-Origin: *`, because the player of [`<app>/embed/<link id>`](#the-player-in-a-page-of-another-site) has an opaque origin. The answer to `OPTIONS` allows the header `range`, and is the same for each link id. Each answer has `X-Robots-Tag: noindex`, and a shared cache can keep a file with a hash in its name.
+A link id opens only these paths of a site. The site is the one of a published version that has the video. A file of another video gives `404`, as each other path does. A file has `Access-Control-Allow-Origin: *`, because the player of [`<app>/embed/<link id>`](#the-player-in-a-page-of-another-site) has an opaque origin. The answer to `OPTIONS` allows the header `range`, and is the same for each link id. Each answer has `X-Robots-Tag: noindex`.
 
 | Path | What it gives |
 | --- | --- |

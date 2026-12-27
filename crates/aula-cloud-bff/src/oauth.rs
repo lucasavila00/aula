@@ -257,8 +257,6 @@ impl IntoResponse for OAuthError {
     }
 }
 
-/// The headers of an answer with a secret.
-const NOT_KEPT: [(HeaderName, HeaderValue); 2] = [
-    (header::CACHE_CONTROL, HeaderValue::from_static("no-store")),
-    (header::PRAGMA, HeaderValue::from_static("no-cache")),
-];
+/// The header that OAuth wants in an answer with a secret, beside the `Cache-Control` of each answer (RFC 6749, 5.1).
+const NOT_KEPT: [(HeaderName, HeaderValue); 1] =
+    [(header::PRAGMA, HeaderValue::from_static("no-cache"))];

@@ -166,10 +166,8 @@ impl GitBuild {
 pub fn forwarded(answer: Response) -> axum::response::Response {
     let mut forwarded = axum::response::Response::new(Body::empty());
     *forwarded.status_mut() = answer.status();
-    for name in [header::CONTENT_TYPE, header::CACHE_CONTROL] {
-        if let Some(value) = answer.headers().get(&name) {
-            forwarded.headers_mut().insert(name, value.clone());
-        }
+    if let Some(kind) = answer.headers().get(header::CONTENT_TYPE) {
+        forwarded.headers_mut().insert(header::CONTENT_TYPE, kind.clone());
     }
     *forwarded.body_mut() = Body::from_stream(answer.bytes_stream());
     forwarded

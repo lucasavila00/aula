@@ -4,7 +4,7 @@
 //! the file. A registry of `aula-site` (the voices, the G2P models, the stems) names a file by its
 //! SHA-256 with `hosted`: a file that is not in the manifest with such a key and the role `engine`
 //! does not compile. `hosted_sha256` gives the full SHA-256 of a key, to check a download.
-//! `cache_control` gives the `Cache-Control` of each server of aula, and of each upload.
+//! `has_hash` says whether a file never changes: from it comes the `Cache-Control` of aula-cloud, and of each upload.
 //!
 //! The binary of the crate is the tool of the host: `cargo run -p aula-cdn -- <command>`.
 //!
@@ -98,23 +98,15 @@ pub fn hosted_sha256(key: &str) -> Option<&'static str> {
 /// The `Cache-Control` of a file whose name has a hash of its content, for anyone.
 pub const IMMUTABLE: &str = "public, max-age=31536000, immutable";
 
-/// The `Cache-Control` of the answer at `path` of a server of aula (ADR 44): the one place of the
-/// two rules. A file whose name has a hash of its content never changes, so each cache keeps it:
-/// `private` when a person must sign in to get it (`signed_in`). The browser asks the server each
-/// time for a path with a fixed name. The speech of a sentence, whose name is a full SHA-256, never
-/// changes too.
-pub fn cache_control(path: &str, signed_in: bool) -> &'static str {
+/// True when the name of the file at `path` has a hash of its content, so the file never changes (ADR 44). The hash is the
+/// full SHA-256, or its first 8 digits after a `-`.
+pub fn has_hash(path: &str) -> bool {
     let name = path.rsplit('/').next().unwrap_or(path);
     let stem = name.rsplit_once('.').map_or(name, |(stem, _)| stem);
     let hash = |text: &str, digits: usize| {
         text.len() == digits && text.bytes().all(|digit| matches!(digit, b'0'..=b'9' | b'a'..=b'f'))
     };
-    let kept = hash(stem, 64) || stem.rsplit_once('-').is_some_and(|(_, last)| hash(last, 8));
-    match (kept, signed_in) {
-        (true, false) => IMMUTABLE,
-        (true, true) => "private, max-age=31536000, immutable",
-        (false, _) => "no-cache",
-    }
+    hash(stem, 64) || stem.rsplit_once('-').is_some_and(|(_, last)| hash(last, 8))
 }
 
 /// True when `a` and `b` are the same text.
@@ -138,7 +130,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn only_a_name_with_a_hash_is_immutable() {
+    fn a_name_has_a_hash_only_at_its_end() {
         for path in [
             "aula-npm/assets/index-0a1b2c3d.js",
             "v/code/index.js-0a1b2c3d.map",
@@ -146,8 +138,7 @@ mod tests {
             &format!("aula-mix/{}", "0a".repeat(32)),
             &format!("aula-mix/{}.mp4", "0a".repeat(32)),
         ] {
-            assert_eq!(cache_control(path, false), IMMUTABLE, "{path}");
-            assert_eq!(cache_control(path, true), "private, max-age=31536000, immutable", "{path}");
+            assert!(has_hash(path), "{path}");
         }
         for path in [
             "",
@@ -158,8 +149,7 @@ mod tests {
             "aula-npm/assets/index-DVExDwpz.js",
             "0a1b2c3d.js",
         ] {
-            assert_eq!(cache_control(path, false), "no-cache", "{path}");
-            assert_eq!(cache_control(path, true), "no-cache", "{path}");
+            assert!(!has_hash(path), "{path}");
         }
     }
 }

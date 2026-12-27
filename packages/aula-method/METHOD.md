@@ -162,7 +162,7 @@ Another static file server works too, if it answers range requests: a `--prebuil
 
 The person watches the video, and approves it or asks for changes. A change goes to the step that it rejects (refer to [The cost of rework](#the-cost-of-rework)). The project skill can give a different watch gate. With no person and no gate, the video is done when each check passed or its open findings are listed.
 
-**Share, only when the person asks**: run `aula export <file.mp4>` and give the MP4 file to the person. It plays in browsers, chat apps and video players. Do not use `export` to check the video yourself: the person who watches is the check of the narration and the whole video.
+**Share, only when the person asks**: run `aula export <file.mp4>` and give the MP4 file to the person. It plays in browsers, chat apps and video players. The file can have only the voice of aula. When the video has another narrator, ask the person: they can take the link of aula-cloud, or a file with the voice of aula (`--narrator`, refer to [export](reference/cli.md#export)). Do not use `export` to check the video yourself: the person who watches is the check of the narration and the whole video.
 
 ## Checks and findings
 

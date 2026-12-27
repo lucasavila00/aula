@@ -7,7 +7,7 @@
 
 use aula_cloud_contract::FilePath;
 use axum::extract::Request;
-use axum::http::{HeaderValue, StatusCode, header};
+use axum::http::StatusCode;
 use axum::response::Response;
 use reqwest::Url;
 use sha2::{Digest as _, Sha256};
@@ -67,7 +67,6 @@ pub async fn file(
     let Some(sha256) = aula_cdn::hosted_sha256(&key) else {
         return Ok(text(StatusCode::NOT_FOUND, "not found"));
     };
-    let kept = HeaderValue::from_static(aula_cdn::cache_control(&key, false));
     if !server.store.bucket.has(&stored(&key)).await? {
         // A client that goes away does not stop this: the next one has the file.
         let (got, name) = (server.clone(), key.clone());
@@ -81,7 +80,6 @@ pub async fn file(
         return Err(format!("the bucket lost the CDN file {key}").into());
     };
     put(&mut answer, OPEN);
-    put(&mut answer, [(header::CACHE_CONTROL, kept)]);
     Ok(answer)
 }
 

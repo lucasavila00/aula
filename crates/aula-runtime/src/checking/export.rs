@@ -16,6 +16,7 @@ use aula_check::targets::run_targets;
 use aula_check::types::{CheckEnd, CheckRun, SnapshotMusic, VideoOutcome};
 use aula_check::video::VideoToCheck;
 use aula_command::Command;
+use aula_contract::NarrationLanguage;
 use aula_diagnostic::{Diagnostic, report};
 use aula_narration::captions::captioned;
 use aula_narration::chapters::{ChapterDrawing, DrawKeeps};
@@ -81,6 +82,29 @@ pub(super) fn mixed(
     let sounds: Vec<_> =
         sounds.iter().map(|(at, samples)| Sound { at: *at as u32, samples }).collect();
     mix.mix(&sounds)
+}
+
+/// Checks that this computer speaks the voice of an export: `asked` (`--narrator`), or else `narrator`, that of the video.
+fn spoken(
+    asked: Option<&str>,
+    narrator: &String,
+    language: NarrationLanguage,
+) -> Result<(), Diagnostic> {
+    let live = catalog::default_voice(language);
+    match asked {
+        Some(voice) if voice == live => Ok(()),
+        Some(voice) => Err(Diagnostic::error(format!(
+            "aula export cannot speak {voice} in a video with the language {}",
+            language.tag()
+        ))
+        .code("wrong-argument")
+        .hint(format!("give --narrator {live}"))),
+        None => catalog::not_live(std::slice::from_ref(narrator), language).map_or(Ok(()), |problem| {
+            Err(problem.hint(format!(
+                "add --narrator {live} to export with the voice of aula, or share the link of aula-cloud"
+            )))
+        }),
+    }
 }
 
 /// The drawn chapters.
@@ -228,10 +252,8 @@ impl Checking {
         let loaded = self.load_one(&selected, None)?;
         let out = mp4_file(cwd, command.positional.first().map_or("", String::as_str))?;
         let language = self.project.declared.json.language;
-        let narrator = std::slice::from_ref(&loaded.look.narrator);
-        if let Some(problem) = catalog::not_live(narrator, language) {
-            return Err(problem.into());
-        }
+        let asked = command.narrator.as_deref();
+        spoken(asked, &loaded.look.narrator, language)?;
         let (names, look) = (loaded.names.clone(), loaded.look.clone());
         let background = loaded.background.clone();
         let (CheckEnd { mut lines, ok }, cues) = self.before(id, loaded)?;
@@ -325,7 +347,7 @@ impl Checking {
         let seconds = self.probed(&out)?.seconds(&out)?;
         export_sync(&out, seconds, all.video.end.seconds, format.fps)?;
         let music = look.music.as_ref().map(|music| music.track.as_str());
-        let mut lines = vec![result_line(&out, seconds, music)];
+        let mut lines = vec![result_line(&out, seconds, asked, music)];
         if let Some(srt) = plan.srt {
             self.write(&srt, plan.captions.1.as_bytes())?;
             lines.push(srt);

@@ -7,8 +7,7 @@ use aula_cloud_store::{Store, database};
 use aula_diagnostic::causes;
 use axum::Router;
 use axum::extract::Request;
-use axum::http::{HeaderValue, StatusCode, header};
-use axum::middleware;
+use axum::http::StatusCode;
 use axum::response::Response;
 use reqwest::redirect::Policy;
 use reqwest::{Client, ClientBuilder};
@@ -79,9 +78,7 @@ fn client() -> ClientBuilder {
 /// The answer of each request.
 pub fn router(server: &Arc<Server>) -> Router {
     let routes = Arc::new(Routes::new(server));
-    Router::new()
-        .fallback(async move |request: Request| routes.answer(request).await)
-        .layer(middleware::map_response(checked_again))
+    Router::new().fallback(async move |request: Request| routes.answer(request).await)
 }
 
 /// Says if the database answers: for a probe, with any `Host`.
@@ -96,11 +93,4 @@ pub async fn health(app: WebApp, (): (), _: Request, (): ()) -> Response {
             )
         }
     }
-}
-
-/// The browser asks again for each answer that a route does not say how to keep.
-async fn checked_again(mut answer: Response) -> Response {
-    let again = HeaderValue::from_static(aula_cdn::cache_control("", true));
-    answer.headers_mut().entry(header::CACHE_CONTROL).or_insert(again);
-    answer
 }

@@ -312,7 +312,7 @@ test(
       exit 1
 
       error[voice-not-live]: this computer cannot speak phonon/hugh: only an aula-cloud install makes its speech
-      fix: push the video to aula-cloud, or name only aula/george in theme.narration.narrator and prebuiltVoices
+      fix: add --narrator aula/george to export with the voice of aula, or share the link of aula-cloud
       exit 1
 
       one: 0 errors, 0 warnings, 0 open moves, 0 notes
