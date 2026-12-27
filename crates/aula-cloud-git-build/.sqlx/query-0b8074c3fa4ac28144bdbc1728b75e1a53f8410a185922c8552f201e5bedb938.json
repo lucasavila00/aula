@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE narration_urls SET sentences = sentences + 1, characters = characters + $1\n             WHERE id = $2",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Int8"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "0b8074c3fa4ac28144bdbc1728b75e1a53f8410a185922c8552f201e5bedb938"
+}

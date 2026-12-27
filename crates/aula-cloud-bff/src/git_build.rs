@@ -1,5 +1,5 @@
 //! The calls to the git + build server (`crates/aula-cloud-git-build`): the reads of git, a new repository, Publish, the
-//! close of a draft and the first build of a commit. `crates/aula-cloud-s2s-contract` has their types.
+//! close of a draft, the first build of a commit, and the speech. `crates/aula-cloud-s2s-contract` has their types.
 //!
 //! Each other action on a build is only its row (`builds.rs`). When the other server does not answer, or has other
 //! calls or another database, a call gives [`Down`]: the pages and the tools say when to try again, and the log has
@@ -8,8 +8,8 @@
 use std::time::Duration;
 
 use aula_cloud_s2s_contract::{
-    AnotherContract, BuildHead, CONTRACT, Call, CloseDraft, CommitId, EMAIL, NoBuild, PERSON,
-    Publish, READ_FILE, ReadFile,
+    ASK_SPEECH, AnotherContract, AskSpeech, BuildHead, CONTRACT, Call, CloseDraft, CommitId, EMAIL,
+    NoBuild, PERSON, Publish, READ_FILE, ReadFile, SpeechRefusal,
 };
 use aula_cloud_store::activity::Actor;
 use aula_cloud_store::projects::ProjectId;
@@ -27,6 +27,9 @@ use crate::sign_in::Person;
 pub const AGAIN: &str = "Try again after 30 seconds.";
 /// The longest time of a call. A clone and a push have no limit.
 const LONGEST: Duration = Duration::from_secs(30);
+
+/// The longest time of the speech of a sentence. The git + build server waits for less.
+const LONGEST_SPEECH: Duration = Duration::from_secs(5 * 60);
 
 /// The git + build server.
 pub struct GitBuild {
@@ -81,6 +84,19 @@ impl GitBuild {
         }
         let bytes = answer.error_for_status()?.bytes().await;
         Ok(Some(bytes.map_err(|error| down(causes(&error)))?.into()))
+    }
+
+    /// Asks the speech server of the install: the bytes of its answer, or why there are none.
+    pub async fn ask_speech(
+        &self,
+        ask: AskSpeech,
+    ) -> Result<Result<Vec<u8>, SpeechRefusal>, Failure> {
+        let request = self.post(ASK_SPEECH)?.timeout(LONGEST_SPEECH).json(&ask);
+        let answer = self.send(request).await?;
+        let refused = answer.status() == StatusCode::UNPROCESSABLE_ENTITY;
+        let answer = if refused { answer } else { answer.error_for_status()? };
+        let bytes = answer.bytes().await.map_err(|error| down(causes(&error)))?;
+        Ok(if refused { Err(serde_json::from_slice(&bytes)?) } else { Ok(bytes.into()) })
     }
 
     /// Publishes a draft at its head: a new version with its rows. It gives why it cannot.

@@ -857,6 +857,8 @@ const attemptPage = ({ draft, commit }: Place, n: number): BuildProps => {
     warnings: shownWarnings(run.recorded?.warnings ?? []),
     name: draft.name,
     info: isPassed ? INFO : null,
+    newSentences: 0,
+    newCharacters: 0,
     retryable: commit.runs.every((one) => !isActive(one)),
   };
 };
@@ -1050,6 +1052,9 @@ export const logHttp =
   };
 
 export const buildPassed = buildPage(passedLast);
+/** The speech server spoke a part of its sentences. */
+export const buildNewSpeech: BuildProps = { ...buildPassed, newSentences: 42, newCharacters: 3100 };
+export const buildNewSpeechPlain = plainBuild(buildNewSpeech);
 export const buildManyWarnings = buildPage(manyWarnings);
 export const buildFailedInCheck = buildPage(failedInCheck);
 export const buildFailedInPackages = buildPage(failedInPackages);

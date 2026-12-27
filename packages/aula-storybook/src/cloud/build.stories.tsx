@@ -18,6 +18,8 @@ import {
   buildLongNames,
   buildManyWarnings,
   buildManyWarningsPlain,
+  buildNewSpeech,
+  buildNewSpeechPlain,
   buildOlder,
   buildPassed,
   buildQueued,
@@ -48,6 +50,8 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Passed: Story = { args: buildPassed };
+/** The speech server spoke 42 sentences for it. */
+export const NewSpeech: Story = { args: buildNewSpeech };
 export const ManyWarnings: Story = { args: buildManyWarnings };
 /** The first group of its warnings. */
 export const WarningsOpen: Story = {
@@ -111,6 +115,7 @@ export const InfoOpen: Story = {
     await userEvent.click(await screen.findByRole("menuitem", { name: "Info" }));
   },
 };
+export const PlainNewSpeech: Story = { args: buildNewSpeechPlain };
 export const PlainWarnings: Story = { args: buildWarningsPlain };
 export const PlainManyWarnings: Story = { args: buildManyWarningsPlain };
 export const PlainFailed: Story = { args: buildFailedPlain };

@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE builds SET new_sentences = new_sentences + 1, new_characters = new_characters + $1\n             WHERE job = $2",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "0a2da80f0c1afe14e73bc402205fbb7bf1c74900c1c9a50262ede003f001dba4"
+}

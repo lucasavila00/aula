@@ -99,6 +99,7 @@ mod mcp;
 mod media;
 mod memory;
 mod narration_urls;
+mod narrator;
 mod oauth;
 mod pages;
 mod paging;
