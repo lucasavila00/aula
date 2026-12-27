@@ -2,14 +2,13 @@
 //! Marching squares then follows each curve on a fine grid, so it calls the function only near the
 //! curves, and two branches that cross meet in one very small cell. The function is the author's
 //! JavaScript.
-//!
-//! A [`Place`] counts half cells of the fine grid: a corner has two even numbers, the middle of an
-//! edge has one odd number, and the centre of a cell has two.
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 
 use crate::geometry::{P, Vec2Ext};
 
+/// A place in half cells of the fine grid: a corner has two even numbers, the middle of an edge
+/// has one odd number, and the centre of a cell has two.
 type Place = [usize; 2];
 
 /// The half cells of the fine grid along a side of a coarse cell: a power of 2.
