@@ -200,7 +200,7 @@ test(
     }
     expect(errors.join("\n")).toMatchInlineSnapshot(`
       "<stdin>.ts
-        4:33 error[TS2561]: Object literal may only specify known properties, but 'radios' does not exist in type 'ShapeStyle & { radius?: number | null | undefined; }'. Did you mean to write 'radius'?
+        4:33 error[TS2561]: Object literal may only specify known properties, but 'radios' does not exist in type 'StyleOptions & { radius?: number | null | undefined; }'. Did you mean to write 'radius'?
 
       <stdin>.ts
         4:31 error[module-error]: Unexpected token

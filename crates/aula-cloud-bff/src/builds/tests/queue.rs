@@ -18,7 +18,7 @@ use tokio::time::sleep;
 use url::Url;
 
 use super::support::{BUILT, SOON, processes, until, video};
-use super::{Install, git_settings};
+use super::{Install, git_settings, limits};
 use crate::builds::{move_to_top, restart, stop};
 use crate::pages::tests::ana;
 
@@ -136,7 +136,7 @@ async fn a_server_to_stop() {
         serde_json::from_str(&install).unwrap();
     // The test asks it nothing. Its builds ask it for the speech.
     let listener = TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
-    let settings = git_settings(&folder, &fakes, 4, "052", port, database, &bucket);
+    let settings = git_settings(&folder, &fakes, limits(4), "052", port, database, &bucket);
     let server = GitBuild::open(settings, listener.local_addr().unwrap().port()).await.unwrap();
     let checked = server.follow_git(None).await.unwrap();
     serve(&server, checked, listener).await.unwrap();
