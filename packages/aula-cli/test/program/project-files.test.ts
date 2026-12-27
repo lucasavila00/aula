@@ -248,5 +248,30 @@ export default AulaPlaylist({ id: "all", title: "All", videos: [one, two] });
     const placed = (prefix: string): string => inside.replaceAll(/^(?=\S+\.ts$)/gm, prefix);
     expect(await from(".", "project")).toBe(placed("project/"));
     expect(await from("next", "../project")).toBe(placed("../project/"));
+
+    // With `--video`, the rules read each module that the video loads, also that of another video.
+    await written.write({
+      "second/index.ts": videoModule("two", {
+        head: 'import one from "../one/index.ts";\nexport const other = one.id;',
+        fields: "",
+        chapters: '() => import("./more/chapter.ts")',
+      }),
+    });
+    expect(said(await written.run(["check", "--video", "two"]))).toMatchInlineSnapshot(`
+      "second/more/chapter.ts
+        11:9 warning[test-warning]: a warning of a move
+      two: 0 errors, 1 warning, 0 open moves, 0 notes
+      second/index.ts
+        1:17 warning[project-import]: video two: the module second/index.ts imports one/index.ts, outside second/ and shared/
+             fix: import only files of second/, shared/ and packages
+        4:16 warning[project-layout]: video two: the video module second/index.ts is not two/index.ts
+             fix: move the video module to two/index.ts
+      second/more/chapter.ts
+        2:16 warning[project-layout]: video two: the chapter module second/more/chapter.ts is not directly in second/
+             fix: move the chapter module into second/
+      next: aula timeline --video two
+      exit 0
+      "
+    `);
   },
 );

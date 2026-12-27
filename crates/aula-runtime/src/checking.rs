@@ -39,6 +39,7 @@ use aula_site::catalog;
 use aula_site::link_id::{self, LinkedVideo, Random};
 use aula_site::modules::TypesVideos;
 use aula_site::paths::resolve;
+use aula_site::project::ENTRY;
 use aula_site::stems;
 use serde::de::DeserializeOwned;
 
@@ -472,7 +473,11 @@ impl Checking {
         cloud: bool,
     ) -> Result<Vec<Vec<Diagnostic>>, Failed> {
         let Project { cwd, declared, loader } = &*self.project;
-        let modules = static_chapters(&loader.graph(), placed);
+        let chapters: HashSet<_> =
+            placed.iter().flat_map(|video| video.chapters.iter().map(|at| &at.file)).collect();
+        let parts = loader.parts().into_iter().filter(|part| !chapters.contains(part));
+        let with_entry = loader.graph.walk(parts.chain([ENTRY.to_owned()]), |_, one| one.loads());
+        let modules = static_chapters(&loader.graph.statements(&with_entry), placed);
         let links = self.links(&selected.project, cloud)?;
         let of = |(at, id): (usize, &String)| {
             let listed = selected.project.videos.iter().position(|video| video.id == *id);
@@ -506,9 +511,9 @@ impl Checking {
     ) -> Result<Vec<Diagnostic>, Failed> {
         let Project { cwd, declared, loader } = &*self.project;
         let Selected { project, ids } = selected;
-        let other = project.videos.iter().filter(|video| !ids.contains(&video.id));
-        let unchecked: HashSet<_> = other.map(|video| video.id.as_str()).collect();
-        let all = unchecked.is_empty();
+        let (used, unused): (Vec<_>, Vec<_>) =
+            project.videos.iter().partition(|video| ids.contains(&video.id));
+        let all = unused.is_empty();
         let facts = if whole {
             let files = if all { Some(self.files()) } else { None };
             let files = files
@@ -522,9 +527,12 @@ impl Checking {
                 tree_root: &declared.tree_root,
                 cwd,
                 files,
-                unchecked,
             };
-            Some(project_facts(&loader.graph(), placed, &info))
+            let file = |video: &ListedVideo| video.place.file.clone();
+            let used = loader.parts().into_iter().chain(used.into_iter().map(file));
+            let unused = unused.into_iter().map(file).collect();
+            let modules = loader.graph.of_command(used, &unused, |_, one| one.loads());
+            Some(project_facts(&loader.graph.statements(&modules), placed, &info))
         } else {
             None
         };

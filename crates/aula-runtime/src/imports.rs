@@ -1,14 +1,12 @@
 //! The imports in the text of a module.
 
-use oxc::allocator::Allocator;
 use oxc::ast::ast::{
     CallExpression, ExportAllDeclaration, ExportFromDeclaration, Expression, ImportDeclaration,
     ImportDeclarationSpecifier, ImportExpression, ImportOrExportKind, ObjectExpression,
     ObjectPropertyKind, Program, StringLiteral, TSImportType, WithClause, WithClauseKeyword,
 };
 use oxc::ast_visit::{Visit, walk};
-use oxc::parser::Parser;
-use oxc::span::{GetSpan, SourceType, Span};
+use oxc::span::{GetSpan, Span};
 
 /// How a module imports another one.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -58,6 +56,8 @@ pub struct Written {
     pub assert: bool,
     /// Whether it is an `export … from` statement.
     pub exports: bool,
+    /// Whether it must be right before the code of the module runs: not one of types, and not one that loads later.
+    pub runs: bool,
     /// The names that it takes from the module. `*` is all of them.
     names: Vec<String>,
     /// The name of the default export in this module, or that of `* as name`.
@@ -122,7 +122,7 @@ fn name_of(path: &str) -> String {
     if name.is_empty() { "data".to_owned() } else { name }
 }
 
-/// The imports of the module `program`, whose text is `source`.
+/// The imports of the module `program`, whose text is `source`. A text with an error that ends the parser has none.
 pub fn imports(program: &Program<'_>, source: &str) -> Vec<Written> {
     let mut imports = Imports { source, found: Vec::new() };
     for comment in &program.comments {
@@ -130,12 +130,6 @@ pub fn imports(program: &Program<'_>, source: &str) -> Vec<Written> {
     }
     imports.visit_program(program);
     imports.found
-}
-
-/// The imports of the module with the text `source`. A text with an error that ends the parser has none.
-pub fn imports_of(source: &str) -> Vec<Written> {
-    let allocator = Allocator::default();
-    imports(&Parser::new(&allocator, source, SourceType::ts()).parse().program, source)
 }
 
 /// Finds the imports in a text.
@@ -160,6 +154,7 @@ impl Imports<'_> {
             with: Some(Vec::new()),
             assert: false,
             exports: false,
+            runs: false,
             names: Vec::new(),
             local: None,
             text: text.split_whitespace().collect::<Vec<_>>().join(" "),
