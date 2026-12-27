@@ -190,7 +190,9 @@ impl Keys {
             "card" => (403, "this card link is not valid or has expired\n"),
             "mcp" => (401, "invalid_token"),
             "token" => (400, "invalid_grant"),
-            _ => (200, "ERR the aula-cloud token of this clone expired."),
+            _ => {
+                (200, "ERR the aula-cloud token of this clone expired or is not for this address.")
+            }
         };
         assert_eq!(got.status, status, "{key}: {}", got.body);
         assert!(got.body.contains(body), "{key}: {}", got.body);

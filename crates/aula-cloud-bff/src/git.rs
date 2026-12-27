@@ -6,7 +6,7 @@ use std::sync::Arc;
 
 use aula_cloud_contract::FilePath;
 use aula_cloud_s2s_contract::{Exchange, is_name};
-use aula_cloud_store::projects::{Project, Unarchived};
+use aula_cloud_store::projects::{Project, ProjectId, Unarchived};
 use aula_cloud_store::random;
 use axum::extract::Request;
 use axum::http::{HeaderMap, StatusCode, header};
@@ -15,6 +15,7 @@ use axum::response::{IntoResponse as _, Response};
 use crate::answer::Failure;
 use crate::git_build::forwarded;
 use crate::pages::WebApp;
+use crate::projects::Closed;
 use crate::server::Server;
 use crate::session::id_of;
 use crate::sign_in::{Person, Renewed};
@@ -27,11 +28,11 @@ pub fn remote(origin: &str, address: impl fmt::Display) -> String {
 /// Who asks for a repository.
 enum Access {
     Granted(Unarchived<Project>, Box<Person>),
-    /// The token is wrong or expired.
-    Expired,
+    /// No valid token for this address. It is the same for an address with no project, and for an archived project that
+    /// the person cannot read: the answer does not say which.
+    NoToken,
+    /// The person reads the archived project.
     Archived,
-    /// The address opens no repository.
-    Missing,
     /// The issuer is down.
     Unknown,
 }
@@ -68,16 +69,12 @@ pub async fn answer(app: WebApp, (): (), request: Request, _: FilePath) -> Respo
     };
     let (project, person) = match access {
         Access::Granted(project, person) => (project, person),
-        Access::Expired => {
+        Access::NoToken => {
             return refuse(&format!(
-                "the aula-cloud token of this clone expired. Call the tool remote of aula-cloud with the address \"{address}\", then run: {set_token}"
+                "the aula-cloud token of this clone expired or is not for this address. Call the tool remote of aula-cloud with the address \"{address}\", then run: {set_token}"
             ));
         }
         Access::Archived => return refuse(&format!("the repository {address} is archived")),
-        Access::Missing => {
-            let message = format!("there is no repository {address}: call the tool remote");
-            return (StatusCode::NOT_FOUND, message).into_response();
-        }
         Access::Unknown => return refuse(&server.try_again().to_string()),
     };
     let rest = uri.path().split_once(".git/").map_or("", |(_, rest)| rest);
@@ -124,28 +121,34 @@ impl Server {
         Ok(token)
     }
 
+    /// The token comes first: with no valid token, the state of `address` changes nothing in the answer.
     async fn git_access(
         self: &Arc<Self>,
         address: &str,
         token: Option<&str>,
     ) -> Result<Access, Failure> {
-        // Also for an admin: a clone is the start of a push.
-        let Some(owner) = self.store.owner(address).await? else { return Ok(Access::Missing) };
-        let Some(token) = token else { return Ok(Access::Expired) };
-        let Some(project) = owner.open() else { return Ok(Access::Archived) };
+        let Some(token) = token else { return Ok(Access::NoToken) };
         let id = id_of(token);
-        let sign_in = sqlx::query_scalar!(
-            "SELECT sign_in FROM git_tokens WHERE id = $1 AND project = $2 AND expires_at > now()",
+        let token = sqlx::query!(
+            r#"SELECT sign_in, project AS "project: ProjectId" FROM git_tokens
+               WHERE id = $1 AND expires_at > now()"#,
             id,
-            project.id.key(),
         )
         .fetch_optional(&self.store.database)
         .await?;
-        let Some(sign_in) = sign_in else { return Ok(Access::Expired) };
-        Ok(match self.renew(sign_in).await? {
-            Renewed::Signed(person) => Access::Granted(project, Box::new(person)),
-            Renewed::Ended => Access::Expired,
-            Renewed::Unavailable => Access::Unknown,
+        let Some(token) = token else { return Ok(Access::NoToken) };
+        let person = match self.renew(token.sign_in).await? {
+            Renewed::Signed(person) => person,
+            Renewed::Ended => return Ok(Access::NoToken),
+            Renewed::Unavailable => return Ok(Access::Unknown),
+        };
+        // Also for an admin, an archived project is closed: a clone is the start of a push.
+        Ok(match self.unarchived(address, person.in_chat()).await? {
+            Ok(project) if project.id == token.project => {
+                Access::Granted(project, Box::new(person))
+            }
+            Err(Closed::Archived) => Access::Archived,
+            Ok(_) | Err(Closed::Missing) => Access::NoToken,
         })
     }
 }
