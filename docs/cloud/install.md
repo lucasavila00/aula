@@ -347,7 +347,11 @@ docker run --rm --volume aula-cloud-data:/data --volume "$PWD:/backup:ro" \
 
 ### When the bucket is lost
 
-The pages with the videos of a project give an error until its commits are built again. Make an empty bucket and start the servers. Turn on **Code mode** in the profile menu and open **Builds**: this page needs no bucket, and it has the project and the commit of each build. Ask your agent to call the tool `retry` for the newest build of each draft and of each version that you want to watch. Retry the draft of a version before the version.
+The pages with the videos of a project give an error until its commits are built again.
+
+1. Make an empty bucket, and start the servers. The git + build server then builds the newest commit of each open draft and the newest version of each project again, one after the other. This does not count for `limits.buildsPerPersonPerHour`.
+2. To watch an older version too, turn on **Code mode** in the profile menu and open **Builds**: this page needs no bucket, and it has the project and the commit of each build. Ask your agent to call the tool `retry` for the newest build of that version.
+3. When one of the new builds fails, correct the cause and retry it: the server does not start another one.
 
 ## Start with no data
 
