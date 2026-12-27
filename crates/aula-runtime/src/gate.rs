@@ -32,6 +32,8 @@ pub const MORE: &str =
 /// The gate looks at the work that waits when a piece becomes ready and when one ends.
 pub struct Gate {
     places: usize,
+    /// The most memory of the process.
+    most_memory: u64,
     /// The most memory of the work that runs and of the isolates that live, together.
     budget: u64,
     /// The memory of an isolate.
@@ -127,11 +129,12 @@ impl State {
 }
 
 impl Gate {
-    /// `max_memory` is the most memory of the process.
-    pub fn new(places: usize, max_memory: u64, isolate: u64) -> Self {
+    /// `most_memory` is the most memory of the process.
+    pub fn new(places: usize, most_memory: u64, isolate: u64) -> Self {
         Self {
             places,
-            budget: max_memory.saturating_sub(NO_WORK),
+            most_memory,
+            budget: most_memory.saturating_sub(NO_WORK),
             isolate,
             state: Mutex::default(),
             changed: Condvar::new(),
@@ -165,7 +168,7 @@ impl Gate {
 
     /// The most memory of the process, in bytes: its limit, or the memory of the computer or the container when that is less.
     pub fn most_memory(&self) -> u64 {
-        (self.memory)().all
+        self.most_memory
     }
 
     /// An error when `what` needs `memory` and can never have it.
@@ -173,7 +176,7 @@ impl Gate {
         if memory <= self.budget {
             return Ok(());
         }
-        let (needs, all) = (gigabytes(NO_WORK + memory), gigabytes(NO_WORK + self.budget));
+        let (needs, all) = (gigabytes(NO_WORK + memory), gigabytes(self.most_memory));
         let error = format!(
             "{what} needs about {needs:.1} GB of memory, and aula can use {all:.1} GB here"
         );
