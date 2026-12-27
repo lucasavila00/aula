@@ -305,10 +305,11 @@ fn a_package_is_found_by_the_rules_of_node() {
 
     // The order of the conditions is that of the package.
     let files = [("a.js", FOUND), ("b.js", OTHER)];
-    loads("kit", r#"{ "exports": { "import": "./a.js", "browser": "./b.js" } }"#, &files);
-    loads("kit", r#"{ "exports": { "browser": "./a.js", "import": "./b.js" } }"#, &files);
-    loads("kit", r#"{ "exports": { "node": "./b.js", "default": "./a.js" } }"#, &files);
-    let nested = r#"{ "exports": { "browser": { "require": "./b.js" }, "default": "./a.js" } }"#;
+    loads("kit", r#"{ "exports": { "import": "./a.js", "default": "./b.js" } }"#, &files);
+    loads("kit", r#"{ "exports": { "default": "./a.js", "import": "./b.js" } }"#, &files);
+    let others = r#"{ "exports": { "node": "./b.js", "browser": "./b.js", "default": "./a.js" } }"#;
+    loads("kit", others, &files);
+    let nested = r#"{ "exports": { "import": { "require": "./b.js" }, "default": "./a.js" } }"#;
     loads("kit", nested, &files);
 
     // A wildcard. Of two that fit, the one with the longer start.
@@ -320,12 +321,8 @@ fn a_package_is_found_by_the_rules_of_node() {
 
     // A package with no `exports`.
     let files = [("a.mjs", FOUND), ("b.js", OTHER)];
-    loads("kit", r#"{ "main": "./b.js", "module": "./a.mjs" }"#, &files);
-    loads("kit", r#"{ "main": "a" }"#, &[("a.js", FOUND)]);
-    loads("kit", "{}", &[("index.js", FOUND)]);
-    loads("kit/a.js", "{}", &[("a.js", FOUND)]);
-    loads("kit/a", "{}", &[("a.js", FOUND)]);
-    loads("kit", "{}", &[("index.js", "export { default } from \"./a\";\n"), ("a.js", FOUND)]);
+    loads("kit", r#"{ "main": "a.mjs", "module": "./b.js" }"#, &files);
+    loads("kit/a.mjs", "{}", &files);
 
     // A private name, for a file and for another package.
     let private =
@@ -416,15 +413,19 @@ fn a_package_that_cannot_load_says_why() {
         "module-error: the package \"kit\" names a file that it does not have: \"./gone.js\". install the package again, or use another version. RULES"
     );
     assert_eq!(
-        error("kit/gone", "{}", &a),
-        "module-error: the package \"kit\" has no file \"gone\". correct the path. RULES"
+        error("kit/a", "{}", &a),
+        "module-error: the package \"kit\" has no file \"a\". write the whole name of the file, with its extension. RULES"
     );
-    let common_js = "module-error: the package \"kit\" is CommonJS: aula loads only ES modules. use a package that has ES modules";
+    let common_js = "module-error: the package \"kit\" is CommonJS: aula loads only ES modules. It is not made for aula: write the code that you need in the project";
     assert_eq!(error("kit", r#"{ "exports": { "require": "./a.js" } }"#, &a), common_js);
     assert_eq!(error("kit", r#"{ "main": "./a.cjs" }"#, &[("a.cjs", "")]), common_js);
     assert_eq!(
-        error("kit", r#"{ "types": "./a.d.ts" }"#, &[("a.d.ts", "")]),
-        "module-error: the package \"kit\" has only types. write `import type` in place of `import`"
+        error("kit", r#"{ "module": "./a.js" }"#, &[("a.js", FOUND), ("index.js", FOUND)]),
+        "module-error: the package \"kit\" names no module: its package.json has no `exports` and no `main`. write `exports` in its package.json. RULES"
+    );
+    assert_eq!(
+        error("kit", r#"{ "exports": { "types": "./a.d.ts", "browser": "./a.js" } }"#, &a),
+        "module-error: the package \"kit\" gives \"kit\" only for \"types\", \"browser\", and aula takes `import` and `default`. write `import` or `default` in its package.json. RULES"
     );
     assert_eq!(
         error("gone", "{}", &a),
@@ -448,12 +449,12 @@ fn a_package_that_cannot_load_says_why() {
     let kit = |file| with_kit(index, "{ \"main\": \"./a.js\" }", &[("a.js", file)]);
     assert_eq!(
         whole(&kit("import \"path\";\n")),
-        "node_modules/kit/a.js:1:8 module-error: \"path\" is a module of Node, and a video has no Node. use a package that needs no Node, in place of \"kit\""
+        "node_modules/kit/a.js:1:8 module-error: the package \"kit\" needs Node (\"path\"), and a video has none. It is not made for aula: write the code that you need in the project"
     );
     assert_eq!(
-        whole(&kit("import \"./gone.js\";\n")),
+        whole(&kit("import \"./b\";\n")),
         format!(
-            "node_modules/kit/a.js:1:8 module-error: the package \"kit\" has no file \"./gone.js\". install the package again, or use another version. {RULES}"
+            "node_modules/kit/a.js:1:8 module-error: the package \"kit\" has no file \"./b\". write the whole name of the file, with its extension. {RULES}"
         )
     );
 }

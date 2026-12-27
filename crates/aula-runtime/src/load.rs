@@ -13,9 +13,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use aula_diagnostic::{Diagnostic, Location};
 use aula_media::{extension, is_asset_file};
-use aula_site::modules::{
-    ModuleGraph, ModuleImport, ModuleImports, ModulePart, in_package, is_relative,
-};
+use aula_site::modules::{ModuleGraph, ModuleImport, ModuleImports, ModulePart, in_package};
 use aula_site::project::ENTRY;
 use oxc::allocator::Allocator;
 use oxc::ast::ast::TaggedTemplateExpression;
@@ -133,14 +131,12 @@ impl Loader {
     }
 
     /// The error of the import `one` of the module `importer`, at the import. The program loads the file of an `import()`
-    /// later, and that of a type never: their errors are here too. TypeScript finds the types of a package with no module.
+    /// later, and that of a type never: their errors are here too.
     pub fn problem(&self, importer: &str, one: &Written) -> Option<Diagnostic> {
-        match one.how {
-            How::Require => None,
-            How::Lazy => self.error_of(importer, one).or_else(|| self.common_js(importer, one)),
-            _ if self.has_only_types(importer, &one.specifier) => None,
-            _ => self.error_of(importer, one),
+        if one.how == How::Require {
+            return None;
         }
+        self.error_of(importer, one).or_else(|| self.common_js(importer, one))
     }
 
     /// The error of the name or of the form of the import `one` of the module `importer`.
@@ -159,16 +155,11 @@ impl Loader {
         if !matches!(extension(&path).as_str(), "js" | "mjs") {
             return None;
         }
+        let loaded = lock(&self.modules).get(&path).cloned();
+        let error = loaded.map_or_else(|| self.convert(&path).err(), Result::err);
         // An error in the text of the file has a place: it comes when the file loads.
-        let problem = self.convert(&path).err().filter(|problem| problem.location.is_none());
+        let problem = error.filter(|problem| problem.location.is_none());
         problem.map(|problem| placed(problem, importer, one))
-    }
-
-    /// Whether `specifier` names a package in the module `importer` that has types, and no module for the program.
-    fn has_only_types(&self, importer: &str, specifier: &str) -> bool {
-        !is_relative(specifier)
-            && self.resolve(importer, specifier).is_err()
-            && self.tree.packages.types(importer, specifier).is_some()
     }
 
     /// The file on the disk that TypeScript reads for `specifier` in the module `importer`, when the program loads `path`:
@@ -182,17 +173,9 @@ impl Loader {
         let package = in_package(path);
         match extension(path).as_str() {
             "json" => Some(file),
-            "js" | "mjs" => {
-                let beside = || declared(file.to_str()?);
-                let named = || if package { declared(specifier) } else { None };
-                // TypeScript does not know the field `module`: it takes the types next to `main`.
-                let types = if package && packages.is_plain(importer, specifier) {
-                    beside().or_else(named)
-                } else {
-                    named().or_else(beside)
-                };
-                types.or_else(|| (!package).then_some(file.clone()))
-            }
+            "js" | "mjs" => (if package { declared(specifier) } else { None })
+                .or_else(|| declared(file.to_str()?))
+                .or_else(|| (!package).then_some(file)),
             "ts" | "mts" if package => Some(declared(specifier).unwrap_or(file)),
             "ts" | "mts" => Some(file),
             _ => None,

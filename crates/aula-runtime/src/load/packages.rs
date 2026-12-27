@@ -1,10 +1,11 @@
-//! The files of the npm packages. `oxc_resolver` finds them, by the rules of Node for ES modules.
+//! The files of the packages: each shares code for aula between projects. `oxc_resolver` finds them, by the rules of Node
+//! for ES modules.
 //!
 //! | Option | Value |
 //! | --- | --- |
-//! | The conditions of `exports` and `imports` | `browser`, `import` and `default`, in the order of the package |
-//! | The fields of a package with no `exports` | `module`, then `main` |
-//! | The extensions that an import can leave out | `.js`, `.mjs`, `.ts`, `.mts` |
+//! | The conditions of `exports` and `imports` | `import` and `default`, in the order of the package |
+//! | The field of a package with no `exports` | `main` |
+//! | The extensions that an import can leave out | None |
 //!
 //! A package can be a link to a folder at any place, and Node loads one file for all the links to it. So each package has
 //! one name in the tree, `…/node_modules/<name>`, whatever import finds it.
@@ -15,11 +16,11 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
 
 use aula_diagnostic::Diagnostic;
-use aula_site::modules::{folder_of, is_relative, outside_file, package_of};
+use aula_site::modules::{is_relative, outside_file, package_of};
 use oxc_resolver::{FileMetadata, FileSystem, ResolveError, ResolveOptions, ResolverGeneric};
 use serde_json::Value;
 
-use super::tree::common_js;
+use super::tree::{NOT_MADE, common_js};
 use crate::{Files, Kind};
 
 /// The end of an error about a file of a package.
@@ -27,6 +28,9 @@ const RULES: &str = "aula finds the files of packages with oxc_resolver (https:/
 
 /// The fix of a package whose files are not those that its `package.json` names.
 const AGAIN: &str = "install the package again, or use another version";
+
+/// The fix of an import of a file that is not there.
+const WHOLE_NAME: &str = "write the whole name of the file, with its extension";
 
 /// The most names of a package in an error.
 const NAMES: usize = 8;
@@ -83,9 +87,11 @@ impl Packages {
     pub fn new(files: Arc<dyn Files>, root: &str) -> Self {
         let names = |all: &[&str]| all.iter().map(|&one| one.to_owned()).collect();
         let options = ResolveOptions {
-            condition_names: names(&["browser", "import"]),
-            main_fields: names(&["module", "main"]),
-            extensions: names(&[".js", ".mjs", ".ts", ".mts"]),
+            condition_names: names(&["import"]),
+            main_fields: names(&["main"]),
+            main_files: Vec::new(),
+            extensions: Vec::new(),
+            fully_specified: true,
             symlinks: false,
             builtin_modules: true,
             ..ResolveOptions::default()
@@ -151,14 +157,6 @@ impl Packages {
         Some(found.into_path_buf())
     }
 
-    /// Whether the package `specifier` has only `module` and `main`, and no names of types.
-    pub fn is_plain(&self, importer: &str, specifier: &str) -> bool {
-        let manifest = self.manifest(folder_of(importer), package_of(specifier).0);
-        manifest.is_some_and(|one| {
-            ["exports", "types", "typings"].iter().all(|field| one[field].is_null())
-        })
-    }
-
     /// The path in the tree of the file `at`, which a module of the folder `from` imports. `None`: it is in no package, and
     /// not below the root.
     fn name(&self, from: &str, at: &Path) -> Option<String> {
@@ -217,15 +215,17 @@ impl Packages {
     fn problem(&self, from: &str, specifier: &str, error: &ResolveError) -> Diagnostic {
         match error {
             ResolveError::Builtin { .. } => {
-                let fix = match package_folder(from) {
-                    Some((folder, _)) => format!(
-                        "use a package that needs no Node, in place of {:?}",
-                        name_in(folder)
-                    ),
-                    None => "remove the import. For data, import a file of the project".to_owned(),
-                };
-                let what = format!("{specifier:?} is a module of Node, and a video has no Node");
-                Diagnostic::error(what).hint(fix)
+                if let Some((folder, _)) = package_folder(from) {
+                    let name = name_in(folder);
+                    let what = format!(
+                        "the package {name:?} needs Node ({specifier:?}), and a video has none"
+                    );
+                    return Diagnostic::error(what).hint(NOT_MADE);
+                }
+                Diagnostic::error(format!(
+                    "{specifier:?} is a module of Node, and a video has no Node"
+                ))
+                .hint("remove the import. For data, import a file of the project")
             }
             // A private name of a package can name another package, which is not there.
             ResolveError::NotFound(name) if !name.starts_with('#') => self.not_found(from, name),
@@ -247,7 +247,7 @@ impl Packages {
     fn not_found(&self, from: &str, specifier: &str) -> Diagnostic {
         if is_relative(specifier) {
             let name = package_folder(from).map_or(from, |(folder, _)| name_in(folder));
-            return package(name, &format!("has no file {specifier:?}"), AGAIN);
+            return package(name, &format!("has no file {specifier:?}"), WHOLE_NAME);
         }
         let (name, inside) = package_of(specifier);
         let Some(manifest) = self.manifest(from, name) else {
@@ -260,18 +260,16 @@ impl Packages {
             return package(name, &what, AGAIN);
         }
         if !inside.is_empty() {
-            return package(name, &format!("has no file {inside:?}"), "correct the path");
+            return package(name, &format!("has no file {inside:?}"), WHOLE_NAME);
         }
-        let field = |field: &str| manifest[field].as_str();
-        match field("module").or(field("main")) {
+        match manifest["main"].as_str() {
             Some(file) => {
                 package(name, &format!("names a file that it does not have: {file:?}"), AGAIN)
             }
-            None if field("types").or(field("typings")).is_some() => only_types(name),
             None => package(
                 name,
-                "names no module: its package.json has no `exports`, `module` or `main`",
-                "import a file of the package by its path, or use another package",
+                "names no module: its package.json has no `exports` and no `main`",
+                "write `exports` in its package.json",
             ),
         }
     }
@@ -288,15 +286,12 @@ impl Packages {
             if has(target, "require") {
                 return common_js(&format!("{PACKAGES}/{name}/package.json"));
             }
-            if conditions.keys().all(|key| key == "types") {
-                return only_types(name);
-            }
             let given: Vec<String> = conditions.keys().cloned().collect();
             let what = format!(
-                "gives {specifier:?} only for {}, and aula takes `browser`, `import` and `default`",
+                "gives {specifier:?} only for {}, and aula takes `import` and `default`",
                 listed(&given)
             );
-            return package(name, &what, "use another package");
+            return package(name, &what, "write `import` or `default` in its package.json");
         }
         let given: Vec<String> = match exports {
             Value::Object(all) if paths => all
@@ -318,11 +313,6 @@ impl Packages {
 /// The error of a file of the package `name`.
 fn package(name: &str, what: &str, fix: &str) -> Diagnostic {
     Diagnostic::error(format!("the package {name:?} {what}")).hint(format!("{fix}. {RULES}"))
-}
-
-fn only_types(name: &str) -> Diagnostic {
-    let what = format!("the package {name:?} has only types");
-    Diagnostic::error(what).hint("write `import type` in place of `import`")
 }
 
 /// Whether `target` has the condition `name`, also in another condition.

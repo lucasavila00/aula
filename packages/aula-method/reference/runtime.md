@@ -48,22 +48,24 @@ An import cannot leave the folder of `aula.json` ([Project layout](./cli.md#proj
 
 ### Packages
 
-A package works when it has ES modules and needs only JavaScript: no browser and no Node. aula finds its files with [oxc_resolver](https://github.com/oxc-project/oxc-resolver), by the [rules of Node](https://nodejs.org/api/esm.html#resolution-algorithm-specification) for ES modules. The check of the types uses the same files.
+A package shares code for aula between projects, for example a kit. Its files have the same rules as those of the project: only ES modules, and nothing from a browser or from Node. When a package is not made for aula, write the code that you need in the project.
+
+aula finds the files with [oxc_resolver](https://github.com/oxc-project/oxc-resolver), by the [rules of Node](https://nodejs.org/api/esm.html#resolution-algorithm-specification) for ES modules. The check of the types uses the same files, or the types that the package names for them.
 
 | Option of `oxc_resolver` | Value |
 | --- | --- |
-| The conditions of `exports` and `imports` | `browser`, `import` and `default`, in the order of the package |
-| The fields of a package with no `exports` | `module`, or else `main` |
-| The extensions that an import in a package can leave out | `.js`, `.mjs`, `.ts`, `.mts` |
+| The conditions of `exports` and `imports` | `import` and `default`, in the order of the package |
+| The field of a package with no `exports` | `main` |
+| The extensions that an import can leave out | None |
 
 | Import | aula |
 | --- | --- |
 | A name in `exports`, also with a wildcard (`"./icons/*"`) | Loads it |
 | A private name of a package (`#name`, in the field `imports`) | Loads it |
-| A file of a package that has no `exports` | Loads it |
+| A package with no `exports` and no `main` | An error |
 | A file that `exports` does not list | An error |
-| CommonJS (`require`), a module of Node (`node:fs`), CSS | An error |
-| Only types, from a package with no module or with CommonJS | Works, with `import type` |
+| `./shapes` for `./shapes.js`, in a package | An error |
+| CommonJS (`require`), a module of Node (`node:fs`), CSS, also with `import type` | An error |
 
 ## `console`
 

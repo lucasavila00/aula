@@ -220,12 +220,12 @@ fn the_check_finds_the_file_that_the_program_loads() {
     let text = "export const side: string = \"a\";\n";
     let kits = [
         // The conditions in the order of the package.
-        ("a", r#"{ "exports": { "browser": "./number.ts", "import": "./text.ts" } }"#),
-        ("b", r#"{ "exports": { "import": "./number.ts", "browser": "./text.ts" } }"#),
-        ("c", r#"{ "module": "./number.ts", "main": "./text.ts" }"#),
+        ("a", r#"{ "exports": { "import": "./number.ts", "default": "./text.ts" } }"#),
+        ("b", r#"{ "exports": { "default": "./number.ts", "import": "./text.ts" } }"#),
+        ("c", r#"{ "main": "./number.ts", "module": "./text.ts" }"#),
         // The types are only for the check.
         ("d", r#"{ "exports": { "types": "./number.d.ts", "default": "./text.js" } }"#),
-        ("e", r#"{ "module": "./number.js", "main": "./text.js" }"#),
+        ("e", r#"{ "main": "./number.js" }"#),
     ];
     let index: String = kits
         .iter()
@@ -233,9 +233,7 @@ fn the_check_finds_the_file_that_the_program_loads() {
             format!("import {{ side as {name} }} from \"{name}\";\nexport const of_{name}: number = {name};\n")
         })
         .collect();
-    // A package with only types, and the types of a CommonJS package.
-    let types = "import type { Side } from \"only-types\";\nimport type { Old } from \"old\";\nexport const both: [Side, Old] = [1, 2];\n";
-    let folder = project("same-file", &[("index.ts", &(index + types))]);
+    let folder = project("same-file", &[("index.ts", &index)]);
     let write = |name: &str, file: &str, text: &str| {
         let folder = folder.join("videos/node_modules").join(name);
         fs::create_dir_all(&folder).expect("the folder is made");
@@ -259,11 +257,6 @@ fn the_check_finds_the_file_that_the_program_loads() {
             }
         }
     }
-    write("only-types", "package.json", "{ \"types\": \"./a.d.ts\" }");
-    write("only-types", "a.d.ts", "export type Side = number;\n");
-    write("old", "package.json", "{ \"main\": \"./a.js\", \"types\": \"./a.d.ts\" }");
-    write("old", "a.js", "exports.a = 1;\n");
-    write("old", "a.d.ts", "export type Old = number;\n");
     let ran = run(&folder, "await entry()", Disk::default());
     assert_eq!(ran, (Ok(1), RAN.to_owned()));
 }
@@ -278,12 +271,13 @@ import type { D } from \"gone\";
 import type E from \"./data.json\";
 import type F from \"./data.json\" with { type: \"json\" };
 import type { G } from \"./folder\";
+import type { H } from \"old\";
 export const lazy = () => import(\"kit/old.js\");
 export const media = () => import(\"./clip.mp4\", {
   with: { type: \"json\" },
 });
 export const right: E = { side: 1 };
-export type All = [A, B, C, D, F, G];
+export type All = [A, B, C, D, F, G, H];
 ";
     let files = [("index.ts", index), ("a.ts", "export type A = 1;\n"), ("clip.mp4", "")];
     let folder = project("not-run", &files);
@@ -297,9 +291,12 @@ export type All = [A, B, C, D, F, G];
     write("node_modules/kit/package.json", r#"{ "exports": { "./old.js": "./old.js" } }"#);
     write("node_modules/kit/inner.js", "export {};\n");
     write("node_modules/kit/old.js", "exports.a = 1;\n");
+    write("node_modules/old/package.json", r#"{ "main": "./a.js", "types": "./a.d.ts" }"#);
+    write("node_modules/old/a.js", "exports.a = 1;\n");
+    write("node_modules/old/a.d.ts", "export type H = 1;\n");
     let ran = run(&folder, "await entry()", Disk::default());
     let found = "import-missing index.ts:1, module-error index.ts:2, import-form index.ts:3, module-error index.ts:4, \
-        module-error index.ts:5, import-form index.ts:7, import-missing index.ts:8, module-error index.ts:9, import-form index.ts:10";
+        module-error index.ts:5, import-form index.ts:7, import-missing index.ts:8, module-error index.ts:9, module-error index.ts:10, import-form index.ts:11";
     assert_eq!(ran, (Ok(1), found.to_owned()));
 }
 

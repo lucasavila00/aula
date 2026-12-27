@@ -309,7 +309,11 @@ async fn the_code_of_a_video_reaches_only_its_build() {
     for (what, code, expected) in [
         ("a file", "import \"./link.ts\";".to_owned(), "no file \"./link.ts\""),
         ("the speech", "import \"./speech.ts\";".to_owned(), "no file \"./speech.ts\""),
-        ("a package", "import \"a-package\";".to_owned(), "the package \"a-package\" is not in node_modules"),
+        (
+            "a package",
+            "import \"a-package\";".to_owned(),
+            "the package \"a-package\" is not in node_modules",
+        ),
         ("a process", "import \"node:child_process\";".to_owned(), "node:child_process"),
         (
             "a connection",

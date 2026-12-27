@@ -92,10 +92,13 @@ impl Tree {
     }
 }
 
+/// The fix of a package that is CommonJS or needs Node.
+pub const NOT_MADE: &str = "It is not made for aula: write the code that you need in the project";
+
 /// The error of the import of the CommonJS module `path`. It has no place: that is the place of the import.
 pub fn common_js(path: &str) -> Diagnostic {
     let (what, fix) = match package_file(path) {
-        Some((name, _)) => (format!("the package \"{name}\""), "use a package that has ES modules"),
+        Some((name, _)) => (format!("the package \"{name}\""), NOT_MADE),
         None => (
             path.to_owned(),
             "write `import` and `export` in it, not `require` and `module.exports`",

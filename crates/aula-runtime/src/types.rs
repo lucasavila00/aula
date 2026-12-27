@@ -348,8 +348,8 @@ impl Check {
         }
     }
 
-    /// What the imports of the files of `walk` name. TypeScript finds by itself only a file that the program does not load:
-    /// the types of a package with no module. An import with an error of aula has no file: what comes from it is `any`.
+    /// What the imports of the files of `walk` name: TypeScript finds only the packages of aula by itself. An import with an
+    /// error of aula has no file: what comes from it is `any`.
     fn resolutions(&mut self, walk: &Walk) -> Vec<Value> {
         let project = Arc::clone(&self.project);
         let loader = &project.loader;
