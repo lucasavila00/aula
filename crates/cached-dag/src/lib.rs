@@ -3,7 +3,7 @@
 //! The crate does three things:
 //!
 //! - It runs each node when a core and the memory for it are free (`Runner`).
-//! - Each kept result is made one time, also when two programs need it at the same moment (`claim`).
+//! - Each kept result is made one time, also when two programs need it at the same moment (`Node::file`).
 //! - The folders of the results stay small: `clean` removes the results that nobody uses.
 //!
 //! It knows nothing of the program that uses it. The program gives the list of its nodes, the path of each result, and the limit
@@ -33,7 +33,7 @@
 //! }
 //!
 //! impl cached_dag::Node for PictureNode {
-//!     // …the types, and `name` and `layer`
+//!     // …the types, `name` and `layer`, and those of a kept output
 //!
 //!     fn memory(&self) -> u64 {
 //!         match self {
@@ -42,10 +42,10 @@
 //!         }
 //!     }
 //!
-//!     fn run(self, context: &Context) -> Result<Output, Failed> {
+//!     fn run(&mut self, context: &Context) -> Result<Output, Failed> {
 //!         match self {
-//!             Self::Decode { file } => Ok(Output::Picture(decode(&context.files, &file)?)),
-//!             Self::Resize { picture, width } => Ok(Output::Picture(resize(&picture, width)?)),
+//!             Self::Decode { file } => Ok(Output::Picture(decode(&context.files, file)?)),
+//!             Self::Resize { picture, width } => Ok(Output::Picture(resize(picture, *width)?)),
 //!         }
 //!     }
 //! }
@@ -127,44 +127,79 @@
 //! | Give a `memory` below the peak | The system can end the program when the memory is full. |
 //! | Try a node again when it fails | It hides a defect. |
 //!
-//! # A result is made one time
+//! # How to keep an output
 //!
-//! A result is one file. `claim` looks for it, and never waits:
-//!
-//! | `claim` gives | What it says | What the caller does |
-//! | --- | --- | --- |
-//! | `Claim::Here(bytes)` | The result is there. | It uses the bytes. |
-//! | `Claim::Own(making)` | The result is not there, and the caller has its lock. | It does the work, and calls `making.keep(&bytes)`. |
-//! | `Claim::Taken` | Another program, or other work of this program, makes the result. | It waits with `free`, and calls `claim` again. |
+//! A node that is slow or that costs money can keep its output in a file. The next run then reads the file, and the node does not
+//! run. Three functions of the trait `Node` say how, each one a `match`:
 //!
 //! ```rust,ignore
-//! let files: Arc<dyn LockFiles> = Arc::new(Disk);
-//! let bytes = loop {
-//!     match claim(&files, &path)? {
-//!         Claim::Here(bytes) => break bytes,
-//!         Claim::Own(making) => {
-//!             let bytes = work()?;
-//!             making.keep(&bytes)?;
-//!             break bytes;
+//! fn file(&self, context: &Context) -> Option<PathBuf> {
+//!     match self {
+//!         Self::Decode { .. } => None,
+//!         Self::Resize { picture, width } => {
+//!             Some(kept_file(&context.pictures, &(&picture.sha256, width)))
 //!         }
-//!         Claim::Taken => free(&files, &path).await?,
+//!     }
+//! }
+//!
+//! fn bytes(output: &Output) -> Result<Vec<u8>, Failed> {
+//!     match output {
+//!         Output::Picture(picture) => Ok(picture.to_bytes()),
+//!     }
+//! }
+//!
+//! fn read(&self, bytes: &[u8]) -> Result<Output, Failed> {
+//!     match self {
+//!         Self::Decode { .. } => Err(not_kept()),
+//!         Self::Resize { .. } => Ok(Output::Picture(Picture::from_bytes(bytes)?)),
+//!     }
+//! }
+//! ```
+//!
+//! `kept_file` gives the path `<folder>/<SHA-256 of the inputs as JSON>`. Use one folder for each kind of output.
+//!
+//! The call stays `runner.run(place, node).await`. For a node with a file, the runner does these steps:
+//!
+//! 1. It looks for the file, with no place in the queue. When it is there, its bytes are the output.
+//! 2. It waits for the place of the node, and then tries to take the lock of the file.
+//! 3. When another node or another program has the lock, it gives the place back, waits for the end of the lock, and starts again
+//!    at step 1.
+//! 4. It runs the node and writes the file. The output is the one that `read` gives for these bytes, so the first run and the
+//!    next ones have the same output.
+//!
+//! | Rule | Why |
+//! | --- | --- |
+//! | The inputs in the name are all that the output comes from, also the version of a model. | Two different outputs must not have one name. |
+//! | An error is never kept. | The next run tries the node again. |
+//! | A command that stops still keeps the output of a node that runs. | The next command does not make it again. |
+//!
+//! ## Work with no place in the queue
+//!
+//! A request to a server needs no core, so it is no node. It keeps its result with `claim`, which the runner uses too. The last
+//! argument waits for what the work needs, for example one of the requests that the server takes at the same time:
+//!
+//! ```rust,ignore
+//! let bytes = match claim(&files, &file, || server.turn()).await? {
+//!     Claim::Here(bytes) => bytes,
+//!     Claim::Own(making, turn) => {
+//!         let bytes = server.ask(&text).await?;
+//!         making.keep(&bytes)?;
+//!         drop(turn);
+//!         bytes
 //!     }
 //! };
 //! ```
 //!
-//! **An error is never kept.** When the work fails, drop `making`: the lock is free, no file stays, and the next caller tries the
-//! work again.
+//! When the work fails, drop `making`: the lock is free, and no file stays.
 //!
 //! # The lock
 //!
-//! The lock of the result `<name>` is a lock of the system on the file `<name>.part`. `keep` writes the bytes to this file, and
-//! then gives it the name `<name>`. So a file with the name of a result is always complete.
+//! The lock of the result `<name>` is a lock of the system on the file `<name>.part`. The bytes go to this file, and then it gets
+//! the name `<name>`. So a file with the name of a result is always complete.
 //!
 //! When a program is killed, the system frees its lock. The next program makes the result. There is nothing to repair.
 //!
-//! - The folder must be on a file system with locks.
-//! - Before you wait with `free`, give back all that other work can need, for example a core. The work that has the lock can wait
-//!   for it, and then no one moves.
+//! The folder must be on a file system with locks.
 //!
 //! # The cleaning of a folder
 //!
@@ -191,15 +226,18 @@
 //! that takes less than one day then never loses a file that it made or found.
 
 mod cleaning;
+mod kept;
 mod lock;
 mod queue;
 mod runner;
 mod state;
 
 use std::any::Any;
+use std::path::PathBuf;
 
 pub use cleaning::{CLEAN_EVERY, CleanFiles, Disk, Folder, FolderLimit, Found, RECENT, clean};
-pub use lock::{Claim, LockFiles, Making, claim, free, take_lock};
+pub use kept::{inputs_hash, kept_file};
+pub use lock::{Claim, LockFiles, Making, claim, take_lock};
 pub use queue::{Queue, Worker};
 pub use runner::{Runner, both, in_order, joined};
 
@@ -220,7 +258,8 @@ pub trait Node: Sized + Send + 'static {
     /// The nodes of the least layer start first.
     fn layer(&self) -> u8;
 
-    /// Whether a worker does the node, and not a thread of its own.
+    /// Whether a worker does the node, and not a thread of its own. The output of such a node is not kept: it has no
+    /// [`file`](Node::file).
     fn in_worker(&self) -> bool {
         false
     }
@@ -229,12 +268,29 @@ pub trait Node: Sized + Send + 'static {
     /// worker with its largest node.
     fn memory(&self) -> u64;
 
-    /// Does the work of a node with a thread of its own. It blocks until the end.
+    /// The file that keeps the output of the node ([`kept_file`]), or `None`.
+    fn file(&self, context: &Self::Context) -> Option<PathBuf>;
+
+    /// The bytes of the file of `output`.
+    ///
+    /// # Errors
+    ///
+    /// No node keeps an output of this kind.
+    fn bytes(output: &Self::Output) -> Result<Vec<u8>, Self::Failed>;
+
+    /// The output that `bytes`, those of the file of the node, have.
+    ///
+    /// # Errors
+    ///
+    /// The bytes are not those of such an output.
+    fn read(&self, bytes: &[u8]) -> Result<Self::Output, Self::Failed>;
+
+    /// Does the work of a node with a thread of its own, one time. It blocks until the end.
     ///
     /// # Errors
     ///
     /// The work failed.
-    fn run(self, context: &Self::Context) -> Result<Self::Output, Self::Failed>;
+    fn run(&mut self, context: &Self::Context) -> Result<Self::Output, Self::Failed>;
 
     /// The whole life of a worker, on its thread: makes what the worker keeps, and does the nodes of `worker` until there is none.
     ///
@@ -242,7 +298,7 @@ pub trait Node: Sized + Send + 'static {
     ///
     /// The worker cannot go on. It is the error of the node that runs, and the next node gets a new worker.
     fn work(worker: &Worker<Self>, context: &Self::Context) -> Result<(), Self::Failed> {
-        while let Some(node) = worker.next() {
+        while let Some(mut node) = worker.next() {
             worker.made(node.run(context), true);
         }
         Ok(())
@@ -256,6 +312,8 @@ pub enum Error {
     TooLarge(TooLarge),
     /// It panicked with this value.
     Panic(Box<dyn Any + Send>),
+    /// The file of a kept output cannot be read, locked or written: one line with the work, the file and the error of the system.
+    File(String),
 }
 
 /// A node that needs more memory than the process can ever give it.

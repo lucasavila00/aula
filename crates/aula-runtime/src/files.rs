@@ -333,9 +333,13 @@ impl Files for Folders {
 
 #[cfg(test)]
 mod tests {
-    use cached_dag::{Claim, claim};
+    use std::pin::pin;
+
+    use cached_dag::{Claim, Error, claim};
+    use futures_util::FutureExt;
 
     use super::*;
+    use crate::outside::new_runtime;
 
     /// Two owners of the files open them each for itself, as two programs do.
     #[test]
@@ -344,13 +348,20 @@ mod tests {
         let root = folder.path().canonicalize().unwrap();
         let disk = || Arc::new(Disk::default()) as Arc<dyn Files>;
         let folders = || Arc::new(Folders::open([&root]).unwrap()) as Arc<dyn Files>;
+        let runtime = new_runtime().map_err(|failure| failure.message).unwrap();
         for (name, files) in [("disk", &disk as &dyn Fn() -> _), ("folders", &folders)] {
             let path = root.join(name).join("a");
             let (one, other) = (lock_files(&files()), lock_files(&files()));
-            let Claim::Own(making) = claim(&one, &path).unwrap() else { panic!("no one has it") };
-            assert!(matches!(claim(&other, &path).unwrap(), Claim::Taken));
-            making.keep(b"a").unwrap();
-            assert!(matches!(claim(&other, &path).unwrap(), Claim::Here(bytes) if bytes == b"a"));
+            let turn = || async { Ok::<_, Error>(()) };
+            runtime.block_on(async {
+                let Claim::Own(making, ()) = claim(&one, &path, turn).await.unwrap() else {
+                    panic!("no one has it")
+                };
+                let mut waits = pin!(claim(&other, &path, turn));
+                assert!((&mut waits).now_or_never().is_none());
+                making.keep(b"a").unwrap();
+                assert!(matches!(waits.await.unwrap(), Claim::Here(bytes) if bytes == b"a"));
+            });
             assert_eq!(std::fs::read_dir(root.join(name)).unwrap().count(), 1);
         }
     }

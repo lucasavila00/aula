@@ -16,7 +16,7 @@ use aula_contract::{
     CaptionTimes, CaptionWordTimes, ChapterSound, ChapterTimes, ClipKind, ClipTimes, CueTimes,
     NarrationLanguage, ParagraphTimes, PlayerVideo, SavedFile, SavedScene, ServerVoice,
     SpeechClock, SpeechPiece, SpokenCue, SpokenSentence, Starts, VideoMusic, VideoSample,
-    VideoTimes, file_name, speech_hash,
+    VideoTimes, file_name,
 };
 use aula_diagnostic::Diagnostic;
 use aula_narration::captions::{Block, captioned};
@@ -68,7 +68,7 @@ pub struct StoredVoice {
 impl StoredVoice {
     /// The file of the speech of `sentence`.
     fn file(&self, sentence: &SpokenSentence) -> Result<Vec<u8>, Diagnostic> {
-        let path = self.cache.folder.join(speech_hash(&key(&self.voice, self.language, sentence)));
+        let path = self.cache.file(&key(&self.voice, self.language, sentence));
         self.cache.files.read(&path).map_err(|error| {
             let failure = Failure::of_file(&error, &format!("read {}", path.display()));
             Diagnostic::error(failure.message).code("thrown")
@@ -262,9 +262,9 @@ fn paragraph_times(timeline: &SceneTimeline, texts: &[String]) -> Vec<ParagraphT
 }
 
 /// What the browser speaks in a chapter with the timeline `timeline`.
-fn spoken(timeline: &SceneTimeline, cues: Vec<MeasuredCue>) -> Vec<SpokenCue> {
+fn spoken(timeline: &SceneTimeline, cues: &[MeasuredCue]) -> Vec<SpokenCue> {
     let places = timeline.chapter.cues.iter();
-    let cue = |(cue, place): (MeasuredCue, &aula_stage::timeline::CuePlace)| SpokenCue {
+    let cue = |(cue, place): (&MeasuredCue, &aula_stage::timeline::CuePlace)| SpokenCue {
         pieces: place
             .pieces
             .iter()
@@ -276,9 +276,9 @@ fn spoken(timeline: &SceneTimeline, cues: Vec<MeasuredCue>) -> Vec<SpokenCue> {
             .collect(),
         gap: cue.gap,
         loudness: cue.loudness,
-        sentences: cue.speech,
+        sentences: cue.speech.clone(),
     };
-    cues.into_iter().zip(places).map(cue).collect()
+    cues.iter().zip(places).map(cue).collect()
 }
 
 fn time_of(cue: &MeasuredCue) -> CueTime {
@@ -382,12 +382,12 @@ impl ChapterToSave {
     }
 
     /// Makes the final sound, and writes the files.
-    pub fn save(self) -> Result<SavedChapter, Failed> {
+    pub fn save(&self) -> Result<SavedChapter, Failed> {
         let Self { voice, measured, timeline, scene, bed, own, cues, index, count } = self;
         let sound = match voice {
             Some(voice) => {
-                let speech = voice.speech(&cues[index])?;
-                let sound = mixed(bed.as_deref(), &timeline.chapter, &speech, (index, count));
+                let speech = voice.speech(&cues[*index])?;
+                let sound = mixed(bed.as_deref(), &timeline.chapter, &speech, (*index, *count));
                 let sound = sound.map_err(no_music)?;
                 let bytes = aula_stage::sound::encode(&sound).map_err(no_music)?;
                 let tail = sound.len() as u32 - timeline.chapter.samples as u32;
@@ -396,10 +396,10 @@ impl ChapterToSave {
             None => {
                 let lights = timeline.chapter.lights.iter();
                 let lights = lights.map(|&(start, end)| (start as u32, end as u32)).collect();
-                ChapterSound::Spoken { cues: spoken(&timeline, measured), lights }
+                ChapterSound::Spoken { cues: spoken(timeline, measured), lights }
             }
         };
-        Ok((timeline, own.scene(&scene)?, sound))
+        Ok((timeline.clone(), own.scene(scene)?, sound))
     }
 }
 

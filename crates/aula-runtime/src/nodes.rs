@@ -6,6 +6,7 @@
 use std::any::Any;
 use std::future::Future;
 use std::panic::AssertUnwindSafe;
+use std::path::PathBuf;
 use std::process::Command;
 use std::sync::Arc;
 
@@ -17,6 +18,7 @@ use aula_narration::chapters::{ChapterDrawing, ChapterStep, DrawKeeps, StepWork}
 use aula_narration::cue::{CueSpeech, CueTime};
 use aula_narration::script::{Cue, Lexicon, Part, VideoText};
 use aula_narration::speech::{SentenceSpeech, SentenceTime, SpokenSpeech};
+use aula_narration::stored;
 use aula_stage::music::Bed;
 use aula_stage::timeline::ChapterTimeline;
 use cached_dag::{Error, TooLarge};
@@ -32,7 +34,7 @@ use crate::ffmpeg::Stop;
 use crate::isolates::{Answer, ISOLATE_MEMORY, IsolateStart};
 use crate::mp4::{Did, PROBE_MEMORY, probe, render};
 use crate::project::Project;
-use crate::voice::{Found, SENTENCE_MEMORY, Voice};
+use crate::voice::{SENTENCE_MEMORY, Voice};
 
 /// The memory of a process with no work: the program, the models of the voice, the first isolate of a run, and `tsc`.
 pub const NO_WORK: u64 = 360 << 20;
@@ -85,7 +87,7 @@ pub enum VideoNode {
     ReadScript { text: Arc<VideoText>, part: usize, lexicon: Arc<Lexicon> },
     /// Predicts the time of a sentence.
     Time { sentence: SpokenSentence },
-    /// Makes the speech of a sentence, and keeps it in the asset cache.
+    /// Makes the speech of a sentence. The asset cache keeps it.
     Speak { sentence: SpokenSentence },
     /// Makes the speech of a sentence, to measure it.
     Measure { sentence: SpokenSentence },
@@ -124,7 +126,7 @@ pub enum Output {
     DrawChapter(Answer),
     Script(Part),
     Time(SentenceTime),
-    Speech(Found<SentenceSpeech>),
+    Speech(SentenceSpeech),
     Measured(SpokenSpeech),
     Times(Vec<CueTime>),
     Sheet,
@@ -247,41 +249,98 @@ impl cached_dag::Node for VideoNode {
         }
     }
 
-    fn run(self, context: &Context) -> Result<Output, Failed> {
+    fn file(&self, context: &Context) -> Option<PathBuf> {
+        match self {
+            // With no voice, `run` gives the error.
+            Self::Speak { sentence } => Some(context.voice().ok()?.speech_file(sentence)),
+            Self::ReadChapter { .. }
+            | Self::OrderChapter { .. }
+            | Self::DrawChapter { .. }
+            | Self::ReadScript { .. }
+            | Self::Time { .. }
+            | Self::Measure { .. }
+            | Self::StoredTimes { .. }
+            | Self::Sheet { .. }
+            | Self::Mix { .. }
+            | Self::SavedSound { .. }
+            | Self::Save(_)
+            | Self::Probe { .. }
+            | Self::Render { .. } => None,
+        }
+    }
+
+    fn bytes(output: &Output) -> Result<Vec<u8>, Failed> {
+        match output {
+            Output::Speech(speech) => Ok(stored::bytes(speech)),
+            Output::ReadChapter(_)
+            | Output::OrderChapter(_)
+            | Output::DrawChapter(_)
+            | Output::Script(_)
+            | Output::Time(_)
+            | Output::Measured(_)
+            | Output::Times(_)
+            | Output::Sheet
+            | Output::Sound(_)
+            | Output::Saved(_)
+            | Output::Clip(_)
+            | Output::Video => Err(not_kept()),
+        }
+    }
+
+    fn read(&self, bytes: &[u8]) -> Result<Output, Failed> {
+        match self {
+            Self::Speak { .. } => Ok(Output::Speech(stored::read(bytes)?)),
+            Self::ReadChapter { .. }
+            | Self::OrderChapter { .. }
+            | Self::DrawChapter { .. }
+            | Self::ReadScript { .. }
+            | Self::Time { .. }
+            | Self::Measure { .. }
+            | Self::StoredTimes { .. }
+            | Self::Sheet { .. }
+            | Self::Mix { .. }
+            | Self::SavedSound { .. }
+            | Self::Save(_)
+            | Self::Probe { .. }
+            | Self::Render { .. } => Err(not_kept()),
+        }
+    }
+
+    fn run(&mut self, context: &Context) -> Result<Output, Failed> {
         Ok(match self {
             Self::ReadChapter { .. } | Self::OrderChapter { .. } | Self::DrawChapter { .. } => {
                 return Err(Failed::Isolate(defect(&"the code of a chapter has no isolate")));
             }
             Self::ReadScript { text, part, lexicon } => {
-                let read = context.voice()?.reads(|reader| Ok(text.read(part, &lexicon, reader)));
+                let read = context.voice()?.reads(|reader| Ok(text.read(*part, lexicon, reader)));
                 Output::Script(read?)
             }
-            Self::Time { sentence } => Output::Time(context.voice()?.time(&sentence)?),
-            Self::Speak { sentence } => Output::Speech(context.voice()?.sentence(&sentence)?),
-            Self::Measure { sentence } => Output::Measured(context.voice()?.speech(&sentence)?),
+            Self::Time { sentence } => Output::Time(context.voice()?.time(sentence)?),
+            Self::Speak { sentence } => Output::Speech(context.voice()?.speech(sentence)?.speech),
+            Self::Measure { sentence } => Output::Measured(context.voice()?.speech(sentence)?),
             Self::StoredTimes { voice, cues, chapter } => {
-                Output::Times(voice.times(chapter, &cues[chapter])?)
+                Output::Times(voice.times(*chapter, &cues[*chapter])?)
             }
             Self::Sheet { scene, out, page, guides } => {
                 let project = &context.of_project()?.project;
-                let sheet = Pictures { scene: &scene, out: &out, page, guides };
+                let sheet = Pictures { scene, out, page, guides: *guides };
                 let stop = || context.stop.check();
                 pictures(&*context.files, sheet, |name| project.file(name), stop)?;
                 Output::Sheet
             }
             Self::Mix { bed, chapter, speech, index, count } => {
-                let sound = mixed(bed.as_deref(), &chapter, &speech, (index, count));
+                let sound = mixed(bed.as_deref(), chapter, speech, (*index, *count));
                 Output::Sound(sound.map_err(no_music)?)
             }
             Self::SavedSound { folder, times, chapter } => {
-                Output::Sound(folder.sound(&times.chapters[chapter])?)
+                Output::Sound(folder.sound(&times.chapters[*chapter])?)
             }
             Self::Save(chapter) => Output::Saved(Box::new(chapter.save()?)),
             Self::Probe { ffmpeg, file, picture } => {
-                Output::Clip(probe(ffmpeg, &context.stop, file, picture)?)
+                Output::Clip(probe(ffmpeg, &context.stop, file, picture.as_deref())?)
             }
             Self::Render { ffmpeg, scene, chapter, format, did } => {
-                render(ffmpeg, &context.stop, &scene, &chapter, format, &*did)?;
+                render(ffmpeg, &context.stop, scene, chapter, *format, &**did)?;
                 Output::Video
             }
         })
@@ -291,6 +350,10 @@ impl cached_dag::Node for VideoNode {
     fn work(worker: &cached_dag::Worker<Self>, context: &Context) -> Result<(), Failed> {
         context.of_project()?.isolate.work(worker)
     }
+}
+
+fn not_kept() -> Failed {
+    Failed::Isolate(defect(&"no file keeps the output of this VideoNode"))
 }
 
 /// The error of a [`VideoNode`] that gave the output of another kind.
@@ -316,6 +379,7 @@ impl From<Error> for Failed {
         match error {
             Error::TooLarge(error) => too_large(&error, MORE).into(),
             Error::Panic(panic) => Self::Isolate(defect(&*panic)),
+            Error::File(error) => Diagnostic::error(error).into(),
         }
     }
 }

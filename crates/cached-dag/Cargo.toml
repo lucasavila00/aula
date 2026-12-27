@@ -10,6 +10,8 @@ license.workspace = true
 [dependencies]
 futures-util = { version = "0.3", default-features = false, features = ["std"] }
 serde = { version = "1", features = ["derive"] }
+serde_json.workspace = true
+sha2.workspace = true
 tokio = { version = "1", features = ["rt", "sync", "time"] }
 
 [dev-dependencies]

@@ -220,7 +220,9 @@ impl<N: Node> NewWorker<N> {
         drop(memory);
         // Without `next`, the node still waits.
         let not_taken = || worker.nodes.try_recv().ok().map(|given| given.waits);
-        let Some(AnswerTo { answer, entry }) = worker.open.take().or_else(not_taken) else { return };
+        let Some(AnswerTo { answer, entry }) = worker.open.take().or_else(not_taken) else {
+            return;
+        };
         let error = match ended {
             Ok(Ok(())) => no_output().into(),
             Ok(Err(error)) => error,

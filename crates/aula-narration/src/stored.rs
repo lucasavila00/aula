@@ -1,16 +1,11 @@
-//! The stored speech of a sentence ([ADR 59](../../../docs/adr/59-speech-is-one-sentence.md)): its name, its
-//! bytes, and its file in the asset cache. The measured speech of a cue is in the cache too. The samples of the audio that a
+//! The stored speech of a sentence ([ADR 59](../../../docs/adr/59-speech-is-one-sentence.md)): what its name
+//! comes from, and its bytes. The measured speech of a cue is in the cache too. The samples of the audio that a
 //! speech server gives are read here too.
 
-use std::path::{Path, PathBuf};
-
-use aula_contract::{
-    MEASURED_FOLDER, NarrationLanguage, SPEECH_FOLDER, SPEECH_START, SpeechClock, SpeechKey,
-    SpokenSentence, speech_digest, speech_hash,
-};
+use aula_contract::{NarrationLanguage, SPEECH_START, SpeechClock, SpokenSentence};
 use aula_diagnostic::Diagnostic;
 use aula_site::catalog::{SAMPLE_RATE, live_voice};
-use sha2::{Digest, Sha256};
+use serde::Serialize;
 
 use crate::cue::MeasuredCue;
 use crate::speech::SentenceSpeech;
@@ -18,25 +13,32 @@ use crate::speech::SentenceSpeech;
 /// The value of a sample of 1 in a stored speech.
 const FULL: f32 = 32_767.0;
 
-/// The name of the speech of `sentence` by the live voice of `language`.
-#[must_use]
-pub fn name(language: NarrationLanguage, sentence: &SpokenSentence) -> String {
-    speech_hash(&key(language, sentence))
+/// All that decides the speech of one sentence, and nothing else ([ADR 59]). The name of its file comes from it.
+///
+/// [ADR 59]: ../../../docs/adr/59-speech-is-one-sentence.md
+#[derive(Clone, Serialize)]
+pub struct SpeechKey {
+    /// The language of the project.
+    pub language: NarrationLanguage,
+    /// The sentence.
+    pub sentence: SpokenSentence,
+    /// The version of the voice. Another text gives all the speech of the voice a new name, so it is made again.
+    pub version: String,
+    /// The id of the voice.
+    pub voice: String,
 }
 
-/// The 32 bytes of [`name`].
-#[must_use]
-pub fn digest(language: NarrationLanguage, sentence: &SpokenSentence) -> [u8; 32] {
-    speech_digest(&key(language, sentence))
-}
-
-fn key(language: NarrationLanguage, sentence: &SpokenSentence) -> SpeechKey {
-    let voice = live_voice(language);
-    SpeechKey {
-        language,
-        sentence: sentence.clone(),
-        version: voice.version.to_owned(),
-        voice: voice.id.to_owned(),
+impl SpeechKey {
+    /// That of `sentence` by the live voice of `language`.
+    #[must_use]
+    pub fn live(language: NarrationLanguage, sentence: &SpokenSentence) -> Self {
+        let voice = live_voice(language);
+        Self {
+            language,
+            sentence: sentence.clone(),
+            version: voice.version.to_owned(),
+            voice: voice.id.to_owned(),
+        }
     }
 }
 
@@ -73,58 +75,21 @@ pub fn read(bytes: &[u8]) -> Result<SentenceSpeech, Diagnostic> {
     Ok(SentenceSpeech { samples, words: clock.words })
 }
 
-/// A value of the live voice of a language that the asset cache keeps. A next run reads the file, and does not make the value
-/// again.
-pub trait Stored: Sized {
+/// The file of a measured cue is the JSON of its value.
+impl MeasuredCue {
     /// The bytes of its file.
-    fn to_bytes(&self) -> Vec<u8>;
+    #[must_use]
+    pub fn to_bytes(&self) -> Vec<u8> {
+        serde_json::to_vec(self).expect("a measured cue is JSON")
+    }
+
     /// The value of the bytes of a file.
     ///
     /// # Errors
     ///
     /// The bytes are not such a file.
-    fn from_bytes(bytes: &[u8]) -> Result<Self, Diagnostic>;
-}
-
-impl Stored for SentenceSpeech {
-    fn to_bytes(&self) -> Vec<u8> {
-        bytes(self)
-    }
-    fn from_bytes(bytes: &[u8]) -> Result<Self, Diagnostic> {
-        read(bytes)
-    }
-}
-
-/// A file with the JSON of its value.
-impl Stored for MeasuredCue {
-    fn to_bytes(&self) -> Vec<u8> {
-        serde_json::to_vec(self).expect("a stored value is JSON")
-    }
-    fn from_bytes(bytes: &[u8]) -> Result<Self, Diagnostic> {
+    pub fn from_bytes(bytes: &[u8]) -> Result<Self, Diagnostic> {
         serde_json::from_slice(bytes).map_err(|error| Diagnostic::error(error.to_string()))
-    }
-}
-
-/// The files of the live voice of a language in the asset cache.
-pub struct Cache<'a> {
-    /// The folder of the asset cache.
-    pub folder: &'a Path,
-    /// The language.
-    pub language: NarrationLanguage,
-}
-
-impl Cache<'_> {
-    /// The file of the speech of `sentence`.
-    pub fn speech(&self, sentence: &SpokenSentence) -> PathBuf {
-        self.folder.join(SPEECH_FOLDER).join(name(self.language, sentence))
-    }
-
-    /// The file of the measured cue of `sentences` with `pause` seconds between them. Its name is of the names of the speech
-    /// of its sentences.
-    pub fn measured(&self, sentences: &[SpokenSentence], pause: f64) -> PathBuf {
-        let names: Vec<_> = sentences.iter().map(|one| name(self.language, one)).collect();
-        let name = Sha256::digest(format!("{} {pause}", names.join(" ")));
-        self.folder.join(MEASURED_FOLDER).join(format!("{name:x}.json"))
     }
 }
 

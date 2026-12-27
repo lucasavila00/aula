@@ -23,6 +23,7 @@ use crate::Files;
 use crate::chapters::Failed;
 use crate::checking::problems;
 use crate::draw::Scene;
+use crate::files::lock_files;
 use crate::host::{Failure, read};
 use crate::kept::Kept;
 use crate::mp4::{Did, Ffmpeg, Film, Made, Mp4, WorkFolder, holds_clip};
@@ -155,7 +156,7 @@ async fn export(command: &Command, with: &ExportCloud) -> Result<(), Failed> {
     let chapters = &times.chapters;
     let context =
         Context { files: Arc::clone(files), stop: Arc::clone(&ffmpeg.stop), of_project: None };
-    let runner = Runner::new(&kept.queue, kept.new_run(), context);
+    let runner = Runner::new(&kept.queue, kept.new_run(), lock_files(files), context);
     let sounds = (0..chapters.len()).map(async |chapter| {
         let (folder, times) = (folder.clone(), Arc::clone(&times));
         let place = Place { chapter, ..Place::default() };

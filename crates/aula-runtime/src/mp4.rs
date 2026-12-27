@@ -88,7 +88,7 @@ impl Ffmpeg<'_> {
     async fn run(&self, args: &[String]) -> Result<(), Failed> {
         let mut command = self.with(&QUIET).await?;
         command.args(args);
-        started(self.stop.run(command, None)?)?.passed()
+        started(self.stop.run(&mut command, None)?)?.passed()
     }
 
     /// An error when it does not start.
@@ -99,7 +99,7 @@ impl Ffmpeg<'_> {
 
 /// Whether the clip `file` has sound. `ffmpeg` is its command with no argument. With no output file, it always ends with an
 /// error.
-pub fn heard(mut ffmpeg: Command, stop: &Stop, file: &str) -> Result<bool, Failed> {
+pub fn heard(ffmpeg: &mut Command, stop: &Stop, file: &str) -> Result<bool, Failed> {
     ffmpeg.args(clip_input(file));
     let ran = started(stop.run(ffmpeg, None)?)?;
     if ran.reads() {
@@ -111,18 +111,18 @@ pub fn heard(mut ffmpeg: Command, stop: &Stop, file: &str) -> Result<bool, Faile
 
 /// The clip `file` with its `picture`, and whether it has sound.
 pub fn probe(
-    ffmpeg: Command,
+    ffmpeg: &mut Command,
     stop: &Stop,
-    file: String,
-    picture: Option<String>,
+    file: &str,
+    picture: Option<&str>,
 ) -> Result<ClipFile, Failed> {
-    let heard = heard(ffmpeg, stop, &file)?;
-    Ok(ClipFile { file, picture, heard })
+    let heard = heard(ffmpeg, stop, file)?;
+    Ok(ClipFile { file: file.to_owned(), picture: picture.map(str::to_owned), heard })
 }
 
 /// Makes the video of `chapter`. `ffmpeg` has its arguments. `did` gets each frame.
 pub fn render(
-    ffmpeg: Command,
+    ffmpeg: &mut Command,
     stop: &Stop,
     scene: &Scene,
     chapter: &ExportChapter,
@@ -228,7 +228,7 @@ impl Mp4<'_> {
         write(files, Path::new(&plan.concat.0), plan.concat.1.as_bytes())?;
         write(files, Path::new(&plan.captions.0), plan.captions.1.as_bytes())?;
         ffmpeg.run(&plan.ffmpeg).await?;
-        let written = started(ffmpeg.stop.run(ffmpeg.with(&["-i", out]).await?, None)?)?;
+        let written = started(ffmpeg.stop.run(&mut ffmpeg.with(&["-i", out]).await?, None)?)?;
         let seconds = written.seconds(out)?;
         export_sync(out, seconds, film.times.video.end.seconds, format.fps)?;
         if let Some(srt) = &plan.srt {

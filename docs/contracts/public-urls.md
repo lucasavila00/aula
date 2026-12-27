@@ -34,7 +34,6 @@ People share some links of aula-cloud, and other programs keep some of its paths
 | `<playlist>`     | The id of a playlist of the site (`BuildPlaylist.id`, [`aula-contract`](../../crates/aula-contract/src/lib.rs)).                        | `money`                                       |
 | `<site>`         | The hash of the site file of a build (`docs/contracts/stored-data.md`).                                    | `5d1c…`                                       |
 | `<path>`         | A path in a site, from its root.                                                                           | `first-week/`                                 |
-| `<hash>`         | The name of the speech of one sentence: 64 lowercase hexadecimal characters.                               | `0a7f…`                                       |
 | `<link id>`      | The `linkId` of a published video, from its code ([Video links](#video-links)).                            | `3q2-7wAAECk0NTY3ODkxMg`                      |
 | `<aula version>` | The version of the aula of a video.                                                                        | `0.46.0`                                      |
 | `<key>`          | The key of a CDN file (`docs/contracts/cdn.md`).                                                           | `aula-ost/stems/major-125-pad-0-4c1e09ab.wav` |

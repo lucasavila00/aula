@@ -9,7 +9,7 @@ use std::time::Duration;
 
 use tokio::time::sleep;
 
-use crate::Disk;
+use crate::{Disk, Error};
 
 /// The time between two looks at a lock that another one has.
 const LOOK: Duration = Duration::from_millis(10);
@@ -93,12 +93,20 @@ pub fn take_lock(
 }
 
 /// What [`claim`] gives.
-pub enum Claim {
+pub enum Claim<T> {
     /// The bytes of the file.
     Here(Vec<u8>),
-    /// The caller makes the result.
-    Own(Making),
-    /// Another program or another piece of work makes it. [`free`] waits for its end.
+    /// The caller makes the result, in its turn.
+    Own(Making, T),
+}
+
+/// A result at one moment.
+enum Now {
+    /// The bytes of the file.
+    Here(Vec<u8>),
+    /// It is not there, and this is its lock.
+    Free(Making),
+    /// Another program or another piece of work makes it.
     Taken,
 }
 
@@ -116,8 +124,8 @@ impl Making {
     ///
     /// # Errors
     ///
-    /// One line with the work that failed, its file and the error of the system.
-    pub fn keep(mut self, bytes: &[u8]) -> Result<(), String> {
+    /// [`Error::File`].
+    pub fn keep(mut self, bytes: &[u8]) -> Result<(), Error> {
         // A program that was killed can leave a part of its bytes.
         let written = self.file.set_len(0).and_then(|()| self.file.write_all(bytes));
         let written = written.and_then(|()| self.files.rename(&self.part, &self.path));
@@ -135,12 +143,12 @@ impl Drop for Making {
     }
 }
 
-fn failed(work: &str, path: &Path) -> impl FnOnce(io::Error) -> String {
+fn failed(work: &str, path: &Path) -> impl FnOnce(io::Error) -> Error {
     let work = format!("{work} {}", path.display());
-    move |error| format!("cannot {work}: {error}")
+    move |error| Error::File(format!("cannot {work}: {error}"))
 }
 
-fn read(files: &dyn LockFiles, path: &Path) -> Result<Option<Vec<u8>>, String> {
+fn read(files: &dyn LockFiles, path: &Path) -> Result<Option<Vec<u8>>, Error> {
     match files.read(path) {
         Ok(bytes) => Ok(Some(bytes)),
         Err(error) if error.kind() == ErrorKind::NotFound => Ok(None),
@@ -149,37 +157,50 @@ fn read(files: &dyn LockFiles, path: &Path) -> Result<Option<Vec<u8>>, String> {
 }
 
 /// The result at `path`, or its lock. It does not wait.
-///
-/// # Errors
-///
-/// One line with the work that failed, its file and the error of the system.
-pub fn claim(files: &Arc<dyn LockFiles>, path: &Path) -> Result<Claim, String> {
+fn look(files: &Arc<dyn LockFiles>, path: &Path) -> Result<Now, Error> {
     if let Some(bytes) = read(&**files, path)? {
-        return Ok(Claim::Here(bytes));
+        return Ok(Now::Here(bytes));
     }
     let mut name = path.file_name().unwrap_or_default().to_owned();
     name.push(".part");
     let part = path.with_file_name(name);
     files.make_folder(path.parent().unwrap_or(path)).map_err(failed("write", path))?;
     let Some(file) = files.lock(&part).map_err(failed("lock", &part))? else {
-        return Ok(Claim::Taken);
+        return Ok(Now::Taken);
     };
     let making =
         Making { files: Arc::clone(files), path: path.to_owned(), part, file, kept: false };
     // Another one can have made it before this lock.
-    Ok(read(&**files, path)?.map_or(Claim::Own(making), Claim::Here))
+    Ok(read(&**files, path)?.map_or(Now::Free(making), Now::Here))
 }
 
-/// Waits until no one makes the result at `path`: it is there, or the caller can try to get its lock.
+/// The result at `path`, or its lock and a turn to make it.
+///
+/// `turn` waits for what the work needs, for example a place in a queue. A result that is there needs no turn. While another one
+/// makes the result, this waits with no turn and no lock.
 ///
 /// # Errors
 ///
-/// One line with the work that failed, its file and the error of the system.
-pub async fn free(files: &Arc<dyn LockFiles>, path: &Path) -> Result<(), String> {
-    while matches!(claim(files, path)?, Claim::Taken) {
-        sleep(LOOK).await;
+/// [`Error::File`], or that of `turn`.
+pub async fn claim<T, E: From<Error>, F: Future<Output = Result<T, E>>>(
+    files: &Arc<dyn LockFiles>,
+    path: &Path,
+    turn: impl Fn() -> F,
+) -> Result<Claim<T>, E> {
+    loop {
+        if let Some(bytes) = read(&**files, path)? {
+            return Ok(Claim::Here(bytes));
+        }
+        let turn = turn().await?;
+        match look(files, path)? {
+            Now::Here(bytes) => return Ok(Claim::Here(bytes)),
+            Now::Free(making) => return Ok(Claim::Own(making, turn)),
+            Now::Taken => drop(turn),
+        }
+        while matches!(look(files, path)?, Now::Taken) {
+            sleep(LOOK).await;
+        }
     }
-    Ok(())
 }
 
 #[cfg(test)]
@@ -212,14 +233,14 @@ mod tests {
     /// The result at `path`, which `make` makes when no other thread does.
     fn one_time(files: &Arc<dyn LockFiles>, path: &Path, make: impl Fn() -> Vec<u8>) -> Vec<u8> {
         loop {
-            match claim(files, path).unwrap() {
-                Claim::Here(bytes) => return bytes,
-                Claim::Own(making) => {
+            match look(files, path).unwrap() {
+                Now::Here(bytes) => return bytes,
+                Now::Free(making) => {
                     let bytes = make();
                     making.keep(&bytes).unwrap();
                     return bytes;
                 }
-                Claim::Taken => thread::yield_now(),
+                Now::Taken => thread::yield_now(),
             }
         }
     }
@@ -293,10 +314,10 @@ mod tests {
     fn work_that_ends_with_no_result_leaves_no_file() {
         let folder = folder();
         let (files, path) = (disk(), folder.path().join("a"));
-        let Claim::Own(making) = claim(&files, &path).unwrap() else { panic!("no one has it") };
-        assert!(matches!(claim(&files, &path).unwrap(), Claim::Taken));
+        let Now::Free(making) = look(&files, &path).unwrap() else { panic!("no one has it") };
+        assert!(matches!(look(&files, &path).unwrap(), Now::Taken));
         drop(making);
         assert_eq!(fs::read_dir(folder.path()).unwrap().count(), 0);
-        assert!(matches!(claim(&files, &path).unwrap(), Claim::Own(_)));
+        assert!(matches!(look(&files, &path).unwrap(), Now::Free(_)));
     }
 }

@@ -174,7 +174,7 @@ fn sheet() -> u64 {
         tiles: (0..16).map(tile).collect(),
     };
     let out = out.path().to_string_lossy();
-    let sheet = Pictures { scene: &scene, out: &out, page, guides: true };
+    let sheet = Pictures { scene: &scene, out: &out, page: &page, guides: true };
     let made = peak(|| pictures(&Disk::default(), sheet, |_| Ok(String::new()), || Ok(())).is_ok());
     assert!(Path::new(&*out).join("sheet/sheet.png").exists());
     made
@@ -184,8 +184,8 @@ fn sheet() -> u64 {
 fn probe() -> u64 {
     let file =
         Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/embed-clip/clips/demo.mp4");
-    let (ffmpeg, stop) = (Command::new("ffmpeg"), Stop::default());
-    peak(|| assert!(heard(ffmpeg, &stop, &file.to_string_lossy()).is_ok()))
+    let (mut ffmpeg, stop) = (Command::new("ffmpeg"), Stop::default());
+    peak(|| assert!(heard(&mut ffmpeg, &stop, &file.to_string_lossy()).is_ok()))
 }
 
 /// The video of a chapter with the height `height`, at the moment when each queue of ffmpeg is full: nobody reads its
@@ -205,7 +205,7 @@ fn film(height: u32) -> u64 {
     peak(|| {
         let mut command = Command::new("ffmpeg");
         command.args(["-hide_banner", "-loglevel", "error", "-y"]).args(&chapter.ffmpeg);
-        let encoder = Encoder { ffmpeg: command, stop: &stop };
+        let encoder = Encoder { ffmpeg: &mut command, stop: &stop };
         let size = (format.width as u16, format.height as u16);
         let drew = || _ = drawn.fetch_add(1, Ordering::Relaxed);
         thread::scope(|scope| {
