@@ -2107,6 +2107,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await expect(tabs.getByRole("tab")).toHaveText([
       "Videos",
       /^Drafts/,
+      /^Issues/,
       "History",
       "Downloads",
       "Code",
