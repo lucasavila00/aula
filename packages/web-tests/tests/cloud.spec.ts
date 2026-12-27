@@ -2423,7 +2423,8 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
         { id: `${financeId}@${carol}/2`, n: 2, state: "passed" },
       ]);
       expect(after[0]?.["site"]).toBeNull();
-      expect(after[1]?.site).not.toBe(siteBefore);
+      // The same code makes the same files, so the site has the same hash.
+      expect(after[1]?.site).toBe(siteBefore);
       // The new build wrote only the files that the install did not have.
       expect(cloud.host.requests.length).toBe(requestsBefore);
       expect(cloud.speechCalls.length).toBe(callsBefore);
@@ -3337,8 +3338,10 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
         `Squashed: ${bob} Merge main`,
       ]);
       expect(await title(published("two-columns"), session)).toBe("Two Columns by Bob");
-      // A publish runs no step, so list has no line of times.
-      expect(await listed("finance", "main")).toBe(
+      // A publish runs no step: the times are those of the build of the draft.
+      const [ofMain, ofSteps] = (await listed("finance", "main")).split("\n");
+      expect(ofSteps).toMatch(/^ {4}queue \d+ s · .* \(total \d+ s\)$/);
+      expect(ofMain).toBe(
         `  main @${third.commit}: two-columns: ${published("two-columns")} · two-columns-short: ${published("two-columns-short")} (finance@${third.commit}/1)`,
       );
       expect(copiedBuilds[0]?.["site"]).toMatch(/^[0-9a-f]{64}$/);
