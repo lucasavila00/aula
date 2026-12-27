@@ -401,7 +401,8 @@ mod tests {
 
         /// Work that started uses `bytes` now.
         fn grows(&self, bytes: u64) {
-            self.free.fetch_sub(bytes, Ordering::Relaxed);
+            let free = self.free.load(Ordering::Relaxed);
+            self.free.store(free.saturating_sub(bytes), Ordering::Relaxed);
             self.own.fetch_add(bytes, Ordering::Relaxed);
         }
     }
@@ -507,7 +508,7 @@ mod tests {
             before
         };
         let heights = [720, 1080, 1440, 2160];
-        assert_eq!(heights.map(|height| count(height, 4 * GB)), [8, 8, 7, 3]);
+        assert_eq!(heights.map(|height| count(height, 4 * GB)), [8, 7, 4, 1]);
         assert_eq!(heights.map(|height| count(height, GB)), [1, 1, 1, 1]);
         assert_eq!(heights.map(|height| count(height, 40 * GB)), [8, 8, 8, 8]);
     }
