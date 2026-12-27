@@ -12,6 +12,7 @@ use aula_cloud_store::projects::ProjectId;
 use aula_cloud_store::records::CommitColumn;
 use aula_cloud_store::stored::{BuildResult, StepTime};
 use aula_contract::Finding;
+use aula_diagnostic::causes;
 use sqlx::{PgConnection, PgPool};
 
 use crate::steps::Steps;
@@ -19,6 +20,7 @@ use crate::{GitBuild, players, sites};
 
 /// A job of the kind build.
 pub struct BuildJob {
+    id: JobId,
     order: Order,
     /// The warnings of its check. A build that stops after its check has them too.
     warnings: Vec<Finding>,
@@ -39,12 +41,12 @@ impl BuildJob {
         let build = build.fetch_one(database).await?;
         let commit = CommitId::from(build.commit);
         let order = Order { project: build.project, branch: build.branch, commit, n: build.n };
-        Ok(Self { order, warnings: Vec::new(), site: None, result: None })
+        Ok(Self { id: id.clone(), order, warnings: Vec::new(), site: None, result: None })
     }
 
     /// Makes the site.
     pub async fn work(&mut self, server: &Arc<GitBuild>, steps: &mut Steps) -> Result<(), Failure> {
-        self.site = Some(make(server, &self.order, steps, &mut self.warnings).await?);
+        self.site = Some(make(server, &self.id, &self.order, steps, &mut self.warnings).await?);
         Ok(())
     }
 
@@ -107,10 +109,11 @@ impl BuildJob {
     }
 }
 
-/// Makes the build of `order`: the hash of its site file. Everything that its players ask for is in the bucket
+/// Makes the build `id` of `order`: the hash of its site file. Everything that its players ask for is in the bucket
 /// then. `warnings` gets the warnings of its check.
 async fn make(
     server: &Arc<GitBuild>,
+    id: &JobId,
     order: &Order,
     steps: &mut Steps,
     warnings: &mut Vec<Finding>,
@@ -119,16 +122,20 @@ async fn make(
     let git = server.repositories.command(order.project.repository());
     let git =
         git.ok_or_else(|| Failure::stopped("the project has no git repository on the server"))?;
-    let (repositories, project, id) =
+    let (repositories, project, of) =
         (server.repositories.clone(), order.project.clone(), order.commit.clone());
     let message = work.blocking(move || {
         let repository = repositories.read(project.repository())?;
-        let commit = repository.map(|repository| repository.commit(&id)).transpose()?;
+        let commit = repository.map(|repository| repository.commit(&of)).transpose()?;
         Ok(commit.flatten().map(|commit| commit.message).unwrap_or_default())
     });
     let message = message.await?;
     let subject = message.lines().next().unwrap_or_default();
-    let commit = Commit { git, id: order.commit.as_str(), subject };
+    let secret = server.speech.of_build(id.clone());
+    let secret = secret.map_err(|error| Failure::stopped(causes(&*error)))?;
+    let speech = secret.as_ref().map(|secret| secret.url(server.port)).transpose();
+    let speech = speech.map_err(|error| Failure::stopped(causes(&error)))?;
+    let commit = Commit { git, id: order.commit.as_str(), subject, speech };
     steps.close();
     let report = build(&server.install, commit, &work, |event| match event {
         Event::Started(step) => steps.say(step.name()),

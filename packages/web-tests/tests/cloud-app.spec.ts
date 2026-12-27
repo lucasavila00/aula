@@ -522,6 +522,8 @@ test("the log of a build: a request that fails changes nothing, and an error of 
     },
     newest: null,
     info: null,
+    newSentences: 0,
+    newCharacters: 0,
     name: "Add the docs page",
     subject: "Add the docs page",
     attempts: [],

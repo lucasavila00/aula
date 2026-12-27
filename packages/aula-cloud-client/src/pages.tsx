@@ -2008,6 +2008,8 @@ export function Build({
   attempts,
   newest,
   info,
+  newSentences,
+  newCharacters,
   retryable,
 }: BuildProps & { readonly capabilities: Capabilities<CloudShellCapability | HttpCapability | CalendarCapability> }) {
   const { codeMode } = bar;
@@ -2120,6 +2122,14 @@ export function Build({
                 ]
               : []),
             ...(codeMode && build.milliseconds != null ? [{ id: "duration", fact: <BuildTime build={build} /> }] : []),
+            ...(newSentences > 0
+              ? [
+                  {
+                    id: "speech",
+                    fact: `${plural(newSentences, "new sentence", "new sentences")}, ${plural(newCharacters, "character", "characters")}`,
+                  },
+                ]
+              : []),
           ]}
         />
       </ItemHead>
