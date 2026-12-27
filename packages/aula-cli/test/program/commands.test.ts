@@ -8,7 +8,7 @@ import { expect, test } from "vitest";
 
 import { copiedFixture } from "../copied-fixture.ts";
 import { decodePng, diff } from "../png.ts";
-import { aula, liveFiles, NO_PROGRAMS, ROOT, ROUNDING, projectIn, temporary, writeFiles } from "./run.ts";
+import { aula, NO_PROGRAMS, ROOT, ROUNDING, projectIn, temporary, writeFiles } from "./run.ts";
 
 const { version }: { version: string } = JSON.parse(
   await fs.readFile(new URL("../../package.json", import.meta.url), "utf8"),
@@ -269,9 +269,9 @@ test("build writes the site and its metadata", { tags: ["program"], timeout: 30_
   );
   const written = [...built.files.keys()].filter((file) => file.startsWith("site/"));
   expect(built.stdout).toContain(` ${String(written.length)} files, `);
-  // The names without their hashes. The files of the player are those of its own build.
+  // The names without their hashes. The site of a server has no file of the player: `aula player` writes them.
   const names = new Set([...built.files.keys()].map((file) => file.replaceAll(/-[0-9a-f]{8}(?=\.)/g, "-<hash>")));
-  expect([...names].filter((file) => !file.startsWith("site/aula-npm/")).toSorted()).toMatchInlineSnapshot(`
+  expect([...names].toSorted()).toMatchInlineSnapshot(`
     [
       "aula-build.json",
       "site/llms.txt",
@@ -280,15 +280,6 @@ test("build writes the site and its metadata", { tags: ["program"], timeout: 30_
       "site/two-columns/site-<hash>.json",
     ]
   `);
-  // The pages of a host play files: the site has the sampler, and no file of the voice.
-  expect([...names]).toEqual(
-    expect.arrayContaining([
-      "site/aula-npm/assets/sampler-<hash>.wasm",
-      "site/aula-npm/third-party-licenses-<hash>.md",
-    ]),
-  );
-  const live = await liveFiles();
-  expect(live.filter((file) => built.files.has(`site/${file}`))).toEqual([]);
   expect(JSON.parse(String(built.files.get("aula-build.json")))).toMatchObject({
     aula: version,
     result: "built",
