@@ -600,7 +600,8 @@ async fn a_project_with_a_version_and_a_draft() {
 
     // The commits and the builds.
     let (_, props) = install.page("/projects/finance/commits/ana/more-bonds").await;
-    assert_eq!((&props["commits"][1]["hash"], &props["total"]), (&json!(first), &json!(2)));
+    let commits = &props["commits"];
+    assert_eq!((&commits["items"][1]["hash"], &commits["total"]), (&json!(first), &json!(2)));
     let (_, props) = install.page(&format!("/projects/finance/commit/{second}")).await;
     assert_eq!((&props["name"], &props["retryable"]), (&json!("More bonds"), &json!(true)));
     assert_eq!(props["info"], info);
