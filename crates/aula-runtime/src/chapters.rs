@@ -12,7 +12,7 @@ use aula_narration::chapters::{
     StepWork,
 };
 use aula_narration::cue::CueTime;
-use aula_narration::script::{ChapterText, Script, VideoText};
+use aula_narration::script::{Script, SpokenChapter, VideoText};
 use serde::de::DeserializeOwned;
 use serde_json::Value;
 
@@ -151,7 +151,7 @@ fn timed_parts(done: usize, count: usize) -> String {
     format!("timed {done}/{count} parts of the narration")
 }
 
-fn text_of(read: &Value) -> Result<ChapterText, Failed> {
+fn text_of(read: &Value) -> Result<SpokenChapter, Failed> {
     serde_json::from_value(read.clone())
         .map_err(|error| Failed::Isolate(format!("the text of a chapter: {error}")))
 }
@@ -183,7 +183,7 @@ pub fn checked(
     let ChaptersToCheck { mut text, count, chapters, draws, keeps, failed } = call;
     let read: Vec<u32> = chapters.iter().copied().filter(|&chapter| chapter > 0).collect();
     let reads = steps.read(&read)?;
-    text.chapters = vec![ChapterText::default(); count as usize];
+    text.chapters = vec![SpokenChapter::default(); count as usize];
     for (&chapter, read) in read.iter().zip(&reads) {
         let place = text.chapters.get_mut(chapter as usize - 1);
         if let (Some(place), Some(read)) = (place, &read.text) {

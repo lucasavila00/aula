@@ -56,7 +56,7 @@ type LinkOfPage<D extends Decl, Path extends keyof D["pages"] & string> = {
     : { readonly search?: null | undefined });
 
 /** A link of the app `D`: a page path, its parameters and its query. */
-export type Link<D extends Decl> = { [Path in keyof D["pages"] & string]: LinkOfPage<D, Path> }[keyof D["pages"] &
+export type PageLink<D extends Decl> = { [Path in keyof D["pages"] & string]: LinkOfPage<D, Path> }[keyof D["pages"] &
   string];
 
 /** The body of one action. */
@@ -86,7 +86,7 @@ type ValidDecl<D extends Decl> = {
 /** An app: its declaration, and `href` of a link. */
 export interface App<D extends Decl = Decl> {
   readonly decl: D;
-  href(link: Link<D>): string;
+  href(link: PageLink<D>): string;
 }
 
 type Part =
@@ -171,7 +171,7 @@ function searchOf(link: object): object | null | undefined {
 }
 
 /** The URL of `link` of the app `app`. */
-export function href<D extends Decl>(app: App<D>, link: Link<D>): string {
+export function href<D extends Decl>(app: App<D>, link: PageLink<D>): string {
   if (app.decl.pages[link.to] == null) throw new Error(`the app has no page ${link.to}`);
   const path = writePath(link.to, paramsOf(link));
   return `${path}${writeSearch(searchOf(link))}`;

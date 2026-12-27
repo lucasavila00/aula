@@ -3,7 +3,7 @@
 import type { Capabilities } from "@beff/diy";
 import { Button, Collapsible, Link } from "@cloudflare/kumo";
 import { CaretRightIcon, WarningIcon } from "@phosphor-icons/react";
-import { Link as InertiaLink } from "aula-inertia/react";
+import { InertiaLink } from "aula-inertia/react";
 import { type ReactNode, useState } from "react";
 
 import type { ClipboardCapability, CloudInertiaCapability } from "./capabilities.ts";

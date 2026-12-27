@@ -3,12 +3,13 @@
 use std::path::Path;
 use std::sync::Arc;
 
-use aula_cloud_build::{ExportOptions, Failure, export, program};
+use aula_cloud_build::{BuildFailure, ExportOptions, export, program};
 use aula_cloud_contract::BuildState;
+use aula_cloud_store::Failure;
 use aula_cloud_store::bucket::{Bucket, Object};
 use aula_cloud_store::exports::ExportId;
 use aula_cloud_store::jobs::JobId;
-use aula_cloud_store::stored::{SITES, SiteFile, file};
+use aula_cloud_store::stored::{SITES, SiteFile, file_key};
 use aula_contract::{PLAYS, PlayFile, VIDEO_FILE};
 use aula_diagnostic::causes;
 use futures_util::{StreamExt as _, TryStreamExt as _, stream};
@@ -58,12 +59,16 @@ impl ExportJob {
     }
 
     /// Makes the file, and puts it in the bucket.
-    pub async fn work(&mut self, server: &Arc<GitBuild>, steps: &mut Steps) -> Result<(), Failure> {
+    pub async fn work(
+        &mut self,
+        server: &Arc<GitBuild>,
+        steps: &mut Steps,
+    ) -> Result<(), BuildFailure> {
         let (work, bucket) = (server.work()?, &server.store.bucket);
         steps.next("files");
         let site: SiteFile = json(bucket, &format!("{SITES}/{}", self.site)).await?;
         let video = site.video(&self.video);
-        let video = video.ok_or_else(|| Failure::stopped("the build has no such video"))?;
+        let video = video.ok_or_else(|| BuildFailure::stopped("the build has no such video"))?;
         let play: PlayFile = json(bucket, &format!("{PLAYS}/{}", video.play)).await?;
         let folder = work.path().join("video");
         fs::create_dir(&folder).await?;
@@ -93,7 +98,7 @@ impl ExportJob {
         steps.next("store");
         let size = fs::metadata(&film).await?.len();
         bucket.put_file(&self.id.file(), &film).await.map_err(lost)?;
-        self.size = Some(i64::try_from(size).map_err(Failure::stopped)?);
+        self.size = Some(i64::try_from(size).map_err(BuildFailure::stopped)?);
         Ok(())
     }
 
@@ -103,7 +108,7 @@ impl ExportJob {
         change: &mut PgConnection,
         id: &JobId,
         state: BuildState,
-    ) -> Result<(), aula_cloud_store::Failure> {
+    ) -> Result<(), Failure> {
         // A stop of the server can come after the work.
         if state == BuildState::Passed {
             sqlx::query!(
@@ -122,7 +127,7 @@ impl ExportJob {
         change: &mut PgConnection,
         id: &JobId,
         next: &JobId,
-    ) -> Result<(), aula_cloud_store::Failure> {
+    ) -> Result<(), Failure> {
         sqlx::query!("UPDATE exports SET job = $1 WHERE job = $2", next.key(), id.key())
             .execute(change)
             .await?;
@@ -137,10 +142,10 @@ fn drawn(line: &str) -> Option<i64> {
 }
 
 /// Writes the file `name` of a video in `folder`.
-async fn get(bucket: &Bucket, name: &str, folder: &Path) -> Result<(), Failure> {
-    let object = bucket.get(&file(name), None).await.map_err(lost)?;
+async fn get(bucket: &Bucket, name: &str, folder: &Path) -> Result<(), BuildFailure> {
+    let object = bucket.get(&file_key(name), None).await.map_err(lost)?;
     let Some(Object { body, .. }) = object else {
-        return Err(Failure::stopped(format!("the bucket has no file {name}")));
+        return Err(BuildFailure::stopped(format!("the bucket has no file {name}")));
     };
     let mut written = File::create_new(folder.join(name)).await?;
     io::copy(&mut body.into_async_read(), &mut written).await?;
@@ -149,11 +154,14 @@ async fn get(bucket: &Bucket, name: &str, folder: &Path) -> Result<(), Failure> 
 }
 
 /// The JSON file `key` of the bucket.
-async fn json<T: serde::de::DeserializeOwned>(bucket: &Bucket, key: &str) -> Result<T, Failure> {
+async fn json<T: serde::de::DeserializeOwned>(
+    bucket: &Bucket,
+    key: &str,
+) -> Result<T, BuildFailure> {
     let text = bucket.text(key).await.map_err(lost)?;
-    serde_json::from_str(&text).map_err(Failure::stopped)
+    serde_json::from_str(&text).map_err(BuildFailure::stopped)
 }
 
-fn lost(error: aula_cloud_store::Failure) -> Failure {
-    Failure::stopped(causes(&*error))
+fn lost(error: Failure) -> BuildFailure {
+    BuildFailure::stopped(causes(&*error))
 }

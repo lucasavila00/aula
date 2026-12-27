@@ -12,7 +12,7 @@ use axum::http::{HeaderName, HeaderValue, header};
 use axum::response::{IntoResponse as _, Response};
 
 use super::WebApp;
-use super::view::{View, head, missing};
+use super::view::{View, missing, page_head};
 use crate::answer::Failure;
 
 /// The most bytes of a file that the page shows.
@@ -69,7 +69,7 @@ async fn page(view: &View, place: Place) -> Result<CodeProps, Reply> {
     }
     let mut props = CodeProps {
         bar: view.bar_of_project(&project),
-        head: head(&["Code", &project.name]),
+        head: page_head(&["Code", &project.name]),
         project: view.head_of(&project).await?,
         location: None,
         branches: Vec::new(),
@@ -119,7 +119,7 @@ async fn page(view: &View, place: Place) -> Result<CodeProps, Reply> {
         (path, None)
     };
     let repo = project.address.to_string();
-    props.location = Some(CodeLocation { repo, at, path: Some(folder), file });
+    props.location = Some(CodeLocation { repo, r#ref: at, path: Some(folder), file });
     props.branches = branches;
     Ok(props)
 }

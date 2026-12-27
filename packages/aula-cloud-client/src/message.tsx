@@ -1,4 +1,4 @@
-// The one look of what a person wrote: a comment on a video, and a message of a thread. The text is first. The
+// The one look of what a person wrote: an issue on a video, and a message of a thread. The text is first. The
 // person and the day are below it, small and grey. The actions are icons at the end of the row.
 import { Button } from "@cloudflare/kumo";
 import type { Icon } from "@phosphor-icons/react";
@@ -12,7 +12,7 @@ import { CodeId } from "./videos.tsx";
 /** One item of a list of messages. */
 export const ITEM = "border-b border-kumo-hairline last:border-b-0";
 
-/** The box with a line at its left, below a comment: its answers, or the paragraph that it is about. */
+/** The box with a line at its left, below an issue or a comment: its answers, or the paragraph that it is about. */
 export const BELOW = "border-l-2 border-kumo-hairline pl-3";
 
 /** The quiet line: the person and the day, then what the message did. A long email is cut, so the day stays beside
@@ -24,7 +24,7 @@ export function Byline({
   mark,
 }: {
   readonly said: Pick<Message, "person" | "platform" | "time">;
-  /** The id of the comment or of the thread, in code mode. */
+  /** The id of the issue or of the thread, in code mode. */
   readonly id?: string | null | undefined;
   readonly did?: ReactNode | null | undefined;
   readonly mark?: ReactNode | null | undefined;

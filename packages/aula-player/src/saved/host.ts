@@ -22,7 +22,7 @@ import type { ClockCapability, HttpCapability } from "aula-engine/capability";
 import type { ChapterTimes, PlayerVideo, VideoTimes } from "aula-engine/contract";
 
 import { assetResponse, type AssetStore, checkedFile } from "../asset-cache.ts";
-import { getScenesMemoized, slideChapter, still as paintStill } from "../render/render-task.ts";
+import { getScenesMemoized, slideChapter, paintStill } from "../render/render-task.ts";
 import { type PageStart, videoOf } from "../page-start.ts";
 import type { BitmapsCapability } from "../render/bitmaps.ts";
 import type { ScreenCapability } from "../render/screen-gate.ts";

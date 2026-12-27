@@ -18,7 +18,7 @@ use aula_stage::{Chapter, Header, Narration, Options};
 /// The place of the call: this test file and line.
 macro_rules! here {
     () => {
-        aula_stage::Place::new(file!(), line!(), column!())
+        aula_stage::Location::new(file!(), line!(), column!())
     };
 }
 

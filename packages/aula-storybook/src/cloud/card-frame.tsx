@@ -28,7 +28,7 @@ async function picturePage(): Promise<string> {
   return URL.createObjectURL(new Blob([page], { type: "text/html" }));
 }
 
-/** What the chat does with the message of a comment. */
+/** What the chat does with the message of the person. */
 const CHAT: Record<"refuses" | "takes" | "waits", CardActions["say"]> = {
   refuses: async () => false,
   takes: async () => true,
@@ -46,7 +46,7 @@ const VIDEO_OF: Record<"builds" | "failed" | "plays" | "refused" | "waits", () =
   waits: () => new Promise(() => undefined),
 };
 
-/** The cards. With `second`, a card presses the comment button of its player when it opens. */
+/** The cards. With `second`, a card presses the write button of its player when it opens. */
 export function CardFrame({
   cards,
   chat,

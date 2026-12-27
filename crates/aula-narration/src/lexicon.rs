@@ -15,11 +15,12 @@
 
 use aula_contract::NarrationLanguage;
 use aula_diagnostic::{Diagnostic, Location};
+use aula_stage::SayPart;
 use aula_voice_g2p::spoken::{self, Language, OPENING, Said, Sure, is_end_mark, marks};
 use serde::Deserialize;
 use ts_rs::TS;
 
-use crate::say::{SayPart, SpokenPart};
+use crate::say::SpokenPart;
 use crate::text::Reader;
 
 /// The symbols of the phonemes of a language: those that its neural G2P writes. Each is of the token

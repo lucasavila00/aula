@@ -9,7 +9,7 @@ use aula_cloud_contract::{
     WatchPath,
 };
 use aula_cloud_store::bucket::{Bucket, Object};
-use aula_cloud_store::stored::file as key;
+use aula_cloud_store::stored::file_key;
 use aula_contract::Start;
 use aula_site::{View, content_type};
 use axum::body::Body;
@@ -209,7 +209,7 @@ async fn video_page(
     Played { aula, player }: Played,
 ) -> Result<Response, Failure> {
     let app = server.settings.app_url.url.clone();
-    let start = Start { files: format!("{app}{folder}"), app, player, comment: None, fills: None };
+    let start = Start { files: format!("{app}{folder}"), app, player, takes: None, fills: None };
     let full = players::player(&server.store.bucket, &aula).await?.full;
     let html = players::page(server, &aula, &full, &start).await?;
     let mut answer = html.into_response();
@@ -244,12 +244,12 @@ async fn stored(
 ) -> Result<Response, Failure> {
     let (mut answer, kind) = match file {
         VideoFile::Picture => {
-            let picture = whole(bucket, headers, &key(name)).await?;
+            let picture = whole(bucket, headers, &file_key(name)).await?;
             let picture = picture.ok_or_else(|| format!("the bucket has no picture {name}"))?;
             (picture, HeaderValue::from_static("image/png"))
         }
         VideoFile::Stored(file) => {
-            let answer = ranged(bucket, headers, &key(name), name, file.size).await?;
+            let answer = ranged(bucket, headers, &file_key(name), name, file.size).await?;
             (answer, HeaderValue::from_str(&file.kind)?)
         }
     };

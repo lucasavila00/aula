@@ -1,9 +1,9 @@
 //! Declarations: an animation that the engine implements in Rust tells the recorder what it
 //! does, so that the recorder stores the animation one time and not a look for each frame.
 //!
-//! At `begin`, the animation puts one [`Segment`] for each leaf that it changes in the
+//! At `begin`, the animation puts one [`DeclaredSegment`] for each leaf that it changes in the
 //! [`Outbox`] of the stage. The engine gives the outbox to its frame sink. A segment has a
-//! [`Clock`] and the lag of the leaf (`a` and `b`): the progress of the leaf at a time is
+//! [`DeclaredClock`] and the lag of the leaf (`a` and `b`): the progress of the leaf at a time is
 //! `rate(clamp(a × clock − b))`, and the sampler of the scene computes the leaf from it.
 //!
 //! **Clocks.** The engine makes one root clock for each animation of a play ([`Outbox::root`]):
@@ -19,7 +19,7 @@
 use std::cell::Cell;
 
 use crate::geometry::P;
-use crate::mobject::{Kind as NodeKind, Mob, Style};
+use crate::mobject::{Kind, Mob, Style};
 use crate::path::Path;
 use crate::rate::Rate;
 
@@ -35,7 +35,7 @@ pub enum Parent {
 
 /// A clock: its value is `rate(clamp(a × parent − b, 0, 1))`.
 #[derive(Clone, Debug)]
-pub struct Clock {
+pub struct DeclaredClock {
     /// Its id: the clocks of a chapter are 0, 1, 2, … in the order that they are made.
     pub id: u32,
     /// What it follows.
@@ -50,7 +50,7 @@ pub struct Clock {
 
 /// What a segment does to its leaf, from `u` = 0 to `u` = 1.
 #[derive(Clone, Debug)]
-pub enum Kind {
+pub enum DeclaredKind {
     /// Each point goes from its place in `start` to its place in `end`: on a straight line
     /// (`arc` 0) or on an arc of `arc` radians ([`crate::anim::along_arc`]); the style goes on a
     /// line from `from` to `to`. The two paths have the same subpaths and curves. Between its two
@@ -113,7 +113,7 @@ pub enum Kind {
     },
 }
 
-/// The part of a path that a [`Kind::Partial`] shows at `u`.
+/// The part of a path that a [`DeclaredKind::Partial`] shows at `u`.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Window {
     /// Manim `Create`: the part 0 to `u`.
@@ -141,7 +141,7 @@ impl Window {
 
 /// One leaf that a declared animation changes.
 #[derive(Clone, Debug)]
-pub struct Segment {
+pub struct DeclaredSegment {
     /// The leaf.
     pub leaf: Mob,
     /// The mark of the animation on the leaf ([`Mob::owner`]); never 0.
@@ -158,7 +158,7 @@ pub struct Segment {
     /// The rate function of the leaf: `u = rate(clamp(a × clock − b, 0, 1))`.
     pub rate: Rate,
     /// What it does.
-    pub kind: Kind,
+    pub kind: DeclaredKind,
 }
 
 thread_local! {
@@ -175,9 +175,9 @@ pub struct Outbox {
     pub(crate) clock: Option<u32>,
     /// The clocks made in the chapter so far.
     made: u32,
-    clocks: Vec<Clock>,
-    segments: Vec<Segment>,
-    /// The ids of the routes that the objects of the segments follow ([`Kind::Along`]).
+    clocks: Vec<DeclaredClock>,
+    segments: Vec<DeclaredSegment>,
+    /// The ids of the routes that the objects of the segments follow ([`DeclaredKind::Along`]).
     routes: Vec<usize>,
     /// An animation changes an object that the sink must read on each step ([`Outbox::reads_steps`]).
     reads_steps: bool,
@@ -220,7 +220,7 @@ impl Outbox {
     fn make(&mut self, parent: Parent, a: f64, b: f64, rate: Rate) -> u32 {
         let id = self.made;
         self.made += 1;
-        self.clocks.push(Clock { id, parent, a, b, rate });
+        self.clocks.push(DeclaredClock { id, parent, a, b, rate });
         id
     }
 
@@ -234,19 +234,19 @@ impl Outbox {
         leaf: &Mob,
         (clock, a, b): (u32, f64, f64),
         rate: &Rate,
-        kind: Kind,
+        kind: DeclaredKind,
     ) -> u32 {
         let token = TOKENS.with(|t| {
             let next = t.get().wrapping_add(1).max(1);
             t.set(next);
             next
         });
-        if leaf.is_camera_frame() && !matches!(kind, Kind::Morph { arc: 0.0, .. }) {
+        if leaf.is_camera_frame() && !matches!(kind, DeclaredKind::Morph { arc: 0.0, .. }) {
             self.reads_steps = true;
             return token;
         }
         self.reads_steps |= self.read == Some(leaf.id());
-        self.segments.push(Segment {
+        self.segments.push(DeclaredSegment {
             leaf: leaf.clone(),
             token,
             writes: leaf.writes(),
@@ -293,7 +293,7 @@ impl Outbox {
     }
 
     /// Takes the clocks and the segments declared since the last call.
-    pub fn take(&mut self) -> (Vec<Clock>, Vec<Segment>) {
+    pub fn take(&mut self) -> (Vec<DeclaredClock>, Vec<DeclaredSegment>) {
         self.routes.clear();
         self.reads_steps = false;
         (std::mem::take(&mut self.clocks), std::mem::take(&mut self.segments))
@@ -324,10 +324,8 @@ fn folds(path: &Path) -> impl Iterator<Item = bool> + '_ {
 /// loop has only its three points.
 pub(crate) fn same_form(leaf: &Mob, a: &Path, b: &Path) -> bool {
     match leaf.node().kind {
-        NodeKind::Points => return false,
-        NodeKind::Image(_) | NodeKind::Loop(_)
-            if a.subpaths.first().is_none_or(|s| s.curves.len() < 2) =>
-        {
+        Kind::Points => return false,
+        Kind::Image(_) | Kind::Loop(_) if a.subpaths.first().is_none_or(|s| s.curves.len() < 2) => {
             return false;
         }
         _ => {}
@@ -347,7 +345,7 @@ pub(crate) fn same_form(leaf: &Mob, a: &Path, b: &Path) -> bool {
 /// Whether the recorder can draw a part of `leaf` from its path: it is not a point cloud, a
 /// picture or a loop (which have no part), and it has a curve.
 pub(crate) fn drawable(leaf: &Mob, path: &Path) -> bool {
-    !matches!(leaf.node().kind, NodeKind::Points | NodeKind::Image(_) | NodeKind::Loop(_))
+    !matches!(leaf.node().kind, Kind::Points | Kind::Image(_) | Kind::Loop(_))
         && path.subpaths.iter().any(|s| !s.curves.is_empty())
 }
 

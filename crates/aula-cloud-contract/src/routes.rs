@@ -5,7 +5,7 @@
 
 use aula_inertia::UNLIMITED;
 
-use crate::typescript::File as Declaration;
+use crate::typescript::Declaration;
 #[allow(clippy::wildcard_imports, reason = "the rows name most of the types")]
 use crate::*;
 
@@ -112,10 +112,12 @@ aula_inertia::routes! {
         action "/actions/download/stop" => STOP_DOWNLOAD(body: DownloadAction);
         action "/actions/download/move-to-top" => MOVE_DOWNLOAD_TO_TOP(body: DownloadAction);
 
-        // The comments and the threads.
-        action "/actions/comment/write" => WRITE_COMMENT(body: WriteComment);
-        action "/actions/comment/close" => CLOSE_COMMENT(body: CloseComment);
-        action "/actions/comments/closed" => SHOW_CLOSED_COMMENTS(body: ShowClosedComments);
+        // The issues of the published videos, and the threads of the drafts.
+        page "/projects/{address}/issues" => ISSUES(path: ProjectPath) -> IssuesProps;
+        action "/actions/issue/write" => WRITE_ISSUE(body: WriteIssue);
+        action "/actions/issue/close" => CLOSE_ISSUE(body: CloseIssue);
+        action "/actions/issues/show" => SHOW_ISSUES(body: ShowIssues);
+        action "/actions/issues/closed" => SHOW_CLOSED_ISSUES(body: ShowClosedIssues);
         action "/actions/thread/start" => START_THREAD(body: StartThread);
         action "/actions/thread/write" => WRITE_MESSAGE(body: WriteMessage);
 

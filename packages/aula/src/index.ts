@@ -58,31 +58,40 @@ export { TRACKS } from "aula-engine";
 export { endsSentence, matchesGlob, projectFindings, rulesOf, playlistFindings } from "./rules.ts";
 export { checkThemePart, themePartProblems } from "./theme.ts";
 
-// All the types, also those of aula-engine. A new type needs no line here: only a new module does. When two
-// modules have a type with the same name, the compiler reports it: give one of them another name.
-export type * from "./animations.ts";
-export type * from "./braces.ts";
-export type * from "./card.ts";
-export type * from "./chapter-run.ts";
-export type * from "./colors.ts";
-export type * from "./engine.ts";
-export type * from "./geometry.ts";
-export type * from "./graph.ts";
-export type * from "./graphing.ts";
-export type * from "./logo.ts";
-export type * from "./mobjects.ts";
-export type * from "./pointcloud.ts";
-export type * from "./rates.ts";
-export type * from "./rules.ts";
-export type * from "./run-engine.ts";
-export type * from "./tables.ts";
-export type * from "./text-layouts.ts";
-export type * from "./theme.ts";
-export type * from "./thumbnail.ts";
-export type * from "./utils.ts";
-export type * from "./vector-field.ts";
-export type * from "./video.ts";
-export type * from "aula-engine/types";
-// aula-engine has a value with the name of this type, and pointcloud.ts has a function with the name of the type `Point`.
+// The types that the code of this repository imports from `@beff/aula`. The build of the package adds all the types of
+// all the modules, also those of aula-engine (scripts/build.ts).
 export type { Lazy } from "./thumbnail.ts";
-export type { Point } from "aula-engine/types";
+export type { FontFile, LazyVideo, ResolvedPlaylist, ResolvedRoot, ResolvedVideo, VideoInputs } from "./video.ts";
+export type {
+  Asset,
+  AssetsCapability,
+  HighlightCapability,
+  Lexicon,
+  NarrationLanguage,
+  ProjectFacts,
+  Rect,
+  RegionFact,
+  RunStorageCapability,
+  TexCapability,
+  TextFact,
+  TimedParagraph,
+} from "aula-engine";
+export type { Card, Leaf, OpenMove, ParagraphOptions, Pronounce, SayTimelineItem, TimelineItem } from "./engine.ts";
+export type {
+  ChapterFacts,
+  NoOptions,
+  // No code here uses it: it is for the rules that a project writes.
+  ObjectFact,
+  ParagraphFacts,
+  Report,
+  Rule,
+  // `declare module "@beff/aula"` of a theme package adds its rules to it.
+  RuleOptions,
+  RuleOptionsOf,
+  Stage,
+  TimedChapter,
+  VideoFacts,
+} from "./rules.ts";
+export type { Captions, Theme, ThemePart } from "./theme.ts";
+// Two modules have this name: this line says which one the package gives it to.
+export type { Point } from "aula-engine";

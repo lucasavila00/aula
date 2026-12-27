@@ -4,7 +4,7 @@ import { engine } from "./run-engine.ts";
 import {
   type Animation,
   type MathTexMobject,
-  type ShapeStyle,
+  type StyleOptions,
   DOWN,
   MED_SMALL_BUFF,
   MathTex,
@@ -20,7 +20,7 @@ import {
   split,
   sub,
 } from "./engine.ts";
-import type { Point, RawMobject } from "aula-engine";
+import type { Point, MobjectHandle } from "aula-engine";
 import { FadeIn, GrowFromCenter, AnimationGroup } from "./animations.ts";
 import { Line } from "./geometry.ts";
 
@@ -36,7 +36,7 @@ export interface PutAtTipOptions {
 export class BraceMobject extends Mobject {
   readonly #tip: number;
 
-  constructor(handle: RawMobject, tip: number) {
+  constructor(handle: MobjectHandle, tip: number) {
     super(handle);
     this.#tip = tip;
   }
@@ -87,7 +87,7 @@ export class BraceMobject extends Mobject {
 export type Brace = BraceMobject;
 
 /** The options of Brace (Manim's keyword arguments). */
-export interface BraceOptions extends ShapeStyle {
+export interface BraceOptions extends StyleOptions {
   buff?: number | null | undefined;
   /** Larger values make the straight parts longer and the curves shorter. */
   sharpness?: number | null | undefined;
@@ -156,7 +156,7 @@ export class BraceLabelMobject extends Mobject {
   readonly #fontSize: number;
 
   constructor(
-    handle: RawMobject,
+    handle: MobjectHandle,
     parts: { brace: BraceMobject; label: Mobject },
     o: { braceDirection: Point; labelConstructor: LabelConstructor; fontSize: number },
   ) {

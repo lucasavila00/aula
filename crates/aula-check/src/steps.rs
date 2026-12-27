@@ -53,6 +53,9 @@ pub struct ThumbnailDrawn {
     pub diagnostics: Vec<Diagnostic>,
     /// The name of each picture of the scene.
     pub pictures: Vec<String>,
+    /// The module that has its `AulaThumbnail` call, from the root of the tree of the modules.
+    #[ts(optional = nullable)]
+    pub module: Option<String>,
 }
 
 /// The texts to draw. A scene shows one paragraph after the other. All the paragraphs of a video have one text size.
@@ -158,6 +161,11 @@ pub struct ListedVideo {
     /// The place of its `AulaVideo` call, from the root of the tree of the modules.
     #[ts(type = "Location")]
     pub place: Location,
+    /// The module whose code made the `AulaVideo` call, from the same root: `place` is in a kit when a function of a kit
+    /// has the call.
+    pub module: String,
+    /// Whether its playlist or its library gives it a theme.
+    pub entry_theme: bool,
     /// The number of its chapters, with no title card.
     pub chapters: u32,
     /// The id of its narrator, as its author wrote it.

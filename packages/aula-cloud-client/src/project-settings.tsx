@@ -7,7 +7,7 @@ import { useAction } from "aula-inertia/react";
 import { type FormEvent, useId, useState } from "react";
 
 import type { CloudInertiaCapability } from "./capabilities.ts";
-import { DoneBy } from "./done-by.tsx";
+import { DoneByLine } from "./done-by.tsx";
 import { type ProjectHead, projectErrorsParser, type TopBarData, type Visibility } from "./generated/contract.ts";
 import { DeleteDialog } from "./kumo/artifacts/artifacts-actions.tsx";
 import { Part } from "./part.tsx";
@@ -165,14 +165,14 @@ function WhoCanWatch({
       />
       <Text variant="secondary" id={about}>
         {MEANS[visibility]}
-        {visibilitySet != null && <DoneBy what="Set" by={visibilitySet} />}
+        {visibilitySet != null && <DoneByLine what="Set" by={visibilitySet} />}
         {level !== "admin" && <span className="block">{ONLY_ADMIN}</span>}
       </Text>
       <LayerDialog.Alert open={asks} onOpenChange={setAsks} dismissDisabled={change.pending}>
         <LayerDialog.Content size="sm">
           <LayerDialog.Title>{ASKS[asked]?.title(name)}</LayerDialog.Title>
           <LayerDialog.Description>{MEANS[asked]}</LayerDialog.Description>
-          <LayerDialog.Body>Its drafts and its comments stay private.</LayerDialog.Body>
+          <LayerDialog.Body>Its drafts, its issues and its comments stay private.</LayerDialog.Body>
           <LayerDialog.Actions dismissLabel="Cancel">
             <LayerDialog.Action variant="primary" loading={change.pending} onClick={() => set(asked)}>
               {ASKS[asked]?.button}

@@ -264,6 +264,6 @@ export const REACT: ReactPart = {
 
 /** Runs `change` (a call of the island, or an event of the viewer), and shows its result in the
  * React part at once. */
-export const shown = (change: () => void): void => {
+export const showSync = (change: () => void): void => {
   flushSync(change);
 };

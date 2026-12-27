@@ -1,4 +1,4 @@
-// The videos of a listed project for a person with no sign-in, in the lists of aula-ui: no menu, no draft and no comment.
+// The videos of a listed project for a person with no sign-in, in the lists of aula-ui: no menu, no draft and no issue.
 import type { Capabilities } from "@beff/diy";
 import { navigate } from "aula-inertia/react";
 import { Playlists } from "aula-ui/playlist";

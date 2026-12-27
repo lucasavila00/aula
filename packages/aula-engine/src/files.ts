@@ -26,7 +26,7 @@ export interface Assets {
 export type AssetsCapability = Capability<"assets", Assets>;
 
 /** Source code for `Highlight`. */
-export interface SourceCode {
+interface SourceCode {
   readonly code: string;
   /** A language name or file extension. Null: plain text. */
   readonly language: string | null | undefined;

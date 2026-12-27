@@ -96,7 +96,7 @@ export type PageView = ViewName | "list";
 /** The state at the start: the list loads, and the id `name` of the page's URL is chosen, paused
  * (null: no video is chosen), in the view `view`. When the list comes, a page of the list chooses
  * no video. */
-export const start = (name: string | null | undefined, view: ViewName): Open => ({
+export const startProject = (name: string | null | undefined, view: ViewName): Open => ({
   kind: "open",
   list: { kind: "loading" },
   chosen: name == null ? { kind: "none" } : { kind: "chosen", name, play: false },
@@ -186,7 +186,7 @@ export function next(state: ProjectState, event: ProjectEvent, labelOf: ViewLabe
       const url = event.name;
       if (state.list.kind === "loading") {
         // The list comes later, and chooses the video of the URL then.
-        const after: Open = { ...start(url, event.view), site: state.site };
+        const after: Open = { ...startProject(url, event.view), site: state.site };
         return { state: after, effects: reshow(state, after) };
       }
       const shown = shownAt(state.list.listing, url);

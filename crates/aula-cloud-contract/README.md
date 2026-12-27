@@ -17,7 +17,7 @@ types, and the program of this crate writes them as TypeScript with `aula-typesc
 
 The crate also has seven answers of the MCP server: those to the cards of the videos in a chat, of the tools
 `show` (`Shown`) and `watch` (`Watched`), and those of the tools `errors` (`BuildErrors`), `warnings`
-(`BuildWarnings`), `comments` (`ProjectComments`), `threads` (`DraftThreads`) and `narration_urls`
+(`BuildWarnings`), `issues` (`ProjectIssues`), `threads` (`DraftThreads`) and `narration_urls`
 (`NarrationUrls`).
 
 ## Change a page or an action

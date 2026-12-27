@@ -50,6 +50,7 @@ const picture = m.Image(photo, { height: 3 });
 | `import-form` | An import with the wrong `with`, an import of a name from JSON or from a picture, a clip, a sound or a font, an import of a value from a file of types (`.d.ts`), or `require()` ([What an import finds](./runtime.md#what-an-import-finds)). |
 | `module-error` | A module that aula cannot load: a syntax error, a package that is not in `node_modules` or that does not give the file, a module of Node, an import of a name that the module does not export, or a CommonJS module. |
 | `asset-path` | A value that is not an imported file, for example a string. |
+| `asset-not-imported` | `aula build-cloud`: a chapter shows a file that no import of the chapter, its video or its theme reaches. |
 | `asset-kind` | The wrong kind for the call. |
 | `asset-missing` | The file is gone since the import. |
 | `asset-file` | The file is too large, or aula refuses its content. |

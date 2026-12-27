@@ -17,7 +17,7 @@
 use serde::Deserialize;
 
 use crate::chapter::Chapter;
-use crate::text::Place;
+use aula_diagnostic::Location;
 
 /// The length of a stretch of a chapter, where it starts and its chapter line.
 #[derive(Clone, Debug, PartialEq, Deserialize)]
@@ -29,7 +29,7 @@ pub struct Stretch {
     /// The item where it starts: for a silence, the heading or the paragraph before it, or the
     /// move that the narration waits for; for a still picture, the move that starts it (the
     /// heading of the chapter for the chapter start).
-    pub place: Option<Place>,
+    pub place: Option<Location>,
 }
 
 /// The paragraph that speaks the most words.
@@ -40,7 +40,7 @@ pub struct Paragraph {
     /// The seconds of its speech.
     pub seconds: f64,
     /// Its `paragraph` item.
-    pub place: Option<Place>,
+    pub place: Option<Location>,
 }
 
 /// The pace of one chapter, or of a video ([`Pace::video`]).
@@ -128,7 +128,7 @@ fn longer(best: Option<Stretch>, next: Stretch) -> Option<Stretch> {
 impl Chapter {
     /// The render pass: for each paragraph that the narrator counted, the words that it spoke,
     /// the seconds of its speech and its `paragraph` item.
-    pub(crate) fn paragraph_words(&self) -> Vec<(usize, f64, Option<Place>)> {
+    pub(crate) fn paragraph_words(&self) -> Vec<(usize, f64, Option<Location>)> {
         self.written
             .paragraphs
             .iter()
@@ -161,7 +161,7 @@ impl Chapter {
                 .sum()
         };
         // The item of cue `k`: the heading of the chapter, or its paragraph.
-        let item = |k: usize| -> Option<Place> {
+        let item = |k: usize| -> Option<Location> {
             match k {
                 0 => self.written.place.clone(),
                 _ => self.written.paragraphs.get(k - 1).and_then(|p| p.place.clone()),
@@ -171,7 +171,7 @@ impl Chapter {
             self.cues[k].words.first().map_or(self.cues[k].speech_start_frame, |w| w.start_frame)
         };
         // The silences between the speech of the cues, in audio samples, with their items.
-        let mut gaps: Vec<(i64, i64, Option<Place>)> = vec![];
+        let mut gaps: Vec<(i64, i64, Option<Location>)> = vec![];
         if !self.cues.is_empty() {
             gaps.push((0, speech_start(0), item(0)));
         }
@@ -210,9 +210,10 @@ impl Chapter {
                 longer(longest, Stretch { seconds: seconds(w.frames), at, place: w.place.clone() });
         }
         // The picture changes at the chapter start (the card) and at each move start.
-        let changes: Vec<(i64, Option<Place>)> = std::iter::once((0, self.written.place.clone()))
-            .chain(self.starts.iter().copied().zip(self.start_places.iter().cloned().map(Some)))
-            .collect();
+        let changes: Vec<(i64, Option<Location>)> =
+            std::iter::once((0, self.written.place.clone()))
+                .chain(self.starts.iter().copied().zip(self.start_places.iter().cloned().map(Some)))
+                .collect();
         let mut still = None;
         for (i, (start, place)) in changes.iter().enumerate() {
             let end = changes.get(i + 1).map_or(total, |c| c.0);

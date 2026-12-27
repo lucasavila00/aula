@@ -10,7 +10,6 @@ import {
   type Diagnostic,
   fault,
   type Host,
-  type MediaSource,
   type PreviewDrawn,
   type SceneDrawn,
   type SceneFile,
@@ -20,23 +19,22 @@ import {
 /** What a step on a chapter gives, and its files. */
 export interface ChapterMade {
   value: ChapterRead | readonly Diagnostic[] | ChapterDrawn | SceneDrawn | PreviewDrawn;
-  /** With `keeps` as `files`: the scene, then each picture and each clip that it shows. With `scene` and `pictures`: the
-   * scene, then the file of each of its pictures. */
+  /** With `keeps` as `files`: the scene. With `scene` and `pictures`: the scene, then the file of each of its pictures. */
   bytes?: Uint8Array[] | null | undefined;
 }
 
 /** True for a file that a chapter shows: a picture or a clip, not a font. */
 const isShown = (path: string): boolean => takesFile("m.Image", path) || takesFile("embed", path);
 
-/** `host` with its `media` wrapped to keep the source of each picture and clip that it reads. */
-function recordingHost(host: Host, files: Map<string, MediaSource>): Host {
+/** `host` with its `media` wrapped to keep the path of each picture and clip that it reads. */
+function recordingHost(host: Host, shown: Set<string>): Host {
   const media = host.media;
   if (media == null) return host;
   return {
     ...host,
     media: (file) => {
       const source = media(file);
-      if (source != null && isShown(file)) files.set(file, source);
+      if (source != null && isShown(file)) shown.add(file);
       return source;
     },
   };
@@ -50,9 +48,9 @@ export const sceneBytes = ({ bytes, pictures }: SceneFile): { pictures: string[]
 
 /** Draws `chapter` of `project` on its narration. */
 function drawn(project: ResolvedVideo, chapter: number, { narration, keeps }: ChapterDrawing, host: Host): ChapterMade {
-  const media = new Map<string, MediaSource>();
+  const shown = new Set<string>();
   const { ok, value, diagnostics } = renderChapter(project, chapter, {
-    host: keeps === "files" ? recordingHost(host, media) : host,
+    host: keeps === "files" ? recordingHost(host, shown) : host,
     narration,
     scene: keeps !== "timeline",
   });
@@ -63,8 +61,7 @@ function drawn(project: ResolvedVideo, chapter: number, { narration, keeps }: Ch
     const { pictures, bytes } = sceneBytes(scene ?? fault(`no scene of chapter ${String(chapter)}`));
     return { value: { diagnostics, timeline, pictures }, bytes };
   }
-  const files = [...media.values()].map((file) => new Uint8Array(file.read()));
-  return { value: { diagnostics, timeline, pace }, bytes: scene == null ? [] : [scene.bytes, ...files] };
+  return { value: { diagnostics, timeline, pace, shown: [...shown] }, bytes: scene == null ? [] : [scene.bytes] };
 }
 
 /** Does `step` on its chapter of `project`, whose other chapters need no load. */

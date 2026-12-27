@@ -216,7 +216,7 @@ aula build out --prebuilt --speech-server "https://videos.example.com/speech/<se
 
 - For a voice of aula-cloud, an admin of the install makes the URL. No other person can make it, and this computer has no other way to speak the voice. Without the option, the error is `voice-not-live`: ask the person to get a URL from an admin.
 - The URL is a secret. Do not write it in a file of the project. The commands do not print it, and the code of a video does not get it.
-- The server can take money for each sentence. The command keeps each sentence in the asset cache, and does not ask for it again.
+- The server can take money for each sentence. The command keeps each sentence in the asset cache, and does not ask for it again while [the file is there](#files).
 - An error of the server is `speech-server`, with the text of the server. A sentence that the server refuses is `sentence-refused`. A voice that is not in the list of the server is `voice-not-on-server`.
 
 ## player
@@ -251,6 +251,15 @@ aula build-cloud <out> --language <language> --cloud <origin> --speech-server <u
 ## Files
 
 - The asset cache is `~/.cache/aula/assets/`. `AULA_CACHE` moves it. Its folder `cdn/` has the files that aula downloads. The first command that times or narrates downloads the narrator (about 20 MB).
+- aula removes old results from the asset cache. The background process does it when it starts, and then every 10 minutes. It removes the files that no command used for the time of the table. When a folder is still too large, it removes the files with the oldest last use. A file with a use in the last 2 days always stays, and aula makes a file again when a command needs it.
+
+  | Folder | What it has | A file goes after | The largest size |
+  | --- | --- | --- | --- |
+  | `aula-speech/` | The speech of each sentence | 90 days | 10 GB |
+  | `aula-times/` | The predicted time of each sentence | 30 days | 500 MB |
+  | `aula-measured/` | The measured times of the speech | 30 days | 500 MB |
+
+- The files of `cdn/` stay. To remove them, delete the folder: the next command downloads what it needs.
 - A download that fails stops the command. Run the command again.
 - In CI, cache the asset folder between runs:
 
@@ -315,7 +324,7 @@ A code that is not in this list is a rule of the theme. The rules of the method 
 | Engine limits | `limit-group-depth`, `limit-animation-depth`, `limit-curves`, `limit-shapes`, `limit-recording`, `limit-scene`, `limit-memory`, `sentence-too-long` |
 | Slides | `slide-empty` |
 | Narration | `empty-title`, `title-no-spoken`, `heading-no-spoken`, `paragraph-no-spoken`, `cue-no-spoken`, `pronounce-word`, `pronounce-empty`, `pronounce-error`, `lexicon-reading`, `lexicon-shape`, `lexicon-key`, `lexicon-empty-reading`, `g2p-read-error` |
-| Video, files, fonts | `id-invalid`, `id-duplicate`, `link-id-missing`, `link-id-invalid`, `link-id-duplicate`, `thumbnail-missing`, `thumbnail-invalid`, `drawing-invalid`, `chapter-static-import`, `voice-unknown`, `voice-language`, `track-unknown`, `voice-download`, `pause-invalid`, `no-aula-json`, `bad-aula-json`, `bad-entry`, `no-chapter`, `import-missing`, `import-not-literal`, `import-outside`, `import-kind`, `import-form`, `module-error`, `asset-path`, `asset-kind`, `asset-missing`, `asset-file`, `font-file`, `unknown-font`, `missing-font-weight`, `missing-font-italic` |
+| Video, files, fonts | `id-invalid`, `id-duplicate`, `link-id-missing`, `link-id-invalid`, `link-id-duplicate`, `thumbnail-missing`, `thumbnail-invalid`, `drawing-invalid`, `chapter-static-import`, `voice-unknown`, `voice-language`, `track-unknown`, `voice-download`, `pause-invalid`, `no-aula-json`, `bad-aula-json`, `bad-entry`, `no-chapter`, `import-missing`, `import-not-literal`, `import-outside`, `import-kind`, `import-form`, `module-error`, `asset-path`, `asset-not-imported`, `asset-kind`, `asset-missing`, `asset-file`, `font-file`, `unknown-font`, `missing-font-weight`, `missing-font-italic` |
 | Commands | `wrong-argument`, `show-open-move`, `not-listed`, `version-mismatch`, `not-enough-memory`, `ffmpeg-stopped` |
 
 These codes are bugs of aula, not of the video. Report them with the chapter line: `engine-error`, `engine-part-tape`, `engine-stopped`, `paragraph-no-cue`, `narration-speech-mismatch`, `narration-error`, `g2p-not-loaded`, `g2p-load-error`, `tts-error`, `tts-g2p`, `warp-error`, `music-error`, `music-load`, `task-in-task`.

@@ -36,6 +36,10 @@ pub struct ChapterDrawn {
     /// The pace.
     #[ts(type = "Pace | null", optional = nullable)]
     pub pace: Option<aula_stage::Pace>,
+    /// With `keeps` as `files`: the pictures and the clips that it shows, by their paths from the root of the tree of the
+    /// modules.
+    #[ts(optional = nullable)]
+    pub shown: Option<Vec<String>>,
 }
 
 /// One chapter of a check, as its runs give it.
@@ -403,6 +407,8 @@ pub struct SnapshotChapter {
     pub script: Vec<Cue>,
     /// Its clips.
     pub clips: Vec<Clip>,
+    /// The pictures and the clips that it shows, by their paths from the root of the tree of the modules.
+    pub shown: Vec<String>,
 }
 
 /// The bytes of a video of a snapshot.
@@ -421,6 +427,6 @@ pub struct SnapshotBytes {
 pub struct ChapterBytes {
     /// Its scene.
     pub scene: Vec<u8>,
-    /// Each file that it shows: the pictures and the clips.
-    pub files: Vec<Vec<u8>>,
+    /// The SHA-256 of each file that it shows: the pictures and the clips.
+    pub files: Vec<[u8; 32]>,
 }

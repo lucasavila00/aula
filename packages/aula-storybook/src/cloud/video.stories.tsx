@@ -1,8 +1,8 @@
 // The Video page of the aula-cloud web app: a video link stays on the app, with the top bar and the
 // video in a frame. The bar has the playlist of the video, and for a draft its state and the way to
 // it. Look at the page at 1920 px, 1280 px, 768 px and 390 px: the ends of the bar line up with the player, and no button
-// goes away. The stories of a comment have the video of the happy path, which has the page with the typical comments and
-// the dialog **New comment**.
+// goes away. The stories of an issue have the video of the happy path, which has the page with the typical issues and
+// the dialog **New issue**.
 import type { Meta, StoryObj } from "@storybook/react-vite";
 
 import { screen, userEvent, within } from "storybook/test";
@@ -25,12 +25,12 @@ import {
   videoLongEmail,
   videoLostParagraph,
   videoManyClosed,
-  videoManyComments,
-  videoNoComment,
+  videoManyIssues,
+  videoNoIssue,
   videoOfDraft,
 } from "../happy-path/data.ts";
 import { modeOf } from "../happy-path/overview.tsx";
-import { nextParagraph, openComment, VideoPage } from "../happy-path/video-page.tsx";
+import { nextParagraph, openWriting, VideoPage } from "../happy-path/video-page.tsx";
 import { done, PageStory, storyCapabilities } from "./inertia.tsx";
 import { paintPlayer } from "./paint-player.ts";
 
@@ -51,35 +51,35 @@ export const OfPublishedDraft: Story = { args: videoOfPublishedDraft, play: pain
 export const OfClosedDraft: Story = { args: videoOfClosedDraft, play: paintPlayer };
 
 /** The page of the video of the happy path, with the props `of`. */
-const withComments = (of: typeof video, more?: Partial<Story> | null | undefined): Story => ({
+const withVideo = (of: typeof video, more?: Partial<Story> | null | undefined): Story => ({
   args: videoTypical,
   render: (_, { globals }) => <VideoPage of={of} mode={modeOf(globals)} />,
   ...more,
 });
-/** Presses the button that shows the closed comments. */
+/** Presses the button that shows the closed issues. */
 const showClosed: NonNullable<Story["play"]> = async ({ canvasElement }) => {
   await userEvent.click(within(canvasElement).getByRole("button", { name: /^Show \d+ closed$/ }));
 };
 const withClosed = (of: typeof video): Story =>
-  withComments(of, {
+  withVideo(of, {
     render: (_, { globals }) => <VideoPage of={of} mode={modeOf(globals)} post={done} />,
     play: showClosed,
   });
-/** The closed comments, after the open ones: one that a person closed, and two that a version fixed. */
-export const ClosedComments = withClosed(video);
-/** The first page of 120 closed comments. */
-export const ManyClosedComments = withClosed(videoManyClosed);
-/** The closed comments on the draft and on the published video, in one list. */
-export const ClosedCommentsOfDraft = withClosed(videoOfDraft);
-export const NoComment = withComments(videoNoComment);
-/** Twenty comments. */
-export const ManyComments = withComments(videoManyComments);
-/** A comment whose paragraph is not in the video any more. */
-export const LostParagraph = withComments(videoLostParagraph);
-/** Two comments on one paragraph, of a person with a long email. */
-export const LongEmail = withComments(videoLongEmail);
+/** The closed issues, after the open ones: one that a person closed, and two that a draft fixed. */
+export const ClosedIssues = withClosed(video);
+/** The first page of 120 closed issues. */
+export const ManyClosedIssues = withClosed(videoManyClosed);
+/** The closed issues on the published video, below the video of the draft. */
+export const ClosedIssuesOfDraft = withClosed(videoOfDraft);
+export const NoIssue = withVideo(videoNoIssue);
+/** Twenty issues. */
+export const ManyIssues = withVideo(videoManyIssues);
+/** An issue whose paragraph is not in the video any more. */
+export const LostParagraph = withVideo(videoLostParagraph);
+/** Two issues on one paragraph, of a person with a long email. */
+export const LongEmail = withVideo(videoLongEmail);
 /** After a click on a paragraph far down in the list: the page is at the video, with the button that goes back. */
-export const WentToParagraph = withComments(videoManyComments, {
+export const WentToParagraph = withVideo(videoManyIssues, {
   play: async ({ canvasElement }) => {
     const button = within(canvasElement)
       .getAllByRole("button", { name: /^Go to / })
@@ -88,45 +88,45 @@ export const WentToParagraph = withComments(videoManyComments, {
     if (button != null) await userEvent.click(button);
   },
 });
-/** The comments below the video of a draft: those on the draft, then those on the published video. The draft closes
+/** The lists below the video of a draft: the comments on the draft, then the issues on the published video. The draft closes
  * the first one, changes the paragraph of the second one, and keeps that of the third one. */
-export const CommentsOfDraft = withComments(videoOfDraft);
-/** The dialog that closes a comment with an answer. */
-export const CloseCommentOpen = withComments(video, {
+export const WritingOnDraft = withVideo(videoOfDraft);
+/** The dialog that closes an issue with an answer. */
+export const CloseIssueOpen = withVideo(video, {
   play: async ({ canvasElement }) => {
     const [button] = within(canvasElement).getAllByRole("button", { name: "Close" });
     if (button != null) await userEvent.click(button);
   },
 });
-/** The dialog **New comment** with a paragraph of many lines. */
-export const NewCommentLongParagraph = withComments(video, {
+/** The dialog **New issue** with a paragraph of many lines. */
+export const NewIssueLongParagraph = withVideo(video, {
   play: async ({ canvasElement }) => {
-    await openComment(canvasElement);
+    await openWriting(canvasElement);
     await nextParagraph(4);
   },
 });
-/** The dialog **New comment** after **Save** with no text. The server gives the error. */
-export const NewCommentNoText = withComments(video, {
+/** The dialog **New issue** after **Save** with no text. The server gives the error. */
+export const NewIssueNoText = withVideo(video, {
   render: (_, { globals }) => (
     <VideoPage
       of={video}
       mode={modeOf(globals)}
       post={async (_action, _body, options) => {
-        options?.onError?.({ text: "Write the comment." } satisfies TextErrors);
+        options?.onError?.({ text: "Write what must change." } satisfies TextErrors);
       }}
     />
   ),
   play: async ({ canvasElement }) => {
-    await openComment(canvasElement);
+    await openWriting(canvasElement);
     await nextParagraph(1);
-    await userEvent.type(screen.getByRole("textbox", { name: "Comment" }), " ");
+    await userEvent.type(screen.getByRole("textbox", { name: "What must change?" }), " ");
     await userEvent.click(screen.getByRole("button", { name: "Save" }));
   },
 });
-/** The dialog of the comment button on the video of a draft: it writes a comment on the draft. */
-export const NewCommentOnDraftOpen = withComments(videoOfDraft, {
+/** The dialog of the write button on the video of a draft: it writes a comment on the draft. */
+export const NewCommentOnDraftOpen = withVideo(videoOfDraft, {
   play: async ({ canvasElement }) => {
-    await openComment(canvasElement);
+    await openWriting(canvasElement);
   },
 });
 /** The dialog **Share** of a private project. */

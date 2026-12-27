@@ -9,7 +9,7 @@ use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, SystemTime};
 use std::{env, iter};
 
 use aula_daemon::{Commands, Daemon};
@@ -61,6 +61,7 @@ fn run(socket: &Path) -> Result<i32, Box<dyn Error>> {
         place: Place::beside(socket),
         idle: IDLE,
         give_back,
+        now: SystemTime::now,
     };
     daemon.serve(listener, io::stderr())?;
     Ok(0)

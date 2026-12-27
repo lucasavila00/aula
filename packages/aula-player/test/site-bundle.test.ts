@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 
-import type { BedMix, Listing, SiteList, Video } from "aula-engine";
+import type { BedMix, Listing, SiteList, SiteListVideo } from "aula-engine";
 
 import type { PageStart } from "../src/page-start.ts";
 import { siteFiles } from "../src/site-bundle.ts";
@@ -27,7 +27,7 @@ const HOSTED: SiteList["hosted"] = [
   },
 ];
 
-const VIDEOS: Video[] = [
+const VIDEOS: SiteListVideo[] = [
   {
     id: "a",
     title: "A",

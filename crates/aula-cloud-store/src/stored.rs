@@ -64,7 +64,7 @@ pub struct SiteFile {
 }
 
 /// The key of the file `name` of a video.
-pub fn file(name: &str) -> String {
+pub fn file_key(name: &str) -> String {
     format!("{FILES}/{name}")
 }
 

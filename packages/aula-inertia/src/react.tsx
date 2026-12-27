@@ -3,16 +3,12 @@
 
 import { printErrors } from "@beff/client";
 import type { Capabilities, Capability } from "@beff/diy";
-import type { RequestPayload, Router as InertiaRouter, VisitHelperOptions, VisitOptions } from "@inertiajs/core";
+import type { RequestPayload, Router, VisitHelperOptions, VisitOptions } from "@inertiajs/core";
 import { type MouseEvent, type ReactNode, useState } from "react";
 
-import { type App, type BodyOf, type Decl, href, type Link as LinkOf, type PropsOf } from "./index.ts";
+import { type App, type BodyOf, type Decl, href, type PageLink, type PropsOf } from "./index.ts";
 
-/** The options of a visit, as Inertia's router takes them. */
-export type RouterOptions = VisitOptions;
-
-/** The options of a post, as Inertia's router takes them. */
-export type PostOptions = VisitHelperOptions;
+export type { VisitOptions };
 
 /** A link that a server gave as text. */
 interface ServerLink {
@@ -22,18 +18,18 @@ interface ServerLink {
   readonly search?: null | undefined;
 }
 
-/** What `Link` and `navigate` take: a link that the web app makes, or one of the server, which stays as it is. */
-type Target<D extends Decl> = (LinkOf<D> & { readonly href?: null | undefined }) | ServerLink;
+/** What `InertiaLink` and `navigate` take: a link that the web app makes, or one of the server, which stays as it is. */
+type Target<D extends Decl> = (PageLink<D> & { readonly href?: null | undefined }) | ServerLink;
 
 /** The visits and the actions of the app `D`. */
 export interface Inertia<D extends Decl> {
-  href(link: LinkOf<D>): string;
-  visit(url: string, options?: RouterOptions | null | undefined): void;
+  href(link: PageLink<D>): string;
+  visit(url: string, options?: VisitOptions | null | undefined): void;
   /** Posts the body of an action. The promise ends when the visit ends (Inertia's `onFinish`). */
   post<Path extends keyof D["actions"] & string>(
     action: Path,
     body: BodyOf<D, Path>,
-    options?: PostOptions | null | undefined,
+    options?: VisitHelperOptions | null | undefined,
   ): Promise<void>;
 }
 
@@ -41,7 +37,7 @@ export interface Inertia<D extends Decl> {
 export type InertiaCapability<D extends Decl> = Capability<"inertia", Inertia<D>>;
 
 /** The part of Inertia's router that the capability uses. */
-export type Router = Pick<InertiaRouter, "visit" | "post">;
+export type InertiaRouter = Pick<Router, "visit" | "post">;
 
 /** The fields of a body, as the payload of Inertia's router. */
 function payloadOf(body: unknown): RequestPayload {
@@ -50,7 +46,7 @@ function payloadOf(body: unknown): RequestPayload {
 
 /** The capability, over Inertia's router. Only the entry calls it. `router.post` returns nothing:
  * the promise of `post` ends in its `onFinish`, after the caller's own `onFinish`. */
-export function inertia<D extends Decl>(app: App<D>, router: Router): Inertia<D> {
+export function inertia<D extends Decl>(app: App<D>, router: InertiaRouter): Inertia<D> {
   return {
     href: (link) => href(app, link),
     visit: (url, options) => {
@@ -92,7 +88,7 @@ function urlOf<D extends Decl>(capabilities: Capabilities<InertiaCapability<D>>,
 }
 
 /** An `<a>` with the URL of the link. A plain click visits the page. The props are the link. */
-export function Link<D extends Decl>(props: LinkProps<D>) {
+export function InertiaLink<D extends Decl>(props: LinkProps<D>) {
   const { capabilities, children, onClick, href: _href, to: _to, params: _params, search: _search, ...anchor } = props;
   const url = urlOf(capabilities, props);
   return (
@@ -116,7 +112,7 @@ export function useAction<D extends Decl, Path extends keyof D["actions"] & stri
   capabilities: Capabilities<InertiaCapability<D>>,
   path: Path,
 ): {
-  readonly submit: (body: BodyOf<D, Path>, options?: PostOptions | null | undefined) => Promise<void>;
+  readonly submit: (body: BodyOf<D, Path>, options?: VisitHelperOptions | null | undefined) => Promise<void>;
   readonly pending: boolean;
 } {
   const [pending, setPending] = useState(false);
@@ -134,7 +130,7 @@ export function useAction<D extends Decl, Path extends keyof D["actions"] & stri
 export function navigate<D extends Decl>(
   capabilities: Capabilities<InertiaCapability<D>>,
   target: Target<D>,
-  options?: RouterOptions | null | undefined,
+  options?: VisitOptions | null | undefined,
 ): void {
   capabilities.inertia.visit(urlOf(capabilities, target), options);
 }

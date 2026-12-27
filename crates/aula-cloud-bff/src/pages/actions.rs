@@ -4,11 +4,11 @@
 //! Publish and Close can be refused because the page is old: the page of the draft then says why.
 
 use aula_cloud_contract::{
-    ArchiveProject, BranchPath, BuildAction, BuildPath, COMMIT_VIDEO, CloseComment, CloseDraft,
+    ArchiveProject, BranchPath, BuildAction, BuildPath, COMMIT_VIDEO, CloseDraft, CloseIssue,
     CreateProject, ProjectErrors, ProjectPath, PublishDraft, RenameDraft, RenameProject,
     RestartBuild, RetryBuild, SetCodeMode, SetLevel, SetShowArchived, SetVisibility, ShowActivity,
-    ShowBuilds, ShowClosedComments, ShowCommits, ShowNarrationUrls, ShowPeople, ShowProjects,
-    ShowWarnings, StartThread, TextErrors, ThreadChange, VideoQuery, WATCH, WriteComment,
+    ShowBuilds, ShowClosedIssues, ShowCommits, ShowNarrationUrls, ShowPeople, ShowProjects,
+    ShowWarnings, StartThread, TextErrors, ThreadChange, VideoQuery, WATCH, WriteIssue,
     WriteMessage, is_page,
 };
 use aula_cloud_s2s_contract::{CommitId, NoBuild};
@@ -25,13 +25,12 @@ use super::drafts::{commits_page, draft_href, draft_page};
 use super::listed::home_page;
 use super::narration_urls::narration_urls_page;
 use super::people::people_page;
-use super::projects::videos_page;
 use super::video::{VideoAt, no_video, video_page};
 use super::view::{View, drafts_href, home, missing, project_href};
 use super::{Visitor, WebApp};
 use crate::answer::Failure;
 use crate::builds;
-use crate::comments::{ClosedPage, CommentText, NewComment};
+use crate::issues::{ClosedPage, NewIssue, WrittenText};
 use crate::levels::Allowed;
 use crate::records::clean_name;
 use crate::server::Server;
@@ -192,30 +191,30 @@ pub async fn publish(
     }
 }
 
-/// Writes a comment on a paragraph of a version. The page `back` shows why the text is refused.
-pub async fn write_comment(
+/// Writes an issue on a paragraph of a version. The page `back` shows why the text is refused.
+pub async fn write_issue(
     app: WebApp,
     view: View,
     _: Request,
-    body: WriteComment,
+    body: WriteIssue,
 ) -> Result<Reply, Reply> {
-    let WriteComment { address, commit, video, chapter, number, text, back } = body;
+    let WriteIssue { address, commit, video, chapter, number, text, back } = body;
     let project = view.unarchived(&address).await?;
     let back = page_of(&app, &back)?;
-    let text = match CommentText::parse(&text, "Write the comment.") {
+    let text = match WrittenText::parse(&text, "Write what must change.") {
         Ok(text) => text,
         Err(why) => return Ok(text_refused(back, why.to_owned())),
     };
     let versions = app.server.store.versions(&project.id).await?;
     let commit = CommitId::parse(&commit).filter(|commit| version_at(&versions, commit).is_some());
-    let commit = commit.ok_or_else(|| bad("a comment is on a published version"))?;
+    let commit = commit.ok_or_else(|| bad("an issue is on a published version"))?;
     let by = Actor::web(&view.person.id);
-    let comment = NewComment { commit: &commit, chapter: &chapter, number, text: &text, by };
+    let issue = NewIssue { commit: &commit, chapter: &chapter, number, text: &text, by };
     let site = app.server.site_of(&project.id, commit.as_str()).await?;
     let written = match site.as_ref().and_then(|site| site.video(&video)) {
         Some(video) => {
             let said = app.server.said(video).await?;
-            app.server.write_comment(&project, &said, comment).await?
+            app.server.write_issue(&project, &said, issue).await?
         }
         None => None,
     };
@@ -225,20 +224,20 @@ pub async fn write_comment(
     }
 }
 
-/// Closes a comment, with why. The page `back` shows why the text is refused.
-pub async fn close_comment(
+/// Closes an issue, with why. The page `back` shows why the text is refused.
+pub async fn close_issue(
     app: WebApp,
     view: View,
     _: Request,
-    body: CloseComment,
+    body: CloseIssue,
 ) -> Result<Reply, Reply> {
     let project = view.unarchived(&body.address).await?;
     let back = page_of(&app, &body.back)?;
-    let text = match CommentText::parse(&body.text, "Write why you close the comment.") {
+    let text = match WrittenText::parse(&body.text, "Write why you close the issue.") {
         Ok(text) => text,
         Err(why) => return Ok(text_refused(back, why.to_owned())),
     };
-    app.server.close_comment(&project, &body.comment, &text, &view.person.id).await?;
+    app.server.close_issue(&project, &body.issue, &text, &view.person.id).await?;
     Ok(redirect(back))
 }
 
@@ -282,7 +281,7 @@ async fn write_in_thread(
     let project = view.unarchived(address).await?;
     is_draft(branch)?;
     let back = page_of(app, back)?;
-    let text = match CommentText::parse(text, NO_MESSAGE) {
+    let text = match WrittenText::parse(text, NO_MESSAGE) {
         Ok(text) => text,
         Err(why) => return Ok(text_refused(back, why.to_owned())),
     };
@@ -293,20 +292,15 @@ async fn write_in_thread(
     }
 }
 
-/// The page of a video or of a project, with a page of its closed comments.
-pub async fn show_closed_comments(
+/// The page of a video, with a page of its closed issues.
+pub async fn show_closed_issues(
     _: WebApp,
     view: View,
     _: Request,
-    body: ShowClosedComments,
+    body: ShowClosedIssues,
 ) -> Result<Reply, Reply> {
-    let ShowClosedComments { address, link, cursor } = body;
+    let ShowClosedIssues { link, cursor } = body;
     let shown = Some(ClosedPage { cursor: cursor.as_deref() });
-    let Some(link) = link else {
-        let path = ProjectPath { address };
-        let page = videos_page(&view, &path, shown).await?;
-        return Ok(page_at(&aula_cloud_contract::PROJECT, &path, &(), &page));
-    };
     let query = VideoQuery { at: None };
     let asked = VideoAt::read(&view.server, &link, view.person.in_web_app()).await?;
     let page = video_page(&view, &asked.ok_or_else(no_video)?, &query, shown).await?;

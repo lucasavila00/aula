@@ -1,11 +1,14 @@
 // The texts and the links that the pages of the web app write from their data. No I/O and no React.
 
-import type { Link } from "aula-inertia";
+import type { PageLink } from "aula-inertia";
 
 import type { CloudDecl } from "./app.ts";
 import { clockOf } from "./clock.ts";
 import type { Calendar } from "./calendar.ts";
-import type { BuildRow, ChapterChange, Comment, Finding, Platform, VideoChange } from "./generated/contract.ts";
+import type { BuildRow, ChapterChange, Finding, OpenIssue, Platform, VideoChange } from "./generated/contract.ts";
+
+/** An issue, in each list of issues. */
+export type Issue = Omit<OpenIssue, "place">;
 
 /** What the link reads of a place in the code browser. */
 type LinkLocation = {
@@ -18,7 +21,7 @@ type LinkLocation = {
 
 /** The link of the code browser at a place: the tree and blob paths of GitHub, with the ref before
  * the path. The tab Commits has the link of the page of the commits of a branch. */
-export const codeLink = (address: string, location: LinkLocation): Link<CloudDecl> => {
+export const codeLink = (address: string, location: LinkLocation): PageLink<CloudDecl> => {
   if (location.view === "create") return { to: "/projects/{address}", params: { address } };
   const ref = location.ref == null || location.ref === "" ? "main" : location.ref;
   if (location.tab === "commits") {
@@ -132,4 +135,4 @@ export const actorOf = ({ person, platform }: { readonly person: string; readonl
   platform === "mcp" ? `${person}'s agent` : person;
 
 /** The paragraph that the video does not have any more. */
-export const oldParagraph = ({ paragraph }: Pick<Comment, "paragraph">): string => `The sentence was: “${paragraph}”`;
+export const oldParagraph = ({ paragraph }: Pick<Issue, "paragraph">): string => `The sentence was: “${paragraph}”`;

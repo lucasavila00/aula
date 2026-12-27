@@ -42,11 +42,12 @@ pub(crate) fn fields(value: &impl Serialize) -> serde_json::Result<Fields> {
 
 /// The page of an answer.
 #[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
 pub(crate) struct PageObject<'a> {
     pub(crate) component: &'a str,
     pub(crate) props: Fields,
     pub(crate) url: &'a str,
     pub(crate) version: &'a str,
-    #[serde(rename = "onceProps", skip_serializing_if = "Option::is_none")]
-    pub(crate) once: Option<Once>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) once_props: Option<Once>,
 }

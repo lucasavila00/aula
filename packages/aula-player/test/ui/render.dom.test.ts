@@ -7,7 +7,7 @@ import { type Choices, viewer } from "../../src/settings.ts";
 import { Writes } from "../../src/writes.ts";
 import { listen, render, type UiDom, uiDom } from "../../src/ui/render.ts";
 import type { UiEvent, UiState } from "../../src/ui/state.ts";
-import { started as start } from "../fixtures/voices.ts";
+import { started } from "../fixtures/voices.ts";
 
 // The hand-written render of the player island (render.ts): the bar, the captions button and
 // line, the toast, the context menu and the controls. The settings menu, the dialog
@@ -24,11 +24,11 @@ beforeEach(() => {
 });
 
 /** The start state with `change`. */
-const state = (change: Partial<UiState>): UiState => ({ ...start("en"), ...change });
+const state = (change: Partial<UiState>): UiState => ({ ...started("en"), ...change });
 
 /** The start state with the choices `choices`. */
 const choosing = (choices: Partial<Choices>, change: Partial<UiState>): UiState =>
-  state({ settings: { ...start("en").settings, ...choices }, ...change });
+  state({ settings: { ...started("en").settings, ...choices }, ...change });
 
 test("a click on a control of the bar is an event; a click out of the settings button is an 'outside click'", () => {
   const events: UiEvent[] = [];
@@ -98,7 +98,7 @@ test("the toast shows its text, and is empty with none", () => {
 
 /** The state of a video that plays, with `changes` to its controls. */
 const playingWith = (changes: Partial<UiState["controls"]>): UiState => {
-  const base = start("en");
+  const base = started("en");
   return { ...base, chosen: true, controls: { ...base.controls, playing: true, ...changes } };
 };
 
@@ -115,7 +115,7 @@ test("a move of the mouse while the controls show writes nothing to the DOM", ()
 
 test("the center buttons work once a video is chosen; the full screen button shows only where the browser has the API", () => {
   const writes = new Writes();
-  render(dom, start("en"), writes);
+  render(dom, started("en"), writes);
   expect([dom.centerPlay.disabled, dom.back.disabled, dom.forward.disabled]).toEqual([true, true, true]);
   expect(dom.fullscreen.hidden).toBe(true);
   render(dom, state({ chosen: true, canFullscreen: true }), writes);
@@ -302,7 +302,7 @@ test("a missing element of the UI is an error", () => {
 test("the mode of the page is the `data-mode` of the root (#1214)", () => {
   const writes = new Writes();
   const root = document.documentElement;
-  const dark = { videoValues: { ...start("en").videoValues, mode: "dark" as const } };
+  const dark = { videoValues: { ...started("en").videoValues, mode: "dark" as const } };
   render(dom, choosing({}, dark), writes);
   expect(root.getAttribute("data-mode")).toBe("dark");
   render(dom, choosing({ mode: viewer("light") }, dark), writes);

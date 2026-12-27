@@ -7,7 +7,7 @@ Each narrator speaks at its own speed. So a paragraph starts at another second f
 | **The place:** the chapter, and the number of the paragraph in it | Links, stored data and messages between programs | No |
 | **The time:** for example 4:10 | People: what they see and say | Yes |
 
-1. A link, a comment and each other record of a point in a video have the place. The first paragraph of a chapter is 1.
+1. A link, an issue and each other record of a point in a video have the place. The first paragraph of a chapter is 1.
 2. The player opens a place at the start of the paragraph, with the narrator of the viewer.
 3. A person sees the time of the narrator that they hear. Where no player is on the page, it is the first narrator of the video. When the program cannot know the time, it shows none.
 4. When a person gives a time, the program finds the place first, and then uses only the place.

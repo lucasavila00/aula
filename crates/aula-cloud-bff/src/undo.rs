@@ -1,4 +1,4 @@
-//! The undo of an agent: it archives a comment on a video or a thread of a draft that it wrote. `docs/adr/55-an-agent-can-undo-only-its-own-action.md`
+//! The undo of an agent: it archives an issue on a video or a thread of a draft that it wrote. `docs/adr/55-an-agent-can-undo-only-its-own-action.md`
 //! has the rules.
 
 use aula_cloud_store::activity::{Action, Actor, Draft, OnDraft, record};
@@ -8,8 +8,8 @@ use aula_cloud_store::projects::{Project, Unarchived, lock};
 use crate::answer::Failure;
 use crate::server::Server;
 
-/// Who wrote a text: the columns `person` and `platform`, whether its comment or its thread is archived, and whether
-/// a person closed its comment with an answer.
+/// Who wrote a text: the columns `person` and `platform`, whether its issue or its thread is archived, and whether
+/// a person closed its issue with an answer.
 struct Author {
     person: PersonId,
     platform: String,
@@ -22,7 +22,7 @@ fn is_own(person: &PersonId, texts: &[Author]) -> bool {
     texts.iter().all(|text| text.person == *person && text.platform == "mcp")
 }
 
-/// What an id names: a comment on a video, or a thread of a draft.
+/// What an id names: an issue on a video, or a thread of a draft.
 struct Written {
     what: &'static str,
     /// The line of the activity for its archive.
@@ -30,7 +30,7 @@ struct Written {
 }
 
 impl Server {
-    /// Archives the comment or the thread `id` for the agent of `person`, and gives which one it is, or says
+    /// Archives the issue or the thread `id` for the agent of `person`, and gives which one it is, or says
     /// why not.
     pub async fn undo(
         &self,
@@ -40,7 +40,7 @@ impl Server {
     ) -> Result<Result<&'static str, String>, Failure> {
         let Some(Written { what, action }) = self.written(project, id).await? else {
             return Ok(Err(format!(
-                "the project has no comment and no thread {id}: give an id that comments or threads gives"
+                "the project has no issue and no thread {id}: give an id that issues or threads gives"
             )));
         };
         let mut change = self.store.database.begin().await?;
@@ -53,7 +53,7 @@ impl Server {
             Author,
             r#"SELECT created_by AS "person!: PersonId", platform AS "platform!", archived_at IS NOT NULL AS "archived!",
                       closed_by IS NOT NULL AS "closed_by_person!"
-               FROM comments WHERE id = $1
+               FROM issues WHERE id = $1
                UNION ALL
                SELECT person, platform, archived_at IS NOT NULL, FALSE
                FROM draft_messages JOIN draft_threads ON draft_threads.id = thread WHERE thread = $1"#,
@@ -74,7 +74,7 @@ impl Server {
                 "a person closed the {what} {id} with an answer: the {what} stays, with its answer"
             )));
         }
-        sqlx::query!("UPDATE comments SET archived_at = now() WHERE id = $1", id,)
+        sqlx::query!("UPDATE issues SET archived_at = now() WHERE id = $1", id,)
             .execute(&mut *change)
             .await?;
         sqlx::query!("UPDATE draft_threads SET archived_at = now() WHERE id = $1", id,)
@@ -85,16 +85,16 @@ impl Server {
         Ok(Ok(what))
     }
 
-    /// The comment or the thread `id` of a project.
+    /// The issue or the thread `id` of a project.
     async fn written(&self, project: &Project, id: &str) -> Result<Option<Written>, Failure> {
-        let comment = sqlx::query!(
-            r#"SELECT video, "commit" FROM comments WHERE id = $1 AND project = $2"#,
+        let issue = sqlx::query!(
+            r#"SELECT video, "commit" FROM issues WHERE id = $1 AND project = $2"#,
             id,
             project.id.key(),
         );
-        if let Some(comment) = comment.fetch_optional(&self.store.database).await? {
-            let on = self.on_comment(project, id, &comment.video, &comment.commit).await?;
-            return Ok(Some(Written { what: "comment", action: Action::CommentArchived(on) }));
+        if let Some(issue) = issue.fetch_optional(&self.store.database).await? {
+            let on = self.on_issue(project, id, &issue.video, &issue.commit).await?;
+            return Ok(Some(Written { what: "issue", action: Action::IssueArchived(on) }));
         }
         let thread = sqlx::query!(
             "SELECT branch FROM draft_threads WHERE id = $1 AND project = $2",

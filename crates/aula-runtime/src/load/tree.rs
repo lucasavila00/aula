@@ -1,6 +1,6 @@
 //! The files of the loader: the tree of the project, and what an import names in it.
 
-use std::io;
+use std::io::{self, Read};
 use std::sync::Arc;
 
 use aula_diagnostic::Diagnostic;
@@ -23,7 +23,7 @@ pub struct Tree {
 }
 
 /// What an import names.
-#[derive(Clone)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Named {
     /// A file, by its path in the tree.
     File(String),
@@ -109,6 +109,11 @@ impl Tree {
         }
         let bytes = self.files.read(&self.packages.on_disk(path))?;
         Ok(String::from_utf8_lossy(&bytes).into_owned())
+    }
+
+    /// The file `path`, to read it in parts.
+    pub fn open(&self, path: &str) -> io::Result<Box<dyn Read>> {
+        self.files.open(&self.packages.on_disk(path))
     }
 
     /// What `specifier` names in the module `importer`, or the error of the import. The program and the check of the types

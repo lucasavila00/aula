@@ -8,12 +8,15 @@ use aula_cloud_store::iso;
 use aula_cloud_store::jobs::{self, JobId, JobKind, tell_end};
 use aula_cloud_store::log::{self, Log, QUEUE};
 use aula_cloud_store::projects::{Project, ProjectId, Unarchived};
-use aula_cloud_store::records::{Build, StateColumn};
+use aula_cloud_store::records::StateColumn;
 use aula_contract::{Finding, SiteVideo};
 use chrono::{DateTime, Utc};
+use sha2::{Digest as _, Sha256};
+use sqlx::PgConnection;
 
 use crate::answer::Failure;
 use crate::pages::downloads::file_href;
+use crate::pages::view::Passed;
 use crate::paging::{Asked, asked, page_after};
 use crate::server::Server;
 
@@ -159,52 +162,117 @@ fn captions_of(column: &str) -> Captions {
     }
 }
 
+/// Writes a new request and its job. `None`: another request with the same `content` is there.
+async fn new_export(
+    change: &mut PgConnection,
+    project: &Project,
+    passed: &Passed,
+    video: &SiteVideo,
+    options: &Options,
+    content: &str,
+    by: Actor<'_>,
+) -> Result<Option<Export>, Failure> {
+    let (id, job) = (ExportId::new(), JobId::of_export());
+    let Options { narrator, height, fps, captions } = options;
+    sqlx::query!(
+        "INSERT INTO jobs (id, kind, project, asked_by, platform, state, created_at, queued_at)
+         VALUES ($1, $2, $3, $4, $5, 'queued', now(), now())",
+        job.key(),
+        JobKind::Export as JobKind,
+        project.id.key(),
+        by.person.key(),
+        by.column(),
+    )
+    .execute(&mut *change)
+    .await?;
+    let written = sqlx::query!(
+        "INSERT INTO exports (id, job, build, video, narrator, height, fps, captions, content, asked_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, now()) ON CONFLICT (content) DO NOTHING",
+        id.as_str(),
+        job.key(),
+        passed.build.id.key(),
+        video.id,
+        narrator,
+        height,
+        fps,
+        column(*captions),
+        content,
+    )
+    .execute(&mut *change)
+    .await?;
+    if written.rows_affected() == 0 {
+        return Ok(None);
+    }
+    let mut log = Log::new();
+    log.step(QUEUE);
+    log::write(&mut *change, &job, log.news().lines()).await?;
+    Ok(Some(exports!("WHERE exports.id = $1", id.as_str()).fetch_one(&mut *change).await?))
+}
+
 impl Server {
-    /// Asks for the MP4 file of `video` of the build `build`, which passed: the id of the request.
+    /// Asks for the MP4 file of `video` of the build `passed`: the id of the file. When an equal request waits, runs or has its
+    /// file, it is that one.
     pub async fn export(
         &self,
         project: &Unarchived<Project>,
-        build: &Build,
+        passed: &Passed,
         video: &SiteVideo,
         options: &Options,
         by: Actor<'_>,
     ) -> Result<ExportId, Failure> {
-        let (id, job) = (ExportId::new(), JobId::of_export());
+        let content = self.content_of(project, passed, video, options)?;
+        loop {
+            let mut change = self.store.database.begin().await?;
+            let there = exports!("WHERE content = $1 FOR UPDATE OF exports", content)
+                .fetch_optional(&mut *change)
+                .await?;
+            let export = match there {
+                Some(there) if self.answers(&there).await? => there,
+                there => {
+                    if let Some(there) = there {
+                        let id = there.id.as_str();
+                        sqlx::query!("UPDATE exports SET content = NULL WHERE id = $1", id)
+                            .execute(&mut *change)
+                            .await?;
+                    }
+                    let new =
+                        new_export(&mut change, project, passed, video, options, &content, by);
+                    // An equal request came at the same time: the next turn finds its row.
+                    let Some(new) = new.await? else { continue };
+                    new
+                }
+            };
+            let action = Action::ExportRequested(export.named(project, &video.title));
+            record(&mut change, by, &action).await?;
+            change.commit().await?;
+            return Ok(export.id);
+        }
+    }
+
+    /// The hash of all that decides the bytes of a file, and of the project. The play file names each file of the video by its
+    /// hash. The two versions are those of the program that draws the video and of the image with `ffmpeg`.
+    fn content_of(
+        &self,
+        project: &Project,
+        passed: &Passed,
+        video: &SiteVideo,
+        options: &Options,
+    ) -> Result<String, Failure> {
         let Options { narrator, height, fps, captions } = options;
-        let mut change = self.store.database.begin().await?;
-        sqlx::query!(
-            "INSERT INTO jobs (id, kind, project, asked_by, platform, state, created_at, queued_at)
-             VALUES ($1, $2, $3, $4, $5, 'queued', now(), now())",
-            job.key(),
-            JobKind::Export as JobKind,
-            project.id.key(),
-            by.person.key(),
-            by.column(),
-        )
-        .execute(&mut *change)
-        .await?;
-        sqlx::query!(
-            "INSERT INTO exports (id, job, build, video, narrator, height, fps, captions, asked_at)
-             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, now())",
-            id.as_str(),
-            job.key(),
-            build.id.key(),
-            video.id,
-            narrator,
-            height,
-            fps,
-            column(*captions),
-        )
-        .execute(&mut *change)
-        .await?;
-        let export = exports!("WHERE exports.id = $1", id.as_str()).fetch_one(&mut *change).await?;
-        let action = Action::ExportRequested(export.named(project, &video.title));
-        record(&mut change, by, &action).await?;
-        let mut log = Log::new();
-        log.step(QUEUE);
-        log::write(&mut change, &job, log.news().lines()).await?;
-        change.commit().await?;
-        Ok(id)
+        let all = (
+            (project.id.key(), &video.play, &passed.site.aula, &self.web_app.version),
+            (narrator, height, fps, column(*captions)),
+        );
+        Ok(format!("{:x}", Sha256::digest(serde_json::to_vec(&all)?)))
+    }
+
+    /// Whether `export` waits, runs or has its file.
+    async fn answers(&self, export: &Export) -> Result<bool, Failure> {
+        Ok(match export.state {
+            BuildState::Queued | BuildState::Running => true,
+            BuildState::Passed => self.ready(export).await?.is_some(),
+            BuildState::Failed | BuildState::Refused | BuildState::Stopped => false,
+        })
     }
 
     /// The export with the id `id` of any project.

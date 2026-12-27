@@ -1,4 +1,4 @@
-import type { Listing, Playlist, Video, ViewName } from "aula-engine";
+import type { Listing, SiteListPlaylist, SiteListVideo, ViewName } from "aula-engine";
 import { uiStrings } from "../src/ui-catalog/index.ts";
 import { describe, expect, test } from "vitest";
 
@@ -7,27 +7,27 @@ import {
   type ProjectEffect,
   next,
   type Open,
-  start,
+  startProject,
   title,
   type ProjectState,
   type ProjectEvent,
 } from "../src/project-state.ts";
 
-const video = (name: string): Video => ({
+const video = (name: string): SiteListVideo => ({
   id: name,
   title: `The ${name}`,
   description: null,
   chapters: 2,
   thumbnail: `https://site.example/aula-mix/${name}.png`,
 });
-const playlist = (id: string, videos: Video[]): Playlist => ({
+const playlist = (id: string, videos: SiteListVideo[]): SiteListPlaylist => ({
   id,
   title: `The ${id} playlist`,
   description: null,
   videos,
 });
 const SITE = "The site";
-const listing = (root: Listing["root"], ...all: Playlist[]): Listing => ({
+const listing = (root: Listing["root"], ...all: SiteListPlaylist[]): Listing => ({
   root,
   title: SITE,
   description: null,
@@ -64,12 +64,12 @@ const open = (state: ProjectState): Open => {
 };
 
 /** The module's files, listed as a library, and `b` chosen by a click on the landing page. */
-const chosenB = (): Open => open(run(start(null, "video"), listed(LIBRARY, SITE), { type: "chose", name: "b" }));
+const chosenB = (): Open => open(run(startProject(null, "video"), listed(LIBRARY, SITE), { type: "chose", name: "b" }));
 
 /** One state of each kind of list and choice, and the crashed state. */
 const states = (): ProjectState[] => {
-  const opening = start(null, "video");
-  return [opening, start("b", "video"), chosenB(), { kind: "crashed" }];
+  const opening = startProject(null, "video");
+  return [opening, startProject("b", "video"), chosenB(), { kind: "crashed" }];
 };
 
 /** The open states of `states`. */
@@ -128,13 +128,13 @@ describe("the rules, for each state and each event", () => {
 
 describe("the choice when the list comes", () => {
   test("an id of the page's URL that is not in the list is chosen as it is: its build shows it", () => {
-    const step = next(start("c", "video"), listed(LIBRARY, SITE), EN_LABELS);
+    const step = next(startProject("c", "video"), listed(LIBRARY, SITE), EN_LABELS);
     expect(step.state).toMatchObject({ chosen: { kind: "chosen", name: "c", play: false } });
     expect(step.effects).toContainEqual({ kind: "choose", name: "c", play: false });
   });
 
   test("an empty list at the root chooses no video", () => {
-    const empty = next(start(null, "video"), listed(EMPTY, SITE), EN_LABELS);
+    const empty = next(startProject(null, "video"), listed(EMPTY, SITE), EN_LABELS);
     expect(empty.state).toMatchObject({ list: { kind: "listed", listing: EMPTY }, chosen: { kind: "none" } });
     expect(empty.effects).toEqual([
       { kind: "show", listing: EMPTY },
@@ -169,7 +169,7 @@ describe("the URL and the title", () => {
   });
 
   test("a URL change before the list comes: the list chooses the video of the new URL", () => {
-    const moved = next(start("b", "video"), { type: "url changed", name: "a", view: "video" }, EN_LABELS);
+    const moved = next(startProject("b", "video"), { type: "url changed", name: "a", view: "video" }, EN_LABELS);
     expect(moved.effects).toEqual([]);
     expect(next(moved.state, listed(LIBRARY, SITE), EN_LABELS).state).toMatchObject({
       chosen: { kind: "chosen", name: "a" },
@@ -178,7 +178,7 @@ describe("the URL and the title", () => {
   });
 
   test("with no site title (no site bundle), the page keeps its title", () => {
-    const state = run(start("b", "video"), listed(LIBRARY, null));
+    const state = run(startProject("b", "video"), listed(LIBRARY, null));
     expect(title(state, EN_LABELS)).toBeNull();
     expect(effects(state, { type: "chose", name: "a" })).toEqual([{ kind: "choose", name: "a", play: true }]);
   });
@@ -186,16 +186,16 @@ describe("the URL and the title", () => {
 
 describe("the title of the page", () => {
   test("is the title of the video or the playlist of the URL, or the site's title for the landing page", () => {
-    expect(title(run(start("b", "video"), listed(LIBRARY, SITE)), EN_LABELS)).toBe("The b");
-    expect(title(run(start(null, "video"), listed(LIBRARY, SITE)), EN_LABELS)).toBe(SITE);
-    expect(title(run(start("t", "video"), listed(LIBRARY, SITE)), EN_LABELS)).toBe("The t playlist");
-    expect(title(run(start(null, "video"), listed(TWO, SITE)), EN_LABELS)).toBe("The s playlist");
+    expect(title(run(startProject("b", "video"), listed(LIBRARY, SITE)), EN_LABELS)).toBe("The b");
+    expect(title(run(startProject(null, "video"), listed(LIBRARY, SITE)), EN_LABELS)).toBe(SITE);
+    expect(title(run(startProject("t", "video"), listed(LIBRARY, SITE)), EN_LABELS)).toBe("The t playlist");
+    expect(title(run(startProject(null, "video"), listed(TWO, SITE)), EN_LABELS)).toBe("The s playlist");
     // A URL of no video in the list: the site's title.
-    expect(title(run(start("c", "video"), listed(LIBRARY, SITE)), EN_LABELS)).toBe(SITE);
+    expect(title(run(startProject("c", "video"), listed(LIBRARY, SITE)), EN_LABELS)).toBe(SITE);
   });
 
   test("is not known while the list loads, and after a crash", () => {
-    expect(title(start("b", "video"), EN_LABELS)).toBeNull();
+    expect(title(startProject("b", "video"), EN_LABELS)).toBeNull();
     expect(title({ kind: "crashed" }, EN_LABELS)).toBeNull();
   });
 });
@@ -205,7 +205,7 @@ describe("the title of the page in Portuguese (#1459)", () => {
     const strings = uiStrings("pt-BR");
     const labelOf = (view: typeof strings.views extends never ? never : keyof typeof strings.views) =>
       strings.views[view];
-    const atB = run(start("b", "video"), listed(TWO, SITE));
+    const atB = run(startProject("b", "video"), listed(TWO, SITE));
     expect(title(atB, labelOf)).toBe("The b");
     const step = next(atB, { type: "url changed", name: "b", view: "article" }, labelOf);
     expect(step.effects).toContainEqual({ kind: "title", text: "The b · Artigo" });
@@ -215,7 +215,7 @@ describe("the title of the page in Portuguese (#1459)", () => {
 
   test("the first title of a page of another view has its label: the host writes only the video's title (#1943)", () => {
     const strings = uiStrings("pt-BR");
-    const step = next(start("b", "article"), listed(TWO, SITE), (view) => strings.views[view]);
+    const step = next(startProject("b", "article"), listed(TWO, SITE), (view) => strings.views[view]);
     expect(step.effects).toContainEqual({ kind: "title", text: "The b · Artigo" });
   });
 });

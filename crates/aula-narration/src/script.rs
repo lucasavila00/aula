@@ -12,14 +12,14 @@ use aula_contract::SpokenSentence;
 use aula_diagnostic::{Diagnostic, Location};
 use aula_script::narration::{self, Kind, Line, Pauses, Spoken, Text, Texts};
 use aula_script::sentences::{Sentence, cue_sentences};
-use aula_stage::Narration;
+use aula_stage::{Narration, SayPart};
 use aula_voice_tts::tokens;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use ts_rs::TS;
 
 use crate::lexicon::{self, FrontEnd, LexiconEntry, Project, spoken_parts};
-use crate::say::{SayPart, SayTexts, SpokenPart, say_texts};
+use crate::say::{SayTexts, SpokenPart, say_texts};
 use crate::sentences::{LongSentence, SENTENCE_WORDS};
 use crate::speech;
 use crate::text::{Reader, sentence_too_long, too_many_phonemes};
@@ -38,7 +38,7 @@ pub struct VideoText {
     /// The seconds of silence between two sentences of a cue.
     sentence_pause_seconds: f64,
     /// The text of each chapter.
-    pub chapters: Vec<ChapterText>,
+    pub chapters: Vec<SpokenChapter>,
 }
 
 /// A text with its place.
@@ -47,6 +47,7 @@ struct SayText {
     #[ts(type = "Location")]
     place: Location,
     /// The parts of the text, in order.
+    #[ts(type = "Array<SayPart>")]
     parts: Vec<SayPart>,
 }
 
@@ -58,20 +59,21 @@ struct LexiconText {
     entries: Vec<LexiconEntry>,
 }
 
-/// The text of a chapter. The default is that of a chapter that did not load.
+/// What the narrator says in a chapter: the heading and the paragraphs of its text. The default is that of a chapter that did not load.
 #[derive(Clone, Debug, Default, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
-pub struct ChapterText {
+pub struct SpokenChapter {
     #[ts(optional = nullable, type = "Location | null")]
     place: Option<Location>,
     /// The parts of the heading, in order.
+    #[ts(type = "Array<SayPart>")]
     heading_parts: Vec<SayPart>,
-    paragraphs: Vec<ParagraphText>,
+    paragraphs: Vec<SpokenParagraph>,
 }
 
-/// The text of a paragraph.
+/// What the narrator says in a paragraph.
 #[derive(Clone, Debug, Deserialize, TS)]
-struct ParagraphText {
+struct SpokenParagraph {
     #[ts(optional = nullable, type = "Location | null")]
     place: Option<Location>,
     /// The seconds of silence after it, when it has a pause of its own.
@@ -316,7 +318,7 @@ impl VideoText {
     /// The written text of each paragraph of each chapter.
     #[must_use]
     pub fn paragraphs(&self) -> Vec<Vec<String>> {
-        let text = |one: &ParagraphText| {
+        let text = |one: &SpokenParagraph| {
             one.says.iter().map(|say| written(&say.parts)).collect::<Vec<_>>().join(" ")
         };
         self.chapters.iter().map(|one| one.paragraphs.iter().map(text).collect()).collect()
@@ -435,14 +437,14 @@ impl SayText {
     }
 }
 
-impl ChapterText {
+impl SpokenChapter {
     /// The heading, then each paragraph.
     fn read(&self, project: &Project, reader: &mut Reader<'_>) -> Part {
         let mut problems = Vec::new();
         let place = self.place.as_ref();
         let said = say(&self.heading_parts, place, project, reader, &mut problems);
         let mut texts = vec![Read { said, place: place.cloned(), pause: None, says: vec![] }];
-        for ParagraphText { place, pause, says } in &self.paragraphs {
+        for SpokenParagraph { place, pause, says } in &self.paragraphs {
             let mut read = Read {
                 said: SayTexts::default(),
                 place: place.clone(),

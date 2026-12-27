@@ -18,8 +18,8 @@ import { type ArticleShell, Article } from "../../src/pages/article.tsx";
 import { ListPage, type ListPageShell } from "../../src/pages/library.tsx";
 import { Side, type SideColumnShell } from "../../src/pages/side.tsx";
 import { Slides, type SlidesViewShell } from "../../src/pages/slides.tsx";
-import { library, playlist, playlistListing, video } from "../fixtures/listing.ts";
-import { pageShell, shown } from "../fixtures/page.ts";
+import { library, playlistOf, playlistListing, video } from "../fixtures/listing.ts";
+import { pageShell, showSync } from "../fixtures/page.ts";
 
 // Each page component renders with a shell that has only the parts that it declares: no context,
 // and no other part of the page. The shell of the page (`pageShell`) gives the parts; each test picks
@@ -36,7 +36,7 @@ const COURSE = playlistListing("Course", [video("intro", "Intro")]);
 /** A page with the loaded video intro of `COURSE`. */
 function loadedPage() {
   const bag = pageShell({ intro: LOADED }, null, [], "en");
-  shown(() => {
+  showSync(() => {
     bag.page.videos(COURSE);
     bag.page.pick("intro");
     bag.page.chapters(
@@ -115,7 +115,7 @@ test("the page of the list renders with only strings, playback and splash", asyn
     playback: shell.playback,
     splash: shell.splash,
   };
-  const listing = library("Aula fixtures", [playlist("basics", "Basics", [video("first", "First")])]);
+  const listing = library("Aula fixtures", [playlistOf("basics", "Basics", [video("first", "First")])]);
   using _ = await renderAt("/basics/video/", "video", () =>
     createElement(ListPage, { shell: only, listing, shown: { kind: "landing" } }),
   );

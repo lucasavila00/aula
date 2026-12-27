@@ -30,7 +30,7 @@ use crate::gate::{Memory, MemoryNow, NO_WORK};
 use crate::isolates::ISOLATE_MEMORY;
 use crate::mp4::{Ffmpeg, PROBE_MEMORY};
 use crate::voice::{SENTENCE_MEMORY, Voice};
-use crate::{Disk, Env, Kept, asset_cache};
+use crate::{Disk, Kept, asset_cache};
 
 /// The allocator of the program.
 #[global_allocator]
@@ -94,12 +94,8 @@ fn scene() -> Scene {
 /// it at that moment.
 fn sentence() -> u64 {
     let language = NarrationLanguage::En;
-    let env = Env {
-        home: env::var("HOME").expect("a home folder"),
-        variables: env::vars().collect(),
-        ..Env::default()
-    };
-    let cache = asset_cache(&env);
+    let home = env::var("HOME").expect("a home folder");
+    let cache = asset_cache(&home, &env::vars().collect());
     let now = Box::new(|| MemoryNow { free: 0, own: 0 });
     let file = |file| {
         let hosted = hosted_file(&file, None);

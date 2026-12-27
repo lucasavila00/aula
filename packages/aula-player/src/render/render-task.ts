@@ -15,7 +15,7 @@
 // The scenes stay in this worker: the videos (src/saved/host.ts) load them, and the page names each one by its number
 // (`getScenesMemoized`).
 //
-// `still` paints a still of an article (#1265, still.ts) on a canvas of its own, with the same sampler module: the page
+// `paintStill` paints a still of an article (#1265, still.ts) on a canvas of its own, with the same sampler module: the page
 // has one.
 
 import type { Capabilities } from "@beff/diy";
@@ -99,7 +99,7 @@ export const getScenesMemoized = (capabilities: Capabilities<RunStorageCapabilit
   once(capabilities, "scenes", () => new Map<number, SceneFile>());
 
 /** Paints the still of `scene` at second `seconds` (#1265): a PNG blob. */
-export async function still(
+export async function paintStill(
   capabilities: Capabilities<AssetsCapability | RunStorageCapability>,
   scene: SceneFile,
   seconds: number,

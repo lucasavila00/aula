@@ -2,7 +2,7 @@
 import type { Capabilities } from "@beff/diy";
 import { Empty, LayerCard, Link, LinkButton, Table } from "@cloudflare/kumo";
 import { DownloadSimpleIcon } from "@phosphor-icons/react";
-import { Link as InertiaLink, useAction } from "aula-inertia/react";
+import { InertiaLink, useAction } from "aula-inertia/react";
 
 import { ActionsMenu, moveToTop, stopWork } from "./active-build.tsx";
 import type { CalendarCapability, ClipboardCapability, CloudInertiaCapability } from "./capabilities.ts";

@@ -1,7 +1,7 @@
 import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { mkdtempDisposable, readdir, readFile } from "node:fs/promises";
-import { createServer, request as send } from "node:http";
+import * as http from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import process from "node:process";
@@ -156,12 +156,12 @@ async function conformance(args: readonly string[], onLine: (line: string) => vo
 /** The app behind a server that adds `token` to each request: the command `server` cannot send one. It gives
  * its own host and origin the names of the app, and leaves the others as they are. */
 function withToken(token: string) {
-  return createServer((asked, answer) => {
+  return http.createServer((asked, answer) => {
     const headers = { ...asked.headers, authorization: `Bearer ${token}` };
     const own = `127.0.0.1:${String(asked.socket.localPort)}`;
     if (headers.host === own) headers.host = new URL(APP).host;
     if (headers.origin === `http://${own}`) headers.origin = APP;
-    const passed = send(`${APP}${asked.url ?? ""}`, { method: asked.method, headers }, (from) => {
+    const passed = http.request(`${APP}${asked.url ?? ""}`, { method: asked.method, headers }, (from) => {
       answer.writeHead(from.statusCode ?? 502, from.headers);
       from.pipe(answer);
     });

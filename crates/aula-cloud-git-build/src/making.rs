@@ -2,9 +2,10 @@
 
 use std::sync::Arc;
 
-use aula_cloud_build::{Commit, Event, Failure, build};
+use aula_cloud_build::{BuildFailure, Commit, Event, build};
 use aula_cloud_contract::BuildState;
 use aula_cloud_s2s_contract::CommitId;
+use aula_cloud_store::Failure;
 use aula_cloud_store::bucket::Bucket;
 use aula_cloud_store::jobs::JobId;
 use aula_cloud_store::new_build::Order;
@@ -45,7 +46,11 @@ impl BuildJob {
     }
 
     /// Makes the site.
-    pub async fn work(&mut self, server: &Arc<GitBuild>, steps: &mut Steps) -> Result<(), Failure> {
+    pub async fn work(
+        &mut self,
+        server: &Arc<GitBuild>,
+        steps: &mut Steps,
+    ) -> Result<(), BuildFailure> {
         self.site = Some(make(server, &self.id, &self.order, steps, &mut self.warnings).await?);
         Ok(())
     }
@@ -56,7 +61,7 @@ impl BuildJob {
         bucket: &Bucket,
         errors: &[Finding],
         steps: &[StepTime],
-    ) -> Result<(), aula_cloud_store::Failure> {
+    ) -> Result<(), Failure> {
         let (errors, warnings) = (errors.to_vec(), self.warnings.clone());
         let result = BuildResult { errors, warnings, steps: steps.to_vec() };
         self.result = Some(result.keep(bucket).await?);
@@ -69,7 +74,7 @@ impl BuildJob {
         change: &mut PgConnection,
         id: &JobId,
         state: BuildState,
-    ) -> Result<(), aula_cloud_store::Failure> {
+    ) -> Result<(), Failure> {
         // A stop of the server can come after the work.
         let site = self.site.as_deref().filter(|_| state == BuildState::Passed);
         sqlx::query!(
@@ -96,7 +101,7 @@ impl BuildJob {
         change: &mut PgConnection,
         id: &JobId,
         next: &JobId,
-    ) -> Result<(), aula_cloud_store::Failure> {
+    ) -> Result<(), Failure> {
         sqlx::query!(
             r#"INSERT INTO builds (job, branch, "commit", subject, n)
                SELECT $1, branch, "commit", subject, n + 1 FROM builds WHERE job = $2"#,
@@ -117,11 +122,11 @@ async fn make(
     order: &Order,
     steps: &mut Steps,
     warnings: &mut Vec<Finding>,
-) -> Result<String, Failure> {
+) -> Result<String, BuildFailure> {
     let work = server.work()?;
     let git = server.repositories.command(order.project.repository());
-    let git =
-        git.ok_or_else(|| Failure::stopped("the project has no git repository on the server"))?;
+    let git = git
+        .ok_or_else(|| BuildFailure::stopped("the project has no git repository on the server"))?;
     let (repositories, project, of) =
         (server.repositories.clone(), order.project.clone(), order.commit.clone());
     let message = work.blocking(move || {
@@ -132,9 +137,9 @@ async fn make(
     let message = message.await?;
     let subject = message.lines().next().unwrap_or_default();
     let secret = server.speech.of_build(id.clone());
-    let secret = secret.map_err(|error| Failure::stopped(causes(&*error)))?;
+    let secret = secret.map_err(|error| BuildFailure::stopped(causes(&*error)))?;
     let speech = secret.as_ref().map(|secret| secret.url(server.port)).transpose();
-    let speech = speech.map_err(|error| Failure::stopped(causes(&error)))?;
+    let speech = speech.map_err(|error| BuildFailure::stopped(causes(&error)))?;
     let commit = Commit { git, id: order.commit.as_str(), subject, speech };
     let report = build(&server.install, commit, &work, |event| match event {
         Event::Started(step) => steps.next(step.name()),

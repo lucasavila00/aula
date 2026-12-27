@@ -2,7 +2,7 @@
 import type { BedMix, NarrationLanguage } from "aula-engine";
 import type { PlayerVoice } from "aula-engine/contract";
 
-import { reduce, start, type UiState } from "../../src/ui/state.ts";
+import { reduce, startState, type UiState } from "../../src/ui/state.ts";
 
 /** The mix of a site. */
 export const MIX: BedMix = {
@@ -34,7 +34,7 @@ export const spokenBy = (language: NarrationLanguage): string[] =>
 /** The voices `ids`, as the start of a page has them. */
 export const voices = (ids: readonly string[]): PlayerVoice[] => VOICES.filter(({ id }) => ids.includes(id));
 
-/** The start state of the UI of a page in `language` (`start` of ui/state.ts) that has read the
+/** The start state of the UI of a page in `language` (`startState` of ui/state.ts) that has read the
  * mix of its site. */
 export const started = (language: NarrationLanguage): UiState =>
-  reduce(start(language, "full", false, true), { type: "mix", mix: MIX }).state;
+  reduce(startState(language, "full", false, true), { type: "mix", mix: MIX }).state;

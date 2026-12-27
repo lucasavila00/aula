@@ -13,7 +13,7 @@ use tempfile::TempDir;
 
 use crate::registry::package;
 use crate::steps::within;
-use crate::{Failure, Install, Say, State, Step, Work};
+use crate::{BuildFailure, Install, Say, State, Step, Work};
 
 /// The package with the program for the system of the server: its image is for Linux x64.
 const PACKAGE: &str = "@beff/aula-cli-linux-x64";
@@ -32,7 +32,7 @@ pub async fn program(
     version: &str,
     work: &Work,
     say: Say<'_>,
-) -> Result<PathBuf, Failure> {
+) -> Result<PathBuf, BuildFailure> {
     let folder = install.programs.join(format!("aula-{version}"));
     if folder.try_exists()? {
         say(&format!("aula {version}: the server has the program"));
@@ -44,7 +44,12 @@ pub async fn program(
     Ok(folder.join(PROGRAM))
 }
 
-async fn get(install: &Install, version: &str, work: &Work, folder: &Path) -> Result<(), Failure> {
+async fn get(
+    install: &Install,
+    version: &str,
+    work: &Work,
+    folder: &Path,
+) -> Result<(), BuildFailure> {
     let got = package(install, PACKAGE, version, work.path()).await;
     let archive = got.map_err(|failure| match failure.state {
         State::Failed => failure.within(format!("aula {version} has no program")),

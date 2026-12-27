@@ -16,7 +16,7 @@
 //!
 //! ```no_run
 //! use aula_cloud_build::{Commit, Event, Install, Work, build, player};
-//! # async fn example(install: Install, commit: Commit<'_>) -> Result<(), aula_cloud_build::Failure> {
+//! # async fn example(install: Install, commit: Commit<'_>) -> Result<(), aula_cloud_build::BuildFailure> {
 //! let work = Work::new(tempfile::tempdir()?)?;
 //! let report = build(&install, commit, &work, |event| match event {
 //!     Event::Started(step) => println!("{}", step.name()),
@@ -63,6 +63,7 @@
 //! of each sentence and the times of its words. The program gets the CDN files from the server, at `<app>/aula-cdn/<key>`.
 //! Each file there is complete when it has its name, so two builds can write it at the same time, and a build that is killed
 //! loses only the sentences that it did not end. A build that finds no cache makes all of it again.
+//! The git + build server removes the speech and the times that no build used for a long time.
 //!
 //! ## The sandbox
 //!
@@ -111,7 +112,7 @@ use reqwest::Client;
 use url::Url;
 
 pub use registry::{client, download};
-pub use steps::{Event, Failure, Report, Say, State, Step, text};
+pub use steps::{BuildFailure, Event, Report, Say, State, Step, text};
 pub use work::Work;
 
 /// npm's registry. It has the packages of a project, and the program of each version of aula.
@@ -180,7 +181,7 @@ async fn site(
     work: &Work,
     happens: &mut (impl FnMut(Event<'_>) + Send),
     warnings: &mut Vec<Finding>,
-) -> Result<Site, Failure> {
+) -> Result<Site, BuildFailure> {
     let project = work.path().join(run::PROJECT);
     let speech = commit.speech.clone();
     happens(Event::Started(Step::GitCheckout));
@@ -230,7 +231,7 @@ pub async fn program(
     version: &str,
     work: &Work,
     say: Say<'_>,
-) -> Result<PathBuf, Failure> {
+) -> Result<PathBuf, BuildFailure> {
     program::program(install, version, work, say).await
 }
 
@@ -247,7 +248,7 @@ pub async fn export(
     folder: &Path,
     options: &ExportOptions<'_>,
     say: Say<'_>,
-) -> Result<PathBuf, Failure> {
+) -> Result<PathBuf, BuildFailure> {
     run::export(program, install, work, folder, options, say).await
 }
 
@@ -262,6 +263,6 @@ pub async fn player(
     site: &Site,
     folder: &Work,
     say: Say<'_>,
-) -> Result<PlayerList, Failure> {
+) -> Result<PlayerList, BuildFailure> {
     run::player(install, site, folder, say).await
 }

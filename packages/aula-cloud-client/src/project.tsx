@@ -2,18 +2,18 @@
 // counts, and its playlists (`Playlists` of aula-ui).
 import type { Capabilities } from "@beff/diy";
 import { LayerCard, Link } from "@cloudflare/kumo";
-import { Link as InertiaLink, navigate } from "aula-inertia/react";
+import { InertiaLink, navigate } from "aula-inertia/react";
 import { Playlists, type PlaylistStrings } from "aula-ui/playlist";
 import type { PlaylistPageVideo } from "aula-ui/playlist-page";
 import type { ReactNode } from "react";
 
-import type { ProjectCounts as Counts, ProjectRow, Video } from "./generated/contract.ts";
+import type { ProjectCounts, ProjectRow, Video } from "./generated/contract.ts";
 import { ArchivedBadge } from "./archived-badge.tsx";
 import { clockOf } from "./clock.ts";
-import { DoneBy } from "./done-by.tsx";
+import { DoneByLine } from "./done-by.tsx";
 import { countLine, plural } from "./page-texts.ts";
 import type { ClipboardCapability, CloudInertiaCapability } from "./capabilities.ts";
-import { LostComments } from "./comments.tsx";
+import { LostIssues } from "./issues.tsx";
 import { PromptMenu } from "./prompt-menu.tsx";
 import { PLAYLIST_PROMPTS, quoted, VIDEO_PROMPTS } from "./prompts.ts";
 import { CodeId } from "./videos.tsx";
@@ -42,7 +42,7 @@ export const videoOfList = (
 
 /** What the page says under the name of a project: its counts, or that nothing is published, and who
  * archived it. Code mode adds the address. */
-export function ProjectCounts({
+export function ProjectCountsLine({
   codeMode,
   address,
   counts,
@@ -50,7 +50,7 @@ export function ProjectCounts({
 }: {
   readonly codeMode: boolean;
   readonly address: string;
-  readonly counts: Counts;
+  readonly counts: ProjectCounts;
   readonly archived?: ProjectRow["archived"] | null | undefined;
 }) {
   return (
@@ -59,7 +59,7 @@ export function ProjectCounts({
         <span>{counts.videos === 0 ? "Nothing is published yet." : countLine(counts.playlists, counts.videos)}</span>
         {codeMode && <CodeId>{address}</CodeId>}
       </p>
-      {archived != null && <DoneBy what="Archived" by={archived} />}
+      {archived != null && <DoneByLine what="Archived" by={archived} />}
     </div>
   );
 }
@@ -104,7 +104,7 @@ export function PlaylistRows({
   /** The heading of the name of a playlist: one level below the name of the project. */
   readonly headingLevel: 2 | 3;
 }) {
-  const lost = new Map(playlists.flatMap((one) => one.videos).map((video) => [video.video, video.lostComments]));
+  const lost = new Map(playlists.flatMap((one) => one.videos).map((video) => [video.video, video.lostIssues]));
   const project = codeMode ? `${quoted(name)} (address: ${address})` : quoted(name);
   return (
     <Playlists
@@ -121,7 +121,7 @@ export function PlaylistRows({
       onPlaylist={({ href }) => {
         if (href != null) navigate(capabilities, { href });
       }}
-      renderNote={(video) => <LostComments count={lost.get(video.id) ?? 0} />}
+      renderNote={(video) => <LostIssues count={lost.get(video.id) ?? 0} />}
       renderMenu={(one, video) => {
         if (archived != null) return null;
         const playlist = `the playlist ${quoted(one.title)}`;
@@ -189,7 +189,7 @@ export function ProjectBox({
               </span>
             )}
           </h2>
-          <ProjectCounts codeMode={codeMode} address={address} counts={counts} archived={archived} />
+          <ProjectCountsLine codeMode={codeMode} address={address} counts={counts} archived={archived} />
         </div>
         {actions}
       </div>

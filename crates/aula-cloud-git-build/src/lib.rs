@@ -25,7 +25,7 @@
 //! | --- | --- | --- |
 //! | `data` | `<repositoriesFolderName>/<id>.git` | The git repository of each project. |
 //! | `data` | `aula-cloud.lock` | An empty file. The server that runs has its lock: a second one does not start. |
-//! | `builds` | `cache/` | The asset cache of all builds: the CDN files, the speech of each sentence and its times (`docs/contracts/stored-data.md`). |
+//! | `builds` | `cache/` | The asset cache of all builds: the CDN files, which stay, and the speech of each sentence and its times, which the server cleans (`docs/contracts/stored-data.md`). |
 //! | `builds` | `sounds/<hash>.wav` | The sound of each sentence of the speech server: with a provider that you pay, this is what costs money. |
 //! | `builds` | `programs/aula-<version>/` | The aula program of each version that a project pins, with its TypeScript. |
 //! | `builds` | `tmp/` | The work folder of each build and of each export. |
@@ -34,7 +34,8 @@
 //!
 //! `s2s.rs` answers the frontend server. `project_git.rs` reads git. `follow` of `pushes.rs` does what follows a branch
 //! that moved, and `copy_from_git` of `drafts.rs` writes its rows: `versions.rs` has those of `main`. `checks.rs`
-//! compares git with the rows at the start and then each minute, and calls `follow` for what is different. `queue.rs`
+//! compares git with the rows at the start and then each minute, and calls `follow` for what is different. `cleaning.rs`
+//! cleans the results in `cache/` every 10 minutes (`crates/aula-results`). `queue.rs`
 //! runs the jobs that wait: it reads the rows each second. `jobs.rs` gives a job to the code of its kind. `making.rs` is
 //! the kind build: it makes one build, and `sites.rs` puts its new files in the bucket. `exporting.rs` is the kind export: it
 //! makes one MP4 file. `speech.rs` is the speech server of the builds and of the narration URLs: it asks the one of
@@ -53,6 +54,7 @@ use std::fs::{self, File, TryLockError};
 use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use std::time::SystemTime;
 
 use aula_cloud_build::{Install, Work};
 use aula_cloud_store::{Failure, Store};
@@ -63,6 +65,7 @@ use tokio::signal::unix::{SignalKind, signal};
 use tokio::sync::watch;
 
 pub mod checks;
+pub mod cleaning;
 mod drafts;
 mod exporting;
 mod jobs;
@@ -189,6 +192,7 @@ pub async fn serve(
     let app = router(server)?;
     let queue = queue::start(server).await;
     let checks = checks::start(server, checked, checks::EVERY);
+    let cleaning = cleaning::start(server, aula_results::EVERY, SystemTime::now);
     let stopped = server.clone();
     axum::serve(listener, app)
         .with_graceful_shutdown(async move {
@@ -198,6 +202,7 @@ pub async fn serve(
         .await?;
     queue.await?;
     checks.await?;
+    cleaning.await?;
     server.store.database.close().await;
     Ok(())
 }

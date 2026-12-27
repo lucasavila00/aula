@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE issues SET closed_by = $1, closed_text = $2, closed_at = now()\n             WHERE id = $3 AND project = $4 AND closed_at IS NULL AND archived_at IS NULL",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "9ef8e54199964c30589a02d1eeec02f2fb26f7384564ede43df5499879c7696a"
+}

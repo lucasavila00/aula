@@ -31,7 +31,7 @@ pub enum StepWork {
     /// Runs the moves in order with no clock: the answer is the findings.
     Order {
         /// The text of the read.
-        #[ts(type = "WrittenChapter | null")]
+        #[ts(type = "ChapterText | null")]
         text: Option<Value>,
     },
     /// Draws the chapter on its narration.
@@ -68,7 +68,7 @@ pub enum DrawKeeps {
     Timeline,
     /// The scene with its pictures, for a narration that has its sound.
     Scene,
-    /// The scene, and the bytes of the pictures and the clips that it shows.
+    /// The scene, and the names of the pictures and the clips that it shows.
     Files,
     /// The scene with its pictures, and the stills of the chapter.
     Pictures,
@@ -78,7 +78,7 @@ pub enum DrawKeeps {
 #[derive(Clone, Debug, Deserialize, TS)]
 pub struct ChapterRead {
     /// Its text, or none when it did not load.
-    #[ts(type = "WrittenChapter | null")]
+    #[ts(type = "ChapterText | null")]
     pub text: Option<Value>,
     /// The findings.
     #[ts(type = "Array<Diagnostic>")]

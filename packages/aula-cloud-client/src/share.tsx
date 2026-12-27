@@ -3,7 +3,7 @@
 import { Button, ClipboardText, LayerDialog } from "@cloudflare/kumo";
 import { useState } from "react";
 
-import type { Share as ShareOf, Visibility } from "./generated/contract.ts";
+import type { Share, Visibility } from "./generated/contract.ts";
 
 /** Who can open the link. */
 const WHO: Readonly<Record<Visibility, string>> = {
@@ -12,14 +12,14 @@ const WHO: Readonly<Record<Visibility, string>> = {
   "public-listed": "Public: anyone can find it",
 };
 
-export function Share({
+export function ShareButton({
   title,
   share,
   large,
 }: {
   /** The title of the page. */
   readonly title: string;
-  readonly share: ShareOf;
+  readonly share: Share;
   /** In the head of a page, not in the top bar. */
   readonly large?: boolean | null | undefined;
 }) {

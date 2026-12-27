@@ -13,7 +13,7 @@
 //!
 //! The crate also has seven answers of the MCP server: those to the cards of the videos in a chat, of the tools
 //! `show` (`Shown`) and `watch` (`Watched`), and those of the tools `errors` (`BuildErrors`), `warnings`
-//! (`BuildWarnings`), `comments` (`ProjectComments`), `threads` (`DraftThreads`) and `narration_urls`
+//! (`BuildWarnings`), `issues` (`ProjectIssues`), `threads` (`DraftThreads`) and `narration_urls`
 //! (`NarrationUrls`).
 //!
 //! # Change a page or an action
@@ -29,7 +29,7 @@
 
 use std::collections::BTreeMap;
 
-use aula_contract::{BuildRoot, ChangeSpan, ChangeState, Finding, Start};
+use aula_contract::{BuildRoot, ChangeSpan, ChangeState, Finding, Start, Writing};
 use aula_inertia::{Once, Props};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -69,7 +69,7 @@ macro_rules! components {
             })?
         })*
 
-        fn write_components(file: &mut typescript::File) {
+        fn write_components(file: &mut typescript::Declaration) {
             $(file.line::<$props>($component);)*
         }
     };
@@ -216,9 +216,9 @@ pub struct CloseDraft {
     pub commit: String,
 }
 
-/// Writes a comment on a paragraph of a published video.
+/// Writes an issue on a paragraph of a published video.
 #[derive(Deserialize, TS)]
-pub struct WriteComment {
+pub struct WriteIssue {
     pub address: String,
     /// The commit of the version that the person watches.
     pub commit: String,
@@ -232,12 +232,12 @@ pub struct WriteComment {
     pub back: String,
 }
 
-/// Closes a comment, with the answer of the person.
+/// Closes an issue, with the answer of the person.
 #[derive(Deserialize, TS)]
-pub struct CloseComment {
+pub struct CloseIssue {
     pub address: String,
-    /// The id of the comment.
-    pub comment: String,
+    /// The id of the issue.
+    pub issue: String,
     /// Why the person closes it.
     pub text: String,
     /// The page to show again.
@@ -268,15 +268,30 @@ pub struct WriteMessage {
     pub back: String,
 }
 
-/// Shows a page of the closed comments of a video or, with no video, of the deleted videos of a project. It changes
-/// nothing on the server.
+/// Shows a page of the closed issues of a video. It changes nothing on the server.
 #[derive(Deserialize, TS)]
-pub struct ShowClosedComments {
-    pub address: String,
-    /// The `link` of the page of the video. `null`: the page of the project.
-    pub link: Option<String>,
+pub struct ShowClosedIssues {
+    /// The `link` of the page of the video.
+    pub link: String,
     /// The `previousCursor` or the `nextCursor` of the page on the screen. `null`: the first page.
     pub cursor: Option<String>,
+}
+
+/// Shows the open or the closed issues of a project, or another page of them. It changes nothing on the server.
+#[derive(Deserialize, TS)]
+pub struct ShowIssues {
+    pub address: String,
+    pub view: IssueView,
+    /// The `previousCursor` or the `nextCursor` of the page on the screen. `null`: the first page.
+    pub cursor: Option<String>,
+}
+
+/// Which issues the list of a project shows.
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "lowercase")]
+pub enum IssueView {
+    Open,
+    Closed,
 }
 
 /// Shows another page of the commits of a branch. It changes nothing on the server.
@@ -444,6 +459,7 @@ components! {
     "People": PeopleProps,
     "NarrationUrls": NarrationUrlsProps,
     "Build": BuildProps,
+    "Issues": IssuesProps,
     "History": HistoryProps,
     "Downloads": DownloadsProps,
     "ProjectSettings": ProjectSettingsProps,
@@ -761,8 +777,8 @@ data! {
     pub struct PublishedVideo {
         #[serde(flatten)]
         pub video: Video,
-        /// The number of its open comments whose paragraph is not in the video.
-        pub lost_comments: usize,
+        /// The number of its open issues whose paragraph is not in the video.
+        pub lost_issues: usize,
     }
     /// A playlist of a project, and its published videos.
     pub struct Playlist {
@@ -995,7 +1011,7 @@ data! {
         #[ts(optional = nullable)]
         pub address: Option<String>,
     }
-    /// Why the server refused the text of a comment or of a thread.
+    /// Why the server refused the text of an issue, of its close or of a thread.
     pub struct TextErrors {
         pub text: String,
     }
@@ -1156,8 +1172,7 @@ data! {
     pub struct CodeLocation {
         /// The main address of the project.
         pub repo: String,
-        #[serde(rename = "ref")]
-        pub at: String,
+        pub r#ref: String,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         pub path: Option<String>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -1191,37 +1206,37 @@ data! {
         pub videos: Vec<TabVideo>,
     }
 
-    // The comments on the videos.
-    /// A comment on a video.
+    // The issues on the videos.
+    /// An issue on a video.
     #[derive(JsonSchema)]
-    pub struct Comment {
+    pub struct Issue {
         /// The id: a UUID. Code mode shows its first 8 characters.
         pub id: String,
         /// The id of the video.
         pub video: String,
-        /// The id of the chapter that had the paragraph when the person wrote the comment.
+        /// The id of the chapter that had the paragraph when the person wrote the issue.
         pub chapter: String,
-        /// The paragraph that the narrator said when the person wrote the comment.
+        /// The paragraph that the narrator said when the person wrote the issue.
         pub paragraph: String,
         /// What the person wrote.
         pub text: String,
         /// The person who wrote it, or the person whose agent wrote it.
         pub person: String,
         pub platform: Platform,
-        /// The time of the comment (ISO 8601).
+        /// The time of the issue (ISO 8601).
         pub time: String,
     }
-    /// A comment, and its place in one version of the video.
+    /// An issue, and its place in one version of the video.
     #[derive(JsonSchema)]
-    pub struct OpenComment {
+    pub struct OpenIssue {
         #[serde(flatten)]
-        pub comment: Comment,
+        pub issue: Issue,
         /// Where the version says the paragraph. `null`: the paragraph is not in the version.
-        pub place: Option<CommentPlace>,
+        pub place: Option<IssuePlace>,
     }
     /// The place of a paragraph in a video.
     #[derive(JsonSchema)]
-    pub struct CommentPlace {
+    pub struct IssuePlace {
         /// The id of the chapter.
         pub chapter: String,
         /// The number of the paragraph in the chapter. The first is 1.
@@ -1230,32 +1245,64 @@ data! {
         /// `null`: the build has no times for this voice.
         pub seconds: Option<f64>,
     }
-    /// The closed comments of a list. A page has the number, and its rows come when a person asks for them.
-    pub struct ClosedComments {
+    /// The closed issues of a video. The page has the number, and the rows come when a person asks for them.
+    pub struct ClosedIssues {
         pub count: usize,
         /// The newest close is first. Null: nobody asked for them.
-        pub page: Option<Page<ClosedComment>>,
+        pub page: Option<Page<ClosedIssue>>,
     }
-    /// A closed comment on a published video.
-    pub struct ClosedComment {
+    /// A closed issue on a published video.
+    pub struct ClosedIssue {
         #[serde(flatten)]
-        pub comment: OpenComment,
-        pub answer: CommentAnswer,
+        pub issue: OpenIssue,
+        pub answer: IssueAnswer,
         /// The time of the close (ISO 8601).
         pub closed: String,
     }
-    /// How a comment closed.
+    /// How an issue closed.
     #[serde(tag = "kind")]
-    pub enum CommentAnswer {
+    pub enum IssueAnswer {
         /// The person with the email `person` closed it, and wrote why.
         Person { person: String, text: String },
-        /// A version fixed it. Its publish closed the comment.
-        Version { number: i64 },
+        /// The publish of a draft closed it. `version` is the number of the version that the draft is.
+        Draft { branch: String, name: String, version: i64 },
     }
-    /// A comment on the published video, on the page of a draft and on the page of a video of the draft.
-    pub struct DraftComment {
+    /// A row of the list of the issues of a project.
+    pub struct ListedIssue {
         #[serde(flatten)]
-        pub comment: Comment,
+        pub issue: Issue,
+        /// The title of its video. The id of the video when the published version does not have the video.
+        pub title: String,
+        pub at: IssueAt,
+        pub state: IssueState,
+    }
+    /// Where the published version says the sentence of an issue.
+    #[serde(tag = "kind")]
+    pub enum IssueAt {
+        /// `link` plays the published video from the sentence. `seconds` is its time with the first narrator.
+        Sentence { link: String, seconds: Option<f64> },
+        /// The video does not say the sentence any more.
+        NoSentence,
+        /// The published version does not have the video.
+        NoVideo,
+    }
+    /// Whether an issue is open.
+    #[serde(tag = "kind")]
+    pub enum IssueState {
+        /// `drafts` are the open drafts whose publish closes it.
+        Open { drafts: Vec<ClosingDraft> },
+        /// `time` is the time of the close (ISO 8601).
+        Closed { answer: IssueAnswer, time: String },
+    }
+    /// A draft that has an issue in its list.
+    pub struct ClosingDraft {
+        pub branch: String,
+        pub name: String,
+    }
+    /// An issue on the published video, on the page of a draft and on the page of a video of the draft.
+    pub struct DraftIssue {
+        #[serde(flatten)]
+        pub issue: Issue,
         /// The title of its video.
         pub title: String,
         /// The draft fixes it: the publish closes it. If not, it stays open.
@@ -1263,7 +1310,7 @@ data! {
         /// Null: the draft has no build that passed, or the paragraph is of another version of the video.
         pub says: Option<DraftSays>,
     }
-    /// What a draft says in the place of the paragraph of a comment. `chapter` and `number` are the place of the
+    /// What a draft says in the place of the paragraph of an issue. `chapter` and `number` are the place of the
     /// paragraph in the draft, and `link` plays the draft from there.
     #[serde(tag = "kind")]
     pub enum DraftSays {
@@ -1288,11 +1335,11 @@ data! {
         pub starts: BTreeMap<String, f64>,
         pub text: String,
     }
-    /// The `structuredContent` of the tool `comments`.
+    /// The `structuredContent` of the tool `issues`.
     #[derive(JsonSchema)]
-    pub struct ProjectComments {
-        /// The open comments of the project, the oldest first. `place` is in the published video.
-        pub comments: Page<OpenComment>,
+    pub struct ProjectIssues {
+        /// The open issues of the project, the oldest first. `place` is in the published video.
+        pub issues: Page<OpenIssue>,
     }
 
     // The threads of the drafts.
@@ -1417,6 +1464,8 @@ data! {
         pub counts: ProjectCounts,
         /// The number of the drafts that are open.
         pub open_drafts: usize,
+        /// The number of the issues that are open.
+        pub open_issues: usize,
     }
     /// The number of the published playlists and videos of a project. `playlists` is null for a project
     /// of one video.
@@ -1433,10 +1482,18 @@ data! {
         pub connector: String,
         pub kind: BuildRoot,
         pub playlists: Vec<Playlist>,
-        /// The open comments whose video is not in the published version, the oldest first.
-        pub comments: Vec<Comment>,
-        /// The closed ones of these videos.
-        pub closed: ClosedComments,
+    }
+    /// The Issues tab of a project: the issues of all its videos. `project` has the number of the open ones.
+    pub struct IssuesProps {
+        pub bar: TopBarData,
+        pub head: PageHead,
+        pub project: ProjectHead,
+        /// The number of the closed issues.
+        pub closed: usize,
+        /// What `issues` has.
+        pub view: IssueView,
+        /// The newest first: the open ones by the time of the issue, the closed ones by the time of the close.
+        pub issues: Page<ListedIssue>,
     }
     /// The Drafts tab of a project: every draft, newest first.
     pub struct BranchesProps {
@@ -1486,9 +1543,9 @@ data! {
         pub base: Base,
         /// The changes of the code from the base. Null with code mode off, and with no base.
         pub code_changes: Option<CodeChanges>,
-        /// The comments that the publish of the draft closes, then the open ones whose paragraph it does not
+        /// The issues that the publish of the draft closes, then the open ones whose paragraph it does not
         /// have. Each part is in the order of the videos of the project.
-        pub comments: Vec<DraftComment>,
+        pub issues: Vec<DraftIssue>,
         /// All the threads of the draft, the oldest first. An open one stops Publish.
         pub threads: Vec<Thread>,
         /// Whether a person can write on the draft: it is open, and its project is not archived.
@@ -1804,20 +1861,21 @@ data! {
         pub share: Option<Share>,
         /// The paragraphs of the video, in order.
         pub paragraphs: Vec<VideoParagraph>,
-        /// The open comments of the video, in the order of the video. Those whose paragraph is not in this
+        /// The open issues of the video, in the order of the video. Those whose paragraph is not in this
         /// version are first. None on the page of a draft.
-        pub comments: Vec<OpenComment>,
-        /// On the page of a draft: the comments on the published video that the publish closes, then the other open
+        pub issues: Vec<OpenIssue>,
+        /// On the page of a draft: the issues on the published video that the publish closes, then the other open
         /// ones.
-        pub draft_comments: Vec<DraftComment>,
-        /// The closed comments on the published video.
-        pub closed: ClosedComments,
-        /// The path of the page, for `ShowClosedComments`.
+        pub draft_issues: Vec<DraftIssue>,
+        /// The closed issues on the published video.
+        pub closed: ClosedIssues,
+        /// The path of the page, for `ShowClosedIssues`.
         pub link: String,
         /// The threads of the draft of the page, the oldest first. None without a draft.
         pub threads: Vec<Thread>,
-        /// Whether a person can write on the video: a comment on a published video, or a thread on an open draft.
-        pub takes_comment: bool,
+        /// What a person can write on the video: an issue on a published video, or a comment on an open draft. Null:
+        /// nothing.
+        pub takes: Option<Writing>,
     }
     /// A link for the dialog **Share**: that of a published video, or that of the page of a listed project or of its
     /// playlist.

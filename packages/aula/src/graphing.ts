@@ -6,7 +6,7 @@ import { engine, register } from "./run-engine.ts";
 import {
   type DecimalNumberMobject,
   type DecimalNumberOptions,
-  type ShapeStyle,
+  type StyleOptions,
   DL,
   DOWN,
   DR,
@@ -41,7 +41,7 @@ import {
   YELLOW,
   PURE_YELLOW,
 } from "./engine.ts";
-import { type Color, type Point, type RawMobject } from "aula-engine";
+import { type Color, type Point, type MobjectHandle } from "aula-engine";
 import { BLUE, BLUE_D, BLUE_E, GREEN, GREEN_E, MAROON_B, DARK_GREY, LIGHT_GREY } from "./generated/colors-palette.ts";
 import { Brace, type LabelConstructor } from "./braces.ts";
 import {
@@ -194,7 +194,7 @@ function arange(start: number, stop: number, step: number): number[] {
 }
 
 /** The settings that a NumberLine keeps for its methods. */
-export interface LineSettings {
+interface LineSettings {
   xRange: readonly [number, number, number];
   tickSize: number;
   longerTickMultiple: number;
@@ -217,8 +217,6 @@ const defaultLabel: LabelConstructor = MathTex;
  * method. */
 const POINTS_NOW = Symbol("aula.pointsNow");
 const NUMBERS_NOW = Symbol("aula.numbersNow");
-// Only their types: a declaration file that names a member of the axes needs them.
-export type { NUMBERS_NOW, POINTS_NOW };
 
 /** A number line: Manim's `NumberLine`, a `Line`. Its own path is the line; its submobjects
  * are the tip (with `includeTip`), the ticks, the numbers and the labels of `addLabels`. As in
@@ -227,7 +225,7 @@ export class NumberLineMobject extends LineMobject {
   readonly #s: LineSettings;
   #labels: Mobject | undefined | null;
 
-  constructor(handle: RawMobject, settings: LineSettings) {
+  constructor(handle: MobjectHandle, settings: LineSettings) {
     super(handle);
     this.#s = settings;
   }
@@ -581,7 +579,7 @@ export class PlotMobject extends Mobject {
   readonly tMax: number;
 
   constructor(
-    handle: RawMobject,
+    handle: MobjectHandle,
     f: (x: number) => number,
     pointsNow: () => (t: number) => Point,
     range: readonly [number, number],
@@ -623,7 +621,7 @@ export abstract class CoordinateSystem extends Mobject {
   /** The labels of `addCoordinates` (Manim `coordinate_labels`). */
   coordinateLabels: Mobject | undefined | null;
 
-  constructor(handle: RawMobject, opts: CoordinateSystemOptions) {
+  constructor(handle: MobjectHandle, opts: CoordinateSystemOptions) {
     super(handle);
     this.xRange = fullRange(opts.xRange ?? [-7, 7, 1]);
     this.yRange = fullRange(opts.yRange ?? [-4, 4, 1]);
@@ -756,8 +754,8 @@ export abstract class CoordinateSystem extends Mobject {
     index: number,
     point: Point,
     opts: {
-      lineFunc?: ((start: Point, end: Point, style: ShapeStyle) => Mobject) | null | undefined;
-      lineConfig?: ShapeStyle | null | undefined;
+      lineFunc?: ((start: Point, end: Point, style: StyleOptions) => Mobject) | null | undefined;
+      lineConfig?: StyleOptions | null | undefined;
       color?: Color | null | undefined;
       strokeWidth?: number | null | undefined;
     } = {},
@@ -792,7 +790,7 @@ export abstract class CoordinateSystem extends Mobject {
    * of `xRange` (or every `xRange[2]` with a step). */
   plot(
     fn: (x: number) => number,
-    opts: ShapeStyle & {
+    opts: StyleOptions & {
       xRange?: Range | null | undefined;
       useVectorized?: boolean | null | undefined;
       /** Colours along the graph by value: a list of colours spread over the range of the axis
@@ -850,7 +848,7 @@ export abstract class CoordinateSystem extends Mobject {
    * the ranges of the axes, with the same `minDepth` (5) and `maxQuads` (1500). */
   plotImplicitCurve(
     func: (x: number, y: number) => number,
-    opts: ShapeStyle & { minDepth?: number | null | undefined; maxQuads?: number | null | undefined } = {},
+    opts: StyleOptions & { minDepth?: number | null | undefined; maxQuads?: number | null | undefined } = {},
   ): Mobject {
     const [x0, x1] = this.xRange;
     const [y0, y1] = this.yRange;
@@ -862,7 +860,7 @@ export abstract class CoordinateSystem extends Mobject {
   /** The curve of `function(t)` = `[x, y]` in coordinates (Manim `plot_parametric_curve`). */
   plotParametricCurve(
     fn: (t: number) => readonly [number, number],
-    opts: ShapeStyle & { tRange?: Range | null | undefined; useVectorized?: boolean | null | undefined } = {},
+    opts: StyleOptions & { tRange?: Range | null | undefined; useVectorized?: boolean | null | undefined } = {},
   ): Mobject {
     const { tRange: tRangeValue, useVectorized: _, ...style } = opts;
     const tRange = tRangeValue ?? [0, 1, 0.01];
@@ -875,7 +873,7 @@ export abstract class CoordinateSystem extends Mobject {
   /** The curve of `rFunc(theta)` in polar coordinates (Manim `plot_polar_graph`). */
   plotPolarGraph(
     rFunc: (theta: number) => number,
-    opts: ShapeStyle & { thetaRange?: Range | null | undefined } = {},
+    opts: StyleOptions & { thetaRange?: Range | null | undefined } = {},
   ): Mobject {
     const { thetaRange: thetaRangeValue, ...style } = opts;
     const thetaRange = thetaRangeValue ?? [0, TAU, 0.01];
@@ -922,7 +920,7 @@ export abstract class CoordinateSystem extends Mobject {
       buff?: number | null | undefined;
       color?: Color | null | undefined;
       dot?: boolean | null | undefined;
-      dotConfig?: (ShapeStyle & { radius?: number | null | undefined }) | null | undefined;
+      dotConfig?: (StyleOptions & { radius?: number | null | undefined }) | null | undefined;
     } = {},
   ): Mobject {
     const {
@@ -1023,7 +1021,7 @@ export abstract class CoordinateSystem extends Mobject {
    * colours fills with the first. */
   getArea(
     graph: PlotMobject,
-    opts: ShapeStyle & {
+    opts: StyleOptions & {
       xRange?: readonly [number, number] | null | undefined;
       color?: Color | readonly Color[] | null | undefined;
       opacity?: number | null | undefined;
@@ -1069,7 +1067,10 @@ export abstract class CoordinateSystem extends Mobject {
     return Math.tan(this.angleOfTangent(x, graph, opts.dx));
   }
   /** The graph of the derivative of `graph` (Manim `plot_derivative_graph`). */
-  plotDerivativeGraph(graph: PlotMobject, opts: ShapeStyle & { xRange?: Range | null | undefined } = {}): PlotMobject {
+  plotDerivativeGraph(
+    graph: PlotMobject,
+    opts: StyleOptions & { xRange?: Range | null | undefined } = {},
+  ): PlotMobject {
     const { color: colorValue, ...rest } = opts;
     const color = colorValue ?? GREEN;
     return this.plot((x) => this.slopeOfTangent(x, graph), { color, ...rest });
@@ -1078,7 +1079,7 @@ export abstract class CoordinateSystem extends Mobject {
    * `plot_antiderivative_graph`), with the trapezoid rule on `samples` points. */
   plotAntiderivativeGraph(
     graph: PlotMobject,
-    opts: ShapeStyle & {
+    opts: StyleOptions & {
       yIntercept?: number | null | undefined;
       samples?: number | null | undefined;
       useVectorized?: boolean | null | undefined;
@@ -1164,7 +1165,7 @@ export abstract class CoordinateSystem extends Mobject {
       labelColor?: Color | null | undefined;
       triangleSize?: number | null | undefined;
       triangleColor?: Color | null | undefined;
-      lineFunc?: ((start: Point, end: Point, style: ShapeStyle) => Mobject) | null | undefined;
+      lineFunc?: ((start: Point, end: Point, style: StyleOptions) => Mobject) | null | undefined;
       lineColor?: Color | null | undefined;
     } = {},
   ): Mobject {
@@ -1254,7 +1255,7 @@ export class AxesMobject extends CoordinateSystem {
   /** The y axis (Manim `y_axis`). */
   yAxis: NumberLineMobject;
 
-  constructor(handle: RawMobject, axes: [NumberLineMobject, NumberLineMobject], opts: CoordinateSystemOptions) {
+  constructor(handle: MobjectHandle, axes: [NumberLineMobject, NumberLineMobject], opts: CoordinateSystemOptions) {
     super(handle, opts);
     [this.xAxis, this.yAxis] = axes;
   }
@@ -1285,11 +1286,11 @@ export class AxesMobject extends CoordinateSystem {
   plotLineGraph(
     xValues: readonly number[],
     yValues: readonly number[],
-    opts: ShapeStyle & {
+    opts: StyleOptions & {
       lineColor?: Color | null | undefined;
       addVertexDots?: boolean | null | undefined;
       vertexDotRadius?: number | null | undefined;
-      vertexDotStyle?: ShapeStyle | null | undefined;
+      vertexDotStyle?: StyleOptions | null | undefined;
     } = {},
   ): VDictMobject {
     const {
@@ -1315,7 +1316,7 @@ export class AxesMobject extends CoordinateSystem {
 }
 
 /** The axes of a copy: the two NumberLine children of `handle`, in the places of `of`'s axes. */
-function copiedAxes(of: AxesMobject, handle: RawMobject): [NumberLineMobject, NumberLineMobject] {
+function copiedAxes(of: AxesMobject, handle: MobjectHandle): [NumberLineMobject, NumberLineMobject] {
   const children = handle.children();
   const at = (axis: NumberLineMobject): NumberLineMobject => {
     const i = of.submobjects.indexOf(axis);
@@ -1460,7 +1461,7 @@ function withLines(
   lines: [Mobject[], Mobject[]],
   bg: LineStyle,
   faded: LineStyle | undefined | null,
-): RawMobject {
+): MobjectHandle {
   const background = VGroup(lines[0]);
   const fadedLines = VGroup(lines[1]);
   lineStyle(background, bg);
@@ -1630,7 +1631,7 @@ export class PolarPlaneMobject extends AxesMobject {
   readonly #p: PolarSettings;
 
   constructor(
-    handle: RawMobject,
+    handle: MobjectHandle,
     axes: [NumberLineMobject, NumberLineMobject],
     opts: CoordinateSystemOptions,
     polar: PolarSettings,
@@ -1731,7 +1732,7 @@ export class PolarPlaneMobject extends AxesMobject {
   }
 }
 
-export type PolarSettings = Required<
+type PolarSettings = Required<
   Pick<
     PolarPlaneOptions,
     | "azimuthStep"

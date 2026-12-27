@@ -54,19 +54,17 @@ use std::collections::HashMap;
 use std::rc::Rc;
 
 use aula_mobject::camera_effect::CameraEffect;
-use aula_mobject::declare::{Clock as DeclaredClock, Parent, Segment as DeclaredSegment};
+use aula_mobject::declare::{DeclaredClock, DeclaredSegment, Parent};
 use aula_mobject::ids::{IdMap, IdSet};
 use aula_mobject::limits::{Breach, grouped};
 use aula_mobject::rate::{Named, Rate, table_at};
 use aula_mobject::zoomed::Zoomed;
-use aula_mobject::{ImageFile, Mob, SCALE};
+use aula_mobject::{ImageFile, Mob, P, SCALE};
 use aula_stage::ambient_motion::Key;
-use aula_stage::{FrameSink, Place};
+use aula_stage::{FrameSink, Location};
 
 use crate::keys::{POINT_ERROR, Thinning, VIEW_ERROR, paint_of};
 use crate::scene::{Kind, Layer, RATE_TABLE, ShapeKey, Timing};
-
-pub(crate) type Pt = [f64; 2];
 
 /// The most shapes in world space (not of the objects in screen space) in one frame. A frame of 854 × 480 pixels
 /// cannot show more marks than this as separate shapes.
@@ -79,9 +77,9 @@ pub const RECORDING_BYTES: usize = 1 << 30;
 /// their vertex).
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct Bez {
-    pub(crate) v: Vec<Pt>,
-    pub(crate) i: Vec<Pt>,
-    pub(crate) o: Vec<Pt>,
+    pub(crate) v: Vec<P>,
+    pub(crate) i: Vec<P>,
+    pub(crate) o: Vec<P>,
     pub(crate) closed: bool,
 }
 
@@ -93,8 +91,8 @@ impl Bez {
 
     /// Gives `to` each point as the scene stores it ([`crate::scene::Path`]): the start, then the
     /// two handles and the end of each curve.
-    pub(crate) fn points(&self, mut to: impl FnMut(Pt)) {
-        let add = |a: Pt, d: Pt| [a[0] + d[0], a[1] + d[1]];
+    pub(crate) fn points(&self, mut to: impl FnMut(P)) {
+        let add = |a: P, d: P| [a[0] + d[0], a[1] + d[1]];
         self.v.first().into_iter().for_each(|&start| to(start));
         for j in 0..self.curves() {
             let next = (j + 1) % self.v.len();
@@ -121,15 +119,15 @@ pub(crate) struct Look {
     pub(crate) letter: u64,
 }
 
-pub(crate) fn px(p: Pt) -> Pt {
+pub(crate) fn px(p: P) -> P {
     aula_mobject::declare::pixel(p)
 }
 
-pub(crate) fn sub(a: Pt, b: Pt) -> Pt {
+pub(crate) fn sub(a: P, b: P) -> P {
     [a[0] - b[0], a[1] - b[1]]
 }
 
-pub(crate) fn near(a: Pt, b: Pt) -> bool {
+pub(crate) fn near(a: P, b: P) -> bool {
     (a[0] - b[0]).abs() < 1e-6 && (a[1] - b[1]).abs() < 1e-6
 }
 
@@ -218,7 +216,7 @@ pub(crate) fn bez_paths(subpaths: &[aula_mobject::Subpath], pool: &mut Pool, out
 /// `p - 1` to `p + 2` for a width of 4 (`get_thickening_nudges`: `range(-w // 2 + 1, w // 2 + 1)`,
 /// with `w` the width truncated to a whole number of pixels). So the block has whole-pixel
 /// edges and no antialiasing.
-pub(crate) fn point_blocks(points: &[Pt], pool: &mut Pool, out: &mut Vec<Bez>) {
+pub(crate) fn point_blocks(points: &[P], pool: &mut Pool, out: &mut Vec<Bez>) {
     for sq in points.as_chunks::<16>().0 {
         let (a, b, c) = (sq[0], sq[4], sq[8]);
         let [x, y] = px([(a[0] + c[0]) / 2.0, (a[1] + c[1]) / 2.0]);
@@ -419,9 +417,9 @@ pub struct Recording {
     /// The rate functions of `tables`, and their numbers in the scene.
     pub(crate) custom: Vec<(Rc<dyn Fn(f64) -> f64>, u32)>,
     /// The lines of the calls of the chapter that show an object first, in order.
-    pub(crate) places: Vec<Place>,
+    pub(crate) places: Vec<Location>,
     /// The line of the call that runs.
-    pub(crate) place: Place,
+    pub(crate) place: Location,
     /// The line that first showed each leaf, in `places` ([`Recording::weigh`]).
     pub(crate) place_of: IdMap<u32>,
     /// The declarations of the chapter so far.
@@ -1172,7 +1170,7 @@ pub(crate) fn longest_increasing(xs: &[usize]) -> Vec<bool> {
 pub struct Recorder(pub Rc<std::cell::RefCell<Recording>>);
 
 impl FrameSink for Recorder {
-    fn call(&mut self, place: &Place) {
+    fn call(&mut self, place: &Location) {
         self.0.borrow_mut().place = place.clone();
     }
 

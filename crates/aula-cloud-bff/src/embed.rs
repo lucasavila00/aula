@@ -46,7 +46,7 @@ pub async fn page(server: &Server, link_id: &str) -> Result<Option<Response>, Fa
         files: format!("{app}{}", WATCH_FILE.href(&folder)),
         app,
         player,
-        comment: None,
+        takes: None,
         fills: Some(true),
     };
     let lite = players::player(&server.store.bucket, &aula).await?.lite;

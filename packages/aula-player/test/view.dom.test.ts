@@ -6,8 +6,8 @@ import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, test } from "vitest";
 
 import { type CaptionBlock, captionAt, type Either } from "aula-engine";
-import { library, playlist as playlistOf, playlistListing, video } from "./fixtures/listing.ts";
-import { openPage, shown, type TestPage } from "./fixtures/page.ts";
+import { library, playlistOf, playlistListing, video } from "./fixtures/listing.ts";
+import { openPage, showSync, type TestPage } from "./fixtures/page.ts";
 import type { WaitReason } from "../src/playback.ts";
 import type { Clip, Moment, Transcribed } from "../src/player.ts";
 import { commit } from "../src/pages/mount.tsx";
@@ -73,15 +73,15 @@ const rings = (): number[] =>
   );
 
 test("a wait: the indicator names its step and the chapter has the ring; the sound starts: neither", () => {
-  shown(() => {
+  showSync(() => {
     page.chapters(CHAPTERS, 40);
   });
-  shown(() => {
+  showSync(() => {
     page.render(waiting({ kind: "sound", chapter: 1 }, 1));
   });
   expect(busy()).toBe("Preparing the sound of chapter 1…");
   expect(rings()).toEqual([1]);
-  shown(() => {
+  showSync(() => {
     page.render(moment({ chapter: 1 }));
   });
   expect(busy()).toBe("");
@@ -89,12 +89,12 @@ test("a wait: the indicator names its step and the chapter has the ring; the sou
 });
 
 test("the play button, the time, the seek bar and the playback state follow the moment", () => {
-  shown(() => {
+  showSync(() => {
     page.render(moment({ playback: "starting", now: 0 }));
   });
   expect(page.main.getAttribute("data-playback")).toBe("starting");
   expect(page.playButton.getAttribute("aria-label")).toBe("Pause");
-  shown(() => {
+  showSync(() => {
     page.render(moment({}));
   });
   expect(page.playButton.getAttribute("aria-label")).toBe("Pause");
@@ -102,23 +102,23 @@ test("the play button, the time, the seek bar and the playback state follow the 
   expect(page.seekBar.max).toBe("40");
   expect(page.seekBar.value).toBe("3");
   expect(page.seekBar.getAttribute("aria-valuetext")).toBe("0:03 of 0:40, ready to 0:10");
-  shown(() => {
+  showSync(() => {
     page.render(moment({ playback: "paused", now: 15, readyEnd: 15 }));
   });
   expect(page.main.getAttribute("data-playback")).toBe("paused");
   expect(page.playButton.getAttribute("aria-label")).toBe("Play");
   expect(page.seekBar.getAttribute("aria-valuetext")).toBe("0:15 of 0:40, not ready");
-  shown(() => {
+  showSync(() => {
     page.render(moment({ playback: "ended", now: 40, readyEnd: 40 }));
   });
   expect(page.playButton.getAttribute("aria-label")).toBe("Play");
 });
 
 test("the label of the seek bar names the place under the pointer: its chapter, and ready, the step of the part that is made, or not made", () => {
-  shown(() => {
+  showSync(() => {
     page.chapters(CHAPTERS, 40);
   });
-  shown(() => {
+  showSync(() => {
     page.render(moment({ making: { start: 25, end: 35, wait: { kind: "picture", chapter: 3 } } }));
   });
   expect(page.tip.hidden).toBe(true);
@@ -146,7 +146,7 @@ const rowParts = (list: Element): string[][] =>
 test("the chapters: a row for each, with its number (0 on the title card), its title and its start, a tick for each but the first, and a click gives its start", () => {
   const clicked: number[] = [];
   page.onChapter = (start) => clicked.push(start);
-  shown(() => {
+  showSync(() => {
     page.chapters([...CHAPTERS.slice(0, 3), { title: "Three", start: 35 }], 40);
   });
   expect(rowParts(chapterList())).toEqual([
@@ -155,7 +155,7 @@ test("the chapters: a row for each, with its number (0 on the title card), its t
     ["2", "Two", "0:20"],
     ["3", "Three", "0:35"],
   ]);
-  shown(() => {
+  showSync(() => {
     page.chapters(CHAPTERS, 40);
   });
   const buttons = [...chapterList().querySelectorAll("button")];
@@ -166,13 +166,13 @@ test("the chapters: a row for each, with its number (0 on the title card), its t
     "3. 0:30 Three",
   ]);
   // The current row keeps its number.
-  shown(() => {
+  showSync(() => {
     page.render(moment({ chapter: 2 }));
   });
   expect(buttons[2]?.getAttribute("aria-current")).toBe("true");
   expect(buttons[2]?.querySelector(".number")?.textContent).toBe("2");
   expect([...page.ticks.querySelectorAll("span")].map((tick) => tick.style.left)).toEqual(["25%", "50%", "75%"]);
-  shown(() => {
+  showSync(() => {
     buttons[2]?.click();
   });
   expect(clicked).toEqual([20]);
@@ -181,17 +181,17 @@ test("the chapters: a row for each, with its number (0 on the title card), its t
 test("new starts and a new length keep the buttons of the chapters: the focused row keeps the focus, and a click gives its new start", () => {
   const clicked: number[] = [];
   page.onChapter = (start) => clicked.push(start);
-  shown(() => {
+  showSync(() => {
     page.chapters(CHAPTERS, 40);
   });
   const buttons = [...chapterList().querySelectorAll("button")];
   const row = buttons[2];
-  shown(() => {
+  showSync(() => {
     row?.focus();
   });
   expect(document.activeElement).toBe(row);
   // The build gives new starts and a new length, then one chapter less.
-  shown(() => {
+  showSync(() => {
     page.chapters([...CHAPTERS.slice(0, 2), { title: "Two", start: 22 }, { title: "Three", start: 33 }], 45);
   });
   expect([...chapterList().querySelectorAll("button")]).toEqual(buttons);
@@ -200,11 +200,11 @@ test("new starts and a new length keep the buttons of the chapters: the focused 
     ["2", "Two", "0:22"],
     ["3", "Three", "0:33"],
   ]);
-  shown(() => {
+  showSync(() => {
     row?.click();
   });
   expect(clicked).toEqual([22]);
-  shown(() => {
+  showSync(() => {
     page.chapters(CHAPTERS.slice(0, 3), 45);
   });
   expect([...chapterList().querySelectorAll("button")]).toEqual(buttons.slice(0, 3));
@@ -259,7 +259,7 @@ const playing = (now: number, transcript: readonly Transcribed[]): Moment => {
 };
 
 test("the transcript is text: for each chapter its title as a heading, then a paragraph for each caption block that starts with its time; the block at the position is the current one", () => {
-  shown(() => {
+  showSync(() => {
     page.transcript(TRANSCRIPT);
   });
   const text = transcriptText();
@@ -276,25 +276,25 @@ test("the transcript is text: for each chapter its title as a heading, then a pa
   ]);
   // The words are text, not buttons: the time is the one button of a block.
   expect(text.querySelectorAll("button")).toHaveLength(3);
-  shown(() => {
+  showSync(() => {
     page.render(playing(3, TRANSCRIPT));
   });
   expect(marked(text, "p")).toEqual(["0:02First line second line."]);
   // Between two blocks no caption shows, and no block is current.
-  shown(() => {
+  showSync(() => {
     page.render(playing(1.8, TRANSCRIPT));
   });
   expect(marked(text, "p")).toEqual([]);
-  shown(() => {
+  showSync(() => {
     page.render(playing(65, TRANSCRIPT));
   });
   expect(marked(text, "p")).toEqual(["1:04Later."]);
   // The same chapters again keep their text and the current block.
-  shown(() => {
+  showSync(() => {
     page.transcript(TRANSCRIPT.map((c) => ({ ...c, blocks: c.blocks.map((b) => ({ ...b, words: [...b.words] })) })));
   });
   expect(marked(text, "p")).toEqual(["1:04Later."]);
-  shown(() => {
+  showSync(() => {
     page.clear();
   });
   expect(text.textContent).toBe("");
@@ -303,29 +303,29 @@ test("the transcript is text: for each chapter its title as a heading, then a pa
 test("the transcript marks the word at the position: the last one that starts at or before it, in the current block; a click on the time of a block gives its start, and the text is not a control", () => {
   const clicked: number[] = [];
   page.onChapter = (start) => clicked.push(start);
-  shown(() => {
+  showSync(() => {
     page.transcript(TRANSCRIPT);
   });
   const text = transcriptText();
-  shown(() => {
+  showSync(() => {
     page.render(playing(2, TRANSCRIPT));
   });
   expect(marked(text, ".word")).toEqual(["First"]);
-  shown(() => {
+  showSync(() => {
     page.render(playing(3.2, TRANSCRIPT));
   });
   expect(marked(text, ".word")).toEqual(["second"]);
-  shown(() => {
+  showSync(() => {
     page.render(playing(3.9, TRANSCRIPT));
   });
   expect(marked(text, ".word")).toEqual(["line."]);
   // The next block: only its word is marked.
-  shown(() => {
+  showSync(() => {
     page.render(playing(0.7, TRANSCRIPT));
   });
   expect(marked(text, ".word")).toEqual(["title."]);
   // Between two blocks no word is marked.
-  shown(() => {
+  showSync(() => {
     page.render(playing(1.8, TRANSCRIPT));
   });
   expect(marked(text, ".word")).toEqual([]);
@@ -340,13 +340,13 @@ test("the transcript marks the word at the position: the last one that starts at
     "Later.",
   ]);
   // The time of a block is its control. A word and the text are text: a click there gives nothing.
-  shown(() => {
+  showSync(() => {
     words[4]?.click();
   });
-  shown(() => {
+  showSync(() => {
     text.querySelectorAll<HTMLElement>("button.at")[2]?.click();
   });
-  shown(() => {
+  showSync(() => {
     text.querySelectorAll<HTMLElement>(".text")[1]?.click();
   });
   expect(clicked).toEqual([64]);
@@ -355,31 +355,31 @@ test("the transcript marks the word at the position: the last one that starts at
 test("a new chapter keeps the rows of the chapters: the focused button keeps the focus, and the marks stay right", () => {
   const [title, six] = TRANSCRIPT;
   if (!title || !six) throw new Error("view.dom.test: the transcript has two chapters");
-  shown(() => {
+  showSync(() => {
     page.transcript([six]);
   });
   const text = transcriptText();
-  shown(() => {
+  showSync(() => {
     page.render(playing(65, [six]));
   });
   const button = text.querySelector<HTMLElement>("button.at");
-  shown(() => {
+  showSync(() => {
     button?.focus();
   });
   expect(document.activeElement).toBe(button);
   // The chapter before it is drawn: its rows come first, and the row of "Six" stays.
-  shown(() => {
+  showSync(() => {
     page.transcript([title, six]);
   });
   expect(document.activeElement).toBe(button);
   expect([...text.querySelectorAll("h2")].map((heading) => heading.textContent)).toEqual(["Title", "Six"]);
   expect(text.querySelectorAll("button.at")[2]).toBe(button);
-  shown(() => {
+  showSync(() => {
     page.render(playing(3.2, TRANSCRIPT));
   });
   expect(marked(text, "p")).toEqual(["0:02First line second line."]);
   expect(marked(text, ".word")).toEqual(["second"]);
-  shown(() => {
+  showSync(() => {
     page.render(playing(65, TRANSCRIPT));
   });
   expect(marked(text, ".word")).toEqual(["Later."]);
@@ -396,7 +396,7 @@ const later = <T extends Pick<CaptionBlock, "start" | "end" | "words">>(b: T): T
 test("another voice gives other times to the same text: the rows stay, and the focus too", () => {
   const clicked: number[] = [];
   page.onChapter = (start) => clicked.push(start);
-  shown(() => {
+  showSync(() => {
     page.transcript(TRANSCRIPT);
   });
   const text = transcriptText();
@@ -410,19 +410,19 @@ test("another voice gives other times to the same text: the rows stay, and the f
     });
   const before = rows();
   expect(lines()).toEqual(["# Title", "0:00 | The title.", "0:02 | First line second line.", "# Six", "1:04 | Later."]);
-  shown(() => {
+  showSync(() => {
     page.render(playing(3.2, TRANSCRIPT));
   });
   expect(marked(text, ".word")).toEqual(["second"]);
   // New times of the same text: the same rows, and the focused button keeps the focus.
   const button = text.querySelectorAll<HTMLElement>("button.at")[1];
-  shown(() => {
+  showSync(() => {
     button?.focus();
   });
   expect(document.activeElement).toBe(button);
   const [title, six] = TRANSCRIPT;
   if (!title || !six) throw new Error("view.dom.test: the transcript has two chapters");
-  shown(() => {
+  showSync(() => {
     page.transcript([{ ...title, blocks: title.blocks.map(later) }, six]);
   });
   expect(document.activeElement).toBe(button);
@@ -475,17 +475,17 @@ test("a clip stops above the notice band (#1319), with or without a notice: its 
 });
 
 test("clear empties the stage, the chapters and the indicator of the video before", () => {
-  shown(() => {
+  showSync(() => {
     page.chapters(CHAPTERS, 40);
   });
-  shown(() => {
+  showSync(() => {
     page.render(waiting({ kind: "picture", chapter: 2 }, 2));
   });
   page.clipUrls(() => clipUrl("blob:clip"));
   loadClips("clips/a.mp4");
   page.embed(aClip({}));
   expect(page.stage.querySelector(".embed")).not.toBeNull();
-  shown(() => {
+  showSync(() => {
     page.clear();
   });
   expect([...page.stage.children]).toEqual([page.canvas, page.captionCanvas, page.captionText, page.waits]);
@@ -568,13 +568,13 @@ test("the clips of a chapter load with it, hidden; the one of the position shows
 test("a clip whose file does not load shows an error naming its path in the project, never a silent poster", async () => {
   page.clipUrls(() => Promise.resolve({ _tag: "Left", left: new Error("HTTP 404") }));
   loadClips("clips/missing.mp4");
-  shown(() => {
+  showSync(() => {
     page.embed(aClip({}));
   });
   await flushClip();
   expect(shownError()).toBe("The embed clip clips/missing.mp4 could not be played: HTTP 404");
   // The same clip again on the next frame shows nothing new, and the error is the visible one.
-  shown(() => {
+  showSync(() => {
     page.embed(aClip({}));
   });
   expect(query(".error").hidden).toBe(false);
@@ -584,7 +584,7 @@ test("a clip whose file does not load shows an error naming its path in the proj
 test("a clip whose play() keeps rejecting surfaces once with its reason, and embed asks play() no more for it", async () => {
   page.clipUrls(() => clipUrl("blob:clip"));
   loadClips("clips/a.mp4");
-  shown(() => {
+  showSync(() => {
     page.embed(aClip({ playing: true }));
   });
   const media = clipMedia();
@@ -598,7 +598,7 @@ test("a clip whose play() keeps rejecting surfaces once with its reason, and emb
     },
   });
   await flushClip();
-  shown(() => {
+  showSync(() => {
     page.embed(aClip({ playing: true }));
   });
   await flushClip();
@@ -606,12 +606,12 @@ test("a clip whose play() keeps rejecting surfaces once with its reason, and emb
   expect(plays).toBe(1);
   expect(shownError()).toBe(message);
   // The next frames ask no more, and a media `error` event for the same clip shows nothing again.
-  shown(() => {
+  showSync(() => {
     page.embed(aClip({ playing: true }));
     media.dispatchEvent(new Event("error"));
   });
   await flushClip();
-  shown(() => {
+  showSync(() => {
     page.embed(aClip({ playing: true }));
   });
   expect(plays).toBe(1);
@@ -624,7 +624,7 @@ test("a clip whose play() keeps rejecting surfaces once with its reason, and emb
 test("a play() aborted by our own pause or seek shows no error, and the next playing frame asks again", async () => {
   page.clipUrls(() => clipUrl("blob:clip"));
   loadClips("clips/a.mp4");
-  shown(() => {
+  showSync(() => {
     page.embed(aClip({ playing: true }));
   });
   const media = clipMedia();
@@ -643,11 +643,11 @@ test("a play() aborted by our own pause or seek shows no error, and the next pla
   });
   await flushClip();
   // Playing asks once; our pause on the next frame interrupts that pending play.
-  shown(() => {
+  showSync(() => {
     page.embed(aClip({ playing: true }));
   });
   expect(plays).toBe(1);
-  shown(() => {
+  showSync(() => {
     page.embed(aClip({ playing: false }));
   });
   expect(held.pauses).toBe(1);
@@ -655,11 +655,11 @@ test("a play() aborted by our own pause or seek shows no error, and the next pla
   await flushClip();
   expect(shownError()).toBeNull();
   // Playing again asks again; our seek to a later offset interrupts that pending play instead.
-  shown(() => {
+  showSync(() => {
     page.embed(aClip({ playing: true }));
   });
   expect(plays).toBe(2);
-  shown(() => {
+  showSync(() => {
     page.embed(aClip({ playing: true, offset: 2 }));
   });
   expect(held.currentTime).toBe(2);
@@ -671,7 +671,7 @@ test("a play() aborted by our own pause or seek shows no error, and the next pla
   // author, so an aborted play is its own interruption however it arrived, and nothing shows.
   // (As after a rejected play in a browser, the media is paused again.)
   held.paused = true;
-  shown(() => {
+  showSync(() => {
     page.embed(aClip({ playing: true, offset: 2 }));
   });
   expect(plays).toBe(3);
@@ -680,7 +680,7 @@ test("a play() aborted by our own pause or seek shows no error, and the next pla
   expect(shownError()).toBeNull();
   // And the next playing frame asks again (the media is paused again after the rejection).
   held.paused = true;
-  shown(() => {
+  showSync(() => {
     page.embed(aClip({ playing: true, offset: 2 }));
   });
   expect(plays).toBe(4);
@@ -689,7 +689,7 @@ test("a play() aborted by our own pause or seek shows no error, and the next pla
 test("a media error event surfaces once, naming the clip, and embed asks play() no more for it", async () => {
   page.clipUrls(() => clipUrl("blob:clip"));
   loadClips("clips/a.mp4");
-  shown(() => {
+  showSync(() => {
     page.embed(aClip({}));
   });
   const media = clipMedia();
@@ -703,7 +703,7 @@ test("a media error event surfaces once, naming the clip, and embed asks play() 
   });
   await flushClip();
   expect(shownError()).toBeNull();
-  shown(() => {
+  showSync(() => {
     media.dispatchEvent(new Event("error"));
   });
   const message = "The embed clip clips/a.mp4 could not be played: the browser could not load it";
@@ -712,7 +712,7 @@ test("a media error event surfaces once, naming the clip, and embed asks play() 
   expect(query(".error").textContent).toContain("clips/a.mp4");
   // A second error event shows nothing again, and a playing frame asks no play of the failed clip.
   stubMedia(media);
-  shown(() => {
+  showSync(() => {
     media.dispatchEvent(new Event("error"));
     page.embed(aClip({ playing: true }));
   });
@@ -751,19 +751,19 @@ const LIBRARY = library("Fixtures", [
 const ONLY = playlistListing("Only", [video("only", "Only")]);
 
 test("the title block names the chosen video, with no number, and no list of the other videos; the tabs have no counts", () => {
-  shown(() => {
+  showSync(() => {
     page.videos(LIBRARY);
   });
-  shown(() => {
+  showSync(() => {
     page.pick("intro-2");
   });
   expect(query(".video-title").textContent).toBe("Intro");
   expect(tabs().shown).toEqual(["Chapters", "Transcript"]);
   expect(query(".side").textContent).not.toContain("Banks");
-  shown(() => {
+  showSync(() => {
     page.videos(ONLY);
   });
-  shown(() => {
+  showSync(() => {
     page.pick("only");
   });
   expect(query(".video-title").textContent).toBe("Only");
@@ -778,11 +778,11 @@ const views = (): { name: string; href: string | null | undefined; current: stri
   }));
 
 test("the view switch: under the title, above the tabs, a link for each view of the chosen video, and a button for the Markdown", () => {
-  shown(() => {
+  showSync(() => {
     const listing = playlistListing("Course", [video("intro", "Intro"), video("rates", "Rates")]);
     page.videos(listing);
   });
-  shown(() => {
+  showSync(() => {
     page.pick("intro");
   });
   const order = [...document.querySelectorAll('.side [role="tablist"]')];
@@ -810,36 +810,36 @@ const current = (): number[] =>
   );
 
 test("the chapter at the position is the current one", () => {
-  shown(() => {
+  showSync(() => {
     page.chapters(CHAPTERS, 40);
   });
-  shown(() => {
+  showSync(() => {
     page.render(moment({ chapter: 1 }));
   });
   expect(current()).toEqual([1]);
-  shown(() => {
+  showSync(() => {
     page.render(moment({ chapter: 3, now: 31 }));
   });
   expect(current()).toEqual([3]);
 });
 
 test("the controls hide while the video plays, and show when it does not; the center buttons hide while the indicator shows", () => {
-  shown(() => {
+  showSync(() => {
     page.pick("intro");
   });
   expect(page.ui.state.chosen).toBe(true);
-  shown(() => {
+  showSync(() => {
     page.render(moment({}));
   });
   expect(page.ui.state.controls.playing).toBe(true);
   expect(page.box.getAttribute("data-controls")).toBe("hidden");
   expect(page.centerPlay.getAttribute("aria-label")).toBe("Pause");
-  shown(() => {
+  showSync(() => {
     page.render(waiting({ kind: "picture", chapter: 0 }, 0));
   });
   expect(page.box.getAttribute("data-controls")).toBe("shown");
   expect(page.box.getAttribute("data-loading")).toBe("true");
-  shown(() => {
+  showSync(() => {
     page.render(moment({ playback: "paused" }));
   });
   expect(page.box.getAttribute("data-controls")).toBe("shown");
@@ -848,26 +848,26 @@ test("the controls hide while the video plays, and show when it does not; the ce
 });
 
 test("the tabs: Chapters at the start; a click selects a tab and shows only its panel; the tab stays after a change of video", () => {
-  shown(() => {
+  showSync(() => {
     page.videos(LIBRARY);
   });
-  shown(() => {
+  showSync(() => {
     page.pick("intro");
   });
   expect(tabs().selected).toBe("Chapters");
   expect(panels()).toEqual([false, true]);
-  shown(() => {
+  showSync(() => {
     tab("Transcript").click();
   });
   expect(tabs().selected).toBe("Transcript");
   expect(panels()).toEqual([true, false]);
-  shown(() => {
+  showSync(() => {
     page.pick("rates");
   });
-  shown(() => {
+  showSync(() => {
     page.clear();
   });
-  shown(() => {
+  showSync(() => {
     page.videos(LIBRARY);
   });
   expect(tabs().selected).toBe("Transcript");

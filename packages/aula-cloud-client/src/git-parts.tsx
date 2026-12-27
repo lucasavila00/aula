@@ -12,10 +12,10 @@ import {
   StopCircleIcon,
   XCircleIcon,
 } from "@phosphor-icons/react";
-import { Link as InertiaLink } from "aula-inertia/react";
+import { InertiaLink } from "aula-inertia/react";
 
 import type { CloudInertiaCapability } from "./capabilities.ts";
-import type { BuildRow, BuildState as State } from "./generated/contract.ts";
+import type { BuildRow, BuildState } from "./generated/contract.ts";
 import { ordinal, plural } from "./page-texts.ts";
 
 type Look = {
@@ -28,7 +28,7 @@ type Look = {
 };
 
 /** The word and the icon of each state. */
-const LOOKS: { readonly [Name in State | "none"]: Look } = {
+const LOOKS: { readonly [Name in BuildState | "none"]: Look } = {
   none: { word: "No build", icon: CircleDashedIcon, color: "text-kumo-subtle" },
   queued: { word: "Queued", icon: ClockIcon, color: "text-kumo-warning" },
   running: { word: "Running", color: "text-kumo-warning" },
@@ -39,7 +39,7 @@ const LOOKS: { readonly [Name in State | "none"]: Look } = {
 };
 
 /** The word of a state of a build, and the place in the queue of a build that waits. */
-export const stateText = (state: State | "none", place: number | null | undefined): string =>
+export const stateText = (state: BuildState | "none", place: number | null | undefined): string =>
   place == null ? LOOKS[state].word : `${LOOKS[state].word}, ${ordinal(place)}`;
 
 /** The icon of a state of a build, or of an MP4 file. */
@@ -47,7 +47,7 @@ export function StateIcon({
   state,
   size,
 }: {
-  readonly state: State | "none";
+  readonly state: BuildState | "none";
   /** In pixels. */
   readonly size: number;
 }) {
@@ -64,12 +64,12 @@ export function StateIcon({
 type Word = "wide" | "label";
 
 /** The number of the warnings of a build. */
-export function WarningCount({ count }: { readonly count: number }) {
+export function WarningBadge({ count }: { readonly count: number }) {
   return <Badge variant="warning">{plural(count, "warning", "warnings")}</Badge>;
 }
 
 /** The state of a build: its icon and its word, and the number of its warnings. */
-export function BuildState({
+export function BuildStateLabel({
   capabilities,
   address,
   build,
@@ -128,7 +128,7 @@ export function BuildState({
   return (
     <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
       {part}
-      <WarningCount count={warnings} />
+      <WarningBadge count={warnings} />
     </span>
   );
 }

@@ -5,7 +5,7 @@
 import type { Capabilities } from "@beff/diy";
 import { Badge, Collapsible, LayerCard, Link, Text } from "@cloudflare/kumo";
 import { useState, type ReactNode } from "react";
-import { Link as InertiaLink } from "aula-inertia/react";
+import { InertiaLink } from "aula-inertia/react";
 
 import type { Base, ChapterChange, Changes, ParagraphChange, VideoChange } from "./generated/contract.ts";
 import { clockOf } from "./clock.ts";

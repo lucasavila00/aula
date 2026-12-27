@@ -24,7 +24,7 @@ use crate::media::UNLISTED;
 use crate::pages::view::View;
 use crate::pages::{
     Visitor, WebApp, actions, activity, build_log, builds, code, downloads, drafts, history,
-    narration_urls, people, playlist, projects, video,
+    issues, narration_urls, people, playlist, projects, video,
 };
 use crate::server::{Server, health};
 use crate::strangers::Opened;
@@ -48,6 +48,7 @@ impl Routes {
             COMMIT: page_handler(drafts::commit),
             PLAYLIST: page_handler(playlist::playlist),
             COMMIT_PLAYLIST: page_handler(playlist::commit_playlist),
+            ISSUES: page_handler(issues::issues),
             HISTORY: page_handler(history::history),
             VERSION: page_handler(history::version),
             VERSION_VIDEO: page_handler(history::video),
@@ -72,11 +73,12 @@ impl Routes {
             RENAME_DRAFT: action_handler(actions::rename_draft),
             PUBLISH_DRAFT: action_handler(actions::publish),
             CLOSE_DRAFT: action_handler(actions::close),
-            WRITE_COMMENT: action_handler(actions::write_comment),
-            CLOSE_COMMENT: action_handler(actions::close_comment),
+            WRITE_ISSUE: action_handler(actions::write_issue),
+            CLOSE_ISSUE: action_handler(actions::close_issue),
             START_THREAD: action_handler(actions::start_thread),
             WRITE_MESSAGE: action_handler(actions::write_message),
-            SHOW_CLOSED_COMMENTS: action_handler(actions::show_closed_comments),
+            SHOW_ISSUES: action_handler(issues::show),
+            SHOW_CLOSED_ISSUES: action_handler(actions::show_closed_issues),
             SHOW_COMMITS: action_handler(actions::show_commits),
             SHOW_BUILDS: action_handler(actions::show_builds),
             SHOW_WARNINGS: action_handler(actions::show_warnings),

@@ -17,6 +17,7 @@ import type {
   BuildRow,
   PageHead,
   PlaylistProps,
+  IssuesProps,
   ProjectHead,
   ProjectProps,
   ProjectSettingsProps,
@@ -30,18 +31,20 @@ import type {
 import { NO_CLOSED } from "../cloud/fixtures.ts";
 import { codeChangesOf } from "../cloud/repository.ts";
 import {
-  comments,
+  closedIssues,
+  issues,
   longEmail,
-  manyComments,
-  lostComment,
+  manyIssues,
+  manyOpenIssues,
+  noIssues,
+  openIssues,
+  lostIssue,
   manyClosed,
-  moneyAbove,
-  closedOfDeleted,
   closedOfVideo,
-  commentsBelowDraft,
-  commentsOfPage,
+  issuesBelowDraft,
+  issuesOfPage,
   tenOfDraft,
-} from "./comments.ts";
+} from "./issues.ts";
 import { PARAGRAPHS } from "./paragraphs.ts";
 import {
   ADDRESS,
@@ -273,6 +276,7 @@ const OPEN_DRAFTS = 1;
 const tabOf = (
   counts: ProjectHead["counts"],
   openDrafts: number,
+  openIssueCount: number,
 ): { readonly bar: TopBarData; readonly head: PageHead; readonly project: ProjectHead } => ({
   ...page({ project: null, href: "/", level: null }),
   project: {
@@ -284,6 +288,7 @@ const tabOf = (
     share: null,
     counts,
     openDrafts,
+    openIssues: openIssueCount,
   },
 });
 const projectTab = tabOf(
@@ -292,6 +297,7 @@ const projectTab = tabOf(
     videos: EXPLAINERS.flatMap(({ videos }) => videos).length,
   },
   OPEN_DRAFTS,
+  openIssues.items.length,
 );
 
 type Row = VideosProps["projects"][number];
@@ -308,7 +314,7 @@ const playlistsOf = (address: string, playlists: readonly StoryPlaylist[]): Row[
       seconds: chapters.reduce((sum, [, seconds]) => sum + seconds, 0),
       link: videoLinkOf(address, id),
       still: still(id),
-      lostComments: 0,
+      lostIssues: 0,
     })),
   }));
 
@@ -348,12 +354,10 @@ export const home: VideosProps = { ...homePage, app: APP, connector, projects };
 export const noProject: VideosProps = { ...home, projects: [] };
 /** The project just after its creation: no draft and no video. */
 export const newProject: ProjectProps = {
-  ...tabOf({ playlists: 0, videos: 0 }, 0),
+  ...tabOf({ playlists: 0, videos: 0 }, 0, 0),
   connector,
   kind: "playlist",
   playlists: [],
-  comments: [],
-  closed: NO_CLOSED,
 };
 export const settings: ProjectSettingsProps = { ...projectTab, app: APP };
 export const project: ProjectProps = {
@@ -361,8 +365,6 @@ export const project: ProjectProps = {
   connector,
   kind: row.kind,
   playlists: row.playlists,
-  comments: [],
-  closed: NO_CLOSED,
 };
 
 /** The words that the draft adds to the script. */
@@ -566,7 +568,7 @@ export const draft: BranchProps = {
   changes: changesWith(draftLink),
   base: VERSION_2,
   codeChanges: CODE,
-  comments: commentsOfPage(draftLink(VIDEO)),
+  issues: issuesOfPage(draftLink(VIDEO)),
   threads: finishedReview,
   takesComment: true,
   notPublishable: null,
@@ -580,10 +582,10 @@ export const published: BranchProps = {
   version: 3,
   notPublishable: "the draft is published as version 3",
   takesComment: false,
-  comments: draft.comments.filter(({ closes }) => closes),
+  issues: draft.issues.filter(({ closes }) => closes),
 };
-export const draftNoComment: BranchProps = { ...draft, comments: [], threads: [] };
-export const draftTenComments: BranchProps = { ...draft, comments: tenOfDraft(draftLink(VIDEO)) };
+export const draftNoComment: BranchProps = { ...draft, issues: [], threads: [] };
+export const draftTenIssues: BranchProps = { ...draft, issues: tenOfDraft(draftLink(VIDEO)) };
 /** The draft in the review: an open comment stops the publish. */
 export const draftInReview: BranchProps = {
   ...draft,
@@ -619,7 +621,7 @@ export const drafts: BranchesProps = {
 
 const [firstPlaylist] = EXPLAINERS;
 
-/** The page of the video with its comments, with `frame` as the page of its player. */
+/** The page of the video with its issues, with `frame` as the page of its player. */
 export const video = (frame: string): VideoProps => ({
   ...inProject(projectHref),
   commit: VERSION_3,
@@ -635,18 +637,18 @@ export const video = (frame: string): VideoProps => ({
   },
   share: { link: `${APP}${videoLink(VIDEO)}`, embed: null, visibility: "private" },
   paragraphs: PARAGRAPHS,
-  comments,
-  draftComments: [],
+  issues,
+  draftIssues: [],
   closed: closedOfVideo,
   link: `${ADDRESS}/${VIDEO}/`,
   threads: [],
-  takesComment: true,
+  takes: "issue",
 });
-export const videoNoComment = (frame: string): VideoProps => ({ ...video(frame), comments: [], closed: NO_CLOSED });
-export const videoManyComments = (frame: string): VideoProps => ({ ...video(frame), comments: manyComments });
-export const videoLostParagraph = (frame: string): VideoProps => ({ ...video(frame), comments: [lostComment] });
-export const videoLongEmail = (frame: string): VideoProps => ({ ...video(frame), comments: longEmail });
-/** 120 closed comments: the first page of the list. */
+export const videoNoIssue = (frame: string): VideoProps => ({ ...video(frame), issues: [], closed: NO_CLOSED });
+export const videoManyIssues = (frame: string): VideoProps => ({ ...video(frame), issues: manyIssues });
+export const videoLostParagraph = (frame: string): VideoProps => ({ ...video(frame), issues: [lostIssue] });
+export const videoLongEmail = (frame: string): VideoProps => ({ ...video(frame), issues: longEmail });
+/** 120 closed issues: the first page of the list. */
 export const videoManyClosed = (frame: string): VideoProps => ({ ...video(frame), closed: manyClosed });
 /** The page of the video of the draft. */
 export const videoOfDraft = (frame: string): VideoProps => {
@@ -670,10 +672,11 @@ export const videoOfDraft = (frame: string): VideoProps => {
       position: 1,
       count: firstPlaylist.videos.length,
     },
-    comments: [],
+    issues: [],
     link: `${ADDRESS}/@${HEAD}/${VIDEO}/`,
-    draftComments: commentsBelowDraft(draftLink(VIDEO)),
+    draftIssues: issuesBelowDraft(draftLink(VIDEO)),
     threads: review,
+    takes: "comment",
   };
 };
 
@@ -752,23 +755,31 @@ export const history: HistoryProps = {
   ],
 };
 
-/** The project after a comment lost its paragraph, with a comment on a video that Ana deleted. */
-export const projectLostComments: ProjectProps = {
+/** The project after an issue lost its sentence. */
+export const projectLostIssues: ProjectProps = {
   ...project,
   playlists: project.playlists.map((shown, at) => ({
     ...shown,
-    videos: shown.videos.map((one) => ({ ...one, lostComments: at === 0 && one.video === VIDEO ? 1 : 0 })),
+    videos: shown.videos.map((one) => ({ ...one, lostIssues: at === 0 && one.video === VIDEO ? 1 : 0 })),
   })),
-  comments: [
-    {
-      ...moneyAbove,
-      id: "1b6ed924-6b1d-4e8a-a3f7-2c90d5e41b86",
-      video: "what-is-inflation",
-      chapter: "the-price-of-bread",
-      paragraph: "In nineteen ninety, the same bread cost less than half of that.",
-      text: "Say in which country. The price of bread is not the same everywhere.",
-      time: "2026-12-16T13:12:00.000Z",
-    },
-  ],
-  closed: closedOfDeleted,
+};
+
+/** The tab Issues. */
+export const projectIssues: IssuesProps = {
+  ...projectTab,
+  view: "open",
+  closed: closedIssues.items.length,
+  issues: openIssues,
+};
+export const projectIssuesClosed: IssuesProps = { ...projectIssues, view: "closed", issues: closedIssues };
+export const projectNoIssue: IssuesProps = {
+  ...projectIssues,
+  project: { ...projectTab.project, openIssues: 0 },
+  closed: 0,
+  issues: noIssues,
+};
+export const projectManyIssues: IssuesProps = {
+  ...projectIssues,
+  project: { ...projectTab.project, openIssues: manyOpenIssues.total },
+  issues: manyOpenIssues,
 };

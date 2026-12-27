@@ -3,7 +3,7 @@ import { afterEach, expect, test } from "vitest";
 
 import { VIEWS } from "aula-engine";
 import { playlistListing, video } from "../fixtures/listing.ts";
-import { type LoadedText, openPage, pageShell, shown as showSync, type TestPage } from "../fixtures/page.ts";
+import { type LoadedText, openPage, pageShell, showSync, type TestPage } from "../fixtures/page.ts";
 import { placeOf, type ScrollPlatform, siteRouter } from "../../src/pages/router.tsx";
 
 // The routes of the site (#1281): each URL form of a site, under a base path, opened cold.

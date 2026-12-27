@@ -4,7 +4,7 @@
 use aula_mobject::color::BLACK;
 use aula_stage::narration::{Cue, Word};
 use aula_stage::pace::{Paragraph, Stretch};
-use aula_stage::{Chapter, Header, Narration, Options, Pace, Place};
+use aula_stage::{Chapter, Header, Location, Narration, Options, Pace};
 
 /// 24 kHz: 400 samples a frame at 60 frames a second.
 const RATE: f64 = 24000.0;
@@ -13,8 +13,8 @@ fn at(seconds: f64) -> i64 {
     (seconds * RATE) as i64
 }
 
-fn line(n: u32) -> Place {
-    Place::new("chapter.ts", n, 1)
+fn line(n: u32) -> Location {
+    Location::new("chapter.ts", n, 1)
 }
 
 /// A cue whose words start at `starts` (seconds), with its speech from the first word to `end`.

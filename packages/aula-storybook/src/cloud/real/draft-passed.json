@@ -1,5 +1,5 @@
 {
-  "errors": {},
+  "errors": [],
   "bar": {
     "home": "/",
     "up": {
@@ -224,7 +224,7 @@
       }
     ]
   },
-  "comments": [],
+  "issues": [],
   "refused": null,
   "info": {
     "aula": "0.43.0",

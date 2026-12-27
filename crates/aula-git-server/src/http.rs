@@ -24,7 +24,7 @@ use tokio::process::{ChildStdout, Command};
 use tokio_util::io::{ReaderStream, StreamReader};
 
 use crate::git::command;
-use crate::hook::{EMAIL as HOOK_EMAIL, HEADS, HOOK, Head, Move, VERDICT, Verdict, heads_text};
+use crate::hook::{HEADS, HOOK, HOOK_EMAIL, Head, Move, VERDICT, Verdict, heads_text};
 use crate::pkt::{FLUSH, REPORT, TEXT, band, payloads, pkt, read_line};
 use crate::repositories::Repositories;
 

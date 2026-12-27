@@ -7,7 +7,7 @@ import {
   type DecimalNumberMobject,
   type Mobjects,
   type MobjectAttributes,
-  type ShapeStyle,
+  type StyleOptions,
   Animation,
   BLACK,
   DecimalNumber,
@@ -25,7 +25,7 @@ import {
   raw,
   wrong,
 } from "./engine.ts";
-import type { Color, Point, RawMobject } from "aula-engine";
+import type { Color, Point, MobjectHandle } from "aula-engine";
 import { AnimationGroup } from "./animations.ts";
 import { Rectangle } from "./geometry.ts";
 
@@ -158,7 +158,7 @@ export class VectorizedPointMobject extends Mobject {
 }
 
 /** The options of VectorizedPoint (Manim's keyword arguments). */
-export interface VectorizedPointOptions extends ShapeStyle {
+export interface VectorizedPointOptions extends StyleOptions {
   artificialWidth?: number | null | undefined;
   artificialHeight?: number | null | undefined;
 }
@@ -242,7 +242,7 @@ export class ScreenRectangleMobject extends Mobject {
 
 /** Manim's `ScreenRectangle({ aspectRatio, height })`: 16:9 and 4 high by default. */
 export function ScreenRectangle(
-  opts: ShapeStyle & { aspectRatio?: number | null | undefined; height?: number | null | undefined } = {},
+  opts: StyleOptions & { aspectRatio?: number | null | undefined; height?: number | null | undefined } = {},
 ): ScreenRectangleMobject {
   const { aspectRatio: aspectRatioValue, height: heightValue, ...style } = opts;
   const aspectRatio = aspectRatioValue ?? 16 / 9;
@@ -252,7 +252,7 @@ export function ScreenRectangle(
 
 /** A ScreenRectangle as high as the frame: Manim's `FullScreenRectangle`. */
 export function FullScreenRectangle(
-  opts: ShapeStyle & { aspectRatio?: number | null | undefined } = {},
+  opts: StyleOptions & { aspectRatio?: number | null | undefined } = {},
 ): ScreenRectangleMobject {
   const r = ScreenRectangle(opts);
   r.height = FRAME_HEIGHT;
@@ -330,7 +330,7 @@ export class VariableMobject extends Mobject {
   /** The tracker that the number follows (Manim `tracker`). */
   readonly tracker: ValueTracker;
 
-  constructor(handle: RawMobject, label: Mobject, value: DecimalNumberMobject, tracker: ValueTracker) {
+  constructor(handle: MobjectHandle, label: Mobject, value: DecimalNumberMobject, tracker: ValueTracker) {
     super(handle);
     this.label = label;
     this.value = value;

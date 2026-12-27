@@ -29,11 +29,10 @@ import { listedVideos } from "./library.ts";
 import { uiStrings, type UiStrings } from "./ui-catalog/index.ts";
 import { markup } from "./markup.ts";
 import type { LoadReact } from "./shell.ts";
-import type { Paragraph } from "aula-engine/contract";
-import { bugReport } from "./report.ts";
+import type { Paragraph, Writing } from "aula-engine/contract";
+import { playerBugReport } from "./report.ts";
 import type { Place, Router } from "./route.ts";
 import { createPlayer } from "./player.ts";
-import type { Start } from "./timeline.ts";
 import { playerEvents } from "./player-events.ts";
 import { getSplashMemoized } from "./splash/splash.ts";
 import { getSideMemoized } from "./page-views.ts";
@@ -50,7 +49,7 @@ import {
   type ProjectEffect,
   next,
   pageView,
-  start as startProject,
+  startProject,
   type ProjectState,
   type ProjectEvent,
 } from "./project-state.ts";
@@ -68,7 +67,7 @@ interface Opening {
   /** The first video plays. */
   plays: boolean;
   /** Where the first video starts. Null: at 0:00. */
-  first: Start | null | undefined;
+  first: Paragraph | null | undefined;
 }
 
 /** The app of a page: its start on the URL. */
@@ -99,7 +98,7 @@ export function pageApp(capabilities: PageCapabilities, site: PageStart, loadRea
    * the URL, and says if the first video plays (`firstPlays`) and where it starts (`firstAt`). */
   let state: ProjectState = startProject(null, "video");
   let firstPlays = false;
-  let firstAt: Start | null | undefined = null;
+  let firstAt: Paragraph | null | undefined = null;
   // The UI (src/ui/) does the effects of the settings through the app: for a pick of a voice, the player's
   // wait for the new voice, and the video with it.
   const page = new Page(
@@ -178,7 +177,7 @@ export function pageApp(capabilities: PageCapabilities, site: PageStart, loadRea
       {
         reload: capabilities.page.reload,
         report: () =>
-          bugReport({
+          playerBugReport({
             tag,
             commit,
             url: capabilities.document.URL,
@@ -272,12 +271,12 @@ export function pageApp(capabilities: PageCapabilities, site: PageStart, loadRea
   const { webApp, card } = capabilities.page;
   const around = webApp ?? card;
   if (around != null) {
-    const takesComment = (): void =>
-      page.takesComment(() => {
-        void comment(around.commented);
+    const takes = (what: Writing): void =>
+      page.takes(what, () => {
+        void write(around.pressed);
       });
-    if (webApp == null) takesComment();
-    else webApp.onTakesComment(takesComment);
+    if (webApp != null) webApp.onTakes(takes);
+    else if (card != null) takes(card.takes);
     /** The voice of the last message. */
     let told: string | null | undefined;
     page.ui.store.subscribe((shown: UiState) => {
@@ -288,12 +287,12 @@ export function pageApp(capabilities: PageCapabilities, site: PageStart, loadRea
       around.narrated(narrator);
     });
   }
-  /** The comment button: the player pauses and leaves full screen, then the web app or the card gets the place. */
-  const comment = async (commented: (at: Paragraph) => void): Promise<void> => {
+  /** The write button: the player pauses and leaves full screen, then the web app or the card gets the place. */
+  const write = async (pressed: (at: Paragraph) => void): Promise<void> => {
     const at = player.paragraph();
     player.pause();
     if (capabilities.document.fullscreenElement != null) await capabilities.document.exitFullscreen();
-    if (at != null) commented(at);
+    if (at != null) pressed(at);
   };
   page.wire(player, (level) => {
     capabilities.audio.volume(level);

@@ -14,7 +14,7 @@ use aula_cloud_s2s_contract::CommitId;
 /// The name of the hook: git starts the program with it.
 pub(crate) const HOOK: &str = "pre-receive";
 /// The variable with the email of the token.
-pub(crate) const EMAIL: &str = "AULA_GIT_EMAIL";
+pub(crate) const HOOK_EMAIL: &str = "AULA_GIT_EMAIL";
 /// The variable with the path of the file of the verdict.
 pub(crate) const VERDICT: &str = "AULA_GIT_VERDICT";
 /// The variable with the path of the file of the heads: a line of `heads_text` for each `Head`.
@@ -116,7 +116,7 @@ fn check() -> io::Result<bool> {
     let mut input = String::new();
     io::stdin().read_to_string(&mut input)?;
     let heads = fs::read_to_string(variable(HEADS)?)?;
-    let verdict = verdict(&input, &variable(EMAIL)?, &heads)?;
+    let verdict = verdict(&input, &variable(HOOK_EMAIL)?, &heads)?;
     verdict.write(Path::new(&variable(VERDICT)?))?;
     Ok(matches!(verdict, Verdict::Accepted(_)))
 }
