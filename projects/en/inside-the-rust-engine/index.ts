@@ -17,7 +17,7 @@ The chapters, each with its idea and its central object:
 6. Two painters, one scene: the aula program and the browser draw the same scene as pixels. The brush. The last paragraph is the recap.
 
 The objects (heights or widths in units, largest to smallest). assets.ts of this video draws the first group:
-- The tree: violet lines from the root, at the top, to four leaves. The leaves are tiles with the Sun, the orbit, the Earth and the Moon, in the order of drawing. One branch holds the last three. The part that the words are about is white. Leaves 1.1 to 0.7.
+- The tree: violet lines from the root, at the top, to four leaves. The leaves are tiles with the Sun, the orbit, the Earth and the Moon, in the order of drawing. One branch holds the last three. The light shows the part that the words are about, in the tree and in the picture. Leaves 1.1 to 0.7.
 - The full Moon: a yellow disc. It becomes the round outline. Height 2.5.
 - The outline: the line of the round Moon or of the crescent, white, with amber points or without them. Height 2.5 to 1.2.
 - The curve: how far a movement is, in amber on grey axes. The time goes to the right. Widths 4.4 to 0.7.

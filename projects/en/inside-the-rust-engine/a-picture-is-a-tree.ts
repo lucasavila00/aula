@@ -104,14 +104,12 @@ export default AulaChapter({
         },
       ),
       say`A branch holds the things that belong together.`,
-      show`the copy goes back into its leaf; the branch and its three lines, to the orbit, the Earth and the Moon, become white``70%`(
+      show`the copy goes back into its leaf; the light comes on the branch with its three leaves, and on the same three things in the panel: the orbit, the Earth and the Moon``70%`(
         (s) => {
           s.play(m.FadeOut(ring), { runTime: 0.5 });
           s.play(large.animate.scale(1 / forward).moveTo(moonAt), { runTime: 0.7 });
           s.remove(large);
-          s.play(kept.branch.animate.setFill(INK), ...ofBranch.map((line) => line.animate.setStroke(INK)), {
-            runTime: 0.7,
-          });
+          s.play(s.camera.autoLight([branch, thing]), { runTime: 0.7 });
         },
       ),
 
@@ -129,29 +127,19 @@ export default AulaChapter({
         },
       ),
       say`The Sun is not on this branch, so it stays.`,
-      show`the white of the branch goes back to violet, and the line and the leaf of the Sun become white; the Sun in the panel stays at its place``50%`(
+      show`the light goes to the leaf of the Sun with its line, and to the Sun in the panel, which stays at its place``50%`(
         (s) => {
-          s.play(
-            kept.branch.animate.setFill(ENGINE),
-            ...ofBranch.map((line) => line.animate.setStroke(ENGINE)),
-            toSun?.animate.setStroke(INK) ?? m.Wait(1),
-            sun.submobjects[0]?.animate.setStroke(INK) ?? m.Wait(1),
-          );
+          s.play(s.camera.autoLight([sun, kept.root, shown.sun, ...(toSun == null ? [] : [toSun])]));
         },
       ),
 
       paragraph`the order of the leaves is the order of drawing.`({ sources: [MOBJECT, ANIM] }),
       say`The order of the leaves is the order of drawing, from the first to the last.`,
-      show`the panel becomes empty; a white frame goes over the leaves from left to right, and at each leaf its thing comes out of it into the panel``100%`(
+      show`the light goes back; the panel becomes empty; a white frame goes over the leaves from left to right, and at each leaf its thing comes out of it into the panel``100%`(
         (s) => {
           eye.moveTo(sun.getCenter());
-          s.play(
-            m.FadeOut(picture),
-            toSun?.animate.setStroke(ENGINE) ?? m.Wait(1),
-            sun.submobjects[0]?.animate.setStroke(ENGINE) ?? m.Wait(1),
-            m.FadeIn(eye),
-            { runTime: 0.6 },
-          );
+          s.play(m.Restore(s.camera.light), { runTime: 0.5 });
+          s.play(m.FadeOut(picture), m.FadeIn(eye), { runTime: 0.6 });
           leaves.forEach((leaf, i) => {
             const one = things[i] ?? shown;
             if (i > 0) s.play(eye.animate.moveTo(leaf.getCenter()), { runTime: 0.5 });
