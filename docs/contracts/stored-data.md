@@ -188,13 +188,12 @@ One row for each video of a site: what a viewer loads, and what the video says. 
 | `description` | `TEXT` | Yes | The description. It is null when the video has none. |
 | `chapters` | `BIGINT` | No | The number of the chapters. |
 | `seconds` | `DOUBLE PRECISION` | No | The length with the first narrator. |
-| `page` | `TEXT` | No | The path of the data of the page of the video in the site: `<video>/page-<hash>.json`. |
 | `picture` | `TEXT` | No | The name of the picture in the bucket: `<hash>.png`. |
 | `narrator` | `TEXT` | No | The first narrator. |
 | `voices` | `TEXT[]` | No | Each voice that has its audio. |
 | `aula` | `TEXT` | No | `<aula version>` |
-| `player` | `JSONB` | No | What the player reads of the video through `aula-host.json`. The server keeps it as the CLI wrote it, and does not read it. |
-| `files` | `JSONB` | No | The files of the video, by their path in the site: its folder, and its files in `aula-mix/`. |
+| `player` | `JSONB` | No | What the player reads of the video, from [the start](build-play.md#the-start-of-the-player) in its page. The server keeps it as the CLI wrote it, and does not read it. |
+| `files` | `JSONB` | No | The files of the video, by their name in the bucket. |
 | `snapshot` | `JSON` | No | What the video says and shows: a [`SnapshotVideo`](../../crates/aula-contract/src/lib.rs). |
 | `starts` | `JSON` | No | When its parts start: a `Starts` of the same file for each voice of `voices`. |
 | `link_id` | `TEXT` | No | The `linkId` of the video in the code of the build. It is not a foreign key of `link_ids`: only a publish makes that row. |
@@ -204,7 +203,7 @@ The primary key is (`site`, `video`). (`site`, `link_id`) is unique. Index `site
 An item of `files` is a [`StoredFile`](../../crates/aula-cloud-store/src/sites.rs):
 
 ```json
-{ "aula-mix/5d1c….mp4": { "name": "5d1c….mp4", "size": 812000, "type": "video/mp4" } }
+{ "5d1c….mp4": { "size": 812000, "type": "video/mp4" } }
 ```
 
 From aula v1, `BuildSite` and `StoredFile` get only new fields that can be absent.

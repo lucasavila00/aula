@@ -1,6 +1,6 @@
 //! `aula build`: the check of the project, then its site in a folder. The files that a player needs to play a video
-//! (`saving`) are in the site, unless a server gets it (`--for-server`): the server has them, and the command writes a file
-//! with what the server needs to know (docs/contracts/build-play.md).
+//! (`saving`) are in the site. With `--for-server`, the command writes no site, but a file with what a server needs to know
+//! of the videos (docs/contracts/build-play.md).
 //!
 //! `aula-site` lists the files of the site. This module reads the page of the player and the files of the videos, and
 //! writes the bytes of each file of the list.
@@ -13,16 +13,17 @@ use std::time::Instant;
 use aula_check::types::{CheckEnd, SnapshotMusic};
 use aula_command::Command;
 use aula_contract::{
-    BuildBuilt, BuildCue, BuildFailed, BuildMetadata, BuildTimes, BuildVideo, CONTRACT, CheckTimes,
-    Finding, HOST_FILE, Snapshot,
+    BUILD_FILE, BuildBuilt, BuildCue, BuildFailed, BuildMetadata, BuildPlaylist, BuildSite,
+    BuildTimes, BuildVideo, CONTRACT, CheckTimes, Finding, Snapshot,
 };
 use aula_diagnostic::{Diagnostic, Severity, report};
+use aula_narration::script::VideoText;
 use aula_site::catalog::known_voice;
 use aula_site::out::{earlier_site, is_list_name, site_line, site_out};
 use aula_site::paths::resolve;
 use aula_site::{
-    BuiltVideo, SavedVideos, SiteBuilt, SiteContent, SiteFilesOptions, SiteHost, SiteSource,
-    SiteSourceVideo, site_files,
+    SavedVideos, SiteContent, SiteFilesOptions, SiteSource, SiteSourcePlaylist, SiteSourceVideo,
+    site_files,
 };
 
 use super::{BuildCheck, Checking, ProjectChecked, Scope, Written, ended, findings_of, say};
@@ -35,12 +36,18 @@ use crate::run::{Printed, State};
 
 /// Why no `aula build` can have the options of `command`.
 pub(super) fn permitted(command: &Command) -> Result<(), Diagnostic> {
-    if command.prebuilt && command.for_server.is_some() {
-        return Err(Diagnostic::error("--prebuilt and --for-server cannot be together: the host makes the final sounds of a site with --for-server")
-            .code("wrong-argument")
-            .hint("leave out one of them"));
+    let of_site = [
+        ("--base", command.base.is_some()),
+        ("--copy-cdn", command.copy_cdn),
+        ("--prebuilt", command.prebuilt),
+    ];
+    match of_site.into_iter().find(|(_, given)| command.for_server && *given) {
+        Some((option, _)) => {
+            let why = format!("{option} is for a website, and --for-server writes none");
+            Err(Diagnostic::error(why).code("wrong-argument").hint("leave out one of the two"))
+        }
+        None => Ok(()),
     }
-    Ok(())
 }
 
 /// The milliseconds from `start` to now.
@@ -48,12 +55,13 @@ fn since(start: Instant) -> u64 {
     start.elapsed().as_millis() as u64
 }
 
-/// Writes the metadata file `file` of a build for a server.
-fn write_metadata(files: &dyn Files, file: &str, metadata: &BuildMetadata) -> Result<(), Failure> {
+/// Writes the metadata file of a build for a server, in the folder `out`: how many bytes.
+fn write_metadata(files: &dyn Files, out: &str, metadata: &BuildMetadata) -> Result<u64, Failure> {
     let mut json = serde_json::to_vec(metadata).map_err(|error| error.to_string())?;
     json.push(b'\n');
-    make_folder(files, Path::new(file).parent().unwrap_or(Path::new("/")))?;
-    write(files, Path::new(file), &json).map(|_| ())
+    make_folder(files, Path::new(out))?;
+    write(files, &Path::new(out).join(BUILD_FILE), &json)?;
+    Ok(json.len() as u64)
 }
 
 /// The metadata of a build whose check took `check` milliseconds and has the findings `findings`, one of them an error.
@@ -72,18 +80,18 @@ fn split(findings: Vec<(Severity, Finding)>) -> (Vec<Finding>, Vec<Finding>) {
     (of(Severity::Error), of(Severity::Warning))
 }
 
-/// The end of a build for a server whose project does not load, with the metadata file `file`. The output has the problems
+/// The end of a build for a server whose project does not load, with its metadata file in the folder `out`. The output has the problems
 /// too: it is the log of the build. `printed` is what the code of the project wrote.
 pub(super) fn refused(
     state: &mut State,
     printed: Vec<Printed>,
-    file: &str,
+    out: &str,
     problems: &[Diagnostic],
     check: u64,
 ) -> Result<CheckEnd, Failure> {
     say(state, printed, &report::text(problems), true)?;
     let metadata = failed(&state.version, findings_of(None, None, problems), check);
-    write_metadata(&*state.files, file, &metadata)?;
+    write_metadata(&*state.files, out, &metadata)?;
     Ok(CheckEnd { lines: vec![], ok: true })
 }
 
@@ -95,20 +103,19 @@ enum Content {
     Saved(String),
 }
 
-/// The site before it is written: the path of each file, and what it has.
-struct Site {
-    files: Vec<(String, Content)>,
-    built: SiteBuilt,
+/// The description of the video with the text `text`: its first paragraph.
+fn first_paragraph(text: &VideoText) -> Option<String> {
+    text.paragraphs().into_iter().flatten().next()
 }
 
 impl Checking {
-    /// The site of the checked project `checked`, with all its bytes but those of its saved files.
+    /// The site of the checked project `checked`: the path of each file, and what it has.
     fn site(
         &self,
         command: &Command,
         checked: &ProjectChecked,
-        saved: Option<SavedVideos>,
-    ) -> Result<Site, Failed> {
+        saved: SavedVideos,
+    ) -> Result<Vec<(String, Content)>, Failed> {
         let player = Player::open(&*self.files, &self.page)?;
         let source = |video: &Written| {
             let Written { listed, loaded, text, .. } = video;
@@ -117,7 +124,7 @@ impl Checking {
                 id: listed.id.clone(),
                 title: loaded.title.clone(),
                 playlist: listed.playlist.clone(),
-                description: text.paragraphs().into_iter().flatten().next(),
+                description: first_paragraph(text),
                 chapters: listed.chapters,
                 notice: loaded.look.notice.clone(),
                 music: music.map(|SnapshotMusic { track, seed }| (track, seed)),
@@ -125,17 +132,13 @@ impl Checking {
         };
         let project = &checked.project;
         let language = self.project.declared.json.language;
-        let for_server = command.for_server.is_some();
         let options = SiteFilesOptions {
             base: command.base.clone(),
             local_assets: command.copy_cdn,
             cloud: self.cloud.clone(),
-            host: if for_server { SiteHost::Cloud(HOST_FILE.to_owned()) } else { SiteHost::Static },
             saved,
-            live: !for_server && !command.prebuilt,
+            live: !command.prebuilt,
         };
-        // A server has the player of each version one time (`aula player`).
-        let player_files = if for_server { vec![] } else { player.paths(options.live)? };
         let listed = site_files(
             &checked.videos.iter().map(source).collect::<Vec<_>>(),
             &SiteSource {
@@ -146,7 +149,7 @@ impl Checking {
                 playlists: project.playlists.clone(),
             },
             &String::from_utf8_lossy(&player.read("index.html")?),
-            &player_files,
+            &player.paths(options.live)?,
             &options,
         )?;
         let content = |content| -> Result<Content, Failed> {
@@ -158,8 +161,7 @@ impl Checking {
             };
             Ok(Content::Bytes(bytes))
         };
-        let files = listed.files.into_iter().map(|file| Ok((file.path, content(file.content)?)));
-        Ok(Site { files: files.collect::<Result<_, Failed>>()?, built: listed.built })
+        listed.into_iter().map(|file| Ok((file.path, content(file.content)?))).collect()
     }
 
     /// Writes the files `files` of a site into the folder `out`, in place of those of the site before it: how many bytes.
@@ -168,7 +170,7 @@ impl Checking {
         &self,
         files: &[(String, Content)],
         out: &str,
-        saved: Option<&Path>,
+        saved: &Path,
     ) -> Result<u64, Failed> {
         self.may_change()?;
         let folder = Path::new(out);
@@ -202,7 +204,7 @@ impl Checking {
                     bytes.len() as u64
                 }
                 Content::Saved(name) => {
-                    let from = saved.unwrap_or(folder).join(name);
+                    let from = saved.join(name);
                     let copy =
                         || io::copy(&mut self.files.open(&from)?, &mut self.files.create(&path)?);
                     let failed =
@@ -214,14 +216,14 @@ impl Checking {
         Ok(size)
     }
 
-    /// What a server needs to know of the site `built` of `videos`.
+    /// What a server needs to know of the checked project `checked`.
     fn built(
         &self,
-        videos: &[Written],
-        built: SiteBuilt,
+        checked: &ProjectChecked,
         (warnings, snapshot): (Vec<Finding>, Snapshot),
         times: BuildTimes,
     ) -> Result<BuildMetadata, Failed> {
+        let ProjectChecked { project, videos, .. } = checked;
         let (mut cache_numbers, mut cues) = (BTreeMap::new(), Vec::new());
         for Written { listed, cues: own, .. } in videos {
             for voice in listed.voices() {
@@ -234,28 +236,34 @@ impl Checking {
                 }
             }
         }
-        let video = |one: BuiltVideo| {
-            let of = videos.iter().find(|video| video.listed.id == one.id);
-            let page = one.page.zip(of).ok_or_else(|| format!("no page of {}", one.id));
-            let (page, Written { listed, loaded, .. }) = page.map_err(Failed::Isolate)?;
-            Ok(BuildVideo {
-                link_id: listed.link_id.clone(),
-                title: one.title,
-                description: one.description,
-                chapters: one.chapters,
-                page,
-                narrator: loaded.look.narrator.clone(),
-                prebuilt_voices: listed.voices().to_vec(),
-                id: one.id,
-            })
+        let playlist = |playlist: &SiteSourcePlaylist| {
+            let own = videos.iter().filter(|video| video.listed.playlist == playlist.id);
+            BuildPlaylist {
+                id: playlist.id.clone(),
+                title: playlist.title.clone(),
+                description: playlist.description.clone(),
+                videos: own.map(|video| video.listed.id.clone()).collect(),
+            }
+        };
+        let video = |Written { listed, loaded, text, .. }: &Written| BuildVideo {
+            id: listed.id.clone(),
+            link_id: listed.link_id.clone(),
+            title: loaded.title.clone(),
+            description: first_paragraph(text),
+            chapters: listed.chapters,
+            narrator: loaded.look.narrator.clone(),
+            prebuilt_voices: listed.voices().to_vec(),
         };
         Ok(BuildMetadata::Built(BuildBuilt {
             contract: CONTRACT,
             aula: self.version.to_string(),
             warnings,
             times,
-            site: built.site,
-            videos: built.videos.into_iter().map(video).collect::<Result<_, Failed>>()?,
+            site: BuildSite {
+                root: project.root,
+                playlists: project.playlists.iter().map(playlist).collect(),
+            },
+            videos: videos.iter().map(video).collect(),
             language: self.project.declared.json.language,
             cache_numbers,
             cues,
@@ -264,59 +272,57 @@ impl Checking {
     }
 
     /// `aula build <out>`: checks the project, then writes its site. An error of the check stops it. With `--for-server`,
-    /// the metadata file then says so, and the command did its work.
+    /// it writes only the metadata file, which can say that the check found errors: the command then did its work.
     pub(super) fn build(&self, cwd: &str, command: &Command) -> Result<CheckEnd, Failed> {
-        let for_server = command.for_server.as_ref().map(|path| resolve(cwd, path));
+        let for_server = command.for_server;
         let out = resolve(cwd, command.positional.first().map_or("", String::as_str));
         let start = Instant::now();
-        let build = BuildCheck {
-            site: for_server.is_none(),
-            snapshot: for_server.is_some(),
-            prebuilt: command.prebuilt,
-        };
+        let build =
+            BuildCheck { site: !for_server, snapshot: for_server, prebuilt: command.prebuilt };
         let checked = self.project(&Scope { given: &[], only: None, build: Some(build) }, false);
         let check = since(start);
-        let mut checked = match (checked, for_server.clone()) {
-            (Err(Failed::Problems(problems)), Some(file)) => {
+        let mut checked = match checked {
+            Err(Failed::Problems(problems)) if for_server => {
                 self.may_change()?;
                 let printed = self.take_printed();
                 let refused = move |scope: &mut v8::PinScope<'_, '_>| {
-                    refused(State::of(scope), printed, &file, &problems, check)
+                    refused(State::of(scope), printed, &out, &problems, check)
                 };
                 return Ok(self.first.ask(refused).ok_or_else(ended)??);
             }
-            (checked, _) => checked?,
+            checked => checked?,
         };
         self.say(&checked.end.lines)?;
         let findings = std::mem::take(&mut checked.findings);
         if !checked.end.ok {
-            if let Some(file) = &for_server {
+            if for_server {
                 self.may_change()?;
-                write_metadata(&*self.files, file, &failed(&self.version, findings, check))?;
+                write_metadata(&*self.files, &out, &failed(&self.version, findings, check))?;
             }
-            return Ok(CheckEnd { lines: vec![], ok: for_server.is_some() });
+            return Ok(CheckEnd { lines: vec![], ok: for_server });
         }
 
         let start = Instant::now();
-        self.told("making the site".to_owned(), false);
         let folder = &self.project.declared.folder;
+        if let Some(snapshot) = checked.snapshot.take() {
+            let checked_with = (split(findings).1, snapshot);
+            let times = BuildTimes { check, site: since(start) };
+            let metadata = self.built(&checked, checked_with, times)?;
+            self.may_change()?;
+            let size = write_metadata(&*self.files, &out, &metadata)?;
+            let file = format!("{out}/{BUILD_FILE}");
+            let line = site_line(folder, &file, checked.videos.len(), 1, size);
+            return Ok(CheckEnd { lines: vec![line], ok: true });
+        }
+        self.told("making the site".to_owned(), false);
         // The final sounds and the bytes of each file, before the old site goes: a sentence that cannot be spoken, or a
         // file that cannot be read, stops the command with the old site in place.
-        let (mut work, mut saved) = (None, None);
-        if for_server.is_none() {
-            site_out(folder, &out)?;
-            self.may_change()?;
-            let made = work.insert(self.work_folder()?);
-            saved = Some(self.saved(&checked.videos, command.prebuilt, &made.path)?);
-        }
-        let Site { files, built } = self.site(command, &checked, saved)?;
-        let size = self.write_site(&files, &out, work.as_ref().map(|work| &*work.path))?;
-        if let Some((file, snapshot)) = for_server.zip(checked.snapshot.take()) {
-            let times = BuildTimes { check, site: since(start) };
-            let checked_with = (split(findings).1, snapshot);
-            let metadata = self.built(&checked.videos, built, checked_with, times)?;
-            write_metadata(&*self.files, &file, &metadata)?;
-        }
+        site_out(folder, &out)?;
+        self.may_change()?;
+        let work = self.work_folder()?;
+        let saved = self.saved(&checked.videos, command.prebuilt, &work.path)?;
+        let files = self.site(command, &checked, saved)?;
+        let size = self.write_site(&files, &out, &work.path)?;
         let line = site_line(folder, &out, checked.videos.len(), files.len(), size);
         Ok(CheckEnd { lines: vec![line], ok: true })
     }

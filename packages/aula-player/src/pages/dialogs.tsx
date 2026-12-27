@@ -12,48 +12,19 @@ import { LayerDialog, Text } from "@cloudflare/kumo";
 import { CheckIcon } from "@phosphor-icons/react";
 import { type ReactNode, type Ref, useRef } from "react";
 
-import type { NarrationCatalog, NarrationLanguage, Voice } from "@beff/aula";
-import { catalogLanguage } from "aula-engine";
-
-import type { Offered } from "../host-data.ts";
+import type { Offered } from "../page-start.ts";
 import type { Shell } from "../shell.ts";
 import { fill, type UiStrings } from "../ui-catalog/index.ts";
 import { shownName, type UiEvent, type UiState } from "../ui/state.ts";
 
-/** The heading of a group of voices, by the locale of its voices (`Voice.locale`): the one data
- * table a heading is looked up in, in the language of the page (#1459). */
-const GROUP_HEADINGS: Readonly<Record<string, (strings: UiStrings) => string>> = {
+/** The heading of each group of voices in the dialog of the voices, in order, by the locale of its voices
+ * (`PlayerVoice.locale`), in the language of the page (#1459). No branch on a language tag: a new group is a row. */
+const GROUPS: Readonly<Record<string, (strings: UiStrings) => string>> = {
   "en-GB": (strings) => strings.menu.british,
   "en-US": (strings) => strings.menu.american,
   "pt-BR": (strings) => strings.menu.brazilian,
   "es-419": (strings) => strings.menu.spanishLatinAmerica,
 };
-
-/** The groups of the voices in the dialog of the voices, in order, for a video in `language`:
- * one group for each heading of the locales of the language in the engine's catalog. No branch on a language tag: a new
- * group is a catalog row and a heading row. */
-interface VoiceGroup {
-  language: string;
-  heading: string;
-  include: (voice: Voice) => boolean;
-}
-
-function voiceGroups(catalog: NarrationCatalog, language: NarrationLanguage, strings: UiStrings): VoiceGroup[] {
-  const groups = new Map<string, { id: string; heading: string; locales: Set<string> }>();
-  for (const locale of catalogLanguage(catalog, language).locales) {
-    const headingOf = GROUP_HEADINGS[locale];
-    if (headingOf == null) throw new Error(`the voices of ${locale} have no heading`);
-    const heading = headingOf(strings);
-    const found = groups.get(heading);
-    if (found != null) found.locales.add(locale);
-    else groups.set(heading, { id: locale, heading, locales: new Set([locale]) });
-  }
-  return [...groups.values()].map((group) => ({
-    language: group.id,
-    heading: group.heading,
-    include: (voice: Voice) => group.locales.has(voice.locale),
-  }));
-}
 
 /** One row of the dialog of the voices: "" is "Use initial". A voice shows its id after its
  * name, the value that `theme.narration.narrator` takes. `currentRef` gets the current row. */
@@ -103,7 +74,7 @@ function VoiceRow({
 }
 
 /** The rows of the dialog of the voices: "Use initial (<name>)", then a section for each group
- * (British English, then American English), with each voice of the video in the order of the catalog: its
+ * (British English, then American English), with each voice of the video in its order: its
  * name, its gender, its id and its description.
  * The row of the setting is the current one. A pick closes the dialog (the state). */
 function Voices({
@@ -121,18 +92,14 @@ function Voices({
 }) {
   const current = state.settings.narrator._tag === "video" ? "" : state.settings.narrator.value;
   const sections: ReactNode[] = [];
-  // The catalog comes with the list of the videos: before it, the dialog lists no voice.
-  const groups = state.catalog == null ? [] : voiceGroups(state.catalog, state.language, strings);
-  for (const [index, group] of groups.entries()) {
-    const shown = (state.catalog?.voices ?? []).filter(
-      (voice) => group.include(voice) && offered.voices.includes(voice.id),
-    );
+  for (const [index, [locale, heading]] of Object.entries(GROUPS).entries()) {
+    const shown = offered.voices.filter((voice) => voice.locale === locale);
     if (shown.length === 0) continue;
     sections.push(
-      <section key={group.language} aria-labelledby={`voices-group-${String(index)}`}>
+      <section key={locale} aria-labelledby={`voices-group-${String(index)}`}>
         <div className="px-3 pt-4 pb-1">
           <Text as="h3" variant="secondary" size="sm" id={`voices-group-${String(index)}`}>
-            {group.heading}
+            {heading(strings)}
           </Text>
         </div>
         {shown.map(({ id, name, gender, description }) => {
@@ -174,13 +141,11 @@ function Voices({
 }
 
 /** The fields of the UI state that the dialogs show. */
-const shownOf = ({ dialog, info, settings, catalog, offered, language }: UiState) => ({
+const shownOf = ({ dialog, info, settings, offered }: UiState) => ({
   dialog,
   info,
   settings,
-  catalog,
   offered,
-  language,
 });
 
 type DialogState = ReturnType<typeof shownOf>;

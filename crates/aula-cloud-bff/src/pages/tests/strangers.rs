@@ -265,59 +265,52 @@ async fn publish(
 const PICTURE_WITH_SCRIPT: &str =
     r#"<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>"#;
 
-/// The files of a site: the video of each, its path and its text.
-const FILES: [(&str, &str, &str); 8] = [
-    ("bonds", "bonds/page-01234567.json", "the data of the page of Bonds"),
-    ("bonds", "aula-mix/a1-art.svg", PICTURE_WITH_SCRIPT),
-    ("bonds", "bonds/site-01234567.json", "the list of Bonds"),
-    ("bonds", "aula-mix/a1-bell.wav", "the clip of Bonds"),
-    ("loans", "loans/page-01234567.json", "the data of the page of How loans work"),
-    ("loans", "aula-mix/c3-bell.wav", "the clip of How loans work"),
-    ("", "site-01234567.json", "Bonds, How loans work"),
-    ("", "llms.txt", "Bonds, How loans work"),
+/// The clips and the pictures of a site: the video of each, its name and its text.
+const FILES: [(&str, &str, &str); 3] = [
+    ("bonds", "a1-art.svg", PICTURE_WITH_SCRIPT),
+    ("bonds", "a1-bell.wav", "the clip of Bonds"),
+    ("loans", "c3-bell.wav", "the clip of How loans work"),
 ];
 
-/// Each path of a site that a player or a person can ask for.
+/// Each path of a site that a player or a person can ask for with a link id.
 fn paths() -> Vec<String> {
     let times = ["a1", "b2", "c3"];
-    let parts = times.iter().flat_map(|times| PARTS.map(|part| format!("aula-mix/{times}-{part}")));
-    let mixed = times.iter().chain(&["none"]).map(|name| format!("aula-mix/{name}"));
+    let parts = times.iter().flat_map(|times| PARTS.map(|part| format!("{times}-{part}")));
     let more = [
-        "aula-host.json",
+        "a1",
+        "b2",
+        "c3",
+        "none",
+        "site.json",
+        "bonds",
         "bonds/",
         "bonds/article/",
         "bonds/slides/",
         "bonds/index.html",
         "bonds/none/",
-        "bonds/../loans/page-01234567.json",
+        "bonds/a1-sound",
+        "bonds/../c3-bell.wav",
         "loans/",
         "loans/article/",
+        "loans/c3-bell.wav",
         "none/",
     ];
-    let files = FILES.iter().map(|(_, path, _)| (*path).to_owned());
-    files.chain(more.map(str::to_owned)).chain(mixed).chain(parts).collect()
+    let files = FILES.iter().map(|(_, name, _)| (*name).to_owned());
+    files.chain(more.map(str::to_owned)).chain(parts).collect()
 }
 
 /// Whether the link id of `bonds` opens `path`: the times `a1` and `b2` are of `bonds`, and `c3` is of `loans`.
 fn opens(path: &str) -> bool {
-    let times = path.strip_prefix("aula-mix/").and_then(|name| name.get(..2));
-    path != "aula-mix/b2-thumbnail" && matches!(times, Some("a1" | "b2")) || OPEN.contains(&path)
+    let times = path.get(..2);
+    path != "b2-thumbnail" && matches!(times, Some("a1" | "b2")) || PAGES.contains(&path)
 }
 
-/// The paths that the link id of `bonds` opens, with its files in `aula-mix/` (`opens`).
-const OPEN: [&str; 6] = [
-    "bonds/page-01234567.json",
-    "bonds/site-01234567.json",
-    "aula-host.json",
-    "bonds/",
-    "bonds/article/",
-    "bonds/slides/",
-];
+/// The pages that the link id of `bonds` opens.
+const PAGES: [&str; 3] = ["bonds/", "bonds/article/", "bonds/slides/"];
 
 /// The kind of the file `path` of `FILES`.
 fn kind_of(path: &str) -> &'static str {
     match path.rsplit_once('.').unwrap().1 {
-        "json" => "application/json",
         "svg" => "image/svg+xml",
         "wav" => "audio/wav",
         other => panic!("{other}"),
@@ -328,18 +321,23 @@ impl Install {
     /// Puts `text` in the bucket as a file of a site, and gives its hash.
     pub async fn stores(&self, text: &'static str) -> String {
         let hash = format!("{:x}", Sha256::digest(text));
-        let body = text.as_bytes().to_vec().into();
-        self.server.store.bucket.put(&format!("files/{hash}"), body).await.unwrap();
+        self.stores_file(&hash, text).await;
         hash
+    }
+
+    /// Puts `text` in the bucket as the file `name` of a site.
+    pub async fn stores_file(&self, name: &str, text: &str) {
+        let body = text.as_bytes().to_vec().into();
+        self.server.store.bucket.put(&format!("files/{name}"), body).await.unwrap();
     }
 
     /// Gives the site of `commit` its files, and with `bonds` the video of `passed` beside `loans`.
     async fn gives_site(&self, project: &RepositoryId, commit: &str, bonds: bool) {
         let (site, database) = (&commit[..8], &self.server.store.database);
         let loans = r#"
-            INSERT INTO site_videos (site, project, video, place, title, chapters, seconds, page, picture, narrator,
+            INSERT INTO site_videos (site, project, video, place, title, chapters, seconds, picture, narrator,
                 voices, aula, player, files, snapshot, starts, link_id)
-              SELECT site, project, 'loans', 1, 'How loans work', chapters, seconds, 'loans/page-01234567.json', picture, narrator,
+              SELECT site, project, 'loans', 1, 'How loans work', chapters, seconds, picture, narrator,
                 voices, aula, '{ "of the player": "loans" }', '{}',
                 (snapshot::JSONB || '{ "id": "loans", "title": "How loans work" }')::JSON,
                 json_build_object('nova', starts -> 'nova'), 'bG9hbnMtbG9hbnMtbG9hbg'
@@ -354,15 +352,15 @@ impl Install {
         sqlx::query(list).bind(site).bind(&ids).execute(database).await.unwrap();
         for (video, times) in [("bonds", &["a1", "b2"][..]), ("loans", &["c3"])] {
             let mut files = serde_json::Map::new();
-            for (_, path, text) in FILES.iter().filter(|(of, ..)| *of == video) {
-                let hash = self.stores(text).await;
-                let file = json!({ "name": hash, "size": text.len(), "type": kind_of(path) });
-                files.insert((*path).to_owned(), file);
+            for (_, name, text) in FILES.iter().filter(|(of, ..)| *of == video) {
+                let file = json!({ "size": text.len(), "type": kind_of(name) });
+                self.stores_file(name, text).await;
+                files.insert((*name).to_owned(), file);
             }
             for name in files_of(times) {
-                let hash = self.stores("sound").await;
-                let file = json!({ "name": hash, "size": 5, "type": "application/octet-stream" });
-                files.insert(format!("aula-mix/{name}"), file);
+                self.stores_file(&name, "sound").await;
+                let file = json!({ "size": 5, "type": "application/octet-stream" });
+                files.insert(name, file);
             }
             sqlx::query("UPDATE site_videos SET files = $3 WHERE site = $1 AND video = $2")
                 .bind(site)
@@ -528,18 +526,8 @@ async fn a_stranger_opens_one_video_with_its_key_and_nothing_else() {
         }
     }
     let hashed = "public, max-age=31536000, immutable";
-    for (path, kept) in [
-        ("bonds/", "no-store"),
-        ("bonds/site-01234567.json", hashed),
-        ("aula-host.json", "no-store"),
-    ] {
-        let answer = install.read(&format!("/v/{link_id}/{main}/{path}")).await;
-        assert_eq!(
-            (answer.status, answer.header("cache-control")),
-            (StatusCode::OK, Some(kept)),
-            "{path}"
-        );
-    }
+    let page = install.read(&format!("/v/{link_id}/{main}/bonds/")).await;
+    assert_eq!(page.header("cache-control"), Some("no-store"));
     let script = install.read("/aula-npm/1.9.0/index-01234567.js").await;
     assert_eq!((&*script.body, script.header("cache-control")), ("player", Some(hashed)));
 
@@ -550,8 +538,8 @@ async fn a_stranger_opens_one_video_with_its_key_and_nothing_else() {
             page.body,
             format!(
                 "<html><head><base href=\"http://app.test/aula-npm/1.9.0/\">\
-                 <script id=\"aula-full\" type=\"application/json\">\
-                 {{\"site\":\"http://app.test/v/{link_id}/{main}/\",\"page\":\"bonds/page-01234567.json\"}}\
+                 <script id=\"aula-start\" type=\"application/json\">\
+                 {{\"app\":\"http://app.test\",\"files\":\"http://app.test/v/{link_id}/{main}/\",\"player\":{{\"of the player\":\"bonds\"}}}}\
                  </script><title>full</title></head></html>"
             )
         );
@@ -561,7 +549,7 @@ async fn a_stranger_opens_one_video_with_its_key_and_nothing_else() {
     }
 
     // The player asks for a sound in parts.
-    let sound = format!("/v/{link_id}/{main}/aula-mix/a1-sound");
+    let sound = format!("/v/{link_id}/{main}/a1-sound");
     let part = install.part(&sound, "1-3").await;
     assert_eq!((part.status, &*part.body), (StatusCode::PARTIAL_CONTENT, "oun"));
     assert_eq!(part.header("content-range"), Some("bytes 1-3/5"));
@@ -571,13 +559,9 @@ async fn a_stranger_opens_one_video_with_its_key_and_nothing_else() {
         assert_eq!(answer.header("x-robots-tag"), Some("noindex"));
     }
     for name in ["c3-sound", "none"] {
-        let path = format!("/v/{link_id}/{main}/aula-mix/{name}");
+        let path = format!("/v/{link_id}/{main}/{name}");
         assert_eq!(install.part(&path, "1-3").await, install.read(&path).await, "{name}");
     }
-    let host = install.read(&format!("/v/{link_id}/{main}/aula-host.json")).await;
-    let host: Value = serde_json::from_str(&host.body).unwrap();
-    // What the CLI wrote for the player, with no change.
-    assert_eq!(host["saved"]["videos"], json!({ "bonds": { "of the player": "bonds" } }));
 
     // The player for a page of another site: the lite player, in an opaque origin.
     let embed = install.read(&format!("/embed/{link_id}")).await;
@@ -585,8 +569,8 @@ async fn a_stranger_opens_one_video_with_its_key_and_nothing_else() {
         embed.body,
         format!(
             "<html><head><base href=\"http://app.test/aula-npm/1.9.0/\">\
-             <script id=\"aula-lite\" type=\"application/json\">\
-             {{\"site\":\"http://app.test/v/{link_id}/{main}/\",\"video\":\"bonds\",\"page\":\"bonds/page-01234567.json\",\"comment\":false,\"fills\":true}}\
+             <script id=\"aula-start\" type=\"application/json\">\
+             {{\"app\":\"http://app.test\",\"files\":\"http://app.test/v/{link_id}/{main}/\",\"player\":{{\"of the player\":\"bonds\"}},\"fills\":true}}\
              </script><title>aula</title></head></html>"
         )
     );
@@ -611,7 +595,7 @@ async fn a_stranger_opens_one_video_with_its_key_and_nothing_else() {
         ])
     );
     // Some browsers ask before a range. The answer is the same for each link id.
-    let none = format!("/v/{}/{main}/aula-mix/a1-sound", "A".repeat(22));
+    let none = format!("/v/{}/{main}/a1-sound", "A".repeat(22));
     let asked = install.stranger(Method::OPTIONS, &sound).await;
     assert_eq!(asked.header("access-control-allow-headers"), Some("range"));
     assert_eq!(asked, install.stranger(Method::OPTIONS, &none).await);
@@ -623,7 +607,7 @@ async fn a_stranger_opens_one_video_with_its_key_and_nothing_else() {
             StatusCode::NOT_FOUND
         );
     }
-    for path in ["bonds/", "aula-host.json"] {
+    for path in ["bonds/", "bonds/a1-sound"] {
         let answer = install.read(&format!("/s/{main}/{path}")).await;
         assert_eq!(answer.status, StatusCode::FORBIDDEN, "{path}");
     }
@@ -671,16 +655,15 @@ async fn each_answer_at_a_path_of_a_build_runs_nothing() {
         answer
     };
     let cookie = ("cookie", "aula-session=ana");
-    let roots = [format!("/v/{link_id}/{main}/"), format!("/s/{main}/"), card.to_owned()];
+    let roots = [format!("/v/{link_id}/{main}/"), format!("/s/{main}/bonds/"), card.to_owned()];
     for root in &roots {
-        let svg = format!("{root}aula-mix/a1-art.svg");
+        let svg = format!("{root}a1-art.svg");
         let answer = safe(Method::GET, &svg, cookie, StatusCode::OK).await;
         assert_eq!(answer.header("content-type"), Some("image/svg+xml"));
         assert_eq!(answer.body, PICTURE_WITH_SCRIPT);
-        let mix = format!("{root}aula-mix/a1-sound");
+        let mix = format!("{root}a1-sound");
         let mix = safe(Method::GET, &mix, cookie, StatusCode::OK).await;
         assert_eq!(mix.header("content-type"), Some("application/octet-stream"));
-        safe(Method::GET, &format!("{root}aula-host.json"), cookie, StatusCode::OK).await;
         safe(Method::HEAD, &svg, cookie, StatusCode::OK).await;
         safe(Method::GET, &format!("{root}none"), cookie, StatusCode::NOT_FOUND).await;
         safe(Method::POST, &svg, cookie, StatusCode::METHOD_NOT_ALLOWED).await;
@@ -688,14 +671,14 @@ async fn each_answer_at_a_path_of_a_build_runs_nothing() {
     // Each root but `/s/` opens with no cookie.
     let [with_key, signed, with_token] = &roots;
     for root in [with_key, with_token] {
-        let svg = format!("{root}aula-mix/a1-art.svg");
+        let svg = format!("{root}a1-art.svg");
         safe(Method::GET, &svg, ("range", "bytes=1-3"), StatusCode::PARTIAL_CONTENT).await;
         safe(Method::GET, &svg, ("range", "bytes=999-"), StatusCode::RANGE_NOT_SATISFIABLE).await;
         safe(Method::GET, &svg, ("if-none-match", "*"), StatusCode::NOT_MODIFIED).await;
         safe(Method::OPTIONS, &svg, ("origin", "null"), StatusCode::NO_CONTENT).await;
     }
     let none = ("cookie", "none=none");
-    safe(Method::GET, &format!("{signed}bonds/"), none, StatusCode::FORBIDDEN).await;
+    safe(Method::GET, signed, none, StatusCode::FORBIDDEN).await;
     let wrong = format!("/card/wrong/s/{main}/bonds/");
     safe(Method::GET, &wrong, none, StatusCode::FORBIDDEN).await;
     let still = format!("/stills/finance/{PICTURE}");
@@ -705,9 +688,60 @@ async fn each_answer_at_a_path_of_a_build_runs_nothing() {
     // The server fails.
     install.sql("DROP TABLE site_videos CASCADE").await;
     for root in &roots {
-        let svg = format!("{root}aula-mix/a1-art.svg");
+        let svg = format!("{root}a1-art.svg");
         safe(Method::GET, &svg, cookie, StatusCode::INTERNAL_SERVER_ERROR).await;
     }
+}
+
+/// A URL of a file names its video, for each of the three keys. `bonds` has `a1-bell.wav`, and `loans` of the same site has
+/// `c3-bell.wav`.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_file_opens_only_at_the_url_of_its_video() {
+    let finance = Finance::new().await;
+    let install = &finance.install;
+    install.agent().await;
+    finance.set("public-unlisted").await;
+    let (link_id, main) = (finance.link_id("bonds").await, &finance.main[..8]);
+    let status = async |path: &str, cookie: &str| {
+        let request = Request::builder().uri(path).header(header::HOST, APP);
+        let request = request.header(header::COOKIE, cookie).body(Body::empty()).unwrap();
+        install.answered(request).await.status.as_u16()
+    };
+    let card = install.card("ana").await;
+    let card = card.strip_prefix("http://app.test").unwrap().strip_suffix("bonds/").unwrap();
+    let signed = "aula-session=ana";
+    // The site of a signed-in person and of a card: each video at its own URL.
+    for (root, cookie) in [(&*format!("/s/{main}/"), signed), (card, "")] {
+        for (path, expected) in [
+            ("bonds/a1-bell.wav", 200),
+            ("loans/c3-bell.wav", 200),
+            ("bonds/c3-bell.wav", 404),
+            ("loans/a1-bell.wav", 404),
+            ("none/a1-bell.wav", 404),
+            ("a1-bell.wav", 404),
+        ] {
+            assert_eq!(status(&format!("{root}{path}"), cookie).await, expected, "{root}{path}");
+        }
+    }
+    // The key of one site, and no key.
+    let draft = &finance.draft[..8];
+    let other = format!("{}bonds/a1-bell.wav", card.replace(main, draft));
+    assert_eq!(status(&other, "").await, 403);
+    assert_eq!(status(&format!("/s/{main}/bonds/a1-bell.wav"), "").await, 403);
+    // A link id is of one video of a published version, also for a person who can read the project.
+    for (path, expected) in [
+        (format!("{main}/a1-bell.wav"), 200),
+        (format!("{main}/c3-bell.wav"), 404),
+        (format!("{main}/bonds/a1-bell.wav"), 404),
+        (format!("{main}/loans/c3-bell.wav"), 404),
+        (format!("{draft}/a1-bell.wav"), 404),
+    ] {
+        for cookie in ["", signed] {
+            assert_eq!(status(&format!("/v/{link_id}/{path}"), cookie).await, expected, "{path}");
+        }
+    }
+    finance.set("private").await;
+    assert_eq!(status(&format!("/v/{link_id}/{main}/a1-bell.wav"), "").await, 404);
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -869,7 +903,7 @@ async fn a_link_stays_and_opens_only_a_published_video_of_a_public_project() {
     let site = format!("/v/{link_id}/{}/", &second[..8]);
     assert!(answer.body.contains(&format!("{site}bonds/")), "{answer:?}");
     assert!(install.read(&format!("/embed/{link_id}")).await.body.contains(&site));
-    for path in ["bonds/", "aula-mix/a1-sound"] {
+    for path in ["bonds/", "a1-sound"] {
         assert_eq!(
             install.read(&format!("/v/{link_id}/{first}/{path}")).await.status,
             StatusCode::OK
@@ -1007,9 +1041,9 @@ impl Finance {
     async fn retries(&self) {
         for copy in [
             "INSERT INTO sites (site, project, playlists) SELECT 'retried', project, playlists FROM sites WHERE site = $1",
-            "INSERT INTO site_videos (site, project, video, place, title, description, chapters, seconds, page, picture,
+            "INSERT INTO site_videos (site, project, video, place, title, description, chapters, seconds, picture,
                narrator, voices, aula, player, files, snapshot, starts, link_id)
-             SELECT 'retried', project, video, place, title, description, chapters, seconds, page, picture,
+             SELECT 'retried', project, video, place, title, description, chapters, seconds, picture,
                narrator, voices, aula, player, files, snapshot, starts, link_id
              FROM site_videos WHERE site = $1",
             r#"INSERT INTO builds (id, project, branch, "commit", subject, n, state, site, result, pushed_by, platform, created_at, ended_at)
@@ -1034,9 +1068,9 @@ impl Finance {
         // The site has the id of the project, and each video has a link id of its own.
         for copy in [
             "INSERT INTO sites (site, project, playlists) SELECT $1, $1, playlists FROM sites WHERE site = $2",
-            "INSERT INTO site_videos (site, project, video, place, title, description, chapters, seconds, page, picture,
+            "INSERT INTO site_videos (site, project, video, place, title, description, chapters, seconds, picture,
                narrator, voices, aula, player, files, snapshot, starts, link_id)
-             SELECT $1, $1, video, place, title, description, chapters, seconds, page, picture,
+             SELECT $1, $1, video, place, title, description, chapters, seconds, picture,
                narrator, voices, aula, player, files, snapshot, starts, left(md5($1 || video), 22)
              FROM site_videos WHERE site = $2",
         ] {

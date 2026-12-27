@@ -153,18 +153,16 @@ The access of a signed-in person stops when the person signs out in that browser
 
 | URL                                       | What it gives                                                                                         | Who can open it                     |
 | ----------------------------------------- | ----------------------------------------------------------------------------------------------------- | ----------------------------------- |
-| `<app>/s/<site id>/<path>`              | A file of the site: its folders of the videos.                                                        | A person who is signed in.          |
 | `<app>/s/<site id>/<video>/`, and `article/` and `slides/` in it | The page of the video, with the full player. The server writes it.             | A person who is signed in.          |
-| `<app>/s/<site id>/aula-host.json`      | The host data of the site (`HostData`, `docs/contracts/build-play.md`).                               | A person who is signed in.          |
-| `<app>/s/<site id>/aula-mix/<name>`     | A [saved file](build-play.md#the-mix-step) of the site.                                               | A person who is signed in.          |
-| `<app>/card/<token>/s/<site id>/<path>` | The same site files for the card of `watch`, with no page. No cookie is sent or needed.               | Anyone with the token, while the MCP client is signed in. |
-| `<app>/v/<link id>/<site id>/<path>`        | The page and the files of one video of the site, for the pages `<app>/v/<link id>` and `<app>/embed/<link id>`. | Anyone with the link.             |
+| `<app>/s/<site id>/<video>/<name>`      | A [file](build-play.md#the-mix-step) of this video.                                                   | A person who is signed in.          |
+| `<app>/card/<token>/s/<site id>/<video>/<name>` | The same files for the card of `watch`, with no page. No cookie is sent or needed.               | Anyone with the token, while the MCP client is signed in. |
+| `<app>/v/<link id>/<site id>/<path>`        | The page and the files of the video of the link, for the pages `<app>/v/<link id>` and `<app>/embed/<link id>`. | Anyone with the link.             |
 
 A card token is valid only for the site that it names. Each answer of the card route has `Access-Control-Allow-Origin: *`, because the frame of the card has an opaque origin.
 
 ### The headers of a file of a build
 
-A build gives only JSON and the files of `aula mix` ([ADR 25](../adr/25-cloud-visibility.md#one-origin)). Each answer at a path of a site has these headers, an error too:
+A build gives only the files of `aula mix` ([ADR 25](../adr/25-cloud-visibility.md#one-origin)). Each answer at a path of a site has these headers, an error too:
 
 | Header | Value |
 | --- | --- |
@@ -176,14 +174,12 @@ The page of a video is not a file of a build. It has `Content-Security-Policy: f
 
 ### What a link id opens
 
-A link id opens only these paths of a site. The site is the one of a published version that has the video. Each other path gives `404`. A file has `Access-Control-Allow-Origin: *`, because the player of [`<app>/embed/<link id>`](#the-player-in-a-page-of-another-site) has an opaque origin. The answer to `OPTIONS` allows the header `range`, and is the same for each link id. Each answer has `X-Robots-Tag: noindex`, and a shared cache can keep a file with a hash in its name.
+A link id opens only these paths of a site. The site is the one of a published version that has the video. A file of another video gives `404`, as each other path does. A file has `Access-Control-Allow-Origin: *`, because the player of [`<app>/embed/<link id>`](#the-player-in-a-page-of-another-site) has an opaque origin. The answer to `OPTIONS` allows the header `range`, and is the same for each link id. Each answer has `X-Robots-Tag: noindex`, and a shared cache can keep a file with a hash in its name.
 
 | Path | What it gives |
 | --- | --- |
 | `<video>/`, `<video>/article/`, `<video>/slides/` | The page of the video |
-| `<video>/…` | A file of the folder of the video |
-| `aula-host.json` | The host data, with only this video |
-| `aula-mix/<name>` | The times, the saved scenes with their pictures, the clips, the sounds and the thumbnail of this video |
+| `<name>` | The times, the saved scenes with their pictures, the clips, the sounds and the thumbnail of this video |
 
 ## Files for anyone
 

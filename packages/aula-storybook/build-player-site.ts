@@ -1,8 +1,8 @@
 // Builds what the happy path stories show of a real video, into `player-site/` (Git ignores it),
 // before the Storybook starts or builds:
 //
-// - `site/`: the site of `videos/` as `aula build` writes it for a server, the player of `aula player`, and its host
-//   data (`aula-host.json`), as aula-cloud gives it (docs/contracts/build-play.md);
+// - `site/`: `aula-build.json` of the build of `videos/` for a server, the player of `aula player`, and the page of each view
+//   of each video, as aula-cloud writes it (docs/contracts/build-play.md);
 // - `lists/`: the site of `videos/` for a static host, which also has the pages of the lists;
 // - `speech/`: the speech of its videos, from `aula narrate`. Each sentence is a file named by its hash, so a later
 //   run makes only the sentences that changed;
@@ -14,8 +14,16 @@ import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync,
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { type BuildMetadata, HOST_FILE, type HostData, MIX_FILE, type SiteMix } from "aula-engine/contract";
-import { fault } from "aula-engine";
+import {
+  BUILD_FILE,
+  type BuildMetadata,
+  MIX_FILE,
+  type PlayerVoice,
+  type SiteMix,
+  type Start,
+  START_ID,
+} from "aula-engine/contract";
+import { VIEWS } from "aula-engine";
 import { siteSpeech } from "aula-engine/test";
 
 const OUT = fileURLToPath(new URL("player-site/", import.meta.url));
@@ -25,7 +33,7 @@ const SITE = path.join(OUT, "site");
 const PLAYER = path.join(SITE, "aula-npm");
 const SPEECH = path.join(OUT, "speech");
 const MIX = path.join(OUT, "mix");
-const METADATA = path.join(OUT, "metadata.json");
+const METADATA = path.join(SITE, BUILD_FILE);
 
 /** Runs `aula` in `videos/`, and stops with its output when it fails. */
 function aula(...args: readonly string[]): void {
@@ -39,8 +47,8 @@ ${stdout}${stderr}`);
 }
 
 mkdirSync(SPEECH, { recursive: true });
-aula("build", SITE, "--for-server", METADATA);
-rmSync(PLAYER, { recursive: true, force: true });
+rmSync(SITE, { recursive: true, force: true });
+aula("build", SITE, "--for-server");
 aula("player", PLAYER);
 aula("build", path.join(OUT, "lists"));
 const built: BuildMetadata = JSON.parse(readFileSync(METADATA, "utf8"));
@@ -68,18 +76,26 @@ for (const [id, { thumbnail }] of Object.entries(mix.videos))
 
 /** The second voice of each video, so that the settings menu has the Narrator row. It has no
  * sound: no story picks it. */
-const SECOND = "phonon/zoey";
-const host: HostData = {
-  app: "http://localhost:6006",
-  saved: {
-    videos: Object.fromEntries(
-      videos.map(({ id, narrator }) => [
-        id,
-        { ...(mix.videos[id] ?? fault(`no files of ${id}`)).player, voices: [narrator, SECOND] },
-      ]),
-    ),
-    mixFolder: "../mix/",
-  },
-};
-writeFileSync(path.join(SITE, HOST_FILE), JSON.stringify(host));
+const SECOND: PlayerVoice = { id: "phonon/zoey", name: "Zoey", locale: "en-US", gender: "female", description: "" };
+/** The origin of `pnpm storybook`. */
+const ORIGIN = "http://localhost:6006";
+const list: { full: string } = JSON.parse(readFileSync(path.join(PLAYER, "player.json"), "utf8"));
+const full = readFileSync(path.join(PLAYER, list.full), "utf8");
+for (const { player } of Object.values(mix.videos)) {
+  const start: Start = {
+    app: ORIGIN,
+    files: `${ORIGIN}/player-site/mix/`,
+    player: { ...player, voices: [...player.voices, SECOND] },
+  };
+  const json = JSON.stringify(start).replaceAll("<", "\\u003c");
+  const head = `<head><base href="${ORIGIN}/player-site/site/aula-npm/"><script id="${START_ID}" type="application/json">${json}</script>`;
+  for (const view of VIEWS) {
+    const folder = path.join(SITE, player.id, view.path);
+    mkdirSync(folder, { recursive: true });
+    writeFileSync(
+      path.join(folder, "index.html"),
+      full.replace("<head>", () => head),
+    );
+  }
+}
 console.log(`The player site has ${String(videos.length)} videos and ${String(missing.length)} new sentences.`);

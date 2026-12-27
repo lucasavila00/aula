@@ -64,7 +64,7 @@ impl<'a> Player<'a> {
 }
 
 /// Writes the file `path` of the folder `folder`, and the folders that it is in.
-fn write_in(files: &dyn Files, folder: &Path, path: &str, bytes: &[u8]) -> Result<(), Failure> {
+pub fn write_in(files: &dyn Files, folder: &Path, path: &str, bytes: &[u8]) -> Result<(), Failure> {
     let path = folder.join(path);
     make_folder(files, path.parent().unwrap_or(folder))?;
     write(files, &path, bytes).map(|_| ())

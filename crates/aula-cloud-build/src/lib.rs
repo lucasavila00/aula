@@ -1,4 +1,4 @@
-//! The build runner of aula-cloud: makes the site of a commit with the aula program that the project
+//! The build runner of aula-cloud: builds the videos of a commit with the aula program that the project
 //! pins.
 //!
 //! It is a separate crate because it is only the build. It has no HTTP server, no database and no queue:
@@ -9,8 +9,8 @@
 //!
 //! | Function | What it gives |
 //! | --- | --- |
-//! | `build` | The site of a commit and its metadata, or why there is none |
-//! | `Site::speech` | The speech of each sentence that the site needs, with its name |
+//! | `build` | The metadata of the videos of a commit, or why there is none |
+//! | `Site::speech` | The speech of each sentence that the videos need, with its name |
 //! | `player` | The files of the player of the program, and their list |
 //! | `narrate` | The speech that the server does not have |
 //! | `mix` | The files of `aula mix`, and for each video the names of its files and its starts |
@@ -155,11 +155,9 @@ pub struct Commit<'a> {
     pub subject: &'a str,
 }
 
-/// The site of a commit, in the work folder.
+/// A commit whose build passed, in the work folder.
 #[derive(Debug)]
 pub struct Site {
-    /// The folder of the site.
-    pub folder: PathBuf,
     /// The metadata file.
     pub metadata: BuildBuilt,
     program: PathBuf,
@@ -227,8 +225,7 @@ async fn site(
     steps.phases(metadata.times());
     steps.warnings = metadata.take_warnings();
     let metadata = metadata.built(&version)?;
-    let folder = project.join(run::SITE);
-    Ok(Site { folder, metadata, program, work: work.clone() })
+    Ok(Site { metadata, program, work: work.clone() })
 }
 
 /// Writes the player of the aula version of `site` in the empty folder `folder`: the list of its files. It comes from the

@@ -1,6 +1,6 @@
 # Contract: build and play
 
-The host runs the CLI that the project pins and serves the site it builds. This contract covers the data that the host exchanges with the CLI and the built player.
+The host runs the CLI that the project pins and shows the videos. This contract covers the data that the host exchanges with the CLI and the built player.
 
 The host must support the features the video needs. For example, it must offer the requested prebuilt voices. See [ADR 61](../adr/61-the-api-can-break-a-built-video-plays.md).
 
@@ -10,16 +10,16 @@ The metadata of a build has the contract number (`CONTRACT`), and a host accepts
 
 | Term             | Meaning                                                                                                      | Example                                       |
 | ---------------- | ------------------------------------------------------------------------------------------------------------ | --------------------------------------------- |
-| The host         | The program that builds the project and serves the site. aula-cloud is a host.                            |                                               |
+| The host         | The program that builds the project and shows the videos. aula-cloud is a host.                            |                                               |
 | The player       | The web app in `aula-npm/` of a built site. It plays the videos.                                             |                                               |
 | `<hash>`         | The name of the speech of one sentence: 64 lowercase hexadecimal characters. | `0a7f…`                                       |
 | The final sound  | The voice and the music of one chapter, mixed by the build. | |
 | The saved scene  | The drawing of one chapter, made by the build. The player paints each frame from it, with no engine. | |
-| `<site>`         | The URL of the root of a site. It ends with `/`.                                                             | `https://videos.example.com/s/k3j…/`           |
-| `<id>`           | The id of a video.                                                                                           | `first-week`                                  |
+| `<page>`         | The URL of the page of a video. It ends with `/`.                                                            | `https://videos.example.com/s/k3j…/first-week/` |
+| `<files>`        | The URL of the folder of the files of a video. It ends with `/`.                                             | `https://videos.example.com/s/k3j…/first-week/` |
 | The web app      | The pages of aula-cloud. The page of a video shows the full player in a frame.                               |                                               |
 | The card         | The view of aula-cloud in a chat. It shows the lite player in a sandboxed frame.                             |                                               |
-| The app origin   | The origin of the web app: `app` of the host data.                                                           | `https://videos.example.com`                  |
+| The app origin   | The origin of the web app: `app` of [the start](#the-start-of-the-player).                                    | `https://videos.example.com`                  |
 
 ## Build
 
@@ -30,23 +30,23 @@ After installing the locked dependencies, the host reads `version` from `node_mo
 The host runs this command in the project.
 
 ```sh
-aula build dist --for-server aula-build.json --isolation sandbox --cloud <origin>
+aula build dist --for-server --isolation sandbox --cloud <origin>
 ```
 
 | Argument                 | Meaning                                                                          |
 | ------------------------ | -------------------------------------------------------------------------------- |
 | The current folder       | The project. It has `aula.json`, `package.json` and `package-lock.json`.      |
-| `dist`                   | The folder where the command writes the site.                                    |
-| `--for-server <file>`    | The file where the command writes the metadata (`BuildMetadata`).                |
+| `dist`                   | The folder where the command writes `aula-build.json`, the metadata (`BuildMetadata`). |
+| `--for-server`           | The command writes this file, and no website.                                    |
 | `--isolation sandbox`, `--cloud <origin>` | [The sandbox](#the-sandbox) and the origin of the server. |
 
-| Result                                                  | Exit code | Metadata file                        | `dist/`                                          |
-| ------------------------------------------------------- | --------- | ------------------------------------ | ------------------------------------------------ |
-| The check passed.                                       | `0`       | `result: "built"`                    | The site.                                        |
-| The check found errors, or the site cannot be written. | `0`       | `result: "failed"`, with the errors. | Ignore any files.                                |
-| A defect of aula, or a wrong argument.                  | Not `0`   | None.                                | Undefined. The last line of the output says why. |
+| Result                                 | Exit code | `aula-build.json`                                        |
+| -------------------------------------- | --------- | -------------------------------------------------------- |
+| The check passed.                      | `0`       | `result: "built"`                                        |
+| The check found errors.                | `0`       | `result: "failed"`, with the errors.                     |
+| A defect of aula, or a wrong argument. | Not `0`   | Do not read it. The last line of the output says why. |
 
-Use the site only after exit code `0` and a valid `built` result. The host checks that `BuildBuilt.aula` matches the installed CLI version. On failure, a folder can contain files from a previous run or files written before the failure. The host uses the snapshot (`Snapshot` of the same crate) in a successful result to compare builds and publish a version.
+Use the build only after exit code `0` and a valid `built` result. The host checks that `BuildBuilt.aula` matches the installed CLI version. On failure, a folder can contain files from a previous run or files written before the failure. The host uses the snapshot (`Snapshot` of the same crate) in a successful result to compare builds and publish a version.
 
 In the snapshot, the `head` of a video and the `fingerprint` of each of its chapters change when the video changes: what it shows, what it says, its captions, its notice and its music. Two builds with the same version of aula, the same `head` and the same list of fingerprints give the same MP4 for the narrator of the theme.
 
@@ -84,7 +84,7 @@ The code of the videos comes from other people. So the host runs `aula build` an
 --isolation sandbox --cloud <origin>
 ```
 
-`<origin>` is the origin of the server. The program gets each CDN file from it, and the site that it makes loads the CDN files from it. The `cloud` of `aula.json` does not count.
+`<origin>` is the origin of the server. The program gets each CDN file from it. The `cloud` of `aula.json` does not count.
 
 The [sandbox](../../packages/aula-method/reference/cli.md#the-level-sandbox) gives the code only some files and one address, and it limits the memory and the time. Two builds share no process ([ADR 67](../adr/67-one-aula-process-stays-open.md)). The program ends a run that goes over a limit, with an error and an exit code that is not `0`. The host needs no limit of its own.
 
@@ -120,7 +120,7 @@ The host computes the name of each speech, and the CLI of each release computes 
 
 The length of a cue with a voice is the sum of the lengths of its speeches, and `gap` between each two of them.
 
-The host writes a list to `missing.json` (`Vec<MissingSpeech>`, serde JSON) with one `MissingSpeech` for each distinct hash it lacks. If the array has entries, the host runs this command with the CLI that made the site.
+The host writes a list to `missing.json` (`Vec<MissingSpeech>`, serde JSON) with one `MissingSpeech` for each distinct hash it lacks. If the array has entries, the host runs this command with the CLI of the build.
 
 ```sh
 aula narrate missing.json out --narrator-url http://narration --cloud <origin>
@@ -150,7 +150,7 @@ The host must store each speech unchanged. It can read the length of a speech fr
 
 ### The mix step
 
-After the narration step, the host runs this command in the project, with the CLI that made the site.
+After the narration step, the host runs this command in the project, with the CLI of the build.
 
 ```sh
 aula mix <speech> <out> --isolation sandbox --cloud <origin>
@@ -158,7 +158,7 @@ aula mix <speech> <out> --isolation sandbox --cloud <origin>
 
 | Argument | Meaning |
 | --- | --- |
-| `<speech>` | A folder with [the speech](#the-narration-step) of each sentence of the site by each prebuilt voice of its video: `<speech>/<hash>` |
+| `<speech>` | A folder with [the speech](#the-narration-step) of each sentence of the videos by each prebuilt voice of its video: `<speech>/<hash>` |
 | `<out>` | The folder where the command writes the files below |
 
 The command runs the code of the videos, so it needs [the sandbox](#the-sandbox). The two folders are in the project, because the code reaches no other folder of the host. It makes no speech: a speech that is not there stops it. It does not check the types again: run it only on a project that `aula build` accepted.
@@ -182,11 +182,11 @@ The command copies a clip in parts, and makes the hash from the bytes of the cop
 | `files` | The name of each file of the video in `<out>` | It keeps each file by its name. For a person with no sign-in, the key of the video opens only these names. |
 | `thumbnail` | The name of the PNG file of its thumbnail, one of `files` | It shows this picture in its pages. |
 | `starts` | For each prebuilt voice: the start of each chapter and of each paragraph, and the length of the video, in seconds | It refuses a video with no starts of a prebuilt voice, or with another number of paragraphs than the snapshot. It shows these times around the player. |
-| `player` | What the player of this build reads of the video: its voices, and the names of its times and of the scene of its thumbnail | It gives it back in [the host data](#the-host-data-aula-hostjson), with no change. It reads nothing of it. |
+| `player` | What the player of this build reads of the video before it loads a file: its id, title, language and voices, and the names of its times and of the scene of its thumbnail | It gives it back in [the start](#the-start-of-the-player), with no change. It reads nothing of it. |
 
 `mix.json` is the only file of `<out>` that the host reads. It takes the other files as they are: the CLI makes each name from the bytes of the file.
 
-A project chooses the bytes of its clips, so the host gives a `Content-Type` only by the extension. aula-cloud refuses a video with a file that is not an MP4, WebM, WAV or MP3 clip, or a PNG, JPEG or SVG picture ([ADR 25](../adr/25-cloud-visibility.md#one-origin)). A file with no extension has `application/octet-stream`: only the player reads it. aula-cloud also refuses a site whose clips and pictures with an extension have more than 500 MB.
+A project chooses the bytes of its clips, so the host gives a `Content-Type` only by the extension. aula-cloud refuses a video with a file that is not an MP4, WebM, WAV or MP3 clip, or a PNG, JPEG or SVG picture ([ADR 25](../adr/25-cloud-visibility.md#one-origin)). A file with no extension has `application/octet-stream`: only the player reads it. aula-cloud also refuses a build whose clips and pictures with an extension have more than 500 MB.
 
 `player` names the times of a video and the scene of its thumbnail. The times name each other file. The player computes no name.
 
@@ -256,34 +256,17 @@ The encoder uses no vector instructions of the processor. So the same samples gi
 | The speech that the command keeps | The folder `aula-speech/` of its asset cache. The next build speaks only the new sentences. |
 | The saved scenes, the clips, the final sounds and the times of each video | `aula-mix/<name>`, as [`aula mix`](#the-mix-step) makes them. The site has no speech of a sentence. |
 | The thumbnail of each video | `thumbnail` of the video in the site list: the path of its PNG file, from the root of the site. The pages of the lists show it. |
-| The voices of each video | `saved` of the data of each page: a `SavedSite`, as in [the host data](#the-host-data-aula-hostjson). Its `mixFolder` is relative to the root of the site. |
+| What the player reads of each video | `videos` of the data of each page: the same `player` as in [the start](#the-start-of-the-player), for each video of the site. `files` is `aula-mix/`, relative to the root of the site. |
 
-The site is still a site of a static host: it has no `aula-host.json`. Its web host must answer [range requests](#range-requests). `--prebuilt` with `--for-server` is an error, because a host makes the sound of that site.
+The web host of the site must answer [range requests](#range-requests). `--prebuilt` with `--for-server` is an error: a host makes the sound of its videos.
 
 A plain `aula build <out>` writes the same files, but no final sound: the times have [the speech of the browser](#the-speech-of-the-browser), by the live voice of the language. The data of each page also has `live`, the weight file of that voice.
 
 ### The metadata file
 
-The file is a [`BuildMetadata`](../../crates/aula-contract/src/lib.rs), serde JSON. The CLI writes it, and the host reads it after exit code `0`. The host refuses a file of another contract, a `built` result with no video and a `failed` result with no error.
+`aula-build.json` is a [`BuildMetadata`](../../crates/aula-contract/src/lib.rs), serde JSON. The CLI writes it, and the host reads it after exit code `0`. The host refuses a file of another contract, a `built` result with no video and a `failed` result with no error.
 
 The errors and the warnings have one type, `Finding`. It has the video, the chapter, the message, the fix, the rule, and the file with its line. The CLI writes each field that it knows. `file` is a path from the root of the project.
-
-### The site folder
-
-The first folder of a path in `dist/` tells what the file is.
-
-| Path             | What it is                                                                                                             |
-| ---------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| `aula-npm/`      | The player of this aula version. A site for a server does not have it: the host has [the player of each version](#the-player-of-a-version) one time. |
-| Every other path | Site content.                                                                                                          |
-
-With `--for-server`, the site has no HTML page. The host writes [the page of a video](#the-full-start-data-the-aula-full-element). `page` of the metadata of a video is the path of the data of this page: `<id>/page-<hash>.json`. The player shows one video, and has no link to another page: the host shows the lists.
-
-Each video also has its own site list, `<id>/site-<hash>.json`, which the data of its page names. It has only this video, and its `files` is empty: the host has the player, and `aula mix` makes the files of the video. So a host can give a person one video from the folder `<id>/`, `aula-host.json` and the saved files of the video, and no data of a page and no list names another video.
-
-The folder `<id>/` has only these JSON files. aula-cloud refuses a site with another file there ([ADR 25](../adr/25-cloud-visibility.md#one-origin)).
-
-A site has no code of a video, no source map and no narration script, because no page loads one. It has no clip and no picture: [`aula mix`](#the-mix-step) copies them.
 
 ### The player of a version
 
@@ -299,7 +282,7 @@ The folder has no file that makes speech in the browser: each page of a host is 
 
 ## Play
 
-Each page plays [saved files](#the-times-of-a-video): the pages of a host, and those of a static site. Its data has a `SavedSite`, from the host data or in the page. The player fetches the times of the video by the chosen voice, and then the scenes in parts, from `mixFolder` followed by the name. It paints each frame from the saved scenes: it loads no engine, no MathJax and no code of the video. The times give the length of the video, so the seek bar is correct before any sound is there.
+Each page plays [saved files](#the-times-of-a-video): the pages of a host, and those of a static site. The page has the data `player` of the video, so the first request of the player is for the times of the video by the chosen voice. Then it loads the scenes in parts. The URL of each file is the folder `files`, then the name. It paints each frame from the saved scenes: it loads no engine, no MathJax and no code of the video. The times give the length of the video, so the seek bar is correct before any sound is there.
 
 The sound of the site is [dynamic or prebuilt](../adr/64-a-player-is-dynamic-or-prebuilt.md):
 
@@ -310,7 +293,7 @@ The sound of the site is [dynamic or prebuilt](../adr/64-a-player-is-dynamic-or-
 | The voices | The live voice of the language | The `voices` of the video. The player starts with its `narrator` |
 | The settings | A mix of the music. No **Narrator** row | No mix. A **Narrator** row for more than one voice |
 
-The player takes the name and the description of each voice from the catalogue of its site. See the [player guide](../../packages/aula-player/README.md) for standalone playback.
+The name and the description of each voice are in `player`. See the [player guide](../../packages/aula-player/README.md) for standalone playback.
 
 ### The shaped captions
 
@@ -343,10 +326,10 @@ For example, this is a block of one line with the words "A B":
 
 | URL                                                       | What it gives                                                                                                    |
 | --------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| `<site><id>/`, `<site><id>/article/` and `<site><id>/slides/` | The page of the video, with the full player. The host [writes it](#the-full-start-data-the-aula-full-element). |
-| `<site><id>/<path>`                                       | Each file of the folder of the video, at its path. |
-| `<site>aula-host.json`                                    | The host data (`HostData`).                                                                                      |
-| The `saved.mixFolder` of the host data, then `<name>` | One saved scene, one picture, one final sound, or [the times](#the-times-of-a-video) of one video by one voice. |
+| `<page>`, `<page>article/` and `<page>slides/`            | The page of the video, with the full player. The host [writes it](#the-start-of-the-player).                     |
+| `<files><name>`                                           | One saved scene, one picture, one clip, one final sound, or [the times](#the-times-of-a-video) by one voice.      |
+
+The folder has only the files of its video, so the URL of a file says which video it is of. The host can then ask for each file if this person can watch this video.
 
 #### Range requests
 
@@ -360,7 +343,7 @@ A prebuilt player loads a final sound in parts of at most 10 seconds ([ADR 06](.
 
 With another answer, also `200` with the full file, the player shows an error that says so.
 
-The player loads each other file in `mixFolder` in one request, with no range. The answer is `200`.
+The player loads each other file in one request, with no range. The answer is `200`.
 
 #### The start of a video
 
@@ -383,36 +366,38 @@ The web app of aula-cloud makes this start from the `?at=` of a [video link](pub
 | Player | What it needs | Value |
 | --- | --- | --- |
 | Full | The `allow` of its frame | `autoplay`, `fullscreen` and `screen-wake-lock`, each with `*` |
-| Full | Its page, `full` of [the player](#the-player-of-a-version) | The host puts a `<base>` with the folder of the player, then [`aula-full`](#the-full-start-data-the-aula-full-element), first in the head. |
-| Lite | Its page, `lite` of [the player](#the-player-of-a-version) | The host puts [`aula-lite`](#the-lite-start-data-the-aula-lite-element) first in the head. Each `src` and `href` is relative to the URL of the page: the card makes them absolute, and the [embed page](public-urls.md#the-player-in-a-page-of-another-site) has a `<base>`. |
+| Full | Its page, `full` of [the player](#the-player-of-a-version) | The host puts a `<base>` with the folder of the player, then [the start](#the-start-of-the-player), first in the head. |
+| Lite | Its page, `lite` of [the player](#the-player-of-a-version) | The host puts [the start](#the-start-of-the-player) first in the head. Each `src` and `href` is relative to the URL of the page: the card makes them absolute, and the [embed page](public-urls.md#the-player-in-a-page-of-another-site) has a `<base>`. |
 | Lite | Its frame | In the card, `sandbox="allow-scripts"` on a `blob:` document. The embed page has [its sandbox in a header](public-urls.md#the-player-in-a-page-of-another-site). |
-| Lite | The files of the site and of the player, and the saved files | `Access-Control-Allow-Origin: *`: the origin of the frame is opaque |
+| Lite | The files of the video and of the player | `Access-Control-Allow-Origin: *`: the origin of the frame is opaque |
 
 The page of each player has the start tag `<head>` exactly, with no attribute: the host writes its elements after this text.
 
 The page needs no special header.
 
-### The host data: `aula-host.json`
+### The start of the player
 
-`saved.videos` has, for each video ID, the `player` of [`mix.json`](#the-mix-step) as the CLI wrote it. The host adds `mixFolder`. The player requests each file by the name that `player` and [the times](#the-times-of-a-video) give.
-
-The file is a [`HostData`](../../crates/aula-contract/src/lib.rs), serde JSON.
-
-A URL in the host data is absolute, or relative to the URL of `aula-host.json`.
-
-### The full start data: the `aula-full` element
-
-The host supplies the full player with a [`FullStart`](../../crates/aula-contract/src/lib.rs), serde JSON, in `<script id="aula-full" type="application/json">`. For example:
+The host gives each player a [`Start`](../../crates/aula-contract/src/lib.rs), serde JSON, in `<script id="aula-start" type="application/json">` of its page. It has all that the player needs to start: the player asks the host for no list. For example:
 
 ```json
-{"site":"https://videos.example.com/s/k3j…/","page":"first-week/page-4c1e09ab.json"}
+{
+  "app": "https://videos.example.com",
+  "files": "https://videos.example.com/s/k3j…/first-week/",
+  "player": { "id": "first-week", "title": "The first week", "…": "…" }
+}
 ```
 
-`page` is that of the metadata of the video. The player reads the view (the video, its article or its slides) from the URL of the page.
+| Field | Meaning |
+| --- | --- |
+| `app` | The app origin |
+| `files` | `<files>`: the URL of a file of the video is this text, then its name |
+| `player` | `player` of the video in [`mix.json`](#the-mix-step), as the CLI wrote it |
+| `comment` | `true`: the page takes a comment. Only the lite player reads it. |
+| `fills` | `true`: the player fills its frame. Only the lite player reads it. |
 
-### The lite start data: the `aula-lite` element
+The full player reads the view (the video, its article or its slides) from the URL of its page.
 
-The host supplies the lite player with a [`LiteStart`](../../crates/aula-contract/src/lib.rs), serde JSON, in `<script id="aula-lite" type="application/json">`.
+A page of a static site has the same `player` for each video of the site, in the data of the page.
 
 ### The messages of a player in a frame
 
@@ -442,9 +427,9 @@ A message has the paragraph and no time: the time of a paragraph depends on the 
 
 No sender waits for an answer. For a missing file, the player shows its error by itself.
 
-A player shows the comment button only when the video has a paragraph. The full player also needs the message `aula-takes-comment`, and the lite player needs `comment` in its [start data](#the-lite-start-data-the-aula-lite-element). With no `comment`, the lite player also does not send `aula-paused` and `aula-narrator`. The end of the video is not a pause.
+A player shows the comment button only when the video has a paragraph. The full player also needs the message `aula-takes-comment`, and the lite player needs `comment` in [the start](#the-start-of-the-player). With no `comment`, the lite player also does not send `aula-paused` and `aula-narrator`. The end of the video is not a pause.
 
-On the embed page, `comment` is false, and the page around the player needs no message.
+The embed page has no `comment`, and the page around the player needs no message.
 
 The lite player sends no message when its entry script is the file that is missing.
 
@@ -455,7 +440,7 @@ The receiver ignores a message that fails one of these checks:
 | Check          | The web app                            | The card                                                                                                   | The full player                       |
 | -------------- | -------------------------------------- | ---------------------------------------------------------------------------------------------------------- | ------------------------------------- |
 | `event.source` | The window of the frame of the player. | The window of the frame of the player that it shows now. It never reads such a message as one of the chat. | Its parent window.                    |
-| `event.origin` | The origin of the URL of that frame.   | No check: the origin of the frame is opaque.                                                               | The `app` of the host data.           |
+| `event.origin` | The origin of the URL of that frame.   | No check: the origin of the frame is opaque.                                                               | The `app` of [the start](#the-start-of-the-player). |
 | `event.data`   | A `PlayerMessage`. | The same.                                                                                                  | A `PageMessage`.  |
 
 #### What the receiver does
@@ -497,10 +482,10 @@ An install has programs of different versions of aula. The host is the newest: a
 
 | What | Who writes it | Who reads it | Rule |
 | --- | --- | --- | --- |
-| Each file of `dist/` and of `aula-mix/`. `player` of `mix.json`, which is also the value of a video in `saved.videos` of the host data. The files that the CLI keeps in `AULA_CACHE` | The CLI | The player and the CLI of the same release | Private |
-| `BuildMetadata`. `files` and `starts` of `mix.json`. `version` of the package. `player.json`. The name and the file `aula` of the package of the program. `language` and `cloud` of `aula.json`. In `dist/`: the kinds of the files of `<id>/` | The CLI | The host | Stable |
+| Each file of `<out>` of `aula mix`, but not `mix.json`. `player` of `mix.json`, which is also `player` of the start. The files that the CLI keeps in `AULA_CACHE` | The CLI | The player and the CLI of the same release | Private |
+| `BuildMetadata`. `files` and `starts` of `mix.json`. `version` of the package. `player.json`. The name and the file `aula` of the package of the program. `language` and `cloud` of `aula.json` | The CLI | The host | Stable |
 | `AULA_CACHE` and `TMPDIR`. `missing.json`. The answer to `POST /speech` | The host | The CLI | Stable |
-| The rest of `HostData`, and the name `aula-host.json`. `FullStart` and `LiteStart`, and the names `aula-full` and `aula-lite`. `PageMessage`. The start of a video (`?chapterNumber=&paragraph=`). The mode of the page (`aula-mode-…`). What the host serves, with the range requests. What the player needs of its page | The host | The player | Stable |
+| The rest of `Start`, and the name `aula-start`. `PageMessage`. The start of a video (`?chapterNumber=&paragraph=`). The mode of the page (`aula-mode-…`). What the host serves, with the range requests. What the player needs of its page | The host | The player | Stable |
 | `PlayerMessage` | The player | The page of the host | Stable |
 | The settings of the viewer in the storage of the browser | A player | The player of each release on the same origin | Stable: a key keeps its form, and a new form gets a new key |
 | The command lines of `aula build`, `aula player`, `aula narrate` and `aula mix` | The host | The CLI | Fixed |

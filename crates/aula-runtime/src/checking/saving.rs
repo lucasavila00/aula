@@ -14,9 +14,9 @@ use aula_check::types::{CheckEnd, SnapshotCaptions, SnapshotMusic};
 use aula_command::Command;
 use aula_contract::{
     CaptionTimes, CaptionWordTimes, ChapterSound, ChapterTimes, ClipKind, ClipTimes, CueTimes,
-    MIX_FILE, NarrationLanguage, ParagraphTimes, SPEECH_FOLDER, SavedFile, SavedScene, SiteMix,
-    SpeechClock, SpeechPiece, SpokenCue, SpokenSentence, Starts, ThemeCaptions, VideoFiles,
-    VideoMix, VideoMusic, VideoSample, VideoTimes, file_name,
+    MIX_FILE, NarrationLanguage, ParagraphTimes, PlayerVideo, SPEECH_FOLDER, SavedFile, SavedScene,
+    SiteMix, SpeechClock, SpeechPiece, SpokenCue, SpokenSentence, Starts, ThemeCaptions, VideoMix,
+    VideoMusic, VideoSample, VideoTimes, file_name,
 };
 use aula_diagnostic::Diagnostic;
 use aula_narration::captions::{Block, captioned};
@@ -535,8 +535,16 @@ impl Checking {
         let picture = thumbnail.list_picture()?;
         let picture = folder.add_as(format!("{}.png", file_name(&picture)), &picture)?.name;
         let thumbnail = folder.scene(thumbnail)?;
-        let (narrator, voices) = (narrator.clone(), voices.to_vec());
-        let player = serde_json::to_value(VideoFiles { narrator, voices, thumbnail, times });
+        let known = catalog::voices().iter().filter(|one| voices.iter().any(|id| id == one.id));
+        let player = serde_json::to_value(PlayerVideo {
+            id: id.clone(),
+            title: loaded.title.clone(),
+            language,
+            narrator: narrator.clone(),
+            voices: known.map(catalog::Voice::for_player).collect(),
+            thumbnail,
+            times,
+        });
         Ok(VideoMix {
             files: std::mem::take(&mut folder.own).list,
             thumbnail: picture,

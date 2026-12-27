@@ -1,5 +1,5 @@
 // The version of a site on a static host (ADR 43). `aula build` writes it in the data of each page
-// (`PageHost` of crates/aula-site). This module is the one place that reads it on the server and
+// (`PageData` of crates/aula-site). This module is the one place that reads it on the server and
 // compares it with the version of the open page. It is the handler of the events of the player there
 // (main.ts), and an inline script of the page's head calls it too (`versionScript` of early.ts),
 // because the entry script can be the file that is missing. It imports only leaf modules, so that
@@ -35,8 +35,7 @@ function versionIn(
   id: string,
 ): string | null | undefined {
   const json = parseJson(page.getElementById(id)?.textContent ?? "");
-  const host: unknown = json._tag === "Left" ? null : Reflect.get(Object(json.right), "host");
-  const version: unknown = Reflect.get(Object(host), "version");
+  const version: unknown = json._tag === "Left" ? null : Reflect.get(Object(json.right), "version");
   return typeof version === "string" ? version : null;
 }
 

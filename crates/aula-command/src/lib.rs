@@ -91,8 +91,8 @@ pub struct Command {
     pub video: Option<String>,
     /// `--json`.
     pub json: bool,
-    /// `--for-server <file>`.
-    pub for_server: Option<String>,
+    /// `--for-server`.
+    pub for_server: bool,
     /// `--narrator-url <url>`.
     pub narrator_url: Option<String>,
     /// `--dry-run`.
@@ -123,7 +123,7 @@ impl Command {
             project: None,
             video: None,
             json: false,
-            for_server: None,
+            for_server: false,
             narrator_url: None,
             dry_run: false,
             no_guides: false,

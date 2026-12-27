@@ -2,43 +2,41 @@
 // aula-cloud in the card of the tool show, in a sandboxed frame that a page of any origin makes
 // from a `blob:` document. The card makes each URL of the lite page absolute at the folder of the
 // player (`/aula-npm/<aula version>/`), with no `<base>` (the CSP of Claude has `base-uri
-// 'self'`), and adds the `aula-lite` element: the lite start data of the contract (the site root, the
-// video and the data of its page, which the tool `watch` gives; src/host-data.ts). The page reads no base URL
-// of its own: the files of the player resolve from the URL of each module, and those of the site
-// from the `site` of the lite start data.
+// 'self'`), and adds the `aula-start` element: the start of the player (src/page-start.ts), which the tool `watch` gives.
+// The page reads no base URL of its own: the files of the player resolve from the URL of each module, and those of the
+// video from the start.
 //
 // The embed page of aula-cloud (`<app>/embed/<key>`, docs/contracts/public-urls.md) is this page too: the server adds
-// the `aula-lite` element and a `<base>`, and a header gives it its sandbox.
+// the `aula-start` element and a `<base>`, and a header gives it its sandbox.
 //
 // It is the app of src/main.ts with other capabilities. The page has an opaque origin: it reads no `localStorage`, no
 // `sessionStorage` and no Cache Storage, and has no history. So:
 //
-// - The page's data is a file of the site: the entry puts it in this page (`putPageData`). Each sound is a file, as on each page of aula-cloud.
+// - Each sound is a file, as on each page of aula-cloud.
 // - The settings are in memory (a card keeps no setting): the player starts with the narrator.
 // - The paint worker and the bitmap worker each start from a classic `blob:` script that imports it with `import()`: an opaque origin starts no worker by a URL of another origin, and
 //   Chromium starts no module worker from a `blob:` URL of an opaque origin. It has no voice worker.
-// - The files of the site are read from the site root, and the saved files from the URL of the host data; the files cache in the HTTP cache only (they are `immutable`).
+// - The files of the video cache in the HTTP cache only (they are `immutable`).
 // - It plays the one video: no router, no list, no article. Its React part is only the settings
 //   menu and its dialogs.
 //
 // An error shows the error screen of the app, in the frame; an error before the app starts (the link
 // of the site expired) too. The page tells its parent, the card, when a file did not load
-// (src/frame-host.ts). When the card takes a comment (`comment` of the start data), it also tells the card where a
+// (src/frame-host.ts). When the card takes a comment (`comment` of the start), it also tells the card where a
 // person pressed the comment button and where the video paused. It listens to no message.
 
 // oxlint-disable-next-line import/no-unassigned-import -- the polyfills of the supported browsers (vite.ts), first
 import "virtual:polyfills";
 
-import { settled } from "aula-engine";
+import { fault, settled } from "aula-engine";
 import { crashOf, FileError, placeText } from "aula-ui/crash";
 
 import { cardOf, frameHost } from "./frame-host.ts";
-import { putPageData } from "./page-data.ts";
 import { bugReport } from "./report.ts";
 import { createApp, type Platform } from "./services.ts";
 import type { SettingStore } from "./settings.ts";
 import { siteFiles } from "./site-bundle.ts";
-import { liteStart, pageHost } from "./host-data.ts";
+import { hostedPage, hostStart } from "./page-start.ts";
 import { browserMode } from "./page-mode.ts";
 import { uiStrings } from "./ui-catalog/index.ts";
 
@@ -71,7 +69,7 @@ const crashed = async (error: unknown, place: string | null | undefined): Promis
 /** The handler of the events of the player: messages to the card. The origin of the card is opaque or
  * of the chat app, and the page cannot know it: so the target is `*`, and the message has no secret. */
 const events = frameHost(window.parent, "*");
-/** An error before the app has its handler (the data of the page did not load: its link expired)
+/** An error before the app has its handler
  * shows the same error screen, and the card gets the same event. */
 const stopped = (error: unknown, place: string | null | undefined): void => {
   void crashed(error, place);
@@ -87,9 +85,10 @@ const earlyRejection = (event: PromiseRejectionEvent): void => {
 addEventListener("error", early);
 addEventListener("unhandledrejection", earlyRejection);
 
-/** The lite start data of the card: the site root, the video and the data of its page. */
-const start = liteStart(document);
-const root = new URL(start.site);
+/** What the card wrote in the page. */
+const start = hostStart(document) ?? fault("the page has no start of the player", "report it");
+const { player } = start;
+document.documentElement.lang = player.language;
 /** The file at `url`: one that does not load is a `FileError` (the link of the site expired). */
 const download = async (url: URL): Promise<Response> => {
   const got = await settled(fetch(url));
@@ -98,16 +97,11 @@ const download = async (url: URL): Promise<Response> => {
     throw new FileError(url.href, new Error(`HTTP ${String(got.right.status)}: ${(await got.right.text()).trim()}`));
   return got.right;
 };
-const data = putPageData(document, await (await download(new URL(start.page, root))).text());
-const host = pageHost(async (url) => (await download(url)).text(), data.host.data, root);
-await host;
 
 const files = siteFiles(
-  async (url) => new Uint8Array(await (await download(new URL(url, root))).arrayBuffer()),
-  data.list,
-  root,
-  async () => (await host).saved,
-  start.video,
+  async (url) => new Uint8Array(await (await download(new URL(url))).arrayBuffer()),
+  hostedPage(start),
+  null,
 );
 
 /** The settings of the card, in memory: none is kept, so the player starts with the narrator. */
@@ -127,7 +121,7 @@ const settings: SettingStore = {
 
 // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the window is the platform, as in main.ts
 const platform = window as unknown as Platform;
-const app = await createApp(platform, {
+const app = createApp(platform, {
   page: "lite",
   card: start.comment ? cardOf(window.parent) : null,
   files: { files: () => files },
@@ -151,9 +145,9 @@ const app = await createApp(platform, {
   caches: null,
   events,
   mode: browserMode(window),
-  react: async (shell) => (await import("./pages/controls.tsx")).showControls(shell, document, start.video),
+  react: async (shell) => (await import("./pages/controls.tsx")).showControls(shell, document, player.id),
 });
 // The app's handler takes each error from now.
 removeEventListener("error", early);
 removeEventListener("unhandledrejection", earlyRejection);
-app.start({ place: { video: start.video, view: "video" }, player: true, plays: false, first: null });
+app.start({ place: { video: player.id, view: "video" }, player: true, plays: false, first: null });

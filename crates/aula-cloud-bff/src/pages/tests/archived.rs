@@ -37,7 +37,7 @@ impl Install {
         let video = self.video("finance", "bonds").await;
         let link = json!({ "link": format!("http://app.test{video}") });
         let watched = self.tool_of(person, "watch", link).await;
-        watched["structuredContent"]["start"]["site"].as_str().unwrap().to_owned()
+        watched["structuredContent"]["start"]["files"].as_str().unwrap().to_owned()
     }
 
     async fn show_archived(&self, on: bool) {
@@ -206,7 +206,7 @@ async fn a_key_of_a_video_stops_when_the_person_cannot_read_the_project() {
     level("admin").await;
     let frame = install.frame("bruno").await;
     let card = install.card("bruno").await;
-    let video = |card: &str| format!("{card}bonds/site-01234567.json");
+    let video = |card: &str| format!("{card}a1");
     assert_eq!(install.plays(&frame, "bruno").await.status, StatusCode::OK);
     assert_eq!(install.plays(&video(&card), "nobody").await.status, StatusCode::OK);
     install.archive().await;

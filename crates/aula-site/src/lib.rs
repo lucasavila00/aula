@@ -36,13 +36,12 @@ mod voices;
 use aula_contract::PinnedFile;
 pub use code::{BundledContent, BundledFile, NamedFile, named_files};
 pub use files::{
-    BuiltVideo, PageData, SavedVideos, SiteBuilt, SiteContent, SiteFile, SiteFiles,
-    SiteFilesOptions, SiteHost, SiteSource, SiteSourcePlaylist, SiteSourceVideo, VIDEO_PAGE_MARK,
-    View, content_type, earlier_files, escape_html, site_files,
+    PageData, SavedVideos, SiteContent, SiteFile, SiteFilesOptions, SiteSource, SiteSourcePlaylist,
+    SiteSourceVideo, VIDEO_PAGE_MARK, View, content_type, earlier_files, escape_html, site_files,
 };
 pub use out::SiteRemoval;
 use serde::Serialize;
-pub use site_list::{SiteList, narration_catalog};
+pub use site_list::{NarrationCatalog, SiteList, narration_catalog};
 use ts_rs::TS;
 
 /// The folder of the copies of the CDN files in a site (`aula build --copy-cdn`). A copy is at

@@ -1,28 +1,22 @@
 import { expect, test, vi } from "vitest";
 
-import { PAGE_DATA_ID } from "aula-engine";
-
 import { getSideMemoized } from "../src/page-views.ts";
 import type { ToSlide } from "../src/render/protocol.ts";
 import type { Place } from "../src/route.ts";
 import { SIDE_START } from "../src/shell.ts";
 import { getSlidesMemoized } from "../src/slides.ts";
-import { fakePageBag, pageDataJson, paragraphTimes, unused } from "./fixtures/page-bag.ts";
+import { fakePageBag, paragraphTimes, unused } from "./fixtures/page-bag.ts";
 
 // The navigation of the slide show (slides.ts) on a fake page: the build answers each
 // chapter (or holds it), the slide task records what it paints, and the test
 // gives the place of the URL. The view of it, in the whole page, is in pages/slides.dom.test.ts.
 
-/** The document of a show: the page's data, and a splash that has not ended. */
+/** The document of a show: a splash that has not ended. */
 function showDocument(): Document {
   document.body.innerHTML = "";
-  const data = document.createElement("script");
-  data.id = PAGE_DATA_ID;
-  data.type = "application/json";
-  data.textContent = pageDataJson("en");
   const splash = document.createElement("div");
   splash.id = "splash";
-  document.body.append(data, splash);
+  document.body.append(splash);
   return document;
 }
 

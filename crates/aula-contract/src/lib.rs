@@ -12,9 +12,7 @@
 //! | `MissingSpeech` | The host | `aula narrate` |
 //! | `SiteMix` | `aula mix` | The host. Its `player` is for the player of the same release |
 //! | `VideoTimes`, next to the scenes of a video | `aula mix` or `aula build` | The player of the same release |
-//! | `HostData` | The host | The player |
-//! | `FullStart` | The host | The full player |
-//! | `LiteStart` | The host | The lite player |
+//! | `Start` | The host, in the page of the player | The player |
 //! | `PlayerMessage` | The player in a frame | The page of the host |
 //! | `PageMessage` | The page of the host | The player in a frame |
 //! | `PlayerList` | `aula player` | The host |
@@ -48,8 +46,10 @@ use ts_rs::TS;
 pub const CONTRACT: u64 = 1;
 /// The command that installs and updates aula in a project.
 pub const INSTALL_COMMAND: &str = "npx -y @beff/aula-cli@latest install";
-/// The file of the host data, at the root of a site.
-pub const HOST_FILE: &str = "aula-host.json";
+/// The file that `aula build --for-server` writes: a [`BuildMetadata`].
+pub const BUILD_FILE: &str = "aula-build.json";
+/// The id of the element with the [`Start`] of a player, in the page that a host shows.
+pub const START_ID: &str = "aula-start";
 /// The folder of the player in a site. A path in it is of the player, and no path of a video is in it.
 pub const PLAYER_FOLDER: &str = "aula-npm/";
 /// The file of the [`PlayerList`], in the folder that `aula player` writes.
@@ -129,9 +129,9 @@ pub struct VideoMix {
     pub thumbnail: String,
     /// When its parts start, by the id of each prebuilt voice.
     pub starts: BTreeMap<String, Starts>,
-    /// What the player of this build reads of the video. A host keeps it and gives it back in the host data. It reads
+    /// What the player of this build reads of the video. A host keeps it and gives it back in the [`Start`]. It reads
     /// nothing of it.
-    #[ts(as = "VideoFiles")]
+    #[ts(as = "PlayerVideo")]
     pub player: Value,
 }
 
@@ -440,13 +440,13 @@ pub enum ClipKind {
     Sound,
 }
 
-/// The metadata file of `aula build --for-server`.
+/// The metadata file of `aula build --for-server`: [`BUILD_FILE`].
 #[derive(Clone, Debug, Serialize, Deserialize, TS)]
 #[serde(tag = "result", rename_all = "lowercase")]
 pub enum BuildMetadata {
-    /// The check passed, and the site is in the folder of the command.
+    /// The check passed.
     Built(BuildBuilt),
-    /// The check found errors, or the site cannot be written. The folder of the site can have files: ignore them.
+    /// The check found errors.
     Failed(BuildFailed),
 }
 
@@ -623,8 +623,6 @@ pub struct BuildVideo {
     pub description: Option<String>,
     /// The number of its chapters.
     pub chapters: u32,
-    /// The path of the data of its page from the root of the site: `<id>/page-<hash>.json`.
-    pub page: String,
     /// The id of its initial narrator. It is one of `prebuiltVoices`.
     pub narrator: String,
     /// The ids of its prebuilt voices: the host makes their speech.
@@ -877,66 +875,73 @@ pub enum SpanChange {
     Removed,
 }
 
-/// The voices of a video, and the names of the files that its player loads first.
+/// What a player knows of a video before it loads a file: the `player` of a [`VideoMix`].
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-pub struct VideoFiles {
+pub struct PlayerVideo {
+    /// Its id.
+    pub id: String,
+    /// Its title.
+    pub title: String,
+    /// The language of its text and of its narration.
+    pub language: NarrationLanguage,
     /// The id of the initial narrator. It is one of `voices`.
     pub narrator: String,
-    /// The ids of its voices: the player offers only these. In a site whose sentences the browser speaks, it is the voice
-    /// of the browser.
-    pub voices: Vec<String>,
+    /// Its voices, in the order of the dialog of the voices: the player offers only these. In a site whose sentences the
+    /// browser speaks, it is the voice of the browser.
+    pub voices: Vec<PlayerVoice>,
     /// The scene of its thumbnail, with one frame: the player paints it before the first play.
     pub thumbnail: SavedScene,
     /// The name of the file of its times ([`VideoTimes`]) by each of its voices.
     pub times: BTreeMap<String, String>,
 }
 
-/// The host data, `aula-host.json`. A URL is absolute, or relative to the URL of the file.
-#[derive(Clone, Debug, Serialize, Deserialize, TS)]
-pub struct HostData {
-    /// The origin of the page that shows the player in a frame. The player sends its messages
-    /// (`PlayerMessage`) only to it.
-    pub app: String,
-    /// The files of the videos.
-    pub saved: SavedSite,
-}
-
-/// The files that `aula build` or `aula mix` made of the videos of a site, for its player. The player reads it in the
-/// host data, or in the data of the page.
+/// A voice of a video, as the dialog of the voices shows it.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[serde(rename_all = "camelCase")]
-pub struct SavedSite {
-    /// The `player` of the [`VideoMix`] of each video, by its id.
-    #[ts(as = "BTreeMap<String, VideoFiles>")]
-    pub videos: BTreeMap<String, Value>,
-    /// The base URL of the files of the videos ([`MIX_FOLDER`]): the name of a file comes after it. It ends
-    /// with `/`.
-    pub mix_folder: String,
+pub struct PlayerVoice {
+    /// Its id: `<family>/<speaker>`.
+    pub id: String,
+    /// Its name.
+    pub name: String,
+    /// The locale of its speech (BCP 47).
+    pub locale: String,
+    /// Its gender.
+    pub gender: Gender,
+    /// One line about it.
+    pub description: String,
 }
 
-/// The start data of a full player that a host shows: the element `aula-full` of its page.
-#[derive(Clone, Debug, Serialize, Deserialize, TS)]
-pub struct FullStart {
-    /// The URL of the root of the site. It is absolute, and it ends with `/`.
-    pub site: String,
-    /// The path of the data of the page from the root of the site: `page` of the metadata.
-    pub page: String,
+/// The gender of a voice.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "lowercase")]
+pub enum Gender {
+    /// Female.
+    Female,
+    /// Male.
+    Male,
 }
 
-/// The start data of a lite player: the element `aula-lite` of its page.
+/// All that a player needs to start: the element [`START_ID`] of the page that a host shows. The player asks the host for
+/// no list. Its first request is for a file of the video.
 #[derive(Clone, Debug, Serialize, Deserialize, TS)]
-pub struct LiteStart {
-    /// The URL of the root of the site. It is absolute, and it ends with `/`.
-    pub site: String,
-    /// The id of the video.
-    pub video: String,
-    /// The path of the data of the page from the root of the site: `page` of the metadata.
-    pub page: String,
-    /// The card takes a comment on the video: the player shows the comment button, and says where the video
-    /// pauses.
-    pub comment: bool,
-    /// The player fills its frame. When it is false, the player has the layout of a page, with a margin around it.
-    pub fills: bool,
+pub struct Start {
+    /// The origin of the host. The player sends its messages ([`PlayerMessage`]) only to it.
+    pub app: String,
+    /// The URL of the folder of the files of the video: the name of a file comes after it. It is absolute, and it ends with
+    /// `/`.
+    pub files: String,
+    /// The video: `player` of its [`VideoMix`]. The host does not read it.
+    #[ts(as = "PlayerVideo")]
+    pub player: Value,
+    /// True: the page takes a comment on the video. The player shows the comment button, and says where the video pauses.
+    /// Only the lite player reads it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional = nullable)]
+    pub comment: Option<bool>,
+    /// True: the player fills its frame. Else it has the layout of a page, with a margin around it. Only the lite player
+    /// reads it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional = nullable)]
+    pub fills: Option<bool>,
 }
 
 /// A message of a player to the page that shows it in a frame.

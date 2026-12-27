@@ -76,13 +76,12 @@ let first: Promise<BuildBuilt> | undefined | null;
  * the files of the voices into the asset cache of this machine, from which the server gives them. */
 async function builtSentence(cwd: string): Promise<BuildBuilt> {
   await using temp = await temporary();
-  const metadata = temp.at("aula-build.json");
   const env = { AULA_CACHE: ASSET_CACHE, ...NO_PROGRAMS };
-  for (const option of [["--copy-cdn"], ["--for-server", metadata]]) {
-    const made = await aula(["build", temp.at("site"), ...option], { cwd, out: temp.at("out"), input: "", env });
+  for (const option of ["--copy-cdn", "--for-server"]) {
+    const made = await aula(["build", temp.at("site"), option], { cwd, out: temp.at("out"), input: "", env });
     expect([made.code, made.stderr]).toEqual([0, ""]);
   }
-  const built: BuildBuilt = JSON.parse(await fs.readFile(metadata, "utf8"));
+  const built: BuildBuilt = JSON.parse(await fs.readFile(temp.at("site/aula-build.json"), "utf8"));
   const [cue] = built.cues;
   if (cue == null) throw new Error("the site has no cues");
   return { ...built, cues: [{ ...cue, sentences: cue.sentences.slice(0, 1) }] };

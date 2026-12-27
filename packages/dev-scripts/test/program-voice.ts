@@ -3,7 +3,8 @@ import * as fs from "node:fs/promises";
 
 import type { Capabilities } from "@beff/diy";
 import { getEngine, type NarrationLanguage, type RunStorageCapability } from "aula-engine";
-import type { SavedSite, SpeechSentence, VideoTimes } from "aula-engine/contract";
+import type { SpeechSentence, VideoTimes } from "aula-engine/contract";
+import type { PageData } from "aula-engine/site";
 import { cueSentences, type CueText, type Speak } from "aula-engine/test";
 
 import { aula, cachesWith, NO_PROGRAMS, temporary, writeFiles } from "../../aula-cli/test/program/run.ts";
@@ -69,8 +70,8 @@ export async function savedSentences(
   const page = /<script id="aula-page" type="application\/json">(.*?)<\/script>/su.exec(
     String(files.get("site/index.html")),
   );
-  const start: { host: { saved: SavedSite } } = JSON.parse(page?.[1] ?? "");
-  const [times] = Object.values(start.host.saved.videos["video"]?.times ?? {});
+  const data: PageData = JSON.parse(page?.[1] ?? "");
+  const [times] = Object.values(data.videos["video"]?.times ?? {});
   const { chapters }: VideoTimes = JSON.parse(String(files.get(`site/aula-mix/${times ?? ""}`)));
   const sentences = chapters.flatMap(({ sound }) =>
     sound.kind === "spoken" ? sound.cues.flatMap((cue) => cue.sentences) : [],

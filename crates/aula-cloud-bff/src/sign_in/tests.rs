@@ -235,10 +235,10 @@ async fn start(issuer: &Provider) -> crate::pages::tests::Install {
     assert!(install.server.create_project(&finance, "finance", Actor::web(&ana())).await.unwrap());
     install.passed("ana/bonds", &SITE.repeat(5), "2026-12-01T10:00:00.000Z", json!([])).await;
     let text = "the picture of bonds";
-    let hash = install.stores(text).await;
-    let file = json!({ "name": hash, "size": text.len(), "type": "image/svg+xml" });
+    install.stores_file("a.svg", text).await;
+    let file = json!({ "size": text.len(), "type": "image/svg+xml" });
     sqlx::query("UPDATE site_videos SET files = $1 WHERE site = $2")
-        .bind(json!({ PICTURE: file }))
+        .bind(json!({ "a.svg": file }))
         .bind(SITE)
         .execute(&install.server.store.database)
         .await

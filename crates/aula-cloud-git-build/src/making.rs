@@ -61,15 +61,13 @@ pub async fn make(
     speech::check(&site.metadata, server.settings.video_language)
         .map_err(|error| Failure::check(vec![error]))?;
     check_links(&site.metadata)?;
+    sites::check_titles(&site.metadata)?;
     let speech = site.speech()?;
 
     steps.next("store");
     players::store(server, &site, &mut |line| steps.log.line(line))
         .await
         .map_err(|failure| failure.within("the player"))?;
-    let (folder, metadata) = (site.folder.clone(), site.metadata.clone());
-    let folders = sites::send_folders(server, &work, folder, metadata).await?;
-    steps.log.line(&folders.line);
 
     steps.next(NARRATION);
     let count = speech.len();
@@ -98,22 +96,13 @@ pub async fn make(
         mix(&server.install, &site, stored, &mut |line| steps.log.line(line)).await.result?;
     starts::check(&site.metadata.snapshot, &mixed)?;
     let id = sites::id(order.id().key());
-    let new = sites::send_mix(server, &work, id.clone(), folders, site.metadata, mixed).await?;
+    let new = sites::send_mix(server, &work, id.clone(), site.metadata, mixed).await?;
     Ok((End::Passed { site: id }, new))
 }
 
 /// The key of the speech `name` of a sentence.
 pub fn speech_file(name: &str) -> String {
     format!("{SPEECH_FOLDER}{name}")
-}
-
-/// A size as people read it: `640 kB`, `12.3 MB`.
-pub fn size_text(bytes: u64) -> String {
-    if bytes < 1_000_000 {
-        return format!("{} kB", bytes.div_ceil(1000));
-    }
-    let tenths = bytes / 100_000;
-    format!("{}.{} MB", tenths / 10, tenths % 10)
 }
 
 /// Makes the speech `missing`, and keeps each one when it is made.

@@ -9,6 +9,7 @@ import { showCrash } from "../src/crash.ts";
 import { playlistListing, video } from "./fixtures/listing.ts";
 import { openPage, shown, type TestPage } from "./fixtures/page.ts";
 import { pageData } from "../src/page-data.ts";
+import { voices } from "./fixtures/catalog.ts";
 import { uiStrings } from "../src/ui-catalog/index.ts";
 
 import { VIDEO, type VideoTheme } from "../src/settings.ts";
@@ -37,7 +38,9 @@ test("the language of the page's data picks the text: pt-BR gets Portuguese, en 
   const base = {
     list: "site-ab.json",
     live: { ...weights, bytes: 3, sha256: "sha" },
-    host: { kind: "static", version: "ab", saved: { videos: {}, mixFolder: "aula-mix/" } },
+    version: "ab",
+    files: "aula-mix/",
+    videos: {},
   };
   expect(pageData(documentOf(JSON.stringify({ ...base, language: "pt-BR" })))).toMatchObject({ language: "pt-BR" });
   expect(uiStrings(pageData(documentOf(JSON.stringify({ ...base, language: "pt-BR" }))).language)).toEqual(PORTUGUESE);
@@ -59,7 +62,7 @@ test("a pt-BR page: Portuguese controls, settings, side column and view labels",
     page.send({ type: "video", name: "intro", theme });
     page.send({
       type: "offer narrators",
-      offered: { initial: "aula/dora-pt", voices: ["aula/dora-pt", "aula/george"] },
+      offered: { initial: "aula/dora-pt", voices: voices(["aula/dora-pt", "aula/george"]) },
       narrator: VIDEO,
     });
     page.videos(COURSE);

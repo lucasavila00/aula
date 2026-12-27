@@ -16,7 +16,7 @@ import {
   type UiEvent,
   type UiState,
 } from "../../src/ui/state.ts";
-import { CATALOG, spokenBy, started as start } from "../fixtures/catalog.ts";
+import { CATALOG, spokenBy, started as start, voices } from "../fixtures/catalog.ts";
 
 const KEEP: UiEffect[] = [{ kind: "keep", setting: "captions" }];
 const KEEP_NARRATOR: UiEffect = { kind: "keep", setting: "narrator" };
@@ -45,7 +45,7 @@ const key = (name: Extract<UiEvent, { type: "menu key" }>["key"], at: ItemId | n
 /** The voices of a video that starts with Maeve, with the kept choice `narrator`. */
 const offerMaeve = (narrator: Choice<string>): UiEvent => ({
   type: "offer narrators",
-  offered: { initial: "phonon/maeve", voices: spokenBy("en") },
+  offered: { initial: "phonon/maeve", voices: voices(spokenBy("en")) },
   narrator,
 });
 
@@ -93,7 +93,6 @@ test("the start state: the menu closed, each setting at the video's value (the c
     hostMode: false,
     speaks: true,
     page: "full",
-    catalog: CATALOG,
     videoValues: {
       narrator: "",
       captions: { on: true, size: "medium" },
@@ -386,12 +385,12 @@ test("the Narrator row shows only when the video has two or more voices, and the
   expect(rowShown(onMaeve(VIDEO), "narrator")).toBe(true);
   const one = reduce(onMaeve(VIDEO), {
     type: "offer narrators",
-    offered: { initial: "phonon/maeve", voices: ["phonon/maeve"] },
+    offered: { initial: "phonon/maeve", voices: voices(["phonon/maeve"]) },
     narrator: VIDEO,
   }).state;
   expect(rowShown(one, "narrator")).toBe(false);
   // The files of the sound have the music.
-  const saved = startOn("en", "full", CATALOG, false, false);
+  const saved = startOn("en", "full", false, false);
   expect(items(reduce(saved, { type: "menu click", item: "advanced" }).state)).toEqual([
     "back:advanced",
     "words",
@@ -403,7 +402,7 @@ test("the Narrator row shows only when the video has two or more voices, and the
 
 test("on a page of a host with the setting of the mode, the page has the mode of the host, and the menu has no Appearance row", () => {
   const cloud = after(
-    startOn("en", "full", CATALOG, true, true),
+    startOn("en", "full", true, true),
     { type: "scheme", mode: "dark" },
     { type: "kept", settings: { ...start("en").settings, mode: viewer("light") } },
   ).state;
@@ -413,7 +412,7 @@ test("on a page of a host with the setting of the mode, the page has the mode of
 });
 
 test("the player lite has a Narrator row, as the player full", () => {
-  const lite = after(startOn("en", "lite", CATALOG, false, true), offerMaeve(viewer("phonon/zoey"))).state;
+  const lite = after(startOn("en", "lite", false, true), offerMaeve(viewer("phonon/zoey"))).state;
   expect(shownVoice(lite)).toBe("phonon/zoey");
   expect(items(reduce(lite, { type: "settings click" }).state)).toContain("narrator");
 });

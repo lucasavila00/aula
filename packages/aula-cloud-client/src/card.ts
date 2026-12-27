@@ -4,8 +4,8 @@
 //
 // Each card calls the tool watch through the host when it opens, gets the lite page of the player (the
 // player lite) from the app with `fetch`, makes each URL of it absolute (no `<base>`:
-// Claude's CSP has `base-uri 'self'`), adds the `aula-lite` element (the lite start data of
-// the contract: the site, the video and its page) as the first element of its head, and plays it in a
+// Claude's CSP has `base-uri 'self'`), adds the `aula-start` element (the start of the player
+// in the contract) as the first element of its head, and plays it in a
 // nested frame of a `blob:` document with `sandbox="allow-scripts"`. The player runs
 // there, in an opaque origin. `App` reads only the messages of the host (`window.parent`), so the frame cannot call a
 // tool or answer for the host. It can send
@@ -22,7 +22,7 @@ import {
   type AppEventMap,
   type McpUiHostContext,
 } from "@modelcontextprotocol/ext-apps";
-import { type PlayerMessage, readPlayerMessage } from "aula-engine/contract";
+import { type PlayerMessage, readPlayerMessage, START_ID } from "aula-engine/contract";
 import { settled } from "aula-engine/errors";
 
 import { watchedParser, type Card, type Shown } from "./generated/contract.ts";
@@ -88,12 +88,12 @@ async function playerFrame(card: Card): Promise<CardPlay> {
       if (value != null) node.setAttribute(name, new URL(value, player).href);
     }
   }
-  const lite = parsed.createElement("script");
-  lite.id = "aula-lite";
-  lite.type = "application/json";
+  const data = parsed.createElement("script");
+  data.id = START_ID;
+  data.type = "application/json";
   // JSON in a script element: `<` as an escape, so that no `</script>` ends it.
-  lite.textContent = JSON.stringify(start).replaceAll("<", "\\u003c");
-  parsed.head.prepend(lite);
+  data.textContent = JSON.stringify(start).replaceAll("<", "\\u003c");
+  parsed.head.prepend(data);
   const html = `<!doctype html>\n${parsed.documentElement.outerHTML}`;
   return { frame: URL.createObjectURL(new Blob([html], { type: "text/html" })), paragraphs };
 }

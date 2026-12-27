@@ -3,7 +3,7 @@
 //! packages/aula-engine.
 
 use aula_site::project::DeclaredProject;
-use aula_site::{PageData, SiteList};
+use aula_site::{NarrationCatalog, PageData, SiteList};
 use aula_typescript::File;
 
 fn main() {
@@ -11,5 +11,6 @@ fn main() {
     file.add::<PageData>();
     file.add::<DeclaredProject>();
     file.add::<SiteList>();
+    file.add::<NarrationCatalog>();
     print!("{}", file.text("aula-site", ""));
 }

@@ -6,7 +6,7 @@ import type { SavedScene, VideoTimes } from "aula-engine/contract";
 import { press } from "../controls.ts";
 import { fakeVoice, quietVoice } from "../fake-voice.ts";
 import { isSiteWeights } from "../hosts.ts";
-import { fixtureSiteList, savedIn } from "../site-names.ts";
+import { fixtureSiteList, pageDataIn } from "../site-names.ts";
 import { FIXTURES_SITE } from "../sites.ts";
 
 // The pages of the list of a library (#1642), on the site that `aula build` made of fixtures/ (an
@@ -36,7 +36,7 @@ function savedFilesOf(page: Page): Set<string> {
 /** The names of the thumbnails of the site list. */
 const THUMBNAILS = fixtureSiteList()
   .list.playlists.flatMap(({ videos }) => videos)
-  .map(({ thumbnail }) => (thumbnail ?? "").replace(/^aula-mix\//, ""));
+  .map(({ thumbnail }) => thumbnail.replace(/^aula-mix\//, ""));
 
 /** The width of the file of `image`: 0 before it is there. */
 const widthOf = (image: HTMLImageElement): number => image.naturalWidth;
@@ -62,7 +62,7 @@ test("the player of one video loads the saved files of that video only", async (
   await page.goto("bank-funding-and-solvency/");
   await press(page.locator("main button.play"));
   await expect(page.locator("main")).toHaveAttribute("data-playback", "playing", { timeout: 60_000 });
-  const video = savedIn(FIXTURES_SITE).videos["bank-funding-and-solvency"];
+  const video = pageDataIn(FIXTURES_SITE).videos["bank-funding-and-solvency"];
   if (video == null) throw new Error("the site has no video bank-funding-and-solvency");
   const own = Object.values(video.times);
   const [name = ""] = own;

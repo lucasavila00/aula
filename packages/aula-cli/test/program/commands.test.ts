@@ -39,13 +39,8 @@ function pixel(file: Buffer | null | undefined, x: number, y: number): number[] 
 const times = (count: number): `${string}.png`[] =>
   Array.from({ length: count }, (_, i): `${string}.png` => `t${(i / 2).toFixed(1).padStart(5, "0")}s.png`);
 
-/** `aula build` with each file that it can write in the folder `out`. */
-const buildArgs = (out: string): string[] => [
-  "build",
-  path.join(out, "site"),
-  "--for-server",
-  path.join(out, "aula-build.json"),
-];
+/** `aula build` for a server in the folder `out`. */
+const buildArgs = (out: string): string[] => ["build", out, "--for-server"];
 
 test("preview writes the pictures of each chapter", { tags: ["program"], timeout: 30_000 }, async () => {
   await using good = await project("good");
@@ -259,27 +254,16 @@ test("preview draws the stills of m-gallery", { tags: ["program"], timeout: 30_0
   expect(changed).toEqual([]);
 });
 
-test("build writes the site and its metadata", { tags: ["program"], timeout: 30_000 }, async () => {
+test("build for a server writes only its metadata, with no site", { tags: ["program"], timeout: 30_000 }, async () => {
   await using good = await project("good");
   const built = await good.run(buildArgs(good.out), "");
   expect([built.code, built.stderr]).toEqual([0, ""]);
   // A server reads the progress on stdout. A slow computer adds lines to it.
   expect(built.stdout).toMatch(
-    /^loading the project\n[^]*\nchecking 1\/1 two-columns\n[^]*\ntwo-columns: 0 errors, .*\n[^]*\n<out>\/site: 1 video, \d+ files, \d+ kB\n$/,
+    /^loading the project\n[^]*\nchecking 1\/1 two-columns\n[^]*\ntwo-columns: 0 errors, .*\n(?:[^]*\n)?<out>\/aula-build\.json: 1 video, 1 file, \d+ kB\n$/,
   );
-  const written = [...built.files.keys()].filter((file) => file.startsWith("site/"));
-  expect(built.stdout).toContain(` ${String(written.length)} files, `);
-  // The names without their hashes. The site of a server has no file of the player: `aula player` writes them.
-  const names = new Set([...built.files.keys()].map((file) => file.replaceAll(/-[0-9a-f]{8}(?=\.)/g, "-<hash>")));
-  expect([...names].toSorted()).toMatchInlineSnapshot(`
-    [
-      "aula-build.json",
-      "site/llms.txt",
-      "site/site-<hash>.json",
-      "site/two-columns/page-<hash>.json",
-      "site/two-columns/site-<hash>.json",
-    ]
-  `);
+  // `aula player` writes the player, and `aula mix` the files of the videos.
+  expect([...built.files.keys()]).toEqual(["aula-build.json"]);
   expect(JSON.parse(String(built.files.get("aula-build.json")))).toMatchObject({
     aula: version,
     result: "built",
@@ -289,7 +273,6 @@ test("build writes the site and its metadata", { tags: ["program"], timeout: 30_
         id: "two-columns",
         title: "Two Columns",
         chapters: 1,
-        page: expect.stringMatching(/^two-columns\/page-[0-9a-f]{8}\.json$/),
         narrator: "aula/george",
       },
     ],

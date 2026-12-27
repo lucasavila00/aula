@@ -9,7 +9,7 @@ use aula_cloud_contract::{
     Card, CardDraft, DraftState, PLAYER_FILE, PlayerPath, Shown, VideoParagraph, Watched,
 };
 use aula_cloud_store::records::{ShownBuild, newest};
-use aula_contract::LiteStart;
+use aula_contract::Start;
 use serde_json::Value;
 use url::Url;
 
@@ -22,6 +22,7 @@ use crate::pages::view::{Passed, no_site};
 use crate::players;
 use crate::server::Server;
 use crate::sign_in::Person;
+use crate::sites::Played;
 
 /// The most links of one call: a larger result may not reach the view.
 pub const MOST: usize = 8;
@@ -87,7 +88,7 @@ pub async fn watch(
         Err(why) => return Ok(Err(why)),
     };
     let comment = takes_comment(server, &linked).await?;
-    let (Passed { id, site, .. }, paragraphs) = match linked.state {
+    let (Passed { id, .. }, paragraphs) = match linked.state {
         State::Ready { passed, paragraphs } => (*passed, paragraphs),
         State::Loading => {
             let data = serde_json::to_value(Watched::Loading)?;
@@ -98,17 +99,18 @@ pub async fn watch(
             return Ok(Ok(Told { text: "error".to_owned(), data }));
         }
     };
-    let Some(video) = site.video(&linked.at.video) else {
-        return Err(format!("the site {id} has no video {}", linked.at.video).into());
+    let video = &linked.at.video;
+    let Some(Played { aula, player }) = server.played(&id, video).await? else {
+        return Err(format!("the site {id} has no video {video}").into());
     };
-    let player = players::player(&server.store.bucket, &video.aula).await?.lite;
-    let origin = &server.settings.app_url.url;
-    let player = PLAYER_FILE.href(&PlayerPath { version: video.aula.clone(), path: player });
-    let player = format!("{origin}{player}");
-    let (site, page) = (card_url(server, person.sign_in, &id, "")?, video.page.clone());
-    let text = format!("{site}{page}\n{player}");
-    let start = LiteStart { site, video: video.id.clone(), page, comment, fills: false };
-    Ok(Ok(Told { text, data: serde_json::to_value(Watched::Ready { player, start, paragraphs })? }))
+    let app = server.settings.app_url.url.clone();
+    let path = players::player(&server.store.bucket, &aula).await?.lite;
+    let page = format!("{app}{}", PLAYER_FILE.href(&PlayerPath { version: aula, path }));
+    let files = card_url(server, person.sign_in, &id, &format!("{video}/"))?;
+    let text = format!("{files}\n{page}");
+    let start = Start { app, files, player, comment: Some(comment), fills: None };
+    let ready = Watched::Ready { player: page, start: Box::new(start), paragraphs };
+    Ok(Ok(Told { text, data: serde_json::to_value(ready)? }))
 }
 
 /// Whether the player of a card has the comment button.

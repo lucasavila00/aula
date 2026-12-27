@@ -22,7 +22,7 @@ const OPTIONS: [&[&str]; 13] = [
     &["--project", "x"],
     &["--video", "x"],
     &["--json"],
-    &["--for-server", "x"],
+    &["--for-server"],
     &["--narrator-url", "x"],
     &["--dry-run"],
     &["--no-guides"],

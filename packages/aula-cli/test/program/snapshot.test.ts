@@ -74,11 +74,10 @@ test(
     await writeFiles(cwd, { "aula.json": aulaJson({}), "theme.ts": theme });
     /** The snapshot of the one video in the metadata file of a build now. */
     const snapshot = async (name: string): Promise<SnapshotVideo> => {
-      const file = temp.at(`${name}.json`);
-      const args = ["build", temp.at(name), "--for-server", file];
+      const args = ["build", temp.at(name), "--for-server"];
       const ran = await aula(args, { cwd, out: temp.at("out"), input: "", env: NO_PROGRAMS });
       expect(ran).toMatchObject({ code: 0, stderr: "" });
-      const built: BuildBuilt = JSON.parse(await fs.readFile(file, "utf8"));
+      const built: BuildBuilt = JSON.parse(await fs.readFile(temp.at(name, "aula-build.json"), "utf8"));
       const [video] = built.snapshot.videos;
       if (video == null) throw new Error("no video in the snapshot");
       return video;

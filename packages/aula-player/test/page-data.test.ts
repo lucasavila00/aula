@@ -1,7 +1,7 @@
 import { PAGE_DATA_ID } from "aula-engine";
 import { expect, test } from "vitest";
 
-import { pageData, putPageData } from "../src/page-data.ts";
+import { pageData } from "../src/page-data.ts";
 
 /** A page at `baseURI` whose data element has the text `text` (null: the page has no such element). */
 const page = (baseURI: string, text: string | null | undefined) => {
@@ -23,8 +23,8 @@ const weightsAt = (url: string) => ({
 
 const WEIGHTS = weightsAt("aula-assets/0123/aula-voice.avw");
 
-/** A static host whose site has no video. */
-const HOST = { kind: "static", version: "ab", saved: { videos: {}, mixFolder: "aula-mix/" } };
+/** The other data of a site with no video. */
+const SITE = { version: "ab", files: "aula-mix/", videos: {} };
 
 /** The data of a page in `language`, with the weight file `weights`. */
 const data = (weights: unknown, language: unknown) =>
@@ -32,7 +32,7 @@ const data = (weights: unknown, language: unknown) =>
     list: "site-ab.json",
     language,
     live: weights,
-    host: HOST,
+    ...SITE,
   });
 
 test("a relative weights URL resolves against the site root of the page, and an absolute one stays", () => {
@@ -40,7 +40,7 @@ test("a relative weights URL resolves against the site root of the page, and an 
     list: "site-ab.json",
     language: "en",
     live: weightsAt("https://example.org/site/aula-assets/0123/aula-voice.avw"),
-    host: HOST,
+    ...SITE,
   });
   const absolute = "https://voice.example.com/0123/aula-voice.avw";
   expect(pageData(page("https://example.org/site/", data(weightsAt(absolute), "es"))).live?.url).toBe(absolute);
@@ -62,7 +62,7 @@ test("a page with no data element is an error", () => {
 
 test("the data is parsed with `Parsers.PageData`: a missing or wrong-typed field is one error of its failures", () => {
   const at = "https://example.org/";
-  expect(() => pageData(page(at, JSON.stringify({ language: "en", host: HOST })))).toThrow(
+  expect(() => pageData(page(at, JSON.stringify({ language: "en", ...SITE })))).toThrow(
     `the page's data (#${PAGE_DATA_ID}): (list) expected string, received: undefined`,
   );
   expect(() => pageData(page(at, data(3, "en")))).toThrow(
@@ -75,47 +75,4 @@ test("the data is parsed with `Parsers.PageData`: a missing or wrong-typed field
   expect(() => pageData(page(at, "[]"))).toThrow(
     `the page's data (#${PAGE_DATA_ID}): expected object, received: Array`,
   );
-});
-
-test("the page data names the program that serves the site", () => {
-  const at = "https://example.org/site/";
-  const built = { list: "site-ab.json", language: "en" };
-  const hosts = [HOST, { kind: "cloud", data: "aula-host.json", video: "intro" }];
-  for (const host of hosts) expect(pageData(page(at, JSON.stringify({ ...built, host }))).host).toEqual(host);
-  expect(() => pageData(page(at, JSON.stringify({ ...built, host: { ...HOST, version: null } })))).toThrow(
-    "(host.version)",
-  );
-});
-
-/** The page of a host: its data element is empty, and its root element has the language `en`. */
-const emptyPage = () => {
-  const element = { textContent: "" };
-  return {
-    baseURI: "https://videos.example/aula-npm/1.9.0/",
-    documentElement: { lang: "en" },
-    getElementById: (id: string) => (id === PAGE_DATA_ID ? element : null),
-  };
-};
-
-test("the data of the page of a host goes in the page, with its language", () => {
-  const document = emptyPage();
-  const host = { kind: "cloud", data: "aula-host.json", video: "intro" };
-  const text = JSON.stringify({ list: "intro/site-ab.json", language: "es", host });
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the parts of a document that the function uses
-  const read = putPageData(document as unknown as Document, text);
-  expect(read).toEqual({ list: "intro/site-ab.json", language: "es", host });
-  expect(document.documentElement.lang).toBe("es");
-  expect(document.getElementById(PAGE_DATA_ID)?.textContent).toBe(text);
-});
-
-test("the page of a host refuses the data of a page whose browser speaks, and that of a static host", () => {
-  const host = { kind: "cloud", data: "aula-host.json", video: "intro" };
-  for (const other of [
-    data(WEIGHTS, "en"),
-    JSON.stringify({ list: "site-ab.json", language: "en", live: WEIGHTS, host }),
-  ])
-    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the parts of a document that the function uses
-    expect(() => putPageData(emptyPage() as unknown as Document, other)).toThrow(
-      "the data of the page is not of a page of a host",
-    );
 });

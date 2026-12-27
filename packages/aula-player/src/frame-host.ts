@@ -12,7 +12,6 @@
 
 import { type PageMode, type PlayerMessage, readPageMessage, type Paragraph } from "aula-engine/contract";
 
-import type { PageHost } from "./host-data.ts";
 import type { PageModeSource } from "./page-mode.ts";
 import type { PlayerEventHandler } from "./player-events.ts";
 
@@ -67,57 +66,44 @@ export interface WebApp {
   onGo(go: (at: Paragraph) => void): void;
 }
 
-/** The web app that shows the window `page` in its frame, from its origin. The page listens at once, because
- * the web app can send a mode before the host data gives that origin: only a message of the parent window from
+/** The web app that shows the window `page` in its frame, from the origin `origin`: only a message of the parent window from
  * that origin counts. It also reads the first mode at once: the first draw of the player writes the root. */
-export function webAppOf(
-  page: Pick<Window, "parent" | "document" | "addEventListener">,
-): (host: Pick<PageHost, "app">) => WebApp {
+export function webAppOf(page: Pick<Window, "parent" | "document" | "addEventListener">, origin: string): WebApp {
   let mode: PageMode = page.document.documentElement.getAttribute("data-mode") === "dark" ? "dark" : "light";
-  /** The messages before the origin is known. */
-  const early: MessageEvent[] = [];
-  let hear = (event: MessageEvent): void => {
-    early.push(event);
-  };
+  let show: ((mode: PageMode) => void) | null | undefined = null;
+  let go: ((at: Paragraph) => void) | null | undefined = null;
+  let takesComment = false;
+  let take: (() => void) | null | undefined = null;
   page.addEventListener("message", (event) => {
-    if (event.source === page.parent) hear(event);
+    if (event.source !== page.parent || event.origin !== origin) return;
+    const message = readPageMessage(event.data);
+    if (message?.type === "aula-mode") {
+      mode = message.mode;
+      show?.(mode);
+    }
+    if (message?.type === "aula-go") go?.(message.at);
+    if (message?.type === "aula-takes-comment") {
+      takesComment = true;
+      take?.();
+    }
   });
-  return ({ app: origin }) => {
-    let show: ((mode: PageMode) => void) | null | undefined = null;
-    let go: ((at: Paragraph) => void) | null | undefined = null;
-    let takesComment = false;
-    let take: (() => void) | null | undefined = null;
-    hear = (event) => {
-      const message = event.origin === origin ? readPageMessage(event.data) : null;
-      if (message?.type === "aula-mode") {
-        mode = message.mode;
-        show?.(mode);
-      }
-      if (message?.type === "aula-go") go?.(message.at);
-      if (message?.type === "aula-takes-comment") {
-        takesComment = true;
-        take?.();
-      }
-    };
-    for (const event of early) hear(event);
-    const send = (message: PlayerMessage): void => page.parent.postMessage(message, origin);
-    return {
-      mode: {
-        ofHost: true,
-        watch: (shown) => {
-          show = shown;
-          shown(mode);
-        },
+  const send = (message: PlayerMessage): void => page.parent.postMessage(message, origin);
+  return {
+    mode: {
+      ofHost: true,
+      watch: (shown) => {
+        show = shown;
+        shown(mode);
       },
-      commented: (at) => send({ type: "aula-comment", at }),
-      onTakesComment: (taken) => {
-        take = taken;
-        if (takesComment) taken();
-      },
-      narrated: (narrator) => send({ type: "aula-narrator", narrator }),
-      onGo: (move) => {
-        go = move;
-      },
-    };
+    },
+    commented: (at) => send({ type: "aula-comment", at }),
+    onTakesComment: (taken) => {
+      take = taken;
+      if (takesComment) taken();
+    },
+    narrated: (narrator) => send({ type: "aula-narrator", narrator }),
+    onGo: (move) => {
+      go = move;
+    },
   };
 }

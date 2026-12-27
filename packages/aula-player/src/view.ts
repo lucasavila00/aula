@@ -14,7 +14,7 @@ import { createStore, type Store } from "@tanstack/store";
 
 import { type Either, fault, FRAME_HEIGHT, type Listing, NOTICE_BAND } from "aula-engine";
 
-import type { NarrationCatalog, NarrationLanguage } from "@beff/aula";
+import type { NarrationLanguage } from "@beff/aula";
 import { readyEnd, type Span } from "./ready.ts";
 import type { LoadedChapter, PlayedCaption, PlayedClip, TimelineChapter, VideoState } from "./saved/state.ts";
 import { fill, type UiStrings } from "./ui-catalog/index.ts";
@@ -452,7 +452,7 @@ export class Page implements View {
         this.focus(target);
       },
     });
-    this.ui = createUi(dom, edge, startState(language, page, null, mode.ofHost, speaks));
+    this.ui = createUi(dom, edge, startState(language, page, mode.ofHost, speaks));
     // A page with no hover is touch until the first pointer says otherwise. A browser that does
     // not allow full screen (an iPhone) has no full screen button.
     this.send({
@@ -886,11 +886,6 @@ export class Page implements View {
     this.block = index;
     this.word = word;
     this.publish({ current: { chapter: this.current, block: index, word } });
-  }
-
-  /** Keeps the engine's catalog (`SiteList.catalog`): the names and the groups of the voices. */
-  catalog(catalog: NarrationCatalog): void {
-    this.send({ type: "catalog", catalog });
   }
 
   /** The share of the seek bar under `x` (a client coordinate), from 0 to 1, or null. */

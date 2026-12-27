@@ -4,15 +4,7 @@
 
 import { printErrors } from "@beff/client";
 
-import {
-  type FullStart,
-  HOST_FILE,
-  type HostData,
-  type LiteStart,
-  type PageMessage,
-  type PlayerMessage,
-  type VideoTimes,
-} from "./generated/contract.ts";
+import { type PageMessage, type PlayerMessage, type Start, START_ID, type VideoTimes } from "./generated/contract.ts";
 import { parseJson } from "./errors.ts";
 import { Parsers } from "./parsers.ts";
 
@@ -33,15 +25,6 @@ function parsed<T>(value: unknown, parser: Parser<T>, notOfType: (error: string)
   return { value: result.data };
 }
 
-/** The host data `value` (`aula-host.json`), as a player reads it. */
-export function readHostData(value: unknown): Read<HostData> {
-  return parsed<HostData>(
-    value,
-    Parsers.HostData,
-    (error) => `the host data (${HOST_FILE}) is not of the contract: ${error}`,
-  );
-}
-
 /** The JSON text `text` parsed by `parser`; a text that is not JSON is refused as another value is. */
 function parsedText<T>(text: string, parser: Parser<T>, notOfType: (error: string) => string): Read<T> {
   const json = parseJson(text);
@@ -57,21 +40,12 @@ export function readVideoTimes(text: string): Read<VideoTimes> {
   );
 }
 
-/** The start data `value` of a full player (the `aula-full` element of its page), as it reads it. */
-export function readFullStart(value: unknown): Read<FullStart> {
-  return parsed<FullStart>(
-    value,
-    Parsers.FullStart,
-    (error) => `the start data of the full player (aula-full) is not of the contract: ${error}`,
-  );
-}
-
-/** The lite start data `value` (the `aula-lite` element of the card), as a lite player reads it. */
-export function readLiteStart(value: unknown): Read<LiteStart> {
-  return parsed<LiteStart>(
-    value,
-    Parsers.LiteStart,
-    (error) => `the lite start data (aula-lite) is not of the contract: ${error}`,
+/** The start of a player, from the text of the element `START_ID` of its page. */
+export function readStart(text: string): Read<Start> {
+  return parsedText<Start>(
+    text,
+    Parsers.Start,
+    (error) => `the start of the player (${START_ID}) is not of the contract: ${error}`,
   );
 }
 
