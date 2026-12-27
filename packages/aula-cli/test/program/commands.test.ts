@@ -395,7 +395,7 @@ test("a wrong settings file of the computer stops a command", { timeout: 10_000,
       fix: correct the file, or remove it
     error: the settings file <file> is wrong: caches: unknown field \`caches\`, expected \`cache\` or \`limits\` on line 1 column 1
       fix: correct the file, or remove it
-    error: the settings file <file> is wrong: cache.music: unknown field \`music\`, expected one of \`speech\`, \`times\`, \`measured\` on line 1 column 12
+    error: the settings file <file> is wrong: cache.music: unknown field \`music\`, expected \`speech\` or \`measured\` on line 1 column 12
       fix: correct the file, or remove it
     error: the settings file <file> is wrong: cache.speech: missing field \`unusedDays\` on line 1 column 24
       fix: correct the file, or remove it
