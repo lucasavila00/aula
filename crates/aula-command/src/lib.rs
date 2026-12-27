@@ -2,7 +2,7 @@
 //!
 //! `read` makes a `Line` from the arguments after `aula`: a text to print, the version, or a `Command` to run. It does
 //! no I/O. The `aula` program reads its command line one time, before it starts a command. The code of the command gets the
-//! `Command` as data, also in TypeScript (`aula-engine/command`).
+//! `Command` as data.
 //!
 //! The parser, the list of the commands and the help of each command come from one table (`src/table.rs`). So each
 //! argument error has one form and one hint: ``run `aula <command> --help` ``. The program takes `--isolation` and
@@ -13,13 +13,12 @@ mod read;
 mod table;
 
 use serde::{Deserialize, Serialize};
-use ts_rs::TS;
 
 pub use help::{command_help, command_list};
 pub use read::{Line, read};
 
 /// The name of a command.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum CommandName {
     /// `aula install`.
@@ -61,7 +60,7 @@ impl CommandName {
 }
 
 /// The captions of `aula export`.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Captions {
     /// In the picture.
@@ -76,7 +75,7 @@ pub enum Captions {
 
 /// A command with its arguments. An option that is not on the command line is null or false. The table has what each one
 /// means.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Command {
     /// Which command it is.
