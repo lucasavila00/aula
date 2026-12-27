@@ -573,8 +573,14 @@ impl Tools {
 
     /// What a tool says to a person who is in no organization.
     fn no_org(&self) -> String {
-        let page = format!("{}{}", self.server.settings.app_url.url, root());
-        format!("The person is in no organization. A person makes one in the web app: {page}")
+        let settings = &self.server.settings;
+        let page = format!("{}{}", settings.app_url.url, root());
+        let next = if settings.can_create_orgs {
+            "The person makes one in the web app"
+        } else {
+            "Only the person who runs this aula-cloud can add them to one. The web app shows their organizations"
+        };
+        format!("The person is in no organization. {next}: {page}")
     }
 
     /// Each project of the organizations of the person, with its newest version, `main` and its open drafts. For an admin, the

@@ -50,14 +50,26 @@ From aula v1, a text that a column has never changes: for example the values of 
 
 ### `orgs`
 
-One row for each [organization](../cloud/install.md#the-spaces). The frontend server adds the row of each new organization of the settings when it starts. A row never changes and is never deleted. The name, the provider and the forced admin of an organization are only in the settings.
+One row for each [organization](../cloud/install.md#the-organizations). A row is never deleted.
 
 | Column | Type | Null | Meaning |
 | --- | --- | --- | --- |
-| `id` | `TEXT`, primary key | No | A UUID. |
-| `address` | `TEXT`, unique | No | The first part of each URL of the organization. |
+| `id` | `TEXT`, primary key | No | A UUID. It never changes. |
+| `name` | `TEXT` | No | The name that people read. |
 
-A project is in one organization. These tables have the organization too: `project_addresses`, `link_ids`, `activity`, `oauth_grants` and `narration_urls`. Each other row has the organization of its project. A foreign key on the project and the organization together makes a row with the organization of another project impossible.
+A project is in one organization. These tables have the organization too: `project_addresses`, `link_ids`, `activity` and `narration_urls`. Each other row has the organization of its project. A foreign key on the project and the organization together makes a row with the organization of another project impossible.
+
+### `org_addresses`
+
+One row for each address of an organization. A row is never deleted.
+
+| Column | Type | Null | Meaning |
+| --- | --- | --- | --- |
+| `address` | `TEXT`, primary key | No | The first part of each URL of the organization. The primary key gives an address to one organization only. |
+| `org` | `TEXT`, foreign key of `orgs` | No | The organization. |
+| `main` | `BOOLEAN` | No | `true`: the main address of the organization. `false`: another address. |
+
+The unique index `org_addresses_main` has `org` where `main` is true: an organization has one main address.
 
 ### `people`
 
@@ -73,7 +85,7 @@ One row for each account. A row is never deleted. Only this table has an email: 
 
 ### `identities`
 
-One row for each person of an issuer who signed in one time or more. A row never changes and is never deleted.
+One row for each person of an issuer who signed in one time or more. aula-cloud never changes or deletes a row. The admin of the database can change it [after a change of the issuer](../cloud/install.md#the-oidc-issuer).
 
 | Column | Type | Null | Meaning |
 | --- | --- | --- | --- |
@@ -85,13 +97,13 @@ The primary key is (`issuer`, `subject`).
 
 ### `members`
 
-One row for each person in an organization. The first request of the person in the organization makes it. A row alone opens nothing: the person also needs a sign-in with the provider of the organization ([ADR 77](../adr/77-organizations-own-the-projects.md)).
+One row for each person in an organization. A sign-in makes it for the organizations of the settings `seedOrg` (its admin) and `autoJoinOrg` (each person). The person who makes an organization gets one with the level `admin`.
 
 | Column | Type | Null | Meaning |
 | --- | --- | --- | --- |
 | `org` | `TEXT`, foreign key of `orgs` | No | The organization. |
 | `person` | `TEXT`, foreign key of `people` | No | The account. |
-| `level` | `TEXT` | No | `write` or `admin` ([ADR 65](../adr/65-two-access-levels.md)). A new row has `write`. It does not count for the person of `forcedAdminEmail`, who is always an admin of the organization. |
+| `level` | `TEXT` | No | `write` or `admin` ([ADR 65](../adr/65-two-access-levels.md)). It does not count for the person of `seedOrg.adminEmail`, who is always an admin of that organization. |
 | `level_by` | `TEXT`, foreign key of `people` | Yes | The admin who set the level. It is null when nobody changed the level. |
 | `level_at` | `TIMESTAMPTZ` | Yes | The time of that change. It is null when nobody changed the level. |
 
@@ -420,8 +432,7 @@ One row for each browser and each MCP client that is signed in. [ADR 28](../adr/
 | --- | --- | --- | --- |
 | `id` | `BIGINT`, primary key | No | The id of the sign-in. It is never used again. |
 | `issuer`, `subject` | `TEXT`, foreign key of `identities` | No | The person who signed in. |
-| `client` | `TEXT` | No | The id of the client of aula-cloud at the issuer. A sign-in opens only the organizations that name this issuer and this client. |
-| `upstream` | `BYTEA` | No | The refresh token of the identity provider, encrypted with a key of `TOKEN_SIGNING_SECRET`. The text is bound to the issuer and the subject. |
+| `upstream` | `BYTEA` | No | The refresh token of the identity provider, encrypted with a key of `TOKEN_SIGNING_SECRET`. The text is bound to the subject. |
 | `confirmed_at` | `TIMESTAMPTZ` | No | The last time that the provider said that the person has access. |
 | `unknown_at` | `TIMESTAMPTZ` | Yes | The last time that the provider gave no yes and no refusal. aula-cloud does not ask it again for 5 seconds. |
 | `unknown_down` | `BOOLEAN` | Yes | `true`: the provider was down at `unknown_at`. `false`: it refused the app, or its answer was not valid. It is null when `unknown_at` is null. |
@@ -434,7 +445,7 @@ These tables have only the SHA-256 of each secret, code and token of aula-cloud.
 | Table | One row for each | When it ends |
 | --- | --- | --- |
 | `oauth_consents` | Consent that gave a complete sign-in of an MCP client | 20 minutes |
-| `oauth_grants` | Sign-in of an MCP client: what the person allowed to it, and the organization that it opens | With its sign-in. If the client does not use its code: 10 minutes |
+| `oauth_grants` | Sign-in of an MCP client: what the person allowed to it | With its sign-in. If the client does not use its code: 10 minutes |
 | `oauth_refresh_tokens` | Refresh token of an MCP client, also the old ones | With its sign-in |
 | `oauth_tokens` | Access token of an MCP client | 1 hour |
 | `git_tokens` | Write token of the MCP tool `remote` | 1 hour |

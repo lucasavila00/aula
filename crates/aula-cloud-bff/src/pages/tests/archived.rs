@@ -51,7 +51,8 @@ impl Install {
         let refused = self.tool_of("bruno", tool, input.clone()).await;
         assert_eq!(refused["isError"], true, "{tool}");
         let why = if input.to_string().contains("/acme/v/") { NO_VIDEO } else { NO_PROJECT };
-        assert!(text_of(&refused).contains(why), "{tool}: {refused}");
+        let said = text_of(&refused).replace("acme/finance", "finance");
+        assert!(said.contains(why), "{tool}: {refused}");
         let video = self.video("finance", "bonds").await;
         let link_id = video.strip_prefix("/acme/v/").unwrap();
         let none = serde_json::from_str(&input.to_string().replace(link_id, NO_LINK_ID)).unwrap();
@@ -317,12 +318,13 @@ async fn the_agent_of_an_admin_reads_and_nobody_writes() {
     for (tool, input) in writes {
         let refused = install.tool(tool, input.clone()).await;
         assert_eq!(refused["isError"], true, "{tool}");
-        assert!(text_of(&refused).contains(ARCHIVED), "{tool}: {refused}");
+        let said = text_of(&refused).replace("acme/finance", "finance");
+        assert!(said.contains(ARCHIVED), "{tool}: {refused}");
         if tool == "remote" {
             // For an address with no project, it makes one.
             let taken = install.tool_of("bruno", tool, input).await;
             assert_eq!(taken["isError"], true);
-            let why = "the address finance is taken: call remote with another address";
+            let why = "the address acme/finance is taken: call remote with another address";
             assert_eq!(text_of(&taken), why);
         } else {
             install.no_project_for_bruno(tool, &input).await;
@@ -331,12 +333,17 @@ async fn the_agent_of_an_admin_reads_and_nobody_writes() {
 
     // No action writes. Each action of a project is here.
     let (main, draft) = (&finance.main, &finance.draft);
+    let with = |more: Value| {
+        let mut body = with(more);
+        body["address"] = json!("finance");
+        body
+    };
     let writes = [
         (
             "project/rename",
             json!({ "address": "finance", "name": "A", "newAddress": "a", "back": "/" }),
         ),
-        ("project/archive", of_project.clone()),
+        ("project/archive", json!({ "address": "finance" })),
         (
             "project/visibility",
             json!({ "address": "finance", "visibility": "public-listed", "back": "/" }),
@@ -435,6 +442,6 @@ async fn the_agent_of_an_admin_reads_and_nobody_writes() {
             let request = request.header(header::AUTHORIZATION, &bearer);
             install.answered(request.body(Body::empty()).unwrap()).await
         };
-        assert!(answer.body.contains("the repository finance is archived"), "{answer:?}");
+        assert!(answer.body.contains("the repository acme/finance is archived"), "{answer:?}");
     }
 }

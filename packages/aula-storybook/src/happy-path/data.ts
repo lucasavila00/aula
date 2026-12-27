@@ -358,7 +358,7 @@ const projects: readonly Row[] = [
 
 const connector = `${APP}/mcp`;
 
-export const home: VideosProps = { ...homePage, org: "acme", orgName: "Acme", app: APP, connector, projects };
+export const home: VideosProps = { ...homePage, org: "acme", orgName: "Acme", app: `${APP}/acme`, connector, projects };
 /** The home page of an install with no project. */
 export const noProject: VideosProps = { ...home, projects: [] };
 /** The project just after its creation: no draft and no video. */
@@ -368,7 +368,7 @@ export const newProject: ProjectProps = {
   kind: "playlist",
   playlists: [],
 };
-export const settings: ProjectSettingsProps = { ...projectTab, app: APP };
+export const settings: ProjectSettingsProps = { ...projectTab, app: `${APP}/acme` };
 export const project: ProjectProps = {
   ...projectTab,
   connector,

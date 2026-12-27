@@ -1,6 +1,6 @@
 # ADR 25: Who can see a project of aula-cloud
 
-A member of a [organization](77-a-organization-names-its-provider.md) has access to all its projects, and to nothing of another organization. A new project is private: each of its links needs a sign-in. An admin can make it [public](#a-public-project).
+A member of an [organization](77-organizations-own-the-projects.md) has access to all its projects, and to nothing of another organization. A new project is private: each of its links needs a sign-in. An admin can make it [public](#a-public-project).
 
 [The table of the routes](../../crates/aula-cloud-contract/src/routes.rs) says who can ask for each path. A path is closed to a person with no sign-in, unless the scope of its row opens it. [The contract of the URLs](../contracts/public-urls.md#who-can-open-what) has the answers.
 

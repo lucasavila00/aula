@@ -1164,7 +1164,7 @@ async fn the_home_page_of_a_stranger_has_the_listed_projects_with_a_published_vi
     let description = "Narrated videos that anyone can watch.";
     let home = |projects: Value| {
         json!({
-            "errors": {}, "bar": bar, "projects": projects,
+            "errors": {}, "bar": bar, "org": "acme", "projects": projects,
             "head": { "title": "aula-cloud", "description": description },
         })
     };
