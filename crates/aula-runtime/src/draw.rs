@@ -126,10 +126,11 @@ pub struct Encoder<'a> {
     pub stop: &'a Stop,
 }
 
-/// The memory of [`clip`], with its ffmpeg. x264 keeps a fixed number of whole frames (`superfast`, `animation`, one thread),
-/// so the length and the frames of a second change it by less than a tenth.
+/// The memory of [`clip`], with its ffmpeg. It holds a fixed number of whole frames: those of x264 (`superfast`, `animation`,
+/// one thread), and those that wait in the queues of ffmpeg, because aula draws faster than x264 encodes. From its
+/// version 7, ffmpeg has room for 44 frames in all. The length and the frames of a second change almost nothing.
 pub fn clip_memory(VideoFormat { width, height, .. }: VideoFormat) -> u64 {
-    (64 << 20) + 104 * u64::from(width) * u64::from(height)
+    (32 << 20) + 204 * u64::from(width) * u64::from(height)
 }
 
 /// Draws the frames of `chapter`, each with its caption over it, at `width` × `height` pixels. `encoder` encodes them to the

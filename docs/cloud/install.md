@@ -321,7 +321,7 @@ A rented computer for this needs:
 | Memory | 1 GB for each thread, and 8 GB or more |
 | Programs | `ffmpeg` with `libx264` on the `PATH`, and [the Node version of aula](../../packages/aula-method/METHOD.md#set-up-a-project) |
 
-The export makes at most one chapter (or the title card) for each thread at the same time, so a video with few chapters does not use many threads. Each chapter has its own `ffmpeg`, and takes about 700 MB at 4K. aula starts a chapter only when 900 MB for it and 1 GB more are free, so with less memory it makes fewer chapters at the same time. A longer video needs more time, not more memory.
+The export makes at most one chapter (or the title card) for each thread at the same time, so a video with few chapters does not use many threads. Each chapter has its own `ffmpeg`, and can take 1.3 GB at 4K. aula starts a chapter only when 1.6 GB for it and 1 GB more are free, so with less memory it makes fewer chapters at the same time. A longer video needs more time, not more memory.
 
 These are measurements at 4K and 30 fps, on an AMD Ryzen 7 5700 (16 threads) with other work running. The speech was there already.
 
