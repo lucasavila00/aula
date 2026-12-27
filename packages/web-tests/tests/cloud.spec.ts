@@ -3019,6 +3019,10 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     const linked = join(temp.path, `${id}.mp4`);
     await writeFile(linked, Buffer.from(await film.arrayBuffer()));
     expect(streamsOf(linked)).toEqual(["h264,video", "aac,audio", "mov_text,subtitle"]);
+    // An equal request gives the same file.
+    const again = await tool(bearer, "export", small);
+    expect(again.text).toContain(`: the file ${id} `);
+    expect(again.text).toMatch(/^ready, /);
     const downloads = page.waitForEvent("download");
     await row.getByRole("link", { name: "Download the file of Your First Week" }).click();
     const download = await downloads;
