@@ -99,7 +99,7 @@ pub struct Folders {
     pub line: String,
 }
 
-/// Sends the folder and the picture of each video of `metadata`. `folder` is the site: it has only folders and files.
+/// Sends the folder and the picture of each video of `metadata`. `folder` is the site.
 pub async fn send_folders(
     server: &GitBuild,
     work: &Work,
@@ -205,7 +205,7 @@ fn read_mix(
             .remove(&about.id)
             .ok_or_else(|| Unbuilt::failed(format!("the snapshot has no video {}", about.id)))?;
         for hash in mix.files {
-            // The build runner checked that the name of the file is the SHA-256 of its bytes.
+            // `aula mix` gives each file the SHA-256 of its bytes as its name.
             let path = mixed.folder.join(&hash);
             let size = fs::metadata(&path)?.len();
             let kind = "application/octet-stream".to_owned();
