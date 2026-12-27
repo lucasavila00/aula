@@ -175,7 +175,7 @@ would link each skill of node_modules/@beff/aula-method/skills into .claude/skil
 }
 `;
 
-exports[`install in a folder of a repository, by its path 1`] = `
+exports[`install in a folder of a project, by its path 1`] = `
 {
   "done": {
     "status": 0,
@@ -901,7 +901,7 @@ would link .agents/skills/aula-video-research to node_modules/@beff/aula-method/
 }
 `;
 
-exports[`install in a repository of another aula version, w… 1`] = `
+exports[`install in a project of another aula version, w… 1`] = `
 {
   "done": {
     "status": 0,

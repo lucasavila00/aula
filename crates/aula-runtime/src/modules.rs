@@ -6,7 +6,7 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::Path;
 
 use aula_diagnostic::Diagnostic;
-use aula_site::repository::ENTRY;
+use aula_site::project::ENTRY;
 use url::Url;
 use v8::script_compiler::{CachedData, CompileOptions, NoCacheReason, Source, compile_module2};
 
@@ -98,7 +98,7 @@ fn throw(scope: &mut v8::PinScope<'_, '_>, problem: Diagnostic) {
 }
 
 /// Gives the error that `call` throws its place in the file, when V8 has the place in the code of a module of the
-/// repository.
+/// project.
 fn placed<'s, T>(
     scope: &mut v8::PinScope<'s, '_>,
     call: impl FnOnce(&mut v8::PinScope<'s, '_>) -> Option<T>,
@@ -116,7 +116,7 @@ fn placed<'s, T>(
     None
 }
 
-/// The problem of the exception `error` with the message `message`, at its place in the file of the repository.
+/// The problem of the exception `error` with the message `message`, at its place in the file of the project.
 fn problem_of(
     error: Option<v8::Local<'_, v8::Value>>,
     message: Option<v8::Local<'_, v8::Message>>,

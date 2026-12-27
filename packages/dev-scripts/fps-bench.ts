@@ -197,7 +197,7 @@ const folders =
 console.log("== Pages build and `aula build`");
 const site = path.join(out, "site");
 await fs.rm(site, { recursive: true, force: true });
-// `aula build` runs in the repository of the videos: the parent folder of the first one.
+// `aula build` runs in the project of the videos: the parent folder of the first one.
 for (const [args, cwd] of [
   [["--filter", "@beff/aula-player", "build"], root],
   [["aula", "build", site], path.join(root, path.dirname(folders[0] ?? "fixtures/x"))],

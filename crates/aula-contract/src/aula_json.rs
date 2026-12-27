@@ -1,4 +1,4 @@
-//! The `aula.json` of a repository. The CLI and the host of a build read it with [`read`].
+//! The `aula.json` of a project. The CLI and the host of a build read it with [`read`].
 
 use std::collections::BTreeMap;
 
@@ -33,7 +33,7 @@ pub struct AulaJson {
 
 impl AulaJson {
     /// The same fields, or the error of a field that aula does not know. The CLI refuses it. A host does not: the
-    /// repository can have the `aula.json` of another version of aula.
+    /// project can have the `aula.json` of another version of aula.
     ///
     /// # Errors
     ///

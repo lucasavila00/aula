@@ -2,8 +2,8 @@
 // videos in order, and `AulaLibrary`, the playlists of a site. Each keeps only what its author
 // wrote (#1461).
 // Everything else is derived in one place, `resolveVideos`, from them and the inputs of the run
-// (`VideoInputs`: the repository's theme, language and warnings-are-errors mode). The theme of each
-// video (#1157, #1433) is `m.theme`, then the repository's theme, then the part of its library and of
+// (`VideoInputs`: the project's theme, language and warnings-are-errors mode). The theme of each
+// video (#1157, #1433) is `m.theme`, then the project's theme, then the part of its library and of
 // its playlist, then its own part. Its narrator is the initial voice (ADR 22), and
 // its notice is only the one its author wrote: the voice that speaks and its notice are chosen at
 // the narration step (`renderChapter`, the build, `aula export`). Only `aula.json` gives
@@ -57,7 +57,7 @@ export interface AulaVideoFields {
   /** The storyboard header: recurring objects, symbols and colour rules. */
   storyboard?: string | null | undefined;
   /** The house style of the video: its part of a theme. For each field, the video's value wins,
-   * then its playlist, then its library, then the theme of the repository's `aula.json`,
+   * then its playlist, then its library, then the theme of the project's `aula.json`,
    * then `m.theme` (`resolveVideos`). The font files, the words of
    * the lexicon and the rules (`rules`) add up. */
   theme?: ThemePart | null | undefined;
@@ -214,7 +214,7 @@ export function isAulaVideo(v: unknown): v is AulaVideo {
 export interface AulaPlaylistFields {
   /** The id of the playlist: lowercase letters and digits, in words joined by one `-`. In a
    * library it is the URL of its page (`/<id>/`): the ids of the playlists and of the videos of a
-   * repository are one namespace. */
+   * project are one namespace. */
   id: string;
   /** The title of the playlist: a plain string, for people. */
   title: string;
@@ -223,7 +223,7 @@ export interface AulaPlaylistFields {
   /** The videos, in order. A playlist holds only videos: `AulaLibrary` holds playlists. */
   videos: readonly AulaVideo[];
   /** The house style of its videos: its part of a theme. A video takes each field from its own
-   * part, else from its playlist, else from its library, else from the theme of the repository's
+   * part, else from its playlist, else from its library, else from the theme of the project's
    * `aula.json`, else from `m.theme` (`resolveVideos`); the font files, the words of the lexicon
    * and the rules (`rules`) add up. */
   theme?: ThemePart | null | undefined;
@@ -354,11 +354,11 @@ export function isAulaLibrary(v: unknown): v is AulaLibrary {
 /** The inputs of a run beside what the authors wrote: `resolveVideos` derives every
  * video from them and the entry module's video, playlist or library. */
 export interface VideoInputs {
-  /** The theme part of the repository's `aula.json`, `{}` with no `aula.json`. */
-  readonly repositoryTheme: ThemePart;
-  /** The language of the repository. */
+  /** The theme part of the project's `aula.json`, `{}` with no `aula.json`. */
+  readonly projectTheme: ThemePart;
+  /** The language of the project. */
   readonly language: NarrationLanguage;
-  /** The `warningsAreErrors` field of the repository's `aula.json`: `aula check` reports each warning
+  /** The `warningsAreErrors` field of the project's `aula.json`: `aula check` reports each warning
    * as an error. False with no field. */
   readonly warningsAreErrors: boolean;
 }
@@ -368,15 +368,15 @@ export interface VideoInputs {
 export interface LazyVideo extends Omit<AulaVideo, "_tag" | "theme" | "music"> {
   /** The kind of the value: a video that `resolveVideos` derived. */
   readonly _tag: "LazyVideo";
-  /** The complete theme: `m.theme`, then the repository's theme, then the part of its library and of
+  /** The complete theme: `m.theme`, then the project's theme, then the part of its library and of
    * its playlist, then its own part. Its narrator is the initial voice and its notice
    * only the notice of the video. */
   readonly theme: Theme;
   /** The music of the video: `false`, or its seed and the track of its theme. */
   readonly music: ResolvedMusic;
-  /** The language of the narration: the repository's. */
+  /** The language of the narration: the project's. */
   readonly language: NarrationLanguage;
-  /** The warnings-are-errors mode of the repository's `aula.json`. */
+  /** The warnings-are-errors mode of the project's `aula.json`. */
   readonly warningsAreErrors: boolean;
   /** The id of its playlist. A single video is its own playlist: its id. */
   readonly playlist: string;
@@ -544,13 +544,13 @@ function checkRules(theme: Theme, call: Error): void {
   }
 }
 
-/** `video`, in the playlist `playlist`, under the theme parts `parts` from the repository down, for
+/** `video`, in the playlist `playlist`, under the theme parts `parts` from the project down, for
  * `inputs`. */
 function resolved(video: AulaVideo, playlist: string, parts: readonly ThemePart[], inputs: VideoInputs): LazyVideo {
   const theme = mergeTheme(
     defaultTheme,
     { narration: { narrator: runDefaultVoice(inputs.language) } },
-    inputs.repositoryTheme,
+    inputs.projectTheme,
     ...parts,
     video.theme,
   );

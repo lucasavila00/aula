@@ -56,33 +56,33 @@
   {
     "name": "a number parameter, and the numbers of the document as JavaScript writes them",
     "method": "GET",
-    "path": "/repositories/demo/jobs/abc/build/3",
+    "path": "/projects/demo/jobs/abc/build/3",
     "answer": {
       "status": 200,
       "headers": {
         "content-type": "text/html; charset=utf-8",
         "vary": "X-Inertia"
       },
-      "body": "<html>{\"component\":\"Job\",\"props\":{\"errors\":{},\"project\":\"demo\",\"commit\":\"abc\",\"kind\":\"build\",\"n\":3},\"url\":\"/repositories/demo/jobs/abc/build/3\",\"version\":\"1\",\"flash\":{},\"rescuedProps\":[]}</html>"
+      "body": "<html>{\"component\":\"Job\",\"props\":{\"errors\":{},\"project\":\"demo\",\"commit\":\"abc\",\"kind\":\"build\",\"n\":3},\"url\":\"/projects/demo/jobs/abc/build/3\",\"version\":\"1\",\"flash\":{},\"rescuedProps\":[]}</html>"
     }
   },
   {
     "name": "the document has no < of the props",
     "method": "GET",
-    "path": "/repositories/%3C%2Fscript%3E/jobs/abc/build/3",
+    "path": "/projects/%3C%2Fscript%3E/jobs/abc/build/3",
     "answer": {
       "status": 200,
       "headers": {
         "content-type": "text/html; charset=utf-8",
         "vary": "X-Inertia"
       },
-      "body": "<html>{\"component\":\"Job\",\"props\":{\"errors\":{},\"project\":\"\\u003c/script>\",\"commit\":\"abc\",\"kind\":\"build\",\"n\":3},\"url\":\"/repositories/%3C%2Fscript%3E/jobs/abc/build/3\",\"version\":\"1\",\"flash\":{},\"rescuedProps\":[]}</html>"
+      "body": "<html>{\"component\":\"Job\",\"props\":{\"errors\":{},\"project\":\"\\u003c/script>\",\"commit\":\"abc\",\"kind\":\"build\",\"n\":3},\"url\":\"/projects/%3C%2Fscript%3E/jobs/abc/build/3\",\"version\":\"1\",\"flash\":{},\"rescuedProps\":[]}</html>"
     }
   },
   {
     "name": "a number parameter that is no number is no page",
     "method": "GET",
-    "path": "/repositories/demo/jobs/abc/build/three",
+    "path": "/projects/demo/jobs/abc/build/three",
     "answer": {
       "status": 404,
       "headers": {
@@ -94,7 +94,7 @@
   {
     "name": "a path with more segments is no page",
     "method": "GET",
-    "path": "/repositories/demo/jobs/abc/build/3/more",
+    "path": "/projects/demo/jobs/abc/build/3/more",
     "answer": {
       "status": 404,
       "headers": {
@@ -106,7 +106,7 @@
   {
     "name": "an encoded parameter, and an encoded URL",
     "method": "GET",
-    "path": "/repositories/a%20b/jobs/%2Fc/%C3%A9/-1.5?x=<",
+    "path": "/projects/a%20b/jobs/%2Fc/%C3%A9/-1.5?x=<",
     "headers": {
       "X-Inertia": "true",
       "X-Inertia-Version": "1"
@@ -127,7 +127,7 @@
           "kind": "é",
           "n": -1.5
         },
-        "url": "/repositories/a%20b/jobs/%2Fc/%C3%A9/-1.5?x=%3C",
+        "url": "/projects/a%20b/jobs/%2Fc/%C3%A9/-1.5?x=%3C",
         "version": "1",
         "flash": {},
         "rescuedProps": []
@@ -137,7 +137,7 @@
   {
     "name": "a parameter with a wrong encoding is no page",
     "method": "GET",
-    "path": "/repositories/%zz/jobs/abc/build/3",
+    "path": "/projects/%zz/jobs/abc/build/3",
     "answer": {
       "status": 404,
       "headers": {
@@ -149,7 +149,7 @@
   {
     "name": "a rest parameter is the rest of the path",
     "method": "GET",
-    "path": "/projects/repo/drafts/feat/x",
+    "path": "/projects/maths/drafts/feat/x",
     "headers": {
       "X-Inertia": "true",
       "X-Inertia-Version": "1"
@@ -165,10 +165,10 @@
         "component": "Branch",
         "props": {
           "errors": {},
-          "repository": "repo",
+          "project": "maths",
           "branch": "feat/x"
         },
-        "url": "/projects/repo/drafts/feat/x",
+        "url": "/projects/maths/drafts/feat/x",
         "version": "1",
         "flash": {},
         "rescuedProps": []
@@ -178,7 +178,7 @@
   {
     "name": "an empty rest parameter is no page",
     "method": "GET",
-    "path": "/projects/repo/drafts/",
+    "path": "/projects/maths/drafts/",
     "answer": {
       "status": 404,
       "headers": {
@@ -190,7 +190,7 @@
   {
     "name": "a query with a number and an enum; the first value of a name counts",
     "method": "GET",
-    "path": "/projects/repo/commits/main?offset=30&view=videos&offset=1",
+    "path": "/projects/maths/commits/main?offset=30&view=videos&offset=1",
     "headers": {
       "X-Inertia": "true",
       "X-Inertia-Version": "1"
@@ -206,12 +206,12 @@
         "component": "Commits",
         "props": {
           "errors": {},
-          "repository": "repo",
+          "project": "maths",
           "branch": "main",
           "offset": 30,
           "view": "videos"
         },
-        "url": "/projects/repo/commits/main?offset=30&view=videos&offset=1",
+        "url": "/projects/maths/commits/main?offset=30&view=videos&offset=1",
         "version": "1",
         "flash": {},
         "rescuedProps": []
@@ -221,7 +221,7 @@
   {
     "name": "no query",
     "method": "GET",
-    "path": "/projects/repo/commits/main?",
+    "path": "/projects/maths/commits/main?",
     "headers": {
       "X-Inertia": "true",
       "X-Inertia-Version": "1"
@@ -237,11 +237,11 @@
         "component": "Commits",
         "props": {
           "errors": {},
-          "repository": "repo",
+          "project": "maths",
           "branch": "main",
           "offset": 0
         },
-        "url": "/projects/repo/commits/main",
+        "url": "/projects/maths/commits/main",
         "version": "1",
         "flash": {},
         "rescuedProps": []
@@ -251,7 +251,7 @@
   {
     "name": "a partial reload gets the props that it asks for",
     "method": "GET",
-    "path": "/projects/repo/commits/main",
+    "path": "/projects/maths/commits/main",
     "headers": {
       "X-Inertia": "true",
       "X-Inertia-Version": "1",
@@ -272,7 +272,7 @@
           "branch": "main",
           "offset": 0
         },
-        "url": "/projects/repo/commits/main",
+        "url": "/projects/maths/commits/main",
         "version": "1",
         "flash": {},
         "rescuedProps": []
@@ -282,7 +282,7 @@
   {
     "name": "a partial reload of only the errors",
     "method": "GET",
-    "path": "/projects/repo/commits/main",
+    "path": "/projects/maths/commits/main",
     "headers": {
       "X-Inertia": "true",
       "X-Inertia-Version": "1",
@@ -301,7 +301,7 @@
         "props": {
           "errors": {}
         },
-        "url": "/projects/repo/commits/main",
+        "url": "/projects/maths/commits/main",
         "version": "1",
         "flash": {},
         "rescuedProps": []
@@ -341,7 +341,7 @@
   {
     "name": "a wrong query names each field",
     "method": "GET",
-    "path": "/projects/repo/commits/main?offset=no&view=x",
+    "path": "/projects/maths/commits/main?offset=no&view=x",
     "headers": {
       "X-Inertia": "true",
       "X-Inertia-Version": "1"
@@ -357,7 +357,7 @@
   {
     "name": "a visit from another version loads the URL again",
     "method": "GET",
-    "path": "/projects/repo/commits/main?offset=1",
+    "path": "/projects/maths/commits/main?offset=1",
     "headers": {
       "X-Inertia": "true",
       "X-Inertia-Version": "0"
@@ -365,7 +365,7 @@
     "answer": {
       "status": 409,
       "headers": {
-        "x-inertia-location": "https://app.example/projects/repo/commits/main?offset=1"
+        "x-inertia-location": "https://app.example/projects/maths/commits/main?offset=1"
       },
       "body": ""
     }
@@ -462,7 +462,7 @@
       "Content-Type": "application/json"
     },
     "body": {
-      "repository": "r",
+      "project": "r",
       "branch": "feat/x",
       "commit": "c"
     },
@@ -477,7 +477,7 @@
     "method": "POST",
     "path": "/actions/draft/publish",
     "body": {
-      "repository": "r",
+      "project": "r",
       "branch": "feat/x",
       "commit": "c"
     },
@@ -512,7 +512,7 @@
       "Content-Type": "application/json"
     },
     "body": {
-      "repository": "r",
+      "project": "r",
       "branch": "b"
     },
     "answer": {
@@ -556,7 +556,7 @@
       "headers": {
         "content-type": "text/plain; charset=utf-8"
       },
-      "body": "#0 (branch) expected string, received: undefined | #1 (commit) expected string, received: undefined | #2 (repository) expected string, received: undefined"
+      "body": "#0 (branch) expected string, received: undefined | #1 (commit) expected string, received: undefined | #2 (project) expected string, received: undefined"
     }
   },
   {
@@ -610,7 +610,7 @@
       "X-Inertia-Version": "1"
     },
     "body": {
-      "repository": "r",
+      "project": "r",
       "branch": "feat/x",
       "commit": "c"
     },
@@ -633,7 +633,7 @@
       "X-Inertia-Version": "1"
     },
     "body": {
-      "repository": "r",
+      "project": "r",
       "branch": "feat/x",
       "commit": "c"
     },
@@ -655,7 +655,7 @@
       "Content-Type": "application/json"
     },
     "body": {
-      "repository": "r",
+      "project": "r",
       "branch": "feat/x",
       "commit": "c"
     },
@@ -679,7 +679,7 @@
       "X-Inertia-Version": "1"
     },
     "body": {
-      "repository": "r",
+      "project": "r",
       "branch": "feat/x",
       "commit": "c"
     },
@@ -713,7 +713,7 @@
       "Content-Type": "application/json"
     },
     "body": {
-      "repository": "r",
+      "project": "r",
       "branch": "feat/x",
       "commit": "c"
     },
@@ -737,7 +737,7 @@
       "X-Inertia-Version": "1"
     },
     "body": {
-      "repository": "r",
+      "project": "r",
       "branch": "feat/x",
       "commit": "c"
     },
@@ -771,7 +771,7 @@
       "Content-Type": "application/json"
     },
     "body": {
-      "repository": "r",
+      "project": "r",
       "branch": "feat/x",
       "commit": "c"
     },
@@ -794,7 +794,7 @@
       "X-Inertia-Version": "1"
     },
     "body": {
-      "repository": "r",
+      "project": "r",
       "branch": "feat/x",
       "commit": "c"
     },
@@ -809,7 +809,7 @@
         "component": "Branch",
         "props": {
           "errors": {},
-          "repository": "r",
+          "project": "r",
           "branch": "feat/x"
         },
         "url": "/projects/r/drafts/feat/x",
@@ -828,7 +828,7 @@
       "Content-Type": "application/json"
     },
     "body": {
-      "repository": "r",
+      "project": "r",
       "branch": "feat/x",
       "commit": "c"
     },
@@ -858,7 +858,7 @@
     "answer": {
       "status": 303,
       "headers": {
-        "location": "/repositories/@a:b/jobs/x%2Fy%20z/build/3"
+        "location": "/projects/@a:b/jobs/x%2Fy%20z/build/3"
       },
       "body": ""
     }
@@ -899,7 +899,7 @@
         "component": "Video",
         "props": {
           "errors": {},
-          "repository": "demo",
+          "project": "demo",
           "commit": "abc",
           "video": "one two"
         },
@@ -929,7 +929,7 @@
         "component": "Video",
         "props": {
           "errors": {},
-          "repository": "demo",
+          "project": "demo",
           "commit": "abc",
           "video": "one two"
         },
@@ -955,7 +955,7 @@
   {
     "name": "a path with a / at its end is no page of a pattern with none",
     "method": "GET",
-    "path": "/repositories/demo/jobs/abc/build/3/",
+    "path": "/projects/demo/jobs/abc/build/3/",
     "answer": {
       "status": 404,
       "headers": {

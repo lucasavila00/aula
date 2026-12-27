@@ -44,7 +44,7 @@ const picture = m.Image(photo, { height: 3 });
 | Code | When |
 | --- | --- |
 | `import-missing` | No file at the path of an import. |
-| `import-outside` | The path of an import goes out of the folder of `aula.json`, or is absolute ([Repository layout](./cli.md#repository-layout)). |
+| `import-outside` | The path of an import goes out of the folder of `aula.json`, or is absolute ([Project layout](./cli.md#project-layout)). |
 | `import-kind` | An import of a file that aula does not load. |
 | `module-error` | A module that aula cannot load: a syntax error, a package that is not in `node_modules`, an import of a name that the module does not export, or a CommonJS module. |
 | `asset-path` | A value that is not an imported file, for example a string. |
@@ -114,13 +114,13 @@ import { AulaThumbnail, m } from "@beff/aula";
 export default AulaThumbnail((theme) => m.Circle({ radius: 2, color: theme.picture.accent }));
 ```
 
-- `id` names the video in the commands and in the URL of a site. It is unique in the repository. aula never makes or changes it, and has no redirect. The video module is `<id>/index.ts`, in the folder named by `id` ([Repository layout](./cli.md#repository-layout)).
+- `id` names the video in the commands and in the URL of a site. It is unique in the project. aula never makes or changes it, and has no redirect. The video module is `<id>/index.ts`, in the folder named by `id` ([Project layout](./cli.md#project-layout)).
 - `linkId` is the link of the video on aula-cloud, for example `linkId: "3q2-7wAAECk0NTY3ODkxMg"`. It is required when `aula.json` has `cloud`. It is 22 random characters:
   - Never write one by hand. With no `linkId`, the fix of `aula check` has a new one: copy it.
   - Never change it: the old link then opens nothing. It stays the same with a new `id`, title or folder.
-  - When you copy a video or a repository, take a new one for each copy: remove the `linkId` and run `aula check`.
+  - When you copy a video or a project, take a new one for each copy: remove the `linkId` and run `aula check`.
 - `music` is required: `{ seed }` or `false`.
-- `theme` is optional: only what this video changes. The look of the kit comes from the repository ([Themes](./kits.md#themes)).
+- `theme` is optional: only what this video changes. The look of the kit comes from the project ([Themes](./kits.md#themes)).
 - `chapters` lists the chapter modules in order, each as `() => import("./chapter.ts")`. Do not import a chapter module with an `import` statement: the page then loads it to list the videos (`chapter-static-import`).
 - `thumbnail` is required: `() => import("./thumbnail.ts")`, the picture of the video in the lists of the site, and in the player before the first play, with a large play button over its middle. The module exports `AulaThumbnail((theme) => m.Mobject)` as its default. It imports only what it draws, never a chapter: move the shapes that both use to a module of their own. aula puts the one mobject (`m.VGroup` for more) on `theme.picture.background` in the 16:9 frame and draws one frame in the browser. It gets no scene: no `play`, no `wait`, no narration. Do not write the title in it. `aula check` runs it with the whole video, not with one chapter.
 - `title` and `heading` are a ``say`…` ``, not a string.

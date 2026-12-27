@@ -26,7 +26,7 @@ pub struct LinkedVideo {
     pub place: Option<Location>,
 }
 
-/// The problem of the link id of each video of a repository, in the order of `videos`: `None` for a good one. With
+/// The problem of the link id of each video of a project, in the order of `videos`: `None` for a good one. With
 /// `cloud` (the field of `aula.json`), each video needs a link id. `random` gives new random bytes for a fix.
 ///
 /// # Errors

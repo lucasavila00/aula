@@ -71,7 +71,7 @@ export interface Shell {
    * beside the player, the player box (`.player`), where the settings menu goes, and the box of the
    * dialogs in it (`.dialogs`), so that the menu and the dialogs show in full screen. */
   mounts: { main: HTMLElement; player: HTMLElement; dialogs: HTMLElement };
-  /** The strings of the page in the language of its repository, resolved from its hosts. */
+  /** The strings of the page in the language of its project, resolved from its hosts. */
   strings: UiStrings;
   /** What the side column shows: the island writes it. */
   side: Readable<SideState>;

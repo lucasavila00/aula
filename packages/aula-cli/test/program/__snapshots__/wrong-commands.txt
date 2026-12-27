@@ -1,59 +1,59 @@
-$ aula check --repository none
+$ aula check --project none
 error[no-aula-json]: no aula.json in none
 fix: create none/aula.json: {"entry": "./video.ts", "theme": "./theme.ts", "language": "en"}. "entry" names the module whose default export is AulaVideo(...) or AulaPlaylist(...).
 exit 1
 
-$ aula check --repository no-entry
+$ aula check --project no-entry
 no-entry/aula.json
   1 error[bad-entry]: no-entry/aula.json declares entry "./index.ts", but no-entry/index.ts does not exist
     fix: create the entry module, or fix the entry field of aula.json
 exit 1
 
-$ aula check --repository extra
+$ aula check --project extra
 extra/aula.json
   1 error[bad-aula-json]: unknown field `extra`
     fix: write {"entry": "./video.ts", "theme": "./theme.ts", "language": "en"}. "language" is one of "en", "pt-BR", "es". The optional fields are "warningsAreErrors": true and "cloud": "https://videos.example.com"
 exit 1
 
-$ aula check --repository not-entry
+$ aula check --project not-entry
 not-entry/index.ts
   1 error[not-entry]: the default export of not-entry/index.ts is not an AulaVideo, an AulaPlaylist or an AulaLibrary, as not-entry/aula.json declares it as entry
     fix: write `export default AulaVideo({ id, title, music, chapters })`, `export default AulaPlaylist({ id, title, videos })` or `export default AulaLibrary({ id, title, playlists })`
 exit 1
 
-$ aula check --repository no-default-entry
+$ aula check --project no-default-entry
 no-default-entry/index.ts
   1 error[not-entry]: no-default-entry/index.ts has no default export: no-default-entry/aula.json declares it as the entry
     fix: write `export default AulaVideo({ id, title, music, chapters })`, `export default AulaPlaylist({ id, title, videos })` or `export default AulaLibrary({ id, title, playlists })`
 exit 1
 
-$ aula check --repository no-default-theme
+$ aula check --project no-default-theme
 no-default-theme/theme.ts
   1 error[bad-entry]: no-default-theme/theme.ts has no default export: no-default-theme/aula.json declares it as the theme
     fix: write `export default { ... }` with the fields of the theme, or `export default {}`
 exit 1
 
-$ aula check --repository not-theme
+$ aula check --project not-theme
 not-theme/theme.ts
   1 error[bad-entry]: not-theme/aula.json declares theme "./theme.ts": the theme must be an object of groups
 exit 1
 
-$ aula check 1 --repository <findings>
+$ aula check 1 --project <findings>
 error[wrong-argument]: aula check needs one video for its chapters: <findings>/index.ts is a playlist; give --video <id>
 fix: the ids of the videos: errors, move-errors, unloaded, notes, ambient-motion, held-picture, voice-language, bad-font, bad-title, bad-lexicon, clean, open
 exit 1
 
-$ aula check --video nobody --repository <findings>
+$ aula check --video nobody --project <findings>
 error[wrong-argument]: aula check: <findings>/index.ts has no video nobody
 fix: the ids of the videos: errors, move-errors, unloaded, notes, ambient-motion, held-picture, voice-language, bad-font, bad-title, bad-lexicon, clean, open
 exit 1
 
-$ aula export out/a.mov --video notes --repository <findings>
+$ aula export out/a.mov --video notes --project <findings>
 error[wrong-argument]: the video path must end with .mp4
-fix: the path is <repository>/out/a.mov
+fix: the path is <project>/out/a.mov
 exit 1
 
-$ aula export out/a.mp4 --video first-video-draft --repository <fixtures>
+$ aula export out/a.mp4 --video first-video-draft --project <fixtures>
 <fixtures>/first-video-draft/double-the-side.ts
   11:5 error[show-open-move]: show: the move "a yellow unit square fades in, with its area under it" has no animation yet
        fix: give the show its move, show`note``25%`((s) => { … }), or make it a hold, show`note``25%`(() => {})

@@ -2,7 +2,7 @@
 // page (src/services.ts) and what the page's data says of the site (`Site`).
 //
 // The list of videos, the chosen video and the video and the view of the URL are one state
-// (src/repository-state.ts): each event goes through its function `next`, and `send` here runs the effects
+// (src/project-state.ts): each event goes through its function `next`, and `send` here runs the effects
 // that it gives. The app starts one time for each load of the page (#1281): a move to another video
 // or view changes the URL and the state, and the workers stay. `pageApp` reads no
 // URL: it gives the React part of the page (src/pages/) its props (`Shell`), and `start` takes the
@@ -47,13 +47,13 @@ import { readSettings } from "./settings.ts";
 import { opensPart, setting, shownVoice, type UiState } from "./ui/state.ts";
 import { Page } from "./view.ts";
 import {
-  type RepositoryEffect,
+  type ProjectEffect,
   next,
   pageView,
-  start as startRepository,
-  type RepositoryState,
-  type RepositoryEvent,
-} from "./repository-state.ts";
+  start as startProject,
+  type ProjectState,
+  type ProjectEvent,
+} from "./project-state.ts";
 
 /** The bag of the page. */
 type PageCapabilities = Capabilities<Exclude<PageIo, HttpCapability>>;
@@ -97,7 +97,7 @@ export function pageApp(capabilities: PageCapabilities, site: Site, loadReact: L
   splash.start();
   /** The list of videos and the chosen video: `send` changes it. `start` gives it the place of
    * the URL, and says if the first video plays (`firstPlays`) and where it starts (`firstAt`). */
-  let state: RepositoryState = startRepository(null, "video");
+  let state: ProjectState = startProject(null, "video");
   let firstPlays = false;
   let firstAt: Start | null | undefined = null;
   const current = () => (state.kind === "open" ? capabilities.files.files() : null);
@@ -195,8 +195,8 @@ export function pageApp(capabilities: PageCapabilities, site: Site, loadReact: L
       strings,
     );
   };
-  /** Runs `effect` of an event of the state of the repository. */
-  const run = (effect: RepositoryEffect): void => {
+  /** Runs `effect` of an event of the state of the project. */
+  const run = (effect: ProjectEffect): void => {
     switch (effect.kind) {
       case "show":
         show(effect.listing);
@@ -239,8 +239,8 @@ export function pageApp(capabilities: PageCapabilities, site: Site, loadReact: L
       }
     }
   };
-  /** Gives `event` to the state of the repository, and runs its effects. */
-  const send = (event: RepositoryEvent): void => {
+  /** Gives `event` to the state of the project, and runs its effects. */
+  const send = (event: ProjectEvent): void => {
     const step = next(state, event, (view) => strings.views[view]);
     state = step.state;
     for (const effect of step.effects) run(effect);
@@ -336,7 +336,7 @@ export function pageApp(capabilities: PageCapabilities, site: Site, loadReact: L
     if (listedVideos(listing).length === 0) splash.end();
     page.videos(listing);
   }
-  /** The URL is at `place`: the state of the repository and the slides follow it. */
+  /** The URL is at `place`: the state of the project and the slides follow it. */
   const placed = (place: Place): void => {
     send({ type: "url changed", name: place.video, view: place.view });
     getSlidesMemoized(capabilities).placed(place);

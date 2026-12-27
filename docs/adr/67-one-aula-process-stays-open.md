@@ -32,7 +32,7 @@ A command that runs code that the person does not trust does not use the shared 
 | --- | --- |
 | The memory | Much of it is native, and the process does not know which command has it. With one command in the process, its memory is that of the command. |
 | The end | A command that does not end is killed with its process. No other command is in it. |
-| What stays | A shared daemon keeps things for the next command. Nothing goes from one repository to another here. |
+| What stays | A shared daemon keeps things for the next command. Nothing goes from one project to another here. |
 
 The limits are outside the process that they are for. So they also hold when the code or a native thread hangs.
 

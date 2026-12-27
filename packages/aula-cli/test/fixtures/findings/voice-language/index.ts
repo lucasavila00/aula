@@ -1,4 +1,4 @@
-// A project whose initial narrator speaks pt-BR, not the English language of the repository
+// A project whose initial narrator speaks pt-BR, not the English language of the project
 
 import { AulaVideo, say } from "@beff/aula";
 

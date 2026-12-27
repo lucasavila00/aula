@@ -12,13 +12,13 @@ The files of `reference/` give the full format: [Chapters](reference/chapters.md
 
 - **Video**: one folder named by its `id`. Its video module is `<id>/index.ts`, which calls `AulaVideo({ id, title, music, theme, storyboard, thumbnail, chapters })` (refer to [The video](reference/api.md#the-video-aulavideo)). `id` names the video in its URL and in the commands. `linkId` is its link on aula-cloud: `aula check` makes it. `music` is required (Scripts 13). `chapters` lists the chapter modules in order, each as `() => import("./double-the-side.ts")`. `thumbnail` is the picture of the video in the lists of the site, `() => import("./thumbnail.ts")`: it shows the main object of the video, made with the video's own functions, and no title (the card writes the title under it). The thumbnail module imports only what it draws, never a chapter. `theme` has only what this video changes; the words with one reading in all of the video are in `theme.narration.lexicon` (Scripts 12). The folder also has one chapter module for each chapter, directly in the folder, and the notes and pictures of the video. A video imports only the files of its folder, `shared/` and packages.
 - **Playlist**: a group of videos with one look and one initial voice, `AulaPlaylist({ id, title, videos, … })`. A video takes each optional field that it does not give from its playlist. A library, `AulaLibrary({ id, title, playlists })`, groups playlists (refer to [A playlist and a library](reference/api.md#a-playlist-and-a-library-aulaplaylist-aulalibrary)).
-- **Repository**: the folder of an `aula.json`, a video or a playlist. Run each command in it. `check` and `build` run on every video (with `--video <id>`, `check` runs only on that video). `preview`, `export` and `timeline` need one video (`--video <id>` on a playlist). The entry module `index.ts` lists the playlists and the videos, and code that two or more videos import is in `shared/`. Refer to [Repository layout](reference/cli.md#repository-layout), [The order of the videos](reference/site.md#the-order-of-the-videos) and [Arguments](reference/cli.md#arguments).
+- **Project**: the folder of an `aula.json`, a video or a playlist. Run each command in it. `check` and `build` run on every video (with `--video <id>`, `check` runs only on that video). `preview`, `export` and `timeline` need one video (`--video <id>` on a playlist). The entry module `index.ts` lists the playlists and the videos, and code that two or more videos import is in `shared/`. Refer to [Project layout](reference/cli.md#project-layout), [The order of the videos](reference/site.md#the-order-of-the-videos) and [Arguments](reference/cli.md#arguments).
 - **Chapter**: one module, `export default AulaChapter({ id, heading, metaphor, ambientMotion, timeline })` (refer to [The chapter module](reference/chapters.md#the-chapter-module)). `id` is the name of its folder of `aula preview`, for example `double-the-side`: lowercase words joined by `-`, unique in the video. A command takes the number of the chapter, not its `id`: `aula timeline 1`, or `aula timeline 1:42` for only the paragraph at line 42 of its module. `ambientMotion` is the ambient motion (Storyboards 8). `timeline` returns the items in time order. The title card is the first scene of the video: it is not a chapter, and `check` and `preview` of the whole video include it.
 - **Items**: ``paragraph`mechanism`({ sources })`` starts a paragraph. ``say`text` `` is the next words of the narration. ``` show`note``25%` ``` is an **open move**: a storyboard note with its timing and no animation. ``` show`note``25%`((s) => { … }) ``` is a move with its animation. Each `show` gives its timing (Scripts 8). The text of an item is on one line, in backticks, with no `${…}`, except `pronounce` in a `say` (Scripts 12). Each paragraph has a minimum of one `show`, and a `say` a maximum of one (Storyboards 2). A file that the person gave you is an import at the top of the module: `import shot from "./pictures/shot.png"`, and the path starts at the folder of the module (refer to [Files](reference/api.md#files)). ``` embed`note`(demo) ``` plays a clip (refer to [Clips between says](reference/chapters.md#clips-between-says)). `m.Image(shot)` draws a picture (refer to [Images](reference/api.md#images)).
 - **Pronunciation**: refer to [Pronunciation](reference/narration.md#pronunciation) (Scripts 12).
-- **Imports**: a chapter module imports `m`, `AulaChapter`, `say`, `show` and, when it needs it, `pronounce` from `@beff/aula`, and `paragraph` from `@beff/aula-method`. A video module imports `AulaVideo` and `say` from `@beff/aula`. It imports no theme: the repository's `theme.ts` gives the theme of the kit to each video.
+- **Imports**: a chapter module imports `m`, `AulaChapter`, `say`, `show` and, when it needs it, `pronounce` from `@beff/aula`, and `paragraph` from `@beff/aula-method`. A video module imports `AulaVideo` and `say` from `@beff/aula`. It imports no theme: the project's `theme.ts` gives the theme of the kit to each video.
 - **The paragraph of the method**: ``paragraph`mechanism`({ sources })`` of `@beff/aula-method`. Do not use the core `paragraph()` of `@beff/aula`: it has no notes of the method.
-- **The rules of the method**: `method` of `@beff/aula-method` is the theme part of the rules of the method, given by the repository's `theme.ts` (`export default method`, named by its `aula.json`): it gives the rules of the method; the style values are in `m.theme`, and a repository theme of `export default {}` reports none of the [check] rules of RULES.md. Refer to [RULES.md](RULES.md) for who changes a rule, and to [Arguments](reference/cli.md#arguments) for `warningsAreErrors`.
+- **The rules of the method**: `method` of `@beff/aula-method` is the theme part of the rules of the method, given by the project's `theme.ts` (`export default method`, named by its `aula.json`): it gives the rules of the method; the style values are in `m.theme`, and a project theme of `export default {}` reports none of the [check] rules of RULES.md. Refer to [RULES.md](RULES.md) for who changes a rule, and to [Arguments](reference/cli.md#arguments) for `warningsAreErrors`.
 - **Address**: `<chapter file>:<line>`. Each command prints it, and each finding cites it. Lines move when an agent adds functions. When a later fix uses an earlier finding, find the item by its quoted text, not by its old line.
 - **Clock**: the word times. `check`, `timeline` and `preview` time the moves on the predicted clock, with no audio. The page of `aula build` and `aula export` narrate. Refer to [Arguments](reference/cli.md#arguments).
 
@@ -96,7 +96,7 @@ export default () => m.VGroup(bicycle(3), bicycle(0.7), lamp(false), lamp(true))
 
 ```sh
 cd bikes
-npx aula draw /tmp/assets.png --repository .. < asset-examples.ts
+npx aula draw /tmp/assets.png --project .. < asset-examples.ts
 ```
 
 **Check**: open the picture with your image tool, and correct the objects until a viewer can name each one at its smallest size and see the difference between its states. Then compare each object and state with the sources: does it say something that they do not say? Gold bars that move between banks are false when the source says that two accounts change.
@@ -149,7 +149,7 @@ The look is the theme, the initial voice, the music and the title, in the video 
 
 Give the video to the person in one of two ways.
 
-**On the person's computer**: build the site into a folder outside the repository, and start a file server on that folder in the background:
+**On the person's computer**: build the site into a folder outside the project, and start a file server on that folder in the background:
 
 ```sh
 npx aula build ../dist
@@ -211,11 +211,11 @@ The skill uses five commands, each with one job.
 | `aula check` | **The gate**: the same findings as `timeline`, with no items, then the same count line. It runs on every video (with `--video <id>`, only on that video): use it for "is it clean?" and in CI. With chapters, it runs only those chapters, prints only their findings, and the count line counts only those chapters. A note is a finding with the severity `note`: it does not change the exit code. `--json` prints it all as one JSON object. `warningsAreErrors` in `aula.json` applies here ([Exit codes](reference/cli.md#exit-codes)). |
 | `aula preview` | **The pictures**, for the image tool: for each chapter, a folder with one still for each move (its end state, just before the next move, named by its line: `stills/L0131.png`), one frame each 0.5 seconds and contact sheets. An error stops it. It prints one line for each chapter folder, the thumbnail, and the count line when a count is not 0, not the findings. |
 | `aula draw <file.png>` | **One object alone**, for the image tool: code on stdin gives an icon or a component, and the command draws it in a full frame. |
-| `aula build <out>` | **For the person only**: a site that plays each video of the repository, in the order of its playlists, with its narration. The person watches and listens here. The agent serves the folder, gives the person the link, and does not use it to check. After an edit, the agent builds again and tells the person to reload the page. When the person cannot open an address of the agent's machine, give the MP4 of `aula export` instead (refer to [Watch](#watch)). |
+| `aula build <out>` | **For the person only**: a site that plays each video of the project, in the order of its playlists, with its narration. The person watches and listens here. The agent serves the folder, gives the person the link, and does not use it to check. After an edit, the agent builds again and tells the person to reload the page. When the person cannot open an address of the agent's machine, give the MP4 of `aula export` instead (refer to [Watch](#watch)). |
 
 `aula export` writes the video as one MP4 file that plays everywhere. Use it only to give a file to a person, also as the watch gate when the person cannot open the site of `aula build`. It runs `check` first and stops on an error or an open move, then narrates the video. It needs `ffmpeg` on the `PATH`. `aula export --help` gives the options for the resolution, the frame rate and the captions.
 
-The arguments and the options of each command are in [CLI](reference/cli.md), and `aula <command> --help` prints them. Run the commands as `npx aula <command>`, in the repository. Do not write wait loops around them.
+The arguments and the options of each command are in [CLI](reference/cli.md), and `aula <command> --help` prints them. Run the commands as `npx aula <command>`, in the project. Do not write wait loops around them.
 
 ### What to use for each check
 
@@ -291,9 +291,9 @@ A project writes its own short skill. It names the skill that it wraps: "follow 
 - **Pipeline**: extra inputs, commands or gates for a step. The order of the steps does not change.
 - **Gates**: the text gate (after the check of the script and the storyboard) and the watch gate. With no gate, the work continues.
 
-The project's kit can add checks in code: its theme gives its own rules in `rules`, which adds up over the rules of the repository theme (`method` of `@beff/aula-method` in the repository's `theme.ts`), written on the same API. Refer to [RULES.md](RULES.md) for who changes a rule, and to [Editorial rules](reference/kits.md#editorial-rules) for how to set it.
+The project's kit can add checks in code: its theme gives its own rules in `rules`, which adds up over the rules of the project theme (`method` of `@beff/aula-method` in the project's `theme.ts`), written on the same API. Refer to [RULES.md](RULES.md) for who changes a rule, and to [Editorial rules](reference/kits.md#editorial-rules) for how to set it.
 
-## Set up a repository
+## Set up a project
 
 aula needs Node 22.15, or 24 or later. aula does not install Node. When `node --version` is older, put Node 24 first on `PATH`: `export PATH="$(dirname "$(npx -y node@24 -p process.execPath)"):$PATH"`. Then run `npx -y @beff/aula-cli@latest install`.
 
@@ -301,7 +301,7 @@ aula is a native program. npm installs it with `@beff/aula-cli`, as the optional
 
 `install` installs the three aula packages at one version, writes `package.json`, `.gitignore` and `tsconfig.json` when they are not there, and links the skills into `.claude/skills/` and `.agents/skills/`. When a step fails, the error tells why and what to do next. Give it to the person.
 
-A repository has these files:
+A project has these files:
 
 | File | Contents |
 | --- | --- |
@@ -309,13 +309,13 @@ A repository has these files:
 | `.gitignore` | The files that git does not keep: `node_modules/`. |
 | `tsconfig.json` | The TypeScript settings for the editor. aula has the same settings in it and does not read this file. Relative imports end in `.ts`. |
 | The kit | A module in `shared/` that exports `theme` (type `m.ThemePart`: its colours, fonts, card and lexicon), and the parts that two or more videos use. Refer to [Kits](reference/kits.md). |
-| `theme.ts` | `method`, then the `theme` of the kit, then the values of this repository, laid over each other one time for all the videos. `aula.json` names it. |
+| `theme.ts` | `method`, then the `theme` of the kit, then the values of this project, laid over each other one time for all the videos. `aula.json` names it. |
 | The video module | In the video folder `<slug>/`. It gives a `theme` only for what this video changes. |
 | The playlist module | In a set of videos (a course). The order of its `videos` is the order of the list. The web app numbers the videos: do not write a number in the `title`. Refer to [The order of the videos](reference/site.md#the-order-of-the-videos). |
 | `<slug>/<chapter>.ts` | One chapter module for each chapter. |
 | `notes/<video>/` | The sources of the video `<video>`, if the project skill gives no other place. |
 
-The files of a first video are in [Chapters](reference/chapters.md#the-chapter-module), [The video](reference/api.md#the-video-aulavideo) and [The theme of the repository](reference/kits.md#the-theme-of-the-repository-and-the-two-contracts).
+The files of a first video are in [Chapters](reference/chapters.md#the-chapter-module), [The video](reference/api.md#the-video-aulavideo) and [The theme of the project](reference/kits.md#the-theme-of-the-project-and-the-two-contracts).
 
 ## Update aula
 
@@ -323,5 +323,5 @@ The files of a first video are in [Chapters](reference/chapters.md#the-chapter-m
 2. Write down the version now (`npx aula --version`).
 3. Run `npx -y @beff/aula-cli@latest install`.
 4. Read `node_modules/@beff/aula/CHANGELOG.md`, `node_modules/@beff/aula-cli/CHANGELOG.md` and `node_modules/@beff/aula-method/CHANGELOG.md`: each section above the section of the old version.
-5. Change the code of the repository as the entries say. Change nothing else in a video that exists.
-6. Read the skill, METHOD.md and RULES.md again: they changed too. Run `aula check` in each repository, and fix the new errors with the changelogs.
+5. Change the code of the project as the entries say. Change nothing else in a video that exists.
+6. Read the skill, METHOD.md and RULES.md again: they changed too. Run `aula check` in each project, and fix the new errors with the changelogs.

@@ -23,7 +23,7 @@ import {
   sharedObjectPlay,
 } from "./layout.ts";
 import { methodMissingSource, methodNoMechanism } from "./method.ts";
-import { fileNames, repositoryImport, repositoryLayout } from "./repository.ts";
+import { fileNames, projectImport, projectLayout } from "./project.ts";
 import { unlitText } from "./light.ts";
 import { musicSameBed, musicSameSeed } from "./playlist.ts";
 import { embedNoSentence, heldPictureSays, noMetaphor, paragraphNoMove, sparsePictures } from "./story.ts";
@@ -60,6 +60,6 @@ export const rules = {
   "music-same-seed": musicSameSeed,
   "music-same-bed": musicSameBed,
   "file-names": fileNames,
-  "repository-layout": repositoryLayout,
-  "repository-import": repositoryImport,
+  "project-layout": projectLayout,
+  "project-import": projectImport,
 } satisfies Record<string, Rule>;

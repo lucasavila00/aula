@@ -17,7 +17,7 @@ const NARRATED: Duration = Duration::from_secs(20);
 pub struct Settings {
     /// The origin of the app: a push shows the page of its draft, and a build gets the CDN files from it.
     pub app_url: Origin,
-    /// The language of the repositories that the app builds.
+    /// The language of the projects that the app builds.
     pub video_language: NarrationLanguage,
     /// The volume of the git repositories.
     pub data_folder: PathBuf,

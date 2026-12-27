@@ -32,7 +32,7 @@ const BASE: [(&str, &str); 3] = [
 ];
 
 /// A folder of the tests with the project `files`, in its folder `videos`.
-fn repository(name: &str, files: &[(&str, &str)]) -> PathBuf {
+fn project(name: &str, files: &[(&str, &str)]) -> PathBuf {
     let folder = Path::new(env!("CARGO_TARGET_TMPDIR")).join("types").join(name);
     let _ = fs::remove_dir_all(&folder);
     fs::create_dir_all(folder.join("videos")).expect("the folder is made");
@@ -153,9 +153,9 @@ const WRONG: &[(&str, &str)] = &[("index.ts", "\nexport const side: number = \"a
 #[test]
 fn the_code_after_the_entry_runs_when_its_types_are_correct() {
     let body = "await entry()";
-    let good = repository("good", &[("index.ts", "export const side: number = 1;\n")]);
+    let good = project("good", &[("index.ts", "export const side: number = 1;\n")]);
     assert_eq!(run(&good, body, Disk::default()), (Ok(1), RAN.to_owned()));
-    let wrong = run(&repository("wrong", WRONG), body, Disk::default());
+    let wrong = run(&project("wrong", WRONG), body, Disk::default());
     assert_eq!(wrong, (Ok(1), "TS2322 index.ts:2".to_owned()));
 }
 
@@ -170,7 +170,7 @@ export const chapters: Chapter[] = [
     let kit = ("kit.ts", "export const side: string = 1;\n");
     let two = ("two.ts", "import { side } from \"./kit.ts\";\nexport default side;\n");
     let files = [("index.ts", list), ("one.ts", "export default 1;\n"), two, kit];
-    let folder = repository("lazy", &files);
+    let folder = project("lazy", &files);
     let one = run(&folder, "await entry(); await load('one')", Disk::default());
     assert_eq!(one, (Ok(1), format!("one\n{RAN}")));
     // The error at the `import()` of the list is one of the part.
@@ -180,15 +180,14 @@ export const chapters: Chapter[] = [
 
     // The other parts of the list have their own errors, and a wrong part has its error at the list.
     let files = [("index.ts", list), ("one.ts", "export const other = 1;\n"), two, kit];
-    let folder = repository("no-default", &files);
+    let folder = project("no-default", &files);
     let body = "await entry(); await load('one')";
     let found = "TS2322 index.ts:3";
     assert_eq!(run(&folder, body, Disk::default()), (Ok(1), found.to_owned()));
 
     // Parts that load together show their errors together.
     let wrong = "export const text: string = 1;\nexport default 1;\n";
-    let folder =
-        repository("together", &[("index.ts", list), ("one.ts", wrong), ("two.ts", wrong)]);
+    let folder = project("together", &[("index.ts", list), ("one.ts", wrong), ("two.ts", wrong)]);
     let body = "await entry(); await Promise.all(['one', 'two'].map(load))";
     let found = "TS2322 one.ts:1, TS2322 two.ts:1";
     assert_eq!(run(&folder, body, Disk::default()), (Ok(1), found.to_owned()));
@@ -202,7 +201,7 @@ import type { Link } from \"./link.ts\";
 export const side: Side = 1;
 export const link: Link = 1;
 ";
-    let folder = repository("outside", &[("index.ts", index)]);
+    let folder = project("outside", &[("index.ts", index)]);
     let outside = "export type Side = string;\nexport type Link = string;\n";
     fs::write(folder.join("outside.ts"), outside).expect("the file is written");
     std::os::unix::fs::symlink(folder.join("outside.ts"), folder.join("videos/link.ts"))
@@ -228,7 +227,7 @@ fn silent(folder: &Path) -> PathBuf {
 
 #[test]
 fn a_stop_ends_a_run_that_waits_for_its_types() {
-    let folder = repository("late", WRONG);
+    let folder = project("late", WRONG);
     let (mut host, _) = support::host(Disk::default());
     host.tsc = silent(&folder);
     let start = Instant::now();
@@ -248,7 +247,7 @@ fn the_code_does_not_wait_for_the_types_and_its_effects_do() {
     let folders = [PROJECT.into(), "/project".into()].into();
     let memory = Memory { files, folders, read: Arc::clone(&read) };
     let (mut host, output) = support::host(memory);
-    host.tsc = silent(&repository("no-answer", &[]));
+    host.tsc = silent(&project("no-answer", &[]));
     let body = format!(
         "await entry();
         await (await entry()).__aulaTheme('one');
@@ -268,7 +267,7 @@ import \"./used.ts\";\nimport \"./other.ts\";\nconsole.log(\"entry\");\n";
     let wrong = "export const side: number = \"a\";\n";
     let files = |used| [("index.ts", index), ("used.ts", used), ("other.ts", wrong)];
     let checked = |name: &str, used: &'static str| {
-        let folder = repository(name, &files(used)).join("videos");
+        let folder = project(name, &files(used)).join("videos");
         let (host, output) = support::host(Disk::default());
         let ran = check(host, &folder, "used.ts", &["other.ts".to_owned()], "");
         assert_eq!(ran, Ok(1));
@@ -282,7 +281,7 @@ import \"./used.ts\";\nimport \"./other.ts\";\nconsole.log(\"entry\");\n";
 
 #[test]
 fn a_type_error_ends_code_that_does_not_end() {
-    let folder = repository("endless", &[("index.ts", ""), ("one.ts", "export default 1;\n")]);
+    let folder = project("endless", &[("index.ts", ""), ("one.ts", "export default 1;\n")]);
     fs::write(folder.join("videos/one.ts"), "export const side: number = \"a\";\nfor (;;) {}\n")
         .expect("the file is written");
     let body = "const { __aulaTheme } = await entry();
@@ -423,7 +422,7 @@ struct Again {
 
 impl Again {
     fn new(name: &str) -> Self {
-        Self { folder: repository(name, &GOOD), kept: support::new_kept() }
+        Self { folder: project(name, &GOOD), kept: support::new_kept() }
     }
 
     fn at(&self, file: &str) -> PathBuf {

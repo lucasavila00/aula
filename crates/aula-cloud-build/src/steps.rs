@@ -14,7 +14,7 @@ pub enum Step {
     /// The files of the commit.
     #[serde(rename = "git checkout")]
     GitCheckout,
-    /// The packages of the repository.
+    /// The packages of the project.
     #[serde(rename = "npm ci")]
     NpmCi,
     /// The program of the version of aula.
@@ -96,14 +96,14 @@ pub struct Failure {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum State {
-    /// The repository is wrong: a new commit fixes it.
+    /// The project is wrong: a new commit fixes it.
     Failed,
     /// The server or its network stopped the build: a retry can pass.
     Stopped,
 }
 
 impl Failure {
-    /// A failure of the repository.
+    /// A failure of the project.
     pub fn failed(errors: impl Into<String>) -> Self {
         Self::check(vec![Finding::text(errors)])
     }
@@ -142,7 +142,7 @@ pub fn text(errors: &[Finding]) -> String {
     errors.iter().map(ToString::to_string).collect::<Vec<_>>().join("\n")
 }
 
-/// An error of the system is not one of the repository.
+/// An error of the system is not one of the project.
 impl From<io::Error> for Failure {
     fn from(error: io::Error) -> Self {
         Self::stopped(error)

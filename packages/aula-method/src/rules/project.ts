@@ -1,7 +1,7 @@
-// The rules of the files of the repository: their names, where each module goes, and what each module
-// imports. One call with the facts of the repository.
+// The rules of the files of the project: their names, where each module goes, and what each module
+// imports. One call with the facts of the project.
 
-import { matchesGlob, type NoOptions, type RepositoryFacts, type Rule } from "@beff/aula";
+import { matchesGlob, type NoOptions, type ProjectFacts, type Rule } from "@beff/aula";
 
 /** The words of `name`: the parts between its marks and its spaces, and each part that a capital
  * letter starts. */
@@ -53,7 +53,7 @@ export const fileNames: Rule<FileNamesOptions> = {
   create({ names }) {
     const patterns = Object.entries(names).toReversed();
     return {
-      repository({ files }, report) {
+      project({ files }, report) {
         const unknown = patterns.filter(([, style]) => style !== "any" && !Object.hasOwn(STYLES, style));
         for (const [pattern, style] of unknown) {
           report({
@@ -82,7 +82,7 @@ export const fileNames: Rule<FileNamesOptions> = {
   },
 };
 
-type Video = RepositoryFacts["videos"][number];
+type Video = ProjectFacts["videos"][number];
 
 /** The folder of `path`, or null when it is directly in the folder of `aula.json`. */
 const folderOf = (path: string): string | null | undefined =>
@@ -104,12 +104,12 @@ function videoOf(videos: readonly Video[], path: string): Video | null | undefin
     .toSorted((a, b) => depth(b) - depth(a))[0];
 }
 
-/** `repository-layout`: a module is not at its place. A repository of one video has no layout. */
-export const repositoryLayout: Rule<NoOptions> = {
+/** `project-layout`: a module is not at its place. A project of one video has no layout. */
+export const projectLayout: Rule<NoOptions> = {
   summary: "A module of a playlist or a library is not in the folder of its video or in `shared/`.",
   options: {},
   create: () => ({
-    repository({ singleVideo, entry, theme, modules, videos }, report) {
+    project({ singleVideo, entry, theme, modules, videos }, report) {
       if (singleVideo) return;
       for (const { id, module, chapters } of videos) {
         if (!`/${module.path}`.endsWith(`/${id}/index.ts`)) {
@@ -142,13 +142,13 @@ export const repositoryLayout: Rule<NoOptions> = {
   }),
 };
 
-/** `repository-import`: a module imports a module that it must not use. A repository of one video has
+/** `project-import`: a module imports a module that it must not use. A project of one video has
  * no layout. */
-export const repositoryImport: Rule<NoOptions> = {
+export const projectImport: Rule<NoOptions> = {
   summary: "A module of a video imports another video, or `shared/` or the theme imports a module that is not shared.",
   options: {},
   create: () => ({
-    repository({ singleVideo, entry, theme, videos, imports }, report) {
+    project({ singleVideo, entry, theme, videos, imports }, report) {
       if (singleVideo) return;
       for (const { from, to, place } of imports) {
         if (from === entry || isShared(to)) continue;

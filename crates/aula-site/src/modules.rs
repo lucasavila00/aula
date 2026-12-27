@@ -1,8 +1,8 @@
-//! The modules of a repository: what the loader of the `aula` program gets, what it loaded, and the rules of an
+//! The modules of a project: what the loader of the `aula` program gets, what it loaded, and the rules of an
 //! import. The loader is in `aula-runtime`, which has V8.
 //!
 //! Each path is from the root of the tree, `/`-separated, with no `/` at its start. The tree is the
-//! folder that has the repository and its packages.
+//! folder that has the project and its packages.
 
 use aula_diagnostic::{Diagnostic, Location};
 use aula_media::{FileUse, extension, is_asset_file};

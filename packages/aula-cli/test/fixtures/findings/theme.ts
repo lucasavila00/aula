@@ -1,4 +1,4 @@
-// The theme of the repository.
+// The theme of the project.
 import type { ThemePart } from "@beff/aula";
 
 const theme: ThemePart = {

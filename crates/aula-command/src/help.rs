@@ -3,9 +3,7 @@
 use std::iter;
 
 use crate::CommandName;
-use crate::table::{
-    Argument, CLOUD, COMMANDS, CommandRow, ISOLATION, OPTIONS, OptionRow, REPOSITORY,
-};
+use crate::table::{Argument, CLOUD, COMMANDS, CommandRow, ISOLATION, OPTIONS, OptionRow, PROJECT};
 
 const WIDTH: usize = 80;
 
@@ -75,10 +73,9 @@ pub fn command_help(name: CommandName) -> String {
     }
     lines.push("Options:".to_owned());
     let own = OPTIONS.iter().filter(|option| row.options.contains(&option.name));
-    let repository =
-        OPTIONS.iter().filter(|option| option.name == REPOSITORY && row.has_repository());
+    let project = OPTIONS.iter().filter(|option| option.name == PROJECT && row.has_project());
     let mut options: Vec<_> =
-        own.chain(repository).map(|option| (with_value(option), option.about)).collect();
+        own.chain(project).map(|option| (with_value(option), option.about)).collect();
     let program: &[(&str, &str)] = match name {
         CommandName::Install => &[],
         CommandName::Narrate => &[CLOUD],
@@ -95,7 +92,7 @@ pub fn command_help(name: CommandName) -> String {
 pub fn command_list() -> String {
     let mut lines = vec!["aula: storyboard-first narrated aula videos.".to_owned(), String::new()];
     lines.extend(wrap(
-        "Repository commands read the entry module that aula.json names: one video or a playlist of videos. <chapter> is the number of a chapter in the chapter list of the page: 1 is the first, 0 the title card. Messages name the lines of the chapter modules (file:line:col).",
+        "Project commands read the entry module that aula.json names: one video or a playlist of videos. <chapter> is the number of a chapter in the chapter list of the page: 1 is the first, 0 the title card. Messages name the lines of the chapter modules (file:line:col).",
         WIDTH,
     ));
     lines.push(String::new());

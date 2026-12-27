@@ -1,4 +1,4 @@
-//! The packages of a repository: what `npm ci` installs, with no npm.
+//! The packages of a project: what `npm ci` installs, with no npm.
 
 use std::collections::BTreeMap;
 use std::fs::{self, File};
@@ -45,7 +45,7 @@ impl Dependencies {
 
 #[derive(Deserialize)]
 struct Lock {
-    /// Each package by its folder. The key of the repository is empty.
+    /// Each package by its folder. The key of the project is empty.
     #[serde(default)]
     packages: BTreeMap<String, Package>,
 }
@@ -70,22 +70,21 @@ struct Package {
 
 /// A package to install.
 struct Tarball {
-    /// The folder of the package, from the root of the repository.
+    /// The folder of the package, from the root of the project.
     folder: String,
     url: Url,
     integrity: Integrity,
 }
 
-/// Installs the packages of the lock file in `node_modules` of `repository`.
+/// Installs the packages of the lock file in `node_modules` of `project`.
 pub async fn install(
     install: &Install,
     work: &Work,
-    repository: &Path,
+    project: &Path,
     say: Say<'_>,
 ) -> Result<(), Failure> {
     let archives = work.path().join("packages");
-    let (registry, from, folder) =
-        (install.registry.clone(), repository.to_owned(), archives.clone());
+    let (registry, from, folder) = (install.registry.clone(), project.to_owned(), archives.clone());
     let tarballs = work.blocking(move || {
         let tarballs = tarballs(&registry, &from).map_err(Failure::failed)?;
         // The commit can have the folder, or a link in its place.
@@ -101,7 +100,7 @@ pub async fn install(
     say(&format!("package-lock.json has {} to install", plural(count, "package", "packages")));
     let all = stream::iter(tarballs.into_iter().enumerate()).map(|(number, tarball)| {
         let archive = archives.join(number.to_string());
-        one(install, work, tarball, archive, repository)
+        one(install, work, tarball, archive, project)
     });
     let mut all = all.buffer_unordered(AT_ONCE);
     let all = async {
@@ -116,15 +115,15 @@ pub async fn install(
 }
 
 /// The packages of the lock file, or the line that says why this server does not install them.
-fn tarballs(registry: &Url, repository: &Path) -> Result<Vec<Tarball>, String> {
-    let wanted: Dependencies = json(repository, "package.json")?;
-    if repository.join("package-lock.json").symlink_metadata().is_err() {
+fn tarballs(registry: &Url, project: &Path) -> Result<Vec<Tarball>, String> {
+    let wanted: Dependencies = json(project, "package.json")?;
+    if project.join("package-lock.json").symlink_metadata().is_err() {
         return Err(
-            "the repository has no package-lock.json: run `npm install` and commit package-lock.json"
+            "the project has no package-lock.json: run `npm install` and commit package-lock.json"
                 .into(),
         );
     }
-    let mut lock: Lock = json(repository, "package-lock.json")?;
+    let mut lock: Lock = json(project, "package-lock.json")?;
     let Some(root) = lock.packages.remove("") else {
         return Err(
             "package-lock.json is of an old npm: run `npm install` with npm 7 or later".into()
@@ -147,7 +146,7 @@ fn tarballs(registry: &Url, repository: &Path) -> Result<Vec<Tarball>, String> {
 fn tarball(registry: &Url, folder: String, package: Package) -> Result<Option<Tarball>, String> {
     if package.link || !in_node_modules(&folder) {
         return Err(format!(
-            "{folder} is a folder of the repository: aula-cloud installs only packages of {REGISTRY}"
+            "{folder} is a folder of the project: aula-cloud installs only packages of {REGISTRY}"
         ));
     }
     // An optional package for one system has native code, which the program cannot run. The program of aula is
@@ -183,11 +182,11 @@ async fn one(
     work: &Work,
     tarball: Tarball,
     archive: PathBuf,
-    repository: &Path,
+    project: &Path,
 ) -> Result<String, Failure> {
     let Tarball { folder, url, integrity } = tarball;
     registry::tarball(install, &url, integrity, &folder, &archive).await?;
-    let to = repository.join(&folder);
+    let to = project.join(&folder);
     let unpacked = work.blocking(move || {
         let unpacked = unpack(&archive, &to).and_then(|()| fs::remove_file(&archive));
         unpacked.map_err(|error| Failure::failed(format!("{folder}: {error}")))?;

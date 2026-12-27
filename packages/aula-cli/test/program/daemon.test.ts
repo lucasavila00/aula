@@ -8,7 +8,7 @@ import { expect, test } from "vitest";
 
 import { decodePng, diff } from "../png.ts";
 import { AULA } from "../program.ts";
-import { aula, NO_PROGRAMS, type Ran, ROUNDING, repositoryIn, said, startAula, temporary, temporaryIn } from "./run.ts";
+import { aula, NO_PROGRAMS, type Ran, ROUNDING, projectIn, said, startAula, temporary, temporaryIn } from "./run.ts";
 
 /** The parent of the folders with a socket: the path of a socket is short, and the temporary folder of macOS is long. */
 const SHORT = "/tmp";
@@ -41,7 +41,7 @@ async function daemonFolder() {
     runOf,
     pid,
     filesOf,
-    repository: (name: string) => repositoryIn(temp.at(name), "good"),
+    project: (name: string) => projectIn(temp.at(name), "good"),
     [Symbol.asyncDispose]: async () => {
       await run(temp.at("."), ["daemon", "stop"]);
       await temp[Symbol.asyncDispose]();
@@ -49,9 +49,9 @@ async function daemonFolder() {
   };
 }
 
-/** A repository with a chapter that never ends. It prints `started` first. */
+/** A project with a chapter that never ends. It prints `started` first. */
 async function endless(folder: string): Promise<string> {
-  await repositoryIn(folder, "good");
+  await projectIn(folder, "good");
   await fs.appendFile(path.join(folder, "a-bank-in-two-columns.ts"), '\nconsole.log("started");\nfor (;;) {}\n');
   return folder;
 }
@@ -91,7 +91,7 @@ test("the socket has a place in the temporary folder of this computer", LIMITS, 
 
 test("a daemon has many clients, and keeps no file of its first client", LIMITS, async () => {
   await using daemon = await daemonFolder();
-  const cwd = await daemon.repository("repository");
+  const cwd = await daemon.project("project");
   // The limit of open files of a Mac, and one more file: a copy of stdout. `run` waits until no process has it.
   const limited = 'ulimit -S -n 256 && exec "$0" "$@" 3>&1';
   expect((await daemon.runOf("/bin/sh", cwd, ["-c", limited, AULA, "check"])).code).toBe(0);
@@ -116,7 +116,7 @@ test("a daemon has many clients, and keeps no file of its first client", LIMITS,
 
 test("the code of a video has one time zone and one language", LIMITS, async () => {
   await using daemon = await daemonFolder();
-  const cwd = await daemon.repository("repository");
+  const cwd = await daemon.project("project");
   const code = `
 const { timeZone, locale } = Intl.DateTimeFormat().resolvedOptions();
 console.log(["here", new Date(0).getHours(), timeZone, locale].join(" "));
@@ -131,7 +131,7 @@ console.log(["here", new Date(0).getHours(), timeZone, locale].join(" "));
 
 test("each level gives the same answer, after each change", LIMITS, async () => {
   await using daemon = await daemonFolder();
-  const cwd = await daemon.repository("repository");
+  const cwd = await daemon.project("project");
   const chapter = path.join(cwd, "a-bank-in-two-columns.ts");
   const good = await fs.readFile(chapter, "utf8");
   const check = async () => {
@@ -153,7 +153,7 @@ test("each level gives the same answer, after each change", LIMITS, async () => 
 // `a_run_sees_each_change_in_the_tsc_that_is_open` (Rust) has each kind of change. Here, commands run at the same time.
 test("four commands at the same time see a change of the types", LIMITS, async () => {
   await using daemon = await daemonFolder();
-  const cwd = await daemon.repository("repository");
+  const cwd = await daemon.project("project");
   const chapter = path.join(cwd, "a-bank-in-two-columns.ts");
   const uses = 'import { side } from "./side.ts";\nexport const twice: number = side;\n';
   await fs.appendFile(chapter, uses);
@@ -170,7 +170,7 @@ test("four commands at the same time see a change of the types", LIMITS, async (
 
 test("the commands of all projects share one daemon", LIMITS, async () => {
   await using daemon = await daemonFolder();
-  const folders = await Promise.all(["one", "two"].map((name) => daemon.repository(name)));
+  const folders = await Promise.all(["one", "two"].map((name) => daemon.project(name)));
   await using other = await otherPath();
   const ran = await Promise.all(
     folders.flatMap((cwd) => [AULA, AULA, AULA, other.program].map((of) => daemon.runOf(of, cwd, ["check"]))),
@@ -203,7 +203,7 @@ test("a replaced program file gets a new daemon", LIMITS, async () => {
 
 test("a killed daemon is replaced, and its log stays", LIMITS, async () => {
   await using daemon = await daemonFolder();
-  const cwd = await daemon.repository("repository");
+  const cwd = await daemon.project("project");
   expect((await daemon.run(cwd, ["check"])).code).toBe(0);
   const first = await daemon.pid(AULA);
   const [socket = ""] = await daemon.filesOf(".sock");
@@ -221,7 +221,7 @@ test("a killed daemon is replaced, and its log stays", LIMITS, async () => {
 
 test("a stop ends a command with an error, and a command with no end stops no other", LIMITS, async () => {
   await using daemon = await daemonFolder();
-  const [good, bad] = [await daemon.repository("good"), await endless(daemon.at("endless"))];
+  const [good, bad] = [await daemon.project("good"), await endless(daemon.at("endless"))];
   const running = await startAula(["check"], { cwd: bad, env: daemon.env, text: "started\n" });
   expect((await daemon.run(good, ["check"])).code).toBe(0);
   expect((await daemon.run(good, ["daemon", "status"])).stdout).toContain(`\nrunning: ${bad}: aula check\n`);
@@ -253,7 +253,7 @@ test.for(["process", "sandbox"])("with --isolation %s, no process and no socket 
 
 test("a wrong --isolation is an error", LIMITS, async () => {
   await using daemon = await daemonFolder();
-  const cwd = await daemon.repository("repository");
+  const cwd = await daemon.project("project");
   const run = async (args: readonly string[]) => said(await daemon.run(cwd, args));
   expect(await run(["check", "--isolation", "no"])).toBe(
     "error: --isolation takes none, process or sandbox, and it is no\nexit 1\n",
@@ -266,7 +266,7 @@ test("a wrong --isolation is an error", LIMITS, async () => {
 
 test("a command that cannot use the daemon says how to run", LIMITS, async () => {
   await using daemon = await daemonFolder();
-  const cwd = await daemon.repository("repository");
+  const cwd = await daemon.project("project");
   await fs.chmod(daemon.at("run"), 0o500);
   const { code, stderr } = await daemon.run(cwd, ["check"]);
   expect({ code, stderr }).toEqual({
@@ -281,7 +281,7 @@ test("a command that cannot use the daemon says how to run", LIMITS, async () =>
 
 test("draw gets its stdin", LIMITS, async () => {
   await using daemon = await daemonFolder();
-  const cwd = await daemon.repository("repository");
+  const cwd = await daemon.project("project");
   const code = 'import { m } from "@beff/aula";\nexport default () => m.Circle();\n';
   const [first, ...others] = await Promise.all(
     ["none", "process", "sandbox"].map(async (level) => {

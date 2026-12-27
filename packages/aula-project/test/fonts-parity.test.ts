@@ -46,10 +46,10 @@ const capabilities = Capabilities.create<AssetsCapability | HighlightCapability 
   },
 );
 
-/** `project` with the fields of `picture` in the picture of its theme. */
-const withPicture = (project: ResolvedVideo, picture: Partial<ResolvedVideo["theme"]["picture"]>): ResolvedVideo => ({
-  ...project,
-  theme: { ...project.theme, picture: { ...project.theme.picture, ...picture } },
+/** `video` with the fields of `picture` in the picture of its theme. */
+const withPicture = (video: ResolvedVideo, picture: Partial<ResolvedVideo["theme"]["picture"]>): ResolvedVideo => ({
+  ...video,
+  theme: { ...video.theme, picture: { ...video.theme.picture, ...picture } },
 });
 
 /** The fields of the fonts of `m.theme`: no file, and the built-in family of each role. */
@@ -60,10 +60,10 @@ const BUILT_IN = {
   monoFont: m.theme.picture.monoFont,
 };
 
-/** The scene of each chapter of `project` on `aula export`'s path. */
-function exportScenes(project: ResolvedVideo, disk: Host, narrations: readonly Narration[]): Uint8Array[] {
+/** The scene of each chapter of `video` on `aula export`'s path. */
+function exportScenes(video: ResolvedVideo, disk: Host, narrations: readonly Narration[]): Uint8Array[] {
   return narrations.map((narration, index) => {
-    const drawn = renderChapter(project, index, { host: disk, narration });
+    const drawn = renderChapter(video, index, { host: disk, narration });
     if (drawn.value?.scene == null) throw new Error(drawn.diagnostics.map((d) => d.message).join("\n"));
     return drawn.value.scene.bytes;
   });
@@ -93,15 +93,15 @@ const same = (a: Shape, b: Shape): boolean =>
 /** True when `list` has the shape `shape`. */
 const has = (list: readonly Shape[], shape: Shape): boolean => list.some((other) => same(other, shape));
 
-/** The glyph shapes of each kind of text of `everyKind`, made with the fonts of `project`. A
+/** The glyph shapes of each kind of text of `everyKind`, made with the fonts of `video`. A
  * text keeps the fonts that were set when it was made, so the objects are made and read in the
  * same run. */
 function kindShapes(
-  project: ResolvedVideo,
+  video: ResolvedVideo,
   disk: Host,
   everyKind: () => Record<string, m.Mobject>,
 ): Map<string, Shape[]> {
-  return withProjectFonts(project, disk, () => {
+  return withProjectFonts(video, disk, () => {
     const made = Object.entries(everyKind());
     return new Map(made.map(([kind, mobject]) => [kind, shapes(mobject)]));
   });
@@ -131,25 +131,25 @@ test(
   async () => {
     await using _run = await videoRun(await pageEngine());
     const loaded = await loadFixture(capabilities, path.join(ROOT, "fixtures"), "video-fonts");
-    const project = loaded.project;
+    const video = loaded.video;
     const disk = loaded.host;
 
     // aula check: the fonts, then each chapter (0 is the title card).
-    expect(checkFonts(project, { host: disk })).toEqual([]);
-    for (let index = 0; index <= project.chapters.length; index++) {
-      const checked = checkChapter(project, index, { host: disk });
+    expect(checkFonts(video, { host: disk })).toEqual([]);
+    for (let index = 0; index <= video.chapters.length; index++) {
+      const checked = checkChapter(video, index, { host: disk });
       expect(checked.diagnostics, `chapter ${String(index)}`).toEqual([]);
     }
 
     // With no fonts (no file, no theme font), the same chapters draw other glyphs: the title
     // card and the plain texts too.
-    const { headingFont, bodyFont, monoFont } = project.theme.picture;
+    const { headingFont, bodyFont, monoFont } = video.theme.picture;
     expect([headingFont, bodyFont, monoFont]).toEqual(["Noto Serif", "Noto Serif", "Noto Sans Mono"]);
-    const narrations = chapterNames(project).map((_, index) =>
-      estimateNarration(tested, project, texts(project, disk), index),
+    const narrations = chapterNames(video).map((_, index) =>
+      estimateNarration(tested, video, texts(video, disk), index),
     );
-    const exported = exportScenes(project, disk, narrations);
-    const builtIn = withPicture(project, BUILT_IN);
+    const exported = exportScenes(video, disk, narrations);
+    const builtIn = withPicture(video, BUILT_IN);
     const plain = exportScenes(builtIn, disk, narrations);
     exported.forEach((scene, index) => expect(plain[index], `chapter ${String(index)}`).not.toEqual(scene));
   },
@@ -158,7 +158,7 @@ test(
 test("fixtures/video-fonts: no kind of text has a glyph of a built-in face", { timeout: 10_000 }, async () => {
   await using _opened = await videoRun(await pageEngine());
   const loaded = await loadFixture(capabilities, path.join(ROOT, "fixtures"), "video-fonts");
-  const project = loaded.project;
+  const video = loaded.video;
   const disk = loaded.host;
   const everyKind = await loadEveryKind();
 
@@ -166,7 +166,7 @@ test("fixtures/video-fonts: no kind of text has a glyph of a built-in face", { t
   // a built-in face.
   // The asset of the file, as its import gives it.
   const mono = fileAsset(path.join(FIXTURE, "fonts/NotoSansMono-Regular.ttf"));
-  const third = withPicture(project, {
+  const third = withPicture(video, {
     fonts: [
       { family: "Third", file: mono },
       { family: "Third", weight: 700, file: mono },
@@ -178,8 +178,8 @@ test("fixtures/video-fonts: no kind of text has a glyph of a built-in face", { t
   });
   expect(checkFonts(third, { host: disk })).toEqual([]);
 
-  const own = kindShapes(project, disk, everyKind);
-  const builtIn = kindShapes(withPicture(project, BUILT_IN), disk, everyKind);
+  const own = kindShapes(video, disk, everyKind);
+  const builtIn = kindShapes(withPicture(video, BUILT_IN), disk, everyKind);
   const other = kindShapes(third, disk, everyKind);
   expect([...own.keys()]).toEqual([...builtIn.keys()]);
 

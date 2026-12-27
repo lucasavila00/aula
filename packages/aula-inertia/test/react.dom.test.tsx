@@ -56,21 +56,21 @@ test("Link has the href of the link, and a plain click is one visit", () => {
         Link<AppDecl>,
         {
           capabilities: fake.capabilities,
-          to: "/projects/{repository}/drafts/{...branch}",
-          params: { repository: "repo", branch: "feat/x" },
+          to: "/projects/{project}/drafts/{...branch}",
+          params: { project: "maths", branch: "feat/x" },
         },
         "Draft",
       ),
     );
   });
   const anchor = box.querySelector("a");
-  expect(anchor?.getAttribute("href")).toBe("/projects/repo/drafts/feat/x");
+  expect(anchor?.getAttribute("href")).toBe("/projects/maths/drafts/feat/x");
   const click = new MouseEvent("click", { bubbles: true, cancelable: true, button: 0 });
   flushSync(() => {
     anchor?.dispatchEvent(click);
   });
   expect(click.defaultPrevented).toBe(true);
-  expect(fake.visits.map((link) => fake.capabilities.inertia.href(link))).toEqual(["/projects/repo/drafts/feat/x"]);
+  expect(fake.visits.map((link) => fake.capabilities.inertia.href(link))).toEqual(["/projects/maths/drafts/feat/x"]);
   root.unmount();
   box.remove();
 });
@@ -87,7 +87,7 @@ test("useAction posts the body, and pending goes true then false", async () => {
       {
         type: "button",
         onClick: () => {
-          void publish.submit({ repository: "r", branch: "b", commit: "c" } satisfies BodyOf<
+          void publish.submit({ project: "r", branch: "b", commit: "c" } satisfies BodyOf<
             AppDecl,
             "/actions/draft/publish"
           >);
@@ -115,9 +115,7 @@ test("useAction posts the body, and pending goes true then false", async () => {
     root.render(createElement(Button));
   });
   expect(box.querySelector("button")?.textContent).toBe("Publish");
-  expect(fake.posts).toEqual([
-    { action: "/actions/draft/publish", body: { repository: "r", branch: "b", commit: "c" } },
-  ]);
+  expect(fake.posts).toEqual([{ action: "/actions/draft/publish", body: { project: "r", branch: "b", commit: "c" } }]);
   root.unmount();
   box.remove();
 });
@@ -150,7 +148,7 @@ test("useAction over Inertia's router stays pending until the visit finishes", a
         type: "button",
         onClick: () => {
           void publish.submit(
-            { repository: "r", branch: "b", commit: "c" },
+            { project: "r", branch: "b", commit: "c" },
             {
               preserveScroll: true,
               onFinish: () => {
@@ -175,7 +173,7 @@ test("useAction over Inertia's router stays pending until the visit finishes", a
   });
   expect(box.querySelector("button")?.textContent).toBe("Wait");
   expect(posts.map(({ url, data, preserveScroll }) => [url, data, preserveScroll])).toEqual([
-    ["/actions/draft/publish", { repository: "r", branch: "b", commit: "c" }, true],
+    ["/actions/draft/publish", { project: "r", branch: "b", commit: "c" }, true],
   ]);
   flushSync(() => {
     posts[0]?.finish();

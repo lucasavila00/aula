@@ -1,7 +1,7 @@
 //! Prints the types of the check as TypeScript. The build of the TypeScript packages
 //! (packages/aula-engine/scripts/engine-build.ts) writes it as `src/generated/check.ts` of packages/aula-engine.
 
-use aula_check::modules::RepositoryFacts;
+use aula_check::modules::ProjectFacts;
 use aula_check::sheets::PreviewDrawn;
 use aula_check::steps::{
     ListedProject, LoadedVideo, ProjectStep, RuleFindings, SceneDrawn, ThumbnailDrawn,
@@ -11,7 +11,7 @@ use aula_typescript::File;
 
 fn main() {
     let mut file = File::default();
-    file.add::<RepositoryFacts>();
+    file.add::<ProjectFacts>();
     file.add::<ProjectStep<'static>>();
     file.add::<ListedProject>();
     file.add::<LoadedVideo>();

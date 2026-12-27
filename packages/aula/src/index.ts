@@ -159,17 +159,17 @@ export type {
   SceneWeight,
   LineWeight,
   RegionFact,
-  RepositoryFacts,
-  RepositoryFile,
-  RepositoryImport,
-  RepositoryModule,
-  RepositoryVideo,
+  ProjectFacts,
+  ProjectFile,
+  ProjectImport,
+  ProjectModule,
+  ProjectVideo,
   Rect,
   TextFact,
   TimedMove,
   TimedParagraph,
 } from "aula-engine";
-export { endsSentence, matchesGlob, repositoryFindings, rulesOf, playlistFindings } from "./rules.ts";
+export { endsSentence, matchesGlob, projectFindings, rulesOf, playlistFindings } from "./rules.ts";
 export type { ChapterResult, Host, StackFrame } from "aula-engine";
 export type {
   ChapterClip,

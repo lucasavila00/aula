@@ -18,16 +18,16 @@ A video has two ids:
 
 | Field | What it names | Where it is unique | Can it change? |
 | --- | --- | --- | --- |
-| `id` | The folder, the commands and the paths in a site | In the repository | Yes. The link stays the same. |
+| `id` | The folder, the commands and the paths in a site | In the project | Yes. The link stays the same. |
 | `linkId` | The link that people share | In the install | It can, but the link is then another one. |
 
 ## The rules
 
 - A `linkId` is 22 characters of base64url: 128 random bits. It has no relation to `id`.
-- `aula check` gives an error when a `linkId` has another form, or when two videos of the repository have the same one.
+- `aula check` gives an error when a `linkId` has another form, or when two videos of the project have the same one.
 - When `aula.json` has `cloud`, a video with no `linkId` is an error too. With no `cloud`, the field is optional.
 - The fix of each of these errors has a new random `linkId`. The author copies it into the code.
-- The first project that publishes a `linkId` owns it forever, as with [an address](../contracts/public-urls.md#addresses). Publish refuses the `linkId` of another project: a person copied the repository, and each video of the copy needs a new one.
+- The first project that publishes a `linkId` owns it forever, as with [an address](../contracts/public-urls.md#addresses). Publish refuses the `linkId` of another project: a person copied the project, and each video of the copy needs a new one.
 
 ## What happens to a link
 
@@ -44,8 +44,8 @@ The `linkId` does not change [who can open a link](25-cloud-visibility.md#a-publ
 ## Why
 
 - A person sees in the code, and in the diff of a draft, that a link changes.
-- The link needs no hidden data of the install. A repository that moves to a new install keeps its links.
-- A hash of the repository and the `id` is not a secret: a person can calculate it, and an unlisted video is then not hidden. It also changes with the `id`.
+- The link needs no hidden data of the install. A project that moves to a new install keeps its links.
+- A hash of the project and the `id` is not a secret: a person can calculate it, and an unlisted video is then not hidden. It also changes with the `id`.
 
 ## Consequences
 

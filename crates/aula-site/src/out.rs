@@ -141,19 +141,17 @@ pub fn inside(outer: &str, inner: &str) -> bool {
     within(outer, inner).is_some()
 }
 
-/// The error when the output folder and the repository folder hold each other.
-pub fn site_out(repository: &str, out: &str) -> Result<(), Diagnostic> {
-    if inside(repository, out) || inside(out, repository) {
-        return Err(Diagnostic::error(
-            "the output folder and the repository folder hold each other",
-        )
-        .code("wrong-argument")
-        .hint("give an output folder that is outside the repository folder"));
+/// The error when the output folder and the project folder hold each other.
+pub fn site_out(project: &str, out: &str) -> Result<(), Diagnostic> {
+    if inside(project, out) || inside(out, project) {
+        return Err(Diagnostic::error("the output folder and the project folder hold each other")
+            .code("wrong-argument")
+            .hint("give an output folder that is outside the project folder"));
     }
     Ok(())
 }
 
-/// The summary line of `aula build`: `<out>: N videos, N files, N kB`, the kB rounded up. A folder in the repository
+/// The summary line of `aula build`: `<out>: N videos, N files, N kB`, the kB rounded up. A folder in the project
 /// `root` has its path from there.
 pub fn site_line(root: &str, out: &str, videos: usize, files: usize, bytes: u64) -> String {
     let inside = Path::new(out).strip_prefix(root).ok().and_then(Path::to_str);

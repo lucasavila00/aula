@@ -1,6 +1,6 @@
 //! The files of a site: the list of every file of `aula build`, with its media type
 //! and where its bytes come from, and the HTML of each page. The shell reads the built page, gives
-//! it here with what its repository says, and writes each file of the list.
+//! it here with what its project says, and writes each file of the list.
 //!
 //! The built page is a template with three slots (`{{aula:<name>}}`): the language of the page
 //! (`<html lang="{{aula:lang}}">`), its title (`<title>{{aula:title}}</title>`) and its data
@@ -23,21 +23,21 @@ use crate::out::list_name;
 use crate::site_list::{SiteList, SiteListPlaylist, SiteListVideo, narration_catalog};
 use crate::{HostedFile, SiteOptions, encode_component, hosted_file, site_paths};
 
-/// Where a copied file comes from: a file of the built page, or a file of the repository (an imported
+/// Where a copied file comes from: a file of the built page, or a file of the project (an imported
 /// file of a scene).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum FileRepository {
+pub enum FileSource {
     /// A file of the built page, as `page_files` names it.
     Page,
-    /// A file of the repository, as `SiteFilesOptions::media` names it.
-    Repository,
+    /// A file of the project, as `SiteFilesOptions::media` names it.
+    Project,
 }
 
-/// A file of a site that is a copy of a file of the page or of the repository.
+/// A file of a site that is a copy of a file of the page or of the project.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct CopyFile {
-    /// The page or the repository.
-    pub source: FileRepository,
+    /// The page or the project.
+    pub source: FileSource,
     /// Its path there.
     pub file: String,
 }
@@ -47,7 +47,7 @@ pub struct CopyFile {
 pub enum SiteContent {
     /// This text: a page, the site list or `llms.txt`.
     Text(String),
-    /// A copy of a file of the page or of the repository.
+    /// A copy of a file of the page or of the project.
     Copy(CopyFile),
     /// A copy of a hosted file, read from its host (through the asset cache).
     Hosted(HostedFile),
@@ -66,7 +66,7 @@ pub struct SiteFile {
     pub content: SiteContent,
 }
 
-/// A video of a repository, as the shell reads it, for `site_files`: its id, title, playlist, first
+/// A video of a project, as the shell reads it, for `site_files`: its id, title, playlist, first
 /// paragraph, chapters and what its theme asks the site to load.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SiteSourceVideo {
@@ -84,7 +84,7 @@ pub struct SiteSourceVideo {
     pub notice: Option<String>,
     /// The track and the seed of its music, when it has music.
     pub music: Option<(String, String)>,
-    /// The files that it plays: the clip and the picture of each `embed`, from the repository.
+    /// The files that it plays: the clip and the picture of each `embed`, from the project.
     pub clips: Vec<String>,
 }
 
@@ -97,7 +97,7 @@ pub struct SavedVideos {
     pub mix: SiteMix,
 }
 
-/// A playlist of a site's repository, for `site_files`.
+/// A playlist of a site's project, for `site_files`.
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct SiteSourcePlaylist {
@@ -109,18 +109,18 @@ pub struct SiteSourcePlaylist {
     pub description: Option<String>,
 }
 
-/// What a site's repository is, for `site_files`.
+/// What a site's project is, for `site_files`.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SiteSource {
-    /// What the repository exports.
+    /// What the project exports.
     pub root: BuildRoot,
-    /// The title of the repository.
+    /// The title of the project.
     pub title: String,
-    /// The description of the repository, when it has one.
+    /// The description of the project, when it has one.
     pub description: Option<String>,
-    /// The language of the repository's `aula.json`.
+    /// The language of the project's `aula.json`.
     pub language: NarrationLanguage,
-    /// The playlists of the repository, in order.
+    /// The playlists of the project, in order.
     pub playlists: Vec<SiteSourcePlaylist>,
 }
 
@@ -141,7 +141,7 @@ pub enum SiteHost {
 pub struct SiteFilesOptions {
     /// The base path of the site; none: each page has its own.
     pub base: Option<String>,
-    /// Each file that a video plays (`SiteSourceVideo::clips`), by its path from the repository, and its bytes.
+    /// Each file that a video plays (`SiteSourceVideo::clips`), by its path from the project, and its bytes.
     pub media: Vec<(String, Vec<u8>)>,
     /// True when the page loads the hosted files from the site, which has copies of them.
     pub local_assets: bool,
@@ -344,7 +344,7 @@ fn video_head(title: &str, description: Option<&str>) -> String {
 }
 
 /// The hosted files of a site of `projects` whose pages speak, sorted by SHA-256, each one time: the files of
-/// the live voice of the language of the repository, and the stems of each video. Then the weight file of the voice.
+/// the live voice of the language of the project, and the stems of each video. Then the weight file of the voice.
 fn hosted_files(
     projects: &[SiteSourceVideo],
     language: NarrationLanguage,
@@ -390,7 +390,7 @@ pub enum PageHost {
 pub struct PageData {
     /// The URL of the site list, from the site root or absolute.
     pub list: String,
-    /// The language of the repository.
+    /// The language of the project.
     pub language: NarrationLanguage,
     /// The weight file of the voice that the browser speaks. None: the page is prebuilt, and it only plays files.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -550,7 +550,7 @@ fn picked_stems(track_id: &str, seed: &str) -> Result<Vec<PinnedFile>, Diagnosti
         .collect()
 }
 
-/// The playlists of the site list: the playlists of the repository, each with its videos in order.
+/// The playlists of the site list: the playlists of the project, each with its videos in order.
 /// `media` has the media files of each of `projects`.
 fn listed_playlists(
     source: &SiteSource,
@@ -603,7 +603,7 @@ fn saved_site(mix: &SiteMix) -> SavedSite {
 /// The files of the site of `projects`, with the built page `page` (its `index.html`) whose files
 /// are `page_files` (paths from its folder): each file of the page, the site list, on a static host the root page,
 /// the page of each playlist and of each view of each video, on another host the data of the page of each video, the media files of each video, `llms.txt`, with `local_assets` the copies of the hosted files, and the files of the
-/// videos (`saved`). A site that is not `live` has no hosted file and none of `live_files`. `source` is what the repository
+/// videos (`saved`). A site that is not `live` has no hosted file and none of `live_files`. `source` is what the project
 /// gives the site. An error when the page is not a template of this version, when `--base` does not start and end with `/`,
 /// or when a site of a static host has no `saved`.
 pub fn site_files(
@@ -663,7 +663,7 @@ pub fn site_files(
         .map(|one| {
             file(
                 one.as_str(),
-                SiteContent::Copy(CopyFile { source: FileRepository::Page, file: one.clone() }),
+                SiteContent::Copy(CopyFile { source: FileSource::Page, file: one.clone() }),
             )
         })
         .collect();
@@ -821,7 +821,7 @@ pub fn site_files(
 }
 
 /// Adds the files that `video` plays (`embed`) to `files`, in `<id>/media/`. Gives the path of each one from the folder of
-/// the video, by its path from the repository.
+/// the video, by its path from the project.
 fn video_media(
     video: &SiteSourceVideo,
     options: &SiteFilesOptions,
@@ -833,7 +833,7 @@ fn video_media(
             Diagnostic::error(format!("the site has no bytes of the file {one}")).code("site-page")
         })?;
         let path = format!("{MEDIA}{}", with_hash(one, &sha256(bytes)));
-        let copy = CopyFile { source: FileRepository::Repository, file: one.clone() };
+        let copy = CopyFile { source: FileSource::Project, file: one.clone() };
         files.push(file(format!("{}/{path}", video.id), SiteContent::Copy(copy)));
         media.insert(one.clone(), path);
     }
@@ -1142,7 +1142,7 @@ mod tests {
             concat!(
                 "aula-npm/assets/index-<hash>.js | text/javascript | copy Page aula-npm/assets/index-<hash>.js\n",
                 "aula-npm/assets/live-<hash>.js | text/javascript | copy Page aula-npm/assets/live-<hash>.js\n",
-                "start-here/media/intro/logo-<hash>.svg | image/svg+xml | copy Repository intro/logo.svg\n",
+                "start-here/media/intro/logo-<hash>.svg | image/svg+xml | copy Project intro/logo.svg\n",
                 "llms.txt | text/plain; charset=utf-8 | text\n",
                 "aula-cdn/aula-ost/stems/major-125-pulse-0-<hash>.wav | audio/wav | hosted <origin>/aula-cdn/aula-ost/stems/major-125-pulse-0-<hash>.wav\n",
                 "aula-cdn/aula-voice/models/aula-voice-george/aula-voice-<hash>.avw | application/octet-stream | hosted <origin>/aula-cdn/aula-voice/models/aula-voice-george/aula-voice-<hash>.avw\n",

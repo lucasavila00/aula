@@ -133,7 +133,7 @@ pub(crate) fn check_report(
     playlist: &[Diagnostic],
     site: bool,
 ) -> String {
-    let repository_run = videos.len() > 1;
+    let project_run = videos.len() > 1;
     let mut seen_fixes = HashSet::new();
     let mut lines: Vec<String> = Vec::new();
     let (mut errors, mut warnings, mut open_moves, mut notes_count) = (0u32, 0u32, 0u32, 0u32);
@@ -148,7 +148,7 @@ pub(crate) fn check_report(
         if !clean && first_non_clean.is_none() {
             first_non_clean = Some(v.name.clone());
         }
-        if !repository_run || !clean {
+        if !project_run || !clean {
             let entries = video_entries(v);
             lines.extend(report::lines(&entries, Some(&v.name), &mut seen_fixes));
             lines.push(count_line(&v.name, v.errors, v.warnings, v.open_moves, count));
@@ -167,7 +167,7 @@ pub(crate) fn check_report(
             first_non_clean = videos.first().map(|v| v.name.clone());
         }
     }
-    if repository_run {
+    if project_run {
         let counts = counts(errors, warnings, open_moves, notes_count);
         lines.push(format!("{label}: {}, {counts}", plural(videos.len(), "video", "videos")));
     }

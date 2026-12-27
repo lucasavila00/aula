@@ -31,21 +31,21 @@ use url::Url;
 
 // The declaration: the types of the path, of the query, of the props and of the body, and who can ask.
 #[derive(Deserialize, Serialize)]
-struct DraftPath { repository: String, branch: String }
+struct DraftPath { project: String, branch: String }
 #[derive(Deserialize, Serialize)]
 struct DraftQuery { view: Option<String> }
 #[derive(Serialize)]
 struct DraftProps { branch: String, view: String }
 impl Props for DraftProps { const COMPONENT: &str = "Draft"; }
 #[derive(Deserialize)]
-struct Close { repository: String, branch: String }
+struct Close { project: String, branch: String }
 #[derive(Serialize)]
 struct ErrorProps { status: u16, message: String }
 impl Props for ErrorProps { const COMPONENT: &str = "Error"; }
 struct Person;
 
 const DRAFT: Page<DraftPath, DraftQuery, DraftProps, Person> =
-    Page::new("/projects/{repository}/drafts/{...branch}", Person);
+    Page::new("/projects/{project}/drafts/{...branch}", Person);
 const CLOSE: Action<Close, Person> = Action::new("/actions/draft/close", Person);
 
 // The state of the server. Each handler gets a clone of it.
@@ -81,7 +81,7 @@ async fn draft(_: Server, _: String, _: Request, path: DraftPath, query: DraftQu
     Ok(DraftProps { branch: path.branch, view: query.view.unwrap_or("changes".into()) })
 }
 async fn close(_: Server, _: String, _: Request, body: Close) -> Result<Reply, Reply> {
-    let path = DraftPath { repository: body.repository, branch: body.branch };
+    let path = DraftPath { project: body.project, branch: body.branch };
     Ok(redirect(DRAFT.href(&path, &DraftQuery { view: None })))
 }
 

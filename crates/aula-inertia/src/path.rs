@@ -87,7 +87,7 @@ pub struct Page<P, S, T, W> {
 }
 
 impl<P, S, T, W> Page<P, S, T, W> {
-    /// The page at `path`, for example `/projects/{repository}/drafts/{...branch}`, for `who`.
+    /// The page at `path`, for example `/projects/{project}/drafts/{...branch}`, for `who`.
     #[must_use]
     pub const fn new(path: &'static str, who: W) -> Self {
         Self { path: Path::new(path), who, types: PhantomData }

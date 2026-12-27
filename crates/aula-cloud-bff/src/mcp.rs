@@ -999,7 +999,7 @@ impl Tools {
         write!(
             text,
             "Work on a draft (git switch -c <person>-<what>-<MMDD>, for example lucas-video-01-edit-1219) and push it.\n\
-             In aula.json of the repository, set \"cloud\": \"{app}\": aula then downloads its files from this app."
+             In aula.json of the project, set \"cloud\": \"{app}\": aula then downloads its files from this app."
         )?;
         Ok(Ok(text))
     }

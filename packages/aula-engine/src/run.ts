@@ -34,10 +34,10 @@ export interface Host {
   /** The frames of an error: of a call that the core keeps, or of a thrown error. The first
    * frame is the function that made the error. */
   frames(error: Error): StackFrame[];
-  /** The name of a frame's file in diagnostics (a path from the repository root), or undefined
-   * for a frame that is not a repository file. */
+  /** The name of a frame's file in diagnostics (a path from the project root), or undefined
+   * for a frame that is not a project file. */
   name(file: string): string | undefined | null;
-  /** True when `path`, from the repository (the folder of `aula.json` in the CLI), is a
+  /** True when `path`, from the project (the folder of `aula.json` in the CLI), is a
    * file. The rules of the theme get it (`ChapterFacts.exists`). The CLI reads the file
    * system; the web app has no files, and gives true. */
   exists(path: string): boolean;
@@ -202,7 +202,7 @@ function thrownOf(capabilities: Capabilities<RunStorageCapability>, value: unkno
 }
 
 /** The diagnostic of a thrown value and its causes (`thrown-diagnostic` of the engine): the first
- * frame in the chapter file `chapterFile` (as the stack names it) is the location, the repository
+ * frame in the chapter file `chapterFile` (as the stack names it) is the location, the project
  * frames before it are the stack. */
 export function diagnosticOf(
   capabilities: Capabilities<RunStorageCapability>,

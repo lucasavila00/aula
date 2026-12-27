@@ -44,9 +44,9 @@ pub struct ProjectInfo<'a> {
     pub unchecked: HashSet<&'a str>,
 }
 
-/// A file of the repository, by its path from the folder of `aula.json`, and its place.
+/// A file of the project, by its path from the folder of `aula.json`, and its place.
 #[derive(Clone, Debug, Serialize, TS)]
-pub struct RepositoryFile {
+pub struct ProjectFile {
     /// The path.
     pub path: String,
     /// The place.
@@ -54,9 +54,9 @@ pub struct RepositoryFile {
     pub place: Location,
 }
 
-/// A module of the repository, by its path from the folder of `aula.json`.
+/// A module of the project, by its path from the folder of `aula.json`.
 #[derive(Clone, Debug, Serialize, TS)]
-pub struct RepositoryModule {
+pub struct ProjectModule {
     /// The path.
     pub path: String,
     /// The place.
@@ -64,10 +64,10 @@ pub struct RepositoryModule {
     pub place: Location,
 }
 
-/// An `import` statement of a module of the repository that imports another module of the repository, by their paths from
+/// An `import` statement of a module of the project that imports another module of the project, by their paths from
 /// the folder of `aula.json`.
 #[derive(Clone, Debug, Serialize, TS)]
-pub struct RepositoryImport {
+pub struct ProjectImport {
     /// The module with the statement.
     pub from: String,
     /// The module that it imports.
@@ -77,22 +77,22 @@ pub struct RepositoryImport {
     pub place: Location,
 }
 
-/// A video of the repository: its id, its module at its `AulaVideo` call, and each chapter module at its `AulaChapter`
+/// A video of the project: its id, its module at its `AulaVideo` call, and each chapter module at its `AulaChapter`
 /// call. With `--video <id>`, each other video has no chapters here.
 #[derive(Clone, Debug, Serialize, TS)]
-pub struct RepositoryVideo {
+pub struct ProjectVideo {
     /// The id.
     pub id: String,
     /// The module of the video.
-    pub module: RepositoryModule,
+    pub module: ProjectModule,
     /// The module of each chapter.
-    pub chapters: Vec<RepositoryModule>,
+    pub chapters: Vec<ProjectModule>,
 }
 
-/// The repository, as a rule of the theme reads it. Each path is from the folder of `aula.json`.
+/// The project, as a rule of the theme reads it. Each path is from the folder of `aula.json`.
 #[derive(Clone, Debug, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
-pub struct RepositoryFacts {
+pub struct ProjectFacts {
     /// True when the entry is one video, and not a playlist or a library.
     pub single_video: bool,
     /// The entry module.
@@ -100,16 +100,16 @@ pub struct RepositoryFacts {
     /// The theme module.
     pub theme: String,
     /// Each file, in the order of their paths. Not `node_modules`, a name that starts with a dot, or a folder that has its
-    /// own `aula.json`: that is another repository. With `--video <id>`, only the files of `modules`.
-    pub files: Vec<RepositoryFile>,
+    /// own `aula.json`: that is another project. With `--video <id>`, only the files of `modules`.
+    pub files: Vec<ProjectFile>,
     /// Each module that the entry, the theme or a video loads, also a picture or a font that a module imports, in the order
     /// of their paths. The place is the first `import` statement that imports it, or its first line. Not a module of a
     /// package. With `--video <id>`, not a module that only another video loads.
-    pub modules: Vec<RepositoryModule>,
+    pub modules: Vec<ProjectModule>,
     /// Each video. Not a video of a package.
-    pub videos: Vec<RepositoryVideo>,
+    pub videos: Vec<ProjectVideo>,
     /// Each `import` statement between two of `modules`. An `import()` is not here.
-    pub imports: Vec<RepositoryImport>,
+    pub imports: Vec<ProjectImport>,
 }
 
 /// The error `chapter-static-import` of each of `videos`, in their order: at each chapter whose module loads with the entry,
@@ -163,11 +163,11 @@ fn modules_of_checked<'a>(
 
 /// The facts of the project `info` for the rules of the theme. `graph` has its loaded modules, and `videos` are its videos.
 #[must_use]
-pub fn repository_facts(
+pub fn project_facts(
     graph: &ModuleGraph,
     videos: &[PlacedVideo],
     info: &ProjectInfo<'_>,
-) -> RepositoryFacts {
+) -> ProjectFacts {
     let ProjectInfo { folder, tree_root, cwd, files, .. } = info;
     // A path from the folder of `aula.json`: what a rule reads.
     let path = |module: &str| relative(folder, &resolve(tree_root, module));
@@ -194,22 +194,22 @@ pub fn repository_facts(
             if order(place) < order(kept) {
                 *kept = place;
             }
-            imports.push(RepositoryImport {
+            imports.push(ProjectImport {
                 from: path(&record.module),
                 to: path(target),
                 place: named(place),
             });
         }
     }
-    let mut modules: Vec<RepositoryModule> = own()
+    let mut modules: Vec<ProjectModule> = own()
         .map(|record| record.module.as_str())
-        .map(|module| RepositoryModule {
+        .map(|module| ProjectModule {
             path: path(module),
             place: first.get(module).map_or_else(|| start(name(module)), |place| named(place)),
         })
         .collect();
     modules.sort_unstable_by(|a, b| a.path.cmp(&b.path));
-    RepositoryFacts {
+    ProjectFacts {
         single_video: info.single_video,
         entry: path(info.entry),
         theme: path(info.theme),
@@ -217,25 +217,19 @@ pub fn repository_facts(
             .clone()
             .unwrap_or_else(|| modules.iter().map(|module| module.path.clone()).collect())
             .into_iter()
-            .map(|path| RepositoryFile {
-                place: start(relative(cwd, &resolve(folder, &path))),
-                path,
-            })
+            .map(|path| ProjectFile { place: start(relative(cwd, &resolve(folder, &path))), path })
             .collect(),
         modules,
         videos: videos
             .iter()
             .filter(|video| !video.place.file.split('/').any(|part| part == "node_modules"))
-            .map(|video| RepositoryVideo {
+            .map(|video| ProjectVideo {
                 id: video.id.clone(),
-                module: RepositoryModule {
-                    path: path(&video.place.file),
-                    place: named(&video.place),
-                },
+                module: ProjectModule { path: path(&video.place.file), place: named(&video.place) },
                 chapters: video
                     .chapters
                     .iter()
-                    .map(|place| RepositoryModule { path: path(&place.file), place: named(place) })
+                    .map(|place| ProjectModule { path: path(&place.file), place: named(place) })
                     .collect(),
             })
             .collect(),
@@ -269,7 +263,7 @@ fn static_chapter(graph: &ModuleGraph, video: &PlacedVideo, place: &Location) ->
     ))
 }
 
-/// The path of `file` from the folder of `from` (two paths from the repository), as an import writes it.
+/// The path of `file` from the folder of `from` (two paths from the project), as an import writes it.
 fn relative_to(from: &str, file: &str) -> String {
     let mut folder: Vec<&str> = from.split('/').collect();
     folder.pop();

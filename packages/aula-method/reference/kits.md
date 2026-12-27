@@ -1,6 +1,6 @@
 # Kits
 
-A kit is a module of the repository: a folder in `shared/` with components, a palette and a theme part. A video imports it with a relative path. aula ships no kit. `examples/example-kit` of the aula repository is the reference.
+A kit is a module of the project: a folder in `shared/` with components, a palette and a theme part. A video imports it with a relative path. aula ships no kit. `examples/example-kit` of the aula repository is the reference.
 
 ```ts
 // compound-interest/what-interest-is.ts
@@ -27,9 +27,9 @@ import { kit } from "../shared/my-kit/index.ts";
 
 ### Editorial rules
 
-The core has no style rule. The rules are in `theme.rules`: a record from the rule id to its rule or its setting. The types `Rule`, `Hooks` and the facts (`Stage`, `ParagraphFacts`, `ChapterFacts`, `TimedMove`, `TimedChapter`, `VideoFacts`, `RepositoryFacts`) document each hook. `ThemePart["rules"]` types the ids and options of the rules that the program ships.
+The core has no style rule. The rules are in `theme.rules`: a record from the rule id to its rule or its setting. The types `Rule`, `Hooks` and the facts (`Stage`, `ParagraphFacts`, `ChapterFacts`, `TimedMove`, `TimedChapter`, `VideoFacts`, `ProjectFacts`) document each hook. `ThemePart["rules"]` types the ids and options of the rules that the program ships.
 
-- `method` of `@beff/aula-method` is a theme part that gives the rules of the method. The repository gives it in its theme module.
+- `method` of `@beff/aula-method` is a theme part that gives the rules of the method. The project gives it in its theme module.
 - A theme part that gives `rules` adds its rules and settings to the parts before it. So a video adds a rule with `theme: { rules: { mine } }` and turns a rule off with `theme: { rules: { "slow-move": "off" } }`.
 - A rule keeps its state between hooks in the closure of `create`.
 - A rule reports with `report`. It never throws: a throw is the error `rule-threw`.
@@ -43,7 +43,7 @@ The core has no style rule. The rules are in `theme.rules`: a record from the ru
 
 The rules run in the order in which their ids first appear. An unknown rule id (with the nearest id), a wrong severity, an option that the rule does not have, or an option of the wrong type is an error.
 
-To change a rule of the method, merge a part over `method` in the repository theme:
+To change a rule of the method, merge a part over `method` in the project theme:
 
 ```ts
 // theme.ts
@@ -94,21 +94,21 @@ The rules of the method, their default severity, their options and their values 
 | `music-same-seed` | `warn` | — | — | Two videos of the playlist have the same music seed. |
 | `music-same-bed` | `warn` | — | — | Two videos of the playlist with different seeds get the same music bed. |
 | `file-names` | `warn` | `names = {"**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}":"kebab-case"}` | — | The name of a file does not have the style of its pattern. |
-| `repository-layout` | `warn` | — | — | A module of a playlist or a library is not in the folder of its video or in `shared/`. |
-| `repository-import` | `warn` | — | — | A module of a video imports another video, or `shared/` or the theme imports a module that is not shared. |
+| `project-layout` | `warn` | — | — | A module of a playlist or a library is not in the folder of its video or in `shared/`. |
+| `project-import` | `warn` | — | — | A module of a video imports another video, or `shared/` or the theme imports a module that is not shared. |
 <!-- rules:end -->
 
-### Rules of the repository
+### Rules of the project
 
-Three rules of the method read the repository, and not one video:
+Three rules of the method read the project, and not one video:
 
 - `file-names` checks the name of each code file: `.ts`, `.tsx`, `.mts`, `.cts`, `.js`, `.jsx`, `.mjs` and `.cjs`. A kit can give a style to other files.
-- `repository-layout` checks the place of each module. Refer to [Repository layout](cli.md#repository-layout).
-- `repository-import` checks what each module imports.
+- `project-layout` checks the place of each module. Refer to [Project layout](cli.md#project-layout).
+- `project-import` checks what each module imports.
 
-`aula check` runs them one time for the repository. With `--video <id>`, they check only the files that the entry, the theme and that video load. It does not run them when you give chapter numbers. When the videos have different themes, the rule comes from the first video whose theme has it.
+`aula check` runs them one time for the project. With `--video <id>`, they check only the files that the entry, the theme and that video load. It does not run them when you give chapter numbers. When the videos have different themes, the rule comes from the first video whose theme has it.
 
-A kit sets the rules in its theme. Each repository that uses this theme gets them:
+A kit sets the rules in its theme. Each project that uses this theme gets them:
 
 ```ts
 export default m.mergeTheme(method, {
@@ -122,8 +122,8 @@ export default m.mergeTheme(method, {
         },
       },
     ],
-    "repository-layout": "error",
-    "repository-import": "off",
+    "project-layout": "error",
+    "project-import": "off",
   },
 });
 ```
@@ -152,7 +152,7 @@ type FileNamesOptions = {
 - A letter can have an accent, and a name can have digits.
 - The rule does not read `node_modules`, a name that starts with a dot, or a folder that has its own `aula.json`.
 
-To write another rule of the repository, use the hook `repository`. Its argument has the type `RepositoryFacts`, and `matchesGlob(pattern, path)` compares a path with a pattern:
+To write another rule of the project, use the hook `project`. Its argument has the type `ProjectFacts`, and `matchesGlob(pattern, path)` compares a path with a pattern:
 
 ```ts
 import { matchesGlob, type NoOptions, type Rule } from "@beff/aula";
@@ -161,7 +161,7 @@ export const noJpeg: Rule<NoOptions> = {
   summary: "A picture is a JPEG file.",
   options: {},
   create: () => ({
-    repository({ files }, report) {
+    project({ files }, report) {
       for (const { path, place } of files) {
         if (!matchesGlob("**/*.{jpg,jpeg}", path)) continue;
         report({ message: `${path} is a JPEG file`, hint: "save it as a PNG file", at: place });
@@ -171,20 +171,20 @@ export const noJpeg: Rule<NoOptions> = {
 };
 ```
 
-| Field of `RepositoryFacts` | Meaning |
+| Field of `ProjectFacts` | Meaning |
 | --- | --- |
 | `singleVideo` | True when the entry is one video, and not a playlist or a library. |
 | `entry`, `theme` | The path of the entry module and of the theme module. |
-| `files` | Each file, a `RepositoryFile`: `{ path, place }`. With `--video <id>`, only the files of `modules`. |
-| `modules` | Each module that the entry, the theme or a video loads, a `RepositoryModule`: `{ path, place }`. A picture or a font that a module imports is here too. `place` is the first `import` statement of the module. With `--video <id>`, a module that only another video loads is not here. |
-| `videos` | Each video, a `RepositoryVideo`: `{ id, module, chapters }`. `module` and each chapter are `{ path, place }`, with the place of the `AulaVideo` or `AulaChapter` call. With `--video <id>`, each other video has no chapters here. |
-| `imports` | Each `import` statement between two modules of the repository, a `RepositoryImport`: `{ from, to, place }`. An `import()` is not here. |
+| `files` | Each file, a `ProjectFile`: `{ path, place }`. With `--video <id>`, only the files of `modules`. |
+| `modules` | Each module that the entry, the theme or a video loads, a `ProjectModule`: `{ path, place }`. A picture or a font that a module imports is here too. `place` is the first `import` statement of the module. With `--video <id>`, a module that only another video loads is not here. |
+| `videos` | Each video, a `ProjectVideo`: `{ id, module, chapters }`. `module` and each chapter are `{ path, place }`, with the place of the `AulaVideo` or `AulaChapter` call. With `--video <id>`, each other video has no chapters here. |
+| `imports` | Each `import` statement between two modules of the project, a `ProjectImport`: `{ from, to, place }`. An `import()` is not here. |
 
 Each path starts at the folder of `aula.json`. A module of a package, or out of this folder, is in none of these fields.
 
 ### Check the sources
 
-A chapter of the method writes ``paragraph`mechanism`({ sources })`` in place of `paragraph()`. It can also give [`paragraphPauseSeconds`](./narration.md#pauses). A source with no space and no `://`, and with a `/` or a `.`, is a path from the repository. `aula check` warns when the path is not a file (`method-missing-source`). The web app does not check paths.
+A chapter of the method writes ``paragraph`mechanism`({ sources })`` in place of `paragraph()`. It can also give [`paragraphPauseSeconds`](./narration.md#pauses). A source with no space and no `://`, and with a `/` or a `.`, is a path from the project. `aula check` warns when the path is not a file (`method-missing-source`). The web app does not check paths.
 
 ## Themes
 
@@ -193,20 +193,20 @@ The theme is the house style. The type `m.Theme` documents each field. `m.theme`
 The theme of a video is these parts, in order. For each field, the nearest part wins:
 
 1. `m.theme`.
-2. The theme module of the repository's `aula.json`.
+2. The theme module of the project's `aula.json`.
 3. The `theme` of the library.
 4. The `theme` of the playlist.
 5. The `theme` of the video.
 
 Three fields add up: `picture.fonts`, `narration.lexicon` and `rules`. For one font face or word, the nearest part wins; for one rule id, the parts are applied in order ([Editorial rules](#editorial-rules)).
 
-- The theme module lays `method`, the kit and the values of the repository over each other with `m.mergeTheme`. A playlist and a video give a plain part, and aula lays it over.
+- The theme module lays `method`, the kit and the values of the project over each other with `m.mergeTheme`. A playlist and a video give a plain part, and aula lays it over.
 - An unknown field or a wrong value is an error at the call.
 - Give one meaning to each colour in all videos. Write the meanings in the doc comment of the palette.
 
-### The theme of the repository and the two contracts
+### The theme of the project and the two contracts
 
-The repository theme is the default export of the theme module that `aula.json` names:
+The project theme is the default export of the theme module that `aula.json` names:
 
 ```json
 { "entry": "./video.ts", "theme": "./theme.ts", "language": "en" }
@@ -253,6 +253,6 @@ A kit gives the words of its domain in `narration.lexicon` of its part. Refer to
 ## Checks
 
 - Each command checks the types of the videos and of the kit ([The types](./cli.md#the-types)).
-- `aula check` finds the errors of a video. To test a rule of the kit, run `aula check --json --repository <fixture>` on a small fixture video. It exits with 1 on an error, and the JSON is still on stdout. Read `code`, never `message`.
+- `aula check` finds the errors of a video. To test a rule of the kit, run `aula check --json --project <fixture>` on a small fixture video. It exits with 1 on an error, and the JSON is still on stdout. Read `code`, never `message`.
 - Look at the pictures of a component in the stills of `aula preview`.
 - Make Mobjects in a function, not at the top level of a module: outside a run, `m.*` is an error.

@@ -3,7 +3,7 @@
 // and no `pnpm install`.
 //
 // The sample is fixtures/first-video two times, with a voice of the speech server and with the voice of aula, in one draft
-// of the repository `aula-sample`. A second run makes no second sample: it prints the links of the one that is
+// of the project `aula-sample`. A second run makes no second sample: it prints the links of the one that is
 // there.
 //
 // It uses only what each person who signs in has: the OAuth sign-in, the MCP server and git. It signs in as
@@ -19,7 +19,7 @@ import { setTimeout } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 
 const APP = "http://localhost:8787";
-const REPOSITORY = "aula-sample";
+const PROJECT = "aula-sample";
 const BRANCH = "sample";
 /** The videos of the sample. The id is also the folder. */
 const VIDEOS = [
@@ -156,10 +156,10 @@ async function tool(access: string, name: string, args: object): Promise<string>
   return text;
 }
 
-/** What the tool `list` says of the repository of the sample: its lines, or nothing when it is not there. */
+/** What the tool `list` says of the project of the sample: its lines, or nothing when it is not there. */
 async function sampleOf(access: string): Promise<string | null | undefined> {
   const list = await tool(access, "list", {});
-  return new RegExp(`^.* \\(${REPOSITORY}\\): .*(?:\n .*)*`, "m").exec(list)?.[0];
+  return new RegExp(`^.* \\(${PROJECT}\\): .*(?:\n .*)*`, "m").exec(list)?.[0];
 }
 
 const rankOf = (commit: string): number =>
@@ -242,16 +242,16 @@ function pushSample(remote: string): void {
   git("init", "--quiet", "--initial-branch", BRANCH);
   git("add", ".");
   git("commit", "--quiet", "--message", "Sample videos");
-  git("push", "--quiet", `${APP}/git/${REPOSITORY}.git`, BRANCH);
+  git("push", "--quiet", `${APP}/git/${PROJECT}.git`, BRANCH);
 }
 
 await appIsReady();
 const access = await signIn();
 let sample = await sampleOf(access);
-// A repository of one line has no commit: an earlier run stopped before its push.
+// A project of one line has no commit: an earlier run stopped before its push.
 if (sample == null || !sample.includes("\n")) {
   console.log("Making the sample.");
-  pushSample(await tool(access, "remote", { address: REPOSITORY, ...(sample == null ? { name: "Sample" } : {}) }));
+  pushSample(await tool(access, "remote", { address: PROJECT, ...(sample == null ? { name: "Sample" } : {}) }));
   sample = await sampleOf(access);
 }
 let commit = commitOf(sample ?? "");

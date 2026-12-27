@@ -1,6 +1,6 @@
 import { AulaVideo, say } from "@beff/aula";
 
-// A video of the repository: it turns off `slow-move` of the repository theme, so its slow fade is clean
+// A video of the project: it turns off `slow-move` of the project theme, so its slow fade is clean
 // when `aula check` runs. The test of this fixture proves that the chapter warns with no such
 // setting.
 export default AulaVideo({

@@ -8,16 +8,16 @@ import { expect, test } from "vitest";
 
 import { copiedFixture } from "../copied-fixture.ts";
 import { decodePng, diff } from "../png.ts";
-import { aula, liveFiles, NO_PROGRAMS, ROOT, ROUNDING, repositoryIn, temporary, writeFiles } from "./run.ts";
+import { aula, liveFiles, NO_PROGRAMS, ROOT, ROUNDING, projectIn, temporary, writeFiles } from "./run.ts";
 
 const { version }: { version: string } = JSON.parse(
   await fs.readFile(new URL("../../package.json", import.meta.url), "utf8"),
 );
 
-/** Runs commands in a repository of `kind`. */
-async function repository(kind: Parameters<typeof repositoryIn>[1]) {
+/** Runs commands in a project of `kind`. */
+async function project(kind: Parameters<typeof projectIn>[1]) {
   const temp = await temporary();
-  const cwd = await repositoryIn(temp.at("repository"), kind);
+  const cwd = await projectIn(temp.at("project"), kind);
   const out = temp.at("out");
   return {
     cwd,
@@ -50,7 +50,7 @@ const buildArgs = (out: string): string[] => [
 ];
 
 test("preview writes the pictures of each chapter", { tags: ["program"], timeout: 30_000 }, async () => {
-  await using good = await repository("good");
+  await using good = await project("good");
   const drawn = await good.run(["preview", good.out], "");
   expect({ ...drawn, files: null }).toEqual({
     code: 0,
@@ -100,7 +100,7 @@ test("preview writes the pictures of each chapter", { tags: ["program"], timeout
     files: ["thumbnail.png"],
   });
 
-  await using undrawable = await repository("undrawable");
+  await using undrawable = await project("undrawable");
   expect(await undrawable.run(["preview", undrawable.out, "1"], "")).toEqual({
     code: 1,
     stdout: `a-bank-in-two-columns.ts
@@ -112,10 +112,10 @@ two-columns: 1 error, 0 warnings, 0 open moves, 0 notes
   });
 });
 
-/** A repository of image-scene, with the theme module `theme`, for pictures of its files. */
+/** A project of image-scene, with the theme module `theme`, for pictures of its files. */
 async function pictures(theme: string) {
   const temp = await temporary();
-  const cwd = temp.at("repository");
+  const cwd = temp.at("project");
   const out = temp.at("out");
   await copiedFixture("image-scene", cwd, path.join(cwd, "shared/example-kit"));
   await writeFiles(cwd, {
@@ -262,12 +262,12 @@ test("preview draws the stills of m-gallery", { tags: ["program"], timeout: 30_0
 });
 
 test("build writes the site, its metadata and the thumbnails", { tags: ["program"], timeout: 30_000 }, async () => {
-  await using good = await repository("good");
+  await using good = await project("good");
   const built = await good.run(buildArgs(good.out), "");
   expect([built.code, built.stderr]).toEqual([0, ""]);
   // A server reads the progress on stdout. A slow computer adds lines to it.
   expect(built.stdout).toMatch(
-    /^loading the repository\n[^]*\nchecking 1\/1 two-columns\n[^]*\ntwo-columns: 0 errors, .*\n[^]*\n<out>\/site: 1 video, \d+ files, \d+ kB\n$/,
+    /^loading the project\n[^]*\nchecking 1\/1 two-columns\n[^]*\ntwo-columns: 0 errors, .*\n[^]*\n<out>\/site: 1 video, \d+ files, \d+ kB\n$/,
   );
   const written = [...built.files.keys()].filter((file) => file.startsWith("site/"));
   expect(built.stdout).toContain(` ${String(written.length)} files, `);
@@ -308,7 +308,7 @@ test("build writes the site, its metadata and the thumbnails", { tags: ["program
     ],
   });
 
-  await using broken = await repository("broken");
+  await using broken = await project("broken");
   const failed = await broken.run(buildArgs(broken.out), "");
   expect([failed.code, failed.stderr, [...failed.files.keys()]]).toEqual([0, "", ["aula-build.json"]]);
   expect(JSON.parse(String(failed.files.get("aula-build.json")))).toMatchObject({
@@ -345,10 +345,10 @@ export default { rules: { "test-pace": pace } };
 });
 
 test(
-  "a repository with an older aula gets the notice of the latest version",
+  "a project with an older aula gets the notice of the latest version",
   { tags: ["program"], timeout: 10_000 },
   async () => {
-    await using good = await repository("good");
+    await using good = await project("good");
     const write = async (file: string, value: unknown): Promise<void> => {
       const at = path.join(good.cwd, "node_modules", file);
       await fs.mkdir(path.dirname(at), { recursive: true });

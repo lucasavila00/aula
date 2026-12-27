@@ -13,8 +13,8 @@ import {
 import { type BeffParser, defineApp } from "../src/index.ts";
 
 const HomeProps = b.Object({ title: b.String() });
-const BranchProps = b.Object({ repository: b.String(), branch: b.String() });
-const CommitsProps = b.Object({ repository: b.String(), branch: b.String(), offset: b.Number() });
+const BranchProps = b.Object({ project: b.String(), branch: b.String() });
+const CommitsProps = b.Object({ project: b.String(), branch: b.String(), offset: b.Number() });
 const JobProps = b.Object({
   project: b.String(),
   commit: b.String(),
@@ -51,7 +51,7 @@ const JobParams = b.Object({
 const PublishDraft = b.Object({
   branch: b.String(),
   commit: b.String(),
-  repository: b.String(),
+  project: b.String(),
 });
 export const app = defineApp({
   components: {
@@ -63,12 +63,12 @@ export const app = defineApp({
   },
   pages: {
     "/": { component: "Home" },
-    "/projects/{repository}/drafts/{...branch}": { component: "Branch" },
-    "/projects/{repository}/commits/{...branch}": { component: "Commits", search: CommitsSearch },
-    "/repositories/{project}/jobs/{commit}/{kind}/{n}": { component: "Job", params: JobParams },
-    "/r/{repository}/{video}/": { component: "Branch" },
-    "/r/{repository}/@{commit}/{video}/": { component: "Branch" },
-    "/git/{repository}.git": { component: "Branch" },
+    "/projects/{project}/drafts/{...branch}": { component: "Branch" },
+    "/projects/{project}/commits/{...branch}": { component: "Commits", search: CommitsSearch },
+    "/projects/{project}/jobs/{commit}/{kind}/{n}": { component: "Job", params: JobParams },
+    "/r/{project}/{video}/": { component: "Branch" },
+    "/r/{project}/@{commit}/{video}/": { component: "Branch" },
+    "/git/{project}.git": { component: "Branch" },
   },
   actions: { "/actions/draft/publish": PublishDraft },
 });

@@ -18,14 +18,14 @@ use seen::Seen;
 use serde_json::json;
 use tempfile::TempDir;
 
-/// A repository in a new temporary folder, with files by their paths from it.
-struct Repository {
+/// A project in a new temporary folder, with files by their paths from it.
+struct Project {
     root: TempDir,
     /// The folder of `aula.json`, from the root of the tree.
     folder: &'static str,
 }
 
-impl Repository {
+impl Project {
     fn new(files: &[(&str, &str)]) -> Self {
         let root = TempDir::new().expect("a folder");
         for (path, text) in project::PROJECT.iter().chain(files) {
@@ -57,8 +57,8 @@ impl Repository {
         let (mut host, output) = support::host(Seen { files, read });
         host.cwd = self.root.path().display().to_string();
         let positional = vec!["speech".to_owned(), "out".to_owned()];
-        let repository = Some(self.folder.to_owned());
-        let command = Command { positional, repository, ..Command::new(CommandName::Mix) };
+        let project = Some(self.folder.to_owned());
+        let command = Command { positional, project, ..Command::new(CommandName::Mix) };
         support::program(&modules).run(&command, host).expect("the run ends");
         let messages = output.stderr.take();
         let error = messages.split_once("error[step]: ").expect("a step gives an error").1;
@@ -82,14 +82,14 @@ fn a_module_loads_when_an_import_asks_for_it() {
     let index =
         "export default { one: () => import(\"./one.ts\"), two: () => import(\"./two.ts\") };\n";
     let one = "import { SIZE } from \"./shared.ts\";\nexport default SIZE;\n";
-    let repository = Repository::new(&[
+    let project = Project::new(&[
         ("index.ts", index),
         ("one.ts", one),
         // Nothing asks for it: its error does not show.
         ("two.ts", "export default (;\n"),
         ("shared.ts", "export const SIZE: number = 2;\n"),
     ]);
-    assert_eq!(repository.run("return (await (await load()).one()).default"), "2");
+    assert_eq!(project.run("return (await (await load()).one()).default"), "2");
 }
 
 #[test]
@@ -111,7 +111,7 @@ export default [m, twice(2), Side.Right, logo.file, logo[Symbol.for(\"aula.asset
         ("a font.ttf", ""),
         ("sizes.json", "{ \"a\": 5 }"),
     ];
-    let values = Repository::new(&files).run("return JSON.stringify(await load())");
+    let values = Project::new(&files).run("return JSON.stringify(await load())");
     let expected =
         json!(["the m of aula", 4, 2, "pictures/logo.svg", true, "a font.ttf", 5]).to_string();
     assert_eq!(values, expected);
@@ -126,7 +126,7 @@ fn modules_that_import_each_other_load() {
         ),
         ("two.ts", "import { one } from \"./index.ts\";\nexport const two = () => one + 1;\n"),
     ];
-    let cycle = Repository::new(&files);
+    let cycle = Project::new(&files);
     assert_eq!(cycle.run("return (await load())()"), "3");
 }
 
@@ -134,8 +134,8 @@ fn modules_that_import_each_other_load() {
 fn an_import_call_with_a_path_in_a_variable_loads_the_file() {
     let index = "export default (name: string) => import(`./${name}.ts`);\n";
     let files = [("index.ts", index), ("one.ts", "export default 1;\n")];
-    let repository = Repository::new(&files);
-    let ran = repository.run(
+    let project = Project::new(&files);
+    let ran = project.run(
         "const get = await load();
         return `${(await get('one')).default}, ${await failed(get('gone'))}`;",
     );
@@ -147,8 +147,8 @@ fn an_import_call_with_a_path_in_a_variable_loads_the_file() {
 fn the_isolates_run_the_same_text_and_have_their_own_modules() {
     let index = "import { count } from \"./count.ts\";\nexport default () => count.now++;\n";
     let count = "export const count = { now: 0 };\n";
-    let repository = Repository::new(&[("index.ts", index), ("count.ts", count)]);
-    let file = repository.root.path().join("count.ts");
+    let project = Project::new(&[("index.ts", index), ("count.ts", count)]);
+    let file = project.root.path().join("count.ts");
     // The file changes while the run goes on.
     let serve =
         "return steps(['v'], async () => ({ value: `${(await load())()} in the other one` }), {
@@ -160,7 +160,7 @@ fn the_isolates_run_the_same_text_and_have_their_own_modules() {
             return right([{ _tag: 'Right', right: loaded }]);
         },
     });";
-    let ran = repository.mix(serve, move |path| {
+    let ran = project.mix(serve, move |path| {
         if path == Path::new("/change") {
             fs::write(&file, "export const count = { now: 50 };").expect("the file changes");
         }
@@ -173,7 +173,7 @@ fn an_import_with_an_error_has_its_code_and_its_place() {
     let error = |import: &str| {
         let index =
             format!("export const é = \"é\"; import x from \"{import}\";\nexport default x;\n");
-        Repository::new(&[("index.ts", &index), ("notes.txt", "notes")]).error()
+        Project::new(&[("index.ts", &index), ("notes.txt", "notes")]).error()
     };
     assert_eq!(
         error("./gone.png"),
@@ -192,7 +192,7 @@ fn an_import_with_an_error_has_its_code_and_its_place() {
         ("a.ts", "export const a = 1;\n"),
     ];
     assert_eq!(
-        Repository::new(&files).error(),
+        Project::new(&files).error(),
         "index.ts:1:13 module-error: The requested module './a.ts' does not provide an export named 'gone'"
     );
 }
@@ -201,7 +201,7 @@ fn an_import_with_an_error_has_its_code_and_its_place() {
 fn an_error_in_a_file_has_its_place() {
     let error = |file: &str, text: &str| {
         let index = format!("import first from \"./{file}\";\nexport default first;\n");
-        Repository::new(&[("index.ts", &index), (file, text)]).error()
+        Project::new(&[("index.ts", &index), (file, text)]).error()
     };
     let syntax = error("first.ts", "const é = \"é\";\nexport default (;\n");
     assert_eq!(syntax, "first.ts:2:17 module-error: Unexpected token");
@@ -215,7 +215,7 @@ fn a_common_js_module_is_an_error_at_its_import() {
         let index = "import x from \"old/a\";\nexport default x;\n";
         let mut all = vec![("index.ts", index), ("node_modules/old/package.json", manifest)];
         all.extend_from_slice(files);
-        Repository::new(&all).error()
+        Project::new(&all).error()
     };
     let expected =
         "index.ts:1:15 module-error: the package \"old\" is CommonJS: aula loads only ES modules";
@@ -232,7 +232,7 @@ fn a_common_js_module_is_an_error_at_its_import() {
     // A script that uses none of the names of CommonJS is an ES module with no exports.
     let index = "import \"./plain.js\";\nexport default globalThis.plain;\n";
     let files = [("index.ts", index), ("plain.js", "globalThis.plain = 1;\n")];
-    assert_eq!(Repository::new(&files).run("return await load()"), "1");
+    assert_eq!(Project::new(&files).run("return await load()"), "1");
 }
 
 #[test]
@@ -245,7 +245,7 @@ fn an_import_cannot_leave_the_folder_of_aula_json() {
         ("wrong", outside),
     ] {
         let index = format!("export {{ default }} from \"{name}\";\n");
-        let mut repository = Repository::new(&[
+        let mut project = Project::new(&[
             ("in/index.ts", &index),
             ("in/aula.json", project::PROJECT[0].1),
             ("in/theme.ts", project::PROJECT[1].1),
@@ -253,11 +253,8 @@ fn an_import_cannot_leave_the_folder_of_aula_json() {
             ("node_modules/wrong/package.json", "{ \"main\": \"../../out.ts\" }"),
             ("node_modules/kit/package.json", "{}"),
         ]);
-        repository.folder = "in";
-        assert_eq!(
-            repository.error(),
-            format!("in/index.ts:1:25 import-outside: \"{name}\" {what}")
-        );
+        project.folder = "in";
+        assert_eq!(project.error(), format!("in/index.ts:1:25 import-outside: \"{name}\" {what}"));
     }
 }
 
@@ -275,7 +272,7 @@ fn a_package_is_found_as_node_finds_it() {
             (&format!("{folder}/{file}"), module),
             (&format!("{folder}/{}", beside.display()), "export default \"found it\";\n"),
         ];
-        Repository::new(&files)
+        Project::new(&files)
     };
     let subpath = r#"{ "exports": { ".": "./index.js", "./runtime": { "types": "./r.d.ts", "import": "./esm/runtime.js" } } }"#;
     let list = r#"{ "exports": { ".": ["./first.js", "./second.js"] } }"#;
@@ -285,8 +282,8 @@ fn a_package_is_found_as_node_finds_it() {
         ("plain", "plain", r#"{ "main": "./main.mjs" }"#, "main.mjs"),
         ("path", "path/a.js", "{}", "a.js"),
     ] {
-        let repository = of(name, import, manifest, file);
-        assert_eq!(repository.run("return await load()"), "found it", "{name}");
+        let project = of(name, import, manifest, file);
+        assert_eq!(project.run("return await load()"), "found it", "{name}");
     }
     for (name, manifest, expected) in [
         ("empty", "{}", "node_modules/empty/package.json gives no target for \".\""),
@@ -306,7 +303,7 @@ fn only_a_file_that_an_import_loaded_is_media() {
     let index = "import logo from \"./pictures/logo.svg\";\nexport default logo;\n";
     let files =
         [("index.ts", index), ("pictures/logo.svg", "<svg/>"), ("pictures/other.svg", "<svg/>")];
-    let ran = Repository::new(&files).run(
+    let ran = Project::new(&files).run(
         "const { file } = await load();
         const { project } = host;
         const text = new TextDecoder().decode(project.readMedia(file));
@@ -324,7 +321,7 @@ export default (): never => {
   const a: A = { a: \"é\" }; throw new Error(a.a);
 };
 ";
-    let ran = Repository::new(&[("index.ts", index)]).run(
+    let ran = Project::new(&[("index.ts", index)]).run(
         "const fail = await load();
         try { fail(); } catch (error) {
             const [, line, col] = /tree:...index.ts:(\\d+):(\\d+)/.exec(error.stack);

@@ -4,7 +4,7 @@
 // with a bound (an engine limit), the point just above the limit and the text of the limit's
 // error. Refer to README.md, "The stress bench".
 //
-// It is the code of a video: stress-repository.ts copies it into the repository of a point.
+// It is the code of a video: stress-project.ts copies it into the project of a point.
 import { type AulaChapter, embed, m, paragraph, say, show, type Asset, type SayTimelineItem } from "@beff/aula";
 
 type TimelineItems = ReturnType<Parameters<typeof AulaChapter>[0]["timeline"]>;

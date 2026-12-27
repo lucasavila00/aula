@@ -8,7 +8,7 @@ use std::sync::mpsc::{Receiver, Sender, channel};
 use std::thread;
 
 use aula_site::modules::TypesVideos;
-use aula_site::repository::ENTRY;
+use aula_site::project::ENTRY;
 
 use super::client::{Open, Tsc};
 use super::{Check, Question};

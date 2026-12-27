@@ -1,4 +1,4 @@
-//! The one path arithmetic for the paths of a repository (`repository::declared`, and `part-findings` of
+//! The one path arithmetic for the paths of a project (`project::declared`, and `part-findings` of
 //! the engine): absolute POSIX paths as `/a/b/c`, with `.` and `..` resolved. The shell reads and writes
 //! the files; the rules that name them stay here.
 
@@ -49,16 +49,16 @@ mod tests {
     fn resolve_gives_an_absolute_normal_path() {
         assert_eq!(resolve("/work", "out/video.mp4"), "/work/out/video.mp4");
         assert_eq!(resolve("/work", "/abs/clip.mp4"), "/abs/clip.mp4");
-        assert_eq!(resolve("/repo", "./fixtures/../fixtures/a.ts"), "/repo/fixtures/a.ts");
-        assert_eq!(resolve("/repo/", "a.ts"), "/repo/a.ts");
+        assert_eq!(resolve("/work", "./fixtures/../fixtures/a.ts"), "/work/fixtures/a.ts");
+        assert_eq!(resolve("/work/", "a.ts"), "/work/a.ts");
     }
 
     #[test]
     fn relative_walks_up_from_the_common_folder() {
-        assert_eq!(relative("/repo", "/repo/fixtures/a.ts"), "fixtures/a.ts");
-        assert_eq!(relative("/repo/fixtures", "/repo/fixtures/a.ts"), "a.ts");
-        assert_eq!(relative("/repo/fixtures", "/repo/a.ts"), "../a.ts");
-        assert_eq!(relative("/repo/a", "/repo/a"), "");
-        assert_eq!(relative("/repo/a/b", "/repo/a/c/d"), "../c/d");
+        assert_eq!(relative("/work", "/work/fixtures/a.ts"), "fixtures/a.ts");
+        assert_eq!(relative("/work/fixtures", "/work/fixtures/a.ts"), "a.ts");
+        assert_eq!(relative("/work/fixtures", "/work/a.ts"), "../a.ts");
+        assert_eq!(relative("/work/a", "/work/a"), "");
+        assert_eq!(relative("/work/a/b", "/work/a/c/d"), "../c/d");
     }
 }

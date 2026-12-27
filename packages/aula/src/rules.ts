@@ -18,7 +18,7 @@ import type {
   Pace,
   PictureFact,
   RegionFact,
-  RepositoryFacts,
+  ProjectFacts,
   SceneWeight,
   StageFacts,
   TextFact,
@@ -87,7 +87,7 @@ export interface Stage {
 export interface ChapterFacts extends RawChapterText {
   number: number;
   count: number;
-  /** True when `path`, from the repository (the folder of `aula.json` in the CLI), is a file
+  /** True when `path`, from the project (the folder of `aula.json` in the CLI), is a file
    * (`Host.exists`). */
   exists(path: string): boolean;
 }
@@ -105,7 +105,7 @@ export function endsSentence(say: RawParagraphText["says"][number]): boolean {
   return engine().endsSentence(say.text);
 }
 
-/** True when `path` matches the glob pattern `pattern`, for a rule of the files of the repository:
+/** True when `path` matches the glob pattern `pattern`, for a rule of the files of the project:
  * `*` is any text in one name, `**` is any folders, `?` is one character, `[a-z]` is one character
  * of a set, and `{a,b}` is one of its parts. */
 export function matchesGlob(pattern: string, path: string): boolean {
@@ -155,11 +155,11 @@ export interface Hooks {
   timedMove?: ((move: TimedMove, report: Report) => void) | null | undefined;
   /** The narrator's clock: one call for each chapter (not the title card). */
   timedChapter?: ((chapter: TimedChapter, report: Report) => void) | null | undefined;
-  /** `aula check`: one call with the videos of the repository. */
+  /** `aula check`: one call with the videos of the project. */
   playlist?: ((videos: readonly VideoFacts[], report: Report) => void) | null | undefined;
-  /** `aula check` of whole videos (no chapter numbers): one call with the files of the repository, its
+  /** `aula check` of whole videos (no chapter numbers): one call with the files of the project, its
    * modules and their imports. Give a finding the `place` of its file, module or import. */
-  repository?: ((repository: RepositoryFacts, report: Report) => void) | null | undefined;
+  project?: ((project: ProjectFacts, report: Report) => void) | null | undefined;
 }
 
 /** The severity of a rule or of its setting: `"off"` removes the rule, `"warn"` reports its
@@ -199,11 +199,11 @@ export interface Rule<Options extends object = object> {
    * `"off"` (the run skips the rule). */
   readonly severity?: RuleSeverity | null | undefined;
   readonly options: Options;
-  /** The option defaults for a narration language: the language of the repository's `aula.json` picks
+  /** The option defaults for a narration language: the language of the project's `aula.json` picks
    * one. An option given in the theme wins for every language. */
   readonly languages?: Partial<Record<NarrationLanguage, Partial<Options>>> | null | undefined;
   /** aula calls it one time for each pass of a chapter (the order pass, the clock) and one time for
-   * the playlist hook and for the repository hook. A rule that remembers something between two hooks keeps it in the closure. */
+   * the playlist hook and for the project hook. A rule that remembers something between two hooks keeps it in the closure. */
   create(options: Options): Hooks;
 }
 
@@ -428,23 +428,23 @@ export function rulesOf(
   return Object.fromEntries(rules);
 }
 
-/** The findings of the `repository` hooks of the rules of `rules`, in the narration `language` of the
- * repository. It asks for the facts (`read`) only when a rule has the hook. */
-export async function repositoryFindings(
+/** The findings of the `project` hooks of the rules of `rules`, in the narration `language` of the
+ * project. It asks for the facts (`read`) only when a rule has the hook. */
+export async function projectFindings(
   rules: Readonly<Record<string, Rule>>,
   language: NarrationLanguage,
-  read: () => Promise<RepositoryFacts>,
+  read: () => Promise<ProjectFacts>,
 ): Promise<Diagnostic[]> {
   const run = new Run(rules, undefined, language);
-  if (run.has("repository")) {
+  if (run.has("project")) {
     const facts = await read();
-    run.call("repository", undefined, (hooks, report) => hooks.repository?.(facts, report));
+    run.call("project", undefined, (hooks, report) => hooks.project?.(facts, report));
   }
   return run.findings.list;
 }
 
 /** The findings of the `playlist` hooks of the rules of `rules` on the videos of a checked folder,
- * in the narration `language` of the repository. Each finding gives its place (`at`). */
+ * in the narration `language` of the project. Each finding gives its place (`at`). */
 export function playlistFindings(
   rules: Readonly<Record<string, Rule>>,
   videos: readonly VideoFacts[],

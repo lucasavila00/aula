@@ -65,7 +65,7 @@ impl Severity {
 /// A place in a file: `packages/aula/…/chapter.js:42:9`. `col` 0 means the whole line.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Default, Serialize, Deserialize)]
 pub struct Location {
-    /// The file, relative to the repository.
+    /// The file, relative to the project.
     pub file: String,
     /// The line, from 1.
     pub line: u32,

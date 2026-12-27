@@ -1,5 +1,5 @@
 // The errors of a wrong command, the snapshot of a build for a server, and the cache of the times. check.test.ts has
-// the findings of a repository. The two files run at the same time. The tests of crates/aula-site have the other errors
+// the findings of a project. The two files run at the same time. The tests of crates/aula-site have the other errors
 // of the fields of aula.json.
 import * as fs from "node:fs/promises";
 import path from "node:path";
@@ -9,17 +9,17 @@ import { expect, test } from "vitest";
 
 import { copiedFixture } from "../copied-fixture.ts";
 import { aula, cachesWith, NO_PROGRAMS, type Ran, ROOT, said, temporary, writeFiles } from "./run.ts";
-import { aulaJson, CHAPTER, NO_THEME, ONE_CHAPTER, videoModule, writtenRepository } from "./written.ts";
+import { aulaJson, CHAPTER, NO_THEME, ONE_CHAPTER, videoModule, writtenProject } from "./written.ts";
 
 const newCache = await cachesWith("en");
 
 const FINDINGS = path.join(ROOT, "packages/aula-cli/test/fixtures/findings");
 
 test(
-  "a wrong repository or a wrong argument stops the command with its fix",
+  "a wrong project or a wrong argument stops the command with its fix",
   { tags: ["program"], timeout: 30_000 },
   async () => {
-    await using wrong = await writtenRepository({
+    await using wrong = await writtenProject({
       "none/readme.txt": "",
       "no-entry/aula.json": aulaJson({}),
       "extra/aula.json": aulaJson({ extra: 1 }),
@@ -38,11 +38,11 @@ test(
     });
     const lines = async (...args: string[]): Promise<string> =>
       `$ aula ${args.join(" ")}\n${said(await wrong.run(args))}`;
-    const inFindings = ["--repository", path.relative(wrong.cwd, FINDINGS)];
+    const inFindings = ["--project", path.relative(wrong.cwd, FINDINGS)];
     const texts: string[] = [];
     const folders = ["none", "no-entry", "extra", "not-entry"];
     for (const folder of [...folders, "no-default-entry", "no-default-theme", "not-theme"])
-      texts.push(await lines("check", "--repository", folder));
+      texts.push(await lines("check", "--project", folder));
     for (const args of [
       ["check", "1"],
       ["check", "--video", "nobody"],
@@ -52,12 +52,12 @@ test(
     // An open move stops an export before the narration.
     const fixtures = path.relative(wrong.cwd, path.join(ROOT, "fixtures"));
     texts.push(
-      (await lines("export", "out/a.mp4", "--video", "first-video-draft", "--repository", fixtures)).replaceAll(
+      (await lines("export", "out/a.mp4", "--video", "first-video-draft", "--project", fixtures)).replaceAll(
         fixtures,
         "<fixtures>",
       ),
     );
-    await expect(texts.join("\n").replaceAll(wrong.cwd, "<repository>")).toMatchFileSnapshot(
+    await expect(texts.join("\n").replaceAll(wrong.cwd, "<project>")).toMatchFileSnapshot(
       "__snapshots__/wrong-commands.txt",
     );
   },
@@ -68,7 +68,7 @@ test(
   { tags: ["program"], timeout: 30_000 },
   async () => {
     await using temp = await temporary();
-    const cwd = temp.at("repository");
+    const cwd = temp.at("project");
     await copiedFixture("image-scene", cwd, path.join(cwd, "shared/example-kit"));
     const theme = 'export { theme as default } from "./shared/example-kit/index.ts";\n';
     await writeFiles(cwd, { "aula.json": aulaJson({}), "theme.ts": theme });
@@ -127,7 +127,7 @@ test(
 );
 
 test("the times of the sentences stay in the asset cache", { tags: ["program"], timeout: 30_000 }, async () => {
-  await using one = await writtenRepository({
+  await using one = await writtenProject({
     "aula.json": aulaJson({}),
     "theme.ts": NO_THEME,
     "index.ts": videoModule("one", ONE_CHAPTER),

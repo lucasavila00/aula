@@ -1,4 +1,4 @@
-//! The build runner of aula-cloud: makes the site of a commit with the aula program that the repository
+//! The build runner of aula-cloud: makes the site of a commit with the aula program that the project
 //! pins.
 //!
 //! It is a separate crate because it is only the build. It has no HTTP server, no database and no queue:
@@ -48,10 +48,10 @@
 //! | --- | --- |
 //! | `git checkout` | Writes the files of the commit in the work folder. |
 //! | `npm ci` | Gets each package of `package-lock.json` from npm, checks its `integrity` and unpacks it. There is no npm and no Node, and no install script runs. |
-//! | `aula program` | Gets the program of the version from its npm package and checks the `integrity` of the registry. It never takes the program from the packages of the repository. The server keeps each program: a second build of the same version downloads nothing. A program that is not there is downloaded again. |
+//! | `aula program` | Gets the program of the version from its npm package and checks the `integrity` of the registry. It never takes the program from the packages of the project. The server keeps each program: a second build of the same version downloads nothing. A program that is not there is downloaded again. |
 //! | `aula check`, `aula build` | Runs `aula build`. The program gives the time of the two parts. |
 //! | `narration` | Runs `aula narrate`. |
-//! | `aula mix` | Runs `aula mix` in the repository, with a copy of the speech of the server. |
+//! | `aula mix` | Runs `aula mix` in the project, with a copy of the speech of the server. |
 //!
 //! ## The lines
 //!
@@ -71,9 +71,9 @@
 //!
 //! `aula build` and `aula mix` run the code of the videos. The runner starts them as child processes with an empty
 //! environment, and with `--isolation sandbox --cloud <origin of the server>`. The code then reaches the folder of the
-//! repository, the temporary folder of the command and that origin, and nothing else. It also reads the asset cache of
+//! project, the temporary folder of the command and that origin, and nothing else. It also reads the asset cache of
 //! the build, which only aula itself writes ([ADR 45](../../docs/adr/45-files-of-the-cli-and-the-cloud.md)).
-//! So the folders that these commands write are in the folder of the repository: `dist`, `aula-thumbnails` and
+//! So the folders that these commands write are in the folder of the project: `dist`, `aula-thumbnails` and
 //! `aula-mix`. The runner removes what a commit has there.
 //!
 //! Native code of aula writes the files that come back, and gives each file of `aula mix` the SHA-256 of its bytes as its
@@ -126,7 +126,7 @@ pub use work::Work;
 
 use steps::Steps;
 
-/// npm's registry. It has the packages of a repository, and the program and the player of each version of aula.
+/// npm's registry. It has the packages of a project, and the program and the player of each version of aula.
 pub const REGISTRY: &str = "https://registry.npmjs.org/";
 
 /// What is the same for each build of a server.
@@ -140,7 +140,7 @@ pub struct Install {
     pub programs: PathBuf,
     /// The origin of the web app. It serves the CDN files at `/aula-cdn/<key>`.
     pub app: Url,
-    /// The language of the repositories that the server builds.
+    /// The language of the projects that the server builds.
     pub language: NarrationLanguage,
 }
 
@@ -209,25 +209,25 @@ async fn site(
     work: &Work,
     steps: &mut Steps<impl FnMut(Event<'_>) + Send>,
 ) -> Result<Site, Failure> {
-    let repository = work.path().join(run::REPOSITORY);
+    let project = work.path().join(run::PROJECT);
     steps.start(Step::GitCheckout);
-    source::checkout(commit, work, &repository, &mut |line| steps.say(line)).await?;
+    source::checkout(commit, work, &project, &mut |line| steps.say(line)).await?;
     let (app, language) = (install.app.clone(), install.language);
-    let from = repository.clone();
+    let from = project.clone();
     work.blocking(move || source::check(&app, language, &from)).await?;
     steps.start(Step::NpmCi);
-    packages::install(install, work, &repository, &mut |line| steps.say(line)).await?;
-    let from = repository.clone();
+    packages::install(install, work, &project, &mut |line| steps.say(line)).await?;
+    let from = project.clone();
     let version = work.blocking(move || source::version(&from)).await?;
     steps.start(Step::AulaProgram);
     let program = program::program(install, &version, work, &mut |line| steps.say(line)).await?;
     steps.start(Step::AulaBuild);
     let mut say = |line: &str| steps.say(line);
-    let mut metadata = run::build(install, &program, work, &repository, &mut say).await?;
+    let mut metadata = run::build(install, &program, work, &project, &mut say).await?;
     steps.phases(metadata.times());
     steps.warnings = metadata.take_warnings();
     let metadata = metadata.built(&version)?;
-    let folder = repository.join(run::SITE);
+    let folder = project.join(run::SITE);
     Ok(Site { folder, metadata, program, work: work.clone() })
 }
 

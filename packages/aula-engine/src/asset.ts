@@ -10,7 +10,7 @@
 // are the loader of the aula program (crates/aula-runtime/src/load.rs, which has the errors of an import)
 // and the plugin of the tests.
 //
-// The host names the file from the repository of the run (`Host.name`), and reads it by the name of the loader (`Host.media`).
+// The host names the file from the project of the run (`Host.name`), and reads it by the name of the loader (`Host.media`).
 // `resolveAsset` has the engine check the kind and the size of the file for its use (`check-file`)
 // before the read; each of its errors is at the line of the use.
 
@@ -92,10 +92,10 @@ interface AssetHost {
   media?: ((path: string) => MediaSource | undefined | null) | null | undefined;
 }
 
-/** A resolved file: its path from the repository of the run, and its bytes. */
+/** A resolved file: its path from the project of the run, and its bytes. */
 export interface ResolvedAsset {
-  /** The path from the repository of the run (`node_modules/<name>/…` for a file of a package outside
-   * the repository). */
+  /** The path from the project of the run (`node_modules/<name>/…` for a file of a package outside
+   * the project). */
   readonly path: string;
   read(): Uint8Array;
   /** `d`, an error of this file that the engine found (with no place), at the line of the use. */
@@ -131,7 +131,7 @@ function frameOf(host: AssetHost, call: Error): { frame: Frame; name: string } |
   return undefined;
 }
 
-/** The name of the file of `value` from the repository of the run, for a message: the value itself as a
+/** The name of the file of `value` from the project of the run, for a message: the value itself as a
  * string when it is not an asset. */
 export function assetName(host: Pick<AssetHost, "name">, value: unknown): string {
   return isAsset(value) ? (host.name(value.file) ?? value.file) : String(value);

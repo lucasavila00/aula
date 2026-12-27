@@ -20,7 +20,7 @@ use aula_site::catalog::known_voice;
 use aula_site::out::{self, earlier_files_in, site_line, site_out};
 use aula_site::paths::resolve;
 use aula_site::{
-    BuiltVideo, CopyFile, FileRepository, SavedVideos, SiteBuilt, SiteContent, SiteFilesOptions,
+    BuiltVideo, CopyFile, FileSource, SavedVideos, SiteBuilt, SiteContent, SiteFilesOptions,
     SiteHost, SiteSource, SiteSourceVideo, site_files,
 };
 use serde::Deserialize;
@@ -207,10 +207,8 @@ impl Checking {
                 SiteContent::Saved(name) => return Ok(Content::Saved(name)),
                 SiteContent::Text(text) => text.into_bytes(),
                 SiteContent::Hosted(file) => self.hosted(vec![file])?.remove(0),
-                SiteContent::Copy(CopyFile { source: FileRepository::Page, file }) => {
-                    of_page(&file)?
-                }
-                SiteContent::Copy(CopyFile { source: FileRepository::Repository, file }) => {
+                SiteContent::Copy(CopyFile { source: FileSource::Page, file }) => of_page(&file)?,
+                SiteContent::Copy(CopyFile { source: FileSource::Project, file }) => {
                     let clip = options.media.iter().find(|(name, _)| *name == file);
                     let clip = clip.map(|(_, bytes)| bytes.clone());
                     clip.ok_or_else(|| Failed::Isolate(format!("no bytes of {file}")))?

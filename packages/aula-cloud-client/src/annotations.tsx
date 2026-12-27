@@ -38,7 +38,7 @@ function FileLink({
   const { file } = finding;
   if (file == null) return null;
   const text = findingFile(finding);
-  // The repository has no packages.
+  // The project has no packages.
   if (file.startsWith("node_modules/")) return <span className="font-mono text-[13px]">{text}</span>;
   return (
     <Link
@@ -134,7 +134,7 @@ function Warnings({
           codeMode={codeMode}
           finding={finding}
           // A group has its name above.
-          place={findingPlace(finding) ?? (groups.length === 0 ? "repository" : null)}
+          place={findingPlace(finding) ?? (groups.length === 0 ? "project" : null)}
         />
       ))}
     </ul>
@@ -163,7 +163,7 @@ function Warnings({
                 {WARNING}
                 <span className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2 wrap-anywhere">
                   <span className="font-mono text-[13px] text-kumo-strong">{rule}</span>{" "}
-                  <span className="text-kumo-subtle">{video ?? "repository"}</span>
+                  <span className="text-kumo-subtle">{video ?? "project"}</span>
                 </span>
                 <span className="flex-none text-kumo-subtle tabular-nums">{count}</span>
               </Collapsible.Trigger>

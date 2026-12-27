@@ -179,14 +179,14 @@ test("two engine clients one after the other run chapters with objects of their 
   {
     await using _run = await videoRun(first);
     loaded = await loadFixture(first, path.join(ROOT, "fixtures"), "two-columns");
-    const errors = checkChapter(loaded.project, 1, { host: loaded.host })
+    const errors = checkChapter(loaded.video, 1, { host: loaded.host })
       .diagnostics.filter((d) => d.severity === "error")
       .map((d) => d.message);
     expect(errors).toEqual([]);
   }
   {
     await using _run = await videoRun(second);
-    const errors = checkChapter(loaded.project, 1, { host: loaded.host })
+    const errors = checkChapter(loaded.video, 1, { host: loaded.host })
       .diagnostics.filter((d) => d.severity === "error")
       .map((d) => d.message);
     expect(errors).toEqual([]);

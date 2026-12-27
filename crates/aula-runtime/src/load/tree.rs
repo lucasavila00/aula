@@ -1,4 +1,4 @@
-//! The files of the loader: the tree of the repository, and what an import names in it.
+//! The files of the loader: the tree of the project, and what an import names in it.
 
 use std::io;
 use std::path::{Path, PathBuf};
@@ -10,14 +10,14 @@ use aula_site::modules::{
     folder_of, in_folder, in_package, is_known_file, is_relative, join, missing_file, outside_file,
     outside_import, package_file, package_of, unknown_file,
 };
-use aula_site::repository::ENTRY;
+use aula_site::project::ENTRY;
 use serde::Deserialize;
 use serde_json::Value;
 
 use super::Input;
 use crate::{Files, Kind};
 
-/// The files of a repository and of its packages, and its modules that are no files.
+/// The files of a project and of its packages, and its modules that are no files.
 pub struct Tree {
     files: Arc<dyn Files>,
     pub input: Input,

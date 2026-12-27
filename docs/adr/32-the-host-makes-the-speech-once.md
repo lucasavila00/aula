@@ -4,7 +4,7 @@
 
 `aula build` records the text of each sentence. The host combines it with each prebuilt voice of its video: this gives the name of each speech ([ADR 59](59-speech-is-one-sentence.md)). See [Build and play](../contracts/build-play.md) for the hash, the command, the host data and the player rules.
 
-aula-cloud looks in its stored files first. For the missing sentences only, it runs `aula narrate`, with the aula that the repository installed. With no missing sentence, it does not run.
+aula-cloud looks in its stored files first. For the missing sentences only, it runs `aula narrate`, with the aula that the project installed. With no missing sentence, it does not run.
 
 `aula narrate` speaks a voice of aula itself. For another voice, it asks the host for the speech of one sentence at a time, and the host chooses the model and speaker by the voice id. A failure of the speech fails the build.
 
@@ -20,7 +20,7 @@ The player of such a site is [prebuilt](64-a-player-is-dynamic-or-prebuilt.md).
 
 ## The speech service
 
-`aula narrate` runs no code of the repository. It gets the speech from a port of the server's container that is open only while it runs. The code of a repository runs in `aula build` and `aula mix`, which can send a request only to the app ([ADR 45](45-files-of-the-cli-and-the-cloud.md)). Thus it cannot make free speech, and it cannot store audio.
+`aula narrate` runs no code of the project. It gets the speech from a port of the server's container that is open only while it runs. The code of a project runs in `aula build` and `aula mix`, which can send a request only to the app ([ADR 45](45-files-of-the-cli-and-the-cloud.md)). Thus it cannot make free speech, and it cannot store audio.
 
 ## Why
 

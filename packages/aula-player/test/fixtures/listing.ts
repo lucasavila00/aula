@@ -1,5 +1,5 @@
 // What a site lists (`Listing` of aula-engine), for the tests: a video, a playlist, and a site whose
-// root is one playlist (the shape of a repository that exports an `AulaPlaylist`) or a library of playlists.
+// root is one playlist (the shape of a project that exports an `AulaPlaylist`) or a library of playlists.
 
 import type { Listing, Playlist, Video } from "aula-engine";
 

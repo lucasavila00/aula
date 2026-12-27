@@ -1,4 +1,4 @@
-// `aula check` and `aula timeline`: the findings of a repository. short-output.test.ts has the text of a timeline
+// `aula check` and `aula timeline`: the findings of a project. short-output.test.ts has the text of a timeline
 // with no error. snapshot.test.ts has the errors of a command, the snapshot of a build.
 import * as fs from "node:fs/promises";
 import path from "node:path";
@@ -6,7 +6,7 @@ import path from "node:path";
 import { expect, test } from "vitest";
 
 import { aula, cachesWith, NO_PROGRAMS, ROOT, said, temporary } from "./run.ts";
-import { aulaJson, CHAPTER, NO_THEME, ONE_CHAPTER, thumbnailWith, videoModule, writtenRepository } from "./written.ts";
+import { aulaJson, CHAPTER, NO_THEME, ONE_CHAPTER, thumbnailWith, videoModule, writtenProject } from "./written.ts";
 
 const newCache = await cachesWith("en");
 
@@ -31,7 +31,7 @@ test("check gives a new linkId for one that is missing or wrong", { tags: ["prog
     copy: 'linkId: "3q2-7wAAECk0NTY3ODkxMg",',
   };
   const ids = Object.keys(linkIds);
-  await using written = await writtenRepository({
+  await using written = await writtenProject({
     "aula.json": aulaJson({ cloud: "https://videos.example.com" }),
     "theme.ts": NO_THEME,
     "index.ts": `import { AulaPlaylist } from "@beff/aula";
@@ -64,7 +64,7 @@ export default AulaPlaylist({ id: "all", title: "All", videos: [${ids.join(", ")
       3:16 error[link-id-duplicate]: the videos first and copy have the same linkId: a link opens one video
            fix: in the video that is the copy, write this line: linkId: "<new>",
     copy: 1 error, 0 warnings, 0 open moves, 0 notes
-    repository: 4 videos, 3 errors, 0 warnings, 0 open moves, 0 notes
+    project: 4 videos, 3 errors, 0 warnings, 0 open moves, 0 notes
     next: fix the first error of each file, then run aula check --video missing
     exit 1
     "
@@ -89,7 +89,7 @@ test(
   { tags: ["program"], timeout: 10_000 },
   async () => {
     const ids = ["no-file", "not-a-module", "not-parsed", "static", "drawn", "linked", "kit", "good"];
-    await using loaded = await writtenRepository({
+    await using loaded = await writtenProject({
       "aula.json": aulaJson({}),
       "theme.ts": NO_THEME,
       "index.ts": `import { AulaPlaylist } from "@beff/aula";
@@ -158,7 +158,7 @@ export default AulaPlaylist({ id: "all", title: "All", videos: [${ids.map((_, i)
       good/chapter.ts
         11:9 warning[test-warning]: a warning of a move
       good: 0 errors, 1 warning, 0 open moves, 0 notes
-      repository: 8 videos, 6 errors, 4 warnings, 0 open moves, 0 notes
+      project: 8 videos, 6 errors, 4 warnings, 0 open moves, 0 notes
       next: fix the first error of each file, then run aula check --video no-file
       exit 1
       "
@@ -179,7 +179,7 @@ test(
   "a type error of an imported file stops check and build at its line",
   { tags: ["program"], timeout: 10_000 },
   async () => {
-    await using typed = await writtenRepository({
+    await using typed = await writtenProject({
       "aula.json": aulaJson({}),
       "theme.ts": NO_THEME,
       // aula does not read it.
@@ -258,7 +258,7 @@ test(
   "a type error of a chapter stops only a command that loads the chapter",
   { tags: ["program"], timeout: 10_000 },
   async () => {
-    await using typed = await writtenRepository({
+    await using typed = await writtenProject({
       "aula.json": aulaJson({}),
       "theme.ts": NO_THEME,
       "index.ts": videoModule("one", {
@@ -314,7 +314,7 @@ test(
   "a type error of the entry is before the error of its code, and before a command of the title card",
   { tags: ["program"], timeout: 10_000 },
   async () => {
-    await using typed = await writtenRepository({
+    await using typed = await writtenProject({
       "aula.json": aulaJson({}),
       "theme.ts": NO_THEME,
       "index.ts": videoModule("one", { ...ONE_CHAPTER, head: 'import { m } from "@beff/aula";\nm.Sqare();' }),
@@ -344,7 +344,7 @@ test(
       expect(await typed.run(args)).toEqual({ ...wrong, files: new Map() });
     expect(said(await typed.run(["check", "0", "--json"]))).toMatchInlineSnapshot(`
       "{
-        "name": "repository",
+        "name": "project",
         "errors": 1,
         "warnings": 0,
         "openMoves": 0,
@@ -382,7 +382,7 @@ console.log("the entry");
 console.error("a warning");
 export default AulaPlaylist({ id: "all", title: "All", videos: [one, two] });
 `;
-    await using typed = await writtenRepository({
+    await using typed = await writtenProject({
       "aula.json": aulaJson({}),
       "theme.ts": NO_THEME,
       "index.ts": entry,
@@ -419,7 +419,7 @@ test(
   "a chapter with a type error prints nothing, also when it never ends, and the command saves nothing",
   { tags: ["program"], timeout: 10_000 },
   async () => {
-    await using typed = await writtenRepository({
+    await using typed = await writtenProject({
       "aula.json": aulaJson({}),
       "theme.ts": NO_THEME,
       "index.ts": videoModule("one", ONE_CHAPTER),
@@ -448,7 +448,7 @@ test(
 );
 
 test("the types of a JavaScript file are not checked", { tags: ["program"], timeout: 10_000 }, async () => {
-  await using script = await writtenRepository({
+  await using script = await writtenProject({
     "aula.json": aulaJson({}),
     "theme.ts": NO_THEME,
     "index.ts": videoModule("one", { ...ONE_CHAPTER, chapters: '() => import("./chapter.js")' }),
@@ -478,7 +478,7 @@ test(
       "",
     );
     const lexicon = 'Vrelkin: { say: "vrélquin" }, nginx: { say: "engine xis" }';
-    await using repository = await writtenRepository({
+    await using project = await writtenProject({
       "aula.json": aulaJson({ language: "pt-BR" }),
       "theme.ts": NO_THEME,
       "index.ts": `import { AulaPlaylist } from "@beff/aula";
@@ -491,13 +491,13 @@ export default AulaPlaylist({ id: "all", title: "All", videos: [guessed, read] }
       "read/index.ts": portugueseVideo("read", `theme: { narration: { lexicon: { ${lexicon} } } },`),
       "read/chapter.ts": chapter,
     });
-    expect(said(await repository.run(["check"]))).toMatchInlineSnapshot(`
+    expect(said(await project.run(["check"]))).toMatchInlineSnapshot(`
       "guessed/chapter.ts
         8 note[unknown]: "Vrelkin": aula does not know it, and guesses how it sounds
           fix: write it as it sounds, in words: { say: "…" }, with pronounce or in the video lexicon
         8 note[unsure]: "nginx": aula is not sure how it sounds here
       guessed: 0 errors, 0 warnings, 0 open moves, 2 notes
-      repository: 2 videos, 0 errors, 0 warnings, 0 open moves, 2 notes
+      project: 2 videos, 0 errors, 0 warnings, 0 open moves, 2 notes
       next: aula timeline --video guessed
       exit 0
       "
@@ -515,7 +515,7 @@ test(
       'A file named "${pronounce("_", { say: "init" })}", and the rest.',
       "A file named __, and the rest.",
     ];
-    await using signs = await writtenRepository({
+    await using signs = await writtenProject({
       "aula.json": aulaJson({}),
       "theme.ts": NO_THEME,
       "index.ts": videoModule("one", ONE_CHAPTER),
@@ -544,7 +544,7 @@ test(
     // 16 words: the limit of words does not find it.
     const long =
       "Internationalization specialists systematically misunderstood extraordinarily sophisticated telecommunications infrastructure responsibilities, notwithstanding comprehensive interdisciplinary documentation requirements concerning administrative authorization.";
-    await using written = await writtenRepository({
+    await using written = await writtenProject({
       "aula.json": aulaJson({}),
       "theme.ts": NO_THEME,
       "index.ts": videoModule("one", ONE_CHAPTER).replace("The video one", long),
@@ -568,7 +568,7 @@ test(
   "warningsAreErrors of aula.json makes each warning of a check an error, and no note",
   { tags: ["program"], timeout: 10_000 },
   async () => {
-    await using strict = await writtenRepository({
+    await using strict = await writtenProject({
       "aula.json": aulaJson({ warningsAreErrors: true }),
       "theme.ts": NO_THEME,
       "index.ts": videoModule("one", ONE_CHAPTER),
@@ -586,9 +586,9 @@ test(
   },
 );
 
-/** A repository of one video whose move runs `move`. */
+/** A project of one video whose move runs `move`. */
 const moving = (move: string) =>
-  writtenRepository({
+  writtenProject({
     "aula.json": aulaJson({}),
     "theme.ts": NO_THEME,
     "index.ts": videoModule("stops", ONE_CHAPTER),
@@ -703,7 +703,7 @@ test(
   { tags: ["program"], timeout: 10_000 },
   async () => {
     const three = ["a", "b", "c"].map((name) => `() => import("./${name}.ts")`).join(", ");
-    await using repository = await writtenRepository({
+    await using project = await writtenProject({
       "aula.json": aulaJson({}),
       "theme.ts": NO_THEME,
       "index.ts": `import { AulaPlaylist } from "@beff/aula";
@@ -721,7 +721,7 @@ export default AulaPlaylist({ id: "all", title: "All", videos: [stops, goes] });
       "goes/b.ts": writes("e", 10),
       "goes/c.ts": writes("f", 1),
     });
-    const { code, stdout, stderr } = await repository.run(["check"]);
+    const { code, stdout, stderr } = await project.run(["check"]);
     expect(code).toBe(1);
     expect(stdout.replaceAll(/panicked at \S+/g, "panicked at <rust>")).toMatchInlineSnapshot(`
       "a
@@ -743,7 +743,7 @@ export default AulaPlaylist({ id: "all", title: "All", videos: [stops, goes] });
       goes/c.ts
         11:85 warning[test-warning]: f
       goes: 0 errors, 3 warnings, 0 open moves, 0 notes
-      repository: 2 videos, 1 error, 3 warnings, 0 open moves, 0 notes
+      project: 2 videos, 1 error, 3 warnings, 0 open moves, 0 notes
       next: fix the first error of each file, then run aula check --video stops
       "
     `);

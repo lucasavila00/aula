@@ -4,14 +4,14 @@ import { describe, expect, test } from "vitest";
 
 import type { Crash } from "aula-ui/crash";
 import {
-  type RepositoryEffect,
+  type ProjectEffect,
   next,
   type Open,
   start,
   title,
-  type RepositoryState,
-  type RepositoryEvent,
-} from "../src/repository-state.ts";
+  type ProjectState,
+  type ProjectEvent,
+} from "../src/project-state.ts";
 
 const video = (name: string): Video => ({
   id: name,
@@ -44,22 +44,22 @@ const EMPTY = listing("playlist");
 const CRASH: Crash = { message: "boom", place: null, stack: [] };
 const EN_LABELS = (view: ViewName): string => uiStrings("en").views[view];
 
-const listed = (all: Listing, site: string | null | undefined): RepositoryEvent => ({
+const listed = (all: Listing, site: string | null | undefined): ProjectEvent => ({
   type: "listed",
   listing: all,
   site,
 });
 
 /** The state after each event, from `state`. */
-const run = (state: RepositoryState, ...events: RepositoryEvent[]): RepositoryState =>
+const run = (state: ProjectState, ...events: ProjectEvent[]): ProjectState =>
   events.reduce((now, event) => next(now, event, EN_LABELS).state, state);
 
 /** The effects of `event` in `state`. */
-const effects = (state: RepositoryState, event: RepositoryEvent): readonly RepositoryEffect[] =>
+const effects = (state: ProjectState, event: ProjectEvent): readonly ProjectEffect[] =>
   next(state, event, EN_LABELS).effects;
 
 /** `state`, which must be open. */
-const open = (state: RepositoryState): Open => {
+const open = (state: ProjectState): Open => {
   if (state.kind !== "open") throw new Error("the app crashed");
   return state;
 };
@@ -68,7 +68,7 @@ const open = (state: RepositoryState): Open => {
 const chosenB = (): Open => open(run(start(null, "video"), listed(LIBRARY, SITE), { type: "chose", name: "b" }));
 
 /** One state of each kind of list and choice, and the crashed state. */
-const states = (): RepositoryState[] => {
+const states = (): ProjectState[] => {
   const opening = start(null, "video");
   return [opening, start("b", "video"), chosenB(), { kind: "crashed" }];
 };
@@ -77,7 +77,7 @@ const states = (): RepositoryState[] => {
 const opens = (): Open[] => states().filter((state): state is Open => state.kind === "open");
 
 /** Every kind of event. */
-const EVENTS: RepositoryEvent[] = [
+const EVENTS: ProjectEvent[] = [
   listed(TWO, SITE),
   listed(ONE, SITE),
   listed(LIBRARY, SITE),
@@ -90,7 +90,7 @@ const EVENTS: RepositoryEvent[] = [
 
 describe("the rules, for each state and each event", () => {
   test("after a crash, no event changes the state; a later error goes to the bug report", () => {
-    const crashed: RepositoryState = { kind: "crashed" };
+    const crashed: ProjectState = { kind: "crashed" };
     for (const event of EVENTS) {
       const step = next(crashed, event, EN_LABELS);
       expect(step.state).toBe(crashed);
@@ -202,7 +202,7 @@ describe("the title of the page", () => {
 });
 
 describe("the title of the page in Portuguese (#1459)", () => {
-  test("a pt-BR repository titles another view with its Portuguese label; English is the default", () => {
+  test("a pt-BR project titles another view with its Portuguese label; English is the default", () => {
     const strings = uiStrings("pt-BR");
     const labelOf = (view: typeof strings.views extends never ? never : keyof typeof strings.views) =>
       strings.views[view];

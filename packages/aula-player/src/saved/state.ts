@@ -50,7 +50,7 @@ export interface PlayedVideo extends Omit<TimedVideo, "chapters"> {
 /** The fields of a theme that give the video's value of a setting of the player (#1158), and the text of the notice of
  * the video, null for none: the page shows it, and a clip stops above its band. */
 interface PlayerTheme {
-  /** The language of the narration of the video (#1429): the repository's `aula.json` language. */
+  /** The language of the narration of the video (#1429): the project's `aula.json` language. */
   language: NarrationLanguage;
   captions: Theme["captions"];
   notice: string | null | undefined;

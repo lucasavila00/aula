@@ -2,14 +2,14 @@
 //! (packages/aula-engine/scripts/engine-build.ts) writes it as `src/generated/site.ts` of
 //! packages/aula-engine.
 
-use aula_site::repository::DeclaredRepository;
+use aula_site::project::DeclaredProject;
 use aula_site::{PageData, SiteList};
 use aula_typescript::File;
 
 fn main() {
     let mut file = File::default();
     file.add::<PageData>();
-    file.add::<DeclaredRepository>();
+    file.add::<DeclaredProject>();
     file.add::<SiteList>();
     print!("{}", file.text("aula-site", ""));
 }

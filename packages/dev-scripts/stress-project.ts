@@ -1,4 +1,4 @@
-// A repository of one video with chapters of the stress cases (stress-cases.ts): the bench
+// A project of one video with chapters of the stress cases (stress-cases.ts): the bench
 // (stress.ts) writes one for each point, and stress.test.ts writes one with every case.
 import * as fs from "node:fs/promises";
 import path from "node:path";
@@ -16,7 +16,7 @@ export interface StressChapter {
   readonly place: Place;
 }
 
-/** Writes the repository of the video `stress` with `chapters` into the folder `folder`. */
+/** Writes the project of the video `stress` with `chapters` into the folder `folder`. */
 export async function writeStress(folder: string, chapters: readonly StressChapter[]): Promise<void> {
   const write = (file: string, text: string): Promise<void> => fs.writeFile(path.join(folder, file), text);
   await fs.copyFile(CASES, path.join(folder, "stress-cases.ts"));

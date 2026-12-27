@@ -7,4 +7,4 @@ The CLI and aula-cloud read `aula.json` with one function. The error `bad-aula-j
 
 A build on an aula-cloud server loads the voices and the music from the address of that server, and not from the `cloud` of the commit. An old commit builds after a change of the host name of the server.
 
-The build of a repository with no `package-lock.json` says to run `npm install` and commit the file.
+The build of a project with no `package-lock.json` says to run `npm install` and commit the file.

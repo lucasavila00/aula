@@ -1,4 +1,4 @@
-// A repository in which each video but `clean` has its own kind of finding (test/program/check.test.ts).
+// A project in which each video but `clean` has its own kind of finding (test/program/check.test.ts).
 import { AulaPlaylist } from "@beff/aula";
 
 import errors from "./errors/index.ts";

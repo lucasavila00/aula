@@ -111,385 +111,385 @@
       "chapterNumber": null,
       "fix": "move the video module to bank-reserves/index.ts",
       "message": "video bank-reserves: the video module story-video.ts is not bank-reserves/index.ts",
-      "rule": "repository-layout",
+      "rule": "project-layout",
       "video": null
     },
     {
       "chapterNumber": null,
       "fix": "move the chapter module into the video folder",
       "message": "video bank-reserves: the chapter module parts/part-one.ts is not directly in the video folder",
-      "rule": "repository-layout",
+      "rule": "project-layout",
       "video": null
     },
     {
       "chapterNumber": null,
       "fix": "move the chapter module into the video folder",
       "message": "video bank-reserves: the chapter module parts/part-two.ts is not directly in the video folder",
-      "rule": "repository-layout",
+      "rule": "project-layout",
       "video": null
     },
     {
       "chapterNumber": null,
       "fix": "move the chapter module into the video folder",
       "message": "video bank-reserves: the chapter module parts/part-three.ts is not directly in the video folder",
-      "rule": "repository-layout",
+      "rule": "project-layout",
       "video": null
     },
     {
       "chapterNumber": null,
       "fix": "move the video module to compound-interest/index.ts",
       "message": "video compound-interest: the video module story-video.ts is not compound-interest/index.ts",
-      "rule": "repository-layout",
+      "rule": "project-layout",
       "video": null
     },
     {
       "chapterNumber": null,
       "fix": "move the chapter module into the video folder",
       "message": "video compound-interest: the chapter module parts/part-one.ts is not directly in the video folder",
-      "rule": "repository-layout",
+      "rule": "project-layout",
       "video": null
     },
     {
       "chapterNumber": null,
       "fix": "move the chapter module into the video folder",
       "message": "video compound-interest: the chapter module parts/part-two.ts is not directly in the video folder",
-      "rule": "repository-layout",
+      "rule": "project-layout",
       "video": null
     },
     {
       "chapterNumber": null,
       "fix": "move the video module to card-payment/index.ts",
       "message": "video card-payment: the video module story-video.ts is not card-payment/index.ts",
-      "rule": "repository-layout",
+      "rule": "project-layout",
       "video": null
     },
     {
       "chapterNumber": null,
       "fix": "move the chapter module into the video folder",
       "message": "video card-payment: the chapter module parts/part-one.ts is not directly in the video folder",
-      "rule": "repository-layout",
+      "rule": "project-layout",
       "video": null
     },
     {
       "chapterNumber": null,
       "fix": "move the chapter module into the video folder",
       "message": "video card-payment: the chapter module parts/part-two.ts is not directly in the video folder",
-      "rule": "repository-layout",
+      "rule": "project-layout",
       "video": null
     },
     {
       "chapterNumber": null,
       "fix": "move the chapter module into the video folder",
       "message": "video card-payment: the chapter module parts/part-three.ts is not directly in the video folder",
-      "rule": "repository-layout",
+      "rule": "project-layout",
       "video": null
     },
     {
       "chapterNumber": null,
       "fix": "move the chapter module into the video folder",
       "message": "video card-payment: the chapter module parts/part-four.ts is not directly in the video folder",
-      "rule": "repository-layout",
+      "rule": "project-layout",
       "video": null
     },
     {
       "chapterNumber": null,
       "fix": "move the video module to mortgage/index.ts",
       "message": "video mortgage: the video module story-video.ts is not mortgage/index.ts",
-      "rule": "repository-layout",
+      "rule": "project-layout",
       "video": null
     },
     {
       "chapterNumber": null,
       "fix": "move the chapter module into the video folder",
       "message": "video mortgage: the chapter module parts/part-one.ts is not directly in the video folder",
-      "rule": "repository-layout",
+      "rule": "project-layout",
       "video": null
     },
     {
       "chapterNumber": null,
       "fix": "move the chapter module into the video folder",
       "message": "video mortgage: the chapter module parts/part-two.ts is not directly in the video folder",
-      "rule": "repository-layout",
+      "rule": "project-layout",
       "video": null
     },
     {
       "chapterNumber": null,
       "fix": "move the chapter module into the video folder",
       "message": "video mortgage: the chapter module parts/part-three.ts is not directly in the video folder",
-      "rule": "repository-layout",
+      "rule": "project-layout",
       "video": null
     },
     {
       "chapterNumber": null,
       "fix": "move the video module to central-bank/index.ts",
       "message": "video central-bank: the video module story-video.ts is not central-bank/index.ts",
-      "rule": "repository-layout",
+      "rule": "project-layout",
       "video": null
     },
     {
       "chapterNumber": null,
       "fix": "move the chapter module into the video folder",
       "message": "video central-bank: the chapter module parts/part-one.ts is not directly in the video folder",
-      "rule": "repository-layout",
+      "rule": "project-layout",
       "video": null
     },
     {
       "chapterNumber": null,
       "fix": "move the chapter module into the video folder",
       "message": "video central-bank: the chapter module parts/part-two.ts is not directly in the video folder",
-      "rule": "repository-layout",
+      "rule": "project-layout",
       "video": null
     },
     {
       "chapterNumber": null,
       "fix": "move the chapter module into the video folder",
       "message": "video central-bank: the chapter module parts/part-three.ts is not directly in the video folder",
-      "rule": "repository-layout",
+      "rule": "project-layout",
       "video": null
     },
     {
       "chapterNumber": null,
       "fix": "move the chapter module into the video folder",
       "message": "video central-bank: the chapter module parts/part-four.ts is not directly in the video folder",
-      "rule": "repository-layout",
+      "rule": "project-layout",
       "video": null
     },
     {
       "chapterNumber": null,
       "fix": "move the video module to equity-in-one-line/index.ts",
       "message": "video equity-in-one-line: the video module story-video.ts is not equity-in-one-line/index.ts",
-      "rule": "repository-layout",
+      "rule": "project-layout",
       "video": null
     },
     {
       "chapterNumber": null,
       "fix": "move the chapter module into the video folder",
       "message": "video equity-in-one-line: the chapter module parts/part-one.ts is not directly in the video folder",
-      "rule": "repository-layout",
+      "rule": "project-layout",
       "video": null
     },
     {
       "chapterNumber": null,
       "fix": "move the video module to cash-is-not-profit/index.ts",
       "message": "video cash-is-not-profit: the video module story-video.ts is not cash-is-not-profit/index.ts",
-      "rule": "repository-layout",
+      "rule": "project-layout",
       "video": null
     },
     {
       "chapterNumber": null,
       "fix": "move the chapter module into the video folder",
       "message": "video cash-is-not-profit: the chapter module parts/part-one.ts is not directly in the video folder",
-      "rule": "repository-layout",
+      "rule": "project-layout",
       "video": null
     },
     {
       "chapterNumber": null,
       "fix": "move the chapter module into the video folder",
       "message": "video cash-is-not-profit: the chapter module parts/part-two.ts is not directly in the video folder",
-      "rule": "repository-layout",
+      "rule": "project-layout",
       "video": null
     },
     {
       "chapterNumber": null,
       "fix": "move the chapter module into the video folder",
       "message": "video cash-is-not-profit: the chapter module parts/part-three.ts is not directly in the video folder",
-      "rule": "repository-layout",
+      "rule": "project-layout",
       "video": null
     },
     {
       "chapterNumber": null,
       "fix": "move the video module to three-statements/index.ts",
       "message": "video three-statements: the video module story-video.ts is not three-statements/index.ts",
-      "rule": "repository-layout",
+      "rule": "project-layout",
       "video": null
     },
     {
       "chapterNumber": null,
       "fix": "move the chapter module into the video folder",
       "message": "video three-statements: the chapter module parts/part-one.ts is not directly in the video folder",
-      "rule": "repository-layout",
+      "rule": "project-layout",
       "video": null
     },
     {
       "chapterNumber": null,
       "fix": "move the chapter module into the video folder",
       "message": "video three-statements: the chapter module parts/part-two.ts is not directly in the video folder",
-      "rule": "repository-layout",
+      "rule": "project-layout",
       "video": null
     },
     {
       "chapterNumber": null,
       "fix": "move the chapter module into the video folder",
       "message": "video three-statements: the chapter module parts/part-three.ts is not directly in the video folder",
-      "rule": "repository-layout",
+      "rule": "project-layout",
       "video": null
     },
     {
       "chapterNumber": null,
       "fix": "move the video module to bond-prices/index.ts",
       "message": "video bond-prices: the video module story-video.ts is not bond-prices/index.ts",
-      "rule": "repository-layout",
+      "rule": "project-layout",
       "video": null
     },
     {
       "chapterNumber": null,
       "fix": "move the chapter module into the video folder",
       "message": "video bond-prices: the chapter module parts/part-one.ts is not directly in the video folder",
-      "rule": "repository-layout",
+      "rule": "project-layout",
       "video": null
     },
     {
       "chapterNumber": null,
       "fix": "move the chapter module into the video folder",
       "message": "video bond-prices: the chapter module parts/part-two.ts is not directly in the video folder",
-      "rule": "repository-layout",
+      "rule": "project-layout",
       "video": null
     },
     {
       "chapterNumber": null,
       "fix": "move it into shared/ or the folder of a video, or make it the entry or the theme",
       "message": "the module explainer-videos.ts is not in a video folder or shared/",
-      "rule": "repository-layout",
+      "rule": "project-layout",
       "video": null
     },
     {
       "chapterNumber": null,
       "fix": "move it into shared/ or the folder of a video, or make it the entry or the theme",
       "message": "the module kit/aula.ts is not in a video folder or shared/",
-      "rule": "repository-layout",
+      "rule": "project-layout",
       "video": null
     },
     {
       "chapterNumber": null,
       "fix": "move it into shared/ or the folder of a video, or make it the entry or the theme",
       "message": "the module kit/balance_sheet.ts is not in a video folder or shared/",
-      "rule": "repository-layout",
+      "rule": "project-layout",
       "video": null
     },
     {
       "chapterNumber": null,
       "fix": "move it into shared/ or the folder of a video, or make it the entry or the theme",
       "message": "the module kit/flows.ts is not in a video folder or shared/",
-      "rule": "repository-layout",
+      "rule": "project-layout",
       "video": null
     },
     {
       "chapterNumber": null,
       "fix": "move it into shared/ or the folder of a video, or make it the entry or the theme",
       "message": "the module kit/follow.ts is not in a video folder or shared/",
-      "rule": "repository-layout",
+      "rule": "project-layout",
       "video": null
     },
     {
       "chapterNumber": null,
       "fix": "move it into shared/ or the folder of a video, or make it the entry or the theme",
       "message": "the module kit/glyphs.ts is not in a video folder or shared/",
-      "rule": "repository-layout",
+      "rule": "project-layout",
       "video": null
     },
     {
       "chapterNumber": null,
       "fix": "move it into shared/ or the folder of a video, or make it the entry or the theme",
       "message": "the module kit/index.ts is not in a video folder or shared/",
-      "rule": "repository-layout",
+      "rule": "project-layout",
       "video": null
     },
     {
       "chapterNumber": null,
       "fix": "move it into shared/ or the folder of a video, or make it the entry or the theme",
       "message": "the module kit/kit.ts is not in a video folder or shared/",
-      "rule": "repository-layout",
+      "rule": "project-layout",
       "video": null
     },
     {
       "chapterNumber": null,
       "fix": "move it into shared/ or the folder of a video, or make it the entry or the theme",
       "message": "the module kit/layouts.ts is not in a video folder or shared/",
-      "rule": "repository-layout",
+      "rule": "project-layout",
       "video": null
     },
     {
       "chapterNumber": null,
       "fix": "move it into shared/ or the folder of a video, or make it the entry or the theme",
       "message": "the module kit/lexicon.ts is not in a video folder or shared/",
-      "rule": "repository-layout",
+      "rule": "project-layout",
       "video": null
     },
     {
       "chapterNumber": null,
       "fix": "move it into shared/ or the folder of a video, or make it the entry or the theme",
       "message": "the module kit/palette.ts is not in a video folder or shared/",
-      "rule": "repository-layout",
+      "rule": "project-layout",
       "video": null
     },
     {
       "chapterNumber": null,
       "fix": "move it into shared/ or the folder of a video, or make it the entry or the theme",
       "message": "the module kit/recap.ts is not in a video folder or shared/",
-      "rule": "repository-layout",
+      "rule": "project-layout",
       "video": null
     },
     {
       "chapterNumber": null,
       "fix": "move it into shared/ or the folder of a video, or make it the entry or the theme",
       "message": "the module kit/request.ts is not in a video folder or shared/",
-      "rule": "repository-layout",
+      "rule": "project-layout",
       "video": null
     },
     {
       "chapterNumber": null,
       "fix": "move it into shared/ or the folder of a video, or make it the entry or the theme",
       "message": "the module kit/slots.ts is not in a video folder or shared/",
-      "rule": "repository-layout",
+      "rule": "project-layout",
       "video": null
     },
     {
       "chapterNumber": null,
       "fix": "move it into shared/ or the folder of a video, or make it the entry or the theme",
       "message": "the module kit/theme.ts is not in a video folder or shared/",
-      "rule": "repository-layout",
+      "rule": "project-layout",
       "video": null
     },
     {
       "chapterNumber": null,
       "fix": "import only files of bank-funding-and-solvency/, shared/ and packages",
       "message": "video bank-funding-and-solvency: the module bank-funding-and-solvency/a-bank-in-two-columns.ts imports kit/index.ts, outside bank-funding-and-solvency/ and shared/",
-      "rule": "repository-import",
+      "rule": "project-import",
       "video": null
     },
     {
       "chapterNumber": null,
       "fix": "import only files of bank-funding-and-solvency/, shared/ and packages",
       "message": "video bank-funding-and-solvency: the module bank-funding-and-solvency/how-a-run-feeds-itself.ts imports kit/index.ts, outside bank-funding-and-solvency/ and shared/",
-      "rule": "repository-import",
+      "rule": "project-import",
       "video": null
     },
     {
       "chapterNumber": null,
       "fix": "import only files of bank-funding-and-solvency/, shared/ and packages",
       "message": "video bank-funding-and-solvency: the module bank-funding-and-solvency/insured-up-to-a-line.ts imports kit/index.ts, outside bank-funding-and-solvency/ and shared/",
-      "rule": "repository-import",
+      "rule": "project-import",
       "video": null
     },
     {
       "chapterNumber": null,
       "fix": "import only files of bank-funding-and-solvency/, shared/ and packages",
       "message": "video bank-funding-and-solvency: the module bank-funding-and-solvency/who-absorbs-the-loss.ts imports kit/index.ts, outside bank-funding-and-solvency/ and shared/",
-      "rule": "repository-import",
+      "rule": "project-import",
       "video": null
     },
     {
       "chapterNumber": null,
       "fix": "import only files of bank-funding-and-solvency/, shared/ and packages",
       "message": "video bank-funding-and-solvency: the module bank-funding-and-solvency/the-contract-and-the-court.ts imports kit/index.ts, outside bank-funding-and-solvency/ and shared/",
-      "rule": "repository-import",
+      "rule": "project-import",
       "video": null
     },
     {
       "chapterNumber": null,
       "fix": "import only files of bank-funding-and-solvency/, shared/ and packages",
       "message": "video bank-funding-and-solvency: the module bank-funding-and-solvency/index.ts imports kit/index.ts, outside bank-funding-and-solvency/ and shared/",
-      "rule": "repository-import",
+      "rule": "project-import",
       "video": null
     }
   ],
@@ -562,7 +562,7 @@
     {
       "ms": 1668,
       "step": "aula build",
-      "text": "loading the repository"
+      "text": "loading the project"
     },
     {
       "ms": 5595,
@@ -907,7 +907,7 @@
     {
       "ms": 19261,
       "step": "aula build",
-      "text": "  16:26 warning[repository-layout]: the module kit/follow.ts is not in a video folder or shared/"
+      "text": "  16:26 warning[project-layout]: the module kit/follow.ts is not in a video folder or shared/"
     },
     {
       "ms": 19261,
@@ -917,7 +917,7 @@
     {
       "ms": 19261,
       "step": "aula build",
-      "text": "  17:23 warning[repository-layout]: the module kit/glyphs.ts is not in a video folder or shared/"
+      "text": "  17:23 warning[project-layout]: the module kit/glyphs.ts is not in a video folder or shared/"
     },
     {
       "ms": 19261,
@@ -927,7 +927,7 @@
     {
       "ms": 19261,
       "step": "aula build",
-      "text": "  24:3 warning[repository-layout]: video bank-reserves: the video module story-video.ts is not bank-reserves/index.ts"
+      "text": "  24:3 warning[project-layout]: video bank-reserves: the video module story-video.ts is not bank-reserves/index.ts"
     },
     {
       "ms": 19261,
@@ -937,7 +937,7 @@
     {
       "ms": 19261,
       "step": "aula build",
-      "text": "  24:3 warning[repository-layout]: video compound-interest: the video module story-video.ts is not compound-interest/index.ts"
+      "text": "  24:3 warning[project-layout]: video compound-interest: the video module story-video.ts is not compound-interest/index.ts"
     },
     {
       "ms": 19261,
@@ -947,7 +947,7 @@
     {
       "ms": 19261,
       "step": "aula build",
-      "text": "  24:3 warning[repository-layout]: video card-payment: the video module story-video.ts is not card-payment/index.ts"
+      "text": "  24:3 warning[project-layout]: video card-payment: the video module story-video.ts is not card-payment/index.ts"
     },
     {
       "ms": 19261,
@@ -957,7 +957,7 @@
     {
       "ms": 19261,
       "step": "aula build",
-      "text": "  24:3 warning[repository-layout]: video mortgage: the video module story-video.ts is not mortgage/index.ts"
+      "text": "  24:3 warning[project-layout]: video mortgage: the video module story-video.ts is not mortgage/index.ts"
     },
     {
       "ms": 19261,
@@ -967,7 +967,7 @@
     {
       "ms": 19261,
       "step": "aula build",
-      "text": "  24:3 warning[repository-layout]: video central-bank: the video module story-video.ts is not central-bank/index.ts"
+      "text": "  24:3 warning[project-layout]: video central-bank: the video module story-video.ts is not central-bank/index.ts"
     },
     {
       "ms": 19261,
@@ -977,7 +977,7 @@
     {
       "ms": 19261,
       "step": "aula build",
-      "text": "  24:3 warning[repository-layout]: video equity-in-one-line: the video module story-video.ts is not equity-in-one-line/index.ts"
+      "text": "  24:3 warning[project-layout]: video equity-in-one-line: the video module story-video.ts is not equity-in-one-line/index.ts"
     },
     {
       "ms": 19261,
@@ -987,7 +987,7 @@
     {
       "ms": 19261,
       "step": "aula build",
-      "text": "  24:3 warning[repository-layout]: video cash-is-not-profit: the video module story-video.ts is not cash-is-not-profit/index.ts"
+      "text": "  24:3 warning[project-layout]: video cash-is-not-profit: the video module story-video.ts is not cash-is-not-profit/index.ts"
     },
     {
       "ms": 19261,
@@ -997,7 +997,7 @@
     {
       "ms": 19261,
       "step": "aula build",
-      "text": "  24:3 warning[repository-layout]: video three-statements: the video module story-video.ts is not three-statements/index.ts"
+      "text": "  24:3 warning[project-layout]: video three-statements: the video module story-video.ts is not three-statements/index.ts"
     },
     {
       "ms": 19261,
@@ -1007,7 +1007,7 @@
     {
       "ms": 19261,
       "step": "aula build",
-      "text": "  24:3 warning[repository-layout]: video bond-prices: the video module story-video.ts is not bond-prices/index.ts"
+      "text": "  24:3 warning[project-layout]: video bond-prices: the video module story-video.ts is not bond-prices/index.ts"
     },
     {
       "ms": 19261,
@@ -1022,7 +1022,7 @@
     {
       "ms": 19261,
       "step": "aula build",
-      "text": "  3:16 warning[repository-layout]: video bank-reserves: the chapter module parts/part-one.ts is not directly in the video folder"
+      "text": "  3:16 warning[project-layout]: video bank-reserves: the chapter module parts/part-one.ts is not directly in the video folder"
     },
     {
       "ms": 19261,
@@ -1032,42 +1032,42 @@
     {
       "ms": 19261,
       "step": "aula build",
-      "text": "  3:16 warning[repository-layout]: video compound-interest: the chapter module parts/part-one.ts is not directly in the video folder"
+      "text": "  3:16 warning[project-layout]: video compound-interest: the chapter module parts/part-one.ts is not directly in the video folder"
     },
     {
       "ms": 19261,
       "step": "aula build",
-      "text": "  3:16 warning[repository-layout]: video card-payment: the chapter module parts/part-one.ts is not directly in the video folder"
+      "text": "  3:16 warning[project-layout]: video card-payment: the chapter module parts/part-one.ts is not directly in the video folder"
     },
     {
       "ms": 19261,
       "step": "aula build",
-      "text": "  3:16 warning[repository-layout]: video mortgage: the chapter module parts/part-one.ts is not directly in the video folder"
+      "text": "  3:16 warning[project-layout]: video mortgage: the chapter module parts/part-one.ts is not directly in the video folder"
     },
     {
       "ms": 19261,
       "step": "aula build",
-      "text": "  3:16 warning[repository-layout]: video central-bank: the chapter module parts/part-one.ts is not directly in the video folder"
+      "text": "  3:16 warning[project-layout]: video central-bank: the chapter module parts/part-one.ts is not directly in the video folder"
     },
     {
       "ms": 19261,
       "step": "aula build",
-      "text": "  3:16 warning[repository-layout]: video equity-in-one-line: the chapter module parts/part-one.ts is not directly in the video folder"
+      "text": "  3:16 warning[project-layout]: video equity-in-one-line: the chapter module parts/part-one.ts is not directly in the video folder"
     },
     {
       "ms": 19261,
       "step": "aula build",
-      "text": "  3:16 warning[repository-layout]: video cash-is-not-profit: the chapter module parts/part-one.ts is not directly in the video folder"
+      "text": "  3:16 warning[project-layout]: video cash-is-not-profit: the chapter module parts/part-one.ts is not directly in the video folder"
     },
     {
       "ms": 19261,
       "step": "aula build",
-      "text": "  3:16 warning[repository-layout]: video three-statements: the chapter module parts/part-one.ts is not directly in the video folder"
+      "text": "  3:16 warning[project-layout]: video three-statements: the chapter module parts/part-one.ts is not directly in the video folder"
     },
     {
       "ms": 19261,
       "step": "aula build",
-      "text": "  3:16 warning[repository-layout]: video bond-prices: the chapter module parts/part-one.ts is not directly in the video folder"
+      "text": "  3:16 warning[project-layout]: video bond-prices: the chapter module parts/part-one.ts is not directly in the video folder"
     },
     {
       "ms": 19261,
@@ -1077,42 +1077,42 @@
     {
       "ms": 19261,
       "step": "aula build",
-      "text": "  3:16 warning[repository-layout]: video bank-reserves: the chapter module parts/part-two.ts is not directly in the video folder"
+      "text": "  3:16 warning[project-layout]: video bank-reserves: the chapter module parts/part-two.ts is not directly in the video folder"
     },
     {
       "ms": 19261,
       "step": "aula build",
-      "text": "  3:16 warning[repository-layout]: video compound-interest: the chapter module parts/part-two.ts is not directly in the video folder"
+      "text": "  3:16 warning[project-layout]: video compound-interest: the chapter module parts/part-two.ts is not directly in the video folder"
     },
     {
       "ms": 19261,
       "step": "aula build",
-      "text": "  3:16 warning[repository-layout]: video card-payment: the chapter module parts/part-two.ts is not directly in the video folder"
+      "text": "  3:16 warning[project-layout]: video card-payment: the chapter module parts/part-two.ts is not directly in the video folder"
     },
     {
       "ms": 19261,
       "step": "aula build",
-      "text": "  3:16 warning[repository-layout]: video mortgage: the chapter module parts/part-two.ts is not directly in the video folder"
+      "text": "  3:16 warning[project-layout]: video mortgage: the chapter module parts/part-two.ts is not directly in the video folder"
     },
     {
       "ms": 19261,
       "step": "aula build",
-      "text": "  3:16 warning[repository-layout]: video central-bank: the chapter module parts/part-two.ts is not directly in the video folder"
+      "text": "  3:16 warning[project-layout]: video central-bank: the chapter module parts/part-two.ts is not directly in the video folder"
     },
     {
       "ms": 19261,
       "step": "aula build",
-      "text": "  3:16 warning[repository-layout]: video cash-is-not-profit: the chapter module parts/part-two.ts is not directly in the video folder"
+      "text": "  3:16 warning[project-layout]: video cash-is-not-profit: the chapter module parts/part-two.ts is not directly in the video folder"
     },
     {
       "ms": 19261,
       "step": "aula build",
-      "text": "  3:16 warning[repository-layout]: video three-statements: the chapter module parts/part-two.ts is not directly in the video folder"
+      "text": "  3:16 warning[project-layout]: video three-statements: the chapter module parts/part-two.ts is not directly in the video folder"
     },
     {
       "ms": 19261,
       "step": "aula build",
-      "text": "  3:16 warning[repository-layout]: video bond-prices: the chapter module parts/part-two.ts is not directly in the video folder"
+      "text": "  3:16 warning[project-layout]: video bond-prices: the chapter module parts/part-two.ts is not directly in the video folder"
     },
     {
       "ms": 19261,
@@ -1122,32 +1122,32 @@
     {
       "ms": 19261,
       "step": "aula build",
-      "text": "  3:16 warning[repository-layout]: video bank-reserves: the chapter module parts/part-three.ts is not directly in the video folder"
+      "text": "  3:16 warning[project-layout]: video bank-reserves: the chapter module parts/part-three.ts is not directly in the video folder"
     },
     {
       "ms": 19261,
       "step": "aula build",
-      "text": "  3:16 warning[repository-layout]: video card-payment: the chapter module parts/part-three.ts is not directly in the video folder"
+      "text": "  3:16 warning[project-layout]: video card-payment: the chapter module parts/part-three.ts is not directly in the video folder"
     },
     {
       "ms": 19261,
       "step": "aula build",
-      "text": "  3:16 warning[repository-layout]: video mortgage: the chapter module parts/part-three.ts is not directly in the video folder"
+      "text": "  3:16 warning[project-layout]: video mortgage: the chapter module parts/part-three.ts is not directly in the video folder"
     },
     {
       "ms": 19261,
       "step": "aula build",
-      "text": "  3:16 warning[repository-layout]: video central-bank: the chapter module parts/part-three.ts is not directly in the video folder"
+      "text": "  3:16 warning[project-layout]: video central-bank: the chapter module parts/part-three.ts is not directly in the video folder"
     },
     {
       "ms": 19261,
       "step": "aula build",
-      "text": "  3:16 warning[repository-layout]: video cash-is-not-profit: the chapter module parts/part-three.ts is not directly in the video folder"
+      "text": "  3:16 warning[project-layout]: video cash-is-not-profit: the chapter module parts/part-three.ts is not directly in the video folder"
     },
     {
       "ms": 19261,
       "step": "aula build",
-      "text": "  3:16 warning[repository-layout]: video three-statements: the chapter module parts/part-three.ts is not directly in the video folder"
+      "text": "  3:16 warning[project-layout]: video three-statements: the chapter module parts/part-three.ts is not directly in the video folder"
     },
     {
       "ms": 19261,
@@ -1157,12 +1157,12 @@
     {
       "ms": 19261,
       "step": "aula build",
-      "text": "  3:16 warning[repository-layout]: video card-payment: the chapter module parts/part-four.ts is not directly in the video folder"
+      "text": "  3:16 warning[project-layout]: video card-payment: the chapter module parts/part-four.ts is not directly in the video folder"
     },
     {
       "ms": 19261,
       "step": "aula build",
-      "text": "  3:16 warning[repository-layout]: video central-bank: the chapter module parts/part-four.ts is not directly in the video folder"
+      "text": "  3:16 warning[project-layout]: video central-bank: the chapter module parts/part-four.ts is not directly in the video folder"
     },
     {
       "ms": 19261,
@@ -1172,7 +1172,7 @@
     {
       "ms": 19261,
       "step": "aula build",
-      "text": "  3:33 warning[repository-layout]: the module explainer-videos.ts is not in a video folder or shared/"
+      "text": "  3:33 warning[project-layout]: the module explainer-videos.ts is not in a video folder or shared/"
     },
     {
       "ms": 19261,
@@ -1182,37 +1182,37 @@
     {
       "ms": 19261,
       "step": "aula build",
-      "text": "  2:23 warning[repository-layout]: the module kit/aula.ts is not in a video folder or shared/"
+      "text": "  2:23 warning[project-layout]: the module kit/aula.ts is not in a video folder or shared/"
     },
     {
       "ms": 19261,
       "step": "aula build",
-      "text": "  3:15 warning[repository-layout]: the module kit/balance_sheet.ts is not in a video folder or shared/"
+      "text": "  3:15 warning[project-layout]: the module kit/balance_sheet.ts is not in a video folder or shared/"
     },
     {
       "ms": 19261,
       "step": "aula build",
-      "text": "  4:15 warning[repository-layout]: the module kit/flows.ts is not in a video folder or shared/"
+      "text": "  4:15 warning[project-layout]: the module kit/flows.ts is not in a video folder or shared/"
     },
     {
       "ms": 19261,
       "step": "aula build",
-      "text": "  6:15 warning[repository-layout]: the module kit/layouts.ts is not in a video folder or shared/"
+      "text": "  6:15 warning[project-layout]: the module kit/layouts.ts is not in a video folder or shared/"
     },
     {
       "ms": 19261,
       "step": "aula build",
-      "text": "  8:15 warning[repository-layout]: the module kit/recap.ts is not in a video folder or shared/"
+      "text": "  8:15 warning[project-layout]: the module kit/recap.ts is not in a video folder or shared/"
     },
     {
       "ms": 19261,
       "step": "aula build",
-      "text": "  9:26 warning[repository-layout]: the module kit/request.ts is not in a video folder or shared/"
+      "text": "  9:26 warning[project-layout]: the module kit/request.ts is not in a video folder or shared/"
     },
     {
       "ms": 19261,
       "step": "aula build",
-      "text": "  10:15 warning[repository-layout]: the module kit/slots.ts is not in a video folder or shared/"
+      "text": "  10:15 warning[project-layout]: the module kit/slots.ts is not in a video folder or shared/"
     },
     {
       "ms": 19261,
@@ -1222,12 +1222,12 @@
     {
       "ms": 19261,
       "step": "aula build",
-      "text": "  3:21 warning[repository-layout]: the module kit/index.ts is not in a video folder or shared/"
+      "text": "  3:21 warning[project-layout]: the module kit/index.ts is not in a video folder or shared/"
     },
     {
       "ms": 19261,
       "step": "aula build",
-      "text": "  3:21 warning[repository-import]: video bank-funding-and-solvency: the module bank-funding-and-solvency/a-bank-in-two-columns.ts imports kit/index.ts, outside bank-funding-and-solvency/ and shared/"
+      "text": "  3:21 warning[project-import]: video bank-funding-and-solvency: the module bank-funding-and-solvency/a-bank-in-two-columns.ts imports kit/index.ts, outside bank-funding-and-solvency/ and shared/"
     },
     {
       "ms": 19261,
@@ -1242,12 +1242,12 @@
     {
       "ms": 19261,
       "step": "aula build",
-      "text": "  3:22 warning[repository-layout]: the module kit/kit.ts is not in a video folder or shared/"
+      "text": "  3:22 warning[project-layout]: the module kit/kit.ts is not in a video folder or shared/"
     },
     {
       "ms": 19261,
       "step": "aula build",
-      "text": "  6:23 warning[repository-layout]: the module kit/theme.ts is not in a video folder or shared/"
+      "text": "  6:23 warning[project-layout]: the module kit/theme.ts is not in a video folder or shared/"
     },
     {
       "ms": 19261,
@@ -1257,7 +1257,7 @@
     {
       "ms": 19261,
       "step": "aula build",
-      "text": "  3:25 warning[repository-layout]: the module kit/lexicon.ts is not in a video folder or shared/"
+      "text": "  3:25 warning[project-layout]: the module kit/lexicon.ts is not in a video folder or shared/"
     },
     {
       "ms": 19261,
@@ -1267,7 +1267,7 @@
     {
       "ms": 19261,
       "step": "aula build",
-      "text": "  6:26 warning[repository-layout]: the module kit/palette.ts is not in a video folder or shared/"
+      "text": "  6:26 warning[project-layout]: the module kit/palette.ts is not in a video folder or shared/"
     },
     {
       "ms": 19261,
@@ -1277,7 +1277,7 @@
     {
       "ms": 19261,
       "step": "aula build",
-      "text": "  3:21 warning[repository-import]: video bank-funding-and-solvency: the module bank-funding-and-solvency/how-a-run-feeds-itself.ts imports kit/index.ts, outside bank-funding-and-solvency/ and shared/"
+      "text": "  3:21 warning[project-import]: video bank-funding-and-solvency: the module bank-funding-and-solvency/how-a-run-feeds-itself.ts imports kit/index.ts, outside bank-funding-and-solvency/ and shared/"
     },
     {
       "ms": 19261,
@@ -1287,7 +1287,7 @@
     {
       "ms": 19261,
       "step": "aula build",
-      "text": "  3:21 warning[repository-import]: video bank-funding-and-solvency: the module bank-funding-and-solvency/insured-up-to-a-line.ts imports kit/index.ts, outside bank-funding-and-solvency/ and shared/"
+      "text": "  3:21 warning[project-import]: video bank-funding-and-solvency: the module bank-funding-and-solvency/insured-up-to-a-line.ts imports kit/index.ts, outside bank-funding-and-solvency/ and shared/"
     },
     {
       "ms": 19261,
@@ -1297,7 +1297,7 @@
     {
       "ms": 19261,
       "step": "aula build",
-      "text": "  3:21 warning[repository-import]: video bank-funding-and-solvency: the module bank-funding-and-solvency/who-absorbs-the-loss.ts imports kit/index.ts, outside bank-funding-and-solvency/ and shared/"
+      "text": "  3:21 warning[project-import]: video bank-funding-and-solvency: the module bank-funding-and-solvency/who-absorbs-the-loss.ts imports kit/index.ts, outside bank-funding-and-solvency/ and shared/"
     },
     {
       "ms": 19261,
@@ -1307,7 +1307,7 @@
     {
       "ms": 19261,
       "step": "aula build",
-      "text": "  3:21 warning[repository-import]: video bank-funding-and-solvency: the module bank-funding-and-solvency/the-contract-and-the-court.ts imports kit/index.ts, outside bank-funding-and-solvency/ and shared/"
+      "text": "  3:21 warning[project-import]: video bank-funding-and-solvency: the module bank-funding-and-solvency/the-contract-and-the-court.ts imports kit/index.ts, outside bank-funding-and-solvency/ and shared/"
     },
     {
       "ms": 19261,
@@ -1317,12 +1317,12 @@
     {
       "ms": 19261,
       "step": "aula build",
-      "text": "  2:23 warning[repository-import]: video bank-funding-and-solvency: the module bank-funding-and-solvency/index.ts imports kit/index.ts, outside bank-funding-and-solvency/ and shared/"
+      "text": "  2:23 warning[project-import]: video bank-funding-and-solvency: the module bank-funding-and-solvency/index.ts imports kit/index.ts, outside bank-funding-and-solvency/ and shared/"
     },
     {
       "ms": 19261,
       "step": "aula build",
-      "text": "repository: 10 videos, 0 errors, 70 warnings, 0 open moves, 6 notes"
+      "text": "project: 10 videos, 0 errors, 70 warnings, 0 open moves, 6 notes"
     },
     {
       "ms": 19261,

@@ -43,8 +43,8 @@ const speak = ({ words }: Sentence): SentenceSpeech => {
 
 /** The lines of each caption block of chapter 1 of the fixture `folder`. */
 async function chapterLines(folder: string): Promise<string[][]> {
-  const { project, host } = await loadFixture(capabilities, path.join(ROOT, folder));
-  const script = narrationScript(project.language, videoText(project, texts(project, host), host));
+  const { video: resolved, host } = await loadFixture(capabilities, path.join(ROOT, folder));
+  const script = narrationScript(resolved.language, videoText(resolved, texts(resolved, host), host));
   const speeches = await Promise.all(
     script.map((cues) =>
       Promise.all(cues.map((cue) => cueSpeech(capabilities, cue, (one) => Promise.resolve(speak(one))))),
@@ -52,11 +52,11 @@ async function chapterLines(folder: string): Promise<string[][]> {
   );
   const drawn = script.map((cues, index) => {
     const { narration } = narratedChapter(capabilities, cues, speeches[index] ?? []);
-    const { value } = renderChapter(project, index, { host, narration });
+    const { value } = renderChapter(resolved, index, { host, narration });
     if (value == null) throw new Error(`chapter ${String(index)} did not draw`);
     return { tag: "drawn" as const, val: value.timeline };
   });
-  const video = getEngine(capabilities).engine.videoTimeline(drawn, 60, project.language);
+  const video = getEngine(capabilities).engine.videoTimeline(drawn, 60, resolved.language);
   return (video.chapters[1]?.captions ?? []).map((block) => block.lines);
 }
 

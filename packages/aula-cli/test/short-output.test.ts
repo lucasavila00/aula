@@ -1,6 +1,6 @@
 // Short command output (#1973): a command prints each finding once with its fix, progress only on a
 // terminal, and one result line. The CLI runs as a process, with stderr a pipe: every run writes nothing
-// to stderr. program/check.test.ts has the check of a repository with many videos.
+// to stderr. program/check.test.ts has the check of a project with many videos.
 import { spawnSync } from "node:child_process";
 import * as fs from "node:fs/promises";
 import os from "node:os";
@@ -36,8 +36,8 @@ export default AulaVideo({
 });
 `;
 
-/** A repository with one video whose chapter has the rule of `theme`. */
-async function repositoryWithChapter(theme: string, chapter: string): Promise<string> {
+/** A project with one video whose chapter has the rule of `theme`. */
+async function projectWithChapter(theme: string, chapter: string): Promise<string> {
   const folder = await fs.mkdtemp(path.join(os.tmpdir(), "aula-short-output-"));
   await writeFiles(folder, {
     "aula.json": AULA_JSON,
@@ -123,10 +123,10 @@ const ruleTheme = (findings: number): string => `export default {
 `;
 
 test(
-  "a repository with 6 findings of one code prints the fix once, caps the code and names --json",
+  "a project with 6 findings of one code prints the fix once, caps the code and names --json",
   { timeout: 10_000, tags: "program" },
   async () => {
-    const folder = await repositoryWithChapter(ruleTheme(6), CHAPTER);
+    const folder = await projectWithChapter(ruleTheme(6), CHAPTER);
     try {
       const ran = run(folder, ["check"]);
       expect(ran).toEqual({

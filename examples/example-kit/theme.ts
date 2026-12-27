@@ -5,7 +5,7 @@ import { BG, DIM, EQUITY, INK } from "./palette.ts";
 
 /** The house style of the example kit: the title card, the chapter cards and the notice in
  * the colours of the palette, and the words of the lexicon. The `theme.ts` of a
- * repository lays it over the rules of the method: `m.mergeTheme(method, theme)`. */
+ * project lays it over the rules of the method: `m.mergeTheme(method, theme)`. */
 export const theme: m.ThemePart = {
   picture: { background: BG, ink: INK, heading: INK, accent: EQUITY, noticeColor: DIM },
   narration: { lexicon },

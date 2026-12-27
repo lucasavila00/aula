@@ -133,7 +133,7 @@ test("each field comes from the video, else its playlist, else the library, else
   });
 });
 
-test("the font files and the words of the lexicon add up from the repository down; the nearest wins for one face or one word", async () => {
+test("the font files and the words of the lexicon add up from the project down; the nearest wins for one face or one word", async () => {
   await using _run = await videoRun(await pageEngine());
   const entry = AulaPlaylist({
     id: "root",
@@ -163,7 +163,7 @@ test("the font files and the words of the lexicon add up from the repository dow
 
 test("the theme of aula.json applies under the theme parts: playlist parts and the video's own win per field (#1433)", async () => {
   await using _run = await videoRun(await pageEngine());
-  const repositoryTheme: m.ThemePart = { picture: { background: "#101010", ink: "#111111" } };
+  const projectTheme: m.ThemePart = { picture: { background: "#101010", ink: "#111111" } };
   const entry = AulaLibrary({
     id: "root",
     title: "Root",
@@ -182,28 +182,28 @@ test("the theme of aula.json applies under the theme parts: playlist parts and t
       }),
     ],
   });
-  const applied = { ...EN, repositoryTheme };
+  const applied = { ...EN, projectTheme };
   expect(of(entry, "plain", applied).theme.picture).toMatchObject({
     background: "#101010",
     ink: "#111111",
     accent: "#FF0000",
   });
-  // The video's own theme part wins over the repository theme; the playlist part over both under it.
+  // The video's own theme part wins over the project theme; the playlist part over both under it.
   expect(of(entry, "own", applied).theme.picture).toMatchObject({
     background: "#101010",
     ink: "#333333",
     accent: "#FF0000",
   });
-  // The theme part of the playlist wins over the library and the repository theme, field by field.
+  // The theme part of the playlist wins over the library and the project theme, field by field.
   expect(of(entry, "nested", applied).theme.picture).toMatchObject({ background: "#202020", accent: "#FF0000" });
-  // A video alone with the repository theme applied: m.theme, then the repository theme, then its own part.
+  // A video alone with the project theme applied: m.theme, then the project theme, then its own part.
   const alone = resolveVideo(video("alone", { theme: { picture: { ink: "#333333" } } }), applied);
   expect(alone.theme.picture).toMatchObject({ background: "#101010", ink: "#333333" });
-  // With no repository theme, a video has only m.theme and its own part.
+  // With no project theme, a video has only m.theme and its own part.
   expect((await resolvedVideo(video("plain-alone", {}))).theme.picture.background).not.toBe("#101010");
 });
 
-test("the rules add up from the repository theme, the playlist and the video; the nearest part wins for one id", async () => {
+test("the rules add up from the project theme, the playlist and the video; the nearest part wins for one id", async () => {
   await using _run = await videoRun(await pageEngine());
   const [a, b, c] = [rule(), rule(), rule()];
   const aAgain = { ...a, options: { again: true } };
@@ -213,7 +213,7 @@ test("the rules add up from the repository theme, the playlist and the video; th
     theme: { rules: { b } },
     videos: [video("v", { theme: { rules: { c, a: aAgain } } })],
   });
-  const { rules } = of(entry, "v", { ...EN, repositoryTheme: { rules: { a } } }).theme;
+  const { rules } = of(entry, "v", { ...EN, projectTheme: { rules: { a } } }).theme;
   expect(Object.keys(rules)).toEqual(["a", "b", "c"]);
   expect(rules["a"]).toBe(aAgain);
 });
@@ -242,7 +242,7 @@ test("warningsAreErrors is a field of aula.json, not of a video or a playlist (#
       { id: "l", title: "L", warningsAreErrors: true, playlists: [playlist("s", "V")] },
     ]),
   ).toThrow("AulaLibrary: a library has no field warningsAreErrors");
-  // The value of the inputs (the repository's aula.json) applies to every video.
+  // The value of the inputs (the project's aula.json) applies to every video.
   const entry = AulaPlaylist({ id: "s", title: "S", videos: [video("a", {}), video("b", {})] });
   const strict = { ...EN, warningsAreErrors: true };
   expect(resolveVideos(entry, strict).videos.map((each) => each.warningsAreErrors)).toEqual([true, true]);

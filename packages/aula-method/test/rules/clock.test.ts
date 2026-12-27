@@ -46,7 +46,7 @@ function narrate(cues: readonly ScriptCue[]) {
 }
 
 /** The findings of a run of a one-chapter video with this timeline on the fake narration, in the
- * repository `language`: with `lint`, it draws no frames. */
+ * project `language`: with `lint`, it draws no frames. */
 async function run(
   timeline: () => TimelineItem[],
   lint: boolean,
@@ -195,7 +195,7 @@ async function longParagraphCodes(language: NarrationLanguage): Promise<string[]
     .filter((code) => code === "long-paragraph");
 }
 
-test("the language of the repository gives the long-paragraph limit: 42 words is long for pt-BR and es, not for en", async () => {
+test("the language of the project gives the long-paragraph limit: 42 words is long for pt-BR and es, not for en", async () => {
   await using _run = await videoRun(await pageEngine());
   expect(await longParagraphCodes("en")).toEqual([]);
   expect(await longParagraphCodes("pt-BR")).toEqual(["long-paragraph"]);

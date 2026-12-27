@@ -113,7 +113,7 @@
                 "seconds": 16.7,
                 "text": [
                   {
-                    "text": "Each video lives in a repository, a folder with the file aula.json at its top. aula-cloud keeps each folder as its own git repository."
+                    "text": "Each video lives in a project, a folder with the file aula.json at its top. aula-cloud keeps each folder as its own git repository."
                   }
                 ],
                 "link": "https://videos.lucasavila.com/projects/test123/commit/e2a7c41b98d03f65a1c27e8b4d90f3a6c5b18e72/videos/what-is-aula-cloud"

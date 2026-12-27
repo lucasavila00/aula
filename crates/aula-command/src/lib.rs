@@ -83,8 +83,8 @@ pub struct Command {
     pub name: CommandName,
     /// The arguments that are not options, in their order. Their number is right for the command.
     pub positional: Vec<String>,
-    /// `--repository <folder>`.
-    pub repository: Option<String>,
+    /// `--project <folder>`.
+    pub project: Option<String>,
     /// `--video <id>`.
     pub video: Option<String>,
     /// `--json`.
@@ -120,7 +120,7 @@ impl Command {
         Self {
             name,
             positional: Vec::new(),
-            repository: None,
+            project: None,
             video: None,
             json: false,
             for_server: None,

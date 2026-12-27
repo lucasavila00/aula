@@ -2,7 +2,7 @@
 // story of the build pages shows them, so a build of a list has the same name, state, time and error on its own page.
 //
 // `recorded/` has the log, the errors and the warnings of real runs of the build runner (`crates/aula-cloud-build`) with
-// a repository of these ten videos. The commits that fail have a real mistake. The texts of the server itself (the queue,
+// a project of these ten videos. The commits that fail have a real mistake. The texts of the server itself (the queue,
 // the store, and a stopped, a late and a refused build) are those of `crates/aula-cloud-bff/src/`.
 import { cloudApp } from "../../../aula-cloud-client/src/app.ts";
 import type {

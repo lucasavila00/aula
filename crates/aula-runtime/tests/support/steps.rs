@@ -29,7 +29,7 @@ const STEPS: &str = r#"
             }),
             load: ({ videos }) => right(videos.map(() => ({ _tag: 'Right', right: loaded }))),
             thumbnail: () => ({ ...right({ diagnostics: [], pictures: [] }), bytes: [new Uint8Array()] }),
-            rules: () => right({ playlist: [], repository: [] }),
+            rules: () => right({ playlist: [], project: [] }),
             ...first,
         };
         return async (step) => {

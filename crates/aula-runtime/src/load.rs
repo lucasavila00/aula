@@ -1,4 +1,4 @@
-//! The loader of a repository. When an import asks for a module, the loader finds its file, reads it, removes the types
+//! The loader of a project. When an import asks for a module, the loader finds its file, reads it, removes the types
 //! and gives V8 the JavaScript. A file that no import asked for is never read.
 //!
 //! All the isolates of a run have one loader: it reads each file one time, so they all run the same text.
@@ -12,7 +12,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use aula_diagnostic::{Diagnostic, Location};
 use aula_media::{extension, is_asset_file};
 use aula_site::modules::{ModuleGraph, ModuleImport, ModuleImports, ModulePart, in_package};
-use aula_site::repository::ENTRY;
+use aula_site::project::ENTRY;
 use oxc::allocator::Allocator;
 use oxc::ast::ast::TaggedTemplateExpression;
 use oxc::ast_visit::{VisitMut, walk_mut};
@@ -29,7 +29,7 @@ use crate::imports::{How, Place, Written, imports, imports_of, place_in};
 pub use tree::Named;
 use tree::{Tree, common_js};
 
-/// The start of the URL of a module of the repository, before its path in the tree.
+/// The start of the URL of a module of the project, before its path in the tree.
 pub const TREE: &str = "tree:///";
 
 /// The code of an error that has no code of its own.
@@ -62,7 +62,7 @@ pub struct Converted {
     imports: Vec<Written>,
 }
 
-/// The modules of the repository of a run.
+/// The modules of the project of a run.
 pub struct Loader {
     tree: Tree,
     modules: Mutex<BTreeMap<String, Result<Arc<Converted>, Diagnostic>>>,

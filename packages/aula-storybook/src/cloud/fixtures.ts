@@ -97,7 +97,7 @@ const typicalVideos: PublishedVideo[] = [
 ];
 
 const longTitle =
-  "An extremely long video title that keeps going to show how the card wraps on a narrow screen and with a very long repository name";
+  "An extremely long video title that keeps going to show how the card wraps on a narrow screen and with a very long project name";
 
 const branchRow = (
   name: string,

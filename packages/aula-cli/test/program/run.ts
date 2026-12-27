@@ -1,4 +1,4 @@
-// Runs the aula program of this checkout on a repository in a temporary folder, for the tests of the program.
+// Runs the aula program of this checkout on a project in a temporary folder, for the tests of the program.
 import { spawn } from "node:child_process";
 import { once } from "node:events";
 import * as fs from "node:fs/promises";
@@ -44,10 +44,10 @@ export async function temporaryIn(parent: string) {
   };
 }
 
-/** Makes a repository of one video in `folder`: one-frame-streak for `short`, else two-columns. The chapter of
+/** Makes a project of one video in `folder`: one-frame-streak for `short`, else two-columns. The chapter of
  * `broken` has one say with no text, and the chapter of `undrawable` has a picture file that ends too
  * early. */
-export async function repositoryIn(folder: string, kind: "good" | "broken" | "undrawable" | "short"): Promise<string> {
+export async function projectIn(folder: string, kind: "good" | "broken" | "undrawable" | "short"): Promise<string> {
   const fixture = kind === "short" ? "one-frame-streak" : "two-columns";
   await copiedFixture(fixture, folder, path.join(folder, "shared/example-kit"));
   await fs.writeFile(

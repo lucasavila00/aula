@@ -29,7 +29,7 @@ import type { Resolution } from "./settings.ts";
 import { barStep, chapterAt, clock } from "./timeline.ts";
 import type { PageModeSource } from "./page-mode.ts";
 import type { ReactPart, SideState, Shell } from "./shell.ts";
-import type { PageView } from "./repository-state.ts";
+import type { PageView } from "./project-state.ts";
 
 import { Writes } from "./writes.ts";
 import { browserEdge, type Outside } from "./ui/edge.ts";
@@ -295,7 +295,7 @@ export class Page implements View {
   /** The item of the menu that gets the focus when React shows the menu. */
   private unfocused: ItemId | null | undefined = null;
   readonly document: Document;
-  /** The strings of the player in the language of its repository (#1459), resolved by the app from
+  /** The strings of the player in the language of its project (#1459), resolved by the app from
    * the page's hosts; English for a page made without one (the tests). */
   readonly strings: UiStrings;
 
@@ -652,7 +652,7 @@ export class Page implements View {
     if (shown != null) this.onSettled();
   }
 
-  /** Gives the page the URLs of the clip files of the repository. */
+  /** Gives the page the URLs of the clip files of the project. */
   clipUrls(url: (path: string) => Promise<Either<unknown, string | null | undefined>>): void {
     this.clipUrl = url;
   }

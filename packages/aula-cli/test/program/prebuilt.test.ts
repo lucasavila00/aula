@@ -17,7 +17,7 @@ import { siteSpeech } from "aula-engine/test";
 import { expect, test } from "vitest";
 
 import { wrongHashes } from "../fixtures/hashed-names.ts";
-import { aula, liveFiles, cachesWith, NO_PROGRAMS, repositoryIn, ROOT, temporary } from "./run.ts";
+import { aula, liveFiles, cachesWith, NO_PROGRAMS, projectIn, ROOT, temporary } from "./run.ts";
 
 const newCache = await cachesWith("en");
 
@@ -52,7 +52,7 @@ const namesOf = (mix: VideoFiles, { chapters }: VideoTimes): string[] => {
 /** The short video with a new asset cache, which has no speech. */
 async function narrating() {
   const temp = await temporary();
-  const cwd = await repositoryIn(temp.at("repository"), "short");
+  const cwd = await projectIn(temp.at("project"), "short");
   const out = temp.at("out");
   const cache = await newCache(temp.at("cache"));
   const run = (...args: string[]) => aula(args, { cwd, out, input: "", env: { AULA_CACHE: cache, ...NO_PROGRAMS } });

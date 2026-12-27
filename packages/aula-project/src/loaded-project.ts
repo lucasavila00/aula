@@ -1,4 +1,4 @@
-// The videos of a tree of files: the entry module of its repository, a video
+// The videos of a tree of files: the entry module of its project, a video
 // (`AulaVideo`) or a playlist (`AulaPlaylist`), in the order of `videos`. Each load imports the entry
 // with the caller's `LoadEntry`, and runs the chapters on the engine.
 
@@ -18,21 +18,21 @@ import {
   type AssetsCapability,
   type RunStorageCapability,
 } from "aula-engine";
-import type { DeclaredRepository } from "aula-engine/site";
+import type { DeclaredProject } from "aula-engine/site";
 import { placeOf } from "./thumbnail.ts";
 
 /** The hint of an entry module whose default export is not a video or a playlist. */
 const ENTRY_HINT =
   "write `export default AulaVideo({ id, title, music, chapters })`, `export default AulaPlaylist({ id, title, videos })` or `export default AulaLibrary({ id, title, playlists })`";
 
-/** Imports the entry of a repository: the default export is that of the module `entry` of `aula.json`, and `__aulaTheme` is
+/** Imports the entry of a project: the default export is that of the module `entry` of `aula.json`, and `__aulaTheme` is
  * that of the module `theme`. */
 export type LoadEntry = () => Promise<unknown>;
 
-/** The videos of a repository, in order, with their chapters not loaded (`loadedVideo`), and what
+/** The videos of a project, in order, with their chapters not loaded (`loadedVideo`), and what
  * its root gives the site: its kind, its title, its description and its playlists (`ResolvedRoot` of
  * `@beff/aula`). */
-interface LoadedRepository {
+interface LoadedProject {
   root: Engine.ResolvedRoot["kind"];
   title: string;
   description: string | null | undefined;
@@ -85,10 +85,10 @@ export async function loadEntry(
   return { _tag: "Right", right: loaded.right };
 }
 
-/** What the `aula.json` of a repository gives its videos (#1433, #1429): its theme part, its language and its
+/** What the `aula.json` of a project gives its videos (#1433, #1429): its theme part, its language and its
  * warnings-are-errors mode. `exports` are the exports of the entry. */
 export function videoInputs(
-  declared: DeclaredRepository,
+  declared: DeclaredProject,
   exports: unknown,
   host: Host,
 ): Either<Diagnostic[], Engine.VideoInputs> {
@@ -97,18 +97,18 @@ export function videoInputs(
   const module = host.name(declared.themePath) ?? declared.themePath;
   const part = themePartOf({ file, written, module }, propertyOf(exports, "__aulaTheme"));
   if (part._tag === "Left") return part;
-  return { _tag: "Right", right: { repositoryTheme: part.right, language, warningsAreErrors } };
+  return { _tag: "Right", right: { projectTheme: part.right, language, warningsAreErrors } };
 }
 
-/** The videos of the entry of the repository `declared`: it imports the entry through
- * `load`, and resolves each video for its own repository part, language
+/** The videos of the entry of the project `declared`: it imports the entry through
+ * `load`, and resolves each video for its own project part, language
  * and warnings-are-errors mode. It loads no chapter. The caller has an aula run open (`videoRun`). */
 export async function entryVideos(
   capabilities: Capabilities<AssetsCapability | RunStorageCapability>,
-  declared: DeclaredRepository,
+  declared: DeclaredProject,
   host: Host,
   load: LoadEntry,
-): Promise<Either<Diagnostic[], LoadedRepository>> {
+): Promise<Either<Diagnostic[], LoadedProject>> {
   await getEngineMemoized(capabilities);
   const loaded = await loadEntry(capabilities, host, load);
   if (loaded._tag === "Left") return loaded;

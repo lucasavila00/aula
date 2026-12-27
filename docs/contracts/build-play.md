@@ -1,6 +1,6 @@
 # Contract: build and play
 
-The host runs the CLI that the repository pins and serves the site it builds. This contract covers the data that the host exchanges with the CLI and the built player.
+The host runs the CLI that the project pins and serves the site it builds. This contract covers the data that the host exchanges with the CLI and the built player.
 
 The host must support the features the video needs. For example, it must offer the requested prebuilt voices. See [ADR 36](../adr/36-cloud-v1-build-contract.md).
 
@@ -10,7 +10,7 @@ The metadata of a build has the contract number (`CONTRACT`), and a host accepts
 
 | Term             | Meaning                                                                                                      | Example                                       |
 | ---------------- | ------------------------------------------------------------------------------------------------------------ | --------------------------------------------- |
-| The host         | The program that builds the repository and serves the site. aula-cloud is a host.                            |                                               |
+| The host         | The program that builds the project and serves the site. aula-cloud is a host.                            |                                               |
 | The player       | The web app in `aula-npm/` of a built site. It plays the videos.                                             |                                               |
 | `<hash>`         | The name of the speech of one sentence: 64 lowercase hexadecimal characters. | `0a7f…`                                       |
 | The final sound  | The voice and the music of one chapter, mixed by the build. | |
@@ -25,9 +25,9 @@ The metadata of a build has the contract number (`CONTRACT`), and a host accepts
 
 ### The command
 
-After installing the locked dependencies, the host reads `version` from `node_modules/@beff/aula-cli/package.json`. The host also reads `language` from the repository's `aula.json`. It must be the language of the install. A repository with no `language`, or with another one, is refused before its packages are installed. Each program writes a language as this file does: `en`, `pt-BR` or `es`. The host also reads the `cloud` URL. A repository without it is refused before its packages are installed. The build does not use its value: the [address of the server](#the-sandbox) takes its place, so an old commit builds after a change of the host name. The host reads `aula.json` with the reader of the CLI ([`AulaJson`](../../crates/aula-contract/src/aula_json.rs)), and ignores a field that it does not know. Each prebuilt voice of a video must be a [cloud voice](voices.md#the-cloud-voices), and the initial voice must be a prebuilt voice. The pinned CLI interprets the rest of the repository.
+After installing the locked dependencies, the host reads `version` from `node_modules/@beff/aula-cli/package.json`. The host also reads `language` from the project's `aula.json`. It must be the language of the install. A project with no `language`, or with another one, is refused before its packages are installed. Each program writes a language as this file does: `en`, `pt-BR` or `es`. The host also reads the `cloud` URL. A project without it is refused before its packages are installed. The build does not use its value: the [address of the server](#the-sandbox) takes its place, so an old commit builds after a change of the host name. The host reads `aula.json` with the reader of the CLI ([`AulaJson`](../../crates/aula-contract/src/aula_json.rs)), and ignores a field that it does not know. Each prebuilt voice of a video must be a [cloud voice](voices.md#the-cloud-voices), and the initial voice must be a prebuilt voice. The pinned CLI interprets the rest of the project.
 
-The host runs this command in the repository.
+The host runs this command in the project.
 
 ```sh
 aula build dist --for-server aula-build.json --thumbnails aula-thumbnails --isolation sandbox --cloud <origin>
@@ -35,7 +35,7 @@ aula build dist --for-server aula-build.json --thumbnails aula-thumbnails --isol
 
 | Argument                 | Meaning                                                                          |
 | ------------------------ | -------------------------------------------------------------------------------- |
-| The current folder       | The repository. It has `aula.json`, `package.json` and `package-lock.json`.      |
+| The current folder       | The project. It has `aula.json`, `package.json` and `package-lock.json`.      |
 | `dist`                   | The folder where the command writes the site.                                    |
 | `--for-server <file>`    | The file where the command writes the metadata (`BuildMetadata`).                |
 | `--thumbnails <folder>`  | The folder where the command writes one PNG for each video: `<folder>/<id>.png`. |
@@ -55,7 +55,7 @@ A paragraph of a chapter is the `say` items after one `paragraph` item of its sn
 
 ### The program
 
-aula is a native program. The version of aula that the repository installed fixes the program, and npm has it in one package for each system:
+aula is a native program. The version of aula that the project installed fixes the program, and npm has it in one package for each system:
 
 | Package | System |
 | --- | --- |
@@ -65,7 +65,7 @@ aula is a native program. The version of aula that the repository installed fixe
 
 Each package has the version of `@beff/aula-cli`, which has the three packages as optional dependencies. The program is the file `aula` of the package. It starts `typescript/tsc` of the package, the native TypeScript, so the host keeps the folder `typescript` next to `aula`. The folder `licenses` has the licenses of both.
 
-The host gets the package of its own system [from npm](#a-package-from-npm), one time for each version. It never takes the program from `node_modules` of the repository: other people wrote that lock file.
+The host gets the package of its own system [from npm](#a-package-from-npm), one time for each version. It never takes the program from `node_modules` of the project: other people wrote that lock file.
 
 #### A package from npm
 
@@ -151,7 +151,7 @@ The host must store each speech unchanged. It can read the length of a speech fr
 
 ### The mix step
 
-After the narration step, the host runs this command in the repository, with the CLI that made the site.
+After the narration step, the host runs this command in the project, with the CLI that made the site.
 
 ```sh
 aula mix <speech> <out> --isolation sandbox --cloud <origin>
@@ -162,7 +162,7 @@ aula mix <speech> <out> --isolation sandbox --cloud <origin>
 | `<speech>` | A folder with [the speech](#the-narration-step) of each sentence of the site by each prebuilt voice of its video: `<speech>/<hash>` |
 | `<out>` | The folder where the command writes the files below |
 
-The command runs the code of the videos, so it needs [the sandbox](#the-sandbox). The two folders are in the repository, because the code reaches no other folder of the host. It makes no speech: a speech that is not there stops it. It does not check the types again: run it only on a repository that `aula build` accepted.
+The command runs the code of the videos, so it needs [the sandbox](#the-sandbox). The two folders are in the project, because the code reaches no other folder of the host. It makes no speech: a speech that is not there stops it. It does not check the types again: run it only on a project that `aula build` accepted.
 
 | File | What it is |
 | --- | --- |
@@ -259,7 +259,7 @@ A plain `aula build <out>` writes the same files, but no final sound: the times 
 
 The file is a [`BuildMetadata`](../../crates/aula-contract/src/lib.rs), serde JSON. The CLI writes it, and the host reads it after exit code `0`. The host refuses a file of another contract, a `built` result with no video and a `failed` result with no error.
 
-The errors and the warnings have one type, `Finding`. It has the video, the chapter, the message, the fix, the rule, and the file with its line. The CLI writes each field that it knows. `file` is a path from the root of the repository.
+The errors and the warnings have one type, `Finding`. It has the video, the chapter, the message, the fix, the rule, and the file with its line. The CLI writes each field that it knows. `file` is a path from the root of the project.
 
 ### The site folder
 
@@ -480,7 +480,7 @@ The lite player follows the browser, and listens to no message.
 
 ## What can change
 
-An install has programs of different versions of aula. The host is the newest: a repository never uses an aula newer than its install. A repository pins its aula: the host builds it with that CLI, and each built video plays with the player of its build ([ADR 61](../adr/61-the-api-can-break-a-built-video-plays.md)). So from aula v1, each part has one of three rules.
+An install has programs of different versions of aula. The host is the newest: a project never uses an aula newer than its install. A project pins its aula: the host builds it with that CLI, and each built video plays with the player of its build ([ADR 61](../adr/61-the-api-can-break-a-built-video-plays.md)). So from aula v1, each part has one of three rules.
 
 | Rule | What a release can do |
 | --- | --- |
@@ -501,16 +501,16 @@ An install has programs of different versions of aula. The host is the newest: a
 
 ### The contract number
 
-The number is for what the CLI and the host exchange. A host builds a repository only when the metadata has its own number.
+The number is for what the CLI and the host exchange. A host builds a project only when the metadata has its own number.
 
 | When | What happens to the number |
 | --- | --- |
 | A release follows the rules above | It stays. A host builds with each release that has its number. |
 | A release must change a stable or a fixed part between the CLI and the host | It gets the next number. |
 
-A host has one number, and no code for another one. It refuses a repository with an older number, and says to update aula in the repository.
+A host has one number, and no code for another one. It refuses a project with an older number, and says to update aula in the project.
 
 A new number has a cost, so it is the last choice:
 
-- The videos that a repository built before continue to play. What a player and its host exchange has no number, and its rule has no end.
+- The videos that a project built before continue to play. What a player and its host exchange has no number, and its rule has no end.
 - The host cannot build again a version that an older number published. If the bucket of the install is lost, **Retry** does not bring such a video back: someone publishes a new version with a newer aula.

@@ -31,7 +31,7 @@ The bucket has [the files that the viewers load](#the-bucket). The volumes have 
 | `data` | `<repositoriesFolderName>/<project>.git` | The git repository of each project, with the [refs and published commits](git.md). | No. |
 | `data` | `aula-cloud.lock` | Nothing: the server that runs has the lock of this file. | When the server is stopped. |
 | `builds` | `files/<key>` | The speech of one sentence by one voice, `aula-speech/<speech>` ([its form](build-play.md#the-narration-step)). A file is written one time and never changes. | Yes. A build makes it again. |
-| `builds` | `programs/aula-<aula version>/` | The aula program of each version that a repository pins, `aula`, and its TypeScript, `typescript/`. | Yes. A build gets it again. |
+| `builds` | `programs/aula-<aula version>/` | The aula program of each version that a project pins, `aula`, and its TypeScript, `typescript/`. | Yes. A build gets it again. |
 | `builds` | `tmp/` | The files that are being written, and the work folder of each build. | When the server is stopped. |
 
 ## The database
@@ -457,6 +457,6 @@ The column `state` of `builds` is a [`BuildState`](../../crates/aula-cloud-contr
 | `queued` | No | It waits for a place of `buildsAtOnce`. | |
 | `running` | No | It has a place, and a lock. | |
 | `passed` | Yes | The build made a site. | |
-| `failed` | Yes | The video or the repository is wrong. | A new commit fixes it. |
+| `failed` | Yes | The video or the project is wrong. | A new commit fixes it. |
 | `stopped` | Yes | A person stopped the build (`stopped_by`), or the install did: its server stopped, for example in a deploy or a crash, or the build came to a deadline. | They retry it. After a stop of the server, the first line of the error says if the next build starts by itself. |
 | `refused` | Yes | The person has no build left in this hour (`buildsPerPersonPerHour`). | They retry the build at the time that the text gives. |

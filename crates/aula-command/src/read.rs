@@ -3,7 +3,7 @@
 use aula_diagnostic::Diagnostic;
 
 use crate::help::{command_help, command_list};
-use crate::table::{COMMANDS, CommandRow, OPTIONS, OptionRow, REPOSITORY};
+use crate::table::{COMMANDS, CommandRow, OPTIONS, OptionRow, PROJECT};
 use crate::{Captions, Command, CommandName};
 
 /// What a command line asks for.
@@ -112,7 +112,7 @@ fn command(row: &'static CommandRow, args: &[String]) -> Result<Command, Diagnos
 /// Sets `option` of `command` to `value`. The error is why the option does not take it.
 fn set(command: &mut Command, option: &OptionRow, value: String) -> Result<(), String> {
     match option.name {
-        REPOSITORY => command.repository = Some(value),
+        PROJECT => command.project = Some(value),
         "--video" => command.video = Some(value),
         "--json" => command.json = true,
         "--for-server" => command.for_server = Some(value),
@@ -153,12 +153,12 @@ fn not_a_choice(option: &OptionRow, value: &str) -> String {
 }
 
 impl CommandRow {
-    /// Whether the command works on a repository. It then takes `--repository`.
-    pub(crate) fn has_repository(&self) -> bool {
+    /// Whether the command works on a project. It then takes `--project`.
+    pub(crate) fn has_project(&self) -> bool {
         self.name != CommandName::Narrate
     }
 
     fn takes(&self, option: &OptionRow) -> bool {
-        self.options.contains(&option.name) || (option.name == REPOSITORY && self.has_repository())
+        self.options.contains(&option.name) || (option.name == PROJECT && self.has_project())
     }
 }

@@ -43,7 +43,7 @@ const memory = (entries: Record<string, string>): SettingStore & { entries: Map<
   };
 };
 
-/** The setting `name` read on a repository in `language` from a store with `text` at its key, and
+/** The setting `name` read on a project in `language` from a store with `text` at its key, and
  * whether the key stays. */
 const readIn = <T>(
   setting: Setting<T>,
@@ -55,7 +55,7 @@ const readIn = <T>(
   return { value, kept: store.entries.has(setting.key) };
 };
 
-/** `readIn` on an English repository. */
+/** `readIn` on an English project. */
 const read = <T>(setting: Setting<T>, text: string): { value: Choice<T>; kept: boolean } => readIn(setting, text, "en");
 
 test("the narrator parser takes each prebuilt voice of the video, and ignores the fields that it does not know", () => {
@@ -81,7 +81,7 @@ test("a narrator value that does not parse here, or an id that is not a voice of
     expect({ text, ...read(SETTINGS.narrator, text) }).toEqual({ text, value: VIDEO, kept: true });
 });
 
-test("a kept voice that does not speak the language of the repository is the video's value, and its key stays (#1528)", () => {
+test("a kept voice that does not speak the language of the project is the video's value, and its key stays (#1528)", () => {
   // The site of another language on the same origin kept it.
   for (const language of LANGUAGES)
     for (const narrator of CATALOG.voices.map((voice) => voice.id).filter((id) => !spokenBy(language).includes(id))) {

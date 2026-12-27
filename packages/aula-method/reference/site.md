@@ -1,13 +1,13 @@
 # Web app and site
 
-The web app plays the videos of a repository in the browser. For the viewer, refer to [Watch and change](https://lucasavila00.github.io/aula/docs/watch/).
+The web app plays the videos of a project in the browser. For the viewer, refer to [Watch and change](https://lucasavila00.github.io/aula/docs/watch/).
 
 `aula build <out>` writes the app and the videos as static files ([A site](#a-site)). Any static file server serves them, on a computer or on a host. The page narrates in the browser, or plays the final sound that `aula build --prebuilt` put in the site. The host of a site of `--prebuilt` must answer range requests (`206`).
 
 ## The page
 
 - Supported browsers: Chrome and Edge 132, Firefox 134, Safari and iOS Safari 18.2, and later.
-- A package that a video imports must be in the `node_modules` of the repository or of the video.
+- A package that a video imports must be in the `node_modules` of the project or of the video.
 - No sound plays before a click. The browser does not allow it.
 - An error stops the app and shows the error screen. An error in the code of a video does not get to the page: `aula build` prints it and writes no site.
 - The page does not show timing warnings. Run `aula timeline` to see them.
@@ -33,7 +33,7 @@ export default AulaLibrary({ id: "course", title: "A Course", playlists: [basics
 - A library holds only playlists. A playlist holds only videos.
 - The order of `playlists` and `videos` is the order of the site. Folder and file names do not change it.
 - To keep a video out of the site, remove its line from `videos` and its import.
-- The `id` of a video or a playlist is its URL. The ids of a repository are one namespace: two with one id are an error. Titles can repeat.
+- The `id` of a video or a playlist is its URL. The ids of a project are one namespace: two with one id are an error. Titles can repeat.
 - The number of a video is its place in its playlist. Do not write a number in a title.
 - The page of a video has a link up to the page of its playlist.
 
@@ -63,7 +63,7 @@ The page and the bars around the picture have the same colours for each video.
 
 ## A site
 
-`aula build <out>` writes a website of the repository as static files ([`build`](./cli.md#build)).
+`aula build <out>` writes a website of the project as static files ([`build`](./cli.md#build)).
 
 - Deploy the whole output folder. Do not depend on a file name inside it.
 - The root of a library is the page of all videos. Each playlist of a library has a page at `<site>/<playlist>/`.
@@ -85,7 +85,7 @@ The page and the bars around the picture have the same colours for each video.
 
 | Path                                                                         | What it has                                                                                                                                                                                            |
 | ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `aula-npm/`                                                                  | The player: its scripts and data in `assets/`, `full-<hash>.html` and `lite-<hash>.html` (two pages for aula-cloud), and the license texts (`third-party-licenses-<hash>.md` and the folder `third-party-licenses/`). The same files for each repository. |
+| `aula-npm/`                                                                  | The player: its scripts and data in `assets/`, `full-<hash>.html` and `lite-<hash>.html` (two pages for aula-cloud), and the license texts (`third-party-licenses-<hash>.md` and the folder `third-party-licenses/`). The same files for each project. |
 | `aula-cdn/<key>`                                                             | A copy of a CDN file. Only with `--copy-cdn`, and not with `--prebuilt`. The path is the key of aula's CDN: `<prefix><name>-<hash>.<ext>`.                                                                                        |
 | `aula-mix/<hash>` | What the page plays: the saved scene of each chapter by one voice, each picture of a scene, and the times of each video. With `--prebuilt`, also the final sound of each chapter. |
 | The pages, `site-<hash>.json`, `<video>/`, `llms.txt` | Always. |
@@ -94,7 +94,7 @@ A `<hash>` is of the content of its file: new content has a new name, and the co
 
 Files that name each other in a circle are an exception: the hash of each is of the content of all of them. New content in one gives each of them a new name.
 
-The clips and the pictures of the `embed` items of a video are in `<video>/media/<path>-<hash>.<ext>`. `<path>` is the path in the repository. The site list gives the folder of each video (`bundle`) and the file of each path (`media`).
+The clips and the pictures of the `embed` items of a video are in `<video>/media/<path>-<hash>.<ext>`. `<path>` is the path in the project. The site list gives the folder of each video (`bundle`) and the file of each path (`media`).
 
 A media file has the same bytes at every URL. The site list gives the URL of the folder of each video, so the folder can be at any path or on another host. A folder on another host needs the CORS header.
 
@@ -125,6 +125,6 @@ The weight file of the voice of aula (aula-voice, about 20 MB, Apache-2.0), the 
 - The commands that need them download them into the asset cache ([Files](./cli.md#files)). A failed download stops the command.
 - The page of a plain `aula build` downloads the weight file and the stems from aula's CDN. No page downloads the G2P: the build saves how each word is read.
 - A page of `aula build --prebuilt` downloads none of them.
-- `aula build --copy-cdn` copies them into `aula-cdn/<key>`: the voice of aula for the repository's language, and the stems of the videos. With `--prebuilt`, it copies none of them.
+- `aula build --copy-cdn` copies them into `aula-cdn/<key>`: the voice of aula for the project's language, and the stems of the videos. With `--prebuilt`, it copies none of them.
 - The page keeps each file in Cache Storage and checks its SHA-256. A page that is not a secure context (http on a LAN address) has no Cache Storage and does not check the SHA-256.
 - A failed download stops the app. There is no fallback voice.

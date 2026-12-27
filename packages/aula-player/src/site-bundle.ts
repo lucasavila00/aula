@@ -7,7 +7,7 @@
 //
 // The scenes, the times and the sounds of a video are files that the data of the page names (`FilesLike.saved`). The files
 // that its scenes import (a clip) are in the folder of the video: the list gives the file of each path of the
-// repository (`media`). The page finds a hosted file in the list (`hosted`), by its SHA-256: a site whose browser does not speak
+// project (`media`). The page finds a hosted file in the list (`hosted`), by its SHA-256: a site whose browser does not speak
 // lists none.
 //
 // The list comes from a host, so it is not data this build wrote: it is validated here, at the
