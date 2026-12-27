@@ -29,10 +29,22 @@ The bucket has [all that the builds make, and the files of the web app](#the-buc
 | --- | --- | --- | --- |
 | `data` | `<repositoriesFolderName>/<project>.git` | The git repository of each project, with the [refs and published commits](git.md). | No. |
 | `data` | `aula-cloud.lock` | Nothing: the server that runs has the lock of this file. | When the server is stopped. |
-| `builds` | `cache/` | [The asset cache](build-play.md#the-asset-cache) of all the builds: the speech of each sentence, the word times and the CDN files. A speech is written one time and never changes. | Yes. The builds make it again. |
+| `builds` | `cache/` | [The asset cache](build-play.md#the-asset-cache) of all the builds: the speech of each sentence, the word times and the CDN files. A speech is written one time and never changes. The server [removes the old ones](#the-size-of-the-asset-cache). | Yes. The builds make it again. |
 | `builds` | `sounds/<hash>.wav` | [The sound of each sentence](speech-server.md#the-speech-that-is-kept) of the speech server, as it gave it. A file is written under another name first, and never changes. | Yes. But the speech server speaks each sentence again, and [this can cost money](../cloud/install.md#the-cost-of-a-lost-volume). |
 | `builds` | `programs/aula-<aula version>/` | The aula program of each version that a project pins, `aula`, and its TypeScript, `typescript/`. | Yes. A build gets it again. |
 | `builds` | `tmp/` | The files that are being written, and the work folder of each build and of each export. | When the server is stopped. |
+
+### The size of the asset cache
+
+The git + build server cleans these folders of `cache/` every 10 minutes. First it removes each file that nobody used for the time of the table. When a folder is still too large, it removes the files with the oldest last use. The next build makes a file again when it needs it.
+
+| Folder | A file goes after | The largest size |
+| --- | --- | --- |
+| `aula-speech/` | 90 days | 10 GB |
+| `aula-times/` | 30 days | 500 MB |
+| `aula-measured/` | 30 days | 500 MB |
+
+A file with a use in the last 2 days always stays, also when its folder is too large. The CDN files (`cdn/`) and the files in `sounds/` and `programs/` always stay.
 
 ## The database
 

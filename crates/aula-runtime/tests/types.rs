@@ -532,6 +532,9 @@ impl Files for Memory {
     fn remove_folder(&self, _: &Path) -> io::Result<()> {
         unused()
     }
+    fn mark_used(&self, _: &Path) -> io::Result<()> {
+        unused()
+    }
     fn rename(&self, _: &Path, _: &Path) -> io::Result<()> {
         unused()
     }

@@ -38,6 +38,9 @@ impl<F: Files, R: Fn(&Path) + Send + Sync> Files for Seen<F, R> {
     fn remove_folder(&self, path: &Path) -> io::Result<()> {
         self.files.remove_folder(path)
     }
+    fn mark_used(&self, path: &Path) -> io::Result<()> {
+        self.files.mark_used(path)
+    }
     fn rename(&self, from: &Path, to: &Path) -> io::Result<()> {
         self.files.rename(from, to)
     }

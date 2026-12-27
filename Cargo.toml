@@ -17,6 +17,7 @@
 # aula-browser-voice (that engine as a small core wasm module for the live player),
 # aula-engine (the engine component), aula-runtime (the runtime of the aula commands: V8 and the native code),
 # aula-cli (the aula program: the commands and the files of a release in one executable file),
+# aula-results (where the kept results of aula are, and the job that cleans these folders),
 # aula-command (the command line: the commands, their options and the help),
 # aula-daemon-contract (the messages between the aula command and the background process), aula-daemon (that process: it
 # runs the commands of its clients),
@@ -64,6 +65,7 @@ aula-media = { path = "crates/aula-media" }
 aula-narration = { path = "crates/aula-narration" }
 aula-script = { path = "crates/aula-script" }
 aula-render = { path = "crates/aula-render" }
+aula-results = { path = "crates/aula-results" }
 aula-runtime = { path = "crates/aula-runtime" }
 aula-scene = { path = "crates/aula-scene" }
 aula-site = { path = "crates/aula-site" }
