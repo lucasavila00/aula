@@ -103,11 +103,16 @@ pub fn unknown_file(specifier: &str) -> Diagnostic {
         ))
 }
 
+/// Whether the file `path` is a module with code.
+#[must_use]
+pub fn is_code_file(path: &str) -> bool {
+    MODULES.contains(&extension(path).as_str())
+}
+
 /// Whether aula loads the file `path`: a module, or a file of a scene.
 #[must_use]
 pub fn is_known_file(path: &str) -> bool {
-    let extension = extension(path);
-    MODULES.contains(&&*extension) || extension == "json" || is_asset_file(path)
+    is_code_file(path) || extension(path) == "json" || is_asset_file(path)
 }
 
 /// The folder of `path`.

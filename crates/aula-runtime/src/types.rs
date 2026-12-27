@@ -334,7 +334,7 @@ impl Check {
             }
             let imports = self.project.loader.imports(&name);
             for one in &imports {
-                if matches!(one.how, How::Lazy | How::Require) {
+                if matches!(one.how, How::Lazy | How::Computed | How::Require) {
                     continue;
                 }
                 let Some(target) = self.target(&name, &one.specifier) else { continue };
@@ -358,6 +358,9 @@ impl Check {
         for (name, imports) in &walk.files {
             for one in imports {
                 let Written { specifier, how, .. } = one;
+                if *how == How::Computed {
+                    continue;
+                }
                 let file = if loader.problem(name, one).is_some() {
                     None
                 } else {

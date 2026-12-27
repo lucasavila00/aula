@@ -29,7 +29,7 @@ use serde_json::json;
 
 use crate::Files;
 use crate::imports::{Attributes, How, Place, Written, imports, imports_of, place_in};
-use form::wrong_form;
+use form::{only_types, required, wrong_form};
 pub use tree::Named;
 use tree::{Tree, common_js};
 
@@ -64,7 +64,7 @@ pub struct Converted {
     map: Vec<(Place, Place)>,
     /// The imports in the file, also those of types.
     imports: Vec<Written>,
-    /// The places of the statements that import when the code runs: not those whose names are all types.
+    /// The places of the imports that must be right before the code runs: all but those of types and those that load later.
     runs: HashSet<Place>,
 }
 
@@ -114,35 +114,42 @@ impl Loader {
         let calls =
             || imports.iter().filter(|one| one.how == How::Lazy && one.specifier == specifier);
         let same = calls().find(|one| one.with.as_ref() == Some(&with));
-        let mut one = match same.or_else(|| calls().next()) {
-            Some(one) => one.clone(),
-            None => Written::computed(specifier),
-        };
-        one.with = Some(with);
-        self.error_of(importer, &one).map_or_else(|| self.resolve(importer, specifier), Err)
+        let problem = same.or_else(|| calls().next()).cloned().and_then(|mut one| {
+            one.with = Some(with);
+            self.error_of(importer, &one)
+        });
+        problem.map_or_else(|| self.resolve(importer, specifier), Err)
     }
 
     /// Whether the imports of the module `path` that run with it are right. The module loaded.
     pub fn check_imports(&self, path: &str) -> Result<(), Diagnostic> {
         let Some(Ok(module)) = lock(&self.modules).get(path).cloned() else { return Ok(()) };
-        let runs = |one: &&Written| one.how == How::Import && module.runs.contains(&one.at);
-        let problem = module.imports.iter().filter(runs).find_map(|one| self.error_of(path, one));
+        let runs = module.imports.iter().filter(|one| module.runs.contains(&one.at));
+        let mut problems = runs.filter_map(|one| {
+            self.error_of(path, one).or_else(|| match self.resolve(path, &one.specifier) {
+                Ok(Named::File(file)) => only_types(&file, one).map(|it| placed(it, path, one)),
+                _ => None,
+            })
+        });
+        let problem = problems.next();
         problem.map_or(Ok(()), Err)
     }
 
     /// The error of the import `one` of the module `importer`, at the import. The program loads the file of an `import()`
     /// later, and that of a type never: their errors are here too.
     pub fn problem(&self, importer: &str, one: &Written) -> Option<Diagnostic> {
-        if one.how == How::Require {
-            return None;
-        }
         self.error_of(importer, one).or_else(|| self.common_js(importer, one))
     }
 
     /// The error of the name or of the form of the import `one` of the module `importer`.
     fn error_of(&self, importer: &str, one: &Written) -> Option<Diagnostic> {
+        if one.how == How::Computed {
+            return Some(placed(not_literal(), importer, one));
+        }
         let problem = match self.resolve(importer, &one.specifier) {
+            Ok(Named::File(path)) if one.how == How::Require => Some(required(&path, one)),
             Ok(Named::File(path)) => wrong_form(&path, one),
+            Ok(Named::Provided) if one.how == How::Require => Some(required("", one)),
             Ok(Named::Provided) => wrong_form(&one.specifier, one),
             Err(problem) => Some(problem),
         };
@@ -326,11 +333,19 @@ impl Loader {
 /// `problem` with a place: when it has none, that of the import `one` of the module `importer`.
 fn placed(mut problem: Diagnostic, importer: &str, one: &Written) -> Diagnostic {
     problem.code.get_or_insert_with(|| ERROR.to_owned());
-    // An import with a computed name has no place.
-    if problem.location.is_none() && one.at != (0, 0) {
+    if problem.location.is_none() {
         problem.location = Some(Location::new(importer, one.at.0, one.at.1));
     }
     problem
+}
+
+/// The error of an `import()` whose path is computed.
+fn not_literal() -> Diagnostic {
+    Diagnostic::error(
+        "the code computes the path of this import: aula must know all the files before the code runs",
+    )
+    .code("import-not-literal")
+    .hint("write one `import()` for each file, each with its path as a text, like `import(\"./one.ts\")`")
 }
 
 /// Whether the file `path` has only types.
@@ -354,7 +369,7 @@ fn javascript(path: &str, text: &str) -> Result<Converted, Diagnostic> {
         return Err(failed(one));
     }
     let mut program = parsed.program;
-    let found = imports(&program, text);
+    let mut found = imports(&program, text);
     Tags.visit_program(&mut program);
     let checked =
         SemanticBuilder::new().with_check_syntax_error(true).with_enum_eval(true).build(&program);
@@ -368,6 +383,10 @@ fn javascript(path: &str, text: &str) -> Result<Converted, Diagnostic> {
     {
         return Err(common_js(path));
     }
+    // The code can have a `require` of its own.
+    if !unknown.keys().any(|name| name.as_str() == "require") {
+        found.retain(|one| one.how != How::Require);
+    }
     let changed = Transformer::new(&allocator, Path::new(path), &TransformOptions::default())
         .build_with_scoping(scoping, &mut program);
     if let Some(one) = changed.diagnostics.errors().next() {
@@ -376,7 +395,8 @@ fn javascript(path: &str, text: &str) -> Result<Converted, Diagnostic> {
     // The names that are only types are gone.
     let runs = imports(&program, text)
         .into_iter()
-        .filter_map(|one| (one.how == How::Import).then_some(one.at))
+        .filter(|one| matches!(one.how, How::Import | How::Computed | How::Require))
+        .map(|one| one.at)
         .collect();
     let options =
         CodegenOptions { source_map_path: Some(PathBuf::from(path)), ..CodegenOptions::default() };

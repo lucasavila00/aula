@@ -191,6 +191,7 @@ test(
       "export default () => m.Circle(;",
       "export default () => [m.Circle()];",
       "export const circle = () => m.Circle();",
+      "export default () => import(`./${name}.ts`);",
       "",
     ]) {
       const failed = await draw(code === "" ? [] : [...imports, code]);
@@ -211,6 +212,10 @@ test(
       <stdin>.ts
         1:1 error[drawing-invalid]: the code has no default export
             fix: write \`export default () => m.Circle()\`: a function that gives one object, and m.VGroup(a, b) for more
+
+      <stdin>.ts
+        4:29 error[import-not-literal]: the code computes the path of this import: aula must know all the files before the code runs
+             fix: write one \`import()\` for each file, each with its path as a text, like \`import("./one.ts")\`
 
       error[wrong-argument]: there is no code on stdin
       fix: give the code of a module: aula draw scale.png < sketch.ts, or <<'EOF' and the lines of the code

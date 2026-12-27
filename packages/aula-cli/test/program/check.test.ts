@@ -279,6 +279,23 @@ test(
         "result": "failed",
       }
     `);
+
+    // An import that aula refuses has the same error in each command.
+    await typed.write({
+      "name.ts": CHAPTER,
+      "no-metaphor.ts": CHAPTER,
+      "option.ts": CHAPTER,
+      "local-kit/side.ts": "export const load = (name: string) => import(`./${name}.ts`);\nexport const side = 1;\n",
+    });
+    const refused = said(await typed.run(["check"]));
+    expect(refused).toMatchInlineSnapshot(`
+      "local-kit/side.ts
+        1:46 error[import-not-literal]: the code computes the path of this import: aula must know all the files before the code runs
+             fix: write one \`import()\` for each file, each with its path as a text, like \`import("./one.ts")\`
+      exit 1
+      "
+    `);
+    expect(said(await typed.run(["build", typed.out]))).toBe(refused);
   },
 );
 
