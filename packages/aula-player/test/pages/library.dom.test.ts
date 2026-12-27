@@ -1,8 +1,8 @@
 import { afterEach, expect, test } from "vitest";
 
 import type { Listing } from "aula-engine";
-import { library, playlist, video } from "../fixtures/listing.ts";
-import { openPage, shown, type TestPage } from "../fixtures/page.ts";
+import { library, playlistOf, video } from "../fixtures/listing.ts";
+import { openPage, showSync, type TestPage } from "../fixtures/page.ts";
 
 // The pages of the list (#1642): the landing page of a library, the page of a playlist, the links
 // up.
@@ -17,7 +17,7 @@ afterEach(() => {
 const LIBRARY = library(
   "Aula fixtures",
   [
-    playlist(
+    playlistOf(
       "basics",
       "Basics",
       [
@@ -26,7 +26,7 @@ const LIBRARY = library(
       ],
       "The first steps.",
     ),
-    playlist("embeds", "Embeds", [video("clip", "Clip")]),
+    playlistOf("embeds", "Embeds", [video("clip", "Clip")]),
   ],
   "Small videos that the tests use.",
 );
@@ -35,7 +35,7 @@ const LIBRARY = library(
  * project shows the list view (`main` has `data-view="list"`). */
 async function listed(path: string, listing: Listing, view?: "list" | null | undefined): Promise<TestPage> {
   const page = await openPage(path, {}, undefined, [], "en");
-  shown(() => {
+  showSync(() => {
     page.page.videos(listing);
     if (view != null) page.page.showView(view);
   });
@@ -62,13 +62,13 @@ test("the arrow of a row shows only when cards are past its right edge", async (
   // happy-dom has no layout: the row is 300 px wide with 600 px of cards.
   Object.defineProperty(row, "clientWidth", { configurable: true, value: 300 });
   Object.defineProperty(row, "scrollWidth", { configurable: true, value: 600 });
-  shown(() => {
+  showSync(() => {
     row.dispatchEvent(new Event("scroll"));
   });
   expect(more.hidden).toBe(false);
   // Scrolled to the end: no card is past the edge.
   Object.defineProperty(row, "scrollLeft", { configurable: true, value: 300 });
-  shown(() => {
+  showSync(() => {
     row.dispatchEvent(new Event("scroll"));
   });
   expect(more.hidden).toBe(true);
@@ -83,7 +83,7 @@ test("the cards and the playlist links point at their pages under the root of th
 
 test("the way up: a video of a library goes up to the page of its playlist, which goes up to all videos", async () => {
   open = await listed("short/", LIBRARY);
-  shown(() => {
+  showSync(() => {
     open?.page.pick("short");
   });
   expect(texts(".side .up-link", null)).toEqual(["Basics"]);

@@ -69,7 +69,7 @@ macro_rules! components {
             })?
         })*
 
-        fn write_components(file: &mut typescript::File) {
+        fn write_components(file: &mut typescript::Declaration) {
             $(file.line::<$props>($component);)*
         }
     };
@@ -1172,8 +1172,7 @@ data! {
     pub struct CodeLocation {
         /// The main address of the project.
         pub repo: String,
-        #[serde(rename = "ref")]
-        pub at: String,
+        pub r#ref: String,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         pub path: Option<String>,
         #[serde(default, skip_serializing_if = "Option::is_none")]

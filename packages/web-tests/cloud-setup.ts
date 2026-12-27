@@ -22,7 +22,7 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import process from "node:process";
-import { text as textOf } from "node:stream/consumers";
+import * as consumers from "node:stream/consumers";
 import { fileURLToPath } from "node:url";
 
 import { type BrowserContext, expect, test as base } from "@playwright/test";
@@ -341,7 +341,7 @@ async function speechServer(): Promise<{
   const origin = /listening on (\S+)/.exec(phonon.output)?.[1] ?? "";
   const calls: SpeechCall[] = [];
   const speak = async (request: IncomingMessage, response: ServerResponse) => {
-    const body = await textOf(request);
+    const body = await consumers.text(request);
     if (request.method === "POST") {
       const call: SpeechCall = JSON.parse(body);
       calls.push(call);

@@ -4,19 +4,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { screen, userEvent, within } from "storybook/test";
 
-import {
-  Branch,
-  Branches,
-  NarrationUrls as NarrationUrlsPage,
-  People as PeoplePage,
-  Playlist as PlaylistPage,
-  History as HistoryPage,
-  Issues as IssuesPage,
-  Project as ProjectPage,
-  ProjectSettings as SettingsPage,
-  Version as VersionPage,
-  Videos,
-} from "../../../aula-cloud-client/src/pages.tsx";
+import * as pages from "../../../aula-cloud-client/src/pages.tsx";
 import { CardFrame } from "../cloud/card-frame.tsx";
 import { PageStory, storyCapabilities } from "../cloud/inertia.tsx";
 import { ActivityPage } from "./activity-page.tsx";
@@ -38,7 +26,7 @@ import {
   version,
   video,
 } from "./data.ts";
-import { modeOf, Overview as Steps } from "./overview.tsx";
+import { modeOf, StorySteps } from "./overview.tsx";
 import { narrationUrls } from "./narration-urls.ts";
 import { people } from "./people.ts";
 import { PROJECT_NAME } from "./team.ts";
@@ -56,7 +44,7 @@ const bag = { capabilities: storyCapabilities };
 
 export const Overview: Story = {
   render: (_, { globals }) => (
-    <Steps
+    <StorySteps
       title={TITLE}
       steps={{
         Home,
@@ -89,15 +77,15 @@ export const Overview: Story = {
 };
 export const Home = {
   name: "Home",
-  render: () => <PageStory component={Videos} name="Videos" props={{ ...home, ...bag }} />,
+  render: () => <PageStory component={pages.Videos} name="Videos" props={{ ...home, ...bag }} />,
 } satisfies Story;
 export const NoProject = {
   name: "No project",
-  render: () => <PageStory component={Videos} name="Videos" props={{ ...noProject, ...bag }} />,
+  render: () => <PageStory component={pages.Videos} name="Videos" props={{ ...noProject, ...bag }} />,
 } satisfies Story;
 export const NewProject = {
   name: "New project",
-  render: () => <PageStory component={Videos} name="Videos" props={{ ...noProject, ...bag }} />,
+  render: () => <PageStory component={pages.Videos} name="Videos" props={{ ...noProject, ...bag }} />,
   play: async ({ canvasElement }) => {
     await userEvent.click(within(canvasElement).getByRole("button", { name: "New project" }));
     await userEvent.type(await screen.findByRole("textbox", { name: "Name" }), PROJECT_NAME);
@@ -105,42 +93,42 @@ export const NewProject = {
 } satisfies Story;
 export const ProjectCreated = {
   name: "The new project",
-  render: () => <PageStory component={ProjectPage} name="Project" props={{ ...newProject, ...bag }} />,
+  render: () => <PageStory component={pages.Project} name="Project" props={{ ...newProject, ...bag }} />,
 } satisfies Story;
 export const Drafts = {
   name: "Drafts",
-  render: () => <PageStory component={Branches} name="Branches" props={{ ...drafts, ...bag }} />,
+  render: () => <PageStory component={pages.Branches} name="Branches" props={{ ...drafts, ...bag }} />,
 } satisfies Story;
 /** The review of the draft: two of the five comments on it are open and first, and they stop the publish. */
 export const DraftComments = {
   name: "Draft: Comments",
-  render: () => <PageStory component={Branch} name="Branch" props={{ ...draftInReview, ...bag }} />,
+  render: () => <PageStory component={pages.Branch} name="Branch" props={{ ...draftInReview, ...bag }} />,
   play: async ({ canvasElement }) => {
     await userEvent.click(within(canvasElement).getByRole("tab", { name: /^Comments/ }));
   },
 } satisfies Story;
 export const DraftChanges = {
   name: "Draft: Changes",
-  render: () => <PageStory component={Branch} name="Branch" props={{ ...draft, ...bag }} />,
+  render: () => <PageStory component={pages.Branch} name="Branch" props={{ ...draft, ...bag }} />,
 } satisfies Story;
 export const DraftVideos = {
   name: "Draft: Videos",
-  render: () => <PageStory component={Branch} name="Branch" props={{ ...draft, ...bag }} />,
+  render: () => <PageStory component={pages.Branch} name="Branch" props={{ ...draft, ...bag }} />,
   play: async ({ canvasElement }) => {
     await userEvent.click(within(canvasElement).getByRole("tab", { name: "Videos" }));
   },
 } satisfies Story;
 export const DraftPublished = {
   name: "Draft published",
-  render: () => <PageStory component={Branch} name="Branch" props={{ ...published, ...bag }} />,
+  render: () => <PageStory component={pages.Branch} name="Branch" props={{ ...published, ...bag }} />,
 } satisfies Story;
 export const Project = {
   name: "Project",
-  render: () => <PageStory component={ProjectPage} name="Project" props={{ ...project, ...bag }} />,
+  render: () => <PageStory component={pages.Project} name="Project" props={{ ...project, ...bag }} />,
 } satisfies Story;
 export const Playlist = {
   name: "Playlist",
-  render: () => <PageStory component={PlaylistPage} name="Playlist" props={{ ...playlist, ...bag }} />,
+  render: () => <PageStory component={pages.Playlist} name="Playlist" props={{ ...playlist, ...bag }} />,
 } satisfies Story;
 /** The video with its eight open issues. The first one lost its paragraph. */
 export const Video = {
@@ -159,19 +147,19 @@ export const NewIssue = {
 /** The tab Issues: the open issues of all the videos. */
 export const Issues = {
   name: "Issues",
-  render: () => <PageStory component={IssuesPage} name="Issues" props={{ ...projectIssues, ...bag }} />,
+  render: () => <PageStory component={pages.Issues} name="Issues" props={{ ...projectIssues, ...bag }} />,
 } satisfies Story;
 export const History = {
   name: "History",
-  render: () => <PageStory component={HistoryPage} name="History" props={{ ...history, ...bag }} />,
+  render: () => <PageStory component={pages.History} name="History" props={{ ...history, ...bag }} />,
 } satisfies Story;
 export const Version = {
   name: "Version",
-  render: () => <PageStory component={VersionPage} name="Version" props={{ ...version, ...bag }} />,
+  render: () => <PageStory component={pages.Version} name="Version" props={{ ...version, ...bag }} />,
 } satisfies Story;
 export const Settings = {
   name: "Settings",
-  render: () => <PageStory component={SettingsPage} name="ProjectSettings" props={{ ...settings, ...bag }} />,
+  render: () => <PageStory component={pages.ProjectSettings} name="ProjectSettings" props={{ ...settings, ...bag }} />,
 } satisfies Story;
 export const Activity = {
   name: "Activity",
@@ -179,11 +167,11 @@ export const Activity = {
 } satisfies Story;
 export const People = {
   name: "People",
-  render: () => <PageStory component={PeoplePage} name="People" props={{ ...people, ...bag }} />,
+  render: () => <PageStory component={pages.People} name="People" props={{ ...people, ...bag }} />,
 } satisfies Story;
 export const NarrationUrls = {
   name: "Narration URLs",
-  render: () => <PageStory component={NarrationUrlsPage} name="NarrationUrls" props={{ ...narrationUrls, ...bag }} />,
+  render: () => <PageStory component={pages.NarrationUrls} name="NarrationUrls" props={{ ...narrationUrls, ...bag }} />,
 } satisfies Story;
 export const VideoCard = {
   name: "Video card in the chat",
@@ -196,5 +184,5 @@ export const VideoCardIssue = {
 } satisfies Story;
 export const CodeMode = {
   name: "Code mode",
-  render: () => <PageStory component={Branch} name="Branch" props={{ ...codeMode, ...bag }} />,
+  render: () => <PageStory component={pages.Branch} name="Branch" props={{ ...codeMode, ...bag }} />,
 } satisfies Story;

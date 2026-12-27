@@ -11,7 +11,7 @@ use axum::http::HeaderMap;
 
 use super::listed::{home_page, project_page};
 use super::playlist::{playlist_href, playlists, share_of_page};
-use super::view::{Passed, View, head, project_href};
+use super::view::{Passed, View, page_head, project_href};
 use super::{Visitor, WebApp};
 use crate::answer::Failure;
 use crate::media::UNLISTED;
@@ -49,7 +49,7 @@ pub async fn videos(
         });
     }
     let (bar, app) = (view.bar_of_home(), app.server.settings.app_url.url.clone());
-    Ok(VideosProps { bar, head: head(&[]), app, connector: view.connector(), projects })
+    Ok(VideosProps { bar, head: page_head(&[]), app, connector: view.connector(), projects })
 }
 
 pub async fn project(
@@ -76,7 +76,7 @@ async fn videos_page(view: &View, path: &ProjectPath) -> Result<ProjectProps, Re
     let Published { kind, playlists } = playlists_of(server, &project, published.as_ref()).await?;
     Ok(ProjectProps {
         bar: view.bar_of_project(&project),
-        head: head(&[&project.name]),
+        head: page_head(&[&project.name]),
         project: head_of(server, &project, published.as_ref()).await?,
         connector: view.connector(),
         kind,
@@ -96,7 +96,7 @@ pub async fn settings(
     let project = view.unarchived(&path.address).await?;
     Ok(ProjectSettingsProps {
         bar: view.bar_of_project(&project),
-        head: head(&["Settings", &project.name]),
+        head: page_head(&["Settings", &project.name]),
         project: view.head_of(&project).await?,
         app: app.server.settings.app_url.url.clone(),
     })

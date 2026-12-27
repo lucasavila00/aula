@@ -24,7 +24,7 @@ use super::builds::listed;
 use super::changes::base_of;
 use super::history::history_href;
 use super::view::{
-    View, drafts_href, head as titled, info, iso_time, missing, project_href, relative_time,
+    View, drafts_href, info, iso_time, missing, page_head, project_href, relative_time,
 };
 use crate::answer::Failure;
 use crate::builds::{errors, retries};
@@ -100,7 +100,7 @@ pub async fn drafts(
     let head = view.head_of(&project).await?;
     Ok(BranchesProps {
         bar: view.bar_of_project(&project),
-        head: titled(&["Drafts", &project.name]),
+        head: page_head(&["Drafts", &project.name]),
         project: head,
         branches,
     })
@@ -188,7 +188,7 @@ pub async fn draft_page(
     };
     listed_builds.sort_by(|a, b| b.build.created_at.cmp(&a.build.created_at));
     Ok(BranchProps {
-        head: titled(&[&draft.name, &project.name]),
+        head: page_head(&[&draft.name, &project.name]),
         bar: view.bar_in_project(&project, drafts_href(address)),
         address: address.to_string(),
         commit: commit.to_owned(),
@@ -243,7 +243,7 @@ pub async fn video(
     let video = changes.videos.iter().find(|video| video.id == path.video).cloned();
     let video = video.ok_or_else(|| missing(format!("this draft has no video {}", path.video)))?;
     Ok(VideoDiffProps {
-        head: titled(&[&format!("Changes of {}", video.title), &project.name]),
+        head: page_head(&[&format!("Changes of {}", video.title), &project.name]),
         bar: view.bar_in_project(&project, project_href(address)),
         video,
         from: DiffFrom { kind: DiffFromKind::Draft, name, href: draft_href(address, branch) },
@@ -289,7 +289,7 @@ pub async fn commits_page(
     };
     Ok(CommitsProps {
         bar: view.bar_in_level(&project, level_of(&project, &path.branch, &name)),
-        head: titled(&[&title, &project.name]),
+        head: page_head(&[&title, &project.name]),
         name,
         address: project.address.to_string(),
         project_name: project.name,
@@ -412,7 +412,7 @@ pub async fn commit(
     }
     Ok(CommitProps {
         bar: view.bar_in_level(&project, level_of(&project, &branch, &name)),
-        head: titled(&[&row.subject, &project.name]),
+        head: page_head(&[&row.subject, &project.name]),
         name,
         newest,
         branch,

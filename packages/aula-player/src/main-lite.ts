@@ -32,7 +32,7 @@ import { fault, settled } from "aula-engine";
 import { crashOf, FileError, placeText } from "aula-ui/crash";
 
 import { cardOf, frameHost } from "./frame-host.ts";
-import { bugReport } from "./report.ts";
+import { playerBugReport } from "./report.ts";
 import { createApp, type Platform } from "./services.ts";
 import type { SettingStore } from "./settings.ts";
 import { siteFiles } from "./site-bundle.ts";
@@ -52,7 +52,7 @@ const crashed = async (error: unknown, place: string | null | undefined): Promis
         location.reload();
       },
       report: () =>
-        bugReport({
+        playerBugReport({
           tag: "",
           commit: "",
           url: document.URL,

@@ -28,7 +28,7 @@ import { fill, plural, type UiStrings } from "../ui-catalog/index.ts";
 import { PAGE_PART } from "../focus.ts";
 import { LIST } from "../layout.ts";
 import type { Shell } from "../shell.ts";
-import { UpLink } from "./up-link.tsx";
+import { RouterUpLink } from "./up-link.tsx";
 
 /** A plural string of the list with its count: "3 videos". */
 function counted(strings: UiStrings, forms: UiStrings["library"]["videosCount"], count: number): string {
@@ -154,7 +154,7 @@ function PageOfPlaylist({
   return (
     <div ref={settles} className={`playlist-page ${COLUMN}`}>
       <PlaylistPage
-        up={listing.root === "library" ? <UpLink to="/">{shell.strings.library.allVideos}</UpLink> : null}
+        up={listing.root === "library" ? <RouterUpLink to="/">{shell.strings.library.allVideos}</RouterUpLink> : null}
         title={playlist.title}
         description={playlist.description}
         videos={playlist.videos.map((video) => playlistVideo(video, href))}

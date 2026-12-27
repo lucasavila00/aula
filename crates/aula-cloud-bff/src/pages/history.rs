@@ -13,7 +13,7 @@ use super::WebApp;
 use super::builds::listed;
 use super::changes::base_of_version;
 use super::drafts::retryable;
-use super::view::{View, head, info, missing, path_of, project_href, version_of};
+use super::view::{View, info, missing, page_head, path_of, project_href, version_of};
 use crate::server::Server;
 
 /// The link of the tab History of a project.
@@ -65,7 +65,7 @@ pub async fn history(
     }
     Ok(HistoryProps {
         bar: view.bar_of_project(&project),
-        head: head(&["History", &project.name]),
+        head: page_head(&["History", &project.name]),
         project: view.head_of(&project).await?,
         versions: rows,
     })
@@ -98,7 +98,7 @@ pub async fn version(
     let listed = builds.iter().map(|build| listed(&project, build));
     Ok(VersionProps {
         bar: view.bar_in_project(&project, history_href(&project.address)),
-        head: head(&[&format!("Version {}", version.number), &project.name]),
+        head: page_head(&[&format!("Version {}", version.number), &project.name]),
         check: Server::check(&builds),
         commits,
         commit_count: squashed.len(),
@@ -137,7 +137,7 @@ pub async fn video(
         video.ok_or_else(|| missing(format!("this version has no video {}", path.video)))?;
     Ok(VideoDiffProps {
         bar: view.bar_in_project(&project, project_href(&project.address)),
-        head: head(&[&format!("Changes of {}", video.title), &project.name]),
+        head: page_head(&[&format!("Changes of {}", video.title), &project.name]),
         video,
         changes,
         from: DiffFrom {

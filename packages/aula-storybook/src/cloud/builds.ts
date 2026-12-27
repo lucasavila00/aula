@@ -27,7 +27,7 @@ import type {
   VersionProps,
   VideoChange,
 } from "../../../aula-cloud-client/src/generated/contract.ts";
-import { draft as moneyDraft, history, homePage, project, version as version3 } from "../happy-path/data.ts";
+import * as happyPath from "../happy-path/data.ts";
 import {
   ADDRESS,
   ANA,
@@ -205,7 +205,7 @@ const NAMED = `      const rate = m.Text("2%");
 const FADE = "      s.play(m.FadeIn(mortgage().scale(0.7)));";
 const FADE_BANKS = "      s.play(m.FadeIn(payment().scale(0.7)));";
 
-const [v3, v2, v1] = history.versions;
+const [v3, v2, v1] = happyPath.history.versions;
 const versionOf = (one: typeof v3) => (one == null ? null : { number: one.number, at: one.date, commit: one.commit });
 /** The commit of version 3 in the repository of the code diffs, which makes each hash from the content. */
 const VERSION_3 = "959836a3fe54b636a255e4d9c999c1251616a73c";
@@ -273,17 +273,17 @@ const equityVideo: StoryDraft = {
 };
 /** The draft of the happy path. */
 const insuredLine: StoryDraft = {
-  branch: moneyDraft.branch,
-  name: moneyDraft.name,
+  branch: happyPath.draft.branch,
+  name: happyPath.draft.name,
   author: ANA,
   version: versionOf(v3),
   commits: [
     { hash: FIRST_COMMIT, time: "2026-12-19T13:20:00Z" },
     { hash: SECOND_COMMIT, time: "2026-12-19T13:41:00Z" },
-    { hash: HEAD, time: moneyDraft.time },
+    { hash: HEAD, time: happyPath.draft.time },
   ].map(({ hash, time }, at) => ({
     hash,
-    subject: moneyDraft.commits[at]?.subject ?? "",
+    subject: happyPath.draft.commits[at]?.subject ?? "",
     time,
     runs: [pass(time, passedSentence)],
   })),
@@ -661,7 +661,7 @@ const headOf = (...parts: readonly string[]): PageHead => ({
   description: null,
 });
 /** The top bar of a page of the project. */
-const barWith = (up: Bar["up"]): Bar => ({ ...homePage.bar, up, codeMode: true });
+const barWith = (up: Bar["up"]): Bar => ({ ...happyPath.homePage.bar, up, codeMode: true });
 /** The top bar of a draft: the arrow opens the tab Drafts. */
 const DRAFT_BAR = barWith({
   project: PROJECT_NAME,
@@ -685,7 +685,7 @@ const BUILDS_LEVEL = {
   href: cloudApp.href({ to: "/projects/{address}/builds", params: { address: ADDRESS } }),
 };
 
-const VIDEOS = moneyDraft.current?.videos ?? [];
+const VIDEOS = happyPath.draft.current?.videos ?? [];
 /** The videos of the build of `commit`. */
 const videosAt = (commit: string): TabVideos["videos"] =>
   VIDEOS.map((video) => ({
@@ -1131,21 +1131,22 @@ export const draftFailedPlain = plain(draftPage(failedInTypes));
 export const draftRunningPlain = plain(draftPage(inNarration));
 
 /** Version 3 of the happy path. */
-export const versionPassed: VersionProps = { ...version3, bar: { ...version3.bar, codeMode: true } };
+export const versionPassed: VersionProps = { ...happyPath.version, bar: { ...happyPath.version.bar, codeMode: true } };
 const versionWith = (state: Check["state"] | null | undefined, error?: string | null | undefined): VersionProps => ({
   ...versionPassed,
   check:
     state == null
       ? null
       : {
-          commit: version3.version.commit,
+          commit: happyPath.version.version.commit,
           n: 1,
           state,
           place: null,
           warningCount: 0,
           step: null,
         },
-  builds: state == null ? [] : version3.builds.map((build) => ({ ...build, state, error, milliseconds: null })),
+  builds:
+    state == null ? [] : happyPath.version.builds.map((build) => ({ ...build, state, error, milliseconds: null })),
   current: null,
   changes: null,
   info: null,
@@ -1157,7 +1158,7 @@ export const versionRunning = versionWith("running");
 export const versionStopped = versionWith("stopped", "the build stopped before it ended: retry the build");
 export const versionNotBuilt = versionWith(null);
 
-const homeBar: Bar = { ...homePage.bar, codeMode: true };
+const homeBar: Bar = { ...happyPath.homePage.bar, codeMode: true };
 export const allBuilds: BuildsProps = {
   bar: homeBar,
   head: headOf("Builds"),
@@ -1190,9 +1191,9 @@ export const allBuildsLongQueue: BuildsProps = {
   ]),
 };
 export const projectBuilds: ProjectBuildsProps = {
-  bar: { ...project.bar, codeMode: true },
+  bar: { ...happyPath.project.bar, codeMode: true },
   head: headOf("Builds", PROJECT_NAME),
-  project: { ...project.project, openDrafts: DRAFTS.filter(({ version }) => version == null).length },
+  project: { ...happyPath.project.project, openDrafts: DRAFTS.filter(({ version }) => version == null).length },
   builds: pageOf(ROWS, 50),
 };
 export const projectBuildsEmpty: ProjectBuildsProps = { ...projectBuilds, builds: pageOf([], 50) };

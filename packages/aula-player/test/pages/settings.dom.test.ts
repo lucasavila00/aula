@@ -1,7 +1,7 @@
 import { spokenBy, voices } from "../fixtures/voices.ts";
 import { afterEach, expect, test, vi } from "vitest";
 
-import { openPage, shown, type TestPage } from "../fixtures/page.ts";
+import { openPage, showSync, type TestPage } from "../fixtures/page.ts";
 import { MENU_ROWS, readSettings, SETTINGS, type SettingStore, type Speed, VIDEO, viewer } from "../../src/settings.ts";
 import type { Offered } from "../../src/page-start.ts";
 import type { Outside } from "../../src/ui/edge.ts";
@@ -69,7 +69,7 @@ async function settingsPage(
   const fake = fakeOutside(store);
   current = await openPage("intro/", {}, fake.outside, [], "en");
   const page = current.page;
-  shown(() => {
+  showSync(() => {
     page.send({ type: "kept", settings: readSettings(store, []) });
     if (offered != null) page.send({ type: "offer narrators", offered, narrator: VIDEO });
   });
@@ -118,7 +118,7 @@ const checked = (): string[] =>
 
 /** Clicks `element`, with the new state shown at once. */
 const click = (element: HTMLElement): void => {
-  shown(() => {
+  showSync(() => {
     element.click();
   });
 };
@@ -126,7 +126,7 @@ const click = (element: HTMLElement): void => {
 /** Sends the key `key` to `target`; true when the default action of the key was stopped. */
 const press = (target: HTMLElement, key: string): boolean => {
   const event = new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true });
-  shown(() => {
+  showSync(() => {
     target.dispatchEvent(event);
   });
   return event.defaultPrevented;
@@ -180,7 +180,7 @@ test("the menu is in the player box, and each row of the table has one row in it
   const { narrator, ...rows } = MENU_ROWS;
   for (const [id, row] of Object.entries(rows)) checkRow(id, row);
   // Only a video with two or more prebuilt voices has the Narrator row.
-  shown(() => {
+  showSync(() => {
     page.send({ type: "offer narrators", offered: MAEVE, narrator: VIDEO });
   });
   checkRow("narrator", narrator);
@@ -188,7 +188,7 @@ test("the menu is in the player box, and each row of the table has one row in it
 
 test("the captions off, small: 'Off' and 'Small' are checked, and the row says 'Off'; on, large: checked, and 'On · Large'", async () => {
   const { page } = await settingsPage(memory(), null);
-  shown(() => {
+  showSync(() => {
     page.send({
       type: "kept",
       settings: { ...page.ui.state.settings, captions: viewer({ on: false, size: "small" }) },
@@ -206,7 +206,7 @@ test("the captions off, small: 'Off' and 'Small' are checked, and the row says '
   expect(item("captions").querySelector(".value")?.textContent).toBe("Off");
   expect(item("captions").getAttribute("aria-label")).toBe("Captions: Off");
   expect(item("captions").getAttribute("title")).toBe("Captions: Off");
-  shown(() => {
+  showSync(() => {
     page.send({
       type: "kept",
       settings: { ...page.ui.state.settings, captions: viewer({ on: true, size: "large" }) },
@@ -227,7 +227,7 @@ test("the captions off, small: 'Off' and 'Small' are checked, and the row says '
 
 test("the speed 1.5: its item is checked, and the Speed row says '1.5×'", async () => {
   const { page } = await settingsPage(memory(), null);
-  shown(() => {
+  showSync(() => {
     page.send({
       type: "kept",
       settings: { ...page.ui.state.settings, speed: viewer(1.5) },
@@ -240,7 +240,7 @@ test("the speed 1.5: its item is checked, and the Speed row says '1.5×'", async
 
 test("each row shows 'Auto · <value>' for the video's value, and the viewer's value alone with a mark; each submenu has 'Auto: the video's value'", async () => {
   const { page } = await settingsPage(memory(), MAEVE);
-  shown(() => {
+  showSync(() => {
     page.send({
       type: "video",
       name: "quiet",
@@ -258,7 +258,7 @@ test("each row shows 'Auto · <value>' for the video's value, and the viewer's v
   expect(item("reset:captions").textContent).toBe("Auto: the video's value (Off)");
   expect(item("reset:speed").textContent).toBe("Auto: the video's value (1×)");
   // The viewer's values: the value alone, with the mark.
-  shown(() => {
+  showSync(() => {
     page.send({
       type: "kept",
       settings: {
@@ -296,7 +296,7 @@ test("the menu closed, open on its main panel, open on the Captions submenu, clo
   expect(shows()).toEqual({ expanded: "true", label: "Settings", main: true, captions: false, open: "true" });
   expect(document.activeElement).toBe(item("captions"));
   // A click out of the menu and its button closes it; the next open shows the main panel.
-  shown(() => {
+  showSync(() => {
     document.body.click();
   });
   expect(page.ui.state.menu).toEqual({ open: false });
@@ -322,7 +322,7 @@ test("each row that opens a submenu is described by the note at the top of its s
     // The note is under the Back row of its panel.
     expect(item(`back:${id}`).compareDocumentPosition(noted) & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0);
   }
-  shown(() => {
+  showSync(() => {
     page.send({ type: "offer narrators", offered: MAEVE, narrator: VIDEO });
   });
   expect(item("narrator").getAttribute("aria-describedby")).toBeNull();
@@ -331,7 +331,7 @@ test("each row that opens a submenu is described by the note at the top of its s
 test("the open menu is described by the note of the panel that shows (#1266); the main panel has none", async () => {
   const { page } = await settingsPage(memory(), null);
   const showing = (panelId: Panel): string | null | undefined => {
-    shown(() => {
+    showSync(() => {
       if (page.ui.state.menu.open) page.send({ type: "settings click" });
       page.send({ type: "settings click" });
       if (panelId !== "main") page.send({ type: "menu click", item: panelId });
@@ -341,7 +341,7 @@ test("the open menu is described by the note of the panel that shows (#1266); th
   expect(showing("main")).toBeNull();
   for (const panelId of ["advanced", "captions", "colors", "words", "speed", "mix", "mode"] as const)
     expect(showing(panelId)).toBe(`settings-note-${panelId}`);
-  shown(() => {
+  showSync(() => {
     page.send({ type: "settings click" });
   });
   expect(page.ui.state.menu).toEqual({ open: false });
@@ -373,13 +373,13 @@ test("a key in the menu is an event with the item that has the focus; Tab keeps 
   const { page } = await settingsPage(memory(), null);
   click(settingsButton());
   click(item("captions"));
-  shown(() => {
+  showSync(() => {
     item("show:on").focus();
   });
   expect(press(item("show:on"), "ArrowUp")).toBe(true);
   // ArrowUp moved the focus to the item before it in the submenu.
   expect(document.activeElement).toBe(item("show:off"));
-  shown(() => {
+  showSync(() => {
     item("show:on").focus();
   });
   expect(press(item("show:on"), "Escape")).toBe(true);
@@ -387,20 +387,20 @@ test("a key in the menu is an event with the item that has the focus; Tab keeps 
   expect(document.activeElement).toBe(settingsButton());
   click(settingsButton());
   click(item("captions"));
-  shown(() => {
+  showSync(() => {
     item("show:on").focus();
   });
   expect(press(item("show:on"), "Tab")).toBe(false);
   expect(page.ui.state.menu).toEqual({ open: false });
   click(settingsButton());
   click(item("captions"));
-  shown(() => {
+  showSync(() => {
     item("show:on").focus();
   });
   expect(press(item("show:on"), "a")).toBe(false);
   expect(press(item("show:on"), "Enter")).toBe(false);
   // No item has the focus.
-  shown(() => {
+  showSync(() => {
     settingsButton().focus();
   });
   expect(press(menu(), "End")).toBe(true);
@@ -432,14 +432,14 @@ test("the Narrator row shows the setting: 'Auto · <initial>', or the name of th
   expect(item("narrator").querySelector(".value")?.textContent).toBe("Auto · Maeve");
   expect(item("narrator").getAttribute("aria-label")).toBe("Narrator: Auto · Maeve");
   expect(item("narrator").getAttribute("title")).toBe("Narrator: Auto · Maeve");
-  shown(() => {
+  showSync(() => {
     page.send({
       type: "kept",
       settings: { ...page.ui.state.settings, narrator: viewer("acme/hugh") },
     });
   });
   expect(item("narrator").getAttribute("aria-label")).toBe("Narrator: Hugh");
-  shown(() => {
+  showSync(() => {
     page.send({
       type: "kept",
       settings: { ...page.ui.state.settings, narrator: viewer("acme/elodie-rose") },
@@ -448,7 +448,7 @@ test("the Narrator row shows the setting: 'Auto · <initial>', or the name of th
   // The longest name: the full text is in the name and the tooltip of the row.
   expect(item("narrator").querySelector(".value")?.textContent).toBe("Elodie-Rose");
   expect(item("narrator").getAttribute("title")).toBe("Narrator: Elodie-Rose");
-  shown(() => {
+  showSync(() => {
     page.send({
       type: "offer narrators",
       offered: { initial: "aula/george", voices: voices(["aula/george", "acme/zoey"]) },
@@ -493,14 +493,14 @@ test("the row of the setting is the current one", async () => {
   const { page } = await settingsPage(memory(), MAEVE);
   await openDialog("narrator");
   expect(currentVoices()).toEqual(["Use initial (Maeve)"]);
-  shown(() => {
+  showSync(() => {
     page.send({
       type: "kept",
       settings: { ...page.ui.state.settings, narrator: viewer("aula/george") },
     });
   });
   expect(currentVoices()).toEqual(["George (male)"]);
-  shown(() => {
+  showSync(() => {
     page.send({
       type: "kept",
       settings: { ...page.ui.state.settings, narrator: viewer("acme/hugh") },
@@ -511,7 +511,7 @@ test("the row of the setting is the current one", async () => {
 
 test("the Appearance row says 'Auto · <mode>', and picks keep the viewer's mode", async () => {
   const { page, store } = await settingsPage(memory(), null);
-  shown(() => {
+  showSync(() => {
     page.send({ type: "scheme", mode: "dark" });
   });
   expect(item("mode").querySelector(".value")?.textContent).toBe("Auto · Dark");

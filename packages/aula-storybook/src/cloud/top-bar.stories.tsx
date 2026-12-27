@@ -3,7 +3,7 @@
 // 390 px.
 import type { Meta, StoryObj } from "@storybook/react-vite";
 
-import { Share } from "../../../aula-cloud-client/src/share.tsx";
+import { ShareButton } from "../../../aula-cloud-client/src/share.tsx";
 import { TopBar } from "../../../aula-cloud-client/src/top-bar.tsx";
 
 import { buildPassed, commitLongNames, commitPassed } from "./builds.ts";
@@ -21,7 +21,7 @@ const meta = {
     playlist: videoLongNames.playlist,
     next: watchLongNames.next,
     onCopy: async () => {},
-    children: videoTypical.share != null && <Share title={videoTypical.title} share={videoTypical.share} />,
+    children: videoTypical.share != null && <ShareButton title={videoTypical.title} share={videoTypical.share} />,
   },
 } satisfies Meta<typeof TopBar>;
 

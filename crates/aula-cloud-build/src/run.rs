@@ -15,7 +15,7 @@ use url::Url;
 
 use crate::group::Group;
 use crate::result::Read;
-use crate::{ExportOptions, Failure, Install, Say, Site, Work};
+use crate::{BuildFailure, ExportOptions, Install, Say, Site, Work};
 
 /// The folder of the project in the work folder.
 pub const PROJECT: &str = "project";
@@ -38,7 +38,7 @@ pub async fn build(
     project: &Path,
     speech: Option<&Url>,
     say: Say<'_>,
-) -> Result<(PathBuf, Read), Failure> {
+) -> Result<(PathBuf, Read), BuildFailure> {
     let (out, temp) = (work.path().join(OUT), work.path().join(TEMP));
     let made = temp.clone();
     work.blocking(move || Ok(fs::create_dir(made)?)).await?;
@@ -73,7 +73,7 @@ pub async fn player(
     Site { program, work, .. }: &Site,
     folder: &Work,
     say: Say<'_>,
-) -> Result<PlayerList, Failure> {
+) -> Result<PlayerList, BuildFailure> {
     let temp = work.path().join(TEMP);
     let out = folder.path().to_owned();
     let run =
@@ -82,7 +82,8 @@ pub async fn player(
     run.aula(&[work, folder], args, say).await?;
     folder
         .blocking(move || {
-            let wrong = |error: &dyn Display| Failure::failed(format!("{PLAYER_LIST}: {error}"));
+            let wrong =
+                |error: &dyn Display| BuildFailure::failed(format!("{PLAYER_LIST}: {error}"));
             let list = fs::read(out.join(PLAYER_LIST)).map_err(|error| wrong(&error))?;
             serde_json::from_slice(&list).map_err(|error| wrong(&error))
         })
@@ -97,7 +98,7 @@ pub async fn export(
     folder: &Path,
     options: &ExportOptions<'_>,
     say: Say<'_>,
-) -> Result<PathBuf, Failure> {
+) -> Result<PathBuf, BuildFailure> {
     let (file, temp) = (work.path().join(FILM), work.path().join(TEMP));
     let made = temp.clone();
     work.blocking(move || Ok(fs::create_dir(made)?)).await?;
@@ -139,8 +140,8 @@ impl Run<'_> {
         works: &[&Work],
         args: impl IntoIterator<Item = OsString>,
         say: Say<'_>,
-    ) -> Result<(), Failure> {
-        let failed = |error: &dyn Display| Failure::failed(error.to_string());
+    ) -> Result<(), BuildFailure> {
+        let failed = |error: &dyn Display| BuildFailure::failed(error.to_string());
         // Its arguments have the folders and the addresses of the server.
         say(&format!("$ {}", self.name));
         let mut command = Command::new(self.program);
@@ -161,7 +162,7 @@ impl Run<'_> {
         if errors.is_empty() || status.signal().is_some() {
             return Err(failed(&format!("{errors}\nthe program ended with {status}").trim_start()));
         }
-        Err(Failure { printed: true, ..failed(&errors) })
+        Err(BuildFailure { printed: true, ..failed(&errors) })
     }
 }
 

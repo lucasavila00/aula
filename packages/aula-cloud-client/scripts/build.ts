@@ -10,7 +10,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { faviconLink } from "aula-engine/mark";
-import { build as bundle } from "rolldown";
+import * as rolldown from "rolldown";
 import { build } from "vite";
 
 import { writeLicenses } from "./licenses.ts";
@@ -25,7 +25,7 @@ await build({ root: PACKAGE, configFile: join(PACKAGE, "vite.config.ts"), logLev
 // The view of show: one HTML file with its script inside, since it can load nothing.
 const {
   output: [card],
-} = await bundle({
+} = await rolldown.build({
   input: join(PACKAGE, "src/card.ts"),
   platform: "browser",
   transform: { target: "es2024" },

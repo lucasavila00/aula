@@ -16,7 +16,7 @@ use axum::http::StatusCode;
 
 use super::WebApp;
 use super::drafts::{draft_of, level_of, retryable};
-use super::view::{View, head, info, milliseconds_of, missing, path_of};
+use super::view::{View, info, milliseconds_of, missing, page_head, path_of};
 use crate::builds::{errors, summary_of};
 use crate::paging::page;
 use crate::server::Server;
@@ -68,7 +68,7 @@ pub async fn builds_page(view: &View, cursor: Option<&str>) -> Result<BuildsProp
     let builds_of_page = page.map(|builds| builds.iter().filter_map(row).collect());
     Ok(BuildsProps {
         bar: view.bar_of_home(),
-        head: head(&["Builds"]),
+        head: page_head(&["Builds"]),
         queue: BuildQueue { places, in_use, builds },
         builds: builds_of_page,
     })
@@ -96,7 +96,7 @@ pub async fn project_builds_page(
     let page = page.map_err(|why| failure(StatusCode::BAD_REQUEST, why))?;
     Ok(ProjectBuildsProps {
         bar: view.bar_of_project(&project),
-        head: head(&["Builds", &project.name]),
+        head: page_head(&["Builds", &project.name]),
         project: view.head_of(&project).await?,
         builds: page.map(|builds| builds.iter().map(|build| listed(&project, build)).collect()),
     })
@@ -208,7 +208,7 @@ pub async fn build_page(
     let draft = draft.filter(|draft| reviewed && matches!(draft.state, DraftState::Open));
     Ok(BuildProps {
         bar: TopBarData { draft, ..view.bar_in_level(&project, level) },
-        head: head(&[&title, &project.name]),
+        head: page_head(&[&title, &project.name]),
         name,
         subject: build.subject.clone(),
         attempts: View::rows_of(&project, &all),

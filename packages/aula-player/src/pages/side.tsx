@@ -34,7 +34,7 @@ import { slideRefs } from "../slide-list.ts";
 import { PAGE_PART } from "../focus.ts";
 import { SIDE, SIDE_BOX, SIDE_HEAD, SIDE_OF_ARTICLE, SIDE_OF_PLAYER } from "../layout.ts";
 import { useReveal } from "./dom-effects.ts";
-import { UpLink } from "./up-link.tsx";
+import { RouterUpLink } from "./up-link.tsx";
 
 /** The view of the URL and its video: the route that matches last has them (router.tsx). */
 function shownView(leaf: { params: object; loaderData?: ViewName | undefined | null } | undefined | null): {
@@ -533,11 +533,11 @@ function Up({ shell, id }: { shell: Pick<Shell, "side">; id: string | null | und
   const shown = listing == null ? null : shownAt(listing, id);
   if (listing == null || listing.root === "video" || shown?.kind !== "video") return null;
   return listing.root === "library" ? (
-    <UpLink to="/$video/" params={{ video: shown.playlist.id }}>
+    <RouterUpLink to="/$video/" params={{ video: shown.playlist.id }}>
       {shown.playlist.title}
-    </UpLink>
+    </RouterUpLink>
   ) : (
-    <UpLink to="/">{shown.playlist.title}</UpLink>
+    <RouterUpLink to="/">{shown.playlist.title}</RouterUpLink>
   );
 }
 

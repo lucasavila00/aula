@@ -12,7 +12,7 @@ use aula_cloud_s2s_contract::{RepositoryId, is_name};
 use chrono::{DateTime, Utc};
 use serde::Deserialize as _;
 use serde::de::IntoDeserializer as _;
-use serde::de::value::{Error as WrongVisibility, StrDeserializer};
+use serde::de::value::{self, StrDeserializer};
 use sqlx::error::BoxDynError;
 use sqlx::postgres::{PgTypeInfo, PgValueRef};
 use sqlx::{Decode, PgConnection, Postgres, Result, Type};
@@ -202,7 +202,7 @@ impl Type<Postgres> for VisibilityColumn {
 impl<'r> Decode<'r, Postgres> for VisibilityColumn {
     fn decode(value: PgValueRef<'r>) -> Result<Self, BoxDynError> {
         let text = <&str as Decode<Postgres>>::decode(value)?.into_deserializer();
-        Ok(Self(Visibility::deserialize::<StrDeserializer<WrongVisibility>>(text)?))
+        Ok(Self(Visibility::deserialize::<StrDeserializer<value::Error>>(text)?))
     }
 }
 

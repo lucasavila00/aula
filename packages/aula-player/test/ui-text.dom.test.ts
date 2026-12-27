@@ -7,7 +7,7 @@ import { afterEach, expect, test, vi } from "vitest";
 
 import { showCrash } from "../src/crash.ts";
 import { playlistListing, video } from "./fixtures/listing.ts";
-import { openPage, shown, type TestPage } from "./fixtures/page.ts";
+import { openPage, showSync, type TestPage } from "./fixtures/page.ts";
 import { pageData } from "../src/page-data.ts";
 import { voices } from "./fixtures/voices.ts";
 import { uiStrings } from "../src/ui-catalog/index.ts";
@@ -58,7 +58,7 @@ test("a pt-BR page: Portuguese controls, settings, side column and view labels",
     language: "pt-BR",
     captions: { on: true, size: "medium", colors: "white-on-dark" },
   };
-  shown(() => {
+  showSync(() => {
     page.send({ type: "video", name: "intro", theme });
     page.send({
       type: "offer narrators",
@@ -92,7 +92,7 @@ test("a pt-BR page: Portuguese controls, settings, side column and view labels",
     "Transcrição",
   ]);
   // The settings menu and the dialog of the voices.
-  shown(() => page.settings.click());
+  showSync(() => page.settings.click());
   const captions = document.querySelector<HTMLElement>("[data-open=captions]");
   expect(captions?.querySelector(".name")?.textContent).toBe("Legendas");
   expect(captions?.getAttribute("aria-label")).toBe("Legendas: Automático · Ligado · Médio");

@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use aula_cloud_build::Failure as Unmade;
+use aula_cloud_build::BuildFailure;
 use aula_cloud_contract::BuildState;
 use aula_cloud_store::Failure;
 use aula_cloud_store::bucket::Bucket;
@@ -40,7 +40,11 @@ impl Job {
     }
 
     /// Does the work. The queue can drop it at any moment: its programs end, and it waits for no file step.
-    pub async fn work(&mut self, server: &Arc<GitBuild>, steps: &mut Steps) -> Result<(), Unmade> {
+    pub async fn work(
+        &mut self,
+        server: &Arc<GitBuild>,
+        steps: &mut Steps,
+    ) -> Result<(), BuildFailure> {
         match self {
             Self::Build(build) => build.work(server, steps).await,
             Self::Export(export) => export.work(server, steps).await,

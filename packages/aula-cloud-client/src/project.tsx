@@ -2,15 +2,15 @@
 // counts, and its playlists (`Playlists` of aula-ui).
 import type { Capabilities } from "@beff/diy";
 import { LayerCard, Link } from "@cloudflare/kumo";
-import { Link as InertiaLink, navigate } from "aula-inertia/react";
+import { InertiaLink, navigate } from "aula-inertia/react";
 import { Playlists, type PlaylistStrings } from "aula-ui/playlist";
 import type { PlaylistPageVideo } from "aula-ui/playlist-page";
 import type { ReactNode } from "react";
 
-import type { ProjectCounts as Counts, ProjectRow, Video } from "./generated/contract.ts";
+import type { ProjectCounts, ProjectRow, Video } from "./generated/contract.ts";
 import { ArchivedBadge } from "./archived-badge.tsx";
 import { clockOf } from "./clock.ts";
-import { DoneBy } from "./done-by.tsx";
+import { DoneByLine } from "./done-by.tsx";
 import { countLine, plural } from "./page-texts.ts";
 import type { ClipboardCapability, CloudInertiaCapability } from "./capabilities.ts";
 import { LostIssues } from "./issues.tsx";
@@ -42,7 +42,7 @@ export const videoOfList = (
 
 /** What the page says under the name of a project: its counts, or that nothing is published, and who
  * archived it. Code mode adds the address. */
-export function ProjectCounts({
+export function ProjectCountsLine({
   codeMode,
   address,
   counts,
@@ -50,7 +50,7 @@ export function ProjectCounts({
 }: {
   readonly codeMode: boolean;
   readonly address: string;
-  readonly counts: Counts;
+  readonly counts: ProjectCounts;
   readonly archived?: ProjectRow["archived"] | null | undefined;
 }) {
   return (
@@ -59,7 +59,7 @@ export function ProjectCounts({
         <span>{counts.videos === 0 ? "Nothing is published yet." : countLine(counts.playlists, counts.videos)}</span>
         {codeMode && <CodeId>{address}</CodeId>}
       </p>
-      {archived != null && <DoneBy what="Archived" by={archived} />}
+      {archived != null && <DoneByLine what="Archived" by={archived} />}
     </div>
   );
 }
@@ -189,7 +189,7 @@ export function ProjectBox({
               </span>
             )}
           </h2>
-          <ProjectCounts codeMode={codeMode} address={address} counts={counts} archived={archived} />
+          <ProjectCountsLine codeMode={codeMode} address={address} counts={counts} archived={archived} />
         </div>
         {actions}
       </div>

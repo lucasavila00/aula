@@ -32,7 +32,7 @@ pub struct View {
 }
 
 /// The head of a page with the title `parts`: the name of the thing first, then the project.
-pub fn head(parts: &[&str]) -> PageHead {
+pub fn page_head(parts: &[&str]) -> PageHead {
     let title = parts.iter().chain(&["aula-cloud"]).copied().collect::<Vec<_>>().join(" · ");
     PageHead { title, description: None }
 }

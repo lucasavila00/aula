@@ -16,7 +16,7 @@ use futures_util::{StreamExt as _, TryStreamExt as _, stream};
 
 use super::WebApp;
 use super::actions::page_of;
-use super::view::{View, head, missing, path_of, relative_time};
+use super::view::{View, missing, page_head, path_of, relative_time};
 use crate::answer::{Failure, text};
 use crate::exports::Export;
 use crate::grants::{self, Download};
@@ -76,7 +76,7 @@ async fn downloads_page(
     };
     Ok(DownloadsProps {
         bar: view.bar_of_project(&project),
-        head: head(&["Downloads", &project.name]),
+        head: page_head(&["Downloads", &project.name]),
         project: view.head_of(&project).await?,
         query,
         title,

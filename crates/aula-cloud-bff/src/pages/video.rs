@@ -24,7 +24,7 @@ use axum::http::{HeaderMap, StatusCode};
 
 use super::changes::base_of;
 use super::playlist::{bar_of, playlist_of, shown_build};
-use super::view::{Passed, View, bar_of_stranger, head, missing};
+use super::view::{Passed, View, bar_of_stranger, missing, page_head};
 use super::{Visitor, WebApp};
 use crate::answer::Failure;
 use crate::embed::code;
@@ -234,7 +234,7 @@ pub async fn video_page(
     let closed = closed.map_err(|why| failure(StatusCode::BAD_REQUEST, why))?;
     let shared = commit.is_none() && project.archived.is_none();
     Ok(VideoProps {
-        head: head(&[&known.title, &project.name]),
+        head: page_head(&[&known.title, &project.name]),
         address: address.to_string(),
         commit: build.commit.clone(),
         video: video.clone(),

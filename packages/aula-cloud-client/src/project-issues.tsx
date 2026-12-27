@@ -3,7 +3,7 @@
 import type { Capabilities } from "@beff/diy";
 import { Badge, Empty, LayerCard, Tabs } from "@cloudflare/kumo";
 import { CheckIcon } from "@phosphor-icons/react";
-import { Link as InertiaLink } from "aula-inertia/react";
+import { InertiaLink } from "aula-inertia/react";
 
 import type { ClipboardCapability, CloudInertiaCapability } from "./capabilities.ts";
 import { clockOf } from "./clock.ts";

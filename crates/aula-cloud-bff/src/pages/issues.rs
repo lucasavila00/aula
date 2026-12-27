@@ -6,7 +6,7 @@ use axum::http::StatusCode;
 
 use super::WebApp;
 use super::projects::head_of;
-use super::view::{View, head};
+use super::view::{View, page_head};
 
 pub async fn issues(
     _: WebApp,
@@ -31,7 +31,7 @@ async fn issues_page(
     let issues = server.issues_of_project(&project.id, site, shown, cursor).await?;
     Ok(IssuesProps {
         bar: view.bar_of_project(&project),
-        head: head(&["Issues", &project.name]),
+        head: page_head(&["Issues", &project.name]),
         project: head_of(server, &project, published.as_ref()).await?,
         closed: server.closed_issue_count(&project.id, None).await?,
         view: shown,

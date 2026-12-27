@@ -144,7 +144,7 @@ export const wants = (state: State): boolean =>
   state.kind === "waiting" || state.kind === "held" || state.kind === "playing";
 
 /** The position, in video seconds: `played` (the position of the sound) while it plays. */
-export const position = (state: State, played: number): number => {
+export const positionOf = (state: State, played: number): number => {
   if (state.kind === "idle") return 0;
   if (state.kind === "playing") return played;
   return state.at;
@@ -196,7 +196,7 @@ const stopAt = (state: Chosen, at: number, asked: Asked): Stopped => ({
  * or more from the place that the worker got last. */
 const follow = (state: State, facts: Facts): State => {
   if (state.kind === "idle" || facts.chapters.length === 0) return state;
-  const at = position(state, facts.played);
+  const at = positionOf(state, facts.played);
   const chapter = chapterAt(facts.chapters, at);
   if (chapter === state.asked.chapter && Math.abs(at - state.asked.at) < FOLLOW) return state;
   return { ...state, asked: { at, chapter } };
@@ -208,7 +208,7 @@ export function next(state: State, event: Event): State {
   const after = step(state, event);
   if (event.type === "shift" || event.facts.clock || after.kind === "held" || !wants(after)) return after;
   if (after.kind === "idle" || after.kind === "paused" || after.kind === "ended") return after;
-  return { kind: "held", at: position(after, event.facts.played), asked: after.asked, seen: seenOf(after) };
+  return { kind: "held", at: positionOf(after, event.facts.played), asked: after.asked, seen: seenOf(after) };
 }
 
 /** The state after `event`, from the event alone. */
@@ -233,7 +233,7 @@ function step(state: State, event: Event): State {
     case "pause":
       // A video that ended stays at its end.
       if (state.kind === "ended" || state.kind === "paused") return state;
-      return { kind: "paused", at: position(state, played), asked: state.asked, seen: seenOf(state) };
+      return { kind: "paused", at: positionOf(state, played), asked: state.asked, seen: seenOf(state) };
     case "toggle":
       // While the browser holds the clock, a click starts it again: it does not pause.
       return next(state, { type: wants(state) && facts.clock ? "pause" : "play", facts });
@@ -251,12 +251,12 @@ function step(state: State, event: Event): State {
     case "clock":
       if (!wants(state)) return state;
       // The clock stopped: playback freezes at the position, until the clock runs.
-      if (!facts.clock) return { kind: "held", at: position(state, played), asked: state.asked, seen: seenOf(state) };
+      if (!facts.clock) return { kind: "held", at: positionOf(state, played), asked: state.asked, seen: seenOf(state) };
       return state.kind === "playing" ? state : settle(stopAt(state, state.at, state.asked), facts);
     case "voice":
     case "speed":
       if (!wants(state)) return state;
-      return settle(stopAt(state, position(state, played), state.asked), facts);
+      return settle(stopAt(state, positionOf(state, played), state.asked), facts);
     case "changed":
       // The sound plays on: the worklet takes the new sound, and it stalls if the ready part ends.
       if (state.kind === "playing") return state;

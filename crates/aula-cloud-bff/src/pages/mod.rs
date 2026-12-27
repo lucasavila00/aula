@@ -36,7 +36,7 @@ use axum::response::Response;
 use serde::Deserialize;
 use url::{Url, form_urlencoded};
 
-use self::view::{View, bar_below_projects, bar_of_stranger, head};
+use self::view::{View, bar_below_projects, bar_of_stranger, page_head};
 use crate::answer::Failure;
 use crate::mcp;
 use crate::server::Server;
@@ -143,13 +143,13 @@ impl App for WebApp {
         };
         // The bar has the home page.
         let back = request.sender().filter(|page| *page != bar.home);
-        let head = head(&[&format!("Error {}", status.as_u16())]);
+        let head = page_head(&[&format!("Error {}", status.as_u16())]);
         ErrorProps { bar, head, status: status.as_u16(), message, back }
     }
 }
 
 /// The title and the description in the HTML of a page. The page then keeps them right: `data-inertia` names them
-/// for the client (`packages/aula-cloud-client/src/page-head.tsx`).
+/// for the client (`packages/aula-cloud-client/src/document-head.tsx`).
 fn html_head(head: Option<PageHead>) -> String {
     let (title, description) = match &head {
         Some(head) => (head.title.as_str(), head.description.as_deref()),

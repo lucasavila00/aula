@@ -3,7 +3,7 @@ import type { Capabilities } from "@beff/diy";
 import { Empty, LayerCard, Table } from "@cloudflare/kumo";
 
 import type { ClipboardCapability } from "./capabilities.ts";
-import { DoneBy } from "./done-by.tsx";
+import { DoneByLine } from "./done-by.tsx";
 import type { NarrationUrl } from "./generated/contract.ts";
 import { dayTime, shortTime } from "./page-texts.ts";
 import { AskAgent } from "./prompt-dialog.tsx";
@@ -19,7 +19,7 @@ function Time({ time }: { readonly time: string }) {
 
 /** The end of the last day of a URL, or who expired it before that time. */
 function LastDay({ url: { expiresAt, expired, works } }: { readonly url: NarrationUrl }) {
-  if (expired != null) return <DoneBy what="Expired" by={expired} />;
+  if (expired != null) return <DoneByLine what="Expired" by={expired} />;
   return (
     <span className="whitespace-nowrap">
       {works ? "Until " : "Expired "}
@@ -66,7 +66,7 @@ export function NarrationUrlsList({
               <Table.Cell>
                 <div className="font-medium wrap-anywhere text-kumo-strong">{url.name}</div>
                 <div className="flex max-w-72 text-kumo-subtle upto640:w-0 upto640:max-w-none upto640:min-w-full">
-                  <DoneBy what="Made" by={url.made} />
+                  <DoneByLine what="Made" by={url.made} />
                 </div>
                 <div className="hidden flex-col text-kumo-subtle upto640:flex upto640:w-0 upto640:min-w-full">
                   <LastDay url={url} />

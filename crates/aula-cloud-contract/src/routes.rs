@@ -5,7 +5,7 @@
 
 use aula_inertia::UNLIMITED;
 
-use crate::typescript::File as Declaration;
+use crate::typescript::Declaration;
 #[allow(clippy::wildcard_imports, reason = "the rows name most of the types")]
 use crate::*;
 

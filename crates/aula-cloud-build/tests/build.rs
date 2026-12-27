@@ -10,7 +10,7 @@ use std::process::Command;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use aula_cloud_build::{Event, Failure, client, download};
+use aula_cloud_build::{BuildFailure, Event, client, download};
 use aula_contract::{FILES, Finding, PLAYS, PlayFile};
 use serde_json::json;
 use support::{BUILT, SOON, Server, Shared, processes, serve, tarball, until, version, video};
@@ -400,7 +400,7 @@ export default AulaPlaylist({ id: "all", title: "All", videos: [silent, drawn] }
         ..Finding::text(message)
     };
     // The log has the lines of the program, so the server does not add the error to it.
-    assert_eq!(failure, Failure { printed: true, ..Failure::check(vec![expected]) });
+    assert_eq!(failure, BuildFailure { printed: true, ..BuildFailure::check(vec![expected]) });
 }
 
 #[tokio::test(flavor = "multi_thread")]

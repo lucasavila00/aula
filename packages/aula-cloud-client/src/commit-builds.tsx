@@ -1,13 +1,13 @@
 // The card Builds of the page of a commit: one row for each attempt, the newest first.
 import type { Capabilities } from "@beff/diy";
 import { Table } from "@cloudflare/kumo";
-import { Link as InertiaLink, navigate } from "aula-inertia/react";
+import { InertiaLink, navigate } from "aula-inertia/react";
 import { usePage } from "@inertiajs/react";
 
 import { BuildStart, BuildTime, PlaceOnPhone } from "./builds-table.tsx";
 import type { CalendarCapability, ClipboardCapability, CloudInertiaCapability } from "./capabilities.ts";
 import type { CommitBuild } from "./generated/contract.ts";
-import { BuildState, WarningCount } from "./git-parts.tsx";
+import { BuildStateLabel, WarningBadge } from "./git-parts.tsx";
 import { plural } from "./page-texts.ts";
 import { RowsPart } from "./part.tsx";
 import { AskAgent } from "./prompt-dialog.tsx";
@@ -37,7 +37,7 @@ function Attempt({
     <Table.Row className="cursor-pointer align-top hover:bg-kumo-tint" onClick={() => navigate(capabilities, link)}>
       <Table.Cell>
         <div className="flex h-5 items-center">
-          <BuildState
+          <BuildStateLabel
             capabilities={capabilities}
             address={address}
             build={build}
@@ -58,7 +58,7 @@ function Attempt({
             >
               Attempt {String(n)}
             </InertiaLink>
-            {warningCount > 0 && <WarningCount count={warningCount} />}
+            {warningCount > 0 && <WarningBadge count={warningCount} />}
           </span>
           {note != null && note !== "" && <span>{note}</span>}
           {errors.length > 1 && <span>And {plural(errors.length - 1, "more error", "more errors")}</span>}

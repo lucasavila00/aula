@@ -2,7 +2,7 @@ import { execFile } from "node:child_process";
 import { readdirSync, readFileSync } from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { join } from "node:path";
-import { text as readText } from "node:stream/consumers";
+import * as consumers from "node:stream/consumers";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 
@@ -165,7 +165,7 @@ async function appServer(
       );
     const shown = pages[path];
     if (shown == null) return false;
-    void readText(request).then((sent) => {
+    void consumers.text(request).then((sent) => {
       const body: unknown = sent === "" ? null : JSON.parse(sent);
       const props: Record<string, unknown> = { errors: {}, ...shown.props(url.searchParams, body) };
       const once = shown.once?.();
