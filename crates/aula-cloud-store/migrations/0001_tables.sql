@@ -103,6 +103,8 @@ CREATE TABLE builds (
   -- The JSON of a `BuildResult` of ../src/stored.rs, written with the end of the build. JSON and not JSONB: the server
   -- only reads it as a whole.
   result JSON,
+  -- The SHA-256 of its log: the object `logs/<log>`. NULL: the lines are in `build_log`.
+  log TEXT,
   -- How many builds before this one, for the same request, lost their task.
   stalled BIGINT NOT NULL DEFAULT 0,
   -- Whether the queue made the build, after one that a stop of the server ended. It does not count for the limit of

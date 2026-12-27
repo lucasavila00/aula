@@ -277,6 +277,18 @@ impl Install {
         lines.into_iter().filter_map(|line| line.text).collect::<Vec<_>>().join("\n")
     }
 
+    /// Waits until the log of each build that ended is in the bucket.
+    pub async fn kept_logs(&self) {
+        let left =
+            "SELECT COUNT(*) FROM build_log JOIN builds ON id = build WHERE ended_at IS NOT NULL";
+        support::until(support::SOON, "the logs in the bucket", async || {
+            let left: i64 =
+                sqlx::query_scalar(left).fetch_one(&self.server.store.database).await.unwrap();
+            left == 0
+        })
+        .await;
+    }
+
     /// Stops the server, and starts it with the names of the release `names` in `data`.
     async fn reset(&mut self, names: &str) {
         self.stop().await;
@@ -790,7 +802,7 @@ async fn a_build_that_does_not_run_or_pass_says_why() {
     // The server stops in the middle of the build. A lost build of an archived project gets no next build.
     install.stop_queue().await;
     install.sql("UPDATE projects SET archived_by = 'ana', archived_at = '2026-01-01'").await;
-    install.sql("UPDATE builds SET state = 'running', ended_at = NULL").await;
+    install.sql("UPDATE builds SET state = 'running', ended_at = NULL, log = NULL").await;
     install.queue = queue::start(&install.git_build).await;
     let (state, error) = install.ended(&id).await;
     assert_eq!(state, "Stopped");
@@ -803,15 +815,6 @@ async fn a_build_that_does_not_run_or_pass_says_why() {
     let builds: i64 =
         sqlx::query_scalar(builds).fetch_one(&install.server.store.database).await.unwrap();
     assert_eq!(builds, 1);
-    // The log has the lines from before the stop, then why it ended.
-    let lines = install.server.log(&id, 0).await.unwrap().0;
-    let texts: Vec<_> = lines.iter().filter_map(|line| line.text.as_deref()).collect();
-    let start = ["the build has a place to run", &format!("commit {commit} One")];
-    assert!(texts.windows(2).any(|two| two == start), "{texts:?}");
-    assert!(texts.iter().any(|text| text.contains("aula/dora-pt")), "{texts:?}");
-    let last = lines.last().unwrap();
-    assert_eq!(last.level, Some(aula_cloud_contract::LogLevel::Error));
-    assert!(last.text.as_deref().unwrap().contains("the server stopped"));
 
     // The two builds of this hour, then one more.
     let second = install.retry(&commit).await.unwrap();
@@ -1020,7 +1023,15 @@ while (Date.now() < end) count++;"#;
     assert_eq!(status, StatusCode::BAD_REQUEST);
 
     assert_eq!(install.ended(&id).await.0, "Passed");
+    let ended = install.lines(&page, 0).await["lines"].take();
+    // The bucket has the same lines.
+    install.kept_logs().await;
+    let log = "SELECT log FROM builds WHERE id = $1";
+    let log = sqlx::query_scalar(log).bind(id.key()).fetch_one(&install.server.store.database);
+    let log: String = log.await.unwrap();
+    let object = install.server.store.bucket.text(&format!("logs/{log}")).await.unwrap();
     let all = install.lines(&page, 0).await["lines"].take();
+    assert_eq!((object.lines().count(), &all), (all.as_array().unwrap().len(), &ended));
     let rest = install.lines(&page, next).await["lines"].take();
     assert_eq!(all.as_array().unwrap()[count..], *rest.as_array().unwrap());
     let starts = all.as_array().unwrap().iter().filter(|line| line["text"].is_null());

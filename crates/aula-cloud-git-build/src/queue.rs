@@ -18,6 +18,7 @@ use aula_cloud_store::records::BuildId;
 use aula_cloud_store::stored::{BuildResult, End};
 use aula_contract::Finding;
 use aula_diagnostic::causes;
+use sha2::{Digest as _, Sha256};
 use sqlx::PgConnection;
 use tokio::sync::watch;
 use tokio::task::{self, JoinHandle, JoinSet};
@@ -62,6 +63,9 @@ pub async fn start(server: &Arc<GitBuild>) -> JoinHandle<()> {
                 eprintln!("aula-cloud error: the queue of the builds: {}", causes(&*error));
                 // Postgres can have the build that `take` got no answer for.
                 running.lost = true;
+            }
+            if let Err(error) = keep_logs(&server).await {
+                eprintln!("aula-cloud error: the logs of the builds: {}", causes(&*error));
             }
             tokio::select! {
                 biased;
@@ -250,6 +254,31 @@ async fn end(
     }
     change.commit().await?;
     tell_end(id, &result);
+    Ok(())
+}
+
+/// Moves the log of each build that ended from the table `build_log` to the bucket. No other code moves a log. After an
+/// error or a stop of the server, the rows are still there: the next look moves the log, to the same object.
+async fn keep_logs(server: &GitBuild) -> Result<(), Failure> {
+    let ended = sqlx::query_scalar!(
+        r#"SELECT id AS "id: BuildId" FROM builds
+           WHERE state NOT IN ('queued', 'running') AND id IN (SELECT build FROM build_log)"#,
+    );
+    for id in ended.fetch_all(&server.store.database).await? {
+        let mut text = Vec::new();
+        for line in log::rows(&server.store.database, &id, 0).await? {
+            serde_json::to_writer(&mut text, &line)?;
+            text.push(b'\n');
+        }
+        let hash = format!("{:x}", Sha256::digest(&text));
+        server.store.bucket.put(&log::key(&hash), text.into()).await?;
+        let mut change = server.store.database.begin().await?;
+        let kept = sqlx::query!("UPDATE builds SET log = $1 WHERE id = $2", hash, id.key());
+        kept.execute(&mut *change).await?;
+        let moved = sqlx::query!("DELETE FROM build_log WHERE build = $1", id.key());
+        moved.execute(&mut *change).await?;
+        change.commit().await?;
+    }
     Ok(())
 }
 
