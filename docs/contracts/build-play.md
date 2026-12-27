@@ -237,7 +237,7 @@ Each packet has the same size, so a time gives a byte with no index. For example
 
 An Opus decoder continues from the packets before. To start in the middle, a player decodes the 10 packets before the first one that it needs, and drops their samples. In the tests, each sample then differs by at most 0.001 of the full scale from a decode from the start.
 
-The encoder is native code of the `aula` program. It uses the vector instructions of the processor, so two kinds of processor can give different bytes for the same samples. A host then only keeps a second file: the times name the file of their own build.
+The encoder uses no vector instructions of the processor. So the same samples give the same bytes, and the same name, on each computer.
 
 #### In a site of `aula build`
 

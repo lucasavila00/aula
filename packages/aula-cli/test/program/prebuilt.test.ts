@@ -195,6 +195,21 @@ test(
   },
 );
 
+// The computers with an ARM processor and with macOS run this test too (program.yml and macos-test.yml).
+test(
+  "a build gives the same files in each folder, and the same sound on each computer",
+  { tags: ["program"], timeout: 30_000 },
+  async () => {
+    await using first = await narrating();
+    await using second = await narrating();
+    const { files, times } = await first.build("--prebuilt");
+    expect((await second.build("--prebuilt")).files).toEqual(files);
+    // The title card has only music. A change of the music, the mix or the encoder gives another name.
+    const [title] = times.chapters.map(({ sound }) => soundFile(sound));
+    expect(title).toBe("dc8189644e949a98628b6714b2bd04c1135eb2ed1a8663b0fe58bcb2ce5f09e6");
+  },
+);
+
 test(
   "a prebuilt site has no engine, no code of a video, no file that makes speech and no music, and a host takes no such site",
   { tags: ["program"], timeout: 10_000 },
