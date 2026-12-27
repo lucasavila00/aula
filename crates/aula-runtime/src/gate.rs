@@ -163,6 +163,11 @@ impl Gate {
         self.places
     }
 
+    /// The most memory of the process, in bytes: its limit, or the memory of the computer or the container when that is less.
+    pub fn most_memory(&self) -> u64 {
+        (self.memory)().all
+    }
+
     /// An error when `what` needs `memory` and can never have it.
     pub fn holds(&self, what: &str, memory: u64, fix: &str) -> Result<(), Diagnostic> {
         if memory <= self.budget {

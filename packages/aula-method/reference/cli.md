@@ -190,6 +190,13 @@ Open the picture with your image tool.
 - It writes the captions as a soft subtitle track in the MP4, on by default in the language of the video, and a clean picture: the player turns them on or off. `--captions picture` draws them in the picture, as the player shows them, with the size and colours of `theme.captions`; `--captions srt` gives a clean picture and `<file>.srt` next to the MP4, and `--captions off` no captions.
 - The notice band is at the bottom of every frame, with or without a notice. The file shows the [notice](./kits.md#the-notice) of the video.
 - It needs `ffmpeg` on the `PATH`.
+- `--resolution <720|1080|1440|2160>` gives the height of the picture (default: 720).
+
+A 4K export (`--resolution 2160`) needs 8 GB of memory. With less, it stops at once with the error `not-enough-memory`: aula could make only one or two chapters at a time, and the export would be very slow, or fail. The memory that aula can use is [`limits.maxMemoryGigabytes`](#the-settings-of-the-computer), which is 4 when no file sets it, or the memory of the computer or container when that is less. To export in 4K, do one of these:
+
+- On your computer, set `"limits": { "maxMemoryGigabytes": 8 }` in `~/.config/aula/config.jsonc`.
+- Use `--resolution 1440`.
+- Pass `--ignore-memory` to export with the memory that is there. aula makes as many chapters at a time as fit. When one chapter does not fit, the export still stops with an error.
 
 ## build
 

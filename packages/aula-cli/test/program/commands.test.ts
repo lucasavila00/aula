@@ -416,3 +416,29 @@ test("a wrong settings file of the computer stops a command", { timeout: 10_000,
   );
   expect([right.code, right.stderr]).toEqual([0, ""]);
 });
+
+test(
+  "a 4K export with little memory stops at once, or goes on when asked",
+  { timeout: 10_000, tags: "program" },
+  async () => {
+    await using good = await project("good");
+    // With no settings file, aula uses 4 GB at most.
+    const env = { ...NO_PROGRAMS, XDG_CONFIG_HOME: good.at("config") };
+    const run = (...args: string[]) =>
+      aula(["export", path.join(good.out, "a.mp4"), ...args], { cwd: good.cwd, out: good.out, input: "", env });
+    const refused = await run("--resolution", "2160");
+    expect([refused.code, refused.stdout]).toEqual([1, ""]);
+    expect(refused.stderr).toMatchInlineSnapshot(`
+      "error[not-enough-memory]: a 4K export needs 8 GB of memory, and aula can use 4 GB here. It would be very slow, or fail
+        The limit is limits.maxMemoryGigabytes (4 when no file sets it), or the memory of the computer or container when that is less.
+      fix: on your computer, set "limits": { "maxMemoryGigabytes": 8 } in ~/.config/aula/config.jsonc
+           in aula-cloud, set limits.maxMemoryGigabytes in aula-cloud.jsonc
+           or use --resolution 1440
+           or pass --ignore-memory to export anyway
+      "
+    `);
+    // It gets to ffmpeg, which is not there.
+    const goes = await run("--resolution", "2160", "--ignore-memory");
+    expect(goes).toMatchObject({ code: 1, stderr: expect.stringContaining("ffmpeg is not on the PATH") });
+  },
+);
