@@ -869,7 +869,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     );
     expect(refOf(work, "refs/heads/copy")).toBe("");
     expect(
-      await local.rows(`SELECT id, n FROM builds WHERE project = '${financeId}' AND "commit" = '${base}'`),
+      await local.rows(`SELECT id, n FROM builds JOIN jobs ON id = job WHERE project = '${financeId}' AND "commit" = '${base}'`),
     ).toEqual([{ id: `${financeId}@${base}/1`, n: 1 }]);
   });
 
@@ -1644,11 +1644,11 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     expect(refOf(onboarding, "refs/archive/first-week/published-1")).toBe(firstWeek);
     // The squash commit has a build copied from the draft's current build: same site, and no new build runs.
     const sourceBuild = (
-      await local.rows(`SELECT id, site FROM builds WHERE project = '${onboardingId}' AND "commit" = '${firstWeek}'`)
+      await local.rows(`SELECT id, site FROM builds JOIN jobs ON id = job WHERE project = '${onboardingId}' AND "commit" = '${firstWeek}'`)
     )[0];
     expect(sourceBuild?.["id"]).toBe(`${onboardingId}@${firstWeek}/1`);
     const copied = await local.rows(
-      `SELECT id, state, site, branch, warnings FROM builds WHERE project = '${onboardingId}' AND "commit" = '${onboardingMain.commit}'`,
+      `SELECT id, state, site, branch, warnings FROM builds JOIN jobs ON id = job WHERE project = '${onboardingId}' AND "commit" = '${onboardingMain.commit}'`,
     );
     expect(copied).toEqual([
       {
@@ -1712,7 +1712,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
   await step("a card plays the video in the chat, from the app only; the code of the video calls no tool", async () => {
     const link = preview("carol/columns", "two-columns");
     const callsBeforePlay = cloud.speechCalls.length;
-    const buildsOfBase = `SELECT id FROM builds WHERE project = '${financeId}' AND "commit" = '${base}'`;
+    const buildsOfBase = `SELECT id FROM builds JOIN jobs ON id = job WHERE project = '${financeId}' AND "commit" = '${base}'`;
     const buildsBefore = await local.rows(buildsOfBase);
     await using chat = { page: await page.context().newPage(), [Symbol.asyncDispose]: () => chat.page.close() };
     const { view, log } = await showInHost(chat.page, bearer, [link]);
@@ -1765,7 +1765,8 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     const commit = "e".repeat(40);
     const at = new Date().toISOString();
     await local.run(
-      `INSERT INTO builds (id, project, branch, "commit", subject, n, state, pushed_by, platform, created_at) VALUES ('${financeId}@${commit}/1', '${financeId}', 'waiting-draft', '${commit}', '', 1, 'running', '${await personId("alice@example.com")}', 'mcp', '${at}')`,
+      `INSERT INTO jobs (id, kind, project, asked_by, platform, state, created_at) VALUES ('${financeId}@${commit}/1', 'build', '${financeId}', '${await personId("alice@example.com")}', 'mcp', 'running', '${at}');
+       INSERT INTO builds (job, branch, "commit", subject, n) VALUES ('${financeId}@${commit}/1', 'waiting-draft', '${commit}', '', 1)`,
     );
     const link = `${APP}/projects/finance/commit/${commit}/videos/two-columns`;
     await using chat = { page: await page.context().newPage(), [Symbol.asyncDispose]: () => chat.page.close() };
@@ -1775,12 +1776,13 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await expect(card.locator("iframe")).toHaveCount(0);
     const result = local.keep("results", JSON.stringify({ errors: [], warnings: [], steps: [] }));
     await local.run(
-      `UPDATE builds SET state = 'failed', ended_at = '${at}', result = '${result}' WHERE id = '${financeId}@${commit}/1'`,
+      `UPDATE jobs SET state = 'failed', ended_at = '${at}' WHERE id = '${financeId}@${commit}/1';
+       UPDATE builds SET result = '${result}' WHERE job = '${financeId}@${commit}/1'`,
     );
     await expect(card.getByText("Error", { exact: true })).toBeVisible({ timeout: 10_000 });
     await expect(card.locator("iframe")).toHaveCount(0);
     await expect(card.getByRole("link", { name: "Full player", exact: true })).toBeVisible();
-    await local.run(`DELETE FROM builds WHERE id = '${financeId}@${commit}/1'`);
+    await local.run(`DELETE FROM jobs WHERE id = '${financeId}@${commit}/1'`);
   });
 
   /** The panel of a project on the home page. */
@@ -2136,7 +2138,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
         `git rebase --onto origin/main ${abbreviated(base)}`,
         "git push origin maria/two-columns-2",
       ].join("\n");
-      const buildIds = "SELECT id FROM builds ORDER BY id";
+      const buildIds = "SELECT id FROM jobs ORDER BY id";
       const buildsBefore = await local.rows(buildIds);
       const refused = git(work, "push", "origin", "maria/two-columns");
       expect(refused.status).not.toBe(0);
@@ -2268,17 +2270,22 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
 
     // A build that waits is in the queue. When it ends, it goes to the list below, with no click.
     await expect(page.getByRole("region", { name: "Queue" })).toHaveCount(0);
-    const failedBuild = `WHERE id = '${financeId}@${broken}/1'`;
+    const failedBuild = `${financeId}@${broken}/1`;
     // Builds of a project with no address, which no page shows, have all the places: the server does not start the
     // build that waits.
     const places = HIGH_LIMITS.buildsAtOnce;
     const hidden = randomUUID();
     await local.run(`INSERT INTO projects (id, name) VALUES ('${hidden}', 'Hidden')`);
-    await local.run(`INSERT INTO builds (id, project, branch, "commit", subject, n, state, pushed_by, platform, created_at)
-       WITH RECURSIVE k(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM k WHERE i < ${String(places)})
-       SELECT '${hidden}@fill' || i || '/1', '${hidden}', 'main', 'fill' || i, '', 1, 'running', '${await personId("alice@example.com")}', 'mcp', '${new Date().toISOString()}' FROM k`);
-    const [ended] = await local.rows(`SELECT result FROM builds ${failedBuild}`);
-    await local.run(`UPDATE builds SET state = 'queued', result = NULL ${failedBuild}`);
+    await local.run(`INSERT INTO jobs (id, kind, project, asked_by, platform, state, created_at)
+       SELECT '${hidden}@fill' || i || '/1', 'build', '${hidden}', '${await personId("alice@example.com")}', 'mcp', 'running', now()
+       FROM generate_series(1, ${String(places)}) AS i;
+       INSERT INTO builds (job, branch, "commit", subject, n)
+       SELECT id, 'main', id, '', 1 FROM jobs WHERE project = '${hidden}'`);
+    const [ended] = await local.rows(`SELECT result FROM builds WHERE job = '${failedBuild}'`);
+    await local.run(
+      `UPDATE jobs SET state = 'queued', ended_at = NULL WHERE id = '${failedBuild}';
+       UPDATE builds SET result = NULL WHERE job = '${failedBuild}'`,
+    );
     await page.reload();
     const queue = page.getByRole("region", { name: "Queue" });
     await expect(queue).toContainText(`${String(places)} of ${String(places)} places in use`);
@@ -2291,8 +2298,11 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await page.getByRole("link", { name: "See the queue", exact: true }).click();
     await page.waitForURL(`${APP}/builds`);
     await expect(waits).toHaveCount(1);
-    await local.run(`UPDATE builds SET state = 'failed', result = '${String(ended?.["result"])}' ${failedBuild}`);
-    await local.run(`DELETE FROM builds WHERE project = '${hidden}'`);
+    await local.run(
+      `UPDATE jobs SET state = 'failed', ended_at = now() WHERE id = '${failedBuild}';
+       UPDATE builds SET result = '${String(ended?.["result"])}' WHERE job = '${failedBuild}'`,
+    );
+    await local.run(`DELETE FROM jobs WHERE project = '${hidden}'`);
     await local.run(`DELETE FROM projects WHERE id = '${hidden}'`);
     await expect(queue).toHaveCount(0);
     await expect(failedRow).toContainText("Failed");
@@ -2378,7 +2388,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     async () => {
       const carol = commits["carol/columns"] ?? "";
       const before = await local.rows(
-        `SELECT id, state, site FROM builds WHERE project = '${financeId}' AND "commit" = '${carol}' ORDER BY n`,
+        `SELECT id, state, site FROM builds JOIN jobs ON id = job WHERE project = '${financeId}' AND "commit" = '${carol}' ORDER BY n`,
       );
       expect(before).toEqual([{ id: `${financeId}@${carol}/1`, state: "passed", site: expect.any(String) }]);
       const frameBefore = await frameUrlOf(preview("carol/columns", "two-columns"), session);
@@ -2394,7 +2404,8 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       const stopped = { errors: [{ message: stoppedError }], warnings: [], steps: [] };
       const result = local.keep("results", JSON.stringify(stopped));
       await local.run(
-        `UPDATE builds SET state = 'stopped', site = NULL, error = '${stoppedError}', result = '${result}', ended_at = '${stoppedAt}' WHERE id = '${financeId}@${carol}/1'`,
+        `UPDATE jobs SET state = 'stopped', error = '${stoppedError}', ended_at = '${stoppedAt}' WHERE id = '${financeId}@${carol}/1';
+         UPDATE builds SET site = NULL, result = '${result}' WHERE job = '${financeId}@${carol}/1'`,
       );
       const stoppedPage = await writerHtml(session, `/projects/finance/builds/${carol}/1`);
       expect(stoppedPage).toContain('"state":"stopped"');
@@ -2418,7 +2429,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
         "/projects/finance/drafts/carol/columns",
       );
       const after = await local.rows(
-        `SELECT id, n, state, site FROM builds WHERE project = '${financeId}' AND "commit" = '${carol}' ORDER BY n`,
+        `SELECT id, n, state, site FROM builds JOIN jobs ON id = job WHERE project = '${financeId}' AND "commit" = '${carol}' ORDER BY n`,
       );
       expect(after.map(({ id, n, state }) => ({ id, n, state }))).toEqual([
         { id: `${financeId}@${carol}/1`, n: 1, state: "stopped" },
@@ -2469,7 +2480,9 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       // disabled. A request with no session goes to the sign-in page.
       const at = new Date().toISOString();
       await local.run(
-        `INSERT INTO builds (id, project, branch, "commit", subject, n, state, pushed_by, platform, created_at) VALUES ('${financeId}@${carol}/3', '${financeId}', 'carol/columns', '${carol}', (SELECT subject FROM builds WHERE id = '${financeId}@${carol}/1'), 3, 'running', '${await personId("alice@example.com")}', 'web', '${at}')`,
+        `INSERT INTO jobs (id, kind, project, asked_by, platform, state, created_at) VALUES ('${financeId}@${carol}/3', 'build', '${financeId}', '${await personId("alice@example.com")}', 'web', 'running', '${at}');
+         INSERT INTO builds (job, branch, "commit", subject, n)
+         SELECT '${financeId}@${carol}/3', branch, "commit", subject, 3 FROM builds WHERE job = '${financeId}@${carol}/1'`,
       );
       const refused = await tool(bearer, "retry", { build: `finance@${carol}/2` });
       expect(refused.refused, refused.text).toBe(true);
@@ -2496,7 +2509,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       await expect(page.getByRole("button", { name: "Retry", exact: true })).toBeEnabled();
       await page.goto(`${APP}/projects/finance/commit/${carol}`);
       await local.run("DELETE FROM activity WHERE action ->> 'kind' = 'buildStopped'");
-      await local.run(`DELETE FROM builds WHERE id = '${financeId}@${carol}/3'`);
+      await local.run(`DELETE FROM jobs WHERE id = '${financeId}@${carol}/3'`);
       await expect(retryOfCommit).toBeEnabled();
     },
   );
@@ -3314,7 +3327,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       ).toBeVisible();
       const third = mainVersion(work);
       const copiedBuilds = await local.rows(
-        `SELECT id, state, site, branch FROM builds WHERE project = '${financeId}' AND "commit" = '${third.commit}'`,
+        `SELECT id, state, site, branch FROM builds JOIN jobs ON id = job WHERE project = '${financeId}' AND "commit" = '${third.commit}'`,
       );
       expect(copiedBuilds).toHaveLength(1);
       expect(copiedBuilds[0]).toMatchObject({
@@ -3324,7 +3337,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       });
       const bobBuild = (
         await local.rows(
-          `SELECT site FROM builds WHERE project = '${financeId}' AND "commit" = '${bob}' AND state = 'passed' ORDER BY n DESC LIMIT 1`,
+          `SELECT site FROM builds JOIN jobs ON id = job WHERE project = '${financeId}' AND "commit" = '${bob}' AND state = 'passed' ORDER BY n DESC LIMIT 1`,
         )
       )[0];
       expect(copiedBuilds[0]?.["site"]).toBe(bobBuild?.["site"]);
@@ -3787,9 +3800,11 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       // with no address and no repository: a restart of the server with low limits stops the builds that run.
       const now = new Date().toISOString();
       await local.run("INSERT INTO projects (id, name) VALUES ('limits-fill', 'limits-fill')");
-      await local.run(`INSERT INTO builds (id, project, branch, "commit", subject, n, state, pushed_by, platform, created_at, queued_at, result)
-       WITH RECURSIVE k(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM k WHERE i < ${String(limit)})
-       SELECT 'limits-fill@' || i || '/1', 'limits-fill', 'main', 'fill' || i, '', 1, 'failed', '${alice}', 'mcp', '${now}', '${now}', 'none' FROM k`);
+      await local.run(`INSERT INTO jobs (id, kind, project, asked_by, platform, state, created_at, queued_at, ended_at)
+       SELECT 'limits-fill@' || i || '/1', 'build', 'limits-fill', '${alice}', 'mcp', 'failed', '${now}', '${now}', '${now}'
+       FROM generate_series(1, ${String(limit)}) AS i;
+       INSERT INTO builds (job, branch, "commit", subject, n, result)
+       SELECT id, 'main', id, '', 1, 'none' FROM jobs WHERE project = 'limits-fill'`);
       const reached = `Build limit reached: ${String(limit)} builds in one hour (buildsPerPersonPerHour) for ${email}.`;
       // A new push over the limit is refused. From the commit of portuguese: under the limit, its
       // build runs and fails at once.
@@ -3810,7 +3825,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       expect(
         (
           await local.rows(
-            `SELECT state FROM builds WHERE project = '${financeId}' AND "commit" = '${refusedCommit}' AND id = '${financeId}@${refusedCommit}/1'`,
+            `SELECT state FROM builds JOIN jobs ON id = job WHERE project = '${financeId}' AND "commit" = '${refusedCommit}' AND id = '${financeId}@${refusedCommit}/1'`,
           )
         )[0]?.["state"],
       ).toBe("refused");
@@ -3835,15 +3850,15 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       expect(refusedRetry.refused, refusedRetry.text).toBe(true);
       expect(refusedRetry.text).toContain(reached);
       expect(
-        (await local.rows(`SELECT state, pushed_by FROM builds WHERE id = '${financeId}@${refusedCommit}/2'`))[0],
+        (await local.rows(`SELECT state, asked_by FROM jobs WHERE id = '${financeId}@${refusedCommit}/2'`))[0],
       ).toEqual({
         state: "refused",
-        pushed_by: alice,
+        asked_by: alice,
       });
 
       // Under the limit again (as after the hour), an empty commit builds: its build runs (and fails
       // at the language of portuguese), and is not refused.
-      await local.run("DELETE FROM builds WHERE project = 'limits-fill'");
+      await local.run("DELETE FROM jobs WHERE project = 'limits-fill'");
       await local.run("DELETE FROM projects WHERE id = 'limits-fill'");
       gitOk(work, "commit", "--allow-empty", "-m", "Build again");
       gitOk(work, "push", "origin", "limits/refused");

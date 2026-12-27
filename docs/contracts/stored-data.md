@@ -107,61 +107,73 @@ One row for each action of a person or an agent in a project: a push, a publish,
 
 A kind and its fields never change and are never removed, because rows have them: an action that needs other data gets a new kind, such as `projectRenamedV2`.
 
-### `builds`
+### `jobs`
 
-One row for each build. The rows are the queue of the builds ([ADR 39](../adr/39-cloud-build-states.md)).
+One row for each job of the git + build server. The rows are its queue ([ADR 39](../adr/39-cloud-build-states.md)). The table of the kind has the rest of the job: [`builds`](#builds) for a build.
 
 | Column | Type | Null | Meaning |
 | --- | --- | --- | --- |
-| `id` | `TEXT`, primary key | No | `<build id>` |
+| `id` | `TEXT`, primary key | No | For a build: `<build id>` |
+| `kind` | `TEXT` | No | What the job makes. `build` is the only kind. |
 | `project` | `TEXT`, foreign key of `projects` | No | `<project>` |
+| `asked_by` | `TEXT`, foreign key of `people` | No | The person who asked for the job. For a build: who pushed, retried or published. |
+| `platform` | `TEXT` | No | `web`: the person did it on a page. `mcp`: their agent did it with a tool, or pushed. |
+| `state` | `TEXT` | No | A `BuildState` (see [The states of a job](#the-states-of-a-job)). |
+| `step` | `TEXT` | Yes | What a running job does, for example `npm ci`, or did when it failed or stopped. |
+| `error` | `TEXT` | Yes | The first line of the first error of a job that did not pass. |
+| `created_at` | `TIMESTAMPTZ` | No | The time of the row. For a push, it is the time of the push. |
+| `queued_at` | `TIMESTAMPTZ` | Yes | The time when the job went in the queue. It is null for a refused job, and for a publish, which has no run. |
+| `moved_at` | `TIMESTAMPTZ` | Yes | The time when a person, or the server for a job that it made, put the job at the top of the queue. When it is null, `queued_at` gives the place. |
+| `started_at` | `TIMESTAMPTZ` | Yes | The time when the job got a place to run. |
+| `ended_at` | `TIMESTAMPTZ` | Yes | The time when the job ended. It is null while the job waits or runs. |
+| `stopped_by` | `TEXT`, foreign key of `people` | Yes | The person who stopped the job. When it is null, no person did. |
+| `stalled` | `BIGINT` | No | How many jobs before this one, for the same request, were [lost](../adr/39-cloud-build-states.md#a-lost-job): 0 or 1. |
+| `by_queue` | `BOOLEAN` | No | Whether the queue made the job, after a lost job or a stop of the server. It does not count for the hourly limit. |
+| `log` | `TEXT` | Yes | `<hash>` of [its log](#the-log-of-a-job) in the bucket. It is null while the lines are in [`job_log`](#job_log), and for a job with no log. |
+
+| Index | Columns | Unique |
+| --- | --- | --- |
+| `jobs_project_created_at` | `project`, `created_at` | No |
+| `jobs_created_at` | `created_at`, `id` | No |
+| `jobs_asked_by_queued_at` | `asked_by`, `queued_at` | No |
+| `jobs_active` | `state`, only of the jobs that are `queued` or `running` | No |
+
+### `job_log`
+
+One row for each line of [the log of a job](#the-log-of-a-job) that is not in the bucket yet. A row never changes. About one second after the end of the job, the server puts the log in the bucket and deletes its rows.
+
+| Column | Type | Null | Meaning |
+| --- | --- | --- | --- |
+| `job` | `TEXT`, foreign key of `jobs` | No | The id of the job |
+| `n` | `BIGINT` | No | The place of the line in the log. The first is 1. |
+| `at` | `TIMESTAMPTZ` | No | The time of the line. |
+| `step` | `TEXT` | No | The step that ran. It has the names of the column `step` of `jobs`, and `queue` before the first one. |
+| `text` | `TEXT` | Yes | What the step said. It is null when the step started. |
+| `error` | `BOOLEAN` | No | `true`: the server wrote the line, because the step did not print the error that ended the job. |
+
+The primary key is (`job`, `n`).
+
+### `builds`
+
+One row for each build: what only a build has. The row of [its job](#jobs) has its project, its state and its times. One transaction writes the two rows.
+
+| Column | Type | Null | Meaning |
+| --- | --- | --- | --- |
+| `job` | `TEXT`, primary key, foreign key of `jobs` | No | `<build id>` |
 | `branch` | `TEXT` | No | The branch of the commit: `main` or a draft. |
 | `"commit"` | `TEXT` | No | `<commit>` |
 | `subject` | `TEXT` | No | The first line of the message of the commit. |
 | `n` | `BIGINT` | No | `<n>` of the build id. |
-| `state` | `TEXT` | No | A `BuildState` (see [The build states](#the-build-states)). |
-| `step` | `TEXT` | Yes | What a running build does, for example `npm ci`, or did when it failed or stopped. |
 | `site` | `TEXT` | Yes | `<site>` of a passed build. It is null for each build that did not pass. |
-| `error` | `TEXT` | Yes | The first line of the first error of a build that did not pass. |
-| `warnings` | `BIGINT` | No | The number of the warnings of the check. `result` has their texts. |
 | `result` | `TEXT` | Yes | `<hash>` of [the result](#the-result-of-a-build) of an ended build. It is null while the build did not end. |
-| `log` | `TEXT` | Yes | `<hash>` of [its log](#the-log-of-a-build) in the bucket. It is null while the lines are in [`build_log`](#build_log), and for a build with no log. |
-| `pushed_by` | `TEXT`, foreign key of `people` | No | The person who pushed, retried or published. |
-| `platform` | `TEXT` | No | `web`: the person did it on a page. `mcp`: their agent did it with a tool, or pushed. |
-| `created_at` | `TIMESTAMPTZ` | No | The time of the row. For a push, it is the time of the push. |
-| `queued_at` | `TIMESTAMPTZ` | Yes | The time when the build went in the queue. It is null for a refused build, and for a publish, which has no run. |
-| `started_at` | `TIMESTAMPTZ` | Yes | The time when the build got a place to run. |
-| `ended_at` | `TIMESTAMPTZ` | Yes | The time when the build ended. |
-| `stalled` | `BIGINT` | No | How many builds before this one, for the same request, were [lost](../adr/39-cloud-build-states.md#a-lost-build): 0 or 1. |
-| `by_queue` | `BOOLEAN` | No | Whether the queue made the build, after a lost build or a stop of the server. It does not count for the hourly limit. |
-| `moved_at` | `TIMESTAMPTZ` | Yes | The time when a person, or the server for a build that it made, put the build at the top of the queue. When it is null, `queued_at` gives the place. |
-| `stopped_by` | `TEXT`, foreign key of `people` | Yes | The person who stopped the build. When it is null, no person did. |
+| `warnings` | `BIGINT` | No | The number of the warnings of the check. `result` has their texts. |
 
-The number `n` is unique for each project and commit.
+The number `n` is unique for each project and commit: the build id has the three.
 
 | Index | Columns | Unique |
 | --- | --- | --- |
-| `builds_commit_n` | `project`, `"commit"`, `n` | Yes |
-| `builds_project_created_at` | `project`, `created_at` | No |
-| `builds_created_at` | `created_at`, `id` | No |
-| `builds_pushed_by_queued_at` | `pushed_by`, `queued_at` | No |
+| `builds_commit` | `"commit"`, `n` | No |
 | `builds_site` | `site` | No |
-| `builds_active` | `state`, only of the builds that are `queued` or `running` | No |
-
-### `build_log`
-
-One row for each line of [the log of a build](#the-log-of-a-build) that is not in the bucket yet. A row never changes. About one second after the end of the build, the server puts the log in the bucket and deletes its rows.
-
-| Column | Type | Null | Meaning |
-| --- | --- | --- | --- |
-| `build` | `TEXT`, foreign key of `builds` | No | `<build id>` |
-| `n` | `BIGINT` | No | The place of the line in the log. The first is 1. |
-| `at` | `TIMESTAMPTZ` | No | The time of the line. |
-| `step` | `TEXT` | No | The step that ran. It has the names of the column `step` of `builds`, and `queue` before the first one. |
-| `text` | `TEXT` | Yes | What the step said. It is null when the step started. |
-| `error` | `BOOLEAN` | No | `true`: the server wrote the line, because the step did not print the error that ended the build. |
-
-The primary key is (`build`, `n`).
 
 ### `drafts`
 
@@ -389,20 +401,20 @@ A build that passed has one site file, and each of its videos has a text file an
 - For a file of a video, the server reads the site file and the play file, and gives only a file that they name. For a link, a published version of the project must have that site.
 - The frontend server keeps in its memory at most 64 MB of the site, text, play and result files that it read. The file that nobody read for the longest time goes first.
 
-## The log of a build
+## The log of a job
 
-The log has what each step of a build said. A published version has none: it has the build of its draft.
+The log has what each step of a job said. A published version has none: it has the build of its draft.
 
 | When | Where the log is |
 | --- | --- |
-| The build waits or runs | The rows of `build_log`. The server writes the new lines each second, because the page of the build shows them while it runs. The transaction that ends the build writes the last ones. |
-| The build ended | The object `logs/<hash>`. `<hash>` is the SHA-256 of its bytes, and the column `log` of `builds` has it. |
+| The job waits or runs | The rows of `job_log`. The server writes the new lines each second, because the page of a build shows them while it runs. The transaction that ends the job writes the last ones. |
+| The job ended | The object `logs/<hash>`. `<hash>` is the SHA-256 of its bytes, and the column `log` of `jobs` has it. |
 
-- **Only the queue of the git + build server moves a log.** Each second, it looks for the builds that ended and have rows. It writes the object. Then one transaction writes `log` and deletes the rows.
+- **Only the queue of the git + build server moves a log.** Each second, it looks for the jobs that ended and have rows. It writes the object. Then one transaction writes `log` and deletes the rows.
 - After an error, or a stop of the server in the middle, the rows are still there. The queue then writes the same object again.
 - To read a log, read the rows first and then `log`. When `log` has a hash, read the object, and not the rows.
 
-The object has one JSON object for each line, with a line feed after it. Its fields are the columns of [`build_log`](#build_log) without `build`. `at` is a number: the milliseconds since 1970.
+The object has one JSON object for each line, with a line feed after it. Its fields are the columns of [`job_log`](#job_log) without `job`. `at` is a number: the milliseconds since 1970.
 
 ```json
 {"n":12,"at":1797955200000,"step":"npm ci","text":"added 3 packages","error":false}
@@ -410,11 +422,11 @@ The object has one JSON object for each line, with a line feed after it. Its fie
 
 - After a stop of the server, the log has the lines from before the stop. Those of the last second can be missing.
 - The code of a video can print any text. A line has no terminal colour and no control character, but it is still text from other people: show it only as text.
-- The log has 1 MB or less in `build_log`. When the lines of the steps reach 900 kB, one line says that the log is full. After it come only the starts of the steps and the errors.
+- The log has 1 MB or less in `job_log`. When the lines of the steps reach 900 kB, one line says that the log is full. After it come only the starts of the steps and the errors.
 
 ## The result of a build
 
-The object `results/<hash>` is a [`BuildResult`](../../crates/aula-cloud-store/src/stored.rs), [serde JSON](README.md#the-rules). The part that ends the build writes it, and then writes its hash in the column `result` of `builds`. `state` of the row says how the build ended.
+The object `results/<hash>` is a [`BuildResult`](../../crates/aula-cloud-store/src/stored.rs), [serde JSON](README.md#the-rules). The part that ends the build writes it, and then writes its hash in the column `result` of `builds`. `state` of its job says how the build ended.
 
 | The build | What its result has |
 | --- | --- |
@@ -451,17 +463,17 @@ From aula v1, the type of a stored JSON gets only new fields that can be absent 
 | Another step, for example `npm ci` | One error with only `message`: the end of the output of the step |
 | A stop or a refusal | One error with only `message`: why |
 
-The column `step` of `builds` has the step that ended the build. The errors of the check are of the step `aula build-cloud`. The server never reads an error from the text of the output.
+The column `step` of `jobs` has the step that ended the build. The errors of the check are of the step `aula build-cloud`. The server never reads an error from the text of the output.
 
-## The build states
+## The states of a job
 
-The column `state` of `builds` is a [`BuildState`](../../crates/aula-cloud-contract/src/lib.rs).
+The column `state` of `jobs` is a [`BuildState`](../../crates/aula-cloud-contract/src/lib.rs).
 
 | State | Ended | What it means | What a person does |
 | --- | --- | --- | --- |
 | `queued` | No | It waits for a place of `buildsAtOnce`. | |
-| `running` | No | It has a place, and a lock. | |
-| `passed` | Yes | The build made a site. | |
+| `running` | No | It has a place. | |
+| `passed` | Yes | The job made what the person asked for: a build made its site. | |
 | `failed` | Yes | The video or the project is wrong. | A new commit fixes it. |
-| `stopped` | Yes | A person stopped the build (`stopped_by`), or the install did: its server stopped, for example in a deploy or a crash, or the build came to a deadline. | They retry it. After a stop of the server, the first line of the error says if the next build starts by itself. |
+| `stopped` | Yes | A person stopped the job (`stopped_by`), or the install did: its server stopped, for example in a deploy or a crash, or the job came to a deadline. | They retry it. After a stop of the server, the first line of the error says if the next job starts by itself. |
 | `refused` | Yes | The person has no build left in this hour (`buildsPerPersonPerHour`). | They retry the build at the time that the text gives. |
