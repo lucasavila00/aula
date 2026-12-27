@@ -28,9 +28,9 @@ import { type hiddenCanvas, stagePainter } from "../../src/render/stage.ts";
 /** The most bytes for each picture. The painter has 100 to 700, and had 6,000 when it made its paths and its records
  * again for each picture: the limit has much room, and finds only a large mistake. */
 const MOST = 3000;
-/** The most with a light. The painter has 3,000 to 10,000, and had 50,000 when it put the points of a lit shape in a
+/** The most with a light and a focus. The painter has 3,000 to 10,000, and had 50,000 when it put the points of a lit shape in a
  * list. */
-const MOST_WITH_LIGHT = 20_000;
+const MOST_WITH_EFFECTS = 20_000;
 const FRAMES = 400;
 
 const tested = await pageEngine();
@@ -46,8 +46,8 @@ const photoHost: Host = {
 };
 
 /** A scene where all moves at the same time: two pictures that change their size, and a square that changes to a
- * circle. With `light`, the light is on the square. */
-async function movingScene(light: boolean): Promise<SceneFile> {
+ * circle. With `effects`, the light and the focus are on the square. */
+async function movingScene(effects: boolean): Promise<SceneFile> {
   await using _run = await videoRun(await pageEngine());
   const chapter = AulaChapter({
     id: "move",
@@ -61,7 +61,8 @@ async function movingScene(light: boolean): Promise<SceneFile> {
         const photos = [m.LEFT, m.RIGHT].map((side) => m.Image(fileAsset("photo.png")).shift(side));
         const square = m.Square();
         s.add(...photos, square);
-        if (light) s.camera.light.set({ area: square });
+        if (effects) s.camera.light.set({ area: square });
+        if (effects) s.camera.focus.set({ area: square });
         s.play(...photos.map((photo) => photo.animate.scale(0.4)), m.Transform(square, m.Circle()), { runTime: 2 });
       }),
     ],
@@ -128,11 +129,11 @@ const hidden: typeof hiddenCanvas = () => {
 };
 
 test.each([
-  { light: false, most: MOST },
-  { light: true, most: MOST_WITH_LIGHT },
-])("the painter makes few objects for a picture of a video that plays, with light: $light", async ({ light, most }) => {
+  { effects: false, most: MOST },
+  { effects: true, most: MOST_WITH_EFFECTS },
+])("the painter makes few objects for a picture of a video that plays, with effects: $effects", async ({ effects, most }) => {
   const module = await getSamplerMemoized(tested);
-  using sampler = module.load(await movingScene(light));
+  using sampler = module.load(await movingScene(effects));
   const { info } = sampler;
   // The pictures have five levels, as those of the player.
   const textures = info.pictures.map(() => ({

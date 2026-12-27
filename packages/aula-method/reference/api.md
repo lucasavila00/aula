@@ -190,7 +190,7 @@ The function of `alwaysRedraw` and an updater run 240 times each second. The sce
 ## Differences from Manim CE
 
 - Points have two dimensions. aula draws in 2D: there is no z or 3D. The camera is `s.camera` ([The camera](./chapters.md#the-camera)).
-- The camera has a light: `s.camera.autoLight(parts)` and `s.camera.light`. They are not in Manim ([The light](./chapters.md#the-light)).
+- The camera has a light and a focus: `s.camera.autoLight(parts)`, `s.camera.autoFocus(parts)`, `s.camera.light` and `s.camera.focus`. They are not in Manim ([The light](./chapters.md#the-light), [The focus](./chapters.md#the-focus)).
 - A mobject has one fill colour and one stroke colour. There are no background strokes and no sheen. `Group` is a `VGroup`.
 - `s.fadeAll({ keep })` fades every object in world space except `keep`. An object in screen space stays. Its Manim length is 1 in a move, and 0.5 s outside.
 - A subclass of `m.Animation` runs in JavaScript (make it with `new`). The engine runs the built-in animations and does not call their hooks.

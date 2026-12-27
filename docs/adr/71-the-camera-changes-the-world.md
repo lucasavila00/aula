@@ -29,7 +29,7 @@
 4. The post-processing.
 5. The captions.
 
-The focus and the post-processing are decided and not built yet: [#3389](https://github.com/lucasavila00/aula/issues/3389), [#3380](https://github.com/lucasavila00/aula/issues/3380).
+The post-processing is decided and not built yet: [#3380](https://github.com/lucasavila00/aula/issues/3380).
 
 ## Why
 

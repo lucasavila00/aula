@@ -108,6 +108,7 @@ The storyboard is the `metaphor` and the `ambientMotion` of each chapter, the `s
    - End it. When the narration goes to the next part, the light, the colour or the camera goes there. When the narration goes back to the full picture, the light and the camera go back (`m.Restore`), the small frame and the zoomed display fade out, and each part gets its own colour back.
    - Light a whole process with its label, not a small detail.
    - The narrator does not say a text that is not lit. [check: `unlit-text`]
+   - The camera also has a focus: `s.camera.autoFocus([valve])` makes the rest blurred, and `m.Restore(s.camera.focus)` ends it. Use it only when the rest has no text that the viewer must read: the viewer can read a darker text, and cannot read a blurred text. The light is the usual choice.
    - The active colour is one colour of the video. The `storyboard` header names it (Storyboards 5).
    - The light and the camera move can go together: the camera goes close, and the part is lit.
    - A camera move takes a small share of its `say`: give its `show` a short timing, or the camera moves during all the words.

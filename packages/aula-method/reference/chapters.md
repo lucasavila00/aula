@@ -192,6 +192,24 @@ show`the light goes back``20%`((s) => {
 | `bad-argument` (error) | `autoLight([])`, or parts that have no size. | Give the parts to light. |
 | `unlit-text` (warning) | The narrator says the words of a text that is on the screen and not lit in any part of that `say`. | Light the text too (`autoLight([part, text])`), or `m.Restore(s.camera.light)` before that `say`. |
 
+### The focus
+
+The camera has a focus. `s.camera.autoFocus(parts)` keeps the parts sharp, and the rest of the picture is blurred. It is not in Manim.
+
+```ts
+show`the focus goes to the valve``25%`((s) => {
+  s.play(s.camera.autoFocus([valve, valveLabel]));
+}),
+show`all of the picture is sharp again``20%`((s) => {
+  s.play(m.Restore(s.camera.focus));
+}),
+```
+
+- The focus has the same area and follows the same rules as [the light](#the-light). The two can be on together.
+- The viewer cannot read a blurred text. When the viewer must read a text of the rest, use the light.
+- For a smaller blur, the types of `s.camera.focus.set` have `blur`, from 0 to 1.
+- `autoFocus([])`, or parts that have no size, is the error `bad-argument`.
+
 ### The active colour
 
 The active colour means "the cause is here now". It needs no function: give it to each part in one play, in the order of the cause, and give each part its own colour back after.
