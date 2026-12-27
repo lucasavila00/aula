@@ -19,7 +19,7 @@ import {
   type TexCapability,
   texClientOf,
 } from "aula-engine";
-import type { ClockCapability, HttpCapability, Log, LogCapability } from "aula-engine/capability";
+import type { ClockCapability, Log, LogCapability } from "aula-engine/capability";
 import type { FsCapability, SiteCapability } from "aula-project/program";
 import type { Command } from "aula-engine/command";
 import type { NarratorCapability, Narrators } from "aula-voice";
@@ -33,14 +33,12 @@ import type {
   NativeVoiceCapability,
   CommandProjectCapability,
   ProjectCapability,
-  StoppingCapability,
 } from "../capabilities.ts";
 import { projectSteps, type Steps } from "../steps.ts";
 import { getCloud } from "../cloud.ts";
-import { printInstall, runCommand, runNarrate, withErrors } from "../program.ts";
+import { printInstall, runCommand, withErrors } from "../program.ts";
 import { type ProgressReader, runLog, type RunLog } from "../run-log.ts";
 import { repositoryOf } from "../run.ts";
-import { hostHttp } from "./host-http.ts";
 import { hostFs } from "./host-fs.ts";
 import type { Host } from "./host.ts";
 import { mathjax } from "./mathjax.ts";
@@ -55,7 +53,6 @@ type HostCapability =
   | FsCapability
   | HighlightCapability
   | HostedCapability
-  | HttpCapability
   | LogCapability
   | NarratorCapability
   | NativeVoiceCapability
@@ -63,17 +60,15 @@ type HostCapability =
   | ProjectCapability
   | RunStorageCapability
   | SiteCapability
-  | StoppingCapability
   | TexCapability;
 
 /** A new name for a temporary folder. */
 const randomName = (): string =>
   Array.from(crypto.getRandomValues(new Uint8Array(8)), (byte) => byte.toString(16).padStart(2, "0")).join("");
 
-/** Who reads the progress of a command. A server runs `narrate`, `mix` and `build --for-server`
- * (docs/contracts/build-play.md). */
-function readerOf({ name, forServer }: Command, terminal: boolean): ProgressReader {
-  if (name === "narrate" || name === "mix" || forServer != null) return "server";
+/** Who reads the progress of a command. A server runs `build --for-server` (docs/contracts/build-play.md). */
+function readerOf({ forServer }: Command, terminal: boolean): ProgressReader {
+  if (forServer != null) return "server";
   return terminal ? "terminal" : "none";
 }
 
@@ -86,7 +81,6 @@ function outputOf({ stdout, stderr, progress }: Host, reader: ProgressReader): R
 function bagOf(host: Host, log: Log, runStorage: RunStorage): Capabilities<HostCapability> {
   const { cloud, temp, version } = host.env;
   const fs = hostFs(host.fs, randomName);
-  const http = hostHttp(host);
   const getNarratorsMemoized = (): Narrators => once(capabilities, "narrators", () => keptNarrators(capabilities));
 
   const capabilities: Capabilities<HostCapability> = Capabilities.create<HostCapability>({
@@ -104,10 +98,8 @@ function bagOf(host: Host, log: Log, runStorage: RunStorage): Capabilities<HostC
     },
     nativeVoice: host.voice,
     hosted: host.hosted,
-    http,
     highlight: host.highlight,
     site: host.site,
-    stopping: host.stopping,
     tex: () => texClientOf(capabilities, mathjax()),
     project: host.project,
     commandProject: host.project,
@@ -122,7 +114,6 @@ function bagOf(host: Host, log: Log, runStorage: RunStorage): Capabilities<HostC
     env: { version, temp, cloud },
     narrator: {
       of: (language) => getNarratorsMemoized().of(language),
-      files: (language) => getNarratorsMemoized().files(language),
     },
     checks: host.checks,
   });
@@ -130,12 +121,12 @@ function bagOf(host: Host, log: Log, runStorage: RunStorage): Capabilities<HostC
 }
 
 /** The steps of the open project in an isolate, on its `host`: the function that does one. The first isolate uses it for the
- * commands of the native code (`aula check`, `aula timeline`), and each other isolate for the chapters. The bag stays open
+ * commands of the native code (`aula check`, `aula mix`), and each other isolate for the chapters. The bag stays open
  * until the end of the isolate. */
 export async function serve(host: Host): Promise<Steps> {
   const capabilities = bagOf(host, outputOf(host, "none").log, memoryStorage());
   await videoRun(capabilities);
-  return await projectSteps(capabilities, { set: () => undefined });
+  return await projectSteps(capabilities, new Map());
 }
 
 /** Runs `command` on `host`: the exit code. */
@@ -149,7 +140,6 @@ export async function run(command: Command, host: Host): Promise<number> {
     if (command.name === "install") {
       return printInstall(capabilities, host.install(repositoryOf(cwd, command), command.dryRun));
     }
-    if (command.name === "narrate") return await runNarrate(capabilities, command);
     return await runCommand(capabilities, cwd, command);
   };
   return await withErrors(capabilities, start);

@@ -321,54 +321,6 @@ fn no_voice(failed: &Failed, language: NarrationLanguage) -> Diagnostic {
     })
 }
 
-/// `voice.files(call)`: a promise that ends when the weight file of the voice is in the asset cache, or gives why it is not.
-pub fn files(scope: Scope<'_, '_, '_>, args: Args<'_>, given: Return<'_>) {
-    let Some(call) = json::<VoiceCall>(scope, &args, "voice.files") else { return };
-    hosted::get(scope, given, vec![call.weights()], move |scope, promise, got| {
-        let got = got.map_err(|failed| no_voice(&failed, call.language));
-        jobs::resolve(scope, &promise, answer(got));
-    });
-}
-
-/// `voice.speak(call, sentence)`: a promise of the speech of a sentence. It is in the asset cache after the first call.
-pub fn speak(scope: Scope<'_, '_, '_>, args: Args<'_>, given: Return<'_>) {
-    let Some((voice, call)) = Voice::of(scope, &args, "voice.speak") else { return };
-    let Some(sentence) = from_json::<SpokenSentence>(scope, args.get(1), "voice.speak") else {
-        return;
-    };
-    let work = move |_: &_| match voice.kept_speech(&sentence) {
-        Ok(speech) => Ok(Done::Speech(speech)),
-        Err(error) => answer::<()>(Err(error)),
-    };
-    start(scope, given, vec![call.weights(), call.g2p()], vec![Box::new(work)]);
-}
-
-/// `voice.measure(call, sentences, pause)`: a promise of the measured cue of the speech of its sentences, which run at the
-/// same time. It is in the asset cache after the first call.
-pub fn measure(scope: Scope<'_, '_, '_>, args: Args<'_>, given: Return<'_>) {
-    let Some((voice, call)) = Voice::of(scope, &args, "voice.measure") else { return };
-    let Some(sentences) = from_json::<Vec<_>>(scope, args.get(1), "voice.measure") else { return };
-    let Some(pause) = from_json(scope, args.get(2), "voice.measure") else { return };
-    let file = voice.cache().measured(&sentences, pause);
-    let kept = file.and_then(|file| voice.kept::<MeasuredCue>(&file).map(|kept| (file, kept)));
-    let work: Vec<Work> = match kept {
-        Ok((file, None)) => {
-            let speech = |sentence| {
-                let voice = voice.clone();
-                move || voice.speech(&sentence)
-            };
-            let pieces: Vec<_> = sentences.into_iter().map(speech).collect();
-            jobs::split(pieces, move |spoken| {
-                let spoken = spoken.into_iter().collect::<Result<Vec<_>, _>>();
-                answer(spoken.and_then(|spoken| voice.keep(&file, &measured(spoken, pause))))
-            })
-        }
-        Ok((_, Some(kept))) => vec![Box::new(|_| answer(Ok(kept)))],
-        Err(error) => vec![Box::new(|_| answer::<()>(Err(error)))],
-    };
-    start(scope, given, vec![call.weights(), call.g2p()], work);
-}
-
 /// `voice.script(call, text)`: a promise of the narration script of a video from its written text, with the problems of the
 /// text. The title and the chapters are read at the same time.
 pub fn script(scope: Scope<'_, '_, '_>, args: Args<'_>, given: Return<'_>) {
@@ -480,6 +432,77 @@ impl Narrator {
         };
         let parts = self.at_once(text.parts(), (0..text.parts()).map(read).collect())?;
         Ok(text.script(parts, &lexicon, FrontEnd::of(voice.language)))
+    }
+
+    /// Waits for the model files of the speech.
+    fn ready(&self) -> Result<(), Diagnostic> {
+        self.wait(&self.g2p)?.map_err(|failed| no_model(&failed))?;
+        self.wait(&self.weights)?.map_err(|failed| no_voice(&failed, self.voice.language))
+    }
+
+    /// The speech of `sentence`. It is in the asset cache after the first call.
+    pub fn sentence(&self, sentence: &SpokenSentence) -> Result<SentenceSpeech, Diagnostic> {
+        self.ready()?;
+        let jobs = &self.voice.kept.jobs;
+        let _place = jobs.enter(self.own.run, || self.ended()).ok_or_else(ended)?;
+        self.voice.kept_speech(sentence)
+    }
+
+    /// Puts the speech of each of `sentences` into the asset cache. At most `most` sentences run at the same time. `done` gets
+    /// the number of the ones that ended.
+    pub fn keep_all(
+        &self,
+        sentences: &[SpokenSentence],
+        most: usize,
+        done: impl Fn(usize) + Sync,
+    ) -> Result<(), Diagnostic> {
+        self.ready()?;
+        let ends = AtomicUsize::new(0);
+        let keep = |sentence: &SpokenSentence| {
+            self.voice.kept_speech(sentence)?;
+            done(ends.fetch_add(1, Ordering::Relaxed) + 1);
+            Ok(())
+        };
+        self.at_once(most, sentences.iter().map(|one| || keep(one)).collect())?;
+        Ok(())
+    }
+
+    /// Each of `cues` measured in its speech. It is in the asset cache after the first call. At most `most` sentences run at the
+    /// same time. `done` gets the number of the sentences that ended, and of those that are not in the cache.
+    pub fn measure(
+        &self,
+        cues: &[&Cue],
+        most: usize,
+        done: impl Fn(usize, usize) + Sync,
+    ) -> Result<Vec<MeasuredCue>, Diagnostic> {
+        self.ready()?;
+        let voice = &self.voice;
+        let kept = |cue: &&Cue| {
+            let sentences = cue.spoken_sentences()?;
+            let file = voice.cache().measured(&sentences, cue.sentence_pause)?;
+            let kept = voice.kept::<MeasuredCue>(&file)?;
+            Ok((cue.sentence_pause, sentences, file, kept))
+        };
+        let all = cues.iter().map(kept).collect::<Result<Vec<_>, Diagnostic>>()?;
+        let new = all.iter().filter(|(.., kept)| kept.is_none());
+        let new: Vec<_> = new.flat_map(|(_, sentences, ..)| sentences).collect();
+        let ends = AtomicUsize::new(0);
+        let count = new.len();
+        let speech = |sentence: &SpokenSentence| {
+            let speech = voice.speech(sentence)?;
+            done(ends.fetch_add(1, Ordering::Relaxed) + 1, count);
+            Ok(speech)
+        };
+        let speech = self.at_once(most, new.into_iter().map(|one| || speech(one)).collect())?;
+        let mut speech = speech.into_iter();
+        let cue = |(pause, sentences, file, kept): (f64, Vec<_>, PathBuf, _)| match kept {
+            Some(kept) => Ok(kept),
+            None => {
+                let own = speech.by_ref().take(sentences.len()).collect();
+                voice.keep(&file, &measured(own, pause))
+            }
+        };
+        all.into_iter().map(cue).collect()
     }
 
     /// The predicted time of each of `cues`: `None` for one with nothing to say. The times of the sentences are in the asset

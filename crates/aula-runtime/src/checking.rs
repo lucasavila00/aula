@@ -5,6 +5,7 @@
 
 mod export;
 mod preview;
+mod saving;
 
 use std::collections::{BTreeSet, HashSet};
 use std::path::Path;
@@ -18,8 +19,8 @@ use aula_check::modules::{
 use aula_check::run::{check_error_json, end, timeline_json};
 use aula_check::snapshot::snapshot;
 use aula_check::steps::{
-    BuildCheck, CheckFinding, ListedProject, ListedVideo, LoadStep, LoadedVideo, ProjectChecked,
-    ProjectStep, RuleFindings, RulesStep,
+    BuildCheck, BuildSave, CheckFinding, ListedProject, ListedVideo, LoadStep, LoadedVideo,
+    ProjectChecked, ProjectStep, RuleFindings, RulesStep, SavedFiles,
 };
 use aula_check::targets::{RunPlan, VideoRun, run_targets, run_videos};
 use aula_check::text::timeline_text;
@@ -146,7 +147,7 @@ fn ended() -> Failed {
 }
 
 /// The errors of `failed`.
-fn problems(failed: Failed) -> Vec<Diagnostic> {
+pub fn problems(failed: Failed) -> Vec<Diagnostic> {
     match failed {
         Failed::Problems(problems) => problems,
         Failed::Isolate(error) => vec![Diagnostic::error(error).code("thrown")],
@@ -618,6 +619,11 @@ impl Checking {
         self.ends(|run| run.project(&Scope { given: &[], only: None, build }, false))
     }
 
+    /// The saved files of `aula build`.
+    pub fn save_build(self, build: &BuildSave) -> (Result<SavedFiles, Failed>, Vec<Printed>) {
+        self.ends(|run| run.saved(build))
+    }
+
     fn of_command(
         self,
         cwd: &str,
@@ -627,6 +633,7 @@ impl Checking {
             CommandName::Timeline => run.timeline(command),
             CommandName::Preview => run.preview(cwd, command),
             CommandName::Export => run.export(cwd, command),
+            CommandName::Mix => run.mix(cwd, command),
             _ => {
                 let only = command.video.as_deref();
                 let build = BuildCheck::default();
@@ -636,7 +643,7 @@ impl Checking {
     }
 }
 
-/// Runs `command`, `aula check`, `aula timeline`, `aula preview` or `aula export`: the exit code. `entry` is the module of the program.
+/// Runs `command`, `aula check`, `aula timeline`, `aula preview`, `aula export` or `aula mix`: the exit code. `entry` is the module of the program.
 pub fn run(
     scope: &mut v8::PinScope<'_, '_>,
     entry: &str,
@@ -681,12 +688,18 @@ fn made(
     folder: &str,
 ) -> Result<Ended, String> {
     let failed = |failure: Failure| failure.message;
+    if command.name == CommandName::Mix {
+        State::of(scope).for_server();
+    }
     let exports = load(scope, entry)?;
     State::of(scope).show(Some("loading the repository")).map_err(failed)?;
     if let Err(problems) = project::open(scope, folder, command.name, None).map_err(failed)? {
         return Ok((Err(problems), vec![]));
     }
-    State::of(scope).show(Some("checking the types")).map_err(failed)?;
+    // `aula mix` checks no types: `aula build` did.
+    if command.name != CommandName::Mix {
+        State::of(scope).show(Some("checking the types")).map_err(failed)?;
+    }
     let host = host::object(scope).into();
     State::of(scope).show(Some("loading the videos")).map_err(failed)?;
     let steps = call(scope, exports, "serve", &[host])?;
@@ -694,10 +707,9 @@ fn made(
         .map_err(|_| format!("serve of {entry} gave no function"))?;
     let start = Start::new(scope, steps).map_err(failed)?;
     let tell: Tell = Arc::new(|scope, line, working| {
-        if !working {
-            // A terminal that is closed does not stop the check.
-            let _ = State::of(scope).show(Some(line));
-        }
+        let state = State::of(scope);
+        // A terminal that is closed does not stop the command.
+        let _ = if working { state.working(line) } else { state.show(Some(line)) };
     });
     let (send, got) = channel();
     let command = command.clone();

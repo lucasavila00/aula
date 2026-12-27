@@ -27,4 +27,4 @@ With two implementations, a video can sound or play differently on a site and on
 ## Consequences
 
 - A step that only aula-cloud has today moves to a crate that the CLI can also call, before the CLI gets the option for it.
-- The names and the bytes of the files are the same in the two, when the same program speaks the voice.
+- The names and the bytes of the files are the same in the two, when the same program makes them on the same kind of CPU. Another kind of CPU rounds the samples of a voice and the encoded sound in another way.

@@ -6,11 +6,14 @@ use std::process;
 use std::sync::Arc;
 
 use aula_check::export::{
-    ClipFile, ExportDrawn, ExportOptions, VideoFormat, drawn_line, export_plan, export_sync,
-    mp4_file, narrating_line, result_line, stopped_line,
+    ClipFile, ExportOptions, VideoFormat, drawn_line, export_plan, export_sync, mp4_file,
+    narrating_line, result_line, stopped_line,
 };
 use aula_check::run::end;
-use aula_check::steps::{LoadedVideo, ProjectChecked, ProjectStep, ThumbnailDrawn, ThumbnailStep};
+use aula_check::steps::{
+    LoadedVideo, ProjectChecked, ProjectStep, SceneDrawn, SceneTimeline, ThumbnailDrawn,
+    ThumbnailStep,
+};
 use aula_check::targets::run_targets;
 use aula_check::types::{CheckEnd, CheckRun, SnapshotMusic, VideoOutcome};
 use aula_check::video::VideoToCheck;
@@ -57,7 +60,7 @@ fn finished(lines: Vec<String>, ok: bool) -> ProjectChecked {
 }
 
 /// An error of the music.
-fn no_music(message: String) -> Failed {
+pub(super) fn no_music(message: String) -> Failed {
     Diagnostic::error(message).code("music-error").into()
 }
 
@@ -69,7 +72,7 @@ fn started(ran: Option<Ran>) -> Result<Ran, Failed> {
 }
 
 /// The sound of chapter `index` of `count`: its music, and the speech of each cue at its place.
-fn mixed(
+pub(super) fn mixed(
     bed: Option<&Bed>,
     timeline: &ChapterTimeline,
     speeches: &[CueSpeech],
@@ -88,7 +91,7 @@ fn mixed(
 }
 
 /// The drawn chapters.
-type Drawn = Vec<(ChapterTimeline, Scene)>;
+type Drawn = Vec<(SceneTimeline, Scene)>;
 
 impl Checking {
     /// The ffmpeg of the run, with `args`.
@@ -116,7 +119,7 @@ impl Checking {
         started(self.stop()?.run(self.ffmpeg(&["-i", file])?, None)?)
     }
 
-    fn write(&self, file: &str, bytes: &[u8]) -> Result<(), Failure> {
+    pub(super) fn write(&self, file: &str, bytes: &[u8]) -> Result<(), Failure> {
         let failed = |error| Failure::of_file(&error, &format!("open '{file}'"));
         self.files.write(Path::new(file), bytes).map_err(failed)
     }
@@ -174,42 +177,36 @@ impl Checking {
         Ok(cues.iter().map(|own| speech.by_ref().take(own.len()).collect()).collect())
     }
 
-    /// The drawing of each chapter on its narration, or the problems that stopped it.
-    fn drawn(
+    /// The drawing of each chapter of the video `id` on the times of its cues, or the problems that stopped it. `drew` gets
+    /// the index of each chapter, and whether it has its picture.
+    pub(super) fn drawn(
         &self,
         id: &str,
-        names: &[String],
-        cues: &[Vec<Cue>],
-        narrated: &[Vec<CueSpeech>],
+        chapters: impl Iterator<Item = (Vec<Cue>, Vec<CueTime>)>,
+        drew: impl Fn(usize, bool),
     ) -> Result<Result<Drawn, Vec<Diagnostic>>, Failed> {
-        let time = |CueSpeech { samples, words, sentences }: &CueSpeech| CueTime {
-            samples: samples.len() as u32,
-            words: words.clone(),
-            sentences: sentences.clone(),
-            spoken: None,
-        };
-        let drawing = |(cues, speech): (&Vec<Cue>, &Vec<CueSpeech>)| {
-            let times = speech.iter().map(time).collect();
-            ChapterDrawing { cues: cues.clone(), times, keeps: DrawKeeps::Scene }
-        };
+        let drawing = |(cues, times)| ChapterDrawing { cues, times, keeps: DrawKeeps::Scene };
         let steps = Steps::new(Arc::clone(&self.pool), id.to_owned(), None);
-        let made = steps.draw((0..).zip(cues.iter().zip(narrated).map(drawing)).collect());
+        let made = steps.draw((0..).zip(chapters.map(drawing)).collect());
         self.print(steps.printed());
-        let (mut chapters, mut problems) = (Vec::new(), Vec::new());
-        for ((at, name), (value, bytes)) in (1..).zip(names).zip(made?) {
-            let ExportDrawn { diagnostics, timeline, pictures } = of_json(&value)?;
+        let (mut drawn, mut problems, mut failed) = (Vec::new(), Vec::new(), false);
+        for (at, (value, bytes)) in made?.into_iter().enumerate() {
+            let SceneDrawn { diagnostics, timeline, pictures } = of_json(&value)?;
             let chapter = timeline.zip(Scene::of(bytes, pictures));
-            self.told(drawn_line(at, names.len(), name, chapter.is_some()), false);
+            drew(at, chapter.is_some());
             match chapter {
-                Some(chapter) => chapters.push(chapter),
-                None => problems.extend(diagnostics),
+                Some(chapter) => drawn.push(chapter),
+                None => {
+                    failed = true;
+                    problems.extend(diagnostics);
+                }
             }
         }
-        Ok(if chapters.len() == names.len() { Ok(chapters) } else { Err(problems) })
+        Ok(if failed { Err(problems) } else { Ok(drawn) })
     }
 
     /// The bed of the music of the video.
-    fn bed(&self, SnapshotMusic { track, seed }: &SnapshotMusic) -> Result<Bed, Failed> {
+    pub(super) fn bed(&self, SnapshotMusic { track, seed }: &SnapshotMusic) -> Result<Bed, Failed> {
         let files = stems::pick(track, seed).map_err(no_music)?.files;
         let names: Vec<_> = files.iter().map(|file| file.name.clone()).collect();
         let project = Arc::clone(&self.project);
@@ -261,7 +258,17 @@ impl Checking {
 
         let work = self.work_folder()?;
         let narrated = self.narrated(&cues)?;
-        let chapters = match self.drawn(id, &names, &cues, &narrated)? {
+        let time = |CueSpeech { samples, words, sentences }: &CueSpeech| CueTime {
+            samples: samples.len() as u32,
+            words: words.clone(),
+            sentences: sentences.clone(),
+            spoken: None,
+        };
+        let timed = |own: &Vec<CueSpeech>| own.iter().map(time).collect();
+        let drew =
+            |at: usize, ok| self.told(drawn_line(at + 1, names.len(), &names[at], ok), false);
+        let drawn = self.drawn(id, cues.into_iter().zip(narrated.iter().map(timed)), drew)?;
+        let chapters = match drawn {
             Ok(chapters) => chapters,
             Err(problems) => {
                 let text = report::text(&problems);
@@ -273,18 +280,22 @@ impl Checking {
         let mixes =
             chapters.iter().zip(&narrated).enumerate().map(|(index, ((timeline, _), own))| {
                 let bed = bed.as_ref();
-                move || mixed(bed, timeline, own, (index, count)).map_err(no_music)
+                move || mixed(bed, &timeline.chapter, own, (index, count)).map_err(no_music)
             });
         let mixes = self.at_once(mixes.collect())?;
         let parts = chapters.iter().zip(&mixes);
         let parts: Vec<_> = parts
-            .map(|((timeline, _), samples)| Part { samples, length: timeline.samples as u32 })
+            .map(|((timeline, _), samples)| Part {
+                samples,
+                length: timeline.chapter.samples as u32,
+            })
             .collect();
         let sound = aula_media::float_wav(&join(&parts), music::RATE as u32);
 
         let format = VideoFormat::new(command.resolution, command.fps);
         let (timelines, scenes): (Vec<_>, Vec<_>) = chapters.into_iter().unzip();
-        let timelines: Vec<_> = timelines.into_iter().map(Timed::Drawn).collect();
+        let timelines: Vec<_> =
+            timelines.into_iter().map(|one| Timed::Drawn(one.chapter)).collect();
         let all = captioned(&timelines, format.fps.into(), FrontEnd::of(language));
         let clips = all.video.chapters.iter().flat_map(|chapter| &chapter.clips).map(|clip| {
             move || {

@@ -1,9 +1,10 @@
 //! The steps of a check that run the code of the whole project: the list of its videos, their load and the rules of their
 //! themes. The steps of one chapter are those of `aula-narration`.
 
-use aula_contract::Finding;
+use aula_contract::{Finding, SiteMix};
 use aula_diagnostic::{Diagnostic, Location, Severity};
 use aula_narration::script::VideoText;
+use aula_stage::timeline::ChapterTimeline;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
@@ -12,7 +13,7 @@ use crate::types::SnapshotLook;
 
 /// A step on the videos of a project.
 #[derive(Debug, Serialize, TS)]
-#[serde(tag = "step", rename_all = "lowercase")]
+#[serde(tag = "step", rename_all = "kebab-case")]
 pub enum ProjectStep<'a> {
     /// Lists the videos: the answer is a [`ListedProject`], or why they do not load.
     List,
@@ -20,6 +21,8 @@ pub enum ProjectStep<'a> {
     Load(LoadStep),
     /// Draws the thumbnail of a video: the answer is a [`ThumbnailDrawn`].
     Thumbnail(ThumbnailStep<'a>),
+    /// Draws the texts of the slides of a video: the bytes are one scene for each chapter that has a paragraph.
+    SlideTexts(SlideTextsStep<'a>),
     /// Calls the hooks of the rules that run one time for all the videos: the answer is a [`RuleFindings`].
     Rules(RulesStep<'a>),
 }
@@ -51,6 +54,62 @@ pub struct ThumbnailDrawn {
     pub diagnostics: Vec<Diagnostic>,
     /// The name of each picture of the scene.
     pub pictures: Vec<String>,
+}
+
+/// The texts to draw. A scene shows one paragraph after the other. All the paragraphs of a video have one text size.
+#[derive(Clone, Debug, Serialize, TS)]
+pub struct SlideTextsStep<'a> {
+    /// The id of the video.
+    pub video: &'a str,
+    /// The text of each paragraph of each chapter.
+    pub chapters: &'a [Vec<String>],
+    /// The seconds of the scene that show one paragraph.
+    pub seconds: f64,
+}
+
+/// What the drawing of a chapter gives with its scene. The bytes of the scene and those of `pictures` are next to it. After an
+/// error it has only the findings.
+#[derive(Clone, Debug, Deserialize, TS)]
+pub struct SceneDrawn {
+    /// The findings.
+    #[ts(type = "Array<Diagnostic>")]
+    pub diagnostics: Vec<Diagnostic>,
+    /// The timeline.
+    #[ts(type = "DrawnTimeline", optional = nullable)]
+    pub timeline: Option<SceneTimeline>,
+    /// The name of each picture of the scene.
+    pub pictures: Vec<String>,
+}
+
+/// The timeline of a drawn chapter.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SceneTimeline {
+    /// Its narration, its waits, its moves and its clips.
+    #[serde(flatten)]
+    pub chapter: ChapterTimeline,
+    /// The width of the frame of the scene in pixels.
+    pub width: u32,
+    /// The height of the frame of the scene in pixels.
+    pub height: u32,
+    /// The frame of the scene that shows its card.
+    pub card_frame: u32,
+    /// Its paragraphs.
+    pub paragraphs: Vec<SceneParagraph>,
+}
+
+/// A paragraph of a drawn chapter.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SceneParagraph {
+    /// The frame that shows its complete picture.
+    pub still: u32,
+    /// Its first frame, and the one after its last.
+    pub window: (u32, u32),
+    /// The text of its picture.
+    pub alt: String,
+    /// Whether it has an `embed`.
+    pub has_embed: bool,
 }
 
 /// What the rules read.
@@ -138,6 +197,25 @@ pub struct BuildCheck {
     pub snapshot: bool,
     /// Whether each prebuilt voice must be one that this computer speaks (`--prebuilt`).
     pub prebuilt: bool,
+}
+
+/// How `aula build` saves the files of its videos.
+#[derive(Clone, Debug, Deserialize, TS)]
+pub struct BuildSave {
+    /// The folder that gets the files.
+    pub folder: String,
+    /// Whether the final sound of each chapter is a file (`--prebuilt`), and the browser speaks nothing.
+    pub prebuilt: bool,
+}
+
+/// The saved files of the videos.
+#[derive(Clone, Debug, Serialize, TS)]
+pub struct SavedFiles {
+    /// The name of each file, one time.
+    pub files: Vec<String>,
+    /// The record of each video.
+    #[ts(type = "SiteMix")]
+    pub mix: SiteMix,
 }
 
 /// What the check of a project gives.

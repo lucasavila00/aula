@@ -31,7 +31,7 @@ import { expect, test } from "vitest";
 
 import { cueSpeech, narratedChapter, type Speech } from "aula-voice";
 import { loadMusicBed, pickBed, musicStems } from "aula-music";
-import { texts } from "../../aula-project/src/texts.ts";
+import { texts } from "../../aula-project/test/texts.ts";
 import { loadFixture } from "../../aula-project/test/loaded-fixture.ts";
 import { loudness } from "./loudness.ts";
 import { programSpeech } from "./program-voice.ts";

@@ -1,17 +1,15 @@
 //! The `music` interface: the music bed (crates/aula-stage/src/music.rs) as a resource. This file
 //! only converts types; the engine has all the logic.
 
-use aula_contract::VideoTimes;
 use aula_site::stems;
 use aula_stage::mix::{ChapterMix, Sound};
 use aula_stage::music::{Bed, Chapter, Ducks, Mix};
-use aula_stage::sound;
 use aula_stage::timeline::{CuePlace, sounds};
 
 use crate::bindings::aula::engine::types::Diagnostic;
 use crate::bindings::exports::aula::engine::music::{
     BedMix, BedPick, ChapterMix as ChapterMixHandle, DrawnTimeline, Guest, GuestChapterMix,
-    GuestMusicBed, MixedFile, MusicBed,
+    GuestMusicBed, MusicBed,
 };
 use crate::bindings::exports::aula::engine::site::PinnedFile;
 use crate::{Component, run};
@@ -44,28 +42,6 @@ impl Guest for Component {
     fn stem_samples(wav: Vec<u8>, name: String) -> Result<Vec<i16>, Diagnostic> {
         stems::samples(&wav, &name).map_err(fail)
     }
-
-    fn sound_file(samples: Vec<f32>) -> Result<MixedFile, Diagnostic> {
-        run(|| Ok(mixed_file(sound::encode(&samples).map_err(fail)?)))
-    }
-
-    fn saved_scene(scene: Vec<u8>) -> MixedFile {
-        mixed_file(aula_scene::gzip(&scene))
-    }
-
-    fn times_file(times: String) -> Result<MixedFile, Diagnostic> {
-        run(|| {
-            let wrong = |error: serde_json::Error| {
-                fail(format!("the times of the video are not of the contract: {error}"))
-            };
-            let times: VideoTimes = serde_json::from_str(&times).map_err(wrong)?;
-            Ok(mixed_file(serde_json::to_vec(&times).map_err(wrong)?))
-        })
-    }
-}
-
-fn mixed_file(bytes: Vec<u8>) -> MixedFile {
-    MixedFile { name: aula_contract::file_name(&bytes), bytes }
 }
 
 /// The engine's timeline of a chapter.

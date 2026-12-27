@@ -294,7 +294,7 @@ test("a paragraph slide of a video with a notice paints the notice with its pict
   const scene = await dotScene(true);
   const module = await getSamplerMemoized(tested);
   using pic = module.load(scene);
-  using words = module.load(slideTextScene([["A red dot appears."]], m.theme, 28));
+  using words = module.load(slideTextScene([["A red dot appears."]], m.theme, 28, 0.1));
   const { made } = surface();
   const canvas = made.makeCanvas(1280, 720);
   const { info } = pic;
@@ -358,7 +358,7 @@ test("a slide paints its paragraph's text in a solid band in the same frame as i
   if (scene == null) throw new Error("chapter 1 did not draw");
   const module = await getSamplerMemoized(tested);
   using pic = module.load(scene);
-  using words = module.load(slideTextScene([["A red dot appears."]], m.theme, 28));
+  using words = module.load(slideTextScene([["A red dot appears."]], m.theme, 28, 0.1));
   const { made } = surface();
   const canvas = made.makeCanvas(1280, 720);
   const { info } = pic;

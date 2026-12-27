@@ -1583,12 +1583,6 @@ interface tts {
   /// The samples of the speech `wav` of a voice service (a WAV file of 16-bit PCM or 32-bit float),
   /// mono, at the rate of the voices (24,000 a second). Another file is an error.
   speech-wav: func(wav: list<u8>) -> result<list<f32>, diagnostic>;
-
-  /// The speech of a voice with no durations: `audio` is its audio of the sentence `text`
-  /// (`sentence.plain`). The start of each word is warped from `reference`, the speech of
-  /// aula-voice of the same sentence: on the DTW path of the log-mel features of the two sounds,
-  /// through the first sound of both.
-  warped-speech: func(audio: list<f32>, text: string, reference: sentence-speech) -> result<sentence-speech, diagnostic>;
 }
 
 /// The music bed (crates/aula-stage/src/music.rs): looped stems under the narration, with
@@ -1629,16 +1623,6 @@ interface music {
     /// the chapter when the music has a tail. An error when a speech does not have the samples of its place.
     mix: func(speeches: list<option<list<f32>>>) -> result<list<f32>, diagnostic>;
   }
-
-  /// A file that `aula mix` makes (`MIX_FOLDER` of the contract): its name and its bytes.
-  record mixed-file { name: string, bytes: list<u8> }
-  /// The file of the final sound of a chapter: `samples` (`chapter-mix.mix`) as Opus packets (crates/aula-stage/src/sound.rs). An error when the encoder refuses them.
-  sound-file: func(samples: list<f32>) -> result<mixed-file, diagnostic>;
-  /// The file of the times of a video by a voice, from their JSON (`VideoTimes` of the contract). An error when the
-  /// JSON is not of the contract.
-  times-file: func(times: string) -> result<mixed-file, diagnostic>;
-  /// The file of the scene `scene` (the bytes of a `scene-file`): the scene with gzip.
-  saved-scene: func(scene: list<u8>) -> mixed-file;
 
   /// The bed of the track `track` for `seed`: the take of each instrument, chosen by a fixed
   /// hash (lowbias32 over the UTF-8 bytes of the seed). An error when the track is not in the

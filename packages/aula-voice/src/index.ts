@@ -2,9 +2,8 @@
 // join of a cue and of a chapter, the speech task.
 export { AULA_VOICE_RELEASE } from "./aula-voice.ts";
 export { cueSentences, cueSpeech } from "./cue.ts";
-export type { CueText, PacedCue, Speech, Timing } from "./cue.ts";
+export type { CueText, PacedCue, Speak, Speech, Timing } from "./cue.ts";
 export type { Narrator, NarratorCapability, Narrators, VideoScript } from "./narrator.ts";
-export { warpedSpeech } from "./warped.ts";
 export { narratedChapter, timeChapter } from "./script.ts";
 export type { NarratedChapter } from "./script.ts";
 export { projectScript } from "./voice.ts";

@@ -31,7 +31,7 @@ import {
 } from "aula-engine";
 import { expect, test } from "vitest";
 
-import { texts } from "aula-project";
+import { texts } from "./texts.ts";
 import { loadFixture } from "./loaded-fixture.ts";
 import { pageEngine } from "aula-engine/test";
 

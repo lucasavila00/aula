@@ -9,7 +9,6 @@ import {
   type ChapterRead,
   type ChapterStep,
   type Diagnostic,
-  type ExportDrawn,
   engineCues,
   fault,
   getEngine,
@@ -17,6 +16,7 @@ import {
   type MediaSource,
   type PreviewDrawn,
   type RunStorageCapability,
+  type SceneDrawn,
   type SceneFile,
   takesFile,
 } from "aula-engine";
@@ -24,7 +24,7 @@ import { timeChapter } from "aula-voice";
 
 /** What a step on a chapter gives, and its files. */
 export interface ChapterMade {
-  value: ChapterRead | readonly Diagnostic[] | ChapterDrawn | ExportDrawn | PreviewDrawn;
+  value: ChapterRead | readonly Diagnostic[] | ChapterDrawn | SceneDrawn | PreviewDrawn;
   /** With `keeps` as `files`: the scene, then each picture and each clip that it shows. With `scene` and `pictures`: the
    * scene, then the file of each of its pictures. */
   bytes?: Uint8Array[] | null | undefined;
