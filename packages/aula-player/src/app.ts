@@ -17,7 +17,7 @@
 // speaks, the voice worker speaks (src/voice/).
 
 import type { Capabilities } from "@beff/diy";
-import { once } from "aula-engine";
+import { fault, once } from "aula-engine";
 import type { HttpCapability } from "aula-engine/capability";
 
 import { offeredNarrators } from "./host-data.ts";
@@ -150,12 +150,10 @@ export function pageApp(capabilities: PageCapabilities, site: Site, loadReact: L
   page.ui.store.subscribe((shownUi: UiState) => {
     if (opensPart(shownUi)) void react();
   });
-  // A clip of the chosen video is a file of its bundle.
   page.clipUrls((clip) =>
-    getClipUrlMemoized(capabilities, clip, async (path) => {
-      const files = current();
-      const chosen = state.kind === "open" && state.chosen.kind === "chosen" ? state.chosen.name : null;
-      return files == null || chosen == null ? { _tag: "Right", right: null } : await files.media(chosen, path);
+    getClipUrlMemoized(capabilities, clip, (name) => {
+      const files = capabilities.files.files() ?? fault("the page has no files", "report it");
+      return files.clip(name);
     }),
   );
   const player = createPlayer(capabilities, page);

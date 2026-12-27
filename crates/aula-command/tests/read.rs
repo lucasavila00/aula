@@ -18,13 +18,12 @@ const COMMANDS: [(CommandName, &[&str]); 10] = [
 ];
 
 /// Each option, with a value when it takes one.
-const OPTIONS: [&[&str]; 14] = [
+const OPTIONS: [&[&str]; 13] = [
     &["--project", "x"],
     &["--video", "x"],
     &["--json"],
     &["--for-server", "x"],
     &["--narrator-url", "x"],
-    &["--thumbnails", "x"],
     &["--dry-run"],
     &["--no-guides"],
     &["--captions", "off"],

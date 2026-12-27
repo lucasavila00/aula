@@ -314,14 +314,14 @@ async fn ranged(
     request: &HeaderMap,
     file: &StoredFile,
 ) -> Result<Response, Failure> {
-    let StoredFile { hash, size, .. } = file;
-    let tag = match known(request, hash)? {
+    let StoredFile { name, size, .. } = file;
+    let tag = match known(request, name)? {
         Tag::Known(answer) => return Ok(answer),
         Tag::New(tag) => tag,
     };
     let object = async |range| {
-        let object = bucket.get(&key(hash), range).await?;
-        object.ok_or_else(|| Failure::from(format!("the bucket has no file {hash}")))
+        let object = bucket.get(&key(name), range).await?;
+        object.ok_or_else(|| Failure::from(format!("the bucket has no file {name}")))
     };
     let asked = request.get(header::RANGE).and_then(|range| range.to_str().ok());
     let mut answer = match range(asked, *size) {

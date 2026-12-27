@@ -4,8 +4,8 @@
 //! The clock of each voice comes from its real speech, so the picture and the sound agree. The sound has one of two sources
 //! ([`Speech`]).
 
-use std::collections::{BTreeMap, HashSet};
-use std::io::ErrorKind;
+use std::collections::{BTreeMap, HashMap, HashSet};
+use std::io::{self, ErrorKind, Write};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -32,6 +32,7 @@ use aula_stage::chapter::FPS;
 use aula_stage::music::Bed;
 use aula_stage::timeline::{Time, Timed, VideoChapter};
 use serde_json::to_vec;
+use sha2::{Digest as _, Sha256};
 
 use super::export::{mixed, no_music};
 use super::{Checking, ListedVideo, Loaded, Written, ended};
@@ -132,18 +133,47 @@ impl Names {
     }
 }
 
-/// The folder of the saved files. The name of a file is the SHA-256 of its bytes.
+/// A file that is written in parts, and the SHA-256 of what it has.
+struct Hashed {
+    file: Box<dyn Write>,
+    hash: Sha256,
+}
+
+impl Write for Hashed {
+    fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
+        let count = self.file.write(bytes)?;
+        self.hash.update(&bytes[..count]);
+        Ok(count)
+    }
+    fn flush(&mut self) -> io::Result<()> {
+        self.file.flush()
+    }
+}
+
+/// The folder of the saved files. The name of a file is the SHA-256 of its bytes, with the extension of a clip or of a PNG
+/// file.
 struct Folder<'a> {
     files: &'a dyn Files,
     path: PathBuf,
     all: Names,
     /// Those of the video that is saved now.
     own: Names,
+    /// The name of the copy of each clip, by its path in the project.
+    clips: HashMap<String, String>,
 }
 
-impl Folder<'_> {
+impl<'a> Folder<'a> {
+    fn new(files: &'a dyn Files, path: PathBuf) -> Self {
+        let (all, own) = (Names::default(), Names::default());
+        Self { files, path, all, own, clips: HashMap::new() }
+    }
+
     fn add(&mut self, bytes: &[u8]) -> Result<SavedFile, Failure> {
-        let name = file_name(bytes);
+        self.add_as(file_name(bytes), bytes)
+    }
+
+    /// Adds the file `name` with `bytes`.
+    fn add_as(&mut self, name: String, bytes: &[u8]) -> Result<SavedFile, Failure> {
         if self.all.add(&name) {
             let path = self.path.join(&name);
             let failed = |error| Failure::of_file(&error, &format!("write {}", path.display()));
@@ -151,6 +181,40 @@ impl Folder<'_> {
         }
         self.own.add(&name);
         Ok(SavedFile { name, bytes: bytes.len() as u32 })
+    }
+
+    /// Copies the clip at `path` in the project, or the picture of its sound, from `file` of the disk: the name of the copy.
+    fn clip(
+        &mut self,
+        path: &str,
+        file: impl Fn() -> Result<String, Failure>,
+    ) -> Result<String, Failure> {
+        let name = match self.clips.get(path) {
+            Some(name) => name.clone(),
+            None => {
+                let file = file()?;
+                let name = self
+                    .copy(Path::new(path), Path::new(&file))
+                    .map_err(|error| Failure::of_file(&error, &format!("copy {file}")))?;
+                self.all.add(&name);
+                self.clips.insert(path.to_owned(), name.clone());
+                name
+            }
+        };
+        self.own.add(&name);
+        Ok(name)
+    }
+
+    /// Copies `file` in parts, and makes the hash of its name from the bytes that the copy has: a clip is large, and a
+    /// person can change it during the build.
+    fn copy(&self, path: &Path, file: &Path) -> io::Result<String> {
+        let copy = self.path.join("copy");
+        let mut to = Hashed { file: self.files.create(&copy)?, hash: Sha256::new() };
+        io::copy(&mut self.files.open(file)?, &mut to)?;
+        let extension = path.extension().unwrap_or_default().to_string_lossy().to_ascii_lowercase();
+        let name = format!("{:x}.{extension}", to.hash.finalize());
+        self.files.rename(&copy, &self.path.join(&name))?;
+        Ok(name)
     }
 
     fn scene(&mut self, Scene { bytes, pictures }: &Scene) -> Result<SavedScene, Failure> {
@@ -175,20 +239,6 @@ fn caption_times(Block { start, end, lines, shape, words, .. }: Block) -> Captio
         words: words.into_iter().map(word).collect(),
         shape,
     }
-}
-
-fn clip_times(chapter: &VideoChapter) -> Vec<ClipTimes> {
-    let clips = chapter.clips.iter().map(|clip| ClipTimes {
-        path: clip.path.clone(),
-        image: clip.image.clone(),
-        kind: match clip.kind {
-            EmbedKind::Video => ClipKind::Video,
-            EmbedKind::Sound => ClipKind::Sound,
-        },
-        start: sample(clip.start),
-        end: sample(clip.end),
-    });
-    clips.collect()
 }
 
 /// When the parts of the chapters `chapters`, the title card first, start.
@@ -264,7 +314,7 @@ impl Checking {
             self.print(steps.printed());
             let (text, cues) = written?;
             let thumbnail = self.thumbnail_of(&video.id)?.0.map_err(Failed::Problems)?;
-            Ok(Written { listed: video.clone(), loaded, text, cues, thumbnail, clips: vec![] })
+            Ok(Written { listed: video.clone(), loaded, text, cues, thumbnail })
         };
         selected.videos().zip(loaded).map(one).collect()
     }
@@ -360,11 +410,34 @@ impl Checking {
         Ok((timelines, scenes, sounds))
     }
 
-    /// Writes the files of `video` into `folder`.
+    /// The clips of `chapter`, copied into `folder`.
+    fn clip_times(
+        &self,
+        chapter: &VideoChapter,
+        folder: &mut Folder<'_>,
+    ) -> Result<Vec<ClipTimes>, Failure> {
+        let mut copy = |path: &String| folder.clip(path, || self.project.file(path));
+        let clips = chapter.clips.iter().map(|clip| {
+            Ok(ClipTimes {
+                path: clip.path.clone(),
+                file: copy(&clip.path)?,
+                image: clip.image.as_ref().map(&mut copy).transpose()?,
+                kind: match clip.kind {
+                    EmbedKind::Video => ClipKind::Video,
+                    EmbedKind::Sound => ClipKind::Sound,
+                },
+                start: sample(clip.start),
+                end: sample(clip.end),
+            })
+        });
+        clips.collect()
+    }
+
+    /// Writes the files of `video` into `folder`, with the PNG file of its thumbnail when `png`.
     fn save_video(
         &self,
         video: &Written,
-        speech: &Speech<'_>,
+        (speech, png): (&Speech<'_>, bool),
         folder: &mut Folder<'_>,
         progress: &mut Progress,
     ) -> Result<VideoMix, Failed> {
@@ -438,7 +511,7 @@ impl Checking {
                     paragraphs: paragraph_times(timeline, &texts[index]),
                     slide_texts: slide_texts[index].clone(),
                     cues: cues.collect(),
-                    clips: clip_times(of_video),
+                    clips: self.clip_times(of_video, folder)?,
                     captions: captions.into_iter().map(caption_times).collect(),
                 });
                 progress.done += 1;
@@ -459,22 +532,29 @@ impl Checking {
             all_starts.insert(voice.clone(), starts(&timed.video.chapters, timed.video.end));
         }
 
+        let picture = png.then(|| {
+            let bytes = thumbnail.first_frame()?;
+            Ok::<_, Failure>(folder.add_as(format!("{}.png", file_name(&bytes)), &bytes)?.name)
+        });
+        let picture = picture.transpose()?;
         let thumbnail = folder.scene(thumbnail)?;
         let (narrator, voices) = (narrator.clone(), voices.to_vec());
         let player = serde_json::to_value(VideoFiles { narrator, voices, thumbnail, times });
         Ok(VideoMix {
             files: std::mem::take(&mut folder.own).list,
+            thumbnail: picture,
             starts: all_starts,
             player: player.map_err(|error| Failed::Isolate(error.to_string()))?,
         })
     }
 
-    /// Writes the files of `videos` into the folder `out`.
+    /// Writes the files of `videos` into the folder `out`, with a PNG file of each thumbnail when `png`.
     fn save(
         &self,
         videos: &[Written],
         speech: &Speech<'_>,
         out: &Path,
+        png: bool,
     ) -> Result<SavedVideos, Failed> {
         let voices = |video: &Written| match speech {
             Speech::Stored(..) => video.listed.voices().len(),
@@ -484,11 +564,10 @@ impl Checking {
         self.told("saving the chapters".to_owned(), false);
         self.may_change()?;
         make_folder(&*self.files, out)?;
-        let (all, own) = (Names::default(), Names::default());
-        let mut folder = Folder { files: &*self.files, path: out.to_owned(), all, own };
+        let mut folder = Folder::new(&*self.files, out.to_owned());
         let mut progress = Progress { done: 0, count };
         let video = |video: &Written| {
-            let saved = self.save_video(video, speech, &mut folder, &mut progress)?;
+            let saved = self.save_video(video, (speech, png), &mut folder, &mut progress)?;
             Ok((video.listed.id.clone(), saved))
         };
         let videos = videos.iter().map(video).collect::<Result<_, Failed>>()?;
@@ -504,7 +583,7 @@ impl Checking {
         out: &Path,
     ) -> Result<SavedVideos, Failed> {
         if !prebuilt {
-            return self.save(videos, &Speech::Browser, out);
+            return self.save(videos, &Speech::Browser, out, false);
         }
         self.narrate(videos)?;
         let cache = self.first.ask(|scope| {
@@ -512,7 +591,7 @@ impl Checking {
             (Arc::clone(&hosted.files), hosted.folder.join(SPEECH_FOLDER))
         });
         let (files, folder) = cache.ok_or_else(ended)?;
-        self.save(videos, &Speech::Stored(&*files, &folder), out)
+        self.save(videos, &Speech::Stored(&*files, &folder), out, false)
     }
 
     /// `aula mix <speech> <out>`: the saved files of the videos with their final sounds, and the record of them for the host.
@@ -522,7 +601,7 @@ impl Checking {
         let (speech, out) = (place(0), place(1));
         let videos = self.written(command)?;
         let speech = Speech::Stored(&*self.files, Path::new(&speech));
-        let SavedVideos { files, mix } = self.save(&videos, &speech, Path::new(&out))?;
+        let SavedVideos { files, mix } = self.save(&videos, &speech, Path::new(&out), true)?;
         let mut record = to_vec(&mix).map_err(|error| Failed::Isolate(error.to_string()))?;
         record.push(b'\n');
         self.write(&format!("{out}/{MIX_FILE}"), &record)?;
@@ -542,12 +621,7 @@ mod tests {
     #[test]
     fn a_saved_picture_has_the_sha_256_of_its_bytes_as_its_name() {
         let temp = tempfile::tempdir().expect("a folder");
-        let mut folder = Folder {
-            files: &Disk::default(),
-            path: temp.path().to_owned(),
-            all: Names::default(),
-            own: Names::default(),
-        };
+        let mut folder = Folder::new(&Disk { umask: 0 }, temp.path().to_owned());
         let pictures = vec![("logo".to_owned(), b"picture".to_vec())];
         let saved = folder.scene(&Scene { bytes: b"scene".to_vec(), pictures }).expect("it saves");
         let [picture] = &*saved.pictures else { panic!("{:?}", saved.pictures) };

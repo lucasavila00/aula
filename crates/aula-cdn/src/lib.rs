@@ -109,7 +109,7 @@ pub fn cache_control(path: &str, signed_in: bool) -> &'static str {
     let hash = |text: &str, digits: usize| {
         text.len() == digits && text.bytes().all(|digit| matches!(digit, b'0'..=b'9' | b'a'..=b'f'))
     };
-    let kept = hash(name, 64) || stem.rsplit_once('-').is_some_and(|(_, last)| hash(last, 8));
+    let kept = hash(stem, 64) || stem.rsplit_once('-').is_some_and(|(_, last)| hash(last, 8));
     match (kept, signed_in) {
         (true, false) => IMMUTABLE,
         (true, true) => "private, max-age=31536000, immutable",
@@ -144,6 +144,7 @@ mod tests {
             "v/code/index.js-0a1b2c3d.map",
             "LICENSE-0a1b2c3d",
             &format!("aula-mix/{}", "0a".repeat(32)),
+            &format!("aula-mix/{}.mp4", "0a".repeat(32)),
         ] {
             assert_eq!(cache_control(path, false), IMMUTABLE, "{path}");
             assert_eq!(cache_control(path, true), "private, max-age=31536000, immutable", "{path}");

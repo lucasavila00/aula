@@ -1,13 +1,11 @@
-// The files of the page: the site list at the site root and the media of each video, as `aula build` writes them (ADR 04).
+// The files of the page: the site list at the site root and the clips of the videos, as `aula build` writes them (ADR 04).
 // The page's data names the site list
 // (`PageData.list`, src/page-data.ts): its name has the hash of its content, so a page never reads a
 // list of another build (#1314). The list is a `SiteList` of aula-engine: what the site lists (its
-// title, its playlists and their videos), the folder and the
-// media files of each video, the hosted files of the site and the catalog.
+// title, its playlists and their videos), the hosted files of the site and the catalog.
 //
-// The scenes, the times and the sounds of a video are files that the data of the page names (`FilesLike.saved`). The files
-// that its scenes import (a clip) are in the folder of the video: the list gives the file of each path of the
-// project (`media`). The page finds a hosted file in the list (`hosted`), by its SHA-256: a site whose browser does not speak
+// The scenes, the times, the sounds and the clips of a video are saved files: the data of the page names their folder
+// (`FilesLike.saved`). The page finds a hosted file in the list (`hosted`), by its SHA-256: a site whose browser does not speak
 // lists none.
 //
 // The list comes from a host, so it is not data this build wrote: it is validated here, at the
@@ -16,13 +14,11 @@
 
 import { printErrors } from "@beff/client";
 import { Lazy, parseJson, settled } from "aula-engine";
-import type { SiteList, Video } from "aula-engine";
+import type { SiteList } from "aula-engine";
 import { Parsers } from "aula-engine/parsers";
 import { FileError } from "aula-ui/crash";
 
 import type { FilesLike } from "./capabilities.ts";
-
-const encode = (path: string): string => path.split("/").map(encodeURIComponent).join("/");
 
 /** `bytes`, the list at `url`, decoded as the `SiteList` of this build
  * (`Parsers.SiteList` of aula-engine). Any other shape is a `FileError` with the
@@ -70,22 +66,12 @@ export function siteFiles(
     const site = decode(new URL(list, siteRoot).href, await download(list));
     const json = only == null ? site : siteOf(site, only);
     const hosted = new Map(json.hosted.map((file) => [file.sha256, new URL(file.url, siteRoot).href]));
-    const videos = new Map<string, Video>(
-      json.playlists.flatMap((playlist) => playlist.videos.map((video) => [video.id, video] as const)),
-    );
-    return { json, videos, hosted };
+    return { json, hosted };
   });
-  const getFile = lazies.keyed((url: string) => download(url));
-  const readMedia = async (video: string, path: string): Promise<Uint8Array> => {
-    const listed = (await getSite()).videos.get(video);
-    if (listed == null) throw new Error(`the site has no video ${video}`);
-    const file = listed.media[path];
-    if (file == null) throw new Error(`the video ${video} has no file ${path}`);
-    return getFile(`${listed.bundle}${encode(file)}`);
-  };
+  const getClip = lazies.keyed(async (name: string) => download(`${(await saved()).mixFolder}${name}`));
   return {
     listUrl: new URL(list, siteRoot).href,
-    media: (video, path) => settled(readMedia(video, path)),
+    clip: (name) => settled(getClip(name)),
     listing: async () => {
       const { root, title, description, playlists } = (await getSite()).json;
       return { root, title, description, playlists };

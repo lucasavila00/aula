@@ -6,23 +6,19 @@ import { hostPage, plays } from "../host-page.ts";
 import { fileHeaders, sendFile, siteServer } from "../site-server.ts";
 import { FIXTURES_SITE } from "../sites.ts";
 
-// The page of a video as a host of players uses it: the host serves the files of the player at a
-// path of its own, gives the page the paths of the host, and writes a list of videos whose bundles are at other
-// paths. The page and each file are the ones of the site of the fixtures.
+// The page of a video as a host of players uses it: the host serves the files of the player and the saved files of the
+// videos at paths of its own, and gives the page these paths. The page and each file are the ones of the site of the
+// fixtures.
 
-/** The videos of the list, each with the path of its bundle on the host. */
-const BUNDLES: Readonly<Record<string, string>> = { "two-columns": "/b/k3j9/", "embed-clip": "/b/p8x2/" };
+/** The folder of the saved files on the host. */
+const MIX = "/b/k3j9/";
 const LIST = "/v/k3j9/site.json";
 
-test("a host gives the page of a video a list of two bundles at other paths, and both play", async ({ page }) => {
+test("a host gives the page of a video its files at other paths: the video plays, and so do its clips", async ({
+  page,
+}) => {
   const base = "/player/";
-  const { list, html } = await hostPage({
-    base,
-    list: LIST,
-    bundles: BUNDLES,
-    hosted: "/aula-cdn/",
-    mix: "/aula-mix/",
-  });
+  const { list, html } = await hostPage({ base, list: LIST, hosted: "/aula-cdn/", mix: MIX });
   const asked: string[] = [];
   await using host = await siteServer(FIXTURES_SITE, (path, response) => {
     asked.push(path);
@@ -34,24 +30,29 @@ test("a host gives the page of a video a list of two bundles at other paths, and
       response.end(html);
     } else if (path.startsWith(base)) {
       sendFile(response, join(FIXTURES_SITE, path.slice(base.length)));
-    } else if (path.startsWith("/aula-cdn/") || path.startsWith("/aula-mix/")) {
+    } else if (path.startsWith(MIX)) {
+      sendFile(response, join(FIXTURES_SITE, "aula-mix", path.slice(MIX.length)));
+    } else if (path.startsWith("/aula-cdn/")) {
       sendFile(response, join(FIXTURES_SITE, path));
     } else {
-      const bundle = Object.entries(BUNDLES).find(([, at]) => path.startsWith(at));
-      if (bundle == null) {
-        response.writeHead(404);
-        response.end();
-      } else {
-        sendFile(response, join(FIXTURES_SITE, bundle[0], path.slice(bundle[1].length)));
-      }
+      response.writeHead(404);
+      response.end();
     }
     return true;
   });
-  for (const id of Object.keys(BUNDLES)) {
-    await page.goto(`${host.url}${base.slice(1)}${id}/`);
-    await plays(page);
+  await page.goto(`${host.url}${base.slice(1)}two-columns/`);
+  await plays(page);
+  await page.goto(`${host.url}${base.slice(1)}embed-clip/`);
+  // The clips load with their chapter: before the video plays, and hidden.
+  const clips = page.locator("div.embed video");
+  await expect(clips).toHaveCount(2, { timeout: 60_000 });
+  for (const clip of await clips.all()) {
+    await expect(clip).toHaveAttribute("src", /^blob:/);
+    await expect(clip).toBeHidden();
   }
-  // A bundle has only the clips of its video.
-  await expect.poll(() => asked.some((path) => path.startsWith("/b/p8x2/media/")), { timeout: 60_000 }).toBe(true);
-  expect(asked.filter((path) => Object.keys(BUNDLES).some((id) => path.startsWith(`/${id}/`)))).toEqual([]);
+  await expect(page.locator("main")).not.toHaveAttribute("data-playback", "playing");
+  const copies = asked.filter((path) => path.startsWith(MIX) && path.includes("."));
+  expect(copies).toContainEqual(expect.stringMatching(/^\/b\/k3j9\/[0-9a-f]{64}\.(mp4|webm)$/));
+  await plays(page);
+  await expect(page.locator("div.embed:not([hidden]) video")).toBeVisible({ timeout: 60_000 });
 });

@@ -96,7 +96,7 @@
 import type { Capabilities } from "@beff/diy";
 
 import type { Paragraph } from "aula-engine/contract";
-import { captionAt, type VideoClip } from "aula-engine";
+import { captionAt } from "aula-engine";
 
 import type { AudioCapability } from "./capabilities.ts";
 import { feed } from "./feed.ts";
@@ -122,6 +122,7 @@ import type {
   LoadedChapter,
   Place,
   PlayedCaption,
+  PlayedClip,
   PlayedVideo,
   TimelineChapter,
   VideoState,
@@ -145,7 +146,7 @@ export interface View {
     index: number,
     chapter: Pick<LoadedChapter, "scene" | "width" | "height" | "background">,
     captions: ShapedCaptions,
-    clips: readonly VideoClip[],
+    clips: readonly PlayedClip[],
   ): void;
   /** Calls `listener` with the number of each scene of `add` when it is prepared: the paint worker has the bitmaps of its
    * pictures. */

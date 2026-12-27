@@ -87,16 +87,14 @@ The page and the bars around the picture have the same colours for each video.
 | ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `aula-npm/`                                                                  | The player: its scripts and data in `assets/`, `full-<hash>.html` and `lite-<hash>.html` (two pages for aula-cloud), and the license texts (`third-party-licenses-<hash>.md` and the folder `third-party-licenses/`). The same files for each project. Not with `--for-server`. |
 | `aula-cdn/<key>`                                                             | A copy of a CDN file. Only with `--copy-cdn`, and not with `--prebuilt`. The path is the key of aula's CDN: `<prefix><name>-<hash>.<ext>`.                                                                                        |
-| `aula-mix/<hash>` | What the page plays: the saved scene of each chapter by one voice, each picture of a scene, and the times of each video. With `--prebuilt`, also the final sound of each chapter. |
+| `aula-mix/<hash>`, `aula-mix/<hash>.<ext>` | What the page plays: the saved scene of each chapter by one voice, each picture of a scene, the times of each video, and the clips and the pictures of the `embed` items. A clip and its picture have an extension. With `--prebuilt`, also the final sound of each chapter. |
 | The pages, `site-<hash>.json`, `<video>/`, `llms.txt` | Always. |
 
 A `<hash>` is of the content of its file: new content has a new name, and the content of a name never changes. Only the pages and `llms.txt` have a fixed name.
 
 Files that name each other in a circle are an exception: the hash of each is of the content of all of them. New content in one gives each of them a new name.
 
-The clips and the pictures of the `embed` items of a video are in `<video>/media/<path>-<hash>.<ext>`. `<path>` is the path in the project. The site list gives the folder of each video (`bundle`) and the file of each path (`media`).
-
-A media file has the same bytes at every URL. The site list gives the URL of the folder of each video, so the folder can be at any path or on another host. A folder on another host needs the CORS header.
+A clip that two videos play is one file.
 
 ### A new version of a site
 

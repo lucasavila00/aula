@@ -265,16 +265,16 @@ async fn publish(
 const PICTURE_WITH_SCRIPT: &str =
     r#"<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>"#;
 
-/// The files of a site: the path of each, and its text.
-const FILES: [(&str, &str); 8] = [
-    ("bonds/page-01234567.json", "the data of the page of Bonds"),
-    ("bonds/media/art-01234567.svg", PICTURE_WITH_SCRIPT),
-    ("bonds/site-01234567.json", "the list of Bonds"),
-    ("bonds/media/bell-01234567.wav", "the clip of Bonds"),
-    ("loans/page-01234567.json", "the data of the page of How loans work"),
-    ("loans/media/bell-01234567.wav", "the clip of How loans work"),
-    ("site-01234567.json", "Bonds, How loans work"),
-    ("llms.txt", "Bonds, How loans work"),
+/// The files of a site: the video of each, its path and its text.
+const FILES: [(&str, &str, &str); 8] = [
+    ("bonds", "bonds/page-01234567.json", "the data of the page of Bonds"),
+    ("bonds", "aula-mix/a1-art.svg", PICTURE_WITH_SCRIPT),
+    ("bonds", "bonds/site-01234567.json", "the list of Bonds"),
+    ("bonds", "aula-mix/a1-bell.wav", "the clip of Bonds"),
+    ("loans", "loans/page-01234567.json", "the data of the page of How loans work"),
+    ("loans", "aula-mix/c3-bell.wav", "the clip of How loans work"),
+    ("", "site-01234567.json", "Bonds, How loans work"),
+    ("", "llms.txt", "Bonds, How loans work"),
 ];
 
 /// Each path of a site that a player or a person can ask for.
@@ -294,7 +294,7 @@ fn paths() -> Vec<String> {
         "loans/article/",
         "none/",
     ];
-    let files = FILES.iter().map(|(path, _)| (*path).to_owned());
+    let files = FILES.iter().map(|(_, path, _)| (*path).to_owned());
     files.chain(more.map(str::to_owned)).chain(mixed).chain(parts).collect()
 }
 
@@ -305,11 +305,9 @@ fn opens(path: &str) -> bool {
 }
 
 /// The paths that the link id of `bonds` opens, with its files in `aula-mix/` (`opens`).
-const OPEN: [&str; 8] = [
+const OPEN: [&str; 6] = [
     "bonds/page-01234567.json",
-    "bonds/media/art-01234567.svg",
     "bonds/site-01234567.json",
-    "bonds/media/bell-01234567.wav",
     "aula-host.json",
     "bonds/",
     "bonds/article/",
@@ -356,14 +354,14 @@ impl Install {
         sqlx::query(list).bind(site).bind(&ids).execute(database).await.unwrap();
         for (video, times) in [("bonds", &["a1", "b2"][..]), ("loans", &["c3"])] {
             let mut files = serde_json::Map::new();
-            for (path, text) in FILES.iter().filter(|(path, _)| path.starts_with(video)) {
+            for (_, path, text) in FILES.iter().filter(|(of, ..)| *of == video) {
                 let hash = self.stores(text).await;
-                let file = json!({ "hash": hash, "size": text.len(), "type": kind_of(path) });
+                let file = json!({ "name": hash, "size": text.len(), "type": kind_of(path) });
                 files.insert((*path).to_owned(), file);
             }
             for name in files_of(times) {
                 let hash = self.stores("sound").await;
-                let file = json!({ "hash": hash, "size": 5, "type": "application/octet-stream" });
+                let file = json!({ "name": hash, "size": 5, "type": "application/octet-stream" });
                 files.insert(format!("aula-mix/{name}"), file);
             }
             sqlx::query("UPDATE site_videos SET files = $3 WHERE site = $1 AND video = $2")
@@ -675,7 +673,7 @@ async fn each_answer_at_a_path_of_a_build_runs_nothing() {
     let cookie = ("cookie", "aula-session=ana");
     let roots = [format!("/v/{link_id}/{main}/"), format!("/s/{main}/"), card.to_owned()];
     for root in &roots {
-        let svg = format!("{root}bonds/media/art-01234567.svg");
+        let svg = format!("{root}aula-mix/a1-art.svg");
         let answer = safe(Method::GET, &svg, cookie, StatusCode::OK).await;
         assert_eq!(answer.header("content-type"), Some("image/svg+xml"));
         assert_eq!(answer.body, PICTURE_WITH_SCRIPT);
@@ -690,7 +688,7 @@ async fn each_answer_at_a_path_of_a_build_runs_nothing() {
     // Each root but `/s/` opens with no cookie.
     let [with_key, signed, with_token] = &roots;
     for root in [with_key, with_token] {
-        let svg = format!("{root}bonds/media/art-01234567.svg");
+        let svg = format!("{root}aula-mix/a1-art.svg");
         safe(Method::GET, &svg, ("range", "bytes=1-3"), StatusCode::PARTIAL_CONTENT).await;
         safe(Method::GET, &svg, ("range", "bytes=999-"), StatusCode::RANGE_NOT_SATISFIABLE).await;
         safe(Method::GET, &svg, ("if-none-match", "*"), StatusCode::NOT_MODIFIED).await;
@@ -707,7 +705,7 @@ async fn each_answer_at_a_path_of_a_build_runs_nothing() {
     // The server fails.
     install.sql("DROP TABLE site_videos CASCADE").await;
     for root in &roots {
-        let svg = format!("{root}bonds/media/art-01234567.svg");
+        let svg = format!("{root}aula-mix/a1-art.svg");
         safe(Method::GET, &svg, cookie, StatusCode::INTERNAL_SERVER_ERROR).await;
     }
 }

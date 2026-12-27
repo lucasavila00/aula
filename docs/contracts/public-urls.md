@@ -156,7 +156,7 @@ The access of a signed-in person stops when the person signs out in that browser
 | `<app>/s/<site id>/<path>`              | A file of the site: its folders of the videos.                                                        | A person who is signed in.          |
 | `<app>/s/<site id>/<video>/`, and `article/` and `slides/` in it | The page of the video, with the full player. The server writes it.             | A person who is signed in.          |
 | `<app>/s/<site id>/aula-host.json`      | The host data of the site (`HostData`, `docs/contracts/build-play.md`).                               | A person who is signed in.          |
-| `<app>/s/<site id>/aula-mix/<hash>`     | The final sound of one chapter, or the times of one video, by one voice.                              | A person who is signed in.          |
+| `<app>/s/<site id>/aula-mix/<name>`     | A [saved file](build-play.md#the-mix-step) of the site.                                               | A person who is signed in.          |
 | `<app>/card/<token>/s/<site id>/<path>` | The same site files for the card of `watch`, with no page. No cookie is sent or needed.               | Anyone with the token, while the MCP client is signed in. |
 | `<app>/v/<link id>/<site id>/<path>`        | The page and the files of one video of the site, for the pages `<app>/v/<link id>` and `<app>/embed/<link id>`. | Anyone with the link.             |
 
@@ -164,11 +164,11 @@ A card token is valid only for the site that it names. Each answer of the card r
 
 ### The headers of a file of a build
 
-A build gives only pictures, clips, JSON and the files of `aula mix` ([ADR 25](../adr/25-cloud-visibility.md#one-origin)). Each answer at a path of a site has these headers, an error too:
+A build gives only JSON and the files of `aula mix` ([ADR 25](../adr/25-cloud-visibility.md#one-origin)). Each answer at a path of a site has these headers, an error too:
 
 | Header | Value |
 | --- | --- |
-| `Content-Type` | The fixed type of the kind of the file. A file in `aula-mix/` has `application/octet-stream`. |
+| `Content-Type` | The fixed type of the extension of the file. A file with no extension has `application/octet-stream`. |
 | `X-Content-Type-Options` | `nosniff` |
 | `Content-Security-Policy` | `sandbox; default-src 'none'` |
 
@@ -183,7 +183,7 @@ A link id opens only these paths of a site. The site is the one of a published v
 | `<video>/`, `<video>/article/`, `<video>/slides/` | The page of the video |
 | `<video>/…` | A file of the folder of the video |
 | `aula-host.json` | The host data, with only this video |
-| `aula-mix/<name>` | The times, the saved scenes with their pictures, and the sounds of this video |
+| `aula-mix/<name>` | The times, the saved scenes with their pictures, the clips, the sounds and the thumbnail of this video |
 
 ## Files for anyone
 

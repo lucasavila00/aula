@@ -5,7 +5,8 @@
 //! `aula-site` lists the files of the site. This module reads the page of the player and the files of the videos, and
 //! writes the bytes of each file of the list.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
+use std::io;
 use std::path::Path;
 use std::time::Instant;
 
@@ -20,8 +21,8 @@ use aula_site::catalog::known_voice;
 use aula_site::out::{earlier_site, is_list_name, site_line, site_out};
 use aula_site::paths::resolve;
 use aula_site::{
-    BuiltVideo, CopyFile, FileSource, SavedVideos, SiteBuilt, SiteContent, SiteFilesOptions,
-    SiteHost, SiteSource, SiteSourceVideo, site_files,
+    BuiltVideo, SavedVideos, SiteBuilt, SiteContent, SiteFilesOptions, SiteHost, SiteSource,
+    SiteSourceVideo, site_files,
 };
 
 use super::{BuildCheck, Checking, ProjectChecked, Scope, Written, ended, findings_of, say};
@@ -29,7 +30,7 @@ use crate::Files;
 use crate::chapters::Failed;
 use crate::draw::{make_folder, write};
 use crate::host::{Failure, read, remove};
-use crate::player::{Player, write_in};
+use crate::player::Player;
 use crate::run::{Printed, State};
 
 /// Why no `aula build` can have the options of `command`.
@@ -89,8 +90,8 @@ pub(super) fn refused(
 /// What a file of the site has.
 enum Content {
     Bytes(Vec<u8>),
-    /// The bytes of the saved file with this name. They are read when the file is written: the scenes and the sounds of a
-    /// site are large.
+    /// The bytes of the saved file with this name. The site gets a copy: the scenes, the sounds and the clips of a site are
+    /// large.
     Saved(String),
 }
 
@@ -101,14 +102,6 @@ struct Site {
 }
 
 impl Checking {
-    /// The files of the videos `videos` that the site copies: each one by its name in the messages, one time.
-    fn clips(&self, videos: &[Written]) -> Result<Vec<(String, Vec<u8>)>, Failed> {
-        let names: BTreeSet<_> = videos.iter().flat_map(|video| &video.clips).collect();
-        let clip =
-            |name: &String| Ok((name.clone(), read(&*self.files, &self.project.file(name)?)?));
-        names.into_iter().map(clip).collect()
-    }
-
     /// The site of the checked project `checked`, with all its bytes but those of its saved files.
     fn site(
         &self,
@@ -118,7 +111,7 @@ impl Checking {
     ) -> Result<Site, Failed> {
         let player = Player::open(&*self.files, &self.page)?;
         let source = |video: &Written| {
-            let Written { listed, loaded, text, clips, .. } = video;
+            let Written { listed, loaded, text, .. } = video;
             let music = loaded.look.music.clone();
             SiteSourceVideo {
                 id: listed.id.clone(),
@@ -128,7 +121,6 @@ impl Checking {
                 chapters: listed.chapters,
                 notice: loaded.look.notice.clone(),
                 music: music.map(|SnapshotMusic { track, seed }| (track, seed)),
-                clips: clips.clone(),
             }
         };
         let project = &checked.project;
@@ -136,7 +128,6 @@ impl Checking {
         let for_server = command.for_server.is_some();
         let options = SiteFilesOptions {
             base: command.base.clone(),
-            media: self.clips(&checked.videos)?,
             local_assets: command.copy_cdn,
             cloud: self.cloud.clone(),
             host: if for_server { SiteHost::Cloud(HOST_FILE.to_owned()) } else { SiteHost::Static },
@@ -163,14 +154,7 @@ impl Checking {
                 SiteContent::Saved(name) => return Ok(Content::Saved(name)),
                 SiteContent::Text(text) => text.into_bytes(),
                 SiteContent::Hosted(file) => self.hosted(vec![file])?.remove(0),
-                SiteContent::Copy(CopyFile { source: FileSource::Page, file }) => {
-                    player.read(&file)?
-                }
-                SiteContent::Copy(CopyFile { source: FileSource::Project, file }) => {
-                    let clip = options.media.iter().find(|(name, _)| *name == file);
-                    let clip = clip.map(|(_, bytes)| bytes.clone());
-                    clip.ok_or_else(|| Failed::Isolate(format!("no bytes of {file}")))?
-                }
+                SiteContent::Page(file) => player.read(&file)?,
             };
             Ok(Content::Bytes(bytes))
         };
@@ -210,17 +194,22 @@ impl Checking {
         }
         let mut size = 0;
         for (path, content) in files {
-            let of_saved;
-            let bytes = match content {
-                Content::Bytes(bytes) => bytes,
+            let path = folder.join(path);
+            make_folder(&*self.files, path.parent().unwrap_or(folder))?;
+            size += match content {
+                Content::Bytes(bytes) => {
+                    write(&*self.files, &path, bytes)?;
+                    bytes.len() as u64
+                }
                 Content::Saved(name) => {
-                    let saved = saved.unwrap_or(folder).join(name);
-                    of_saved = read(&*self.files, &saved.to_string_lossy())?;
-                    &of_saved
+                    let from = saved.unwrap_or(folder).join(name);
+                    let copy =
+                        || io::copy(&mut self.files.open(&from)?, &mut self.files.create(&path)?);
+                    let failed =
+                        |error| Failure::of_file(&error, &format!("write {}", path.display()));
+                    copy().map_err(failed)?
                 }
             };
-            write_in(&*self.files, folder, path, bytes)?;
-            size += bytes.len() as u64;
         }
         Ok(size)
     }
@@ -230,7 +219,6 @@ impl Checking {
         &self,
         videos: &[Written],
         built: SiteBuilt,
-        thumbnails: Option<&str>,
         (warnings, snapshot): (Vec<Finding>, Snapshot),
         times: BuildTimes,
     ) -> Result<BuildMetadata, Failed> {
@@ -256,7 +244,6 @@ impl Checking {
                 description: one.description,
                 chapters: one.chapters,
                 page,
-                thumbnail: thumbnails.map(|folder| thumbnail_file(folder, &one.id)),
                 narrator: loaded.look.narrator.clone(),
                 prebuilt_voices: listed.voices().to_vec(),
                 id: one.id,
@@ -279,13 +266,11 @@ impl Checking {
     /// `aula build <out>`: checks the project, then writes its site. An error of the check stops it. With `--for-server`,
     /// the metadata file then says so, and the command did its work.
     pub(super) fn build(&self, cwd: &str, command: &Command) -> Result<CheckEnd, Failed> {
-        let absolute = |path: &Option<String>| path.as_ref().map(|path| resolve(cwd, path));
-        let (for_server, thumbnails) =
-            (absolute(&command.for_server), absolute(&command.thumbnails));
+        let for_server = command.for_server.as_ref().map(|path| resolve(cwd, path));
         let out = resolve(cwd, command.positional.first().map_or("", String::as_str));
         let start = Instant::now();
         let build = BuildCheck {
-            site: for_server.is_none() && thumbnails.is_none(),
+            site: for_server.is_none(),
             snapshot: for_server.is_some(),
             prebuilt: command.prebuilt,
         };
@@ -326,26 +311,13 @@ impl Checking {
         }
         let Site { files, built } = self.site(command, &checked, saved)?;
         let size = self.write_site(&files, &out, work.as_ref().map(|work| &*work.path))?;
-        if let Some(folder) = &thumbnails {
-            make_folder(&*self.files, Path::new(folder))?;
-            for video in &checked.videos {
-                let file = thumbnail_file(folder, &video.listed.id);
-                write(&*self.files, Path::new(&file), &video.thumbnail.first_frame()?)?;
-            }
-        }
         if let Some((file, snapshot)) = for_server.zip(checked.snapshot.take()) {
             let times = BuildTimes { check, site: since(start) };
             let checked_with = (split(findings).1, snapshot);
-            let metadata =
-                self.built(&checked.videos, built, thumbnails.as_deref(), checked_with, times)?;
+            let metadata = self.built(&checked.videos, built, checked_with, times)?;
             write_metadata(&*self.files, &file, &metadata)?;
         }
         let line = site_line(folder, &out, checked.videos.len(), files.len(), size);
         Ok(CheckEnd { lines: vec![line], ok: true })
     }
-}
-
-/// The path of the picture of the thumbnail of the video `id` in `folder`.
-fn thumbnail_file(folder: &str, id: &str) -> String {
-    Path::new(folder).join(format!("{id}.png")).to_string_lossy().into_owned()
 }

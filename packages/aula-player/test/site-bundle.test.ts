@@ -35,16 +35,12 @@ const VIDEOS: Video[] = [
     title: "A",
     description: "The text of a.",
     chapters: 2,
-    bundle: "a/",
-    media: { "clips/demo.mp4": "media/clips/demo.mp4" },
   },
   {
     id: "b c",
     title: "B",
     description: null,
     chapters: 1,
-    bundle: "b%20c/",
-    media: { "my photo.png": "media/my photo.png" },
   },
 ];
 
@@ -99,16 +95,15 @@ const withVideo = (video: Record<string, unknown>): Record<string, unknown> => (
 });
 
 /** What the data of the page says of the saved files. */
-const SAVED = { videos: {}, mixFolder: "aula-mix/" };
+const SAVED = { videos: {}, mixFolder: "https://example.org/site/aula-mix/" };
 
-/** A site that serves the list `list` and a clip of each video, by URL: the files
+/** A site that serves the list `list` and a clip, by URL: the files
  * and the URLs asked. */
 function site(list: SiteList | string, only: string | null | undefined) {
   const text = new TextEncoder();
   const served: Record<string, string> = {
     [LIST_URL]: typeof list === "string" ? list : JSON.stringify(list),
-    "a/media/clips/demo.mp4": "mp4-bytes",
-    "b%20c/media/my%20photo.png": "png-bytes",
+    [`${SAVED.mixFolder}ab.mp4`]: "mp4-bytes",
   };
   const asked: string[] = [];
   const files = siteFiles(
@@ -125,25 +120,18 @@ function site(list: SiteList | string, only: string | null | undefined) {
   return { files, asked };
 }
 
-const bytes = (text: string): Uint8Array => new TextEncoder().encode(text);
-
-test("a file that a scene imports is the file that the list names, downloaded one time", async () => {
+test("a clip is a file of the folder of the saved files, downloaded one time", async () => {
   const { files, asked } = site(SITE, null);
-  const [one, two] = await Promise.all([files.media("a", "clips/demo.mp4"), files.media("a", "clips/demo.mp4")]);
-  expect(one).toEqual({ _tag: "Right", right: bytes("mp4-bytes") });
+  const [one, two] = await Promise.all([files.clip("ab.mp4"), files.clip("ab.mp4")]);
+  expect(one).toEqual({ _tag: "Right", right: new TextEncoder().encode("mp4-bytes") });
   expect(two).toEqual(one);
-  expect(asked).toEqual([LIST_URL, "a/media/clips/demo.mp4"]);
-  expect(await files.media("b c", "my photo.png")).toEqual({ _tag: "Right", right: bytes("png-bytes") });
-  // The error names the path of the author.
-  const missing = await files.media("a", "clips/other.mp4");
-  expect(missing._tag === "Left" ? String(missing.left) : missing).toBe(
-    "Error: the video a has no file clips/other.mp4",
-  );
-  const other = await files.media("z", "clips/demo.mp4");
-  expect(other._tag === "Left" ? String(other.left) : other).toBe("Error: the site has no video z");
+  const url = "https://example.org/site/aula-mix/ab.mp4";
+  expect(asked).toEqual([url]);
+  const missing = await files.clip("cd.mp4");
+  expect(missing._tag === "Left" ? String(missing.left) : missing).toBe(`Error: 404 ${url.replace("ab", "cd")}`);
 });
 
-test("the listing is the site's root, title, description and playlists, with no code and no media request", async () => {
+test("the listing is the site's root, title, description and playlists, with no code and no other request", async () => {
   const { files, asked } = site(SITE, null);
   expect(await files.listing()).toEqual(LISTING);
   expect(asked).toEqual([LIST_URL]);
@@ -157,8 +145,6 @@ test("a page of one video has the site of that video: its root is the video, and
     description: "The text of a.",
     playlists: [{ ...LISTING.playlists[0], videos: [VIDEOS[0]] }],
   });
-  const other = await files.media("b c", "my photo.png");
-  expect(other._tag === "Left" ? String(other.left) : other).toBe("Error: the site has no video b c");
   expect(asked).toEqual([LIST_URL]);
   const missing = site(SITE, "z");
   await expect(missing.files.listing()).rejects.toThrow("the site has no video z");
@@ -193,7 +179,7 @@ test("a malformed list did not load, naming the parser's failure path", async ()
   const bodies = [
     // No count of chapters.
     [
-      shaped(withVideo({ id: "a", title: "A", description: null, bundle: "a/", media: {} })),
+      shaped(withVideo({ id: "a", title: "A", description: null })),
       "(playlists[0].videos[0].chapters) expected number, received: undefined",
     ],
     // A root that is not a library, a playlist or a video.

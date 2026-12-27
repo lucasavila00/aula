@@ -89,12 +89,6 @@ pub const OPTIONS: &[OptionRow] = &[
         about: "narrate: the base URL of the narration service of the host",
     },
     OptionRow {
-        name: "--thumbnails",
-        value: Some("<folder>"),
-        choices: &[],
-        about: "build: write a PNG of each video into <folder>/<id>.png",
-    },
-    OptionRow {
         name: "--dry-run",
         value: None,
         choices: &[],
@@ -244,9 +238,9 @@ pub const COMMANDS: &[CommandRow] = &[
             repeated: false,
             about: "the folder of the website",
         }],
-        options: &["--for-server", "--thumbnails", "--base", "--copy-cdn", "--prebuilt"],
+        options: &["--for-server", "--base", "--copy-cdn", "--prebuilt"],
         summary: "A website of the videos, as plain files for any static host.",
-        description: "A website of the videos: the files that the entry module imports with their packages, and the web app, as plain files in <out> for any static host. To show it on this machine, start a file server (`npx -y serve --listen 8000 <out>`), and give the person its address. After an edit, build again, and tell the person to load the page again. With --prebuilt, the command speaks each sentence that is not in the asset cache yet, mixes the final sound of each chapter, and the site has these sounds. The title is the title of the entry module. With --for-server <file>, it makes the site for a server, with no HTML pages and no player, and writes the metadata of the videos to <file>. A check error goes in <file>, and the exit code is then 0. With --thumbnails <folder>, it draws a PNG of each video into <folder>/<id>.png. A thumbnail that cannot be drawn gives result failed in the metadata file.",
+        description: "A website of the videos: the files that the entry module imports with their packages, and the web app, as plain files in <out> for any static host. To show it on this machine, start a file server (`npx -y serve --listen 8000 <out>`), and give the person its address. After an edit, build again, and tell the person to load the page again. With --prebuilt, the command speaks each sentence that is not in the asset cache yet, mixes the final sound of each chapter, and the site has these sounds. The title is the title of the entry module. With --for-server <file>, it makes the site for a server, with no HTML pages and no player, and writes the metadata of the videos to <file>. A check error goes in <file>, and the exit code is then 0.",
     },
     CommandRow {
         name: CommandName::Player,

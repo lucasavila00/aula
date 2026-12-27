@@ -154,27 +154,27 @@ pub async fn still(
     app: WebApp,
     visitor: Visitor<Project>,
     request: Request,
-    StillPath { address, hash }: StillPath,
+    StillPath { address, name }: StillPath,
 ) -> Result<Response, Failure> {
     let (Parts { headers, .. }, _) = request.into_parts();
     let shown = match visitor {
         Visitor::Person(view) => {
             match app.server.readable(&address, view.person.in_web_app()).await? {
-                Some(project) => app.server.has_picture(&project.id, &hash).await?,
+                Some(project) => app.server.has_picture(&project.id, &name).await?,
                 None => false,
             }
         }
         Visitor::Stranger(project) => {
             // Only a picture of the published version of now: a draft has pictures too.
-            app.server.published_has_picture(&project.id, &hash).await?
+            app.server.published_has_picture(&project.id, &name).await?
         }
     };
     if !shown {
         return Ok(not_found());
     }
-    let answer = whole(&app.server.store.bucket, &headers, &key(&hash)).await?;
-    let mut answer = answer.ok_or_else(|| format!("the bucket has no picture {hash}"))?;
-    let kept = HeaderValue::from_static(aula_cdn::cache_control(&hash, true));
+    let answer = whole(&app.server.store.bucket, &headers, &key(&name)).await?;
+    let mut answer = answer.ok_or_else(|| format!("the bucket has no picture {name}"))?;
+    let kept = HeaderValue::from_static(aula_cdn::cache_control(&name, true));
     let kind = HeaderValue::from_static("image/png");
     put(&mut answer, [(header::CONTENT_TYPE, kind), (header::CACHE_CONTROL, kept)]);
     Ok(answer)

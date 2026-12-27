@@ -30,7 +30,7 @@ After installing the locked dependencies, the host reads `version` from `node_mo
 The host runs this command in the project.
 
 ```sh
-aula build dist --for-server aula-build.json --thumbnails aula-thumbnails --isolation sandbox --cloud <origin>
+aula build dist --for-server aula-build.json --isolation sandbox --cloud <origin>
 ```
 
 | Argument                 | Meaning                                                                          |
@@ -38,16 +38,15 @@ aula build dist --for-server aula-build.json --thumbnails aula-thumbnails --isol
 | The current folder       | The project. It has `aula.json`, `package.json` and `package-lock.json`.      |
 | `dist`                   | The folder where the command writes the site.                                    |
 | `--for-server <file>`    | The file where the command writes the metadata (`BuildMetadata`).                |
-| `--thumbnails <folder>`  | The folder where the command writes one PNG for each video: `<folder>/<id>.png`. |
 | `--isolation sandbox`, `--cloud <origin>` | [The sandbox](#the-sandbox) and the origin of the server. |
 
 | Result                                                  | Exit code | Metadata file                        | `dist/`                                          |
 | ------------------------------------------------------- | --------- | ------------------------------------ | ------------------------------------------------ |
 | The check passed.                                       | `0`       | `result: "built"`                    | The site.                                        |
-| The check found errors, the site cannot be written, or a thumbnail cannot be drawn. | `0`       | `result: "failed"`, with the errors. | Ignore any files.                                |
+| The check found errors, or the site cannot be written. | `0`       | `result: "failed"`, with the errors. | Ignore any files.                                |
 | A defect of aula, or a wrong argument.                  | Not `0`   | None.                                | Undefined. The last line of the output says why. |
 
-Use the site and thumbnails only after exit code `0` and a valid `built` result. The host checks that `BuildBuilt.aula` matches the installed CLI version. On failure, a folder can contain files from a previous run or files written before a thumbnail failed. The host uses the snapshot (`Snapshot` of the same crate) in a successful result to compare builds and publish a version.
+Use the site only after exit code `0` and a valid `built` result. The host checks that `BuildBuilt.aula` matches the installed CLI version. On failure, a folder can contain files from a previous run or files written before the failure. The host uses the snapshot (`Snapshot` of the same crate) in a successful result to compare builds and publish a version.
 
 In the snapshot, the `head` of a video and the `fingerprint` of each of its chapters change when the video changes: what it shows, what it says, its captions, its notice and its music. Two builds with the same version of aula, the same `head` and the same list of fingerprints give the same MP4 for the narrator of the theme.
 
@@ -166,21 +165,28 @@ The command runs the code of the videos, so it needs [the sandbox](#the-sandbox)
 
 | File | What it is |
 | --- | --- |
-| `<out>/mix.json` | A [`SiteMix`](../../crates/aula-contract/src/lib.rs), serde JSON, for the host. For each video: `files`, `starts` and `player` |
+| `<out>/mix.json` | A [`SiteMix`](../../crates/aula-contract/src/lib.rs), serde JSON, for the host. For each video: `files`, `thumbnail`, `starts` and `player` |
 | `<out>/<name>`, times | [The times](#the-times-of-a-video) of one video by one voice |
 | `<out>/<name>`, sound | [The final sound](#the-file-of-a-final-sound) of one chapter by one voice |
 | `<out>/<name>`, scene | A scene, with gzip: that of one chapter by one voice, that of the slide texts of one chapter, or that of the thumbnail of one video |
 | `<out>/<name>`, picture | The bytes of one picture file. Each scene that shows it names this one file |
+| `<out>/<name>`, clip | A copy of a clip of an `embed`, or of the picture of its sound |
+| `<out>/<name>`, thumbnail | The PNG file of the thumbnail of one video, for the pages of the host |
 
-A `<name>` is the SHA-256, in lowercase hexadecimal, of the bytes of the file.
+A `<name>` is the SHA-256, in lowercase hexadecimal, of the bytes of the file. A clip, the picture of its sound and the PNG file of a thumbnail have their extension after it, for example `<hash>.mp4`: a file host gives the type of a file by its extension. The extension is in lowercase.
+
+The command copies a clip in parts, and makes the hash from the bytes of the copy. A clip in two places of the videos is one file.
 
 | Field of a video | Meaning | What the host does |
 | --- | --- | --- |
 | `files` | The name of each file of the video in `<out>` | It keeps each file by its name. For a person with no sign-in, the key of the video opens only these names. |
+| `thumbnail` | The name of the PNG file of its thumbnail, one of `files` | It shows this picture in its pages. |
 | `starts` | For each prebuilt voice: the start of each chapter and of each paragraph, and the length of the video, in seconds | It refuses a video with no starts of a prebuilt voice, or with another number of paragraphs than the snapshot. It shows these times around the player. |
 | `player` | What the player of this build reads of the video: its voices, and the names of its times and of its thumbnail | It gives it back in [the host data](#the-host-data-aula-hostjson), with no change. It reads nothing of it. |
 
 `mix.json` is the only file of `<out>` that the host reads. It takes the other files as they are: the CLI makes each name from the bytes of the file.
+
+A project chooses the bytes of its clips, so the host gives a `Content-Type` only by the extension. aula-cloud refuses a video with a file that is not an MP4, WebM, WAV or MP3 clip, or a PNG, JPEG or SVG picture ([ADR 25](../adr/25-cloud-visibility.md#one-origin)). A file with no extension has `application/octet-stream`: only the player reads it. aula-cloud also refuses a site whose clips and pictures with an extension have more than 500 MB.
 
 `player` names the times and the thumbnail of a video. The times name each other file. The player computes no name.
 
@@ -195,7 +201,7 @@ A [`VideoTimes`](../../crates/aula-contract/src/lib.rs), serde JSON, has each ch
 | `sound`, `kind: "saved"` | `file`, the name of its final sound, and `tail`, the samples of the music that goes on into the next chapter |
 | `sound`, `kind: "spoken"` | [What the voice of the browser says](#the-speech-of-the-browser), and where |
 | `scene` | The name and the size of its scene, and of each picture in it |
-| `cues`, `clips`, `captions` | The start and the end of each one, in samples from the start of the video |
+| `cues`, `clips`, `captions` | The start and the end of each one, in samples from the start of the video. A clip also has the name of its file (`file`), the name of the picture of its sound (`image`), and its path in the project for a message (`path`) |
 | `cardSeconds` | The second of the scene that the slide of the chapter shows |
 | `paragraphs` | For the article and the slides: the text of each paragraph, its times in the scene (in seconds) and the text of its picture |
 | `slideTexts` | The scene with the texts of the slides of the chapter |
@@ -248,7 +254,7 @@ The encoder uses no vector instructions of the processor. So the same samples gi
 | The sentences to speak | The same list: each sentence by each prebuilt voice of its video, one time for each hash. |
 | The voices | The computer speaks each one, so each must be a [live voice](voices.md#who-speaks-a-voice). |
 | The speech that the command keeps | The folder `aula-speech/` of its asset cache. The next build speaks only the new sentences. |
-| The saved scenes, the final sounds and the times of each video | `aula-mix/<name>`, as [`aula mix`](#the-mix-step) makes them. The site has no speech of a sentence. |
+| The saved scenes, the clips, the final sounds and the times of each video | `aula-mix/<name>`, as [`aula mix`](#the-mix-step) makes them. The site has no speech of a sentence, and no PNG file of a thumbnail: the player paints the scene. |
 | The voices of each video | `saved` of the data of each page: a `SavedSite`, as in [the host data](#the-host-data-aula-hostjson). Its `mixFolder` is relative to the root of the site. |
 
 The site is still a site of a static host: it has no `aula-host.json`. Its web host must answer [range requests](#range-requests). `--prebuilt` with `--for-server` is an error, because a host makes the sound of that site.
@@ -270,15 +276,13 @@ The first folder of a path in `dist/` tells what the file is.
 | `aula-npm/`      | The player of this aula version. A site for a server does not have it: the host has [the player of each version](#the-player-of-a-version) one time. |
 | Every other path | Site content.                                                                                                          |
 
-aula-cloud refuses a site that is larger than 500 MB.
-
 With `--for-server`, the site has no HTML page. The host writes [the page of a video](#the-full-start-data-the-aula-full-element). `page` of the metadata of a video is the path of the data of this page: `<id>/page-<hash>.json`. The player shows one video, and has no link to another page: the host shows the lists.
 
-Each video also has its own site list, `<id>/site-<hash>.json`, which the data of its page names. It has only this video, and `files` has only the folder of the video. So a host can give a person one video from the folder `<id>/`, `aula-host.json` and the saved files of the video, and no data of a page and no list names another video.
+Each video also has its own site list, `<id>/site-<hash>.json`, which the data of its page names. It has only this video, and its `files` is empty: the host has the player, and `aula mix` makes the files of the video. So a host can give a person one video from the folder `<id>/`, `aula-host.json` and the saved files of the video, and no data of a page and no list names another video.
 
-The folder `<id>/` has only JSON files, PNG, JPEG and SVG pictures, and MP4, WebM, WAV and MP3 clips. aula-cloud refuses a site with another file there ([ADR 25](../adr/25-cloud-visibility.md#one-origin)).
+The folder `<id>/` has only these JSON files. aula-cloud refuses a site with another file there ([ADR 25](../adr/25-cloud-visibility.md#one-origin)).
 
-A site has no code of a video, no source map and no narration script, because no page loads one. `<id>/media/` has only the clips and the pictures of the `embed` items. The page finds them in `media` of the video, in its site list.
+A site has no code of a video, no source map and no narration script, because no page loads one. It has no clip and no picture: [`aula mix`](#the-mix-step) copies them.
 
 ### The player of a version
 

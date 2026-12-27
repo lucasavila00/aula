@@ -4,8 +4,7 @@
 
 The files of a site of `aula build`: every file of a site, its media type and
 where its bytes come from, the HTML of each page (its title, its head, its language and its
-data), the site list (`site-<hash>.json`) and `llms.txt` as text, the media files of each video
-(`<video>/media/`: the clips that it plays), the paths
+data), the site list (`site-<hash>.json`) and `llms.txt` as text, the paths
 of the site (the page of each view of each video and of each playlist, the folder of each video), and the hosted files that a site has and the place of each. It also has the one registry of the narration languages and
 of the voices (`catalog`), the text models (`text_models`) and the music stem library (`stems`):
 a site lists them, and each hosted file is pinned there. It checks the link ids of the videos (`link_id`). It diffs the snapshots
@@ -15,7 +14,7 @@ rules of its imports (`modules`). TypeScript has the types of a site and of the 
 It is a separate crate because every file and every path of a site is made here and only here.
 The CLI reads the built page, gives it here with what its project says (`site_files`), and writes
 each file of the list; the page reads the paths from the site list and builds
-none. The media files of a video have the same bytes at every URL. It also plans the load of a project (`project`), reads the folder of an earlier
+none. It also plans the load of a project (`project`), reads the folder of an earlier
 site (`out::earlier_site`), checks that the project folder and the output folder do not hold each other,
 and writes the summary line of `aula build`. The id of a video or of a playlist is percent-encoded
 in a URL as `encodeURIComponent` does, and stays as written in the name of a file. A hosted

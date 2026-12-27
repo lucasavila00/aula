@@ -22,9 +22,8 @@ import type { FromProcessor, ToProcessor } from "./worklet.ts";
 
 /** The site for the app (`aula build`): its list, and the files of each video. */
 export interface FilesLike {
-  /** The bytes of the file that a scene of the video `video` imports from `path` (a path from the
-   * project, as the scene has it): the site list gives its file. */
-  media(video: string, path: string): Promise<Either<unknown, Uint8Array>>;
+  /** The bytes of the saved file `name` of a clip, or of the picture of a sound (`ClipTimes` of the times of a video). */
+  clip(name: string): Promise<Either<unknown, Uint8Array>>;
   /** The absolute URL of the site list. */
   listUrl: string;
   /** What the site lists (its title, its playlists and their videos), from the site list, so the

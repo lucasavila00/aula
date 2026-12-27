@@ -57,8 +57,9 @@ pub const PLAYER_LIST: &str = "player.json";
 /// The folder of the speech in a store: in a host, and in the cache of the CLI. A file is the speech of a sentence,
 /// with the name [`speech_hash`]. No page reads it.
 pub const SPEECH_FOLDER: &str = "aula-speech/";
-/// The folder of what `aula mix` and `aula build` make of the videos, in a site and in a host. The name of a file is the SHA-256 of its bytes, in
-/// lowercase hex ([`file_name`]). A file is one of these:
+/// The folder of the files of the videos, which `aula mix` and `aula build` write, in a site and in a host. The name of a file is the SHA-256 of
+/// its bytes, in lowercase hex ([`file_name`]). A clip and a PNG file have their extension after it, because a file host
+/// gives the type of a file by its extension. A file is one of these:
 ///
 /// - The final sound of a chapter by a prebuilt voice: the speech and the music, mono, 24,000 samples a second, as Opus packets of 20 ms and
 ///   240 bytes, with no header. When the music goes on in the next chapter, the sound is 2 seconds longer than the
@@ -66,6 +67,8 @@ pub const SPEECH_FOLDER: &str = "aula-speech/";
 /// - The scene of a chapter, of the texts of its slides, or of a thumbnail, with gzip. Only the sampler of the same
 ///   build of aula reads it. It has the SHA-256 of each of its pictures, and not their bytes.
 /// - A picture of a scene: the bytes of the file of the project.
+/// - A clip of an `embed`, or the picture of its sound: a copy of the file of the project, as `<hash>.<extension>`.
+/// - The PNG file of a thumbnail, `<hash>.png`. Only `aula mix` makes it: the player paints the scene.
 /// - The times of a video by a voice ([`VideoTimes`]).
 pub const MIX_FOLDER: &str = "aula-mix/";
 /// The file of the [`SiteMix`], in the folder that `aula mix` writes. Each other file there is one of [`MIX_FOLDER`].
@@ -105,7 +108,7 @@ impl SpeechClock {
     }
 }
 
-/// The name of a file in [`MIX_FOLDER`]: the SHA-256 of `bytes`, in lowercase hex.
+/// The name of a file in [`MIX_FOLDER`] with no extension: the SHA-256 of `bytes`, in lowercase hex.
 pub fn file_name(bytes: &[u8]) -> String {
     format!("{:x}", Sha256::digest(bytes))
 }
@@ -122,6 +125,10 @@ pub struct SiteMix {
 pub struct VideoMix {
     /// The name of each file of the video in the folder, one time.
     pub files: Vec<String>,
+    /// The name of the PNG file of its thumbnail. It is one of `files`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional = nullable)]
+    pub thumbnail: Option<String>,
     /// When its parts start, by the id of each prebuilt voice.
     pub starts: BTreeMap<String, Starts>,
     /// What the player of this build reads of the video. A host keeps it and gives it back in the host data. It reads
@@ -383,9 +390,11 @@ pub struct CueTimes {
 /// A clip of an `embed`.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct ClipTimes {
-    /// The path of its file in the project.
+    /// The path of its file in the project, for a message.
     pub path: String,
-    /// The path of the picture of a sound.
+    /// The name of its file in [`MIX_FOLDER`].
+    pub file: String,
+    /// The name of the file of the picture of a sound.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional = nullable)]
     pub image: Option<String>,
@@ -439,8 +448,7 @@ pub enum ClipKind {
 pub enum BuildMetadata {
     /// The check passed, and the site is in the folder of the command.
     Built(BuildBuilt),
-    /// The check found errors, the site cannot be written, or a thumbnail cannot be drawn. The folder of the site
-    /// can have files: ignore them.
+    /// The check found errors, or the site cannot be written. The folder of the site can have files: ignore them.
     Failed(BuildFailed),
 }
 
@@ -619,8 +627,6 @@ pub struct BuildVideo {
     pub chapters: u32,
     /// The path of the data of its page from the root of the site: `<id>/page-<hash>.json`.
     pub page: String,
-    /// The path of the PNG file of its thumbnail: `<folder>/<id>.png`. `null`: the command has no `--thumbnails`.
-    pub thumbnail: Option<String>,
     /// The id of its initial narrator. It is one of `prebuiltVoices`.
     pub narrator: String,
     /// The ids of its prebuilt voices: the host makes their speech.

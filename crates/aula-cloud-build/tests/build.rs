@@ -130,19 +130,21 @@ async fn a_commit_gives_the_site_of_aula_build_and_its_audio() {
     assert_eq!(requests, expected);
 
     // The final sounds and the scenes of a title card and a chapter by each of the two voices, the times of each voice,
-    // the texts of the slides of the chapter, and the thumbnail.
+    // the texts of the slides of the chapter, and the scene and the PNG file of the thumbnail.
     server.shared.requests.lock().unwrap().clear();
     let mut said = Vec::new();
     let mut say = |line: &str| said.push(line.to_owned());
     let stored = move |name: &str| fs::File::open(audio.join(name));
     let mixed = mix(&server.install, &site, stored, &mut say).await;
     assert_eq!((said.len(), &*said[0]), (9, "$ aula mix"));
-    assert_eq!(said[7..], ["saved 4/4 chapters", "aula mix: 12 files"]);
+    assert_eq!(said[7..], ["saved 4/4 chapters", "aula mix: 13 files"]);
     let step = mixed.steps[0].step;
     let mixed = mixed.result.unwrap();
     let video = &mixed.videos["one"];
-    assert_eq!((step, video.files.len()), (Step::AulaMix, 12));
+    assert_eq!((step, video.files.len()), (Step::AulaMix, 13));
     assert!(video.files.iter().all(|name| mixed.folder.join(name).is_file()));
+    let thumbnail = video.thumbnail.as_ref().unwrap();
+    assert!(thumbnail.ends_with(".png") && video.files.contains(thumbnail), "{thumbnail}");
     assert_eq!(video.starts.keys().collect::<Vec<_>>(), ["aula/george", "phonon/zoey"]);
     // The one chapter has one paragraph, after its heading.
     for starts in video.starts.values() {

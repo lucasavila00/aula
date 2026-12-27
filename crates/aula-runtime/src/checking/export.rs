@@ -130,7 +130,7 @@ impl Checking {
         let steps = Steps::new(Arc::clone(&self.pool), id.to_owned(), None);
         let made = made_of(&steps, &self.narrator.another(), video);
         self.print(steps.printed());
-        let ((model, _), _, cues, _) = made?;
+        let ((model, _), _, cues) = made?;
         let end = end(CheckRun {
             label: id.to_owned(),
             videos: vec![VideoOutcome::Checked { model: Box::new(model) }],

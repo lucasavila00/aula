@@ -2,7 +2,7 @@
 //! a program of the person has it, and `Folders` is some folders and nothing else.
 #![expect(clippy::missing_errors_doc, reason = "each error is that of the system")]
 
-use std::io::{self, Write};
+use std::io::{self, Read, Write};
 use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt};
 use std::path::{Path, PathBuf};
 
@@ -13,8 +13,14 @@ use cap_std::fs::Dir;
 pub trait Files: Send + Sync {
     /// The bytes of the file `path`.
     fn read(&self, path: &Path) -> io::Result<Vec<u8>>;
+    /// The file `path`, to read it in parts.
+    fn open(&self, path: &Path) -> io::Result<Box<dyn Read>>;
+    /// The file `path`, new or with no bytes, to write it in parts.
+    fn create(&self, path: &Path) -> io::Result<Box<dyn Write>>;
     /// Writes the file `path`, new or in place of its bytes.
-    fn write(&self, path: &Path, bytes: &[u8]) -> io::Result<()>;
+    fn write(&self, path: &Path, bytes: &[u8]) -> io::Result<()> {
+        self.create(path)?.write_all(bytes)
+    }
     /// The names in the folder `path`, in any order.
     fn list(&self, path: &Path) -> io::Result<Vec<(String, Kind)>>;
     /// What is at `path`, and its size. With `follow`, what is after its links: never a link.
@@ -79,10 +85,13 @@ impl Files for Disk {
     fn read(&self, path: &Path) -> io::Result<Vec<u8>> {
         std::fs::read(path)
     }
-    fn write(&self, path: &Path, bytes: &[u8]) -> io::Result<()> {
+    fn open(&self, path: &Path) -> io::Result<Box<dyn Read>> {
+        Ok(Box::new(std::fs::File::open(path)?))
+    }
+    fn create(&self, path: &Path) -> io::Result<Box<dyn Write>> {
         let mut open = std::fs::OpenOptions::new();
         open.write(true).create(true).truncate(true).mode(0o666 & !self.umask);
-        open.open(path)?.write_all(bytes)
+        Ok(Box::new(open.open(path)?))
     }
     fn list(&self, path: &Path) -> io::Result<Vec<(String, Kind)>> {
         entries!(std::fs::read_dir(path)?)
@@ -203,9 +212,13 @@ impl Files for Folders {
         let (folder, path) = self.read_in(path)?;
         folder.read(path)
     }
-    fn write(&self, path: &Path, bytes: &[u8]) -> io::Result<()> {
+    fn open(&self, path: &Path) -> io::Result<Box<dyn Read>> {
+        let (folder, path) = self.read_in(path)?;
+        Ok(Box::new(folder.open(path)?))
+    }
+    fn create(&self, path: &Path) -> io::Result<Box<dyn Write>> {
         let (folder, path) = self.change_in(path)?;
-        folder.write(path, bytes)
+        Ok(Box::new(folder.create(path)?))
     }
     fn list(&self, path: &Path) -> io::Result<Vec<(String, Kind)>> {
         let (folder, path) = self.read_in(path)?;

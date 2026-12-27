@@ -124,8 +124,6 @@ struct Written {
     /// The cues of each chapter, the title card first.
     cues: Vec<Vec<Cue>>,
     thumbnail: Scene,
-    /// The files that it plays, by their names in the messages: none in a video that no check drew.
-    clips: Vec<String>,
 }
 
 /// How `aula build` checks its project.
@@ -209,19 +207,16 @@ fn drawing((value, bytes): (Vec<u8>, Vec<Vec<u8>>)) -> Result<Drawing, Failed> {
     of_json::<ChapterDrawn>(&value).map(|drawn| (drawn, bytes))
 }
 
-/// The passes of the chapters of `video`: its model, its text and its cues, and the files that it plays.
+/// The passes of the chapters of `video`: its model, its text and its cues.
 fn made_of(
     steps: &Steps,
     narrator: &Narrator,
     video: VideoToCheck,
-) -> Result<(Made, VideoText, Vec<Vec<Cue>>, Vec<String>), Failed> {
+) -> Result<(Made, VideoText, Vec<Vec<Cue>>), Failed> {
     let Checked { chapters, drawn, text } = checked(steps, narrator, video.passes())?;
     let drawn = drawn.into_iter().map(drawing).collect::<Result<Vec<_>, _>>()?;
-    let clips = drawn.iter().filter_map(|(drawn, _)| drawn.timeline.as_ref());
-    let clips = clips.flat_map(|timeline| &timeline.clips);
-    let clips = clips.flat_map(|clip| std::iter::once(&clip.path).chain(&clip.image)).cloned();
-    let (clips, cues) = (clips.collect(), chapters.script.cues.clone());
-    Ok((video.model(chapters, drawn)?, text, cues, clips))
+    let cues = chapters.script.cues.clone();
+    Ok((video.model(chapters, drawn)?, text, cues))
 }
 
 impl Checking {
@@ -590,7 +585,7 @@ impl Checking {
                 let keeps = if snapshot { DrawKeeps::Files } else { DrawKeeps::Timeline };
                 let kept = build.map(|_| loaded.clone());
                 let video = VideoToCheck { parts, keeps, ..self.video(id, loaded, plan) };
-                let ((model, mut snapshot), text, cues, clips) =
+                let ((model, mut snapshot), text, cues) =
                     made_of(&steps, &self.narrator.another(), video)?;
                 if let (Some((_, bytes)), Some(thumbnail)) = (&mut snapshot, &thumbnail) {
                     bytes.thumbnail.clone_from(&thumbnail.bytes);
@@ -603,7 +598,6 @@ impl Checking {
                     text,
                     cues,
                     thumbnail,
-                    clips,
                 });
                 Ok((model, snapshot, written))
             });

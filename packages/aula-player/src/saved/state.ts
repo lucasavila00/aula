@@ -1,6 +1,7 @@
 // What the player shows of the watched video: the state that the paint worker posts after each change (host.ts).
 
-import type { CaptionBlock, TimedVideo, VideoChapter, VideoPiece } from "aula-engine";
+import type { CaptionBlock, Time, TimedVideo, VideoChapter, VideoPiece } from "aula-engine";
+import type { ClipTimes } from "aula-engine/contract";
 import type { NarrationLanguage, Theme } from "@beff/aula";
 
 import type { Span } from "../ready.ts";
@@ -44,7 +45,16 @@ export type PlayedCaption = Omit<CaptionBlock, "from" | "to">;
 /** The timeline of the video: the start and the end of each chapter, of its cues and of its clips, and its caption
  * blocks. The page asks the render task for a time, not a frame. */
 export interface PlayedVideo extends Omit<TimedVideo, "chapters"> {
-  chapters: (Omit<VideoChapter, "captions" | "frames"> & { captions: PlayedCaption[] })[];
+  chapters: (Omit<VideoChapter, "captions" | "clips" | "frames"> & {
+    clips: PlayedClip[];
+    captions: PlayedCaption[];
+  })[];
+}
+
+/** A clip of an `embed`, with its times on the timeline of the video. */
+export interface PlayedClip extends Omit<ClipTimes, "start" | "end"> {
+  start: Time;
+  end: Time;
 }
 
 /** The fields of a theme that give the video's value of a setting of the player (#1158), and the text of the notice of

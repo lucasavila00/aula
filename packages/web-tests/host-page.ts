@@ -1,6 +1,5 @@
-// A host of players, as the tests make one: the list of the videos of the site of the fixtures
-// with each bundle at a path of the host, and the page of a video of that site, which points at the
-// list (player-package.spec.ts).
+// A host of players, as the tests make one: the list of the videos of the site of the fixtures, and the page of a video
+// of that site, which points at the list (player-package.spec.ts).
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 
@@ -12,13 +11,11 @@ import { fixtureSiteList } from "./site-names.ts";
 import { FIXTURES_SITE } from "./sites.ts";
 
 /** Where the host puts what the page loads: its base (the folder of the player), its list, the
- * folder of the bundle of each video (other videos of the list get a folder with nothing) and the
  * folder of the hosted files (`aula-cdn/` of the site of the fixtures), and the folder of the saved files (`aula-mix/`).
  * Each is a path. */
 export interface HostPaths {
   base: string;
   list: string;
-  bundles: Readonly<Record<string, string>>;
   hosted: string;
   mix: string;
 }
@@ -26,8 +23,6 @@ export interface HostPaths {
 /** The list of the host, and the page of a video of the site of the fixtures with the paths of the host. */
 export async function hostPage(paths: HostPaths): Promise<{ list: SiteList; html: string }> {
   const { list } = fixtureSiteList();
-  for (const video of list.playlists.flatMap((playlist) => playlist.videos))
-    video.bundle = paths.bundles[video.id] ?? "/nowhere/";
   const hosted = (url: string): string => `${paths.hosted}${url.replace(/^aula-cdn\//, "")}`;
   for (const file of list.hosted) file.url = hosted(file.url);
   const built = await readFile(join(FIXTURES_SITE, "two-columns/index.html"), "utf8");

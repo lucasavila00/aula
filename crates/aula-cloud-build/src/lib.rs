@@ -74,8 +74,7 @@
 //! environment, and with `--isolation sandbox --cloud <origin of the server>`. The code then reaches the folder of the
 //! project, the temporary folder of the command and that origin, and nothing else. It also reads the asset cache of
 //! the build, which only aula itself writes ([ADR 45](../../docs/adr/45-files-of-the-cli-and-the-cloud.md)).
-//! So the folders that these commands write are in the folder of the project: `dist`, `aula-thumbnails` and
-//! `aula-mix`. The runner removes what a commit has there.
+//! So the folders that these commands write are in the folder of the project: `dist` and `aula-mix`. The runner removes what a commit has there.
 //!
 //! Native code of aula writes the files that come back, and gives each file of `aula mix` the SHA-256 of its bytes as its
 //! name. So the runner takes the files as they are.
@@ -161,7 +160,7 @@ pub struct Commit<'a> {
 pub struct Site {
     /// The folder of the site.
     pub folder: PathBuf,
-    /// The metadata file. The thumbnail of each video is a file.
+    /// The metadata file.
     pub metadata: BuildBuilt,
     program: PathBuf,
     work: Work,
@@ -172,7 +171,7 @@ pub struct Site {
 pub struct Mixed {
     /// The folder of the files.
     pub folder: PathBuf,
-    /// Each video, by its id. Each name of its `files` is the SHA-256 of that file, and its `starts` are those of its
+    /// Each video, by its id. Each name of its `files` starts with the SHA-256 of that file, and its `starts` are those of its
     /// prebuilt voices.
     pub videos: BTreeMap<String, VideoMix>,
 }

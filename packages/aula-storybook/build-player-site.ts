@@ -6,11 +6,11 @@
 // - `lists/`: the site of `videos/` for a static host, which also has the pages of the lists;
 // - `speech/`: the speech of its videos, from `aula narrate`. Each sentence is a file named by its hash, so a later
 //   run makes only the sentences that changed;
-// - `mix/`: the final sound of each chapter and the times of each video, from `aula mix`. The player plays them, and
-//   downloads no voice;
-// - `thumbnails/`: the thumbnail of each video.
+// - `mix/`: the final sound of each chapter, the times of each video and its thumbnail, from `aula mix`. The player plays
+//   them, and downloads no voice;
+// - `thumbnails/`: the picture of each video from `mix/`, by the id of the video.
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -39,7 +39,7 @@ ${stdout}${stderr}`);
 }
 
 mkdirSync(SPEECH, { recursive: true });
-aula("build", SITE, "--for-server", METADATA, "--thumbnails", path.join(OUT, "thumbnails"));
+aula("build", SITE, "--for-server", METADATA);
 rmSync(PLAYER, { recursive: true, force: true });
 aula("player", PLAYER);
 aula("build", path.join(OUT, "lists"));
@@ -61,6 +61,10 @@ if (missing.length > 0) {
 rmSync(MIX, { recursive: true, force: true });
 aula("mix", SPEECH, MIX);
 const mix: SiteMix = JSON.parse(readFileSync(path.join(MIX, MIX_FILE), "utf8"));
+const THUMBNAILS = path.join(OUT, "thumbnails");
+mkdirSync(THUMBNAILS, { recursive: true });
+for (const [id, { thumbnail }] of Object.entries(mix.videos))
+  copyFileSync(path.join(MIX, thumbnail ?? fault(`no picture of ${id}`)), path.join(THUMBNAILS, `${id}.png`));
 
 /** The second voice of each video, so that the settings menu has the Narrator row. It has no
  * sound: no story picks it. */

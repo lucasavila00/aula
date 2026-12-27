@@ -23,7 +23,6 @@ import {
   memoryStorage,
   type RunStorageCapability,
   type SceneFile,
-  type VideoClip,
 } from "aula-engine";
 import { pageEngine } from "aula-engine/test";
 
@@ -41,7 +40,7 @@ import { type ContextLike, fitOf, paint, type PathLike } from "../src/render/pai
 import { THUMBNAIL, type ToRender } from "../src/render/protocol.ts";
 import type { FromVideos, ToVideos } from "../src/saved/protocol.ts";
 import { statePost } from "../src/saved/state-post.ts";
-import type { HeardPiece, Place, VideoState } from "../src/saved/state.ts";
+import type { HeardPiece, Place, PlayedClip, VideoState } from "../src/saved/state.ts";
 import { webAudio } from "../src/webaudio.ts";
 import { transferables } from "../src/workers/transfer.ts";
 import { FADE, type FromProcessor, type ToProcessor, Transport } from "../src/worklet.ts";
@@ -174,6 +173,7 @@ function setup(real?: Parts | null | undefined) {
           cues: (part?.cues ?? []).map((at) => ({ start: videoTime(start + at), end: videoTime(start + at + 1) })),
           clips: (part?.clips ?? []).map(({ at, seconds, path }) => ({
             path,
+            file: path,
             kind: "video" as const,
             start: videoTime(start + at),
             end: videoTime(start + at + seconds),
@@ -233,7 +233,7 @@ function setup(real?: Parts | null | undefined) {
   const frames: number[] = [];
   const ambientTimes: number[] = [];
   const clips: (Clip | null | undefined)[] = [];
-  const loadedClips: (readonly VideoClip[])[] = [];
+  const loadedClips: (readonly PlayedClip[])[] = [];
   const loads: number[] = [];
   /** The messages of the chapters, as the paint worker gets them. */
   const added: Extract<ToRender, { kind: "add" }>[] = [];
@@ -321,7 +321,7 @@ function setup(real?: Parts | null | undefined) {
     document: dataDocument("en"),
     files: {
       files: () => ({
-        media: unused,
+        clip: unused,
         listUrl: "https://host.example/site/site-0123abcd.json",
         listing: unused,
         saved: () => Promise.resolve({ videos: {}, mixFolder: "aula-mix/" }),

@@ -58,23 +58,6 @@ impl Read {
         }
     }
 
-    /// Checks that each thumbnail is a file of the folder `thumbnails`.
-    pub fn check_thumbnails(&self, thumbnails: &Path) -> Result<(), Failure> {
-        let BuildMetadata::Built(built) = &self.0 else { return Ok(()) };
-        for BuildVideo { id, thumbnail, .. } in &built.videos {
-            let file = thumbnail.as_deref().map(Path::new).is_some_and(|file| {
-                file.parent() == Some(thumbnails)
-                    && file.symlink_metadata().is_ok_and(|found| found.is_file())
-            });
-            if !file {
-                return Err(Failure::failed(format!(
-                    "the site of aula build is refused: the video {id} has no thumbnail"
-                )));
-            }
-        }
-        Ok(())
-    }
-
     /// The metadata of the site that aula `version` made, or the errors of the check.
     pub fn built(self, version: &str) -> Result<BuildBuilt, Failure> {
         let metadata = match self.0 {

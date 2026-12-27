@@ -8,7 +8,7 @@ mod support;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs::{self, Permissions};
-use std::io;
+use std::io::{self, Read, Write};
 use std::os::unix::fs::{PermissionsExt as _, symlink};
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -331,7 +331,10 @@ impl Files for Memory {
     fn real(&self, path: &Path) -> io::Result<PathBuf> {
         Ok(path.to_owned())
     }
-    fn write(&self, _: &Path, _: &[u8]) -> io::Result<()> {
+    fn open(&self, _: &Path) -> io::Result<Box<dyn Read>> {
+        unused()
+    }
+    fn create(&self, _: &Path) -> io::Result<Box<dyn Write>> {
         unused()
     }
     fn make_folder(&self, _: &Path) -> io::Result<()> {

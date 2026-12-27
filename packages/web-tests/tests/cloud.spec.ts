@@ -209,12 +209,11 @@ async function servedNames(root: string, video: string, init: RequestInit): Prom
   const siteList: SiteList = JSON.parse((await read(list)).toString("utf8"));
   const videos = siteList.playlists.flatMap((playlist) => playlist.videos);
   expect(videos.map((one) => one.id)).toEqual([video]);
-  for (const { bundle } of videos) for (const view of VIEWS) await read(`${bundle}${view.path}`);
-  // The list names each clip of the video.
-  const ownFiles = siteList.files;
-  expect(ownFiles).toEqual(videos.flatMap((one) => Object.values(one.media).map((clip) => `${one.bundle}${clip}`)));
+  for (const view of VIEWS) await read(`${video}/${view.path}`);
+  // The app has the player, and the times of the video name its files.
+  expect(siteList.files).toEqual([]);
   const files = new Map<string, Buffer>();
-  for (const file of [page, list, ...ownFiles]) files.set(file, await read(file));
+  for (const file of [page, list]) files.set(file, await read(file));
   expect(await wrongHashes(files)).toEqual([]);
   expect(caches).toEqual(
     Object.fromEntries(
@@ -1901,7 +1900,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     const bobVideo = draftVideos.getByRole("listitem").filter({ hasText: "Two Columns by Bob" }).first();
     const bobWatch = bobVideo.getByRole("link", { name: "Watch Two Columns by Bob", exact: true });
     await expect(bobWatch).toHaveAttribute("href", bobLink);
-    await expect(bobWatch.locator("img")).toHaveAttribute("src", /^\/stills\/finance\/[0-9a-f]{64}$/);
+    await expect(bobWatch.locator("img")).toHaveAttribute("src", /^\/stills\/finance\/[0-9a-f]{64}\.png$/);
     const bobChapters = bobVideo.getByRole("button", { name: /^\d+ chapters?$/ });
     if ((await bobChapters.getAttribute("aria-expanded")) !== "true") await bobChapters.click();
     // A link of a chapter has its place, and the page of the video takes it out of the address bar.
@@ -2933,7 +2932,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     const stillHash = createHash("sha256")
       .update(new Uint8Array(await picture.arrayBuffer()))
       .digest("hex");
-    expect(still).toBe(`/stills/finance/${stillHash}`);
+    expect(still).toBe(`/stills/finance/${stillHash}.png`);
     expect((await readStill(still.replace(stillHash, "0".repeat(64)), `aula-session=${session}`)).status).toBe(404);
     expect((await readStill(still, "")).status).toBe(302);
 
