@@ -362,6 +362,10 @@ async fn a_file_that_anyone_can_keep_is_the_same_for_each_person() {
             assert_eq!(answer.status, status, "{path}: {answer:?}");
             answer.requires_kept(kept);
         }
+        // The picture of the video.
+        let answer = asks(&format!("{folder}{PICTURE}"), &[cookie]).await;
+        assert_eq!(answer.status, StatusCode::OK, "{answer:?}");
+        answer.requires_kept(kept);
         // A name with no hash.
         let answer = asks(&format!("{folder}a1-sound"), &[cookie]).await;
         assert_eq!(answer.status, StatusCode::OK, "{answer:?}");
