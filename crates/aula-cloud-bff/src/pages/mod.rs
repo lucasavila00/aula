@@ -14,6 +14,7 @@ pub mod code;
 pub mod drafts;
 pub mod history;
 mod listed;
+pub mod narration_urls;
 pub mod people;
 pub mod playlist;
 pub mod projects;

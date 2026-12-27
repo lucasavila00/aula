@@ -3,7 +3,7 @@
 | Level | What the person can do in an install |
 | --- | --- |
 | `write` | All but the actions of an admin. A new person has this level. |
-| `admin` | All. Only an admin archives a project, [reads an archived one](25-cloud-visibility.md#who-reads-an-archived-project), makes a project [public](25-cloud-visibility.md#a-public-project) and changes a level. |
+| `admin` | All. Only an admin archives a project, [reads an archived one](25-cloud-visibility.md#who-reads-an-archived-project), makes a project [public](25-cloud-visibility.md#a-public-project), changes a level, and makes, lists and expires a [narration URL](#a-narration-url). |
 
 - A level is for the whole install.
 - `FORCED_ADMIN_EMAIL` names one person who is always an admin, and nobody can change that. The server does not start without it.
@@ -13,6 +13,17 @@
 
 - The level is read with each request, so a change works at the next one.
 - An action that needs a right takes the proof of the check as a value.
+
+## A narration URL
+
+A narration URL is a secret URL, for the voices of the install on the computer of a person. Its use can cost money, so only an admin makes, lists or expires one. It answers nothing yet.
+
+- **An agent makes and expires it**, with the MCP tools `make_narration_url`, `narration_urls` and `expire_narration_url`. The page **Narration URLs** only lists them.
+- **Each person sees the tools in the list of tools.** The server checks the level at each call. The refusal says that no other way exists, so the agent stops.
+- **It works for 1, 7 or 30 days**, or until an admin expires it. It never works again after that.
+- **The URL shows one time.** The database has only the hash of its secret.
+- **Nobody deletes one.** The list has the expired ones too.
+- Only an admin sees in the activity that a URL was made or expired.
 
 ## Who a person is
 

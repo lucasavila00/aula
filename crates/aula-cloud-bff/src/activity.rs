@@ -1,18 +1,18 @@
-//! The page of the activity: the actions of persons and agents in the projects. `aula_cloud_store::activity` writes them.
+//! The page of the activity: the actions of persons and agents. `aula_cloud_store::activity` writes them.
 
-use aula_cloud_contract::{ActivityRow, PageAfter, Visibility};
-use aula_cloud_store::activity::{Action, Draft, OnVideo, platform};
+use aula_cloud_contract::{ActivityRow, PageAfter, Right, Visibility};
+use aula_cloud_store::activity::{Action, Draft, OnNarrationUrl, OnVideo, platform};
 use aula_cloud_store::iso;
 use aula_cloud_store::projects::Project;
 use sqlx::Result;
 use sqlx::types::Json;
 
 use crate::answer::Failure;
-use crate::levels::Reader;
 use crate::pages::drafts::draft_href;
 use crate::pages::view::project_href;
 use crate::paging::{Asked, asked, page_after};
 use crate::server::Server;
+use crate::sign_in::Person;
 
 /// The most rows that the page shows at a time.
 const ROWS_OF_PAGE: usize = 10;
@@ -26,9 +26,9 @@ enum Target<'a> {
     Video(&'a str),
 }
 
-/// The id of the project of the action, and what the action names there.
-fn target(action: &Action) -> (&str, Target<'_>) {
-    match action {
+/// The id of the project of the action, and what the action names there. `None`: the action is of no project.
+fn target(action: &Action) -> Option<(&str, Target<'_>)> {
+    Some(match action {
         Action::ProjectCreated { project, .. }
         | Action::ProjectRenamed { project, .. }
         | Action::ProjectAddressChanged { project, .. }
@@ -58,7 +58,8 @@ fn target(action: &Action) -> (&str, Target<'_>) {
         Action::CommentCreated(on)
         | Action::CommentArchived(on)
         | Action::CommentClosed { on, .. } => (&on.project, Target::Video(&on.video)),
-    }
+        Action::NarrationUrlMade(_) | Action::NarrationUrlExpired(_) => return None,
+    })
 }
 
 /// What the page shows after the person.
@@ -105,6 +106,12 @@ fn text(action: &Action) -> String {
         Action::ThreadClosed(on) => format!("closed a comment on {}", text_of(&on.draft)),
         Action::ThreadReopened(on) => format!("opened a comment again on {}", text_of(&on.draft)),
         Action::ThreadArchived(on) => format!("archived a comment on {}", text_of(&on.draft)),
+        Action::NarrationUrlMade(OnNarrationUrl { name, .. }) => {
+            format!("made the narration URL {name}")
+        }
+        Action::NarrationUrlExpired(OnNarrationUrl { name, .. }) => {
+            format!("expired the narration URL {name}")
+        }
         Action::CommentCreated(OnVideo { video_title, project_name, .. }) => {
             format!("commented on the video {video_title} in {project_name}")
         }
@@ -125,14 +132,16 @@ fn text_of(draft: &Draft) -> String {
 }
 
 impl Server {
-    /// The page at `cursor` of the actions of all the projects, newest first, or why there is none. The same
+    /// The page at `cursor` of the actions that `person` can see, newest first, or why there is none. The same
     /// action many times in a row, such as the pushes of an agent to its draft, is one row for each day. A row has
-    /// a link only to a project that `reader` can read.
+    /// a link only to a project that the person can read.
     pub async fn activity(
         &self,
         cursor: Option<&str>,
-        reader: Reader,
+        person: &Person,
     ) -> Result<Result<PageAfter<ActivityRow>, String>, Failure> {
+        // Only an admin sees an action of no project.
+        let all = person.allow(Right::NarrationUrls).is_ok();
         let after = match asked::<i64>(cursor) {
             Ok(Asked::First) => None,
             Ok(Asked::After(row)) => Some(row),
@@ -141,12 +150,13 @@ impl Server {
                 sqlx::query_scalar!(
                     r#"WITH actions AS (
                          SELECT id, ((at AT TIME ZONE 'UTC')::DATE, platform, person, action) AS same
-                         FROM activity WHERE id >= $1
+                         FROM activity WHERE id >= $1 AND ($3 OR project IS NOT NULL)
                        ), pairs AS (SELECT *, LAG(same) OVER (ORDER BY id) AS before FROM actions)
                        SELECT id FROM pairs WHERE id > $1 AND same IS DISTINCT FROM before
                        ORDER BY id LIMIT 1 OFFSET $2"#,
                     row,
                     i64::try_from(ROWS_OF_PAGE)?,
+                    all,
                 )
                 .fetch_optional(&self.store.database)
                 .await?
@@ -158,7 +168,7 @@ impl Server {
         let rows = sqlx::query!(
             r#"WITH actions AS (
                  SELECT id, ((at AT TIME ZONE 'UTC')::DATE, platform, person, action) AS same
-                 FROM activity WHERE $1::BIGINT IS NULL OR id < $1
+                 FROM activity WHERE ($1::BIGINT IS NULL OR id < $1) AND ($3 OR project IS NOT NULL)
                ), pairs AS (SELECT *, LAG(same) OVER (ORDER BY id) AS before FROM actions),
                runs AS (
                  SELECT id, COUNT(*) FILTER (WHERE same IS DISTINCT FROM before) OVER (ORDER BY id) AS run FROM pairs
@@ -170,11 +180,12 @@ impl Server {
                ORDER BY activity.id DESC LIMIT $2"#,
             after,
             i64::try_from(ROWS_OF_PAGE + 1)?,
+            all,
         )
         .fetch_all(&self.store.database)
         .await?;
         let page = page_after(rows, ROWS_OF_PAGE, after.as_ref(), |row| row.first);
-        let projects = self.readable_projects(reader).await?;
+        let projects = self.readable_projects(person.in_web_app()).await?;
         let mut items = Vec::new();
         for row in page.items {
             let Json(action) = row.action;
@@ -200,7 +211,7 @@ impl Server {
         action: &Action,
         projects: &[Project],
     ) -> Result<Option<String>, Failure> {
-        let (id, target) = target(action);
+        let Some((id, target)) = target(action) else { return Ok(None) };
         let Some(project) = projects.iter().find(|project| project.id.key() == id) else {
             return Ok(None);
         };

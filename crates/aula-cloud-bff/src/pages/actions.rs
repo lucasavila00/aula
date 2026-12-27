@@ -7,8 +7,9 @@ use aula_cloud_contract::{
     ArchiveProject, BranchPath, BuildAction, BuildPath, COMMIT_VIDEO, CloseComment, CloseDraft,
     CreateProject, ProjectErrors, ProjectPath, PublishDraft, RenameDraft, RenameProject,
     RestartBuild, RetryBuild, SetCodeMode, SetLevel, SetShowArchived, SetVisibility, ShowActivity,
-    ShowBuilds, ShowClosedComments, ShowCommits, ShowPeople, ShowProjects, ShowWarnings,
-    StartThread, TextErrors, ThreadChange, VideoQuery, WATCH, WriteComment, WriteMessage, is_page,
+    ShowBuilds, ShowClosedComments, ShowCommits, ShowNarrationUrls, ShowPeople, ShowProjects,
+    ShowWarnings, StartThread, TextErrors, ThreadChange, VideoQuery, WATCH, WriteComment,
+    WriteMessage, is_page,
 };
 use aula_cloud_s2s_contract::{CommitId, NoBuild};
 use aula_cloud_store::activity::Actor;
@@ -22,6 +23,7 @@ use super::builds::{at, build_page, builds_page, project_builds_page};
 use super::changes::version_at;
 use super::drafts::{commits_page, draft_href, draft_page};
 use super::listed::home_page;
+use super::narration_urls::narration_urls_page;
 use super::people::people_page;
 use super::projects::videos_page;
 use super::video::{VideoAt, no_video, video_page};
@@ -380,6 +382,17 @@ pub async fn show_people(
 ) -> Result<Reply, Reply> {
     let page = people_page(&view, body.cursor.as_deref()).await?;
     Ok(page_at(&aula_cloud_contract::PEOPLE, &(), &(), &page))
+}
+
+/// The page of the narration URLs, with another page of its list.
+pub async fn show_narration_urls(
+    _: WebApp,
+    (view, allowed): (View, Allowed),
+    _: Request,
+    body: ShowNarrationUrls,
+) -> Result<Reply, Reply> {
+    let page = narration_urls_page(&view, &allowed, body.cursor.as_deref()).await?;
+    Ok(page_at(&aula_cloud_contract::NARRATION_URLS, &(), &(), &page))
 }
 
 /// The home page of a person with no sign-in, with another page of the listed projects. With no such project, a

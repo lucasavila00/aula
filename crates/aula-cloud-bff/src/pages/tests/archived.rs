@@ -368,6 +368,7 @@ async fn the_agent_of_an_admin_reads_and_nobody_writes() {
         "builds/show",
         "activity/show",
         "people/show",
+        "narration-urls/show",
         "projects/show",
         "people/level",
         "code-mode",

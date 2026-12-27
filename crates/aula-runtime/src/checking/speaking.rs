@@ -61,8 +61,8 @@ impl Checking {
         cache.ok_or_else(ended)
     }
 
-    /// Makes the speech of `videos` that `cache` does not have. `voices` has each prebuilt voice of the videos. A sentence is in the cache when it is complete, so an error or
-    /// a stop loses no other one. With no `server`, each prebuilt voice is that of this computer.
+    /// Makes the speech of `videos` that `cache` does not have. `voices` has each prebuilt voice of the videos. A sentence is
+    /// in the cache when it is complete, so an error or a stop loses no other one. With no `server`, each prebuilt voice is that of this computer.
     pub(super) fn speak(
         &self,
         videos: &[Written],
