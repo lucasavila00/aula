@@ -32,7 +32,7 @@ The two pages share one code: the same components and the same `createApp` of `s
 
 The sound of a player is [dynamic or prebuilt](../../docs/adr/64-a-player-is-dynamic-or-prebuilt.md). Each page has the same data (`PageStart` of `src/page-start.ts`), and one code path for the picture. No code of a video runs in it.
 
-Only a prebuilt page of a video with two or more prebuilt voices has a choice of the narrator. The player keeps a viewer's pick for each video that has the voice. **Use initial** returns to the initial narrator ([Play](../../docs/contracts/build-play.md#play)).
+Only a prebuilt page of a video with two or more prebuilt voices has a choice of the narrator. The player keeps a viewer's pick for each video that has the voice. **Use initial** returns to the initial narrator.
 
 ## A host draws the top bar
 
@@ -69,7 +69,7 @@ article, the slides, all videos and a playlist.
 ## Rules
 
 - The React files use the React Compiler: write no manual `useMemo`, `useCallback` or `memo`. Tailwind classes use the page tokens (`--aula-*`, `PAGE_TOKENS` of `aula-engine`) and the `kumo-*` tokens bound to them only.
-- Each kept `localStorage` key has one shape, and a changed shape changes in place. The player ignores a value that it cannot parse, and keeps the key.
+- Each kept `localStorage` key has one shape. The player ignores a value that it cannot parse, and keeps the key. Until aula v1, a changed shape changes in place. From aula v1, a new shape gets a new key: the players of many releases on one origin share the keys.
 - The build lowers the syntax to the browser list of `packages/aula-player/browsers.ts` and adds core-js polyfills (`virtual:polyfills`). Web APIs get no polyfill. `pnpm check:bundles` runs es-check on the build. `tests/no-dispose.spec.ts` covers a browser with no `Symbol.dispose`.
 - Build it with `pnpm --filter @beff/aula-player build` (`pnpm install` does it too). `aula build` (`crates/aula-runtime/src/checking/building.rs`) writes the files of a site from the list of `crates/aula-site`; `player_page` of that crate fills each page.
 - The build copies the one Tailwind stylesheet of the repository (`generated/app.css` of `aula-ui`) as `assets/app-<hash>.css`; it runs no Tailwind itself.

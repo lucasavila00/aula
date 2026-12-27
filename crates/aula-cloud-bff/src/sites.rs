@@ -31,7 +31,7 @@ pub struct Said {
 impl Said {
     /// The times of its first narrator.
     pub fn starts(&self) -> &Starts {
-        // `speech::check` refuses a video whose first narrator is not a prebuilt voice.
+        // The check of the build refuses a video whose first narrator is not a prebuilt voice.
         &self.voices[&self.narrator]
     }
 }

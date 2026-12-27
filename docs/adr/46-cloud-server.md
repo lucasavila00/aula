@@ -52,13 +52,13 @@ To watch a video and to build a video have different needs:
 | Place | What it has | Backup |
 | --- | --- | --- |
 | Postgres and `data` | What nobody can make again. The git repositories in `data` are the source of truth, and not a cache. | Yes, of the same moment |
-| The bucket | All that a viewer needs. A build can make it again. | None |
+| The bucket | All that a viewer needs. It is the only place of the published videos. | Yes. It can be of a later moment, because an object never changes. |
 | `builds` | Only a cache of what is expensive to make or to download: the asset cache of `aula build-cloud`, with the speech and the CDN files, and the aula programs. All the builds share it. The frontend server never reads it. | None |
 
 - **When `builds` is lost,** no video stops and no data is lost. The next builds only take longer.
-- **When the bucket is lost,** a person clicks **Retry**. The logs of the old builds are then lost.
+- **A published video never goes down.** After a loss of the bucket, a person puts its backup back. Do not write code that repairs or builds again the lost files of the bucket.
 
-This is on purpose: do not move the built videos to `data`, and do not ask for a backup of the bucket or of `builds`.
+Do not move the built videos to `data`.
 
 ## A file never changes
 
@@ -102,4 +102,4 @@ The server gives the list of its voices and the sound of a sentence, and [aula f
 An install has one language, `videoLanguage` of its settings, for all its projects and voices. A company with videos in two languages has two installs.
 
 - For now it can only be English: a server does not start with another value.
-- A build of a project in another language fails before its packages are installed.
+- A build of a project in another language fails in its check, before a sentence is spoken.

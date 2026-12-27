@@ -27,8 +27,8 @@ People share some links of aula-cloud, and other programs keep some of its paths
 | `<app>`          | The origin of the web app: the setting `appUrl` of the install.                                            | `https://videos.example.com`                  |
 | `<address>`      | An address of a project ([Addresses](#addresses)).                                                         | `finance`                                     |
 | `<commit>`       | A commit id: 40 lowercase hexadecimal characters.                                                          | `3f2a…`                                       |
-| `<video>`        | The id of a video (`BuildVideo.id`, `docs/contracts/build-play.md`).                                       | `first-week`                                  |
-| `<playlist>`     | The id of a playlist of the site (`BuildPlaylist.id`, `docs/contracts/build-play.md`).                        | `money`                                       |
+| `<video>`        | The id of a video (`SiteVideo.id`, [`aula-contract`](../../crates/aula-contract/src/lib.rs)).                                       | `first-week`                                  |
+| `<playlist>`     | The id of a playlist of the site (`BuildPlaylist.id`, [`aula-contract`](../../crates/aula-contract/src/lib.rs)).                        | `money`                                       |
 | `<site>`         | The hash of the site file of a build (`docs/contracts/stored-data.md`).                                    | `5d1c…`                                       |
 | `<path>`         | A path in a site, from its root.                                                                           | `first-week/`                                 |
 | `<hash>`         | The name of the speech of one sentence: 64 lowercase hexadecimal characters.                               | `0a7f…`                                       |

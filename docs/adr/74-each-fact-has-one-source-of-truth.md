@@ -25,7 +25,7 @@ aula-cloud has three places for data: git, the bucket and Postgres.
 
 ## Static files are not in Postgres
 
-A row in Postgres costs more than an object in the bucket: it is in each backup, and it makes the database larger forever. A file that never changes gets nothing for that cost. So Postgres has only the facts of a file that a page searches or lists, and the hash of the file.
+A row in Postgres costs more than an object in the bucket: each backup writes it again, and it makes the database larger forever. A file that never changes gets nothing for that cost. So Postgres has only the facts of a file that a page searches or lists, and the hash of the file.
 
 | Postgres has a copy of | Why the file is too slow |
 | --- | --- |

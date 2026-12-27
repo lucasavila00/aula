@@ -3,7 +3,7 @@
 <!-- cargo-rdme start -->
 
 The contract between aula and a host of its videos ([the records](../../docs/contracts/build-play.md)):
-what `aula build` writes, and what a player reads. It is the one source of both sides. A host in Rust
+what `aula build-cloud` writes, and what a player reads. It is the one source of both sides. A host in Rust
 uses the types of this crate, and its program writes them as TypeScript for the CLI and the player.
 
 `pnpm install` and `pnpm build:engine` run the program and write
@@ -25,6 +25,6 @@ uses the types of this crate, and its program writes them as TypeScript for the 
 1. Change the type here.
 2. Run `pnpm install`. `cargo check` and `pnpm check:static` then give an error for each place that does
    not agree with the change.
-3. If the behaviour changes, correct `docs/contracts/build-play.md`. It does not copy the types.
+3. If what a host does with it changes, correct `docs/contracts/build-play.md`. It does not copy the types.
 
 <!-- cargo-rdme end -->
