@@ -89,16 +89,16 @@ const CASES: readonly Case[] = [
   { name: "a new folder", make: nothing, code: 0 },
   ...LOCKFILES.map(([lockfile]) => ({ name: `a folder with ${lockfile}`, make: file(lockfile, ""), code: 0 })),
   {
-    name: "a folder of a repository, by its path",
+    name: "a folder of a project, by its path",
     make: async (folder) => {
       await file("pnpm-lock.yaml", "")(folder);
       await fs.mkdir(path.join(folder, "videos"));
     },
-    args: ["--repository", "videos"],
+    args: ["--project", "videos"],
     code: 0,
   },
   {
-    name: "a repository of another aula version, with an aula.json that does not parse",
+    name: "a project of another aula version, with an aula.json that does not parse",
     make: async (folder) => {
       await file("node_modules/@beff/aula/package.json", '{"version":"0.1.0"}')(folder);
       await file("aula.json", "{")(folder);
@@ -121,7 +121,7 @@ const CASES: readonly Case[] = [
   },
   { name: "no package manager", make: nothing, none: true, code: 1 },
   { name: "a package manager that does not run", make: nothing, mode: 0o644, code: 1 },
-  { name: "a folder that is not there", make: nothing, args: ["--repository", "none"], code: 0 },
+  { name: "a folder that is not there", make: nothing, args: ["--project", "none"], code: 0 },
   { name: "a file in place of the skills", make: file(SKILLS, ""), code: 1 },
   {
     name: "files in place of the folders of the links",
@@ -168,7 +168,7 @@ async function open(folder: string): Promise<void> {
 /** A folder for an install, and a folder of PATH with each package manager as `script`. */
 async function installIn({ make, script, none, mode }: Omit<Case, "name" | "code">) {
   const temp = await temporary();
-  const [folder, bin] = [temp.at("repository"), temp.at("bin")];
+  const [folder, bin] = [temp.at("project"), temp.at("bin")];
   await fs.mkdir(folder);
   await fs.mkdir(bin);
   await make(folder);

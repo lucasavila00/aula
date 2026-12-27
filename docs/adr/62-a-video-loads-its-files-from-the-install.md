@@ -10,7 +10,7 @@ When an install builds a commit, it uses its own address in place of the `cloud`
 
 ## Why
 
-A company that runs an install needs to allow only the install in its network. The repository and its sites do not use another host.
+A company that runs an install needs to allow only the install in its network. The project and its sites do not use another host.
 
 ## Consequences
 

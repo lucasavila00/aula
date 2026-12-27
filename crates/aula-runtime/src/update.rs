@@ -1,6 +1,6 @@
-//! The version of aula in a repository, before a command runs: the aula packages have the version of this program
+//! The version of aula in a project, before a command runs: the aula packages have the version of this program
 //! ([ADR 15](../../docs/adr/15-one-version-of-aula.md)), and npm has no later one. The latest version is kept in the
-//! `node_modules` of the repository for one day.
+//! `node_modules` of the project for one day.
 
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
@@ -37,9 +37,9 @@ fn is_there(files: &dyn Files, path: &Path) -> bool {
     matches!(look(files, path, true), Ok(Some(_)))
 }
 
-/// The first `node_modules/@beff` folder from `repository` upwards.
-fn packages(files: &dyn Files, repository: &Path) -> Option<PathBuf> {
-    let folders = repository.ancestors().map(|folder| folder.join("node_modules/@beff"));
+/// The first `node_modules/@beff` folder from `project` upwards.
+fn packages(files: &dyn Files, project: &Path) -> Option<PathBuf> {
+    let folders = project.ancestors().map(|folder| folder.join("node_modules/@beff"));
     folders.into_iter().find(|folder| is_there(files, folder))
 }
 

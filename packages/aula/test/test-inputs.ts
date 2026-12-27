@@ -1,4 +1,4 @@
-// `@beff/aula/test`: the inputs of a test run (#1461), an English repository with no repository theme. The tests of this
+// `@beff/aula/test`: the inputs of a test run (#1461), an English project with no project theme. The tests of this
 // repository import it. npm does not get it.
 import {
   type AulaChapter,
@@ -12,9 +12,9 @@ import {
 } from "../src/index.ts";
 import { pageEngine } from "aula-engine/test";
 
-/** The inputs of an English repository with no `aula.json` theme. */
+/** The inputs of an English project with no `aula.json` theme. */
 export const EN: VideoInputs = {
-  repositoryTheme: {},
+  projectTheme: {},
   language: "en",
   warningsAreErrors: false,
 };

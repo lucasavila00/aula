@@ -4,7 +4,7 @@
 "@beff/aula-method": patch
 ---
 
-The theme of a kit is in the `theme.ts` of the repository, one time for all the videos. A video imports no theme. It gives only what it changes: `theme: { rules: { "slow-move": "off" } }`.
+The theme of a kit is in the `theme.ts` of the project, one time for all the videos. A video imports no theme. It gives only what it changes: `theme: { rules: { "slow-move": "off" } }`.
 
 ```ts
 // theme.ts

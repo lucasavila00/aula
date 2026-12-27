@@ -17,7 +17,7 @@ use crate::web::contents;
 /// What the program gets with the open project: the name of the module of the code, and its text.
 #[derive(Serialize)]
 struct Input<'a> {
-    declared: &'a aula_site::repository::DeclaredRepository,
+    declared: &'a aula_site::project::DeclaredProject,
     code: Code<'a>,
 }
 
@@ -47,7 +47,7 @@ pub fn run(
 ) -> Result<i32, String> {
     let cwd = State::of(scope).host.env().cwd;
     let out = resolve(&cwd, command.positional.first().map_or("", String::as_str));
-    let folder = resolve(&cwd, command.repository.as_deref().unwrap_or("."));
+    let folder = resolve(&cwd, command.project.as_deref().unwrap_or("."));
     let drawn = draw(scope, entry, command, &folder, &out)?;
     // The type errors are before the errors of the code.
     let state = State::of(scope);

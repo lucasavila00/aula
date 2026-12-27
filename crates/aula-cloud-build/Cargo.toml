@@ -1,6 +1,6 @@
 [package]
 name = "aula-cloud-build"
-description = "The build runner of aula-cloud: makes the site of a commit with the aula program that the repository pins."
+description = "The build runner of aula-cloud: makes the site of a commit with the aula program that the project pins."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

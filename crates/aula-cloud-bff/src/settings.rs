@@ -26,7 +26,7 @@ pub struct Settings {
     pub token_signing_secret: String,
     /// The email of the person who is always an admin, in lower case.
     pub forced_admin: String,
-    /// The language of the repositories that the app builds.
+    /// The language of the projects that the app builds.
     pub video_language: NarrationLanguage,
     /// The database and the bucket.
     pub access: Access,

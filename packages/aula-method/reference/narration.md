@@ -19,11 +19,11 @@ A voice id is `<family>/<speaker>`: the family of its model and the speaker. A v
 - Each field comes from the video, then its playlist, then the theme of `aula.json`. A host can override both for a built site.
 - A voice keeps its id when its model changes. An id that is not in the table is the error `voice-unknown`.
 - `check`, `timeline` and `preview` make no audio. They use the predicted clock ([Arguments](./cli.md#arguments)).
-- A voice of another language than the repository is the error `voice-language`. `aula check` finds it in both fields.
+- A voice of another language than the project is the error `voice-language`. `aula check` finds it in both fields.
 
 ## Languages
 
-The required `language` of the repository's `aula.json` sets the language of every video: `"en"`, `"pt-BR"` or `"es"`. It picks the default voice of the language and its weight file, the G2P and the text of the web app.
+The required `language` of the project's `aula.json` sets the language of every video: `"en"`, `"pt-BR"` or `"es"`. It picks the default voice of the language and its weight file, the G2P and the text of the web app.
 
 | Language | G2P |
 | --- | --- |

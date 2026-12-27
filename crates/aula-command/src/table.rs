@@ -31,8 +31,8 @@ pub struct CommandRow {
     pub description: &'static str,
 }
 
-/// The option that each command of a repository takes. Only the help has it, not the usage line.
-pub const REPOSITORY: &str = "--repository";
+/// The option that each command of a project takes. Only the help has it, not the usage line.
+pub const PROJECT: &str = "--project";
 
 /// The options that the program takes out of the arguments (crates/aula-cli/src/isolation.rs). Only the help has them.
 pub const ISOLATION: (&str, &str) = (
@@ -59,7 +59,7 @@ const CHAPTER_LINE: Argument = Argument {
 /// The options, in the order of the usage lines.
 pub const OPTIONS: &[OptionRow] = &[
     OptionRow {
-        name: "--repository",
+        name: "--project",
         value: Some("<folder>"),
         choices: &[],
         about: "read the aula.json of this folder (default: the current folder)",
@@ -162,7 +162,7 @@ pub const COMMANDS: &[CommandRow] = &[
         }],
         options: &["--video", "--json"],
         summary: "The gate: every check that draws no frames, on each video.",
-        description: "The gate: every check that draws no frames, on each video in order. Each finding prints one time, with its fix once; a note is a finding with the severity note. A playlist prints its progress on stderr when stderr is a terminal, and its videos print in repository order at the end. A run that is not clean ends with one next: line. With --video <id>, it checks only that video, loaded from its playlist, so the theme of the playlist applies, and chapters are allowed with it; with no --video, a playlist is checked every video, with no chapters.",
+        description: "The gate: every check that draws no frames, on each video in order. Each finding prints one time, with its fix once; a note is a finding with the severity note. A playlist prints its progress on stderr when stderr is a terminal, and its videos print in project order at the end. A run that is not clean ends with one next: line. With --video <id>, it checks only that video, loaded from its playlist, so the theme of the playlist applies, and chapters are allowed with it; with no --video, a playlist is checked every video, with no chapters.",
     },
     CommandRow {
         name: CommandName::Timeline,
@@ -196,7 +196,7 @@ pub const COMMANDS: &[CommandRow] = &[
         }],
         options: &[],
         summary: "One picture from a few lines of code on stdin: an icon or a component alone.",
-        description: "One picture from a few lines of code on stdin: an icon or a component alone, before a chapter uses it. The code is a module whose default export is a function that gives one object: export default () => m.Circle(). m comes from @beff/aula, and a path in an import starts at the current folder. The picture is a full frame with the theme of the repository. The command prints the path of the picture, and writes no other file. It needs no video. For example: aula draw scale.png < sketch.ts.",
+        description: "One picture from a few lines of code on stdin: an icon or a component alone, before a chapter uses it. The code is a module whose default export is a function that gives one object: export default () => m.Circle(). m comes from @beff/aula, and a path in an import starts at the current folder. The picture is a full frame with the theme of the project. The command prints the path of the picture, and writes no other file. It needs no video. For example: aula draw scale.png < sketch.ts.",
     },
     CommandRow {
         name: CommandName::Export,
@@ -221,7 +221,7 @@ pub const COMMANDS: &[CommandRow] = &[
         ],
         options: &["--narrator-url"],
         summary: "Make the missing speech of a site.",
-        description: "Check each hash and write the speech of one sentence per hash. Give --narrator-url <url> for the host speech service. This command needs no repository.",
+        description: "Check each hash and write the speech of one sentence per hash. Give --narrator-url <url> for the host speech service. This command needs no project.",
     },
     CommandRow {
         name: CommandName::Mix,

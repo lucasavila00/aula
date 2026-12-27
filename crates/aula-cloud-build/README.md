@@ -2,7 +2,7 @@
 
 <!-- cargo-rdme start -->
 
-The build runner of aula-cloud: makes the site of a commit with the aula program that the repository
+The build runner of aula-cloud: makes the site of a commit with the aula program that the project
 pins.
 
 It is a separate crate because it is only the build. It has no HTTP server, no database and no queue:
@@ -48,10 +48,10 @@ A report has the time of each step, by the name that the web app shows.
 | --- | --- |
 | `git checkout` | Writes the files of the commit in the work folder. |
 | `npm ci` | Gets each package of `package-lock.json` from npm, checks its `integrity` and unpacks it. There is no npm and no Node, and no install script runs. |
-| `aula program` | Gets the program of the version from its npm package and checks the `integrity` of the registry. It never takes the program from the packages of the repository. The server keeps each program: a second build of the same version downloads nothing. A program that is not there is downloaded again. |
+| `aula program` | Gets the program of the version from its npm package and checks the `integrity` of the registry. It never takes the program from the packages of the project. The server keeps each program: a second build of the same version downloads nothing. A program that is not there is downloaded again. |
 | `aula check`, `aula build` | Runs `aula build`. The program gives the time of the two parts. |
 | `narration` | Runs `aula narrate`. |
-| `aula mix` | Runs `aula mix` in the repository, with a copy of the speech of the server. |
+| `aula mix` | Runs `aula mix` in the project, with a copy of the speech of the server. |
 
 ### The lines
 
@@ -71,9 +71,9 @@ never share this folder.
 
 `aula build` and `aula mix` run the code of the videos. The runner starts them as child processes with an empty
 environment, and with `--isolation sandbox --cloud <origin of the server>`. The code then reaches the folder of the
-repository, the temporary folder of the command and that origin, and nothing else. It also reads the asset cache of
+project, the temporary folder of the command and that origin, and nothing else. It also reads the asset cache of
 the build, which only aula itself writes ([ADR 45](../../docs/adr/45-files-of-the-cli-and-the-cloud.md)).
-So the folders that these commands write are in the folder of the repository: `dist`, `aula-thumbnails` and
+So the folders that these commands write are in the folder of the project: `dist`, `aula-thumbnails` and
 `aula-mix`. The runner removes what a commit has there.
 
 Native code of aula writes the files that come back, and gives each file of `aula mix` the SHA-256 of its bytes as its

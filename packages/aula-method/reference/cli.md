@@ -4,8 +4,8 @@ The `aula` command is in `@beff/aula-cli`. Run it as `npx aula <command>`. `aula
 
 ## Arguments
 
-- The repository is the current folder. Its `aula.json` names the entry module, the theme module and the narration language: `{ "entry": "./video.ts", "theme": "./theme.ts", "language": "en" }`. The language is `en`, `pt-BR` or `es`. The optional `"warningsAreErrors": true` makes each warning of each video an error ([Exit codes](#exit-codes)). The optional `"cloud": "https://videos.example.com"` names an aula-cloud install: aula downloads the voice files from it, and the pages of a site load them from it. A build of the install uses the address of the install and not this value. Each video then needs a [`linkId`](./api.md#the-video-aulavideo). A missing or unknown field is `bad-aula-json`. `entry` and `theme` are relative paths ([The theme](./kits.md#the-theme-of-the-repository-and-the-two-contracts)).
-- `--repository <folder>` reads the `aula.json` of `<folder>` in place of the current folder.
+- The project is the current folder. Its `aula.json` names the entry module, the theme module and the narration language: `{ "entry": "./video.ts", "theme": "./theme.ts", "language": "en" }`. The language is `en`, `pt-BR` or `es`. The optional `"warningsAreErrors": true` makes each warning of each video an error ([Exit codes](#exit-codes)). The optional `"cloud": "https://videos.example.com"` names an aula-cloud install: aula downloads the voice files from it, and the pages of a site load them from it. A build of the install uses the address of the install and not this value. Each video then needs a [`linkId`](./api.md#the-video-aulavideo). A missing or unknown field is `bad-aula-json`. `entry` and `theme` are relative paths ([The theme](./kits.md#the-theme-of-the-project-and-the-two-contracts)).
+- `--project <folder>` reads the `aula.json` of `<folder>` in place of the current folder.
 - `<chapter>` is the number of the chapter in the chapter list of the page: `1` is the first item of `chapters`, and `0` is the title card. A command loads only the chapters that it names.
 - On a playlist, `timeline`, `preview` and `export` need `--video <id>`.
 
@@ -33,7 +33,7 @@ npx aula check 3 --isolation process
 
 ### The level `sandbox`
 
-It is for a repository that you do not trust. The code gets this:
+It is for a project that you do not trust. The code gets this:
 
 | What | What the code can use |
 | --- | --- |
@@ -45,18 +45,18 @@ It is for a repository that you do not trust. The code gets this:
 | Time | 15 minutes. Then the command ends. |
 
 - The asset cache cannot be in the current folder, and the current folder cannot be in it: the command then ends with an error.
-- The packages of the repository must be in the current folder. A package that is a link to another folder (a pnpm workspace) is not found.
-- `build` writes the site outside the repository, and the site must be in the current folder. Run the command in the folder that has the two:
+- The packages of the project must be in the current folder. A package that is a link to another folder (a pnpm workspace) is not found.
+- `build` writes the site outside the project, and the site must be in the current folder. Run the command in the folder that has the two:
 
 ```sh
-npx aula build site --repository repo --isolation sandbox
+npx aula build site --project videos --isolation sandbox
 ```
 
 V8, the JavaScript engine, keeps the code inside. A defect of V8 can let it out.
 
 ### `--cloud <origin>`
 
-The commands that run the code of a video, and `narrate`, get the voice files from this aula-cloud install, and not from the `cloud` of `aula.json`. The value is a scheme and a host, with no path: `https://videos.example.com`. A repository in the sandbox whose `aula.json` has a `cloud` needs this option: the person decides which address the code reaches, and not the repository.
+The commands that run the code of a video, and `narrate`, get the voice files from this aula-cloud install, and not from the `cloud` of `aula.json`. The value is a scheme and a host, with no path: `https://videos.example.com`. A project in the sandbox whose `aula.json` has a `cloud` needs this option: the person decides which address the code reaches, and not the project.
 
 ### The background process
 
@@ -82,7 +82,7 @@ The first command starts the background process. It ends 10 minutes after the la
 - A failed step does not stop the other steps. Each failed step is an `install-failed` error with the path, the reason and what to do next. The exit code is then 1.
 - `--dry-run` prints each step that it would do, and changes nothing. It gives the same errors and the same exit code.
 
-## Repository layout
+## Project layout
 
 Each file that a video uses is in the folder of `aula.json`, or in a folder below it: the videos, the chapters, the shared code, the theme, the pictures and the other files.
 
@@ -94,11 +94,11 @@ Each file that a video uses is in the folder of `aula.json`, or in a folder belo
 
 An import of a package gives a kit or a method. aula loads only ES modules and TypeScript: a CommonJS package is the error `module-error` at its import. Use a package that has ES modules.
 
-No setting turns off the error `import-outside`. Move the file into the folder. When two repositories need the same file, each has its own copy. `entry` and `theme` of `aula.json` also name files in the folder (`bad-entry`).
+No setting turns off the error `import-outside`. Move the file into the folder. When two projects need the same file, each has its own copy. `entry` and `theme` of `aula.json` also name files in the folder (`bad-entry`).
 
 ### The layout of the method
 
-The method has one layout for a repository. The rules `repository-layout` and `repository-import` of the method report each module or import that is not in it, and the rule `file-names` reports each code file whose name is not in `kebab-case`. The theme sets the severity of each rule and the styles of the names. Refer to [Rules of the repository](kits.md#rules-of-the-repository).
+The method has one layout for a project. The rules `project-layout` and `project-import` of the method report each module or import that is not in it, and the rule `file-names` reports each code file whose name is not in `kebab-case`. The theme sets the severity of each rule and the styles of the names. Refer to [Rules of the project](kits.md#rules-of-the-project).
 
 ```text
 finance/
@@ -112,18 +112,18 @@ finance/
     └── assets.ts  chart.svg    the other files of the video
 ```
 
-- The module of a video is `<id>/index.ts`. A chapter module is a file directly in the folder of its video (`repository-layout`).
-- Each other module of the repository is in a video folder or in `shared/`, or is the entry or the theme (`repository-layout`).
-- A file of a video imports only its own folder, `shared/` and packages. `shared/` and the theme import only `shared/` and packages (`repository-import`).
-- A repository of one video with no folders (`aula.json` beside the chapters) gets no warning for this layout. The rules start when the entry is a playlist or a library.
-- These two rules read only the modules that the entry, the theme or a video loads. A module of a package is not a module of the repository. `file-names` checks each code file, also one that no module imports.
+- The module of a video is `<id>/index.ts`. A chapter module is a file directly in the folder of its video (`project-layout`).
+- Each other module of the project is in a video folder or in `shared/`, or is the entry or the theme (`project-layout`).
+- A file of a video imports only its own folder, `shared/` and packages. `shared/` and the theme import only `shared/` and packages (`project-import`).
+- A project of one video with no folders (`aula.json` beside the chapters) gets no warning for this layout. The rules start when the entry is a playlist or a library.
+- These two rules read only the modules that the entry, the theme or a video loads. A module of a package is not a module of the project. `file-names` checks each code file, also one that no module imports.
 
 ## check
 
-- It checks each video of the repository, or the one that `--video` names.
-- With `--video`, aula reads the files of that video and the `index.ts` of each video, and no other chapter. The rules of the repository read only the files that the entry, the theme and that video load, and say nothing about another file. A check with no `--video` reads all of them.
+- It checks each video of the project, or the one that `--video` names.
+- With `--video`, aula reads the files of that video and the `index.ts` of each video, and no other chapter. The rules of the project read only the files that the entry, the theme and that video load, and say nothing about another file. A check with no `--video` reads all of them.
 - With chapter numbers, it loads and runs only those chapters. Another chapter can be half-written.
-- A clean video in a repository of more than one video prints no line. The last line gives the totals: `<name>: N videos, N errors, M warnings, T open moves, N notes`. The count line of one video is `<id>: N errors, M warnings, T open moves, N notes`.
+- A clean video in a project of more than one video prints no line. The last line gives the totals: `<name>: N videos, N errors, M warnings, T open moves, N notes`. The count line of one video is `<id>: N errors, M warnings, T open moves, N notes`.
 - A run that is not clean ends with one `next:` line. With an error, it gives `aula check --video <id>` to fix the first error of each file. With a warning, a note or an open move, it gives `aula timeline --video <id>`.
 - An open move (a `show` with no function) is a hold. It is not a finding.
 - The core has only error rules. The style warnings come from the rules of the theme (`method` of `@beff/aula-method`, [Kits](./kits.md#editorial-rules)).
@@ -171,7 +171,7 @@ EOF
 
 - The code is a module. Its default export is a function that gives one object: `m.VGroup(a, b)` for more.
 - The code can import the files of the videos and the kit. A path starts at the current folder.
-- The picture is a full frame with the theme of the repository (`theme` of `aula.json`), so each object has its real size. The part of a theme that a video or a playlist adds is not in it.
+- The picture is a full frame with the theme of the project (`theme` of `aula.json`), so each object has its real size. The part of a theme that a video or a playlist adds is not in it.
 - It needs no script and no narration, and it loads no video. It checks the types of the code. An error names the file `<stdin>.ts`, with the line of the code.
 - It prints the path of the picture. It writes no other file, and does not change the code of the video.
 - `<<'EOF'`, with the quotes, keeps each backtick and each `$` of the code. A file works too: `aula draw scale.png < sketch.ts`.
@@ -193,7 +193,7 @@ Open the picture with your image tool.
 
 - It writes a site: the videos as static files for any host.
 - It runs `check` first. An error writes no file and exits with 1.
-- The output folder must be outside the repository.
+- The output folder must be outside the project.
 - To show the site to a person on this computer, serve the folder with a static file server ([Watch](../METHOD.md#watch)).
 - With `--copy-cdn`, the site holds the voice of aula for the language and the music stems that the videos use, each at `aula-cdn/<key>`. With `--prebuilt`, the site holds none of these files.
 - The site has what each chapter draws, saved in `aula-mix/`. The page only paints it: it loads no engine and does not run the code of the video.
@@ -206,11 +206,11 @@ With `--for-server <file>`, the command makes the site for a server: the site ha
 
 ## narrate
 
-A host runs `aula narrate <list.json> <folder> --narrator-url <url>` with the same version of aula that made the site. Each entry gives the voice id, the text of one sentence and its hash. The command checks all hashes before it writes the speech of a sentence at `<folder>/<hash>`. It speaks the voice of aula itself. It asks the server at `<url>` for the speech of each other voice, and finds the time of each word. It needs no repository.
+A host runs `aula narrate <list.json> <folder> --narrator-url <url>` with the same version of aula that made the site. Each entry gives the voice id, the text of one sentence and its hash. The command checks all hashes before it writes the speech of a sentence at `<folder>/<hash>`. It speaks the voice of aula itself. It asks the server at `<url>` for the speech of each other voice, and finds the time of each word. It needs no project.
 
 ## mix
 
-A host runs `aula mix <speech> <out>` in the repository, after `narrate`. `<speech>` is a folder with the speech of each sentence. The command writes the scene and the final sound of each chapter by each prebuilt voice, the times of each video, and `mix.json`, the record of these files for the host. It makes no speech: a speech that is not there is an error.
+A host runs `aula mix <speech> <out>` in the project, after `narrate`. `<speech>` is a folder with the speech of each sentence. The command writes the scene and the final sound of each chapter by each prebuilt voice, the times of each video, and `mix.json`, the record of these files for the host. It makes no speech: a speech that is not there is an error.
 
 ## Files
 

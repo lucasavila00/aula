@@ -1,4 +1,4 @@
-# ADR 16: A repository stays module-based; a lazy part is a dynamic `import()`
+# ADR 16: A project stays module-based; a lazy part is a dynamic `import()`
 
 ## Context
 
@@ -9,7 +9,7 @@ The thumbnail of a video and each of its chapters are separate parts. An error i
 - aula is module-based: an `aula.json`, an entry module and what it imports. No folder is scanned, and no file is found by its name.
 - A lazy part is a field of type `Lazy<T> = () => Promise<{ readonly default: T }>`. The author writes `() => import("./file.ts")`. The chapters and the thumbnail of a video are lazy parts.
 - **The `aula` program loads each file when an import asks for it** ([load.rs](../../crates/aula-runtime/src/load.rs)). It finds the file, reads it, removes the types with [oxc](https://oxc.rs) and gives V8 the JavaScript. It writes no file. The time to load one chapter does not grow with the number of the other chapters.
-- An error of a module (a syntax error, an import of a file that is not there) is an error of the part that loads it. In a module that loads with the entry, it stops the repository. The error is at its place in the file of the author.
+- An error of a module (a syntax error, an import of a file that is not there) is an error of the part that loads it. In a module that loads with the entry, it stops the project. The error is at its place in the file of the author.
 - One loader, `resolveChapters`, calls the thunks of a video and checks its chapters. An entry that can ask for the chapters of a video more than one time calls it through a keyed lazy of its scope ([ADR 17](17-lazy-scope.md)), so they load one time, when a step needs them.
 - One check, `chapter-static-import`, reads which modules loaded, and draws nothing. From the entry and each thumbnail module, it follows the `import` statements. A chapter module that it reaches stops the build, at the chapter. So a chapter that comes in with an `import` statement, or a thunk that wraps one (`() => Promise.resolve({ default: chapter })`), is an error.
 

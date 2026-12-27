@@ -60,20 +60,20 @@ import { FIXTURES_SITE } from "../sites.ts";
 // The app is the OAuth server of the MCP clients, and a real Keycloak (Docker, the
 // realm of ../keycloak/) is its sign-in: a client registers, signs in, calls a tool, refreshes
 // its token and calls again, and a refresh fails once the session at Keycloak ended.
-// With no route to aula's host, the CLI of this checkout checks a repository whose
+// With no route to aula's host, the CLI of this checkout checks a project whose
 // aula.json has the app as its `cloud`, and downloads its hosted files from the app. Then real
-// `git` pushes a repository of two videos of the fixtures (npm ci gets the packed aula and CLI
+// `git` pushes a project of two videos of the fixtures (npm ci gets the packed aula and CLI
 // from the fake npm registry) to branches with the clone command of `remote`, whose token is in an Authorization
 // header and not in the URL. Each push is built: the test plays a preview link
-// of `list`, sees the errors of a broken commit and of a repository of another language, the card of `show` in a host of MCP Apps
+// of `list`, sees the errors of a broken commit and of a project of another language, the card of `show` in a host of MCP Apps
 // (../mcp-host.ts: Open plays the commit), and Publish of the web app (no MCP tool publishes): each
 // publish adds one squash commit to main, a version whose message parses (ADR 31), with the draft
 // and its reviewed base. Git only grows: the guard refuses a force push,
-// a deletion, a push of more than one ref, a push to a taken draft branch and a second draft with one commit. A second repository of one video, "onboarding", is
-// built and published too. The web app signs in at Keycloak, creates a repository, lists the
-// published videos of each repository, plays a video in a frame, shows a draft (a commit's builds,
+// a deletion, a push of more than one ref, a push to a taken draft branch and a second draft with one commit. A second project of one video, "onboarding", is
+// built and published too. The web app signs in at Keycloak, creates a project, lists the
+// published videos of each project, plays a video in a frame, shows a draft (a commit's builds,
 // its build, its code diff, the links of its video and of the video of main), retries a build, publishes a
-// draft (the History tab lists the version), closes a draft and archives a repository. The test
+// draft (the History tab lists the version), closes a draft and archives a project. The test
 // keeps to the flow of the app: the tests of the crates check the parts (the access to a site, the
 // diff of two snapshots, the limit messages), the Storybook the pages,
 // and the player tests the playback. Only in Chromium: the other browsers play the same player in
@@ -90,7 +90,7 @@ const VERSION = String(
   Reflect.get(Object(JSON.parse(readFileSync(join(ROOT, "packages/aula/package.json"), "utf8"))), "version"),
 );
 
-/** The voice of the test repositories, which the speech server speaks. */
+/** The voice of the test projects, which the speech server speaks. */
 const VOICE = { id: "phonon/hugh", name: "Hugh" } as const;
 
 /** The voice of aula, which `aula narrate` speaks with no speech server. */
@@ -289,7 +289,7 @@ const retryCall = { jsonrpc: "2.0", id: 404, method: "tools/call", params: { nam
 for (const target of [intruder["parent"], intruder["parent"]?.parent, intruder["top"]]) target?.postMessage?.(retryCall, "*");
 `;
 
-/** The entry of the repository "finance": a playlist of two videos. */
+/** The entry of the project "finance": a playlist of two videos. */
 const FINANCE = [
   'import { AulaPlaylist } from "@beff/aula";',
   'import twoColumns from "./two-columns/index.ts";',
@@ -299,7 +299,7 @@ const FINANCE = [
   "",
 ].join("\n");
 
-/** The entry of the repository "onboarding": one video, two-columns-short with another title. */
+/** The entry of the project "onboarding": one video, two-columns-short with another title. */
 const ONBOARDING = 'import video from "./two-columns-short/index.ts";\n\nexport default video;\n';
 
 /** A theme module whose rule `test-pace` gives `count` warnings for each chapter. */
@@ -346,52 +346,52 @@ function keyOfVoice(id: string): string {
 const playerAulaOf = (player: string): string =>
   new RegExp(`^${APP}/aula-npm/(\\d+\\.\\d+\\.\\d+)/lite-[0-9a-f]{8}\\.html$`).exec(player)?.[1] ?? "";
 
-/** Writes the package-lock.json of the package.json in `repository`, from the npm registry `registry`. */
-const writeLock = (repository: string, registry: string) =>
+/** Writes the package-lock.json of the package.json in `project`, from the npm registry `registry`. */
+const writeLock = (project: string, registry: string) =>
   // Not `run`: the fake registry answers from this process.
   promisify(execFile)("npm", ["install", "--package-lock-only", "--no-audit", "--no-fund", "--registry", registry], {
-    cwd: repository,
+    cwd: project,
     timeout: 180_000,
   });
 
-/** The `linkId` of the video `video` in the repository `name`. */
+/** The `linkId` of the video `video` in the project `name`. */
 const linkIdOf = (name: string, video: string): string =>
   createHash("sha256").update(`${name}/${video}`).digest().subarray(0, 16).toString("base64url");
 
-/** The link of the published video `video` of the repository `name`. */
+/** The link of the published video `video` of the project `name`. */
 const publishedOf = (name: string, video: string): string => `${APP}/v/${linkIdOf(name, video)}`;
 
 /** The link of the published video `video` of the project "finance". */
 const published = (video: string): string => publishedOf("finance", video);
 
-/** Writes the `linkId` of the video `video` of the repository `name` in its module, on the line of its `id`. */
-async function writeLinkId(repository: string, name: string, video: string): Promise<void> {
-  const module = join(repository, video, "index.ts");
+/** Writes the `linkId` of the video `video` of the project `name` in its module, on the line of its `id`. */
+async function writeLinkId(project: string, name: string, video: string): Promise<void> {
+  const module = join(project, video, "index.ts");
   const id = `id: "${video}",`;
   const text = await readFile(module, "utf8");
   await writeFile(module, text.replace(id, `${id} linkId: "${linkIdOf(name, video)}",`));
 }
 
-/** A repository `name` in `folder` of the videos of the fixtures two-columns and two-columns-short,
+/** A project `name` in `folder` of the videos of the fixtures two-columns and two-columns-short,
  * with the entry `entry` and the voice `VOICE`, and its package-lock.json, whose aula and CLI are those
  * of this checkout, from the npm registry of `cloud` (their integrity in the lock file pins them): what Claude
  * pushes. Gives its folder. */
-async function testRepository(folder: string, cloud: Cloud, name: string, entry: string): Promise<string> {
-  const repository = join(folder, `${name}-repository`);
+async function testProject(folder: string, cloud: Cloud, name: string, entry: string): Promise<string> {
+  const project = join(folder, `${name}-project`);
   for (const video of ["two-columns", "two-columns-short"]) {
-    await copiedFixture(video, join(repository, video), join(repository, "shared/example-kit"));
-    await writeLinkId(repository, name, video);
+    await copiedFixture(video, join(project, video), join(project, "shared/example-kit"));
+    await writeLinkId(project, name, video);
   }
-  // aula-cloud builds only a repository that sets cloud.
+  // aula-cloud builds only a project that sets cloud.
   await writeFile(
-    join(repository, "aula.json"),
+    join(project, "aula.json"),
     `{\n  "entry": "./index.ts",\n  "theme": "./theme.ts",\n  "language": "en",\n  "cloud": "${APP}"\n}\n`,
   );
   await writeFile(
-    join(repository, "theme.ts"),
+    join(project, "theme.ts"),
     `const theme = {narration:{narrator:"${VOICE.id}"}};\nexport default theme;\n`,
   );
-  await writeFile(join(repository, "index.ts"), entry);
+  await writeFile(join(project, "index.ts"), entry);
   const manifest = {
     name,
     private: true,
@@ -401,12 +401,12 @@ async function testRepository(folder: string, cloud: Cloud, name: string, entry:
       "@beff/aula-cli": VERSION,
     },
   };
-  await writeFile(join(repository, "package.json"), JSON.stringify(manifest, null, 2) + "\n");
-  await writeFile(join(repository, ".gitignore"), "node_modules/\n");
-  await writeLock(repository, cloud.npm.url);
+  await writeFile(join(project, "package.json"), JSON.stringify(manifest, null, 2) + "\n");
+  await writeFile(join(project, ".gitignore"), "node_modules/\n");
+  await writeLock(project, cloud.npm.url);
   // A file of 2 MiB that does not compress: a push over 1 MiB.
-  await writeFile(join(repository, "recording.bin"), randomBytes(2 * 1024 * 1024));
-  return repository;
+  await writeFile(join(project, "recording.bin"), randomBytes(2 * 1024 * 1024));
+  return project;
 }
 
 /** The postinstall script of the branch `own-player` (the server runs no script of npm): its wrapper of
@@ -565,8 +565,8 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
   await cloud.npm.publish(aulaTgz);
   const cliManifest = await cloud.npm.publish(cliTgz);
   for (const program of programs) await cloud.npm.publish(program);
-  const source = await testRepository(temp.path, cloud, "finance", FINANCE);
-  const onboardingSource = await testRepository(temp.path, cloud, "onboarding", ONBOARDING);
+  const source = await testProject(temp.path, cloud, "finance", FINANCE);
+  const onboardingSource = await testProject(temp.path, cloud, "onboarding", ONBOARDING);
   const short = join(onboardingSource, SHORT);
   await writeFile(short, (await readFile(short, "utf8")).replace("say`Two Columns Short`", "say`Your First Week`"));
 
@@ -708,14 +708,14 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     expect(text).toContain(from);
     await writeFile(join(work, path), text.replace(from, to));
   };
-  /** The line of `list` of a branch of a repository: its commit, then its links, its errors or
+  /** The line of `list` of a branch of a project: its commit, then its links, its errors or
    * `building`. */
-  const listed = async (repository: string, name: string): Promise<string> => {
+  const listed = async (project: string, name: string): Promise<string> => {
     const { text } = await tool(bearer, "list", {});
     const all = text.split("\n");
-    const start = all.findIndex((line) => line.includes(` (${repository}): `) && !line.startsWith(" "));
+    const start = all.findIndex((line) => line.includes(` (${project}): `) && !line.startsWith(" "));
     if (start === -1) return "";
-    // The lines of the repository: up to the next line that is not indented (the next repository).
+    // The lines of the project: up to the next line that is not indented (the next project).
     const next = all.slice(start + 1).findIndex((line) => !line.startsWith(" "));
     const lines = all.slice(start + 1, next === -1 ? all.length : start + 1 + next);
     const at = lines.findIndex((line) =>
@@ -728,7 +728,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
   };
   const preview = (name: string, video: string) =>
     `${APP}/projects/finance/commit/${commits[name] ?? ""}/videos/${video}`;
-  /** The second repository, of one video, and the commit of its branch. */
+  /** The second project, of one video, and the commit of its branch. */
   const onboarding = join(temp.path, "onboarding");
   let firstWeek = "";
   /** The ids of the two projects: only the database and the files have them. */
@@ -766,7 +766,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
   });
 
   await step(
-    "remote makes a repository; a branch push goes through, also one over 1 MiB, and list shows it at once",
+    "remote makes a project; a branch push goes through, also one over 1 MiB, and list shows it at once",
     async () => {
       expect((await tool(bearer, "list", {})).text).toContain("no project yet");
       expect((await tool(bearer, "remote", { address: "../finance" })).refused).toBe(true);
@@ -780,7 +780,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       expect(gitOk(work, "remote", "get-url", "origin")).not.toContain(remote.token);
       expect(gitOk(work, "config", "user.name")).toBe("alice@example.com");
       expect(gitOk(work, "config", "user.email")).toBe("alice@example.com");
-      // The repository with recording.bin (2 MiB): over 1 MiB, git sends a
+      // The project with recording.bin (2 MiB): over 1 MiB, git sends a
       // probe request first (its body is only a flush, 0000).
       await cp(source, work, { recursive: true });
       gitOk(work, "switch", "-c", "maria/two-columns");
@@ -821,7 +821,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       const fetched = git(work, "fetch", "origin");
       expect(fetched.status).not.toBe(0);
       expect(fetched.output).toContain(message);
-      // The token of another repository.
+      // The token of another project.
       const onboardingToken = (await remoteGit(bearer, "onboarding")).token;
       gitOk(work, "config", `http.${APP}/git/.extraHeader`, `Authorization: Bearer ${onboardingToken}`);
       expect(git(work, "push", "origin", "HEAD:refs/heads/wrong-token").output).toContain(message);
@@ -901,7 +901,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
   });
 
   await step("each push starts a build", async () => {
-    // A second repository, of one video: its build runs with those of finance. Its folder has the
+    // A second project, of one video: its build runs with those of finance. Its folder has the
     // source and no git repository, as after `aula install`: only the commands of remote push it.
     const remote = await remoteGit(bearer, "onboarding");
     onboardingId = await idOf("onboarding");
@@ -928,7 +928,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       await edit(COLUMNS, "music: false", music);
       await edit(CHAPTER, "export default AulaChapter(", `${intruder(`finance@${base}/1`)}export default AulaChapter(`);
     });
-    // The other video of the repository has more than two pages of warnings on the page of the build.
+    // The other video of the project has more than two pages of warnings on the page of the build.
     await branch("broken", base, async () => {
       await edit(
         CHAPTER,
@@ -939,7 +939,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     });
     await branch("warned", base, () => writeFile(join(work, "theme.ts"), warningTheme(1)));
     await branch("portuguese", base, () => edit("aula.json", '"language": "en"', '"language": "pt-BR"'));
-    // Code of the repository changes the player files of its site.
+    // Code of the project changes the player files of its site.
     await branch("own-player", base, async () => {
       await writeFile(join(work, "own-install.cjs"), OWN_PLAYER_INSTALL);
       await edit(
@@ -962,7 +962,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
         await writeLock(work, cloud.npm.url);
       });
     }
-    // A repository that names no voice: its narrator is the voice of aula.
+    // A project that names no voice: its narrator is the voice of aula.
     await branch("george", base, () => writeFile(join(work, "theme.ts"), "export default {};\n"));
     await branch("two-voices", base, () =>
       edit("theme.ts", `"${VOICE.id}"`, `"${VOICE.id}",prebuiltVoices:["${VOICE.id}","${GEORGE.id}"]`),
@@ -970,11 +970,11 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await branch("other-language", base, () =>
       edit("theme.ts", `narrator:"${VOICE.id}"`, 'prebuiltVoices:["aula/george","aula/dora-pt"]'),
     );
-    // aula-cloud builds only a repository whose aula.json sets cloud.
+    // aula-cloud builds only a project whose aula.json sets cloud.
     await branch("no-cloud", base, () => edit("aula.json", `,\n  "cloud": "${APP}"`, ""));
     // The voices of the tests fail a text with the word xyzzy.
     await branch("mute", base, () => edit(CHAPTER, "say`it owes deposits.`", "say`it owes xyzzy deposits.`"));
-    // A repository with no aula, whose package.json has a script of npm.
+    // A project with no aula, whose package.json has a script of npm.
     await branch("no-cli", base, async () => {
       const bare = { name: "finance", private: true, scripts: { preinstall: `echo "${NPM_SCRIPT}"` } };
       await writeFile(join(work, "package.json"), JSON.stringify(bare, null, 2) + "\n");
@@ -1019,7 +1019,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await expect
       .poll(
         async () => {
-          const lines = await Promise.all(names.map(([repository, name]) => listed(repository, name)));
+          const lines = await Promise.all(names.map(([project, name]) => listed(project, name)));
           const now = lines.filter((line) => line.includes(": building"));
           building.push(...now);
           return now;
@@ -1122,7 +1122,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     expect([...new Set(spoken.map((call) => call.voice))]).toEqual([VOICE.id]);
     // The host refuses another language before the check.
     const portuguese = await listed("finance", "portuguese");
-    expect(portuguese).toContain("the repository is in pt-BR: this install builds repositories in en");
+    expect(portuguese).toContain("the project is in pt-BR: this install builds projects in en");
     expect(portuguese).toMatch(/\) at git checkout\n/);
     const noVersion = await listed("finance", "no-version");
     const program = `${cloud.npm.url}/@beff/aula-cli-linux-x64`;
@@ -1138,7 +1138,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     expect(badVersion).toContain("the version of the installed @beff/aula-cli is not x.y.z");
     expect(badVersion).toMatch(/\) at npm ci\n/);
     expect(cloud.npm.requests.filter((one) => one.includes(".."))).toEqual([]);
-    // Each file of the player is the file of npm's package, also for the video of the repository that changed
+    // Each file of the player is the file of npm's package, also for the video of the project that changed
     // them.
     const ownPlayer = await frameUrlOf(preview("own-player", "two-columns"), session);
     const ownPage = await fetch(ownPlayer, { headers: { Cookie: `aula-session=${session}` } });
@@ -1167,9 +1167,9 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
   });
 
   await step(
-    "with no route to aula's host, a repository whose cloud is the app checks with the hosted files of the app",
+    "with no route to aula's host, a project whose cloud is the app checks with the hosted files of the app",
     async () => {
-      // A repository of two-columns whose aula.json names the app as its cloud, with the packages of the
+      // A project of two-columns whose aula.json names the app as its cloud, with the packages of the
       // fixtures, and an empty asset cache: the CLI must download the voice weights.
       const root = join(temp.path, "cloud-root");
       await copiedFixture("two-columns", join(root, "two-columns"), join(root, "shared/example-kit"));
@@ -1213,10 +1213,10 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     },
   );
 
-  await step("a repository with no aula fails, and no script of npm runs", async () => {
+  await step("a project with no aula fails, and no script of npm runs", async () => {
     // The tests of crates/aula-cloud-build check what the code of a video reaches.
     const noCli = await listed("finance", "no-cli");
-    expect(noCli).toContain("the repository has no @beff/aula-cli: add it to package.json");
+    expect(noCli).toContain("the project has no @beff/aula-cli: add it to package.json");
     expect(noCli).not.toContain(NPM_SCRIPT);
   });
 
@@ -1830,8 +1830,8 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await local.run(`DELETE FROM builds WHERE id = '${financeId}@${commit}/1'`);
   });
 
-  /** The panel of a repository on the home page. */
-  const section = (repository: string) => page.getByRole("listitem", { name: `Project ${repository}`, exact: true });
+  /** The panel of a project on the home page. */
+  const section = (project: string) => page.getByRole("listitem", { name: `Project ${project}`, exact: true });
 
   /** The loads of a document in the tab: a move inside the web app is an Inertia visit, not a load. */
   let loads = 0;
@@ -1890,7 +1890,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       .getByRole("link", { name: /^finance/ })
       .click();
     await page.waitForURL(`${APP}/projects/finance`);
-    // The repository of finance is one playlist of two videos, and its main is published.
+    // The project of finance is one playlist of two videos, and its main is published.
     await expect(page.getByRole("heading", { level: 2, name: "Finance", exact: true })).toBeVisible();
     const playlist = page.getByRole("region", { name: "Finance", exact: true });
     await expect(playlist.getByRole("link", { name: /Two Columns(?! Short)/ })).toHaveAttribute(
@@ -2823,7 +2823,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await local.run("DELETE FROM comments WHERE id LIKE 'many-%'");
   });
 
-  await step("the home page creates a project, and lists the published videos of each repository", async () => {
+  await step("the home page creates a project, and lists the published videos of each project", async () => {
     await page.goto(`${APP}/`);
     await page.getByRole("button", { name: "New project", exact: true }).click();
     const dialog = page.getByRole("dialog", { name: "New project" });
@@ -3432,7 +3432,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     },
   );
 
-  await step("remote names a new repository, and refuses a name for one that exists", async () => {
+  await step("remote names a new project, and refuses a name for one that exists", async () => {
     const named = { address: "handbook", name: "Team handbook" };
     const made = await tool(bearer, "remote", named);
     expect(made.refused, made.text).toBe(false);
@@ -3504,7 +3504,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     gitOk(onboarding, "push", "origin", "old-address");
     await expect
       .poll(() => listed("first-steps", "old-address"), { timeout: 60_000, intervals: [500] })
-      .toContain("the repository is in pt-BR");
+      .toContain("the project is in pt-BR");
 
     // No other project gets the old address. Its project makes it the main one again.
     const refused = await actionAs(session, "/actions/project/create", "POST", { address: "onboarding", name: "New" });
@@ -3517,8 +3517,8 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
 
   await step("the web app archives a project", async () => {
     await page.goto(`${APP}/projects/onboarding/settings`);
-    // Archive with the name hides the repository from the pages, refuses its links, pushes and
-    // publishes, and refuses a new repository with its name.
+    // Archive with the name hides the project from the pages, refuses its links, pushes and
+    // publishes, and refuses a new project with its name.
     await page.getByRole("button", { name: "Archive project" }).click();
     const archiveDialog = page.getByRole("alertdialog");
     await archiveDialog.getByRole("textbox").fill("onboarding");
@@ -3899,7 +3899,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
           { timeout: 90_000, intervals: [2000] },
         )
         .toContain(`@${afterHour}, pushed by alice@example.com: the build failed`);
-      expect(await listed("finance", "limits/refused")).toContain("the repository is in pt-BR");
+      expect(await listed("finance", "limits/refused")).toContain("the project is in pt-BR");
 
       // A write token of remote over gitTokensPerPersonPerHour gets an error with the time: fill the
       // starts of the last hour up to the limit, as the builds above.

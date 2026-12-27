@@ -33,7 +33,7 @@ struct Dist {
 ///
 /// # Errors
 ///
-/// The failure is of the repository when npm does not have the version, or when it is not as the registry says.
+/// The failure is of the project when npm does not have the version, or when it is not as the registry says.
 pub async fn package<T: DeserializeOwned>(
     install: &Install,
     name: &str,
@@ -88,7 +88,7 @@ pub fn client() -> ClientBuilder {
 ///
 /// # Errors
 ///
-/// The failure is of the repository when `url` gives 404. Another status or an error of the network stops
+/// The failure is of the project when `url` gives 404. Another status or an error of the network stops
 /// the build.
 pub async fn download(
     http: &Client,

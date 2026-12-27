@@ -41,7 +41,7 @@ const START_SCRIM =
   "group-data-[center=start]/player:bg-[linear-gradient(transparent_calc(100%_-_6.5rem),var(--aula-scrim)_calc(100%_-_5rem))]";
 const START_CONTROLS =
   "group-data-[center=start]/player:pointer-events-none group-data-[center=start]/player:bg-none group-data-[center=start]/player:*:pointer-events-auto";
-/** The markup of the player, with the strings of its repository (#1459). */
+/** The markup of the player, with the strings of its project (#1459). */
 export function markup(strings: UiStrings): string {
   const controls = strings.controls;
   return `

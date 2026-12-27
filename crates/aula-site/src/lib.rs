@@ -5,14 +5,14 @@
 //! of the site (the page of each view of each video and of each playlist, the folder of each video), and the hosted files that a site has and the place of each. It also has the one registry of the narration languages and
 //! of the voices (`catalog`), the text models (`text_models`) and the music stem library (`stems`):
 //! a site lists them, and each hosted file is pinned there. It checks the link ids of the videos (`link_id`). It diffs the snapshots
-//! of two builds (`snapshot`), for aula-cloud. It has the modules of a repository with the
+//! of two builds (`snapshot`), for aula-cloud. It has the modules of a project with the
 //! rules of its imports (`modules`). TypeScript has the types of a site and of the modules from this crate (`src/bin/typescript.rs`).
 //!
 //! It is a separate crate because every file and every path of a site is made here and only here.
-//! The CLI reads the built page, gives it here with what its repository says (`site_files`), and writes
+//! The CLI reads the built page, gives it here with what its project says (`site_files`), and writes
 //! each file of the list; the page reads the paths from the site list and builds
-//! none. The media files of a video have the same bytes at every URL. It also plans the load of a repository (`repository`), reads the folder of an earlier
-//! site (`out::earlier_files_in`), checks that the repository folder and the output folder do not hold each other,
+//! none. The media files of a video have the same bytes at every URL. It also plans the load of a project (`project`), reads the folder of an earlier
+//! site (`out::earlier_files_in`), checks that the project folder and the output folder do not hold each other,
 //! and writes the summary line of `aula build`. The id of a video or of a playlist is percent-encoded
 //! in a URL as `encodeURIComponent` does, and stays as written in the name of a file. A hosted
 //! file (a weight file of a voice, a stem of the music) is at
@@ -27,7 +27,7 @@ pub mod link_id;
 pub mod modules;
 pub mod out;
 pub mod paths;
-pub mod repository;
+pub mod project;
 mod site_list;
 pub mod snapshot;
 pub mod stems;
@@ -37,7 +37,7 @@ mod voices;
 use aula_contract::PinnedFile;
 pub use code::{BundledContent, BundledFile, NamedFile, named_files};
 pub use files::{
-    BuiltVideo, CopyFile, FileRepository, PageData, SavedVideos, SiteBuilt, SiteContent, SiteFile,
+    BuiltVideo, CopyFile, FileSource, PageData, SavedVideos, SiteBuilt, SiteContent, SiteFile,
     SiteFiles, SiteFilesOptions, SiteHost, SiteSource, SiteSourcePlaylist, SiteSourceVideo,
     VIDEO_PAGE_MARK, View, content_type, earlier_files, escape_html, site_files,
 };

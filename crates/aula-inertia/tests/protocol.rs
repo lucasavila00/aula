@@ -29,7 +29,7 @@ struct HomeErrors {
 
 #[derive(Deserialize, Serialize)]
 struct Branch {
-    repository: String,
+    project: String,
     branch: String,
 }
 
@@ -48,7 +48,7 @@ struct CommitsSearch {
 
 #[derive(Serialize)]
 struct CommitsProps {
-    repository: String,
+    project: String,
     branch: String,
     offset: f64,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -71,14 +71,14 @@ struct ErrorProps {
 
 #[derive(Deserialize, Serialize)]
 struct Video {
-    repository: String,
+    project: String,
     commit: String,
     video: String,
 }
 
 #[derive(Deserialize, Serialize)]
 struct Remote {
-    repository: String,
+    project: String,
 }
 
 impl Props for Video {
@@ -102,7 +102,7 @@ impl Props for ErrorProps {
 
 #[derive(Deserialize)]
 struct PublishDraft {
-    repository: String,
+    project: String,
     branch: String,
     #[expect(dead_code, reason = "the check of the body reads it")]
     commit: String,
@@ -126,24 +126,23 @@ struct RetryJob {
 #[derive(Deserialize)]
 struct Leave {}
 
-/// Each person with no header `X-Signed-Out`: the handler gets the name of the header `X-Name`. The repository `old` has the
+/// Each person with no header `X-Signed-Out`: the handler gets the name of the header `X-Name`. The project `old` has the
 /// main name `demo`.
 struct Person;
 
 const HOME: Page<(), (), HomeProps, Person> = Page::new("/", Person);
 const BRANCH: Page<Branch, (), Branch, Person> =
-    Page::new("/projects/{repository}/drafts/{...branch}", Person);
+    Page::new("/projects/{project}/drafts/{...branch}", Person);
 const COMMITS: Page<Branch, CommitsSearch, CommitsProps, Person> =
-    Page::new("/projects/{repository}/commits/{...branch}", Person);
+    Page::new("/projects/{project}/commits/{...branch}", Person);
 const JOB: Page<Job, (), Job, Person> =
-    Page::new("/repositories/{project}/jobs/{commit}/{kind}/{n}", Person);
-const VIDEO: Page<Video, (), Video, Person> =
-    Page::new("/r/{repository}/@{commit}/{video}/", Person);
+    Page::new("/projects/{project}/jobs/{commit}/{kind}/{n}", Person);
+const VIDEO: Page<Video, (), Video, Person> = Page::new("/r/{project}/@{commit}/{video}/", Person);
 const PUBLISH: Action<PublishDraft, Person> = Action::new("/actions/draft/publish", Person);
 const RETRY: Action<RetryJob, Person> = Action::new("/actions/job/retry", Person);
 const LEAVE: Action<Leave, Person> = Action::new("/actions/leave", Person);
 const REMOTE: Endpoint<Remote, Person> =
-    Endpoint::new(&[Method::GET, Method::POST], "/git/{repository}.git", Person, 0);
+    Endpoint::new(&[Method::GET, Method::POST], "/git/{project}.git", Person, 0);
 
 #[derive(Clone)]
 struct Server {
@@ -188,8 +187,8 @@ impl Lets<Person> for Server {
             return Err(away("/login?next=%2F", HeaderMap::new()));
         }
         let name = request.headers.get("x-name").map_or(Ok(""), |name| name.to_str())?;
-        let old = params.get("repository") == Some("old");
-        let main = old.then(|| ("repository", "demo".to_owned()));
+        let old = params.get("project") == Some("old");
+        let main = old.then(|| ("project", "demo".to_owned()));
         Ok(Let { main, ..Let::new(name.to_owned()) })
     }
 }
@@ -207,7 +206,7 @@ async fn video(_: Server, _: String, _: Request, path: Video, (): ()) -> Result<
 }
 
 async fn remote(_: Server, name: String, request: Asked, path: Remote) -> String {
-    format!("{} asks {} for {}", name, request.uri(), path.repository)
+    format!("{} asks {} for {}", name, request.uri(), path.project)
 }
 
 async fn commits(
@@ -217,8 +216,8 @@ async fn commits(
     path: Branch,
     search: CommitsSearch,
 ) -> Result<CommitsProps, Reply> {
-    let Branch { repository, branch } = path;
-    Ok(CommitsProps { repository, branch, offset: search.offset.unwrap_or(0.0), view: search.view })
+    let Branch { project, branch } = path;
+    Ok(CommitsProps { project, branch, offset: search.offset.unwrap_or(0.0), view: search.view })
 }
 
 async fn job(_: Server, _: String, _: Request, path: Job, (): ()) -> Result<Job, Reply> {
@@ -231,7 +230,7 @@ async fn publish(
     request: Request,
     body: PublishDraft,
 ) -> Result<Reply, Reply> {
-    let path = Branch { repository: body.repository, branch: body.branch };
+    let path = Branch { project: body.project, branch: body.branch };
     Ok(match request.url.query() {
         Some("reply=away") => {
             let cookie = HeaderValue::from_static("session=; Max-Age=0");

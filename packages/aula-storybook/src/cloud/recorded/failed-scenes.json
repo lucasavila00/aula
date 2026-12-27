@@ -137,7 +137,7 @@
     {
       "ms": 906,
       "step": "aula build",
-      "text": "loading the repository"
+      "text": "loading the project"
     },
     {
       "ms": 3753,
@@ -432,7 +432,7 @@
     {
       "ms": 13809,
       "step": "aula build",
-      "text": "repository: 10 videos, 4 errors, 4 warnings, 0 open moves, 6 notes"
+      "text": "project: 10 videos, 4 errors, 4 warnings, 0 open moves, 6 notes"
     },
     {
       "ms": 13809,

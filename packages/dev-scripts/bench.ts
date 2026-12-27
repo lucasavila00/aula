@@ -19,7 +19,7 @@ const out = path.join(root, ".cache/bench");
 const project = process.argv[2] || "fixtures/bank-funding-and-solvency";
 const folder = path.resolve(root, project);
 
-/** Runs `aula <args>` on the video in its repository, the parent folder: the seconds. */
+/** Runs `aula <args>` on the video in its project, the parent folder: the seconds. */
 async function aula(args: readonly string[]): Promise<number> {
   console.log(`\n== aula ${args.join(" ")}`);
   const start = performance.now();

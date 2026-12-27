@@ -35,7 +35,7 @@ const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 
 type Site = "pages" | "hosted" | "golden" | "fixtures" | "spanish" | "base" | "offline" | "prebuilt";
 
-/** The repository of each site, and the arguments of `aula build` in it. */
+/** The project of each site, and the arguments of `aula build` in it. */
 const BUILDS: readonly (readonly [Site, string, readonly string[]])[] = [
   ["pages", "fixtures/pages", [PAGES_SITE, "--copy-cdn"]],
   ["hosted", "fixtures/pages", [HOSTED_SITE, "--copy-cdn", "--for-server", HOSTED_METADATA]],
@@ -59,11 +59,11 @@ const SITE_OF_GROUP: Readonly<Record<string, readonly Site[]>> = {
   "cloud-app": ["hosted"],
 };
 
-/** Runs `aula <args>` in the repository `repository`; resolves to null when it succeeds, else to the reason. */
-const aula = (repository: string, args: readonly string[]): Promise<string | null | undefined> =>
+/** Runs `aula <args>` in the project `project`; resolves to null when it succeeds, else to the reason. */
+const aula = (project: string, args: readonly string[]): Promise<string | null | undefined> =>
   new Promise((resolve) => {
     const child = spawn(AULA, args, {
-      cwd: path.join(ROOT, repository),
+      cwd: path.join(ROOT, project),
       stdio: "inherit",
     });
     child.on("error", (error) => resolve(error.message));
@@ -79,13 +79,13 @@ const HOSTED: Readonly<Partial<Record<Site, readonly [string, string, number, st
 };
 
 /** Builds a site. A host also mixes the final sounds of its site. */
-const build = async ([site, repository, args]: (typeof BUILDS)[number]): Promise<string | null | undefined> => {
-  const failure = await aula(repository, ["build", ...args]);
+const build = async ([site, project, args]: (typeof BUILDS)[number]): Promise<string | null | undefined> => {
+  const failure = await aula(project, ["build", ...args]);
   const hosted = HOSTED[site];
   if (failure != null || hosted == null) return failure;
   const [metadata, speech, seconds, mix] = hosted;
   await writeHostedSpeech(metadata, speech, seconds);
-  return aula(repository, ["mix", speech, mix]);
+  return aula(project, ["mix", speech, mix]);
 };
 
 const started = performance.now();
@@ -94,9 +94,9 @@ const needed = groups == null ? null : new Set([...groups].flatMap((group) => SI
 const builds = BUILDS.filter(([site]) => needed == null || needed.has(site));
 const results = await Promise.all(builds.map(build));
 
-const failed = builds.flatMap(([, repository, args], i) => {
+const failed = builds.flatMap(([, project, args], i) => {
   const reason = results[i];
-  return reason == null ? [] : [`${repository}: aula build ${args.join(" ")}: ${reason}`];
+  return reason == null ? [] : [`${project}: aula build ${args.join(" ")}: ${reason}`];
 });
 if (failed.length > 0) {
   for (const line of failed) console.error(line);

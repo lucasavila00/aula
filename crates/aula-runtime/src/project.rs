@@ -7,7 +7,7 @@ use std::sync::Arc;
 use aula_command::CommandName;
 use aula_diagnostic::Diagnostic;
 use aula_site::paths::{relative, resolve};
-use aula_site::repository::{DeclaredRepository, declared, no_aula_json};
+use aula_site::project::{DeclaredProject, declared, no_aula_json};
 
 use crate::host::{Args, Failure, Return, Scope, answer, arguments, look, read, settled, text};
 use crate::load::{Input, Loader, TREE};
@@ -25,7 +25,7 @@ const CODE: &str = "<stdin>.ts";
 pub struct Project {
     /// The working directory: the messages name each file from it.
     pub cwd: String,
-    pub declared: DeclaredRepository,
+    pub declared: DeclaredProject,
     pub loader: Loader,
 }
 
@@ -54,7 +54,7 @@ impl Project {
                 let path = relative(&declared.tree_root, &resolve(&cwd, CODE));
                 if path.starts_with("../") {
                     return Err(Diagnostic::error(format!(
-                        "the current folder is not in {folder}, the folder of --repository"
+                        "the current folder is not in {folder}, the folder of --project"
                     ))
                     .code("wrong-argument")
                     .hint("run aula draw in the folder of aula.json: a path in the code starts at the current folder"));

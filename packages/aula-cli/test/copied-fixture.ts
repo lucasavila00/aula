@@ -1,4 +1,4 @@
-// A fixture that a test copies into a repository of its own, with the kit of the fixtures in the repository.
+// A fixture that a test copies into a project of its own, with the kit of the fixtures in the project.
 import * as fs from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";

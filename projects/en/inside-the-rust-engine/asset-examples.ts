@@ -3,7 +3,7 @@
 // of From Chapter Module to Video.
 //
 //   cd projects/en/inside-the-rust-engine
-//   pnpm aula draw /tmp/objects.png --repository .. < asset-examples.ts
+//   pnpm aula draw /tmp/objects.png --project .. < asset-examples.ts
 import { m } from "@beff/aula";
 import { engine, scene } from "example-kit/chapter-video";
 import { code, mark } from "example-kit/request-video";

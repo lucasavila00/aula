@@ -1,4 +1,4 @@
-// The theme of the repository: the music track of its bed, and a word with a reading in words.
+// The theme of the project: the music track of its bed, and a word with a reading in words.
 import type { ThemePart } from "@beff/aula";
 
 const theme: ThemePart = {

@@ -23,7 +23,7 @@ const S3_SECRET: &str = "AWS_SECRET_ACCESS_KEY";
 pub struct File {
     /// The app: the web app, the videos, MCP and git.
     pub app_url: Origin,
-    /// The language of the repositories that the app builds.
+    /// The language of the projects that the app builds.
     pub video_language: NarrationLanguage,
     /// The Postgres database, with no password.
     pub database_url: Url,

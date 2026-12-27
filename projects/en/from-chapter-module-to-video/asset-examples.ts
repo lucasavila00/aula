@@ -2,7 +2,7 @@
 // that it shares with From Request to Video are in the asset-examples.ts of example-kit/request-video.
 //
 //   cd projects/en/from-chapter-module-to-video
-//   pnpm aula draw /tmp/objects.png --repository .. < asset-examples.ts
+//   pnpm aula draw /tmp/objects.png --project .. < asset-examples.ts
 import { m } from "@beff/aula";
 import {
   chapterFile,

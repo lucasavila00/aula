@@ -850,7 +850,7 @@ data! {
     /// The number of the warnings of a build that have this video and this rule.
     #[derive(JsonSchema)]
     pub struct WarningCount {
-        /// The id of the video. `null`: the warnings are of the repository.
+        /// The id of the video. `null`: the warnings are of the project.
         pub video: Option<String>,
         /// The name of the rule.
         pub rule: Option<String>,

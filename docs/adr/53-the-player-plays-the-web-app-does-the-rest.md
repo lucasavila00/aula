@@ -31,7 +31,7 @@ The event has the paragraph and no time, because the time of a paragraph changes
 
 ## Why
 
-- **The player ships with the videos.** Each build plays with the player of its own aula version. A change in the web app reaches each video at once. A change in the player reaches a video only after its repository updates aula and builds again.
+- **The player ships with the videos.** Each build plays with the player of its own aula version. A change in the web app reaches each video at once. A change in the player reaches a video only after its project updates aula and builds again.
 - **The player has other hosts.** A static site of `aula build` has no projects, no drafts and no comments.
 - **The frame cannot act as the person.** It is on another origin and can only read the files of its site. It also runs the code of the video. The web app can call the server, and it checks each event against its own data.
 - **One look.** The dialogs, the lists and the errors of aula-cloud are the components of the web app ([ADR 37](37-one-design-system.md)).

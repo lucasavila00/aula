@@ -100,12 +100,12 @@ const speak = ({ words }: Sentence): Promise<SentenceSpeech> =>
 /** The scene of chapter `chapter` of the example `example`, on that clock. */
 async function sceneOf(example: string, chapter: number): Promise<SceneFile> {
   const loaded = await loadFixture(capabilities, path.join(ROOT, "fixtures"), example);
-  const project = loaded.project;
+  const video = loaded.video;
   const disk = loaded.host;
-  const cues = narrationScript(project.language, videoText(project, texts(project, disk), disk))[chapter] ?? [];
+  const cues = narrationScript(video.language, videoText(video, texts(video, disk), disk))[chapter] ?? [];
   const speeches = await Promise.all(cues.map((cue) => cueSpeech(tested, cue, speak)));
   const { narration } = narratedChapter(tested, cues, speeches);
-  const drawn = renderChapter(project, chapter, { host: disk, narration });
+  const drawn = renderChapter(video, chapter, { host: disk, narration });
   if (drawn.value?.scene == null) throw new Error(drawn.diagnostics.map((d) => d.message).join("\n"));
   return drawn.value.scene;
 }

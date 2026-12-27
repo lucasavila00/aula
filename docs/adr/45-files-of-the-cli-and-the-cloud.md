@@ -13,9 +13,9 @@ The program that starts the isolates chooses the files, the same for each isolat
 
 The files of aula itself (its JavaScript, its WebAssembly and the player) are in the program ([`crates/aula-cli`](../../crates/aula-cli)). It gives them from its memory, at a path that no disk can have. All the other paths are those of the disk.
 
-Links that leave the repository work: `npm link`, the store of pnpm and absolute links.
+Links that leave the project work: `npm link`, the store of pnpm and absolute links.
 
-Why: the person trusts their own repository, and a command must work in each folder where Node and the package managers work.
+Why: the person trusts their own project, and a command must work in each folder where Node and the package managers work.
 
 ## aula-cloud
 
@@ -23,11 +23,11 @@ A path that leaves the folders is an error. This is also so for a link: its targ
 
 The code in the sandbox reads the asset cache. Only aula itself writes it: the files that it downloads, after the check of their SHA-256, and the speech and the times that it makes. So the asset cache and the folders that the code writes are separate, and no one of them is in another. Else the command ends with an error.
 
-Why: the repositories come from other people, and the server holds the files of all the projects.
+Why: the projects come from other people, and the server holds the files of all the projects.
 
 `Folders` is native code outside the isolates: the code of a video cannot change it.
 
 ## What follows
 
 - The two values have the same functions, and an error has the code and the message that Node gives: `ENOENT: no such file or directory, open '/a/b'`. A path that leaves the folders has the code `EACCES`.
-- A repository that has a link to a folder outside its checkout builds on a computer. It does not build in aula-cloud if the build reads that link. The error names the path.
+- A project that has a link to a folder outside its checkout builds on a computer. It does not build in aula-cloud if the build reads that link. The error names the path.

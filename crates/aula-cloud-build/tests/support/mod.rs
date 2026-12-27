@@ -1,4 +1,4 @@
-//! A server with a small repository, npm's registry, the CDN files and a speech service.
+//! A server with a small project, npm's registry, the CDN files and a speech service.
 
 use std::collections::BTreeMap;
 use std::env;
@@ -35,7 +35,7 @@ pub struct Shared {
     pub unspoken: watch::Sender<Option<(&'static str, Option<StatusCode>)>>,
 }
 
-/// An install, its repository and its servers.
+/// An install, its project and its servers.
 pub struct Server {
     temp: TempDir,
     pub install: Install,
@@ -69,14 +69,14 @@ pub fn version() -> String {
     json["version"].as_str().unwrap().to_owned()
 }
 
-/// The asset cache of this machine, with the voice files of the repository of the tests in it.
+/// The asset cache of this machine, with the voice files of the project of the tests in it.
 pub fn assets() -> &'static Path {
     static ASSETS: OnceLock<PathBuf> = OnceLock::new();
     ASSETS.get_or_init(|| {
         let cache = env::var_os("AULA_CACHE")
             .map_or_else(|| env::home_dir().unwrap().join(".cache/aula/assets"), PathBuf::from);
         let folder = TempDir::new().unwrap();
-        write(folder.path(), &repository(None));
+        write(folder.path(), &project(None));
         by_hand(folder.path(), &["check"], &cache);
         cache
     })
@@ -111,8 +111,8 @@ export default AulaChapter({
 });
 "#;
 
-/// A repository of one video.
-pub fn repository(cloud: Option<&str>) -> BTreeMap<String, String> {
+/// A project of one video.
+pub fn project(cloud: Option<&str>) -> BTreeMap<String, String> {
     let theme = r#"export default { narration: { narrator: "phonon/zoey", prebuiltVoices: ["phonon/zoey"] } };"#;
     [
         (
@@ -166,7 +166,7 @@ pub fn tarball(files: &[(&str, &[u8])]) -> Vec<u8> {
 }
 
 impl Server {
-    /// A server with a repository that builds, and with the program of its version.
+    /// A server with a project that builds, and with the program of its version.
     pub async fn start() -> Self {
         let assets = tokio::task::spawn_blocking(assets).await.unwrap();
         let table = fs::read_to_string(root().join("crates/aula-cdn/hosted.tsv")).unwrap();
@@ -188,7 +188,7 @@ impl Server {
             app: url("/"),
             language: NarrationLanguage::En,
         };
-        let mut server = Self { temp, install, shared, files: repository(Some(&app)) };
+        let mut server = Self { temp, install, shared, files: project(Some(&app)) };
         let program = json!({ "version": version() });
         server.package("@beff/aula-cli", &program);
         server
@@ -226,13 +226,13 @@ impl Server {
         files.insert(format!("/registry/{path}"), archive);
     }
 
-    /// Makes `name` the one package of the repository, with `package` as its package.json.
+    /// Makes `name` the one package of the project, with `package` as its package.json.
     pub fn package(&mut self, name: &str, package: &Value) {
         let archive = tarball(&[("package/package.json", package.to_string().as_bytes())]);
         self.lock(name, &archive, |_| ());
     }
 
-    /// Makes the tarball `archive` the one package `name` of the repository. `change` changes its entry in
+    /// Makes the tarball `archive` the one package `name` of the project. `change` changes its entry in
     /// package-lock.json.
     pub fn lock(&mut self, name: &str, archive: &[u8], change: impl Fn(&mut Value)) {
         let path = format!("{name}/-/package-1.0.0.tgz");

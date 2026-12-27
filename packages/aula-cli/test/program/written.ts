@@ -1,4 +1,4 @@
-// A repository that a test of the program writes as text.
+// A project that a test of the program writes as text.
 import * as fs from "node:fs/promises";
 import path from "node:path";
 
@@ -40,11 +40,11 @@ export default AulaVideo({
 });
 `;
 
-/** A repository of `files` in a temporary folder, `write`, which writes more files in it, and `run`, which runs a
+/** A project of `files` in a temporary folder, `write`, which writes more files in it, and `run`, which runs a
  * command in it. */
-export async function writtenRepository(files: Readonly<Record<string, string>>) {
+export async function writtenProject(files: Readonly<Record<string, string>>) {
   const temp = await temporary();
-  const cwd = temp.at("repository");
+  const cwd = temp.at("project");
   await fs.mkdir(cwd);
   const write = (more: Readonly<Record<string, string>>): Promise<void> => writeFiles(cwd, withThumbnails(more));
   await write(files);

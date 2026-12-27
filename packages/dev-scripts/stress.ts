@@ -1,5 +1,5 @@
 // `pnpm bench:stress [<case>...]`: the stress bench. It runs `aula preview` on the cases of
-// stress-cases.ts, each at its sizes and lengths, one command and one repository for each point, and
+// stress-cases.ts, each at its sizes and lengths, one command and one project for each point, and
 // judges each case (stress-verdict.ts). It runs every point also after a failure, and exits with 1
 // when a case failed. It writes a Markdown table to stdout and to $GITHUB_STEP_SUMMARY, and the data to
 // `.cache/stress/stress.json` and `.cache/stress/stress.md`. The workflow
@@ -15,7 +15,7 @@ import { fileURLToPath } from "node:url";
 
 import { PROGRAM } from "../aula-cli/scripts/program-file.ts";
 import { BASELINE, CASES, type StressCase } from "./stress-cases.ts";
-import { writeStress } from "./stress-repository.ts";
+import { writeStress } from "./stress-project.ts";
 import {
   BUDGET,
   type Outcome,

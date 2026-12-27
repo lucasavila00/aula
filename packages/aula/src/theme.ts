@@ -541,7 +541,7 @@ function addFonts(earlier: readonly FontFile[] | undefined | null, later: readon
  * its settings. A later setting changes the severity and lays its options over the options before
  * them and the defaults of the rule. The rules stay in the order in which their ids first appear.
  * With `m.theme` first, the result is a complete theme. Its place is the
- * `theme.ts` of a repository: `export default m.mergeTheme(method, theme)`, with the theme of a kit. */
+ * `theme.ts` of a project: `export default m.mergeTheme(method, theme)`, with the theme of a kit. */
 export function mergeTheme(base: Theme, ...parts: readonly ThemePart[]): Theme;
 export function mergeTheme(...parts: readonly ThemePart[]): ThemePart;
 export function mergeTheme(...parts: readonly (Theme | ThemePart)[]): Theme | ThemePart {

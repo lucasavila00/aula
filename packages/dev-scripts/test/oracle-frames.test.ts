@@ -216,26 +216,26 @@ test("each chapter of the fixtures draws the frames of the oracle", { timeout: 6
   await using _run = await videoRun(await pageEngine());
   // The videos of fixtures/index.ts.
   const loaded = await loadFixtures(capabilities, path.join(ROOT, "fixtures"));
-  const projects = loaded.projects;
-  expect(projects.length).toBeGreaterThan(0);
+  const videos = loaded.videos;
+  expect(videos.length).toBeGreaterThan(0);
   const sampler = await getSamplerMemoized(await pageEngine());
   const problems: string[] = [];
   const mine = new Flat();
   const theirs = new Flat();
-  for (const project of projects) {
+  for (const video of videos) {
     const h = loaded.host;
-    const read = texts(project, h);
-    for (const index of chapterNames(project).keys()) {
-      const narration = estimateNarration(tested, project, read, index);
-      const drawn = renderChapter(project, index, { host: h, narration })?.value?.scene;
-      const kept = renderChapter(project, index, { host: h, narration, oracle: true })?.value?.scene;
-      if (drawn == null || kept == null) throw new Error(`${project.id} chapter ${String(index)} did not draw`);
+    const read = texts(video, h);
+    for (const index of chapterNames(video).keys()) {
+      const narration = estimateNarration(tested, video, read, index);
+      const drawn = renderChapter(video, index, { host: h, narration })?.value?.scene;
+      const kept = renderChapter(video, index, { host: h, narration, oracle: true })?.value?.scene;
+      if (drawn == null || kept == null) throw new Error(`${video.id} chapter ${String(index)} did not draw`);
       using one = sampler.load(drawn);
       using other = sampler.load(kept);
       expect(one.info.seconds).toBe(other.info.seconds);
       for (let k = 0; k < Math.round(one.info.seconds * FPS); k++) {
         if (!sameFlat(flatten(one, k, mine), flatten(other, k, theirs))) {
-          problems.push(`${project.id} chapter ${String(index)} frame ${String(k)}`);
+          problems.push(`${video.id} chapter ${String(index)} frame ${String(k)}`);
         }
       }
     }

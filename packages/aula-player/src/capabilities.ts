@@ -23,7 +23,7 @@ import type { FromProcessor, ToProcessor } from "./worklet.ts";
 /** The site for the app (`aula build`): its list, and the files of each video. */
 export interface FilesLike {
   /** The bytes of the file that a scene of the video `video` imports from `path` (a path from the
-   * repository, as the scene has it): the site list gives its file. */
+   * project, as the scene has it): the site list gives its file. */
   media(video: string, path: string): Promise<Either<unknown, Uint8Array>>;
   /** The absolute URL of the site list. */
   listUrl: string;
@@ -42,7 +42,7 @@ export interface FilesLike {
 
 /** The module of an entry that provides `files`. */
 export interface FilesModule {
-  /** The repository's source; null while there is none. */
+  /** The project's source; null while there is none. */
   files(): FilesLike | null | undefined;
 }
 
@@ -175,7 +175,7 @@ export type PageCapabilities = Capabilities<PageIo>;
 /** What the page's data and the browser say of the site, read one time when the page opens
  * (`readSite` of src/page-data.ts). */
 export interface Site {
-  /** The language of the repository (#1459): the text of the whole app is resolved from it. */
+  /** The language of the project (#1459): the text of the whole app is resolved from it. */
   language: NarrationLanguage;
   /** The voices and the saved files of each video. */
   saved: SavedSite;

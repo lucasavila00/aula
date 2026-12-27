@@ -1,11 +1,11 @@
-// Every file of a repository is in the folder of its `aula.json`, or below it (ADR 58): `aula check` and
+// Every file of a project is in the folder of its `aula.json`, or below it (ADR 58): `aula check` and
 // `aula build` refuse an import with a path that leaves the folder. The rule does not touch a package.
 import * as fs from "node:fs/promises";
 
 import { expect, test } from "vitest";
 
 import { aula, NO_PROGRAMS, said } from "./run.ts";
-import { aulaJson, CHAPTER, NO_THEME, videoModule, writtenRepository } from "./written.ts";
+import { aulaJson, CHAPTER, NO_THEME, videoModule, writtenProject } from "./written.ts";
 
 const chapter = (head: string, object: string): string => `${head}
 import { AulaChapter, m, paragraph, say, show } from "@beff/aula";
@@ -33,7 +33,7 @@ test(
   "check and build refuse each import that leaves the folder of aula.json, one time",
   { tags: ["program"], timeout: 10_000 },
   async () => {
-    await using written = await writtenRepository({
+    await using written = await writtenProject({
       "aula.json": aulaJson({}),
       "theme.ts": NO_THEME,
       "index.ts": `import { AulaPlaylist } from "@beff/aula";
@@ -49,7 +49,7 @@ export const used = names;
 export default AulaThumbnail(() => m.Image(photo));
 `,
       "names.ts": 'export { gone as names } from "../gone.ts";\n',
-      // These files import more files out of the folder: only the import of the repository has an error.
+      // These files import more files out of the folder: only the import of the project has an error.
       "../two/index.ts": 'export { default } from "../four/index.ts";\nexport const text: string = 1;\n',
       "../../three/chapter.ts": chapter('import { a } from "../five.ts";', "m.Square()"),
       "../pictures/photo.svg": SVG,
@@ -64,14 +64,14 @@ export default AulaThumbnail(() => m.Image(photo));
     `);
     expect(said(await written.run(["build", written.out]))).toBe(checked);
 
-    // From a folder above, the errors are the same, and `two/index.ts` is still out of the repository.
-    const above = await aula(["check", "--repository", "repository"], {
+    // From a folder above, the errors are the same, and `two/index.ts` is still out of the project.
+    const above = await aula(["check", "--project", "project"], {
       cwd: written.at(),
       out: written.out,
       input: "",
       env: NO_PROGRAMS,
     });
-    expect(said(above)).toBe(checked.replaceAll(/^(?=\S+\.ts$)/gm, "repository/"));
+    expect(said(above)).toBe(checked.replaceAll(/^(?=\S+\.ts$)/gm, "project/"));
 
     // An import for the types only: the bundler does not see it. TypeScript does not get the file: with its type,
     // `size` has an error.
@@ -135,7 +135,7 @@ test(
   "the rule does not touch a package: a linked one keeps its chapters and its files",
   { tags: ["program"], timeout: 10_000 },
   async () => {
-    await using written = await writtenRepository({
+    await using written = await writtenProject({
       "aula.json": aulaJson({}),
       "theme.ts": 'export { method as default } from "@beff/aula-method";\n',
       "index.ts": `import { AulaPlaylist } from "@beff/aula";
@@ -157,13 +157,13 @@ export default AulaPlaylist({ id: "all", title: "All", videos: [one, two] });
       "../videos/pictures/photo.svg": SVG,
     });
     // A link in the folder is a file of the folder.
-    await fs.symlink("../../size.ts", written.at("repository/shared/size.ts"));
-    // As a package manager links a package of a workspace: in a folder above the repository.
+    await fs.symlink("../../size.ts", written.at("project/shared/size.ts"));
+    // As a package manager links a package of a workspace: in a folder above the project.
     await fs.mkdir(written.at("node_modules"));
     await fs.symlink("../videos", written.at("node_modules/some-videos"));
 
     const { code, stdout } = await written.run(["check"]);
-    expect({ code, stdout }).toMatchObject({ code: 0, stdout: expect.not.stringContaining("repository-") });
+    expect({ code, stdout }).toMatchObject({ code: 0, stdout: expect.not.stringContaining("project-") });
 
     const built = await written.run(["build", written.out]);
     expect(built.code).toBe(0);
@@ -175,14 +175,14 @@ export default AulaPlaylist({ id: "all", title: "All", videos: [one, two] });
 );
 
 test(
-  "check gives the same findings from the repository, from the folder around it and from a folder next to it",
+  "check gives the same findings from the project, from the folder around it and from a folder next to it",
   { tags: ["program"], timeout: 10_000 },
   async () => {
-    await using written = await writtenRepository({
+    await using written = await writtenProject({
       "aula.json": aulaJson({}),
-      "theme.ts": `import { fileNames, repositoryImport, repositoryLayout } from "@beff/aula-method";
+      "theme.ts": `import { fileNames, projectImport, projectLayout } from "@beff/aula-method";
 export default {
-  rules: { "file-names": fileNames, "repository-import": repositoryImport, "repository-layout": repositoryLayout },
+  rules: { "file-names": fileNames, "project-import": projectImport, "project-layout": projectLayout },
 };
 `,
       "index.ts": `import { AulaPlaylist } from "@beff/aula";
@@ -218,26 +218,26 @@ export default AulaPlaylist({ id: "all", title: "All", videos: [one, two] });
         1:1 warning[file-names]: the file name sizeOfOne.ts is not kebab-case (the pattern **/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs})
             fix: rename it to size-of-one.ts
       second/index.ts
-        1:22 warning[repository-import]: video two: the module second/index.ts imports one/sizeOfOne.ts, outside second/ and shared/
+        1:22 warning[project-import]: video two: the module second/index.ts imports one/sizeOfOne.ts, outside second/ and shared/
              fix: import only files of second/, shared/ and packages
-        4:16 warning[repository-layout]: video two: the video module second/index.ts is not two/index.ts
+        4:16 warning[project-layout]: video two: the video module second/index.ts is not two/index.ts
              fix: move the video module to two/index.ts
       shared/size.ts
-        1:22 warning[repository-import]: the shared module shared/size.ts imports loose.ts, which is not in shared/ or a package
+        1:22 warning[project-import]: the shared module shared/size.ts imports loose.ts, which is not in shared/ or a package
              fix: import only files of shared/ and packages from shared/
-        1:22 warning[repository-layout]: the module loose.ts is not in a video folder or shared/
+        1:22 warning[project-layout]: the module loose.ts is not in a video folder or shared/
              fix: move it into shared/ or the folder of a video, or make it the entry or the theme
       second/more/chapter.ts
-        2:16 warning[repository-layout]: video two: the chapter module second/more/chapter.ts is not directly in second/
+        2:16 warning[project-layout]: video two: the chapter module second/more/chapter.ts is not directly in second/
              fix: move the chapter module into second/
-      repository: 2 videos, 0 errors, 8 warnings, 0 open moves, 0 notes
+      project: 2 videos, 0 errors, 8 warnings, 0 open moves, 0 notes
       next: aula timeline --video one
       exit 0
       "
     `);
-    const from = async (folder: string, repository: string): Promise<string> =>
+    const from = async (folder: string, project: string): Promise<string> =>
       said(
-        await aula(["check", "--repository", repository], {
+        await aula(["check", "--project", project], {
           cwd: written.at(folder),
           out: written.out,
           input: "",
@@ -246,7 +246,7 @@ export default AulaPlaylist({ id: "all", title: "All", videos: [one, two] });
       );
     // Only the places change: they are paths from the current folder.
     const placed = (prefix: string): string => inside.replaceAll(/^(?=\S+\.ts$)/gm, prefix);
-    expect(await from(".", "repository")).toBe(placed("repository/"));
-    expect(await from("next", "../repository")).toBe(placed("../repository/"));
+    expect(await from(".", "project")).toBe(placed("project/"));
+    expect(await from("next", "../project")).toBe(placed("../project/"));
   },
 );

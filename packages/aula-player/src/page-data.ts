@@ -1,7 +1,7 @@
 // The data of the page (`PageData` of crates/aula-site): `aula build` writes it in the
 // page's HTML, in the element `PAGE_DATA_ID` of aula-engine. On a host that writes the page it is a file of the site, and
 // the entry of the page puts it in that element (`putPageData`). It names the site list, the
-// language of the repository and, when the browser speaks, the weight file of its live voice. The
+// language of the project and, when the browser speaks, the weight file of its live voice. The
 // page builds no path: it reads them here and in the site list (`SiteList`).
 //
 // The JSON of that element comes from the CLI, so it is data this build did not write: it is

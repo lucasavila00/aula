@@ -1210,7 +1210,7 @@ interface engine {
   /// file that aula cannot play is the error `asset-file`, and a picture, or a video with an
   /// `image`, the error `asset-kind`, with no place: the host puts it at the line of the call.
   probe-clip: func(path: string, bytes: list<u8>, with-image: bool) -> result<clip-file, diagnostic>;
-  /// The check of the file `path` (from the repository of the run) for `used`, what takes it:
+  /// The check of the file `path` (from the project of the run) for `used`, what takes it:
   /// `m.Image`, `embed` (its clip), `embed image` (the picture of a sound) or `fonts` (a font of a
   /// theme): the error `asset-kind` when its extension is not one that `used` takes, else
   /// `asset-missing` when it is not there (no `size`), else `asset-file` when its `size` in bytes is

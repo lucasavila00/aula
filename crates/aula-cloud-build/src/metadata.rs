@@ -1,5 +1,5 @@
 //! The metadata file of `aula build` ("The metadata file" of `docs/contracts/build-play.md`). The
-//! repository gives its ids and its texts, so the ids are checked before the server uses them.
+//! project gives its ids and its texts, so the ids are checked before the server uses them.
 
 use std::fmt;
 use std::mem;
@@ -27,7 +27,7 @@ impl Read {
         if let Some(contract) = contract.filter(|contract| *contract != CONTRACT) {
             let aula = value["aula"].as_str().unwrap_or_default();
             let fix = if contract < CONTRACT {
-                "update @beff/aula-cli in the repository"
+                "update @beff/aula-cli in the project"
             } else {
                 "update aula-cloud"
             };
@@ -123,7 +123,7 @@ mod tests {
         };
         assert_eq!(
             refused(CONTRACT - 1),
-            "aula 1.9.0 writes contract 0: this install reads contract 1: update @beff/aula-cli in the repository"
+            "aula 1.9.0 writes contract 0: this install reads contract 1: update @beff/aula-cli in the project"
         );
         assert_eq!(
             refused(CONTRACT + 1),

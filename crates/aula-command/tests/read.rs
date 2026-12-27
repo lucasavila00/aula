@@ -18,7 +18,7 @@ const COMMANDS: [(CommandName, &[&str]); 9] = [
 
 /// Each option, with a value when it takes one.
 const OPTIONS: [&[&str]; 14] = [
-    &["--repository", "x"],
+    &["--project", "x"],
     &["--video", "x"],
     &["--json"],
     &["--for-server", "x"],
@@ -67,7 +67,7 @@ fn each_command_has_its_help_in_80_columns() {
         for option in OPTIONS {
             let taken = line(&[&[name], required, option].concat()).is_ok();
             assert_eq!(help.contains(&format!("\n  {}", option[0])), taken, "{name} {option:?}");
-            assert_eq!(usage.contains(option[0]), taken && option[0] != "--repository");
+            assert_eq!(usage.contains(option[0]), taken && option[0] != "--project");
         }
         let program = name != "install" && name != "narrate";
         assert_eq!(help.contains("\n  --isolation <none|process|sandbox>"), program, "{name}");

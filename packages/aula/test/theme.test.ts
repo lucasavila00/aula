@@ -156,8 +156,8 @@ test("a video with music and no track gets major-107; a theme's track wins (#201
     chapters: [],
   });
   expect(resolveVideo(video, EN).music).toEqual({ seed: "v", track: "major-107" });
-  const repositoryTheme: m.ThemePart = { music: { track: "minor-94" } };
-  expect(resolveVideo(video, { ...EN, repositoryTheme }).music).toEqual({ seed: "v", track: "minor-94" });
+  const projectTheme: m.ThemePart = { music: { track: "minor-94" } };
+  expect(resolveVideo(video, { ...EN, projectTheme }).music).toEqual({ seed: "v", track: "minor-94" });
   // A video with no music needs no track.
   const silent = AulaVideo({
     thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
@@ -261,10 +261,10 @@ test("a theme setting wins over the language defaults of a rule for every langua
 test("a rule setting names an id of the theme, and an unknown id is an error with the nearest id", async () => {
   await using _run = await videoRun(await pageEngine());
   expect(codeOf(() => resolved({ rules: { "slow-mov": "off" } }))).toBe("api-error");
-  const repositoryTheme: m.ThemePart = { rules: { "slow-move": { options: { factor: 3 }, create: () => ({}) } } };
+  const projectTheme: m.ThemePart = { rules: { "slow-move": { options: { factor: 3 }, create: () => ({}) } } };
   const video = videoWith({ rules: { "slow-mov": "off" } });
   if (!isAulaVideo(video)) throw new Error("not a video");
-  expect(() => resolveVideo(video, { ...EN, repositoryTheme })).toThrow(
+  expect(() => resolveVideo(video, { ...EN, projectTheme })).toThrow(
     'unknown rule id "slow-mov"; did you mean "slow-move"?',
   );
 });
@@ -276,11 +276,11 @@ test("a rule setting checks its severity, options and option types at the comple
     options: { factor: 3 },
     create: () => ({}),
   };
-  const repositoryTheme: m.ThemePart = { rules: { "slow-move": slowRule } };
+  const projectTheme: m.ThemePart = { rules: { "slow-move": slowRule } };
   const atRoot = (part: m.ThemePart) => {
     const video = videoWith(part);
     if (!isAulaVideo(video)) throw new Error("not a video");
-    return resolveVideo(video, { ...EN, repositoryTheme });
+    return resolveVideo(video, { ...EN, projectTheme });
   };
   expect(() => atRoot({ rules: { "slow-move": ["warn", { speed: 4 }] } })).toThrow(
     'the rule "slow-move" has no option "speed"; its options are "factor"',
@@ -307,6 +307,6 @@ test("a rule setting checks its severity, options and option types at the comple
   expect(() => {
     const video = videoWith({ rules: { "layout-brief": ["warn", { gap: 1 }] } });
     if (!isAulaVideo(video)) throw new Error("not a video");
-    return resolveVideo(video, { ...EN, repositoryTheme: rootNo });
+    return resolveVideo(video, { ...EN, projectTheme: rootNo });
   }).toThrow('the rule "layout-brief" has no option "gap"; it has no options');
 });

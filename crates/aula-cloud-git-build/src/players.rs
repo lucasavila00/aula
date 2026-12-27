@@ -1,6 +1,6 @@
 //! The players: `npm/<aula version>/<path>` of the bucket, one for each version of aula.
 //!
-//! The server copies a player from npm, and takes nothing of it from a build: the code of a repository
+//! The server copies a player from npm, and takes nothing of it from a build: the code of a project
 //! cannot change it. The package.json of `@beff/aula-cli` lists the files (`aulaPlayer` of
 //! `docs/contracts/build-play.md`). The record `npm/<aula version>.json` is written last: with it, the
 //! bucket has the whole player.

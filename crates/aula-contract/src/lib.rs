@@ -18,7 +18,7 @@
 //! | `PlayerMessage` | The player in a frame | The page of the host |
 //! | `PageMessage` | The page of the host | The player in a frame |
 //! | `AulaPlayer` | The npm package `@beff/aula-cli` | The host |
-//! | `aula_json::AulaJson` | The author of a repository | The CLI and the host |
+//! | `aula_json::AulaJson` | The author of a project | The CLI and the host |
 //!
 //! # Change a record
 //!
@@ -46,7 +46,7 @@ use ts_rs::TS;
 ///
 /// [ADR 27]: ../../docs/adr/27-cloud-reset-before-v1.md
 pub const CONTRACT: u64 = 1;
-/// The command that installs and updates aula in a repository.
+/// The command that installs and updates aula in a project.
 pub const INSTALL_COMMAND: &str = "npx -y @beff/aula-cli@latest install";
 /// The file of the host data, at the root of a site.
 pub const HOST_FILE: &str = "aula-host.json";
@@ -63,7 +63,7 @@ pub const SPEECH_FOLDER: &str = "aula-speech/";
 ///   chapter.
 /// - The scene of a chapter, of the texts of its slides, or of a thumbnail, with gzip. Only the sampler of the same
 ///   build of aula reads it. It has the SHA-256 of each of its pictures, and not their bytes.
-/// - A picture of a scene: the bytes of the file of the repository.
+/// - A picture of a scene: the bytes of the file of the project.
 /// - The times of a video by a voice ([`VideoTimes`]).
 pub const MIX_FOLDER: &str = "aula-mix/";
 /// The file of the [`SiteMix`], in the folder that `aula mix` writes. Each other file there is one of [`MIX_FOLDER`].
@@ -381,7 +381,7 @@ pub struct CueTimes {
 /// A clip of an `embed`.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct ClipTimes {
-    /// The path of its file in the repository.
+    /// The path of its file in the project.
     pub path: String,
     /// The path of the picture of a sound.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -458,7 +458,7 @@ pub struct BuildBuilt {
     pub site: BuildSite,
     /// Each video, in the order of the site. A host refuses a build with no video.
     pub videos: Vec<BuildVideo>,
-    /// The narration language of the repository.
+    /// The narration language of the project.
     pub language: NarrationLanguage,
     /// The cache number of each prebuilt voice, by its id.
     pub cache_numbers: BTreeMap<String, u32>,
@@ -505,10 +505,10 @@ pub struct CheckTimes {
 #[cfg_attr(feature = "schemars", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase")]
 pub struct Finding {
-    /// The id of the video. `null`: it is of the repository.
+    /// The id of the video. `null`: it is of the project.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub video: Option<String>,
-    /// The number of the chapter; the title card is 0. `null`: it is of the video or of the repository.
+    /// The number of the chapter; the title card is 0. `null`: it is of the video or of the project.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub chapter_number: Option<u32>,
     /// What is wrong.
@@ -519,7 +519,7 @@ pub struct Finding {
     /// The name of the rule. Each warning has one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub rule: Option<String>,
-    /// The path of the file, from the root of the repository. `null`: aula does not know the place.
+    /// The path of the file, from the root of the project. `null`: aula does not know the place.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub file: Option<String>,
     /// The line in `file`, from 1.
@@ -727,7 +727,7 @@ pub fn site_speech<'a>(
     Ok(speech)
 }
 
-/// The language of a narration: the required `language` of the `aula.json` of a repository. The JSON has its tag
+/// The language of a narration: the required `language` of the `aula.json` of a project. The JSON has its tag
 /// (BCP 47).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
 #[serde(rename_all = "lowercase")]

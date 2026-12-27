@@ -10,7 +10,7 @@ import { expect, test } from "vitest";
 
 import { AULA } from "../../aula-cli/test/program.ts";
 import { CASES } from "../stress-cases.ts";
-import { writeStress } from "../stress-repository.ts";
+import { writeStress } from "../stress-project.ts";
 import { type Expected, type Outcome, type Point, BUDGET, pointsOf, verdict } from "../stress-verdict.ts";
 
 const MIB = 1024 * 1024;

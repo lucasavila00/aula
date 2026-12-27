@@ -1,4 +1,4 @@
-// `--isolation sandbox`: what the code of a repository that a person does not trust can use.
+// `--isolation sandbox`: what the code of a project that a person does not trust can use.
 // crates/aula-daemon/tests/watch.rs tests the limits of the memory and the time.
 import * as fs from "node:fs/promises";
 import path from "node:path";
@@ -6,7 +6,7 @@ import path from "node:path";
 import { ASSET_CACHE, narratorFiles } from "aula-engine/test";
 import { expect, test } from "vitest";
 
-import { aula, NO_PROGRAMS, repositoryIn, said, temporary } from "./run.ts";
+import { aula, NO_PROGRAMS, projectIn, said, temporary } from "./run.ts";
 import { startServer } from "./server.ts";
 
 /** Each test starts the program some times. */
@@ -14,10 +14,10 @@ const LIMITS = { tags: ["program"], timeout: 10_000 };
 
 const narrator = await narratorFiles("en");
 
-/** A temporary folder with a repository, and an empty folder for the temporary files of the commands. */
+/** A temporary folder with a project, and an empty folder for the temporary files of the commands. */
 async function sandboxFolder() {
   const temp = await temporary();
-  const cwd = await repositoryIn(temp.at("repository"), "good");
+  const cwd = await projectIn(temp.at("project"), "good");
   await fs.mkdir(temp.at("tmp"));
   const env = { ...NO_PROGRAMS, TMPDIR: temp.at("tmp") };
   /** Runs `aula <args>` in `folder` on this level. No temporary file stays. */
@@ -53,10 +53,10 @@ test("a command in the sandbox gives the same answer", LIMITS, async () => {
   expect(sandbox).toEqual(own);
 });
 
-test("a site is next to its repository, and two builds run at the same time", LIMITS, async () => {
+test("a site is next to its project, and two builds run at the same time", LIMITS, async () => {
   await using made = await sandboxFolder();
   const build = (site: string) =>
-    aula(["build", site, "--repository", "repository", "--isolation", "sandbox"], {
+    aula(["build", site, "--project", "project", "--isolation", "sandbox"], {
       cwd: made.at("."),
       out: made.at(`out-${site}`),
       input: "",

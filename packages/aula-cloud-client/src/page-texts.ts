@@ -49,7 +49,7 @@ export const isActive = ({ state }: Pick<BuildRow, "state">): boolean => state =
 export const plural = (count: number, one: string, many: string): string =>
   `${String(count)} ${count === 1 ? one : many}`;
 
-/** The video and the chapter of a finding: `card-payment › chapter 2`. Null: it is of the repository. */
+/** The video and the chapter of a finding: `card-payment › chapter 2`. Null: it is of the project. */
 export const findingPlace = ({ video, chapterNumber }: Finding): string | null | undefined => {
   if (video == null || chapterNumber == null) return video;
   return `${video} › ${chapterNumber === 0 ? "title card" : `chapter ${String(chapterNumber)}`}`;

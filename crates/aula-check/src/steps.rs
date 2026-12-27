@@ -9,7 +9,7 @@ use aula_stage::timeline::ChapterTimeline;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-use crate::modules::RepositoryFacts;
+use crate::modules::ProjectFacts;
 use crate::types::SnapshotLook;
 
 /// A step on the videos of a project.
@@ -117,7 +117,7 @@ pub struct RulesStep<'a> {
     /// The ids of the checked videos.
     pub videos: Vec<String>,
     /// The project: none for a check of some chapters.
-    pub facts: Option<&'a RepositoryFacts>,
+    pub facts: Option<&'a ProjectFacts>,
 }
 
 /// What the entry of a project gives.
@@ -196,7 +196,7 @@ pub struct RuleFindings {
     /// Those of the hook `playlist`.
     #[ts(type = "Array<Diagnostic>")]
     pub playlist: Vec<Diagnostic>,
-    /// Those of the hook `repository`.
+    /// Those of the hook `project`.
     #[ts(type = "Array<Diagnostic>")]
-    pub repository: Vec<Diagnostic>,
+    pub project: Vec<Diagnostic>,
 }

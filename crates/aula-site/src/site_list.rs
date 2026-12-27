@@ -27,7 +27,7 @@ pub struct SiteListVideo {
     /// The URL of its folder from the site root: `<id>/`, the id percent-encoded.
     pub bundle: String,
     /// The file of each clip that the video plays and of its picture (`embed`), from that folder, by its path from the
-    /// repository.
+    /// project.
     #[ts(type = "Readonly<Record<string, string>>")]
     pub media: BTreeMap<String, String>,
 }
@@ -51,11 +51,11 @@ pub struct SiteListPlaylist {
 #[derive(Clone, Debug, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct SiteList {
-    /// What the repository exports.
+    /// What the project exports.
     pub root: BuildRoot,
-    /// The title of the repository.
+    /// The title of the project.
     pub title: String,
-    /// The description of the repository, when it has one.
+    /// The description of the project, when it has one.
     pub description: Option<String>,
     /// Its playlists, in order.
     pub playlists: Vec<SiteListPlaylist>,

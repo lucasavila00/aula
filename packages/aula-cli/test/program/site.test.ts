@@ -9,7 +9,7 @@ import { siteSpeech } from "aula-engine/test";
 import { expect, test } from "vitest";
 
 import { wrongHashes } from "../fixtures/hashed-names.ts";
-import { aulaJson, NO_THEME, ONE_CHAPTER, videoModule, writtenRepository } from "./written.ts";
+import { aulaJson, NO_THEME, ONE_CHAPTER, videoModule, writtenProject } from "./written.ts";
 
 const LOGO =
   '<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"><rect width="1" height="1" fill="red"/></svg>';
@@ -45,7 +45,7 @@ test(
   "a site has the pages of its playlists and videos and the files that they import, and a second build takes the others away",
   { tags: ["program"], timeout: 30_000 },
   async () => {
-    await using written = await writtenRepository({
+    await using written = await writtenProject({
       "aula.json": aulaJson({}),
       "theme.ts": NO_THEME,
       // The order of the code is the order of the site.
@@ -206,7 +206,7 @@ test(
     timeout: 30_000,
   },
   async () => {
-    await using written = await writtenRepository({
+    await using written = await writtenProject({
       "aula.json": aulaJson({}),
       "theme.ts": 'export default { narration: { narrator: "aula/george", prebuiltVoices: ["aula/george"] } };\n',
       "index.ts": videoModule("one", ONE_CHAPTER),
@@ -252,7 +252,7 @@ test(
   "a site that aula cannot build is an error, and the old site stays",
   { tags: ["program"], timeout: 30_000 },
   async () => {
-    await using written = await writtenRepository({
+    await using written = await writtenProject({
       "aula.json": aulaJson({}),
       "theme.ts": NO_THEME,
       "index.ts": playlist(["one", "two"]),
@@ -266,7 +266,7 @@ test(
     const build = async (folder: string, ...args: string[]): Promise<void> => {
       const { code, stdout, stderr } = await written.run(["build", folder, ...args]);
       errors.push(
-        `${stdout}${stderr}exit ${String(code)}`.replaceAll(written.cwd, "<repository>").replaceAll(out, "<site>"),
+        `${stdout}${stderr}exit ${String(code)}`.replaceAll(written.cwd, "<project>").replaceAll(out, "<site>"),
       );
     };
     // Two videos with one id.
@@ -274,7 +274,7 @@ test(
     await written.write({
       "two/index.ts": videoModule("two", { ...NONE, fields: 'theme: { narration: { narrator: "phonon/hugh" } },' }),
     });
-    // A folder in the repository.
+    // A folder in the project.
     await build(path.join(written.cwd, "site"));
     // A voice that this computer does not speak.
     await build(out, "--prebuilt");
@@ -296,9 +296,9 @@ test(
              fix: list each video and each playlist one time, and give each one its own id: the id is its URL
       exit 1
 
-      repository: 2 videos, 0 errors, 0 warnings, 0 open moves, 0 notes
-      error[wrong-argument]: the output folder and the repository folder hold each other
-      fix: give an output folder that is outside the repository folder
+      project: 2 videos, 0 errors, 0 warnings, 0 open moves, 0 notes
+      error[wrong-argument]: the output folder and the project folder hold each other
+      fix: give an output folder that is outside the project folder
       exit 1
 
       error[voice-not-live]: this computer cannot speak phonon/hugh: only an aula-cloud install makes its speech

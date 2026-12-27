@@ -10,7 +10,7 @@ import { ASSET_CACHE, siteSpeech } from "aula-engine/test";
 import { expect, test } from "vitest";
 
 import { speechWav } from "../fixtures/speech-wav.ts";
-import { aula, NO_PROGRAMS, repositoryIn, temporary } from "./run.ts";
+import { aula, NO_PROGRAMS, projectIn, temporary } from "./run.ts";
 import { startServer, type TestServer } from "./server.ts";
 
 /** What the server does with a request of a file: it gives the file, other bytes, or an error. */
@@ -88,13 +88,13 @@ async function builtSentence(cwd: string): Promise<BuildBuilt> {
   return { ...built, cues: [{ ...cue, sentences: cue.sentences.slice(0, 1) }] };
 }
 
-/** A repository whose voices come from `server`, the asset cache of this
+/** A project whose voices come from `server`, the asset cache of this
  * machine (`kept`) and one that is empty at the start of each command (`cold`). */
 async function online() {
   const temp = await temporary();
   const { at } = temp;
   const out = at("out");
-  const cwd = await repositoryIn(at("good"), "good");
+  const cwd = await projectIn(at("good"), "good");
   const kept = ASSET_CACHE;
   const run = (args: readonly string[], cache: string, env: Readonly<Record<string, string>>) =>
     aula(args, { cwd, out, input: "", env: { AULA_CACHE: cache, ...NO_PROGRAMS, ...env } });
@@ -164,7 +164,7 @@ test("build --copy-cdn puts the files of the voices in the site", { tags: ["prog
 
 test("narrate writes the cues of a list", { tags: ["program"], timeout: 10_000 }, async () => {
   await using made = await online();
-  // `narrate` has no repository: its downloads would come from aula's host. The cache has the files.
+  // `narrate` has no project: its downloads would come from aula's host. The cache has the files.
   const args = await made.narrate("aula/george", "phonon/maeve");
   const narrated = await made.run(args, made.kept, {});
   expect([narrated.code, narrated.files.size]).toEqual([0, 2]);

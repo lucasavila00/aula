@@ -1,5 +1,5 @@
 // The strings of the app (#1459): an unregistered language falls back to English, and
-// a pt-BR or es repository gets the player, settings and splash text of its language. The English UI itself is
+// a pt-BR or es project gets the player, settings and splash text of its language. The English UI itself is
 // pinned byte for byte by the suites of the player, the side column and the splash, which run
 // on the default (English) strings; catalog parity across languages is checked by the
 // catalog's own suite (aula-video, ui-catalog/catalog.test.ts).
@@ -17,7 +17,7 @@ test("an unregistered language falls back to English; pt-BR gets Portuguese and 
   expect(uiStrings("pt-BR").language).toBe("pt-BR");
 });
 
-test("a pt-BR repository gets the Portuguese player, settings and splash text", () => {
+test("a pt-BR project gets the Portuguese player, settings and splash text", () => {
   const strings = uiStrings("pt-BR");
   expect(strings.controls.settings).toBe("Configurações");
   expect(strings.controls.play).toBe("Reproduzir");
@@ -28,7 +28,7 @@ test("a pt-BR repository gets the Portuguese player, settings and splash text", 
   expect(strings.splash.appDidNotLoad).toBe("O aplicativo não carregou.");
 });
 
-test("an es repository gets the Spanish player, settings and splash text (#1418)", () => {
+test("an es project gets the Spanish player, settings and splash text (#1418)", () => {
   const strings = uiStrings("es");
   expect(strings.controls.settings).toBe("Configuración");
   expect(strings.menu.rows.captions).toBe("Subtítulos");

@@ -34,8 +34,8 @@ export async function programSpeech(
   };
 }
 
-/** The files of a repository of one chapter in `language`, which says `texts`. */
-const repository = (language: NarrationLanguage, texts: readonly string[]): Record<string, string> => ({
+/** The files of a project of one chapter in `language`, which says `texts`. */
+const project = (language: NarrationLanguage, texts: readonly string[]): Record<string, string> => ({
   "aula.json": JSON.stringify({ entry: "./index.ts", theme: "./theme.ts", language }),
   "theme.ts": "export default {};",
   "index.ts": `import { AulaVideo, say } from "@beff/aula";
@@ -61,9 +61,9 @@ export async function savedSentences(
   texts: readonly string[],
 ): Promise<SavedSentence[]> {
   await using temp = await temporary();
-  await writeFiles(temp.at("repository"), repository(language, texts));
+  await writeFiles(temp.at("project"), project(language, texts));
   const env = { ...NO_PROGRAMS, AULA_CACHE: await newCache(temp.at("cache")) };
-  const options = { cwd: temp.at("repository"), out: temp.at("out"), input: "", env };
+  const options = { cwd: temp.at("project"), out: temp.at("out"), input: "", env };
   const { code, files, stderr } = await aula(["build", temp.at("out", "site")], options);
   if (code !== 0) throw new Error(stderr);
   const page = /<script id="aula-page" type="application\/json">(.*?)<\/script>/su.exec(

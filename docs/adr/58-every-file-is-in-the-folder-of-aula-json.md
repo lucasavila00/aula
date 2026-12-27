@@ -1,8 +1,8 @@
-# ADR 58: every file of a repository is in the folder of its aula.json
+# ADR 58: every file of a project is in the folder of its aula.json
 
 ## Context
 
-A repository is a folder with an `aula.json`. A video could import a file from a folder above it. aula-cloud and the site get only the folder, and `aula build` named such a file wrongly: it made a site with no chapters, and showed no error.
+A project is a folder with an `aula.json`. A video could import a file from a folder above it. aula-cloud and the site get only the folder, and `aula build` named such a file wrongly: it made a site with no chapters, and showed no error.
 
 ## Decision
 
@@ -29,7 +29,7 @@ The error is at the line of the import, one time for each import. Its fix is to 
 
 The rule is about paths: a package that `package.json` names is not a path, and nothing changes for it. The error and the docs do not suggest a package, because aula-cloud has only the folder: a local or linked package works on one computer and fails there.
 
-aula does not support one repository of videos in many languages: each language is its own repository.
+aula does not support one project of videos in many languages: each language is its own project.
 
 ## Why
 
@@ -39,6 +39,6 @@ aula does not support one repository of videos in many languages: each language 
 
 ## Consequences
 
-- Two repositories that need the same file each have their own copy.
-- The rules `repository-layout` and `repository-import` of the method are for the places in the folder. A theme can still turn them off.
+- Two projects that need the same file each have their own copy.
+- The rules `project-layout` and `project-import` of the method are for the places in the folder. A theme can still turn them off.
 - A symbolic link to a file out of the folder works only where that file is. aula-cloud refuses it ([ADR 45](45-files-of-the-cli-and-the-cloud.md)).

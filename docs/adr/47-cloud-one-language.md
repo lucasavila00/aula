@@ -2,9 +2,9 @@
 
 ## Decision
 
-An install has one language: `videoLanguage` of its settings. All its repositories and all the voices that it makes have this language.
+An install has one language: `videoLanguage` of its settings. All its projects and all the voices that it makes have this language.
 
-The `language` of `aula.json` is still the language of the videos of a repository ([ADR 24](24-one-unit-a-repository.md)). It must be the language of the install.
+The `language` of `aula.json` is still the language of the videos of a project ([ADR 24](24-one-unit-a-project.md)). It must be the language of the install.
 
 For now, the only language is English (`en`), because its speech server speaks only English.
 

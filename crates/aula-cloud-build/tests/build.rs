@@ -1,4 +1,4 @@
-//! Builds of a small repository with the aula program of this checkout.
+//! Builds of a small project with the aula program of this checkout.
 
 mod support;
 
@@ -50,7 +50,7 @@ async fn a_commit_gives_the_site_of_aula_build_and_its_audio() {
     server.publish_program(&version(), &fs::read(support::aula()).unwrap(), false);
     // The server had another host name when a person wrote the commit.
     let config = server.files["aula.json"].clone();
-    let old = support::repository(Some("https://old.example.com"))["aula.json"].clone();
+    let old = support::project(Some("https://old.example.com"))["aula.json"].clone();
     server.files.insert("aula.json".into(), old);
     let commit = server.commit(|_| ());
     // Two builds at the same time get the program.
@@ -78,7 +78,7 @@ async fn a_commit_gives_the_site_of_aula_build_and_its_audio() {
         "the program has its integrity",
         "-- aula build",
         "$ aula build",
-        "loading the repository",
+        "loading the project",
         "checking the types",
         "loading the videos",
         "drawing the thumbnails",
@@ -97,7 +97,7 @@ async fn a_commit_gives_the_site_of_aula_build_and_its_audio() {
     let mut site = one.result.unwrap();
     assert_eq!(fs::read_dir(&server.install.programs).unwrap().count(), 1);
 
-    // The site is that of a repository with the address of the server.
+    // The site is that of a project with the address of the server.
     server.files.insert("aula.json".into(), config);
     let hand = server.at("hand");
     write(&hand, &server.files);
@@ -177,7 +177,7 @@ async fn a_package_that_is_not_as_npm_has_it_is_refused() {
             json!({ "resolved": "git+ssh://git@github.com/a/a.git#1" }),
             "node_modules/a is from \"git+ssh://git@github.com/a/a.git#1\": aula-cloud installs only packages of https://registry.npmjs.org/",
         ),
-        (&good, json!({ "link": true }), "node_modules/a is a folder of the repository"),
+        (&good, json!({ "link": true }), "node_modules/a is a folder of the project"),
         (
             &outside,
             json!({}),
@@ -200,7 +200,7 @@ async fn a_package_that_is_not_as_npm_has_it_is_refused() {
     server.files.remove("package-lock.json");
     assert_eq!(
         server.errors().await,
-        "the repository has no package-lock.json: run `npm install` and commit package-lock.json"
+        "the project has no package-lock.json: run `npm install` and commit package-lock.json"
     );
 
     // A wrong aula.json has its place and its fix.
@@ -222,7 +222,7 @@ async fn a_package_that_is_not_as_npm_has_it_is_refused() {
     server.files.insert("aula.json".into(), config);
     assert_eq!(
         server.errors().await,
-        r#"the repository is in pt-BR: this install builds repositories in en. Set "language": "en" in aula.json"#
+        r#"the project is in pt-BR: this install builds projects in en. Set "language": "en" in aula.json"#
     );
 }
 
@@ -320,7 +320,7 @@ async fn the_code_of_a_video_reaches_only_its_build() {
         let mut server = Server::start().await;
         server.keep_program();
         server.files.insert("index.ts".into(), video(&code));
-        // The file is next to the folder of the repository, and a link in the folder points to it.
+        // The file is next to the folder of the project, and a link in the folder points to it.
         let commit =
             server.commit(|folder| symlink("../secret.ts", folder.join("link.ts")).unwrap());
         let (built, ()) = tokio::join!(server.build(&commit, "work"), async {

@@ -69,7 +69,7 @@ tar -xOzf "$out/aula-cli.tgz" package/package.json | node -e '
 # No model, voice or music file: the CLI and the page load the hosted files from their hosts,
 # or from the asset cache (pack-sizes.ts).
 node packages/dev-scripts/pack-sizes-check.ts "$out/aula.tgz" "$out/aula-cli.tgz" "$out/aula-method.tgz"
-# What a repository imports from @beff/aula and @beff/aula-method is in the program: the packages give the types.
+# What a project imports from @beff/aula and @beff/aula-method is in the program: the packages give the types.
 if tar -tzf "$out/aula.tgz" | grep -vxE 'package/(package\.json|README\.md|CHANGELOG\.md|LICENSE|dist/.*\.d\.ts)'; then exit 1; fi
 if tar -tzf "$out/aula-method.tgz" | grep -E '\.(js|map|wasm)$'; then exit 1; fi
 # @beff/aula-cli ships the engine in the player, so it has the license files of the engine: Skia PathOps and its Rust crates. The name of each file has the hash of the file.
@@ -90,7 +90,7 @@ for package in $packages; do
 done
 
 # The CLI from its tarball, in an empty folder: an example with its kit, and the
-# theme of @beff/aula-method. The kit is a linked package out of the repository of the video.
+# theme of @beff/aula-method. The kit is a linked package out of the project of the video.
 install=$(mktemp -d)
 mkdir "$install/fixtures" "$install/kit"
 cp -r fixtures/first-video "$install/fixtures/"

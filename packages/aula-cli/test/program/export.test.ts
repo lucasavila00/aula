@@ -5,7 +5,7 @@ import path from "node:path";
 
 import { expect, test } from "vitest";
 
-import { aula, cachesWith, type Ran, repositoryIn, startAula, temporary } from "./run.ts";
+import { aula, cachesWith, type Ran, projectIn, startAula, temporary } from "./run.ts";
 
 const newCache = await cachesWith("en");
 
@@ -67,7 +67,7 @@ const VIDEO = {
   audio: { codec_name: "aac", sample_rate: "48000", channels: 1 },
 };
 
-/** Exports the video of ten seconds of one repository with an ffmpeg that encodes with no loss. */
+/** Exports the video of ten seconds of one project with an ffmpeg that encodes with no loss. */
 async function exporting() {
   const temp = await temporary();
   const { at } = temp;
@@ -75,7 +75,7 @@ async function exporting() {
   await fs.mkdir(at("lossless"));
   await fs.writeFile(at("lossless/ffmpeg"), LOSSLESS, { mode: 0o755 });
   const PATH = `${at("lossless")}:${process.env["PATH"] ?? ""}`;
-  const cwd = await repositoryIn(at("repository"), "short");
+  const cwd = await projectIn(at("project"), "short");
   const AULA_CACHE = await newCache(at("cache"));
   const run = (args: readonly string[]) => aula(args, { cwd, out, input: "", env: { AULA_CACHE, PATH } });
   return {
@@ -173,7 +173,7 @@ test.each([
   await using temp = await temporary();
   await fs.mkdir(temp.at("bin"));
   if (script != null) await fs.writeFile(temp.at("bin/ffmpeg"), script, { mode: 0o755 });
-  const cwd = await repositoryIn(temp.at("repository"), "short");
+  const cwd = await projectIn(temp.at("project"), "short");
   const out = temp.at("out");
   const args = ["export", path.join(out, "a.mp4"), "--fps", "30"];
   const done = await aula(args, { cwd, out, input: "", env: { PATH: temp.at("bin") } });
@@ -197,7 +197,7 @@ test("each ffmpeg ends with the export", { tags: ["program"], timeout: 30_000 },
   await fs.mkdir(at("bin"));
   await fs.mkdir(at("ids"));
   await fs.writeFile(at("bin/ffmpeg"), ENDLESS, { mode: 0o755 });
-  const cwd = await repositoryIn(at("repository"), "short");
+  const cwd = await projectIn(at("project"), "short");
   const env = {
     AULA_CACHE: await newCache(at("cache")),
     IDS: at("ids"),

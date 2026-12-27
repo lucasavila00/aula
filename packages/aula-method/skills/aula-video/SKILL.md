@@ -13,13 +13,13 @@ When an `aula` command says that aula is out of date, update first (refer to [Up
 
 The work has five steps, in this order: sources, plan, objects, script and storyboard, animation. [The steps](../../METHOD.md#the-steps) says what each one makes and where it is.
 
-The look (the theme, the initial voice, the music and the title) is outside the steps. A repository with no `theme.ts` gets one first ([The theme of the repository](../../reference/kits.md#the-theme-of-the-repository-and-the-two-contracts)). A repository can give `"warningsAreErrors": true` in its `aula.json` (refer to [Arguments](../../reference/cli.md#arguments)).
+The look (the theme, the initial voice, the music and the title) is outside the steps. A project with no `theme.ts` gets one first ([The theme of the project](../../reference/kits.md#the-theme-of-the-project-and-the-two-contracts)). A project can give `"warningsAreErrors": true` in its `aula.json` (refer to [Arguments](../../reference/cli.md#arguments)).
 
 **The rule**: start at the earliest step that is missing or rejected, in the smallest part that holds the problem, and do each step after it in that part. Keep the result of each step before it. A new video starts with the sources, the plan and the objects. A video with open moves has its animation missing there. When a note or a move needs a new object, go back to step 3 for that object.
 
 **The link of a video** (`linkId`, only when `aula.json` has `cloud`): copy the one that `aula check` gives, and never write or change one yourself ([The video](../../reference/api.md#the-video-aulavideo)).
 
-**Layout of a new video**: write the video module at `<id>/index.ts`, in the folder named by its `id`, and each chapter module directly in that folder. Put the list of playlists and videos in the repository's `index.ts`. Code that two or more videos use goes in `shared/`. A video imports only its own folder, `shared/` and packages. Name each code file (`.ts`, `.js` and the like) in `kebab-case`. `aula check` warns `repository-layout`, `repository-import` and `file-names` for a module, an import or a name outside this layout ([Repository layout](../../reference/cli.md#repository-layout)).
+**Layout of a new video**: write the video module at `<id>/index.ts`, in the folder named by its `id`, and each chapter module directly in that folder. Put the list of playlists and videos in the project's `index.ts`. Code that two or more videos use goes in `shared/`. A video imports only its own folder, `shared/` and packages. Name each code file (`.ts`, `.js` and the like) in `kebab-case`. `aula check` warns `project-layout`, `project-import` and `file-names` for a module, an import or a name outside this layout ([Project layout](../../reference/cli.md#project-layout)).
 
 Each step has one check, before the next step starts (refer to [Make each step](../../METHOD.md#make-each-step)). A failed check sends its findings back to the agent that did the step, and a finding goes to the step that it rejects (refer to [Checks and findings](../../METHOD.md#checks-and-findings)).
 

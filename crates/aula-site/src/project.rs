@@ -1,4 +1,4 @@
-//! The repository of a folder: its `aula.json`, and the two modules that the file names.
+//! The project of a folder: its `aula.json`, and the two modules that the file names.
 
 use aula_contract::aula_json::{self, AulaJson};
 use aula_diagnostic::{Diagnostic, Location};
@@ -30,10 +30,10 @@ impl ModuleKind {
     }
 }
 
-/// The repository that an `aula.json` declares.
+/// The project that an `aula.json` declares.
 #[derive(Clone, Debug, PartialEq, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
-pub struct DeclaredRepository {
+pub struct DeclaredProject {
     /// The fields of `aula.json`.
     #[serde(flatten)]
     pub json: AulaJson,
@@ -52,7 +52,7 @@ pub struct DeclaredRepository {
     pub entry_name: String,
 }
 
-impl DeclaredRepository {
+impl DeclaredProject {
     /// The folder of `aula.json` from `tree_root`: `""` for the root.
     #[must_use]
     pub fn json_folder(&self) -> &str {
@@ -116,7 +116,7 @@ fn name_from(cwd: &str, at: &str) -> String {
     if name.is_empty() { at.to_owned() } else { name }
 }
 
-/// The repository that the `aula.json` of `folder` declares, with the working directory `cwd`. `text` is the text
+/// The project that the `aula.json` of `folder` declares, with the working directory `cwd`. `text` is the text
 /// of the file, or `None` when it cannot be read. `exists` says if a file is there.
 ///
 /// # Errors
@@ -128,7 +128,7 @@ pub fn declared(
     folder: &str,
     text: Option<&str>,
     exists: impl Fn(&str) -> bool,
-) -> Result<DeclaredRepository, Diagnostic> {
+) -> Result<DeclaredProject, Diagnostic> {
     let cwd = resolve("/", cwd);
     let folder = resolve("/", folder);
     let file = resolve(&folder, "aula.json");
@@ -148,7 +148,7 @@ pub fn declared(
     let theme = module(ModuleKind::Theme, &json.theme)?;
     let outside = relative(&cwd, &folder).starts_with("..");
     let tree_root = if outside { folder.clone() } else { cwd.clone() };
-    Ok(DeclaredRepository {
+    Ok(DeclaredProject {
         file: relative(&tree_root, &file),
         entry_path: relative(&tree_root, &entry),
         theme_path: relative(&tree_root, &theme),
@@ -185,15 +185,15 @@ fn outside_module(shown: &str, kind: ModuleKind, written: &str) -> Diagnostic {
 mod tests {
     use super::*;
 
-    /// The repository of `/work/videos/en` from `cwd`, with only the modules `there`.
-    fn from(cwd: &str, there: &[&str]) -> Result<DeclaredRepository, Diagnostic> {
+    /// The project of `/work/videos/en` from `cwd`, with only the modules `there`.
+    fn from(cwd: &str, there: &[&str]) -> Result<DeclaredProject, Diagnostic> {
         let text = r#"{"entry": "./index.ts", "theme": "./theme.ts", "language": "en"}"#;
         let exists = |at: &str| there.iter().any(|name| at == format!("/work/videos/en/{name}"));
         declared(cwd, "/work/videos/en", Some(text), exists)
     }
 
     #[test]
-    fn a_repository_has_its_paths_and_checks_the_entry_before_the_theme() {
+    fn a_project_has_its_paths_and_checks_the_entry_before_the_theme() {
         let both = from("/work", &["index.ts", "theme.ts"]).unwrap();
         assert_eq!((&*both.tree_root, &*both.folder), ("/work", "/work/videos/en"));
         assert_eq!(both.file, "videos/en/aula.json");

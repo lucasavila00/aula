@@ -350,7 +350,7 @@ fn run_one(
 /// `aula install`: the steps that it did, or would do with `--dry-run`, then the error of each step that failed.
 fn install(scope: &mut v8::PinScope<'_, '_>, command: &Command) -> Result<i32, String> {
     let state = State::of(scope);
-    let folder = resolve(&state.host.env().cwd, command.repository.as_deref().unwrap_or("."));
+    let folder = resolve(&state.host.env().cwd, command.project.as_deref().unwrap_or("."));
     let version = Arc::clone(&state.version);
     let done = state.waits(|host| host.install(&folder, &version, command.dry_run));
     let StepResult { lines, failed } = done.map_err(|error| error_text(&error, "install"))?;

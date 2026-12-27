@@ -1,4 +1,4 @@
-//! Builds of a small repository with the aula program of this checkout, from the push to the player.
+//! Builds of a small project with the aula program of this checkout, from the push to the player.
 //! npm, the CDN and the speech are those of the tests of `crates/aula-cloud-build`.
 
 #[expect(dead_code, reason = "the tests of the build runner use the rest")]
@@ -55,14 +55,14 @@ const CHAT: i64 = 2;
 /// The cookie of the browser of Ana.
 const SESSION: (&str, &str) = ("cookie", "aula-session=ana");
 const VOICE: &str = "phonon/zoey";
-/// The link of the video of the repository, when it is published.
+/// The link of the video of the project, when it is published.
 const LINK: &str = "/v/b25lLW9uZS1vbmUtb25lLQ";
 
 /// The two players of the package of aula.
 const LITE: &[u8] = b"<head><p>the lite player</p>";
 const FULL: &[u8] = b"<head><p>the full player</p>";
 
-/// Makes the package `version` of aula the one package of the repository, and gives it to the registry.
+/// Makes the package `version` of aula the one package of the project, and gives it to the registry.
 fn lock_aula(fakes: &mut support::Server, version: &str) {
     let program = json!({ "version": version }).to_string();
     let archive = support::tarball(&[
@@ -178,7 +178,7 @@ impl Install {
                 .unwrap()
         );
         fakes.files = {
-            let mut files = support::repository(Some(&server.settings.app_url.url));
+            let mut files = support::project(Some(&server.settings.app_url.url));
             for name in ["package.json", "package-lock.json"] {
                 files.insert(name.to_owned(), fakes.files[name].clone());
             }
@@ -319,14 +319,14 @@ impl Install {
         self.fakes.files.insert("theme.ts".to_owned(), theme);
     }
 
-    /// Commits the files of the repository, pushes them and starts their build: the commit.
+    /// Commits the files of the project, pushes them and starts their build: the commit.
     pub async fn push(&self) -> String {
         let commit = self.commit().await;
         self.accept(&commit).await;
         commit
     }
 
-    /// Commits the files of the repository, and moves the draft of the project to it: the commit.
+    /// Commits the files of the project, and moves the draft of the project to it: the commit.
     async fn commit(&self) -> String {
         let (repository, commit) = self.fakes.commit(|_| ());
         let bare = format!("{}.git", self.finance().await.key());
@@ -340,7 +340,7 @@ impl Install {
         commit
     }
 
-    /// Pushes the files of the repository, and waits until their build passes: the requests for speech.
+    /// Pushes the files of the project, and waits until their build passes: the requests for speech.
     async fn spoken(&self) -> Vec<String> {
         self.fakes.shared.requests.lock().unwrap().clear();
         let id = self.build(&self.push().await, 1).await;
@@ -683,7 +683,7 @@ async fn a_build_that_does_not_end_keeps_the_speech_that_it_made() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn a_repository_that_names_no_voice_needs_no_speech_server() {
+async fn a_project_that_names_no_voice_needs_no_speech_server() {
     const GEORGE: &str = "aula/george";
     let mut install = Install::new(10).await;
     install.sign_in().await;
@@ -1368,7 +1368,7 @@ async fn a_head_that_lost_its_build_gets_it_with_retry_or_at_the_start() {
     assert_eq!(install.activity().await, made);
 }
 
-/// Pushes the files of the repository as the draft `draft` of the project at `address`, from its version `main`, and waits
+/// Pushes the files of the test as the draft `draft` of the project at `address`, from its version `main`, and waits
 /// until the build passes: what the page of the draft sends to publish it.
 async fn drafts(install: &Install, address: &str, draft: &str, main: Option<&str>) -> Value {
     let project = install.server.store.owner(address).await.unwrap().and_then(Owner::open).unwrap();
@@ -1561,7 +1561,7 @@ async fn the_tool_remote_refuses_an_address_with_capitals() {
 async fn an_agent_reads_the_errors_of_a_build_with_their_fields() {
     let mut install = Install::new(10).await;
     install.sign_in().await;
-    // The text of an error is from the repository: it can have each character.
+    // The text of an error is from the project: it can have each character.
     let package = r#"{ "dependencies": { "b": "2\u0000" } }"#;
     install.fakes.files.insert("package.json".to_owned(), package.to_owned());
     let commit = install.push().await;
@@ -1630,7 +1630,7 @@ async fn an_agent_reads_the_warnings_of_a_build_in_pages() {
     assert_eq!(id, format!("finance@{commit}/1"));
     let key = install.build(&commit, 1).await;
     assert_eq!(install.ended(&key).await.0, "Passed");
-    // The result of a check with 61 warnings: one is of the repository.
+    // The result of a check with 61 warnings: one is of the project.
     let warning = |video: &str, chapter: u32, rule: &str| json!({ "video": video, "chapterNumber": chapter, "message": "it is small", "fix": "make it larger", "rule": rule });
     let mut warnings: Vec<Value> = (1..=55).map(|n| warning("bonds", n, "layout-tiny")).collect();
     warnings.extend((1..=3).map(|n| warning("one", n, "slow-move")));

@@ -14,7 +14,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::thread;
 
 use aula_check::modules::{
-    PlacedVideo, ProjectInfo, part_findings, repository_facts, static_chapters,
+    PlacedVideo, ProjectInfo, part_findings, project_facts, static_chapters,
 };
 use aula_check::run::{end, findings_json, timeline_json};
 use aula_check::snapshot::snapshot;
@@ -520,20 +520,20 @@ impl Checking {
                 files,
                 unchecked,
             };
-            Some(repository_facts(&loader.graph(), placed, &info))
+            Some(project_facts(&loader.graph(), placed, &info))
         } else {
             None
         };
         let step = RulesStep { videos: ids.clone(), facts: facts.as_ref() };
-        let (RuleFindings { mut playlist, mut repository }, ..) =
+        let (RuleFindings { mut playlist, project: mut of_project }, ..) =
             self.step(&ProjectStep::Rules(step))?;
         if let Some(facts) = facts.filter(|_| !all) {
             // No finding is in a file that only another video loads.
             let files: HashSet<_> = facts.files.iter().map(|file| &file.place.file).collect();
-            repository
+            of_project
                 .retain(|one| one.location.as_ref().is_none_or(|at| files.contains(&at.file)));
         }
-        playlist.append(&mut repository);
+        playlist.append(&mut of_project);
         Ok(playlist)
     }
 
@@ -704,7 +704,7 @@ pub fn run(
     command: &Command,
 ) -> Result<i32, String> {
     let folder =
-        resolve(&State::of(scope).host.env().cwd, command.repository.as_deref().unwrap_or("."));
+        resolve(&State::of(scope).host.env().cwd, command.project.as_deref().unwrap_or("."));
     let (made, printed) = made(scope, entry, command, &folder)?;
     let (text, code, message) = match made {
         Ok(CheckEnd { lines, ok }) => (text_of(&lines), i32::from(!ok), false),
@@ -753,7 +753,7 @@ fn made(
         return Ok((Err(vec![problem]), vec![]));
     }
     let exports = load(scope, entry)?;
-    State::of(scope).show(Some("loading the repository")).map_err(failed)?;
+    State::of(scope).show(Some("loading the project")).map_err(failed)?;
     if let Err(problems) = project::open(scope, folder, command.name, None).map_err(failed)? {
         let ended = match &command.for_server {
             None => Err(problems),

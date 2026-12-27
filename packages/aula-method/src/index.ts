@@ -1,6 +1,6 @@
 /** The aula method in code: ``paragraph`mechanism`({ sources })``, the paragraph item of the
  * method, `method`, the theme part of the rules of the method, and each rule of the method for
- * `aula check` (RULES.md tags each rule that a program checks with its code). A repository gives
+ * `aula check` (RULES.md tags each rule that a program checks with its code). A project gives
  * `export default method` in its `theme.ts`. */
 import { paragraph as coreParagraph, type ParagraphOptions, tagText, type TimelineItem } from "@beff/aula";
 export {
@@ -20,13 +20,7 @@ export {
 export { unlitText } from "./rules/light.ts";
 export { fastChapter, heavyObject, heldPictureSpeech, longParagraph, narrationWaits, slowMove } from "./rules/clock.ts";
 export { methodMissingSource, methodNoMechanism } from "./rules/method.ts";
-export {
-  fileNames,
-  type FileNamesOptions,
-  type NameStyle,
-  repositoryImport,
-  repositoryLayout,
-} from "./rules/repository.ts";
+export { fileNames, type FileNamesOptions, type NameStyle, projectImport, projectLayout } from "./rules/project.ts";
 export { musicSameBed, musicSameSeed } from "./rules/playlist.ts";
 export { embedNoSentence, heldPictureSays, noMetaphor, paragraphNoMove, sparsePictures } from "./rules/story.ts";
 export { method } from "./base.ts";
@@ -34,7 +28,7 @@ export { method } from "./base.ts";
 /** The notes of one paragraph. */
 export interface ParagraphNotes {
   /** The sources that support it. A source with no space and no `://`, and with a `/` or a
-   * `.`, is a path from the repository, and it must be a file
+   * `.`, is a path from the project, and it must be a file
    * (`method-missing-source`). */
   sources: readonly string[];
   /** What the viewer must understand, in one sentence (`method-no-mechanism`). */

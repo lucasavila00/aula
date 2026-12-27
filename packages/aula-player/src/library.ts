@@ -1,6 +1,6 @@
 // The pages of a site and their order: the root of a site is a library (the landing page,
 // one row for each playlist), a playlist (its page) or a video (its player). A library has a page for
-// each playlist at `<site>/<playlist>/`. A video is at `<site>/<video>/` in each repository. The number of a
+// each playlist at `<site>/<playlist>/`. A video is at `<site>/<video>/` in each project. The number of a
 // video is its place in its playlist. Pure functions of the `Listing`: `aula build` and the app read the same.
 
 import type { Listing, Playlist, Video } from "aula-engine";

@@ -94,7 +94,7 @@ export default AulaLibrary({
     AulaPlaylist({
       id: "rules",
       title: "Rules",
-      description: "A video that turns off a rule of the repository theme.",
+      description: "A video that turns off a rule of the project theme.",
       videos: [ruleOff],
     }),
   ],

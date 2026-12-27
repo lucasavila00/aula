@@ -8,7 +8,7 @@ import {
   checkNarrator,
   type LazyVideo,
   noticeText,
-  repositoryFindings,
+  projectFindings,
   resolveChapters,
   type ResolvedVideo,
   rulesOf,
@@ -38,7 +38,7 @@ import {
   settled,
   videoText,
 } from "aula-engine";
-import type { DeclaredRepository } from "aula-engine/site";
+import type { DeclaredProject } from "aula-engine/site";
 import {
   entryVideos,
   loadedVideo,
@@ -119,7 +119,7 @@ type StepCapabilities = Capabilities<AssetsCapability | ProjectCapability | RunS
 
 /** Loads the open project `declared`, and gives the function that does a step on it. A chapter loads at its first step,
  * with no other one. The caller has an aula run open (`videoRun`). */
-export async function projectSteps(capabilities: StepCapabilities, declared: DeclaredRepository): Promise<Steps> {
+export async function projectSteps(capabilities: StepCapabilities, declared: DeclaredProject): Promise<Steps> {
   const host = projectHost(capabilities);
   const loaded = await entryVideos(capabilities, declared, host, capabilities.project.load);
   const { stop } = getEngine(capabilities);
@@ -196,7 +196,7 @@ export async function projectSteps(capabilities: StepCapabilities, declared: Dec
     const { videos } = valueOf(loaded);
     return {
       playlist: playlistChecks(capabilities, ids.map(video), host),
-      repository: facts == null ? [] : await repositoryFindings(rulesOf(videos), declared.language, async () => facts),
+      project: facts == null ? [] : await projectFindings(rulesOf(videos), declared.language, async () => facts),
     };
   };
 

@@ -1,11 +1,11 @@
 import { Capabilities } from "@beff/diy";
 import type { TexCapability, AssetsCapability, RunStorageCapability } from "aula-engine";
-import type { DeclaredRepository } from "aula-engine/site";
+import type { DeclaredProject } from "aula-engine/site";
 import { describe, expect, test } from "vitest";
 
 import { AulaVideo, AulaLibrary, AulaPlaylist, m, say, AulaThumbnail, videoRun } from "@beff/aula";
 
-import { entryVideos } from "../src/loaded-repository.ts";
+import { entryVideos } from "../src/loaded-project.ts";
 import { pageEngine } from "aula-engine/test";
 import { diskHost } from "./disk-host.ts";
 
@@ -19,22 +19,22 @@ const files = Capabilities.create<AssetsCapability | RunStorageCapability | TexC
 /** The engine as a capability. */
 const engineCapabilities = await pageEngine();
 
-/** The repository of the entry. */
-const declared: DeclaredRepository = {
+/** The project of the entry. */
+const declared: DeclaredProject = {
   entry: "./main.ts",
   theme: "./theme.ts",
   language: "en",
   warningsAreErrors: false,
   cloud: null,
-  folder: "/repository",
-  treeRoot: "/repository",
+  folder: "/project",
+  treeRoot: "/project",
   file: "aula.json",
   entryPath: "main.ts",
   themePath: "theme.ts",
   entryName: "main.ts",
 };
 
-/** The exports of the entry of a repository whose entry module exports `value`. */
+/** The exports of the entry of a project whose entry module exports `value`. */
 const rooted = (value: unknown) => ({ default: value, __aulaTheme: {} });
 
 describe("entryVideos", () => {

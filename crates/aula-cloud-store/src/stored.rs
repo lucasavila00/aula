@@ -40,7 +40,7 @@ pub enum End {
         /// The id of the site.
         site: String,
     },
-    /// The video or the repository is wrong: a new commit fixes it.
+    /// The video or the project is wrong: a new commit fixes it.
     Failed {
         /// Its errors.
         errors: Vec<Finding>,

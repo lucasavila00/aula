@@ -1,4 +1,4 @@
-//! The check of the types of a repository (ADR 51), with the native TypeScript. `tsc` gets only the files of what the
+//! The check of the types of a project (ADR 51), with the native TypeScript. `tsc` gets only the files of what the
 //! command asks for:
 //!
 //! | The import of | What `tsc` gets |
@@ -27,7 +27,7 @@ use aula_diagnostic::{Diagnostic, Location};
 use aula_site::modules::{
     TypesVideos, folder_of, in_folder, in_package, is_relative, outside_import,
 };
-use aula_site::repository::ENTRY;
+use aula_site::project::ENTRY;
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
@@ -143,7 +143,7 @@ struct Walk {
     named: HashSet<String>,
 }
 
-/// The check of a repository.
+/// The check of a project.
 pub struct Check {
     tsc: Arc<Tsc>,
     reader: Reader,

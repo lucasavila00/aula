@@ -19,15 +19,15 @@ use crate::metadata::Read;
 use crate::source::text;
 use crate::{Failure, Install, Mixed, Say, Site, Step, Work};
 
-/// The folder of the repository in the work folder.
-pub const REPOSITORY: &str = "repository";
-/// The folder of the site in the repository.
+/// The folder of the project in the work folder.
+pub const PROJECT: &str = "project";
+/// The folder of the site in the project.
 pub const SITE: &str = "dist";
-/// The metadata file in the repository.
+/// The metadata file in the project.
 const METADATA: &str = "aula-build.json";
-/// The folder of the thumbnails in the repository.
+/// The folder of the thumbnails in the project.
 const THUMBNAILS: &str = "aula-thumbnails";
-/// The folder of `aula mix` in the repository, with the speech and what the command makes of it.
+/// The folder of `aula mix` in the project, with the speech and what the command makes of it.
 const MIX: &str = "aula-mix";
 /// The options of a command that runs the code of the videos. aula itself then limits its files, its addresses, its memory
 /// and its time.
@@ -37,17 +37,17 @@ const ERRORS: usize = 20_000;
 /// The most bytes of a line of the program.
 const LINE: usize = 4000;
 
-/// Runs `aula build` in `repository`: its metadata.
+/// Runs `aula build` in `project`: its metadata.
 pub async fn build(
     install: &Install,
     program: &Path,
     work: &Work,
-    repository: &Path,
+    project: &Path,
     say: Say<'_>,
 ) -> Result<Read, Failure> {
     let (temp, cache) = (work.path().join("temp"), cache(work));
     let new = [temp.clone(), cache.clone()];
-    let from = repository.to_owned();
+    let from = project.to_owned();
     let ready = work.blocking(move || {
         // The commit can have the files that the build makes, or links in their places.
         for made in [SITE, METADATA, THUMBNAILS] {
@@ -56,13 +56,13 @@ pub async fn build(
         Ok(new.iter().try_for_each(fs::create_dir)?)
     });
     ready.await?;
-    let thumbnails = repository.join(THUMBNAILS);
+    let thumbnails = project.join(THUMBNAILS);
     let args = ["build", SITE, "--for-server", METADATA, "--thumbnails", THUMBNAILS];
     let args = args.into_iter().chain(SANDBOX).map(OsStr::new);
     let name = Step::AulaBuild.name();
-    let run = Run { name, program, folder: repository, temp: &temp, cache: &cache };
+    let run = Run { name, program, folder: project, temp: &temp, cache: &cache };
     run.aula(install, &[work], args, pending(), say).await?;
-    let from = repository.to_owned();
+    let from = project.to_owned();
     let metadata = work.blocking(move || {
         let text = text(&from, METADATA).map_err(Read::none)?;
         let metadata = Read::parse(&text.ok_or_else(|| Read::none("it is not there"))?)?;
@@ -123,10 +123,10 @@ pub async fn mix(
     let Site { program, work, .. } = site;
     let cache = cache(work);
     let names = site.speech()?;
-    let repository = work.path().join(REPOSITORY);
+    let project = work.path().join(PROJECT);
     let (speech_folder, out_folder) = (format!("{MIX}/speech"), format!("{MIX}/out"));
-    let (new, copies) = (repository.join(MIX), repository.join(&speech_folder));
-    let out = repository.join(&out_folder);
+    let (new, copies) = (project.join(MIX), project.join(&speech_folder));
+    let out = project.join(&out_folder);
     let ready = work.blocking(move || {
         // The commit can have it.
         clear(&new)?;
@@ -141,7 +141,7 @@ pub async fn mix(
     let args = args.into_iter().chain(SANDBOX).map(OsStr::new);
     let name = Step::AulaMix.name();
     let temp = work.path().join("temp");
-    let run = Run { name, program, folder: &repository, temp: &temp, cache: &cache };
+    let run = Run { name, program, folder: &project, temp: &temp, cache: &cache };
     run.aula(install, &[work], args, pending(), say).await?;
     let voices = site.metadata.videos.iter();
     let voices = voices.map(|video| (video.id.clone(), video.prebuilt_voices.clone())).collect();
