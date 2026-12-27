@@ -2536,13 +2536,6 @@ impl Guest for Component {
     }
 
     // text rules
-    fn chapter_narration(
-        cues: Vec<bindings::exports::aula::engine::engine::ScriptCue>,
-        spoken: Vec<bindings::exports::aula::engine::engine::SpokenCue>,
-        sample_rate: f64,
-    ) -> Result<bindings::exports::aula::engine::engine::Narration, Diagnostic> {
-        text::chapter_narration(cues, spoken, sample_rate)
-    }
     fn estimate_narration(
         language: crate::bindings::aula::engine::types::NarrationLanguage,
         title: String,
