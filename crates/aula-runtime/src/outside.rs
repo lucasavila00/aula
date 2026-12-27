@@ -1,19 +1,23 @@
 //! What goes on outside the isolate while its code runs: the requests of the code and of the runtime.
 
 use std::collections::HashMap;
+use std::convert::Infallible;
 use std::future::Future;
-use std::sync::mpsc::{RecvTimeoutError, Sender, channel};
-use std::sync::{Arc, Mutex, PoisonError};
+use std::panic::resume_unwind;
+use std::pin::pin;
+use std::sync::{Arc, Mutex, PoisonError, mpsc};
 
+use futures_util::future::{BoxFuture, Either, FutureExt, select};
 use rustls::RootCertStore;
 use tokio::runtime::{self, Runtime};
+use tokio::sync::oneshot::{Sender, channel};
 
 use crate::host::{Args, Failure, Return, Scope};
 use crate::isolates::{Stepped, stepped};
-use crate::limits::{LOOK, Own};
 use crate::network::{Client, certificates, proxies};
 use crate::platform;
 use crate::run::{State, settle, string, text_of};
+use crate::runner::{joined, received};
 use crate::{Files, Host};
 
 /// A promise that is not settled.
@@ -66,7 +70,7 @@ pub struct Outside {
     promises: HashMap<u32, Promise>,
     /// The functions of `keep_function`, by their id.
     functions: HashMap<u32, v8::Global<v8::Function>>,
-    /// The threads that wait for a step of JavaScript (`First::step`), by its id.
+    /// The futures that wait for a step of JavaScript (`First::step`), by its id.
     steps: HashMap<u32, Sender<Result<Stepped, String>>>,
 }
 
@@ -83,7 +87,7 @@ impl Outside {
         }
     }
 
-    /// Whether something can still give an event. A thread that waits for a step of JavaScript gives none.
+    /// Whether something can still give an event. A step of JavaScript gives none.
     pub fn any(&self) -> bool {
         self.promises.len() > self.steps.len()
     }
@@ -106,15 +110,18 @@ impl Outside {
         Ok(self.client.insert(client).clone())
     }
 
-    /// Starts `work` outside. `then` gets what it gave, on the thread of the requests.
-    pub fn spawn<T: Send + 'static, F: Future<Output = T> + Send + 'static>(
+    /// Starts `work` outside: what it gives, for the future of the command.
+    pub fn spawn<T, F>(
         &mut self,
         work: impl FnOnce(Going) -> F,
-        then: impl FnOnce(T) + Send + 'static,
-    ) -> Result<(), Failure> {
+    ) -> Result<BoxFuture<'static, T>, Failure>
+    where
+        T: Send + 'static,
+        F: Future<Output = T> + Send + 'static,
+    {
         let work = work(self.thread.going.clone());
-        self.runtime()?.spawn(async move { then(work.await) });
-        Ok(())
+        let task = joined(self.runtime()?.spawn(work));
+        Ok(async { task.await.unwrap_or_else(|panic| resume_unwind(panic)) }.boxed())
     }
 
     /// Keeps a promise until something outside settles it: its id.
@@ -162,17 +169,16 @@ pub fn function<'s>(
     Some(v8::Local::new(scope, function))
 }
 
-/// The first isolate, for a thread that works for its run.
+/// The first isolate, for the future of the command of its run.
 #[derive(Clone)]
 pub struct First {
     thread: RunThread,
-    own: Own,
 }
 
 impl First {
     /// The isolate of `state`.
     pub fn of(state: &State) -> Self {
-        Self { thread: state.outside.thread.clone(), own: state.own.clone() }
+        Self { thread: state.outside.thread.clone() }
     }
 
     /// Does `work` in the isolate, later.
@@ -180,36 +186,23 @@ impl First {
         self.thread.call(work);
     }
 
-    /// Does `work` in the isolate, and waits for what it sends. `None`: the run ended.
-    fn waits<T: Send + 'static>(
-        &self,
-        work: impl FnOnce(&mut v8::PinScope<'_, '_>, Sender<T>) + Send + 'static,
-    ) -> Option<T> {
-        let (send, got) = channel();
-        self.tell(move |scope| work(scope, send));
-        loop {
-            match got.recv_timeout(LOOK) {
-                Ok(made) => return Some(made),
-                Err(RecvTimeoutError::Timeout) if !self.own.ended() => {}
-                Err(_) => return None,
-            }
-        }
-    }
-
-    /// Does `work` in the isolate: what it gives. `None`: the run ended.
-    pub fn ask<T: Send + 'static>(
+    /// Does `work` in the isolate: what it gives.
+    pub async fn ask<T: Send + 'static>(
         &self,
         work: impl FnOnce(&mut v8::PinScope<'_, '_>) -> T + Send + 'static,
-    ) -> Option<T> {
-        self.waits(move |scope, send| {
+    ) -> T {
+        let (send, got) = channel();
+        self.tell(move |scope| {
             let _ = send.send(work(scope));
-        })
+        });
+        received(got).await
     }
 
     /// Calls the kept function `steps` with `step`, a JSON text: what its promise gives, or the text of its error.
-    pub fn step(&self, steps: u32, step: String) -> Result<Stepped, String> {
-        let made = self.waits(move |scope, send| begin_step(scope, steps, &step, send));
-        made.unwrap_or_else(|| Err("the run ended".to_owned()))
+    pub async fn step(&self, steps: u32, step: String) -> Result<Stepped, String> {
+        let (send, got) = channel();
+        self.tell(move |scope| begin_step(scope, steps, &step, send));
+        received(got).await
     }
 }
 
@@ -269,19 +262,30 @@ fn step_failed(scope: Scope<'_, '_, '_>, args: Args<'_>, _: Return<'_>) {
     end_step(scope, id, Err(error));
 }
 
-/// Does `work` on a thread of its own, and runs the isolate until the work ends: what it gave. The work ends by itself when
-/// the run ends.
-pub fn on_thread<T: Send + 'static>(
+/// Does the future of a command, that of `work`, on a thread of its own, and runs the isolate until it ends: what it gave.
+///
+/// This is the one stop of a command. When the isolate ends before the future, for whatever reason (the caller stops the run,
+/// a limit, wrong types, an error that no code caught), the thread drops the future.
+pub fn on_thread<T: Send + 'static, F: Future<Output = T>>(
     scope: &mut v8::PinScope<'_, '_>,
-    work: impl FnOnce() -> T + Send + 'static,
+    work: impl FnOnce() -> F + Send + 'static,
 ) -> Result<T, String> {
     let promise = v8::PromiseResolver::new(scope).ok_or("V8 gives no promise")?;
     let kept = v8::Global::new(scope, promise);
     let outside = &mut State::of(scope).outside;
+    let runtime = outside.runtime().map_err(|failure| failure.message)?.handle().clone();
     let (id, thread) = (outside.keep(kept), outside.thread.clone());
-    let (send, got) = channel();
+    let (send, got) = mpsc::channel();
+    let (_goes_on, stopped) = channel::<Infallible>();
     std::thread::spawn(move || {
-        let made = work();
+        // `stopped` is first: after the end of the run, no timer and no request of the future goes on.
+        let made = runtime.block_on(async {
+            match select(stopped, pin!(work())).await {
+                Either::Left(_) => None,
+                Either::Right((made, _)) => Some(made),
+            }
+        });
+        let Some(made) = made else { return };
         thread.call(move |scope| {
             let _ = send.send(made);
             if let Some(promise) = State::of(scope).outside.promises.remove(&id) {

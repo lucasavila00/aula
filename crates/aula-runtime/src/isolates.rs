@@ -11,20 +11,20 @@ use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::PathBuf;
 use std::process::Command;
 use std::sync::atomic::Ordering;
-use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
 use std::thread::{self, JoinHandle};
 
 use aula_command::BuildStep;
+use tokio::sync::oneshot::{Sender, channel};
 
 use crate::gate::Isolate;
 use crate::host::serve;
-use crate::jobs::text_of_panic;
 use crate::kept::Kept;
-use crate::limits::{LOOK, Own};
+use crate::limits::Own;
 use crate::modules::Modules;
 use crate::project::Project;
 use crate::run::{Printed, Start, State, ended, in_isolate, load, string, text_of};
+use crate::runner::{defect, received};
 use crate::web::contents;
 use crate::{Env, Files, Host, MayFetch, Module, Program, RunError};
 
@@ -155,8 +155,8 @@ impl Pool {
         self.work.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    /// Gives `step` to an isolate. `answer` waits for what comes.
-    pub fn begin(self: &Arc<Self>, step: String) -> Receiver<Got> {
+    /// Gives `step` to an isolate: its answer. The step starts also when no one awaits the answer yet.
+    pub fn step(self: &Arc<Self>, step: String) -> impl Future<Output = Got> + use<> {
         let (answer, got) = channel();
         let mut work = self.work();
         if !work.ended {
@@ -165,18 +165,7 @@ impl Pool {
             self.grow(&mut work);
             self.kept.gate.add_step(self.own.run);
         }
-        got
-    }
-
-    /// Waits for the answer of a step.
-    pub fn answer(&self, got: &Receiver<Got>) -> Got {
-        loop {
-            match got.recv_timeout(LOOK) {
-                Ok(answer) => return answer,
-                Err(RecvTimeoutError::Timeout) if !self.own.ended() => {}
-                Err(_) => return Err("the run ended".to_owned()),
-            }
-        }
+        received(got)
     }
 
     /// Starts a thread for each step with none, as far as the gate has places.
@@ -195,7 +184,7 @@ impl Pool {
     }
 
     /// Gives `got` to the one that waits for the step.
-    fn give(&self, answer: &Sender<Got>, got: Got) {
+    fn give(&self, answer: Sender<Got>, got: Got) {
         self.work().open -= 1;
         // The run can end with no look at it.
         let _ = answer.send(got);
@@ -212,10 +201,10 @@ impl Pool {
             let error = match served {
                 Ok(Ok(())) => continue,
                 Ok(Err(error)) => error.to_string(),
-                Err(panic) => format!("a defect of aula: {}", text_of_panic(&*panic)),
+                Err(panic) => defect(&*panic),
             };
             if let Some(answer) = open.take() {
-                self.give(&answer, Err(error));
+                self.give(answer, Err(error));
             }
             if self.own.ended() {
                 return;
@@ -229,7 +218,8 @@ impl Pool {
         isolate: &Isolate<'_>,
         open: &Cell<Option<Sender<Got>>>,
     ) -> Result<(), RunError> {
-        let Some(task) = self.next() else { return Ok(()) };
+        let Some(Task { step, answer }) = self.next() else { return Ok(()) };
+        open.set(Some(answer));
         let start = Start {
             host: Box::new(Worker { env: self.env.clone(), files: Arc::clone(&self.files) }),
             modules: Modules::new(&self.modules, &self.entry),
@@ -239,7 +229,6 @@ impl Pool {
             kept: Arc::clone(&self.kept),
             version: Arc::clone(&self.version),
         };
-        open.set(Some(task.answer.clone()));
         let (served, _) = in_isolate(&self.own, start, |scope| {
             let clock = Arc::clone(&State::of(scope).step);
             clock.start();
@@ -247,22 +236,23 @@ impl Pool {
             let function = serve(scope, exports)?;
             // The code of the run loads the same modules, and has their output.
             State::of(scope).printed.clear();
-            let mut now = task;
+            let mut now = step;
             loop {
-                open.set(Some(now.answer.clone()));
                 v8::scope!(let scope, scope);
-                let step = v8::json::parse(scope, string(scope, &now.step));
+                let step = v8::json::parse(scope, string(scope, &now));
                 let made = ended(scope, function, &[step.ok_or("a step is JSON")?])?;
                 let Stepped { value, bytes, last } = stepped(scope, made)?;
                 let printed = std::mem::take(&mut State::of(scope).printed);
                 clock.stop();
-                open.take();
-                self.give(&now.answer, Ok(Answer { value, bytes, printed }));
+                if let Some(answer) = open.take() {
+                    self.give(answer, Ok(Answer { value, bytes, printed }));
+                }
                 if last || !isolate.next_step(|| self.own.ended()) {
                     return Ok(());
                 }
-                let Some(next) = self.next() else { return Ok(()) };
-                now = next;
+                let Some(Task { step, answer }) = self.next() else { return Ok(()) };
+                open.set(Some(answer));
+                now = step;
                 clock.start();
             }
         });

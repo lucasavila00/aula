@@ -1,10 +1,9 @@
 //! The work on the chapters of a video: the read, the run in order, the predicted times of the narration and the drawing.
-//! Other isolates do the steps (`isolates`), and native code gives the times (`voice`). The work on one video is on a thread
-//! of its own.
+//! Other isolates do the steps (`isolates`), and native code gives the times (`voice`). The work on
+//! one video is one future.
 
-use std::panic::{AssertUnwindSafe, catch_unwind, resume_unwind};
-use std::sync::{Arc, Mutex, PoisonError};
-use std::thread;
+use std::cell::RefCell;
+use std::sync::Arc;
 
 use aula_diagnostic::{Diagnostic, Severity};
 use aula_narration::chapters::{
@@ -18,9 +17,9 @@ use serde_json::Value;
 
 use crate::host::{Either, Failure};
 use crate::isolates::{Answer, Pool};
-use crate::jobs::text_of_panic;
 use crate::project::Project;
 use crate::run::{Printed, State};
+use crate::runner::both;
 use crate::voice::{Narrator, VoiceCall};
 
 /// Why there is no value.
@@ -48,9 +47,9 @@ pub struct Steps {
     pool: Arc<Pool>,
     video: String,
     /// What the code of the chapters wrote, in the order of the steps and of the chapters.
-    printed: Mutex<Vec<Printed>>,
+    printed: RefCell<Vec<Printed>>,
     /// What gets the lines of a long check.
-    working: Option<Box<dyn Fn(String) + Send + Sync>>,
+    working: Option<Box<dyn Fn(String)>>,
 }
 
 /// The value of an answer, or the errors that it has.
@@ -65,17 +64,13 @@ pub fn of_json<T: DeserializeOwned>(bytes: &[u8]) -> Result<T, Failed> {
 pub type Drawn = (Vec<u8>, Vec<Vec<u8>>);
 
 impl Steps {
-    pub fn new(
-        pool: Arc<Pool>,
-        video: String,
-        working: Option<Box<dyn Fn(String) + Send + Sync>>,
-    ) -> Self {
-        Self { pool, video, printed: Mutex::default(), working }
+    pub fn new(pool: Arc<Pool>, video: String, working: Option<Box<dyn Fn(String)>>) -> Self {
+        Self { pool, video, printed: RefCell::default(), working }
     }
 
     /// What the code of the chapters wrote.
     pub fn printed(self) -> Vec<Printed> {
-        self.printed.into_inner().unwrap_or_else(PoisonError::into_inner)
+        self.printed.into_inner()
     }
 
     fn say(&self, line: impl FnOnce() -> String) {
@@ -87,7 +82,7 @@ impl Steps {
     /// Does the step of each chapter of `steps` at the same time, and gives what `read` makes of each answer, in the order of
     /// the chapters. An error is the first one in that order, and not the first in time. `done` gets the number of the ones
     /// that ended.
-    fn all<T>(
+    async fn all<T>(
         &self,
         steps: impl IntoIterator<Item = (u32, StepWork)>,
         read: impl Fn(&mut Answer) -> Result<T, Failed>,
@@ -96,41 +91,43 @@ impl Steps {
         let begin = |(chapter, work)| {
             let step = ChapterStep { video: self.video.clone(), chapter, work };
             let step = serde_json::to_string(&step).map_err(|e| Failed::Isolate(e.to_string()))?;
-            Ok(self.pool.begin(step))
+            Ok(self.pool.step(step))
         };
         let begun = steps.into_iter().map(begin).collect::<Result<Vec<_>, Failed>>()?;
         let count = begun.len();
-        let ended = begun.iter().enumerate().map(|(i, one)| {
-            let mut answer = self.pool.answer(one).map_err(Failed::Isolate)?;
-            let made = read(&mut answer);
-            self.printed.lock().unwrap_or_else(PoisonError::into_inner).extend(answer.printed);
-            self.say(|| done(i + 1, count));
-            made
-        });
+        let mut ended = Vec::with_capacity(count);
+        for (i, one) in begun.into_iter().enumerate() {
+            ended.push(one.await.map_err(Failed::Isolate).and_then(|mut answer| {
+                let made = read(&mut answer);
+                self.printed.borrow_mut().extend(answer.printed);
+                self.say(|| done(i + 1, count));
+                made
+            }));
+        }
         // Each step ends before the next work on its chapter.
-        ended.collect::<Vec<_>>().into_iter().collect()
+        ended.into_iter().collect()
     }
 
-    fn read(&self, chapters: &[u32]) -> Result<Vec<ChapterRead>, Failed> {
+    async fn read(&self, chapters: &[u32]) -> Result<Vec<ChapterRead>, Failed> {
         let steps = chapters.iter().map(|&chapter| (chapter, StepWork::Read));
         let done = |done, count| format!("read {done}/{count} chapters");
-        self.all(steps, |answer| of_json(&answer.value), done)
+        self.all(steps, |answer| of_json(&answer.value), done).await
     }
 
-    fn order(&self, passes: &[CheckedPasses]) -> Result<Vec<Vec<Diagnostic>>, Failed> {
+    async fn order(&self, passes: &[CheckedPasses]) -> Result<Vec<Vec<Diagnostic>>, Failed> {
         let step = |one: &CheckedPasses| (one.chapter, StepWork::Order { text: one.text.clone() });
         let done = |done, count| format!("ran {done}/{count} chapters");
-        self.all(passes.iter().map(step), |answer| of_json(&answer.value), done)
+        self.all(passes.iter().map(step), |answer| of_json(&answer.value), done).await
     }
 
     /// Draws each chapter of `drawings` on its narration.
-    pub fn draw(&self, drawings: Vec<(u32, ChapterDrawing)>) -> Result<Vec<Drawn>, Failed> {
+    pub async fn draw(&self, drawings: Vec<(u32, ChapterDrawing)>) -> Result<Vec<Drawn>, Failed> {
         let steps = drawings.into_iter().map(|(chapter, one)| (chapter, StepWork::Draw(one)));
         let done = |done, count| format!("drew {done}/{count} chapters");
         let taken = |answer: &mut Answer| {
             Ok((std::mem::take(&mut answer.value), std::mem::take(&mut answer.bytes)))
         };
-        self.all(steps, taken, done)
+        self.all(steps, taken, done).await
     }
 }
 
@@ -144,7 +141,7 @@ pub struct Checked {
     /// The drawing of each chapter of `ChaptersToCheck::draws`: none when the chapters have no times.
     pub drawn: Vec<Drawn>,
     /// The text of the video. A chapter that did not load or is not checked has none.
-    pub text: VideoText,
+    pub text: Arc<VideoText>,
 }
 
 fn timed_parts(done: usize, count: usize) -> String {
@@ -175,14 +172,14 @@ fn passes_of(
 /// 2. With no error in the texts, it runs each chapter in order with no clock. At the same time, `narrator` gives the times of
 ///    the cues of the chapters to draw.
 /// 3. With no error in the video, it draws those chapters.
-pub fn checked(
+pub async fn checked(
     steps: &Steps,
     narrator: &Narrator,
     call: ChaptersToCheck,
 ) -> Result<Checked, Failed> {
     let ChaptersToCheck { mut text, count, chapters, draws, keeps, failed } = call;
     let read: Vec<u32> = chapters.iter().copied().filter(|&chapter| chapter > 0).collect();
-    let reads = steps.read(&read)?;
+    let reads = steps.read(&read).await?;
     text.chapters = vec![SpokenChapter::default(); count as usize];
     for (&chapter, read) in read.iter().zip(&reads) {
         let place = text.chapters.get_mut(chapter as usize - 1);
@@ -190,7 +187,8 @@ pub fn checked(
             *place = text_of(read)?;
         }
     }
-    let script = narrator.script(&text)?;
+    let text = Arc::new(text);
+    let script = narrator.script(&text).await?;
     let mut unread = Vec::new();
     let mut passes = Vec::new();
     if chapters.contains(&0) {
@@ -206,13 +204,12 @@ pub fn checked(
     if !passes.iter().any(of_texts) {
         let cues = |&chapter: &u32| script.cues.get(chapter as usize).into_iter().flatten();
         let all: Vec<_> = draws.iter().flat_map(cues).collect();
-        let times = thread::scope(|scope| {
-            // The narrator never times a text with an error: a paragraph that is too long.
-            let times = scope.spawn(|| {
-                let done = |done| steps.say(|| timed_parts(done, all.len()));
-                narrator.times(&all, text.place(), done)
-            });
-            let orders = steps.order(&passes).inspect_err(|_| narrator.stop())?;
+        let done = |done| steps.say(|| timed_parts(done, all.len()));
+        // The narrator never times a text with an error: a paragraph that is too long.
+        let times = async { narrator.times(&all, text.place(), done).await.map_err(Some) };
+        // An error of `None`: the times have no use.
+        let orders = async {
+            let orders = steps.order(&passes).await.map_err(Some)?;
             for (one, order) in passes.iter_mut().zip(orders) {
                 one.order = Some(order);
             }
@@ -220,12 +217,15 @@ pub fn checked(
             let of_video = script.lexicon.iter().chain(title).any(is_error);
             let of_order = |one: &CheckedPasses| one.order.iter().flatten().any(is_error);
             if failed || of_video || !unread.is_empty() || passes.iter().any(of_order) {
-                narrator.stop();
-                return Ok(None);
+                return Err(None);
             }
-            let times = times.join().unwrap_or_else(|panic| resume_unwind(panic));
-            Ok::<_, Failed>(Some(times?))
-        })?;
+            Ok(())
+        };
+        let times = match both(orders, times).await {
+            Ok(((), times)) => Some(times),
+            Err(None) => None,
+            Err(Some(failed)) => return Err(failed),
+        };
         if let Some(times) = times {
             timed = true;
             let mut times = times.into_iter();
@@ -244,20 +244,13 @@ pub fn checked(
             }
             // A cue with no spoken words stops the clock.
             if passes.iter().all(|one| one.unspoken.is_empty()) {
-                drawn = steps.draw(drawings)?;
+                drawn = steps.draw(drawings).await?;
             }
         }
     }
     passes.extend(unread);
     passes.sort_by_key(|one| one.chapter);
     Ok(Checked { chapters: CheckedChapters { chapters: passes, script, timed }, drawn, text })
-}
-
-/// What `work` makes. A panic is a defect of aula.
-pub fn guarded<T>(work: impl FnOnce() -> Result<T, Failed>) -> Result<T, Failed> {
-    catch_unwind(AssertUnwindSafe(work)).unwrap_or_else(|panic| {
-        Err(Failed::Isolate(format!("a defect of aula: {}", text_of_panic(&*panic))))
-    })
 }
 
 /// The aula-cloud install that the hosted files of the open project come from: the server that builds, or the `cloud` of

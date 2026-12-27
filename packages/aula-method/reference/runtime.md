@@ -140,7 +140,7 @@ aula does not check this. A build of code that breaks this rule can show an old 
 | Limit | Value |
 | --- | --- |
 | The time of the code of one chapter | 60 s |
-| The memory of the JavaScript objects | Half of [`limits.maxMemoryGigabytes`](./cli.md#the-settings-of-the-computer), and 4 GB at most: 2 GB when no setting is there. It is less on a computer with less memory. |
+| The memory of the JavaScript objects | 4 GB on a computer with 16 GB of memory or more. It is less on a smaller one. |
 | The text of `console` in one command | 16 MB |
 
 Code that goes over a limit ends the command with an error. The cause is usually a loop with no end. `--isolation sandbox` has more limits, for a project that you do not trust ([The level `sandbox`](./cli.md#the-level-sandbox)).

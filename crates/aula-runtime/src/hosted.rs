@@ -6,16 +6,15 @@ use std::collections::{BTreeMap, HashMap};
 use std::path::PathBuf;
 use std::pin::Pin;
 use std::sync::Arc;
-use std::sync::mpsc::{Receiver, RecvTimeoutError, channel};
 
 use aula_diagnostic::Diagnostic;
 use aula_site::{CDN_FOLDER, HostedFile, catalog};
+use futures_util::future::{BoxFuture, FutureExt, Shared, ready};
 use serde::Deserialize;
 use sha2::{Digest, Sha256};
 use tokio::sync::OnceCell;
 
 use crate::host::{Failure, look, write_whole};
-use crate::limits::LOOK;
 use crate::network::{Client, Request};
 use crate::outside::{Going, new_client, new_runtime};
 use crate::run::State;
@@ -157,29 +156,16 @@ fn downloads(
     })
 }
 
-/// Starts to get `file`, for another thread. The sender goes with no value when the run ends.
-pub fn begin(state: &mut State, file: HostedFile) -> Result<Receiver<Got>, Failure> {
-    let (send, got) = channel();
-    match downloads(state, vec![file]) {
-        Some(work) => state.outside.spawn(work, move |made| {
-            let _ = send.send(made);
-        })?,
-        None => {
-            let _ = send.send(Ok(()));
-        }
-    }
-    Ok(got)
-}
+/// A file that can still be on its way. Each work that needs it awaits it.
+pub type Arrival = Shared<BoxFuture<'static, Got>>;
 
-/// Waits for what another thread sends. `None`: the run ended.
-pub fn wait<T>(got: &Receiver<T>, ended: impl Fn() -> bool) -> Option<T> {
-    loop {
-        match got.recv_timeout(LOOK) {
-            Ok(got) => return Some(got),
-            Err(RecvTimeoutError::Timeout) if !ended() => {}
-            Err(_) => return None,
-        }
-    }
+/// Starts to get `file`, for the future of the command.
+pub fn begin(state: &mut State, file: HostedFile) -> Result<Arrival, Failure> {
+    let got = match downloads(state, vec![file]) {
+        Some(work) => state.outside.spawn(work)?,
+        None => ready(Ok(())).boxed(),
+    };
+    Ok(got.shared())
 }
 
 /// The argument of `aula --host hosted`.

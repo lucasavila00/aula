@@ -3,20 +3,17 @@
 //! project gets no address and no answer. The path of its URL can be a secret, so no text has it.
 
 use std::sync::Arc;
-use std::sync::mpsc::channel;
-use std::thread;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use aula_contract::{ServerVoice, SpeechRequest};
 use aula_diagnostic::Diagnostic;
 use aula_site::catalog::server_voices;
+use tokio::sync::{OwnedSemaphorePermit, Semaphore};
 use url::{Position, Url};
 
 use crate::MayFetch;
 use crate::chapters::Failed;
 use crate::host::Failure;
-use crate::hosted::wait;
-use crate::limits::{LOOK, Own};
 use crate::network::{Client, Request, Response};
 use crate::outside::First;
 use crate::run::State;
@@ -36,8 +33,27 @@ pub struct SpeechServer {
     /// The part of `url` that can be a secret: its path.
     secret: String,
     client: Client,
-    first: First,
-    own: Own,
+    turns: Arc<Semaphore>,
+    /// The number of turns.
+    at_once: u32,
+}
+
+/// The turn of a sentence. It has it until its speech is saved.
+pub type Turn = OwnedSemaphorePermit;
+
+/// The answer to the request for a sound.
+pub enum Answer {
+    /// The sound: a WAV file.
+    Sound(Vec<u8>),
+    /// The server has no place for the sentence now.
+    Later(Later),
+}
+
+/// When to ask for a sentence again.
+pub struct Later {
+    pub pause: Duration,
+    /// How long the sentence waits in all after the answers "too many requests".
+    pub busy: Duration,
 }
 
 fn broken(message: String) -> Diagnostic {
@@ -51,13 +67,9 @@ fn gone(message: String) -> Diagnostic {
     broken(message).hint("ask for a new URL, then run the command again")
 }
 
-fn ended() -> Failed {
-    Failed::Isolate("the run ended".to_owned())
-}
-
 impl SpeechServer {
     /// The server at `url`, for the run of `first`.
-    pub fn new(url: &str, first: First, own: Own) -> Result<Self, Failed> {
+    pub async fn new(url: &str, first: &First) -> Result<Self, Failed> {
         let wrong = || {
             Diagnostic::error("--speech-server is not a URL")
                 .code(BROKEN)
@@ -75,11 +87,24 @@ impl SpeechServer {
         });
         // The certificates and the proxies of the downloads.
         let client = first.ask(move |scope| {
-            let State { host, files, outside, .. } = State::of(scope);
-            outside.client(&mut **host, &**files)?.only(may_fetch)
+            let State { host, files, outside, own, .. } = State::of(scope);
+            let client = outside.client(&mut **host, &**files)?.only(may_fetch)?;
+            Ok::<_, Failure>((client, own.speech_requests_at_once.get()))
         });
-        let client = client.ok_or_else(ended)??;
-        Ok(Self { url, secret, client, first, own })
+        let (client, at_once) = client.await?;
+        let turns = Arc::new(Semaphore::new(at_once as usize));
+        Ok(Self { url, secret, client, turns, at_once })
+    }
+
+    /// Waits for a turn. The sentences get one in the order in which they wait.
+    pub async fn turn(&self) -> Result<Turn, Failed> {
+        let turn = Arc::clone(&self.turns).acquire_owned().await;
+        turn.map_err(|error| Failed::Isolate(error.to_string()))
+    }
+
+    /// Waits until no sentence has a turn.
+    pub async fn quiet(&self) {
+        let _ = self.turns.acquire_many(self.at_once).await;
     }
 
     /// `text` with no secret: an error of the network and a page of a server can have the URL.
@@ -94,7 +119,12 @@ impl SpeechServer {
     }
 
     /// The answer to a request for `path`, with the JSON `body` if there is one. `what` starts the text of an error.
-    fn asked(&self, path: &str, body: Option<Vec<u8>>, what: &str) -> Result<Response, Failed> {
+    async fn asked(
+        &self,
+        path: &str,
+        body: Option<Vec<u8>>,
+        what: &str,
+    ) -> Result<Response, Failed> {
         let json = ("Content-Type".to_owned(), "application/json".to_owned());
         let request = Request {
             url: format!("{}/{path}", self.url),
@@ -102,24 +132,15 @@ impl SpeechServer {
             headers: body.iter().map(|_| json.clone()).collect(),
             body,
         };
-        let (send, got) = channel();
-        let client = self.client.clone();
-        let begun = self.first.ask(move |scope| {
-            let answer = async move |_| client.fetch(request).await;
-            State::of(scope).outside.spawn(answer, move |answer| {
-                let _ = send.send(answer);
-            })
-        });
-        begun.ok_or_else(ended)??;
-        let answer = wait(&got, || self.own.ended()).ok_or_else(ended)?;
+        let answer = self.client.fetch(request).await;
         let failed = |failure: Failure| broken(format!("{what}: {}", self.clean(&failure.message)));
         Ok(answer.map_err(failed)?)
     }
 
     /// The voices that it speaks.
-    pub fn voices(&self) -> Result<Vec<ServerVoice>, Failed> {
+    pub async fn voices(&self) -> Result<Vec<ServerVoice>, Failed> {
         let what = "the speech server gave no list of its voices";
-        let Response { status, body, .. } = self.asked("voices", None, what)?;
+        let Response { status, body, .. } = self.asked("voices", None, what).await?;
         if status != 200 {
             let message = format!("{what}: HTTP {status}{}", self.why(&body));
             let error = if [404, 410].contains(&status) { gone(message) } else { broken(message) };
@@ -129,48 +150,31 @@ impl SpeechServer {
         Ok(server_voices(&body).map_err(wrong)?)
     }
 
-    /// The sound of `text` by `voice`: a WAV file. It asks again only after a 429, and after a 202: the sentence
-    /// waits for its turn in the server. After another failure, the provider of the voice can already have taken the money.
-    pub fn sound(&self, voice: &str, text: &str) -> Result<Vec<u8>, Failed> {
+    /// Asks for the sound of `text` by `voice`. `busy` is that of the last `Later` of the sentence. Ask again only after
+    /// `Answer::Later`: after another failure, the provider of the voice can already have taken the money.
+    pub async fn sound(&self, voice: &str, text: &str, busy: Duration) -> Result<Answer, Failed> {
         let request = SpeechRequest { voice: voice.to_owned(), text: text.to_owned() };
         let request = serde_json::to_vec(&request).map_err(|why| broken(why.to_string()))?;
         let what = format!("the speech of \"{text}\" failed");
-        let mut busy = Duration::ZERO;
-        loop {
-            let answer = self.asked("speech", Some(request.clone()), &what)?;
-            let Response { status, retry_after, body } = answer;
-            let pause = Duration::from_secs(retry_after.unwrap_or(PAUSE).max(1));
-            match status {
-                200 => return Ok(body),
-                // Each sentence of a full server gets its turn: only the end of the run ends this wait.
-                202 => self.sleep(pause)?,
-                429 if busy.saturating_add(pause) <= BUSY => {
-                    self.sleep(pause)?;
-                    busy += pause;
-                }
-                422 => {
-                    let why = self.why(&body);
-                    let message = format!("the speech server refuses the sentence \"{text}\"{why}");
-                    let refused = Diagnostic::error(message).code(REFUSED);
-                    return Err(refused
-                        .hint("change the sentence, or give the video another voice")
-                        .into());
-                }
-                410 => return Err(gone(format!("{what}: HTTP 410{}", self.why(&body))).into()),
-                _ => return Err(broken(format!("{what}: HTTP {status}{}", self.why(&body))).into()),
+        let Response { status, retry_after, body } =
+            self.asked("speech", Some(request), &what).await?;
+        let pause = Duration::from_secs(retry_after.unwrap_or(PAUSE).max(1));
+        let error = match status {
+            200 => return Ok(Answer::Sound(body)),
+            // Each sentence of a full server gets its turn: only the end of the run ends this wait.
+            202 => return Ok(Answer::Later(Later { pause, busy })),
+            429 if busy.saturating_add(pause) <= BUSY => {
+                return Ok(Answer::Later(Later { pause, busy: busy + pause }));
             }
-        }
-    }
-
-    /// Waits for `pause`, or until the run ends.
-    fn sleep(&self, pause: Duration) -> Result<(), Failed> {
-        let start = Instant::now();
-        while let Some(left) = pause.checked_sub(start.elapsed()) {
-            if self.own.ended() {
-                return Err(ended());
+            422 => {
+                let why = self.why(&body);
+                let message = format!("the speech server refuses the sentence \"{text}\"{why}");
+                let refused = Diagnostic::error(message).code(REFUSED);
+                refused.hint("change the sentence, or give the video another voice")
             }
-            thread::sleep(left.min(LOOK));
-        }
-        Ok(())
+            410 => gone(format!("{what}: HTTP 410{}", self.why(&body))),
+            _ => broken(format!("{what}: HTTP {status}{}", self.why(&body))),
+        };
+        Err(error.into())
     }
 }

@@ -102,7 +102,7 @@
 //! | The memory of a process | The setting `limits.maxMemoryGigabytes`. `--isolation sandbox` and `aula export-cloud` end when they use more. The other commands only start less work at the same time. |
 //! | The time of a command | Only `--isolation sandbox` has one. |
 //! | One step of the code | The code of a chapter that runs for 60 s with no end stops the command. |
-//! | The JavaScript heap | What V8 chooses for that memory: half of it, and 4 GB at most. |
+//! | The JavaScript heap | What V8 chooses for the memory of the computer: 4 GB with 16 GB or more. |
 //!
 //! ## Work on this crate
 //!
@@ -289,7 +289,7 @@ fn player(command: &Command) -> Result<i32, Box<dyn Error>> {
 fn export_of_cloud(command: &Command, max_memory: u64) -> Result<i32, Box<dyn Error>> {
     lower_priority()?;
     let Env { cwd, temp, .. } = environment()?;
-    let say = |line: &str| {
+    let say: fn(&str) = |line| {
         // A closed output does not stop the work.
         let _ = print(io::stdout().lock(), &format!("{line}\n"));
     };
@@ -302,11 +302,9 @@ fn export_of_cloud(command: &Command, max_memory: u64) -> Result<i32, Box<dyn Er
         eprintln!("{}", over.map_or_else(|error| error.to_string(), Option::unwrap_or_default));
         process::exit(1);
     });
+    let files = Arc::new(Disk::default());
     let kept = Arc::new(Kept::new(machine::cores()?, machine::memory(move || max_memory)));
-    let made = export_cloud(
-        command,
-        &ExportCloud { files: &Disk::default(), cwd, temp, kept, ffmpeg: &ffmpeg, say: &say },
-    );
+    let made = export_cloud(command, &ExportCloud { files, cwd, temp, kept, ffmpeg, say });
     match made {
         Ok(()) => Ok(0),
         Err(problems) => {

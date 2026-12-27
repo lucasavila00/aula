@@ -9,5 +9,5 @@ The most memory of a process of aula is the setting `limits.maxMemoryGigabytes`.
 
 **Now:** `limits.maxMemoryGigabytes` counts for all of them.
 
-- On a computer, it is in `~/.config/aula/config.jsonc`. Without it, the value is 4, for each command. With less memory, aula does less work at the same time. Only `--isolation sandbox` ends a command that uses more. The memory of the JavaScript objects is half of the setting, and 4 GB at most.
+- On a computer, it is in `~/.config/aula/config.jsonc`. Without it, the value is 4, for each command. With less memory, aula does less work at the same time. Only `--isolation sandbox` ends a command that uses more.
 - In aula-cloud, it is required in `aula-cloud.jsonc`. It is the most memory of one build and of one export.

@@ -14,7 +14,7 @@ use crate::types::verdict::Verdict;
 use crate::{Program, RunError, RunStop, platform};
 
 /// The time between two looks at an isolate.
-pub const LOOK: Duration = Duration::from_millis(10);
+const LOOK: Duration = Duration::from_millis(10);
 
 /// The heap that V8 gets when it is at the limit, to go on until the code ends: more than its largest
 /// array (1 GB). With no room for the allocation that it is in, V8 aborts the process.
@@ -28,7 +28,7 @@ const PRINTED: usize = 16 << 20;
 pub struct Own {
     /// The number of the run in its process.
     pub run: u64,
-    /// The most memory of the process (`Program::memory`).
+    /// The memory of the computer (`Program::memory`).
     pub memory: u64,
     /// The most time of one step.
     step: Duration,
@@ -192,6 +192,7 @@ impl Watch {
                 // Again until the run is over: code that a callback calls after the first end runs.
                 if watched.own.ended() {
                     watched.isolate.terminate_execution();
+                    watched.own.types.wake();
                     if !woken {
                         // The thread of the isolate can wait for work that does not come: it looks at `ended` again.
                         platform::post_call(address, |_| {});

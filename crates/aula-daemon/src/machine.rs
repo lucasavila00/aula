@@ -26,19 +26,19 @@ fn memory_now() -> (System, Option<CGroupLimits>) {
     (system, container)
 }
 
-/// The memory that this process can have in bytes: that of the computer or of its container, and not more than `limit`.
+/// The memory that this process can have in bytes: that of the computer or of its container.
 #[must_use]
-pub fn most_memory(limit: u64) -> u64 {
+pub fn most_memory() -> u64 {
     let (system, container) = memory_now();
-    all(&system, container.as_ref(), limit)
+    most(&system, container.as_ref())
 }
 
-fn all(system: &System, container: Option<&CGroupLimits>, limit: u64) -> u64 {
-    let most = limit.min(system.total_memory());
-    container.map_or(most, |container| container.total_memory.min(most))
+fn most(system: &System, container: Option<&CGroupLimits>) -> u64 {
+    let computer = system.total_memory();
+    container.map_or(computer, |container| container.total_memory.min(computer))
 }
 
-/// The memory of this process, for `Kept::new`. `limit` is the most of it now, as for `most_memory`.
+/// The memory of this process, for `Kept::new`. `limit` is the most of it now: the gate counts it as all the memory.
 pub fn memory(limit: impl Fn() -> u64 + Send + Sync + 'static) -> Memory {
     Box::new(move || {
         // With no answer of the system, the process counts only its estimates.
@@ -50,7 +50,7 @@ pub fn memory(limit: impl Fn() -> u64 + Send + Sync + 'static) -> Memory {
             // Its own number for the free memory counts the file cache as used.
             free = free.min(container.total_memory.saturating_sub(container.rss));
         }
-        MemoryNow { all: all(&system, container.as_ref(), limit), free, own }
+        MemoryNow { all: most(&system, container.as_ref()).min(limit), free, own }
     })
 }
 

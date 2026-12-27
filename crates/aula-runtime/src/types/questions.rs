@@ -13,12 +13,12 @@ use aula_site::project::ENTRY;
 use super::client::{Open, Tsc};
 use super::{Check, Question};
 use crate::host::{Failure, Scope};
-use crate::jobs::text_of_panic;
 use crate::kept::Kept;
 use crate::limits::Own;
 use crate::platform;
 use crate::project::Project;
 use crate::run::State;
+use crate::runner::defect;
 
 /// The check of a run.
 pub struct Questions {
@@ -188,6 +188,5 @@ fn answers(
 
 /// The result of `check`, also when it has a defect.
 fn caught<T>(check: impl FnOnce() -> Result<T, String>) -> Result<T, String> {
-    catch_unwind(AssertUnwindSafe(check))
-        .unwrap_or_else(|panic| Err(format!("a defect of aula: {}", text_of_panic(&*panic))))
+    catch_unwind(AssertUnwindSafe(check)).unwrap_or_else(|panic| Err(defect(&*panic)))
 }

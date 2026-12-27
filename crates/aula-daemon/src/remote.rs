@@ -55,7 +55,7 @@ pub fn of(commands: &Commands, run: Run, client: Writer) -> io::Result<(Remote, 
             (Arc::clone(&disk) as _, disk)
         }
     };
-    let memory = machine::most_memory(run.max_memory);
+    let memory = machine::most_memory();
     let remote = Remote {
         env,
         umask: run.umask,

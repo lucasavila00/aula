@@ -4,7 +4,7 @@ use std::io::{self, ErrorKind, Read};
 use std::os::unix::process::ExitStatusExt;
 use std::process::{Child, ChildStdin, Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::thread;
 
 use aula_diagnostic::Diagnostic;
@@ -76,6 +76,16 @@ impl Ran {
 
 /// Writes the input of ffmpeg.
 type Feed<'a> = &'a mut dyn FnMut(&mut ChildStdin) -> Result<(), Failure>;
+
+/// The `Stop` of a run. The drop stops its processes.
+#[derive(Default)]
+pub struct Programs(pub Arc<Stop>);
+
+impl Drop for Programs {
+    fn drop(&mut self) {
+        self.0.end();
+    }
+}
 
 /// Whether the run ended, and the processes of its jobs.
 #[derive(Default)]
