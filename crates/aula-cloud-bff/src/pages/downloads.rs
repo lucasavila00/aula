@@ -7,7 +7,7 @@ use aula_cloud_contract::{
 use aula_cloud_store::activity::{Actor, platform};
 use aula_cloud_store::exports::ExportId;
 use aula_cloud_store::iso;
-use aula_cloud_store::projects::{Address, Project};
+use aula_cloud_store::projects::Project;
 use aula_inertia::{Reply, Request, failure, page_at, redirect};
 use axum::extract;
 use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
@@ -22,6 +22,7 @@ use crate::exports::Export;
 use crate::grants::{self, Download};
 use crate::media::{put, ranged};
 use crate::server::Server;
+use aula_cloud_store::orgs::Org;
 
 /// How many files the page looks for at the same time.
 const AT_ONCE: usize = 16;
@@ -31,13 +32,17 @@ const ENDED: &str = "This link is no longer valid. Ask for a new one in the chat
 const NOT_VALID: &str = "This link is not valid. Ask for a new one in the chat.";
 
 /// The link of an MP4 file.
-pub fn file_href(address: &Address, id: &ExportId) -> String {
-    DOWNLOAD.href(&DownloadPath { address: address.to_string(), file: id.as_str().to_owned() })
+pub fn file_href(project: &Project, id: &ExportId) -> String {
+    DOWNLOAD.href(&DownloadPath {
+        org: project.org.to_string(),
+        address: project.address.to_string(),
+        file: id.as_str().to_owned(),
+    })
 }
 
 /// The link of the tab Downloads of a project, with only the file `file`.
-pub fn download_href(address: &Address, file: &str) -> String {
-    DOWNLOADS.href(&path_of(address), &DownloadsQuery { video: None, file: Some(file.to_owned()) })
+pub fn download_href(project: &Project, file: &str) -> String {
+    DOWNLOADS.href(&path_of(project), &DownloadsQuery { video: None, file: Some(file.to_owned()) })
 }
 
 pub async fn downloads(
@@ -108,7 +113,7 @@ async fn row(server: &Server, project: &Project, export: &Export) -> Result<Down
 /// The page of a project, with another page of its MP4 files.
 pub async fn show(_: WebApp, view: View, _: Request, body: ShowDownloads) -> Result<Reply, Reply> {
     let ShowDownloads { address, query, cursor } = body;
-    let path = ProjectPath { address };
+    let path = ProjectPath { org: view.org().org, address };
     let page = downloads_page(&view, &path, query.clone(), cursor.as_deref()).await?;
     Ok(page_at(&DOWNLOADS, &path, &query, &page))
 }
@@ -129,7 +134,7 @@ pub async fn stop(
     let project = view.project(&body.address).await?;
     let back = page_of(&app, &body.back)?;
     let export = found(&view, &project, &body.file).await?;
-    app.server.stop_export(&export, Actor::web(&view.person.id)).await?;
+    app.server.stop_export(&export, Actor::web(&view.member.person.id)).await?;
     Ok(redirect(back))
 }
 
@@ -169,7 +174,7 @@ async fn file_of(view: &View, headers: &HeaderMap, path: &DownloadPath) -> Resul
         .ok_or_else(|| missing("this file is expired: ask your agent to export the video again"))?;
     // The other parts of a download, and a file that the browser has, are not one more download.
     if answer.status() == StatusCode::OK {
-        server.record_download(&project, &export, size, Actor::web(&view.person.id)).await?;
+        server.record_download(&project, &export, size, Actor::web(&view.member.person.id)).await?;
     }
     Ok(answer)
 }
@@ -177,14 +182,19 @@ async fn file_of(view: &View, headers: &HeaderMap, path: &DownloadPath) -> Resul
 /// The bytes of an MP4 file, for anyone with the link that an agent gave.
 pub async fn file_of_link(
     app: WebApp,
-    (): (),
+    org: Option<Org>,
     request: extract::Request,
-    DownloadLinkPath { token }: DownloadLinkPath,
+    DownloadLinkPath { token, .. }: DownloadLinkPath,
 ) -> Result<Response, Failure> {
     let (parts, _) = request.into_parts();
     let server = &app.server;
+    let Some(org) = org else { return Ok(text(StatusCode::NOT_FOUND, NOT_VALID)) };
     let export = match grants::download(server, &token)? {
-        Download::File(id) => server.export_of(&id).await?,
+        Download::File(id) => match server.export_of(&id).await? {
+            Some(export) if server.is_in(&export.project, &org.id).await? => Some(export),
+            Some(_) => return Ok(text(StatusCode::NOT_FOUND, NOT_VALID)),
+            None => None,
+        },
         Download::Ended => None,
         Download::Unknown => return Ok(text(StatusCode::NOT_FOUND, NOT_VALID)),
     };

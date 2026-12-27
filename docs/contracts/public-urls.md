@@ -4,21 +4,21 @@ People share some links of aula-cloud, and other programs keep some of its paths
 
 ## The URLs that keep working
 
-`P` stands for `/projects/<address>`.
+`P` stands for `<org>/projects/<address>`, and `<org>` for `<app>/<org address>` ([the terms](#terms)).
 
 | URL | Who keeps it |
 | --- | --- |
-| `<app>/v/<link id>`, `<app>/embed/<link id>` | People, and the pages of other sites: the link of a [published video](#video-links) and [its player in a page](#the-player-in-a-page-of-another-site) |
+| `<org>/v/<link id>`, `<org>/embed/<link id>` | People, and the pages of other sites: the link of a [published video](#video-links) and [its player in a page](#the-player-in-a-page-of-another-site) |
 | `P/commit/<commit>/videos/<video>` | People: the link of the [video of a commit](#app-pages) |
 | `P/playlists/<playlist>`, `P/commit/<commit>/playlists/<playlist>` | People: the link of a [playlist](#app-pages) |
 | `P` | People: the link of a [project](#app-pages) |
 | `P/drafts/<branch>` | People: the link of a [draft](#app-pages) |
-| `<app>/git/<address>.git` | Each clone of a project |
+| `<org>/git/<address>.git` | Each clone of a project |
 | `<app>/mcp` | Each MCP client |
 | `<app>/.well-known/oauth-protected-resource/mcp`, `<app>/.well-known/oauth-authorization-server`, `<app>/authorize`, `<app>/token`, `<app>/register` | Each MCP client, which can keep the addresses that it read |
 | `<app>/callback` | The identity provider, where the operator registered it |
 | `<app>/aula-cdn/<key>` | Each site that `aula build` made with `cloud`, on any web server ([ADR 38](../adr/38-asset-host.md#with-aula-cloud-the-files-come-from-the-install)) |
-| `<app>/speech/<secret>/voices`, `<app>/speech/<secret>/speech` | The person with a [narration URL](speech-server.md#aula-cloud-is-a-speech-server), until it expires |
+| `<org>/speech/<secret>/voices`, `<org>/speech/<secret>/speech` | The person with a [narration URL](speech-server.md#aula-cloud-is-a-speech-server), until it expires |
 | `<app>/health` | The probes of the operator |
 
 ## Terms
@@ -26,6 +26,8 @@ People share some links of aula-cloud, and other programs keep some of its paths
 | Term             | Meaning                                                                                                    | Example                                       |
 | ---------------- | ---------------------------------------------------------------------------------------------------------- | --------------------------------------------- |
 | `<app>`          | The origin of the web app: the setting `appUrl` of the install.                                            | `https://videos.example.com`                  |
+| `<org address>` | An address of an organization ([Addresses](#addresses)). | `acme` |
+| `<org>`        | The URL of an organization: `<app>/<org address>`.                                                               | `https://videos.example.com/acme`             |
 | `<address>`      | An address of a project ([Addresses](#addresses)).                                                         | `finance`                                     |
 | `<commit>`       | A commit id: 40 lowercase hexadecimal characters.                                                          | `3f2a…`                                       |
 | `<video>`        | The id of a video (`SiteVideo.id`, [`aula-contract`](../../crates/aula-contract/src/lib.rs)).                                       | `first-week`                                  |
@@ -46,19 +48,22 @@ A project has one or more addresses. One is the main address: aula-cloud writes 
 | --- | --- |
 | Characters | 1 to 63 lowercase letters, digits, `-` and `_`. The first character is a letter or a digit. The name of the project can have capitals. |
 | Another text | The web app and the MCP tool `remote` refuse it. When only its capitals are wrong, the error gives the correct address. |
-| One project | An address opens one project forever, also when the project is archived. No other project can take it. |
+| One project | In an organization, an address opens one project forever, also when the project is archived. No other project of the organization can take it. Two organizations can each have a project with the same address. |
 | A page with another address of the project | It redirects to the same page at the main address, with the rest of the path and the query. |
 | Git and the MCP tools | They take each address, with no redirect. Their answers have the main address. |
 
-For example, the main address of a project changes from `finance` to `money`. Then `/projects/finance/history` redirects to `/projects/money/history`. The link of a published video has no address, so it does not change.
+For example, the main address of a project changes from `finance` to `money`. Then `<org>/projects/finance/history` redirects to `<org>/projects/money/history`. The link of a published video has no address of a project, so it does not change.
+
+An organization has addresses too, with the same rules. An admin changes the main one with **Rename** on the page `<org>`. No other organization can take an old address. Each page redirects to the main address, also the page of a [public link](#video-links). The embeds, git and the MCP tools take each address, with no redirect.
 
 ## App pages
 
-A person signs in to open these links. [Three of the pages](#with-no-sign-in) also open with no sign-in. All paths below start at `<app>`. In this table, `P` stands for `/projects/<address>`. Only [some of the pages](#the-urls-that-keep-working) keep their path. Replace each parameter with its URL-encoded value. Keep the slashes between parts of a draft name such as `maria/two-columns`.
+A person signs in to open these links. [Three of the pages](#with-no-sign-in) also open with no sign-in. In this table, `P` stands for `<org>/projects/<address>`. Only [some of the pages](#the-urls-that-keep-working) keep their path. Replace each parameter with its URL-encoded value. Keep the slashes between parts of a draft name such as `maria/two-columns`.
 
 | Path                                                                      | Page                                                                      |
 | ------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
-| `/`                                                                       | Home: the projects. With no sign-in: the [listed projects](../adr/25-cloud-visibility.md#with-no-sign-in), or what aula-cloud is and **Sign in**. |
+| `<app>/`                                                                  | The organizations of the person. When people [cannot make organizations](../cloud/install.md#the-organizations) and the person has one, it redirects to that one. |
+| `<org>`                                                                 | Home: the projects. With no sign-in: the [listed projects](../adr/25-cloud-visibility.md#with-no-sign-in), or what aula-cloud is and **Sign in**. |
 | `P`                                                                       | A project                                                                 |
 | `P/playlists/<playlist>`                                                  | A playlist of the current published `main`                                |
 | `P/commit/<commit>/playlists/<playlist>`                                  | A playlist of the latest passed build of a commit                         |
@@ -72,26 +77,26 @@ A person signs in to open these links. [Three of the pages](#with-no-sign-in) al
 | `P/downloads/<id>`                                                        | One MP4 file. An agent gives [a link with no sign-in](#the-link-of-an-mp4-file). |
 | `P/settings`                                                              | The name, the address and the visibility of a project, and its archive. An archived project has no such page |
 | `P/tree`, `P/tree/<ref>/<path>`, `P/blob/<ref>/<path>`                    | Source tree, folder and file. Omit the folder path for the root of a ref. |
-| `/activity`                                                               | The actions in all projects.                                              |
-| `/people`                                                                 | Each person who signed in, and their level.                               |
-| `/narration-urls`                                                         | The [narration URLs](../adr/65-two-access-levels.md#a-narration-url). Only for an admin: another person gets `403`. |
-| `/builds`, `P/builds`                                                     | Lists for all projects or one project.                                    |
-| `/projects/<address>/builds/<commit>/<n>`                                 | One build of a commit                                                     |
+| `<org>/activity`                                                               | The actions in all projects.                                              |
+| `<org>/people`                                                                 | Each person who signed in, and their level.                               |
+| `<org>/narration-urls`                                                         | The [narration URLs](../adr/65-two-access-levels.md#a-narration-url). Only for an admin: another person gets `403`. |
+| `<org>/builds`, `P/builds`                                                     | Lists for all projects or one project.                                    |
+| `P/builds/<commit>/<n>`                                 | One build of a commit                                                     |
 
-For example, `/projects/finance/drafts/maria/two-columns` opens a draft.
+For example, `https://videos.example.com/acme/projects/finance/drafts/maria/two-columns` opens a draft. A signed-in person who is not a member of the organization gets the `404` page.
 
 ### With no sign-in
 
-`/` opens for anyone. In a [listed project](../adr/25-cloud-visibility.md#a-public-project), two more pages need no sign-in: `/projects/<address>` and `/projects/<address>/playlists/<playlist>`. A person with no sign-in sees only the published videos there.
+`<app>/` and `<org>` open for anyone. In a [listed project](../adr/25-cloud-visibility.md#a-public-project), two more pages need no sign-in: `P` and `P/playlists/<playlist>`. A person with no sign-in sees only the published videos there.
 
 ## Video links
 
-A published video has one link, `<app>/v/<link id>`. It is the same for each visibility of the project, and it opens the current published `main`.
+A published video has one link, `<org>/v/<link id>`. It is the same for each visibility of the project, and it opens the current published `main`.
 
 | URL                 | What it opens                                                        |
 | ------------------- | -------------------------------------------------------------------- |
-| `<app>/v/<link id>`     | The page of a published video                                        |
-| `<app>/embed/<link id>` | The player of the same video, for a page of another site             |
+| `<org>/v/<link id>`     | The page of a published video                                        |
+| `<org>/embed/<link id>` | The player of the same video, for a page of another site             |
 
 `<link id>` is the `linkId` of the `AulaVideo`: 22 characters of base64url, which are 128 random bits. [ADR 66](../adr/66-the-link-of-a-video-is-in-its-code.md) has the reasons.
 
@@ -100,31 +105,31 @@ A published video has one link, `<app>/v/<link id>`. It is the same for each vis
 | Another `id`, title or folder of the video | The link stays the same. |
 | Another `linkId` | The new link opens the video. The old link opens nothing. |
 | The published version does not have the video | The link opens nothing. |
-| One project | The first project with a build that passed owns the `linkId`s of its videos forever, also when nobody publishes it. The build of another project with one of them fails. |
+| One project | The first project of an organization with a build that passed owns the `linkId`s of its videos forever, also when nobody publishes it. The build of another project of the organization with one of them fails. Two organizations can each have a video with the same `linkId`: the two links are different. |
 
 The video of a commit is a [page of the app](#app-pages): `P/commit/<commit>/videos/<video>`.
 
 ### Who can open what
 
-A project is private, unlisted or listed ([ADR 25](../adr/25-cloud-visibility.md#a-public-project)). In this table, `P` stands for `/projects/<address>`.
+A project is private, unlisted or listed ([ADR 25](../adr/25-cloud-visibility.md#a-public-project)). In this table, `P` stands for `<org>/projects/<address>`.
 
-| Link | A person who is signed in | No sign-in, private | No sign-in, unlisted | No sign-in, listed |
+| Link | A member of the organization | No sign-in, private | No sign-in, unlisted | No sign-in, listed |
 | --- | --- | --- | --- | --- |
-| `/v/<link id>` | The page of the app: the player, the issues, and the project in the top bar | The sign-in | The title, the description and the player. Nothing of the project or of another video. | The same, with the playlist and the next video. A search engine can find it. |
-| `/embed/<link id>` | The same as with no sign-in | `404` | The player | The player |
+| `<org>/v/<link id>` | The page of the app: the player, the issues, and the project in the top bar | The sign-in | The title, the description and the player. Nothing of the project or of another video. | The same, with the playlist and the next video. A search engine can find it. |
+| `<org>/embed/<link id>` | The same as with no sign-in | `404` | The player | The player |
 | `P`, `P/playlists/<playlist>` | The page of the app | The sign-in | The sign-in | The published videos |
 | Each other page of a project | The page of the app | The sign-in | The sign-in | The sign-in |
 
 - With no sign-in, a link that does not exist gives the same sign-in as a private one. The answer does not say which it is.
-- For a signed-in person, a link that does not exist gives the `404` page. A link of an archived project gives it too, when the person [cannot read the project](../adr/25-cloud-visibility.md#who-reads-an-archived-project).
+- For a member, a link that does not exist gives the `404` page. A link of an archived project gives it too, when the person [cannot read the project](../adr/25-cloud-visibility.md#who-reads-an-archived-project).
 - With no sign-in, a link opens nothing when the project is archived, or when the published version does not have the video. The answer is then the same as for a private project.
 
 ### The player in a page of another site
 
-`<app>/embed/<link id>` is the [lite player](build-play.md#what-the-player-needs-of-its-page) with the video of the link id, for an `<iframe>` in a page of another site. It fills the frame, and has no write button. The page is of the version that is published when it loads. **Share** gives the code:
+`<org>/embed/<link id>` is the [lite player](build-play.md#what-the-player-needs-of-its-page) with the video of the link id, for an `<iframe>` in a page of another site. It fills the frame, and has no write button. The page is of the version that is published when it loads. **Share** gives the code:
 
 ```html
-<iframe src="https://videos.example.com/embed/3q2-7wAAECk0NTY3ODkxMg" style="width:100%;aspect-ratio:16/9;border:0" allow="autoplay *; fullscreen *" allowfullscreen title="Bonds"></iframe>
+<iframe src="https://videos.example.com/acme/embed/3q2-7wAAECk0NTY3ODkxMg" style="width:100%;aspect-ratio:16/9;border:0" allow="autoplay *; fullscreen *" allowfullscreen title="Bonds"></iframe>
 ```
 
 | Header of the page | Value | Why |
@@ -145,25 +150,25 @@ A link from one page of the app to a video, published or of a commit, can have t
 | `?at=<chapter>.<number>` | At this paragraph |
 | `?at=<chapter>` | At the start of this chapter |
 
-`<chapter>` is the id of a chapter, and `<number>` is the number of a paragraph in it. The first paragraph is 1. For example, `/v/3q2-7wAAECk0NTY3ODkxMg?at=loans.2` starts at the second paragraph of the chapter `loans`.
+`<chapter>` is the id of a chapter, and `<number>` is the number of a paragraph in it. The first paragraph is 1. For example, `<org>/v/3q2-7wAAECk0NTY3ODkxMg?at=loans.2` starts at the second paragraph of the chapter `loans`.
 
 - The page gives the place to the frame of the player and removes `at` from the address bar at once. A reload starts the video at its start.
 - A video that does not have the place starts at its start.
 
 ## Sites
 
-The web app embeds the page of a video in a frame. A person who is signed in to the app can also open these URLs directly: the cookie of the sign-in opens them.
+The web app embeds the page of a video in a frame. A member of the organization can also open these URLs directly: the cookie of the sign-in opens them.
 
 The access of a signed-in person stops when the person signs out in that browser, or loses the access at the identity provider. The access to a site of an archived project also stops when the person [cannot read the project](../adr/25-cloud-visibility.md#who-reads-an-archived-project). A request gets `503` when the provider is down.
 
 | URL                                       | What it gives                                                                                         | Who can open it                     |
 | ----------------------------------------- | ----------------------------------------------------------------------------------------------------- | ----------------------------------- |
-| `<app>/s/<site>/<video>/`, and `article/` and `slides/` in it | The page of the video, with the full player. The server writes it.             | A person who is signed in.          |
-| `<app>/s/<site>/<video>/<name>`      | A [file](build-play.md#the-files-of-a-build) of this video.                                                   | A person who is signed in.          |
-| `<app>/card/<token>/s/<site>/<video>/<name>` | The same files for the card of `watch`, with no page. No cookie is sent or needed.               | Anyone with the token, while the MCP client is signed in. |
-| `<app>/v/<link id>/<site>/<path>`        | The page and the files of the video of the link, for the pages `<app>/v/<link id>` and `<app>/embed/<link id>`. | Anyone with the link.             |
+| `<org>/s/<site>/<video>/`, and `article/` and `slides/` in it | The page of the video, with the full player. The server writes it.             | A member of the organization.              |
+| `<org>/s/<site>/<video>/<name>`      | A [file](build-play.md#the-files-of-a-build) of this video.                                                   | A member of the organization.              |
+| `<org>/card/<token>/s/<site>/<video>/<name>` | The same files for the card of `watch`, with no page. No cookie is sent or needed.               | Anyone with the token, while the MCP client is signed in. |
+| `<org>/v/<link id>/<site>/<path>`        | The page and the files of the video of the link, for the pages `<org>/v/<link id>` and `<org>/embed/<link id>`. | Anyone with the link.             |
 
-`<name>` can also be the picture of the video. A page with a list of videos shows the picture from `/s/` for a person, and from `/v/` for anyone.
+`<name>` can also be the picture of the video. A page with a list of videos shows the picture from `<org>/s/` for a member, and from `<org>/v/` for anyone.
 
 A card token is valid only for the site that it names. Each answer of the card route has `Access-Control-Allow-Origin: *`, because the frame of the card has an opaque origin.
 
@@ -185,13 +190,13 @@ Each answer of aula-cloud has one of three values. The answer must have the stat
 
 | Path | `Cache-Control` |
 | --- | --- |
-| `/app/…`, `/aula-cdn/…`, `/aula-npm/…`, `/v/<link id>/<site>/…` | `public, max-age=31536000, immutable` |
-| `/s/<site>/…`, `/card/<token>/s/<site>/…` | `private, max-age=31536000, immutable` |
+| `<app>/app/…`, `<app>/aula-cdn/…`, `<app>/aula-npm/…`, `<org>/v/<link id>/<site>/…` | `public, max-age=31536000, immutable` |
+| `<org>/s/<site>/…`, `<org>/card/<token>/s/<site>/…` | `private, max-age=31536000, immutable` |
 | Each other path, each page and each error | `private, no-store` |
 
 ### What a link id opens
 
-A link id opens only these paths of a site. The site is the one of a published version that has the video. A file of another video gives `404`, as each other path does. A file has `Access-Control-Allow-Origin: *`, because the player of [`<app>/embed/<link id>`](#the-player-in-a-page-of-another-site) has an opaque origin. The answer to `OPTIONS` allows the header `range`, and is the same for each link id. Each answer has `X-Robots-Tag: noindex`.
+A link id opens only these paths of a site. The site is the one of a published version that has the video. A file of another video gives `404`, as each other path does. A file has `Access-Control-Allow-Origin: *`, because the player of [`<org>/embed/<link id>`](#the-player-in-a-page-of-another-site) has an opaque origin. The answer to `OPTIONS` allows the header `range`, and is the same for each link id. Each answer has `X-Robots-Tag: noindex`.
 
 | Path | What it gives |
 | --- | --- |
@@ -200,7 +205,7 @@ A link id opens only these paths of a site. The site is the one of a published v
 
 ## The link of an MP4 file
 
-An agent gets `<app>/download/<token>` from the MCP tool `export`, and gives it to the person in the chat. The link downloads one MP4 file, with no sign-in.
+An agent gets `<org>/download/<token>` from the MCP tool `export`, and gives it to the person in the chat. The link downloads one MP4 file, with no sign-in.
 
 | Rule | Value |
 | --- | --- |
@@ -226,7 +231,7 @@ An agent gets `<app>/download/<token>` from the MCP tool `export`, and gives it 
 
 | URL                                                                                                | What it is                                                                                   |
 | -------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
-| `<app>/git/<address>.git`                                                                          | The git remote of a project (`docs/contracts/git.md`).                                       |
+| `<org>/git/<address>.git`                                                                          | The git remote of a project (`docs/contracts/git.md`).                                       |
 | `<app>/.well-known/oauth-protected-resource/mcp`                                                   | OAuth protected resource metadata for MCP clients.                                           |
 | `<app>/mcp`                                                                                        | The MCP server. Its tools are not a contract: a tool can be removed when a better one comes. |
 | `<app>/.well-known/oauth-authorization-server`, `<app>/authorize`, `<app>/token`, `<app>/register` | The OAuth server of the MCP clients.                                                         |

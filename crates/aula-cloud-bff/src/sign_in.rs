@@ -1,5 +1,5 @@
 //! The sign-ins: one row of `sign_ins` for each browser and each MCP client that is signed in. The row has
-//! the person and the refresh token of the issuer. Each other thing that gives access is a key of one row.
+//! the identity of the person at the issuer, and the refresh token. Each other thing that gives access is a key of one row.
 //!
 //! The server believes a yes of the issuer for one hour. `Server::renew` is the only function that says if a
 //! key gives access, and that asks the issuer again.
@@ -12,7 +12,6 @@ use sqlx::{PgConnection, PgExecutor};
 
 use crate::answer::Failure;
 use crate::issuer::{Answer, Issuer, Pending, Refreshed, Refused};
-use crate::levels::{Level, level_of};
 use crate::sealed::{self, Use};
 use crate::server::Server;
 
@@ -28,10 +27,9 @@ pub struct Person {
     pub id: PersonId,
     /// In lower case.
     pub email: String,
-    pub level: Level,
     /// Whether the person turned on code mode.
     pub code_mode: bool,
-    /// Whether the person turned on **Show archived projects**. It counts only for an admin: `Person::in_web_app`.
+    /// Whether the person turned on **Show archived projects**. It counts only for an admin: `Member::in_web_app`.
     pub show_archived: bool,
 }
 
@@ -154,19 +152,20 @@ impl Server {
         }
     }
 
-    /// The row of a sign-in. One that nobody used for 90 days ended.
+    /// The row of a sign-in at the issuer of the settings. One that nobody used for 90 days ended.
     async fn sign_in(
         &self,
         database: impl PgExecutor<'_>,
         id: i64,
     ) -> Result<Option<Row>, Failure> {
         let row = sqlx::query!(
-            r#"SELECT person AS "person: PersonId", subject, email, level, code_mode, show_archived, upstream,
+            r#"SELECT person AS "person: PersonId", subject, email, code_mode, show_archived, upstream,
                  EXTRACT(EPOCH FROM now() - confirmed_at)::BIGINT AS "age!",
                  CASE WHEN unknown_at > clock_timestamp() - interval '5 seconds' THEN unknown_down END AS unknown
-               FROM sign_ins JOIN people ON people.id = person
-               WHERE sign_ins.id = $1 AND confirmed_at > now() - interval '90 days'"#,
+               FROM sign_ins JOIN identities USING (issuer, subject) JOIN people ON people.id = person
+               WHERE sign_ins.id = $1 AND issuer = $2 AND confirmed_at > now() - interval '90 days'"#,
             id,
+            self.settings.oidc_issuer_url,
         )
         .fetch_optional(database)
         .await?;
@@ -174,7 +173,6 @@ impl Server {
             person: Person {
                 sign_in: id,
                 id: row.person,
-                level: level_of(&self.settings, &row.email, &row.level),
                 email: row.email,
                 code_mode: row.code_mode,
                 show_archived: row.show_archived,
@@ -236,10 +234,11 @@ async fn end(database: impl PgExecutor<'_>, id: i64) -> Result<(), Failure> {
 }
 
 impl Started {
-    /// Writes the row, and that of the person: the id of the sign-in. `cookie` is the SHA-256 of the cookie of a browser. This deletes the sign-ins
+    /// Writes the row, and those of the person: the id of the sign-in. `cookie` is the SHA-256 of the cookie of a browser. This deletes the sign-ins
     /// that nobody uses.
     pub async fn write(
         &self,
+        server: &Server,
         database: &mut PgConnection,
         cookie: Option<&str>,
     ) -> Result<i64, Failure> {
@@ -249,20 +248,32 @@ impl Started {
         )
         .execute(&mut *database)
         .await?;
-        let new = PersonId::new();
-        let person = sqlx::query_scalar!(
-            r#"INSERT INTO people (id, subject, email) VALUES ($1, $2, $3)
-               ON CONFLICT (subject) DO UPDATE SET email = excluded.email
-               RETURNING id AS "id: PersonId""#,
+        let (issuer, new) = (&server.settings.oidc_issuer_url, PersonId::new());
+        // The identity comes first: another first sign-in at the same time waits for its row, and makes no account.
+        sqlx::query!(
+            "INSERT INTO identities (issuer, subject, person) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING",
+            issuer,
+            self.subject,
             new.key(),
+        )
+        .execute(&mut *database)
+        .await?;
+        let person = sqlx::query_scalar!(
+            r#"INSERT INTO people (id, email) SELECT person, $3 FROM identities WHERE issuer = $1 AND subject = $2
+               ON CONFLICT (id) DO UPDATE SET email = excluded.email
+               RETURNING id AS "id: PersonId""#,
+            issuer,
             self.subject,
             self.email,
         )
         .fetch_one(&mut *database)
         .await?;
+        server.join_set_orgs(database, &person, &self.email).await?;
         let id = sqlx::query_scalar!(
-            "INSERT INTO sign_ins (person, upstream, confirmed_at, cookie) VALUES ($1, $2, now(), $3) RETURNING id",
-            person.key(),
+            "INSERT INTO sign_ins (issuer, subject, upstream, confirmed_at, cookie)
+             VALUES ($1, $2, $3, now(), $4) RETURNING id",
+            issuer,
+            self.subject,
             self.upstream,
             cookie,
         )

@@ -9,7 +9,7 @@ import { activityFrom } from "./activity.ts";
 /** The page from the row `from`. */
 export function ActivityPage({ from }: { readonly from: number }) {
   const [start, setStart] = useState(from);
-  const post: typeof storyCapabilities.inertia.post = async (_, body) => {
+  const post: typeof storyCapabilities.inertia.post = async (_action, _params, body) => {
     setStart(Number("cursor" in body ? body.cursor : 0));
   };
   return (

@@ -1,49 +1,67 @@
-//! What the level of a person lets them do: `docs/adr/65-two-access-levels.md`.
+//! What the level of a member lets them do in their organization: `docs/adr/65-two-access-levels.md`. `orgs.rs` says who is
+//! a member, and makes each [`Member`].
 //!
-//! An action that needs a right takes an [`Allowed`], not a person. Only [`Person::allow`] makes one, so the
+//! An action that needs a right takes an [`Allowed`], not a member. Only [`Member::allow`] makes one, so the
 //! action cannot run without the check. The guard calls it with the right of the row (`routes.rs`).
 //!
-//! A read takes a [`Reader`]: only a [`Person`] makes one, so the read of a project cannot forget who asks.
+//! A read takes a [`Reader`]: only a [`Member`] makes one, so the read of a project cannot forget who asks, and in which organization.
 
 pub use aula_cloud_contract::Level;
 use aula_cloud_contract::Right;
+use aula_cloud_store::orgs::{Org, OrgId};
 use aula_cloud_store::people::PersonId;
 use aula_inertia::{Reply, failure};
 use axum::http::StatusCode;
 
-use crate::settings::Settings;
 use crate::sign_in::Person;
 
-/// The proof of a check. Only [`Person::allow`] makes it.
+/// A person in an organization, for one request. Only `Server::memberships` makes it.
+pub struct Member {
+    pub person: Person,
+    pub org: Org,
+    pub level: Level,
+    /// Whether the person makes the narration URLs: only an admin of the organization of `seedOrg` does.
+    pub makes_narration_urls: bool,
+}
+
+/// The proof of a check. Only [`Member::allow`] makes it.
 pub struct Allowed {
     pub person: PersonId,
+    /// The right is only in this organization.
+    pub org: Org,
     /// Private, so that no other file makes the proof.
     _checked: (),
 }
 
-/// What a person can read. The level is that of this request: a person who is no longer an admin reads no archived
+/// What a person can read in an organization. The level is that of this request: a person who is no longer an admin reads no archived
 /// project at the next one.
-#[derive(Clone, Copy)]
 pub struct Reader {
+    org: OrgId,
     archived: bool,
 }
 
 impl Reader {
+    /// The organization.
+    pub const fn org(&self) -> &OrgId {
+        &self.org
+    }
+
     /// Whether the person can read an archived project.
-    pub const fn reads_archived(self) -> bool {
+    pub const fn reads_archived(&self) -> bool {
         self.archived
     }
 }
 
-impl Person {
+impl Member {
     /// The person in the web app: an admin reads the archived projects while **Show archived projects** is on.
     pub fn in_web_app(&self) -> Reader {
-        Reader { archived: self.level == Level::Admin && self.show_archived }
+        let archived = self.level == Level::Admin && self.person.show_archived;
+        Reader { org: self.org.id.clone(), archived }
     }
 
     /// The agent of the person, and the cards in its chat: an admin always reads the archived projects.
     pub fn in_chat(&self) -> Reader {
-        Reader { archived: self.level == Level::Admin }
+        Reader { org: self.org.id.clone(), archived: self.level == Level::Admin }
     }
 
     /// `Err` is the answer 403, with a text for the right.
@@ -53,22 +71,17 @@ impl Person {
             Right::ChangeVisibility => "Only an admin can change who watches a project.",
             Right::ChangeLevels => "Only an admin can change the level of a person.",
             Right::ShowArchived => "Only an admin can see the archived projects.",
+            Right::RenameOrg => "Only an admin can rename the organization.",
             Right::NarrationUrls => "Only an admin can see the narration URLs.",
         };
-        match self.level {
-            Level::Admin => Ok(Allowed { person: self.id.clone(), _checked: () }),
-            Level::Write => Err(failure(StatusCode::FORBIDDEN, refusal)),
+        let has_right = match right {
+            Right::NarrationUrls => self.makes_narration_urls,
+            _ => self.level == Level::Admin,
+        };
+        if !has_right {
+            return Err(failure(StatusCode::FORBIDDEN, refusal));
         }
-    }
-}
-
-/// The level of the person with this email. `stored` is the column `level`, which does not count for the forced
-/// admin.
-pub fn level_of(settings: &Settings, email: &str, stored: &str) -> Level {
-    if email == settings.forced_admin || stored == column(Level::Admin) {
-        Level::Admin
-    } else {
-        Level::Write
+        Ok(Allowed { person: self.person.id.clone(), org: self.org.clone(), _checked: () })
     }
 }
 

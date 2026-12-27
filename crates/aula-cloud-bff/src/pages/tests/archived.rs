@@ -50,10 +50,11 @@ impl Install {
     async fn no_project_for_bruno(&self, tool: &str, input: &Value) {
         let refused = self.tool_of("bruno", tool, input.clone()).await;
         assert_eq!(refused["isError"], true, "{tool}");
-        let why = if input.to_string().contains("/v/") { NO_VIDEO } else { NO_PROJECT };
-        assert!(text_of(&refused).contains(why), "{tool}: {refused}");
+        let why = if input.to_string().contains("/acme/v/") { NO_VIDEO } else { NO_PROJECT };
+        let said = text_of(&refused).replace("acme/finance", "finance");
+        assert!(said.contains(why), "{tool}: {refused}");
         let video = self.video("finance", "bonds").await;
-        let link_id = video.strip_prefix("/v/").unwrap();
+        let link_id = video.strip_prefix("/acme/v/").unwrap();
         let none = serde_json::from_str(&input.to_string().replace(link_id, NO_LINK_ID)).unwrap();
         let missing = self.tool_of("bruno", tool, no_address(&none)).await;
         assert_eq!(missing["isError"], true, "{tool}");
@@ -63,7 +64,7 @@ impl Install {
 
     async fn archive(&self) {
         let archived = self.act("project/archive", json!({ "address": "finance" })).await;
-        assert_eq!(archived, (StatusCode::SEE_OTHER, json!("/")));
+        assert_eq!(archived, (StatusCode::SEE_OTHER, json!("/acme")));
     }
 }
 
@@ -87,7 +88,7 @@ async fn only_an_admin_with_the_setting_opens_the_pages() {
     // The other project is not archived, and these pages are of no project.
     paths.retain(|path| path.contains("finance"));
     // The log of a build is no page.
-    let build = format!("/projects/finance/builds/{}/1", finance.main);
+    let build = format!("/acme/projects/finance/builds/{}/1", finance.main);
     paths.extend([format!("{build}/log"), format!("{build}/log.txt")]);
     let mut before = Vec::new();
     for path in &paths {
@@ -105,7 +106,7 @@ async fn only_an_admin_with_the_setting_opens_the_pages() {
         for path in &paths {
             let answer = install.sees(person, path).await;
             assert_eq!(answer.status, StatusCode::NOT_FOUND, "{person} {path}: {answer:?}");
-            if path.starts_with("/projects/") {
+            if path.starts_with("/acme/projects/") {
                 let ghost = install.sees(person, &path.replace("finance", "missing")).await;
                 assert_eq!(answer.body.replace("finance", "missing"), ghost.body, "{path}");
                 assert_eq!(answer.headers, ghost.headers, "{path}");
@@ -115,9 +116,9 @@ async fn only_an_admin_with_the_setting_opens_the_pages() {
         let no_project = (StatusCode::NOT_FOUND, &json!(NO_PROJECT));
         assert_eq!((status, &page["props"]["message"]), no_project);
         let gone = install.sees(person, video).await;
-        assert_eq!(gone, install.sees(person, &format!("/v/{NO_LINK_ID}")).await);
+        assert_eq!(gone, install.sees(person, &format!("/acme/v/{NO_LINK_ID}")).await);
         assert_eq!(gone.status, StatusCode::NOT_FOUND, "{gone:?}");
-        let (_, home) = install.page_of(person, "/").await;
+        let (_, home) = install.page_of(person, "/acme").await;
         assert_eq!(home["projects"].as_array().unwrap().len(), 1);
         assert_eq!(home["projects"][0]["address"], "other");
     };
@@ -142,22 +143,23 @@ async fn only_an_admin_with_the_setting_opens_the_pages() {
         }
         assert_eq!(answer.status, *before, "{path}: {answer:?}");
     }
-    let (_, home) = install.page("/").await;
+    let (_, home) = install.page("/acme").await;
     let list: Vec<_> = home["projects"].as_array().unwrap().iter().collect();
     let mark = |at: usize| json!([list[at]["address"], list[at]["archived"]["person"]]);
     assert_eq!((mark(0), mark(1)), (json!(["other", null]), json!(["finance", ANA])));
-    let (_, props) = install.page("/projects/finance").await;
+    let (_, props) = install.page("/acme/projects/finance").await;
     assert_eq!(json!([props["bar"]["archived"], props["project"]["share"]]), json!([true, null]));
     let (_, props) = install.page(video).await;
     assert_eq!(json!([props["bar"]["archived"], props["share"]]), json!([true, null]));
     assert_eq!(props["takes"], json!(null));
-    let (_, props) = install.page("/projects/finance/builds").await;
+    let (_, props) = install.page("/acme/projects/finance/builds").await;
     assert_eq!(props["builds"]["items"].as_array().unwrap().len(), 2);
-    let (_, props) = install.page(&format!("/projects/finance/commit/{}", finance.draft)).await;
+    let (_, props) =
+        install.page(&format!("/acme/projects/finance/commit/{}", finance.draft)).await;
     assert_eq!(props["retryable"], json!(false));
     assert_eq!(install.act("commits/show", commits.clone()).await.0, StatusCode::OK);
-    let (_, activity) = install.page("/activity").await;
-    assert_eq!(activity["activity"]["items"][0]["href"], "/projects/finance");
+    let (_, activity) = install.page("/acme/activity").await;
+    assert_eq!(activity["activity"]["items"][0]["href"], "/acme/projects/finance");
 
     // A person with no sign-in sees no project, whatever the setting of Ana is. (`closed` compares with a project
     // that does not exist.)
@@ -177,7 +179,7 @@ async fn the_queue_has_no_name_of_an_archived_project() {
         .sql("UPDATE jobs SET state = 'queued', queued_at = created_at, ended_at = NULL FROM builds WHERE job = id AND branch = 'main';
              UPDATE builds SET site = NULL, result = NULL WHERE branch = 'main'")
         .await;
-    let (_, mut props) = install.page_of("bruno", "/builds").await;
+    let (_, mut props) = install.page_of("bruno", "/acme/builds").await;
     let row = props["queue"]["builds"][0].take();
     assert!(row["milliseconds"].is_i64(), "{row}");
     let hidden = json!({
@@ -185,7 +187,7 @@ async fn the_queue_has_no_name_of_an_archived_project() {
     });
     assert_eq!(row, hidden);
     install.show_archived(true).await;
-    let (_, props) = install.page("/builds").await;
+    let (_, props) = install.page("/acme/builds").await;
     assert_eq!(props["queue"]["builds"][0]["build"]["address"], "finance");
 }
 
@@ -226,8 +228,8 @@ async fn a_key_of_a_video_stops_when_the_person_cannot_read_the_project() {
     level("write").await;
     assert_eq!(install.plays(&frame, "bruno").await, no_key);
     let first = video(&card);
-    let (_, rest) = first.split_once("/card/").unwrap().1.split_once('/').unwrap();
-    let wrong = install.plays(&format!("http://app.test/card/wrong/{rest}"), "nobody").await;
+    let (_, rest) = first.split_once("/acme/card/").unwrap().1.split_once('/').unwrap();
+    let wrong = install.plays(&format!("http://app.test/acme/card/wrong/{rest}"), "nobody").await;
     assert_eq!((wrong.status, &*wrong.body), (StatusCode::FORBIDDEN, NO_CARD));
     for card in [&card, &new_card] {
         assert_eq!(install.plays(&video(card), "nobody").await, wrong);
@@ -241,8 +243,8 @@ async fn the_agent_of_an_admin_reads_and_nobody_writes() {
     install.agent().await;
     install.sign_in("bruno").await;
     install.create("other").await;
-    let on_draft = json!({ "address": "finance", "branch": DRAFT });
-    let of_project = json!({ "address": "finance" });
+    let on_draft = json!({ "address": "acme/finance", "branch": DRAFT });
+    let of_project = json!({ "address": "acme/finance" });
     let issues = install.tool("issues", of_project.clone()).await;
     let issue = issues["structuredContent"]["issues"]["items"][0]["id"].clone();
     let threads = install.tool("threads", on_draft.clone()).await;
@@ -250,11 +252,11 @@ async fn the_agent_of_an_admin_reads_and_nobody_writes() {
     assert!(issue.is_string() && thread.is_string(), "{issues} {threads}");
     let remote = install.tool("remote", of_project.clone()).await;
     let token = text_of(&remote).split_once("Bearer ").unwrap().1.split('"').next().unwrap();
-    let build = format!("finance@{}/1", finance.draft);
+    let build = format!("acme/finance@{}/1", finance.draft);
     let video = &*install.video("finance", "bonds").await;
     let links = [
         format!("http://app.test{video}"),
-        format!("http://app.test/projects/finance/commit/{}/videos/bonds", finance.draft),
+        format!("http://app.test/acme/projects/finance/commit/{}/videos/bonds", finance.draft),
     ];
     let with = |more: Value| {
         let mut body = on_draft.clone();
@@ -275,9 +277,11 @@ async fn the_agent_of_an_admin_reads_and_nobody_writes() {
     let list = install.tool("list", json!({})).await;
     let list = text_of(&list);
     let (other, archived) = (
-        list.find("other (other): no version yet").unwrap(),
-        list.find("ARCHIVED, only to read: finance (finance), archived by ana@example.com at ")
-            .unwrap(),
+        list.find("other (acme/other): no version yet").unwrap(),
+        list.find(
+            "ARCHIVED, only to read: finance (acme/finance), archived by ana@example.com at ",
+        )
+        .unwrap(),
     );
     assert!(other < archived, "{list}");
     let of_bruno = install.tool_of("bruno", "list", json!({})).await;
@@ -304,22 +308,23 @@ async fn the_agent_of_an_admin_reads_and_nobody_writes() {
     let writes = [
         ("remote", of_project.clone()),
         ("retry", json!({ "build": build })),
-        ("export", json!({ "address": "finance", "video": "bonds" })),
+        ("export", json!({ "address": "acme/finance", "video": "bonds" })),
         ("fixes", with(json!({ "issues": [issue] }))),
         ("answer", with(json!({ "thread": thread, "text": "Done." }))),
         ("start_thread", with(json!({ "text": "Say it again." }))),
         ("write_issue", json!({ "link": links[0], "text": "Slow.", "seconds": 3 })),
-        ("archive", json!({ "address": "finance", "id": issue })),
+        ("archive", json!({ "address": "acme/finance", "id": issue })),
     ];
     for (tool, input) in writes {
         let refused = install.tool(tool, input.clone()).await;
         assert_eq!(refused["isError"], true, "{tool}");
-        assert!(text_of(&refused).contains(ARCHIVED), "{tool}: {refused}");
+        let said = text_of(&refused).replace("acme/finance", "finance");
+        assert!(said.contains(ARCHIVED), "{tool}: {refused}");
         if tool == "remote" {
             // For an address with no project, it makes one.
             let taken = install.tool_of("bruno", tool, input).await;
             assert_eq!(taken["isError"], true);
-            let why = "the address finance is taken: call remote with another address";
+            let why = "the address acme/finance is taken: call remote with another address";
             assert_eq!(text_of(&taken), why);
         } else {
             install.no_project_for_bruno(tool, &input).await;
@@ -328,12 +333,17 @@ async fn the_agent_of_an_admin_reads_and_nobody_writes() {
 
     // No action writes. Each action of a project is here.
     let (main, draft) = (&finance.main, &finance.draft);
+    let with = |more: Value| {
+        let mut body = with(more);
+        body["address"] = json!("finance");
+        body
+    };
     let writes = [
         (
             "project/rename",
             json!({ "address": "finance", "name": "A", "newAddress": "a", "back": "/" }),
         ),
-        ("project/archive", of_project.clone()),
+        ("project/archive", json!({ "address": "finance" })),
         (
             "project/visibility",
             json!({ "address": "finance", "visibility": "public-listed", "back": "/" }),
@@ -379,7 +389,7 @@ async fn the_agent_of_an_admin_reads_and_nobody_writes() {
         "people/level",
         "code-mode",
         "archived-projects",
-        "sign-out",
+        "org/rename",
     ];
     let mut known: Vec<_> = writes.iter().map(|(action, _)| *action).chain(others).collect();
     let mut all = actions();
@@ -425,13 +435,13 @@ async fn the_agent_of_an_admin_reads_and_nobody_writes() {
 
     // No clone and no push, with a token from before.
     for service in ["git-upload-pack", "git-receive-pack"] {
-        let path = format!("/git/finance.git/info/refs?service={service}");
+        let path = format!("/acme/git/finance.git/info/refs?service={service}");
         let bearer = format!("Bearer {token}");
         let answer = {
             let request = Request::builder().uri(&path).header(header::HOST, "app.test");
             let request = request.header(header::AUTHORIZATION, &bearer);
             install.answered(request.body(Body::empty()).unwrap()).await
         };
-        assert!(answer.body.contains("the repository finance is archived"), "{answer:?}");
+        assert!(answer.body.contains("the repository acme/finance is archived"), "{answer:?}");
     }
 }

@@ -6,6 +6,7 @@ use sqlx::types::Json;
 use sqlx::{PgConnection, PgExecutor, Result};
 
 use crate::Failure;
+use crate::orgs::OrgId;
 use crate::people::PersonId;
 use crate::projects::ProjectId;
 
@@ -249,15 +250,34 @@ impl Draft {
     }
 }
 
-/// Writes the row of an action of `by`. `connection` is the transaction of the action.
+/// Writes the row of an action of `by` on a project. `connection` is the transaction of the action.
 pub async fn record(
     connection: &mut PgConnection,
     by: Actor<'_>,
     action: &Action,
 ) -> Result<(), Failure> {
     sqlx::query!(
-        "INSERT INTO activity (at, person, platform, action)
-         VALUES (now(), $1, $2, $3)",
+        "INSERT INTO activity (org, at, person, platform, action)
+         VALUES ((SELECT org FROM projects WHERE id = $3::JSONB ->> 'project'), now(), $1, $2, $3)",
+        by.person.key(),
+        by.column(),
+        Json(action) as _,
+    )
+    .execute(connection)
+    .await?;
+    Ok(())
+}
+
+/// The same for an action of no project, in `org`.
+pub async fn record_in(
+    connection: &mut PgConnection,
+    org: &OrgId,
+    by: Actor<'_>,
+    action: &Action,
+) -> Result<(), Failure> {
+    sqlx::query!(
+        "INSERT INTO activity (org, at, person, platform, action) VALUES ($1, now(), $2, $3, $4)",
+        org.key(),
         by.person.key(),
         by.column(),
         Json(action) as _,

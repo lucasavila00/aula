@@ -8,6 +8,7 @@
 use std::sync::Arc;
 
 use aula_cloud_contract::{Credential, Handlers, Visibility, cache, who};
+use aula_cloud_store::orgs::Org;
 use aula_cloud_store::projects::Project;
 use aula_inertia::{
     Cache, Inertia, Let, Lets, Params, Reply, Request, action_handler, endpoint_handler, failure,
@@ -23,10 +24,11 @@ use crate::levels::Allowed;
 use crate::media::UNLISTED;
 use crate::pages::view::View;
 use crate::pages::{
-    Visitor, WebApp, actions, activity, build_log, builds, code, downloads, drafts, history,
-    issues, narration_urls, people, playlist, projects, video,
+    Visitor, WebApp, actions, activity, build_log, builds, closed, closed_home, code, downloads,
+    drafts, history, issues, narration_urls, orgs, people, playlist, projects, video,
 };
 use crate::server::{Server, health};
+use crate::sign_in::Person;
 use crate::strangers::Opened;
 use crate::{cdn, git, mcp, media, narrator, oauth, session, web_app};
 
@@ -39,6 +41,7 @@ pub struct Routes {
 impl Routes {
     pub fn new(server: &Arc<Server>) -> Self {
         let handlers = Handlers::<WebApp> {
+            ORGS: page_handler(orgs::orgs),
             VIDEOS: page_handler(projects::videos),
             PROJECT: page_handler(projects::project),
             DRAFTS: page_handler(drafts::drafts),
@@ -66,6 +69,8 @@ impl Routes {
             COMMIT_VIDEO: page_handler(video::commit_video),
             WATCH: page_handler(video::watch),
 
+            CREATE_ORG: action_handler(orgs::create),
+            RENAME_ORG: action_handler(orgs::rename),
             CREATE_PROJECT: action_handler(actions::create),
             RENAME_PROJECT: action_handler(actions::rename),
             ARCHIVE_PROJECT: action_handler(actions::archive),
@@ -172,16 +177,51 @@ impl Lets<who::Anyone> for WebApp {
     }
 }
 
+impl Lets<who::SignedInOrStranger> for WebApp {
+    type Asker = Option<Person>;
+
+    async fn let_in(
+        &self,
+        _: &who::SignedInOrStranger,
+        request: &Request,
+        _: &Params,
+    ) -> Result<Let<Option<Person>>, Reply> {
+        Ok(Let::new(self.person(request).await?))
+    }
+}
+
+impl Lets<who::SignedIn> for WebApp {
+    type Asker = Person;
+
+    async fn let_in(
+        &self,
+        _: &who::SignedIn,
+        request: &Request,
+        _: &Params,
+    ) -> Result<Let<Person>, Reply> {
+        let person = self.person(request).await?;
+        Ok(Let::new(person.ok_or_else(|| closed(None, request))?))
+    }
+}
+
 impl Lets<who::PersonOrStranger> for WebApp {
     type Asker = Visitor;
 
+    /// The home page of an organization that does not exist is that of one with nothing for a stranger. So a stranger stays at
+    /// an old address: a redirect would tell that there is an organization.
     async fn let_in(
         &self,
         _: &who::PersonOrStranger,
         request: &Request,
-        _: &Params,
+        params: &Params,
     ) -> Result<Let<Visitor>, Reply> {
-        Ok(Let::new(self.visitor(request).await?.map_or(Visitor::Stranger(()), Visitor::Person)))
+        let visitor = self.visitor(request, params).await?;
+        let visitor = visitor.map_err(|person| closed_home(person.as_ref(), request))?;
+        let main = match &visitor {
+            Visitor::Person(view) => main_org(&view.member.org, params),
+            Visitor::Stranger(..) => None,
+        };
+        Ok(Let { main, ..Let::new(visitor) })
     }
 }
 
@@ -194,15 +234,36 @@ impl Lets<who::PersonOrStrangerIfListed> for WebApp {
         request: &Request,
         params: &Params,
     ) -> Result<Let<Visitor<Project>>, Reply> {
-        if let Some(view) = self.visitor(request).await? {
-            let main = main_address(&view, params).await?;
-            return Ok(Let { main, ..Let::new(Visitor::Person(view)) });
+        let stranger = match self.known(request, params).await? {
+            Visitor::Person(view) => {
+                let main = main_address(&view, params).await?;
+                return Ok(Let { main, ..Let::new(Visitor::Person(view)) });
+            }
+            Visitor::Stranger(stranger, ()) => stranger,
+        };
+        let address = params.get("address").unwrap_or_default();
+        let project = self.server.listed(&stranger.org.id, address).await?;
+        let project = project.ok_or_else(|| closed(stranger.person.as_ref(), request))?;
+        let main = main_org(&stranger.org, params).or_else(|| {
+            Some(("address", project.address.to_string())).filter(|(_, main)| main != address)
+        });
+        Ok(Let { main, ..Let::new(Visitor::Stranger(stranger, project)) })
+    }
+}
+
+impl WebApp {
+    /// Who asks for a path of an organization that exists.
+    async fn known(&self, request: &Request, params: &Params) -> Result<Visitor, Reply> {
+        let visitor = self.visitor(request, params).await?;
+        visitor.map_err(|person| closed(person.as_ref(), request))
+    }
+
+    /// The view of a person. Each other person gets the answer of a closed page.
+    async fn view(&self, request: &Request, params: &Params) -> Result<View, Reply> {
+        match self.known(request, params).await? {
+            Visitor::Person(view) => Ok(view),
+            Visitor::Stranger(stranger, ()) => Err(closed(stranger.person.as_ref(), request)),
         }
-        let address = params.get("address").ok_or_else(|| self.sign_in(request))?;
-        let project = self.server.listed(address).await?.ok_or_else(|| self.sign_in(request))?;
-        let main =
-            Some(("address", project.address.to_string())).filter(|(_, main)| main != address);
-        Ok(Let { main, ..Let::new(Visitor::Stranger(project)) })
     }
 }
 
@@ -215,7 +276,7 @@ impl Lets<who::Person> for WebApp {
         request: &Request,
         params: &Params,
     ) -> Result<Let<View>, Reply> {
-        let view = self.view(request).await?;
+        let view = self.view(request, params).await?;
         let main = main_address(&view, params).await?;
         Ok(Let { main, ..Let::new(view) })
     }
@@ -228,35 +289,42 @@ impl Lets<who::Admin> for WebApp {
         &self,
         who: &who::Admin,
         request: &Request,
-        _: &Params,
+        params: &Params,
     ) -> Result<Let<(View, Allowed)>, Reply> {
-        let view = self.view(request).await?;
-        let allowed = view.person.allow(who.0)?;
-        Ok(Let::new((view, allowed)))
+        let view = self.view(request, params).await?;
+        let allowed = view.member.allow(who.0)?;
+        let main = main_org(&view.member.org, params);
+        Ok(Let { main, ..Let::new((view, allowed)) })
     }
 }
 
 impl Lets<who::PersonOrStrangerIfPublic> for WebApp {
     type Asker = Visitor<Opened>;
 
-    /// A closed link id gets the sign-in for each reason, with nothing more. A search engine can list only a video of a listed
-    /// project.
+    /// A closed link id gets the answer of a closed page for each reason, with nothing more. A search engine can list only a
+    /// video of a listed project.
     async fn let_in(
         &self,
         _: &who::PersonOrStrangerIfPublic,
         request: &Request,
         params: &Params,
     ) -> Result<Let<Visitor<Opened>>, Reply> {
-        if let Some(view) = self.visitor(request).await? {
-            return Ok(Let::new(Visitor::Person(view)));
-        }
-        let opened = self.server.opens(params.get("linkId").unwrap_or_default()).await?;
-        let opened = opened.ok_or_else(|| self.sign_in(request))?;
-        let headers = match opened.visibility {
+        let stranger = match self.known(request, params).await? {
+            Visitor::Person(view) => {
+                let main = main_org(&view.member.org, params);
+                return Ok(Let { main, ..Let::new(Visitor::Person(view)) });
+            }
+            Visitor::Stranger(stranger, ()) => stranger,
+        };
+        let link_id = params.get("linkId").unwrap_or_default();
+        let opened = self.server.opens(&stranger.org.id, link_id).await?;
+        let opened = opened.ok_or_else(|| closed(stranger.person.as_ref(), request))?;
+        let headers = match opened.project.visibility {
             Visibility::PublicListed => HeaderMap::new(),
             Visibility::PublicUnlisted | Visibility::Private => HeaderMap::from_iter([UNLISTED]),
         };
-        Ok(Let { headers, ..Let::new(Visitor::Stranger(opened)) })
+        let main = main_org(&stranger.org, params);
+        Ok(Let { main, headers, asker: Visitor::Stranger(stranger, opened) })
     }
 }
 
@@ -265,10 +333,26 @@ impl Lets<who::CredentialHolder> for WebApp {
 
     async fn let_in(
         &self,
-        who: &who::CredentialHolder,
+        _: &who::CredentialHolder,
         _: &Request,
         _: &Params,
     ) -> Result<Let<()>, Reply> {
+        Ok(Let::new(()))
+    }
+}
+
+impl Lets<who::CredentialHolderInOrg> for WebApp {
+    type Asker = Option<Org>;
+
+    /// The organization can have an old address: a program does not always follow a redirect. `None`: there is no such
+    /// organization, and the handler refuses it as a wrong credential.
+    async fn let_in(
+        &self,
+        who: &who::CredentialHolderInOrg,
+        _: &Request,
+        params: &Params,
+    ) -> Result<Let<Option<Org>>, Reply> {
+        let org = self.server.store.org(params.get("org").unwrap_or_default()).await?;
         let headers = match who.0 {
             Credential::LinkId => HeaderMap::from_iter([UNLISTED]),
             Credential::Session
@@ -279,18 +363,24 @@ impl Lets<who::CredentialHolder> for WebApp {
             | Credential::ClientSecret
             | Credential::GitToken => HeaderMap::new(),
         };
-        Ok(Let { headers, ..Let::new(()) })
+        Ok(Let { headers, ..Let::new(org) })
     }
 }
 
-/// The main address of the project of `{address}`, when `{address}` is another one of a project that the person can
-/// read.
+/// The main address of `org`, when `{org}` is another one. A page goes to it first, and then to that of the project.
+fn main_org(org: &Org, params: &Params) -> Option<(&'static str, String)> {
+    let main = org.address.to_string();
+    (params.get("org") != Some(&*main)).then_some(("org", main))
+}
+
+/// The main address of the organization of a person, or that of the project of `{address}`, when the path has another one.
 async fn main_address(
     view: &View,
     params: &Params,
 ) -> Result<Option<(&'static str, String)>, Failure> {
-    let Some(address) = params.get("address") else { return Ok(None) };
-    let project = view.server.readable(address, view.person.in_web_app()).await?;
+    let main = main_org(&view.member.org, params);
+    let Some(address) = params.get("address").filter(|_| main.is_none()) else { return Ok(main) };
+    let project = view.server.readable(address, &view.member.in_web_app()).await?;
     let main = project.map(|project| project.address.to_string());
     Ok(main.filter(|main| main != address).map(|main| ("address", main)))
 }

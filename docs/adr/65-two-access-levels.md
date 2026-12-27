@@ -1,12 +1,13 @@
 # ADR 65: A person has one of two levels
 
-| Level | What the person can do in an install |
+| Level | What the person can do in an organization |
 | --- | --- |
 | `write` | All but the actions of an admin. A new person has this level. |
 | `admin` | All. Only an admin archives a project, [reads an archived one](25-cloud-visibility.md#who-reads-an-archived-project), makes a project [public](25-cloud-visibility.md#a-public-project), changes a level, and makes, lists and expires a [narration URL](#a-narration-url). |
 
-- A level is for the whole install.
-- `FORCED_ADMIN_EMAIL` names one person who is always an admin, and nobody can change that. The server does not start without it.
+- A level is for one [organization](77-organizations-own-the-projects.md): an admin of an organization is not an admin of another one. No level is above the organizations.
+- A person who makes an organization is its admin. Nobody can take the level of its last admin.
+- The setting `seedOrg.adminEmail` names one person who is always an admin of that organization, and nobody can change that.
 - The issuer does not give the level: each company names its groups in another way.
 
 ## The check
@@ -27,4 +28,4 @@ A narration URL is a secret URL, for the voices of the install on the computer o
 
 ## Who a person is
 
-A person is the subject of the issuer, with an id that never changes. Only the table `people` has the email, and each sign-in writes it again. So a person keeps their level when their email changes.
+A person is an account, with an id that never changes. The issuer and its subject together find the account. Only the table `people` has the email, and each sign-in writes it again. So a person keeps their level when their email changes.

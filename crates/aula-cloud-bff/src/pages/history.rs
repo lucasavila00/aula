@@ -5,7 +5,7 @@ use aula_cloud_contract::{
     VideoDiffProps,
 };
 use aula_cloud_s2s_contract::VersionCommits;
-use aula_cloud_store::projects::Address;
+use aula_cloud_store::projects::{Address, Project};
 use aula_cloud_store::records::{VersionRow, current};
 use aula_inertia::{Reply, Request};
 
@@ -17,18 +17,22 @@ use super::view::{View, info, missing, page_head, path_of, project_href, version
 use crate::server::Server;
 
 /// The link of the tab History of a project.
-pub fn history_href(address: &Address) -> String {
-    aula_cloud_contract::HISTORY.href(&path_of(address), &())
+pub fn history_href(project: &Project) -> String {
+    aula_cloud_contract::HISTORY.href(&path_of(project), &())
 }
 
-fn version_href(address: &Address, version: &VersionRow) -> String {
-    let path = VersionPath { address: address.to_string(), version: version.number };
+fn version_href(project: &Project, version: &VersionRow) -> String {
+    let path = VersionPath {
+        org: project.org.to_string(),
+        address: project.address.to_string(),
+        version: version.number,
+    };
     aula_cloud_contract::VERSION.href(&path, &())
 }
 
-fn video_href(address: &Address, version: &VersionRow, video: &str) -> String {
-    let (address, video) = (address.to_string(), video.to_owned());
-    let path = VersionVideoPath { address, version: version.number, video };
+fn video_href(project: &Project, version: &VersionRow, video: &str) -> String {
+    let (ProjectPath { org, address }, video) = (path_of(project), video.to_owned());
+    let path = VersionVideoPath { org, address, version: version.number, video };
     aula_cloud_contract::VERSION_VIDEO.href(&path, &())
 }
 
@@ -84,8 +88,8 @@ pub async fn version(
     let commit = version.commit.as_str();
     let builds = app.server.store.builds_of(&project.id, commit).await?;
     let passed = app.server.passed(current(&builds)).await?;
-    let videos = passed.as_ref().map(|passed| app.server.tab_videos(&project.address, passed));
-    let href = |video: &str| Some(video_href(&project.address, version, video));
+    let videos = passed.as_ref().map(|passed| app.server.tab_videos(&project, passed));
+    let href = |video: &str| Some(video_href(&project, version, video));
     let base = base_of_version(&versions, version);
     let site = app.server.site_of(&project.id, version.source.as_str()).await?;
     let changes = app.server.changes(&project, &base, site.as_ref(), commit, href).await?;
@@ -97,7 +101,7 @@ pub async fn version(
     let is_newest = versions.first().is_some_and(|newest| newest.number == version.number);
     let listed = builds.iter().map(|build| listed(&project, build));
     Ok(VersionProps {
-        bar: view.bar_in_project(&project, history_href(&project.address)),
+        bar: view.bar_in_project(&project, history_href(&project)),
         head: page_head(&[&format!("Version {}", version.number), &project.name]),
         check: Server::check(&builds),
         commits,
@@ -111,6 +115,7 @@ pub async fn version(
         base,
         code_changes,
         info: passed.map(|passed| info(&passed.site)),
+        org: project.org.to_string(),
         address: project.address.to_string(),
     })
 }
@@ -127,7 +132,7 @@ pub async fn video(
     let versions = app.server.store.versions(&project.id).await?;
     let version = find(&versions, &project.address, path.version)?;
     let commit = version.commit.as_str();
-    let href = |video: &str| Some(video_href(&project.address, version, video));
+    let href = |video: &str| Some(video_href(&project, version, video));
     let base = base_of_version(&versions, version);
     let site = app.server.site_of(&project.id, version.source.as_str()).await?;
     let changes = app.server.changes(&project, &base, site.as_ref(), commit, href).await?;
@@ -136,14 +141,14 @@ pub async fn video(
     let video =
         video.ok_or_else(|| missing(format!("this version has no video {}", path.video)))?;
     Ok(VideoDiffProps {
-        bar: view.bar_in_project(&project, project_href(&project.address)),
+        bar: view.bar_in_project(&project, project_href(&project)),
         head: page_head(&[&format!("Changes of {}", video.title), &project.name]),
         video,
         changes,
         from: DiffFrom {
             kind: DiffFromKind::Version,
             name: format!("version {}", version.number),
-            href: version_href(&project.address, version),
+            href: version_href(&project, version),
         },
         base,
     })

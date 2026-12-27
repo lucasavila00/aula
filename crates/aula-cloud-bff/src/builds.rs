@@ -19,34 +19,17 @@ use sqlx::PgConnection;
 use tokio::time::sleep;
 
 use crate::answer::Failure;
-use crate::levels::Reader;
 use crate::paging::page;
-use crate::projects::Closed;
 use crate::server::Server;
 
 /// The time between two looks at a build that did not end.
 const LOOK: Duration = Duration::from_secs(1);
 
-/// The build `<address>@<commit>/<n>` that an agent names, with its project, or why there is none for `reader`.
-pub async fn known(
-    server: &Server,
-    name: &str,
-    reader: Reader,
-) -> Result<Result<(Project, Build), String>, Failure> {
-    let none = || Ok(Err(format!("there is no build {name}")));
-    let Some((address, commit, n)) = parts(name) else { return none() };
-    let Some(project) = server.readable(address, reader).await? else {
-        return Ok(Err(Closed::Missing.why(address)));
-    };
-    let Some(build) = server.build_at(address, commit, n).await? else { return none() };
-    Ok(Ok((project, build)))
-}
-
-/// The address, the commit and the number of the name of a build.
+/// The parts of the name `<organization>/<address>@<commit>/<n>` of a build: the project, the commit and the number.
 pub fn parts(name: &str) -> Option<(&str, &str, i64)> {
-    let (address, rest) = name.split_once('@')?;
+    let (project, rest) = name.split_once('@')?;
     let (commit, n) = rest.split_once('/')?;
-    Some((address, commit, n.parse().ok()?))
+    Some((project, commit, n.parse().ok()?))
 }
 
 /// The page at `cursor` of the warnings that have this video and this rule: `None` keeps each one.
@@ -103,7 +86,7 @@ pub async fn retry(
     commit: &str,
     by: Actor<'_>,
 ) -> Result<Result<JobId, NoBuild>, Failure> {
-    let address = &project.address;
+    let address = project.path();
     let old = || {
         let why = "has a newer build: call list, and retry its newest build";
         Ok(Err(NoBuild::Old(format!("{address}@{commit} {why}"))))
@@ -124,7 +107,7 @@ pub async fn retry(
                 serde_json::to_value(newest.state)?.as_str().unwrap_or_default(),
             )
         } else {
-            let build = newest.name(address);
+            let build = newest.name(&address);
             format!("the build {build} passed: its links play. To change the video, push a commit")
         })));
     }

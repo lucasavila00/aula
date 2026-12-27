@@ -4,7 +4,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { screen, userEvent, within } from "storybook/test";
 
-import type { ProjectErrors } from "../../../aula-cloud-client/src/generated/contract.ts";
+import type { NameErrors } from "../../../aula-cloud-client/src/generated/contract.ts";
 import { Videos } from "../../../aula-cloud-client/src/pages.tsx";
 import { home } from "../happy-path/data.ts";
 
@@ -43,7 +43,7 @@ const refusedWith = (errors: Record<string, string>): NonNullable<Story["render"
         component={Videos}
         name="Videos"
         props={args}
-        post={async (_action, _body, options) => {
+        post={async (_action, _params, _body, options) => {
           options?.onError?.(errors);
         }}
       />
@@ -54,12 +54,12 @@ export const NewProject: Story = { args: home, play: inDialog("Customer training
 export const NewProjectEditAddress: Story = { args: home, play: inDialog("Customer training", "Edit the address") };
 export const NewProjectNoName: Story = {
   args: home,
-  render: refusedWith({ name: "Type a name." } satisfies ProjectErrors),
+  render: refusedWith({ name: "Type a name." } satisfies NameErrors),
   play: inDialog("", "Create project"),
 };
 export const NewProjectAddressTaken: Story = {
   args: home,
-  render: refusedWith({ address: "Another project has this address. Change it." } satisfies ProjectErrors),
+  render: refusedWith({ address: "Another project has this address. Change it." } satisfies NameErrors),
   play: inDialog("Product launch", "Create project"),
 };
 export const NewProjectPending: Story = {
@@ -68,6 +68,14 @@ export const NewProjectPending: Story = {
     <PageStory component={Videos} name="Videos" props={args} post={() => new Promise(() => undefined)} />
   ),
   play: inDialog("Customer training", "Create project"),
+};
+/** The dialog Rename organization, from the menu of the page. */
+export const RenameOrganization: Story = {
+  args: home,
+  play: async ({ canvasElement }) => {
+    await userEvent.click(within(canvasElement).getByRole("button", { name: "More about Acme" }));
+    await userEvent.click(await screen.findByRole("menuitem", { name: "Rename" }));
+  },
 };
 /** The steps to connect an agent, on the page with projects. */
 export const ConnectOpen: Story = {

@@ -1,11 +1,11 @@
-//! `/git/<address>.git`: git for the persons, with the tokens of the tool `remote`. This server checks the token and the
+//! `/<org>/git/<address>.git`: git for the persons, with the tokens of the tool `remote`. This server checks the token and the
 //! project. Then the request goes to the git + build server and its answer comes back, each as a stream.
 
-use std::fmt;
 use std::sync::Arc;
 
-use aula_cloud_contract::FilePath;
+use aula_cloud_contract::{GIT, GitPath};
 use aula_cloud_s2s_contract::{Exchange, is_name};
+use aula_cloud_store::orgs::Org;
 use aula_cloud_store::projects::{Project, ProjectId, Unarchived};
 use aula_cloud_store::random;
 use axum::extract::Request;
@@ -14,20 +14,28 @@ use axum::response::{IntoResponse as _, Response};
 
 use crate::answer::Failure;
 use crate::git_build::forwarded;
+use crate::levels::Member;
 use crate::pages::WebApp;
 use crate::projects::Closed;
 use crate::server::Server;
 use crate::session::id_of;
-use crate::sign_in::{Person, Renewed};
+use crate::sign_in::Renewed;
 
-/// The URL of the repository at `address`, on the app at the origin `origin`.
-pub fn remote(origin: &str, address: impl fmt::Display) -> String {
-    format!("{origin}/git/{address}.git")
+/// The URL of the repository of `project`, on the app at the origin `origin`.
+pub fn remote(origin: &str, project: &Project) -> String {
+    let (org, path) = (project.org.to_string(), format!("{}.git", project.address));
+    format!("{origin}{}", GIT.href(&GitPath { org, path }))
+}
+
+/// The setting of git that sends the token of a clone to each repository of the organization at `org`, and to nothing else.
+pub fn header_setting(origin: &str, org: &str) -> String {
+    let folder = GIT.href(&GitPath { org: org.to_owned(), path: String::new() });
+    format!("http.{origin}{folder}.extraHeader")
 }
 
 /// Who asks for a repository.
 enum Access {
-    Granted(Unarchived<Project>, Box<Person>),
+    Granted(Box<(Unarchived<Project>, Member)>),
     /// No valid token for this address. It is the same for an address with no project, and for an archived project that
     /// the person cannot read: the answer does not say which.
     NoToken,
@@ -38,9 +46,11 @@ enum Access {
 }
 
 /// The answer of a path of git. git shows a refusal to the person only when it is a line of its protocol, with the status 200.
-pub async fn answer(app: WebApp, (): (), request: Request, _: FilePath) -> Response {
+pub async fn answer(app: WebApp, org: Option<Org>, request: Request, path: GitPath) -> Response {
     let (method, uri) = (request.method().as_str(), request.uri().clone());
-    let found = Exchange::of(method, uri.path(), uri.query().unwrap_or_default());
+    // What is after the address of the organization.
+    let rest = uri.path().match_indices('/').nth(1).map_or("", |(at, _)| &uri.path()[at..]);
+    let found = Exchange::of(method, rest, uri.query().unwrap_or_default());
     let Some((address, exchange)) = found.filter(|(address, _)| is_name(address)) else {
         return (StatusCode::NOT_FOUND, "not a git URL of aula-cloud").into_response();
     };
@@ -51,31 +61,33 @@ pub async fn answer(app: WebApp, (): (), request: Request, _: FilePath) -> Respo
         (kind, format!("{:04x}{line}", line.len() + 4)).into_response()
     };
     let server = &app.server;
+    // The setting must have the address that this clone uses, also when it is an old one.
+    let named = format!("{}/{address}", path.org);
     let set_token = format!(
-        "git config http.{}/git/.extraHeader \"Authorization: Bearer <the new token>\"",
-        server.settings.app_url.url
+        "git config {} \"Authorization: Bearer <the new token>\"",
+        header_setting(&server.settings.app_url.url, &path.org)
     );
     let Ok(token) = token(request.headers()) else {
         return refuse(&format!(
-            "this request has two Authorization headers. A clone keeps one token: call the tool remote of aula-cloud with the address \"{address}\", then run: {set_token} (it replaces the old one), and do not also pass -c"
+            "this request has two Authorization headers. A clone keeps one token: call the tool remote of aula-cloud with the address \"{named}\", then run: {set_token} (it replaces the old one), and do not also pass -c"
         ));
     };
-    let access = match server.git_access(address, token).await {
+    let access = match server.git_access(org.as_ref(), address, token).await {
         Ok(access) => access,
         Err(failure) => return refuse(&failure.told().1),
     };
-    let (project, person) = match access {
-        Access::Granted(project, person) => (project, person),
+    let (project, member) = match access {
+        Access::Granted(granted) => *granted,
         Access::NoToken => {
             return refuse(&format!(
-                "the aula-cloud token of this clone expired or is not for this address. Call the tool remote of aula-cloud with the address \"{address}\", then run: {set_token}"
+                "the aula-cloud token of this clone expired or is not for this address. Call the tool remote of aula-cloud with the address \"{named}\", then run: {set_token}"
             ));
         }
-        Access::Archived => return refuse(&format!("the repository {address} is archived")),
+        Access::Archived => return refuse(&format!("the repository {named} is archived")),
         Access::Unknown => return refuse(&server.try_again().to_string()),
     };
     let rest = uri.path().split_once(".git/").map_or("", |(_, rest)| rest);
-    match server.git.git(&project.id, rest, &person, request).await {
+    match server.git.git(&project.id, rest, &member.person, request).await {
         Ok(answer) => forwarded(answer),
         Err(failure) => refuse(&failure.told().1),
     }
@@ -121,6 +133,7 @@ impl Server {
     /// The token comes first: with no valid token, the state of `address` changes nothing in the answer.
     async fn git_access(
         self: &Arc<Self>,
+        org: Option<&Org>,
         address: &str,
         token: Option<&str>,
     ) -> Result<Access, Failure> {
@@ -139,10 +152,15 @@ impl Server {
             Renewed::Ended => return Ok(Access::NoToken),
             Renewed::Unavailable => return Ok(Access::Unknown),
         };
+        let member = match org {
+            Some(org) => self.member(org, &person).await?,
+            None => None,
+        };
+        let Some(member) = member else { return Ok(Access::NoToken) };
         // Also for an admin, an archived project is closed: a clone is the start of a push.
-        Ok(match self.unarchived(address, person.in_chat()).await? {
+        Ok(match self.unarchived(address, &member.in_chat()).await? {
             Ok(project) if project.id == token.project => {
-                Access::Granted(project, Box::new(person))
+                Access::Granted(Box::new((project, member)))
             }
             Err(Closed::Archived) => Access::Archived,
             Ok(_) | Err(Closed::Missing) => Access::NoToken,

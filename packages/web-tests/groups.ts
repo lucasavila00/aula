@@ -58,6 +58,7 @@ export const GROUPS: readonly Group[] = [
     workers: 1,
     testMatch: ["cloud.spec.ts", "cloud-sign-in.spec.ts", "cloud-conformance.spec.ts", "cloud-lock.spec.ts"],
   },
+  { name: "one-vm", packages: [], workers: 1, testMatch: ["one-vm.spec.ts"] },
   { name: "cloud-app", packages: CLOUD, testMatch: ["cloud-app.spec.ts"] },
   {
     name: "player",
@@ -109,17 +110,18 @@ export const GROUPS: readonly Group[] = [
 ];
 
 /** The groups that a change of `file` (a path in packages/web-tests) runs: a spec file (and its
- * snapshots) runs its own groups, and cloud-setup.ts and keycloak/ run the group `cloud`, the only
- * group that uses them. Every other file runs all the groups. */
+ * snapshots) runs its own groups, cloud-setup.ts runs the two groups that use it, and keycloak/ runs the group
+ * `cloud`. Every other file runs all the groups. */
 export function groupsOfFile(file: string): readonly string[] {
-  if (/^(cloud-setup\.ts|keycloak\/)/u.test(file)) return ["cloud"];
+  if (file === "cloud-setup.ts") return ["cloud", "one-vm"];
+  if (file.startsWith("keycloak/")) return ["cloud"];
   const spec = /^tests\/([^/]+\.spec\.ts)(?:-snapshots\/|$)/u.exec(file)?.[1];
   const own = GROUPS.filter((group) => spec != null && group.testMatch.includes(spec)).map((group) => group.name);
   return own.length > 0 ? own : GROUPS.map((group) => group.name);
 }
 
 /** The CI jobs of the web tests: 2 jobs of about the same time, each with the groups that it runs in each
- * browser. The group `cloud` is in none: the job `cloud` of CI builds the image of the server and runs it. */
+ * browser. The groups `cloud` and `one-vm` are in none: each has a job of CI that builds the images of the servers. */
 export const WEB_SHARDS: readonly Readonly<Partial<Record<Browser, readonly string[]>>>[] = [
   { chromium: ["player", "pages", "base"], firefox: ["player", "pages", "site", "offline"] },
   { chromium: ["site", "offline", "cloud-app"], webkit: ["player", "pages", "site", "offline"] },

@@ -6,7 +6,7 @@ import { BranchRef, BuildStateLabel, CommitRef } from "../../../aula-cloud-clien
 import { storyCapabilities } from "./inertia.tsx";
 
 const COMMIT = "8831a6c31cf7ff78b813adb7561f248be40a067c";
-const PART = { capabilities: storyCapabilities, address: "demo-videos" };
+const PART = { capabilities: storyCapabilities, org: "acme", address: "demo-videos" };
 const STATES = ["queued", "running", "passed", "failed", "stopped", "refused"] as const;
 
 const meta = {

@@ -209,8 +209,8 @@ Open the picture with your image tool.
 `aula export` and `aula build --prebuilt` speak such a voice with a speech server:
 
 ```sh
-aula export video.mp4 --speech-server "https://videos.example.com/speech/<secret>"
-aula build out --prebuilt --speech-server "https://videos.example.com/speech/<secret>"
+aula export video.mp4 --speech-server "https://videos.example.com/acme/speech/<secret>"
+aula build out --prebuilt --speech-server "https://videos.example.com/acme/speech/<secret>"
 ```
 
 - For a voice of aula-cloud, an admin of the install makes the URL. No other person can make it, and this computer has no other way to speak the voice. Without the option, the error is `voice-not-live`: ask the person to get a URL from an admin.

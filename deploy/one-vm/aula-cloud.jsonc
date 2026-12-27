@@ -1,0 +1,40 @@
+// The settings of aula-cloud on one VM. docs/cloud/install.md#the-settings says what each one is.
+{
+  // Your host name, two times: it is the HOST_NAME of `.env`.
+  "appUrl": "https://videos.example.com",
+  "oidcIssuerUrl": "https://auth.videos.example.com/realms/aula",
+
+  // Each person makes their own organizations.
+  "canCreateOrgs": true,
+
+  "limits": {
+    "gitTokensPerPersonPerHour": 30,
+    "mcpToolCallsPerPersonPerHour": 600,
+    "buildsPerPersonPerHour": 30,
+    // For 8 GB of memory: two builds of 2 GiB, and 4 GiB for the rest.
+    "buildsAtOnce": 2,
+    "maxMemoryGigabytes": 2,
+    "speechRequestsAtOnce": 16,
+    // `backup.sh` deletes the MP4 files that are older.
+    "exportDays": 7,
+    "maxProjectMediaMegabytes": 500,
+    "maxFileMegabytes": 50,
+  },
+  "cache": {
+    "speech": { "maxGigabytes": 10, "unusedDays": 90 },
+    "times": { "maxGigabytes": 0.5, "unusedDays": 30 },
+    "measured": { "maxGigabytes": 0.5, "unusedDays": 30 },
+  },
+  "videoLanguage": "en",
+
+  // The services of `compose.yaml`. Keep these values.
+  "oidcClientId": "aula-cloud",
+  "databaseUrl": "postgres://aula@postgres/aula-cloud",
+  "s3": { "endpointUrl": "http://s3:7070", "region": "us-east-1", "bucketName": "aula-cloud" },
+  "gitBuildUrl": "http://aula-cloud-git-build:8080",
+  "dataFolder": "/data",
+  "repositoriesFolderName": "repositories",
+  "buildsFolder": "/builds",
+  "cdnUrl": "https://aula.lucasavila.com",
+  "npmRegistryUrl": "https://registry.npmjs.org/",
+}

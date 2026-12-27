@@ -14,9 +14,8 @@
 //!
 //! `aula-cloud-bff <settings file>`, with the secret of the client at the issuer in
 //! `OIDC_CLIENT_SECRET`, the secret of the install in `TOKEN_SIGNING_SECRET` (32 characters or more: make it with
-//! `openssl rand -base64 32`), the password of the database in `DATABASE_PASSWORD`, the access key of the bucket in
-//! `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY`, and the email of the person who is
-//! always an admin in `FORCED_ADMIN_EMAIL`. Its database is Postgres 18, and its bucket is
+//! `openssl rand -base64 32`), the password of the database in `DATABASE_PASSWORD`, and the access key of the bucket in
+//! `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY`. Its database is Postgres 18, and its bucket is
 //! one of any S3 server.
 //! The keys of the sign-ins, the MCP clients, the cards and the links of the MP4 files come from
 //! `TOKEN_SIGNING_SECRET`. After a change of it, each person signs in again and each MCP client connects again.
@@ -47,7 +46,10 @@
 //! `src/projects.rs` has the projects and their addresses. `src/pages/actions.rs` has the actions of the web app: a
 //! project, a draft, Publish, Retry, Stop and Restart. Publish makes no build: the new commit of `main` has the files of the draft, so it takes the build of the draft.
 //!
-//! `src/people.rs` has the persons who signed in, and `src/levels.rs` what the level of a person lets them do.
+//! `src/sign_in.rs` says who has a sign-in, and `src/orgs.rs` in which organizations this person is. Only the guard in
+//! `src/routes.rs` and the MCP tools ask the two: `docs/adr/77-organizations-own-the-projects.md`.
+//!
+//! `src/people.rs` has the members of an organization, and `src/levels.rs` what the level of a person lets them do.
 //!
 //! `src/narration_urls.rs` has the narration URLs that an admin makes with their agent.
 //!
@@ -102,6 +104,7 @@ mod memory;
 mod narration_urls;
 mod narrator;
 mod oauth;
+mod orgs;
 mod pages;
 mod paging;
 mod people;

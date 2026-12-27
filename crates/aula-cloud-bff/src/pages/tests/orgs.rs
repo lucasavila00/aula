@@ -1,0 +1,666 @@
+//! Two organizations of one install (`docs/adr/77-organizations-own-the-projects.md`): a person of one of them gets nothing of the
+//! other, through each row of the table of the routes, each action and each tool.
+
+use std::collections::BTreeSet;
+
+use aula_cloud_contract::{Name, ROUTES};
+use axum::http::Method;
+
+use super::routes::Examples;
+use super::strangers::{Answer, Finance, actions};
+use super::*;
+use crate::orgs::tests::address;
+
+const DRAFT: &str = "ana/more-bonds";
+const NARRATION_URL: i64 = 424_242_424;
+/// What only a person of `acme` can read.
+const SECRETS: [&str; 5] =
+    [ANA, "Money course", "Too fast.", "Say who speaks.", "The interest is on 100."];
+
+/// The project `finance` of `acme`, and `beta`, an organization that Carl made. `beta` has a project `finance` too, with
+/// nothing in it.
+struct Two {
+    finance: Finance,
+    link_id: String,
+    film: String,
+    issue: String,
+    thread: String,
+}
+
+impl Two {
+    async fn new() -> Self {
+        let finance = Finance::new().await;
+        let install = &finance.install;
+        install.has_cdn_file().await;
+        install.agent().await;
+        let rename = json!({
+            "address": "finance", "name": "Money course", "newAddress": "finance", "back": "/acme",
+        });
+        assert_eq!(install.act("project/rename", rename).await.0, StatusCode::SEE_OTHER);
+        let film = finance.film().await;
+        let link_id = finance.link_id("bonds").await;
+        let database = &install.server.store.database;
+        // The id of the URL is a number that no other text has.
+        let start =
+            format!("ALTER TABLE narration_urls ALTER COLUMN id RESTART WITH {NARRATION_URL}");
+        sqlx::query(sqlx::AssertSqlSafe(start)).execute(database).await.unwrap();
+        let made = install.tool("make_narration_url", json!({ "name": "Ben", "days": 7 })).await;
+        assert_ne!(made["isError"], true, "{made}");
+        let one = async |query: &'static str| {
+            sqlx::query_scalar::<_, String>(query).fetch_one(database).await.unwrap()
+        };
+        let issue = one("SELECT id FROM issues").await;
+        let thread = one("SELECT id FROM draft_threads").await;
+
+        let server = &install.server;
+        let carl = PersonId::of("carl".to_owned());
+        server.add_person("carl", "carl@example.com").await;
+        // `autoJoinOrg` puts each person in `acme`.
+        install.sql("DELETE FROM members WHERE person = 'carl'").await;
+        server.add_sign_in("carl", Some("carl")).await;
+        server.add_agent("carl", "carl").await;
+        assert!(server.create_org(&address("beta"), "Beta", &carl).await.unwrap());
+        let beta = server.org("beta").await.id;
+        let address = Address::parse("finance").unwrap();
+        assert!(server.create_project(&beta, &address, "Empty", Actor::web(&carl)).await.unwrap());
+        Self { finance, link_id, film, issue, thread }
+    }
+
+    /// Each id of a thing of `acme`, and an id of the same form that nothing has.
+    fn ids(&self) -> Vec<(String, String)> {
+        let finance = &self.finance;
+        let ids = [
+            &finance.main,
+            &finance.draft,
+            &finance.site,
+            &finance.draft_site,
+            &self.link_id,
+            &self.film,
+            &self.issue,
+            &self.thread,
+        ];
+        let none = |id: &String| {
+            let first = if id.starts_with('0') { "1" } else { "0" };
+            (id.clone(), format!("{first}{}", &id[1..]))
+        };
+        let person = |id: &str| format!(r#""person":"{id}""#);
+        ids.into_iter()
+            .map(none)
+            .chain([
+                (DRAFT.to_owned(), "ana/none-bonds".to_owned()),
+                (person("ana"), person("eve")),
+                (NARRATION_URL.to_string(), "999999999".to_owned()),
+            ])
+            .collect()
+    }
+
+    /// `text` with the ids of `ids` that nothing has.
+    fn with_no_ids(&self, text: &str) -> String {
+        self.ids().iter().fold(text.to_owned(), |text, (id, none)| text.replace(id, none))
+    }
+
+    /// The answer to `asked`, a question to `beta`, has nothing of `acme` but what the question has.
+    fn has_nothing(&self, asked: &str, answer: &str) {
+        let ids = self.ids();
+        // The two have these words of a project with nothing.
+        let ids = ids.iter().map(|(id, _)| &**id).filter(|id| !asked.contains(id));
+        for secret in SECRETS.into_iter().chain(ids) {
+            assert!(!answer.contains(secret), "{asked} gives {secret}: {answer}");
+        }
+    }
+
+    /// Each row of `acme`: those with its id, with the id of its project, of a thing of it or of Ana.
+    async fn rows(&self) -> Vec<String> {
+        let database = &self.finance.install.server.store.database;
+        let acme = self.finance.install.server.acme().await;
+        let tables = "SELECT tablename::TEXT FROM pg_tables WHERE schemaname = 'public' ORDER BY 1";
+        let tables: Vec<String> = sqlx::query_scalar(tables).fetch_all(database).await.unwrap();
+        let mut rows = Vec::new();
+        for table in tables {
+            let of_table = format!(r#"SELECT to_json(t)::TEXT FROM "{table}" t ORDER BY 1"#);
+            let of_table = sqlx::query_scalar(sqlx::AssertSqlSafe(of_table));
+            let of_table: Vec<String> = of_table.fetch_all(database).await.unwrap();
+            let of_acme = of_table.into_iter().filter(|row| {
+                let ids = [acme.key(), self.finance.project.as_str(), &self.issue, &self.thread];
+                ids.iter().any(|id| row.contains(id)) || row.contains(r#":"ana""#)
+            });
+            rows.extend(of_acme.map(|row| format!("{table} {row}")));
+        }
+        assert!(rows.len() > 20, "{rows:?}");
+        rows
+    }
+
+    /// The answer to a request with the cookies `cookies` and the bearer token `token`.
+    async fn ask(
+        &self,
+        method: &Method,
+        path: &str,
+        cookies: &str,
+        token: Option<&str>,
+        body: &str,
+    ) -> Answer {
+        let request = Request::builder()
+            .method(method)
+            .uri(path)
+            .header(header::HOST, "app.test")
+            .header(header::ORIGIN, "http://app.test")
+            .header(header::COOKIE, cookies)
+            .header(header::ACCEPT, "application/json, text/event-stream")
+            .header(header::CONTENT_TYPE, "application/json");
+        let request = match token {
+            Some(token) => request.header(header::AUTHORIZATION, format!("Bearer {token}")),
+            None => request,
+        };
+        self.finance.install.answered(request.body(Body::from(body.to_owned())).unwrap()).await
+    }
+
+    /// The example of a row in `org`.
+    fn path(&self, org: &str, name: Name) -> String {
+        let examples = Examples {
+            finance: &self.finance,
+            org,
+            address: "finance",
+            link_id: &self.link_id,
+            film: &self.film,
+        };
+        let (path, _) = examples.of(name);
+        if name == Name::GIT { format!("{path}?service=git-upload-pack") } else { path }
+    }
+
+    /// The JSON-RPC answer of the MCP server to Carl.
+    async fn calls(&self, method: &str, params: &Value) -> String {
+        let call = json!({ "jsonrpc": "2.0", "id": 1, "method": method, "params": params });
+        let call = call.to_string();
+        let answer = self.ask(&Method::POST, "/mcp", "", Some("carl"), &call).await;
+        assert_eq!(answer.status, StatusCode::OK, "{call}: {answer:?}");
+        answer.body
+    }
+}
+
+/// The cookie of Carl, and that of Ana.
+const CARL: &str = "aula-session=carl";
+const ANAS: &str = "aula-session=ana";
+/// The rows of no organization. A new row here is a link that says nothing of an organization, so the test below does not ask for
+/// it: ADR 77 says why it has none.
+const OF_NO_ORG: [Name; 15] = [
+    Name::ORGS,
+    Name::CREATE_ORG,
+    Name::SIGN_OUT,
+    Name::HEALTH,
+    Name::APP_FILE,
+    Name::CDN_FILE,
+    Name::LOGIN,
+    Name::CALLBACK,
+    Name::AUTHORIZE,
+    Name::OAUTH_SERVER,
+    Name::OAUTH_RESOURCE,
+    Name::REGISTER,
+    Name::TOKEN,
+    Name::MCP,
+    Name::PLAYER_FILE,
+];
+
+#[tokio::test(flavor = "multi_thread")]
+async fn each_row_gives_a_person_only_what_is_in_their_organizations() {
+    let two = Two::new().await;
+    for visibility in ["public-listed", "private"] {
+        two.finance.set(visibility).await;
+        let before = two.rows().await;
+        for route in ROUTES {
+            if !route.path.starts_with("/{org}") {
+                assert!(!route.path.contains("{org}"), "{}", route.path);
+                assert!(OF_NO_ORG.contains(&route.name), "{:?}", route.name);
+                continue;
+            }
+            let get = route.methods.contains(&Method::GET) || route.name == Name::GIT;
+            let method = if get { Method::GET } else { Method::POST };
+            let asks = async |path: &str, cookies: &str, token: Option<&str>| {
+                two.ask(&method, path, cookies, token, "0").await
+            };
+            let (acme, beta) = (two.path("acme", route.name), two.path("beta", route.name));
+
+            // In the organization of the other, a person gets what a person with no sign-in gets, or the 404 of a page that does
+            // not exist.
+            for (path, cookie) in [(&acme, CARL), (&beta, ANAS)] {
+                let (stranger, answer) =
+                    (asks(path, "", None).await, asks(path, cookie, None).await);
+                let none = path.replacen("/acme", "/none", 1).replacen("/beta", "/none", 1);
+                if answer.status == StatusCode::OK {
+                    // The top bar has the person.
+                    assert_eq!(stranger.status, StatusCode::OK, "{path}: {answer:?}");
+                } else {
+                    let missing = asks(&none, cookie, None).await;
+                    let same = |answer: &Answer| (answer.status, answer.body.clone());
+                    let known = [same(&stranger), same(&missing)].contains(&same(&answer));
+                    assert!(known, "{path}: {answer:?}, {stranger:?}, {missing:?}");
+                }
+            }
+            for (path, token) in [(&acme, "carl"), (&beta, "ana")] {
+                let wrong = asks(path, "", Some("wrong")).await;
+                assert_eq!(asks(path, "", Some(token)).await, wrong, "{path}: {token}");
+            }
+
+            // In his organization, Carl gets nothing of the other, also with an id of it: it is as an id that nothing has.
+            let answer = asks(&beta, CARL, None).await;
+            two.has_nothing(&beta, &answer.body);
+            let ghost = asks(&two.with_no_ids(&beta), CARL, None).await;
+            assert_eq!(answer.status, ghost.status, "{beta}: {answer:?}");
+            assert_eq!(two.with_no_ids(&answer.body), ghost.body, "{beta}");
+        }
+        assert_eq!(two.rows().await, before);
+    }
+}
+
+/// An organization that is not there, and one that shows nothing, are the same for a stranger.
+#[tokio::test(flavor = "multi_thread")]
+async fn nobody_learns_that_an_organization_is_there() {
+    let two = Two::new().await;
+    for name in ROUTES.iter().filter(|row| row.path.starts_with("/{org}")).map(|row| row.name) {
+        let get = ROUTES.iter().any(|row| {
+            row.name == name && (row.methods.contains(&Method::GET) || name == Name::GIT)
+        });
+        let method = if get { Method::GET } else { Method::POST };
+        let (acme, none) = (two.path("acme", name), two.path("none", name));
+        for cookies in ["", CARL] {
+            let there = two.ask(&method, &acme, cookies, None, "{}").await;
+            let missing = two.ask(&method, &none, cookies, None, "{}").await;
+            let named = |answer: &Answer| {
+                format!("{answer:?}")
+                    .replace("none/", "acme/")
+                    .replace("/none", "/acme")
+                    .replace("%2Fnone", "%2Facme")
+            };
+            assert_eq!(named(&there), named(&missing), "{acme}, {cookies}");
+        }
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn no_action_reads_or_changes_a_thing_of_another_organization() {
+    let two = Two::new().await;
+    let (main, draft) = (&two.finance.main, &two.finance.draft);
+    let back = "/beta";
+    let of_build = json!({ "address": "finance", "commit": draft, "n": 1, "back": back });
+    let of_file = json!({ "address": "finance", "file": two.film, "back": back });
+    let of_draft = |more: Value| {
+        let mut body = json!({ "address": "finance", "branch": DRAFT });
+        body.as_object_mut().unwrap().extend(more.as_object().unwrap().clone());
+        body
+    };
+    let link = format!("/beta/v/{}", two.link_id);
+    let page = json!({ "cursor": null });
+    let bodies = [
+        ("org/rename", json!({ "address": "beta", "name": "Beta", "back": back })),
+        ("project/create", json!({ "address": "new", "name": "New" })),
+        (
+            "project/visibility",
+            json!({ "address": "finance", "visibility": "public-listed", "back": back }),
+        ),
+        ("draft/rename", of_draft(json!({ "name": "A" }))),
+        ("draft/publish", of_draft(json!({ "commit": draft, "base": main }))),
+        ("draft/close", of_draft(json!({ "commit": draft }))),
+        (
+            "issue/write",
+            json!({ "address": "finance", "video": "bonds", "commit": main, "back": back,
+                "chapter": "one", "number": 1, "text": "Slow." }),
+        ),
+        (
+            "issue/close",
+            json!({ "address": "finance", "issue": two.issue, "text": "No.", "back": back }),
+        ),
+        ("thread/start", of_draft(json!({ "text": "Again.", "back": back }))),
+        (
+            "thread/write",
+            of_draft(json!({ "thread": two.thread, "text": "Done.", "does": null, "back": back })),
+        ),
+        ("issues/closed", json!({ "link": link, "cursor": null })),
+        ("issues/show", json!({ "address": "finance", "view": "open", "cursor": null })),
+        ("commits/show", of_draft(page.clone())),
+        ("builds/show", json!({ "address": null, "cursor": null })),
+        (
+            "build/warnings",
+            json!({ "address": "finance", "commit": draft, "n": 1, "group": 0, "cursor": null }),
+        ),
+        ("activity/show", page.clone()),
+        ("people/show", page.clone()),
+        ("narration-urls/show", page.clone()),
+        ("projects/show", page),
+        ("people/level", json!({ "person": "ana", "level": "write" })),
+        ("build/retry", json!({ "address": "finance", "commit": draft })),
+        ("build/stop", of_build.clone()),
+        ("build/restart", json!({ "address": "finance", "commit": draft, "n": 1 })),
+        ("build/move-to-top", of_build),
+        ("downloads/show", json!({ "address": "finance", "query": {}, "cursor": null })),
+        ("download/stop", of_file.clone()),
+        ("download/move-to-top", of_file),
+        ("code-mode", json!({ "codeMode": true, "back": back })),
+        ("archived-projects", json!({ "showArchived": true, "back": back })),
+        (
+            "project/rename",
+            json!({ "address": "finance", "name": "A", "newAddress": "a", "back": back }),
+        ),
+        ("project/archive", json!({ "address": "a" })),
+    ];
+    let known: BTreeSet<_> = bodies.iter().map(|(action, _)| (*action).to_owned()).collect();
+    assert_eq!(known, actions().into_iter().collect());
+
+    let before = two.rows().await;
+    for (action, body) in bodies {
+        let body = body.to_string();
+        let asks = async |org: &str, cookies: &str, body: &str| {
+            let path = format!("/{org}/actions/{action}");
+            two.ask(&Method::POST, &path, cookies, None, body).await
+        };
+        let (there, none) = (asks("acme", CARL, &body).await, asks("none", CARL, &body).await);
+        assert_eq!(there, none, "{action}");
+        let answer = asks("beta", CARL, &body).await;
+        // An organization other than the one of the settings has no narration URLs.
+        if action != "narration-urls/show" {
+            let wrong = asks("beta", CARL, "0").await;
+            assert_ne!(answer, wrong, "{action} does not have this body");
+        }
+        two.has_nothing(&body, &answer.body);
+        let ghost = two.with_no_ids(&body);
+        if ghost != body {
+            let ghost = asks("beta", CARL, &ghost).await;
+            assert_eq!(answer.status, ghost.status, "{action}: {answer:?}");
+            assert_eq!(two.with_no_ids(&answer.body), ghost.body, "{action}");
+        }
+    }
+    assert_eq!(two.rows().await, before);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn no_tool_reads_or_changes_a_thing_of_another_organization() {
+    let two = Two::new().await;
+    let build = format!("acme/finance@{}/1", two.finance.draft);
+    let of_project = json!({ "address": "acme/finance" });
+    let of_draft = |more: Value| {
+        let mut input = json!({ "address": "acme/finance", "branch": DRAFT });
+        input.as_object_mut().unwrap().extend(more.as_object().unwrap().clone());
+        input
+    };
+    let link = format!("http://app.test/acme/v/{}", two.link_id);
+    let commit =
+        format!("http://app.test/acme/projects/finance/commit/{}/videos/bonds", two.finance.draft);
+    let inputs = [
+        ("list", json!({})),
+        ("voices", json!({})),
+        ("remote", of_project.clone()),
+        ("show", json!({ "links": [link, commit] })),
+        ("watch", json!({ "link": link })),
+        ("retry", json!({ "build": build })),
+        ("errors", json!({ "build": build })),
+        ("warnings", json!({ "build": build })),
+        ("export", json!({ "address": "acme/finance", "id": two.film })),
+        ("issues", of_project),
+        ("fixes", of_draft(json!({ "issues": [two.issue] }))),
+        ("threads", of_draft(json!({}))),
+        ("answer", of_draft(json!({ "thread": two.thread, "text": "Done." }))),
+        ("start_thread", of_draft(json!({ "text": "Say it again." }))),
+        ("write_issue", json!({ "link": link, "text": "Slow.", "seconds": 3 })),
+        ("archive", json!({ "address": "acme/finance", "id": two.issue })),
+        ("make_narration_url", json!({ "name": "Carl", "days": 1 })),
+        ("narration_urls", json!({})),
+        ("expire_narration_url", json!({ "id": NARRATION_URL })),
+    ];
+    let list = two.calls("tools/list", &json!({})).await;
+    let list = list.lines().map(|line| line.strip_prefix("data: ").unwrap_or(line));
+    let list = list.filter_map(|line| serde_json::from_str::<Value>(line).ok()).next_back();
+    let list = list.unwrap()["result"]["tools"].take();
+    let tools = list.as_array().unwrap().iter().map(|tool| tool["name"].as_str().unwrap());
+    let known: BTreeSet<_> = inputs.iter().map(|(tool, _)| *tool).collect();
+    assert_eq!(known, tools.collect());
+
+    let before = two.rows().await;
+    for (tool, input) in inputs {
+        let input = input.to_string();
+        // The link of the other organization, and the same link in this one.
+        for input in BTreeSet::from([input.clone(), input.replace("acme/", "beta/")]) {
+            let calls = async |input: &str| {
+                let arguments = serde_json::from_str::<Value>(input).unwrap();
+                two.calls("tools/call", &json!({ "name": tool, "arguments": arguments })).await
+            };
+            let answer = calls(&input).await;
+            two.has_nothing(&input, &answer);
+            let ghost = two.with_no_ids(&input);
+            if ghost != input {
+                assert!(answer.contains(r#""isError":true"#), "{tool} {input}: {answer}");
+                assert_eq!(two.with_no_ids(&answer), calls(&ghost).await, "{tool} {input}");
+            }
+        }
+    }
+    assert_eq!(two.rows().await, before);
+}
+
+/// A person in two organizations has one account, with a level in each one.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_person_can_be_in_two_organizations() {
+    let finance = Finance::new().await;
+    let install = &finance.install;
+    install.agent().await;
+    assert!(
+        install
+            .server
+            .create_org(&address("beta"), "Beta", &PersonId::of("bruno".to_owned()))
+            .await
+            .unwrap()
+    );
+    install.sql("INSERT INTO members (org, person) SELECT org, 'ana' FROM org_addresses WHERE address = 'beta'").await;
+    // A link id is of one project of an organization, so the same one opens a video in each organization.
+    let link_id = finance.link_id("bonds").await;
+    let copy = finance.copies("beta", "finance", |_| None).await;
+    for (org, site) in [("acme", &finance.site), ("beta", &copy)] {
+        let (_, props) = install.page(&format!("/{org}/v/{link_id}")).await;
+        assert_eq!(props["frame"], format!("http://app.test/{org}/s/{site}/bonds/"));
+    }
+
+    let on = json!({ "showArchived": true, "back": "/" }).to_string();
+    for (org, status) in [("acme", StatusCode::SEE_OTHER), ("beta", StatusCode::FORBIDDEN)] {
+        let request = Request::post(format!("/{org}/actions/archived-projects"))
+            .header(header::HOST, "app.test")
+            .header(header::ORIGIN, "http://app.test")
+            .header(header::COOKIE, ANAS)
+            .header(header::CONTENT_TYPE, "application/json");
+        let answer = install.answered(request.body(Body::from(on.clone())).unwrap()).await;
+        assert_eq!(answer.status, status, "{org}: {answer:?}");
+    }
+
+    // Each tool names the organization.
+    let (component, props) = install.page("/").await;
+    assert_eq!(component, "Orgs");
+    let orgs = json!([{ "name": "ACME", "href": "/acme" }, { "name": "Beta", "href": "/beta" }]);
+    assert_eq!((&props["orgs"], &props["canCreate"]), (&orgs, &json!(false)));
+    let list = install.tool("list", json!({})).await["content"][0]["text"].take();
+    let list = list.as_str().unwrap();
+    assert!(list.contains("(acme/finance)") && list.contains("(beta/finance)"), "{list}");
+    for (address, why) in [
+        ("finance", "finance has no organization: write acme/finance or beta/finance"),
+        (
+            "none/finance",
+            "the person is in no organization none. The organizations of the person: acme, beta",
+        ),
+    ] {
+        for tool in ["remote", "issues"] {
+            let answer = install.tool(tool, json!({ "address": address })).await;
+            assert_eq!(answer["isError"], true, "{answer}");
+            let text = answer["content"][0]["text"].as_str().unwrap();
+            assert!(text.ends_with(why), "{text}");
+        }
+    }
+}
+
+/// The install of a team, and one where each person makes an organization.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_new_person_joins_the_organization_or_makes_one() {
+    let create = |address: &str| json!({ "address": address, "name": "Beta" });
+    let team = Install::new().await;
+    team.sign_in("bruno").await;
+    let asks = async |install: &Install, person: &str, path: &str, body: Option<Value>| {
+        let request = Request::builder()
+            .method(if body.is_some() { Method::POST } else { Method::GET })
+            .uri(path)
+            .header(header::HOST, "app.test")
+            .header(header::ORIGIN, "http://app.test")
+            .header(header::COOKIE, format!("aula-session={person}"))
+            .header(header::CONTENT_TYPE, "application/json")
+            .header("x-inertia", "true")
+            .header("x-inertia-version", "1.10.0");
+        let body = body.map_or_else(Body::empty, |body| Body::from(body.to_string()));
+        install.answered(request.body(body).unwrap()).await
+    };
+    let moves = |answer: &Answer| answer.header("location").map(str::to_owned);
+    assert_eq!(moves(&asks(&team, "bruno", "/", None).await).as_deref(), Some("/acme"));
+    let refused = asks(&team, "bruno", "/actions/org/create", Some(create("beta"))).await;
+    assert_eq!(refused.status, StatusCode::FORBIDDEN, "{refused:?}");
+    // A person who is in none cannot make one, and the tools say so.
+    team.agent().await;
+    team.sql("DELETE FROM members").await;
+    let answer = team.tool("list", json!({})).await;
+    let text = answer["content"][0]["text"].as_str().unwrap();
+    assert!(
+        text.contains("Only the person who runs this aula-cloud can add them to one."),
+        "{text}"
+    );
+
+    let open = Install::with(|settings| {
+        (settings.seed_org, settings.auto_join_org) = (None, None);
+        settings.can_create_orgs = true;
+        settings.limits.mcp_tool_calls_per_person_per_hour = NonZeroU32::MAX;
+    })
+    .await;
+    open.agent().await;
+    open.sign_in("bruno").await;
+    let (component, props) = open.page("/").await;
+    assert_eq!(
+        (&*component, &props["orgs"], &props["canCreate"]),
+        ("Orgs", &json!([]), &json!(true))
+    );
+    let answer = open.tool("list", json!({})).await;
+    let text = answer["content"][0]["text"].as_str().unwrap();
+    assert!(text.ends_with("http://app.test/"), "{text}");
+    for (address, why) in [("mcp", "uses the address mcp itself"), ("A b", "address")] {
+        let answer = asks(&open, "ana", "/actions/org/create", Some(create(address))).await;
+        assert!(answer.body.contains(why), "{answer:?}");
+    }
+    let made = asks(&open, "ana", "/actions/org/create", Some(create("beta"))).await;
+    assert_eq!(moves(&made).as_deref(), Some("/beta"), "{made:?}");
+    let taken = asks(&open, "bruno", "/actions/org/create", Some(create("beta"))).await;
+    assert!(taken.body.contains("Another organization has this address."), "{taken:?}");
+    let project = json!({ "address": "finance", "name": "Finance" });
+    let made = asks(&open, "ana", "/beta/actions/project/create", Some(project)).await;
+    assert_eq!(moves(&made).as_deref(), Some("/beta/projects/finance"), "{made:?}");
+    let (_, props) = open.page("/beta").await;
+    assert_eq!((&props["orgName"], &props["bar"]["level"]), (&json!("Beta"), &json!("admin")));
+    // No organization of this install makes narration URLs.
+    assert_eq!(props["bar"]["narrationUrls"], json!(false));
+    let answer = open.tool("make_narration_url", json!({ "name": "A", "days": 1 })).await;
+    assert_eq!(answer["isError"], true, "{answer}");
+    let other = asks(&open, "bruno", "/beta", None).await;
+    assert_eq!(other.status, StatusCode::NOT_FOUND, "{other:?}");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_organization_keeps_an_admin() {
+    let install = Install::with(|settings| {
+        (settings.seed_org, settings.auto_join_org) = (None, None);
+    })
+    .await;
+    install.sign_in("bruno").await;
+    assert!(install.server.create_org(&address("acme"), "Acme", &ana()).await.unwrap());
+    install.sql("INSERT INTO members (org, person) SELECT id, 'bruno' FROM orgs").await;
+    let changes = async |by: &str, person: &str, level: &str| {
+        let (status, page) =
+            install.act_of(by, "people/level", json!({ "person": person, "level": level })).await;
+        (status, page["props"]["message"].clone())
+    };
+    let done = (StatusCode::OK, json!(null));
+    let refused = (
+        StatusCode::FORBIDDEN,
+        json!("An organization has one admin or more. Make another person an admin first."),
+    );
+    let (_, props) = install.page("/acme/people").await;
+    assert_eq!(props["people"]["items"][0]["lastAdmin"], json!(true));
+    assert_eq!(changes("ana", "ana", "write").await, refused);
+    assert_eq!(changes("ana", "bruno", "admin").await, done);
+
+    // Two admins take the level of each other at the same time: only one change is made.
+    let (one, two) =
+        tokio::join!(changes("ana", "bruno", "write"), changes("bruno", "ana", "write"));
+    assert_eq!(
+        [&one, &two].into_iter().filter(|answer| answer.0 == done.0).count(),
+        1,
+        "{one:?}, {two:?}"
+    );
+    let admins = "SELECT count(*) FROM members WHERE level = 'admin'";
+    let admins: i64 =
+        sqlx::query_scalar(admins).fetch_one(&install.server.store.database).await.unwrap();
+    assert_eq!(admins, 1);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn each_old_address_of_an_organization_works() {
+    let finance = Finance::new().await;
+    let install = &finance.install;
+    install.agent().await;
+    install.sign_in("bruno").await;
+    finance.set("public-listed").await;
+    let link_id = finance.link_id("bonds").await;
+    let rename = |address: &str| json!({ "address": address, "name": "Videos", "back": "/acme" });
+    let (status, _) = install.act_of("bruno", "org/rename", rename("videos")).await;
+    assert_eq!(status, StatusCode::FORBIDDEN);
+    assert_eq!(
+        install.act("org/rename", rename("videos")).await,
+        (StatusCode::SEE_OTHER, json!("/acme"))
+    );
+    let (_, props) = install.page("/videos").await;
+    assert_eq!((&props["org"], &props["orgName"]), (&json!("videos"), &json!("Videos")));
+
+    let read = async |path: &str, cookie: &str| {
+        let request =
+            Request::get(path).header(header::HOST, "app.test").header(header::COOKIE, cookie);
+        install.answered(request.body(Body::empty()).unwrap()).await
+    };
+    // A page moves to the main address.
+    for (path, cookies) in [
+        ("", &[ANAS][..]),
+        ("/projects/finance", &[ANAS, ""]),
+        (&format!("/v/{link_id}"), &[ANAS, ""]),
+    ] {
+        for cookie in cookies {
+            let moved = read(&format!("/acme{path}"), cookie).await;
+            assert_eq!(moved.header("location"), Some(&*format!("/videos{path}")), "{moved:?}");
+            assert_eq!(read(&format!("/videos{path}"), cookie).await.status, StatusCode::OK);
+        }
+    }
+    // A program does not follow a redirect each time.
+    for path in
+        [format!("/acme/embed/{link_id}"), format!("/acme/v/{link_id}/{}/bonds/", finance.site)]
+    {
+        assert_eq!(read(&path, "").await.status, StatusCode::OK, "{path}");
+    }
+    let remote = install.tool("remote", json!({ "address": "acme/finance" })).await;
+    let remote = remote["content"][0]["text"].as_str().unwrap();
+    assert!(remote.starts_with("Git URL: http://app.test/videos/git/finance.git\n"), "{remote}");
+    let token = remote.split_once("Bearer ").unwrap().1.split_once('"').unwrap().0;
+    let git = Request::get("/acme/git/finance.git/info/refs?service=git-upload-pack")
+        .header(header::HOST, "app.test")
+        .header(header::AUTHORIZATION, format!("Bearer {token}"));
+    let git = install.answered(git.body(Body::empty()).unwrap()).await;
+    assert!(git.body.starts_with("001e# service=git-upload-pack"), "{git:?}");
+
+    // No other organization gets the old address, and the settings still name it at the next start.
+    let bruno = PersonId::of("bruno".to_owned());
+    assert!(!install.server.create_org(&address("acme"), "Other", &bruno).await.unwrap());
+    let set =
+        crate::orgs::SetOrgs::open(&install.server.store, &install.server.settings).await.unwrap();
+    assert_eq!(set.seed.unwrap(), install.server.org("videos").await.id);
+    let orgs: i64 = sqlx::query_scalar("SELECT count(*) FROM orgs")
+        .fetch_one(&install.server.store.database)
+        .await
+        .unwrap();
+    assert_eq!(orgs, 1);
+    let back = json!({ "address": "acme", "name": "Videos", "back": "/acme" });
+    assert_eq!(install.act("org/rename", back).await.0, StatusCode::SEE_OTHER);
+    assert_eq!(read("/videos", ANAS).await.header("location"), Some("/acme"));
+}

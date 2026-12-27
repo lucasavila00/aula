@@ -31,9 +31,18 @@ type ParamNames<P extends string> = P extends `${string}{...${infer Name}}`
     ? Name | ParamNames<Rest>
     : never;
 
+/** The path parameters of `P` as texts: those of an action, and of a page that declares no parser for them. */
 type DefaultParams<P extends string> = [ParamNames<P>] extends [never]
   ? object
   : { readonly [K in ParamNames<P>]: string };
+
+/** The path parameters of each action of `D`. */
+type ActionParams<D extends Decl> = {
+  readonly [Path in keyof D["actions"] & string]: DefaultParams<Path>;
+};
+
+/** The path parameters of one action. */
+export type ParamsOfAction<D extends Decl, Path extends keyof D["actions"] & string> = ActionParams<D>[Path];
 
 /** The path parameters of one page. */
 type ParamsOf<Page, Path extends string> = Page extends { readonly params: BeffParser<infer T> }
@@ -168,6 +177,16 @@ function paramsOf(link: object): object | null | undefined {
 function searchOf(link: object): object | null | undefined {
   if (!("search" in link) || link.search == null) return undefined;
   return typeof link.search === "object" ? link.search : undefined;
+}
+
+/** The path of the action `action` of the app `app`. */
+export function actionPath<D extends Decl, Path extends keyof D["actions"] & string>(
+  app: App<D>,
+  action: Path,
+  params: ParamsOfAction<D, Path>,
+): string {
+  if (app.decl.actions[action] == null) throw new Error(`the app has no action ${action}`);
+  return writePath(action, params);
 }
 
 /** The URL of `link` of the app `app`. */

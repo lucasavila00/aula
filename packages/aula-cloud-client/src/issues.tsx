@@ -30,12 +30,12 @@ const idIn = (codeMode: boolean, { id }: Issue): string | null | undefined => (c
 /** The dialog that closes an issue on a published video, and the function that opens it. */
 export function useClosing(
   capabilities: Capabilities<CloudInertiaCapability>,
-  address: string,
+  { org, address }: Pick<VideoProps, "org" | "address">,
   /** The issue is closed. */
   onClosed: () => void,
 ) {
   const { url } = usePage();
-  const action = useAction(capabilities, "/actions/issue/close");
+  const action = useAction(capabilities, "/{org}/actions/issue/close", { org });
   const [open, setOpen] = useState(false);
   /** The issue of the dialog. It stays while the dialog closes. */
   const [closing, setClosing] = useState<Issue | null | undefined>(null);
@@ -94,12 +94,13 @@ function byChapter(paragraphs: readonly VideoParagraph[], issues: readonly OpenI
 export function VideoIssues({
   capabilities,
   codeMode,
+  org,
   address,
   archived,
   issues,
   closed,
   video,
-}: Pick<VideoProps, "address" | "issues" | "closed"> & {
+}: Pick<VideoProps, "org" | "address" | "issues" | "closed"> & {
   readonly capabilities: Capabilities<CloudInertiaCapability | ClipboardCapability>;
   readonly codeMode: boolean;
   /** The project is archived: nobody writes or closes an issue. */
@@ -111,8 +112,8 @@ export function VideoIssues({
     narrator,
     way: { go, forget, button: wayBack },
   } = video;
-  const list = useClosedList(capabilities, video.link, closed);
-  const { close, dialog } = useClosing(capabilities, address, list.hide);
+  const list = useClosedList(capabilities, org, video.link, closed);
+  const { close, dialog } = useClosing(capabilities, { org, address }, list.hide);
   const lost = issues.filter(({ place }) => place == null);
   const row = (issue: OpenIssue) => (
     <MessageText
@@ -125,7 +126,7 @@ export function VideoIssues({
           <>
             <AskAgent
               capabilities={capabilities}
-              prompt={issuePrompt({ address }, issue, issue.place == null ? "gone" : "in the video")}
+              prompt={issuePrompt({ org, address }, issue, issue.place == null ? "gone" : "in the video")}
             />
             <MessageAction
               icon={CheckIcon}
@@ -206,6 +207,7 @@ export function VideoIssues({
                 <ClosedRow
                   capabilities={capabilities}
                   codeMode={codeMode}
+                  org={org}
                   address={address}
                   issue={issue}
                   video={video}

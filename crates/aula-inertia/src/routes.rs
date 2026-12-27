@@ -89,7 +89,7 @@ pub const fn needs<Row, Who, Value, Make: Needs<Row, Value, Who>>(_: &Value, _: 
 /// | Verb | Methods | What the row is | What its handler reads |
 /// | --- | --- | --- | --- |
 /// | `page` | GET, HEAD | A page of the web app. It gives props. | `path`, `query` |
-/// | `action` | POST | A change that a page asks for | `body` |
+/// | `action` | POST | A change that a page asks for | `body`. The guard reads the `path`. |
 /// | `get`, `post`, `get \| post`, `get \| options` | Those. `get` is GET and HEAD. | An endpoint: each other thing | `path` |
 /// | `any` | Each one: the handler gives the refusal. | An endpoint | `path` |
 ///
@@ -169,7 +169,7 @@ macro_rules! routes {
 
     ($(scope who: $who:ident, cache: $cache:ident { $(
         $($verb:ident)|+ $path:literal => $name:ident(
-            $(path: $params:ident $(, query: $query:ident)?)? $(body: $body:ident)?
+            $(path: $params:ident)? $(,)? $(query: $query:ident)? $(body: $body:ident)?
         ) $(-> $props:ident)?
             $(, needs: $needs:expr)? $(, max_body: $max_body:expr)?;
     )* })*) => {
@@ -200,20 +200,24 @@ macro_rules! routes {
                 #[doc = concat!("`", $path, "`")]
                 pub const $name: $crate::Page<
                     $crate::routes!(@type $($params)?),
-                    $crate::routes!(@type $($($query)?)?),
+                    $crate::routes!(@type $($query)?),
                     $crate::routes!(@required $name, "`-> <Props>`" $(, $props)?),
                     who::$who,
                 > = $crate::Page::new($path, who::$who $(($needs))?);
             }
             {
                 $crate::routes! { @refused $name
-                    $(path: $params $(, query: $query)?)? $(-> $props)? $(max_body: $max_body)? }
+                    $(query: $query)? $(-> $props)? $(max_body: $max_body)? }
                 #[doc = concat!("`", $path, "`")]
-                pub const $name: $crate::Action<$crate::routes!(@required $name, "`(body: …)`" $(, $body)?), who::$who> =
+                pub const $name: $crate::Action<
+                    $crate::routes!(@type $($params)?),
+                    $crate::routes!(@required $name, "`(body: …)`" $(, $body)?),
+                    who::$who,
+                > =
                     $crate::Action::new($path, who::$who $(($needs))?);
             }
             {
-                $crate::routes! { @refused $name $($(query: $query)?)? $(body: $body)? $(-> $props)? }
+                $crate::routes! { @refused $name $(query: $query)? $(body: $body)? $(-> $props)? }
                 #[doc = concat!("`", $path, "`")]
                 pub const $name: $crate::Endpoint<$crate::routes!(@type $($params)?), who::$who> =
                     $crate::Endpoint::new(
@@ -250,7 +254,7 @@ macro_rules! routes {
                     A,
                     <A as $crate::Lets<who::$who>>::Asker,
                     $crate::routes!(@type $($params)?),
-                    $crate::routes!(@type $($($query)?)?),
+                    $crate::routes!(@type $($query)?),
                     $crate::routes!(@required $name, "`-> <Props>`" $(, $props)?),
                 > }
                 { $crate::ActionHandler<A, <A as $crate::Lets<who::$who>>::Asker, $crate::routes!(@required $name, "`(body: …)`" $(, $body)?)> }
@@ -296,7 +300,7 @@ macro_rules! routes {
             $($($crate::routes! { @kind $($verb)|+:
                 { declaration.page::<
                     $crate::routes!(@type $($params)?),
-                    $crate::routes!(@type $($($query)?)?),
+                    $crate::routes!(@type $($query)?),
                 >($path, <$crate::routes!(@required $name, "`-> <Props>`" $(, $props)?) as $crate::Props>::COMPONENT); } {} {}
             })*)*
         }

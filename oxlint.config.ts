@@ -563,6 +563,7 @@ export default defineConfig({
         "packages/web-tests/tests/cloud.spec.ts",
         "packages/web-tests/tests/cloud-sign-in.spec.ts",
         "packages/web-tests/tests/cloud-lock.spec.ts",
+        "packages/web-tests/tests/one-vm.spec.ts",
         "packages/web-tests/cloud-setup.ts",
         "packages/aula-player/src/main.ts",
         "packages/aula-player/src/main-lite.ts",

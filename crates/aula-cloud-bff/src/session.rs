@@ -23,10 +23,10 @@ use crate::answer::{Failure, found};
 use crate::issuer::{Issuer, Pending, Refused, SignInUrl};
 use crate::oauth;
 use crate::pages::WebApp;
-use crate::pages::view::{View, home};
+use crate::pages::view::root;
 use crate::sealed::{self, Use};
 use crate::server::Server;
-use crate::sign_in::Renewed;
+use crate::sign_in::{Person, Renewed};
 
 /// The cookie of a sign-in: a random value.
 const SESSION: &str = "aula-session";
@@ -101,25 +101,23 @@ pub async fn callback(
     if let Some(old) = cookie(&headers, SESSION).map(id_of) {
         sqlx::query!("DELETE FROM sign_ins WHERE cookie = $1", old).execute(&mut *change).await?;
     }
-    started.write(&mut change, Some(&id_of(&session))).await?;
+    started.write(&server, &mut change, Some(&id_of(&session))).await?;
     change.commit().await?;
     let mut answer = found(&login.next)?;
-    set_cookie(&server, answer.headers_mut(), SESSION, &session, &home(), SESSION_SECONDS)?;
+    set_cookie(&server, answer.headers_mut(), SESSION, &session, &root(), SESSION_SECONDS)?;
     set_cookie(&server, answer.headers_mut(), &name, "", &CALLBACK.href(&()), 0)?;
     Ok(answer)
 }
 
 /// The action **Sign out** of the web app: ends the sign-in of the browser here, then sends the browser to the
 /// issuer to sign out there. It comes back to `/`. With an issuer that has no sign-out, it goes to `/` at once.
-pub async fn sign_out(app: WebApp, _: View, request: Request, _: SignOut) -> Result<Reply, Reply> {
+pub async fn sign_out(app: WebApp, person: Person, _: Request, _: SignOut) -> Result<Reply, Reply> {
     let server = &app.server;
-    if let Some(id) = server.session(&request.headers).await? {
-        server.end(id).await?;
-    }
+    server.end(person.sign_in).await?;
     let mut headers = HeaderMap::new();
-    set_cookie(server, &mut headers, SESSION, "", &home(), 0)?;
+    set_cookie(server, &mut headers, SESSION, "", &root(), 0)?;
     let end = Issuer::discover(server).await?.sign_out();
-    Ok(away(end.map_or_else(home, String::from), headers))
+    Ok(away(end.map_or_else(root, String::from), headers))
 }
 
 impl Server {
@@ -192,7 +190,7 @@ fn back_to(next: Option<&str>) -> String {
     let (path, query) = next.split_once('?').unwrap_or((next, ""));
     let safe = |byte: u8| byte.is_ascii_alphanumeric() || b"/_.~@%+-".contains(&byte);
     if !path.starts_with('/') || path.starts_with("//") || !path.bytes().all(safe) {
-        return home();
+        return root();
     }
     let query = form_urlencoded::Serializer::new(String::new())
         .extend_pairs(form_urlencoded::parse(query.as_bytes()))

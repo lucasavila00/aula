@@ -108,7 +108,7 @@ impl GitBuild {
                 of_draft.draft_name,
             )));
         };
-        let Some(person) = person_with(&mut *change, published_by).await? else {
+        let Some(person) = person_with(&mut *change, project, published_by).await? else {
             return Ok(Err(format!(
                 "version {number} needs its publisher, and nobody has the email {published_by}: that person must sign in first",
             )));
@@ -213,9 +213,9 @@ async fn close_fixed(
     Ok(())
 }
 
-/// Gives the project the link ids of the videos of the site `site`: a link id is of the first project with a
-/// build that passed with it, forever. It gives an error for each video whose link id is of another project: the caller then
-/// drops what it wrote.
+/// Gives the project the link ids of the videos of the site `site`: in an organization, a link id is of the first project with a
+/// build that passed with it, forever. It gives an error for each video whose link id is of another project of the organization: the
+/// caller then drops what it wrote.
 pub async fn take_link_ids(
     database: &mut PgConnection,
     project: &ProjectId,
@@ -225,8 +225,8 @@ pub async fn take_link_ids(
     // When another build ends at this moment with one of them, this waits for its end. All take them in one order, so two
     // builds never wait for each other.
     sqlx::query!(
-        "INSERT INTO link_ids (link_id, project)
-         SELECT link_id, $1 FROM UNNEST($2::TEXT[]) AS link_id ORDER BY link_id
+        "INSERT INTO link_ids (org, link_id, project)
+         SELECT org, link_id, id FROM projects, UNNEST($2::TEXT[]) AS link_id WHERE id = $1 ORDER BY link_id
          ON CONFLICT DO NOTHING",
         project.key(),
         &ids,
@@ -234,7 +234,8 @@ pub async fn take_link_ids(
     .execute(&mut *database)
     .await?;
     let taken = sqlx::query_scalar!(
-        "SELECT link_id FROM link_ids WHERE link_id = ANY($1) AND project <> $2",
+        "SELECT link_id FROM link_ids
+         WHERE org = (SELECT org FROM projects WHERE id = $2) AND link_id = ANY($1) AND project <> $2",
         &ids,
         project.key(),
     );
@@ -244,7 +245,7 @@ pub async fn take_link_ids(
         let new = link_id(random_bytes()?);
         errors.push(Finding {
             video: Some(video.id.clone()),
-            message: "another project has the linkId of this video".to_owned(),
+            message: "another project of the organization has the linkId of this video".to_owned(),
             fix: Some(format!("write this line in its AulaVideo: linkId: \"{new}\",")),
             rule: Some("link-id-taken".to_owned()),
             ..Finding::default()

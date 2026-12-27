@@ -156,7 +156,7 @@ type Later<T> = Pin<Box<dyn Future<Output = T> + Send>>;
 /// The guard and the handler of a page whose path matches. `Asks::Again` is for the page of a refused action.
 type RunPage<A> = Box<dyn FnOnce(A, Request, Asks) -> Later<Reply> + Send>;
 /// The same for an action. `Err` is the answer to a request that is not one of a page of the app.
-type RunAction<A> = Box<dyn Fn(A, Request, Body) -> Later<Result<Reply, Response>> + Send + Sync>;
+type RunAction<A> = Box<dyn FnOnce(A, Request, Body) -> Later<Result<Reply, Response>> + Send>;
 /// The same for an endpoint. `Err` is the answer of the guard.
 type RunEndpoint<A> =
     Box<dyn FnOnce(A, Request, extract::Request) -> Later<Result<Response, Reply>> + Send>;
@@ -174,7 +174,7 @@ enum Asks {
 
 enum Row<A> {
     Page(Find<RunPage<A>>),
-    Action(&'static str, RunAction<A>),
+    Action(Find<RunAction<A>>),
     Endpoint(&'static [Method], Find<RunEndpoint<A>>),
 }
 
@@ -201,7 +201,8 @@ where
     })
 }
 
-/// The handler of an action. It gets the app, who asks, the request and the body.
+/// The handler of an action. It gets the app, who asks, the request and the body. The parameters of the path are only for
+/// the guard, which gives what they name.
 pub fn action_handler<A, K, B, F, R>(handler: F) -> ActionHandler<A, K, B>
 where
     F: Fn(A, K, Request, B) -> R + Send + Sync + 'static,
@@ -299,45 +300,54 @@ impl<A: App> Inertia<A> {
     }
 
     /// Adds `action`.
+    ///
+    /// # Panics
+    ///
+    /// When the fields of `P` are not the parameters of the path.
     #[must_use]
-    pub fn action<B, W>(
+    pub fn action<P, B, W>(
         mut self,
-        action: Action<B, W>,
+        action: Action<P, B, W>,
         handler: ActionHandler<A, A::Asker, B>,
     ) -> Self
     where
         A: Lets<W>,
+        P: DeserializeOwned + Send + 'static,
         B: DeserializeOwned + Send + 'static,
         W: Send + Sync + 'static,
     {
-        let who = Arc::new(action.who);
-        let run = move |app: A, request: Request, body: Body| -> Later<Result<Reply, Response>> {
-            let (who, handler) = (who.clone(), handler.clone());
-            Box::pin(async move {
-                let Let { asker, headers, .. } =
-                    match app.let_in(&who, &request, &Params::none()).await {
-                        Ok(entered) => entered,
-                        Err(refusal) => return Ok(refusal),
-                    };
-                if request.header(ORIGIN.as_str())
-                    != Some(&app.url().origin().ascii_serialization())
-                {
-                    return Err(StatusCode::FORBIDDEN.into_response());
-                }
-                // axum refuses a body over 2 MB.
-                let bytes = Bytes::from_request(extract::Request::new(body), &()).await;
-                let bytes = bytes.map_err(IntoResponse::into_response)?;
-                let json: &[u8] = if bytes.is_empty() { b"{}" } else { &bytes };
-                let reply = match serde_json::from_slice(json) {
-                    Ok(body) => {
-                        handler(app, asker, request, body).await.unwrap_or_else(|reply| reply)
+        action.path.check();
+        let action = Arc::new(action);
+        let find = move |pathname: &str| -> Option<RunAction<A>> {
+            let (params, _) = action.path.find(pathname)?;
+            let (action, handler) = (action.clone(), handler.clone());
+            Some(Box::new(move |app: A, request: Request, body: Body| {
+                Box::pin(async move {
+                    let Let { asker, headers, .. } =
+                        match app.let_in(&action.who, &request, &params).await {
+                            Ok(entered) => entered,
+                            Err(refusal) => return Ok(refusal),
+                        };
+                    if request.header(ORIGIN.as_str())
+                        != Some(&app.url().origin().ascii_serialization())
+                    {
+                        return Err(StatusCode::FORBIDDEN.into_response());
                     }
-                    Err(error) => Kind::Refused(error.to_string()).reply(),
-                };
-                Ok(reply.with(headers))
-            })
+                    // axum refuses a body over 2 MB.
+                    let bytes = Bytes::from_request(extract::Request::new(body), &()).await;
+                    let bytes = bytes.map_err(IntoResponse::into_response)?;
+                    let json: &[u8] = if bytes.is_empty() { b"{}" } else { &bytes };
+                    let reply = match serde_json::from_slice(json) {
+                        Ok(body) => {
+                            handler(app, asker, request, body).await.unwrap_or_else(|reply| reply)
+                        }
+                        Err(error) => Kind::Refused(error.to_string()).reply(),
+                    };
+                    Ok(reply.with(headers))
+                })
+            }))
         };
-        self.rows.push(Row::Action(action.path, Box::new(run)));
+        self.rows.push(Row::Action(Box::new(find)));
         self
     }
 
@@ -402,10 +412,8 @@ impl<A: App> Inertia<A> {
                     }
                     run(app.clone(), asked.clone(), Asks::Url).await
                 }
-                Row::Action(path, run) => {
-                    if *path != pathname {
-                        continue;
-                    }
+                Row::Action(find) => {
+                    let Some(run) = find(pathname) else { continue };
                     if parts.method != Method::POST {
                         return not_allowed(&[Method::POST]).map(Some);
                     }
