@@ -48,9 +48,7 @@ function useBuildActions(
   const restart = useAction(capabilities, "/actions/build/restart");
   const stop = useAction(capabilities, "/actions/build/stop");
   return [
-    ...(place != null && place > 1
-      ? [moveToTop(move.pending, () => move.submit({ address, commit, n, back }))]
-      : []),
+    ...(place != null && place > 1 ? [moveToTop(move.pending, () => move.submit({ address, commit, n, back }))] : []),
     ...(archived
       ? []
       : [

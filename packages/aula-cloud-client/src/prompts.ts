@@ -173,7 +173,9 @@ export const filePrompt = (
   text: [
     `In the aula-cloud project with the address ${address}, make the MP4 file of the video ${video} again with the tool export.`,
     `Give it these options: commit ${commit}, narrator ${narrator}, height ${String(height)}, fps ${String(fps)}, captions ${captions}.`,
-    ...(state.kind === "failed" ? [`The last time, it failed: ${quoted(state.error)}. If it fails again, tell me why.`] : []),
+    ...(state.kind === "failed"
+      ? [`The last time, it failed: ${quoted(state.error)}. If it fails again, tell me why.`]
+      : []),
     "Give me the link of the file when it is ready.",
   ].join(" "),
 });

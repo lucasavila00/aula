@@ -2107,7 +2107,15 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await up.click();
     await page.waitForURL(`${APP}/projects/finance`);
     await expect(tabs.getByRole("tab", { name: "Code", exact: true })).toBeVisible();
-    await expect(tabs.getByRole("tab")).toHaveText(["Videos", /^Drafts/, "History", "Downloads", "Code", "Builds", "Settings"]);
+    await expect(tabs.getByRole("tab")).toHaveText([
+      "Videos",
+      /^Drafts/,
+      "History",
+      "Downloads",
+      "Code",
+      "Builds",
+      "Settings",
+    ]);
     await bar.getByRole("link", { name: "Home", exact: true }).click();
     await page.waitForURL(`${APP}/`);
     const homeTabs = page.getByRole("tablist", { name: "Home tabs" });
@@ -2992,9 +3000,9 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
   await step("an agent asks for the MP4 file of a video, and a person downloads it", async () => {
     const start = Date.now();
     const small = { address: "onboarding", video: "two-columns-short", height: 720, fps: 30 };
-    const asked = await tool(bearer, "export", small);
-    expect(asked.refused, asked.text).toBe(false);
-    const link = asked.text.split("\n").at(-1) ?? "";
+    const answer = await tool(bearer, "export", small);
+    expect(answer.refused, answer.text).toBe(false);
+    const link = answer.text.split("\n").at(-1) ?? "";
     const id = new URL(link).searchParams.get("file");
     await page.goto(link);
     const row = page.getByRole("row", { name: /Your First Week/ });

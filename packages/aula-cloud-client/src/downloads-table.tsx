@@ -21,18 +21,10 @@ const ICONS = { waits: "queued", runs: "running", ready: "passed", failed: "fail
 
 /** The state in words. */
 const stateText = (state: DownloadState): string => {
-  switch (state.kind) {
-    case "waits":
-      return `Queued, ${ordinal(state.place)}`;
-    case "runs":
-      return `Generating, ${String(state.percent ?? 0)}%`;
-    case "ready":
-      return `Ready, ${state.size}`;
-    case "failed":
-      return "Failed";
-    case "expired":
-      return "Expired";
-  }
+  if (state.kind === "waits") return `Queued, ${ordinal(state.place)}`;
+  if (state.kind === "runs") return `Generating, ${String(state.percent ?? 0)}%`;
+  if (state.kind === "ready") return `Ready, ${state.size}`;
+  return state.kind === "failed" ? "Failed" : "Expired";
 };
 
 const isWaiting = ({ state }: DownloadRow): boolean => state.kind === "waits" || state.kind === "runs";
@@ -182,7 +174,9 @@ function Filter({
   return (
     <p className="m-0 flex flex-wrap gap-x-3 gap-y-1">
       <span className="wrap-anywhere">{text}</span>
-      <Link render={<InertiaLink capabilities={capabilities} to="/projects/{address}/downloads" params={{ address }} />}>
+      <Link
+        render={<InertiaLink capabilities={capabilities} to="/projects/{address}/downloads" params={{ address }} />}
+      >
         Show all the files
       </Link>
     </p>
