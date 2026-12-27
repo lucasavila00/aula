@@ -347,13 +347,25 @@ pub struct ParagraphTimes {
     pub text_seconds: f64,
 }
 
+/// A sample from the start of the video. A place in the sound of a chapter counts from the start of the chapter:
+/// [`VideoSample::in_chapter`] gives it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct VideoSample(u32);
+
+impl VideoSample {
+    /// The same sample from the start of a chapter, which starts at the sample `start` of the video.
+    pub fn in_chapter(self, start: u32) -> u32 {
+        self.0 - start
+    }
+}
+
 /// The speech of a cue.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct CueTimes {
     /// Its first sample.
-    pub start: u32,
+    pub start: VideoSample,
     /// The sample after its last one.
-    pub end: u32,
+    pub end: VideoSample,
     /// The number of its sentences.
     pub sentences: u32,
 }
@@ -370,18 +382,18 @@ pub struct ClipTimes {
     /// What it is.
     pub kind: ClipKind,
     /// Its first sample.
-    pub start: u32,
+    pub start: VideoSample,
     /// The sample after its last one.
-    pub end: u32,
+    pub end: VideoSample,
 }
 
 /// A caption block.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct CaptionTimes {
     /// Its first sample.
-    pub start: u32,
+    pub start: VideoSample,
     /// The sample after its last one.
-    pub end: u32,
+    pub end: VideoSample,
     /// Its one or two lines.
     pub lines: Vec<String>,
     /// Its words.
@@ -398,7 +410,7 @@ pub struct CaptionWordTimes {
     /// The sample where its speech starts.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional = nullable)]
-    pub start: Option<u32>,
+    pub start: Option<VideoSample>,
 }
 
 /// What a clip is.
