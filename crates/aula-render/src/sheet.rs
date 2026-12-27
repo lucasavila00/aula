@@ -6,6 +6,8 @@ use vello_cpu::color::{AlphaColor, Srgb};
 use vello_cpu::kurbo::{BezPath, Rect};
 use vello_cpu::{Pixmap, RenderContext, Resources};
 
+use crate::player::put;
+
 /// Fills `mob`'s outlines (pixel units, origin at `offset`) in its fill colour.
 pub(crate) fn fill(ctx: &mut RenderContext, mob: &aula_mobject::Mob, offset: (f64, f64)) {
     for m in mob.family() {
@@ -91,18 +93,7 @@ pub fn tile(
         labels.fill_rect(&Rect::new(x as f64, y as f64, x as f64 + right, y as f64 + bottom));
         fill(&mut labels, &mob, (x as f64, y as f64));
     }
-    let mut overlay = Pixmap::new(sw as u16, sh as u16);
-    labels.flush();
-    labels.render(&mut overlay, &mut Resources::new());
-    // Premultiplied "over": the labels on top of the tiles.
-    for (d, o) in
-        sheet.data_as_u8_slice_mut().chunks_mut(4).zip(overlay.data_as_u8_slice().chunks(4))
-    {
-        let keep = 255 - o[3] as u32;
-        for k in 0..4 {
-            d[k] = (o[k] as u32 + d[k] as u32 * keep / 255) as u8;
-        }
-    }
+    put(&mut labels, &mut sheet, &mut Resources::new(), true);
     Ok(crate::encode::png(sheet))
 }
 

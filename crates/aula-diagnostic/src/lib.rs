@@ -215,50 +215,6 @@ impl fmt::Display for Diagnostic {
     }
 }
 
-/// Several diagnostics: the error type of the tools. `?` turns it into the rendered
-/// text where a function returns `Result<_, String>`.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub(crate) struct Problems(pub Vec<Diagnostic>);
-
-impl Problems {
-    /// One diagnostic.
-    pub(crate) fn one(d: Diagnostic) -> Problems {
-        Problems(vec![d])
-    }
-}
-
-impl fmt::Display for Problems {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let text: Vec<String> = self.0.iter().map(Diagnostic::render).collect();
-        f.write_str(text.join("\n").trim_end())
-    }
-}
-
-impl From<Diagnostic> for Problems {
-    fn from(d: Diagnostic) -> Problems {
-        Problems::one(d)
-    }
-}
-
-/// A plain message as an error (a missing file, a renderer error).
-impl From<String> for Problems {
-    fn from(message: String) -> Problems {
-        Problems::one(Diagnostic::error(message))
-    }
-}
-
-impl From<&str> for Problems {
-    fn from(message: &str) -> Problems {
-        Problems::from(message.to_string())
-    }
-}
-
-impl From<Problems> for String {
-    fn from(p: Problems) -> String {
-        p.to_string()
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;

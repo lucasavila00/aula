@@ -18,12 +18,12 @@
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
 
-use aula_kernels::json::{self, Value};
 use aula_kernels::transformer::{
     BLOCK_TENSORS, CHANNELS, HEADS, Shape, StackWork, fill, linear, stack,
 };
 use aula_kernels::{Arena, decode_f16_le, decode_f32_le, decode_i8, pack, safetensors};
 use fancy_regex::Regex;
+use serde_json::Value;
 
 use crate::spoken::{FINAL, Language, inline_form, is_short_word, readable, say_text};
 
@@ -363,14 +363,14 @@ impl NeuralG2p {
         let bad = |message: String| format!("the G2P model {message}");
         let file = safetensors::read(file).map_err(bad)?;
         let header = |name: &str| {
-            let text = file.metadata.iter().find(|(k, _)| k == name).and_then(|(_, v)| v.as_str());
+            let text = file.metadata.get(name).and_then(Value::as_str);
             let text = text.ok_or_else(|| bad(format!("has no {name} in its header")))?;
-            json::parse(text.as_bytes()).map_err(|e| bad(format!("has a bad {name}: {e}")))
+            serde_json::from_str(text).map_err(|e| bad(format!("has a bad {name}: {e}")))
         };
-        let config = header("config")?;
+        let config: Value = header("config")?;
         let count = |key: &str| {
             let value =
-                config.get(key).and_then(Value::as_count).filter(|n| (1..=4096).contains(n));
+                config.get(key).and_then(safetensors::count).filter(|n| (1..=4096).contains(n));
             value.ok_or_else(|| bad(format!("has no valid {key}")))
         };
         let shape = Shape { feedforward: count("feedforward")?, kernel: count("kernel")? };

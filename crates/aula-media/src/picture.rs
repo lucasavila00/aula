@@ -6,7 +6,7 @@
 
 use std::borrow::Cow;
 
-use crate::bytes::{ascii, be16, be32, byte, le16, le24, starts};
+use crate::bytes::{be16, be32, byte, bytes, has_at, le16, le32};
 
 /// The most pixels of one picture (its width times its height).
 pub const MAX_PICTURE_PIXELS: u64 = 36_000_000;
@@ -49,16 +49,16 @@ pub fn probe_picture(bytes: &[u8]) -> Found<'_> {
 }
 
 fn probe_format(b: &[u8]) -> Found<'_> {
-    if starts(b, &[0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]) {
+    if b.starts_with(b"\x89PNG\r\n\x1a\n") {
         return probe_png(b);
     }
-    if starts(b, &[0xff, 0xd8, 0xff]) {
+    if b.starts_with(&[0xff, 0xd8, 0xff]) {
         return probe_jpeg(b);
     }
-    if b.len() >= 12 && ascii(b, 0, 4) == "RIFF" && ascii(b, 8, 4) == "WEBP" {
+    if has_at(b, 0, b"RIFF") && has_at(b, 8, b"WEBP") {
         return probe_webp(b);
     }
-    if b.len() >= 10 && matches!(ascii(b, 0, 6).as_str(), "GIF87a" | "GIF89a") {
+    if b.starts_with(b"GIF87a") || b.starts_with(b"GIF89a") {
         return probe_gif(b);
     }
     if let Some(svg) = probe_svg(b) {
@@ -70,27 +70,25 @@ fn probe_format(b: &[u8]) -> Found<'_> {
 // --- PNG ------------------------------------------------------------------------------------
 
 fn probe_png(b: &[u8]) -> Found<'_> {
-    if b.len() < 33 || ascii(b, 12, 4) != "IHDR" {
+    if b.len() < 33 || !has_at(b, 12, b"IHDR") {
         return Err("is not a complete PNG file".into());
     }
     let mut kept: Vec<&[u8]> = vec![];
-    let mut at: u64 = 8;
-    let len = b.len() as u64;
+    let mut at = 8;
     let mut ended = false;
     let mut animated = false;
-    while at + 12 <= len {
-        let end = at + 12 + be32(b, at as usize);
-        if end > len {
-            break;
-        }
-        let kind = ascii(b, at as usize + 4, 4);
-        if matches!(kind.as_str(), "acTL" | "fcTL" | "fdAT") {
+    while let Some(rest) = b.get(at..).filter(|rest| rest.len() >= 12) {
+        // The length of its data, its kind, its data and a check sum.
+        let size = (be32(rest, 0)? as usize).saturating_add(12);
+        let Some(chunk) = rest.get(..size) else { break };
+        let kind = &chunk[4..8];
+        if matches!(kind, b"acTL" | b"fcTL" | b"fdAT") {
             animated = true;
         } else {
-            kept.push(&b[at as usize..end as usize]);
+            kept.push(chunk);
         }
-        at = end;
-        if kind == "IEND" {
+        at += size;
+        if kind == b"IEND" {
             ended = true;
             break;
         }
@@ -107,52 +105,35 @@ fn probe_png(b: &[u8]) -> Found<'_> {
     } else {
         Cow::Borrowed(b)
     };
-    Ok(Picture { mime: "image/png", width: be32(b, 16), height: be32(b, 20), bytes })
+    Ok(Picture {
+        mime: "image/png",
+        width: be32(b, 16)?.into(),
+        height: be32(b, 20)?.into(),
+        bytes,
+    })
 }
 
 // --- JPEG -----------------------------------------------------------------------------------
 
-/// The EXIF orientation of the APP1 segment at `data` (1 when it says none).
-fn exif_orientation(b: &[u8], data: usize, end: usize) -> u32 {
-    if ascii(b, data, 6) != "Exif\0\0" {
-        return 1;
-    }
-    let tiff = data + 6;
-    let little = ascii(b, tiff, 2) == "II";
-    let u16_at = |at: usize| if little { le16(b, at) } else { be16(b, at) };
-    let u32_at = |at: usize| -> u64 {
-        if little {
-            u64::from(u16_at(at)) + u64::from(u16_at(at + 2)) * 65536
-        } else {
-            u64::from(u16_at(at)) * 65536 + u64::from(u16_at(at + 2))
-        }
-    };
-    let ifd = tiff as u64 + u32_at(tiff + 4);
-    if ifd + 2 > end as u64 {
-        return 1;
-    }
-    let ifd = ifd as usize;
-    let count = u16_at(ifd) as usize;
-    for i in 0..count {
-        let entry = ifd + 2 + i * 12;
-        if entry + 12 > end {
-            return 1;
-        }
-        if u16_at(entry) == 0x0112 {
-            return u16_at(entry + 8);
-        }
-    }
-    1
+/// The EXIF orientation that the APP1 segment `data` has.
+fn exif_orientation(data: &[u8]) -> Option<u16> {
+    let tiff = data.strip_prefix(b"Exif\0\0")?;
+    let little = tiff.starts_with(b"II");
+    let u16_at = |b: &[u8], at| if little { le16(b, at) } else { be16(b, at) }.ok();
+    let ifd = if little { le32(tiff, 4) } else { be32(tiff, 4) }.ok()? as usize;
+    let ifd = tiff.get(ifd..)?;
+    let mut entries = ifd.get(2..)?.chunks_exact(12).take(u16_at(ifd, 0)?.into());
+    u16_at(entries.find(|entry| u16_at(entry, 0) == Some(0x0112))?, 8)
 }
 
 fn probe_jpeg(b: &[u8]) -> Found<'_> {
     let mut at = 2;
     let mut orientation = 1;
     while at + 4 <= b.len() {
-        if byte(b, at) != 0xff {
+        if byte(b, at)? != 0xff {
             return Err("is not a complete JPEG file".into());
         }
-        let marker = byte(b, at + 1);
+        let marker = byte(b, at + 1)?;
         if marker == 0xff {
             at += 1;
             continue;
@@ -161,21 +142,21 @@ fn probe_jpeg(b: &[u8]) -> Found<'_> {
             at += 2;
             continue;
         }
-        let end = at + 2 + be16(b, at + 2) as usize;
+        let end = at + 2 + usize::from(be16(b, at + 2)?);
         if end > b.len() {
             return Err("is cut short: it is not a complete JPEG file".into());
         }
         if marker == 0xe1 && orientation == 1 {
-            orientation = exif_orientation(b, at + 4, end);
+            orientation = exif_orientation(&b[at + 4..end]).unwrap_or(1);
         }
         if matches!(marker, 0xc3 | 0xc5 | 0xc6 | 0xc7 | 0xc9 | 0xca | 0xcb | 0xcd | 0xce | 0xcf) {
             return Err("is a kind of JPEG that aula does not draw (lossless or arithmetic): save it as a normal JPEG".into());
         }
         if matches!(marker, 0xc0..=0xc2) {
-            if byte(b, at + 4) != 8 {
+            if byte(b, at + 4)? != 8 {
                 return Err("has more than 8 bits for each color: save it as a normal JPEG".into());
             }
-            let components = byte(b, at + 9);
+            let components = byte(b, at + 9)?;
             if components != 1 && components != 3 {
                 return Err("is not RGB or gray (a CMYK file): save it as RGB, so every viewer shows the same colors".into());
             }
@@ -186,8 +167,8 @@ fn probe_jpeg(b: &[u8]) -> Found<'_> {
             }
             return Ok(Picture {
                 mime: "image/jpeg",
-                width: u64::from(be16(b, at + 7)),
-                height: u64::from(be16(b, at + 5)),
+                width: be16(b, at + 7)?.into(),
+                height: be16(b, at + 5)?.into(),
                 bytes: Cow::Borrowed(b),
             });
         }
@@ -202,27 +183,28 @@ fn probe_jpeg(b: &[u8]) -> Found<'_> {
 // --- WebP -----------------------------------------------------------------------------------
 
 fn probe_webp(b: &[u8]) -> Found<'_> {
-    let kind = ascii(b, 12, 4);
+    let kind = bytes(b, 12)?;
     let picture = |width: u32, height: u32| Picture {
         mime: "image/webp",
         width: u64::from(width),
         height: u64::from(height),
         bytes: Cow::Borrowed(b),
     };
-    if kind == "VP8X" && b.len() >= 30 {
-        if byte(b, 20) & 0x02 != 0 {
+    if &kind == b"VP8X" {
+        if byte(b, 20)? & 0x02 != 0 {
             return Err(
                 "is an animated WebP: aula draws one still, so save a still WebP (or a PNG)".into(),
             );
         }
-        return Ok(picture(le24(b, 24) + 1, le24(b, 27) + 1));
+        // Two numbers of three bytes.
+        return Ok(picture((le32(b, 24)? & 0xff_ffff) + 1, (le32(b, 26)? >> 8) + 1));
     }
-    if kind == "VP8L" && b.len() >= 25 && byte(b, 20) == 0x2f {
-        let bits = le16(b, 21) | (le16(b, 23) << 16);
+    if &kind == b"VP8L" && has_at(b, 20, &[0x2f]) {
+        let bits = le32(b, 21)?;
         return Ok(picture((bits & 0x3fff) + 1, ((bits >> 14) & 0x3fff) + 1));
     }
-    if kind == "VP8 " && b.len() >= 30 && byte(b, 23) == 0x9d && byte(b, 24) == 0x01 {
-        return Ok(picture(le16(b, 26) & 0x3fff, le16(b, 28) & 0x3fff));
+    if &kind == b"VP8 " && has_at(b, 23, &[0x9d, 0x01]) {
+        return Ok(picture((le16(b, 26)? & 0x3fff).into(), (le16(b, 28)? & 0x3fff).into()));
     }
     Err("is not a complete WebP file".into())
 }
@@ -233,7 +215,7 @@ fn probe_webp(b: &[u8]) -> Found<'_> {
 fn after_blocks(b: &[u8], start: usize) -> usize {
     let mut at = start;
     while at < b.len() {
-        let size = byte(b, at) as usize;
+        let size = usize::from(b[at]);
         at += 1 + size;
         if size == 0 {
             return at;
@@ -243,17 +225,17 @@ fn after_blocks(b: &[u8], start: usize) -> usize {
 }
 
 /// The size of a color table that `flags` says.
-fn table(flags: u32) -> usize {
+fn table(flags: u8) -> usize {
     if flags & 0x80 != 0 { 3 * (1 << ((flags & 7) + 1)) } else { 0 }
 }
 
 fn probe_gif(b: &[u8]) -> Found<'_> {
-    let mut at = 13 + table(byte(b, 10));
+    let mut at = 13 + table(byte(b, 10)?);
     while at < b.len() {
-        match byte(b, at) {
+        match b[at] {
             0x21 => at = after_blocks(b, at + 2),
             0x2c => {
-                at += 10 + table(byte(b, at + 9)) + 1;
+                at += 10 + table(byte(b, at + 9)?) + 1;
                 at = after_blocks(b, at);
                 if at > b.len() {
                     break;
@@ -262,8 +244,8 @@ fn probe_gif(b: &[u8]) -> Found<'_> {
                 bytes.push(0x3b);
                 return Ok(Picture {
                     mime: "image/gif",
-                    width: u64::from(le16(b, 6)),
-                    height: u64::from(le16(b, 8)),
+                    width: le16(b, 6)?.into(),
+                    height: le16(b, 8)?.into(),
                     bytes: Cow::Owned(bytes),
                 });
             }

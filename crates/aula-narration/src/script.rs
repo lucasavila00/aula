@@ -95,18 +95,6 @@ pub struct Script {
     pub unclear: Vec<Vec<Vec<UnclearWord>>>,
 }
 
-/// What a cue is.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[serde(rename_all = "lowercase")]
-pub enum CueKind {
-    /// The title of the video, on the title card.
-    Title,
-    /// The heading of a chapter.
-    Heading,
-    /// A paragraph.
-    Paragraph,
-}
-
 /// One cue of the script.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
@@ -116,11 +104,12 @@ pub struct Cue {
     /// The words that the narrator speaks: one for each word of `text`.
     pub words: Vec<String>,
     /// What it is.
-    pub kind: CueKind,
+    #[ts(type = "\"title\" | \"heading\" | \"paragraph\"")]
+    pub kind: Kind,
     /// The line of its heading or paragraph.
     #[serde(skip_serializing_if = "Option::is_none")]
-    #[ts(optional = nullable)]
-    pub place: Option<String>,
+    #[ts(optional = nullable, type = "Location | null")]
+    pub place: Option<Location>,
     /// The seconds of silence after it.
     pub pause: f64,
     /// The text of each word for a voice that reads text.
@@ -137,11 +126,7 @@ impl Cue {
         Line {
             text: self.text.clone(),
             words: self.words.clone(),
-            kind: match self.kind {
-                CueKind::Title => Kind::Title,
-                CueKind::Heading => Kind::Heading,
-                CueKind::Paragraph => Kind::Paragraph,
-            },
+            kind: self.kind,
             place: self.place.clone(),
             pause: self.pause,
             sentences: self.sentences.iter().map(|&word| word as usize).collect(),
@@ -161,20 +146,16 @@ impl Cue {
     #[must_use]
     pub fn no_spoken(&self, chapter: u32) -> Diagnostic {
         let kind = match self.kind {
-            CueKind::Title => "title",
-            CueKind::Heading => "heading",
-            CueKind::Paragraph => "paragraph",
+            Kind::Title => "title",
+            Kind::Heading => "heading",
+            Kind::Paragraph => "paragraph",
         };
-        let place = self.place.as_deref().and_then(|place| {
-            let (file, line) = place.rsplit_once(':')?;
-            Some(Location::new(file, line.parse().ok()?, 0))
-        });
         let text = json!(self.text);
         Diagnostic::error(format!(
             "cannot narrate {kind} in chapter {chapter}: {text} has no spoken words"
         ))
         .code("cue-no-spoken")
-        .at_opt(place)
+        .at_opt(self.place.clone())
         .hint(format!("give the {kind} words that the narrator can say"))
     }
 }
@@ -395,11 +376,7 @@ fn cue(line: Line, plain: &[String], front_end: FrontEnd) -> Cue {
     Cue {
         text: line.text,
         words: line.words,
-        kind: match line.kind {
-            Kind::Title => CueKind::Title,
-            Kind::Heading => CueKind::Heading,
-            Kind::Paragraph => CueKind::Paragraph,
-        },
+        kind: line.kind,
         place: line.place,
         pause: line.pause,
         plain,

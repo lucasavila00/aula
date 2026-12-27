@@ -526,6 +526,7 @@ name = "aula-kernels"
 version = "0.1.0"
 dependencies = [
  "libm",
+ "serde_json",
 ]
 
 [[package]]
@@ -573,7 +574,6 @@ dependencies = [
  "fearless_simd",
  "fearless_simd_macros",
  "i_overlay",
- "jpeg-decoder",
  "png",
  "vello_cpu",
 ]
@@ -717,6 +717,7 @@ dependencies = [
  "aula-bench",
  "aula-kernels",
  "libm",
+ "serde_json",
 ]
 
 [[package]]

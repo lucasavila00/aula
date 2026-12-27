@@ -399,7 +399,12 @@ fn fill_over(context: &mut RenderContext, c: &[u32], geometry: &[u32], transform
 
 /// Puts what `context` has on `pixmap`: over the pixels that are there when `drawn`, else on none. The
 /// context is then empty.
-fn put(context: &mut RenderContext, pixmap: &mut Pixmap, resources: &mut Resources, drawn: bool) {
+pub(crate) fn put(
+    context: &mut RenderContext,
+    pixmap: &mut Pixmap,
+    resources: &mut Resources,
+    drawn: bool,
+) {
     context.flush();
     let target_init =
         if drawn { TargetInit::SrcOver } else { RasterizerSettings::default().target_init };

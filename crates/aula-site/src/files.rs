@@ -16,11 +16,11 @@ use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 use ts_rs::TS;
 
-use crate::catalog::pinned_file;
 use crate::catalog::{self, NarrationLanguage};
 use crate::code::{hashed_name, sha256, with_hash};
 use crate::out::list_name;
 use crate::site_list::{SiteList, SiteListPlaylist, SiteListVideo, narration_catalog};
+use crate::stems;
 use crate::{HostedFile, SiteOptions, encode_component, hosted_file, site_paths};
 
 /// Where a copied file comes from: a file of the built page, or a file of the project (an imported
@@ -355,7 +355,9 @@ fn hosted_files(
             .code("site-page")
     })?;
     for (track, seed) in projects.iter().filter_map(|project| project.music.as_ref()) {
-        files.extend(picked_stems(track, seed)?);
+        let picked = stems::pick(track, seed)
+            .map_err(|message| Diagnostic::error(message).code("music-error"))?;
+        files.extend(picked.files);
     }
     files.sort_by(|a, b| a.sha256.cmp(&b.sha256));
     files.dedup_by(|a, b| a.sha256 == b.sha256);
@@ -528,26 +530,6 @@ impl View {
             View::Slides => "slides/",
         }
     }
-}
-
-/// The stems of the bed of the track `track` for `seed`: the take of each instrument, in the
-/// order of the instruments of the track.
-fn picked_stems(track_id: &str, seed: &str) -> Result<Vec<PinnedFile>, Diagnostic> {
-    let error = |message: String| Diagnostic::error(message).code("music-error");
-    let track = crate::stems::track(track_id)
-        .ok_or_else(|| error(format!("the music library has no track {track_id}")))?;
-    let takes: Vec<u32> = track.instruments.iter().map(|i| i.takes.len() as u32).collect();
-    let picks = aula_stage::music::pick(seed, &takes);
-    track
-        .instruments
-        .iter()
-        .zip(picks)
-        .map(|(instrument, pick)| {
-            instrument.takes.get(pick as usize).map(pinned_file).ok_or_else(|| {
-                error(format!("the music library has no take of {} in {track_id}", instrument.name))
-            })
-        })
-        .collect()
 }
 
 /// The playlists of the site list: the playlists of the project, each with its videos in order.

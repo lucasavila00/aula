@@ -221,8 +221,8 @@ pub struct WordNote {
     pub reading: Option<String>,
     /// How many times the narration has it.
     pub uses: u32,
-    /// Its first use (`file:line`): none for the title.
-    pub place: Option<String>,
+    /// Its first use: none for the title.
+    pub place: Option<Location>,
 }
 
 /// The pace of a chapter or of a video, with the numbers that come from the others.

@@ -5,11 +5,12 @@
 use aula_stage::narration::{Cue, Narration, Sentence, Word};
 
 use crate::pace::{LEAD_MARGIN, TRAIL_MARGIN};
-use aula_stage::{ChapterText, Clock};
-use serde::Deserialize;
+use aula_stage::{ChapterText, Clock, Place};
+use serde::{Deserialize, Serialize};
 
 /// What a cue of the narration script is: it sets the pauses.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
 pub enum Kind {
     /// The project title (the title card).
     Title,
@@ -29,8 +30,8 @@ pub struct Line {
     pub words: Vec<String>,
     /// What it is.
     pub kind: Kind,
-    /// The chapter line of its `header` or `paragraph` item (`file:line`), none for the title.
-    pub place: Option<String>,
+    /// The chapter line of its `header` or `paragraph` item, none for the title.
+    pub place: Option<Place>,
     /// Seconds of silence after it ([`TITLE_PAUSE`], [`HEADING_PAUSE`], or the own pause of the
     /// paragraph or the pause between paragraphs of [`Pauses`]), from its last sound to the first
     /// sound of the next cue. The last cue of a chapter has at least [`CHAPTER_GAP`], and the last cue of the video has none. The
@@ -79,14 +80,14 @@ impl Default for Pauses {
 
 impl Line {
     /// The cue with no pauses: [`pace`] sets them.
-    fn new(text: String, words: Vec<String>, kind: Kind, place: Option<String>) -> Line {
+    fn new(text: String, words: Vec<String>, kind: Kind, place: Option<Place>) -> Line {
         let sentences = crate::sentences::sentence_starts(&aula_stage::words(&text));
         Line { text, words, kind, place, pause: 0.0, sentences, sentence_pause: 0.0 }
     }
 
     /// A cue that is spoken as it is written.
     #[cfg(test)]
-    fn plain(text: String, kind: Kind, place: Option<String>) -> Line {
+    fn plain(text: String, kind: Kind, place: Option<Place>) -> Line {
         let words = aula_stage::words(&text).into_iter().map(str::to_string).collect();
         let mut line = [Line::new(text, words, kind, place)];
         set_pauses(&mut line, Pauses::default());
@@ -103,7 +104,7 @@ pub struct Text {
     /// The words that the narrator speaks: one for each of the [`aula_stage::words`] of `text`.
     pub words: Vec<String>,
     /// Where it is.
-    pub place: Option<aula_stage::Place>,
+    pub place: Option<Place>,
     /// The pause of a paragraph that has one of its own ([`aula_stage::ParagraphText::pause`]).
     pub pause: Option<f64>,
 }
@@ -129,7 +130,7 @@ impl Text {
     }
 
     fn line(self, kind: Kind) -> Line {
-        Line::new(self.text, self.words, kind, self.place.map(|place| place.to_string()))
+        Line::new(self.text, self.words, kind, self.place)
     }
 }
 
@@ -391,7 +392,7 @@ mod tests {
             [vec!["Lines!"], vec!["A line.", "A line ends there. It then restarts."]]
         );
         assert_eq!(chapters[1][1].kind, Kind::Paragraph);
-        assert_eq!(chapters[1][0].place.as_deref(), Some("a.ts:4"));
+        assert_eq!(chapters[1][0].place.as_ref().map(|place| place.line), Some(4));
         assert_eq!(chapters[0][0].place, None);
         // The title card is a chapter of its own: its pause is the gap between chapters.
         assert_eq!(chapters[0][0].pause, CHAPTER_GAP);

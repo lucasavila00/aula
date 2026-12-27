@@ -25,10 +25,10 @@
 use crate::Error;
 use crate::config::{self, Settings};
 use crate::flow;
-use aula_kernels::json::{self, Value};
 use aula_kernels::safetensors;
 pub use aula_kernels::transformer::CHANNELS;
 use aula_kernels::transformer::Shape;
+use serde_json::Value;
 
 /// The kind in the header of a weight file: the aula-voice student (a ConvNeXt head and an
 /// inverse STFT, 300 samples a frame).
@@ -126,15 +126,15 @@ impl Weights {
                 file.len()
             ))
         })?;
-        let header =
-            json::parse(text).map_err(|e| bad(format!("the header is not valid JSON: {e}")))?;
+        let header: Value = serde_json::from_slice(text)
+            .map_err(|e| bad(format!("the header is not valid JSON: {e}")))?;
         match header.get("kind").and_then(Value::as_str) {
             Some(KIND) => {}
             other => return Err(bad(format!("the header's kind is {other:?}, not \"{KIND}\""))),
         }
         let config = header.get("config").ok_or_else(|| bad("the header has no config"))?;
         let count = |key: &str, limit: usize| -> Result<usize, Error> {
-            match config.get(key).and_then(Value::as_count) {
+            match config.get(key).and_then(safetensors::count) {
                 Some(n) if (1..=limit).contains(&n) => Ok(n),
                 _ => {
                     Err(bad(format!("the config's {key} must be a whole number from 1 to {limit}")))
@@ -164,15 +164,14 @@ impl Weights {
         }
         let mut dtypes = Vec::with_capacity(expected.len());
         for (item, (name, shape)) in listed.iter().zip(&expected) {
-            let pair = item.as_array().unwrap_or(&[]);
+            let pair = item.as_array().map_or(&[][..], Vec::as_slice);
             let got_name = pair.first().and_then(Value::as_str);
             if got_name != Some(name.as_str()) {
                 return Err(bad(format!("the tensor {got_name:?} is in the place of \"{name}\"")));
             }
-            let got_shape: Option<Vec<usize>> = pair
-                .get(1)
-                .and_then(Value::as_array)
-                .map(|dims| dims.iter().map(|d| d.as_count().unwrap_or(usize::MAX)).collect());
+            let got_shape: Option<Vec<usize>> = pair.get(1).and_then(Value::as_array).map(|dims| {
+                dims.iter().map(|d| safetensors::count(d).unwrap_or(usize::MAX)).collect()
+            });
             if got_shape.as_ref() != Some(shape) {
                 return Err(bad(format!(
                     "the shape of \"{name}\" is {got_shape:?}; the config gives {shape:?}"
@@ -252,25 +251,26 @@ fn decode(dtype: Dtype, bytes: &[u8], channels: usize) -> Result<Vec<f32>, Error
 /// the facts of the token table, `tokens`, with the vowel ids). The file gives the same bytes on
 /// every machine: the callers pin its SHA-256. The tensors go in the order of the engine's tensor list, in
 /// the engine's layouts; the vowel table, a buffer of the model and not a parameter, comes from
-/// `config`. The header has `student_config` with no spaces, and the keys in their order.
+/// `config`. The header has `student_config` with no spaces, and the keys in the order of the alphabet.
 pub fn weight_file(model: &[u8], config: &[u8]) -> Result<Vec<u8>, Error> {
     let raw = |m: String| Error::new(m);
-    let config = json::parse(config).map_err(|e| raw(format!("config.json is not JSON: {e}")))?;
+    let config: Value =
+        serde_json::from_slice(config).map_err(|e| raw(format!("config.json is not JSON: {e}")))?;
     if config.get("format").and_then(Value::as_str) != Some("aula-voice-raw")
-        || config.get("format_version").and_then(Value::as_count) != Some(1)
+        || config.get("format_version").and_then(safetensors::count) != Some(1)
     {
         return Err(raw("config.json is not of the format \"aula-voice-raw\" 1".into()));
     }
     let settings = config
         .get("student_config")
-        .filter(|s| matches!(s, Value::Object(_)))
+        .filter(|s| s.is_object())
         .ok_or_else(|| raw("config.json has no student_config object".into()))?;
-    let setting = |key: &str| settings.get(key).and_then(Value::as_count);
+    let setting = |key: &str| settings.get(key).and_then(safetensors::count);
     let vowel_ids: Vec<usize> = match config.get("tokens").and_then(|t| t.get("vowel_ids")) {
         Some(Value::Array(ids)) => ids
             .iter()
             .map(|id| {
-                id.as_count().ok_or_else(|| {
+                safetensors::count(id).ok_or_else(|| {
                     raw(format!("config.json's tokens.vowel_ids has {id}, not a token id"))
                 })
             })
@@ -341,8 +341,7 @@ pub fn weight_file(model: &[u8], config: &[u8]) -> Result<Vec<u8>, Error> {
             format!("[\"{name}\", [{}], \"f32\"]", dims.join(", "))
         })
         .collect();
-    let mut student = String::new();
-    json_text(settings, &mut student);
+    let student = json_text(settings);
     let header = format!(
         "{{\"kind\": \"{KIND}\", \"config\": {{\"vocab\": {vocab}, \"voices\": {voices}, \"channels\": {channels}, \"head_blocks\": {head_blocks}}}, \"student_config\": {student}, \"tensors\": [{}]}}",
         entries.join(", ")
@@ -361,55 +360,24 @@ pub fn weight_file(model: &[u8], config: &[u8]) -> Result<Vec<u8>, Error> {
     Ok(file)
 }
 
-/// `value` as JSON: no spaces, the keys in their order. The hash of a released voice has these bytes, so they never change.
-fn json_text(value: &Value, out: &mut String) {
+/// `value` as JSON: no spaces, the keys in the order of the alphabet, and 600 for 600.0. The hash of a released voice has
+/// these bytes, so they never change.
+fn json_text(value: &Value) -> String {
     match value {
-        Value::Null => out.push_str("null"),
-        Value::Bool(b) => out.push_str(if *b { "true" } else { "false" }),
-        Value::Number(_, n) => out.push_str(&n.to_string()),
-        Value::String(s) => json_string(s, out),
+        Value::Null | Value::Bool(_) | Value::String(_) => value.to_string(),
+        Value::Number(n) => n.as_f64().map_or_else(|| n.to_string(), |n| n.to_string()),
         Value::Array(items) => {
-            out.push('[');
-            for (i, item) in items.iter().enumerate() {
-                if i > 0 {
-                    out.push(',');
-                }
-                json_text(item, out);
-            }
-            out.push(']');
+            let items: Vec<_> = items.iter().map(json_text).collect();
+            format!("[{}]", items.join(","))
         }
         Value::Object(fields) => {
-            out.push('{');
-            for (i, (key, item)) in fields.iter().enumerate() {
-                if i > 0 {
-                    out.push(',');
-                }
-                json_string(key, out);
-                out.push(':');
-                json_text(item, out);
-            }
-            out.push('}');
+            let field = |(key, item): (&String, &Value)| {
+                format!("{}:{}", Value::from(key.as_str()), json_text(item))
+            };
+            let fields: Vec<_> = fields.iter().map(field).collect();
+            format!("{{{}}}", fields.join(","))
         }
     }
-}
-
-/// A string as JSON, with the shortest escapes.
-fn json_string(s: &str, out: &mut String) {
-    out.push('"');
-    for c in s.chars() {
-        match c {
-            '"' => out.push_str("\\\""),
-            '\\' => out.push_str("\\\\"),
-            '\u{8}' => out.push_str("\\b"),
-            '\u{c}' => out.push_str("\\f"),
-            '\n' => out.push_str("\\n"),
-            '\r' => out.push_str("\\r"),
-            '\t' => out.push_str("\\t"),
-            c if (c as u32) < 0x20 => out.push_str(&format!("\\u{:04x}", c as u32)),
-            c => out.push(c),
-        }
-    }
-    out.push('"');
 }
 
 /// `student_config` of a model that fits the engine, for tests.

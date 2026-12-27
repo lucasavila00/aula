@@ -37,9 +37,6 @@ pub(crate) const VIEW_ERROR: f64 = POINT_ERROR / 10.0;
 pub(crate) fn r3(x: f64) -> f64 {
     (x * 1000.0).round() / 1000.0 + 0.0
 }
-pub(crate) fn r4(x: f64) -> f64 {
-    (x * 10000.0).round() / 10000.0 + 0.0
-}
 
 /// A look as numbers, each in the unit of its error: the points of its paths, then its paint.
 #[derive(Clone, Default)]

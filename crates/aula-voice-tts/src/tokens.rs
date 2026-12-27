@@ -209,16 +209,12 @@ mod tests {
     #[test]
     fn the_table_is_the_pinned_tokenizer() {
         let file = include_bytes!("../../../packages/dev-scripts/fixtures/kokoro-tokenizer.json");
-        let json = aula_kernels::json::parse(file).unwrap();
-        let Some(aula_kernels::json::Value::Object(vocab)) =
-            json.get("model").and_then(|m| m.get("vocab"))
-        else {
-            panic!("no model.vocab");
-        };
-        let mut table: Vec<(String, Option<usize>)> =
-            vocab.iter().map(|(k, v)| (k.clone(), v.as_count())).collect();
-        let mut ours: Vec<(String, Option<usize>)> =
-            VOCAB.iter().map(|&(c, id)| (c.to_string(), Some(id as usize))).collect();
+        let json: serde_json::Value = serde_json::from_slice(file).unwrap();
+        let vocab = json["model"]["vocab"].as_object().expect("model.vocab");
+        let mut table: Vec<(String, Option<u64>)> =
+            vocab.iter().map(|(k, v)| (k.clone(), v.as_u64())).collect();
+        let mut ours: Vec<(String, Option<u64>)> =
+            VOCAB.iter().map(|&(c, id)| (c.to_string(), Some(id.into()))).collect();
         table.sort();
         ours.sort();
         assert_eq!(table, ours);

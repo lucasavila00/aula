@@ -5,7 +5,7 @@ use std::collections::HashMap;
 use aula_contract::NarrationLanguage;
 use aula_diagnostic::{Diagnostic, Severity};
 use aula_narration::chapters::{ChaptersToCheck, CheckedChapters, DrawKeeps};
-use aula_narration::script::CueKind;
+use aula_script::narration::Kind;
 use aula_site::catalog::default_voice;
 
 use crate::model::{video_check, video_findings};
@@ -170,7 +170,7 @@ impl VideoToCheck {
         }
         let cues = |index: u32| script.cues.get(index as usize).cloned().unwrap_or_default();
         let mut all = script.cues.iter().flatten();
-        let first = all.find(|cue| matches!(cue.kind, CueKind::Paragraph));
+        let first = all.find(|cue| matches!(cue.kind, Kind::Paragraph));
         let said = indexes.iter().zip(clips.drain(..));
         let video = SnapshotVideo {
             checked: model.clone(),

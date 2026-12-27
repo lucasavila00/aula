@@ -1,6 +1,6 @@
 //! The reader of a safetensors file (F32, F16, I8 and U8), and the layout of its tensors in the kernels.
 
-use crate::json::{self, Value};
+use serde_json::{Map, Value};
 
 /// The end of the name of the scales of an I8 tensor: `x.weight.scale` (F32) has one value for each output
 /// channel of `x.weight`.
@@ -42,12 +42,17 @@ pub struct Tensor<'a> {
     pub bytes: &'a [u8],
 }
 
-/// A file: the texts of its `__metadata__`, and its tensors in the order of its header.
+/// A file: the texts of its `__metadata__`, and its tensors in the order of their names.
 pub struct File<'a> {
     /// The keys and the values of `__metadata__`.
-    pub metadata: Vec<(String, Value)>,
+    pub metadata: Map<String, Value>,
     /// The tensors.
     pub tensors: Vec<Tensor<'a>>,
+}
+
+/// The number of `value`, if it is a whole number of at most 32 bits.
+pub fn count(value: &Value) -> Option<usize> {
+    u32::try_from(value.as_u64()?).ok().map(|n| n as usize)
 }
 
 /// Reads and checks a safetensors file. The error is what is wrong, with no subject.
@@ -55,12 +60,13 @@ pub fn read(file: &[u8]) -> Result<File<'_>, String> {
     let length = file.get(..8).ok_or("is truncated in its header length")?;
     let length = u64::from_le_bytes(length.try_into().unwrap_or([0; 8])) as usize;
     let text = file.get(8..8usize.saturating_add(length)).ok_or("is truncated in its header")?;
-    let header = json::parse(text).map_err(|e| format!("has a header that is not JSON: {e}"))?;
+    let header =
+        serde_json::from_slice(text).map_err(|e| format!("has a header that is not JSON: {e}"))?;
     let Value::Object(entries) = header else {
         return Err("has a header that is not an object".into());
     };
     let data = &file[8 + length..];
-    let mut metadata = Vec::new();
+    let mut metadata = Map::new();
     let mut tensors = Vec::with_capacity(entries.len());
     for (name, entry) in entries {
         if name == "__metadata__" {
@@ -71,7 +77,7 @@ pub fn read(file: &[u8]) -> Result<File<'_>, String> {
         }
         let bad = || format!("has a tensor \"{name}\" that is not valid");
         let counts = |v: Option<&Value>| -> Option<Vec<usize>> {
-            v?.as_array()?.iter().map(Value::as_count).collect()
+            v?.as_array()?.iter().map(count).collect()
         };
         let dtype = match entry.get("dtype").and_then(Value::as_str).ok_or_else(bad)? {
             "F32" => Dtype::F32,
@@ -83,8 +89,8 @@ pub fn read(file: &[u8]) -> Result<File<'_>, String> {
         let shape = counts(entry.get("shape")).ok_or_else(bad)?;
         let offsets = counts(entry.get("data_offsets")).filter(|o| o.len() == 2).ok_or_else(bad)?;
         let (start, end) = (offsets[0], offsets[1]);
-        let count: usize = shape.iter().product();
-        if end < start || end - start != count * dtype.size() || end > data.len() {
+        let values: usize = shape.iter().product();
+        if end < start || end - start != values * dtype.size() || end > data.len() {
             return Err(format!(
                 "has data offsets of \"{name}\" that do not fit its shape or the file"
             ));

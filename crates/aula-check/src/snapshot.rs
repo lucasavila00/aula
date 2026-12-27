@@ -1,24 +1,14 @@
 //! The snapshot of a build: the hashes of what each chapter shows and says.
 
 use aula_contract::Snapshot;
-use aula_narration::script::{Cue, CueKind};
+use aula_narration::script::Cue;
 use aula_scene::{SceneView, binary};
+use aula_script::narration::Kind;
 use sha2::{Digest, Sha256};
 
 use crate::types::{
     ChapterBytes, ChapterCheck, CheckedItem, SnapshotBytes, SnapshotChapter, SnapshotVideo,
 };
-
-/// `bytes` in lowercase hexadecimal.
-fn digest_hex(bytes: &[u8]) -> String {
-    const DIGITS: &[u8; 16] = b"0123456789abcdef";
-    let mut out = String::with_capacity(bytes.len() * 2);
-    for &byte in bytes {
-        out.push(char::from(DIGITS[usize::from(byte >> 4)]));
-        out.push(char::from(DIGITS[usize::from(byte & 0x0f)]));
-    }
-    out
-}
 
 /// Adds `bytes` to `hash`, with their length so that two lists of parts cannot collide.
 fn hash_bytes(hash: &mut Sha256, bytes: &[u8]) {
@@ -58,9 +48,9 @@ fn hash_script(hash: &mut Sha256, cues: &[Cue]) {
     hash_u32(hash, cues.len() as u32);
     for cue in cues {
         hash.update([match cue.kind {
-            CueKind::Title => 0,
-            CueKind::Heading => 1,
-            CueKind::Paragraph => 2,
+            Kind::Title => 0,
+            Kind::Heading => 1,
+            Kind::Paragraph => 2,
         }]);
         hash_str(hash, &cue.text);
         hash_u32(hash, cue.words.len() as u32);
@@ -107,7 +97,7 @@ fn chapter_fingerprint(chapter: &SnapshotChapter, bytes: &ChapterBytes) -> Strin
         hash_u32(&mut hash, clip.samples as u32);
     }
     hash_files(&mut hash, &bytes.files);
-    digest_hex(&hash.finalize())
+    format!("{:x}", hash.finalize())
 }
 
 /// The words of a paint in the data of a segment.
@@ -216,7 +206,7 @@ fn chapter_picture(scene: &[u8], files: &[Vec<u8>]) -> String {
     hash_bytes(&mut hash, b"picture");
     hash_picture_scene(&mut hash, scene);
     hash_files(&mut hash, files);
-    digest_hex(&hash.finalize())
+    format!("{:x}", hash.finalize())
 }
 
 /// The head of a video: the SHA-256 of its manifest data (its title, description, narrator,
@@ -243,7 +233,7 @@ fn head_fingerprint(v: &SnapshotVideo, bytes: &SnapshotBytes) -> String {
     hash_bytes(&mut hash, &bytes.title_card);
     hash_script(&mut hash, &v.title_script);
     hash_bytes(&mut hash, &bytes.thumbnail);
-    digest_hex(&hash.finalize())
+    format!("{:x}", hash.finalize())
 }
 
 /// One item of a snapshot. It has no source line, no finding and no note. A snapshot is only of a check with no

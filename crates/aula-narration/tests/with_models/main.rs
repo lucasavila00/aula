@@ -39,7 +39,7 @@ fn cached(file: &PinnedFile) -> Vec<u8> {
     let url = aula_site::hosted_file(file, None).url;
     let got = Command::new("curl").args(["-sSfL", &url]).output().unwrap();
     assert!(got.status.success(), "{url}: {}", String::from_utf8_lossy(&got.stderr));
-    let sha: String = Sha256::digest(&got.stdout).iter().map(|b| format!("{b:02x}")).collect();
+    let sha = format!("{:x}", Sha256::digest(&got.stdout));
     assert_eq!(sha, file.sha256, "{url}");
     fs::create_dir_all(place.parent().unwrap()).unwrap();
     let part = place.with_extension(format!("{}.part", process::id()));

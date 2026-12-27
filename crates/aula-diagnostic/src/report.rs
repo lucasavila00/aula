@@ -132,10 +132,15 @@ pub fn lines(
     out
 }
 
-/// The text of `diagnostics` as an error that stops a command: each finding, and each fix one time.
+/// The lines of `diagnostics` as an error that stops a command: each finding, and each fix one time.
+#[must_use]
+pub fn error_lines(diagnostics: &[Diagnostic]) -> Vec<String> {
+    let entries: Vec<Entry> = diagnostics.iter().map(Entry::from).collect();
+    lines(&entries, None, &mut HashSet::new())
+}
+
+/// The text of the [`error_lines`] of `diagnostics`.
 #[must_use]
 pub fn text(diagnostics: &[Diagnostic]) -> String {
-    let entries: Vec<Entry> = diagnostics.iter().map(Entry::from).collect();
-    let lines = lines(&entries, None, &mut HashSet::new());
-    if lines.is_empty() { String::new() } else { format!("{}\n", lines.join("\n")) }
+    error_lines(diagnostics).iter().map(|line| format!("{line}\n")).collect()
 }

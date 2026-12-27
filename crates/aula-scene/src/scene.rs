@@ -63,7 +63,7 @@ use aula_mobject::{FRAME_HEIGHT, ImageFile, Mob, PIXEL_HEIGHT, PIXEL_WIDTH, SCAL
 use aula_stage::chapter::FPS;
 use sha2::{Digest, Sha256};
 
-use crate::keys::{fit, r3, r4};
+use crate::keys::{fit, r3};
 use crate::record::{Bez, Look, Recording, Span, bez_paths, cap, join, px};
 
 /// One path of an outline, in pixels: the start point, then three points (two handles and the
@@ -998,8 +998,8 @@ impl Recording {
             .iter()
             .map(|k| AmbientMotionKey {
                 at: k.frame as f64 / FPS,
-                position: [r4(cx + k.view.shift[0] * SCALE), r4(cy - k.view.shift[1] * SCALE)],
-                scale: r4((1.0 + k.view.zoom) * 100.0) / 100.0,
+                position: [cx + k.view.shift[0] * SCALE, cy - k.view.shift[1] * SCALE],
+                scale: 1.0 + k.view.zoom,
                 ease: k.ease,
             })
             .collect()

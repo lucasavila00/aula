@@ -426,8 +426,7 @@ impl Checking {
         self.print(steps.printed());
         let ((model, _), ..) = made?;
         let text = if command.json { timeline_json(&model) } else { timeline_text(&model) };
-        let lines = text.strip_suffix('\n').unwrap_or(&text).split('\n').map(str::to_owned);
-        Ok(CheckEnd { lines: lines.collect(), ok: model.errors == 0 })
+        Ok(CheckEnd { lines: vec![text], ok: model.errors == 0 })
     }
 
     /// The problem of the link id of each listed video.

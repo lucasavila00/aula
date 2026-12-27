@@ -265,16 +265,8 @@ fn static_chapter(graph: &ModuleGraph, video: &PlacedVideo, place: &Location) ->
 
 /// The path of `file` from the folder of `from` (two paths from the project), as an import writes it.
 fn relative_to(from: &str, file: &str) -> String {
-    let mut folder: Vec<&str> = from.split('/').collect();
-    folder.pop();
-    let parts: Vec<&str> = file.split('/').collect();
-    let mut same = 0;
-    while same < folder.len() && same + 1 < parts.len() && folder[same] == parts[same] {
-        same += 1;
-    }
-    let up = folder.len() - same;
-    let start = if up == 0 { "./".to_string() } else { "../".repeat(up) };
-    format!("{start}{}", parts[same..].join("/"))
+    let path = relative(from.rsplit_once('/').map_or("", |(folder, _)| folder), file);
+    if path.starts_with("../") { path } else { format!("./{path}") }
 }
 
 /// The findings of the lazy parts of one video, with files from the folder `folder` of `aula.json`: `thumbnail`, those of

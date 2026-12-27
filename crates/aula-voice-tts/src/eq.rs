@@ -31,8 +31,8 @@
 //! The filters are those of the `BiquadFilterNode` of Web Audio ([`aula_kernels::Biquad::new`]), so a person can choose
 //! the values by ear on a page.
 
-use aula_kernels::json::Value;
 use aula_kernels::{Biquad, Filter, Shape, decibels};
+use serde_json::{Map, Value};
 
 use crate::Error;
 use crate::model::{HOP, SAMPLE_RATE};
@@ -131,7 +131,7 @@ fn biquad(path: String, filter: &Value) -> Result<Biquad, Error> {
 /// The keys of the JSON object at `path` of `student_config`. Each error names the key and its value.
 struct Fields<'a> {
     path: String,
-    fields: &'a [(String, Value)],
+    fields: &'a Map<String, Value>,
 }
 
 impl<'a> Fields<'a> {
@@ -144,7 +144,7 @@ impl<'a> Fields<'a> {
 
     /// An error when there is a key that is not in `keys`.
     fn only(&self, keys: &[&str]) -> Result<(), Error> {
-        match self.fields.iter().find(|(key, _)| !keys.contains(&&**key)) {
+        match self.fields.iter().find(|(key, _)| !keys.contains(&key.as_str())) {
             Some((key, value)) => Err(Error::new(format!(
                 "the model's config.json has {}.{key} {value}, a setting that the engine does not know",
                 self.path
@@ -155,8 +155,7 @@ impl<'a> Fields<'a> {
 
     /// The value of `key`: none when it is absent or `null`.
     fn find(&self, key: &str) -> Option<&'a Value> {
-        let value = self.fields.iter().find(|(k, _)| k == key).map(|(_, value)| value);
-        value.filter(|value| **value != Value::Null)
+        self.fields.get(key).filter(|value| !value.is_null())
     }
 
     fn get(&self, key: &str) -> Result<&'a Value, Error> {

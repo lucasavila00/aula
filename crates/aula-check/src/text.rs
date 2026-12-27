@@ -8,7 +8,7 @@ use aula_diagnostic::{Diagnostic, Location, Severity, plural};
 use aula_narration::unclear::UnclearKind;
 use aula_stage::numbers::duration_text;
 
-use crate::model::{findings, note_place, notes};
+use crate::model::{findings, notes};
 use crate::types::{
     ChapterCheck, CheckedItem, CheckedVideo, Pace, PaceStretch, VideoLength, WordNote,
 };
@@ -102,9 +102,9 @@ pub(crate) fn finding_entry(finding: &Diagnostic) -> Entry {
 
 /// The entry of a note.
 fn note_entry(note: &WordNote) -> Entry {
-    let place = note_place(note);
-    let file = place.map(|(file, _)| file.to_string());
-    let prefix = place.map(|(_, line)| line.to_string()).unwrap_or_default();
+    let place = note.place.as_ref();
+    let file = place.map(|at| at.file.clone());
+    let prefix = place.map(|at| at.line.to_string()).unwrap_or_default();
     let kind = note_kind_name(note.kind);
     Entry {
         file,
@@ -123,7 +123,7 @@ fn video_entries(v: &CheckedVideo) -> Vec<Entry> {
     entries
 }
 
-/// The report of a check run of `videos` (the checked videos, in order) and the
+/// The lines of the report of a check run of `videos` (the checked videos, in order) and the
 /// findings of the playlist checks. In a run of more than one video, a clean video prints no line
 /// and the last line gives the totals. A run that is not clean ends with one `next:` line, unless
 /// it is the report of `aula build`.
@@ -132,7 +132,7 @@ pub(crate) fn check_report(
     videos: &[CheckedVideo],
     playlist: &[Diagnostic],
     site: bool,
-) -> String {
+) -> Vec<String> {
     let project_run = videos.len() > 1;
     let mut seen_fixes = HashSet::new();
     let mut lines: Vec<String> = Vec::new();
@@ -184,7 +184,7 @@ pub(crate) fn check_report(
             lines.push(format!("next: aula timeline --video {id}"));
         }
     }
-    if lines.is_empty() { String::new() } else { format!("{}\n", lines.join("\n")) }
+    lines
 }
 
 /// Adds a fix line below a timeline finding, aligned to the text after its `prefix`, when that
@@ -221,8 +221,8 @@ fn under(
         add_fix(&mut out, &prefix, d.hint.as_deref(), seen_fixes);
     }
     for note in notes {
-        let prefix = match note_place(note) {
-            Some((_, line)) if Some(line) != item_line => line.to_string(),
+        let prefix = match note.place.as_ref() {
+            Some(at) if Some(at.line) != item_line => at.line.to_string(),
             _ => String::new(),
         };
         let line = finding_line(None, &prefix, &note_text(note));
@@ -370,6 +370,5 @@ pub fn timeline_text(v: &CheckedVideo) -> String {
         out.push_str(&length_text(length));
     }
     out.push_str(&count_line(&v.name, v.errors, v.warnings, v.open_moves, notes(v).len() as u32));
-    out.push('\n');
     out
 }

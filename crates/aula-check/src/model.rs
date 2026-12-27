@@ -131,17 +131,6 @@ pub(crate) fn item_at(items: &[TimelineEntry], at: Option<&Location>) -> Option<
     found
 }
 
-/// The place of a note (`file:line`), or None for the title.
-pub(crate) fn note_place(note: &WordNote) -> Option<(&str, u32)> {
-    let place = note.place.as_deref()?;
-    let (file, line) = place.rsplit_once(':')?;
-    if file.is_empty() {
-        return None;
-    }
-    let line = if line.is_empty() { 0 } else { line.parse().ok()? };
-    Some((file, line))
-}
-
 /// The name of the still of an item in `preview`: `L0131` for a move, `E0020` for an `embed`.
 fn still_name(item: &TimelineEntry) -> Option<String> {
     let line = item.place.as_ref().map_or(0, |p| p.line);
@@ -333,14 +322,14 @@ pub fn video_check(chapters: Vec<CheckedChapter>, o: CheckOptions) -> CheckedVid
         built.push((chapter, items, text.and_then(|t| t.place.clone())));
     }
     for note in notes {
-        let owner = note_place(&note).and_then(|(file, line)| {
+        let owner = note.place.as_ref().and_then(|at| {
+            let same = |p: &Location| p.file == at.file && p.line == at.line;
             built.iter_mut().find_map(|(chapter, items, place)| {
-                if place.as_ref().is_some_and(|p| p.file == file && p.line == line) {
+                if place.as_ref().is_some_and(same) {
                     return Some(&mut chapter.notes);
                 }
                 let at = items.iter().position(|r| {
-                    matches!(r.kind, ItemKind::Paragraph)
-                        && r.place.as_ref().is_some_and(|p| p.file == file && p.line == line)
+                    matches!(r.kind, ItemKind::Paragraph) && r.place.as_ref().is_some_and(same)
                 })?;
                 Some(&mut chapter.items[at].unclear)
             })

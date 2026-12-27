@@ -1,6 +1,6 @@
 //! The float kernels that the narrator's model and the neural G2P share: the
 //! matrix product, the transformer stack and the other small operations that set the bits of their
-//! output. It also has the readers of their weight files: safetensors, half floats, int8 and JSON.
+//! output. It also has the readers of their weight files: safetensors, half floats and int8.
 //! The filters of audio are here too: the narrator's model and the music (`aula-stage`) have the same ones.
 //!
 //! It is a separate crate so that these kernels have one home: two copies of a kernel would drift apart. The large
@@ -17,7 +17,6 @@ mod decode;
 mod exp;
 mod gelu;
 mod gemm;
-pub mod json;
 mod norm;
 pub mod safetensors;
 mod simd;

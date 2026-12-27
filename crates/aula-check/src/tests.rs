@@ -3,8 +3,9 @@ use std::collections::HashMap;
 use aula_contract::{CaptionColors, CaptionSize, ItemKind, NarrationLanguage};
 use aula_diagnostic::{Diagnostic, Location, Severity};
 use aula_narration::chapters::{CheckedChapters, CheckedPasses};
-use aula_narration::script::{Cue, CueKind, Script};
+use aula_narration::script::{Cue, Script};
 use aula_narration::unclear::UnclearKind;
+use aula_script::narration::Kind;
 use aula_stage::text::{Embed, EmbedKind, Move, ParagraphText, Say, SayPart};
 use aula_stage::timeline::{ChapterTimeline, Clip};
 use aula_stage::{ChapterText, Clock, Narration};
@@ -91,7 +92,7 @@ fn model() -> CheckedVideo {
         kind: UnclearKind::Unknown,
         reading: None,
         uses: 2,
-        place: Some("a.ts:4".into()),
+        place: Some(at("a.ts", 4, 1)),
     });
     let mut say = item(ItemKind::Say, 5, Some(0.25), "The side doubles.");
     say.findings.push(finding(
@@ -155,12 +156,12 @@ A square doubles.
 ## 01-a
 Metaphor: a square
 Ambient motion: off
-Double the side (75.3 s, starts at 4.9 s)  a.ts
+Double the side (75.2 s, starts at 4.9 s)  a.ts
     4    0.0s paragraph
         sources: a, b
               note[unknown]: \"GB\": aula does not know it, and guesses how it sounds
               fix: write it as it sounds, in words: { say: \"…\" }, with pronounce or in the video lexicon
-    5    0.3s   say  The side doubles.
+    5    0.2s   say  The side doubles.
               warning[narration-waits]: the narration waits
     6    2.0s   show the square grows (25%)
               8:5 error[show-x]: a move fails
@@ -168,15 +169,14 @@ Double the side (75.3 s, starts at 4.9 s)  a.ts
 
 Pace: 120 words a minute (150 words in 1 min 15 s of narration)
   Longest paragraph: 60 words, 24.1 s  a.ts:4
-  Silence: 17% (12.3 s)
+  Silence: 16% (12.2 s)
   Longest silence: 2.5 s at 10.0 s
   Longest still picture: none
   Mean shot length: 7.5 s (4 shots)
   Waits: 1 (0.4 s)
 
 Length: 1 min 20 s (title card 5 s)
-v: 1 error, 1 warning, 0 open moves, 2 notes
-"
+v: 1 error, 1 warning, 0 open moves, 2 notes"
     );
 }
 
@@ -338,8 +338,8 @@ fn snapshot_video() -> (SnapshotVideo, SnapshotBytes) {
             "of".into(),
             "money.".into(),
         ],
-        kind: CueKind::Paragraph,
-        place: Some("a.ts:5".into()),
+        kind: Kind::Paragraph,
+        place: Some(at("a.ts", 5, 1)),
         pause: 0.5,
         plain: vec![
             "Interest".into(),
@@ -449,7 +449,7 @@ fn a_snapshot_names_the_model_and_hashes_only_what_shows_and_says() {
 
     // A source line is not what a chapter shows or says.
     let mut same = base.clone();
-    same.0.chapters[0].script[0].place = Some("b.ts:40".into());
+    same.0.chapters[0].script[0].place = Some(at("b.ts", 40, 1));
     let next = snapshot_json("0.38.0", &[same]);
     assert_eq!(hashes(&next), (head.clone(), fingerprint.clone(), picture.clone(), items.clone()));
 
@@ -705,7 +705,7 @@ The teacher  chapter.ts
     ));
     let stills: Vec<_> = video.chapters[0].items.iter().map(|i| i.still.as_deref()).collect();
     assert_eq!(stills, [None, None, Some("L0012"), None, None, Some("L0022")]);
-    assert!(text.ends_with("\nv: 0 errors, 0 warnings, 0 open moves, 0 notes\n"));
+    assert!(text.ends_with("\nv: 0 errors, 0 warnings, 0 open moves, 0 notes"));
 }
 
 #[test]
@@ -737,7 +737,7 @@ fn a_finding_is_under_its_item_and_has_its_place_only_on_another_line() {
     ));
     // With no timing there is no pace.
     assert!(!text.contains("Pace"));
-    assert!(text.ends_with("\nv: 2 errors, 3 warnings, 0 open moves, 0 notes\n"));
+    assert!(text.ends_with("\nv: 2 errors, 3 warnings, 0 open moves, 0 notes"));
 }
 
 #[test]
