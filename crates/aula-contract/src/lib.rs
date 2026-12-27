@@ -17,7 +17,7 @@
 //! | `LiteStart` | The host | The lite player |
 //! | `PlayerMessage` | The player in a frame | The page of the host |
 //! | `PageMessage` | The page of the host | The player in a frame |
-//! | `AulaPlayer` | The npm package `@beff/aula-cli` | The host |
+//! | `PlayerList` | `aula player` | The host |
 //! | `aula_json::AulaJson` | The author of a project | The CLI and the host |
 //!
 //! # Change a record
@@ -52,6 +52,8 @@ pub const INSTALL_COMMAND: &str = "npx -y @beff/aula-cli@latest install";
 pub const HOST_FILE: &str = "aula-host.json";
 /// The folder of the player in a site. A path in it is of the player, and no path of a video is in it.
 pub const PLAYER_FOLDER: &str = "aula-npm/";
+/// The file of the [`PlayerList`], in the folder that `aula player` writes.
+pub const PLAYER_LIST: &str = "player.json";
 /// The folder of the speech in a store: in a host, and in the cache of the CLI. A file is the speech of a sentence,
 /// with the name [`speech_hash`]. No page reads it.
 pub const SPEECH_FOLDER: &str = "aula-speech/";
@@ -1001,24 +1003,15 @@ pub enum PageMessage {
     AulaTakesComment,
 }
 
-/// The field `aulaPlayer` of the package.json of `@beff/aula-cli`: the player that the package has.
-#[derive(Clone, Debug, Serialize, Deserialize, TS)]
-pub struct AulaPlayer {
-    /// The path of the page of the full player in `PLAYER_FOLDER`: a host shows it.
+/// The player of a version of aula: `aula player` writes it as [`PLAYER_LIST`], next to the files.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct PlayerList {
+    /// The path of the page of the full player.
     pub full: String,
-    /// The path of the page of the lite player in `PLAYER_FOLDER`.
+    /// The path of the page of the lite player.
     pub lite: String,
-    /// Each file, by its path in `PLAYER_FOLDER`.
-    pub files: BTreeMap<String, AulaPlayerFile>,
-}
-
-/// A file of the player.
-#[derive(Clone, Debug, Serialize, Deserialize, TS)]
-pub struct AulaPlayerFile {
-    /// The path from the root of the package. Two paths of the player can have the same file.
-    pub file: String,
-    /// The SHA-256 of its bytes, in lowercase hexadecimal.
-    pub sha256: String,
+    /// The path of each file, the two pages too.
+    pub files: Vec<String>,
 }
 
 #[cfg(test)]

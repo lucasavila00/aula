@@ -6,7 +6,6 @@ use std::time::Duration;
 use aula_diagnostic::causes;
 use reqwest::{Client, ClientBuilder, StatusCode};
 use serde::Deserialize;
-use serde::de::DeserializeOwned;
 use ssri::{Integrity, IntegrityChecker};
 use tokio::io::AsyncWriteExt as _;
 use url::Url;
@@ -15,11 +14,8 @@ use crate::{Failure, Install, REGISTRY};
 
 /// What the registry says of a version of a package.
 #[derive(Deserialize)]
-struct Published<T> {
+struct Published {
     dist: Dist,
-    /// The fields of its package.json.
-    #[serde(flatten)]
-    manifest: T,
 }
 
 #[derive(Deserialize)]
@@ -29,27 +25,27 @@ struct Dist {
 }
 
 /// Downloads the package `name` at the exact `version` to the new file `package.tgz` of `folder`, and checks the
-/// integrity that the registry gives. It gives the fields `T` of its package.json, and the file.
+/// integrity that the registry gives. It gives the file.
 ///
 /// # Errors
 ///
 /// The failure is of the project when npm does not have the version, or when it is not as the registry says.
-pub async fn package<T: DeserializeOwned>(
+pub async fn package(
     install: &Install,
     name: &str,
     version: &str,
     folder: &Path,
-) -> Result<(T, PathBuf), Failure> {
+) -> Result<PathBuf, Failure> {
     let (about, archive) = (folder.join("package.json"), folder.join("package.tgz"));
     download(&install.http, &at(install, &format!("{name}/{version}"))?, &about, |_| ()).await?;
     let id = format!("{name}@{version}");
-    let Published { dist, manifest } = serde_json::from_slice(&tokio::fs::read(about).await?)
+    let Published { dist } = serde_json::from_slice(&tokio::fs::read(about).await?)
         .map_err(|error| Failure::failed(format!("the package.json of {id} on npm: {error}")))?;
     let Some(path) = dist.tarball.strip_prefix(REGISTRY) else {
         return Err(Failure::failed(format!("{id} is not in {REGISTRY}")));
     };
     tarball(install, &at(install, path)?, dist.integrity, &id, &archive).await?;
-    Ok((manifest, archive))
+    Ok(archive)
 }
 
 /// The URL of `path` in the registry. Not `Url::join`: the path can be a whole URL.

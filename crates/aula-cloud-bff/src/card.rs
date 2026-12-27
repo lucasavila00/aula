@@ -101,7 +101,7 @@ pub async fn watch(
     let Some(video) = site.video(&linked.at.video) else {
         return Err(format!("the site {id} has no video {}", linked.at.video).into());
     };
-    let player = players::pages(&server.store.bucket, &video.aula).await?.lite;
+    let player = players::player(&server.store.bucket, &video.aula).await?.lite;
     let origin = &server.settings.app_url.url;
     let player = PLAYER_FILE.href(&PlayerPath { version: video.aula.clone(), path: player });
     let player = format!("{origin}{player}");

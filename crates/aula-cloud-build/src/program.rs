@@ -8,7 +8,6 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use flate2::read::MultiGzDecoder;
-use serde::de::IgnoredAny;
 use tar::Archive;
 use tempfile::TempDir;
 
@@ -46,8 +45,8 @@ pub async fn program(
 }
 
 async fn get(install: &Install, version: &str, work: &Work, folder: &Path) -> Result<(), Failure> {
-    let got = package::<IgnoredAny>(install, PACKAGE, version, work.path()).await;
-    let (_, archive) = got.map_err(|failure| match failure.state {
+    let got = package(install, PACKAGE, version, work.path()).await;
+    let archive = got.map_err(|failure| match failure.state {
         State::Failed => failure.within(format!("aula {version} has no program")),
         State::Stopped => failure,
     })?;

@@ -1,7 +1,7 @@
 // Builds what the happy path stories show of a real video, into `player-site/` (Git ignores it),
 // before the Storybook starts or builds:
 //
-// - `site/`: the site of `videos/` as `aula build` writes it, with the built player, and its host
+// - `site/`: the site of `videos/` as `aula build` writes it for a server, the player of `aula player`, and its host
 //   data (`aula-host.json`), as aula-cloud gives it (docs/contracts/build-play.md);
 // - `lists/`: the site of `videos/` for a static host, which also has the pages of the lists;
 // - `speech/`: the speech of its videos, from `aula narrate`. Each sentence is a file named by its hash, so a later
@@ -22,6 +22,7 @@ const OUT = fileURLToPath(new URL("player-site/", import.meta.url));
 /** The videos that the stories show (src/happy-path/data.ts). */
 const VIDEOS = fileURLToPath(new URL("videos/", import.meta.url));
 const SITE = path.join(OUT, "site");
+const PLAYER = path.join(SITE, "aula-npm");
 const SPEECH = path.join(OUT, "speech");
 const MIX = path.join(OUT, "mix");
 const METADATA = path.join(OUT, "metadata.json");
@@ -39,6 +40,8 @@ ${stdout}${stderr}`);
 
 mkdirSync(SPEECH, { recursive: true });
 aula("build", SITE, "--for-server", METADATA, "--thumbnails", path.join(OUT, "thumbnails"));
+rmSync(PLAYER, { recursive: true, force: true });
+aula("player", PLAYER);
 aula("build", path.join(OUT, "lists"));
 const built: BuildMetadata = JSON.parse(readFileSync(METADATA, "utf8"));
 if (built.result === "failed") throw new Error(built.errors.map(({ message }) => message).join("\n"));

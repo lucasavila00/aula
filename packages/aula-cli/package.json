@@ -30,7 +30,7 @@
     "access": "public"
   },
   "scripts": {
-    "build": "pnpm --filter @beff/aula-player build && node scripts/bundle.ts",
+    "build": "node scripts/bundle.ts",
     "build:bare": "node scripts/build-bare.ts",
     "typecheck": "tsc --noEmit -p . --incremental --tsBuildInfoFile node_modules/.cache/typecheck.tsbuildinfo",
     "prepack": "node ../dev-scripts/prepack.ts",

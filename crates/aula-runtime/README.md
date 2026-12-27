@@ -57,7 +57,7 @@ the message of an error and for the text of a diagnostic.
 | `highlight(code)` | Gives the lines of source code with their colours, for `m.Code`. The process compiles each grammar one time. |
 | `wasm(url)` | Gives the compiled WebAssembly module of a file of aula. The process compiles each file one time. |
 
-`aula narrate` and `aula install` run no JavaScript.
+`aula narrate`, `aula player` and `aula install` run no JavaScript.
 
 #### The files
 

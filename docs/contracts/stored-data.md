@@ -12,7 +12,7 @@ An aula-cloud install stores its data in a Postgres database, in an S3 bucket an
 | `<build id>` | The id of a build: `<project>@<commit>/<n>`. `<n>` is 1 for the first build of that commit, 2 for a retry, and so on. People and agents see `<main address>@<commit>/<n>`. | `6f1c2a0e-…@3f2a…/1` |
 | `<site id>` | The id of the site that a build made: the SHA-256 of `<build id>`, in lowercase base32 (52 characters). | `k3j…` |
 | `<aula version>` | The version of the aula CLI that made a site. It is the id of the player of the site. | `0.46.0` |
-| `<path>` | The path of a player file in `aula-npm/`. | `assets/index-3f9a1c2b.js` |
+| `<path>` | The path of a file of the player, in the folder that `aula player` writes. | `assets/index-3f9a1c2b.js` |
 | `<key>` | The key of a CDN file (`docs/contracts/cdn.md`). | `aula-ost/stems/major-125-pad-0-4c1e09ab.wav` |
 | `<hash>` | The SHA-256 of the bytes of a file: 64 lowercase hexadecimal characters. | `0a7f…` |
 | `<speech>` | The name of the speech of one sentence: 64 lowercase hexadecimal characters. | `77c1…` |
@@ -390,11 +390,11 @@ An object has only bytes. The database decides who gets it. A key never gets oth
 | --- | --- | --- |
 | `files/<hash>` | A file of a video, or its picture. Builds that make the same file share the object. | Before the rows of the site |
 | `logs/<hash>` | [The log of a build](#the-log-of-a-build). | After the end of the build |
-| `npm/<aula version>/<path>` | One file of the player of an aula version, from npm. | The first build of that version |
-| `npm/<aula version>.json` | The record of that player: a JSON object with two fields, `full` and `lite`, the `<path>` of the page of each player. If it exists, the complete player is there. | After all the files of the player |
+| `player/<aula version>/<path>` | One file of [the player of an aula version](build-play.md#the-player-of-a-version). | The first build of that version |
+| `player/<aula version>.json` | The list of the files of that player: a [`PlayerList`](../../crates/aula-contract/src/lib.rs), serde JSON. If it exists, all the files are there. | After all the files of the player |
 | `cdn/<key>` | A copy of a CDN file. | When the build needs it, or at the first request |
 
-The files of a site are 500 MB or less. The package of a player is 200 MB or less with no compression. A build over a limit fails.
+The files of a site are 500 MB or less. A build over the limit fails.
 
 A stop of the server before the rows leaves only objects that no row names.
 
@@ -435,7 +435,7 @@ Each build that makes a site gives it a new id. A publish of the same tree has t
 
 ### The stored JSON
 
-From aula v1, the type of a stored JSON gets only new fields that can be absent ([ADR 46](../adr/46-cloud-server.md#the-form-of-the-stored-json)). The rule is for `result` of `builds`, for `snapshot` and `starts` of `site_videos`, for `npm/<aula version>.json` and the lines of `logs/<hash>` of the bucket, and for each type in them. Some of these types are also in the metadata of `aula build`: `SnapshotVideo` and `Finding`. `Starts` is also in `mix.json`. The rule holds for them there too, also when the contract number changes. No type of a page of the web app is in this JSON.
+From aula v1, the type of a stored JSON gets only new fields that can be absent ([ADR 46](../adr/46-cloud-server.md#the-form-of-the-stored-json)). The rule is for `result` of `builds`, for `snapshot` and `starts` of `site_videos`, for `player/<aula version>.json` and the lines of `logs/<hash>` of the bucket, and for each type in them. Some of these types are also in the metadata of `aula build`: `SnapshotVideo` and `Finding`. `Starts` is also in `mix.json`. The rule holds for them there too, also when the contract number changes. No type of a page of the web app is in this JSON.
 
 ### The errors of a build
 

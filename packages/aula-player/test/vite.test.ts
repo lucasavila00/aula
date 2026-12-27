@@ -1,7 +1,7 @@
 // The chunks of the player build (vite.ts), from its manifest (`.vite/manifest.json` in
 // packages/aula-cli/web/site/, which `pnpm install` builds): only a page whose browser speaks
 // loads the voice, and the list of its files is complete. And the names of the built files:
-// the two pages of the player on npm and the licenses have the hash of their bytes. The files of
+// the two pages of the player for a host and the licenses have the hash of their bytes. The files of
 // `aula-npm/assets/` are in the test of the names of a site (packages/aula-cli/test/build.test.ts).
 import { createHash } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
@@ -59,7 +59,7 @@ test("no page loads the file of the dialogs at its start: it comes when the view
   }
 });
 
-test("the two pages of the player on npm and the licenses have the hash of their bytes in their names, and the build gives the names", () => {
+test("the two pages of the player for a host and the licenses have the hash of their bytes in their names, and the build gives the names", () => {
   const files = readdirSync(SITE, { recursive: true, withFileTypes: true })
     .filter((entry) => entry.isFile())
     .map((entry) => relative(SITE, join(entry.parentPath, entry.name)))
