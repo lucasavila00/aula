@@ -215,6 +215,8 @@ The builds and the exports together use at most `limits.maxMemoryGigabytes` x `l
 | 8 GiB | 2 | 2 |
 | 16 GiB | 2 | 4 |
 
+The git + build server does not start when `limits.maxMemoryGigabytes` x `limits.buildsAtOnce` is more than the memory of the server or of its container. The error in its log has the numbers.
+
 A run with less memory does less at the same time, so it is slower. These are measurements with 4 cores: a build of 27 short videos with no speech in the cache, and an export of a video of 8 minutes at 1080p and 60 fps.
 
 | `limits.maxMemoryGigabytes` | The build | Its most memory | The export | Its most memory |

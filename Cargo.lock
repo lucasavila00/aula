@@ -256,6 +256,7 @@ dependencies = [
  "aula-daemon",
  "aula-daemon-contract",
  "aula-diagnostic",
+ "aula-machine",
  "aula-runtime",
  "aula-site",
  "libmimalloc-sys",
@@ -355,6 +356,7 @@ dependencies = [
  "aula-contract",
  "aula-diagnostic",
  "aula-git-server",
+ "aula-machine",
  "aula-results",
  "aula-site",
  "axum",
@@ -435,6 +437,7 @@ dependencies = [
  "aula-command",
  "aula-contract",
  "aula-daemon-contract",
+ "aula-machine",
  "aula-mobject",
  "aula-results",
  "aula-runtime",
@@ -530,6 +533,13 @@ version = "0.1.0"
 dependencies = [
  "libm",
  "serde_json",
+]
+
+[[package]]
+name = "aula-machine"
+version = "0.1.0"
+dependencies = [
+ "sysinfo",
 ]
 
 [[package]]

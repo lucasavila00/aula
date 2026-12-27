@@ -12,9 +12,9 @@ use aula_runtime::{Disk, Env, Files, Host, MayFetch};
 use rustix::fs::Mode;
 use rustix::process::umask;
 
+use crate::Permissions;
 use crate::commands::{Commands, Writer, answer};
 use crate::permissions::refused;
-use crate::{Permissions, machine};
 
 /// The host of one command.
 pub struct Remote {
@@ -55,7 +55,7 @@ pub fn of(commands: &Commands, run: Run, client: Writer) -> io::Result<(Remote, 
             (Arc::clone(&disk) as _, disk)
         }
     };
-    let memory = machine::most_memory();
+    let memory = aula_machine::most_memory();
     let remote = Remote {
         env,
         umask: run.umask,
