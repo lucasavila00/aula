@@ -1,7 +1,8 @@
 //! The nodes of the graph of a video: the native work that needs a core and memory. [`VideoNode`] is the whole list, and each fact
 //! of a kind is a line of a `match` here. `cached-dag` runs them, and its README says how to build a graph.
 //!
-//! To add a node, add a variant with its inputs, and then a line to each `match` that the compiler shows.
+//! To add a node, add it to the list `nodes!` with its inputs and the type of its output, and then a line to each `match` that the
+//! compiler shows. `run!` runs a node.
 
 use std::any::Any;
 use std::future::Future;
@@ -72,20 +73,45 @@ pub struct Place {
     pub sentence: usize,
 }
 
-/// A node of the graph of a video, with its inputs.
-pub enum VideoNode {
+/// Writes [`VideoNode`] and [`Output`] from one list: each node with its inputs, and the type of its output after the `->`.
+macro_rules! nodes {
+    ($($(#[$doc:meta])* $node:ident { $($input:ident: $type:ty),* $(,)? } -> $output:ty,)*) => {
+        /// A node of the graph of a video, with its inputs.
+        pub enum VideoNode {
+            $($(#[$doc])* $node { $($input: $type),* },)*
+        }
+
+        /// The output of a [`VideoNode`], in the variant with the same name.
+        pub enum Output {
+            $($node($output),)*
+        }
+    };
+}
+
+/// Runs a node: `run!(runner, place, Mix { … })?` is the output of `Mix`. The output of another node is a defect of aula.
+macro_rules! run {
+    ($runner:expr, $place:expr, $node:ident $inputs:tt) => {
+        $runner.run($place, $crate::nodes::VideoNode::$node $inputs).await.map(|output| match output {
+            $crate::nodes::Output::$node(output) => output,
+            _ => unreachable!("the node {} gave the output of another node", stringify!($node)),
+        })
+    };
+}
+pub(crate) use run;
+
+nodes! {
     /// Reads a part of the script: the title or a chapter.
-    ReadScript { text: Arc<VideoText>, part: usize, lexicon: Arc<Lexicon> },
+    ReadScript { text: Arc<VideoText>, part: usize, lexicon: Arc<Lexicon> } -> Part,
     /// Predicts the time of a sentence.
-    Time { sentence: SpokenSentence },
+    Time { sentence: SpokenSentence } -> SentenceTime,
     /// Makes the speech of a sentence. The asset cache keeps it.
-    Speak { sentence: SpokenSentence },
+    Speak { sentence: SpokenSentence } -> SentenceSpeech,
     /// Makes the speech of a sentence, to measure it.
-    Measure { sentence: SpokenSentence },
+    Measure { sentence: SpokenSentence } -> SpokenSpeech,
     /// Reads the times of the cues of `chapter` from their stored speech.
-    StoredTimes { voice: StoredVoice, cues: Arc<Vec<Vec<Cue>>>, chapter: usize },
+    StoredTimes { voice: StoredVoice, cues: Arc<Vec<Vec<Cue>>>, chapter: usize } -> Vec<CueTime>,
     /// Draws a contact sheet and its pictures into the folder `out`.
-    Sheet { scene: Arc<Scene>, out: String, page: Sheet, guides: bool },
+    Sheet { scene: Arc<Scene>, out: String, page: Sheet, guides: bool } -> (),
     /// Mixes the final sound of the chapter `index` of `count`.
     Mix {
         bed: Option<Arc<Bed>>,
@@ -93,13 +119,13 @@ pub enum VideoNode {
         speech: Arc<Vec<CueSpeech>>,
         index: usize,
         count: usize,
-    },
+    } -> Vec<f32>,
     /// Reads the final sound of `chapter` from the files that a build saved.
-    SavedSound { folder: Folder, times: Arc<VideoTimes>, chapter: usize },
+    SavedSound { folder: Folder, times: Arc<VideoTimes>, chapter: usize } -> Vec<f32>,
     /// Makes the final sound of a chapter, and writes its saved files.
-    Save(Box<ChapterToSave>),
+    Save { chapter: Box<ChapterToSave> } -> Box<SavedChapter>,
     /// Looks if a clip has sound. `ffmpeg` has no argument.
-    Probe { ffmpeg: Command, file: String, picture: Option<String> },
+    Probe { ffmpeg: Command, file: String, picture: Option<String> } -> ClipFile,
     /// Makes the video of a chapter. `ffmpeg` has its arguments.
     Render {
         ffmpeg: Command,
@@ -107,21 +133,7 @@ pub enum VideoNode {
         chapter: ExportChapter,
         format: VideoFormat,
         did: Arc<dyn Fn(Did) + Send + Sync>,
-    },
-}
-
-/// The output of a [`VideoNode`].
-pub enum Output {
-    Script(Part),
-    Time(SentenceTime),
-    Speech(SentenceSpeech),
-    Measured(SpokenSpeech),
-    Times(Vec<CueTime>),
-    Sheet,
-    Sound(Vec<f32>),
-    Saved(Box<SavedChapter>),
-    Clip(ClipFile),
-    Video,
+    } -> (),
 }
 
 /// What each [`VideoNode`] of a run uses, and what is the same for all of them.
@@ -161,7 +173,9 @@ impl cached_dag::Node for VideoNode {
         match self {
             Self::ReadScript { .. } | Self::Time { .. } => "a check",
             Self::Probe { .. } | Self::Render { .. } => "the video of a chapter",
-            Self::Save(_) | Self::Mix { .. } | Self::SavedSound { .. } => "the sound of a chapter",
+            Self::Save { .. } | Self::Mix { .. } | Self::SavedSound { .. } => {
+                "the sound of a chapter"
+            }
             Self::Sheet { .. } => "a sheet of pictures",
             Self::Speak { .. } | Self::Measure { .. } | Self::StoredTimes { .. } => "a sentence",
         }
@@ -171,7 +185,7 @@ impl cached_dag::Node for VideoNode {
         let layer = match self {
             Self::ReadScript { .. } | Self::Time { .. } => Layer::Check,
             Self::Probe { .. } | Self::Render { .. } => Layer::Render,
-            Self::Save(_) => Layer::Save,
+            Self::Save { .. } => Layer::Save,
             Self::Mix { .. } | Self::SavedSound { .. } => Layer::Mix,
             Self::Sheet { .. } => Layer::Draw,
             Self::Speak { .. } | Self::Measure { .. } | Self::StoredTimes { .. } => Layer::Speech,
@@ -190,7 +204,7 @@ impl cached_dag::Node for VideoNode {
             Self::Sheet { .. } => PICTURES_MEMORY,
             Self::Mix { chapter, .. } => mix_memory(chapter.samples as u32),
             Self::SavedSound { times, chapter, .. } => mix_memory(times.chapters[*chapter].samples),
-            Self::Save(chapter) => mix_memory(chapter.samples_to_mix()),
+            Self::Save { chapter } => mix_memory(chapter.samples_to_mix()),
             Self::Probe { .. } => PROBE_MEMORY,
             Self::Render { format, .. } => clip_memory(*format),
         }
@@ -207,7 +221,7 @@ impl cached_dag::Node for VideoNode {
             | Self::Sheet { .. }
             | Self::Mix { .. }
             | Self::SavedSound { .. }
-            | Self::Save(_)
+            | Self::Save { .. }
             | Self::Probe { .. }
             | Self::Render { .. } => None,
         }
@@ -215,22 +229,23 @@ impl cached_dag::Node for VideoNode {
 
     fn bytes(output: &Output) -> Result<Vec<u8>, Failed> {
         match output {
-            Output::Speech(speech) => Ok(stored::bytes(speech)),
-            Output::Script(_)
+            Output::Speak(speech) => Ok(stored::bytes(speech)),
+            Output::ReadScript(_)
             | Output::Time(_)
-            | Output::Measured(_)
-            | Output::Times(_)
-            | Output::Sheet
-            | Output::Sound(_)
-            | Output::Saved(_)
-            | Output::Clip(_)
-            | Output::Video => Err(not_kept()),
+            | Output::Measure(_)
+            | Output::StoredTimes(_)
+            | Output::Sheet(())
+            | Output::Mix(_)
+            | Output::SavedSound(_)
+            | Output::Save(_)
+            | Output::Probe(_)
+            | Output::Render(()) => not_kept(),
         }
     }
 
     fn read(&self, bytes: &[u8]) -> Result<Output, Failed> {
         match self {
-            Self::Speak { .. } => Ok(Output::Speech(stored::read(bytes)?)),
+            Self::Speak { .. } => Ok(Output::Speak(stored::read(bytes)?)),
             Self::ReadScript { .. }
             | Self::Time { .. }
             | Self::Measure { .. }
@@ -238,9 +253,9 @@ impl cached_dag::Node for VideoNode {
             | Self::Sheet { .. }
             | Self::Mix { .. }
             | Self::SavedSound { .. }
-            | Self::Save(_)
+            | Self::Save { .. }
             | Self::Probe { .. }
-            | Self::Render { .. } => Err(not_kept()),
+            | Self::Render { .. } => not_kept(),
         }
     }
 
@@ -248,47 +263,43 @@ impl cached_dag::Node for VideoNode {
         Ok(match self {
             Self::ReadScript { text, part, lexicon } => {
                 let read = context.voice()?.reads(|reader| Ok(text.read(*part, lexicon, reader)));
-                Output::Script(read?)
+                Output::ReadScript(read?)
             }
             Self::Time { sentence } => Output::Time(context.voice()?.time(sentence)?),
-            Self::Speak { sentence } => Output::Speech(context.voice()?.speech(sentence)?.speech),
-            Self::Measure { sentence } => Output::Measured(context.voice()?.speech(sentence)?),
+            Self::Speak { sentence } => Output::Speak(context.voice()?.speech(sentence)?.speech),
+            Self::Measure { sentence } => Output::Measure(context.voice()?.speech(sentence)?),
             Self::StoredTimes { voice, cues, chapter } => {
-                Output::Times(voice.times(*chapter, &cues[*chapter])?)
+                Output::StoredTimes(voice.times(*chapter, &cues[*chapter])?)
             }
             Self::Sheet { scene, out, page, guides } => {
                 let project = &context.of_project()?.project;
                 let sheet = Pictures { scene, out, page, guides: *guides };
                 let stop = || context.stop.check();
                 pictures(&*context.files, sheet, |name| project.file(name), stop)?;
-                Output::Sheet
+                Output::Sheet(())
             }
             Self::Mix { bed, chapter, speech, index, count } => {
                 let sound = mixed(bed.as_deref(), chapter, speech, (*index, *count));
-                Output::Sound(sound.map_err(no_music)?)
+                Output::Mix(sound.map_err(no_music)?)
             }
             Self::SavedSound { folder, times, chapter } => {
-                Output::Sound(folder.sound(&times.chapters[*chapter])?)
+                Output::SavedSound(folder.sound(&times.chapters[*chapter])?)
             }
-            Self::Save(chapter) => Output::Saved(Box::new(chapter.save()?)),
+            Self::Save { chapter } => Output::Save(Box::new(chapter.save()?)),
             Self::Probe { ffmpeg, file, picture } => {
-                Output::Clip(probe(ffmpeg, &context.stop, file, picture.as_deref())?)
+                Output::Probe(probe(ffmpeg, &context.stop, file, picture.as_deref())?)
             }
             Self::Render { ffmpeg, scene, chapter, format, did } => {
                 render(ffmpeg, &context.stop, scene, chapter, *format, &**did)?;
-                Output::Video
+                Output::Render(())
             }
         })
     }
 }
 
-fn not_kept() -> Failed {
-    Failed::Isolate(defect(&"no file keeps the output of this VideoNode"))
-}
-
-/// The error of a [`VideoNode`] that gave the output of another kind.
-pub fn wrong_kind() -> Failed {
-    Failed::Isolate(defect(&"a VideoNode gave the output of another kind"))
+/// The runner asks only for the bytes of a node with a file.
+fn not_kept() -> ! {
+    unreachable!("no file keeps the output of this VideoNode")
 }
 
 /// The bytes in GB, for a person.

@@ -23,7 +23,7 @@ use crate::draw::{Encoder, Scene, clip, clip_memory, make_folder, write};
 use crate::ffmpeg::{Ran, Stop};
 use crate::host::{Failure, remove};
 use crate::kept::Kept;
-use crate::nodes::{MORE, Output, Place, Runner, VideoNode, too_large, wrong_kind};
+use crate::nodes::{MORE, Place, Runner, run, too_large};
 
 /// The arguments of an ffmpeg that writes only errors, and asks nothing.
 const QUIET: [&str; 5] = ["-hide_banner", "-loglevel", "error", "-nostdin", "-y"];
@@ -189,11 +189,8 @@ impl Mp4<'_> {
         let clips =
             in_order(film.clips.into_iter().enumerate().map(async |(at, (file, picture))| {
                 let place = Place { sentence: at, ..Place::default() };
-                let node = VideoNode::Probe { ffmpeg: ffmpeg.with(&[]).await?, file, picture };
-                match runner.run(place, node).await? {
-                    Output::Clip(clip) => Ok(clip),
-                    _ => Err(wrong_kind()),
-                }
+                let ffmpeg = ffmpeg.with(&[]).await?;
+                run!(runner, place, Probe { ffmpeg, file, picture })
             }));
         let clips = clips.await?;
         let plan = export_plan(
@@ -218,8 +215,7 @@ impl Mp4<'_> {
             command.args(&chapter.ffmpeg);
             let (scene, did) = (Arc::clone(scene), Arc::clone(did));
             let place = Place { chapter: at, ..Place::default() };
-            let node = VideoNode::Render { ffmpeg: command, scene, chapter, format, did };
-            runner.run(place, node).await
+            run!(runner, place, Render { ffmpeg: command, scene, chapter, format, did })
         });
         // The other programs end before the work folder goes.
         in_order(videos).await.inspect_err(|_| ffmpeg.stop.end())?;

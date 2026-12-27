@@ -281,7 +281,7 @@ the run, so it must not wait for memory, and nothing must wait for its memory.
 
 #### The order of the work
 
-A command is one future: the graph. A `VideoNode` is one call of `Runner::run`, and what it depends on is an `await` before that call.
+A command is one future: the graph. A `VideoNode` is one call of `run!`, and what it depends on is an `await` before that call.
 A piece that waits for other work, for a download or for the speech server has no place.
 
 `aula check`, `aula build` and `aula build-cloud` have one path (`src/checking/running.rs`): the check, the speech, and then all

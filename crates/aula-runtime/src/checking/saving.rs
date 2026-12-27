@@ -42,7 +42,7 @@ use crate::Files;
 use crate::chapters::{Failed, Steps};
 use crate::draw::{Scene, make_folder, write};
 use crate::host::Failure;
-use crate::nodes::{Layer, Output, Place, VideoNode, wrong_kind};
+use crate::nodes::{Layer, Place, run};
 use crate::run::Printed;
 
 /// The seconds of a scene of the texts of the slides that show one paragraph.
@@ -446,11 +446,8 @@ impl Checking {
         let (times, measured) = match voice.clone() {
             Some(voice) => {
                 let cues = Arc::clone(&video.cues);
-                let node = VideoNode::StoredTimes { voice, cues, chapter: index };
-                match self.runner.run(place, node).await? {
-                    Output::Times(times) => (times, vec![]),
-                    _ => return Err(wrong_kind()),
-                }
+                let times = run!(self.runner, place, StoredTimes { voice, cues, chapter: index });
+                (times?, vec![])
             }
             None => {
                 let new = |count| _ = more(&saving.sentences, count);
@@ -479,13 +476,10 @@ impl Checking {
         let (own, cues) = (Arc::clone(own), Arc::clone(&video.cues));
         let chapter =
             ChapterToSave { voice, measured, timeline, scene, bed, own, cues, index, count };
-        let saved = match self.runner.run(place, VideoNode::Save(Box::new(chapter))).await? {
-            Output::Saved(saved) => *saved,
-            _ => return Err(wrong_kind()),
-        };
+        let saved = run!(self.runner, place, Save { chapter: Box::new(chapter) })?;
         let done = more(&saving.saved, 1);
         self.told(format!("saved {done}/{} chapters", saving.chapters), false);
-        Ok(saved)
+        Ok(*saved)
     }
 
     /// The clips of `chapter`, copied into the files `own`.
