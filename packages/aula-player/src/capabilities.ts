@@ -7,36 +7,35 @@
 // a video.
 
 import type { Capabilities, Capability } from "@beff/diy";
-import type { NarrationLanguage } from "@beff/aula";
-import type { Assets, Either, Listing, NarrationCatalog, RunStorageCapability } from "aula-engine";
+import type { Assets, BedMix, Either, Listing, RunStorageCapability } from "aula-engine";
 import type { HttpCapability } from "aula-engine/capability";
-import type { SavedSite } from "aula-engine/contract";
-import type { HostedFile } from "aula-engine/site";
 import type { Crash } from "aula-ui/crash";
 import type { AssetStore } from "./asset-cache.ts";
 import type { Card, WebApp } from "./frame-host.ts";
 import type { PageModeSource } from "./page-mode.ts";
+import type { PageStart } from "./page-start.ts";
 import type { PlayerEventHandler } from "./player-events.ts";
 import type { SettingStore } from "./settings.ts";
 import type { FromProcessor, ToProcessor } from "./worklet.ts";
 
-/** The site for the app (`aula build`): its list, and the files of each video. */
+/** The music that the browser mixes under its voice. */
+export interface Music {
+  /** The absolute URL of each of its files, by its SHA-256. */
+  readonly stems: ReadonlyMap<string, string>;
+  /** Its mix, when the viewer picks none. */
+  readonly mix: BedMix;
+}
+
+/** The site for the app: its start, what it lists, and the files of its videos. */
 export interface FilesLike {
+  /** The start of the page. */
+  readonly start: PageStart;
   /** The bytes of the saved file `name` of a clip, or of the picture of a sound (`ClipTimes` of the times of a video). */
   clip(name: string): Promise<Either<unknown, Uint8Array>>;
-  /** The absolute URL of the site list. */
-  listUrl: string;
-  /** What the site lists (its title, its playlists and their videos), from the site list, so the
-   * list shows before the engine loads. */
+  /** What the site lists (its title, its playlists and their videos). */
   listing(): Promise<Listing>;
-  /** The voices and the saved files of each video (`savedSite` of src/host-data.ts): of the host data of the page, or of
-   * the data of the page. Host data that is not of the type rejects with its one line. */
-  saved(): Promise<SavedSite>;
-  /** The absolute URL of each hosted file of the site, by its SHA-256. */
-  hosted(): Promise<ReadonlyMap<string, string>>;
-  /** The engine's catalog (`SiteList.catalog` of aula-engine): the voices and the narration
-   * languages, for the page, which has no engine on its main thread. */
-  catalog(): Promise<NarrationCatalog>;
+  /** The music of the site. Null: the browser does not speak, and the sound of a video has its music. */
+  readonly music: (() => Promise<Music>) | null | undefined;
 }
 
 /** The module of an entry that provides `files`. */
@@ -170,16 +169,3 @@ export type PageIo =
   | SettingsCapability
   | ThreadCapability;
 export type PageCapabilities = Capabilities<PageIo>;
-
-/** What the page's data and the browser say of the site, read one time when the page opens
- * (`readSite` of src/page-data.ts). */
-export interface Site {
-  /** The language of the project (#1459): the text of the whole app is resolved from it. */
-  language: NarrationLanguage;
-  /** The voices and the saved files of each video. */
-  saved: SavedSite;
-  /** The weight file of the voice of the page. Null: the browser does not speak, and each sound is a file. */
-  weights: HostedFile | null | undefined;
-  /** The browser, for the bug report. */
-  browser: string;
-}

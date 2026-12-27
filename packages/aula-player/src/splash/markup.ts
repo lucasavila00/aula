@@ -17,7 +17,7 @@
 //   When React has rendered too, splash.ts removes `#splash` from the document;
 // - `data-failed`: a script of the page did not load. The box says it, with a button that loads the page again.
 
-import { MODE_FRAME } from "aula-engine/contract";
+import { MODE_FRAME, START_ID } from "aula-engine/contract";
 
 import { RELOAD_MARK } from "../reload-mark.ts";
 import { SETTINGS } from "../settings.ts";
@@ -75,7 +75,7 @@ ${LANGUAGE_STYLE}
  * not load, or a script that threw at once) sets `data-failed` on the splash: it says that the app did
  * not load, in place of a loading screen that waits for ever. A page that aula loads again (`RELOAD_MARK`)
  * says nothing: the reload stops its files.
- * The host of the player lite says in the start data (`fills` of `LiteStart`) whether the player fills its frame: the
+ * The host of the player lite says in the start of the player (`fills` of `Start`) whether the player fills its frame: the
  * root element gets `data-fills` (the variant `filled` of the stylesheet) before the first paint.
  * It is inline and classic, because the page's own script is the file that can be missing. */
 function splashScriptRun(
@@ -83,6 +83,7 @@ function splashScriptRun(
   modeFrame: string,
   modeKey: string,
   reloadMark: string,
+  startId: string,
 ): void {
   let mode = ["light", "dark"].find((one) => page.name === modeFrame + one);
   try {
@@ -108,14 +109,14 @@ function splashScriptRun(
     },
     true,
   );
-  const lite: unknown = JSON.parse(page.document.getElementById("aula-lite")?.textContent ?? "null");
-  if (typeof lite === "object" && lite != null && "fills" in lite)
-    page.document.documentElement.toggleAttribute("data-fills", lite.fills === true);
+  const start: unknown = JSON.parse(page.document.getElementById(startId)?.textContent ?? "null");
+  if (typeof start === "object" && start != null && "fills" in start)
+    page.document.documentElement.toggleAttribute("data-fills", start.fills === true);
 }
 
 /** The inline script. A page with no `kept` settings (the card:
  * an opaque origin has no `localStorage`) reads no kept mode: it has the browser's. */
 export function splashScript(kept: boolean): string {
   const store = kept ? "localStorage" : "{getItem:function(){return null}}";
-  return `(${splashScriptRun.toString()})({name:window.name,localStorage:${store},document:document,matchMedia:function(q){return matchMedia(q)},addEventListener:function(t,f,c){addEventListener(t,f,c)}},${JSON.stringify(MODE_FRAME)},${JSON.stringify(SETTINGS.mode.key)},${JSON.stringify(RELOAD_MARK)});`;
+  return `(${splashScriptRun.toString()})({name:window.name,localStorage:${store},document:document,matchMedia:function(q){return matchMedia(q)},addEventListener:function(t,f,c){addEventListener(t,f,c)}},${JSON.stringify(MODE_FRAME)},${JSON.stringify(SETTINGS.mode.key)},${JSON.stringify(RELOAD_MARK)},${JSON.stringify(START_ID)});`;
 }

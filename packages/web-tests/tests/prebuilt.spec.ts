@@ -7,7 +7,7 @@ import type { VideoTimes } from "aula-engine/contract";
 
 import { SPINNER_DELAY_MS } from "../../aula-player/src/splash/skeleton.ts";
 import { press, twiceSpeed } from "../controls.ts";
-import { FIRST_LOAD, FULL_PLAYER, playerChunk, PREBUILT_PLAYER, savedIn, withNoHash } from "../site-names.ts";
+import { FIRST_LOAD, FULL_PLAYER, playerChunk, pageDataIn, PREBUILT_PLAYER, withNoHash } from "../site-names.ts";
 import { partOf, sendFile, siteServer } from "../site-server.ts";
 import { PREBUILT_SITE } from "../sites.ts";
 import { test } from "../test.ts";
@@ -37,7 +37,7 @@ test("the page plays the saved scenes and sounds of the site, with no engine, no
   const times: VideoTimes = JSON.parse(readFileSync(join(folder, name), "utf8"));
   const sounds = times.chapters.flatMap(({ sound }) => (sound.kind === "saved" ? [sound.file] : []));
   expect(sounds).toHaveLength(times.chapters.length);
-  const [video] = Object.values(savedIn(PREBUILT_SITE).videos);
+  const [video] = Object.values(pageDataIn(PREBUILT_SITE).videos);
   if (video == null) throw new Error("the prebuilt site has no video");
   /** The scenes that the player shows: the thumbnail and the chapters. The site has the texts of the slides too. */
   const scenes = [video.thumbnail, ...times.chapters.map(({ scene }) => scene)].flatMap(({ scene, pictures }) =>

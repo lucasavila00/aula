@@ -6,7 +6,7 @@ import type { SavedScene, VideoTimes } from "aula-engine/contract";
 import { press } from "../controls.ts";
 import { fakeVoice, quietVoice } from "../fake-voice.ts";
 import { isSiteWeights } from "../hosts.ts";
-import { savedIn } from "../site-names.ts";
+import { pageDataIn } from "../site-names.ts";
 import { FIXTURES_SITE } from "../sites.ts";
 
 // The pages of the list of a library (#1642), on the site that `aula build` made of fixtures/ (an
@@ -151,7 +151,7 @@ test("the landing page and the page of a playlist draw every thumbnail from its 
       });
     }
   }
-  const { videos } = savedIn(FIXTURES_SITE);
+  const { videos } = pageDataIn(FIXTURES_SITE);
   const scenes = new Set(Object.values(videos).flatMap(({ thumbnail }) => namesOf(thumbnail)));
   expect(asked.size).toBeGreaterThan(1);
   expect([...asked].filter((name) => !scenes.has(name))).toEqual([]);
@@ -162,7 +162,7 @@ test("the player of one video loads the saved files of that video only", async (
   await page.goto("bank-funding-and-solvency/");
   await press(page.locator("main button.play"));
   await expect(page.locator("main")).toHaveAttribute("data-playback", "playing", { timeout: 60_000 });
-  const video = savedIn(FIXTURES_SITE).videos["bank-funding-and-solvency"];
+  const video = pageDataIn(FIXTURES_SITE).videos["bank-funding-and-solvency"];
   if (video == null) throw new Error("the site has no video bank-funding-and-solvency");
   const own = Object.values(video.times);
   const [name = ""] = own;

@@ -6,14 +6,12 @@
 use std::collections::HashSet;
 
 use aula_diagnostic::{Diagnostic, Location};
-use serde::Serialize;
-use ts_rs::TS;
 
 use crate::voices::{LANGUAGES, VOICES};
 use aula_cdn::HOSTED_ORIGIN;
 pub use aula_cdn::Pin;
 pub use aula_contract::NarrationLanguage;
-use aula_contract::PinnedFile;
+use aula_contract::{Gender, PinnedFile, PlayerVoice};
 
 /// The samples a second of each voice and of the mix (`aula-voice-tts`).
 pub const SAMPLE_RATE: u32 = aula_voice_tts::SAMPLE_RATE;
@@ -30,16 +28,6 @@ pub fn frame_seconds() -> f64 {
 /// The most words of one sentence: the limit of the speech server of aula-cloud, whose model takes 200
 /// tokens, 9 tokens for the longest word. A live voice has no limit.
 pub const SENTENCE_WORDS: usize = 22;
-
-/// The gender of a voice, for the dialog of the voices.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, TS)]
-#[serde(rename_all = "lowercase")]
-pub enum Gender {
-    /// A female voice.
-    Female,
-    /// A male voice.
-    Male,
-}
 
 /// The pinned file `pin` as a [`PinnedFile`]: its host is the origin of aula's host, the CDN
 /// folder and the prefix.
@@ -155,6 +143,14 @@ impl Voice {
     /// True when the voice speaks `language`: the language whose locales have its locale.
     pub fn speaks(&self, language: NarrationLanguage) -> bool {
         info(language).locales.contains(&self.locale)
+    }
+
+    /// What the player knows of the voice.
+    pub fn for_player(&self) -> PlayerVoice {
+        let Voice { id, name, locale, gender, description, .. } = *self;
+        let (id, name) = (id.to_owned(), name.to_owned());
+        let (locale, description) = (locale.to_owned(), description.to_owned());
+        PlayerVoice { id, name, locale, gender, description }
     }
 
     /// The files of the voice.

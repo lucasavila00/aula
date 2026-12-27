@@ -2,7 +2,7 @@
 // `aula build`, all at the same time. The `test` script runs it before `playwright test`, and CI
 // runs it in its own step, with the selected projects in the arguments: only the
 // sites that their groups read are built. The servers of playwright.config.ts only serve the
-// folders. Each site is built with `--copy-cdn`: it serves the voice and
+// folders. Each static site is built with `--copy-cdn`: it serves the voice and
 // music files from its own `aula-cdn/`, which `aula build` fills from the asset cache with the
 // product's download. So the web tests never download from the internet (#1530). A failed build
 // stops with its error and its exit code.
@@ -39,8 +39,8 @@ type Site = "pages" | "hosted" | "golden" | "fixtures" | "spanish" | "base" | "o
 /** The project of each site, and the arguments of `aula build` in it. */
 const BUILDS: readonly (readonly [Site, string, readonly string[]])[] = [
   ["pages", "fixtures/pages", [PAGES_SITE, "--copy-cdn"]],
-  ["hosted", "fixtures/pages", [HOSTED_SITE, "--copy-cdn", "--for-server", HOSTED_METADATA]],
-  ["golden", "fixtures", [GOLDEN_SITE, "--for-server", GOLDEN_METADATA]],
+  ["hosted", "fixtures/pages", [HOSTED_SITE, "--for-server"]],
+  ["golden", "fixtures", [GOLDEN_SITE, "--for-server"]],
   ["fixtures", "fixtures", [FIXTURES_SITE, "--copy-cdn"]],
   ["spanish", "fixtures/language-es", [SPANISH_SITE, "--copy-cdn"]],
   ["base", "fixtures/playlist", [BASE_SITE, "--base", BASE_PATH, "--copy-cdn"]],
@@ -79,7 +79,7 @@ const HOSTED: Readonly<Partial<Record<Site, readonly [string, string, number, st
   golden: [GOLDEN_METADATA, GOLDEN_SPEECH, 0.3, GOLDEN_MIX],
 };
 
-/** Builds a site. A host also puts the player in its site, and mixes the final sounds. */
+/** Builds a site. A host also gets the player, and mixes the final sounds. */
 const build = async ([site, project, args]: (typeof BUILDS)[number]): Promise<string | null | undefined> => {
   const failure = await aula(project, ["build", ...args]);
   const hosted = HOSTED[site];

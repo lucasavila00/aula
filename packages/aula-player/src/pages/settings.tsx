@@ -500,7 +500,7 @@ export function PlayerControls({ shell }: { shell: Pick<Shell, DialogsShell> }) 
       before.videoValues === after.videoValues &&
       before.dialog === after.dialog &&
       before.info === after.info &&
-      before.catalog === after.catalog,
+      before.offered === after.offered,
   });
   /** The menu or a dialog opened one time: the file of the dialogs loads, and stays. */
   const [wanted, setWanted] = useState(false);

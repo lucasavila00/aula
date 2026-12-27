@@ -1,9 +1,9 @@
-import { spokenBy } from "../fixtures/catalog.ts";
+import { spokenBy, voices } from "../fixtures/catalog.ts";
 import { afterEach, expect, test, vi } from "vitest";
 
 import { openPage, shown, type TestPage } from "../fixtures/page.ts";
 import { MENU_ROWS, readSettings, SETTINGS, type SettingStore, type Speed, VIDEO, viewer } from "../../src/settings.ts";
-import type { Offered } from "../../src/host-data.ts";
+import type { Offered } from "../../src/page-start.ts";
 import type { Outside } from "../../src/ui/edge.ts";
 import { uiStrings } from "../../src/ui-catalog/index.ts";
 import { isItem, ITEMS, type Panel, setting } from "../../src/ui/state.ts";
@@ -77,7 +77,7 @@ async function settingsPage(
 }
 
 /** The voices of a video that starts with Maeve. */
-const MAEVE: Offered = { initial: "phonon/maeve", voices: spokenBy("en") };
+const MAEVE: Offered = { initial: "phonon/maeve", voices: voices(spokenBy("en")) };
 
 /** The theme of a video with the default captions. */
 const THEME = {
@@ -451,7 +451,7 @@ test("the Narrator row shows the setting: 'Auto · <initial>', or the name of th
   shown(() => {
     page.send({
       type: "offer narrators",
-      offered: { initial: "aula/george", voices: ["aula/george", "phonon/zoey"] },
+      offered: { initial: "aula/george", voices: voices(["aula/george", "phonon/zoey"]) },
       narrator: VIDEO,
     });
   });

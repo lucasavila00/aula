@@ -17,8 +17,8 @@ import {
   type Page,
   type Request,
 } from "@playwright/test";
-import { faviconHref, type HostedFile, type SiteList, VIEWS } from "aula-engine";
-import type { FullStart } from "aula-engine/contract";
+import { faviconHref, type HostedFile, VIEWS } from "aula-engine";
+import type { Start, VideoTimes } from "aula-engine/contract";
 
 import {
   APP,
@@ -46,10 +46,9 @@ import { wrongHashes } from "../../aula-cli/test/fixtures/hashed-names.ts";
 import { copiedFixture } from "../../aula-cli/test/copied-fixture.ts";
 import { AULA } from "../../aula-cli/test/program.ts";
 import { expectPlayingVoice, press } from "../controls.ts";
-import { HOSTED_ORIGIN } from "../hosts.ts";
+import { CATALOG, HOSTED_ORIGIN } from "../hosts.ts";
 import { plays } from "../host-page.ts";
 import { rpc, showInHost } from "../mcp-host.ts";
-import { fixtureSiteList, listUrl } from "../site-names.ts";
 import { FIXTURES_SITE } from "../sites.ts";
 
 // aula-cloud end to end, as a company runs it (../cloud-setup.ts): the Docker images of the servers, with the
@@ -99,22 +98,16 @@ const GEORGE = { id: "aula/george", name: "George" } as const;
 /** The name of a file of `aula mix`. */
 const NAME = expect.stringMatching(/^[0-9a-f]{64}$/);
 
-/** The files of a video with the one prebuilt voice `voice`, as the page names them. */
-const savedBy = (voice: string) => ({
+/** What the start of the player says of the video two-columns with the one prebuilt voice `voice`. */
+const playerBy = (voice: string) => ({
+  id: "two-columns",
+  title: "Two Columns",
+  language: "en",
   narrator: voice,
-  voices: [voice],
+  voices: [expect.objectContaining({ id: voice })],
   thumbnail: { scene: { name: NAME, bytes: expect.any(Number) }, pictures: expect.any(Array) },
   times: { [voice]: NAME },
 });
-
-/** The host data (`aula-host.json`) of each site of the install, on both routes. */
-const HOST_DATA = {
-  app: APP,
-  saved: {
-    videos: expect.objectContaining({ "two-columns": savedBy(VOICE.id) }),
-    mixFolder: "aula-mix/",
-  },
-};
 
 /** The limits of the install of the long test: the test makes many builds and MCP calls. The step
  * of the limits fills the database up to them, with no restart of the server. */
@@ -186,38 +179,42 @@ async function openFile(url: string): Promise<Response> {
   return answer;
 }
 
-/** The start data of the page of a video, from its HTML. */
-function startOf(html: string): FullStart {
-  const json = /<script id="aula-full" type="application\/json">(.*?)<\/script>/s.exec(html)?.[1];
-  if (json == null) throw new Error(`the page has no start data: ${html.slice(0, 200)}`);
+/** Whether `request` is for a sound of a video: the player asks for a part of it, and for no other file in parts. */
+const isSound = (request: Request): boolean =>
+  /\/two-columns\/[0-9a-f]{64}$/.test(request.url()) && request.headers()["range"] != null;
+
+/** The start of the player in the page of a video, from its HTML. */
+function startOf(html: string): Start {
+  const json = /<script id="aula-start" type="application\/json">(.*?)<\/script>/s.exec(html)?.[1];
+  if (json == null) throw new Error(`the page has no start of the player: ${html.slice(0, 200)}`);
   return JSON.parse(json);
 }
 
-/** Checks each file of the site at `root`, read with `init`, from the page of its `video`: its name has the hash of its
- * content, and its `Cache-Control` is the one of its name (ADR 44). The server writes the pages: no cache keeps them. */
-async function servedNames(root: string, video: string, init: RequestInit): Promise<void> {
-  const caches: Record<string, string | null | undefined> = {};
-  const read = async (file: string): Promise<Buffer> => {
-    const answer = await fetch(`${root}${file}`, init);
-    expect(answer.status, file).toBe(200);
-    caches[file] = answer.headers.get("cache-control");
+/** Checks the pages of the views and each file of the video at `page`, read with `init`. The name of a file is the hash of its
+ * content, and a browser keeps it (ADR 44). The server writes the pages: no cache keeps them. */
+async function servedNames(page: string, init: RequestInit): Promise<void> {
+  const caches = new Map<string, string | null>();
+  const read = async (url: string): Promise<Buffer> => {
+    const answer = await fetch(url, init);
+    expect(answer.status, url).toBe(200);
+    caches.set(url, answer.headers.get("cache-control"));
     return Buffer.from(await answer.arrayBuffer());
   };
-  const { page } = startOf((await read(`${video}/`)).toString("utf8"));
-  const data = (await read(page)).toString("utf8");
-  const list = /"list":"([^"]+)"/.exec(data)?.[1] ?? "";
-  const siteList: SiteList = JSON.parse((await read(list)).toString("utf8"));
-  const videos = siteList.playlists.flatMap((playlist) => playlist.videos);
-  expect(videos.map((one) => one.id)).toEqual([video]);
-  for (const view of VIEWS) await read(`${video}/${view.path}`);
-  const files = new Map<string, Buffer>();
-  for (const file of [page, list]) files.set(file, await read(file));
-  expect(await wrongHashes(files)).toEqual([]);
-  expect(caches).toEqual(
-    Object.fromEntries(
-      Object.keys(caches).map((file) => [file, files.has(file) ? "private, max-age=31536000, immutable" : "no-store"]),
-    ),
-  );
+  for (const view of VIEWS) {
+    await read(`${page}${view.path}`);
+    expect(caches.get(`${page}${view.path}`)).toBe("no-store");
+  }
+  const { files, player } = startOf((await read(page)).toString("utf8"));
+  const names = Object.values(player.times);
+  const { chapters }: VideoTimes = JSON.parse((await read(`${files}${names[0] ?? ""}`)).toString("utf8"));
+  const scenes = [player.thumbnail, ...chapters.map(({ scene }) => scene)];
+  for (const { scene, pictures } of scenes) names.push(scene.name, ...pictures.map(({ name }) => name));
+  for (const { sound } of chapters) if (sound.kind === "saved") names.push(sound.file);
+  expect(names.length).toBeGreaterThan(3);
+  for (const name of names) {
+    expect(createHash("sha256").update(await read(`${files}${name}`)).digest("hex")).toBe(name);
+    expect(caches.get(`${files}${name}`)).toBe("private, max-age=31536000, immutable");
+  }
 }
 
 /** Makes the last yes of Keycloak one hour older for each sign-in: the server asks it again. */
@@ -251,25 +248,15 @@ async function frameUrlOf(link: string, session: string): Promise<string> {
   return frame;
 }
 
-/** The URL of the frame of the video at `link`, with the signed-in `session`, that of the data of its page, and what
- * reads a file of its site. */
-async function sitePage(
-  link: string,
-  session: string,
-): Promise<{ frame: string; page: string; get: (url: string) => Promise<string> }> {
+/** The URL of the frame of the video at `link`, with the signed-in `session`, and the start of its player. */
+async function videoPage(link: string, session: string): Promise<{ frame: string; start: Start }> {
   const frame = await frameUrlOf(link, session);
-  const get = async (url: string): Promise<string> =>
-    await (await fetch(url, { headers: { Cookie: `aula-session=${session}` } })).text();
-  const { site, page } = startOf(await get(frame));
-  return { frame, page: `${site}${page}`, get };
+  const page = await fetch(frame, { headers: { Cookie: `aula-session=${session}` } });
+  return { frame, start: startOf(await page.text()) };
 }
 
-/** The title of the video at `link`, from its site list, with the signed-in `session`. */
-async function title(link: string, session: string): Promise<string> {
-  const { page, get } = await sitePage(link, session);
-  const list: SiteList = JSON.parse(await get(await listUrl(page, get)));
-  return list.title;
-}
+/** The title of the video at `link` in its player, with the signed-in `session`. */
+const title = async (link: string, session: string): Promise<string> => (await videoPage(link, session)).start.player.title;
 
 /** The files of the repository in git, in the work tree of a clone. */
 const COLUMNS = "two-columns/index.ts";
@@ -333,7 +320,7 @@ function weightsOfFixtures(): HostedFile {
 
 /** The key of a CDN file of the voice `id`. */
 function keyOfVoice(id: string): string {
-  const file = fixtureSiteList().list.catalog.voices.find((one) => one.id === id)?.files[0];
+  const file = CATALOG.voices.find((one) => one.id === id)?.files[0];
   if (file == null) throw new Error(`the catalog has no file of the voice ${id}`);
   return keyOfHostedUrl(`${file.host}${file.name}`);
 }
@@ -1213,7 +1200,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     expect(target.status).toBe(200);
     // No kept setting: the player full of aula-cloud starts with the voice of the build (the
     // narrator of the page data), plays its sounds at once and downloads no voice model.
-    const soundRequest = page.waitForRequest(/\/aula-mix\/[0-9a-f]{64}$/, { timeout: 120_000 });
+    const soundRequest = page.waitForRequest((request) => isSound(request), { timeout: 120_000 });
     const pageRequests: string[] = [];
     const ask = (request: { url(): string }) => {
       pageRequests.push(request.url());
@@ -1261,36 +1248,37 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     const id = /\/s\/([a-z2-7]+)\//.exec(frame)?.[1] ?? "";
     expect(id).not.toBe("");
     site = id;
-    const videoPage = `${APP}/s/${id}/two-columns/`;
+    const videoUrl = `${APP}/s/${id}/two-columns/`;
     const headers = { Cookie: `aula-session=${session}` };
-    const start = startOf(await (await fetch(videoPage, { headers })).text());
-    const path = await listUrl(`${start.site}${start.page}`, async (url) => (await fetch(url, { headers })).text());
+    // The page has the start of the player: no other request says what the video is.
+    const start = startOf(await (await fetch(videoUrl, { headers })).text());
+    expect(start).toEqual({ app: APP, files: videoUrl, player: playerBy(VOICE.id) });
+    const path = `${videoUrl}${start.player.times[VOICE.id] ?? ""}`;
     const ranged = await fetch(path, { headers: { ...headers, Range: "bytes=0-99" } });
     expect(ranged.status).toBe(206);
     const full = Buffer.from(await (await fetch(path, { headers })).arrayBuffer());
     expect(ranged.headers.get("content-range")).toBe(`bytes 0-99/${String(full.length)}`);
     expect(Buffer.from(await ranged.arrayBuffer()).equals(full.subarray(0, 100))).toBe(true);
-    expect((await fetch(`${APP}/s/${id}/not-in-the-site`, { headers })).status).toBe(404);
-    // The build made every sound that its player asks for: a sound of no build is a 404.
-    expect((await fetch(`${APP}/s/${id}/aula-mix/${"0".repeat(64)}`, { headers })).status).toBe(404);
-    // The host data of the contract: the sounds in the site.
-    const host = await fetch(`${APP}/s/${id}/aula-host.json`, { headers });
-    expect(host.status).toBe(200);
-    expect(host.headers.get("cache-control")).toBe("no-store");
-    expect(await host.json()).toEqual(HOST_DATA);
-    // Only the videos have a page.
-    for (const root of ["", "index.html"]) {
-      expect((await fetch(`${APP}/s/${id}/${root}`, { headers })).status, root).toBe(404);
+    // A file is only at the URL of its video, and only the videos have a page.
+    for (const none of [
+      "",
+      "index.html",
+      "not-in-the-site",
+      `two-columns/${"0".repeat(64)}`,
+      path.slice(videoUrl.length),
+      `two-columns-short/${path.slice(videoUrl.length)}`,
+    ]) {
+      expect((await fetch(`${APP}/s/${id}/${none}`, { headers })).status, none).toBe(404);
     }
-    // The names and the cache headers of the site (ADR 44).
-    await servedNames(`${APP}/s/${id}/`, "two-columns", { headers });
+    // The names and the cache headers of the files (ADR 44).
+    await servedNames(videoUrl, { headers });
     const etag = (await fetch(path, { headers })).headers.get("etag") ?? "";
     expect((await fetch(path, { headers: { ...headers, "If-None-Match": etag } })).status).toBe(304);
     expect((await fetch(path, { headers: { "If-None-Match": etag } })).status).toBe(403);
-    expect((await fetch(videoPage)).status).toBe(403);
+    expect((await fetch(videoUrl)).status).toBe(403);
     // One hour later, the page that is open plays, and the web app and the client are signed in.
     await local.run(OLD_YES);
-    const opened = page.frames().find((one) => one.url() === videoPage);
+    const opened = page.frames().find((one) => one.url() === videoUrl);
     if (opened == null) throw new Error("the page has no frame of the video");
     // The page before the reload plays: wait for the new one, so that the click on Play is on it.
     const reloaded = page.waitForEvent("framenavigated", (one) => one === opened);
@@ -1320,18 +1308,15 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
 
   await step("a video in the voice of aula plays its sounds in the full player and in a card", async () => {
     const link = preview("george", "two-columns");
-    const { frame: videoPage, get } = await sitePage(link, session);
-    const host: unknown = JSON.parse(await get(new URL("../aula-host.json", videoPage).href));
-    expect(host).toMatchObject({
-      saved: { videos: { "two-columns": savedBy(GEORGE.id) } },
-    });
+    const { frame: videoUrl, start } = await videoPage(link, session);
+    expect(start.player).toEqual(playerBy(GEORGE.id));
     await page.goto(link);
     const full = page.frameLocator("iframe");
     await expect(full.locator("main")).toHaveAttribute("data-working", "false", { timeout: 120_000 });
     await expectPlayingVoice(page, `voice ${GEORGE.name}`, full, 120_000);
     // A voice that the browser kept from another video does not speak this one.
     const opened = (): Frame => {
-      const player = page.frames().find((one) => one.url() === videoPage);
+      const player = page.frames().find((one) => one.url() === videoUrl);
       if (player == null) throw new Error("the page has no frame of the video");
       return player;
     };
@@ -1363,8 +1348,8 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
   await step("the dialog has only the prebuilt voices, each one time, and a pick asks for its sounds", async () => {
     const link = preview("two-voices", "two-columns");
     const sounds: string[] = [];
-    const ask = (request: { url(): string }) => {
-      if (/\/aula-mix\/[0-9a-f]{64}$/.test(request.url())) sounds.push(request.url());
+    const ask = (request: Request) => {
+      if (isSound(request)) sounds.push(request.url());
     };
     await page.goto(link);
     const full = page.frameLocator("iframe");
@@ -1453,16 +1438,12 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       });
       expect(result["isError"], JSON.stringify(result)).not.toBe(true);
       const urls: unknown = result["structuredContent"];
-      // The lite start data of the contract: the site root of the card, the video and its page.
-      const start: unknown = Reflect.get(Object(urls), "start");
-      expect(start).toMatchObject({
-        video: "two-columns",
-        page: expect.stringMatching(/^two-columns\/page-[0-9a-f]{8}\.json$/),
-      });
-      const card = `${String(Reflect.get(Object(start), "site"))}${String(Reflect.get(Object(start), "page"))}`;
+      // The start of the player: the card has all that the page of the video has, with the files at a URL of its own.
+      const start: Start = Reflect.get(Object(urls), "start");
+      expect(start).toMatchObject({ app: APP, player: playerBy(VOICE.id) });
       const player = String(Reflect.get(Object(urls), "player"));
-      const root = String(Reflect.get(Object(start), "site"));
-      const token = new RegExp(`^${APP}/card/([\\w-]+\\.[\\w-]+)/s/${site}/$`).exec(root)?.[1] ?? "";
+      const { files } = start;
+      const token = new RegExp(`^${APP}/card/([\\w-]+\\.[\\w-]+)/s/${site}/two-columns/$`).exec(files)?.[1] ?? "";
       expect(token, "the card URL has a token").not.toBe("");
       expect(playerAulaOf(player), player).toBe(VERSION);
       // A video of another commit with the same aula has the same player URL: a browser
@@ -1479,17 +1460,10 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       const shared = await openFile(new URL(asset, player).href);
       expect(shared.headers.get("cache-control")).toBe("public, max-age=31536000, immutable");
       await shared.body?.cancel();
-      const list = await listUrl(card, async (url) => (await openFile(url)).text());
-      const listName = list.slice(`${root}two-columns/`.length);
-      const siteList: unknown = await (await openFile(list)).json();
-      expect(Reflect.get(Object(siteList), "title")).toBe("Two Columns");
-      expect(await (await openFile(`${APP}/card/${token}/s/${site}/aula-host.json`)).json()).toEqual(HOST_DATA);
       expect(sound).toMatch(/^[0-9a-f]{64}$/);
-      expect(
-        (await (await openFile(`${APP}/card/${token}/s/${site}/aula-mix/${sound}`)).arrayBuffer()).byteLength,
-      ).toBeGreaterThan(0);
+      expect((await (await openFile(`${files}${sound}`)).arrayBuffer()).byteLength).toBeGreaterThan(0);
       // The card has the files of the video, and no page.
-      expect((await fetch(`${root}two-columns/`)).status).toBe(404);
+      expect((await fetch(files)).status).toBe(404);
       expect((await fetch(`${APP}/aula-npm/${VERSION}/two-columns/index.html`)).status).toBe(404);
       // No other path serves the player or a CDN file: not /public/player/<version>/, and not /<key>.
       expect((await fetch(new URL(asset, `${APP}/public/player/${VERSION}/`))).status).toBe(404);
@@ -1519,15 +1493,15 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       const otherSite = signedToken({ ...good, site: "nosuchlinkxx" });
       const otherSignIn = signedToken({ ...good, sign_in: 1_000_000 });
       for (const bad of [changed, otherSite, otherSignIn]) {
-        const answer = await fetch(`${APP}/card/${bad}/s/${site}/two-columns/${listName}`, {
+        const answer = await fetch(`${APP}/card/${bad}/s/${site}/two-columns/${sound}`, {
           headers: { Origin: "null" },
         });
         expect(answer.status).toBe(403);
       }
       // A token that the tests sign for this site works: the 403s above come from their claims.
-      expect((await fetch(`${APP}/card/${signedToken(good)}/s/${site}/two-columns/${listName}`)).status).toBe(200);
+      expect((await fetch(`${APP}/card/${signedToken(good)}/s/${site}/two-columns/${sound}`)).status).toBe(200);
       // /s/<id>/ needs the cookie of the sign-in.
-      expect((await fetch(`${APP}/s/${site}/two-columns/${listName}`)).status).toBe(403);
+      expect((await fetch(`${APP}/s/${site}/two-columns/${sound}`)).status).toBe(403);
       // watch refuses a link that is not a video of the app.
       const other = "https://example.com/v/3q2-7wAAECk0NTY3ODkxMg";
       const refused = await tool(bearer, "watch", { link: other });
@@ -1757,7 +1731,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     // The card and its player made requests to the app only: the sounds of the
     // build, with no speech of a sentence and no stem of the music.
     expect(log.requests.filter((url) => !url.startsWith(`${APP}/`))).toEqual([]);
-    expect(log.requests.some((url) => /\/aula-mix\/[0-9a-f]{64}$/.test(url))).toBe(true);
+    expect(log.requests.some((url) => /\/two-columns\/[0-9a-f]{64}$/.test(url))).toBe(true);
     expect(log.requests.filter((url) => /\/aula-speech\/|\.wav$/.test(url))).toEqual([]);
     // No voice model file, and no chunk of the code that reads it.
     expect(
@@ -3944,7 +3918,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       // also for a site that does not exist.
       for (const path of [
         `/s/${site}/two-columns/`,
-        `/s/${site}/two-columns/site-0a1b2c3d.json`,
+        `/s/${site}/two-columns/${"0".repeat(64)}`,
         "/s/nosuchlinkxx/two-columns/",
       ]) {
         expect((await fetch(`${APP}${path}`)).status, path).toBe(403);

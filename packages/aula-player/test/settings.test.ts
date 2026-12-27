@@ -185,8 +185,8 @@ test("the volume parser takes a level from 0 to 1 and the mute; another value is
 test("the mix parser takes its shape, and ignores the fields that it does not know", () => {
   const loud = { ...MIX, underVoiceLu: 18, ducksDb: { ...MIX.ducksDb, bass: 0 } };
   expect(read(SETTINGS.mix, JSON.stringify({ ...loud, reverb: 1 })).value).toEqual(viewer(loud));
-  // The video's value of the mix is the catalog's mix.
-  expect(videoValues(null, "light", 1, CATALOG, null).mix).toEqual(MIX);
+  // The video's value of the mix is the mix of the site.
+  expect(videoValues(null, "light", 1, CATALOG.mix, null).mix).toEqual(MIX);
 });
 
 test("the mode parser takes light and dark; a value that does not parse is Auto, and its key stays", () => {
@@ -269,7 +269,7 @@ test("a setting with no key is the video's value; a pick keeps the viewer's valu
 });
 
 test("the video's value comes from the theme of the video: its captions (with their colours); the speed, the volume, the mark of the spoken word and the mix, with no field in the theme, are their defaults; the resolution's is the size of Auto; the mode's is the browser's mode", () => {
-  expect(videoValues(null, "light", 1, CATALOG, null)).toEqual({
+  expect(videoValues(null, "light", 1, CATALOG.mix, null)).toEqual({
     narrator: "",
     captions: { on: true, size: "medium" },
     captionColors: "white-on-dark",
@@ -283,7 +283,7 @@ test("the video's value comes from the theme of the video: its captions (with th
   const theme = {
     captions: { on: false, size: "large", colors: "yellow-on-dark" },
   } as const;
-  expect(videoValues(theme, "dark", 0.5, CATALOG, "phonon/maeve")).toEqual({
+  expect(videoValues(theme, "dark", 0.5, CATALOG.mix, "phonon/maeve")).toEqual({
     narrator: "phonon/maeve",
     captions: { on: false, size: "large" },
     captionColors: "yellow-on-dark",
@@ -295,8 +295,8 @@ test("the video's value comes from the theme of the video: its captions (with th
     mode: "dark",
   });
   // The value of a setting: the viewer's value, else the video's value.
-  expect(valueOf(VIDEO, videoValues(theme, "dark", 0.5, CATALOG, null).captions)).toEqual({ on: false, size: "large" });
-  expect(valueOf(viewer({ on: true, size: "small" }), videoValues(theme, "dark", 0.5, CATALOG, null).captions)).toEqual(
+  expect(valueOf(VIDEO, videoValues(theme, "dark", 0.5, CATALOG.mix, null).captions)).toEqual({ on: false, size: "large" });
+  expect(valueOf(viewer({ on: true, size: "small" }), videoValues(theme, "dark", 0.5, CATALOG.mix, null).captions)).toEqual(
     {
       on: true,
       size: "small",

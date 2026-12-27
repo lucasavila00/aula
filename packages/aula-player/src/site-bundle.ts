@@ -1,24 +1,19 @@
-// The files of the page: the site list at the site root and the clips of the videos, as `aula build` writes them (ADR 04).
-// The page's data names the site list
-// (`PageData.list`, src/page-data.ts): its name has the hash of its content, so a page never reads a
-// list of another build (#1314). The list is a `SiteList` of aula-engine: what the site lists (its
-// title, its playlists and their videos), the hosted files of the site and the catalog.
+// The files of the page (`FilesLike`): what the page lists, and the clips of its videos. `aula build` writes the site list of a
+// static site at its root (ADR 04), and the data of the page names it (`PageData.list`): its name has the hash of its content, so a
+// page never reads a list of another build (#1314). The page of a host lists its one video, from its start.
 //
-// The scenes, the times, the sounds and the clips of a video are saved files: the data of the page names their folder
-// (`FilesLike.saved`). The page finds a hosted file in the list (`hosted`), by its SHA-256: a site whose browser does not speak
-// lists none.
-//
-// The list comes from a host, so it is not data this build wrote: it is validated here, at the
+// The site list comes from a host, so it is not data this build wrote: it is validated here, at the
 // load boundary. A list that does not decode, or whose shape is not the shape this build reads,
 // is a file of the site that did not load (`FileError`).
 
 import { printErrors } from "@beff/client";
-import { Lazy, parseJson, settled } from "aula-engine";
-import type { SiteList } from "aula-engine";
+import { fault, Lazy, parseJson, settled } from "aula-engine";
+import type { Listing, SiteList } from "aula-engine";
 import { Parsers } from "aula-engine/parsers";
 import { FileError } from "aula-ui/crash";
 
 import type { FilesLike } from "./capabilities.ts";
+import type { PageStart } from "./page-start.ts";
 
 /** `bytes`, the list at `url`, decoded as the `SiteList` of this build
  * (`Parsers.SiteList` of aula-engine). Any other shape is a `FileError` with the
@@ -33,52 +28,46 @@ function decode(url: string, bytes: Uint8Array): SiteList {
   return decoded.data;
 }
 
-/** `site` with the one video `only`: its root is the video. */
-function siteOf(site: SiteList, only: string): SiteList {
-  for (const playlist of site.playlists) {
-    const video = playlist.videos.find(({ id }) => id === only);
-    if (video == null) continue;
-    return {
-      ...site,
-      root: "video",
-      title: video.title,
-      description: video.description,
-      playlists: [{ ...playlist, videos: [video] }],
-    };
-  }
-  throw new Error(`the site has no video ${only}`);
-}
+/** What the page of a host lists: its one video. The page has no list page, which shows the description of a video and the
+ * number of its chapters. */
+const listingOf = ({ videos }: PageStart): Listing => {
+  const [video] = Object.values(videos);
+  if (video == null) return fault("the start of the page has no video", "report it");
+  const { id, title } = video;
+  const listed = { id, title, description: null };
+  return { root: "video", title, description: null, playlists: [{ ...listed, videos: [{ ...listed, chapters: 0 }] }] };
+};
 
-/** The files of the site at `siteRoot`. `download` gets the bytes at a URL from the site root (an
- * HTTP error throws); `list` is the URL of the site list from the site root (`PageData.list`);
- * `saved` gives the voices and the saved files of each video;
- * `only` is the one video of the page (null: each video of the list). A hosted file's URL in the list is from the site root, or absolute. Each file is downloaded at most
- * one time; `await using` closes the downloads. */
+/** The files of the page with the start `start`. `download` gets the bytes at a URL (an HTTP error throws). `list` is the
+ * absolute URL of the site list of a static site: null on the page of a host. Each file is downloaded at most one time;
+ * `await using` closes the downloads. */
 export function siteFiles(
   download: (url: string) => Promise<Uint8Array>,
-  list: string,
-  siteRoot: URL,
-  saved: FilesLike["saved"],
-  only: string | null | undefined,
+  start: PageStart,
+  list: string | null | undefined,
 ): FilesLike & AsyncDisposable {
   const lazies = Lazy.scope();
-  const getSite = lazies.async(async () => {
-    const site = decode(new URL(list, siteRoot).href, await download(list));
-    const json = only == null ? site : siteOf(site, only);
-    const hosted = new Map(json.hosted.map((file) => [file.sha256, new URL(file.url, siteRoot).href]));
-    return { json, hosted };
-  });
-  const getClip = lazies.keyed(async (name: string) => download(`${(await saved()).mixFolder}${name}`));
+  const getClip = lazies.keyed((name: string) => download(`${start.files}${name}`));
+  const files = {
+    start,
+    clip: (name: string) => settled(getClip(name)),
+    [Symbol.asyncDispose]: () => lazies[Symbol.asyncDispose](),
+  };
+  if (list == null) return { ...files, listing: () => Promise.resolve(listingOf(start)), music: null };
+  const getSite = lazies.async(async () => decode(list, await download(list)));
   return {
-    listUrl: new URL(list, siteRoot).href,
-    clip: (name) => settled(getClip(name)),
+    ...files,
     listing: async () => {
-      const { root, title, description, playlists } = (await getSite()).json;
+      const { root, title, description, playlists } = await getSite();
       return { root, title, description, playlists };
     },
-    catalog: async () => (await getSite()).json.catalog,
-    saved,
-    hosted: async () => (await getSite()).hosted,
-    [Symbol.asyncDispose]: () => lazies[Symbol.asyncDispose](),
+    music:
+      start.live == null
+        ? null
+        : async () => {
+            const { hosted, mix } = await getSite();
+            // The list is at the root of the site.
+            return { stems: new Map(hosted.map((file) => [file.sha256, new URL(file.url, list).href])), mix };
+          },
   };
 }

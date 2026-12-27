@@ -1,20 +1,15 @@
-// The data of the page (`PageData` of crates/aula-site): `aula build` writes it in the
-// page's HTML, in the element `PAGE_DATA_ID` of aula-engine. On a host that writes the page it is a file of the site, and
-// the entry of the page puts it in that element (`putPageData`). It names the site list, the
-// language of the project and, when the browser speaks, the weight file of its live voice. The
+// The data of a page of a static site (`PageData` of crates/aula-site): `aula build` writes it in the
+// page's HTML, in the element `PAGE_DATA_ID` of aula-engine. It names the site list, the
+// language of the project, the videos and, when the browser speaks, the weight file of its live voice. The
 // page builds no path: it reads them here and in the site list (`SiteList`).
 //
 // The JSON of that element comes from the CLI, so it is data this build did not write: it is
 // parsed with `Parsers.PageData` of aula-engine, and a failure is one error of its failures.
 
-import type { SavedSite } from "aula-engine/contract";
 import { Parsers } from "aula-engine/parsers";
-import type { PageData, PageHost } from "aula-engine/site";
-import { fault, PAGE_DATA_ID, parseJson } from "aula-engine";
+import type { PageData } from "aula-engine/site";
+import { PAGE_DATA_ID, parseJson } from "aula-engine";
 import { printErrors } from "@beff/client";
-import type { Capabilities } from "@beff/diy";
-
-import type { DocumentCapability, PageCapability, Site } from "./capabilities.ts";
 
 /** The data of the page `document`, with the URL of the weight file absolute: a relative URL is resolved
  * against the page's base, so a worker can use it too. Call it when the page opens: its base is
@@ -34,27 +29,4 @@ export function pageData(document: {
   const { live, ...data } = parsed.data;
   if (live == null) return data;
   return { ...data, live: { ...live, url: new URL(live.url, document.baseURI).href } };
-}
-
-/** Puts the data `text` of the page of a video in the page `document`, and its language on the root element. A host gives
- * the text: a file of the site, which the start data names. The page of a host plays only files: other data is an error. */
-export function putPageData(
-  document: Pick<Document, "baseURI" | "documentElement" | "getElementById">,
-  text: string,
-): PageData & { readonly host: Extract<PageHost, { kind: "cloud" }> } {
-  const element =
-    document.getElementById(PAGE_DATA_ID) ?? fault(`the page has no element #${PAGE_DATA_ID}`, "report it");
-  element.textContent = text;
-  const { live, host, ...data } = pageData(document);
-  if (live != null || host.kind !== "cloud")
-    return fault("the data of the page is not of a page of a host", "build the video again");
-  document.documentElement.lang = data.language;
-  return { ...data, host };
-}
-
-/** What the page's data and the browser say of the site, read one time when the page opens. `saved` has the voices and the
- * files of its videos (`FilesLike.saved`). */
-export function readSite(capabilities: Capabilities<DocumentCapability | PageCapability>, saved: SavedSite): Site {
-  const { language, live } = pageData(capabilities.document);
-  return { language, saved, weights: live, browser: capabilities.page.userAgent };
 }

@@ -4,6 +4,7 @@ use aula_cloud_store::projects::ProjectId;
 use aula_cloud_store::records::published;
 use aula_cloud_store::sites::StoredFile;
 use aula_contract::{BuildPlaylist, BuildSite};
+use serde_json::Value;
 use sqlx::types::Json;
 
 use crate::server::Server;
@@ -27,8 +28,6 @@ pub struct SiteVideo {
     pub chapters: i64,
     /// Its length with its first narrator.
     pub seconds: f64,
-    /// The path of its page in the site.
-    pub page: String,
     /// The name of its picture in the bucket.
     pub picture: String,
     /// Its first narrator.
@@ -59,11 +58,11 @@ impl Site {
 }
 
 /// What the page of a video plays.
-pub struct VideoPage {
+pub struct Played {
     /// The version of its player.
     pub aula: String,
-    /// The path of its data in the site: `page` of the metadata file.
-    pub page: String,
+    /// `player` of a [`Start`](aula_contract::Start), as the CLI wrote it.
+    pub player: Value,
 }
 
 impl Server {
@@ -78,22 +77,26 @@ impl Server {
         };
         let videos = sqlx::query_as!(
             SiteVideo,
-            "SELECT video AS id, link_id, title, description, chapters, seconds, page, picture, narrator, voices, aula
+            "SELECT video AS id, link_id, title, description, chapters, seconds, picture, narrator, voices, aula
              FROM site_videos WHERE site = $1 ORDER BY place",
             id,
         );
         Ok(Some(Site { site, videos: videos.fetch_all(&self.store.database).await? }))
     }
 
-    /// The file `path` of the site `site`.
-    pub async fn site_file(&self, site: &str, path: &str) -> sqlx::Result<Option<StoredFile>> {
-        // Two videos that have the same path have the same file: a path of a folder is of one video, and the name of
-        // each other file is its hash.
+    /// The file `name` of the video `video` of the site `site`.
+    pub async fn video_file(
+        &self,
+        site: &str,
+        video: &str,
+        name: &str,
+    ) -> sqlx::Result<Option<StoredFile>> {
         let file = sqlx::query_scalar!(
-            r#"SELECT files -> $2 AS "file!: Json<StoredFile>" FROM site_videos
-               WHERE site = $1 AND files ? $2 LIMIT 1"#,
+            r#"SELECT files -> $3 AS "file!: Json<StoredFile>" FROM site_videos
+               WHERE site = $1 AND video = $2 AND files ? $3"#,
             site,
-            path,
+            video,
+            name,
         );
         Ok(file.fetch_optional(&self.store.database).await?.map(|Json(file)| file))
     }
@@ -127,13 +130,13 @@ impl Server {
     }
 
     /// What the page of the video `video` of the site `site` plays.
-    pub async fn video_page(&self, site: &str, video: &str) -> sqlx::Result<Option<VideoPage>> {
-        let page = sqlx::query_as!(
-            VideoPage,
-            "SELECT aula, page FROM site_videos WHERE site = $1 AND video = $2",
+    pub async fn played(&self, site: &str, video: &str) -> sqlx::Result<Option<Played>> {
+        let played = sqlx::query_as!(
+            Played,
+            "SELECT aula, player FROM site_videos WHERE site = $1 AND video = $2",
             site,
             video,
         );
-        page.fetch_optional(&self.store.database).await
+        played.fetch_optional(&self.store.database).await
     }
 }

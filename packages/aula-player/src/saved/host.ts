@@ -18,9 +18,10 @@ import {
   type Time,
 } from "aula-engine";
 import type { ClockCapability, HttpCapability } from "aula-engine/capability";
-import type { ChapterTimes, SavedSite, VideoFiles, VideoTimes } from "aula-engine/contract";
+import type { ChapterTimes, PlayerVideo, VideoTimes } from "aula-engine/contract";
 
 import { assetResponse, type AssetStore, checkedFile } from "../asset-cache.ts";
+import { type PageStart, videoOf } from "../page-start.ts";
 import {
   getScenesMemoized,
   slideChapter,
@@ -98,19 +99,20 @@ interface Open {
 
 /** What the videos have besides the bag. */
 export interface VideosOptions {
-  site: SavedSite;
+  /** The start of the page. */
+  start: PageStart;
   /** The voice of the page. Null: each sound is a file. */
   voice: Voice | null | undefined;
-  /** The absolute URL of each hosted file of the site (the stems of the music), by its SHA-256. */
-  hosted: ReadonlyMap<string, string>;
+  /** The absolute URL of each stem of the music, by its SHA-256. */
+  stems: ReadonlyMap<string, string>;
   /** Posts a message to the page. */
   post: (message: FromVideos, transfer: Transferable[]) => void;
 }
 
-/** The videos of `site`. Give it each message of the page. */
+/** The videos of the page. Give it each message of the page. */
 export function videosHost(
   capabilities: Capabilities<PaintIo>,
-  { site, voice, hosted, post }: VideosOptions,
+  { start, voice, stems, post }: VideosOptions,
 ): (message: ToVideos) => void {
   const states = statePost(post);
   /** The scenes of the last state that went to the page, by their numbers: the render task paints them. */
@@ -137,7 +139,7 @@ export function videosHost(
 
   /** The WAV file of a stem of the music. */
   const stem = (sha256: string): Promise<Uint8Array> => {
-    const url = hosted.get(sha256) ?? fault(`the site has no file of the music (${sha256})`, "build the site again");
+    const url = stems.get(sha256) ?? fault(`the site has no file of the music (${sha256})`, "build the site again");
     return checkedFile(
       capabilities.kept,
       url,
@@ -145,21 +147,18 @@ export function videosHost(
       sha256,
     );
   };
-  const videoOf = (name: string): VideoFiles =>
-    (Object.hasOwn(site.videos, name) ? site.videos[name] : null) ??
-    fault(`the page has no saved video ${name}`, "build the site again");
-  const voiceOf = (video: VideoFiles): string => picked ?? video.narrator;
+  const voiceOf = (video: PlayerVideo): string => picked ?? video.narrator;
   /** The times of the video `name` by the voice of the setting. */
   const timesOf = (name: string): Promise<TimesFile> => {
-    const video = videoOf(name);
+    const video = videoOf(start, name);
     const spoken = voiceOf(video);
     const file = video.times[spoken] ?? fault(`no times of ${name} by ${spoken}`, "build the site again");
-    return getTimesMemoized(capabilities, site.mixFolder, file);
+    return getTimesMemoized(capabilities, start.files, file);
   };
   /** The chapter `chapter` of the video `name`: 0 is the title card. */
   const chapterOf = async (name: string, chapter: number): Promise<ChapterTimes> =>
     (await timesOf(name)).times.chapters[chapter] ?? fault(`${name} has no chapter ${String(chapter)}`, "report it");
-  const read = (scene: ChapterTimes["scene"]): Promise<SceneFile> => readScene(capabilities, site.mixFolder, scene);
+  const read = (scene: ChapterTimes["scene"]): Promise<SceneFile> => readScene(capabilities, start.files, scene);
 
   /** Chapter `index` as the page shows it: loaded, held from the voice before, or not there. */
   const chapterNow = ({ loader, shown, times }: Open, index: number): LoadedChapter | null | undefined => {
@@ -232,7 +231,7 @@ export function videosHost(
   const load = async (): Promise<void> => {
     if (watched == null) return;
     const { name } = watched;
-    const spoken = voiceOf(videoOf(name));
+    const spoken = voiceOf(videoOf(start, name));
     if (open?.voice === spoken) {
       open.loader.place(position(open.video));
       changed();
@@ -256,8 +255,7 @@ export function videosHost(
     const tell = (): void => {
       if (number === loads) changed();
     };
-    const { mixFolder } = site;
-    const loader = videoLoader(capabilities, module, mixFolder, file, seconds, position(video), voice, stem, tell);
+    const loader = videoLoader(capabilities, module, start.files, file, seconds, position(video), voice, stem, tell);
     if (speed !== 1) loader.speed(speed);
     if (rate != null) loader.rate(rate);
     if (mix != null) loader.mix(mix);
@@ -286,7 +284,7 @@ export function videosHost(
 
   /** The scene of the thumbnail of a video, kept: the player and each box of a list that comes back into view use it. */
   const thumbnailOf = (name: string): Promise<SceneFile> =>
-    once(capabilities, `thumbnail:${name}`, () => read(videoOf(name).thumbnail));
+    once(capabilities, `thumbnail:${name}`, () => read(videoOf(start, name).thumbnail));
 
   /** Loads the thumbnail of the watched video `name` for the player. */
   const loadCover = async (name: string): Promise<void> => {

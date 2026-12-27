@@ -738,7 +738,7 @@ fn made(
     let failed = |failure: Failure| failure.message;
     let cwd = State::of(scope).host.env().cwd;
     // A server runs `aula mix` and `aula build --for-server` (docs/contracts/build-play.md).
-    if command.name == CommandName::Mix || command.for_server.is_some() {
+    if command.name == CommandName::Mix || command.for_server {
         State::of(scope).for_server();
     }
     if command.name == CommandName::Build
@@ -749,13 +749,12 @@ fn made(
     let exports = load(scope, entry)?;
     State::of(scope).show(Some("loading the project")).map_err(failed)?;
     if let Err(problems) = project::open(scope, folder, command.name, None).map_err(failed)? {
-        let ended = match &command.for_server {
-            None => Err(problems),
-            Some(file) => {
-                let state = State::of(scope);
-                Ok(building::refused(state, vec![], &resolve(&cwd, file), &problems, 0)
-                    .map_err(failed)?)
-            }
+        let ended = if command.for_server {
+            let out = resolve(&cwd, command.positional.first().map_or("", String::as_str));
+            let state = State::of(scope);
+            Ok(building::refused(state, vec![], &out, &problems, 0).map_err(failed)?)
+        } else {
+            Err(problems)
         };
         return Ok((ended, vec![]));
     }

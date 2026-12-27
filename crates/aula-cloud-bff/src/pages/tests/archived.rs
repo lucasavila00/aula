@@ -37,7 +37,7 @@ impl Install {
         let video = self.video("finance", "bonds").await;
         let link = json!({ "link": format!("http://app.test{video}") });
         let watched = self.tool_of(person, "watch", link).await;
-        watched["structuredContent"]["start"]["site"].as_str().unwrap().to_owned()
+        watched["structuredContent"]["start"]["files"].as_str().unwrap().to_owned()
     }
 
     async fn show_archived(&self, on: bool) {

@@ -3,14 +3,13 @@
 // render (render.ts) shows a state, and the loop (ui.ts) runs the effects through the edge
 // (edge.ts). No field of the state is read back from the DOM.
 
-import type { NarrationCatalog, NarrationLanguage } from "@beff/aula";
-import { catalogVoice } from "aula-engine";
+import type { NarrationLanguage } from "@beff/aula";
 import { uiStrings } from "../ui-catalog/index.ts";
 
 import type { BedMix, CaptionColors, CaptionSize } from "aula-engine";
 import type { PageMode } from "aula-engine/contract";
 import type { PlayerPage } from "../capabilities.ts";
-import type { Offered } from "../host-data.ts";
+import type { Offered } from "../page-start.ts";
 import type { KeptCaptions } from "../parsers.ts";
 import {
   type Choice,
@@ -18,6 +17,7 @@ import {
   MENU_OPTIONS,
   MENU_ROWS,
   type MenuRowId,
+  NO_MIX,
   type Resolution,
   RESOLUTION_OPTIONS,
   type SettingName,
@@ -113,9 +113,6 @@ export interface UiState {
   speaks: boolean;
   /** The player of the page. */
   page: PlayerPage;
-  /** The engine's catalog, from the site list: the names and the groups of the voices.
-   * Null before the app reads the site list. */
-  catalog: NarrationCatalog | null | undefined;
   /** The dialog of the voices shows. */
   dialog: boolean;
   /** The Info dialog shows: the versions of aula and aula-voice, and the commit (#1203). */
@@ -358,8 +355,8 @@ export type UiEvent =
   | { type: "offer narrators"; offered: Offered; narrator: Choice<string> }
   /** The kept settings, read one time at the start. */
   | { type: "kept"; settings: Choices }
-  /** The engine's catalog, from the site list. */
-  | { type: "catalog"; catalog: NarrationCatalog }
+  /** The mix of the music of the site, on a page whose browser speaks. */
+  | { type: "mix"; mix: BedMix }
   /** The video `name` plays, with the fields `theme` of its theme (null before its times came). */
   | { type: "video"; name: string; theme: VideoTheme | null | undefined }
   /** The time of the toast `id` ended. */
@@ -443,7 +440,6 @@ export interface Step {
 export function start(
   language: NarrationLanguage,
   page: PlayerPage,
-  catalog: NarrationCatalog | null | undefined,
   hostMode: boolean,
   speaks: boolean,
 ): UiState {
@@ -460,13 +456,12 @@ export function start(
       resolution: VIDEO,
       mode: VIDEO,
     },
-    videoValues: videoValues(null, SETTINGS_DEFAULTS.mode, SETTINGS_DEFAULTS.resolution, catalog, null),
+    videoValues: videoValues(null, SETTINGS_DEFAULTS.mode, SETTINGS_DEFAULTS.resolution, NO_MIX, null),
     language,
     offered: null,
     hostMode,
     speaks,
     page,
-    catalog,
     dialog: false,
     info: false,
     context: null,
@@ -829,10 +824,10 @@ function shortcut(state: UiState, key: Shortcut, at: number): Step {
   return { state: woken.state, effects: [...acted.effects, ...woken.effects] };
 }
 
-/** The name of the voice `id` in the menu and in the dialog of the voices: none before the app
- * has the catalog, which comes with the list of the videos. */
-export const shownName = (state: Pick<UiState, "catalog">, id: string): string =>
-  state.catalog == null ? "" : catalogVoice(state.catalog, id).name;
+/** The name of the voice `id` of the video in the menu and in the dialog of the voices: none before the page
+ * chose a video. */
+export const shownName = ({ offered }: Pick<UiState, "offered">, id: string): string =>
+  offered?.voices.find((voice) => voice.id === id)?.name ?? "";
 
 /** The viewer chose the voice `picked` for the video: the browser keeps it, and the video plays it. From the
  * pick to the first sound of the new voice, the player waits once, at its place. */
@@ -905,12 +900,8 @@ export function reduce(state: UiState, event: UiEvent): Step {
     case "kept":
       // The sound takes the kept volume.
       return { state: { ...state, settings: event.settings }, effects: [{ kind: "volume" }] };
-    case "catalog":
-      return same({
-        ...state,
-        catalog: event.catalog,
-        videoValues: { ...state.videoValues, mix: event.catalog.mix },
-      });
+    case "mix":
+      return same({ ...state, videoValues: { ...state.videoValues, mix: event.mix } });
     case "scheme":
       return same({ ...state, videoValues: { ...state.videoValues, mode: event.mode } });
     case "auto resolution":
@@ -927,7 +918,7 @@ export function reduce(state: UiState, event: UiEvent): Step {
                 event.theme,
                 state.videoValues.mode,
                 state.videoValues.resolution,
-                state.catalog,
+                state.videoValues.mix,
                 state.offered?.initial,
               ),
         video: { name: event.name, theme: event.theme },

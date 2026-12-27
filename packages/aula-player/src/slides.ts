@@ -32,13 +32,14 @@ import { SLIDE_MOVE_SECONDS, slideMoveTime, slideRefs, type SlideRef } from "./s
 import { getSideMemoized } from "./page-views.ts";
 import { DELAY } from "./playback.ts";
 import { paintSlide } from "./render/client.ts";
+import type { DocumentCapability } from "./capabilities.ts";
 import { getVideosMemoized, type VideosIo } from "./saved/page-videos.ts";
 import { type ChapterSlidesMeta, slideChapterKey } from "./saved/protocol.ts";
 import type { ToSlide } from "./render/protocol.ts";
 import type { Place } from "./route.ts";
 import { getSplashMemoized } from "./splash/splash.ts";
 
-type SlidesCapabilities = Capabilities<VideosIo>;
+type SlidesCapabilities = Capabilities<DocumentCapability | VideosIo>;
 
 /** What the slides view shows of the navigation. */
 interface SlidesState {

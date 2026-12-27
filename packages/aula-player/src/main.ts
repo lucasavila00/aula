@@ -1,6 +1,5 @@
-// The entry file of the player full, the page of `aula build` (ADR 04) and the page of a video on aula-cloud, whose
-// `aula-full` element has the start data (src/host-data.ts): the app with the files of the
-// site root (the site list and the saved files that the page's data names). The page is one app (#1281):
+// The entry file of the player full, the page of `aula build` (ADR 04) and the page of a video on aula-cloud. Its start says
+// which files it plays (src/page-start.ts). The page is one app (#1281):
 // its router (aula-player's src/pages/router.tsx) gives each view of each video its URL, and a move
 // between them does not load the page again, so the workers start one time.
 
@@ -10,8 +9,8 @@ import "virtual:polyfills";
 import { PAGE_DATA_ID, settled, VIDEO_PAGE_MARK } from "aula-engine";
 import { FileError } from "aula-ui/crash";
 
-import { fullStart, pageHost, savedSite } from "./host-data.ts";
-import { pageData, putPageData } from "./page-data.ts";
+import { hostedPage, hostedRoot, hostStart, staticPage } from "./page-start.ts";
+import { pageData } from "./page-data.ts";
 import { frameHost, webAppOf } from "./frame-host.ts";
 import { browserMode } from "./page-mode.ts";
 import type { PlayerEventHandler } from "./player-events.ts";
@@ -20,12 +19,14 @@ import { placeAt, siteRoot, startOf } from "./route.ts";
 import { createApp, type Platform } from "./services.ts";
 import { loadNewVersion, startsPlaying } from "./site-version.ts";
 
-/** The start data of a page that a host wrote: null on a static site. */
-const start = fullStart(document);
-// The site root, before the URL changes: a page of a video of a static site (`<video>/index.html`) has a
-// `<base href>` at the root. The downloads resolve against it, because the URL can change to a
-// video's.
-const root = start == null ? siteRoot(document) : new URL(start.site);
+/** What the host of the page wrote in it: null on a static site, whose data is in the page too. */
+const hosted = hostStart(document);
+// The root of the router, before the URL changes: a page of a video of a static site (`<video>/index.html`) has a
+// `<base href>` at the root.
+const root = hosted == null ? siteRoot(document) : new URL(hostedRoot(location.pathname, hosted.player.id), location.href);
+const start = hosted == null ? staticPage(pageData(document), document) : hostedPage(hosted);
+// The page of a host has no language of its own.
+document.documentElement.lang = start.language;
 /** The place where the first video starts, from the URL that the page opened with. */
 const at = startOf(location.search);
 
@@ -36,39 +37,26 @@ const download = async (url: URL): Promise<Response> => {
   if (!response.right.ok) throw new FileError(url.href, new Error(`HTTP ${String(response.right.status)}`));
   return response.right;
 };
-/** The web app of the host data, on aula-cloud: the page listens to it from now. */
-const webAppAt = webAppOf(window);
-const data =
-  start == null ? pageData(document) : putPageData(document, await (await download(new URL(start.page, root))).text());
-/** The host data of a site on aula-cloud, read one time now (src/host-data.ts). */
-const host =
-  data.host.kind === "cloud" ? pageHost(async (url) => (await download(url)).text(), data.host.data, root) : null;
 
 const files = siteFiles(
-  async (url) => new Uint8Array(await (await download(new URL(url, root))).arrayBuffer()),
-  // The name of the site list, from the page's data.
-  data.list,
-  root,
-  () => savedSite(data.host, host, root),
-  // A page on aula-cloud plays its one video: the web app around it has the lists.
-  data.host.kind === "cloud" ? data.host.video : null,
+  async (url) => new Uint8Array(await (await download(new URL(url))).arrayBuffer()),
+  start,
+  hosted == null ? new URL(pageData(document).list, root).href : null,
 );
 
 /** The handler of the events of the player, for the host of the site (ADR 43). */
-const handlerOf = async (): Promise<PlayerEventHandler | null | undefined> => {
-  if (host != null) return frameHost(window.parent, (await host).app);
-  if (data.host.kind === "static")
-    return ({ plays }) => loadNewVersion(window, { root: root.href, pageDataId: PAGE_DATA_ID }, plays);
-  return null;
-};
+const events: PlayerEventHandler =
+  hosted == null
+    ? ({ plays }) => loadNewVersion(window, { root: root.href, pageDataId: PAGE_DATA_ID }, plays)
+    : frameHost(window.parent, hosted.app);
 
 // The app reads no URL: it makes the bag of capabilities of the page, and starts at the place of the URL. The React part
 // of the page (src/pages/, with the router of the site) is not in the script of the page: the page of a
 // video loads it after its first picture.
 // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the window is the platform; its audio constructors take no null, the platform's callers pass null for absent options, which the constructors read as absent
 const platform = window as unknown as Platform;
-const webApp = host == null ? null : webAppAt(await host);
-const app = await createApp(platform, {
+const webApp = hosted == null ? null : webAppOf(window, hosted.app);
+const app = createApp(platform, {
   page: "full",
   files: { files: () => files },
   paintWorker: new URL(/* @vite-ignore */ AULA_FILE_PAINT_WORKER, import.meta.url),
@@ -78,7 +66,7 @@ const app = await createApp(platform, {
   settings: localStorage,
   // undefined when the page is not a secure context.
   caches: window.isSecureContext ? caches : null,
-  events: await handlerOf(),
+  events,
   webApp,
   mode: webApp?.mode ?? browserMode(window),
   react: async (shell) => (await import("./pages/site.tsx")).showPages(shell, root, window),

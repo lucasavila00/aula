@@ -9,7 +9,7 @@ use std::io;
 use std::os::unix::process::ExitStatusExt as _;
 use std::path::{Path, PathBuf};
 
-use aula_contract::{MIX_FILE, MissingSpeech, PLAYER_LIST, PlayerList, SiteMix};
+use aula_contract::{BUILD_FILE, MIX_FILE, MissingSpeech, PLAYER_LIST, PlayerList, SiteMix};
 use tokio::io::AsyncReadExt as _;
 use tokio::process::{ChildStderr, ChildStdout, Command};
 use url::Url;
@@ -21,10 +21,8 @@ use crate::{Failure, Install, Mixed, Say, Site, Step, Work};
 
 /// The folder of the project in the work folder.
 pub const PROJECT: &str = "project";
-/// The folder of the site in the project.
-pub const SITE: &str = "dist";
-/// The metadata file in the project.
-const METADATA: &str = "aula-build.json";
+/// The folder of the metadata file in the project.
+const BUILT: &str = "dist";
 /// The folder of `aula mix` in the project, with the speech and what the command makes of it.
 const MIX: &str = "aula-mix";
 /// The options of a command that runs the code of the videos. aula itself then limits its files, its addresses, its memory
@@ -47,21 +45,19 @@ pub async fn build(
     let new = [temp.clone(), cache.clone()];
     let from = project.to_owned();
     let ready = work.blocking(move || {
-        // The commit can have the files that the build makes, or links in their places.
-        for made in [SITE, METADATA] {
-            clear(&from.join(made))?;
-        }
+        // The commit can have it, or a link in its place.
+        clear(&from.join(BUILT))?;
         Ok(new.iter().try_for_each(fs::create_dir)?)
     });
     ready.await?;
-    let args = ["build", SITE, "--for-server", METADATA];
+    let args = ["build", BUILT, "--for-server"];
     let args = args.into_iter().chain(SANDBOX).map(OsString::from).chain(cloud(install));
     let name = Step::AulaBuild.name();
     let run = Run { name, program, folder: project, temp: &temp, cache: &cache };
     run.aula(&[work], args, pending(), say).await?;
     let from = project.to_owned();
     let metadata = work.blocking(move || {
-        let text = text(&from, METADATA).map_err(Read::none)?;
+        let text = text(&from.join(BUILT), BUILD_FILE).map_err(Read::none)?;
         Read::parse(&text.ok_or_else(|| Read::none("it is not there"))?)
     });
     metadata.await

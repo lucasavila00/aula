@@ -78,9 +78,9 @@ pub const OPTIONS: &[OptionRow] = &[
     },
     OptionRow {
         name: "--for-server",
-        value: Some("<file>"),
+        value: None,
         choices: &[],
-        about: "build: make the site for a server, and write its metadata to <file>. A check error goes in <file>, and the exit code is 0",
+        about: "build: write only <out>/aula-build.json, with what a server needs to know of the videos. A check error goes in this file, and the exit code is 0",
     },
     OptionRow {
         name: "--narrator-url",
@@ -233,14 +233,10 @@ pub const COMMANDS: &[CommandRow] = &[
     },
     CommandRow {
         name: CommandName::Build,
-        arguments: &[Argument {
-            name: "<out>",
-            repeated: false,
-            about: "the folder of the website",
-        }],
+        arguments: &[Argument { name: "<out>", repeated: false, about: "the output folder" }],
         options: &["--for-server", "--base", "--copy-cdn", "--prebuilt"],
         summary: "A website of the videos, as plain files for any static host.",
-        description: "A website of the videos: the files that the entry module imports with their packages, and the web app, as plain files in <out> for any static host. To show it on this machine, start a file server (`npx -y serve --listen 8000 <out>`), and give the person its address. After an edit, build again, and tell the person to load the page again. With --prebuilt, the command speaks each sentence that is not in the asset cache yet, mixes the final sound of each chapter, and the site has these sounds. The title is the title of the entry module. With --for-server <file>, it makes the site for a server, with no HTML pages and no player, and writes the metadata of the videos to <file>. A check error goes in <file>, and the exit code is then 0.",
+        description: "A website of the videos: the files that the entry module imports with their packages, and the web app, as plain files in <out> for any static host. To show it on this machine, start a file server (`npx -y serve --listen 8000 <out>`), and give the person its address. After an edit, build again, and tell the person to load the page again. With --prebuilt, the command speaks each sentence that is not in the asset cache yet, mixes the final sound of each chapter, and the site has these sounds. The title is the title of the entry module. With --for-server, it writes no website, but the file aula-build.json with what a server needs to know of the videos. A check error goes in this file, and the exit code is then 0.",
     },
     CommandRow {
         name: CommandName::Player,

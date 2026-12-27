@@ -44,7 +44,7 @@ import type { HeardPiece, Place, PlayedClip, VideoState } from "../src/saved/sta
 import { webAudio } from "../src/webaudio.ts";
 import { transferables } from "../src/workers/transfer.ts";
 import { FADE, type FromProcessor, type ToProcessor, Transport } from "../src/worklet.ts";
-import { dataDocument, syncChannel, unused } from "./fixtures/page-bag.ts";
+import { emptyDocument, FILES, syncChannel, unused } from "./fixtures/page-bag.ts";
 
 /** A worker thread that never answers: the videos of the test answer on their port instead. */
 const silentWorker = (): Worker =>
@@ -318,16 +318,9 @@ function setup(real?: Parts | null | undefined) {
     | ThreadCapability
   >({
     runStorage: memoryStorage(),
-    document: dataDocument("en"),
+    document: emptyDocument(),
     files: {
-      files: () => ({
-        clip: unused,
-        listUrl: "https://host.example/site/site-0123abcd.json",
-        listing: unused,
-        saved: () => Promise.resolve({ videos: {}, mixFolder: "aula-mix/" }),
-        hosted: unused,
-        catalog: unused,
-      }),
+      files: () => FILES,
     },
     thread: {
       start: silentWorker,

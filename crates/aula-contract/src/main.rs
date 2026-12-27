@@ -3,9 +3,8 @@
 //! packages/aula-engine.
 
 use aula_contract::{
-    BuildMetadata, CONTRACT, FullStart, HOST_FILE, HostData, LiteStart, MIX_FILE, MIX_FOLDER,
-    MODE_FRAME, MissingSpeech, PLAYER_FOLDER, PageMessage, PlayerMessage, SPEECH_FOLDER, SiteMix,
-    VideoTimes,
+    BUILD_FILE, BuildMetadata, CONTRACT, MIX_FILE, MIX_FOLDER, MODE_FRAME, MissingSpeech,
+    PLAYER_FOLDER, PageMessage, PlayerMessage, SPEECH_FOLDER, START_ID, SiteMix, Start, VideoTimes,
 };
 use aula_typescript::File;
 
@@ -15,9 +14,7 @@ fn main() {
     file.add::<MissingSpeech>();
     file.add::<SiteMix>();
     file.add::<VideoTimes>();
-    file.add::<HostData>();
-    file.add::<FullStart>();
-    file.add::<LiteStart>();
+    file.add::<Start>();
     file.add::<PlayerMessage>();
     file.add::<PageMessage>();
     file.constant(
@@ -25,7 +22,16 @@ fn main() {
         "The number of the contract of a build. A host accepts only its own number.",
         &CONTRACT,
     );
-    file.constant("HOST_FILE", "The file of the host data, at the root of a site.", &HOST_FILE);
+    file.constant(
+        "BUILD_FILE",
+        "The file that `aula build --for-server` writes, in its folder.",
+        &BUILD_FILE,
+    );
+    file.constant(
+        "START_ID",
+        "The id of the element with the start of a player, in the page that a host shows.",
+        &START_ID,
+    );
     file.constant("PLAYER_FOLDER", "The folder of the player in a site.", &PLAYER_FOLDER);
     file.constant(
         "SPEECH_FOLDER",

@@ -92,7 +92,7 @@ const screen = (name: string, children: string): HtmlTagDescriptor => ({
  * template with three slots (`{{aula:<name>}}`): its language, its title and its data, which a
  * host fills in each page it writes (`player_page` of aula-site). It carries the text of each
  * language, and shows the text of its `lang` (#1943). The player lite (`lite.html`,
- * src/main-lite.ts) fills its data itself, downloads no voice and keeps no setting: it has none of
+ * src/main-lite.ts) has no data element, downloads no voice and keeps no setting: it has none of
  * these two scripts, it has only the skeleton of its video box, and its script reads no kept mode. */
 function splash(): Plugin {
   return {
@@ -100,16 +100,16 @@ function splash(): Plugin {
     transformIndexHtml: async (_, context) => {
       const lite = context.filename.endsWith("/lite.html");
       return [
-        {
-          tag: "script",
-          attrs: { id: PAGE_DATA_ID, type: "application/json" },
-          children: "{{aula:data}}",
-          injectTo: "head-prepend",
-        },
         ...(lite
           ? []
           : [
-              // `hostPage` removes the first script, and `player_page` of aula-site keeps the second only in a page
+              {
+                tag: "script",
+                attrs: { id: PAGE_DATA_ID, type: "application/json" },
+                children: "{{aula:data}}",
+                injectTo: "head-prepend" as const,
+              },
+              // `hostPage` removes these scripts, and `player_page` of aula-site keeps the last one only in a page
               // whose browser speaks.
               {
                 tag: "script",
@@ -273,15 +273,15 @@ async function hashName(folder: string, name: string): Promise<string> {
 }
 
 /** The page of the player full that a host shows (`full.html`), from the page template `index`: the page of a
- * video whose sounds are files, with no slot. The host adds the element `aula-full` and a `<base>` (`PlayerList.full` of the contract), and
- * src/main.ts fills the data and the language. */
+ * video whose sounds are files, with no slot and no data element. The host adds the element `aula-start` and a `<base>` (`PlayerList.full` of the contract), and
+ * src/main.ts sets the language. */
 const hostPage = (index: string): string =>
   index
     .replace(
       /<(script|section)\b[^>]*\bdata-aula-(?:host="static"|voice|screen="(?:list|article|slides)")[^>]*>.*?<\/\1>/gs,
       "",
     )
-    .replace("{{aula:data}}", "")
+    .replace(`<script id="${PAGE_DATA_ID}" type="application/json">{{aula:data}}</script>`, "")
     .replace("{{aula:title}}", "aula")
     .replace('<html lang="{{aula:lang}}">', `<html ${VIDEO_PAGE_MARK} lang="en">`);
 

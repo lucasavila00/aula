@@ -5,8 +5,7 @@
 // views run on their real client of the videos and their real calls.
 
 import { Capabilities } from "@beff/diy";
-import type { NarrationLanguage } from "@beff/aula";
-import { memoryStorage, PAGE_DATA_ID } from "aula-engine";
+import { memoryStorage } from "aula-engine";
 import type { ParagraphTimes } from "aula-engine/contract";
 
 import type { FilesLike, PageCapabilities, PageIo } from "../../src/capabilities.ts";
@@ -106,22 +105,10 @@ function paintWorker(render: FakeRender): Worker {
   return worker as unknown as Worker;
 }
 
-/** The JSON of the page's data of a site in `language`. */
-export const pageDataJson = (language: NarrationLanguage): string =>
-  JSON.stringify({
-    list: "site.json",
-    language,
-    host: { kind: "static", version: "ab", saved: { videos: {}, mixFolder: "aula-mix/" } },
-  });
-
-/** A document with only the page's data of a site in `language`, and no splash. */
-export function dataDocument(language: NarrationLanguage): Document {
-  const document = {
-    baseURI: "https://host.example/site/",
-    getElementById: (id: string) => (id === PAGE_DATA_ID ? { textContent: pageDataJson(language) } : null),
-    querySelectorAll: () => [],
-  };
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the views read only the page's data and the splash, which it has not
+/** A document with no splash. */
+export function emptyDocument(): Document {
+  const document = { getElementById: () => null, querySelectorAll: () => [] };
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the views read only the splash, which it has not
   return document as unknown as Document;
 }
 
@@ -137,13 +124,11 @@ export interface FakePage {
 }
 
 /** The files of a site with no video. */
-const FILES: FilesLike = {
-  catalog: unused,
+export const FILES: FilesLike = {
+  start: { language: "en", files: "https://host.example/site/aula-mix/", videos: {}, live: null },
   listing: unused,
-  listUrl: "https://host.example/site/site-0123abcd.json",
   clip: unused,
-  hosted: unused,
-  saved: () => Promise.resolve({ videos: {}, mixFolder: "aula-mix/" }),
+  music: null,
 };
 
 /** The bag of a page with no video and no voice, whose videos and paint worker are `given`'s. */

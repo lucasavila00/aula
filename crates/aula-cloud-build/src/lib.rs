@@ -155,11 +155,9 @@ pub struct Commit<'a> {
     pub subject: &'a str,
 }
 
-/// The site of a commit, in the work folder.
+/// A commit whose build passed, in the work folder.
 #[derive(Debug)]
 pub struct Site {
-    /// The folder of the site.
-    pub folder: PathBuf,
     /// The metadata file.
     pub metadata: BuildBuilt,
     program: PathBuf,
@@ -227,8 +225,7 @@ async fn site(
     steps.phases(metadata.times());
     steps.warnings = metadata.take_warnings();
     let metadata = metadata.built(&version)?;
-    let folder = project.join(run::SITE);
-    Ok(Site { folder, metadata, program, work: work.clone() })
+    Ok(Site { metadata, program, work: work.clone() })
 }
 
 /// Writes the player of the aula version of `site` in the empty folder `folder`: the list of its files. It comes from the

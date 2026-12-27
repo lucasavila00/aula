@@ -322,9 +322,9 @@ impl Install {
             .await
             .unwrap();
         sqlx::query(
-            r#"INSERT INTO site_videos (site, project, video, place, title, chapters, seconds, page, picture, narrator,
+            r#"INSERT INTO site_videos (site, project, video, place, title, chapters, seconds, picture, narrator,
                  voices, aula, player, files, snapshot, starts, link_id)
-               VALUES ($1, $2, 'bonds', 0, 'Bonds', $3, $4, 'bonds/page-01234567.json', $5, 'nova', '{nova,dora}', '1.9.0',
+               VALUES ($1, $2, 'bonds', 0, 'Bonds', $3, $4, $5, 'nova', '{nova,dora}', '1.9.0',
                  '{ "of the player": "bonds" }', '{}', $6, $7, 'Ym9uZHMtYm9uZHMtYm9uZA')"#,
         )
         .bind(site)

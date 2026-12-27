@@ -6,20 +6,17 @@ import type { Capabilities } from "@beff/diy";
 import { fault, once, type RunStorageCapability } from "aula-engine";
 
 import type {
-  DocumentCapability,
   FilesCapability,
   PageAssetsCapability,
   PageCapability,
   ThreadCapability,
 } from "../capabilities.ts";
-import { pageData } from "../page-data.ts";
 import { getVoiceChannelMemoized } from "../voice/start.ts";
 import { getPaintWorkerMemoized } from "../workers/page-workers.ts";
 import { type Videos, videosClient } from "./client.ts";
 
 /** What the page gives the videos. */
 export type VideosIo =
-  | DocumentCapability
   | FilesCapability
   | PageAssetsCapability
   | PageCapability
@@ -30,15 +27,11 @@ export type VideosIo =
 export const getVideosMemoized = (capabilities: Capabilities<VideosIo>): Videos =>
   once(capabilities, "videos", () => {
     const channel = capabilities.page.channel();
-    const { live } = pageData(capabilities.document);
-    const voice = live == null ? null : getVoiceChannelMemoized(capabilities).port2;
+    const { start, music } = capabilities.files.files() ?? fault("the page has no files of a site", "report it");
+    const voice = start.live == null ? null : getVoiceChannelMemoized(capabilities).port2;
     const open = async (): Promise<void> => {
-      const files = capabilities.files.files() ?? fault("the page has no files of a site", "report it");
-      const [site, hosted] = await Promise.all([
-        files.saved(),
-        live == null ? new Map<string, string>() : files.hosted(),
-      ]);
-      await getPaintWorkerMemoized(capabilities).call("open", { port: channel.port1, site, voice, hosted });
+      const stems = (await music?.())?.stems ?? new Map<string, string>();
+      await getPaintWorkerMemoized(capabilities).call("open", { port: channel.port1, start, voice, stems });
     };
     void open();
     return videosClient(channel.port2);

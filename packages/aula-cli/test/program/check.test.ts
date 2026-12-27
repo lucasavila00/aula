@@ -234,8 +234,7 @@ test(
       exit 1
       "
     `);
-    const metadata = path.join(typed.out, "aula-build.json");
-    const { files, stderr } = await typed.run(["build", path.join(typed.out, "site"), "--for-server", metadata]);
+    const { files, stderr } = await typed.run(["build", typed.out, "--for-server"]);
     // The output has the errors also when the metadata file has them.
     expect(checked).toContain(stderr);
     expect(stderr).toContain("error[TS2551]: Property 'Sqare' does not exist");

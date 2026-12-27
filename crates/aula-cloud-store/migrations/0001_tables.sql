@@ -157,8 +157,6 @@ CREATE TABLE site_videos (
   chapters BIGINT NOT NULL,
   -- Its length with `narrator`.
   seconds DOUBLE PRECISION NOT NULL,
-  -- The path of the data of its page in the site: `<video>/page-<hash>.json`.
-  page TEXT NOT NULL,
   -- The name of its picture, `<SHA-256>.png`: the object `files/<picture>`.
   picture TEXT NOT NULL,
   -- Its first narrator, and each of its prebuilt voices.
@@ -166,9 +164,9 @@ CREATE TABLE site_videos (
   voices TEXT[] NOT NULL,
   -- The version of aula that made it, and so of its player.
   aula TEXT NOT NULL,
-  -- What its player reads of `aula-host.json`, as the CLI wrote it.
+  -- What its player needs to start, as `aula mix` wrote it: `player` of a `Start` of crates/aula-contract.
   player JSONB NOT NULL,
-  -- The JSON of its files: a `StoredFile` of ../src/sites.rs for each path in the site.
+  -- The JSON of its files: a `StoredFile` of ../src/sites.rs for each name. A name is the object `files/<name>`.
   files JSONB NOT NULL,
   -- What it says and shows: the JSON of a `SnapshotVideo` of crates/aula-contract. JSON and not JSONB: the servers only
   -- read it as a whole, and JSONB refuses the character NUL.

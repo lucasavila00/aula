@@ -28,7 +28,7 @@
 
 use std::collections::BTreeMap;
 
-use aula_contract::{BuildRoot, ChangeSpan, ChangeState, Finding, LiteStart};
+use aula_contract::{BuildRoot, ChangeSpan, ChangeState, Finding, Start};
 use aula_inertia::{Once, Props};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -1235,10 +1235,10 @@ data! {
         pub cards: Vec<Card>,
     }
     /// The `structuredContent` of the tool `watch`: the state of the build of a link. `player` is the URL of
-    /// the page of the lite player, and `start` its start data.
+    /// the page of the lite player, and `start` what it plays.
     #[serde(tag = "state")]
     pub enum Watched {
-        Ready { player: String, start: LiteStart, paragraphs: Vec<VideoParagraph> },
+        Ready { player: String, start: Box<Start>, paragraphs: Vec<VideoParagraph> },
         Loading,
         Error,
     }

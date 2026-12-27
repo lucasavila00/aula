@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import type { SiteList } from "aula-engine";
-import type { SavedSite } from "aula-engine/contract";
+import type { PageData } from "aula-engine/site";
 
 import { FIXTURES_SITE } from "./sites.ts";
 
@@ -37,23 +37,10 @@ export function fixtureSiteList(): { name: string; list: SiteList } {
   return { name, list: JSON.parse(readFileSync(join(FIXTURES_SITE, name), "utf8")) };
 }
 
-/** The saved files of the site in `folder`, from the data of its page. */
-export function savedIn(folder: string): SavedSite {
+/** The data of the root page of the site in `folder`. */
+export function pageDataIn(folder: string): PageData {
   const page = readFileSync(join(folder, "index.html"), "utf8");
-  const data: unknown = JSON.parse(
-    /<script id="aula-page" type="application\/json">(.*?)<\/script>/.exec(page)?.[1] ?? "",
-  );
-  return Reflect.get(Object(Reflect.get(Object(data), "host")), "saved");
-}
-
-/** Gets the text at a URL. */
-type Get = (url: string) => Promise<string>;
-
-/** The URL of the site list that the page of a video at `page` (`<site>/<video>/`) names. `get` reads a file of the site. */
-export async function listUrl(page: string, get: Get): Promise<string> {
-  const list = /"list":"([^"]+)"/.exec(await get(page))?.[1];
-  if (list == null) throw new Error(`the page ${page} names no site list`);
-  return new URL(`../${list}`, page).href;
+  return JSON.parse(/<script id="aula-page" type="application\/json">(.*?)<\/script>/.exec(page)?.[1] ?? "");
 }
 
 /** The files `asked` (paths on a host) with no hash in their names, each one time. */
