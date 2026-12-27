@@ -9,7 +9,6 @@ import type { Capabilities } from "@beff/diy";
 
 import { instantiate } from "./generated/aula.js";
 import type * as EngineExports from "./generated/interfaces/aula-engine-engine.js";
-import type * as MusicExports from "./generated/interfaces/aula-engine-music.js";
 import type * as SiteExports from "./generated/interfaces/aula-engine-site.js";
 import type * as TtsExports from "./generated/interfaces/aula-engine-tts.js";
 import { type EngineHost, engineHost } from "./host.ts";
@@ -45,8 +44,7 @@ interface CoreMemory {
 }
 
 /** The engine component: its functions (`engine`), the text and the times of the speech (`tts`,
- * `speech.rs` of the crate of the engine), the music bed (`music`, crates/aula-stage/src/music.rs) and
- * the paths of a site (`site`, the crate of the site paths). Each client is a new instance: two clients share no state. */
+ * `speech.rs` of the crate of the engine) and the paths of a site (`site`, the crate of the site paths). Each client is a new instance: two clients share no state. */
 export interface EngineClient {
   readonly engine: Omit<typeof EngineExports, keyof EngineClient["report"]>;
   /** Keeps `f`, a callback, for the engine: the id that a call of the engine takes. */
@@ -64,7 +62,6 @@ export interface EngineClient {
     at(placed: Diagnostic): Error;
   };
   readonly tts: typeof TtsExports;
-  readonly music: typeof MusicExports;
   readonly site: Omit<typeof SiteExports, "catalog">;
   /** The narration languages, the voices, the music library and the shared numbers. */
   readonly catalog: NarrationCatalog;
@@ -136,7 +133,6 @@ export async function engineClient(modules: EngineModules): Promise<EngineClient
     report: reporter.engine,
     stop,
     tts: surface(root.tts),
-    music: surface(root.music),
     site,
     // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- this engine wrote it from the Rust type that the TypeScript type comes from
     catalog: catalog.right as NarrationCatalog,

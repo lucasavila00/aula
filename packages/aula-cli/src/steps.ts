@@ -5,7 +5,6 @@
 import {
   checkFonts,
   checkLexicon,
-  checkNarrator,
   type LazyVideo,
   noticeText,
   projectFindings,
@@ -86,9 +85,8 @@ const placeOf = (definition: { readonly call: Error }, host: Host): Location => 
   return { file, line, col };
 };
 
-/** The findings of `project` that no chapter gives: those of its narrator, its fonts and its lexicon. */
+/** The findings of `project` that no chapter gives: those of its fonts and its lexicon. */
 const ownFindings = (project: ResolvedVideo, host: Host): Diagnostic[] => [
-  ...checkNarrator(project, { host }),
   ...checkFonts(project, { host }),
   ...checkLexicon(project, { host }),
 ];
@@ -152,7 +150,8 @@ export async function projectSteps(capabilities: StepCapabilities, declared: Dec
           playlist: each.playlist,
           place: placeOf(each, host),
           chapters: each.chapters.length,
-          voices: prebuiltVoices ?? [narrator],
+          narrator,
+          prebuiltVoices,
         };
       }),
     };
@@ -192,10 +191,13 @@ export async function projectSteps(capabilities: StepCapabilities, declared: Dec
     return { value: { _tag: "Right", right: { diagnostics: [], pictures } }, bytes };
   };
 
-  const rules = async ({ videos: ids, facts }: RulesStep): Promise<RuleFindings> => {
+  const rules = async ({ videos: checked, facts }: RulesStep): Promise<RuleFindings> => {
     const { videos } = valueOf(loaded);
     return {
-      playlist: playlistChecks(capabilities, ids.map(video), host),
+      playlist: playlistChecks(
+        checked.map(({ id, bed }) => ({ video: video(id), bed })),
+        host,
+      ),
       project: facts == null ? [] : await projectFindings(rulesOf(videos), declared.language, async () => facts),
     };
   };
@@ -211,7 +213,7 @@ export async function projectSteps(capabilities: StepCapabilities, declared: Dec
     }
     if (step.step === "rules") return { value: { _tag: "Right", right: await rules(step) } };
     const project = await withChapter(step.video, step.chapter);
-    const { value, bytes } = chapterStep(capabilities, project, step, host);
+    const { value, bytes } = chapterStep(project, step, host);
     return { value: { _tag: "Right", right: value }, bytes };
   };
 

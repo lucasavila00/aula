@@ -12,7 +12,7 @@
 //
 // `pnpm test` runs it with the narration tests.
 
-import { fault, Lazy, type ScriptCue, stackFrames, videoText } from "aula-engine";
+import { fault, Lazy, stackFrames, videoText } from "aula-engine";
 import { BrowserVoice } from "aula-engine/browser-voice";
 import {
   AulaChapter,
@@ -32,7 +32,15 @@ import { expect, test } from "vitest";
 import { programSpeech, savedSentences } from "./program-voice.ts";
 import { EN, lazy, resolvedVideo } from "@beff/aula/test";
 import { spokenSamples } from "./test-inputs.ts";
-import { cueSpeech, narratedChapter, narrationScript, pageEngine, voiceWeights } from "aula-engine/test";
+import {
+  type Cue,
+  cueSpeech,
+  narratedChapter,
+  narratedChapters,
+  narrationScript,
+  pageEngine,
+  voiceWeights,
+} from "aula-engine/test";
 
 /** The root bag of the tests. */
 const tested = await pageEngine();
@@ -97,14 +105,14 @@ const plainVoice = async (language: NarrationLanguage): Promise<BrowserVoice> =>
   BrowserVoice.load(tested, withoutEqualizer(await voiceWeights(language)));
 
 /** A cue of one paragraph that says `sentences`, with a second between them. */
-function cueOf(sentences: readonly string[]): ScriptCue {
+function cueOf(sentences: readonly string[]): Cue {
   const words = sentences.map((sentence) => sentence.split(" "));
   const starts = words.map((_, i) => words.slice(0, i).flat().length);
   return {
     text: sentences.join(" "),
     words: words.flat(),
     plain: words.flat(),
-    sentences: Uint32Array.from(starts),
+    sentences: starts,
     sentencePause: 1,
     kind: "paragraph",
     pause: 0,
@@ -156,9 +164,8 @@ test(
     // Two sentences with soft onsets: the wait placement is the same for every sentence.
     const cues = SENTENCES.en.slice(0, 2).map((second) => cueOf(["It runs.", second]));
     const speak = await programSpeech(tested, "en", cues);
-    for (const cue of cues) {
-      const speech = await cueSpeech(tested, cue, speak);
-      const narrated = narratedChapter(tested, [cue], [speech]);
+    const said = cues.map(async (cue) => ({ cues: [cue], speeches: [await cueSpeech(tested, cue, speak)] }));
+    for (const narrated of narratedChapters(tested, await Promise.all(said))) {
       const { narration } = narrated;
       const samples = spokenSamples(narrated);
       const start = narration.cues[0]?.sentences[1];

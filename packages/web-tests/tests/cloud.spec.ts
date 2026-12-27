@@ -1106,7 +1106,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       ).status,
     ).toBe(404);
     expect(await listed("finance", "other-language")).toMatch(
-      /theme\.narration\.prebuiltVoices: "aula\/dora-pt" cannot speak a en video\s+fix: give a voice of en: "aula\/george", /,
+      /theme\.narration\.prebuiltVoices: "aula\/dora-pt" cannot speak a en video\s+fix: give a voice of en: aula\/george, /,
     );
     const noCloud = await listed("finance", "no-cloud");
     expect(noCloud).toContain('aula.json has no cloud: set "cloud": "');

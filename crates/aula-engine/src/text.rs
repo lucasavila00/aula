@@ -1,51 +1,14 @@
-//! The text rules: the narration of a chapter and its estimate.
+//! The text rules: the estimated narration of a chapter.
 
 use aula_narration::lexicon::FrontEnd;
 use aula_script::narration;
 
-use crate::bindings::aula::engine::types::{ChapterText, Diagnostic};
-use crate::bindings::exports::aula::engine::engine::{CueKind, Narration, ScriptCue, SpokenCue};
+use crate::bindings::aula::engine::types::ChapterText;
+use crate::bindings::exports::aula::engine::engine::Narration;
 use crate::convert::{chapter_text, narration_record};
 
 fn texts(t: Vec<ChapterText>) -> Vec<aula_stage::ChapterText> {
     t.into_iter().map(chapter_text).collect()
-}
-
-/// The engine form of a script cue.
-fn line(c: ScriptCue) -> narration::Line {
-    narration::Line {
-        text: c.text,
-        words: c.words,
-        kind: match c.kind {
-            CueKind::Title => narration::Kind::Title,
-            CueKind::Heading => narration::Kind::Heading,
-            CueKind::Paragraph => narration::Kind::Paragraph,
-        },
-        place: c.place,
-        pause: c.pause,
-        sentences: c.sentences.into_iter().map(|i| i as usize).collect(),
-        sentence_pause: c.sentence_pause,
-    }
-}
-
-/// The narration of a chapter from its script cues and the speech of each cue.
-pub(crate) fn chapter_narration(
-    cues: Vec<ScriptCue>,
-    spoken: Vec<SpokenCue>,
-    sample_rate: f64,
-) -> Result<Narration, Diagnostic> {
-    if spoken.len() != cues.len() {
-        return Err(crate::convert::err_code(
-            format!("{} speeches for {} cues", spoken.len(), cues.len()),
-            None,
-            "narration-speech-mismatch",
-        ));
-    }
-    let lines: Vec<narration::Line> = cues.into_iter().map(line).collect();
-    let spoken: Vec<narration::Spoken> = spoken.into_iter().map(spoken_cue).collect();
-    narration::narration(&lines, &spoken, sample_rate)
-        .map(narration_record)
-        .map_err(|message| crate::convert::err_code(message, None, "narration-error"))
 }
 
 /// The estimated narration of each chapter of a video, the title card first, from its written texts.
@@ -64,19 +27,4 @@ pub(crate) fn estimate_narration(
         .iter()
         .map(|lines| narration_record(estimate(lines)))
         .collect()
-}
-
-/// Samples of a list from WIT.
-fn samples(x: Vec<u32>) -> Vec<i64> {
-    x.into_iter().map(i64::from).collect()
-}
-
-/// The engine's form of a spoken cue.
-pub(crate) fn spoken_cue(s: SpokenCue) -> narration::Spoken {
-    narration::Spoken {
-        samples: s.samples.into(),
-        words: s.words.map(samples),
-        sentences: s.sentences.map(samples),
-        spoken: s.spoken.map(|n| n as usize),
-    }
 }

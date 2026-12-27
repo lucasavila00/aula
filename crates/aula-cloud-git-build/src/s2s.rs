@@ -164,7 +164,7 @@ impl Host for Git {
     }
 
     async fn pushed(&self, push: Push) -> Vec<String> {
-        // Git has the commit: the push passed. The start of the server or Retry does what this did not.
+        // Git has the commit: the push passed. The check of the server (`checks.rs`) does what this did not.
         self.0.pushed(&push).await.unwrap_or_else(|failure| {
             eprintln!("aula-cloud error: the push to {}: {}", push.repository, causes(&*failure));
             Vec::new()

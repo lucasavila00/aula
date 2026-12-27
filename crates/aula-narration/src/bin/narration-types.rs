@@ -17,6 +17,7 @@ fn main() {
   ChapterText as WrittenChapter,
   Diagnostic,
   Location,
-} from \"./interfaces/aula-engine-types.js\";\n";
+} from \"./interfaces/aula-engine-types.js\";
+import type { Narration } from \"./interfaces/aula-engine-engine.js\";\n";
     print!("{}", file.text("aula-narration", imports));
 }

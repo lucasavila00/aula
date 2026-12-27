@@ -25,7 +25,7 @@ const STEPS: &str = r#"
         const own = {
             list: () => right({
                 root: 'playlist', title: '', playlists: [{ id: 'all', title: '' }],
-                videos: ids.map((id) => ({ id, linkId: null, playlist: 'all', place, chapters: 1, voices: [] })),
+                videos: ids.map((id) => ({ id, linkId: null, playlist: 'all', place, chapters: 1, narrator: 'aula/george' })),
             }),
             load: ({ videos }) => right(videos.map(() => ({ _tag: 'Right', right: loaded }))),
             thumbnail: () => ({ ...right({ diagnostics: [], pictures: [] }), bytes: [new Uint8Array()] }),

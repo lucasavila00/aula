@@ -18,7 +18,7 @@ aula-cloud has three places for data: git, the bucket and Postgres.
 
 - We can delete it and make it again from its source.
 - It can be late. About 2 seconds is good: for example, a page shows the new head of a branch 2 seconds after the push.
-- The next update repairs it when the server stops between the two writes.
+- The next update repairs it when the server stops between the two writes. The copy of git also has [the check of each minute](46-cloud-server.md#the-check-of-each-minute).
 - The contract of the data gives its source, and why the source is too slow.
 
 **Example:** each page of a project shows the heads of its branches. To ask git at each request is too slow, so Postgres has a copy of them.

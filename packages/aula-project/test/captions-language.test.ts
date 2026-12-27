@@ -20,7 +20,7 @@ import { expect, test } from "vitest";
 import { loadFixture } from "./loaded-fixture.ts";
 import { renderChapter, videoRun } from "@beff/aula";
 import { texts } from "./texts.ts";
-import { cueSpeech, narratedChapter, narrationScript, pageEngine } from "aula-engine/test";
+import { cueSpeech, narratedChapters, narrationScript, pageEngine } from "aula-engine/test";
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const tested = await pageEngine();
@@ -50,8 +50,8 @@ async function chapterLines(folder: string): Promise<string[][]> {
       Promise.all(cues.map((cue) => cueSpeech(capabilities, cue, (one) => Promise.resolve(speak(one))))),
     ),
   );
-  const drawn = script.map((cues, index) => {
-    const { narration } = narratedChapter(capabilities, cues, speeches[index] ?? []);
+  const chapters = script.map((cues, index) => ({ cues, speeches: speeches[index] ?? [] }));
+  const drawn = narratedChapters(capabilities, chapters).map(({ narration }, index) => {
     const { value } = renderChapter(resolved, index, { host, narration });
     if (value == null) throw new Error(`chapter ${String(index)} did not draw`);
     return { tag: "drawn" as const, val: value.timeline };

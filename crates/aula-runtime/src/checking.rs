@@ -20,11 +20,13 @@ use aula_check::run::{end, findings_json, timeline_json};
 use aula_check::snapshot::snapshot;
 use aula_check::steps::{
     ListedProject, ListedVideo, LoadStep, LoadedVideo, ProjectStep, RuleFindings, RulesStep,
-    ThumbnailDrawn, ThumbnailStep,
+    RulesVideo, ThumbnailDrawn, ThumbnailStep,
 };
 use aula_check::targets::{RunPlan, VideoRun, run_targets, run_videos};
 use aula_check::text::timeline_text;
-use aula_check::types::{ChapterDrawn, CheckEnd, CheckRun, CheckedVideo, VideoOutcome};
+use aula_check::types::{
+    ChapterDrawn, CheckEnd, CheckRun, CheckedVideo, SnapshotMusic, VideoOutcome,
+};
 use aula_check::video::{Drawing, Made, VideoToCheck};
 use aula_command::{Command, CommandName};
 use aula_contract::{BuildRoot, Finding, Snapshot};
@@ -35,6 +37,7 @@ use aula_site::catalog;
 use aula_site::link_id::{self, LinkedVideo, Random};
 use aula_site::modules::TypesVideos;
 use aula_site::paths::resolve;
+use aula_site::stems;
 use serde::de::DeserializeOwned;
 
 use crate::chapters::{
@@ -99,6 +102,16 @@ impl Selected {
 /// A video whose load ended, or its errors. They are empty for a video that has the error of the one before it: a stopped
 /// engine.
 type Loaded = Result<LoadedVideo, Vec<Diagnostic>>;
+
+/// The name of the music bed of a video.
+fn bed_name(loaded: &Loaded) -> Result<Option<String>, Failed> {
+    let Some(SnapshotMusic { track, seed }) =
+        loaded.as_ref().ok().and_then(|video| video.look.music.as_ref())
+    else {
+        return Ok(None);
+    };
+    Ok(Some(stems::pick(track, seed).map_err(export::no_music)?.name))
+}
 
 /// The scene of a thumbnail, or its findings.
 type Thumbnail = Result<Scene, Vec<Diagnostic>>;
@@ -301,11 +314,20 @@ impl Checking {
         Ok(Selected { project, ids })
     }
 
-    /// Loads videos.
-    fn load(&self, step: LoadStep) -> Result<Vec<Loaded>, Failed> {
-        let step = ProjectStep::Load(step);
+    /// Loads the videos of `selected`, with only `chapters` when it has some, and checks their voices.
+    fn load(&self, selected: &Selected, chapters: Option<Vec<u32>>) -> Result<Vec<Loaded>, Failed> {
+        let step = ProjectStep::Load(LoadStep { videos: selected.ids.clone(), chapters });
         let (videos, ..) = self.step::<Vec<Either<Vec<Diagnostic>, LoadedVideo>>>(&step)?;
-        Ok(videos.into_iter().map(Either::result).collect())
+        let language = self.project.declared.json.language;
+        let checked = |(listed, loaded): (&ListedVideo, Either<_, LoadedVideo>)| {
+            let mut loaded = loaded.result()?;
+            let ListedVideo { narrator, prebuilt_voices, place, .. } = listed;
+            let voices =
+                catalog::voice_problems(narrator, prebuilt_voices.as_deref(), language, place);
+            loaded.findings.splice(0..0, voices.into_iter().map(|one| self.project.named(one)));
+            Ok(loaded)
+        };
+        Ok(selected.videos().zip(videos).map(checked).collect())
     }
 
     /// Draws the thumbnail of the video `id`, and says whether it stopped the engine.
@@ -331,10 +353,13 @@ impl Checking {
         Ok((drawn, false))
     }
 
-    /// Loads the video `id`, with only `chapters` when it has some.
-    fn load_one(&self, id: &str, chapters: Option<Vec<u32>>) -> Result<LoadedVideo, Failed> {
-        let step = LoadStep { videos: vec![id.to_owned()], chapters };
-        let loaded = self.load(step)?.into_iter().next();
+    /// Loads the one video of `selected`, with only `chapters` when it has some.
+    fn load_one(
+        &self,
+        selected: &Selected,
+        chapters: Option<Vec<u32>>,
+    ) -> Result<LoadedVideo, Failed> {
+        let loaded = self.load(selected, chapters)?.into_iter().next();
         let loaded = loaded.ok_or_else(|| Failed::Isolate("no video loaded".to_owned()))?;
         loaded.map_err(Failed::Problems)
     }
@@ -394,7 +419,7 @@ impl Checking {
         let count = selected.videos().next().map_or(0, |video| video.chapters);
         let plan = run_targets(count, &command.positional)?;
         let id = selected.one()?;
-        let loaded = self.load_one(id, plan.chapters.clone())?;
+        let loaded = self.load_one(&selected, plan.chapters.clone())?;
         let video = VideoToCheck { warnings_are_errors: false, ..self.video(id, loaded, plan) };
         let steps = Steps::new(Arc::clone(&self.pool), video.id.clone(), None);
         let made = made_of(&steps, &self.narrator, video);
@@ -492,11 +517,12 @@ impl Checking {
         self.files_of(Path::new(&self.project.declared.folder), is_project)
     }
 
-    /// The findings of the rules that run one time for all the videos. Those of the whole project need a check of whole
-    /// videos.
+    /// The findings of the rules that run one time for all the videos, whose music beds are `beds`. Those of the whole
+    /// project need a check of whole videos.
     fn rules(
         &self,
         selected: &Selected,
+        beds: Vec<Option<String>>,
         placed: &[PlacedVideo],
         whole: bool,
     ) -> Result<Vec<Diagnostic>, Failed> {
@@ -524,7 +550,8 @@ impl Checking {
         } else {
             None
         };
-        let step = RulesStep { videos: ids.clone(), facts: facts.as_ref() };
+        let videos = ids.iter().cloned().zip(beds).map(|(id, bed)| RulesVideo { id, bed });
+        let step = RulesStep { videos: videos.collect(), facts: facts.as_ref() };
         let (RuleFindings { mut playlist, project: mut of_project }, ..) =
             self.step(&ProjectStep::Rules(step))?;
         if let Some(facts) = facts.filter(|_| !all) {
@@ -546,7 +573,7 @@ impl Checking {
         let warnings_are_errors = declared.json.warnings_are_errors;
         if build.is_some_and(|build| build.prebuilt) {
             let language = declared.json.language;
-            let not_live = |video: &ListedVideo| catalog::not_live(&video.voices, language);
+            let not_live = |video: &ListedVideo| catalog::not_live(video.voices(), language);
             let problems: Vec<_> = selected.videos().filter_map(not_live).collect();
             if !problems.is_empty() {
                 return Err(Failed::Problems(problems));
@@ -561,8 +588,7 @@ impl Checking {
                 if whole {
                     self.told("drawing the thumbnails".to_owned(), false);
                 }
-                let videos = selected.ids.clone();
-                match self.load(LoadStep { videos, chapters: plan.chapters }) {
+                match self.load(&selected, plan.chapters) {
                     Err(failed) if !whole => (vec![Err(problems(failed))], Default::default()),
                     Ok(loaded) if !whole => (loaded, Default::default()),
                     loaded => (loaded?, self.thumbnails(&selected.ids)?),
@@ -570,6 +596,7 @@ impl Checking {
             }
         };
         let placed = self.placed(&selected, &loaded);
+        let beds = loaded.iter().map(bed_name).collect::<Result<Vec<_>, _>>()?;
         let parts = if whole {
             self.parts(&selected, &thumbnails, &placed)?
         } else {
@@ -648,7 +675,7 @@ impl Checking {
                 }
             }
         }
-        let playlist = if stopped { vec![] } else { self.rules(&selected, &placed, whole)? };
+        let playlist = if stopped { vec![] } else { self.rules(&selected, beds, &placed, whole)? };
         findings.extend(findings_of(None, None, &playlist));
         if warnings_are_errors {
             for (severity, _) in &mut findings {
