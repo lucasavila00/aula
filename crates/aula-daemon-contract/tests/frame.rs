@@ -17,6 +17,7 @@ fn run() -> Request {
         umask: 0o022,
         stdin: Some("export default 1;".to_owned()),
         sandbox: false,
+        max_memory: Some(1 << 30),
         cloud: None,
     }))
 }

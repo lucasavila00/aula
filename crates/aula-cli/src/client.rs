@@ -46,14 +46,16 @@ pub enum Failed {
 }
 
 /// Runs `command` in `runner`, and prints its output: the exit code. The person wrote it as `args`. `cloud` is the origin
-/// of `--cloud`.
+/// of `--cloud`, and `max_memory` that of `Run`.
 pub fn run(
     command: Command,
     args: Vec<String>,
     cloud: Option<String>,
+    max_memory: Option<u64>,
     runner: &dyn Runner,
 ) -> Result<i32, Box<dyn Error>> {
-    let request = Request::Run(Box::new(message(command, args, cloud, environment()?)?));
+    let request =
+        Request::Run(Box::new(message(command, args, cloud, max_memory, environment()?)?));
     let mut failed = Failed::NotStarted;
     // The second time: the first process was at its end, and ran nothing.
     for _ in 0..2 {
@@ -82,6 +84,7 @@ pub fn message(
     command: Command,
     args: Vec<String>,
     cloud: Option<String>,
+    max_memory: Option<u64>,
     env: Env,
 ) -> io::Result<Run> {
     let reads = command.name == CommandName::Draw;
@@ -97,6 +100,7 @@ pub fn message(
         stdin: if reads { Some(read_stdin()?) } else { None },
         sandbox: false,
         cloud,
+        max_memory,
     })
 }
 

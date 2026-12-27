@@ -153,6 +153,7 @@ impl Served {
             umask,
             stdin: Some(format!("// {name}")),
             sandbox: false,
+            max_memory: None,
             cloud: None,
         })))
     }

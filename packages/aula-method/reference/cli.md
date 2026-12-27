@@ -41,7 +41,7 @@ It is for a project that you do not trust. The code gets this:
 | Addresses | The origin of `--cloud`. Without `--cloud`: aula's host of the voice files. |
 | Environment variables | None |
 | Other programs | None. `export` needs ffmpeg, so it ends with an error. |
-| Memory | 4 GB. aula looks every 5 seconds, and ends a command that uses more. |
+| Memory | 4 GB, or [`maxMemoryGigabytes`](#the-settings-of-the-computer). aula looks every 5 seconds, and ends a command that uses more. |
 | Time | 15 minutes. Then the command ends. |
 
 - The asset cache cannot be in the current folder, and the current folder cannot be in it: the command then ends with an error.
@@ -275,19 +275,31 @@ The background process removes old results from the asset cache. It does this wh
 - A file with a use in the last 2 days always stays, also when its folder is too large.
 - The files of `cdn/` always stay. To remove them, delete the folder: the next command downloads what it needs.
 
-A person can give other limits for their computer, in the file `~/.config/aula/config.jsonc`. When `XDG_CONFIG_HOME` is set, the file is `$XDG_CONFIG_HOME/aula/config.jsonc`:
+[The settings of the computer](#the-settings-of-the-computer) can give other numbers.
+
+### The settings of the computer
+
+A person can write settings in the file `~/.config/aula/config.jsonc`. When `XDG_CONFIG_HOME` is set, the file is `$XDG_CONFIG_HOME/aula/config.jsonc`:
 
 ```jsonc
 {
+  // Keep more speech, for a longer time.
   "cache": {
     "speech": { "maxGigabytes": 30, "unusedDays": 365 },
   },
+  // Leave memory to the other programs.
+  "maxMemoryGigabytes": 8,
 }
 ```
 
-- The file is for all the projects of the person. It is not a setting of a project, so `aula.json` does not take it.
-- Without the file, or without the entry of a folder, the numbers of the table count. An entry needs the two numbers.
-- `maxGigabytes` is larger than 0. `unusedDays` is a whole number of 3 or more.
+| Setting | What it is | Without it |
+| --- | --- | --- |
+| `cache.<setting>` | The limits of a folder of [the asset cache](#the-size-of-the-asset-cache). An entry needs the two numbers. `maxGigabytes` is larger than 0. `unusedDays` is a whole number of 3 or more. | The numbers of the table of the asset cache |
+| `maxMemoryGigabytes` | The most memory of one process of aula, with the programs that it starts. It is a number of 1 or more. | The memory of the computer. For `--isolation sandbox`, 4 GB. |
+
+- The file is for all the projects of the person. These are not settings of a project, so `aula.json` does not take them.
+- Without the file, each setting has the value of the last column.
+- With less memory, aula does less work at the same time, and is slower. Only a command with `--isolation sandbox` ends when it uses more than `maxMemoryGigabytes`.
 - A change needs no restart. A wrong file stops each command, with an error that names the setting.
 
 ## Diagnostics

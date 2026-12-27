@@ -239,6 +239,7 @@ export async function installImages(
       times: { maxGigabytes: 0.5, unusedDays: 30 },
       measured: { maxGigabytes: 0.5, unusedDays: 30 },
     },
+    maxMemoryGigabytes: 4,
     speechServerUrl: fakes?.speech,
     limits,
     cdnUrl: fakes?.host.url ?? HOSTED_ORIGIN,

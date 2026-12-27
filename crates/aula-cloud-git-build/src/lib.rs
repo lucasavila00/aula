@@ -151,6 +151,7 @@ impl GitBuild {
             app: settings.app_url.root.clone(),
             cache,
             language: settings.video_language,
+            max_memory: settings.max_memory,
         };
         let sounds = settings.builds_folder.join("sounds");
         let speech = Speech::open(settings.speech_server_url.clone(), sounds)?;

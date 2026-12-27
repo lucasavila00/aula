@@ -5,6 +5,7 @@ use std::fs;
 use std::num::NonZeroU32;
 use std::path::{Path, PathBuf};
 
+use aula_contract::MaxMemoryGigabytes;
 use aula_results::CacheLimits;
 use aula_site::catalog::NarrationLanguage;
 use jsonc_parser::ParseOptions;
@@ -44,6 +45,8 @@ pub struct File {
     pub builds_folder: PathBuf,
     /// For the git + build server: the limits of the folders of the asset cache in `builds_folder`.
     pub cache: CacheLimits,
+    /// For the git + build server: the most memory of one build, and of one export of an MP4 file.
+    pub max_memory_gigabytes: MaxMemoryGigabytes,
     /// For the git + build server: the speech server, which speaks each voice that is not of aula. With none, the install has only the voices of aula.
     pub speech_server_url: Option<Url>,
     /// The limits of the install.

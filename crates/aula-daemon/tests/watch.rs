@@ -37,7 +37,7 @@ fn a_process_over_its_time_is_killed() {
 #[test]
 fn a_process_over_its_memory_is_killed() {
     let limits = Limits { memory: 100 << 20, time: LONG, look: LOOK };
-    let error = "error: the run used more than its 100 MB of memory";
+    let error = "error: the run used more than its 0.098 GB of memory. The setting maxMemoryGigabytes has this limit";
     assert_eq!(over(HOLD, limits).as_deref(), Some(error));
     // The memory of a process that the process started.
     assert_eq!(over(&format!("({HOLD}) & wait"), limits).as_deref(), Some(error));

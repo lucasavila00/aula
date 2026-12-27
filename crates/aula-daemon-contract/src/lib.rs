@@ -75,6 +75,8 @@ pub struct Run {
     pub sandbox: bool,
     /// The origin of `--cloud`: the server of the hosted files.
     pub cloud: Option<String>,
+    /// The most memory that the process can use, in bytes. `None`: that of the computer.
+    pub max_memory: Option<u64>,
 }
 
 /// A message of the daemon.

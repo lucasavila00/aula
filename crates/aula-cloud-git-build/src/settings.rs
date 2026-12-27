@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 
 use aula_cloud_store::Failure;
 use aula_cloud_store::settings::{Access, File, Limits, Origin, wrong};
-use aula_contract::NarrationLanguage;
+use aula_contract::{MaxMemoryGigabytes, NarrationLanguage};
 use aula_results::CacheLimits;
 use url::Url;
 
@@ -25,6 +25,8 @@ pub struct Settings {
     pub builds_folder: PathBuf,
     /// The limits of the folders of the asset cache in `builds_folder`.
     pub cache: CacheLimits,
+    /// The most memory of one build, and of one export of an MP4 file.
+    pub max_memory: MaxMemoryGigabytes,
     /// The URL of the speech server: it speaks each voice that is not of aula (`docs/contracts/speech-server.md`).
     pub speech_server_url: Option<Url>,
     /// The limits of the install.
@@ -64,6 +66,7 @@ impl Settings {
             access: Access::of(path, file.database_url, file.s3, &variable)?,
             builds_folder: file.builds_folder,
             cache: file.cache,
+            max_memory: file.max_memory_gigabytes,
             speech_server_url: file.speech_server_url,
             limits: file.limits,
             npm_registry_url: file.npm_registry_url,
@@ -121,6 +124,16 @@ mod tests {
                 "npmjs.org/",
                 "npmjs.org/npm",
                 "npmRegistryUrl is https://registry.npmjs.org/npm, but",
+            ),
+            (
+                "\"maxMemoryGigabytes\"",
+                "// \"maxMemoryGigabytes\"",
+                "missing field `maxMemoryGigabytes`",
+            ),
+            (
+                "Gigabytes\": 4,",
+                "Gigabytes\": 0.5,",
+                "maxMemoryGigabytes is 0.5, but it must be 1 or more",
             ),
             ("10,", "0,", "cache.speech.maxGigabytes is 0, but it must be larger than 0"),
             ("10,", "-1,", "cache.speech.maxGigabytes is -1, but it must be larger than 0"),

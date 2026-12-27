@@ -32,6 +32,10 @@
 //!
 //! Only a daemon for one command takes `Run::sandbox`: its memory is the memory of that command.
 //!
+//! `Run::max_memory` is the setting `maxMemoryGigabytes`. The daemon counts it as all the memory that there is, so it starts less
+//! work at the same time. In the daemon of many commands, the number of the last command counts for all of them: the
+//! person has one settings file. Only `watch` ends a process that goes over it.
+//!
 //! ## The end
 //!
 //! A daemon that ends removes its socket before a client can see that it ends. So a client that connects again finds no
@@ -70,4 +74,4 @@ pub use commands::Commands;
 pub use config::Config;
 pub use permissions::Permissions;
 pub use serve::Daemon;
-pub use watch::{Limits, SANDBOX, watch};
+pub use watch::{Limits, until_over, watch};

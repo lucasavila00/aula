@@ -127,7 +127,7 @@ The code of the videos comes from other people. So `aula build-cloud` always run
 
 | Limit | Value |
 | --- | --- |
-| The memory of the process | 4 GB |
+| The memory of the process | 4 GB, or `maxMemoryGigabytes` of the settings file `.config/aula/config.jsonc` in the home folder of the program. aula-cloud writes this file for each build. |
 | The time of the check, and the time of the save | 15 minutes each |
 
 The program ends a run that goes over a limit, with an exit code that is not `0`. The speech has no limit: the host has one for the whole build. aula-cloud gives a build 60 minutes.

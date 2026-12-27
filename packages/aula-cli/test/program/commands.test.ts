@@ -377,6 +377,7 @@ test("a wrong settings file of the computer stops a command", { timeout: 10_000,
   const errors = [
     "{",
     '{ "caches": {} }',
+    '{ "maxMemoryGigabytes": 0.5 }',
     '{ "cache": { "music": {} } }',
     speechLimit('{ "maxGigabytes": 20 }'),
     speechLimit('{ "maxGigabytes": 0, "unusedDays": 90 }'),
@@ -391,7 +392,9 @@ test("a wrong settings file of the computer stops a command", { timeout: 10_000,
   expect(said.join("")).toMatchInlineSnapshot(`
     "error: the settings file <file> is wrong: Unterminated object on line 1 column 2
       fix: correct the file, or remove it
-    error: the settings file <file> is wrong: unknown field \`caches\`, expected \`cache\` on line 1 column 1
+    error: the settings file <file> is wrong: unknown field \`caches\`, expected \`cache\` or \`maxMemoryGigabytes\` on line 1 column 1
+      fix: correct the file, or remove it
+    error: the settings file <file> is wrong: maxMemoryGigabytes is 0.5, but it must be 1 or more on line 1 column 1
       fix: correct the file, or remove it
     error: the settings file <file> is wrong: unknown field \`music\`, expected one of \`speech\`, \`times\`, \`measured\` on line 1 column 12
       fix: correct the file, or remove it

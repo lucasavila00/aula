@@ -48,6 +48,10 @@
     // The measured times of the speech.
     "measured": { "maxGigabytes": 0.5, "unusedDays": 30 },
   },
+  // The most memory of one build, and of one export of an MP4 file, in GiB. aula ends a run that uses more. The memory of the
+  // server must be larger than `maxMemoryGigabytes` x `buildsAtOnce`. For example, 4 and 2 are for a server with 16 GiB: the rest is
+  // for Postgres, the bucket and the two servers.
+  "maxMemoryGigabytes": 4,
 
   "limits": {
     // The write tokens of git that the tool remote gives one person in one hour.
@@ -56,7 +60,7 @@
     "mcpToolCallsPerPersonPerHour": 600,
     // The builds that one person starts in one hour, retries too.
     "buildsPerPersonPerHour": 30,
-    // The builds that run at the same time. Each one can use 4 GiB of memory.
+    // The builds and the exports that run at the same time.
     "buildsAtOnce": 2,
   },
 }

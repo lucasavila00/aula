@@ -19,7 +19,7 @@ To try it on your own computer first, with one command, refer to [Test aula-clou
 
 | Part | What it must be |
 | --- | --- |
-| A computer | Linux x64 with Docker. Each build can use 4 GiB of memory, in the git + build server. |
+| A computer | Linux x64 with Docker. [`maxMemoryGigabytes` and `limits.buildsAtOnce`](#the-memory-of-the-server) say how much memory it needs. |
 | A host name | For the app, for example `videos.example.com`. |
 | A proxy | It has the TLS certificate of the host name, and sends its requests to the frontend server. |
 | A Postgres | Version 18, for [the database](#postgres). |
@@ -165,10 +165,25 @@ The two servers read one file, `aula-cloud.jsonc`, one time, when they start. Ea
 | `cache.speech` | The git + build server | The limits of [the folder](../contracts/stored-data.md#the-size-of-the-asset-cache) of the speech of the sentences, for example `{ "maxGigabytes": 10, "unusedDays": 90 }`. A file goes when no build used it for `unusedDays`. When the folder is larger than `maxGigabytes`, the files with the oldest last use go. |
 | `cache.times` | The git + build server | The same for the predicted times of the sentences. |
 | `cache.measured` | The git + build server | The same for the measured times of the speech. |
+| `maxMemoryGigabytes` | The git + build server | The most memory of one build, and of one export of an MP4 file, in GiB. It is a number of 1 or more. [The memory of the server](#the-memory-of-the-server) says how to choose it. |
 | `npmRegistryUrl` | The git + build server | The URL of npm, which has the packages of the projects and the program of each version of aula. It ends with `/`. Keep the value of the example. |
 | `speechServerUrl` | The git + build server | Optional: the URL of [the speech server](#the-speech-server). With no URL, the install has only the voice of aula. |
 
 Each limit of `limits` is a whole number of 1 or more. In `cache`, `maxGigabytes` is larger than 0, and `unusedDays` is a whole number of 3 or more: a file with a use in the last 2 days always stays.
+
+### The memory of the server
+
+The builds and the exports together use at most `maxMemoryGigabytes` x `limits.buildsAtOnce`. The rest of the memory is for Postgres, the bucket and the two servers. Leave 4 GiB or more for them:
+
+| The memory of the server | `maxMemoryGigabytes` | `limits.buildsAtOnce` |
+| --- | --- | --- |
+| 8 GiB | 4 | 1 |
+| 16 GiB | 4 | 2 |
+| 32 GiB | 6 | 4 |
+
+A run with less memory does less at the same time, so it is slower. aula ends a run that uses more, and the error names the setting. It looks every 5 seconds, so a run can use more for a short time.
+
+### The names of the data
 
 `repositoriesFolderName` is one name, with no `/`, and not `..`. The servers make the database and the folder when they do not exist. Change the name of the database and that of the folder together: they belong to [one set of data](#start-with-no-data).
 

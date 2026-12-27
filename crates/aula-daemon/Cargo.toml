@@ -10,6 +10,7 @@ license.workspace = true
 [dependencies]
 aula-cdn.workspace = true
 aula-command.workspace = true
+aula-contract.workspace = true
 aula-daemon-contract.workspace = true
 aula-results.workspace = true
 aula-runtime.workspace = true

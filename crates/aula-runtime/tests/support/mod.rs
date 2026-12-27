@@ -11,7 +11,7 @@ use std::sync::mpsc::Sender;
 use std::time::Duration;
 
 use aula_command::BuildStep;
-use aula_runtime::{Env, Files, Host, Kept, MayFetch, Memory, MemoryNow, Module, Program, RunStop};
+use aula_runtime::{Env, Files, Host, Kept, MayFetch, MemoryNow, Module, Program, RunStop};
 
 /// The memory of the computer of the tests: the heap of an isolate is soon full.
 const MEMORY: u64 = 256 << 20;
@@ -23,8 +23,8 @@ pub fn new_kept() -> Arc<Kept> {
 
 /// What a process keeps on a computer with `cores` cores and `free` bytes of free memory.
 pub fn kept(cores: u32, free: u64) -> Arc<Kept> {
-    let now = Box::new(move || MemoryNow { free, own: 0 });
-    Arc::new(Kept::new(cores, Memory { all: 16 << 30, now }))
+    let now = Box::new(move || MemoryNow { all: 16 << 30, free, own: 0 });
+    Arc::new(Kept::new(cores, now))
 }
 
 /// The program of `modules`, whose entry is `main.js`. It keeps nothing from another run.

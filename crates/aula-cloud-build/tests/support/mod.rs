@@ -10,7 +10,7 @@ use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
 use aula_cloud_build::{Commit, Event, Install, Report, Work, build};
-use aula_contract::{NarrationLanguage, ServerVoices, SpeechRequest};
+use aula_contract::{MaxMemoryGigabytes, NarrationLanguage, ServerVoices, SpeechRequest};
 use axum::Router;
 use axum::extract::State;
 use axum::http::header::{CONTENT_TYPE, RETRY_AFTER};
@@ -216,6 +216,7 @@ impl Server {
             app: url("/"),
             cache: temp.path().join("cache"),
             language: NarrationLanguage::En,
+            max_memory: MaxMemoryGigabytes::try_from(4.0).unwrap(),
         };
         let mut server =
             Self { temp, install, speech: url("/"), shared, files: project(Some(&app)) };

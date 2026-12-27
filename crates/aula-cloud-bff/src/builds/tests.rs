@@ -121,6 +121,7 @@ pub fn git_settings(
         repositories: folder.join(format!("data/repositories-{names}")),
         builds_folder: folder.join("builds"),
         cache: aula_results::BUILT_IN,
+        max_memory: 4.0.try_into().unwrap(),
         video_language: NarrationLanguage::En,
         speech_server_url: Some(fakes.clone()),
         limits,

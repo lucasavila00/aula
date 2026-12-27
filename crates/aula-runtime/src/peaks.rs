@@ -26,7 +26,7 @@ use serde_json::json;
 use crate::checking::mix_memory;
 use crate::draw::{Encoder, PICTURES_MEMORY, Pictures, Scene, clip, clip_memory, pictures};
 use crate::ffmpeg::Stop;
-use crate::gate::{Memory, MemoryNow, NO_WORK};
+use crate::gate::{MemoryNow, NO_WORK};
 use crate::isolates::ISOLATE_MEMORY;
 use crate::mp4::{Ffmpeg, PROBE_MEMORY};
 use crate::voice::{SENTENCE_MEMORY, Voice};
@@ -96,7 +96,7 @@ fn sentence() -> u64 {
     let language = NarrationLanguage::En;
     let home = env::var("HOME").expect("a home folder");
     let cache = asset_cache(&home, &env::vars().collect());
-    let now = Box::new(|| MemoryNow { free: 0, own: 0 });
+    let now = Box::new(|| MemoryNow { all: 0, free: 0, own: 0 });
     let file = |file| {
         let hosted = hosted_file(&file, None);
         cache.join(&hosted.path)
@@ -106,7 +106,7 @@ fn sentence() -> u64 {
         g2p: file(text_model(language).swap_remove(0)),
         weights: file(voice_files(language).swap_remove(0)),
         version: "".into(),
-        kept: Arc::new(Kept::new(1, Memory { all: 0, now })),
+        kept: Arc::new(Kept::new(1, now)),
         files: Arc::new(Disk::default()),
         cache: cache.clone(),
     };

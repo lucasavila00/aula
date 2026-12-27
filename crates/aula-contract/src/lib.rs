@@ -24,6 +24,7 @@
 //! 3. If what a host does with it changes, correct `docs/contracts/build-play.md`. It does not copy the types.
 
 pub mod aula_json;
+mod max_memory;
 
 use std::collections::BTreeMap;
 use std::fmt;
@@ -35,6 +36,8 @@ use serde_json::Value;
 use sha2::{Digest as _, Sha256};
 use ts_rs::TS;
 
+pub use max_memory::MaxMemoryGigabytes;
+
 /// The number of the contract of a build: it is in [`BuildJson`]. A host accepts only its own number.
 /// What a player and its host exchange has no number.
 ///
@@ -42,6 +45,9 @@ use ts_rs::TS;
 ///
 /// [ADR 27]: ../../docs/adr/27-cloud-reset-before-v1.md
 pub const CONTRACT: u64 = 1;
+/// The settings file of a computer in the home folder of the person (`Config` of `crates/aula-daemon`). A host writes one in the
+/// home folder of a run.
+pub const COMPUTER_SETTINGS: &str = ".config/aula/config.jsonc";
 /// The command that installs and updates aula in a project.
 pub const INSTALL_COMMAND: &str = "npx -y @beff/aula-cli@latest install";
 /// The id of the element with the [`Start`] of a player, in the page that a host shows.
