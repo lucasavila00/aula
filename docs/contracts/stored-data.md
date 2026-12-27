@@ -23,7 +23,7 @@ An aula-cloud install stores its data in a Postgres database, in an S3 bucket an
 
 The name of the database is the end of the setting `databaseUrl`, for example `aula-cloud-054`. `<repositoriesFolderName>` is a setting too: a name in `data`, for example `repositories-054`. A reset is new names. The data of the old names then stays in Postgres and in `data`. The bucket and `builds` stay: no name in them depends on the database.
 
-The bucket has [all that the builds make](#the-bucket). The volumes have the rest:
+The bucket has [all that the builds make, and the files of the web app](#the-bucket). The volumes have the rest:
 
 | Volume | Path | What it keeps | Can it be emptied? |
 | --- | --- | --- | --- |
@@ -410,6 +410,7 @@ An object has only bytes. The database decides who gets it. A key never gets oth
 | `player/<aula version>/<path>` | One file of [the player of an aula version](build-play.md#the-player-of-a-version). | The first build of that version |
 | `player/<aula version>.json` | The list of the files of that player: a [`PlayerList`](../../crates/aula-contract/src/lib.rs), serde JSON. If it exists, all the files are there. | After all the files of the player |
 | `cdn/<key>` | A copy of a CDN file. | When the build needs it, or at the first request |
+| `app/<path>` | A file of the web app, for example `app/app-3f9a1c2b.js`. The bucket has those of each release that started. | Never. A frontend server puts the files that are not there when it starts, before it answers a request. |
 
 The clips and the pictures with an extension of a site are 500 MB or less. A build over the limit fails.
 

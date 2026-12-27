@@ -206,7 +206,7 @@ impl Install {
             limits: limits(hourly),
             cdn_url: app.clone(),
         };
-        let server = Server::open(settings, web_app()).await.unwrap();
+        let server = Server::open(settings, web_app(&folder)).await.unwrap();
         let person = "INSERT INTO people (id, subject, email) VALUES ('ana', 'ana', $1) ON CONFLICT DO NOTHING";
         sqlx::query(person).bind(ANA).execute(&server.store.database).await.unwrap();
         // The program of this checkout is in no release.
@@ -455,9 +455,11 @@ fn client() -> reqwest::Client {
     reqwest::Client::builder().redirect(Policy::none()).build().unwrap()
 }
 
-pub fn web_app() -> WebApp {
+/// A web app with no file, in `folder`.
+fn web_app(folder: &Path) -> WebApp {
+    fs::create_dir_all(folder.join("app")).unwrap();
     WebApp {
-        folder: Path::new("/none").to_owned(),
+        folder: folder.to_owned(),
         version: support::version(),
         commit: "f".repeat(40),
         document: "<!--page-->".to_owned(),

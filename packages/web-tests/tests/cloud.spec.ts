@@ -1832,7 +1832,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     const unknown = await fetch(`${APP}/app/app-00000000.js`);
     expect(unknown.status).toBe(404);
     expect(unknown.headers.get("cache-control")).toBe("private, no-store");
-    expect(await unknown.text()).toBe("");
+    expect(await unknown.text()).toBe("not found\n");
     const home = page.locator(".aula-top-bar").getByRole("link", { name: "Home", exact: true });
     await expect(home.locator("svg")).toHaveAttribute("viewBox", "0 0 32 32");
     const loaded = loads;

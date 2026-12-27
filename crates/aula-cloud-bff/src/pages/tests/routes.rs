@@ -24,8 +24,7 @@ const KEPT_BY_THE_BROWSER: [Name; 2] = [Name::SITE_FILE, Name::CARD_FILE];
 const BY_ANYONE: &str = "public, max-age=31536000, immutable";
 const BY_THE_BROWSER: &str = "private, max-age=31536000, immutable";
 const BY_NOBODY: &str = "private, no-store";
-/// A file of the web app, one of aula's CDN and one of a video. The name of each has a hash.
-const OF_APP: &str = "app-01234567.js";
+/// A file of aula's CDN and one of a video. The name of each has a hash.
 const OF_CDN: &str = "aula-models/g2p/NOTICE-ac8e5bb5";
 const OF_VIDEO: &str = "a1-bell-01234567.wav";
 
@@ -215,11 +214,8 @@ impl Answer {
 }
 
 impl Install {
-    /// Puts the file `OF_APP` in the web app, and `OF_CDN` in the bucket.
-    async fn gives_public_files(&self) {
-        let folder = self.folder.path().join("app");
-        fs::create_dir(&folder).unwrap();
-        fs::write(folder.join(OF_APP), "the web app").unwrap();
+    /// Puts `OF_CDN` in the bucket.
+    async fn has_cdn_file(&self) {
         let notice = b"the notice".to_vec().into();
         self.server.store.bucket.put(&format!("cdn/{OF_CDN}"), notice).await.unwrap();
     }
@@ -278,7 +274,7 @@ fn expected(route: &Route<Name, Who>, public: bool) -> [StatusCode; 3] {
 async fn each_row_says_who_can_ask_and_who_can_keep_the_answer() {
     let finance = Finance::new().await;
     let install = &finance.install;
-    install.gives_public_files().await;
+    install.has_cdn_file().await;
     install.agent().await;
     let film = finance.film().await;
     let of = |cache| ROUTES.iter().filter(move |row| row.cache == cache).map(|row| row.name);
@@ -334,7 +330,7 @@ async fn each_row_says_who_can_ask_and_who_can_keep_the_answer() {
 async fn a_file_that_anyone_can_keep_is_the_same_for_each_person() {
     let finance = Finance::new().await;
     let install = &finance.install;
-    install.gives_public_files().await;
+    install.has_cdn_file().await;
     install.agent().await;
     let film = finance.film().await;
     finance.set("public-unlisted").await;
