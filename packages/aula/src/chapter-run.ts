@@ -16,7 +16,6 @@ import {
   readTimeline,
   type Scene,
   type SceneRun,
-  timelineClips,
   weightNumber,
   type Weight,
   walkTimeline,
@@ -286,25 +285,6 @@ export function readChapter(
     attempt(slot.source, host, { chapter: index }, () => readTimeline(chapter, slot)),
   );
   return { ok: run.ok, diagnostics: run.diagnostics, value: run.value?.text };
-}
-
-/** The files that chapter `index` (from 1) of `project` plays: the clip and the picture of each `embed`, by their
- * paths from the repository. */
-export function chapterClips(
-  project: Pick<ResolvedVideo, "id" | "title" | "chapters" | "theme" | "call" | "language">,
-  index: number,
-  options: ReadOptions,
-): ChapterResult<{ clips: string[]; diagnostics: Diagnostic[] }> {
-  const host = options.host ?? stackHost(currentRun().capabilities);
-  const chapter = chapterOf(project, index);
-  if (!("call" in chapter)) return { ok: false, diagnostics: [chapter] };
-  const slot = projectSlot(project, index, host);
-  return withProjectFonts(project, host, () =>
-    attempt(slot.source, host, { chapter: index }, () => ({
-      clips: timelineClips(chapter, slot),
-      diagnostics: [],
-    })),
-  );
 }
 
 /** How aula checks a chapter. */

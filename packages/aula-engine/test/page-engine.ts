@@ -13,10 +13,11 @@ import type { BuildBuilt, MissingSpeech } from "../src/contract.ts";
 import type { Assets, AssetsCapability, Highlight, HighlightCapability } from "../src/files.ts";
 import { type Either, Problems } from "../src/errors.ts";
 import type { NarrationLanguage, PinnedFile } from "../src/generated/site.ts";
-import type { Diagnostic, Script, ScriptCue, Sentence, VideoText } from "../src/index.ts";
+import type { Script, VideoText } from "../src/generated/narration.ts";
+import type { Diagnostic, ScriptCue, Sentence } from "../src/index.ts";
 import { getEngine, getEngineMemoized } from "../src/load.ts";
 import { memoryStorage, type RunStorageCapability } from "../src/run-storage.ts";
-import { scriptCues } from "../src/text.ts";
+import { engineCues } from "../src/text.ts";
 import { catalogLanguage, catalogVoice } from "../src/voices.ts";
 import { texClient } from "../src/tex-mathjax.ts";
 import { type TexCapability, texClientOf } from "../src/tex.ts";
@@ -98,7 +99,7 @@ export function narrationScript(language: NarrationLanguage, text: VideoText): S
   const { lexicon, texts } = answer.right;
   const problems = [...lexicon, ...texts.flat()];
   if (problems.length > 0) throw new Problems(problems);
-  return scriptCues(answer.right);
+  return answer.right.cues.map(engineCues);
 }
 
 /** What `pageEngine` gives. */
