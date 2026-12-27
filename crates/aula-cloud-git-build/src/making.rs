@@ -64,7 +64,7 @@ pub async fn make(
     let speech = site.speech()?;
 
     steps.next("store");
-    players::store(server, &site.metadata.aula, &mut |line| steps.log.line(line))
+    players::store(server, &site, &mut |line| steps.log.line(line))
         .await
         .map_err(|failure| failure.within("the player"))?;
     let (folder, metadata) = (site.folder.clone(), site.metadata.clone());

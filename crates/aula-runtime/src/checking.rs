@@ -45,7 +45,7 @@ use crate::chapters::{
 };
 use crate::draw::Scene;
 use crate::ffmpeg::Stop;
-use crate::host::{Either, Failure, look, serve};
+use crate::host::{Either, Failure, files_of, look, serve};
 use crate::isolates::{Pool, Stepped};
 use crate::jobs;
 use crate::limits::Own;
@@ -53,7 +53,7 @@ use crate::outside::{First, keep_function, on_thread};
 use crate::project::{self, Project};
 use crate::run::{Printed, State, load};
 use crate::voice::Narrator;
-use crate::{Files, Kept, Kind};
+use crate::{Files, Kept};
 
 /// The thread of the check of a project.
 pub struct Checking {
@@ -483,39 +483,12 @@ impl Checking {
         Ok(selected.ids.iter().enumerate().map(of).collect())
     }
 
-    /// The files in the folder `root`, from it, in their order. A name that starts with a dot, `node_modules` and a folder that
-    /// `other` says is of another project are not in the list.
-    fn files_of(&self, root: &Path, other: impl Fn(&Path) -> bool) -> Result<Vec<String>, Failure> {
-        let mut found = Vec::new();
-        let mut folders = vec![String::new()];
-        while let Some(inside) = folders.pop() {
-            let at = root.join(&inside);
-            let entries = self
-                .files
-                .list(&at)
-                .map_err(|error| Failure::of_file(&error, &format!("list {}", at.display())))?;
-            for (name, kind) in entries {
-                if name.starts_with('.') || name == "node_modules" {
-                    continue;
-                }
-                let path = if inside.is_empty() { name } else { format!("{inside}/{name}") };
-                if kind != Kind::Folder {
-                    found.push(path);
-                } else if !other(&root.join(&path)) {
-                    folders.push(path);
-                }
-            }
-        }
-        found.sort();
-        Ok(found)
-    }
-
     /// The files of the project. A folder with an `aula.json` of its own is of another one.
     fn files(&self) -> Result<Vec<String>, Failure> {
         let is_project = |folder: &Path| {
             matches!(look(&*self.files, &folder.join("aula.json"), true), Ok(Some(_)))
         };
-        self.files_of(Path::new(&self.project.declared.folder), is_project)
+        files_of(&*self.files, Path::new(&self.project.declared.folder), is_project)
     }
 
     /// The findings of the rules that run one time for all the videos, whose music beds are `beds`. Those of the whole

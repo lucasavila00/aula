@@ -202,7 +202,11 @@ Open the picture with your image tool.
 - It writes the media files of the `embed` items of each video in the folder of the video.
 - Refer to [A site](./site.md#a-site) for the pages and the files.
 
-With `--for-server <file>`, the command makes the site for a server: the site has no HTML pages, and the command writes a metadata file. The file lists the text of each sentence and each video's initial narrator and prebuilt voices. If the check finds an error, the file has the error and the exit code is 0. With `--thumbnails <folder>`, it writes a PNG for each video. The host makes the speech and the final sound.
+With `--for-server <file>`, the command makes the site for a server: the site has no HTML pages and no player, and the command writes a metadata file. The file lists the text of each sentence and each video's initial narrator and prebuilt voices. If the check finds an error, the file has the error and the exit code is 0. With `--thumbnails <folder>`, it writes a PNG for each video. The host makes the speech and the final sound.
+
+## player
+
+`aula player <folder>` writes the web player of this version of aula into a new or an empty folder, for a server that shows the videos of `aula build --for-server`. A site of a plain `aula build` has the player already. The command needs no project.
 
 ## narrate
 

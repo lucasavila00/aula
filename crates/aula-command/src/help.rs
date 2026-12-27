@@ -71,18 +71,20 @@ pub fn command_help(name: CommandName) -> String {
         let rows = row.arguments.iter().map(|argument| (argument.name.to_owned(), argument.about));
         lines.extend(columns(&rows.collect::<Vec<_>>()));
     }
-    lines.push("Options:".to_owned());
     let own = OPTIONS.iter().filter(|option| row.options.contains(&option.name));
     let project = OPTIONS.iter().filter(|option| option.name == PROJECT && row.has_project());
     let mut options: Vec<_> =
         own.chain(project).map(|option| (with_value(option), option.about)).collect();
     let program: &[(&str, &str)] = match name {
-        CommandName::Install => &[],
+        CommandName::Install | CommandName::Player => &[],
         CommandName::Narrate => &[CLOUD],
         _ => &[ISOLATION, CLOUD],
     };
     options.extend(program.iter().map(|(name, about)| ((*name).to_owned(), *about)));
-    lines.extend(columns(&options));
+    if !options.is_empty() {
+        lines.push("Options:".to_owned());
+        lines.extend(columns(&options));
+    }
     lines.extend([String::new(), EXIT.to_owned()]);
     lines.join("\n")
 }

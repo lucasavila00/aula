@@ -4,7 +4,7 @@ use aula_command::{Captions, Command, CommandName, Line, command_help, command_l
 use aula_diagnostic::Diagnostic;
 
 /// Each command with values for its required arguments.
-const COMMANDS: [(CommandName, &[&str]); 9] = [
+const COMMANDS: [(CommandName, &[&str]); 10] = [
     (CommandName::Install, &[]),
     (CommandName::Check, &[]),
     (CommandName::Timeline, &[]),
@@ -14,6 +14,7 @@ const COMMANDS: [(CommandName, &[&str]); 9] = [
     (CommandName::Narrate, &["list.json", "out"]),
     (CommandName::Mix, &["speech", "out"]),
     (CommandName::Build, &["out"]),
+    (CommandName::Player, &["out"]),
 ];
 
 /// Each option, with a value when it takes one.
@@ -69,9 +70,9 @@ fn each_command_has_its_help_in_80_columns() {
             assert_eq!(help.contains(&format!("\n  {}", option[0])), taken, "{name} {option:?}");
             assert_eq!(usage.contains(option[0]), taken && option[0] != "--project");
         }
-        let program = name != "install" && name != "narrate";
+        let program = !["install", "narrate", "player"].contains(&name);
         assert_eq!(help.contains("\n  --isolation <none|process|sandbox>"), program, "{name}");
-        assert_eq!(help.contains("\n  --cloud <origin>"), name != "install", "{name}");
+        assert_eq!(help.contains("\n  --cloud <origin>"), program || name == "narrate", "{name}");
     }
 }
 
