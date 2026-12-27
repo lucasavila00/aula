@@ -84,6 +84,7 @@ use std::collections::{HashMap, HashSet};
 use aula_diagnostic::Diagnostic;
 
 use aula_mobject::anim::{fade_in, fade_out, shared_curve};
+use aula_mobject::camera_effect::{CameraEffect, Change};
 use aula_mobject::rate::Rate;
 use aula_mobject::shapes::rectangle;
 use aula_mobject::{Anim, Color, FRAME_HEIGHT, FRAME_WIDTH, Mob, Stage};
@@ -189,6 +190,10 @@ pub trait FrameSink {
     /// The chapter uses its camera frame ([`Chapter::camera_frame`]) from the next step on: the sink
     /// reads where it is on each step.
     fn camera_frame(&mut self, _frame: &Mob) {}
+    /// The chapter uses the light or the focus of the camera: `leaves` is the group of their leaves
+    /// ([`aula_mobject::camera_effect`]), the same one in the whole chapter. The sink reads it on each
+    /// step, with the stage.
+    fn camera_effects(&mut self, _leaves: &Mob) {}
     /// The chapter line of the call that draws the next frames.
     fn call(&mut self, _place: &Place) {}
     /// The first limit of the sink that the frames went over (the shapes of a frame, the size of
@@ -1279,6 +1284,7 @@ impl Chapter {
         if self.camera_breach.is_none() {
             self.camera_breach = self.stage.check_camera_frame().err();
         }
+        self.send_camera_effects();
     }
 
     /// Holds the picture (Manim `wait`) for `seconds`, 1 by default. In a move it is one part
@@ -1423,6 +1429,17 @@ impl Chapter {
             let leaves: Vec<usize> =
                 self.fixed_in_frame.iter().flat_map(Mob::family).map(|m| m.id()).collect();
             sink.fixed_in_frame(&leaves);
+            sink.fixed_in_frame(&self.stage.effects_of(&leaves));
+        }
+    }
+
+    /// Gives the sink the leaves of the light and of the focus, once the chapter has them.
+    fn send_camera_effects(&mut self) {
+        if !self.lint
+            && let Some(leaves) = self.stage.camera_effects()
+            && let Some(sink) = self.sink.as_mut()
+        {
+            sink.camera_effects(leaves);
         }
     }
 
@@ -1516,14 +1533,18 @@ impl Chapter {
             a.0.begin(&mut self.stage);
         }
         self.stage.outbox.run_on(None);
+        // The leaves of a new light on an area in screen space are in screen space too.
+        self.renew_fixed_in_frame();
         // A play whose animations declared all that they change, with no updater, no object of two
-        // animations and no route that moves, needs no step: the sink computes its frames.
+        // animations, no route that moves and no light on a shape that moves, needs no step: the sink
+        // computes its frames.
         let step = !skip
             && !(declaring
                 && anims.iter().all(|a| a.0.declared())
                 && aula_mobject::mobject::updaters_alive() == 0
                 && !self.stage.outbox.moves_a_route()
                 && !self.stage.outbox.steps_the_camera()
+                && !self.stage.moves_an_area(&anims)
                 && shared_object(&anims).is_none());
         let together = lengths.iter().all(|&length| length == frames);
         let curve = if step && together { shared_curve(&anims) } else { None };
@@ -1606,7 +1627,8 @@ impl Chapter {
         self.moves
     }
 
-    /// New canvas now: fades every object in world space, in one part of the move (0.5 s
+    /// New canvas now: fades every object in world space, and ends the light and the
+    /// focus of the camera, in one part of the move (0.5 s
     /// outside a move).
     pub fn clear(&mut self, place: &Place, keep: &[&Mob]) -> Result<(), Diagnostic> {
         let place = self.here(place);
@@ -1617,7 +1639,7 @@ impl Chapter {
         self.within_limits(&place)
     }
 
-    /// Fades every object in world space except `keep`.
+    /// Fades every object in world space except `keep`, and the light and the focus of the camera.
     fn fade_canvas(&mut self, keep: &[&Mob], part: Part) {
         if self.pass == Pass::Text {
             let kept: Vec<usize> = keep
@@ -1628,6 +1650,7 @@ impl Chapter {
                 .map(|m| m.id())
                 .collect();
             self.stage.retain(|m| kept.contains(&m.id()));
+            self.stage.end_camera_effects();
             return;
         }
         let mut kept: Vec<usize> = Vec::new();
@@ -1636,10 +1659,11 @@ impl Chapter {
         }
         let leaving: Vec<Mob> =
             self.stage.mobjects().iter().filter(|m| !kept.contains(&m.id())).cloned().collect();
-        let fades: Vec<Anim> = leaving.iter().map(fade_out).collect();
+        let mut fades: Vec<Anim> = leaving.iter().map(fade_out).collect();
+        fades.extend(self.stage.fade_camera_effects());
         match part {
             Part::Of(frames) => self.play_now(fades, Some(frames)),
-            Part::Free if !leaving.is_empty() => self.play_now(fades.run_time(0.5), None),
+            Part::Free if !fades.is_empty() => self.play_now(fades.run_time(0.5), None),
             Part::Free => {}
         }
     }
@@ -1680,6 +1704,11 @@ impl Chapter {
             sink.camera_frame(&frame);
         }
         frame
+    }
+
+    /// Changes the light or the focus of the camera now (`s.camera.light.set`).
+    pub fn set_camera_effect(&mut self, effect: CameraEffect, change: Change) {
+        self.stage.set_camera_effect(effect, change);
     }
 
     /// The ambient motion of the chapter.

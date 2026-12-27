@@ -1,9 +1,12 @@
 // The stage: the canvas of the page that shows the video. The player never draws a shape on it. It draws the picture in
 // strips on one hidden canvas, and copies each strip to the stage before it draws the next one. Then it copies the
 // caption over them. So no canvas with shapes has more than `LIMITS.surfacePixels` pixels, at each size of the screen.
+//
+// An effect of the camera needs the pixels around each pixel, so it runs on the stage, when all the strips are there: an
+// effect draws only copies of small canvases. The things in screen space come after it, in strips again.
 import type { FrameCommands } from "aula-engine";
 
-import { clearBars, type Fit, paint, type PaintedScene, type Scratch, type Tools } from "./paint.ts";
+import { clearBars, type Fit, paint, type PaintedScene, partsOf, type Scratch, type Tools } from "./paint.ts";
 
 type Image = ImageBitmap | OffscreenCanvas;
 type Hidden = Scratch<Path2D, OffscreenCanvas>;
@@ -32,6 +35,12 @@ export function hiddenCanvas(): (width: number, height: number) => Hidden {
   };
 }
 
+/** The hidden canvases of a painter, by their number. */
+export function hiddenCanvases(hidden: typeof hiddenCanvas): Tools<Path2D, Image>["canvas"] {
+  const made: ReturnType<typeof hiddenCanvas>[] = [];
+  return (canvas, width, height) => (made[canvas] ??= hidden())(width, height);
+}
+
 /** The picture of a caption, and its first row on the stage, in whole pixels. */
 interface CaptionPicture {
   image: OffscreenCanvas;
@@ -42,20 +51,22 @@ interface CaptionPicture {
  * the limit of a hidden canvas, which `hidden` makes. */
 export function stagePainter(
   surfacePixels: number,
-  given: Omit<Tools<Path2D, Image>, "scratch">,
+  given: Omit<Tools<Path2D, Image>, "canvas">,
   hidden: typeof hiddenCanvas,
 ) {
   const strip = hidden();
-  const tools = { ...given, scratch: hidden() };
+  const tools = { ...given, canvas: hiddenCanvases(hidden) };
   /** The fit of the strip that it paints now: one record for all the strips. */
   const at: Fit = { width: 0, height: 0, scale: 0, x: 0, y: 0 };
-  return (
+
+  /** Draws `frame` on the stage, in strips. A frame that does not start with a colour goes over what is there. */
+  function drawStrips(
     stage: OffscreenCanvasRenderingContext2D,
     frame: FrameCommands,
     scene: PaintedScene<Path2D, Image>,
     fit: Fit,
-    caption: CaptionPicture | null | undefined,
-  ): void => {
+    over: boolean,
+  ): void {
     const { count, rows } = stripsOf(fit.width, fit.height, surfacePixels);
     const { context, image } = strip(fit.width, rows);
     at.width = fit.width;
@@ -65,12 +76,33 @@ export function stagePainter(
     stage.setTransform(1, 0, 0, 1, 0, 0);
     stage.globalAlpha = 1;
     for (let top = 0; top < count * rows; top += rows) {
-      // The first command fills the whole strip: nothing of the strip before it stays.
+      if (over) {
+        context.setTransform(1, 0, 0, 1, 0, 0);
+        context.clearRect(0, 0, fit.width, rows);
+      }
+      // The first command of a whole picture fills the whole strip: nothing of the strip before it stays.
       at.y = fit.y - top;
       paint(context, frame, scene, at, tools);
       stage.drawImage(image, 0, top);
     }
+  }
+
+  return (
+    stage: OffscreenCanvasRenderingContext2D,
+    frame: FrameCommands,
+    scene: PaintedScene<Path2D, Image>,
+    fit: Fit,
+    caption: CaptionPicture | null | undefined,
+  ): void => {
+    const parts = partsOf(frame);
+    if (parts == null) drawStrips(stage, frame, scene, fit, false);
+    else {
+      drawStrips(stage, parts.world, scene, fit, false);
+      paint(stage, parts.effects, scene, fit, tools);
+      if (parts.screen.length > 0) drawStrips(stage, parts.screen, scene, fit, true);
+    }
     clearBars(stage, fit);
+    stage.globalAlpha = 1;
     if (caption != null) stage.drawImage(caption.image, 0, caption.top);
   };
 }

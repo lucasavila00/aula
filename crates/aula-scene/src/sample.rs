@@ -11,6 +11,19 @@
 //! | [`op::FILL`] | the path (see below), the transform `a b c d e f`, red, green, blue, opacity |
 //! | [`op::STROKE`] | the path, the transform, red, green, blue, opacity, the width, `cap + (join << 8)` |
 //! | [`op::PICTURE`] | the picture, the transform, the opacity |
+//! | [`op::AREA`] | the path, the transform, the width of the soft edge in the pixels of the frame, the share |
+//! | [`op::FOCUS`] | the size of the blur in the pixels of the frame |
+//! | [`op::LIGHT`] | red, green, blue, the strength |
+//!
+//! The last three are the effects of the camera on all that is drawn before them. The [`op::AREA`]
+//! commands just before an [`op::FOCUS`] or an [`op::LIGHT`] are its mask: the sum of the areas, each
+//! filled with the non-zero rule, with its soft edge (its outline is in the middle of the edge), times
+//! its share. The shares add up to 1. The focus shows the picture blurred where the mask is 0, and
+//! as it is where the mask is 1. The size of the blur is the standard deviation of a Gaussian. The
+//! light mixes the colour over the picture: `strength × (1 − mask)` of it.
+//!
+//! The order is that of the camera: the world, the focus, the light, then the things in screen space,
+//! which no effect changes.
 //!
 //! A path is two words: its id and the word where its outline starts (the form of
 //! [`crate::binary`]). An id that is not 0 is outline `id - 1` of the scene: it is in the words
@@ -51,7 +64,8 @@ use aula_mobject::rate::{Named, table_at};
 use aula_stage::chapter::FPS;
 
 use crate::binary::{
-    FIXED_IN_FRAME, LOOP, LayerRef, NO_LOOP, PICTURE, SceneView, SegmentRef, TIME, kind, window,
+    FIXED_IN_FRAME, FOCUS, LIGHT, LOOP, LayerRef, NO_LOOP, PICTURE, SceneView, SegmentRef, TIME,
+    kind, window,
 };
 use crate::scene::{RATE_LOOP, RATE_TABLE};
 
@@ -65,6 +79,12 @@ pub mod op {
     pub const STROKE: u32 = 2;
     /// Draw a picture.
     pub const PICTURE: u32 = 3;
+    /// An area of the mask of the next effect.
+    pub const AREA: u32 = 4;
+    /// Blur what is drawn, outside the mask.
+    pub const FOCUS: u32 = 5;
+    /// Mix a colour over what is drawn, outside the mask.
+    pub const LIGHT: u32 = 6;
 
     /// The words of a `CLEAR` command, the op word included.
     pub const CLEAR_WORDS: u32 = 4;
@@ -74,10 +94,23 @@ pub mod op {
     pub const STROKE_WORDS: u32 = 15;
     /// The words of a `PICTURE` command, the op word included.
     pub const PICTURE_WORDS: u32 = 9;
+    /// The words of an `AREA` command, the op word included.
+    pub const AREA_WORDS: u32 = 11;
+    /// The words of a `FOCUS` command, the op word included.
+    pub const FOCUS_WORDS: u32 = 2;
+    /// The words of a `LIGHT` command, the op word included.
+    pub const LIGHT_WORDS: u32 = 5;
 }
+
+/// How far the light of strength 1 takes the picture outside its area to the colour of the background.
+const LIGHT_MOST: f64 = 0.6;
+/// The size of the blur of a focus of strength 1, in the pixels of the frame.
+const BLUR_MOST: f64 = 4.0;
 
 /// The most words of one layer's commands: a fill and a stroke.
 const LAYER_WORDS: usize = op::FILL_WORDS as usize + op::STROKE_WORDS as usize;
+/// The words of the commands of a frame that are of no layer.
+const FRAME_WORDS: usize = (op::CLEAR_WORDS + op::FOCUS_WORDS + op::LIGHT_WORDS) as usize;
 
 /// The sampler of one scene ([the module](self)). It owns the scene buffer.
 pub struct Sampler {
@@ -291,7 +324,7 @@ impl Sampler {
             }
             most as usize
         };
-        let commands_most = 4 + LAYER_WORDS * peak(&mut events);
+        let commands_most = FRAME_WORDS + LAYER_WORDS * peak(&mut events);
         let geometry_most = peak(&mut geometry);
         let clocks = vec![(0, 0.0); scene.clocks()];
         let layers = Vec::with_capacity(scene.layers());
@@ -393,6 +426,18 @@ impl Sampler {
                 op::FILL => (13, i + 3),
                 op::STROKE => (15, i + 3),
                 op::PICTURE => (9, i + 2),
+                op::AREA => (11, i + 3),
+                op::FOCUS => {
+                    // The blur is smaller with the picture.
+                    let size = f64::from(f32::from_bits(self.commands[i + 1]));
+                    self.commands[i + 1] = ((s * size) as f32).to_bits();
+                    i += 2;
+                    continue;
+                }
+                op::LIGHT => {
+                    i += 5;
+                    continue;
+                }
                 _ => return shown,
             };
             if i + size > self.commands.len() {
@@ -401,6 +446,10 @@ impl Sampler {
             let t: Affine =
                 std::array::from_fn(|k| f64::from(f32::from_bits(self.commands[at + k])));
             push_transform_at(&mut self.commands, at, compose(fit, t));
+            if self.commands[i] == op::AREA {
+                let edge = f64::from(f32::from_bits(self.commands[i + 9]));
+                self.commands[i + 9] = ((s * edge) as f32).to_bits();
+            }
             i += size;
         }
         shown
@@ -485,19 +534,29 @@ impl Sampler {
             self.layers.extend(range.map(|i| scene.indexed(i) as u32));
         }
         self.layers.sort_unstable();
-        for &id in &self.layers {
+        self.layers.retain(|&id| {
             let layer = scene.layer(id as usize);
-            if now < layer.start || now >= layer.stop {
-                continue;
+            now >= layer.start && now < layer.stop && layer.flags & LOOP == 0
+        });
+        let layers = || self.layers.iter().map(|&id| scene.layer(id as usize));
+        // The world, the effects of the camera on it, then the things in screen space.
+        let mut areas = 0;
+        let mut fixed = false;
+        for layer in layers() {
+            areas |= layer.flags & AREA;
+            fixed |= layer.flags & (FIXED_IN_FRAME | AREA) == FIXED_IN_FRAME;
+            if layer.flags & (FIXED_IN_FRAME | AREA) == 0 {
+                draw_layer(&scene, &layer, t, world, &mut out);
             }
-            if layer.flags & LOOP != 0 {
-                continue;
+        }
+        for flag in [FOCUS, LIGHT] {
+            if areas & flag != 0 {
+                effect(&scene, flag, layers(), t, world, &mut out);
             }
-            let view = if layer.flags & FIXED_IN_FRAME != 0 { IDENTITY } else { world };
-            if layer.flags & PICTURE != 0 {
-                picture(&scene, &layer, t, view, &mut out);
-            } else {
-                shape(&scene, &layer, t, view, &mut out);
+        }
+        if fixed {
+            for layer in layers().filter(|l| l.flags & (FIXED_IN_FRAME | AREA) == FIXED_IN_FRAME) {
+                draw_layer(&scene, &layer, t, IDENTITY, &mut out);
             }
         }
         Frame { commands: &self.commands, geometry: &self.geometry }
@@ -750,6 +809,63 @@ fn picture_at(scene: &SceneView, layer: &LayerRef, t: f64, out: &mut Out) -> Opt
     let down = [(bottom_left[0] - top_left[0]) / h, (bottom_left[1] - top_left[1]) / h];
     let m = [across[0], across[1], down[0], down[1], top_left[0], top_left[1]];
     Some((round.map_or(m, |r| compose(r.place, m)), opacity))
+}
+
+/// The flags of a layer that is an area of an effect.
+const AREA: u32 = LIGHT | FOCUS;
+
+/// The commands of a layer that draws a shape or a picture.
+fn draw_layer(scene: &SceneView, layer: &LayerRef, t: f64, view: Affine, out: &mut Out) {
+    if layer.flags & PICTURE != 0 {
+        picture(scene, layer, t, view, out);
+    } else {
+        shape(scene, layer, t, view, out);
+    }
+}
+
+/// The commands of the effect `flag` of the camera: its areas that show, then the effect. While one area
+/// goes out and another one comes in, each has the share of its strength, and the effect has the sum of
+/// their strengths.
+fn effect(
+    scene: &SceneView,
+    flag: u32,
+    layers: impl Iterator<Item = LayerRef>,
+    t: f64,
+    world: Affine,
+    out: &mut Out,
+) {
+    let bits = |x: f64| (x as f32).to_bits();
+    let first = out.commands.len();
+    let mut sum = 0.0;
+    for layer in layers.filter(|layer| layer.flags & flag != 0) {
+        let Some((Drawn { path, place, paint }, _)) = drawn_in_loop(scene, &layer, t, out) else {
+            continue;
+        };
+        if paint[3] < SHOWN {
+            continue;
+        }
+        let view = if layer.flags & FIXED_IN_FRAME != 0 { IDENTITY } else { world };
+        let m = compose(view, place);
+        let scale = (m[0] * m[3] - m[1] * m[2]).abs().sqrt();
+        sum += paint[3];
+        out.commands.extend([op::AREA, path[0], path[1]]);
+        push_transform(out.commands, m);
+        out.commands.extend([bits(paint[8] * scale), bits(paint[3])]);
+    }
+    if out.commands.len() == first {
+        return;
+    }
+    for area in out.commands[first..].as_chunks_mut::<{ op::AREA_WORDS as usize }>().0 {
+        area[10] = bits(f64::from(f32::from_bits(area[10])) / sum);
+    }
+    let strength = sum.min(1.0);
+    if flag == FOCUS {
+        out.commands.extend([op::FOCUS, bits(strength * BLUR_MOST)]);
+    } else {
+        out.commands.push(op::LIGHT);
+        out.commands.extend(scene.background().map(f32::to_bits));
+        out.commands.push(bits(strength * LIGHT_MOST));
+    }
 }
 
 fn picture(scene: &SceneView, layer: &LayerRef, t: f64, view: Affine, out: &mut Out) {

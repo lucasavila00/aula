@@ -535,6 +535,7 @@ version = "0.1.0"
 name = "aula-mobject"
 version = "0.1.0"
 dependencies = [
+ "i_overlay",
  "rustybuzz",
  "valo-pathops",
 ]

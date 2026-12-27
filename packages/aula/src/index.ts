@@ -104,8 +104,12 @@ export type { Gender, LanguageFiles, LanguageInfo, NarrationCatalog, NarrationLa
 export type {
   AutoZoomOptions,
   Camera,
+  CameraFocus,
+  CameraFocusSettings,
   CameraFrame,
   CameraFrameAnimation,
+  CameraLight,
+  CameraLightSettings,
   Card,
   AulaChapterFields,
   ChapterRun,

@@ -545,6 +545,7 @@ function redCanvas() {
   /** The path that the painter draws on the context itself. */
   let own = new Path();
   const context: ContextLike<Path, null> = {
+    canvas: null,
     moveTo: (x, y) => {
       own.moveTo(x, y);
     },
@@ -625,7 +626,7 @@ describe("the player", () => {
       const tools = {
         newPath: canvas.newPath,
         pick: () => 0,
-        scratch: () => ({ context: canvas.context, image: null }),
+        canvas: () => ({ context: canvas.context, image: null }),
       };
       const tips: number[] = [];
       const client = renderClient((message) => {

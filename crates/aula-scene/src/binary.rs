@@ -6,7 +6,7 @@
 //! | Section | Record |
 //! | --- | --- |
 //! | header | 28 `u32`: the magic `AULS`, the width and height, the length (`f64`, two words), the background (3 `f32`), the counts of layers, ambient motion keys, pictures, words, segments, clocks, outlines, index words and rate tables, the first segment of the camera frame and the number of its segments (0 for a camera that stays at the full picture), then the offset of each section |
-//! | layers | 36 bytes each: `start` and `stop` (`f64`), then 5 `u32`: the flags ([`FIXED_IN_FRAME`], [`PICTURE`], [`LOOP`]), the cap and join (`cap + (join << 8)`), the picture or the clock of the loop, the first segment, the number of segments, and the loop layer that it is in ([`NO_LOOP`] for none) |
+//! | layers | 36 bytes each: `start` and `stop` (`f64`), then 5 `u32`: the flags ([`FIXED_IN_FRAME`], [`PICTURE`], [`LIGHT`], [`FOCUS`], [`LOOP`]), the cap and join (`cap + (join << 8)`), the picture or the clock of the loop, the first segment, the number of segments, and the loop layer that it is in ([`NO_LOOP`] for none) |
 //! | ambient motion | 8 `f64` each: the time, the position (x, y), the scale, the ease (`x1`, `y1`, `x2`, `y2`) |
 //! | pictures | 56 bytes each: the width and the height (`u32`), the SHA-256 of the file (32 bytes), and the largest scale across and down at which the picture shows ([`PictureRef::reach`], 2 `f64`). The file is not in the scene |
 //! | words | `u32` or `f32`: the outlines, the rate tables and the data of the segments |
@@ -53,6 +53,7 @@ use crate::scene::{
     AmbientMotionKey, CameraFrameKind, CameraFrameSegment, Clock, Content, Kind, Layer, Paint,
     Picture, Place, Placed, Scene, Segment, Timing, View,
 };
+use aula_mobject::camera_effect::CameraEffect;
 use aula_mobject::declare::Window;
 
 const MAGIC: u32 = u32::from_le_bytes(*b"AULS");
@@ -76,6 +77,10 @@ pub const TIME: u32 = crate::scene::TIME;
 pub const FIXED_IN_FRAME: u32 = 1;
 /// A layer flag: a picture layer.
 pub const PICTURE: u32 = 2;
+/// A layer flag: an area of the light of the camera ([`crate::scene::AreaLayer`]).
+pub const LIGHT: u32 = 4;
+/// A layer flag: an area of the focus of the camera.
+pub const FOCUS: u32 = 8;
 /// A layer flag: a loop layer, which draws nothing and places the layers that are in it.
 pub const LOOP: u32 = 32;
 /// The loop layer of a layer that is in no loop.
@@ -347,6 +352,10 @@ fn content(w: &mut Writer, content: &Content) -> (u32, u32) {
         Content::Shape(s) => (0, u32::from(s.cap) | u32::from(s.join) << 8),
         Content::Picture(p) => (PICTURE, p.picture),
         Content::Loop(l) => (LOOP, l.clock),
+        Content::Area(area) => match area.effect {
+            CameraEffect::Light => (LIGHT, 0),
+            CameraEffect::Focus => (FOCUS, 0),
+        },
     }
 }
 

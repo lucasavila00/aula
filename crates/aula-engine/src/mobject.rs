@@ -353,12 +353,18 @@ pub fn constants() -> serde_json::Value {
             "fill": op::FILL,
             "stroke": op::STROKE,
             "picture": op::PICTURE,
+            "area": op::AREA,
+            "focus": op::FOCUS,
+            "light": op::LIGHT,
         },
         "opWords": {
             "clear": op::CLEAR_WORDS,
             "fill": op::FILL_WORDS,
             "stroke": op::STROKE_WORDS,
             "picture": op::PICTURE_WORDS,
+            "area": op::AREA_WORDS,
+            "focus": op::FOCUS_WORDS,
+            "light": op::LIGHT_WORDS,
         },
         "kinds": {
             "hold": kind::HOLD,

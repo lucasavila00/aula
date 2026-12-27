@@ -56,6 +56,8 @@ export type {
   PictureFact,
   Rate,
   RateName,
+  CameraEffect,
+  CameraEffectChange,
   Rect,
   RegionFact,
   Result,

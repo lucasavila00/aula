@@ -786,6 +786,9 @@ interface engine {
   regular-groups: func(num-vertices: u32, density: option<u32>, radius: option<f64>, start-angle: option<f64>) -> result<list<list<point>>, diagnostic>;
   /// Adds the grid lines of a rectangle to `m` (`grid_xstep` and `grid_ystep`).
   add-grid: func(m: borrow<mobject>, width: f64, height: f64, grid-xstep: option<f64>, grid-ystep: option<f64>, color: option<color>) -> result<_, diagnostic>;
+  /// The outline of `mobjects` as they are now, `buff` units larger, as one shape with no line and no
+  /// fill. A text and a picture are their box. An error when no object has a size.
+  outline: func(mobjects: list<borrow<mobject>>, buff: f64) -> result<mobject, diagnostic>;
   /// The control points of a box around `mobjects`, `buff` out, with rounded corners.
   box-around: func(mobjects: list<borrow<mobject>>, buff: point, corner-radius: f64) -> result<list<point>, diagnostic>;
   /// Manim `Brace`: a curly brace on `m` in `direction`, and the index of its tip. `buff`
@@ -985,6 +988,18 @@ interface engine {
   /// width, with `margin` added to the size of the objects. With `only-in-frame`, an object that is
   /// fully outside `frame` does not count. An error when no object has a size.
   auto-zoom: func(frame: borrow<mobject>, mobs: list<borrow<mobject>>, margin: f64, only-in-frame: bool) -> result<tuple<point, f64>, diagnostic>;
+  /// An effect of the camera on the picture outside its area: the light gives it the colour of the
+  /// background, and the focus blurs it.
+  enum camera-effect { light, focus }
+  /// What a chapter changes of an effect: what is none stays. `soft-edge` is the width of the edge of
+  /// the area in units, and `strength` is 0 to 1.
+  record camera-effect-change { area: option<borrow<mobject>>, soft-edge: option<f64>, strength: option<f64> }
+  /// The change of an effect as an animation: a new area comes in while the old one goes out.
+  change-camera-effect: func(effect: camera-effect, change: camera-effect-change) -> result<animation, diagnostic>;
+  /// The effect goes to the outline of `mobs`, which follows them. An error when no object has a size.
+  auto-camera-effect: func(effect: camera-effect, mobs: list<borrow<mobject>>) -> result<animation, diagnostic>;
+  /// The effect goes off, and its values go back to those of the start of a chapter.
+  restore-camera-effect: func(effect: camera-effect) -> animation;
   replacement-transform: func(m: borrow<mobject>, target: borrow<mobject>) -> animation;
   fade-in: func(m: borrow<mobject>) -> animation;
   fade-out: func(m: borrow<mobject>) -> animation;
@@ -1352,6 +1367,8 @@ interface engine {
     /// space that the screen shows. It is one object for the whole chapter, at the full picture until the
     /// chapter moves it, and it is not on the stage.
     camera-frame: func() -> result<mobject, diagnostic>;
+    /// Changes the light or the focus of the camera now.
+    set-camera-effect: func(effect: camera-effect, change: camera-effect-change) -> result<_, diagnostic>;
     /// Pads to the chapter end and runs the final checks.
     finish: func() -> result<_, diagnostic>;
     /// Ends the run: the engine drops this chapter (its recording, its stage and its moves)

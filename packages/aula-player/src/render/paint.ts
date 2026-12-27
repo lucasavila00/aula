@@ -23,6 +23,8 @@
 
 import { type FrameCommands, OP, OP_WORDS, type SceneInfo } from "aula-engine";
 
+import { blur, blurShare, CANVAS, mix, type SoftArea, softMask } from "./effects.ts";
+
 /** The part of a Path2D that the painter uses. */
 export interface PathLike {
   moveTo(x: number, y: number): void;
@@ -32,6 +34,7 @@ export interface PathLike {
 
 /** The part of a Canvas 2D context that the painter uses. */
 export interface ContextLike<P extends PathLike, I> extends PathLike {
+  readonly canvas: I;
   setTransform(a: number, b: number, c: number, d: number, e: number, f: number): void;
   fillStyle: unknown;
   strokeStyle: unknown;
@@ -85,14 +88,15 @@ export interface PaintedScene<P, I> {
   textures: (PaintTexture<I> | undefined | null)[];
 }
 
-/** The canvas on which the painter blends levels, and its context. */
+/** A hidden canvas of the painter, and its context. */
 export interface Scratch<P extends PathLike, I> {
   context: ContextLike<P, I>;
   image: I;
 }
 
 /** What the painter makes and computes: an empty path, the level of a draw of a texture
- * (`SamplerModule.pick`), and the scratch canvas, of `width`×`height` pixels: the same one while the size is the same. */
+ * (`SamplerModule.pick`), and the hidden canvas `canvas` (`CANVAS`), of `width`×`height` pixels: the same one while the
+ * size is the same. */
 export interface Tools<P extends PathLike, I> {
   newPath: () => P;
   pick: (
@@ -106,7 +110,7 @@ export interface Tools<P extends PathLike, I> {
     d: number,
     levels: number,
   ) => number;
-  scratch: (width: number, height: number) => Scratch<P, I>;
+  canvas: (canvas: number, width: number, height: number) => Scratch<P, I>;
 }
 
 /** Where the frame of the scene goes on the canvas: its scale and its offset. */
@@ -329,7 +333,7 @@ function blendFrom<P extends PathLike, I>(
     x += blend.boxWidth;
     row = Math.max(row, blend.boxHeight);
   }
-  const { context } = tools.scratch(fit.width, fit.height);
+  const { context } = tools.canvas(CANVAS.BLEND, fit.width, fit.height);
   context.setTransform(1, 0, 0, 1, 0, 0);
   context.globalCompositeOperation = "source-over";
   context.clearRect(0, 0, fit.width, fit.height);
@@ -380,7 +384,34 @@ function wordsOf(op: number | null | undefined): number {
   if (op === OP.FILL) return OP_WORDS.FILL;
   if (op === OP.STROKE) return OP_WORDS.STROKE;
   if (op === OP.PICTURE) return OP_WORDS.PICTURE;
+  if (op === OP.AREA) return OP_WORDS.AREA;
+  if (op === OP.FOCUS) return OP_WORDS.FOCUS;
+  if (op === OP.LIGHT) return OP_WORDS.LIGHT;
   throw new Error(`the sampler gave the unknown op ${String(op)}`);
+}
+
+/** The commands of a frame with an effect: `world` is before the effects, `effects` are the effects, and `screen` is
+ * after them. */
+export interface FrameParts {
+  world: FrameCommands;
+  effects: FrameCommands;
+  screen: FrameCommands;
+}
+
+/** The parts of `frame`, or null when it has no effect. */
+export function partsOf(frame: FrameCommands): FrameParts | null | undefined {
+  const end = frame.commands + frame.length;
+  let first = end;
+  let last = end;
+  for (let i = frame.commands; i < end; i += wordsOf(frame.words[i])) {
+    const op = frame.words[i];
+    const effect = op === OP.AREA || op === OP.FOCUS || op === OP.LIGHT;
+    if (effect && first === end) first = i;
+    if (effect) last = i + wordsOf(op);
+  }
+  if (first === end) return null;
+  const part = (from: number, to: number): FrameCommands => ({ ...frame, commands: from, length: to - from });
+  return { world: part(frame.commands, first), effects: part(first, last), screen: part(last, end) };
 }
 
 /** The rows of the canvas of the first shape of `frame`, in whole pixels. */
@@ -434,7 +465,39 @@ function keptPath<P extends PathLike, I>(
   return path;
 }
 
-/** Paints `frame` of `scene` on `context` at `fit`, with `tools`. */
+/** The areas of the effect whose first area is the command at word `first` of `frame`. */
+function areasFrom<P extends PathLike, I>(
+  frame: FrameCommands,
+  first: number,
+  scene: PaintedScene<P, I>,
+  { scale, x, y }: Fit,
+  tools: Tools<P, I>,
+): SoftArea<P, I>[] {
+  const { words, floats } = frame;
+  const areas: SoftArea<P, I>[] = [];
+  for (let i = first; words[i] === OP.AREA; i += OP_WORDS.AREA) {
+    const id = words[i + 1] ?? 0;
+    const at = words[i + 2] ?? 0;
+    const [a = 0, b = 0, c = 0, d = 0, e = 0, f = 0] = floats.subarray(i + 3, i + 9);
+    areas.push({
+      transform: [scale * a, scale * b, scale * c, scale * d, scale * e + x, scale * f + y],
+      softEdge: scale * (floats[i + 9] ?? 0),
+      share: floats[i + 10] ?? 0,
+      fill: (context: ContextLike<P, I>) => {
+        if (id !== 0) {
+          context.fill(keptPath(frame, id, at, scene, tools), "nonzero");
+          return;
+        }
+        context.beginPath();
+        outline(words, floats, frame.geometry + at, context);
+        context.fill("nonzero");
+      },
+    });
+  }
+  return areas;
+}
+
+/** Paints `frame` of `scene` on `context` at `fit`, with `tools`. An effect changes all that is on the canvas. */
 export function paint<P extends PathLike, I>(
   context: ContextLike<P, I>,
   frame: FrameCommands,
@@ -503,10 +566,24 @@ export function paint<P extends PathLike, I>(
       }
       const blend = next < blended ? blends[next] : null;
       if (blend?.word === i) {
-        drawBlend(context, blend, tools.scratch(fit.width, fit.height).image, opacity);
+        drawBlend(context, blend, tools.canvas(CANVAS.BLEND, fit.width, fit.height).image, opacity);
         next += 1;
       }
       i += OP_WORDS.PICTURE;
+    } else if (op === OP.AREA) {
+      const areas = areasFrom(frame, i, scene, fit, tools);
+      i += areas.length * OP_WORDS.AREA;
+      const mask = softMask(tools.canvas, areas, fit.width, fit.height);
+      if (words[i] === OP.FOCUS) {
+        const size = scale * (floats[i + 1] ?? 0);
+        const blurred = blur(tools.canvas, context.canvas, fit.width, fit.height, size);
+        mix(tools.canvas, context, blurred, mask, blurShare(size));
+        i += OP_WORDS.FOCUS;
+      } else {
+        const over = color(floats[i + 1] ?? 0, floats[i + 2] ?? 0, floats[i + 3] ?? 0);
+        mix(tools.canvas, context, over, mask, floats[i + 4] ?? 0);
+        i += OP_WORDS.LIGHT;
+      }
     } else {
       throw new Error(`the sampler gave the unknown op ${String(op)}`);
     }

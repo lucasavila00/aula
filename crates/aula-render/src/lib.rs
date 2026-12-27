@@ -11,6 +11,7 @@
 //! To update the text golden picture: `UPDATE_SNAPSHOTS=1 cargo test -p aula-render text_glyphs`,
 //! then look at the PNG and commit it.
 
+mod effects;
 mod embed;
 mod encode;
 mod picture;

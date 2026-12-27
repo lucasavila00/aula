@@ -223,6 +223,7 @@ export {
   LabeledLine,
   LabeledPolygram,
   Line,
+  Outline,
   ParametricFunction,
   Polygon,
   Polygram,

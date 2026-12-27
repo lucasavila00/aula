@@ -12,8 +12,9 @@ use serde_json::{Value as Json, json};
 
 use crate::bindings::aula::engine::types::{ChapterText, Diagnostic, Location, Note, SayPart};
 use crate::bindings::exports::aula::engine::engine::{
-    AnimationBorrow, ClipFile, GuestChapter, LineWeight, MobjectBorrow, Narration, SceneFile,
-    ScenePicture, SceneWeight, StageFacts, TimedMove, TimedParagraph,
+    AnimationBorrow, CameraEffect, CameraEffectChange, ClipFile, GuestChapter, LineWeight,
+    MobjectBorrow, Narration, SceneFile, ScenePicture, SceneWeight, StageFacts, TimedMove,
+    TimedParagraph,
 };
 use crate::convert::{diagnostic, engine_kind, place, say_part, wit_stage, wit_text};
 use crate::mobject::{Handle, of, wrap};
@@ -350,6 +351,17 @@ impl GuestChapter for ChapterRes {
 
     fn camera_frame(&self) -> Result<Handle, Diagnostic> {
         Ok(wrap(self.inner("camera")?.camera_frame()))
+    }
+
+    fn set_camera_effect(
+        &self,
+        effect: CameraEffect,
+        change: CameraEffectChange<'_>,
+    ) -> Result<(), Diagnostic> {
+        let effect = crate::convert::camera_effect(effect);
+        let change = crate::convert::camera_effect_change(effect, &change)?;
+        self.inner("camera")?.set_camera_effect(effect, change);
+        Ok(())
     }
 
     fn finish(&self) -> Result<(), Diagnostic> {

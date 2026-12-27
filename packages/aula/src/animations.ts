@@ -17,7 +17,9 @@ import {
   type MathTexMobject,
   METHOD_FUNC,
   METHOD_SELF,
+  type CameraFocus,
   type CameraFrame,
+  type CameraLight,
   Mobject,
   mobjectOf,
   ORIGIN,
@@ -36,6 +38,7 @@ import {
   doubleSmooth,
   engineAnimation,
   isDriven,
+  restoreEffect,
   linear,
   norm,
   raw,
@@ -313,9 +316,19 @@ export function MoveToTarget(mobject: Mobject, opts: TransformOptions = {}): Tra
   return transformOf(handle, mobject, mobject.target, opts, {}, { check: checkTarget });
 }
 /** Morphs `mobject` back into the state that `saveState()` kept (Manim `Restore`). The camera frame
- * (`s.camera.frame`) goes back to the full picture. */
-export function Restore(mobject: Mobject | CameraFrame, opts: TransformOptions = {}): TransformAnimation {
-  const restored = mobjectOf(mobject);
+ * (`s.camera.frame`) goes back to the full picture. The light and the focus of the camera
+ * (`s.camera.light`, `s.camera.focus`) go off. */
+export function Restore(mobject: Mobject | CameraFrame, opts?: TransformOptions | null | undefined): TransformAnimation;
+export function Restore(effect: CameraLight | CameraFocus, opts?: AnimationOptions | null | undefined): Animation;
+export function Restore(
+  mobject: Mobject | CameraFrame | CameraLight | CameraFocus,
+  given?: TransformOptions | null | undefined,
+): Animation {
+  const opts = given ?? {};
+  const ended = restoreEffect(mobject, opts);
+  if (ended != null) return ended;
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the light and the focus are handled above
+  const restored = mobjectOf(mobject as Mobject | CameraFrame);
   return transformOf(
     engine().restore(raw(restored)),
     restored,
