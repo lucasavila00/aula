@@ -18,7 +18,7 @@ use serde_json::Value;
 
 use crate::host::{Either, Failure};
 use crate::isolates::{Answer, Pool};
-use crate::jobs::Place;
+use crate::jobs::{Layer, Place};
 use crate::project::Project;
 use crate::run::{Printed, State};
 use crate::voice::{Narrator, VoiceCall};
@@ -48,7 +48,7 @@ pub struct Steps {
     pool: Arc<Pool>,
     video: String,
     /// That of the steps.
-    layer: u8,
+    layer: Layer,
     /// That of the video.
     place: Place,
     /// What the code of the chapters wrote, in the order of the steps and of the chapters.
@@ -72,7 +72,7 @@ impl Steps {
     pub fn new(
         pool: &Arc<Pool>,
         video: &str,
-        layer: u8,
+        layer: Layer,
         place: Place,
         working: Option<Box<dyn Fn(String)>>,
     ) -> Self {

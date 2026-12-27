@@ -18,7 +18,7 @@ use aula_command::BuildStep;
 use tokio::sync::oneshot::{Sender, channel};
 
 use crate::host::serve;
-use crate::jobs::{Job, Place, defect};
+use crate::jobs::{Job, Layer, Place, defect};
 use crate::kept::Kept;
 use crate::limits::Own;
 use crate::modules::Modules;
@@ -78,7 +78,7 @@ pub struct Answer {
 type Got = Result<Answer, String>;
 
 struct Task {
-    layer: u8,
+    layer: Layer,
     place: Place,
     /// Its number, in the order of the arrival.
     number: u64,
@@ -163,7 +163,7 @@ impl Pool {
     /// Gives `step` to an isolate: its answer. `layer` and `place` say when it starts. The step starts also when no one awaits the answer yet.
     pub fn step(
         self: &Arc<Self>,
-        layer: u8,
+        layer: Layer,
         place: Place,
         step: String,
     ) -> impl Future<Output = Got> + use<> {
@@ -175,7 +175,7 @@ impl Pool {
             let number = work.last;
             work.waiting.push(Task { layer, place, number, step, answer });
             self.grow(&mut work);
-            self.kept.queue.add_step(self.own.run, layer, place);
+            self.kept.queue.add_step(self.own.run, layer as u8, place);
         }
         received(got)
     }
@@ -193,8 +193,9 @@ impl Pool {
     /// The next step, in the order of the queue, which started one. `None`: the run ended.
     fn next(&self) -> Option<Task> {
         let mut work = self.work();
-        let turn =
-            |(_, one): &(usize, &Task)| self.kept.queue.turn(one.layer, one.place, one.number);
+        let turn = |(_, one): &(usize, &Task)| {
+            self.kept.queue.turn(one.layer as u8, one.place, one.number)
+        };
         let (at, _) = work.waiting.iter().enumerate().min_by_key(turn)?;
         Some(work.waiting.remove(at))
     }

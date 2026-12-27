@@ -54,7 +54,7 @@ use crate::draw::Scene;
 use crate::ffmpeg::Stop;
 use crate::host::{Either, Failure, files_of, look, serve};
 use crate::isolates::{ISOLATE_MEMORY, Pool, Stepped};
-use crate::jobs::{CHECK, MORE, Place, Runner, guarded, too_large};
+use crate::jobs::{Layer, MORE, Place, Runner, guarded, too_large};
 use crate::load::{FullGraph, Hash, Modules};
 use crate::outside::{First, keep_function, on_thread};
 use crate::project::{self, Project};
@@ -414,7 +414,7 @@ impl Checking {
         let id = selected.one()?;
         let loaded = self.load_one(&selected, plan.chapters.clone()).await?;
         let video = VideoToCheck { warnings_are_errors: false, ..self.video(id, loaded, plan) };
-        let steps = Steps::new(&self.pool, &video.id, CHECK, Place::default(), None);
+        let steps = Steps::new(&self.pool, &video.id, Layer::Check, Place::default(), None);
         let made = made_of(&steps, &self.narrator, video).await;
         self.print(steps.printed());
         let ((model, _), ..) = made?;
@@ -621,7 +621,7 @@ impl Checking {
             };
             let (first, video) = (self.first.clone(), id.clone());
             let working = Box::new(move |line| tell(&first, format!("{video}: {line}"), true));
-            let steps = Steps::new(&self.pool, id, CHECK, place, Some(working));
+            let steps = Steps::new(&self.pool, id, Layer::Check, place, Some(working));
             let made = guarded(async {
                 let plan = run_targets(loaded.last_chapter(), given)?;
                 let keeps = match build {

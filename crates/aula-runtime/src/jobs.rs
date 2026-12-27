@@ -38,10 +38,23 @@ pub const NO_WORK: u64 = 360 << 20;
 pub const MORE: &str =
     "set a larger limits.maxMemoryGigabytes, or give the computer or the container more memory";
 
-/// The layer of the checks: a person waits for them.
-pub const CHECK: u8 = 0;
-/// The layer of the pictures of the chapters.
-pub const DRAW: u8 = 4;
+/// What a job or a step makes. The first one here starts first: the checks, because a person waits for them, and then the
+/// last thing that a file needs, so that few pictures and sounds wait in memory.
+#[derive(Clone, Copy)]
+pub enum Layer {
+    /// A finding.
+    Check,
+    /// The video of a chapter of an MP4 file.
+    Render,
+    /// The saved files of a chapter.
+    Save,
+    /// The sound of a chapter.
+    Mix,
+    /// The picture of a chapter.
+    Draw,
+    /// The speech of a sentence, or its times.
+    Speech,
+}
 
 /// The queue of a process.
 pub type Queue = cached_jobs::Queue<Job>;
@@ -150,17 +163,16 @@ impl cached_jobs::Job for Job {
         }
     }
 
-    /// The checks are first, because a person waits for them. Then comes the last thing that a file needs, so that few
-    /// pictures and sounds wait in memory.
     fn layer(&self) -> u8 {
-        match self {
-            Self::ReadScript { .. } | Self::Time { .. } => CHECK,
-            Self::Probe { .. } | Self::Render { .. } => 1,
-            Self::Save(_) => 2,
-            Self::Mix { .. } | Self::SavedSound { .. } => 3,
-            Self::Sheet { .. } => DRAW,
-            Self::Speak { .. } | Self::Measure { .. } | Self::StoredTimes { .. } => 5,
-        }
+        let layer = match self {
+            Self::ReadScript { .. } | Self::Time { .. } => Layer::Check,
+            Self::Probe { .. } | Self::Render { .. } => Layer::Render,
+            Self::Save(_) => Layer::Save,
+            Self::Mix { .. } | Self::SavedSound { .. } => Layer::Mix,
+            Self::Sheet { .. } => Layer::Draw,
+            Self::Speak { .. } | Self::Measure { .. } | Self::StoredTimes { .. } => Layer::Speech,
+        };
+        layer as u8
     }
 
     /// `src/peaks.rs` measures them.
