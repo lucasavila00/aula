@@ -58,7 +58,7 @@ impl Drop for WorkFolder<'_> {
 /// An error when no chapter of `format` ever fits in the memory of the process.
 pub fn holds_clip(kept: &Kept, format: VideoFormat) -> Result<(), Diagnostic> {
     let what = format!("a chapter at --resolution {}", format.height);
-    let fix = "use a lower --resolution, or give the computer or the container more memory";
+    let fix = "use a lower --resolution, set a larger limits.maxMemoryGigabytes, or give the computer or the container more memory";
     kept.gate.holds(&what, clip_memory(format), fix)
 }
 

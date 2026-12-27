@@ -10,7 +10,7 @@ use std::{fs, io, thread};
 
 use aula_command::{BuildStep, Command, CommandName};
 use aula_contract::{SAVE_LINE, SPEAK_LINE};
-use aula_daemon::{SANDBOX, watch};
+use aula_daemon::{Config, Limits, watch};
 use aula_daemon_contract::{Request, Run, write};
 use aula_runtime::{Env, asset_cache, cdn_files};
 
@@ -18,11 +18,12 @@ use crate::client::{Connection, Failed, OwnDaemon, Runner, answers, message};
 use crate::environment;
 
 /// Runs `command` in the sandbox, and prints its output: the exit code. The person wrote it as `args`. `cloud` is the
-/// origin of `--cloud`.
+/// origin of `--cloud`, and `config` has the settings of the computer.
 pub fn run(
     mut command: Command,
     args: Vec<String>,
     cloud: Option<String>,
+    config: &Config,
 ) -> Result<i32, Box<dyn Error>> {
     let env = environment()?;
     // The code reaches this new folder, and not the other temporary files of the person. The drop removes it.
@@ -40,20 +41,21 @@ pub fn run(
         ..env
     };
     fs::create_dir_all(cdn_files(&env))?;
-    let run = Run { sandbox: true, ..message(command, args, cloud, env)? };
+    let run = Run { sandbox: true, ..message(command, args, cloud, config, env)? };
     let request = Request::Run(Box::new(run));
     let Connection { mut to, mut from, process } = OwnDaemon.connect()?;
     let process = process.ok_or("error: the sandbox has no process")?;
     let (clock, messages) = channel();
-    let watched = thread::spawn(move || watch(process, SANDBOX, &messages));
+    let limits = Limits::new(config.max_memory());
+    let watched = thread::spawn(move || watch(process, limits, &messages));
     // A process that ends early closes the pipe. The answers then say it.
     let _ = write(&mut to, &request);
     let ran = answers(&mut from, |step| {
         let (most, line) = match step {
-            BuildStep::Check => (Some(SANDBOX.time), None),
+            BuildStep::Check => (Some(limits.time), None),
             // It waits for the speech server.
             BuildStep::Speak => (None, Some(SPEAK_LINE)),
-            BuildStep::Save => (Some(SANDBOX.time), Some(SAVE_LINE)),
+            BuildStep::Save => (Some(limits.time), Some(SAVE_LINE)),
         };
         if let Some(line) = line {
             // As for a line of the command: an output that is closed is no error of the build.

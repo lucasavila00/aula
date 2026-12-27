@@ -7,7 +7,7 @@ import { expect, test } from "vitest";
 
 import { SERVER_VOICE } from "../fixtures/speech-wav.ts";
 import { buildCloud, type Cloud, startCloud } from "./cloud.ts";
-import { aula, NO_PROGRAMS, projectIn, temporary } from "./run.ts";
+import { aula, NO_PROGRAMS, projectIn, startAula, temporary } from "./run.ts";
 
 /** An address that is not on this machine: only the server, as a proxy, answers for it. */
 const PROXIED = "http://cloud.test";
@@ -106,6 +106,14 @@ async function spokenBy(voice: string) {
   const cache = path.join(path.dirname(out), "cache");
   return {
     server,
+    cache,
+    /** Starts a build that writes the folder `name`, and waits until it speaks. */
+    start: (name: string) => {
+      const to = ["--speech-server", server.url, "--language", "en", "--cloud", server.url];
+      const env = { ...NO_PROGRAMS, AULA_CACHE: cache };
+      const args = ["build-cloud", path.join(path.dirname(out), name), ...to];
+      return startAula(args, { cwd: made.cwd, env, text: "\nspeaking " });
+    },
     /** The end of a build, and the requests that the speech server got. */
     build: async () => {
       await fs.rm(out, { recursive: true, force: true });
@@ -177,3 +185,33 @@ test(
     expect((await made.build()).asked).toEqual(["GET /voices  "]);
   },
 );
+
+const PASSED = { code: 0, stderr: "" };
+
+test("two builds at the same time ask for each sentence one time", { tags: ["program"], timeout: 20_000 }, async () => {
+  await using made = await spokenBy(SERVER_VOICE);
+  const { promise, resolve } = Promise.withResolvers<void>();
+  made.server.speaks = promise;
+  const builds = await Promise.all(["one", "two"].map(made.start));
+  resolve();
+  expect(await Promise.all(builds.map((build) => build.ended()))).toEqual([PASSED, PASSED]);
+  const asked = made.server.taken().filter((request) => request.startsWith("POST /speech "));
+  expect(asked.length).toBeGreaterThan(1);
+  expect(asked).toEqual([...new Set(asked)]);
+  for (const folder of ["aula-speech", "aula-times"]) {
+    const files = await fs.readdir(path.join(made.cache, folder), { recursive: true });
+    expect(files.filter((file) => file.endsWith(".part"))).toEqual([]);
+  }
+});
+
+test("a build makes the speech of a build that was killed", { tags: ["program"], timeout: 20_000 }, async () => {
+  await using made = await spokenBy(SERVER_VOICE);
+  // The first build gets no answer.
+  made.server.speaks = new Promise(() => undefined);
+  const first = await made.start("one");
+  await expect.poll(() => made.server.spoken(), { timeout: 5000 }).toBeGreaterThan(0);
+  const second = await made.start("two");
+  made.server.speaks = Promise.resolve();
+  first.child.kill("SIGKILL");
+  expect(await second.ended()).toEqual(PASSED);
+});

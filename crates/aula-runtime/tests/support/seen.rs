@@ -1,5 +1,6 @@
 //! Files with a function that sees each read.
 
+use std::fs::File;
 use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
 
@@ -44,8 +45,8 @@ impl<F: Files, R: Fn(&Path) + Send + Sync> Files for Seen<F, R> {
     fn rename(&self, from: &Path, to: &Path) -> io::Result<()> {
         self.files.rename(from, to)
     }
-    fn link(&self, from: &Path, to: &Path) -> io::Result<()> {
-        self.files.link(from, to)
+    fn lock(&self, path: &Path) -> io::Result<Option<File>> {
+        self.files.lock(path)
     }
     fn real(&self, path: &Path) -> io::Result<PathBuf> {
         self.files.real(path)

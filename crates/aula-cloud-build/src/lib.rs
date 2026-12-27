@@ -61,8 +61,9 @@
 //!
 //! All builds share one asset cache, the folder `cache` of the install. It has the CDN files (the voice weights), the speech
 //! of each sentence and the times of its words. The program gets the CDN files from the server, at `<app>/aula-cdn/<key>`.
-//! Each file there is complete when it has its name, so two builds can write it at the same time, and a build that is killed
-//! loses only the sentences that it did not end. A build that finds no cache makes all of it again.
+//! Each file there is complete when it has its name. The speech and the times have a lock, so two builds at the same time make each
+//! sentence one time: the second one waits for the first one. A build that is killed loses only the sentences that it did not
+//! end, and the next one makes them. A build that finds no cache makes all of it again.
 //! The git + build server removes the speech and the times that no build used for a long time.
 //!
 //! ## The sandbox
@@ -74,12 +75,14 @@
 //!
 //! ## The limits
 //!
-//! The sandbox of aula ends a run over 4 GB of memory. The check and the save have 15 minutes each, and the speech has no
-//! limit of its own. The runner has no limit of its own. aula looks every 5 seconds, and the program can get more memory
-//! between two looks. So give the container of the server more memory than the builds that run at the same time can have:
-//! the system can stop the server when its container is full. There is no limit of the disk.
+//! `Install::max_memory` is the most memory of a build and of an export. The runner writes it as `limits.maxMemoryGigabytes` in the settings
+//! file of a computer, in the home folder of the run. So the program reads its limit in one way, on a computer and on a
+//! server. It starts less work at the same time when the limit is small, and it ends a run that goes over it. It looks every
+//! 5 seconds, and a run can get more memory between two looks. So give the container of the server more memory than the runs
+//! at the same time can have: the system can stop the server when its container is full.
 //!
-//! `aula player` and `aula export-cloud` run no code of a video, and they have no limit.
+//! The check and the save have 15 minutes each, and the speech has no limit of its own. An export has no limit of its time.
+//! The runner has no limit of its own. There is no limit of the disk.
 //!
 //! `aula export-cloud` starts `ffmpeg`, which must be on the `PATH` of the server. The two get only the `PATH` and the folders
 //! of the run.
@@ -108,7 +111,9 @@ mod work;
 use std::num::NonZeroU32;
 use std::path::{Path, PathBuf};
 
-use aula_contract::{BuiltSite, Finding, NarrationLanguage, PlayerList, SAVE_LINE, SPEAK_LINE};
+use aula_contract::{
+    BuiltSite, Finding, MaxMemoryGigabytes, NarrationLanguage, PlayerList, SAVE_LINE, SPEAK_LINE,
+};
 use reqwest::Client;
 use url::Url;
 
@@ -134,6 +139,8 @@ pub struct Install {
     pub cache: PathBuf,
     /// The language of the projects that the server builds.
     pub language: NarrationLanguage,
+    /// The most memory of one run of the program.
+    pub max_memory: MaxMemoryGigabytes,
     /// The sentences that a build asks of its speech server at the same time.
     pub speech_requests_at_once: NonZeroU32,
 }

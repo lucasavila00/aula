@@ -315,8 +315,9 @@ struct Saving<'a> {
     failed: Cell<Option<Order>>,
 }
 
-fn one_more(count: &Cell<usize>) -> usize {
-    count.set(count.get() + 1);
+/// Adds `more` to `count`: its new value.
+fn more(count: &Cell<usize>, more: usize) -> usize {
+    count.set(count.get() + more);
     count.get()
 }
 
@@ -407,9 +408,9 @@ impl Checking {
                 (self.runner.run(speaks, SENTENCE_MEMORY, times).await?, vec![])
             }
             None => {
-                let new = |count| saving.sentences.set(saving.sentences.get() + count);
-                let done = || {
-                    let done = one_more(&saving.measured);
+                let new = |count| _ = more(&saving.sentences, count);
+                let done = |count| {
+                    let done = more(&saving.measured, count);
                     self.told(narrated_line(done, saving.sentences.get()), true);
                 };
                 let measured = self.narrator.measure(speaks, &video.cues[index], new, done).await?;
@@ -454,7 +455,7 @@ impl Checking {
             Ok((timeline, own.scene(&scene)?, sound))
         });
         let saved = saved.await?;
-        let done = one_more(&saving.saved);
+        let done = more(&saving.saved, 1);
         self.told(format!("saved {done}/{} chapters", saving.chapters), false);
         Ok(saved)
     }

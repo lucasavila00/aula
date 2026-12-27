@@ -17,7 +17,7 @@ use std::{env, fs, thread};
 use aula_command::{BuildStep, Line, read};
 use aula_media::float_wav;
 
-use crate::gate::{Memory, MemoryNow};
+use crate::gate::MemoryNow;
 use crate::{
     Disk, Env, Files, Host, Kept, MayFetch, Module, Program, RunStop, asset_cache, compile,
 };
@@ -177,8 +177,8 @@ fn each_start_order_gives_the_same_files_and_texts() {
     let entry = entry.to_string_lossy();
     let code = Some(compile(&text).expect("it has no syntax error").into());
     let modules = BTreeMap::from([(entry.to_string(), Module { text: text.into(), code })]);
-    let now = Box::new(|| MemoryNow { free: 16 << 30, own: 0 });
-    let kept = Arc::new(Kept::new(2, Memory { all: 16 << 30, now }));
+    let now = Box::new(|| MemoryNow { all: 16 << 30, free: 16 << 30, own: 0 });
+    let kept = Arc::new(Kept::new(2, now));
     let url = speech_server();
     let args = ["build", &out.to_string_lossy(), "--prebuilt", "--speech-server", &url];
     let Ok(Line::Run(command)) = read(&args.map(str::to_owned)) else { panic!("a command") };

@@ -8,9 +8,12 @@ use std::io::ErrorKind;
 use std::num::NonZeroU32;
 use std::path::{Path, PathBuf};
 
-use aula_contract::settings_file;
+use aula_contract::{MaxMemoryGigabytes, settings_file};
 use aula_results::{CacheLimits, FolderLimit};
 use serde::Deserialize;
+
+/// `limits.maxMemoryGigabytes` on a computer whose person gives none, in bytes.
+const MAX_MEMORY: u64 = 4 << 30;
 
 /// The settings file of a computer.
 #[derive(Clone, Copy, Debug, Default, Deserialize)]
@@ -29,6 +32,8 @@ pub struct Config {
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct Limits {
     speech_requests_at_once: Option<NonZeroU32>,
+    /// The most memory of one process of aula.
+    max_memory_gigabytes: Option<MaxMemoryGigabytes>,
 }
 
 /// `limits.speechRequestsAtOnce` on a computer whose person gives none.
@@ -49,6 +54,12 @@ impl Config {
         let folder = folder.filter(|folder| folder.is_absolute());
         let folder = folder.unwrap_or_else(|| Path::new(home).join(".config"));
         folder.join("aula/config.jsonc")
+    }
+
+    /// The most memory of a process that runs a command, in bytes.
+    #[must_use]
+    pub fn max_memory(&self) -> u64 {
+        self.limits.max_memory_gigabytes.map_or(MAX_MEMORY, MaxMemoryGigabytes::bytes)
     }
 
     /// The settings in the file `path`. With no file, there are none.

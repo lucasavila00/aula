@@ -97,9 +97,12 @@
 //!
 //! ## Limits
 //!
-//! Only `--isolation sandbox` has a limit of the memory and of the time of a command. The code of a chapter that runs for 60 s with no end stops the command. The JavaScript heap has the limit that
-//! V8 chooses for the computer (4 GB with 16 GB of memory or more). The array buffers and the
-//! WebAssembly memories have no limit.
+//! | What | Limit |
+//! | --- | --- |
+//! | The memory of a process | The setting `limits.maxMemoryGigabytes`. `--isolation sandbox` and `aula export-cloud` end when they use more. The other commands only start less work at the same time. |
+//! | The time of a command | Only `--isolation sandbox` has one. |
+//! | One step of the code | The code of a chapter that runs for 60 s with no end stops the command. |
+//! | The JavaScript heap | What V8 chooses for the memory of the computer: 4 GB with 16 GB or more. |
 //!
 //! ## Work on this crate
 //!
@@ -128,11 +131,12 @@ use std::ffi::OsString;
 use std::io::{self, ErrorKind, IsTerminal, Write};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use std::sync::mpsc::channel;
 use std::time::Duration;
-use std::{env, process};
+use std::{env, process, thread};
 
 use aula_command::{BuildStep, Command, CommandName, Line};
-use aula_daemon::{Config, machine};
+use aula_daemon::{Config, Limits, machine, until_over};
 use aula_diagnostic::report;
 use aula_runtime::{
     Disk, Env, ExportCloud, Files, Host, Kept, MayFetch, export_cloud, write_player,
@@ -280,8 +284,9 @@ fn player(command: &Command) -> Result<i32, Box<dyn Error>> {
     }
 }
 
-/// Runs `aula export-cloud`: the exit code. A server reads its progress on stdout.
-fn export_of_cloud(command: &Command) -> Result<i32, Box<dyn Error>> {
+/// Runs `aula export-cloud`: the exit code. A server reads its progress on stdout. The process ends when it uses more than
+/// `max_memory` with its `ffmpeg`.
+fn export_of_cloud(command: &Command, max_memory: u64) -> Result<i32, Box<dyn Error>> {
     lower_priority()?;
     let Env { cwd, temp, .. } = environment()?;
     let say: fn(&str) = |line| {
@@ -289,8 +294,16 @@ fn export_of_cloud(command: &Command) -> Result<i32, Box<dyn Error>> {
         let _ = print(io::stdout().lock(), &format!("{line}\n"));
     };
     let ffmpeg = || process::Command::new("ffmpeg");
+    thread::spawn(move || {
+        let (clock, messages) = channel();
+        // It has no most time.
+        let _ = clock.send(None);
+        let over = until_over(process::id(), Limits::new(max_memory), &messages);
+        eprintln!("{}", over.map_or_else(|error| error.to_string(), Option::unwrap_or_default));
+        process::exit(1);
+    });
     let files = Arc::new(Disk::default());
-    let kept = Arc::new(Kept::new(machine::cores()?, machine::memory(false)));
+    let kept = Arc::new(Kept::new(machine::cores()?, machine::memory(move || max_memory)));
     let made = export_cloud(command, &ExportCloud { files, cwd, temp, kept, ffmpeg, say });
     match made {
         Ok(()) => Ok(0),
@@ -334,14 +347,14 @@ fn aula(mut args: Vec<String>) -> Result<i32, Box<dyn Error>> {
         Line::Run(command) => command,
     };
     let home = env::home_dir().unwrap_or_default();
-    Config::read(&Config::path(&home.to_string_lossy(), &variables()))?;
+    let config = Config::read(&Config::path(&home.to_string_lossy(), &variables()))?;
     match runs_in {
-        RunsIn::SharedDaemon => client::run(command, args, cloud, &SharedDaemon::new()?),
-        RunsIn::OwnDaemon => client::run(command, args, cloud, &OwnDaemon),
-        RunsIn::Sandbox => sandbox::run(command, args, cloud),
+        RunsIn::SharedDaemon => client::run(command, args, cloud, &config, &SharedDaemon::new()?),
+        RunsIn::OwnDaemon => client::run(command, args, cloud, &config, &OwnDaemon),
+        RunsIn::Sandbox => sandbox::run(command, args, cloud, &config),
         RunsIn::ThisProcess if command.name == CommandName::Install => install(&command),
         RunsIn::ThisProcess if command.name == CommandName::ExportCloud => {
-            export_of_cloud(&command)
+            export_of_cloud(&command, config.max_memory())
         }
         RunsIn::ThisProcess => player(&command),
     }

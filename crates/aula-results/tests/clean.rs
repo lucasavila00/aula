@@ -36,12 +36,12 @@ impl Files for Fake {
         let read = path.ends_with("read");
         Ok(if read { now() } else { now() - DAY * self.0.borrow()[path].1 })
     }
-    fn remove(&self, path: &Path) -> io::Result<()> {
+    fn remove(&self, path: &Path) -> io::Result<bool> {
         if path.ends_with("stuck") {
             return Err(ErrorKind::PermissionDenied.into());
         }
         self.0.borrow_mut().remove(path);
-        Ok(())
+        Ok(true)
     }
 }
 
