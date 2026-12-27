@@ -362,6 +362,9 @@ test(
   },
 );
 
+/** A settings file of a computer with this limit for the speech. */
+const speechLimit = (limit: string) => `{ "cache": { "speech": ${limit} } }`;
+
 test("a wrong settings file of the computer stops a command", { timeout: 10_000, tags: "program" }, async () => {
   await using good = await project("good");
   const file = good.at("config/aula/config.jsonc");
@@ -371,14 +374,13 @@ test("a wrong settings file of the computer stops a command", { timeout: 10_000,
     const env = { ...NO_PROGRAMS, XDG_CONFIG_HOME: good.at("config") };
     return await aula(args, { cwd: good.cwd, out: good.out, input: "", env });
   };
-  const speech = (limit: string) => `{ "cache": { "speech": ${limit} } }`;
   const errors = [
     "{",
     '{ "caches": {} }',
     '{ "cache": { "music": {} } }',
-    speech('{ "maxGigabytes": 20 }'),
-    speech('{ "maxGigabytes": 0, "unusedDays": 90 }'),
-    speech('{ "maxGigabytes": 20, "unusedDays": 2 }'),
+    speechLimit('{ "maxGigabytes": 20 }'),
+    speechLimit('{ "maxGigabytes": 0, "unusedDays": 90 }'),
+    speechLimit('{ "maxGigabytes": 20, "unusedDays": 2 }'),
   ];
   const said: string[] = [];
   for (const text of errors) {
@@ -401,6 +403,10 @@ test("a wrong settings file of the computer stops a command", { timeout: 10_000,
       fix: correct the file, or remove it
     "
   `);
-  const right = await run(`// The speech of my videos.\n${speech('{ "maxGigabytes": 20, "unusedDays": 90 }')}`, "check", "1");
+  const right = await run(
+    `// The speech of my videos.\n${speechLimit('{ "maxGigabytes": 20, "unusedDays": 90 }')}`,
+    "check",
+    "1",
+  );
   expect([right.code, right.stderr]).toEqual([0, ""]);
 });
