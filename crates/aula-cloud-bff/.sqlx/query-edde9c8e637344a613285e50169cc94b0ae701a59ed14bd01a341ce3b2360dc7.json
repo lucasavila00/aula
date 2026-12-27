@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT name FROM drafts WHERE project = $1 AND branch = $2",
+  "query": "UPDATE narration_urls SET expired_by = $2, expired_at = now()\n             WHERE id = $1 AND expired_at IS NULL AND expires_at > now() RETURNING name",
   "describe": {
     "columns": [
       {
@@ -9,7 +9,7 @@
         "type_info": "Text",
         "origin": {
           "Table": {
-            "table": "drafts",
+            "table": "narration_urls",
             "name": "name"
           }
         }
@@ -17,7 +17,7 @@
     ],
     "parameters": {
       "Left": [
-        "Text",
+        "Int8",
         "Text"
       ]
     },
@@ -25,5 +25,5 @@
       false
     ]
   },
-  "hash": "26ec439744ff03a32912438015ae7282e8639e4bc7955ab9ef627d5fd849cd03"
+  "hash": "edde9c8e637344a613285e50169cc94b0ae701a59ed14bd01a341ce3b2360dc7"
 }

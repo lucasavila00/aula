@@ -1,5 +1,6 @@
 // `pnpm --filter web-tests sites`: builds the static sites of the web tests (sites.ts) with
-// `aula build`, all at the same time. The `test` script runs it before `playwright test`, and CI
+// `aula build`, all at the same time, and then the sites of the hosts (hosted-site.ts), which start with the
+// files that those builds put in the asset cache. The `test` script runs it before `playwright test`, and CI
 // runs it in its own step, with the selected projects in the arguments: only the
 // sites that their groups read are built. The servers of playwright.config.ts only serve the
 // folders. Each static site is built with `--copy-cdn`: it serves the voice and
@@ -80,21 +81,21 @@ const started = performance.now();
 const groups = selectedGroups(process.argv.slice(2));
 const needed = groups == null ? null : new Set([...groups].flatMap((group) => SITE_OF_GROUP[group] ?? []));
 const isNeeded = (site: Site) => needed == null || needed.has(site);
-const builds = [
-  ...BUILDS.filter(([site]) => isNeeded(site)).map(async ([, project, args]) => {
-    const reason = await aula(project, ["build", ...args]);
-    return reason == null ? null : `${project}: aula build ${args.join(" ")}: ${reason}`;
-  }),
-  ...HOSTED.filter(([site]) => isNeeded(site)).map(async ([, project, site, seconds]) => {
-    const reason = await buildHosted(project, site, seconds, aula);
-    return reason == null ? null : `${project}: the site of a host: ${reason}`;
-  }),
-];
-const failed = (await Promise.all(builds)).filter((reason) => reason != null);
+const statics = BUILDS.filter(([site]) => isNeeded(site)).map(async ([, project, args]) => {
+  const reason = await aula(project, ["build", ...args]);
+  return reason == null ? null : `${project}: aula build ${args.join(" ")}: ${reason}`;
+});
+const reasons = await Promise.all(statics);
+const hosts = HOSTED.filter(([site]) => isNeeded(site)).map(async ([, project, site, seconds]) => {
+  const reason = await buildHosted(project, site, seconds, aula);
+  return reason == null ? null : `${project}: the site of a host: ${reason}`;
+});
+reasons.push(...(await Promise.all(hosts)));
+const failed = reasons.filter((reason) => reason != null);
 if (failed.length > 0) {
   for (const line of failed) console.error(line);
   process.exit(1);
 }
 console.log(
-  `The ${String(builds.length)} ${builds.length === 1 ? "site is" : "sites are"} built in ${((performance.now() - started) / 1000).toFixed(1)} s.`,
+  `The ${String(reasons.length)} ${reasons.length === 1 ? "site is" : "sites are"} built in ${((performance.now() - started) / 1000).toFixed(1)} s.`,
 );

@@ -10,10 +10,11 @@ use std::time::Duration;
 
 use aula_cloud_contract::{
     BuildErrors, BuildState, BuildWarnings, Captions, Comment, DoneBy, DownloadState, DraftThreads,
-    FilePath, GIT, MCP, ProjectComments, Visibility,
+    FilePath, GIT, MCP, NarrationUrls, ProjectComments, Right, Visibility,
 };
 use aula_cloud_s2s_contract::CommitId;
 use aula_cloud_store::activity::Actor;
+use aula_cloud_store::iso;
 use aula_cloud_store::projects::{Address, Owner, Project, Unarchived};
 use aula_cloud_store::records::{
     Build, DraftRow, ShownBuild, VersionRow, build_name, current, open_threads,
@@ -44,6 +45,8 @@ use crate::answer::Failure;
 use crate::comments::{CommentText, Named, NewComment, paragraph, voice_of};
 use crate::exports::Options;
 use crate::git::remote;
+use crate::levels::Allowed;
+use crate::narration_urls::{DAYS, Made};
 use crate::pages::changes::{base_of, commit_of};
 use crate::pages::downloads::download_href;
 use crate::pages::video::VideoAt;
@@ -82,6 +85,10 @@ pub fn service(server: Arc<Server>) -> Service {
 const NARRATOR: &str = "The id of the voice that the person hears in the player, for example aula/george: each voice says a sentence at another time. With no narrator, it is the first narrator of the video.";
 const CARD_URI: &str = "ui://aula-cloud/videos.html";
 const CARD_TYPE: &str = "text/html;profile=mcp-app";
+
+/// What each tool of the narration URLs says to a person who is not an admin. The agent must stop, and not look for
+/// another way.
+const ONLY_ADMIN: &str = "Only an admin can make a narration URL, because its use can cost money. You are not an admin of this install, and there is no other way to get one. Stop here and tell the person: ask an admin for a narration URL, or ask an admin to export the video.";
 
 /// The tools of an install.
 #[derive(Clone)]
@@ -243,6 +250,27 @@ struct ArchiveInput {
     id: String,
 }
 
+#[derive(Deserialize, JsonSchema)]
+struct MakeNarrationUrlInput {
+    /// The name of the URL in the list, for example who it is for: For Ben.
+    name: String,
+    /// How many days it works: 1, 7 or 30.
+    #[schemars(extend("enum" = DAYS))]
+    days: i64,
+}
+
+#[derive(Deserialize, JsonSchema)]
+struct NarrationUrlsInput {
+    /// The nextCursor of the answer before. With no cursor, the first page.
+    cursor: Option<String>,
+}
+
+#[derive(Deserialize, JsonSchema)]
+struct ExpireNarrationUrlInput {
+    /// The id of the URL, as narration_urls gives it.
+    id: i64,
+}
+
 impl ServerHandler for Tools {
     fn get_info(&self) -> ServerConfig {
         let settings = &self.server.settings;
@@ -280,6 +308,9 @@ impl ServerHandler for Tools {
             tool::<StartInput>("start_thread", include_str!("mcp/start_thread.txt")),
             tool::<WriteCommentInput>("write_comment", include_str!("mcp/write_comment.txt")),
             tool::<ArchiveInput>("archive", include_str!("mcp/archive.txt")),
+            tool::<MakeNarrationUrlInput>("make_narration_url", include_str!("mcp/make_narration_url.txt")),
+            tool::<NarrationUrlsInput>("narration_urls", include_str!("mcp/narration_urls.txt")).with_output_schema::<NarrationUrls>(),
+            tool::<ExpireNarrationUrlInput>("expire_narration_url", include_str!("mcp/expire_narration_url.txt")),
             tool::<ShowInput>("show", include_str!("mcp/show.txt")).with_meta(meta(card)),
             // Only a card calls it: the model never sees its token.
             tool::<WatchInput>(
@@ -390,6 +421,20 @@ impl ServerHandler for Tools {
                 Ok(input) => self.archive(person, input).await,
                 Err(reason) => Ok(Err(reason)),
             },
+            "make_narration_url" => match read_of_admin(person, input) {
+                Ok((by, input)) => self.make_narration_url(&by, input).await,
+                Err(reason) => Ok(Err(reason)),
+            },
+            "narration_urls" => match read_of_admin(person, input) {
+                Ok((by, input)) => {
+                    keep(self.narration_urls(&by, input).await, "narration_urls", &mut data)
+                }
+                Err(reason) => Ok(Err(reason)),
+            },
+            "expire_narration_url" => match read_of_admin(person, input) {
+                Ok((by, input)) => self.expire_narration_url(&by, input).await,
+                Err(reason) => Ok(Err(reason)),
+            },
             "show" => match read::<ShowInput>(input) {
                 Ok(input) => {
                     keep(card::show(&self.server, person, &input.links).await, "show", &mut data)
@@ -442,6 +487,18 @@ fn tool<I: JsonSchema + 'static>(name: &'static str, description: &'static str) 
 
 fn read<T: DeserializeOwned>(input: Map<String, Value>) -> Result<T, String> {
     serde_json::from_value(input.into()).map_err(|error| format!("Input validation error: {error}"))
+}
+
+/// The input of a tool of the narration URLs, with the proof that the person is an admin. The check is first: another
+/// person learns only that they must stop.
+fn read_of_admin<T: DeserializeOwned>(
+    person: &Person,
+    input: Map<String, Value>,
+) -> Result<(Allowed, T), String> {
+    let Ok(allowed) = person.allow(Right::NarrationUrls) else {
+        return Err(ONLY_ADMIN.to_owned());
+    };
+    Ok((allowed, read(input)?))
 }
 
 impl Tools {
@@ -857,6 +914,36 @@ impl Tools {
         };
         let data = serde_json::to_value(ProjectComments { comments })?;
         Ok(Ok(card::Told { text: data.to_string(), data }))
+    }
+
+    /// Makes a narration URL. Only this answer has it.
+    async fn make_narration_url(&self, by: &Allowed, input: MakeNarrationUrlInput) -> Answer {
+        let MakeNarrationUrlInput { name, days } = input;
+        let made = self.server.make_narration_url(by, &name, days).await?;
+        Ok(made.map(|Made { id, name, url, expires_at }| {
+            format!(
+                "The narration URL {name} (id {id}):\n{url}\nIt works until {}. Give it to the person now: aula-cloud shows it only this time.",
+                iso(expires_at)
+            )
+        }))
+    }
+
+    /// A page of the narration URLs.
+    async fn narration_urls(&self, by: &Allowed, input: NarrationUrlsInput) -> Answer<card::Told> {
+        let urls = match self.server.narration_urls(by, input.cursor.as_deref()).await? {
+            Ok(urls) => urls,
+            Err(reason) => return Ok(Err(reason)),
+        };
+        let data = serde_json::to_value(NarrationUrls { urls })?;
+        Ok(Ok(card::Told { text: data.to_string(), data }))
+    }
+
+    /// Expires a narration URL now.
+    async fn expire_narration_url(&self, by: &Allowed, input: ExpireNarrationUrlInput) -> Answer {
+        let expired = self.server.expire_narration_url(by, input.id).await?;
+        Ok(expired.map(|name| {
+            format!("The narration URL {name} (id {}) is expired. It never works again.", input.id)
+        }))
     }
 
     /// Sets the list of the comments that a draft fixes.

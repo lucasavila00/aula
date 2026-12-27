@@ -72,6 +72,7 @@ A person signs in to open these links. [Three of the pages](#with-no-sign-in) al
 | `P/tree`, `P/tree/<ref>/<path>`, `P/blob/<ref>/<path>`                    | Source tree, folder and file. Omit the folder path for the root of a ref. |
 | `/activity`                                                               | The actions in all projects.                                              |
 | `/people`                                                                 | Each person who signed in, and their level.                               |
+| `/narration-urls`                                                         | The [narration URLs](../adr/65-two-access-levels.md#a-narration-url). Only for an admin: another person gets `403`. |
 | `/builds`, `P/builds`                                                     | Lists for all projects or one project.                                    |
 | `/projects/<address>/builds/<commit>/<n>`                                 | One build of a commit                                                     |
 

@@ -11,9 +11,10 @@
 //! | The parsers | One for the props of each component, the path and the query of each page, and the body of each action. Beff makes their code from the types. |
 //! | `declaration` | The components, the pages and the actions, with their parsers. `cloudApp` of `aula-cloud-client` is made from it. |
 //!
-//! The crate also has six answers of the MCP server: those to the cards of the videos in a chat, of the tools
+//! The crate also has seven answers of the MCP server: those to the cards of the videos in a chat, of the tools
 //! `show` (`Shown`) and `watch` (`Watched`), and those of the tools `errors` (`BuildErrors`), `warnings`
-//! (`BuildWarnings`), `comments` (`ProjectComments`) and `threads` (`DraftThreads`).
+//! (`BuildWarnings`), `comments` (`ProjectComments`), `threads` (`DraftThreads`) and `narration_urls`
+//! (`NarrationUrls`).
 //!
 //! # Change a page or an action
 //!
@@ -343,6 +344,13 @@ pub struct ShowPeople {
     pub cursor: Option<String>,
 }
 
+/// Shows another page of the narration URLs. It changes nothing on the server. Only an admin can.
+#[derive(Deserialize, TS)]
+pub struct ShowNarrationUrls {
+    /// The `previousCursor` or the `nextCursor` of the page on the screen. `null`: the first page.
+    pub cursor: Option<String>,
+}
+
 /// Shows another page of the listed projects, on the home page of a person with no sign-in. It is the only action that
 /// needs no sign-in, and it changes nothing on the server.
 #[derive(Deserialize, TS)]
@@ -434,6 +442,7 @@ components! {
     "ProjectBuilds": ProjectBuildsProps,
     "Activity": ActivityProps,
     "People": PeopleProps,
+    "NarrationUrls": NarrationUrlsProps,
     "Build": BuildProps,
     "History": HistoryProps,
     "Downloads": DownloadsProps,
@@ -641,6 +650,7 @@ data! {
 
     /// One page of a list that gets new items at its start. It starts after an item and not at a number, so a new item
     /// moves nothing, and the list has no total. A client sends a cursor back as it got it.
+    #[derive(JsonSchema)]
     pub struct PageAfter<T> {
         /// The items of this page. A list with no items is `[]`.
         pub items: Vec<T>,
@@ -652,7 +662,7 @@ data! {
 
     // Who did something.
     /// Who did something, and when. The page says what.
-    #[derive(PartialEq, Eq)]
+    #[derive(PartialEq, Eq, JsonSchema)]
     pub struct DoneBy {
         /// The email of the person.
         pub person: String,
@@ -1651,13 +1661,14 @@ data! {
         pub project: ProjectHead,
         pub builds: PageAfter<ListedBuild>,
     }
-    /// The page of the activity: the actions in all the projects, newest first.
+    /// The page of the activity: the actions in all the projects, newest first. For an admin, those of the narration
+    /// URLs too.
     pub struct ActivityProps {
         pub bar: TopBarData,
         pub head: PageHead,
         pub activity: PageAfter<ActivityRow>,
     }
-    /// One action of a person or an agent in a project, or the same action many times in a row on one day.
+    /// One action of a person or an agent, or the same action many times in a row on one day.
     pub struct ActivityRow {
         /// The email of the person.
         pub person: String,
@@ -1666,7 +1677,8 @@ data! {
         pub text: String,
         /// How many times in a row they did it.
         pub times: usize,
-        /// The page of the project, the draft or the video that `text` names. Null when it is not there now.
+        /// The page of the project, the draft or the video that `text` names. Null when it is not there now,
+        /// or when `text` names no such thing.
         pub href: Option<String>,
         /// The time of the action, the newest one of many: `2026-12-18T14:05:00.000Z`.
         pub time: String,
@@ -1687,6 +1699,39 @@ data! {
         pub forced: bool,
         /// Who set the level. Null: nobody changed it, or the server sets it.
         pub level_set: Option<DoneBy>,
+    }
+    /// The page of the narration URLs, only for an admin.
+    pub struct NarrationUrlsProps {
+        pub bar: TopBarData,
+        pub head: PageHead,
+        pub urls: PageAfter<NarrationUrl>,
+    }
+    /// The `structuredContent` of the tool `narration_urls`.
+    #[derive(JsonSchema)]
+    pub struct NarrationUrls {
+        /// The narration URLs, the newest first, also the expired ones.
+        pub urls: PageAfter<NarrationUrl>,
+    }
+    /// A narration URL, with no secret: nobody can read the URL again.
+    #[derive(JsonSchema)]
+    pub struct NarrationUrl {
+        /// The id, for the tool `expire_narration_url`.
+        pub id: i64,
+        pub name: String,
+        /// The admin who made it.
+        pub made: DoneBy,
+        /// The end of its last day: ISO 8601.
+        pub expires_at: String,
+        /// The admin who expired it before that time. Null: nobody did.
+        pub expired: Option<DoneBy>,
+        /// Whether it works now.
+        pub works: bool,
+        /// The number of the new sentences that it spoke.
+        pub sentences: i64,
+        /// The number of the characters of these sentences.
+        pub characters: i64,
+        /// The time of its last use: ISO 8601. Null: nobody used it.
+        pub used_at: Option<String>,
     }
     /// The page of one build.
     pub struct BuildProps {

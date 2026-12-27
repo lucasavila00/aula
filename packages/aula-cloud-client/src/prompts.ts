@@ -1,7 +1,7 @@
 // What a person can ask the agent about a playlist and about a video: the items of their "…" menus, and
-// the prompt of each. Then what they ask about a comment, about a thread of a draft, about a build that failed, and about an MP4 file. The app does none of this itself: the agent works in a clone of the project.
+// the prompt of each. Then what they ask about a comment, about a thread of a draft, about a build that failed, about an MP4 file, and about a narration URL. The app does none of this itself: the agent works in a clone of the project.
 
-import type { BranchProps, BuildRow, Comment, DownloadRow, Finding, Thread } from "./generated/contract.ts";
+import type { BranchProps, BuildRow, Comment, DownloadRow, Finding, NarrationUrl, Thread } from "./generated/contract.ts";
 import { findingFile, findingPlace } from "./page-texts.ts";
 
 /** What a prompt names. */
@@ -178,4 +178,19 @@ export const filePrompt = (
       : []),
     "Give me the link of the file when it is ready.",
   ].join(" "),
+});
+
+/** The prompt that makes a narration URL. */
+export const NEW_NARRATION_URL: PromptText = {
+  title: "Ask your agent for a narration URL",
+  description: "Your agent makes the URL and shows it one time. Copy this and give it to your agent.",
+  example: "Change “For Ben” to the name that you want. A URL works for 1, 7 or 30 days.",
+  text: "In aula-cloud, make a narration URL with the name “For Ben” that works for 7 days. Give me the URL.",
+};
+
+/** The prompt that expires a narration URL. */
+export const expirePrompt = ({ id, name }: Pick<NarrationUrl, "id" | "name">): PromptText => ({
+  title: "Ask your agent to expire this narration URL",
+  description: "The URL then never works again. Copy this and give it to your agent.",
+  text: `In aula-cloud, expire the narration URL ${quoted(name)} with the id ${String(id)}.`,
 });

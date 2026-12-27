@@ -129,6 +129,9 @@ aula_inertia::routes! {
 
     // What only an admin can do.
     scope who: Admin, cache: Nobody {
+        page "/narration-urls" => NARRATION_URLS() -> NarrationUrlsProps, needs: Right::NarrationUrls;
+        action "/actions/narration-urls/show"
+            => SHOW_NARRATION_URLS(body: ShowNarrationUrls), needs: Right::NarrationUrls;
         action "/actions/project/archive" => ARCHIVE_PROJECT(body: ArchiveProject), needs: Right::ArchiveProject;
         action "/actions/project/visibility" => SET_VISIBILITY(body: SetVisibility), needs: Right::ChangeVisibility;
         action "/actions/people/level" => SET_LEVEL(body: SetLevel), needs: Right::ChangeLevels;

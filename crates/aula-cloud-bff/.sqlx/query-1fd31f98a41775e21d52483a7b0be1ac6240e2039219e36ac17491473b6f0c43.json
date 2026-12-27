@@ -1,26 +1,28 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT id FROM jobs LIMIT 1",
+  "query": "SELECT id FROM narration_urls WHERE id = $1",
   "describe": {
     "columns": [
       {
         "ordinal": 0,
         "name": "id",
-        "type_info": "Text",
+        "type_info": "Int8",
         "origin": {
           "Table": {
-            "table": "jobs",
+            "table": "narration_urls",
             "name": "id"
           }
         }
       }
     ],
     "parameters": {
-      "Left": []
+      "Left": [
+        "Int8"
+      ]
     },
     "nullable": [
       false
     ]
   },
-  "hash": "be918cc0fdf6e3f2fe309259a2a054b7c2ee1fbd0235cf7d013cf084f28460c2"
+  "hash": "1fd31f98a41775e21d52483a7b0be1ac6240e2039219e36ac17491473b6f0c43"
 }
