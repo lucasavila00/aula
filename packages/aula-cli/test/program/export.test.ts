@@ -259,7 +259,7 @@ test("an export with no end stops no other command, also when the process uses a
   const [large, other] = [await projectIn(at("large"), "short"), await projectIn(at("other"), "good")];
   // The first isolate of the export has the memory until the end.
   await fs.appendFile(path.join(large, "index.ts"), "\nReflect.set(globalThis, 'held', new Uint8Array(900e6).fill(1));\n");
-  const args = ["export", at("a.mp4"), "--resolution", "360"];
+  const args = ["export", at("a.mp4"), "--resolution", "720"];
   await startAula(args, { cwd: large, env, text: "0 notes" });
   await expect.poll(() => fs.readdir(at("ids")), { timeout: 5000 }).not.toEqual([]);
   expect((await aula(["check"], { cwd: other, out: at("out"), input: "", env })).code).toBe(0);
