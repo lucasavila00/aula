@@ -32,17 +32,19 @@ export default AulaChapter({
         moves.goBackToStep,
       ),
       say`The agent draws that Sun again, and checks the pictures that show it.`,
-      show`the Sun of the third step becomes orange and its tick comes back; the tick of the fifth step goes away, its Sun becomes orange, the magnifier passes over the panel, and the tick comes back``100%`(
+      show`the Sun of the third step becomes orange and its tick comes back; the tick of the fifth step goes away, its Sun becomes orange, the magnifier passes over the panel, and the tick comes back; then the Sun on the laptop becomes orange``100%`(
         moves.drawSunAgain,
       ),
       say`The facts, the plan and the words stay.`,
-      show`on the laptop, the Sun becomes orange, and nothing else in the frame moves``60%`(moves.updateLaptop),
+      show`the light comes on the page, the plan and the storyboard, each with its name and its tick``30%`(
+        moves.lightKeptSteps,
+      ),
 
       paragraph`recap: five checked steps, pictures that follow the voice, and a request that starts it all.`({
         sources: [METHOD, CHAPTERS, CLOCKS, START],
       }),
       say`A request becomes a video in five steps,`,
-      show`the laptop, the bubble and the ticks fade out, and the row of the five steps goes to the middle of the frame``80%`(
+      show`the light goes back; the laptop, the bubble and the ticks fade out, and the row of the five steps goes to the middle of the frame``80%`(
         moves.showSteps,
       ),
       say`and each one has its own check.`,

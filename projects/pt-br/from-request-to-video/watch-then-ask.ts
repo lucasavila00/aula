@@ -32,17 +32,19 @@ export default AulaChapter({
         moves.goBackToStep,
       ),
       say`O agente desenha esse Sol de novo, e confere as imagens em que ele aparece.`,
-      show`o Sol da terceira etapa fica laranja e o visto dela volta; o visto da quinta etapa some, o Sol dela fica laranja, a lupa passa pelo painel, e o visto volta``100%`(
+      show`o Sol da terceira etapa fica laranja e o visto dela volta; o visto da quinta etapa some, o Sol dela fica laranja, a lupa passa pelo painel, e o visto volta; depois o Sol do laptop fica laranja``100%`(
         moves.drawSunAgain,
       ),
       say`Os fatos, o plano e as palavras ficam como estão.`,
-      show`no laptop, o Sol fica laranja, e nada mais no quadro se move``60%`(moves.updateLaptop),
+      show`a luz vai para a página, o plano e o storyboard, cada um com o seu nome e o seu visto``30%`(
+        moves.lightKeptSteps,
+      ),
 
       paragraph`recapitulação: cinco etapas conferidas, imagens que seguem a voz, e um pedido que começa tudo.`({
         sources: [METHOD, CHAPTERS, CLOCKS, START],
       }),
       say`Um pedido vira um vídeo em cinco etapas,`,
-      show`o laptop, o balão e os vistos somem, e a fileira das cinco etapas vai para o meio do quadro``80%`(
+      show`a luz volta ao quadro todo; o laptop, o balão e os vistos somem, e a fileira das cinco etapas vai para o meio do quadro``80%`(
         moves.showSteps,
       ),
       say`e cada uma tem a sua verificação.`,
