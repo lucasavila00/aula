@@ -20,6 +20,8 @@ pub enum Credential {
     LinkId,
     /// The token of a card, in the path.
     CardToken,
+    /// The token of the download of an MP4 file, in the path.
+    DownloadToken,
     /// The secret of a narration URL, in the path.
     NarrationUrl,
     /// The access token of an MCP client.

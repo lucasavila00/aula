@@ -6,6 +6,7 @@ use std::time::{Duration, Instant};
 use aula_diagnostic::plain;
 use url::Url;
 
+use crate::entropy;
 use crate::host::settled;
 use crate::run::{State, Timer, string, text_of};
 
@@ -48,6 +49,7 @@ pub fn install(scope: &mut v8::PinScope<'_, '_>) {
     // A module is the only code: no text becomes code.
     context.set_allow_generation_from_strings(false);
     remove(scope, global, &OF_NOBODY);
+    entropy::remove(scope, global);
 
     let console = v8::Object::new(scope);
     for name in ["debug", "info", "log"] {
@@ -87,7 +89,7 @@ fn remove(scope: &v8::PinScope<'_, '_>, global: v8::Local<'_, v8::Object>, names
 }
 
 /// Gives `on` the property `name`, which a loop over it does not see.
-fn put(
+pub fn put(
     scope: &v8::PinScope<'_, '_>,
     on: v8::Local<'_, v8::Object>,
     name: &str,

@@ -18,8 +18,8 @@
 //! `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY`, and the email of the person who is
 //! always an admin in `FORCED_ADMIN_EMAIL`. Its database is Postgres 18, and its bucket is
 //! one of any S3 server.
-//! The keys of the sign-ins, the MCP clients and the cards come from `TOKEN_SIGNING_SECRET`. After a change of it, each
-//! person signs in again and each MCP client connects again.
+//! The keys of the sign-ins, the MCP clients, the cards and the links of the MP4 files come from
+//! `TOKEN_SIGNING_SECRET`. After a change of it, each person signs in again and each MCP client connects again.
 //! It listens on the port 8787. It ships only as a Docker image: `pnpm build:cloud-images`.
 //!
 //! A release publishes the images: [the install page](../../docs/cloud/install.md) is for the person who

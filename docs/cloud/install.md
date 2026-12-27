@@ -174,7 +174,7 @@ The secrets are not in the file. A server reads them from its environment variab
 | `DATABASE_PASSWORD` | The two | The password of Postgres |
 | `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` | The two | The access key of the bucket |
 | `OIDC_CLIENT_SECRET` | The frontend server | The secret of the client at the issuer |
-| `TOKEN_SIGNING_SECRET` | The frontend server | The secret of the install, with 32 characters or more. The keys of the sign-ins, the MCP clients and the cards come from it. |
+| `TOKEN_SIGNING_SECRET` | The frontend server | The secret of the install, with 32 characters or more. The keys of the sign-ins, the MCP clients, the cards and the links of the MP4 files come from it. |
 | `FORCED_ADMIN_EMAIL` | The frontend server | The email of the person who is always an admin ([the levels](#the-levels)) |
 
 Keep `TOKEN_SIGNING_SECRET`, and give the same one to each copy of the frontend server. After a change of it, each person signs in again and each MCP client connects again. A new `OIDC_CLIENT_SECRET` signs nobody out.
@@ -257,7 +257,7 @@ docker run --detach --name s3 --restart unless-stopped \
 
 ### The MP4 files
 
-A person can download a video as an MP4 file. The file is in the bucket, in `exports/`, and people can download it for 7 days. Then aula-cloud shows it as expired. To delete the old files, give the bucket one lifecycle rule:
+A person can download a video as an MP4 file: their agent gives [a link](../contracts/public-urls.md#the-link-of-an-mp4-file) in the chat, or they open the page **Downloads**. The file is in the bucket, in `exports/`, and people can download it for 7 days. Then aula-cloud shows it as expired. To delete the old files, give the bucket one lifecycle rule:
 
 | Setting of the rule | Value |
 | --- | --- |
@@ -275,6 +275,32 @@ aws s3api put-bucket-lifecycle-configuration --bucket aula-cloud --lifecycle-con
 - With no rule, all works, and the old files stay in the bucket. If your S3 server has no lifecycle rules, delete the old files of `exports/` in another way.
 
 The export runs `ffmpeg` in the git + build server. `ffmpeg` reads only files, and only the media types of aula. Its license is in [the programs of the image](#the-programs-of-the-image).
+
+### A 4K file
+
+aula-cloud exports up to 1080p and 60 fps. Its build server has the power for builds, not for 4K. For a larger file, a person or their agent runs `aula export <file.mp4> --resolution 2160` on another computer, with the source of the project: refer to [Share](../../packages/aula-method/METHOD.md#share).
+
+A voice of aula-cloud also needs `--speech-server <url>`. An admin makes this [narration URL](../adr/65-two-access-levels.md#a-narration-url) and gives it to the person, or makes the file.
+
+A rented computer for this needs:
+
+| Part | What to rent |
+| --- | --- |
+| CPU | 8 threads. The export needs no GPU. |
+| Memory | 1 GB for each thread, and 8 GB or more |
+| Programs | `ffmpeg` with `libx264` on the `PATH`, and [the Node version of aula](../../packages/aula-method/METHOD.md#set-up-a-project) |
+
+The export makes at most one chapter (or the title card) for each thread at the same time, so a video with few chapters does not use many threads. Each chapter has its own `ffmpeg`, with about 600 MB at 4K. More threads thus need more memory. A longer video needs more time, not more memory.
+
+These are measurements at 4K and 30 fps, on an AMD Ryzen 7 5700 (16 threads) with other work running. The speech was there already.
+
+| The video | Threads | `ffmpeg` processes at the same time | Most memory, with `ffmpeg` | CPU time | Time | File |
+| --- | --- | --- | --- | --- | --- | --- |
+| 10 minutes, 13 chapters | 16 | 8 | 6.5 GB | 43 minutes | 9.5 minutes | 117 MB |
+| 5 minutes, 6 chapters | 8 | 7 | 5.5 GB | 19 minutes | 5.3 minutes | 61 MB |
+| 5 minutes, 6 chapters | 4 | 4 | 3.4 GB | 15 minutes | 5.1 minutes | 61 MB |
+
+The other work took a part of the CPU, so the times do not show how much faster more threads are.
 
 ### The programs of the image
 

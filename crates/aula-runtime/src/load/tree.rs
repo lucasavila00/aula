@@ -1,34 +1,25 @@
 //! The files of the loader: the tree of the project, and what an import names in it.
 
 use std::io;
-use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use aula_diagnostic::Diagnostic;
 use aula_media::extension;
 use aula_site::modules::{
-    folder_of, in_folder, in_package, is_known_file, is_relative, join, missing_file, outside_file,
-    outside_import, package_file, package_of, unknown_file,
+    folder_of, in_folder, in_package, is_code_file, is_known_file, is_relative, join, missing_file,
+    outside_file, outside_import, package_file, unknown_file,
 };
 use aula_site::project::ENTRY;
-use serde::Deserialize;
-use serde_json::Value;
 
 use super::Input;
+use super::packages::Packages;
 use crate::{Files, Kind};
 
 /// The files of a project and of its packages, and its modules that are no files.
 pub struct Tree {
     files: Arc<dyn Files>,
     pub input: Input,
-}
-
-/// The part of a `package.json` that names the module of the package.
-#[derive(Deserialize)]
-struct Manifest {
-    exports: Option<Value>,
-    module: Option<String>,
-    main: Option<String>,
+    pub packages: Packages,
 }
 
 /// What an import names.
@@ -42,20 +33,8 @@ pub enum Named {
 
 impl Tree {
     pub fn new(files: Arc<dyn Files>, input: Input) -> Self {
-        Self { files, input }
-    }
-
-    /// The path on the disk of `path`. A package that is not in the `node_modules` of the root is in that of the
-    /// first folder above it that has the package.
-    pub fn on_disk(&self, path: &str) -> PathBuf {
-        let root = Path::new(&self.input.root);
-        let at = root.join(path);
-        let Some(inside) = path.strip_prefix("node_modules/") else { return at };
-        let name = package_of(inside).0;
-        root.ancestors()
-            .map(|folder| folder.join("node_modules"))
-            .find(|packages| self.files.stat(&packages.join(name), true).is_ok())
-            .map_or(at, |packages| packages.join(inside))
+        let packages = Packages::new(Arc::clone(&files), &input.root);
+        Self { files, input, packages }
     }
 
     /// The text of the module `path` that is no file.
@@ -67,9 +46,60 @@ impl Tree {
         code.as_ref().filter(|(name, _)| name == path).map(|(_, text)| text)
     }
 
+    /// What is at `path`.
+    fn kind(&self, path: &str) -> Option<Kind> {
+        if self.written(path).is_some() {
+            return Some(Kind::File);
+        }
+        self.files.stat(&self.packages.on_disk(path), true).ok().map(|(kind, _)| kind)
+    }
+
     fn is_file(&self, path: &str) -> bool {
-        self.written(path).is_some()
-            || self.files.stat(&self.on_disk(path), true).is_ok_and(|(kind, _)| kind == Kind::File)
+        self.kind(path) == Some(Kind::File)
+    }
+
+    /// The error of the import of `specifier`, a path in the project with no file. It names the file that the author wants,
+    /// when there is one.
+    fn missing(&self, specifier: &str, path: &str) -> Diagnostic {
+        if self.kind(path) == Some(Kind::Folder) {
+            let folder = specifier.trim_end_matches('/');
+            let fix = if self.is_file(&join(path, "index.ts")) {
+                format!("write \"{folder}/index.ts\"")
+            } else {
+                "write the path of a file in it".to_owned()
+            };
+            let what = format!("{specifier:?} is a folder, and an import names a file");
+            return Diagnostic::error(what).code("import-missing").hint(fix);
+        }
+        let problem = missing_file(specifier, path);
+        match self.near(path) {
+            Some(name) => {
+                let folder = specifier.rfind('/').map_or("", |at| &specifier[..=at]);
+                problem.hint(format!("write \"{folder}{name}\""))
+            }
+            None => problem,
+        }
+    }
+
+    /// The name of the file next to `path` that differs only in its letter case, in its extension, or in a text such as
+    /// `?raw` at its end. The extension stays one of code, or the same.
+    fn near(&self, path: &str) -> Option<String> {
+        let name = path.rsplit('/').next()?.split('?').next()?.to_lowercase();
+        let mut names: Vec<String> = self
+            .files
+            .list(&self.packages.on_disk(folder_of(path)))
+            .ok()?
+            .into_iter()
+            .map(|(name, _)| name)
+            .filter(|one| self.is_file(&join(folder_of(path), one)))
+            .collect();
+        names.sort_unstable();
+        let same = names.iter().find(|one| one.to_lowercase() == name);
+        let code = extension(&name).is_empty() || is_code_file(&name);
+        let other = || {
+            names.iter().find(|one| is_code_file(one) && stem(&one.to_lowercase()) == stem(&name))
+        };
+        same.or_else(|| if code { other() } else { None }).cloned()
     }
 
     /// The text of the file `path`.
@@ -77,11 +107,12 @@ impl Tree {
         if let Some(text) = self.written(path) {
             return Ok(text.clone());
         }
-        let bytes = self.files.read(&self.on_disk(path))?;
+        let bytes = self.files.read(&self.packages.on_disk(path))?;
         Ok(String::from_utf8_lossy(&bytes).into_owned())
     }
 
-    /// What `specifier` names in the module `importer`, or the error of the import.
+    /// What `specifier` names in the module `importer`, or the error of the import. The program and the check of the types
+    /// have it from here.
     pub fn resolve(&self, importer: &str, specifier: &str) -> Result<Named, Diagnostic> {
         if self.input.provided.iter().any(|name| name == specifier) {
             return Ok(Named::Provided);
@@ -89,14 +120,18 @@ impl Tree {
         if let Some(problem) = outside_import(&self.input.folder, importer, specifier) {
             return Err(problem);
         }
-        let path = if is_relative(specifier) {
+        let path = if is_relative(specifier) && !in_package(importer) {
             let path = join(folder_of(importer), specifier);
             [path.clone(), format!("{path}.ts")]
                 .into_iter()
                 .find(|path| self.is_file(path))
-                .ok_or_else(|| missing_file(specifier, &path))?
+                .ok_or_else(|| self.missing(specifier, &path))?
         } else {
-            self.package(importer, specifier).map_err(Diagnostic::error)?
+            self.packages.find(folder_of(importer), specifier).map_err(|problem| {
+                let path = join(folder_of(importer), specifier);
+                let own = in_folder(&self.input.folder, &path) && !in_package(importer);
+                if own && self.is_file(&path) { no_dot(specifier) } else { problem }
+            })?
         };
         let own = in_folder(&self.input.folder, &path) || self.written(&path).is_some();
         if !own && !in_package(&path) {
@@ -107,90 +142,36 @@ impl Tree {
         }
         if is_known_file(&path) { Ok(Named::File(path)) } else { Err(unknown_file(specifier)) }
     }
-
-    /// The module of the package `specifier` for the module `importer`: in the `node_modules` folders from the
-    /// folder of the importer up to the root, as Node finds it.
-    fn package(&self, importer: &str, specifier: &str) -> Result<String, String> {
-        let (name, inside) = package_of(specifier);
-        let mut folder = folder_of(importer);
-        loop {
-            let package = join(folder, &format!("node_modules/{name}"));
-            if let Some(module) = self.module_in(&package, inside)? {
-                return Ok(module);
-            }
-            if folder.is_empty() {
-                return Err(format!("cannot find the package \"{specifier}\" in node_modules"));
-            }
-            folder = folder_of(folder);
-        }
-    }
-
-    /// The file of `inside` in the package folder `folder`. `None`: no package is there.
-    fn module_in(&self, folder: &str, inside: &str) -> Result<Option<String>, String> {
-        let file = format!("{folder}/package.json");
-        if !self.is_file(&file) {
-            return Ok(None);
-        }
-        let text = self.read(&file).map_err(|error| format!("cannot read {file}: {error}"))?;
-        let json: Value =
-            serde_json::from_str(&text).map_err(|error| format!("{file}: {error}"))?;
-        let Ok(manifest) = Manifest::deserialize(json) else { return Ok(None) };
-        let subpath = if inside.is_empty() { ".".to_owned() } else { format!("./{inside}") };
-        let exported = match &manifest.exports {
-            Some(exports) => {
-                check(exports)
-                    .map_err(|wrong| format!("{file}: exports: {wrong} is not a target"))?;
-                target(exports, &subpath)
-            }
-            None => None,
-        };
-        let named = if inside.is_empty() {
-            exported.or(manifest.module.as_deref()).or(manifest.main.as_deref())
-        } else {
-            exported.or(Some(&*subpath))
-        };
-        let named = named.ok_or_else(|| format!("{file} gives no target for \"{subpath}\""))?;
-        Ok(Some(join(folder, named)))
-    }
 }
+
+/// The name of a file of code with no extension: `types` for `types.d.ts`.
+fn stem(name: &str) -> &str {
+    let stem = if is_code_file(name) {
+        name.rsplit_once('.').map_or(name, |(stem, _)| stem)
+    } else {
+        name
+    };
+    stem.strip_suffix(".d").unwrap_or(stem)
+}
+
+/// The error of the import of the file `specifier` with no `./`.
+fn no_dot(specifier: &str) -> Diagnostic {
+    Diagnostic::error(format!("{specifier:?} is the name of a package, and not the path of a file"))
+        .code("import-missing")
+        .hint(format!("write \"./{specifier}\""))
+}
+
+/// The fix of a package that is CommonJS or needs Node.
+pub const NOT_MADE: &str = "It is not made for aula: write the code that you need in the project";
 
 /// The error of the import of the CommonJS module `path`. It has no place: that is the place of the import.
 pub fn common_js(path: &str) -> Diagnostic {
     let (what, fix) = match package_file(path) {
-        Some((name, _)) => (format!("the package \"{name}\""), "use a package that has ES modules"),
+        Some((name, _)) => (format!("the package \"{name}\""), NOT_MADE),
         None => (
             path.to_owned(),
             "write `import` and `export` in it, not `require` and `module.exports`",
         ),
     };
     Diagnostic::error(format!("{what} is CommonJS: aula loads only ES modules")).hint(fix)
-}
-
-/// The part of `exports` that is no target, if any.
-fn check(exports: &Value) -> Result<(), &Value> {
-    match exports {
-        Value::Null | Value::String(_) => Ok(()),
-        Value::Array(all) => all.iter().try_for_each(check),
-        Value::Object(all) => all.values().try_for_each(check),
-        Value::Bool(_) | Value::Number(_) => Err(exports),
-    }
-}
-
-/// The file of `subpath` (`.` or `./x`) in the `exports` of a `package.json`: a text, the first target of a list,
-/// or the target of the first of the conditions `browser`, `import` and `default`.
-fn target<'a>(exports: &'a Value, subpath: &str) -> Option<&'a str> {
-    match exports {
-        Value::String(file) => (subpath == ".").then_some(file),
-        Value::Array(all) => all.iter().find_map(|one| target(one, ".")),
-        Value::Object(all) if all.keys().any(|key| key.starts_with('.')) => {
-            target(all.get(subpath)?, ".")
-        }
-        Value::Object(all) => {
-            let found = ["browser", "import", "default"]
-                .into_iter()
-                .find_map(|key| all.get(key).filter(|value| !value.is_null()));
-            target(found?, ".")
-        }
-        _ => None,
-    }
 }

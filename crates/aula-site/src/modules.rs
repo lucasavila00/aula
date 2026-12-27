@@ -57,8 +57,8 @@ pub struct TypesVideos {
 /// The code of an import that leaves the folder of `aula.json`.
 const OUTSIDE: &str = "import-outside";
 
-/// The extensions of the modules that aula imports.
-const MODULES: [&str; 5] = ["ts", "mts", "js", "mjs", "json"];
+/// The extensions of the modules with code that aula imports.
+const MODULES: [&str; 4] = ["ts", "mts", "js", "mjs"];
 
 /// The error of the import of `specifier` when there is no file at `looked`.
 #[must_use]
@@ -85,24 +85,34 @@ pub fn outside_file(specifier: &str) -> Diagnostic {
 #[must_use]
 pub fn unknown_file(specifier: &str) -> Diagnostic {
     let modules = MODULES.map(|one| format!(".{one}")).join(", ");
+    let kind = match &*extension(specifier) {
+        "" => "a file with no type in its name".to_owned(),
+        kind => format!("a .{kind} file"),
+    };
     let mut assets: Vec<&str> = Vec::new();
     for one in FileUse::ALL.iter().flat_map(|used| used.extensions()) {
         if !assets.contains(one) {
             assets.push(one);
         }
     }
-    Diagnostic::error(format!("{specifier:?} is not a module or a file that aula loads"))
+    Diagnostic::error(format!("{specifier:?} is {kind}: aula does not load this type"))
         .code("import-kind")
         .hint(format!(
-            "import a module ({modules}) or a file with one of these extensions: {}",
+            "aula loads modules ({modules}), data (.json) and files with one of these extensions: {}",
             assets.join(", ")
         ))
+}
+
+/// Whether the file `path` is a module with code.
+#[must_use]
+pub fn is_code_file(path: &str) -> bool {
+    MODULES.contains(&extension(path).as_str())
 }
 
 /// Whether aula loads the file `path`: a module, or a file of a scene.
 #[must_use]
 pub fn is_known_file(path: &str) -> bool {
-    MODULES.contains(&extension(path).as_str()) || is_asset_file(path)
+    is_code_file(path) || extension(path) == "json" || is_asset_file(path)
 }
 
 /// The folder of `path`.

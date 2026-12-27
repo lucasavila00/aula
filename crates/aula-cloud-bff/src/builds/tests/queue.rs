@@ -24,9 +24,8 @@ use crate::pages::tests::ana;
 
 /// The variable that gives `a_server_to_stop` its install.
 const INSTALL: &str = "AULA_CLOUD_TEST_INSTALL";
-/// The code of a video whose build runs for some minutes.
-pub const SLOW: &str =
-    "let count = 0; const end = Date.now() + 200000; while (Date.now() < end) count++;";
+/// The code of a video that has no end.
+pub const SLOW: &str = "let count = 0; while (count >= 0) count++;";
 
 /// A second process on the volumes of an install: its git + build server.
 struct Other(Child);
@@ -147,7 +146,7 @@ async fn a_server_to_stop() {
 async fn a_killed_server_loses_no_build() {
     let mut install = Install::new(4).await;
     install.stop_queue().await;
-    // One place and three builds. The first one runs for some minutes, and the others fail at once.
+    // One place and three builds. The first one has no end, and the others fail at once.
     let index = install.fakes.files.insert("index.ts".to_owned(), video(SLOW)).unwrap();
     let first = install.push().await;
     install.fakes.files.insert("index.ts".to_owned(), index);

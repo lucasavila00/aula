@@ -140,7 +140,7 @@ aula_inertia::routes! {
         action "/actions/archived-projects" => SET_SHOW_ARCHIVED(body: SetShowArchived), needs: Right::ShowArchived;
     }
 
-    // The servers for an agent, for git and for the voices, and the player in another site. The handler checks the credential.
+    // The servers for an agent, for git and for the voices, the download of an MP4 file, and the player in another site. The handler checks the credential.
     scope who: CredentialHolder, cache: Nobody {
         any "/token" => TOKEN(), needs: Credential::ClientSecret, max_body: MIB;
         any "/mcp" => MCP(), needs: Credential::Bearer, max_body: MIB;
@@ -150,6 +150,8 @@ aula_inertia::routes! {
         get "/speech/{secret}/voices" => NARRATION_VOICES(path: NarrationPath), needs: Credential::NarrationUrl;
         post "/speech/{secret}/speech"
             => NARRATION_SPEECH(path: NarrationPath), needs: Credential::NarrationUrl, max_body: 16 * KIB;
+        // The MP4 file of a video, with the link that the tool `export` gives.
+        get "/download/{token}" => DOWNLOAD_LINK(path: DownloadLinkPath), needs: Credential::DownloadToken;
         get "/embed/{linkId}" => EMBED(path: WatchPath), needs: Credential::LinkId;
     }
 

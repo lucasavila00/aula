@@ -91,6 +91,13 @@ impl Reader {
         Some(String::from_utf8_lossy(&bytes).into_owned())
     }
 
+    /// The check reads the files of the package in the folder `package`, a path with no link in it.
+    pub fn allow(&mut self, package: PathBuf) {
+        if !self.linked.contains(&package) {
+            self.linked.push(package);
+        }
+    }
+
     /// The path of `path` with no link in it.
     pub fn real(&mut self, path: &Path) -> PathBuf {
         if self.kind(path).is_none() || !self.may(path) {
@@ -100,9 +107,8 @@ impl Reader {
         if real != path
             && let Some(package) = package_of(path)
             && let Ok(package) = self.files.real(&package)
-            && !self.linked.contains(&package)
         {
-            self.linked.push(package);
+            self.allow(package);
         }
         real
     }

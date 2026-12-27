@@ -5,6 +5,7 @@ use aula_cloud_store::exports::ExportId;
 
 use super::strangers::Finance;
 use super::*;
+use crate::grants::{card_url, download_url};
 
 const SEE: StatusCode = StatusCode::SEE_OTHER;
 const NO_4K: &str = "aula-cloud does not export 4K. Run `aula export` on your computer. For a cloud voice, it needs a narration URL: only an admin can make one.";
@@ -77,13 +78,15 @@ async fn an_agent_asks_for_a_file_and_a_person_downloads_it() {
     assert_eq!(install.files("").await, Vec::<Value>::new());
 
     let id = install.asks().await;
-    let link = format!("http://app.test{DOWNLOADS}?file={id}");
     let of = format!("the file {id} (\"Bonds\", v1, Nova, 1080p, 60 fps)");
-    let again = format!(
-        "For its state, call export after about 30 seconds with only the address finance and the id {id}."
+    let call = format!("call export with only the address finance and the id {id}");
+    let again = format!("For its state, {call}, after about 30 seconds.");
+    let new = format!(
+        "For a new file, call export with the address finance, the video bonds, the commit {} and the same options, and no id.",
+        finance.main
     );
     let state = install.state(&id).await;
-    assert_eq!(text(&state), format!("waits: {of} has the place 1 in the queue. {again}\n{link}"));
+    assert_eq!(text(&state), format!("waits: {of} has the place 1 in the queue. {again}"));
     let files = install.files("").await;
     let row = json!({
         "id": id, "video": "bonds", "title": "Bonds", "commit": finance.main, "version": "v1",
@@ -103,15 +106,18 @@ async fn an_agent_asks_for_a_file_and_a_person_downloads_it() {
     install
         .sql("UPDATE jobs SET state = 'running', started_at = now(), percent = 40 WHERE kind = 'export'")
         .await;
-    assert_eq!(text(&install.state(&id).await), format!("runs, 40%: {of}. {again}\n{link}"));
+    assert_eq!(text(&install.state(&id).await), format!("runs, 40%: {of}. {again}"));
     let runs = json!({ "kind": "runs", "percent": 40 });
     assert_eq!(install.files("").await[0]["state"], runs);
 
     install.makes_file(&id).await;
-    let ready = format!(
-        "ready, 84 MB: {of}. Give the person this link. They sign in and download the file, until 2255-01-03 10:00 UTC.\n{link}"
+    let state = install.state(&id).await;
+    let (ready, link) = text(&state).split_once('\n').unwrap();
+    let says = format!(
+        "ready, 84 MB: {of}. Give this link to the person in the chat. It downloads the file with no sign-in, and works for 15 minutes. For a new link, {call}: the file is there until 2255-01-03 10:00 UTC."
     );
-    assert_eq!(text(&install.state(&id).await), ready);
+    assert_eq!(ready, says);
+    assert!(link.starts_with("http://app.test/download/"), "{link}");
     let ready = json!({
         "kind": "ready", "size": "84 MB", "until": "2255-01-03T10:00:00.000Z",
         "href": format!("{DOWNLOADS}/{id}"),
@@ -131,15 +137,13 @@ async fn an_agent_asks_for_a_file_and_a_person_downloads_it() {
     let downloaded = install.newest_action().await;
     let shown = json!([downloaded["text"], downloaded["person"], downloaded["platform"]]);
     let download =
-        "downloaded the MP4 file of the video Bonds in finance (v1, Nova, 1080p, 60 fps): 0.1 MB";
+        "downloaded the MP4 file of the video Bonds in finance (v1, Nova, 1080p, 60 fps): 84 MB";
     assert_eq!(shown, json!([download, BRUNO, "web"]));
 
     // A file that the bucket does not have, and a file after its last day.
     let expired = async || {
         let state = install.state(&id).await;
-        let why = format!(
-            "expired: {of} is not there any more. For a new one, call export with the video and no id."
-        );
+        let why = format!("expired: {of} is not there any more. {new}");
         assert_eq!((&state["isError"], text(&state)), (&json!(true), &*why));
         assert_eq!(install.files("").await[0]["state"], json!({ "kind": "expired" }));
         let (status, page) = install.get(&format!("{DOWNLOADS}/{id}")).await;
@@ -151,6 +155,76 @@ async fn an_agent_asks_for_a_file_and_a_person_downloads_it() {
     let other = install.asks().await;
     install.sql("UPDATE jobs SET state = 'passed', ended_at = now() WHERE kind = 'export'; UPDATE exports SET size = 1, expires_at = '2255-01-01'").await;
     assert_eq!(install.files(&format!("?file={other}")).await[0]["state"]["kind"], "expired");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_link_of_the_agent_downloads_the_file_with_no_sign_in() {
+    let finance = Finance::new().await;
+    let install = &finance.install;
+    install.agent().await;
+    let id = finance.film().await;
+    install.sql("UPDATE exports SET size = 8").await;
+    let link = async || {
+        let state = install.state(&id).await;
+        let link = text(&state).lines().last().unwrap().to_owned();
+        link.strip_prefix("http://app.test").unwrap().to_owned()
+    };
+    // The status, the bytes and the headers of the answer to a request with no cookie.
+    let get = async |path: &str, headers: &[(&str, &str)]| {
+        let answer = install.send(path, headers).await;
+        let (status, given) = (answer.status(), answer.headers().clone());
+        let bytes = to_bytes(answer.into_body(), usize::MAX).await.unwrap();
+        (status, String::from_utf8(bytes.into()).unwrap(), given)
+    };
+    let path = link().await;
+    let last = install.newest_action().await;
+    let (status, bytes, headers) = get(&path, &[]).await;
+    assert_eq!((status, &*bytes), (StatusCode::OK, "the film"));
+    assert_eq!(headers["content-type"], "video/mp4");
+    assert_eq!(headers["content-disposition"], "attachment; filename=\"bonds.mp4\"");
+    assert_eq!(headers["content-length"], "8");
+    assert_eq!(headers["cache-control"], "private, no-store");
+    let (status, bytes, headers) = get(&path, &[("range", "bytes=4-")]).await;
+    assert_eq!((status, &*bytes), (StatusCode::PARTIAL_CONTENT, "film"));
+    assert_eq!(headers["content-range"], "bytes 4-7/8");
+    // The server does not know who has the link.
+    assert_eq!(install.newest_action().await, last);
+
+    // A changed token, a part of it, the token of a card, and the token of a file in the path of a card.
+    let not_valid = "This link is not valid. Ask for a new one in the chat.\n";
+    let token = path.strip_prefix("/download/").unwrap();
+    let card = card_url(&install.server, 1, &finance.site, "bonds/").unwrap();
+    let card = card.split('/').nth(4).unwrap();
+    let (claims, signature) = token.split_once('.').unwrap();
+    let (of_card, _) = card.split_once('.').unwrap();
+    for wrong in [
+        claims.to_owned(),
+        format!("{claims}."),
+        format!("{of_card}.{signature}"),
+        format!("{}.{signature}", claims.to_lowercase()),
+        card.to_owned(),
+    ] {
+        let (status, bytes, _) = get(&format!("/download/{wrong}"), &[]).await;
+        assert_eq!((status, &*bytes), (StatusCode::NOT_FOUND, not_valid), "{wrong}");
+    }
+    let in_card = get(&format!("/card/{token}/s/{}/bonds/a", finance.site), &[]).await;
+    assert_eq!(in_card.0, StatusCode::FORBIDDEN);
+
+    // A link after its end, and the link of a file that is expired.
+    let ended = "This link is no longer valid. Ask for a new one in the chat.\n";
+    let file: ExportId = sqlx::query_scalar("SELECT id FROM exports")
+        .fetch_one(&install.server.store.database)
+        .await
+        .unwrap();
+    let late = download_url(&install.server, &file, Utc::now()).unwrap();
+    let (status, bytes, _) = get(late.strip_prefix("http://app.test").unwrap(), &[]).await;
+    assert_eq!((status, &*bytes), (StatusCode::GONE, ended));
+    // The new link is of the same file.
+    assert_eq!(get(&link().await, &[]).await.0, StatusCode::OK);
+    assert_eq!(install.files("").await.len(), 1);
+    install.sql("UPDATE exports SET expires_at = now()").await;
+    let (status, bytes, _) = get(&path, &[]).await;
+    assert_eq!((status, &*bytes), (StatusCode::GONE, ended));
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -249,7 +323,8 @@ async fn the_files_are_jobs_of_the_queue() {
     assert_eq!(states().await, [stopped.clone(), waits(1)]);
     let failed = install.state(&second).await;
     assert_eq!(failed["isError"], true);
-    assert!(text(&failed).ends_with(&format!(": stopped by {ANA}")), "{failed}");
+    let says = format!(": stopped by {ANA}. For a new file, call export with the address finance,");
+    assert!(text(&failed).contains(&says), "{failed}");
 
     // A server stopped in the middle of the work: the same file has a new job. A file of its video is not in the bucket.
     install

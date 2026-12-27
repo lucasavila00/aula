@@ -150,7 +150,7 @@ async fn only_an_admin_with_the_setting_opens_the_pages() {
     assert_eq!(json!([props["bar"]["archived"], props["project"]["share"]]), json!([true, null]));
     let (_, props) = install.page(video).await;
     assert_eq!(json!([props["bar"]["archived"], props["share"]]), json!([true, null]));
-    assert_eq!(props["takesComment"], json!(false));
+    assert_eq!(props["takes"], json!(null));
     let (_, props) = install.page("/projects/finance/builds").await;
     assert_eq!(props["builds"]["items"].as_array().unwrap().len(), 2);
     let (_, props) = install.page(&format!("/projects/finance/commit/{}", finance.draft)).await;
@@ -361,6 +361,7 @@ async fn the_agent_of_an_admin_reads_and_nobody_writes() {
     let others = [
         "project/create",
         "issues/closed",
+        "issues/show",
         "commits/show",
         "build/warnings",
         // The two work on a build of an archived project, which has a place in the queue.

@@ -13,7 +13,7 @@ import type {
 } from "../../../aula-cloud-client/src/generated/contract.ts";
 import type { Issue } from "../../../aula-cloud-client/src/page-texts.ts";
 import { NARRATOR, PARAGRAPHS } from "./paragraphs.ts";
-import { ADDRESS, ANA, BEN, CLARA, DIEGO, VIDEO, VIDEO_TITLE } from "./team.ts";
+import { ADDRESS, ANA, BEN, CLARA, DIEGO, VIDEO, VIDEO_TITLE, videoLinkOf } from "./team.ts";
 
 /** The paragraph `number` of the chapter `chapterNumber`. */
 function paragraphOf(chapterNumber: number, number: number) {
@@ -314,7 +314,7 @@ const listed = (of: readonly OpenIssue[], state: (index: number) => ListedIssue[
         ? { kind: "noSentence" }
         : {
             kind: "sentence",
-            link: `/v/${ADDRESS}/${VIDEO}/?at=${place.chapter}.${String(place.number)}`,
+            link: `${videoLinkOf(ADDRESS, VIDEO)}?at=${place.chapter}.${String(place.number)}`,
             seconds: place.seconds,
           },
     state: state(index),

@@ -258,6 +258,17 @@ impl Server {
         Ok(Ok(page_after(items, EXPORTS_OF_PAGE, after.as_ref(), key)))
     }
 
+    /// The bytes of the file of `export` and the end of its time, when the bucket has it.
+    pub async fn ready(&self, export: &Export) -> Result<Option<(i64, DateTime<Utc>)>, Failure> {
+        // The bucket deletes the file. The clock of the bucket is not the clock of the database.
+        let made = export.made.filter(|(_, until)| *until > Utc::now());
+        Ok(if made.is_some() && self.store.bucket.has(&export.id.file()).await? {
+            made
+        } else {
+            None
+        })
+    }
+
     /// The state of the file of `export`, which is of `project`.
     pub async fn state_of(
         &self,
@@ -267,18 +278,13 @@ impl Server {
         Ok(match export.state {
             BuildState::Queued => DownloadState::Waits { place: export.place.unwrap_or(1) },
             BuildState::Running => DownloadState::Runs { percent: export.percent },
-            BuildState::Passed => match export.made {
-                // The bucket deletes the file. The clock of the bucket is not the clock of the database.
-                Some((size, until))
-                    if until > Utc::now() && self.store.bucket.has(&export.id.file()).await? =>
-                {
-                    DownloadState::Ready {
-                        size: size_text(size),
-                        until: iso(until),
-                        href: file_href(&project.address, &export.id),
-                    }
-                }
-                _ => DownloadState::Expired,
+            BuildState::Passed => match self.ready(export).await? {
+                Some((size, until)) => DownloadState::Ready {
+                    size: size_text(size),
+                    until: iso(until),
+                    href: file_href(&project.address, &export.id),
+                },
+                None => DownloadState::Expired,
             },
             BuildState::Failed | BuildState::Refused | BuildState::Stopped => {
                 DownloadState::Failed { error: export.failure().unwrap_or_default() }

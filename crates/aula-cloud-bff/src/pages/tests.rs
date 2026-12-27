@@ -565,7 +565,7 @@ async fn a_project_with_a_version_and_a_draft() {
     assert_eq!(props["bar"]["up"], json!({ "project": null, "href": "/", "level": null }));
     let head = json!({
         "address": "finance", "name": "Finance course", "visibility": "private", "visibilitySet": null, "archived": null, "share": null,
-        "counts": { "playlists": 1, "videos": 1 }, "openDrafts": 1,
+        "counts": { "playlists": 1, "videos": 1 }, "openDrafts": 1, "openIssues": 0,
     });
     assert_eq!(props["project"], head);
 
@@ -1073,7 +1073,7 @@ async fn a_draft_fixes_an_issue_and_removes_the_paragraph_of_another() {
     assert_eq!(json!([row["title"], row["text"]]), json!(["Bonds", "Too fast."]));
     // The link of a row opens the video at the sentence.
     let link = row["at"]["link"].as_str().unwrap();
-    assert!(link.starts_with(&format!("{video}?at=")), "{link}");
+    assert!(link.starts_with(&format!("{published}?at=")), "{link}");
     assert_eq!(install.get(link).await.0, StatusCode::OK);
 
     // The list of a closed draft does not change.

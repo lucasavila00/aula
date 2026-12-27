@@ -23,13 +23,22 @@ use support::TestHost;
 /// What a run gives: its result, and its stdout.
 type Ran = (Result<i32, RunError>, String);
 
-/// The files that each project of these tests has. The entry has no default export of its own, and the theme imports the
-/// module that a test names.
-const BASE: [(&str, &str); 3] = [
+/// The files that each project of these tests has, with `theme.ts` (`theme`). The entry has no default export of its own.
+const BASE: [(&str, &str); 2] = [
     ("aula.json", r#"{ "entry": "./entry.ts", "theme": "./theme.ts", "language": "en" }"#),
     ("entry.ts", "import * as videos from \"./index.ts\";\nexport default videos;\n"),
-    ("theme.ts", "export default (name: string) => import(`./${name}.ts`);\n"),
 ];
+
+/// The text of `theme.ts`: a function that loads the lazy part of `parts` that a test names.
+fn theme(parts: &[&str]) -> String {
+    let parts: String = parts
+        .iter()
+        .map(|name| format!("  \"{name}\": () => import(\"./{name}.ts\"),\n"))
+        .collect();
+    format!(
+        "const parts: Record<string, () => Promise<unknown>> = {{\n{parts}}};\nexport default (name: string) => parts[name]();\n"
+    )
+}
 
 /// A folder of the tests with the project `files`, in its folder `videos`.
 fn project(name: &str, files: &[(&str, &str)]) -> PathBuf {
@@ -39,6 +48,11 @@ fn project(name: &str, files: &[(&str, &str)]) -> PathBuf {
     for (file, text) in BASE.iter().chain(files) {
         fs::write(folder.join("videos").join(file), text).expect("the file is written");
     }
+    let parts: Vec<_> = ["one", "two"]
+        .into_iter()
+        .filter(|name| files.iter().any(|(file, _)| *file == format!("{name}.ts")))
+        .collect();
+    fs::write(folder.join("videos/theme.ts"), theme(&parts)).expect("the file is written");
     folder
 }
 
@@ -210,8 +224,171 @@ export const link: Link = 1;
     let files = Folders::open([folder.join("videos")]).expect("the folder opens");
     let ran = run(&folder, "await entry()", files);
     // With the text of the file, `side` and `link` have errors.
-    let found = "import-outside index.ts:1, TS2307 index.ts:2";
+    let found = "import-outside index.ts:1, import-missing index.ts:2";
     assert_eq!(ran, (Ok(1), found.to_owned()));
+}
+
+#[test]
+fn the_check_finds_the_file_that_the_program_loads() {
+    let number = "export const side: number = 1;\n";
+    let text = "export const side: string = \"a\";\n";
+    let kits = [
+        // The conditions in the order of the package.
+        ("a", r#"{ "exports": { "import": "./number.ts", "default": "./text.ts" } }"#),
+        ("b", r#"{ "exports": { "default": "./number.ts", "import": "./text.ts" } }"#),
+        ("c", r#"{ "main": "./number.ts", "module": "./text.ts" }"#),
+        // The types are only for the check.
+        ("d", r#"{ "exports": { "types": "./number.d.ts", "default": "./text.js" } }"#),
+        ("e", r#"{ "main": "./number.js" }"#),
+    ];
+    let index: String = kits
+        .iter()
+        .map(|(name, _)| {
+            format!("import {{ side as {name} }} from \"{name}\";\nexport const of_{name}: number = {name};\n")
+        })
+        .collect();
+    let folder = project("same-file", &[("index.ts", &index)]);
+    let write = |name: &str, file: &str, text: &str| {
+        let folder = folder.join("videos/node_modules").join(name);
+        fs::create_dir_all(&folder).expect("the folder is made");
+        fs::write(folder.join(file), text).expect("the file is written");
+    };
+    for (name, manifest) in kits {
+        write(name, "package.json", manifest);
+        for (file, text) in [
+            ("number.ts", number),
+            ("text.ts", text),
+            ("number.js", "export const side = 1;\n"),
+            ("text.js", "export const side = \"a\";\n"),
+            ("number.d.ts", "export declare const side: number;\n"),
+            ("text.d.ts", "export declare const side: string;\n"),
+        ] {
+            // The two kinds are not in one package: TypeScript reads `a.ts` for `a.js`.
+            if file.ends_with(".js") == manifest.contains(".js")
+                || (file.ends_with(".d.ts") && manifest.contains(".js"))
+            {
+                write(name, file, text);
+            }
+        }
+    }
+    let ran = run(&folder, "await entry()", Disk::default());
+    assert_eq!(ran, (Ok(1), RAN.to_owned()));
+}
+
+/// Imports that do not load a file when the code runs, one in each line of a module: the import, and the whole text of
+/// its error, or `""`. The one error is that of aula, and not one of
+/// TypeScript. A fix prints only with the first error that has it.
+const NOT_RUN: &[(&str, &str)] = &[
+    ("import type { A1 } from \"./a\"", ""),
+    ("import type { A2 } from \"./types.d.ts\"", ""),
+    ("import type A3 from \"./data.json\"", ""),
+    ("export const l1 = () => import(\"./a.ts\")", ""),
+    ("export const l2 = () => import(`./a.ts`)", ""),
+    ("export type A4 = import(\"./a.ts\").A1", ""),
+    (
+        "import type { E1 } from \"./a.js\"",
+        "import-missing: no file \"./a.js\" (looked for a.js). write \"./a.ts\"",
+    ),
+    (
+        "import type { E2 } from \"./types\"",
+        "import-missing: no file \"./types\" (looked for types). write \"./types.d.ts\"",
+    ),
+    (
+        "import type { E3 } from \"./folder\"",
+        "import-missing: \"./folder\" is a folder, and an import names a file. write \"./folder/index.ts\"",
+    ),
+    (
+        "export type E4 = import(\"folder/index.ts\").E3",
+        "import-missing: \"folder/index.ts\" is the name of a package, and not the path of a file",
+    ),
+    (
+        "import type { E5 } from \"node:fs\"",
+        "module-error: \"node:fs\" is a module of Node, and a video has no Node. remove the import. For data, import a file of the project",
+    ),
+    (
+        "import unused from \"gone\"",
+        "module-error: the package \"gone\" is not in node_modules. install the package, or correct its name. The path of a file starts with \"./\"",
+    ),
+    (
+        "import type { E6 } from \"old\"",
+        "module-error: the package \"old\" is CommonJS: aula loads only ES modules. It is not made for aula: write the code that you need in the project",
+    ),
+    (
+        "import type { E7 } from \"kit/inner.js\"",
+        "module-error: the package \"kit\" does not give \"kit/inner.js\". import a name that it gives: \"kit/old.js\". RULES",
+    ),
+    (
+        "import data from \"./data.json\"",
+        "import-form: \"./data.json\" is a JSON file: its import needs the type. write `import data from \"./data.json\" with { type: \"json\" }`",
+    ),
+    (
+        "import type E8 from \"./data.json\" with { type: \"json\" }",
+        "import-form: an import of a type takes no `with`. remove it: write `import type E8 from \"./data.json\"`",
+    ),
+    (
+        "import old from \"./data.json\" assert { type: \"json\" }",
+        "import-form: `assert` is the old form of `with`. write `import old from \"./data.json\" with { type: \"json\" }`",
+    ),
+    (
+        "export const l3 = () => import(\"kit/old.js\")",
+        "module-error: the package \"kit\" is CommonJS: aula loads only ES modules",
+    ),
+    (
+        "export const l4 = () => import(\"./clip.mp4\", { with: { type: \"json\" } })",
+        "import-form: \"./clip.mp4\" is a clip: its import takes no `with`. remove it: write `import(\"./clip.mp4\")`",
+    ),
+    (
+        "export const l5 = () => import(\"./style.css\")",
+        "import-kind: \"./style.css\" is a .css file: aula does not load this type. aula loads modules (.ts, .mts, .js, .mjs), data (.json) and files with one of these extensions: mp4, webm, wav, mp3, png, jpg, jpeg, webp, gif, svg, ttf, otf",
+    ),
+];
+
+#[test]
+fn an_import_that_does_not_run_has_the_error_of_aula_and_no_other() {
+    let index: String = NOT_RUN.iter().map(|(import, _)| format!("{import};\n")).collect();
+    let index = format!("{index}export const right: A3 = {{ side: 1 }};\n");
+    let a = "export type A1 = 1;\nexport default 1;\n";
+    let files = [("index.ts", &*index), ("a.ts", a), ("clip.mp4", ""), ("style.css", "")];
+    let folder = project("not-run", &files);
+    let write = |file: &str, text: &str| {
+        let path = folder.join("videos").join(file);
+        fs::create_dir_all(path.parent().expect("a folder")).expect("the folder is made");
+        fs::write(path, text).expect("the file is written");
+    };
+    write("types.d.ts", "export type A2 = 1;\n");
+    write("data.json", "{ \"side\": 1 }");
+    write("folder/index.ts", "export type E3 = 1;\n");
+    write("node_modules/kit/package.json", r#"{ "exports": { "./old.js": "./old.js" } }"#);
+    write("node_modules/kit/inner.js", "export {};\n");
+    write("node_modules/kit/old.js", "exports.a = 1;\n");
+    write("node_modules/old/package.json", r#"{ "main": "./a.js", "types": "./a.d.ts" }"#);
+    write("node_modules/old/a.js", "exports.a = 1;\n");
+    write("node_modules/old/a.d.ts", "export type E6 = 1;\n");
+    let (host, output) = support::host(Disk::default());
+    let ran = run_on(host, &folder, "await entry()", RunStop::default());
+    assert_eq!(ran, Ok(1));
+    // Each error is `  line:column error[code]: message`, and its fix is in the next line.
+    let messages = output.stderr.take();
+    let mut found = vec![String::new(); NOT_RUN.len()];
+    for line in messages.lines().skip(1) {
+        let line = line.trim_start();
+        if let Some(fix) = line.strip_prefix("fix: ") {
+            found
+                .iter_mut()
+                .rfind(|one| !one.is_empty())
+                .expect("an error")
+                .push_str(&format!(". {fix}"));
+            continue;
+        }
+        let (at, error) = line.split_once(" error[").unwrap_or_else(|| panic!("{messages}"));
+        let at: usize = at.split(':').next().and_then(|at| at.parse().ok()).expect("a line");
+        assert_eq!(found[at - 1], "", "one error in each line: {messages}");
+        found[at - 1] = error.replacen("]: ", ": ", 1);
+    }
+    let rules = "aula finds the files of packages with oxc_resolver (https://github.com/oxc-project/oxc-resolver), by the rules of Node for ES modules";
+    for ((import, expected), found) in NOT_RUN.iter().zip(&found) {
+        assert_eq!(*found, expected.replace("RULES", rules), "{import}");
+    }
 }
 
 /// A `tsc` that gives no answer.
@@ -240,7 +417,13 @@ fn a_stop_ends_a_run_that_waits_for_its_types() {
 #[test]
 fn the_code_does_not_wait_for_the_types_and_its_effects_do() {
     let read = Arc::default();
-    let files = [("index.ts", ""), ("one.ts", "export default 1;"), ("after.txt", "")];
+    let theme = theme(&["one"]);
+    let files = [
+        ("index.ts", ""),
+        ("one.ts", "export default 1;"),
+        ("after.txt", ""),
+        ("theme.ts", &*theme),
+    ];
     let files = BASE.iter().chain(&files);
     let files =
         files.map(|(name, text)| (Path::new(PROJECT).join(name), (*text).to_owned())).collect();
@@ -384,6 +567,7 @@ export const video: readonly Chapter[] = [{chapters}];
     files.insert("kit.ts".to_owned(), kit.to_owned());
     files.insert("index.ts".to_owned(), index);
     files.extend(BASE.map(|(name, text)| (name.to_owned(), text.to_owned())));
+    files.insert("theme.ts".to_owned(), theme(&["v7/2"]));
     // An error in each other video, and in another chapter of the video: no one asked for it.
     let wrong = "export const video: string = 1;\n";
     files.insert("v8/index.ts".to_owned(), wrong.to_owned());
@@ -405,6 +589,7 @@ export const video: readonly Chapter[] = [{chapters}];
     let mut expected: BTreeSet<String> = (0..VIDEOS).map(|at| format!("v{at}/index.ts")).collect();
     expected.extend(["index.ts", "kit.ts", "v7/2.ts", "v7/side.ts"].map(str::to_owned));
     expected.extend(BASE.map(|(name, _)| name.to_owned()));
+    expected.insert("theme.ts".to_owned());
     let read = Arc::default();
     let (host, output) = support::host(memory(&read));
     let ran = check(host, Path::new(PROJECT), "v7/index.ts", &unused, "await load('v7/2')");
