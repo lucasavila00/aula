@@ -92,8 +92,8 @@ CREATE TABLE jobs (
   stopped_by TEXT REFERENCES people (id),
   -- How many jobs before this one, for the same request, lost their task.
   stalled BIGINT NOT NULL DEFAULT 0,
-  -- Whether the server made the job: after one that a stop of the server ended, or for a site that the bucket lost.
-  -- It does not count for the limit of an hour.
+  -- Whether the queue made the job, after one that a stop of the server ended. It does not count for the limit of
+  -- an hour.
   by_queue BOOLEAN NOT NULL DEFAULT FALSE,
   -- The SHA-256 of its log: the object `logs/<log>`. NULL: the lines are in `job_log`.
   log TEXT,

@@ -314,4 +314,4 @@ The host is the newest program of an install: a project never uses an aula newer
 - A release that must change a stable or a fixed part between the program and the host gets the next number. The host then says to update aula in the project.
 - What a player and its host exchange has no number, and its rule has no end. So the videos that a project built before continue to play.
 
-A new number is the last choice: the host cannot build an older version again. If the bucket of the install is lost, **Retry** does not bring such a video back, and someone publishes a new version with a newer aula.
+A new number is the last choice: the host cannot build an older version again.
