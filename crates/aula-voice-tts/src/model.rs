@@ -157,7 +157,8 @@ pub struct Scratch {
     prosody_hidden: Vec<f32>,
     prosody: Vec<f32>,
     flow: FlowWork,
-    voiced: Vec<f32>,
+    /// 1 for each voiced frame, and 0 for the others.
+    pub voiced: Vec<f32>,
     condition: Vec<f32>,
     acoustic: Vec<f32>,
     fft_work: Vec<f32>,
