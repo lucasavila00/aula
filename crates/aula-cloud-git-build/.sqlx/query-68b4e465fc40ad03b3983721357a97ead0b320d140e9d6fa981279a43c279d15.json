@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT link_id FROM link_ids WHERE link_id = ANY($1) AND project <> $2",
+  "query": "SELECT link_id FROM link_ids\n         WHERE space = (SELECT space FROM projects WHERE id = $2) AND link_id = ANY($1) AND project <> $2",
   "describe": {
     "columns": [
       {
@@ -25,5 +25,5 @@
       false
     ]
   },
-  "hash": "23fd8d538b94fb9b0246c6b6a5fcc49aed02f4aa696b85ef8e450fc8bcfe279f"
+  "hash": "68b4e465fc40ad03b3983721357a97ead0b320d140e9d6fa981279a43c279d15"
 }

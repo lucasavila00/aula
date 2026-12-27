@@ -99,7 +99,11 @@ impl GitBuild {
             lines.push(format!("Build {build} started. Call list until it shows links or errors."));
         }
         lines.push("Draft page, for the person to review when the build passed:".to_owned());
-        let page = BranchPath { address: project.address.to_string(), branch: draft.branch };
+        let page = BranchPath {
+            space: project.space.to_string(),
+            address: project.address.to_string(),
+            branch: draft.branch,
+        };
         lines.push(format!("  {}{}", self.settings.app_url.url, DRAFT.href(&page, &())));
         Ok(lines)
     }

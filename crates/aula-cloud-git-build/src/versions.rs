@@ -126,7 +126,7 @@ impl GitBuild {
                 of_draft.draft_name,
             )));
         };
-        let Some(person) = person_with(&mut *change, published_by).await? else {
+        let Some(person) = person_with(&mut *change, project, published_by).await? else {
             return Ok(Err(format!(
                 "version {number} needs its publisher, and nobody has the email {published_by}: that person must sign in first",
             )));
@@ -234,8 +234,8 @@ async fn close_fixed(
     Ok(())
 }
 
-/// Gives the project the link ids of the videos of the site `site`: a link id is of the first project that publishes it,
-/// forever. It gives why it cannot: another project has one of them.
+/// Gives the project the link ids of the videos of the site `site`: in a space, a link id is of the first project that
+/// publishes it, forever. It gives why it cannot: another project has one of them.
 pub async fn take_link_ids(
     database: &mut PgConnection,
     project: &ProjectId,
@@ -244,8 +244,8 @@ pub async fn take_link_ids(
     let ids: Vec<_> = site.videos.iter().map(|video| video.link_id.clone()).collect();
     // In one order, so two publishes do not wait for each other.
     sqlx::query!(
-        "INSERT INTO link_ids (link_id, project)
-         SELECT link_id, $1 FROM UNNEST($2::TEXT[]) AS link_id ORDER BY link_id
+        "INSERT INTO link_ids (space, link_id, project)
+         SELECT space, link_id, id FROM projects, UNNEST($2::TEXT[]) AS link_id WHERE id = $1 ORDER BY link_id
          ON CONFLICT DO NOTHING",
         project.key(),
         &ids,
@@ -253,7 +253,8 @@ pub async fn take_link_ids(
     .execute(&mut *database)
     .await?;
     let taken = sqlx::query_scalar!(
-        "SELECT link_id FROM link_ids WHERE link_id = ANY($1) AND project <> $2",
+        "SELECT link_id FROM link_ids
+         WHERE space = (SELECT space FROM projects WHERE id = $2) AND link_id = ANY($1) AND project <> $2",
         &ids,
         project.key(),
     );

@@ -10,6 +10,7 @@
 //! | `settings` | The settings that the two servers have, and how each one reads its file |
 //! | `database` | Opens Postgres, and makes the tables |
 //! | `bucket` | The files that never change: all that a build makes, and the files of the web app |
+//! | `spaces` | The ids and the addresses of the spaces |
 //! | `projects`, `people`, `records` | The rows of the projects, the builds, the drafts and the versions |
 //! | `jobs` | The rows of the queue |
 //! | `new_build` | A new build with its job, and the hourly limit of a person |
@@ -63,6 +64,7 @@ pub mod projects;
 pub mod records;
 mod secrets;
 pub mod settings;
+pub mod spaces;
 pub mod stored;
 mod time;
 

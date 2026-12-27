@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT projects.id AS \"id: ProjectId\", main.address AS \"address: Address\", projects.name,\n                 projects.visibility AS \"visibility: VisibilityColumn\", archived_at, visibility_at,\n                 (SELECT email FROM people WHERE people.id = archived_by) AS archived_by,\n                 (SELECT email FROM people WHERE people.id = visibility_by) AS visibility_by\n               FROM projects JOIN project_addresses main ON main.project = projects.id AND main.main WHERE projects.id = (SELECT project FROM project_addresses WHERE address = $1)",
+  "query": "SELECT projects.id AS \"id: ProjectId\", spaces.address AS \"space: SpaceAddress\", main.address AS \"address: Address\", projects.name,\n                 projects.visibility AS \"visibility: VisibilityColumn\", archived_at, visibility_at,\n                 (SELECT email FROM people WHERE people.id = archived_by) AS archived_by,\n                 (SELECT email FROM people WHERE people.id = visibility_by) AS visibility_by\n               FROM projects JOIN spaces ON spaces.id = projects.space\n                 JOIN project_addresses main ON main.project = projects.id AND main.main WHERE projects.id = (SELECT project FROM project_addresses WHERE space = $1 AND address = $2)",
   "describe": {
     "columns": [
       {
@@ -16,6 +16,17 @@
       },
       {
         "ordinal": 1,
+        "name": "space: SpaceAddress",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "spaces",
+            "name": "address"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
         "name": "address: Address",
         "type_info": "Text",
         "origin": {
@@ -26,7 +37,7 @@
         }
       },
       {
-        "ordinal": 2,
+        "ordinal": 3,
         "name": "name",
         "type_info": "Text",
         "origin": {
@@ -37,7 +48,7 @@
         }
       },
       {
-        "ordinal": 3,
+        "ordinal": 4,
         "name": "visibility: VisibilityColumn",
         "type_info": "Text",
         "origin": {
@@ -48,7 +59,7 @@
         }
       },
       {
-        "ordinal": 4,
+        "ordinal": 5,
         "name": "archived_at",
         "type_info": "Timestamptz",
         "origin": {
@@ -59,7 +70,7 @@
         }
       },
       {
-        "ordinal": 5,
+        "ordinal": 6,
         "name": "visibility_at",
         "type_info": "Timestamptz",
         "origin": {
@@ -70,13 +81,13 @@
         }
       },
       {
-        "ordinal": 6,
+        "ordinal": 7,
         "name": "archived_by",
         "type_info": "Text",
         "origin": "Expression"
       },
       {
-        "ordinal": 7,
+        "ordinal": 8,
         "name": "visibility_by",
         "type_info": "Text",
         "origin": "Expression"
@@ -84,10 +95,12 @@
     ],
     "parameters": {
       "Left": [
+        "Text",
         "Text"
       ]
     },
     "nullable": [
+      false,
       false,
       false,
       false,
@@ -98,5 +111,5 @@
       null
     ]
   },
-  "hash": "018853a7527f2d4c35d9144feb397b463d57a2873a7f2a83bd4ca7579ef3e893"
+  "hash": "a3cb9baa6adbb59e70d12dede5f43b286b8f050b6e4874e36553f8a66bc50b68"
 }

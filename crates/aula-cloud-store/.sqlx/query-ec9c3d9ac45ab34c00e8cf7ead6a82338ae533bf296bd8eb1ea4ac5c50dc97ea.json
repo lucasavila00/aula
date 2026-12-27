@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT projects.id AS \"id: ProjectId\", main.address AS \"address: Address\", projects.name,\n                 projects.visibility AS \"visibility: VisibilityColumn\", archived_at, visibility_at,\n                 (SELECT email FROM people WHERE people.id = archived_by) AS archived_by,\n                 (SELECT email FROM people WHERE people.id = visibility_by) AS visibility_by\n               FROM projects JOIN project_addresses main ON main.project = projects.id AND main.main WHERE projects.id = $1 AND archived_at IS NULL",
+  "query": "SELECT projects.id AS \"id: ProjectId\", spaces.address AS \"space: SpaceAddress\", main.address AS \"address: Address\", projects.name,\n                 projects.visibility AS \"visibility: VisibilityColumn\", archived_at, visibility_at,\n                 (SELECT email FROM people WHERE people.id = archived_by) AS archived_by,\n                 (SELECT email FROM people WHERE people.id = visibility_by) AS visibility_by\n               FROM projects JOIN spaces ON spaces.id = projects.space\n                 JOIN project_addresses main ON main.project = projects.id AND main.main WHERE projects.id = $1 AND archived_at IS NULL",
   "describe": {
     "columns": [
       {
@@ -16,6 +16,17 @@
       },
       {
         "ordinal": 1,
+        "name": "space: SpaceAddress",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "spaces",
+            "name": "address"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
         "name": "address: Address",
         "type_info": "Text",
         "origin": {
@@ -26,7 +37,7 @@
         }
       },
       {
-        "ordinal": 2,
+        "ordinal": 3,
         "name": "name",
         "type_info": "Text",
         "origin": {
@@ -37,7 +48,7 @@
         }
       },
       {
-        "ordinal": 3,
+        "ordinal": 4,
         "name": "visibility: VisibilityColumn",
         "type_info": "Text",
         "origin": {
@@ -48,7 +59,7 @@
         }
       },
       {
-        "ordinal": 4,
+        "ordinal": 5,
         "name": "archived_at",
         "type_info": "Timestamptz",
         "origin": {
@@ -59,7 +70,7 @@
         }
       },
       {
-        "ordinal": 5,
+        "ordinal": 6,
         "name": "visibility_at",
         "type_info": "Timestamptz",
         "origin": {
@@ -70,13 +81,13 @@
         }
       },
       {
-        "ordinal": 6,
+        "ordinal": 7,
         "name": "archived_by",
         "type_info": "Text",
         "origin": "Expression"
       },
       {
-        "ordinal": 7,
+        "ordinal": 8,
         "name": "visibility_by",
         "type_info": "Text",
         "origin": "Expression"
@@ -92,11 +103,12 @@
       false,
       false,
       false,
+      false,
       true,
       true,
       null,
       null
     ]
   },
-  "hash": "35783b247f98ff4e97def4e89830da4511d0566ccf19054e7b558c8450140a36"
+  "hash": "ec9c3d9ac45ab34c00e8cf7ead6a82338ae533bf296bd8eb1ea4ac5c50dc97ea"
 }

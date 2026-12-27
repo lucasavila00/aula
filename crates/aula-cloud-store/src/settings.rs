@@ -29,10 +29,8 @@ pub struct File {
     pub database_url: Url,
     /// The bucket of the files that the viewers load.
     pub s3: Place,
-    /// For the frontend server: the OIDC issuer of the sign-in.
-    pub oidc_issuer_url: String,
-    /// For the frontend server: the client of the app at the issuer.
-    pub oidc_client_id: String,
+    /// For the frontend server: the spaces, and how people sign in to each one.
+    pub space_manager: SpaceManager,
     /// For the frontend server: the git + build server.
     pub git_build_url: Url,
     /// For the git + build server: the volume of the git repositories.
@@ -49,6 +47,43 @@ pub struct File {
     pub cdn_url: Option<Url>,
     /// npm's registry. Only the tests give one.
     pub npm_registry_url: Option<Url>,
+}
+
+/// Where the spaces of an install come from.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, tag = "kind", rename_all = "camelCase")]
+pub enum SpaceManager {
+    /// The settings file has each space. Each person who signs in with the provider of a space is a member of it.
+    Static {
+        /// One or more.
+        spaces: Vec<Space>,
+    },
+}
+
+/// A space of the settings file.
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct Space {
+    /// The first part of each path of the space. It never changes.
+    pub address: String,
+    /// What people read.
+    pub name: String,
+    /// The email of the person who is always an admin of the space.
+    pub forced_admin_email: String,
+    /// How people sign in.
+    pub sso: Sso,
+}
+
+/// The OIDC provider of a space.
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct Sso {
+    /// The OIDC issuer.
+    pub issuer_url: String,
+    /// The client of the app at the issuer.
+    pub client_id: String,
+    /// The name of the environment variable that has the secret of the client.
+    pub client_secret_variable: String,
 }
 
 /// The limits of an install.

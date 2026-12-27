@@ -41,13 +41,17 @@ pub(crate) enum Copied {
     Main(Result<bool, String>),
 }
 
-/// The person who signed in with `email`: the newest one, when the issuer gave it to more than one.
+/// The member of the space of `project` with `email`: the newest account, when more than one has it.
 pub(crate) async fn person_with(
     database: impl PgExecutor<'_>,
+    project: &ProjectId,
     email: &str,
 ) -> sqlx::Result<Option<PersonId>> {
     sqlx::query_scalar!(
-        r#"SELECT id AS "id: PersonId" FROM people WHERE email = $1 ORDER BY created_at DESC LIMIT 1"#,
+        r#"SELECT people.id AS "id: PersonId"
+           FROM projects JOIN members USING (space) JOIN people ON people.id = members.person
+           WHERE projects.id = $1 AND email = $2 ORDER BY people.created_at DESC LIMIT 1"#,
+        project.key(),
         email,
     )
     .fetch_optional(database)
@@ -82,7 +86,7 @@ impl GitBuild {
         // `None` for the time: now.
         let (person, time) = match by {
             By::Push(person) => (Some(person.clone()), None),
-            _ => (person_with(&mut *change, &head.person).await?, Some(head.time)),
+            _ => (person_with(&mut *change, project, &head.person).await?, Some(head.time)),
         };
         let person = person.as_ref().map(PersonId::key);
         if row.is_some() {
@@ -173,7 +177,7 @@ impl GitBuild {
             By::Git if draft.closed.is_some() => return Ok(Ok(false)),
             By::Git => {
                 let person = match &draft.pushed_by {
-                    Some(email) => person_with(&self.store.database, email).await?,
+                    Some(email) => person_with(&self.store.database, &project.id, email).await?,
                     None => None,
                 };
                 let Some(person) = person else {
