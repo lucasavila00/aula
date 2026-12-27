@@ -986,16 +986,18 @@ interface engine {
   /// width, with `margin` added to the size of the objects. With `only-in-frame`, an object that is
   /// fully outside `frame` does not count. An error when no object has a size.
   auto-zoom: func(frame: borrow<mobject>, mobs: list<borrow<mobject>>, margin: f64, only-in-frame: bool) -> result<tuple<point, f64>, diagnostic>;
-  /// What a chapter changes of the light of the camera, which gives the picture outside its area the colour
-  /// of the background: what is none stays. `soft-edge` is the width of the edge of the area in units, and
-  /// `strength` is 0 to 1.
-  record camera-light-change { area: option<borrow<mobject>>, soft-edge: option<f64>, strength: option<f64> }
-  /// The change of the light as an animation: a new area comes in while the old one goes out.
-  change-camera-light: func(change: camera-light-change) -> result<animation, diagnostic>;
-  /// The light goes to the outline of `mobs`, which follows them. An error when no object has a size.
-  auto-camera-light: func(mobs: list<borrow<mobject>>) -> result<animation, diagnostic>;
-  /// The light goes off, and its values go back to those of the start of a chapter.
-  restore-camera-light: func() -> animation;
+  /// An effect of the camera on the picture outside its area: the light gives it the colour of the
+  /// background, and the focus blurs it.
+  enum camera-effect { light, focus }
+  /// What a chapter changes of an effect: what is none stays. `soft-edge` is the width of the edge of
+  /// the area in units, and `strength` is 0 to 1.
+  record camera-effect-change { area: option<borrow<mobject>>, soft-edge: option<f64>, strength: option<f64> }
+  /// The change of an effect as an animation: a new area comes in while the old one goes out.
+  change-camera-effect: func(effect: camera-effect, change: camera-effect-change) -> result<animation, diagnostic>;
+  /// The effect goes to the outline of `mobs`, which follows them. An error when no object has a size.
+  auto-camera-effect: func(effect: camera-effect, mobs: list<borrow<mobject>>) -> result<animation, diagnostic>;
+  /// The effect goes off, and its values go back to those of the start of a chapter.
+  restore-camera-effect: func(effect: camera-effect) -> animation;
   replacement-transform: func(m: borrow<mobject>, target: borrow<mobject>) -> animation;
   fade-in: func(m: borrow<mobject>) -> animation;
   fade-out: func(m: borrow<mobject>) -> animation;
@@ -1242,7 +1244,7 @@ interface engine {
     cues: list<cue-place>,
     clips: list<chapter-clip>,
     moves: list<u32>,
-    /// The spans in which the light of the camera is on, in order: the first sample of the chapter, and the sample
+    /// The spans in which the light or the focus of the camera is on, in order: the first sample of the chapter, and the sample
     /// after the last one.
     lights: list<tuple<u32, u32>>,
     /// The frame of the card: 60 % of the way to the end of its heading (of its frames on the
@@ -1366,8 +1368,8 @@ interface engine {
     /// space that the screen shows. It is one object for the whole chapter, at the full picture until the
     /// chapter moves it, and it is not on the stage.
     camera-frame: func() -> result<mobject, diagnostic>;
-    /// Changes the light of the camera now.
-    set-camera-light: func(change: camera-light-change) -> result<_, diagnostic>;
+    /// Changes the light or the focus of the camera now.
+    set-camera-effect: func(effect: camera-effect, change: camera-effect-change) -> result<_, diagnostic>;
     /// The small frame of the zoomed camera (Manim `ZoomedScene.zoomed_camera.frame`): the zoomed
     /// display shows what is in it. It is one object for the whole chapter, and it is not on the stage until the chapter adds it.
     zoomed-frame: func() -> result<mobject, diagnostic>;

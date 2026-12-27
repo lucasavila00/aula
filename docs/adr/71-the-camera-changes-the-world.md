@@ -18,24 +18,19 @@
 
 - **"Camera" is the camera of the author.** The slow movement has only the name "ambient motion", also in the engine.
 - **There is no mask API.** The author names the parts to light, or gives a shape. There is no painting, no picture as a mask, and no adding or subtracting.
-- **Bloom, film grain and vignette are not the camera.** They are the post-processing: they change the complete picture, with the things in screen space.
 - **No title stays on the picture.** The title of a chapter is on its card, and fades out with it.
 
 **The order of the drawing:**
 
 1. The world, with its focus and its light. The camera move and the ambient motion move it, and the last fade covers it.
-2. The zoomed display ([The zoomed camera](../../packages/aula-method/reference/chapters.md#the-zoomed-camera)). The light does not change it.
+2. The zoomed display ([The zoomed camera](../../packages/aula-method/reference/chapters.md#the-zoomed-camera)). The light and the focus do not change it.
 3. The things in screen space.
-4. The post-processing.
-5. The captions.
-
-The focus and the post-processing are decided and not built yet: [#3389](https://github.com/lucasavila00/aula/issues/3389), [#3380](https://github.com/lucasavila00/aula/issues/3380).
+4. The captions.
 
 ## Why
 
 - **One question has one answer.** "Does the camera change this object?" depends only on its place. A title that stayed on the picture needed its own rule in each new part of the camera.
 - **The author says what is important.** "A camera with a light and a focus" is about the parts of the picture. A mask is about pixels.
-- **The two APIs have two jobs.** The camera shows where to look. The post-processing gives the video its look.
 - **The slow movement is good with no work.** The author does not have to add it to each camera move.
 
 ## Consequences
@@ -49,4 +44,3 @@ The focus and the post-processing are decided and not built yet: [#3389](https:/
 | --- | --- |
 | A mask API, as in an image editor | It is not "a camera with a light and a focus" |
 | "Frame" or "lens" as the name of the place of a logo | The frame is the rectangle of the camera, as in Manim. "World space" and "screen space" are the usual words. |
-| Bloom in `s.camera` | It is not about a part that the author names |

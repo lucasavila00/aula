@@ -1371,7 +1371,7 @@ export function SurroundingRectangle(
  * of the parts, `buff` units larger on each side (0 by default); `SurroundingRectangle` is a box around all of them. A picture and a text are their box. It has no line and no fill,
  * and it does not follow the parts. It is not in Manim.
  *
- * It is the area of the light of the camera:
+ * It is the area of the light and of the focus of the camera:
  * `s.camera.light.set({ area: m.Outline(valve, pipe, { buff: 0.1 }) })`. */
 export function Outline(...args: (Mobject | { buff?: number | null | undefined })[]): Mobject {
   const [parts, opts] = split<Mobject, { buff?: number | null | undefined }>(args);

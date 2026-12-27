@@ -101,14 +101,16 @@ The storyboard is the `metaphor` and the `ambientMotion` of each chapter, the `s
    | --- | --- | --- | --- |
    | A cause that goes through two or more parts in order: the key pushes the lever, and the lever throws the hammer | **The active colour**: each part gets it at the moment that the cause reaches it. | "the active colour goes from the key to the lever to the hammer" | One play for each part: `part.animate.setColor(ACTIVE)` |
    | One or more parts that stand still, and are large enough to see | **The light**: the rest of the picture gets darker, and stays readable. | "the light comes on the valve" | `s.camera.autoLight([valve, valveLabel])` |
+   | The same, in a photo or a drawing whose darker rest still takes the eye, and the rest has no text | **The focus**: the rest of the picture is blurred. | "the focus comes on the valve" | `s.camera.autoFocus([valve])` |
    | A detail that is too small to see. The viewer needs only this detail now | **The camera goes close.** | "the camera goes close to the valve" | `s.camera.autoZoom([valve], { margin })` |
    | A detail that is too small to see, and the viewer must see its place in the full picture at the same time | **The zoomed camera** shows the detail a second time, larger. | "the zoomed display shows the valve larger" | `s.zoomedCamera`, `s.activateZooming()` |
 
    - **Decide on the picture.** After the first preview, look at each move with a way, on its still and on the motion sheet. Remove the way if the viewer finds the part with no help. With the camera close, look for an object that the edge cuts, and for the caption band (Pictures 12).
    - A way shows where to look, not what happens: it is not the only move of a paragraph (Storyboards 4).
-   - A way stays for the words about its part. At the start of the next move it goes to the next part, or it goes back: `m.Restore` for the light and the camera, a fade-out for the small frame and the zoomed display, and its own colour for each part. At the end of a chapter, the light and the camera can stay.
+   - A way stays for the words about its part. At the start of the next move it goes to the next part, or it goes back: `m.Restore` for the light, the focus and the camera, a fade-out for the small frame and the zoomed display, and its own colour for each part. At the end of a chapter, the light, the focus and the camera can stay.
    - Light a part with its label. The narrator does not say a text that is not lit. [check: `unlit-text`]
    - The camera does not repair a small text: each text is readable in the full picture (Storyboards 7).
+   - A blurred text cannot be read: use the light when the viewer needs a text outside the part.
 
    Refer to [The camera](reference/chapters.md#the-camera) for the code. [core: camera-frame-shape, zoomed-display-fixed]
 

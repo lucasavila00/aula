@@ -55,6 +55,7 @@ function places(frame: FrameCommands): number[] {
     } else if (op === OP.CLEAR) i += OP_WORDS.CLEAR;
     else if (op === OP.UNCLIP) i += OP_WORDS.UNCLIP;
     else if (op === OP.LIGHT) i += OP_WORDS.LIGHT;
+    else if (op === OP.FOCUS) i += OP_WORDS.FOCUS;
     else {
       const [a = 0, b = 0, c = 0, d = 0, e = 0, f = 0] = floats.subarray(i + 3, i + 9);
       const outlines = words[i + 1] === 0 ? frame.geometry : frame.scene;
@@ -68,11 +69,12 @@ function places(frame: FrameCommands): number[] {
   return out;
 }
 
-/** The light of a frame: the names of all its commands, the strength, and of each area the middle and the width in
+/** The effects of a frame: the names of all its commands, the strength of the light, the size of the blur, and of each area the middle and the width in
  * pixels, the soft edge and the share. */
 export interface LightAt {
   ops: string[];
   strength: number;
+  blur: number;
   areas: { x: number; width: number; softEdge: number; share: number }[];
 }
 
@@ -80,12 +82,13 @@ function lightAt(frame: FrameCommands): LightAt {
   const { words, floats } = frame;
   const names = new Map<number, string>(Object.entries(OP).map(([name, op]) => [op, name]));
   const size = new Map(Object.entries(OP_WORDS));
-  const out: LightAt = { ops: [], strength: 0, areas: [] };
+  const out: LightAt = { ops: [], strength: 0, blur: 0, areas: [] };
   let i = frame.commands;
   while (i < frame.commands + frame.length) {
     const name = names.get(words[i] ?? 0) ?? "";
     out.ops.push(name);
     if (name === "LIGHT") out.strength = floats[i + 4] ?? 0;
+    if (name === "FOCUS") out.blur = floats[i + 1] ?? 0;
     if (name === "AREA") {
       const outlines = words[i + 1] === 0 ? frame.geometry : frame.scene;
       const xs = outlinePoints(words, floats, outlines + (words[i + 2] ?? 0)).map(

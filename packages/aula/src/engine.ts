@@ -28,7 +28,8 @@ import {
   type Rate as RawRate,
   type RateName,
   type Chapter as RawChapter,
-  type CameraLightChange,
+  type CameraEffect,
+  type CameraEffectChange,
   type DrawnTimeline,
   type Narration,
   type Pace,
@@ -4170,12 +4171,11 @@ export function mobjectOf(target: Mobject | CameraFrame): Mobject {
   return target as Mobject;
 }
 
-/** The values of `s.camera.light`. A value that you do not name stays as it is, also for the next
- * `s.camera.autoLight`, until `m.Restore(s.camera.light)`. */
-export interface CameraLightSettings {
-  /** The shape that stays as it is; the rest of the picture gets darker. Its place is in units, as that of
+/** The part of the picture that the light or the focus of the camera keeps as it is. */
+export interface CameraAreaSettings {
+  /** The shape that stays as it is; the rest of the picture changes. Its place is in units, as that of
    * each shape, and only its outline counts: the camera does not draw it. At the start of a chapter
-   * there is no area, and the light is off.
+   * there is no area, and the light and the focus are off.
    *
    * A new area always fades: the old one goes out while the new one comes in. To make it slide or
    * change its shape, animate the shape itself, which does not have to be on the stage:
@@ -4187,11 +4187,24 @@ export interface CameraLightSettings {
   /** The width of the soft edge, in units. The outline of the area is in its middle. The start value
    * is 0.17. For an edge that is easy to see: `s.camera.light.set({ softEdge: 0.6 })`. */
   softEdge?: number | null | undefined;
+}
+
+/** The values of `s.camera.light`. A value that you do not name stays as it is, also for the next
+ * `s.camera.autoLight`, until `m.Restore(s.camera.light)`. */
+export interface CameraLightSettings extends CameraAreaSettings {
   /** How dark the rest of the picture gets, from 0 (as it is) to 1. More exactly: how far it goes
    * toward the background colour, so on a light theme it gets lighter. The start value is 1, which is
    * 0.6 of the way: the rest stays readable. For half of that:
    * `s.camera.light.set({ strength: 0.5 })`. */
   strength?: number | null | undefined;
+}
+
+/** The values of `s.camera.focus`. A value that you do not name stays as it is, also for the next
+ * `s.camera.autoFocus`, until `m.Restore(s.camera.focus)`. */
+export interface CameraFocusSettings extends CameraAreaSettings {
+  /** How blurred the rest of the picture gets, from 0 (sharp) to 1. The start value is 1: the shapes
+   * stay, and small text cannot be read. For half of that: `s.camera.focus.set({ blur: 0.5 })`. */
+  blur?: number | null | undefined;
 }
 
 /** The light of the camera: `s.camera.light`. It is not in Manim.
@@ -4207,69 +4220,98 @@ export interface CameraLight {
   /** Changes the light in a play: `s.play(s.camera.light.animate.set({ strength: 0.5 }))`. With
    * `s.camera.light.animate({ rateFunc: m.thereAndBack }).set({ strength: 0.5 })`, the light goes back to
    * what it was. */
-  readonly animate: CameraLightAnimate;
+  readonly animate: CameraEffectAnimate<CameraLightSettings>;
 }
 
-/** `s.camera.light.animate`: `animate.set({ … })`, or `animate({ rateFunc }).set({ … })`. */
-export interface CameraLightAnimate {
-  (opts: AnimationOptions): { set(settings: CameraLightSettings): CameraLightAnimation };
-  set(settings: CameraLightSettings): CameraLightAnimation;
+/** The focus of the camera: `s.camera.focus`. It is not in Manim.
+ *
+ * The part of the picture in its area stays sharp, and the rest is blurred. `s.camera.autoFocus(parts)`
+ * is the short way. It has the same area and the same rules as the light ({@link CameraLight}), and the
+ * two can be on together. */
+export interface CameraFocus {
+  /** Changes the focus now: `s.camera.focus.set({ area: m.Outline(pump, { buff: 0.1 }) })`. */
+  set(settings: CameraFocusSettings): this;
+  /** Changes the focus in a play: `s.play(s.camera.focus.animate.set({ blur: 0.5 }))`. */
+  readonly animate: CameraEffectAnimate<CameraFocusSettings>;
 }
 
-/** An Animation of the light of the camera. One more `set` changes more values in it. */
-export interface CameraLightAnimation extends Animation {
-  set(settings: CameraLightSettings): CameraLightAnimation;
+/** `s.camera.light.animate` and `s.camera.focus.animate`: `animate.set({ … })`, or
+ * `animate({ rateFunc }).set({ … })`. */
+export interface CameraEffectAnimate<Settings extends CameraAreaSettings> {
+  (opts: AnimationOptions): { set(settings: Settings): CameraEffectAnimation<Settings> };
+  set(settings: Settings): CameraEffectAnimation<Settings>;
 }
 
-/** An animation of the light: it has no Mobject. */
-function lightAnimation(handle: RawAnimation, opts: AnimationOptions = {}): Animation {
+/** An Animation of the light or of the focus of the camera. One more `set` changes more values in it. */
+export interface CameraEffectAnimation<Settings extends CameraAreaSettings> extends Animation {
+  set(settings: Settings): CameraEffectAnimation<Settings>;
+}
+
+/** An animation of the light or of the focus: it has no Mobject. */
+function effectAnimation(handle: RawAnimation, opts: AnimationOptions = {}): Animation {
   return engineAnimation(Animation, handle, undefined, opts, {});
 }
 
-/** The light of a chapter. */
-class ChapterLight implements CameraLight {
+/** The light or the focus of a chapter. */
+class CameraEffectOf<Settings extends CameraAreaSettings> {
   readonly #raw: RawChapter;
+  readonly #effect: CameraEffect;
+  readonly #strength: (settings: Settings) => number | null | undefined;
 
-  constructor(handle: RawChapter) {
+  constructor(handle: RawChapter, effect: CameraEffect, strength: (settings: Settings) => number | null | undefined) {
     this.#raw = handle;
+    this.#effect = effect;
+    this.#strength = strength;
   }
 
-  #change({ area, softEdge, strength }: CameraLightSettings): CameraLightChange {
-    return { area: area == null ? undefined : raw(area), softEdge, strength };
+  #change(settings: Settings): CameraEffectChange {
+    const { area, softEdge } = settings;
+    return {
+      area: area == null ? undefined : raw(area),
+      softEdge,
+      strength: this.#strength(settings),
+    };
   }
 
-  set(settings: CameraLightSettings): this {
-    this.#raw.setCameraLight(this.#change(settings));
+  set(settings: Settings): this {
+    this.#raw.setCameraEffect(this.#effect, this.#change(settings));
     return this;
   }
 
-  get animate(): CameraLightAnimate {
+  get animate(): CameraEffectAnimate<Settings> {
     const withOptions = (opts: AnimationOptions) => ({
-      set: (settings: CameraLightSettings) => this.#animation(settings, opts),
+      set: (settings: Settings) => this.#animation(this.#change(settings), opts),
     });
     return Object.assign(withOptions, withOptions({}));
   }
 
-  /** The animation to `settings`. Its `set` gives one animation of the two changes. */
-  #animation(settings: CameraLightSettings, opts: AnimationOptions): CameraLightAnimation {
-    const animation = lightAnimation(engine().changeCameraLight(this.#change(settings)), opts);
+  /** The animation of `change`. Its `set` gives one animation of the two changes. */
+  #animation(change: CameraEffectChange, opts: AnimationOptions): CameraEffectAnimation<Settings> {
+    const animation = effectAnimation(engine().changeCameraEffect(this.#effect, change), opts);
     return Object.assign(animation, {
-      set: ({ area, softEdge, strength }: CameraLightSettings) =>
-        this.#animation(
+      set: (settings: Settings) => {
+        const next = this.#change(settings);
+        return this.#animation(
           {
-            area: area ?? settings.area,
-            softEdge: softEdge ?? settings.softEdge,
-            strength: strength ?? settings.strength,
+            area: next.area ?? change.area,
+            softEdge: next.softEdge ?? change.softEdge,
+            strength: next.strength ?? change.strength,
           },
           opts,
-        ),
+        );
+      },
     });
+  }
+
+  /** The animation that ends the effect. */
+  restore(opts: AnimationOptions): Animation {
+    return effectAnimation(engine().restoreCameraEffect(this.#effect), opts);
   }
 }
 
-/** The end of `target` when it is the light of the camera (`m.Restore`), or undefined. */
-export function restoreLight(target: object, opts: AnimationOptions): Animation | undefined | null {
-  return target instanceof ChapterLight ? lightAnimation(engine().restoreCameraLight(), opts) : undefined;
+/** The end of `target` when it is the light or the focus of the camera (`m.Restore`), or undefined. */
+export function restoreEffect(target: object, opts: AnimationOptions): Animation | undefined | null {
+  return target instanceof CameraEffectOf ? target.restore(opts) : undefined;
 }
 
 /** Where `frame` goes to show all of `items`: its centre and its width. */
@@ -4284,10 +4326,13 @@ export class Camera {
   #frame: Mobject | undefined | null;
   /** The light: a part of the picture stays as it is, and the rest gets darker. */
   readonly light: CameraLight;
+  /** The focus: a part of the picture stays sharp, and the rest is blurred. */
+  readonly focus: CameraFocus;
 
   private constructor(handle: RawChapter) {
     this.#raw = handle;
-    this.light = new ChapterLight(handle);
+    this.light = new CameraEffectOf<CameraLightSettings>(handle, "light", (settings) => settings.strength);
+    this.focus = new CameraEffectOf<CameraFocusSettings>(handle, "focus", (settings) => settings.blur);
   }
 
   /** The camera of the chapter `handle`.
@@ -4326,7 +4371,13 @@ export class Camera {
    * of the parts, a little larger, and it follows them. From one part to the next, the old light goes
    * out while the new one comes in. `s.play(s.camera.autoLight([valve, valveLabel]))` */
   autoLight(parts: Mobjects): Animation {
-    return lightAnimation(engine().autoCameraLight(mobjects([parts])));
+    return effectAnimation(engine().autoCameraEffect("light", mobjects([parts])));
+  }
+
+  /** Keeps `parts` (one, or a list) sharp: the rest of the picture is blurred. The area is that of
+   * `autoLight`. `s.play(s.camera.autoFocus(valve))` */
+  autoFocus(parts: Mobjects): Animation {
+    return effectAnimation(engine().autoCameraEffect("focus", mobjects([parts])));
   }
 }
 

@@ -39,7 +39,7 @@ pub struct Script {
     pub cues: Vec<Cue>,
     /// The first sample of each clip that plays in it, and the sample after its last one.
     pub clips: Vec<(u32, u32)>,
-    /// The first sample of each span in which the light of the camera is on, and the sample after its last one.
+    /// The first sample of each span in which the light or the focus of the camera is on, and the sample after its last one.
     pub lights: Vec<(u32, u32)>,
 }
 

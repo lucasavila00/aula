@@ -147,5 +147,5 @@ AulaVideo({ title, music: false, chapters }); // no music
 - aula measures the loudness of the narration and puts the music 28 LU under it, for each voice. In a long pause, the music is about 18 LU under it.
 - The instruments enter across the chapters (an arc): pad and bass always, the pulse from 0.25, the piano from 0.5 of the video.
 - The music ducks under speech and rises in pauses of 4 s or more.
-- While the camera has a light ([The light](./chapters.md#the-light)), the music is 6 dB lower. It goes down in 4 s and comes back in 4 s.
+- While the camera has a light or a focus ([The camera](./chapters.md#the-camera)), the music is 6 dB lower. It goes down in 4 s and comes back in 4 s.
 - A bed is 4 stems, about 6 to 8 MB. They download into the asset cache ([The model file](./site.md#the-model-file)).

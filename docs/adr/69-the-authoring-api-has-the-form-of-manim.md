@@ -17,14 +17,11 @@ There is no second form: no `reset()`, and no list of keyframes outside the move
 | --- | --- |
 | An object in the picture | All of Manim |
 | The camera: the frame, the light, the focus | The calls that set, `.animate`, `m.Restore` |
-| A strength of the whole picture | A start value in the theme, then `set`, `.animate`, `m.Restore` |
 | One choice for a whole chapter | A field of `AulaChapter`, such as `ambientMotion` |
 
 - **A small type for each thing.** The light is not a full Mobject. Its type has only the calls that have a meaning for a light.
 - **A shortcut does nothing special.** `autoLight(parts)` does only what the author can write with the values below it.
 - **The method teaches the shortcuts.** The values below them (the area, the soft edge, the strength) are only in the comments of the types.
-
-The focus and the strengths of the picture are decided and not built yet: [#3389](https://github.com/lucasavila00/aula/issues/3389), [#3380](https://github.com/lucasavila00/aula/issues/3380).
 
 ## Why
 
@@ -36,7 +33,7 @@ We gave a doc of 30 lines and 12 tasks to two agents that had never seen aula. T
 
 | Way | Why not |
 | --- | --- |
-| `set` and `reset()` for the light, the focus and the effects | It is a second form next to that of Manim |
+| `set` and `reset()` for the light and the focus | It is a second form next to that of Manim |
 | A list of values for each chapter in `AulaVideo` | All other changes are in the moves |
 | The light as a full Mobject | It has about a hundred methods with no meaning for a light |
 | Options on the shortcuts, such as `autoLight(parts, { strength })` | It is a second way for one thing |

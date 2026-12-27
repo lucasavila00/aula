@@ -95,7 +95,7 @@ pub struct ChapterTimeline {
     pub clips: Vec<Clip>,
     /// The frame where each move started, in order.
     pub moves: Vec<i64>,
-    /// The spans in which the light of the camera is on, in order: the first sample of the chapter, and the sample
+    /// The spans in which the light or the focus of the camera is on, in order: the first sample of the chapter, and the sample
     /// after the last one.
     pub lights: Vec<(i64, i64)>,
 }

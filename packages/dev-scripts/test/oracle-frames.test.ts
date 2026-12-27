@@ -113,6 +113,14 @@ function flatten(sampler: SceneSampler, k: number, out: Flat): Flat {
       i += OP_WORDS.LIGHT;
       continue;
     }
+    if (op === OP.FOCUS) {
+      addForm(op);
+      while (length + 1 > values.length) growValues();
+      values[length] = fl[i + 1] ?? 0;
+      parts[length++] = WIDTH;
+      i += OP_WORDS.FOCUS;
+      continue;
+    }
     if (op === OP.PICTURE) {
       addForm(op);
       addForm(1);

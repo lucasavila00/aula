@@ -110,7 +110,7 @@ impl Voice<'_> {
 enum Sound {
     /// The bytes of its file, and the samples of its music after the chapter.
     File(Vec<u8>, u32),
-    /// What the browser speaks, and the spans of the light of the camera.
+    /// What the browser speaks, and the spans of the light and the focus of the camera.
     Spoken(Vec<SpokenCue>, Vec<(u32, u32)>),
 }
 

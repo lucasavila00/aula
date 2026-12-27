@@ -64,6 +64,20 @@
     "shows": "the light between two parts: it goes out on the tank while it comes in on the wheel and its label, with a text on the screen"
   },
   {
+    "name": "camera-focus",
+    "example": "camera-light",
+    "chapter": 2,
+    "frame": 540,
+    "shows": "the focus on the wheel: the tank, its label, a thin line and the pipe are blurred, with a text on the screen"
+  },
+  {
+    "name": "camera-focus-light",
+    "example": "camera-light",
+    "chapter": 2,
+    "frame": 660,
+    "shows": "the focus and the light on the wheel"
+  },
+  {
     "name": "ambient-motion",
     "example": "first-video",
     "chapter": 1,

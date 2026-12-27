@@ -81,8 +81,9 @@
 //!
 //! # The light
 //!
-//! This is the layer `Light`: while the camera has a light on a part of the picture, the music is 6 decibels
-//! ([`LIGHT`]) lower, so the voice is easier to hear. The timeline gives the spans of the light:
+//! This is the layer `Light`: while the camera has a light or a focus on a part of the picture, the music is
+//! 6 decibels ([`LIGHT`]) lower, so the voice is easier to hear. The two together are one span. The timeline gives
+//! the spans, and here a light is one of the two:
 //! - from the start of the light, the level goes down for [`LIGHT_FADE`] seconds. From its end, it comes back for as
 //!   long. Both ways follow [`smooth`] in decibels. A light of 2 seconds makes the music at most
 //!   4.3 decibels lower;
@@ -321,7 +322,7 @@ pub enum SpanKind {
     Card,
     /// The speech of a paragraph, or a clip that plays.
     Speech,
-    /// The light of the camera is on.
+    /// The light or the focus of the camera is on.
     Light,
 }
 
@@ -350,7 +351,7 @@ pub(crate) fn spans<'a>(
     speech.chain(clips).map(|(start, end, kind)| Span { start, end, kind }).collect()
 }
 
-/// The spans in which the light of the camera is on, from their samples.
+/// The spans in which the light or the focus of the camera is on, from their samples.
 pub(crate) fn lights(spans: impl Iterator<Item = (u32, u32)>) -> Vec<Span> {
     spans.map(|(start, end)| Span { start, end, kind: SpanKind::Light }).collect()
 }
@@ -379,7 +380,7 @@ pub struct Chapter {
     pub count: u32,
     /// The spans of speech, of cards and of clips.
     pub spans: Vec<Span>,
-    /// The spans in which the light of the camera is on.
+    /// The spans in which the light or the focus of the camera is on.
     pub lights: Vec<Span>,
     /// The loudness of each spoken cue, in the order of their starts.
     pub voices: Vec<Voice>,

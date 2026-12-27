@@ -23,7 +23,7 @@ use vello_cpu::kurbo::{
 use vello_cpu::peniko::Fill;
 use vello_cpu::{Pixmap, RasterizerSettings, RenderContext, Resources, TargetInit};
 
-use crate::light::{Area, Light};
+use crate::effects::{Area, Effects, What};
 use crate::picture::Pictures;
 
 /// How far a chord may leave its curve, in pixels: Cairo's default tolerance, which Manim's
@@ -168,7 +168,7 @@ pub struct Player {
     sampler: Sampler,
     pictures: Pictures,
     paths: Paths,
-    light: Light,
+    effects: Effects,
     resources: Resources,
     context: RenderContext,
     pixmap: Pixmap,
@@ -192,7 +192,7 @@ impl Player {
             sampler,
             pictures,
             paths: Paths::default(),
-            light: Light::default(),
+            effects: Effects::default(),
             resources: Resources::new(),
             context: RenderContext::new(w, h),
             pixmap: Pixmap::new(w, h),
@@ -232,11 +232,11 @@ impl Player {
 
     /// Renders frame `frame` and returns its RGBA pixels (opaque: the scene clears the frame).
     pub fn frame(&mut self, frame: u32) -> &[u8] {
-        let Player { sampler, pictures, paths, light, resources, context, pixmap, .. } = self;
+        let Player { sampler, pictures, paths, effects, resources, context, pixmap, .. } = self;
         draw(
             sampler,
             pictures,
-            (paths, light),
+            (paths, effects),
             resources,
             frame,
             Affine::IDENTITY,
@@ -260,12 +260,12 @@ impl Player {
             self.sized = Some((RenderContext::new(width, height), Pixmap::new(width, height)));
         }
         let scale = f64::from(height) / f64::from(self.sampler.scene().height());
-        let Player { sampler, pictures, paths, light, resources, sized, .. } = self;
+        let Player { sampler, pictures, paths, effects, resources, sized, .. } = self;
         let Some((context, pixmap)) = sized else { unreachable!("made above") };
         draw(
             sampler,
             pictures,
-            (paths, light),
+            (paths, effects),
             resources,
             frame,
             Affine::scale(scale),
@@ -291,11 +291,11 @@ impl Player {
     /// the player and the export show it.
     pub fn still(&mut self, frame: u32, guides: bool) -> Pixmap {
         let (w, h) = (f64::from(self.pixmap.width()), f64::from(self.pixmap.height()));
-        let Player { sampler, pictures, paths, light, resources, context, pixmap, .. } = self;
+        let Player { sampler, pictures, paths, effects, resources, context, pixmap, .. } = self;
         draw(
             sampler,
             pictures,
-            (paths, light),
+            (paths, effects),
             resources,
             frame,
             Affine::IDENTITY,
@@ -414,7 +414,7 @@ fn put(context: &mut RenderContext, pixmap: &mut Pixmap, resources: &mut Resourc
 fn draw<'a>(
     sampler: &mut Sampler,
     pictures: &mut Pictures,
-    (paths, light): (&mut Paths, &mut Light),
+    (paths, effects): (&mut Paths, &mut Effects),
     resources: &mut Resources,
     frame: u32,
     transform: Affine,
@@ -440,7 +440,7 @@ fn draw<'a>(
     let now = paths.frame;
     context.reset();
     context.set_fill_rule(Fill::NonZero);
-    // Whether a light has put the picture on the pixels.
+    // Whether an effect has put the picture on the pixels.
     let mut drawn = false;
     let mut i = 0;
     let mut clipped = false;
@@ -450,23 +450,43 @@ fn draw<'a>(
                 put(context, pixmap, resources, drawn);
                 drawn = true;
                 let (width, height) = (usize::from(pixmap.width()), usize::from(pixmap.height()));
-                let mut areas: Vec<Area> = Vec::new();
-                while c[i] == op::AREA {
-                    let m = affine(i + 3);
-                    let (id, at) = (c[i + 1], c[i + 2]);
-                    let word = |k: u32| if id == 0 { geometry[k as usize] } else { scene.word(k) };
-                    let mut path = BezPath::new();
-                    chords(&word, at, CHORD / scale(m), &mut path);
-                    let soft_edge = f(i + 9) * scale(transform);
-                    areas.push(Area { path, transform: m, soft_edge, share: f(i + 10) });
-                    i += op::AREA_WORDS as usize;
+                let pixels = pixmap.data_as_u8_slice_mut().as_chunks_mut::<4>().0;
+                effects.start(width, height, f64::from(scene.height()) * scale(transform));
+                // The focus is before the light. A light with no focus goes directly on the picture.
+                let mut blurred = false;
+                while c.get(i) == Some(&op::AREA) {
+                    let mut areas: Vec<Area> = Vec::new();
+                    while c[i] == op::AREA {
+                        let m = affine(i + 3);
+                        let (id, at) = (c[i + 1], c[i + 2]);
+                        let word =
+                            |k: u32| if id == 0 { geometry[k as usize] } else { scene.word(k) };
+                        let mut path = BezPath::new();
+                        chords(&word, at, CHORD / scale(m), &mut path);
+                        let soft_edge = f(i + 9) * scale(transform);
+                        areas.push(Area { path, transform: m, soft_edge, share: f(i + 10) });
+                        i += op::AREA_WORDS as usize;
+                    }
+                    effects.soft_mask(&areas, resources);
+                    if c[i] == op::FOCUS {
+                        let size = f(i + 1) * scale(transform);
+                        effects.blur(pixels, size);
+                        effects.mix(&What::Blur, effects.blur_share(size));
+                        blurred = true;
+                        i += op::FOCUS_WORDS as usize;
+                    } else {
+                        let color = [1, 2, 3].map(|k| (f(i + k) * 255.0).round() as u8);
+                        if blurred {
+                            effects.mix(&What::Color(color), f(i + 4));
+                        } else {
+                            effects.light(pixels, color, f(i + 4));
+                        }
+                        i += op::LIGHT_WORDS as usize;
+                    }
                 }
-                // The areas of a light are just before it.
-                let rows = f64::from(scene.height()) * scale(transform);
-                light.mask([width, height], rows, &areas, resources);
-                let color = [1, 2, 3].map(|k| (f(i + k) * 255.0).round() as u8);
-                light.draw(pixmap.data_as_u8_slice_mut(), width, color, f(i + 4));
-                i += op::LIGHT_WORDS as usize;
+                if blurred {
+                    effects.lay(pixels);
+                }
             }
             op::CLEAR => {
                 let (w, h) = (f64::from(scene.width()), f64::from(scene.height()));

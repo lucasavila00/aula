@@ -1,4 +1,4 @@
-// The light of the camera (`s.camera.light`, `s.camera.autoLight`): what the picture of each frame has of it, and that the
+// The light and the focus of the camera (`s.camera.light`, `s.camera.autoFocus`): what the picture of each frame has of it, and that the
 // scene has it as the plays drew it. A unit is 60 pixels of the frame, which is 854 pixels wide.
 import { pageEngine } from "aula-engine/test";
 import { expect, test } from "vitest";
@@ -89,32 +89,60 @@ test("set and animate.set change what they name, and a chain is one animation", 
   expect(moved?.[2]).toBeCloseTo(middle(2), 0);
 });
 
-test("a light on a line of code that goes away in another size keeps one outline in the scene", async () => {
-  await using _run = await videoRun(await pageEngine());
-  const { lights, bytes } = await sceneOf((s) => {
-    const code = m.Code({ codeString: "const moon = Circle();\nplay(moon, path);", language: "typescript" });
-    const [line] = code.codeLines.submobjects;
-    const moon = m.Circle({ radius: 0.2 }).shift([5, 2]);
-    if (line == null) throw new Error("the code has no line");
-    s.add(code, moon);
-    s.play(s.camera.autoLight([line, moon]), { runTime: 0.2 });
-    s.play(m.Restore(s.camera.light), code.animate.scale(0.1).moveTo([-4, 1]), { runTime: 0.4 });
+test("the focus has its own area and blur, and the light is over it", async () => {
+  const lights = await lightsOf((s) => {
+    const [left, right] = [box(-4), box(3)];
+    s.add(left, right);
+    s.play(s.camera.autoFocus(left), { runTime: 1 });
+    s.play(s.camera.focus.animate.set({ blur: 0.5 }), { runTime: 1 });
+    s.camera.light.set({ area: right });
+    s.play(m.Restore(s.camera.focus), { runTime: 1 });
   });
-  const width = (k: number) => lights[k]?.areas[0]?.width ?? 0;
-  // The code goes away from the moon, and the light is on the two.
-  expect(width(24)).toBeGreaterThan(width(12));
-  expect(bytes).toBeLessThan(200_000);
+  expect(lights[0]?.blur).toBeCloseTo(0, 0);
+  expect(lights[59]?.areas).toHaveLength(1);
+  expect(lights[59]?.areas[0]?.x).toBeCloseTo(middle(-4), 0);
+  expect(lights[59]?.ops).not.toContain("LIGHT");
+  expect(lights[119]?.blur).toBeCloseTo((lights[59]?.blur ?? 0) / 2, 1);
+  const both = lights[121]?.ops.filter((op) => ["AREA", "FOCUS", "LIGHT"].includes(op));
+  expect(both).toEqual(["AREA", "FOCUS", "AREA", "LIGHT"]);
+  expect(lights[121]?.areas.map((area) => Math.round(area.x))).toEqual([middle(-4), middle(3)]);
+  expect(lights.at(-1)?.ops).not.toContain("FOCUS");
+  expect(lights.at(-1)?.ops).toContain("LIGHT");
 });
 
-test("fadeAll ends the light", async () => {
+test.each(["light", "focus"] as const)(
+  "a %s on a line of code that goes away in another size keeps one outline in the scene",
+  async (effect) => {
+    await using _run = await videoRun(await pageEngine());
+    const { lights, bytes } = await sceneOf((s) => {
+      const code = m.Code({ codeString: "const moon = Circle();\nplay(moon, path);", language: "typescript" });
+      const [line] = code.codeLines.submobjects;
+      const moon = m.Circle({ radius: 0.2 }).shift([5, 2]);
+      if (line == null) throw new Error("the code has no line");
+      s.add(code, moon);
+      const parts = [line, moon];
+      s.play(effect === "light" ? s.camera.autoLight(parts) : s.camera.autoFocus(parts), { runTime: 0.2 });
+      s.play(m.Restore(s.camera[effect]), code.animate.scale(0.1).moveTo([-4, 1]), { runTime: 0.4 });
+    });
+    const width = (k: number) => lights[k]?.areas[0]?.width ?? 0;
+    // The code goes away from the moon, and the effect is on the two.
+    expect(width(24)).toBeGreaterThan(width(12));
+    expect(bytes).toBeLessThan(200_000);
+  },
+);
+
+test("fadeAll ends the light and the focus", async () => {
   const lights = await lightsOf((s) => {
     const part = box(0);
     s.add(part);
     s.camera.light.set({ area: part });
+    s.camera.focus.set({ area: part });
     s.wait(0.2);
     s.fadeAll();
   });
   expect(lights[0]?.ops).toContain("LIGHT");
+  expect(lights[0]?.ops).toContain("FOCUS");
+  expect(lights.at(-1)?.ops).not.toContain("FOCUS");
   expect(lights.at(-1)?.ops).not.toContain("LIGHT");
 });
 
@@ -126,4 +154,5 @@ test("the outline of some parts is one shape, and autoLight of nothing is an err
     s.add(outline);
   });
   await expect(sceneOf((s) => s.play(s.camera.autoLight([])))).rejects.toThrow("s.camera.autoLight");
+  await expect(sceneOf((s) => s.play(s.camera.autoFocus([])))).rejects.toThrow("s.camera.autoFocus");
 });

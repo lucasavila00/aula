@@ -85,7 +85,7 @@ use std::ops::Range;
 use aula_diagnostic::Diagnostic;
 
 use aula_mobject::anim::{fade_in, fade_out, shared_curve};
-use aula_mobject::camera_light::Change;
+use aula_mobject::camera_effect::{CameraEffect, Change};
 use aula_mobject::limits::Breach;
 use aula_mobject::rate::Rate;
 use aula_mobject::shapes::rectangle;
@@ -193,10 +193,10 @@ pub trait FrameSink {
     /// The chapter uses its camera frame ([`Chapter::camera_frame`]) from the next step on: the sink
     /// reads where it is on each step.
     fn camera_frame(&mut self, _frame: &Mob) {}
-    /// The chapter uses the light of the camera: `leaves` is the group of their leaves
-    /// ([`aula_mobject::camera_light`]), the same one in the whole chapter. The sink reads it on each
+    /// The chapter uses the light or the focus of the camera: `leaves` is the group of their leaves
+    /// ([`aula_mobject::camera_effect`]), the same one in the whole chapter. The sink reads it on each
     /// step, with the stage.
-    fn camera_light(&mut self, _leaves: &Mob) {}
+    fn camera_effects(&mut self, _leaves: &Mob) {}
     /// The chapter uses its zoomed camera ([`Chapter::zoomed`]), with these members, from the next step on: the
     /// sink reads where its view is on each step.
     fn zoomed(&mut self, _zoomed: &Zoomed) {}
@@ -330,7 +330,7 @@ struct TapePart {
     manim: f64,
     /// True for a play ([`TimedMove::at_floor`]).
     play: bool,
-    /// True when the light of the camera is on in one of its steps.
+    /// True when the light or the focus of the camera is on in one of its steps.
     lit: bool,
 }
 
@@ -521,7 +521,7 @@ pub struct Chapter {
     lead: i64,
     /// The frame where each move started, in order (the render pass).
     pub(crate) starts: Vec<i64>,
-    /// The frames in which the light of the camera is on, in order (the render pass).
+    /// The frames in which the light or the focus of the camera is on, in order (the render pass).
     pub(crate) lights: Vec<Range<i64>>,
     /// The frames that the narration waited so far: the picture is this far after the audio.
     pub(crate) delay: i64,
@@ -1178,7 +1178,7 @@ impl Chapter {
         Ok(())
     }
 
-    /// The light of the camera is on in `frames`, which are after those of each call before.
+    /// The light or the focus of the camera is on in `frames`, which are after those of each call before.
     fn light(&mut self, frames: Range<i64>) {
         match self.lights.last_mut() {
             Some(last) if last.end == frames.start => last.end = frames.end,
@@ -1293,7 +1293,7 @@ impl Chapter {
             }
             if self.within == 0.0 {
                 self.frames_drawn += usize::from(drawing);
-                if self.stage.has_light() {
+                if self.stage.has_camera_effect() {
                     self.light(self.frame..self.frame + 1);
                 }
                 self.frame += 1;
@@ -1303,7 +1303,7 @@ impl Chapter {
         let manim = moving.parts.last().map_or(0.0, |p| p.manim);
         moving.seconds += manim * ((k + 1) as f64 / count as f64 - k as f64 / count as f64);
         self.update_stage();
-        let lit = self.stage.has_light();
+        let lit = self.stage.has_camera_effect();
         if let Some(part) = self.moving.as_mut().and_then(|m| m.parts.last_mut()) {
             part.lit |= lit;
         }
@@ -1322,7 +1322,7 @@ impl Chapter {
         if self.camera_breach.is_none() {
             self.camera_breach = self.stage.check_camera_frame().err();
         }
-        self.send_camera_light();
+        self.send_camera_effects();
     }
 
     /// Holds the picture (Manim `wait`) for `seconds`, 1 by default. In a move it is one part
@@ -1470,20 +1470,20 @@ impl Chapter {
             let leaves: Vec<usize> =
                 self.fixed_in_frame.iter().flat_map(Mob::family).map(|m| m.id()).collect();
             sink.fixed_in_frame(&leaves);
-            sink.fixed_in_frame(&self.stage.light_of(&leaves));
+            sink.fixed_in_frame(&self.stage.effects_of(&leaves));
             if let Some(zoomed) = self.stage.used_zoomed() {
                 sink.zoomed(zoomed);
             }
         }
     }
 
-    /// Gives the sink the leaves of the light, once the chapter has them.
-    fn send_camera_light(&mut self) {
+    /// Gives the sink the leaves of the light and of the focus, once the chapter has them.
+    fn send_camera_effects(&mut self) {
         if !self.lint
-            && let Some(leaves) = self.stage.camera_light()
+            && let Some(leaves) = self.stage.camera_effects()
             && let Some(sink) = self.sink.as_mut()
         {
-            sink.camera_light(leaves);
+            sink.camera_effects(leaves);
         }
     }
 
@@ -1671,8 +1671,8 @@ impl Chapter {
         self.moves
     }
 
-    /// New canvas now: fades every object in world space, and ends the light of
-    /// the camera, in one part of the move (0.5 s
+    /// New canvas now: fades every object in world space, and ends the light and the
+    /// focus of the camera, in one part of the move (0.5 s
     /// outside a move).
     pub fn clear(&mut self, place: &Place, keep: &[&Mob]) -> Result<(), Diagnostic> {
         let place = self.here(place);
@@ -1683,7 +1683,7 @@ impl Chapter {
         self.within_limits(&place)
     }
 
-    /// Fades every object in world space except `keep`, and the light of the camera.
+    /// Fades every object in world space except `keep`, and the light and the focus of the camera.
     fn fade_canvas(&mut self, keep: &[&Mob], part: Part) {
         if self.pass == Pass::Text {
             let kept: Vec<usize> = keep
@@ -1694,7 +1694,7 @@ impl Chapter {
                 .map(|m| m.id())
                 .collect();
             self.stage.retain(|m| kept.contains(&m.id()));
-            self.stage.end_camera_light();
+            self.stage.end_camera_effects();
             return;
         }
         let mut kept: Vec<usize> = Vec::new();
@@ -1704,7 +1704,7 @@ impl Chapter {
         let leaving: Vec<Mob> =
             self.stage.mobjects().iter().filter(|m| !kept.contains(&m.id())).cloned().collect();
         let mut fades: Vec<Anim> = leaving.iter().map(fade_out).collect();
-        fades.extend(self.stage.fade_camera_light());
+        fades.extend(self.stage.fade_camera_effects());
         match part {
             Part::Of(frames) => self.play_now(fades, Some(frames)),
             Part::Free if !fades.is_empty() => self.play_now(fades.run_time(0.5), None),
@@ -1757,9 +1757,9 @@ impl Chapter {
         frame
     }
 
-    /// Changes the light of the camera now (`s.camera.light.set`).
-    pub fn set_camera_light(&mut self, change: Change) {
-        self.stage.set_camera_light(change);
+    /// Changes the light or the focus of the camera now (`s.camera.light.set`).
+    pub fn set_camera_effect(&mut self, effect: CameraEffect, change: Change) {
+        self.stage.set_camera_effect(effect, change);
     }
 
     /// The zoomed camera of the chapter (Manim `ZoomedScene`): its small frame and its display, the same objects

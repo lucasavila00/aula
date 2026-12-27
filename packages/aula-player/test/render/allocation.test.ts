@@ -28,9 +28,9 @@ import { type hiddenCanvas, stagePainter } from "../../src/render/stage.ts";
 /** The most bytes for each picture. The painter has 100 to 700, and had 6,000 when it made its paths and its records
  * again for each picture: the limit has much room, and finds only a large mistake. */
 const MOST = 3000;
-/** The most with a light. The painter has 3,000 to 10,000, and had 50,000 when it put the points of a lit shape in a
+/** The most with a light and a focus. The painter has 3,000 to 10,000, and had 50,000 when it put the points of a lit shape in a
  * list. */
-const MOST_WITH_LIGHT = 20_000;
+const MOST_WITH_EFFECTS = 20_000;
 const FRAMES = 400;
 
 const tested = await pageEngine();
@@ -46,8 +46,8 @@ const photoHost: Host = {
 };
 
 /** A scene where all moves at the same time: two pictures that change their size, and a square that changes to a
- * circle. With `light`, the light is on the square. */
-async function movingScene(light: boolean): Promise<SceneFile> {
+ * circle. With `effects`, the light and the focus are on the square. */
+async function movingScene(effects: boolean): Promise<SceneFile> {
   await using _run = await videoRun(await pageEngine());
   const chapter = AulaChapter({
     id: "move",
@@ -61,7 +61,8 @@ async function movingScene(light: boolean): Promise<SceneFile> {
         const photos = [m.LEFT, m.RIGHT].map((side) => m.Image(fileAsset("photo.png")).shift(side));
         const square = m.Square();
         s.add(...photos, square);
-        if (light) s.camera.light.set({ area: square });
+        if (effects) s.camera.light.set({ area: square });
+        if (effects) s.camera.focus.set({ area: square });
         s.play(...photos.map((photo) => photo.animate.scale(0.4)), m.Transform(square, m.Circle()), { runTime: 2 });
       }),
     ],
@@ -128,37 +129,40 @@ const hidden: typeof hiddenCanvas = () => {
 };
 
 test.each([
-  { light: false, most: MOST },
-  { light: true, most: MOST_WITH_LIGHT },
-])("the painter makes few objects for a picture of a video that plays, with light: $light", async ({ light, most }) => {
-  const module = await getSamplerMemoized(tested);
-  using sampler = module.load(await movingScene(light));
-  const { info } = sampler;
-  // The pictures have five levels, as those of the player.
-  const textures = info.pictures.map(() => ({
-    levels: Array.from({ length: 5 }, () => image),
-    width: 1024,
-    height: 1024,
-  }));
-  const scene = { info, paths: new Map<number, Path2D>(), textures };
-  const fit = fitOf(info.width, info.height, 3840, 2160);
-  for (const strips of [1, 4]) {
-    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- plain fake: the painter gives it back to the context
-    const tools = { newPath: () => new Counter() as unknown as Path2D, pick: module.pick.bind(module) };
-    const paintStage = stagePainter((3840 * 2160) / strips, tools, hidden);
-    const play = (): number => {
-      const before = v8.getHeapStatistics().total_allocated_bytes;
-      for (let k = 0; k < FRAMES; k++) {
-        const seconds = (info.seconds * k) / FRAMES;
-        paintStage(context, sampler.frame(seconds, seconds), scene, fit);
-      }
-      return (v8.getHeapStatistics().total_allocated_bytes - before) / FRAMES;
-    };
-    // V8 compiles the painter while it plays, so some plays allocate more.
-    const plays = Array.from({ length: 20 }, play);
-    expect(Math.min(...plays), `${String(strips)} strips`).toBeLessThan(most);
-  }
-  // The chapter has a shape that changes, and pictures that blend two levels.
-  expect(counter.calls.path).toBeGreaterThan(counter.calls.blend);
-  expect(counter.calls.blend).toBeGreaterThan(0);
-});
+  { effects: false, most: MOST },
+  { effects: true, most: MOST_WITH_EFFECTS },
+])(
+  "the painter makes few objects for a picture of a video that plays, with effects: $effects",
+  async ({ effects, most }) => {
+    const module = await getSamplerMemoized(tested);
+    using sampler = module.load(await movingScene(effects));
+    const { info } = sampler;
+    // The pictures have five levels, as those of the player.
+    const textures = info.pictures.map(() => ({
+      levels: Array.from({ length: 5 }, () => image),
+      width: 1024,
+      height: 1024,
+    }));
+    const scene = { info, paths: new Map<number, Path2D>(), textures };
+    const fit = fitOf(info.width, info.height, 3840, 2160);
+    for (const strips of [1, 4]) {
+      // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- plain fake: the painter gives it back to the context
+      const tools = { newPath: () => new Counter() as unknown as Path2D, pick: module.pick.bind(module) };
+      const paintStage = stagePainter((3840 * 2160) / strips, tools, hidden);
+      const play = (): number => {
+        const before = v8.getHeapStatistics().total_allocated_bytes;
+        for (let k = 0; k < FRAMES; k++) {
+          const seconds = (info.seconds * k) / FRAMES;
+          paintStage(context, sampler.frame(seconds, seconds), scene, fit);
+        }
+        return (v8.getHeapStatistics().total_allocated_bytes - before) / FRAMES;
+      };
+      // V8 compiles the painter while it plays, so some plays allocate more.
+      const plays = Array.from({ length: 20 }, play);
+      expect(Math.min(...plays), `${String(strips)} strips`).toBeLessThan(most);
+    }
+    // The chapter has a shape that changes, and pictures that blend two levels.
+    expect(counter.calls.path).toBeGreaterThan(counter.calls.blend);
+    expect(counter.calls.blend).toBeGreaterThan(0);
+  },
+);

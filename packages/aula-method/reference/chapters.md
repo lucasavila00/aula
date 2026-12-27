@@ -193,6 +193,17 @@ show`the light goes back``20%`((s) => {
 | `bad-argument` (error) | `autoLight([])`, or parts that have no size. | Give the parts to light. |
 | `unlit-text` (warning) | The narrator says all the words of a text, in their order, and less than half of it is lit during the whole `say`. Capital letters and punctuation do not count. All of an `m.Code` is one text, so a word or a line of it gives no warning. | Light the text too (`autoLight([part, text])`), or `m.Restore(s.camera.light)` before that `say`. |
 
+### The focus
+
+`s.camera.autoFocus(parts)` keeps the parts sharp, and the rest of the picture is blurred.
+
+| You want | You write |
+| --- | --- |
+| The focus on parts, or on the next parts | `s.play(s.camera.autoFocus([valve]))` |
+| All of the picture sharp again | `s.play(m.Restore(s.camera.focus))` |
+
+- A blurred text cannot be read: put it in the parts, or use the light.
+
 ### The active colour
 
 The active colour means "the cause is here now". It needs no function: give it to each part in one play, in the order of the cause, and give each part its own colour back after.
