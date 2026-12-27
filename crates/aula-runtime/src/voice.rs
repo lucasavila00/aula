@@ -29,7 +29,7 @@ use serde::Deserialize;
 use tokio::sync::Semaphore;
 
 use crate::chapters::Failed;
-use crate::files::of_results;
+use crate::files::lock_files;
 use crate::host::{Failure, read};
 use crate::hosted::{self, Arrival, get_alone};
 use crate::kept::Kept;
@@ -229,7 +229,7 @@ impl Voice {
         path: &Path,
         sentence: &SpokenSentence,
     ) -> Result<Found<SentenceSpeech>, Diagnostic> {
-        let bytes = match claim(&of_results(&self.files), path).map_err(Diagnostic::error)? {
+        let bytes = match claim(&lock_files(&self.files), path).map_err(Diagnostic::error)? {
             Claim::Here(bytes) => bytes,
             Claim::Own(making) => {
                 let bytes = self.speech(sentence)?.speech.to_bytes();
@@ -367,7 +367,7 @@ impl Narrator {
             match self.run(order, move |voice| voice.sentence(&own.0, &own.1)).await? {
                 Found::Here(speech) => return Ok(speech),
                 Found::Taken => {
-                    free(&of_results(&self.voice.files), &work.0).await.map_err(Failure::from)?
+                    free(&lock_files(&self.voice.files), &work.0).await.map_err(Failure::from)?
                 }
             }
         }
@@ -401,7 +401,7 @@ impl Narrator {
                 }
                 loop {
                     let turn = self.turns.acquire().await.map_err(|error| failed(&error))?;
-                    let making = match claim(&of_results(&voice.files), &file)
+                    let making = match claim(&lock_files(&voice.files), &file)
                         .map_err(Failure::from)?
                     {
                         Claim::Here(bytes) => {
@@ -411,7 +411,7 @@ impl Narrator {
                         Claim::Own(making) => making,
                         Claim::Taken => {
                             drop(turn);
-                            free(&of_results(&voice.files), &file).await.map_err(Failure::from)?;
+                            free(&lock_files(&voice.files), &file).await.map_err(Failure::from)?;
                             continue;
                         }
                     };

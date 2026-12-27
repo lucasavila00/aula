@@ -22,6 +22,7 @@ A result is one file. `claim` looks for it, and never waits:
 | `Claim::Taken` | Another program, or other work of this program, makes the result. | It waits with `free`, and calls `claim` again. |
 
 ```rust
+let files: Arc<dyn LockFiles> = Arc::new(Disk);
 let bytes = loop {
     match claim(&files, &path)? {
         Claim::Here(bytes) => break bytes,

@@ -59,7 +59,7 @@ pub struct Found {
 }
 
 /// What [`clean`] needs of the file system.
-pub trait Files {
+pub trait CleanFiles {
     /// Each file in `folder` and in the folders below it.
     ///
     /// # Errors
@@ -89,7 +89,7 @@ fn last_use(file: &fs::Metadata) -> io::Result<SystemTime> {
     Ok(file.accessed()?.max(file.modified()?))
 }
 
-impl Files for Disk {
+impl CleanFiles for Disk {
     fn list(&self, folder: &Path) -> io::Result<Vec<Found>> {
         let mut found = Vec::new();
         let mut folders = vec![folder.to_owned()];
@@ -140,7 +140,7 @@ fn present<T>(done: io::Result<T>) -> io::Result<Option<T>> {
 /// # Errors
 ///
 /// One line with the first error. The other files and folders are cleaned.
-pub fn clean(folders: &[Folder], now: SystemTime, files: &dyn Files) -> Result<(), String> {
+pub fn clean(folders: &[Folder], now: SystemTime, files: &dyn CleanFiles) -> Result<(), String> {
     let mut failed = None;
     let mut fails = |error: &io::Error, work: &str, path: &Path| {
         failed.get_or_insert_with(|| format!("cannot {work} {}: {error}", path.display()));

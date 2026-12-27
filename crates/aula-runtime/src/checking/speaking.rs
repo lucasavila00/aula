@@ -24,7 +24,7 @@ use tokio::time::sleep;
 use super::{Checking, Written};
 use crate::Files;
 use crate::chapters::Failed;
-use crate::files::of_results;
+use crate::files::lock_files;
 use crate::host::Failure;
 use crate::order::{Layer, Order};
 use crate::run::State;
@@ -195,13 +195,13 @@ impl Checking {
         let path = cache.folder.join(hash);
         let (turn, making) = loop {
             let turn = server.turn().await?;
-            match claim(&of_results(&cache.files), &path).map_err(Failure::from)? {
+            match claim(&lock_files(&cache.files), &path).map_err(Failure::from)? {
                 Claim::Here(_) => return Ok(()),
                 Claim::Own(making) => break (turn, making),
                 // The other sentences do not wait for it.
                 Claim::Taken => {
                     drop(turn);
-                    free(&of_results(&cache.files), &path).await.map_err(Failure::from)?;
+                    free(&lock_files(&cache.files), &path).await.map_err(Failure::from)?;
                 }
             }
         };

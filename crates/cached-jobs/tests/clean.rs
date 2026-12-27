@@ -6,7 +6,7 @@ use std::io::{self, ErrorKind};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
 
-use cached_jobs::{Files, Folder, FolderLimit, Found, clean};
+use cached_jobs::{CleanFiles, Folder, FolderLimit, Found, clean};
 
 const DAY: Duration = Duration::from_secs(24 * 60 * 60);
 
@@ -18,7 +18,7 @@ fn now() -> SystemTime {
 /// and a command reads the file `read` after the job listed it.
 struct Fake(RefCell<BTreeMap<PathBuf, (u64, u32)>>);
 
-impl Files for Fake {
+impl CleanFiles for Fake {
     fn list(&self, folder: &Path) -> io::Result<Vec<Found>> {
         let files = self.0.borrow();
         let inside = files.iter().filter(|(path, _)| path.starts_with(folder));
