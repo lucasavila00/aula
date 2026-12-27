@@ -4206,6 +4206,39 @@ export class Camera {
   }
 }
 
+/** The display of the window (Manim `zoomed_display`): `s.zoomedDisplay`. It shows larger what is in
+ * `s.zoomedCamera.frame`, stretched to its own size. */
+export class ZoomedDisplayMobject extends Mobject {
+  /** The border of the display (Manim `display_frame`). */
+  get displayFrame(): Mobject {
+    return this.submobjects[0] ?? wrong("displayFrame", "the display has no border any more");
+  }
+}
+
+/** The camera of the window (Manim `zoomed_camera`): `s.zoomedCamera`. */
+export class ZoomedCamera {
+  readonly #raw: RawChapter;
+  #frame: Mobject | undefined | null;
+
+  private constructor(handle: RawChapter) {
+    this.#raw = handle;
+  }
+
+  /** The camera of the window of the chapter `handle`.
+   * @internal */
+  static of(handle: RawChapter): ZoomedCamera {
+    return new ZoomedCamera(handle);
+  }
+
+  /** The small frame on the part that the window shows: an ordinary object of the picture. It is a
+   * square of 0.45 units in the centre of the picture. Move it to the part: when it moves, the window shows
+   * the next part. */
+  get frame(): Mobject {
+    this.#frame ??= wrap(this.#raw.zoomedFrame());
+    return this.#frame;
+  }
+}
+
 /** The scene of a move, as `self` in a Manim `construct`: the picture calls. */
 export class Scene {
   readonly #raw: RawChapter;
@@ -4218,6 +4251,10 @@ export class Scene {
   /** The camera of the chapter: the same one in each move. Move it with `camera.frame` and
    * `camera.autoZoom`. */
   readonly camera: Camera;
+  /** The camera of the window (Manim `ZoomedScene`): its `frame` is on the part that the window shows
+   * larger. */
+  readonly zoomedCamera: ZoomedCamera;
+  #zoomedDisplay: ZoomedDisplayMobject | undefined | null;
 
   private constructor(
     handle: RawChapter,
@@ -4230,6 +4267,7 @@ export class Scene {
     this.#at = at;
     this.#rules = rules;
     this.camera = Camera.of(handle);
+    this.zoomedCamera = ZoomedCamera.of(handle);
   }
 
   /** The scene of a move of the chapter `handle`. Only aula makes a scene.
@@ -4246,6 +4284,46 @@ export class Scene {
   /** The place of the calling line: the first frame in the chapter file. */
   #place(): Location {
     return this.#at ?? placeIn(new Error("place"), this.#slot);
+  }
+
+  /** The display of the window: an ordinary object of the picture. It is a square of 3 units in the top
+   * right corner. Give it its size and its place before `activateZooming`. */
+  get zoomedDisplay(): ZoomedDisplayMobject {
+    this.#zoomedDisplay ??= new ZoomedDisplayMobject(this.#raw.zoomedDisplay());
+    return this.#zoomedDisplay;
+  }
+
+  /** Shows the window: `s.zoomedCamera.frame` and `s.zoomedDisplay`. With `animate: true`, it plays
+   * `getZoomInAnimation()`, then `getZoomedDisplayPopOutAnimation()`. To end the window:
+   * `s.play(m.FadeOut(s.zoomedDisplay, s.zoomedCamera.frame))`. */
+  activateZooming(opts: { animate?: boolean | null | undefined } = {}): void {
+    if (opts.animate ?? false) {
+      this.play(this.getZoomInAnimation());
+      this.play(this.getZoomedDisplayPopOutAnimation());
+    }
+    this.addForegroundMobjects(this.zoomedCamera.frame, this.zoomedDisplay);
+  }
+
+  /** The animation of the small frame of the window: it starts as large as the screen, and it goes to the
+   * part, in 2 seconds. */
+  getZoomInAnimation(opts: AnimationOptions = {}): Animation {
+    const { frame } = this.zoomedCamera;
+    frame.saveState();
+    frame.replace(mobjectOf(this.camera.frame), { stretch: true }).setStroke({ width: 0 });
+    return engineAnimation(Animation, engine().restore(raw(frame)), frame, { runTime: 2, ...opts }, {});
+  }
+
+  /** The animation of the display of the window: it starts on the small frame, and it goes to its place. */
+  getZoomedDisplayPopOutAnimation(opts: AnimationOptions = {}): Animation {
+    const display = this.zoomedDisplay;
+    display.saveState();
+    display.replace(this.zoomedCamera.frame, { stretch: true });
+    return engineAnimation(Animation, engine().restore(raw(display)), display, opts, {});
+  }
+
+  /** The height of the small frame of the window divided by the height of its display. */
+  getZoomFactor(): number {
+    return this.zoomedCamera.frame.height / this.zoomedDisplay.height;
   }
 
   /** Plays animations together (Manim `self.play`) until the longest ends. `rateFunc` and

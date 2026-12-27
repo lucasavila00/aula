@@ -95,17 +95,18 @@ The storyboard is the `metaphor` and the `ambientMotion` of each chapter, the `s
    For example, when a chapter needs a time axis, lift one block out of the stack onto the axis.
 7. **It can be built.** The kit or `m` can draw it, and a viewer can read it on a phone: each text is large enough to read. A picture that needs smaller text has too much text: show fewer words, or show a part of the object larger. [check: `layout-tiny`, `layout-glyph`, `picture-too-large`]
 8. **An ambient motion for each chapter.** The `ambientMotion` of the chapter is a slow pulse of the whole picture. Choose it from the picture of the metaphor: `"breathe"` for one picture in the centre (the usual choice), `"drift"` for a wide picture or one that reads from left to right, `"off"` for a picture to read in detail (code, a table) or a chapter whose own motion runs all the time. Choose again for each chapter: do not copy one ambient motion onto every chapter. None of them moves content of the safe area (Pictures 11) out of the frame. The ambient motion continues during a camera move (Storyboards 9) and after it: write nothing for it. Refer to [Ambient motion](reference/chapters.md#ambient-motion). [core: chapter-no-ambient-motion, chapter-bad-ambient-motion]
-9. **Show where to look.** When a picture has many parts, the viewer must find the part that the `say` is about. Show the full picture first. Then write the way in the note of the `show`.
+9. **Show where to look.** When a picture has many parts, the viewer must find the part that the `say` is about. Show the full picture first. Then choose one way, and write it in the note of the `show`.
 
    | The `say` is about | Way | The note says | The code |
    | --- | --- | --- | --- |
    | A part that is too small to read, and the viewer needs only this part | **The camera goes close.** | "the camera goes close to the valve" | `s.camera.autoZoom([valve])` |
+   | A part that is too small to read, and the viewer must also see its place in the full picture | **A window** shows the part larger. | "a window shows the valve larger" | `s.zoomedCamera`, `s.activateZooming()` |
 
-   - End it. When the narration goes to the next part, the camera goes there. When the narration goes back to the full picture, the camera goes back (`m.Restore`).
+   - End it. When the narration goes to the next part, the camera goes there. When the narration goes back to the full picture, the camera goes back (`m.Restore`), or the window fades out.
    - A camera move takes a small share of its `say`: give its `show` a short timing, or the camera moves during all the words.
    - Do not move the camera in each move, or on a picture with one part.
 
-   Refer to [The camera](reference/chapters.md#the-camera) for the code. [core: camera-frame-shape]
+   Refer to [The camera](reference/chapters.md#the-camera) and [The window](reference/chapters.md#the-window) for the code. [core: camera-frame-shape, window-fixed]
 
 ## Pictures
 

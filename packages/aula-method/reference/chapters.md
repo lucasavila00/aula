@@ -123,6 +123,32 @@ s.play(m.Restore(s.camera.frame)); // back to the full picture
 | `layout-tiny` | The size of the text on the screen. A close camera makes a small text large enough. |
 | `layout-frame`, `notice-overlap` | Only the texts that the edge of the view cuts, or that are in the notice band. A shape can go past the edge, and a text fully outside the view is no finding. Move the camera frame, or make it wider. |
 | `caption-overlap` | The place of the text on the screen: the captions cover the bottom quarter of each view. |
+
+## The window
+
+A window shows a part of the picture larger, next to the full picture. It has the names of Manim's `ZoomedScene`.
+
+```ts
+s.zoomedDisplay.stretchToFitWidth(4).stretchToFitHeight(3).toCorner(m.UR); // the size and the place of the window
+s.zoomedCamera.frame.stretchToFitWidth(1).stretchToFitHeight(0.75).moveTo(valve); // the part that it shows
+s.activateZooming({ animate: true });
+s.play(s.zoomedCamera.frame.animate.moveTo(pump)); // the window shows the next part
+s.play(m.FadeOut(s.zoomedDisplay, s.zoomedCamera.frame)); // the end of the window
+```
+
+| Call | What it does |
+| --- | --- |
+| `s.zoomedCamera.frame` | The small frame on the part. The default is a square of 0.45 units in the centre of the picture. |
+| `s.zoomedDisplay` | The window. The default is a square of 3 units in the top right corner. `s.zoomedDisplay.displayFrame` is its border. |
+| `s.activateZooming({ animate })` | Shows the two, in front of the other objects. With `animate: true`, the small frame first goes from the edges of the screen to the part, and the window comes out of it. |
+| `s.getZoomInAnimation({ runTime })`, `s.getZoomedDisplayPopOutAnimation({ runTime })` | These two animations, for your own `s.play`. |
+| `s.getZoomFactor()` | The height of the small frame divided by the height of the window. |
+
+- The small frame and the window are ordinary objects: move, scale, colour and read them as each other object. Give them their sizes before `activateZooming`.
+- The window stretches the part to its own size. Give the two the same proportions.
+- The window shows the objects of the picture, without itself. It does not show an object in screen space.
+- The window is a part of the picture, so the camera moves it. In `s.addFixedInFrameMobjects`, it is the error `window-fixed`.
+- `aula check` does not read what is in the window: a text that only the window makes large enough keeps its `layout-tiny`. It does not say when the window covers the part that it shows. Look at the stills.
 | `layout-overlap`, `layout-arrow`, `layout-shape` | The same as in the full picture. |
 
 A text has one finding for each view: it can be good in the full picture and cut in a close one.

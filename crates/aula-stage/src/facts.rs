@@ -408,6 +408,20 @@ impl Chapter {
         }
     }
 
+    /// How many times larger than on the screen the window shows `m`: 1 when it does not show it, or when it
+    /// shows it smaller.
+    fn zoomed_scale(&self, m: &Mob) -> f64 {
+        let Some(zoomed) = self.stage.used_zoomed() else { return 1.0 };
+        let (small, own) = (Bounds::of(&zoomed.frame), Bounds::of(m));
+        let on = (0..2).all(|k| own.low[k] < small.high[k] && own.high[k] > small.low[k]);
+        if !on || !self.stage.contains(&zoomed.display) || self.fixed_in_frame.contains(m) {
+            return 1.0;
+        }
+        (zoomed.display.width() / small.width())
+            .max(zoomed.display.height() / small.height())
+            .max(1.0)
+    }
+
     fn measure(&self, on_stage: &Members) -> StageFacts {
         let members = &on_stage.all;
         let fixed: HashSet<usize> =
@@ -460,9 +474,12 @@ impl Chapter {
                 contrast,
             })
             .collect();
+        // The small frame of the window is on the part that it shows: it is no region.
+        let zoomed = self.stage.used_zoomed();
+        let in_small_frame = |m: &Mob| zoomed.is_some_and(|zoomed| zoomed.frame == *m);
         let regions: Vec<RegionFact> = members
             .iter()
-            .filter(|m| is_region(m) && !in_text.contains(&m.id()))
+            .filter(|m| is_region(m) && !in_text.contains(&m.id()) && !in_small_frame(m))
             .filter_map(|m| {
                 let b = Bounds::own(m);
                 (b.width() > 0.0 && b.height() > 0.0).then(|| RegionFact {
@@ -496,6 +513,8 @@ impl Chapter {
                     [sub.start.sub(a[2]).norm(), a[2].sub(b[2]).norm()]
                         .map(|s| s * pixels * scale_of(m))
                 };
+                let larger = self.zoomed_scale(m);
+                let sides = sides.map(|side| side * larger);
                 Some(PictureFact {
                     object: object(m, Bounds::of(m)),
                     file: file.path.clone(),

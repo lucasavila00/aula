@@ -57,11 +57,12 @@ use aula_mobject::declare::{Clock as DeclaredClock, Parent, Segment as DeclaredS
 use aula_mobject::ids::{IdMap, IdSet};
 use aula_mobject::limits::{Breach, grouped};
 use aula_mobject::rate::{Named, Rate, table_at};
+use aula_mobject::zoomed::Zoomed;
 use aula_mobject::{ImageFile, Mob, SCALE};
 use aula_stage::ambient_motion::Key;
 use aula_stage::{FrameSink, Place};
 
-use crate::keys::{CAMERA_ERROR, POINT_ERROR, Thinning, paint_of};
+use crate::keys::{POINT_ERROR, Thinning, VIEW_ERROR, paint_of};
 use crate::scene::{Kind, Layer, RATE_TABLE, ShapeKey, Timing};
 
 pub(crate) type Pt = [f64; 2];
@@ -376,6 +377,10 @@ pub struct Recording {
     pub(crate) fixed_in_frame: IdSet,
     /// The camera frame of the chapter, from its first use: a leaf that no layer draws.
     pub(crate) camera_frame: Option<Mob>,
+    /// The window of the chapter, from its first use. Its view is a leaf that no layer draws.
+    pub(crate) zoomed: Option<Zoomed>,
+    /// The leaves of the window: its small frame and its display, with the members that they had.
+    pub(crate) zoomed_members: IdSet,
     /// The keys of the ambient motion ([`aula_stage::ambient_motion`]): with keys, the file
     /// has an ambient motion layer, and it is the parent of each layer that is not in screen space.
     pub(crate) ambient_motion: Vec<Key>,
@@ -674,8 +679,8 @@ impl Recording {
         self.walked = true;
         self.on_stage.clear();
         let mut drawn = std::mem::take(&mut self.scratch.drawn);
-        let camera = self.camera_frame.clone();
-        for top in mobjects.iter().chain(&camera) {
+        let views = [self.camera_frame.clone(), self.zoomed.as_ref().map(|z| z.view.clone())];
+        for top in mobjects.iter().chain(views.iter().flatten()) {
             for m in top.family() {
                 let id = m.id();
                 // A leaf that is twice on the stage draws one time, at its first place.
@@ -706,7 +711,7 @@ impl Recording {
             .iter()
             .map(|d| d.0.id())
             .filter(|id| !self.fixed_in_frame.contains(id))
-            .filter(|&id| camera.as_ref().is_none_or(|frame| frame.id() != id))
+            .filter(|id| !self.is_view(*id))
             .map(|id| self.loops.get(&id).map_or(1, |&run| self.runs[run].layers.len()))
             .sum();
         if shapes > SHAPES {
@@ -837,20 +842,25 @@ impl Recording {
         self.pool.give(std::mem::replace(&mut self.spans[s].last, l));
     }
 
+    /// True for the leaf of the camera frame and for that of the view of the window.
+    pub(crate) fn is_view(&self, id: usize) -> bool {
+        let is = |view: &Mob| view.id() == id;
+        self.camera_frame.as_ref().is_some_and(is)
+            || self.zoomed.as_ref().is_some_and(|zoomed| is(&zoomed.view))
+    }
+
     /// Code gives the leaf of span `s` the look `l` at step `f` of the play that runs. After a
     /// declared animation (`restart`), the first key is on this step; else the leaf goes from its
     /// last look, on the step before.
     fn key_step(&mut self, s: usize, f: usize, l: &Look, restart: bool) {
         self.make_course();
+        let is_view = self.is_view(self.spans[s].leaf);
         let steps = self.steps.as_mut().expect("the steps of a play");
         let course = steps.course.as_ref().expect("made above");
+        let error = if is_view { VIEW_ERROR } else { POINT_ERROR };
         let (before, at) = (course.places[f - steps.first], course.places[f - steps.first + 1]);
         let (span, pool) = (&mut self.spans[s], &mut self.outlines);
         let last = &span.last;
-        let error = match &self.camera_frame {
-            Some(frame) if frame.id() == span.leaf => CAMERA_ERROR,
-            _ => POINT_ERROR,
-        };
         let kept = span.thinning.as_ref().map_or(0, |(_, thinning)| thinning.bytes());
         let (_, thinning) = span.thinning.get_or_insert_with(|| {
             steps.changed.push(s);
@@ -1191,6 +1201,16 @@ impl FrameSink for Recorder {
         if recording.camera_frame.is_none() {
             recording.camera_frame = Some(frame.clone());
             // The next step reads the stage with the frame.
+            recording.dirty = true;
+        }
+    }
+
+    fn zoomed(&mut self, zoomed: &Zoomed) {
+        let mut recording = self.0.borrow_mut();
+        recording.zoomed_members.extend(zoomed.members().map(|m| m.id()));
+        if recording.zoomed.is_none() {
+            recording.zoomed = Some(zoomed.clone());
+            // The next step reads the stage with the view.
             recording.dirty = true;
         }
     }

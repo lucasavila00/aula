@@ -11,6 +11,8 @@
 //! | [`op::FILL`] | the path (see below), the transform `a b c d e f`, red, green, blue, opacity |
 //! | [`op::STROKE`] | the path, the transform, red, green, blue, opacity, the width, `cap + (join << 8)` |
 //! | [`op::PICTURE`] | the picture, the transform, the opacity |
+//! | [`op::CLIP`] | the path, the transform: the commands up to the next `UNCLIP` draw only in this path (non-zero rule) |
+//! | [`op::UNCLIP`] | none |
 //!
 //! A path is two words: its id and the word where its outline starts (the form of
 //! [`crate::binary`]). An id that is not 0 is outline `id - 1` of the scene: it is in the words
@@ -32,6 +34,10 @@
 //! sampler puts the place and the opacity of the loop on the command, and finds the segment at the
 //! part of the round that is done.
 //!
+//! The display of the window ([`crate::scene::ZoomedRole::Display`]) draws its own fill, then the world a
+//! second time: a `CLIP` with its outline, the commands of each layer in world space that is not of the
+//! window itself, and an `UNCLIP`. In them, the box of the small frame goes to the corners of the display.
+//!
 //! The sampler keeps its buffers ([`Sampler::new`] sizes them for the frame that needs the most):
 //! after the first frame, a frame allocates only for the kinds that compute a path with the
 //! functions of `aula-mobject` (`partial`, `border-fill` and `along`).
@@ -51,9 +57,10 @@ use aula_mobject::rate::{Named, table_at};
 use aula_stage::chapter::FPS;
 
 use crate::binary::{
-    FIXED_IN_FRAME, LOOP, LayerRef, NO_LOOP, PICTURE, SceneView, SegmentRef, TIME, kind, window,
+    FIXED_IN_FRAME, LOOP, LayerRef, NO_LOOP, PICTURE, SceneView, SegmentRef, TIME, ZOOMED_DISPLAY,
+    ZOOMED_MEMBER, kind, window,
 };
-use crate::scene::{RATE_LOOP, RATE_TABLE};
+use crate::scene::{RATE_LOOP, RATE_TABLE, View};
 
 /// The ops of the commands.
 pub mod op {
@@ -65,6 +72,10 @@ pub mod op {
     pub const STROKE: u32 = 2;
     /// Draw a picture.
     pub const PICTURE: u32 = 3;
+    /// Draw only in an outline, up to the next `UNCLIP`. A clip is never in another clip.
+    pub const CLIP: u32 = 4;
+    /// Draw on the full frame again.
+    pub const UNCLIP: u32 = 5;
 
     /// The words of a `CLEAR` command, the op word included.
     pub const CLEAR_WORDS: u32 = 4;
@@ -74,6 +85,24 @@ pub mod op {
     pub const STROKE_WORDS: u32 = 15;
     /// The words of a `PICTURE` command, the op word included.
     pub const PICTURE_WORDS: u32 = 9;
+    /// The words of a `CLIP` command, the op word included.
+    pub const CLIP_WORDS: u32 = 9;
+    /// The words of an `UNCLIP` command: the op word.
+    pub const UNCLIP_WORDS: u32 = 1;
+
+    /// The words of a command `op` that is not `CLEAR`, and the place of its transform in them; none for
+    /// `CLEAR` and for a word that is no op.
+    pub fn layout(op: u32) -> Option<(usize, Option<usize>)> {
+        let (words, transform) = match op {
+            FILL => (FILL_WORDS, Some(3)),
+            STROKE => (STROKE_WORDS, Some(3)),
+            PICTURE => (PICTURE_WORDS, Some(2)),
+            CLIP => (CLIP_WORDS, Some(3)),
+            UNCLIP => (UNCLIP_WORDS, None),
+            _ => return None,
+        };
+        Some((words as usize, transform))
+    }
 }
 
 /// The most words of one layer's commands: a fill and a stroke.
@@ -201,7 +230,7 @@ fn geometry_words(scene: &SceneView, seg: &SegmentRef) -> u32 {
 /// Appends the commands of `text` (after its clear) to `commands`, under the transform `m`. An
 /// outline of the scene of `text` (a path id that is not 0) is copied into `geometry` and drawn
 /// with id 0: a painter resolves an id in one scene only, and the geometry of a frame is its own.
-/// A picture command of `text` does not draw: a text scene has no picture.
+/// Only the fills and the strokes of `text` draw: a text scene has no picture and no window.
 fn copy_frame(text: &OwnedFrame, m: Affine, commands: &mut Vec<u32>, geometry: &mut Vec<u32>) {
     if text.commands.len() <= 4 || text.words.is_empty() {
         return;
@@ -211,16 +240,11 @@ fn copy_frame(text: &OwnedFrame, m: Affine, commands: &mut Vec<u32>, geometry: &
     let mut i = 4;
     while i < text.commands.len() {
         let op = text.commands[i];
-        let size = match op {
-            op::FILL => 13,
-            op::STROKE => 15,
-            op::PICTURE => 9,
-            _ => return,
-        };
+        let Some((size, _)) = op::layout(op) else { return };
         if i + size > text.commands.len() {
             return;
         }
-        if op != op::PICTURE && f32::from_bits(text.commands[i + 12]) > 0.0 {
+        if matches!(op, op::FILL | op::STROKE) && f32::from_bits(text.commands[i + 12]) > 0.0 {
             let (id, at) = (text.commands[i + 1], text.commands[i + 2]);
             let (id, at) = if id == 0 {
                 (0, at + geo_base)
@@ -291,8 +315,11 @@ impl Sampler {
             }
             most as usize
         };
-        let commands_most = 4 + LAYER_WORDS * peak(&mut events);
-        let geometry_most = peak(&mut geometry);
+        // A window draws the layers a second time.
+        let times = if scene.zoomed_displays() { 2 } else { 1 };
+        let clip = (op::CLIP_WORDS + op::UNCLIP_WORDS) as usize * (times - 1);
+        let commands_most = 4 + clip + times * LAYER_WORDS * peak(&mut events);
+        let geometry_most = times * peak(&mut geometry);
         let clocks = vec![(0, 0.0); scene.clocks()];
         let layers = Vec::with_capacity(scene.layers());
         let count = (0..scene.layers()).filter(|&i| scene.layer(i).flags & LOOP != 0).count();
@@ -389,18 +416,15 @@ impl Sampler {
         let shown = [fit[4], fit[5], fit[4] + s * w, fit[5] + s * h];
         let mut i = 4;
         while i < self.commands.len() {
-            let (size, at) = match self.commands[i] {
-                op::FILL => (13, i + 3),
-                op::STROKE => (15, i + 3),
-                op::PICTURE => (9, i + 2),
-                _ => return shown,
-            };
+            let Some((size, transform)) = op::layout(self.commands[i]) else { return shown };
             if i + size > self.commands.len() {
                 return shown;
             }
-            let t: Affine =
-                std::array::from_fn(|k| f64::from(f32::from_bits(self.commands[at + k])));
-            push_transform_at(&mut self.commands, at, compose(fit, t));
+            if let Some(at) = transform.map(|at| i + at) {
+                let t: Affine =
+                    std::array::from_fn(|k| f64::from(f32::from_bits(self.commands[at + k])));
+                push_transform_at(&mut self.commands, at, compose(fit, t));
+            }
             i += size;
         }
         shown
@@ -494,11 +518,21 @@ impl Sampler {
                 continue;
             }
             let view = if layer.flags & FIXED_IN_FRAME != 0 { IDENTITY } else { world };
-            if layer.flags & PICTURE != 0 {
-                picture(&scene, &layer, t, view, &mut out);
-            } else {
-                shape(&scene, &layer, t, view, &mut out);
+            commands_of(&scene, &layer, t, (view, 1.0), &mut out);
+            if layer.flags & ZOOMED_DISPLAY == 0 {
+                continue;
             }
+            let Some(zoomed) = zoomed_at(&scene, &layer, t, &mut out) else { continue };
+            out.commands.extend([op::CLIP, zoomed.path[0], zoomed.path[1]]);
+            push_transform(out.commands, compose(world, zoomed.outline));
+            let view = compose(world, zoomed.place);
+            for &id in &self.layers {
+                let layer = scene.layer(id as usize);
+                if now >= layer.start && now < layer.stop && layer.flags & NOT_ZOOMED == 0 {
+                    commands_of(&scene, &layer, t, (view, zoomed.opacity), &mut out);
+                }
+            }
+            out.commands.push(op::UNCLIP);
         }
         Frame { commands: &self.commands, geometry: &self.geometry }
     }
@@ -618,26 +652,73 @@ fn camera_frame_at(scene: &SceneView, t: f64, clocks: &mut Clocks) -> Option<Aff
     if segments.1 == 0 {
         return None;
     }
-    let seg = segment_at(scene, segments, t - NEAR);
-    let view = |at: u32| [0, 1, 2].map(|k| f64::from(scene.float(at + k)));
-    let between = |a: u32, b: u32, u: f64| {
-        let (a, b) = (view(a), view(b));
-        std::array::from_fn(|k| lerp(a[k], b[k], u))
-    };
-    let [x, y, width] = match seg.kind {
-        kind::CAMERA_MOVE => between(seg.data, seg.data + 3, progress(scene, &seg, t, clocks)),
-        kind::CAMERA_KEYS => {
-            let u = progress(scene, &seg, t, clocks);
-            let (a, b, w) =
-                keys_at(scene.word(seg.data), u, |k| scene.camera_frame_key(seg.data, k).0);
-            between(scene.camera_frame_key(seg.data, a).1, scene.camera_frame_key(seg.data, b).1, w)
-        }
-        _ => view(seg.data),
-    };
+    let [x, y, width, _] = view_at(scene, segments, t, clocks);
     let (w, h) = (f64::from(scene.width()), f64::from(scene.height()));
     let k = w / width;
     let to_screen = [k, 0.0, 0.0, k, w / 2.0 - k * x, h / 2.0 - k * y];
     (to_screen != IDENTITY).then_some(to_screen)
+}
+
+/// The view of `segments` (those of the camera frame or of the small frame of the window) at time `t`:
+/// its centre, its width and its height. With no segment, it is the full picture.
+fn view_at(scene: &SceneView, segments: (u32, u32), t: f64, clocks: &mut Clocks) -> [f64; 4] {
+    if segments.1 == 0 {
+        let View { centre: [x, y], width, height } = View::FULL;
+        return [x, y, width, height].map(f64::from);
+    }
+    let seg = segment_at(scene, segments, t - NEAR);
+    let view = |at: u32| [0, 1, 2, 3].map(|k| f64::from(scene.float(at + k)));
+    let between = |a: u32, b: u32, u: f64| {
+        let (a, b) = (view(a), view(b));
+        std::array::from_fn(|k| lerp(a[k], b[k], u))
+    };
+    match seg.kind {
+        kind::VIEW_MOVE => between(seg.data, seg.data + 4, progress(scene, &seg, t, clocks)),
+        kind::VIEW_KEYS => {
+            let u = progress(scene, &seg, t, clocks);
+            let (a, b, w) = keys_at(scene.word(seg.data), u, |k| scene.view_key(seg.data, k).0);
+            between(scene.view_key(seg.data, a).1, scene.view_key(seg.data, b).1, w)
+        }
+        _ => view(seg.data),
+    }
+}
+
+/// The flags of a layer that the window does not show: it shows only the world, without itself.
+const NOT_ZOOMED: u32 = FIXED_IN_FRAME | ZOOMED_MEMBER | ZOOMED_DISPLAY | LOOP;
+
+/// The window at one time.
+struct ZoomedNow {
+    /// The path of the display, and the transform that places it, as in [`Drawn`].
+    path: [u32; 2],
+    outline: Affine,
+    /// The transform from the box of the small frame to the corners of the display.
+    place: Affine,
+    /// The opacity of the fill of the display.
+    opacity: f64,
+}
+
+/// The window of the display `layer` at time `t`; none when it does not show, or when a path that an
+/// animation draws has not its three corners yet.
+fn zoomed_at(scene: &SceneView, layer: &LayerRef, t: f64, out: &mut Out) -> Option<ZoomedNow> {
+    let (drawn, _) = drawn_in_loop(scene, layer, t, out)?;
+    let opacity = drawn.paint[3].min(1.0);
+    let [id, at] = drawn.path;
+    let points = if id == 0 { out.geometry[at as usize + 1] } else { scene.word(at + 1) };
+    if opacity < SHOWN || points < 7 {
+        return None;
+    }
+    let [x, y, width, height] = view_at(scene, scene.zoomed_frame(), t, &mut out.clocks);
+    let place = onto(corners(scene, &drawn, out), [width, height]);
+    let place = compose(place, moved([width / 2.0 - x, height / 2.0 - y]));
+    Some(ZoomedNow { path: drawn.path, outline: drawn.place, place, opacity })
+}
+
+/// The transform of a box of the size `size`, from (0, 0), onto the parallelogram with these corners: the
+/// top right one, the top left one and the bottom left one.
+fn onto([top_right, top_left, bottom_left]: [[f64; 2]; 3], [w, h]: [f64; 2]) -> Affine {
+    let across = [(top_right[0] - top_left[0]) / w, (top_right[1] - top_left[1]) / w];
+    let down = [(bottom_left[0] - top_left[0]) / h, (bottom_left[1] - top_left[1]) / h];
+    [across[0], across[1], down[0], down[1], top_left[0], top_left[1]]
 }
 
 /// The keys around the progress `u` of `count` keys, whose progress `at` gives, and the share of the
@@ -743,26 +824,38 @@ fn picture_at(scene: &SceneView, layer: &LayerRef, t: f64, out: &mut Out) -> Opt
     if opacity < SHOWN {
         return None;
     }
-    let [top_right, top_left, bottom_left] = corners(scene, &drawn, out);
     let size = scene.picture(layer.extra as usize);
-    let (w, h) = (f64::from(size.width), f64::from(size.height));
-    let across = [(top_right[0] - top_left[0]) / w, (top_right[1] - top_left[1]) / w];
-    let down = [(bottom_left[0] - top_left[0]) / h, (bottom_left[1] - top_left[1]) / h];
-    let m = [across[0], across[1], down[0], down[1], top_left[0], top_left[1]];
+    let m = onto(corners(scene, &drawn, out), [f64::from(size.width), f64::from(size.height)]);
     Some((round.map_or(m, |r| compose(r.place, m)), opacity))
 }
 
-fn picture(scene: &SceneView, layer: &LayerRef, t: f64, view: Affine, out: &mut Out) {
+/// The commands of `layer` at time `t`, in the view `view` and with its opacity `by` times.
+fn commands_of(
+    scene: &SceneView,
+    layer: &LayerRef,
+    t: f64,
+    (view, by): (Affine, f64),
+    out: &mut Out,
+) {
+    if layer.flags & PICTURE != 0 {
+        picture(scene, layer, t, (view, by), out);
+    } else {
+        shape(scene, layer, t, (view, by), out);
+    }
+}
+
+fn picture(scene: &SceneView, layer: &LayerRef, t: f64, (view, by): (Affine, f64), out: &mut Out) {
     let Some((m, opacity)) = picture_at(scene, layer, t, out) else { return };
     out.commands.push(op::PICTURE);
     out.commands.push(layer.extra);
     push_transform(out.commands, compose(view, m));
-    out.commands.push((opacity as f32).to_bits());
+    out.commands.push(((opacity * by) as f32).to_bits());
 }
 
 /// The largest scale of each picture of `scene` on the frames where it shows: for picture `i`,
 /// the most length of the first column (`a`, `b`) and of the second column (`c`, `d`) of the
-/// transforms of its [`op::PICTURE`] commands, over every frame, with the ambient motion. So picture `i`
+/// transforms of its [`op::PICTURE`] commands, over every frame, with the ambient motion, in the window
+/// too. So picture `i`
 /// is never shown larger than `width × reach[i][0]` by `height × reach[i][1]` pixels of the
 /// frame. A picture that never shows has `[0, 0]`. It reads the picture layers only, at each
 /// 1/60 second. Between two of these moments a picture can be larger by a part of one step: a texture
@@ -772,6 +865,10 @@ pub(crate) fn picture_reach(scene: &SceneView) -> Vec<[f64; 2]> {
     let mut clocks = vec![(0, 0.0); scene.clocks()];
     let (mut commands, mut geometry, mut loops) = (Vec::new(), Vec::new(), Vec::new());
     let mut stamp = 0;
+    let displays: Vec<LayerRef> = (0..scene.layers())
+        .map(|i| scene.layer(i))
+        .filter(|layer| layer.flags & ZOOMED_DISPLAY != 0)
+        .collect();
     for i in 0..scene.layers() {
         let layer = scene.layer(i);
         let Some(most) = reach.get_mut(layer.extra as usize).filter(|_| layer.flags & PICTURE != 0)
@@ -797,10 +894,19 @@ pub(crate) fn picture_reach(scene: &SceneView) -> Vec<[f64; 2]> {
                 let frame = camera_frame_at(scene, t, &mut out.clocks);
                 frame.map_or(ambient, |frame| compose(ambient, frame))
             };
-            if let Some((m, _)) = picture_at(scene, &layer, t, &mut out) {
-                let m = compose(view, m);
+            let Some((m, _)) = picture_at(scene, &layer, t, &mut out) else { continue };
+            let mut shows = |m: Affine| {
                 most[0] = most[0].max(m[0].hypot(m[1]));
                 most[1] = most[1].max(m[2].hypot(m[3]));
+            };
+            shows(compose(view, m));
+            if layer.flags & NOT_ZOOMED != 0 {
+                continue;
+            }
+            for display in displays.iter().filter(|d| t + NEAR >= d.start && t + NEAR < d.stop) {
+                if let Some(zoomed) = zoomed_at(scene, display, t, &mut out) {
+                    shows(compose(view, compose(zoomed.place, m)));
+                }
             }
         }
     }
@@ -862,12 +968,16 @@ struct Drawn {
     paint: Paint,
 }
 
-fn shape(scene: &SceneView, layer: &LayerRef, t: f64, view: Affine, out: &mut Out) {
+fn shape(scene: &SceneView, layer: &LayerRef, t: f64, (view, by): (Affine, f64), out: &mut Out) {
     let Some((drawn, round)) = drawn_in_loop(scene, layer, t, out) else { return };
-    let Drawn { path, place, paint } = match round {
+    let Drawn { path, place, mut paint } = match round {
         Some(round) => in_round(scene, drawn, &round, out.geometry),
         None => drawn,
     };
+    if by < 1.0 {
+        paint[3] = paint[3].min(1.0) * by;
+        paint[7] = paint[7].min(1.0) * by;
+    }
     draw(layer, path, compose(view, place), &paint, out.commands);
 }
 
@@ -1638,7 +1748,7 @@ mod tests {
                 clocks: Clocks { values: &mut clocks, stamp: 1 },
                 loops: &mut loops,
             };
-            shape(&scene, &layer, at(t), IDENTITY, &mut out);
+            shape(&scene, &layer, at(t), (IDENTITY, 1.0), &mut out);
             let frame = Frame { commands: &commands, geometry: &geometry };
             let [fill] = <[Command; 1]>::try_from(fills(frame)).unwrap();
             let [a, b, c, d, e, f] = fill.transform.map(f64::from);
@@ -2257,6 +2367,7 @@ mod tests {
             start: at(i),
             stop: at(i + 10),
             fixed_in_frame: false,
+            zoomed: Default::default(),
             parent: None,
             content: Content::Shape(Shape {
                 segments: vec![Segment {
@@ -2277,6 +2388,7 @@ mod tests {
             background: [0.0; 3],
             ambient_motion: vec![],
             camera_frame: vec![],
+            zoomed_frame: vec![],
             layers: (0..layers).map(layer).collect(),
             outlines: vec![square],
             clocks: vec![],

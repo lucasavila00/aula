@@ -24,6 +24,7 @@ import videoLexicon from "./video-lexicon/index.ts";
 import twoColumns from "./two-columns/index.ts";
 import twoColumnsDraft from "./two-columns-draft/index.ts";
 import twoColumnsShort from "./two-columns-short/index.ts";
+import window from "./window/index.ts";
 import serverVoice from "./server-voice/index.ts";
 
 // The fixtures and the test fixtures: every video, in these playlists, in this order. A folder that
@@ -48,13 +49,14 @@ export default AulaLibrary({
     AulaPlaylist({
       id: "layouts",
       title: "Layouts and clips",
-      description: "Two columns, pictures, pictures that overlap, one-frame moves and the clips of embed items.",
+      description: "Two columns, pictures, pictures that overlap, a window, one-frame moves and the clips of embed items.",
       videos: [
         twoColumns,
         twoColumnsShort,
         twoColumnsDraft,
         imageScene,
         pictureOverlap,
+        window,
         oneFrameStreak,
         counter,
         embedClip,

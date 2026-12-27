@@ -84,8 +84,10 @@ use std::collections::{HashMap, HashSet};
 use aula_diagnostic::Diagnostic;
 
 use aula_mobject::anim::{fade_in, fade_out, shared_curve};
+use aula_mobject::limits::Breach;
 use aula_mobject::rate::Rate;
 use aula_mobject::shapes::rectangle;
+use aula_mobject::zoomed::Zoomed;
 use aula_mobject::{Anim, Color, FRAME_HEIGHT, FRAME_WIDTH, Mob, Stage};
 
 use crate::ambient_motion::AmbientMotion;
@@ -189,11 +191,14 @@ pub trait FrameSink {
     /// The chapter uses its camera frame ([`Chapter::camera_frame`]) from the next step on: the sink
     /// reads where it is on each step.
     fn camera_frame(&mut self, _frame: &Mob) {}
+    /// The chapter uses its window ([`Chapter::zoomed`]), with these members, from the next step on: the
+    /// sink reads where its view is on each step.
+    fn zoomed(&mut self, _zoomed: &Zoomed) {}
     /// The chapter line of the call that draws the next frames.
     fn call(&mut self, _place: &Place) {}
     /// The first limit of the sink that the frames went over (the shapes of a frame, the size of
     /// the recording), once: the chapter stops with its error at the call that drew them.
-    fn over(&mut self) -> Option<aula_mobject::limits::Breach> {
+    fn over(&mut self) -> Option<Breach> {
         None
     }
     /// True when the sink takes the declarations of the animations ([`aula_mobject::declare`]):
@@ -524,7 +529,7 @@ pub struct Chapter {
     /// The ambient motion of the chapter (`off` until the header gives one).
     ambient_motion: &'static AmbientMotion,
     /// The first step of the call that runs where the camera frame had another shape than the screen.
-    camera_breach: Option<aula_mobject::limits::Breach>,
+    camera_breach: Option<Breach>,
 }
 
 /// The first two animations (counted from 1) whose objects share a member, as a group and
@@ -1273,9 +1278,13 @@ impl Chapter {
         }
     }
 
-    /// Runs the updaters of a step, and looks at the shape of the camera frame on it.
+    /// Runs the updaters of a step, looks at the shape of the camera frame on it, and gives the window
+    /// the place of its small frame.
     fn update_stage(&mut self) {
         self.stage.update();
+        if let Some(zoomed) = self.stage.used_zoomed() {
+            zoomed.follow();
+        }
         if self.camera_breach.is_none() {
             self.camera_breach = self.stage.check_camera_frame().err();
         }
@@ -1297,7 +1306,7 @@ impl Chapter {
                 "write the seconds of the wait in Manim, as s.wait(0.5), or s.wait() for 1 second",
             ));
         }
-        self.renew_fixed_in_frame();
+        self.renew_leaves();
         match self.next_part(seconds.unwrap_or(PART_SECONDS), false) {
             Part::Of(tape) => self.tape_frames(tape),
             Part::Free => self.wait(seconds.unwrap_or(1.0)),
@@ -1407,15 +1416,18 @@ impl Chapter {
             Part::Free => None,
             Part::Of(tape) => Some(tape),
         };
-        self.renew_fixed_in_frame();
+        self.renew_leaves();
         self.play_now(play, frames);
         self.within_limits(&place)
     }
 
-    /// Gives the sink the leaves of the objects in screen space as they are now, before a call draws
-    /// frames: such an object can get new leaves after its call (`become` in an updater), and the
-    /// limit of the shapes of a frame does not count them.
-    fn renew_fixed_in_frame(&mut self) {
+    /// Gives the sink the leaves of the objects in screen space and of the window as they are now, before
+    /// a call draws frames: such an object can get new leaves after its call (`become` in an updater), and
+    /// the limit of the shapes of a frame does not count those in screen space.
+    fn renew_leaves(&mut self) {
+        if let Some(zoomed) = self.stage.used_zoomed() {
+            zoomed.follow();
+        }
         if self.pass == Pass::Render
             && !self.lint
             && let Some(sink) = self.sink.as_mut()
@@ -1423,6 +1435,9 @@ impl Chapter {
             let leaves: Vec<usize> =
                 self.fixed_in_frame.iter().flat_map(Mob::family).map(|m| m.id()).collect();
             sink.fixed_in_frame(&leaves);
+            if let Some(zoomed) = self.stage.used_zoomed() {
+                sink.zoomed(zoomed);
+            }
         }
     }
 
@@ -1523,7 +1538,7 @@ impl Chapter {
                 && anims.iter().all(|a| a.0.declared())
                 && aula_mobject::mobject::updaters_alive() == 0
                 && !self.stage.outbox.moves_a_route()
-                && !self.stage.outbox.steps_the_camera()
+                && !self.stage.outbox.reads_steps()
                 && shared_object(&anims).is_none());
         let together = lengths.iter().all(|&length| length == frames);
         let curve = if step && together { shared_curve(&anims) } else { None };
@@ -1612,7 +1627,7 @@ impl Chapter {
         let place = self.here(place);
         self.shared = None;
         let part = self.next_part(PART_SECONDS, false);
-        self.renew_fixed_in_frame();
+        self.renew_leaves();
         self.fade_canvas(keep, part);
         self.within_limits(&place)
     }
@@ -1659,14 +1674,21 @@ impl Chapter {
     /// ambient motion does not move them (Manim `ThreeDScene.add_fixed_in_frame_mobjects`). Every other
     /// object is in world space. The notice of the video is in screen space. `clear`, `canvas` and
     /// `mobjects` are for world space only, and the facts of the stage mark an object in screen space.
-    pub fn add_fixed_in_frame(&mut self, mobs: &[Mob]) {
+    /// An error for an object of the window.
+    pub fn add_fixed_in_frame(&mut self, mobs: &[Mob]) -> Result<(), Breach> {
+        self.stage.check_fixed_in_frame(mobs)?;
+        self.fix_in_frame(mobs);
+        Ok(())
+    }
+
+    fn fix_in_frame(&mut self, mobs: &[Mob]) {
         for m in mobs {
             self.stage.add(m);
             if !self.fixed_in_frame.contains(m) {
                 self.fixed_in_frame.push(m.clone());
             }
         }
-        self.renew_fixed_in_frame();
+        self.renew_leaves();
     }
 
     /// The camera frame of the chapter (Manim `MovingCameraScene.camera.frame`): the rectangle of world
@@ -1680,6 +1702,13 @@ impl Chapter {
             sink.camera_frame(&frame);
         }
         frame
+    }
+
+    /// The window of the chapter (Manim `ZoomedScene`): its small frame and its display, the same objects
+    /// in the whole chapter. They are not on the stage until the chapter adds them.
+    pub fn zoomed(&mut self) -> &Zoomed {
+        let background = self.background;
+        self.stage.zoomed(background)
     }
 
     /// The ambient motion of the chapter.
@@ -1719,7 +1748,7 @@ impl Chapter {
         let on_stage = self.stage.mobjects().to_vec();
         let above: Vec<Mob> =
             self.fixed_in_frame.iter().filter(|m| on_stage.contains(m)).cloned().collect();
-        self.add_fixed_in_frame(std::slice::from_ref(&sheet));
+        self.fix_in_frame(std::slice::from_ref(&sheet));
         for m in above {
             self.stage.add(&m.set_z_index(top, true));
         }
@@ -1765,7 +1794,7 @@ impl Chapter {
                 self.wait_frames(full + self.delay - self.frame);
                 self.fade_picture();
                 self.pace = self.measure_pace();
-                self.renew_fixed_in_frame();
+                self.renew_leaves();
                 let keys =
                     crate::ambient_motion::keys(self.ambient_motion, self.frame, self.clock.fps);
                 if !self.lint

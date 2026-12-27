@@ -1346,12 +1346,18 @@ interface engine {
     heading-cue: func() -> result<tuple<f64, f64>, diagnostic>;
     /// Adds the objects to the stage, in screen space: the ambient motion does not move them (Manim
     /// `ThreeDScene.add_fixed_in_frame_mobjects`). `fade-all`, `clear` and `mobjects` are for the
-    /// objects in world space only.
+    /// objects in world space only. An error for an object of the window.
     add-fixed-in-frame: func(mobs: list<borrow<mobject>>) -> result<_, diagnostic>;
     /// The camera frame of the chapter (Manim `MovingCameraScene.camera.frame`): the rectangle of world
     /// space that the screen shows. It is one object for the whole chapter, at the full picture until the
     /// chapter moves it, and it is not on the stage.
     camera-frame: func() -> result<mobject, diagnostic>;
+    /// The small frame of the window (Manim `ZoomedScene.zoomed_camera.frame`): the window shows what is in
+    /// it. It is one object for the whole chapter, and it is not on the stage until the chapter adds it.
+    zoomed-frame: func() -> result<mobject, diagnostic>;
+    /// The display of the window (Manim `ZoomedScene.zoomed_display`), with its border as its first
+    /// child. It is one object for the whole chapter, and it is not on the stage until the chapter adds it.
+    zoomed-display: func() -> result<mobject, diagnostic>;
     /// Pads to the chapter end and runs the final checks.
     finish: func() -> result<_, diagnostic>;
     /// Ends the run: the engine drops this chapter (its recording, its stage and its moves)

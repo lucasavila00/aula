@@ -106,6 +106,8 @@ export type {
   Camera,
   CameraFrame,
   CameraFrameAnimation,
+  ZoomedCamera,
+  ZoomedDisplayMobject,
   Card,
   AulaChapterFields,
   ChapterRun,

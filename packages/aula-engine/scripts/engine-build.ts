@@ -289,12 +289,16 @@ function constantsSource(c: GeneratedConstants): string {
       ["FILL", c.ops.fill],
       ["STROKE", c.ops.stroke],
       ["PICTURE", c.ops.picture],
+      ["CLIP", c.ops.clip],
+      ["UNCLIP", c.ops.unclip],
     ]),
     objectText("OP_WORDS", [
       ["CLEAR", c.opWords.clear],
       ["FILL", c.opWords.fill],
       ["STROKE", c.opWords.stroke],
       ["PICTURE", c.opWords.picture],
+      ["CLIP", c.opWords.clip],
+      ["UNCLIP", c.opWords.unclip],
     ]),
     objectText("KIND", [
       ["HOLD", c.kinds.hold],

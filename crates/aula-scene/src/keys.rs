@@ -26,9 +26,9 @@ pub(crate) const POINT_ERROR: f64 = 0.1 * std::f64::consts::FRAC_1_SQRT_2;
 /// of one level of an 8-bit channel.
 pub(crate) const PAINT_ERROR: f64 = 0.001;
 
-/// The most that x or y of a corner of the camera frame may be from that of the code, in pixels: the
-/// screen shows the frame larger, up to ten times in a close view, and the error with it.
-pub(crate) const CAMERA_ERROR: f64 = POINT_ERROR / 10.0;
+/// The most that x or y of a corner of the camera frame, or of the view of the window, may be from that
+/// of the code, in pixels: the screen shows this part larger, up to ten times in a close view, and the error with it.
+pub(crate) const VIEW_ERROR: f64 = POINT_ERROR / 10.0;
 
 /// To 0.001: the points of a path. The player halves a curve until its handles are within
 /// 0.1 px of the chord, as Cairo does, and some curves are near that limit: the handles of the
@@ -89,7 +89,7 @@ pub(crate) struct Thinning {
     slopes: Vec<Slopes>,
     /// The numbers of the step that comes, kept for its memory.
     next: Numbers,
-    /// The most that a point may be from that of the code: [`POINT_ERROR`] or [`CAMERA_ERROR`].
+    /// The most that a point may be from that of the code: [`POINT_ERROR`] or [`VIEW_ERROR`].
     point_error: f64,
     /// Each step is a key (a recording for the tests: [`crate::Recording::oracle`]).
     every: bool,

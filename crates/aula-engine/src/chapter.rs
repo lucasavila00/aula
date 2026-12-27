@@ -344,12 +344,21 @@ impl GuestChapter for ChapterRes {
 
     fn add_fixed_in_frame(&self, ms: Vec<MobjectBorrow<'_>>) -> Result<(), Diagnostic> {
         let ms: Vec<Mob> = ms.iter().map(of).collect();
-        self.inner("addFixedInFrameMobjects")?.add_fixed_in_frame(&ms);
-        Ok(())
+        self.inner("addFixedInFrameMobjects")?
+            .add_fixed_in_frame(&ms)
+            .map_err(crate::convert::breach)
     }
 
     fn camera_frame(&self) -> Result<Handle, Diagnostic> {
         Ok(wrap(self.inner("camera")?.camera_frame()))
+    }
+
+    fn zoomed_frame(&self) -> Result<Handle, Diagnostic> {
+        Ok(wrap(self.inner("zoomedCamera")?.zoomed().frame.clone()))
+    }
+
+    fn zoomed_display(&self) -> Result<Handle, Diagnostic> {
+        Ok(wrap(self.inner("zoomedDisplay")?.zoomed().display.clone()))
     }
 
     fn finish(&self) -> Result<(), Diagnostic> {
