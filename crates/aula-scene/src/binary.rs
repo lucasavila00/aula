@@ -76,7 +76,7 @@ pub const TIME: u32 = crate::scene::TIME;
 pub const FIXED_IN_FRAME: u32 = 1;
 /// A layer flag: a picture layer.
 pub const PICTURE: u32 = 2;
-/// A layer flag: the small frame, or a member of the zoomed display, which does not show it.
+/// A layer flag: a member of the zoomed display, which does not show it.
 pub const ZOOMED_MEMBER: u32 = 4;
 /// A layer flag: the zoomed display ([`crate::scene::ZoomedRole::Display`]).
 pub const ZOOMED_DISPLAY: u32 = 8;

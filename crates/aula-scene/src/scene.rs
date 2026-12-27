@@ -334,10 +334,10 @@ impl Content {
 /// What a layer is of the zoomed camera (`s.zoomedCamera`, `s.zoomedDisplay`).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum ZoomedRole {
-    /// An object of the scene: the zoomed display shows it.
+    /// An object of the scene, also the small frame: the zoomed display shows it.
     #[default]
     Not,
-    /// The small frame, or a member of the zoomed display, which does not show it.
+    /// A member of the zoomed display, which does not show it.
     Member,
     /// The display. The first three vertices of its outline are its top right, its top left and its
     /// bottom left corner. After its fill, the part of the scene in [`Scene::zoomed_frame`] is drawn

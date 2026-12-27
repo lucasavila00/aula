@@ -7,7 +7,7 @@
 | aula names | Reason |
 | --- | --- |
 | `card`, `chapterCard`, `theme`, `mergeTheme` | The presentation of every video ("Replace the card" of `reference/kits.md`). |
-| `Scene.addFixedInFrameMobjects` | Manim has it in `ThreeDScene`. An object in screen space, such as a logo. |
+| `Scene.addFixedInFrameMobjects` | Manim has it in `ThreeDScene`. An object in screen space, such as a logo. `remove_fixed_in_frame_mobjects` is not there. |
 | `Scene.zoomedCamera`, `Scene.zoomedDisplay`, `Scene.activateZooming`, `Scene.getZoomInAnimation`, `Scene.getZoomedDisplayPopOutAnimation`, `Scene.getZoomFactor` | Manim has them in `ZoomedScene`: here each scene has them. |
 | `Scene.fadeAll` | Fades every object that is not in screen space. |
 | `Scene.warn`, `Scene.warnings` | The findings of a kit. |
@@ -21,6 +21,15 @@
 | `PlotMobject` | The class of what `plot` makes. |
 | `Mobject.getPoints` | Manim's `points` attribute. |
 | `VDict.get`, `VDict.has` | Python's `vdict[key]` and `key in vdict`. |
+
+## Calls that differ from Manim
+
+| Call | Manim | aula |
+| --- | --- | --- |
+| `getZoomInAnimation` after a camera move | It starts at the centre of the full picture. | It starts on what the camera shows. |
+| `getZoomedDisplayPopOutAnimation(options)` | It ignores its arguments. | The options work. |
+| `FadeOut(a, b)` of two foreground objects | The two come back after the fade. | They stay away. |
+| `FadeOut(zoomedDisplay)` | Only the border fades: the picture in it stays until the end of the fade. | The picture in it fades too. |
 
 ## Out of scope
 

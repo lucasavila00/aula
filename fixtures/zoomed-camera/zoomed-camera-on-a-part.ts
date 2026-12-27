@@ -25,7 +25,7 @@ export default AulaChapter({
       say`A rectangle shows this part larger, next to the map.`,
       show`the zoomed display shows the part larger``50%`((s) => {
         s.zoomedDisplay.stretchToFitWidth(3.2).stretchToFitHeight(2.4).toCorner(m.UR, { buff: 0.8 });
-        s.zoomedCamera.frame.stretchToFitWidth(1.8).stretchToFitHeight(1.35).moveTo([-3, 0.6]);
+        s.zoomedCamera.frame.replace(s.zoomedDisplay, { stretch: true }).scale(0.5625).moveTo([-3, 0.6]);
         s.activateZooming({ animate: true });
       }),
 

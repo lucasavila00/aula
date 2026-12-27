@@ -113,6 +113,22 @@ fn fills(sampler: &mut Sampler, seconds: f64, ambient_seconds: f64) -> Vec<Fill>
     out
 }
 
+/// The scale of each stroke in the zoomed display, in the last frame.
+fn zoomed_lines(sampler: &Sampler) -> Vec<f64> {
+    let commands = sampler.last().commands;
+    let (mut at, mut clipped, mut out) = (op::CLEAR_WORDS as usize, false, Vec::new());
+    while at < commands.len() {
+        match commands[at] {
+            op::CLIP => clipped = true,
+            op::UNCLIP => clipped = false,
+            op::STROKE if clipped => out.push(f64::from(f32::from_bits(commands[at + 3]))),
+            _ => {}
+        }
+        at += op::layout(commands[at]).unwrap().0;
+    }
+    out
+}
+
 fn sampler(scene: &Scene) -> Sampler {
     Sampler::new(scene.to_bytes()).unwrap()
 }
@@ -138,7 +154,8 @@ fn pixel(p: [f64; 2]) -> [f64; 2] {
     aula_mobject::declare::pixel(p)
 }
 
-/// The zoomed display draws the world again: not the object in screen space, and not its own objects.
+/// The zoomed display draws the world again, with the line of the small frame: not the object in screen space,
+/// and not the zoomed display.
 #[test]
 fn the_zoomed_display_shows_the_part_larger() {
     let scene = chapter("off", |s, part| {
@@ -146,7 +163,8 @@ fn the_zoomed_display_shows_the_part_larger() {
         s.hold(&here!(), None)
     })
     .unwrap();
-    let seen = fills(&mut sampler(&scene), 5.0, 5.0);
+    let mut sampler = sampler(&scene);
+    let seen = fills(&mut sampler, 5.0, 5.0);
     let in_display: Vec<&Fill> = seen.iter().filter(|f| f.clipped).collect();
     assert_eq!(in_display.len(), 1);
     assert!(red(&in_display[0]));
@@ -154,6 +172,10 @@ fn the_zoomed_display_shows_the_part_larger() {
     // 0.45 units of the scene fill the 3 units of the display.
     let width = 0.4 * SCALE * 3.0 / 0.45;
     assert!((in_display[0].width - width).abs() < 0.05, "{}", in_display[0].width);
+    // Two lines at the scale of the part: that of the box, and that of the small frame.
+    let lines = zoomed_lines(&sampler);
+    assert_eq!(lines.len(), 2, "{lines:?}");
+    assert!(lines.iter().all(|l| (l - 3.0 / 0.45).abs() < 1e-3), "{lines:?}");
     // The box itself stays as it is.
     let own = seen.iter().find(|f| !f.clipped && red(f)).unwrap();
     assert!(near(own.centre, pixel(PART), 0.01));

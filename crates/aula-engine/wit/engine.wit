@@ -981,7 +981,7 @@ interface engine {
   move-to-target: func(m: borrow<mobject>) -> result<animation, diagnostic>;
   /// Morphs `m` back into its saved state; an error when it has none.
   restore: func(m: borrow<mobject>) -> result<animation, diagnostic>;
-  /// Where the camera `frame` goes to show all of `mobs` (Manim `auto_zoom`): its centre and its
+  /// Where `frame`, of the camera or of the zoomed camera, goes to show all of `mobs` (Manim `auto_zoom`): its centre and its
   /// width, with `margin` added to the size of the objects. With `only-in-frame`, an object that is
   /// fully outside `frame` does not count. An error when no object has a size.
   auto-zoom: func(frame: borrow<mobject>, mobs: list<borrow<mobject>>, margin: f64, only-in-frame: bool) -> result<tuple<point, f64>, diagnostic>;

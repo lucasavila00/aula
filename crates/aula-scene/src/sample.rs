@@ -36,7 +36,7 @@
 //!
 //! The zoomed display ([`crate::scene::ZoomedRole::Display`]) draws its own fill, then the world a
 //! second time: a `CLIP` with its outline, the commands of each layer in world space that is not of the
-//! zoomed camera itself, and an `UNCLIP`. In them, the box of the small frame goes to the corners of the
+//! zoomed display itself, and an `UNCLIP`. In them, the box of the small frame goes to the corners of the
 //! display.
 //!
 //! The sampler keeps its buffers ([`Sampler::new`] sizes them for the frame that needs the most):

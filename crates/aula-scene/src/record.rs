@@ -379,7 +379,7 @@ pub struct Recording {
     pub(crate) camera_frame: Option<Mob>,
     /// The zoomed camera of the chapter, from its first use. Its view is a leaf that no layer draws.
     pub(crate) zoomed: Option<Zoomed>,
-    /// The leaves of the zoomed camera: its small frame and its display, with the members that they had.
+    /// The leaves of the zoomed display, with the members that it had.
     pub(crate) zoomed_members: IdSet,
     /// The keys of the ambient motion ([`aula_stage::ambient_motion`]): with keys, the file
     /// has an ambient motion layer, and it is the parent of each layer that is not in screen space.
@@ -1207,7 +1207,7 @@ impl FrameSink for Recorder {
 
     fn zoomed(&mut self, zoomed: &Zoomed) {
         let mut recording = self.0.borrow_mut();
-        recording.zoomed_members.extend(zoomed.members().map(|m| m.id()));
+        recording.zoomed_members.extend(zoomed.display.family().iter().map(Mob::id));
         if recording.zoomed.is_none() {
             recording.zoomed = Some(zoomed.clone());
             // The next step reads the stage with the view.

@@ -177,6 +177,7 @@ test("the zoomed display shows each move of the small frame and of itself as the
       frame.addUpdater((f) => f.moveTo(dot));
       s.play(dot.animate.shift([-3, 0]));
       s.play(m.Create(s.zoomedDisplay));
+      s.play(s.getZoomInAnimation({ pathArc: m.PI / 2, runTime: 0.5 }));
     },
   ];
   for (const way of ways) {
@@ -210,6 +211,37 @@ test("the zoomed camera has the sizes of Manim, and its small frame is no region
   expect(errors).toEqual([]);
   // The display and its border, and in the last plays the dot too.
   expect(regions).toEqual([[], [3, 3], [0.16]]);
+});
+
+test("autoZoom of the zoomed camera keeps the proportions of its frame", async () => {
+  await using _run = await videoRun(await pageEngine());
+  const { errors } = await checked((s) => {
+    const { frame } = s.zoomedCamera;
+    const sizes = () => [...frame.getCenter(), frame.width, frame.height].map((n) => Math.round(n * 1000) / 1000);
+    s.zoomedCamera.autoZoom(wide(), { animate: false });
+    expect(sizes()).toEqual([3, 1, 4, 4]);
+    s.zoomedDisplay.stretchToFitWidth(4);
+    frame.replace(s.zoomedDisplay, { stretch: true }).scale(0.3);
+    s.play(s.zoomedCamera.autoZoom([high()], { margin: 1 }));
+    expect(sizes()).toEqual([-5, 2, 4, 3]);
+    s.activateZooming();
+    s.play(s.zoomedCamera.autoZoom([high(), wide()], { onlyMobjectsInFrame: true }));
+    expect(sizes()).toEqual([-5, 2, 2.667, 2]);
+  });
+  expect(errors).toEqual([]);
+});
+
+test("the height of the camera frame sets its width", async () => {
+  await using _run = await videoRun(await pageEngine());
+  const { views } = await checked((s) => {
+    s.play(s.camera.frame.animate.set({ height: 4 }));
+    s.camera.frame.set({ height: m.FRAME_HEIGHT });
+    s.play(m.FadeIn(m.Dot()));
+  });
+  expect(views).toEqual([
+    [0, 0, 7.111],
+    [0, 0, 14.222],
+  ]);
 });
 
 test("the zoomed display cannot be in screen space", async () => {

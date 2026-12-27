@@ -106,7 +106,7 @@ s.play(m.Restore(s.camera.frame)); // back to the full picture
 | --- | --- |
 | `s.camera.autoZoom(parts, { margin, onlyMobjectsInFrame, animate })` | The camera goes to one object or a list, as close as shows all of them. `margin` (default 0) is added to their width, or to their height when that fills the screen. `onlyMobjectsInFrame: true` ignores a part that is fully outside the view. `animate: false` moves the camera at once. |
 | `s.camera.frame` | The rectangle of world space that the screen shows. |
-| `s.camera.frame.animate` | An animation of it: `moveTo`, `shift`, `scale`, `set({ width })`. |
+| `s.camera.frame.animate` | An animation of it: `moveTo`, `shift`, `scale`, `set({ width })` or `set({ height })`. |
 | `s.camera.frame.addUpdater((frame) => frame.moveTo(car))` | The camera follows an object. `clearUpdaters()` stops it. |
 | `m.Restore(s.camera.frame)` | The full picture. |
 
@@ -137,8 +137,7 @@ The zoomed camera shows a small part of the picture a second time, larger, and t
 | `s.zoomedDisplay` | The zoomed display: a rectangle that shows this part larger. The default is a square of 3 units in the top right corner. `s.zoomedDisplay.displayFrame` is its border. |
 
 ```ts
-s.zoomedDisplay.stretchToFitWidth(4).stretchToFitHeight(3).toCorner(m.UR); // the size and the place of the zoomed display
-s.zoomedCamera.frame.stretchToFitWidth(1).stretchToFitHeight(0.75).moveTo(valve); // the small frame goes on the valve
+s.zoomedCamera.frame.replace(s.zoomedDisplay, { stretch: true }).scale(0.3).moveTo(valve); // 0.3 times the size of the zoomed display
 s.activateZooming({ animate: true }); // show the two rectangles
 s.play(s.zoomedCamera.frame.animate.moveTo(pump)); // the zoomed display now shows the pump
 s.play(m.FadeOut(s.zoomedDisplay, s.zoomedCamera.frame)); // remove the two rectangles
@@ -147,12 +146,13 @@ s.play(m.FadeOut(s.zoomedDisplay, s.zoomedCamera.frame)); // remove the two rect
 | Call | What it does |
 | --- | --- |
 | `s.activateZooming({ animate })` | Shows the two rectangles, in front of the other objects. With `animate: true`, the small frame first goes from the edges of the screen to the part. Then the zoomed display comes out of it. |
+| `s.zoomedCamera.autoZoom(parts, { margin, onlyMobjectsInFrame, animate })` | The small frame goes to one object or a list, as small as holds all of them. The options are those of `s.camera.autoZoom`. |
 | `s.getZoomInAnimation({ runTime })`, `s.getZoomedDisplayPopOutAnimation({ runTime })` | These two animations, for your own `s.play`. |
 | `s.getZoomFactor()` | The height of the small frame divided by the height of the zoomed display. |
 
-- The two rectangles are ordinary objects: you can move, scale, colour and read them. Set their sizes before `activateZooming`.
-- Give the two the same proportions. If not, the zoomed display stretches the part.
-- The zoomed display shows the objects of the picture. It does not show the two rectangles, or an object in screen space.
+- The two rectangles are ordinary objects: you can move, scale, colour and read them. For another zoomed display, call `stretchToFitWidth`, `stretchToFitHeight` and `toCorner` on it first, before the small frame gets its size from it.
+- `replace(s.zoomedDisplay, { stretch: true })` gives the small frame the proportions of the zoomed display. With other proportions, the zoomed display stretches the part.
+- The zoomed display shows the objects of the picture. The line of the small frame is one of them: it shows at the edge. An object in screen space is not.
 - `s.camera` moves the two rectangles with the picture. They cannot be in screen space: in `s.addFixedInFrameMobjects` they are the error `zoomed-display-fixed`.
 - `aula check` does not read the texts in the zoomed display. A text that is too small in the picture has the finding `layout-tiny`, also when the zoomed display makes it large enough.
 - `aula check` does not say when the zoomed display covers the part that it shows. Look at the stills.
