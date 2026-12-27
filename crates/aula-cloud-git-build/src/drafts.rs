@@ -29,8 +29,14 @@ pub enum By<'a> {
 pub(crate) enum Copied {
     /// Git has no such branch.
     Nothing,
-    /// The row of the draft, and whether it is new.
-    Draft(DraftRow, bool),
+    /// The row of a draft.
+    Draft {
+        row: DraftRow,
+        /// Whether the row is new.
+        new: bool,
+        /// The first line of the message of its head.
+        subject: String,
+    },
     /// Whether a version got its rows, or why the first one with no rows waits.
     Main(Result<bool, String>),
 }
@@ -81,15 +87,14 @@ impl GitBuild {
         let person = person.as_ref().map(PersonId::key);
         if row.is_some() {
             sqlx::query!(
-                "UPDATE drafts SET head = $3, subject = $4, closed_at = $7,
-                   pushed_by = CASE WHEN head = $3 THEN pushed_by ELSE $5 END,
-                   pushed_at = CASE WHEN head = $3 THEN pushed_at ELSE COALESCE($6, now()) END,
-                   closed_by = CASE WHEN $7::TIMESTAMPTZ IS NOT NULL THEN COALESCE($8, closed_by) END
+                "UPDATE drafts SET head = $3, closed_at = $6,
+                   pushed_by = CASE WHEN head = $3 THEN pushed_by ELSE $4 END,
+                   pushed_at = CASE WHEN head = $3 THEN pushed_at ELSE COALESCE($5, now()) END,
+                   closed_by = CASE WHEN $6::TIMESTAMPTZ IS NOT NULL THEN COALESCE($7, closed_by) END
                  WHERE project = $1 AND branch = $2",
                 project.key(),
                 branch,
                 head.commit.as_str(),
-                head.subject,
                 person,
                 time,
                 head.closed,
@@ -102,13 +107,12 @@ impl GitBuild {
             let name = first.as_ref().and_then(|first| first.message.lines().next());
             let name = name.map(str::trim).filter(|name| !name.is_empty()).unwrap_or(branch);
             sqlx::query!(
-                "INSERT INTO drafts (project, branch, name, head, subject, pushed_by, pushed_at, closed_at, closed_by)
-                 VALUES ($1, $2, $3, $4, $5, $6, COALESCE($7, now()), $8, $9)",
+                "INSERT INTO drafts (project, branch, name, head, pushed_by, pushed_at, closed_at, closed_by)
+                 VALUES ($1, $2, $3, $4, $5, COALESCE($6, now()), $7, $8)",
                 project.key(),
                 branch,
                 name,
                 head.commit.as_str(),
-                head.subject,
                 person,
                 time,
                 head.closed,
@@ -123,7 +127,7 @@ impl GitBuild {
         }
         let written = records::draft(change, project, branch).await?;
         let written = written.ok_or_else(|| format!("the draft {branch} has no row"))?;
-        Ok(Copied::Draft(written, row.is_none()))
+        Ok(Copied::Draft { row: written, new: row.is_none(), subject: head.subject })
     }
 
     /// Closes a draft at its head `commit`, or says why git refuses it. Nothing changes when the draft is closed already.
@@ -146,12 +150,14 @@ impl GitBuild {
         Ok(Ok(()))
     }
 
-    /// Starts the build of the head of a draft, when the head has none. `new`: the draft had no row. It gives whether it
+    /// Starts the build of the head of a draft, when the head has none. `subject` is the first line of the
+    /// message of the head. `new`: the draft had no row. It gives whether it
     /// did it, and does not wait for the build. A second call, also at the same time, does nothing.
     pub(crate) async fn first_build(
         &self,
         project: &Unarchived<Project>,
         draft: &DraftRow,
+        subject: &str,
         new: bool,
         by: By<'_>,
     ) -> Result<bool, Failure> {
@@ -187,6 +193,7 @@ impl GitBuild {
             commit: draft.head.clone(),
             n: 1,
         };
-        start(&self.store, order, &draft.subject, by, cause).await
+        let most = self.settings.limits.builds_per_person_per_hour;
+        start(&self.store, order, subject, by, cause, most).await
     }
 }

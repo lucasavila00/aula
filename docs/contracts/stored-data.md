@@ -145,6 +145,7 @@ The number `n` is unique for each project and commit.
 | `builds_project_created_at` | `project`, `created_at` | No |
 | `builds_pushed_by_queued_at` | `pushed_by`, `queued_at` | No |
 | `builds_site` | `site` | No |
+| `builds_active` | `state`, only of the builds that are `queued` or `running` | No |
 
 ### `build_log`
 
@@ -212,7 +213,7 @@ From aula v1, `BuildSite` and `StoredFile` get only new fields that can be absen
 
 ### `drafts`
 
-One row for each draft. A push and a close change the row right after git. `head`, `subject` and `closed_at` are a copy of the [repository](git.md) ([ADR 31](../adr/31-cloud-git-owns-the-work.md#the-copy-of-git-in-postgres)). Only a new `head` changes `pushed_by` and `pushed_at`.
+One row for each draft. A push and a close change the row right after git. `head` and `closed_at` are a copy of the [repository](git.md) ([ADR 31](../adr/31-cloud-git-owns-the-work.md#the-copy-of-git-in-postgres)). Only a new `head` changes `pushed_by` and `pushed_at`.
 
 | Column | Type | Null | Meaning |
 | --- | --- | --- | --- |
@@ -220,7 +221,6 @@ One row for each draft. A push and a close change the row right after git. `head
 | `branch` | `TEXT` | No | `<draft>` |
 | `name` | `TEXT` | No | The name of the draft that people read. The first one is the subject of the first commit of the draft. |
 | `head` | `TEXT` | No | The newest `<commit>` of the draft. |
-| `subject` | `TEXT` | No | The first line of the message of that commit. |
 | `pushed_by` | `TEXT`, foreign key of `people` | Yes | The person who pushed that commit. When the server stopped before it wrote the row of the push, it is the person who had the email of the commit at the next start, or null when nobody had it. |
 | `pushed_at` | `TIMESTAMPTZ` | No | The time of the push of that commit. When the server stopped before it wrote the row of the push, it is the date of the commit. |
 | `closed_at` | `TIMESTAMPTZ` | Yes | The time of the close. A push makes it null. |
@@ -339,8 +339,6 @@ One row: what the [two servers](../adr/46-cloud-server.md#the-calls-between-the-
 | --- | --- | --- | --- |
 | `one` | `BOOLEAN`, primary key | No | Always `true`: the table has one row. |
 | `token` | `TEXT` | No | The token of the requests from the frontend server to the git + build server. Postgres makes it with the table. |
-| `builds_per_person_per_hour` | `BIGINT` | No | The setting `limits.buildsPerPersonPerHour` of the git + build server, which writes it when it starts. It is 0 before the first start. |
-| `builds_at_once` | `BIGINT` | No | The setting `limits.buildsAtOnce`, written in the same way. |
 
 ### `starts`
 

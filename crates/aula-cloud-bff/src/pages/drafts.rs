@@ -387,9 +387,14 @@ pub async fn commit(
         None => versions.first().is_some_and(|version| version.commit == id),
     };
     // The newest commit of the draft, when it is another one.
-    let newest = draft
-        .filter(|_| !is_head)
-        .map(|draft| Squashed { commit: draft.head, subject: draft.subject });
+    let newest = match draft.filter(|_| !is_head) {
+        Some(DraftRow { head, .. }) => {
+            let repository = project.id.repository().clone();
+            let newest = server.git.call(OneCommit { repository, commit: head.clone() }).await?;
+            newest.map(|newest| Squashed { commit: head, subject: newest.subject_and_body().0 })
+        }
+        None => None,
+    };
     let base = base_of(server, &project, &versions, &id).await?;
     let changes = server.changes(&project, &base, said.as_ref(), id.as_str(), |_| None).await?;
     let code_changes =

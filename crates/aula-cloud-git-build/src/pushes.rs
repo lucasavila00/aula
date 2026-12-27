@@ -64,16 +64,16 @@ impl GitBuild {
             .await?;
         let copied = self.copy_from_git(&mut change, project, branch, by).await?;
         change.commit().await?;
-        let (draft, new) = match copied {
+        let (draft, new, subject) = match copied {
             Copied::Nothing => return Ok(Followed::default()),
             Copied::Main(Ok(started)) => return Ok(Followed { started, ..Followed::default() }),
             Copied::Main(Err(why)) => {
                 return Ok(Followed { waits: Some(why), ..Followed::default() });
             }
-            Copied::Draft(draft, new) => (draft, new),
+            Copied::Draft { row, new, subject } => (row, new, subject),
         };
         let started = match self.store.unarchived_now(project).await? {
-            Some(project) => self.first_build(&project, &draft, new, by).await?,
+            Some(project) => self.first_build(&project, &draft, &subject, new, by).await?,
             None => false,
         };
         Ok(Followed { draft: Some(draft), started, waits: None })

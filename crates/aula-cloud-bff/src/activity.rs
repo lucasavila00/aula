@@ -1,6 +1,6 @@
 //! The page of the activity: the actions of persons and agents in the projects. `aula_cloud_store::activity` writes them.
 
-use aula_cloud_contract::{ActivityRow, Page, Visibility};
+use aula_cloud_contract::{ActivityRow, PageAfter, Visibility};
 use aula_cloud_store::activity::{Action, Draft, OnVideo, platform};
 use aula_cloud_store::iso;
 use aula_cloud_store::projects::Project;
@@ -11,7 +11,7 @@ use crate::answer::Failure;
 use crate::levels::Reader;
 use crate::pages::drafts::draft_href;
 use crate::pages::view::project_href;
-use crate::paging::page;
+use crate::paging::{Asked, asked, page_after};
 use crate::server::Server;
 
 /// The most rows that the page shows at a time.
@@ -132,44 +132,51 @@ impl Server {
         &self,
         cursor: Option<&str>,
         reader: Reader,
-    ) -> Result<Result<Page<ActivityRow>, String>, Failure> {
-        let total = sqlx::query_scalar!(
-            r#"WITH actions AS (
-                 SELECT id, ((at AT TIME ZONE 'UTC')::DATE, platform, person, action) AS same FROM activity
-               ), pairs AS (SELECT same, LAG(same) OVER (ORDER BY id) AS before FROM actions)
-               SELECT COUNT(*) AS "count!" FROM pairs WHERE same IS DISTINCT FROM before"#
-        )
-        .fetch_one(&self.store.database)
-        .await?;
-        let mut asked = 0..0;
-        let page = page(cursor, ROWS_OF_PAGE, usize::try_from(total)?, |range| {
-            asked = range;
-            Vec::new()
-        });
-        let page = match page {
-            Ok(page) => page,
+    ) -> Result<Result<PageAfter<ActivityRow>, String>, Failure> {
+        let after = match asked::<i64>(cursor) {
+            Ok(Asked::First) => None,
+            Ok(Asked::After(row)) => Some(row),
+            // The row that is right before that page. `None`: it is the first page.
+            Ok(Asked::Before(row)) => {
+                sqlx::query_scalar!(
+                    r#"WITH actions AS (
+                         SELECT id, ((at AT TIME ZONE 'UTC')::DATE, platform, person, action) AS same
+                         FROM activity WHERE id >= $1
+                       ), pairs AS (SELECT *, LAG(same) OVER (ORDER BY id) AS before FROM actions)
+                       SELECT id FROM pairs WHERE id > $1 AND same IS DISTINCT FROM before
+                       ORDER BY id LIMIT 1 OFFSET $2"#,
+                    row,
+                    i64::try_from(ROWS_OF_PAGE)?,
+                )
+                .fetch_optional(&self.store.database)
+                .await?
+            }
             Err(why) => return Ok(Err(why)),
         };
-        let (count, start) = (i64::try_from(asked.len())?, i64::try_from(asked.start)?);
-        // `run` is the number of the row of an action. The other columns are of its last action.
+        // `run` is the number of the row of an action, and `first` its first action: a new action never changes it, so it
+        // is the key of the row. The other columns are of its last action.
         let rows = sqlx::query!(
             r#"WITH actions AS (
-                 SELECT id, ((at AT TIME ZONE 'UTC')::DATE, platform, person, action) AS same FROM activity
+                 SELECT id, ((at AT TIME ZONE 'UTC')::DATE, platform, person, action) AS same
+                 FROM activity WHERE $1::BIGINT IS NULL OR id < $1
                ), pairs AS (SELECT *, LAG(same) OVER (ORDER BY id) AS before FROM actions),
                runs AS (
                  SELECT id, COUNT(*) FILTER (WHERE same IS DISTINCT FROM before) OVER (ORDER BY id) AS run FROM pairs
-               ), rows AS (SELECT MAX(id) AS id, COUNT(*) AS times FROM runs GROUP BY run)
-               SELECT at, email, platform, action AS "action: Json<Action>", times AS "times!"
+               ), rows AS (
+                 SELECT MIN(id) AS first, MAX(id) AS id, COUNT(*) AS times FROM runs GROUP BY run
+               )
+               SELECT first AS "first!", at, email, platform, action AS "action: Json<Action>", times AS "times!"
                FROM rows JOIN activity USING (id) JOIN people ON people.id = person
-               ORDER BY activity.id DESC LIMIT $1 OFFSET $2"#,
-            count,
-            start,
+               ORDER BY activity.id DESC LIMIT $2"#,
+            after,
+            i64::try_from(ROWS_OF_PAGE + 1)?,
         )
         .fetch_all(&self.store.database)
         .await?;
+        let page = page_after(rows, ROWS_OF_PAGE, after.as_ref(), |row| row.first);
         let projects = self.readable_projects(reader).await?;
         let mut items = Vec::new();
-        for row in rows {
+        for row in page.items {
             let Json(action) = row.action;
             items.push(ActivityRow {
                 href: self.href_of(&action, &projects).await?,
@@ -180,7 +187,11 @@ impl Server {
                 time: iso(row.at),
             });
         }
-        Ok(Ok(Page { items, ..page }))
+        Ok(Ok(PageAfter {
+            items,
+            previous_cursor: page.previous_cursor,
+            next_cursor: page.next_cursor,
+        }))
     }
 
     /// The link of what an action names, if it is still there. `projects` are those that the person can read.

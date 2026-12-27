@@ -647,11 +647,8 @@ const endedOf = (rows: readonly ListedBuild[]): readonly ListedBuild[] => rows.f
 /** The first page of a list, with `size` builds on a page. */
 const pageOf = (rows: readonly ListedBuild[], size: number): BuildsProps["builds"] => ({
   items: rows.slice(0, size),
-  total: rows.length,
-  start: 0,
-  size,
   previousCursor: null,
-  nextCursor: rows.length > size ? String(size) : null,
+  nextCursor: rows.length > size ? `after:${rows[size - 1]?.id ?? ""}` : null,
 });
 
 type Bar = BuildProps["bar"];

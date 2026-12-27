@@ -1,0 +1,20 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE drafts SET head = $3, closed_at = $6,\n                   pushed_by = CASE WHEN head = $3 THEN pushed_by ELSE $4 END,\n                   pushed_at = CASE WHEN head = $3 THEN pushed_at ELSE COALESCE($5, now()) END,\n                   closed_by = CASE WHEN $6::TIMESTAMPTZ IS NOT NULL THEN COALESCE($7, closed_by) END\n                 WHERE project = $1 AND branch = $2",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Timestamptz",
+        "Timestamptz",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "a83f4881c2cd1088b08c0599cd198aec12b15fc1fed31bafb92c0f0654df2773"
+}

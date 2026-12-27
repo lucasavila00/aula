@@ -1,0 +1,21 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO drafts (project, branch, name, head, pushed_by, pushed_at, closed_at, closed_by)\n                 VALUES ($1, $2, $3, $4, $5, COALESCE($6, now()), $7, $8)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Timestamptz",
+        "Timestamptz",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "52b378e8822e14981d7722c7e0f595c5c24205687b6c8da3dd35940af0821056"
+}

@@ -120,6 +120,8 @@ CREATE UNIQUE INDEX builds_commit_n ON builds (project, "commit", n);
 CREATE INDEX builds_project_created_at ON builds (project, created_at);
 CREATE INDEX builds_pushed_by_queued_at ON builds (pushed_by, queued_at);
 CREATE INDEX builds_site ON builds (site);
+-- The queue: the builds that wait or run.
+CREATE INDEX builds_active ON builds (state) WHERE state IN ('queued', 'running');
 
 -- The logs of the builds: a row for each line. A row never changes.
 CREATE TABLE build_log (
@@ -182,9 +184,8 @@ CREATE TABLE drafts (
   project TEXT NOT NULL REFERENCES projects (id),
   branch TEXT NOT NULL,
   name TEXT NOT NULL,
-  -- The newest commit, and the first line of its message.
+  -- The newest commit.
   head TEXT NOT NULL,
-  subject TEXT NOT NULL,
   -- The person who pushed the head. NULL: the push lost its row, and nobody had the email of the commit.
   pushed_by TEXT REFERENCES people (id),
   -- The time of the push of the head, or of its commit when the push lost its row.
@@ -289,15 +290,11 @@ CREATE TABLE draft_messages (
 );
 CREATE INDEX draft_messages_thread ON draft_messages (thread);
 
--- One row: what the two servers must know of each other. The git + build server writes its limits here when it starts, so
--- they are in the settings of one server only.
+-- One row: what the two servers must know of each other.
 CREATE TABLE s2s (
   one BOOLEAN PRIMARY KEY DEFAULT TRUE CHECK (one),
   -- The token of the requests from the frontend server to the git + build server. Each server reads it when it starts.
-  token TEXT NOT NULL DEFAULT replace(gen_random_uuid()::TEXT || gen_random_uuid()::TEXT, '-', ''),
-  -- `limits` of the settings of the git + build server. 0: it did not start yet.
-  builds_per_person_per_hour BIGINT NOT NULL DEFAULT 0,
-  builds_at_once BIGINT NOT NULL DEFAULT 0
+  token TEXT NOT NULL DEFAULT replace(gen_random_uuid()::TEXT || gen_random_uuid()::TEXT, '-', '')
 );
 INSERT INTO s2s DEFAULT VALUES;
 
