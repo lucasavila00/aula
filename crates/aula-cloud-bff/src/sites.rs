@@ -6,7 +6,7 @@ use std::sync::Arc;
 
 use aula_cloud_store::bucket::Object;
 use aula_cloud_store::projects::ProjectId;
-use aula_cloud_store::records::{Build, current};
+use aula_cloud_store::records::current;
 use aula_cloud_store::stored::{BuildResult, RESULTS, SITES, SiteFile};
 use aula_contract::{PLAYS, PlayFile, SiteVideo, SnapshotVideo, Starts, StoredFile, TEXTS};
 use futures_util::{StreamExt as _, TryStreamExt as _, stream};
@@ -102,9 +102,9 @@ impl Server {
         })
     }
 
-    /// The result of a build. `None`: it did not end.
-    pub async fn result(&self, build: &Build) -> Result<Option<BuildResult>, Failure> {
-        Ok(match &build.result {
+    /// The result of a job, with the hash that its row has. `None`: the job did not end.
+    pub async fn result(&self, hash: Option<&str>) -> Result<Option<BuildResult>, Failure> {
+        Ok(match hash {
             Some(result) => Some(self.named(RESULTS, result).await?),
             None => None,
         })

@@ -867,34 +867,16 @@ function NewerCommit({
   );
 }
 
-/** The banner of a draft or of a version whose commit has no build, with Retry when the commit can get one. */
+/** The banner of a draft or of a version whose commit has no build. */
 function NoBuildBanner({
-  capabilities,
   title,
-  org,
-  address,
-  commit,
-  retryable,
   children,
 }: {
-  readonly capabilities: Capabilities<CloudInertiaCapability>;
   readonly title: string;
-  readonly org: string;
-  readonly address: string;
-  readonly commit: string;
-  readonly retryable: boolean;
   readonly children?: ReactNode | null | undefined;
 }) {
-  const { url } = usePage();
   return (
-    <StateBanner
-      tone="default"
-      action={
-        retryable && (
-          <RetryButton capabilities={capabilities} org={org} address={address} commit={commit} back={url} size="sm" />
-        )
-      }
-    >
+    <StateBanner tone="default">
       <span className={`font-medium ${TONE_COLOR.default}`}>{title}</span>.{children}
     </StateBanner>
   );
@@ -1054,8 +1036,6 @@ function HeadBanner({
   capabilities,
   org,
   address,
-  commit,
-  retryable,
   check,
   current,
   videos,
@@ -1064,8 +1044,6 @@ function HeadBanner({
   capabilities: Capabilities<CloudInertiaCapability>;
   org: string;
   address: string;
-  commit: string;
-  retryable: boolean;
   check: BranchProps["check"];
   current: TabVideos | null | undefined;
   videos: boolean;
@@ -1099,20 +1077,7 @@ function HeadBanner({
         .
       </>
     ) : null;
-  if (check == null) {
-    return (
-      <NoBuildBanner
-        capabilities={capabilities}
-        title="The newest push has no build"
-        org={org}
-        address={address}
-        commit={commit}
-        retryable={retryable}
-      >
-        {below}
-      </NoBuildBanner>
-    );
-  }
+  if (check == null) return <NoBuildBanner title="The newest push has no build">{below}</NoBuildBanner>;
   return (
     <StateBanner tone={tone} building={building}>
       <InertiaLink
@@ -1217,7 +1182,6 @@ export function Branch({
   version,
   check,
   errors,
-  retryable,
   builds,
   commits,
   commitCount,
@@ -1334,7 +1298,7 @@ export function Branch({
           <DraftErrors
             capabilities={capabilities}
             archived={bar.archived}
-            build={{ ...check, id: `${address}@${check.commit}/${String(check.n)}`, org, address, branch }}
+            build={{ ...check, org, address, branch }}
             errors={errors}
           />
         )}
@@ -1344,8 +1308,6 @@ export function Branch({
             capabilities={capabilities}
             org={org}
             address={address}
-            commit={commit}
-            retryable={retryable}
             check={check}
             current={current}
             videos={view === "videos"}
@@ -1539,7 +1501,7 @@ export function Commit({
   base,
   codeChanges,
   info,
-  retryable,
+  retryJob,
 }: CommitProps & { readonly capabilities: Capabilities<CloudShellCapability | CalendarCapability> }) {
   // The body of a commit of main is the trailers of its version: ids, for code mode. Its line `Aula:` is
   // in Info.
@@ -1639,14 +1601,7 @@ export function Commit({
         <NewerCommit capabilities={capabilities} org={org} address={address} newest={newest} />
       )}
       {bar.codeMode && (
-        <CommitBuilds
-          capabilities={capabilities}
-          org={org}
-          address={address}
-          commit={hash}
-          builds={commit.builds}
-          retryable={retryable}
-        />
+        <CommitBuilds capabilities={capabilities} org={org} builds={commit.builds} retryJob={retryJob} />
       )}
       <VideoChanges
         capabilities={capabilities}
@@ -2174,7 +2129,7 @@ export function Build({
   info,
   newSentences,
   newCharacters,
-  retryable,
+  retryJob,
 }: BuildProps & { readonly capabilities: Capabilities<CloudShellCapability | HttpCapability | CalendarCapability> }) {
   const { codeMode } = bar;
   const { state, org, address, commit } = build;
@@ -2219,15 +2174,13 @@ export function Build({
                 })}
               />
             ) : (
-              retryable && (
-                <RetryButton capabilities={capabilities} org={org} address={address} commit={commit} size="sm" />
-              )
+              retryJob != null && <RetryButton capabilities={capabilities} org={org} job={retryJob} size="sm" />
             )}
             {(codeMode || info != null) && (
               <InfoMenu name={`the build of ${name}`} info={info} app={bar.about.version}>
                 {codeMode && (
                   <>
-                    <DropdownMenu.Item onClick={() => copy(build.id)}>Copy the build id</DropdownMenu.Item>
+                    <DropdownMenu.Item onClick={() => copy(String(build.job))}>Copy the job number</DropdownMenu.Item>
                     <DropdownMenu.Item onClick={() => copy(commit)}>Copy the commit hash</DropdownMenu.Item>
                   </>
                 )}
@@ -2321,10 +2274,10 @@ export function Build({
         <OlderBuild capabilities={capabilities} build={build} attempts={attempts.length} newest={newest} />
       )}
       {codeMode ? (
-        <BuildReport key={build.id} capabilities={capabilities} build={build} errors={errors} warnings={warnings} />
+        <BuildReport key={build.job} capabilities={capabilities} build={build} errors={errors} warnings={warnings} />
       ) : (
         <Annotations
-          key={build.id}
+          key={build.job}
           capabilities={capabilities}
           build={build}
           codeMode={false}
@@ -2665,7 +2618,6 @@ export function Version({
   commits,
   commitCount,
   builds,
-  retryable,
   current,
   changes,
   base,
@@ -2734,16 +2686,7 @@ export function Version({
               <span className={`font-medium ${TONE_COLOR.default}`}>Building this version</span>.
             </StateBanner>
           )}
-          {check == null && (
-            <NoBuildBanner
-              capabilities={capabilities}
-              title="This version has no build"
-              org={org}
-              address={address}
-              commit={version.commit}
-              retryable={retryable}
-            />
-          )}
+          {check == null && <NoBuildBanner title="This version has no build" />}
           {view === "videos" ? (
             <VideoList
               capabilities={capabilities}

@@ -12,10 +12,9 @@
 //! | `bucket` | The files that never change: all that a build makes, and the files of the web app |
 //! | `orgs` | The ids and the addresses of the organizations |
 //! | `projects`, `people`, `records` | The rows of the projects, the builds, the drafts and the versions |
-//! | `jobs` | The rows of the queue |
-//! | `new_build` | A new build with its job, and the hourly limit of a person |
-//! | `log`, `stored` | The log of a job, and the other files of a build in the bucket |
-//! | `exports` | The id and the file of an MP4 file of a video |
+//! | `jobs` | The jobs: ask, stop, retry, move to top, and the hourly limit of a person |
+//! | `log`, `stored` | The log of a job, its result file, and the other files of a build in the bucket |
+//! | `exports` | The options of an MP4 file of a video, and its place in the bucket |
 //! | `activity` | The row of an action of a person or an agent |
 //! | `players` | The keys of the player of each aula version |
 //!
@@ -57,7 +56,6 @@ pub mod database;
 pub mod exports;
 pub mod jobs;
 pub mod log;
-pub mod new_build;
 pub mod orgs;
 pub mod people;
 pub mod players;

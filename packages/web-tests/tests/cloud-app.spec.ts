@@ -303,6 +303,7 @@ test("a reload in the background that fails changes nothing on the page, and the
 }) => {
   const path = "/acme/projects/demo-videos/drafts/building";
   let check: BranchProps["check"] = {
+    job: 1239,
     commit: branchChanges.commit,
     n: 1,
     state: "running",
@@ -491,7 +492,7 @@ test("the log of a build: a request that fails changes nothing, and an error of 
     bar: codeFileWriter.bar,
     head: { title: "Build of Add the docs page · Demo videos · aula-cloud", description: null },
     build: {
-      id: `demo-videos@${commit}/1`,
+      job: 1240,
       org: "acme",
       address: "demo-videos",
       projectName: "Demo videos",
@@ -528,7 +529,7 @@ test("the log of a build: a request that fails changes nothing, and an error of 
     name: "Add the docs page",
     subject: "Add the docs page",
     attempts: [],
-    retryable: false,
+    retryJob: null,
   };
   /** The parts of the log, by the place where they start. The build ends when the page has the second one. */
   const parts: Record<string, BuildLog["lines"]> = {

@@ -4,22 +4,20 @@
 //! Publish and Close can be refused because the page is old: the page of the draft then says why.
 
 use aula_cloud_contract::{
-    ArchiveProject, BranchPath, BuildAction, BuildPath, COMMIT_VIDEO, CloseDraft, CloseIssue,
-    CreateProject, NameErrors, PROJECT, ProjectPath, PublishDraft, RenameDraft, RenameProject,
-    RestartBuild, RetryBuild, SetCodeMode, SetLevel, SetShowArchived, SetVisibility, ShowActivity,
-    ShowBuilds, ShowClosedIssues, ShowCommits, ShowNarrationUrls, ShowPeople, ShowProjects,
-    ShowWarnings, StartThread, TextErrors, ThreadChange, VideoQuery, WATCH, WriteIssue,
-    WriteMessage, is_page,
+    ArchiveProject, BranchPath, BuildPath, COMMIT_VIDEO, CloseDraft, CloseIssue, CreateProject,
+    JobAction, JobAgain, NameErrors, PROJECT, ProjectPath, PublishDraft, RenameDraft,
+    RenameProject, SetCodeMode, SetLevel, SetShowArchived, SetVisibility, ShowActivity, ShowBuilds,
+    ShowClosedIssues, ShowCommits, ShowNarrationUrls, ShowPeople, ShowProjects, ShowWarnings,
+    StartThread, TextErrors, ThreadChange, VideoQuery, WATCH, WriteIssue, WriteMessage, is_page,
 };
-use aula_cloud_s2s_contract::{CommitId, NoBuild};
+use aula_cloud_s2s_contract::CommitId;
 use aula_cloud_store::activity::Actor;
-use aula_cloud_store::jobs::JobId;
 use aula_cloud_store::projects::{Address, Owner, Project, ProjectId};
 use aula_inertia::{Reply, Request, failure, page_again, page_at, page_here, redirect};
 use axum::http::{HeaderMap, StatusCode};
 
 use super::activity::activity_page;
-use super::builds::{at, build_page, builds_page, project_builds_page};
+use super::builds::{build_page, builds_page, project_builds_page};
 use super::changes::version_at;
 use super::drafts::{commits_page, draft_href, draft_page};
 use super::listed::home_page;
@@ -29,11 +27,10 @@ use super::video::{VideoAt, VideoLink, no_video, video_page};
 use super::view::{View, drafts_href, home, missing, path_of};
 use super::{Visitor, WebApp, closed_home};
 use crate::answer::Failure;
-use crate::builds;
 use crate::issues::{ClosedPage, NewIssue, WrittenText};
+use crate::jobs::ReadJob;
 use crate::levels::Allowed;
 use crate::records::clean_name;
-use crate::server::Server;
 use crate::threads::{NO_MESSAGE, Write};
 
 fn bad(message: &str) -> Reply {
@@ -434,84 +431,73 @@ pub async fn set_level(
     Ok(page_at(&aula_cloud_contract::PEOPLE, &view.org(), &(), &page))
 }
 
-/// Builds a commit again, or makes the first build of a commit that has none.
-pub async fn retry(app: WebApp, view: View, _: Request, body: RetryBuild) -> Result<Reply, Reply> {
-    let RetryBuild { address, commit, back } = body;
-    let server = &app.server;
-    let project = view.unarchived(&address).await?;
-    let back = back.map(|back| page_of(&app, &back)).transpose()?;
-    let next = builds::retry(server, &project, &commit, Actor::web(&view.member.person.id)).await?;
-    let next = next.map_err(|refused| {
-        let message = match refused {
-            // The page offers Retry only when it is possible: this page is old.
-            NoBuild::Old(_) => "this build cannot run again now: load its page again".to_owned(),
-            NoBuild::Draft(why) => why,
-        };
-        failure(StatusCode::CONFLICT, message)
-    })?;
-    started(server, &project, commit, &next, back).await
+/// The job with the number `number`, when the person can read its project.
+async fn job_of(view: &View, number: i64) -> Result<ReadJob, Reply> {
+    view.server.job(number, &[view.member.in_web_app()]).await?.map_err(missing)
 }
 
-/// The page `back`, or the page of the new build `next`. The build runs now: each page loads again until it ends.
-async fn started(
-    server: &Server,
-    project: &Project,
-    commit: String,
-    next: &JobId,
-    back: Option<String>,
-) -> Result<Reply, Reply> {
-    if let Some(back) = back {
-        return Ok(redirect(back));
-    }
-    let build = server.store.build(next).await?.ok_or_else(|| missing("not found"))?;
-    let path = BuildPath {
-        org: project.org.to_string(),
-        address: project.address.to_string(),
-        commit,
-        n: build.n,
-    };
-    Ok(redirect(aula_cloud_contract::BUILD.href(&path, &())))
-}
-
-/// Stops a build, also of an archived project: it has a place in the queue.
-pub async fn stop(app: WebApp, view: View, _: Request, body: BuildAction) -> Result<Reply, Reply> {
-    let BuildAction { address, commit, n, back } = body;
-    let back = page_of(&app, &back)?;
-    let (_, build) = at(&view, &BuildPath { org: view.org().org, address, commit, n }).await?;
-    builds::stop(&app.server, &build, Actor::web(&view.member.person.id)).await?;
+/// Stops a job, also of an archived project: it has a place in the queue.
+pub async fn stop(app: WebApp, view: View, _: Request, body: JobAction) -> Result<Reply, Reply> {
+    let back = page_of(&app, &body.back)?;
+    let ReadJob { job, .. } = job_of(&view, body.job).await?;
+    app.server.store.stop(&job, Actor::web(&view.member.person.id)).await.map_err(Failure::from)?;
     Ok(redirect(back))
 }
 
-/// Puts a build that waits at the top of the queue, also of an archived project.
+/// Puts a job that waits at the top of the queue, also of an archived project.
 pub async fn move_to_top(
     app: WebApp,
     view: View,
     _: Request,
-    body: BuildAction,
+    body: JobAction,
 ) -> Result<Reply, Reply> {
-    let BuildAction { address, commit, n, back } = body;
-    let back = page_of(&app, &back)?;
-    let (_, build) = at(&view, &BuildPath { org: view.org().org, address, commit, n }).await?;
-    builds::move_to_top(&app.server, &build, Actor::web(&view.member.person.id)).await?;
+    let back = page_of(&app, &body.back)?;
+    let ReadJob { job, .. } = job_of(&view, body.job).await?;
+    app.server
+        .store
+        .move_to_top(&job, Actor::web(&view.member.person.id))
+        .await
+        .map_err(Failure::from)?;
     Ok(redirect(back))
 }
 
-/// Stops a build, and starts the next one of its commit.
-pub async fn restart(
-    app: WebApp,
-    view: View,
-    _: Request,
-    body: RestartBuild,
-) -> Result<Reply, Reply> {
-    let RestartBuild { address, commit, n, back } = body;
-    let project = view.unarchived(&address).await?;
-    let back = back.map(|back| page_of(&app, &back)).transpose()?;
-    let (_, build) =
-        at(&view, &BuildPath { org: view.org().org, address, commit: commit.clone(), n }).await?;
+/// Does the work of a job again.
+pub async fn retry(app: WebApp, view: View, _: Request, body: JobAgain) -> Result<Reply, Reply> {
+    again(&app, &view, body, false).await
+}
+
+/// Stops a job, and does its work again.
+pub async fn restart(app: WebApp, view: View, _: Request, body: JobAgain) -> Result<Reply, Reply> {
+    again(&app, &view, body, true).await
+}
+
+/// Retry, or Restart when `stops`. It shows the page `back`, or the page of the new job. The job runs now: each page loads
+/// again until it ends.
+async fn again(app: &WebApp, view: &View, body: JobAgain, stops: bool) -> Result<Reply, Reply> {
+    let server = &app.server;
+    let back = body.back.map(|back| page_of(app, &back)).transpose()?;
+    let found = job_of(view, body.job).await?;
+    let project = found.unarchived().map_err(|why| failure(StatusCode::FORBIDDEN, why))?;
     let by = Actor::web(&view.member.person.id);
-    let next = builds::restart(&app.server, &project, &build, by).await?;
+    let most = server.settings.limits.builds_per_person_per_hour;
+    let next = if stops {
+        server.store.restart(&project, &found.job, by, most).await.map_err(Failure::from)?
+    } else {
+        server.store.retry(&project, &found.job, by, most).await.map_err(Failure::from)?
+    };
     let next = next.map_err(|why| failure(StatusCode::CONFLICT, why))?;
-    started(&app.server, &project, commit, &next, back).await
+    Ok(redirect(match back {
+        Some(back) => back,
+        None => {
+            let job = server
+                .store
+                .job(next)
+                .await
+                .map_err(Failure::from)?
+                .ok_or_else(|| missing("not found"))?;
+            server.job_href(&project, &job).await?
+        }
+    }))
 }
 
 /// Closes a draft at its head. The page of the draft shows why it cannot.

@@ -72,8 +72,8 @@ A person signs in to open these links. [Three of the pages](#with-no-sign-in) al
 | `P/commits/<branch>`, `P/commit/<commit>`                                 | Branch history and one commit                                             |
 | `P/commit/<commit>/videos/<video>`                                        | A video of the latest passed build of a commit                            |
 | `P/history`, `P/history/<version>`, `P/history/<version>/changes/<video>` | Published versions, one version and its changes to a video                |
-| `P/downloads`                                                             | The MP4 files that people asked for. `?video=<video>` shows those of one video, and `?file=<id>` shows one. |
-| `P/downloads/<id>`                                                        | One MP4 file. An agent gives [a link with no sign-in](#the-link-of-an-mp4-file). |
+| `P/downloads`                                                             | The MP4 files that people asked for. `?video=<video>` shows those of one video, and `?file=<job>` shows that of one [job](stored-data.md#jobs). |
+| `P/downloads/<job>`                                                       | One MP4 file. An agent gives [a link with no sign-in](#the-link-of-an-mp4-file). |
 | `P/settings`                                                              | The name, the address and the visibility of a project, and its archive. An archived project has no such page |
 | `P/tree`, `P/tree/<ref>/<path>`, `P/blob/<ref>/<path>`                    | Source tree, folder and file. Omit the folder path for the root of a ref. |
 | `<org>/activity`                                                               | The actions in all projects.                                              |

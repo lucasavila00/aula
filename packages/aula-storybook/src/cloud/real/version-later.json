@@ -31,6 +31,7 @@
   "org": "acme",
   "address": "test123",
   "check": {
+    "job": 1240,
     "commit": "e2a7c41b98d03f65a1c27e8b4d90f3a6c5b18e72",
     "n": 1,
     "state": "passed",
@@ -40,7 +41,6 @@
   "commits": [],
   "commitCount": 1,
   "builds": [],
-  "retryable": false,
   "version": {
     "number": 2,
     "title": "Narration: one place for the videos",

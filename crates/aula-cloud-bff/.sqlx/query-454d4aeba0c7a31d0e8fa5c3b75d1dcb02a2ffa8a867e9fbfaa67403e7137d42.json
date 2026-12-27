@@ -1,12 +1,12 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT id AS \"id: aula_cloud_store::jobs::JobId\", project AS \"project: aula_cloud_store::projects::ProjectId\", branch, \"commit\", subject,\n                 (SELECT number FROM versions WHERE versions.project = jobs.project\n                   AND versions.\"commit\" = builds.\"commit\" AND builds.branch = 'main') AS version, n,\n                 state AS \"state: aula_cloud_store::records::StateColumn\",\n                 CASE WHEN state = 'queued' THEN (SELECT place FROM (\n                   SELECT id, ROW_NUMBER() OVER (ORDER BY moved_at DESC NULLS LAST, queued_at, id) AS place\n                   FROM jobs WHERE state = 'queued'\n                 ) AS waiting WHERE waiting.id = jobs.id) END AS place, step, site, result, error, warnings,\n                 new_sentences, new_characters,\n                 (SELECT email FROM people WHERE people.id = asked_by) AS \"person!\",\n                 platform, created_at, started_at, ended_at,\n                 (SELECT email FROM people WHERE people.id = stopped_by) AS stopped_by FROM builds JOIN jobs ON jobs.id = builds.job WHERE (project = $1\n                 OR ($1 IS NULL AND state NOT IN ('queued', 'running')\n                   AND project IN (SELECT id FROM projects WHERE org = $4 AND archived_at IS NULL)))\n                 AND n = (SELECT MAX(other.n) FROM builds AS other JOIN jobs AS its ON its.id = other.job\n                   WHERE its.project = jobs.project AND other.\"commit\" = builds.\"commit\")\n                 AND ($2::TEXT IS NULL\n                   OR (created_at, id) < (SELECT created_at, id FROM jobs WHERE id = $2))\n               ORDER BY created_at DESC, id DESC LIMIT $3",
+  "query": "SELECT id AS \"id: aula_cloud_store::jobs::JobId\", project AS \"project: aula_cloud_store::projects::ProjectId\", branch, \"commit\", subject,\n                 (SELECT number FROM versions WHERE versions.project = jobs.project\n                   AND versions.\"commit\" = builds.\"commit\" AND builds.branch = 'main') AS version, n,\n                 state AS \"state: aula_cloud_store::records::StateColumn\",\n                 CASE WHEN state = 'queued' THEN (SELECT place FROM (\n                   SELECT id, ROW_NUMBER() OVER (ORDER BY moved_at DESC NULLS LAST, queued_at, id) AS place\n                   FROM jobs WHERE state = 'queued'\n                 ) AS waiting WHERE waiting.id = jobs.id) END AS place, step, site, result, error, warnings,\n                 new_sentences, new_characters,\n                 (SELECT email FROM people WHERE people.id = asked_by) AS \"person!\",\n                 platform, created_at, started_at, ended_at,\n                 (SELECT email FROM people WHERE people.id = stopped_by) AS stopped_by FROM builds JOIN jobs ON jobs.id = builds.job WHERE (project = $1\n                 OR ($1 IS NULL AND state NOT IN ('queued', 'running')\n                   AND project IN (SELECT id FROM projects WHERE org = $4 AND archived_at IS NULL)))\n                 AND n = (SELECT MAX(other.n) FROM builds AS other JOIN jobs AS its ON its.id = other.job\n                   WHERE its.project = jobs.project AND other.\"commit\" = builds.\"commit\")\n                 AND ($2::BIGINT IS NULL OR id < $2)\n               ORDER BY id DESC LIMIT $3",
   "describe": {
     "columns": [
       {
         "ordinal": 0,
         "name": "id: aula_cloud_store::jobs::JobId",
-        "type_info": "Text",
+        "type_info": "Int8",
         "origin": {
           "Table": {
             "table": "jobs",
@@ -120,7 +120,7 @@
         "type_info": "Text",
         "origin": {
           "Table": {
-            "table": "builds",
+            "table": "jobs",
             "name": "result"
           }
         }
@@ -142,7 +142,7 @@
         "type_info": "Int8",
         "origin": {
           "Table": {
-            "table": "builds",
+            "table": "jobs",
             "name": "warnings"
           }
         }
@@ -229,7 +229,7 @@
     "parameters": {
       "Left": [
         "Text",
-        "Text",
+        "Int8",
         "Int8",
         "Text"
       ]
@@ -259,5 +259,5 @@
       null
     ]
   },
-  "hash": "249fec300a2dd9261516d307379640b5e1aa3e180ea810639a61112a9b68a8f5"
+  "hash": "454d4aeba0c7a31d0e8fa5c3b75d1dcb02a2ffa8a867e9fbfaa67403e7137d42"
 }

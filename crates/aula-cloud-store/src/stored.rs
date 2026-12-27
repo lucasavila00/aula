@@ -16,13 +16,13 @@ pub const RESULTS: &str = "results";
 /// The folder of the sites: a [`SiteFile`] for each file.
 pub const SITES: &str = "sites";
 
-/// `results/<hash>`: why a build has no site, the warnings of its check, and the time of each step that ran.
+/// `results/<hash>`: why a job did not pass, the warnings of a build, and the time of each step that ran.
 #[derive(Debug, Deserialize, Serialize)]
 pub struct BuildResult {
-    /// Why the build has no site: the errors of its check, or one error with the text of the step that ended it. A build that
-    /// passed has none.
+    /// Why the job did not pass: the errors of the check of a build, or one error with the text of the step that ended the job.
+    /// A job that passed has none.
     pub errors: Vec<Finding>,
-    /// `warnings` of `build.json`. It is empty when the build has none.
+    /// `warnings` of `build.json`. It is empty when the job has none.
     pub warnings: Vec<Finding>,
     /// The steps that ran, in order.
     pub steps: Vec<StepTime>,
@@ -38,7 +38,7 @@ pub struct StepTime {
 }
 
 impl BuildResult {
-    /// Writes the file, and gives its hash. The part that ends a build calls it before it writes the row.
+    /// Writes the file, and gives its hash. The part that ends a job calls it before it writes the row.
     ///
     /// # Errors
     ///

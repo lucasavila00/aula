@@ -4,11 +4,10 @@ use std::path::Path;
 use std::sync::Arc;
 
 use aula_cloud_build::{BuildFailure, ExportOptions, export, program};
-use aula_cloud_contract::BuildState;
 use aula_cloud_store::Failure;
 use aula_cloud_store::bucket::{Bucket, Object};
-use aula_cloud_store::exports::ExportId;
-use aula_cloud_store::jobs::JobId;
+use aula_cloud_store::exports::{self, Options};
+use aula_cloud_store::jobs::{ExportWork, Job, JobId};
 use aula_cloud_store::stored::{SITES, SiteFile, file_key};
 use aula_contract::{PLAYS, PlayFile, VIDEO_FILE};
 use aula_diagnostic::causes;
@@ -23,16 +22,16 @@ use crate::steps::Steps;
 /// How many files of the video come from the bucket at the same time.
 const AT_ONCE: usize = 16;
 
-/// A job of the kind export.
-pub struct ExportJob {
-    id: ExportId,
+/// The work of an export.
+pub struct Exporting {
+    id: JobId,
     /// The hash of the site file of its build.
     site: String,
     video: String,
     narrator: String,
     height: i64,
     fps: i64,
-    captions: String,
+    captions: &'static str,
     /// The file, after its work.
     made: Option<Made>,
 }
@@ -46,23 +45,22 @@ struct Made {
     days: i32,
 }
 
-impl ExportJob {
-    /// The export of the job `id`.
-    pub async fn open(database: &PgPool, id: &JobId) -> sqlx::Result<Self> {
-        let export = sqlx::query!(
-            r#"SELECT id AS "id: ExportId", site AS "site!", video, narrator, height, fps, captions
-               FROM exports JOIN builds ON builds.job = build WHERE exports.job = $1"#,
-            id.key(),
+impl Exporting {
+    /// The work of `job`, which makes the file of `export`.
+    pub async fn open(database: &PgPool, job: &Job, export: &ExportWork) -> sqlx::Result<Self> {
+        let site = sqlx::query_scalar!(
+            r#"SELECT site AS "site!" FROM builds WHERE job = $1"#,
+            export.build.key(),
         );
-        let export = export.fetch_one(database).await?;
+        let Options { narrator, height, fps, captions } = &export.options;
         Ok(Self {
-            id: export.id,
-            site: export.site,
-            video: export.video,
-            narrator: export.narrator,
-            height: export.height,
-            fps: export.fps,
-            captions: export.captions,
+            id: job.id,
+            site: site.fetch_one(database).await?,
+            video: export.video.clone(),
+            narrator: narrator.clone(),
+            height: *height,
+            fps: *fps,
+            captions: exports::column(*captions),
             made: None,
         })
     }
@@ -94,7 +92,7 @@ impl ExportJob {
             narrator: &self.narrator,
             height: self.height,
             fps: self.fps,
-            captions: &self.captions,
+            captions: self.captions,
         };
         let mut say = |line: &str| {
             if let Some(percent) = drawn(line) {
@@ -106,7 +104,7 @@ impl ExportJob {
 
         steps.next("store");
         let size = fs::metadata(&film).await?.len();
-        bucket.put_file(&self.id.file(), &film).await.map_err(lost)?;
+        bucket.put_file(&exports::file(self.id), &film).await.map_err(lost)?;
         self.made = Some(Made {
             size: i64::try_from(size).map_err(BuildFailure::stopped)?,
             days: server.settings.limits.export_days.get().into(),
@@ -114,38 +112,17 @@ impl ExportJob {
         Ok(())
     }
 
-    /// Writes the end of the row of `exports`.
-    pub async fn end(
-        &self,
-        change: &mut PgConnection,
-        id: &JobId,
-        state: BuildState,
-    ) -> Result<(), Failure> {
-        // A stop of the server can come after the work.
-        if state == BuildState::Passed
-            && let Some(Made { size, days }) = self.made
-        {
-            sqlx::query!(
-                "UPDATE exports SET size = $1, expires_at = now() + make_interval(days => $2) WHERE job = $3",
-                size,
-                days,
-                id.key(),
-            )
-            .execute(change)
-            .await?;
-        }
-        Ok(())
-    }
-
-    /// The job `next` makes the file, and not the job `id`.
-    pub async fn write_next(
-        change: &mut PgConnection,
-        id: &JobId,
-        next: &JobId,
-    ) -> Result<(), Failure> {
-        sqlx::query!("UPDATE exports SET job = $1 WHERE job = $2", next.key(), id.key())
-            .execute(change)
-            .await?;
+    /// Writes the file in the row of `exports`.
+    pub async fn end(&self, change: &mut PgConnection, id: JobId) -> Result<(), Failure> {
+        let Made { size, days } = self.made.ok_or("an export that passed has no file")?;
+        sqlx::query!(
+            "UPDATE exports SET size = $1, expires_at = now() + make_interval(days => $2) WHERE job = $3",
+            size,
+            days,
+            id.key(),
+        )
+        .execute(change)
+        .await?;
         Ok(())
     }
 }

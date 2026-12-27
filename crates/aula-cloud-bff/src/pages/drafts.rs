@@ -68,11 +68,11 @@ pub fn level_of(project: &Project, branch: &str, name: &str) -> TopBarLevel {
     }
 }
 
-/// Whether the page of a commit offers Retry: its newest build ended and did not pass, or it has none and is the head of a
-/// branch. An archived project takes no build.
-pub fn retryable(project: &Project, builds: &[Build], is_head: bool) -> bool {
-    let possible = newest(builds).map_or(is_head, retries);
-    possible && project.archived.is_none()
+/// The job that the page of a commit offers to retry: that of its newest build, when the build ended and did not pass. An
+/// archived project takes no build.
+pub fn retry_job(project: &Project, builds: &[Build]) -> Option<i64> {
+    let newest = newest(builds).filter(|newest| retries(newest) && project.archived.is_none());
+    newest.map(|newest| newest.id.key())
 }
 
 /// Each draft, the one with the newest push first.
@@ -183,7 +183,9 @@ pub async fn draft_page(
     let (commits, mut listed_builds) =
         view.squashed_commits(&project, &versions, &squashed).await?;
     let errors = match ShownBuild::of(&builds) {
-        ShownBuild::Ended(build) => errors(server.result(build).await?.as_ref()).to_vec(),
+        ShownBuild::Ended(build) => {
+            errors(server.result(build.result.as_deref()).await?.as_ref()).to_vec()
+        }
         ShownBuild::Passed(_) | ShownBuild::Active(_) | ShownBuild::None => Vec::new(),
     };
     listed_builds.sort_by(|a, b| b.build.created_at.cmp(&a.build.created_at));
@@ -200,7 +202,6 @@ pub async fn draft_page(
         version: draft.version.as_ref().map(|(number, _)| *number),
         check: Server::check(&builds),
         errors,
-        retryable: retryable(&project, &builds, true),
         builds: listed_builds,
         commits,
         commit_count: squashed.len(),
@@ -408,8 +409,11 @@ pub async fn commit(
     let mut attempts = Vec::new();
     for (row, build) in View::rows_of(&project, &builds).into_iter().zip(&builds) {
         let ended = build.state != BuildState::Passed && !build.is_active();
-        let errors =
-            if ended { errors(server.result(build).await?.as_ref()).to_vec() } else { Vec::new() };
+        let errors = if ended {
+            errors(server.result(build.result.as_deref()).await?.as_ref()).to_vec()
+        } else {
+            Vec::new()
+        };
         attempts.push(CommitBuild { build: row, errors });
     }
     Ok(CommitProps {
@@ -428,7 +432,7 @@ pub async fn commit(
         base,
         code_changes,
         info: passed.as_ref().map(|passed| info(&passed.site)),
-        retryable: retryable(&project, &builds, is_head),
+        retry_job: retry_job(&project, &builds),
         org: project.org.to_string(),
         address: project.address.to_string(),
     })

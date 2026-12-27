@@ -81,12 +81,10 @@ mod tests {
         let text = text();
         for line in [
             "/log Log Array<Commit>",
-            "/build-head BuildHead { Ok : boolean } | { Err : NoBuild }",
             "/file ReadFile bytes",
             "/ask-speech AskSpeech bytes | SpeechRefusal",
             "aula-email",
             "type CommitId = string;",
-            "type Platform = \"web\" | \"mcp\";",
         ] {
             assert!(text.lines().any(|one| one == line), "{line}: {text}");
         }

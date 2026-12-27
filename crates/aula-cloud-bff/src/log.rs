@@ -9,7 +9,7 @@ use crate::server::Server;
 
 impl Server {
     /// The lines of the log of the build `id` after the line `after`, and the number of the last one.
-    pub async fn log(&self, id: &JobId, after: i64) -> Result<(Vec<LogLine>, i64), Failure> {
+    pub async fn log(&self, id: JobId, after: i64) -> Result<(Vec<LogLine>, i64), Failure> {
         let lines = read(&self.store, id, after).await?;
         let last = lines.last().map_or(after, |line| line.n);
         let lines = lines.into_iter().map(|line| {

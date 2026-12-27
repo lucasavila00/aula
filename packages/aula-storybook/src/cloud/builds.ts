@@ -122,7 +122,7 @@ const ended = (
 };
 const SERVER_STOPPED = ended(
   "stopped",
-  "the build stopped before it ended: the server stopped, or it lost the build. Retry the build.",
+  "the job stopped before it ended: the server stopped, or it lost the job. Retry the job.",
   passedSentence.lines,
   9000,
 );
@@ -516,9 +516,13 @@ const ago = (time: string): string => {
 const later = (time: string, ms: number): string => new window.Date(window.Date.parse(time) + ms).toISOString();
 
 const isActive = ({ state }: Pick<Run, "state">): boolean => state === "queued" || state === "running";
-/** Whether a page shows Retry, for the state of the newest build of its commit. */
-const isRetryable = (state: Run["state"] | null | undefined): boolean =>
-  state == null || state === "failed" || state === "stopped" || state === "refused";
+/** The number of the job of the build `n` of a commit. */
+const jobOf = (hash: string, n: number): number => Number.parseInt(hash.slice(0, 3), 16) * 10 + n;
+/** The job that a page offers to retry: that of the newest build of its commit, when it ended and did not pass. */
+const retryJobOf = ({ hash, runs }: StoryCommit): number | null | undefined => {
+  const state = runs.at(-1)?.state;
+  return state === "failed" || state === "stopped" || state === "refused" ? jobOf(hash, runs.length) : null;
+};
 /** The log of a build: all of it, or until now. */
 const linesOf = (run: Run): readonly RecordedLine[] => {
   const lines = run.recorded?.lines ?? [];
@@ -558,7 +562,7 @@ const millisecondsOf = (run: Run): number | null | undefined => {
 };
 
 const rowOf = (draft: StoryDraft, commit: StoryCommit, run: Run, n: number): BuildRow => ({
-  id: `${ADDRESS}@${commit.hash}/${String(n)}`,
+  job: jobOf(commit.hash, n),
   org: "acme",
   address: ADDRESS,
   projectName: PROJECT_NAME,
@@ -615,7 +619,6 @@ const otherRow = (branch: string, hash: string, at: string, subject: string): Li
     pass(at, passed),
     1,
   ),
-  id: `team-onboarding@${hash}/1`,
   org: "acme",
   address: "team-onboarding",
   projectName: "Team onboarding",
@@ -653,7 +656,7 @@ const endedOf = (rows: readonly ListedBuild[]): readonly ListedBuild[] => rows.f
 const pageOf = (rows: readonly ListedBuild[], size: number): BuildsProps["builds"] => ({
   items: rows.slice(0, size),
   previousCursor: null,
-  nextCursor: rows.length > size ? `after:${rows[size - 1]?.id ?? ""}` : null,
+  nextCursor: rows.length > size ? `after:${rows[size - 1]?.createdAt ?? ""}` : null,
 });
 
 type Bar = BuildProps["bar"];
@@ -780,6 +783,7 @@ const checkOf = ({ hash, runs }: StoryCommit): Check | null | undefined => {
   const { state, recorded } = run;
   const place = state === "queued" ? 1 : null;
   return {
+    job: jobOf(hash, at + 1),
     commit: hash,
     n: at + 1,
     state,
@@ -867,7 +871,7 @@ const attemptPage = ({ draft, commit }: Place, n: number): BuildProps => {
     info: isPassed ? INFO : null,
     newSentences: 0,
     newCharacters: 0,
-    retryable: isRetryable(commit.runs.at(-1)?.state),
+    retryJob: retryJobOf(commit),
   };
 };
 /** The page of the newest build of a commit. */
@@ -906,7 +910,7 @@ const commitPage = (at: Place): CommitProps => {
     codeChanges: codeOf(at, "parent"),
     base: baseOf(draft),
     info: isPassed ? INFO : null,
-    retryable: isRetryable(commit.runs.at(-1)?.state),
+    retryJob: retryJobOf(commit),
   };
 };
 /** Why nobody can publish a draft whose head has this check (`not_publishable` of `aula-cloud-store`). */
@@ -946,7 +950,6 @@ const draftPage = (at: Place): BranchProps => {
     check,
     errors: check == null ? [] : (commit.runs[check.n - 1]?.recorded?.errors ?? []),
     builds: byTime(commits.flatMap((one) => rowsOf(draft, one).map((row) => ({ ...row, subject: one.subject })))),
-    retryable: isRetryable(commit.runs.at(-1)?.state),
     commits: commits.toReversed().map((one) => {
       const { hash, subject, time } = one;
       return { hash, subject, body: "", author, time, check: checkOf(one) };
@@ -1078,7 +1081,7 @@ export const buildStoppedByPerson: BuildProps = {
   build: {
     ...buildStopped.build,
     error: `stopped by ${BEN}`,
-    errors: [{ message: "a person stopped the build" }],
+    errors: [{ message: "a person stopped the job" }],
     stoppedBy: BEN,
   },
 };
@@ -1145,6 +1148,7 @@ const versionWith = (state: Check["state"] | null | undefined, error?: string | 
     state == null
       ? null
       : {
+          job: jobOf(happyPath.version.version.commit, 1),
           commit: happyPath.version.version.commit,
           n: 1,
           state,
@@ -1157,12 +1161,14 @@ const versionWith = (state: Check["state"] | null | undefined, error?: string | 
   current: null,
   changes: null,
   info: null,
-  retryable: isRetryable(state),
 });
 /** A person retried its build. */
 export const versionRunning = versionWith("running");
 /** The server lost the build. */
-export const versionStopped = versionWith("stopped", "the build stopped before it ended: retry the build");
+export const versionStopped = versionWith(
+  "stopped",
+  "the job stopped before it ended: the server stopped, or it lost the job. Retry the job.",
+);
 export const versionNotBuilt = versionWith(null);
 
 const homeBar: Bar = { ...happyPath.homePage.bar, codeMode: true };
@@ -1215,7 +1221,6 @@ const longBar = (of: Bar): Bar => ({
 });
 const longRow = <R extends BuildRow>(row: R): R => ({
   ...row,
-  id: row.id.replace(ADDRESS, LONG_ADDRESS),
   org: "acme",
   address: LONG_ADDRESS,
   projectName: LONG_ADDRESS,

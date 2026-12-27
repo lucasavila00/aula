@@ -2,8 +2,7 @@
 
 use aula_cloud_s2s_contract::{Publish, Version};
 use aula_cloud_store::activity::{Action, Actor, Draft, record};
-use aula_cloud_store::jobs::JobKind;
-use aula_cloud_store::new_build::Order;
+use aula_cloud_store::jobs::{BuildWork, JobKind};
 use aula_cloud_store::projects::{self, ProjectId};
 use aula_cloud_store::records::{self, ShownBuild, current, not_publishable, open_threads};
 use aula_cloud_store::stored::{SITES, SiteFile, changes_line};
@@ -123,37 +122,32 @@ impl GitBuild {
             None => "The first version.".to_owned(),
         };
         let by = Actor::web(&person);
-        let id = Order {
-            project: project.clone(),
+        let build = JobKind::Build(BuildWork {
             branch: "main".to_owned(),
             commit: main.clone(),
-            n: 1,
-        }
-        .id();
+            subject: version.title.clone(),
+        });
         let (main, platform) = (main.as_str(), by.column());
-        let inserted = sqlx::query!(
-            "INSERT INTO jobs (id, kind, project, asked_by, platform, state, created_at, ended_at)
-             VALUES ($1, $2, $3, $4, $5, 'passed', now(), now()) ON CONFLICT DO NOTHING",
-            id.key(),
-            JobKind::Build as JobKind,
+        // The caller has the lock of the project, so no other call writes the commit at the same time.
+        let id = sqlx::query_scalar!(
+            "INSERT INTO jobs (kind, project, makes, asked_by, platform, state, result, warnings, created_at, ended_at)
+             SELECT 'build', $1, $2, $3, $4, 'passed', $5, $6, now(), now()
+             WHERE NOT EXISTS (SELECT 1 FROM jobs WHERE makes = $2) RETURNING id",
             project.key(),
+            build.makes(project),
             by.person.key(),
             platform,
-        )
-        .execute(&mut *change)
-        .await?;
-        if inserted.rows_affected() == 0 {
-            return Ok(Ok(false));
-        }
+            passed.result,
+            passed.warnings,
+        );
+        let Some(id) = id.fetch_optional(&mut *change).await? else { return Ok(Ok(false)) };
         sqlx::query!(
-            r#"INSERT INTO builds (job, branch, "commit", subject, n, site, result, warnings)
-               VALUES ($1, 'main', $2, $3, 1, $4, $5, $6)"#,
-            id.key(),
+            r#"INSERT INTO builds (job, branch, "commit", subject, n, site)
+               VALUES ($1, 'main', $2, $3, 1, $4)"#,
+            id,
             main,
             version.title,
             passed.site,
-            passed.result,
-            passed.warnings,
         )
         .execute(&mut *change)
         .await?;

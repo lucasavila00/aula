@@ -14,7 +14,7 @@
 use std::sync::Arc;
 
 use aula_cloud_contract::{CARD_FILE, CardFilePath, DOWNLOAD_LINK, DownloadLinkPath};
-use aula_cloud_store::exports::ExportId;
+use aula_cloud_store::jobs::JobId;
 use aula_cloud_store::orgs::Org;
 use aula_cloud_store::projects::Project;
 use base64::Engine as _;
@@ -37,14 +37,14 @@ pub const DOWNLOAD: TimeDelta = TimeDelta::minutes(15);
 enum Claims {
     /// A site, for the card of a chat.
     Card { site: String, sign_in: i64 },
-    /// The MP4 file with the id `file`, until the second `ends`.
-    Download { file: String, ends: i64 },
+    /// The MP4 file of the job `file`, until the second `ends`.
+    Download { file: JobId, ends: i64 },
 }
 
 /// What a download token opens.
 pub enum Download {
-    /// The MP4 file with this id.
-    File(String),
+    /// The MP4 file of this job.
+    File(JobId),
     /// Nothing any more.
     Ended,
     /// This server did not sign it.
@@ -89,14 +89,14 @@ pub async fn card(
     }
 }
 
-/// The URL of the MP4 file `id` of `project` for the chat of a person, with no sign-in. It works until `ends`.
+/// The URL of the MP4 file of the job `file` of `project` for the chat of a person, with no sign-in. It works until `ends`.
 pub fn download_url(
     server: &Server,
     project: &Project,
-    id: &ExportId,
+    file: JobId,
     ends: DateTime<Utc>,
 ) -> Result<String, Failure> {
-    let claims = Claims::Download { file: id.as_str().to_owned(), ends: ends.timestamp() };
+    let claims = Claims::Download { file, ends: ends.timestamp() };
     let link = DOWNLOAD_LINK
         .href(&DownloadLinkPath { org: project.org.to_string(), token: sign(server, &claims)? });
     Ok(format!("{}{link}", server.settings.app_url.url))

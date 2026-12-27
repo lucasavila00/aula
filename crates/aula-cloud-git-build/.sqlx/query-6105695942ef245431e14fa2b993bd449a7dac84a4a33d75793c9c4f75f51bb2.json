@@ -1,15 +1,15 @@
 {
   "db_name": "PostgreSQL",
-  "query": "UPDATE exports SET job = $1 WHERE job = $2",
+  "query": "UPDATE builds SET site = $1 WHERE job = $2",
   "describe": {
     "columns": [],
     "parameters": {
       "Left": [
         "Text",
-        "Text"
+        "Int8"
       ]
     },
     "nullable": []
   },
-  "hash": "401ec6200b9395c24f30e66b5d8fd3c0e0f2e72c0a12a2249662632dbc22fb30"
+  "hash": "6105695942ef245431e14fa2b993bd449a7dac84a4a33d75793c9c4f75f51bb2"
 }

@@ -107,7 +107,7 @@ impl Log {
     }
 
     /// The log of the job `id`, to add lines after those that it has.
-    pub async fn open(database: impl PgExecutor<'_>, id: &JobId) -> sqlx::Result<Self> {
+    pub async fn open(database: impl PgExecutor<'_>, id: JobId) -> sqlx::Result<Self> {
         let last = sqlx::query!(
             "SELECT n, step FROM job_log WHERE job = $1 ORDER BY n DESC LIMIT 1",
             id.key(),
@@ -171,7 +171,7 @@ impl Log {
 
 /// Writes `lines` of the log of the job `id`. A line that is there already stays: a write that the server dropped can
 /// have ended.
-pub async fn write(change: &mut PgConnection, id: &JobId, lines: Vec<Line>) -> sqlx::Result<()> {
+pub async fn write(change: &mut PgConnection, id: JobId, lines: Vec<Line>) -> sqlx::Result<()> {
     if lines.is_empty() {
         return Ok(());
     }
@@ -201,11 +201,7 @@ pub async fn write(change: &mut PgConnection, id: &JobId, lines: Vec<Line>) -> s
 }
 
 /// The lines of the job `id` after the line `after` that are in the table `job_log`.
-pub async fn rows(
-    database: impl PgExecutor<'_>,
-    id: &JobId,
-    after: i64,
-) -> sqlx::Result<Vec<Line>> {
+pub async fn rows(database: impl PgExecutor<'_>, id: JobId, after: i64) -> sqlx::Result<Vec<Line>> {
     let rows = sqlx::query_as!(
         Line,
         "SELECT n, at, step, text, error FROM job_log WHERE job = $1 AND n > $2 ORDER BY n",
@@ -216,7 +212,7 @@ pub async fn rows(
 }
 
 /// The lines of the log of the job `id` after the line `after`.
-pub async fn read(store: &Store, id: &JobId, after: i64) -> Result<Vec<Line>, Failure> {
+pub async fn read(store: &Store, id: JobId, after: i64) -> Result<Vec<Line>, Failure> {
     // The rows first: when the queue moves the log between the two queries, the second one gives the hash.
     let rows = rows(&store.database, id, after).await?;
     let hash = sqlx::query_scalar!("SELECT log FROM jobs WHERE id = $1", id.key());
