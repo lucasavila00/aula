@@ -4,11 +4,11 @@ use oxc::allocator::Allocator;
 use oxc::ast::ast::{
     CallExpression, ExportAllDeclaration, ExportFromDeclaration, Expression, ImportDeclaration,
     ImportDeclarationSpecifier, ImportExpression, ImportOrExportKind, ObjectExpression,
-    ObjectPropertyKind, Program, StringLiteral, TSImportType, WithClause,
+    ObjectPropertyKind, Program, StringLiteral, TSImportType, WithClause, WithClauseKeyword,
 };
 use oxc::ast_visit::{Visit, walk};
 use oxc::parser::Parser;
-use oxc::span::{SourceType, Span};
+use oxc::span::{GetSpan, SourceType, Span};
 
 /// How a module imports another one.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -17,7 +17,9 @@ pub enum How {
     Import,
     /// `import()`.
     Lazy,
-    /// `require()`, in a package.
+    /// `import()` of a path that the code computes.
+    Computed,
+    /// `require()`.
     Require,
     /// An `import type` or `export type … from` statement, or `/// <reference path>`: only TypeScript reads the
     /// other file.
@@ -43,6 +45,7 @@ pub type Attributes = Vec<(String, String)>;
 /// One import in the text of a module.
 #[derive(Clone, Debug)]
 pub struct Written {
+    /// The name of the module, or the code that computes it.
     pub specifier: String,
     pub how: How,
     /// The place of the name.
@@ -51,6 +54,8 @@ pub struct Written {
     pub span: (Place, Place),
     /// What is after `with`. `None`: the code computes it.
     pub with: Option<Attributes>,
+    /// Whether it has `assert`, the old form of `with`.
+    pub assert: bool,
     /// Whether it is an `export … from` statement.
     pub exports: bool,
     /// The names that it takes from the module. `*` is all of them.
@@ -62,19 +67,9 @@ pub struct Written {
 }
 
 impl Written {
-    /// `import(specifier)` in code that computes the name of the module: it has no place.
-    pub fn computed(specifier: &str) -> Self {
-        Self {
-            specifier: specifier.to_owned(),
-            how: How::Lazy,
-            at: (0, 0),
-            span: ((0, 0), (0, 0)),
-            with: None,
-            exports: false,
-            names: Vec::new(),
-            local: None,
-            text: format!("import({specifier:?}"),
-        }
+    /// Whether it takes a name from the module.
+    pub fn takes_names(&self) -> bool {
+        !self.names.is_empty()
     }
 
     /// The first name that is not the default export.
@@ -154,15 +149,16 @@ impl Imports<'_> {
         place_in(self.source, at)
     }
 
-    /// Adds the import of `name`, which is the text `whole`.
-    fn add(&mut self, name: &StringLiteral<'_>, how: How, whole: Span) -> &mut Written {
-        let text = &self.source[whole.start as usize..name.span.end as usize];
+    /// Adds the import of the module `specifier`, which is the text `whole` with the name at `name`.
+    fn add(&mut self, specifier: String, name: Span, how: How, whole: Span) -> &mut Written {
+        let text = &self.source[whole.start as usize..name.end as usize];
         let one = Written {
-            specifier: name.value.display().to_string(),
+            specifier,
             how,
-            at: self.place(name.span.start),
+            at: self.place(name.start),
             span: (self.place(whole.start), self.place(whole.end)),
             with: Some(Vec::new()),
+            assert: false,
             exports: false,
             names: Vec::new(),
             local: None,
@@ -180,8 +176,10 @@ impl Imports<'_> {
         with: Option<&WithClause<'_>>,
     ) -> &mut Written {
         let types = kind == ImportOrExportKind::Type;
-        let one = self.add(name, if types { How::Types } else { How::Import }, whole);
+        let how = if types { How::Types } else { How::Import };
+        let one = self.add(name.value.display().to_string(), name.span, how, whole);
         if let Some(with) = with {
+            one.assert = with.keyword == WithClauseKeyword::Assert;
             let entries = with.with_entries.iter().map(|entry| {
                 let key = entry.key.as_js_str().display().to_string();
                 (key, entry.value.value.display().to_string())
@@ -203,11 +201,11 @@ impl Imports<'_> {
             return;
         };
         let Some((path, _)) = path[1..].split_once(quote) else { return };
-        let at = self.place(comment.start + (before.len() + "path=\"".len()) as u32);
+        let at = comment.start + (before.len() + "path=\"".len()) as u32;
         let relative = path.starts_with(['.', '/']);
         let specifier = if relative { path.to_owned() } else { format!("./{path}") };
-        let one = Written::computed(&specifier);
-        self.found.push(Written { how: How::Types, at, span: (at, at), ..one });
+        let at = Span::empty(at);
+        self.add(specifier, at, How::Types, at);
     }
 }
 
@@ -244,26 +242,38 @@ impl<'a> Visit<'a> for Imports<'_> {
     }
 
     fn visit_import_expression(&mut self, it: &ImportExpression<'a>) {
-        if let Expression::StringLiteral(name) = &it.source {
-            self.add(name, How::Lazy, it.span).with = match &it.options {
+        let name = it.source.span();
+        let specifier = match &it.source {
+            Expression::StringLiteral(text) => Some(text.value.display().to_string()),
+            Expression::TemplateLiteral(text) => {
+                text.single_quasi().map(|text| text.display().to_string())
+            }
+            _ => None,
+        };
+        if let Some(specifier) = specifier {
+            self.add(specifier, name, How::Lazy, it.span).with = match &it.options {
                 None => Some(Vec::new()),
                 Some(Expression::ObjectExpression(options)) => attributes(options),
                 Some(_) => None,
             };
+        } else {
+            let code = self.source[name.start as usize..name.end as usize].to_owned();
+            self.add(code, name, How::Computed, it.span);
         }
         walk::walk_import_expression(self, it);
     }
 
     fn visit_call_expression(&mut self, it: &CallExpression<'a>) {
         if let Some(name) = it.common_js_require() {
-            self.add(name, How::Require, it.span);
+            self.add(name.value.display().to_string(), name.span, How::Require, it.span);
         }
         walk::walk_call_expression(self, it);
     }
 
     fn visit_ts_import_type(&mut self, it: &TSImportType<'a>) {
         let with = it.options.as_deref().map_or_else(|| Some(Vec::new()), attributes);
-        self.add(&it.source, How::TypeName, it.span).with = with;
+        let name = &it.source;
+        self.add(name.value.display().to_string(), name.span, How::TypeName, it.span).with = with;
         walk::walk_ts_import_type(self, it);
     }
 }

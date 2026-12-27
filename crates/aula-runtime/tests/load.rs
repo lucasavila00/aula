@@ -142,19 +142,6 @@ fn modules_that_import_each_other_load() {
 }
 
 #[test]
-fn an_import_call_with_a_path_in_a_variable_loads_the_file() {
-    let index = "export default (name: string) => import(`./${name}.ts`);\n";
-    let files = [("index.ts", index), ("one.ts", "export default 1;\n")];
-    let project = Project::new(&files);
-    let ran = project.run(
-        "const get = await load();
-        return `${(await get('one')).default}, ${await failed(get('gone'))}`;",
-    );
-    let gone = "import-missing: no file \"./gone.ts\" (looked for gone.ts)";
-    assert_eq!(ran, format!("1, undefined:undefined:undefined {gone}"));
-}
-
-#[test]
 fn the_isolates_run_the_same_text_and_have_their_own_modules() {
     let index = "import { count } from \"./count.ts\";\nexport default () => count.now++;\n";
     let count = "export const count = { now: 0 };\n";
@@ -270,14 +257,6 @@ fn an_import_cannot_leave_the_folder_of_aula_json() {
     }
 }
 
-#[test]
-fn an_es_module_that_names_require_loads() {
-    let old =
-        "export default typeof require === \"function\" ? 1 : typeof module + typeof exports;\n";
-    let files = [("index.ts", "export { default } from \"./old.js\";\n"), ("old.js", old)];
-    assert_eq!(Project::new(&files).run("return await load()"), "undefinedundefined");
-}
-
 /// A project whose entry is `index`, with the package `kit`: its `package.json` and its files.
 fn with_kit(index: &str, manifest: &str, files: &[(&str, &str)]) -> Project {
     let kit = |path: &str| format!("node_modules/kit/{path}");
@@ -373,194 +352,392 @@ fn a_package_that_is_a_link_is_one_module_with_its_own_packages() {
     assert_eq!(project.run("return JSON.stringify(await load())"), "[true,\"deep\"]");
 }
 
-/// The end of an error about a file of a package.
-const RULES: &str = "aula finds the files of packages with oxc_resolver (https://github.com/oxc-project/oxc-resolver), by the rules of Node for ES modules";
+/// The files next to each import of `IMPORTS`.
+const FILES: [(&str, &str); 38] = [
+    ("x.ts", "export const x = 1;\nexport type T = number;\nexport default x;\n"),
+    ("only.js", "export default 1;\n"),
+    ("Road.ts", "export default 1;\n"),
+    ("types.d.ts", "export type T = number;\nexport declare const x: number;\n"),
+    ("folder/index.ts", "export default 1;\n"),
+    ("empty/a.ts", ""),
+    ("rates.json", "\u{feff}{ \"eur\": 2, \"__proto__\": 3 }"),
+    ("broken.json", "{\n  \"eur\": ,\n}\n"),
+    ("clip.mp4", ""),
+    ("photo.png", ""),
+    ("voice.mp3", ""),
+    ("text.ttf", ""),
+    ("style.css", ""),
+    ("view.tsx", ""),
+    ("old.cjs", ""),
+    ("old.js", "exports.a = 1;\n"),
+    ("named.js", "export default typeof require + typeof module + typeof exports;\n"),
+    // A package with the paths of `exports`.
+    (
+        "node_modules/kit/package.json",
+        r#"{ "exports": { ".": "./a.js", "./rates.json": "./rates.json", "./photo.png": "./photo.png", "./style.css": "./style.css", "./no/*": null, "./gone": "./gone.js" } }"#,
+    ),
+    ("node_modules/kit/a.js", "export default 1;\n"),
+    ("node_modules/kit/rates.json", "{ \"eur\": 2 }"),
+    ("node_modules/kit/photo.png", ""),
+    ("node_modules/kit/style.css", ""),
+    // Packages that break a rule.
+    ("node_modules/plain/package.json", "{}"),
+    ("node_modules/plain/index.js", ""),
+    ("node_modules/plain/a.js", ""),
+    ("node_modules/no-main/package.json", r#"{ "main": "./gone.js" }"#),
+    ("node_modules/no-json/package.json", "{ \"main\": "),
+    ("node_modules/leaves/package.json", r#"{ "exports": "../a.js" }"#),
+    ("node_modules/require/package.json", r#"{ "exports": { "require": "./a.js" } }"#),
+    (
+        "node_modules/browser/package.json",
+        r#"{ "exports": { "types": "./a.d.ts", "browser": "./a.js" } }"#,
+    ),
+    ("node_modules/bad/package.json", r#"{ "exports": { "./*": "./*.js" } }"#),
+    ("node_modules/bad/common.js", "exports.a = 1;\n"),
+    ("node_modules/bad/node.js", "import \"path\";\n"),
+    ("node_modules/bad/end.js", "import \"./node\";\n"),
+    ("node_modules/bad/json.js", "import a from \"../kit/rates.json\";\nexport default a;\n"),
+    ("node_modules/bad/computed.js", "export default (name) => import(name);\n"),
+    (
+        "node_modules/bad/calls.js",
+        "export default typeof require === \"function\" ? require(\"kit\") : 1;\n",
+    ),
+    ("node_modules/bad/private.js", "import \"#gone\";\n"),
+];
 
-/// The whole error of the import of `project`, with its fix: at the start is its place.
-fn whole(project: &Project) -> String {
-    project.run(
-        "return await load().then(() => 'it loads', ({ diagnostic: { location: at, code, message, hint } }) =>
-            `${at.file}:${at.line}:${at.col} ${code}: ${message}. ${hint}`)",
-    )
+/// Each way to write an import, with each kind of file: the import, and the whole text of its error, or `loads`. `RULES`,
+/// `KINDS` and `MADE` are texts that many errors have. With no other file, the error is in the file of the import.
+const IMPORTS: &[(&str, &str)] = &[
+    // A module of the project.
+    ("import a, { x, type T } from \"./x.ts\"", "loads"),
+    ("import a from \"./x\"", "loads"),
+    ("import * as a from \"./x.ts\"", "loads"),
+    ("import \"./x.ts\"", "loads"),
+    ("import { x } from \"./x.ts\" with {}", "loads"),
+    ("export * from \"./x.ts\"", "loads"),
+    ("const a = await import(\"./x.ts\")", "loads"),
+    ("const a = await import(`./x.ts`)", "loads"),
+    ("import type { T } from \"./types.d.ts\"", "loads"),
+    ("import { T } from \"./types.d.ts\"", "loads"),
+    ("import \"./types.d.ts\"", "loads"),
+    ("import a from \"./named.js\"", "loads"),
+    ("const require = (name: string) => name; const a = require(\"./gone.js\")", "loads"),
+    (
+        "import { gone as a } from \"./x.ts\"",
+        "1:10 module-error: The requested module './x.ts' does not provide an export named 'gone'",
+    ),
+    (
+        "import { x as a } from \"./types.d.ts\"",
+        "1:24 import-form: \"./types.d.ts\" has only types: the code cannot use a value from it. write `import type`, or import a file with code",
+    ),
+    // Data and media.
+    ("import a from \"./rates.json\" with { type: \"json\" }", "loads"),
+    ("import { default as a } from \"./rates.json\" with { \"type\": \"json\" }", "loads"),
+    ("export { default } from \"./rates.json\" with { type: \"json\" }", "loads"),
+    ("const a = await import(\"./rates.json\", { with: { type: \"json\" } })", "loads"),
+    ("import a from \"kit/rates.json\" with { type: \"json\" }", "loads"),
+    ("import a from \"./photo.png\"", "loads"),
+    ("import a from \"kit/photo.png\"", "loads"),
+    ("const a = await import(\"./clip.mp4\")", "loads"),
+    (
+        "import a from \"./broken.json\" with { type: \"json\" }",
+        "broken.json:2:10 module-error: expected value at line 2 column 10",
+    ),
+    (
+        "import a from \"./rates.json\"",
+        "1:15 import-form: \"./rates.json\" is a JSON file: its import needs the type. write `import a from \"./rates.json\" with { type: \"json\" }`",
+    ),
+    (
+        "import \"./rates.json\"",
+        "1:8 import-form: \"./rates.json\" is a JSON file: its import needs the type. write `import \"./rates.json\" with { type: \"json\" }`",
+    ),
+    (
+        "export { default } from \"./rates.json\"",
+        "1:25 import-form: \"./rates.json\" is a JSON file: its import needs the type. write `export { default } from \"./rates.json\" with { type: \"json\" }`",
+    ),
+    (
+        "const a = await import(\"./rates.json\")",
+        "1:24 import-form: \"./rates.json\" is a JSON file: its import needs the type. write `import(\"./rates.json\", { with: { type: \"json\" } })`",
+    ),
+    (
+        "const a = await import(\"./rates.json\", { assert: { type: \"json\" } })",
+        "1:24 import-form: \"./rates.json\" is a JSON file: its import needs the type. write `import(\"./rates.json\", { with: { type: \"json\" } })`",
+    ),
+    (
+        "import a from \"./rates.json\" assert { type: \"json\" }",
+        "1:15 import-form: `assert` is the old form of `with`. write `import a from \"./rates.json\" with { type: \"json\" }`",
+    ),
+    (
+        "import a from \"./rates.json\" with { type: \"css\" }",
+        "1:15 import-form: aula takes only `with { type: \"json\" }`, for a JSON file. write `import a from \"./rates.json\" with { type: \"json\" }`",
+    ),
+    (
+        "import a from \"./rates.json\" with { type: \"json\", mode: \"x\" }",
+        "1:15 import-form: aula takes only `with { type: \"json\" }`, for a JSON file. write `import a from \"./rates.json\" with { type: \"json\" }`",
+    ),
+    (
+        "import { eur as a } from \"./rates.json\" with { type: \"json\" }",
+        "1:26 import-form: \"./rates.json\" is a JSON file, with one value: an import cannot take the name `eur` from it. write `import rates from \"./rates.json\" with { type: \"json\" }`, then `rates.eur`",
+    ),
+    (
+        "import * as a from \"./rates.json\"",
+        "1:20 import-form: \"./rates.json\" is a JSON file, with one value: an import cannot take `*` from it. write `import a from \"./rates.json\" with { type: \"json\" }`",
+    ),
+    (
+        "export { eur } from \"./rates.json\"",
+        "1:21 import-form: \"./rates.json\" is a JSON file, with one value: an import cannot take the name `eur` from it. write `import rates from \"./rates.json\" with { type: \"json\" }`, then `export const eur = rates.eur;`",
+    ),
+    (
+        "import { width as a } from \"./photo.png\"",
+        "1:28 import-form: \"./photo.png\" is a picture, with one value: an import cannot take the name `width` from it. write `import photo from \"./photo.png\"`, then `photo.width`",
+    ),
+    (
+        "import a from \"./clip.mp4\" with { type: \"json\" }",
+        "1:15 import-form: \"./clip.mp4\" is a clip: its import takes no `with`. remove it: write `import a from \"./clip.mp4\"`",
+    ),
+    (
+        "const a = await import(\"./clip.mp4\", { with: { type: \"json\" } })",
+        "1:24 import-form: \"./clip.mp4\" is a clip: its import takes no `with`. remove it: write `import(\"./clip.mp4\")`",
+    ),
+    (
+        "import a from \"./photo.png\" with { type: \"png\" }",
+        "1:15 import-form: \"./photo.png\" is a picture: its import takes no `with`. remove it: write `import a from \"./photo.png\"`",
+    ),
+    (
+        "import a from \"./voice.mp3\" with { type: \"json\" }",
+        "1:15 import-form: \"./voice.mp3\" is a sound: its import takes no `with`. remove it: write `import a from \"./voice.mp3\"`",
+    ),
+    (
+        "import a from \"./text.ttf\" with { type: \"json\" }",
+        "1:15 import-form: \"./text.ttf\" is a font: its import takes no `with`. remove it: write `import a from \"./text.ttf\"`",
+    ),
+    (
+        "import { x as a } from \"./x.ts\" with { type: \"json\" }",
+        "1:24 import-form: \"./x.ts\" is a module: its import takes no `with`. remove it: write `import { x as a } from \"./x.ts\"`",
+    ),
+    (
+        "import a from \"./x.ts\" with { mode: \"x\" }",
+        "1:15 import-form: aula takes only `with { type: \"json\" }`, for a JSON file. write `import a from \"./x.ts\"`",
+    ),
+    // Files that aula does not load.
+    (
+        "import \"./style.css\"",
+        "1:8 import-kind: \"./style.css\" is a .css file: aula does not load this type. KINDS",
+    ),
+    (
+        "import a from \"kit/style.css\" with { type: \"css\" }",
+        "1:15 import-kind: \"kit/style.css\" is a .css file: aula does not load this type. KINDS",
+    ),
+    (
+        "const a = await import(\"./view.tsx\")",
+        "1:24 import-kind: \"./view.tsx\" is a .tsx file: aula does not load this type. KINDS",
+    ),
+    (
+        "import a from \"./old.cjs\"",
+        "1:15 module-error: old.cjs is CommonJS: aula loads only ES modules. write `import` and `export` in it, not `require` and `module.exports`",
+    ),
+    (
+        "import a from \"./old.js\"",
+        "1:15 module-error: old.js is CommonJS: aula loads only ES modules. write `import` and `export` in it, not `require` and `module.exports`",
+    ),
+    // `require` and computed paths.
+    (
+        "const a = require(\"./x.ts\")",
+        "1:19 import-form: `require` is CommonJS: aula loads only ES modules. write `import { … } from \"./x.ts\"`",
+    ),
+    (
+        "const a = require(\"./rates.json\")",
+        "1:19 import-form: `require` is CommonJS: aula loads only ES modules. write `import rates from \"./rates.json\" with { type: \"json\" }`",
+    ),
+    (
+        "const a = require(\"fs\")",
+        "1:19 module-error: \"fs\" is a module of Node, and a video has no Node. remove the import. For data, import a file of the project",
+    ),
+    ("const a = (name: string) => import(`./${name}.ts`)", "1:36 COMPUTED"),
+    ("const a = \"./x.ts\"; await import(a)", "1:34 COMPUTED"),
+    ("const a = await import(\"./x\" + \".ts\")", "1:24 COMPUTED"),
+    ("import a from \"bad/computed\"", "node_modules/bad/computed.js:1:33 COMPUTED"),
+    // Paths with no file.
+    (
+        "import a from \"./gone.png\"",
+        "1:15 import-missing: no file \"./gone.png\" (looked for gone.png). add the file, or correct the path: it starts at the folder of this file, like \"./pictures/shot.png\"",
+    ),
+    (
+        "import a from \"./x.js\"",
+        "1:15 import-missing: no file \"./x.js\" (looked for x.js). write \"./x.ts\"",
+    ),
+    (
+        "import a from \"./only\"",
+        "1:15 import-missing: no file \"./only\" (looked for only). write \"./only.js\"",
+    ),
+    (
+        "import a from \"./road.ts\"",
+        "1:15 import-missing: no file \"./road.ts\" (looked for road.ts). write \"./Road.ts\"",
+    ),
+    (
+        "import a from \"./photo.PNG\"",
+        "1:15 import-missing: no file \"./photo.PNG\" (looked for photo.PNG). write \"./photo.png\"",
+    ),
+    (
+        "import a from \"./photo.png?url\"",
+        "1:15 import-missing: no file \"./photo.png?url\" (looked for photo.png?url). write \"./photo.png\"",
+    ),
+    (
+        "import a from \"./folder\"",
+        "1:15 import-missing: \"./folder\" is a folder, and an import names a file. write \"./folder/index.ts\"",
+    ),
+    (
+        "import a from \"./empty/\"",
+        "1:15 import-missing: \"./empty/\" is a folder, and an import names a file. write the path of a file in it",
+    ),
+    (
+        "import a from \"x.ts\"",
+        "1:15 import-missing: \"x.ts\" is the name of a package, and not the path of a file. write \"./x.ts\"",
+    ),
+    (
+        "import a from \"@/x.ts\"",
+        "1:15 module-error: \"@/x.ts\" starts with a short name of a folder, and aula has none. write the path from the folder of this file, like \"./names.ts\"",
+    ),
+    (
+        "import a from \"https://example.com/a.js\"",
+        "1:15 module-error: \"https://example.com/a.js\" is an address: aula loads only files and packages. install the package, or save the file in the project, and import that",
+    ),
+    (
+        "import a from \"/x.ts\"",
+        "1:15 import-outside: \"/x.ts\" is an absolute path. write the path from the folder of this file, like \"./names.ts\"",
+    ),
+    (
+        "import a from \"../x.ts\"",
+        "1:15 import-outside: \"../x.ts\" goes out of the folder of aula.json. move the file into the folder of aula.json",
+    ),
+    // Packages.
+    ("import a from \"kit\"", "loads"),
+    (
+        "const a = await import(\"gone\")",
+        "1:24 module-error: the package \"gone\" is not in node_modules. install the package, or correct its name. The path of a file starts with \"./\"",
+    ),
+    (
+        "import a from \"node:fs\"",
+        "1:15 module-error: \"node:fs\" is a module of Node, and a video has no Node. remove the import. For data, import a file of the project",
+    ),
+    (
+        "import a from \"fs/promises\"",
+        "1:15 module-error: \"fs/promises\" is a module of Node, and a video has no Node. remove the import. For data, import a file of the project",
+    ),
+    (
+        "import a from \"kit/a.js\"",
+        "1:15 module-error: the package \"kit\" does not give \"kit/a.js\". import a name that it gives: \"kit\", \"kit/rates.json\", \"kit/photo.png\", \"kit/style.css\", \"kit/gone\". RULES",
+    ),
+    (
+        "import a from \"kit/no/a\"",
+        "1:15 module-error: the package \"kit\" does not give \"kit/no/a\". import a name that it gives: \"kit\", \"kit/rates.json\", \"kit/photo.png\", \"kit/style.css\", \"kit/gone\". RULES",
+    ),
+    (
+        "import a from \"kit/gone\"",
+        "1:15 module-error: the package \"kit\" names a file that it does not have, for \"kit/gone\". install the package again, or use another version. RULES",
+    ),
+    (
+        "import a from \"no-main\"",
+        "1:15 module-error: the package \"no-main\" names a file that it does not have: \"./gone.js\". install the package again, or use another version. RULES",
+    ),
+    (
+        "import a from \"plain\"",
+        "1:15 module-error: the package \"plain\" names no module: its package.json has no `exports` and no `main`. write `exports` in its package.json. RULES",
+    ),
+    (
+        "import a from \"plain/a\"",
+        "1:15 module-error: the package \"plain\" has no file \"a\". write the whole name of the file, with its extension. RULES",
+    ),
+    (
+        "import a from \"browser\"",
+        "1:15 module-error: the package \"browser\" gives \"browser\" only for \"types\", \"browser\", and aula takes `import` and `default`. write `import` or `default` in its package.json. RULES",
+    ),
+    (
+        "import a from \"leaves\"",
+        "1:15 module-error: Invalid \"exports\" target \"../a.js\" defined for '.' in the package config node_modules/leaves/package.json. RULES",
+    ),
+    (
+        "import a from \"require\"",
+        "1:15 module-error: the package \"require\" is CommonJS: aula loads only ES modules. MADE",
+    ),
+    (
+        "import a from \"bad/common\"",
+        "1:15 module-error: the package \"bad\" is CommonJS: aula loads only ES modules. MADE",
+    ),
+    (
+        "import a from \"bad/node\"",
+        "node_modules/bad/node.js:1:8 module-error: the package \"bad\" needs Node (\"path\"), and a video has none. MADE",
+    ),
+    (
+        "import a from \"bad/end\"",
+        "node_modules/bad/end.js:1:8 module-error: the package \"bad\" has no file \"./node\". write the whole name of the file, with its extension. RULES",
+    ),
+    (
+        "import a from \"bad/json\"",
+        "node_modules/bad/json.js:1:15 import-form: \"../kit/rates.json\" is a JSON file: its import needs the type. write `import a from \"../kit/rates.json\" with { type: \"json\" }`",
+    ),
+    (
+        "import a from \"bad/calls\"",
+        "node_modules/bad/calls.js:1:56 import-form: `require` is CommonJS: aula loads only ES modules. write `import { … } from \"kit\"`",
+    ),
+    (
+        "import a from \"bad/private\"",
+        "node_modules/bad/private.js:1:8 module-error: Cannot find module '#gone'. RULES",
+    ),
+    (
+        "import a from \"no-json\"",
+        "1:15 module-error: node_modules/no-json/package.json: EOF while parsing a value at line 1 column 10. RULES",
+    ),
+    (
+        "import a from \"\"",
+        "1:15 module-error: The specifiers must be a non-empty string. Received \"\". RULES",
+    ),
+];
+
+/// `text` with the long texts in the place of their names in `IMPORTS`.
+fn whole(text: &str) -> String {
+    text.replace("RULES", "aula finds the files of packages with oxc_resolver (https://github.com/oxc-project/oxc-resolver), by the rules of Node for ES modules")
+        .replace("KINDS", "aula loads modules (.ts, .mts, .js, .mjs), data (.json) and files with one of these extensions: mp4, webm, wav, mp3, png, jpg, jpeg, webp, gif, svg, ttf, otf")
+        .replace("MADE", "It is not made for aula: write the code that you need in the project")
+        .replace("COMPUTED", "import-not-literal: the code computes the path of this import: aula must know all the files before the code runs. write one `import()` for each file, each with its path as a text, like `import(\"./one.ts\")`")
 }
 
 #[test]
-fn a_package_that_cannot_load_says_why() {
-    let error = |import: &str, manifest: &str, files: &[(&str, &str)]| {
-        let index = format!("import x from \"{import}\";\nexport default x;\n");
-        let text = whole(&with_kit(&index, manifest, files));
-        let text = text.strip_prefix("index.ts:1:15 ").unwrap_or(&text);
-        text.replace(RULES, "RULES")
-    };
-    let a = [("a.js", FOUND)];
-    let exports = r#"{ "exports": { ".": "./a.js", "./b": "./a.js", "./icons/*": "./*.js", "./icons/no/*": null, "./gone": "./gone.js" } }"#;
-    let gives =
-        "import a name that it gives: \"kit\", \"kit/b\", \"kit/icons/*\", \"kit/gone\". RULES";
-    assert_eq!(
-        error("kit/a.js", exports, &a),
-        format!("module-error: the package \"kit\" does not give \"kit/a.js\". {gives}")
+fn each_import_loads_or_says_what_to_write() {
+    // Each import is in a file of its own, and one run loads them all.
+    let name = |at: usize| format!("case-{at}.ts");
+    let cases: Vec<_> = IMPORTS
+        .iter()
+        .enumerate()
+        .map(|(at, (import, _))| {
+            let uses = ["a", "x"].map(|one| format!("typeof {one}")).join(", ");
+            (name(at), format!("{import};\nexport const used = () => [{uses}];\n"))
+        })
+        .collect();
+    let calls: String =
+        cases.iter().map(|(name, _)| format!("() => import(\"./{name}\"),\n")).collect();
+    let index = format!("export default [{calls}];\n");
+    let mut files = vec![("index.ts", &*index)];
+    files.extend(FILES);
+    files.extend(cases.iter().map(|(name, text)| (&**name, &**text)));
+    let ran = Project::new(&files).run(
+        "const said = (error) => {
+            const { location: at, code, message, hint } = error.diagnostic ?? { message: error.stack };
+            return `${at?.file}:${at?.line}:${at?.col} ${code}: ${message}${hint == null ? '' : `. ${hint}`}`;
+        };
+        const all = [];
+        for (const one of await load()) all.push(await one().then(() => 'loads', said));
+        return JSON.stringify(all);",
     );
-    assert_eq!(
-        error("kit/icons/no/a", exports, &a),
-        format!("module-error: the package \"kit\" does not give \"kit/icons/no/a\". {gives}")
-    );
-    assert_eq!(
-        error("kit/gone", exports, &a),
-        "module-error: the package \"kit\" names a file that it does not have, for \"kit/gone\". install the package again, or use another version. RULES"
-    );
-    assert_eq!(
-        error("kit", r#"{ "main": "./gone.js" }"#, &a),
-        "module-error: the package \"kit\" names a file that it does not have: \"./gone.js\". install the package again, or use another version. RULES"
-    );
-    assert_eq!(
-        error("kit/a", "{}", &a),
-        "module-error: the package \"kit\" has no file \"a\". write the whole name of the file, with its extension. RULES"
-    );
-    let common_js = "module-error: the package \"kit\" is CommonJS: aula loads only ES modules. It is not made for aula: write the code that you need in the project";
-    assert_eq!(error("kit", r#"{ "exports": { "require": "./a.js" } }"#, &a), common_js);
-    assert_eq!(error("kit", r#"{ "main": "./a.cjs" }"#, &[("a.cjs", "")]), common_js);
-    assert_eq!(
-        error("kit", r#"{ "module": "./a.js" }"#, &[("a.js", FOUND), ("index.js", FOUND)]),
-        "module-error: the package \"kit\" names no module: its package.json has no `exports` and no `main`. write `exports` in its package.json. RULES"
-    );
-    assert_eq!(
-        error("kit", r#"{ "exports": { "types": "./a.d.ts", "browser": "./a.js" } }"#, &a),
-        "module-error: the package \"kit\" gives \"kit\" only for \"types\", \"browser\", and aula takes `import` and `default`. write `import` or `default` in its package.json. RULES"
-    );
-    assert_eq!(
-        error("gone", "{}", &a),
-        "module-error: the package \"gone\" is not in node_modules. install the package, or correct its name. The path of a file starts with \"./\""
-    );
-    for name in ["node:fs", "fs", "fs/promises"] {
-        assert_eq!(
-            error(name, "{}", &a),
-            format!(
-                "module-error: \"{name}\" is a module of Node, and a video has no Node. remove the import. For data, import a file of the project"
-            )
-        );
+    let ran: Vec<String> = serde_json::from_str(&ran).expect("a list");
+    let mut wrong = Vec::new();
+    for (at, ((import, expected), text)) in IMPORTS.iter().zip(&ran).enumerate() {
+        let text = text.replace(&format!("{}:", name(at)), "");
+        if text != whole(expected) {
+            wrong.push(format!("{import}\n  is     {text}\n  not    {}", whole(expected)));
+        }
     }
-    // An error of the library has its own text.
-    assert_eq!(
-        error("kit", r#"{ "exports": "../a.js" }"#, &a),
-        "module-error: Invalid \"exports\" target \"../a.js\" defined for '.' in the package config node_modules/kit/package.json. RULES"
-    );
-    // The place is the import of the package.
-    let index = "export { default } from \"kit\";\n";
-    let kit = |file| with_kit(index, "{ \"main\": \"./a.js\" }", &[("a.js", file)]);
-    assert_eq!(
-        whole(&kit("import \"path\";\n")),
-        "node_modules/kit/a.js:1:8 module-error: the package \"kit\" needs Node (\"path\"), and a video has none. It is not made for aula: write the code that you need in the project"
-    );
-    assert_eq!(
-        whole(&kit("import \"./b\";\n")),
-        format!(
-            "node_modules/kit/a.js:1:8 module-error: the package \"kit\" has no file \"./b\". write the whole name of the file, with its extension. {RULES}"
-        )
-    );
-}
-
-#[test]
-fn json_and_media_have_one_form() {
-    let files = [
-        ("rates.json", "\u{feff}{ \"eur\": 2, \"__proto__\": 3 }"),
-        ("clip.mp4", ""),
-        ("photo.png", ""),
-        ("voice.mp3", ""),
-        ("text.ttf", ""),
-        ("style.css", ""),
-        ("x.ts", "export const x = 1;\nexport default x;\n"),
-        ("node_modules/kit/package.json", "{}"),
-        ("node_modules/kit/rates.json", "{ \"eur\": 2 }"),
-        ("node_modules/kit/photo.png", ""),
-    ];
-    let project = |index: &str| {
-        let mut all = vec![("index.ts", index)];
-        all.extend(files);
-        Project::new(&all)
-    };
-    for index in [
-        "import a from \"./rates.json\" with { type: \"json\" };\nexport default a.eur + Object.keys(a).length;",
-        "import { default as a } from \"./rates.json\" with { \"type\": \"json\" };\nexport default a.eur + 2;",
-        "import a from \"kit/rates.json\" with { type: \"json\" };\nexport default a.eur + 2;",
-        "const { default: a } = await import(\"./rates.json\", { with: { type: \"json\" } });\nexport default a.eur + 2;",
-        "import { x } from \"./x.ts\" with {};\nexport default x + 3;",
-        "import a from \"kit/photo.png\";\nexport default a.file === \"node_modules/kit/photo.png\" && 4;",
-    ] {
-        assert_eq!(project(index).run("return await load()"), "4", "{index}");
-    }
-    let reexport = "export { default } from \"./rates.json\" with { type: \"json\" };";
-    assert_eq!(project(reexport).run("return (await load()).eur"), "2");
-
-    let error = |import: &str| {
-        let text = whole(&project(&format!("{import};\nexport default typeof a;\n")));
-        text.split_once(' ').expect("a place").1.to_owned()
-    };
-    let needs = "import-form: \"./rates.json\" is a JSON file: its import needs the type. write";
-    let one = |what: &str| {
-        format!(
-            "import-form: \"./rates.json\" is a JSON file, with one value: an import cannot take {what} from it. write"
-        )
-    };
-    let none = |file: &str, kind: &str| {
-        format!("import-form: \"{file}\" is {kind}: its import takes no `with`. remove it: write")
-    };
-    let only = "import-form: aula takes only `with { type: \"json\" }`, for a JSON file. write";
-    for (import, expected) in [
-        (
-            "import a from \"./rates.json\"",
-            format!("{needs} `import a from \"./rates.json\" with {{ type: \"json\" }}`"),
-        ),
-        (
-            "const a = await import(\"./rates.json\")",
-            format!("{needs} `import(\"./rates.json\", {{ with: {{ type: \"json\" }} }})`"),
-        ),
-        (
-            "import { eur as a } from \"./rates.json\" with { type: \"json\" }",
-            format!("{} `import rates from \"./rates.json\" with {{ type: \"json\" }}`, then `rates.eur`", one("the name `eur`")),
-        ),
-        (
-            "import * as a from \"./rates.json\"",
-            format!("{} `import a from \"./rates.json\" with {{ type: \"json\" }}`", one("`*`")),
-        ),
-        (
-            "const a = 1;\nexport { eur } from \"./rates.json\"",
-            format!("{} `import rates from \"./rates.json\" with {{ type: \"json\" }}`, then `export const eur = rates.eur;`", one("the name `eur`")),
-        ),
-        (
-            "import a from \"./clip.mp4\" with { type: \"json\" }",
-            format!("{} `import a from \"./clip.mp4\"`", none("./clip.mp4", "a clip")),
-        ),
-        (
-            "import a from \"./photo.png\" with { type: \"png\" }",
-            format!("{} `import a from \"./photo.png\"`", none("./photo.png", "a picture")),
-        ),
-        (
-            "import a from \"./voice.mp3\" with { type: \"json\" }",
-            format!("{} `import a from \"./voice.mp3\"`", none("./voice.mp3", "a sound")),
-        ),
-        (
-            "import a from \"./text.ttf\" with { type: \"json\" }",
-            format!("{} `import a from \"./text.ttf\"`", none("./text.ttf", "a font")),
-        ),
-        (
-            "import { x as a } from \"./x.ts\" with { type: \"json\" }",
-            format!("{} `import {{ x as a }} from \"./x.ts\"`", none("./x.ts", "a module")),
-        ),
-        (
-            "import a from \"./rates.json\" with { type: \"css\" }",
-            format!("{only} `import a from \"./rates.json\" with {{ type: \"json\" }}`"),
-        ),
-        (
-            "import a from \"./x.ts\" with { mode: \"x\" }",
-            format!("{only} `import a from \"./x.ts\"`"),
-        ),
-        (
-            "import a from \"./style.css\" with { type: \"css\" }",
-            "import-kind: \"./style.css\" is a .css file: aula does not load this type. aula loads modules (.ts, .mts, .js, .mjs), data (.json) and files with one of these extensions: mp4, webm, wav, mp3, png, jpg, jpeg, webp, gif, svg, ttf, otf".to_owned(),
-        ),
-    ] {
-        assert_eq!(error(import), expected, "{import}");
-    }
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
 }
 
 #[test]

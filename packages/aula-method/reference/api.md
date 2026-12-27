@@ -43,10 +43,11 @@ const picture = m.Image(photo, { height: 3 });
 
 | Code | When |
 | --- | --- |
-| `import-missing` | No file at the path of an import. |
+| `import-missing` | No file at the path of an import, or a path of a file with no `./` at its start. |
+| `import-not-literal` | An `import()` of a path that the code computes ([Each path is written in the import](./runtime.md#each-path-is-written-in-the-import)). |
 | `import-outside` | The path of an import goes out of the folder of `aula.json`, or is absolute ([Project layout](./cli.md#project-layout)). |
 | `import-kind` | An import of a file that aula does not load. |
-| `import-form` | An import with the wrong `with`, or an import of a name from JSON or from a picture, a clip, a sound or a font ([What an import finds](./runtime.md#what-an-import-finds)). |
+| `import-form` | An import with the wrong `with`, an import of a name from JSON or from a picture, a clip, a sound or a font, an import of a value from a file of types (`.d.ts`), or `require()` ([What an import finds](./runtime.md#what-an-import-finds)). |
 | `module-error` | A module that aula cannot load: a syntax error, a package that is not in `node_modules` or that does not give the file, a module of Node, an import of a name that the module does not export, or a CommonJS module. |
 | `asset-path` | A value that is not an imported file, for example a string. |
 | `asset-kind` | The wrong kind for the call. |

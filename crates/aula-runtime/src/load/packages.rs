@@ -129,6 +129,12 @@ impl Packages {
             ))
             .hint("install the package, or save the file in the project, and import that"));
         }
+        if specifier.starts_with("@/") || specifier.starts_with("~/") {
+            return Err(Diagnostic::error(format!(
+                "{specifier:?} starts with a short name of a folder, and aula has none"
+            ))
+            .hint("write the path from the folder of this file, like \"./names.ts\""));
+        }
         let found = match self.resolver.resolve(self.on_disk(from), specifier) {
             Ok(found) if found.query().is_none() => found.into_path_buf(),
             Ok(_) => {
