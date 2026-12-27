@@ -18,7 +18,7 @@ use crate::comments::{Takes, paragraphs_of, takes};
 use crate::grants::card_url;
 use crate::pages::changes::{base_of, commit_of, version_at};
 use crate::pages::video::VideoAt;
-use crate::pages::view::{Passed, no_site};
+use crate::pages::view::Passed;
 use crate::players;
 use crate::server::Server;
 use crate::sign_in::Person;
@@ -88,7 +88,7 @@ pub async fn watch(
         Err(why) => return Ok(Err(why)),
     };
     let comment = takes_comment(server, &linked).await?;
-    let (Passed { id, .. }, paragraphs) = match linked.state {
+    let (Passed { id, site, .. }, paragraphs) = match linked.state {
         State::Ready { passed, paragraphs } => (*passed, paragraphs),
         State::Loading => {
             let data = serde_json::to_value(Watched::Loading)?;
@@ -100,9 +100,8 @@ pub async fn watch(
         }
     };
     let video = &linked.at.video;
-    let Some(Played { aula, player }) = server.played(&id, video).await? else {
-        return Err(format!("the site {id} has no video {video}").into());
-    };
+    let of = site.video(video).ok_or_else(|| format!("the site {id} has no video {video}"))?;
+    let Played { aula, player } = server.played(&site, of).await?;
     let app = server.settings.app_url.url.clone();
     let path = players::player(&server.store.bucket, &aula).await?.lite;
     let page = format!("{app}{}", PLAYER_FILE.href(&PlayerPath { version: aula, path }));
@@ -149,13 +148,12 @@ async fn read(
     let builds = server.store.builds_of(id, of.as_str()).await?;
     let state = match ShownBuild::of(&builds) {
         ShownBuild::Passed(build) => {
-            let passed = server.passed(Some(build)).await?.ok_or_else(|| no_site(build))?;
-            if passed.site.video(video).is_none() {
+            let passed =
+                server.passed(Some(build)).await?.ok_or("a build that passed has no site")?;
+            let Some(video) = passed.site.video(video) else {
                 return no(format!("is no video: the build of {of} has no video {video}"));
-            }
-            let said = server.store.said_video(&passed.id, video).await?;
-            let said = said.as_ref().and_then(|said| said.video(video));
-            let paragraphs = said.map(paragraphs_of).unwrap_or_default();
+            };
+            let paragraphs = paragraphs_of(&server.said(video).await?);
             State::Ready { passed: Box::new(passed), paragraphs }
         }
         ShownBuild::Active(_) => State::Loading,
@@ -171,7 +169,7 @@ pub async fn linked(
     server: &Server,
     person: &Person,
     link: &str,
-) -> sqlx::Result<Result<VideoAt, String>> {
+) -> Result<Result<VideoAt, String>, Failure> {
     let app = &server.settings.app_url;
     let url = Url::parse(link).ok().filter(|url| {
         let more = [url.query(), url.fragment()];

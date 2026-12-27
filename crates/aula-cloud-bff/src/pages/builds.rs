@@ -178,7 +178,7 @@ pub async fn build_page(
     let (server, commit) = (&view.server, &path.commit);
     let (project, build) = at(view, path).await?;
     let all = server.store.builds_of(&project.id, commit).await?;
-    let result = server.store.result(&build).await?;
+    let result = server.result(&build).await?;
     let passed = server.passed(Some(&build)).await?;
     let warnings = result.as_ref().map_or(&[][..], |result| &result.warnings);
     let warnings = shown_warnings(warnings, group, cursor)
@@ -197,8 +197,9 @@ pub async fn build_page(
         level_of(&project, &build.branch, &name)
     };
     let errors = errors(result.as_ref()).to_vec();
-    let videos = passed.iter().flat_map(|passed| &passed.site.videos);
-    let videos = server.commit_videos(&project.address, videos, &build.commit);
+    let videos = passed
+        .as_ref()
+        .map(|passed| server.commit_videos(&project.address, passed, &passed.site.videos));
     // With code mode off, the way up is the draft.
     let reviewed = passed.is_some() && view.person.code_mode;
     let draft = draft_of(server, &project, &build.branch).await?;
@@ -220,7 +221,7 @@ pub async fn build_page(
             stopped_by: build.stopped_by,
             log: BUILD_LOG.href(path),
             raw_log: RAW_BUILD_LOG.href(path),
-            videos,
+            videos: videos.unwrap_or_default(),
         },
     })
 }

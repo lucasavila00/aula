@@ -15,6 +15,7 @@ use aula_cloud_store::projects::{Address, Project};
 use aula_cloud_store::records::{
     Build, DraftRow, ShownBuild, VersionRow, current, newest, not_publishable,
 };
+use aula_cloud_store::stored::SiteVideo;
 use aula_inertia::{Reply, Request, failure, redirect};
 use axum::http::StatusCode;
 
@@ -30,7 +31,6 @@ use crate::builds::errors;
 use crate::comments::{DraftSaid, takes};
 use crate::paging::page;
 use crate::server::Server;
-use crate::sites::SiteVideo;
 
 /// The most commits of the page of a draft or of a version.
 const COMMITS: usize = 30;
@@ -89,7 +89,7 @@ pub async fn drafts(
         let builds = app.server.store.builds_of(&project.id, draft.head.as_str()).await?;
         branches.push(BranchRow {
             state: draft.state(),
-            check: app.server.check(&builds).await?,
+            check: Server::check(&builds),
             author: draft.pushed_by.unwrap_or_default(),
             updated: relative_time(draft.pushed_at),
             time: iso(draft.pushed_at),
@@ -141,13 +141,10 @@ pub async fn draft_page(
         None => server.newest_passed(id, branch).await?,
     };
     let shown = server.passed(passed.or(older.as_ref())).await?;
-    let said = server.said_of(shown.as_ref().map(|shown| &shown.build)).await?;
-    let current_videos = shown.as_ref().zip(said.as_ref());
-    let current_videos =
-        current_videos.map(|(shown, said)| server.tab_videos(address, shown, said)).transpose()?;
+    let current_videos = shown.as_ref().map(|shown| server.tab_videos(address, shown));
     // An older build of the draft is not of this commit.
     let of_head = shown.as_ref().filter(|_| passed.is_some());
-    let said = said.as_ref().filter(|_| passed.is_some());
+    let site = of_head.map(|passed| &passed.site);
     let published = server.published(id).await?;
     let main = |video: &str| published.as_ref().and_then(|main| main.site.video(video));
     let new_link = |video: &&SiteVideo| {
@@ -158,15 +155,15 @@ pub async fn draft_page(
     let new_links = new_links.map(|video| video.title.clone()).collect();
     let href = |video: &str| Some(video_href(address, branch, video));
     let base = base_of(server, &project, &versions, head).await?;
-    let published = server.said_of(published.as_ref().map(|published| &published.build)).await?;
-    let before = &server.before(&project, &base, published, None).await?;
-    let changes = server.changes_from(&project, (&base, before.base()), said, commit, href);
+    let published = published.map(|published| published.site);
+    let before = &server.before(&project, &base, published).await?;
+    let changes = server.changes_from(&project, (&base, before.base()), site, commit, href).await?;
     let version = draft.version.as_ref();
     let of = DraftSaid {
         branch,
         commit: head,
         version: version.map(|(_, commit)| commit),
-        said,
+        site,
         before,
     };
     let comments = server.draft_comments(&project, &of, None).await?;
@@ -185,6 +182,10 @@ pub async fn draft_page(
     let code_changes = view.code_changes_from(request, &project, &base, head).await?;
     let (commits, mut listed_builds) =
         view.squashed_commits(&project, &versions, &squashed).await?;
+    let errors = match ShownBuild::of(&builds) {
+        ShownBuild::Ended(build) => errors(server.result(build).await?.as_ref()).to_vec(),
+        ShownBuild::Passed(_) | ShownBuild::Active(_) | ShownBuild::None => Vec::new(),
+    };
     listed_builds.sort_by(|a, b| b.build.created_at.cmp(&a.build.created_at));
     Ok(BranchProps {
         head: titled(&[&draft.name, &project.name]),
@@ -196,7 +197,8 @@ pub async fn draft_page(
         closed: draft.closed.filter(|_| matches!(state, DraftState::Closed)),
         state,
         version: draft.version.as_ref().map(|(number, _)| *number),
-        check: server.check(&builds).await?,
+        check: Server::check(&builds),
+        errors,
         retryable: retryable(&project, &builds, true),
         builds: listed_builds,
         commits,
@@ -235,8 +237,8 @@ pub async fn video(
     let versions = app.server.store.versions(&project.id).await?;
     let href = |video: &str| Some(video_href(address, branch, video));
     let base = base_of(&app.server, &project, &versions, &head).await?;
-    let said = app.server.said(&project.id, head.as_str()).await?;
-    let changes = app.server.changes(&project, &base, said.as_ref(), head.as_str(), href).await?;
+    let site = app.server.site_of(&project.id, head.as_str()).await?;
+    let changes = app.server.changes(&project, &base, site.as_ref(), head.as_str(), href).await?;
     let changes = changes.ok_or_else(|| missing("the changes show when the build passes"))?;
     let video = changes.videos.iter().find(|video| video.id == path.video).cloned();
     let video = video.ok_or_else(|| missing(format!("this draft has no video {}", path.video)))?;
@@ -306,7 +308,7 @@ async fn with_builds(
     let (mut rows, mut listed_builds) = (Vec::new(), Vec::new());
     for commit in commits {
         let builds = server.store.builds_of(&project.id, commit.id.as_str()).await?;
-        let row = row_of(commit, versions, server.check(&builds).await?);
+        let row = row_of(commit, versions, Server::check(&builds));
         listed_builds.extend(builds.iter().map(|build| listed(project, build)));
         rows.push(row);
     }
@@ -370,7 +372,6 @@ pub async fn commit(
     let commit = commit.ok_or_else(|| missing("no commit at this link"))?;
     let builds = server.store.builds_of(&project.id, id.as_str()).await?;
     let passed = server.passed(current(&builds)).await?;
-    let said = server.said_of(current(&builds)).await?;
     let branch = match newest(&builds) {
         Some(build) => build.branch.clone(),
         None => server
@@ -396,19 +397,17 @@ pub async fn commit(
         None => None,
     };
     let base = base_of(server, &project, &versions, &id).await?;
-    let changes = server.changes(&project, &base, said.as_ref(), id.as_str(), |_| None).await?;
+    let site = passed.as_ref().map(|passed| &passed.site);
+    let changes = server.changes(&project, &base, site, id.as_str(), |_| None).await?;
     let code_changes =
         view.code_changes(&request, &project, commit.parents.first().cloned(), &id).await?;
     let video = passed.as_ref().map(|passed| &passed.site.videos[0].id);
-    let row = row_of(&commit, &versions, server.check(&builds).await?);
+    let row = row_of(&commit, &versions, Server::check(&builds));
     let mut attempts = Vec::new();
     for (row, build) in View::rows_of(&project, &builds).into_iter().zip(&builds) {
         let ended = build.state != BuildState::Passed && !build.is_active();
-        let errors = if ended {
-            errors(server.store.result(build).await?.as_ref()).to_vec()
-        } else {
-            Vec::new()
-        };
+        let errors =
+            if ended { errors(server.result(build).await?.as_ref()).to_vec() } else { Vec::new() };
         attempts.push(CommitBuild { build: row, errors });
     }
     Ok(CommitProps {

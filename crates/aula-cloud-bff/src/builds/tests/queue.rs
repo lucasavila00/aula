@@ -344,7 +344,7 @@ async fn a_stopped_server_answers_a_call_that_waits_for_a_build() {
     install.sign_in().await;
     install.stop_queue().await;
     let commit = install.push().await;
-    install.sql("UPDATE builds SET state = 'stopped'").await;
+    install.sql("UPDATE builds SET state = 'stopped', result = 'none'").await;
     let retry = install.tool("retry", json!({ "build": format!("finance@{commit}/1") }));
     let next = install.build(&commit, 2).await;
     let stop = async {
@@ -386,7 +386,7 @@ async fn the_builds_start_in_the_order_of_their_places() {
     assert_eq!(waiting().await, expected(&[(one, 1), (two, 1), (three, 1)]));
 
     // A server that stopped in the second one left it so: its next build is at the top.
-    let stopped = r#"UPDATE builds SET state = 'stopped' WHERE "commit" = $1"#;
+    let stopped = r#"UPDATE builds SET state = 'stopped', result = 'none' WHERE "commit" = $1"#;
     let next = r#"INSERT INTO builds (id, project, branch, "commit", subject, n, state, pushed_by, platform, created_at, queued_at, moved_at, by_queue)
                   SELECT $2, project, branch, "commit", subject, 2, 'queued', pushed_by, platform, now(), now(), now(), TRUE
                   FROM builds WHERE "commit" = $1"#;

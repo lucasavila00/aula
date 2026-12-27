@@ -302,7 +302,6 @@ routes! {
         HEALTH: &[GET, HEAD], "/health" (()), Anyone, ByNobody, NO_BODY;
         APP_FILE: &[GET, HEAD], "/app/{...path}" (FilePath), Anyone, ByAnyone, NO_BODY;
         CDN_FILE: &[GET, HEAD], "/aula-cdn/{...path}" (FilePath), Anyone, ByAnyone, NO_BODY;
-        STILL: &[GET, HEAD], "/stills/{address}/{name}" (StillPath), Listed, ByTheBrowser, NO_BODY;
         // The bytes of a file at a ref: a picture on the Code page, Download and View raw.
         RAW_CODE: &[GET, HEAD], "/projects/{address}/raw/{...path}" (CodePath), Person, ByNobody, NO_BODY;
         // The lines that the page of the build asks for: after those that it has.
@@ -334,20 +333,12 @@ pub struct FilePath {
     pub path: String,
 }
 
-/// The path of the picture of a video.
-#[derive(Deserialize, Serialize)]
-pub struct StillPath {
-    pub address: String,
-    /// The name of the picture in the bucket.
-    pub name: String,
-}
-
 /// The path of the page or of a file of a video, for anyone with its link id.
 #[derive(Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct LinkFilePath {
     pub link_id: String,
-    /// The id of the site.
+    /// The hash of the site file.
     pub site: String,
     /// `<video>/<view>` for the page of the video, or the name of a file.
     pub path: String,

@@ -22,6 +22,7 @@ chrono = { version = "0.4", default-features = false, features = ["alloc"] }
 base64 = "0.23"
 futures-util = { version = "0.3", default-features = false, features = ["std"] }
 hmac = "0.12"
+lru = "0.18"
 openidconnect = { version = "4", default-features = false }
 percent-encoding = "2"
 rmcp = { version = "3", default-features = false, features = ["server", "transport-streamable-http-server"] }

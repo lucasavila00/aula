@@ -137,6 +137,8 @@ const logged = (server: Running, log: string): Running => ({
 interface LocalState {
   /** Whether the bucket has the object `key`. */
   hasObject(key: string): boolean;
+  /** Puts `text` in the folder `folder` of the bucket, and gives the name of the object: the hash of its bytes. */
+  keep(folder: string, text: string): string;
   /** The rows of `sql` (one statement). */
   rows(sql: string): Promise<Record<string, unknown>[]>;
   /** Runs `sql`. */
@@ -184,6 +186,12 @@ function installState(): LocalState {
     // The S3 server keeps an object as a file.
     hasObject: (key) =>
       inService("s3", "sh", "-c", 'test -f "$0" && echo yes || echo no', `/data/${BUCKET}/${key}`).trim() === "yes",
+    keep: (folder, text) => {
+      const hash = createHash("sha256").update(text).digest("hex");
+      const file = `/data/${BUCKET}/${folder}/${hash}`;
+      inService("s3", "sh", "-c", 'mkdir -p "${0%/*}" && printf %s "$1" >"$0"', file, text);
+      return hash;
+    },
     rows: (sql) => {
       const rows: unknown[] = JSON.parse(
         psql(DATABASE, `SELECT COALESCE(json_agg(found), '[]') FROM (${sql}) AS found`),

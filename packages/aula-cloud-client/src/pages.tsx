@@ -1108,6 +1108,7 @@ export function Branch({
   closed,
   version,
   check,
+  errors,
   retryable,
   builds,
   commits,
@@ -1215,12 +1216,12 @@ export function Branch({
       <div className={REVIEW}>
         {refused != null && <Banner variant="error" description={refused} />}
         {((check != null && isActive(check)) || builds.some(isActive)) && <ReloadWhileBuilding />}
-        {bar.codeMode && check != null && check.errors.length > 0 && (
+        {bar.codeMode && check != null && errors.length > 0 && (
           <DraftErrors
             capabilities={capabilities}
             archived={bar.archived}
             build={{ ...check, id: `${address}@${check.commit}/${String(check.n)}`, address, branch }}
-            errors={check.errors}
+            errors={errors}
           />
         )}
         <div ref={views} tabIndex={-1} className="flex flex-col gap-4">
@@ -2363,7 +2364,7 @@ export function History({
                   </time>{" "}
                   · from the draft <span className="text-kumo-default">{version.draftName}</span>
                 </span>
-                {version.summary != null && <span>{version.summary}</span>}
+                <span>{version.summary}</span>
               </span>
               {bar.codeMode && (
                 <span className="relative flex flex-none">

@@ -683,8 +683,6 @@ data! {
         pub warning_count: i64,
         /// The step that ended the build, or null when it runs or passed, or when no step started.
         pub step: Option<String>,
-        /// As `errors` of [`BuildDetail`].
-        pub errors: Vec<Finding>,
     }
     /// A video of a build: its folder, the title, the description and the chapter count of its bundle, its
     /// length, its link, and the URL of its thumbnail.
@@ -692,7 +690,7 @@ data! {
         pub video: String,
         pub title: String,
         pub description: Option<String>,
-        pub chapters: i64,
+        pub chapters: usize,
         /// Its length, with its title card and its first narrator.
         pub seconds: f64,
         pub link: String,
@@ -952,7 +950,7 @@ data! {
         Version { number: i64, commit: String },
     }
     /// What a version changes from its base: each video. `many` is true when the section stays closed: more
-    /// than 10 changed chapters, or a new aula. `line` says what the version changes in one line.
+    /// than 10 changed chapters. `line` says what the version changes in one line.
     pub struct Changes {
         pub many: bool,
         pub line: String,
@@ -1038,13 +1036,13 @@ data! {
         pub date: String,
         pub commit: String,
     }
-    /// A version in the History tab: its changes in one line, null while the changes are not known.
+    /// A version in the History tab: its changes in one line.
     pub struct VersionRow {
         #[serde(flatten)]
         pub version: Version,
         /// The name of the draft that the version published.
         pub draft_name: String,
-        pub summary: Option<String>,
+        pub summary: String,
     }
     /// A place in the code of a project: a folder or a file, at a ref.
     pub struct CodeLocation {
@@ -1360,6 +1358,8 @@ data! {
         pub version: Option<i64>,
         /// Null when the commit has no build.
         pub check: Option<Check>,
+        /// The errors of the build of `check`, as `errors` of [`BuildDetail`].
+        pub errors: Vec<Finding>,
         /// All the builds of `commits`, retries included, newest first.
         pub builds: Vec<ListedBuild>,
         /// Whether the newest build of the commit is ended, or the commit has none: Retry is enabled then.

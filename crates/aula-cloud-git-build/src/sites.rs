@@ -1,27 +1,25 @@
 //! The sites: what a build that passed gives to its viewers.
 //!
-//! Each file is an object of the bucket with the SHA-256 of its bytes as its name: `files/<hash>`, or
-//! `files/<hash>.<extension>` for a clip and a PNG file. The table
-//! `site_videos` says which files each video has and what it says, and `sites` has the playlists. The build sends the objects first. The
-//! rows come in the transaction that ends the build as passed, and they never change.
+//! All of it is in the bucket, each file with the SHA-256 of its bytes as its name (`aula_cloud_store::stored`): the files
+//! of the videos, then what each video says and what plays it, then the site file. The row of the build has the hash of the
+//! site file.
 //!
 //! The player and the CDN files are not in a site: the bucket has one copy of each.
 
-use std::collections::BTreeMap;
-use std::fs;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
+use std::{fs, io};
 
 use aula_cloud_build::{Failure as Unbuilt, Mixed, Work};
 use aula_cloud_store::Failure;
+use aula_cloud_store::bucket::{Bucket, hash};
 use aula_cloud_store::projects::ProjectId;
-use aula_cloud_store::sites::{StoredFile, key};
-use aula_contract::{BuildBuilt, BuildSite, BuildVideo, SnapshotVideo, Starts};
+use aula_cloud_store::stored::{
+    PLAYS, PlayFile, SITES, SiteChapter, SiteFile, SiteVideo, StoredFile, TEXTS, file,
+};
+use aula_contract::{BuildBuilt, BuildVideo, SnapshotChapter};
 use aula_diagnostic::causes;
-use futures_util::{TryStreamExt as _, stream};
-use serde_json::Value;
-use sha2::{Digest as _, Sha256};
-use sqlx::PgConnection;
-use sqlx::types::Json;
+use futures_util::{StreamExt as _, TryStreamExt as _, stream};
 
 use crate::GitBuild;
 
@@ -56,43 +54,27 @@ fn refused(why: &str) -> Unbuilt {
     Unbuilt::failed(format!("the site of aula build is refused: {why}"))
 }
 
-/// The files of the videos of a build: their paths on the disk, by their names in the bucket.
-type Sent = BTreeMap<String, PathBuf>;
-
-/// The site of a build that passes: its rows.
-pub struct NewSite {
-    id: String,
-    site: BuildSite,
+/// What a build sends to the bucket for its site.
+struct Made {
+    site: SiteFile,
     videos: Vec<NewVideo>,
 }
 
-/// A row of `site_videos`.
+/// What a build sends for one video.
 struct NewVideo {
-    aula: String,
-    /// `videos` of the metadata file.
-    about: BuildVideo,
-    /// The name of its picture in the bucket.
-    picture: String,
-    /// Each file by its name.
-    files: BTreeMap<String, StoredFile>,
-    /// Its length with its first narrator.
-    seconds: f64,
-    /// What `aula mix` wrote for its player.
-    player: Value,
-    /// Its part of `snapshot` of the metadata file.
-    snapshot: SnapshotVideo,
-    /// When its parts start, by the id of each prebuilt voice.
-    starts: BTreeMap<String, Starts>,
-}
-
-/// The id of the site of the build `build`: its SHA-256.
-pub fn id(build: &str) -> String {
-    format!("{:x}", Sha256::digest(build))
+    /// The names of its two files.
+    text: String,
+    play: String,
+    /// The bytes of the two.
+    said: Vec<u8>,
+    played: Vec<u8>,
+    /// Each file that it plays or shows: its path on the disk, by its name.
+    files: BTreeMap<String, PathBuf>,
 }
 
 /// Refuses a title that the database cannot keep.
 pub fn check_titles(metadata: &BuildBuilt) -> Result<(), Unbuilt> {
-    // `player` of a video and the activity have its title in a JSONB, which refuses the character NUL.
+    // The activity has the title of a video in a JSONB, which refuses the character NUL.
     let titles = metadata.videos.iter().map(|video| (&video.id, &video.title));
     let said = metadata.snapshot.videos.iter().map(|video| (&video.id, &video.title));
     match titles.chain(said).find(|(_, title)| title.contains('\0')) {
@@ -103,38 +85,35 @@ pub fn check_titles(metadata: &BuildBuilt) -> Result<(), Unbuilt> {
     }
 }
 
-/// Sends the files that `aula mix` made, and gives the site of the build with the id `id`.
+/// Sends what `aula mix` made, and gives the hash of the site file of the build.
 pub async fn send_mix(
     server: &GitBuild,
     work: &Work,
-    id: String,
+    project: &ProjectId,
     metadata: BuildBuilt,
     mixed: Mixed,
-) -> Result<NewSite, Unbuilt> {
-    let read = work.blocking(move || read_mix(id, metadata, mixed));
-    let (site, sent) = read.await?;
-    send(server, sent).await?;
-    Ok(site)
+) -> Result<String, Unbuilt> {
+    let project = project.key().to_owned();
+    let Made { site, videos } = work.blocking(move || read_mix(project, metadata, mixed)).await?;
+    let sent = send(&server.store.bucket, site, videos).await;
+    sent.map_err(|error| Unbuilt::stopped(causes(&*error)))
 }
 
 /// The site, with the files of each video. It blocks its thread.
-fn read_mix(
-    id: String,
-    metadata: BuildBuilt,
-    mut mixed: Mixed,
-) -> Result<(NewSite, Sent), Unbuilt> {
-    let BuildBuilt { aula, site, videos, snapshot, .. } = metadata;
+fn read_mix(project: String, metadata: BuildBuilt, mut mixed: Mixed) -> Result<Made, Unbuilt> {
+    let BuildBuilt { aula, site, videos: abouts, snapshot, .. } = metadata;
     let mut snapshots: BTreeMap<_, _> =
         snapshot.videos.into_iter().map(|video| (video.id.clone(), video)).collect();
-    let (mut rows, mut sent, mut bytes) = (Vec::new(), Sent::new(), 0);
-    for about in videos {
+    let (mut listed, mut videos) = (Vec::new(), Vec::new());
+    let (mut known, mut bytes) = (BTreeSet::new(), 0);
+    for about in abouts {
         let mix = mixed.videos.remove(&about.id);
         let mix =
             mix.ok_or_else(|| Unbuilt::failed(format!("aula mix has no video {}", about.id)))?;
-        let mut files = BTreeMap::new();
         let snapshot = snapshots
             .remove(&about.id)
             .ok_or_else(|| Unbuilt::failed(format!("the snapshot has no video {}", about.id)))?;
+        let (mut files, mut paths) = (BTreeMap::new(), BTreeMap::new());
         for name in mix.files {
             let kind = kind_of(&name).ok_or_else(|| {
                 refused(&format!(
@@ -145,86 +124,97 @@ fn read_mix(
             // `aula mix` gives each file the SHA-256 of its bytes as its name.
             let path = mixed.folder.join(&name);
             let size = fs::metadata(&path)?.len();
-            let new = sent.insert(name.clone(), path).is_none();
-            if new && name.contains('.') {
+            if name.contains('.') && known.insert(name.clone()) {
                 bytes += size;
             }
-            files.insert(name, StoredFile { size, kind: kind.to_owned() });
+            files.insert(name.clone(), StoredFile { size, kind: kind.to_owned() });
+            paths.insert(name, path);
         }
         if bytes > LARGEST {
             let most = LARGEST / 1_000_000;
             return Err(refused(&format!("its clips and pictures have more than {most} MB")));
         }
-        // `speech::check` refuses a video whose first narrator is not a prebuilt voice.
-        let seconds = mix.starts[&about.narrator].end;
-        let (aula, picture) = (aula.clone(), mix.thumbnail);
-        let (player, starts) = (mix.player, mix.starts);
-        rows.push(NewVideo { aula, about, picture, files, seconds, player, snapshot, starts });
+        let picture = mix.thumbnail;
+        let said = serde_json::to_vec(&snapshot).map_err(io::Error::from)?;
+        // `speech::check` refuses a video whose first narrator is not a prebuilt voice, and `starts::check` one with no
+        // start for a chapter.
+        let first = &mix.starts[&about.narrator];
+        let chapters = snapshot.chapters.into_iter().zip(&first.chapters);
+        let chapters = chapters.map(|(SnapshotChapter { id, heading, .. }, start)| SiteChapter {
+            id,
+            heading,
+            start: *start,
+        });
+        let (chapters, seconds) = (chapters.collect(), first.end);
+        let play = PlayFile { starts: mix.starts, player: mix.player, files };
+        let played = serde_json::to_vec(&play).map_err(io::Error::from)?;
+        let (text, play) = (hash(&said), hash(&played));
+        let BuildVideo { id, link_id, title, description, narrator, prebuilt_voices, .. } = about;
+        listed.push(SiteVideo {
+            id,
+            // `making::check_links` refuses a video with none.
+            link_id: link_id.unwrap_or_default(),
+            title,
+            description,
+            seconds,
+            narrator,
+            voices: prebuilt_voices,
+            picture,
+            chapters,
+            text: text.clone(),
+            play: play.clone(),
+        });
+        videos.push(NewVideo { text, play, said, played, files: paths });
     }
-    Ok((NewSite { id, site, videos: rows }, sent))
+    Ok(Made { site: SiteFile { project, aula, site, videos: listed }, videos })
 }
 
-/// Sends each file that the bucket does not have.
-async fn send(server: &GitBuild, files: Sent) -> Result<(), Unbuilt> {
-    let files = stream::iter(files.into_iter().map(Ok));
-    let sent = files.try_for_each_concurrent(AT_ONCE, async |(name, path)| {
-        let key = key(&name);
-        if server.store.bucket.has(&key).await? {
+/// Sends each file that the bucket does not have, then the site file: its hash. A play file goes after the files that it
+/// names, so when the bucket has it, the bucket has these files too.
+async fn send(bucket: &Bucket, site: SiteFile, videos: Vec<NewVideo>) -> Result<String, Failure> {
+    let (mut texts, mut plays, mut files) = (Vec::new(), Vec::new(), BTreeMap::new());
+    let looked = stream::iter(videos.into_iter().map(async |video| {
+        let has = bucket.has(&format!("{PLAYS}/{}", video.play)).await?;
+        Ok::<_, Failure>((has, video))
+    }));
+    let looked: Vec<_> = looked.buffered(AT_ONCE).try_collect().await?;
+    for (has, video) in looked {
+        texts.push((format!("{TEXTS}/{}", video.text), Bytes::Read(video.said)));
+        if !has {
+            plays.push((format!("{PLAYS}/{}", video.play), Bytes::Read(video.played)));
+            files
+                .extend(video.files.into_iter().map(|(name, path)| (file(&name), Bytes::At(path))));
+        }
+    }
+    send_new(bucket, files).await?;
+    send_new(bucket, texts).await?;
+    send_new(bucket, plays).await?;
+    bucket.keep(SITES, serde_json::to_vec(&site)?).await
+}
+
+/// The bytes of an object.
+enum Bytes {
+    Read(Vec<u8>),
+    /// They are in a file.
+    At(PathBuf),
+}
+
+/// Sends each object, by its key, that the bucket does not have.
+async fn send_new(
+    bucket: &Bucket,
+    objects: impl IntoIterator<Item = (String, Bytes)>,
+) -> Result<(), Failure> {
+    let objects = stream::iter(objects.into_iter().map(Ok));
+    let sent = objects.try_for_each_concurrent(AT_ONCE, async |(key, bytes)| {
+        if bucket.has(&key).await? {
             return Ok(());
         }
-        server.store.bucket.put_file(&key, &path).await
-    });
-    sent.await.map_err(|error: Failure| Unbuilt::stopped(causes(&*error)))
-}
-
-impl NewSite {
-    /// Writes the rows of the site, in the transaction that ends its build as passed.
-    pub async fn write(
-        &self,
-        change: &mut PgConnection,
-        project: &ProjectId,
-    ) -> Result<(), Failure> {
-        sqlx::query!(
-            "INSERT INTO sites (site, project, playlists) VALUES ($1, $2, $3)",
-            self.id,
-            project.key(),
-            Json(&self.site) as _,
-        )
-        .execute(&mut *change)
-        .await?;
-        for (place, video) in (0..).zip(&self.videos) {
-            let BuildVideo { id, title, description, chapters, narrator, link_id, .. } =
-                &video.about;
-            // `$15` and `$16` are text: sqlx sends JSON as JSONB, which refuses the character NUL.
-            sqlx::query!(
-                "INSERT INTO site_videos (site, project, video, place, title, description, chapters, seconds,
-                   picture, narrator, voices, aula, player, files, snapshot, starts, link_id)
-                 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15::TEXT::JSON,
-                   $16::TEXT::JSON, $17)",
-                self.id,
-                project.key(),
-                id,
-                place,
-                title,
-                description.as_deref(),
-                i64::from(*chapters),
-                video.seconds,
-                video.picture,
-                narrator,
-                &video.about.prebuilt_voices,
-                video.aula,
-                video.player,
-                Json(&video.files) as _,
-                serde_json::to_string(&video.snapshot)?,
-                serde_json::to_string(&video.starts)?,
-                // `making::check_links` refuses a video with none.
-                link_id.as_deref(),
-            )
-            .execute(&mut *change)
-            .await?;
+        match bytes {
+            Bytes::Read(bytes) => bucket.put(&key, bytes.into()).await,
+            Bytes::At(path) => bucket.put_file(&key, &path).await,
         }
-        Ok(())
-    }
+    });
+    sent.await
 }
 
 #[cfg(test)]

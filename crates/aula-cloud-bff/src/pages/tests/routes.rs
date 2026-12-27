@@ -8,7 +8,7 @@ use axum::http::Method;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 
-use super::strangers::{Answer, Finance, PICTURE};
+use super::strangers::{Answer, Finance};
 use super::*;
 
 const PEOPLE_WHO_ASK: [&str; 3] = ["none", "bruno", "ana"];
@@ -19,7 +19,7 @@ const TO_SIGN_IN: &str = "/login?next=";
 const KEPT_BY_ANYONE: [Name; 4] =
     [Name::APP_FILE, Name::CDN_FILE, Name::WATCH_FILE, Name::PLAYER_FILE];
 /// The rows whose files only the browser can keep.
-const KEPT_BY_THE_BROWSER: [Name; 3] = [Name::STILL, Name::SITE_FILE, Name::CARD_FILE];
+const KEPT_BY_THE_BROWSER: [Name; 2] = [Name::SITE_FILE, Name::CARD_FILE];
 const BY_ANYONE: &str = "public, max-age=31536000, immutable";
 const BY_THE_BROWSER: &str = "private, max-age=31536000, immutable";
 const BY_NOBODY: &str = "private, no-store";
@@ -79,7 +79,7 @@ impl Examples<'_> {
         let commit = self.finance.main.clone();
         let branch = "ana/more-bonds".to_owned();
         let (video, playlist) = ("bonds".to_owned(), "money".to_owned());
-        let (link_id, site) = (self.link_id.to_owned(), self.finance.main[..8].to_owned());
+        let (link_id, site) = (self.link_id.to_owned(), self.finance.site.clone());
         let (path, token) = (format!("bonds/{OF_VIDEO}"), "none".to_owned());
         let file = |path: &str| FilePath { path: path.to_owned() };
         match name {
@@ -144,7 +144,6 @@ impl Examples<'_> {
             Name::HEALTH => endpoint!(HEALTH, ()),
             Name::APP_FILE => endpoint!(APP_FILE, file(OF_APP)),
             Name::CDN_FILE => endpoint!(CDN_FILE, file(OF_CDN)),
-            Name::STILL => endpoint!(STILL, StillPath { address, name: PICTURE.to_owned() }),
             Name::RAW_CODE => {
                 endpoint!(RAW_CODE, CodePath { address, path: "main/videos/index.ts".to_owned() })
             }
@@ -343,7 +342,7 @@ async fn a_file_that_anyone_can_keep_is_the_same_for_each_person() {
     }
 
     // A part of a file, and a file that the browser has.
-    let site = &finance.main[..8];
+    let site = &finance.site;
     let card = install.card("ana").await;
     let card = card.strip_prefix("http://app.test").unwrap();
     let cookie = ("cookie", "aula-session=ana");
@@ -363,6 +362,10 @@ async fn a_file_that_anyone_can_keep_is_the_same_for_each_person() {
             assert_eq!(answer.status, status, "{path}: {answer:?}");
             answer.requires_kept(kept);
         }
+        // The picture of the video.
+        let answer = asks(&format!("{folder}{PICTURE}"), &[cookie]).await;
+        assert_eq!(answer.status, StatusCode::OK, "{answer:?}");
+        answer.requires_kept(kept);
         // A name with no hash.
         let answer = asks(&format!("{folder}a1-sound"), &[cookie]).await;
         assert_eq!(answer.status, StatusCode::OK, "{answer:?}");
@@ -464,7 +467,7 @@ async fn a_path_of_no_row_is_not_found_for_each_person() {
     let install = Install::new().await;
     install.create("finance").await;
     let app = ["/none", "/projects", "/projects/finance/none"];
-    let more = ["/stills/finance", "/actions/none", "/v/", "/v/none/none", "/s/none", "//s/none/"];
+    let more = ["/actions/none", "/v/", "/v/none/none", "/s/none", "//s/none/"];
     for path in app.into_iter().chain(more) {
         for person in ["none", "ana"] {
             for method in [Method::GET, Method::POST] {

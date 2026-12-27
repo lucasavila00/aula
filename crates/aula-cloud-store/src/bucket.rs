@@ -1,4 +1,4 @@
-//! The S3 bucket: the files that the viewers load, and the logs of the builds. `docs/contracts/stored-data.md` has its keys.
+//! The S3 bucket: the files that never change, which is all that a build makes. `docs/contracts/stored-data.md` has its keys.
 //!
 //! An object never changes, and its name and its existence say nothing about access: the database decides who gets it.
 
@@ -12,6 +12,7 @@ use aws_sdk_s3::config::{BehaviorVersion, Credentials, Region};
 use aws_sdk_s3::error::SdkError;
 use aws_sdk_s3::primitives::ByteStream;
 use serde::Deserialize;
+use sha2::{Digest as _, Sha256};
 use url::Url;
 
 use crate::Failure;
@@ -50,6 +51,11 @@ pub struct Object {
     pub size: u64,
     /// The bytes.
     pub body: ByteStream,
+}
+
+/// The name of a file with the bytes `bytes`: their SHA-256, in hexadecimal.
+pub fn hash(bytes: &[u8]) -> String {
+    format!("{:x}", Sha256::digest(bytes))
 }
 
 /// The client of the server of `place`.
@@ -94,6 +100,13 @@ impl Bucket {
         let put = self.client.put_object().bucket(&self.name).key(key).body(body);
         put.send().await.map_err(|error| self.failed(&format!("write {key}"), &error))?;
         Ok(())
+    }
+
+    /// Writes `bytes` as the object `<folder>/<hash>`, and gives the hash.
+    pub async fn keep(&self, folder: &str, bytes: Vec<u8>) -> Result<String, Failure> {
+        let hash = hash(&bytes);
+        self.put(&format!("{folder}/{hash}"), bytes.into()).await?;
+        Ok(hash)
     }
 
     /// Writes the file at `path` as the object `key`, as a stream.

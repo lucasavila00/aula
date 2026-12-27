@@ -20,8 +20,9 @@ use axum::http::HeaderMap;
 
 use super::drafts::draft_of;
 use super::listed::playlist_page;
-use super::view::{Passed, View, drafts_href, head, missing, no_site, project_href};
+use super::view::{Passed, View, drafts_href, head, missing, project_href};
 use super::{Visitor, WebApp};
+use crate::answer::Failure;
 use crate::server::Server;
 
 pub async fn playlist(
@@ -62,7 +63,8 @@ async fn page(
     id: &str,
 ) -> Result<PlaylistProps, Reply> {
     let project = view.project(address).await?;
-    let Passed { build, site, .. } = shown_build(view, &project, commit).await?;
+    let shown = shown_build(view, &project, commit).await?;
+    let site = &shown.site;
     let playlist = playlists(&site.site).iter().find(|playlist| playlist.id == id);
     let playlist = playlist.ok_or_else(no_playlist)?;
     let videos = site.videos_of(playlist);
@@ -70,12 +72,12 @@ async fn page(
         return Err(no_playlist());
     }
     let videos = match commit {
-        Some(commit) => view.server.commit_videos(&project.address, videos, commit.as_str()),
-        None => view.server.published_videos(&project.address, videos),
+        Some(_) => view.server.commit_videos(&project.address, &shown, videos),
+        None => view.server.published_videos(&shown, videos),
     };
     Ok(PlaylistProps {
         head: head(&[&playlist.title, &project.name]),
-        bar: bar_of(view, &project, &build, commit).await?,
+        bar: bar_of(view, &project, &shown.build, commit).await?,
         title: playlist.title.clone(),
         description: playlist.description.clone(),
         share: match commit {
@@ -154,7 +156,7 @@ pub async fn shown_build(
         ShownBuild::None => return Err(missing("this commit has no build")),
     };
     let passed = view.server.passed(Some(build)).await?;
-    Ok(passed.ok_or_else(|| no_site(build))?)
+    Ok(passed.ok_or_else(|| Failure::from("a build that passed has no site"))?)
 }
 
 /// The top bar of a page of the videos of `build`: the project, and the draft for a commit of a draft.

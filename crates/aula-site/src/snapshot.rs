@@ -1,33 +1,11 @@
-//! The diff of the snapshots of two builds: what changed from a base snapshot to a head snapshot,
-//! for each video and chapter, with the narration of each chapter as paragraphs and the changed
-//! words. aula-cloud shows it.
+//! The diff of a video of two builds: what changed from the base to the head, for each chapter, with the narration of
+//! each chapter as paragraphs and the changed words. aula-cloud shows it.
 
 use aula_contract::{
-    ChangeSpan, ChangeState, ItemKind, Snapshot, SnapshotChapter, SnapshotItem, SnapshotVideo,
-    SpanChange,
+    ChangeSpan, ChangeState, ItemKind, SnapshotChapter, SnapshotItem, SnapshotVideo, SpanChange,
 };
 #[cfg(test)]
 use serde::Serialize;
-
-/// What changed from a base snapshot to a head snapshot.
-#[derive(Debug)]
-#[cfg_attr(test, derive(Serialize))]
-pub struct SnapshotDiff {
-    /// The versions of aula. `null`: the two snapshots have the same version, or there is no base.
-    pub aula: Option<VersionDiff>,
-    /// Each video of the head in its order, then the removed videos.
-    pub videos: Vec<VideoDiff>,
-}
-
-/// The versions of aula of two snapshots.
-#[derive(Debug, PartialEq, Eq)]
-#[cfg_attr(test, derive(Serialize))]
-pub struct VersionDiff {
-    /// The version of the base.
-    pub from: String,
-    /// The version of the head.
-    pub to: String,
-}
 
 /// What changed in a video.
 #[derive(Debug)]
@@ -340,13 +318,9 @@ fn whole_chapter(chapter: &SnapshotChapter, state: ChangeState) -> ChapterDiff {
     }
 }
 
-/// One chapter of the diff of `base` to `head`, when the version of aula is `version_changed`.
-fn chapter_diff(
-    base: &SnapshotChapter,
-    head: &SnapshotChapter,
-    version_changed: bool,
-) -> ChapterDiff {
-    let changed = version_changed || base.fingerprint != head.fingerprint;
+/// One chapter of the diff of `base` to `head`.
+fn chapter_diff(base: &SnapshotChapter, head: &SnapshotChapter) -> ChapterDiff {
+    let changed = base.fingerprint != head.fingerprint;
     let narration = changed && narration_changed(&base.items, &head.items);
     let paragraphs = if narration {
         changed_paragraphs(&paragraphs_of(&base.items), &paragraphs_of(&head.items))
@@ -365,51 +339,32 @@ fn chapter_diff(
     }
 }
 
-/// One video that is in both snapshots.
-fn video_diff(base: &SnapshotVideo, head: &SnapshotVideo, version_changed: bool) -> VideoDiff {
-    let head_changed = base.head != head.head;
-    let mut chapters = Vec::new();
-    let mut seen = vec![false; base.chapters.len()];
-    let mut all_same = base.chapters.len() == head.chapters.len();
-    let mut has_same = false;
-    for (index, chapter) in head.chapters.iter().enumerate() {
-        if let Some((at, old)) =
-            base.chapters.iter().enumerate().find(|(_, old)| old.id == chapter.id)
-        {
-            seen[at] = true;
-            let same = !version_changed && old.fingerprint == chapter.fingerprint;
-            if same {
-                has_same = true;
-            } else {
-                all_same = false;
-            }
-            chapters.push(chapter_diff(old, chapter, version_changed));
-        } else {
-            all_same = false;
-            chapters.push(whole_chapter(chapter, ChangeState::New));
-        }
-        if base.chapters.get(index).is_none_or(|old| old.id != chapter.id) {
-            all_same = false;
-        }
-    }
-    for (index, chapter) in base.chapters.iter().enumerate() {
-        if !seen[index] {
-            all_same = false;
-            chapters.push(whole_chapter(chapter, ChangeState::Removed));
-        }
-    }
-    let same = !version_changed && !head_changed && all_same;
+/// What changed in a video that the two builds have. The two are not the same.
+#[must_use]
+pub fn video_diff(base: &SnapshotVideo, head: &SnapshotVideo) -> VideoDiff {
+    let chapters = head.chapters.iter().map(|chapter| {
+        let old = base.chapters.iter().find(|old| old.id == chapter.id);
+        old.map_or_else(
+            || whole_chapter(chapter, ChangeState::New),
+            |old| chapter_diff(old, chapter),
+        )
+    });
+    let removed =
+        base.chapters.iter().filter(|old| head.chapters.iter().all(|one| one.id != old.id));
+    let removed = removed.map(|chapter| whole_chapter(chapter, ChangeState::Removed));
+    let chapters: Vec<_> = chapters.chain(removed).collect();
     VideoDiff {
         id: head.id.clone(),
-        state: if same { ChangeState::Same } else { ChangeState::Changed },
-        head: head_changed,
-        whole: !same && (version_changed || !has_same),
+        state: ChangeState::Changed,
+        head: base.head != head.head,
+        whole: chapters.iter().all(|chapter| chapter.state != ChangeState::Same),
         chapters,
     }
 }
 
 /// One video that is new or removed: its chapters in the same shape as a changed video.
-fn whole_video(video: &SnapshotVideo, state: ChangeState) -> VideoDiff {
+#[must_use]
+pub fn whole_video(video: &SnapshotVideo, state: ChangeState) -> VideoDiff {
     VideoDiff {
         id: video.id.clone(),
         state,
@@ -417,35 +372,6 @@ fn whole_video(video: &SnapshotVideo, state: ChangeState) -> VideoDiff {
         whole: false,
         chapters: video.chapters.iter().map(|chapter| whole_chapter(chapter, state)).collect(),
     }
-}
-
-/// The diff of the snapshots `base` (when given) and `head`.
-#[must_use]
-pub fn diff_snapshots(base: Option<&Snapshot>, head: &Snapshot) -> SnapshotDiff {
-    let aula = base
-        .filter(|base| base.aula != head.aula)
-        .map(|base| VersionDiff { from: base.aula.clone(), to: head.aula.clone() });
-    let version_changed = aula.is_some();
-    let mut videos = Vec::new();
-    let mut seen = vec![false; base.map_or(0, |base| base.videos.len())];
-    for video in &head.videos {
-        let old = base.and_then(|base| base.videos.iter().position(|old| old.id == video.id));
-        match (base, old) {
-            (Some(base), Some(index)) => {
-                seen[index] = true;
-                videos.push(video_diff(&base.videos[index], video, version_changed));
-            }
-            _ => videos.push(whole_video(video, ChangeState::New)),
-        }
-    }
-    if let Some(base) = base {
-        for (index, video) in base.videos.iter().enumerate() {
-            if !seen[index] {
-                videos.push(whole_video(video, ChangeState::Removed));
-            }
-        }
-    }
-    SnapshotDiff { aula, videos }
 }
 
 #[cfg(test)]
@@ -483,21 +409,10 @@ mod tests {
         serde_json::json!({"id": id, "title": "Title", "head": head, "chapters": chapters})
     }
 
-    /// A snapshot for the diff tests as JSON text.
-    fn snap_text(aula: &str, videos: Vec<serde_json::Value>) -> String {
-        serde_json::json!({"aula": aula, "videos": videos}).to_string()
-    }
-
-    /// The snapshot of a JSON text.
-    fn snapshot_of(text: &str) -> Snapshot {
-        serde_json::from_str(text).expect("a snapshot")
-    }
-
-    /// The JSON of `diff_snapshots`.
-    fn diff_of(base: Option<&str>, head: &str) -> serde_json::Value {
-        let base = base.map(snapshot_of);
-        let head = snapshot_of(head);
-        serde_json::to_value(diff_snapshots(base.as_ref(), &head)).expect("the diff is JSON")
+    /// The JSON of the diff of two videos.
+    fn diff_of(base: &serde_json::Value, head: &serde_json::Value) -> serde_json::Value {
+        let video = |json: &serde_json::Value| serde_json::from_value(json.clone()).unwrap();
+        serde_json::to_value(video_diff(&video(base), &video(head))).unwrap()
     }
 
     /// One item line of the snapshot, with a `say`.
@@ -511,45 +426,38 @@ mod tests {
 
     #[test]
     fn a_diff_gives_each_chapter_state_and_its_narration() {
-        let base = snap_text(
-            "0.38.0",
-            vec![snap_video(
-                "v",
-                "head",
-                vec![
-                    snap_chapter("same", "fp-same", "pic-same", vec![say("A square.")]),
-                    snap_chapter("changed", "fp-1", "pic-1", vec![say("Interest is a fee.")]),
-                    snap_chapter("picture", "fp-3", "pic-3", vec![say("A square.")]),
-                    snap_chapter("removed", "fp-6", "pic-6", vec![say("Gone.")]),
-                ],
-            )],
+        let base = snap_video(
+            "v",
+            "head",
+            vec![
+                snap_chapter("same", "fp-same", "pic-same", vec![say("A square.")]),
+                snap_chapter("changed", "fp-1", "pic-1", vec![say("Interest is a fee.")]),
+                snap_chapter("picture", "fp-3", "pic-3", vec![say("A square.")]),
+                snap_chapter("removed", "fp-6", "pic-6", vec![say("Gone.")]),
+            ],
         );
-        let head = snap_text(
-            "0.38.0",
-            vec![snap_video(
-                "v",
-                "head",
-                vec![
-                    snap_chapter("same", "fp-same", "pic-same", vec![say("A square.")]),
-                    snap_chapter(
-                        "changed",
-                        "fp-2",
-                        "pic-1",
-                        vec![say("Interest is the price of money.")],
-                    ),
-                    snap_chapter(
-                        "picture",
-                        "fp-4",
-                        "pic-4",
-                        vec![snap_item("say", "A square.", 2.0, None)],
-                    ),
-                    snap_chapter("new", "fp-5", "pic-5", vec![say("New.")]),
-                ],
-            )],
+        let head = snap_video(
+            "v",
+            "head",
+            vec![
+                snap_chapter("same", "fp-same", "pic-same", vec![say("A square.")]),
+                snap_chapter(
+                    "changed",
+                    "fp-2",
+                    "pic-1",
+                    vec![say("Interest is the price of money.")],
+                ),
+                snap_chapter(
+                    "picture",
+                    "fp-4",
+                    "pic-4",
+                    vec![snap_item("say", "A square.", 2.0, None)],
+                ),
+                snap_chapter("new", "fp-5", "pic-5", vec![say("New.")]),
+            ],
         );
-        let diff = diff_of(Some(&base), &head);
-        assert_eq!(diff["aula"], serde_json::Value::Null);
-        let video = &diff["videos"][0];
+        let diff = diff_of(&base, &head);
+        let video = diff;
         assert_eq!(video["id"], "v");
         assert_eq!(video["state"], "changed");
         assert_eq!(video["whole"], false);
@@ -581,81 +489,66 @@ mod tests {
 
     #[test]
     fn a_changed_sentence_does_not_set_picture_and_a_changed_scene_does() {
-        let base = snap_text(
-            "0.38.0",
-            vec![snap_video(
-                "v",
-                "head",
-                vec![snap_chapter("c", "fp-1", "pic-1", vec![say("A square.")])],
-            )],
+        let base = snap_video(
+            "v",
+            "head",
+            vec![snap_chapter("c", "fp-1", "pic-1", vec![say("A square.")])],
         );
-        let spoken = snap_text(
-            "0.38.0",
-            vec![snap_video(
-                "v",
-                "head",
-                vec![snap_chapter("c", "fp-2", "pic-1", vec![say("A circle.")])],
-            )],
+        let spoken = snap_video(
+            "v",
+            "head",
+            vec![snap_chapter("c", "fp-2", "pic-1", vec![say("A circle.")])],
         );
-        let pictured = snap_text(
-            "0.38.0",
-            vec![snap_video(
-                "v",
-                "head",
-                vec![snap_chapter("c", "fp-3", "pic-2", vec![say("A square.")])],
-            )],
+        let pictured = snap_video(
+            "v",
+            "head",
+            vec![snap_chapter("c", "fp-3", "pic-2", vec![say("A square.")])],
         );
-        let spoken_diff = diff_of(Some(&base), &spoken);
-        assert_eq!(spoken_diff["videos"][0]["chapters"][0]["narration"], true);
-        assert_eq!(spoken_diff["videos"][0]["chapters"][0]["picture"], false);
-        let pictured_diff = diff_of(Some(&base), &pictured);
-        assert_eq!(pictured_diff["videos"][0]["chapters"][0]["narration"], false);
-        assert_eq!(pictured_diff["videos"][0]["chapters"][0]["picture"], true);
+        let spoken_diff = diff_of(&base, &spoken);
+        assert_eq!(spoken_diff["chapters"][0]["narration"], true);
+        assert_eq!(spoken_diff["chapters"][0]["picture"], false);
+        let pictured_diff = diff_of(&base, &pictured);
+        assert_eq!(pictured_diff["chapters"][0]["narration"], false);
+        assert_eq!(pictured_diff["chapters"][0]["picture"], true);
     }
 
     #[test]
     fn the_say_items_between_two_paragraphs_are_one_paragraph() {
-        let base = snap_text(
-            "0.38.0",
-            vec![snap_video(
-                "v",
-                "head",
-                vec![snap_chapter(
-                    "c",
-                    "fp-1",
-                    "pic-1",
-                    vec![
-                        paragraph("Plan one", 0.0),
-                        say("Hello."),
-                        say("World."),
-                        snap_item("show", "the formula", 1.0, Some("25%")),
-                        paragraph("Plan two", 4.0),
-                        say("Next."),
-                    ],
-                )],
+        let base = snap_video(
+            "v",
+            "head",
+            vec![snap_chapter(
+                "c",
+                "fp-1",
+                "pic-1",
+                vec![
+                    paragraph("Plan one", 0.0),
+                    say("Hello."),
+                    say("World."),
+                    snap_item("show", "the formula", 1.0, Some("25%")),
+                    paragraph("Plan two", 4.0),
+                    say("Next."),
+                ],
             )],
         );
-        let head = snap_text(
-            "0.38.0",
-            vec![snap_video(
-                "v",
-                "head",
-                vec![snap_chapter(
-                    "c",
-                    "fp-2",
-                    "pic-1",
-                    vec![
-                        paragraph("Plan one", 0.0),
-                        say("Hello."),
-                        say("Earth."),
-                        snap_item("show", "the formula", 1.0, Some("50%")),
-                        paragraph("Plan two", 4.0),
-                        say("Next."),
-                    ],
-                )],
+        let head = snap_video(
+            "v",
+            "head",
+            vec![snap_chapter(
+                "c",
+                "fp-2",
+                "pic-1",
+                vec![
+                    paragraph("Plan one", 0.0),
+                    say("Hello."),
+                    say("Earth."),
+                    snap_item("show", "the formula", 1.0, Some("50%")),
+                    paragraph("Plan two", 4.0),
+                    say("Next."),
+                ],
             )],
         );
-        let chapter = &diff_of(Some(&base), &head)["videos"][0]["chapters"][0];
+        let chapter = &diff_of(&base, &head)["chapters"][0];
         assert_eq!(chapter["narration"], true);
         assert_eq!(chapter["picture"], false);
         let paragraphs = chapter["paragraphs"].as_array().expect("paragraphs");
@@ -676,24 +569,18 @@ mod tests {
 
     #[test]
     fn a_removed_sentence_is_struck_at_its_place() {
-        let base = snap_text(
-            "0.38.0",
-            vec![snap_video(
-                "v",
-                "head",
-                vec![snap_chapter("c", "fp-1", "pic-1", vec![say("Keep this. Drop that.")])],
-            )],
+        let base = snap_video(
+            "v",
+            "head",
+            vec![snap_chapter("c", "fp-1", "pic-1", vec![say("Keep this. Drop that.")])],
         );
-        let head = snap_text(
-            "0.38.0",
-            vec![snap_video(
-                "v",
-                "head",
-                vec![snap_chapter("c", "fp-2", "pic-1", vec![say("Keep this.")])],
-            )],
+        let head = snap_video(
+            "v",
+            "head",
+            vec![snap_chapter("c", "fp-2", "pic-1", vec![say("Keep this.")])],
         );
         assert_eq!(
-            diff_of(Some(&base), &head)["videos"][0]["chapters"][0]["paragraphs"][0]["text"],
+            diff_of(&base, &head)["chapters"][0]["paragraphs"][0]["text"],
             serde_json::json!([
                 { "text": "Keep this." },
                 { "text": " Drop that.", "change": "removed" },
@@ -702,167 +589,29 @@ mod tests {
     }
 
     #[test]
-    fn a_diff_gives_each_video_state_head_and_whole() {
-        let base = snap_text(
-            "0.38.0",
-            vec![
-                snap_video(
-                    "untouched",
-                    "h",
-                    vec![snap_chapter("a", "fp-a", "pic-a", vec![say("A.")])],
-                ),
-                snap_video(
-                    "head-change",
-                    "h",
-                    vec![snap_chapter("a", "fp-a", "pic-a", vec![say("A.")])],
-                ),
-                snap_video(
-                    "changed",
-                    "h",
-                    vec![
-                        snap_chapter("a", "fp-a", "pic-a", vec![say("A.")]),
-                        snap_chapter("b", "fp-b", "pic-b", vec![say("B.")]),
-                    ],
-                ),
-                snap_video("whole", "h", vec![snap_chapter("a", "fp-a", "pic-a", vec![say("A.")])]),
-                snap_video(
-                    "order",
-                    "h",
-                    vec![
-                        snap_chapter("a", "fp-a", "pic-a", vec![say("A.")]),
-                        snap_chapter("b", "fp-b", "pic-b", vec![say("B.")]),
-                    ],
-                ),
-                snap_video(
-                    "removed",
-                    "h",
-                    vec![snap_chapter("a", "fp-a", "pic-a", vec![say("A.")])],
-                ),
-            ],
-        );
-        let head = snap_text(
-            "0.38.0",
-            vec![
-                snap_video(
-                    "untouched",
-                    "h",
-                    vec![snap_chapter("a", "fp-a", "pic-a", vec![say("A.")])],
-                ),
-                snap_video(
-                    "head-change",
-                    "h2",
-                    vec![snap_chapter("a", "fp-a", "pic-a", vec![say("A.")])],
-                ),
-                snap_video(
-                    "changed",
-                    "h",
-                    vec![
-                        snap_chapter("a", "fp-a", "pic-a", vec![say("A.")]),
-                        snap_chapter("b", "fp-b2", "pic-b", vec![say("B changed.")]),
-                    ],
-                ),
-                snap_video(
-                    "whole",
-                    "h",
-                    vec![snap_chapter("a", "fp-a2", "pic-a2", vec![say("A.")])],
-                ),
-                snap_video(
-                    "order",
-                    "h",
-                    vec![
-                        snap_chapter("b", "fp-b", "pic-b", vec![say("B.")]),
-                        snap_chapter("a", "fp-a", "pic-a", vec![say("A.")]),
-                    ],
-                ),
-                snap_video("new", "h", vec![snap_chapter("a", "fp-a", "pic-a", vec![say("A.")])]),
-            ],
-        );
-        let diff = diff_of(Some(&base), &head);
-        let videos = diff["videos"].as_array().expect("videos");
-        assert_eq!(videos[0]["state"], "same");
-        assert_eq!(videos[0]["head"], false);
-        assert_eq!(videos[0]["whole"], false);
-        assert_eq!(videos[0]["chapters"][0]["state"], "same");
-        let head_change = &videos[1];
-        assert_eq!(head_change["state"], "changed");
-        assert_eq!(head_change["head"], true);
-        assert_eq!(head_change["whole"], false);
-        let changed = &videos[2];
-        assert_eq!(changed["state"], "changed");
-        assert_eq!(changed["head"], false);
-        assert_eq!(changed["whole"], false);
-        assert_eq!(changed["chapters"][0]["state"], "same");
-        assert_eq!(changed["chapters"][1]["id"], "b");
-        assert_eq!(changed["chapters"][1]["narration"], true);
-        let whole = &videos[3];
-        assert_eq!(whole["state"], "changed");
-        assert_eq!(whole["head"], false);
-        assert_eq!(whole["whole"], true);
-        let order = &videos[4];
+    fn a_diff_says_if_the_head_changed_and_if_no_chapter_is_the_same() {
+        let a = || snap_chapter("a", "fp-a", "pic-a", vec![say("A.")]);
+        let b = || snap_chapter("b", "fp-b", "pic-b", vec![say("B.")]);
+        let base = snap_video("v", "h", vec![a(), b()]);
+        let diff = |head: &str, chapters| diff_of(&base, &snap_video("v", head, chapters));
+        let states = |diff: &serde_json::Value| {
+            let chapters = diff["chapters"].as_array().unwrap().iter();
+            chapters
+                .map(|chapter| chapter["state"].as_str().unwrap().to_owned())
+                .collect::<Vec<_>>()
+        };
+
+        let head = diff("h2", vec![a(), b()]);
+        assert_eq!([&head["head"], &head["whole"]], [true, false]);
+        assert_eq!(states(&head), ["same", "same"]);
+
+        let order = diff("h", vec![b(), a()]);
+        assert_eq!([&order["head"], &order["whole"]], [false, false]);
         assert_eq!(order["state"], "changed");
-        assert_eq!(order["head"], false);
-        assert_eq!(order["whole"], false);
-        assert_eq!(videos[5]["id"], "new");
-        assert_eq!(videos[5]["state"], "new");
-        assert_eq!(videos[5]["chapters"][0]["state"], "new");
-        assert_eq!(videos[6]["id"], "removed");
-        assert_eq!(videos[6]["state"], "removed");
-        assert_eq!(videos[6]["chapters"][0]["state"], "removed");
-    }
 
-    #[test]
-    fn a_new_aula_version_changes_every_chapter_and_makes_every_video_whole() {
-        let base = snap_text(
-            "0.38.0",
-            vec![snap_video(
-                "v",
-                "h",
-                vec![
-                    snap_chapter("a", "fp-a", "pic-a", vec![say("A.")]),
-                    snap_chapter("removed", "fp-r", "pic-r", vec![say("R.")]),
-                ],
-            )],
-        );
-        let head = snap_text(
-            "0.39.0",
-            vec![snap_video(
-                "v",
-                "h",
-                vec![
-                    snap_chapter("a", "fp-a", "pic-a", vec![say("A.")]),
-                    snap_chapter("new", "fp-n", "pic-n", vec![say("N.")]),
-                ],
-            )],
-        );
-        let diff = diff_of(Some(&base), &head);
-        assert_eq!(diff["aula"], serde_json::json!({"from": "0.38.0", "to": "0.39.0"}));
-        let video = &diff["videos"][0];
-        assert_eq!(video["state"], "changed");
-        assert_eq!(video["head"], false);
-        assert_eq!(video["whole"], true);
-        assert_eq!(video["chapters"][0]["id"], "a");
-        assert_eq!(video["chapters"][0]["state"], "changed");
-        assert_eq!(video["chapters"][0]["narration"], false);
-        assert_eq!(video["chapters"][0]["picture"], false);
-        assert_eq!(video["chapters"][1]["state"], "new");
-        assert_eq!(video["chapters"][2]["state"], "removed");
-    }
-
-    #[test]
-    fn a_diff_with_no_base_marks_every_video_new() {
-        let head = snap_text(
-            "0.38.0",
-            vec![
-                snap_video("one", "h", vec![snap_chapter("a", "fp-a", "pic-a", vec![say("A.")])]),
-                snap_video("two", "h", vec![snap_chapter("b", "fp-b", "pic-b", vec![say("B.")])]),
-            ],
-        );
-        let diff = diff_of(None, &head);
-        assert_eq!(diff["aula"], serde_json::Value::Null);
-        assert_eq!(diff["videos"][0]["id"], "one");
-        assert_eq!(diff["videos"][0]["state"], "new");
-        assert_eq!(diff["videos"][1]["id"], "two");
-        assert_eq!(diff["videos"][1]["state"], "new");
+        let whole = diff("h", vec![snap_chapter("a", "fp-a2", "pic-a2", vec![say("A.")])]);
+        assert_eq!([&whole["head"], &whole["whole"]], [false, true]);
+        assert_eq!(states(&whole), ["changed", "removed"]);
     }
 
     #[test]
@@ -871,9 +620,8 @@ mod tests {
             let texts = texts.iter().flat_map(|text| [paragraph("Plan", 3.0), say(text)]);
             snap_chapter(id, "fp", "pic", texts.collect())
         };
-        let video = |chapters| {
-            let text = snap_text("0.38.0", vec![snap_video("v", "h", chapters)]);
-            snapshot_of(&text).videos.remove(0)
+        let video = |chapters| -> SnapshotVideo {
+            serde_json::from_value(snap_video("v", "h", chapters)).unwrap()
         };
         let v = video(vec![
             chapter("a", &["Same.", "One.", "Two."]),

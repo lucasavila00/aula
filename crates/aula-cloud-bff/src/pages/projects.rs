@@ -1,13 +1,10 @@
 //! The home page, and the page of a project: the published videos.
 
-use std::collections::HashMap;
-
 use aula_cloud_contract::{
     LOGIN, Playlist, ProjectCounts, ProjectHead, ProjectPath, ProjectProps, ProjectRow,
     ProjectSettingsProps, Published, PublishedVideo, VideosProps, WelcomeProps,
 };
 use aula_cloud_store::projects::Project;
-use aula_cloud_store::stored::Said;
 use aula_contract::BuildRoot;
 use aula_inertia::{Reply, Request, failure, page_here};
 use axum::http::{HeaderMap, StatusCode};
@@ -44,10 +41,8 @@ pub async fn videos(
     let mut projects = Vec::new();
     for project in app.server.readable_projects(view.person.in_web_app()).await? {
         let published = app.server.published(&project.id).await?;
-        let said = app.server.said_of(published.as_ref().map(|published| &published.build)).await?;
         projects.push(ProjectRow {
-            published: playlists_of(&app.server, &project, published.as_ref(), said.as_ref())
-                .await?,
+            published: playlists_of(&app.server, &project, published.as_ref()).await?,
             open_drafts: app.server.open_drafts(&project.id).await?,
             address: project.address.to_string(),
             name: project.name,
@@ -83,11 +78,9 @@ pub async fn videos_page(
     let server = &view.server;
     let project = view.project(&path.address).await?;
     let published = server.published(&project.id).await?;
-    let said = server.said_of(published.as_ref().map(|published| &published.build)).await?;
-    let Published { kind, playlists } =
-        playlists_of(server, &project, published.as_ref(), said.as_ref()).await?;
-    let closed =
-        server.closed_comments(&project, ClosedOf::DeletedVideos, said.as_ref(), shown).await?;
+    let site = published.as_ref().map(|published| &published.site);
+    let Published { kind, playlists } = playlists_of(server, &project, published.as_ref()).await?;
+    let closed = server.closed_comments(&project, ClosedOf::DeletedVideos(site), shown).await?;
     let closed = closed.map_err(|why| failure(StatusCode::BAD_REQUEST, why))?;
     Ok(ProjectProps {
         bar: view.bar_of_project(&project),
@@ -96,7 +89,7 @@ pub async fn videos_page(
         connector: view.connector(),
         kind,
         playlists,
-        comments: server.comments_of_deleted_videos(&project.id, said.as_ref()).await?,
+        comments: server.comments_of_deleted_videos(&project.id, site).await?,
         closed,
     })
 }
@@ -142,24 +135,21 @@ pub async fn head_of(
     })
 }
 
-/// The videos of the published version `published`, by playlist. `said` is what they say.
+/// The videos of the published version `published`, by playlist.
 async fn playlists_of(
     server: &Server,
     project: &Project,
     published: Option<&Passed>,
-    said: Option<&Said>,
 ) -> Result<Published, Failure> {
-    let Some(Passed { site, .. }) = published else {
+    let Some(published) = published else {
         return Ok(Published { kind: BuildRoot::Playlist, playlists: Vec::new() });
     };
-    let lost = match said {
-        Some(said) => server.lost_comments(&project.id, &said.snapshot).await?,
-        None => HashMap::new(),
-    };
+    let site = &published.site;
+    let lost = server.lost_comments(&project.id, site).await?;
     let has_pages = !playlists(&site.site).is_empty();
     let mut shown = Vec::new();
     for (playlist, videos) in site.playlists() {
-        let videos = server.published_videos(&project.address, videos).into_iter();
+        let videos = server.published_videos(published, videos).into_iter();
         let videos = videos.map(|video| PublishedVideo {
             lost_comments: lost.get(&video.video).copied().unwrap_or_default(),
             video,
