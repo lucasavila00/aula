@@ -23,17 +23,16 @@ type Aula = (
   env?: Readonly<Record<string, string>> | null | undefined,
 ) => Promise<string | null | undefined>;
 
-/** Gives the folder `to` each hosted file of the asset cache `from` that it does not have. The sandbox reads no file through a
- * symbolic link to another folder, and a hard link takes no space. */
-async function shareHosted(from: string, to: string): Promise<void> {
-  await mkdir(join(from, "cdn"), { recursive: true });
-  await mkdir(join(to, "cdn"), { recursive: true });
-  const has = new Set(await readdir(join(to, "cdn")));
-  for (const name of await readdir(join(from, "cdn"))) {
-    if (has.has(name)) continue;
-    await mkdir(join(to, "cdn", name));
-    for (const file of await readdir(join(from, "cdn", name)))
-      await link(join(from, "cdn", name, file), join(to, "cdn", name, file));
+/** Gives the new asset cache `to` the hosted files of the asset cache of this machine. The sandbox reads no file through a
+ * symbolic link to another folder, and a hard link takes no space. No build may download into the cache of this machine at the
+ * same time: a download has another name until its end. */
+async function shareHosted(to: string): Promise<void> {
+  const from = join(ASSET_CACHE, "cdn");
+  await mkdir(from, { recursive: true });
+  for (const sha256 of await readdir(from)) {
+    await mkdir(join(to, "cdn", sha256), { recursive: true });
+    for (const file of await readdir(join(from, sha256)))
+      await link(join(from, sha256, file), join(to, "cdn", sha256, file));
   }
 }
 
@@ -50,7 +49,7 @@ export async function buildHosted(
   const project = join(site, "project");
   await installedProject(fixtures, project);
   const cache = join(site, "cache");
-  await shareHosted(ASSET_CACHE, cache);
+  await shareHosted(cache);
   // The speech server of the voices that aula does not speak.
   await using server = await startServer(async (request, response) => {
     response.end(request.url === "/voices" ? serverVoices() : speechWav("a sentence"));
@@ -62,7 +61,6 @@ export async function buildHosted(
   };
   const failure = await build();
   if (failure != null) return failure;
-  await shareHosted(cache, ASSET_CACHE);
   const word = Math.round(catalog.sampleRate * seconds);
   const speech = join(cache, "aula-speech");
   for (const name of await readdir(speech)) {

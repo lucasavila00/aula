@@ -132,22 +132,30 @@ test(
   },
 );
 
-test("build-cloud says who can correct an error of the speech", { tags: ["program"], timeout: 10_000 }, async () => {
-  await using made = await spokenBy(SERVER_VOICE);
-  made.server.answers = all([422, {}, "a bad word\n"]);
-  const refused = await made.build();
-  expect(refused).toMatchObject({ code: 0, result: "failed" });
-  expect(refused.stderr).toMatch(
-    /error\[sentence-refused\]: the speech server refuses the sentence "[^"]+": a bad word\n/,
-  );
-  made.server.answers = all([500, {}, "no money"]);
-  const broken = await made.build();
-  expect(broken).toMatchObject({ code: 0, result: "stopped" });
-  expect(broken.stderr).toMatch(/error\[speech-server\]: the speech of "[^"]+" failed: HTTP 500: no money\n/);
+test.each<{ answer: Cloud["answers"][number]; result: string; error: RegExp }>([
+  {
+    answer: [422, {}, "a bad word\n"],
+    result: "failed",
+    error: /error\[sentence-refused\]: the speech server refuses the sentence "[^"]+": a bad word\n/,
+  },
+  {
+    answer: [500, {}, "no money"],
+    result: "stopped",
+    error: /error\[speech-server\]: the speech of "[^"]+" failed: HTTP 500: no money\n/,
+  },
   // The command waits for 2 minutes at most.
-  made.server.answers = all([429, { "Retry-After": "121" }, "busy"]);
-  expect(await made.build()).toMatchObject({ code: 0, result: "stopped" });
-});
+  { answer: [429, { "Retry-After": "121" }, "busy"], result: "stopped", error: /error\[speech-server\]: / },
+])(
+  "build-cloud says who can correct an error of the speech: $answer.0",
+  { tags: ["program"], timeout: 10_000 },
+  async ({ answer, result, error }) => {
+    await using made = await spokenBy(SERVER_VOICE);
+    made.server.answers = all(answer);
+    const end = await made.build();
+    expect(end).toMatchObject({ code: 0, result });
+    expect(end.stderr).toMatch(error);
+  },
+);
 
 test("build-cloud asks for a sentence again only after a 429", { tags: ["program"], timeout: 10_000 }, async () => {
   await using made = await spokenBy(SERVER_VOICE);
