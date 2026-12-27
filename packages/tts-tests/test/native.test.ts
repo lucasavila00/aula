@@ -2,7 +2,7 @@
 // another order, so the samples are not equal: a sentence has the same number of samples, and audio within `GATES`.
 // The page speaks what `aula build` saved for it (`BrowserVoice`): the build measured the speech, so the number of samples
 // of each sentence is exact.
-import { getEngine, type NarrationLanguage } from "aula-engine";
+import type { NarrationLanguage } from "aula-engine";
 import { BrowserVoice } from "aula-engine/browser-voice";
 import { pageEngine, voiceWeights } from "aula-engine/test";
 import { expect, test } from "vitest";
@@ -25,11 +25,10 @@ test.for(["en", "pt-BR", "es"] as const)(
   { tags: ["program"], timeout: 30_000 },
   async (language) => {
     const tested = await pageEngine();
-    const { tts } = getEngine(tested);
     const sentences = TEXTS[language].map((plain) => ({ words: plain.split(" "), plain }));
     const cues = sentences.map(({ words }) => ({ words, plain: words, sentences: [0] }));
-    const speak = await programSpeech(tested, language, cues);
-    const saved = await savedSentences(tested, language, TEXTS[language]);
+    const speak = await programSpeech(language, cues);
+    const saved = await savedSentences(language, TEXTS[language]);
     const voice = await BrowserVoice.load(tested, await voiceWeights(language));
     for (const [index, { samples, sound, tokens, frames }] of saved.entries()) {
       const sentence = sentences[index];
@@ -38,8 +37,7 @@ test.for(["en", "pt-BR", "es"] as const)(
       const spoken = voice.speak(Uint32Array.from([...sound, ...tokens, ...frames]));
       expect([spoken.length, native.samples.length]).toEqual([samples, samples]);
       // Both as a stored speech: its samples have 16 bits, and that rounding is most of what a silent margin has.
-      const page = tts.readSpeech(tts.speechBytes({ samples: spoken, words: native.words }));
-      const [ours, theirs] = [Float32Array.from(native.samples), Float32Array.from(page.samples)];
+      const [ours, theirs] = [native.samples, spoken.map((sample) => Math.round(sample * 32_767) / 32_767)];
       const median = medianFrameSnr(ours, theirs);
       const whole = wholeSnr(ours, theirs);
       const mel = logMelDifference(ours, theirs);

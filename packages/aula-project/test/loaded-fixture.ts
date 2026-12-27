@@ -11,8 +11,8 @@ import { resolveChapters, videoRun, type ResolvedVideo } from "@beff/aula";
 import {
   type AssetsCapability,
   type HighlightCapability,
-  getCatalogMemoized,
   type Host,
+  type NarrationLanguage,
   Problems,
   type RunStorageCapability,
   type TexCapability,
@@ -43,18 +43,12 @@ export async function loadFixtures(
   videoId?: string | null | undefined,
 ): Promise<{ videos: ResolvedVideo[]; host: Host }> {
   const project = path.resolve(folder);
-  /** `language` is the tag of a language of the catalog: `pt-BR`. */
-  const json: { entry: string; theme: string; language: string } = JSON.parse(
+  const json: { entry: string; theme: string; language: NarrationLanguage } = JSON.parse(
     await fs.readFile(path.join(project, "aula.json"), "utf8"),
   );
-  const language = (await getCatalogMemoized(capabilities)).languages.find(
-    (row) => row.language === json.language,
-  )?.language;
-  if (language == null) throw new Error(`the catalog has no language ${json.language}`);
   const rel = (at: string): string => path.relative(ROOT, path.resolve(project, at)).split(path.sep).join("/");
   const declared: DeclaredProject = {
     ...json,
-    language,
     warningsAreErrors: false,
     cloud: null,
     folder: project,

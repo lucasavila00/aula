@@ -151,7 +151,7 @@ async fn a_project_that_the_install_does_not_build_is_refused_before_the_speech(
     for (file, from, to, rule) in [
         ("aula.json", r#""language":"en""#, r#""language":"pt-BR""#, "wrong-language"),
         ("theme.ts", "acme/zoey", "aula/nobody", "voice-unknown"),
-        ("theme.ts", "acme/zoey", "acme/nobody", "voice-not-on-cloud"),
+        ("theme.ts", "acme/zoey", "acme/nobody", "voice-not-on-server"),
         ("index.ts", id, "", "link-id-missing"),
     ] {
         let mut server = Server::start().await;
@@ -305,7 +305,11 @@ async fn the_code_of_a_video_reaches_only_its_build() {
     for (what, code, expected) in [
         ("a file", "import \"./link.ts\";".to_owned(), "no file \"./link.ts\""),
         ("the speech", "import \"./speech.ts\";".to_owned(), "no file \"./speech.ts\""),
-        ("a package", "import \"a-package\";".to_owned(), "cannot find the package \"a-package\""),
+        (
+            "a package",
+            "import \"a-package\";".to_owned(),
+            "the package \"a-package\" is not in node_modules",
+        ),
         ("a process", "import \"node:child_process\";".to_owned(), "node:child_process"),
         (
             "a connection",

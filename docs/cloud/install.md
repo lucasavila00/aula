@@ -23,7 +23,7 @@ To try it on your own computer first, with one command, refer to [Test aula-clou
 | A host name | For the app, for example `videos.example.com`. |
 | A proxy | It has the TLS certificate of the host name, and sends its requests to the frontend server. |
 | A Postgres | Version 18, for [the database](#postgres). |
-| An S3 bucket | It is for [all that the builds make](#the-s3-bucket). |
+| An S3 bucket | It is for [all that the builds make, and the files of the web app](#the-s3-bucket). |
 | An OIDC issuer | The sign-in of your company, for example Keycloak. |
 | [A speech server](#the-speech-server) | Optional. It speaks more voices than `aula/george`, the voice of aula. |
 
@@ -74,6 +74,8 @@ The servers must reach these addresses:
 The frontend server also runs when it cannot use the git + build server: the videos and the lists work, and what needs git says "Try again after 30 seconds." Its log says why, for example that their releases have different calls, or that they have different databases.
 
 For the probes of Kubernetes or a monitor, use `GET /health` of each server, on its port and with any `Host` header. It answers 200 when the server can read the database, and 503 when it cannot, or when the database does not answer in 2 seconds: the log then has the cause. The answer of the frontend server says nothing about the git + build server.
+
+The frontend server answers only after the bucket has the files of its web app. The first start of a release puts about 4 MB there, which takes less than one second with an S3 server in the same network. The default times of the probes of Kubernetes are enough. When the bucket does not work, the server does not start, and the log says why.
 
 To check that GitHub built an image from this repository:
 
@@ -238,7 +240,7 @@ docker run --detach --name postgres --restart unless-stopped \
 
 ## The S3 bucket
 
-The bucket has all that the builds make: the files and the texts of the videos, the errors, the warnings and the logs of the builds, the MP4 files, the players and the copies of the CDN files. Use the bucket of a cloud, or start an S3 server in the network of aula-cloud. This one is [Versity S3 Gateway](https://github.com/versity/versitygw):
+The bucket has all that the builds make: the files and the texts of the videos, the errors, the warnings and the logs of the builds, the MP4 files, the players and the copies of the CDN files. It also has the files of the web app of each release that you started. Use the bucket of a cloud, or start an S3 server in the network of aula-cloud. This one is [Versity S3 Gateway](https://github.com/versity/versitygw):
 
 ```bash
 docker run --detach --name s3 --restart unless-stopped \
@@ -250,7 +252,7 @@ docker run --detach --name s3 --restart unless-stopped \
 - Its settings are `"endpointUrl": "http://s3:7070"`, `"region": "us-east-1"` and `"bucketName": "aula-cloud"`.
 - The bucket must be there before the servers of aula-cloud start. The command above makes it.
 - Keep the bucket private. Only the servers of aula-cloud read it, and the frontend server checks who can watch.
-- The access key must be able to read and write the objects, and to list the bucket: with no `s3:ListBucket`, AWS answers 403 for an object that is not there.
+- The access key must be able to read and write the objects, and to list the bucket: with no `s3:ListBucket`, the frontend server does not start.
 - aula-cloud never deletes an object. The bucket deletes only [the MP4 files](#the-mp4-files), after 7 days.
 
 ### The MP4 files
@@ -344,7 +346,7 @@ When the speech server is stopped, this is what works:
 | --- | --- | --- |
 | The volume of Postgres | The database. Nobody can make it again. | With `data`: the two are one backup. |
 | `data` | The git repositories of the projects. Nobody can make them again. | Each day, for example. |
-| The bucket | All that the builds make. It is the only place of the published videos. | Make a backup, or use a bucket that keeps copies of its objects. After a loss, put it back. [The MP4 files](#the-mp4-files) need no backup. |
+| The bucket | All that the builds make, and the files of the web app. It is the only place of the published videos. | Make a backup, or use a bucket that keeps copies of its objects. After a loss, put it back. [The MP4 files](#the-mp4-files) need no backup. |
 | `builds` | The sounds of the speech server, the speech, the voice and music files of aula, and the `aula` programs. The git + build server makes or gets them again. | Not necessary. With a provider that you pay, refer to [the cost of a lost volume](#the-cost-of-a-lost-volume). |
 
 The two volumes are of the git + build server. It runs as the user 1000. A Docker volume has the correct owner. If you use a folder of the computer in its place, give the folder to the user 1000.
@@ -375,6 +377,8 @@ The strategy of an update and the grace period keep their defaults.
 ## A deploy
 
 A deploy can come at any time. Deploy the same release to the two servers, in any order. Replace the copies of the frontend server one at a time: a `Deployment` does this by default. Servers of two releases with the same calls work together during the deploy.
+
+A browser can load the page from a server of one release, and then ask a server of the other release for a file of the web app. Each server gives the files of the two releases, because the bucket has them. So a rolling update, the default of Kubernetes, works.
 
 | Server | What happens when it stops |
 | --- | --- |

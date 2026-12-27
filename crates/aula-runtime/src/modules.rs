@@ -12,6 +12,7 @@ use v8::script_compiler::{CachedData, CompileOptions, NoCacheReason, Source, com
 
 use crate::Module;
 use crate::host::{Failure, set};
+use crate::imports::Attributes;
 use crate::load::{Named, TREE, module_error};
 use crate::run::{State, string};
 use crate::types::questions::asked;
@@ -64,14 +65,23 @@ fn resolve(specifier: &str, referrer: &str) -> String {
     url.map_or_else(|_| specifier.to_owned(), String::from)
 }
 
-/// The URL that `specifier` names in the module `referrer`, which can be one of the project. `None`: V8 has the
-/// exception.
-fn named(scope: &mut v8::PinScope<'_, '_>, specifier: &str, referrer: &str) -> Option<String> {
+/// The URL that `specifier` names in the module `referrer`, which can be one of the project. `call` is the attributes of
+/// an `import()`. `None`: V8 has the exception.
+fn named(
+    scope: &mut v8::PinScope<'_, '_>,
+    specifier: &str,
+    referrer: &str,
+    call: Option<Attributes>,
+) -> Option<String> {
     let project = State::of(scope).project.get().cloned();
     let Some((project, importer)) = project.zip(referrer.strip_prefix(TREE)) else {
         return Some(resolve(specifier, referrer));
     };
-    match project.loader.resolve(importer, specifier) {
+    let found = match call {
+        Some(with) => project.loader.resolve_call(importer, specifier, with),
+        None => project.loader.resolve(importer, specifier),
+    };
+    match found {
         Ok(Named::File(path)) => Some(format!("{TREE}{path}")),
         Ok(Named::Provided) => Some(format!("{PROVIDED}{specifier}")),
         Err(problem) => {
@@ -206,13 +216,16 @@ fn text_of_module<'s>(
         throw_missing(scope, url, by.map(|(referrer, _)| referrer));
         return None;
     };
-    let problem = match project.loader.module(path) {
+    let loader = &project.loader;
+    let loaded = loader.module(path);
+    // V8 gets no module that has a wrong import.
+    let problem = match loaded.and_then(|module| loader.check_imports(path).map(|()| module)) {
         Ok(module) => return Some(string(scope, &module.code)),
         Err(problem) => problem,
     };
     let importer = by.and_then(|(referrer, name)| Some((referrer.strip_prefix(TREE)?, name)));
     let problem = match importer {
-        Some((importer, name)) => project.loader.at_import(problem, importer, name),
+        Some((importer, name)) => loader.at_import(problem, importer, name),
         None => problem,
     };
     throw(scope, problem);
@@ -326,7 +339,7 @@ fn link(scope: &mut v8::PinScope<'_, '_>, url: &str, by: Option<(&str, &str)>) -
         for i in 0..requests.length() {
             let request = requests.get(scope, i)?.cast::<v8::ModuleRequest>();
             let specifier = request.get_specifier().to_rust_string_lossy(scope);
-            let url = named(scope, &specifier, &referrer)?;
+            let url = named(scope, &specifier, &referrer, None)?;
             if seen.insert(url.clone()) {
                 let loaded = compile(scope, &url, Some((&referrer, &specifier)))?;
                 waiting.push((url, loaded));
@@ -347,7 +360,7 @@ fn find_import<'s>(
     v8::callback_scope!(unsafe scope, context);
     let referrer = url_of_module(scope, referrer)?;
     let specifier = specifier.to_rust_string_lossy(scope);
-    let url = named(scope, &specifier, &referrer)?;
+    let url = named(scope, &specifier, &referrer, None)?;
     let Some(loaded) = State::of(scope).modules.loaded.get(&url).cloned() else {
         throw_missing(scope, &url, Some(&referrer));
         return None;
@@ -359,7 +372,8 @@ fn url_of_module(isolate: &mut v8::Isolate, module: v8::Local<'_, v8::Module>) -
     State::of(isolate).modules.urls.get(&module.script_id()?).cloned()
 }
 
-/// A promise of the exports of the module that `specifier` names in the module `referrer`: with no referrer, it is a URL.
+/// A promise of the exports of the module that `specifier` names in the module `referrer`, with the keys and the values
+/// `with`: with no referrer, it is a URL.
 /// The load is a microtask: a module can import
 /// itself while it runs, and V8 permits no load of a module that runs. The module runs in a later
 /// microtask, so modules that code imports together all load before one of them runs, and are one question to the check
@@ -368,8 +382,14 @@ fn load_later<'s>(
     scope: &mut v8::PinScope<'s, '_>,
     specifier: v8::Local<'s, v8::String>,
     referrer: Option<v8::Local<'s, v8::Value>>,
+    with: Option<v8::Local<'s, v8::FixedArray>>,
 ) -> Option<v8::Local<'s, v8::Promise>> {
-    let what: Vec<_> = [specifier.into()].into_iter().chain(referrer).collect();
+    let mut what: Vec<_> = [specifier.into()].into_iter().chain(referrer).collect();
+    if let Some(with) = with {
+        for i in 0..with.length() {
+            what.push(with.get(scope, i)?.try_cast().ok()?);
+        }
+    }
     let what = v8::Array::new_with_elements(scope, &what);
     let start = v8::PromiseResolver::new(scope)?;
     let nothing = v8::undefined(scope).into();
@@ -389,8 +409,10 @@ fn load_now(
         .map(|one| one.to_rust_string_lossy(scope))
         .collect();
     let (url, by) = match &*what {
-        [specifier, referrer] => {
-            (named(scope, specifier, referrer), Some((&**referrer, &**specifier)))
+        [specifier, referrer, with @ ..] => {
+            let with = with.as_chunks().0.iter().map(|[key, value]| (key.clone(), value.clone()));
+            let url = named(scope, specifier, referrer, Some(with.collect()));
+            (url, Some((&**referrer, &**specifier)))
         }
         [url] => (Some(url.clone()), None),
         _ => return,
@@ -412,7 +434,7 @@ fn load_now(
 /// A promise of the exports of the entry of the open project.
 pub fn load_entry<'s>(scope: &mut v8::PinScope<'s, '_>) -> Option<v8::Local<'s, v8::Promise>> {
     let url = string(scope, &format!("{TREE}{ENTRY}"));
-    load_later(scope, url, None)
+    load_later(scope, url, None, None)
 }
 
 /// The promise of `call`, the microtask after `before`, which gets `data`.
@@ -452,9 +474,9 @@ pub fn import_dynamically<'s>(
     _options: v8::Local<'s, v8::Data>,
     resource: v8::Local<'s, v8::Value>,
     specifier: v8::Local<'s, v8::String>,
-    _attributes: v8::Local<'s, v8::FixedArray>,
+    attributes: v8::Local<'s, v8::FixedArray>,
 ) -> Option<v8::Local<'s, v8::Promise>> {
-    load_later(scope, specifier, Some(resource))
+    load_later(scope, specifier, Some(resource), Some(attributes))
 }
 
 /// Gives a module its `import.meta.url`.

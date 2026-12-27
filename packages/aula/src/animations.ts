@@ -2,8 +2,8 @@
 // defaults. Most run in the engine (`engineAnimation`). The others run in JavaScript, as
 // subclasses of `Animation` that override `interpolateMobject` or `interpolateSubmobject`,
 // exactly as in CE: the engine plays them with its clock (WIT `driven`).
-import { currentEngine, engine, register } from "./run-engine.ts";
-import { type Animation as RawAnimation, type Color, type Point } from "aula-engine";
+import { engine, register } from "./run-engine.ts";
+import { type Animation as RawAnimation, type Color, FPS, type Point } from "aula-engine";
 import {
   Animation,
   type AnimationOptions,
@@ -974,7 +974,7 @@ function letterTime(text: Mobject, timePerChar: number): number {
   if (withPoints(text).length === 0) {
     return wrong("AddTextLetterByLetter", "the text has no letters", "give a Text with characters");
   }
-  return Math.max(currentEngine().catalog.frameSeconds, timePerChar) * text.submobjects.length;
+  return Math.max(1 / FPS, timePerChar) * text.submobjects.length;
 }
 
 /** Shows the letters of a text one at a time (Manim `AddTextLetterByLetter`; rate `linear`,

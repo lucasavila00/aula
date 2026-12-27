@@ -11,22 +11,17 @@ use aula_cdn::HOSTED_ORIGIN;
 
 const MANIFEST: &str = "crates/aula-cdn/hosted.tsv";
 
-/// The files that may name the host: the constant, a snapshot that the engine writes, and the
+/// The files that may name the host: the constant, and the
 /// links to the website of the videos (each one is `<origin>/en/`, `/pt-br/` or `/es/`).
-const MAY_NAME_THE_HOST: [&str; 3] = [
-    "crates/aula-cdn/src/lib.rs",
-    "packages/aula-player/test/fixtures/catalog.json",
-    "packages/aula-method/METHOD.md",
-];
+const MAY_NAME_THE_HOST: [&str; 2] =
+    ["crates/aula-cdn/src/lib.rs", "packages/aula-method/METHOD.md"];
 
-/// The files that may name a file of the manifest: the manifest, the registry files and the
-/// snapshot that the engine writes.
-const MAY_NAME_A_FILE: [&str; 5] = [
+/// The files that may name a file of the manifest: the manifest and the registry files.
+const MAY_NAME_A_FILE: [&str; 4] = [
     MANIFEST,
     "crates/aula-site/src/voices.rs",
     "crates/aula-site/src/text_models.rs",
     "crates/aula-site/src/stems.rs",
-    "packages/aula-player/test/fixtures/catalog.json",
 ];
 
 fn root() -> PathBuf {
@@ -55,7 +50,7 @@ fn tracked_texts() -> Vec<(String, String)> {
 }
 
 #[test]
-fn only_the_constant_the_engine_snapshot_and_the_website_links_name_the_host() {
+fn only_the_constant_and_the_website_links_name_the_host() {
     let host = HOSTED_ORIGIN.strip_prefix("https://").expect("an https origin");
     let texts = tracked_texts();
     let naming: Vec<&str> = texts
@@ -64,7 +59,7 @@ fn only_the_constant_the_engine_snapshot_and_the_website_links_name_the_host() {
         .map(|(file, _)| file.as_str())
         .collect();
     assert!(naming.is_empty(), "these files name aula's host: {naming:?}");
-    let method = &texts.iter().find(|(file, _)| file == MAY_NAME_THE_HOST[2]).expect("METHOD.md").1;
+    let method = &texts.iter().find(|(file, _)| file == MAY_NAME_THE_HOST[1]).expect("METHOD.md").1;
     for rest in method.split(host).skip(1) {
         assert!(
             ["/en/", "/pt-br/", "/es/"].iter().any(|link| rest.starts_with(link)),

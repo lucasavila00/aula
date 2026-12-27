@@ -4,7 +4,7 @@
 
 import { fault } from "./errors.ts";
 import type { Time } from "./generated/interfaces/aula-engine-engine.js";
-import type { BedMix } from "./generated/interfaces/aula-engine-site.js";
+import type { BedMix } from "./generated/site.ts";
 import type { SamplerExports } from "./generated/sampler-exports.ts";
 
 /** The exports that a core module needs to take bytes and to tell its error. */

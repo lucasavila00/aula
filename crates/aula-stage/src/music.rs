@@ -542,13 +542,13 @@ impl Bed {
             })
         };
         let stems = stems.into_iter().zip(found.instruments).map(stem);
-        Bed::new(stems.collect::<Result<_, _>>()?, RATE, mix)
+        Bed::new(stems.collect::<Result<_, _>>()?, mix)
     }
 
-    /// A bed of `stems` at `sample_rate`, with the mix `mix`. An error when there is no stem, when
-    /// a stem is empty, when two stems have loops of different lengths, when the stems have no
-    /// sound, or when the rate is not [`RATE`].
-    pub fn new(stems: Vec<Stem>, sample_rate: f64, mix: Mix) -> Result<Bed, String> {
+    /// A bed of `stems` with the mix `mix`. An error when there is no stem, when
+    /// a stem is empty, when two stems have loops of different lengths, or when the stems have
+    /// no sound.
+    pub fn new(stems: Vec<Stem>, mix: Mix) -> Result<Bed, String> {
         let first = stems.first().ok_or("a music bed needs one stem or more")?;
         let len = first.samples.len();
         if len == 0 {
@@ -556,9 +556,6 @@ impl Bed {
         }
         if stems.iter().any(|s| s.samples.len() != len) {
             return Err("the stems of a music bed must have loops of the same length".into());
-        }
-        if sample_rate != RATE {
-            return Err(format!("the music bed needs {RATE} samples a second, not {sample_rate}"));
         }
         let loops: Arc<[Loop]> = stems
             .iter()
@@ -883,7 +880,7 @@ mod tests {
     /// A bed of `stems` that is at 0 dB in a chapter with no voice.
     fn bed(stems: Vec<Stem>, mix: Mix) -> Bed {
         let loudness = QUIETEST_CUE - UNDER_VOICE;
-        Bed { loudness, ..Bed::new(stems, RATE, mix).unwrap() }
+        Bed { loudness, ..Bed::new(stems, mix).unwrap() }
     }
 
     /// A bed of one constant stem of 0.5 with the duck `duck_db`: the dip does not change a
@@ -1201,7 +1198,7 @@ mod tests {
             stem(&values, -12.0, -11.0),
             stem(&values, -12.0, -6.0),
         ];
-        let bed = Bed::new(stems.to_vec(), RATE, Mix::DEFAULT).unwrap();
+        let bed = Bed::new(stems.to_vec(), Mix::DEFAULT).unwrap();
         let spans = vec![card(0.1, 0.5), speech(1.0, 3.0), speech(9.0, 9.5)];
         // The level moves in the chapter: the measured loudness of a cue is in the bits too.
         let voices = [(0.1, 3), (1.0, 5), (9.0, 2)].map(|(seconds, part)| {
@@ -1347,13 +1344,11 @@ mod tests {
 
     #[test]
     fn bad_beds_are_errors() {
-        assert!(Bed::new(vec![], RATE, Mix::DEFAULT).is_err());
+        assert!(Bed::new(vec![], Mix::DEFAULT).is_err());
         assert!(
-            Bed::new(vec![stem(&[1, 2], 0.0, 0.0), stem(&[1], 0.0, 0.0)], RATE, Mix::DEFAULT)
-                .is_err()
+            Bed::new(vec![stem(&[1, 2], 0.0, 0.0), stem(&[1], 0.0, 0.0)], Mix::DEFAULT).is_err()
         );
-        assert!(Bed::new(vec![stem(&[1], 0.0, 0.0)], 48_000.0, Mix::DEFAULT).is_err());
-        assert!(Bed::new(vec![stem(&[0], 0.0, 0.0)], RATE, Mix::DEFAULT).is_err());
+        assert!(Bed::new(vec![stem(&[0], 0.0, 0.0)], Mix::DEFAULT).is_err());
         let bed = flat(0.0);
         assert!(
             bed.chapter(&Chapter { sample_rate: 48_000.0, ..chapter(10, 0, 1, vec![]) }).is_err()

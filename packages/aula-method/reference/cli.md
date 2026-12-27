@@ -217,7 +217,7 @@ aula build out --prebuilt --speech-server "https://videos.example.com/speech/<se
 - For a voice of aula-cloud, an admin of the install makes the URL. No other person can make it, and this computer has no other way to speak the voice. Without the option, the error is `voice-not-live`: ask the person to get a URL from an admin.
 - The URL is a secret. Do not write it in a file of the project. The commands do not print it, and the code of a video does not get it.
 - The server can take money for each sentence. The command keeps each sentence in the asset cache, and does not ask for it again.
-- An error of the server is `speech-server`, with the text of the server. A sentence that the server refuses is `sentence-refused`. A prebuilt voice that is not in the list of the server is `voice-not-on-cloud`.
+- An error of the server is `speech-server`, with the text of the server. A sentence that the server refuses is `sentence-refused`. A voice that is not in the list of the server is `voice-not-on-server`.
 
 ## player
 
@@ -246,7 +246,7 @@ aula build-cloud <out> --language <language> --cloud <origin> --speech-server <u
 - It checks the videos as `aula build` does. Each video must also have a `linkId` that no other video has. An error stops the command before the first sentence is spoken.
 - It speaks each sentence that the asset cache does not have, in each voice of [`theme.narration.prebuiltVoices`](./narration.md#voices). A sentence that is complete stays in the asset cache, also when the command stops.
 - It writes into `<out>` what each video says and shows, the final sounds, the scenes, the pictures and the clips, and the record `build.json`.
-- When the check finds an error, `build.json` has the errors and the exit code is 0. It is the same when a voice is not there (`voice-not-on-cloud`), when the speech server refuses a sentence (`sentence-refused`), and when the server does not work (`speech-server`). A failure of the save writes no `build.json`, and the exit code is 1.
+- When the check finds an error, `build.json` has the errors and the exit code is 0. It is the same when a voice is not there (`voice-not-on-server`), when the speech server refuses a sentence (`sentence-refused`), and when the server does not work (`speech-server`). A failure of the save writes no `build.json`, and the exit code is 1.
 
 ## Files
 
@@ -315,7 +315,7 @@ A code that is not in this list is a rule of the theme. The rules of the method 
 | Engine limits | `limit-group-depth`, `limit-animation-depth`, `limit-curves`, `limit-shapes`, `limit-recording`, `limit-scene`, `limit-memory`, `sentence-too-long` |
 | Slides | `slide-empty` |
 | Narration | `empty-title`, `title-no-spoken`, `heading-no-spoken`, `paragraph-no-spoken`, `cue-no-spoken`, `pronounce-word`, `pronounce-empty`, `pronounce-error`, `lexicon-reading`, `lexicon-shape`, `lexicon-key`, `lexicon-empty-reading`, `g2p-read-error` |
-| Video, files, fonts | `id-invalid`, `id-duplicate`, `link-id-missing`, `link-id-invalid`, `link-id-duplicate`, `thumbnail-missing`, `thumbnail-invalid`, `drawing-invalid`, `chapter-static-import`, `voice-unknown`, `voice-language`, `track-unknown`, `voice-download`, `pause-invalid`, `no-aula-json`, `bad-aula-json`, `bad-entry`, `no-chapter`, `import-missing`, `import-outside`, `import-kind`, `module-error`, `asset-path`, `asset-kind`, `asset-missing`, `asset-file`, `font-file`, `unknown-font`, `missing-font-weight`, `missing-font-italic` |
+| Video, files, fonts | `id-invalid`, `id-duplicate`, `link-id-missing`, `link-id-invalid`, `link-id-duplicate`, `thumbnail-missing`, `thumbnail-invalid`, `drawing-invalid`, `chapter-static-import`, `voice-unknown`, `voice-language`, `track-unknown`, `voice-download`, `pause-invalid`, `no-aula-json`, `bad-aula-json`, `bad-entry`, `no-chapter`, `import-missing`, `import-outside`, `import-kind`, `import-form`, `module-error`, `asset-path`, `asset-kind`, `asset-missing`, `asset-file`, `font-file`, `unknown-font`, `missing-font-weight`, `missing-font-italic` |
 | Commands | `wrong-argument`, `show-open-move`, `not-listed`, `version-mismatch` |
 
 These codes are bugs of aula, not of the video. Report them with the chapter line: `engine-error`, `engine-part-tape`, `engine-stopped`, `paragraph-no-cue`, `narration-speech-mismatch`, `narration-error`, `g2p-not-loaded`, `g2p-load-error`, `tts-error`, `tts-g2p`, `warp-error`, `music-error`, `music-load`, `task-in-task`.

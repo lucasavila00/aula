@@ -1,25 +1,33 @@
-//! The built web app: its files, `/app/<path>`, for anyone, and what the build wrote
-//! about it.
+//! The built web app: its files, `/app/<path>`, for anyone, and what the build wrote about it.
+//!
+//! The bucket has the files of each release, at `app/<path>`. During a rollout, a browser can ask a server for a file of
+//! another release.
 
 use std::io::{self, BufReader};
 use std::path::{Path, PathBuf};
 
 use aula_cloud_contract::FilePath;
-use aula_site::escape_html;
+use aula_cloud_store::bucket::Bucket;
+use aula_site::{content_type, escape_html};
 use axum::extract::Request;
-use axum::http::StatusCode;
+use axum::http::{HeaderValue, StatusCode, header};
 use axum::response::{Html, IntoResponse as _, Response};
+use futures_util::{TryStreamExt as _, stream};
 use serde::Deserialize;
-use tower_http::services::ServeDir;
+use tokio::fs;
 
 use crate::answer::{Failure, SAME_ORIGIN};
+use crate::media::{not_found, put, whole};
 use crate::pages;
+
+/// How many files a server sends to the bucket at the same time.
+const AT_ONCE: usize = 16;
 
 /// The built web app. `pnpm build:cloud-images` writes it next to the program: the folder `app` has the
 /// files, and `app.json` the other fields.
 #[derive(Deserialize)]
 pub struct WebApp {
-    /// The folder of the program: `/app/<path>` is the file `app/<path>` in it.
+    /// The folder of the program: the file `app/<path>` in it is the object `app/<path>` of the bucket.
     #[serde(skip)]
     pub folder: PathBuf,
     /// The version of aula: of the server, and so of the pages.
@@ -43,6 +51,31 @@ impl WebApp {
         Ok(Self { folder: folder.to_owned(), ..web_app })
     }
 
+    /// Puts the files that `bucket` does not have in it: how many. A name never gets other bytes, so two servers can do it at
+    /// the same time.
+    pub async fn store(&self, bucket: &Bucket) -> Result<usize, Failure> {
+        let there = bucket.list("app/").await?;
+        let (mut new, mut folders) = (Vec::new(), vec!["app".to_owned()]);
+        while let Some(folder) = folders.pop() {
+            let mut entries = fs::read_dir(self.folder.join(&folder)).await?;
+            while let Some(entry) = entries.next_entry().await? {
+                let name = entry.file_name();
+                let key = format!("{folder}/{}", name.to_str().ok_or("a file has a wrong name")?);
+                if entry.file_type().await?.is_dir() {
+                    folders.push(key);
+                } else if !there.contains(&key) {
+                    new.push(key);
+                }
+            }
+        }
+        let sent = stream::iter(new.iter().map(Ok));
+        sent.try_for_each_concurrent(AT_ONCE, async |key| {
+            bucket.put_file(key, &self.folder.join(key)).await
+        })
+        .await?;
+        Ok(new.len())
+    }
+
     /// The page of a message to a person, for an answer that is not a page of the web app.
     pub fn say(&self, status: StatusCode, message: &str) -> Response {
         let page = self.message.replace("<!--message-->", &escape_html(message));
@@ -50,18 +83,18 @@ impl WebApp {
     }
 }
 
-/// A file of the built web app.
+/// A file of the built web app, of any release.
 pub async fn file(
     app: pages::WebApp,
     (): (),
     request: Request,
-    _: FilePath,
+    FilePath { path }: FilePath,
 ) -> Result<Response, Failure> {
-    let folder = ServeDir::new(&app.server.web_app.folder);
-    let mut files = folder.append_index_html_on_directories(false);
-    let mut answer = files.try_call(request).await?.into_response();
-    if answer.status().is_success() || answer.status() == StatusCode::NOT_MODIFIED {
-        answer.headers_mut().extend([SAME_ORIGIN]);
-    }
+    let bucket = &app.server.store.bucket;
+    let Some(mut answer) = whole(bucket, request.headers(), &format!("app/{path}")).await? else {
+        return Ok(not_found());
+    };
+    let kind = (header::CONTENT_TYPE, HeaderValue::from_static(content_type(&path)));
+    put(&mut answer, [SAME_ORIGIN, kind]);
     Ok(answer)
 }

@@ -302,7 +302,6 @@ const GROW: usize = 256;
 /// A model and its tensors.
 pub struct Model {
     pub vocab: usize,
-    pub voices: usize,
     head_blocks: usize,
     t: Vec<Vec<f32>>,
     l: Layout,
@@ -520,7 +519,6 @@ impl Model {
         let embed = im2col_weight(&t[l.after], HEAD_KERNEL, CHANNELS + 3, HEAD);
         Model {
             vocab: w.vocab,
-            voices: w.voices,
             head_blocks: w.head_blocks,
             t,
             l,
@@ -550,14 +548,14 @@ impl Model {
             + self.seeded_phases.len())
     }
 
-    /// The encoder output (to `s.hidden` [count, CHANNELS]). The ids and the voice are checked.
-    pub fn encode(&self, ids: &[u32], voice: usize, s: &mut Scratch) {
+    /// The encoder output (to `s.hidden` [count, CHANNELS]). The ids are checked. The voice is the first one of the file.
+    pub fn encode(&self, ids: &[u32], s: &mut Scratch) {
         let l = &self.l;
         let t = &self.t;
         let count = ids.len();
         s.grow_tokens(count);
         let x = take(&mut s.embed, count * CHANNELS);
-        let voices = &t[l.voices][voice * CHANNELS..(voice + 1) * CHANNELS];
+        let voices = &t[l.voices][..CHANNELS];
         for (i, row) in x.as_chunks_mut::<CHANNELS>().0.iter_mut().enumerate() {
             let e = &t[0][ids[i] as usize * CHANNELS..(ids[i] as usize + 1) * CHANNELS];
             for c in 0..CHANNELS {
@@ -604,7 +602,7 @@ impl Model {
     }
 
     /// The audio of a call after `encode`, for the given durations (their sum is `total`, at least 1).
-    pub fn audio(&self, ids: &[u32], durations: &[u32], voice: usize, s: &mut Scratch) -> Vec<f32> {
+    pub fn audio(&self, ids: &[u32], durations: &[u32], s: &mut Scratch) -> Vec<f32> {
         let l = &self.l;
         let t = &self.t;
         let total: usize = durations.iter().map(|&d| d as usize).sum();
@@ -642,7 +640,7 @@ impl Model {
             false,
             &mut s.stack.gemm,
         );
-        let voices = &t[l.frame_voices][voice * CHANNELS..(voice + 1) * CHANNELS];
+        let voices = &t[l.frame_voices][..CHANNELS];
         for (i, row) in x.as_chunks_mut::<CHANNELS>().0.iter_mut().enumerate() {
             let h = &s.hidden[owner[i] as usize * CHANNELS..(owner[i] as usize + 1) * CHANNELS];
             for c in 0..CHANNELS {

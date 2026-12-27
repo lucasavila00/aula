@@ -264,7 +264,7 @@ const notice: FieldCheck = (at, value) => {
 };
 
 /** A narrator is a voice id: a theme is checked where it is written, with no run. The
- * initial narrator is data of the video; `aula check` checks it against the catalog and the
+ * initial narrator is data of the video; `aula check` checks it against the voices of aula and the
  * language of the video. */
 const narrator: FieldCheck = (at, value) => {
   if (typeof value !== "string") fault(`${at} must be a voice id`, 'narration: { narrator: "aula/george" }');

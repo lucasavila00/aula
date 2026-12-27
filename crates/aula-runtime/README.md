@@ -42,6 +42,9 @@ those of the open project: any other import is an error that names it.
 A module is the only code: `eval` and `new Function` throw an error. V8 also has names that are newer than ES2024, and
 `SharedArrayBuffer` and `Atomics`: the runtime removes them.
 
+No code gets the time of now or a random number, so two runs of the same code give the same result: `Math.random()`,
+`Date.now()`, `Date()`, `new Date()` and the `format` of an `Intl.DateTimeFormat` with no date throw an error.
+
 The module of the program has more names while it starts: `WebAssembly`, `setTimeout`, `clearTimeout`,
 `queueMicrotask`, `TextEncoder`, `TextDecoder` (only UTF-8) and `URL` (only `href`). It keeps their values, mostly for the
 generated code that calls the engine. They then go from the global object, before the code of a project runs.
@@ -116,7 +119,7 @@ steps have one engine.
 | `mediaSize(path)`, `readMedia(path)` | Give the size and the bytes of a picture, a clip or a font. The path is the one that its import gave. A file that no import loaded has no size. |
 
 An import finds a file as [ADR 16](../../docs/adr/16-lazy-entries.md) says, and it cannot leave the folder of `aula.json`
-([ADR 24](../../docs/adr/24-one-unit-a-project.md)). An error of an import, or of the text of
+([ADR 24](../../docs/adr/24-one-unit-a-project.md)). `oxc_resolver` finds the file of a package, by the rules of Node. An error of an import, or of the text of
 a file, is an `Error` with its `diagnostic`, which has the place in the file.
 
 #### The steps

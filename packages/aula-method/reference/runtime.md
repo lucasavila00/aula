@@ -33,11 +33,39 @@ The code uses standard ES modules: `import` and `export`.
 | Import | Example |
 | --- | --- |
 | A module of the project | `import { road } from "../shared/road.ts";` |
-| Data | `import rates from "./rates.json";` |
-| A picture, a clip or a font ([Files](./api.md#files)) | `import photo from "./photo.png";` |
+| Data | `import rates from "./rates.json" with { type: "json" };` |
+| A picture, a clip, a sound or a font ([Files](./api.md#files)) | `import photo from "./photo.png";` |
 | A package in `node_modules` | `import { theme } from "our-kit";` |
 
-An import cannot leave the folder of `aula.json` ([Project layout](./cli.md#project-layout)). A package must have ES modules: a CommonJS package is the error `module-error`.
+An import cannot leave the folder of `aula.json` ([Project layout](./cli.md#project-layout)).
+
+### Data, pictures and clips
+
+- JSON needs `with { type: "json" }`, and has one value: write `rates.eur`, and not `import { eur }`. The types come from the file.
+- An import of a picture, a clip, a sound, a font or a module takes no `with`.
+- `import type` of JSON takes no `with`.
+- The rule is the same in a package.
+
+### Packages
+
+A package shares code for aula between projects, for example a kit. Its files have the same rules as those of the project: only ES modules, and nothing from a browser or from Node. When a package is not made for aula, write the code that you need in the project.
+
+aula finds the files with [oxc_resolver](https://github.com/oxc-project/oxc-resolver), by the [rules of Node](https://nodejs.org/api/esm.html#resolution-algorithm-specification) for ES modules. The check of the types uses the same files, or the types that the package names for them.
+
+| Option of `oxc_resolver` | Value |
+| --- | --- |
+| The conditions of `exports` and `imports` | `import` and `default`, in the order of the package |
+| The field of a package with no `exports` | `main` |
+| The extensions that an import can leave out | None |
+
+| Import | aula |
+| --- | --- |
+| A name in `exports`, also with a wildcard (`"./icons/*"`) | Loads it |
+| A private name of a package (`#name`, in the field `imports`) | Loads it |
+| A package with no `exports` and no `main` | An error |
+| A file that `exports` does not list | An error |
+| `./shapes` for `./shapes.js`, in a package | An error |
+| CommonJS (`require`), a module of Node (`node:fs`), CSS, also with `import type` | An error |
 
 ## `console`
 
@@ -71,14 +99,28 @@ For some names, the message continues: it tells you to change the `tsconfig.json
 
 The check of the types does not find these, and the error comes when the code runs: `eval`, `new Function`, `SharedArrayBuffer` and `Atomics`.
 
-## What is there, but must not be used
+### No clock and no random numbers
 
-aula does not stop this code, but the video is then different in each build.
+Each build must give the same video. So these calls are the error `thrown`, at the line of the call:
 
-| Do not use | Use in its place |
+| Call | Use in its place |
 | --- | --- |
-| `new Date()` and `Date.now()`: the time of now | A date that you write: `new Date("2026-01-31")` |
+| `Date.now()`, `new Date()` and `Date()`: the time of now | A date that you write: `new Date("2026-01-31")` |
+| `format()` and `formatToParts()` of an `Intl.DateTimeFormat`, with no date | The same function with a date: `format(new Date("2026-01-31"))` |
 | `Math.random()` | Numbers that you write or compute. For colours, `m.randomColor()` or `m.RandomColorGenerator(7).next()`. For the order of a group, `group.shuffle()`. These give the same result in each build. |
+
+```text
+double-the-side.ts
+  12:21 error[thrown]: a video has no clock: each build must give the same video. Write the date: new Date("2026-01-31")
+```
+
+The rest of `Date` works.
+
+## No shared state
+
+**The code of a video depends only on its imports.** It changes no global, and no value of a module that another chapter reads. A chapter can then run alone, before or after each other one.
+
+aula does not check this. A build of code that breaks this rule can show an old result.
 
 ## The limits
 

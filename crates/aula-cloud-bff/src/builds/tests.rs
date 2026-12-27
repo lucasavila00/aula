@@ -206,7 +206,7 @@ impl Install {
             limits: limits(hourly),
             cdn_url: app.clone(),
         };
-        let server = Server::open(settings, web_app()).await.unwrap();
+        let server = Server::open(settings, web_app(&folder)).await.unwrap();
         let person = "INSERT INTO people (id, subject, email) VALUES ('ana', 'ana', $1) ON CONFLICT DO NOTHING";
         sqlx::query(person).bind(ANA).execute(&server.store.database).await.unwrap();
         // The program of this checkout is in no release.
@@ -455,9 +455,11 @@ fn client() -> reqwest::Client {
     reqwest::Client::builder().redirect(Policy::none()).build().unwrap()
 }
 
-pub fn web_app() -> WebApp {
+/// A web app with no file, in `folder`.
+fn web_app(folder: &Path) -> WebApp {
+    fs::create_dir_all(folder.join("app")).unwrap();
     WebApp {
-        folder: Path::new("/none").to_owned(),
+        folder: folder.to_owned(),
         version: support::version(),
         commit: "f".repeat(40),
         document: "<!--page-->".to_owned(),
@@ -717,7 +719,7 @@ async fn a_build_says_who_corrects_an_error_of_a_voice() {
     install.narrator("acme/nobody");
     let id = install.build(&install.push().await, 1).await;
     let (state, error) = install.ended(&id).await;
-    let says = "prebuilt voice acme/nobody, but aula-cloud does not make this voice";
+    let says = "voice acme/nobody, but the speech server does not have it";
     assert!(state == "Failed" && error.contains(says), "{state} {error}");
     assert!(!asked());
 
@@ -1069,12 +1071,10 @@ async fn the_queue_has_the_builds_that_are_not_ended() {
 async fn a_signed_in_person_reads_the_log_of_a_build_while_it_runs() {
     let mut install = Install::new(10).await;
     install.sign_in().await;
-    // It prints, and works for a moment.
+    // It prints, and its build waits for the speech.
+    install.fakes.shared.unspoken.send_replace(Some(("", None)));
     let code = r#"console.log("  12:3 warning[layout-tiny]: tiny text\n  14:1 error[layout-frame]: out of the frame");
-console.log("\u001b[31m<script>alert(1)</script>\u001b[0m");
-let count = 0;
-const end = Date.now() + 1000;
-while (Date.now() < end) count++;"#;
+console.log("\u001b[31m<script>alert(1)</script>\u001b[0m");"#;
     install.fakes.files.insert("index.ts".to_owned(), support::video(code));
     install.occupy().await;
     let commit = install.push().await;
@@ -1126,6 +1126,7 @@ while (Date.now() < end) count++;"#;
     let (status, ..) = install.get(&format!("{app}{page}/log?after=../a"), &ana).await;
     assert_eq!(status, StatusCode::BAD_REQUEST);
 
+    install.fakes.shared.unspoken.send_replace(None);
     assert_eq!(install.ended(&id).await.0, "Passed");
     let ended = install.lines(&page, 0).await["lines"].take();
     // The bucket has the same lines.

@@ -5,7 +5,7 @@
 // web app: its version, its commit, the HTML document of its pages and of its messages, and the HTML of the cards
 // (crates/aula-cloud-bff/src/web_app.rs).
 import { execFileSync, spawnSync } from "node:child_process";
-import { copyFileSync, cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, cpSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -87,6 +87,10 @@ cpSync(path.join(root, "packages/aula-cloud-client/dist/app"), path.join(context
   // The manifest of Vite is not a file of the web app.
   filter: (file) => path.basename(file) !== ".vite",
 });
+// The bucket of an install has the files of each release, so a name must never get other bytes (ADR 44).
+for (const file of readdirSync(path.join(context, "app"), { recursive: true, withFileTypes: true }))
+  if (file.isFile() && !/-[0-9a-f]{8}\.\w+$/.test(file.name))
+    throw new Error(`the web app file ${file.name} has no hash in its name`);
 // The license texts of the packages that the web app inlines.
 cpSync(path.join(root, "packages/aula-cloud-client/dist/licenses"), path.join(context, "licenses"), {
   recursive: true,

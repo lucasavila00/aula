@@ -135,8 +135,8 @@ export default AulaPlaylist({ id: "all", title: "All", videos: [${ids.map((_, i)
              fix: add the file, or correct the path: it starts at the folder of this file, like "./pictures/shot.png"
       no-file: 1 error, 0 warnings, 0 open moves, 0 notes
       not-a-module/chapter.ts
-        1:18 error[import-kind]: "./notes.txt" is not a module or a file that aula loads
-             fix: import a module (.ts, .mts, .js, .mjs, .json) or a file with one of these extensions: mp4, webm, wav, mp3, png, jpg, jpeg, webp, gif, svg, ttf, otf
+        1:18 error[import-kind]: "./notes.txt" is a .txt file: aula does not load this type
+             fix: aula loads modules (.ts, .mts, .js, .mjs), data (.json) and files with one of these extensions: mp4, webm, wav, mp3, png, jpg, jpeg, webp, gif, svg, ttf, otf
       not-a-module: 1 error, 0 warnings, 0 open moves, 0 notes
       not-parsed/chapter.ts
         15:3 error[module-error]: Expected \`,\` or \`)\` but found \`;\`
@@ -171,6 +171,34 @@ export default AulaPlaylist({ id: "all", title: "All", videos: [${ids.map((_, i)
       good: 0 errors, 1 warning, 0 open moves, 0 notes
       next: aula timeline --video good
       exit 0
+      "
+    `);
+  },
+);
+
+test(
+  "the clock and random numbers are an error at the line of the call",
+  { tags: ["program"], timeout: 10_000 },
+  async () => {
+    await using written = await writtenProject({
+      "aula.json": aulaJson({}),
+      "theme.ts": NO_THEME,
+      "index.ts": videoModule("one", {
+        head: "",
+        fields: "",
+        chapters: '() => import("./clock.ts"), () => import("./random.ts")',
+      }),
+      "clock.ts": `${CHAPTER}export const year = new Date().getFullYear();\n`,
+      "random.ts": CHAPTER.replace("m.Square()", "m.Square({ sideLength: Math.random() })"),
+    });
+    expect(said(await written.run(["check"]))).toMatchInlineSnapshot(`
+      "clock.ts
+        16:21 error[thrown]: a video has no clock: each build must give the same video. Write the date: new Date("2026-01-31")
+      random.ts
+        12:51 error[thrown]: a video has no random numbers: each build must give the same video. Write the numbers, or use m.randomColor(), m.RandomColorGenerator(7) or group.shuffle()
+      one: 2 errors, 0 warnings, 0 open moves, 0 notes
+      next: fix the first error of each file, then run aula check --video one
+      exit 1
       "
     `);
   },

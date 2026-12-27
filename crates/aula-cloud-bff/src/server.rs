@@ -43,9 +43,10 @@ pub struct Server {
 }
 
 impl Server {
-    /// The server of `settings`. It starts also when the git + build server does not answer.
+    /// The server of `settings`, after it put the files of `web_app` in the bucket. It starts also when the git + build server does not answer.
     pub async fn open(settings: Settings, web_app: web_app::WebApp) -> Result<Arc<Self>, Failure> {
         let store = Store::open(&settings.access).await?;
+        web_app.store(&store.bucket).await?;
         let git = GitBuild {
             http: client()
                 .redirect(Policy::none())

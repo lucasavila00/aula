@@ -24,7 +24,7 @@ import type { ToSlide } from "../../src/render/protocol.ts";
 import { getSlidesMemoized, type Slides } from "../../src/slides.ts";
 import { getStillsMemoized } from "../../src/stills.ts";
 import { Page } from "../../src/view.ts";
-import { CATALOG } from "./catalog.ts";
+import { MIX } from "./voices.ts";
 import { fakePageBag, paragraphTimes } from "./page-bag.ts";
 
 /** A store that keeps nothing. */
@@ -185,7 +185,7 @@ export function pageShell(
     browserMode(view),
     true,
   );
-  page.send({ type: "mix", mix: CATALOG.mix });
+  page.send({ type: "mix", mix: MIX });
   page.wire(fakePlayer, () => undefined);
   const stills = getStillsMemoized(capabilities);
   const slides = getSlidesMemoized(capabilities);

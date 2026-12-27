@@ -36,9 +36,3 @@ pub fn text_model(language: NarrationLanguage) -> Vec<PinnedFile> {
     };
     pins.iter().map(crate::catalog::pinned_file).collect()
 }
-
-/// The files of each text model.
-pub fn text_models() -> Vec<(NarrationLanguage, Vec<PinnedFile>)> {
-    let languages = [NarrationLanguage::En, NarrationLanguage::PtBr, NarrationLanguage::Es];
-    languages.map(|language| (language, text_model(language))).into()
-}

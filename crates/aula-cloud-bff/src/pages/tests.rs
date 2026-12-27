@@ -44,6 +44,7 @@ mod downloads;
 mod faults;
 mod git;
 mod narration_urls;
+mod rollout;
 mod routes;
 mod strangers;
 
@@ -69,6 +70,8 @@ pub fn ana() -> PersonId {
 }
 
 const OF_AULA: &str = "1.10.0";
+/// A file of the web app.
+const OF_APP: &str = "app-01234567.js";
 
 fn settings(access: Access, git_build_url: Url) -> Settings {
     Settings {
@@ -91,7 +94,10 @@ fn settings(access: Access, git_build_url: Url) -> Settings {
     }
 }
 
+/// The web app in `folder`, with one file, `OF_APP`.
 fn web_app(folder: &Path, version: &str) -> WebApp {
+    fs::create_dir_all(folder.join("app")).unwrap();
+    fs::write(folder.join("app").join(OF_APP), "the web app").unwrap();
     WebApp {
         folder: folder.to_owned(),
         version: version.to_owned(),

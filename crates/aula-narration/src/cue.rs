@@ -51,7 +51,7 @@ pub struct MeasuredCue {
 }
 
 /// The speech of a cue.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct CueSpeech {
     /// Its samples.
     pub samples: Vec<f32>,

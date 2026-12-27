@@ -43,11 +43,12 @@ import {
   streamsOf,
 } from "../cloud-setup.ts";
 import type { VideoProps } from "../../aula-cloud-client/src/generated/contract.ts";
+import { voiceFiles } from "aula-engine/test";
 import { wrongHashes } from "../../aula-cli/test/fixtures/hashed-names.ts";
 import { copiedFixture } from "../../aula-cli/test/copied-fixture.ts";
 import { AULA } from "../../aula-cli/test/program.ts";
 import { expectPlayingVoice, press } from "../controls.ts";
-import { CATALOG, HOSTED_ORIGIN } from "../hosts.ts";
+import { HOSTED_ORIGIN } from "../hosts.ts";
 import { plays } from "../host-page.ts";
 import { rpc, showInHost } from "../mcp-host.ts";
 import { FIXTURES_SITE } from "../sites.ts";
@@ -322,13 +323,6 @@ function weightsOfFixtures(): HostedFile {
   const live: HostedFile | null | undefined = Reflect.get(Object(data), "live");
   if (live == null) throw new Error("the page of the site of the fixtures names no weight file");
   return live;
-}
-
-/** The key of a CDN file of the voice `id`. */
-function keyOfVoice(id: string): string {
-  const file = CATALOG.voices.find((one) => one.id === id)?.files[0];
-  if (file == null) throw new Error(`the catalog has no file of the voice ${id}`);
-  return keyOfHostedUrl(`${file.host}${file.name}`);
 }
 
 /** The aula version of the URL of `watch`'s lite page (`/aula-npm/<version>/lite-<hash>.html`). */
@@ -1490,7 +1484,8 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       const missing = `${APP}/aula-cdn/aula-voice/models/aula-voice/aula-voice-${"0".repeat(8)}.avw`;
       expect((await fetch(missing)).status, missing).toBe(404);
       // The install does not keep a CDN file with other bytes.
-      const wrong = keyOfVoice("aula/dora-es");
+      const spanish = voiceFiles("es").weights;
+      const wrong = keyOfHostedUrl(`${spanish.host}${spanish.name}`);
       cloud.host.corrupt.add(`/${CDN_FOLDER}${wrong}`);
       const changedFile = await fetch(`${APP}/${CDN_FOLDER}${wrong}`);
       expect([changedFile.status, await changedFile.text()]).toEqual([
@@ -1837,7 +1832,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     const unknown = await fetch(`${APP}/app/app-00000000.js`);
     expect(unknown.status).toBe(404);
     expect(unknown.headers.get("cache-control")).toBe("private, no-store");
-    expect(await unknown.text()).toBe("");
+    expect(await unknown.text()).toBe("not found\n");
     const home = page.locator(".aula-top-bar").getByRole("link", { name: "Home", exact: true });
     await expect(home.locator("svg")).toHaveAttribute("viewBox", "0 0 32 32");
     const loaded = loads;
@@ -3160,8 +3155,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     gitOk(work, "switch", "-c", "frank/log", base);
     const entry = await readFile(join(work, "index.ts"), "utf8");
     // It prints a line, then works for a time.
-    const code =
-      'console.log("<b>a line of the code</b>");\nfor (const end = Date.now() + 8000; Date.now() < end; );\n';
+    const code = 'console.log("<b>a line of the code</b>");\nfor (let left = 1e10; left > 0; left--);\n';
     await writeFile(join(work, "index.ts"), `${entry}\n${code}`);
     gitOk(work, "commit", "-am", "a slow entry");
     gitOk(work, "push", "origin", "frank/log");

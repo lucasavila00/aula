@@ -56,7 +56,7 @@ fn status(s: &mut State, result: Result<i32, String>) -> i32 {
 fn speech(voice: &mut Engine, list: &[u32]) -> Result<Vec<f32>, String> {
     let [start, end, call @ ..] = list else { return Err("the sentence has no sound".into()) };
     let (ids, frames) = call.split_at(call.len() / 2);
-    let options = Options { voice: None, durations: Some(frames) };
+    let options = Options { durations: Some(frames) };
     let spoken = voice.speak(ids, &options).map_err(|error| error.to_string())?;
     let sound = SentenceSound { start: (*start).into(), end: (*end).into() };
     let mut samples = cut_sentence(&spoken.audio, sound, SAMPLE_RATE.into());

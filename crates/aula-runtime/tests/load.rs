@@ -110,7 +110,7 @@ import { twice } from \"./shared/twice\";
 import type { Gone } from \"./gone.ts\";
 import logo from \"./pictures/logo.svg\";
 import font from \"./a font.ttf\";
-import sizes from \"./sizes.json\";
+import sizes from \"./sizes.json\" with { type: \"json\" };
 enum Side { Left = 1, Right }
 type Unused = { a: Gone };
 export default [m, twice(2), Side.Right, logo.file, logo[Symbol.for(\"aula.asset\")], font.file, sizes.a];
@@ -192,11 +192,11 @@ fn an_import_with_an_error_has_its_code_and_its_place() {
     );
     assert_eq!(
         error("./notes.txt"),
-        "index.ts:1:37 import-kind: \"./notes.txt\" is not a module or a file that aula loads"
+        "index.ts:1:37 import-kind: \"./notes.txt\" is a .txt file: aula does not load this type"
     );
     assert_eq!(
         error("lodash"),
-        "index.ts:1:37 module-error: cannot find the package \"lodash\" in node_modules"
+        "index.ts:1:37 module-error: the package \"lodash\" is not in node_modules"
     );
     let files = [
         ("index.ts", "import { a, gone } from \"./a.ts\";\nexport default [a, gone];\n"),
@@ -211,7 +211,8 @@ fn an_import_with_an_error_has_its_code_and_its_place() {
 #[test]
 fn an_error_in_a_file_has_its_place() {
     let error = |file: &str, text: &str| {
-        let index = format!("import first from \"./{file}\";\nexport default first;\n");
+        let with = if file.ends_with("json") { " with { type: \"json\" }" } else { "" };
+        let index = format!("import first from \"./{file}\"{with};\nexport default first;\n");
         Project::new(&[("index.ts", &index), (file, text)]).error()
     };
     let syntax = error("first.ts", "const é = \"é\";\nexport default (;\n");
@@ -270,42 +271,295 @@ fn an_import_cannot_leave_the_folder_of_aula_json() {
 }
 
 #[test]
-fn a_package_is_found_as_node_finds_it() {
-    let module = "export { default } from \"./b.js\";\n";
-    let of = |name: &str, import: &str, manifest: &str, file: &str| {
+fn an_es_module_that_names_require_loads() {
+    let old =
+        "export default typeof require === \"function\" ? 1 : typeof module + typeof exports;\n";
+    let files = [("index.ts", "export { default } from \"./old.js\";\n"), ("old.js", old)];
+    assert_eq!(Project::new(&files).run("return await load()"), "undefinedundefined");
+}
+
+/// A project whose entry is `index`, with the package `kit`: its `package.json` and its files.
+fn with_kit(index: &str, manifest: &str, files: &[(&str, &str)]) -> Project {
+    let kit = |path: &str| format!("node_modules/kit/{path}");
+    let files: Vec<_> = files.iter().map(|(path, text)| (kit(path), *text)).collect();
+    let manifest_path = kit("package.json");
+    let mut all = vec![("index.ts", index), (&*manifest_path, manifest)];
+    all.extend(files.iter().map(|(path, text)| (&**path, *text)));
+    Project::new(&all)
+}
+
+const FOUND: &str = "export default \"found\";\n";
+const OTHER: &str = "export default \"the other one\";\n";
+
+#[test]
+fn a_package_is_found_by_the_rules_of_node() {
+    let loads = |import: &str, manifest: &str, files: &[(&str, &str)]| {
         let index = format!("import x from \"{import}\";\nexport default x;\n");
-        let folder = format!("node_modules/{name}");
-        let path = Path::new(file);
-        let beside = path.parent().expect("a folder").join("b.js");
-        let files = [
-            ("index.ts", &*index),
-            (&format!("{folder}/package.json"), manifest),
-            (&format!("{folder}/{file}"), module),
-            (&format!("{folder}/{}", beside.display()), "export default \"found it\";\n"),
-        ];
-        Project::new(&files)
+        let value = with_kit(&index, manifest, files).run("return await load()");
+        assert_eq!(value, "found", "{import} of {manifest}");
     };
-    let subpath = r#"{ "exports": { ".": "./index.js", "./runtime": { "types": "./r.d.ts", "import": "./esm/runtime.js" } } }"#;
-    let list = r#"{ "exports": { ".": ["./first.js", "./second.js"] } }"#;
-    for (name, import, manifest, file) in [
-        ("@scope/lib", "@scope/lib/runtime", subpath, "esm/runtime.js"),
-        ("listed", "listed", list, "first.js"),
-        ("plain", "plain", r#"{ "main": "./main.mjs" }"#, "main.mjs"),
-        ("path", "path/a.js", "{}", "a.js"),
-    ] {
-        let project = of(name, import, manifest, file);
-        assert_eq!(project.run("return await load()"), "found it", "{name}");
-    }
-    for (name, manifest, expected) in [
-        ("empty", "{}", "node_modules/empty/package.json gives no target for \".\""),
+    let main = r#"{ "exports": { ".": "./a.js", "./b": { "types": "./b.d.ts", "import": "./esm/b.js" } } }"#;
+    loads("kit", main, &[("a.js", FOUND)]);
+    loads("kit/b", main, &[("esm/b.js", FOUND)]);
+    loads("kit", r#"{ "exports": ["./a.js", "./b.js"] }"#, &[("a.js", FOUND), ("b.js", OTHER)]);
+
+    // The order of the conditions is that of the package.
+    let files = [("a.js", FOUND), ("b.js", OTHER)];
+    loads("kit", r#"{ "exports": { "import": "./a.js", "default": "./b.js" } }"#, &files);
+    loads("kit", r#"{ "exports": { "default": "./a.js", "import": "./b.js" } }"#, &files);
+    let others = r#"{ "exports": { "node": "./b.js", "browser": "./b.js", "default": "./a.js" } }"#;
+    loads("kit", others, &files);
+    let nested = r#"{ "exports": { "import": { "require": "./b.js" }, "default": "./a.js" } }"#;
+    loads("kit", nested, &files);
+
+    // A wildcard. Of two that fit, the one with the longer start.
+    let one = r#"{ "exports": { "./icons/*": "./src/*.js" } }"#;
+    loads("kit/icons/a/b", one, &[("src/a/b.js", FOUND)]);
+    let two = r#"{ "exports": { "./*": "./b.js", "./icons/*": "./src/*.js", "./icons/*.js": "./src/*.js" } }"#;
+    loads("kit/icons/a", two, &[("src/a.js", FOUND), ("b.js", OTHER)]);
+    loads("kit/icons/a.js", two, &[("src/a.js", FOUND), ("b.js", OTHER)]);
+
+    // A package with no `exports`.
+    let files = [("a.mjs", FOUND), ("b.js", OTHER)];
+    loads("kit", r#"{ "main": "a.mjs", "module": "./b.js" }"#, &files);
+    loads("kit/a.mjs", "{}", &files);
+
+    // A private name, for a file and for another package.
+    let private =
+        r##"{ "main": "./a.js", "imports": { "#b": "./src/b.js", "#c/*": "./src/*.js" } }"##;
+    let a = "import b from \"#b\";\nimport c from \"#c/c\";\nexport default b + c;\n";
+    let files = [
+        ("a.js", a),
+        ("src/b.js", "export default \"fo\";"),
+        ("src/c.js", "export default \"und\";"),
+    ];
+    loads("kit", private, &files);
+    let package = r##"{ "main": "./a.js", "imports": { "#other": "other" } }"##;
+    let files = [
+        ("a.js", "export { default } from \"#other\";\n"),
+        ("node_modules/other/package.json", "{ \"main\": \"./b.js\" }"),
+        ("node_modules/other/b.js", FOUND),
+    ];
+    loads("kit", package, &files);
+}
+
+#[test]
+fn a_package_that_is_a_link_is_one_module_with_its_own_packages() {
+    // The folders of pnpm: `kit` and `other` import the same `deep`.
+    let index = "import kit from \"kit\";\nimport other from \"other\";\nexport default [kit === other, kit.name];\n";
+    let main = "{ \"main\": \"./a.js\" }";
+    let deep = "export { default } from \"deep\";\n";
+    let project = Project::new(&[
+        ("index.ts", index),
+        ("node_modules/.pnpm/kit@1/node_modules/kit/package.json", main),
+        ("node_modules/.pnpm/kit@1/node_modules/kit/a.js", deep),
+        ("node_modules/.pnpm/other@1/node_modules/other/package.json", main),
+        ("node_modules/.pnpm/other@1/node_modules/other/a.js", deep),
+        ("node_modules/.pnpm/deep@1/node_modules/deep/package.json", main),
         (
-            "wrong",
-            r#"{ "exports": { ".": 3 } }"#,
-            "node_modules/wrong/package.json: exports: 3 is not a target",
+            "node_modules/.pnpm/deep@1/node_modules/deep/a.js",
+            "export default { name: \"deep\" };\n",
+        ),
+    ]);
+    for (link, target) in [
+        ("kit", ".pnpm/kit@1/node_modules/kit"),
+        ("other", ".pnpm/other@1/node_modules/other"),
+        (".pnpm/kit@1/node_modules/deep", "../../deep@1/node_modules/deep"),
+        (".pnpm/other@1/node_modules/deep", "../../deep@1/node_modules/deep"),
+    ] {
+        let link = project.root.path().join("node_modules").join(link);
+        std::os::unix::fs::symlink(target, link).expect("the link is made");
+    }
+    assert_eq!(project.run("return JSON.stringify(await load())"), "[true,\"deep\"]");
+}
+
+/// The end of an error about a file of a package.
+const RULES: &str = "aula finds the files of packages with oxc_resolver (https://github.com/oxc-project/oxc-resolver), by the rules of Node for ES modules";
+
+/// The whole error of the import of `project`, with its fix: at the start is its place.
+fn whole(project: &Project) -> String {
+    project.run(
+        "return await load().then(() => 'it loads', ({ diagnostic: { location: at, code, message, hint } }) =>
+            `${at.file}:${at.line}:${at.col} ${code}: ${message}. ${hint}`)",
+    )
+}
+
+#[test]
+fn a_package_that_cannot_load_says_why() {
+    let error = |import: &str, manifest: &str, files: &[(&str, &str)]| {
+        let index = format!("import x from \"{import}\";\nexport default x;\n");
+        let text = whole(&with_kit(&index, manifest, files));
+        let text = text.strip_prefix("index.ts:1:15 ").unwrap_or(&text);
+        text.replace(RULES, "RULES")
+    };
+    let a = [("a.js", FOUND)];
+    let exports = r#"{ "exports": { ".": "./a.js", "./b": "./a.js", "./icons/*": "./*.js", "./icons/no/*": null, "./gone": "./gone.js" } }"#;
+    let gives =
+        "import a name that it gives: \"kit\", \"kit/b\", \"kit/icons/*\", \"kit/gone\". RULES";
+    assert_eq!(
+        error("kit/a.js", exports, &a),
+        format!("module-error: the package \"kit\" does not give \"kit/a.js\". {gives}")
+    );
+    assert_eq!(
+        error("kit/icons/no/a", exports, &a),
+        format!("module-error: the package \"kit\" does not give \"kit/icons/no/a\". {gives}")
+    );
+    assert_eq!(
+        error("kit/gone", exports, &a),
+        "module-error: the package \"kit\" names a file that it does not have, for \"kit/gone\". install the package again, or use another version. RULES"
+    );
+    assert_eq!(
+        error("kit", r#"{ "main": "./gone.js" }"#, &a),
+        "module-error: the package \"kit\" names a file that it does not have: \"./gone.js\". install the package again, or use another version. RULES"
+    );
+    assert_eq!(
+        error("kit/a", "{}", &a),
+        "module-error: the package \"kit\" has no file \"a\". write the whole name of the file, with its extension. RULES"
+    );
+    let common_js = "module-error: the package \"kit\" is CommonJS: aula loads only ES modules. It is not made for aula: write the code that you need in the project";
+    assert_eq!(error("kit", r#"{ "exports": { "require": "./a.js" } }"#, &a), common_js);
+    assert_eq!(error("kit", r#"{ "main": "./a.cjs" }"#, &[("a.cjs", "")]), common_js);
+    assert_eq!(
+        error("kit", r#"{ "module": "./a.js" }"#, &[("a.js", FOUND), ("index.js", FOUND)]),
+        "module-error: the package \"kit\" names no module: its package.json has no `exports` and no `main`. write `exports` in its package.json. RULES"
+    );
+    assert_eq!(
+        error("kit", r#"{ "exports": { "types": "./a.d.ts", "browser": "./a.js" } }"#, &a),
+        "module-error: the package \"kit\" gives \"kit\" only for \"types\", \"browser\", and aula takes `import` and `default`. write `import` or `default` in its package.json. RULES"
+    );
+    assert_eq!(
+        error("gone", "{}", &a),
+        "module-error: the package \"gone\" is not in node_modules. install the package, or correct its name. The path of a file starts with \"./\""
+    );
+    for name in ["node:fs", "fs", "fs/promises"] {
+        assert_eq!(
+            error(name, "{}", &a),
+            format!(
+                "module-error: \"{name}\" is a module of Node, and a video has no Node. remove the import. For data, import a file of the project"
+            )
+        );
+    }
+    // An error of the library has its own text.
+    assert_eq!(
+        error("kit", r#"{ "exports": "../a.js" }"#, &a),
+        "module-error: Invalid \"exports\" target \"../a.js\" defined for '.' in the package config node_modules/kit/package.json. RULES"
+    );
+    // The place is the import of the package.
+    let index = "export { default } from \"kit\";\n";
+    let kit = |file| with_kit(index, "{ \"main\": \"./a.js\" }", &[("a.js", file)]);
+    assert_eq!(
+        whole(&kit("import \"path\";\n")),
+        "node_modules/kit/a.js:1:8 module-error: the package \"kit\" needs Node (\"path\"), and a video has none. It is not made for aula: write the code that you need in the project"
+    );
+    assert_eq!(
+        whole(&kit("import \"./b\";\n")),
+        format!(
+            "node_modules/kit/a.js:1:8 module-error: the package \"kit\" has no file \"./b\". write the whole name of the file, with its extension. {RULES}"
+        )
+    );
+}
+
+#[test]
+fn json_and_media_have_one_form() {
+    let files = [
+        ("rates.json", "\u{feff}{ \"eur\": 2, \"__proto__\": 3 }"),
+        ("clip.mp4", ""),
+        ("photo.png", ""),
+        ("voice.mp3", ""),
+        ("text.ttf", ""),
+        ("style.css", ""),
+        ("x.ts", "export const x = 1;\nexport default x;\n"),
+        ("node_modules/kit/package.json", "{}"),
+        ("node_modules/kit/rates.json", "{ \"eur\": 2 }"),
+        ("node_modules/kit/photo.png", ""),
+    ];
+    let project = |index: &str| {
+        let mut all = vec![("index.ts", index)];
+        all.extend(files);
+        Project::new(&all)
+    };
+    for index in [
+        "import a from \"./rates.json\" with { type: \"json\" };\nexport default a.eur + Object.keys(a).length;",
+        "import { default as a } from \"./rates.json\" with { \"type\": \"json\" };\nexport default a.eur + 2;",
+        "import a from \"kit/rates.json\" with { type: \"json\" };\nexport default a.eur + 2;",
+        "const { default: a } = await import(\"./rates.json\", { with: { type: \"json\" } });\nexport default a.eur + 2;",
+        "import { x } from \"./x.ts\" with {};\nexport default x + 3;",
+        "import a from \"kit/photo.png\";\nexport default a.file === \"node_modules/kit/photo.png\" && 4;",
+    ] {
+        assert_eq!(project(index).run("return await load()"), "4", "{index}");
+    }
+    let reexport = "export { default } from \"./rates.json\" with { type: \"json\" };";
+    assert_eq!(project(reexport).run("return (await load()).eur"), "2");
+
+    let error = |import: &str| {
+        let text = whole(&project(&format!("{import};\nexport default typeof a;\n")));
+        text.split_once(' ').expect("a place").1.to_owned()
+    };
+    let needs = "import-form: \"./rates.json\" is a JSON file: its import needs the type. write";
+    let one = |what: &str| {
+        format!(
+            "import-form: \"./rates.json\" is a JSON file, with one value: an import cannot take {what} from it. write"
+        )
+    };
+    let none = |file: &str, kind: &str| {
+        format!("import-form: \"{file}\" is {kind}: its import takes no `with`. remove it: write")
+    };
+    let only = "import-form: aula takes only `with { type: \"json\" }`, for a JSON file. write";
+    for (import, expected) in [
+        (
+            "import a from \"./rates.json\"",
+            format!("{needs} `import a from \"./rates.json\" with {{ type: \"json\" }}`"),
+        ),
+        (
+            "const a = await import(\"./rates.json\")",
+            format!("{needs} `import(\"./rates.json\", {{ with: {{ type: \"json\" }} }})`"),
+        ),
+        (
+            "import { eur as a } from \"./rates.json\" with { type: \"json\" }",
+            format!("{} `import rates from \"./rates.json\" with {{ type: \"json\" }}`, then `rates.eur`", one("the name `eur`")),
+        ),
+        (
+            "import * as a from \"./rates.json\"",
+            format!("{} `import a from \"./rates.json\" with {{ type: \"json\" }}`", one("`*`")),
+        ),
+        (
+            "const a = 1;\nexport { eur } from \"./rates.json\"",
+            format!("{} `import rates from \"./rates.json\" with {{ type: \"json\" }}`, then `export const eur = rates.eur;`", one("the name `eur`")),
+        ),
+        (
+            "import a from \"./clip.mp4\" with { type: \"json\" }",
+            format!("{} `import a from \"./clip.mp4\"`", none("./clip.mp4", "a clip")),
+        ),
+        (
+            "import a from \"./photo.png\" with { type: \"png\" }",
+            format!("{} `import a from \"./photo.png\"`", none("./photo.png", "a picture")),
+        ),
+        (
+            "import a from \"./voice.mp3\" with { type: \"json\" }",
+            format!("{} `import a from \"./voice.mp3\"`", none("./voice.mp3", "a sound")),
+        ),
+        (
+            "import a from \"./text.ttf\" with { type: \"json\" }",
+            format!("{} `import a from \"./text.ttf\"`", none("./text.ttf", "a font")),
+        ),
+        (
+            "import { x as a } from \"./x.ts\" with { type: \"json\" }",
+            format!("{} `import {{ x as a }} from \"./x.ts\"`", none("./x.ts", "a module")),
+        ),
+        (
+            "import a from \"./rates.json\" with { type: \"css\" }",
+            format!("{only} `import a from \"./rates.json\" with {{ type: \"json\" }}`"),
+        ),
+        (
+            "import a from \"./x.ts\" with { mode: \"x\" }",
+            format!("{only} `import a from \"./x.ts\"`"),
+        ),
+        (
+            "import a from \"./style.css\" with { type: \"css\" }",
+            "import-kind: \"./style.css\" is a .css file: aula does not load this type. aula loads modules (.ts, .mts, .js, .mjs), data (.json) and files with one of these extensions: mp4, webm, wav, mp3, png, jpg, jpeg, webp, gif, svg, ttf, otf".to_owned(),
         ),
     ] {
-        let error = of(name, name, manifest, "a.js").error();
-        assert_eq!(error, format!("index.ts:1:15 module-error: {expected}"));
+        assert_eq!(error(import), expected, "{import}");
     }
 }
 

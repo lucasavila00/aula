@@ -16,17 +16,23 @@ import type { Cue, Script, VideoText } from "../src/generated/narration.ts";
 import type { Diagnostic, Narration } from "../src/index.ts";
 import { getEngineMemoized } from "../src/load.ts";
 import { memoryStorage, type RunStorageCapability } from "../src/run-storage.ts";
-import { catalogLanguage, catalogVoice } from "../src/voices.ts";
 import { texClient } from "../src/tex-mathjax.ts";
 import { type TexCapability, texClientOf } from "../src/tex.ts";
 
+import type { CueSpeech, Sentence, SentenceSpeech } from "./speech.ts";
+
 export {
+  type CueSpeech,
   cueSentences,
   cueSpeech,
   type CueText,
+  silentSpeech,
+  storedSpeech,
   type NarratedChapter,
   narratedChapter,
   narratedChapters,
+  type Sentence,
+  type SentenceSpeech,
   type Speak,
 } from "./speech.ts";
 
@@ -72,26 +78,20 @@ export async function hostedFile({ sha256 }: Pick<PinnedFile, "sha256">): Promis
   return readFile(at);
 }
 
-/** The weight file of the live voice of `language`. */
-async function weightFile(language: NarrationLanguage): Promise<PinnedFile> {
-  const { catalog } = await getEngineMemoized(bag);
-  const [weights] = catalogVoice(catalog, catalogLanguage(catalog, language).defaultVoice).files;
-  if (weights == null) throw new Error(`the live voice of ${language} has no weight file`);
-  return weights;
+/** The hosted files that the narrator of `language` needs: the weight file of its live voice, and the model of its G2P. */
+export function voiceFiles(language: NarrationLanguage): { weights: PinnedFile; model: PinnedFile } {
+  const [[weights], [model]]: readonly [PinnedFile[], PinnedFile[]] = hostCall("voice.files", [language]);
+  if (weights == null || model == null) throw new Error(`the narrator of ${language} has no file`);
+  return { weights, model };
 }
 
 /** The bytes of the weight file of the live voice of `language`. */
-export const voiceWeights = async (language: NarrationLanguage): Promise<Uint8Array> =>
-  hostedFile(await weightFile(language));
+export const voiceWeights = (language: NarrationLanguage): Promise<Uint8Array> =>
+  hostedFile(voiceFiles(language).weights);
 
-/** Gets the files that the narrator of `language` needs into the asset cache: the weight file and the model of its G2P.
- * It gives the names of their folders there. */
+/** Gets the files that the narrator of `language` needs into the asset cache. It gives the names of their folders there. */
 export async function narratorFiles(language: NarrationLanguage): Promise<string[]> {
-  const { catalog } = await getEngineMemoized(bag);
-  // The other files of a text model are its licenses.
-  const [model] = catalog.textModels.find((one) => one.language === language)?.files ?? [];
-  if (model == null) throw new Error(`no text model of ${language}`);
-  const files = [await weightFile(language), model];
+  const files = Object.values(voiceFiles(language));
   await Promise.all(files.map(hostedFile));
   return files.map(({ sha256 }) => sha256);
 }
@@ -119,6 +119,17 @@ export interface Spoken {
   words: readonly number[];
   sentences?: readonly number[] | null | undefined;
   spoken?: number | null | undefined;
+}
+
+/** The name of the stored speech of `sentence` by the live voice of `language`. */
+export const speechName = (language: NarrationLanguage, sentence: Sentence): string =>
+  hostCall("speech.name", [language, sentence]);
+
+/** The speech of a cue from that of each of its `sentences`, with `pause` seconds between them, as the program makes it. */
+export function joinedSpeech(sentences: readonly SentenceSpeech[], pause: number): CueSpeech {
+  const own = sentences.map(({ samples, words }) => ({ samples: [...samples], words: [...words] }));
+  const { samples, words, sentences: starts } = hostCall("speech.join", [own, pause]);
+  return { samples: Float32Array.from(samples), words, sentences: starts };
 }
 
 /** The narration of each of `chapters` at `sampleRate`, as the program makes it: `spoken[i]` speaks `cues[i]`. */

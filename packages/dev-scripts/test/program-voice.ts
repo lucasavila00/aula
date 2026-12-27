@@ -2,11 +2,10 @@
 import * as fs from "node:fs/promises";
 import path from "node:path";
 
-import type { Capabilities } from "@beff/diy";
-import { getEngine, type NarrationLanguage, type RunStorageCapability } from "aula-engine";
+import type { NarrationLanguage } from "aula-engine";
 import type { SpeechSentence, VideoTimes } from "aula-engine/contract";
 import type { PageData } from "aula-engine/site";
-import { cueSentences, type CueText, type Speak } from "aula-engine/test";
+import { cueSentences, type CueText, type Speak, speechName, storedSpeech } from "aula-engine/test";
 
 import { aula, cachesWith, NO_PROGRAMS, temporary, writeFiles } from "../../aula-cli/test/program/run.ts";
 
@@ -29,14 +28,9 @@ export default AulaChapter({ id: "chapter", heading: say\`One\`, metaphor: "a sq
 
 /** The speech of the sentences of `cues` by the default voice of `language`, which `aula build --prebuilt` keeps in the asset
  * cache. */
-export async function programSpeech(
-  capabilities: Capabilities<RunStorageCapability>,
-  language: NarrationLanguage,
-  cues: readonly CueText[],
-): Promise<Speak> {
+export async function programSpeech(language: NarrationLanguage, cues: readonly CueText[]): Promise<Speak> {
   await using temp = await temporary();
-  const { site, tts } = getEngine(capabilities);
-  const sentences = cues.flatMap((cue) => cueSentences(capabilities, cue));
+  const sentences = cues.flatMap(cueSentences);
   await writeFiles(
     temp.at("project"),
     project(
@@ -54,9 +48,9 @@ export async function programSpeech(
     await Promise.all(names.map(async (name) => [name, await fs.readFile(path.join(folder, name))] as const)),
   );
   return (sentence) => {
-    const bytes = speech.get(tts.speechHash(site.defaultVoice(language), language, sentence));
+    const bytes = speech.get(speechName(language, sentence));
     if (bytes == null) throw new Error(`no speech of ${sentence.plain}`);
-    return Promise.resolve(tts.readSpeech(bytes));
+    return Promise.resolve(storedSpeech(bytes));
   };
 }
 
@@ -66,11 +60,7 @@ interface SavedSentence extends SpeechSentence {
 }
 
 /** The sentences `texts` as `aula build` saves them. */
-export async function savedSentences(
-  capabilities: Capabilities<RunStorageCapability>,
-  language: NarrationLanguage,
-  texts: readonly string[],
-): Promise<SavedSentence[]> {
+export async function savedSentences(language: NarrationLanguage, texts: readonly string[]): Promise<SavedSentence[]> {
   await using temp = await temporary();
   await writeFiles(temp.at("project"), project(language, texts));
   const env = { ...NO_PROGRAMS, AULA_CACHE: await newCache(temp.at("cache")) };
@@ -86,7 +76,6 @@ export async function savedSentences(
   const sentences = chapters.flatMap(({ sound }) =>
     sound.kind === "spoken" ? sound.cues.flatMap((cue) => cue.sentences) : [],
   );
-  const { site, tts } = getEngine(capabilities);
   const [version] = await fs.readdir(temp.at("cache", "aula-times"));
   // The first sentence is the heading.
   const saved = sentences.slice(-texts.length).entries();
@@ -94,7 +83,7 @@ export async function savedSentences(
   return await Promise.all(
     Array.from(saved, async ([i, sentence]) => {
       const plain = texts[i] ?? "";
-      const name = tts.speechHash(site.defaultVoice(language), language, { words: plain.split(" "), plain });
+      const name = speechName(language, { words: plain.split(" "), plain });
       const file = temp.at("cache", "aula-times", version ?? "", `${name}.json`);
       const time: { spoken: SavedSentence["predicted"] } = JSON.parse(await fs.readFile(file, "utf8"));
       return { ...sentence, predicted: time.spoken };

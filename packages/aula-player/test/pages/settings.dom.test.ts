@@ -1,4 +1,4 @@
-import { spokenBy, voices } from "../fixtures/catalog.ts";
+import { spokenBy, voices } from "../fixtures/voices.ts";
 import { afterEach, expect, test, vi } from "vitest";
 
 import { openPage, shown, type TestPage } from "../fixtures/page.ts";

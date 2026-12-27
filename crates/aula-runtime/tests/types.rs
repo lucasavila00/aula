@@ -210,7 +210,93 @@ export const link: Link = 1;
     let files = Folders::open([folder.join("videos")]).expect("the folder opens");
     let ran = run(&folder, "await entry()", files);
     // With the text of the file, `side` and `link` have errors.
-    let found = "import-outside index.ts:1, TS2307 index.ts:2";
+    let found = "import-outside index.ts:1, import-missing index.ts:2";
+    assert_eq!(ran, (Ok(1), found.to_owned()));
+}
+
+#[test]
+fn the_check_finds_the_file_that_the_program_loads() {
+    let number = "export const side: number = 1;\n";
+    let text = "export const side: string = \"a\";\n";
+    let kits = [
+        // The conditions in the order of the package.
+        ("a", r#"{ "exports": { "import": "./number.ts", "default": "./text.ts" } }"#),
+        ("b", r#"{ "exports": { "default": "./number.ts", "import": "./text.ts" } }"#),
+        ("c", r#"{ "main": "./number.ts", "module": "./text.ts" }"#),
+        // The types are only for the check.
+        ("d", r#"{ "exports": { "types": "./number.d.ts", "default": "./text.js" } }"#),
+        ("e", r#"{ "main": "./number.js" }"#),
+    ];
+    let index: String = kits
+        .iter()
+        .map(|(name, _)| {
+            format!("import {{ side as {name} }} from \"{name}\";\nexport const of_{name}: number = {name};\n")
+        })
+        .collect();
+    let folder = project("same-file", &[("index.ts", &index)]);
+    let write = |name: &str, file: &str, text: &str| {
+        let folder = folder.join("videos/node_modules").join(name);
+        fs::create_dir_all(&folder).expect("the folder is made");
+        fs::write(folder.join(file), text).expect("the file is written");
+    };
+    for (name, manifest) in kits {
+        write(name, "package.json", manifest);
+        for (file, text) in [
+            ("number.ts", number),
+            ("text.ts", text),
+            ("number.js", "export const side = 1;\n"),
+            ("text.js", "export const side = \"a\";\n"),
+            ("number.d.ts", "export declare const side: number;\n"),
+            ("text.d.ts", "export declare const side: string;\n"),
+        ] {
+            // The two kinds are not in one package: TypeScript reads `a.ts` for `a.js`.
+            if file.ends_with(".js") == manifest.contains(".js")
+                || (file.ends_with(".d.ts") && manifest.contains(".js"))
+            {
+                write(name, file, text);
+            }
+        }
+    }
+    let ran = run(&folder, "await entry()", Disk::default());
+    assert_eq!(ran, (Ok(1), RAN.to_owned()));
+}
+
+#[test]
+fn an_import_that_does_not_run_has_the_error_of_aula_and_no_other() {
+    let index = "import type { A } from \"./a.js\";
+import type { B } from \"kit/inner.js\";
+import unused from \"./data.json\";
+import type { C } from \"node:fs\";
+import type { D } from \"gone\";
+import type E from \"./data.json\";
+import type F from \"./data.json\" with { type: \"json\" };
+import type { G } from \"./folder\";
+import type { H } from \"old\";
+export const lazy = () => import(\"kit/old.js\");
+export const media = () => import(\"./clip.mp4\", {
+  with: { type: \"json\" },
+});
+export const right: E = { side: 1 };
+export type All = [A, B, C, D, F, G, H];
+";
+    let files = [("index.ts", index), ("a.ts", "export type A = 1;\n"), ("clip.mp4", "")];
+    let folder = project("not-run", &files);
+    let write = |file: &str, text: &str| {
+        let path = folder.join("videos").join(file);
+        fs::create_dir_all(path.parent().expect("a folder")).expect("the folder is made");
+        fs::write(path, text).expect("the file is written");
+    };
+    write("data.json", "{ \"side\": 1 }");
+    write("folder/index.ts", "export type G = 1;\n");
+    write("node_modules/kit/package.json", r#"{ "exports": { "./old.js": "./old.js" } }"#);
+    write("node_modules/kit/inner.js", "export {};\n");
+    write("node_modules/kit/old.js", "exports.a = 1;\n");
+    write("node_modules/old/package.json", r#"{ "main": "./a.js", "types": "./a.d.ts" }"#);
+    write("node_modules/old/a.js", "exports.a = 1;\n");
+    write("node_modules/old/a.d.ts", "export type H = 1;\n");
+    let ran = run(&folder, "await entry()", Disk::default());
+    let found = "import-missing index.ts:1, module-error index.ts:2, import-form index.ts:3, module-error index.ts:4, \
+        module-error index.ts:5, import-form index.ts:7, import-missing index.ts:8, module-error index.ts:9, module-error index.ts:10, import-form index.ts:11";
     assert_eq!(ran, (Ok(1), found.to_owned()));
 }
 
