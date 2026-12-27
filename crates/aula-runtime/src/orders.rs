@@ -18,6 +18,7 @@ use aula_command::{BuildStep, Line, read};
 use aula_media::float_wav;
 
 use crate::gate::MemoryNow;
+use crate::times::Times;
 use crate::{
     Disk, Env, Files, Host, Kept, MayFetch, Module, Program, RunStop, asset_cache, compile,
 };
@@ -190,6 +191,8 @@ fn each_start_order_gives_the_same_files_and_texts() {
     let Ok(Line::Run(command)) = read(&args.map(str::to_owned)) else { panic!("a command") };
 
     let build = |seed| {
+        // Each build predicts the times again.
+        *kept.times.lock().expect("no panic") = Times::default();
         kept.gate.shuffle.store(seed, Ordering::Relaxed);
         let (stdout, stderr) = <(Rc<RefCell<String>>, Rc<RefCell<String>>)>::default();
         let host = InMemory {
