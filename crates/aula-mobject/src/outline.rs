@@ -1,5 +1,5 @@
 //! The outline of the parts of a picture (`m.Outline`): the real shape of the parts, a little larger,
-//! as one shape. The light and the focus of the camera ([`crate::camera_effect`]) have it as their area.
+//! as one shape. The light of the camera ([`crate::camera_light`]) has it as its area.
 //!
 //! It is made of straight lines: the curves of the parts are cut in chords, each part is drawn with
 //! its stroke and the margin around it, and `i_overlay` merges all of them.
@@ -35,7 +35,7 @@ struct Part {
 }
 
 /// The chords of `subpath`.
-fn chords(subpath: &Subpath) -> Vec<P> {
+pub(crate) fn chords(subpath: &Subpath) -> Vec<P> {
     let mut points = vec![subpath.start];
     for [a, b, c, d] in subpath.tuples() {
         let bend = |p: P, q: P, r: P| p.add(r).sub(q.mul(2.0)).norm();

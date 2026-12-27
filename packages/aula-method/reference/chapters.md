@@ -157,6 +157,61 @@ s.play(m.FadeOut(s.zoomedDisplay, s.zoomedCamera.frame)); // remove the two rect
 - `aula check` does not read the texts in the zoomed display. A text that is too small in the picture has the finding `layout-tiny`, also when the zoomed display makes it large enough.
 - `aula check` does not say when the zoomed display covers the part that it shows. Look at the stills.
 
+### The light
+
+The camera has a light. `s.camera.autoLight(parts)` lights the parts, and the rest of the picture gets darker. It is not in Manim.
+
+```ts
+show`the light comes on the valve``25%`((s) => {
+  s.play(s.camera.autoLight([valve, valveLabel]));
+}),
+show`the light goes to the pump``25%`((s) => {
+  s.play(s.camera.autoLight([pump]));
+}),
+show`the light goes back``20%`((s) => {
+  s.play(m.Restore(s.camera.light));
+}),
+```
+
+| You want | You write |
+| --- | --- |
+| The light on parts, or on the next parts | `s.play(s.camera.autoLight([valve, valveLabel]))`, or one object: `s.camera.autoLight(valve)`. It lights the real shape of the parts, a little larger, with a soft edge. |
+| All of the picture lit again | `s.play(m.Restore(s.camera.light))` |
+| The camera close and the part lit | `s.play(s.camera.autoZoom([valve]), s.camera.autoLight([valve]))` |
+| The light for a moment | `s.play(s.camera.autoLight(valve), { rateFunc: m.thereAndBack })` |
+
+- At the start of a chapter the light is off: all of the picture is lit. `m.Restore` goes back to that. No `saveState()` is needed.
+- From one part to the next, the old light fades out while the new one fades in.
+- The light stays on its parts when the parts move, and when the camera moves.
+- A thing on the screen, the zoomed display, the notice and the captions do not change.
+- The light stays until `m.Restore`. `s.fadeAll()` and the end of the chapter also end it.
+- `autoLight` is a shortcut. For a light that it cannot make (a place in a photo, a weaker light, a light that slides), the types of `s.camera.light.set` have the area, the soft edge and the strength. You can only set them, never read them.
+
+| Code | When | Fix |
+| --- | --- | --- |
+| `bad-argument` (error) | `autoLight([])`, or parts that have no size. | Give the parts to light. |
+| `unlit-text` (warning) | The narrator says the words of a text that is on the screen and not lit in any part of that `say`. | Light the text too (`autoLight([part, text])`), or `m.Restore(s.camera.light)` before that `say`. |
+
+### The active colour
+
+The active colour means "the cause is here now". It needs no function: give it to each part in one play, in the order of the cause, and give each part its own colour back after.
+
+```ts
+const ACTIVE = m.YELLOW; // or the active colour of the kit
+const chain = [key, lever, hammer];
+
+show`the active colour goes from the key to the lever to the hammer``80%`((s) => {
+  for (const part of chain) s.play(part.animate.setColor(ACTIVE));
+}),
+show`the key, the lever and the hammer get their own colour back``20%`((s) => {
+  s.play(...chain.map((part) => part.animate.setColor(m.WHITE)));
+}),
+```
+
+- The plays share the time of the move. To make the colour reach a part on its word, split the `say` at that word, and give each part its own `show`.
+- When the cause also moves the part, put the movement in the same play: `lever.animate.setColor(ACTIVE).rotate(0.3)`.
+- `setStroke` for a line, `setFill` for a fill, `setColor` for both. An `m.Image` does not change its colour: use the light.
+
 ## The end of a chapter
 
 aula fades out the last picture of each chapter in the last 0.5 seconds of the silence after the last word. You write nothing for it, and there is no option. The last chapter of the video keeps its picture.

@@ -28,6 +28,9 @@ import { type hiddenCanvas, stagePainter } from "../../src/render/stage.ts";
 /** The most bytes for each picture. The painter has 100 to 700, and had 6,000 when it made its paths and its records
  * again for each picture: the limit has much room, and finds only a large mistake. */
 const MOST = 3000;
+/** The most with a light. The painter has 3,000 to 10,000, and had 50,000 when it put the points of a lit shape in a
+ * list. */
+const MOST_WITH_LIGHT = 20_000;
 const FRAMES = 400;
 
 const tested = await pageEngine();
@@ -43,8 +46,8 @@ const photoHost: Host = {
 };
 
 /** A scene where all moves at the same time: two pictures that change their size, and a square that changes to a
- * circle. */
-async function movingScene(): Promise<SceneFile> {
+ * circle. With `light`, the light is on the square. */
+async function movingScene(light: boolean): Promise<SceneFile> {
   await using _run = await videoRun(await pageEngine());
   const chapter = AulaChapter({
     id: "move",
@@ -58,6 +61,7 @@ async function movingScene(): Promise<SceneFile> {
         const photos = [m.LEFT, m.RIGHT].map((side) => m.Image(fileAsset("photo.png")).shift(side));
         const square = m.Square();
         s.add(...photos, square);
+        if (light) s.camera.light.set({ area: square });
         s.play(...photos.map((photo) => photo.animate.scale(0.4)), m.Transform(square, m.Circle()), { runTime: 2 });
       }),
     ],
@@ -123,9 +127,12 @@ const hidden: typeof hiddenCanvas = () => {
   return () => made;
 };
 
-test("the painter makes no new object for a picture of a video that plays, in one strip and in four", async () => {
+test.each([
+  { light: false, most: MOST },
+  { light: true, most: MOST_WITH_LIGHT },
+])("the painter makes few objects for a picture of a video that plays, with light: $light", async ({ light, most }) => {
   const module = await getSamplerMemoized(tested);
-  using sampler = module.load(await movingScene());
+  using sampler = module.load(await movingScene(light));
   const { info } = sampler;
   // The pictures have five levels, as those of the player.
   const textures = info.pictures.map(() => ({
@@ -149,7 +156,7 @@ test("the painter makes no new object for a picture of a video that plays, in on
     };
     // V8 compiles the painter while it plays, so some plays allocate more.
     const plays = Array.from({ length: 20 }, play);
-    expect(Math.min(...plays), `${String(strips)} strips`).toBeLessThan(MOST);
+    expect(Math.min(...plays), `${String(strips)} strips`).toBeLessThan(most);
   }
   // The chapter has a shape that changes, and pictures that blend two levels.
   expect(counter.calls.path).toBeGreaterThan(counter.calls.blend);

@@ -23,7 +23,7 @@
 
 import { type FrameCommands, OP, OP_WORDS, type SceneInfo } from "aula-engine";
 
-import { type Box, CANVAS, effectsOf, focus, lay, light, type SoftArea, softMask } from "./effects.ts";
+import { type Box, CANVAS, light, litOf, type SoftArea, softMask } from "./light.ts";
 
 /** The part of a Path2D that the painter uses. */
 export interface PathLike {
@@ -387,59 +387,92 @@ function wordsOf(op: number | null | undefined): number {
   if (op === OP.STROKE) return OP_WORDS.STROKE;
   if (op === OP.PICTURE) return OP_WORDS.PICTURE;
   if (op === OP.AREA) return OP_WORDS.AREA;
-  if (op === OP.FOCUS) return OP_WORDS.FOCUS;
   if (op === OP.LIGHT) return OP_WORDS.LIGHT;
   if (op === OP.CLIP) return OP_WORDS.CLIP;
   if (op === OP.UNCLIP) return OP_WORDS.UNCLIP;
   throw new Error(`the sampler gave the unknown op ${String(op)}`);
 }
 
-/** The commands of a frame with an effect: `world` is before the effects, `effects` are the effects, and `screen` is
- * after them. */
+/** The commands of a frame with a light: `world` is before the light, and `screen` is after it. */
 export interface FrameParts {
   world: FrameCommands;
-  effects: FrameCommands;
+  light: FrameCommands;
   screen: FrameCommands;
 }
 
-/** The parts of `frame`, or null when it has no effect. */
+/** The parts of `frame`, or null when it has no light. */
 export function partsOf(frame: FrameCommands): FrameParts | null | undefined {
   const end = frame.commands + frame.length;
   let first = end;
   let last = end;
   for (let i = frame.commands; i < end; i += wordsOf(frame.words[i])) {
     const op = frame.words[i];
-    const effect = op === OP.AREA || op === OP.FOCUS || op === OP.LIGHT;
-    if (effect && first === end) first = i;
-    if (effect) last = i + wordsOf(op);
+    if (op === OP.AREA && first === end) first = i;
+    if (op === OP.LIGHT) last = i + OP_WORDS.LIGHT;
   }
   if (first === end) return null;
   const part = (from: number, to: number): FrameCommands => ({ ...frame, commands: from, length: to - from });
-  return { world: part(frame.commands, first), effects: part(first, last), screen: part(last, end) };
+  return { world: part(frame.commands, first), light: part(first, last), screen: part(last, end) };
 }
+
+/** The box around the points that it gets, each with the transform `a` to `f`. */
+class Around implements PathLike {
+  left = 0;
+  top = 0;
+  right = 0;
+  bottom = 0;
+  #a = 1;
+  #b = 0;
+  #c = 0;
+  #d = 1;
+  #e = 0;
+  #f = 0;
+
+  start(a: number, b: number, c: number, d: number, e: number, f: number): void {
+    this.#a = a;
+    this.#b = b;
+    this.#c = c;
+    this.#d = d;
+    this.#e = e;
+    this.#f = f;
+    this.left = this.top = Infinity;
+    this.right = this.bottom = -Infinity;
+  }
+
+  moveTo(px: number, py: number): void {
+    const x = this.#a * px + this.#c * py + this.#e;
+    const y = this.#b * px + this.#d * py + this.#f;
+    this.left = Math.min(this.left, x);
+    this.right = Math.max(this.right, x);
+    this.top = Math.min(this.top, y);
+    this.bottom = Math.max(this.bottom, y);
+  }
+
+  bezierCurveTo(ax: number, ay: number, bx: number, by: number, x: number, y: number): void {
+    this.moveTo(ax, ay);
+    this.moveTo(bx, by);
+    this.moveTo(x, y);
+  }
+
+  closePath(): void {}
+}
+
+/** The one that every frame uses again: an outline can have thousands of points. */
+const around = new Around();
 
 /** The box around the shape of the command at word `i` of `frame`, a fill or an area, in the pixels of the canvas. */
 function boxOf(frame: FrameCommands, i: number, { scale, x, y }: Fit): Box {
   const { words, floats } = frame;
   const [a = 0, b = 0, c = 0, d = 0, e = 0, f = 0] = floats.subarray(i + 3, i + 9);
-  const xs: number[] = [];
-  const ys: number[] = [];
-  const take = (...points: number[]): void => {
-    for (let k = 0; k < points.length; k += 2) {
-      const [px, py] = [points[k] ?? 0, points[k + 1] ?? 0];
-      xs.push(scale * (a * px + c * py + e) + x);
-      ys.push(scale * (b * px + d * py + f) + y);
-    }
-  };
-  const at = (words[i + 1] === 0 ? frame.geometry : frame.scene) + (words[i + 2] ?? 0);
-  outline(words, floats, at, { moveTo: take, bezierCurveTo: take, closePath: () => undefined });
-  const [left, top] = [Math.min(...xs), Math.min(...ys)];
-  return [left, top, Math.max(...xs) - left, Math.max(...ys) - top];
+  around.start(scale * a, scale * b, scale * c, scale * d, scale * e + x, scale * f + y);
+  outline(words, floats, (words[i + 1] === 0 ? frame.geometry : frame.scene) + (words[i + 2] ?? 0), around);
+  const { left, top, right, bottom } = around;
+  return { x: left, y: top, width: right - left, height: bottom - top };
 }
 
 /** The rows of the canvas of the first shape of `frame`, in whole pixels. */
 export function rowsOf(frame: FrameCommands, fit: Fit): { top: number; height: number } {
-  const [, y, , height] = boxOf(frame, frame.commands, fit);
+  const { y, height } = boxOf(frame, frame.commands, fit);
   const top = Math.floor(y);
   return { top, height: Math.ceil(y + height) - top };
 }
@@ -479,7 +512,7 @@ function keptPath<P extends PathLike, I>(
   return path;
 }
 
-/** The areas of the effect whose first area is the command at word `first` of `frame`. */
+/** The areas of the light whose first area is the command at word `first` of `frame`. */
 function areasFrom<P extends PathLike, I>(
   frame: FrameCommands,
   first: number,
@@ -513,7 +546,7 @@ function areasFrom<P extends PathLike, I>(
   return areas;
 }
 
-/** Paints `frame` of `scene` on `context` at `fit`, with `tools`. An effect changes all that is on the canvas. */
+/** Paints `frame` of `scene` on `context` at `fit`, with `tools`. A light changes all that is on the canvas. */
 export function paint<P extends PathLike, I>(
   context: ContextLike<P, I>,
   frame: FrameCommands,
@@ -587,23 +620,13 @@ export function paint<P extends PathLike, I>(
       }
       i += OP_WORDS.PICTURE;
     } else if (op === OP.AREA) {
-      const effects = effectsOf(tools.canvas, fit.width, fit.height, scale * scene.info.height);
-      let blurred = false;
-      while (words[i] === OP.AREA) {
-        const areas = areasFrom(frame, i, scene, fit, tools);
-        i += areas.length * OP_WORDS.AREA;
-        const mask = softMask(effects, areas);
-        if (words[i] === OP.FOCUS) {
-          focus(effects, context.canvas, mask, scale * (floats[i + 1] ?? 0));
-          blurred = true;
-          i += OP_WORDS.FOCUS;
-        } else {
-          const over = color(floats[i + 1] ?? 0, floats[i + 2] ?? 0, floats[i + 3] ?? 0);
-          light(effects, context, mask, over, floats[i + 4] ?? 0, blurred);
-          i += OP_WORDS.LIGHT;
-        }
-      }
-      if (blurred) lay(effects, context);
+      // The areas of a light are just before it.
+      const areas = areasFrom(frame, i, scene, fit, tools);
+      i += areas.length * OP_WORDS.AREA;
+      const lit = litOf(tools.canvas, fit.width, fit.height, scale * scene.info.height);
+      const over = color(floats[i + 1] ?? 0, floats[i + 2] ?? 0, floats[i + 3] ?? 0);
+      light(lit, context, softMask(lit, areas), over, floats[i + 4] ?? 0);
+      i += OP_WORDS.LIGHT;
     } else if (op === OP.CLIP) {
       const at = words[i + 2] ?? 0;
       context.save();

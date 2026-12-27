@@ -17,6 +17,7 @@ export {
   pictureTooLarge,
   sharedObjectPlay,
 } from "./rules/layout.ts";
+export { unlitText } from "./rules/light.ts";
 export { fastChapter, heavyObject, heldPictureSpeech, longParagraph, narrationWaits, slowMove } from "./rules/clock.ts";
 export { methodMissingSource, methodNoMechanism } from "./rules/method.ts";
 export {

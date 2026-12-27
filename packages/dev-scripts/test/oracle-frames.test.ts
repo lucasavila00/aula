@@ -103,6 +103,16 @@ function flatten(sampler: SceneSampler, k: number, out: Flat): Flat {
       i += OP_WORDS.UNCLIP;
       continue;
     }
+    if (op === OP.LIGHT) {
+      addForm(op);
+      while (length + 4 > values.length) growValues();
+      for (let q = 1; q <= 4; q++) {
+        values[length] = fl[i + q] ?? 0;
+        parts[length++] = PAINT;
+      }
+      i += OP_WORDS.LIGHT;
+      continue;
+    }
     if (op === OP.PICTURE) {
       addForm(op);
       addForm(1);
@@ -132,11 +142,18 @@ function flatten(sampler: SceneSampler, k: number, out: Flat): Flat {
     const [words, floats, at] = [w, fl, (id === 0 ? f.geometry : f.scene) + word];
     const stroke = op === OP.STROKE;
     const clip = op === OP.CLIP;
+    const area = op === OP.AREA;
     const count = words[at] ?? 0;
     addForm(op);
     addForm(count);
-    // A clip has a path and a transform only: no colour and no width.
-    if (!clip) {
+    if (area) {
+      while (length + 2 > values.length) growValues();
+      values[length] = fl[i + 9] ?? 0;
+      parts[length++] = WIDTH;
+      values[length] = fl[i + 10] ?? 0;
+      parts[length++] = PAINT;
+    } else if (!clip) {
+      // A clip has a path and a transform only: no colour and no width.
       while (length + 5 > values.length) growValues();
       for (let q = 0; q < 4; q++) {
         values[length] = fl[i + 9 + q] ?? 0;
@@ -160,7 +177,7 @@ function flatten(sampler: SceneSampler, k: number, out: Flat): Flat {
       }
       j += 2 * n;
     }
-    i += clip ? OP_WORDS.CLIP : stroke ? OP_WORDS.STROKE : OP_WORDS.FILL;
+    i += clip ? OP_WORDS.CLIP : area ? OP_WORDS.AREA : stroke ? OP_WORDS.STROKE : OP_WORDS.FILL;
   }
   out.form = form;
   out.formLength = formLength;

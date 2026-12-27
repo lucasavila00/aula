@@ -124,6 +124,8 @@ pub struct TextFact {
     /// backdrop: the background of the frame with each filled object that covers the line and
     /// is drawn before the text mixed over it. None for a line over a picture.
     pub contrast: Vec<Option<f64>>,
+    /// False when the light of the camera is on and less than half of the box of the text is in its area.
+    pub lit: bool,
 }
 
 /// A painted region: a closed outline, a fill or a picture.
@@ -472,6 +474,8 @@ impl Chapter {
                 opacity: t.drawn_fill_opacity(),
                 missing_glyphs: t.missing_glyphs(),
                 contrast,
+                lit: in_screen_space(t)
+                    || t.bounds().is_none_or(|(low, high)| self.stage.is_lit(low, high)),
             })
             .collect();
         // The small frame of the zoomed camera is on the part that it shows: it is no region.

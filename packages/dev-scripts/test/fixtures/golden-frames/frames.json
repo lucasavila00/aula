@@ -57,6 +57,13 @@
     "shows": "the zoomed display on a part with a picture file, a text and a circle that its edge cuts, with the camera close and the ambient motion breathe"
   },
   {
+    "name": "camera-light",
+    "example": "camera-light",
+    "chapter": 1,
+    "frame": 610,
+    "shows": "the light between two parts: it goes out on the tank while it comes in on the wheel and its label, with a text on the screen"
+  },
+  {
     "name": "ambient-motion",
     "example": "first-video",
     "chapter": 1,

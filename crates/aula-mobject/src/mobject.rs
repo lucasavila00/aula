@@ -20,7 +20,6 @@
 use std::cell::{Cell, Ref, RefCell, RefMut};
 use std::rc::{Rc, Weak};
 
-use crate::camera_effect::CameraEffect;
 use crate::color::Color;
 use crate::geometry::{P, Vec2Ext};
 use crate::looping::{self, LoopBody};
@@ -184,9 +183,9 @@ pub enum Kind {
     /// The rectangle that the camera shows ([`crate::camera_frame`]): it draws nothing. A copy of it
     /// is a [`Kind::Shape`].
     CameraFrame,
-    /// The leaf of an area of the light or of the focus ([`crate::camera_effect`]): it draws nothing
+    /// The leaf of an area of the light of the camera ([`crate::camera_light`]): it draws nothing
     /// itself. A copy of it is a [`Kind::Shape`].
-    CameraEffect(CameraEffect),
+    CameraLight,
 }
 
 /// One node of the scene tree.
@@ -499,7 +498,7 @@ impl Mob {
                 Kind::Image(_) => "ImageMobject",
                 Kind::Loop(_) => "Loop",
                 Kind::CameraFrame => "ScreenRectangle",
-                Kind::CameraEffect(_) => "CameraEffect",
+                Kind::CameraLight => "CameraLight",
             },
             kind,
             letter: 0,
@@ -1190,7 +1189,7 @@ impl Mob {
             children: n.children.iter().map(Mob::copy).collect(),
             arranged: 0,
             kind: match &n.kind {
-                Kind::CameraFrame | Kind::CameraEffect(_) => Kind::Shape,
+                Kind::CameraFrame | Kind::CameraLight => Kind::Shape,
                 kind => kind.clone(),
             },
             name: n.name,

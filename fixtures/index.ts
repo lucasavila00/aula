@@ -1,6 +1,7 @@
 import { AulaLibrary, AulaPlaylist } from "@beff/aula";
 import { theme as logoTheme } from "./shared/logo-kit/card.ts";
 import bankFunding from "./bank-funding-and-solvency/index.ts";
+import cameraLight from "./camera-light/index.ts";
 import counter from "./counter/index.ts";
 import embedClip from "./embed-clip/index.ts";
 import embedTopBand from "./embed-top-band/index.ts";
@@ -50,13 +51,14 @@ export default AulaLibrary({
       id: "layouts",
       title: "Layouts and clips",
       description:
-        "Two columns, pictures, pictures that overlap, the zoomed camera, one-frame moves and the clips of embed items.",
+        "Two columns, pictures, pictures that overlap, the light and the zoomed camera, one-frame moves and the clips of embed items.",
       videos: [
         twoColumns,
         twoColumnsShort,
         twoColumnsDraft,
         imageScene,
         pictureOverlap,
+        cameraLight,
         zoomedCamera,
         oneFrameStreak,
         counter,

@@ -24,6 +24,7 @@ import {
 } from "./layout.ts";
 import { methodMissingSource, methodNoMechanism } from "./method.ts";
 import { fileNames, repositoryImport, repositoryLayout } from "./repository.ts";
+import { unlitText } from "./light.ts";
 import { musicSameBed, musicSameSeed } from "./playlist.ts";
 import { embedNoSentence, heldPictureSays, noMetaphor, paragraphNoMove, sparsePictures } from "./story.ts";
 
@@ -42,6 +43,7 @@ export const rules = {
   "layout-overlap": layoutOverlap,
   "layout-shape": layoutShape,
   "layout-contrast": layoutContrast,
+  "unlit-text": unlitText,
   "embed-no-sentence": embedNoSentence,
   "paragraph-no-move": paragraphNoMove,
   "held-picture-says": heldPictureSays,

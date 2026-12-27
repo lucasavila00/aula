@@ -53,7 +53,6 @@
 use std::collections::HashMap;
 use std::rc::Rc;
 
-use aula_mobject::camera_effect::CameraEffect;
 use aula_mobject::declare::{Clock as DeclaredClock, Parent, Segment as DeclaredSegment};
 use aula_mobject::ids::{IdMap, IdSet};
 use aula_mobject::limits::{Breach, grouped};
@@ -288,8 +287,8 @@ pub(crate) struct Span {
     pub(crate) image: Option<Rc<ImageFile>>,
     /// The run of a loop, in [`Recording::runs`].
     pub(crate) run: Option<usize>,
-    /// The effect of the camera that the leaf is an area of.
-    pub(crate) effect: Option<CameraEffect>,
+    /// The leaf is an area of the light of the camera.
+    pub(crate) light: bool,
     /// What draws the leaf, in time order.
     pub(crate) parts: Vec<Part>,
     /// The look of the leaf now, while no declared animation draws it.
@@ -380,8 +379,8 @@ pub struct Recording {
     pub(crate) fixed_in_frame: IdSet,
     /// The camera frame of the chapter, from its first use: a leaf that no layer draws.
     pub(crate) camera_frame: Option<Mob>,
-    /// The leaves of the light and of the focus of the camera, as one group, from their first use.
-    pub(crate) camera_effects: Option<Mob>,
+    /// The leaves of the light of the camera, as one group, from their first use.
+    pub(crate) camera_light: Option<Mob>,
     /// The zoomed camera of the chapter, from its first use. Its view is a leaf that no layer draws.
     pub(crate) zoomed: Option<Zoomed>,
     /// The leaves of the zoomed display, with the members that it had.
@@ -685,8 +684,8 @@ impl Recording {
         self.on_stage.clear();
         let mut drawn = std::mem::take(&mut self.scratch.drawn);
         let views = [self.camera_frame.clone(), self.zoomed.as_ref().map(|z| z.view.clone())];
-        let effects = self.camera_effects.clone();
-        for top in mobjects.iter().chain(views.iter().flatten()).chain(&effects) {
+        let light = self.camera_light.clone();
+        for top in mobjects.iter().chain(views.iter().flatten()).chain(&light) {
             for m in top.family() {
                 let id = m.id();
                 // A leaf that is twice on the stage draws one time, at its first place.
@@ -715,7 +714,7 @@ impl Recording {
         self.loops.retain(|id, _| self.on_stage.contains(id));
         let shapes: usize = drawn
             .iter()
-            .filter(|d| d.0.camera_effect().is_none())
+            .filter(|d| !d.0.is_camera_light())
             .map(|d| d.0.id())
             .filter(|id| !self.fixed_in_frame.contains(id))
             .filter(|id| !self.is_view(*id))
@@ -805,7 +804,7 @@ impl Recording {
                         ends: l.ends,
                         image: l.image.clone(),
                         run: self.loops.get(&id).copied(),
-                        effect: m.camera_effect(),
+                        light: m.is_camera_light(),
                         parts: vec![Part { start: f, kind: hold }],
                         last: l,
                         restart: false,
@@ -1213,10 +1212,10 @@ impl FrameSink for Recorder {
         }
     }
 
-    fn camera_effects(&mut self, leaves: &Mob) {
+    fn camera_light(&mut self, leaves: &Mob) {
         let mut recording = self.0.borrow_mut();
-        if recording.camera_effects.is_none() {
-            recording.camera_effects = Some(leaves.clone());
+        if recording.camera_light.is_none() {
+            recording.camera_light = Some(leaves.clone());
             recording.dirty = true;
         }
     }
