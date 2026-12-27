@@ -67,6 +67,9 @@ pub const SPEECH_FOLDER: &str = "aula-speech/";
 /// - The PNG file of a thumbnail, `<hash>.png`: the picture of the video in a list. The player paints the scene.
 /// - The times of a video by a voice ([`VideoTimes`]).
 pub const MIX_FOLDER: &str = "aula-mix/";
+/// The file of the data `player` of a video ([`PlayerVideo`]), in the folder that `aula export-cloud` reads. Each other file there is
+/// one of [`MIX_FOLDER`].
+pub const VIDEO_FILE: &str = "video.json";
 /// The first bytes of the stored speech of a sentence. After them:
 ///
 /// 1. The length of the clock in bytes: 4 bytes, little-endian.

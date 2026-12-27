@@ -145,7 +145,7 @@ The code of the videos comes from other people. So `aula build-cloud` always run
 
 The program ends a run that goes over a limit, with an error and an exit code that is not `0`. The speech has no limit of its own: the host has a limit for the whole build. aula-cloud gives a build 60 minutes.
 
-`aula player` runs no code of a video, and takes no option.
+`aula player` and `aula export-cloud` run no code of a video. They do not take the options of the sandbox.
 
 ### The asset cache
 
@@ -281,6 +281,47 @@ aula player <folder>
 `<folder>` is a new or an empty folder. The command writes the files of the player there, and then `player.json`, a [`PlayerList`](../../crates/aula-contract/src/lib.rs), serde JSON: the paths of all the files, of the page of the full player and of the page of the lite player. It needs no project, and it runs no code of a video. So the code of a project cannot change the player.
 
 The folder has no file that makes speech in the browser: each page of a host is [prebuilt](#play).
+
+### The MP4 file of a video
+
+This command makes the MP4 file of one video from its saved files:
+
+```sh
+aula export-cloud <video> <file.mp4>
+```
+
+`<video>` is a folder that the host makes. It has each file of `files` of the [`PlayFile`](#the-files-of-a-build) of the video, with its name, and one more file:
+
+| File | What it has |
+| --- | --- |
+| `video.json` | `player` of the `PlayFile`, as the CLI wrote it |
+
+The files are private to the version of aula, so the host runs the program of the version that built the video.
+
+| Option | Values | Default |
+| --- | --- | --- |
+| `--narrator` | The id of one of the prebuilt voices of the video | The narrator of the video |
+| `--resolution` | The height in pixels: `720` or `1080`. The width is the height × 16 / 9. | `1080` |
+| `--fps` | `30` or `60` frames each second | `60` |
+| `--captions` | `track`: a subtitle track. `picture`: in the picture. `off`: none. | `track` |
+
+- The picture comes from the saved scenes, and the sound from the final sounds. The command loads no project, runs no code of a video, makes no speech and uses no network. It reads no asset cache.
+- It draws and encodes the file with the code of `aula export`. With the same options and the same voice, the frames are the same. The sound is that of the site, which is Opus.
+- It needs `ffmpeg` on the `PATH`, with the encoders `libx264` and `aac`.
+- It keeps its work files in a folder of `TMPDIR`, and removes the folder at its end. A signal that kills the command leaves the folder and can leave its `ffmpeg` processes. So the host stops the process group and removes `TMPDIR`.
+- The exit code is `0` when the file is complete. With another exit code, the host ignores the file, and the error is on stderr.
+
+It writes its progress on stdout, one line at a time. During the drawing, a line comes at most each 5 seconds:
+
+```text
+reading the saved files
+drew 7200/18000 frames
+drew 18000/18000 frames
+writing the MP4 file
+/work/out/video.mp4: 5 min 7 s, voice aula/george
+```
+
+The line `drew <n>/<count> frames` has a fixed form: a host can show it as a percentage. The other lines are text for a person.
 
 ## Play
 
@@ -490,7 +531,9 @@ An install has programs of different versions of aula. The host is the newest: a
 | The rest of `Start`, and the name `aula-start`. `PageMessage`. The start of a video (`?chapterNumber=&paragraph=`). The mode of the page (`aula-mode-…`). What the host serves, with the range requests. What the player needs of its page | The host | The player | Stable |
 | `PlayerMessage` | The player | The page of the host | Stable |
 | The settings of the viewer in the storage of the browser | A player | The player of each release on the same origin | Stable: a key keeps its form, and a new form gets a new key |
-| The command lines of `aula build-cloud` and `aula player` | The host | The CLI | Fixed |
+| The command lines of `aula build-cloud`, `aula player` and `aula export-cloud` | The host | The CLI | Fixed |
+| `video.json` of `aula export-cloud`. The folder has it with the files of `files` of the `PlayFile` | The host, with `player` of the `PlayFile` | The CLI of the same release | Stable |
+| The line `drew <n>/<count> frames` of `aula export-cloud` | The CLI | The host | Stable |
 | The stored speech and its name | The CLI | The CLI of each release | Fixed |
 | The count of the paragraphs of a chapter | The CLI | The host, and the CLI and the player of each release | Fixed |
 

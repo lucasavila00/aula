@@ -224,8 +224,7 @@ fn blocks(
         let sample = chapter.start.sample + clock.of(&own, sample);
         Time { sample, seconds: clock.seconds(sample) }
     };
-    let (first, last) = (clock.frame(chapter.start.sample), chapter.frames.len() as i64);
-    let frame = |t: Time| (clock.frame(t.sample) - first).clamp(0, last) as u32;
+    let frame = |time: Time| chapter.frame(clock, time);
     let mut out: Vec<Block> = Vec::new();
     for cue in &narration.cues {
         let words = aula_stage::words(&cue.text);

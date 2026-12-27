@@ -92,8 +92,11 @@ For each HTTP request, call `Inertia::fetch`. For a path of none of the rows it 
 answer. An endpoint that shows a page of the web app, or a `failure`, gives the
 reply to `answer`.
 
-A declaration with many paths can have its handlers in a struct, with a field for each: a missing handler is then an
-error of the compiler.
+## A table of the routes
+
+An app with many paths writes them in one table with `routes!`. It makes these constants, the struct of the handlers
+(a missing handler is an error of the compiler) and the declaration of the client. Its rows also say who can keep an
+answer.
 
 ## Who can ask
 

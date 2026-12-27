@@ -146,6 +146,34 @@ pub const OPTIONS: &[OptionRow] = &[
     },
 ];
 
+/// The options of `aula export-cloud`. Those of `aula export` have other values and other defaults.
+pub const EXPORT_CLOUD_OPTIONS: &[OptionRow] = &[
+    OptionRow {
+        name: "--narrator",
+        value: Some("<voice>"),
+        choices: &[],
+        about: "one of the prebuilt voices of the video, for example aula/george (default: the narrator of the video)",
+    },
+    OptionRow {
+        name: "--captions",
+        value: Some("<picture|track|off>"),
+        choices: &["picture", "track", "off"],
+        about: "track: a clean picture and a subtitle track in the MP4; picture: draw the captions in the picture, as the player shows them; off: no captions (default: track)",
+    },
+    OptionRow {
+        name: "--resolution",
+        value: Some("<720|1080>"),
+        choices: &["720", "1080"],
+        about: "the height of the video in pixels; its width is the height × 16 / 9 (default: 1080)",
+    },
+    OptionRow {
+        name: "--fps",
+        value: Some("<30|60>"),
+        choices: &["30", "60"],
+        about: "the frame rate of the video (default: 60)",
+    },
+];
+
 /// The commands, in the order of the list.
 pub const COMMANDS: &[CommandRow] = &[
     CommandRow {
@@ -216,6 +244,21 @@ pub const COMMANDS: &[CommandRow] = &[
         required: &[],
         summary: "The video file to send to a person, never a check: narrated in this run.",
         description: "The video file to send to a person: narrated in this run, H.264 at 1280x720 and 60 fps by default (--resolution <720|1080|1440|2160> gives the height in pixels, and the width is the height × 16 / 9; --fps <30|60> gives the frame rate) and AAC-LC at 48 kHz, with the captions as a subtitle track in the MP4 by default (--captions draws them in the picture, writes an SRT file or removes them). It speaks only the voice of aula of the language: a video with another narrator needs --narrator <voice>. It prints the report of check, then one line with the file, its duration and its music. It needs ffmpeg. It is only to give a file to a person, never a check: use check, timeline or preview. A person who cannot open an address of this machine (Claude chat, a cloud session) watches this file. It needs one video: on a playlist, give --video <id>.",
+    },
+    CommandRow {
+        name: CommandName::ExportCloud,
+        arguments: &[
+            Argument {
+                name: "<video>",
+                repeated: false,
+                about: "the folder of the saved files of one video, with its video.json",
+            },
+            Argument { name: "<file.mp4>", repeated: false, about: "the video file to write" },
+        ],
+        options: &["--narrator", "--captions", "--resolution", "--fps"],
+        required: &[],
+        summary: "The video file of a video that a server has built.",
+        description: "Makes the MP4 file of one video from the files that a build saved: the scenes, the final sound of each chapter, the clips and the times. <video> has these files and video.json, the data of the player of the video. The command loads no project, runs no code of a video, makes no speech and uses no network. It needs ffmpeg, and it runs only for files of the same version of aula. A server uses it: aula export makes the file of a project on this machine.",
     },
     CommandRow {
         name: CommandName::Build,

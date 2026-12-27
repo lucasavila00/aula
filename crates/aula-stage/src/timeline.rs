@@ -293,6 +293,25 @@ impl Timed {
     }
 }
 
+/// The frame of the scene of a chapter for each video frame from the frame of `start` to the frame of `end`, on `clock`, the
+/// clock of the video. The scene has `count` frames, at [`FPS`].
+pub fn scene_frames(clock: &Clock, start: Time, end: Time, count: i64) -> Vec<i64> {
+    let scene = Clock { rate: clock.rate, fps: FPS };
+    let last = (count - 1).max(0);
+    (clock.frame(start.sample)..clock.frame(end.sample))
+        .map(|v| scene.frame(clock.sample(v) - start.sample).clamp(0, last))
+        .collect()
+}
+
+impl VideoChapter {
+    /// The video frame of the chapter that shows the sample of `time`, an index of `frames`. `clock` is the clock of the
+    /// video.
+    pub fn frame(&self, clock: &Clock, time: Time) -> u32 {
+        let frame = clock.frame(time.sample) - clock.frame(self.start.sample);
+        frame.clamp(0, self.frames.len() as i64) as u32
+    }
+}
+
 /// The timeline of a video of `chapters` at `fps` video frames a second. A chapter starts at the
 /// sum of the samples before it; an estimate is converted to the rate of the video. Chapter `i`
 /// has the video frames from the frame of its start to the frame of the next start.
@@ -320,14 +339,10 @@ pub fn video(chapters: &[Timed], fps: f64) -> Video {
     let mut out = vec![];
     for (chapter, &(from, to)) in chapters.iter().zip(&spans) {
         let own = own(chapter);
-        let (start, end) = (from.sample, to.sample);
-        let (first, next) = (clock.frame(start), clock.frame(end));
+        let start = from.sample;
         let (frames, cues, clips) = match chapter {
             Timed::Drawn(t) => {
-                let last = (t.frames - 1).max(0);
-                let frames = (first..next)
-                    .map(|v| t.clock.frame(clock.sample(v) - start).clamp(0, last))
-                    .collect();
+                let frames = scene_frames(&clock, from, to, t.frames);
                 let cues = t
                     .cues
                     .iter()

@@ -207,6 +207,10 @@ Open the picture with your image tool.
 
 `aula player <folder>` writes the web player of this version of aula into a new or an empty folder, for a server that shows the videos of `aula build-cloud`. A site of a plain `aula build` has the player already. The command needs no project.
 
+## export-cloud
+
+A server runs `aula export-cloud <video> <file.mp4>` to make the MP4 file of a video that it has built. `<video>` is a folder with the saved files of the video. The command needs no project, runs no code of a video and makes no speech. It takes `--narrator` (one of the prebuilt voices of the video), `--resolution` (720 or 1080), `--fps` and `--captions` (`track`, `picture` or `off`). For a project on your machine, use [`export`](#export).
+
 ## build-cloud
 
 A server that shows the videos, such as aula-cloud, runs `aula build-cloud` in the project. An author does not need it.
