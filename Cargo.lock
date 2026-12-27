@@ -531,6 +531,9 @@ dependencies = [
 [[package]]
 name = "aula-media"
 version = "0.1.0"
+dependencies = [
+ "roxmltree",
+]
 
 [[package]]
 name = "aula-mobject"

@@ -33,7 +33,7 @@ use std::rc::Rc;
 use crate::camera_effect::CameraEffects;
 use crate::color::Color;
 use crate::declare::{Kind as Declared, Outbox, Window, drawable, same_ends, same_form};
-use crate::geometry::{P, Vec2Ext, js_min};
+use crate::geometry::{P, Vec2Ext};
 use crate::mobject::{Mob, Style};
 use crate::path::Path;
 use crate::rate::{Named, Rate};
@@ -1859,7 +1859,7 @@ impl SpiralIn {
             shape.rotate_about(TAU * t, self.shape_center);
             let center = center_of_mass(shape);
             shape.rotate_about(-TAU * t, center);
-            let share = |opacity: f64| js_min(opacity, (t * opacity) / self.fade_in_fraction);
+            let share = |opacity: f64| opacity.min((t * opacity) / self.fade_in_fraction);
             shape.restyle(true, |s| {
                 (s.fill_opacity, s.stroke_opacity) = (share(fill), share(stroke));
             });
