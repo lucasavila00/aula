@@ -901,7 +901,7 @@ would link .agents/skills/aula-video-research to node_modules/@beff/aula-method/
 }
 `;
 
-exports[`install in a project of another aula version, w… 1`] = `
+exports[`install in a project of another aula version, with… 1`] = `
 {
   "done": {
     "status": 0,
