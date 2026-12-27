@@ -18,7 +18,7 @@ A page has a fixed set of workers, each with one job. A command runs the code of
 
 ## The isolates of a command
 
-The background process runs each command ([ADR 67](67-one-aula-process-stays-open.md)). `aula check`, `aula timeline`, `aula preview` and `aula export` are native code ([`crates/aula-runtime`](../../crates/aula-runtime)): JavaScript does only the steps that run the code of the project. The code of `aula build` is JavaScript, in the first V8 isolate, and the native code does its check.
+The background process runs each command ([ADR 67](67-one-aula-process-stays-open.md)). `aula check`, `aula timeline`, `aula preview`, `aula export` and `aula mix` are native code ([`crates/aula-runtime`](../../crates/aula-runtime)): JavaScript does only the steps that run the code of the project. The code of `aula build` is JavaScript, in the first V8 isolate, and the native code does its check and writes its saved files.
 
 The native code gives the steps that run the code of a chapter to other isolates of the same process, each on its own thread. The rest is on native threads: the narration script, the times of the narration and the pictures.
 

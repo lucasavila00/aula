@@ -53,13 +53,6 @@ impl Guest for Component {
         let seconds = Clock { rate: RATE, fps: FPS }.seconds(samples.len() as i64);
         CueSpeech { samples, sample_rate: RATE, seconds, words, sentences }
     }
-    fn warped_speech(
-        audio: Vec<f32>,
-        text: String,
-        reference: SentenceSpeech,
-    ) -> Result<SentenceSpeech, Diagnostic> {
-        answer(|| speech::warped(&audio, &text, &own_speech(reference)).map(wit_speech))
-    }
     fn speech_hash(
         voice: String,
         language: NarrationLanguage,

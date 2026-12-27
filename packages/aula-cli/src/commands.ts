@@ -1,21 +1,24 @@
 // The check of `aula build`, whose lines it prints, and the file of a thumbnail. A failure that stops a command is thrown
 // where it happens and goes up to the CLI entry, which prints it.
 //
-// `aula check`, `aula timeline`, `aula preview` and `aula export` are in the native code.
+// The other commands that check or draw a project are in the native code.
 
 import type { LogCapability } from "aula-engine/capability";
 import path from "node:path";
 
 import type { Capabilities } from "@beff/diy";
 
-import type {
-  AssetsCapability,
-  BuildCheck,
-  Diagnostic,
-  Either,
-  ProjectChecked,
-  RunStorageCapability,
-  SceneFile,
+import {
+  type AssetsCapability,
+  type BuildCheck,
+  type BuildSave,
+  type Diagnostic,
+  type Either,
+  Problems,
+  type ProjectChecked,
+  type RunStorageCapability,
+  type SavedFiles,
+  type SceneFile,
 } from "aula-engine";
 import type { FsCapability } from "aula-project/program";
 import type {
@@ -25,7 +28,7 @@ import type {
   DrawCapability,
   ProjectCapability,
 } from "./capabilities.ts";
-import { projectSteps } from "./steps.ts";
+import { projectSteps, type Steps } from "./steps.ts";
 
 /** Writes the scene file `file`, and the files of its pictures in the same folder, each with its
  * name: the renderer reads them there. */
@@ -53,6 +56,11 @@ export async function writeFirstFrame(
   await capabilities.fs.writeFile(file, await capabilities.draw.firstFrame(at));
 }
 
+/** The function that shows each line of the progress of the native code. */
+function progressOf(capabilities: Capabilities<LogCapability>): (line: string, working: boolean) => void {
+  return (line, working) => (working ? capabilities.log.working?.(line) : capabilities.log.progress?.(line));
+}
+
 /** Prints the last lines of a check. */
 function printLines(capabilities: Capabilities<LogCapability>, lines: readonly string[]): void {
   capabilities.log.progress?.(null);
@@ -67,8 +75,21 @@ function printChapters(capabilities: Capabilities<LogCapability>, printed: Answe
   }
 }
 
-/** What the check of `aula build` gives: `drawn` has the scene of the thumbnail of each video, by its id. */
-export type ProjectCheck = ProjectChecked & { drawn: ReadonlyMap<string, SceneFile> };
+/** What the check of `aula build` gives: `drawn` has the scene of the thumbnail of each video, by its id, and `steps` does
+ * the next steps on the videos. */
+type ProjectCheck = ProjectChecked & { drawn: ReadonlyMap<string, SceneFile>; steps: Steps };
+
+/** Writes the saved files of the videos of the open project (`Checks.save`): their names and the record of each video. */
+export async function saveProject(
+  capabilities: Capabilities<ChecksCapability | LogCapability>,
+  build: BuildSave,
+  steps: Steps,
+): Promise<SavedFiles> {
+  const { value, printed } = await capabilities.checks.save(build, steps, progressOf(capabilities));
+  printChapters(capabilities, printed);
+  if (value._tag === "Left") throw new Problems(value.left);
+  return value.right;
+}
 
 /** The check of the open project for `aula build`, whose lines it prints. A Left has the errors of a project that does not
  * load. */
@@ -87,11 +108,9 @@ export async function checkProject(
   capabilities.log.progress?.("loading the videos");
   const drawn = new Map<string, SceneFile>();
   const steps = await projectSteps(capabilities, drawn);
-  const { value, printed } = await capabilities.checks.project(build, steps, (line, working) =>
-    working ? capabilities.log.working?.(line) : capabilities.log.progress?.(line),
-  );
+  const { value, printed } = await capabilities.checks.project(build, steps, progressOf(capabilities));
   printChapters(capabilities, printed);
   if (value._tag === "Left") return value;
   printLines(capabilities, value.right.lines);
-  return { _tag: "Right", right: { ...value.right, drawn } };
+  return { _tag: "Right", right: { ...value.right, drawn, steps } };
 }

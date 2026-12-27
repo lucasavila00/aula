@@ -200,7 +200,7 @@ export default AulaChapter({
 // The output of a command is the same when it draws a chapter or reads its text two times, so this test counts
 // (#2970). A command runs the moves one time in order with no clock, and one time for each clock that it needs.
 test(
-  "a command draws a chapter one time for each clock and its thumbnail one time, and the steps after the check read its text one time",
+  "a command draws a chapter one time for each clock and its thumbnail one time",
   {
     tags: ["program"],
     timeout: 30_000,
@@ -235,7 +235,8 @@ export default AulaThumbnail(() => {
     expect(await draws("build", written.at("host"), "--for-server", metadata)).toEqual({
       move: 2,
       thumbnail: 1,
-      text: plain.text - 1,
+      // Before the speech, the text is read; at the drawing of a chapter, it is read again.
+      text: plain.text - 2,
     });
     expect(await draws("build", written.at("prebuilt"), "--prebuilt")).toEqual(plain);
     // A process of its own, on checked code: only the clock of the voice.

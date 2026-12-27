@@ -251,6 +251,11 @@ impl Read {
     }
 }
 
+/// The text of `parts` as its author wrote it.
+fn written(parts: &[SayPart]) -> String {
+    parts.iter().map(|part| part.text.as_str()).collect()
+}
+
 /// The texts of the parts `parts` of a `say` at `place`, with the readings of `project` and of `pronounce`. A reading that
 /// the narrator cannot read is a problem, and the word stays as it is written.
 fn say(
@@ -282,6 +287,21 @@ impl VideoText {
     #[must_use]
     pub fn place(&self) -> &Location {
         &self.lexicon.place
+    }
+
+    /// The written heading of each chapter.
+    #[must_use]
+    pub fn headings(&self) -> Vec<String> {
+        self.chapters.iter().map(|chapter| written(&chapter.heading_parts)).collect()
+    }
+
+    /// The written text of each paragraph of each chapter.
+    #[must_use]
+    pub fn paragraphs(&self) -> Vec<Vec<String>> {
+        let text = |one: &ParagraphText| {
+            one.says.iter().map(|say| written(&say.parts)).collect::<Vec<_>>().join(" ")
+        };
+        self.chapters.iter().map(|one| one.paragraphs.iter().map(text).collect()).collect()
     }
 
     /// The number of parts: the title and each chapter.

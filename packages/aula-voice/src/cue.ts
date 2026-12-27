@@ -3,9 +3,14 @@
 // pause of the cue between them (`joinSpeech`).
 
 import type { Capabilities } from "@beff/diy";
-import { type CueSpeech, getEngine, type RunStorageCapability, type ScriptCue, type Sentence } from "aula-engine";
-
-import type { Narrator } from "./narrator.ts";
+import {
+  type CueSpeech,
+  getEngine,
+  type RunStorageCapability,
+  type ScriptCue,
+  type Sentence,
+  type SentenceSpeech,
+} from "aula-engine";
 
 /** The text of a cue: its words, its plain words and the first word of each sentence. */
 export type CueText = Pick<ScriptCue, "words" | "plain" | "sentences">;
@@ -26,6 +31,9 @@ export interface Timing {
   spoken?: number | null | undefined;
 }
 
+/** Gives the audio and the word times of a sentence. */
+export type Speak = (sentence: Sentence) => Promise<SentenceSpeech>;
+
 /** The sentences of `cue`: all that a voice gets. */
 export const cueSentences = (capabilities: Capabilities<RunStorageCapability>, cue: CueText): Sentence[] =>
   getEngine(capabilities).tts.cueSentences(cue.words, cue.plain, cue.sentences);
@@ -34,7 +42,7 @@ export const cueSentences = (capabilities: Capabilities<RunStorageCapability>, c
 export async function cueSpeech(
   capabilities: Capabilities<RunStorageCapability>,
   cue: PacedCue,
-  speak: Narrator["speak"],
+  speak: Speak,
 ): Promise<Speech> {
   const sentences = await Promise.all(cueSentences(capabilities, cue).map(speak));
   return getEngine(capabilities).tts.joinSpeech(sentences, cue.sentencePause);

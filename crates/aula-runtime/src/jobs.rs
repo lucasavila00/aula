@@ -9,15 +9,12 @@ use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::thread::{self, JoinHandle};
 
-use aula_narration::speech::SentenceSpeech;
-use serde_json::json;
-
 use crate::ffmpeg::Stop;
-use crate::host::{Failure, set};
+use crate::host::Failure;
 use crate::kept::Kept;
 use crate::platform;
 use crate::run::{State, string};
-use crate::web::{bytes, floats};
+use crate::web::bytes;
 
 /// The memory that a job can use, in bytes. A contact sheet of 16 pictures took about 80 MB; large
 /// pictures in the scene take more.
@@ -36,8 +33,6 @@ pub enum Done {
     Bytes(Vec<u8>),
     /// The value of a JSON text.
     Json(String),
-    /// The `Right` with the speech of a sentence: its `samples` are a `Float32Array`.
-    Speech(SentenceSpeech),
     /// Nothing yet: another piece of the same work gives the value (`split`).
     Part,
 }
@@ -301,7 +296,6 @@ pub fn resolve(scope: &mut v8::PinScope<'_, '_>, promise: &Promise, result: Resu
             .map(Into::into)
             .ok_or_else(|| "there is no memory for the result".to_owned().into()),
         Ok(Done::Json(json)) => of_json(scope, &json),
-        Ok(Done::Speech(speech)) => speech_of(scope, &speech),
         Ok(Done::Part) => return,
         Err(failure) => Err(failure),
     };
@@ -317,21 +311,4 @@ fn of_json<'s>(
 ) -> Result<v8::Local<'s, v8::Value>, Failure> {
     let value = v8::json::parse(scope, string(scope, json));
     value.ok_or_else(|| "the result is not JSON".to_owned().into())
-}
-
-/// The value of `Done::Speech`.
-fn speech_of<'s>(
-    scope: &v8::PinScope<'s, '_>,
-    speech: &SentenceSpeech,
-) -> Result<v8::Local<'s, v8::Value>, Failure> {
-    let samples = floats(scope, &speech.samples);
-    let samples = samples.ok_or("there is no memory for the result".to_owned())?;
-    let right = of_json(scope, &json!({ "words": speech.words }).to_string())?;
-    if let Ok(right) = right.try_cast() {
-        set(scope, right, "samples", samples.into());
-    }
-    let either = v8::Object::new(scope);
-    set(scope, either, "_tag", string(scope, "Right").into());
-    set(scope, either, "right", right);
-    Ok(either.into())
 }

@@ -1,13 +1,11 @@
-//! `aula export`: what the drawing of a chapter gives to it, its files, the arguments of its ffmpeg and its lines.
+//! `aula export`: its files, the arguments of its ffmpeg and its lines.
 
 use aula_command::Captions;
 use aula_contract::{CaptionColors, CaptionSize, NarrationLanguage};
 use aula_diagnostic::Diagnostic;
 use aula_narration::captions::{CaptionedVideo, srt};
-use aula_stage::timeline::{ChapterTimeline, VideoClip};
+use aula_stage::timeline::VideoClip;
 use aula_stage::{Clock, EmbedKind};
-use serde::Deserialize;
-use ts_rs::TS;
 
 use crate::types::SnapshotLook;
 
@@ -22,20 +20,6 @@ const AUDIO: [&str; 10] =
 
 /// The share of the height of the frame that the notice band takes, always reserved.
 const NOTICE_BAND_SHARE: f64 = aula_mobject::NOTICE_BAND / aula_mobject::FRAME_HEIGHT;
-
-/// What the drawing of a chapter gives to an export. The bytes of its scene and those of `pictures` are next to it. After an
-/// error it has only the findings.
-#[derive(Clone, Debug, Deserialize, TS)]
-pub struct ExportDrawn {
-    /// The findings.
-    #[ts(type = "Array<Diagnostic>")]
-    pub diagnostics: Vec<Diagnostic>,
-    /// The timeline.
-    #[ts(type = "DrawnTimeline", optional = nullable)]
-    pub timeline: Option<ChapterTimeline>,
-    /// The name of each picture of the scene.
-    pub pictures: Vec<String>,
-}
 
 /// The size and the rate of the video.
 #[derive(Clone, Copy, Debug)]

@@ -29,7 +29,7 @@ import {
 } from "aula-engine";
 import { expect, test } from "vitest";
 
-import { texts } from "../../aula-project/src/texts.ts";
+import { texts } from "../../aula-project/test/texts.ts";
 import { loadFixtures } from "../../aula-project/test/loaded-fixture.ts";
 import { pageEngine } from "aula-engine/test";
 

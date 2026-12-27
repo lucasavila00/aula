@@ -142,7 +142,6 @@ fn an_isolate_has_no_more_than_the_run() {
              await tried(() => new TextDecoder().decode(host.fs.readFile('{0}/a.txt'))),
              await tried(() => host.fs.readFile('/etc/passwd')),
              await tried(() => host.install('{0}', false)),
-             await tried(() => host.fetch('https://example.com/', {{ method: 'GET', headers: {{}} }})),
              await tried(() => host.fs.writeFile('{0}/a.txt', new Uint8Array(1))),
              await tried(() => host.fs.mkdir('{0}/new')),
              'checks' in host || 'open' in host.project,
@@ -164,37 +163,10 @@ fn an_isolate_has_no_more_than_the_run() {
     assert_eq!(parts[0], "in");
     assert!(parts[1].starts_with("EACCES"), "{output}");
     assert!(parts[2].starts_with("EACCES"), "{output}");
-    for part in [3, 4, 5] {
+    for part in [3, 4] {
         assert_eq!(parts[part], refused, "{output}");
     }
-    assert_eq!(parts[6..], ["false", "false"], "{output}");
-}
-
-/// The sentences that run at the same time follow the cores and the free memory. Another isolate runs one.
-#[test]
-fn the_voice_has_the_threads_that_the_memory_holds() {
-    let main = format!(
-        "{STEPS}
-        export const provided = {{}};
-        export const serve = (host) => serves(() => ({{ value: host.voice.atOnce }}));
-        export async function run(command, host) {{
-            const {{ value }} = await goes(opened(host))(null);
-            host.stdout([host.voice.atOnce, value].join());
-            return 0;
-        }}"
-    );
-    let at_once = |cores: u32, free: u64| {
-        let modules = [("main.js".to_owned(), main.clone().into())].into();
-        let (mut host, output) = host_in("threads", &[]);
-        host.cores = cores;
-        host.free = Arc::new(move || free);
-        let ran = program(&modules).run(&support::command(), host);
-        assert_eq!(ran, Ok(0));
-        output.stdout.take()
-    };
-    assert_eq!(at_once(64, 4 << 30), "12,1");
-    assert_eq!(at_once(4, 4 << 30), "4,1");
-    assert_eq!(at_once(64, 512 << 20), "1,1");
+    assert_eq!(parts[5..], ["false", "false"], "{output}");
 }
 
 /// The most time of a step in the two tests of it.

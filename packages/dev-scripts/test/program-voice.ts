@@ -4,7 +4,7 @@ import * as fs from "node:fs/promises";
 import type { Capabilities } from "@beff/diy";
 import { getEngine, type NarrationLanguage, type RunStorageCapability } from "aula-engine";
 import type { SavedSite, SpeechSentence, VideoTimes } from "aula-engine/contract";
-import { cueSentences, type CueText, type Narrator } from "aula-voice";
+import { cueSentences, type CueText, type Speak } from "aula-voice";
 
 import { aula, cachesWith, NO_PROGRAMS, temporary, writeFiles } from "../../aula-cli/test/program/run.ts";
 
@@ -15,7 +15,7 @@ export async function programSpeech(
   capabilities: Capabilities<RunStorageCapability>,
   language: NarrationLanguage,
   cues: readonly CueText[],
-): Promise<Narrator["speak"]> {
+): Promise<Speak> {
   await using temp = await temporary();
   const { site, tts } = getEngine(capabilities);
   const voice = site.defaultVoice(language);

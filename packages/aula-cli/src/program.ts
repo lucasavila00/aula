@@ -1,7 +1,5 @@
 // The steps of a run of a command, on the bag that its entry (bare/run.ts) makes.
 
-import { resolve } from "node:path";
-
 import type { Capabilities } from "@beff/diy";
 
 import { videoRun } from "@beff/aula";
@@ -13,10 +11,9 @@ import {
   getEngineMemoized,
   Problems,
   type RunStorageCapability,
-  settled,
   type TexCapability,
 } from "aula-engine";
-import type { ClockCapability, HttpCapability, LogCapability } from "aula-engine/capability";
+import type { ClockCapability, LogCapability } from "aula-engine/capability";
 import type { FsCapability, SiteCapability } from "aula-project/program";
 import type { NarratorCapability } from "aula-voice";
 import type { Command } from "aula-engine/command";
@@ -26,13 +23,11 @@ import type {
   DrawCapability,
   EnvCapability,
   HostedCapability,
-  NativeVoiceCapability,
   CommandProjectCapability,
   ProjectCapability,
-  StoppingCapability,
 } from "./capabilities.ts";
 import { keepCloud } from "./cloud.ts";
-import { argumentAt, buildOptions, repositoryOf } from "./run.ts";
+import { buildOptions, repositoryOf } from "./run.ts";
 import { noProjectHost } from "./video.ts";
 import { openProject } from "./repository-load.ts";
 
@@ -47,7 +42,6 @@ type CommandCapability =
   | HostedCapability
   | LogCapability
   | NarratorCapability
-  | NativeVoiceCapability
   | CommandProjectCapability
   | ProjectCapability
   | RunStorageCapability
@@ -87,25 +81,6 @@ export function printInstall(capabilities: Capabilities<LogCapability>, { lines,
   return 0;
 }
 
-/** Runs `narrate`, which uses no project: the exit code. */
-export async function runNarrate(
-  capabilities: Capabilities<
-    | AssetsCapability
-    | FsCapability
-    | HttpCapability
-    | LogCapability
-    | NarratorCapability
-    | NativeVoiceCapability
-    | RunStorageCapability
-    | StoppingCapability
-  >,
-  command: Command,
-): Promise<number> {
-  const { narrate } = await import("./cloud-narration.ts");
-  await narrate(capabilities, argumentAt(command, 0), argumentAt(command, 1), command.narratorUrl);
-  return 0;
-}
-
 /** Runs `command`: the exit code. `install` is the entry's. */
 export async function runCommand(
   capabilities: Capabilities<CommandCapability>,
@@ -113,21 +88,12 @@ export async function runCommand(
   command: Command,
 ): Promise<number> {
   const { name } = command;
-  if (name !== "build" && name !== "mix") throw new Error(`aula ${name} is not a command of JavaScript on a project`);
-  const opened = openProject(capabilities, repositoryOf(cwd, command), name);
+  if (name !== "build") throw new Error(`aula ${name} is not a command of JavaScript on a project`);
+  const opened = openProject(capabilities, repositoryOf(cwd, command));
   if (opened._tag === "Right") {
     // The hosted files of the command come from the aula-cloud install of its project, when its aula.json names one.
     keepCloud(capabilities, opened.right.cloud);
-    // A command that narrates starts the voice at once: its load overlaps the load of the videos.
-    if (command.narrates) void settled(capabilities.narrator.files(opened.right.language));
   }
-  if (name === "build") {
-    const { runBuild } = await import("./build.ts");
-    return (await runBuild(capabilities, cwd, opened, buildOptions(cwd, command))) ? 0 : 1;
-  }
-  if (opened._tag === "Left") throw new Problems(opened.left);
-  const { mix } = await import("./mix.ts");
-  const place = (at: number): string => resolve(cwd, argumentAt(command, at));
-  await mix(capabilities, cwd, opened.right, place(0), place(1));
-  return 0;
+  const { runBuild } = await import("./build.ts");
+  return (await runBuild(capabilities, cwd, opened, buildOptions(cwd, command))) ? 0 : 1;
 }

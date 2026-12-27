@@ -11,8 +11,8 @@
 //! samples of a decoder that started at the first packet: in our sounds, the difference is at most 0.001.
 //!
 //! The encoder and the decoder are the crate `opus-pure`. The native code of the encoder uses the vector instructions of the
-//! CPU, which round in another way. The aula program encodes in the WebAssembly engine, so the same samples give the same bytes on each
-//! computer.
+//! CPU, which round in another way. So the same samples give the same bytes on one kind of CPU, and a sound with
+//! no audible difference on another.
 
 use opus_pure::{Application, OpusDecoder, OpusEncoder, RateControl};
 

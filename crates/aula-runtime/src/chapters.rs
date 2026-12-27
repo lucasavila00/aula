@@ -12,7 +12,7 @@ use aula_narration::chapters::{
     StepWork,
 };
 use aula_narration::cue::CueTime;
-use aula_narration::script::{ChapterText, Script};
+use aula_narration::script::{ChapterText, Cue, Script, VideoText};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
@@ -151,6 +151,34 @@ fn timed_parts(done: usize, count: usize) -> String {
     format!("timed {done}/{count} parts of the narration")
 }
 
+fn text_of(read: &Value) -> Result<ChapterText, Failed> {
+    serde_json::from_value(read.clone())
+        .map_err(|error| Failed::Isolate(format!("the text of a chapter: {error}")))
+}
+
+/// The text `text` of a video with its `count` chapters, and its script. An error of a text stops it.
+pub fn written(
+    steps: &Steps,
+    narrator: &Narrator,
+    mut text: VideoText,
+    count: u32,
+) -> Result<(VideoText, Vec<Vec<Cue>>), Failed> {
+    let mut unread = Vec::new();
+    for ChapterRead { text: read, diagnostics } in steps.read(&(1..=count).collect::<Vec<_>>())? {
+        match read {
+            Some(read) => text.chapters.push(text_of(&read)?),
+            None => unread.extend(diagnostics),
+        }
+    }
+    if !unread.is_empty() {
+        return Err(Failed::Problems(unread));
+    }
+    let Script { cues, lexicon, texts, .. } = narrator.script(&text)?;
+    let errors: Vec<_> =
+        lexicon.into_iter().chain(texts.into_iter().flatten()).filter(is_error).collect();
+    if errors.is_empty() { Ok((text, cues)) } else { Err(Failed::Problems(errors)) }
+}
+
 /// The passes of `chapter` before its run in order.
 fn passes_of(
     chapter: u32,
@@ -178,8 +206,7 @@ pub fn checked(steps: &Steps, narrator: &Narrator, call: ChapterCheck) -> Result
     for (&chapter, read) in read.iter().zip(&reads) {
         let place = text.chapters.get_mut(chapter as usize - 1);
         if let (Some(place), Some(read)) = (place, &read.text) {
-            *place = serde_json::from_value(read.clone())
-                .map_err(|error| Failed::Isolate(format!("the text of a chapter: {error}")))?;
+            *place = text_of(read)?;
         }
     }
     let script = narrator.script(&text)?;

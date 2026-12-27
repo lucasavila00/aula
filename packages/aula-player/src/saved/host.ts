@@ -1,6 +1,6 @@
 // The videos of the page, in its paint worker.
 //
-// `aula build` and `aula mix` drew each chapter with each voice (packages/aula-cli/src/mix.ts). The file of the
+// `aula build` and `aula mix` drew each chapter with each voice (crates/aula-runtime/src/checking/saving.rs). The file of the
 // times of a video by a voice has all that the player shows of it but the scenes, the pictures and the sound. So the
 // timeline, the captions, the text of the article and the length are there after one small file. The loader (loader.ts)
 // loads the rest around the position, and makes the sound: from files, or with the voice of the page. The article, the slides and the thumbnails read the scenes that they show.
