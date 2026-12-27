@@ -9,7 +9,7 @@ use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use aula_check::steps::{LoadStep, ProjectStep, SceneTimeline, SlideTextsStep};
+use aula_check::steps::{ProjectStep, SceneTimeline, SlideTextsStep};
 use aula_check::types::{CheckEnd, SnapshotCaptions, SnapshotMusic};
 use aula_command::Command;
 use aula_contract::{
@@ -255,8 +255,7 @@ impl Checking {
     /// Loads the videos of `command` and reads their text, with no check.
     fn written(&self, command: &Command) -> Result<Vec<Written>, Failed> {
         let selected = self.select(command.name, None, false)?;
-        let step = LoadStep { videos: selected.ids.clone(), chapters: None };
-        let loaded = self.load(step)?;
+        let loaded = self.load(&selected, None)?;
         let one = |(video, loaded): (&ListedVideo, Loaded)| {
             let loaded = loaded.map_err(Failed::Problems)?;
             let steps = Steps::new(Arc::clone(&self.pool), video.id.clone(), None);
@@ -275,7 +274,7 @@ impl Checking {
     fn narrate(&self, videos: &[Written]) -> Result<(), Failed> {
         let listed = videos.iter().map(|video| &video.listed);
         let voices: Vec<_> =
-            listed.clone().map(|video| (video.id.clone(), video.voices.clone())).collect();
+            listed.clone().map(|video| (video.id.clone(), video.voices().to_vec())).collect();
         let cues = videos.iter().flat_map(|video| {
             let id = &video.listed.id;
             video.cues.iter().flatten().map(|cue| Ok((id.clone(), cue.spoken_sentences()?)))
@@ -369,9 +368,8 @@ impl Checking {
         folder: &mut Folder<'_>,
         progress: &mut Progress,
     ) -> Result<VideoMix, Failed> {
-        let Written {
-            listed: ListedVideo { id, voices, .. }, loaded, text, cues, thumbnail, ..
-        } = video;
+        let Written { listed, loaded, text, cues, thumbnail, .. } = video;
+        let (id, voices) = (&listed.id, listed.voices());
         let language = self.project.declared.json.language;
         let title = || std::iter::once(loaded.title.clone());
         let titles: Vec<_> = title().chain(text.headings()).collect();
@@ -392,7 +390,7 @@ impl Checking {
         };
         let live = [catalog::default_voice(language).to_owned()];
         let (voices, narrator, music) = match (speech, &look.music) {
-            (Speech::Stored(..), _) => (&**voices, &look.narrator, None),
+            (Speech::Stored(..), _) => (voices, &look.narrator, None),
             (Speech::Browser, music) => (&live[..], &live[0], music.as_ref()),
         };
         let music = music.map(|SnapshotMusic { track, seed }| {
@@ -479,7 +477,7 @@ impl Checking {
         out: &Path,
     ) -> Result<SavedVideos, Failed> {
         let voices = |video: &Written| match speech {
-            Speech::Stored(..) => video.listed.voices.len(),
+            Speech::Stored(..) => video.listed.voices().len(),
             Speech::Browser => 1,
         };
         let count = videos.iter().map(|video| video.cues.len() * voices(video)).sum();

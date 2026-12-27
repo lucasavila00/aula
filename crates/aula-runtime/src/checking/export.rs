@@ -222,7 +222,7 @@ impl Checking {
     pub(super) fn export(&self, cwd: &str, command: &Command) -> Result<CheckEnd, Failed> {
         let selected = self.select(command.name, command.video.as_deref(), true)?;
         let id = selected.one()?;
-        let loaded = self.load_one(id, None)?;
+        let loaded = self.load_one(&selected, None)?;
         let out = mp4_file(cwd, command.positional.first().map_or("", String::as_str))?;
         let language = self.project.declared.json.language;
         let narrator = std::slice::from_ref(&loaded.look.narrator);

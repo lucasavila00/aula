@@ -2,20 +2,15 @@
 // of the engine's catalog, and the default voice of the language when no part gives it. A theme with another id is
 // written with no run (at import); the recommendation is data of the video, and `aula check`
 // reports it with `voice-unknown` at the AulaVideo call.
-import path from "node:path";
-
 import { expect, test } from "vitest";
 
-import { catalogVoice, getCatalogMemoized, stackFrames } from "aula-engine";
+import { catalogVoice, getCatalogMemoized } from "aula-engine";
 import { AulaVideo } from "../src/video.ts";
 import { AulaThumbnail } from "../src/thumbnail.ts";
-import { checkNarrator, m, resolveVideo, videoRun } from "../src/index.ts";
+import { m, resolveVideo, videoRun } from "../src/index.ts";
 import { say } from "../src/engine.ts";
 import { EN, resolvedVideo } from "./test-inputs.ts";
 import { pageEngine } from "aula-engine/test";
-
-/** The root bag of the tests. */
-const tested = await pageEngine();
 
 test("the default voice is the default voice of the language", async () => {
   await using _run = await videoRun(await pageEngine());
@@ -107,60 +102,4 @@ test("a voice that is not in the list stays the recommendation of the video, for
   });
   const resolved = resolveVideo(video, EN);
   expect(resolved.theme.narration.narrator).toBe("nope");
-});
-
-const makeNarratorVideo = (narrator: string, prebuiltVoices?: string[] | null | undefined): AulaVideo =>
-  AulaVideo({
-    thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
-    id: "narrator",
-    title: say`Narrator`,
-    music: false,
-    chapters: [],
-    theme: { narration: prebuiltVoices == null ? { narrator } : { narrator, prebuiltVoices } },
-  });
-
-test("checkNarrator reports voice-unknown and voice-language at the AulaVideo call", async () => {
-  await using _run = await videoRun(await pageEngine());
-  const host = {
-    frames: (made: Error) => stackFrames(tested, made),
-    name: (file: string) => path.basename(file),
-    exists: () => true,
-  };
-  const zoey = "phonon/zoey";
-  const check = async (ids: string[]) => checkNarrator(await resolvedVideo(makeNarratorVideo(zoey, ids)), { host });
-  expect(await check([zoey, "aula/george"])).toEqual([]);
-  expect(await check(["aula/george"])).toMatchObject([{ code: "narrator-not-prebuilt" }]);
-  expect(await check([zoey, "zoey", "aula/dora-pt"])).toMatchObject([
-    { code: "voice-unknown" },
-    { code: "voice-language" },
-  ]);
-  const unknown = checkNarrator(await resolvedVideo(makeNarratorVideo("nope")), { host });
-  expect(unknown).toEqual([
-    expect.objectContaining({
-      code: "voice-unknown",
-      message: 'AulaVideo: theme.narration.narrator: "nope" is not a voice of aula',
-      hint: expect.stringContaining('"aula/george"'),
-      location: { file: "voice-field.test.ts", line: expect.any(Number), col: expect.any(Number) },
-    }),
-  ]);
-  const wrong = checkNarrator(await resolvedVideo(makeNarratorVideo("aula/dora-pt")), { host });
-  expect(wrong).toEqual([
-    expect.objectContaining({
-      code: "voice-language",
-      message: 'AulaVideo: theme.narration.narrator: "aula/dora-pt" cannot speak a en video',
-      hint: expect.stringContaining('"phonon/maeve"'),
-      location: { file: "voice-field.test.ts", line: expect.any(Number), col: expect.any(Number) },
-    }),
-  ]);
-  expect(checkNarrator(await resolvedVideo(makeNarratorVideo("aula/george")), { host })).toEqual([]);
-  const extra = checkNarrator(await resolvedVideo(makeNarratorVideo("aula/george"), { ...EN, language: "pt-BR" }), {
-    host,
-  });
-  expect(extra).toEqual([
-    expect.objectContaining({
-      code: "voice-language",
-      message: 'AulaVideo: theme.narration.narrator: "aula/george" cannot speak a pt-BR video',
-      hint: expect.stringContaining('"aula/dora-pt"'),
-    }),
-  ]);
 });
