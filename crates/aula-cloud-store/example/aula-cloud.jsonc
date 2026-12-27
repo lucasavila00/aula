@@ -77,5 +77,14 @@
     "buildsPerPersonPerHour": 30,
     // The builds that run at the same time. Each one can use 4 GiB of memory.
     "buildsAtOnce": 2,
+    // The sentences that the whole install asks of the speech server at the same time. The next one waits. A provider that
+    // you pay can permit fewer.
+    "speechRequestsAtOnce": 16,
+    // The days that people can download an MP4 file. The lifecycle rule of the bucket must have the same number.
+    "exportDays": 7,
+    // The clips and the pictures of all the videos of one project together, in MB. A build with more fails.
+    "maxProjectMediaMegabytes": 500,
+    // The largest file in a push, in MB. A push with a larger one is refused. Git keeps each file for ever.
+    "maxFileMegabytes": 50,
   },
 }

@@ -381,6 +381,7 @@ test("a wrong settings file of the computer stops a command", { timeout: 10_000,
     speechLimit('{ "maxGigabytes": 20 }'),
     speechLimit('{ "maxGigabytes": 0, "unusedDays": 90 }'),
     speechLimit('{ "maxGigabytes": 20, "unusedDays": 2 }'),
+    '{ "limits": { "speechRequestsAtOnce": 0 } }',
   ];
   const said: string[] = [];
   for (const text of errors) {
@@ -391,15 +392,17 @@ test("a wrong settings file of the computer stops a command", { timeout: 10_000,
   expect(said.join("")).toMatchInlineSnapshot(`
     "error: the settings file <file> is wrong: Unterminated object on line 1 column 2
       fix: correct the file, or remove it
-    error: the settings file <file> is wrong: unknown field \`caches\`, expected \`cache\` on line 1 column 1
+    error: the settings file <file> is wrong: caches: unknown field \`caches\`, expected \`cache\` or \`limits\` on line 1 column 1
       fix: correct the file, or remove it
-    error: the settings file <file> is wrong: unknown field \`music\`, expected one of \`speech\`, \`times\`, \`measured\` on line 1 column 12
+    error: the settings file <file> is wrong: cache.music: unknown field \`music\`, expected one of \`speech\`, \`times\`, \`measured\` on line 1 column 12
       fix: correct the file, or remove it
-    error: the settings file <file> is wrong: missing field \`unusedDays\` on line 1 column 24
+    error: the settings file <file> is wrong: cache.speech: missing field \`unusedDays\` on line 1 column 24
       fix: correct the file, or remove it
     error: the settings file <file> is wrong: cache.speech.maxGigabytes is 0, but it must be larger than 0
       fix: correct the file, or remove it
     error: the settings file <file> is wrong: cache.speech.unusedDays is 2, but it must be 3 or more: a file that was used in the last 2 days always stays
+      fix: correct the file, or remove it
+    error: the settings file <file> is wrong: limits.speechRequestsAtOnce: invalid value: integer \`0\`, expected a nonzero u32 on line 1 column 39
       fix: correct the file, or remove it
     "
   `);

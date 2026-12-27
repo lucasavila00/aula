@@ -216,6 +216,7 @@ impl Server {
             app: url("/"),
             cache: temp.path().join("cache"),
             language: NarrationLanguage::En,
+            speech_requests_at_once: 8.try_into().unwrap(),
         };
         let mut server =
             Self { temp, install, speech: url("/"), shared, files: project(Some(&app)) };

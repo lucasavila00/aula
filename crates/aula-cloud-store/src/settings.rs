@@ -2,12 +2,12 @@
 
 use std::fmt::Display;
 use std::fs;
-use std::num::NonZeroU32;
+use std::num::{NonZeroU16, NonZeroU32};
 use std::path::{Path, PathBuf};
 
+use aula_contract::settings_file;
 use aula_results::CacheLimits;
 use aula_site::catalog::NarrationLanguage;
-use jsonc_parser::ParseOptions;
 use serde::Deserialize;
 use url::Url;
 
@@ -101,6 +101,14 @@ pub struct Limits {
     pub builds_per_person_per_hour: NonZeroU32,
     /// The builds that run at the same time. The next one waits.
     pub builds_at_once: NonZeroU32,
+    /// The sentences that the whole install asks of the speech server at the same time. The next one waits.
+    pub speech_requests_at_once: NonZeroU32,
+    /// The days that people can download an MP4 file.
+    pub export_days: NonZeroU16,
+    /// The clips and the pictures of all the videos of a project together, in 10^6 bytes.
+    pub max_project_media_megabytes: NonZeroU32,
+    /// The largest file in a push, in 10^6 bytes.
+    pub max_file_megabytes: NonZeroU32,
 }
 
 impl File {
@@ -111,8 +119,7 @@ impl File {
     /// It cannot be read, a setting is wrong or missing, or its language is not English.
     pub fn read(path: &Path) -> Result<Self, Failure> {
         let text = fs::read_to_string(path).map_err(|error| wrong(path, error))?;
-        let file: Self = jsonc_parser::parse_to_serde_value(&text, &ParseOptions::default())
-            .map_err(|error| wrong(path, error))?;
+        let file: Self = settings_file::read(&text).map_err(|error| wrong(path, error))?;
         if file.video_language != NarrationLanguage::En {
             let reason = format!(
                 "videoLanguage is \"{}\", but aula-cloud supports only English for now: set \"videoLanguage\": \"en\"",

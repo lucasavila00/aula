@@ -39,7 +39,7 @@
 //! runs the jobs that wait: it reads the rows each second. `jobs.rs` gives a job to the code of its kind. `making.rs` is
 //! the kind build: it makes one build, and `sites.rs` puts its new files in the bucket. `exporting.rs` is the kind export: it
 //! makes one MP4 file. `speech.rs` is the speech server of the builds and of the narration URLs: it asks the one of
-//! `speechServerUrl` only for a new sentence.
+//! `speechServerUrl` only for a new sentence, and `turns.rs` lets only `speechRequestsAtOnce` of them ask at the same time.
 //!
 //! # Change a query
 //!
@@ -79,6 +79,7 @@ pub mod settings;
 mod sites;
 mod speech;
 mod steps;
+mod turns;
 mod versions;
 
 use checks::Round;
@@ -151,9 +152,11 @@ impl GitBuild {
             app: settings.app_url.root.clone(),
             cache,
             language: settings.video_language,
+            speech_requests_at_once: settings.limits.speech_requests_at_once,
         };
         let sounds = settings.builds_folder.join("sounds");
-        let speech = Speech::open(settings.speech_server_url.clone(), sounds)?;
+        let at_once = settings.limits.speech_requests_at_once;
+        let speech = Speech::open(settings.speech_server_url.clone(), at_once, sounds)?;
         Ok(Arc::new(Self {
             settings,
             port,

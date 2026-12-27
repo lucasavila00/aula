@@ -26,7 +26,7 @@ pub enum AskSpeech {
 /// An answer that is not `200`.
 #[derive(Serialize, Deserialize, TS)]
 pub struct SpeechRefusal {
-    /// The status of the speech server, or `502` when it gives no answer.
+    /// The status of the speech server, `502` when it gives no answer, or `202` when the sentence waits for its turn.
     pub status: u16,
     /// Its header `Retry-After`.
     pub retry_after: Option<String>,

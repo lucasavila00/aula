@@ -132,7 +132,8 @@ impl Site {
         let repositories = Repositories::open(&folder, Url::parse(&app).unwrap()).unwrap();
         repositories.create(&finance()).unwrap();
         let pushes = Arc::default();
-        let router = router(repositories.clone(), Drafts(Arc::clone(&pushes))).unwrap();
+        let most = 45.try_into().unwrap();
+        let router = router(repositories.clone(), Drafts(Arc::clone(&pushes)), most).unwrap();
         runtime.spawn(async move { axum::serve(listener, router).await });
         Self { temp, app, repositories, pushes, _runtime: runtime }
     }
@@ -475,10 +476,10 @@ fn a_file_has_a_size_limit() {
         ana.git(&["commit", "-q", "-m", "a video"]);
     };
     let message = format!(
-        "`{file}` has more than 50 MB: make it smaller, and take it out of each commit of this push."
+        "`{file}` has more than 45 MB (maxFileMegabytes): make it smaller, and take it out of each commit of this push."
     );
     ana.git(&["switch", "-q", "-c", "large"]);
-    commit(50_000_001);
+    commit(45_000_001);
     site.refused(&ana, &["large"], &message);
     // The history still has a file that a later commit deletes.
     ana.git(&["rm", "-q", file]);
@@ -486,7 +487,7 @@ fn a_file_has_a_size_limit() {
     site.refused(&ana, &["large"], &message);
 
     ana.git(&["switch", "-q", "--orphan", "small"]);
-    commit(50_000_000);
+    commit(45_000_000);
     ana.git(&["push", "-q", "origin", "small"]);
 }
 

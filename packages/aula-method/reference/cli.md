@@ -217,6 +217,7 @@ aula build out --prebuilt --speech-server "https://videos.example.com/acme/speec
 - For a voice of aula-cloud, an admin of the install makes the URL. No other person can make it, and this computer has no other way to speak the voice. Without the option, the error is `voice-not-live`: ask the person to get a URL from an admin.
 - The URL is a secret. Do not write it in a file of the project. The commands do not print it, and the code of a video does not get it.
 - The server can take money for each sentence. The command keeps each sentence in the asset cache, and does not ask for it again while [the file is there](#files).
+- The command asks for 8 sentences at the same time. When the provider permits another number, a person can write it in [the settings of the computer](#the-settings-of-the-computer): `{ "limits": { "speechRequestsAtOnce": 2 } }`.
 - An error of the server is `speech-server`, with the text of the server. A sentence that the server refuses is `sentence-refused`. A voice that is not in the list of the server is `voice-not-on-server`.
 
 ## player
@@ -275,19 +276,26 @@ The background process removes old results from the asset cache. It does this wh
 - A file with a use in the last 2 days always stays, also when its folder is too large.
 - The files of `cdn/` always stay. To remove them, delete the folder: the next command downloads what it needs.
 
+### The settings of the computer
+
 A person can give other limits for their computer, in the file `~/.config/aula/config.jsonc`. When `XDG_CONFIG_HOME` is set, the file is `$XDG_CONFIG_HOME/aula/config.jsonc`:
 
 ```jsonc
 {
+  // The size of the asset cache.
   "cache": {
     "speech": { "maxGigabytes": 30, "unusedDays": 365 },
+  },
+  "limits": {
+    // The sentences that a command asks of the speech server at the same time.
+    "speechRequestsAtOnce": 2,
   },
 }
 ```
 
 - The file is for all the projects of the person. It is not a setting of a project, so `aula.json` does not take it.
-- Without the file, or without the entry of a folder, the numbers of the table count. An entry needs the two numbers.
-- `maxGigabytes` is larger than 0. `unusedDays` is a whole number of 3 or more.
+- Without the file, or without a setting, the numbers of aula count: those of the table above, and 8 for `speechRequestsAtOnce`. An entry of `cache` needs the two numbers.
+- `maxGigabytes` is larger than 0. `unusedDays` is a whole number of 3 or more. `speechRequestsAtOnce` is a whole number of 1 or more.
 - A change needs no restart. A wrong file stops each command, with an error that names the setting.
 
 ## Diagnostics

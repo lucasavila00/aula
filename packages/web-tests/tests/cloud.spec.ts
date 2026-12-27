@@ -120,6 +120,10 @@ const HIGH_LIMITS = {
   buildsAtOnce: 16,
   gitTokensPerPersonPerHour: 1000,
   mcpToolCallsPerPersonPerHour: 1_000_000,
+  speechRequestsAtOnce: 16,
+  exportDays: 7,
+  maxProjectMediaMegabytes: 500,
+  maxFileMegabytes: 50,
 };
 
 /** The environment of a process with no route to aula's host, nor to any host but this

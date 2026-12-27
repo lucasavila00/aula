@@ -43,7 +43,7 @@ cleans the results in `cache/` every 10 minutes (`crates/aula-results`). `queue.
 runs the jobs that wait: it reads the rows each second. `jobs.rs` gives a job to the code of its kind. `making.rs` is
 the kind build: it makes one build, and `sites.rs` puts its new files in the bucket. `exporting.rs` is the kind export: it
 makes one MP4 file. `speech.rs` is the speech server of the builds and of the narration URLs: it asks the one of
-`speechServerUrl` only for a new sentence.
+`speechServerUrl` only for a new sentence, and `turns.rs` lets only `speechRequestsAtOnce` of them ask at the same time.
 
 ## Change a query
 

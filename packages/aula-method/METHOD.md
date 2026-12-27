@@ -168,7 +168,7 @@ Make a file only when the person asks for one. An MP4 file plays in browsers, ch
 
 | The file | How to make it |
 | --- | --- |
-| A video on aula-cloud, up to 1080p and 60 fps | Call the MCP tool `export` of aula-cloud. When the file is ready, give its link to the person in the chat. The link needs no sign-in and works for 15 minutes: call `export` again with the id for a new one. The file is also on the page **Downloads** of the project, for 7 days. |
+| A video on aula-cloud, up to 1080p and 60 fps | Call the MCP tool `export` of aula-cloud. When the file is ready, give its link to the person in the chat. The link needs no sign-in and works for 15 minutes: call `export` again with the id for a new one. The file is also on the page **Downloads** of the project, until the time that the answer gives. |
 | A video on aula-cloud, in 1440p or 4K or with an SRT file | Run `aula export <file.mp4>` with `--resolution 1440`, `--resolution 2160` or `--captions srt`, on a computer with sufficient power, for example a rented one. For a cloud voice, add `--speech-server <url>`. |
 | A video that is not on aula-cloud | Run `aula export <file.mp4>`. For a different size, add `--resolution`. |
 
