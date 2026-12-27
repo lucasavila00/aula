@@ -67,9 +67,9 @@ test(
       const cards = layouts.locator(".cards");
       // At the start, only the right arrow.
       await expect(previous).toBeHidden();
-      // In the middle, the two arrows.
+      // Half a view before the end, the two arrows.
       await cards.evaluate((row) => {
-        row.scrollLeft = (row.scrollWidth - row.clientWidth) / 2;
+        row.scrollLeft = row.scrollWidth - row.clientWidth * 1.5;
       });
       await expect(previous).toBeVisible();
       await expect(previous).toHaveAccessibleName("Previous videos of Layouts and clips");
