@@ -146,6 +146,21 @@ async fn a_commit_gives_its_videos_with_their_sound() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn a_build_has_the_memory_of_the_install() {
+    let mut server = Server::start().await;
+    server.keep_program();
+    server.install.max_memory = 1.0.try_into().unwrap();
+    server.build(&server.commit(|_| ()), "small").await.result.unwrap();
+    // aula looks at the memory every 5 seconds.
+    let code = "const held = new Uint8Array(1.2 * 2 ** 30).fill(1);\nwhile (held[0] === 1);\n";
+    let index = format!("{code}{}", server.files["index.ts"]);
+    server.files.insert("index.ts".into(), index);
+    let failure = server.build(&server.commit(|_| ()), "large").await.result.unwrap_err();
+    let error = "error: the run used more than its 1 GB of memory. The setting limits.maxMemoryGigabytes has this limit";
+    assert!(failure.to_string().contains(error), "{failure}");
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn a_project_that_the_install_does_not_build_is_refused_before_the_speech() {
     let id = "linkId: \"b25lLW9uZS1vbmUtb25lLQ\",";
     for (file, from, to, rule) in [

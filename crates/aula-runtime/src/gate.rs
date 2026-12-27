@@ -15,17 +15,14 @@ const RESERVE: u64 = 1 << 30;
 /// The memory of a process with no work: the program, the models of the voice, the first isolate of a run, and `tsc`.
 pub const NO_WORK: u64 = 360 << 20;
 
-/// The memory that a process can use, in bytes.
-pub struct Memory {
-    /// All of it: that of the computer, of the container, or of the sandbox.
-    pub all: u64,
-    /// Looks at it now.
-    pub now: Box<dyn Fn() -> MemoryNow + Send + Sync>,
-}
+/// Looks at the memory that the process can use now.
+pub type Memory = Box<dyn Fn() -> MemoryNow + Send + Sync>;
 
 /// The memory at one moment, in bytes.
 #[derive(Clone, Copy, Debug)]
 pub struct MemoryNow {
+    /// The most that the process can have: that of the computer, of the container, or of the setting `maxMemoryGigabytes`.
+    pub all: u64,
     /// What the process can still get.
     pub free: u64,
     /// What the process and its children use.
@@ -143,10 +140,11 @@ impl Gate {
     /// An error when `what` needs `memory` and can never have it.
     pub fn holds(&self, what: &str, memory: u64, fix: &str) -> Result<(), Diagnostic> {
         let needs = memory + NO_WORK;
-        if needs <= self.memory.all {
+        let MemoryNow { all, .. } = (self.memory)();
+        if needs <= all {
             return Ok(());
         }
-        let (needs, all) = (gigabytes(needs), gigabytes(self.memory.all));
+        let (needs, all) = (gigabytes(needs), gigabytes(all));
         let error = format!(
             "{what} needs about {needs:.1} GB of memory, and aula can use {all:.1} GB here"
         );
@@ -232,7 +230,7 @@ impl Gate {
         if takes == 0 {
             return true;
         }
-        let MemoryNow { free, own } = *now.get_or_init(&self.memory.now);
+        let MemoryNow { free, own, .. } = *now.get_or_init(&self.memory);
         own.max(NO_WORK + state.reserved) + takes + reserve <= free + own
     }
 
@@ -397,11 +395,11 @@ mod tests {
         fn gate(&self, places: usize) -> Arc<Gate> {
             let Self { free, own } = self.clone();
             let now = move || MemoryNow {
+                all: 64 * GB,
                 free: free.load(Ordering::Relaxed),
                 own: own.load(Ordering::Relaxed),
             };
-            let memory = Memory { all: 64 * GB, now: Box::new(now) };
-            Arc::new(Gate::new(places, memory, ISOLATE_MEMORY))
+            Arc::new(Gate::new(places, Box::new(now), ISOLATE_MEMORY))
         }
 
         /// Work that started uses `bytes` now.
@@ -624,8 +622,8 @@ mod tests {
 
     #[test]
     fn work_that_never_fits_is_an_error() {
-        let memory = || Memory { all: GB, now: Box::new(|| MemoryNow { free: GB, own: 0 }) };
-        let gate = Gate::new(8, memory(), ISOLATE_MEMORY);
+        let memory = || MemoryNow { all: GB, free: GB, own: 0 };
+        let gate = Gate::new(8, Box::new(memory), ISOLATE_MEMORY);
         assert!(gate.holds("a chapter", 600 * MB, "").is_ok());
         let error = gate.holds("a chapter at --resolution 2160", 1000 * MB, "use less");
         let error = error.expect_err("it never fits");

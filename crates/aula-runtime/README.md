@@ -32,10 +32,7 @@ let program = aula_runtime::Program {
     speech_requests_at_once: NonZeroU32::new(8).unwrap(),
     kept: Arc::new(aula_runtime::Kept::new(
         8,
-        aula_runtime::Memory {
-            all: 16 << 30,
-            now: Box::new(|| aula_runtime::MemoryNow { free: 8 << 30, own: 1 << 30 }),
-        },
+        Box::new(|| aula_runtime::MemoryNow { all: 16 << 30, free: 8 << 30, own: 1 << 30 }),
     )),
     stop: aula_runtime::RunStop::default(),
 };

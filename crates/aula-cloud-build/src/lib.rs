@@ -74,12 +74,14 @@
 //!
 //! ## The limits
 //!
-//! The sandbox of aula ends a run over 4 GB of memory. The check and the save have 15 minutes each, and the speech has no
-//! limit of its own. The runner has no limit of its own. aula looks every 5 seconds, and the program can get more memory
-//! between two looks. So give the container of the server more memory than the builds that run at the same time can have:
-//! the system can stop the server when its container is full. There is no limit of the disk.
+//! `Install::max_memory` is the most memory of a build and of an export. The runner writes it as `limits.maxMemoryGigabytes` in the settings
+//! file of a computer, in the home folder of the run. So the program reads its limit in one way, on a computer and on a
+//! server. It starts less work at the same time when the limit is small, and it ends a run that goes over it. It looks every
+//! 5 seconds, and a run can get more memory between two looks. So give the container of the server more memory than the runs
+//! at the same time can have: the system can stop the server when its container is full.
 //!
-//! `aula player` and `aula export-cloud` run no code of a video, and they have no limit.
+//! The check and the save have 15 minutes each, and the speech has no limit of its own. An export has no limit of its time.
+//! The runner has no limit of its own. There is no limit of the disk.
 //!
 //! `aula export-cloud` starts `ffmpeg`, which must be on the `PATH` of the server. The two get only the `PATH` and the folders
 //! of the run.
@@ -108,7 +110,9 @@ mod work;
 use std::num::NonZeroU32;
 use std::path::{Path, PathBuf};
 
-use aula_contract::{BuiltSite, Finding, NarrationLanguage, PlayerList, SAVE_LINE, SPEAK_LINE};
+use aula_contract::{
+    BuiltSite, Finding, MaxMemoryGigabytes, NarrationLanguage, PlayerList, SAVE_LINE, SPEAK_LINE,
+};
 use reqwest::Client;
 use url::Url;
 
@@ -134,6 +138,8 @@ pub struct Install {
     pub cache: PathBuf,
     /// The language of the projects that the server builds.
     pub language: NarrationLanguage,
+    /// The most memory of one run of the program.
+    pub max_memory: MaxMemoryGigabytes,
     /// The sentences that a build asks of its speech server at the same time.
     pub speech_requests_at_once: NonZeroU32,
 }
