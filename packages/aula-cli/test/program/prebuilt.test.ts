@@ -132,7 +132,7 @@ test(
       aula(args, { cwd, out: at("out"), input: "", env: { AULA_CACHE: hosted, ...NO_PROGRAMS } });
     expect((await host("build", at("hosted"), "--for-server")).code).toBe(0);
     const built: BuildBuilt = JSON.parse(await fs.readFile(at("hosted/aula-build.json"), "utf8"));
-    const missing = await siteSpeech(built);
+    const missing = await siteSpeech(built, []);
     await fs.writeFile(at("missing.json"), JSON.stringify(missing));
     expect((await host("narrate", at("missing.json"), at("speech"), "--narrator-url", "http://127.0.0.1")).code).toBe(
       0,

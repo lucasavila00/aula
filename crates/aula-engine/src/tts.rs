@@ -62,6 +62,7 @@ impl Guest for Component {
     }
     fn site_speech(
         language: NarrationLanguage,
+        versions: Vec<(String, String)>,
         prebuilt_voices: Vec<(String, Vec<String>)>,
         cues: Vec<(String, Vec<Sentence>)>,
     ) -> Result<Vec<MissingSpeech>, Diagnostic> {
@@ -69,7 +70,13 @@ impl Guest for Component {
             .into_iter()
             .map(|(video, sentences)| (video, sentences.into_iter().map(spoken).collect()))
             .collect();
-        let speech = answer(|| stored::site_speech(language.into(), &prebuilt_voices, &cues))?;
+        let versions = versions.into_iter().collect();
+        let voices = prebuilt_voices.iter().map(|(video, ids)| (&**video, &**ids)).collect();
+        let cues = cues.iter().map(|(video, sentences)| (&**video, &**sentences));
+        let speech = answer(|| {
+            aula_contract::site_speech(language.into(), &versions, &voices, cues)
+                .map_err(aula_diagnostic::Diagnostic::error)
+        })?;
         let missing = |aula_contract::MissingSpeech { hash, key }| {
             let aula_contract::SpeechKey { sentence, version, voice, .. } = key;
             let SpokenSentence { plain, words } = sentence;

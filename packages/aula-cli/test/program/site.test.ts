@@ -247,7 +247,7 @@ export default AulaThumbnail(() => {
     expect(await draws("build", written.at("prebuilt"), "--prebuilt")).toEqual(plain);
     // A process of its own, on checked code: only the clock of the voice.
     const built: BuildBuilt = JSON.parse(await fs.readFile(written.at("host/aula-build.json"), "utf8"));
-    await fs.writeFile(written.at("missing.json"), JSON.stringify(await siteSpeech(built)));
+    await fs.writeFile(written.at("missing.json"), JSON.stringify(await siteSpeech(built, [])));
     const narrate = ["narrate", written.at("missing.json"), written.at("speech"), "--narrator-url", "http://127.0.0.1"];
     expect((await written.run(narrate)).code).toBe(0);
     expect(await draws("mix", written.at("speech"), written.at("mix"))).toMatchObject({ move: 1, thumbnail: 1 });
