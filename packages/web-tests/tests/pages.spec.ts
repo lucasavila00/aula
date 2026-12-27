@@ -891,7 +891,7 @@ const builtPage = (): string => readFileSync(join(DIST, "index.html"), "utf8");
 const oldPage = (): string =>
   builtPage()
     .replace(`src="./${playerChunk("index")}"`, 'src="./aula-npm/assets/index-0ld0b11d.js"')
-    .replace(/("kind":"static","version":")[^"]*/, "$1old");
+    .replace(/("version":")[^"]*/, "$1old");
 
 /** The row of `VIDEO` in the list of the page of the playlist at the site root (#1642): the root of
  * fixtures/pages is a playlist. */

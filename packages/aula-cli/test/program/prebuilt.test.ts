@@ -278,7 +278,19 @@ test(
     const named = files.flatMap((file) =>
       /-[0-9a-f]{8}\.\w+$/.test(file) ? [[file, copied.files.get(`site/${file}`) ?? Buffer.of()] as const] : [],
     );
-    expect(named.length).toBeGreaterThan(40);
+    // The site list and each kind of file of the player have a hash.
+    expect(named.map(([file]) => file.replace(/-[0-9a-f]{8}\./, "."))).toEqual(
+      expect.arrayContaining([
+        "site.json",
+        "aula-npm/full.html",
+        "aula-npm/lite.html",
+        "aula-npm/third-party-licenses.md",
+        "aula-npm/assets/index.js",
+        "aula-npm/assets/paint-worker.js",
+        "aula-npm/assets/app.css",
+        "aula-npm/assets/sampler.wasm",
+      ]),
+    );
     expect(await wrongHashes(new Map(named))).toEqual([]);
     const page = String(copied.files.get("site/index.html"));
     expect(page).not.toContain("data-aula-voice");

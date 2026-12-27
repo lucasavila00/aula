@@ -1057,7 +1057,7 @@ while (Date.now() < end) count++;"#;
     assert_eq!(steps, aula_cloud_store::log::ORDER);
     let texts: Vec<_> =
         all.as_array().unwrap().iter().filter_map(|line| line["text"].as_str()).collect();
-    for start in [format!("commit {commit} "), "the player".to_owned(), "the site: ".to_owned()] {
+    for start in [format!("commit {commit} "), "the player: ".to_owned(), "aula mix: ".to_owned()] {
         assert!(texts.iter().any(|text| text.starts_with(&start)), "{start}: {texts:?}");
     }
     let (_, headers, text) = install.get(&format!("{app}{page}/log.txt"), &ana).await;
@@ -1206,7 +1206,8 @@ async fn a_person_publishes_a_draft_and_watches_it_in_a_chat() {
     let part = |path: &str| {
         watched["structuredContent"].pointer(path).unwrap().as_str().unwrap().to_owned()
     };
-    let page = part("/start/site") + &part("/start/page");
+    let page =
+        part("/start/files") + &part(&format!("/start/player/times/{}", VOICE.replace('/', "~1")));
     assert_eq!(install.get(&page, &[]).await.0, StatusCode::OK, "{page}");
     // A browser can ask if the card may send a range. The answer does not check the token: the request for the file does.
     let (_, rest) = page.split_once("/card/").unwrap().1.split_once('/').unwrap();
