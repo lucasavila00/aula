@@ -86,7 +86,7 @@ impl Server {
         for (video, state) in &changes {
             // Only the base has a removed video.
             let commit = base.filter(|_| *state == ChangeState::Removed).unwrap_or(commit);
-            let link = self.commit_link(&project.address, commit, &video.id);
+            let link = self.commit_link(project, commit, &video.id);
             let href = href(&video.id);
             videos.push(match (before.get(&video.id), after.get(&video.id)) {
                 (None, None) => same_video(video, link, href),

@@ -31,14 +31,16 @@ const LOOK: Duration = Duration::from_secs(1);
 pub async fn known(
     server: &Server,
     name: &str,
-    reader: Reader,
+    reader: &Reader,
 ) -> Result<Result<(Project, Build), String>, Failure> {
     let none = || Ok(Err(format!("there is no build {name}")));
     let Some((address, commit, n)) = parts(name) else { return none() };
     let Some(project) = server.readable(address, reader).await? else {
         return Ok(Err(Closed::Missing.why(address)));
     };
-    let Some(build) = server.build_at(address, commit, n).await? else { return none() };
+    let Some(build) = server.store.build(&JobId::of_build(&project.id, commit, n)).await? else {
+        return none();
+    };
     Ok(Ok((project, build)))
 }
 

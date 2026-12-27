@@ -1,0 +1,31 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT id FROM builds JOIN jobs ON jobs.id = job WHERE (project = $1\n                         OR ($1 IS NULL AND state NOT IN ('queued', 'running')\n                           AND project IN (SELECT id FROM projects WHERE space = $4 AND archived_at IS NULL)))\n                         AND n = (SELECT MAX(other.n) FROM builds AS other JOIN jobs AS its ON its.id = other.job\n                           WHERE its.project = jobs.project AND other.\"commit\" = builds.\"commit\")\n                         AND (created_at, id) > (SELECT created_at, id FROM jobs WHERE id = $2)\n                       ORDER BY created_at, id LIMIT 1 OFFSET $3",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "jobs",
+            "name": "id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Int8",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "d3668b26b208082a17cec71d973e868cdd04f1108dc565d8512ca9ffd289081b"
+}

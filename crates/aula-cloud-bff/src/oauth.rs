@@ -1,8 +1,9 @@
-//! The OAuth server of the MCP clients (ADR 28). The issuer of the install is only the sign-in:
+//! The OAuth server of the MCP clients (ADR 28). Each space is an OAuth server of its own, for its own MCP server: its issuer
+//! is `<app>/<space>`, and its tokens work only there. The provider of the space is only the sign-in:
 //!
-//! 1. A client registers (`/register`) and opens `/authorize`: the person allows it on the consent
-//!    page, and signs in at the issuer.
-//! 2. `/callback` gives the client a code of the app, and the client takes its tokens at `/token`.
+//! 1. A client registers (`/<space>/register`) and opens `/<space>/authorize`: the person allows it on the consent
+//!    page, and signs in at the provider.
+//! 2. `/callback` gives the client a code of the app, and the client takes its tokens at `/<space>/token`.
 //!    The sign-in (`sign_in.rs`) keeps the refresh token of the issuer, and the grant is what the person
 //!    allowed to the client.
 //! 3. Each token of the app is a key of that sign-in. An old refresh token of the app that comes back ends the
@@ -20,7 +21,7 @@ mod token;
 
 use std::sync::Arc;
 
-use aula_cloud_contract::{AUTHORIZE, MCP, OAUTH_RESOURCE, REGISTER, TOKEN};
+use aula_cloud_contract::{AUTHORIZE, MCP, OAUTH_RESOURCE, REGISTER, SpacePath, TOKEN};
 use axum::Json;
 use axum::body::{Body, Bytes};
 use axum::extract::Request;
@@ -31,28 +32,41 @@ use serde_json::json;
 
 pub use self::authorize::{authorize, callback};
 use crate::answer::{Failure, text};
+use crate::levels::{Entered, Member};
+use crate::mcp;
 use crate::pages::WebApp;
 use crate::server::Server;
 use crate::session::id_of;
-use crate::sign_in::{Person, Renewed};
+use crate::spaces::Space;
 
 /// The most bytes that the server reads of the body of a request that it refuses.
 const MOST_READ: usize = 8 << 20;
 
-/// What a client must know of the OAuth server.
-pub async fn authorization_server(app: WebApp, (): (), request: Request, (): ()) -> Response {
+/// The URL of a space: the issuer of its OAuth server.
+pub fn issuer(server: &Server, space: &Space) -> String {
+    format!("{}/{}", server.settings.app_url.url, space.address)
+}
+
+/// What a client must know of the OAuth server of a space.
+pub async fn authorization_server(
+    app: WebApp,
+    space: Space,
+    request: Request,
+    path: SpacePath,
+) -> Response {
+    let issuer = issuer(&app.server, &space);
     let app = app.server.settings.app_url.url.clone();
     let about = json!({
-        "issuer": app,
-        "authorization_endpoint": format!("{app}{}", AUTHORIZE.href(&())),
-        "token_endpoint": format!("{app}{}", TOKEN.href(&())),
-        "protected_resources": [format!("{app}{}", MCP.href(&()))],
-        "registration_endpoint": format!("{app}{}", REGISTER.href(&())),
+        "issuer": issuer,
+        "authorization_endpoint": format!("{app}{}", AUTHORIZE.href(&path)),
+        "token_endpoint": format!("{app}{}", TOKEN.href(&path)),
+        "protected_resources": [format!("{app}{}", MCP.href(&path))],
+        "registration_endpoint": format!("{app}{}", REGISTER.href(&path)),
         "response_types_supported": ["code"],
         "response_modes_supported": ["query"],
         "grant_types_supported": ["authorization_code", "refresh_token"],
         "token_endpoint_auth_methods_supported": client::AUTH_METHODS,
-        "revocation_endpoint": format!("{app}{}", TOKEN.href(&())),
+        "revocation_endpoint": format!("{app}{}", TOKEN.href(&path)),
         "code_challenge_methods_supported": ["S256"],
         "authorization_response_iss_parameter_supported": true,
         "client_id_metadata_document_supported": false,
@@ -60,45 +74,47 @@ pub async fn authorization_server(app: WebApp, (): (), request: Request, (): ())
     open(request, async |_| Json(about)).await
 }
 
-/// What a client must know of the MCP server.
-pub async fn protected_resource(app: WebApp, (): (), request: Request, (): ()) -> Response {
-    let app = &app.server.settings.app_url.url;
+/// What a client must know of the MCP server of a space.
+pub async fn protected_resource(
+    app: WebApp,
+    space: Space,
+    request: Request,
+    path: SpacePath,
+) -> Response {
     let about = json!({
-        "resource": format!("{app}{}", MCP.href(&())),
-        "authorization_servers": [app],
+        "resource": format!("{}{}", app.server.settings.app_url.url, MCP.href(&path)),
+        "authorization_servers": [issuer(&app.server, &space)],
         "bearer_methods_supported": ["header"],
         "resource_name": "aula-cloud",
     });
     open(request, async |_| Json(about)).await
 }
 
-/// `/register`.
-pub async fn register(app: WebApp, (): (), request: Request, (): ()) -> Response {
+/// `/<space>/register`.
+pub async fn register(app: WebApp, _: Space, request: Request, _: SpacePath) -> Response {
     open(request, async |request| client::register(&app.server, posted(request)?.into_body()).await)
         .await
 }
 
-/// `/token`.
-pub async fn token(app: WebApp, (): (), request: Request, (): ()) -> Response {
+/// `/<space>/token`.
+pub async fn token(app: WebApp, space: Space, request: Request, _: SpacePath) -> Response {
     open(request, async |request| {
         let (parts, body) = posted(request)?.into_parts();
-        token::token(&app.server, &parts.headers, body).await
+        token::token(&app.server, space, &parts.headers, body).await
     })
     .await
 }
 
-/// `/mcp`: the tools, for a person who signed in.
-pub async fn tools(app: WebApp, (): (), request: Request, (): ()) -> Response {
+/// `/<space>/mcp`: the tools, for a member of the space.
+pub async fn tools(app: WebApp, space: Space, request: Request, _: SpacePath) -> Response {
     open(request, async |request| -> Result<Response, OAuthError> {
         let (parts, body) = request.into_parts();
-        let person = match signed_in(&app.server, &parts.headers).await? {
-            Ok(person) => person,
+        let member = match signed_in(&app.server, space, &parts.headers).await? {
+            Ok(member) => member,
             Err(refusal) => return Ok(refusal),
         };
-        let mut request = Request::from_parts(parts, body);
-        // The tools read it.
-        request.extensions_mut().insert(person);
-        Ok(app.tools.handle(request).await.into_response())
+        let tools = mcp::service(app.server.clone(), member);
+        Ok(tools.handle(Request::from_parts(parts, body)).await.into_response())
     })
     .await
 }
@@ -116,12 +132,14 @@ fn posted(request: Request) -> Result<Request, OAuthError> {
     })
 }
 
-/// The person of the access token of a request, or the refusal.
+/// The member of the access token of a request, or the refusal. A token of another space is not valid.
 async fn signed_in(
     server: &Arc<Server>,
+    space: Space,
     headers: &HeaderMap,
-) -> Result<Result<Person, Response>, OAuthError> {
-    let about = format!("{}{}", server.settings.app_url.url, OAUTH_RESOURCE.href(&()));
+) -> Result<Result<Box<Member>, Response>, OAuthError> {
+    let path = SpacePath { space: space.address.to_string() };
+    let about = format!("{}{}", server.settings.app_url.url, OAUTH_RESOURCE.href(&path));
     let challenge = format!(r#"Bearer realm="OAuth", resource_metadata="{about}""#);
     let Some(token) = bearer(headers) else {
         let challenge = [(header::WWW_AUTHENTICATE, HeaderValue::from_str(&challenge)?)];
@@ -129,19 +147,24 @@ async fn signed_in(
     };
     let id = id_of(token);
     let sign_in = sqlx::query_scalar!(
-        r#"SELECT "grant" FROM oauth_tokens WHERE id = $1 AND expires_at > now()"#,
+        r#"SELECT "grant" FROM oauth_tokens JOIN oauth_grants ON oauth_grants.id = "grant"
+           WHERE oauth_tokens.id = $1 AND expires_at > now() AND space = $2"#,
         id,
+        space.id.key(),
     )
     .fetch_optional(&server.store.database)
     .await?;
-    let renewed = match sign_in {
-        Some(sign_in) => server.renew(sign_in).await?,
-        None => Renewed::Ended,
+    let provider = space.provider.clone();
+    let entered = match sign_in {
+        Some(sign_in) => server.enter(space, sign_in).await?,
+        None => Entered::Ended,
     };
-    match renewed {
-        Renewed::Signed(person) => Ok(Ok(person)),
-        Renewed::Unavailable => Ok(Err(text(StatusCode::SERVICE_UNAVAILABLE, server.try_again()))),
-        Renewed::Ended => Err(OAuthError::Refused {
+    match entered {
+        Entered::Member(member) => Ok(Ok(member)),
+        Entered::Unavailable => {
+            Ok(Err(text(StatusCode::SERVICE_UNAVAILABLE, provider.try_again())))
+        }
+        Entered::Ended | Entered::NotMember => Err(OAuthError::Refused {
             status: StatusCode::UNAUTHORIZED,
             code: "invalid_token",
             description: "Invalid access token".to_owned(),

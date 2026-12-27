@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM sign_ins\n           WHERE issuer = $1 AND subject = $2\n             AND id IN (SELECT id FROM oauth_grants WHERE client = $3 AND space = $4)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "091dabe411bbca1818964d20a9e1c9166997a65cc3ac570f7e2629eef3e44686"
+}

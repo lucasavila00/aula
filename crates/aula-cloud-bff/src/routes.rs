@@ -24,11 +24,12 @@ use crate::media::UNLISTED;
 use crate::pages::view::View;
 use crate::pages::{
     Visitor, WebApp, actions, activity, build_log, builds, code, downloads, drafts, history,
-    issues, narration_urls, people, playlist, projects, video,
+    issues, narration_urls, people, playlist, projects, spaces, video,
 };
 use crate::server::{Server, health};
+use crate::spaces::Space;
 use crate::strangers::Opened;
-use crate::{cdn, git, mcp, media, narrator, oauth, session, web_app};
+use crate::{cdn, git, media, narrator, oauth, session, web_app};
 
 /// The routes of an install.
 pub struct Routes {
@@ -39,6 +40,7 @@ pub struct Routes {
 impl Routes {
     pub fn new(server: &Arc<Server>) -> Self {
         let handlers = Handlers::<WebApp> {
+            SPACES: page_handler(spaces::spaces),
             VIDEOS: page_handler(projects::videos),
             PROJECT: page_handler(projects::project),
             DRAFTS: page_handler(drafts::drafts),
@@ -123,7 +125,7 @@ impl Routes {
             SITE_FILE: endpoint_handler(media::site_file),
             CARD_FILE: endpoint_handler(media::card_file),
         };
-        let web_app = WebApp { server: server.clone(), tools: mcp::service(server.clone()) };
+        let web_app = WebApp { server: server.clone() };
         Self { web_app, table: handlers.table() }
     }
 
@@ -172,6 +174,19 @@ impl Lets<who::Anyone> for WebApp {
     }
 }
 
+impl Lets<who::AnyoneInSpace> for WebApp {
+    type Asker = Space;
+
+    async fn let_in(
+        &self,
+        _: &who::AnyoneInSpace,
+        _: &Request,
+        params: &Params,
+    ) -> Result<Let<Space>, Reply> {
+        Ok(Let::new(self.space(params).await?))
+    }
+}
+
 impl Lets<who::PersonOrStranger> for WebApp {
     type Asker = Visitor;
 
@@ -179,9 +194,11 @@ impl Lets<who::PersonOrStranger> for WebApp {
         &self,
         _: &who::PersonOrStranger,
         request: &Request,
-        _: &Params,
+        params: &Params,
     ) -> Result<Let<Visitor>, Reply> {
-        Ok(Let::new(self.visitor(request).await?.map_or(Visitor::Stranger(()), Visitor::Person)))
+        let space = self.space(params).await?;
+        let view = self.visitor(space.clone(), request).await?;
+        Ok(Let::new(view.map_or_else(|| Visitor::Stranger(space, ()), Visitor::Person)))
     }
 }
 
@@ -194,15 +211,17 @@ impl Lets<who::PersonOrStrangerIfListed> for WebApp {
         request: &Request,
         params: &Params,
     ) -> Result<Let<Visitor<Project>>, Reply> {
-        if let Some(view) = self.visitor(request).await? {
+        let space = self.space(params).await?;
+        if let Some(view) = self.visitor(space.clone(), request).await? {
             let main = main_address(&view, params).await?;
             return Ok(Let { main, ..Let::new(Visitor::Person(view)) });
         }
-        let address = params.get("address").ok_or_else(|| self.sign_in(request))?;
-        let project = self.server.listed(address).await?.ok_or_else(|| self.sign_in(request))?;
+        let address = params.get("address").ok_or_else(|| self.sign_in(&space, request))?;
+        let project = self.server.listed(&space.id, address).await?;
+        let project = project.ok_or_else(|| self.sign_in(&space, request))?;
         let main =
             Some(("address", project.address.to_string())).filter(|(_, main)| main != address);
-        Ok(Let { main, ..Let::new(Visitor::Stranger(project)) })
+        Ok(Let { main, ..Let::new(Visitor::Stranger(space, project)) })
     }
 }
 
@@ -215,7 +234,7 @@ impl Lets<who::Person> for WebApp {
         request: &Request,
         params: &Params,
     ) -> Result<Let<View>, Reply> {
-        let view = self.view(request).await?;
+        let view = self.view(self.space(params).await?, request).await?;
         let main = main_address(&view, params).await?;
         Ok(Let { main, ..Let::new(view) })
     }
@@ -228,10 +247,10 @@ impl Lets<who::Admin> for WebApp {
         &self,
         who: &who::Admin,
         request: &Request,
-        _: &Params,
+        params: &Params,
     ) -> Result<Let<(View, Allowed)>, Reply> {
-        let view = self.view(request).await?;
-        let allowed = view.person.allow(who.0)?;
+        let view = self.view(self.space(params).await?, request).await?;
+        let allowed = view.member.allow(who.0)?;
         Ok(Let::new((view, allowed)))
     }
 }
@@ -247,28 +266,31 @@ impl Lets<who::PersonOrStrangerIfPublic> for WebApp {
         request: &Request,
         params: &Params,
     ) -> Result<Let<Visitor<Opened>>, Reply> {
-        if let Some(view) = self.visitor(request).await? {
+        let space = self.space(params).await?;
+        if let Some(view) = self.visitor(space.clone(), request).await? {
             return Ok(Let::new(Visitor::Person(view)));
         }
-        let opened = self.server.opens(params.get("linkId").unwrap_or_default()).await?;
-        let opened = opened.ok_or_else(|| self.sign_in(request))?;
-        let headers = match opened.visibility {
+        let link_id = params.get("linkId").unwrap_or_default();
+        let opened = self.server.opens(&space.id, link_id).await?;
+        let opened = opened.ok_or_else(|| self.sign_in(&space, request))?;
+        let headers = match opened.project.visibility {
             Visibility::PublicListed => HeaderMap::new(),
             Visibility::PublicUnlisted | Visibility::Private => HeaderMap::from_iter([UNLISTED]),
         };
-        Ok(Let { headers, ..Let::new(Visitor::Stranger(opened)) })
+        Ok(Let { headers, ..Let::new(Visitor::Stranger(space, opened)) })
     }
 }
 
 impl Lets<who::CredentialHolder> for WebApp {
-    type Asker = ();
+    type Asker = Space;
 
     async fn let_in(
         &self,
         who: &who::CredentialHolder,
         _: &Request,
-        _: &Params,
-    ) -> Result<Let<()>, Reply> {
+        params: &Params,
+    ) -> Result<Let<Space>, Reply> {
+        let space = self.space(params).await?;
         let headers = match who.0 {
             Credential::LinkId => HeaderMap::from_iter([UNLISTED]),
             Credential::Session
@@ -279,7 +301,7 @@ impl Lets<who::CredentialHolder> for WebApp {
             | Credential::ClientSecret
             | Credential::GitToken => HeaderMap::new(),
         };
-        Ok(Let { headers, ..Let::new(()) })
+        Ok(Let { headers, ..Let::new(space) })
     }
 }
 
@@ -290,7 +312,7 @@ async fn main_address(
     params: &Params,
 ) -> Result<Option<(&'static str, String)>, Failure> {
     let Some(address) = params.get("address") else { return Ok(None) };
-    let project = view.server.readable(address, view.person.in_web_app()).await?;
+    let project = view.server.readable(address, &view.member.in_web_app()).await?;
     let main = project.map(|project| project.address.to_string());
     Ok(main.filter(|main| main != address).map(|main| ("address", main)))
 }

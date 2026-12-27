@@ -28,7 +28,7 @@ async fn issues_page(
     let (server, project) = (&view.server, view.project(&path.address).await?);
     let published = server.published(&project.id).await?;
     let site = published.as_ref().map(|published| &published.site);
-    let issues = server.issues_of_project(&project.id, site, shown, cursor).await?;
+    let issues = server.issues_of_project(&project, site, shown, cursor).await?;
     Ok(IssuesProps {
         bar: view.bar_of_project(&project),
         head: page_head(&["Issues", &project.name]),
@@ -42,7 +42,7 @@ async fn issues_page(
 /// The tab, with its open or its closed issues, or with another page of them.
 pub async fn show(_: WebApp, view: View, _: Request, body: ShowIssues) -> Result<Reply, Reply> {
     let ShowIssues { address, view: shown, cursor } = body;
-    let path = ProjectPath { address };
+    let path = ProjectPath { space: view.space().space, address };
     let page = issues_page(&view, &path, shown, cursor.as_deref()).await?;
     Ok(page_at(&ISSUES, &path, &(), &page))
 }

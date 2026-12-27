@@ -2,19 +2,18 @@
 //!
 //! | What | Where it is |
 //! | --- | --- |
-//! | The cookie of the web app (`session.rs`) | The browser of a person: `/s/<site>/<path>` |
-//! | A card token | The path of the card of a chat, which has no cookie: `/card/<token>/s/<site>/<path>` |
-//! | A download token | The link that an agent gives to a person: `/download/<token>` |
+//! | The cookie of the web app (`session.rs`) | The browser of a person: `/<space>/s/<site>/<path>` |
+//! | A card token | The path of the card of a chat, which has no cookie: `/<space>/card/<token>/s/<site>/<path>` |
+//! | A download token | The link that an agent gives to a person: `/<space>/download/<token>` |
 //!
-//! The first two are keys of a sign-in, and `Server::renew` says if one still works. They open a site of an archived
-//! project only while the person can read that project. A card token opens one site. A download token opens one MP4 file,
+//! The first two are keys of a sign-in, and `Server::enter` says if one still works. They open a site only while the person can
+//! read a project of the space that has it. A card token opens one site. A download token opens one MP4 file,
 //! for `DOWNLOAD`. The two tokens are signed: a JSON payload, which names its kind, and its HMAC-SHA256 with
 //! `TOKEN_SIGNING_SECRET`, each in base64url.
 
-use std::sync::Arc;
-
 use aula_cloud_contract::{CARD_FILE, CardFilePath, DOWNLOAD_LINK, DownloadLinkPath};
 use aula_cloud_store::exports::ExportId;
+use aula_cloud_store::projects::Project;
 use base64::Engine as _;
 use base64::prelude::BASE64_URL_SAFE_NO_PAD;
 use chrono::{DateTime, TimeDelta, Utc};
@@ -23,9 +22,10 @@ use serde::{Deserialize, Serialize};
 use sha2::Sha256;
 
 use crate::answer::Failure;
-use crate::levels::Reader;
+use crate::levels::{Entered, Member, Reader};
 use crate::server::Server;
-use crate::sign_in::{Person, Renewed};
+use crate::sign_in::Provider;
+use crate::spaces::Space;
 
 /// How long a download token works. It counts at the start of the request.
 pub const DOWNLOAD: TimeDelta = TimeDelta::minutes(15);
@@ -53,37 +53,54 @@ pub enum Download {
 pub enum Access {
     Open,
     Denied,
-    /// The issuer is down.
-    Unavailable,
+    /// The issuer is down: the text for the person.
+    Unavailable(String),
 }
 
-/// The URL of `path` of a site, for the card of a chat. The token is in the path, so each file of the
+/// The URL of `path` of a site, for the card of a chat of `member`. The token is in the path, so each file of the
 /// site has it.
-pub fn card_url(server: &Server, sign_in: i64, site: &str, path: &str) -> Result<String, Failure> {
+pub fn card_url(
+    server: &Server,
+    member: &Member,
+    site: &str,
+    path: &str,
+) -> Result<String, Failure> {
+    let (space, sign_in) = (member.space.address.to_string(), member.person.sign_in);
     let site = site.to_owned();
     let token = sign(server, &Claims::Card { site: site.clone(), sign_in })?;
-    let file = CARD_FILE.href(&CardFilePath { token, site, path: path.to_owned() });
+    let file = CARD_FILE.href(&CardFilePath { space, token, site, path: path.to_owned() });
     Ok(format!("{}{file}", server.settings.app_url.url))
 }
 
-/// The access of a card with `token` to `site`.
-pub async fn card(server: &Arc<Server>, token: &str, site: &str) -> Result<Access, Failure> {
+/// The access of a card with `token` to `site` in `space`.
+pub async fn card(
+    server: &Server,
+    space: Space,
+    token: &str,
+    site: &str,
+) -> Result<Access, Failure> {
     match signed(server, token)? {
         Some(Claims::Card { site: of, sign_in }) if of == site => {
-            access(server, server.renew(sign_in).await?, site, Person::in_chat).await
+            let provider = space.provider.clone();
+            let entered = server.enter(space, sign_in).await?;
+            access(server, entered, &provider, site, Member::in_chat).await
         }
         _ => Ok(Access::Denied),
     }
 }
 
-/// The URL of the MP4 file `id` for the chat of a person, with no sign-in. It works until `ends`.
+/// The URL of the MP4 file `id` of `project` for the chat of a person, with no sign-in. It works until `ends`.
 pub fn download_url(
     server: &Server,
+    project: &Project,
     id: &ExportId,
     ends: DateTime<Utc>,
 ) -> Result<String, Failure> {
     let claims = Claims::Download { file: id.as_str().to_owned(), ends: ends.timestamp() };
-    let link = DOWNLOAD_LINK.href(&DownloadLinkPath { token: sign(server, &claims)? });
+    let link = DOWNLOAD_LINK.href(&DownloadLinkPath {
+        space: project.space.to_string(),
+        token: sign(server, &claims)?,
+    });
     Ok(format!("{}{link}", server.settings.app_url.url))
 }
 
@@ -96,25 +113,19 @@ pub fn download(server: &Server, token: &str) -> Result<Download, Failure> {
     })
 }
 
-/// The access to `site` of the person of a key. `reader` says where the person watches. The project can be archived, and
+/// The access to `site` of the member of a key. `reader` says where the person watches. The project can be archived, and
 /// the level of the person can change, after the person got the key: each request asks for the two.
 pub async fn access(
     server: &Server,
-    person: Renewed,
+    entered: Entered,
+    provider: &Provider,
     site: &str,
-    reader: fn(&Person) -> Reader,
+    reader: fn(&Member) -> Reader,
 ) -> Result<Access, Failure> {
-    Ok(match person {
-        Renewed::Signed(person) => {
-            let archived = server.archived_site(site).await?;
-            if archived && !reader(&person).reads_archived() {
-                Access::Denied
-            } else {
-                Access::Open
-            }
-        }
-        Renewed::Ended => Access::Denied,
-        Renewed::Unavailable => Access::Unavailable,
+    Ok(match entered {
+        Entered::Member(member) if server.reads_site(site, &reader(&member)).await? => Access::Open,
+        Entered::Member(_) | Entered::Ended | Entered::NotMember => Access::Denied,
+        Entered::Unavailable => Access::Unavailable(provider.try_again()),
     })
 }
 

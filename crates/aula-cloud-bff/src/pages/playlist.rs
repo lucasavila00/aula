@@ -2,17 +2,17 @@
 //!
 //! | Page | The build |
 //! | --- | --- |
-//! | `/projects/<address>/playlists/<playlist>` | The published build |
-//! | `/projects/<address>/commit/<commit>/playlists/<playlist>` | The newest build of the commit that passed |
+//! | `/<space>/projects/<address>/playlists/<playlist>` | The published build |
+//! | `/<space>/projects/<address>/commit/<commit>/playlists/<playlist>` | The newest build of the commit that passed |
 //!
 //! Each link of a page goes to the same build as the page.
 
 use aula_cloud_contract::{
-    COMMIT_PLAYLIST, CommitPlaylistPath, PLAYLIST, PlaylistPath, PlaylistProps, Share, TopBarData,
-    VideoPlaylist, Visibility,
+    COMMIT_PLAYLIST, CommitPlaylistPath, PLAYLIST, PlaylistPath, PlaylistProps, ProjectPath, Share,
+    TopBarData, VideoPlaylist, Visibility,
 };
 use aula_cloud_s2s_contract::CommitId;
-use aula_cloud_store::projects::{Address, Project};
+use aula_cloud_store::projects::Project;
 use aula_cloud_store::records::{Build, ShownBuild};
 use aula_contract::{BuildPlaylist, BuildRoot, BuildSite};
 use aula_inertia::{Reply, Request, page_here};
@@ -20,7 +20,7 @@ use axum::http::HeaderMap;
 
 use super::drafts::draft_of;
 use super::listed::playlist_page;
-use super::view::{Passed, View, drafts_href, missing, page_head, project_href};
+use super::view::{Passed, View, drafts_href, missing, page_head, path_of, project_href};
 use super::{Visitor, WebApp};
 use crate::answer::Failure;
 use crate::server::Server;
@@ -33,8 +33,8 @@ pub async fn playlist(
     (): (),
 ) -> Result<PlaylistProps, Reply> {
     match visitor {
-        Visitor::Stranger(project) => {
-            let page = playlist_page(&app.server, &project, &path.playlist).await?;
+        Visitor::Stranger(space, project) => {
+            let page = playlist_page(&app.server, &space, &project, &path.playlist).await?;
             Err(page_here(&request, &page.ok_or_else(no_playlist)?, HeaderMap::new()))
         }
         Visitor::Person(view) => page(&view, &path.address, None, &path.playlist).await,
@@ -72,8 +72,8 @@ async fn page(
         return Err(no_playlist());
     }
     let videos = match commit {
-        Some(_) => view.server.commit_videos(&project.address, &shown, videos),
-        None => view.server.published_videos(&shown, videos),
+        Some(_) => view.server.commit_videos(&project, &shown, videos),
+        None => view.server.published_videos(&project, &shown, videos),
     };
     Ok(PlaylistProps {
         head: page_head(&[&playlist.title, &project.name]),
@@ -82,9 +82,7 @@ async fn page(
         description: playlist.description.clone(),
         share: match commit {
             Some(_) => None,
-            None => {
-                share_of_page(&view.server, &project, &playlist_href(&project.address, None, id))
-            }
+            None => share_of_page(&view.server, &project, &playlist_href(&project, None, id)),
         },
         videos,
     })
@@ -96,14 +94,14 @@ pub fn playlists(site: &BuildSite) -> &[BuildPlaylist] {
 }
 
 /// The link of a playlist of the build of `commit`, or of the published one when it is `None`.
-pub fn playlist_href(address: &Address, commit: Option<&CommitId>, playlist: &str) -> String {
-    let (address, playlist) = (address.to_string(), playlist.to_owned());
+pub fn playlist_href(project: &Project, commit: Option<&CommitId>, playlist: &str) -> String {
+    let (ProjectPath { space, address }, playlist) = (path_of(project), playlist.to_owned());
     match commit {
         Some(commit) => {
             let commit = commit.to_string();
-            COMMIT_PLAYLIST.href(&CommitPlaylistPath { address, commit, playlist }, &())
+            COMMIT_PLAYLIST.href(&CommitPlaylistPath { space, address, commit, playlist }, &())
         }
-        None => PLAYLIST.href(&PlaylistPath { address, playlist }, &()),
+        None => PLAYLIST.href(&PlaylistPath { space, address, playlist }, &()),
     }
 }
 
@@ -111,7 +109,7 @@ pub fn playlist_href(address: &Address, commit: Option<&CommitId>, playlist: &st
 /// or of the published one when it is `None`.
 pub fn playlist_of<'a>(
     site: &'a BuildSite,
-    address: &Address,
+    project: &Project,
     commit: Option<&CommitId>,
     video: &str,
 ) -> Option<(VideoPlaylist, &'a BuildPlaylist)> {
@@ -119,7 +117,7 @@ pub fn playlist_of<'a>(
         let at = playlist.videos.iter().position(|id| id == video)?;
         let shown = VideoPlaylist {
             title: playlist.title.clone(),
-            href: playlist_href(address, commit, &playlist.id),
+            href: playlist_href(project, commit, &playlist.id),
             position: at + 1,
             count: playlist.videos.len(),
         };
@@ -171,8 +169,8 @@ pub async fn bar_of(
         None => None,
     };
     let Some(draft) = draft else {
-        return Ok(view.bar_in_project(project, project_href(&project.address)));
+        return Ok(view.bar_in_project(project, project_href(project)));
     };
-    let bar = view.bar_in_project(project, drafts_href(&project.address));
+    let bar = view.bar_in_project(project, drafts_href(project));
     Ok(TopBarData { draft: Some(draft), ..bar })
 }

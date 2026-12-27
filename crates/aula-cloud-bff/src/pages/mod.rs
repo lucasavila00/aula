@@ -20,6 +20,7 @@ pub mod narration_urls;
 pub mod people;
 pub mod playlist;
 pub mod projects;
+pub mod spaces;
 #[cfg(test)]
 pub mod tests;
 pub mod video;
@@ -28,7 +29,7 @@ pub mod view;
 use std::sync::Arc;
 
 use aula_cloud_contract::{ErrorProps, LOGIN, PageHead};
-use aula_inertia::{App, Fault, Reply, away, failure};
+use aula_inertia::{App, Fault, Params, Reply, away, failure};
 use aula_site::escape_html;
 use axum::http::request::Parts;
 use axum::http::{HeaderMap, StatusCode};
@@ -38,41 +39,51 @@ use url::{Url, form_urlencoded};
 
 use self::view::{View, bar_below_projects, bar_of_stranger, page_head};
 use crate::answer::Failure;
-use crate::mcp;
+use crate::levels::Entered;
 use crate::server::Server;
-use crate::sign_in::Renewed;
+use crate::spaces::{Space, SpaceManager as _};
 
 /// The state of the handlers.
 #[derive(Clone)]
 pub struct WebApp {
     pub server: Arc<Server>,
-    /// The MCP server.
-    pub tools: mcp::Service,
 }
 
-/// Who asks for a page that a person with no sign-in can open. `T` is what the guard found for the stranger.
+/// Who asks for a page that a person with no sign-in can open. `T` is what the guard found for the stranger in the space.
 pub enum Visitor<T = ()> {
-    Stranger(T),
+    Stranger(Space, T),
     Person(View),
 }
 
 impl WebApp {
+    /// The space of the path of a request, or the answer when there is none.
+    pub async fn space(&self, params: &Params) -> Result<Space, Reply> {
+        let address = params.get("space").unwrap_or_default();
+        self.server.spaces.space(address).await?.ok_or_else(|| view::missing("not found"))
+    }
+
     /// The view of the person who asks. With no sign-in, the browser signs in and comes back: the answer does not say
     /// what is there.
-    pub async fn view(&self, request: &aula_inertia::Request) -> Result<View, Reply> {
-        self.visitor(request).await?.ok_or_else(|| self.sign_in(request))
+    pub async fn view(&self, space: Space, request: &aula_inertia::Request) -> Result<View, Reply> {
+        let sign_in = self.sign_in(&space, request);
+        self.visitor(space, request).await?.ok_or(sign_in)
     }
 
     /// The view of the person who asks, or `None` for a stranger. A handler does not call it: it gets what the guard
-    /// (`routes.rs`) gives.
-    pub async fn visitor(&self, request: &aula_inertia::Request) -> Result<Option<View>, Reply> {
-        match self.server.person(&request.headers).await? {
-            Renewed::Signed(person) => Ok(Some(View { server: self.server.clone(), person })),
-            Renewed::Unavailable => {
-                let reason = self.server.try_again().to_string();
-                Err(failure(StatusCode::SERVICE_UNAVAILABLE, reason))
+    /// (`routes.rs`) gives. For a person who is not in the space, the space does not exist.
+    pub async fn visitor(
+        &self,
+        space: Space,
+        request: &aula_inertia::Request,
+    ) -> Result<Option<View>, Reply> {
+        let provider = space.provider.clone();
+        match self.server.enter_with_cookie(space, &request.headers).await? {
+            Entered::Member(member) => Ok(Some(View { server: self.server.clone(), member })),
+            Entered::NotMember => Err(view::missing("not found")),
+            Entered::Unavailable => {
+                Err(failure(StatusCode::SERVICE_UNAVAILABLE, provider.try_again()))
             }
-            Renewed::Ended => Ok(None),
+            Entered::Ended => Ok(None),
         }
     }
 
@@ -91,11 +102,14 @@ impl WebApp {
         }
     }
 
-    /// The sign-in, and then the page of `request`.
-    pub fn sign_in(&self, request: &aula_inertia::Request) -> Reply {
+    /// The sign-in to `space`, and then the page of `request`.
+    pub fn sign_in(&self, space: &Space, request: &aula_inertia::Request) -> Reply {
         let mut query = form_urlencoded::Serializer::new(String::new());
         let query = query.append_pair("next", &request.page()).finish();
-        away(format!("{}?{query}", LOGIN.href(&())), HeaderMap::new())
+        away(
+            format!("{}?{query}", LOGIN.href(&view::path_of_space(&space.address))),
+            HeaderMap::new(),
+        )
     }
 }
 
@@ -137,9 +151,19 @@ impl App for WebApp {
     ) -> ErrorProps {
         // The page of an error is also for a stranger, for a person whom the guard did not let in, and for a person
         // whom the server cannot read.
-        let bar = match self.server.person(&request.headers).await {
-            Ok(Renewed::Signed(person)) => bar_below_projects(&self.server, &person),
-            _ => bar_of_stranger(&self.server),
+        let address = request.url.path().split('/').nth(1).unwrap_or_default();
+        let space = self.server.spaces.space(address).await.ok().flatten();
+        let entered = match &space {
+            Some(space) => {
+                self.server.enter_with_cookie(space.clone(), &request.headers).await.ok()
+            }
+            None => None,
+        };
+        let bar = match entered {
+            Some(Entered::Member(member)) => bar_below_projects(&self.server, &member),
+            // For a person who is not in the space, it does not exist.
+            Some(Entered::NotMember) => bar_of_stranger(&self.server, None),
+            _ => bar_of_stranger(&self.server, space.as_ref()),
         };
         // The bar has the home page.
         let back = request.sender().filter(|page| *page != bar.home);

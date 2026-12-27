@@ -1,4 +1,4 @@
-//! The player of one video of a public project in a page of another site: `<app>/embed/<link id>`.
+//! The player of one video of a public project in a page of another site: `<app>/<space>/embed/<link id>`.
 //!
 //! It is the lite player, the one of a card in a chat (`docs/contracts/build-play.md`). [`Server::opens`]
 //! (`strangers.rs`) gives it the video, and it loads the files that the link id opens.
@@ -8,6 +8,7 @@
 //! the player open a link in a new window, with no sandbox there: its link to the website of aula.
 
 use aula_cloud_contract::{EMBED, LinkFilePath, WATCH_FILE, WatchPath};
+use aula_cloud_store::projects::Project;
 use aula_contract::Start;
 use aula_site::escape_html;
 use axum::http::{HeaderName, HeaderValue, header};
@@ -18,6 +19,7 @@ use crate::media::put;
 use crate::players;
 use crate::server::Server;
 use crate::sites::Played;
+use crate::spaces::Space;
 use crate::strangers::Opened;
 
 const HEADERS: [(HeaderName, HeaderValue); 2] = [
@@ -34,13 +36,23 @@ const HEADERS: [(HeaderName, HeaderValue); 2] = [
     ),
 ];
 
-/// The page of `link_id`, or `None` when it is closed.
-pub async fn page(server: &Server, link_id: &str) -> Result<Option<Response>, Failure> {
-    let Some(Opened { hash, site, video, .. }) = server.opens(link_id).await? else {
+/// The page of `link_id` in `space`, or `None` when it is closed.
+pub async fn page(
+    server: &Server,
+    space: &Space,
+    link_id: &str,
+) -> Result<Option<Response>, Failure> {
+    let Some(Opened { project, hash, site, video }) = server.opens(&space.id, link_id).await?
+    else {
         return Ok(None);
     };
     let Played { aula, player } = server.played(&site, &video).await?;
-    let folder = LinkFilePath { link_id: link_id.to_owned(), site: hash, path: String::new() };
+    let folder = LinkFilePath {
+        space: project.space.to_string(),
+        link_id: link_id.to_owned(),
+        site: hash,
+        path: String::new(),
+    };
     let app = server.settings.app_url.url.clone();
     let start = Start {
         files: format!("{app}{}", WATCH_FILE.href(&folder)),
@@ -56,14 +68,14 @@ pub async fn page(server: &Server, link_id: &str) -> Result<Option<Response>, Fa
     Ok(Some(answer))
 }
 
-/// The code that shows the video of the link id `link_id` with the title `title` in a page of another site. The origin
+/// The code that shows the video of the link id `link_id` of `project` with the title `title` in a page of another site. The origin
 /// of the page is opaque, so each permission names all origins (`*`).
-pub fn code(server: &Server, link_id: &str, title: &str) -> String {
+pub fn code(server: &Server, project: &Project, link_id: &str, title: &str) -> String {
     format!(
         "<iframe src=\"{}{}\" style=\"width:100%;aspect-ratio:16/9;border:0\" \
          allow=\"autoplay *; fullscreen *\" allowfullscreen title=\"{}\"></iframe>",
         server.settings.app_url.url,
-        EMBED.href(&WatchPath { link_id: link_id.to_owned() }),
+        EMBED.href(&WatchPath { space: project.space.to_string(), link_id: link_id.to_owned() }),
         escape_html(title),
     )
 }

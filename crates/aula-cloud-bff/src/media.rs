@@ -23,11 +23,12 @@ use tokio_util::io::ReaderStream;
 use crate::answer::{Failure, SAME_ORIGIN, text};
 use crate::embed;
 use crate::grants::{self, Access};
+use crate::levels::Member;
 use crate::pages::WebApp;
 use crate::players;
 use crate::server::Server;
-use crate::sign_in::Person;
 use crate::sites::{Played, VideoFile};
+use crate::spaces::Space;
 use crate::strangers::OpenedFile;
 
 /// The headers of a file for anyone: a page of another origin can read it.
@@ -68,28 +69,33 @@ pub fn guard(path: &str, answer: &mut Response) {
 /// The player of the video of a link id, for a page of another site.
 pub async fn embed(
     app: WebApp,
-    (): (),
+    space: Space,
     _: Request,
-    WatchPath { link_id }: WatchPath,
+    WatchPath { link_id, .. }: WatchPath,
 ) -> Result<Response, Failure> {
-    Ok(embed::page(&app.server, &link_id).await?.unwrap_or_else(not_found))
+    Ok(embed::page(&app.server, &space, &link_id).await?.unwrap_or_else(not_found))
 }
 
 /// A file of a site, for anyone with the link id of one of its videos.
 pub async fn watch_file(
     app: WebApp,
-    (): (),
+    space: Space,
     request: Request,
-    LinkFilePath { link_id, site, path }: LinkFilePath,
+    LinkFilePath { space: address, link_id, site, path }: LinkFilePath,
 ) -> Result<Response, Failure> {
     if request.method() == Method::OPTIONS {
         return Ok(may_ask_range());
     }
     let (Parts { headers, .. }, _) = request.into_parts();
-    let opened = app.server.opens_file(&link_id, &site, &path).await?;
+    let opened = app.server.opens_file(&space.id, &link_id, &site, &path).await?;
     let mut answer = match opened {
         Some(OpenedFile::Page(played)) => {
-            let folder = WATCH_FILE.href(&LinkFilePath { link_id, site, path: String::new() });
+            let folder = WATCH_FILE.href(&LinkFilePath {
+                space: address,
+                link_id,
+                site,
+                path: String::new(),
+            });
             return video_page(&app.server, &folder, played).await;
         }
         Some(OpenedFile::File(file)) => {
@@ -117,20 +123,26 @@ pub async fn player_file(
 /// The page or a file of a video, for a browser that signed in to the app.
 pub async fn site_file(
     app: WebApp,
-    (): (),
+    space: Space,
     request: Request,
-    SiteFilePath { site, path }: SiteFilePath,
+    SiteFilePath { space: address, site, path }: SiteFilePath,
 ) -> Result<Response, Failure> {
     let (Parts { headers, .. }, _) = request.into_parts();
     let server = &app.server;
-    let person = server.person(&headers).await?;
-    let access = grants::access(server, person, &site, Person::in_web_app).await?;
+    let provider = space.provider.clone();
+    let entered = server.enter_with_cookie(space, &headers).await?;
+    let access = grants::access(server, entered, &provider, &site, Member::in_web_app).await?;
     if let (Access::Open, Some(video)) = (&access, page_of(&path)) {
         let Some(found) = server.site(&site).await? else { return Ok(not_found()) };
         let Some(of) = found.video(video) else { return Ok(not_found()) };
         let played = server.played(&found, of).await?;
         let path = format!("{video}/");
-        return video_page(server, &SITE_FILE.href(&SiteFilePath { site, path }), played).await;
+        return video_page(
+            server,
+            &SITE_FILE.href(&SiteFilePath { space: address, site, path }),
+            played,
+        )
+        .await;
     }
     with_access(server, &headers, &site, &path, access, "sign in to watch this video").await
 }
@@ -138,15 +150,15 @@ pub async fn site_file(
 /// A file of a video, for a card with a token.
 pub async fn card_file(
     app: WebApp,
-    (): (),
+    space: Space,
     request: Request,
-    CardFilePath { token, site, path }: CardFilePath,
+    CardFilePath { token, site, path, .. }: CardFilePath,
 ) -> Result<Response, Failure> {
     if request.method() == Method::OPTIONS {
         return Ok(may_ask_range());
     }
     let (Parts { headers, .. }, _) = request.into_parts();
-    let access = grants::card(&app.server, &token, &site).await?;
+    let access = grants::card(&app.server, space, &token, &site).await?;
     let denied = "this card link is not valid or has expired";
     let mut answer = with_access(&app.server, &headers, &site, &path, access, denied).await?;
     put(&mut answer, OPEN);
@@ -176,7 +188,7 @@ async fn with_access(
             }
         }
         Access::Denied => text(StatusCode::FORBIDDEN, denied),
-        Access::Unavailable => text(StatusCode::SERVICE_UNAVAILABLE, server.try_again()),
+        Access::Unavailable(why) => text(StatusCode::SERVICE_UNAVAILABLE, why),
     })
 }
 

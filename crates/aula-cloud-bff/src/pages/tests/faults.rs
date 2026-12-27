@@ -3,11 +3,11 @@
 use super::*;
 
 const SAID: &str = "aula-cloud failed: its log has the error";
-const FROM: &str = "http://app.test/projects/finance/drafts?a=1";
+const FROM: &str = "http://app.test/acme/projects/finance/drafts?a=1";
 
 /// The headers of a visit that a page of the app sends.
 const VISIT: [(&str, &str); 4] = [
-    ("cookie", "aula-session=ana"),
+    ("cookie", "aula-session-7d3bef4560e2a676=ana"),
     ("x-inertia", "true"),
     ("x-inertia-version", "1.10.0"),
     ("referer", FROM),
@@ -28,8 +28,8 @@ fn failed((status, page): (StatusCode, Value), url: &str, user: Option<&str>) {
     assert_eq!((&page["component"], &page["url"]), (&json!("Error"), &json!(url)));
     let props = &page["props"];
     assert_eq!((&props["status"], &props["message"]), (&json!(500), &json!(SAID)));
-    assert_eq!(props["back"], "/projects/finance/drafts?a=1");
-    assert_eq!((&props["bar"]["user"], &props["bar"]["home"]), (&json!(user), &json!("/")));
+    assert_eq!(props["back"], "/acme/projects/finance/drafts?a=1");
+    assert_eq!((&props["bar"]["user"], &props["bar"]["home"]), (&json!(user), &json!("/acme")));
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -39,7 +39,7 @@ async fn an_unexpected_error_gives_the_error_page() {
 
     // A page.
     install.sql("ALTER TABLE builds RENAME TO broken").await;
-    let path = "/projects/finance/builds";
+    let path = "/acme/projects/finance/builds";
     failed(read(install.send(path, &VISIT).await).await, path, Some(ANA));
     // A request that is no visit gets text.
     let (status, text) = read(install.send(path, &VISIT[..1]).await).await;
@@ -54,7 +54,7 @@ async fn an_unexpected_error_gives_the_error_page() {
              CREATE TRIGGER broken BEFORE INSERT ON projects FOR EACH ROW EXECUTE FUNCTION broken()",
         )
         .await;
-    let mut request = Request::post("/actions/project/create")
+    let mut request = Request::post("/acme/actions/project/create")
         .header(header::HOST, "app.test")
         .header(header::ORIGIN, "http://app.test")
         .header(header::CONTENT_TYPE, "application/json");
@@ -64,7 +64,7 @@ async fn an_unexpected_error_gives_the_error_page() {
     let body = json!({ "name": "Money", "address": "money" }).to_string();
     let request = request.body(Body::from(body)).unwrap();
     let answer = router(&install.server).oneshot(request).await.unwrap();
-    failed(read(answer).await, "/projects/finance/drafts?a=1", Some(ANA));
+    failed(read(answer).await, "/acme/projects/finance/drafts?a=1", Some(ANA));
 
     // The server cannot read the person: the page has no name.
     install.sql("ALTER TABLE sign_ins RENAME TO broken_sign_ins").await;

@@ -5,7 +5,7 @@ use aula_cloud_s2s_contract::Log;
 use super::*;
 
 const AGAIN: &str = "Try again after 30 seconds.";
-const REFS: &str = "/git/finance.git/info/refs?service=git-upload-pack";
+const REFS: &str = "/acme/git/finance.git/info/refs?service=git-upload-pack";
 
 /// The status and the text of the answer to a git client that sends `authorization`.
 async fn asks(server: &Arc<Server>, path: &str, authorization: &[&str]) -> (StatusCode, String) {
@@ -49,20 +49,24 @@ async fn git_needs_a_token_of_the_repository() {
     assert_eq!(status, StatusCode::OK);
     assert!(refs.contains(&format!("{commit} refs/heads/ana/bonds")), "{refs}");
 
-    let expired = "then run: git config http.http://app.test/git/.extraHeader";
+    let expired = "then run: git config http.http://app.test/acme/git/.extraHeader";
     for wrong in [&[][..], &["Bearer wrong"], &["Basic wrong"]] {
         refused(&asks(server, REFS, wrong).await, expired);
     }
     // A token of another project.
     assert!(install.create("other").await);
-    let other = "/git/other.git/info/refs?service=git-upload-pack";
+    let other = "/acme/git/other.git/info/refs?service=git-upload-pack";
     refused(&asks(server, other, &[token]).await, expired);
     // Two headers, and the two that a proxy joins.
     let two = "this request has two Authorization headers";
     refused(&asks(server, REFS, &[token, token]).await, two);
     refused(&asks(server, REFS, &[&format!("{token}, {token}")]).await, two);
 
-    for path in ["/git/finance.git/HEAD", "/git/finance.git/info/refs", "/git/../a.git/info/refs"] {
+    for path in [
+        "/acme/git/finance.git/HEAD",
+        "/acme/git/finance.git/info/refs",
+        "/acme/git/../a.git/info/refs",
+    ] {
         assert_eq!(asks(server, path, &[token]).await.0, StatusCode::NOT_FOUND, "{path}");
     }
 
@@ -95,7 +99,7 @@ async fn with_no_valid_token_each_address_gets_the_same_answer() {
 
     for service in ["git-upload-pack", "git-receive-pack"] {
         let answer = async |address: &str, authorization: &[&str]| {
-            let path = format!("/git/{address}.git/info/refs?service={service}");
+            let path = format!("/acme/git/{address}.git/info/refs?service={service}");
             let (status, text) = asks(server, &path, authorization).await;
             (status, text.replace(address, "address"))
         };
@@ -175,7 +179,7 @@ async fn with_no_git_build_server_what_needs_git_says_to_try_again() {
     assert!((&mut install.git_listens).await.unwrap_err().is_cancelled());
 
     refused(&asks(&install.server, REFS, &[&token]).await, AGAIN);
-    let (component, props) = install.page("/projects/finance/commits/ana/bonds").await;
+    let (component, props) = install.page("/acme/projects/finance/commits/ana/bonds").await;
     assert_eq!((&*component, &props["message"]), ("Error", &json!(AGAIN)));
     let publish =
         json!({ "address": "finance", "branch": "ana/bonds", "commit": commit, "base": null });
@@ -186,8 +190,8 @@ async fn with_no_git_build_server_what_needs_git_says_to_try_again() {
 
     // What needs only Postgres goes on.
     assert_eq!(install.get("/health").await.0, StatusCode::OK);
-    assert_eq!(install.page("/projects/finance/drafts").await.0, "Branches");
-    assert_eq!(install.page("/projects/finance/history").await.0, "History");
+    assert_eq!(install.page("/acme/projects/finance/drafts").await.0, "Branches");
+    assert_eq!(install.page("/acme/projects/finance/history").await.0, "History");
     let issues = install.tool("issues", json!({ "address": "finance" })).await;
     assert_ne!(issues["isError"], true, "{issues}");
 }

@@ -9,21 +9,20 @@
 //!
 //! | Who | Rows | What decides |
 //! | --- | --- | --- |
-//! | `PersonOrStranger` | The home page, and the action that shows another page of its projects | [`Server::listed_projects`]. With none, the home page is the same for each install. |
-//! | `PersonOrStrangerIfPublic` | `/v/<link id>` | [`Server::opens`] |
-//! | `CredentialHolder`, with `needs: Credential::LinkId` | `/embed/<link id>` and `/v/<link id>/<site>/<path>` | [`Server::opens`], and [`Server::opens_file`], which first asks it |
+//! | `PersonOrStranger` | The home page of a space, and the action that shows another page of its projects | [`Server::listed_projects`]. With none, the home page is the same for each install. |
+//! | `PersonOrStrangerIfPublic` | `/<space>/v/<link id>` | [`Server::opens`] |
+//! | `CredentialHolder`, with `needs: Credential::LinkId` | `/<space>/embed/<link id>` and `/<space>/v/<link id>/<site>/<path>` | [`Server::opens`], and [`Server::opens_file`], which first asks it |
 //! | `PersonOrStrangerIfListed` | The page of a project, and those of its playlists | [`Server::listed`] |
 //!
 //! All else is closed: each other page, each other action, a site by its hash, git and MCP. The guard gives their handlers
-//! a [`Person`](crate::sign_in::Person), which a stranger cannot make, or the handler checks its own credential.
+//! a [`Member`](crate::levels::Member), which a stranger cannot make, or the handler checks its own credential.
 //!
 //! Each closed page gives the sign-in, also for a link id or an address that does not exist: the answer does not say if there
-//! is a private video. `/embed/<link id>` and a file cannot sign in, so they give the same 404 for each reason.
+//! is a private video. `/<space>/embed/<link id>` and a file cannot sign in, so they give the same 404 for each reason.
 
 use aula_cloud_contract::Visibility;
-use aula_cloud_store::projects::{
-    Address, Owner, Project, ProjectId, Unarchived, VisibilityColumn,
-};
+use aula_cloud_store::projects::{Owner, Project, ProjectId, Unarchived};
+use aula_cloud_store::spaces::SpaceId;
 use aula_cloud_store::stored::SiteFile;
 use aula_contract::SiteVideo;
 
@@ -35,10 +34,7 @@ use crate::sites::{Played, VideoFile};
 
 /// The published video of a link id, for a stranger.
 pub struct Opened {
-    pub project: ProjectId,
-    /// The main address of the project.
-    pub address: Address,
-    pub visibility: Visibility,
+    pub project: Project,
     /// The hash of the site of the published version of now.
     pub hash: String,
     pub site: SiteFile,
@@ -55,28 +51,37 @@ pub enum OpenedFile {
 }
 
 impl Server {
-    /// The video of `link_id`, when its project is public and not archived, and its published version of now has the
-    /// video.
-    pub async fn opens(&self, link_id: &str) -> Result<Option<Opened>, Failure> {
-        let row = sqlx::query!(
-            r#"SELECT p.id AS "project: ProjectId", p.visibility AS "visibility: VisibilityColumn",
-                 a.address AS "address: Address"
-               FROM link_ids l
-               JOIN projects p ON p.id = l.project
-               JOIN project_addresses a ON a.project = l.project AND a.main
-               WHERE l.link_id = $1 AND p.visibility <> 'private' AND p.archived_at IS NULL"#,
-            link_id,
-        );
-        let Some(row) = row.fetch_optional(&self.store.database).await? else { return Ok(None) };
-        let published = self.video_of_link(&row.project, link_id).await?;
+    /// The video of `link_id` in `space`, when its project is public and not archived, and its published version of now has
+    /// the video.
+    pub async fn opens(&self, space: &SpaceId, link_id: &str) -> Result<Option<Opened>, Failure> {
+        let Some(project) = self.project_of_link(space, link_id).await? else { return Ok(None) };
+        let project = self.store.unarchived_now(&project).await?.map(Unarchived::into_inner);
+        let Some(project) = project.filter(|project| project.visibility != Visibility::Private)
+        else {
+            return Ok(None);
+        };
+        let published = self.video_of_link(&project.id, link_id).await?;
         Ok(published.map(|(Passed { id, site, .. }, video)| Opened {
-            project: row.project,
-            address: row.address,
-            visibility: row.visibility.into(),
+            project,
             hash: id,
             site,
             video,
         }))
+    }
+
+    /// The project of `space` that has `link_id`.
+    pub async fn project_of_link(
+        &self,
+        space: &SpaceId,
+        link_id: &str,
+    ) -> sqlx::Result<Option<ProjectId>> {
+        sqlx::query_scalar!(
+            r#"SELECT project AS "project: ProjectId" FROM link_ids WHERE space = $1 AND link_id = $2"#,
+            space.key(),
+            link_id,
+        )
+        .fetch_optional(&self.store.database)
+        .await
     }
 
     /// The video of `link_id` in the published version of now, with its site.
@@ -90,18 +95,21 @@ impl Server {
         Ok(video.map(|video| (published, video)))
     }
 
-    /// The project at `address`, when anyone can open its page: it is listed and not archived.
-    pub async fn listed(&self, address: &str) -> sqlx::Result<Option<Project>> {
-        let project =
-            self.store.owner(address).await?.and_then(Owner::open).map(Unarchived::into_inner);
+    /// The project at `address` in `space`, when anyone can open its page: it is listed and not archived.
+    pub async fn listed(&self, space: &SpaceId, address: &str) -> sqlx::Result<Option<Project>> {
+        let owner = self.store.owner(space, address).await?;
+        let project = owner.and_then(Owner::open).map(Unarchived::into_inner);
         Ok(project.filter(|project| project.visibility == Visibility::PublicListed))
     }
 
-    /// The projects that the home page of a stranger shows: those that are listed, are not archived and have a
+    /// The projects of `space` that its home page shows to a stranger: those that are listed, are not archived and have a
     /// published video, each with its published version. They are in the order of their main addresses.
-    pub async fn listed_projects(&self) -> Result<Vec<(Project, Passed)>, Failure> {
+    pub async fn listed_projects(
+        &self,
+        space: &SpaceId,
+    ) -> Result<Vec<(Project, Passed)>, Failure> {
         let mut listed = Vec::new();
-        for project in self.unarchived_projects().await? {
+        for project in self.unarchived_projects(space).await? {
             if project.visibility != Visibility::PublicListed {
                 continue;
             }
@@ -113,18 +121,20 @@ impl Server {
         Ok(listed)
     }
 
-    /// What `link_id` opens at `path` of the site `site`: the page of its video, or a file of the video by its name. `path` has no
+    /// What `link_id` of `space` opens at `path` of the site `site`: the page of its video, or a file of the video by its name. `path` has no
     /// `%`.
     ///
     /// The site can be that of each published version that has the video, so a person who watches during a publish
     /// continues to the end.
     pub async fn opens_file(
         &self,
+        space: &SpaceId,
         link_id: &str,
         site: &str,
         path: &str,
     ) -> Result<Option<OpenedFile>, Failure> {
-        let Some(Opened { project, hash, site: of_now, video, .. }) = self.opens(link_id).await?
+        let Some(Opened { project, hash, site: of_now, video, .. }) =
+            self.opens(space, link_id).await?
         else {
             return Ok(None);
         };
@@ -134,7 +144,7 @@ impl Server {
                  WHERE site = $1 AND project = $2
                ) AS "was!""#,
             site,
-            project.key(),
+            project.id.key(),
         );
         if !was_published.fetch_one(&self.store.database).await? {
             return Ok(None);

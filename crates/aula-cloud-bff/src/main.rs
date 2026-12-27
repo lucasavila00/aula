@@ -115,6 +115,7 @@ mod session;
 mod settings;
 mod sign_in;
 mod sites;
+mod spaces;
 mod strangers;
 mod threads;
 mod undo;

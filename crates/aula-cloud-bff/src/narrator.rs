@@ -13,23 +13,30 @@ use crate::answer::{Failure, text};
 use crate::pages::WebApp;
 use crate::server::Server;
 use crate::session::id_of;
+use crate::spaces::Space;
 
 impl Server {
-    /// The id of the narration URL with `secret`, or the answer when it does not work. It writes the time of the use.
-    async fn use_narration_url(&self, secret: &str) -> Result<Result<i64, Response>, Failure> {
+    /// The id of the narration URL of `space` with `secret`, or the answer when it does not work. It writes the time of the use.
+    async fn use_narration_url(
+        &self,
+        space: &Space,
+        secret: &str,
+    ) -> Result<Result<i64, Response>, Failure> {
         let hash = id_of(secret);
         let used = sqlx::query_scalar!(
             "UPDATE narration_urls SET used_at = now()
-             WHERE secret_hash = $1 AND expired_at IS NULL AND expires_at > now() RETURNING id",
+             WHERE secret_hash = $1 AND space = $2 AND expired_at IS NULL AND expires_at > now() RETURNING id",
             hash,
+            space.id.key(),
         );
         if let Some(id) = used.fetch_optional(&self.store.database).await? {
             return Ok(Ok(id));
         }
         let expired = sqlx::query_scalar!(
             r#"SELECT COALESCE(expired_at, expires_at) AS "expired!" FROM narration_urls
-               WHERE secret_hash = $1"#,
+               WHERE secret_hash = $1 AND space = $2"#,
             hash,
+            space.id.key(),
         );
         let expired = expired.fetch_optional(&self.store.database).await?;
         Ok(Err(match expired {
@@ -49,28 +56,28 @@ impl Server {
     }
 }
 
-/// `/speech/<secret>/voices`.
+/// `/<space>/speech/<secret>/voices`.
 pub async fn voices(
-    WebApp { server, .. }: WebApp,
-    (): (),
+    WebApp { server }: WebApp,
+    space: Space,
     _: Request,
-    NarrationPath { secret }: NarrationPath,
+    NarrationPath { secret, .. }: NarrationPath,
 ) -> Result<Response, Failure> {
-    if let Err(refused) = server.use_narration_url(&secret).await? {
+    if let Err(refused) = server.use_narration_url(&space, &secret).await? {
         return Ok(refused);
     }
     let answer = server.git.ask_speech(AskSpeech::Voices).await?;
     Ok(answered("application/json", answer).map(Body::from))
 }
 
-/// `/speech/<secret>/speech`. The body of another type than JSON gets 415.
+/// `/<space>/speech/<secret>/speech`. The body of another type than JSON gets 415.
 pub async fn speech(
-    WebApp { server, .. }: WebApp,
-    (): (),
+    WebApp { server }: WebApp,
+    space: Space,
     request: Request,
-    NarrationPath { secret }: NarrationPath,
+    NarrationPath { secret, .. }: NarrationPath,
 ) -> Result<Response, Failure> {
-    let narration_url = match server.use_narration_url(&secret).await? {
+    let narration_url = match server.use_narration_url(&space, &secret).await? {
         Ok(id) => id,
         Err(refused) => return Ok(refused),
     };

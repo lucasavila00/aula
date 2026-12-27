@@ -453,14 +453,14 @@ impl Server {
     /// version. `Err` says why the cursor is wrong.
     pub async fn issues_of_project(
         &self,
-        project: &ProjectId,
+        project: &Project,
         site: Option<&SiteFile>,
         view: IssueView,
         cursor: Option<&str>,
     ) -> Result<Result<Page<ListedIssue>, String>, Failure> {
         let total = match view {
-            IssueView::Open => self.open_issue_count(project).await?,
-            IssueView::Closed => self.closed_issue_count(project, None).await?,
+            IssueView::Open => self.open_issue_count(&project.id).await?,
+            IssueView::Closed => self.closed_issue_count(&project.id, None).await?,
         };
         let page = match page(cursor, ISSUES_OF_PAGE, total, |_| Vec::new()) {
             Ok(page) => page,
@@ -471,12 +471,12 @@ impl Server {
                 let rows = issues!(
                     "WHERE project = $1 AND closed_at IS NULL AND archived_at IS NULL
                      ORDER BY created_at DESC, id LIMIT $2 OFFSET $3",
-                    project.key(),
+                    project.id.key(),
                     i64::try_from(page.size)?,
                     i64::try_from(page.start)?,
                 );
                 let rows = rows.fetch_all(&self.store.database).await?;
-                let mut drafts = self.closing_drafts(project, &rows).await?;
+                let mut drafts = self.closing_drafts(&project.id, &rows).await?;
                 let open = rows.into_iter().map(|row| {
                     let drafts = drafts.remove(&row.id).unwrap_or_default();
                     (row, IssueState::Open { drafts })
@@ -484,7 +484,7 @@ impl Server {
                 open.unzip()
             }
             IssueView::Closed => {
-                let rows = self.closed_rows(project, None, &page).await?.into_iter();
+                let rows = self.closed_rows(&project.id, None, &page).await?.into_iter();
                 rows.map(|Closed { row, answer, time }| (row, IssueState::Closed { answer, time }))
                     .unzip()
             }
@@ -499,7 +499,7 @@ impl Server {
                 (None, _) => IssueAt::NoVideo,
                 (Some(_), None) => IssueAt::NoSentence,
                 (Some(video), Some(IssuePlace { chapter, number, seconds })) => IssueAt::Sentence {
-                    link: video_at(&watch_href(&video.link_id), &chapter, Some(number)),
+                    link: video_at(&watch_href(project, &video.link_id), &chapter, Some(number)),
                     seconds,
                 },
             };
@@ -667,7 +667,7 @@ impl Server {
             site?;
             let video = draft.get(&row.video);
             let at = |video: &SnapshotVideo, place: Place| {
-                let page = self.commit_link(&project.address, commit.as_str(), &video.id);
+                let page = self.commit_link(project, commit.as_str(), &video.id);
                 let chapter = video.chapters[place.chapter].id.clone();
                 (video_at(&page, &chapter, Some(place.number)), chapter, place.number)
             };

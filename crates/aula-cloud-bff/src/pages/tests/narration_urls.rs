@@ -2,8 +2,8 @@
 
 use super::*;
 
-const ONLY_ADMIN: &str = "Only an admin can make a narration URL, because its use can cost money. You are not an admin of this install, and there is no other way to get one. Stop here and tell the person: ask an admin for a narration URL, or ask an admin to export the video.";
-const START: &str = "http://app.test/speech/";
+const ONLY_ADMIN: &str = "Only an admin can make a narration URL, because its use can cost money. You are not an admin of this space, and there is no other way to get one. Stop here and tell the person: ask an admin for a narration URL, or ask an admin to export the video.";
+const START: &str = "http://app.test/acme/speech/";
 
 fn text_of(answer: &Value) -> &str {
     answer["content"][0]["text"].as_str().unwrap()
@@ -36,7 +36,7 @@ impl Install {
     /// The list of the tool, which is the list of the page too.
     async fn urls(&self) -> Value {
         let listed = self.tool("narration_urls", json!({})).await;
-        let (component, props) = self.page("/narration-urls").await;
+        let (component, props) = self.page("/acme/narration-urls").await;
         assert_eq!(component, "NarrationUrls");
         assert_eq!(listed["structuredContent"]["urls"], props["urls"]);
         props["urls"].clone()
@@ -44,7 +44,7 @@ impl Install {
 
     /// The texts of the page of the activity of `person`.
     async fn done(&self, person: &str) -> Vec<String> {
-        let (_, props) = self.page_of(person, "/activity").await;
+        let (_, props) = self.page_of(person, "/acme/activity").await;
         let items = props["activity"]["items"].as_array().unwrap();
         items.iter().map(|item| item["text"].as_str().unwrap().to_owned()).collect()
     }
@@ -82,7 +82,7 @@ async fn only_an_admin_makes_lists_and_expires_a_narration_url() {
     ] {
         install.refuses("bruno", tool, input, ONLY_ADMIN).await;
     }
-    let (component, props) = install.page_of("bruno", "/narration-urls").await;
+    let (component, props) = install.page_of("bruno", "/acme/narration-urls").await;
     let said = (&*component, &props["status"], &props["message"]);
     let why = json!("Only an admin can see the narration URLs.");
     assert_eq!(said, ("Error", &json!(403), &why));
@@ -145,7 +145,7 @@ async fn only_an_admin_makes_lists_and_expires_a_narration_url() {
     .unwrap();
     let stored = stored.join("\n");
     assert!(stored.contains(&format!("{:x}", Sha256::digest(&secret))), "{stored}");
-    let (_, activity) = install.page("/activity").await;
+    let (_, activity) = install.page("/acme/activity").await;
     for text in [stored, install.urls().await.to_string(), activity.to_string()] {
         assert!(!text.contains(&secret), "{text}");
     }
@@ -166,7 +166,7 @@ async fn the_narration_urls_are_in_pages() {
     assert_eq!(names(&first), newest);
     let next = json!({ "cursor": first["nextCursor"] });
     let (_, page) = install.act("narration-urls/show", next.clone()).await;
-    assert_eq!(page["url"], "/narration-urls");
+    assert_eq!(page["url"], "/acme/narration-urls");
     let second = &page["props"]["urls"];
     assert_eq!(names(second), ["URL 2", "URL 1"]);
     let listed = install.tool("narration_urls", next).await;

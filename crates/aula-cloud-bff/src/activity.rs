@@ -9,12 +9,12 @@ use sqlx::types::Json;
 
 use crate::answer::Failure;
 use crate::exports::size_text;
+use crate::levels::Member;
 use crate::pages::downloads::download_href;
 use crate::pages::drafts::draft_href;
 use crate::pages::view::project_href;
 use crate::paging::{Asked, asked, page_after};
 use crate::server::Server;
-use crate::sign_in::Person;
 
 /// The most rows that the page shows at a time.
 const ROWS_OF_PAGE: usize = 10;
@@ -157,16 +157,16 @@ fn duration_text(seconds: i64) -> String {
 }
 
 impl Server {
-    /// The page at `cursor` of the actions that `person` can see, newest first, or why there is none. The same
+    /// The page at `cursor` of the actions in the space of `member` that the person can see, newest first, or why there is none. The same
     /// action many times in a row, such as the pushes of an agent to its draft, is one row for each day. A row has
     /// a link only to a project that the person can read.
     pub async fn activity(
         &self,
         cursor: Option<&str>,
-        person: &Person,
+        member: &Member,
     ) -> Result<Result<PageAfter<ActivityRow>, String>, Failure> {
         // Only an admin sees an action of no project.
-        let all = person.allow(Right::NarrationUrls).is_ok();
+        let all = member.allow(Right::NarrationUrls).is_ok();
         let after = match asked::<i64>(cursor) {
             Ok(Asked::First) => None,
             Ok(Asked::After(row)) => Some(row),
@@ -175,13 +175,14 @@ impl Server {
                 sqlx::query_scalar!(
                     r#"WITH actions AS (
                          SELECT id, ((at AT TIME ZONE 'UTC')::DATE, platform, person, action) AS same
-                         FROM activity WHERE id >= $1 AND ($3 OR project IS NOT NULL)
+                         FROM activity WHERE space = $4 AND id >= $1 AND ($3 OR project IS NOT NULL)
                        ), pairs AS (SELECT *, LAG(same) OVER (ORDER BY id) AS before FROM actions)
                        SELECT id FROM pairs WHERE id > $1 AND same IS DISTINCT FROM before
                        ORDER BY id LIMIT 1 OFFSET $2"#,
                     row,
                     i64::try_from(ROWS_OF_PAGE)?,
                     all,
+                    member.space.id.key(),
                 )
                 .fetch_optional(&self.store.database)
                 .await?
@@ -193,7 +194,7 @@ impl Server {
         let rows = sqlx::query!(
             r#"WITH actions AS (
                  SELECT id, ((at AT TIME ZONE 'UTC')::DATE, platform, person, action) AS same
-                 FROM activity WHERE ($1::BIGINT IS NULL OR id < $1) AND ($3 OR project IS NOT NULL)
+                 FROM activity WHERE space = $4 AND ($1::BIGINT IS NULL OR id < $1) AND ($3 OR project IS NOT NULL)
                ), pairs AS (SELECT *, LAG(same) OVER (ORDER BY id) AS before FROM actions),
                runs AS (
                  SELECT id, COUNT(*) FILTER (WHERE same IS DISTINCT FROM before) OVER (ORDER BY id) AS run FROM pairs
@@ -206,11 +207,12 @@ impl Server {
             after,
             i64::try_from(ROWS_OF_PAGE + 1)?,
             all,
+            member.space.id.key(),
         )
         .fetch_all(&self.store.database)
         .await?;
         let page = page_after(rows, ROWS_OF_PAGE, after.as_ref(), |row| row.first);
-        let projects = self.readable_projects(person.in_web_app()).await?;
+        let projects = self.readable_projects(&member.in_web_app()).await?;
         let mut items = Vec::new();
         for row in page.items {
             let Json(action) = row.action;
@@ -257,15 +259,15 @@ impl Server {
             return Ok(None);
         };
         let video = match target {
-            Target::Project => return Ok(Some(project_href(&project.address))),
-            Target::Draft(branch) => return Ok(Some(draft_href(&project.address, branch))),
-            Target::Export(id) => return Ok(Some(download_href(&project.address, id))),
+            Target::Project => return Ok(Some(project_href(project))),
+            Target::Draft(branch) => return Ok(Some(draft_href(project, branch))),
+            Target::Export(id) => return Ok(Some(download_href(project, id))),
             Target::Video(video) => video,
         };
         // A later version can remove the video.
         let published = self.published(&project.id).await?;
         let video = published.as_ref().and_then(|published| published.site.video(video));
-        Ok(video.map(|video| self.watch_link(&video.link_id)))
+        Ok(video.map(|video| self.watch_link(project, &video.link_id)))
     }
 }
 

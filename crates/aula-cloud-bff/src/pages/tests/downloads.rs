@@ -9,7 +9,7 @@ use crate::grants::{card_url, download_url};
 
 const SEE: StatusCode = StatusCode::SEE_OTHER;
 const NO_4K: &str = "aula-cloud does not export 4K. Run `aula export` on your computer. For a cloud voice, it needs a narration URL: only an admin can make one.";
-const DOWNLOADS: &str = "/projects/finance/downloads";
+const DOWNLOADS: &str = "/acme/projects/finance/downloads";
 
 fn text(answer: &Value) -> &str {
     answer["content"][0]["text"].as_str().unwrap()
@@ -64,7 +64,7 @@ impl Install {
     }
 
     async fn newest_action(&self) -> Value {
-        let (_, props) = self.page("/activity").await;
+        let (_, props) = self.page("/acme/activity").await;
         props["activity"]["items"][0].clone()
     }
 }
@@ -125,7 +125,7 @@ async fn an_agent_asks_for_a_file_and_a_person_downloads_it() {
         "ready, 84 MB: {of}. Give this link to the person in the chat. It downloads the file with no sign-in, and works for 15 minutes. For a new link, {call}: the file is there until 2255-01-03 10:00 UTC."
     );
     assert_eq!(ready, says);
-    assert!(link.starts_with("http://app.test/download/"), "{link}");
+    assert!(link.starts_with("http://app.test/acme/download/"), "{link}");
     let ready = json!({
         "kind": "ready", "size": "84 MB", "until": "2255-01-03T10:00:00.000Z",
         "href": format!("{DOWNLOADS}/{id}"),
@@ -136,7 +136,7 @@ async fn an_agent_asks_for_a_file_and_a_person_downloads_it() {
 
     // Another person downloads it.
     install.sign_in("bruno").await;
-    let headers = [("cookie", "aula-session=bruno")];
+    let headers = [("cookie", "aula-session-7d3bef4560e2a676=bruno")];
     let film = install.send(&format!("{DOWNLOADS}/{id}"), &headers).await;
     assert_eq!(film.status(), StatusCode::OK);
     assert_eq!(film.headers()["content-type"], "video/mp4");
@@ -202,9 +202,10 @@ async fn the_link_of_the_agent_downloads_the_file_with_no_sign_in() {
 
     // A changed token, a part of it, the token of a card, and the token of a file in the path of a card.
     let not_valid = "This link is not valid. Ask for a new one in the chat.\n";
-    let token = path.strip_prefix("/download/").unwrap();
-    let card = card_url(&install.server, 1, &finance.site, "bonds/").unwrap();
-    let card = card.split('/').nth(4).unwrap();
+    let token = path.strip_prefix("/acme/download/").unwrap();
+    let card = card_url(&install.server, &*install.server.member(1).await, &finance.site, "bonds/")
+        .unwrap();
+    let card = card.split('/').nth(5).unwrap();
     let (claims, signature) = token.split_once('.').unwrap();
     let (of_card, _) = card.split_once('.').unwrap();
     for wrong in [
@@ -214,10 +215,10 @@ async fn the_link_of_the_agent_downloads_the_file_with_no_sign_in() {
         format!("{}.{signature}", claims.to_lowercase()),
         card.to_owned(),
     ] {
-        let (status, bytes, _) = get(&format!("/download/{wrong}"), &[]).await;
+        let (status, bytes, _) = get(&format!("/acme/download/{wrong}"), &[]).await;
         assert_eq!((status, &*bytes), (StatusCode::NOT_FOUND, not_valid), "{wrong}");
     }
-    let in_card = get(&format!("/card/{token}/s/{}/bonds/a", finance.site), &[]).await;
+    let in_card = get(&format!("/acme/card/{token}/s/{}/bonds/a", finance.site), &[]).await;
     assert_eq!(in_card.0, StatusCode::FORBIDDEN);
 
     // A link after its end, and the link of a file that is expired.
@@ -226,7 +227,8 @@ async fn the_link_of_the_agent_downloads_the_file_with_no_sign_in() {
         .fetch_one(&install.server.store.database)
         .await
         .unwrap();
-    let late = download_url(&install.server, &file, Utc::now()).unwrap();
+    let late = download_url(&install.server, &*install.project("finance").await, &file, Utc::now())
+        .unwrap();
     let (status, bytes, _) = get(late.strip_prefix("http://app.test").unwrap(), &[]).await;
     assert_eq!((status, &*bytes), (StatusCode::GONE, ended));
     // The new link is of the same file.
@@ -306,9 +308,9 @@ async fn a_request_that_is_wrong_makes_no_file() {
     assert_eq!(ids(install.files("?video=loans").await), Vec::<String>::new());
     assert_eq!(ids(install.files(&format!("?file={first}")).await), [&*first]);
     // The project of a file is a part of its link.
-    let (_, props) = install.page("/projects/empty/downloads").await;
+    let (_, props) = install.page("/acme/projects/empty/downloads").await;
     assert_eq!(props["downloads"]["items"], json!([]));
-    let of_other = install.get(&format!("/projects/empty/downloads/{first}")).await;
+    let of_other = install.get(&format!("/acme/projects/empty/downloads/{first}")).await;
     assert_eq!(of_other.0, StatusCode::NOT_FOUND);
 }
 
