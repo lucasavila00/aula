@@ -114,7 +114,7 @@ mod tests {
             (speech, "", "missing field `speech`"),
             (speech, "\"speech\": { \"maxGigabytes\": 10 },", "missing field `unusedDays`"),
             (speech, "\"speech\": { \"unusedDays\": 90 },", "missing field `maxGigabytes`"),
-            ("\"times\"", "\"other\"", "unknown field `other`"),
+            ("\"measured\"", "\"other\"", "unknown field `other`"),
             ("\"cdnUrl\"", "// \"cdnUrl\"", "missing field `cdnUrl`"),
             ("\"npmRegistryUrl\"", "// \"npmRegistryUrl\"", "missing field `npmRegistryUrl`"),
             (
