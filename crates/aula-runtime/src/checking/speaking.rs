@@ -205,7 +205,7 @@ mod tests {
     use std::fs::{self, File, FileTimes};
     use std::time::{Duration, SystemTime};
 
-    use aula_results::{clean, storage};
+    use aula_results::{BUILT_IN, clean, storage};
 
     use super::*;
     use crate::Disk;
@@ -223,7 +223,8 @@ mod tests {
         let cache = SpeechCache { files: Arc::new(Disk::default()), folder };
         assert!(cache.has("found").unwrap());
         assert!(!cache.has("none").unwrap());
-        clean(&storage(asset_cache.path()), SystemTime::now(), &aula_results::Disk).unwrap();
+        clean(&storage(asset_cache.path(), &BUILT_IN), SystemTime::now(), &aula_results::Disk)
+            .unwrap();
         assert!(cache.folder.join("found").exists());
         assert!(!cache.folder.join("other").exists());
     }

@@ -17,7 +17,7 @@ use aula_runtime::{Kept, RunStop, asset_cache};
 
 use crate::commands::{Commands, Writer, answer};
 use crate::log::Log;
-use crate::{machine, system};
+use crate::{Config, machine, system};
 
 /// The stack of the thread of a command: more than V8 uses of it (1 MB).
 const STACK: usize = 4 << 20;
@@ -250,16 +250,20 @@ fn accept(shared: &Arc<Shared>, listener: &UnixListener) {
 }
 
 /// Cleans the results in the asset cache `cache` now and then every 10 minutes, on a thread of its own, from the first command
-/// that uses it until the end of the process.
-fn keep_clean(shared: &Arc<Shared>, cache: PathBuf) {
+/// that uses it until the end of the process. `config` is the settings file of the person.
+fn keep_clean(shared: &Arc<Shared>, cache: PathBuf, config: PathBuf) {
     if !shared.cleaned.lock().unwrap_or_else(PoisonError::into_inner).insert(cache.clone()) {
         return;
     }
     let of_job = Arc::clone(shared);
     let started = thread::Builder::new().spawn(move || {
-        let storage = storage(&cache);
         loop {
-            if let Err(error) = clean(&storage, (of_job.daemon.now)(), &Disk) {
+            // With a wrong file, it removes nothing: the person can want to keep more than the limits of aula do.
+            let cleaned = Config::read(&config).and_then(|config| {
+                let storage = storage(&cache, &config.cache.or_built_in());
+                clean(&storage, (of_job.daemon.now)(), &Disk)
+            });
+            if let Err(error) = cleaned {
                 of_job.log.line(&format!("the cleaning of the asset cache: {error}"));
             }
             thread::sleep(EVERY);
@@ -317,7 +321,8 @@ fn command(shared: &Arc<Shared>, client: Client, run: Run) -> io::Result<()> {
         state.running.insert(number, entry);
         number
     };
-    keep_clean(shared, asset_cache(&run.home, &run.variables));
+    let config = Config::path(&run.home, &run.variables);
+    keep_clean(shared, asset_cache(&run.home, &run.variables), config);
     let start = Instant::now();
     shared.log.line(&format!("run {number}: {}: aula {}", run.cwd, run.args.join(" ")));
     let watched = stop.clone();

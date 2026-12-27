@@ -77,6 +77,7 @@ resvg = { version = "0.50", default-features = false }
 # Opus, in Rust: the final sounds (crates/aula-stage/src/sound.rs). It uses no vector instructions of a CPU, so each CPU gives
 # the same bytes. Another version can give other bytes for the same samples.
 kodecs-opus = "=0.3.1"
+jsonc-parser = { version = "0.34", features = ["serde"] }
 rustybuzz = "0.20"
 serde_json = "1"
 sha2 = "0.10"

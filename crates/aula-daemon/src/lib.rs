@@ -46,11 +46,18 @@
 //!
 //! `ffmpeg` is the one on the `PATH` of the client.
 //!
+//! ## The settings of the computer
+//!
+//! `Config` (`src/config.rs`) reads `~/.config/aula/config.jsonc`, and no other code does: a new setting of the computer goes
+//! there. The `aula` command reads the file at its start, and stops when it is wrong. The daemon reads it before each cleaning, so
+//! a change needs no restart.
+//!
 //! ## The log
 //!
 //! Each line has the time in UTC. The log is also the stderr of the process, so it has what V8 and a panic write.
 
 mod commands;
+mod config;
 mod log;
 pub mod machine;
 mod permissions;
@@ -60,6 +67,7 @@ mod system;
 mod watch;
 
 pub use commands::Commands;
+pub use config::Config;
 pub use permissions::Permissions;
 pub use serve::Daemon;
 pub use watch::{Limits, SANDBOX, watch};

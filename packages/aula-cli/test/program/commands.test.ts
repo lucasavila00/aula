@@ -361,3 +361,46 @@ test(
     });
   },
 );
+
+test("a wrong settings file of the computer stops a command", { timeout: 10_000, tags: "program" }, async () => {
+  await using good = await project("good");
+  const file = good.at("config/aula/config.jsonc");
+  await fs.mkdir(path.dirname(file), { recursive: true });
+  const run = async (text: string, ...args: string[]) => {
+    await fs.writeFile(file, text);
+    const env = { ...NO_PROGRAMS, XDG_CONFIG_HOME: good.at("config") };
+    return await aula(args, { cwd: good.cwd, out: good.out, input: "", env });
+  };
+  const speech = (limit: string) => `{ "cache": { "speech": ${limit} } }`;
+  const errors = [
+    "{",
+    '{ "caches": {} }',
+    '{ "cache": { "music": {} } }',
+    speech('{ "maxGigabytes": 20 }'),
+    speech('{ "maxGigabytes": 0, "unusedDays": 90 }'),
+    speech('{ "maxGigabytes": 20, "unusedDays": 2 }'),
+  ];
+  const said: string[] = [];
+  for (const text of errors) {
+    const { code, stdout, stderr } = await run(text, "check", "1");
+    expect([code, stdout]).toEqual([1, ""]);
+    said.push(stderr.replaceAll(file, "<file>"));
+  }
+  expect(said.join("")).toMatchInlineSnapshot(`
+    "error: the settings file <file> is wrong: Unterminated object on line 1 column 2
+      fix: correct the file, or remove it
+    error: the settings file <file> is wrong: unknown field \`caches\`, expected \`cache\` on line 1 column 1
+      fix: correct the file, or remove it
+    error: the settings file <file> is wrong: unknown field \`music\`, expected one of \`speech\`, \`times\`, \`measured\` on line 1 column 12
+      fix: correct the file, or remove it
+    error: the settings file <file> is wrong: missing field \`unusedDays\` on line 1 column 24
+      fix: correct the file, or remove it
+    error: the settings file <file> is wrong: cache.speech.maxGigabytes is 0, but it must be larger than 0
+      fix: correct the file, or remove it
+    error: the settings file <file> is wrong: cache.speech.unusedDays is 2, but it must be 3 or more: a file that was used in the last 2 days always stays
+      fix: correct the file, or remove it
+    "
+  `);
+  const right = await run(`// The speech of my videos.\n${speech('{ "maxGigabytes": 20, "unusedDays": 90 }')}`, "check", "1");
+  expect([right.code, right.stderr]).toEqual([0, ""]);
+});
