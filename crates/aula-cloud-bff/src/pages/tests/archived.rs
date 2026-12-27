@@ -203,7 +203,7 @@ async fn a_key_of_a_video_stops_when_the_person_cannot_read_the_project() {
     level("admin").await;
     let frame = install.frame("bruno").await;
     let card = install.card("bruno").await;
-    let video = |card: &str| format!("{card}bonds/site-01234567.json");
+    let video = |card: &str| format!("{card}a1");
     assert_eq!(install.plays(&frame, "bruno").await.status, StatusCode::OK);
     assert_eq!(install.plays(&video(&card), "nobody").await.status, StatusCode::OK);
     install.archive().await;

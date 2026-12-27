@@ -50,51 +50,38 @@ export const withNoHash = (asked: readonly string[]): string[] =>
 /** The files of the site and of the player that the page of a prebuilt video asks for before its first picture, with
  * the size of each one with gzip. A name has no hash, and the page itself has the empty name (prebuilt.spec.ts). */
 export const FIRST_LOAD: Readonly<Record<string, number>> = {
-  "": 8259,
+  "": 8153,
   "aula-npm/assets/app.css": 36_637,
-  "aula-npm/assets/asset-cache.js": 8010,
-  "aula-npm/assets/bitmap-worker.js": 276,
-  "aula-npm/assets/bitmaps.js": 1570,
-  "aula-npm/assets/capabilities.js": 22_702,
-  "aula-npm/assets/capability.js": 1672,
-  "aula-npm/assets/contract.js": 443,
-  "aula-npm/assets/crash.js": 518,
-  "aula-npm/assets/errors.js": 358,
-  "aula-npm/assets/index.js": 1491,
-  "aula-npm/assets/paint-worker.js": 9521,
-  "aula-npm/assets/player-file.js": 246,
+  "aula-npm/assets/asset-cache.js": 13_301,
+  "aula-npm/assets/bitmap-worker.js": 275,
+  "aula-npm/assets/bitmaps.js": 1521,
+  "aula-npm/assets/capability.js": 1712,
+  "aula-npm/assets/index.js": 1582,
+  "aula-npm/assets/paint-worker.js": 11_874,
   "aula-npm/assets/player-worklet.js": 24_240,
-  "aula-npm/assets/preload-helper.js": 2357,
   "aula-npm/assets/rolldown-runtime.js": 448,
-  "aula-npm/assets/route.js": 355,
-  "aula-npm/assets/runtime.js": 6086,
-  "aula-npm/assets/sampler.wasm": 755_625,
-  "aula-npm/assets/services.js": 15_157,
-  "aula-npm/assets/state.js": 5726,
-  "aula-npm/assets/transfer.js": 380,
-  "aula-npm/assets/ui-catalog.js": 4405,
-  "aula-npm/assets/views.js": 14_378,
-  "aula-npm/assets/wasm.js": 194,
-  "aula-npm/assets/worker-scope.js": 1561,
-  "site.json": 6288,
+  "aula-npm/assets/sampler.wasm": 743_997,
+  "aula-npm/assets/services.js": 41_026,
+  "aula-npm/assets/transfer.js": 23_602,
+  "aula-npm/assets/wasm.js": 315,
+  "aula-npm/assets/worker-scope.js": 1531,
+  "site.json": 1126,
 };
 
 /** The files of the player that only the full page downloads, not the card: its entry, and the views with their router. */
 export const FULL_PLAYER: readonly string[] = [
   "aula-npm/assets/CSPContext-iv67i0qqhihg8mur.js",
   "aula-npm/assets/index.js",
-  "aula-npm/assets/route.js",
   "aula-npm/assets/site.js",
 ];
 
 /** The files of the player that each prebuilt page downloads: those before the first picture, then the code of React, of
  * the menu and of the error screen. No engine, no `m`, no MathJax and no code of a video, of the build and of a voice.
- * Two files have the name `crash.js`: the data of a crash, before the first picture, and the error screen. */
+ * `crash.js` is the error screen. */
 export const PREBUILT_PLAYER: readonly string[] = [
   ...Object.keys(FIRST_LOAD).filter((name) => name.startsWith("aula-npm/") && !FULL_PLAYER.includes(name)),
   "aula-npm/assets/client.js",
+  "aula-npm/assets/crash.js",
   "aula-npm/assets/settings.js",
   "aula-npm/assets/useButton-ibndjdpj698yerp2.js",
-  "aula-npm/assets/useSelector.js",
-  "aula-npm/assets/with-selector.js",
 ];

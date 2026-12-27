@@ -260,7 +260,7 @@ test("build for a server writes only its metadata, with no site", { tags: ["prog
   expect([built.code, built.stderr]).toEqual([0, ""]);
   // A server reads the progress on stdout. A slow computer adds lines to it.
   expect(built.stdout).toMatch(
-    /^loading the project\n[^]*\nchecking 1\/1 two-columns\n[^]*\ntwo-columns: 0 errors, .*\n[^]*\n<out>\/aula-build\.json: 1 video, 1 file, \d+ kB\n$/,
+    /^loading the project\n[^]*\nchecking 1\/1 two-columns\n[^]*\ntwo-columns: 0 errors, .*\n(?:[^]*\n)?<out>\/aula-build\.json: 1 video, 1 file, \d+ kB\n$/,
   );
   // `aula player` writes the player, and `aula mix` the files of the videos.
   expect([...built.files.keys()]).toEqual(["aula-build.json"]);
