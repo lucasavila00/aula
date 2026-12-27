@@ -240,7 +240,8 @@ impl Effects {
         self.mask.data.fill(0);
         self.area.size(small(width), small(height), halvings, 1);
         let (w, h) = (self.area.width as u16, self.area.height as u16);
-        let fits = |shapes: &(RenderContext, Pixmap)| (shapes.1.width(), shapes.1.height()) == (w, h);
+        let fits =
+            |shapes: &(RenderContext, Pixmap)| (shapes.1.width(), shapes.1.height()) == (w, h);
         if !self.shapes.as_ref().is_some_and(fits) {
             self.shapes = Some((RenderContext::new(w, h), Pixmap::new(w, h)));
         }
@@ -280,7 +281,8 @@ impl Effects {
                 let stays = MOST * 256 - u32::from(over[3]) * strength;
                 for c in 0..RGBA {
                     // 255 × 128 × 256 for all of a pixel.
-                    let sum = u32::from(p[c]) * (stays >> 8) + u32::from(over[c]) * strength / 256 * 255;
+                    let sum =
+                        u32::from(p[c]) * (stays >> 8) + u32::from(over[c]) * strength / 256 * 255;
                     p[c] = ((sum + MOST / 2) / MOST) as u8;
                 }
             }
