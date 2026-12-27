@@ -6,7 +6,8 @@
 //! - with the float32 file of the Spanish voice, the engine gives the durations of ONNX Runtime and nearly its audio.
 //!   ONNX Runtime needs a minute to open a model, so its output is a file, which
 //!   `packages/tts-tests/scripts/onnx-output.ts` writes. The engine has no code for one language, so one voice is enough;
-//! - the hosted file of each voice gives the durations of the float32 file, and nearly its audio.
+//! - the hosted file of each voice gives the length of the float32 file, and nearly the average level of each band. In int8
+//!   the pitch moves by some cents and a few tokens by some frames, so the frames of the two files are not compared.
 //!
 //! The audio is not the bytes of ONNX Runtime. The model turns the phase of a sound that the engine makes, and that phase
 //! is a sum over all the samples before it: one rounding step turns all that follows. In some frames the phase is so
@@ -34,23 +35,20 @@ struct Release {
     float32: &'static str,
     /// The phonemes of real sentences.
     calls: &'static [&'static str],
-    /// The least SNR of a call of the hosted file, in dB. The audio of the longest English call turns in a few frames.
-    whole_snr: f64,
 }
 
 const RELEASES: [Release; 3] = [
     Release {
         language: NarrationLanguage::En,
-        tag: "v0.0.9-george",
-        model: "9230e4d326c3684840c92b5b54df407886b85b6ebe5b5608e80a8ee0fc632441",
-        config: "973e4c5a13756e81831604f6ed210dca0596214e4f04e437e94e9aac67f71466",
-        float32: "f81272e43d66df5093219c428ba81a4981306dbf4762df33164b3de3a2e04e59",
+        tag: "v0.0.10-george",
+        model: "d6bd3678fea181506aad0cfa490cdee97df9b3f5cc0992051af3a728951b04c7",
+        config: "5ab54e068f7676efab668aa82c4a6f5a7b892dbf7b1dfda478e3756828ac2c04",
+        float32: "9926414f56035136d497456eb2cbbedd522ad596abaed10b987306186159a365",
         calls: &[
             "wˈʌn ɹɪkwˈɛst, θɹˈiː lˈeɪəz.",
             "ɪn twˈɛnti twˈɛnti θɹˈiː, ɪt kˈʌvəd tˈuː hˈʌndɹəd fˈɪfti θˈaʊzənd dˈɒləz pˈɜː dɪpˈɒzɪtə!",
             "wˈaɪ dəz ðə mˈuːv wˈeɪt? ɪt stˈɑːts ɒn ðə fˈɜːst wˈɜːd əv ɪts sˈeɪ, ənd nˈɒt bɪfˈɔː.",
         ],
-        whole_snr: 20.0,
     },
     Release {
         language: NarrationLanguage::PtBr,
@@ -59,7 +57,6 @@ const RELEASES: [Release; 3] = [
         config: "3f27f0132a6438f1f7a59651b0b82a5ce25093c1f994a73e44080435970f84d7",
         float32: "7f42c47c23aeb57275d03cb218ac222458e5eaa26f7e63cdce203c77ab541866",
         calls: &["ũ peʤˈidʊ, tɾˈes kɐmˈadɐs."],
-        whole_snr: 25.0,
     },
     Release {
         language: NarrationLanguage::Es,
@@ -70,7 +67,6 @@ const RELEASES: [Release; 3] = [
         calls: &[
             "poɾ kˈe espˈeɾa la xuɡˈada? empjˈesa en la pɾimˈeɾa palˈabɾa de su fɾˈase, i nˈo ˈantes!",
         ],
-        whole_snr: 25.0,
     },
 ];
 
@@ -126,8 +122,8 @@ fn levels(engine: &Engine, speech: &Speech) -> Vec<f32> {
     levels
 }
 
-/// The mean difference (dB) of the bands of each frame: its mean over the frames and its 99th percentile.
-fn level_distance(ours: &[f32], reference: &[f32]) -> (f64, f64) {
+/// The mean difference (dB) of the bands of each frame: its 99th percentile over the frames.
+fn level_distance(ours: &[f32], reference: &[f32]) -> f64 {
     assert_eq!(ours.len(), reference.len());
     let frames = ours.chunks(BANDS).zip(reference.chunks(BANDS));
     let mut distances: Vec<f64> = frames
@@ -135,8 +131,17 @@ fn level_distance(ours: &[f32], reference: &[f32]) -> (f64, f64) {
         .map(|sum| sum / BANDS as f64)
         .collect();
     distances.sort_by(f64::total_cmp);
-    let mean = distances.iter().sum::<f64>() / distances.len() as f64;
-    (mean, distances[distances.len() * 99 / 100])
+    distances[distances.len() * 99 / 100]
+}
+
+/// The mean difference (dB) of the bands, each with its average level over the call.
+fn average_distance(ours: &[f32], reference: &[f32]) -> f64 {
+    let average = |levels: &[f32], band: usize| {
+        let of_band = levels.iter().skip(band).step_by(BANDS);
+        of_band.map(|&level| f64::from(level)).sum::<f64>() / (levels.len() / BANDS) as f64
+    };
+    (0..BANDS).map(|band| (average(ours, band) - average(reference, band)).abs()).sum::<f64>()
+        / BANDS as f64
 }
 
 /// The power of `reference`, and of its difference from `ours`.
@@ -189,7 +194,7 @@ fn the_weight_files_of_the_voices_are_the_models_of_their_releases() {
             let ours = float32.speak(&ids, &Options::default()).unwrap();
             assert_eq!(ours.durations, durations);
             let (median, whole) = snrs(&ours.audio, &audio);
-            let (_, p99) = level_distance(&levels(&float32, &ours), &reference);
+            let p99 = level_distance(&levels(&float32, &ours), &reference);
             println!("ONNX Runtime: SNR {median:.1} / {whole:.1} dB, levels p99 {p99:.4} dB");
             assert!(median >= 70.0 && whole >= 60.0 && p99 <= 0.03);
         }
@@ -201,16 +206,14 @@ fn the_weight_files_of_the_voices_are_the_models_of_their_releases() {
             let ids = [&[tokens::PAD], &tokens::tokenize(phonemes).0[..], &[tokens::PAD]].concat();
             let reference = float32.speak(&ids, &Options::default()).unwrap();
             let ours = hosted.speak(&ids, &Options::default()).unwrap();
-            assert_eq!(ours.durations, reference.durations, "{phonemes}");
-            let (median, whole) = snrs(&ours.audio, &reference.audio);
-            let (mean, p99) =
-                level_distance(&levels(&hosted, &ours), &levels(&float32, &reference));
+            let (frames, expected) = (ours.audio.len() / HOP, reference.audio.len() / HOP);
+            let distance = average_distance(&levels(&hosted, &ours), &levels(&float32, &reference));
             println!(
-                "{}: SNR {median:.1} / {whole:.1} dB, levels {mean:.3} / p99 {p99:.3} dB",
+                "{}: {frames} frames of {expected}, average levels {distance:.3} dB",
                 release.tag
             );
-            assert!(median >= 30.0 && whole >= release.whole_snr, "{phonemes}");
-            assert!(mean <= 0.1 && p99 <= 0.25, "{phonemes}");
+            assert!(frames.abs_diff(expected) * 50 <= expected, "{phonemes}");
+            assert!(distance <= 0.5, "{phonemes}");
         }
     }
 }
