@@ -1,7 +1,8 @@
-//! The log of a build: a row of `build_log` for each line, with its time and its step.
+//! The log of a build: its lines, each with its time and its step.
 //!
-//! The server writes the new lines of a build that runs each second (`hold` of the queue), and the last ones with its
-//! end. The page of the build reads them, while the build runs and after its end.
+//! The server writes the new lines of a build that runs each second (`show` of the queue), and the last ones with its
+//! end: a row of `build_log` for each line. After the end, the queue moves the log to the bucket: the object `logs/<hash>`.
+//! The page of the build reads the lines, while the build runs and after its end.
 //!
 //! The code of a video can print anything. So a line loses its terminal colours and its control characters, and the log
 //! has a limit. A line over the limit is dropped, and the build goes on.
@@ -10,9 +11,11 @@ use std::mem;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use chrono::{DateTime, Utc};
+use serde::{Deserialize, Serialize};
 use sqlx::{PgConnection, PgExecutor};
 
 use crate::records::BuildId;
+use crate::{Failure, Store};
 
 /// Each step of a build that passes, in order.
 pub const ORDER: [&str; 8] =
@@ -30,15 +33,20 @@ const MOST_OF_LINES: usize = 900_000;
 /// The bytes of a row, without its texts.
 const ROW: usize = 60;
 
-/// A row of `build_log`.
-#[derive(Clone)]
+/// A line of a log: a row of `build_log`, or a line of the object of the log.
+#[derive(Clone, Deserialize, Serialize)]
 pub struct Line {
-    n: i64,
-    at: DateTime<Utc>,
-    step: String,
-    /// `None`: the step started.
-    text: Option<String>,
-    error: bool,
+    /// Its place in the log. The first is 1.
+    pub n: i64,
+    /// Its time. In the object, in whole milliseconds.
+    #[serde(with = "chrono::serde::ts_milliseconds")]
+    pub at: DateTime<Utc>,
+    /// The step that ran.
+    pub step: String,
+    /// What the step said. `None`: the step started.
+    pub text: Option<String>,
+    /// Whether the line is of the error that ended the build.
+    pub error: bool,
 }
 
 /// The log of a build that did not end. It gives lines, and `write` puts them in the database.
@@ -177,6 +185,40 @@ pub async fn write(change: &mut PgConnection, id: &BuildId, lines: Vec<Line>) ->
     .execute(change)
     .await?;
     Ok(())
+}
+
+/// The key of the log `hash` in the bucket.
+pub fn key(hash: &str) -> String {
+    format!("logs/{hash}")
+}
+
+/// The lines of the build `id` after the line `after` that are in the table `build_log`.
+pub async fn rows(
+    database: impl PgExecutor<'_>,
+    id: &BuildId,
+    after: i64,
+) -> sqlx::Result<Vec<Line>> {
+    let rows = sqlx::query_as!(
+        Line,
+        "SELECT n, at, step, text, error FROM build_log WHERE build = $1 AND n > $2 ORDER BY n",
+        id.key(),
+        after,
+    );
+    rows.fetch_all(database).await
+}
+
+/// The lines of the log of the build `id` after the line `after`.
+pub async fn read(store: &Store, id: &BuildId, after: i64) -> Result<Vec<Line>, Failure> {
+    // The rows first: when the queue moves the log between the two queries, the second one gives the hash.
+    let rows = rows(&store.database, id, after).await?;
+    let hash = sqlx::query_scalar!("SELECT log FROM builds WHERE id = $1", id.key());
+    let Some(hash) = hash.fetch_optional(&store.database).await?.flatten() else {
+        return Ok(rows);
+    };
+    let text = store.bucket.text(&key(&hash)).await?;
+    let mut lines = text.lines().map(serde_json::from_str).collect::<Result<Vec<Line>, _>>()?;
+    lines.retain(|line| line.n > after);
+    Ok(lines)
 }
 
 /// `line` with no terminal colour and no control character. After a `\r`, a terminal writes over the line: the last text

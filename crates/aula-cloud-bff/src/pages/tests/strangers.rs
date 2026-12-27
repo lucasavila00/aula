@@ -907,7 +907,7 @@ async fn anyone_sees_the_published_videos_of_a_listed_project_and_nothing_else()
     let bar = install.page_of("none", &format!("/v/{link_id}")).await.1["bar"].clone();
     let video = |id: &str, title: &str, link_id: &str| {
         json!({
-            "video": id, "title": title, "description": null, "chapters": 1, "seconds": 7,
+            "video": id, "title": title, "description": null, "chapters": 1, "seconds": 7.0,
             "link": format!("/v/{link_id}"), "still": still,
         })
     };

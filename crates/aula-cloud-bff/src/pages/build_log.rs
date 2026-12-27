@@ -5,7 +5,7 @@
 
 use aula_cloud_contract::{BuildLog, BuildPath, LogLine};
 use aula_cloud_store::log::ORDER;
-use aula_inertia::{Reply, failure};
+use aula_inertia::{Reply, failure, fault};
 use axum::Json;
 use axum::extract::Request;
 use axum::http::request::Parts;
@@ -37,7 +37,7 @@ async fn lines_of(view: &View, path: &BuildPath, query: Option<&str>) -> Result<
     let after = after.parse().map_err(wrong)?;
     // The build is read before its log: with an end, the log has each line.
     let (_, build) = builds::at(view, path).await?;
-    let (lines, next) = view.server.log(&build.id, after).await?;
+    let (lines, next) = view.server.log(&build.id, after).await.map_err(fault)?;
     let until = build.ended_at.unwrap_or_else(Utc::now).timestamp_millis();
     let steps = ORDER.map(ToOwned::to_owned).to_vec();
     #[expect(clippy::cast_precision_loss, reason = "a time has fewer than 53 bits")]
@@ -58,7 +58,7 @@ pub async fn raw(
 
 async fn raw_of(view: &View, path: &BuildPath) -> Result<Response, Reply> {
     let (_, build) = builds::at(view, path).await?;
-    let (lines, _) = view.server.log(&build.id, 0).await?;
+    let (lines, _) = view.server.log(&build.id, 0).await.map_err(fault)?;
     let lines: Vec<_> = lines.iter().map(plain).collect();
     Ok(text(StatusCode::OK, lines.join("\n")))
 }
