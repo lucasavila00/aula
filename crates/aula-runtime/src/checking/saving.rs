@@ -433,11 +433,11 @@ impl Checking {
         clips.collect()
     }
 
-    /// Writes the files of `video` into `folder`, with the PNG file of its thumbnail when `png`.
+    /// Writes the files of `video` into `folder`.
     fn save_video(
         &self,
         video: &Written,
-        (speech, png): (&Speech<'_>, bool),
+        speech: &Speech<'_>,
         folder: &mut Folder<'_>,
         progress: &mut Progress,
     ) -> Result<VideoMix, Failed> {
@@ -532,11 +532,8 @@ impl Checking {
             all_starts.insert(voice.clone(), starts(&timed.video.chapters, timed.video.end));
         }
 
-        let picture = png.then(|| {
-            let bytes = thumbnail.first_frame()?;
-            Ok::<_, Failure>(folder.add_as(format!("{}.png", file_name(&bytes)), &bytes)?.name)
-        });
-        let picture = picture.transpose()?;
+        let picture = thumbnail.list_picture()?;
+        let picture = folder.add_as(format!("{}.png", file_name(&picture)), &picture)?.name;
         let thumbnail = folder.scene(thumbnail)?;
         let known = catalog::voices().iter().filter(|one| voices.iter().any(|id| id == one.id));
         let player = serde_json::to_value(PlayerVideo {
@@ -556,13 +553,12 @@ impl Checking {
         })
     }
 
-    /// Writes the files of `videos` into the folder `out`, with a PNG file of each thumbnail when `png`.
+    /// Writes the files of `videos` into the folder `out`.
     fn save(
         &self,
         videos: &[Written],
         speech: &Speech<'_>,
         out: &Path,
-        png: bool,
     ) -> Result<SavedVideos, Failed> {
         let voices = |video: &Written| match speech {
             Speech::Stored(..) => video.listed.voices().len(),
@@ -575,7 +571,7 @@ impl Checking {
         let mut folder = Folder::new(&*self.files, out.to_owned());
         let mut progress = Progress { done: 0, count };
         let video = |video: &Written| {
-            let saved = self.save_video(video, (speech, png), &mut folder, &mut progress)?;
+            let saved = self.save_video(video, speech, &mut folder, &mut progress)?;
             Ok((video.listed.id.clone(), saved))
         };
         let videos = videos.iter().map(video).collect::<Result<_, Failed>>()?;
@@ -591,7 +587,7 @@ impl Checking {
         out: &Path,
     ) -> Result<SavedVideos, Failed> {
         if !prebuilt {
-            return self.save(videos, &Speech::Browser, out, false);
+            return self.save(videos, &Speech::Browser, out);
         }
         self.narrate(videos)?;
         let cache = self.first.ask(|scope| {
@@ -599,7 +595,7 @@ impl Checking {
             (Arc::clone(&hosted.files), hosted.folder.join(SPEECH_FOLDER))
         });
         let (files, folder) = cache.ok_or_else(ended)?;
-        self.save(videos, &Speech::Stored(&*files, &folder), out, false)
+        self.save(videos, &Speech::Stored(&*files, &folder), out)
     }
 
     /// `aula mix <speech> <out>`: the saved files of the videos with their final sounds, and the record of them for the host.
@@ -609,7 +605,7 @@ impl Checking {
         let (speech, out) = (place(0), place(1));
         let videos = self.written(command)?;
         let speech = Speech::Stored(&*self.files, Path::new(&speech));
-        let SavedVideos { files, mix } = self.save(&videos, &speech, Path::new(&out), true)?;
+        let SavedVideos { files, mix } = self.save(&videos, &speech, Path::new(&out))?;
         let mut record = to_vec(&mix).map_err(|error| Failed::Isolate(error.to_string()))?;
         record.push(b'\n');
         self.write(&format!("{out}/{MIX_FILE}"), &record)?;

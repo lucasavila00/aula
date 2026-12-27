@@ -1,6 +1,5 @@
 // The shared list of playlists (#2155): one row for each playlist, the cards of its videos, the still URL
-// and the host's callbacks. The player passes its own still painter; the cloud web app passes the
-// still URL when it has one.
+// and the host's callbacks.
 import { createElement } from "react";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
@@ -83,7 +82,7 @@ test("headingLevel 3 draws the playlist title as an h3", () => {
   box.remove();
 });
 
-test("a host paints its own thumbs and can hide the playlist headings", () => {
+test("a host can hide the playlist headings", () => {
   const box = document.createElement("div");
   document.body.append(box);
   const root = createRoot(box);
@@ -93,13 +92,11 @@ test("a host paints its own thumbs and can hide the playlist headings", () => {
         playlists: PLAYLISTS,
         strings: STRINGS,
         showPlaylistTitles: false,
-        renderThumbnail: (video) => createElement("canvas", { "data-video": video.id }),
       }),
     );
   });
   expect(box.querySelector(".playlist-row h2")).toBeNull();
-  expect(box.querySelector("canvas[data-video='first']")).not.toBeNull();
-  expect(box.querySelector(".card img")).toBeNull();
+  expect(box.querySelectorAll(".card")).toHaveLength(2);
   root.unmount();
   box.remove();
 });

@@ -5,7 +5,6 @@
 
 import type { BedMix } from "aula-engine";
 
-import type { StillSize } from "../render/still.ts";
 import type { ChapterSlidesMeta, FromVideos, ParagraphStill, ToVideos } from "./protocol.ts";
 import type { HeardPiece, Place, VideoState } from "./state.ts";
 
@@ -39,8 +38,6 @@ export interface Videos {
   /** What the page shows of the slides of timeline chapter `chapter` (0: the title card) of
    * the video `name`, for its slides page (#1262), under `key` in the render task. */
   slides(name: string, chapter: number, key: string): Promise<ChapterSlidesMeta>;
-  /** The thumbnail of the video `name`, of `size` pixels: a new bitmap for each call. */
-  thumbnail(name: string, size: StillSize): Promise<ImageBitmap>;
   /** Stops for good: an error stopped the app. */
   stop(): void;
 }
@@ -74,7 +71,6 @@ export function videosClient(port: VideosPort): Videos {
   let pieces = new Map<number, HeardPiece>();
   const stills = questions<ParagraphStill>();
   const slides = questions<ChapterSlidesMeta>();
-  const thumbnails = questions<ImageBitmap>();
 
   /** Takes a state, then gives it to the player. A state of a watch before the
    * current one is dropped: a click on another video does not wait for the video before it. */
@@ -99,9 +95,6 @@ export function videosClient(port: VideosPort): Videos {
         return;
       case "slided":
         slides.answer(data.id, data.slides);
-        return;
-      case "thumbnailed":
-        thumbnails.answer(data.id, data.picture);
         return;
     }
   });
@@ -136,10 +129,6 @@ export function videosClient(port: VideosPort): Videos {
     slides: (name, chapter, key) =>
       slides.ask((id) => {
         port.postMessage({ kind: "slides", id, name, chapter, key });
-      }),
-    thumbnail: (name, size) =>
-      thumbnails.ask((id) => {
-        port.postMessage({ kind: "thumbnail", id, name, size });
       }),
     stop: () => {
       changed = null;

@@ -34,7 +34,6 @@ function fakeShow(held: number[]) {
     document: showDocument(),
     videos: {
       still: unused,
-      thumbnail: unused,
       slides: async (_name, chapter, key) => {
         asked.push(chapter);
         await gates.get(chapter)?.promise;

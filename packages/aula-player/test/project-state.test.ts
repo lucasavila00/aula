@@ -18,6 +18,7 @@ const video = (name: string): Video => ({
   title: `The ${name}`,
   description: null,
   chapters: 2,
+  thumbnail: `https://site.example/aula-mix/${name}.png`,
 });
 const playlist = (id: string, videos: Video[]): Playlist => ({
   id,

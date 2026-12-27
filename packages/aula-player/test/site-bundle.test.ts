@@ -33,15 +33,18 @@ const VIDEOS: Video[] = [
     title: "A",
     description: "The text of a.",
     chapters: 2,
+    thumbnail: "https://example.org/site/aula-mix/a2.png",
   },
   {
     id: "b c",
     title: "B",
     description: null,
     chapters: 1,
+    thumbnail: "https://example.org/site/aula-mix/b2.png",
   },
 ];
 
+/** What the page lists: the URL of each picture is absolute. */
 const LISTING: Listing = {
   root: "library",
   title: "Videos",
@@ -63,8 +66,16 @@ const MIX: BedMix = {
   duckReleaseSeconds: 0,
 };
 
+/** The site list: the path of each picture is from the site root. */
 const SITE: SiteList = {
   ...LISTING,
+  playlists: LISTING.playlists.map((playlist) => ({
+    ...playlist,
+    videos: playlist.videos.map((video) => ({
+      ...video,
+      thumbnail: video.thumbnail.replace("https://example.org/site/", ""),
+    })),
+  })),
   hosted: HOSTED,
   mix: MIX,
   files: [],
@@ -184,7 +195,7 @@ test("a malformed list did not load, naming the parser's failure path", async ()
   const bodies = [
     // No count of chapters.
     [
-      shaped(withVideo({ id: "a", title: "A", description: null })),
+      shaped(withVideo({ id: "a", title: "A", description: null, thumbnail: "aula-mix/a2.png" })),
       "(playlists[0].videos[0].chapters) expected number, received: undefined",
     ],
     // A root that is not a library, a playlist or a video.

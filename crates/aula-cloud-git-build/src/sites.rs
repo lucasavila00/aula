@@ -155,12 +155,10 @@ fn read_mix(
             let most = LARGEST / 1_000_000;
             return Err(refused(&format!("its clips and pictures have more than {most} MB")));
         }
-        let picture = mix
-            .thumbnail
-            .ok_or_else(|| Unbuilt::failed(format!("aula mix has no picture of {}", about.id)))?;
         // `speech::check` refuses a video whose first narrator is not a prebuilt voice.
         let seconds = mix.starts[&about.narrator].end;
-        let (aula, player, starts) = (aula.clone(), mix.player, mix.starts);
+        let (aula, picture) = (aula.clone(), mix.thumbnail);
+        let (player, starts) = (mix.player, mix.starts);
         rows.push(NewVideo { aula, about, picture, files, seconds, player, snapshot, starts });
     }
     Ok((NewSite { id, site, videos: rows }, sent))

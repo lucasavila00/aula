@@ -3,7 +3,8 @@
 // `aula build` and `aula mix` drew each chapter with each voice (crates/aula-runtime/src/checking/saving.rs). The file of the
 // times of a video by a voice has all that the player shows of it but the scenes, the pictures and the sound. So the
 // timeline, the captions, the text of the article and the length are there after one small file. The loader (loader.ts)
-// loads the rest around the position, and makes the sound: from files, or with the voice of the page. The article, the slides and the thumbnails read the scenes that they show.
+// loads the rest around the position, and makes the sound: from files, or with the voice of the page. The article and the slides read
+// the scenes that they show.
 
 import type { Capabilities, Capability } from "@beff/diy";
 import {
@@ -21,13 +22,8 @@ import type { ClockCapability, HttpCapability } from "aula-engine/capability";
 import type { ChapterTimes, PlayerVideo, VideoTimes } from "aula-engine/contract";
 
 import { assetResponse, type AssetStore, checkedFile } from "../asset-cache.ts";
+import { getScenesMemoized, slideChapter, still as paintStill } from "../render/render-task.ts";
 import { type PageStart, videoOf } from "../page-start.ts";
-import {
-  getScenesMemoized,
-  slideChapter,
-  still as paintStill,
-  thumbnail as paintThumbnail,
-} from "../render/render-task.ts";
 import type { BitmapsCapability } from "../render/bitmaps.ts";
 import type { ScreenCapability } from "../render/screen-gate.ts";
 import type { Voice } from "../voice/protocol.ts";
@@ -282,23 +278,13 @@ export function videosHost(
     post({ kind: "stilled", id, still: { picture, alt: shows.alt } }, []);
   };
 
-  /** The scene of the thumbnail of a video, kept: the player and each box of a list that comes back into view use it. */
-  const thumbnailOf = (name: string): Promise<SceneFile> =>
-    once(capabilities, `thumbnail:${name}`, () => read(videoOf(start, name).thumbnail));
-
-  /** Loads the thumbnail of the watched video `name` for the player. */
+  /** Loads the scene of the thumbnail of the watched video `name`, and keeps it for the next watch. */
   const loadCover = async (name: string): Promise<void> => {
-    const scene = await thumbnailOf(name);
+    const scene = await once(capabilities, `thumbnail:${name}`, () => read(videoOf(start, name).thumbnail));
     if (watched?.name !== name || cover != null) return;
     cover = ++last;
     scenes.set(cover, scene);
     changed();
-  };
-
-  /** The thumbnail of a video for a box of a list. */
-  const thumbnail = async ({ id, name, size }: Extract<ToVideos, { kind: "thumbnail" }>): Promise<void> => {
-    const picture = await paintThumbnail(capabilities, await thumbnailOf(name), size);
-    post({ kind: "thumbnailed", id, picture }, [picture]);
   };
 
   return (message) => {
@@ -343,9 +329,6 @@ export function videosHost(
         return;
       case "slides":
         void slides(message);
-        return;
-      case "thumbnail":
-        void thumbnail(message);
         return;
       case "mix":
         mix = message.mix;

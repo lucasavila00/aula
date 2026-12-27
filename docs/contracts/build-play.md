@@ -171,7 +171,7 @@ The command runs the code of the videos, so it needs [the sandbox](#the-sandbox)
 | `<out>/<name>`, scene | A scene, with gzip: that of one chapter by one voice, that of the slide texts of one chapter, or that of the thumbnail of one video |
 | `<out>/<name>`, picture | The bytes of one picture file. Each scene that shows it names this one file |
 | `<out>/<name>`, clip | A copy of a clip of an `embed`, or of the picture of its sound |
-| `<out>/<name>`, thumbnail | The PNG file of the thumbnail of one video, for the pages of the host |
+| `<out>/<name>`, thumbnail | The PNG file of the thumbnail of one video, 960 × 540 pixels, for a list of videos |
 
 A `<name>` is the SHA-256, in lowercase hexadecimal, of the bytes of the file. A clip, the picture of its sound and the PNG file of a thumbnail have their extension after it, for example `<hash>.mp4`: a file host gives the type of a file by its extension. The extension is in lowercase.
 
@@ -182,13 +182,13 @@ The command copies a clip in parts, and makes the hash from the bytes of the cop
 | `files` | The name of each file of the video in `<out>` | It keeps each file by its name. For a person with no sign-in, the key of the video opens only these names. |
 | `thumbnail` | The name of the PNG file of its thumbnail, one of `files` | It shows this picture in its pages. |
 | `starts` | For each prebuilt voice: the start of each chapter and of each paragraph, and the length of the video, in seconds | It refuses a video with no starts of a prebuilt voice, or with another number of paragraphs than the snapshot. It shows these times around the player. |
-| `player` | What the player of this build reads of the video before it loads a file: its id, title, language and voices, and the names of its times and of its thumbnail | It gives it back in [the start](#the-start-of-the-player), with no change. It reads nothing of it. |
+| `player` | What the player of this build reads of the video before it loads a file: its id, title, language and voices, and the names of its times and of the scene of its thumbnail | It gives it back in [the start](#the-start-of-the-player), with no change. It reads nothing of it. |
 
 `mix.json` is the only file of `<out>` that the host reads. It takes the other files as they are: the CLI makes each name from the bytes of the file.
 
 A project chooses the bytes of its clips, so the host gives a `Content-Type` only by the extension. aula-cloud refuses a video with a file that is not an MP4, WebM, WAV or MP3 clip, or a PNG, JPEG or SVG picture ([ADR 25](../adr/25-cloud-visibility.md#one-origin)). A file with no extension has `application/octet-stream`: only the player reads it. aula-cloud also refuses a build whose clips and pictures with an extension have more than 500 MB.
 
-`player` names the times and the thumbnail of a video. The times name each other file. The player computes no name.
+`player` names the times of a video and the scene of its thumbnail. The times name each other file. The player computes no name.
 
 #### The times of a video
 
@@ -254,7 +254,8 @@ The encoder uses no vector instructions of the processor. So the same samples gi
 | The sentences to speak | The same list: each sentence by each prebuilt voice of its video, one time for each hash. |
 | The voices | The computer speaks each one, so each must be a [live voice](voices.md#who-speaks-a-voice). |
 | The speech that the command keeps | The folder `aula-speech/` of its asset cache. The next build speaks only the new sentences. |
-| The saved scenes, the clips, the final sounds and the times of each video | `aula-mix/<name>`, as [`aula mix`](#the-mix-step) makes them. The site has no speech of a sentence, and no PNG file of a thumbnail: the player paints the scene. |
+| The saved scenes, the clips, the final sounds and the times of each video | `aula-mix/<name>`, as [`aula mix`](#the-mix-step) makes them. The site has no speech of a sentence. |
+| The thumbnail of each video | `thumbnail` of the video in the site list: the path of its PNG file, from the root of the site. The pages of the lists show it. |
 | What the player reads of each video | `videos` of the data of each page: the same `player` as in [the start](#the-start-of-the-player), for each video of the site. `files` is `aula-mix/`, relative to the root of the site. |
 
 The web host of the site must answer [range requests](#range-requests). `--prebuilt` with `--for-server` is an error: a host makes the sound of its videos.

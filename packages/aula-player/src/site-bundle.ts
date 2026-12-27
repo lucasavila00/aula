@@ -28,14 +28,19 @@ function decode(url: string, bytes: Uint8Array): SiteList {
   return decoded.data;
 }
 
-/** What the page of a host lists: its one video. The page has no list page, which shows the description of a video and the
- * number of its chapters. */
+/** What the page of a host lists: its one video. The page has no list page, which shows the description of a video, the
+ * number of its chapters and its thumbnail. */
 const listingOf = ({ videos }: PageStart): Listing => {
   const [video] = Object.values(videos);
   if (video == null) return fault("the start of the page has no video", "report it");
   const { id, title } = video;
   const listed = { id, title, description: null };
-  return { root: "video", title, description: null, playlists: [{ ...listed, videos: [{ ...listed, chapters: 0 }] }] };
+  return {
+    root: "video",
+    title,
+    description: null,
+    playlists: [{ ...listed, videos: [{ ...listed, chapters: 0, thumbnail: "" }] }],
+  };
 };
 
 /** The files of the page with the start `start`. `download` gets the bytes at a URL (an HTTP error throws). `list` is the
@@ -54,7 +59,14 @@ export function siteFiles(
     [Symbol.asyncDispose]: () => lazies[Symbol.asyncDispose](),
   };
   if (list == null) return { ...files, listing: () => Promise.resolve(listingOf(start)), music: null };
-  const getSite = lazies.async(async () => decode(list, await download(list)));
+  const getSite = lazies.async(async () => {
+    const site = decode(list, await download(list));
+    // The list is at the root of the site. A later move to another page changes the base of the document, so each
+    // picture gets its absolute URL here.
+    for (const video of site.playlists.flatMap(({ videos }) => videos))
+      video.thumbnail = new URL(video.thumbnail, list).href;
+    return site;
+  });
   return {
     ...files,
     listing: async () => {
