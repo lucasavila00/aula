@@ -55,9 +55,10 @@ services:
       KC_HOSTNAME: https://auth.${HOST_NAME}
       KC_HTTP_ENABLED: "true"
       KC_PROXY_HEADERS: xforwarded
-      # The values of the realms.
+      # The values of the realms. Not `KEYCLOAK_ADMIN_PASSWORD`: Keycloak makes an admin of its own with that name, who
+      # signs in with no code.
       HOST_NAME: ${HOST_NAME}
-      KEYCLOAK_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?write it in .env}
+      ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?write it in .env}
       OIDC_CLIENT_SECRET: ${OIDC_CLIENT_SECRET:?write it in .env}
       SMTP_HOST: ${SMTP_HOST:?write it in .env}
       SMTP_USER: ${SMTP_USER:?write it in .env}
