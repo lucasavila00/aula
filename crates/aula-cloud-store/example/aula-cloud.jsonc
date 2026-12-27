@@ -59,7 +59,7 @@
     "buildsAtOnce": 2,
     // The most memory of one build, and of one export, in GiB. aula ends a run that uses more. The memory of the server must be
     // larger than `maxMemoryGigabytes` x `buildsAtOnce`: Postgres, the bucket and the two servers need the rest.
-    "maxMemoryGigabytes": 4,
+    "maxMemoryGigabytes": 2,
     // The sentences that the whole install asks of the speech server at the same time. The next one waits. A provider that
     // you pay can permit fewer.
     "speechRequestsAtOnce": 16,

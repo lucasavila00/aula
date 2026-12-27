@@ -678,7 +678,7 @@ interface InstallLimits {
 export const LOW_LIMITS: InstallLimits = {
   buildsPerPersonPerHour: 1,
   buildsAtOnce: 1,
-  maxMemoryGigabytes: 4,
+  maxMemoryGigabytes: 2,
   gitTokensPerPersonPerHour: 1,
   mcpToolCallsPerPersonPerHour: 1,
   speechRequestsAtOnce: 1,

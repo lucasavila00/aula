@@ -124,7 +124,7 @@ configs:
           "mcpToolCallsPerPersonPerHour": 600,
           "buildsPerPersonPerHour": 30,
           "buildsAtOnce": 2,
-          "maxMemoryGigabytes": 4,
+          "maxMemoryGigabytes": 2,
           "speechRequestsAtOnce": 16,
           "exportDays": 7,
           "maxProjectMediaMegabytes": 500,

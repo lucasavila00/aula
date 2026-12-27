@@ -116,6 +116,7 @@ const playerBy = (voice: string) => ({
 const HIGH_LIMITS = {
   buildsPerPersonPerHour: 1000,
   buildsAtOnce: 16,
+  maxMemoryGigabytes: 4,
   gitTokensPerPersonPerHour: 1000,
   mcpToolCallsPerPersonPerHour: 1_000_000,
   speechRequestsAtOnce: 16,

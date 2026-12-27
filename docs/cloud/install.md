@@ -177,15 +177,22 @@ Each limit of `limits` is a whole number of 1 or more. `maxMemoryGigabytes` can 
 
 ### The memory of the server
 
-The builds and the exports together use at most `limits.maxMemoryGigabytes` x `limits.buildsAtOnce`. The rest of the memory is for Postgres, the bucket and the two servers. Leave 4 GiB or more for them:
+The builds and the exports together use at most `limits.maxMemoryGigabytes` x `limits.buildsAtOnce`. The rest of the memory is for Postgres, the bucket and the two servers. Leave 4 GiB for them:
 
 | The memory of the server | `limits.maxMemoryGigabytes` | `limits.buildsAtOnce` |
 | --- | --- | --- |
-| 8 GiB | 4 | 1 |
-| 16 GiB | 4 | 2 |
-| 32 GiB | 6 | 4 |
+| 8 GiB | 2 | 2 |
+| 16 GiB | 2 | 4 |
 
-A run with less memory does less at the same time, so it is slower. aula ends a run that uses more, and the error names the setting. It looks every 5 seconds, so a run can use more for a short time.
+A run with less memory does less at the same time, so it is slower. These are measurements with 4 cores: a build of 27 short videos with no speech in the cache, and an export of a video of 4 minutes at 1080p and 60 fps.
+
+| `limits.maxMemoryGigabytes` | The build | Its most memory | The export | Its most memory |
+| --- | --- | --- | --- | --- |
+| 1 | 98 seconds | 0.7 GiB | 10.7 minutes | 0.4 GiB |
+| 2 | 40 seconds | 1.0 GiB | 5.6 minutes | 0.6 GiB |
+| 4 | 30 seconds | 1.5 GiB | 5.6 minutes | 1.0 GiB |
+
+aula ends a run that uses more than the limit, and the error names the setting. It looks every 5 seconds, so a run can use more for a short time.
 
 ### The names of the data
 

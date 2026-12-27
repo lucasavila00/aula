@@ -128,7 +128,7 @@ mod tests {
                 "missing field `maxMemoryGigabytes`",
             ),
             (
-                "Gigabytes\": 4,",
+                "Gigabytes\": 2,",
                 "Gigabytes\": 0.5,",
                 "limits.maxMemoryGigabytes: it is 0.5, but it must be 1 or more",
             ),
