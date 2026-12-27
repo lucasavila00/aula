@@ -26,17 +26,21 @@ When the git + build server does not answer, the videos, the lists, the comments
 
 ## The check of each minute
 
-A push can lose its rows or its build, for example when Postgres does not answer. So the git + build server compares git with Postgres at its start and then each minute, and repairs what is different:
+A push can lose its rows or its build, for example when Postgres does not answer. The bucket has no backup, so it can lose files. So the git + build server compares git with Postgres, and Postgres with the bucket, at its start and then each minute, and repairs what is different:
 
 | For each project | The repair |
 | --- | --- |
 | Postgres has the head of each branch, and knows if the draft is closed | Copy it from git |
 | Postgres has each version of `main` | Copy it from git |
 | The head of each open draft has a build | Start the build |
+| The bucket has the site file of the head of each open draft and of `main`, when the newest build of that commit passed | Start the next build of the commit |
 
-- **There is one repair:** the function that also follows a push.
+- **There is no second way to repair:** the check calls the function that follows a push, or the one that a Retry uses.
 - **After the start, it repairs a difference only when two rounds see the same one.** A push that is not complete is a difference too, and only the push knows its person.
 - **We keep no mark of the last good check.** To compare costs little, and a mark is one more fact that can be wrong.
+- **The check looks only for the site file.** The other files of a site are not looked for, so the check sends one request to the bucket for each head: 43,200 in 30 days.
+- Only the answer "not there" starts a build. An error of S3, or a bucket that is not there, starts none.
+- A build for a lost site has the person of the build before it, but it does not count for the hourly limit and is not in the activity. When it fails, the check starts no other one: a person retries.
 - Each repair writes one line in the log. A problem that stays, for example a repository that is missing, does not write its line again each minute.
 
 ## Why a bucket and a volume
@@ -56,7 +60,7 @@ To watch a video and to build a video have different needs:
 | `builds` | Only a cache of what is expensive to make or to download: the asset cache of `aula build-cloud`, with the speech and the CDN files, and the aula programs. All the builds share it. The frontend server never reads it. | None |
 
 - **When `builds` is lost,** no video stops and no data is lost. The next builds only take longer.
-- **When the bucket is lost,** a person clicks **Retry**. The logs of the old builds are then lost.
+- **When the bucket is lost,** the check builds the head of each open draft and of `main` again. A person retries an older version. The logs of the old builds are lost.
 
 This is on purpose: do not move the built videos to `data`, and do not ask for a backup of the bucket or of `builds`.
 

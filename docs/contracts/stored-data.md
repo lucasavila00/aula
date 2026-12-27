@@ -128,7 +128,7 @@ One row for each job of the git + build server. The rows are its queue ([ADR 39]
 | `ended_at` | `TIMESTAMPTZ` | Yes | The time when the job ended. It is null while the job waits or runs. |
 | `stopped_by` | `TEXT`, foreign key of `people` | Yes | The person who stopped the job. When it is null, no person did. |
 | `stalled` | `BIGINT` | No | How many jobs before this one, for the same request, were [lost](../adr/39-cloud-build-states.md#a-lost-job): 0 or 1. |
-| `by_queue` | `BOOLEAN` | No | Whether the queue made the job, after a lost job or a stop of the server. It does not count for the hourly limit. |
+| `by_queue` | `BOOLEAN` | No | Whether the server made the job: after a lost job or a stop of the server, or because the bucket [lost the site](../adr/46-cloud-server.md#the-check-of-each-minute) of the build before it. It does not count for the hourly limit. |
 | `log` | `TEXT` | Yes | `<hash>` of [its log](#the-log-of-a-job) in the bucket. It is null while the lines are in [`job_log`](#job_log), and for a job with no log. |
 
 | Index | Columns | Unique |
