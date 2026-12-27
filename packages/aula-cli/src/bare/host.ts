@@ -31,15 +31,6 @@ export interface HostFs {
   readonly rename: (from: string, to: string) => void;
 }
 
-/** The answer of a server. */
-export interface HostResponse {
-  readonly status: number;
-  /** The headers that came, by their names in lowercase, `content-encoding` too. */
-  readonly headers: Readonly<Record<string, string>>;
-  /** The whole body, with no content encoding (gzip) left on it. */
-  readonly body: Uint8Array;
-}
-
 export interface Host {
   readonly env: {
     readonly cwd: string;
@@ -64,9 +55,6 @@ export interface Host {
    * install throws. */
   readonly install: (folder: string, dryRun: boolean) => Installed;
   readonly hosted: HostedPath;
-  /** Whether the system asked the command to end (`SIGTERM`). From the first call, the signal does not kill the
-   * process: the command ends its work. */
-  readonly stopping: () => boolean;
   /** Draws while the code goes on. It reads and writes the files of `fs`. A job that fails rejects with an
    * `Error`: for a file, the one that the call of `fs` throws. */
   readonly draw: Drawing;
@@ -74,23 +62,10 @@ export interface Host {
   readonly site: Site;
   /** The highlighter of `m.Code`. The process compiles each grammar one time, for all its isolates. */
   readonly highlight: Highlight;
-  /** Sends one request, after redirects, and gives the answer with its whole body. A server that cannot be
-   * reached and a body that stops rejects as `fetch` of Node does: a `TypeError` with the message
-   * `fetch failed`, whose `cause` is an `Error` with the message and the `code` of the failure
-   * (`ECONNREFUSED`, `ENOTFOUND`, `ECONNRESET`). The host stops the requests that run when `run` ends. */
-  readonly fetch: (
-    url: string,
-    init: {
-      readonly method: "GET" | "POST" | "PUT";
-      readonly headers: Readonly<Record<string, string>>;
-      readonly body: Uint8Array | null | undefined;
-    },
-  ) => Promise<HostResponse>;
   /** The compiled WebAssembly module of a file of aula, by its `file:` URL. The process compiles each file one time, for
    * all its isolates. */
   readonly wasm: (url: string) => CoreModule;
-  /** The voice model and the neural G2P of aula in native code. The host reads each model file of `fs` one time, and all
-   * the isolates of the run use the same weights. */
+  /** The neural G2P of aula in native code. */
   readonly voice: NativeVoice;
   /** The check of the project. Its work on the chapters is in the other isolates of the run, each on its own thread. An
    * isolate calls `serve(host)` of the module of `run`, and then the function that it gives, for one step at a time. There,

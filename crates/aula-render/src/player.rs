@@ -156,7 +156,8 @@ struct Kept {
 /// The paths of a frame: the kept paths of the keys, and the buffers of the paths between keys.
 #[derive(Default)]
 struct Paths {
-    kept: HashMap<u32, Kept>,
+    /// By the path id, and true for a path in the zoomed display: it shows a key a second time, at another scale.
+    kept: HashMap<(u32, bool), Kept>,
     /// The number of the frame that draws now.
     frame: u64,
     chords: BezPath,
@@ -442,6 +443,7 @@ fn draw<'a>(
     // Whether an effect has put the picture on the pixels.
     let mut drawn = false;
     let mut i = 0;
+    let mut clipped = false;
     while i < c.len() {
         match c[i] {
             op::AREA => {
@@ -500,7 +502,7 @@ fn draw<'a>(
                     }
                     &paths.chords
                 } else {
-                    let kept = paths.kept.entry(id).or_default();
+                    let kept = paths.kept.entry((id, clipped)).or_default();
                     kept.used = now;
                     let word = |k: u32| scene.word(k);
                     match stroke {
@@ -531,6 +533,20 @@ fn draw<'a>(
             op::PICTURE => {
                 pictures.draw(context, c[i + 1] as usize, affine(i + 2), f(i + 8));
                 i += 9;
+            }
+            op::CLIP => {
+                let (id, at, m) = (c[i + 1], c[i + 2], affine(i + 3));
+                let word = |k: u32| if id == 0 { geometry[k as usize] } else { scene.word(k) };
+                chords(&word, at, CHORD / scale(m), &mut paths.chords);
+                context.set_transform(m);
+                context.push_clip_path(&paths.chords);
+                clipped = true;
+                i += op::CLIP_WORDS as usize;
+            }
+            op::UNCLIP => {
+                context.pop_clip();
+                clipped = false;
+                i += op::UNCLIP_WORDS as usize;
             }
             other => unreachable!("the sampler writes no op {other}"),
         }
@@ -701,6 +717,7 @@ mod tests {
             background: [0.0; 3],
             ambient_motion: vec![],
             camera_frame: vec![],
+            zoomed_frame: vec![],
             pictures: vec![],
             outlines: vec![rect],
             clocks: vec![Clock { parent: TIME, a: FPS / 2.75, b: 0.5 / 2.75, rate: 0 }],
@@ -709,6 +726,7 @@ mod tests {
                 start: 0.0,
                 stop: 6.0 / FPS,
                 fixed_in_frame: false,
+                zoomed: Default::default(),
                 parent: None,
                 content: Content::Shape(Shape {
                     segments: vec![Segment {

@@ -13,7 +13,7 @@ use crate::files::{Files, Kind};
 use crate::jobs::{self, Done};
 use crate::run::{State, string};
 use crate::web::{IN_HEAP, bytes, method, number, throw_type};
-use crate::{Env, check, draw, highlight, hosted, outside, project, site, voice, wasm};
+use crate::{Env, check, draw, highlight, hosted, project, site, voice, wasm};
 
 pub type Scope<'a, 's, 'i> = &'a mut v8::PinScope<'s, 'i>;
 pub type Args<'s> = v8::FunctionCallbackArguments<'s>;
@@ -63,8 +63,6 @@ pub fn object<'s>(scope: &mut v8::PinScope<'s, '_>) -> v8::Local<'s, v8::Object>
     method(scope, host, "stderr", stderr);
     method(scope, host, "progress", progress);
     method(scope, host, "install", install);
-    method(scope, host, "stopping", stopping);
-    method(scope, host, "fetch", outside::fetch);
     let fs = files(scope);
     set(scope, host, "fs", fs.into());
 
@@ -78,17 +76,10 @@ pub fn object<'s>(scope: &mut v8::PinScope<'s, '_>) -> v8::Local<'s, v8::Object>
     set(scope, host, "site", site.into());
 
     let voice = v8::Object::new(scope);
-    let state = State::of(scope);
-    let at_once = state.jobs.at_once(state.free_memory());
-    let at_once = v8::Integer::new_from_unsigned(scope, at_once);
-    set(scope, voice, "atOnce", at_once.into());
     set(scope, host, "voice", voice.into());
     if State::of(scope).isolates.is_some() {
         method(scope, host, "hosted", hosted::hosted);
-        method(scope, voice, "files", voice::files);
         method(scope, voice, "script", voice::script);
-        method(scope, voice, "speak", voice::speak);
-        method(scope, voice, "measure", voice::measure);
         let checks = check::object(scope);
         set(scope, host, "checks", checks.into());
     }
@@ -277,13 +268,6 @@ fn install(scope: Scope<'_, '_, '_>, args: Args<'_>, given: Return<'_>) {
     let done = state.waits(|host| host.install(&folder, &version, args.get(1).is_true()));
     if let Some(done) = give(scope, done, "install") {
         site::answer(scope, given, &done);
-    }
-}
-
-fn stopping(scope: Scope<'_, '_, '_>, _: Args<'_>, mut given: Return<'_>) {
-    let asked = State::of(scope).host.stopping();
-    if let Some(asked) = give(scope, asked, "stopping") {
-        given.set_bool(asked);
     }
 }
 

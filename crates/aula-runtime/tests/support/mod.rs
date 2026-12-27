@@ -24,9 +24,9 @@ pub fn new_kept() -> Arc<Kept> {
     Arc::new(Kept::new(4))
 }
 
-/// The command of the tests.
+/// The command of the tests: one whose work is in JavaScript.
 pub fn command() -> aula_command::Command {
-    aula_command::Command::new(CommandName::Mix)
+    aula_command::Command::new(CommandName::Build)
 }
 
 /// The program of `modules`, whose entry is `main.js`. It keeps nothing from another run.

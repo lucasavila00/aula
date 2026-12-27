@@ -57,6 +57,7 @@ export interface ContextLike<P extends PathLike, I> extends PathLike {
   beginPath(): void;
   rect(x: number, y: number, w: number, h: number): void;
   clip(): void;
+  clip(rule: CanvasFillRule): void;
   drawImage(image: I, x: number, y: number, w: number, h: number): void;
   drawImage(
     image: I,
@@ -388,6 +389,8 @@ function wordsOf(op: number | null | undefined): number {
   if (op === OP.AREA) return OP_WORDS.AREA;
   if (op === OP.FOCUS) return OP_WORDS.FOCUS;
   if (op === OP.LIGHT) return OP_WORDS.LIGHT;
+  if (op === OP.CLIP) return OP_WORDS.CLIP;
+  if (op === OP.UNCLIP) return OP_WORDS.UNCLIP;
   throw new Error(`the sampler gave the unknown op ${String(op)}`);
 }
 
@@ -601,6 +604,24 @@ export function paint<P extends PathLike, I>(
         }
       }
       if (blurred) lay(effects, context);
+    } else if (op === OP.CLIP) {
+      const at = words[i + 2] ?? 0;
+      context.save();
+      context.setTransform(
+        scale * (floats[i + 3] ?? 0),
+        scale * (floats[i + 4] ?? 0),
+        scale * (floats[i + 5] ?? 0),
+        scale * (floats[i + 6] ?? 0),
+        scale * (floats[i + 7] ?? 0) + dx,
+        scale * (floats[i + 8] ?? 0) + dy,
+      );
+      context.beginPath();
+      outline(words, floats, (words[i + 1] === 0 ? frame.geometry : frame.scene) + at, context);
+      context.clip("nonzero");
+      i += OP_WORDS.CLIP;
+    } else if (op === OP.UNCLIP) {
+      context.restore();
+      i += OP_WORDS.UNCLIP;
     } else {
       throw new Error(`the sampler gave the unknown op ${String(op)}`);
     }

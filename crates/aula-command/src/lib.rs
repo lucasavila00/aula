@@ -58,11 +58,6 @@ impl CommandName {
             Self::Build => "build",
         }
     }
-
-    /// Whether the command narrates a repository, or times its narration.
-    const fn narrates(self) -> bool {
-        matches!(self, Self::Check | Self::Timeline | Self::Preview | Self::Export | Self::Build)
-    }
 }
 
 /// The captions of `aula export`.
@@ -86,8 +81,6 @@ pub enum Captions {
 pub struct Command {
     /// Which command it is.
     pub name: CommandName,
-    /// Whether it narrates the repository, or times its narration: it starts the voice before it loads the videos.
-    pub narrates: bool,
     /// The arguments that are not options, in their order. Their number is right for the command.
     pub positional: Vec<String>,
     /// `--repository <folder>`.
@@ -126,7 +119,6 @@ impl Command {
     pub const fn new(name: CommandName) -> Self {
         Self {
             name,
-            narrates: name.narrates(),
             positional: Vec::new(),
             repository: None,
             video: None,

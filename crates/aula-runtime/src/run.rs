@@ -2,7 +2,7 @@
 
 use std::collections::BTreeMap;
 use std::sync::{Arc, OnceLock};
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use aula_command::{Command, CommandName};
 use aula_diagnostic::{Diagnostic, plain, report};
@@ -15,6 +15,7 @@ use crate::jobs::Jobs;
 use crate::kept::Kept;
 use crate::limits::{Own, StepClock, Watch};
 use crate::modules::{self, Modules};
+use crate::narrating;
 use crate::outside::Outside;
 use crate::platform::Arrival;
 use crate::project::Project;
@@ -57,6 +58,8 @@ pub struct State {
     pub kept: Arc<Kept>,
     pub outside: Outside,
     pub hosted: Hosted,
+    /// When a server got the last line of `show`: none when no server reads the progress.
+    server: Option<Instant>,
     /// Whether the terminal has a line of `show`.
     showing: bool,
     /// The version of aula.
@@ -155,9 +158,19 @@ impl State {
         self.write(text, true)
     }
 
-    /// Shows `line` as the progress of a command of the native code, in place of the line before it: only on a terminal.
-    /// `None` removes the line.
+    /// A server reads the progress of the command, also with no terminal.
+    pub fn for_server(&mut self) {
+        self.server = Some(Instant::now());
+    }
+
+    /// Shows `line` as the progress of a command of the native code. For a server, it is a line of the output. On a terminal,
+    /// it is in place of the line before it, and `None` removes the line.
     pub fn show(&mut self, line: Option<&str>) -> Result<(), Failure> {
+        if let Some(last) = &mut self.server {
+            let Some(line) = line else { return Ok(()) };
+            *last = Instant::now();
+            return self.say(&format!("{line}\n"), false);
+        }
         let terminal = self.host.env().terminal;
         if !terminal || (line.is_none() && !self.showing) {
             return Ok(());
@@ -165,7 +178,16 @@ impl State {
         self.showing = line.is_some();
         self.progress(&format!("\r\x1b[2K{}", line.unwrap_or_default()))
     }
+
+    /// Shows `line`, which says only that the command goes on, to a server that got no line for some seconds.
+    pub fn working(&mut self, line: &str) -> Result<(), Failure> {
+        let quiet = self.server.is_some_and(|last| last.elapsed() >= QUIET);
+        if quiet { self.show(Some(line)) } else { Ok(()) }
+    }
 }
+
+/// The time with no line for a server before `State::working` shows one.
+const QUIET: Duration = Duration::from_secs(5);
 
 /// A JavaScript string. A text over the limit of V8 (512 MB) is empty.
 pub fn string<'s>(scope: &v8::PinScope<'s, '_>, text: &str) -> v8::Local<'s, v8::String> {
@@ -234,6 +256,7 @@ pub fn in_isolate<T>(
             kept,
             outside: Outside::new(address),
             hosted: Hosted::new(&*host),
+            server: None,
             showing: false,
             version,
             notice: None,
@@ -305,10 +328,12 @@ fn run_one(
         State::of(scope).step.start();
         let made = match command.name {
             CommandName::Draw => drawing::run(scope, program.entry, command),
+            CommandName::Narrate => narrating::run(scope, command),
             CommandName::Check
             | CommandName::Timeline
             | CommandName::Preview
-            | CommandName::Export => checking::run(scope, program.entry, command),
+            | CommandName::Export
+            | CommandName::Mix => checking::run(scope, program.entry, command),
             _ => code_of_run(scope, program, command),
         };
         // A type error is before each other end of the run.

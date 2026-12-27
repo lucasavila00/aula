@@ -2016,14 +2016,14 @@ impl Guest for Component {
         margin: f64,
         only_in_frame: bool,
     ) -> Result<((f64, f64), f64), Diagnostic> {
-        let margin = num("s.camera.autoZoom", "margin", margin)?;
+        let margin = num("autoZoom", "margin", margin)?;
         let objects: Vec<_> = mobs.iter().map(mobject::of).collect();
         let frame = mobject::of(&frame);
         aula_mobject::camera_frame::auto_zoom(&frame, &objects, margin, only_in_frame)
             .map(|([x, y], width)| ((x, y), width))
             .ok_or_else(|| {
                 crate::convert::err_code(
-                    "s.camera.autoZoom: no object has a size in the picture".into(),
+                    "autoZoom: no object has a size in the picture".into(),
                     Some("give the objects that the camera must show, and a margin of 0 or more"),
                     "bad-argument",
                 )

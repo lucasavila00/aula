@@ -73,6 +73,7 @@ import {
   type SceneFile,
   type SceneWeight,
 } from "aula-engine";
+import type { TransformOptions } from "./animations.ts";
 import type { Theme } from "./theme.ts";
 import { type ChapterFacts, type Notes, OrderRules, type ParagraphFacts, timedFindings } from "./rules.ts";
 import {
@@ -2643,6 +2644,12 @@ export function engineAnimation<T extends Animation>(
  * points of one family member. */
 export type PathFunc = (startPoints: Point[], endPoints: Point[], alpha: number) => Point[];
 
+/** Manim's `path_along_circles(arc, center)`: each point turns by `arc` about `center` while it
+ * moves to its end. */
+export function pathAlongCircles(arc: number, center: Point): PathFunc {
+  return (starts, ends, alpha) => engine().pathAlongCircles(starts, ends, alpha, arc, center);
+}
+
 /** The Mobject methods that return the Mobject (they chain on `.animate`). */
 export type Chaining = {
   [K in Exclude<keyof Mobject, "animate" | "always">]: Mobject[K] extends (...args: never[]) => Mobject ? K : never;
@@ -4111,14 +4118,17 @@ export function noticeText(notice: Notice): string | undefined | null {
  * `theme.picture.card`. */
 export type Card = (s: Scene, heading: Heading) => void;
 
-/** The options of `s.camera.autoZoom` (Manim `auto_zoom`). */
+/** The options of `s.camera.autoZoom` and `s.zoomedCamera.autoZoom` (Manim `auto_zoom`). */
 export interface AutoZoomOptions {
   /** Units added to the width of the objects (or to their height, when that fills the frame). The
-   * default is 0: the objects touch the edges of the screen. */
+   * default is 0: the objects touch the edges of the frame. */
   margin?: number | null | undefined;
-  /** An object that is fully outside the camera frame now does not count. The default is false. */
+  /** An object that is fully outside the frame now does not count. The default is false. */
   onlyMobjectsInFrame?: boolean | null | undefined;
 }
+
+/** The size of a camera frame, by one side: the frame keeps its shape. */
+export type FrameSize = { width: number } | { height: number };
 
 /** The rectangle of world space that the screen shows (Manim `camera.frame`): `s.camera.frame`.
  *
@@ -4134,8 +4144,9 @@ export interface CameraFrame {
   shift(vector: Point): this;
   /** Scales the frame about its centre: below 1, the camera comes nearer. */
   scale(scaleFactor: number): this;
-  /** Sets the width of the frame, in units. The full picture has the width `m.FRAME_WIDTH`. */
-  set(attributes: { width: number }): this;
+  /** Sets the width or the height of the frame, in units: the other one changes with it. The full
+   * picture has the width `m.FRAME_WIDTH` and the height `m.FRAME_HEIGHT`. */
+  set(attributes: FrameSize): this;
   /** Calls `updateFunction(frame)` after the animations, on each step of each play:
    * `s.camera.frame.addUpdater((frame) => frame.moveTo(car))` follows the car. */
   addUpdater(updateFunction: (frame: CameraFrame) => void): this;
@@ -4151,7 +4162,7 @@ export interface CameraFrameAnimation extends Animation {
   moveTo(pointOrMobject: Point | Mobject): CameraFrameAnimation;
   shift(vector: Point): CameraFrameAnimation;
   scale(scaleFactor: number): CameraFrameAnimation;
-  set(attributes: { width: number }): CameraFrameAnimation;
+  set(attributes: FrameSize): CameraFrameAnimation;
 }
 
 /** The Mobject of a camera frame, for the calls of `m` that take one. */
@@ -4303,6 +4314,11 @@ export function restoreEffect(target: object, opts: AnimationOptions): Animation
   return target instanceof CameraEffectOf ? target.restore(opts) : undefined;
 }
 
+/** Where `frame` goes to show all of `items`: its centre and its width. */
+function zoomedTo(frame: Mobject, items: Mobjects, opts: AutoZoomOptions | null | undefined): [Point, number] {
+  return engine().autoZoom(raw(frame), mobjects([items]), opts?.margin ?? 0, opts?.onlyMobjectsInFrame ?? false);
+}
+
 /** The camera of a chapter (Manim `MovingCameraScene.camera`). The ambient motion of the chapter
  * continues during each move of the camera and after it. */
 export class Camera {
@@ -4346,12 +4362,7 @@ export class Camera {
     opts?: (AutoZoomOptions & { animate?: boolean | null | undefined }) | null | undefined,
   ): CameraFrameAnimation | CameraFrame {
     const frame = mobjectOf(this.frame);
-    const [centre, width] = engine().autoZoom(
-      raw(frame),
-      mobjects([items]),
-      opts?.margin ?? 0,
-      opts?.onlyMobjectsInFrame ?? false,
-    );
+    const [centre, width] = zoomedTo(frame, items, opts);
     if (opts?.animate ?? true) return frame.animate.moveTo(centre).set({ width });
     return frame.moveTo(centre).set({ width });
   }
@@ -4370,6 +4381,65 @@ export class Camera {
   }
 }
 
+/** The zoomed display (Manim `zoomed_display`): `s.zoomedDisplay`. It is a large rectangle that shows what
+ * is in `s.zoomedCamera.frame`, stretched to its own size. */
+export class ZoomedDisplayMobject extends Mobject {
+  /** The border of the display (Manim `display_frame`). */
+  get displayFrame(): Mobject {
+    return this.submobjects[0] ?? wrong("displayFrame", "the display has no border any more");
+  }
+}
+
+/** The zoomed camera (Manim `zoomed_camera`): `s.zoomedCamera`. It shows a small part of the picture a
+ * second time, larger, and the full picture stays. */
+export class ZoomedCamera {
+  readonly #raw: RawChapter;
+  #frame: Mobject | undefined | null;
+
+  private constructor(handle: RawChapter) {
+    this.#raw = handle;
+  }
+
+  /** The zoomed camera of the chapter `handle`.
+   * @internal */
+  static of(handle: RawChapter): ZoomedCamera {
+    return new ZoomedCamera(handle);
+  }
+
+  /** The small frame: a rectangle around the part that `s.zoomedDisplay` shows larger. It is an ordinary
+   * object of the picture: a square of 0.45 units, in the centre. Move it to the part. When it moves, the
+   * zoomed display shows what is in it then. */
+  get frame(): Mobject {
+    this.#frame ??= wrap(this.#raw.zoomedFrame());
+    return this.#frame;
+  }
+
+  /** Moves the small frame to `mobjects` (one, or a list), as small as holds all of them (Manim
+   * `auto_zoom`). The small frame keeps its proportions. It returns the animation of the frame, which more
+   * calls can follow; with `animate: false`, it moves the frame now and returns the frame. */
+  autoZoom(
+    mobjects: Mobjects,
+    opts?: (AutoZoomOptions & { animate?: true | null | undefined }) | null | undefined,
+  ): AnimationBuilder;
+  autoZoom(mobjects: Mobjects, opts: AutoZoomOptions & { animate: false }): Mobject;
+  autoZoom(
+    items: Mobjects,
+    opts?: (AutoZoomOptions & { animate?: boolean | null | undefined }) | null | undefined,
+  ): AnimationBuilder | Mobject {
+    const { frame } = this;
+    const [centre, width] = zoomedTo(frame, items, opts);
+    if (opts?.animate ?? true) return frame.animate.moveTo(centre).set({ width });
+    return frame.moveTo(centre).set({ width });
+  }
+}
+
+/** The animation of `mobject` to its saved state. */
+function restored(mobject: Mobject, opts: TransformOptions): Animation {
+  const { pathArcCenters, pathFunc: given, ...rest } = opts;
+  const pathFunc = pathArcCenters == null ? given : pathAlongCircles(opts.pathArc ?? 0, pathArcCenters);
+  return engineAnimation(Animation, engine().restore(raw(mobject)), mobject, { ...rest, pathFunc }, {});
+}
+
 /** The scene of a move, as `self` in a Manim `construct`: the picture calls. */
 export class Scene {
   readonly #raw: RawChapter;
@@ -4382,6 +4452,10 @@ export class Scene {
   /** The camera of the chapter: the same one in each move. Move it with `camera.frame` and
    * `camera.autoZoom`. */
   readonly camera: Camera;
+  /** The zoomed camera (Manim `ZoomedScene`). It shows a small part of the picture a second time, larger,
+   * and the full picture stays: put `zoomedCamera.frame` on the part, and call `activateZooming`. */
+  readonly zoomedCamera: ZoomedCamera;
+  #zoomedDisplay: ZoomedDisplayMobject | undefined | null;
 
   private constructor(
     handle: RawChapter,
@@ -4394,6 +4468,7 @@ export class Scene {
     this.#at = at;
     this.#rules = rules;
     this.camera = Camera.of(handle);
+    this.zoomedCamera = ZoomedCamera.of(handle);
   }
 
   /** The scene of a move of the chapter `handle`. Only aula makes a scene.
@@ -4410,6 +4485,46 @@ export class Scene {
   /** The place of the calling line: the first frame in the chapter file. */
   #place(): Location {
     return this.#at ?? placeIn(new Error("place"), this.#slot);
+  }
+
+  /** The zoomed display: it shows the part in `zoomedCamera.frame` larger. It is an ordinary object of the
+   * picture: a square of 3 units, in the top right corner. Give it its size and its place before `activateZooming`. */
+  get zoomedDisplay(): ZoomedDisplayMobject {
+    this.#zoomedDisplay ??= new ZoomedDisplayMobject(this.#raw.zoomedDisplay());
+    return this.#zoomedDisplay;
+  }
+
+  /** Shows `s.zoomedCamera.frame` and `s.zoomedDisplay`. With `animate: true`, it plays
+   * `getZoomInAnimation()`, then `getZoomedDisplayPopOutAnimation()`. To remove the two:
+   * `s.play(m.FadeOut(s.zoomedDisplay, s.zoomedCamera.frame))`. */
+  activateZooming(opts: { animate?: boolean | null | undefined } = {}): void {
+    if (opts.animate ?? false) {
+      this.play(this.getZoomInAnimation());
+      this.play(this.getZoomedDisplayPopOutAnimation());
+    }
+    this.addForegroundMobjects(this.zoomedCamera.frame, this.zoomedDisplay);
+  }
+
+  /** The animation of `zoomedCamera.frame`: it starts as large as the screen, and it goes to the part, in
+   * 2 seconds. */
+  getZoomInAnimation(opts: TransformOptions = {}): Animation {
+    const { frame } = this.zoomedCamera;
+    frame.saveState();
+    frame.replace(mobjectOf(this.camera.frame), { stretch: true }).setStroke({ width: 0 });
+    return restored(frame, { ...opts, runTime: opts.runTime ?? 2 });
+  }
+
+  /** The animation of the zoomed display: it starts on the small frame, and it goes to its place. */
+  getZoomedDisplayPopOutAnimation(opts: TransformOptions = {}): Animation {
+    const display = this.zoomedDisplay;
+    display.saveState();
+    display.replace(this.zoomedCamera.frame, { stretch: true });
+    return restored(display, opts);
+  }
+
+  /** The height of `zoomedCamera.frame` divided by the height of the zoomed display. */
+  getZoomFactor(): number {
+    return this.zoomedCamera.frame.height / this.zoomedDisplay.height;
   }
 
   /** Plays animations together (Manim `self.play`) until the longest ends. `rateFunc` and

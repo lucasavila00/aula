@@ -57,6 +57,8 @@ pub struct Stage {
     pub(crate) camera_frame: Option<Mob>,
     /// The light and the focus of the camera, from their first use ([`crate::camera_effect`]).
     pub(crate) effects: Option<CameraEffects>,
+    /// The zoomed camera, from its first use ([`Stage::zoomed`]).
+    pub(crate) zoomed: Option<crate::zoomed::Zoomed>,
 }
 
 /// The serial numbers of the members of the objects on stage, each with the number of times that
@@ -177,10 +179,18 @@ impl Stage {
     /// members. It also leaves the foreground. As in Manim (which does not extract the family),
     /// a member of `m` that is also on the stage by itself stays: the cursor of
     /// `UntypeWithCursor` is a member of the text and on the stage. When `m` is not on the
-    /// stage, its members leave it: `remove(&Mob::group([a, b]))` removes `a` and `b`.
+    /// stage, its members leave it: `remove(&Mob::group([a, b]))` removes `a` and `b`. A member of `m`
+    /// that is in the foreground leaves too: `add` put it on the stage by itself, and not the author
+    /// (`FadeOut` of a group of two foreground objects removes both).
     pub fn remove(&mut self, m: &Mob) {
-        let gone: HashSet<usize> =
-            if self.contains(m) { HashSet::from([m.id()]) } else { family_ids([m]) };
+        let family = family_ids([m]);
+        let gone: HashSet<usize> = if self.contains(m) {
+            let kept_in_front =
+                self.foreground.iter().map(Mob::id).filter(|id| family.contains(id));
+            kept_in_front.chain([m.id()]).collect()
+        } else {
+            family
+        };
         self.mobjects = restructure(&self.mobjects, &gone);
         self.foreground = restructure(&self.foreground, &gone);
         self.ids.get_mut().valid = false;

@@ -68,7 +68,7 @@ fn npm_is_asked_one_time_and_the_next_command_says_it() {
         folder.display()
     );
     let modules = BTreeMap::from([("main.js".to_owned(), main.into())]);
-    let ran = |command: CommandName| {
+    let run = |command: CommandName| {
         let (mut host, output) = support::host(Folders::open([&folder]).expect("the folder opens"));
         host.variables.extend([
             ("NODE_USE_ENV_PROXY".to_owned(), "1".to_owned()),
@@ -77,15 +77,21 @@ fn npm_is_asked_one_time_and_the_next_command_says_it() {
         ]);
         let code =
             support::program(&modules).run(&Command { name: command, ..support::command() }, host);
-        assert_eq!((code, output.stdout.take()), (Ok(1), "no-aula-json".to_owned()));
-        output.stderr.take()
+        assert_eq!(code, Ok(1));
+        (output.stdout.take(), output.stderr.take())
+    };
+    let ran = |command: CommandName| {
+        let (code, messages) = run(command);
+        assert_eq!(code, "no-aula-json");
+        messages
     };
     let own = "the command\n";
     let outdated = "aula 1.0.0 is out of date: 9.0.0 is the latest. Run npx -y @beff/aula-cli@latest install and read the changelogs.\n";
     assert_eq!(ran(CommandName::Build), own);
     assert_eq!(ran(CommandName::Build), format!("{own}{outdated}"));
     // The output of `mix` is for a server.
-    assert_eq!(ran(CommandName::Mix), own);
+    let (_, messages) = run(CommandName::Mix);
+    assert!(messages.contains("no-aula-json") && !messages.contains(outdated), "{messages}");
     assert_eq!(requests.load(Ordering::SeqCst), 1);
     fs::remove_dir_all(folder).expect("the folder goes");
 }

@@ -179,8 +179,10 @@ pub struct Outbox {
     segments: Vec<Segment>,
     /// The ids of the routes that the objects of the segments follow ([`Kind::Along`]).
     routes: Vec<usize>,
-    /// An animation changes the camera frame in a way that no segment says ([`Outbox::segment`]).
-    camera_steps: bool,
+    /// An animation changes an object that the sink must read on each step ([`Outbox::reads_steps`]).
+    reads_steps: bool,
+    /// The small frame of the zoomed camera ([`Outbox::read_in_steps`]).
+    read: Option<usize>,
 }
 
 impl std::fmt::Debug for Outbox {
@@ -226,7 +228,7 @@ impl Outbox {
     /// that the animation marks the leaf with after each write.
     ///
     /// The scene has only straight moves of the camera frame: another change of it is not declared, and
-    /// the sink reads the frame on each step ([`Outbox::steps_the_camera`]).
+    /// the sink reads the frame on each step ([`Outbox::reads_steps`]).
     pub(crate) fn segment(
         &mut self,
         leaf: &Mob,
@@ -240,9 +242,10 @@ impl Outbox {
             next
         });
         if leaf.is_camera_frame() && !matches!(kind, Kind::Morph { arc: 0.0, .. }) {
-            self.camera_steps = true;
+            self.reads_steps = true;
             return token;
         }
+        self.reads_steps |= self.read == Some(leaf.id());
         self.segments.push(Segment {
             leaf: leaf.clone(),
             token,
@@ -269,9 +272,14 @@ impl Outbox {
     }
 
     /// Whether an animation since the last [`Outbox::take`] changes the camera frame in a way that it
-    /// did not declare: it must see each frame.
-    pub fn steps_the_camera(&self) -> bool {
-        self.camera_steps
+    /// did not declare, or changes the small frame of the zoomed camera: the sink must see each step.
+    pub fn reads_steps(&self) -> bool {
+        self.reads_steps
+    }
+
+    /// Another object follows the object `id` on each step, also when an animation declares its move.
+    pub(crate) fn read_in_steps(&mut self, id: usize) {
+        self.read = Some(id);
     }
 
     /// The sink records `per_frame` steps for each frame of the play that begins: the root clocks
@@ -287,7 +295,7 @@ impl Outbox {
     /// Takes the clocks and the segments declared since the last call.
     pub fn take(&mut self) -> (Vec<Clock>, Vec<Segment>) {
         self.routes.clear();
-        self.camera_steps = false;
+        self.reads_steps = false;
         (std::mem::take(&mut self.clocks), std::mem::take(&mut self.segments))
     }
 }

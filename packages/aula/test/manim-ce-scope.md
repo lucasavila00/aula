@@ -7,7 +7,8 @@
 | aula names | Reason |
 | --- | --- |
 | `card`, `chapterCard`, `theme`, `mergeTheme` | The presentation of every video ("Replace the card" of `reference/kits.md`). |
-| `Scene.addFixedInFrameMobjects` | Manim has it in `ThreeDScene`. An object in screen space, such as a logo. |
+| `Scene.addFixedInFrameMobjects` | Manim has it in `ThreeDScene`. An object in screen space, such as a logo. `remove_fixed_in_frame_mobjects` is not there. |
+| `Scene.zoomedCamera`, `Scene.zoomedDisplay`, `Scene.activateZooming`, `Scene.getZoomInAnimation`, `Scene.getZoomedDisplayPopOutAnimation`, `Scene.getZoomFactor` | Manim has them in `ZoomedScene`: here each scene has them. |
 | `Scene.fadeAll` | Fades every object that is not in screen space. |
 | `Scene.warn`, `Scene.warnings` | The findings of a kit. |
 | `Mobject.left`, `Mobject.right`, `Mobject.top`, `Mobject.bottom`, `Mobject.bounds` | The edges as numbers. |
@@ -22,6 +23,15 @@
 | `Mobject.getPoints` | Manim's `points` attribute. |
 | `VDict.get`, `VDict.has` | Python's `vdict[key]` and `key in vdict`. |
 
+## Calls that differ from Manim
+
+| Call | Manim | aula |
+| --- | --- | --- |
+| `getZoomInAnimation` after a camera move | It starts at the centre of the full picture. | It starts on what the camera shows. |
+| `getZoomedDisplayPopOutAnimation(options)` | It ignores its arguments. | The options work. |
+| `FadeOut(a, b)` of two foreground objects | The two come back after the fade. | They stay away. |
+| `FadeOut(zoomedDisplay)` | Only the border fades: the picture in it stays until the end of the fade. | The picture in it fades too. |
+
 ## Out of scope
 
 `../manim-ce.json` lists the Manim CE API. `manim-ce.test.ts` fails when a CE name is not in `m` and not in this table.
@@ -29,7 +39,7 @@
 | CE names | Reason |
 | --- | --- |
 | `manim.mobject.three_d.three_dimensions`, `manim.mobject.three_d.polyhedra`, `manim.mobject.three_d.three_d_utils`, `ThreeDAxes`, `manim.scene.three_d_scene`, `IN`, `OUT`, `Z_AXIS`, `Mobject(dim)`, `Mobject.depth`, `Mobject.getZ`, `Mobject.setZ`, `Mobject.matchZ`, `Mobject.matchDepth`, `Mobject.scaleToFitDepth`, `Mobject.stretchToFitDepth`, `Mobject.getZenith`, `Mobject.getNadir`, `Mobject.become(matchDepth)`, `Mobject.rotate(axis)`, `Mobject.setZIndexByZPoint3D`, `Rotate(axis)`, `VMobject.setShadeIn3d`, `Mobject.poseAtAngle`, `Mobject.rotateAboutOrigin(axis)`, `VMobject.rotate(axis)`, `VMobject(shadeIn3d)`, `Rotating(axis)`, `Transform(pathArcAxis)`, `TipableVMobject(normalVector)`, `Arrow.getNormalVector`, `Arrow.resetNormalVector`, `quaternionMult`, `quaternionFromAngleAxis`, `angleAxisFromQuaternion`, `quaternionConjugate`, `rotationMatrix`, `rotationMatrixTranspose`, `rotationMatrixZxz`, `zToVector`, `getUnitNormal`, `cartesianToSpherical`, `sphericalToCartesian`, `getShadedRgb`, `rotateVector(axis)`, `pathAlongArc(axis)`, `perpendicularBisector(normVector)`, `CoordinateSystem(dimension)`, `CoordinateSystem.getZAxis`, `CoordinateSystem.plotSurface`, `Axes.plotLineGraph(zValues)`, `NumberLine.rotateAboutZero(axis)`, `NumberLine.rotateAboutNumber(axis)`, `ArrowVectorField(zRange)`, `ArrowVectorField(threeDimensions)`, `StreamLines(zRange)`, `StreamLines(threeDimensions)` | 3D: aula draws in 2D. |
-| `manim.renderer.cairo`, `manim.scene.moving_camera_scene`, `manim.scene.zoomed_scene`, `Scene(cameraClass)` | Cameras: each scene has `s.camera`, with the calls of `MovingCamera`. |
+| `manim.renderer.cairo`, `manim.scene.moving_camera_scene`, `manim.scene.zoomed_scene`, `Scene(cameraClass)` | Cameras: each scene has `s.camera`, with the calls of `MovingCamera`, and `s.zoomedCamera`, with those of `ZoomedScene`. |
 | `manim.mobject.types.image_mobject`, `RESAMPLING_ALGORITHMS`, `manim.utils.images`, `Mobject.getImage`, `Mobject.show`, `Mobject.saveImage`, `Scene.getImage`, `Scene.show`, `VMobject.colorUsingBackgroundImage`, `VMobject.getBackgroundImage`, `VMobject.matchBackgroundImage`, `VMobject(backgroundImage)`, `manim.mobject.svg.svg_mobject`, `VMobject.setStyle(backgroundImage)`, `VectorField.getColoredBackgroundImage` | Manim's image and SVG API: use `m.Image`. |
 | `manim.mobject.opengl.dot_cloud`, `manim.mobject.opengl.opengl_point_cloud_mobject`, `manim.manager`, `RendererType`, `manim.utils.file_ops`, `manim.utils.config_ops`, `manim.utils.iterables`, `Scene.updateMeshes`, `ParametricFunction(useVectorized)`, `earclipTriangulation`, `ManimColorDType` | The OpenGL renderer and Python or NumPy internals. |
 | `manim.scene.vector_space_scene`, `Scene(renderer)`, `Scene(alwaysUpdateMobjects)`, `Scene(randomSeed)`, `Scene(skipAnimations)`, `Scene.renderer`, `Scene.render`, `Scene.setup`, `Scene.tearDown`, `Scene.construct`, `Scene.nextSection`, `manim.scene.section`, `manim.scene.scene_file_writer`, `manim.timeline`, `Scene.addSubcaption`, `Scene.play(subcaption)`, `Scene.play(subcaptionDuration)`, `Scene.play(subcaptionOffset)`, `Scene.addSound`, `manim.utils.sounds`, `Scene.wait(stopCondition)`, `Scene.waitUntil`, `Wait(stopCondition)` | The narration clock and its items replace the scene classes, the timeline, sounds, subtitles and wait conditions. |

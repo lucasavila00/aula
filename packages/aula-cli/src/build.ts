@@ -12,7 +12,7 @@
 //   a file of an `embed` of a video (`<video>/media/<path>-<hash>.<ext>`);
 // - a hosted file (`aula-cdn/<key>`, only with `--copy-cdn`): the weight file of the voice of the browser and the stems of
 //   the music, from the asset cache of the CLI;
-// - a saved file (`aula-mix/<hash>`, mix.ts): a scene, a picture, the times of a video and, with `--prebuilt`, the final
+// - a saved file (`aula-mix/<hash>`, crates/aula-runtime/src/checking/saving.rs): a scene, a picture, the times of a video and, with `--prebuilt`, the final
 //   sound of a chapter. A site for a server has none: the server has them.
 // No file has code of a video.
 // The name of each file that the crate makes, and of each imported file, has the hash of its bytes.
@@ -37,6 +37,7 @@ import {
   type Diagnostic,
   type Either,
   type RunStorageCapability,
+  type SavedFiles,
   type SceneFile,
 } from "aula-engine";
 import { firstParagraph, type LoadedRepository, type LocalVideo } from "aula-project";
@@ -57,28 +58,22 @@ import type {
   EnvCapability,
   HostedCapability,
   ChecksCapability,
-  NativeVoiceCapability,
   CommandProjectCapability,
   ProjectCapability,
 } from "./capabilities.ts";
 import type { ClockCapability, LogCapability } from "aula-engine/capability";
-import { checkProject, writeFirstFrame } from "./commands.ts";
+import { checkProject, saveProject, writeFirstFrame } from "./commands.ts";
 import { getCloud } from "./cloud.ts";
-import { listCues, type Listed, narrateSite } from "./cloud-narration.ts";
-import { browserSpeech, type SavedFiles, saveSite, soundFiles, type SpeechOf, type ThumbnailOf } from "./mix.ts";
+import { listCues } from "./cues.ts";
 import { Parsers, type PlayerFiles } from "./parsers.ts";
 import { tempFolder } from "./temp.ts";
 import { resolveRepositoryProjects } from "./repository-load.ts";
 
-/** The saved files of a site: the sentences whose final sounds are in files (`--prebuilt`; null: the browser speaks
- * them), and the folder that gets the files. */
-interface SaveInputs {
-  listed: Listed | null | undefined;
-  folder: string;
-}
+/** The saved files of a site, and the folder that has them. */
+type SavedSite = SavedFiles & { folder: string };
 
 /** The options of `aula build`: absolute folders, the base path (null: none),
- * whether the site has the hosted files (`--copy-cdn`), and what the saved files need (null: the server has them). */
+ * whether the site has the hosted files (`--copy-cdn`), and what writes the saved files (null: the server has them). */
 interface BuildArguments {
   folder: string;
   /** The videos of `folder`, and what its repository gives the site. */
@@ -86,9 +81,9 @@ interface BuildArguments {
   out: string;
   base: string | null | undefined;
   copyCdn?: boolean | null | undefined;
-  save?: SaveInputs | null | undefined;
-  /** The scene of the thumbnail of each video, which the check of this command drew. */
-  drawn: ReadonlyMap<string, SceneFile>;
+  save: (() => Promise<SavedSite>) | null | undefined;
+  /** True when the browser speaks the sentences. */
+  live: boolean;
   /** True when `aula build --for-server` writes its site into the current folder, which may be
    * the repository. */
   insideRepository?: boolean | null | undefined;
@@ -125,7 +120,7 @@ interface SiteBuildOptions {
   copyCdn: boolean;
   /** The program that serves the site. */
   host: SiteHost;
-  saved: (SavedFiles & { folder: string }) | null | undefined;
+  saved: SavedSite | null | undefined;
   /** True when the browser speaks the sentences. */
   live: boolean;
 }
@@ -273,41 +268,21 @@ function filesOf(
   return { files, built };
 }
 
-/** The saved files of `projects`, in `folder`. The live voice speaks each sentence one time: for the final sounds, or, when
- * the browser speaks (`listed` is null), to measure it. The check drew each thumbnail (`drawn`). */
-async function saveFiles(
-  capabilities: Capabilities<
-    AssetsCapability | FsCapability | LogCapability | NarratorCapability | NativeVoiceCapability | RunStorageCapability
-  >,
-  { listed, folder }: SaveInputs,
-  projects: readonly LocalVideo[],
-  drawn: ReadonlyMap<string, SceneFile>,
-): Promise<SavedFiles & { folder: string }> {
-  if (listed != null) await narrateSite(capabilities, listed);
-  const kept: SpeechOf = (_voice, language) => (sentence) => capabilities.narrator.of(language).speak(sentence);
-  const voices = listed == null ? browserSpeech(capabilities) : soundFiles(capabilities, kept);
-  const thumbnailOf: ThumbnailOf = ({ id }) => Promise.resolve(thumbnailScene(drawn, id));
-  return { ...(await saveSite(capabilities, projects, voices, thumbnailOf, folder)), folder };
-}
-
 /** `aula build`: writes the files of the site of the folder (`siteFiles`) into `out`: what the
  * written site is. */
 async function writeSite(
   capabilities: Capabilities<
-    | AssetsCapability
     | CommandProjectCapability
     | EnvCapability
     | RunStorageCapability
     | FsCapability
     | HostedCapability
     | LogCapability
-    | NarratorCapability
-    | NativeVoiceCapability
     | SiteCapability
   >,
   options: BuildArguments,
 ): Promise<SiteBuilt> {
-  const { folder, resolved, out, base, drawn, copyCdn: copyCdnValue = false } = options;
+  const { folder, resolved, out, base, copyCdn: copyCdnValue = false } = options;
   const copyCdn = copyCdnValue ?? false;
   if (!capabilities.fs.existsSync(folder) || !(await capabilities.fs.stat(folder)).isDirectory()) {
     throw wrongArgument(`${folder} is not a folder`, "give the folder of an aula.json");
@@ -318,13 +293,13 @@ async function writeSite(
   }
   // The final sounds and the bytes of each file, before the old site goes: a sentence that cannot be spoken, or a file
   // that cannot be read, stops the command with the old site in place.
-  const { save } = options;
+  const { save, live } = options;
   const { files, built } = await siteFiles(capabilities, resolved, {
     base,
     copyCdn,
     host: options.host ?? { tag: "static-host" },
-    saved: save && (await saveFiles(capabilities, save, resolved.projects, drawn)),
-    live: save != null && save.listed == null,
+    saved: await save?.(),
+    live,
   });
   const ready = new Map(
     await Promise.all(
@@ -361,7 +336,7 @@ async function writeSite(
 
 /** The options of `aula build <out>` from the command line: the site, and the optional cloud
  * options. Each cloud option is independent of the others. */
-export interface BuildOptions extends Omit<BuildArguments, "drawn" | "save" | "resolved"> {
+export interface BuildOptions extends Omit<BuildArguments, "live" | "save" | "resolved"> {
   readonly prebuilt: boolean;
   /** The metadata file of `--for-server`: the site is then for a server. */
   readonly forServer?: string | null | undefined;
@@ -379,7 +354,6 @@ type BuildCapabilities = Capabilities<
   | ChecksCapability
   | LogCapability
   | NarratorCapability
-  | NativeVoiceCapability
   | CommandProjectCapability
   | ProjectCapability
   | RunStorageCapability
@@ -465,21 +439,25 @@ export async function runBuild(
     return true;
   };
   if (opened._tag === "Left" || !checked.ok) return fail(findingsOf(checked.findings, "error"));
-  const { drawn } = checked;
+  const { drawn, steps } = checked;
   // After the check: a type error ends the run, and then nothing removes a folder.
   await using work = await tempFolder(capabilities, path.join(capabilities.env.temp, "aula-site-"));
 
   start = capabilities.clock.now();
   capabilities.log.progress?.("making the site");
-  const resolved = await resolveRepositoryProjects(capabilities, "build", cwd, opened.right);
+  const resolved = await resolveRepositoryProjects(capabilities, cwd, opened.right);
   if (resolved._tag === "Left") throw new Problems(resolved.left);
   const { language, projects } = resolved.right;
-  const listed = options.prebuilt || forServer != null ? await listCues(capabilities, language, projects) : null;
+  const listed = forServer != null ? await listCues(capabilities, language, projects) : null;
+  const save = async (): Promise<SavedSite> => {
+    const folder = path.join(work.path, "saved");
+    return { ...(await saveProject(capabilities, { folder, prebuilt: options.prebuilt }, steps)), folder };
+  };
   const built = await writeSite(capabilities, {
     ...options,
     resolved: resolved.right,
-    save: forServer == null ? { listed, folder: path.join(work.path, "saved") } : null,
-    drawn,
+    save: forServer == null ? save : null,
+    live: forServer == null && !options.prebuilt,
     insideRepository: forServer != null,
     host: forServer == null ? null : { tag: "cloud", val: HOST_FILE },
   });

@@ -489,7 +489,7 @@ fn coloured(content: &str, colour: Color) -> Mob {
 fn an_object_on_the_frame_is_marked() {
     let (facts, _) = facts_after(&|s| {
         let logo = coloured("logo", BLACK).move_to([0.0, 1.0]);
-        s.add_fixed_in_frame(&[logo]);
+        s.add_fixed_in_frame(&[logo]).unwrap();
         s.play(&here!(), fade_in(&label("body", 21.0).move_to([0.0, -1.0]))).unwrap();
     });
     assert!(text_fact(&facts, "logo").object.fixed_in_frame);
@@ -560,7 +560,7 @@ fn the_heading_cue_has_its_times_and_clear_keeps_the_frame() {
     // Cue 0 speaks from sample 2000 to 42000 at 24 kHz: frames 5 and 105 at 60 fps.
     assert_eq!(s.heading_cue(), Some((5.0 / 60.0, 105.0 / 60.0)));
     let (logo, other) = (label("A logo", 24.0), label("other", 21.0));
-    s.add_fixed_in_frame(&[logo]);
+    s.add_fixed_in_frame(&[logo]).unwrap();
     s.add(&other);
     assert_eq!(s.mobjects(), vec![other]);
     s.clear_stage();

@@ -984,7 +984,7 @@ interface engine {
   move-to-target: func(m: borrow<mobject>) -> result<animation, diagnostic>;
   /// Morphs `m` back into its saved state; an error when it has none.
   restore: func(m: borrow<mobject>) -> result<animation, diagnostic>;
-  /// Where the camera `frame` goes to show all of `mobs` (Manim `auto_zoom`): its centre and its
+  /// Where `frame`, of the camera or of the zoomed camera, goes to show all of `mobs` (Manim `auto_zoom`): its centre and its
   /// width, with `margin` added to the size of the objects. With `only-in-frame`, an object that is
   /// fully outside `frame` does not count. An error when no object has a size.
   auto-zoom: func(frame: borrow<mobject>, mobs: list<borrow<mobject>>, margin: f64, only-in-frame: bool) -> result<tuple<point, f64>, diagnostic>;
@@ -1361,7 +1361,7 @@ interface engine {
     heading-cue: func() -> result<tuple<f64, f64>, diagnostic>;
     /// Adds the objects to the stage, in screen space: the ambient motion does not move them (Manim
     /// `ThreeDScene.add_fixed_in_frame_mobjects`). `fade-all`, `clear` and `mobjects` are for the
-    /// objects in world space only.
+    /// objects in world space only. An error for the small frame and for the zoomed display.
     add-fixed-in-frame: func(mobs: list<borrow<mobject>>) -> result<_, diagnostic>;
     /// The camera frame of the chapter (Manim `MovingCameraScene.camera.frame`): the rectangle of world
     /// space that the screen shows. It is one object for the whole chapter, at the full picture until the
@@ -1369,6 +1369,12 @@ interface engine {
     camera-frame: func() -> result<mobject, diagnostic>;
     /// Changes the light or the focus of the camera now.
     set-camera-effect: func(effect: camera-effect, change: camera-effect-change) -> result<_, diagnostic>;
+    /// The small frame of the zoomed camera (Manim `ZoomedScene.zoomed_camera.frame`): the zoomed
+    /// display shows what is in it. It is one object for the whole chapter, and it is not on the stage until the chapter adds it.
+    zoomed-frame: func() -> result<mobject, diagnostic>;
+    /// The zoomed display (Manim `ZoomedScene.zoomed_display`), with its border as its first
+    /// child. It is one object for the whole chapter, and it is not on the stage until the chapter adds it.
+    zoomed-display: func() -> result<mobject, diagnostic>;
     /// Pads to the chapter end and runs the final checks.
     finish: func() -> result<_, diagnostic>;
     /// Ends the run: the engine drops this chapter (its recording, its stage and its moves)
@@ -1600,12 +1606,6 @@ interface tts {
   /// The samples of the speech `wav` of a voice service (a WAV file of 16-bit PCM or 32-bit float),
   /// mono, at the rate of the voices (24,000 a second). Another file is an error.
   speech-wav: func(wav: list<u8>) -> result<list<f32>, diagnostic>;
-
-  /// The speech of a voice with no durations: `audio` is its audio of the sentence `text`
-  /// (`sentence.plain`). The start of each word is warped from `reference`, the speech of
-  /// aula-voice of the same sentence: on the DTW path of the log-mel features of the two sounds,
-  /// through the first sound of both.
-  warped-speech: func(audio: list<f32>, text: string, reference: sentence-speech) -> result<sentence-speech, diagnostic>;
 }
 
 /// The music bed (crates/aula-stage/src/music.rs): looped stems under the narration, with
@@ -1646,16 +1646,6 @@ interface music {
     /// the chapter when the music has a tail. An error when a speech does not have the samples of its place.
     mix: func(speeches: list<option<list<f32>>>) -> result<list<f32>, diagnostic>;
   }
-
-  /// A file that `aula mix` makes (`MIX_FOLDER` of the contract): its name and its bytes.
-  record mixed-file { name: string, bytes: list<u8> }
-  /// The file of the final sound of a chapter: `samples` (`chapter-mix.mix`) as Opus packets (crates/aula-stage/src/sound.rs). An error when the encoder refuses them.
-  sound-file: func(samples: list<f32>) -> result<mixed-file, diagnostic>;
-  /// The file of the times of a video by a voice, from their JSON (`VideoTimes` of the contract). An error when the
-  /// JSON is not of the contract.
-  times-file: func(times: string) -> result<mixed-file, diagnostic>;
-  /// The file of the scene `scene` (the bytes of a `scene-file`): the scene with gzip.
-  saved-scene: func(scene: list<u8>) -> mixed-file;
 
   /// The bed of the track `track` for `seed`: the take of each instrument, chosen by a fixed
   /// hash (lowbias32 over the UTF-8 bytes of the seed). An error when the track is not in the

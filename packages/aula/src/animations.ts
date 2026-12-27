@@ -22,6 +22,7 @@ import {
   type CameraLight,
   Mobject,
   mobjectOf,
+  pathAlongCircles,
   ORIGIN,
   PI,
   PURE_YELLOW,
@@ -125,12 +126,6 @@ interface TransformHooks {
 }
 
 const transformHooks = new WeakMap<TransformAnimation, TransformHooks>();
-
-/** Manim's `path_along_circles(arc, center)`: each point turns by `arc` about `center` while it
- * moves to its end. */
-function pathAlongCircles(arc: number, center: Point): PathFunc {
-  return (starts, ends, alpha) => engine().pathAlongCircles(starts, ends, alpha, arc, center);
-}
 
 /** Manim `Transform` and its subclasses: the mobject morphs into a target. Extend it as in
  * Manim: a subclass that overrides `createTarget` morphs into the mobject that it returns,

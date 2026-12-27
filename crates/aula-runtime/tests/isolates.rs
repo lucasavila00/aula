@@ -39,6 +39,7 @@ fn folders(roots: &[&Path]) -> Folders {
 fn run(name: &str, serve: &str, run: &str) -> Result<(i32, Output), RunError> {
     let main = format!(
         "{STEPS}
+         export const provided = {{}};
          export async function serve(host) {{ {serve} }}
          export async function run(command, host) {{
              const go = goes(opened(host));
@@ -100,6 +101,7 @@ fn an_isolate_that_does_not_start_is_an_error_of_the_call() {
     assert_eq!(output("start", "return 1", error), "serve of main.js gave no function");
     let none = format!(
         "{STEPS}
+        export const provided = {{}};
         export const run = (_, host) => goes(opened(host))(1).catch((error) => {{ host.stdout(error.message); return 0; }});"
     );
     let (_, none) = ran("start", &none, &[]).expect("the run ends");
@@ -133,13 +135,13 @@ fn an_isolate_has_no_more_than_the_run() {
     fs::write(folder.join("a.txt"), "in").expect("a file");
     let main = format!(
         "{STEPS}
+         export const provided = {{}};
          const text = (error) => `${{error.code ?? ''}} ${{error.cause?.message ?? error.message}}`.trim();
          const tried = async (f) => {{ try {{ return String(await f()); }} catch (error) {{ return text(error); }} }};
          export const serve = (host) => serves(async () => ({{ value: [
              await tried(() => new TextDecoder().decode(host.fs.readFile('{0}/a.txt'))),
              await tried(() => host.fs.readFile('/etc/passwd')),
              await tried(() => host.install('{0}', false)),
-             await tried(() => host.fetch('https://example.com/', {{ method: 'GET', headers: {{}} }})),
              await tried(() => host.fs.writeFile('{0}/a.txt', new Uint8Array(1))),
              await tried(() => host.fs.mkdir('{0}/new')),
              'checks' in host || 'open' in host.project,
@@ -161,36 +163,10 @@ fn an_isolate_has_no_more_than_the_run() {
     assert_eq!(parts[0], "in");
     assert!(parts[1].starts_with("EACCES"), "{output}");
     assert!(parts[2].starts_with("EACCES"), "{output}");
-    for part in [3, 4, 5] {
+    for part in [3, 4] {
         assert_eq!(parts[part], refused, "{output}");
     }
-    assert_eq!(parts[6..], ["false", "false"], "{output}");
-}
-
-/// The sentences that run at the same time follow the cores and the free memory. Another isolate runs one.
-#[test]
-fn the_voice_has_the_threads_that_the_memory_holds() {
-    let main = format!(
-        "{STEPS}
-        export const serve = (host) => serves(() => ({{ value: host.voice.atOnce }}));
-        export async function run(command, host) {{
-            const {{ value }} = await goes(opened(host))(null);
-            host.stdout([host.voice.atOnce, value].join());
-            return 0;
-        }}"
-    );
-    let at_once = |cores: u32, free: u64| {
-        let modules = [("main.js".to_owned(), main.clone().into())].into();
-        let (mut host, output) = host_in("threads", &[]);
-        host.cores = cores;
-        host.free = Arc::new(move || free);
-        let ran = program(&modules).run(&support::command(), host);
-        assert_eq!(ran, Ok(0));
-        output.stdout.take()
-    };
-    assert_eq!(at_once(64, 4 << 30), "12,1");
-    assert_eq!(at_once(4, 4 << 30), "4,1");
-    assert_eq!(at_once(64, 512 << 20), "1,1");
+    assert_eq!(parts[5..], ["false", "false"], "{output}");
 }
 
 /// The most time of a step in the two tests of it.
@@ -200,6 +176,7 @@ const STEP: Duration = Duration::from_millis(500);
 fn one_step(task: &str) -> BTreeMap<String, Module> {
     let main = format!(
         "{STEPS}
+         export const provided = {{}};
          export const serve = (host) => serves({task});
          export async function run(command, host) {{
              const {{ value }} = await goes(opened(host))(null);
@@ -275,6 +252,7 @@ fn a_step_that_waits_for_a_job_is_not_a_loop() {
 fn with_little_free_memory_one_isolate_does_all_the_calls() {
     let main = format!(
         "{STEPS}
+        export const provided = {{}};
         let calls = 0;
         export const serve = () => serves(async () => {{
             await new Promise((done) => setTimeout(done, 5));

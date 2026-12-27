@@ -1,12 +1,11 @@
 //! Prints the types of the check as TypeScript. The build of the TypeScript packages
 //! (packages/aula-engine/scripts/engine-build.ts) writes it as `src/generated/check.ts` of packages/aula-engine.
 
-use aula_check::export::ExportDrawn;
 use aula_check::modules::{PlacedVideo, RepositoryFacts};
 use aula_check::sheets::PreviewDrawn;
 use aula_check::steps::{
-    BuildCheck, ListedProject, LoadedVideo, ProjectChecked, ProjectStep, RuleFindings,
-    ThumbnailDrawn,
+    BuildCheck, BuildSave, ListedProject, LoadedVideo, ProjectChecked, ProjectStep, RuleFindings,
+    SavedFiles, SceneDrawn, ThumbnailDrawn,
 };
 use aula_check::targets::VideoRun;
 use aula_check::types::ChapterDrawn;
@@ -24,10 +23,12 @@ fn main() {
     file.add::<RuleFindings>();
     file.add::<ChapterDrawn>();
     file.add::<PreviewDrawn>();
-    file.add::<ExportDrawn>();
+    file.add::<SceneDrawn>();
     file.add::<BuildCheck>();
     file.add::<ProjectChecked>();
-    let imports = "\nimport type { Finding } from \"./contract.ts\";
+    file.add::<BuildSave>();
+    file.add::<SavedFiles>();
+    let imports = "\nimport type { Finding, SiteMix } from \"./contract.ts\";
 import type { VideoText } from \"./narration.ts\";
 import type { Diagnostic, Location } from \"./interfaces/aula-engine-types.js\";
 import type { DrawnTimeline, Narration } from \"./interfaces/aula-engine-engine.js\";\n";

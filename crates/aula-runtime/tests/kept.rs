@@ -96,6 +96,7 @@ fn another_thread_stops_a_run_that_does_not_end() {
     let run = |body: &str| {
         format!(
             "{STEPS}
+             export const provided = {{}};
              export const serve = () => () => {{ for (;;); }};
              export async function run(command, host) {{ {body} }}"
         )
@@ -117,6 +118,7 @@ fn a_step_that_does_not_end_does_not_stop_another_run() {
     let main = |serve: &str, run: &str| {
         let main = format!(
             "{STEPS}
+             export const provided = {{}};
              export const serve = () => serves((value) => {{ {serve} }});
              export async function run(command, host) {{
                  const go = goes(opened(host));

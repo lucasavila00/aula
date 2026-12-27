@@ -229,6 +229,7 @@ mod tests {
             background: [0.0; 3],
             ambient_motion: vec![],
             camera_frame: vec![],
+            zoomed_frame: vec![],
             outlines: vec![rectangle(own.0 as f32 * scale, own.1 as f32 * scale)],
             clocks: vec![],
             rates: vec![],
@@ -237,6 +238,7 @@ mod tests {
                 start: 0.0,
                 stop: 10.0 / FPS,
                 fixed_in_frame: false,
+                zoomed: Default::default(),
                 parent: None,
                 content: Content::Picture(PictureLayer {
                     picture: 0,
@@ -439,6 +441,7 @@ mod tests {
             background: [0.0; 3],
             ambient_motion: vec![],
             camera_frame: vec![],
+            zoomed_frame: vec![],
             outlines: vec![rectangle(own.0 as f32, own.1 as f32)],
             clocks: vec![clock(0.0, 60.0), clock(60.0, 99.0)],
             rates: vec![],
@@ -447,6 +450,7 @@ mod tests {
                 start: 0.0,
                 stop: 100.0 / FPS,
                 fixed_in_frame: false,
+                zoomed: Default::default(),
                 parent: None,
                 content: Content::Picture(PictureLayer {
                     picture: 0,
@@ -478,6 +482,7 @@ mod tests {
             background: [0.0; 3],
             ambient_motion: vec![],
             camera_frame: vec![],
+            zoomed_frame: vec![],
             outlines: vec![rectangle(128.0, 128.0)],
             clocks: vec![clock(0.0, 99.0)],
             rates: vec![],
@@ -486,6 +491,7 @@ mod tests {
                 start: 0.0,
                 stop: 100.0 / FPS,
                 fixed_in_frame: false,
+                zoomed: Default::default(),
                 parent: None,
                 content: Content::Picture(PictureLayer {
                     picture: 0,

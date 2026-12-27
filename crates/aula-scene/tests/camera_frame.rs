@@ -10,7 +10,7 @@ use aula_mobject::motion::{move_along_path, rotate};
 use aula_mobject::shapes::{line, rectangle};
 use aula_mobject::{Color, FRAME_WIDTH, Mob, SCALE};
 use aula_scene::sample::op;
-use aula_scene::scene::{CameraFrameKind, Scene};
+use aula_scene::scene::{Scene, ViewKind};
 use aula_scene::{Recorder, Recording, Sampler};
 use aula_stage::Diagnostic;
 use aula_stage::narration::Cue;
@@ -60,7 +60,7 @@ fn chapter(
     let part = rectangle(2.0, 1.0).set_fill(Color::hex(RED), 1.0).shift([3.0, 1.0]);
     let logo = rectangle(1.0, 0.5).set_fill(Color::hex(GREEN), 1.0).shift([-5.0, 3.0]);
     s.add(&part);
-    s.add_fixed_in_frame(&[logo]);
+    s.add_fixed_in_frame(&[logo]).unwrap();
     s.paragraph(&here!(), vec![])?;
     s.say(&here!(), "The camera goes close.")?;
     s.show(&here!(), "the camera goes close to the box", Some("6s"))?;
@@ -104,11 +104,7 @@ fn on_screen(
             let centre = [(right[0] + below[0]) / 2.0, (right[1] + below[1]) / 2.0];
             return (centre, right[0] - below[0]);
         }
-        at += match commands[at] {
-            op::FILL => op::FILL_WORDS,
-            op::STROKE => op::STROKE_WORDS,
-            _ => op::PICTURE_WORDS,
-        } as usize;
+        at += op::layout(commands[at]).unwrap().0;
     }
     panic!("no fill of that colour at {scene_seconds} s");
 }
@@ -140,11 +136,11 @@ fn a_move_of_the_frame_shows_its_part_on_the_full_screen_and_restore_goes_back()
         matches!(
             moves[..],
             [
-                CameraFrameKind::Hold(_),
-                CameraFrameKind::Move { .. },
+                ViewKind::Hold(_),
+                ViewKind::Move { .. },
                 ..,
-                CameraFrameKind::Move { .. },
-                CameraFrameKind::Hold(_)
+                ViewKind::Move { .. },
+                ViewKind::Hold(_)
             ]
         ),
         "{moves:?}"
@@ -262,6 +258,6 @@ fn a_frame_that_turns_or_stretches_is_an_error() {
         s.hold(&here!(), None)
     };
     let scene = chapter("off", back).unwrap();
-    let CameraFrameKind::Hold(view) = &scene.camera_frame.last().unwrap().kind else { panic!() };
+    let ViewKind::Hold(view) = &scene.camera_frame.last().unwrap().kind else { panic!() };
     assert!((f64::from(view.width) - 0.5 * FRAME_WIDTH * SCALE).abs() < 0.01);
 }

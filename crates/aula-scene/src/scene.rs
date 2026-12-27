@@ -8,6 +8,8 @@
 //!   that is not in screen space;
 //! - where the camera frame is, when the chapter moves it ([`Scene::camera_frame`]): the part of
 //!   the scene that the frame of the picture shows;
+//! - where the small frame of the zoomed camera is ([`Scene::zoomed_frame`]): the part of the scene that
+//!   the zoomed display ([`ZoomedRole::Display`]) shows larger;
 //! - the layers, from bottom to top. A layer is one leaf on screen: it shows when
 //!   `start <= time < stop`. A layer has its segments in time order ([`Segment`]). A
 //!   loop layer draws nothing: it places the layers that are in it ([`LoopLayer`]). A picture
@@ -57,7 +59,7 @@ use aula_mobject::camera_effect::CameraEffect;
 use aula_mobject::declare::Window;
 use aula_mobject::declare::{Kind as Declared, Segment as DeclaredSegment};
 use aula_mobject::rate::Rate;
-use aula_mobject::{ImageFile, Mob, PIXEL_HEIGHT, PIXEL_WIDTH, SCALE};
+use aula_mobject::{FRAME_HEIGHT, ImageFile, Mob, PIXEL_HEIGHT, PIXEL_WIDTH, SCALE};
 use aula_stage::chapter::FPS;
 use sha2::{Digest, Sha256};
 
@@ -345,6 +347,20 @@ impl Content {
     }
 }
 
+/// What a layer is of the zoomed camera (`s.zoomedCamera`, `s.zoomedDisplay`).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum ZoomedRole {
+    /// An object of the scene, also the small frame: the zoomed display shows it.
+    #[default]
+    Not,
+    /// A member of the zoomed display, which does not show it.
+    Member,
+    /// The display. The first three vertices of its outline are its top right, its top left and its
+    /// bottom left corner. After its fill, the part of the scene in [`Scene::zoomed_frame`] is drawn
+    /// between these corners and in the outline, with the opacity of the fill.
+    Display,
+}
+
 /// One layer: what it draws, and when.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Layer {
@@ -354,6 +370,8 @@ pub struct Layer {
     pub stop: f64,
     /// In screen space: the ambient motion does not move it.
     pub fixed_in_frame: bool,
+    /// What it is of the zoomed camera.
+    pub zoomed: ZoomedRole,
     /// The loop layer that it is in, by its place in [`Scene::layers`]; none for a layer of the
     /// frame. The two show at the same times.
     pub parent: Option<u32>,
@@ -397,14 +415,16 @@ pub struct AmbientMotionKey {
     pub ease: [f64; 4],
 }
 
-/// A rectangle of the scene that the camera shows, in the pixels of the full picture. It has the
-/// shape of the frame, so its centre and its width are enough.
+/// A rectangle of the scene that the camera or the zoomed display shows, in the pixels of the full picture.
+/// That of the camera has the shape of the frame.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct View {
     /// Its centre.
     pub centre: [f32; 2],
     /// Its width.
     pub width: f32,
+    /// Its height.
+    pub height: f32,
 }
 
 impl View {
@@ -412,22 +432,22 @@ impl View {
     pub const FULL: View = View {
         centre: [PIXEL_WIDTH as f32 / 2.0, PIXEL_HEIGHT as f32 / 2.0],
         width: PIXEL_WIDTH as f32,
+        height: (FRAME_HEIGHT * SCALE) as f32,
     };
 }
 
-/// A key of the camera frame.
+/// A key of a view.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct ViewKey {
-    /// The progress of the segment where the frame is here.
+    /// The progress of the segment where the view is this one.
     pub at: f64,
-    /// Where it is.
+    /// The view.
     pub view: View,
 }
 
-/// How the camera frame moves in a segment ([`CameraFrameSegment`]). The centre and the width go on
-/// a line.
+/// How a view moves in a segment ([`ViewSegment`]). The centre, the width and the height go on a line.
 #[derive(Clone, Debug, PartialEq)]
-pub enum CameraFrameKind {
+pub enum ViewKind {
     /// It stays.
     Hold(View),
     /// It goes from the first view to the second one.
@@ -447,14 +467,14 @@ pub enum CameraFrameKind {
     },
 }
 
-/// A segment of the camera frame: it says where the frame is after the time `from` (the first one
-/// also before it).
+/// A segment of the view of the camera or of the zoomed camera: it says where the view is after the time
+/// `from` (the first one also before it).
 #[derive(Clone, Debug, PartialEq)]
-pub struct CameraFrameSegment {
+pub struct ViewSegment {
     /// The time.
     pub from: f64,
-    /// How the frame moves.
-    pub kind: CameraFrameKind,
+    /// How the view moves.
+    pub kind: ViewKind,
 }
 
 /// The parent of a root clock: the time.
@@ -489,7 +509,10 @@ pub struct Scene {
     /// The keys of the ambient motion; none: no ambient motion.
     pub ambient_motion: Vec<AmbientMotionKey>,
     /// Where the camera frame is, in time order; none: the full picture for the whole chapter.
-    pub camera_frame: Vec<CameraFrameSegment>,
+    pub camera_frame: Vec<ViewSegment>,
+    /// Where the small frame of the zoomed camera is, in time order; none: the full picture for the whole
+    /// chapter, or no zoomed camera.
+    pub zoomed_frame: Vec<ViewSegment>,
     /// The layers, from bottom to top.
     pub layers: Vec<Layer>,
     /// The outline pool: each outline of the chapter one time, relative to its first point.
@@ -791,10 +814,9 @@ impl Recording {
     pub(crate) fn layers(&self) -> (Vec<(Layer, usize)>, Vec<Picture>, Outlines) {
         let mut layers: Vec<(Layer, usize)> = Vec::new();
         let mut pictures: Vec<Picture> = Vec::new();
-        let camera = self.camera_frame.as_ref().map(Mob::id);
         for s in self.order.iter() {
             let span = &self.spans[s];
-            if camera == Some(span.leaf) {
+            if self.is_view(span.leaf) {
                 continue;
             }
             // The recorded step after its last one, and the frame after its last one.
@@ -810,6 +832,7 @@ impl Recording {
                 start: start as f64,
                 stop: stop as f64,
                 fixed_in_frame: self.fixed_in_frame.contains(&span.leaf),
+                zoomed: self.zoomed_role(span.leaf),
                 parent: None,
                 content: self.content(span, end, &mut pictures),
             };
@@ -855,12 +878,13 @@ impl Recording {
     fn round_of(&self, span: &Span, layers: &mut Vec<(Layer, usize)>, pictures: &mut Vec<Picture>) {
         let Some(run) = span.run else { return };
         let at = layers.len() as u32 - 1;
-        let Layer { start, stop, fixed_in_frame, .. } = layers[at as usize].0;
+        let Layer { start, stop, fixed_in_frame, zoomed, .. } = layers[at as usize].0;
         for layer in &self.runs[run].layers {
             let mut layer = Layer {
                 start,
                 stop,
                 fixed_in_frame,
+                zoomed,
                 parent: Some(layer.parent.map_or(at, |p| at + 1 + p)),
                 content: layer.content.clone(),
             };
@@ -871,55 +895,72 @@ impl Recording {
         }
     }
 
-    /// Where the camera frame is, with the times in output frames; none when it stays at the full
-    /// picture.
-    fn camera_frame(&self) -> Vec<CameraFrameSegment> {
-        let Some(frame) = &self.camera_frame else { return Vec::new() };
+    /// What the leaf `id` is of the zoomed camera.
+    fn zoomed_role(&self, id: usize) -> ZoomedRole {
+        match &self.zoomed {
+            Some(zoomed) if zoomed.display.id() == id => ZoomedRole::Display,
+            _ if self.zoomed_members.contains(&id) => ZoomedRole::Member,
+            _ => ZoomedRole::Not,
+        }
+    }
+
+    /// Where the camera frame is ([`Recording::view_segments`]).
+    fn camera_frame(&self) -> Vec<ViewSegment> {
+        self.view_segments(self.camera_frame.as_ref())
+    }
+
+    /// Where the view of the zoomed camera is ([`Recording::view_segments`]).
+    fn zoomed_frame(&self) -> Vec<ViewSegment> {
+        self.view_segments(self.zoomed.as_ref().map(|zoomed| &zoomed.view))
+    }
+
+    /// Where the view `frame` is, in seconds; none when it stays at the full picture.
+    fn view_segments(&self, frame: Option<&Mob>) -> Vec<ViewSegment> {
+        let Some(frame) = frame else { return Vec::new() };
         let mut segments = Vec::new();
         for span in self.spans.iter().filter(|span| span.leaf == frame.id()) {
             for part in &span.parts {
-                // Before the first use of the frame, the screen shows the full picture.
+                // Before the first use of the camera frame, the screen shows the full picture.
                 if segments.is_empty() && part.start > 0 {
-                    let kind = CameraFrameKind::Hold(View::FULL);
-                    segments.push(CameraFrameSegment { from: f64::NEG_INFINITY, kind });
+                    let kind = ViewKind::Hold(View::FULL);
+                    segments.push(ViewSegment { from: f64::NEG_INFINITY, kind });
                 }
-                let from =
-                    part.start.checked_sub(1).map_or(f64::NEG_INFINITY, |step| self.times[step]);
-                segments
-                    .push(CameraFrameSegment { from, kind: self.camera_frame_kind(&part.kind) });
+                let before = part.start.checked_sub(1);
+                let from = before.map_or(f64::NEG_INFINITY, |step| self.times[step] / FPS);
+                segments.push(ViewSegment { from, kind: self.view_kind(&part.kind) });
             }
         }
-        segments.dedup_by(|b, a| a.kind == b.kind && matches!(a.kind, CameraFrameKind::Hold(_)));
-        if segments.iter().all(|s| s.kind == CameraFrameKind::Hold(View::FULL)) {
+        segments.dedup_by(|b, a| a.kind == b.kind && matches!(a.kind, ViewKind::Hold(_)));
+        if segments.iter().all(|s| s.kind == ViewKind::Hold(View::FULL)) {
             segments.clear();
         }
         segments
     }
 
-    /// The way of the camera frame in a part of its span: the parts of a leaf have its corners.
-    fn camera_frame_kind(&self, kind: &Kind) -> CameraFrameKind {
+    /// The way of a view in a part of its span: the parts of a leaf have its corners.
+    fn view_kind(&self, kind: &Kind) -> ViewKind {
         let view = |outline: &Placed| {
             let at = outline.at;
             self.view(outline.outline, |p| [p[0] + at[0], p[1] + at[1]])
         };
         match kind {
-            Kind::Hold { outline, .. } => CameraFrameKind::Hold(view(outline)),
+            Kind::Hold { outline, .. } => ViewKind::Hold(view(outline)),
             Kind::Transform { outline, ends, timing, .. } => {
                 let ends = ends.map(|Place { position, scale, .. }| {
                     self.view(*outline, |p| [0, 1].map(|k| scale[k] * p[k] + position[k]))
                 });
-                CameraFrameKind::Move { ends, timing: *timing }
+                ViewKind::Move { ends, timing: *timing }
             }
             Kind::Morph { ends, timing, .. } => {
-                CameraFrameKind::Move { ends: [view(&ends[0]), view(&ends[1])], timing: *timing }
+                ViewKind::Move { ends: [view(&ends[0]), view(&ends[1])], timing: *timing }
             }
             Kind::Keys { keys, timing } => {
                 let keys =
                     keys.iter().map(|k| ViewKey { at: k.at, view: view(&k.outline) }).collect();
-                CameraFrameKind::Keys { keys, timing: *timing }
+                ViewKind::Keys { keys, timing: *timing }
             }
             Kind::Partial { .. } | Kind::BorderFill { .. } | Kind::Along { .. } => {
-                unreachable!("an animation declares only the straight moves of the camera frame")
+                unreachable!("an animation declares only the straight moves of a view")
             }
         }
     }
@@ -936,13 +977,14 @@ impl Recording {
         };
         let (right, below) = (corner(0), corner(2));
         let centre = [(right[0] + below[0]) / 2.0, (right[1] + below[1]) / 2.0];
-        let view = View { centre, width: right[0] - below[0] };
+        let view = View { centre, width: right[0] - below[0], height: below[1] - right[1] };
         // An outline has its points to 0.001 px: a frame on the full picture is the full picture.
         let close = |a: f32, b: f32| (a - b).abs() <= 0.002;
         let full = View::FULL;
         if close(centre[0], full.centre[0])
             && close(centre[1], full.centre[1])
             && close(view.width, full.width)
+            && close(view.height, full.height)
         {
             return full;
         }
@@ -1012,7 +1054,8 @@ impl Recording {
             seconds: self.end.max(1) as f64 / FPS,
             background: background.map(|c| c as f32),
             ambient_motion: self.ambient_motion_keys(),
-            camera_frame: camera_in_seconds(self.camera_frame()),
+            camera_frame: self.camera_frame(),
+            zoomed_frame: self.zoomed_frame(),
             layers: layers.into_iter().map(|(layer, _)| in_seconds(layer)).collect(),
             outlines: (0..pool.len() as u32).map(|k| pool.outline(k)).collect(),
             clocks: self.scene_clocks(),
@@ -1053,7 +1096,7 @@ impl Recording {
         let bytes = crate::binary::bytes_of(
             &head,
             &self.ambient_motion_keys(),
-            &camera_in_seconds(self.camera_frame()),
+            [&self.camera_frame(), &self.zoomed_frame()],
             // Each layer is freed when it is written.
             layers.into_iter().map(|(layer, _)| in_seconds(layer)),
             &pools,
@@ -1071,12 +1114,6 @@ fn in_seconds(mut layer: Layer) -> Layer {
         layer.content.segments_mut().iter_mut().for_each(|segment| segment.from /= FPS);
     }
     layer
-}
-
-/// `segments` of [`Recording::camera_frame`] with their times in seconds.
-fn camera_in_seconds(mut segments: Vec<CameraFrameSegment>) -> Vec<CameraFrameSegment> {
-    segments.iter_mut().for_each(|segment| segment.from /= FPS);
-    segments
 }
 
 /// The place of the picture of `file` in `pictures`, which gets it when it is a new one.

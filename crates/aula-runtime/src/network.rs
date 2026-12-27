@@ -1,4 +1,4 @@
-//! The requests of a run (`host.fetch`), as `fetch` of Node sends them: HTTP/1.1, on a thread of their
+//! The requests of a run as `fetch` of Node sends them: HTTP/1.1, on a thread of their
 //! own.
 
 use std::error::Error;
@@ -40,8 +40,6 @@ pub struct Request {
 
 pub struct Response {
     pub status: u16,
-    /// The names are in lower case.
-    pub headers: Vec<(String, String)>,
     /// With no content encoding.
     pub body: Vec<u8>,
 }
@@ -92,7 +90,7 @@ impl Client {
         Ok(Self { http, may_fetch, proxies })
     }
 
-    /// Sends `request`: the answer after redirects. The error is the cause of `fetch failed`.
+    /// Sends `request`: the answer after redirects. The error has the text of Node.
     pub async fn fetch(&self, request: Request) -> Result<Response, Failure> {
         let Request { url, method, headers, body } = request;
         let url = Url::parse(&url).map_err(|error| format!("{error}: {url}"))?;
@@ -122,8 +120,7 @@ impl Client {
         let headers = response.headers().clone();
         let body = response.bytes().await.map_err(|error| self.failure(&error, &url))?;
         let body = decoded(&headers, body.into())?;
-        let headers = headers.keys().map(|name| (name.to_string(), value(&headers, name)));
-        Ok(Response { status: status.as_u16(), headers: headers.collect(), body })
+        Ok(Response { status: status.as_u16(), body })
     }
 
     /// Why the request to `url` failed, with the code and the message of Node.

@@ -1,5 +1,5 @@
-// Load the videos of a project. The native code opens it and checks its types (`Project`), one time in a run. The commands
-// that are in JavaScript load the videos through `withRepository`.
+// Load the videos of a project. The native code opens it and checks its types (`Project`), one time in a run. `aula build`
+// loads the videos through `withRepository`.
 //
 // The host names each file from the working directory; the stack frames have their places in the files.
 
@@ -27,19 +27,14 @@ import type { ChecksCapability, CommandProjectCapability, ProjectCapability } fr
 
 import { projectHost } from "./video.ts";
 
-/** The commands that load the videos of a repository. */
-export type RepositoryCommand = "build" | "mix";
-
-/** Opens the project in the folder `folder` for `command`: what its `aula.json` declares, or why the command cannot run. */
+/** Opens the project in the folder `folder` for `aula build`: what its `aula.json` declares, or why the command cannot run. */
 export function openProject(
   capabilities: Capabilities<LogCapability | CommandProjectCapability>,
   folder: string,
-  command: RepositoryCommand,
 ): Either<Diagnostic[], DeclaredRepository> {
   capabilities.log.progress?.("loading the repository");
-  const opened = capabilities.commandProject.open(folder, command);
-  // `aula mix` checks no types: `aula build` did.
-  if (opened._tag === "Right" && command !== "mix") capabilities.log.progress?.("checking the types");
+  const opened = capabilities.commandProject.open(folder, "build");
+  if (opened._tag === "Right") capabilities.log.progress?.("checking the types");
   return opened;
 }
 
@@ -89,7 +84,6 @@ async function withRepository<T>(
   >,
   repository: string,
   declared: DeclaredRepository,
-  command: RepositoryCommand,
   task: (built: BuiltRepository) => Promise<Either<Diagnostic[], T>>,
 ): Promise<Either<Diagnostic[], T>> {
   const host = hostOf(capabilities, declared);
@@ -102,7 +96,7 @@ async function withRepository<T>(
   }
   const picked = capabilities.checks.runVideos(
     {
-      command,
+      command: "build",
       entry: declared.entryName,
       playlist: loaded.right.root !== "video",
       only: null,
@@ -150,7 +144,7 @@ interface ResolvedRepository {
 }
 
 /** The videos of the open project `declared`, with their chapters and their files named from `repository` (the working
- * directory): for `aula build` and `aula mix`. Left with the diagnostics of videos that do not load, and the
+ * directory): for `aula build`. Left with the diagnostics of videos that do not load, and the
  * `chapter-static-import` errors (ADR 16). */
 export async function resolveRepositoryProjects(
   capabilities: Capabilities<
@@ -162,7 +156,6 @@ export async function resolveRepositoryProjects(
     | ProjectCapability
     | RunStorageCapability
   >,
-  command: RepositoryCommand,
   repository: string,
   declared: DeclaredRepository,
 ): Promise<Either<Diagnostic[], ResolvedRepository>> {
@@ -173,7 +166,6 @@ export async function resolveRepositoryProjects(
     capabilities,
     repository,
     declared,
-    command,
     async (built): Promise<Either<Diagnostic[], BuiltRepository & { projects: LocalVideo[] }>> => {
       const loaded = await Promise.all(built.ids.map((id) => built.project(id)));
       const failed = loaded.flatMap((project) => (project._tag === "Left" ? project.left : []));
