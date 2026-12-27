@@ -6,7 +6,7 @@ import path from "node:path";
 import { expect, test } from "vitest";
 
 import { SERVER_VOICE } from "../fixtures/speech-wav.ts";
-import { buildCloud, startCloud } from "./cloud.ts";
+import { buildCloud, type Cloud, startCloud } from "./cloud.ts";
 import { aula, NO_PROGRAMS, projectIn, temporary } from "./run.ts";
 
 /** An address that is not on this machine: only the server, as a proxy, answers for it. */
@@ -92,59 +92,73 @@ test("check says why a download failed", { tags: ["program"], timeout: 10_000 },
   expect(await failed()).toMatch(/Connection refused/);
 });
 
+/** `answer` for each sentence: the command asks for 8 at the same time. */
+const all = (answer: Cloud["answers"][number]) => Array.from({ length: 8 }, () => answer);
+
+/** A project of `online` with the voice `voice`, and its builds with an asset cache that has no speech at the start. */
+async function spokenBy(voice: string) {
+  const made = await online();
+  const { server, out } = made;
+  await fs.writeFile(
+    path.join(made.cwd, "theme.ts"),
+    `export default { narration: { narrator: "${voice}", prebuiltVoices: ["${voice}"] } };\n`,
+  );
+  const cache = path.join(path.dirname(out), "cache");
+  return {
+    server,
+    /** The end of a build, and the requests that the speech server got. */
+    build: async () => {
+      await fs.rm(out, { recursive: true, force: true });
+      server.taken();
+      const { code, stderr, json } = await buildCloud(server, { ...made, cache });
+      const asked = server.taken().filter((request) => !request.includes("/aula-cdn/"));
+      return { code, stderr, result: json?.result, asked };
+    },
+    [Symbol.asyncDispose]: () => made[Symbol.asyncDispose](),
+  };
+}
+
 test(
-  "build-cloud asks a speech server for the voices that are not of aula",
+  "build-cloud stops before the first sentence of a voice that is not there",
   {
     tags: ["program"],
     timeout: 10_000,
   },
   async () => {
-    await using made = await online();
-    const { server } = made;
-    const narrator = (voice: string) =>
-      fs.writeFile(
-        path.join(made.cwd, "theme.ts"),
-        `export default { narration: { narrator: "${voice}", prebuiltVoices: ["${voice}"] } };\n`,
-      );
-    // The hosted files are in a cache of this test, which has no speech.
-    const cache = path.join(path.dirname(made.out), "cache");
-    const build = async () => {
-      await fs.rm(made.out, { recursive: true, force: true });
-      server.taken();
-      const { code, stderr, json } = await buildCloud(server, { ...made, cache });
-      const asked = server.taken().filter((request) => !request.includes("/aula-cdn/"));
-      return { code, stderr, result: json?.result, asked };
-    };
-    await narrator("acme/nobody");
-    const unknown = await build();
-    expect(unknown).toMatchObject({ code: 0, result: "failed", asked: ["GET /voices  "] });
-    expect(unknown.stderr).toContain("prebuiltVoices: aula/george, acme/maeve");
-
-    await narrator(SERVER_VOICE);
-    server.answers = Array.from({ length: 8 }, () => [422, {}, "a bad word\n"]);
-    const refused = await build();
-    expect(refused).toMatchObject({ code: 0, result: "failed" });
-    expect(refused.stderr).toMatch(
-      /error\[sentence-refused\]: the speech server refuses the sentence "[^"]+": a bad word\n/,
-    );
-    server.answers = Array.from({ length: 8 }, () => [500, {}, "no money"]);
-    const broken = await build();
-    expect(broken).toMatchObject({ code: 0, result: "stopped" });
-    expect(broken.stderr).toMatch(/error\[speech-server\]: the speech of "[^"]+" failed: HTTP 500: no money\n/);
-    // The command waits for 2 minutes at most.
-    server.answers = Array.from({ length: 8 }, () => [429, { "Retry-After": "121" }, "busy"]);
-    expect(await build()).toMatchObject({ code: 0, result: "stopped" });
-
-    // It asks again only after a 429.
-    server.answers = [[429, { "Retry-After": "1" }, "busy"]];
-    const built = await build();
-    expect(built).toMatchObject({ code: 0, stderr: "", result: "built" });
-    const [list, ...asked] = built.asked;
-    expect(list).toBe("GET /voices  ");
-    for (const one of asked)
-      expect(one).toMatch(/^POST \/speech application\/json \{"voice":"acme\/maeve","text":"[^"]+"\}$/);
-    expect(asked.length).toBe(new Set(asked).size + 1);
-    // The cache has each sentence, so the server only gives its list.
-    expect((await build()).asked).toEqual(["GET /voices  "]);
+    await using made = await spokenBy("acme/nobody");
+    const { stderr, ...end } = await made.build();
+    expect(end).toEqual({ code: 0, result: "failed", asked: ["GET /voices  "] });
+    expect(stderr).toContain("prebuiltVoices: aula/george, acme/maeve");
   },
 );
+
+test("build-cloud says who can correct an error of the speech", { tags: ["program"], timeout: 10_000 }, async () => {
+  await using made = await spokenBy(SERVER_VOICE);
+  made.server.answers = all([422, {}, "a bad word\n"]);
+  const refused = await made.build();
+  expect(refused).toMatchObject({ code: 0, result: "failed" });
+  expect(refused.stderr).toMatch(
+    /error\[sentence-refused\]: the speech server refuses the sentence "[^"]+": a bad word\n/,
+  );
+  made.server.answers = all([500, {}, "no money"]);
+  const broken = await made.build();
+  expect(broken).toMatchObject({ code: 0, result: "stopped" });
+  expect(broken.stderr).toMatch(/error\[speech-server\]: the speech of "[^"]+" failed: HTTP 500: no money\n/);
+  // The command waits for 2 minutes at most.
+  made.server.answers = all([429, { "Retry-After": "121" }, "busy"]);
+  expect(await made.build()).toMatchObject({ code: 0, result: "stopped" });
+});
+
+test("build-cloud asks for a sentence again only after a 429", { tags: ["program"], timeout: 10_000 }, async () => {
+  await using made = await spokenBy(SERVER_VOICE);
+  made.server.answers = [[429, { "Retry-After": "1" }, "busy"]];
+  const built = await made.build();
+  expect(built).toMatchObject({ code: 0, stderr: "", result: "built" });
+  const [list, ...asked] = built.asked;
+  expect(list).toBe("GET /voices  ");
+  for (const one of asked)
+    expect(one).toMatch(/^POST \/speech application\/json \{"voice":"acme\/maeve","text":"[^"]+"\}$/);
+  expect(asked.length).toBe(new Set(asked).size + 1);
+  // The cache has each sentence, so the server only gives its list.
+  expect((await made.build()).asked).toEqual(["GET /voices  "]);
+});
