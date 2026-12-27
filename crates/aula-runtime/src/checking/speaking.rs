@@ -23,7 +23,8 @@ use tokio::time::sleep;
 use super::{Checking, Written};
 use crate::Files;
 use crate::chapters::Failed;
-use crate::host::{Failure, write_first};
+use crate::host::Failure;
+use crate::results::{Claim, Making, claim, free};
 use crate::run::State;
 use crate::runner::{in_order, joined};
 use crate::speech_server::{Answer, Later, SpeechServer, Turn};
@@ -187,21 +188,29 @@ impl Checking {
         hash: String,
         key: SpeechKey,
     ) -> Result<(), Failed> {
-        let one = Arc::new(Asked {
-            turn: server.turn().await?,
-            server: Arc::clone(server),
-            narrator: self.narrator.clone(),
-            cache: Arc::clone(cache),
-            hash,
-            key,
-        });
+        let path = cache.folder.join(hash);
+        let (turn, making) = loop {
+            let turn = server.turn().await?;
+            match claim(&cache.files, &path)? {
+                Claim::Here(_) => return Ok(()),
+                Claim::Own(making) => break (turn, making),
+                // The other sentences do not wait for it.
+                Claim::Taken => {
+                    drop(turn);
+                    free(&cache.files, &path).await?;
+                }
+            }
+        };
+        let (server, narrator) = (Arc::clone(server), self.narrator.clone());
+        let mut one = Asked { making, turn, server, narrator, key };
         let mut busy = Duration::ZERO;
         loop {
             // A task of its own: it goes on to its end also when an error of another sentence drops this future.
-            let task = tokio::spawn(Arc::clone(&one).save(busy));
+            let task = tokio::spawn(one.save(busy));
             let saved = joined(task).await.unwrap_or_else(|panic| resume_unwind(panic));
             match saved? {
-                Some(later) => {
+                Some((asked, later)) => {
+                    one = asked;
                     sleep(later.pause).await;
                     busy = later.busy;
                 }
@@ -213,28 +222,27 @@ impl Checking {
 
 /// A sentence that the speech server speaks.
 struct Asked {
-    #[expect(dead_code, reason = "the sentence has its turn until the drop")]
+    making: Making,
     turn: Turn,
     server: Arc<SpeechServer>,
     narrator: Narrator,
-    cache: Arc<SpeechCache>,
-    hash: String,
     key: SpeechKey,
 }
 
 impl Asked {
     /// Asks for the sound one time, and saves the speech. With a `Later`, ask again. `busy` is that of the last one. The sound
     /// has no word times: they come from the speech of the voice of this computer.
-    async fn save(self: Arc<Self>, busy: Duration) -> Result<Option<Later>, Failed> {
-        let Self { server, narrator, cache, hash, key, .. } = &*self;
-        let SpeechKey { sentence, voice, .. } = key;
-        let sound = match server.sound(voice, &sentence.plain, busy).await? {
+    async fn save(self, busy: Duration) -> Result<Option<(Self, Later)>, Failed> {
+        let SpeechKey { sentence, voice, .. } = &self.key;
+        let sound = match self.server.sound(voice, &sentence.plain, busy).await? {
             Answer::Sound(sound) => sound,
-            Answer::Later(later) => return Ok(Some(later)),
+            Answer::Later(later) => return Ok(Some((self, later))),
         };
-        let own = narrator.sentence(sentence).await?;
+        let own = self.narrator.sentence(sentence).await?;
         let speech = warped(&speech_wav(&sound)?, &sentence.plain, &own)?;
-        write_first(&*cache.files, &cache.folder.join(hash), &bytes(&speech))?;
+        self.making.keep(&bytes(&speech))?;
+        // The sentence has its turn until its speech is there.
+        drop(self.turn);
         Ok(None)
     }
 }

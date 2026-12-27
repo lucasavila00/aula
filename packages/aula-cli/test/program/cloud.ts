@@ -19,6 +19,10 @@ export interface Cloud extends TestServer {
   answers: [number, http.OutgoingHttpHeaders, string][];
   /** How many requests for speech it has before it gives the first answer of `answers`. */
   together: number;
+  /** It answers a request for speech only after this promise. */
+  speaks: Promise<void>;
+  /** The number of the requests for speech that `taken` did not give yet. */
+  spoken(): number;
   /** The requests that it got, sorted: the order of parallel downloads is not fixed. */
   taken(): string[];
 }
@@ -54,6 +58,7 @@ export async function startCloud(): Promise<Cloud> {
     const at = url.replace(SECRET, "");
     if (at === "/voices") return void response.end(serverVoices());
     if (at === "/speech") {
+      await state.speaks;
       spoken += 1;
       if (spoken >= state.together) all.resolve();
       const special = state.answers.shift();
@@ -77,6 +82,8 @@ export async function startCloud(): Promise<Cloud> {
     mode: "good",
     answers: [],
     together: 0,
+    speaks: Promise.resolve(),
+    spoken: () => requests.filter((request) => request.includes("/speech application/json")).length,
     taken: () => {
       const taken = requests.toSorted();
       requests = [];

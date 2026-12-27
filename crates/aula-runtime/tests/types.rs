@@ -520,7 +520,7 @@ impl Files for Memory {
     fn create(&self, _: &Path) -> io::Result<Box<dyn Write>> {
         unused()
     }
-    fn link(&self, _: &Path, _: &Path) -> io::Result<()> {
+    fn lock(&self, _: &Path) -> io::Result<Option<fs::File>> {
         unused()
     }
     fn make_folder(&self, _: &Path) -> io::Result<()> {

@@ -2,8 +2,9 @@
 //! a program of the person has it, and `Folders` is some folders and nothing else.
 #![expect(clippy::missing_errors_doc, reason = "each error is that of the system")]
 
+use std::fs::{File, TryLockError};
 use std::io::{self, ErrorKind, Read, Write};
-use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt};
+use std::os::unix::fs::{DirBuilderExt, MetadataExt, OpenOptionsExt};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
 
@@ -37,8 +38,9 @@ pub trait Files: Send + Sync {
     fn mark_used(&self, path: &Path) -> io::Result<()>;
     /// Moves `from` to `to`.
     fn rename(&self, from: &Path, to: &Path) -> io::Result<()>;
-    /// Gives the file `from` the name `to` too. An error when something is at `to`.
-    fn link(&self, from: &Path, to: &Path) -> io::Result<()>;
+    /// Opens the file `path` to write it, new when it is not there, and takes its lock. `None`: another program or thread has the
+    /// lock, or it moved or removed the file at this moment. The drop of the file gives the lock back.
+    fn lock(&self, path: &Path) -> io::Result<Option<File>>;
     /// The path of `path` with no link in it.
     fn real(&self, path: &Path) -> io::Result<PathBuf>;
 }
@@ -64,12 +66,27 @@ impl Kind {
     }
 }
 
+/// Takes the lock of `file`. `at` gives the number of the disk and the number of the file at its path.
+fn locked(file: File, at: impl FnOnce() -> io::Result<(u64, u64)>) -> io::Result<Option<File>> {
+    match file.try_lock() {
+        Ok(()) => {}
+        Err(TryLockError::WouldBlock) => return Ok(None),
+        Err(TryLockError::Error(error)) => return Err(error),
+    }
+    // The one that had the lock can have given the file its final name, and another one can have a new file at this path.
+    let own = file.metadata()?;
+    match at() {
+        Err(error) if error.kind() == ErrorKind::NotFound => Ok(None),
+        at => Ok((at? == (own.dev(), own.ino())).then_some(file)),
+    }
+}
+
 /// A modified time of the last day says enough: the job that cleans the asset cache keeps a file for 2 days after its last
 /// use. A look at a time costs less than a new time.
 const DAY: Duration = Duration::from_secs(24 * 60 * 60);
 
 /// Sets the modified time of `file` to now when it is older than one day and this process can change the file.
-fn mark(file: &std::fs::File) -> io::Result<()> {
+fn mark(file: &File) -> io::Result<()> {
     let now = SystemTime::now();
     if now.duration_since(file.metadata()?.modified()?).is_ok_and(|age| age < DAY) {
         return Ok(());
@@ -113,7 +130,7 @@ impl Files for Disk {
         std::fs::read(path)
     }
     fn open(&self, path: &Path) -> io::Result<Box<dyn Read>> {
-        Ok(Box::new(std::fs::File::open(path)?))
+        Ok(Box::new(File::open(path)?))
     }
     fn create(&self, path: &Path) -> io::Result<Box<dyn Write>> {
         let mut open = std::fs::OpenOptions::new();
@@ -137,13 +154,15 @@ impl Files for Disk {
         std::fs::remove_dir_all(path)
     }
     fn mark_used(&self, path: &Path) -> io::Result<()> {
-        mark(&std::fs::File::open(path)?)
+        mark(&File::open(path)?)
     }
     fn rename(&self, from: &Path, to: &Path) -> io::Result<()> {
         std::fs::rename(from, to)
     }
-    fn link(&self, from: &Path, to: &Path) -> io::Result<()> {
-        std::fs::hard_link(from, to)
+    fn lock(&self, path: &Path) -> io::Result<Option<File>> {
+        let mut open = std::fs::OpenOptions::new();
+        open.write(true).create(true).truncate(false).mode(0o666 & !self.umask);
+        locked(open.open(path)?, || path.metadata().map(|at| (at.dev(), at.ino())))
     }
     fn real(&self, path: &Path) -> io::Result<PathBuf> {
         path.canonicalize()
@@ -283,10 +302,14 @@ impl Files for Folders {
         let (to_folder, to) = self.change_in(to)?;
         from_folder.rename(from, to_folder, to)
     }
-    fn link(&self, from: &Path, to: &Path) -> io::Result<()> {
-        let (from_folder, from) = self.change_in(from)?;
-        let (to_folder, to) = self.change_in(to)?;
-        from_folder.hard_link(from, to_folder, to)
+    fn lock(&self, path: &Path) -> io::Result<Option<File>> {
+        let (folder, path) = self.change_in(path)?;
+        let mut open = cap_std::fs::OpenOptions::new();
+        let file = folder.open_with(path, open.write(true).create(true).truncate(false))?;
+        locked(file.into_std(), || {
+            let at = folder.metadata(path)?;
+            Ok((cap_std::fs::MetadataExt::dev(&at), cap_std::fs::MetadataExt::ino(&at)))
+        })
     }
     fn real(&self, path: &Path) -> io::Result<PathBuf> {
         let (root, path) = self.find(path)?;

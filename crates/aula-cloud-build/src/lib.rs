@@ -61,8 +61,9 @@
 //!
 //! All builds share one asset cache, the folder `cache` of the install. It has the CDN files (the voice weights), the speech
 //! of each sentence and the times of its words. The program gets the CDN files from the server, at `<app>/aula-cdn/<key>`.
-//! Each file there is complete when it has its name, so two builds can write it at the same time, and a build that is killed
-//! loses only the sentences that it did not end. A build that finds no cache makes all of it again.
+//! Each file there is complete when it has its name. The speech and the times have a lock, so two builds at the same time make each
+//! sentence one time: the second one waits for the first one. A build that is killed loses only the sentences that it did not
+//! end, and the next one makes them. A build that finds no cache makes all of it again.
 //! The git + build server removes the speech and the times that no build used for a long time.
 //!
 //! ## The sandbox

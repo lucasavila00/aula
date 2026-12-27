@@ -14,7 +14,7 @@ use crate::types::verdict::Verdict;
 use crate::{Program, RunError, RunStop, platform};
 
 /// The time between two looks at an isolate.
-const LOOK: Duration = Duration::from_millis(10);
+pub const LOOK: Duration = Duration::from_millis(10);
 
 /// The heap that V8 gets when it is at the limit, to go on until the code ends: more than its largest
 /// array (1 GB). With no room for the allocation that it is in, V8 aborts the process.

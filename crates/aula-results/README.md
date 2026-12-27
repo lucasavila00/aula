@@ -38,6 +38,9 @@ So a file with a use in the last 2 days (`RECENT`) always stays, also when the f
 takes 60 minutes at most, and it does not lose a file that it made or read. A command that finds a file and reads it only
 later sets its modified time, when that time is older than one day.
 
+A program writes a result to `<name>.part`, and has the lock of this file until the result has its name. The job never removes a
+file whose lock is taken. The file of a program that was killed has no lock, and goes as each other one.
+
 The job removes no folder: a command can write a file into it at the same moment.
 
 <!-- cargo-rdme end -->
