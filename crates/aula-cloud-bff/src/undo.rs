@@ -8,11 +8,13 @@ use aula_cloud_store::projects::{Project, Unarchived, lock};
 use crate::answer::Failure;
 use crate::server::Server;
 
-/// Who wrote a text: the columns `person` and `platform`, and whether its comment or its thread is archived.
+/// Who wrote a text: the columns `person` and `platform`, whether its comment or its thread is archived, and whether
+/// a person closed its comment with an answer.
 struct Author {
     person: PersonId,
     platform: String,
     archived: bool,
+    closed_by_person: bool,
 }
 
 /// Whether the agent of `person` wrote each text.
@@ -49,10 +51,11 @@ impl Server {
         // An id is a UUID: only one of the two tables has it.
         let texts = sqlx::query_as!(
             Author,
-            r#"SELECT created_by AS "person!: PersonId", platform AS "platform!", archived_at IS NOT NULL AS "archived!"
+            r#"SELECT created_by AS "person!: PersonId", platform AS "platform!", archived_at IS NOT NULL AS "archived!",
+                      closed_by IS NOT NULL AS "closed_by_person!"
                FROM comments WHERE id = $1
                UNION ALL
-               SELECT person, platform, archived_at IS NOT NULL
+               SELECT person, platform, archived_at IS NOT NULL, FALSE
                FROM draft_messages JOIN draft_threads ON draft_threads.id = thread WHERE thread = $1"#,
             id
         )
@@ -64,6 +67,11 @@ impl Server {
         if !is_own(person, &texts) {
             return Ok(Err(format!(
                 "the {what} {id} has a text that you did not write: you can archive only what you wrote for the same person"
+            )));
+        }
+        if texts.iter().any(|text| text.closed_by_person) {
+            return Ok(Err(format!(
+                "a person closed the {what} {id} with an answer: the {what} stays, with its answer"
             )));
         }
         sqlx::query!("UPDATE comments SET archived_at = now() WHERE id = $1", id,)

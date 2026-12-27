@@ -11,7 +11,7 @@ aula-cloud stores two facts with each comment, each message of a thread and each
 
 There are three rules:
 
-1. An agent can archive a comment when the person is the same and the platform is `mcp`.
+1. An agent can archive a comment when the person is the same and the platform is `mcp`, and nobody closed it.
 2. An agent can archive a thread when each message in it follows rule 1.
 3. An archive deletes nothing. The comment gets a mark, and the activity gets a new line.
 
