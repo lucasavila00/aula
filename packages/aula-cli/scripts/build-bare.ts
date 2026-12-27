@@ -9,8 +9,8 @@
 // - `dist/web/site/`: the player, for the site;
 // - `package.json`: the version.
 //
-// The module needs these globals of its host, next to JavaScript and WebAssembly: `TextEncoder`,
-// `TextDecoder` (only UTF-8), `URL` (only `href`), `setTimeout`, `clearTimeout`, `queueMicrotask` and `console`.
+// The module needs the globals `TAKEN` of its host, next to JavaScript and `console`. `TextDecoder` has only UTF-8, and
+// `URL` only `href`.
 //
 // A bare V8 context has no Node. A module may import a part of Node for a function that the entry does not use: the
 // bundler drops the function and the import. An import of Node that stays stops this script.
@@ -25,8 +25,20 @@ import { build, type Plugin } from "rolldown";
 const PACKAGE = fileURLToPath(new URL("..", import.meta.url));
 const ENGINE = join(PACKAGE, "../aula-engine/src/generated");
 
-/** The name of the WebAssembly of the program. */
-const OWN = "aulaWebAssembly";
+/** The globals that the module takes when it starts. The program then removes them (`end_start` of
+ * crates/aula-runtime/src/web.rs), before the code of a project runs. */
+const TAKEN = [
+  "WebAssembly",
+  "setTimeout",
+  "clearTimeout",
+  "queueMicrotask",
+  "TextEncoder",
+  "TextDecoder",
+  "URL",
+] as const;
+
+/** The constant of the module that keeps the global `name`. */
+const own = (name: string): string => `aula_${name}`;
 
 /** The entry of the bundle: the videos get the `@beff/aula` and the `@beff/aula-method` of the program (`provided`). */
 const ENTRY = `
@@ -57,15 +69,22 @@ export async function bundleBare(outfile: string): Promise<string[]> {
     input,
     platform: "neutral",
     resolve: { mainFields: ["module", "main"] },
-    // The program removes the global WebAssembly before the code of a project runs: aula keeps it in the constant `OWN`.
-    transform: { target: "es2024", define: { "globalThis.WebAssembly": OWN, WebAssembly: OWN } },
+    transform: {
+      target: "es2024",
+      define: Object.fromEntries(
+        TAKEN.flatMap((name) => [
+          [name, own(name)],
+          [`globalThis.${name}`, own(name)],
+        ]),
+      ),
+    },
     plugins: [NO_NODE, entry],
     output: {
       file: outfile,
       format: "esm",
       codeSplitting: false,
       charset: "ascii",
-      intro: `const ${OWN} = globalThis.WebAssembly;`,
+      intro: `const { ${TAKEN.map((name) => `${name}: ${own(name)}`).join(", ")} } = globalThis;`,
       // A comment has no escape.
       comments: { jsdoc: false },
     },
