@@ -3,7 +3,7 @@
 //! all the runs of the process use the same weights. Each call that runs at the same time as another one has a work space of
 //! its own.
 
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::hash::Hash;
 use std::io::ErrorKind;
@@ -16,7 +16,7 @@ use aula_narration::cue::{CueTime, MeasuredCue, measured, time};
 use aula_narration::lexicon::FrontEnd;
 use aula_narration::script::{Cue, Lexicon, Script, VideoText};
 use aula_narration::speech::{self, Said, SentenceSpeech, SentenceTime, SpokenSpeech, g2p_name};
-use aula_narration::stored::{Cache, Stored};
+use aula_narration::stored::{Cache, Stored, digest};
 use aula_narration::text::{Reader, check_symbols};
 use aula_script::pace::speech_by_level;
 use aula_site::catalog::voice_files;
@@ -177,8 +177,6 @@ pub struct Voice {
     pub weights: PathBuf,
     /// The asset cache.
     pub cache: PathBuf,
-    /// The version of aula.
-    pub version: Arc<str>,
     pub kept: Arc<Kept>,
     /// Those of the asset cache.
     pub files: Arc<dyn Files>,
@@ -189,20 +187,19 @@ fn problem(failure: Failure) -> Diagnostic {
 }
 
 impl Voice {
-    fn new(State { hosted, version, kept, .. }: &State, call: &VoiceCall) -> Self {
+    fn new(State { hosted, kept, .. }: &State, call: &VoiceCall) -> Self {
         Self {
             language: call.language,
             g2p: hosted.path(&call.g2p()),
             weights: hosted.path(&call.weights()),
             cache: hosted.folder.clone(),
-            version: Arc::clone(version),
             kept: Arc::clone(kept),
             files: Arc::clone(&hosted.files),
         }
     }
 
     fn cache(&self) -> Cache<'_> {
-        Cache { folder: &self.cache, version: &self.version, language: self.language }
+        Cache { folder: &self.cache, language: self.language }
     }
 
     /// The value of the file `path`, or `None` when it is not there.
@@ -216,23 +213,23 @@ impl Voice {
         }
     }
 
-    /// The value of the file `path`, which `make` gives when the file is not there. It is always as the file has it: the
-    /// first run and the next ones have the same value.
-    fn one_time<T: Stored>(
+    /// The speech of `sentence` in the file `path`, which this makes when it is not there. It is always as the file has it:
+    /// the first run and the next ones have the same speech.
+    fn sentence(
         &self,
         path: &Path,
-        make: impl FnOnce() -> Result<T, Diagnostic>,
-    ) -> Result<Found<T>, Diagnostic> {
+        sentence: &SpokenSentence,
+    ) -> Result<Found<SentenceSpeech>, Diagnostic> {
         let bytes = match claim(&self.files, path).map_err(problem)? {
             Claim::Here(bytes) => bytes,
             Claim::Own(making) => {
-                let bytes = make()?.to_bytes();
+                let bytes = self.speech(sentence)?.speech.to_bytes();
                 making.keep(&bytes).map_err(problem)?;
                 bytes
             }
             Claim::Taken => return Ok(Found::Taken),
         };
-        T::from_bytes(&bytes).map(Found::Here)
+        SentenceSpeech::from_bytes(&bytes).map(Found::Here)
     }
 
     /// Does `work` with the G2P of the language.
@@ -347,33 +344,19 @@ impl Narrator {
         self.weights.clone().await.map_err(|failed| no_file(&failed))
     }
 
-    /// The speech of `sentence`. It is in the asset cache after the first call.
+    /// The speech of `sentence`. It is in the asset cache after the first call. While another one makes it, this waits with no
+    /// place.
     pub async fn sentence(
         &self,
         order: Order,
         sentence: &SpokenSentence,
     ) -> Result<SentenceSpeech, Failed> {
         self.ready().await?;
-        let file = self.voice.cache().speech(sentence);
-        let sentence = sentence.clone();
-        self.one_time(order, file, move |voice| Ok(voice.speech(&sentence)?.speech)).await
-    }
-
-    /// The value of the file `path`, which `make` gives when the file is not there. While another one makes it, this waits
-    /// with no place.
-    async fn one_time<T: Stored + Send + 'static>(
-        &self,
-        order: Order,
-        path: PathBuf,
-        make: impl Fn(&Voice) -> Result<T, Diagnostic> + Send + Sync + 'static,
-    ) -> Result<T, Failed> {
-        let work = Arc::new((path, make));
+        let work = Arc::new((self.voice.cache().speech(sentence), sentence.clone()));
         loop {
             let own = Arc::clone(&work);
-            let found =
-                self.run(order, move |voice| voice.one_time(&own.0, || (own.1)(voice))).await?;
-            match found {
-                Found::Here(value) => return Ok(value),
+            match self.run(order, move |voice| voice.sentence(&own.0, &own.1)).await? {
+                Found::Here(speech) => return Ok(speech),
                 Found::Taken => free(&self.voice.files, &work.0).await?,
             }
         }
@@ -435,9 +418,9 @@ impl Narrator {
         in_order(all.into_iter().enumerate().map(cue)).await
     }
 
-    /// The predicted time of each of `cues`: `None` for one with nothing to say. The times of the sentences are in the asset
-    /// cache after the first call. `place` is that of an error of the voice file. `done` gets the number of the cues that have
-    /// their time. `order` is that of the video.
+    /// The predicted time of each of `cues`: `None` for one with nothing to say. A sentence that the process timed before is
+    /// in its table, and needs no place. `place` is that of an error of the voice file. `done` gets the number of the cues that
+    /// have their time. `order` is that of the video.
     pub async fn times(
         &self,
         order: Order,
@@ -450,20 +433,42 @@ impl Narrator {
         }
         let got = self.weights.clone().await;
         got.map_err(|failed| no_file(&failed).at(place.clone()))?;
-        let ends = Cell::new(0);
-        let times = cues.iter().enumerate().map(async |(at, cue)| {
-            let (sentences, pause) = (cue.spoken_sentences()?, cue.sentence_pause);
+        let Voice { language, kept, .. } = &*self.voice;
+        let mut all = Vec::new();
+        for cue in cues {
+            let sentences = cue.spoken_sentences()?.into_iter();
+            let sentences =
+                sentences.map(|sentence| (digest(*language, &sentence), sentence, None));
+            all.push((cue.sentence_pause, sentences.collect::<Vec<_>>()));
+        }
+        {
+            let table = lock(&kept.times);
+            for (key, _, time) in all.iter_mut().flat_map(|(_, sentences)| sentences) {
+                *time = table.get(key);
+            }
+        }
+        let (ends, new) = (Cell::new(0), RefCell::new(Vec::new()));
+        let times = in_order(all.into_iter().enumerate().map(async |(at, (pause, sentences))| {
             let order = Order { sentence: at, ..order };
-            let times = in_order(sentences.into_iter().map(|sentence| {
-                let file = self.voice.cache().time(&sentence);
-                self.one_time(order, file, move |voice| voice.time(&sentence))
-            }));
-            let time = time(times.await?, pause);
+            let times = sentences.into_iter().map(async |(key, sentence, time)| {
+                if let Some(time) = time {
+                    return Ok(time);
+                }
+                let time = self.run(order, move |voice| voice.time(&sentence)).await?;
+                new.borrow_mut().push((key, time.clone()));
+                Ok(time)
+            });
+            let time = time(in_order(times).await?, pause);
             ends.set(ends.get() + 1);
             done(ends.get());
             Ok(time)
-        });
-        in_order(times).await
+        }));
+        let times = times.await;
+        let mut table = lock(&kept.times);
+        for (key, time) in new.take() {
+            table.put(key, &time);
+        }
+        times
     }
 }
 

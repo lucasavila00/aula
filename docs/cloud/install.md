@@ -168,7 +168,6 @@ The two servers read one file, `aula-cloud.jsonc`, one time, when they start. Ea
 | `repositoriesFolderName` | The git + build server | The name of the folder of the git repositories in `dataFolder`, for example `repositories-054`. |
 | `buildsFolder` | The git + build server | The folder of the volume `builds` in the container. Keep `/builds`. |
 | `cache.speech` | The git + build server | The limits of [the folder](../contracts/stored-data.md#the-size-of-the-asset-cache) of the speech of the sentences, for example `{ "maxGigabytes": 10, "unusedDays": 90 }`. A file goes when no build used it for `unusedDays`. When the folder is larger than `maxGigabytes`, the files with the oldest last use go. |
-| `cache.times` | The git + build server | The same for the predicted times of the sentences. |
 | `cache.measured` | The git + build server | The same for the measured times of the speech. |
 | `npmRegistryUrl` | The git + build server | The URL of npm, which has the packages of the projects and the program of each version of aula. It ends with `/`. Keep the value of the example. |
 | `speechServerUrl` | The git + build server | Optional: the URL of [the speech server](#the-speech-server). With no URL, the install has only the voice of aula. |
@@ -387,7 +386,7 @@ Only one git + build server can use the volumes. A second one on the same `data`
 
 ### The size of the volume `builds`
 
-The server removes the speech and the times that no build used for a long time. The setting `cache` gives the largest size of each folder: 11 GB together in the example. It never removes the sounds of the speech server, the voice and music files or the `aula` programs, so the volume needs more space than this.
+The server removes the speech and the times that no build used for a long time. The setting `cache` gives the largest size of each folder: 10.5 GB together in the example. It never removes the sounds of the speech server, the voice and music files or the `aula` programs, so the volume needs more space than this.
 
 ### The cost of a lost volume
 

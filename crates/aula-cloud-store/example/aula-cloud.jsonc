@@ -43,8 +43,6 @@
   "cache": {
     // The speech of the sentences.
     "speech": { "maxGigabytes": 10, "unusedDays": 90 },
-    // The predicted times of the sentences.
-    "times": { "maxGigabytes": 0.5, "unusedDays": 30 },
     // The measured times of the speech.
     "measured": { "maxGigabytes": 0.5, "unusedDays": 30 },
   },

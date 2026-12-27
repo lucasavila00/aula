@@ -1,4 +1,4 @@
-// The errors of a wrong command, the snapshot of `aula build-cloud`, and the cache of the times. check.test.ts has
+// The errors of a wrong command, the snapshot of `aula build-cloud`, and the times of the sentences. check.test.ts has
 // the findings of a project. The two files run at the same time. The tests of crates/aula-site have the other errors
 // of the fields of aula.json.
 import * as fs from "node:fs/promises";
@@ -187,35 +187,26 @@ export default videoOf({
   },
 );
 
-test("the times of the sentences stay in the asset cache", { tags: ["program"], timeout: 30_000 }, async () => {
+test("a command that times a chapter writes no file", { tags: ["program"], timeout: 30_000 }, async () => {
   await using one = await writtenProject({
     "aula.json": aulaJson({}),
     "theme.ts": NO_THEME,
     "index.ts": videoModule("one", ONE_CHAPTER),
     "chapter.ts": CHAPTER,
   });
-  // The voice comes from the cache of this machine, and the times are new.
   const cache = await newCache(one.at("cache"));
-  const timeline = (): Promise<Ran> =>
-    aula(["timeline"], { cwd: one.cwd, out: one.out, input: "", env: { AULA_CACHE: cache, ...NO_PROGRAMS } });
-  // Only this version of aula reads the folder.
-  const { stdout: version } = await aula(["--version"], { cwd: one.cwd, out: one.out, input: "", env: {} });
-  const times = path.join(cache, "aula-times", version.trim());
-  const entries = async (): Promise<string[]> => (await fs.readdir(times)).toSorted();
-
+  const timeline = (...args: string[]): Promise<Ran> =>
+    aula(["timeline", ...args], { cwd: one.cwd, out: one.out, input: "", env: { AULA_CACHE: cache, ...NO_PROGRAMS } });
+  const before = await fs.readdir(cache, { recursive: true });
   const first = await timeline();
   expect(first.code).toBe(0);
-  const before = await entries();
+  // The background process has the times of the sentences now, and a new process has none.
   expect(await timeline()).toEqual(first);
-  expect(await entries()).toEqual(before);
-
+  expect(await timeline("--isolation", "process")).toEqual(first);
+  // Only the changed sentence is new.
   await one.write({ "chapter.ts": CHAPTER.replace("draws a square", "draws a blue square") });
-  expect((await timeline()).stdout).not.toBe(first.stdout);
-  const after = await entries();
-  expect(after).toHaveLength(before.length + 1);
-
-  // An entry that is not whole is an error with its path: its times are not used.
-  const [changed = ""] = after.filter((name) => !before.includes(name));
-  await fs.writeFile(path.join(times, changed), '{"_tag": "Ri');
-  expect(await timeline()).toMatchObject({ code: 1, stderr: expect.stringContaining(changed) });
+  const changed = await timeline();
+  expect(changed.stdout).not.toBe(first.stdout);
+  expect(await timeline("--isolation", "process")).toEqual(changed);
+  expect(await fs.readdir(cache, { recursive: true })).toEqual(before);
 });
