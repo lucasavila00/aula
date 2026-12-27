@@ -11,8 +11,9 @@
     "gitTokensPerPersonPerHour": 30,
     "mcpToolCallsPerPersonPerHour": 600,
     "buildsPerPersonPerHour": 30,
-    // One build uses up to 4 GiB of memory.
-    "buildsAtOnce": 1,
+    // For 8 GB of memory: two builds of 2 GiB, and 4 GiB for the rest.
+    "buildsAtOnce": 2,
+    "maxMemoryGigabytes": 2,
     "speechRequestsAtOnce": 16,
     // `backup.sh` deletes the MP4 files that are older.
     "exportDays": 7,
