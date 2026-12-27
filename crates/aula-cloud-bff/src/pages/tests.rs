@@ -740,7 +740,7 @@ async fn a_project_with_a_version_and_a_draft() {
     assert_eq!(install.stores("png").await, PICTURE);
     let still = format!("/acme/s/{}/bonds/{PICTURE}", install.site_of(main).await);
     assert_eq!(install.get(&still).await, (StatusCode::OK, b"png".to_vec()));
-    assert_eq!(install.get("/acme/s/none/bonds/none").await.0, StatusCode::NOT_FOUND);
+    assert_eq!(install.get("/acme/s/none/bonds/none").await.0, StatusCode::FORBIDDEN);
 
     // With no session, the browser signs in and comes back.
     let answer = install.send("/acme/projects/finance?a=b", &[]).await;
@@ -1967,7 +1967,7 @@ async fn the_actions_of_a_project() {
 
     // An archived project is gone, and it keeps its address.
     let answer = install.act("project/archive", json!({ "address": "finance" })).await;
-    assert_eq!(answer, (SEE, json!("/")));
+    assert_eq!(answer, (SEE, json!("/acme")));
     assert_eq!(install.page("/acme").await.1["projects"], json!([]));
     let (_, page) = install.act(create, finance).await;
     let errors = json!({ "address": "An archived project has this address. Change it." });
@@ -2325,7 +2325,7 @@ async fn an_admin_archives_a_project_and_changes_a_level() {
     }
     install.agent().await;
     install.sign_in("bruno").await;
-    let ana = json!({ "id": "ana", "email": ANA, "level": "admin", "forced": true, "lastAdmin": true, "levelSet": null });
+    let ana = |last: bool| json!({ "id": "ana", "email": ANA, "level": "admin", "forced": true, "lastAdmin": last, "levelSet": null });
     let bruno = |level: &str, set: &Value| json!({ "id": "bruno", "email": BRUNO, "level": level, "forced": false, "lastAdmin": false, "levelSet": set });
     let set = |person: &str, level: &str| json!({ "person": person, "level": level });
     let refused = |(status, page): (StatusCode, Value), why: &str| {
@@ -2334,7 +2334,7 @@ async fn an_admin_archives_a_project_and_changes_a_level() {
 
     let (component, props) = install.page_of("bruno", "/acme/people").await;
     assert_eq!((&*component, &props["bar"]["level"]), ("People", &json!("write")));
-    assert_eq!(props["people"]["items"], json!([ana, bruno("write", &json!(null))]));
+    assert_eq!(props["people"]["items"], json!([ana(true), bruno("write", &json!(null))]));
     let no_archive = "Only an admin can archive a project.";
     let finance = json!({ "address": "finance" });
     refused(install.act_of("bruno", "project/archive", finance.clone()).await, no_archive);
@@ -2342,7 +2342,7 @@ async fn an_admin_archives_a_project_and_changes_a_level() {
     refused(install.act_of("bruno", "people/level", set("bruno", "admin")).await, no_level);
 
     // Nobody changes the level of the forced admin.
-    let forced = "The server sets the level of this person (forcedAdminEmail).";
+    let forced = "The server sets the level of this person (adminEmail).";
     refused(install.act("people/level", set("ana", "write")).await, forced);
     assert_eq!(install.act("people/level", set("carla", "admin")).await.0, StatusCode::NOT_FOUND);
 
@@ -2351,7 +2351,7 @@ async fn an_admin_archives_a_project_and_changes_a_level() {
     assert_eq!((status, &page["url"]), (StatusCode::OK, &json!("/acme/people")));
     let items = &page["props"]["people"]["items"];
     assert_eq!(items[1]["levelSet"]["person"], ANA);
-    assert_eq!(*items, json!([ana, bruno("admin", &items[1]["levelSet"])]));
+    assert_eq!(*items, json!([ana(false), bruno("admin", &items[1]["levelSet"])]));
     let archived = install.act_of("bruno", "project/archive", finance).await;
     assert_eq!(archived, (StatusCode::SEE_OTHER, json!("/acme")));
     let shown = json!({ "showArchived": true, "back": "/" });
@@ -2389,7 +2389,7 @@ async fn an_admin_archives_a_project_and_changes_a_level() {
     assert_eq!(people["items"][0]["level"], "admin");
     let back = json!({ "cursor": people["previousCursor"] });
     let (_, page) = install.act("people/show", back).await;
-    assert_eq!(page["props"]["people"]["items"][0], ana);
+    assert_eq!(page["props"]["people"]["items"][0], ana(false));
 }
 
 /// `git commit --amend` and `git rebase` keep the date of the commit, and a person can get a new email.

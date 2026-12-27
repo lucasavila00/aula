@@ -14,8 +14,8 @@ People share some links of aula-cloud, and other programs keep some of its paths
 | `P` | People: the link of a [project](#app-pages) |
 | `P/drafts/<branch>` | People: the link of a [draft](#app-pages) |
 | `<org>/git/<address>.git` | Each clone of a project |
-| `<org>/mcp` | Each MCP client |
-| `<app>/.well-known/oauth-protected-resource/<org address>/mcp`, `<app>/.well-known/oauth-authorization-server/<org address>`, `<org>/authorize`, `<org>/token`, `<org>/register` | Each MCP client, which can keep the addresses that it read |
+| `<app>/mcp` | Each MCP client |
+| `<app>/.well-known/oauth-protected-resource/mcp`, `<app>/.well-known/oauth-authorization-server`, `<app>/authorize`, `<app>/token`, `<app>/register` | Each MCP client, which can keep the addresses that it read |
 | `<app>/callback` | The identity provider, where the operator registered it |
 | `<app>/aula-cdn/<key>` | Each site that `aula build` made with `cloud`, on any web server ([ADR 38](../adr/38-asset-host.md#with-aula-cloud-the-files-come-from-the-install)) |
 | `<org>/speech/<secret>/voices`, `<org>/speech/<secret>/speech` | The person with a [narration URL](speech-server.md#aula-cloud-is-a-speech-server), until it expires |
@@ -26,7 +26,7 @@ People share some links of aula-cloud, and other programs keep some of its paths
 | Term             | Meaning                                                                                                    | Example                                       |
 | ---------------- | ---------------------------------------------------------------------------------------------------------- | --------------------------------------------- |
 | `<app>`          | The origin of the web app: the setting `appUrl` of the install.                                            | `https://videos.example.com`                  |
-| `<org address>` | The address of an organization: the setting `address` of [the organization](../cloud/install.md#the-spaces). It never changes. | `acme` |
+| `<org address>` | An address of an organization ([Addresses](#addresses)). | `acme` |
 | `<org>`        | The URL of an organization: `<app>/<org address>`.                                                               | `https://videos.example.com/acme`             |
 | `<address>`      | An address of a project ([Addresses](#addresses)).                                                         | `finance`                                     |
 | `<commit>`       | A commit id: 40 lowercase hexadecimal characters.                                                          | `3f2a…`                                       |
@@ -52,7 +52,9 @@ A project has one or more addresses. One is the main address: aula-cloud writes 
 | A page with another address of the project | It redirects to the same page at the main address, with the rest of the path and the query. |
 | Git and the MCP tools | They take each address, with no redirect. Their answers have the main address. |
 
-For example, the main address of a project changes from `finance` to `money`. Then `<org>/projects/finance/history` redirects to `<org>/projects/money/history`. The link of a published video has no address, so it does not change.
+For example, the main address of a project changes from `finance` to `money`. Then `<org>/projects/finance/history` redirects to `<org>/projects/money/history`. The link of a published video has no address of a project, so it does not change.
+
+An organization has addresses too, with the same rules. An admin changes the main one with **Rename** on the page `<org>`. No other organization can take an old address. Each page redirects to the main address, also the page of a [public link](#video-links). The embeds, git and the MCP tools take each address, with no redirect.
 
 ## App pages
 
@@ -60,7 +62,7 @@ A person signs in to open these links. [Three of the pages](#with-no-sign-in) al
 
 | Path                                                                      | Page                                                                      |
 | ------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
-| `<app>/`                                                                  | With one organization: it redirects to the organization. With more: the organizations where this browser has a sign-in. |
+| `<app>/`                                                                  | The organizations of the person. When people [cannot make organizations](../cloud/install.md#the-organizations) and the person has one, it redirects to that one. |
 | `<org>`                                                                 | Home: the projects. With no sign-in: the [listed projects](../adr/25-cloud-visibility.md#with-no-sign-in), or what aula-cloud is and **Sign in**. |
 | `P`                                                                       | A project                                                                 |
 | `P/playlists/<playlist>`                                                  | A playlist of the current published `main`                                |
@@ -230,8 +232,8 @@ An agent gets `<org>/download/<token>` from the MCP tool `export`, and gives it 
 | URL                                                                                                | What it is                                                                                   |
 | -------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
 | `<org>/git/<address>.git`                                                                          | The git remote of a project (`docs/contracts/git.md`).                                       |
-| `<app>/.well-known/oauth-protected-resource/<org address>/mcp`                                                   | OAuth protected resource metadata for MCP clients.                                           |
-| `<org>/mcp`                                                                                        | The MCP server. Its tools are not a contract: a tool can be removed when a better one comes. |
-| `<app>/.well-known/oauth-authorization-server/<org address>`, `<org>/authorize`, `<org>/token`, `<org>/register` | The OAuth server of the MCP clients of the organization. Its issuer is `<org>`.                                                       |
-| `<org>/login`, `<app>/callback`                                                                    | The sign-in of the web app. The callback is one for all the organizations.                                                              |
+| `<app>/.well-known/oauth-protected-resource/mcp`                                                   | OAuth protected resource metadata for MCP clients.                                           |
+| `<app>/mcp`                                                                                        | The MCP server. Its tools are not a contract: a tool can be removed when a better one comes. |
+| `<app>/.well-known/oauth-authorization-server`, `<app>/authorize`, `<app>/token`, `<app>/register` | The OAuth server of the MCP clients.                                                         |
+| `<app>/login`, `<app>/callback`                                                                    | The sign-in of the web app.                                                                  |
 | `<app>/health`, with any `Host` header                                                                         | For probes, with no sign-in: 200 if the server can read its database, 503 if it cannot.      |

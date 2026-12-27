@@ -540,8 +540,11 @@ async fn a_link_is_of_one_row() {
     };
     for route in ROUTES {
         let (link, _) = examples.of(route.name);
-        let rows = ROUTES.iter().filter(|other| examples.of(other.name).1(&link));
-        assert_eq!(rows.map(|row| row.name).collect::<Vec<_>>(), [route.name], "{link}");
+        let mut rows = ROUTES.iter().filter(|other| examples.of(other.name).1(&link));
+        // The first row counts: `/health` also has the form of the home page of an organization.
+        assert_eq!(rows.next().map(|row| row.name), Some(route.name), "{link}");
+        let more: Vec<_> = rows.map(|row| row.name).collect();
+        assert!(more.is_empty() || more == [Name::VIDEOS], "{link}: {more:?}");
     }
     let (version, path) = ("1.9.0".to_owned(), "a.js".to_owned());
     let player = PLAYER_FILE.href(&PlayerPath { version, path });

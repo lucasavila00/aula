@@ -359,7 +359,7 @@ export const videosEmptyWriter: VideosProps = {
   ...page(null),
   org: "acme",
   orgName: "Acme",
-  app: APP,
+  app: `${APP}/acme`,
   ...INSTALL,
   projects: [],
 };
@@ -367,7 +367,7 @@ export const videosOneWriter: VideosProps = {
   ...page(null),
   org: "acme",
   orgName: "Acme",
-  app: APP,
+  app: `${APP}/acme`,
   ...INSTALL,
   projects: typicalProjects.slice(0, 1),
 };
@@ -375,7 +375,7 @@ export const videosTypicalWriter: VideosProps = {
   ...page(null),
   org: "acme",
   orgName: "Acme",
-  app: APP,
+  app: `${APP}/acme`,
   ...INSTALL,
   projects: typicalProjects,
 };
@@ -383,7 +383,7 @@ export const videosCodeModeOff: VideosProps = {
   ...page(null, { codeMode: false }),
   org: "acme",
   orgName: "Acme",
-  app: APP,
+  app: `${APP}/acme`,
   ...INSTALL,
   projects: typicalProjects,
 };
@@ -429,7 +429,7 @@ export const projectLongNames: ProjectProps = {
   ],
 };
 /** The settings of a private project, of a public one, of one with a long name, and for a person with the level `write`. */
-export const settingsPrivate: ProjectSettingsProps = { ...tabOf("demo-videos", TWO_PLAYLISTS), app: APP };
+export const settingsPrivate: ProjectSettingsProps = { ...tabOf("demo-videos", TWO_PLAYLISTS), app: `${APP}/acme` };
 export const settingsPublic: ProjectSettingsProps = {
   ...settingsPrivate,
   project: {
@@ -444,7 +444,7 @@ export const settingsOfLevelWrite: ProjectSettingsProps = {
 };
 export const settingsLongName: ProjectSettingsProps = {
   ...tabOf(LONG_ADDRESS, { playlists: 1, videos: 1 }, { user: LONG_AUTHOR }),
-  app: APP,
+  app: `${APP}/acme`,
 };
 export const projectFailedBuild: ProjectProps = {
   ...tabOf("demo-videos", NOTHING_PUBLISHED),

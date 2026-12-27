@@ -5,8 +5,9 @@
 | `write` | All but the actions of an admin. A new person has this level. |
 | `admin` | All. Only an admin archives a project, [reads an archived one](25-cloud-visibility.md#who-reads-an-archived-project), makes a project [public](25-cloud-visibility.md#a-public-project), changes a level, and makes, lists and expires a [narration URL](#a-narration-url). |
 
-- A level is for one [organization](77-a-organization-names-its-provider.md): an admin of an organization is not an admin of another one. No level is above the organizations.
-- The setting `forcedAdminEmail` of an organization names one person who is always an admin of it, and nobody can change that. The server does not start without it.
+- A level is for one [organization](77-organizations-own-the-projects.md): an admin of an organization is not an admin of another one. No level is above the organizations.
+- A person who makes an organization is its admin. Nobody can take the level of its last admin.
+- The setting `seedOrg.adminEmail` names one person who is always an admin of that organization, and nobody can change that.
 - The issuer does not give the level: each company names its groups in another way.
 
 ## The check

@@ -4,13 +4,13 @@
 "@beff/aula-method": patch
 ---
 
-aula-cloud: an install has organizations. An organization has its projects and its people, and each URL starts with its address.
+aula-cloud: organizations own the projects. Each URL of a project starts with the address of its organization.
 
-**Before:** `https://videos.example.com/projects/finance`, `/v/<link id>`, `/mcp` and `/git/finance.git`. Everyone who signed in to the install saw each project.
+**Before:** `https://videos.example.com/projects/finance`, `/v/<link id>` and `/git/finance.git`. Everyone who signed in to the install saw each project.
 
-**Now:** `https://videos.example.com/acme/projects/finance`, `/acme/v/<link id>`, `/acme/mcp` and `/acme/git/finance.git`. A person sees only the organizations in which they are.
+**Now:** `https://videos.example.com/acme/projects/finance`, `/acme/v/<link id>` and `/acme/git/finance.git`. A person sees only the private projects of the organizations of which they are a member. The URL of the MCP server is the same, `/mcp`, and each tool takes the address with the organization: `acme/finance`.
 
-- The setting `orgManager` has the organizations, each with its `address`, its `name`, its `forcedAdminEmail` and its sign-in (`sso`). It takes the place of `oidcIssuerUrl`, `oidcClientId` and the environment variables `OIDC_CLIENT_SECRET` and `FORCED_ADMIN_EMAIL`. `sso.clientSecretVariable` names the variable with the secret.
+- The page `/` shows **Your organizations**. An admin can rename an organization, and each old address continues to work.
+- Three new settings: `seedOrg` (an organization that the server makes, with its admin), `autoJoinOrg` (the organization that each person joins) and `canCreateOrgs` (whether people can make organizations). `seedOrg.adminEmail` takes the place of the environment variable `FORCED_ADMIN_EMAIL`.
 - An admin is an admin of one organization.
-- Each person adds the MCP server again, with the URL of the organization.
 - This release needs a start with no data.

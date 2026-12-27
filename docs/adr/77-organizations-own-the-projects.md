@@ -1,44 +1,44 @@
-# ADR 77: An organization has its projects and its people, and names its provider
+# ADR 77: Organizations own the projects
 
-An install of aula-cloud has one or more organizations. Each URL starts with the address of its organization: `<app>/acme/projects/finance`. [The install page](../cloud/install.md#the-spaces) has the settings.
+An install of aula-cloud has organizations. An organization has its projects and its members. Each URL of a project starts with the address of its organization: `<app>/acme/projects/finance`.
 
 ## The rules
 
-1. **Each project is in one organization, and never changes it. A person can be in many organizations, with one account.** The table [`members`](../contracts/stored-data.md#members) says who is in an organization, and at which level.
-2. **Two questions, two parts of the code.** Authentication: who has a sign-in with this provider? Authorization: what is this account in this organization? Only the guard of the routes asks the two, always in this order.
-3. **Each organization names one provider. Only a sign-in with that provider opens the organization.** The row in `members` alone never opens it. A provider is an issuer and a client of it.
-4. **A person reaches only what is in the organizations of which they are a member**: in the web app, in MCP, in git and in the search. For all the rest, the answer is the one of a thing that does not exist.
-5. **An admin is an admin of their organization.** No level is above the organizations. The person who writes the settings file runs the install.
+1. **An install has one OIDC issuer.** It says who a person is. aula-cloud says what the person can do.
+2. **All organizations are the same.** No level is above them. The person who writes the settings file runs the install.
+3. **A private project is for the members of its organization.** The two public levels are for anyone ([ADR 25](25-cloud-visibility.md)).
+4. **Each request asks two questions.** Is the sign-in good? Is the person a member of this organization? A person who is not a member gets what a person with no sign-in gets: the public links, the listed projects and the home page that shows them. For all the rest, the answer is the one of a thing that does not exist.
 
-## The manager of the organizations
+Each project is in one organization, and never changes it. A person can be in many organizations, with one account and one sign-in.
 
-`OrgManager` (`crates/aula-cloud-bff/src/orgs.rs`) gives the organizations, and the level of an account in one of them. It knows no cookie, no token and no request.
+One function says in which organizations a person is, and at which level: `Server::memberships` (`crates/aula-cloud-bff/src/orgs.rs`). Only `join`, in the same file, adds a member.
 
-`StaticOrgManager` is the only one now: the settings file has the organizations, and each person with a sign-in of the provider of an organization is a member. Another manager can keep the organizations in the database and decide who is a member. The tables, the URLs and the guard stay the same.
+## The three settings
+
+Each of them works with no other one. [The install page](../cloud/install.md#the-organizations) has their values.
+
+| Setting | What it does |
+| --- | --- |
+| `seedOrg` | The server makes this organization at its start. One person is always an admin of it. |
+| `autoJoinOrg` | Each person joins this organization at the sign-in. |
+| `canCreateOrgs` | People can make organizations. |
+
+The install of a team has the first two, and nobody makes another organization. An open install has only the third one, and starts empty.
 
 ## Nothing has two owners
 
 - In an organization, an address is of one project, and a `linkId` is of one project. A primary key with the organization guarantees it, not a check before the write. Two organizations can have the same address or `linkId`: their links are different.
+- An address of an organization is of one organization forever, also after a rename. It is a primary key too.
 - A table that has a project and an organization has one foreign key on the two together. A row with the organization of another project is impossible.
 - Each read of a project takes a value that only the guard makes, and that has the organization. So the code of a query with no organization does not compile.
-- One test goes over each row of the table of the routes, each action and each MCP tool, with two organizations. A new one with no case in the test fails.
+- One test goes over each row of the table of the routes, each action and each MCP tool, with two people who each have an organization. A new one with no case in the test fails.
+
+## A rename
+
+An admin changes the name and the address of the organization. Each old address continues to work, in pages, public links, embeds, MCP and git. The settings find a renamed organization by its old address.
 
 ## The URLs with no organization
 
-| URL | Why it has none |
-| --- | --- |
-| `/` | It finds the organization of the person. |
-| `/callback` | A provider knows one URL of the app. The sealed cookie of the sign-in has the provider and the page to go back to. |
-| `/health` | It is of the server. |
-| `/app/…`, `/aula-npm/…`, `/aula-cdn/…` | The files of aula are the same for each organization, and anyone can read them. |
-| `/.well-known/…` | The standards put it before the path of the organization ([ADR 28](28-cloud-own-oauth-for-mcp.md)). |
+The sign-in, the OAuth server of the MCP clients and the MCP server are of the install. The files of aula and `/health` are too. An organization cannot have an address that is the first part of one of these paths: [the table of the routes](../../crates/aula-cloud-contract/src/routes.rs) gives the list.
 
-- An organization cannot have an address that is the first part of one of these paths. The table of the routes gives the list, and the server does not start with such an address.
-- A new path with no organization starts with `/-/`. An address starts with a letter or a digit, so the two never meet.
-- The address of an organization never changes, because the public links have it.
-
-## The accounts
-
-- An issuer and its subject together are an identity, and each identity has its own account. Nothing joins two accounts, also when they have the same email. So a person who uses two organizations with different issuers has two accounts.
-- The tables let one account have more identities.
-- `forcedAdminEmail` compares only the email. This is safe because an organization has one provider, so only that provider gives the emails of its members. When one account can have identities of two providers, the check must also ask which of them gave the email.
+A new path with no organization starts with `/-/`. An address starts with a letter or a digit, so the two never meet.

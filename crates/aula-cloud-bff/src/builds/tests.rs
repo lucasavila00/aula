@@ -38,6 +38,7 @@ use crate::grants::card_url;
 use crate::orgs::tests::seed;
 use crate::pages::tests::ana;
 use crate::server::{Server, router};
+use crate::settings::Seed;
 use crate::settings::Settings;
 use crate::stores::bucket::{TestBucket, key, place};
 use crate::stores::database::{Databases, password};
@@ -214,7 +215,7 @@ impl Install {
             oidc_client_id: "aula".to_owned(),
             client_secret: "secret".to_owned(),
             auto_join_org: Some(seed().address),
-            seed_org: Some(seed()),
+            seed_org: Some(Seed { admin_email: ANA.to_owned(), ..seed() }),
             can_create_orgs: false,
             token_signing_secret: "the signing secret of the tests!".to_owned(),
             video_language: NarrationLanguage::En,
@@ -652,7 +653,7 @@ async fn a_push_gives_a_video_that_a_signed_in_person_watches() {
 
     // A build that passed has no retry.
     let why = format!(
-        "the build finance@{commit}/1 passed: its links play. To change the video, push a commit"
+        "the build acme/finance@{commit}/1 passed: its links play. To change the video, push a commit"
     );
     assert_eq!(install.retry(&commit).await.unwrap_err(), why);
 
@@ -1325,7 +1326,7 @@ async fn a_person_publishes_a_draft_and_watches_it_in_a_chat() {
     assert_eq!(install.get(&page, &[]).await.0, StatusCode::OK, "{page}");
     // A browser can ask if the card may send a range. The answer does not check the token: the request for the file does.
     let (_, rest) = page.split_once("/card/").unwrap().1.split_once('/').unwrap();
-    let wrong = format!("{}/card/wrong/{rest}", server.settings.app_url.url);
+    let wrong = format!("{}/acme/card/wrong/{rest}", server.settings.app_url.url);
     for url in [&page, &wrong] {
         let ask = install.http.request(reqwest::Method::OPTIONS, url);
         let ask = ask.header("origin", "null").header("access-control-request-method", "GET");
@@ -2063,5 +2064,5 @@ async fn an_agent_reads_the_warnings_of_a_build_in_pages() {
     }
     let unknown = call("warnings", json!({ "build": "acme/finance@0/1" })).await;
     assert_eq!(unknown["isError"], true);
-    assert_eq!(text_of(&unknown), "warnings refused:\nthere is no build finance@0/1");
+    assert_eq!(text_of(&unknown), "warnings refused:\nthere is no build acme/finance@0/1");
 }

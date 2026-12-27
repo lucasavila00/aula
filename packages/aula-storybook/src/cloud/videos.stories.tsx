@@ -69,6 +69,14 @@ export const NewProjectPending: Story = {
   ),
   play: inDialog("Customer training", "Create project"),
 };
+/** The dialog Rename organization, from the menu of the page. */
+export const RenameOrganization: Story = {
+  args: home,
+  play: async ({ canvasElement }) => {
+    await userEvent.click(within(canvasElement).getByRole("button", { name: "More about Acme" }));
+    await userEvent.click(await screen.findByRole("menuitem", { name: "Rename" }));
+  },
+};
 /** The steps to connect an agent, on the page with projects. */
 export const ConnectOpen: Story = {
   args: home,

@@ -513,6 +513,15 @@ async fn a_new_person_joins_the_organization_or_makes_one() {
     assert_eq!(moves(&asks(&team, "bruno", "/", None).await).as_deref(), Some("/acme"));
     let refused = asks(&team, "bruno", "/actions/org/create", Some(create("beta"))).await;
     assert_eq!(refused.status, StatusCode::FORBIDDEN, "{refused:?}");
+    // A person who is in none cannot make one, and the tools say so.
+    team.agent().await;
+    team.sql("DELETE FROM members").await;
+    let answer = team.tool("list", json!({})).await;
+    let text = answer["content"][0]["text"].as_str().unwrap();
+    assert!(
+        text.contains("Only the person who runs this aula-cloud can add them to one."),
+        "{text}"
+    );
 
     let open = Install::with(|settings| {
         (settings.seed_org, settings.auto_join_org) = (None, None);
@@ -549,6 +558,44 @@ async fn a_new_person_joins_the_organization_or_makes_one() {
     assert_eq!(answer["isError"], true, "{answer}");
     let other = asks(&open, "bruno", "/beta", None).await;
     assert_eq!(other.status, StatusCode::NOT_FOUND, "{other:?}");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_organization_keeps_an_admin() {
+    let install = Install::with(|settings| {
+        (settings.seed_org, settings.auto_join_org) = (None, None);
+    })
+    .await;
+    install.sign_in("bruno").await;
+    assert!(install.server.create_org(&address("acme"), "Acme", &ana()).await.unwrap());
+    install.sql("INSERT INTO members (org, person) SELECT id, 'bruno' FROM orgs").await;
+    let changes = async |by: &str, person: &str, level: &str| {
+        let (status, page) =
+            install.act_of(by, "people/level", json!({ "person": person, "level": level })).await;
+        (status, page["props"]["message"].clone())
+    };
+    let done = (StatusCode::SEE_OTHER, json!(null));
+    let refused = (
+        StatusCode::FORBIDDEN,
+        json!("An organization has one admin or more. Make another person an admin first."),
+    );
+    let (_, props) = install.page("/acme/people").await;
+    assert_eq!(props["people"]["items"][0]["lastAdmin"], json!(true));
+    assert_eq!(changes("ana", "ana", "write").await, refused);
+    assert_eq!(changes("ana", "bruno", "admin").await, done);
+
+    // Two admins take the level of each other at the same time: only one change is made.
+    let (one, two) =
+        tokio::join!(changes("ana", "bruno", "write"), changes("bruno", "ana", "write"));
+    assert_eq!(
+        [&one, &two].into_iter().filter(|answer| answer.0 == done.0).count(),
+        1,
+        "{one:?}, {two:?}"
+    );
+    let admins = "SELECT count(*) FROM members WHERE level = 'admin'";
+    let admins: i64 =
+        sqlx::query_scalar(admins).fetch_one(&install.server.store.database).await.unwrap();
+    assert_eq!(admins, 1);
 }
 
 #[tokio::test(flavor = "multi_thread")]

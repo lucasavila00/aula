@@ -27,7 +27,7 @@ import {
 // browser, and with an issuer that has no sign-out page.
 
 /** A page that needs a session. Its project does not exist: a person with a session gets 404. */
-const PAGE = "/projects/finance?a=1&file=a%3Bb";
+const PAGE = "/acme/projects/finance?a=1&file=a%3Bb";
 
 /** Makes the last yes of the issuer one hour older for each sign-in: the server asks it again. */
 const OLD_YES = "UPDATE sign_ins SET confirmed_at = confirmed_at - interval '1 hour'";
@@ -239,7 +239,7 @@ test("a person signs in at an issuer with no sign-out page", async () => {
     const answer = await signedIn(next);
     expect([answer.status, answer.headers.get("location")], next).toEqual([302, back]);
     const session = answer.headers.getSetCookie()[0]?.split(";")[0] ?? "";
-    expect((await get("/projects", { Cookie: session })).status).toBe(404);
+    expect((await get("/acme/projects", { Cookie: session })).status).toBe(404);
   }
 
   // The ID token of another sign-in, and that of another client.
@@ -755,8 +755,9 @@ test("an old refresh token ends the sign-in, and the database keeps no token tha
     const stranger = await mcpClient("s");
     const moved = await stranger.newTokens();
     await state.run(OLD_YES);
-    await state.run(`INSERT INTO people (id, subject, email) VALUES ('bob', 'bob', 'bob@example.com');
-      UPDATE sign_ins SET person = 'bob' WHERE id = (SELECT MAX(id) FROM sign_ins)`);
+    await state.run(`INSERT INTO people (id, email) VALUES ('bob', 'bob@example.com');
+      INSERT INTO identities (issuer, subject, person) SELECT DISTINCT issuer, 'bob', 'bob' FROM sign_ins;
+      UPDATE sign_ins SET subject = 'bob' WHERE id = (SELECT MAX(id) FROM sign_ins)`);
     expect(await stranger.refresh(moved.refresh)).toMatchObject(ended);
     kept = { client, refresh: (await ownTokens()).refresh };
   }

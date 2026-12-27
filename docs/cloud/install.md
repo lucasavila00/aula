@@ -1,6 +1,6 @@
 # Install aula-cloud with Docker
 
-This page is for the person who runs aula-cloud. An install is two servers of aula-cloud, one Postgres and one S3 bucket. It has one or more [organizations](#the-organizations): an organization has its projects and its people. A speech server is optional: it adds voices.
+This page is for the person who runs aula-cloud. An install is two servers of aula-cloud, one Postgres and one S3 bucket. It has [organizations](#the-organizations): an organization has its projects and its people. A speech server is optional: it adds voices.
 
 | | The frontend server | The git + build server |
 | --- | --- | --- |
@@ -24,7 +24,7 @@ To try it on your own computer first, with one command, refer to [Test aula-clou
 | A proxy | It has the TLS certificate of the host name, and sends its requests to the frontend server. |
 | A Postgres | Version 18, for [the database](#postgres). |
 | An S3 bucket | It is for [all that the builds make, and the files of the web app](#the-s3-bucket). |
-| An OIDC issuer | The sign-in of your company, for example Keycloak. Each organization names one. |
+| An OIDC issuer | The sign-in of your company, for example Keycloak. |
 | [A speech server](#the-speech-server) | Optional. It speaks more voices than `aula/george`, the voice of aula. |
 
 The servers must reach these addresses:
@@ -44,8 +44,8 @@ The servers must reach these addresses:
 
 1. Make a client for the app at your issuer. [The OIDC issuer](#the-oidc-issuer) has its settings.
 2. Make the network with `docker network create aula-cloud`, and start [Postgres](#postgres), [the S3 server](#the-s3-bucket) and, if you want more voices, a [speech server](#the-speech-server) in it.
-3. Copy [`aula-cloud.jsonc`](../../crates/aula-cloud-store/example/aula-cloud.jsonc), and change [the settings](#the-settings). Choose the address of [the organization](#the-organizations) with care: it is in each link, and it never changes. Write your email in `forcedAdminEmail` ([the levels](#the-levels)).
-4. Put the secret of the client in the environment variable that `clientSecretVariable` names (`ACME_OIDC_CLIENT_SECRET` in the example), the output of `openssl rand -base64 32` in `TOKEN_SIGNING_SECRET`, the password of Postgres in `DATABASE_PASSWORD`, and the access key of the bucket in `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY`.
+3. Copy [`aula-cloud.jsonc`](../../crates/aula-cloud-store/example/aula-cloud.jsonc), and change [the settings](#the-settings). For a team, write the name and the address of [the organization](#the-organizations) and your email in `seedOrg`.
+4. Put the secret of the client in the environment variable `OIDC_CLIENT_SECRET`, the output of `openssl rand -base64 32` in `TOKEN_SIGNING_SECRET`, the password of Postgres in `DATABASE_PASSWORD`, and the access key of the bucket in `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY`.
 5. Start the two servers, in any order. Use the version of [a release](https://github.com/lucasavila00/aula/releases), without its `v`:
 
    ```bash
@@ -57,7 +57,7 @@ The servers must reach these addresses:
      ghcr.io/lucasavila00/aula-cloud-git-build:<version>
    docker run --detach --name aula-cloud-bff --restart unless-stopped --stop-timeout 30 \
      --network aula-cloud --publish 127.0.0.1:8787:8787 \
-     --env ACME_OIDC_CLIENT_SECRET --env TOKEN_SIGNING_SECRET --env DATABASE_PASSWORD \
+     --env OIDC_CLIENT_SECRET --env TOKEN_SIGNING_SECRET --env DATABASE_PASSWORD \
      --env AWS_ACCESS_KEY_ID --env AWS_SECRET_ACCESS_KEY \
      --volume ./aula-cloud.jsonc:/etc/aula-cloud/aula-cloud.jsonc:ro \
      ghcr.io/lucasavila00/aula-cloud-bff:<version>
@@ -83,50 +83,49 @@ To check that GitHub built an image from this repository:
 gh attestation verify oci://ghcr.io/lucasavila00/aula-cloud-bff:<version> --repo lucasavila00/aula
 ```
 
-To connect Claude Code, use the URL of the organization and `/mcp`. Another MCP client takes the same URL:
+To connect Claude Code, use the URL of the app and `/mcp`. Another MCP client takes the same URL:
 
 ```bash
-claude mcp add --transport http aula-cloud https://videos.example.com/acme/mcp
+claude mcp add --transport http aula-cloud https://videos.example.com/mcp
 ```
 
 ## The organizations
 
-An organization has its projects and its people. Nobody sees a thing of an organization in which they are not. Each URL starts with the address of its organization: `https://videos.example.com/acme/projects/finance`. With one organization, `<app>/` goes to it.
+An organization has its projects and its members. A private project is only for the members of its organization. Each URL of a project starts with the address of its organization: `https://videos.example.com/acme/projects/finance`.
 
-The setting `orgManager` has the organizations of the install:
+Three settings say how people get an organization. Each one works with no other one:
 
-| Setting of an organization | What it is |
+| Setting | What it does |
 | --- | --- |
-| `address` | The first part of each URL of the organization: 1 to 63 lowercase letters, digits, `-` and `_`, with a letter or a digit first. It cannot be the first part of a URL with no organization, for example `app`: the server then does not start. |
-| `name` | The name that people read. |
-| `forcedAdminEmail` | The person who is always an admin of the organization ([the levels](#the-levels)). |
-| `sso.issuerUrl` | The URL of [the OIDC issuer](#the-oidc-issuer), as its discovery document gives it. |
-| `sso.clientId` | The client of the app at the issuer. |
-| `sso.clientSecretVariable` | The name of the environment variable that has the secret of the client. |
+| `seedOrg` | Optional. The server makes this organization at its start: `address`, `name` and `adminEmail`. The person with `adminEmail` is always an admin of it ([the levels](#the-levels)). Only this organization has [narration URLs](../adr/65-two-access-levels.md#a-narration-url). |
+| `autoJoinOrg` | Optional. The address of an organization. Each person joins it at the sign-in. When no organization has this address, the server does not start. |
+| `canCreateOrgs` | `true`: each person can make organizations with **Create organization**, and is the admin of what they make. `false`: nobody can. |
 
-Each person who signs in with the provider of an organization is a member of it. The provider is the issuer and the client together. When two organizations have the same one, a person uses both with one sign-in and one account. When they have different ones, the person signs in to each organization.
+Two installs that are possible:
 
-| Change in the file | Result |
-| --- | --- |
-| A new organization | The server makes it when it starts. |
-| Another `name` or `forcedAdminEmail` | It changes when the server starts. |
-| Another `clientId` of the same issuer | People sign in again. They keep their account and their level when the issuer gives the same subject to each client, as Keycloak does. When it gives another one, for example with pairwise subjects, they get new accounts. |
-| Another `issuerUrl` | People get new accounts, with the level `Write`. The old ones stay for the history. |
-| An organization is removed | Its URLs give 404. Its data stays, and comes back with the entry. |
-| Another `address` | **Never do this.** It is a new organization with no projects, and each link of the old one gives 404. |
+| Install | `seedOrg` | `autoJoinOrg` | `canCreateOrgs` | What a new person sees |
+| --- | --- | --- | --- | --- |
+| A team | The team | The address of the team | `false` | The projects of the team |
+| Open to anyone with a sign-in | None | None | `true` | **Your organizations**, which is empty, with **Create organization** |
+
+`<app>/` shows the organizations of the person. When people cannot make organizations and the person has one, it goes to that one.
+
+An address has 1 to 63 lowercase letters, digits, `-` and `_`, with a letter or a digit first. It cannot be the first part of a URL of the app, for example `app` or `login`.
+
+An admin can rename an organization: **Rename**, in the menu of its home page. Each old address continues to work. Do not change `seedOrg.address` or `autoJoinOrg` after a rename: the server finds the organization by the old address. Another `seedOrg.address` makes another organization.
 
 The language, the limits, the speech server and the queue of the builds are of the whole install.
 
 ## The OIDC issuer
 
-The issuer is only the sign-in. The web app and the MCP clients of an organization sign in with one client at the issuer. The issuer decides who can sign in. [The levels](#the-levels) decide what a person can do.
+The issuer is only the sign-in. The web app and the MCP clients sign in with one client at the issuer. The issuer decides who can sign in. [The levels](#the-levels) decide what a person can do.
 
 | Setting of the client | Value |
 | --- | --- |
-| Its id | The setting `sso.clientId` of the organization |
-| Its secret | The environment variable that `sso.clientSecretVariable` names |
+| Its id | The setting `oidcClientId` |
+| Its secret | The environment variable `OIDC_CLIENT_SECRET` |
 | Flow | The authorization code, with PKCE (`S256`) |
-| Redirect URI | `<app>/callback`, for each organization |
+| Redirect URI | `<app>/callback` |
 | Scopes | `openid`, `email` and `offline_access` |
 | Refresh tokens | On, for the scope `offline_access`. With no refresh token, nobody can sign in. |
 | ID token | Its claim `email` has the email of the person. With no email, the person cannot sign in. |
@@ -143,7 +142,7 @@ These settings of the refresh token say when a person signs in again:
 
 After 90 days with no use of aula-cloud, a person signs in again, also when the refresh token still works.
 
-In Keycloak, make one client in the realm of `sso.issuerUrl`:
+In Keycloak, make one client in the realm of `oidcIssuerUrl`:
 
 | Setting | Value |
 | --- | --- |
@@ -154,22 +153,24 @@ In Keycloak, make one client in the realm of `sso.issuerUrl`:
 
 Each person must have the role `offline_access` of the realm: with no such role, Keycloak gives no refresh token.
 
+With another `oidcIssuerUrl`, each person gets a new account: aula-cloud does not know that two issuers have the same person. To keep the accounts, change the rows of [`identities`](../contracts/stored-data.md#identities) in the database before you start the server: write the new issuer in `issuer`, and its id of the person in `subject`.
+
 ## The levels
 
-Each person who signs in can use each page and each tool, but not those of an admin. A level decides these:
+A member of an organization can use each page and each tool of it, but not those of an admin. A level decides these:
 
 | Level | Archive a project | Read an archived project | Make a project public | Change the level of a person | Make, list and expire a [narration URL](../adr/65-two-access-levels.md#a-narration-url) |
 | --- | --- | --- | --- | --- | --- |
 | `Write` | No | No | No | No | No |
 | `Admin` | Yes | Yes | Yes | Yes | Yes |
 
-A level is for one organization: an admin of an organization is not an admin of another one. A new person has the level `Write`. An admin changes a level on the page **People**. The change works at the next request of the person: they do not sign in again.
+A level is for one organization: an admin of an organization is not an admin of another one. A person who joins has the level `Write`. A person who makes an organization is its admin. An admin changes a level on the page **People**. The change works at the next request of the person: they do not sign in again.
 
-The person with the email of `forcedAdminEmail` is always an admin of the organization, and nobody can change that. So an organization has an admin from its first sign-in. Capital letters make no difference. To change this person, write another email in the settings, and start the frontend server again.
+The person with the email of `seedOrg.adminEmail` is always an admin of that organization, and nobody can change that. Capital letters make no difference. To change this person, write another email in the settings, and start the frontend server again. In each other organization, nobody can take the level of the last admin.
 
 ## The settings
 
-The two servers read one file, `aula-cloud.jsonc`, one time, when they start. Each setting is necessary, but not `speechServerUrl`. A server does not start when a setting is missing or wrong, and the error names it.
+The two servers read one file, `aula-cloud.jsonc`, one time, when they start. Each setting is necessary, but not `seedOrg`, `autoJoinOrg` and `speechServerUrl`. A server does not start when a setting is missing or wrong, and the error names it.
 
 | Setting | Which server uses it | What it is |
 | --- | --- | --- |
@@ -185,7 +186,9 @@ The two servers read one file, `aula-cloud.jsonc`, one time, when they start. Ea
 | `limits.exportDays` | The git + build server | The days that people can download [an MP4 file](#the-mp4-files). The rule of the bucket must have the same number. |
 | `limits.maxProjectMediaMegabytes` | The git + build server | The clips and the pictures of all the videos of one project together, in MB. A build with more fails. |
 | `limits.maxFileMegabytes` | The git + build server | The largest file in a push, in MB. A push with a larger one is refused. Git keeps each file for ever, in the volume `data`. |
-| `orgManager` | The frontend server | [The organizations](#the-organizations). `kind` is `static`: the file has each organization. |
+| `oidcIssuerUrl` | The frontend server | The URL of [the OIDC issuer](#the-oidc-issuer), as its discovery document gives it. |
+| `oidcClientId` | The frontend server | The client of the app at the issuer. |
+| `seedOrg`, `autoJoinOrg`, `canCreateOrgs` | The frontend server | [The organizations](#the-organizations). |
 | `gitBuildUrl` | The frontend server | The URL of the git + build server, for example `http://aula-cloud-git-build:8080`. |
 | `cdnUrl` | The frontend server | The URL of aula's CDN, which has the voice files and the music. Keep the value of the example. |
 | `limits.gitTokensPerPersonPerHour` | The frontend server | The git write tokens that one person gets in one hour, from the MCP tool `remote`. |
@@ -209,10 +212,10 @@ The secrets are not in the file. A server reads them from its environment variab
 | --- | --- | --- |
 | `DATABASE_PASSWORD` | The two | The password of Postgres |
 | `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` | The two | The access key of the bucket |
-| The name in `sso.clientSecretVariable` of each organization | The frontend server | The secret of the client at the issuer |
+| `OIDC_CLIENT_SECRET` | The frontend server | The secret of the client at the issuer |
 | `TOKEN_SIGNING_SECRET` | The frontend server | The secret of the install, with 32 characters or more. The keys of the sign-ins, the MCP clients, the cards and the links of the MP4 files come from it. |
 
-Keep `TOKEN_SIGNING_SECRET`, and give the same one to each copy of the frontend server. After a change of it, each person signs in again and each MCP client connects again. A new secret of a client at the issuer signs nobody out.
+Keep `TOKEN_SIGNING_SECRET`, and give the same one to each copy of the frontend server. After a change of it, each person signs in again and each MCP client connects again. A new secret of the client at the issuer signs nobody out.
 
 The two servers know each other by a token in the database. They make it and read it themselves: you set nothing.
 
@@ -474,7 +477,7 @@ An archived project is hidden, and its git repository and its files stay. An adm
 
 ```bash
 docker exec postgres psql --username aula --dbname aula-cloud-054 --command \
-  "UPDATE projects SET archived_by = NULL, archived_at = NULL WHERE id = (SELECT project FROM project_addresses JOIN organizations ON organizations.id = organization WHERE organizations.address = '<org>' AND project_addresses.address = '<address>')"
+  "UPDATE projects SET archived_by = NULL, archived_at = NULL WHERE id = (SELECT project FROM project_addresses JOIN org_addresses USING (org) WHERE org_addresses.address = '<org>' AND project_addresses.address = '<address>')"
 ```
 
 ## Update to a new version
