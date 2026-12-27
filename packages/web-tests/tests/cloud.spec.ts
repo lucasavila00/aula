@@ -40,6 +40,7 @@ import {
   remoteGit,
   tool,
   listening,
+  streamsOf,
 } from "../cloud-setup.ts";
 import type { VideoProps } from "../../aula-cloud-client/src/generated/contract.ts";
 import { voiceFiles } from "aula-engine/test";
@@ -2102,7 +2103,15 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await up.click();
     await page.waitForURL(`${APP}/projects/finance`);
     await expect(tabs.getByRole("tab", { name: "Code", exact: true })).toBeVisible();
-    await expect(tabs.getByRole("tab")).toHaveText(["Videos", /^Drafts/, "History", "Code", "Builds", "Settings"]);
+    await expect(tabs.getByRole("tab")).toHaveText([
+      "Videos",
+      /^Drafts/,
+      "History",
+      "Downloads",
+      "Code",
+      "Builds",
+      "Settings",
+    ]);
     await bar.getByRole("link", { name: "Home", exact: true }).click();
     await page.waitForURL(`${APP}/`);
     const homeTabs = page.getByRole("tablist", { name: "Home tabs" });
@@ -2420,7 +2429,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       await expect(page.getByRole("button", { name: "Restart", exact: true })).toBeEnabled();
       await expect(retryButton).toHaveCount(0);
       await expect(page.getByText("Passed", { exact: true }).first()).toBeVisible({ timeout: 180_000 });
-      await expect(retryButton).toBeEnabled();
+      await expect(retryButton).toHaveCount(0);
       // The draft is open: a person can review it.
       await expect(page.locator(".aula-top-bar").getByRole("link", { name: "Review and publish" })).toHaveAttribute(
         "href",
@@ -2446,12 +2455,12 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
         `@${carol}, pushed by alice@example.com: two-columns: ${preview("carol/columns", "two-columns")}`,
       );
       expect(listLine).toContain(`build 1 stopped: ${stoppedError} (finance@${carol}/1)`);
-      // The commit page lists both builds, newest first, and passed builds can be retried.
+      // The commit page lists both builds, newest first. A commit whose newest build passed has no Retry.
       await page.goto(`${APP}/projects/finance/commit/${carol}`);
       const builds = page.getByRole("region", { name: "Builds" });
       await expect(builds.getByRole("row")).toHaveText([/Passed.*Attempt 2/, /Stopped.*Attempt 1/]);
       await expect(builds.getByRole("row").last()).toContainText(stoppedError);
-      await expect(builds.getByRole("button", { name: "Retry", exact: true })).toBeEnabled();
+      await expect(builds.getByRole("button", { name: "Retry", exact: true })).toHaveCount(0);
       // The state in the head opens the newest build, and a row opens its own build. The parent is a commit too.
       const content = page.getByRole("main");
       await content.getByRole("link", { name: "Passed", exact: true }).first().click();
@@ -2474,8 +2483,8 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     "a retry by the MCP tool or the web app is refused while a newer build of the commit is not ended",
     async () => {
       const carol = commits["carol/columns"] ?? "";
-      // A retry of a commit whose newest build is not ended is refused, and the buttons are
-      // disabled. A request with no session goes to the sign-in page.
+      // A retry of a commit whose newest build is not ended is refused, and its pages have no
+      // Retry. A request with no session goes to the sign-in page.
       const at = new Date().toISOString();
       await local.run(
         `INSERT INTO jobs (id, kind, project, asked_by, platform, state, created_at) VALUES ('${financeId}@${carol}/3', 'build', '${financeId}', '${await personId("alice@example.com")}', 'web', 'running', '${at}');
@@ -2493,22 +2502,24 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       expect(signedOut.status).toBe(302);
       expect(signedOut.headers.get("location")).toContain("/login?next=");
       await page.goto(`${APP}/projects/finance/builds/${carol}/2`);
-      await expect(page.getByRole("button", { name: "Retry", exact: true })).toBeDisabled();
+      await expect(page.getByText("Passed", { exact: true }).first()).toBeVisible();
+      await expect(page.getByRole("button", { name: "Retry", exact: true })).toHaveCount(0);
       // The page of the commit loads again while the build runs, also when an older build passed.
       await page.goto(`${APP}/projects/finance/commit/${carol}`);
       const retryOfCommit = page
         .getByRole("region", { name: "Builds" })
         .getByRole("button", { name: "Retry", exact: true });
-      await expect(retryOfCommit).toBeDisabled();
+      await expect(page.getByRole("region", { name: "Builds" })).toContainText("Attempt 3");
+      await expect(retryOfCommit).toHaveCount(0);
       // A person stops the build that runs, on its page.
       await page.goto(`${APP}/projects/finance/builds/${carol}/3`);
       await page.getByRole("button", { name: "Stop", exact: true }).click();
       await expect(page.getByRole("main")).toContainText("alice@example.com stopped this build");
       await expect(page.getByRole("button", { name: "Retry", exact: true })).toBeEnabled();
       await page.goto(`${APP}/projects/finance/commit/${carol}`);
+      await expect(retryOfCommit).toBeEnabled();
       await local.run("DELETE FROM activity WHERE action ->> 'kind' = 'buildStopped'");
       await local.run(`DELETE FROM jobs WHERE id = '${financeId}@${carol}/3'`);
-      await expect(retryOfCommit).toBeEnabled();
     },
   );
 
@@ -2902,7 +2913,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await page.getByRole("menuitem", { name: "Download video" }).click();
     const download = page.getByRole("dialog", { name: "Download video" });
     await expect(download).toContainText(
-      "In the aula-cloud project “onboarding” (address: onboarding), export the video “Your First Week” as an MP4 file and give me the file.",
+      "In the aula-cloud project “onboarding” (address: onboarding), make the MP4 file of the video “Your First Week” with the tool export. Give me the link of the file when it is ready.",
     );
     await expect(download.getByRole("listitem")).toHaveCount(4);
     await page.keyboard.press("Escape");
@@ -2982,6 +2993,37 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     expect(report).toMatch(/^## aula bug report\n\n- aula-cloud: \d+\.\d+\.\d+\n/);
     expect(report).toContain(`- page: ${APP}/\n`);
     expect(report).toContain(`\`\`\`text\n${message}\n`);
+  });
+
+  await step("an agent asks for the MP4 file of a video, and a person downloads it", async () => {
+    const start = Date.now();
+    const small = { address: "onboarding", video: "two-columns-short", height: 720, fps: 30 };
+    const answer = await tool(bearer, "export", small);
+    expect(answer.refused, answer.text).toBe(false);
+    const link = answer.text.split("\n").at(-1) ?? "";
+    const id = new URL(link).searchParams.get("file");
+    await page.goto(link);
+    const row = page.getByRole("row", { name: /Your First Week/ });
+    // The page loads its rows again while the work runs.
+    await expect(row).toContainText(/Ready, [\d.]+ MB/, { timeout: 60_000 });
+    console.log(`the MP4 file took ${String(Date.now() - start)} ms`);
+    await expect(row).toContainText("v1");
+    await expect(row).toContainText("Hugh, 720p, 30 fps");
+    await expect(row).toContainText("alice@example.com's agent");
+    const state = await tool(bearer, "export", { address: "onboarding", id });
+    expect(state.text).toMatch(/^ready, /);
+    const downloads = page.waitForEvent("download");
+    await row.getByRole("link", { name: "Download the file of Your First Week" }).click();
+    const download = await downloads;
+    expect(download.suggestedFilename()).toBe("two-columns-short.mp4");
+    // The picture, the sound and the captions.
+    expect(streamsOf(await download.path())).toEqual(["h264,video", "aac,audio", "mov_text,subtitle"]);
+    // The page of the video has the link to its files.
+    await page.goto(`${APP}/projects/onboarding`);
+    await page.getByRole("link", { name: videoCard("Your First Week") }).click();
+    await page.getByRole("link", { name: "Downloads of this video" }).click();
+    await page.waitForURL(`${APP}/projects/onboarding/downloads?video=two-columns-short`);
+    await expect(row).toHaveCount(1);
   });
 
   await step("a visit whose page data misses a prop shows the error screen with the page and the prop", async () => {

@@ -175,8 +175,9 @@ async fn write(server: &GitBuild, id: &JobId, news: &News) -> sqlx::Result<bool>
     let count = lines.len();
     let mut change = server.store.database.begin().await?;
     let written = sqlx::query!(
-        "UPDATE jobs SET step = $1 WHERE id = $2 AND state = 'running'",
+        "UPDATE jobs SET step = $1, percent = $2 WHERE id = $3 AND state = 'running'",
         news.step(),
+        news.percent(),
         id.key(),
     );
     if written.execute(&mut *change).await?.rows_affected() == 0 {
@@ -202,9 +203,8 @@ async fn work(server: &Arc<GitBuild>, job: &mut Job, steps: &mut Steps) -> End {
         }
         Err(_) => {
             let noun = job.kind().noun();
-            stopped(format!(
-                "the {noun} stopped: it ran for more than 60 minutes. Retry the {noun}."
-            ))
+            let again = job.kind().again();
+            stopped(format!("the {noun} stopped: it ran for more than 60 minutes. {again}"))
         }
     }
 }
@@ -329,7 +329,7 @@ async fn end_stopped(
     let next = ((!lost || row.stalled < STALLED) && row.open).then(|| job.next());
     let says = match &next {
         Some((_, starts)) => starts.clone(),
-        None => format!("Retry the {noun}."),
+        None => job.kind().again().to_owned(),
     };
     let end = stopped(format!("the {noun} stopped before it ended: {why}. {says}"));
     let (times, news) = keep_end(server, &mut job, &end, steps).await?;

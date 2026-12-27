@@ -7,6 +7,7 @@ import { link, mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises"
 import { join } from "node:path";
 
 import { getEngine } from "aula-engine";
+import { SPEECH_FOLDER } from "aula-engine/contract";
 import { ASSET_CACHE, pageEngine, silentSpeech, storedSpeech } from "aula-engine/test";
 
 import { installedProject } from "../aula-cli/test/copied-fixture.ts";
@@ -61,7 +62,7 @@ export async function buildHosted(
   };
   const failure = await build();
   if (failure != null) return failure;
-  const speech = join(cache, "aula-speech");
+  const speech = join(cache, SPEECH_FOLDER);
   for (const name of await readdir(speech)) {
     const { words } = storedSpeech(await readFile(join(speech, name)));
     await writeFile(join(speech, name), silentSpeech(words.length, seconds));

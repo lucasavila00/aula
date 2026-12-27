@@ -4,7 +4,9 @@
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use aula_check::export::{ClipFile, ExportOptions, VideoFormat, export_plan, export_sync};
+use aula_check::export::{
+    ClipFile, ExportOptions, VideoFormat, clip_input, export_plan, export_sync,
+};
 use aula_check::types::SnapshotLook;
 use aula_command::Captions;
 use aula_contract::NarrationLanguage;
@@ -80,9 +82,19 @@ impl Ffmpeg<'_> {
         self.run(&["-version".to_owned()])
     }
 
-    /// What it says about the media file `file`. With no output file, it always ends with an error.
-    fn probed(&self, file: &str) -> Result<Ran, Failed> {
-        started(self.stop.run(self.with(&["-i", file])?, None)?)
+    /// What it says about the media file of `input`. With no output file, it always ends with an error.
+    fn probed(&self, input: &[&str]) -> Result<Ran, Failed> {
+        started(self.stop.run(self.with(input)?, None)?)
+    }
+
+    /// Whether the clip `file` has sound.
+    fn heard(&self, file: &str) -> Result<bool, Failed> {
+        let ran = self.probed(&clip_input(file).each_ref().map(String::as_str))?;
+        if ran.reads() {
+            return Ok(ran.sound());
+        }
+        let error = format!("ffmpeg cannot read the clip {file} as an MP4, WebM, WAV or MP3 file");
+        Err(Diagnostic::error(error).code("api-error").hint("save the clip again as MP4").into())
     }
 }
 
@@ -160,7 +172,7 @@ impl Mp4<'_> {
         let Self { out, format, captions } = *self;
         let clips = film.clips.into_iter().map(|(file, picture)| {
             move || {
-                let heard = ffmpeg.probed(&file)?.sound();
+                let heard = ffmpeg.heard(&file)?;
                 Ok(ClipFile { file, picture, heard })
             }
         });
@@ -196,7 +208,7 @@ impl Mp4<'_> {
         write(files, Path::new(&plan.concat.0), plan.concat.1.as_bytes())?;
         write(files, Path::new(&plan.captions.0), plan.captions.1.as_bytes())?;
         ffmpeg.run(&plan.ffmpeg)?;
-        let seconds = ffmpeg.probed(out)?.seconds(out)?;
+        let seconds = ffmpeg.probed(&["-i", out])?.seconds(out)?;
         export_sync(out, seconds, film.times.video.end.seconds, format.fps)?;
         if let Some(srt) = &plan.srt {
             write(files, Path::new(srt), plan.captions.1.as_bytes())?;

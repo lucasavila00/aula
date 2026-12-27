@@ -755,8 +755,6 @@ pub struct SnapshotChapter {
     pub fingerprint: String,
     /// The hash of what it shows.
     pub picture: String,
-    /// Its length in seconds.
-    pub seconds: f64,
     /// What it says and shows, in order.
     pub items: Vec<SnapshotItem>,
 }
@@ -766,14 +764,8 @@ pub struct SnapshotChapter {
 pub struct SnapshotItem {
     /// What it is.
     pub kind: ItemKind,
-    /// Its time in the chapter, in seconds.
-    pub seconds: f64,
     /// Its text.
     pub text: String,
-    /// The timing of a move: a share of its `say` (`25%`), or seconds (`3s`).
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[ts(optional = nullable)]
-    pub timing: Option<String>,
 }
 
 /// What an item of a chapter is.

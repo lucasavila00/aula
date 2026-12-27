@@ -89,7 +89,12 @@ pub fn errors(result: Option<&BuildResult>) -> &[Finding] {
     result.map_or(&[], |result| &result.errors)
 }
 
-/// Starts the next build of the commit `commit` of a project, when its newest build is ended, or the first one of
+/// Whether a commit whose newest build is `newest` can get another one: the build ended, and did not pass.
+pub fn retries(newest: &Build) -> bool {
+    matches!(newest.state, BuildState::Failed | BuildState::Stopped | BuildState::Refused)
+}
+
+/// Starts the next build of the commit `commit` of a project, when its newest build [`retries`], or the first one of
 /// the head of a branch: the id of the new build, or why there is none. `by` retries, and the build counts for the
 /// hour of the person.
 pub async fn retry(
@@ -111,12 +116,17 @@ pub async fn retry(
             Err(refused) => Ok(Err(refused)),
         };
     };
-    if newest.is_active() {
-        return Ok(Err(NoBuild::Old(format!(
-            "{address}@{commit} has a build that is not ended (build {} is {}): retry it when it ends",
-            newest.n,
-            serde_json::to_value(newest.state)?.as_str().unwrap_or_default(),
-        ))));
+    if !retries(newest) {
+        return Ok(Err(NoBuild::Old(if newest.is_active() {
+            format!(
+                "{address}@{commit} has a build that is not ended (build {} is {}): retry it when it ends",
+                newest.n,
+                serde_json::to_value(newest.state)?.as_str().unwrap_or_default(),
+            )
+        } else {
+            let build = newest.name(address);
+            format!("the build {build} passed: its links play. To change the video, push a commit")
+        })));
     }
     let order = Order {
         project: project.id.clone(),

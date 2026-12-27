@@ -1,5 +1,6 @@
 //! Runs the aula program on a server, and reads what it wrote.
 
+use std::env;
 use std::ffi::OsString;
 use std::fmt::Display;
 use std::fs;
@@ -14,7 +15,7 @@ use url::Url;
 
 use crate::group::Group;
 use crate::result::Read;
-use crate::{Failure, Install, Say, Site, Work};
+use crate::{ExportOptions, Failure, Install, Say, Site, Work};
 
 /// The folder of the project in the work folder.
 pub const PROJECT: &str = "project";
@@ -22,6 +23,8 @@ pub const PROJECT: &str = "project";
 const OUT: &str = "out";
 /// The folder of the temporary files of the program, in the work folder.
 const TEMP: &str = "temp";
+/// The file that `aula export-cloud` writes, in the work folder.
+const FILM: &str = "video.mp4";
 /// The most bytes of stderr that a failure has: the end of it.
 const ERRORS: usize = 20_000;
 /// The most bytes of a line of the program.
@@ -86,6 +89,38 @@ pub async fn player(
         .await
 }
 
+/// Runs `aula export-cloud` on the saved files in `folder`: the MP4 file that it wrote.
+pub async fn export(
+    program: &Path,
+    install: &Install,
+    work: &Work,
+    folder: &Path,
+    options: &ExportOptions<'_>,
+    say: Say<'_>,
+) -> Result<PathBuf, Failure> {
+    let (file, temp) = (work.path().join(FILM), work.path().join(TEMP));
+    let made = temp.clone();
+    work.blocking(move || Ok(fs::create_dir(made)?)).await?;
+    let (height, fps) = (options.height.to_string(), options.fps.to_string());
+    let args = ["export-cloud".into(), folder.into(), file.clone().into_os_string()];
+    let options = [
+        ["--narrator", options.narrator],
+        ["--resolution", &height],
+        ["--fps", &fps],
+        ["--captions", options.captions],
+    ];
+    let options = options.as_flattened().iter().map(OsString::from);
+    let run = Run {
+        name: "aula export-cloud",
+        program,
+        folder: &temp,
+        temp: &temp,
+        cache: &install.cache,
+    };
+    run.aula(&[work], args.into_iter().chain(options), say).await?;
+    Ok(file)
+}
+
 /// A run of the program.
 struct Run<'a> {
     /// The command, as a failure names it.
@@ -115,7 +150,9 @@ impl Run<'_> {
             .env_clear()
             .env("HOME", self.temp)
             .env("TMPDIR", self.temp)
-            .env("AULA_CACHE", self.cache);
+            .env("AULA_CACHE", self.cache)
+            // `aula export-cloud` finds ffmpeg there.
+            .envs(env::var_os("PATH").map(|path| ("PATH", path)));
         let group = Group::start(&mut command, works).await.map_err(|error| failed(&error))?;
         let (status, errors) = group.end(say).await.map_err(|error| failed(&error))?;
         if status.success() {

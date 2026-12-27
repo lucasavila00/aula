@@ -122,6 +122,16 @@ pub enum Action {
     BuildStopped(Draft),
     /// A build that is now the first of the queue.
     BuildMovedToTop(Draft),
+    /// A person wants the MP4 file of a video.
+    ExportRequested(OnExport),
+    /// A person downloads the MP4 file.
+    ExportDownloaded {
+        /// The file.
+        #[serde(flatten)]
+        on: OnExport,
+        /// The bytes of the file.
+        size: i64,
+    },
     /// A new comment on a video.
     CommentCreated(OnVideo),
     /// A comment that a person closed.
@@ -176,6 +186,26 @@ pub struct OnVideo {
     pub video_title: String,
     /// The id of the comment.
     pub comment: String,
+}
+
+/// The MP4 file of an action. Its fields are fields of the variant, with the same rule.
+#[derive(Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct OnExport {
+    /// The id of the project.
+    pub project: String,
+    /// The name of the project.
+    pub project_name: String,
+    /// The id of the video.
+    pub video: String,
+    /// The title of the video.
+    pub video_title: String,
+    /// The version, `v12`, or the name of the draft.
+    pub version: String,
+    /// The options, for a person.
+    pub options: String,
+    /// The id of the file.
+    pub export: String,
 }
 
 /// The thread of an action, and its draft. Its fields are fields of the variant, with the same rule.

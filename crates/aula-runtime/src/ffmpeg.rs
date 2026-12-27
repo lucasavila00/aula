@@ -36,6 +36,11 @@ impl Ran {
         Err(format!("ffmpeg failed: {why}").into())
     }
 
+    /// Whether it reads the file of its `-i`: `Input #0, wav, from …`.
+    pub fn reads(&self) -> bool {
+        self.stderr.contains("Input #0, ")
+    }
+
     /// Whether it finds sound in the file of its `-i`: `Stream #0:1(eng): Audio: aac`.
     pub fn sound(&self) -> bool {
         let mut streams = self.stderr.split("Stream #").skip(1);

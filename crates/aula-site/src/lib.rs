@@ -1,4 +1,4 @@
-//! The files of a site of `aula build`: every file of a site, its media type and
+//! The files of a site of `aula build`: every file of a site and
 //! where its bytes come from, the HTML of each page (its title, its head, its language and its
 //! data), the site list (`site-<hash>.json`) and `llms.txt` as text, the paths
 //! of the site (the page of each view of each video and of each playlist, the folder of each video), and the hosted files that a site has and the place of each. It also has the one registry of the narration languages and
