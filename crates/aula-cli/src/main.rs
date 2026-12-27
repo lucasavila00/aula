@@ -303,7 +303,7 @@ fn export_of_cloud(command: &Command, max_memory: u64) -> Result<i32, Box<dyn Er
         process::exit(1);
     });
     let files = Arc::new(Disk::default());
-    let kept = Arc::new(Kept::new(machine::cores()?, machine::memory(move || max_memory)));
+    let kept = Arc::new(Kept::new(machine::cores()?, machine::memory_within(max_memory)));
     let made = export_cloud(command, &ExportCloud { files, cwd, temp, kept, ffmpeg, say });
     match made {
         Ok(()) => Ok(0),
@@ -349,7 +349,9 @@ fn aula(mut args: Vec<String>) -> Result<i32, Box<dyn Error>> {
     let home = env::home_dir().unwrap_or_default();
     let config = Config::read(&Config::path(&home.to_string_lossy(), &variables()))?;
     match runs_in {
-        RunsIn::SharedDaemon => client::run(command, args, cloud, &config, &SharedDaemon::new()?),
+        RunsIn::SharedDaemon => {
+            client::run(command, args, cloud, &config, &SharedDaemon::new(config.max_memory())?)
+        }
         RunsIn::OwnDaemon => client::run(command, args, cloud, &config, &OwnDaemon),
         RunsIn::Sandbox => sandbox::run(command, args, cloud, &config),
         RunsIn::ThisProcess if command.name == CommandName::Install => install(&command),

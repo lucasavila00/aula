@@ -5,7 +5,7 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use crate::gate::{Gate, Memory};
+use crate::gate::Gate;
 use crate::isolates::ISOLATE_MEMORY;
 use crate::times::Times;
 use crate::types::client::Open;
@@ -28,15 +28,15 @@ pub struct Kept {
 }
 
 impl Kept {
-    /// For a computer with `cores` cores, where the process can use `memory`.
+    /// For a computer with `cores` cores. The process has at most `max_memory` bytes.
     #[must_use]
-    pub fn new(cores: u32, memory: Memory) -> Self {
+    pub fn new(cores: u32, max_memory: u64) -> Self {
         Self {
             compiled: Compiled::default(),
             models: Models::default(),
             times: Mutex::default(),
             open: Open::default(),
-            gate: Arc::new(Gate::new(cores.max(1) as usize, memory, ISOLATE_MEMORY)),
+            gate: Arc::new(Gate::new(cores.max(1) as usize, max_memory, ISOLATE_MEMORY)),
             last_run: AtomicU64::new(0),
         }
     }

@@ -18,6 +18,19 @@ pub enum Layer {
     Speech,
 }
 
+impl Layer {
+    /// The piece of work, for the error of one that is too large.
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Check => "a check",
+            Self::Render => "the video of a chapter",
+            Self::Save | Self::Mix => "the sound of a chapter",
+            Self::Draw => "a sheet of pictures",
+            Self::Speech => "a sentence",
+        }
+    }
+}
+
 /// The place of a piece of work in its command: by its layer, then in the order of the project. The comparison of two values
 /// is the whole rule.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]

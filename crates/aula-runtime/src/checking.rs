@@ -51,6 +51,7 @@ use self::running::Ran;
 use crate::chapters::{Checked, Failed, Steps, checked, cloud_of, narrator, of_json};
 use crate::draw::Scene;
 use crate::ffmpeg::Stop;
+use crate::gate::MORE;
 use crate::host::{Either, Failure, files_of, look, serve};
 use crate::isolates::{ISOLATE_MEMORY, Pool, Stepped};
 use crate::load::{FullGraph, Hash, Modules};
@@ -717,8 +718,8 @@ impl Checking {
         command: &Command,
         cloud: Option<Out>,
     ) -> (Result<CheckEnd, Failed>, Vec<Printed>) {
-        let fix = "set a larger limits.maxMemoryGigabytes, or give the computer or the container more memory";
-        if let Err(problem) = self.kept.gate.holds("a chapter", ISOLATE_MEMORY, fix) {
+        // The steps of the chapters have no error of their own for this.
+        if let Err(problem) = self.kept.gate.holds("a chapter", ISOLATE_MEMORY, MORE) {
             return (Err(problem.into()), vec![]);
         }
         self.graph =
