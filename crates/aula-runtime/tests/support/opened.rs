@@ -12,7 +12,7 @@ use crate::support::{Output, TestHost, host};
 pub fn folder(name: &str) -> PathBuf {
     let folder = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("steps").join(name);
     fs::create_dir_all(&folder).expect("the folder is made");
-    for (name, text) in PROJECT {
+    for (name, text) in PROJECT.into_iter().chain([("index.ts", "export default {};\n")]) {
         fs::write(folder.join(name), text).expect("the file is written");
     }
     folder
