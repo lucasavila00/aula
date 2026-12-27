@@ -209,7 +209,8 @@ test("a killed daemon is replaced, and its log stays", LIMITS, async () => {
   const [socket = ""] = await daemon.filesOf(".sock");
   const client = net.connect(socket);
   await once(client, "connect");
-  const closed = once(client, "close");
+  // The socket closes with ECONNRESET when the daemon did not accept it yet: that is an end too.
+  const closed = new Promise((resolve) => client.on("error", () => undefined).on("close", resolve));
   process.kill(first, "SIGKILL");
   await closed;
   expect((await daemon.run(cwd, ["check"])).code).toBe(0);
