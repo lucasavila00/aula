@@ -9,9 +9,8 @@ import { type ReactNode, useState } from "react";
 import type { ClipboardCapability, CloudInertiaCapability } from "./capabilities.ts";
 import type { BuildRow, Finding, ShownWarnings } from "./generated/contract.ts";
 import { StateIcon } from "./git-parts.tsx";
-import { pageLink } from "./links.ts";
 import { PageControls } from "./page-controls.tsx";
-import { codeUrl, findingFile, findingPlace, plural } from "./page-texts.ts";
+import { codeLink, findingFile, findingPlace, plural } from "./page-texts.ts";
 import { RowsPart } from "./part.tsx";
 import { AskAgent } from "./prompt-dialog.tsx";
 import { buildPrompt } from "./prompts.ts";
@@ -44,7 +43,7 @@ function FileLink({
     <Link
       variant="plain"
       className="font-mono text-[13px]"
-      render={<InertiaLink capabilities={capabilities} {...pageLink(codeUrl(address, { ref: commit, file }))} />}
+      render={<InertiaLink capabilities={capabilities} {...codeLink(address, { ref: commit, file })} />}
     >
       {text}
     </Link>

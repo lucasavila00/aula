@@ -9,7 +9,7 @@ comes from a Beff parser. There is no code generation.
 
 | Entry                        | Contents                                                                    |
 | ---------------------------- | --------------------------------------------------------------------------- |
-| `.` (`src/index.ts`)         | `defineApp`, `href`, `linkAt`, the types. No React.                         |
+| `.` (`src/index.ts`)         | `defineApp`, `href`, the types. No React.                                   |
 | `./react` (`src/react.tsx`)  | `InertiaCapability`, `inertia`, `Link`, `useAction`, `navigate`, `resolve`. |
 
 ## Work on it
@@ -18,8 +18,8 @@ comes from a Beff parser. There is no code generation.
   the types of `@inertiajs/core`. It imports no shell and no app. It binds no engine.
 - A path parameter `{name}` is one segment. A rest parameter `{...name}` is the rest of the path,
   and only at the end. An action path has only fixed segments.
-- Path and query values convert to a number where the Beff parser schema says `number`.
-- `linkAt` reads a URL back into its link: for a link that a server gives as text.
+- `Link` and `navigate` take a typed link (`to`, `params`, `search`), or the `href` that a server gave as text. They follow
+  that text as it is.
 - `inertia().post` ends when the visit ends: Inertia's `router.post` returns nothing, so the
   promise ends in `onFinish`.
 - `pnpm --filter aula-inertia typecheck` checks it. The tests are in `test/`.

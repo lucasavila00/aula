@@ -2,7 +2,7 @@
 // counts, and its playlists (`Playlists` of aula-ui).
 import type { Capabilities } from "@beff/diy";
 import { LayerCard, Link } from "@cloudflare/kumo";
-import { Link as InertiaLink } from "aula-inertia/react";
+import { Link as InertiaLink, navigate } from "aula-inertia/react";
 import { Playlists, type PlaylistStrings } from "aula-ui/playlist";
 import type { PlaylistPageVideo } from "aula-ui/playlist-page";
 import type { ReactNode } from "react";
@@ -14,7 +14,6 @@ import { DoneBy } from "./done-by.tsx";
 import { countLine, plural } from "./page-texts.ts";
 import type { ClipboardCapability, CloudInertiaCapability } from "./capabilities.ts";
 import { LostComments } from "./comments.tsx";
-import { visitHref } from "./links.ts";
 import { PromptMenu } from "./prompt-menu.tsx";
 import { PLAYLIST_PROMPTS, quoted, VIDEO_PROMPTS } from "./prompts.ts";
 import { CodeId } from "./videos.tsx";
@@ -118,9 +117,9 @@ export function PlaylistRows({
       strings={PLAYLIST_STRINGS}
       showPlaylistTitles={kind !== "video"}
       headingLevel={headingLevel}
-      onPlay={(video) => visitHref(capabilities, video.href)}
+      onPlay={(video) => navigate(capabilities, { href: video.href })}
       onPlaylist={({ href }) => {
-        if (href != null) visitHref(capabilities, href);
+        if (href != null) navigate(capabilities, { href });
       }}
       renderNote={(video) => <LostComments count={lost.get(video.id) ?? 0} />}
       renderMenu={(one, video) => {

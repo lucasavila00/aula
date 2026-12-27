@@ -1,7 +1,7 @@
 // The declaration of an Inertia app: each page, each action, and the parsers of their values.
 // `href` writes a link from that declaration. This entry has no React.
 
-import type { BeffParser, JSONSchema7, TypeOf } from "@beff/client";
+import type { BeffParser, TypeOf } from "@beff/client";
 
 export type { BeffParser };
 
@@ -83,19 +83,16 @@ type ValidDecl<D extends Decl> = {
   readonly actions: D["actions"];
 };
 
-/** An app: its declaration, `href` of a link, and `linkAt` of a URL. */
+/** An app: its declaration, and `href` of a link. */
 export interface App<D extends Decl = Decl> {
   readonly decl: D;
   href(link: Link<D>): string;
-  linkAt(url: string): Link<D> | null | undefined;
 }
 
 type Part =
   | { readonly kind: "text"; readonly text: string }
   | { readonly kind: "param"; readonly before: string; readonly name: string; readonly after: string }
   | { readonly kind: "rest"; readonly name: string };
-
-const DECIMAL = /^-?(?:0|[1-9]\d*)(?:\.\d+)?$/;
 
 /** Whether a path of `pattern` ends with `/`. */
 function isFolder(pattern: string): boolean {
@@ -123,14 +120,6 @@ function partsOf(pattern: string): readonly Part[] | null | undefined {
   return parts;
 }
 
-function decode(text: string): string | null | undefined {
-  try {
-    return decodeURIComponent(text);
-  } catch {
-    return null;
-  }
-}
-
 /** A path segment: `encodeURIComponent`, but `@` and `:` stay, as a path allows them. */
 function encodeSegment(text: string): string {
   return encodeURIComponent(text).replace(/%40/g, "@").replace(/%3A/g, ":");
@@ -138,48 +127,6 @@ function encodeSegment(text: string): string {
 
 function encodeRest(text: string): string {
   return text.split("/").map(encodeSegment).join("/");
-}
-
-function schemaOf(parser: BeffParser<unknown> | null | undefined): JSONSchema7 | null | undefined {
-  return parser == null ? null : parser.schema();
-}
-
-function isNumberSchema(schema: JSONSchema7 | boolean | null | undefined): boolean {
-  if (schema == null || schema === true || schema === false) return false;
-  if (schema.type === "number") return true;
-  if (Array.isArray(schema.type) && schema.type.includes("number")) return true;
-  if (schema.anyOf?.some((part) => isNumberSchema(part)) === true) return true;
-  if (schema.oneOf?.some((part) => isNumberSchema(part)) === true) return true;
-  return false;
-}
-
-function numberKeys(parser: BeffParser<unknown> | null | undefined): ReadonlySet<string> {
-  const schema = schemaOf(parser);
-  const properties = schema?.properties;
-  if (properties == null) return new Set();
-  return new Set(Object.entries(properties).flatMap(([name, part]) => (isNumberSchema(part) ? [name] : [])));
-}
-
-function asNumber(text: string): number | string {
-  if (!DECIMAL.test(text)) return text;
-  const value = Number(text);
-  return Number.isFinite(value) ? value : text;
-}
-
-function convertNumbers(
-  values: Record<string, string>,
-  parser: BeffParser<unknown> | null | undefined,
-): Record<string, string | number> {
-  const keys = numberKeys(parser);
-  const next: Record<string, string | number> = {};
-  for (const [name, text] of Object.entries(values)) {
-    next[name] = keys.has(name) ? asNumber(text) : text;
-  }
-  return next;
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value != null && !Array.isArray(value);
 }
 
 function field(value: object, name: string): unknown {
@@ -190,38 +137,6 @@ function textOf(value: unknown): string | null | undefined {
   if (typeof value === "string") return value;
   if (typeof value === "number" && Number.isFinite(value)) return String(value);
   return null;
-}
-
-/** The values of a match of `pattern` on `pathname`, or null when the path is no match. */
-function matchPath(pattern: string, pathname: string): Record<string, string> | null | undefined {
-  const parts = partsOf(pattern);
-  if (parts == null) return null;
-  const path = pathname.startsWith("/") ? pathname.slice(1) : pathname;
-  const values: Record<string, string> = {};
-  // What is left of the path: null after its last segment, and an empty text after a `/` at its end.
-  let left = path === "" ? null : path;
-  for (const part of parts) {
-    if (left == null) return null;
-    if (part.kind === "rest") {
-      const decoded = decode(left);
-      if (decoded == null || decoded === "") return null;
-      values[part.name] = decoded;
-      return values;
-    }
-    const slash = left.indexOf("/");
-    const segment = slash < 0 ? left : left.slice(0, slash);
-    left = slash < 0 ? null : left.slice(slash + 1);
-    if (part.kind === "text") {
-      if (segment !== part.text) return null;
-      continue;
-    }
-    const { before, name, after } = part;
-    const decoded = decode(segment);
-    if (decoded?.startsWith(before) !== true || !decoded.endsWith(after)) return null;
-    if (decoded.length <= before.length + after.length) return null;
-    values[name] = decoded.slice(before.length, decoded.length - after.length);
-  }
-  return left === (isFolder(pattern) ? "" : null) ? values : null;
 }
 
 function writePath(pattern: string, params: object | null | undefined): string {
@@ -272,46 +187,6 @@ export function defineApp<const D extends Decl>(decl: D & ValidDecl<D>): App<D> 
   const app: App<D> = {
     decl,
     href: (link) => href(app, link),
-    linkAt: (url) => linkAt(app, url),
   };
   return app;
-}
-
-/** The parsed path parameters of `page` at `pathname`, or null when the path is no match. */
-function readParams(pattern: string, page: PageDecl, pathname: string): Record<string, unknown> | null | undefined {
-  const matched = matchPath(pattern, pathname);
-  if (matched == null) return null;
-  const converted = convertNumbers(matched, page.params);
-  if (page.params == null) return converted;
-  const parsed = page.params.safeParse(converted);
-  if (!parsed.success || !isRecord(parsed.data)) return null;
-  return parsed.data;
-}
-
-/** The query of the request as an object of texts, with numbers where the parser schema says so. */
-function readSearch(url: URL, parser: BeffParser<unknown> | null | undefined): Record<string, unknown> {
-  const values: Record<string, string> = {};
-  url.searchParams.forEach((text, name) => {
-    if (!(name in values)) values[name] = text;
-  });
-  return convertNumbers(values, parser);
-}
-
-/** The link of the page at `url` (a path, or a URL whose origin is ignored), or null when no page
- * of the app matches it or its parsers refuse its values. It is the inverse of `href`, for a URL
- * that a server gave as text. */
-export function linkAt<D extends Decl>(app: App<D>, url: string): Link<D> | null | undefined {
-  const parsed = new URL(url, "http://app.invalid");
-  for (const [to, page] of Object.entries(app.decl.pages)) {
-    const params = readParams(to, page, parsed.pathname);
-    if (params == null) continue;
-    const search = page.search == null ? null : page.search.safeParse(readSearch(parsed, page.search));
-    if (search != null && !search.success) return null;
-    const link: unknown = { to, params, ...(search == null ? {} : { search: search.data }) };
-    // `to` is a page of the app, and its parsers gave `params` and `search`. TypeScript cannot
-    // tie the path of a run-time match to its member of the union `Link<D>`.
-    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the parsers of this page checked its values
-    return link as Link<D>;
-  }
-  return null;
 }
