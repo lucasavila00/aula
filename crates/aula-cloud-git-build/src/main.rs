@@ -28,7 +28,11 @@ fn main() -> ExitCode {
 #[tokio::main]
 async fn run() -> Result<(), Failure> {
     let path = env::args_os().nth(1).ok_or("usage: aula-cloud-git-build <settings file>")?;
-    let settings = Settings::read(&PathBuf::from(path), |name| env::var(name).ok())?;
+    let settings = Settings::read(
+        &PathBuf::from(path),
+        |name| env::var(name).ok(),
+        aula_machine::most_memory(),
+    )?;
     let server = GitBuild::open(settings, PORT).await?;
     // Before a push can come.
     let checked = server.follow_git(None).await?;

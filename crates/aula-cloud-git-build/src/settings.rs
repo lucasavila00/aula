@@ -34,12 +34,17 @@ pub struct Settings {
 }
 
 impl Settings {
-    /// The settings of the file at `path`, and of the variables that `variable` gives.
+    /// The settings of the file at `path`, and of the variables that `variable` gives. `memory` is that of the server or of its
+    /// container, in bytes.
     ///
     /// # Errors
     ///
-    /// A setting is wrong or missing. The error says which one.
-    pub fn read(path: &Path, variable: impl Fn(&str) -> Option<String>) -> Result<Self, Failure> {
+    /// A setting is wrong or missing, or the builds need more than `memory`. The error says which setting.
+    pub fn read(
+        path: &Path,
+        variable: impl Fn(&str) -> Option<String>,
+        memory: u64,
+    ) -> Result<Self, Failure> {
         let file = File::read(path)?;
         let name = &file.repositories_folder_name;
         if Path::new(name).file_name() != Some(OsStr::new(name)) {
@@ -49,6 +54,7 @@ impl Settings {
             return Err(wrong(path, reason));
         }
         file.cache.check().map_err(|reason| wrong(path, reason))?;
+        builds_fit(&file.limits, memory).map_err(|reason| wrong(path, reason))?;
         let registry = &file.npm_registry_url;
         if !registry.path().ends_with('/') {
             return Err(wrong(
@@ -71,11 +77,31 @@ impl Settings {
     }
 }
 
+/// An error when all the builds and exports that run at the same time can use more than `memory` bytes together.
+fn builds_fit(limits: &Limits, memory: u64) -> Result<(), String> {
+    let builds = limits.builds_at_once.get();
+    let all = u64::from(builds) * limits.max_memory_gigabytes.bytes();
+    if all <= memory {
+        return Ok(());
+    }
+    let gigabytes = |bytes: u64| (bytes as f64 / f64::from(1 << 30) * 10.0).round() / 10.0;
+    let (one, all, has) =
+        (f64::from(limits.max_memory_gigabytes), gigabytes(all), gigabytes(memory));
+    Err(format!(
+        "limits.buildsAtOnce is {builds} and limits.maxMemoryGigabytes is {one}, so the builds and the exports can use {all} GB \
+         together, but the server or its container has {has} GB. Set a smaller limits.buildsAtOnce or \
+         limits.maxMemoryGigabytes, or give the server more memory. Leave about 4 GB for Postgres, the bucket and the two servers"
+    ))
+}
+
 #[cfg(test)]
 mod tests {
     use std::fs;
 
     use super::*;
+
+    /// The memory of a server that is sold with 8 GB: 7.7 GB.
+    const SERVER: u64 = 77 * (1 << 30) / 10;
 
     #[test]
     fn a_wrong_place_of_the_data_is_refused() {
@@ -85,7 +111,7 @@ mod tests {
         let refused = |text: &str| {
             fs::write(&path, text).unwrap();
             let set = |_: &str| Some("set".to_owned());
-            Settings::read(&path, set).err().map(|error| error.to_string())
+            Settings::read(&path, set, SERVER).err().map(|error| error.to_string())
         };
         assert_eq!(refused(example), None);
         for other in ["", ".", "..", "../data", "a/b", "a/", "/data"] {
@@ -144,8 +170,27 @@ mod tests {
         ] {
             assert!(example.contains(from));
             fs::write(&path, example.replace(from, to)).unwrap();
-            let error = Settings::read(&path, |_| Some("set".to_owned())).err().unwrap();
+            let error = Settings::read(&path, |_| Some("set".to_owned()), SERVER).err().unwrap();
             assert!(error.to_string().contains(says), "{error}");
+        }
+    }
+    /// The examples have two builds of 2 GB, and `SERVER` runs them.
+    #[test]
+    fn builds_that_need_more_memory_than_the_server_has_are_refused() {
+        let folder = tempfile::tempdir().unwrap();
+        let path = folder.path().join("aula-cloud.jsonc");
+        let one_vm = include_str!("../../../deploy/one-vm/aula-cloud.jsonc");
+        for example in [include_str!("../../aula-cloud-store/example/aula-cloud.jsonc"), one_vm] {
+            let read = |builds: &str| {
+                let text = example.replace("\"buildsAtOnce\": 2", builds);
+                fs::write(&path, text).unwrap();
+                Settings::read(&path, |_| Some("set".to_owned()), SERVER).map(|_| ())
+            };
+            read("\"buildsAtOnce\": 2").unwrap();
+            let error = read("\"buildsAtOnce\": 4").unwrap_err().to_string();
+            let says = "limits.buildsAtOnce is 4 and limits.maxMemoryGigabytes is 2, so the builds and the exports can use 8 GB \
+                        together, but the server or its container has 7.7 GB. Set a smaller";
+            assert!(error.contains(says), "{error}");
         }
     }
 }

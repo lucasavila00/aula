@@ -136,7 +136,7 @@ use std::time::Duration;
 use std::{env, process, thread};
 
 use aula_command::{BuildStep, Command, CommandName, Line};
-use aula_daemon::{Config, Limits, machine, until_over};
+use aula_daemon::{Config, Limits, until_over};
 use aula_diagnostic::report;
 use aula_runtime::{
     Disk, Env, ExportCloud, Files, Host, Kept, MayFetch, export_cloud, write_player,
@@ -303,7 +303,7 @@ fn export_of_cloud(command: &Command, max_memory: u64) -> Result<i32, Box<dyn Er
         process::exit(1);
     });
     let files = Arc::new(Disk::default());
-    let kept = Arc::new(Kept::new(machine::cores()?, machine::memory_within(max_memory)));
+    let kept = Arc::new(Kept::new(aula_machine::cores()?, aula_machine::memory_within(max_memory)));
     let made = export_cloud(command, &ExportCloud { files, cwd, temp, kept, ffmpeg, say });
     match made {
         Ok(()) => Ok(0),

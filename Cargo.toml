@@ -18,6 +18,7 @@
 # aula-engine (the engine component), aula-runtime (the runtime of the aula commands: V8 and the native code),
 # aula-cli (the aula program: the commands and the files of a release in one executable file),
 # aula-results (where the kept results of aula are, and the job that cleans these folders),
+# aula-machine (the cores and the memory of the computer),
 # aula-command (the command line: the commands, their options and the help),
 # aula-daemon-contract (the messages between the aula command and the background process), aula-daemon (that process: it
 # runs the commands of its clients),
@@ -61,6 +62,7 @@ aula-inertia = { path = "crates/aula-inertia" }
 aula-git-server = { path = "crates/aula-git-server" }
 aula-highlight = { path = "crates/aula-highlight" }
 aula-kernels = { path = "crates/aula-kernels" }
+aula-machine = { path = "crates/aula-machine" }
 aula-media = { path = "crates/aula-media" }
 aula-narration = { path = "crates/aula-narration" }
 aula-script = { path = "crates/aula-script" }

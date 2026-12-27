@@ -63,7 +63,6 @@
 mod commands;
 mod config;
 mod log;
-pub mod machine;
 mod permissions;
 mod remote;
 mod serve;

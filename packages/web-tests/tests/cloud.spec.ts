@@ -116,8 +116,9 @@ const playerBy = (voice: string) => ({
  * of the limits fills the database up to them, with no restart of the server. */
 const HIGH_LIMITS = {
   buildsPerPersonPerHour: 1000,
-  buildsAtOnce: 16,
-  maxMemoryGigabytes: 4,
+  // Together 14 GB: the server of the tests has 16 GB, and it must have all the memory of its builds.
+  buildsAtOnce: 7,
+  maxMemoryGigabytes: 2,
   gitTokensPerPersonPerHour: 1000,
   mcpToolCallsPerPersonPerHour: 1_000_000,
   speechRequestsAtOnce: 16,
