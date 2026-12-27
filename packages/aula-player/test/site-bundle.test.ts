@@ -102,7 +102,7 @@ const START: PageStart = {
 
 /** A site that serves the list `list` and a clip, by URL: the files
  * and the URLs asked. */
-function site(list: SiteList | string | null, start: PageStart = START) {
+function site(list: SiteList | string | null | undefined, start: PageStart) {
   const text = new TextEncoder();
   const served: Record<string, string> = {
     [LIST_URL]: typeof list === "string" ? list : JSON.stringify(list),
@@ -122,7 +122,7 @@ function site(list: SiteList | string | null, start: PageStart = START) {
 }
 
 test("a clip is a file of the folder of the saved files, downloaded one time", async () => {
-  const { files, asked } = site(SITE);
+  const { files, asked } = site(SITE, START);
   const [one, two] = await Promise.all([files.clip("ab.mp4"), files.clip("ab.mp4")]);
   expect(one).toEqual({ _tag: "Right", right: new TextEncoder().encode("mp4-bytes") });
   expect(two).toEqual(one);
@@ -133,7 +133,7 @@ test("a clip is a file of the folder of the saved files, downloaded one time", a
 });
 
 test("the listing is the site's root, title, description and playlists, with no code and no other request", async () => {
-  const { files, asked } = site(SITE);
+  const { files, asked } = site(SITE, START);
   expect(await files.listing()).toEqual(LISTING);
   expect(asked).toEqual([LIST_URL]);
 });
@@ -154,7 +154,7 @@ test("a page whose browser does not speak has no music", () => {
 });
 
 test("the music has its mix, and the absolute URL of each file by its SHA-256", async () => {
-  const { files, asked } = site(SITE);
+  const { files, asked } = site(SITE, START);
   const music = await files.music?.();
   expect(music?.mix).toEqual(MIX);
   expect([...(music?.stems ?? [])]).toEqual([
@@ -165,7 +165,7 @@ test("the music has its mix, and the absolute URL of each file by its SHA-256", 
 });
 
 test("closing the files closes their downloads", async () => {
-  const { files } = site(SITE);
+  const { files } = site(SITE, START);
   expect(await files.listing()).toEqual(LISTING);
   await files[Symbol.asyncDispose]();
   await expect(files.listing()).rejects.toThrow("Lazy value used after its scope closed");
@@ -173,7 +173,7 @@ test("closing the files closes their downloads", async () => {
 
 test("a list that is not JSON, or not the shape of a site list, did not load", async () => {
   for (const body of ["not json", '{"name":"x"}', "[]"]) {
-    const { files } = site(body);
+    const { files } = site(body, START);
     await expect(files.listing()).rejects.toBeInstanceOf(FileError);
   }
 });
@@ -196,7 +196,7 @@ test("a malformed list did not load, naming the parser's failure path", async ()
     [shaped({ ...LISTING, files: [3] }), "(files[0]) expected string, received: 3"],
   ] as const;
   for (const [body, place] of bodies) {
-    const { files } = site(body);
+    const { files } = site(body, START);
     await expect(files.listing()).rejects.toMatchObject({
       cause: new Error(`the site list does not match this page (${place})`),
     });

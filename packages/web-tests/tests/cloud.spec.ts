@@ -193,7 +193,7 @@ function startOf(html: string): Start {
 /** Checks the pages of the views and each file of the video at `page`, read with `init`. The name of a file is the hash of its
  * content, and a browser keeps it (ADR 44). The server writes the pages: no cache keeps them. */
 async function servedNames(page: string, init: RequestInit): Promise<void> {
-  const caches = new Map<string, string | null>();
+  const caches = new Map<string, string | null | undefined>();
   const read = async (url: string): Promise<Buffer> => {
     const answer = await fetch(url, init);
     expect(answer.status, url).toBe(200);

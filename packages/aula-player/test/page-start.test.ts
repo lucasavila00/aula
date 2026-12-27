@@ -24,7 +24,7 @@ const START: Start = {
 };
 
 /** A page whose element `aula-start` has the text `text` (none: null). */
-const pageWith = (text: string | null) => ({
+const pageWith = (text: string | null | undefined) => ({
   getElementById: (id: string) => (id === "aula-start" && text != null ? { textContent: text } : null),
 });
 

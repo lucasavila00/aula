@@ -19,7 +19,7 @@ import type { SettingStore } from "./settings.ts";
 import type { FromProcessor, ToProcessor } from "./worklet.ts";
 
 /** The music that the browser mixes under its voice. */
-export interface Music {
+interface Music {
   /** The absolute URL of each of its files, by its SHA-256. */
   readonly stems: ReadonlyMap<string, string>;
   /** Its mix, when the viewer picks none. */

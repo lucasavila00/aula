@@ -223,8 +223,8 @@ export function videosHost(
 
   /** The second of the video at the position of the player. */
   const position = (video: PlayedVideo): number => {
-    const { start, end } = video.chapters[place.chapter] ?? { start: START, end: video.end };
-    return Math.min(start.seconds + Math.max(place.seconds, 0), end.seconds);
+    const chapter = video.chapters[place.chapter] ?? { start: START, end: video.end };
+    return Math.min(chapter.start.seconds + Math.max(place.seconds, 0), chapter.end.seconds);
   };
 
   /** Loads the watched video by the voice of the setting, in place of the open one. */
