@@ -42,7 +42,7 @@ enum View {
 
 #[derive(Deserialize, Serialize)]
 struct CommitsSearch {
-    offset: Option<f64>,
+    offset: Option<usize>,
     view: Option<View>,
 }
 
@@ -50,7 +50,7 @@ struct CommitsSearch {
 struct CommitsProps {
     project: String,
     branch: String,
-    offset: f64,
+    offset: usize,
     #[serde(skip_serializing_if = "Option::is_none")]
     view: Option<View>,
 }
@@ -60,7 +60,7 @@ struct Job {
     project: String,
     commit: String,
     kind: String,
-    n: f64,
+    n: i64,
 }
 
 #[derive(Serialize)]
@@ -119,7 +119,7 @@ enum After {
 #[serde(rename_all = "camelCase")]
 struct RetryJob {
     code_mode: bool,
-    n: f64,
+    n: i64,
     redirect: After,
 }
 
@@ -217,7 +217,7 @@ async fn commits(
     search: CommitsSearch,
 ) -> Result<CommitsProps, Reply> {
     let Branch { project, branch } = path;
-    Ok(CommitsProps { project, branch, offset: search.offset.unwrap_or(0.0), view: search.view })
+    Ok(CommitsProps { project, branch, offset: search.offset.unwrap_or(0), view: search.view })
 }
 
 async fn job(_: Server, _: String, _: Request, path: Job, (): ()) -> Result<Job, Reply> {
@@ -243,7 +243,7 @@ async fn publish(
         Some("reply=fault") => return Err("a b".parse::<HeaderName>().unwrap_err().into()),
         Some("reply=page") => page_at(&BRANCH, &path, &(), &path),
         Some("reply=errors") => page_again("/", &HomeErrors { id: "taken" }),
-        _ => redirect(COMMITS.href(&path, &CommitsSearch { offset: Some(30.0), view: None })),
+        _ => redirect(COMMITS.href(&path, &CommitsSearch { offset: Some(30), view: None })),
     })
 }
 

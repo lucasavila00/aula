@@ -10,14 +10,13 @@ use axum::http::request::Parts;
 use axum::http::{HeaderMap, HeaderValue, Method, StatusCode};
 use axum::response::{IntoResponse, Response};
 use serde::de::DeserializeOwned;
-use serde_json::Value;
 use serde_json::value::RawValue;
 use url::{Position, Url};
 
 use crate::page::{Fields, NoFields, Once, PageObject, Props, fields};
 use crate::path::{Action, Endpoint, Page, Params, READ, path_of};
-use crate::read::{needed, read_body, read_texts};
 use crate::reply::{Fault, Kind, Reply, away, redirect, shown};
+use crate::texts::{fields_of, read_texts};
 
 const X_INERTIA: HeaderName = HeaderName::from_static("x-inertia");
 const X_INERTIA_LOCATION: HeaderName = HeaderName::from_static("x-inertia-location");
@@ -246,8 +245,7 @@ impl<A: App> Inertia<A> {
     ///
     /// # Panics
     ///
-    /// When the fields of `P` are not the parameters of the path, or when `P` or `S` has a field of a type
-    /// that a link cannot have.
+    /// When the fields of `P` are not the parameters of the path, or when `S` is no struct and not `()`.
     #[must_use]
     pub fn page<P, S, T, W>(
         mut self,
@@ -262,7 +260,7 @@ impl<A: App> Inertia<A> {
         W: Send + Sync + 'static,
     {
         page.path.check();
-        needed::<S>();
+        fields_of::<S>();
         let page = Arc::new(page);
         let find = move |pathname: &str| -> Option<RunPage<A>> {
             let (params, read) = page.path.find(pathname)?;
@@ -286,7 +284,7 @@ impl<A: App> Inertia<A> {
                     if asks == Asks::Url && request.is_visit() && !request.is_of(app.version()) {
                         return away(request.url.as_str(), headers);
                     }
-                    let search = match read_texts(request.url.query_pairs().into_owned()) {
+                    let search = match read_texts(request.url.query_pairs()) {
                         Ok(search) => search,
                         Err(message) => return Kind::Refused(message).reply().with(headers),
                     };
@@ -301,10 +299,6 @@ impl<A: App> Inertia<A> {
     }
 
     /// Adds `action`.
-    ///
-    /// # Panics
-    ///
-    /// When `B` has a field of a type that a body cannot have.
     #[must_use]
     pub fn action<B, W>(
         mut self,
@@ -316,7 +310,6 @@ impl<A: App> Inertia<A> {
         B: DeserializeOwned + Send + 'static,
         W: Send + Sync + 'static,
     {
-        needed::<B>();
         let who = Arc::new(action.who);
         let run = move |app: A, request: Request, body: Body| -> Later<Result<Reply, Response>> {
             let (who, handler) = (who.clone(), handler.clone());
@@ -335,12 +328,11 @@ impl<A: App> Inertia<A> {
                 let bytes = Bytes::from_request(extract::Request::new(body), &()).await;
                 let bytes = bytes.map_err(IntoResponse::into_response)?;
                 let json: &[u8] = if bytes.is_empty() { b"{}" } else { &bytes };
-                let body = serde_json::from_slice(json).map_err(|error| error.to_string());
-                let reply = match body.and_then(|body: Value| read_body(&body)) {
+                let reply = match serde_json::from_slice(json) {
                     Ok(body) => {
                         handler(app, asker, request, body).await.unwrap_or_else(|reply| reply)
                     }
-                    Err(message) => Kind::Refused(message).reply(),
+                    Err(error) => Kind::Refused(error.to_string()).reply(),
                 };
                 Ok(reply.with(headers))
             })
@@ -353,7 +345,7 @@ impl<A: App> Inertia<A> {
     ///
     /// # Panics
     ///
-    /// When the fields of `P` are not the parameters of the path, or have a type that a link cannot have.
+    /// When the fields of `P` are not the parameters of the path.
     #[must_use]
     pub fn endpoint<P, W>(
         mut self,
