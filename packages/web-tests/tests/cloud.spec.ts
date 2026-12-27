@@ -982,7 +982,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       .poll(async () => (await pageDataOf(`${ORG}/builds`, session)).props, { timeout: 180_000, intervals: [1000] })
       .toMatchObject({
         queue: {
-          places: 16,
+          places: HIGH_LIMITS.buildsAtOnce,
           inUse: expect.any(Number),
           builds: expect.arrayContaining([expect.objectContaining({ kind: "shown" })]),
         },
@@ -1716,7 +1716,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       });
     expect(log.calls.map((call) => call.params.name)).toEqual(["watch", "watch"]);
     expect(log.context).toEqual([]);
-    expect(log.requests.filter((url) => !url.startsWith(ORG))).toEqual([]);
+    expect(log.requests.filter((url) => !url.startsWith(`${APP}/`))).toEqual([]);
     expect(log.blocked).toEqual([]);
 
     // A published draft takes no comment.
@@ -1755,7 +1755,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     expect(await local.rows(buildsOfBase)).toEqual(buildsBefore);
     // The card and its player made requests to the app only: the sounds of the
     // build, with no speech of a sentence and no stem of the music.
-    expect(log.requests.filter((url) => !url.startsWith(ORG))).toEqual([]);
+    expect(log.requests.filter((url) => !url.startsWith(`${APP}/`))).toEqual([]);
     expect(log.requests.some((url) => /\/two-columns\/[0-9a-f]{64}$/.test(url))).toBe(true);
     expect(log.requests.filter((url) => /\/aula-speech\/|\.wav$/.test(url))).toEqual([]);
     // No voice model file, and no chunk of the code that reads it.
