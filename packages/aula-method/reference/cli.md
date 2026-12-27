@@ -92,7 +92,7 @@ Each file that a video uses is in the folder of `aula.json`, or in a folder belo
 | `"../other/names.ts"` in `index.ts` beside `aula.json` | The error `import-outside`: the path goes out of the folder. |
 | `"/home/me/names.ts"` | The error `import-outside`: an absolute path. |
 
-An import of a package gives a kit or a method. aula loads only ES modules and TypeScript: a CommonJS package is the error `module-error` at its import. Use a package that has ES modules.
+An import of a package gives a kit or a method. [What an import finds](./runtime.md#what-an-import-finds) gives each kind of import.
 
 No setting turns off the error `import-outside`. Move the file into the folder. When two projects need the same file, each has its own copy. `entry` and `theme` of `aula.json` also name files in the folder (`bad-entry`).
 
@@ -264,7 +264,7 @@ error: the aula daemon ended while it ran this command
 - It does not check a package in `node_modules` or a JavaScript file.
 - The settings are fixed. aula does not read the `tsconfig.json` of the project.
 - There is nothing to install. The types of `@beff/aula` and `@beff/aula-method` are those of the `aula` program.
-- A video has the names of the language (ES2024) and `console`. The other names of Node and of the browser, for example `process` and `document`, are errors.
+- [The runtime of a video](./runtime.md) gives the names that the code can use. Each other name is an error.
 
 ### Finding codes
 
