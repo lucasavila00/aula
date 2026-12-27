@@ -41,7 +41,7 @@
     "errors": []
   },
   "builds": [],
-  "retryable": true,
+  "retryable": false,
   "commits": [],
   "commitCount": 8,
   "name": "A first video: what aula-cloud is for",
@@ -230,9 +230,7 @@
     "aula": "0.43.0",
     "voices": [
       {
-        "videos": [
-          "What is aula-cloud?"
-        ],
+        "videos": ["What is aula-cloud?"],
         "narrator": "aula/george",
         "others": []
       }

@@ -14,7 +14,7 @@ The git + build server runs jobs. A job is one row of the table `jobs` and one f
 ## A build
 
 - A build that does not pass gives no links.
-- **Retry** makes a new build of the same commit, and runs the function from the start. It makes only the files that are not stored. A failed retry leaves the links of the last passed build.
+- **Retry** makes a new build of the same commit, and runs the function from the start. It makes only the files that are not stored. It works when the newest build of the commit failed, stopped or was refused, or when the commit has no build. A build that passed is not made again: its files are in the bucket, and a new video is a new commit.
 - **Publish** copies the result of the passed build of the draft. It runs no build.
 
 ## The first build of a commit

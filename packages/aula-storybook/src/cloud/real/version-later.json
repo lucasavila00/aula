@@ -37,7 +37,7 @@
   "commits": [],
   "commitCount": 1,
   "builds": [],
-  "retryable": true,
+  "retryable": false,
   "version": {
     "number": 2,
     "title": "Narration: one place for the videos",
@@ -51,9 +51,7 @@
     "aula": "0.43.0",
     "voices": [
       {
-        "videos": [
-          "What is aula-cloud?"
-        ],
+        "videos": ["What is aula-cloud?"],
         "narrator": "aula/george",
         "others": []
       }

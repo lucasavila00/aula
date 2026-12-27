@@ -574,7 +574,7 @@ const draftHead = (address: string, branch: string, commit: string) => ({
       subject: "Add the docs page and its screenshots",
     },
   ],
-  retryable: true,
+  retryable: false,
   commits: [
     commitRow(commit, "Add the docs page and its screenshots", OTHER_AUTHOR, "2026-12-18T14:05:00Z", passed),
     commitRow(
@@ -1135,7 +1135,7 @@ export const versionTypicalWriter: VersionProps = {
       subject: "Add the doubling example",
     },
   ],
-  retryable: true,
+  retryable: false,
   current: draftCurrent(DEMO_MAIN, [
     { id: "compound-interest", title: "Compound interest", chapters: ["The doubling example", "The formula"] },
   ]),
@@ -1529,7 +1529,7 @@ const liquidityDraft = (count: number, codeMode: boolean): BranchProps => ({
   check: passed,
   errors: [],
   builds: [liquidityBuild],
-  retryable: true,
+  retryable: false,
   commits: liquidityRows,
   commitCount: liquidityRows.length,
   current: liquidityVideos(LIQUIDITY_HEAD, count, "2026-12-21T14:04:00Z"),
@@ -1564,7 +1564,7 @@ export const designVersion: VersionProps = {
   commits: liquidityRows,
   commitCount: liquidityRows.length,
   builds: [{ ...liquidityBuild, branch: "main", commit: DEMO_MAIN, version: 3 }],
-  retryable: true,
+  retryable: false,
   current: liquidityVideos(DEMO_MAIN, 3, "2026-12-21T15:02:00Z"),
   changes: scriptChanges,
   base: { kind: "version", number: 2, commit: DEMO_MAIN },

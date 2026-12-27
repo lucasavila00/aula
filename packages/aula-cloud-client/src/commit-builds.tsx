@@ -81,7 +81,6 @@ export function CommitBuilds({
   commit,
   builds,
   retryable,
-  archived,
 }: {
   readonly capabilities: Capabilities<CloudInertiaCapability | CalendarCapability | ClipboardCapability>;
   readonly address: string;
@@ -89,31 +88,22 @@ export function CommitBuilds({
   /** The newest first. */
   readonly builds: readonly CommitBuild[];
   readonly retryable: boolean;
-  readonly archived: boolean;
 }) {
   const { url } = usePage();
   const newest = builds[0];
   // An old commit with no build cannot get one.
-  if (newest == null && (archived || !retryable)) return null;
+  if (newest == null && !retryable) return null;
   return (
     <RowsPart
       title="Builds"
       count={builds.length > 1 ? plural(builds.length, "attempt", "attempts") : null}
       action={
-        archived ? null : (
+        !retryable ? null : (
           <span className="flex items-center gap-1">
             {newest?.state === "failed" && (
               <AskAgent capabilities={capabilities} prompt={buildPrompt(newest, newest.errors)} place="card" />
             )}
-            <RetryButton
-              capabilities={capabilities}
-              address={address}
-              commit={commit}
-              back={url}
-              retryable={retryable}
-              size="sm"
-              quiet
-            />
+            <RetryButton capabilities={capabilities} address={address} commit={commit} back={url} size="sm" quiet />
           </span>
         )
       }

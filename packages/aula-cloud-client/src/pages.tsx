@@ -813,9 +813,7 @@ function NoBuildBanner({
     <StateBanner
       tone="default"
       action={
-        retryable && (
-          <RetryButton capabilities={capabilities} address={address} commit={commit} back={url} retryable size="sm" />
-        )
+        retryable && <RetryButton capabilities={capabilities} address={address} commit={commit} back={url} size="sm" />
       }
     >
       <span className={`font-medium ${TONE_COLOR.default}`}>{title}</span>.{children}
@@ -1503,7 +1501,6 @@ export function Commit({
           commit={hash}
           builds={commit.builds}
           retryable={retryable}
-          archived={bar.archived}
         />
       )}
       <VideoChanges
@@ -1997,7 +1994,7 @@ function BuiltVideos({
 }
 
 /** The page of one build. For the person, the build is one item: its draft or its version, its state, its errors, its
- * warnings, its videos, **Ask agent**, and one Retry that builds the commit again, or Move to top, Restart and Stop while it is not ended. Code mode adds the commit, the branch,
+ * warnings, its videos, **Ask agent**, and Retry when the newest build of the commit did not pass, or Move to top, Restart and Stop while it is not ended. Code mode adds the commit, the branch,
  * the attempts, and the steps with their log. A build that is not ended has no result: the page loads again until it
  * ends. */
 export function Build({
@@ -2055,15 +2052,7 @@ export function Build({
                 })}
               />
             ) : (
-              !bar.archived && (
-                <RetryButton
-                  capabilities={capabilities}
-                  address={address}
-                  commit={commit}
-                  retryable={retryable}
-                  size="sm"
-                />
-              )
+              retryable && <RetryButton capabilities={capabilities} address={address} commit={commit} size="sm" />
             )}
             {(codeMode || info != null) && (
               <InfoMenu name={`the build of ${name}`} info={info} app={bar.about.version}>

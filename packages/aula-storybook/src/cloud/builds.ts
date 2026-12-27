@@ -516,6 +516,9 @@ const ago = (time: string): string => {
 const later = (time: string, ms: number): string => new window.Date(window.Date.parse(time) + ms).toISOString();
 
 const isActive = ({ state }: Pick<Run, "state">): boolean => state === "queued" || state === "running";
+/** Whether a page shows Retry, for the state of the newest build of its commit. */
+const isRetryable = (state: Run["state"] | null | undefined): boolean =>
+  state == null || state === "failed" || state === "stopped" || state === "refused";
 /** The log of a build: all of it, or until now. */
 const linesOf = (run: Run): readonly RecordedLine[] => {
   const lines = run.recorded?.lines ?? [];
@@ -857,7 +860,7 @@ const attemptPage = ({ draft, commit }: Place, n: number): BuildProps => {
     warnings: shownWarnings(run.recorded?.warnings ?? []),
     name: draft.name,
     info: isPassed ? INFO : null,
-    retryable: commit.runs.every((one) => !isActive(one)),
+    retryable: isRetryable(commit.runs.at(-1)?.state),
   };
 };
 /** The page of the newest build of a commit. */
@@ -895,7 +898,7 @@ const commitPage = (at: Place): CommitProps => {
     codeChanges: codeOf(at, "parent"),
     base: baseOf(draft),
     info: isPassed ? INFO : null,
-    retryable: commit.runs.every((run) => !isActive(run)),
+    retryable: isRetryable(commit.runs.at(-1)?.state),
   };
 };
 /** Why nobody can publish a draft whose head has this check (`not_publishable` of `aula-cloud-store`). */
@@ -934,7 +937,7 @@ const draftPage = (at: Place): BranchProps => {
     check,
     errors: check == null ? [] : (commit.runs[check.n - 1]?.recorded?.errors ?? []),
     builds: byTime(commits.flatMap((one) => rowsOf(draft, one).map((row) => ({ ...row, subject: one.subject })))),
-    retryable: commit.runs.every((run) => !isActive(run)),
+    retryable: isRetryable(commit.runs.at(-1)?.state),
     commits: commits.toReversed().map((one) => {
       const { hash, subject, time } = one;
       return { hash, subject, body: "", author, time, check: checkOf(one) };
@@ -1141,7 +1144,7 @@ const versionWith = (state: Check["state"] | null | undefined, error?: string | 
   current: null,
   changes: null,
   info: null,
-  retryable: state !== "running",
+  retryable: isRetryable(state),
 });
 /** A person retried its build. */
 export const versionRunning = versionWith("running");

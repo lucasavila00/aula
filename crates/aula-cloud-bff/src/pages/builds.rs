@@ -15,7 +15,7 @@ use aula_inertia::{Reply, Request, failure};
 use axum::http::StatusCode;
 
 use super::WebApp;
-use super::drafts::{draft_of, level_of};
+use super::drafts::{draft_of, level_of, retryable};
 use super::view::{View, head, info, milliseconds_of, missing, path_of};
 use crate::builds::{errors, summary_of};
 use crate::paging::page;
@@ -215,8 +215,7 @@ pub async fn build_page(
         newest: newer(server, &project, &build, &all).await?,
         info: passed.as_ref().map(|passed| info(&passed.site)),
         warnings,
-        retryable: project.archived.is_none()
-            && newest(&all).is_none_or(|build| !build.is_active()),
+        retryable: retryable(&project, &all, false),
         build: BuildDetail {
             build: row,
             errors,
