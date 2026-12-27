@@ -1,8 +1,8 @@
 // How the tests of this package draw the chapters of a video, and read its speech.
 import { readChapter, renderChapter, type ResolvedVideo } from "@beff/aula";
 import type { Capabilities } from "@beff/diy";
-import { chapterNarration, type RunStorageCapability, stackHost, videoText } from "aula-engine";
-import { type NarratedChapter, narrationScript } from "aula-engine/test";
+import { type RunStorageCapability, stackHost, videoText } from "aula-engine";
+import { chapterNarration, type NarratedChapter, narrationScript } from "aula-engine/test";
 
 /** Reads and draws each chapter of `project` with a narration that no narrator made: each cue takes
  * `seconds`, with a word each 0.2 s. `drawn` is called after each chapter. */
@@ -18,9 +18,9 @@ export async function drawChapters(
     const cues = narrationScript(project.language, videoText(project, [text], stackHost(capabilities)))[1] ?? [];
     const spoken = cues.map((cue) => ({
       samples: seconds * 1000,
-      words: Uint32Array.from(cue.words, (_, i) => i * 200),
+      words: Array.from(cue.words, (_, i) => i * 200),
     }));
-    const narration = chapterNarration(capabilities, cues, spoken, 1000);
+    const narration = chapterNarration(cues, spoken, 1000);
     const { value } = renderChapter(project, index, { narration });
     if (value == null) throw new Error(`chapter ${String(index)} did not draw`);
     await drawn();

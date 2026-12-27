@@ -11,7 +11,6 @@ mod chapter;
 mod convert;
 mod file_use;
 mod mobject;
-mod music;
 mod plan;
 mod scene;
 mod site;
@@ -2530,13 +2529,6 @@ impl Guest for Component {
     }
 
     // text rules
-    fn chapter_narration(
-        cues: Vec<bindings::exports::aula::engine::engine::ScriptCue>,
-        spoken: Vec<bindings::exports::aula::engine::engine::SpokenCue>,
-        sample_rate: f64,
-    ) -> Result<bindings::exports::aula::engine::engine::Narration, Diagnostic> {
-        text::chapter_narration(cues, spoken, sample_rate)
-    }
     fn estimate_narration(
         language: crate::bindings::aula::engine::types::NarrationLanguage,
         title: String,
@@ -2567,7 +2559,6 @@ impl Guest for Component {
                 message: t.message,
                 hint: t.hint,
                 frames: t.frames.iter().map(frame).collect(),
-                place: t.place.as_ref().map(convert::place),
                 own: t.diagnostic.map(convert::from_wit),
                 defined: t.defined.as_ref().map(convert::place),
             })
@@ -2582,9 +2573,6 @@ impl Guest for Component {
                 location: convert::location(&f.location),
             })
             .collect()
-    }
-    fn syntax_place(stack: String) -> Option<bindings::aula::engine::types::Location> {
-        aula_diagnostic::thrown::syntax_place(&stack).as_ref().map(convert::location)
     }
     fn ends_sentence(text: String) -> bool {
         aula_script::sentences::ends_sentence(&text)

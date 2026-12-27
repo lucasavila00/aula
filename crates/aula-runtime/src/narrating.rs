@@ -126,7 +126,7 @@ impl Narrating {
     /// Whether the host asked the command to end.
     fn stopping(&self) -> Result<bool, Failed> {
         let asked = self.first.ask(|scope| State::of(scope).host.stopping()).ok_or_else(ended)?;
-        Ok(asked.map_err(|error| Failure::of_file(&error, "stopping"))?)
+        Ok(asked.map_err(|error| Failure::of_file(&error, "watch for SIGTERM"))?)
     }
 
     /// Makes the speech of each sentence of `list`, and gives how many it made. After an error, or when the host asked the

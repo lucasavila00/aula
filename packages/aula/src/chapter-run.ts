@@ -26,7 +26,6 @@ import { type Theme, theme as defaultTheme } from "./theme.ts";
 import {
   runUserCode,
   badReadings,
-  catalogLanguage,
   assetName,
   type AssetPlace,
   isDiagnostic as isUnresolved,
@@ -334,62 +333,6 @@ export function checkLexicon(
   return badReadings(project.theme.narration.lexicon).map(({ message, hint }) =>
     error(message, { code: "lexicon-shape", location, hint }),
   );
-}
-
-/** Check the resolved narrator settings once per video, without loading a voice. */
-export function checkNarrator(
-  project: Pick<ResolvedVideo, "theme" | "language" | "call">,
-  options: ReadOptions,
-): Diagnostic[] {
-  const host = options.host ?? stackHost(currentRun().capabilities);
-  const location = placeOf(project, host);
-  const catalog = currentEngine().catalog;
-  const { voices } = catalog;
-  const language = catalogLanguage(catalog, project.language);
-  const { defaultVoice } = language;
-  const { narrator, prebuiltVoices } = project.theme.narration;
-  const problems: Diagnostic[] = [];
-  if (prebuiltVoices != null && !prebuiltVoices.includes(narrator)) {
-    problems.push(
-      error(`AulaVideo: theme.narration.prebuiltVoices must include ${JSON.stringify(narrator)}`, {
-        code: "narrator-not-prebuilt",
-        location,
-        hint: "include the initial narrator or omit prebuiltVoices",
-      }),
-    );
-  }
-  for (const value of new Set([narrator, ...(prebuiltVoices ?? [])])) {
-    const field = value === narrator ? "narrator" : "prebuiltVoices";
-    const voice = voices.find((each) => each.id === value);
-    if (voice == null) {
-      problems.push(
-        error(`AulaVideo: theme.narration.${field}: ${JSON.stringify(value)} is not a voice of aula`, {
-          code: "voice-unknown",
-          location,
-          hint: `give one of the voices: ${voices.map((each) => JSON.stringify(each.id)).join(", ")}; or leave it out for ${JSON.stringify(defaultVoice)}`,
-        }),
-      );
-      continue;
-    }
-    if (!language.locales.includes(voice.locale)) {
-      const tag = language.language;
-      const spoken = voices.filter((each) => language.locales.includes(each.locale));
-      const fitting = [
-        ...spoken.filter((each) => each.id === defaultVoice),
-        ...spoken.filter((each) => each.id !== defaultVoice),
-      ]
-        .map((each) => JSON.stringify(each.id))
-        .join(", ");
-      problems.push(
-        error(`AulaVideo: theme.narration.${field}: ${JSON.stringify(value)} cannot speak a ${tag} video`, {
-          code: "voice-language",
-          location,
-          hint: `give a voice of ${tag}: ${fitting}`,
-        }),
-      );
-    }
-  }
-  return problems;
 }
 
 /** Draws the thumbnail of a video: `module` is the module that its `thumbnail` imports (its

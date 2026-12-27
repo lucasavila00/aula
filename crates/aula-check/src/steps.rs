@@ -114,10 +114,19 @@ pub struct SceneParagraph {
 /// What the rules read.
 #[derive(Debug, Serialize, TS)]
 pub struct RulesStep<'a> {
-    /// The ids of the checked videos.
-    pub videos: Vec<String>,
+    /// The checked videos.
+    pub videos: Vec<RulesVideo>,
     /// The project: none for a check of some chapters.
     pub facts: Option<&'a ProjectFacts>,
+}
+
+/// A checked video, for the hook `playlist`.
+#[derive(Clone, Debug, Serialize, TS)]
+pub struct RulesVideo {
+    /// Its id.
+    pub id: String,
+    /// The name of its music bed. A video with no music has none, and a video that did not load.
+    pub bed: Option<String>,
 }
 
 /// What the entry of a project gives.
@@ -151,8 +160,18 @@ pub struct ListedVideo {
     pub place: Location,
     /// The number of its chapters, with no title card.
     pub chapters: u32,
-    /// The ids of its prebuilt voices.
-    pub voices: Vec<String>,
+    /// The id of its narrator, as its author wrote it.
+    pub narrator: String,
+    /// The ids of its prebuilt voices, as its author wrote them.
+    pub prebuilt_voices: Option<Vec<String>>,
+}
+
+impl ListedVideo {
+    /// The ids of its prebuilt voices: its narrator alone when its author wrote no list.
+    #[must_use]
+    pub fn voices(&self) -> &[String] {
+        self.prebuilt_voices.as_deref().unwrap_or(std::slice::from_ref(&self.narrator))
+    }
 }
 
 /// A video whose chapters are loaded: what a check reads of it besides its chapters.
@@ -173,7 +192,7 @@ pub struct LoadedVideo {
     /// Its written text with no chapter.
     #[ts(type = "VideoText")]
     pub text: VideoText,
-    /// The findings of its narrator, its fonts and its lexicon.
+    /// The findings of its fonts and its lexicon. The load puts those of its narrator before them.
     #[ts(type = "Array<Diagnostic>")]
     pub findings: Vec<Diagnostic>,
     /// Its theme and its music.

@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT id AS \"id: aula_cloud_store::records::BuildId\", project AS \"project: aula_cloud_store::projects::ProjectId\", branch, \"commit\", subject,\n                 (SELECT number FROM versions WHERE versions.project = builds.project\n                   AND versions.\"commit\" = builds.\"commit\" AND builds.branch = 'main') AS version, n,\n                 state AS \"state: aula_cloud_store::records::StateColumn\",\n                 (SELECT place FROM (\n                   SELECT id, ROW_NUMBER() OVER (ORDER BY moved_at DESC NULLS LAST, queued_at, id) AS place\n                   FROM builds WHERE state = 'queued'\n                 ) AS waiting WHERE waiting.id = builds.id) AS place, step, site, error, warnings,\n                 (SELECT email FROM people WHERE people.id = pushed_by) AS \"person!\",\n                 platform, created_at, started_at, ended_at,\n                 (SELECT email FROM people WHERE people.id = stopped_by) AS stopped_by FROM builds WHERE (project = $1\n                 OR ($1 IS NULL AND state NOT IN ('queued', 'running')\n                   AND project IN (SELECT id FROM projects WHERE archived_at IS NULL)))\n                 AND n = (SELECT MAX(n) FROM builds AS other\n                   WHERE other.project = builds.project AND other.\"commit\" = builds.\"commit\")\n               ORDER BY created_at DESC, id DESC LIMIT $2 OFFSET $3",
+  "query": "SELECT id AS \"id: aula_cloud_store::records::BuildId\", project AS \"project: aula_cloud_store::projects::ProjectId\", branch, \"commit\", subject,\n                 (SELECT number FROM versions WHERE versions.project = builds.project\n                   AND versions.\"commit\" = builds.\"commit\" AND builds.branch = 'main') AS version, n,\n                 state AS \"state: aula_cloud_store::records::StateColumn\",\n                 CASE WHEN state = 'queued' THEN (SELECT place FROM (\n                   SELECT id, ROW_NUMBER() OVER (ORDER BY moved_at DESC NULLS LAST, queued_at, id) AS place\n                   FROM builds WHERE state = 'queued'\n                 ) AS waiting WHERE waiting.id = builds.id) END AS place, step, site, error, warnings,\n                 (SELECT email FROM people WHERE people.id = pushed_by) AS \"person!\",\n                 platform, created_at, started_at, ended_at,\n                 (SELECT email FROM people WHERE people.id = stopped_by) AS stopped_by FROM builds WHERE id = $1",
   "describe": {
     "columns": [
       {
@@ -195,9 +195,7 @@
     ],
     "parameters": {
       "Left": [
-        "Text",
-        "Int8",
-        "Int8"
+        "Text"
       ]
     },
     "nullable": [
@@ -222,5 +220,5 @@
       null
     ]
   },
-  "hash": "b843cef63340323b9b0e5e2f1da49c1900c853358f1ac83714ccef7c56369abd"
+  "hash": "b68163d2ebdddff562ea4495f23751a86c31e560f7d1dc953f82ac455aa84b1c"
 }

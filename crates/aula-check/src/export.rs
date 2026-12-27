@@ -319,12 +319,7 @@ pub fn export_plan(all: &CaptionedVideo, options: &ExportOptions<'_>) -> ExportP
 pub fn export_sync(out: &str, video: f64, narration: f64, fps: u32) -> Result<(), Diagnostic> {
     let diff = video - narration;
     let sign = if diff >= 0.0 { "+" } else { "" };
-    let line = format!(
-        "video {}s  narration {}s  diff {sign}{}s",
-        fixed(video, 2),
-        fixed(narration, 2),
-        fixed(diff, 2)
-    );
+    let line = format!("video {video:.2}s  narration {narration:.2}s  diff {sign}{diff:.2}s");
     // `Clock::frame_seconds` reads only the frame rate.
     let fps = f64::from(fps);
     if diff.abs() > (Clock { rate: fps, fps }).frame_seconds(1) {
@@ -333,25 +328,6 @@ pub fn export_sync(out: &str, video: f64, narration: f64, fps: u32) -> Result<()
         return Err(Diagnostic::error(message).hint(line));
     }
     Ok(())
-}
-
-/// The first `units` UTF-16 code units of `text`, as JavaScript's `String.prototype.slice` gives
-/// them. A surrogate pair cut at the end becomes the replacement character that Node writes.
-fn js_slice(text: &str, units: usize) -> String {
-    let mut out = String::new();
-    let mut count = 0;
-    for ch in text.chars() {
-        let len = ch.len_utf16();
-        if count + len > units {
-            if count < units {
-                out.push(char::REPLACEMENT_CHARACTER);
-            }
-            break;
-        }
-        out.push(ch);
-        count += len;
-    }
-    out
 }
 
 /// The line of an export of the video `name` that stops after its check.
@@ -363,7 +339,7 @@ pub fn stopped_line(name: &str) -> String {
 /// The progress of the narration: the cue `spoken` (from 1) of `count` has the text `text`.
 #[must_use]
 pub fn narrating_line(spoken: usize, count: usize, text: &str) -> String {
-    format!("[{spoken}/{count}] Narrating: {}", js_slice(text, 70))
+    format!("[{spoken}/{count}] Narrating: {}", text.chars().take(70).collect::<String>())
 }
 
 /// The progress of the drawing: the chapter `name`, the `done`th of `total`, is drawn, or failed.
@@ -426,9 +402,9 @@ fn overlay_args(clips: &[Placed<'_>], options: &ExportOptions<'_>) -> Vec<String
     let mut count = 3;
     let mut video = "0:v".to_string();
     for (i, clip) in clips.iter().enumerate() {
-        let at = fixed(clip.at, 3);
-        let end = fixed(clip.at + clip.seconds, 3);
-        let length = fixed(clip.seconds, 3);
+        let at = format!("{:.3}", clip.at);
+        let end = format!("{:.3}", clip.at + clip.seconds);
+        let length = format!("{:.3}", clip.seconds);
         let main = count;
         count += 1;
         inputs.extend(["-t".into(), length.clone(), "-i".into(), clip.file.into()]);
@@ -470,36 +446,6 @@ fn overlay_args(clips: &[Placed<'_>], options: &ExportOptions<'_>) -> Vec<String
     inputs.extend(["-filter_complex".into(), graph.join(";"), "-map".into(), map]);
     inputs.extend(["-map", "[mix]"].map(str::to_string));
     inputs
-}
-
-/// `x` with `digits` decimals, as JavaScript's `toFixed` writes it: a tie rounds away from zero,
-/// and a negative `x` keeps its sign.
-fn fixed(x: f64, digits: usize) -> String {
-    // The exact decimal digits of `x`: every double has a finite expansion.
-    let exact = format!("{:.1100}", x.abs());
-    let (whole, fraction) = exact.split_once('.').unwrap_or((&exact, ""));
-    let (kept, rest) = fraction.split_at(digits);
-    let mut digits_of: Vec<u8> = whole.bytes().chain(kept.bytes()).map(|b| b - b'0').collect();
-    if rest.as_bytes().first().is_some_and(|&b| b >= b'5') {
-        let mut i = digits_of.len();
-        loop {
-            if i == 0 {
-                digits_of.insert(0, 1);
-                break;
-            }
-            i -= 1;
-            if digits_of[i] == 9 {
-                digits_of[i] = 0;
-            } else {
-                digits_of[i] += 1;
-                break;
-            }
-        }
-    }
-    let text: String = digits_of.iter().map(|d| char::from(b'0' + d)).collect();
-    let (int, dec) = text.split_at(text.len() - digits);
-    let sign = if x < 0.0 { "-" } else { "" };
-    if digits == 0 { format!("{sign}{int}") } else { format!("{sign}{int}.{dec}") }
 }
 
 #[cfg(test)]
@@ -684,14 +630,5 @@ mod tests {
             "Out of sync: video and narration differ by more than one frame (v.mp4)"
         );
         assert_eq!(late.hint.as_deref(), Some("video 10.10s  narration 10.00s  diff +0.10s"));
-    }
-
-    #[test]
-    fn fixed_rounds_a_tie_away_from_zero_as_javascript() {
-        assert_eq!(fixed(0.0625, 3), "0.063");
-        assert_eq!(fixed(1.0, 2), "1.00");
-        assert_eq!(fixed(-0.004, 2), "-0.00");
-        assert_eq!(fixed(-1.255, 2), "-1.25");
-        assert_eq!(fixed(9.9996, 3), "10.000");
     }
 }

@@ -8,7 +8,6 @@ use crate::bindings::exports::aula::engine::engine::{
     DrawnTimeline, ParagraphView, Still, StillEmbed,
 };
 use crate::convert::{kind, location, timeline_record};
-use aula_stage::numbers::fixed;
 
 /// The timeline of a drawn chapter, with its card frame, its stills and its paragraphs.
 pub(crate) fn drawn_timeline(chapter: &Chapter) -> DrawnTimeline {
@@ -80,7 +79,7 @@ fn stills(title: bool, text: &ChapterText, timeline: &ChapterTimeline, full: i64
                 path: clip.path.clone(),
                 image: clip.image.clone(),
                 kind: kind(clip.kind),
-                length: format!("{} s", fixed(clip.seconds, 1)),
+                length: format!("{:.1} s", clip.seconds),
             }),
         });
     let mut all: Vec<Still> = of_moves.chain(of_embeds).collect();
@@ -301,8 +300,7 @@ mod tests {
         let s = stills(false, &t, &tl, tl.frames);
         assert_eq!((s[0].name.as_str(), s[0].cue, s[0].frame), ("E0007", 1, 299));
         assert_eq!(s[0].note, "embed: the demo plays");
-        // 2.25 s is a tie: it goes up, as JavaScript's toFixed does.
-        assert_eq!(s[0].embed.as_ref().map(|e| e.length.as_str()), Some("2.3 s"));
+        assert_eq!(s[0].embed.as_ref().map(|e| e.length.as_str()), Some("2.2 s"));
         assert!(paragraphs(&t, &tl, tl.frames)[0].has_embed);
     }
 }

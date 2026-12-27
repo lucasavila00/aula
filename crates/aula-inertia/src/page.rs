@@ -1,13 +1,10 @@
-//! The page object of the protocol, with the JSON text that JavaScript writes: the same order of the
-//! keys and the same numbers.
+//! The page object of the protocol. The keys of its JSON keep the order of the type.
 
 use std::collections::BTreeMap;
 use std::fmt;
-use std::io::{self, Write};
 
 use serde::de::{Deserialize, Deserializer, MapAccess, Visitor};
 use serde::ser::{Serialize, Serializer};
-use serde_json::ser::Formatter;
 use serde_json::value::RawValue;
 
 /// The props of one page component.
@@ -42,8 +39,7 @@ pub(crate) struct Fields(pub(crate) Vec<(String, Box<RawValue>)>);
 
 /// The fields of `value`. `()` has none.
 pub(crate) fn fields(value: &impl Serialize) -> serde_json::Result<Fields> {
-    let mut json = Vec::new();
-    value.serialize(&mut serde_json::Serializer::with_formatter(&mut json, JavaScriptNumbers))?;
+    let json = serde_json::to_vec(value)?;
     Ok(serde_json::from_slice::<Option<Fields>>(&json)?.unwrap_or_default())
 }
 
@@ -90,25 +86,3 @@ pub(crate) struct PageObject<'a> {
 /// `{}`.
 #[derive(serde::Serialize)]
 pub(crate) struct NoFields {}
-
-struct JavaScriptNumbers;
-
-impl Formatter for JavaScriptNumbers {
-    fn write_f64<W: ?Sized + Write>(&mut self, writer: &mut W, value: f64) -> io::Result<()> {
-        writer.write_all(number_text(value).as_bytes())
-    }
-}
-
-/// A finite number as JavaScript writes it: `3`, `1.5`, `1e+21`.
-pub(crate) fn number_text(value: f64) -> String {
-    let size = value.abs();
-    if size == 0.0 {
-        "0".into()
-    } else if size >= 1e21 {
-        format!("{value:e}").replace('e', "e+")
-    } else if size < 1e-6 {
-        format!("{value:e}")
-    } else {
-        value.to_string()
-    }
-}

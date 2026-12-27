@@ -13,7 +13,7 @@ use std::slice;
 use std::sync::Arc;
 use std::time::Duration;
 
-use aula_cloud_git_build::{GitBuild, queue};
+use aula_cloud_git_build::{GitBuild, checks, queue};
 use aula_cloud_s2s_contract::{CommitId, Log, NoBuild};
 use aula_cloud_store::Failure;
 use aula_cloud_store::activity::Actor;
@@ -111,6 +111,11 @@ pub struct Install {
 /// An origin of a test, for example `http://app.test`.
 pub fn origin(url: &str) -> Origin {
     Origin::try_from(Url::parse(url).unwrap()).unwrap()
+}
+
+/// The number of the items of a page of a list.
+fn count(page: &Value) -> usize {
+    page["items"].as_array().unwrap().len()
 }
 
 /// The limits of a test, with `hourly` builds of a person in one hour.
@@ -585,7 +590,7 @@ async fn a_push_gives_a_video_that_a_signed_in_person_watches() {
     let builds = install.props("/projects/finance/builds").await["builds"].take();
     let row = &builds["items"][0];
     let who = json!([row["n"], row["subject"], row["person"], row["platform"]]);
-    assert_eq!((&builds["total"], who), (&json!(1), json!([2, "One", ANA, "web"])));
+    assert_eq!((count(&builds), who), (1, json!([2, "One", ANA, "web"])));
     assert!(row["milliseconds"].as_i64().unwrap() > 0, "{row}");
 }
 
@@ -930,12 +935,12 @@ async fn the_queue_has_the_builds_that_are_not_ended() {
         queue(json!([[one, "running", null], [two, "queued", 1], [three, "queued", 2]])).await;
     assert_eq!(json!([props["queue"]["inUse"], props["queue"]["places"]]), json!([1, 1]));
     assert!(props["queue"]["builds"][2]["build"]["milliseconds"].is_i64());
-    assert_eq!(props["builds"]["total"], 0);
+    assert_eq!(count(&props["builds"]), 0);
     let place = install.props(&format!("/projects/finance/builds/{three}/1")).await;
     assert_eq!(place["build"]["place"], 2);
     let project = install.props("/projects/finance/builds").await;
     assert_eq!(
-        json!([project["builds"]["total"], project["builds"]["items"][0]["place"]]),
+        json!([count(&project["builds"]), project["builds"]["items"][0]["place"]]),
         json!([3, 2])
     );
     let draft = install.props("/projects/finance/drafts/draft").await;
@@ -946,11 +951,11 @@ async fn the_queue_has_the_builds_that_are_not_ended() {
     let first = install.server.store.build(&first).await.unwrap().unwrap();
     super::stop(&install.server, &first, Actor::web(&ana())).await.unwrap();
     let props = queue(json!([[two, "running", null], [three, "queued", 1]])).await;
-    assert_eq!(props["builds"]["total"], 1);
+    assert_eq!(count(&props["builds"]), 1);
     assert_eq!(props["builds"]["items"][0]["commit"], json!(one));
     queue(json!([[three, "running", null]])).await;
     let props = queue(json!([])).await;
-    assert_eq!(json!([props["queue"]["inUse"], props["builds"]["total"]]), json!([0, 3]));
+    assert_eq!(json!([props["queue"]["inUse"], count(&props["builds"])]), json!([0, 3]));
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -1116,7 +1121,7 @@ async fn a_person_publishes_a_draft_and_watches_it_in_a_chat() {
 
     // A crash after git moved main: the next start gives main its version and its build.
     install.sql("DELETE FROM versions; DELETE FROM builds WHERE branch = 'main'").await;
-    install.git_build.follow_git().await.unwrap();
+    install.git_build.follow_git(None).await.unwrap();
     assert_eq!(of(&main).await.site, built.site);
 
     // Retry of the web app answers while the build waits for its place. Two at the same time start one build.
@@ -1285,7 +1290,7 @@ async fn a_head_that_lost_its_build_gets_it_with_retry_or_at_the_start() {
     let told = install.pushed("bruno", &commit).await.unwrap();
     let page = format!("  {}{DRAFT}", server.settings.app_url.url);
     assert_eq!(told, ["Draft page, for the person to review when the build passed:", &page]);
-    install.git_build.follow_git().await.unwrap();
+    install.git_build.follow_git(None).await.unwrap();
     assert_eq!(builds(&commit).await, 1);
     let mut activity = vec![row("ana", "web", "buildRetried")];
     assert_eq!(install.activity().await, activity);
@@ -1330,7 +1335,7 @@ async fn a_head_that_lost_its_build_gets_it_with_retry_or_at_the_start() {
     let web = install.act("build/retry", json!({ "address": "finance", "commit": main })).await;
     let why = web.1["props"]["message"].as_str().unwrap();
     assert!(web.0 == StatusCode::CONFLICT && why.ends_with(first), "{why}");
-    install.git_build.follow_git().await.unwrap();
+    install.git_build.follow_git(None).await.unwrap();
     assert_eq!(builds(&main).await, 0);
     install.sql("UPDATE builds SET state = 'passed', site = (SELECT site FROM sites)").await;
     let (_, retried) = install.tool("retry", retry).await;
@@ -1345,7 +1350,7 @@ async fn a_head_that_lost_its_build_gets_it_with_retry_or_at_the_start() {
     };
     let before = written().await;
     for _ in 0..2 {
-        install.git_build.follow_git().await.unwrap();
+        install.git_build.follow_git(None).await.unwrap();
     }
     assert_eq!((written().await, install.activity().await), (before, activity));
     assert!(server.published(&install.finance().await).await.unwrap().is_some());
@@ -1359,13 +1364,61 @@ async fn a_head_that_lost_its_build_gets_it_with_retry_or_at_the_start() {
     let bare = format!("{}.git", project.id.key());
     fs::remove_dir_all(install.git_build.settings.repositories.join(bare)).unwrap();
     install.sql("DELETE FROM versions; DELETE FROM site_videos; DELETE FROM sites; DELETE FROM builds; DELETE FROM drafts; DELETE FROM activity").await;
-    install.git_build.follow_git().await.unwrap();
+    install.git_build.follow_git(None).await.unwrap();
     let id = install.build(&commit, 1).await;
     assert_eq!(install.ended(&id).await.0, "Passed");
-    install.git_build.follow_git().await.unwrap();
+    install.git_build.follow_git(None).await.unwrap();
     assert_eq!((builds(&commit).await, builds(&main).await), (1, 1));
     let made = [row("ana", "mcp", "draftCreated"), row("ana", "web", "draftPublished")];
     assert_eq!(install.activity().await, made);
+}
+
+/// The database refuses each new head of a draft too, after `BROKEN`. `REPAIRED` ends both.
+const BROKEN_DRAFTS: &str = "CREATE TRIGGER broken BEFORE INSERT OR UPDATE ON drafts FOR EACH ROW EXECUTE FUNCTION broken()";
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_server_repairs_a_push_that_the_database_lost() {
+    let mut install = Install::new(10).await;
+    let git_build = install.git_build.clone();
+    let row = async |install: &Install| {
+        let rows = "SELECT pushed_by, head, (SELECT COUNT(*) FROM builds) FROM drafts";
+        let rows = sqlx::query_as::<_, (String, String, i64)>(rows);
+        rows.fetch_optional(&install.server.store.database).await.unwrap()
+    };
+    install
+        .sql("INSERT INTO people (id, subject, email) VALUES ('bruno', 'bruno', 'bruno@acme.com')")
+        .await;
+
+    let of = |person: &str, head: &str, builds| Some((person.to_owned(), head.to_owned(), builds));
+
+    // A round during a push of Bruno sees a new head of the email of Ana. It leaves the head to the push.
+    let start = git_build.follow_git(None).await.unwrap();
+    let commit = install.commit().await;
+    let round = git_build.follow_git(Some(&start)).await.unwrap();
+    assert_eq!(row(&install).await, None);
+    install.pushed("bruno", &commit).await.unwrap();
+    let round = git_build.follow_git(Some(&round)).await.unwrap();
+    let round = git_build.follow_git(Some(&round)).await.unwrap();
+    let pushed = of("bruno", &commit, 1);
+    assert_eq!(row(&install).await, pushed);
+    assert_eq!(install.ended(&install.build(&commit, 1).await).await.0, "Passed");
+
+    // The database loses the next push, and the rounds that come while it fails go on.
+    install.fakes.files.insert("more.txt".to_owned(), String::new());
+    let commit = install.commit().await;
+    install.sql(BROKEN).await;
+    install.sql(BROKEN_DRAFTS).await;
+    assert!(install.pushed("bruno", &commit).await.is_err());
+    let rounds = checks::start(&git_build, round, Duration::from_millis(100));
+    sleep(Duration::from_millis(500)).await;
+    assert_eq!(row(&install).await, pushed);
+    install.sql(REPAIRED).await;
+    // Git has only the email of the commit.
+    let repaired = of("ana", &commit, 2);
+    support::until(support::SOON, "the repair", async || row(&install).await == repaired).await;
+    assert_eq!(install.ended(&install.build(&commit, 1).await).await.0, "Passed");
+    assert!(!rounds.is_finished());
+    rounds.abort();
 }
 
 /// Pushes the files of the test as the draft `draft` of the project at `address`, from its version `main`, and waits

@@ -18,6 +18,7 @@ aula-daemon.workspace = true
 aula-daemon-contract.workspace = true
 aula-diagnostic.workspace = true
 aula-runtime.workspace = true
+aula-site.workspace = true
 nix = { version = "0.32", default-features = false, features = ["signal"] }
 rustix = { version = "1", features = ["fs", "process", "stdio"] }
 serde_json.workspace = true

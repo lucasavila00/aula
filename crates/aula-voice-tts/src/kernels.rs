@@ -3,7 +3,7 @@
 //! Rows are time steps: x [rows, channels], row-major.
 //!
 //! Each output value follows the order of operations of ONNX Runtime 1.31.1 (MLAS, one thread,
-//! graph optimizations disabled), as packages/engine/test/parity/reference.ts shows them:
+//! graph optimizations disabled):
 //!
 //! - a matrix product sums each block of K from +0 in the order of k, and chains the block sums as
 //!   C = S0, then C = Sj + C; then it adds the bias, then the residual;

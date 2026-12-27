@@ -149,6 +149,8 @@ The two servers read one file, `aula-cloud.jsonc`, one time, when they start. Ea
 | `s3.endpointUrl` | The two | The URL of [the S3 server](#the-s3-bucket), for example `https://s3.eu-central-1.amazonaws.com`. |
 | `s3.region` | The two | The region of the bucket. |
 | `s3.bucketName` | The two | The name of the bucket. |
+| `limits.buildsPerPersonPerHour` | The two | The builds that one person starts in one hour. A retry and a restart are builds too. |
+| `limits.buildsAtOnce` | The two | The builds that run at the same time. The next build waits. |
 | `oidcIssuerUrl` | The frontend server | The URL of the OIDC issuer, as its discovery document gives it. |
 | `oidcClientId` | The frontend server | The client of the app at the issuer. |
 | `gitBuildUrl` | The frontend server | The URL of the git + build server, for example `http://aula-cloud-git-build:8080`. |
@@ -158,8 +160,6 @@ The two servers read one file, `aula-cloud.jsonc`, one time, when they start. Ea
 | `repositoriesFolderName` | The git + build server | The name of the folder of the git repositories in `dataFolder`, for example `repositories-054`. |
 | `buildsFolder` | The git + build server | The folder of the volume `builds` in the container. Keep `/builds`. |
 | `speechServerUrl` | The git + build server | The URL of the speech server. |
-| `limits.buildsPerPersonPerHour` | The git + build server | The builds that one person starts in one hour. A retry and a restart are builds too. |
-| `limits.buildsAtOnce` | The git + build server | The builds that run at the same time. The next build waits. |
 
 Each limit is a whole number of 1 or more.
 

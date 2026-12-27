@@ -126,9 +126,6 @@ const pageOf = (rows: readonly Done[], start: number): ActivityProps & Bar => ({
   ...homePage,
   activity: {
     items: rows.slice(start, start + SIZE).map(rowOf),
-    total: rows.length,
-    start,
-    size: SIZE,
     previousCursor: start === 0 ? null : String(start - SIZE),
     nextCursor: start + SIZE < rows.length ? String(start + SIZE) : null,
   },

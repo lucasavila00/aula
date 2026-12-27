@@ -195,8 +195,6 @@ pub struct DraftRow {
     pub name: String,
     /// Its newest commit.
     pub head: CommitId,
-    /// The first line of the message of the head.
-    pub subject: String,
     /// The email that the person who pushed the head has now.
     pub pushed_by: Option<String>,
     /// The time of that push.
@@ -228,7 +226,7 @@ impl DraftRow {
 macro_rules! drafts {
     ($end:literal $(, $value:expr)* $(,)?) => {
         sqlx::query!(
-            r#"SELECT branch, name, head AS "head: aula_cloud_store::records::CommitColumn", subject, pushed_at, closed_at,
+            r#"SELECT branch, name, head AS "head: aula_cloud_store::records::CommitColumn", pushed_at, closed_at,
                  (SELECT email FROM people WHERE people.id = pushed_by) AS pushed_by,
                  (SELECT email FROM people WHERE people.id = closed_by) AS closed_by,
                  versions.number AS "number?", versions."commit" AS "commit?: aula_cloud_store::records::CommitColumn"
@@ -240,7 +238,6 @@ macro_rules! drafts {
             branch: row.branch,
             name: row.name,
             head: row.head.into(),
-            subject: row.subject,
             pushed_by: row.pushed_by,
             pushed_at: row.pushed_at,
             closed: $crate::projects::done_by(row.closed_by, row.closed_at),
@@ -292,10 +289,10 @@ macro_rules! builds {
                  (SELECT number FROM versions WHERE versions.project = builds.project
                    AND versions."commit" = builds."commit" AND builds.branch = 'main') AS version, n,
                  state AS "state: aula_cloud_store::records::StateColumn",
-                 (SELECT place FROM (
+                 CASE WHEN state = 'queued' THEN (SELECT place FROM (
                    SELECT id, ROW_NUMBER() OVER (ORDER BY moved_at DESC NULLS LAST, queued_at, id) AS place
                    FROM builds WHERE state = 'queued'
-                 ) AS waiting WHERE waiting.id = builds.id) AS place, step, site, error, warnings,
+                 ) AS waiting WHERE waiting.id = builds.id) END AS place, step, site, error, warnings,
                  (SELECT email FROM people WHERE people.id = pushed_by) AS "person!",
                  platform, created_at, started_at, ended_at,
                  (SELECT email FROM people WHERE people.id = stopped_by) AS stopped_by FROM builds "# + $end,

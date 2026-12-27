@@ -439,7 +439,7 @@ fn the_weight_file_of_a_release_loads_and_speaks_as_its_tensors() {
     ours.set_parity(false);
     let o = Options::default();
     assert_eq!(ours.speak(&IDS, &o).unwrap(), engine().speak(&IDS, &o).unwrap());
-    // The header keeps `student_config` as `JSON.stringify` writes it.
+    // The header has `student_config` with no spaces, and the keys in their order.
     let text = String::from_utf8_lossy(&made[8..200]).into_owned();
     assert!(
         text.contains("\"student_config\": {\"acoustic_layers\":5,\"aperiodic_bias\":-3,"),

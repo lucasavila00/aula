@@ -609,7 +609,7 @@ async fn a_project_with_a_version_and_a_draft() {
     assert_eq!(of_draft, (&json!(first), &json!(null)));
     assert_eq!(props["commit"]["video"], link);
     let (_, props) = install.page("/builds").await;
-    assert_eq!((&props["builds"]["total"], &props["builds"]["size"]), (&json!(3), &json!(50)));
+    assert_eq!(props["builds"]["items"].as_array().unwrap().len(), 3);
     let published = json!(["main", 1]);
     let row = &props["builds"]["items"][1];
     assert_eq!(json!([row["branch"], row["version"]]), published);
@@ -1058,7 +1058,7 @@ async fn a_draft_fixes_a_comment_and_removes_the_paragraph_of_another() {
                DELETE FROM builds WHERE branch = 'main' AND "commit" NOT IN (SELECT "commit" FROM versions)"#,
         )
         .await;
-    install.git_build.follow_git().await.unwrap();
+    install.git_build.follow_git(None).await.unwrap();
     let closed: Vec<(String, Option<String>)> =
         sqlx::query_as("SELECT id, closed_by FROM comments WHERE closed_in = $1")
             .bind(&main)
@@ -2040,10 +2040,10 @@ async fn an_address_has_one_project() {
 async fn the_activity_of_all_projects() {
     const SEE: StatusCode = StatusCode::SEE_OTHER;
     let install = Install::new().await;
-    install.sql("UPDATE s2s SET builds_per_person_per_hour = 9").await;
     let (component, props) = install.page("/activity").await;
     assert_eq!(component, "Activity");
-    assert_eq!((&props["activity"]["items"], &props["activity"]["total"]), (&json!([]), &json!(0)));
+    let empty = json!({ "items": [], "previousCursor": null, "nextCursor": null });
+    assert_eq!(props["activity"], empty);
 
     for (address, name) in [("finance", "Finance"), ("other", "Other")] {
         let new = json!({ "address": address, "name": name });
@@ -2064,7 +2064,7 @@ async fn the_activity_of_all_projects() {
     let mut commit = String::new();
     for text in ["Intro", "second", "third"] {
         commit = install.push("intro", text);
-        install.git_build.follow_git().await.unwrap();
+        install.git_build.follow_git(None).await.unwrap();
         let build = BuildId::of(&project, &commit, 1);
         crate::builds::ended(&install.server, &build).await.unwrap();
     }
@@ -2131,13 +2131,78 @@ async fn the_activity_of_all_projects() {
     let shown: Vec<_> =
         items.iter().map(|item| (item["times"].as_u64().unwrap(), item["href"].as_str())).collect();
     assert_eq!(shown, rows);
+    // A new row does not move the rows of the next page.
+    let new = json!({ "address": "third", "name": "Third" });
+    assert_eq!(install.act("project/create", new).await.0, SEE);
     let next = json!({ "cursor": props["activity"]["nextCursor"] });
     let (status, page) = install.act("activity/show", next).await;
     assert_eq!((status, &page["url"]), (StatusCode::OK, &json!("/activity")));
     assert_eq!(texts(&page["props"]), ["created the project Finance"]);
     assert_eq!(page["props"]["activity"]["nextCursor"], json!(null));
-    let wrong = install.act("activity/show", json!({ "cursor": "3" })).await;
-    assert_eq!(wrong.0, StatusCode::BAD_REQUEST);
+    // The page before it ends right before its first row.
+    let previous = json!({ "cursor": page["props"]["activity"]["previousCursor"] });
+    let (_, page) = install.act("activity/show", previous).await;
+    assert_eq!(texts(&page["props"]), first);
+    let previous = json!({ "cursor": page["props"]["activity"]["previousCursor"] });
+    let (_, page) = install.act("activity/show", previous).await;
+    assert_eq!(texts(&page["props"])[..2], ["created the project Third", first[0]]);
+    assert_eq!(page["props"]["activity"]["previousCursor"], json!(null));
+    for cursor in ["3", "after:x"] {
+        let wrong = install.act("activity/show", json!({ "cursor": cursor })).await;
+        assert_eq!(wrong.0, StatusCode::BAD_REQUEST);
+    }
+}
+
+/// A person reads 120 builds in three pages, and comes back. A new build does not move the rows of the next pages.
+#[tokio::test(flavor = "multi_thread")]
+async fn the_builds_are_in_pages() {
+    let install = Install::new().await;
+    install.finance().await;
+    let first = install.commit("ana/bonds", "first").await;
+    let chapters = json!([chapter("one", "The interest is on 100.")]);
+    install.passed("ana/bonds", &first, "2026-12-01T10:00:00.000Z", chapters).await;
+    // Two builds have each time.
+    let add = async |from: i64, to: i64| {
+        let rows = r#"INSERT INTO builds (id, project, branch, "commit", subject, n, state, site, pushed_by, platform, created_at, ended_at)
+             SELECT 'copy-' || lpad(i::TEXT, 3, '0'), project, branch, 'copy-' || i, i::TEXT, 1, 'passed', site, pushed_by,
+               platform, created_at + (i / 2) * interval '1 minute', ended_at
+             FROM builds, generate_series($1::BIGINT, $2::BIGINT) AS i WHERE "commit" = $3"#;
+        let rows = sqlx::query(rows).bind(from).bind(to).bind(&first);
+        rows.execute(&install.server.store.database).await.unwrap();
+    };
+    add(2, 120).await;
+    let subjects = |page: &Value| -> Vec<String> {
+        let items = page["items"].as_array().unwrap();
+        items.iter().map(|item| item["subject"].as_str().unwrap().to_owned()).collect()
+    };
+    let rows = |from: i64, to: i64| -> Vec<String> {
+        (to..=from).rev().map(|n| if n == 1 { "first".to_owned() } else { n.to_string() }).collect()
+    };
+    for address in [None, Some("finance")] {
+        let path = address.map_or("/builds".to_owned(), |at| format!("/projects/{at}/builds"));
+        let show = async |cursor: &Value| {
+            let body = json!({ "address": address, "cursor": cursor });
+            let (status, mut page) = install.act("builds/show", body).await;
+            assert_eq!(status, StatusCode::OK);
+            page["props"]["builds"].take()
+        };
+        let newest = install.page(&path).await.1["builds"].take();
+        assert_eq!((subjects(&newest), &newest["previousCursor"]), (rows(120, 71), &json!(null)));
+        add(121, 125).await;
+        let second = show(&newest["nextCursor"]).await;
+        assert_eq!(subjects(&second), rows(70, 21));
+        let last = show(&second["nextCursor"]).await;
+        assert_eq!((subjects(&last), &last["nextCursor"]), (rows(20, 1), &json!(null)));
+        let back = show(&last["previousCursor"]).await;
+        assert_eq!(subjects(&back), rows(70, 21));
+        let back = show(&back["previousCursor"]).await;
+        assert_eq!(subjects(&back), rows(120, 71));
+        let back = show(&back["previousCursor"]).await;
+        assert_eq!((subjects(&back), &back["previousCursor"]), (rows(125, 76), &json!(null)));
+        install
+            .sql("DELETE FROM builds WHERE subject IN ('121', '122', '123', '124', '125')")
+            .await;
+    }
 }
 
 #[tokio::test(flavor = "multi_thread")]

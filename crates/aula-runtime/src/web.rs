@@ -4,7 +4,6 @@
 use std::time::{Duration, Instant};
 
 use aula_diagnostic::plain;
-use sha2::{Digest, Sha256};
 use url::Url;
 
 use crate::host::settled;
@@ -16,9 +15,6 @@ type Return<'s> = v8::ReturnValue<'s>;
 
 /// The largest array that V8 keeps in its heap (`v8::TYPED_ARRAY_MAX_SIZE_IN_HEAP`).
 pub const IN_HEAP: usize = 64;
-
-/// The name of UTF-16 in the web.
-const UTF_16: &str = "utf-16le";
 
 /// Puts the functions on the global object of the context of `scope`.
 pub fn install(scope: &mut v8::PinScope<'_, '_>) {
@@ -39,17 +35,6 @@ pub fn install(scope: &mut v8::PinScope<'_, '_>) {
         method(scope, console, name, warn);
     }
     put(scope, global, "console", console.into());
-
-    let performance = v8::Object::new(scope);
-    method(scope, performance, "now", now);
-    put(scope, global, "performance", performance.into());
-
-    let crypto = v8::Object::new(scope);
-    method(scope, crypto, "getRandomValues", get_random_values);
-    let subtle = v8::Object::new(scope);
-    method(scope, subtle, "digest", digest);
-    put(scope, crypto, "subtle", subtle.into());
-    put(scope, global, "crypto", crypto.into());
 
     method(scope, global, "setTimeout", set_timeout);
     method(scope, global, "clearTimeout", clear_timeout);
@@ -195,41 +180,6 @@ fn line_of(scope: Scope<'_, '_, '_>, args: &Args<'_>) -> String {
     parts.join(" ") + "\n"
 }
 
-/// `performance.now()`: the milliseconds since the start of the run.
-fn now(scope: Scope<'_, '_, '_>, _: Args<'_>, mut given: Return<'_>) {
-    given.set_double(State::of(scope).start.elapsed().as_secs_f64() * 1000.0);
-}
-
-/// `crypto.getRandomValues(array)`.
-fn get_random_values(scope: Scope<'_, '_, '_>, args: Args<'_>, mut given: Return<'_>) {
-    let Ok(view) = v8::Local::<v8::ArrayBufferView>::try_from(args.get(0)) else {
-        return throw_type(scope, "crypto.getRandomValues: give a typed array");
-    };
-    let mut random = vec![0; view.byte_length()];
-    if let Err(error) = getrandom::fill(&mut random) {
-        return throw_type(scope, &format!("crypto.getRandomValues: {error}"));
-    }
-    write(view, &random);
-    given.set(view.into());
-}
-
-/// `crypto.subtle.digest("SHA-256", data)`: a promise of the hash, an `ArrayBuffer`.
-fn digest(scope: Scope<'_, '_, '_>, args: Args<'_>, mut given: Return<'_>) {
-    if args.get(0).to_rust_string_lossy(scope) != "SHA-256" {
-        return throw_type(scope, "crypto.subtle.digest: there is only SHA-256");
-    }
-    let Some(data) = view(scope, args.get(1)) else {
-        return throw_type(scope, "crypto.subtle.digest: give an ArrayBuffer or a view of one");
-    };
-    let hash = Sha256::digest(data.get_contents(&mut [0; IN_HEAP]));
-    if let (Some(hash), Some(promise)) = (bytes(scope, &hash), v8::PromiseResolver::new(scope))
-        && let Some(hash) = hash.buffer(scope)
-    {
-        promise.resolve(scope, hash.into());
-        given.set(promise.get_promise(scope).into());
-    }
-}
-
 /// The bytes of `data`: an `ArrayBuffer`, or a view of one.
 fn view<'s>(
     scope: &v8::PinScope<'s, '_>,
@@ -336,24 +286,15 @@ fn encode_into(scope: Scope<'_, '_, '_>, args: Args<'_>, mut given: Return<'_>) 
     given.set(result.into());
 }
 
-/// `new TextDecoder(label, { fatal, ignoreBOM })`, of UTF-8 or UTF-16.
+/// `new TextDecoder("utf-8", { fatal, ignoreBOM })`.
 fn new_decoder(scope: Scope<'_, '_, '_>, args: Args<'_>, _: Return<'_>) {
     if !args.is_construct_call() {
         return throw_type(scope, "TextDecoder: use new");
     }
-    let label = match args.get(0) {
-        label if label.is_undefined() => "utf-8".to_owned(),
-        label => label.to_rust_string_lossy(scope),
-    };
-    let encoding = match label.trim().to_ascii_lowercase().as_str() {
-        "utf-8" | "utf8" => "utf-8",
-        "utf-16" | "utf-16le" => UTF_16,
-        _ => {
-            let message = format!("TextDecoder: no encoding {label:?}, only utf-8 and utf-16le");
-            return throw_range(scope, &message);
-        }
-    };
-    put_fixed(scope, args.this(), "encoding", string(scope, encoding).into());
+    let encoding = args.get(0);
+    if !encoding.is_undefined() && encoding.to_rust_string_lossy(scope) != "utf-8" {
+        return throw_range(scope, "TextDecoder: there is only utf-8");
+    }
     for name in ["fatal", "ignoreBOM"] {
         let value = v8::Boolean::new(scope, option(scope, args.get(1), name)).into();
         put_fixed(scope, args.this(), name, value);
@@ -381,43 +322,24 @@ fn decode(scope: Scope<'_, '_, '_>, args: Args<'_>, mut given: Return<'_>) {
         return throw_type(scope, "TextDecoder.decode: there is no option stream");
     }
     let this = args.this();
-    let encoding = this.get(scope, string(scope, "encoding").into());
-    let wide = encoding.is_some_and(|encoding| encoding.to_rust_string_lossy(scope) == UTF_16);
     let (fatal, keep_mark) =
         (option(scope, this.into(), "fatal"), option(scope, this.into(), "ignoreBOM"));
-    let mark: &[u8] = if wide { b"\xFF\xFE" } else { b"\xEF\xBB\xBF" };
     let mut storage = [0; IN_HEAP];
     let mut bytes = view.get_contents(&mut storage);
     if !keep_mark {
-        bytes = bytes.strip_prefix(mark).unwrap_or(bytes);
+        bytes = bytes.strip_prefix(b"\xEF\xBB\xBF").unwrap_or(bytes);
     }
-    let text = if wide {
-        utf_16(bytes, fatal).map(|text| v8::String::new(scope, &text))
-    } else if fatal && std::str::from_utf8(bytes).is_err() {
-        None
-    } else {
-        // V8 replaces the bytes that are not UTF-8 as the web does.
-        Some(v8::String::new_from_utf8(scope, bytes, v8::NewStringType::Normal))
-    };
-    match text {
-        Some(Some(text)) => given.set(text.into()),
-        Some(None) => throw_range(scope, "TextDecoder.decode: the text is too long"),
-        None => throw_type(scope, "TextDecoder.decode: the bytes are not text of the encoding"),
+    if fatal && std::str::from_utf8(bytes).is_err() {
+        return throw_type(scope, "TextDecoder.decode: the bytes are not UTF-8");
+    }
+    // V8 replaces the bytes that are not UTF-8 as the web does.
+    match v8::String::new_from_utf8(scope, bytes, v8::NewStringType::Normal) {
+        Some(text) => given.set(text.into()),
+        None => throw_range(scope, "TextDecoder.decode: the text is too long"),
     }
 }
 
-/// The text of UTF-16 bytes. An error in them is U+FFFD, or with `fatal` there is no text.
-fn utf_16(bytes: &[u8], fatal: bool) -> Option<String> {
-    let (pairs, rest) = bytes.as_chunks::<2>();
-    let half = (!rest.is_empty()).then_some(None);
-    char::decode_utf16(pairs.iter().map(|pair| u16::from_le_bytes(*pair)))
-        .map(Result::ok)
-        .chain(half)
-        .map(|char| if fatal { char } else { char.or(Some(char::REPLACEMENT_CHARACTER)) })
-        .collect()
-}
-
-/// `new URL(url, base)`: its parts, which the code cannot change.
+/// `new URL(url, base)`: its `href`, which the code cannot change.
 fn new_url(scope: Scope<'_, '_, '_>, args: Args<'_>, _: Return<'_>) {
     if !args.is_construct_call() {
         return throw_type(scope, "URL: use new");
@@ -432,22 +354,7 @@ fn new_url(scope: Scope<'_, '_, '_>, args: Args<'_>, _: Return<'_>) {
     let Ok(url) = parsed else {
         return throw_type(scope, &format!("Invalid URL: {text}"));
     };
-    use url::quirks;
-    for (name, part) in [
-        ("href", quirks::href(&url)),
-        ("origin", &quirks::origin(&url)),
-        ("protocol", quirks::protocol(&url)),
-        ("username", quirks::username(&url)),
-        ("password", quirks::password(&url)),
-        ("host", quirks::host(&url)),
-        ("hostname", quirks::hostname(&url)),
-        ("port", quirks::port(&url)),
-        ("pathname", quirks::pathname(&url)),
-        ("search", quirks::search(&url)),
-        ("hash", quirks::hash(&url)),
-    ] {
-        put_fixed(scope, args.this(), name, string(scope, part).into());
-    }
+    put_fixed(scope, args.this(), "href", string(scope, url.as_str()).into());
 }
 
 /// `url.toString()`.

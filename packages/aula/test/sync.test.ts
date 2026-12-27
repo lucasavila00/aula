@@ -18,12 +18,10 @@ import {
 import type { ChapterRun, TimelineItem } from "../src/engine.ts";
 import type { Rule } from "../src/rules.ts";
 import {
-  chapterNarration,
   FPS,
   type Narration,
   type SceneLayer,
   readScene,
-  type ScriptCue,
   type TimedMove,
   type SceneFile,
   stackHost,
@@ -31,7 +29,7 @@ import {
 } from "aula-engine";
 import { KIND, LAYER } from "./scene.ts";
 import { resolvedVideo, lazy } from "./test-inputs.ts";
-import { narrationScript, pageEngine } from "aula-engine/test";
+import { chapterNarration, type Cue, narrationScript, pageEngine } from "aula-engine/test";
 
 /** The root bag of the tests. */
 const tested = await pageEngine();
@@ -49,12 +47,12 @@ const theme: m.ThemePart = {
 };
 
 /** A fake narration of `cues` at 1000 samples a second: each word takes 0.3 s. */
-function narrate(cues: readonly ScriptCue[]) {
+function narrate(cues: readonly Cue[]) {
   const spoken = cues.map((cue) => ({
     samples: cue.words.length * 300,
-    words: Uint32Array.from(cue.words, (_, i) => i * 300),
+    words: Array.from(cue.words, (_, i) => i * 300),
   }));
-  return chapterNarration(tested, cues, spoken, 1000);
+  return chapterNarration(cues, spoken, 1000);
 }
 
 /** A one-chapter project with these timeline, drawn on a fake narration, and the clock of each of

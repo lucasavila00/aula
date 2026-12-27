@@ -111,7 +111,7 @@ import { follow } from "./links.ts";
 import { NewProjectDialog } from "./new-project-dialog.tsx";
 import { Icon } from "aula-ui/icon";
 import { PageHeader } from "aula-ui/page-header";
-import { PageControls } from "./page-controls.tsx";
+import { PageAfterControls, PageControls } from "./page-controls.tsx";
 import { PlaylistPage } from "aula-ui/playlist-page";
 import { FactsLine } from "./facts-line.tsx";
 import { BranchRef, BuildState, CommitRef, stateText, WarningCount } from "./git-parts.tsx";
@@ -1602,7 +1602,7 @@ export function Activity({
           </section>
         ))
       )}
-      <PageControls
+      <PageAfterControls
         page={activity}
         onCursor={(cursor) =>
           void capabilities.inertia.post(

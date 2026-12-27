@@ -11,7 +11,7 @@ use aula_site::link_id::link_id;
 use sqlx::types::Json;
 use sqlx::{Connection as _, PgConnection, Result};
 
-use crate::drafts::{By, person_with};
+use crate::drafts::{By, Copied, person_with};
 use crate::{ARCHIVED, GitBuild};
 
 impl GitBuild {
@@ -59,8 +59,11 @@ impl GitBuild {
             Err(_) => links.rollback().await?,
         }
         // Also after a refusal: an earlier publish can have lost its rows.
-        self.copy_from_git(&mut change, &project, "main", By::Git).await?;
+        let copied = self.copy_from_git(&mut change, &project, "main", By::Git).await?;
         change.commit().await?;
+        if let Copied::Main(Err(why)) = copied {
+            eprintln!("aula-cloud error: main of the project {} waits: {why}", project.key());
+        }
         Ok(published.map(|_| ()))
     }
 
@@ -84,11 +87,6 @@ impl GitBuild {
                 Err(why) => {
                     // It can have taken some link ids.
                     rows.rollback().await?;
-                    eprintln!(
-                        "aula-cloud error: the commit {} of the project {} has no rows: {why}",
-                        version.commit,
-                        project.key(),
-                    );
                     return Ok(Err(why));
                 }
             }

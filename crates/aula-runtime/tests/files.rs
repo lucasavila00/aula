@@ -1,11 +1,11 @@
 //! The files that a run reaches (`Folders`), and the errors of their calls.
 
 use std::fs;
-use std::io;
+use std::io::{self, ErrorKind};
 use std::os::unix::fs::symlink;
 use std::path::{Path, PathBuf};
 
-use aula_runtime::{Files, Folders, Kind, error_text};
+use aula_runtime::{Files, Folders, Kind};
 
 fn folders(root: &Path) -> Folders {
     Folders::open([root]).expect("the folder opens")
@@ -21,12 +21,9 @@ fn folder(name: &str) -> PathBuf {
     folder.canonicalize().expect("the folder is there")
 }
 
-/// The code of the error of `result`, as Node has it.
-fn code<T>(result: io::Result<T>) -> String {
-    match result {
-        Ok(_) => "no error".to_owned(),
-        Err(error) => error_text(&error, "").split(':').next().unwrap_or_default().to_owned(),
-    }
+/// What the error of `result` is.
+fn kind<T>(result: io::Result<T>) -> Option<ErrorKind> {
+    result.err().map(|error| error.kind())
 }
 
 fn count(folder: &Path) -> usize {
@@ -60,38 +57,11 @@ fn a_run_uses_the_files_of_its_folders() {
     assert_eq!(files.stat(&one.join("a/b/small"), true).expect("a file"), (Kind::File, 2));
     assert_eq!(files.stat(&one.join("link"), true).expect("a folder").0, Kind::Folder);
     assert_eq!(files.stat(&one.join("link"), false).expect("a link").0, Kind::Link);
-    assert_eq!(code(files.stat(&one.join("dangling"), true)), "ENOENT");
+    assert_eq!(kind(files.stat(&one.join("dangling"), true)), Some(ErrorKind::NotFound));
     files.rename(&one.join("a/b/small"), &two.join("moved")).expect("the file moves");
     assert_eq!(files.read(&two.join("moved")).expect("a file"), [1, 2]);
     files.remove_file(&one.join("link")).expect("the link goes");
     assert_eq!(files.stat(&one.join("a/b/large"), true).expect("a file").1, 100_000);
-}
-
-#[test]
-fn an_error_of_a_file_has_the_code_of_node() {
-    let folder = folder("errors");
-    let root = folder.join("in");
-    fs::create_dir_all(root.join("a/b")).expect("the folder is made");
-    fs::write(root.join("f"), "x").expect("the file is made");
-    symlink("loop", root.join("loop")).expect("the link is made");
-    let files = folders(&root);
-    let at = |path: &str| root.join(path);
-    assert_eq!(code(files.read(&at("no"))), "ENOENT");
-    assert_eq!(code(files.read(&at("a"))), "EISDIR");
-    assert_eq!(code(files.read(&at("f/x"))), "ENOTDIR");
-    assert_eq!(code(files.read(&at("loop"))), "ELOOP");
-    assert_eq!(code(files.write(&at("no/x"), &[])), "ENOENT");
-    assert_eq!(code(files.write(&at("a"), &[])), "EISDIR");
-    assert_eq!(code(files.list(&at("no"))), "ENOENT");
-    assert_eq!(code(files.list(&at("f"))), "ENOTDIR");
-    assert_eq!(code(files.stat(&at("loop"), true)), "ELOOP");
-    assert_eq!(code(files.make_folder(&at("f"))), "EEXIST");
-    assert_eq!(code(files.make_folder(&at("f/x"))), "ENOTDIR");
-    assert_eq!(code(files.rename(&at("no"), &at("y"))), "ENOENT");
-    assert_eq!(code(files.rename(&at("a"), &at("a/b/c"))), "EINVAL");
-    assert_eq!(code(files.rename(&at("f"), &at("a"))), "EISDIR");
-    let error = files.read(&at("no")).expect_err("no file");
-    assert_eq!(error_text(&error, "open 'no'"), "ENOENT: no such file or directory, open 'no'");
 }
 
 #[test]
@@ -133,17 +103,17 @@ fn a_run_reaches_no_file_outside_its_folders() {
     ] {
         let (at, made) = (Path::new(&path), PathBuf::from(format!("{path}/made")));
         let beside = PathBuf::from(format!("{path}/../secret"));
-        for (what, code) in [
-            ("read", code(files.read(at))),
-            ("write", code(files.write(at, &[0]))),
-            ("list", code(files.list(at))),
-            ("make", code(files.make_folder(&made))),
-            ("rename", code(files.rename(&own, &made))),
-            ("stat", code(files.stat(at, true))),
-            ("remove", code(files.remove_file(&beside))),
-            ("remove a folder", code(files.remove_folder(&beside))),
+        for (what, refused) in [
+            ("read", kind(files.read(at))),
+            ("write", kind(files.write(at, &[0]))),
+            ("list", kind(files.list(at))),
+            ("make", kind(files.make_folder(&made))),
+            ("rename", kind(files.rename(&own, &made))),
+            ("stat", kind(files.stat(at, true))),
+            ("remove", kind(files.remove_file(&beside))),
+            ("remove a folder", kind(files.remove_folder(&beside))),
         ] {
-            assert_eq!(code, "EACCES", "{what} {path}");
+            assert_eq!(refused, Some(ErrorKind::PermissionDenied), "{what} {path}");
         }
     }
     // A link itself is in the folder: to remove it does not touch its target.
@@ -188,7 +158,7 @@ fn a_run_only_reads_a_folder_that_it_does_not_change() {
     .into_iter()
     .enumerate()
     {
-        assert_eq!(code(result), "EACCES", "call {at}");
+        assert_eq!(kind(result), Some(ErrorKind::PermissionDenied), "call {at}");
     }
     assert_eq!((count(&inside), count(&outside)), (3, 1));
     assert_eq!(fs::read(&kept).expect("the file is there"), b"kept");

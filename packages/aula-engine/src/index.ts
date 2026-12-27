@@ -59,7 +59,6 @@ export type {
   Result,
   RoleFont,
   SayPart,
-  ScriptCue,
   StageFacts,
   Still,
   StillEmbed,
@@ -99,7 +98,6 @@ export { getCatalogMemoized } from "./run-engine.ts";
 export { getEngine, getEngineMemoized } from "./load.ts";
 export type { CoreModule, EngineClient } from "./load.ts";
 export type { Assets, AssetsCapability, FileUrl, Highlight, HighlightCapability, SourceCode } from "./files.ts";
-export type { BedPick } from "./generated/interfaces/aula-engine-music.js";
 export type { CueSpeech, Sentence, SentenceSpeech } from "./generated/interfaces/aula-engine-tts.js";
 export type { ChapterDrawing, ChapterRead, ChapterStep } from "./generated/narration.ts";
 export type {
@@ -197,6 +195,6 @@ export {
 } from "./generated/constants.ts";
 export { getTexMemoized, texClientOf } from "./tex.ts";
 export type { TexCapability, TexClient } from "./tex.ts";
-export { chapterNarration, engineCues, estimateNarration, videoText } from "./text.ts";
+export { estimateNarration, videoText } from "./text.ts";
 export { importUserModule, runUserCode } from "./user-code.ts";
 export { catalogLanguage, catalogVoice } from "./voices.ts";

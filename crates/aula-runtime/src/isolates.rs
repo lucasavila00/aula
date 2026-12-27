@@ -15,7 +15,6 @@ use std::sync::atomic::Ordering;
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, OnceLock, PoisonError};
 use std::thread::{self, JoinHandle};
-use std::time::Instant;
 
 use crate::gate::Place;
 use crate::host::serve;
@@ -26,7 +25,7 @@ use crate::modules::Modules;
 use crate::project::Project;
 use crate::run::{Printed, Start, State, ended, in_isolate, load, string, text_of};
 use crate::web::contents;
-use crate::{Env, Files, FreeMemory, Host, MayFetch, Module, Program, RunError, StepResult};
+use crate::{Env, Files, FreeMemory, Host, MayFetch, Module, Program, RunError};
 
 /// The memory that an isolate can use, in bytes: about 200 MB for the chapters of a video with large pictures.
 const ISOLATE_MEMORY: u64 = 384 << 20;
@@ -99,8 +98,6 @@ struct Work {
 
 /// What does the steps of a run.
 pub struct Pool {
-    /// The start of the run.
-    start: Instant,
     modules: BTreeMap<String, Module>,
     entry: String,
     version: Arc<str>,
@@ -123,12 +120,10 @@ impl Isolates {
     pub fn new(
         program: &Program<'_>,
         host: &dyn Host,
-        start: Instant,
         own: &Own,
         project: Arc<OnceLock<Arc<Project>>>,
     ) -> Self {
         Self(Arc::new(Pool {
-            start,
             modules: program.modules.clone(),
             entry: program.entry.to_owned(),
             version: program.version.into(),
@@ -284,7 +279,6 @@ impl Pool {
         open: &Cell<Option<Sender<Got>>>,
     ) -> Result<(), RunError> {
         let start = Start {
-            start: self.start,
             host: Box::new(Worker { env: self.env.clone(), files: Arc::clone(&self.files) }),
             modules: Modules::new(&self.modules, &self.entry),
             project: Arc::clone(&self.project),
@@ -354,9 +348,6 @@ impl Host for Worker {
         refused()
     }
     fn stdin(&mut self) -> io::Result<String> {
-        refused()
-    }
-    fn install(&mut self, _: &str, _: &str, _: bool) -> io::Result<StepResult> {
         refused()
     }
     fn stopping(&mut self) -> io::Result<bool> {

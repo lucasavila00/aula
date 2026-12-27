@@ -29,9 +29,10 @@
 //! # The code
 //!
 //! `s2s.rs` answers the frontend server. `project_git.rs` reads git. `follow` of `pushes.rs` does what follows a branch
-//! that moved, and `copy_from_git` of `drafts.rs` writes its rows: `versions.rs` has those of `main`. `queue.rs` runs the
-//! builds that wait: it reads the rows each second. `making.rs` makes one build, and `sites.rs` checks the kinds of its
-//! files, puts them in the bucket and writes its rows. The speech server is another program: `speechServerUrl` of the
+//! that moved, and `copy_from_git` of `drafts.rs` writes its rows: `versions.rs` has those of `main`. `checks.rs`
+//! compares git with the rows at the start and then each minute, and calls `follow` for what is different. `queue.rs`
+//! runs the builds that wait: it reads the rows each second. `making.rs` makes one build, and `sites.rs` checks the kinds
+//! of its files, puts them in the bucket and writes its rows. The speech server is another program: `speechServerUrl` of the
 //! settings has its URL.
 //!
 //! # Change a query
@@ -55,6 +56,7 @@ use tokio::net::TcpListener;
 use tokio::signal::unix::{SignalKind, signal};
 use tokio::sync::watch;
 
+pub mod checks;
 mod drafts;
 mod files;
 mod making;
@@ -70,6 +72,7 @@ mod starts;
 mod steps;
 mod versions;
 
+use checks::Round;
 pub use drafts::By;
 use files::Files;
 pub use project_git::ProjectGit;
@@ -117,7 +120,6 @@ impl GitBuild {
         let data_lock = lock(&settings.data_folder)?;
         let store = Store::open(&settings.access).await?;
         let token = store.s2s_token().await?;
-        write_limits(&store, settings.limits).await?;
         let files = Files::open(&settings.builds_folder)?;
         fs::create_dir_all(&settings.repositories)?;
         let repositories =
@@ -147,32 +149,22 @@ impl GitBuild {
     }
 }
 
-/// Shows the limits of the settings to the frontend server: it starts builds too, and shows the places of the queue.
-async fn write_limits(
-    store: &Store,
-    limits: aula_cloud_store::settings::Limits,
-) -> sqlx::Result<()> {
-    sqlx::query!(
-        "UPDATE s2s SET builds_per_person_per_hour = $1, builds_at_once = $2",
-        i64::from(limits.builds_per_person_per_hour.get()),
-        i64::from(limits.builds_at_once.get()),
-    )
-    .execute(&store.database)
-    .await?;
-    Ok(())
-}
-
 /// Runs `server` until a signal stops it. Then the queue ends its builds, and at the same time the requests that run get
-/// their answers. The next signals change nothing.
+/// their answers. The next signals change nothing. `checked` is the first round of the checks.
 ///
 /// # Errors
 ///
 /// The server cannot start.
-pub async fn serve(server: &Arc<GitBuild>, listener: TcpListener) -> Result<(), Failure> {
+pub async fn serve(
+    server: &Arc<GitBuild>,
+    checked: Round,
+    listener: TcpListener,
+) -> Result<(), Failure> {
     let mut stop = signal(SignalKind::terminate())?;
     let mut interrupt = signal(SignalKind::interrupt())?;
     let app = router(server)?;
     let queue = queue::start(server).await;
+    let checks = checks::start(server, checked, checks::EVERY);
     let stopped = server.clone();
     axum::serve(listener, app)
         .with_graceful_shutdown(async move {
@@ -181,6 +173,7 @@ pub async fn serve(server: &Arc<GitBuild>, listener: TcpListener) -> Result<(), 
         })
         .await?;
     queue.await?;
+    checks.await?;
     server.store.database.close().await;
     Ok(())
 }

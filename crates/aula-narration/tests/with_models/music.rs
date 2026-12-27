@@ -7,9 +7,9 @@ use std::f64::consts::PI;
 
 use aula_contract::NarrationLanguage;
 use aula_narration::cue::{CueSpeech, joined};
-use aula_narration::script::{Cue, CueKind};
+use aula_narration::script::{Cue, narration};
 use aula_narration::speech::{Said, speak};
-use aula_script::narration::{Kind, Line, Spoken, narration};
+use aula_script::narration::Spoken;
 use aula_script::pace::{LEAD_MARGIN, TRAIL_MARGIN, speech_by_level};
 use aula_site::catalog::voice_files;
 use aula_site::stems;
@@ -139,19 +139,6 @@ fn spoken(model: &mut Model, language: NarrationLanguage, cues: &[Cue]) -> Vec<C
 
 /// The timeline of the chapter that says `cues` with `speeches`, with no wait and no clip: each speech is in one piece.
 fn timeline(cues: Vec<Cue>, speeches: &[CueSpeech]) -> ChapterTimeline {
-    let line = |cue: Cue| Line {
-        text: cue.text,
-        words: cue.words,
-        kind: match cue.kind {
-            CueKind::Title => Kind::Title,
-            CueKind::Heading => Kind::Heading,
-            CueKind::Paragraph => Kind::Paragraph,
-        },
-        place: cue.place,
-        pause: cue.pause,
-        sentences: cue.sentences.into_iter().map(|word| word as usize).collect(),
-        sentence_pause: cue.sentence_pause,
-    };
     let places = |places: &[u32]| Some(places.iter().map(|&at| at.into()).collect());
     let spoken = |speech: &CueSpeech| Spoken {
         samples: speech.samples.len() as i64,
@@ -159,9 +146,8 @@ fn timeline(cues: Vec<Cue>, speeches: &[CueSpeech]) -> ChapterTimeline {
         sentences: places(&speech.sentences),
         spoken: None,
     };
-    let lines: Vec<_> = cues.into_iter().map(line).collect();
     let spoken: Vec<_> = speeches.iter().map(spoken).collect();
-    let narration = narration(&lines, &spoken, RATE).unwrap();
+    let narration = narration(&cues, &spoken, RATE).unwrap();
     let place = |cue: &aula_stage::narration::Cue| {
         let (at, samples) = (cue.speech_start_frame, cue.end_frame - cue.speech_start_frame);
         CuePlace { at, samples, pieces: vec![Piece { from: 0, at, samples }] }

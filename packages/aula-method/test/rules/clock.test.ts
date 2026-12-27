@@ -20,12 +20,12 @@ import {
   AulaThumbnail,
   videoRun,
 } from "@beff/aula";
-import { chapterNarration, type Diagnostic, type ScriptCue, stackHost, videoText } from "aula-engine";
+import { type Diagnostic, stackHost, videoText } from "aula-engine";
 
 import { rules } from "../../src/rules/index.ts";
 import { fastChapter, heldPictureSpeech, longParagraph } from "../../src/rules/clock.ts";
 import { EN, lazy, resolvedVideo } from "@beff/aula/test";
-import { narrationScript, pageEngine } from "aula-engine/test";
+import { chapterNarration, type Cue, narrationScript, pageEngine } from "aula-engine/test";
 
 /** The root bag of the tests. */
 const tested = await pageEngine();
@@ -36,13 +36,13 @@ const theme: m.ThemePart = {
 };
 
 /** A fake narration of `cues` at 1000 samples a second: each word takes 0.3 s. */
-function narrate(cues: readonly ScriptCue[]) {
+function narrate(cues: readonly Cue[]) {
   const spoken = cues.map((cue) => ({
     samples: cue.words.length * 300,
-    words: Uint32Array.from(cue.words, (_, i) => i * 300),
+    words: Array.from(cue.words, (_, i) => i * 300),
     spoken: cue.words.length,
   }));
-  return chapterNarration(tested, cues, spoken, 1000);
+  return chapterNarration(cues, spoken, 1000);
 }
 
 /** The findings of a run of a one-chapter video with this timeline on the fake narration, in the
