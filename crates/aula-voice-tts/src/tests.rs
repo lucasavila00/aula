@@ -299,13 +299,8 @@ fn bad_inputs_give_errors() {
     fails(&mut s, &[178], Options::default(), "a token out of range");
     let huge = [u32::MAX; 9];
     fails(&mut s, &IDS, Options { durations: Some(&huge) }, "huge durations");
-    fails(
-        &mut s,
-        &IDS,
-        Options { durations: Some(&[1; 3]), ..Options::default() },
-        "short durations",
-    );
-    fails(&mut s, &IDS, Options { durations: Some(&[0; 9]), ..Options::default() }, "no frames");
+    fails(&mut s, &IDS, Options { durations: Some(&[1; 3]) }, "short durations");
+    fails(&mut s, &IDS, Options { durations: Some(&[0; 9]) }, "no frames");
 }
 
 #[test]

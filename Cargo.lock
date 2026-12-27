@@ -473,7 +473,6 @@ dependencies = [
  "aula-script",
  "aula-site",
  "aula-stage",
- "aula-voice-tts",
  "glob-match",
  "serde_json",
  "wit-bindgen",
