@@ -3,6 +3,7 @@ import type { ClockCapability } from "aula-engine/capability";
 import { expect, test } from "vitest";
 
 import { renderClient } from "../../src/render/client.ts";
+import { type Auto, type AutoFrame, autoResolution } from "../../src/render/resolution.ts";
 import { type ScreenCapability, screenGate } from "../../src/render/screen-gate.ts";
 import { unused } from "../fixtures/page-bag.ts";
 import type { Prepared } from "../../src/render/protocol.ts";
@@ -30,7 +31,7 @@ test("a worker that needs more than one refresh for each picture gets every seco
       const done = (): void => resolve(null);
       paints.push({ ends: refresh + takes(asked.length), done });
     });
-  });
+  }, unused);
   /** The refreshes between two pictures, over `count` refreshes. */
   const play = async (count: number): Promise<number[]> => {
     const from = asked.length;
@@ -65,6 +66,7 @@ test("the delay to the screen is the refreshes until a paint ends and one more; 
       new Promise<Prepared | null | undefined>((resolve) => {
         done = () => resolve(null);
       }),
+    unused,
   );
   let time = 0;
   /** Plays `count` pictures: each one is painted before the refresh `late` after its own, `interval`
@@ -122,7 +124,7 @@ test("a browser that needs two refreshes to show each picture is never far behin
     most = Math.max(most, behind);
     await gate();
     return null;
-  });
+  }, unused);
   for (let i = 0; i < 6000; i++) {
     refresh += 1;
     // The worker gets an animation frame when the browser shows a picture.
@@ -137,4 +139,97 @@ test("a browser that needs two refreshes to show each picture is never far behin
   expect(most).toBeLessThan(10);
   const steps = asked.slice(1).map((at, i) => at - (asked[i] ?? 0));
   expect(share(steps.slice(200), 2)).toBeGreaterThan(0.95);
+});
+
+/** A computer that plays with Auto, on a screen of `hz`. A paint takes `work` refreshes, and `pixels` more when the picture
+ * has all the pixels of the stage. */
+function computer(hz: number, work: number, pixels: number, side: number) {
+  let auto: Auto = autoResolution(side);
+  let time = 0;
+  const paints: { ends: number; done: () => void }[] = [];
+  const client = renderClient(
+    (message) =>
+      message.kind === "show"
+        ? new Promise<Prepared | null | undefined>((resolve) => {
+            const takes = work + pixels * auto.share() ** 2;
+            paints.push({ ends: time + (takes * 1000) / hz, done: () => resolve(null) });
+          })
+        : Promise.resolve(null),
+    unused,
+  );
+  return {
+    share: () => auto.share(),
+    /** Another video: the page starts Auto again. */
+    open: (): void => {
+      auto = autoResolution(side);
+    },
+    /** The browser stops for `seconds`. */
+    stop: (seconds: number): void => {
+      time += seconds * 1000;
+    },
+    /** `seconds` of animation frames. Gives each size that the picture had. */
+    play: async (seconds: number, changes: Partial<AutoFrame>): Promise<number[]> => {
+      const shares = [auto.share()];
+      for (let i = 0; i < seconds * hz; i++) {
+        time += 1000 / hz;
+        while (paints[0] != null && paints[0].ends <= time) paints.shift()?.done();
+        for (let k = 0; k < 10; k++) await Promise.resolve();
+        client.ahead(time);
+        const frame = { time, pictures: client.pictures(), plays: true, works: false, chapter: 1, ...changes };
+        if (frame.plays) client.show({ kind: "show", index: 0, seconds: time, ambientSeconds: time });
+        auto.frame(frame);
+        if (auto.share() === shares.at(-1)) continue;
+        shares.push(auto.share());
+        void client.post({ kind: "size", width: 2 * side, height: side, share: auto.share() });
+      }
+      return shares;
+    },
+  };
+}
+
+test("Auto: a computer that is too slow for the pixels gets half of them on each side after 5 seconds of play, until the next video", async () => {
+  await using _run = await videoRun(await pageEngine());
+  for (const hz of [60, 120, 240]) {
+    const slow = computer(hz, 0.2, 3, 2160);
+    expect(await slow.play(6, {}), `${String(hz)} Hz`).toEqual([1]);
+    expect(await slow.play(1.5, {}), `${String(hz)} Hz`).toEqual([1, 0.5]);
+    expect(await slow.play(20, {}), `${String(hz)} Hz`).toEqual([0.5]);
+    expect(await slow.play(20, { chapter: 2 }), `${String(hz)} Hz`).toEqual([0.5]);
+    slow.open();
+    expect(await slow.play(6, {})).toEqual([1]);
+  }
+});
+
+test("Auto: when fewer pixels do not help, the picture gets all of them again, and Auto tries one time in each chapter", async () => {
+  await using _run = await videoRun(await pageEngine());
+  const slow = computer(60, 1.5, 0.2, 2160);
+  expect(await slow.play(60, {})).toEqual([1, 0.5, 1]);
+  expect(await slow.play(60, { chapter: 2 })).toEqual([1, 0.5, 1]);
+  // A chapter that ends before the result is known gives no result.
+  expect(await slow.play(8, { chapter: 3 })).toEqual([1, 0.5]);
+  expect(await slow.play(1, { chapter: 4 })).toEqual([0.5, 1]);
+});
+
+test("Auto: the goal is the rate of the screen, and at most 120 pictures in a second", async () => {
+  await using _run = await videoRun(await pageEngine());
+  // A paint of 1.5 refreshes gives a picture at every second one.
+  expect(await computer(120, 0.1, 1.4, 2160).play(20, {})).toEqual([1, 0.5]);
+  expect(await computer(240, 0.1, 1.4, 2160).play(20, {})).toEqual([1]);
+});
+
+test("Auto: a stop, a pause, other work and a small stage do not make the picture smaller", async () => {
+  await using _run = await videoRun(await pageEngine());
+  const slow = computer(60, 0.2, 3, 2160);
+  for (let i = 0; i < 5; i++) {
+    expect(await slow.play(4, {})).toEqual([1]);
+    if (i % 2 === 0) slow.stop(3);
+    else await slow.play(3, { plays: false });
+  }
+  expect(await slow.play(20, { works: true })).toEqual([1]);
+  expect(await computer(60, 0.2, 3, 1079).play(20, {})).toEqual([1]);
+  // The seconds with other work do not count, and those before them stay.
+  const busy = computer(60, 0.2, 3, 2160);
+  await busy.play(4, {});
+  await busy.play(3, { works: true });
+  expect(await busy.play(5, {})).toEqual([1, 0.5]);
 });

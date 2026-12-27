@@ -68,6 +68,7 @@ export const GROUPS: readonly Group[] = [
       "first-play.spec.ts",
       "spanish.spec.ts",
       "settings-menu.spec.ts",
+      "resolution.spec.ts",
       "responsive.spec.ts",
       "splash-layout.spec.ts",
     ],

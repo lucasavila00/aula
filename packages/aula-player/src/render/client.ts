@@ -12,7 +12,7 @@ import type { RunStorageCapability } from "aula-engine";
 
 import type { PageAssetsCapability, PageCapability, ThreadCapability } from "../capabilities.ts";
 import { getPaintWorkerMemoized } from "../workers/page-workers.ts";
-import type { Prepared, ToRender, ToSlide } from "./protocol.ts";
+import type { CaptionPicture, Prepared, ToCaption, ToRender, ToSlide } from "./protocol.ts";
 
 /** What the paint worker of the page uses. */
 type PaintCapabilities = Capabilities<PageAssetsCapability | PageCapability | RunStorageCapability | ThreadCapability>;
@@ -21,12 +21,18 @@ type PaintCapabilities = Capabilities<PageAssetsCapability | PageCapability | Ru
 export interface RenderLike {
   /** Gives `message` to the render task. Its buffers, canvas and bitmaps move. The answer is the one of `ToRender`. */
   post(message: Exclude<ToRender, { kind: "show" }>): Promise<Prepared | null | undefined>;
+  /** The picture of a caption, or nothing when the worker does not have its chapter. */
+  caption(message: ToCaption): Promise<CaptionPicture | null | undefined>;
   /** Asks for the picture of `message`. False: a picture paints, or this refresh of the screen has no picture (`pace`).
    * The page asks again at the next refresh, with the time of that refresh. */
   show(message: Extract<ToRender, { kind: "show" }>): boolean;
   /** At the animation frame of time `time` (milliseconds): the seconds until the picture that the
    * page asks for now is on the screen (`screenDelay`). */
   ahead(time: number): number;
+  /** The pictures that the worker finished until now. */
+  pictures(): number;
+  /** The worker did not answer each `post` yet: a scene or its bitmaps are not all there. */
+  busy(): boolean;
 }
 
 /** The most that `screenDelay` moves at one animation frame, as a share of what it follows: one late
@@ -107,14 +113,20 @@ function screenDelay() {
   };
 }
 
-/** The render task on `run`, a call of the paint worker. */
-export function renderClient(run: (message: ToRender) => Promise<Prepared | null | undefined>): RenderLike {
+/** The render task on `run` and `caption`, two calls of the paint worker. */
+export function renderClient(
+  run: (message: ToRender) => Promise<Prepared | null | undefined>,
+  caption: RenderLike["caption"],
+): RenderLike {
   /** A picture paints now. */
   let painting = false;
   /** The animation frame of the last picture. */
   let asked = -Infinity;
   const delay = screenDelay();
-  const rate = pace();
+  let rate = pace();
+  let pictures = 0;
+  /** The messages of `post` with no answer yet. */
+  let posts = 0;
   const paint = async (message: ToRender): Promise<void> => {
     painting = true;
     asked = delay.frame();
@@ -122,23 +134,37 @@ export function renderClient(run: (message: ToRender) => Promise<Prepared | null
     const refreshes = delay.frame() - asked + 1;
     delay.painted(refreshes);
     rate.painted(refreshes, delay.time());
+    pictures += 1;
     painting = false;
   };
   return {
-    post: run,
+    post: async (message) => {
+      // A picture of another size takes another time: the page asks for one at each refresh again.
+      if (message.kind === "size") rate = pace();
+      posts += 1;
+      const answer = await run(message);
+      posts -= 1;
+      return answer;
+    },
+    caption,
     show(message) {
       if (painting || delay.frame() - asked < rate.every()) return false;
       void paint(message);
       return true;
     },
     ahead: delay.next,
+    pictures: () => pictures,
+    busy: () => posts > 0,
   };
 }
 
 /** The render task of the paint worker. */
 export function pageRenderer(capabilities: PaintCapabilities): RenderLike {
   const worker = getPaintWorkerMemoized(capabilities);
-  return renderClient((message) => worker.call("take", message));
+  return renderClient(
+    (message) => worker.call("take", message),
+    (message) => worker.call("caption", message),
+  );
 }
 
 /** Gives `message` to the slide task (#1262): it paints one slide frame live

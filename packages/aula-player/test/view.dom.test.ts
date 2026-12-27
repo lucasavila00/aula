@@ -485,7 +485,7 @@ test("clear empties the stage, the chapters and the indicator of the video befor
   shown(() => {
     page.clear();
   });
-  expect([...page.stage.children]).toEqual([page.canvas, page.captionText, page.waits]);
+  expect([...page.stage.children]).toEqual([page.canvas, page.captionCanvas, page.captionText, page.waits]);
   expect(page.canvas.hidden).toBe(true);
   expect(page.canvas.hasAttribute("data-index")).toBe(false);
   expect(chapterList().children).toHaveLength(0);

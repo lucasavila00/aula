@@ -78,6 +78,20 @@ window.pixels = async (base64) => {
   const context = canvas.getContext("2d");
   context.drawImage(image, 0, 0);
   return [...context.getImageData(0, 0, canvas.width, canvas.height).data];
+};
+window.withCaption = async (base64) => {
+  const image = document.createElement("img");
+  image.src = "data:image/png;base64," + base64;
+  await image.decode();
+  const canvas = document.createElement("canvas");
+  canvas.width = image.naturalWidth;
+  canvas.height = image.naturalHeight;
+  const context = canvas.getContext("2d");
+  context.drawImage(image, 0, 0);
+  const caption = document.querySelector(".stage > canvas.caption");
+  const top = caption.getBoundingClientRect().top - caption.parentElement.getBoundingClientRect().top;
+  context.drawImage(caption, 0, Math.round(top));
+  return canvas.toDataURL("image/png").split(",")[1];
 };`;
 
 /** The page side: keeps the last frame that the paint worker painted, as `window.paintedFrame`. The marks of the page say
@@ -235,7 +249,7 @@ async function waitForPictures(page: Page, golden: Golden): Promise<void> {
   await expect(canvas).toHaveAttribute("data-textures-ready", "true", { timeout: 60_000 });
 }
 
-/** The picture on the stage, as a PNG file. The paint worker gives it, not a screenshot: a screenshot of WebKit can show
+/** The picture on the stage with its caption, as a PNG file. The paint worker gives the picture, not a screenshot: a screenshot of WebKit can show
  * the canvas of a worker empty or with an old picture, while the screen has the right one. */
 async function stagePicture(page: Page): Promise<Buffer> {
   const canvas = page.locator(".stage > canvas.frame");
@@ -253,7 +267,11 @@ async function stagePicture(page: Page): Promise<Buffer> {
     const file = await copy.convertToBlob({ type: "image/png" });
     return [...new Uint8Array(await file.arrayBuffer())];
   }, background);
-  return Buffer.from(picture);
+  const png = Buffer.from(picture);
+  // The caption has its own canvas over the picture.
+  if (await page.locator(".stage > canvas.caption").isHidden()) return png;
+  const both = await page.evaluate<string>(`window.withCaption(${JSON.stringify(png.toString("base64"))})`);
+  return Buffer.from(both, "base64");
 }
 
 // One page for each example: it opens the video one time, and each frame of

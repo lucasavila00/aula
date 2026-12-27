@@ -194,7 +194,15 @@ test("the captions off, small: 'Off' and 'Small' are checked, and the row says '
       settings: { ...page.ui.state.settings, captions: viewer({ on: false, size: "small" }) },
     });
   });
-  expect(checked()).toEqual(["show:off", "size:small", "colors:white-on-dark", "words:off", "speed:1", "mode:light"]);
+  expect(checked()).toEqual([
+    "show:off",
+    "size:small",
+    "colors:white-on-dark",
+    "words:off",
+    "speed:1",
+    "resolution:1",
+    "mode:light",
+  ]);
   expect(item("captions").querySelector(".value")?.textContent).toBe("Off");
   expect(item("captions").getAttribute("aria-label")).toBe("Captions: Off");
   expect(item("captions").getAttribute("title")).toBe("Captions: Off");
@@ -204,7 +212,15 @@ test("the captions off, small: 'Off' and 'Small' are checked, and the row says '
       settings: { ...page.ui.state.settings, captions: viewer({ on: true, size: "large" }) },
     });
   });
-  expect(checked()).toEqual(["show:on", "size:large", "colors:white-on-dark", "words:off", "speed:1", "mode:light"]);
+  expect(checked()).toEqual([
+    "show:on",
+    "size:large",
+    "colors:white-on-dark",
+    "words:off",
+    "speed:1",
+    "resolution:1",
+    "mode:light",
+  ]);
   expect(item("captions").querySelector(".value")?.textContent).toBe("On · Large");
   expect(item("captions").getAttribute("aria-label")).toBe("Captions: On · Large");
 });
@@ -289,7 +305,7 @@ test("the menu closed, open on its main panel, open on the Captions submenu, clo
 
 test("each row that opens a submenu is described by the note at the top of its submenu (#1266); the Narrator row has none", async () => {
   const { page } = await settingsPage(memory(), null);
-  const submenus = ["captions", "speed", "advanced", "words", "colors", "mix", "mode"] as const;
+  const submenus = ["captions", "speed", "advanced", "words", "colors", "mix", "resolution", "mode"] as const;
   // The list is each note of the strings.
   expect(submenus.toSorted()).toEqual(Object.keys(uiStrings("en").menu.notes).toSorted());
   for (const id of submenus) {

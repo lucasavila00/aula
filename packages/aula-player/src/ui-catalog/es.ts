@@ -63,6 +63,7 @@ export const SPANISH_CATALOG: UiCatalog = {
       words: "Resaltar la palabra hablada",
       colors: "Colores de los subtítulos",
       mix: "Música",
+      resolution: "Resolución",
       mode: "Apariencia",
     },
     notes: {
@@ -70,11 +71,13 @@ export const SPANISH_CATALOG: UiCatalog = {
         "Muestra u oculta los subtítulos en el video y define su tamaño. La tecla C también los muestra u oculta.",
       speed: "Qué tan rápido se reproduce el video. La voz mantiene el tono.",
       advanced:
-        "Ajustes que la mayoría de los espectadores no cambia: la apariencia de los subtítulos, la música y la página clara u oscura.",
+        "Ajustes que la mayoría de los espectadores no cambia: la apariencia de los subtítulos, la música, la resolución de la imagen y la página clara u oscura.",
       words:
         "Marca cada palabra en los subtítulos del video mientras el narrador la dice. La transcripción siempre la marca.",
       colors: "El color del texto de los subtítulos y de la caja detrás de él.",
       mix: "A qué distancia bajo la voz está la música de fondo y cuánto baja mientras el narrador habla o aparece una portada. Un cambio rehace el sonido.",
+      resolution:
+        "La nitidez de la imagen mientras el video se reproduce. Un número menor ayuda a una computadora lenta. Un video en pausa siempre se ve nítido.",
       mode: "Una página clara u oscura.",
     },
     groups: { show: "Mostrar", size: "Tamaño" },
@@ -95,6 +98,7 @@ export const SPANISH_CATALOG: UiCatalog = {
     autoValue: "Automático · {value}",
     resetVideo: "Automático: el valor del video ({value})",
     resetBrowser: "Automático: el modo del navegador ({value})",
+    resetComputer: "Automático: para esta computadora ({value})",
     rowValue: "{label}: {value}",
     level: "{value} LU bajo la voz",
     levelGroup: "Nivel",

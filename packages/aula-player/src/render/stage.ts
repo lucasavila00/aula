@@ -1,6 +1,6 @@
 // The stage: the canvas of the page that shows the video. The player never draws a shape on it. It draws the picture in
-// strips on one hidden canvas, and copies each strip to the stage before it draws the next one. Then it copies the
-// caption over them. So no canvas with shapes has more than `LIMITS.surfacePixels` pixels, at each size of the screen.
+// strips on one hidden canvas, and copies each strip to the stage before it draws the next one. So no canvas with shapes
+// has more than `LIMITS.surfacePixels` pixels, at each size of the screen.
 //
 // The light of the camera is on the stage, when all the strips are there: it draws only rectangles and copies of small
 // canvases. The zoomed display and the things in screen space come after it, in strips again.
@@ -41,14 +41,8 @@ export function hiddenCanvases(hidden: typeof hiddenCanvas): Tools<Path2D, Image
   return (canvas, width, height) => (made[canvas] ??= hidden())(width, height);
 }
 
-/** The picture of a caption, and its first row on the stage, in whole pixels. */
-interface CaptionPicture {
-  image: OffscreenCanvas;
-  top: number;
-}
-
-/** The painter of the stage: it paints one picture of the video, the bars of `fit` and the caption. `surfacePixels` is
- * the limit of a hidden canvas, which `hidden` makes. */
+/** The painter of the stage: it paints one picture of the video and the bars of `fit`. `surfacePixels` is the
+ * limit of a hidden canvas, which `hidden` makes. */
 export function stagePainter(
   surfacePixels: number,
   given: Omit<Tools<Path2D, Image>, "canvas">,
@@ -92,7 +86,6 @@ export function stagePainter(
     frame: FrameCommands,
     scene: PaintedScene<Path2D, Image>,
     fit: Fit,
-    caption: CaptionPicture | null | undefined,
   ): void => {
     const parts = partsOf(frame);
     if (parts == null) drawStrips(stage, frame, scene, fit, false);
@@ -102,7 +95,5 @@ export function stagePainter(
       if (parts.screen.length > 0) drawStrips(stage, parts.screen, scene, fit, true);
     }
     clearBars(stage, fit);
-    stage.globalAlpha = 1;
-    if (caption != null) stage.drawImage(caption.image, 0, caption.top);
   };
 }

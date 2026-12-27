@@ -8,14 +8,14 @@
 | --- | --- |
 | The sampler (Rust) | Gives the list of commands of one picture, in units of the scene |
 | The painter (`paint.ts`) | Draws one list on one canvas. It does not know that its canvas is a part of the picture. |
-| The stage (`stage.ts`) | Draws the list one time for each strip, on one hidden canvas. It copies each strip to the canvas of the page before it draws the next one. Then it copies the caption. |
+| The stage (`stage.ts`) | Draws the list one time for each strip, on one hidden canvas. It copies each strip to the canvas of the page before it draws the next one. |
 | The limits (`limits.ts`) | The one number, the same for each browser |
 
 The files are in [`packages/aula-player/src/render`](../../packages/aula-player/src/render).
 
 - The strips of a picture have the same number of rows, and each edge is on a whole pixel. So no line shows between two strips.
 - A picture of one strip uses the same path: one hidden canvas and one copy.
-- All strips, the copies and the caption are in one task. The browser never shows a part of a picture.
+- All strips and the copies are in one task. The browser never shows a part of a picture.
 - The stills, the thumbnails and the slides are not in strips: the painter draws them on their own canvas.
 
 ## Why

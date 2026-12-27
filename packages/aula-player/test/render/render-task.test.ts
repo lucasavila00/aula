@@ -179,7 +179,7 @@ async function paintWorker(scenes: Readonly<Record<number, SceneFile>>, width: n
     void taken?.later.then((prepared) => told.push(prepared == null ? name : `${name} ${JSON.stringify(prepared)}`));
     await settled();
   };
-  await send({ kind: "canvas", canvas: noPicture(), width, height }, "canvas");
+  await send({ kind: "canvas", canvas: noPicture(), width, height, share: 1 }, "canvas");
   return {
     jobs,
     closed,
@@ -244,19 +244,23 @@ test("a chapter that is dropped gives no notice, and its bitmaps are closed", as
   expect(worker.closed).toEqual(worker.jobs);
 });
 
-test("a larger canvas keeps the old bitmaps until the new ones are there, and a smaller one asks for none", async () => {
+test("a larger stage keeps the old bitmaps until the new ones are there; a smaller one, and a picture with a share of its pixels, ask for none", async () => {
   await using _run = await videoRun(await pageEngine());
   const worker = await paintWorker({ 1: photo }, 640, 360);
   await worker.add(0, 1);
   await worker.answer();
-  await worker.send({ kind: "size", width: 1280, height: 720 }, "larger");
+  await worker.send({ kind: "size", width: 640, height: 360, share: 0.5 }, "half");
+  await worker.send({ kind: "size", width: 640, height: 360, share: 1 }, "whole");
+  expect(worker.jobs).toHaveLength(1);
+  expect(worker.told).toContain("whole");
+  await worker.send({ kind: "size", width: 1280, height: 720, share: 1 }, "larger");
   expect(worker.jobs).toHaveLength(2);
   expect(worker.closed).toEqual([]);
   expect(worker.told).not.toContain("larger");
   await worker.answer();
   expect(worker.closed).toEqual([worker.jobs[0]]);
   expect(worker.told).toContain("larger");
-  await worker.send({ kind: "size", width: 320, height: 180 }, "smaller");
+  await worker.send({ kind: "size", width: 320, height: 180, share: 1 }, "smaller");
   expect(worker.jobs).toHaveLength(2);
   expect(worker.told).toContain("smaller");
 });

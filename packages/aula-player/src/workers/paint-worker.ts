@@ -23,6 +23,7 @@ const FUNCTIONS = {
   link: (_capabilities: Capabilities<PaintIo>, port: MessagePort): void => {
     bitmaps.resolve(bitmapsAt(port));
   },
+  caption: render.caption,
   open: saved.open,
   slide: render.slide,
   take: render.take,
