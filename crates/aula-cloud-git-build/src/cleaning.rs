@@ -3,7 +3,8 @@
 use std::sync::Arc;
 use std::time::{Duration, SystemTime};
 
-use aula_results::{Disk, clean, storage};
+use aula_results::folders;
+use cached_jobs::{Disk, clean};
 use tokio::task::{JoinHandle, spawn_blocking};
 use tokio::time::sleep;
 
@@ -18,9 +19,9 @@ pub fn start(server: &Arc<GitBuild>, every: Duration, now: fn() -> SystemTime) -
         let rounds = async {
             loop {
                 sleep(every).await;
-                let storage = storage(&server.install.cache, &server.settings.cache);
+                let folders = folders(&server.install.cache, &server.settings.cache);
                 let now = now();
-                let cleaned = spawn_blocking(move || clean(&storage, now, &Disk)).await;
+                let cleaned = spawn_blocking(move || clean(&folders, now, &Disk)).await;
                 if let Err(error) = cleaned.unwrap_or_else(|panic| Err(panic.to_string())) {
                     eprintln!("aula-cloud error: the cleaning of the asset cache: {error}");
                 }

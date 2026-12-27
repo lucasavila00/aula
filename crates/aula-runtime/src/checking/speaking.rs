@@ -18,14 +18,15 @@ use aula_narration::script::Cue;
 use aula_narration::speech::warped;
 use aula_narration::stored::{bytes, speech_wav};
 use aula_site::catalog::{cloud_voices, default_voice, needs_speech_server, not_on_server};
+use cached_jobs::{Claim, Making, claim, free};
 use tokio::time::sleep;
 
 use super::{Checking, Written};
 use crate::Files;
 use crate::chapters::Failed;
+use crate::files::of_results;
 use crate::host::Failure;
 use crate::order::{Layer, Order};
-use crate::results::{Claim, Making, claim, free};
 use crate::run::State;
 use crate::runner::{in_order, joined};
 use crate::speech_server::{Answer, Later, SpeechServer, Turn};
@@ -194,13 +195,13 @@ impl Checking {
         let path = cache.folder.join(hash);
         let (turn, making) = loop {
             let turn = server.turn().await?;
-            match claim(&cache.files, &path)? {
+            match claim(&of_results(&cache.files), &path).map_err(Failure::from)? {
                 Claim::Here(_) => return Ok(()),
                 Claim::Own(making) => break (turn, making),
                 // The other sentences do not wait for it.
                 Claim::Taken => {
                     drop(turn);
-                    free(&cache.files, &path).await?;
+                    free(&of_results(&cache.files), &path).await.map_err(Failure::from)?;
                 }
             }
         };
@@ -244,7 +245,7 @@ impl Asked {
         };
         let own = self.narrator.sentence(self.order, sentence).await?;
         let speech = warped(&speech_wav(&sound)?, &sentence.plain, &own)?;
-        self.making.keep(&bytes(&speech))?;
+        self.making.keep(&bytes(&speech)).map_err(Failure::from)?;
         // The sentence has its turn until its speech is there.
         drop(self.turn);
         Ok(None)
@@ -260,7 +261,8 @@ mod tests {
     use std::fs::{self, File, FileTimes};
     use std::time::{Duration, SystemTime};
 
-    use aula_results::{BUILT_IN, clean, storage};
+    use aula_results::{BUILT_IN, folders};
+    use cached_jobs::clean;
 
     use super::*;
     use crate::Disk;
@@ -278,7 +280,7 @@ mod tests {
         let cache = SpeechCache { files: Arc::new(Disk::default()), folder };
         assert!(cache.has("found").unwrap());
         assert!(!cache.has("none").unwrap());
-        clean(&storage(asset_cache.path(), &BUILT_IN), SystemTime::now(), &aula_results::Disk)
+        clean(&folders(asset_cache.path(), &BUILT_IN), SystemTime::now(), &cached_jobs::Disk)
             .unwrap();
         assert!(cache.folder.join("found").exists());
         assert!(!cache.folder.join("other").exists());

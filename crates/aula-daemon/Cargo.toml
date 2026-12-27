@@ -15,6 +15,7 @@ aula-daemon-contract.workspace = true
 aula-machine.workspace = true
 aula-results.workspace = true
 aula-runtime.workspace = true
+cached-jobs.workspace = true
 nix = { version = "0.32", default-features = false, features = ["socket"] }
 rustix = { version = "1", features = ["fs", "process"] }
 serde = { version = "1", features = ["derive"] }

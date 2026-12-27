@@ -9,7 +9,8 @@ use std::num::NonZeroU32;
 use std::path::{Path, PathBuf};
 
 use aula_contract::{MaxMemoryGigabytes, settings_file};
-use aula_results::{CacheLimits, FolderLimit};
+use aula_results::CacheLimits;
+use cached_jobs::FolderLimit;
 use serde::Deserialize;
 
 /// `limits.maxMemoryGigabytes` on a computer whose person gives none, in bytes.

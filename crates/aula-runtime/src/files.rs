@@ -2,12 +2,14 @@
 //! a program of the person has it, and `Folders` is some folders and nothing else.
 #![expect(clippy::missing_errors_doc, reason = "each error is that of the system")]
 
-use std::fs::{File, TryLockError};
+use std::fs::File;
 use std::io::{self, ErrorKind, Read, Write};
 use std::os::unix::fs::{DirBuilderExt, MetadataExt, OpenOptionsExt};
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use std::time::{Duration, SystemTime};
 
+use cached_jobs::{ResultFiles, take_lock};
 use cap_std::ambient_authority;
 use cap_std::fs::Dir;
 
@@ -45,6 +47,32 @@ pub trait Files: Send + Sync {
     fn real(&self, path: &Path) -> io::Result<PathBuf>;
 }
 
+/// The files of a run, for the lock of a kept result.
+struct FilesOfResults(Arc<dyn Files>);
+
+impl ResultFiles for FilesOfResults {
+    fn read(&self, path: &Path) -> io::Result<Vec<u8>> {
+        self.0.read(path)
+    }
+    fn make_folder(&self, path: &Path) -> io::Result<()> {
+        self.0.make_folder(path)
+    }
+    fn lock(&self, path: &Path) -> io::Result<Option<File>> {
+        self.0.lock(path)
+    }
+    fn rename(&self, from: &Path, to: &Path) -> io::Result<()> {
+        self.0.rename(from, to)
+    }
+    fn remove_file(&self, path: &Path) -> io::Result<()> {
+        self.0.remove_file(path)
+    }
+}
+
+/// `files`, as `cached-jobs` uses them.
+pub fn of_results(files: &Arc<dyn Files>) -> Arc<dyn ResultFiles> {
+    Arc::new(FilesOfResults(Arc::clone(files)))
+}
+
 /// What is at a path.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Kind {
@@ -63,21 +91,6 @@ impl Kind {
             (false, true) => Self::Folder,
             (false, false) => Self::File,
         }
-    }
-}
-
-/// Takes the lock of `file`. `at` gives the number of the disk and the number of the file at its path.
-fn locked(file: File, at: impl FnOnce() -> io::Result<(u64, u64)>) -> io::Result<Option<File>> {
-    match file.try_lock() {
-        Ok(()) => {}
-        Err(TryLockError::WouldBlock) => return Ok(None),
-        Err(TryLockError::Error(error)) => return Err(error),
-    }
-    // The one that had the lock can have given the file its final name, and another one can have a new file at this path.
-    let own = file.metadata()?;
-    match at() {
-        Err(error) if error.kind() == ErrorKind::NotFound => Ok(None),
-        at => Ok((at? == (own.dev(), own.ino())).then_some(file)),
     }
 }
 
@@ -162,7 +175,7 @@ impl Files for Disk {
     fn lock(&self, path: &Path) -> io::Result<Option<File>> {
         let mut open = std::fs::OpenOptions::new();
         open.write(true).create(true).truncate(false).mode(0o666 & !self.umask);
-        locked(open.open(path)?, || path.metadata().map(|at| (at.dev(), at.ino())))
+        take_lock(open.open(path)?, || path.metadata().map(|at| (at.dev(), at.ino())))
     }
     fn real(&self, path: &Path) -> io::Result<PathBuf> {
         path.canonicalize()
@@ -306,7 +319,7 @@ impl Files for Folders {
         let (folder, path) = self.change_in(path)?;
         let mut open = cap_std::fs::OpenOptions::new();
         let file = folder.open_with(path, open.write(true).create(true).truncate(false))?;
-        locked(file.into_std(), || {
+        take_lock(file.into_std(), || {
             let at = folder.metadata(path)?;
             Ok((cap_std::fs::MetadataExt::dev(&at), cap_std::fs::MetadataExt::ino(&at)))
         })
@@ -315,5 +328,30 @@ impl Files for Folders {
         let (root, path) = self.find(path)?;
         let real = root.folder.canonicalize(path)?;
         Ok(if real == Path::new(".") { root.path.clone() } else { root.path.join(real) })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use cached_jobs::{Claim, claim};
+
+    use super::*;
+
+    /// Two owners of the files open them each for itself, as two programs do.
+    #[test]
+    fn a_result_has_one_lock_on_the_disk_and_in_open_folders() {
+        let folder = tempfile::tempdir().unwrap();
+        let root = folder.path().canonicalize().unwrap();
+        let disk = || Arc::new(Disk::default()) as Arc<dyn Files>;
+        let folders = || Arc::new(Folders::open([&root]).unwrap()) as Arc<dyn Files>;
+        for (name, files) in [("disk", &disk as &dyn Fn() -> _), ("folders", &folders)] {
+            let path = root.join(name).join("a");
+            let (one, other) = (of_results(&files()), of_results(&files()));
+            let Claim::Own(making) = claim(&one, &path).unwrap() else { panic!("no one has it") };
+            assert!(matches!(claim(&other, &path).unwrap(), Claim::Taken));
+            making.keep(b"a").unwrap();
+            assert!(matches!(claim(&other, &path).unwrap(), Claim::Here(bytes) if bytes == b"a"));
+            assert_eq!(std::fs::read_dir(root.join(name)).unwrap().count(), 1);
+        }
     }
 }
