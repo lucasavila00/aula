@@ -27,6 +27,9 @@ pub enum Cause {
     Moved,
     /// A person or an agent asks for the build.
     Retried,
+    /// The bucket lost the site of the build before it. No person asks: it does not count for the hour of the person of
+    /// that build, and it is not in the activity.
+    Repaired,
 }
 
 /// A build to run.
@@ -79,7 +82,7 @@ pub async fn start(
 }
 
 /// Writes the rows of the build, when it is the next build of its commit and each other one is ended. Over the
-/// hourly limit `most` of the person, it ends as refused. `None`: the build has no rows. `subject` is the first
+/// hourly limit `most` of the person who asks, it ends as refused. `None`: the build has no rows. `subject` is the first
 /// line of the message of the commit.
 pub async fn insert(
     bucket: &Bucket,
@@ -92,7 +95,8 @@ pub async fn insert(
 ) -> Result<Option<Queued>, Failure> {
     let id = order.id();
     let (commit, platform) = (order.commit.as_str(), by.column());
-    let refused = over_limit(change, by.person, most).await?;
+    let by_queue = cause == Cause::Repaired;
+    let refused = if by_queue { None } else { over_limit(change, by.person, most).await? };
     let state = if refused.is_some() { "refused" } else { "queued" };
     let error = refused.as_ref().map(ToString::to_string);
     let error = error.as_deref().and_then(|error| error.lines().next());
@@ -108,9 +112,9 @@ pub async fn insert(
         None => None,
     };
     let inserted = sqlx::query!(
-        r#"INSERT INTO jobs (id, kind, project, asked_by, platform, state, error, created_at, queued_at, ended_at)
+        r#"INSERT INTO jobs (id, kind, project, asked_by, platform, state, error, created_at, queued_at, ended_at, by_queue)
            SELECT $1, $2, $3, $4, $5, $6, $7, now(),
-             CASE $6 WHEN 'queued' THEN now() END, CASE $6 WHEN 'refused' THEN now() END
+             CASE $6 WHEN 'queued' THEN now() END, CASE $6 WHEN 'refused' THEN now() END, $10
            WHERE $9 = 1 + (SELECT COALESCE(MAX(n), 0) FROM builds JOIN jobs ON jobs.id = job
                WHERE project = $3 AND "commit" = $8)
              AND NOT EXISTS (SELECT 1 FROM builds JOIN jobs ON jobs.id = job
@@ -125,6 +129,7 @@ pub async fn insert(
         error,
         commit,
         order.n,
+        by_queue,
     )
     .execute(&mut *change)
     .await?;
@@ -145,17 +150,20 @@ pub async fn insert(
     .await?;
     let draft = Draft::of(&mut *change, &order.project, &order.branch).await?;
     let action = match cause {
-        Cause::Retried => Action::BuildRetried(draft),
-        Cause::Created => Action::DraftCreated(draft),
-        Cause::Moved => Action::DraftPushed(draft),
+        Cause::Retried => Some(Action::BuildRetried(draft)),
+        Cause::Created => Some(Action::DraftCreated(draft)),
+        Cause::Moved => Some(Action::DraftPushed(draft)),
+        Cause::Repaired => None,
     };
-    record(change, by, &action).await?;
+    if let Some(action) = action {
+        record(change, by, &action).await?;
+    }
     log::write(change, &id, log.news().lines()).await?;
     Ok(Some(refused.map_or(Queued::Waits, Queued::Refused)))
 }
 
 /// Why the person `person` can start no build now, if they started `most` builds in this hour. A build that
-/// the queue made does not count.
+/// the server made does not count.
 async fn over_limit(
     change: &mut PgConnection,
     person: &PersonId,

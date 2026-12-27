@@ -6,7 +6,7 @@
 //!
 //! 1. The engine shapes the words of the captions of a video (`shape`, `Outlines`): each outline of
 //!    a glyph one time, and for each word its width, the gap to the next word and the places of its
-//!    glyphs. This is data of the timeline of the video (`docs/contracts/build-play.md`).
+//!    glyphs. The times of a saved video have this data. `Outlines` has its form.
 //! 2. `picture` draws a block from this data: the box, the size, the colours, the word that is
 //!    spoken, and new lines on a small player. It uses no font and no text shaper, so the sampler
 //!    has neither.
