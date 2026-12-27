@@ -560,6 +560,7 @@ function redCanvas() {
     strokeStyle: "",
     globalAlpha: 1,
     globalCompositeOperation: "source-over",
+    imageSmoothingEnabled: true,
     imageSmoothingQuality: "low",
     lineWidth: 1,
     lineCap: "butt",

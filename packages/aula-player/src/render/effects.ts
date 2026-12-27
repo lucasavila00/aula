@@ -1,15 +1,14 @@
-// The effects on a picture that is on a canvas: `blur`, `softMask` and `mix`. The export does the same steps on the
-// bytes of the picture (crates/aula-render/src/effects.rs), so the two have the same picture: a change here is a change
-// there.
+// The effects on a picture that is on a canvas: `focus` blurs it and `light` darkens it, each where its mask is 0, and
+// `lay` puts the blurred picture over it. The export does the same steps (crates/aula-render/src/effects.rs): a change
+// here is a change there.
 //
-// A blur and a mask are small: a pixel of them covers `1 << halvings` pixels of the picture on each axis. A half of a
-// picture with `imageSmoothingQuality = "low"` is the mean of 2 × 2 pixels in each browser, and the way back is a
-// straight line between two pixels. The blur runs on the small picture, in passes: a pass is the mean of the picture
-// moved a little to one side and to the other side, so a flat colour stays the same colour. There is no `filter`: Safari
-// does not have it.
+// It is the blur of a game: a small copy of the picture gets smaller, soft, and larger again. A blur has no detail, so
+// all the work is on canvases of about 480×270 pixels, at each size of the screen. The large picture is read by two
+// draws, and written one time for all the effects together. A mask changes nothing outside a box around its areas. A
+// light alone is one flat colour there, and it reads and stretches nothing.
 //
-// The canvas of the picture gets only copies of small canvases. No shape is drawn on it, so it can be as large as the
-// screen (docs/adr/68-the-picture-is-drawn-in-strips.md).
+// There is no `filter`: Safari does not have it. The canvas of the picture gets only rectangles and copies of another
+// canvas. No shape is drawn on it, so it can be as large as the screen (docs/adr/68-the-picture-is-drawn-in-strips.md).
 
 import type { ContextLike, PathLike, Scratch } from "./paint.ts";
 
@@ -17,195 +16,311 @@ import type { ContextLike, PathLike, Scratch } from "./paint.ts";
 export const CANVAS = {
   /** The levels of the pictures are blended on it. */
   BLEND: 0,
-  /** The mask of an effect with two or more areas. */
+  /** The mask of an effect, and one area of it. */
   MASK: 1,
-  /** One area of a mask, before its sum, and the canvas of its passes. */
   AREA: 2,
-  AREA_PASS: 3,
-  /** What an effect puts over the picture, with the mask taken away. */
-  OVER: 4,
-  /** The small copies of the picture: one for each halving, from this number on. The last one is of the passes. */
-  SMALL: 5,
+  /** The light over the picture. */
+  LIGHT: 3,
+  /** What goes over the picture, at two times the small size. */
+  MIDDLE: 4,
+  /** The small blurred copy of the picture, and then the light on it. */
+  BLURRED: 5,
+  /** Half the small copy, and a pass on it. */
+  HALF: 6,
+  PASSED: 7,
+  /** The smaller copies of a mask: each has half the size of the one before it. */
+  LEVELS: 8,
 } as const;
+
+/** The rows of a small copy, about: the width and the height are a multiple of `BLOCK`. */
+const ROWS = 270;
+
+/** A box in a small copy starts and ends at a multiple of this, so its halves have no part of a pixel. */
+const BLOCK = 16;
+
+/** The variance of a small copy that is large again, in pixels of the small copy. */
+const OWN = 0.3;
+
+/** The variance of the step to half the small size and back, and that of the two passes on it with a reach of 1. */
+const HALF = 2.6;
+const PASSES = 8;
+
+/** A width and a height, in pixels. */
+type Size = readonly [number, number];
+
+/** The left, the top, the width and the height, in pixels. */
+export type Box = readonly [number, number, number, number];
 
 type Canvases<P extends PathLike, I> = (canvas: number, width: number, height: number) => Scratch<P, I>;
 
-/** The most halvings. */
-const HALVINGS = 5;
-/** The pixels of a small mask around the picture: an area goes on outside the picture, and its soft edge too. */
-const MARGIN = 16;
-/** The part of the variance of a blur that each pass has, on each axis. */
-const PASSES = [0.125, 0.25, 0.625] as const;
+/** A picture that the effects change: its canvases, the size of the picture, and that of its small copy. */
+export interface Effects<P extends PathLike, I> {
+  canvases: Canvases<P, I>;
+  width: number;
+  height: number;
+  small: Size;
+}
+
+/** The effects of a picture of `width`×`height` pixels, in which the frame of the video has `rows` rows. */
+export function effectsOf<P extends PathLike, I>(
+  canvases: Canvases<P, I>,
+  width: number,
+  height: number,
+  rows: number,
+): Effects<P, I> {
+  const small = (size: number): number => BLOCK * Math.ceil((size * ROWS) / rows / BLOCK);
+  return { canvases, width, height, small: [small(width), small(height)] };
+}
 
 /** One shape of a mask: `fill` fills it on a context that has `transform`, its own pixels to those of the picture. */
 export interface SoftArea<P extends PathLike, I> {
   transform: [number, number, number, number, number, number];
-  /** The width of the soft edge, in pixels. */
+  /** The box around the shape, in the pixels of the picture. */
+  box: Box;
+  /** The width of the soft edge, in pixels of the picture. */
   softEdge: number;
   /** How much of the mask it is. */
   share: number;
   fill: (context: ContextLike<P, I>) => void;
 }
 
-/** A small picture, or a small mask with its margin. */
-interface Small<P extends PathLike, I> {
-  on: Scratch<P, I>;
-  width: number;
-  height: number;
-  halvings: number;
+/** A mask: an opacity in `box`, in pixels of the small copy. It is 0 around the box. */
+export interface Mask<I> {
+  image: I;
+  box: Box;
 }
 
-/** The halvings before a blur of `size`: it is then 1.5 to 3 pixels of the small picture. */
-const halvingsOf = (size: number): number =>
-  Math.min(Math.max(Math.floor(Math.log2(Math.max(size, 1) / 1.5)), 1), HALVINGS);
+const clamp = (x: number): number => Math.min(Math.max(x, 0), 1);
 
-/** The variance that `halvings` and the way back give, in the pixels of the picture. */
-function ownVariance(halvings: number): number {
-  const area = 4 ** halvings;
-  return (area - 1) / 12 + area / 6;
-}
+const whole = ([width, height]: Size): Box => [0, 0, width, height];
 
-/** How much of a blur of `size` shows: a size below the least one shows only a part of it. */
-export const blurShare = (size: number): number => Math.min((size * size) / ownVariance(1), 1);
+const times = ([x, y, width, height]: Box, by: number): Box => [x * by, y * by, width * by, height * by];
 
-/** How far the pass with `part` of the variance moves the small picture to each side, for a blur of `size` after
- * `halvings`. A move by a part of a pixel is a mix of two pixels, so a move by `n + rest` has the variance
- * `n² + (2 n + 1) rest`. */
-function moveOf(part: number, size: number, halvings: number): number {
-  const variance = (part * Math.max(size * size - ownVariance(halvings), 0)) / 4 ** halvings;
-  const whole = Math.floor(Math.sqrt(variance));
-  return whole + (variance - whole * whole) / (2 * whole + 1);
-}
+/** `box` with `BORDER` pixels more on each side: the browser smooths the edge of a copy, and the edge is then outside. */
+const BORDER = 2;
+const bordered = ([x, y, width, height]: Box): Box => [x - BORDER, y - BORDER, width + 2 * BORDER, height + 2 * BORDER];
 
-/** Makes `context` ready for copies of canvases. */
-function copies<P extends PathLike, I>(context: ContextLike<P, I>): void {
-  context.setTransform(1, 0, 0, 1, 0, 0);
-  context.globalAlpha = 1;
-  context.globalCompositeOperation = "source-over";
-  context.imageSmoothingQuality = "low";
-}
-
-/** Blurs `small` with the passes, on the canvas `other` in turn. `opaque`: a picture with no opacity. Its edges stay
- * as they are. */
-function passes<P extends PathLike, I>(
-  canvases: Canvases<P, I>,
-  small: Small<P, I>,
-  other: number,
-  size: number,
-  opaque: boolean,
-): Small<P, I> {
-  const { width, height, halvings } = small;
-  let from = small.on;
-  let to = canvases(other, width, height);
-  for (const down of [0, 1]) {
-    for (const part of PASSES) {
-      const move = moveOf(part, size, halvings);
-      if (move <= 1 / 512) continue;
-      const { context } = to;
-      copies(context);
-      if (opaque) {
-        context.drawImage(from.image, 0, 0, width, height);
-        context.drawImage(from.image, down === 0 ? -move : 0, down === 0 ? 0 : -move, width, height);
-      } else {
-        context.clearRect(0, 0, width, height);
-        context.globalCompositeOperation = "lighter";
-        context.globalAlpha = 0.5;
-        context.drawImage(from.image, down === 0 ? -move : 0, down === 0 ? 0 : -move, width, height);
-      }
-      context.globalAlpha = 0.5;
-      context.drawImage(from.image, down === 0 ? move : 0, down === 0 ? 0 : move, width, height);
-      [from, to] = [to, from];
-    }
-  }
-  return { on: from, width, height, halvings };
-}
-
-/** A small copy of `picture`, `width`×`height` pixels, with a blur of the standard deviation `size` in pixels. */
-export function blur<P extends PathLike, I>(
-  canvases: Canvases<P, I>,
-  picture: I,
-  width: number,
-  height: number,
-  size: number,
-): Small<P, I> {
-  const halvings = halvingsOf(size);
-  let from = picture;
-  let [w, h] = [width, height];
-  let on: Scratch<P, I> | null | undefined;
-  for (let k = 0; k < halvings; k++) {
-    const [toWidth, toHeight] = [Math.ceil(w / 2), Math.ceil(h / 2)];
-    on = canvases(CANVAS.SMALL + k, toWidth, toHeight);
-    copies(on.context);
-    // The last pixel covers half a pixel more when the size is odd: a copy that is a little too large is below it.
-    if (w % 2 === 1 || h % 2 === 1) on.context.drawImage(from, 0, 0, w, h, 0, 0, toWidth, toHeight);
-    on.context.drawImage(from, 0, 0, w, h, 0, 0, w / 2, h / 2);
-    from = on.image;
-    [w, h] = [toWidth, toHeight];
-  }
-  if (on == null) throw new Error("a blur has one halving or more");
-  return passes(canvases, { on, width: w, height: h, halvings }, CANVAS.SMALL + HALVINGS, size, true);
-}
-
-/** The mask of a picture of `width`×`height`: the sum of `areas`, each with its soft edge, as an opacity. */
-export function softMask<P extends PathLike, I>(
-  canvases: Canvases<P, I>,
-  areas: readonly SoftArea<P, I>[],
-  width: number,
-  height: number,
-): Small<P, I> {
-  // The outline is in the middle of the edge, which is 4 standard deviations.
-  const halvings = halvingsOf(Math.min(...areas.map((area) => area.softEdge / 4)));
-  const scale = 2 ** halvings;
-  const w = Math.ceil(width / scale) + 2 * MARGIN;
-  const h = Math.ceil(height / scale) + 2 * MARGIN;
-  const one = (area: SoftArea<P, I>): Small<P, I> => {
-    const on = canvases(CANVAS.AREA, w, h);
-    const { context } = on;
-    copies(context);
-    context.clearRect(0, 0, w, h);
-    const [a, b, c, d, e, f] = area.transform;
-    context.setTransform(a / scale, b / scale, c / scale, d / scale, e / scale + MARGIN, f / scale + MARGIN);
-    context.fillStyle = "#fff";
-    area.fill(context);
-    return passes(canvases, { on, width: w, height: h, halvings }, CANVAS.AREA_PASS, area.softEdge / 4, false);
-  };
-  const [first] = areas;
-  if (areas.length === 1 && first != null) return one(first);
-  const on = canvases(CANVAS.MASK, w, h);
-  copies(on.context);
-  on.context.clearRect(0, 0, w, h);
-  for (const area of areas) {
-    const made = one(area);
-    on.context.globalCompositeOperation = "lighter";
-    on.context.globalAlpha = area.share;
-    on.context.drawImage(made.on.image, 0, 0, w, h);
-  }
-  return { on, width: w, height: h, halvings };
-}
-
-/** Mixes `over` (a colour, or a blurred copy) over the `context` of a picture: `strength` of it where `mask` is 0, and
- * none where it is 1. */
-export function mix<P extends PathLike, I>(
-  canvases: Canvases<P, I>,
+/** Draws the box `from` of `image` on the box `onto` of `context`, with `alpha`. */
+function put<P extends PathLike, I>(
   context: ContextLike<P, I>,
-  over: string | Small<P, I>,
-  mask: Small<P, I>,
-  strength: number,
+  image: I,
+  from: Box,
+  onto: Box,
+  alpha: number,
+  operation: GlobalCompositeOperation,
 ): void {
-  const halvings = typeof over === "string" ? mask.halvings : over.halvings;
-  const width = typeof over === "string" ? mask.width - 2 * MARGIN : over.width;
-  const height = typeof over === "string" ? mask.height - 2 * MARGIN : over.height;
-  const on = canvases(CANVAS.OVER, width, height);
-  copies(on.context);
-  if (typeof over === "string") {
-    on.context.fillStyle = over;
-    on.context.fillRect(0, 0, width, height);
-  } else on.context.drawImage(over.on.image, 0, 0, width, height);
-  on.context.globalCompositeOperation = "destination-out";
-  // The pixels of the mask, in pixels of `over`.
-  const scale = 2 ** (mask.halvings - halvings);
-  on.context.drawImage(mask.on.image, -MARGIN * scale, -MARGIN * scale, mask.width * scale, mask.height * scale);
-  copies(context);
-  context.globalAlpha = strength;
-  context.drawImage(on.image, 0, 0, width * 2 ** halvings, height * 2 ** halvings);
+  context.setTransform(1, 0, 0, 1, 0, 0);
+  context.globalAlpha = alpha;
+  context.globalCompositeOperation = operation;
+  context.imageSmoothingQuality = "low";
+  context.drawImage(image, ...from, ...onto);
+}
+
+/** Fills the box of `context` with `color`. */
+function flat<P extends PathLike, I>(context: ContextLike<P, I>, color: string, box: Box, alpha: number): void {
+  context.setTransform(1, 0, 0, 1, 0, 0);
+  context.globalAlpha = alpha;
+  context.globalCompositeOperation = "source-over";
+  context.fillStyle = color;
+  context.fillRect(...box);
+}
+
+/** Fills all of a canvas of the size `size` with `color`, but not its box. */
+function around<P extends PathLike, I>(
+  context: ContextLike<P, I>,
+  color: string,
+  [width, height]: Size,
+  [x, y, w, h]: Box,
+  alpha: number,
+): void {
+  flat(context, color, [0, 0, width, y], alpha);
+  flat(context, color, [0, y + h, width, height - y - h], alpha);
+  flat(context, color, [0, y, x, h], alpha);
+  flat(context, color, [x + w, y, width - x - w, h], alpha);
+}
+
+/** Makes `to` the mean of two copies of `image`: one moved by `x` and `y` pixels of `to`, and one to the other side.
+ * One copy has only 4 pixels of a larger picture for each new one, and a thin line would then flicker when it moves. */
+function mean<P extends PathLike, I>(
+  { context }: Scratch<P, I>,
+  image: I,
+  source: Size,
+  [width, height]: Size,
+  x: number,
+  y: number,
+): void {
+  put(context, image, whole(source), [x, y, width, height], 1, "copy");
+  put(context, image, whole(source), [-x, -y, width, height], 0.5, "source-over");
+  // The moved copies do not cover the borders: there, the copy that is not moved is under them.
+  const [across, down] = [source[0] / width, source[1] / height];
+  const borders: Box[] = [
+    [0, 0, width, 2],
+    [0, height - 2, width, 2],
+    [0, 0, 2, height],
+    [width - 2, 0, 2, height],
+  ];
+  for (const border of borders) {
+    const [left, top, w, h] = border;
+    put(context, image, [left * across, top * down, w * across, h * down], border, 1, "destination-over");
+  }
+}
+
+/** Blurs the picture `picture` where `mask` is 0, with the standard deviation `size`, in pixels of the picture. The
+ * result is not yet over the picture: see `lay`. */
+export function focus<P extends PathLike, I>(effects: Effects<P, I>, picture: I, mask: Mask<I>, size: number): void {
+  const { canvases, width, height, small } = effects;
+  const [w, h] = small;
+  const half: Size = [w / 2, h / 2];
+  const copy = canvases(CANVAS.BLURRED, ...small);
+  const smaller = canvases(CANVAS.HALF, ...half);
+  const passed = canvases(CANVAS.PASSED, ...half);
+  // Each mean is across the other diagonal, so the blur is as wide in each direction.
+  mean(copy, picture, [width, height], small, -h / height, -h / height);
+  mean(smaller, copy.image, small, half, 0.5, -0.5);
+  const variance = ((size * h) / height) ** 2;
+  const left = variance - OWN;
+  // The reach of the passes gives the size of the blur, and a part of the way back gives a smaller one.
+  const reach = clamp((left - HALF) / PASSES);
+  mean(passed, smaller.image, half, half, -reach, -reach);
+  mean(smaller, passed.image, half, half, reach, -reach);
+  const part = clamp(left / HALF) / 2;
+  put(copy.context, smaller.image, whole(half), [-1, -1, w, h], part / (1 - part), "source-over");
+  put(copy.context, smaller.image, whole(half), [1, 1, w, h], part, "source-over");
+  // A size below that of the small copy shows only a part of it.
+  copy.context.setTransform(1, 0, 0, 1, 0, 0);
+  copy.context.globalAlpha = 1 - clamp(variance / OWN);
+  copy.context.globalCompositeOperation = "destination-out";
+  copy.context.fillRect(0, 0, w, h);
+  put(copy.context, mask.image, mask.box, mask.box, 1, "destination-out");
+}
+
+/** Puts `strength` of `color` over the picture where `mask` is 0. With `blurred`, it goes over the `focus`, and `lay` puts
+ * the two over the picture. */
+export function light<P extends PathLike, I>(
+  effects: Effects<P, I>,
+  picture: ContextLike<P, I>,
+  mask: Mask<I>,
+  color: string,
+  strength: number,
+  blurred: boolean,
+): void {
+  const { canvases, width, height, small } = effects;
+  const { box } = mask;
+  const part = canvases(CANVAS.LIGHT, ...small);
+  part.context.setTransform(1, 0, 0, 1, 0, 0);
+  part.context.clearRect(...bordered(box));
+  flat(part.context, color, bordered(box), strength);
+  put(part.context, mask.image, box, box, 1, "destination-out");
+  if (blurred) {
+    const { context } = canvases(CANVAS.BLURRED, ...small);
+    around(context, color, small, box, strength);
+    put(context, part.image, box, box, 1, "source-over");
+  } else {
+    around(picture, color, [width, height], pixelsOf(effects, box), strength);
+    stretch(effects, picture, part.image, box);
+  }
+}
+
+/** Lays the `focus`, and the `light` on it, over `picture`. */
+export function lay<P extends PathLike, I>(effects: Effects<P, I>, picture: ContextLike<P, I>): void {
+  const { canvases, small } = effects;
+  stretch(effects, picture, canvases(CANVAS.BLURRED, ...small).image, whole(small));
+}
+
+/** A box of the small copy in whole pixels of the picture. */
+function pixelsOf<P extends PathLike, I>({ width, height, small }: Effects<P, I>, [x, y, w, h]: Box): Box {
+  const [across, down] = [width / small[0], height / small[1]];
+  const [left, top] = [Math.round(x * across), Math.round(y * down)];
+  return [left, top, Math.round((x + w) * across) - left, Math.round((y + h) * down) - top];
+}
+
+/** Draws the box of `image`, a small copy, over `picture`. The smooth step ends at two times the small size, and each
+ * pixel of it is then a square: nobody sees it in a soft picture, and it takes a third of the time with no graphics
+ * card. */
+function stretch<P extends PathLike, I>(effects: Effects<P, I>, picture: ContextLike<P, I>, image: I, box: Box): void {
+  const { canvases, width, height, small } = effects;
+  const middle = canvases(CANVAS.MIDDLE, 2 * small[0], 2 * small[1]);
+  const large = times(bordered(box), 2);
+  middle.context.setTransform(1, 0, 0, 1, 0, 0);
+  middle.context.clearRect(...large);
+  put(middle.context, image, bordered(box), large, 1, "source-over");
+  const onto = pixelsOf(effects, box);
+  const [across, down] = [(2 * small[0]) / width, (2 * small[1]) / height];
+  const from: Box = [onto[0] * across, onto[1] * down, onto[2] * across, onto[3] * down];
+  picture.imageSmoothingEnabled = false;
+  put(picture, middle.image, from, onto, 1, "source-over");
+  picture.imageSmoothingEnabled = true;
+}
+
+/** Makes the box of the mask `from` soft by the variance `left`, in its pixels: it gets half the size, and then its own
+ * size again. The next step does the same with the half. */
+function soften<P extends PathLike, I>(
+  effects: Effects<P, I>,
+  from: Scratch<P, I>,
+  box: Box,
+  level: number,
+  left: number,
+): void {
+  if (left <= 0) return;
+  const { canvases, small } = effects;
+  const side = (size: number): number => Math.ceil(size / 2 ** (level + 1));
+  const to = canvases(CANVAS.LEVELS + level, side(small[0]), side(small[1]));
+  const half = times(box, 0.5);
+  to.context.setTransform(1, 0, 0, 1, 0, 0);
+  to.context.clearRect(...half);
+  put(to.context, from.image, box, half, 1, "source-over");
+  soften(effects, to, half, level + 1, (left - 1) / 4);
+  // The sum of the two parts: `source-over` is not a sum when there is an opacity.
+  const part = Math.min(left, 1);
+  from.context.globalAlpha = part;
+  from.context.globalCompositeOperation = "destination-out";
+  from.context.fillRect(...box);
+  put(from.context, to.image, half, box, part, "lighter");
+}
+
+/** The start and the length of a side of the box of a mask that has `from` to `to`, in a small copy of `most` pixels. */
+function sideOf(from: number, to: number, most: number): readonly [number, number] {
+  const start = Math.min(Math.max(BLOCK * Math.floor(from / BLOCK), 0), most);
+  return [start, Math.min(Math.max(BLOCK * Math.ceil(to / BLOCK), start), most) - start];
+}
+
+/** The mask with the sum of `areas`, each with its soft edge. */
+export function softMask<P extends PathLike, I>(effects: Effects<P, I>, areas: readonly SoftArea<P, I>[]): Mask<I> {
+  const { canvases, width, height, small } = effects;
+  const [across, down] = [small[0] / width, small[1] / height];
+  // The soft edge ends before its own width from the outline. The smaller copies need some pixels more.
+  const more = ({ softEdge }: SoftArea<P, I>): number => softEdge * down + 4;
+  const [left, w] = sideOf(
+    Math.min(...areas.map((area) => area.box[0] * across - more(area))),
+    Math.max(...areas.map((area) => (area.box[0] + area.box[2]) * across + more(area))),
+    small[0],
+  );
+  const [top, h] = sideOf(
+    Math.min(...areas.map((area) => area.box[1] * down - more(area))),
+    Math.max(...areas.map((area) => (area.box[1] + area.box[3]) * down + more(area))),
+    small[1],
+  );
+  const box: Box = [left, top, w, h];
+  const mask = canvases(CANVAS.MASK, ...small);
+  mask.context.setTransform(1, 0, 0, 1, 0, 0);
+  mask.context.clearRect(...box);
+  // A shape out of the picture has no pixel in it, and a copy of no pixel is an error.
+  if (w === 0 || h === 0) return { image: mask.image, box };
+  for (const { transform, softEdge, share, fill } of areas) {
+    const area = canvases(CANVAS.AREA, ...small);
+    const { context } = area;
+    context.setTransform(1, 0, 0, 1, 0, 0);
+    context.clearRect(...box);
+    const [a, b, c, d, e, f] = transform;
+    context.setTransform(a * across, b * down, c * across, d * down, e * across, f * down);
+    context.globalAlpha = 1;
+    context.globalCompositeOperation = "source-over";
+    context.fillStyle = "#fff";
+    fill(context);
+    // The outline is in the middle of the edge, which is 4 standard deviations.
+    context.setTransform(1, 0, 0, 1, 0, 0);
+    soften(effects, area, box, 0, ((softEdge * down) / 4) ** 2);
+    put(mask.context, area.image, box, box, share, "lighter");
+  }
+  return { image: mask.image, box };
 }

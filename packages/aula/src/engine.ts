@@ -339,7 +339,7 @@ export function wrong(label: string, message: string, hint?: string | null | und
 }
 
 /** The Mobjects of rest arguments, arrays flattened. */
-export function mobjects(items: readonly Mobjects[]): RawMobject[] {
+function mobjects(items: readonly Mobjects[]): RawMobject[] {
   return items.flatMap((v) => (v instanceof Mobject ? [raw(v)] : mobjects(v)));
 }
 
@@ -4161,7 +4161,7 @@ export function mobjectOf(target: Mobject | CameraFrame): Mobject {
 }
 
 /** The part of the picture that the light or the focus of the camera keeps as it is. */
-interface CameraAreaSettings {
+export interface CameraAreaSettings {
   /** The shape that stays as it is; the rest of the picture changes. Its place is in units, as that of
    * each shape, and only its outline counts: the camera does not draw it. At the start of a chapter
    * there is no area, and the light and the focus are off.
@@ -4205,10 +4205,11 @@ export interface CameraFocusSettings extends CameraAreaSettings {
 export interface CameraLight {
   /** Changes the light now. At the top of the first `show`, the chapter starts with the light on:
    * `s.camera.light.set({ area: m.Outline(pump, { buff: 0.1 }) })`. */
-  set(settings: CameraLightSettings): void;
+  set(settings: CameraLightSettings): this;
   /** Changes the light in a play: `s.play(s.camera.light.animate.set({ strength: 0.5 }))`. With
-   * `{ rateFunc: m.thereAndBack }` as the last argument of `s.play`, the light goes back to what it was. */
-  readonly animate: { set(settings: CameraLightSettings): Animation };
+   * `s.camera.light.animate({ rateFunc: m.thereAndBack }).set({ strength: 0.5 })`, the light goes back to
+   * what it was. */
+  readonly animate: CameraEffectAnimate<CameraLightSettings>;
 }
 
 /** The focus of the camera: `s.camera.focus`. It is not in Manim.
@@ -4218,9 +4219,21 @@ export interface CameraLight {
  * two can be on together. */
 export interface CameraFocus {
   /** Changes the focus now: `s.camera.focus.set({ area: m.Outline(pump, { buff: 0.1 }) })`. */
-  set(settings: CameraFocusSettings): void;
+  set(settings: CameraFocusSettings): this;
   /** Changes the focus in a play: `s.play(s.camera.focus.animate.set({ blur: 0.5 }))`. */
-  readonly animate: { set(settings: CameraFocusSettings): Animation };
+  readonly animate: CameraEffectAnimate<CameraFocusSettings>;
+}
+
+/** `s.camera.light.animate` and `s.camera.focus.animate`: `animate.set({ … })`, or
+ * `animate({ rateFunc }).set({ … })`. */
+export interface CameraEffectAnimate<Settings extends CameraAreaSettings> {
+  (opts: AnimationOptions): { set(settings: Settings): CameraEffectAnimation<Settings> };
+  set(settings: Settings): CameraEffectAnimation<Settings>;
+}
+
+/** An Animation of the light or of the focus of the camera. One more `set` changes more values in it. */
+export interface CameraEffectAnimation<Settings extends CameraAreaSettings> extends Animation {
+  set(settings: Settings): CameraEffectAnimation<Settings>;
 }
 
 /** An animation of the light or of the focus: it has no Mobject. */
@@ -4249,14 +4262,34 @@ class CameraEffectOf<Settings extends CameraAreaSettings> {
     };
   }
 
-  set(settings: Settings): void {
+  set(settings: Settings): this {
     this.#raw.setCameraEffect(this.#effect, this.#change(settings));
+    return this;
   }
 
-  get animate(): { set(settings: Settings): Animation } {
-    return {
-      set: (settings) => effectAnimation(engine().changeCameraEffect(this.#effect, this.#change(settings))),
-    };
+  get animate(): CameraEffectAnimate<Settings> {
+    const withOptions = (opts: AnimationOptions) => ({
+      set: (settings: Settings) => this.#animation(this.#change(settings), opts),
+    });
+    return Object.assign(withOptions, withOptions({}));
+  }
+
+  /** The animation of `change`. Its `set` gives one animation of the two changes. */
+  #animation(change: CameraEffectChange, opts: AnimationOptions): CameraEffectAnimation<Settings> {
+    const animation = effectAnimation(engine().changeCameraEffect(this.#effect, change), opts);
+    return Object.assign(animation, {
+      set: (settings: Settings) => {
+        const next = this.#change(settings);
+        return this.#animation(
+          {
+            area: next.area ?? change.area,
+            softEdge: next.softEdge ?? change.softEdge,
+            strength: next.strength ?? change.strength,
+          },
+          opts,
+        );
+      },
+    });
   }
 
   /** The animation that ends the effect. */

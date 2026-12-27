@@ -569,6 +569,8 @@ dependencies = [
  "aula-scene",
  "aula-stage",
  "aula-texture",
+ "fearless_simd",
+ "fearless_simd_macros",
  "i_overlay",
  "jpeg-decoder",
  "png",

@@ -16,8 +16,6 @@ import {
   MED_SMALL_BUFF,
   MathTex,
   Mobject,
-  type Mobjects,
-  mobjects,
   ORIGIN,
   PI,
   RIGHT,
@@ -1369,14 +1367,15 @@ export function SurroundingRectangle(
   return styled(m, style);
 }
 
-/** The outline of `parts` (one, or a list) as they are now, as one shape: the real shape of the parts, `buff`
- * units larger on each side (0 by default). A picture and a text are their box. It has no line and no fill,
+/** The outline of one or more mobjects as they are now, as one shape: `Outline(a, b, { buff })`. It has the real shape
+ * of the parts, `buff` units larger on each side (0 by default); `SurroundingRectangle` is a box around all of them. A picture and a text are their box. It has no line and no fill,
  * and it does not follow the parts. It is not in Manim.
  *
  * It is the area of the light and of the focus of the camera:
- * `s.camera.light.set({ area: m.Outline([valve, pipe], { buff: 0.1 }) })`. */
-export function Outline(parts: Mobjects, opts?: { buff?: number | null | undefined } | null | undefined): Mobject {
-  return wrap(engine().outline(mobjects([parts]), opts?.buff ?? 0));
+ * `s.camera.light.set({ area: m.Outline(valve, pipe, { buff: 0.1 }) })`. */
+export function Outline(...args: (Mobject | { buff?: number | null | undefined })[]): Mobject {
+  const [parts, opts] = split<Mobject, { buff?: number | null | undefined }>(args);
+  return wrap(engine().outline(parts.map(raw), opts?.buff ?? 0));
 }
 
 /** A filled box behind mobjects: Manim's `BackgroundRectangle`. */

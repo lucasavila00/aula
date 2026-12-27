@@ -104,6 +104,9 @@ export type { Gender, LanguageFiles, LanguageInfo, NarrationCatalog, NarrationLa
 export type {
   AutoZoomOptions,
   Camera,
+  CameraAreaSettings,
+  CameraEffectAnimate,
+  CameraEffectAnimation,
   CameraFocus,
   CameraFocusSettings,
   CameraFrame,

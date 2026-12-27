@@ -23,7 +23,7 @@
 
 import { type FrameCommands, OP, OP_WORDS, type SceneInfo } from "aula-engine";
 
-import { blur, blurShare, CANVAS, mix, type SoftArea, softMask } from "./effects.ts";
+import { type Box, CANVAS, effectsOf, focus, lay, light, type SoftArea, softMask } from "./effects.ts";
 
 /** The part of a Path2D that the painter uses. */
 export interface PathLike {
@@ -44,6 +44,7 @@ export interface ContextLike<P extends PathLike, I> extends PathLike {
   lineJoin: CanvasLineJoin;
   miterLimit: number;
   globalCompositeOperation: GlobalCompositeOperation;
+  imageSmoothingEnabled: boolean;
   imageSmoothingQuality: ImageSmoothingQuality;
   fillRect(x: number, y: number, w: number, h: number): void;
   clearRect(x: number, y: number, w: number, h: number): void;
@@ -414,20 +415,30 @@ export function partsOf(frame: FrameCommands): FrameParts | null | undefined {
   return { world: part(frame.commands, first), effects: part(first, last), screen: part(last, end) };
 }
 
-/** The rows of the canvas of the first shape of `frame`, in whole pixels. */
-export function rowsOf(frame: FrameCommands, { scale, y }: Fit): { top: number; height: number } {
-  const { words, floats, commands } = frame;
-  const [, b = 0, , d = 0, , f = 0] = floats.subarray(commands + 3, commands + 9);
+/** The box around the shape of the command at word `i` of `frame`, a fill or an area, in the pixels of the canvas. */
+function boxOf(frame: FrameCommands, i: number, { scale, x, y }: Fit): Box {
+  const { words, floats } = frame;
+  const [a = 0, b = 0, c = 0, d = 0, e = 0, f = 0] = floats.subarray(i + 3, i + 9);
+  const xs: number[] = [];
   const ys: number[] = [];
   const take = (...points: number[]): void => {
-    for (let i = 0; i < points.length; i += 2) {
-      ys.push(scale * (b * (points[i] ?? 0) + d * (points[i + 1] ?? 0) + f) + y);
+    for (let k = 0; k < points.length; k += 2) {
+      const [px, py] = [points[k] ?? 0, points[k + 1] ?? 0];
+      xs.push(scale * (a * px + c * py + e) + x);
+      ys.push(scale * (b * px + d * py + f) + y);
     }
   };
-  const at = frame.geometry + (words[commands + 2] ?? 0);
+  const at = (words[i + 1] === 0 ? frame.geometry : frame.scene) + (words[i + 2] ?? 0);
   outline(words, floats, at, { moveTo: take, bezierCurveTo: take, closePath: () => undefined });
-  const top = Math.floor(Math.min(...ys));
-  return { top, height: Math.ceil(Math.max(...ys)) - top };
+  const [left, top] = [Math.min(...xs), Math.min(...ys)];
+  return [left, top, Math.max(...xs) - left, Math.max(...ys) - top];
+}
+
+/** The rows of the canvas of the first shape of `frame`, in whole pixels. */
+export function rowsOf(frame: FrameCommands, fit: Fit): { top: number; height: number } {
+  const [, y, , height] = boxOf(frame, frame.commands, fit);
+  const top = Math.floor(y);
+  return { top, height: Math.ceil(y + height) - top };
 }
 
 /** Clears the bars that `fit` leaves beside, or above and below, the picture: the canvas is
@@ -470,9 +481,10 @@ function areasFrom<P extends PathLike, I>(
   frame: FrameCommands,
   first: number,
   scene: PaintedScene<P, I>,
-  { scale, x, y }: Fit,
+  fit: Fit,
   tools: Tools<P, I>,
 ): SoftArea<P, I>[] {
+  const { scale, x, y } = fit;
   const { words, floats } = frame;
   const areas: SoftArea<P, I>[] = [];
   for (let i = first; words[i] === OP.AREA; i += OP_WORDS.AREA) {
@@ -481,6 +493,7 @@ function areasFrom<P extends PathLike, I>(
     const [a = 0, b = 0, c = 0, d = 0, e = 0, f = 0] = floats.subarray(i + 3, i + 9);
     areas.push({
       transform: [scale * a, scale * b, scale * c, scale * d, scale * e + x, scale * f + y],
+      box: boxOf(frame, i, fit),
       softEdge: scale * (floats[i + 9] ?? 0),
       share: floats[i + 10] ?? 0,
       fill: (context: ContextLike<P, I>) => {
@@ -571,19 +584,23 @@ export function paint<P extends PathLike, I>(
       }
       i += OP_WORDS.PICTURE;
     } else if (op === OP.AREA) {
-      const areas = areasFrom(frame, i, scene, fit, tools);
-      i += areas.length * OP_WORDS.AREA;
-      const mask = softMask(tools.canvas, areas, fit.width, fit.height);
-      if (words[i] === OP.FOCUS) {
-        const size = scale * (floats[i + 1] ?? 0);
-        const blurred = blur(tools.canvas, context.canvas, fit.width, fit.height, size);
-        mix(tools.canvas, context, blurred, mask, blurShare(size));
-        i += OP_WORDS.FOCUS;
-      } else {
-        const over = color(floats[i + 1] ?? 0, floats[i + 2] ?? 0, floats[i + 3] ?? 0);
-        mix(tools.canvas, context, over, mask, floats[i + 4] ?? 0);
-        i += OP_WORDS.LIGHT;
+      const effects = effectsOf(tools.canvas, fit.width, fit.height, scale * scene.info.height);
+      let blurred = false;
+      while (words[i] === OP.AREA) {
+        const areas = areasFrom(frame, i, scene, fit, tools);
+        i += areas.length * OP_WORDS.AREA;
+        const mask = softMask(effects, areas);
+        if (words[i] === OP.FOCUS) {
+          focus(effects, context.canvas, mask, scale * (floats[i + 1] ?? 0));
+          blurred = true;
+          i += OP_WORDS.FOCUS;
+        } else {
+          const over = color(floats[i + 1] ?? 0, floats[i + 2] ?? 0, floats[i + 3] ?? 0);
+          light(effects, context, mask, over, floats[i + 4] ?? 0, blurred);
+          i += OP_WORDS.LIGHT;
+        }
       }
+      if (blurred) lay(effects, context);
     } else {
       throw new Error(`the sampler gave the unknown op ${String(op)}`);
     }

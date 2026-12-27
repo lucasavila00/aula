@@ -80,6 +80,7 @@ function surface(): { made: StillSurface<Path, string, Blob>; painted: string[][
         canvas: "canvas",
         globalAlpha: 1,
         globalCompositeOperation: "source-over",
+        imageSmoothingEnabled: true,
         imageSmoothingQuality: "low",
         lineWidth: 1,
         lineCap: "butt",

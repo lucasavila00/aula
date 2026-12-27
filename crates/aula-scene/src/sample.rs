@@ -105,7 +105,7 @@ pub mod op {
 /// How far the light of strength 1 takes the picture outside its area to the colour of the background.
 const LIGHT_MOST: f64 = 0.6;
 /// The size of the blur of a focus of strength 1, in the pixels of the frame.
-const BLUR_MOST: f64 = 4.0;
+const BLUR_MOST: f64 = 4.8;
 
 /// The most words of one layer's commands: a fill and a stroke.
 const LAYER_WORDS: usize = op::FILL_WORDS as usize + op::STROKE_WORDS as usize;
