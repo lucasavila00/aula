@@ -23,17 +23,17 @@ import {
   engineCall,
   READING_FORM,
   readingProblem,
-  type Animation as RawAnimation,
-  type Mobject as RawMobject,
+  type RawAnimation,
+  type RawMobject,
   type Rate as RawRate,
   type RateName,
-  type Chapter as RawChapter,
+  type RawChapter,
   type CameraEffect,
   type CameraEffectChange,
   type DrawnTimeline,
   type Narration,
   type Pace,
-  type Tracker as RawTracker,
+  type RawTracker,
   type NumberSettings,
   type CapStyle as RawCapStyle,
   type JointType as RawJointType,
@@ -651,13 +651,10 @@ function bindMethods(prototype: object): void {
  * `split()`: the node itself when it has points of its own, then its children. Methods that
  * change it return it, so they chain. */
 export class Mobject {
-  /** @internal */
   readonly [RAW]: RawMobject;
-  /** The id of the node.
-   * @internal */
+  /** The id of the node. */
   readonly [ID]: number;
-  /** The run that made it (`REDRAWN` after `alwaysRedraw` freed it).
-   * @internal */
+  /** The run that made it (`REDRAWN` after `alwaysRedraw` freed it). */
   [RUN]: number;
   /** Item `i` of `split()` (Manim `mob[i]`); negative counts from the end. */
   readonly [index: number]: Mobject;
@@ -673,11 +670,8 @@ export class Mobject {
   /** Manim's `close_new_points`. Only Manim's OpenGL renderer reads it. */
   closeNewPoints = false;
 
-  /** Only aula makes a Mobject (`m.Mobject(opts)`, `m.Square(…)`, …): no value is a `never`, so
-   * `new` is a type error, as it is an error when the code runs. */
-  constructor(handle: never);
-  /** @internal */
-  constructor(handle: RawMobject);
+  /** Only aula makes a Mobject (`m.Mobject(opts)`, `m.Square(…)`, …): a video has no node of the engine to give
+   * to `new`. */
   constructor(handle: RawMobject) {
     const current = state();
     this[RAW] = handle;
@@ -2378,7 +2372,6 @@ function familiesZipped(list: readonly Mobject[]): Mobject[][] {
  *   s.play(new Spin(square, { runTime: 2 }));
  */
 export class Animation {
-  /** @internal */
   readonly [ANIMATION]: RawAnimation;
   /** The animated mobject (Manim `mobject`), or undefined (`Wait`, a group). */
   mobject: Mobject | undefined | null;
@@ -3268,7 +3261,6 @@ export class MathTexMobject extends Mobject {
   /** The whole LaTeX (Manim `tex_string`). */
   readonly texString: string;
 
-  /** @internal */
   constructor(handle: RawMobject, texStrings: readonly string[], texString: string) {
     super(handle);
     this.#texStrings = texStrings;
@@ -3614,12 +3606,12 @@ export function alwaysRedraw(func: () => Mobject): Mobject {
 // --- chapters --------------------------------------------------------------------------
 
 /** The key of the data of a timeline item. Only aula reads it. */
-export const ITEM = Symbol("aula.item");
+const ITEM = Symbol("aula.item");
 
 /** The data of a timeline item: its `call` is an Error made at the call that needs a place
  * (a timeline item, `AulaChapter`, `AulaVideo`); the host reads its frames when the chapter
  * runs (`ChapterSlot.frames`). */
-export type TimelineItemData =
+type TimelineItemData =
   | {
       readonly kind: "paragraph";
       readonly call: Error;
@@ -3672,10 +3664,10 @@ export interface Untimed {
  * - `"drift"`: the content moves 0.11 units to the right, back, to the left and back, in 128
  *   seconds.
  * - `"off"`: no motion. */
-export type AmbientMotion = "breathe" | "drift" | "off";
+type AmbientMotion = "breathe" | "drift" | "off";
 
 /** The fields of `AulaChapter`: one chapter of a project. */
-export interface AulaChapterFields {
+interface AulaChapterFields {
   /** The id of the chapter: lowercase letters and digits, in words joined by one `-`, unique in
    * its project, and not `title` (the name of the title card). It is the chapter name of the
    * commands. aula never makes or changes an id. */
@@ -3915,7 +3907,7 @@ export function paragraph(notes: Notes = {}, options: ParagraphOptions = {}): Ti
 }
 
 /** The mark of a value that `pronounce` made. */
-export const PRONOUNCE = Symbol("aula.pronounce");
+const PRONOUNCE = Symbol("aula.pronounce");
 
 /** What `pronounce` returns: one written word and its reading. Only a `say` takes it: a `say`
  * item, or a `say` that is the `title` of `AulaVideo` or the `heading` of `AulaChapter`. */
@@ -3984,7 +3976,7 @@ export function tagText(name: string, strings: TemplateStringsArray, ...values: 
 }
 
 /** The mark of a value that `say` made. */
-export const SAY = Symbol("aula.say");
+const SAY = Symbol("aula.say");
 
 /** What ``say`…` `` returns: an item of the narration, or the `title` of `AulaVideo` or the
  * `heading` of `AulaChapter`. */
@@ -4127,7 +4119,7 @@ export interface AutoZoomOptions {
 }
 
 /** The size of a camera frame, by one side: the frame keeps its shape. */
-export type FrameSize = { width: number } | { height: number };
+type FrameSize = { width: number } | { height: number };
 
 /** The rectangle of world space that the screen shows (Manim `camera.frame`): `s.camera.frame`.
  *
@@ -4171,7 +4163,7 @@ export function mobjectOf(target: Mobject | CameraFrame): Mobject {
 }
 
 /** The part of the picture that the light or the focus of the camera keeps as it is. */
-export interface CameraAreaSettings {
+interface CameraAreaSettings {
   /** The shape that stays as it is; the rest of the picture changes. Its place is in units, as that of
    * each shape, and only its outline counts: the camera does not draw it. At the start of a chapter
    * there is no area, and the light and the focus are off.
@@ -4190,7 +4182,7 @@ export interface CameraAreaSettings {
 
 /** The values of `s.camera.light`. A value that you do not name stays as it is, also for the next
  * `s.camera.autoLight`, until `m.Restore(s.camera.light)`. */
-export interface CameraLightSettings extends CameraAreaSettings {
+interface CameraLightSettings extends CameraAreaSettings {
   /** How dark the rest of the picture gets, from 0 (as it is) to 1. More exactly: how far it goes
    * toward the background colour, so on a light theme it gets lighter. The start value is 1, which is
    * 0.6 of the way: the rest stays readable. For half of that:
@@ -4200,7 +4192,7 @@ export interface CameraLightSettings extends CameraAreaSettings {
 
 /** The values of `s.camera.focus`. A value that you do not name stays as it is, also for the next
  * `s.camera.autoFocus`, until `m.Restore(s.camera.focus)`. */
-export interface CameraFocusSettings extends CameraAreaSettings {
+interface CameraFocusSettings extends CameraAreaSettings {
   /** How blurred the rest of the picture gets, from 0 (sharp) to 1. The start value is 1: the shapes
    * stay, and small text cannot be read. For half of that: `s.camera.focus.set({ blur: 0.5 })`. */
   blur?: number | null | undefined;
@@ -4236,13 +4228,13 @@ export interface CameraFocus {
 
 /** `s.camera.light.animate` and `s.camera.focus.animate`: `animate.set({ … })`, or
  * `animate({ rateFunc }).set({ … })`. */
-export interface CameraEffectAnimate<Settings extends CameraAreaSettings> {
+interface CameraEffectAnimate<Settings extends CameraAreaSettings> {
   (opts: AnimationOptions): { set(settings: Settings): CameraEffectAnimation<Settings> };
   set(settings: Settings): CameraEffectAnimation<Settings>;
 }
 
 /** An Animation of the light or of the focus of the camera. One more `set` changes more values in it. */
-export interface CameraEffectAnimation<Settings extends CameraAreaSettings> extends Animation {
+interface CameraEffectAnimation<Settings extends CameraAreaSettings> extends Animation {
   set(settings: Settings): CameraEffectAnimation<Settings>;
 }
 
@@ -4334,8 +4326,7 @@ export class Camera {
     this.focus = new CameraEffectOf<CameraFocusSettings>(handle, "focus", (settings) => settings.blur);
   }
 
-  /** The camera of the chapter `handle`.
-   * @internal */
+  /** The camera of the chapter `handle`. */
   static of(handle: RawChapter): Camera {
     return new Camera(handle);
   }
@@ -4399,8 +4390,7 @@ export class ZoomedCamera {
     this.#raw = handle;
   }
 
-  /** The zoomed camera of the chapter `handle`.
-   * @internal */
+  /** The zoomed camera of the chapter `handle`. */
   static of(handle: RawChapter): ZoomedCamera {
     return new ZoomedCamera(handle);
   }
@@ -4470,8 +4460,7 @@ export class Scene {
     this.zoomedCamera = ZoomedCamera.of(handle);
   }
 
-  /** The scene of a move of the chapter `handle`. Only aula makes a scene.
-   * @internal */
+  /** The scene of a move of the chapter `handle`. Only aula makes a scene. */
   static of(
     handle: RawChapter,
     slot: ChapterSlot,

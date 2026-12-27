@@ -1497,10 +1497,11 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       const [payload = "", signature = ""] = token.split(".");
       const changed = `${payload}.${signature.startsWith("A") ? "B" : "A"}${signature.slice(1)}`;
       const claims: unknown = JSON.parse(Buffer.from(payload, "base64url").toString());
-      const good = { site, sign_in: Reflect.get(Object(claims), "sign_in") };
+      const card = { site, sign_in: Reflect.get(Object(Reflect.get(Object(claims), "Card")), "sign_in") };
+      const good = { Card: card };
       expect(claims).toEqual(good);
-      const otherSite = signedToken({ ...good, site: "nosuchlinkxx" });
-      const otherSignIn = signedToken({ ...good, sign_in: 1_000_000 });
+      const otherSite = signedToken({ Card: { ...card, site: "nosuchlinkxx" } });
+      const otherSignIn = signedToken({ Card: { ...card, sign_in: 1_000_000 } });
       for (const bad of [changed, otherSite, otherSignIn]) {
         const answer = await fetch(`${APP}/card/${bad}/s/${site}/two-columns/${sound}`, {
           headers: { Origin: "null" },
@@ -3044,6 +3045,10 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     const linked = join(temp.path, `${id}.mp4`);
     await writeFile(linked, Buffer.from(await film.arrayBuffer()));
     expect(streamsOf(linked)).toEqual(["h264,video", "aac,audio", "mov_text,subtitle"]);
+    // An equal request gives the same file.
+    const again = await tool(bearer, "export", small);
+    expect(again.text).toContain(`: the file ${id} `);
+    expect(again.text).toMatch(/^ready, /);
     const downloads = page.waitForEvent("download");
     await row.getByRole("link", { name: "Download the file of Your First Week" }).click();
     const download = await downloads;

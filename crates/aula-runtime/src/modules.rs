@@ -217,9 +217,10 @@ fn text_of_module<'s>(
         return None;
     };
     let loader = &project.loader;
-    let loaded = loader.module(path);
+    let node = loader.load(path);
     // V8 gets no module that has a wrong import.
-    let problem = match loaded.and_then(|module| loader.check_imports(path).map(|()| module)) {
+    let module = node.module.as_ref().map_err(Clone::clone);
+    let problem = match module.and_then(|module| loader.check_imports(path).map(|()| module)) {
         Ok(module) => return Some(string(scope, &module.code)),
         Err(problem) => problem,
     };

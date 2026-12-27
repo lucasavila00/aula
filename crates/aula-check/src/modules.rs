@@ -1,12 +1,12 @@
 //! The lazy parts of a video (ADR 16): each chapter and the thumbnail is `() => import()`, and
 //! a command loads each one only when it needs it. It loads the entry to list the
 //! videos and draw the thumbnails, so no chapter module may load with the entry or with the file
-//! of another lazy part (a thumbnail). The loader of the modules gives the graph of those that loaded.
+//! of another lazy part (a thumbnail). The graph of the loader (`aula-runtime`) gives the modules.
 
 use std::collections::{HashMap, HashSet};
 
 use aula_diagnostic::{Diagnostic, Location};
-use aula_site::modules::{ModuleGraph, ModuleImport};
+use aula_site::modules::ModuleImports;
 use aula_site::paths::{relative, resolve};
 use serde::Serialize;
 use ts_rs::TS;
@@ -40,8 +40,6 @@ pub struct ProjectInfo<'a> {
     /// The paths of the files of the project, from its folder. None for a check of some of its videos: the files and the
     /// modules are then those that the entry, the theme and the checked videos load.
     pub files: Option<Vec<String>>,
-    /// The videos that the command does not check.
-    pub unchecked: HashSet<&'a str>,
 }
 
 /// A file of the project, by its path from the folder of `aula.json`, and its place.
@@ -112,19 +110,12 @@ pub struct ProjectFacts {
     pub imports: Vec<ProjectImport>,
 }
 
-/// The error `chapter-static-import` of each of `videos`, in their order: at each chapter whose module loads with the entry,
-/// or with a part that is not a chapter (a thumbnail). The page imports the entry to list the videos, so a chapter must load
-/// only when it plays.
+/// The error `chapter-static-import` of each of `videos`, in their order: at each chapter that is one of `modules`, those that
+/// load with the entry, or with a part that is not a chapter (a thumbnail). The page imports the entry to list the videos,
+/// so a chapter must load only when it plays.
 #[must_use]
-pub fn static_chapters(graph: &ModuleGraph, videos: &[PlacedVideo]) -> Vec<Vec<Diagnostic>> {
-    let chapters: HashSet<&str> =
-        videos.iter().flat_map(|v| v.chapters.iter().map(|c| c.file.as_str())).collect();
-    let loaded: HashSet<&str> = graph
-        .parts
-        .iter()
-        .filter(|part| part.module.as_deref().is_none_or(|m| !chapters.contains(m)))
-        .flat_map(|part| part.loads.iter().map(String::as_str))
-        .collect();
+pub fn static_chapters(modules: &[ModuleImports], videos: &[PlacedVideo]) -> Vec<Vec<Diagnostic>> {
+    let loaded: HashSet<&str> = modules.iter().map(|one| one.module.as_str()).collect();
     videos
         .iter()
         .map(|video| {
@@ -132,39 +123,17 @@ pub fn static_chapters(graph: &ModuleGraph, videos: &[PlacedVideo]) -> Vec<Vec<D
                 .chapters
                 .iter()
                 .filter(|place| loaded.contains(place.file.as_str()))
-                .map(|place| static_chapter(graph, video, place))
+                .map(|place| static_chapter(modules, video, place))
                 .collect()
         })
         .collect()
 }
 
-/// The modules that the entry, the theme and the checked videos of `videos` load: not those that only another video loads.
-fn modules_of_checked<'a>(
-    graph: &'a ModuleGraph,
-    videos: &'a [PlacedVideo],
-    info: &'a ProjectInfo<'a>,
-) -> HashSet<&'a str> {
-    let statements: HashMap<&str, &Vec<ModuleImport>> =
-        graph.imports.iter().map(|m| (m.module.as_str(), &m.imports)).collect();
-    let other = videos.iter().filter(|video| info.unchecked.contains(video.id.as_str()));
-    let other: HashSet<&str> = other.map(|video| video.place.file.as_str()).collect();
-    // A command loads the lazy parts of the checked videos only.
-    let lazy = graph.parts.iter().filter_map(|part| part.module.as_deref());
-    let mut waiting: Vec<&str> = lazy.chain([info.entry, info.theme]).collect();
-    let mut found = HashSet::new();
-    while let Some(module) = waiting.pop() {
-        if !other.contains(module) && found.insert(module) {
-            let imports = statements.get(module).into_iter().copied().flatten();
-            waiting.extend(imports.map(|one| one.module.as_str()));
-        }
-    }
-    found
-}
-
-/// The facts of the project `info` for the rules of the theme. `graph` has its loaded modules, and `videos` are its videos.
+/// The facts of the project `info` for the rules of the theme. `loaded` are its modules, with those of its packages, and
+/// `videos` are its videos.
 #[must_use]
 pub fn project_facts(
-    graph: &ModuleGraph,
+    loaded: &[ModuleImports],
     videos: &[PlacedVideo],
     info: &ProjectInfo<'_>,
 ) -> ProjectFacts {
@@ -176,9 +145,7 @@ pub fn project_facts(
     let named =
         |place: &Location| Location { file: name(&place.file), line: place.line, col: place.col };
     let start = |file: String| Location { file, line: 1, col: 1 };
-    let checked = files.is_none().then(|| modules_of_checked(graph, videos, info));
-    let is_checked = |module: &str| checked.as_ref().is_none_or(|all| all.contains(module));
-    let own = || graph.imports.iter().filter(|m| !m.package_module && is_checked(&m.module));
+    let own = || loaded.iter().filter(|m| !m.package_module);
     let modules: HashSet<&str> = own().map(|m| m.module.as_str()).collect();
     let mut imports = Vec::new();
     let mut first: HashMap<&str, &Location> = HashMap::new();
@@ -239,9 +206,8 @@ pub fn project_facts(
 
 /// The error `chapter-static-import` of the chapter at `place`: a module that loads with the
 /// entry imports it with an `import` statement.
-fn static_chapter(graph: &ModuleGraph, video: &PlacedVideo, place: &Location) -> Diagnostic {
-    let importers: Vec<&str> = graph
-        .imports
+fn static_chapter(modules: &[ModuleImports], video: &PlacedVideo, place: &Location) -> Diagnostic {
+    let importers: Vec<&str> = modules
         .iter()
         .filter(|m| m.imports.iter().any(|imported| imported.module == place.file))
         .map(|m| m.module.as_str())

@@ -157,7 +157,7 @@ struct ExportInput {
     address: String,
     /// The id of a file, as the first answer of export gave it: gives the state of that file, and asks for no new one. Give id alone with the address.
     id: Option<String>,
-    /// For a new file: the id of the video, as list gives it.
+    /// For a file: the id of the video, as list gives it.
     video: Option<String>,
     /// The whole id of the commit, as list gives it. With no commit, the published version.
     commit: Option<String>,
@@ -811,7 +811,7 @@ impl Tools {
             (None, Some(video)) => video,
             _ => {
                 return refused(
-                    "give video for a new file, or id for the state of a file, one of the two"
+                    "give video for a file, or id for the state of a file, one of the two"
                         .to_owned(),
                 );
             }
@@ -862,7 +862,7 @@ impl Tools {
         let captions = captions.unwrap_or(Captions::Track);
         let options = Options { narrator, height, fps, captions };
         let by = Actor::agent(&person.id);
-        let id = self.server.export(&project, &passed.build, found, &options, by).await?;
+        let id = self.server.export(&project, &passed, found, &options, by).await?;
         self.export_state(&project, id.as_str()).await
     }
 

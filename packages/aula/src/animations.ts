@@ -3,7 +3,7 @@
 // subclasses of `Animation` that override `interpolateMobject` or `interpolateSubmobject`,
 // exactly as in CE: the engine plays them with its clock (WIT `driven`).
 import { engine, register } from "./run-engine.ts";
-import { type Animation as RawAnimation, type Color, FPS, type Point } from "aula-engine";
+import { type RawAnimation, type Color, FPS, type Point } from "aula-engine";
 import {
   Animation,
   type AnimationOptions,

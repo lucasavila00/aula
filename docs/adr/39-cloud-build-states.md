@@ -20,7 +20,7 @@ The git + build server runs jobs. A job is one row of the table `jobs` and one f
 ## An export
 
 - The program of the version that built the video makes the file (`aula export-cloud`), from the files of the build in the bucket. So it runs no code of the project.
-- Each request has its own file. A request that failed stays as it is: a person asks again.
+- Equal requests have one job and one file, also from two commits with the same video. aula-cloud makes a file again only when it failed, was stopped or is expired. A request that failed stays as it is: a person asks again.
 - After a stop of the server, the same request gets the next job.
 - The hourly limit of the builds does not count it.
 

@@ -226,7 +226,7 @@ export class SceneSampler implements Disposable {
     geometryLength: 0,
   };
 
-  /** @internal Made by `SamplerModule.load`. */
+  /** Made by `SamplerModule.load`. */
   constructor(exports: SamplerExports, handle: number, pictures: readonly ScenePicture[]) {
     this.#exports = exports;
     this.#handle = handle;

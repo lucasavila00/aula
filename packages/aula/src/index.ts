@@ -40,22 +40,7 @@ export {
   resolveVideo,
   resolveVideos,
 } from "./video.ts";
-export type {
-  AulaLibraryFields,
-  AulaPlaylistFields,
-  AulaVideoFields,
-  AulaVideoFieldsOf,
-  FontFile,
-  LazyVideo,
-  Music,
-  ResolvedMusic,
-  ResolvedRoot,
-  ResolvedPlaylist,
-  ResolvedVideo,
-  VideoInputs,
-} from "./video.ts";
 export { AulaThumbnail, isAulaThumbnail } from "./thumbnail.ts";
-export type { Lazy } from "./thumbnail.ts";
 export {
   checkChapter,
   checkFonts,
@@ -68,133 +53,45 @@ export {
   withProjectFonts,
 } from "./chapter-run.ts";
 export { videoRun } from "./run-engine.ts";
-export type { RunCapabilities } from "./run-engine.ts";
-export type {
-  Either,
-  Assets,
-  AssetsCapability,
-  CoreModule,
-  EngineClient,
-  FileUrl,
-  Glyph,
-  Highlight,
-  HighlightCapability,
-  HighlightedCode,
-  SourceCode,
-  RunStorage,
-  RunStorageCapability,
-  LazyScope,
-  PinnedFile,
-  SceneFile,
-  ScenePicture,
-  TexCapability,
-  TexClient,
-} from "aula-engine";
-export type { Asset } from "aula-engine";
 /** The tracks of aula's music: the ids of the tracks of the stem library (aula-ost). */
 export { TRACKS } from "aula-engine";
-export type { NarrationLanguage } from "aula-engine";
+export { endsSentence, matchesGlob, projectFindings, rulesOf, playlistFindings } from "./rules.ts";
+export { checkThemePart, themePartProblems } from "./theme.ts";
+
+// The types that the code of this repository imports from `@beff/aula`. The build of the package adds all the types of
+// all the modules, also those of aula-engine (scripts/build.ts).
+export type { Lazy } from "./thumbnail.ts";
+export type { FontFile, LazyVideo, ResolvedPlaylist, ResolvedRoot, ResolvedVideo, VideoInputs } from "./video.ts";
 export type {
-  AutoZoomOptions,
-  Camera,
-  CameraAreaSettings,
-  CameraEffectAnimate,
-  CameraEffectAnimation,
-  CameraFocus,
-  CameraFocusSettings,
-  CameraFrame,
-  CameraFrameAnimation,
-  CameraLight,
-  CameraLightSettings,
-  FrameSize,
-  ZoomedCamera,
-  ZoomedDisplayMobject,
-  Card,
-  AulaChapterFields,
-  ChapterRun,
-  Heading,
-  AmbientMotion,
-  ParagraphOptions,
-  OpenMove,
-  Leaf,
-  Pronounce,
-  SceneRun,
-  Untimed,
-  EmbedOptions,
-  TimelineItem,
-  TimelineItemData,
-  SayTimelineItem,
-  ITEM,
-  PRONOUNCE,
-  SAY,
-} from "./engine.ts";
+  Asset,
+  AssetsCapability,
+  HighlightCapability,
+  Lexicon,
+  NarrationLanguage,
+  ProjectFacts,
+  Rect,
+  RegionFact,
+  RunStorageCapability,
+  TexCapability,
+  TextFact,
+  TimedParagraph,
+} from "aula-engine";
+export type { Card, Leaf, OpenMove, ParagraphOptions, Pronounce, SayTimelineItem, TimelineItem } from "./engine.ts";
 export type {
   ChapterFacts,
-  Hooks,
   NoOptions,
-  Notes,
+  // No code here uses it: it is for the rules that a project writes.
   ObjectFact,
-  OptionsOf,
   ParagraphFacts,
   Report,
   Rule,
+  // `declare module "@beff/aula"` of a theme package adds its rules to it.
   RuleOptions,
   RuleOptionsOf,
-  RuleSetting,
-  RuleSeverity,
   Stage,
   TimedChapter,
   VideoFacts,
 } from "./rules.ts";
-export type {
-  ArrowFact,
-  CameraFact,
-  PictureFact,
-  SceneWeight,
-  LineWeight,
-  RegionFact,
-  ProjectFacts,
-  ProjectFile,
-  ProjectImport,
-  ProjectModule,
-  ProjectVideo,
-  Rect,
-  TextFact,
-  TimedMove,
-  TimedParagraph,
-} from "aula-engine";
-export { endsSentence, matchesGlob, projectFindings, rulesOf, playlistFindings } from "./rules.ts";
-export type { ChapterResult, Host, StackFrame } from "aula-engine";
-export type {
-  ChapterClip,
-  ChapterText,
-  CuePlace,
-  Diagnostic,
-  DrawnTimeline,
-  Embed,
-  EmbedKind,
-  Frame,
-  MediaSource,
-  Move,
-  Narration,
-  NarrationCue,
-  NarrationSentence,
-  NarrationWord,
-  Note,
-  Pace,
-  PaceParagraph,
-  PaceStretch,
-  ParagraphText,
-  ParagraphView,
-  Piece,
-  Related,
-  Say,
-  SayPart,
-  Severity,
-  Still,
-  StillEmbed,
-} from "aula-engine";
-export type { ChapterCheckOptions, FontProject, ReadOptions, RenderOptions } from "./chapter-run.ts";
-export type { Lexicon, Reading } from "aula-engine";
-export { checkThemePart, themePartProblems } from "./theme.ts";
-export type { Captions, Theme, ThemePart, Track } from "./theme.ts";
+export type { Captions, Theme, ThemePart } from "./theme.ts";
+// Two modules have this name: this line says which one the package gives it to.
+export type { Point } from "aula-engine";

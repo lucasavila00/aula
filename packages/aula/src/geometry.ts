@@ -5,7 +5,7 @@
 import { engine, register } from "./run-engine.ts";
 import { BLUE, RED } from "./generated/colors-palette.ts";
 
-import type { Mobject as RawMobject, Color, Point } from "aula-engine";
+import type { RawMobject, Color, Point } from "aula-engine";
 import {
   BLACK,
   DEGREES,

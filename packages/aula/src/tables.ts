@@ -22,7 +22,7 @@ import {
   wrap,
   wrong,
 } from "./engine.ts";
-import type { Color, Point, Mobject as RawMobject } from "aula-engine";
+import type { Color, Point, RawMobject } from "aula-engine";
 import { AnimationGroup, Create, FadeIn, Write } from "./animations.ts";
 import { BackgroundRectangle, Polygon } from "./geometry.ts";
 
@@ -116,7 +116,6 @@ export class TableMobject extends Mobject {
   vBuff: number;
   readonly #p: TableParts;
 
-  /** @internal */
   constructor(handle: RawMobject, parts: TableParts, hBuff: number, vBuff: number) {
     super(handle);
     this.#p = parts;
@@ -398,7 +397,6 @@ export class MatrixMobject extends Mobject {
   readonly #elements: Mobject;
   readonly #brackets: Mobject;
 
-  /** @internal */
   constructor(handle: RawMobject, mobMatrix: Mobject[][], elements: Mobject, brackets: Mobject) {
     super(handle);
     this.#mobMatrix = mobMatrix;

@@ -83,7 +83,7 @@ export class SavedVideo {
   /** The name of each file, by its index. */
   readonly names: readonly string[];
 
-  /** @internal Made by `SamplerModule.openVideo`. */
+  /** Made by `SamplerModule.openVideo`. */
   constructor(exports: SamplerExports, times: Uint8Array) {
     this.#exports = exports;
     stage(exports, times);

@@ -16,8 +16,8 @@
 #   in an empty folder without the workspace; the player of the built site is that of this commit; and `aula --help` in a new folder;
 # - consumer-pack-check.ts: no aula-engine import in the files, `tsc` passes on a chapter,
 #   and `aula check` works, also under version skew;
-# - types-pack-check.ts: the types of the tarball are those of the source, and their comments have no issue
-#   number and name no private package.
+# - types-pack-check.ts: the types of the tarball are those of the source, their comments have no issue
+#   number and name no private package, and a kit can make its own declarations with them.
 # <aula-cli-<system>.tgz> is the package of the program of this commit for this system (pack-program.sh).
 # `aula timeline` narrates with aula-voice: the CLI downloads the model on first use.
 # `grep -q` stops reading early and fails a pipe under pipefail, so the checks send grep to

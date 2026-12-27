@@ -3,7 +3,7 @@
 // its flow animation runs on an updater, as in Manim.
 import { engine, register, SeededRandom } from "./run-engine.ts";
 import { type Animation, type AnimationOptions, Mobject, polyline, add, mul, norm, raw, YELLOW } from "./engine.ts";
-import { type Color, type Point, type Mobject as RawMobject } from "aula-engine";
+import { type Color, type Point, type RawMobject } from "aula-engine";
 import { AnimationGroup, Create } from "./animations.ts";
 import { BLUE_E, GREEN, RED } from "./generated/colors-palette.ts";
 import { type ParsableManimColor, colorToRgb, rgbToColor } from "./colors.ts";
@@ -52,7 +52,6 @@ export class VectorFieldMobject extends Mobject {
   #c: Coloring;
 
   /** Sets the field and its colours (Manim `VectorField.__init__`). */
-  /** @internal */
   constructor(handle: RawMobject, func: VectorFunction, opts: VectorFieldOptions) {
     super(handle);
     const {
