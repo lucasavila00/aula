@@ -6,31 +6,23 @@ use std::io;
 use std::time::{Duration, Instant};
 
 use aula_contract::Finding;
-use serde::{Deserialize, Serialize};
 
 /// A step of a build.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Step {
     /// The files of the commit.
-    #[serde(rename = "git checkout")]
     GitCheckout,
     /// The packages of the project.
-    #[serde(rename = "npm ci")]
     NpmCi,
     /// The program of the version of aula.
-    #[serde(rename = "aula program")]
     AulaProgram,
     /// The check, which is the first part of `aula build`. It has a time, and it never starts.
-    #[serde(rename = "aula check")]
     AulaCheck,
     /// The command `aula build`.
-    #[serde(rename = "aula build")]
     AulaBuild,
     /// The speech of the sentences.
-    #[serde(rename = "narration")]
     Narration,
     /// The final sounds of the chapters.
-    #[serde(rename = "aula mix")]
     AulaMix,
 }
 
@@ -50,7 +42,7 @@ impl Step {
 }
 
 /// The time of a step.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct StepTime {
     /// The step.
     pub step: Step,
@@ -82,7 +74,7 @@ pub struct Report<T> {
 }
 
 /// Why there is no site.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Failure {
     /// Who can fix it.
     pub state: State,
@@ -93,8 +85,7 @@ pub struct Failure {
 }
 
 /// The state of a build that did not pass.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum State {
     /// The project is wrong: a new commit fixes it.
     Failed,

@@ -97,7 +97,7 @@ pub async fn insert(
     log.step(QUEUE);
     let refused = refused.map(|error| {
         log.errors(&error.to_string());
-        let steps = vec![StepTime { step: QUEUE.to_owned(), ms: 0.0 }];
+        let steps = vec![StepTime { step: QUEUE.to_owned(), ms: 0 }];
         BuildResult { end: End::Refused { errors: vec![error] }, warnings: Vec::new(), steps }
     });
     let inserted = sqlx::query!(

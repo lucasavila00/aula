@@ -307,7 +307,7 @@ impl Install {
         let result = json!({
             "state": "passed", "site": site,
             "warnings": [],
-            "steps": [{ "step": "aula check", "ms": 12.5 }],
+            "steps": [{ "step": "aula check", "ms": 12 }],
         });
         let playlists = json!({ "root": "playlist", "playlists": [
             { "id": "money", "title": "Money", "description": "On money.", "videos": ["bonds"] },
@@ -809,7 +809,7 @@ async fn the_page_of_a_draft_compares_the_paragraph_of_each_comment() {
     ]);
     install.passed("ana/first", &first, day, chapters).await;
     let publish =
-        json!({ "address": "finance", "branch": "ana/first", "commit": first, "base": "none" });
+        json!({ "address": "finance", "branch": "ana/first", "commit": first, "base": null });
     assert_eq!(install.act("draft/publish", publish).await.0, StatusCode::SEE_OTHER);
     install.git(&["fetch", "-q", "origin", "main"]);
     let main = install.git(&["rev-parse", "FETCH_HEAD"]);
@@ -876,7 +876,7 @@ async fn a_draft_fixes_a_comment_and_removes_the_paragraph_of_another() {
     install.agent().await;
     install.finance().await;
     let day = "2026-12-01T10:00:00.000Z";
-    let publish = async |branch: &str, commit: &str, base: &str| {
+    let publish = async |branch: &str, commit: &str, base: Option<&str>| {
         let body =
             json!({ "address": "finance", "branch": branch, "commit": commit, "base": base });
         let done = install.act("draft/publish", body).await;
@@ -895,7 +895,7 @@ async fn a_draft_fixes_a_comment_and_removes_the_paragraph_of_another() {
     let first = install.commit("ana/first", "first").await;
     let chapters = json!([chapter("one", "Hello."), chapter("two", WRONG), chapter("three", FAST)]);
     install.passed("ana/first", &first, day, chapters).await;
-    let main = publish("ana/first", &first, "none").await;
+    let main = publish("ana/first", &first, None).await;
     let published = install.video("finance", "bonds").await;
     // The page keeps the place of its link after each action.
     let video = &*format!("{published}?at=two.1");
@@ -1027,7 +1027,7 @@ async fn a_draft_fixes_a_comment_and_removes_the_paragraph_of_another() {
         .await;
     };
     let (main, late, ()) = tokio::join!(
-        publish("ana/fix", &fix, &main),
+        publish("ana/fix", &fix, Some(&main)),
         async {
             waiting(1).await;
             list(&[&bruno]).await
@@ -1182,7 +1182,7 @@ async fn an_open_thread_of_a_draft_stops_the_publish() {
             "text": text, "does": does, "back": draft_page("ana/homework") });
         install.act("thread/write", body).await
     };
-    let publish = async |branch: &str, commit: &str, base: &str| {
+    let publish = async |branch: &str, commit: &str, base: Option<&str>| {
         let body =
             json!({ "address": "finance", "branch": branch, "commit": commit, "base": base });
         install.act("draft/publish", body).await
@@ -1207,7 +1207,7 @@ async fn an_open_thread_of_a_draft_stops_the_publish() {
         (&json!("Too fast.\nSlower."), &json!(ANA), &json!(head), &json!("open"))
     );
     assert_eq!((&shown[0]["open"], &message["platform"]), (&json!(true), &json!("web")));
-    let answer = publish("ana/homework", &head, "none").await;
+    let answer = publish("ana/homework", &head, None).await;
     let why = "Publish refused: the draft has 2 open comments: close each one, then publish";
     assert_eq!(refused(&answer), why);
     assert_eq!(answer.1["props"]["state"], "open");
@@ -1389,7 +1389,7 @@ async fn an_open_thread_of_a_draft_stops_the_publish() {
 
     // No thread is open: the publish works, and the threads stay as they are.
     assert_eq!(reason("ana/homework").await, json!(null));
-    assert_eq!(publish("ana/homework", &head, "none").await, done);
+    assert_eq!(publish("ana/homework", &head, None).await, done);
     assert_eq!(reason("ana/homework").await, "the draft is published as version 1");
     for answer in [start("ana/homework", "Late").await, write(music, "Late", json!("open")).await] {
         let why = "the draft is published: nobody writes on it";
@@ -1413,14 +1413,14 @@ async fn an_open_thread_of_a_draft_stops_the_publish() {
     assert_eq!(not_written(&start("ana/old", "Late").await), why);
     let why = "the draft is closed: a push opens the draft again";
     assert_eq!(reason("ana/old").await, why);
-    let answer = publish("ana/old", &old, &main).await;
+    let answer = publish("ana/old", &old, Some(&main)).await;
     assert_eq!(refused(&answer), format!("Publish refused: {why}"));
     let new = install.commit("ana/old", "new").await;
     let why = "the draft has no build: retry it, and publish the draft when its build passes";
     assert_eq!(reason("ana/old").await, why);
     install.passed("ana/old", &new, day, json!([chapter("one", "Hello.")])).await;
     assert_eq!(reason("ana/old").await, json!(null));
-    assert_eq!(publish("ana/old", &new, &main).await, (SEE, json!(draft_page("ana/old"))));
+    assert_eq!(publish("ana/old", &new, Some(&main)).await, (SEE, json!(draft_page("ana/old"))));
 
     // A thread and the publish at the same time.
     for round in 0..5 {
@@ -1431,7 +1431,7 @@ async fn an_open_thread_of_a_draft_stops_the_publish() {
         let head = install.commit(&branch, &branch).await;
         install.passed(&branch, &head, day, json!([chapter("one", "Hello.")])).await;
         let (published, started) =
-            tokio::join!(publish(&branch, &head, &base), start(&branch, "Wait."));
+            tokio::join!(publish(&branch, &head, Some(&base)), start(&branch, "Wait."));
         let page = install.page(&draft_page(&branch)).await.1;
         let count = page["threads"].as_array().unwrap().len();
         let state = (page["state"].as_str().unwrap(), count);
@@ -1473,7 +1473,7 @@ async fn an_agent_archives_only_the_threads_that_it_wrote() {
     let threads = async || install.page(PAGE).await.1["threads"].take();
     let publish = async || {
         let body = json!({ "address": "finance", "branch": "ana/homework", "commit": head,
-            "base": "none" });
+            "base": null });
         install.act("draft/publish", body).await
     };
     let write = async |action: &str, more: Value| {
@@ -1574,7 +1574,7 @@ async fn an_agent_writes_a_comment_and_archives_only_its_own() {
     let chapters = json!([chapter("one", PAYS), chapter("two", AGAIN)]);
     install.passed("ana/first", &first, day, chapters).await;
     let publish =
-        json!({ "address": "finance", "branch": "ana/first", "commit": first, "base": "none" });
+        json!({ "address": "finance", "branch": "ana/first", "commit": first, "base": null });
     assert_eq!(install.act("draft/publish", publish).await.0, StatusCode::SEE_OTHER);
     let video = &*install.video("finance", "bonds").await;
     let link = format!("http://app.test{video}");
@@ -2078,8 +2078,7 @@ async fn the_activity_of_all_projects() {
     let ready = install.commit("intro", "fourth").await;
     let chapters = json!([chapter("one", "a")]);
     install.passed("intro", &ready, "2026-12-01T10:00:00.000Z", chapters).await;
-    let publish =
-        json!({ "address": "course", "branch": "intro", "commit": ready, "base": "none" });
+    let publish = json!({ "address": "course", "branch": "intro", "commit": ready, "base": null });
     assert_eq!(install.act("draft/publish", publish).await.0, SEE);
     let closed = install.commit("old", "fifth").await;
     let close = json!({ "address": "course", "branch": "old", "commit": closed });

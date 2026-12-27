@@ -44,32 +44,12 @@ pub struct Client {
 /// What a client says of itself.
 #[derive(Deserialize)]
 struct Registration {
-    #[serde(flatten)]
-    display: Display,
+    client_name: Option<String>,
     redirect_uris: Option<Vec<String>>,
     grant_types: Option<Vec<String>>,
     response_types: Option<Vec<String>>,
     token_endpoint_auth_method: Option<String>,
     token_endpoint_auth_methods_supported: Option<Vec<String>>,
-}
-
-/// What the answer gives back as it came.
-#[derive(Deserialize, Serialize)]
-struct Display {
-    #[serde(skip_serializing_if = "Option::is_none")]
-    client_name: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    client_uri: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    logo_uri: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    policy_uri: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    tos_uri: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    jwks_uri: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    contacts: Option<Vec<String>>,
 }
 
 /// Gives the client its id and its secret.
@@ -79,23 +59,6 @@ pub async fn register(server: &Server, body: Body) -> Result<Response, OAuthErro
         .map_err(|_| OAuthError::new("invalid_request", "Invalid JSON payload"))?;
     let asked: Registration =
         serde_json::from_value(json).map_err(|error| invalid(error.to_string()))?;
-    let display = &asked.display;
-    for (name, uri) in [
-        ("client_uri", &display.client_uri),
-        ("logo_uri", &display.logo_uri),
-        ("policy_uri", &display.policy_uri),
-        ("tos_uri", &display.tos_uri),
-        ("jwks_uri", &display.jwks_uri),
-    ] {
-        let web = |uri: &String| {
-            Url::parse(uri).is_ok_and(|url| matches!(url.scheme(), "http" | "https"))
-        };
-        if !uri.as_ref().is_none_or(web) {
-            return Err(invalid(format!(
-                "Invalid {name}: must be an absolute http: or https: URL"
-            )));
-        }
-    }
     let grant_types = grant_types(&asked)?;
     let auth_method = auth_method(&asked)?;
     let redirect_uris = redirect_uris(asked.redirect_uris)?;
@@ -105,7 +68,7 @@ pub async fn register(server: &Server, body: Body) -> Result<Response, OAuthErro
         || asked.token_endpoint_auth_methods_supported.is_some();
     let client = Client {
         key: String::new(),
-        name: asked.display.client_name.clone(),
+        name: asked.client_name,
         redirect_uris,
         auth_method: named.then(|| auth_method.to_owned()),
         secret: secret.as_deref().map(id_of),
@@ -115,13 +78,17 @@ pub async fn register(server: &Server, body: Body) -> Result<Response, OAuthErro
     }
     let id = sealed::seal_value(&server.settings.token_signing_secret, Use::Client, "", &client)?;
 
-    let mut answer = serde_json::to_value(&asked.display)?;
-    answer["client_id"] = json!(id);
-    answer["redirect_uris"] = json!(client.redirect_uris);
-    answer["grant_types"] = json!(grant_types);
-    answer["response_types"] = json!(["code"]);
-    answer["token_endpoint_auth_method"] = json!(auth_method);
-    answer["client_id_issued_at"] = json!(now()?);
+    let mut answer = json!({
+        "client_id": id,
+        "redirect_uris": client.redirect_uris,
+        "grant_types": grant_types,
+        "response_types": ["code"],
+        "token_endpoint_auth_method": auth_method,
+        "client_id_issued_at": now()?,
+    });
+    if let Some(name) = client.name {
+        answer["client_name"] = json!(name);
+    }
     if let Some(secret) = secret {
         answer["client_secret"] = json!(secret);
         answer["client_secret_issued_at"] = answer["client_id_issued_at"].clone();

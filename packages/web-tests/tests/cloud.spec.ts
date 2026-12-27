@@ -149,7 +149,7 @@ const levelOf = (at: Page, email: string) => at.getByRole("combobox", { name: `L
  * Gives why the page refused it, or null. */
 async function publishAs(
   session: string,
-  draft: { address: string; branch: string; commit: string; base: string },
+  draft: { address: string; branch: string; commit: string; base: string | null | undefined },
 ): Promise<string | null | undefined> {
   const answer = await actionAs(session, "/actions/draft/publish", "POST", draft);
   if (answer.status === 303) return null;
@@ -972,8 +972,14 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
 
   await step("the queue shows a build while it is building", async () => {
     await expect
-      .poll(() => writerHtml(session, "/builds"), { timeout: 180_000, intervals: [1000] })
-      .toMatch(/"queue":\{"places":16,"inUse":\d+,"builds":\[\{"kind":"shown"/);
+      .poll(async () => (await pageDataOf(`${APP}/builds`, session)).props, { timeout: 180_000, intervals: [1000] })
+      .toMatchObject({
+        queue: {
+          places: 16,
+          inUse: expect.any(Number),
+          builds: expect.arrayContaining([expect.objectContaining({ kind: "shown" })]),
+        },
+      });
   });
   await step("each push is built: list gives its step while it runs, then its links or its errors", async () => {
     const names = [
@@ -1230,7 +1236,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     );
     const frame = await page.locator("iframe").getAttribute("src");
     if (frame == null) throw new Error("the video page has no frame");
-    expect(frame).toMatch(new RegExp(`^${APP}/s/[a-z2-7]+/two-columns/$`));
+    expect(frame).toMatch(new RegExp(`^${APP}/s/[0-9a-f]+/two-columns/$`));
     const hostRequests = cloud.host.requests.length;
     await plays(page);
     expect(refusals).toEqual([]);
@@ -1250,7 +1256,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     // The video plays with no request to aula's host.
     expect(cloud.host.requests.length).toBe(hostRequests);
     // The built site serves a Range request of a file and a 404 for a missing path.
-    const id = /\/s\/([a-z2-7]+)\//.exec(frame)?.[1] ?? "";
+    const id = /\/s\/([0-9a-f]+)\//.exec(frame)?.[1] ?? "";
     expect(id).not.toBe("");
     site = id;
     const videoUrl = `${APP}/s/${id}/two-columns/`;
@@ -1563,7 +1569,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
   });
 
   await step("Publish refuses a failed build, and publishes onboarding: one squash commit, a version", async () => {
-    const draft = { address: "finance", branch: "maria/two-columns", commit: base, base: "none" };
+    const draft = { address: "finance", branch: "maria/two-columns", commit: base, base: null };
     const shortId = await actionAs(session, "/actions/draft/publish", "POST", { ...draft, commit: "c3d4" });
     expect(shortId.status).toBe(400);
     const noProject = { ...draft, address: "nosuchproject" };
@@ -2370,7 +2376,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       );
       expect(before).toEqual([{ id: `${financeId}@${carol}/1`, state: "passed", site: expect.any(String) }]);
       const frameBefore = await frameUrlOf(preview("carol/columns", "two-columns"), session);
-      const siteBefore = /\/s\/([a-z2-7]+)\//.exec(frameBefore)?.[1] ?? "";
+      const siteBefore = /\/s\/([0-9a-f]+)\//.exec(frameBefore)?.[1] ?? "";
       expect(siteBefore).toBe(String(before[0]?.site));
       const requestsBefore = cloud.host.requests.length;
       const callsBefore = cloud.speechCalls.length;
@@ -2417,7 +2423,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       expect(cloud.host.requests.length).toBe(requestsBefore);
       expect(cloud.speechCalls.length).toBe(callsBefore);
       const frameAfter = await frameUrlOf(preview("carol/columns", "two-columns"), session);
-      expect(/\/s\/([a-z2-7]+)\//.exec(frameAfter)?.[1]).toBe(String(after[1]?.site));
+      expect(/\/s\/([0-9a-f]+)\//.exec(frameAfter)?.[1]).toBe(String(after[1]?.site));
       const listLine = await listed("finance", "carol/columns");
       expect(listLine).toContain(
         `@${carol}, pushed by alice@example.com: two-columns: ${preview("carol/columns", "two-columns")}`,
@@ -2542,7 +2548,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     const links = await inFrame.locator("a[href]").evaluateAll((all) => all.map((one) => one.getAttribute("href")));
     expect(links.filter((href) => href?.includes("two-columns-short"))).toEqual([]);
     const player = page.frames().find((one) => one.url().includes("/s/"));
-    expect(player?.url()).toMatch(new RegExp(`^${APP}/s/[a-z2-7]+/two-columns/$`));
+    expect(player?.url()).toMatch(new RegExp(`^${APP}/s/[0-9a-f]+/two-columns/$`));
     // One click goes from the video to the page that has Publish, and one click from there to the
     // project, with no menu, also on a phone.
     const desktop = page.viewportSize();
@@ -3330,7 +3336,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       expect(await listed("finance", "main")).toBe(
         `  main @${third.commit}: two-columns: ${published("two-columns")} · two-columns-short: ${published("two-columns-short")} (finance@${third.commit}/1)`,
       );
-      expect(copiedBuilds[0]?.["site"]).toMatch(/^[a-z2-7]{52}$/);
+      expect(copiedBuilds[0]?.["site"]).toMatch(/^[0-9a-f]{64}$/);
       await page.goto(`${APP}/`);
       await expect(section("finance").getByRole("link", { name: videoCard("Two Columns by Bob") })).toHaveAttribute(
         "href",
@@ -3504,7 +3510,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       address: "onboarding",
       branch: "first-week",
       commit: firstWeek,
-      base: "none",
+      base: null,
     });
     expect(refusedPublish.status).toBe(404);
     expect(await refusedPublish.text()).toContain("there is no project onboarding");

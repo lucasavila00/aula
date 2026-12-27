@@ -1059,7 +1059,7 @@ function DraftActions({
           loading={publish.pending}
           onClick={() =>
             void publish.submit(
-              { address, branch, commit, base: base.kind === "version" ? base.commit : "none" },
+              { address, branch, commit, base: base.kind === "version" ? base.commit : null },
               { preserveScroll: true },
             )
           }

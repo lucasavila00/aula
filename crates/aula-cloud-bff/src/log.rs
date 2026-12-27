@@ -14,8 +14,7 @@ impl Server {
         let last = lines.last().map_or(after, |line| line.n);
         let lines = lines.into_iter().map(|line| {
             let error = line.error.then_some(LogLevel::Error);
-            #[expect(clippy::cast_precision_loss, reason = "a time has fewer than 53 bits")]
-            let at = line.at.timestamp_millis() as f64;
+            let at = line.at.timestamp_millis();
             let level = error.or_else(|| line.text.as_deref().and_then(level));
             LogLine { at, step: line.step, text: line.text, level }
         });

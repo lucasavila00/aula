@@ -166,26 +166,19 @@ async fn open<R: IntoResponse>(
     request: Request,
     answer: impl AsyncFnOnce(Request) -> R,
 ) -> Response {
-    let origin = request.headers().get(header::ORIGIN).cloned();
+    const OPEN: [(HeaderName, HeaderValue); 5] = [
+        (header::ACCESS_CONTROL_ALLOW_ORIGIN, HeaderValue::from_static("*")),
+        (header::ACCESS_CONTROL_ALLOW_METHODS, HeaderValue::from_static("*")),
+        (header::ACCESS_CONTROL_ALLOW_HEADERS, HeaderValue::from_static("Authorization, *")),
+        (header::ACCESS_CONTROL_MAX_AGE, HeaderValue::from_static("86400")),
+        (header::ACCESS_CONTROL_EXPOSE_HEADERS, HeaderValue::from_static("WWW-Authenticate")),
+    ];
     let mut answer = if request.method() == Method::OPTIONS {
         StatusCode::NO_CONTENT.into_response()
     } else {
         answer(request).await.into_response()
     };
-    if let Some(origin) = origin {
-        let open: [(HeaderName, HeaderValue); 6] = [
-            (header::ACCESS_CONTROL_ALLOW_ORIGIN, origin),
-            (header::ACCESS_CONTROL_ALLOW_METHODS, HeaderValue::from_static("*")),
-            (header::ACCESS_CONTROL_ALLOW_HEADERS, HeaderValue::from_static("Authorization, *")),
-            (header::ACCESS_CONTROL_MAX_AGE, HeaderValue::from_static("86400")),
-            (header::VARY, HeaderValue::from_static("Origin")),
-            (
-                header::ACCESS_CONTROL_EXPOSE_HEADERS,
-                HeaderValue::from_static("WWW-Authenticate, Retry-After"),
-            ),
-        ];
-        answer.headers_mut().extend(open);
-    }
+    answer.headers_mut().extend(OPEN);
     answer
 }
 

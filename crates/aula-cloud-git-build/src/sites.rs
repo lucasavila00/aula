@@ -85,13 +85,9 @@ struct NewVideo {
     starts: BTreeMap<String, Starts>,
 }
 
-/// The id of the site of the build `build`: its SHA-256 in lowercase base32.
+/// The id of the site of the build `build`: its SHA-256.
 pub fn id(build: &str) -> String {
-    const LETTERS: &[u8; 32] = b"abcdefghijklmnopqrstuvwxyz234567";
-    let hash = Sha256::digest(build);
-    let bit = |at: usize| hash.get(at / 8).map_or(0, |byte| byte >> (7 - at % 8) & 1);
-    let letter = |at| (at..at + 5).fold(0, |letter, at| letter << 1 | bit(at));
-    (0..256).step_by(5).map(|at| char::from(LETTERS[usize::from(letter(at))])).collect()
+    format!("{:x}", Sha256::digest(build))
 }
 
 /// Refuses a title that the database cannot keep.

@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT projects.id AS \"id: ProjectId\", main.address AS \"address: Address\", projects.name,\n                 projects.visibility AS \"visibility: VisibilityColumn\", archived_at, visibility_at,\n                 (SELECT email FROM people WHERE people.id = archived_by) AS archived_by,\n                 (SELECT email FROM people WHERE people.id = visibility_by) AS visibility_by\n               FROM projects JOIN project_addresses main ON main.project = projects.id AND main.main ORDER BY lower(main.address), main.address",
+  "query": "SELECT projects.id AS \"id: ProjectId\", main.address AS \"address: Address\", projects.name,\n                 projects.visibility AS \"visibility: VisibilityColumn\", archived_at, visibility_at,\n                 (SELECT email FROM people WHERE people.id = archived_by) AS archived_by,\n                 (SELECT email FROM people WHERE people.id = visibility_by) AS visibility_by\n               FROM projects JOIN project_addresses main ON main.project = projects.id AND main.main ORDER BY main.address",
   "describe": {
     "columns": [
       {
@@ -96,5 +96,5 @@
       null
     ]
   },
-  "hash": "90be5c40832c30861ed9c21cdd9ab7dfc7631d3e7718ed91dd8d3e5954465885"
+  "hash": "41b3380f363074874c48c2ddd575ae5340457ba832a79c9b981ef74fcd14fafb"
 }
