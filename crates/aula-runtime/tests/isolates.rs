@@ -9,9 +9,10 @@ mod steps;
 mod support;
 
 use std::collections::BTreeMap;
+use std::path::Path;
 use std::sync::Arc;
-use std::thread;
 use std::time::{Duration, Instant};
+use std::{fs, thread};
 
 use aula_command::{Command, CommandName};
 use aula_runtime::{Kept, Program, RunError};
@@ -109,25 +110,36 @@ fn a_full_heap_ends_all_the_isolates() {
     assert!(start.elapsed() < Duration::from_secs(5));
 }
 
+/// The names of the global object for a project: ES2024 with no shared memory, `Intl` and `console`.
+const GLOBALS: &str = "AggregateError Array ArrayBuffer BigInt BigInt64Array BigUint64Array Boolean DataView Date Error \
+    EvalError FinalizationRegistry Float32Array Float64Array Function Infinity Int16Array Int32Array Int8Array Intl JSON Map \
+    Math NaN Number Object Promise Proxy RangeError ReferenceError Reflect RegExp Set String Symbol SyntaxError TypeError \
+    URIError Uint16Array Uint32Array Uint8Array Uint8ClampedArray WeakMap WeakRef WeakSet console decodeURI \
+    decodeURIComponent encodeURI encodeURIComponent escape eval globalThis isFinite isNaN parseFloat parseInt undefined \
+    unescape";
+
 /// All that the code of a project can call, in the first isolate and in the other ones.
 #[test]
 fn an_isolate_has_only_the_functions_of_the_project() {
-    // Every global that is not of JavaScript itself.
-    let main = r"
-        const js = /^(Array|ArrayBuffer|Boolean|DataView|Date|Error|Function|Infinity|JSON|Map|Math|NaN|Number|Object|Promise|Proxy|Reflect|RegExp|Set|String|Symbol|WeakMap|WeakRef|WeakSet|undefined|globalThis|eval|parse(Int|Float)|isNaN|isFinite|escape|unescape|(en|de)codeURI(Component)?|BigInt|FinalizationRegistry|Intl|Iterator|Temporal|(Async|Suppressed)?DisposableStack|.*Array|.*Error)$/;
-        export const serve = (declared, host) => {
-            const globals = () => Object.getOwnPropertyNames(globalThis).filter((name) => !js.test(name));
-            const all = () => [host, host.project].map(Object.getOwnPropertyNames).concat([globals()]).map((names) => names.sort().join());
+    let main = "export const serve = async (declared, host) => {
+            const names = (await host.project.load()).default;
+            const all = () => [Object.getOwnPropertyNames(host), Object.getOwnPropertyNames(host.project), names()]
+                .map((names) => names.sort().join(' '));
             const list = () => left(JSON.stringify(all()));
             return steps(['other'], () => ({ value: all() }), FIRST);
         };";
     for first in ["{}", "{ list }"] {
-        let (_, output) = ran("functions", &main.replace("FIRST", first)).expect("the run ends");
+        let modules = modules(&main.replace("FIRST", first));
+        let (host, output) = host_in("functions", &[]);
+        let index = "export default () => Object.getOwnPropertyNames(globalThis);\n";
+        fs::write(Path::new(&host.cwd).join("index.ts"), index).expect("the file is written");
+        let ran = program(&modules).run(&Command::new(CommandName::Check), host);
+        ran.expect("the run ends");
         let output = output.stdout.take() + &output.stderr.take();
         let expected = serde_json::json!([[
-            "highlight,project,wasm",
-            "exists,load,mediaSize,name,place,readMedia",
-            "TextDecoder,TextEncoder,URL,clearTimeout,console,queueMicrotask,setTimeout",
+            "highlight project wasm",
+            "exists load mediaSize name place readMedia",
+            GLOBALS,
         ]]);
         assert_eq!(serde_json::Value::from(values(&output)), expected, "{first}");
     }

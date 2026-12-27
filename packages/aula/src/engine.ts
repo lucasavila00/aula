@@ -6,7 +6,7 @@
 // callback table (host.ts). index.ts exports it: the Manim names on the namespace `m`
 // (manim.ts), AulaVideo and AulaChapter.
 
-import { currentEngine, currentRun, engine, register, runTex, seededRandom } from "./run-engine.ts";
+import { currentEngine, currentRun, engine, register, runTex, SeededRandom } from "./run-engine.ts";
 import {
   AulaError,
   fault,
@@ -370,11 +370,11 @@ function setSubmobjects(m: Mobject, list: readonly Mobject[]): void {
 /** The seed of `random`. */
 const SEED = 0x6d2b79f5;
 /** The numbers of `shuffle`. Each chapter run starts them again from `SEED` (`freshSeed`). */
-let random = seededRandom(SEED);
+let random = new SeededRandom(SEED);
 /** Starts `random` again from `SEED`: a run of a chapter or of the title card calls it before
  * it runs user code, so `shuffle` gives the same order in each run. */
 function freshSeed(): void {
-  random = seededRandom(SEED);
+  random = new SeededRandom(SEED);
 }
 
 /** The curves of control points, four for each curve. */
@@ -1370,11 +1370,10 @@ export class Mobject {
   shuffle(opts: { recursive?: boolean | null | undefined } = {}): this {
     if (opts.recursive === true) for (const c of this.submobjects) c.shuffle({ recursive: true });
     const list = this.submobjects;
-    for (let i = list.length - 1; i > 0; i--) {
-      const j = Math.floor(random() * (i + 1));
-      [list[i], list[j]] = [list[j] ?? this, list[i] ?? this];
-    }
-    setSubmobjects(this, list);
+    setSubmobjects(
+      this,
+      Array.from(random.shuffled(list.length), (i) => list[i] ?? this),
+    );
     return this;
   }
   /** Reverses the order of the children (Manim `invert`). */

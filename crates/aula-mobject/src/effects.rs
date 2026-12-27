@@ -8,7 +8,8 @@ use crate::anim::{
     Anim, Animation, Stage, create, fade_in, fade_out, sub_alpha, succession, uncreate,
 };
 use crate::color::Color;
-use crate::geometry::{P, Vec2Ext, js_min};
+use crate::geometry::{P, Vec2Ext};
+use crate::graphing::arange;
 use crate::mobject::{Mob, Style};
 use crate::path::Path;
 use crate::rate::{Named, Rate, ease_in_out_cubic, smooth};
@@ -626,10 +627,10 @@ struct BannerSpiralIn {
 
 impl BannerSpiralIn {
     fn apply(&self, alpha: f64) {
-        for (i, shape) in self.shapes.children().iter().enumerate() {
-            let Some(original) = self.originals.get(i) else { continue };
-            let start = self.starts.get(i).copied().unwrap_or([0.0, 0.0]);
-            let final_ = self.finals.get(i).copied().unwrap_or([0.0, 0.0]);
+        let ends = self.starts.iter().zip(&self.finals);
+        for ((shape, original), (&start, final_)) in
+            self.shapes.children().iter().zip(&self.originals).zip(ends)
+        {
             shape.become_copy_of(original);
             shape.move_to(start);
             shape.shift([(final_[0] - start[0]) * alpha, (final_[1] - start[1]) * alpha]);
@@ -638,8 +639,8 @@ impl BannerSpiralIn {
             shape.rotate_about(-TAU * alpha, center);
             let fill = original.fill_opacity();
             let stroke = original.stroke_opacity();
-            shape.set_fill_opacity(js_min(fill, (alpha * fill) / 0.3));
-            shape.set_stroke_opacity(js_min(stroke, (alpha * stroke) / 0.3));
+            shape.set_fill_opacity(fill.min((alpha * fill) / 0.3));
+            shape.set_stroke_opacity(stroke.min((alpha * stroke) / 0.3));
         }
     }
 }
@@ -721,21 +722,7 @@ pub fn traced_path_update(points: &[P], p: P) -> Vec<P> {
 
 /// The centres of the point squares of `points` (16 points for each square, four curves each).
 pub fn square_centres(points: &[P]) -> Vec<P> {
-    let mut out = Vec::with_capacity(points.len() / 16);
-    for i in (0..points.len() / 16).map(|k| k * 16) {
-        let a = points.get(i).copied().unwrap_or([0.0, 0.0]);
-        let c = points.get(i + 8).copied().unwrap_or([0.0, 0.0]);
-        out.push([(a[0] + c[0]) / 2.0, (a[1] + c[1]) / 2.0]);
-    }
-    out
-}
-
-/// NumPy's `arange(start, stop, step)`: `start + i * step` for `ceil((stop - start) / step)`
-/// values when that is positive.
-pub fn arange(start: f64, stop: f64, step: f64) -> Vec<f64> {
-    let n = ((stop - start) / step).ceil();
-    let n = if n.is_finite() { n.max(0.0) as usize } else { 0 };
-    (0..n).map(|i| start + i as f64 * step).collect()
+    points.as_chunks::<16>().0.iter().map(|square| square[0].add(square[8]).mul(0.5)).collect()
 }
 
 /// The points of `PointCloudDot`: rings `epsilon` apart up to `radius`, with `floor(2π (r +

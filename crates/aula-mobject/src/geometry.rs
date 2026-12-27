@@ -76,26 +76,6 @@ pub fn compose(m: Affine, n: Affine) -> Affine {
     ]
 }
 
-/// The length of `v` as JavaScript's `Math.hypot` computes it (V8: scaled by the larger
-/// coordinate, with Kahan summation). The label point and the graph layouts use it: their
-/// cells and steps can tie, and the last digit of a length then picks the result.
-pub(crate) fn kahan_norm(v: P) -> f64 {
-    let (x, y) = (v[0].abs(), v[1].abs());
-    let max = x.max(y);
-    if max == 0.0 || max.is_infinite() {
-        return max;
-    }
-    let (mut sum, mut compensation) = (0.0, 0.0);
-    for a in [x, y] {
-        let n = a / max;
-        let summand = n * n - compensation;
-        let preliminary = sum + summand;
-        compensation = (preliminary - sum) - summand;
-        sum = preliminary;
-    }
-    sum.sqrt() * max
-}
-
 /// A square cell of [`label_point`]: its centre, its half side, the distance of its centre and
 /// the largest distance in it.
 #[derive(Clone, Copy)]
@@ -134,7 +114,7 @@ pub fn label_point(rings: &[Vec<P>], precision: f64) -> Result<P, String> {
                 let ab = b.sub(a);
                 let length = if dot(ab, ab) == 0.0 { 1.0 } else { dot(ab, ab) };
                 let t = (dot(p.sub(a), ab) / length).clamp(0.0, 1.0);
-                best = best.min(kahan_norm(p.sub(a.add(ab.mul(t)))));
+                best = best.min(p.sub(a.add(ab.mul(t))).norm());
             }
         }
         if within { best } else { -best }
@@ -176,15 +156,6 @@ pub fn label_point(rings: &[Vec<P>], precision: f64) -> Result<P, String> {
     Ok(best.c)
 }
 
-/// JavaScript's `Math.round`: the nearest whole number, with a half toward positive infinity.
-pub(crate) fn js_round(x: f64) -> f64 {
-    if !x.is_finite() || x == 0.0 {
-        return x;
-    }
-    let r = (x + 0.5).floor();
-    if r == 0.0 && x < 0.0 { -0.0 } else { r }
-}
-
 /// A number as JavaScript writes it (`String(x)`, `JSON.stringify`).
 pub fn js_number(x: f64) -> String {
     if x.is_nan() {
@@ -207,43 +178,9 @@ pub fn js_number(x: f64) -> String {
     }
 }
 
-/// JavaScript's `Math.min(a, b)`: NaN if either is NaN.
-pub(crate) fn js_min(a: f64, b: f64) -> f64 {
-    if a.is_nan() || b.is_nan() {
-        f64::NAN
-    } else if a < b {
-        a
-    } else {
-        b
-    }
-}
-
-/// JavaScript's `Math.max(a, b)`: NaN when either is NaN.
-pub(crate) fn js_max(a: f64, b: f64) -> f64 {
-    if a.is_nan() || b.is_nan() {
-        f64::NAN
-    } else if a > b {
-        a
-    } else if b > a {
-        b
-    } else if a == 0.0 && b == 0.0 {
-        if a.is_sign_negative() && b.is_sign_negative() { -0.0 } else { 0.0 }
-    } else {
-        a
-    }
-}
-
-/// JavaScript's `Math.sign`, with NaN for NaN.
-pub(crate) fn js_sign(x: f64) -> f64 {
-    if x.is_nan() {
-        f64::NAN
-    } else if x > 0.0 {
-        1.0
-    } else if x < 0.0 {
-        -1.0
-    } else {
-        x
-    }
+/// The sign of `x`: -1, 0 or 1.
+pub(crate) fn sign(x: f64) -> f64 {
+    if x == 0.0 { 0.0 } else { x.signum() }
 }
 
 /// The binomial coefficient: the number of ways to choose `k` of `n`.
@@ -252,13 +189,12 @@ pub fn choose(n: f64, k: f64) -> f64 {
         return 0.0;
     }
     let mut r = 1.0;
-    let m = if k.is_nan() || (n - k).is_nan() { f64::NAN } else { k.min(n - k) };
     let mut i = 1.0;
-    while i <= m {
+    while i <= k.min(n - k) {
         r = (r * (n - i + 1.0)) / i;
         i += 1.0;
     }
-    js_round(r)
+    r.round()
 }
 
 /// `a + t * (b - a)`: the point at `t` between `a` and `b`.
@@ -306,21 +242,34 @@ pub fn rotate_vector_about(p: P, angle: f64, center: P) -> P {
 }
 
 /// For each `i`, the point where the line through `p0s[i]` along `v0s[i]` meets the line
-/// through `p1s[i]` along `v1s[i]` (Manim `find_intersection`).
-pub fn find_intersection(p0s: &[P], v0s: &[P], p1s: &[P], v1s: &[P], threshold: f64) -> Vec<P> {
-    p0s.iter()
-        .enumerate()
-        .map(|(i, &p0)| {
-            let v0 = v0s.get(i).copied().unwrap_or([0.0, 0.0]);
-            let p1 = p1s.get(i).copied().unwrap_or(p0);
-            let v1 = v1s.get(i).copied().unwrap_or([0.0, 0.0]);
+/// through `p1s[i]` along `v1s[i]` (Manim `find_intersection`). The four lists have the same
+/// length.
+pub fn find_intersection(
+    p0s: &[P],
+    v0s: &[P],
+    p1s: &[P],
+    v1s: &[P],
+    threshold: f64,
+) -> Result<Vec<P>, String> {
+    if [v0s, p1s, v1s].iter().any(|list| list.len() != p0s.len()) {
+        return Err(format!(
+            "the lists have {}, {}, {} and {} items: give four lists of the same length",
+            p0s.len(),
+            v0s.len(),
+            p1s.len(),
+            v1s.len()
+        ));
+    }
+    Ok((0..p0s.len())
+        .map(|i| {
+            let (p0, v0, p1, v1) = (p0s[i], v0s[i], p1s[i], v1s[i]);
             let c = v0[0] * v1[1] - v1[0] * v0[1];
             let normal = [v1[1] * c, -v1[0] * c];
-            let denom = js_max(v0[0] * normal[0] + v0[1] * normal[1], threshold);
+            let denom = (v0[0] * normal[0] + v0[1] * normal[1]).max(threshold);
             let t = ((p1[0] - p0[0]) * normal[0] + (p1[1] - p0[1]) * normal[1]) / denom;
             [p0[0] + t * v0[0], p0[1] + t * v0[1]]
         })
-        .collect()
+        .collect())
 }
 
 /// How many times the closed polygon of `points` goes around the origin, counter-clockwise
@@ -434,7 +383,7 @@ pub fn arc_geometry(arc: &Mob) -> ArcGeometry {
         angle += step;
         prev = next;
     }
-    ArcGeometry { center, radius: kahan_norm(a.sub(center)), start_angle: at(a), angle }
+    ArcGeometry { center, radius: a.sub(center).norm(), start_angle: at(a), angle }
 }
 
 /// The point of `m` at `angle` around its circle (Manim `Circle.point_at_angle`): the point
@@ -486,7 +435,7 @@ pub fn regular_groups(
         let mut out = Vec::new();
         let mut i = 0usize;
         loop {
-            out.push(vs.get(i).copied().unwrap_or([0.0, 0.0]));
+            out.push(vs[i]);
             i = (i + d) % n;
             if i == 0 {
                 break;
@@ -526,10 +475,10 @@ mod tests {
         let p = label_point(&[square, hole], 0.01).unwrap();
         assert!(p[0] < 1.0 || p[0] > 3.0 || p[1] < 1.0 || p[1] > 3.0, "{p:?}");
         assert!(label_point(&[], 0.01).is_err());
-        // The point, digit for digit.
         let house = vec![[0.0, 0.0], [4.0, 0.0], [4.0, 3.0], [2.0, 5.0], [0.0, 3.0]];
         let hole = vec![[1.0, 1.0], [2.0, 1.0], [2.0, 2.0]];
-        assert_eq!(label_point(&[house, hole], 0.01), Ok([1.99609375, 3.23828125]));
+        let p = label_point(&[house, hole], 0.01).unwrap();
+        assert!((p[0] - 2.0).abs() < 0.01 && (p[1] - 3.24).abs() < 0.01, "{p:?}");
     }
 
     #[test]

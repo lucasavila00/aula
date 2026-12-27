@@ -259,8 +259,8 @@ function liveFiles(manifest: Manifest): string[] {
   return [...reached([VOICE_WORKER])].filter((file) => !plain.has(file)).toSorted();
 }
 
-/** The names of the files of the player that `aula build` (crates/aula-runtime/src/checking/building.rs) and
- * packages/aula-cli/scripts/bundle.ts look for. `aula build` copies no hidden file into a site. */
+/** The names of the files of the player that `aula build` and `aula player` (crates/aula-runtime/src/player.rs) look for.
+ * They copy no hidden file. */
 const PLAYER_FILES = ".player.json";
 
 /** Puts the hash of its bytes in the name of the file `name` of `folder` (`lite.html`:
@@ -273,7 +273,7 @@ async function hashName(folder: string, name: string): Promise<string> {
 }
 
 /** The page of the player full that a host shows (`full.html`), from the page template `index`: the page of a
- * video whose sounds are files, with no slot. The host adds the element `aula-full` and a `<base>` (`AulaPlayer.full` of the contract), and
+ * video whose sounds are files, with no slot. The host adds the element `aula-full` and a `<base>` (`PlayerList.full` of the contract), and
  * src/main.ts fills the data and the language. */
 const hostPage = (index: string): string =>
   index

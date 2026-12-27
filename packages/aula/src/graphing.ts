@@ -49,6 +49,7 @@ import {
   ArrowTipMobject,
   DashedLine,
   Dot,
+  ImplicitFunction,
   Line,
   LineMobject,
   Polygon,
@@ -850,25 +851,18 @@ export abstract class CoordinateSystem extends Mobject {
       fallback,
     );
   }
-  /** The curve where `func(x, y)` is 0 (Manim `plot_implicit_curve`): the engine marches
-   * squares on the values of `func` on a grid of about `maxQuads` cells. */
+  /** The curve where `func(x, y)` is 0 (Manim `plot_implicit_curve`): an `ImplicitFunction` over
+   * the ranges of the axes, with the same `minDepth` (5) and `maxQuads` (1500). */
   plotImplicitCurve(
     func: (x: number, y: number) => number,
     opts: ShapeStyle & { minDepth?: number | null | undefined; maxQuads?: number | null | undefined } = {},
   ): Mobject {
-    const { minDepth, maxQuads, ...style } = opts;
     const [x0, x1] = this.xRange;
     const [y0, y1] = this.yRange;
-    const [side, points] = engine().implicitGrid(minDepth, maxQuads, [x0, x1], [y0, y1]);
-    const values = Float64Array.from(points, ([x, y]) => func(x, y));
     const point = this[POINTS_NOW]();
-    const parts = engine()
-      .implicitCurves(values, side, [x0, x1], [y0, y1])
-      .map((path) => {
-        const pts = path.map(([x, y]) => point(x, y));
-        return polyline(pts);
-      });
-    return styled(VGroup(parts), style);
+    return ImplicitFunction(func, { ...opts, xRange: [x0, x1], yRange: [y0, y1] }).applyFunction(([x, y]) =>
+      point(x, y),
+    );
   }
   /** The curve of `function(t)` = `[x, y]` in coordinates (Manim `plot_parametric_curve`). */
   plotParametricCurve(

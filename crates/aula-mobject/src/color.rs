@@ -97,23 +97,20 @@ pub fn gradient(colors: &[Color], n: usize) -> Result<Vec<Color>, String> {
     if n == 0 {
         return Ok(vec![]);
     }
-    match colors {
-        [] => Err("give one or more colours".into()),
-        [one] => Ok(vec![*one; n]),
-        _ => {
-            let last = colors.len() - 1;
-            Ok((0..n)
-                .map(|k| {
-                    if k == n - 1 {
-                        return colors[last];
-                    }
-                    let x = if n == 1 { 0.0 } else { last as f64 * k as f64 / (n - 1) as f64 };
-                    let i = x.trunc() as usize;
-                    colors[i].lerp(colors[i + 1], x.fract())
-                })
-                .collect())
-        }
+    let Some(last) = colors.len().checked_sub(1) else {
+        return Err("give one or more colours".into());
+    };
+    if n == 1 {
+        return Ok(vec![colors[last]]);
     }
+    Ok((0..n).map(|k| color_at(colors, last as f64 * k as f64 / (n - 1) as f64)).collect())
+}
+
+/// The colour at the place `x` of `colors`: 0 is the first colour, and 1.5 is the middle of the
+/// second and the third.
+pub(crate) fn color_at(colors: &[Color], x: f64) -> Color {
+    let i = x as usize;
+    colors[i].lerp(colors[(i + 1).min(colors.len() - 1)], x.fract())
 }
 
 /// The sRGB transfer function to linear light (IEC 61966-2-1), for a channel from 0 to 1.

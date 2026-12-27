@@ -63,6 +63,7 @@ fn npm_is_asked_one_time_and_the_next_command_says_it() {
     }
     // The code waits for the answer of npm: a command does not.
     let main = "export const provided = {};
+        const { setTimeout } = globalThis;
         export async function serve(declared, host) {
             const end = Date.now() + 5000;
             while (!host.project.exists('node_modules/.cache/aula/update.json') && Date.now() < end)

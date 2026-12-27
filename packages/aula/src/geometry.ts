@@ -2,7 +2,7 @@
 // `.labeled`, `.shape_matchers` and `.boolean_ops`, and `graphing.functions`. The shapes are
 // engine nodes; the classes add CE's methods. The tips, the arcs from points, the boolean
 // operations and the function graphs make their points here, in TypeScript.
-import { engine } from "./run-engine.ts";
+import { engine, register } from "./run-engine.ts";
 import { BLUE, RED } from "./generated/colors-palette.ts";
 
 import type { Mobject as RawMobject, Color, Point } from "aula-engine";
@@ -1736,9 +1736,9 @@ export function FunctionGraph(
 const IMPLICIT_X_RANGE: readonly [number, number] = [-FRAME_WIDTH / 2, FRAME_WIDTH / 2];
 const IMPLICIT_Y_RANGE: readonly [number, number] = [-FRAME_HEIGHT / 2, FRAME_HEIGHT / 2];
 
-/** The curves where `func(x, y) = 0` (Manim `ImplicitFunction`), found on a grid of
- * `2 ** minDepth` cells for each side (at most `maxQuads` cells). The engine marches squares on
- * the values of `func` (and of its cell centres) and returns the control points. */
+/** The curves where `func(x, y) = 0` (Manim `ImplicitFunction`). A grid of `2 ** minDepth` cells
+ * for each side (at most `maxQuads` cells) finds the curves, and the engine then follows each one
+ * in small steps. A curve that is smaller than a cell can be missed. */
 export function ImplicitFunction(
   func: (x: number, y: number) => number,
   opts: ShapeStyle & {
@@ -1764,9 +1764,7 @@ export function ImplicitFunction(
   const useSmoothing = useSmoothingValue ?? true;
   const [x0, x1] = xRange;
   const [y0, y1] = yRange;
-  const [n, points, centersPoints] = engine().implicitFunctionGrid(minDepth, maxQuads, [x0, x1], [y0, y1]);
-  const values = Float64Array.from(points, ([x, y]) => func(x, y));
-  const centers = Float64Array.from(centersPoints, ([x, y]) => func(x, y));
-  const ps = engine().implicitFunction(values, centers, n, [x0, x1], [y0, y1], useSmoothing);
+  const value = register(([x, y]: Point) => [func(x, y), 0]);
+  const ps = engine().implicitFunction(value, minDepth, maxQuads, [x0, x1], [y0, y1], useSmoothing);
   return styled(wrap(pathNode(ps)), style);
 }

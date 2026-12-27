@@ -11,6 +11,7 @@
 //! | --- | --- |
 //! | `build` | The site of a commit and its metadata, or why there is none |
 //! | `Site::speech` | The speech of each sentence that the site needs, with its name |
+//! | `player` | The files of the player of the program, and their list |
 //! | `narrate` | The speech that the server does not have |
 //! | `mix` | The files of `aula mix`, and for each video the names of its files and its starts |
 //!
@@ -86,7 +87,7 @@
 //! memory than the builds that run at the same time can have: the system can stop the server when its container is
 //! full. There is no limit of the disk.
 //!
-//! `aula narrate` runs no code of a video, and it has no limit.
+//! `aula narrate` and `aula player` run no code of a video, and they have no limit.
 //!
 //! ## The processes
 //!
@@ -116,17 +117,17 @@ use std::fs::File;
 use std::io;
 use std::path::PathBuf;
 
-use aula_contract::{BuildBuilt, MissingSpeech, NarrationLanguage, VideoMix};
+use aula_contract::{BuildBuilt, MissingSpeech, NarrationLanguage, PlayerList, VideoMix};
 use reqwest::Client;
 use url::Url;
 
-pub use registry::{client, download, package};
+pub use registry::{client, download};
 pub use steps::{Event, Failure, Report, Say, State, Step, StepTime, text};
 pub use work::Work;
 
 use steps::Steps;
 
-/// npm's registry. It has the packages of a project, and the program and the player of each version of aula.
+/// npm's registry. It has the packages of a project, and the program of each version of aula.
 pub const REGISTRY: &str = "https://registry.npmjs.org/";
 
 /// What is the same for each build of a server.
@@ -229,6 +230,16 @@ async fn site(
     let metadata = metadata.built(&version)?;
     let folder = project.join(run::SITE);
     Ok(Site { folder, metadata, program, work: work.clone() })
+}
+
+/// Writes the player of the aula version of `site` in the empty folder `folder`: the list of its files. It comes from the
+/// program, so no code of a project can change it. `say` gets each line of the program.
+///
+/// # Errors
+///
+/// The program fails, or it writes no list.
+pub async fn player(site: &Site, folder: &Work, say: Say<'_>) -> Result<PlayerList, Failure> {
+    run::player(site, folder, say).await
 }
 
 /// Makes the speech `missing` of `site` with the speech service at `speech`. It writes the audio of each one in

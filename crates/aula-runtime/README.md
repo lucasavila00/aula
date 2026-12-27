@@ -36,13 +36,15 @@ let exit_code = program.run(&Command::new(CommandName::Check), my_host)?;
 
 ### What the code can use
 
-The isolate has JavaScript, WebAssembly, and these functions: `console`, `TextEncoder`,
-`TextDecoder` (only UTF-8), `URL` (only `href`), `setTimeout`, `clearTimeout` and `queueMicrotask`. An
-import finds only the modules of the caller and those of the open project: any other import is an error that names it.
+The code of a project has the names of ES2024, `Intl` and `console`. An import finds only the modules of the caller and
+those of the open project: any other import is an error that names it.
 
-A module is the only code: `eval` and `new Function` throw an error. There is no `SharedArrayBuffer` and no `Atomics`.
-The module of the program takes the global `WebAssembly` when it starts, for the engine. The global then goes, before the
-code of a project runs.
+A module is the only code: `eval` and `new Function` throw an error. V8 also has names that are newer than ES2024, and
+`SharedArrayBuffer` and `Atomics`: the runtime removes them.
+
+The module of the program has more names while it starts: `WebAssembly`, `setTimeout`, `clearTimeout`,
+`queueMicrotask`, `TextEncoder`, `TextDecoder` (only UTF-8) and `URL` (only `href`). It keeps their values, mostly for the
+generated code that calls the engine. They then go from the global object, before the code of a project runs.
 
 `console` writes a text with its control characters escaped (`\u{1b}`): only a newline and a tab stay. The same is true for
 the message of an error and for the text of a diagnostic.
@@ -55,7 +57,7 @@ the message of an error and for the text of a diagnostic.
 | `highlight(code)` | Gives the lines of source code with their colours, for `m.Code`. The process compiles each grammar one time. |
 | `wasm(url)` | Gives the compiled WebAssembly module of a file of aula. The process compiles each file one time. |
 
-`aula narrate` and `aula install` run no JavaScript.
+`aula narrate`, `aula player` and `aula install` run no JavaScript.
 
 #### The files
 

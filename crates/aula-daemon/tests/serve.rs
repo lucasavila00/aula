@@ -28,6 +28,7 @@ const SOON: Duration = Duration::from_secs(5);
 
 /// The code on stdin is a comment with the name of the function that runs. `SCENE` is a scene file.
 const COMMANDS: &str = "
+    const { setTimeout } = globalThis;
     const no = { left: [{ severity: 'error', message: 'no picture', stack: [], related: [] }] };
     const commands = {
         prints: () => { console.log('out'); return no; },

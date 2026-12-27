@@ -7,6 +7,7 @@
 // product's download. So the web tests never download from the internet (#1530). A failed build
 // stops with its error and its exit code.
 import { spawn } from "node:child_process";
+import { rm } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -78,12 +79,16 @@ const HOSTED: Readonly<Partial<Record<Site, readonly [string, string, number, st
   golden: [GOLDEN_METADATA, GOLDEN_SPEECH, 0.3, GOLDEN_MIX],
 };
 
-/** Builds a site. A host also mixes the final sounds of its site. */
+/** Builds a site. A host also puts the player in its site, and mixes the final sounds. */
 const build = async ([site, project, args]: (typeof BUILDS)[number]): Promise<string | null | undefined> => {
   const failure = await aula(project, ["build", ...args]);
   const hosted = HOSTED[site];
   if (failure != null || hosted == null) return failure;
   const [metadata, speech, seconds, mix] = hosted;
+  const player = path.join(args[0] ?? "", "aula-npm");
+  await rm(player, { recursive: true, force: true });
+  const unwritten = await aula(project, ["player", player]);
+  if (unwritten != null) return unwritten;
   await writeHostedSpeech(metadata, speech, seconds);
   return aula(project, ["mix", speech, mix]);
 };

@@ -4,7 +4,7 @@
 //! Alignment (`Path::align`) gives two paths the same number of subpaths and curves,
 //! so that `Path::set_between` can morph one into the other (Manim's `align_points`).
 
-use crate::geometry::{P, Vec2Ext, choose, js_round, lerp_point, rotate_vector_about};
+use crate::geometry::{P, Vec2Ext, choose, lerp_point, rotate_vector_about};
 
 /// One connected run of cubic curves.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -518,9 +518,9 @@ pub fn proportions_along_bezier_curve_for_point(
     let Some(n) = control_points.len().checked_sub(1) else {
         return vec![];
     };
-    let digits = js_round((1.0 / round_to).log10());
+    let digits = (1.0 / round_to).log10().round();
     let scale = 10f64.powf(digits);
-    let rounded = |x: f64| js_round(x * scale) / scale;
+    let rounded = |x: f64| (x * scale).round() / scale;
     let mut per_axis: Vec<Vec<f64>> = vec![];
     for dim in 0..2 {
         let coords: Vec<f64> = control_points.iter().map(|p| p[dim]).collect();
