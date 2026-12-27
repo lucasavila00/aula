@@ -71,7 +71,7 @@ export function WarningBadge({ count }: { readonly count: number }) {
 /** The state of a build: its icon and its word, and the number of its warnings. */
 export function BuildStateLabel({
   capabilities,
-  space,
+  org,
   address,
   build,
   link,
@@ -80,7 +80,7 @@ export function BuildStateLabel({
   place,
 }: {
   readonly capabilities: Capabilities<CloudInertiaCapability>;
-  readonly space: string;
+  readonly org: string;
   readonly address: string;
   /** Null: the commit has no build. */
   readonly build: Pick<BuildRow, "commit" | "n" | "state" | "warningCount"> | null | undefined;
@@ -117,8 +117,8 @@ export function BuildStateLabel({
     ) : (
       <InertiaLink
         capabilities={capabilities}
-        to="/{space}/projects/{address}/builds/{commit}/{n}"
-        params={{ space, address, commit: build.commit, n: build.n }}
+        to="/{org}/projects/{address}/builds/{commit}/{n}"
+        params={{ org, address, commit: build.commit, n: build.n }}
         className={box}
         title={text}
         onClick={(event) => event.stopPropagation()}
@@ -138,13 +138,13 @@ export function BuildStateLabel({
 /** A commit: its icon and its short hash. */
 export function CommitRef({
   capabilities,
-  space,
+  org,
   address,
   commit,
   link,
 }: {
   readonly capabilities: Capabilities<CloudInertiaCapability>;
-  readonly space: string;
+  readonly org: string;
   readonly address: string;
   readonly commit: string;
   /** False on the page of the commit: a click does nothing. */
@@ -172,8 +172,8 @@ export function CommitRef({
       render={
         <InertiaLink
           capabilities={capabilities}
-          to="/{space}/projects/{address}/commit/{commit}"
-          params={{ space, address, commit }}
+          to="/{org}/projects/{address}/commit/{commit}"
+          params={{ org, address, commit }}
           onClick={(event) => event.stopPropagation()}
         />
       }
@@ -186,19 +186,19 @@ export function CommitRef({
 /** A branch: its icon and its name. It opens the draft, or the project for `main`. */
 export function BranchRef({
   capabilities,
-  space,
+  org,
   address,
   branch,
 }: {
   readonly capabilities: Capabilities<CloudInertiaCapability>;
-  readonly space: string;
+  readonly org: string;
   readonly address: string;
   readonly branch: string;
 }) {
   const link =
     branch === "main"
-      ? ({ to: "/{space}/projects/{address}", params: { space, address } } as const)
-      : ({ to: "/{space}/projects/{address}/drafts/{...branch}", params: { space, address, branch } } as const);
+      ? ({ to: "/{org}/projects/{address}", params: { org, address } } as const)
+      : ({ to: "/{org}/projects/{address}/drafts/{...branch}", params: { org, address, branch } } as const);
   return (
     <Link
       variant="plain"

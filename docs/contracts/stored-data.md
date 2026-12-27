@@ -48,16 +48,16 @@ A time is a `TIMESTAMPTZ`. A `BIGINT` primary key gets its value from the databa
 
 From aula v1, a text that a column has never changes: for example the values of `state` and of `visibility`. A column can get a new value.
 
-### `spaces`
+### `orgs`
 
-One row for each [space](../cloud/install.md#the-spaces). The frontend server adds the row of each new space of the settings when it starts. A row never changes and is never deleted. The name, the provider and the forced admin of a space are only in the settings.
+One row for each [organization](../cloud/install.md#the-spaces). The frontend server adds the row of each new organization of the settings when it starts. A row never changes and is never deleted. The name, the provider and the forced admin of an organization are only in the settings.
 
 | Column | Type | Null | Meaning |
 | --- | --- | --- | --- |
 | `id` | `TEXT`, primary key | No | A UUID. |
-| `address` | `TEXT`, unique | No | The first part of each URL of the space. |
+| `address` | `TEXT`, unique | No | The first part of each URL of the organization. |
 
-A project is in one space. These tables have the space too: `project_addresses`, `link_ids`, `activity`, `oauth_grants` and `narration_urls`. Each other row has the space of its project. A foreign key on the project and the space together makes a row with the space of another project impossible.
+A project is in one organization. These tables have the organization too: `project_addresses`, `link_ids`, `activity`, `oauth_grants` and `narration_urls`. Each other row has the organization of its project. A foreign key on the project and the organization together makes a row with the organization of another project impossible.
 
 ### `people`
 
@@ -85,17 +85,17 @@ The primary key is (`issuer`, `subject`).
 
 ### `members`
 
-One row for each person in a space. The first request of the person in the space makes it. A row alone opens nothing: the person also needs a sign-in with the provider of the space ([ADR 77](../adr/77-a-space-names-its-provider.md)).
+One row for each person in an organization. The first request of the person in the organization makes it. A row alone opens nothing: the person also needs a sign-in with the provider of the organization ([ADR 77](../adr/77-organizations-own-the-projects.md)).
 
 | Column | Type | Null | Meaning |
 | --- | --- | --- | --- |
-| `space` | `TEXT`, foreign key of `spaces` | No | The space. |
+| `org` | `TEXT`, foreign key of `orgs` | No | The organization. |
 | `person` | `TEXT`, foreign key of `people` | No | The account. |
-| `level` | `TEXT` | No | `write` or `admin` ([ADR 65](../adr/65-two-access-levels.md)). A new row has `write`. It does not count for the person of `forcedAdminEmail`, who is always an admin of the space. |
+| `level` | `TEXT` | No | `write` or `admin` ([ADR 65](../adr/65-two-access-levels.md)). A new row has `write`. It does not count for the person of `forcedAdminEmail`, who is always an admin of the organization. |
 | `level_by` | `TEXT`, foreign key of `people` | Yes | The admin who set the level. It is null when nobody changed the level. |
 | `level_at` | `TIMESTAMPTZ` | Yes | The time of that change. It is null when nobody changed the level. |
 
-The primary key is (`space`, `person`).
+The primary key is (`org`, `person`).
 
 ### `projects`
 
@@ -104,25 +104,25 @@ One row for each project. The list of the projects comes from this table.
 | Column | Type | Null | Meaning |
 | --- | --- | --- | --- |
 | `id` | `TEXT`, primary key | No | `<project>` |
-| `space` | `TEXT`, foreign key of `spaces` | No | The space of the project. It never changes. |
+| `org` | `TEXT`, foreign key of `orgs` | No | The organization of the project. It never changes. |
 | `name` | `TEXT` | No | The name that people read. |
 | `archived_by` | `TEXT`, foreign key of `people` | Yes | The person who archived the project. It is null when the project is not archived. |
 | `archived_at` | `TIMESTAMPTZ` | Yes | The time of the archive. It is null when the project is not archived. |
-| `visibility` | `TEXT` | No | `private`: only a member of the space can watch. `public-unlisted`: anyone with the link of a published video can. `public-listed`: anyone can, and the pages of the project list the videos ([ADR 25](../adr/25-cloud-visibility.md#a-public-project)). |
+| `visibility` | `TEXT` | No | `private`: only a member of the organization can watch. `public-unlisted`: anyone with the link of a published video can. `public-listed`: anyone can, and the pages of the project list the videos ([ADR 25](../adr/25-cloud-visibility.md#a-public-project)). |
 | `visibility_by` | `TEXT`, foreign key of `people` | Yes | The admin who set the visibility. It is null when nobody changed the visibility. |
 | `visibility_at` | `TIMESTAMPTZ` | Yes | The time of that change. It is null when nobody changed the visibility. |
 
 ### `link_ids`
 
-The project of each `linkId` of a build that passed ([ADR 66](../adr/66-the-link-of-a-video-is-in-its-code.md)). The transaction that ends a build as `passed` makes the rows of its new links. When another project of the space has one of them, it makes no row, and the build ends as `failed`. A row never changes and is never deleted, so no other project of the space can take the link.
+The project of each `linkId` of a build that passed ([ADR 66](../adr/66-the-link-of-a-video-is-in-its-code.md)). The transaction that ends a build as `passed` makes the rows of its new links. When another project of the organization has one of them, it makes no row, and the build ends as `failed`. A row never changes and is never deleted, so no other project of the organization can take the link.
 
 | Column | Type | Null | Meaning |
 | --- | --- | --- | --- |
-| `space` | `TEXT` | No | The space of the project. |
+| `org` | `TEXT` | No | The organization of the project. |
 | `link_id` | `TEXT` | No | `<link id>` of the [link](public-urls.md#video-links). |
-| `project` | `TEXT`, foreign key of `projects` with `space` | No | `<project>` |
+| `project` | `TEXT`, foreign key of `projects` with `org` | No | `<project>` |
 
-The primary key is (`space`, `link_id`).
+The primary key is (`org`, `link_id`).
 
 ### `project_addresses`
 
@@ -130,12 +130,12 @@ One row for each address of a project. A row is never deleted.
 
 | Column | Type | Null | Meaning |
 | --- | --- | --- | --- |
-| `space` | `TEXT` | No | The space of the project. |
+| `org` | `TEXT` | No | The organization of the project. |
 | `address` | `TEXT` | No | `<address>` |
-| `project` | `TEXT`, foreign key of `projects` with `space` | No | `<project>` |
+| `project` | `TEXT`, foreign key of `projects` with `org` | No | `<project>` |
 | `main` | `BOOLEAN` | No | `true`: the main address of the project. `false`: another address. |
 
-The primary key is (`space`, `address`): in a space, an address is of one project only.
+The primary key is (`org`, `address`): in an organization, an address is of one project only.
 
 The unique index `project_addresses_main` has `project` where `main` is 1: a project has one main address.
 
@@ -146,12 +146,12 @@ One row for each action of a person or an agent: a push, a publish, a rename and
 | Column | Type | Null | Meaning |
 | --- | --- | --- | --- |
 | `id` | `BIGINT`, primary key | No | The order of the actions. A higher id is a newer action. |
-| `space` | `TEXT`, foreign key of `spaces` | No | The space of the action. |
+| `org` | `TEXT`, foreign key of `orgs` | No | The organization of the action. |
 | `at` | `TIMESTAMPTZ` | No | The time of the action. |
 | `person` | `TEXT`, foreign key of `people` | No | The person. |
 | `platform` | `TEXT` | No | `web`: the person did it on a page. `mcp`: their agent did it with a tool. A push is `mcp`: its token comes from the tool `remote`. |
 | `action` | `JSONB` | No | An [`Action`](../../crates/aula-cloud-store/src/activity.rs), serde JSON, with the names of the time of the action. |
-| `project` | `TEXT`, foreign key of `projects` with `space` | Yes | The project of the action. Postgres takes it from `action`. It is null for an action of no project: a [narration URL](#narration_urls) that was made or expired. |
+| `project` | `TEXT`, foreign key of `projects` with `org` | Yes | The project of the action. Postgres takes it from `action`. It is null for an action of no project: a [narration URL](#narration_urls) that was made or expired. |
 
 A kind and its fields never change and are never removed, because rows have them: an action that needs other data gets a new kind, such as `projectRenamedV2`.
 
@@ -395,12 +395,12 @@ Index `starts_kind_person_at` on (`kind`, `person`, `at`).
 
 ### `narration_urls`
 
-One row for each [narration URL](../adr/65-two-access-levels.md#a-narration-url), `<app>/<space address>/speech/<secret>`. A row is never deleted. No row and no log has the secret.
+One row for each [narration URL](../adr/65-two-access-levels.md#a-narration-url), `<app>/<org address>/speech/<secret>`. A row is never deleted. No row and no log has the secret.
 
 | Column | Type | Null | Meaning |
 | --- | --- | --- | --- |
 | `id` | `BIGINT`, primary key | No | The id of the URL, for the list and the tools. A higher id is a newer URL. |
-| `space` | `TEXT`, foreign key of `spaces` | No | The space of the admin who made it. |
+| `org` | `TEXT`, foreign key of `orgs` | No | The organization of the admin who made it. |
 | `secret_hash` | `TEXT`, unique | No | The SHA-256 of the secret, in hexadecimal. The secret is 256 random bits in base64url. |
 | `name` | `TEXT` | No | The name that the admin gave it. Two URLs can have the same one. |
 | `made_by` | `TEXT`, foreign key of `people` | No | The admin who made it. |
@@ -420,7 +420,7 @@ One row for each browser and each MCP client that is signed in. [ADR 28](../adr/
 | --- | --- | --- | --- |
 | `id` | `BIGINT`, primary key | No | The id of the sign-in. It is never used again. |
 | `issuer`, `subject` | `TEXT`, foreign key of `identities` | No | The person who signed in. |
-| `client` | `TEXT` | No | The id of the client of aula-cloud at the issuer. A sign-in opens only the spaces that name this issuer and this client. |
+| `client` | `TEXT` | No | The id of the client of aula-cloud at the issuer. A sign-in opens only the organizations that name this issuer and this client. |
 | `upstream` | `BYTEA` | No | The refresh token of the identity provider, encrypted with a key of `TOKEN_SIGNING_SECRET`. The text is bound to the issuer and the subject. |
 | `confirmed_at` | `TIMESTAMPTZ` | No | The last time that the provider said that the person has access. |
 | `unknown_at` | `TIMESTAMPTZ` | Yes | The last time that the provider gave no yes and no refusal. aula-cloud does not ask it again for 5 seconds. |
@@ -434,7 +434,7 @@ These tables have only the SHA-256 of each secret, code and token of aula-cloud.
 | Table | One row for each | When it ends |
 | --- | --- | --- |
 | `oauth_consents` | Consent that gave a complete sign-in of an MCP client | 20 minutes |
-| `oauth_grants` | Sign-in of an MCP client: what the person allowed to it, and the space that it opens | With its sign-in. If the client does not use its code: 10 minutes |
+| `oauth_grants` | Sign-in of an MCP client: what the person allowed to it, and the organization that it opens | With its sign-in. If the client does not use its code: 10 minutes |
 | `oauth_refresh_tokens` | Refresh token of an MCP client, also the old ones | With its sign-in |
 | `oauth_tokens` | Access token of an MCP client | 1 hour |
 | `git_tokens` | Write token of the MCP tool `remote` | 1 hour |

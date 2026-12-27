@@ -46,7 +46,7 @@ interface AulaVideoFields {
    * the video: its URL (`/<id>/`), its line in `aula check` and its `--video` name. aula never
    * makes or changes an id. */
   id: string;
-  /** The end of the link of the published video on aula-cloud (`/<space>/v/<linkId>`): 22 random characters. Do not write or
+  /** The end of the link of the published video on aula-cloud (`/<org>/v/<linkId>`): 22 random characters. Do not write or
    * change one by hand: `aula check` gives a new one, ready to copy. With a new `linkId`, the old link opens nothing.
    * Each video needs its own, so a copy of a video takes a new one. Required when `aula.json` has `cloud`. */
   linkId?: string | null | undefined;

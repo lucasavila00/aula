@@ -23,7 +23,6 @@ use tower::ServiceExt as _;
 use super::*;
 use crate::pages::tests::Install;
 use crate::server::router;
-use crate::spaces::tests::acme;
 
 pub const CALLBACK: &str = "http://127.0.0.1:4321/callback";
 pub const VERIFIER: &str = "0123456789012345678901234567890123456789abc";
@@ -35,7 +34,7 @@ pub const LATE: &str =
 /// An issuer. Its code is `<any text>.<the code challenge of the sign-in>.<its nonce>`, and works one time. Its
 /// access tokens are no JWT.
 pub struct Provider {
-    pub url: String,
+    url: String,
     pub key: Mutex<(String, EcdsaKeyPair)>,
     /// The requests for the discovery.
     reads: Mutex<usize>,
@@ -257,7 +256,7 @@ pub async fn register(server: &Arc<Server>) -> String {
     let metadata = json!({
         "client_name": "A client", "redirect_uris": [CALLBACK], "token_endpoint_auth_method": "none",
     });
-    let answer = give(server, "/acme/register", "", metadata.to_string()).await;
+    let answer = give(server, "/register", "", metadata.to_string()).await;
     assert_eq!(answer.status, StatusCode::CREATED);
     let answer: Value = serde_json::from_str(&answer.body).unwrap();
     answer["client_id"].as_str().unwrap().to_owned()
@@ -272,7 +271,7 @@ fn authorize_url(client: &str, state: &str) -> String {
         ("code_challenge", &challenge(VERIFIER)),
         ("code_challenge_method", "S256"),
     ]);
-    format!("/acme/authorize?{query}")
+    format!("/authorize?{query}")
 }
 
 /// Opens the consent page of `client`: its handle and its cookie.
@@ -285,7 +284,7 @@ pub async fn consent_page(server: &Arc<Server>, client: &str) -> (String, String
 
 pub async fn answer(server: &Arc<Server>, handle: &str, cookies: &str, decision: &str) -> Got {
     let body = form(&[("handle", handle), ("decision", decision)]);
-    give(server, "/acme/authorize", cookies, body).await
+    give(server, "/authorize", cookies, body).await
 }
 
 /// `/callback` of the sign-in that `allowed` started, after the person signed in at the issuer.
@@ -296,7 +295,7 @@ pub fn callback_url(allowed: &Got, code: &str) -> String {
 }
 
 pub async fn install(issuer: &Provider) -> Install {
-    Install::with(|settings| settings.spaces = vec![acme(&issuer.url)]).await
+    Install::with(|settings| settings.oidc_issuer_url.clone_from(&issuer.url)).await
 }
 
 /// Each row of each table.
@@ -319,7 +318,7 @@ async fn a_client_in_a_browser_registers() {
     let metadata =
         json!({ "client_name": "A client", "redirect_uris": [CALLBACK], "logo_uri": "no URL" });
     for (method, status) in [("OPTIONS", StatusCode::NO_CONTENT), ("POST", StatusCode::CREATED)] {
-        let request = Request::builder().method(method).uri("/acme/register");
+        let request = Request::builder().method(method).uri("/register");
         let request = request
             .header(header::HOST, "app.test")
             .header(header::ORIGIN, "https://client.test")
@@ -349,7 +348,7 @@ async fn a_request_with_no_sign_in_writes_nothing_and_the_issuer_is_read_one_tim
     // The browser goes away while the server reads the issuer.
     let gone = {
         let server = server.clone();
-        tokio::spawn(async move { open(&server, "/acme/login", "").await })
+        tokio::spawn(async move { open(&server, "/login", "").await })
     };
     while issuer.reads() == 0 {
         sleep(Duration::from_millis(1)).await;
@@ -359,7 +358,7 @@ async fn a_request_with_no_sign_in_writes_nothing_and_the_issuer_is_read_one_tim
     let visits = (0..40).map(|_| {
         let server = server.clone();
         tokio::spawn(async move {
-            assert_eq!(open(&server, "/acme/login", "").await.status, StatusCode::FOUND);
+            assert_eq!(open(&server, "/login", "").await.status, StatusCode::FOUND);
             let client = register(&server).await;
             let (handle, cookies) = consent_page(&server, &client).await;
             let allowed = answer(&server, &handle, &cookies, "allow").await;
@@ -405,7 +404,7 @@ async fn a_client_signs_in_one_time_for_each_consent() {
             ("code", &code),
             ("code_verifier", VERIFIER),
         ];
-        give(server, "/acme/token", "", form(&fields))
+        give(server, "/token", "", form(&fields))
     };
     // The code is of one client: another one with the same registration does not get its tokens.
     let other = token(register(server).await).await;
@@ -499,7 +498,7 @@ async fn what_a_client_sends_has_a_limit() {
 
     let named = |name: usize| {
         let metadata = json!({ "client_name": "a".repeat(name), "redirect_uris": [CALLBACK] });
-        give(server, "/acme/register", "", metadata.to_string())
+        give(server, "/register", "", metadata.to_string())
     };
     assert_eq!(named(1500).await.status, StatusCode::CREATED);
     assert_eq!(named(3000).await.status, StatusCode::BAD_REQUEST);
@@ -526,7 +525,7 @@ async fn a_client_that_sends_too_much_gets_the_answer() {
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let address = listener.local_addr().unwrap();
     tokio::spawn(async move { axum::serve(listener, app).await });
-    for path in ["/acme/register", "/acme/token"] {
+    for path in ["/register", "/token"] {
         // The client writes all of its request, and then reads the answer.
         let mut client = TcpStream::connect(address).await.unwrap();
         let size = 4 * AUTHORIZE.most();
@@ -546,26 +545,26 @@ async fn a_new_key_and_an_issuer_that_is_down() {
     let install = install(&issuer).await;
     let server = &install.server;
     let sign_in = async |code: &str| {
-        let login = open(server, "/acme/login", "").await;
+        let login = open(server, "/login", "").await;
         open(server, &callback_url(&login, code), &login.cookies).await.status
     };
 
     // The failed read is kept for some seconds, and the person sees the error.
     *issuer.down.lock().unwrap() = true;
     for _ in 0..3 {
-        let failed = open(server, "/acme/login", "").await;
+        let failed = open(server, "/login", "").await;
         assert_eq!(failed.status, StatusCode::SERVICE_UNAVAILABLE);
     }
     assert_eq!(issuer.reads(), 1);
     *issuer.down.lock().unwrap() = false;
-    server.authentication.discoveries.pass(Duration::from_secs(5)).await;
+    server.discovery.pass(Duration::from_secs(5)).await;
     assert_eq!(sign_in("a").await, StatusCode::FOUND);
     assert_eq!(issuer.reads(), 2);
 
     // The issuer has a new key, with a new id and then with the same id: one read for all the sign-ins.
     for (reads, key) in [(3, "second"), (4, "second")] {
         *issuer.key.lock().unwrap() = new_key(key);
-        server.authentication.discoveries.pass(Duration::from_secs(4)).await;
+        server.discovery.pass(Duration::from_secs(4)).await;
         let (one, two) = (format!("{reads}-1"), format!("{reads}-2"));
         let statuses = tokio::join!(sign_in(&one), sign_in(&two));
         assert_eq!(statuses, (StatusCode::FOUND, StatusCode::FOUND));
@@ -573,7 +572,7 @@ async fn a_new_key_and_an_issuer_that_is_down() {
     }
 
     // After its fixed time, the read is old.
-    server.authentication.discoveries.pass(Duration::from_secs(5 * 60)).await;
-    assert_eq!(open(server, "/acme/login", "").await.status, StatusCode::FOUND);
+    server.discovery.pass(Duration::from_secs(5 * 60)).await;
+    assert_eq!(open(server, "/login", "").await.status, StatusCode::FOUND);
     assert_eq!(issuer.reads(), 5);
 }

@@ -9,7 +9,7 @@ import type { BuildRow } from "./generated/contract.ts";
 import { MoreMenu } from "./more-menu.tsx";
 
 interface ActiveBuild {
-  readonly build: Pick<BuildRow, "space" | "address" | "commit" | "n" | "place">;
+  readonly build: Pick<BuildRow, "org" | "address" | "commit" | "n" | "place">;
   /** A build of an archived project does not restart. */
   readonly archived: boolean;
   /** The page after an action. */
@@ -42,11 +42,11 @@ export const stopWork = (pending: boolean, run: () => Promise<void>): Action => 
 /** What a person can do with the build. The first one of the queue is at the top already. */
 function useBuildActions(
   capabilities: Capabilities<CloudInertiaCapability>,
-  { build: { space, address, commit, n, place }, archived, back, afterRestart }: ActiveBuild,
+  { build: { org, address, commit, n, place }, archived, back, afterRestart }: ActiveBuild,
 ): readonly Action[] {
-  const move = useAction(capabilities, "/{space}/actions/build/move-to-top", { space });
-  const restart = useAction(capabilities, "/{space}/actions/build/restart", { space });
-  const stop = useAction(capabilities, "/{space}/actions/build/stop", { space });
+  const move = useAction(capabilities, "/{org}/actions/build/move-to-top", { org });
+  const restart = useAction(capabilities, "/{org}/actions/build/restart", { org });
+  const stop = useAction(capabilities, "/{org}/actions/build/stop", { org });
   return [
     ...(place != null && place > 1 ? [moveToTop(move.pending, () => move.submit({ address, commit, n, back }))] : []),
     ...(archived

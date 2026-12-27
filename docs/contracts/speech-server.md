@@ -86,7 +86,7 @@ Only the git + build server of aula-cloud asks the server of `speechServerUrl`. 
 | Who asks | The URL of the speech server |
 | --- | --- |
 | A build of aula-cloud | An address of the git + build server. It has a secret that works until the end of the build. |
-| A person with a [narration URL](../adr/65-two-access-levels.md#a-narration-url) | `<app>/<space address>/speech/<secret>`. The secret is the access: the request needs no sign-in. |
+| A person with a [narration URL](../adr/65-two-access-levels.md#a-narration-url) | `<app>/<org address>/speech/<secret>`. The secret is the access: the request needs no sign-in. |
 
 - It gives [the sound that it has](#the-speech-that-is-kept). For a new sentence, it asks the server one time. It does not ask again after a `429`: aula does that.
 - The builds and the narration URLs together ask for `limits.speechRequestsAtOnce` sentences at the same time. Each build and each narration URL gets a turn before another one gets its next one.
@@ -98,8 +98,8 @@ A narration URL that does not work gives one of these answers. The text is for a
 
 | Status | Text |
 | --- | --- |
-| `410` | This narration URL expired on 3 January. Ask an admin of the space for a new one. |
-| `404` | aula-cloud does not know this narration URL. Copy it again, or ask an admin of the space for a new one. |
+| `410` | This narration URL expired on 3 January. Ask an admin of the organization for a new one. |
+| `404` | aula-cloud does not know this narration URL. Copy it again, or ask an admin of the organization for a new one. |
 
 ## The speech that is kept
 

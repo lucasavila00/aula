@@ -1,8 +1,7 @@
-//! The MCP server of a space, `/<space>/mcp`: how an agent uses the app. It learns that from `mcp/*.txt` only: the
+//! The MCP server, `/mcp`: how an agent uses the app. It learns that from `mcp/*.txt` only: the
 //! instructions, and the description of each tool. No tool publishes: a person does, in the web app.
 //!
-//! Each call stands alone: there is no session, and `oauth.rs` gives the member of its token. Each tool reads and writes
-//! only in the space of that member.
+//! Each call stands alone: there is no session, and `oauth.rs` gives the person of its token.
 
 use std::collections::BTreeSet;
 use std::fmt::Write as _;
@@ -10,12 +9,13 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use aula_cloud_contract::{
-    BuildErrors, BuildState, BuildWarnings, Captions, DoneBy, DownloadState, DraftThreads, GIT,
-    GitPath, Issue, MCP, NarrationUrls, ProjectIssues, Right, Visibility,
+    BuildErrors, BuildState, BuildWarnings, Captions, DoneBy, DownloadState, DraftThreads, Issue,
+    MCP, NarrationUrls, ProjectIssues, Right, Visibility,
 };
 use aula_cloud_s2s_contract::{AskSpeech, CommitId, SpeechRefusal};
 use aula_cloud_store::activity::Actor;
 use aula_cloud_store::iso;
+use aula_cloud_store::jobs::JobId;
 use aula_cloud_store::projects::{Address, Owner, Project, Unarchived};
 use aula_cloud_store::records::{
     Build, DraftRow, ShownBuild, VersionRow, build_name, current, open_threads,
@@ -24,6 +24,7 @@ use aula_cloud_store::stored::{BuildResult, SiteFile, StepTime};
 use aula_contract::{ChangeState, ServerVoice, SiteVideo};
 use aula_diagnostic::plural;
 use aula_site::catalog;
+use axum::http::request::Parts;
 use chrono::Utc;
 use rmcp::model::{
     CallToolRequestParams, CallToolResponse, CallToolResult, ContentBlock, Implementation,
@@ -49,18 +50,19 @@ use crate::levels::{Allowed, Member};
 use crate::narration_urls::{DAYS, Made};
 use crate::pages::changes::{base_of, commit_of};
 use crate::pages::video::VideoAt;
-use crate::pages::view::Passed;
+use crate::pages::view::{Passed, root};
 use crate::paging::page;
 use crate::projects::Closed;
 use crate::records::clean_name;
 use crate::server::Server;
+use crate::sign_in::Person;
 use crate::threads::{NO_MESSAGE, Write};
 use crate::{builds, card, limits};
 
 pub type Service = StreamableHttpService<Tools, NeverSessionManager>;
 
-/// The MCP server for the calls of `member`.
-pub fn service(server: Arc<Server>, member: Box<Member>) -> Service {
+/// The MCP server.
+pub fn service(server: Arc<Server>) -> Service {
     let app = &server.settings.app_url.root;
     // `rmcp` lets an origin with no port match each port.
     let port = app.port_or_known_default().unwrap_or_default();
@@ -74,7 +76,7 @@ pub fn service(server: Arc<Server>, member: Box<Member>) -> Service {
             app.scheme(),
             app.host_str().unwrap_or_default()
         )]);
-    let tools = Tools { server, member: member.into() };
+    let tools = Tools { server };
     StreamableHttpService::new(move || Ok(tools.clone()), Arc::default(), config)
 }
 
@@ -86,13 +88,12 @@ const CARD_TYPE: &str = "text/html;profile=mcp-app";
 
 /// What each tool of the narration URLs says to a person who is not an admin. The agent must stop, and not look for
 /// another way.
-const ONLY_ADMIN: &str = "Only an admin can make a narration URL, because its use can cost money. You are not an admin of this space, and there is no other way to get one. Stop here and tell the person: ask an admin for a narration URL, or ask an admin to export the video.";
+const ONLY_ADMIN: &str = "Only an admin can make a narration URL, because its use can cost money. You are not one, and there is no other way to get one. Stop here and tell the person: ask an admin for a narration URL, or ask an admin to export the video.";
 
-/// The tools of a space, for one of its members.
+/// The tools of an install.
 #[derive(Clone)]
 pub struct Tools {
     server: Arc<Server>,
-    member: Arc<Member>,
 }
 
 /// The text of a tool, or why it refuses the call. The agent reads the two.
@@ -106,7 +107,7 @@ struct NoInput {}
 
 #[derive(Deserialize, JsonSchema)]
 struct RemoteInput {
-    /// The address of the project, as list gives it, or a new address: lowercase letters, digits, - and _.
+    /// The address of the project with its organization, as list gives it: acme/finance. For a new project, the part after / is a new address: lowercase letters, digits, - and _.
     address: String,
     /// The name that people read, for a new project only, for example Finance course. With no name, the name is the address.
     name: Option<String>,
@@ -153,7 +154,7 @@ struct WarningsInput {
 
 #[derive(Deserialize, JsonSchema)]
 struct ExportInput {
-    /// The address of the project, as list gives it.
+    /// The address of the project with its organization, as list gives it: acme/finance.
     address: String,
     /// The id of a file, as the first answer of export gave it: gives the state of that file, and asks for no new one. Give id alone with the address.
     id: Option<String>,
@@ -174,7 +175,7 @@ struct ExportInput {
 
 #[derive(Deserialize, JsonSchema)]
 struct IssuesInput {
-    /// The address of the project, as list gives it.
+    /// The address of the project with its organization, as list gives it: acme/finance.
     address: String,
     #[schemars(description = NARRATOR)]
     narrator: Option<String>,
@@ -184,7 +185,7 @@ struct IssuesInput {
 
 #[derive(Deserialize, JsonSchema)]
 struct FixesInput {
-    /// The address of the project, as list gives it.
+    /// The address of the project with its organization, as list gives it: acme/finance.
     address: String,
     /// The branch of the draft.
     branch: String,
@@ -195,7 +196,7 @@ struct FixesInput {
 
 #[derive(Deserialize, JsonSchema)]
 struct ThreadsInput {
-    /// The address of the project, as list gives it.
+    /// The address of the project with its organization, as list gives it: acme/finance.
     address: String,
     /// The branch of the draft.
     branch: String,
@@ -205,7 +206,7 @@ struct ThreadsInput {
 
 #[derive(Deserialize, JsonSchema)]
 struct AnswerInput {
-    /// The address of the project, as list gives it.
+    /// The address of the project with its organization, as list gives it: acme/finance.
     address: String,
     /// The branch of the draft.
     branch: String,
@@ -219,7 +220,7 @@ struct AnswerInput {
 
 #[derive(Deserialize, JsonSchema)]
 struct StartInput {
-    /// The address of the project, as list gives it.
+    /// The address of the project with its organization, as list gives it: acme/finance.
     address: String,
     /// The branch of the draft.
     branch: String,
@@ -243,7 +244,7 @@ struct WriteIssueInput {
 
 #[derive(Deserialize, JsonSchema)]
 struct ArchiveInput {
-    /// The address of the project, as list gives it.
+    /// The address of the project with its organization, as list gives it: acme/finance.
     address: String,
     /// The id of the issue or of the thread, as write_issue, issues, start_thread or threads gives it.
     id: String,
@@ -276,7 +277,6 @@ impl ServerHandler for Tools {
         let instructions = include_str!("mcp/instructions.txt")
             .trim_end()
             .replace("{app}", &settings.app_url.url)
-            .replace("{space}", self.member.space.address.as_str())
             .replace("{language}", settings.video_language.tag());
         ServerConfig::new(ServerCapabilities::builder().enable_tools().enable_resources().build())
             .with_server_info(Implementation::new("aula-cloud", "1.0.0"))
@@ -355,99 +355,100 @@ impl ServerHandler for Tools {
     async fn call_tool(
         &self,
         call: CallToolRequestParams,
-        _: RequestContext<RoleServer>,
+        context: RequestContext<RoleServer>,
     ) -> Result<CallToolResponse, ErrorData> {
+        let person = context.extensions.get::<Parts>().and_then(|parts| parts.extensions.get());
+        let person: &Person =
+            person.ok_or_else(|| ErrorData::internal_error("the call has no person", None))?;
         let failed = |failure: Failure| {
             eprintln!("aula-cloud error: the tool {}: {failure}", call.name);
             ErrorData::internal_error(failure.says().1, None)
         };
         let text = |text: String| vec![ContentBlock::text(text)];
-        if let Err(reason) =
-            limits::count_call(&self.server, &self.member.person).await.map_err(failed)?
-        {
+        if let Err(reason) = limits::count_call(&self.server, person).await.map_err(failed)? {
             return Ok(CallToolResult::error(text(reason)).into());
         }
         let input = call.arguments.unwrap_or_default();
         let mut data = None;
         let answer = match &*call.name {
             "voices" => self.voices().await,
-            "list" => self.list().await,
+            "list" => self.list(person).await,
             "remote" => match read(input) {
-                Ok(input) => self.remote(input).await,
+                Ok(input) => self.remote(person, input).await,
                 Err(reason) => Ok(Err(reason)),
             },
             "retry" => match read(input) {
-                Ok(input) => self.retry(input).await,
+                Ok(input) => self.retry(person, input).await,
                 Err(reason) => Ok(Err(reason)),
             },
             "errors" => match read(input) {
-                Ok(input) => keep(self.errors(input).await, "errors", &mut data),
+                Ok(input) => keep(self.errors(person, input).await, "errors", &mut data),
                 Err(reason) => Ok(Err(reason)),
             },
             "warnings" => match read(input) {
-                Ok(input) => keep(self.warnings(input).await, "warnings", &mut data),
+                Ok(input) => keep(self.warnings(person, input).await, "warnings", &mut data),
                 Err(reason) => Ok(Err(reason)),
             },
             "export" => match read(input) {
-                Ok(input) => self.export(input).await,
+                Ok(input) => self.export(person, input).await,
                 Err(reason) => Ok(Err(reason)),
             },
             "issues" => match read(input) {
-                Ok(input) => keep(self.issues(input).await, "issues", &mut data),
+                Ok(input) => keep(self.issues(person, input).await, "issues", &mut data),
                 Err(reason) => Ok(Err(reason)),
             },
             "fixes" => match read(input) {
-                Ok(input) => self.fixes(input).await,
+                Ok(input) => self.fixes(person, input).await,
                 Err(reason) => Ok(Err(reason)),
             },
             "threads" => match read(input) {
-                Ok(input) => keep(self.threads(input).await, "threads", &mut data),
+                Ok(input) => keep(self.threads(person, input).await, "threads", &mut data),
                 Err(reason) => Ok(Err(reason)),
             },
             "answer" => match read(input) {
-                Ok(input) => self.answer(input).await,
+                Ok(input) => self.answer(person, input).await,
                 Err(reason) => Ok(Err(reason)),
             },
             "start_thread" => match read(input) {
-                Ok(input) => self.start_thread(input).await,
+                Ok(input) => self.start_thread(person, input).await,
                 Err(reason) => Ok(Err(reason)),
             },
             "write_issue" => match read(input) {
-                Ok(input) => self.write_issue(input).await,
+                Ok(input) => self.write_issue(person, input).await,
                 Err(reason) => Ok(Err(reason)),
             },
             "archive" => match read(input) {
-                Ok(input) => self.archive(input).await,
+                Ok(input) => self.archive(person, input).await,
                 Err(reason) => Ok(Err(reason)),
             },
-            "make_narration_url" => match read_of_admin(&self.member, input) {
-                Ok((by, input)) => self.make_narration_url(&by, input).await,
-                Err(reason) => Ok(Err(reason)),
-            },
-            "narration_urls" => match read_of_admin(&self.member, input) {
+            "make_narration_url" => {
+                match self.read_of_admin(person, input).await.map_err(failed)? {
+                    Ok((by, input)) => self.make_narration_url(&by, input).await,
+                    Err(reason) => Ok(Err(reason)),
+                }
+            }
+            "narration_urls" => match self.read_of_admin(person, input).await.map_err(failed)? {
                 Ok((by, input)) => {
                     keep(self.narration_urls(&by, input).await, "narration_urls", &mut data)
                 }
                 Err(reason) => Ok(Err(reason)),
             },
-            "expire_narration_url" => match read_of_admin(&self.member, input) {
-                Ok((by, input)) => self.expire_narration_url(&by, input).await,
-                Err(reason) => Ok(Err(reason)),
-            },
+            "expire_narration_url" => {
+                match self.read_of_admin(person, input).await.map_err(failed)? {
+                    Ok((by, input)) => self.expire_narration_url(&by, input).await,
+                    Err(reason) => Ok(Err(reason)),
+                }
+            }
             "show" => match read::<ShowInput>(input) {
-                Ok(input) => keep(
-                    card::show(&self.server, &self.member, &input.links).await,
-                    "show",
-                    &mut data,
-                ),
+                Ok(input) => {
+                    keep(card::show(&self.server, person, &input.links).await, "show", &mut data)
+                }
                 Err(reason) => Ok(Err(reason)),
             },
             "watch" => match read::<WatchInput>(input) {
-                Ok(input) => keep(
-                    card::watch(&self.server, &self.member, &input.link).await,
-                    "watch",
-                    &mut data,
-                ),
+                Ok(input) => {
+                    keep(card::watch(&self.server, person, &input.link).await, "watch", &mut data)
+                }
                 Err(reason) => Ok(Err(reason)),
             },
             other => {
@@ -492,18 +493,6 @@ fn read<T: DeserializeOwned>(input: Map<String, Value>) -> Result<T, String> {
     serde_json::from_value(input.into()).map_err(|error| format!("Input validation error: {error}"))
 }
 
-/// The input of a tool of the narration URLs, with the proof that the person is an admin. The check is first: another
-/// person learns only that they must stop.
-fn read_of_admin<T: DeserializeOwned>(
-    member: &Member,
-    input: Map<String, Value>,
-) -> Result<(Allowed, T), String> {
-    let Ok(allowed) = member.allow(Right::NarrationUrls) else {
-        return Err(ONLY_ADMIN.to_owned());
-    };
-    Ok((allowed, read(input)?))
-}
-
 impl Tools {
     /// The voices that the install makes: that of aula, and those of its speech server.
     async fn voices(&self) -> Answer {
@@ -543,15 +532,80 @@ impl Tools {
         Ok(Ok(serde_json::to_string(&offered.collect::<Vec<_>>())?))
     }
 
-    /// Each project with its newest version, `main` and its open drafts. For an admin, the archived ones too, last.
-    async fn list(&self) -> Answer {
+    /// The input of a tool of the narration URLs, with the proof that the person is an admin. The check is first: another
+    /// person learns only that they must stop.
+    async fn read_of_admin<T: DeserializeOwned>(
+        &self,
+        person: &Person,
+        input: Map<String, Value>,
+    ) -> Answer<(Allowed, T)> {
+        let members = self.server.memberships(person).await?;
+        let allowed = members.iter().find_map(|member| member.allow(Right::NarrationUrls).ok());
+        let Some(allowed) = allowed else { return Ok(Err(ONLY_ADMIN.to_owned())) };
+        Ok(read(input).map(|input| (allowed, input)))
+    }
+
+    /// The person in the organization of `path`, and the address of the project there, or why `path` names no organization
+    /// of the person. It never guesses the organization.
+    async fn in_org<'a>(&self, person: &Person, path: &'a str) -> Answer<(Member, &'a str)> {
+        let members = self.server.memberships(person).await?;
+        if members.is_empty() {
+            return Ok(Err(self.no_org()));
+        }
+        let Some((org, address)) = path.split_once('/') else {
+            let mut possible = Vec::new();
+            for member in &members {
+                possible.push(format!("{}/{path}", member.org.address));
+            }
+            return Ok(Err(format!("{path} has no organization: write {}", possible.join(" or "))));
+        };
+        let of = self.server.store.org(org).await?;
+        let of = of.and_then(|of| members.iter().position(|member| member.org.id == of.id));
+        let Some(at) = of else {
+            let own: Vec<_> = members.iter().map(|member| member.org.address.as_str()).collect();
+            return Ok(Err(format!(
+                "the person is in no organization {org}. The organizations of the person: {}",
+                own.join(", ")
+            )));
+        };
+        Ok(Ok((members.into_iter().nth(at).ok_or("a member is gone")?, address)))
+    }
+
+    /// What a tool says to a person who is in no organization.
+    fn no_org(&self) -> String {
+        let page = format!("{}{}", self.server.settings.app_url.url, root());
+        format!("The person is in no organization. A person makes one in the web app: {page}")
+    }
+
+    /// Each project of the organizations of the person, with its newest version, `main` and its open drafts. For an admin, the
+    /// archived ones too, last.
+    async fn list(&self, person: &Person) -> Answer {
         let server = &self.server;
-        let projects = server.readable_projects(&self.member.in_chat()).await?;
-        if projects.is_empty() {
-            let none = "The app keeps no project yet. Call remote with a new address to make one.";
-            return Ok(Ok(none.to_owned()));
+        let members = server.memberships(person).await?;
+        if members.is_empty() {
+            return Ok(Ok(self.no_org()));
         }
         let mut lines = Vec::new();
+        for member in members {
+            let projects = server.readable_projects(&member.in_chat()).await?;
+            if projects.is_empty() {
+                let org = &member.org.address;
+                lines.push(format!(
+                    "{org} has no project yet. Call remote with {org}/<a new address> to make one."
+                ));
+            }
+            self.list_projects(projects, &mut lines).await?;
+        }
+        Ok(Ok(lines.join("\n")))
+    }
+
+    /// The lines of `list` for these projects.
+    async fn list_projects(
+        &self,
+        projects: Vec<Project>,
+        lines: &mut Vec<String>,
+    ) -> Result<(), Failure> {
+        let server = &self.server;
         for project in projects {
             let versions = server.store.versions(&project.id).await?;
             let latest = versions.first().map_or_else(
@@ -565,7 +619,8 @@ impl Tools {
                 // Nobody watches it with no sign-in, whatever its visibility was.
                 lines.push(format!(
                     "ARCHIVED, only to read: {} ({}), archived by {person} at {time}: {latest}",
-                    project.name, project.address
+                    project.name,
+                    project.path()
                 ));
             } else {
                 let public = match project.visibility {
@@ -573,7 +628,7 @@ impl Tools {
                     Visibility::PublicUnlisted => ", public, unlisted",
                     Visibility::PublicListed => ", public, listed",
                 };
-                lines.push(format!("{} ({}): {latest}{public}", project.name, project.address));
+                lines.push(format!("{} ({}): {latest}{public}", project.name, project.path()));
             }
             if let Some(VersionRow { commit, .. }) = versions.first() {
                 let (state, _) = self.commit(&project, &versions, commit, false).await?;
@@ -605,7 +660,7 @@ impl Tools {
                 lines.push(format!("  {} published or closed", plural(ended, "draft", "drafts")));
             }
         }
-        Ok(Ok(lines.join("\n")))
+        Ok(())
     }
 
     /// What `list` says of a commit: the links of its current build, or else the state of its newest
@@ -624,7 +679,7 @@ impl Tools {
                 build
             }
             ShownBuild::None => {
-                let first = build_name(&project.address, commit, 1);
+                let first = build_name(&project.path(), commit, 1);
                 let retry = if project.archived.is_some() {
                     String::new()
                 } else {
@@ -633,7 +688,7 @@ impl Tools {
                 return Ok((format!("not built{retry}"), None));
             }
         };
-        let id = shown.name(&project.address);
+        let id = shown.name(&project.path());
         let result = server.result(shown).await?;
         let site = server.passed(Some(shown)).await?.map(|Passed { site, .. }| site);
         let steps = result.as_ref().map(|result| step_line(&result.steps)).unwrap_or_default();
@@ -693,7 +748,7 @@ impl Tools {
                 text,
                 "\n    build {} {state}{error} ({})",
                 other.n,
-                other.name(&project.address)
+                other.name(&project.path())
             )?;
         }
         Ok((text, site))
@@ -706,24 +761,24 @@ impl Tools {
     }
 
     /// Runs a new build of the commit that the id of a build has to its end.
-    async fn retry(&self, input: RetryInput) -> Answer {
+    async fn retry(&self, person: &Person, input: RetryInput) -> Answer {
         let server = &self.server;
         let refused = |reason: String| Ok(Err(format!("retry refused: {reason}")));
         let name = input.build.trim();
         let Some((address, commit, _)) = builds::parts(name) else {
             return refused(format!("there is no build {name}"));
         };
-        let project = match self.unarchived(address).await? {
+        let project = match self.unarchived(person, address).await? {
             Ok(project) => project,
             Err(reason) => return refused(reason),
         };
-        let by = Actor::agent(&self.member.person.id);
+        let by = Actor::agent(&person.id);
         let id = match builds::retry(server, &project, commit, by).await? {
             Ok(id) => id,
             Err(reason) => return refused(reason.why()),
         };
         let build = builds::ended(server, &id).await?;
-        let (address, id) = (&project.address, build.name(&project.address));
+        let (address, id) = (project.path(), build.name(&project.path()));
         if build.is_active() {
             return Ok(Ok(format!(
                 "the build {id} did not end, and this app stops, for example in a deploy. The build goes on: call list, and do not retry it"
@@ -752,13 +807,17 @@ impl Tools {
     }
 
     /// The name and the row of the ended build `name`. `tool` reads it.
-    async fn ended(&self, name: &str, tool: &str) -> Answer<(String, Build)> {
-        let reader = self.member.in_chat();
-        let (project, build) = match builds::known(&self.server, name.trim(), &reader).await? {
-            Ok(known) => known,
+    async fn ended(&self, person: &Person, name: &str, tool: &str) -> Answer<(String, Build)> {
+        let name = name.trim();
+        let none = || Ok(Err(format!("there is no build {name}")));
+        let Some((address, commit, n)) = builds::parts(name) else { return none() };
+        let project = match self.readable(person, address).await? {
+            Ok(project) => project,
             Err(reason) => return Ok(Err(reason)),
         };
-        let id = build.name(&project.address);
+        let id = JobId::of_build(&project.id, commit, n);
+        let Some(build) = self.server.store.build(&id).await? else { return none() };
+        let id = build.name(&project.path());
         if build.is_active() {
             return Ok(Err(format!(
                 "the build {id} has not ended: call list, and call {tool} when it ends"
@@ -768,8 +827,8 @@ impl Tools {
     }
 
     /// A page of the errors of a build, and the step that they are of.
-    async fn errors(&self, input: ErrorsInput) -> Answer<card::Told> {
-        let (id, build) = match self.ended(&input.build, "errors").await? {
+    async fn errors(&self, person: &Person, input: ErrorsInput) -> Answer<card::Told> {
+        let (id, build) = match self.ended(person, &input.build, "errors").await? {
             Ok(ended) => ended,
             Err(reason) => return Ok(Err(reason)),
         };
@@ -785,8 +844,8 @@ impl Tools {
     }
 
     /// A page of the warnings of a build, and the number of them for each video and rule.
-    async fn warnings(&self, input: WarningsInput) -> Answer<card::Told> {
-        let (id, build) = match self.ended(&input.build, "warnings").await? {
+    async fn warnings(&self, person: &Person, input: WarningsInput) -> Answer<card::Told> {
+        let (id, build) = match self.ended(person, &input.build, "warnings").await? {
             Ok(ended) => ended,
             Err(reason) => return Ok(Err(reason)),
         };
@@ -804,12 +863,12 @@ impl Tools {
     }
 
     /// Asks for the MP4 file of a video, or gives the state of a file.
-    async fn export(&self, input: ExportInput) -> Answer {
+    async fn export(&self, person: &Person, input: ExportInput) -> Answer {
         let refused = |why: String| Ok(Err(format!("export refused: {why}")));
         let ExportInput { address, id, video, commit, narrator, height, fps, captions } = input;
         let video = match (id, video) {
             (Some(id), None) => {
-                return match self.readable(&address).await? {
+                return match self.readable(person, &address).await? {
                     Ok(project) => self.export_state(&project, &id).await,
                     Err(reason) => refused(reason),
                 };
@@ -830,7 +889,7 @@ impl Tools {
         if ![30, 60].contains(&fps) {
             return refused(format!("fps is 30 or 60, not {fps}"));
         }
-        let project = match self.unarchived(&address).await? {
+        let project = match self.unarchived(person, &address).await? {
             Ok(project) => project,
             Err(reason) => return refused(reason),
         };
@@ -867,7 +926,7 @@ impl Tools {
         }
         let captions = captions.unwrap_or(Captions::Track);
         let options = Options { narrator, height, fps, captions };
-        let by = Actor::agent(&self.member.person.id);
+        let by = Actor::agent(&person.id);
         let id = self.server.export(&project, &passed, found, &options, by).await?;
         self.export_state(&project, id.as_str()).await
     }
@@ -876,16 +935,18 @@ impl Tools {
     async fn export_state(&self, project: &Project, id: &str) -> Answer {
         let export = self.server.export_of(id).await?;
         let Some(export) = export.filter(|export| export.project == project.id) else {
-            return Ok(Err(format!("export refused: {} has no file {id}", project.address)));
+            return Ok(Err(format!("export refused: {} has no file {id}", project.path())));
         };
         let title = self.server.title_of(&export).await?;
         let of =
             format!("the file {id} (\"{title}\", {}, {})", export.version, export.options.text());
-        let call = format!("call export with only the address {} and the id {id}", project.address);
+        let call = format!("call export with only the address {} and the id {id}", project.path());
         let again = format!("For its state, {call}, after about 30 seconds.");
         let new = format!(
             "For a new file, call export with the address {}, the video {}, the commit {} and the same options, and no id.",
-            project.address, export.video, export.commit
+            project.path(),
+            export.video,
+            export.commit
         );
         Ok(match self.server.state_of(project, &export).await? {
             DownloadState::Waits { place } => {
@@ -912,8 +973,8 @@ impl Tools {
     }
 
     /// A page of the open issues of a project.
-    async fn issues(&self, input: IssuesInput) -> Answer<card::Told> {
-        let project = match self.readable(&input.address).await? {
+    async fn issues(&self, person: &Person, input: IssuesInput) -> Answer<card::Told> {
+        let project = match self.readable(person, &input.address).await? {
             Ok(project) => project,
             Err(reason) => return Ok(Err(reason)),
         };
@@ -935,7 +996,7 @@ impl Tools {
     /// Makes a narration URL. Only this answer has it.
     async fn make_narration_url(&self, by: &Allowed, input: MakeNarrationUrlInput) -> Answer {
         let MakeNarrationUrlInput { name, days } = input;
-        let made = self.server.make_narration_url(by, &self.member.space, &name, days).await?;
+        let made = self.server.make_narration_url(by, &name, days).await?;
         Ok(made.map(|Made { id, name, url, expires_at }| {
             format!(
                 "The narration URL {name} (id {id}):\n{url}\nIt works until {}. Give it to the person now: aula-cloud shows it only this time.",
@@ -963,10 +1024,10 @@ impl Tools {
     }
 
     /// Sets the list of the issues that a draft fixes.
-    async fn fixes(&self, input: FixesInput) -> Answer {
+    async fn fixes(&self, person: &Person, input: FixesInput) -> Answer {
         let FixesInput { address, branch, issues } = &input;
         let refused = |reason: &str| Ok(Err(format!("fixes refused: {reason}")));
-        let project = match self.unarchived(address).await? {
+        let project = match self.unarchived(person, address).await? {
             Ok(project) => project,
             Err(reason) => return refused(&reason),
         };
@@ -982,9 +1043,9 @@ impl Tools {
     }
 
     /// A page of the open threads of a draft.
-    async fn threads(&self, input: ThreadsInput) -> Answer<card::Told> {
+    async fn threads(&self, person: &Person, input: ThreadsInput) -> Answer<card::Told> {
         let ThreadsInput { address, branch, cursor } = &input;
-        let project = match self.readable(address).await? {
+        let project = match self.readable(person, address).await? {
             Ok(project) => project,
             Err(reason) => return Ok(Err(reason)),
         };
@@ -1005,13 +1066,13 @@ impl Tools {
     }
 
     /// Answers in a thread of a draft. With a commit, it closes the thread.
-    async fn answer(&self, input: AnswerInput) -> Answer {
+    async fn answer(&self, person: &Person, input: AnswerInput) -> Answer {
         let AnswerInput { address, branch, thread, text, commit } = &input;
         let write = match commit {
             None => Write::Answer(thread),
             Some(commit) => Write::CloseWith { thread, commit },
         };
-        let project = match self.unarchived(address).await? {
+        let project = match self.unarchived(person, address).await? {
             Ok(project) => project,
             Err(reason) => return Ok(Err(format!("answer refused: {reason}"))),
         };
@@ -1019,7 +1080,7 @@ impl Tools {
             Ok(text) => text,
             Err(why) => return Ok(Err(format!("answer refused: {why}"))),
         };
-        let by = Actor::agent(&self.member.person.id);
+        let by = Actor::agent(&person.id);
         let written = self.server.write_message(&project, branch, write, &text, by).await?;
         if let Err(why) = written {
             return Ok(Err(format!("answer refused: {why}")));
@@ -1032,9 +1093,9 @@ impl Tools {
     }
 
     /// Starts a thread on a draft for the person.
-    async fn start_thread(&self, input: StartInput) -> Answer {
+    async fn start_thread(&self, person: &Person, input: StartInput) -> Answer {
         let StartInput { address, branch, text } = &input;
-        let project = match self.unarchived(address).await? {
+        let project = match self.unarchived(person, address).await? {
             Ok(project) => project,
             Err(reason) => return Ok(Err(format!("start_thread refused: {reason}"))),
         };
@@ -1042,7 +1103,7 @@ impl Tools {
             Ok(text) => text,
             Err(why) => return Ok(Err(format!("start_thread refused: {why}"))),
         };
-        let by = Actor::agent(&self.member.person.id);
+        let by = Actor::agent(&person.id);
         Ok(match self.server.write_message(&project, branch, Write::Start, &text, by).await? {
             Ok(id) => {
                 let open = self.open_threads(&project, branch).await?;
@@ -1053,12 +1114,12 @@ impl Tools {
     }
 
     /// Writes an issue on a paragraph of the published video for the person.
-    async fn write_issue(&self, input: WriteIssueInput) -> Answer {
+    async fn write_issue(&self, person: &Person, input: WriteIssueInput) -> Answer {
         let WriteIssueInput { link, text, sentence: words, seconds, narrator } = &input;
         let refused = |why: &str| Ok(Err(format!("write_issue refused: {why}")));
-        let VideoAt { project, commit, video, .. } =
-            match card::linked(&self.server, &self.member, link).await? {
-                Ok(at) => at,
+        let (_, VideoAt { project, commit, video, .. }) =
+            match card::linked(&self.server, person, link).await? {
+                Ok(found) => found,
                 Err(reason) => return refused(&reason),
             };
         if commit.is_some() {
@@ -1066,9 +1127,9 @@ impl Tools {
                 "{link} is the link of a video of a commit. Give the link of the published video, from the line main of list. For a draft, call start_thread"
             ));
         }
-        let address = project.address.clone();
+        let path = project.path();
         let Some(project) = Owner::of(project).open() else {
-            return refused(&Closed::Archived.why(address.as_str()));
+            return refused(&Closed::Archived.why(&path));
         };
         let named = match (words.as_deref(), *seconds) {
             (Some(words), None) => Named::Words(words),
@@ -1094,8 +1155,7 @@ impl Tools {
             Ok(said) => said,
             Err(why) => return refused(&why),
         };
-        let (chapter, number, by) =
-            (said.chapter, said.number, Actor::agent(&self.member.person.id));
+        let (chapter, number, by) = (said.chapter, said.number, Actor::agent(&person.id));
         let issue = NewIssue { commit: &commit, chapter, number, text: &text, by };
         let id = self.server.write_issue(&project, found, issue).await?;
         let id = id.ok_or("the published version changed")?;
@@ -1103,10 +1163,10 @@ impl Tools {
     }
 
     /// Archives what the agent wrote.
-    async fn archive(&self, input: ArchiveInput) -> Answer {
+    async fn archive(&self, person: &Person, input: ArchiveInput) -> Answer {
         let ArchiveInput { address, id } = &input;
-        let done = match self.unarchived(address).await? {
-            Ok(project) => self.server.undo(&project, id, &self.member.person.id).await?,
+        let done = match self.unarchived(person, address).await? {
+            Ok(project) => self.server.undo(&project, id, &person.id).await?,
             Err(reason) => Err(reason),
         };
         Ok(match done {
@@ -1121,16 +1181,24 @@ impl Tools {
         Ok(format!("The draft {branch} has {}.", plural(open, "open thread", "open threads")))
     }
 
-    /// The project at `address`, for a tool that only reads, or why `person` cannot read it.
-    async fn readable(&self, address: &str) -> Answer<Project> {
-        let project = self.server.readable(address, &self.member.in_chat()).await?;
-        Ok(project.ok_or_else(|| Closed::Missing.why(address)))
+    /// The project at `path`, for a tool that only reads, or why `person` cannot read it.
+    async fn readable(&self, person: &Person, path: &str) -> Answer<Project> {
+        let (member, address) = match self.in_org(person, path).await? {
+            Ok(found) => found,
+            Err(reason) => return Ok(Err(reason)),
+        };
+        let project = self.server.readable(address, &member.in_chat()).await?;
+        Ok(project.ok_or_else(|| Closed::Missing.why(path)))
     }
 
-    /// The project at `address`, for a tool that writes, or why `person` cannot write there. It is never archived.
-    async fn unarchived(&self, address: &str) -> Answer<Unarchived<Project>> {
-        let project = self.server.unarchived(address, &self.member.in_chat()).await?;
-        Ok(project.map_err(|closed| closed.why(address)))
+    /// The project at `path`, for a tool that writes, or why `person` cannot write there. It is never archived.
+    async fn unarchived(&self, person: &Person, path: &str) -> Answer<Unarchived<Project>> {
+        let (member, address) = match self.in_org(person, path).await? {
+            Ok(found) => found,
+            Err(reason) => return Ok(Err(reason)),
+        };
+        let project = self.server.unarchived(address, &member.in_chat()).await?;
+        Ok(project.map_err(|closed| closed.why(path)))
     }
 
     /// The issues that an open draft fixes, and the warning of those whose paragraph it removes.
@@ -1157,30 +1225,36 @@ impl Tools {
 
     /// The git URL and the clone command of a project, and while it has no commit, the commands that
     /// push a folder that has the source. The first call makes the project.
-    async fn remote(&self, input: RemoteInput) -> Answer {
-        let (server, Member { person, space, .. }) = (&self.server, &*self.member);
-        let address = match Address::parse(&input.address) {
+    async fn remote(&self, person: &Person, input: RemoteInput) -> Answer {
+        let server = &self.server;
+        let (member, address) = match self.in_org(person, &input.address).await? {
+            Ok(found) => found,
+            Err(reason) => return Ok(Err(reason)),
+        };
+        let address = match Address::parse(address) {
             Ok(address) => address,
             Err(refused) => return Ok(Err(refused)),
         };
+        let org = &member.org;
+        let path = format!("{}/{address}", org.address);
         let name = input.name.as_deref().map(clean_name);
         if name.as_ref().is_some_and(String::is_empty) {
             let reason = "a project needs a name: give one, or leave out name";
             return Ok(Err(reason.to_owned()));
         }
-        let owner = server.store.owner(&space.id, address.as_str()).await?;
-        if matches!(owner, Some(Owner::Archived(_))) && !self.member.in_chat().reads_archived() {
+        let owner = server.store.owner(&org.id, address.as_str()).await?;
+        if matches!(owner, Some(Owner::Archived(_))) && !member.in_chat().reads_archived() {
             return Ok(Err(format!(
-                "the address {address} is taken: call remote with another address"
+                "the address {path} is taken: call remote with another address"
             )));
         }
         let exists = || {
             format!(
-                "the project {address} exists already: call remote with no name. A person changes the name in the web app, in the tab Settings of the project"
+                "the project {path} exists already: call remote with no name. A person changes the name in the web app, in the tab Settings of the project"
             )
         };
         if owner.is_some() {
-            if let Err(reason) = self.unarchived(address.as_str()).await? {
+            if let Err(reason) = self.unarchived(person, &path).await? {
                 return Ok(Err(reason));
             }
             if name.is_some() {
@@ -1194,13 +1268,14 @@ impl Tools {
         if owner.is_none() {
             // Two calls can ask for the same address at the same time: one makes the project.
             let new_name = name.as_deref().unwrap_or(address.as_str());
-            let by = Actor::agent(&person.id);
-            let made = server.create_project(&space.id, &address, new_name, by).await?;
+            let made = server
+                .create_project(&org.id, &address, new_name, Actor::agent(&person.id))
+                .await?;
             if name.is_some() && !made {
                 return Ok(Err(exists()));
             }
         }
-        let project = match self.unarchived(address.as_str()).await? {
+        let project = match self.unarchived(person, &path).await? {
             Ok(project) => project,
             Err(reason) => return Ok(Err(reason)),
         };
@@ -1208,15 +1283,15 @@ impl Tools {
         let app = &server.settings.app_url.url;
         let url = remote(app, &project);
         let empty = server.drafts(&project.id).await?.is_empty();
-        let git = GIT.href(&GitPath { space: space.address.to_string(), path: String::new() });
-        let header = header_setting(app, &space.address);
+        let header = header_setting(app, &project.org.to_string());
         let authorization = double_quote(&format!("Authorization: Bearer {token}"));
         // A person has no name here: git needs one, so it gets the email.
         let email = double_quote(&person.email);
         let mut text = format!(
             "Git URL: {url}\n\
-             Clone it with the write token in the Authorization header for the app's {git} paths only (the token works for one hour):\n\
-             git clone -c {header}={authorization} -c user.name={email} -c user.email={email} {url}\n"
+             Clone it with the write token in the Authorization header for the git paths of {} only (the token works for one hour):\n\
+             git clone -c {header}={authorization} -c user.name={email} -c user.email={email} {url}\n",
+            org.name
         );
         if empty {
             write!(

@@ -13,7 +13,7 @@ import { LocalTime } from "./local-time.tsx";
 export function CommitsTable({
   capabilities,
   label,
-  space,
+  org,
   address,
   commits,
   codeMode,
@@ -21,7 +21,7 @@ export function CommitsTable({
   readonly capabilities: Capabilities<CloudInertiaCapability | CalendarCapability>;
   /** The name of the table, for a screen reader. */
   readonly label: string;
-  readonly space: string;
+  readonly org: string;
   readonly address: string;
   readonly commits: readonly CommitRow[];
   /** Whether a row has the build and the hash. */
@@ -37,8 +37,8 @@ export function CommitsTable({
         <Table.Body>
           {commits.map(({ hash, subject, author, time, check }) => {
             const link = {
-              to: "/{space}/projects/{address}/commit/{commit}",
-              params: { space, address, commit: hash },
+              to: "/{org}/projects/{address}/commit/{commit}",
+              params: { org, address, commit: hash },
             } as const;
             return (
               <Table.Row
@@ -69,14 +69,14 @@ export function CommitsTable({
                     <div className="flex items-center justify-end gap-4">
                       <BuildStateLabel
                         capabilities={capabilities}
-                        space={space}
+                        org={org}
                         address={address}
                         build={check}
                         place={check?.place}
                         link
                         word="wide"
                       />
-                      <CommitRef capabilities={capabilities} space={space} address={address} commit={hash} />
+                      <CommitRef capabilities={capabilities} org={org} address={address} commit={hash} />
                     </div>
                   </Table.Cell>
                 )}

@@ -1,4 +1,4 @@
-//! `/<space>/authorize` and `/callback`: a person allows an MCP client and signs in at the provider of the space.
+//! `/authorize` and `/callback`: a person allows an MCP client and signs in at the issuer.
 //!
 //! The browser keeps the sign-in until a person signed in, sealed. Each step needs two values: one of the page
 //! or the link of the step, and a cookie of the browser that started it.
@@ -13,7 +13,7 @@
 
 use std::collections::HashSet;
 
-use aula_cloud_contract::{AUTHORIZE, AuthorizeProps, SpacePath};
+use aula_cloud_contract::{AUTHORIZE, AuthorizeProps};
 use aula_cloud_store::random;
 use aula_inertia::{answer, page_here};
 use axum::body::to_bytes;
@@ -25,13 +25,11 @@ use url::{Url, form_urlencoded};
 
 use super::client::is_loopback;
 use crate::answer::{Failure, found};
-use crate::issuer::{Pending, Refused, SignInUrl};
-use crate::levels::Entered;
+use crate::issuer::{Issuer, Pending, Refused, SignInUrl};
 use crate::pages::WebApp;
 use crate::sealed::{self, Use};
 use crate::server::Server;
 use crate::session::{cookie, id_of, now, parameter};
-use crate::spaces::{Space, SpaceManager as _};
 
 /// How long the person has for the consent page, then for the issuer, and the client for its code.
 pub const STEP_SECONDS: i64 = 600;
@@ -59,8 +57,6 @@ impl<E: Into<Failure>> From<E> for Stopped {
 /// What a client asks for, with a redirect URI that it registered.
 #[derive(Deserialize, Serialize)]
 struct Asked {
-    /// The address of the space.
-    space: String,
     /// The `key` of the client.
     client: String,
     redirect_uri: Url,
@@ -91,7 +87,7 @@ impl Asked {
         Stopped::Client(self.back(server, &[("error", code), ("error_description", reason)]))
     }
 
-    /// The redirect URI with these parameters, the state of the client and the space as the issuer.
+    /// The redirect URI with these parameters, the state of the client and the app as the issuer.
     fn back(&self, server: &Server, values: &[(&str, &str)]) -> String {
         const OURS: [&str; 6] = ["code", "error", "error_description", "error_uri", "state", "iss"];
         let mut url = self.redirect_uri.clone();
@@ -106,24 +102,19 @@ impl Asked {
         if !self.state.is_empty() {
             query.append_pair("state", &self.state);
         }
-        query.append_pair("iss", &format!("{}/{}", server.settings.app_url.url, self.space));
+        query.append_pair("iss", &server.settings.app_url.url);
         drop(query);
         url.into()
     }
 }
 
-/// `/<space>/authorize`: GET shows the consent page, and POST takes its answer.
-pub async fn authorize(
-    app: WebApp,
-    space: Space,
-    request: Request,
-    _: SpacePath,
-) -> Result<Response, Failure> {
+/// `/authorize`: GET shows the consent page, and POST takes its answer.
+pub async fn authorize(app: WebApp, (): (), request: Request, (): ()) -> Result<Response, Failure> {
     let server = &app.server;
     let (parts, body) = request.into_parts();
     if parts.method != Method::POST {
         let request = aula_inertia::Request::new(&app, &parts);
-        return match consent(server, &space, parts.uri.query()) {
+        return match consent(server, parts.uri.query()) {
             Ok((props, headers)) => {
                 let page = page_here(&request, &props, headers);
                 Ok(answer(&app, &request, page).await?)
@@ -137,18 +128,12 @@ pub async fn authorize(
     let form = str::from_utf8(&body).ok();
     let handle = parameter(form, "handle").unwrap_or_default();
     let allowed = parameter(form, "decision").as_deref() == Some("allow");
-    decide(server, &space, &parts.headers, &handle, allowed)
-        .await
-        .or_else(|stopped| stop(server, stopped))
+    decide(server, &parts.headers, &handle, allowed).await.or_else(|stopped| stop(server, stopped))
 }
 
 /// Starts the sign-in that a client asks for: the consent page, and the cookie of the browser.
-fn consent(
-    server: &Server,
-    space: &Space,
-    query: Option<&str>,
-) -> Result<(AuthorizeProps, HeaderMap), Stopped> {
-    let (name, asked) = asked(server, space, query)?;
+fn consent(server: &Server, query: Option<&str>) -> Result<(AuthorizeProps, HeaderMap), Stopped> {
+    let (name, asked) = asked(server, query)?;
     let (redirect_host, local) = (
         asked.redirect_uri.host_str().unwrap_or_default().to_owned(),
         is_loopback(&asked.redirect_uri),
@@ -161,8 +146,7 @@ fn consent(
     headers.append(header::SET_COOKIE, step_cookie(&id_of(&handle), &browser, STEP_SECONDS)?);
     let client = name.filter(|name| !name.is_empty());
     let client = client.unwrap_or_else(|| "an app with no name".to_owned());
-    let action = AUTHORIZE.href(&SpacePath { space: space.address.to_string() });
-    Ok((AuthorizeProps { action, client, redirect_host, local, handle }, headers))
+    Ok((AuthorizeProps { client, redirect_host, local, handle }, headers))
 }
 
 /// The headers of the consent page. No other page can show it in a frame, and get the click.
@@ -172,11 +156,7 @@ const CONSENT: [(HeaderName, HeaderValue); 2] = [
 ];
 
 /// The sign-in that the query of `/authorize` asks for, and the name of its client.
-fn asked(
-    server: &Server,
-    space: &Space,
-    query: Option<&str>,
-) -> Result<(Option<String>, Asked), Stopped> {
+fn asked(server: &Server, query: Option<&str>) -> Result<(Option<String>, Asked), Stopped> {
     let value = |name| parameter(query, name).filter(|value| !value.is_empty());
     let again = repeated(query);
     if matches!(again.as_deref(), Some("client_id" | "redirect_uri")) {
@@ -188,7 +168,6 @@ fn asked(
     let redirect_uri = redirect_uri.ok_or(Stopped::Person("Invalid redirect URI"))?;
     let method = value("code_challenge_method");
     let asked = Asked {
-        space: space.address.to_string(),
         client: client.key,
         redirect_uri,
         scope: value("scope").unwrap_or_default(),
@@ -197,7 +176,7 @@ fn asked(
     };
     let wrong = if let Some(name) = again {
         Some(("invalid_request", format!("The parameter {name} must not be repeated")))
-    } else if !server.asks_for_mcp(space, query.unwrap_or_default().as_bytes()) {
+    } else if !server.asks_for_mcp(query.unwrap_or_default().as_bytes()) {
         let reason = "The resource parameter must name exactly one configured protected resource";
         Some(("invalid_target", reason.to_owned()))
     } else if serde_json::to_vec(&asked)?.len() > MOST_ASKED {
@@ -244,7 +223,6 @@ fn wrong_pkce(challenge: &str, method: Option<&str>) -> Option<&'static str> {
 /// The answer to the consent page: the browser goes to the issuer, or back to the client.
 async fn decide(
     server: &Server,
-    space: &Space,
     headers: &HeaderMap,
     handle: &str,
     allowed: bool,
@@ -258,15 +236,12 @@ async fn decide(
     let secret = &server.settings.token_signing_secret;
     let consent: Option<Consent> = sealed::open_value(secret, Use::Consent, browser, handle);
     let now = now()?;
-    let consent = consent.filter(|consent| {
-        consent.expires_at > now && consent.asked.space == space.address.as_str()
-    });
-    let Consent { asked, .. } = consent.ok_or(USED)?;
+    let Consent { asked, .. } = consent.filter(|consent| consent.expires_at > now).ok_or(USED)?;
     if !allowed {
         let denied = asked.back(server, &[("error", "access_denied")]);
         return Ok(goes(&denied, [step_cookie(&key, "", 0)?])?);
     }
-    let SignInUrl { url, state, pending } = server.authentication.start(&space.provider).await?;
+    let SignInUrl { url, state, pending } = Issuer::discover(server).await?.sign_in();
     let sign_in = SignIn { asked, consent: key.clone(), pending, expires_at: now + STEP_SECONDS };
     let sign_in = sealed::seal_value(secret, Use::SignIn, &state, &sign_in)?;
     let next = step_cookie(&id_of(&state), &sign_in, STEP_SECONDS)?;
@@ -291,12 +266,12 @@ async fn signed_in(
     let state = parameter(query, "state").filter(|state| !state.is_empty());
     let state = state.ok_or(Stopped::Person("Missing state parameter"))?;
     let (key, sign_in) = step(headers, &state).ok_or(Stopped::Late)?;
-    let secret = &server.settings.token_signing_secret;
+    let settings = &server.settings;
+    let secret = &settings.token_signing_secret;
     let sign_in: Option<SignIn> = sealed::open_value(secret, Use::SignIn, &state, sign_in);
     let opened = now()?;
     let sign_in = sign_in.filter(|sign_in| sign_in.expires_at > opened).ok_or(Stopped::Late)?;
     let SignIn { asked, consent, pending, .. } = sign_in;
-    let space = server.spaces.space(&asked.space).await?.ok_or(Stopped::Late)?;
     // The issuer can end the tokens of a code that comes again.
     let used = sqlx::query_scalar!("SELECT id FROM oauth_consents WHERE id = $1", consent)
         .fetch_optional(&server.store.database)
@@ -306,11 +281,11 @@ async fn signed_in(
     }
     let code = parameter(query, "code").filter(|_| parameter(query, "error").is_none());
     let Some(code) = code else {
-        let reason = format!("the sign-in at {} failed", space.provider.issuer);
+        let reason = format!("the sign-in at {} failed", settings.oidc_issuer_url);
         let failed = [("error", "access_denied"), ("error_description", &*reason)];
         return Ok(goes(&asked.back(server, &failed), [step_cookie(&key, "", 0)?])?);
     };
-    let started = match server.authentication.finish(&space.provider, code, pending).await? {
+    let started = match server.start(code, pending).await? {
         Ok(started) => started,
         Err(Refused(reason)) => return Ok(server.web_app.say(StatusCode::FORBIDDEN, &reason)),
     };
@@ -333,24 +308,21 @@ async fn signed_in(
     if first.rows_affected() == 0 {
         return Err(USED);
     }
-    // A new sign-in of a client ends the one before it in the same space.
+    // A new sign-in of a client ends the one before it.
     sqlx::query!(
         "DELETE FROM sign_ins
-           WHERE issuer = $1 AND subject = $2
-             AND id IN (SELECT id FROM oauth_grants WHERE client = $3 AND space = $4)",
-        started.issuer,
+           WHERE issuer = $1 AND subject = $2 AND id IN (SELECT id FROM oauth_grants WHERE client = $3)",
+        server.settings.oidc_issuer_url,
         started.subject,
         asked.client,
-        space.id.key(),
     )
     .execute(&mut *change)
     .await?;
-    let id = started.write(&mut change, None).await?;
+    let id = started.write(server, &mut change, None).await?;
     sqlx::query!(
-        "INSERT INTO oauth_grants (id, space, client, redirect_uri, scope, code_challenge, code, code_ends)
-           VALUES ($1, $2, $3, $4, $5, $6, $7, now() + make_interval(secs => $8::BIGINT))",
+        "INSERT INTO oauth_grants (id, client, redirect_uri, scope, code_challenge, code, code_ends)
+           VALUES ($1, $2, $3, $4, $5, $6, now() + make_interval(secs => $7::BIGINT))",
         id,
-        space.id.key(),
         asked.client,
         redirect_uri,
         asked.scope,
@@ -361,12 +333,6 @@ async fn signed_in(
     .execute(&mut *change)
     .await?;
     change.commit().await?;
-    if matches!(server.enter(space, id).await?, Entered::NotMember) {
-        server.authentication.end(id).await?;
-        let refused =
-            [("error", "access_denied"), ("error_description", "you are not in this space")];
-        return Ok(goes(&asked.back(server, &refused), [step_cookie(&key, "", 0)?])?);
-    }
     Ok(goes(&asked.back(server, &[("code", &code)]), [step_cookie(&key, "", 0)?])?)
 }
 

@@ -2,7 +2,7 @@
 import { Input, Text } from "@cloudflare/kumo";
 import type { Ref } from "react";
 
-/** The start of the address of a project of the space with the URL `app`, as the app shows it: with no `https://`. */
+/** The start of the address of a project of the organization with the URL `app`, as the app shows it: with no `https://`. */
 export const addressStart = (app: string): string => `${app.replace(/^https?:\/\//, "")}/projects/`;
 
 /** The address while a person types it: lowercase letters and digits with no accent, `_`, and `-` for each
@@ -47,7 +47,7 @@ export function AddressField({
   error,
   ...field
 }: FieldProps & {
-  /** The URL of the space. */
+  /** The URL of the organization. */
   readonly app: string;
   readonly note?: string | null | undefined;
 }) {

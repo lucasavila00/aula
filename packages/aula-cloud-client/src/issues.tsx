@@ -30,12 +30,12 @@ const idIn = (codeMode: boolean, { id }: Issue): string | null | undefined => (c
 /** The dialog that closes an issue on a published video, and the function that opens it. */
 export function useClosing(
   capabilities: Capabilities<CloudInertiaCapability>,
-  { space, address }: Pick<VideoProps, "space" | "address">,
+  { org, address }: Pick<VideoProps, "org" | "address">,
   /** The issue is closed. */
   onClosed: () => void,
 ) {
   const { url } = usePage();
-  const action = useAction(capabilities, "/{space}/actions/issue/close", { space });
+  const action = useAction(capabilities, "/{org}/actions/issue/close", { org });
   const [open, setOpen] = useState(false);
   /** The issue of the dialog. It stays while the dialog closes. */
   const [closing, setClosing] = useState<Issue | null | undefined>(null);
@@ -94,13 +94,13 @@ function byChapter(paragraphs: readonly VideoParagraph[], issues: readonly OpenI
 export function VideoIssues({
   capabilities,
   codeMode,
-  space,
+  org,
   address,
   archived,
   issues,
   closed,
   video,
-}: Pick<VideoProps, "space" | "address" | "issues" | "closed"> & {
+}: Pick<VideoProps, "org" | "address" | "issues" | "closed"> & {
   readonly capabilities: Capabilities<CloudInertiaCapability | ClipboardCapability>;
   readonly codeMode: boolean;
   /** The project is archived: nobody writes or closes an issue. */
@@ -112,8 +112,8 @@ export function VideoIssues({
     narrator,
     way: { go, forget, button: wayBack },
   } = video;
-  const list = useClosedList(capabilities, space, video.link, closed);
-  const { close, dialog } = useClosing(capabilities, { space, address }, list.hide);
+  const list = useClosedList(capabilities, org, video.link, closed);
+  const { close, dialog } = useClosing(capabilities, { org, address }, list.hide);
   const lost = issues.filter(({ place }) => place == null);
   const row = (issue: OpenIssue) => (
     <MessageText
@@ -207,7 +207,7 @@ export function VideoIssues({
                 <ClosedRow
                   capabilities={capabilities}
                   codeMode={codeMode}
-                  space={space}
+                  org={org}
                   address={address}
                   issue={issue}
                   video={video}

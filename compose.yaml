@@ -73,6 +73,7 @@ services:
       DATABASE_PASSWORD: the-password-of-the-tests
       AWS_ACCESS_KEY_ID: aula
       AWS_SECRET_ACCESS_KEY: the-password-of-the-tests
+      FORCED_ADMIN_EMAIL: alice@example.com
     configs: &settings [{ source: aula-cloud, target: /etc/aula-cloud/aula-cloud.jsonc }]
     stop_grace_period: 30s
 
@@ -104,21 +105,8 @@ configs:
         "videoLanguage": "en",
         "databaseUrl": "postgres://aula@postgres/aula-cloud",
         "s3": { "endpointUrl": "http://s3:7070", "region": "us-east-1", "bucketName": "aula-cloud" },
-        "spaceManager": {
-          "kind": "static",
-          "spaces": [
-            {
-              "address": "acme",
-              "name": "Acme",
-              "forcedAdminEmail": "alice@example.com",
-              "sso": {
-                "issuerUrl": "http://127.0.0.1:8082/realms/aula",
-                "clientId": "aula-cloud",
-                "clientSecretVariable": "OIDC_CLIENT_SECRET",
-              },
-            },
-          ],
-        },
+        "oidcIssuerUrl": "http://127.0.0.1:8082/realms/aula",
+        "oidcClientId": "aula-cloud",
         "gitBuildUrl": "http://127.0.0.1:8080",
         "cdnUrl": "https://aula.lucasavila.com",
         "npmRegistryUrl": "https://registry.npmjs.org/",

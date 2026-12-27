@@ -7,7 +7,6 @@ use aula_contract::SiteVideo;
 use axum::http::{HeaderMap, Method};
 
 use super::*;
-use crate::settings::SpaceSettings;
 
 const APP: &str = "app.test";
 /// The picture of each video: the hash of its bytes, `png`.
@@ -91,7 +90,7 @@ impl Install {
         // The two ways to write a path in a query differ in a few characters.
         let link = Url::parse(&format!("http://app.test{}", answer.header("location").unwrap()));
         let link = link.unwrap();
-        assert_eq!(link.path(), "/acme/login", "{path}");
+        assert_eq!(link.path(), "/login", "{path}");
         let back = link.query_pairs().next().unwrap();
         assert_eq!((&*back.0, &*back.1), ("next", path), "{next}");
         // The answer has no other trace of the project.
@@ -106,17 +105,13 @@ impl Install {
     /// Requires that the action signs in.
     async fn closed_action(&self, action: &str) {
         let answer = self.stranger(Method::POST, &format!("/acme/actions/{action}")).await;
-        assert_eq!(
-            answer.header("location"),
-            Some("/acme/login?next=%2Facme"),
-            "{action}: {answer:?}"
-        );
+        assert_eq!(answer.header("location"), Some("/login?next=%2Facme"), "{action}: {answer:?}");
     }
 
     /// The answers of git and of the MCP server.
     async fn others(&self) -> [Answer; 2] {
         let git = "/acme/git/finance.git/info/refs?service=git-upload-pack";
-        [self.read(git).await, self.stranger(Method::POST, "/acme/mcp").await]
+        [self.read(git).await, self.stranger(Method::POST, "/mcp").await]
     }
 
     /// The number of the rows of each table.
@@ -153,13 +148,7 @@ pub struct Finance {
 
 impl Finance {
     pub async fn new() -> Self {
-        Self::with(vec![acme("http://issuer.test")]).await
-    }
-
-    /// The project is in `acme`, one of the spaces `spaces`.
-    pub async fn with(spaces: Vec<SpaceSettings>) -> Self {
         let install = Install::with(|settings| {
-            settings.spaces = spaces;
             settings.limits.mcp_tool_calls_per_person_per_hour = NonZeroU32::MAX;
             settings.limits.git_tokens_per_person_per_hour = NonZeroU32::MAX;
         })
@@ -220,17 +209,17 @@ impl Finance {
         let paths =
             contract.lines().filter_map(|line| line.trim().strip_prefix("\"/")?.split_once("\":"));
         let paths: Vec<_> = paths.map(|(path, _)| format!("/{path}")).collect();
-        for path in ["/", "/{space}", "/{space}/people", "/{space}/v/{linkId}"] {
+        for path in ["/", "/{org}", "/{org}/people", "/{org}/v/{linkId}"] {
             assert!(paths.iter().any(|one| one == path), "{paths:?}");
         }
         let mut closed: Vec<_> = paths
             .iter()
             .filter(|path| {
-                !["/", "/{space}", "/{space}/v/{linkId}"].contains(&&***path)
-                    && !path.starts_with("/{space}/actions/")
+                !["/", "/{org}", "/{org}/v/{linkId}"].contains(&&***path)
+                    && !path.contains("/actions/")
             })
             .map(|path| {
-                path.replace("{space}", "acme")
+                path.replace("{org}", "acme")
                     .replace("{address}", "finance")
                     .replace("{...branch}", "ana/more-bonds")
                     .replace("{commit}", main)
@@ -252,11 +241,10 @@ impl Finance {
     }
 }
 
-/// Each action of the web app.
+/// Each action of an organization.
 pub fn actions() -> Vec<String> {
     let contract = typescript();
-    let actions =
-        contract.lines().filter_map(|line| line.trim().strip_prefix("\"/{space}/actions/"));
+    let actions = contract.lines().filter_map(|line| line.trim().strip_prefix("\"/{org}/actions/"));
     let actions: Vec<_> = actions.map(|line| line.split_once('"').unwrap().0.to_owned()).collect();
     for action in ["project/visibility", SHOW] {
         assert!(actions.iter().any(|one| one == action), "{actions:?}");
@@ -509,10 +497,7 @@ async fn a_stranger_opens_one_video_with_its_key_and_nothing_else() {
     let main = &*finance.site;
     let frame = format!("http://app.test/acme/v/{link_id}/{main}/bonds/");
     assert_eq!((&props["head"]["title"], &props["frame"]), (&json!("Bonds"), &json!(frame)));
-    assert_eq!(
-        (&props["bar"]["user"], &props["bar"]["signIn"]),
-        (&json!(null), &json!("/acme/login"))
-    );
+    assert_eq!((&props["bar"]["user"], &props["bar"]["signIn"]), (&json!(null), &json!("/login")));
     assert_eq!((&props["playlist"], &props["next"]), (&json!(null), &json!(null)));
     assert_eq!(install.page_of("none", &link).await, ("Watch".to_owned(), props));
     // The preview of the link reads the HTML.
@@ -530,7 +515,7 @@ async fn a_stranger_opens_one_video_with_its_key_and_nothing_else() {
         "money",
         "The interest",
         "grant",
-        "/acme/mcp",
+        "/mcp",
         finance.project.as_str(),
         &other,
     ];
@@ -551,7 +536,7 @@ async fn a_stranger_opens_one_video_with_its_key_and_nothing_else() {
         assert_eq!(answer.status, status, "{path}: {answer:?}");
         assert_eq!(answer.header("x-robots-tag"), Some("noindex"), "{path}");
         assert_eq!(answer.header("set-cookie"), None, "{path}");
-        // The player of `/<space>/embed/<link id>` reads them, with no cookie.
+        // The player of `/<org>/embed/<link id>` reads them, with no cookie.
         let file = status == StatusCode::OK && !path.ends_with('/');
         let open = file.then_some("*");
         assert_eq!(answer.header("access-control-allow-origin"), open, "{path}");
@@ -689,7 +674,7 @@ async fn each_answer_at_a_path_of_a_build_runs_nothing() {
         assert_eq!(answer.header("x-content-type-options"), Some("nosniff"), "{path}");
         answer
     };
-    let cookie = ("cookie", "aula-session-7d3bef4560e2a676=ana");
+    let cookie = ("cookie", "aula-session=ana");
     let roots =
         [format!("/acme/v/{link_id}/{main}/"), format!("/acme/s/{main}/bonds/"), card.to_owned()];
     for root in &roots {
@@ -746,7 +731,7 @@ async fn a_file_opens_only_at_the_url_of_its_video() {
     };
     let card = install.card("ana").await;
     let card = card.strip_prefix("http://app.test").unwrap().strip_suffix("bonds/").unwrap();
-    let signed = "aula-session-7d3bef4560e2a676=ana";
+    let signed = "aula-session=ana";
     // The site of a signed-in person and of a card: each video at its own URL.
     for (root, cookie) in [(&*format!("/acme/s/{main}/"), signed), (card, "")] {
         for (path, expected) in [
@@ -804,7 +789,7 @@ async fn the_home_page_of_a_stranger_is_the_same_for_each_install() {
     let visit = [("x-inertia", "true"), ("x-inertia-version", "1.10.0")];
     let page = install.send("/acme", &visit).await.into_body();
     let page: Value = serde_json::from_slice(&to_bytes(page, usize::MAX).await.unwrap()).unwrap();
-    assert_eq!(page["props"]["signIn"], "/acme/login");
+    assert_eq!(page["props"]["signIn"], "/login");
     assert_eq!(install.page("/acme").await.0, "Videos");
 }
 
@@ -1083,21 +1068,21 @@ impl Finance {
         .await;
     }
 
-    /// Makes the listed project `address` in `space`, with the published version of `finance`. `link_id` gives the new link
+    /// Makes the listed project `address` in `org`, with the published version of `finance`. `link_id` gives the new link
     /// id of a video, or `None` for the one of `finance`. The answer is the id of the site.
     pub async fn copies(
         &self,
-        space: &str,
+        org: &str,
         address: &str,
         link_id: impl Fn(&str) -> Option<String>,
     ) -> String {
         let install = &self.install;
-        let space = install.server.space(space).await.id;
+        let org = install.server.org(org).await.id;
         let new = Address::parse(address).unwrap();
         assert!(
-            install.server.create_project(&space, &new, address, Actor::web(&ana())).await.unwrap()
+            install.server.create_project(&org, &new, address, Actor::web(&ana())).await.unwrap()
         );
-        let project = install.server.store.owner(&space, address).await.unwrap();
+        let project = install.server.store.owner(&org, address).await.unwrap();
         let id = project.and_then(Owner::open).unwrap().id.clone();
         let repositories = &install.git_build.settings.repositories;
         let bare = |key: &str| repositories.join(format!("{key}.git"));
@@ -1281,7 +1266,7 @@ async fn the_settings_of_a_project() {
     assert_eq!(renamed, (StatusCode::SEE_OTHER, json!(PAGE)));
 
     // The page of the old address goes to that of the new one.
-    let moved = install.send(PAGE, &[("cookie", "aula-session-7d3bef4560e2a676=bruno")]).await;
+    let moved = install.send(PAGE, &[("cookie", "aula-session=bruno")]).await;
     assert_eq!(moved.headers().get(header::LOCATION).unwrap(), "/acme/projects/money/settings");
     let (_, props) = install.page_of("bruno", "/acme/projects/money/settings").await;
     assert_eq!(

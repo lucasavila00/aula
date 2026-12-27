@@ -2,8 +2,8 @@
 //!
 //! | Page | The build |
 //! | --- | --- |
-//! | `/<space>/projects/<address>/playlists/<playlist>` | The published build |
-//! | `/<space>/projects/<address>/commit/<commit>/playlists/<playlist>` | The newest build of the commit that passed |
+//! | `/<org>/projects/<address>/playlists/<playlist>` | The published build |
+//! | `/<org>/projects/<address>/commit/<commit>/playlists/<playlist>` | The newest build of the commit that passed |
 //!
 //! Each link of a page goes to the same build as the page.
 
@@ -33,8 +33,8 @@ pub async fn playlist(
     (): (),
 ) -> Result<PlaylistProps, Reply> {
     match visitor {
-        Visitor::Stranger(space, project) => {
-            let page = playlist_page(&app.server, &space, &project, &path.playlist).await?;
+        Visitor::Stranger(stranger, project) => {
+            let page = playlist_page(&app.server, &stranger, &project, &path.playlist).await?;
             Err(page_here(&request, &page.ok_or_else(no_playlist)?, HeaderMap::new()))
         }
         Visitor::Person(view) => page(&view, &path.address, None, &path.playlist).await,
@@ -95,13 +95,13 @@ pub fn playlists(site: &BuildSite) -> &[BuildPlaylist] {
 
 /// The link of a playlist of the build of `commit`, or of the published one when it is `None`.
 pub fn playlist_href(project: &Project, commit: Option<&CommitId>, playlist: &str) -> String {
-    let (ProjectPath { space, address }, playlist) = (path_of(project), playlist.to_owned());
+    let (ProjectPath { org, address }, playlist) = (path_of(project), playlist.to_owned());
     match commit {
         Some(commit) => {
             let commit = commit.to_string();
-            COMMIT_PLAYLIST.href(&CommitPlaylistPath { space, address, commit, playlist }, &())
+            COMMIT_PLAYLIST.href(&CommitPlaylistPath { org, address, commit, playlist }, &())
         }
-        None => PLAYLIST.href(&PlaylistPath { space, address, playlist }, &()),
+        None => PLAYLIST.href(&PlaylistPath { org, address, playlist }, &()),
     }
 }
 

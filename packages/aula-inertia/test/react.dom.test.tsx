@@ -108,7 +108,7 @@ test("useAction posts the body, and pending goes true then false", async () => {
   document.body.append(box);
   const root = createRoot(box);
   function Button() {
-    const publish = useAction(fake.capabilities, "/{space}/actions/draft/publish", { space: "acme" });
+    const publish = useAction(fake.capabilities, "/{org}/actions/draft/publish", { org: "acme" });
     return createElement(
       "button",
       {
@@ -116,7 +116,7 @@ test("useAction posts the body, and pending goes true then false", async () => {
         onClick: () => {
           void publish.submit({ project: "r", branch: "b", commit: "c" } satisfies BodyOf<
             AppDecl,
-            "/{space}/actions/draft/publish"
+            "/{org}/actions/draft/publish"
           >);
         },
       },
@@ -143,7 +143,7 @@ test("useAction posts the body, and pending goes true then false", async () => {
   });
   expect(box.querySelector("button")?.textContent).toBe("Publish");
   expect(fake.posts).toEqual([
-    { action: "/{space}/actions/draft/publish", body: { project: "r", branch: "b", commit: "c" } },
+    { action: "/{org}/actions/draft/publish", body: { project: "r", branch: "b", commit: "c" } },
   ]);
   root.unmount();
   box.remove();
@@ -170,7 +170,7 @@ test("useAction over Inertia's router stays pending until the visit finishes", a
   document.body.append(box);
   const root = createRoot(box);
   function Button() {
-    const publish = useAction(capabilities, "/{space}/actions/draft/publish", { space: "acme" });
+    const publish = useAction(capabilities, "/{org}/actions/draft/publish", { org: "acme" });
     return createElement(
       "button",
       {

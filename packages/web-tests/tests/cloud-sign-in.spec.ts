@@ -11,8 +11,6 @@ import { expect } from "@playwright/test";
 
 import {
   APP,
-  SESSION_COOKIE,
-  SPACE,
   appToken,
   CLIENT_ID,
   installImages,
@@ -29,7 +27,7 @@ import {
 // browser, and with an issuer that has no sign-out page.
 
 /** A page that needs a session. Its project does not exist: a person with a session gets 404. */
-const PAGE = "/acme/projects/finance?a=1&file=a%3Bb";
+const PAGE = "/projects/finance?a=1&file=a%3Bb";
 
 /** Makes the last yes of the issuer one hour older for each sign-in: the server asks it again. */
 const OLD_YES = "UPDATE sign_ins SET confirmed_at = confirmed_at - interval '1 hour'";
@@ -37,7 +35,7 @@ const OLD_YES = "UPDATE sign_ins SET confirmed_at = confirmed_at - interval '1 h
 const get = (path: string, headers: Record<string, string>) => fetch(`${APP}${path}`, { redirect: "manual", headers });
 
 const signOut = (origin: string, headers: Record<string, string>) =>
-  fetch(`${SPACE}/actions/sign-out`, { method: "POST", redirect: "manual", headers: { Origin: origin, ...headers } });
+  fetch(`${APP}/actions/sign-out`, { method: "POST", redirect: "manual", headers: { Origin: origin, ...headers } });
 
 test("a person signs in at Keycloak, comes back to the link, and signs out", async ({ page, cloud }) => {
   test.setTimeout(120_000);
@@ -76,7 +74,7 @@ test("a person signs in at Keycloak, comes back to the link, and signs out", asy
     expect((await get("/app/%2e%2e%2faula-cloud-bff", {})).status).toBe(404);
 
     // With no session: a load goes to the sign-in, and a visit of the web app loads the sign-in in full.
-    const next = `/acme/login?next=${encodeURIComponent(PAGE)}`;
+    const next = `/login?next=${encodeURIComponent(PAGE)}`;
     const load = await get(PAGE, {});
     expect([load.status, load.headers.get("location")]).toEqual([302, next]);
     expect(load.headers.get("cache-control")).toBe("private, no-store");
@@ -97,30 +95,30 @@ test("a person signs in at Keycloak, comes back to the link, and signs out", asy
     await page.waitForURL(`${APP}${PAGE}`);
     await expect(page.getByText("there is no project finance")).toBeVisible();
     const cookies = await page.context().cookies(APP);
-    expect(cookies.map(({ name }) => name)).toEqual([SESSION_COOKIE]);
+    expect(cookies.map(({ name }) => name)).toEqual(["aula-session"]);
     expect(cookies[0]).toMatchObject({ path: "/", httpOnly: true, sameSite: "Lax", secure: false });
     session = await webSession(page.context(), "alice");
 
     // The browser renders a page of the web app.
-    await page.goto(SPACE);
+    await page.goto(`${APP}/`);
     await expect(page.getByRole("heading", { level: 1, name: "Projects", exact: true })).toBeVisible();
   }
 
   // A stop and a start of the server keep the sign-in: it is in the volume `data`. The server asks Keycloak again.
   await installed.state.run(OLD_YES);
   await using _stopped = await installed.start();
-  const cookie = { Cookie: `${SESSION_COOKIE}=${session}` };
+  const cookie = { Cookie: `aula-session=${session}` };
   expect((await get(PAGE, cookie)).status).toBe(404);
-  expect((await get(PAGE, { Cookie: `${SESSION_COOKIE}=another` })).status).toBe(302);
+  expect((await get(PAGE, { Cookie: "aula-session=another" })).status).toBe(302);
 
-  expect((await get("/acme/actions/sign-out", cookie)).status).toBe(405);
+  expect((await get("/actions/sign-out", cookie)).status).toBe(405);
   expect((await signOut("https://elsewhere.example", cookie)).status).toBe(403);
   const out = await signOut(APP, { ...cookie, "X-Inertia": "true" });
   expect(out.status).toBe(409);
-  expect(out.headers.get("set-cookie")).toContain(`${SESSION_COOKIE}=; Path=/; Max-Age=0;`);
+  expect(out.headers.get("set-cookie")).toMatch(/^aula-session=; Path=\/; Max-Age=0;/);
   // The browser of the sign-in ends its session at Keycloak too, with no page to confirm.
   await page.goto(out.headers.get("x-inertia-location") ?? "");
-  await page.waitForURL(SPACE);
+  await page.waitForURL(`${APP}/`);
   await page.getByRole("link", { name: "Sign in", exact: true }).click();
   // Keycloak asks for the password again.
   await expect(page.locator("#username")).toBeVisible();
@@ -181,7 +179,7 @@ async function plainIssuer(
       response.writeHead(status, { "Content-Type": "application/json" });
       response.end(JSON.stringify(body));
     };
-    if (request.url !== "/acme/token") {
+    if (request.url !== "/token") {
       const failure = down?.();
       if (failure === "no answer") {
         request.socket.destroy();
@@ -223,7 +221,7 @@ test("a person signs in at an issuer with no sign-out page", async () => {
 
   /** The answer of /callback to a sign-in that goes back to `next`. */
   const signedIn = async (next: string, code?: string | null | undefined): Promise<Response> => {
-    const login = await get(`/acme/login?next=${encodeURIComponent(next)}`, {});
+    const login = await get(`/login?next=${encodeURIComponent(next)}`, {});
     const target = new URL(login.headers.get("location") ?? "");
     expect(target.href.startsWith(`${issuer.url}/authorization?`)).toBe(true);
     const state = target.searchParams.get("state") ?? "";
@@ -233,15 +231,15 @@ test("a person signs in at an issuer with no sign-out page", async () => {
   };
 
   for (const [next, back] of [
-    ["/acme/v/3q2-7wAAECk0NTY3ODkxMg?a=1", "/acme/v/3q2-7wAAECk0NTY3ODkxMg?a=1"],
+    ["/v/3q2-7wAAECk0NTY3ODkxMg?a=1", "/v/3q2-7wAAECk0NTY3ODkxMg?a=1"],
     ["/tree?file=a;b", "/tree?file=a%3Bb"],
-    ["//elsewhere.example/?a=1", "/acme"],
-    ["/\\elsewhere.example/", "/acme"],
+    ["//elsewhere.example/?a=1", "/"],
+    ["/\\elsewhere.example/", "/"],
   ] as const) {
     const answer = await signedIn(next);
     expect([answer.status, answer.headers.get("location")], next).toEqual([302, back]);
     const session = answer.headers.getSetCookie()[0]?.split(";")[0] ?? "";
-    expect((await get("/acme/projects", { Cookie: session })).status).toBe(404);
+    expect((await get("/projects", { Cookie: session })).status).toBe(404);
   }
 
   // The ID token of another sign-in, and that of another client.
@@ -261,7 +259,7 @@ test("a person signs in at an issuer with no sign-out page", async () => {
 
 /** Registers an MCP client: the status and the JSON of the answer. */
 const register = async (metadata: object) => {
-  const answer = await fetch(`${SPACE}/register`, { method: "POST", body: JSON.stringify(metadata) });
+  const answer = await fetch(`${APP}/register`, { method: "POST", body: JSON.stringify(metadata) });
   const json: unknown = await answer.json();
   return { status: answer.status, json };
 };
@@ -287,7 +285,7 @@ const refusal = async (path: string, init: RequestInit) => {
 
 /** The refusal of /token to `form`, with `more` at its end. */
 const tokenRefusal = (form: Record<string, string>, more: string, headers: Record<string, string>) =>
-  refusal("/acme/token", {
+  refusal("/token", {
     method: "POST",
     headers: { "Content-Type": "application/x-www-form-urlencoded", ...headers },
     body: `${new URLSearchParams(form).toString()}${more}`,
@@ -318,7 +316,7 @@ const mcpClient = async (clientState: string) => {
       code_challenge_method: "S256",
       ...query,
     });
-    return `/acme/authorize?${asked.toString()}${more}`;
+    return `/authorize?${asked.toString()}${more}`;
   };
   const authorize = (query: Record<string, string>, more: string) => get(authorizeUrl(query, more), {});
   /** Opens the consent page: its cookie, and what sends an answer to it. */
@@ -329,7 +327,7 @@ const mcpClient = async (clientState: string) => {
     const html = (await page.text()).replaceAll("&quot;", '"');
     const handle = /"handle":"([\w-]+)"/.exec(html)?.[1] ?? "";
     const answer = (decision: string, cookie: string) =>
-      fetch(`${SPACE}/authorize`, {
+      fetch(`${APP}/authorize`, {
         method: "POST",
         redirect: "manual",
         headers: { Cookie: cookie },
@@ -460,9 +458,9 @@ test("the OAuth server refuses a code, a token and a browser that are not the ri
     { redirect_uris: ["https://client.example/"], token_endpoint_auth_method: "private_key_jwt" },
   ]) {
     const refused = [400, "invalid_client_metadata"];
-    expect(await refusal("/acme/register", { method: "POST", body: JSON.stringify(metadata) })).toEqual(refused);
+    expect(await refusal("/register", { method: "POST", body: JSON.stringify(metadata) })).toEqual(refused);
   }
-  for (const path of ["/acme/register", "/acme/token"]) {
+  for (const path of ["/register", "/token"]) {
     expect(await refusal(path, {})).toEqual([405, "invalid_request"]);
     const body = "a".repeat(1024 * 1024 + 1);
     expect(await refusal(path, { method: "POST", body })).toEqual([413, "invalid_request"]);
@@ -487,7 +485,7 @@ test("the OAuth server refuses a code, a token and a browser that are not the ri
   const implicit = await authorize({ response_type: "token" }, "");
   expect(goesTo(implicit).searchParams.get("error")).toBe("unsupported_response_type");
   // Each resource must be the app.
-  const resources = await authorize({ resource: `${SPACE}/mcp` }, "&resource=https%3A%2F%2Felsewhere.example");
+  const resources = await authorize({ resource: `${APP}/mcp` }, "&resource=https%3A%2F%2Felsewhere.example");
   expect(goesTo(resources).searchParams.get("error")).toBe("invalid_target");
 
   // A redirect URI is the whole registered one: with another host, path or scheme, the browser goes nowhere.
@@ -590,7 +588,7 @@ test("the OAuth server refuses a code, a token and a browser that are not the ri
       Origin: origin,
     };
     const body = JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list", params: {} });
-    expect((await fetch(`${SPACE}/mcp`, { method: "POST", headers, body })).status, origin).toBe(called);
+    expect((await fetch(`${APP}/mcp`, { method: "POST", headers, body })).status, origin).toBe(called);
   }
   expect(await exchange(code, verifier)).toMatchObject({ status: 400, error: "invalid_grant" });
   expect(await listStatus(tokens?.access)).toBe(401);
@@ -629,7 +627,7 @@ test("the OAuth server refuses a code, a token and a browser that are not the ri
     expect(await tokenRefusal({ token: token ?? "" }, "", proved)).toEqual([400, "invalid_grant"]);
   }
   expect(await listStatus(last.tokens?.access)).toBe(200);
-  const ended = await fetch(`${SPACE}/token`, {
+  const ended = await fetch(`${APP}/token`, {
     method: "POST",
     body: new URLSearchParams({ client_id: client, token: last.tokens?.refresh ?? "" }),
   });
@@ -729,7 +727,7 @@ test("an old refresh token ends the sign-in, and the database keeps no token tha
       await answer.promise;
     };
     const left = new AbortController();
-    const request = fetch(`${SPACE}/token`, {
+    const request = fetch(`${APP}/token`, {
       method: "POST",
       signal: left.signal,
       body: new URLSearchParams({ grant_type: "refresh_token", client_id: client, refresh_token: gone.refresh }),
@@ -757,9 +755,8 @@ test("an old refresh token ends the sign-in, and the database keeps no token tha
     const stranger = await mcpClient("s");
     const moved = await stranger.newTokens();
     await state.run(OLD_YES);
-    await state.run(`INSERT INTO people (id, email) VALUES ('bob', 'bob@example.com');
-      INSERT INTO identities (issuer, subject, person) SELECT DISTINCT issuer, 'bob', 'bob' FROM sign_ins;
-      UPDATE sign_ins SET subject = 'bob' WHERE id = (SELECT MAX(id) FROM sign_ins)`);
+    await state.run(`INSERT INTO people (id, subject, email) VALUES ('bob', 'bob', 'bob@example.com');
+      UPDATE sign_ins SET person = 'bob' WHERE id = (SELECT MAX(id) FROM sign_ins)`);
     expect(await stranger.refresh(moved.refresh)).toMatchObject(ended);
     kept = { client, refresh: (await ownTokens()).refresh };
   }
@@ -799,7 +796,7 @@ test("a page of another site cannot show the consent page or answer it", async (
   await expect(allow).toBeVisible();
   const handle = /"handle":"([\w-]+)"/.exec(((await opened?.text()) ?? "").replaceAll("&quot;", '"'))?.[1] ?? "";
   expect(handle).not.toBe("");
-  html = `<form method="post" action="${SPACE}/authorize"><input name="handle" value="${handle}"><input name="decision" value="allow"><button>Win a prize</button></form>`;
+  html = `<form method="post" action="${APP}/authorize"><input name="handle" value="${handle}"><input name="decision" value="allow"><button>Win a prize</button></form>`;
   await page.goto(site.url);
   await page.getByRole("button", { name: "Win a prize" }).click();
   await expect(page.getByText("This authorization was not started in this browser")).toBeVisible();

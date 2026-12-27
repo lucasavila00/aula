@@ -1,5 +1,5 @@
 //! The link id of a video: the field `linkId` of its `AulaVideo`. The link of the published video on aula-cloud is
-//! `/<space>/v/<link id>` ([ADR 66]).
+//! `/<org>/v/<link id>` ([ADR 66]).
 //!
 //! [ADR 66]: ../../docs/adr/66-the-link-of-a-video-is-in-its-code.md
 

@@ -44,14 +44,14 @@ type SectionProps = {
 function General({
   capabilities,
   app,
-  project: { space, address, name },
+  project: { org, address, name },
 }: Omit<SectionProps, "level"> & {
   readonly capabilities: Capabilities<CloudInertiaCapability>;
-  /** The URL of the space: the start of the address. */
+  /** The URL of the organization: the start of the address. */
   readonly app: string;
 }) {
   const { url } = usePage();
-  const rename = useAction(capabilities, "/{space}/actions/project/rename", { space });
+  const rename = useAction(capabilities, "/{org}/actions/project/rename", { org });
   /** What the person typed, or null while a field has the value of the project. */
   const [typedName, setTypedName] = useState<string | null | undefined>(null);
   const [typed, setTyped] = useState<string | null | undefined>(null);
@@ -129,10 +129,10 @@ function General({
 function WhoCanWatch({
   capabilities,
   level,
-  project: { space, address, name, visibility, visibilitySet },
+  project: { org, address, name, visibility, visibilitySet },
 }: SectionProps & { readonly capabilities: Capabilities<CloudInertiaCapability> }) {
   const { url } = usePage();
-  const change = useAction(capabilities, "/{space}/actions/project/visibility", { space });
+  const change = useAction(capabilities, "/{org}/actions/project/visibility", { org });
   const [asks, setAsks] = useState(false);
   /** The value that the dialog asks for. It stays while the dialog closes. */
   const [asked, setAsked] = useState<Visibility>("public-unlisted");
@@ -188,7 +188,7 @@ function WhoCanWatch({
 function Archive({
   capabilities,
   level,
-  project: { space, address, name },
+  project: { org, address, name },
 }: SectionProps & { readonly capabilities: Capabilities<CloudInertiaCapability> }) {
   const [open, setOpen] = useState(false);
   const about = useId();
@@ -212,7 +212,7 @@ function Archive({
         open={open}
         onOpenChange={setOpen}
         repo={name}
-        onDelete={() => capabilities.inertia.post("/{space}/actions/project/archive", { space }, { address })}
+        onDelete={() => capabilities.inertia.post("/{org}/actions/project/archive", { org }, { address })}
       />
     </Part>
   );

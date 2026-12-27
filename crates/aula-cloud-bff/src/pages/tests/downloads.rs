@@ -53,7 +53,7 @@ impl Install {
 
     /// The state of the tool for a file.
     async fn state(&self, id: &str) -> Value {
-        self.tool("export", json!({ "address": "finance", "id": id })).await
+        self.tool("export", json!({ "address": "acme/finance", "id": id })).await
     }
 
     /// The rows of the tab.
@@ -136,7 +136,7 @@ async fn an_agent_asks_for_a_file_and_a_person_downloads_it() {
 
     // Another person downloads it.
     install.sign_in("bruno").await;
-    let headers = [("cookie", "aula-session-7d3bef4560e2a676=bruno")];
+    let headers = [("cookie", "aula-session=bruno")];
     let film = install.send(&format!("{DOWNLOADS}/{id}"), &headers).await;
     assert_eq!(film.status(), StatusCode::OK);
     assert_eq!(film.headers()["content-type"], "video/mp4");
@@ -203,8 +203,9 @@ async fn the_link_of_the_agent_downloads_the_file_with_no_sign_in() {
     // A changed token, a part of it, the token of a card, and the token of a file in the path of a card.
     let not_valid = "This link is not valid. Ask for a new one in the chat.\n";
     let token = path.strip_prefix("/acme/download/").unwrap();
-    let card = card_url(&install.server, &*install.server.member(1).await, &finance.site, "bonds/")
-        .unwrap();
+    let card =
+        card_url(&install.server, &install.server.member_of(1).await, &finance.site, "bonds/")
+            .unwrap();
     let card = card.split('/').nth(5).unwrap();
     let (claims, signature) = token.split_once('.').unwrap();
     let (of_card, _) = card.split_once('.').unwrap();

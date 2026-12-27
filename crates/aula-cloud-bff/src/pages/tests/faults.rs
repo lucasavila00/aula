@@ -7,7 +7,7 @@ const FROM: &str = "http://app.test/acme/projects/finance/drafts?a=1";
 
 /// The headers of a visit that a page of the app sends.
 const VISIT: [(&str, &str); 4] = [
-    ("cookie", "aula-session-7d3bef4560e2a676=ana"),
+    ("cookie", "aula-session=ana"),
     ("x-inertia", "true"),
     ("x-inertia-version", "1.10.0"),
     ("referer", FROM),

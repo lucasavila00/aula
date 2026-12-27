@@ -6,6 +6,8 @@ pub enum Right {
     ArchiveProject,
     ChangeVisibility,
     ChangeLevels,
+    /// To change the name and the address of the organization.
+    RenameOrg,
     ShowArchived,
     /// To make, list and expire the narration URLs, and to see these actions in the activity.
     NarrationUrls,
@@ -33,15 +35,17 @@ pub enum Credential {
 }
 
 /// Who can ask for a path: a type for each case. The server has the guard of each one (`Lets`), and a handler
-/// gets what the guard gives. Each guard but that of [`Anyone`](who::Anyone) first finds the space of `{space}`, and a
-/// person is a member of it.
+/// gets what the guard gives. At a path with `{org}`, a person is a member of that organization, and each other person gets
+/// what a stranger gets. A closed page gives a stranger the sign-in, and 404 to a person who is signed in.
 pub mod who {
     use super::{Credential, Right};
 
-    /// Anyone, at a path of no space. The handler does not learn who asks.
+    /// Anyone. The handler does not learn who asks.
     pub struct Anyone;
-    /// Anyone. The handler gets the space, and does not learn who asks.
-    pub struct AnyoneInSpace;
+    /// Anyone, at a path of no organization. The handler gets who signed in, if someone did.
+    pub struct SignedInOrStranger;
+    /// Each person who signed in, at a path of no organization.
+    pub struct SignedIn;
     /// Anyone. The handler gets a person, or a stranger, and answers both.
     pub struct PersonOrStranger;
     /// A person, or anyone when the project of `{address}` is listed and not archived (ADR 25). The handler gets a
@@ -57,27 +61,28 @@ pub mod who {
     pub struct PersonOrStrangerIfPublic;
     /// The handler checks this credential, and gives the refusal of its protocol.
     pub struct CredentialHolder(pub Credential);
+    /// The same at a path with `{org}`. The handler gets the organization.
+    pub struct CredentialHolderInOrg(pub Credential);
 }
 
 /// Who can ask for a path, as data.
 #[derive(Clone, Copy, Debug)]
 pub enum Who {
     Anyone,
-    AnyoneInSpace,
+    SignedInOrStranger,
+    SignedIn,
     PersonOrStranger,
     PersonOrStrangerIfListed,
     Person,
     Admin(Right),
     PersonOrStrangerIfPublic,
     CredentialHolder(Credential),
+    CredentialHolderInOrg(Credential),
 }
 
 impl Who {
     /// Whether the answer needs no sign-in, so it is the same for each person who has the URL.
     pub(crate) const fn needs_no_sign_in(&self) -> bool {
-        matches!(
-            self,
-            Self::Anyone | Self::AnyoneInSpace | Self::CredentialHolder(Credential::LinkId)
-        )
+        matches!(self, Self::Anyone | Self::CredentialHolderInOrg(Credential::LinkId))
     }
 }

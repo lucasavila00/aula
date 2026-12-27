@@ -42,7 +42,7 @@ async fn issues_page(
 /// The tab, with its open or its closed issues, or with another page of them.
 pub async fn show(_: WebApp, view: View, _: Request, body: ShowIssues) -> Result<Reply, Reply> {
     let ShowIssues { address, view: shown, cursor } = body;
-    let path = ProjectPath { space: view.space().space, address };
+    let path = ProjectPath { org: view.org().org, address };
     let page = issues_page(&view, &path, shown, cursor.as_deref()).await?;
     Ok(page_at(&ISSUES, &path, &(), &page))
 }

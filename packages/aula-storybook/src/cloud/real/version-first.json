@@ -1,7 +1,7 @@
 {
   "errors": {},
   "bar": {
-    "space": "acme",
+    "org": "acme",
     "home": "/acme",
     "up": {
       "project": "test123",
@@ -27,7 +27,7 @@
     "title": "Version 1 · test123 · aula-cloud",
     "description": null
   },
-  "space": "acme",
+  "org": "acme",
   "address": "test123",
   "check": {
     "commit": "96909c2857523fefae9184faf631f3e925d805e1",

@@ -32,9 +32,9 @@ use url::Url;
 
 use crate::builds::tests::support::{SOON, until};
 use crate::builds::tests::{access, git_settings, limits, listens, origin};
+use crate::orgs::tests::seed;
 use crate::server::{Server, router};
 use crate::settings::Settings;
-use crate::spaces::tests::acme;
 use crate::stores::bucket::TestBucket;
 use crate::stores::database::Databases;
 use crate::web_app::WebApp;
@@ -45,9 +45,9 @@ mod downloads;
 mod faults;
 mod git;
 mod narration_urls;
+mod orgs;
 mod rollout;
 mod routes;
-mod spaces;
 mod strangers;
 
 use strangers::PICTURE;
@@ -78,7 +78,12 @@ const OF_APP: &str = "app-01234567.js";
 fn settings(access: Access, git_build_url: Url) -> Settings {
     Settings {
         app_url: origin("http://app.test"),
-        spaces: vec![acme("http://issuer.test")],
+        oidc_issuer_url: "http://issuer.test".to_owned(),
+        oidc_client_id: "aula".to_owned(),
+        client_secret: "secret".to_owned(),
+        auto_join_org: Some(seed().address),
+        seed_org: Some(seed()),
+        can_create_orgs: false,
         token_signing_secret: "the signing secret of the tests!".to_owned(),
         video_language: NarrationLanguage::En,
         access,
@@ -149,15 +154,15 @@ impl Install {
 
     /// Signs in a browser of a new person, with the cookie `name`.
     async fn sign_in(&self, name: &str) {
-        self.server.add_person("acme", name, &format!("{name}@example.com")).await;
-        self.server.add_sign_in("acme", name, Some(name)).await;
+        self.server.add_person(name, &format!("{name}@example.com")).await;
+        self.server.add_sign_in(name, Some(name)).await;
     }
 
     /// Signs in the MCP clients of Ana and Bruno, with the tokens `ana` and `bruno`.
     async fn agent(&self) {
         for name in ["ana", "bruno"] {
-            self.server.add_person("acme", name, &format!("{name}@example.com")).await;
-            self.server.add_agent("acme", name, name).await;
+            self.server.add_person(name, &format!("{name}@example.com")).await;
+            self.server.add_agent(name, name).await;
         }
     }
 
@@ -392,7 +397,7 @@ impl Install {
 
     /// The answer to a person with a session.
     async fn get(&self, path: &str) -> (StatusCode, Vec<u8>) {
-        let answer = self.send(path, &[("cookie", "aula-session-7d3bef4560e2a676=ana")]).await;
+        let answer = self.send(path, &[("cookie", "aula-session=ana")]).await;
         let status = answer.status();
         (status, to_bytes(answer.into_body(), usize::MAX).await.unwrap().into())
     }
@@ -404,7 +409,7 @@ impl Install {
 
     /// The component and the props of the page at `path`, for the person with the cookie `session`.
     async fn page_of(&self, session: &str, path: &str) -> (String, Value) {
-        let cookie = format!("aula-session-7d3bef4560e2a676={session}");
+        let cookie = format!("aula-session={session}");
         let headers =
             [("cookie", cookie.as_str()), ("x-inertia", "true"), ("x-inertia-version", "1.10.0")];
         let answer = self.send(path, &headers).await;
@@ -424,7 +429,7 @@ impl Install {
         let request = Request::post(format!("/acme/actions/{path}"))
             .header(header::HOST, "app.test")
             .header(header::ORIGIN, "http://app.test")
-            .header(header::COOKIE, format!("aula-session-7d3bef4560e2a676={session}"))
+            .header(header::COOKIE, format!("aula-session={session}"))
             .header(header::CONTENT_TYPE, "application/json")
             .header("x-inertia", "true")
             .body(Body::from(body.to_string()))
@@ -452,7 +457,7 @@ impl Install {
     async fn answer_of(&self, token: &str, name: &str, arguments: Value) -> Value {
         let call = json!({ "jsonrpc": "2.0", "id": 1, "method": "tools/call",
             "params": { "name": name, "arguments": arguments } });
-        let request = Request::post("/acme/mcp")
+        let request = Request::post("/mcp")
             .header(header::HOST, "app.test")
             .header(header::AUTHORIZATION, format!("Bearer {token}"))
             .header(header::ACCEPT, "application/json, text/event-stream")
@@ -544,7 +549,7 @@ async fn a_project_with_a_version_and_a_draft() {
     assert_eq!(props["projects"][0]["playlists"], playlists);
     let (_, props) = install.page("/acme/projects/finance").await;
     assert_eq!(props["playlists"], playlists);
-    assert_eq!(props["connector"], "http://app.test/acme/mcp");
+    assert_eq!(props["connector"], "http://app.test/mcp");
     assert_eq!(props["bar"]["up"], json!({ "project": null, "href": "/acme", "level": null }));
     let head = json!({
         "address": "finance", "name": "Finance course", "visibility": "private", "visibilitySet": null, "archived": null, "share": null,
@@ -742,7 +747,7 @@ async fn a_project_with_a_version_and_a_draft() {
     assert_eq!(answer.status(), StatusCode::FOUND);
     assert_eq!(
         answer.headers()[header::LOCATION],
-        "/acme/login?next=%2Facme%2Fprojects%2Ffinance%3Fa%3Db"
+        "/login?next=%2Facme%2Fprojects%2Ffinance%3Fa%3Db"
     );
 
     // The way up of a commit and of a build. Only code mode has the tab Builds. A commit that is not the newest
@@ -859,7 +864,7 @@ async fn the_page_of_a_draft_compares_the_paragraph_of_each_issue() {
             issues.map(|one| json!([one["text"], one["title"], one["closes"], one["says"]]));
         facts.collect::<Vec<_>>()
     };
-    let open = install.tool("issues", json!({ "address": "finance" })).await;
+    let open = install.tool("issues", json!({ "address": "acme/finance" })).await;
     let same = &open["structuredContent"]["issues"]["items"][0]["id"];
     let list = json!({ "address": "finance", "branch": "ana/fix", "issues": [same] });
     install.tool("fixes", list).await;
@@ -987,7 +992,7 @@ async fn a_draft_fixes_an_issue_and_removes_the_paragraph_of_another() {
     let chapters = json!([chapter("two", NEW), chapter("three", "Year three shows it.")]);
     install.passed("ana/fix", &fix, day, chapters).await;
     assert_eq!(write(&fix, "two", 1, "Draft").await.0, StatusCode::BAD_REQUEST);
-    let open = install.tool("issues", json!({ "address": "finance" })).await;
+    let open = install.tool("issues", json!({ "address": "acme/finance" })).await;
     let open = &open["structuredContent"]["issues"];
     assert_eq!((&open["total"], &open["items"][0]), (&json!(2), &shown[0]));
     let answer = text(&list(&[&ana]).await);
@@ -1341,7 +1346,8 @@ async fn an_open_thread_of_a_draft_stops_the_publish() {
     };
     let all = text(&install.tool("list", json!({})).await);
     assert!(all.contains(&line("2 open threads stop")), "{all}");
-    let none = install.tool("threads", json!({ "address": "finance", "branch": "main" })).await;
+    let none =
+        install.tool("threads", json!({ "address": "acme/finance", "branch": "main" })).await;
     assert_eq!(text(&none), "threads refused:\nthe project has no such draft");
 
     // It asks a question: the thread stays open. Then what a commit cannot do.
@@ -1625,8 +1631,9 @@ async fn an_agent_archives_only_the_threads_that_it_wrote() {
     }
     let more = json!({ "branch": "ana/homework", "thread": mistake, "text": "Hello" });
     assert_eq!(call("ana", "answer", more).await, format!("answer refused: {why}"));
-    let open =
-        install.tool("threads", json!({ "address": "finance", "branch": "ana/homework" })).await;
+    let open = install
+        .tool("threads", json!({ "address": "acme/finance", "branch": "ana/homework" }))
+        .await;
     assert_eq!(open["structuredContent"]["threads"]["total"], 0);
     assert_eq!(publish().await, (StatusCode::SEE_OTHER, json!(PAGE)));
 }
@@ -1751,7 +1758,7 @@ async fn an_agent_writes_an_issue_and_archives_only_its_own() {
     // No list has it, and the draft gives no warning for it.
     let left = issues().await;
     assert_eq!((left.as_array().unwrap().len(), &left[0]["paragraph"]), (1, &json!(PAYS)));
-    let open = install.tool("issues", json!({ "address": "finance" })).await;
+    let open = install.tool("issues", json!({ "address": "acme/finance" })).await;
     assert_eq!(open["structuredContent"]["issues"]["total"], 1);
     let (_, draft) = install.page("/acme/projects/finance/drafts/ana/fix").await;
     assert_eq!(draft["issues"], json!([]));
@@ -1846,7 +1853,7 @@ async fn the_number_of_open_drafts() {
 
     let (_, home) = install.page("/acme").await;
     assert_eq!(home["projects"][0]["openDrafts"], 1);
-    assert_eq!(home["connector"], "http://app.test/acme/mcp");
+    assert_eq!(home["connector"], "http://app.test/mcp");
     for tab in ["", "/drafts", "/history", "/settings", "/tree", "/builds"] {
         let (_, props) = install.page(&format!("/acme/projects/finance{tab}")).await;
         assert_eq!(props["project"]["openDrafts"], 1, "{tab}");
@@ -2019,7 +2026,7 @@ async fn the_addresses_of_a_project() {
 
     // Each page and each video link moves, with the rest of the path and the query.
     let link = async |path: &str| {
-        let answer = install.send(path, &[("cookie", "aula-session-7d3bef4560e2a676=ana")]).await;
+        let answer = install.send(path, &[("cookie", "aula-session=ana")]).await;
         let to = answer.headers().get(header::LOCATION).map(|to| to.to_str().unwrap().to_owned());
         (answer.status(), to)
     };
@@ -2058,7 +2065,7 @@ async fn the_addresses_of_a_project() {
     }
     // With no session, the browser signs in first.
     let answer = install.send("/acme/projects/finance", &[]).await;
-    assert_eq!(answer.headers()[header::LOCATION], "/acme/login?next=%2Facme%2Fprojects%2Ffinance");
+    assert_eq!(answer.headers()[header::LOCATION], "/login?next=%2Facme%2Fprojects%2Ffinance");
     // The Code tab and the pictures work at each address.
     let (_, props) = install.page("/acme/projects/money-course/tree").await;
     assert_eq!(props["location"]["repo"], "money-course");

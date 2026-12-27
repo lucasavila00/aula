@@ -4,8 +4,8 @@ use std::collections::HashMap;
 
 use aula_cloud_contract::{
     BUILD_LOG, BuildDetail, BuildPath, BuildProps, BuildQueue, BuildsProps, DraftState,
-    ListedBuild, NewestBuild, PROJECT_BUILDS, ProjectBuildsProps, ProjectPath, QueuedBuild,
-    RAW_BUILD_LOG, ShownWarnings, SpacePath, TopBarData, TopBarLevel,
+    ListedBuild, NewestBuild, OrgPath, PROJECT_BUILDS, ProjectBuildsProps, ProjectPath,
+    QueuedBuild, RAW_BUILD_LOG, ShownWarnings, TopBarData, TopBarLevel,
 };
 use aula_cloud_store::jobs::JobId;
 use aula_cloud_store::projects::Project;
@@ -21,25 +21,25 @@ use crate::builds::{errors, summary_of};
 use crate::paging::page;
 use crate::server::Server;
 
-/// The builds of all the projects of the space.
+/// The builds of all the projects of the organization.
 pub async fn builds(
     _: WebApp,
     view: View,
     _: Request,
-    _: SpacePath,
+    _: OrgPath,
     (): (),
 ) -> Result<BuildsProps, Reply> {
     builds_page(&view, None).await
 }
 
-/// The page at `cursor` of the builds of all the projects of the space. The builds of the other spaces are in the same queue, and the page does
+/// The page at `cursor` of the builds of all the projects of the organization. The builds of the other organizations are in the same queue, and the page does
 /// not show them: it counts them only in `in_use`.
 pub async fn builds_page(view: &View, cursor: Option<&str>) -> Result<BuildsProps, Reply> {
-    let (server, space) = (&view.server, &view.member.space.id);
+    let (server, org) = (&view.server, &view.member.org.id);
     let mut queue = server.queue().await?;
-    let of_space = server.store.projects(space).await?;
-    queue.retain(|build| of_space.iter().any(|project| project.id == build.project));
-    let page = server.builds(space, None, cursor).await?;
+    let of_org = server.store.projects(org).await?;
+    queue.retain(|build| of_org.iter().any(|project| project.id == build.project));
+    let page = server.builds(org, None, cursor).await?;
     let page = page.map_err(|why| failure(StatusCode::BAD_REQUEST, why))?;
     let mut projects = HashMap::new();
     for project in server.readable_projects(&view.member.in_web_app()).await? {
@@ -72,7 +72,7 @@ pub async fn builds_page(view: &View, cursor: Option<&str>) -> Result<BuildsProp
     Ok(BuildsProps {
         bar: view.bar_of_home(),
         head: page_head(&["Builds"]),
-        space: view.space().space,
+        org: view.org().org,
         queue: BuildQueue { places, in_use, builds },
         builds: builds_of_page,
     })
@@ -96,7 +96,7 @@ pub async fn project_builds_page(
     cursor: Option<&str>,
 ) -> Result<ProjectBuildsProps, Reply> {
     let project = view.project(&path.address).await?;
-    let page = view.server.builds(&view.member.space.id, Some(&project.id), cursor).await?;
+    let page = view.server.builds(&view.member.org.id, Some(&project.id), cursor).await?;
     let page = page.map_err(|why| failure(StatusCode::BAD_REQUEST, why))?;
     Ok(ProjectBuildsProps {
         bar: view.bar_of_project(&project),

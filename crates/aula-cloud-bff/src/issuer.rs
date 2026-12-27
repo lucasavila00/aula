@@ -1,8 +1,7 @@
-//! The OIDC issuer of a provider: the steps of a sign-in there, with the client of `openidconnect`. Who
-//! signs in is in the ID token. The server keeps the discovery and the keys of each issuer in memory (`Discoveries`): a
+//! The OIDC issuer of the install: the steps of a sign-in there, with the client of `openidconnect`. Who
+//! signs in is in the ID token. The server keeps the discovery and the keys of the issuer in memory (`Discovery`): a
 //! sign-in that a person starts sends no request to the issuer.
 
-use std::collections::HashMap;
 use std::sync::{Arc, OnceLock};
 use std::time::Duration;
 
@@ -25,7 +24,8 @@ use tokio::time::{Instant, sleep_until, timeout};
 use url::Url;
 
 use crate::answer::{Down, Failure};
-use crate::sign_in::{Authentication, Provider};
+use crate::server::Server;
+use crate::settings::Settings;
 
 /// The app, as the client of the issuer.
 type Client = CoreClient<
@@ -134,31 +134,10 @@ const READ_TIME: Duration = Duration::from_secs(10);
 /// The most time of the issuer for a refresh.
 const REFRESH_TIME: Duration = Duration::from_secs(20);
 
-/// The discovery and the keys of each issuer, by its URL.
-#[derive(Default)]
-pub struct Discoveries(Mutex<HashMap<String, Arc<Discovery>>>);
-
-impl Discoveries {
-    /// That of the issuer of `provider`.
-    async fn of(&self, provider: &Provider) -> Arc<Discovery> {
-        self.0.lock().await.entry(provider.issuer.clone()).or_default().clone()
-    }
-
-    /// Makes the last read of each issuer older.
-    #[cfg(test)]
-    pub async fn pass(&self, time: Duration) {
-        for discovery in self.0.lock().await.values() {
-            if let Some(read) = &mut *discovery.0.lock().await {
-                read.at -= time;
-            }
-        }
-    }
-}
-
-/// The discovery and the keys of an issuer, in memory. One request at a time reads them, and the others wait
+/// The discovery and the keys of the issuer, in memory. One request at a time reads them, and the others wait
 /// for its result.
 #[derive(Default)]
-struct Discovery(Arc<Mutex<Option<Read>>>);
+pub struct Discovery(Arc<Mutex<Option<Read>>>);
 
 /// The last read.
 struct Read {
@@ -180,9 +159,13 @@ impl Unread {
     }
 
     /// The error of a request that cannot go on: a person can try again only when the issuer is down.
-    fn failure(self, provider: &Provider) -> Failure {
+    fn failure(self, server: &Server) -> Failure {
         let Self { down, causes } = self;
-        if down { Down { again: provider.try_again(), causes }.into() } else { causes.into() }
+        if down {
+            Down { again: server.try_again().to_string(), causes }.into()
+        } else {
+            causes.into()
+        }
     }
 }
 
@@ -194,26 +177,21 @@ impl From<Unread> for Answer {
 
 impl Discovery {
     /// The last read, or a new one when it is too old.
-    async fn get(
-        &self,
-        http: &reqwest::Client,
-        issuer: &str,
-    ) -> Result<Arc<ProviderMetadataWithLogout>, Unread> {
+    async fn get(&self, server: &Server) -> Result<Arc<ProviderMetadataWithLogout>, Unread> {
         let last = self.0.clone().lock_owned().await;
         if let Some(read) = &*last
             && read.at.elapsed() < if read.result.is_ok() { KEPT } else { AGAIN }
         {
             return read.result.clone();
         }
-        Self::read(last, http, issuer).await
+        Self::read(last, server).await
     }
 
     /// A read after `old`, which does not have the key of a token of the issuer.
     async fn after(
         &self,
         old: &Arc<ProviderMetadataWithLogout>,
-        http: &reqwest::Client,
-        issuer: &str,
+        server: &Server,
     ) -> Result<Arc<ProviderMetadataWithLogout>, Unread> {
         let is_old = |read: &Read| read.result.as_ref().is_ok_and(|read| Arc::ptr_eq(read, old));
         let at = self.0.lock().await.as_ref().filter(|read| is_old(read)).map(|read| read.at);
@@ -222,18 +200,17 @@ impl Discovery {
             sleep_until(at + AGAIN).await;
             let last = self.0.clone().lock_owned().await;
             if last.as_ref().is_some_and(is_old) {
-                return Self::read(last, http, issuer).await;
+                return Self::read(last, server).await;
             }
         }
-        self.get(http, issuer).await
+        self.get(server).await
     }
 
     async fn read(
         mut last: OwnedMutexGuard<Option<Read>>,
-        http: &reqwest::Client,
-        issuer: &str,
+        server: &Server,
     ) -> Result<Arc<ProviderMetadataWithLogout>, Unread> {
-        let (http, issuer) = (http.clone(), issuer.to_owned());
+        let (http, issuer) = (server.http.clone(), server.settings.oidc_issuer_url.clone());
         // A browser that goes away does not stop the read: the next one has its result.
         let read = tokio::spawn(async move {
             let result = timeout(READ_TIME, discovered(http, issuer)).await;
@@ -243,6 +220,14 @@ impl Discovery {
             result
         });
         read.await.unwrap_or_else(|error| Err(Unread { down: false, causes: causes(&error) }))
+    }
+
+    /// Makes the last read older.
+    #[cfg(test)]
+    pub async fn pass(&self, time: Duration) {
+        if let Some(read) = &mut *self.0.lock().await {
+            read.at -= time;
+        }
     }
 }
 
@@ -258,45 +243,34 @@ async fn discovered(
 
 /// A sign-in at the issuer.
 pub struct Issuer<'a> {
-    authentication: &'a Authentication,
-    provider: &'a Provider,
+    server: &'a Server,
+    settings: &'a Settings,
     metadata: Arc<ProviderMetadataWithLogout>,
     client: Client,
 }
 
 impl<'a> Issuer<'a> {
-    /// The issuer of `provider`, from its discovery and its keys.
-    pub async fn discover(
-        authentication: &'a Authentication,
-        provider: &'a Provider,
-    ) -> Result<Self, Failure> {
-        Self::read(authentication, provider).await.map_err(|unread| unread.failure(provider))
+    /// The issuer of `server`, from its discovery and its keys.
+    pub async fn discover(server: &'a Server) -> Result<Self, Failure> {
+        Self::read(server).await.map_err(|unread| unread.failure(server))
     }
 
-    async fn read(
-        authentication: &'a Authentication,
-        provider: &'a Provider,
-    ) -> Result<Self, Unread> {
-        let discovery = authentication.discoveries.of(provider).await;
-        let metadata = discovery.get(&authentication.http, &provider.issuer).await?;
-        Self::of(authentication, provider, metadata)
+    async fn read(server: &'a Server) -> Result<Self, Unread> {
+        Self::of(server, server.discovery.get(server).await?)
     }
 
-    fn of(
-        authentication: &'a Authentication,
-        provider: &'a Provider,
-        metadata: Arc<ProviderMetadataWithLogout>,
-    ) -> Result<Self, Unread> {
-        let redirect = RedirectUrl::new(format!("{}{}", authentication.app, CALLBACK.href(&())))
+    fn of(server: &'a Server, metadata: Arc<ProviderMetadataWithLogout>) -> Result<Self, Unread> {
+        let settings = &server.settings;
+        let redirect = RedirectUrl::new(format!("{}{}", settings.app_url.url, CALLBACK.href(&())))
             .map_err(|error| Unread { down: false, causes: causes(&error) })?;
         let client = CoreClient::from_provider_metadata(
             (*metadata).clone(),
-            ClientId::new(provider.client.clone()),
-            Some(ClientSecret::new(provider.secret.clone())),
+            ClientId::new(settings.oidc_client_id.clone()),
+            Some(ClientSecret::new(settings.client_secret.clone())),
         )
         .set_auth_type(AuthType::RequestBody)
         .set_redirect_uri(redirect);
-        Ok(Self { authentication, provider, metadata, client })
+        Ok(Self { server, settings, metadata, client })
     }
 
     /// A new sign-in, with its own `state`, nonce and PKCE verifier.
@@ -323,8 +297,8 @@ impl<'a> Issuer<'a> {
         let end = self.metadata.additional_metadata().end_session_endpoint.as_ref()?;
         let mut url = end.url().clone();
         url.query_pairs_mut()
-            .append_pair("client_id", &self.provider.client)
-            .append_pair("post_logout_redirect_uri", &format!("{}/", self.authentication.app));
+            .append_pair("client_id", &self.settings.oidc_client_id)
+            .append_pair("post_logout_redirect_uri", &format!("{}/", self.settings.app_url.url));
         Some(url)
     }
 
@@ -335,15 +309,13 @@ impl<'a> Issuer<'a> {
         Pending { verifier, nonce }: Pending,
     ) -> Result<Result<Tokens, Refused>, Failure> {
         let status = Arc::<OnceLock<u16>>::default();
-        let send = |request| send_noted(self.authentication.http.clone(), request, status.clone());
+        let send = |request| send_noted(self.server.http.clone(), request, status.clone());
         let code = self.client.exchange_code(AuthorizationCode::new(code))?;
         let tokens = match code.set_pkce_verifier(verifier).request_async(&send).await {
             Ok(tokens) => tokens,
             Err(error) => {
                 return match Answer::of(status.get().copied(), error) {
-                    Answer::Down(causes) => {
-                        Err(Unread { down: true, causes }.failure(self.provider))
-                    }
+                    Answer::Down(causes) => Err(Unread { down: true, causes }.failure(self.server)),
                     Answer::No(cause) | Answer::Failed(cause) => {
                         Ok(Err(Refused(format!("the issuer gave no token for the code: {cause}"))))
                     }
@@ -351,12 +323,11 @@ impl<'a> Issuer<'a> {
                 };
             }
         };
-        let issuer = &self.provider.issuer;
+        let issuer = &self.settings.oidc_issuer_url;
         let Some(token) = tokens.id_token() else {
             return Ok(Err(Refused(format!("{issuer} gave no ID token"))));
         };
-        let person =
-            self.person(token, &nonce).await.map_err(|unread| unread.failure(self.provider));
+        let person = self.person(token, &nonce).await.map_err(|unread| unread.failure(self.server));
         Ok(match person? {
             Ok(person) => Ok(Tokens {
                 person,
@@ -369,14 +340,8 @@ impl<'a> Issuer<'a> {
     }
 
     /// Asks whether the person `subject` of a refresh token can still sign in to the app.
-    pub async fn refresh(
-        authentication: &'a Authentication,
-        provider: &'a Provider,
-        subject: &str,
-        refresh: &str,
-    ) -> Refreshed {
-        let renewed = Self::renewed(authentication, provider, refresh.to_owned());
-        let asked = timeout(REFRESH_TIME, renewed).await;
+    pub async fn refresh(server: &Server, subject: &str, refresh: &str) -> Refreshed {
+        let asked = timeout(REFRESH_TIME, Issuer::renewed(server, refresh.to_owned())).await;
         let late = |_| Err(Answer::Down("no answer in time".to_owned()));
         let (issuer, tokens) = match asked.unwrap_or_else(late) {
             Ok(tokens) => tokens,
@@ -400,14 +365,13 @@ impl<'a> Issuer<'a> {
 
     /// The new tokens of a refresh token.
     async fn renewed(
-        authentication: &'a Authentication,
-        provider: &'a Provider,
+        server: &'a Server,
         refresh: String,
     ) -> Result<(Self, CoreTokenResponse), Answer> {
-        let issuer = Self::read(authentication, provider).await?;
+        let issuer = Self::read(server).await?;
         let refresh = RefreshToken::new(refresh);
         let status = Arc::<OnceLock<u16>>::default();
-        let send = |request| send_noted(authentication.http.clone(), request, status.clone());
+        let send = |request| send_noted(server.http.clone(), request, status.clone());
         let request = issuer.client.exchange_refresh_token(&refresh);
         let request = request.map_err(|error| Answer::Failed(causes(&error)))?;
         let answer = request.request_async(&send).await;
@@ -427,11 +391,8 @@ impl<'a> Issuer<'a> {
                 SignatureVerificationError::NoMatchingKey
                 | SignatureVerificationError::CryptoError(_),
             )) => {
-                let Self { authentication, provider, metadata, .. } = self;
-                let discovery = authentication.discoveries.of(provider).await;
-                let metadata =
-                    discovery.after(metadata, &authentication.http, &provider.issuer).await?;
-                Ok(Self::of(authentication, provider, metadata)?.check(token, nonce))
+                let metadata = self.server.discovery.after(&self.metadata, self.server).await?;
+                Ok(Self::of(self.server, metadata)?.check(token, nonce))
             }
             person => Ok(person),
         }

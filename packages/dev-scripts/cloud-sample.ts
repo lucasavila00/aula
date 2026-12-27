@@ -19,8 +19,8 @@ import { setTimeout } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 
 const APP = "http://localhost:8787";
-/** The space of compose.yaml. */
-const SPACE = `${APP}/acme`;
+/** The organization of compose.yaml. */
+const ORG = `${APP}/acme`;
 const PROJECT = "aula-sample";
 const BRANCH = "sample";
 /** The videos of the sample. The id is also the folder. */
@@ -96,7 +96,7 @@ function browser() {
 
 /** Signs in as an MCP client does, and gives the access token. */
 async function signIn(): Promise<string> {
-  const registered = await fetch(`${SPACE}/register`, {
+  const registered = await fetch(`${ORG}/register`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
@@ -113,18 +113,18 @@ async function signIn(): Promise<string> {
     redirect_uri: REDIRECT,
     code_challenge: createHash("sha256").update(verifier).digest("base64url"),
     code_challenge_method: "S256",
-    resource: `${SPACE}/mcp`,
+    resource: `${ORG}/mcp`,
   });
   const visit = browser();
-  const consent = await visit(`${SPACE}/authorize?${query.toString()}`);
+  const consent = await visit(`${ORG}/authorize?${query.toString()}`);
   const handle = await partOf(consent, /"handle":"([^"]+)"/);
-  const login = await visit(`${SPACE}/authorize`, { handle, decision: "allow" });
+  const login = await visit(`${ORG}/authorize`, { handle, decision: "allow" });
   const action = await partOf(login, /<form[^>]* action="([^"]+)"/);
   const { username, password } = ALICE;
   const allowed = await visit(action.replaceAll("&amp;", "&"), { username, password });
   const code = new URL(allowed.headers.get("location") ?? REDIRECT).searchParams.get("code");
   if (code == null) throw new Error("the sign-in gave no code");
-  const token = await fetch(`${SPACE}/token`, {
+  const token = await fetch(`${ORG}/token`, {
     method: "POST",
     body: new URLSearchParams({
       grant_type: "authorization_code",
@@ -139,7 +139,7 @@ async function signIn(): Promise<string> {
 
 /** The text of a tool of the MCP server. */
 async function tool(access: string, name: string, args: object): Promise<string> {
-  const answer = await fetch(`${SPACE}/mcp`, {
+  const answer = await fetch(`${ORG}/mcp`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
@@ -233,7 +233,7 @@ function pushSample(remote: string): void {
     GIT_CONFIG_GLOBAL: "/dev/null",
     GIT_CONFIG_NOSYSTEM: "1",
     GIT_CONFIG_COUNT: "3",
-    GIT_CONFIG_KEY_0: `http.${SPACE}/git/.extraHeader`,
+    GIT_CONFIG_KEY_0: `http.${ORG}/git/.extraHeader`,
     GIT_CONFIG_VALUE_0: `Authorization: Bearer ${token}`,
     GIT_CONFIG_KEY_1: "user.name",
     GIT_CONFIG_VALUE_1: ALICE.username,
@@ -244,7 +244,7 @@ function pushSample(remote: string): void {
   git("init", "--quiet", "--initial-branch", BRANCH);
   git("add", ".");
   git("commit", "--quiet", "--message", "Sample videos");
-  git("push", "--quiet", `${SPACE}/git/${PROJECT}.git`, BRANCH);
+  git("push", "--quiet", `${ORG}/git/${PROJECT}.git`, BRANCH);
 }
 
 await appIsReady();

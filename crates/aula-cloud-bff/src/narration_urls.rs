@@ -16,7 +16,6 @@ use crate::paging::{Asked, asked, page_after};
 use crate::records::clean_name;
 use crate::server::Server;
 use crate::session::id_of;
-use crate::spaces::Space;
 
 /// How many days a URL can work.
 pub const DAYS: [i64; 3] = [1, 7, 30];
@@ -33,11 +32,10 @@ pub struct Made {
 }
 
 impl Server {
-    /// Makes a URL of `space` that works for `days`, for the agent of an admin, or says why not.
+    /// Makes a URL of the organization that works for `days`, for the agent of an admin, or says why not.
     pub async fn make_narration_url(
         &self,
         by: &Allowed,
-        space: &Space,
         name: &str,
         days: i64,
     ) -> Result<Result<Made, String>, Failure> {
@@ -53,9 +51,9 @@ impl Server {
         let expires_at = made_at + TimeDelta::days(days);
         let mut change = self.store.database.begin().await?;
         let id = sqlx::query_scalar!(
-            "INSERT INTO narration_urls (space, secret_hash, name, made_by, made_at, expires_at)
+            "INSERT INTO narration_urls (org, secret_hash, name, made_by, made_at, expires_at)
              VALUES ($1, $2, $3, $4, $5, $6) RETURNING id",
-            space.id.key(),
+            by.org.id.key(),
             id_of(&secret),
             name,
             by.person.key(),
@@ -66,13 +64,13 @@ impl Server {
         .await?;
         let action =
             Action::NarrationUrlMade(OnNarrationUrl { narration_url: id, name: name.clone() });
-        record_in(&mut change, &by.space, Actor::agent(&by.person), &action).await?;
+        record_in(&mut change, &by.org.id, Actor::agent(&by.person), &action).await?;
         change.commit().await?;
-        let url = format!("{}/{}/speech/{secret}", self.settings.app_url.url, space.address);
+        let url = format!("{}/{}/speech/{secret}", self.settings.app_url.url, by.org.address);
         Ok(Ok(Made { id, name, url, expires_at }))
     }
 
-    /// The page at `cursor` of the URLs of the space, newest first, or why there is none.
+    /// The page at `cursor` of the URLs of the organization, newest first, or why there is none.
     pub async fn narration_urls(
         &self,
         by: &Allowed,
@@ -84,10 +82,10 @@ impl Server {
             // The URL that is right before that page. `None`: it is the first page.
             Ok(Asked::Before(id)) => {
                 sqlx::query_scalar!(
-                    "SELECT id FROM narration_urls WHERE id > $1 AND space = $3 ORDER BY id LIMIT 1 OFFSET $2",
+                    "SELECT id FROM narration_urls WHERE id > $1 AND org = $3 ORDER BY id LIMIT 1 OFFSET $2",
                     id,
                     i64::try_from(ROWS_OF_PAGE)?,
-                    by.space.key(),
+                    by.org.id.key(),
                 )
                 .fetch_optional(&self.store.database)
                 .await?
@@ -99,11 +97,11 @@ impl Server {
                  (SELECT email FROM people WHERE people.id = expired_by) AS expired_by,
                  expired_at IS NULL AND expires_at > now() AS "works!", sentences, characters, used_at
                FROM narration_urls urls JOIN people makers ON makers.id = made_by
-               WHERE space = $3 AND ($1::BIGINT IS NULL OR urls.id < $1)
+               WHERE org = $3 AND ($1::BIGINT IS NULL OR urls.id < $1)
                ORDER BY urls.id DESC LIMIT $2"#,
             after,
             i64::try_from(ROWS_OF_PAGE + 1)?,
-            by.space.key(),
+            by.org.id.key(),
         )
         .fetch_all(&self.store.database)
         .await?;
@@ -135,18 +133,18 @@ impl Server {
         let mut change = self.store.database.begin().await?;
         let name = sqlx::query_scalar!(
             "UPDATE narration_urls SET expired_by = $2, expired_at = now()
-             WHERE id = $1 AND space = $3 AND expired_at IS NULL AND expires_at > now() RETURNING name",
+             WHERE id = $1 AND org = $3 AND expired_at IS NULL AND expires_at > now() RETURNING name",
             id,
             by.person.key(),
-            by.space.key(),
+            by.org.id.key(),
         )
         .fetch_optional(&mut *change)
         .await?;
         let Some(name) = name else {
             let known = sqlx::query_scalar!(
-                "SELECT id FROM narration_urls WHERE id = $1 AND space = $2",
+                "SELECT id FROM narration_urls WHERE id = $1 AND org = $2",
                 id,
-                by.space.key(),
+                by.org.id.key(),
             )
             .fetch_optional(&mut *change)
             .await?;
@@ -159,7 +157,7 @@ impl Server {
         };
         let action =
             Action::NarrationUrlExpired(OnNarrationUrl { narration_url: id, name: name.clone() });
-        record_in(&mut change, &by.space, Actor::agent(&by.person), &action).await?;
+        record_in(&mut change, &by.org.id, Actor::agent(&by.person), &action).await?;
         change.commit().await?;
         Ok(Ok(name))
     }

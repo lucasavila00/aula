@@ -72,7 +72,7 @@ import type {
   VideoDiffProps,
   VideoProps,
   WatchProps,
-  SpacesProps,
+  OrgsProps,
   WelcomeProps,
   ListedHomeProps,
   PageHead,
@@ -187,25 +187,25 @@ function OpenVideo({
 /** Whether a build ended and did not pass. */
 const isBroken = (build: Pick<BuildRow, "state">): boolean => !isActive(build) && build.state !== "passed";
 
-/** What the profile menu of the bar does in the space of the page. On a page of no space there is no menu. After a change of
+/** What the profile menu of the bar does in the organization of the page. On a page of no organization there is no menu. After a change of
  * a setting, the server sends the browser back to the page `back` (303): Inertia loads its new props and keeps the open
  * menu. */
 const profileActions = (
   capabilities: Capabilities<CloudInertiaCapability>,
-  { space }: TopBarData,
+  { org }: TopBarData,
   back: string,
 ): Pick<TopBarProps, "onSignOut" | "onCodeModeChange" | "onShowArchivedChange"> => {
-  if (space == null) return {};
+  if (org == null) return {};
   const stays = { preserveState: true, preserveScroll: true };
   return {
     /** Ends the session in the app and at the issuer. */
-    onSignOut: () => void capabilities.inertia.post("/{space}/actions/sign-out", { space }, {}),
+    onSignOut: () => void capabilities.inertia.post("/{org}/actions/sign-out", { org }, {}),
     onCodeModeChange: (codeMode) =>
-      void capabilities.inertia.post("/{space}/actions/code-mode", { space }, { codeMode, back }, stays),
+      void capabilities.inertia.post("/{org}/actions/code-mode", { org }, { codeMode, back }, stays),
     onShowArchivedChange: (shown) =>
       void capabilities.inertia.post(
-        "/{space}/actions/archived-projects",
-        { space },
+        "/{org}/actions/archived-projects",
+        { org },
         { showArchived: shown, back },
         stays,
       ),
@@ -292,28 +292,28 @@ type HomeTab = "projects" | "activity" | "people" | "narrationUrls" | "builds";
  * on. */
 function HomeTabs({
   capabilities,
-  space,
+  org,
   bar: { codeMode, level },
   current,
 }: {
   readonly capabilities: Capabilities<CloudInertiaCapability>;
-  readonly space: string;
+  readonly org: string;
   readonly bar: TopBarData;
   readonly current: HomeTab;
 }) {
   const tabs: TabItem<HomeTab>[] = [
-    { id: "projects", link: { to: "/{space}", params: { space } }, label: "Projects" },
-    { id: "activity", link: { to: "/{space}/activity", params: { space } }, label: "Activity" },
-    { id: "people", link: { to: "/{space}/people", params: { space } }, label: "People" },
+    { id: "projects", link: { to: "/{org}", params: { org } }, label: "Projects" },
+    { id: "activity", link: { to: "/{org}/activity", params: { org } }, label: "Activity" },
+    { id: "people", link: { to: "/{org}/people", params: { org } }, label: "People" },
   ];
   if (level === "admin")
     tabs.push({
       id: "narrationUrls",
-      link: { to: "/{space}/narration-urls", params: { space } },
+      link: { to: "/{org}/narration-urls", params: { org } },
       label: "Narration URLs",
     });
   const codeTabs: TabItem<HomeTab>[] = [
-    { id: "builds", link: { to: "/{space}/builds", params: { space } }, label: "Builds" },
+    { id: "builds", link: { to: "/{org}/builds", params: { org } }, label: "Builds" },
   ];
   // The tab of this page stays when a person turns code mode off on it.
   tabs.push(...codeTabs.filter(({ id }) => codeMode || id === current));
@@ -356,7 +356,7 @@ function ProjectShell({
   capabilities,
   bar,
   head,
-  project: { space, address, name, visibility, archived, share, counts, openDrafts, openIssues },
+  project: { org, address, name, visibility, archived, share, counts, openDrafts, openIssues },
   tab,
   children,
 }: {
@@ -367,33 +367,33 @@ function ProjectShell({
   readonly tab: ProjectTab;
   readonly children: ReactNode;
 }) {
-  const params = { space, address };
+  const params = { org, address };
   const tabs: TabItem<ProjectTab>[] = [
-    { id: "videos", link: { to: "/{space}/projects/{address}", params }, label: "Videos" },
+    { id: "videos", link: { to: "/{org}/projects/{address}", params }, label: "Videos" },
     {
       id: "branches",
-      link: { to: "/{space}/projects/{address}/drafts", params },
+      link: { to: "/{org}/projects/{address}/drafts", params },
       label: "Drafts",
       counter: { count: openDrafts, name: `Drafts, ${String(openDrafts)} open` },
     },
     {
       id: "issues",
-      link: { to: "/{space}/projects/{address}/issues", params },
+      link: { to: "/{org}/projects/{address}/issues", params },
       label: "Issues",
       counter: { count: openIssues, name: `Issues, ${String(openIssues)} open` },
     },
-    { id: "history", link: { to: "/{space}/projects/{address}/history", params }, label: "History" },
-    { id: "downloads", link: { to: "/{space}/projects/{address}/downloads", params }, label: "Downloads" },
+    { id: "history", link: { to: "/{org}/projects/{address}/history", params }, label: "History" },
+    { id: "downloads", link: { to: "/{org}/projects/{address}/downloads", params }, label: "Downloads" },
   ];
   const codeTabs: TabItem<ProjectTab>[] = [
-    { id: "code", link: { to: "/{space}/projects/{address}/tree", params }, label: "Code" },
-    { id: "builds", link: { to: "/{space}/projects/{address}/builds", params }, label: "Builds" },
+    { id: "code", link: { to: "/{org}/projects/{address}/tree", params }, label: "Code" },
+    { id: "builds", link: { to: "/{org}/projects/{address}/builds", params }, label: "Builds" },
   ];
   // The tab of this page stays when a person turns code mode off on it.
   tabs.push(...codeTabs.filter(({ id }) => bar.codeMode || id === tab));
   // Nobody changes an archived project.
   if (!bar.archived)
-    tabs.push({ id: "settings", link: { to: "/{space}/projects/{address}/settings", params }, label: "Settings" });
+    tabs.push({ id: "settings", link: { to: "/{org}/projects/{address}/settings", params }, label: "Settings" });
   return (
     <Shell capabilities={capabilities} bar={bar} head={head}>
       <PageHeader
@@ -473,7 +473,7 @@ export function Videos({
   capabilities,
   bar,
   head,
-  space,
+  org,
   app,
   connector,
   projects,
@@ -485,7 +485,7 @@ export function Videos({
       New project
     </Button>
   );
-  const tabs = <HomeTabs capabilities={capabilities} space={space} bar={bar} current="projects" />;
+  const tabs = <HomeTabs capabilities={capabilities} org={org} bar={bar} current="projects" />;
   return (
     <Shell capabilities={capabilities} bar={bar} head={head}>
       {projects.length === 0 ? (
@@ -528,7 +528,7 @@ export function Videos({
       )}
       <NewProjectDialog
         capabilities={capabilities}
-        space={space}
+        org={org}
         app={app}
         open={creating}
         onOpenChange={setCreating}
@@ -542,7 +542,7 @@ export function ListedHome({
   capabilities,
   bar,
   head,
-  space,
+  org,
   projects,
 }: ListedHomeProps & { readonly capabilities: Capabilities<CloudShellCapability> }) {
   return (
@@ -561,8 +561,8 @@ export function ListedHome({
         page={projects}
         onCursor={(cursor) =>
           void capabilities.inertia.post(
-            "/{space}/actions/projects/show",
-            { space },
+            "/{org}/actions/projects/show",
+            { org },
             { cursor },
             { only: ["projects"], preserveState: true },
           )
@@ -572,19 +572,19 @@ export function ListedHome({
   );
 }
 
-/** The page `/` of an install with more than one space: the spaces that this browser signed in to. */
-export function Spaces({ head, spaces }: SpacesProps) {
+/** The page `/` of an install with more than one organization: the organizations that this browser signed in to. */
+export function Orgs({ head, orgs }: OrgsProps) {
   return (
     <main className={`${PAGE} mx-auto flex max-w-[560px] flex-col gap-4 px-10 py-16 upto640:p-4`}>
       <DocumentHead head={head} />
       <Text variant="heading" size="lg" as="h1">
-        Your spaces
+        Your orgs
       </Text>
-      {spaces.length === 0 ? (
-        <Empty title="No space" description="Open the link of your space to sign in to it." />
+      {orgs.length === 0 ? (
+        <Empty title="No org" description="Open the link of your org to sign in to it." />
       ) : (
         <LayerCard render={<ul />}>
-          {spaces.map(({ name, href }) => (
+          {orgs.map(({ name, href }) => (
             <li key={href} className="px-4 py-3">
               <Link href={href}>{name}</Link>
             </li>
@@ -663,7 +663,7 @@ export function Branches({
   project,
   branches,
 }: BranchesProps & { readonly capabilities: Capabilities<CloudShellCapability> }) {
-  const { space, address } = project;
+  const { org, address } = project;
   return (
     <ProjectShell capabilities={capabilities} bar={bar} head={head} project={project} tab="branches">
       {branches.length === 0 ? (
@@ -685,8 +685,8 @@ export function Branches({
             <Table.Body>
               {branches.map((draft) => {
                 const link = {
-                  to: "/{space}/projects/{address}/drafts/{...branch}",
-                  params: { space, address, branch: draft.branch },
+                  to: "/{org}/projects/{address}/drafts/{...branch}",
+                  params: { org, address, branch: draft.branch },
                 } as const;
                 return (
                   <Table.Row
@@ -709,7 +709,7 @@ export function Branches({
                           {draft.state === "open" && draft.check?.state !== "passed" && (
                             <BuildStateLabel
                               capabilities={capabilities}
-                              space={space}
+                              org={org}
                               address={address}
                               build={draft.check}
                               place={bar.codeMode ? draft.check?.place : null}
@@ -724,7 +724,7 @@ export function Branches({
                           <span className="mt-1 hidden upto640:flex upto640:w-0 upto640:min-w-full">
                             <BranchRef
                               capabilities={capabilities}
-                              space={space}
+                              org={org}
                               address={address}
                               branch={draft.branch}
                             />
@@ -734,7 +734,7 @@ export function Branches({
                     </Table.Cell>
                     {bar.codeMode && (
                       <Table.Cell className="upto640:hidden">
-                        <BranchRef capabilities={capabilities} space={space} address={address} branch={draft.branch} />
+                        <BranchRef capabilities={capabilities} org={org} address={address} branch={draft.branch} />
                       </Table.Cell>
                     )}
                     <Table.Cell className="upto640:hidden">
@@ -772,7 +772,7 @@ export function Issues({
       <ProjectIssues
         capabilities={capabilities}
         codeMode={bar.codeMode}
-        space={project.space}
+        org={project.org}
         address={project.address}
         archived={bar.archived}
         open={project.openIssues}
@@ -821,13 +821,13 @@ function StateBanner({
 /** The banner of a commit, or of a build of a commit, that is not the newest one of its draft. */
 function NewerCommit({
   capabilities,
-  space,
+  org,
   address,
   newest: { commit, subject },
   action,
 }: {
   readonly capabilities: Capabilities<CloudInertiaCapability>;
-  readonly space: string;
+  readonly org: string;
   readonly address: string;
   readonly newest: Squashed;
   readonly action?: ReactNode | null | undefined;
@@ -835,14 +835,14 @@ function NewerCommit({
   return (
     <StateBanner tone="default" action={action}>
       The draft has a newer commit:{" "}
-      <CommitRef capabilities={capabilities} space={space} address={address} commit={commit} />{" "}
+      <CommitRef capabilities={capabilities} org={org} address={address} commit={commit} />{" "}
       <Link
         variant="plain"
         render={
           <InertiaLink
             capabilities={capabilities}
-            to="/{space}/projects/{address}/commit/{commit}"
-            params={{ space, address, commit }}
+            to="/{org}/projects/{address}/commit/{commit}"
+            params={{ org, address, commit }}
           />
         }
       >
@@ -856,7 +856,7 @@ function NewerCommit({
 function NoBuildBanner({
   capabilities,
   title,
-  space,
+  org,
   address,
   commit,
   retryable,
@@ -864,7 +864,7 @@ function NoBuildBanner({
 }: {
   readonly capabilities: Capabilities<CloudInertiaCapability>;
   readonly title: string;
-  readonly space: string;
+  readonly org: string;
   readonly address: string;
   readonly commit: string;
   readonly retryable: boolean;
@@ -878,7 +878,7 @@ function NoBuildBanner({
         retryable && (
           <RetryButton
             capabilities={capabilities}
-            space={space}
+            org={org}
             address={address}
             commit={commit}
             back={url}
@@ -897,13 +897,13 @@ function NoBuildBanner({
 const gitFacts = (
   capabilities: Capabilities<CloudInertiaCapability>,
   {
-    space,
+    org,
     address,
     build,
     commit,
     branch,
   }: {
-    readonly space: string;
+    readonly org: string;
     readonly address: string;
     readonly build: BuildRow | null | undefined;
     readonly commit: string;
@@ -915,7 +915,7 @@ const gitFacts = (
     fact: (
       <BuildStateLabel
         capabilities={capabilities}
-        space={space}
+        org={org}
         address={address}
         build={build}
         place={build?.place}
@@ -923,8 +923,8 @@ const gitFacts = (
       />
     ),
   },
-  { id: "commit", fact: <CommitRef capabilities={capabilities} space={space} address={address} commit={commit} /> },
-  { id: "branch", fact: <BranchRef capabilities={capabilities} space={space} address={address} branch={branch} /> },
+  { id: "commit", fact: <CommitRef capabilities={capabilities} org={org} address={address} commit={commit} /> },
+  { id: "branch", fact: <BranchRef capabilities={capabilities} org={org} address={address} branch={branch} /> },
 ];
 
 /** The column of a draft page and of a version page: 24 px between its parts. */
@@ -962,13 +962,13 @@ const shownView = (view: PageView, codeMode: boolean): PageView =>
 /** The tab Commits of a draft and of a version. */
 function CommitsView({
   capabilities,
-  space,
+  org,
   address,
   branch,
   commits,
 }: {
   readonly capabilities: Capabilities<CloudInertiaCapability | CalendarCapability>;
-  readonly space: string;
+  readonly org: string;
   readonly address: string;
   /** The branch of the draft. */
   readonly branch: string;
@@ -982,7 +982,7 @@ function CommitsView({
         <CommitsTable
           capabilities={capabilities}
           label="Commits"
-          space={space}
+          org={org}
           address={address}
           commits={commits}
           codeMode={true}
@@ -994,8 +994,8 @@ function CommitsView({
           render={
             <InertiaLink
               capabilities={capabilities}
-              to="/{space}/projects/{address}/commits/{...branch}"
-              params={{ space, address, branch }}
+              to="/{org}/projects/{address}/commits/{...branch}"
+              params={{ org, address, branch }}
             />
           }
         >
@@ -1009,13 +1009,13 @@ function CommitsView({
 /** The changes of the code of a draft or of a version, from its base. */
 function ChangedCode({
   capabilities,
-  space,
+  org,
   address,
   base,
   changes,
 }: {
   readonly capabilities: Capabilities<CloudInertiaCapability>;
-  readonly space: string;
+  readonly org: string;
   readonly address: string;
   readonly base: Base;
   readonly changes: CodeChanges | null | undefined;
@@ -1026,7 +1026,7 @@ function ChangedCode({
         <>
           <Text variant="heading">
             Code changes from version {String(base.number)}{" "}
-            <CommitRef capabilities={capabilities} space={space} address={address} commit={base.commit} />
+            <CommitRef capabilities={capabilities} org={org} address={address} commit={base.commit} />
           </Text>
           {changes != null && <CodeDiff changes={changes} />}
         </>
@@ -1044,7 +1044,7 @@ function ChangedCode({
  * link to its page, and, on the Videos tab, the build whose videos the list shows. */
 function HeadBanner({
   capabilities,
-  space,
+  org,
   address,
   commit,
   retryable,
@@ -1054,7 +1054,7 @@ function HeadBanner({
   codeMode,
 }: {
   capabilities: Capabilities<CloudInertiaCapability>;
-  space: string;
+  org: string;
   address: string;
   commit: string;
   retryable: boolean;
@@ -1085,7 +1085,7 @@ function HeadBanner({
         {codeMode && (
           <>
             {" ("}
-            <CommitRef capabilities={capabilities} space={space} address={address} commit={current.commit} />)
+            <CommitRef capabilities={capabilities} org={org} address={address} commit={current.commit} />)
           </>
         )}
         .
@@ -1096,7 +1096,7 @@ function HeadBanner({
       <NoBuildBanner
         capabilities={capabilities}
         title="The newest push has no build"
-        space={space}
+        org={org}
         address={address}
         commit={commit}
         retryable={retryable}
@@ -1109,8 +1109,8 @@ function HeadBanner({
     <StateBanner tone={tone} building={building}>
       <InertiaLink
         capabilities={capabilities}
-        to="/{space}/projects/{address}/builds/{commit}/{n}"
-        params={{ space, address, commit: check.commit, n: check.n }}
+        to="/{org}/projects/{address}/builds/{commit}/{n}"
+        params={{ org, address, commit: check.commit, n: check.n }}
         className={`font-medium underline underline-offset-2 ${TONE_COLOR[tone]}`}
       >
         {title}
@@ -1124,23 +1124,23 @@ function HeadBanner({
  * can publish the draft, **Publish** is disabled, and the reason is below the title. A draft of an archived project has only Info. */
 function DraftActions({
   capabilities,
-  draft: { bar, space, address, branch, commit, name, state, notPublishable, base, info },
+  draft: { bar, org, address, branch, commit, name, state, notPublishable, base, info },
   openComments,
   onComments,
 }: {
   readonly capabilities: Capabilities<CloudInertiaCapability>;
   readonly draft: Pick<
     BranchProps,
-    "bar" | "space" | "address" | "branch" | "commit" | "name" | "state" | "notPublishable" | "base" | "info"
+    "bar" | "org" | "address" | "branch" | "commit" | "name" | "state" | "notPublishable" | "base" | "info"
   >;
   /** The number of the open comments on the draft. */
   readonly openComments: number;
   /** Shows the comments. */
   readonly onComments: () => void;
 }) {
-  const publish = useAction(capabilities, "/{space}/actions/draft/publish", { space });
-  const close = useAction(capabilities, "/{space}/actions/draft/close", { space });
-  const rename = useAction(capabilities, "/{space}/actions/draft/rename", { space });
+  const publish = useAction(capabilities, "/{org}/actions/draft/publish", { org });
+  const close = useAction(capabilities, "/{org}/actions/draft/close", { org });
+  const rename = useAction(capabilities, "/{org}/actions/draft/rename", { org });
   const [renaming, setRenaming] = useState(false);
   if (bar.archived) return info == null ? null : <InfoMenu name={name} info={info} app={bar.about.version} />;
   return (
@@ -1197,7 +1197,7 @@ export function Branch({
   capabilities,
   bar,
   head,
-  space,
+  org,
   address,
   name,
   branch,
@@ -1270,8 +1270,8 @@ export function Branch({
                     render={
                       <InertiaLink
                         capabilities={capabilities}
-                        to="/{space}/projects/{address}/history/{version}"
-                        params={{ space, address, version }}
+                        to="/{org}/projects/{address}/history/{version}"
+                        params={{ org, address, version }}
                       />
                     }
                   >
@@ -1290,7 +1290,7 @@ export function Branch({
               facts={[
                 ...(bar.codeMode
                   ? gitFacts(capabilities, {
-                      space,
+                      org,
                       address,
                       build: builds.find((build) => build.commit === commit),
                       commit,
@@ -1314,7 +1314,7 @@ export function Branch({
       >
         <DraftActions
           capabilities={capabilities}
-          draft={{ bar, space, address, branch, commit, name, state, notPublishable, base, info }}
+          draft={{ bar, org, address, branch, commit, name, state, notPublishable, base, info }}
           openComments={openComments}
           onComments={() => show("comments")}
         />
@@ -1326,7 +1326,7 @@ export function Branch({
           <DraftErrors
             capabilities={capabilities}
             archived={bar.archived}
-            build={{ ...check, id: `${address}@${check.commit}/${String(check.n)}`, space, address, branch }}
+            build={{ ...check, id: `${address}@${check.commit}/${String(check.n)}`, org, address, branch }}
             errors={errors}
           />
         )}
@@ -1334,7 +1334,7 @@ export function Branch({
           <PageTabs capabilities={capabilities} label="Draft views" current={view} tabs={tabs} onTab={setView} />
           <HeadBanner
             capabilities={capabilities}
-            space={space}
+            org={org}
             address={address}
             commit={commit}
             retryable={retryable}
@@ -1354,20 +1354,20 @@ export function Branch({
             <DraftComments
               capabilities={capabilities}
               codeMode={bar.codeMode}
-              draft={{ space, address, branch, threads, takesComment }}
+              draft={{ org, address, branch, threads, takesComment }}
               belowVideo={false}
             />
           ) : view === "issues" ? (
             <DraftIssues
               capabilities={capabilities}
               codeMode={bar.codeMode}
-              draft={{ space, address, branch, state, issues }}
+              draft={{ org, address, branch, state, issues }}
               archived={bar.archived}
             />
           ) : view === "videos" ? (
             <VideoList
               capabilities={capabilities}
-              space={space}
+              org={org}
               address={address}
               current={current}
               codeMode={bar.codeMode}
@@ -1376,7 +1376,7 @@ export function Branch({
           ) : view === "commits" ? (
             <CommitsView
               capabilities={capabilities}
-              space={space}
+              org={org}
               address={address}
               branch={branch}
               commits={commits}
@@ -1387,7 +1387,7 @@ export function Branch({
             <>
               <VideoChanges
                 capabilities={capabilities}
-                space={space}
+                org={org}
                 address={address}
                 changes={changes}
                 codeMode={bar.codeMode}
@@ -1396,7 +1396,7 @@ export function Branch({
               {bar.codeMode && (
                 <ChangedCode
                   capabilities={capabilities}
-                  space={space}
+                  org={org}
                   address={address}
                   base={base}
                   changes={codeChanges}
@@ -1429,7 +1429,7 @@ export function Code({
       ) : (
         <CodeBrowser
           capabilities={capabilities}
-          space={project.space}
+          org={project.org}
           address={project.address}
           data={{ location, branches, tree, file }}
         />
@@ -1445,7 +1445,7 @@ export function Commits({
   capabilities,
   bar,
   head,
-  space,
+  org,
   address,
   projectName,
   name,
@@ -1467,8 +1467,8 @@ export function Commits({
                 render={
                   <InertiaLink
                     capabilities={capabilities}
-                    to="/{space}/projects/{address}/drafts/{...branch}"
-                    params={{ space, address, branch }}
+                    to="/{org}/projects/{address}/drafts/{...branch}"
+                    params={{ org, address, branch }}
                   />
                 }
               >
@@ -1482,7 +1482,7 @@ export function Commits({
             facts={[
               {
                 id: "branch",
-                fact: <BranchRef capabilities={capabilities} space={space} address={address} branch={branch} />,
+                fact: <BranchRef capabilities={capabilities} org={org} address={address} branch={branch} />,
               },
               { id: "total", fact: plural(commits.total, "commit", "commits") },
             ]}
@@ -1500,7 +1500,7 @@ export function Commits({
         <CommitsTable
           capabilities={capabilities}
           label={published ? "Published versions" : "Commits"}
-          space={space}
+          org={org}
           address={address}
           commits={commits.items}
           codeMode={bar.codeMode}
@@ -1510,8 +1510,8 @@ export function Commits({
         page={commits}
         onCursor={(cursor) =>
           void capabilities.inertia.post(
-            "/{space}/actions/commits/show",
-            { space },
+            "/{org}/actions/commits/show",
+            { org },
             { address, branch, cursor },
             { only: ["commits"], preserveScroll: true, preserveState: true },
           )
@@ -1527,7 +1527,7 @@ export function Commit({
   capabilities,
   bar,
   head,
-  space,
+  org,
   address,
   name,
   branch,
@@ -1544,7 +1544,7 @@ export function Commit({
   const body = branch !== "main" ? commit.body : bar.codeMode ? commit.body.replace(/^Aula: .*\n?/m, "") : "";
   const build = commit.builds[0];
   const { hash, parent } = commit;
-  const files = cloudApp.href(codeLink({ space, address }, { ref: hash }));
+  const files = cloudApp.href(codeLink({ org, address }, { ref: hash }));
   return (
     <Shell capabilities={capabilities} bar={bar} head={head}>
       <ItemHead
@@ -1579,7 +1579,7 @@ export function Commit({
               fact: (
                 <BuildStateLabel
                   capabilities={capabilities}
-                  space={space}
+                  org={org}
                   address={address}
                   build={build}
                   place={bar.codeMode ? build?.place : null}
@@ -1596,7 +1596,7 @@ export function Commit({
                         Commit{" "}
                         <CommitRef
                           capabilities={capabilities}
-                          space={space}
+                          org={org}
                           address={address}
                           commit={hash}
                           link={false}
@@ -1612,14 +1612,14 @@ export function Commit({
                           fact: (
                             <span className="whitespace-nowrap">
                               Parent{" "}
-                              <CommitRef capabilities={capabilities} space={space} address={address} commit={parent} />
+                              <CommitRef capabilities={capabilities} org={org} address={address} commit={parent} />
                             </span>
                           ),
                         },
                       ]),
                   {
                     id: "branch",
-                    fact: <BranchRef capabilities={capabilities} space={space} address={address} branch={branch} />,
+                    fact: <BranchRef capabilities={capabilities} org={org} address={address} branch={branch} />,
                   },
                 ]
               : []),
@@ -1631,7 +1631,7 @@ export function Commit({
                     fact: (
                       <DraftLink
                         capabilities={capabilities}
-                        space={space}
+                        org={org}
                         address={address}
                         branch={branch}
                         name={name}
@@ -1646,12 +1646,12 @@ export function Commit({
       </ItemHead>
       {commit.builds.some(isActive) && <ReloadWhileBuilding />}
       {bar.codeMode && newest != null && (
-        <NewerCommit capabilities={capabilities} space={space} address={address} newest={newest} />
+        <NewerCommit capabilities={capabilities} org={org} address={address} newest={newest} />
       )}
       {bar.codeMode && (
         <CommitBuilds
           capabilities={capabilities}
-          space={space}
+          org={org}
           address={address}
           commit={hash}
           builds={commit.builds}
@@ -1660,7 +1660,7 @@ export function Commit({
       )}
       <VideoChanges
         capabilities={capabilities}
-        space={space}
+        org={org}
         address={address}
         changes={changes}
         codeMode={bar.codeMode}
@@ -1732,7 +1732,7 @@ export function Activity({
   capabilities,
   bar,
   head,
-  space,
+  org,
   activity,
 }: ActivityProps & { readonly capabilities: Capabilities<CloudShellCapability | CalendarCapability> }) {
   const items = activity.items.map((row) => ({ row, local: capabilities.calendar.local(row.time) }));
@@ -1742,7 +1742,7 @@ export function Activity({
   return (
     <Shell capabilities={capabilities} bar={bar} head={head}>
       <PageHeader title="Activity" />
-      <HomeTabs capabilities={capabilities} space={space} bar={bar} current="activity" />
+      <HomeTabs capabilities={capabilities} org={org} bar={bar} current="activity" />
       {items.length === 0 ? (
         <Empty title="No activity yet" description="Each action in a project shows here." />
       ) : (
@@ -1765,8 +1765,8 @@ export function Activity({
         page={activity}
         onCursor={(cursor) =>
           void capabilities.inertia.post(
-            "/{space}/actions/activity/show",
-            { space },
+            "/{org}/actions/activity/show",
+            { org },
             { cursor },
             { only: ["activity"], preserveScroll: true, preserveState: true },
           )
@@ -1782,12 +1782,12 @@ const LEVELS: Readonly<Record<Level, string>> = { admin: "Admin", write: "Write"
 /** A person of the list, with the select of their level. The server sets the level of the forced admin. */
 function PersonItem({
   capabilities,
-  space,
+  org,
   person: { id, email, level, forced, levelSet },
   refusal,
 }: {
   readonly capabilities: Capabilities<CloudInertiaCapability>;
-  readonly space: string;
+  readonly org: string;
   readonly person: PersonRow;
   /** The id of the line that says why the signed-in person cannot change a level. Null: they can. */
   readonly refusal: string | null | undefined;
@@ -1809,8 +1809,8 @@ function PersonItem({
             onValueChange={(next) => {
               if (next == null || next === level) return;
               void capabilities.inertia.post(
-                "/{space}/actions/people/level",
-                { space },
+                "/{org}/actions/people/level",
+                { org },
                 { person: id, level: next },
                 { preserveScroll: true, preserveState: true },
               );
@@ -1840,7 +1840,7 @@ export function People({
   capabilities,
   bar,
   head,
-  space,
+  org,
   people,
 }: PeopleProps & { readonly capabilities: Capabilities<CloudShellCapability> }) {
   const refusal = useId();
@@ -1848,7 +1848,7 @@ export function People({
   return (
     <Shell capabilities={capabilities} bar={bar} head={head}>
       <PageHeader title="People" />
-      <HomeTabs capabilities={capabilities} space={space} bar={bar} current="people" />
+      <HomeTabs capabilities={capabilities} org={org} bar={bar} current="people" />
       {!admin && (
         <Text variant="secondary" id={refusal}>
           Only an admin can change a level.
@@ -1867,7 +1867,7 @@ export function People({
               <PersonItem
                 key={person.id}
                 capabilities={capabilities}
-                space={space}
+                org={org}
                 person={person}
                 refusal={admin ? null : refusal}
               />
@@ -1879,8 +1879,8 @@ export function People({
         page={people}
         onCursor={(cursor) =>
           void capabilities.inertia.post(
-            "/{space}/actions/people/show",
-            { space },
+            "/{org}/actions/people/show",
+            { org },
             { cursor },
             { only: ["people"], preserveScroll: true, preserveState: true },
           )
@@ -1896,7 +1896,7 @@ export function NarrationUrls({
   capabilities,
   bar,
   head,
-  space,
+  org,
   urls,
 }: NarrationUrlsProps & { readonly capabilities: Capabilities<CloudShellCapability> }) {
   return (
@@ -1904,14 +1904,14 @@ export function NarrationUrls({
       <PageHeader title="Narration URLs">
         <AskAgent capabilities={capabilities} prompt={NEW_NARRATION_URL} place="page" />
       </PageHeader>
-      <HomeTabs capabilities={capabilities} space={space} bar={bar} current="narrationUrls" />
+      <HomeTabs capabilities={capabilities} org={org} bar={bar} current="narrationUrls" />
       <NarrationUrlsList capabilities={capabilities} urls={urls.items} />
       <PageAfterControls
         page={urls}
         onCursor={(cursor) =>
           void capabilities.inertia.post(
-            "/{space}/actions/narration-urls/show",
-            { space },
+            "/{org}/actions/narration-urls/show",
+            { org },
             { cursor },
             { only: ["urls"], preserveScroll: true, preserveState: true },
           )
@@ -1926,15 +1926,15 @@ export function Builds({
   capabilities,
   bar,
   head,
-  space,
+  org,
   queue,
   builds,
 }: BuildsProps & { readonly capabilities: Capabilities<CloudShellCapability | CalendarCapability> }) {
   return (
     <Shell capabilities={capabilities} bar={bar} head={head}>
       <PageHeader title="Builds" />
-      <HomeTabs capabilities={capabilities} space={space} bar={bar} current="builds" />
-      <QueueAndBuilds capabilities={capabilities} space={space} queue={queue} builds={builds} />
+      <HomeTabs capabilities={capabilities} org={org} bar={bar} current="builds" />
+      <QueueAndBuilds capabilities={capabilities} org={org} queue={queue} builds={builds} />
     </Shell>
   );
 }
@@ -1949,7 +1949,7 @@ export function ProjectBuilds({
 }: ProjectBuildsProps & { readonly capabilities: Capabilities<CloudShellCapability | CalendarCapability> }) {
   return (
     <ProjectShell capabilities={capabilities} bar={bar} head={head} project={project} tab="builds">
-      <BuildsList capabilities={capabilities} builds={builds} space={project.space} address={project.address} />
+      <BuildsList capabilities={capabilities} builds={builds} org={project.org} address={project.address} />
     </ProjectShell>
   );
 }
@@ -1971,8 +1971,8 @@ function BuildSubject({
         render={
           <InertiaLink
             capabilities={capabilities}
-            to="/{space}/projects/{address}/history/{version}"
-            params={{ space: build.space, address: build.address, version: build.version }}
+            to="/{org}/projects/{address}/history/{version}"
+            params={{ org: build.org, address: build.address, version: build.version }}
           />
         }
       >
@@ -1984,7 +1984,7 @@ function BuildSubject({
   return (
     <DraftLink
       capabilities={capabilities}
-      space={build.space}
+      org={build.org}
       address={build.address}
       branch={build.branch}
       name={name}
@@ -2022,15 +2022,15 @@ function Attempts({
             key={attempt.n}
             onClick={() =>
               navigate(capabilities, {
-                to: "/{space}/projects/{address}/builds/{commit}/{n}",
-                params: { space: attempt.space, address: attempt.address, commit: attempt.commit, n: attempt.n },
+                to: "/{org}/projects/{address}/builds/{commit}/{n}",
+                params: { org: attempt.org, address: attempt.address, commit: attempt.commit, n: attempt.n },
               })
             }
           >
             <span className="flex w-full items-center gap-2">
               <BuildStateLabel
                 capabilities={capabilities}
-                space={attempt.space}
+                org={attempt.org}
                 address={attempt.address}
                 build={attempt}
                 link={false}
@@ -2077,11 +2077,11 @@ function OlderBuild({
   readonly attempts: number;
   readonly newest: NonNullable<BuildProps["newest"]>;
 }) {
-  const { space, address } = build;
+  const { org, address } = build;
   const { commit, n, state } = newest;
   const href = cloudApp.href({
-    to: "/{space}/projects/{address}/builds/{commit}/{n}",
-    params: { space, address, commit, n },
+    to: "/{org}/projects/{address}/builds/{commit}/{n}",
+    params: { org, address, commit, n },
   });
   const open = (
     <LinkButton variant="secondary" size="sm" href={href} onClick={(event) => follow(capabilities, event, href)}>
@@ -2089,7 +2089,7 @@ function OlderBuild({
     </LinkButton>
   );
   if (commit !== build.commit) {
-    return <NewerCommit capabilities={capabilities} space={space} address={address} newest={newest} action={open} />;
+    return <NewerCommit capabilities={capabilities} org={org} address={address} newest={newest} action={open} />;
   }
   return (
     <StateBanner tone="default" action={open}>
@@ -2192,7 +2192,7 @@ export function Build({
   retryable,
 }: BuildProps & { readonly capabilities: Capabilities<CloudShellCapability | HttpCapability | CalendarCapability> }) {
   const { codeMode } = bar;
-  const { state, space, address, commit } = build;
+  const { state, org, address, commit } = build;
   const active = isActive(build);
   const errors = state === "failed" ? build.errors : [];
   const copy = (text: string): void => void capabilities.clipboard.writeText(text);
@@ -2203,7 +2203,7 @@ export function Build({
           <span className="flex items-center gap-2.5">
             <BuildStateLabel
               capabilities={capabilities}
-              space={space}
+              org={org}
               address={address}
               build={build}
               link={false}
@@ -2229,13 +2229,13 @@ export function Build({
                 build={build}
                 archived={bar.archived}
                 back={cloudApp.href({
-                  to: "/{space}/projects/{address}/builds/{commit}/{n}",
-                  params: { space, address, commit, n: build.n },
+                  to: "/{org}/projects/{address}/builds/{commit}/{n}",
+                  params: { org, address, commit, n: build.n },
                 })}
               />
             ) : (
               retryable && (
-                <RetryButton capabilities={capabilities} space={space} address={address} commit={commit} size="sm" />
+                <RetryButton capabilities={capabilities} org={org} address={address} commit={commit} size="sm" />
               )
             )}
             {(codeMode || info != null) && (
@@ -2253,7 +2253,7 @@ export function Build({
       >
         {codeMode && (
           <p className="m-0 flex min-w-0 items-start gap-2">
-            <CommitRef capabilities={capabilities} space={space} address={address} commit={commit} />
+            <CommitRef capabilities={capabilities} org={org} address={address} commit={commit} />
             <span className="min-w-0 wrap-anywhere">{subject}</span>
           </p>
         )}
@@ -2281,7 +2281,7 @@ export function Build({
                     fact: (
                       <Link
                         variant="plain"
-                        render={<InertiaLink capabilities={capabilities} to="/{space}/builds" params={{ space }} />}
+                        render={<InertiaLink capabilities={capabilities} to="/{org}/builds" params={{ org }} />}
                       >
                         See the queue
                       </Link>
@@ -2296,7 +2296,7 @@ export function Build({
                     fact: (
                       <span className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
                         <span className="min-w-0">{madeBy(build)}</span>{" "}
-                        <BranchRef capabilities={capabilities} space={space} address={address} branch={build.branch} />
+                        <BranchRef capabilities={capabilities} org={org} address={address} branch={build.branch} />
                       </span>
                     ),
                   },
@@ -2444,7 +2444,7 @@ export function Video({
   ...video
 }: VideoProps & { readonly capabilities: Capabilities<CloudShellCapability> }) {
   const { url } = usePage();
-  const { space, address, draft, title, paragraphs } = video;
+  const { org, address, draft, title, paragraphs } = video;
   const [writing, setWriting] = useState(false);
   /** The index of the paragraph of the last press, or the one that the person selected in the dialog. */
   const [at, setAt] = useState(0);
@@ -2456,8 +2456,8 @@ export function Video({
   const [narrator, setNarrator] = useState<string | null | undefined>(null);
   const paragraph = paragraphs[at];
   const downloads = cloudApp.href({
-    to: "/{space}/projects/{address}/downloads",
-    params: { space, address },
+    to: "/{org}/projects/{address}/downloads",
+    params: { org, address },
     search: { video: video.video },
   });
   return (
@@ -2515,7 +2515,7 @@ export function Video({
           <VideoIssues
             capabilities={capabilities}
             codeMode={bar.codeMode}
-            space={space}
+            org={org}
             address={address}
             archived={bar.archived}
             issues={issues}
@@ -2527,13 +2527,13 @@ export function Video({
             <DraftComments
               capabilities={capabilities}
               codeMode={bar.codeMode}
-              draft={{ space, address, branch: draft, threads, takesComment: takes != null }}
+              draft={{ org, address, branch: draft, threads, takesComment: takes != null }}
               belowVideo
             />
             <DraftVideoIssues
               capabilities={capabilities}
               codeMode={bar.codeMode}
-              draft={{ space, address, branch: draft, state, issues: draftIssues }}
+              draft={{ org, address, branch: draft, state, issues: draftIssues }}
               archived={bar.archived}
               closed={closed}
               video={{ link, paragraphs, narrator, way }}
@@ -2555,7 +2555,7 @@ export function Video({
       ) : (
         <NewThreadDialog
           capabilities={capabilities}
-          space={space}
+          org={org}
           address={address}
           branch={draft}
           place={`Video "${title}", chapter "${paragraph?.title ?? ""}": "${paragraph?.text ?? ""}"`}
@@ -2590,8 +2590,8 @@ export function History({
               <span className="flex min-w-0 flex-1 basis-64 flex-col gap-1">
                 <InertiaLink
                   capabilities={capabilities}
-                  to="/{space}/projects/{address}/history/{version}"
-                  params={{ space: project.space, address: project.address, version: version.number }}
+                  to="/{org}/projects/{address}/history/{version}"
+                  params={{ org: project.org, address: project.address, version: version.number }}
                   className={`font-medium text-kumo-strong ${WHOLE_ROW}`}
                 >
                   Version {String(version.number)}
@@ -2609,7 +2609,7 @@ export function History({
                 <span className="relative flex flex-none">
                   <CommitRef
                     capabilities={capabilities}
-                    space={project.space}
+                    org={project.org}
                     address={project.address}
                     commit={version.commit}
                   />
@@ -2636,7 +2636,7 @@ export function Downloads({
     <ProjectShell capabilities={capabilities} bar={bar} head={head} project={project} tab="downloads">
       <DownloadsList
         capabilities={capabilities}
-        space={project.space}
+        org={project.org}
         address={project.address}
         archived={bar.archived}
         {...files}
@@ -2669,7 +2669,7 @@ export function Version({
   capabilities,
   bar,
   head,
-  space,
+  org,
   address,
   version,
   draftName,
@@ -2695,7 +2695,7 @@ export function Version({
           <FactsLine
             facts={[
               ...(bar.codeMode
-                ? gitFacts(capabilities, { space, address, build: builds[0], commit: version.commit, branch: "main" })
+                ? gitFacts(capabilities, { org, address, build: builds[0], commit: version.commit, branch: "main" })
                 : []),
               { id: "author", fact: `${version.publishedBy} published it` },
               {
@@ -2716,8 +2716,8 @@ export function Version({
                       render={
                         <InertiaLink
                           capabilities={capabilities}
-                          to="/{space}/projects/{address}/drafts/{...branch}"
-                          params={{ space, address, branch: version.draft }}
+                          to="/{org}/projects/{address}/drafts/{...branch}"
+                          params={{ org, address, branch: version.draft }}
                         />
                       }
                     >
@@ -2750,7 +2750,7 @@ export function Version({
             <NoBuildBanner
               capabilities={capabilities}
               title="This version has no build"
-              space={space}
+              org={org}
               address={address}
               commit={version.commit}
               retryable={retryable}
@@ -2759,7 +2759,7 @@ export function Version({
           {view === "videos" ? (
             <VideoList
               capabilities={capabilities}
-              space={space}
+              org={org}
               address={address}
               current={current}
               codeMode={bar.codeMode}
@@ -2768,7 +2768,7 @@ export function Version({
           ) : view === "commits" ? (
             <CommitsView
               capabilities={capabilities}
-              space={space}
+              org={org}
               address={address}
               branch={version.draft}
               commits={commits}
@@ -2779,7 +2779,7 @@ export function Version({
             <>
               <VideoChanges
                 capabilities={capabilities}
-                space={space}
+                org={org}
                 address={address}
                 changes={changes}
                 codeMode={bar.codeMode}
@@ -2788,7 +2788,7 @@ export function Version({
               {bar.codeMode && base.kind === "version" && (
                 <ChangedCode
                   capabilities={capabilities}
-                  space={space}
+                  org={org}
                   address={address}
                   base={base}
                   changes={codeChanges}
@@ -2801,7 +2801,7 @@ export function Version({
           <dl className={FACTS}>
             <dt className="text-kumo-subtle">Reviewed commit</dt>
             <dd>
-              <CommitRef capabilities={capabilities} space={space} address={address} commit={version.source} />
+              <CommitRef capabilities={capabilities} org={org} address={address} commit={version.source} />
             </dd>
           </dl>
         )}
@@ -2964,7 +2964,7 @@ export function VideoDiff({
 
 /** The component of each page, by the name that the server gives. */
 export const pages = {
-  Spaces,
+  Orgs,
   Authorize,
   Playlist,
   Videos,

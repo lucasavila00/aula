@@ -32,19 +32,19 @@ const isWaiting = ({ state }: DownloadRow): boolean => state.kind === "waits" ||
 /** The menu of a file that waits or runs. The first one of the queue is at the top already. */
 function FileMenu({
   capabilities,
-  space,
+  org,
   address,
   row: { id, title, state },
   back,
 }: {
   readonly capabilities: Capabilities<CloudInertiaCapability>;
-  readonly space: string;
+  readonly org: string;
   readonly address: string;
   readonly row: DownloadRow;
   readonly back: string;
 }) {
-  const move = useAction(capabilities, "/{space}/actions/download/move-to-top", { space });
-  const stop = useAction(capabilities, "/{space}/actions/download/stop", { space });
+  const move = useAction(capabilities, "/{org}/actions/download/move-to-top", { org });
+  const stop = useAction(capabilities, "/{org}/actions/download/stop", { org });
   const body = { address, file: id, back };
   return (
     <ActionsMenu
@@ -60,14 +60,14 @@ function FileMenu({
 /** The state of a file, and what a person can do with it. */
 function FileState({
   capabilities,
-  space,
+  org,
   address,
   archived,
   row,
   back,
 }: {
   readonly capabilities: Capabilities<ListCapability>;
-  readonly space: string;
+  readonly org: string;
   readonly address: string;
   readonly archived: boolean;
   readonly row: DownloadRow;
@@ -81,7 +81,7 @@ function FileState({
         {stateText(state)}
         {isWaiting(row) && (
           <span className="-my-1.5">
-            <FileMenu capabilities={capabilities} space={space} address={address} row={row} back={back} />
+            <FileMenu capabilities={capabilities} org={org} address={address} row={row} back={back} />
           </span>
         )}
       </span>
@@ -115,14 +115,14 @@ function FileState({
 /** One file. On a phone, its version, options, person and time are under the title of its video. */
 function FileRow({
   capabilities,
-  space,
+  org,
   address,
   archived,
   row,
   back,
 }: {
   readonly capabilities: Capabilities<ListCapability>;
-  readonly space: string;
+  readonly org: string;
   readonly address: string;
   readonly archived: boolean;
   readonly row: DownloadRow;
@@ -142,8 +142,8 @@ function FileRow({
           render={
             <InertiaLink
               capabilities={capabilities}
-              to="/{space}/projects/{address}/commit/{commit}/videos/{video}"
-              params={{ space, address, commit: row.commit, video: row.video }}
+              to="/{org}/projects/{address}/commit/{commit}/videos/{video}"
+              params={{ org, address, commit: row.commit, video: row.video }}
             />
           }
         >
@@ -163,7 +163,7 @@ function FileRow({
       <Table.Cell>
         <FileState
           capabilities={capabilities}
-          space={space}
+          org={org}
           address={address}
           archived={archived}
           row={row}
@@ -177,12 +177,12 @@ function FileRow({
 /** Which files the list has, when it does not have all of them, and the link to all. */
 function Filter({
   capabilities,
-  space,
+  org,
   address,
   text,
 }: {
   readonly capabilities: Capabilities<CloudInertiaCapability>;
-  readonly space: string;
+  readonly org: string;
   readonly address: string;
   readonly text: string;
 }) {
@@ -193,8 +193,8 @@ function Filter({
         render={
           <InertiaLink
             capabilities={capabilities}
-            to="/{space}/projects/{address}/downloads"
-            params={{ space, address }}
+            to="/{org}/projects/{address}/downloads"
+            params={{ org, address }}
           />
         }
       >
@@ -206,7 +206,7 @@ function Filter({
 
 export function DownloadsList({
   capabilities,
-  space,
+  org,
   address,
   archived,
   query,
@@ -215,7 +215,7 @@ export function DownloadsList({
   back,
 }: Pick<DownloadsProps, "query" | "title" | "downloads"> & {
   readonly capabilities: Capabilities<ListCapability>;
-  readonly space: string;
+  readonly org: string;
   readonly address: string;
   readonly archived: boolean;
   /** The page after an action. */
@@ -224,7 +224,7 @@ export function DownloadsList({
   const filter = query.file == null ? (title == null ? null : `The files of the video ${title}`) : "One file";
   return (
     <>
-      {filter != null && <Filter capabilities={capabilities} space={space} address={address} text={filter} />}
+      {filter != null && <Filter capabilities={capabilities} org={org} address={address} text={filter} />}
       {downloads.items.length === 0 ? (
         <Empty
           title="No file yet"
@@ -256,7 +256,7 @@ export function DownloadsList({
                 <FileRow
                   key={row.id}
                   capabilities={capabilities}
-                  space={space}
+                  org={org}
                   address={address}
                   archived={archived}
                   row={row}
@@ -271,8 +271,8 @@ export function DownloadsList({
         page={downloads}
         onCursor={(cursor) =>
           void capabilities.inertia.post(
-            "/{space}/actions/downloads/show",
-            { space },
+            "/{org}/actions/downloads/show",
+            { org },
             { address, query, cursor },
             { only: ["downloads"], preserveState: true },
           )

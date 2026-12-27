@@ -559,7 +559,7 @@ const millisecondsOf = (run: Run): number | null | undefined => {
 
 const rowOf = (draft: StoryDraft, commit: StoryCommit, run: Run, n: number): BuildRow => ({
   id: `${ADDRESS}@${commit.hash}/${String(n)}`,
-  space: "acme",
+  org: "acme",
   address: ADDRESS,
   projectName: PROJECT_NAME,
   branch: draft.branch,
@@ -616,7 +616,7 @@ const otherRow = (branch: string, hash: string, at: string, subject: string): Li
     1,
   ),
   id: `team-onboarding@${hash}/1`,
-  space: "acme",
+  org: "acme",
   address: "team-onboarding",
   projectName: "Team onboarding",
   subject,
@@ -667,27 +667,27 @@ const barWith = (up: Bar["up"]): Bar => ({ ...happyPath.homePage.bar, up, codeMo
 /** The top bar of a draft: the arrow opens the tab Drafts. */
 const DRAFT_BAR = barWith({
   project: PROJECT_NAME,
-  href: cloudApp.href({ to: "/{space}/projects/{address}/drafts", params: { space: "acme", address: ADDRESS } }),
+  href: cloudApp.href({ to: "/{org}/projects/{address}/drafts", params: { org: "acme", address: ADDRESS } }),
   level: null,
 });
 /** The top bar of a page below `level`. */
 const barBelow = (level: NonNullable<Bar["up"]>["level"]): Bar =>
   barWith({
     project: PROJECT_NAME,
-    href: cloudApp.href({ to: "/{space}/projects/{address}", params: { space: "acme", address: ADDRESS } }),
+    href: cloudApp.href({ to: "/{org}/projects/{address}", params: { org: "acme", address: ADDRESS } }),
     level,
   });
 /** The level of a draft of the project. */
 const draftLevel = ({ name, branch }: Pick<StoryDraft, "name" | "branch">) => ({
   title: name,
   href: cloudApp.href({
-    to: "/{space}/projects/{address}/drafts/{...branch}",
-    params: { space: "acme", address: ADDRESS, branch },
+    to: "/{org}/projects/{address}/drafts/{...branch}",
+    params: { org: "acme", address: ADDRESS, branch },
   }),
 });
 const BUILDS_LEVEL = {
   title: "Builds",
-  href: cloudApp.href({ to: "/{space}/projects/{address}/builds", params: { space: "acme", address: ADDRESS } }),
+  href: cloudApp.href({ to: "/{org}/projects/{address}/builds", params: { org: "acme", address: ADDRESS } }),
 };
 
 const VIDEOS = happyPath.draft.current?.videos ?? [];
@@ -886,7 +886,7 @@ const commitPage = (at: Place): CommitProps => {
   return {
     bar: barBelow(draftLevel(draft)),
     head: headOf(commit.subject, PROJECT_NAME),
-    space: "acme",
+    org: "acme",
     address: ADDRESS,
     name: draft.name,
     branch: draft.branch,
@@ -933,7 +933,7 @@ const draftPage = (at: Place): BranchProps => {
   return {
     bar: DRAFT_BAR,
     head: headOf(draft.name, PROJECT_NAME),
-    space: "acme",
+    org: "acme",
     address: ADDRESS,
     name: draft.name,
     branch: draft.branch,
@@ -1167,7 +1167,7 @@ export const versionNotBuilt = versionWith(null);
 
 const homeBar: Bar = { ...happyPath.homePage.bar, codeMode: true };
 export const allBuilds: BuildsProps = {
-  space: "acme",
+  org: "acme",
   bar: homeBar,
   head: headOf("Builds"),
   queue: queueOf(2, activeOf(ROWS)),
@@ -1216,7 +1216,7 @@ const longBar = (of: Bar): Bar => ({
 const longRow = <R extends BuildRow>(row: R): R => ({
   ...row,
   id: row.id.replace(ADDRESS, LONG_ADDRESS),
-  space: "acme",
+  org: "acme",
   address: LONG_ADDRESS,
   projectName: LONG_ADDRESS,
   branch: row.branch === "main" ? row.branch : LONG_BRANCH,

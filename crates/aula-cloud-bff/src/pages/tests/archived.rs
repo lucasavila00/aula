@@ -17,8 +17,7 @@ impl Install {
     /// The answer to a request for `path` with the session of `person`.
     async fn sees(&self, person: &str, path: &str) -> Answer {
         let request = Request::builder().uri(path).header(header::HOST, "app.test");
-        let request =
-            request.header(header::COOKIE, format!("aula-session-7d3bef4560e2a676={person}"));
+        let request = request.header(header::COOKIE, format!("aula-session={person}"));
         self.answered(request.body(Body::empty()).unwrap()).await
     }
 
@@ -381,7 +380,7 @@ async fn the_agent_of_an_admin_reads_and_nobody_writes() {
         "people/level",
         "code-mode",
         "archived-projects",
-        "sign-out",
+        "org/rename",
     ];
     let mut known: Vec<_> = writes.iter().map(|(action, _)| *action).chain(others).collect();
     let mut all = actions();

@@ -363,14 +363,14 @@ export function VideoChapterChanges({
  * line while there are no changes to show. */
 export function VideoChanges({
   capabilities,
-  space,
+  org,
   address,
   changes,
   codeMode,
   base,
 }: {
   capabilities: Capabilities<CloudInertiaCapability>;
-  space: string;
+  org: string;
   address: string;
   changes: Changes | null | undefined;
   codeMode: boolean;
@@ -392,7 +392,7 @@ export function VideoChanges({
           {codeMode && base.kind === "version" && (
             <>
               {" "}
-              <CommitRef capabilities={capabilities} space={space} address={address} commit={base.commit} />
+              <CommitRef capabilities={capabilities} org={org} address={address} commit={base.commit} />
             </>
           )}
         </Text>

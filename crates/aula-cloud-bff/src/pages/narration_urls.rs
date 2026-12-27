@@ -1,6 +1,6 @@
 //! The page of the narration URLs, only for an admin. It changes nothing: an agent makes and expires a URL.
 
-use aula_cloud_contract::{NarrationUrlsProps, SpacePath};
+use aula_cloud_contract::{NarrationUrlsProps, OrgPath};
 use aula_inertia::{Reply, Request, failure};
 use axum::http::StatusCode;
 
@@ -12,7 +12,7 @@ pub async fn narration_urls(
     _: WebApp,
     (view, allowed): (View, Allowed),
     _: Request,
-    _: SpacePath,
+    _: OrgPath,
     (): (),
 ) -> Result<NarrationUrlsProps, Reply> {
     narration_urls_page(&view, &allowed, None).await
@@ -29,7 +29,7 @@ pub async fn narration_urls_page(
     Ok(NarrationUrlsProps {
         bar: view.bar_of_home(),
         head: page_head(&["Narration URLs"]),
-        space: view.space().space,
+        org: view.org().org,
         urls,
     })
 }

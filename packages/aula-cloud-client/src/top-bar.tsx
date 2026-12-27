@@ -223,7 +223,7 @@ function Profile({
   readonly onAbout: () => void;
 }) {
   if (data.user == null) {
-    // A page of no space has no link to sign in.
+    // A page of no organization has no link to sign in.
     if (data.signIn == null) return null;
     return (
       <LinkButton variant="ghost" href={data.signIn}>
