@@ -6,7 +6,7 @@ cd "$(dirname "$0")"
 date=${1:?the date of the backup, for example 2026-12-31-0300}
 
 docker compose run --rm -T rclone "
-  [ -z \"\$(ls /data)\" ] || { echo 'This VM has the data of an install. A backup goes only on an empty one.'; exit 1; }
+  [ -z \"\$(ls /data)\" ] || { echo 'This VM has the data of an install. A backup goes only on an empty one.' >&2; exit 1; }
   rclone copyto backup:\$BACKUP_S3_BUCKET/days/$date.tar.gz /backup/backup.tar.gz
   tar -xzf /backup/backup.tar.gz -C / backup/databases.sql"
 docker compose up --detach --wait postgres s3

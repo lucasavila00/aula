@@ -397,8 +397,10 @@ export interface FakeHost {
   readonly corrupt: Set<string>;
 }
 
-/** Starts the fake aula host at a free local port. */
-async function fakeHost(): Promise<{ host: FakeHost; [Symbol.asyncDispose]: () => Promise<void> }> {
+/** Starts the fake aula host at a free port of `address`. */
+export async function fakeHost(
+  address?: string | null | undefined,
+): Promise<{ host: FakeHost; [Symbol.asyncDispose]: () => Promise<void> }> {
   const requests: string[] = [];
   const corrupt = new Set<string>();
   const server = createServer((request, response) => {
@@ -414,17 +416,20 @@ async function fakeHost(): Promise<{ host: FakeHost; [Symbol.asyncDispose]: () =
     response.writeHead(200, { "Content-Type": "application/octet-stream", "Content-Length": String(bytes.length) });
     response.end(bytes);
   });
-  const { url, [Symbol.asyncDispose]: close } = await listening(server);
+  const { url, [Symbol.asyncDispose]: close } = await listening(server, address);
   return { host: { url, requests, corrupt }, [Symbol.asyncDispose]: close };
 }
 
-/** Starts `server` at a free local port, and gives its URL. */
-export async function listening(server: Server): Promise<{ url: string; [Symbol.asyncDispose]: () => Promise<void> }> {
-  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
-  const address = server.address();
-  if (address == null || typeof address === "string") throw new Error("a server of the tests has no port");
+/** Starts `server` at a free port, and gives its URL. Only this computer reaches it, when `address` is not another one. */
+export async function listening(
+  server: Server,
+  address?: string | null | undefined,
+): Promise<{ url: string; [Symbol.asyncDispose]: () => Promise<void> }> {
+  await new Promise<void>((resolve) => server.listen(0, address ?? "127.0.0.1", resolve));
+  const at = server.address();
+  if (at == null || typeof at === "string") throw new Error("a server of the tests has no port");
   return {
-    url: `http://127.0.0.1:${String(address.port)}`,
+    url: `http://127.0.0.1:${String(at.port)}`,
     [Symbol.asyncDispose]: async () => {
       server.closeAllConnections();
       await new Promise<void>((resolve) => server.close(() => resolve()));
@@ -445,8 +450,10 @@ export interface FakeNpm {
 
 const NPM = "https://registry.npmjs.org";
 
-/** Starts the fake npm registry at a free local port. */
-async function fakeNpm(): Promise<{ npm: FakeNpm; [Symbol.asyncDispose]: () => Promise<void> }> {
+/** Starts the fake npm registry at a free port of `address`. */
+export async function fakeNpm(
+  address?: string | null | undefined,
+): Promise<{ npm: FakeNpm; [Symbol.asyncDispose]: () => Promise<void> }> {
   const requests: string[] = [];
   /** The answer of each path of the published packages. */
   const published = new Map<string, string | Uint8Array>();
@@ -474,7 +481,7 @@ async function fakeNpm(): Promise<{ npm: FakeNpm; [Symbol.asyncDispose]: () => P
       },
     );
   });
-  const { url, [Symbol.asyncDispose]: close } = await listening(server);
+  const { url, [Symbol.asyncDispose]: close } = await listening(server, address);
   const publish = async (
     tgz: string,
     as?: string | null | undefined,
@@ -577,7 +584,7 @@ async function packProgram(system: (typeof SYSTEMS)[number], folder: string): Pr
 
 /** Builds and packs @beff/aula and @beff/aula-cli into `folder`, and the packages of the program. No step changes a package.json of
  * the workspace: the other groups run next to the cloud tests. */
-async function packPackages(folder: string): Promise<Packages> {
+export async function packPackages(folder: string): Promise<Packages> {
   const aula = join(folder, "aula.tgz");
   const cli = join(folder, "aula-cli.tgz");
   await Promise.all([
