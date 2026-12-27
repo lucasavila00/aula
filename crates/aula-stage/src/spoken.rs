@@ -13,7 +13,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::ops::Range;
 
-use crate::music::{Bed, Channel, Chapter, RATE, SpanKind, Voice, channel_gain, spans};
+use crate::music::{Bed, Channel, Chapter, RATE, SpanKind, Voice, spans};
 use crate::resample::Resampler;
 use crate::timeline::{Piece, sound_start};
 
@@ -172,7 +172,7 @@ impl Spoken {
 
     /// The speech in the samples `from` to `to` of the video: silence for a sentence that is not spoken.
     pub fn speech(&self, from: isize, to: isize) -> Vec<f32> {
-        let gain = channel_gain(Channel::Narration, 1.0, [1.0, 1.0]) as f32;
+        let gain = Channel::Narration.gain() as f32;
         let mut out = vec![0.0; (to - from) as usize];
         for (one, own, at) in self.sentences(from, to) {
             let at = (at - from) as usize;

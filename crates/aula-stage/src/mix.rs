@@ -19,7 +19,7 @@
 
 use aula_kernels::decibels;
 
-use crate::music::{Bed, Channel, Chapter, channel_gain};
+use crate::music::{Bed, Channel, Chapter};
 
 /// The gain of the mix, in decibels: the layer `Headroom`, on the sum of the two channels. The loud vowels of a voice of
 /// aula, with the music under them, have a true peak over 0 dBTP. At this gain, the true peak of a video is -1 dBTP or
@@ -59,7 +59,7 @@ impl ChapterMix {
     /// The audio of the chapter at [`GAIN_DB`]: its music, with each of `sounds` added at its place. It has the length
     /// of the music, the chapter and its tail. An error when a sound ends after the chapter.
     pub fn mix(&self, sounds: &[Sound]) -> Result<Vec<f32>, String> {
-        let narration = channel_gain(Channel::Narration, 1.0, [1.0, 1.0]) as f32;
+        let narration = Channel::Narration.gain() as f32;
         let mut out = self.music.clone();
         for sound in sounds {
             let at = sound.at as usize;

@@ -34,16 +34,16 @@
 //! | `Arc` | Music, each instrument | On or off, for the whole chapter | `Loop::plays` |
 //! | `Library` | Music, each instrument | The level | `instrument_db` |
 //! | `Duck` | Music, each instrument | The level | `instrument_db`; its amount at a sample is a `Moment` (`fractions`) |
-//! | `UnderVoice` | Music | The level | `channel_gain`; its value at a sample comes from `Level` |
-//! | `Fade` | Music | The level, down to silence | `channel_gain`; its values at a sample come from `Fades` |
-//! | (none) | Narration | Nothing | `channel_gain` gives 1 |
+//! | `UnderVoice` | Music | The level | `Channel::gain`; its value at a sample comes from `Level` |
+//! | `Fade` | Music | The level, down to silence | `Channel::gain`; its values at a sample come from `Fades` |
+//! | (none) | Narration | Nothing | `Channel::gain` gives 1 |
 //! | `Headroom` | The sum of the two channels | The level | [`crate::mix::GAIN_DB`], in [`crate::mix::ChapterMix::mix`] and in [`crate::saved`] |
 //!
 //! The layers of an instrument add up in decibels. The layers of the whole channel then multiply the sum of the
 //! instruments, which is the same as a sum in decibels. A fade is a factor, because silence has no decibels.
 //!
 //! A new layer is one more row here, and one more term in `instrument_db` (a layer of each instrument) or in
-//! `channel_gain` (a layer of a whole channel). The list is fixed: a video cannot change it.
+//! `Channel::gain` (a layer of a whole channel). The list is fixed: a video cannot change it.
 //!
 //! # The level
 //!
@@ -414,13 +414,28 @@ impl Chapter {
     }
 }
 
-/// A channel of the mixer. Each one has its own layers ([the table](self#the-layers)).
+/// A channel of the mixer, with the values of its layers at one sample ([the table](self#the-layers)).
 #[derive(Clone, Copy, Debug)]
 pub(crate) enum Channel {
     /// The music bed.
-    Music,
-    /// The speech of the cues.
+    Music {
+        /// The factor of `UnderVoice`.
+        under_voice: f64,
+        /// The two factors of `Fade`: at the start and at the end of the chapter.
+        fades: [f64; 2],
+    },
+    /// The speech of the cues. It has no layer.
     Narration,
+}
+
+impl Channel {
+    /// The layers of the whole channel, as a factor.
+    pub(crate) fn gain(self) -> f64 {
+        match self {
+            Channel::Music { under_voice, fades } => under_voice * fades[0] * fades[1],
+            Channel::Narration => 1.0,
+        }
+    }
 }
 
 /// How much of the layer `Duck` applies at one sample, 0 to 1.
@@ -438,16 +453,6 @@ fn instrument_db(stem: &Loop, moment: &Moment, mix: &Mix) -> f64 {
     // Under speech and under a card, the lower one of the two.
     let duck = (moment.speech * stem.duck_db).min(moment.card * mix.card_duck);
     library + duck
-}
-
-/// The layers of the whole `channel` at one sample, as a factor: `gain` is that of `UnderVoice`, and `fades` are the two
-/// factors of `Fade`, at the start and at the end of the chapter. The narration has no layer: it gives 1 for each.
-pub(crate) fn channel_gain(channel: Channel, gain: f64, fades: [f64; 2]) -> f64 {
-    match channel {
-        // The order of the multiplications gives the bits.
-        Channel::Music => gain * fades[0] * fades[1],
-        Channel::Narration => 1.0,
-    }
 }
 
 /// One stem of a loaded bed: its loop through [`DIP`], and its levels.
@@ -603,7 +608,7 @@ impl Bed {
             if level != gain.0 {
                 gain = (level, decibels(level));
             }
-            let factor = channel_gain(Channel::Music, gain.1, fades.at(n));
+            let factor = Channel::Music { under_voice: gain.1, fades: fades.at(n) }.gain();
             *value = (f64::from(*value) * factor) as f32;
         }
         out
