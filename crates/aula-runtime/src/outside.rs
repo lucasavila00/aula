@@ -11,9 +11,8 @@ use tokio::runtime::{self, Runtime};
 use crate::host::{Args, Failure, Return, Scope};
 use crate::isolates::{Stepped, stepped};
 use crate::limits::{LOOK, Own};
-use crate::network::{Client, certificates};
+use crate::network::{Client, certificates, proxies};
 use crate::platform;
-use crate::proxy::Proxies;
 use crate::run::{State, settle, string, text_of};
 use crate::{Files, Host};
 
@@ -325,5 +324,5 @@ pub fn new_client(host: &mut dyn Host, files: &dyn Files) -> Result<Client, Fail
             }
         }
     }
-    Client::new(host.may_fetch(), extra, Proxies::new(&variables)?)
+    Client::new(host.may_fetch(), extra, proxies(&variables)?)
 }

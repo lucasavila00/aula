@@ -188,7 +188,7 @@ test("check says why a download failed", { tags: ["program"], timeout: 10_000 },
   server.mode = "down";
   expect(await failed()).toMatch(/error\[voice-download\]: .*HTTP 503/);
   await server[Symbol.asyncDispose]();
-  expect(await failed()).toMatch(/ECONNREFUSED/);
+  expect(await failed()).toMatch(/Connection refused/);
 });
 
 test("narrate gives the error of the speech server", { tags: ["program"], timeout: 10_000 }, async () => {

@@ -139,7 +139,7 @@ test("the command reaches the address of --cloud, and not that of aula.json", LI
   // The request goes: no server listens there.
   const sent = await check(2, "--cloud", "http://127.0.0.1:9");
   expect(sent.code).toBe(1);
-  expect(sent.stdout).toContain("ECONNREFUSED");
+  expect(sent.stdout).toContain("Connection refused");
 });
 
 test("the end of the process is the error of the command", LIMITS, async () => {
