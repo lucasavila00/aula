@@ -119,7 +119,7 @@ impl Daemon {
     /// The program file or the socket is not there, or the system starts no thread.
     pub fn serve(self, listener: UnixListener, log: impl Write + Send + 'static) -> io::Result<()> {
         let shared = Arc::new(Shared {
-            kept: Arc::new(Kept::new(machine::cores()?)),
+            kept: Arc::new(Kept::new(machine::cores()?, machine::memory(false))),
             program: file_id(&self.commands.program)?,
             socket: file_id(&self.place.socket)?,
             daemon: self,

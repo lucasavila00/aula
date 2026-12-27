@@ -41,7 +41,10 @@ v8 = "=158.1.0"
 webpki-roots = "1"
 
 [dev-dependencies]
+aula-mobject.workspace = true
 aula-results.workspace = true
+mimalloc = { version = "0.1", default-features = false, features = ["no_thp", "override"] }
+nix = { version = "0.32", default-features = false, features = ["resource"] }
 rcgen = { version = "0.14", default-features = false, features = ["aws_lc_rs", "pem"] }
 tempfile = "3"
 

@@ -27,7 +27,7 @@
 //!
 //! | Part | What it does |
 //! | --- | --- |
-//! | `Permissions` | The files, the addresses and the memory that the host gives a command with `Run::sandbox` |
+//! | `Permissions` | The files and the addresses that the host gives a command with `Run::sandbox` |
 //! | `watch` | It ends the process of a command that goes over its memory or its time. The process that started it calls it. |
 //!
 //! Only a daemon for one command takes `Run::sandbox`: its memory is the memory of that command.

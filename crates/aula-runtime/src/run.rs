@@ -81,11 +81,6 @@ impl State {
         isolate.get_slot_mut().expect("the isolate of a run has its state")
     }
 
-    /// The free memory of the computer now, in bytes.
-    pub fn free_memory(&self) -> u64 {
-        (self.host.free_memory())()
-    }
-
     /// Calls a function of the host that can wait for a person or for another program. The time does not count for the
     /// step.
     pub fn waits<T>(&mut self, call: impl FnOnce(&mut dyn Host) -> T) -> T {
@@ -239,7 +234,6 @@ pub fn in_isolate<T>(
         isolate.set_promise_reject_callback(keep_rejection);
         isolate.add_message_listener(keep_uncaught);
         let Start { host, modules, project, isolates, wrong, kept, version } = start;
-        let env = host.env();
         isolate.set_slot(State {
             address,
             own: own.clone(),
@@ -247,7 +241,7 @@ pub fn in_isolate<T>(
             types: None,
             wrong,
             files: host.files(),
-            jobs: Jobs::new(env.cores, Arc::clone(&kept)),
+            jobs: Jobs::new(Arc::clone(&kept)),
             isolates,
             printed: Vec::new(),
             kept,

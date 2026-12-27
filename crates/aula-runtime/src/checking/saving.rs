@@ -31,14 +31,16 @@ use aula_stage::timeline::{Time, Timed, VideoChapter};
 use serde_json::{Value, to_vec};
 use sha2::{Digest as _, Sha256};
 
-use super::export::{mixed, no_music};
+use super::export::{mix_memory, mixed, no_music};
 use super::speaking::{SpeechCache, key, narrated_line};
 use super::{Checking, Written};
 use crate::Files;
 use crate::chapters::Failed;
 use crate::draw::{Scene, make_folder};
 use crate::host::Failure;
+use crate::jobs::Piece;
 use crate::speech_server::SpeechServer;
+use crate::voice::SENTENCE_MEMORY;
 
 /// The seconds of a scene of the texts of the slides that show one paragraph.
 const TEXT_SECONDS: f64 = 0.1;
@@ -323,18 +325,22 @@ impl Checking {
     ) -> Result<(Vec<SceneTimeline>, Vec<Scene>, Vec<Sound>), Failed> {
         let count = video.cues.len();
         let chapters = video.cues.iter().enumerate();
-        let times = chapters.map(|(at, cues)| move || Ok(voice.times(at, cues)?));
-        let (timelines, scenes) = self.scenes(video, self.at_once(times.collect())?)?;
+        let times = chapters.map(|(at, cues)| {
+            let work = move || Ok(voice.times(at, cues)?);
+            Piece { memory: SENTENCE_MEMORY, work }
+        });
+        let (timelines, scenes) = self.scenes(video, self.works().at_once(times)?)?;
         let chapters = video.cues.iter().zip(&timelines).enumerate();
         let sounds = chapters.map(|(index, (cues, SceneTimeline { chapter, .. }))| {
-            move || {
+            let work = move || {
                 let sound = mixed(bed, chapter, &voice.speech(cues)?, (index, count));
                 let sound = sound.map_err(no_music)?;
                 let bytes = aula_stage::sound::encode(&sound).map_err(no_music)?;
                 Ok(Sound::File(bytes, sound.len() as u32 - chapter.samples as u32))
-            }
+            };
+            Piece { memory: mix_memory(chapter.samples as u32), work }
         });
-        let sounds = self.at_once(sounds.collect())?;
+        let sounds = self.works().at_once(sounds)?;
         Ok((timelines, scenes, sounds))
     }
 
@@ -345,7 +351,7 @@ impl Checking {
     ) -> Result<(Vec<SceneTimeline>, Vec<Scene>, Vec<Sound>), Failed> {
         let cues: Vec<_> = video.cues.iter().flatten().collect();
         let done = |done, count| self.told(narrated_line(done, count), true);
-        let mut all = self.narrator.another().measure(&cues, self.most()?, done)?.into_iter();
+        let mut all = self.narrator.another().measure(&cues, done)?.into_iter();
         let own = |cues: &Vec<Cue>| all.by_ref().take(cues.len()).collect::<Vec<_>>();
         let measured: Vec<_> = video.cues.iter().map(own).collect();
         let times = measured.iter().map(|own| own.iter().map(time_of).collect()).collect();

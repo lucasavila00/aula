@@ -16,14 +16,17 @@ use aula_stage::music;
 
 use crate::Files;
 use crate::chapters::Failed;
-use crate::draw::{Encoder, Scene, clip, make_folder, write};
+use crate::draw::{Encoder, Scene, clip, clip_memory, make_folder, write};
 use crate::ffmpeg::{Ran, Stop};
 use crate::host::{Failure, remove};
-use crate::jobs;
+use crate::jobs::{self, Piece};
 use crate::kept::Kept;
 
 /// The arguments of an ffmpeg that writes only errors, and asks nothing.
 const QUIET: [&str; 5] = ["-hide_banner", "-loglevel", "error", "-nostdin", "-y"];
+
+/// The memory of an ffmpeg that only reads the start of a clip.
+pub const PROBE_MEMORY: u64 = 72 << 20;
 
 /// The folder of the files that the command needs only until its end: the drop removes it.
 pub struct WorkFolder<'a> {
@@ -47,6 +50,13 @@ impl Drop for WorkFolder<'_> {
         // It is in the folder of the temporary files: the system removes what stays.
         let _ = remove(self.files, &self.path);
     }
+}
+
+/// An error when no chapter of `format` ever fits in the memory of the process.
+pub fn holds_clip(kept: &Kept, format: VideoFormat) -> Result<(), Diagnostic> {
+    let what = format!("a chapter at --resolution {}", format.height);
+    let fix = "use a lower --resolution, or give the computer or the container more memory";
+    kept.gate.holds(&what, clip_memory(format), fix)
 }
 
 /// The ffmpeg on the PATH.
@@ -74,7 +84,7 @@ impl Ffmpeg<'_> {
     fn run(&self, args: &[String]) -> Result<(), Failed> {
         let mut command = self.with(&QUIET)?;
         command.args(args);
-        Ok(started(self.stop.run(command, None)?)?.passed()?)
+        started(self.stop.run(command, None)?)?.passed()
     }
 
     /// An error when it does not start.
@@ -88,7 +98,7 @@ impl Ffmpeg<'_> {
     }
 
     /// Whether the clip `file` has sound.
-    fn heard(&self, file: &str) -> Result<bool, Failed> {
+    pub fn heard(&self, file: &str) -> Result<bool, Failed> {
         let ran = self.probed(&clip_input(file).each_ref().map(String::as_str))?;
         if ran.reads() {
             return Ok(ran.sound());
@@ -143,17 +153,17 @@ pub struct Works<'a> {
     pub kept: &'a Kept,
     /// The number of the run.
     pub run: u64,
-    pub most: usize,
     pub ended: Box<dyn Fn() -> bool + Sync + 'a>,
 }
 
 impl Works<'_> {
-    /// Does `works` at the same time: what each one gave, in their order.
+    /// Does `pieces` at the same time: what each one gave, in their order.
     pub fn at_once<T: Send>(
         &self,
-        works: Vec<impl FnOnce() -> Result<T, Failed> + Send>,
+        pieces: impl IntoIterator<Item = Piece<impl FnOnce() -> Result<T, Failed> + Send>>,
     ) -> Result<Vec<T>, Failed> {
-        let made = jobs::at_once(self.kept, self.run, self.most, &self.ended, works);
+        let pieces = pieces.into_iter().collect();
+        let made = jobs::at_once(self.kept, self.run, &self.ended, pieces);
         made.ok_or_else(|| Failed::Isolate("the run ended".to_owned()))?.into_iter().collect()
     }
 }
@@ -171,12 +181,13 @@ impl Mp4<'_> {
     ) -> Result<Made, Failed> {
         let Self { out, format, captions } = *self;
         let clips = film.clips.into_iter().map(|(file, picture)| {
-            move || {
+            let work = move || {
                 let heard = ffmpeg.heard(&file)?;
                 Ok(ClipFile { file, picture, heard })
-            }
+            };
+            Piece { memory: PROBE_MEMORY, work }
         });
-        let clips = works.at_once(clips.collect())?;
+        let clips = works.at_once(clips)?;
         let plan = export_plan(
             film.times,
             &ExportOptions {
@@ -195,14 +206,15 @@ impl Mp4<'_> {
         write(files, Path::new(&plan.audio), &sound)?;
         let size = (format.width as u16, format.height as u16);
         let videos = plan.chapters.iter().zip(film.scenes).map(|(chapter, scene)| {
-            move || {
+            let work = move || {
                 let mut command = ffmpeg.with(&QUIET)?;
                 command.args(&chapter.ffmpeg);
                 let encoder = Encoder { ffmpeg: command, stop: ffmpeg.stop };
-                Ok(started(clip(scene, chapter, size, encoder, &|| did(Did::Frame))?)?.passed()?)
-            }
+                started(clip(scene, chapter, size, encoder, &|| did(Did::Frame))?)?.passed()
+            };
+            Piece { memory: clip_memory(format), work }
         });
-        works.at_once(videos.collect())?;
+        works.at_once(videos)?;
         did(Did::Chapters);
         make_folder(files, Path::new(out).parent().unwrap_or(Path::new("/")))?;
         write(files, Path::new(&plan.concat.0), plan.concat.1.as_bytes())?;

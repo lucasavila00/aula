@@ -135,7 +135,7 @@ use aula_command::{BuildStep, Command, CommandName, Line};
 use aula_daemon::{Config, machine};
 use aula_diagnostic::report;
 use aula_runtime::{
-    Disk, Env, ExportCloud, Files, FreeMemory, Host, MayFetch, export_cloud, write_player,
+    Disk, Env, ExportCloud, Files, Host, Kept, MayFetch, export_cloud, write_player,
 };
 use aula_site::paths::resolve;
 use rustix::process::{getpriority_process, setpriority_process};
@@ -188,7 +188,6 @@ fn environment() -> io::Result<Env> {
         cwd: text(&env::current_dir()?),
         home: text(&home),
         temp: text(&env::temp_dir()),
-        cores: machine::cores()?,
         terminal: io::stderr().is_terminal(),
         variables: variables(),
         cloud: None,
@@ -220,9 +219,6 @@ impl Terminal {
 impl Host for Terminal {
     fn env(&self) -> Env {
         self.env.clone()
-    }
-    fn free_memory(&self) -> FreeMemory {
-        Arc::new(machine::free_memory)
     }
     fn stdout(&mut self, text: &str) -> io::Result<()> {
         print(io::stdout().lock(), text)
@@ -287,24 +283,16 @@ fn player(command: &Command) -> Result<i32, Box<dyn Error>> {
 /// Runs `aula export-cloud`: the exit code. A server reads its progress on stdout.
 fn export_of_cloud(command: &Command) -> Result<i32, Box<dyn Error>> {
     lower_priority()?;
-    let Env { cwd, temp, cores, .. } = environment()?;
+    let Env { cwd, temp, .. } = environment()?;
     let say = |line: &str| {
         // A closed output does not stop the work.
         let _ = print(io::stdout().lock(), &format!("{line}\n"));
     };
     let ffmpeg = || process::Command::new("ffmpeg");
-    let free = machine::free_memory();
+    let kept = Arc::new(Kept::new(machine::cores()?, machine::memory(false)));
     let made = export_cloud(
         command,
-        &ExportCloud {
-            files: &Disk::default(),
-            cwd,
-            temp,
-            cores,
-            free,
-            ffmpeg: &ffmpeg,
-            say: &say,
-        },
+        &ExportCloud { files: &Disk::default(), cwd, temp, kept, ffmpeg: &ffmpeg, say: &say },
     );
     match made {
         Ok(()) => Ok(0),

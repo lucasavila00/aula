@@ -33,13 +33,19 @@ use crate::draw::Scene;
 use crate::ffmpeg::cannot_run;
 use crate::host::{Failure, read};
 use crate::hosted::{self, Got};
-use crate::mp4::{Ffmpeg, Film, Made, Mp4, WorkFolder};
+use crate::jobs::Piece;
+use crate::mp4::{Ffmpeg, Film, Made, Mp4, WorkFolder, holds_clip};
 use crate::run::State;
 use crate::speech_server::SpeechServer;
 
 /// An error of the music.
 pub(super) fn no_music(message: String) -> Failed {
     Diagnostic::error(message).code("music-error").into()
+}
+
+/// The memory of the final sound of a chapter with `samples` samples: to mix it, and to encode or to decode it.
+pub fn mix_memory(samples: u32) -> u64 {
+    (4 << 20) + 26 * u64::from(samples)
 }
 
 /// The sound of chapter `index` of `count`: its music, and the speech of each cue at its place.
@@ -223,6 +229,8 @@ impl Checking {
         let id = selected.one()?;
         let loaded = self.load_one(&selected, None)?;
         let out = mp4_file(cwd, command.positional.first().map_or("", String::as_str))?;
+        let format = VideoFormat::new(command.resolution, command.fps);
+        holds_clip(&self.kept, format)?;
         let language = self.project.declared.json.language;
         let asked = command.narrator.as_deref();
         let server = self.speech_server(command)?;
@@ -264,9 +272,11 @@ impl Checking {
         let mixes =
             chapters.iter().zip(&narrated).enumerate().map(|(index, ((timeline, _), own))| {
                 let bed = bed.as_ref();
-                move || mixed(bed, &timeline.chapter, own, (index, count)).map_err(no_music)
+                let work =
+                    move || mixed(bed, &timeline.chapter, own, (index, count)).map_err(no_music);
+                Piece { memory: mix_memory(timeline.chapter.samples as u32), work }
             });
-        let mixes = self.at_once(mixes.collect())?;
+        let mixes = self.works().at_once(mixes)?;
         let parts = chapters.iter().zip(&mixes);
         let parts: Vec<_> = parts
             .map(|((timeline, _), samples)| Part {
@@ -276,7 +286,6 @@ impl Checking {
             .collect();
         let sound = join(&parts);
 
-        let format = VideoFormat::new(command.resolution, command.fps);
         let (timelines, scenes): (Vec<_>, Vec<_>) = chapters.into_iter().unzip();
         let timelines: Vec<_> =
             timelines.into_iter().map(|one| Timed::Drawn(one.chapter)).collect();
@@ -296,9 +305,8 @@ impl Checking {
             language,
         };
         let file = Mp4 { out: &out, format, captions: command.captions };
-        let works = self.works()?;
         let Made { seconds, srt } =
-            file.write(film, &*self.files, &work, &ffmpeg, &works, &|_| {})?;
+            file.write(film, &*self.files, &work, &ffmpeg, &self.works(), &|_| {})?;
         let music = look.music.as_ref().map(|music| music.track.as_str());
         let mut lines = vec![result_line(&out, seconds, asked, music)];
         lines.extend(srt);

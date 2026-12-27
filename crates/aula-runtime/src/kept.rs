@@ -5,38 +5,34 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::time::Duration;
 
-use crate::gate::Gate;
+use crate::gate::{Gate, Memory};
+use crate::isolates::ISOLATE_MEMORY;
 use crate::types::client::Open;
 use crate::voice::Models;
 use crate::wasm::Compiled;
 
 /// What a process keeps from one run to the next: the compiled WebAssembly modules, and the weights of the voices and of
 /// the G2Ps. They are files of aula. It also keeps the `tsc` of each project open. Nothing in it is a value that the code
-/// of a run made. The runs that go on at the same time share the cores with it.
+/// of a run made. The runs that go on at the same time share the cores and the memory with it.
 pub struct Kept {
     pub(crate) compiled: Compiled,
     pub(crate) models: Models,
     /// The `tsc` of each project.
     pub(crate) open: Open,
-    /// The places of the work in the other isolates of the runs: the steps of the chapters.
-    pub(crate) steps: Gate,
-    /// The places of the jobs in native code. They are not those of `steps`: a step has its place while it waits for a
-    /// job.
-    pub(crate) jobs: Gate,
+    /// Which work of the runs starts next.
+    pub(crate) gate: Gate,
     last_run: AtomicU64,
 }
 
 impl Kept {
-    /// For a computer with `cores` cores: `Env::cores` of the runs.
+    /// For a computer with `cores` cores, where the process can use `memory`.
     #[must_use]
-    pub fn new(cores: u32) -> Self {
-        let places = cores.max(1) as usize;
+    pub fn new(cores: u32, memory: Memory) -> Self {
         Self {
             compiled: Compiled::default(),
             models: Models::default(),
             open: Open::default(),
-            steps: Gate::new(places),
-            jobs: Gate::new(places),
+            gate: Gate::new(cores.max(1) as usize, memory, ISOLATE_MEMORY),
             last_run: AtomicU64::new(0),
         }
     }
