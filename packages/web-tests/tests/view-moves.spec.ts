@@ -269,7 +269,7 @@ interface ArticleLoad {
 }
 
 /** Opens the article of `LONG` with the scenes of its chapters after `chapters` held, and records its load. The function
- * that it returns lets them go. */
+ * that it returns lets them go, and ends the route: a test that ends while its handler reads an answer fails. */
 async function openArticle(page: Page, chapters: number): Promise<() => Promise<void>> {
   await page.addInitScript(() => {
     const load: ArticleLoad = { order: [], atEnd: null };
@@ -313,6 +313,7 @@ async function openArticle(page: Page, chapters: number): Promise<() => Promise<
   return async () => {
     free = true;
     await Promise.all(held.splice(0).map((route) => route.continue()));
+    await page.unrouteAll({ behavior: "wait" });
   };
 }
 
