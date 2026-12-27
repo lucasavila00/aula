@@ -717,6 +717,13 @@ export function findHosted(path: string): string | null | undefined {
   return name == null ? null : join(folder, name);
 }
 
+/** The files of the voice aula/george and of its pronunciation, from the asset cache. */
+export const findVoice = (): string[] =>
+  [...HOSTED_SHA256.keys()]
+    .filter((path) => /\/g2p_en-|\/aula-voice-george\//.test(path))
+    .map(findHosted)
+    .filter((file) => file != null);
+
 /** A local HTTP server at a free port that answers the callback of an MCP client with "signed
  * in". The browser of the sign-in never loads a page of another host, and the port is not one
  * that Chromium blocks as unsafe (9). */

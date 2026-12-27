@@ -6,14 +6,14 @@ import { execFile, execFileSync } from "node:child_process";
 import { createHmac } from "node:crypto";
 import { chmod, cp, mkdir, mkdtempDisposable, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import process from "node:process";
 import { getCACertificates, setDefaultCACertificates } from "node:tls";
 import { promisify } from "node:util";
 
 import { type BrowserContext, expect, type Page, test } from "@playwright/test";
 
-import { fakeHost, fakeNpm, gitOk, packPackages, ROOT, signIn, tool } from "../cloud-setup.ts";
+import { fakeHost, fakeNpm, findVoice, gitOk, packPackages, ROOT, signIn, tool } from "../cloud-setup.ts";
 import { plays } from "../host-page.ts";
 
 const HOST = "aula.localhost";
@@ -101,7 +101,7 @@ async function vmFolder(vm: string, fakes: { cdn: string; npm: string }): Promis
     join(vm, "aula-cloud.jsonc"),
     settings
       .replaceAll("videos.example.com", HOST)
-      .replace("https://aula.lucasavila.com", fakes.cdn)
+      .replace(/"cdnUrl": "[^"]+"/, `"cdnUrl": "${fakes.cdn}"`)
       .replace("https://registry.npmjs.org", fakes.npm),
   );
   await writeFile(join(vm, ".env"), ENV);
@@ -210,8 +210,10 @@ test("one VM: an invited person publishes a video, and a backup puts all of it o
     return stdout.trim();
   };
   const compose = (...args: string[]) => run("docker", "compose", "--progress", "quiet", ...args);
+  let complete = false;
   await using _stopped = {
     [Symbol.asyncDispose]: async () => {
+      if (!complete) console.log(await compose("logs", "--no-color", "--tail", "20"));
       await writeFile(test.info().outputPath("one-vm.log"), await compose("logs", "--no-color"));
       await compose("down", "--volumes");
     },
@@ -241,6 +243,8 @@ test("one VM: an invited person publishes a video, and a backup puts all of it o
     await startCaddy();
     await compose("up", "--detach", "--wait");
     await isReady();
+    // aula trusts only the certificates of the internet, so a build cannot download the voice from this app.
+    for (const file of findVoice()) await compose("cp", dirname(file), "aula-cloud-git-build:/builds/cache/");
   });
 
   await using person = await newContext();
@@ -324,4 +328,5 @@ test("one VM: an invited person publishes a video, and a backup puts all of it o
     await app.goto(`${APP}/${ORG}/projects/first`);
     await expect(app.getByRole("main")).toContainText("First Video");
   });
+  complete = true;
 });
