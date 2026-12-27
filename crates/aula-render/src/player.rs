@@ -284,6 +284,13 @@ impl Player {
         crate::encode::png(self.pixmap.clone())
     }
 
+    /// Renders frame `frame` at `width`×`height` pixels as a PNG file: the pixels of [`Player::rgba`].
+    pub fn sized_png(&mut self, frame: u32, width: u16, height: u16) -> Vec<u8> {
+        self.rgba(frame, width, height, None);
+        let Some((_, pixmap)) = &self.sized else { unreachable!("made above") };
+        crate::encode::png(pixmap.clone())
+    }
+
     /// Renders frame `frame` as a review still: the picture of [`Player::png`], with (when
     /// `guides`) the safe area ([`aula_stage::ambient_motion::SAFE_AREA`]) drawn over it as a thin
     /// dashed line, with its bottom edge at the top of the notice band, always reserved, and the

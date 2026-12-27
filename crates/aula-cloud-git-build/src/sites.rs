@@ -134,9 +134,7 @@ fn read_mix(project: String, metadata: BuildBuilt, mut mixed: Mixed) -> Result<M
             let most = LARGEST / 1_000_000;
             return Err(refused(&format!("its clips and pictures have more than {most} MB")));
         }
-        let picture = mix
-            .thumbnail
-            .ok_or_else(|| Unbuilt::failed(format!("aula mix has no picture of {}", about.id)))?;
+        let picture = mix.thumbnail;
         let said = serde_json::to_vec(&snapshot).map_err(io::Error::from)?;
         // `speech::check` refuses a video whose first narrator is not a prebuilt voice, and `starts::check` one with no
         // start for a chapter.

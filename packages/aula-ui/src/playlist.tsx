@@ -3,14 +3,13 @@
 // when they do not fit. On a narrow screen the title is above the cards. A card has a 16:9 thumbnail,
 // the number of the video in its playlist, its title and its count of chapters. The component takes
 // the data and the links as props: no host state and no router. A host gives a still URL for each
-// video, or paints its own thumbnails through `renderThumbnail` (the player does: its build draws
-// each thumbnail and the render task paints it). A plain click on a video or on the title of a
+// video. A plain click on a video or on the title of a
 // playlist calls the host's callback when it gives one; a click with a key or another button is the
 // browser's.
 
 import { Button } from "@cloudflare/kumo";
 import { CaretLeftIcon, CaretRightIcon } from "@phosphor-icons/react";
-import { type MouseEvent, type ReactNode, type Ref, type RefCallback, type RefObject, useRef, useState } from "react";
+import { type MouseEvent, type ReactNode, type Ref, type RefObject, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 
 /** One video of a playlist, with its link and its still. */
@@ -59,9 +58,6 @@ export interface PlaylistsProps {
   readonly onPlay?: ((video: PlaylistVideo) => void) | null | undefined;
   /** Called on a plain click on a playlist title. */
   readonly onPlaylist?: ((playlist: PlaylistRow) => void) | null | undefined;
-  /** Paints the thumbnail of `video` in the 16:9 box, with the extra classes `className`. Without
-   * it, the box shows the image at `video.still`, when there is one. */
-  readonly renderThumbnail?: ((video: PlaylistVideo, className: string) => ReactNode) | null | undefined;
   /** What a card says under its count of chapters, for example a warning. */
   readonly renderNote?: ((video: PlaylistVideo) => ReactNode) | null | undefined;
   /** The menu of a playlist, or of its video `video`: a square button of 36 px. It is beside the title,
@@ -134,51 +130,31 @@ export function PlayLink({
   );
 }
 
-/** The thumbnail of the video: a 16:9 box of the colour of the player box. A host paints its
- * picture as the child (the player does: a canvas), or gives its still URL. A box with a still is
- * light, so a light still has no dark line at its round corners. An error shows its
- * text as the child. The box is `contain-strict`: a picture that comes or goes does not lay out the
- * row again. In Firefox, that layout snaps the row back to its last card and stops the scroll of an
- * arrow. */
-export function Thumbnail({
-  video,
-  className,
-  still,
-  boxRef,
-  children,
-}: {
-  readonly video: string;
-  readonly className?: string | null | undefined;
-  readonly still?: string | null | undefined;
-  readonly boxRef?: RefCallback<HTMLSpanElement> | null | undefined;
-  readonly children?: ReactNode | null | undefined;
-}) {
-  return (
-    <span
-      ref={boxRef}
-      className={`thumbnail block aspect-video overflow-hidden contain-strict ${still == null || still === "" ? "bg-stage" : "bg-page-hover"} ${className ?? ""}`}
-      data-video={video}
-    >
-      {children ??
-        (still == null || still === "" ? null : <img src={still} alt="" className="block size-full object-cover" />)}
-    </span>
-  );
-}
+/** The size of the picture of a thumbnail, in pixels: `aula build` draws it. */
+const [WIDTH, HEIGHT] = [960, 540];
 
-/** The thumbnail of a video of a list: the host paints it, or it is the still of the video. */
-export function VideoThumbnail({
-  video,
+/** The thumbnail of a video of a list: a 16:9 box with its picture, which the browser loads when the box comes near the
+ * view. A box with a picture is light, so a light picture has no dark line at its round corners. The box is
+ * `contain-strict`: a picture that comes does not lay out the row again. In Firefox, that layout snaps the row back to
+ * its last card and stops the scroll of an arrow. */
+export function Thumbnail({
+  video: { id, still },
   className,
-  renderThumbnail,
 }: {
   readonly video: PlaylistVideo;
   readonly className: string;
-  readonly renderThumbnail?: PlaylistsProps["renderThumbnail"] | null | undefined;
 }) {
-  return renderThumbnail == null ? (
-    <Thumbnail video={video.id} still={video.still} className={className} />
-  ) : (
-    renderThumbnail(video, className)
+  const none = still == null || still === "";
+  return (
+    <span
+      className={`thumbnail block aspect-video overflow-hidden contain-strict ${none ? "bg-stage" : "bg-page-hover"} ${className}`}
+      data-video={id}
+    >
+      {none ? null : (
+        // React sets `loading` before `src`: with the other order, a browser starts the load at once.
+        <img loading="lazy" src={still} alt="" width={WIDTH} height={HEIGHT} className="block size-full object-cover" />
+      )}
+    </span>
   );
 }
 
@@ -188,7 +164,6 @@ function Card({
   video,
   at,
   strings,
-  renderThumbnail,
   note,
   menu,
   onPlay,
@@ -198,7 +173,6 @@ function Card({
   readonly strings: PlaylistStrings;
   readonly note?: ReactNode | null | undefined;
   readonly menu?: ReactNode | null | undefined;
-  readonly renderThumbnail?: PlaylistsProps["renderThumbnail"] | null | undefined;
   readonly onPlay?: PlaylistsProps["onPlay"] | null | undefined;
 }) {
   const title = `${String(at + 1)}. ${video.title}`;
@@ -216,7 +190,7 @@ function Card({
               }
         }
       >
-        <VideoThumbnail video={video} className="rounded-lg" renderThumbnail={renderThumbnail} />
+        <Thumbnail video={video} className="rounded-lg" />
         <span className={`flex flex-col gap-aula-1 ${menu == null ? "" : "pr-10"}`}>
           <span className="title line-clamp-2 text-[14px] leading-title font-medium">{title}</span>
           <span className="text-meta text-page-fg-2">{sizeOf(video, strings)}</span>
@@ -271,7 +245,6 @@ function Row({
   strings,
   showTitle,
   headingLevel,
-  renderThumbnail,
   renderNote,
   renderMenu,
   onPlay,
@@ -281,7 +254,6 @@ function Row({
   readonly strings: PlaylistStrings;
   readonly showTitle: boolean;
   readonly headingLevel: 2 | 3;
-  readonly renderThumbnail?: PlaylistsProps["renderThumbnail"] | null | undefined;
   readonly renderNote?: PlaylistsProps["renderNote"] | null | undefined;
   readonly renderMenu?: PlaylistsProps["renderMenu"] | null | undefined;
   readonly onPlay?: PlaylistsProps["onPlay"] | null | undefined;
@@ -388,7 +360,6 @@ function Row({
               video={video}
               at={at}
               strings={strings}
-              renderThumbnail={renderThumbnail}
               note={renderNote?.(video)}
               menu={renderMenu?.(playlist, video)}
               onPlay={onPlay}
@@ -410,7 +381,6 @@ export function Playlists({
   headingLevel,
   onPlay,
   onPlaylist,
-  renderThumbnail,
   renderNote,
   renderMenu,
 }: PlaylistsProps) {
@@ -421,7 +391,6 @@ export function Playlists({
       strings={strings}
       showTitle={showPlaylistTitles !== false}
       headingLevel={headingLevel === 3 ? 3 : 2}
-      renderThumbnail={renderThumbnail}
       renderNote={renderNote}
       renderMenu={renderMenu}
       onPlay={onPlay}

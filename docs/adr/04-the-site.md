@@ -4,7 +4,8 @@
 
 - **Any static file server serves a site**, with no special header. There is no server of aula.
 - **Each route has an HTML page**, so a direct link works.
-- **The build makes no picture for the pages.** It saves the scene of each chapter and of each thumbnail. The browser draws the video, the article, the slides and the stills from these scenes, when it shows them. So all views show the same video.
+- **The browser draws the pages from saved scenes.** The build saves the scene of each chapter and of each thumbnail. The browser draws the video, the article, the slides and the stills from these scenes, when it shows them. So all views show the same video.
+- **The thumbnail in a list is a PNG file.** It is the one exception. A list shows many videos in small boxes, so one small picture is sharp enough. The browser then loads only the pictures near the view, and a list does not wait for the engine. The large box of the player draws the scene of the thumbnail, so it is sharp at each size.
 
 ## The command finds the errors
 

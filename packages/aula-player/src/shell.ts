@@ -81,7 +81,7 @@ export interface Shell {
   /** The player: `choose` plays the video that the viewer clicked, and `seek` plays from the
    * chapter, the block or the word that the viewer clicked. */
   playback: { choose(name: string): void; seek(seconds: number): void };
-  /** The stills of the paragraphs of the articles and the thumbnails of the lists (stills.ts). */
+  /** The stills of the paragraphs of the articles (stills.ts). */
   stills: () => Stills;
   /** The slides of the videos (slides.ts): their chapters and the live painting of the slide. */
   slides: () => Slides;
