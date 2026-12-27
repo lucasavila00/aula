@@ -87,7 +87,7 @@ impl Drop for Programs {
     }
 }
 
-/// Whether the run ended, and the processes of its jobs.
+/// Whether the run ended, and the processes of its native work.
 #[derive(Default)]
 pub struct Stop {
     ended: AtomicBool,
@@ -95,7 +95,7 @@ pub struct Stop {
 }
 
 impl Stop {
-    /// An error when the run ended: a job asks between two steps, and gives the error up. No code gets
+    /// An error when the run ended: native work asks between two steps, and gives the error up. No code gets
     /// it.
     pub fn check(&self) -> Result<(), Failure> {
         if self.ended.load(Ordering::Relaxed) {
@@ -159,7 +159,7 @@ impl Stop {
             let at = children.iter().position(|child| child.id() == id);
             at.map(|at| children.swap_remove(at))
         };
-        let mut child = child.expect("only this job takes its process");
+        let mut child = child.expect("only this call takes its process");
         let status = child.wait().map_err(|error| cannot_run(&error))?;
         fed?;
         let signal = status.signal().and_then(|signal| Signal::try_from(signal).ok());

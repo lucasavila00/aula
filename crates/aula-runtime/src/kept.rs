@@ -6,7 +6,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use crate::isolates::ISOLATE_MEMORY;
-use crate::jobs::{NO_WORK, Queue};
+use crate::nodes::{NO_WORK, Queue};
 use crate::times::Times;
 use crate::types::client::Open;
 use crate::voice::Models;

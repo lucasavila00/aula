@@ -1,6 +1,6 @@
 [package]
-name = "cached-jobs"
-description = "Runs the jobs of a program on its cores and in a fixed budget of memory, and keeps results in folders: each one is made one time, and the folders stay small."
+name = "cached-dag"
+description = "Runs the work of a program as a graph of nodes, on its cores and in a fixed budget of memory, and keeps results in folders: each one is made one time, and the folders stay small."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

@@ -1,7 +1,7 @@
-//! The jobs of aula: the native work that needs a core and memory. [`Job`] is the whole list, and each fact of a kind is a line
-//! of a `match` here. `cached-jobs` runs them.
+//! The nodes of the graph of a video: the native work that needs a core and memory. [`VideoNode`] is the whole list, and each fact
+//! of a kind is a line of a `match` here. `cached-dag` runs them, and its README says how to build a graph.
 //!
-//! To add a job, add a variant with its inputs, and then a line to each `match` that the compiler shows.
+//! To add a node, add a variant with its inputs, and then a line to each `match` that the compiler shows.
 
 use std::any::Any;
 use std::future::Future;
@@ -18,7 +18,7 @@ use aula_narration::script::{Cue, Lexicon, Part, VideoText};
 use aula_narration::speech::{SentenceSpeech, SentenceTime, SpokenSpeech};
 use aula_stage::music::Bed;
 use aula_stage::timeline::ChapterTimeline;
-use cached_jobs::{Error, TooLarge};
+use cached_dag::{Error, TooLarge};
 use futures_util::future::FutureExt;
 
 use crate::Files;
@@ -38,7 +38,7 @@ pub const NO_WORK: u64 = 360 << 20;
 pub const MORE: &str =
     "set a larger limits.maxMemoryGigabytes, or give the computer or the container more memory";
 
-/// What a job or a step makes. The first one here starts first: the checks, because a person waits for them, and then the
+/// What a `VideoNode` or a step makes. The first one here starts first: the checks, because a person waits for them, and then the
 /// last thing that a file needs, so that few pictures and sounds wait in memory.
 #[derive(Clone, Copy)]
 pub enum Layer {
@@ -57,11 +57,11 @@ pub enum Layer {
 }
 
 /// The queue of a process.
-pub type Queue = cached_jobs::Queue<Job>;
-/// Starts the jobs of a run.
-pub type Runner = cached_jobs::Runner<Job>;
+pub type Queue = cached_dag::Queue<VideoNode>;
+/// Runs each `VideoNode` of a run.
+pub type Runner = cached_dag::Runner<VideoNode>;
 
-/// The place of a job or a step in its run, in the order of the project. The comparison of two values is the whole rule.
+/// The place of a `VideoNode` or a step in its run, in the order of the project. The comparison of two values is the whole rule.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Place {
     pub video: usize,
@@ -70,8 +70,8 @@ pub struct Place {
     pub sentence: usize,
 }
 
-/// A job, with its inputs.
-pub enum Job {
+/// A node of the graph of a video, with its inputs.
+pub enum VideoNode {
     /// Reads a part of the script: the title or a chapter.
     ReadScript { text: Arc<VideoText>, part: usize, lexicon: Arc<Lexicon> },
     /// Predicts the time of a sentence.
@@ -108,8 +108,8 @@ pub enum Job {
     },
 }
 
-/// The result of a job.
-pub enum Done {
+/// The output of a [`VideoNode`].
+pub enum Output {
     Script(Part),
     Time(SentenceTime),
     Speech(Found<SentenceSpeech>),
@@ -122,7 +122,7 @@ pub enum Done {
     Video,
 }
 
-/// What the jobs of a run use, and what is the same for all of them.
+/// What each [`VideoNode`] of a run uses, and what is the same for all of them.
 pub struct Context {
     pub files: Arc<dyn Files>,
     /// What stops the ffmpeg of the run.
@@ -131,7 +131,7 @@ pub struct Context {
     pub of_project: Option<OfProject>,
 }
 
-/// What the jobs of a run with an open project use.
+/// What each [`VideoNode`] of a run with an open project uses.
 pub struct OfProject {
     pub project: Arc<Project>,
     pub voice: Arc<Voice>,
@@ -139,7 +139,9 @@ pub struct OfProject {
 
 impl Context {
     fn of_project(&self) -> Result<&OfProject, Failed> {
-        self.of_project.as_ref().ok_or_else(|| Failed::Isolate(defect(&"a job has no project")))
+        self.of_project
+            .as_ref()
+            .ok_or_else(|| Failed::Isolate(defect(&"a VideoNode has no project")))
     }
 
     fn voice(&self) -> Result<&Voice, Failed> {
@@ -147,10 +149,10 @@ impl Context {
     }
 }
 
-impl cached_jobs::Job for Job {
+impl cached_dag::Node for VideoNode {
     type Context = Context;
     type Place = Place;
-    type Done = Done;
+    type Output = Output;
     type Failed = Failed;
 
     fn name(&self) -> &'static str {
@@ -192,47 +194,47 @@ impl cached_jobs::Job for Job {
         }
     }
 
-    fn run(self, context: &Context) -> Result<Done, Failed> {
+    fn run(self, context: &Context) -> Result<Output, Failed> {
         Ok(match self {
             Self::ReadScript { text, part, lexicon } => {
                 let read = context.voice()?.reads(|reader| Ok(text.read(part, &lexicon, reader)));
-                Done::Script(read?)
+                Output::Script(read?)
             }
-            Self::Time { sentence } => Done::Time(context.voice()?.time(&sentence)?),
-            Self::Speak { sentence } => Done::Speech(context.voice()?.sentence(&sentence)?),
-            Self::Measure { sentence } => Done::Measured(context.voice()?.speech(&sentence)?),
+            Self::Time { sentence } => Output::Time(context.voice()?.time(&sentence)?),
+            Self::Speak { sentence } => Output::Speech(context.voice()?.sentence(&sentence)?),
+            Self::Measure { sentence } => Output::Measured(context.voice()?.speech(&sentence)?),
             Self::StoredTimes { voice, cues, chapter } => {
-                Done::Times(voice.times(chapter, &cues[chapter])?)
+                Output::Times(voice.times(chapter, &cues[chapter])?)
             }
             Self::Sheet { scene, out, page, guides } => {
                 let project = &context.of_project()?.project;
                 let sheet = Pictures { scene: &scene, out: &out, page, guides };
                 let stop = || context.stop.check();
                 pictures(&*context.files, sheet, |name| project.file(name), stop)?;
-                Done::Sheet
+                Output::Sheet
             }
             Self::Mix { bed, chapter, speech, index, count } => {
                 let sound = mixed(bed.as_deref(), &chapter, &speech, (index, count));
-                Done::Sound(sound.map_err(no_music)?)
+                Output::Sound(sound.map_err(no_music)?)
             }
             Self::SavedSound { folder, times, chapter } => {
-                Done::Sound(folder.sound(&times.chapters[chapter])?)
+                Output::Sound(folder.sound(&times.chapters[chapter])?)
             }
-            Self::Save(chapter) => Done::Saved(Box::new(chapter.save()?)),
+            Self::Save(chapter) => Output::Saved(Box::new(chapter.save()?)),
             Self::Probe { ffmpeg, file, picture } => {
-                Done::Clip(probe(ffmpeg, &context.stop, file, picture)?)
+                Output::Clip(probe(ffmpeg, &context.stop, file, picture)?)
             }
             Self::Render { ffmpeg, scene, chapter, format, did } => {
                 render(ffmpeg, &context.stop, &scene, &chapter, format, &*did)?;
-                Done::Video
+                Output::Video
             }
         })
     }
 }
 
-/// The error of a job that gave the result of another kind of job.
+/// The error of a [`VideoNode`] that gave the output of another kind.
 pub fn wrong_kind() -> Failed {
-    Failed::Isolate(defect(&"a job gave the result of another kind"))
+    Failed::Isolate(defect(&"a VideoNode gave the output of another kind"))
 }
 
 /// The bytes in GB, for a person.
@@ -276,7 +278,7 @@ mod tests {
     use crate::outside::new_runtime;
 
     #[test]
-    fn a_job_that_never_fits_and_a_panic_are_errors_of_aula() {
+    fn a_node_that_never_fits_and_a_panic_are_errors_of_aula() {
         let queue = Queue::new(8, 1 << 30, NO_WORK, 0);
         let error = queue.holds("a chapter at --resolution 2160", 1000 << 20);
         let error = too_large(&error.expect_err("it never fits"), "use less");

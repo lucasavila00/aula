@@ -1,5 +1,5 @@
 //! V8 in this process: its start, and the work that other threads give to the thread of an isolate (the end of an
-//! asynchronous WebAssembly compilation, the result of a job, the answer of a server).
+//! asynchronous WebAssembly compilation, the result of native work, the answer of a server).
 
 use std::collections::HashMap;
 use std::ffi::c_void;

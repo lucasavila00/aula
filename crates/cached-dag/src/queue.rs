@@ -1,9 +1,9 @@
-//! The queue of a process: which job starts next. Each job of each run takes a place first, and says how much memory it needs.
+//! The queue of a process: which node starts next. Each node of each run takes a place first, and says how much memory it needs.
 //! So the runs of a process together do no more at the same time than the computer has cores, and than the limit of the
 //! memory lets.
 //!
-//! The queue counts only the sizes that it gave to jobs and to workers, and their most is fixed. It never looks at what
-//! the process or the computer uses. Otherwise a job can wait with no end for memory that no job gives back.
+//! The queue counts only the sizes that it gave to nodes and to workers, and their most is fixed. It never looks at what
+//! the process or the computer uses. Otherwise a node can wait with no end for memory that no node gives back.
 
 use std::cell::Cell;
 use std::collections::BTreeMap;
@@ -13,27 +13,27 @@ use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 
 use tokio::sync::oneshot::{Receiver, Sender, channel};
 
-use crate::{Job, TooLarge};
+use crate::{Node, TooLarge};
 
 /// The places and the memory of a process.
 ///
 /// | The work | Its place | Its memory |
 /// | --- | --- | --- |
-/// | A job | From its start to its end | From its start to its end |
+/// | A node | From its start to its end | From its start to its end |
 /// | A step in a worker | From its start to its end | That of its worker, as long as the worker lives |
 ///
 /// A worker is a thread that keeps a value between its steps, for example an interpreter with its loaded code.
 ///
-/// The queue looks at the work that waits when a job or a step becomes ready and when one ends.
-pub struct Queue<J: Job> {
+/// The queue looks at the work that waits when a node or a step becomes ready and when one ends.
+pub struct Queue<N: Node> {
     places: usize,
     /// The most memory of the process.
     most_memory: u64,
-    /// The memory of the process with no job.
+    /// The memory of the process with no node.
     no_work: u64,
     /// The memory of a worker.
     worker: u64,
-    state: Mutex<State<J::Place>>,
+    state: Mutex<State<N::Place>>,
     /// `state` changed: for the threads of the workers.
     changed: Condvar,
     /// See [`Queue::shuffle`].
@@ -45,7 +45,7 @@ struct State<P> {
     runs: BTreeMap<u64, Of>,
     /// In the order of their arrival.
     waiting: Vec<Waiting<P>>,
-    /// The memory of the jobs that run and of the workers that live.
+    /// The memory of the nodes that run and of the workers that live.
     used: u64,
     /// The ticket of the work that starts next: it did not fit.
     next: Option<u64>,
@@ -73,29 +73,29 @@ struct Waiting<P> {
     layer: u8,
     place: P,
     need: Need,
-    /// Tells a job that it starts.
+    /// Tells a node that it starts.
     starts: Option<Sender<()>>,
 }
 
 #[derive(Clone, Copy)]
 enum Need {
-    /// A job with this memory.
+    /// A node with this memory.
     Memory(u64),
     /// A step: a worker of its run, or a new one.
     Step,
 }
 
-/// A job that waits to start, or that runs. The drop ends the wait, or gives its place and its memory back.
-pub(crate) struct Entry<J: Job> {
-    queue: Arc<Queue<J>>,
+/// A node that waits to start, or that runs. The drop ends the wait, or gives its place and its memory back.
+pub(crate) struct Entry<N: Node> {
+    queue: Arc<Queue<N>>,
     ticket: u64,
     run: u64,
     memory: u64,
 }
 
 /// A worker, with a place while it does a step. The drop gives both back.
-pub struct Worker<'a, J: Job> {
-    queue: &'a Queue<J>,
+pub struct Worker<'a, N: Node> {
+    queue: &'a Queue<N>,
     run: u64,
     works: Cell<bool>,
 }
@@ -123,9 +123,9 @@ impl<P> State<P> {
     }
 }
 
-impl<J: Job> Queue<J> {
-    /// `most_memory` is the most memory of the process, `no_work` is its memory with no job, and `worker` is the memory of a
-    /// worker. The budget of the jobs and the workers is `most_memory - no_work`.
+impl<N: Node> Queue<N> {
+    /// `most_memory` is the most memory of the process, `no_work` is its memory with no node, and `worker` is the memory of a
+    /// worker. The budget of the nodes and the workers is `most_memory - no_work`.
     #[must_use]
     pub fn new(places: usize, most_memory: u64, no_work: u64, worker: u64) -> Self {
         let state = State {
@@ -152,9 +152,9 @@ impl<J: Job> Queue<J> {
         self.shuffle.store(seed, Ordering::Relaxed);
     }
 
-    /// The turn of a job or a step among those of its run: the least one is next. `number` counts them in the order of their
+    /// The turn of a node or a step among those of its run: the least one is next. `number` counts them in the order of their
     /// arrival.
-    pub fn turn(&self, layer: u8, place: J::Place, number: u64) -> (u64, u8, J::Place, u64) {
+    pub fn turn(&self, layer: u8, place: N::Place, number: u64) -> (u64, u8, N::Place, u64) {
         let shuffled = match self.shuffle.load(Ordering::Relaxed) {
             0 => 0,
             seed => {
@@ -176,7 +176,7 @@ impl<J: Job> Queue<J> {
         self.most_memory
     }
 
-    /// The most memory of the jobs that run and of the workers that live, together.
+    /// The most memory of the nodes that run and of the workers that live, together.
     fn budget(&self) -> u64 {
         self.most_memory.saturating_sub(self.no_work)
     }
@@ -194,17 +194,17 @@ impl<J: Job> Queue<J> {
         Err(TooLarge { what, needs, most_memory: self.most_memory })
     }
 
-    fn state(&self) -> MutexGuard<'_, State<J::Place>> {
+    fn state(&self) -> MutexGuard<'_, State<N::Place>> {
         self.state.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    /// A job of the run `run` that needs `memory` is ready. The receiver gets a message when it starts.
+    /// A node of the run `run` that needs `memory` is ready: it has its inputs. The receiver gets a message when it starts.
     fn ready(
         self: &Arc<Self>,
         run: u64,
-        order: (u8, J::Place),
+        order: (u8, N::Place),
         memory: u64,
-    ) -> (Entry<J>, Receiver<()>) {
+    ) -> (Entry<N>, Receiver<()>) {
         let (starts, started) = channel();
         let mut state = self.state();
         let ticket = state.add(run, order, Need::Memory(memory), Some(starts));
@@ -212,16 +212,16 @@ impl<J: Job> Queue<J> {
         (Entry { queue: Arc::clone(self), ticket, run, memory }, started)
     }
 
-    /// Waits until `job` of the run `run` can start. An error when it never can.
+    /// Waits until `node` of the run `run` can start. An error when it never can.
     pub(crate) async fn enter(
         self: &Arc<Self>,
         run: u64,
-        place: J::Place,
-        job: &J,
-    ) -> Result<Entry<J>, TooLarge> {
-        let memory = job.memory();
-        self.holds(job.name(), memory)?;
-        let (entry, started) = self.ready(run, (job.layer(), place), memory);
+        place: N::Place,
+        node: &N,
+    ) -> Result<Entry<N>, TooLarge> {
+        let memory = node.memory();
+        self.holds(node.name(), memory)?;
+        let (entry, started) = self.ready(run, (node.layer(), place), memory);
         // The queue has the sender until then.
         let _ = started.await;
         Ok(entry)
@@ -229,7 +229,7 @@ impl<J: Job> Queue<J> {
 
     /// Adds a step of the run `run`. It starts in a worker of the run ([`Worker::next_step`]) or in a new one
     /// ([`Queue::new_worker`]).
-    pub fn add_step(&self, run: u64, layer: u8, place: J::Place) {
+    pub fn add_step(&self, run: u64, layer: u8, place: N::Place) {
         let mut state = self.state();
         state.add(run, (layer, place), Need::Step, None);
         self.look(&mut state);
@@ -237,8 +237,8 @@ impl<J: Job> Queue<J> {
 
     /// Waits until a step of the run `run` starts with a new worker. `None`: the run ended. `ended` says so, and it
     /// changes only before a call of `end_steps`.
-    pub fn new_worker(&self, run: u64, ended: impl Fn() -> bool) -> Option<Worker<'_, J>> {
-        let wait = |state: &mut State<J::Place>| state.of(run).fresh == 0 && !ended();
+    pub fn new_worker(&self, run: u64, ended: impl Fn() -> bool) -> Option<Worker<'_, N>> {
+        let wait = |state: &mut State<N::Place>| state.of(run).fresh == 0 && !ended();
         let mut state =
             self.changed.wait_while(self.state(), wait).unwrap_or_else(PoisonError::into_inner);
         let of = state.of(run);
@@ -261,7 +261,7 @@ impl<J: Job> Queue<J> {
     }
 
     /// Starts all the work that can start now.
-    fn look(&self, state: &mut State<J::Place>) {
+    fn look(&self, state: &mut State<N::Place>) {
         while let Some(at) = self.next(state) {
             self.start(state, at);
         }
@@ -270,7 +270,7 @@ impl<J: Job> Queue<J> {
     }
 
     /// The memory that `one` takes when it starts now.
-    fn takes(&self, state: &State<J::Place>, one: &Waiting<J::Place>) -> u64 {
+    fn takes(&self, state: &State<N::Place>, one: &Waiting<N::Place>) -> u64 {
         match one.need {
             Need::Memory(memory) => memory,
             Need::Step if state.runs.get(&one.run).is_some_and(|of| of.idle > 0) => 0,
@@ -284,10 +284,10 @@ impl<J: Job> Queue<J> {
     /// place waits for none. When the next one does not fit in the memory, it stays the next one, and the workers with
     /// no step end. Until it starts, only a run with no place starts something, and only while the run of the next one has
     /// a place. So all the memory comes free for the next one in the end, because all that runs has an end.
-    fn next(&self, state: &mut State<J::Place>) -> Option<usize> {
+    fn next(&self, state: &mut State<N::Place>) -> Option<usize> {
         let running: usize = state.runs.values().map(|of| of.places).sum();
         let fits = |one: &Waiting<_>| state.used + self.takes(state, one) <= self.budget();
-        let turn = |one: &Waiting<J::Place>| {
+        let turn = |one: &Waiting<N::Place>| {
             (state.places(one.run), self.turn(one.layer, one.place, one.ticket))
         };
         let waiting = || state.waiting.iter().enumerate();
@@ -311,7 +311,7 @@ impl<J: Job> Queue<J> {
         other
     }
 
-    fn start(&self, state: &mut State<J::Place>, at: usize) {
+    fn start(&self, state: &mut State<N::Place>, at: usize) {
         let takes = self.takes(state, &state.waiting[at]);
         let Waiting { ticket, run, need, starts, .. } = state.waiting.remove(at);
         state.next.take_if(|next| *next == ticket);
@@ -341,7 +341,7 @@ fn end_a_worker<P>(state: &mut State<P>) {
     }
 }
 
-impl<J: Job> Worker<'_, J> {
+impl<N: Node> Worker<'_, N> {
     /// The step ended. Waits for the next step of the run. `false`: the worker ends, because its run ended (as in
     /// [`Queue::new_worker`]) or because other work needs its memory.
     pub fn next_step(&self, ended: impl Fn() -> bool) -> bool {
@@ -359,7 +359,7 @@ impl<J: Job> Worker<'_, J> {
             of.idle += 1;
         }
         queue.look(&mut state);
-        let wait = |state: &mut State<J::Place>| {
+        let wait = |state: &mut State<N::Place>| {
             let of = state.of(*run);
             of.again == 0 && of.ending == 0 && !ended()
         };
@@ -378,7 +378,7 @@ impl<J: Job> Worker<'_, J> {
     }
 }
 
-impl<J: Job> Drop for Worker<'_, J> {
+impl<N: Node> Drop for Worker<'_, N> {
     fn drop(&mut self) {
         let mut state = self.queue.state();
         state.of(self.run).places -= usize::from(self.works.get());
@@ -387,7 +387,7 @@ impl<J: Job> Drop for Worker<'_, J> {
     }
 }
 
-impl<J: Job> Drop for Entry<J> {
+impl<N: Node> Drop for Entry<N> {
     fn drop(&mut self) {
         let mut state = self.queue.state();
         if let Some(at) = state.waiting.iter().position(|one| one.ticket == self.ticket) {
@@ -406,17 +406,17 @@ mod tests {
 
     use super::*;
 
-    /// A job with this memory. It does nothing.
+    /// A node with this memory. It does nothing.
     struct Size(u64);
 
-    impl Job for Size {
+    impl Node for Size {
         type Context = ();
         type Place = [u8; 2];
-        type Done = ();
+        type Output = ();
         type Failed = crate::Error;
 
         fn name(&self) -> &'static str {
-            "a job"
+            "a node"
         }
         fn layer(&self) -> u8 {
             0
@@ -431,7 +431,7 @@ mod tests {
 
     const FIRST: [u8; 2] = [0; 2];
     const ANY: (u8, [u8; 2]) = (0, FIRST);
-    /// The memory of the process with no job, and that of a worker.
+    /// The memory of the process with no node, and that of a worker.
     const NO_WORK: u64 = 360 * MB;
     const WORKER: u64 = 224 * MB;
     const MB: u64 = 1 << 20;
@@ -450,7 +450,7 @@ mod tests {
     }
 
     impl Tickets for Arc<Queue<Size>> {
-        /// A job of the run `run` becomes ready: its ticket.
+        /// A node of the run `run` becomes ready: its ticket.
         fn waits(&self, run: u64, memory: u64) -> u64 {
             let (place, _) = self.ready(run, ANY, memory);
             let ticket = place.ticket;
@@ -495,7 +495,7 @@ mod tests {
         assert_eq!(queue.state().used, 0);
     }
 
-    /// One place, and jobs that come in the wrong order. The order of a run is not that of another run.
+    /// One place, and nodes that come in the wrong order. The order of a run is not that of another run.
     #[test]
     fn a_run_starts_its_least_layer_then_its_least_place() {
         let queue = queue(40 * GB, 1);
@@ -520,9 +520,9 @@ mod tests {
         }
     }
 
-    /// The jobs of a run that run at the same time on 8 cores, by the memory of each one, with 4 GB for the process.
+    /// The nodes of a run that run at the same time on 8 cores, by the memory of each one, with 4 GB for the process.
     #[test]
-    fn the_size_of_the_jobs_and_the_memory_give_their_number() {
+    fn the_size_of_the_nodes_and_the_memory_give_their_number() {
         let count = |megabytes| {
             let queue = queue(4 * GB - NO_WORK, 8);
             for _ in 0..10 {
@@ -602,7 +602,7 @@ mod tests {
         assert_eq!(state.used, 0);
     }
 
-    /// Eight jobs of one run have all the places, and another run has none.
+    /// Eight nodes of one run have all the places, and another run has none.
     #[test]
     fn a_step_of_a_new_run_starts_when_all_places_are_taken() {
         let queue = queue(4 * GB, 8);

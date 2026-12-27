@@ -127,7 +127,7 @@ impl StepClock {
         *self.used() = None;
     }
 
-    /// The step waits for a job, for a person or for another program: its code does nothing then.
+    /// The step waits for native work, for a person or for another program: its code does nothing then.
     pub fn pause(&self) {
         if let Some(Used { before, since }) = &mut *self.used() {
             *before += since.take().map_or(Duration::ZERO, |since| since.elapsed());

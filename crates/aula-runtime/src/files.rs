@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, SystemTime};
 
-use cached_jobs::{LockFiles, take_lock};
+use cached_dag::{LockFiles, take_lock};
 use cap_std::ambient_authority;
 use cap_std::fs::Dir;
 
@@ -35,7 +35,7 @@ pub trait Files: Send + Sync {
     fn remove_file(&self, path: &Path) -> io::Result<()>;
     /// Removes the folder `path` and all that is in it.
     fn remove_folder(&self, path: &Path) -> io::Result<()>;
-    /// Sets the modified time of the file `path` to now when it is older than one day, so that the job that cleans the asset
+    /// Sets the modified time of the file `path` to now when it is older than one day, so that the cleaning of the asset
     /// cache keeps the file. It stays as it is when this process cannot change the file: that is no error.
     fn mark_used(&self, path: &Path) -> io::Result<()>;
     /// Moves `from` to `to`.
@@ -68,7 +68,7 @@ impl LockFiles for LockFilesOfRun {
     }
 }
 
-/// `files`, as `cached-jobs` uses them.
+/// `files`, as `cached-dag` uses them.
 pub fn lock_files(files: &Arc<dyn Files>) -> Arc<dyn LockFiles> {
     Arc::new(LockFilesOfRun(Arc::clone(files)))
 }
@@ -94,7 +94,7 @@ impl Kind {
     }
 }
 
-/// A modified time of the last day says enough: the job that cleans the asset cache keeps a file for 2 days after its last
+/// A modified time of the last day says enough: the cleaning of the asset cache keeps a file for 2 days after its last
 /// use. A look at a time costs less than a new time.
 const DAY: Duration = Duration::from_secs(24 * 60 * 60);
 
@@ -333,7 +333,7 @@ impl Files for Folders {
 
 #[cfg(test)]
 mod tests {
-    use cached_jobs::{Claim, claim};
+    use cached_dag::{Claim, claim};
 
     use super::*;
 

@@ -14,7 +14,7 @@ use aula_contract::NarrationLanguage;
 use aula_diagnostic::Diagnostic;
 use aula_narration::captions::CaptionedVideo;
 use aula_stage::music;
-use cached_jobs::in_order;
+use cached_dag::in_order;
 use futures_util::future::LocalBoxFuture;
 
 use crate::Files;
@@ -22,8 +22,8 @@ use crate::chapters::Failed;
 use crate::draw::{Encoder, Scene, clip, clip_memory, make_folder, write};
 use crate::ffmpeg::{Ran, Stop};
 use crate::host::{Failure, remove};
-use crate::jobs::{Done, Job, MORE, Place, Runner, too_large, wrong_kind};
 use crate::kept::Kept;
+use crate::nodes::{MORE, Output, Place, Runner, VideoNode, too_large, wrong_kind};
 
 /// The arguments of an ffmpeg that writes only errors, and asks nothing.
 const QUIET: [&str; 5] = ["-hide_banner", "-loglevel", "error", "-nostdin", "-y"];
@@ -189,9 +189,9 @@ impl Mp4<'_> {
         let clips =
             in_order(film.clips.into_iter().enumerate().map(async |(at, (file, picture))| {
                 let place = Place { sentence: at, ..Place::default() };
-                let job = Job::Probe { ffmpeg: ffmpeg.with(&[]).await?, file, picture };
-                match runner.run(place, job).await? {
-                    Done::Clip(clip) => Ok(clip),
+                let node = VideoNode::Probe { ffmpeg: ffmpeg.with(&[]).await?, file, picture };
+                match runner.run(place, node).await? {
+                    Output::Clip(clip) => Ok(clip),
                     _ => Err(wrong_kind()),
                 }
             }));
@@ -218,8 +218,8 @@ impl Mp4<'_> {
             command.args(&chapter.ffmpeg);
             let (scene, did) = (Arc::clone(scene), Arc::clone(did));
             let place = Place { chapter: at, ..Place::default() };
-            let job = Job::Render { ffmpeg: command, scene, chapter, format, did };
-            runner.run(place, job).await
+            let node = VideoNode::Render { ffmpeg: command, scene, chapter, format, did };
+            runner.run(place, node).await
         });
         // The other programs end before the work folder goes.
         in_order(videos).await.inspect_err(|_| ffmpeg.stop.end())?;

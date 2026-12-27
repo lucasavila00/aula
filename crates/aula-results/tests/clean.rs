@@ -1,11 +1,11 @@
-//! The job that cleans the folders of aula.
+//! The cleaning of the folders of aula.
 
 use std::fs::{self, File};
 use std::path::Path;
 use std::time::{Duration, SystemTime};
 
 use aula_results::{BUILT_IN, folders};
-use cached_jobs::{Disk, clean};
+use cached_dag::{Disk, clean};
 
 const DAY: Duration = Duration::from_secs(24 * 60 * 60);
 

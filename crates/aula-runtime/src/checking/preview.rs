@@ -13,13 +13,13 @@ use aula_diagnostic::{Diagnostic, report};
 use aula_narration::chapters::{ChaptersToCheck, DrawKeeps};
 use aula_site::paths::resolve;
 use aula_stage::ChapterText;
-use cached_jobs::in_order;
+use cached_dag::in_order;
 
 use super::Checking;
 use crate::chapters::{Checked, Failed, Steps, checked, is_error, of_json};
 use crate::draw::{Scene, make_folder, write};
 use crate::host::remove;
-use crate::jobs::{Job, Layer, Place};
+use crate::nodes::{Layer, Place, VideoNode};
 
 /// The end of the command after the errors of the thumbnail.
 fn stopped(problems: Vec<Diagnostic>) -> CheckEnd {
@@ -101,25 +101,26 @@ impl Checking {
         }
         let mut written = Vec::new();
         if passes.timed {
-            let jobs =
+            let previews =
                 preview_jobs(&plan.targets, &loaded.names, |chapter| texts.get(&chapter).cloned())?;
             self.may_change().await?;
             let mut pages = Vec::new();
-            for job in &jobs {
-                let folder = resolve(&out, &job.folder);
+            for preview in &previews {
+                let folder = resolve(&out, &preview.folder);
                 remove(&*self.files, Path::new(&folder))?;
-                let Some((timeline, scene)) = scenes.get(&job.chapter) else { continue };
-                let sheets = preview_sheets(timeline, job.cue);
+                let Some((timeline, scene)) = scenes.get(&preview.chapter) else { continue };
+                let sheets = preview_sheets(timeline, preview.cue);
                 if !sheets.is_empty() {
                     written.push(sheets_line(&folder, &sheets));
                 }
                 pages.extend(sheets.into_iter().map(|page| (scene, folder.clone(), page)));
             }
             let guides = !command.no_guides;
-            // One job for each contact sheet, so that each thread that draws has work.
+            // One `VideoNode` for each contact sheet, so that each thread that draws has work.
             let draws = pages.into_iter().enumerate().map(|(at, (scene, out, page))| {
                 let place = Place { chapter: at, ..Place::default() };
-                self.runner.run(place, Job::Sheet { scene: Arc::clone(scene), out, page, guides })
+                self.runner
+                    .run(place, VideoNode::Sheet { scene: Arc::clone(scene), out, page, guides })
             });
             in_order(draws).await?;
             if with_thumbnail {

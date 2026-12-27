@@ -22,6 +22,7 @@ use aula_site::{HostedFile, catalog, hosted_file, stems};
 use aula_stage::mix::{ChapterMix, Part, Sound, join};
 use aula_stage::music::{self, Bed, Ducks, Mix};
 use aula_stage::timeline::{ChapterTimeline, Timed, sounds};
+use cached_dag::in_order;
 use futures_util::future::FutureExt;
 
 use super::saving::StoredVoice;
@@ -32,11 +33,10 @@ use crate::draw::Scene;
 use crate::ffmpeg::cannot_run;
 use crate::host::{Failure, read};
 use crate::hosted;
-use crate::jobs::{Done, Job, Layer, Place, wrong_kind};
 use crate::mp4::{Did, Ffmpeg, Film, Made, Mp4, WorkFolder, holds_clip};
+use crate::nodes::{Layer, Output, Place, VideoNode, wrong_kind};
 use crate::run::State;
 use crate::speech_server::SpeechServer;
-use cached_jobs::in_order;
 
 /// An error of the music.
 pub fn no_music(message: String) -> Failed {
@@ -313,9 +313,9 @@ impl Checking {
                 let (bed, speech) = (bed.clone(), Arc::clone(own));
                 let chapter = timeline.chapter.clone();
                 let place = Place { chapter: index, ..Place::default() };
-                let job = Job::Mix { bed, chapter, speech, index, count };
-                match self.runner.run(place, job).await? {
-                    Done::Sound(sound) => Ok(sound),
+                let node = VideoNode::Mix { bed, chapter, speech, index, count };
+                match self.runner.run(place, node).await? {
+                    Output::Sound(sound) => Ok(sound),
                     _ => Err(wrong_kind()),
                 }
             },

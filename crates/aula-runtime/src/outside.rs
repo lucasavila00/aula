@@ -7,7 +7,7 @@ use std::panic::resume_unwind;
 use std::pin::pin;
 use std::sync::{Arc, Mutex, PoisonError, mpsc};
 
-use cached_jobs::joined;
+use cached_dag::joined;
 use futures_util::future::{BoxFuture, Either, FutureExt, select};
 use rustls::RootCertStore;
 use tokio::runtime::{self, Runtime};

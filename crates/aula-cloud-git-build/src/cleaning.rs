@@ -4,7 +4,7 @@ use std::sync::Arc;
 use std::time::{Duration, SystemTime};
 
 use aula_results::folders;
-use cached_jobs::{Disk, clean};
+use cached_dag::{Disk, clean};
 use tokio::task::{JoinHandle, spawn_blocking};
 use tokio::time::sleep;
 

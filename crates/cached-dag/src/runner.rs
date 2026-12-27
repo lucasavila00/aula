@@ -1,7 +1,7 @@
-//! The jobs of a run: each job is one future, and what a job takes is an `await` of another one. The jobs run on other
+//! The nodes of a run. The output of a node that another node needs is an `await` before it. The nodes run on other
 //! threads, when the queue of the process has a place for them.
 //!
-//! The end of a run drops its future. The jobs that wait then never start, and the jobs that run end: each has its place and
+//! The end of a run drops its future. The nodes that wait then never start, and the nodes that run end: each has its place and
 //! its memory until then.
 
 use std::any::Any;
@@ -16,46 +16,46 @@ use futures_util::future::{Either, select};
 use futures_util::stream::{FuturesOrdered, StreamExt};
 use tokio::task::{JoinHandle, spawn_blocking};
 
-use crate::{Error, Job, Queue};
+use crate::{Error, Node, Queue};
 
-/// Starts the jobs of one run.
-pub struct Runner<J: Job> {
-    queue: Arc<Queue<J>>,
+/// Runs the nodes of one run.
+pub struct Runner<N: Node> {
+    queue: Arc<Queue<N>>,
     run: u64,
-    context: Arc<J::Context>,
+    context: Arc<N::Context>,
 }
 
-// `derive` needs a job that is `Clone`.
-impl<J: Job> Clone for Runner<J> {
+// `derive` needs a node that is `Clone`.
+impl<N: Node> Clone for Runner<N> {
     fn clone(&self) -> Self {
         let (queue, context) = (Arc::clone(&self.queue), Arc::clone(&self.context));
         Self { queue, run: self.run, context }
     }
 }
 
-impl<J: Job> Runner<J> {
-    /// That of the run `run`, a number that no other run of `queue` has. Each job of the run gets `context`.
+impl<N: Node> Runner<N> {
+    /// That of the run `run`, a number that no other run of `queue` has. Each node of the run gets `context`.
     #[must_use]
-    pub fn new(queue: &Arc<Queue<J>>, run: u64, context: J::Context) -> Self {
+    pub fn new(queue: &Arc<Queue<N>>, run: u64, context: N::Context) -> Self {
         Self { queue: Arc::clone(queue), run, context: Arc::new(context) }
     }
 
-    /// Does `job` on a thread of its own, when the queue lets it start. `place` is its place among the jobs of its layer.
+    /// Runs `node` on a thread of its own, when the queue lets it start. `place` is its place among the nodes of its layer.
     ///
-    /// The job has no place and no memory before this call. So all that it waits for, such as a download or the result of
-    /// another job, is an `await` before the call.
+    /// The node is ready: it has all its inputs, so it goes into the queue now. All that it depends on, such as a download or the
+    /// output of another node, is an `await` before this call, with no place and no memory.
     ///
     /// # Errors
     ///
-    /// The job failed or panicked, or its memory is more than the budget of the queue.
-    pub async fn run(&self, place: J::Place, job: J) -> Result<J::Done, J::Failed> {
-        let entry = self.queue.enter(self.run, place, &job).await.map_err(Error::TooLarge)?;
+    /// The node failed or panicked, or its memory is more than the budget of the queue.
+    pub async fn run(&self, place: N::Place, node: N) -> Result<N::Output, N::Failed> {
+        let entry = self.queue.enter(self.run, place, &node).await.map_err(Error::TooLarge)?;
         let context = Arc::clone(&self.context);
         let made = joined(spawn_blocking(move || {
-            let made = catch_unwind(AssertUnwindSafe(|| job.run(&context)));
+            let made = catch_unwind(AssertUnwindSafe(|| node.run(&context)));
             (made.unwrap_or_else(|panic| Err(Error::Panic(panic).into())), entry)
         }));
-        // The place comes back here, on the thread of the futures: no job starts between an error and `in_order`.
+        // The place comes back here, on the thread of the futures: no node starts between an error and `in_order`.
         let (made, _entry) = made.await.unwrap_or_else(|panic| resume_unwind(panic));
         made
     }
@@ -140,13 +140,13 @@ mod tests {
 
     use super::*;
 
-    /// A job of a test: a closure. A real program has an enum.
+    /// A node of a test: a closure. A real program has an enum.
     struct Work(Box<dyn FnOnce() -> Result<(), String> + Send>);
 
-    impl Job for Work {
+    impl Node for Work {
         type Context = ();
         type Place = ();
-        type Done = ();
+        type Output = ();
         type Failed = String;
 
         fn name(&self) -> &'static str {
@@ -217,21 +217,21 @@ mod tests {
         ends("the end of the next work", async {
             let first = {
                 let log = log.clone();
-                let job = work(move || {
+                let node = work(move || {
                     let _ = starts.send(());
                     end.recv_timeout(MOST).expect("the test ends the first work");
                     log.add("the first work ends");
                     Ok(())
                 });
-                runner.run((), job)
+                runner.run((), node)
             };
             let waits = || {
                 let log = log.clone();
-                let job = work(move || {
+                let node = work(move || {
                     log.add("work that waited starts");
                     Ok(())
                 });
-                runner.run((), job)
+                runner.run((), node)
             };
             let command =
                 in_order([first.boxed_local(), waits().boxed_local(), waits().boxed_local()]);
@@ -241,11 +241,11 @@ mod tests {
             drop(stopped);
             let next = {
                 let log = log.clone();
-                let job = work(move || {
+                let node = work(move || {
                     log.add("the next work starts");
                     Ok(())
                 });
-                runner.run((), job)
+                runner.run((), node)
             };
             let first_ends = async {
                 assert_eq!(log.take(), [""; 0]);
@@ -268,7 +268,7 @@ mod tests {
             let (runner, log) = (&runner, log.clone());
             let (fails, failed) = (fails.clone(), failed.take());
             async move {
-                let job = work(move || match chapter {
+                let node = work(move || match chapter {
                     1 => {
                         let failed = failed.expect("the chapter 1 has it");
                         failed.recv_timeout(MOST).expect("the chapter 3 fails");
@@ -284,7 +284,7 @@ mod tests {
                         Ok(())
                     }
                 });
-                let made = runner.run((), job).await;
+                let made = runner.run((), node).await;
                 if chapter == 3 {
                     fails.send(()).expect("the chapter 1 waits");
                 }

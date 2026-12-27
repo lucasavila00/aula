@@ -1,26 +1,38 @@
-//! Runs the jobs of a program, and keeps results in folders.
+//! Runs the work of a program as a graph of nodes (a DAG), and keeps results in folders.
 //!
 //! The crate does three things:
 //!
-//! - It starts each job when a core and the memory for it are free (`Runner`).
+//! - It runs each node when a core and the memory for it are free (`Runner`).
 //! - Each kept result is made one time, also when two programs need it at the same moment (`claim`).
 //! - The folders of the results stay small: `clean` removes the results that nobody uses.
 //!
-//! It knows nothing of the program that uses it. The program gives the list of its jobs, the path of each result, and the limit of
-//! each folder.
+//! It knows nothing of the program that uses it. The program gives the list of its nodes, the path of each result, and the limit
+//! of each folder.
 //!
-//! # The jobs
+//! # The graph
 //!
-//! The jobs of a program are one enum. Each kind of job is a variant, and its fields are its inputs. The program implements the
-//! trait `Job` one time, for this enum. Each function is a `match`:
+//! | Word | What it is | In the code |
+//! | --- | --- | --- |
+//! | Node | One piece of work, with its inputs and its output. | A value of the enum, and one call of `runner.run` |
+//! | Edge, or dependency | The output of a node is in the inputs of another node. | An `await` |
+//! | Graph | All the nodes and their edges. | The async function that awaits the nodes |
+//! | Ready | A node has all its inputs. Only then it goes into the queue. | The call of `runner.run` |
+//!
+//! **The graph has no cycle.** A node must have its inputs before it exists, so it can depend only on nodes that ended. This is
+//! the reason that there is no deadlock between nodes: a node that has a core and memory never waits for another node.
+//!
+//! ## The nodes
+//!
+//! The nodes of a program are one enum. Each kind of node is a variant, and its fields are its inputs. The program implements the
+//! trait `Node` one time, for this enum. Each function is a `match`:
 //!
 //! ```rust,ignore
-//! enum Job {
+//! enum PictureNode {
 //!     Decode { file: PathBuf },
 //!     Resize { picture: Arc<Picture>, width: u32 },
 //! }
 //!
-//! impl cached_jobs::Job for Job {
+//! impl cached_dag::Node for PictureNode {
 //!     // …the types, and `name` and `layer`
 //!
 //!     fn memory(&self) -> u64 {
@@ -30,10 +42,10 @@
 //!         }
 //!     }
 //!
-//!     fn run(self, context: &Context) -> Result<Done, Failed> {
+//!     fn run(self, context: &Context) -> Result<Output, Failed> {
 //!         match self {
-//!             Self::Decode { file } => Ok(Done::Picture(decode(&context.files, &file)?)),
-//!             Self::Resize { picture, width } => Ok(Done::Picture(resize(&picture, width)?)),
+//!             Self::Decode { file } => Ok(Output::Picture(decode(&context.files, &file)?)),
+//!             Self::Resize { picture, width } => Ok(Output::Picture(resize(&picture, width)?)),
 //!         }
 //!     }
 //! }
@@ -41,40 +53,44 @@
 //!
 //! | Rule | Why |
 //! | --- | --- |
-//! | `run` of a job blocks. Only the call `runner.run(place, job).await` is async. | The work is plain code, on a thread of its own. |
-//! | A job gets all its inputs in its variant. It waits for no other job, and it gets no runner. | A job that runs has a core and memory. The job that it waits for can need them, and then no one moves. |
-//! | `Context` has only what does not change the result, for example a loaded model. | A reader sees in the variant all that the result comes from. |
-//! | `memory` is a fixed number for the inputs, above the largest measured peak. | The jobs share a fixed budget. A number from the memory that is free now can make a job wait with no end. |
+//! | `run` of a node blocks. Only the call `runner.run(place, node).await` is async. | The work is plain code, on a thread of its own. |
+//! | A node gets all its inputs in its variant. It waits for no other node, and it gets no runner. | A node that runs has a core and memory. The node that it waits for can need them, and then no one moves. |
+//! | `Context` has only what does not change the output, for example a loaded model. | A reader sees in the variant all that the output comes from. |
+//! | `memory` is a fixed number for the inputs, above the largest measured peak. | The nodes share a fixed budget. A number from the memory that is free now can make a node wait with no end. |
 //! | The caller gives no memory and no layer. | Two callers can then not give two sizes for the same work. |
-//! | A job ends by itself. | Until then it has its core and its memory. |
+//! | A node ends by itself. | Until then it has its core and its memory. |
 //! | A process has one `Queue`, and each command has one `Runner`. | Two queues count the memory two times. |
 //!
-//! A job that is larger than the whole budget is the error `TooLarge`, at once. Each other job starts in the end.
+//! A node that is larger than the whole budget is the error `TooLarge`, at once. Each other node that is ready starts in the end.
 //!
 //! ## How to build a graph
 //!
-//! A graph is plain code. A job is a node, and an `await` before its call is an edge:
+//! A graph is plain code. Await the output of each node that the next node depends on, and then make the next node:
 //!
 //! ```rust,ignore
-//! async fn thumbnail(runner: &Runner<Job>, place: usize, file: PathBuf) -> Result<Picture, Failed> {
-//!     let picture = Arc::new(open(runner.run(place, Job::Decode { file }).await?)?);
-//!     open(runner.run(place, Job::Resize { picture, width: 320 }).await?)
+//! async fn thumbnail(runner: &Runner<PictureNode>, place: usize, file: PathBuf) -> Result<Picture, Failed> {
+//!     let picture = open(runner.run(place, PictureNode::Decode { file }).await?)?;
+//!     // The edge: the output of `Decode` is an input of `Resize`.
+//!     let picture = Arc::new(picture);
+//!     open(runner.run(place, PictureNode::Resize { picture, width: 320 }).await?)
 //! }
 //!
 //! let all = files.into_iter().enumerate().map(|(place, file)| thumbnail(&runner, place, file));
 //! let thumbnails = in_order(all).await?;
 //! ```
 //!
-//! - `open` is a small function of the program: a `match` that takes the picture out of `Done`.
-//! - `in_order` does many works at the same time. Its error is the first one in the order of the list, so it is the same in each run.
-//! - `both` does two different works at the same time.
-//! - When more jobs wait than can run, the least `layer` starts first, and then the least `place`. Give the last step of a file the
-//!   least layer: then few results wait in memory.
-//! - To stop a command, drop its future. No job that waits starts, and a job that runs keeps its core and its memory until its end.
+//! - `open` is a small function of the program: a `match` that takes the picture out of `Output`.
+//! - `in_order` runs many parts of the graph that do not depend on each other. Its error is the first one in the order of the list,
+//!   so it is the same in each run.
+//! - `both` runs two different parts at the same time.
+//! - When more nodes are ready than can run, the least `layer` starts first, and then the least `place`. Give the last node of a
+//!   file the least layer: then few outputs wait in memory.
+//! - To stop a command, drop its future. No node that waits starts, and a node that runs keeps its core and its memory until its
+//!   end.
 //!
-//! ## How to add a job
+//! ## How to add a node
 //!
-//! 1. Add a variant with its inputs, and a variant of the results when no other one fits.
+//! 1. Add a variant with its inputs, and a variant of the outputs when no other one fits.
 //! 2. Add a line to each `match` that the compiler shows.
 //! 3. Measure the largest memory of the work alone, and give a number above it in `memory`.
 //!
@@ -82,9 +98,9 @@
 //!
 //! | Never | Why |
 //! | --- | --- |
-//! | Wait in `run` for another job, for the network or with `block_on` | The job keeps a core and memory that others need. |
+//! | Wait in `run` for another node, for the network or with `block_on` | It is an edge that the graph does not have. The node keeps a core and memory that others need. |
 //! | Give a `memory` below the peak | The system can end the program when the memory is full. |
-//! | Try a job again when it fails | It hides a defect. |
+//! | Try a node again when it fails | It hides a defect. |
 //!
 //! # A result is made one time
 //!
@@ -161,24 +177,24 @@ pub use lock::{Claim, LockFiles, Making, claim, free, take_lock};
 pub use queue::{Queue, Worker};
 pub use runner::{Runner, both, in_order, joined};
 
-/// The jobs of a program: one enum implements it, with a `match` in each function.
-pub trait Job: Sized + Send + 'static {
-    /// What the jobs use and what does not change their results: a loaded model, the path of a program.
+/// The nodes of a program: one enum implements it, with a `match` in each function.
+pub trait Node: Sized + Send + 'static {
+    /// What the nodes use and what does not change their outputs: a loaded model, the path of a program.
     type Context: Send + Sync + 'static;
-    /// The place of a job in its run. The least one of a layer starts first.
+    /// The place of a node in its run. The least one of a layer starts first.
     type Place: Ord + Copy + Send + 'static;
-    /// The results: an enum too, with one variant for each kind of result.
-    type Done: Send + 'static;
-    /// Why there is no result.
+    /// The outputs: an enum too, with one variant for each kind of output.
+    type Output: Send + 'static;
+    /// Why there is no output.
     type Failed: From<Error> + Send + 'static;
 
-    /// What the job makes, for the error of one that is too large.
+    /// What the node makes, for the error of one that is too large.
     fn name(&self) -> &'static str;
 
-    /// The jobs of the least layer start first.
+    /// The nodes of the least layer start first.
     fn layer(&self) -> u8;
 
-    /// The most memory of the job, in bytes: a fixed number for its inputs.
+    /// The most memory of the node, in bytes: a fixed number for its inputs.
     fn memory(&self) -> u64;
 
     /// Does the work. It blocks until the end.
@@ -186,10 +202,10 @@ pub trait Job: Sized + Send + 'static {
     /// # Errors
     ///
     /// The work failed.
-    fn run(self, context: &Self::Context) -> Result<Self::Done, Self::Failed>;
+    fn run(self, context: &Self::Context) -> Result<Self::Output, Self::Failed>;
 }
 
-/// Why a job has no result, when the reason is not one of its own.
+/// Why a node has no output, when the reason is not one of its own.
 #[derive(Debug)]
 pub enum Error {
     /// It never started.
@@ -198,12 +214,12 @@ pub enum Error {
     Panic(Box<dyn Any + Send>),
 }
 
-/// A job that needs more memory than the process can ever give it.
+/// A node that needs more memory than the process can ever give it.
 #[derive(Debug)]
 pub struct TooLarge {
-    /// The name of the job.
+    /// The name of the node.
     pub what: String,
-    /// The memory of the process with only this job, in bytes.
+    /// The memory of the process with only this node, in bytes.
     pub needs: u64,
     /// The most memory of the process, in bytes.
     pub most_memory: u64,

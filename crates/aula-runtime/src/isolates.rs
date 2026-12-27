@@ -1,5 +1,5 @@
 //! The other isolates of a run: each one is on its own thread, and does the steps of the chapters. The queue of the process
-//! says when a step starts, and whether it gets a new isolate (`cached_jobs::Queue`).
+//! says when a step starts, and whether it gets a new isolate (`cached_dag::Queue`).
 //!
 //! An isolate calls `serve(declared, host)` of the same module as the run, which gives a function, and calls that function for each
 //! step. A step is JSON. Its answer is JSON too, with a list of files.
@@ -18,10 +18,10 @@ use aula_command::BuildStep;
 use tokio::sync::oneshot::{Sender, channel};
 
 use crate::host::serve;
-use crate::jobs::{Job, Layer, Place, defect};
 use crate::kept::Kept;
 use crate::limits::Own;
 use crate::modules::Modules;
+use crate::nodes::{Layer, Place, VideoNode, defect};
 use crate::outside::received;
 use crate::project::Project;
 use crate::run::{Printed, Start, State, ended, in_isolate, load, string, text_of};
@@ -232,7 +232,7 @@ impl Pool {
     /// Does steps in `isolate`. `open` has who waits for the step that runs.
     fn serve(
         &self,
-        isolate: &cached_jobs::Worker<'_, Job>,
+        isolate: &cached_dag::Worker<'_, VideoNode>,
         open: &Cell<Option<Sender<Got>>>,
     ) -> Result<(), RunError> {
         let Some(Task { step, answer, .. }) = self.next() else { return Ok(()) };

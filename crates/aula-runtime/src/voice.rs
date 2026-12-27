@@ -24,7 +24,7 @@ use aula_site::text_models::text_model;
 use aula_site::{HostedFile, hosted_file};
 use aula_voice_g2p::neural::NeuralG2p;
 use aula_voice_tts::{Engine, Options, SAMPLE_RATE};
-use cached_jobs::{Claim, claim, free, in_order};
+use cached_dag::{Claim, claim, free, in_order};
 use serde::Deserialize;
 use tokio::sync::Semaphore;
 
@@ -32,8 +32,8 @@ use crate::chapters::Failed;
 use crate::files::lock_files;
 use crate::host::{Failure, read};
 use crate::hosted::{self, Arrival, get_alone};
-use crate::jobs::{Context, Done, Job, OfProject, Place, Runner, wrong_kind};
 use crate::kept::Kept;
+use crate::nodes::{Context, OfProject, Output, Place, Runner, VideoNode, wrong_kind};
 use crate::project::Project;
 use crate::run::State;
 use crate::{Files, Host};
@@ -329,18 +329,18 @@ impl Narrator {
         })
     }
 
-    /// Does `job`, which reads a part of the script.
-    async fn part(&self, place: Place, job: Job) -> Result<Part, Failed> {
-        match self.runner.run(place, job).await? {
-            Done::Script(part) => Ok(part),
+    /// Runs `node`, which reads a part of the script.
+    async fn part(&self, place: Place, node: VideoNode) -> Result<Part, Failed> {
+        match self.runner.run(place, node).await? {
+            Output::Script(part) => Ok(part),
             _ => Err(wrong_kind()),
         }
     }
 
     /// The predicted time of `sentence`.
     async fn time(&self, place: Place, sentence: SpokenSentence) -> Result<SentenceTime, Failed> {
-        match self.runner.run(place, Job::Time { sentence }).await? {
-            Done::Time(time) => Ok(time),
+        match self.runner.run(place, VideoNode::Time { sentence }).await? {
+            Output::Time(time) => Ok(time),
             _ => Err(wrong_kind()),
         }
     }
@@ -351,8 +351,8 @@ impl Narrator {
         place: Place,
         sentence: SpokenSentence,
     ) -> Result<SpokenSpeech, Failed> {
-        match self.runner.run(place, Job::Measure { sentence }).await? {
-            Done::Measured(speech) => Ok(speech),
+        match self.runner.run(place, VideoNode::Measure { sentence }).await? {
+            Output::Measured(speech) => Ok(speech),
             _ => Err(wrong_kind()),
         }
     }
@@ -363,7 +363,10 @@ impl Narrator {
         let lexicon = Arc::new(Lexicon::default());
         let read = |part| {
             let (text, lexicon) = (Arc::clone(text), Arc::clone(&lexicon));
-            self.part(Place { chapter: part, ..place }, Job::ReadScript { text, part, lexicon })
+            self.part(
+                Place { chapter: part, ..place },
+                VideoNode::ReadScript { text, part, lexicon },
+            )
         };
         let parts = in_order((0..text.parts()).map(read)).await?;
         Ok(text.script(parts, &lexicon, FrontEnd::of(self.voice.language)))
@@ -385,9 +388,9 @@ impl Narrator {
         self.ready().await?;
         let path = self.voice.cache().speech(sentence);
         loop {
-            match self.runner.run(place, Job::Speak { sentence: sentence.clone() }).await? {
-                Done::Speech(Found::Here(speech)) => return Ok(speech),
-                Done::Speech(Found::Taken) => {
+            match self.runner.run(place, VideoNode::Speak { sentence: sentence.clone() }).await? {
+                Output::Speech(Found::Here(speech)) => return Ok(speech),
+                Output::Speech(Found::Taken) => {
                     free(&lock_files(&self.voice.files), &path).await.map_err(Failure::from)?
                 }
                 _ => return Err(wrong_kind()),
