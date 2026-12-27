@@ -29,10 +29,10 @@ export async function hostPage(paths: HostPaths): Promise<{ list: SiteList; html
   const [, before = "", json = "", after = ""] =
     /^(.*<script id="aula-page" type="application\/json">)(.*?)(<\/script>.*)$/s.exec(built) ?? [];
   const data: PageData = JSON.parse(json);
-  if (data.live == null || data.host.kind !== "static") throw new Error("the site of the fixtures has no live voice");
+  if (data.live == null) throw new Error("the site of the fixtures has no live voice");
   data.list = paths.list;
   data.live.url = hosted(data.live.url);
-  data.host.saved.mixFolder = paths.mix;
+  data.files = paths.mix;
   const html = `${before}${JSON.stringify(data)}${after}`.replace(
     '<base href="../" />',
     `<base href="${paths.base}" />`,

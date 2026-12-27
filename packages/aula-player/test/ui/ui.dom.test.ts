@@ -5,7 +5,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeAll, beforeEach, expect, test, vi } from "vitest";
 
 import { pageShell, REACT } from "../fixtures/page.ts";
-import { type Offered, offeredNarrators } from "../../src/host-data.ts";
+import type { Offered } from "../../src/page-start.ts";
 import { markup } from "../../src/markup.ts";
 import { PlayerControls } from "../../src/pages/settings.tsx";
 import { readSettings, SETTINGS, type SettingStore, type VideoTheme } from "../../src/settings.ts";
@@ -16,7 +16,7 @@ import { uiStrings } from "../../src/ui-catalog/index.ts";
 import { browserEdge, type FullscreenDocument, type Outside } from "../../src/ui/edge.ts";
 import { listen, uiDom } from "../../src/ui/render.ts";
 import { AWAKE_MS, shownVoice, setting, TURN_MS, type UiEvent } from "../../src/ui/state.ts";
-import { CATALOG, spokenBy, started } from "../fixtures/catalog.ts";
+import { CATALOG, spokenBy, started, voices } from "../fixtures/catalog.ts";
 import { createUi, type Ui } from "../../src/ui/ui.ts";
 
 const ENGLISH = uiStrings("en");
@@ -46,7 +46,7 @@ const THEME: VideoTheme = {
 };
 
 /** The voices of a video that starts with Maeve. */
-const MAEVE: Offered = { initial: "phonon/maeve", voices: spokenBy("en") };
+const MAEVE: Offered = { initial: "phonon/maeve", voices: voices(spokenBy("en")) };
 
 /** What the app and the page give the UI, as plain fakes on the store `settings`. They record what
  * the UI asks: the calls of the voice, the output levels and the calls of the full screen API. They
@@ -129,7 +129,14 @@ const mountDialogs = (props: Parameters<typeof PlayerControls>[0]): void => {
 
 /** Opens a video with the voices `offered`, as the app does, with the choice that `store` keeps. */
 const offer = (ui: { send: (event: UiEvent) => void }, store: SettingStore, offered: Offered): void => {
-  ui.send({ type: "offer narrators", offered, narrator: readSettings(store, offered.voices).narrator });
+  ui.send({
+    type: "offer narrators",
+    offered,
+    narrator: readSettings(
+      store,
+      offered.voices.map(({ id }) => id),
+    ).narrator,
+  });
 };
 
 /** A UI on a new page with `fake`, as the app makes it: it reads the kept settings one time. The
@@ -621,7 +628,7 @@ const rows = (): (string | null | undefined)[] =>
   [...document.body.querySelectorAll(".voices-list [data-voice]")].map((row) => row.getAttribute("data-voice"));
 
 test("the dialog has only the voices of the video, each in its group, after 'Use initial'", () => {
-  open(fakeEdge(memory()), null, { initial: "phonon/zoey", voices: ["phonon/zoey", "aula/george"] });
+  open(fakeEdge(memory()), null, { initial: "phonon/zoey", voices: voices(["phonon/zoey", "aula/george"]) });
   settingsButton().click();
   menuItem("narrator").click();
   expect(rows()).toEqual(["", "aula/george", "phonon/zoey"]);
@@ -644,21 +651,14 @@ const rowShows = (): boolean => {
 
 test("a video with one voice has no Narrator row and plays with that voice, not with the voice that the browser kept; with two voices the row shows", () => {
   const zoey = "phonon/zoey";
-  const files = { thumbnail: { scene: { name: "a", bytes: 1 }, pictures: [] }, times: {} };
-  const saved = {
-    mixFolder: "https://videos.example/aula-mix/",
-    videos: {
-      one: { narrator: zoey, voices: [zoey], ...files },
-      two: { narrator: zoey, voices: [zoey, "aula/george"], ...files },
-      three: { narrator: zoey, voices: [zoey, "aula/george"], ...files },
-    },
-  };
+  const both = [zoey, "aula/george"];
+  const videos = { one: [zoey], two: both, three: both };
   const store = memory();
   const fake = fakeEdge(store);
   const ui = open(fake, null);
   /** Opens `video`, as the app does. */
-  const choose = (video: string): void => {
-    offer(ui, store, offeredNarrators(saved, video));
+  const choose = (video: keyof typeof videos): void => {
+    offer(ui, store, { initial: zoey, voices: voices(videos[video]) });
     ui.send({ type: "video", name: video, theme: THEME });
   };
   choose("two");
@@ -678,7 +678,7 @@ test("a video with one voice has no Narrator row and plays with that voice, not 
 });
 
 test("the Info row of the settings menu and Info of the player's context menu open the Info dialog with the name of the voice; Close and Escape close it", () => {
-  const ui = open(fakeEdge(memory()), null);
+  const ui = open(fakeEdge(memory()), null, { initial: "aula/george", voices: voices(["aula/george"]) });
   settingsButton().click();
   expect(menuItem("info").textContent.trim()).toBe("Info");
   menuItem("info").click();

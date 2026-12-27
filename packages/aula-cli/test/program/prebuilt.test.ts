@@ -4,15 +4,8 @@ import { createHash } from "node:crypto";
 import * as fs from "node:fs/promises";
 import path from "node:path";
 
-import type {
-  BuildBuilt,
-  ChapterSound,
-  SavedScene,
-  SavedSite,
-  SiteMix,
-  VideoFiles,
-  VideoTimes,
-} from "aula-engine/contract";
+import type { BuildBuilt, ChapterSound, PlayerVideo, SavedScene, SiteMix, VideoTimes } from "aula-engine/contract";
+import type { PageData } from "aula-engine/site";
 import { siteSpeech } from "aula-engine/test";
 import { expect, test } from "vitest";
 
@@ -24,13 +17,9 @@ const newCache = await cachesWith("en");
 
 const MIX = "site/aula-mix/";
 
-/** What the page `page` of a site says of its saved videos. */
-function savedOf(page: string): SavedSite {
-  const start: { host: { saved: SavedSite } } = JSON.parse(
-    /<script id="aula-page" type="application\/json">(.*?)<\/script>/s.exec(page)?.[1] ?? "",
-  );
-  return start.host.saved;
-}
+/** The data of the page `page` of a site. */
+const dataOf = (page: string): PageData =>
+  JSON.parse(/<script id="aula-page" type="application\/json">(.*?)<\/script>/s.exec(page)?.[1] ?? "");
 
 /** The second of the sample `sample` of a video. */
 const seconds = (sample: number): number => sample / 24_000;
@@ -47,7 +36,7 @@ const picturesOf = ({ chapters }: VideoTimes) =>
   chapters.map(({ scene, slideTexts, samples }) => ({ scene, slideTexts, samples }));
 
 /** The names of the files of a video with the files `mix` and the times `times`. */
-const namesOf = (mix: VideoFiles, { chapters }: VideoTimes): string[] => {
+const namesOf = (mix: PlayerVideo, { chapters }: VideoTimes): string[] => {
   const parts = chapters.flatMap((one) => [
     soundFile(one.sound),
     ...sceneNames(one.scene),
@@ -80,7 +69,7 @@ async function narrating() {
         [...done.files].flatMap(([file, bytes]) => (file.startsWith(MIX) ? [[file.slice(MIX.length), bytes]] : [])),
       );
       const page = String(done.files.get("site/index.html"));
-      const saved = savedOf(page);
+      const saved = dataOf(page);
       const [mix] = Object.values(saved.videos);
       if (mix == null) throw new Error("the page names no saved video");
       const times: VideoTimes = JSON.parse(String(files.get(Object.values(mix.times)[0] ?? "")));
@@ -98,16 +87,19 @@ test(
     await using made = await narrating();
     const { at, cache, cwd } = made;
     const first = await made.build("--prebuilt");
-    expect(first.saved).toEqual({
+    expect(first.saved).toMatchObject({
       videos: {
         "one-frame-streak": {
+          id: "one-frame-streak",
+          title: "One Frame Streak",
+          language: "en",
           narrator: "aula/george",
-          voices: ["aula/george"],
+          voices: [{ id: "aula/george", name: "George", locale: "en-GB", gender: "male" }],
           thumbnail: first.mix.thumbnail,
           times: { "aula/george": expect.any(String) },
         },
       },
-      mixFolder: "aula-mix/",
+      files: "aula-mix/",
     });
     // The page names the times and the thumbnail. The times name each other file. The name of a file is the SHA-256 of its bytes.
     const { chapters } = first.times;
@@ -123,8 +115,8 @@ test(
     const hosted = await newCache(at("hosted-cache"));
     const host = (...args: string[]) =>
       aula(args, { cwd, out: at("out"), input: "", env: { AULA_CACHE: hosted, ...NO_PROGRAMS } });
-    expect((await host("build", at("hosted"), "--for-server", at("aula-build.json"))).code).toBe(0);
-    const built: BuildBuilt = JSON.parse(await fs.readFile(at("aula-build.json"), "utf8"));
+    expect((await host("build", at("hosted"), "--for-server")).code).toBe(0);
+    const built: BuildBuilt = JSON.parse(await fs.readFile(at("hosted/aula-build.json"), "utf8"));
     const missing = await siteSpeech(built);
     await fs.writeFile(at("missing.json"), JSON.stringify(missing));
     expect((await host("narrate", at("missing.json"), at("speech"), "--narrator-url", "http://127.0.0.1")).code).toBe(
@@ -265,7 +257,7 @@ test(
       expect(copied.files.get(`${MIX}${copy}`)).toEqual(bytes);
       return copy;
     };
-    const mix = savedOf(String(copied.files.get("site/index.html"))).videos["one-frame-streak"];
+    const mix = dataOf(String(copied.files.get("site/index.html"))).videos["one-frame-streak"];
     const { chapters }: VideoTimes = JSON.parse(String(copied.files.get(`${MIX}${mix?.times["aula/george"] ?? ""}`)));
     expect(chapters.flatMap(({ clips }) => clips)).toMatchObject([
       { path: "tone.wav", file: await copyOf("tone.wav"), image: await copyOf("tone.png"), kind: "sound" },
@@ -286,7 +278,19 @@ test(
     const named = files.flatMap((file) =>
       /-[0-9a-f]{8}\.\w+$/.test(file) ? [[file, copied.files.get(`site/${file}`) ?? Buffer.of()] as const] : [],
     );
-    expect(named.length).toBeGreaterThan(40);
+    // The site list and each kind of file of the player have a hash.
+    expect(named.map(([file]) => file.replace(/-[0-9a-f]{8}\./, "."))).toEqual(
+      expect.arrayContaining([
+        "site.json",
+        "aula-npm/full.html",
+        "aula-npm/lite.html",
+        "aula-npm/third-party-licenses.md",
+        "aula-npm/assets/index.js",
+        "aula-npm/assets/paint-worker.js",
+        "aula-npm/assets/app.css",
+        "aula-npm/assets/sampler.wasm",
+      ]),
+    );
     expect(await wrongHashes(new Map(named))).toEqual([]);
     const page = String(copied.files.get("site/index.html"));
     expect(page).not.toContain("data-aula-voice");
@@ -303,9 +307,9 @@ test(
     expect(player.files).toEqual(new Map(sitePlayer));
     expect(list.files.toSorted()).toEqual([...player.files.keys()].toSorted());
     expect(list.files).toEqual(expect.arrayContaining([list.full, list.lite]));
-    const both = await made.run("build", site, "--prebuilt", "--for-server", made.at("aula-build.json"));
+    const both = await made.run("build", site, "--prebuilt", "--for-server");
     expect([both.code, both.files.size]).toEqual([1, 0]);
-    expect(both.stderr).toContain("error[wrong-argument]: --prebuilt and --for-server cannot be together");
+    expect(both.stderr).toContain("error[wrong-argument]: --prebuilt is for a website, and --for-server writes none");
   },
 );
 

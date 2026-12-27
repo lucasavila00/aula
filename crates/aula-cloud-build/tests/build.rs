@@ -12,6 +12,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use aula_cloud_build::{Event, Failure, Step, Work, client, download, mix, narrate};
+use aula_contract::BuildBuilt;
 use aula_contract::Finding;
 use serde_json::json;
 use support::{
@@ -85,7 +86,6 @@ async fn a_commit_gives_the_site_of_aula_build_and_its_audio() {
         "checking 1/1 one",
         "checked 1/1 one",
         "one: 0 errors, 0 warnings, 0 open moves, 0 notes",
-        "making the site",
     ];
     // On a slow computer, a long check says each part that ended.
     said.retain(|line| {
@@ -93,7 +93,7 @@ async fn a_commit_gives_the_site_of_aula_build_and_its_audio() {
         !(line.contains('/') && parts.iter().any(|end| line.ends_with(end)))
     });
     assert_eq!(said[..said.len() - 1], expected);
-    assert!(said.last().unwrap().starts_with("dist: 1 video, "), "{said:?}");
+    assert!(said.last().unwrap().starts_with("dist/aula-build.json: 1 video, "), "{said:?}");
     let mut site = one.result.unwrap();
     assert_eq!(fs::read_dir(&server.install.programs).unwrap().count(), 1);
 
@@ -101,10 +101,11 @@ async fn a_commit_gives_the_site_of_aula_build_and_its_audio() {
     server.files.insert("aula.json".into(), config);
     let hand = server.at("hand");
     write(&hand, &server.files);
-    by_hand(&hand, &["build", "dist", "--for-server", "aula-build.json"], assets());
-    let (made, expected) = (files(&site.folder), files(&hand.join("dist")));
-    assert_eq!(made.keys().collect::<Vec<_>>(), expected.keys().collect::<Vec<_>>());
-    assert!(made == expected, "a file has other bytes");
+    by_hand(&hand, &["build", "dist", "--for-server"], assets());
+    let expected = fs::read(hand.join("dist/aula-build.json")).unwrap();
+    let mut expected: BuildBuilt = serde_json::from_slice(&expected).unwrap();
+    expected.times = site.metadata.times;
+    assert_eq!(json!(site.metadata), json!(expected));
     assert_eq!(site.metadata.videos.len(), 1);
 
     let speech = site.speech().unwrap();

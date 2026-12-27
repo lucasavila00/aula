@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT aula, page FROM site_videos WHERE site = $1 AND video = $2",
+  "query": "SELECT aula, player FROM site_videos WHERE site = $1 AND video = $2",
   "describe": {
     "columns": [
       {
@@ -16,12 +16,12 @@
       },
       {
         "ordinal": 1,
-        "name": "page",
-        "type_info": "Text",
+        "name": "player",
+        "type_info": "Jsonb",
         "origin": {
           "Table": {
             "table": "site_videos",
-            "name": "page"
+            "name": "player"
           }
         }
       }
@@ -37,5 +37,5 @@
       false
     ]
   },
-  "hash": "6023f38e93de2d294b8bb0f00c756239385c2ea06587bba815dd165b5446e872"
+  "hash": "1e652f3a3d61a58ed4958fa9d2d68736c8a1d0d8dea6b4e42999a0950a082cb1"
 }

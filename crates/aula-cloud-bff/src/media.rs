@@ -10,7 +10,7 @@ use aula_cloud_contract::{
 };
 use aula_cloud_store::bucket::{Bucket, Object};
 use aula_cloud_store::sites::{StoredFile, key};
-use aula_contract::{FullStart, HOST_FILE, HostData, MIX_FOLDER, SavedSite};
+use aula_contract::Start;
 use aula_site::{View, content_type};
 use axum::body::Body;
 use axum::extract::Request;
@@ -27,7 +27,7 @@ use crate::pages::WebApp;
 use crate::players;
 use crate::server::Server;
 use crate::sign_in::Person;
-use crate::sites::VideoPage;
+use crate::sites::Played;
 use crate::strangers::OpenedFile;
 
 /// The headers of a file for anyone: a page of another origin can read it.
@@ -91,11 +91,10 @@ pub async fn watch_file(
     let (Parts { headers, .. }, _) = request.into_parts();
     let opened = app.server.opens_file(&link_id, &site, &path).await?;
     let mut answer = match opened {
-        Some(OpenedFile::Page(page)) => {
+        Some(OpenedFile::Page(played)) => {
             let folder = WATCH_FILE.href(&LinkFilePath { link_id, site, path: String::new() });
-            return video_page(&app.server, &folder, page).await;
+            return video_page(&app.server, &folder, played).await;
         }
-        Some(OpenedFile::Host { video }) => host_data(&app.server, &site, Some(&video)).await?,
         Some(OpenedFile::Stored(file)) => {
             stored(&app.server.store.bucket, &headers, &path, &file, false).await?
         }
@@ -118,7 +117,7 @@ pub async fn player_file(
     Ok(answer)
 }
 
-/// A file of a site, for a browser that signed in to the app.
+/// The page or a file of a video, for a browser that signed in to the app.
 pub async fn site_file(
     app: WebApp,
     (): (),
@@ -130,10 +129,10 @@ pub async fn site_file(
     let person = server.person(&headers).await?;
     let access = grants::access(server, person, &site, Person::in_web_app).await?;
     if let (Access::Open, Some(video)) = (&access, page_of(&path)) {
-        return match server.video_page(&site, video).await? {
-            Some(page) => {
-                let folder = SITE_FILE.href(&SiteFilePath { site, path: String::new() });
-                video_page(server, &folder, page).await
+        return match server.played(&site, video).await? {
+            Some(played) => {
+                let path = format!("{video}/");
+                video_page(server, &SITE_FILE.href(&SiteFilePath { site, path }), played).await
             }
             None => Ok(not_found()),
         };
@@ -141,7 +140,7 @@ pub async fn site_file(
     with_access(server, &headers, &site, &path, access, "sign in to watch this video").await
 }
 
-/// A file of a site, for a card with a token.
+/// A file of a video, for a card with a token.
 pub async fn card_file(
     app: WebApp,
     (): (),
@@ -159,7 +158,7 @@ pub async fn card_file(
     Ok(answer)
 }
 
-/// The file `path` of the site `id`, for a person with the access `access`. `denied` is why there is none.
+/// The file at `path` of the site `id`, for a person with the access `access`: the id of its video, `/` and its name. `denied` is why there is none.
 async fn with_access(
     server: &Server,
     headers: &HeaderMap,
@@ -169,11 +168,13 @@ async fn with_access(
     denied: &str,
 ) -> Result<Response, Failure> {
     Ok(match access {
-        Access::Open if path == HOST_FILE => host_data(server, id, None).await?,
-        Access::Open => match server.site_file(id, path).await? {
-            Some(file) => stored(&server.store.bucket, headers, path, &file, true).await?,
-            None => not_found(),
-        },
+        Access::Open => {
+            let (video, name) = path.split_once('/').unwrap_or((path, ""));
+            match server.video_file(id, video, name).await? {
+                Some(file) => stored(&server.store.bucket, headers, name, &file, true).await?,
+                None => not_found(),
+            }
+        }
         Access::Denied => text(StatusCode::FORBIDDEN, denied),
         Access::Unavailable => text(StatusCode::SERVICE_UNAVAILABLE, server.try_again()),
     })
@@ -201,15 +202,16 @@ pub fn page_of(path: &str) -> Option<&str> {
     videos.find(|video| !video.contains('/'))
 }
 
-/// The page of a video: the full player of the aula version of its build. `folder` is the path of the site.
+/// The page of a video: the full player of the aula version of its build. `folder` is the path of its files.
 async fn video_page(
     server: &Server,
     folder: &str,
-    VideoPage { aula, page }: VideoPage,
+    Played { aula, player }: Played,
 ) -> Result<Response, Failure> {
-    let start = FullStart { site: format!("{}{folder}", server.settings.app_url.url), page };
+    let app = server.settings.app_url.url.clone();
+    let start = Start { files: format!("{app}{folder}"), app, player, comment: None, fills: None };
     let full = players::player(&server.store.bucket, &aula).await?.full;
-    let html = players::page(server, &aula, &full, "aula-full", &start).await?;
+    let html = players::page(server, &aula, &full, &start).await?;
     let mut answer = html.into_response();
     put(&mut answer, PAGE);
     Ok(answer)
@@ -239,49 +241,23 @@ async fn player(
     Ok(answer)
 }
 
-/// The file `path` of a site, or the part of it that the request asks for. `signed`: a person must sign in to get it.
+/// The file `name` of a video, or the part of it that the request asks for. `signed`: a person must sign in to get it.
 async fn stored(
     bucket: &Bucket,
     headers: &HeaderMap,
-    path: &str,
+    name: &str,
     file: &StoredFile,
     signed: bool,
 ) -> Result<Response, Failure> {
-    let mut answer = ranged(bucket, headers, file).await?;
+    let mut answer = ranged(bucket, headers, name, file).await?;
     put(&mut answer, [SAME_ORIGIN]);
     if answer.status() != StatusCode::RANGE_NOT_SATISFIABLE {
-        let kept = HeaderValue::from_static(aula_cdn::cache_control(path, signed));
+        let kept = HeaderValue::from_static(aula_cdn::cache_control(name, signed));
         put(&mut answer, [(header::CACHE_CONTROL, kept)]);
     }
     if answer.status() != StatusCode::NOT_MODIFIED {
         put(&mut answer, [(header::CONTENT_TYPE, HeaderValue::from_str(&file.kind)?)]);
     }
-    Ok(answer)
-}
-
-/// `aula-host.json`: what the player needs of its host. For a stranger, it has only the video `only`.
-async fn host_data(server: &Server, id: &str, only: Option<&str>) -> Result<Response, Failure> {
-    let videos = sqlx::query!(
-        "SELECT video, player FROM site_videos WHERE site = $1 AND ($2::TEXT IS NULL OR video = $2)",
-        id,
-        only,
-    )
-    .fetch_all(&server.store.database)
-    .await?;
-    let videos = videos.into_iter().map(|row| (row.video, row.player)).collect();
-    let data = HostData {
-        app: server.settings.app_url.url.clone(),
-        saved: SavedSite { videos, mix_folder: MIX_FOLDER.to_owned() },
-    };
-    let mut answer = serde_json::to_string(&data)?.into_response();
-    put(
-        &mut answer,
-        [
-            (header::CONTENT_TYPE, HeaderValue::from_static("application/json")),
-            (header::CACHE_CONTROL, HeaderValue::from_static("no-store")),
-            SAME_ORIGIN,
-        ],
-    );
     Ok(answer)
 }
 
@@ -308,13 +284,13 @@ pub async fn whole(
     Ok(Some(answer))
 }
 
-/// The answer of `file`, or of the part of it that the request asks for.
+/// The answer of the file `name`, or of the part of it that the request asks for.
 async fn ranged(
     bucket: &Bucket,
     request: &HeaderMap,
-    file: &StoredFile,
+    name: &str,
+    StoredFile { size, .. }: &StoredFile,
 ) -> Result<Response, Failure> {
-    let StoredFile { name, size, .. } = file;
     let tag = match known(request, name)? {
         Tag::Known(answer) => return Ok(answer),
         Tag::New(tag) => tag,

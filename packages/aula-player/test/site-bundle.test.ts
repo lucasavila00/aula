@@ -1,15 +1,13 @@
 import { expect, test } from "vitest";
 
-import type { Listing, NarrationCatalog, SiteList, Video } from "aula-engine";
+import type { BedMix, Listing, SiteList, Video } from "aula-engine";
 
+import type { PageStart } from "../src/page-start.ts";
 import { siteFiles } from "../src/site-bundle.ts";
 import { FileError } from "aula-ui/crash";
 
-/** The list's URL from the site root: `site-<hash>.json`, as the page's data names it. */
-const LIST_URL = "site-0123abcd.json";
-
-/** The site root. */
-const ROOT = new URL("https://example.org/site/");
+/** The URL of the list: `site-<hash>.json` at the root of the site. */
+const LIST_URL = "https://example.org/site/site-0123abcd.json";
 
 /** The hosted files of the site: one from the site root, one on its host. */
 const HOSTED: SiteList["hosted"] = [
@@ -54,37 +52,27 @@ const LISTING: Listing = {
   ],
 };
 
-/** The engine's catalog of the bundle: no language and no voice here. */
-const CATALOG: NarrationCatalog = {
-  languages: [],
-  voices: [],
-  sampleRate: 24_000,
-  fps: 60,
-  frameSeconds: 1 / 60,
-  sentenceWords: 22,
-  textModels: [],
-  tracks: [],
-  mix: {
-    underVoiceLu: 0,
-    ducksDb: { pulse: 0, piano: 0, pad: 0, bass: 0 },
-    cardDuckDb: 0,
-    holdSeconds: 0,
-    duckLeadSeconds: 0,
-    releaseDelaySeconds: 0,
-    duckReleaseSeconds: 0,
-  },
+/** The mix of the music. */
+const MIX: BedMix = {
+  underVoiceLu: 28,
+  ducksDb: { pulse: 0, piano: 0, pad: 0, bass: 0 },
+  cardDuckDb: 0,
+  holdSeconds: 0,
+  duckLeadSeconds: 0,
+  releaseDelaySeconds: 0,
+  duckReleaseSeconds: 0,
 };
 
 const SITE: SiteList = {
   ...LISTING,
   hosted: HOSTED,
-  catalog: CATALOG,
+  mix: MIX,
   files: [],
 };
 
 /** A site list with `listing` in place of the fields of a listing, as JSON. */
 const shaped = (listing: Record<string, unknown>): string =>
-  JSON.stringify({ hosted: HOSTED, catalog: CATALOG, files: [], ...listing });
+  JSON.stringify({ hosted: HOSTED, mix: MIX, files: [], ...listing });
 
 /** A listing of one playlist with the video `video`, as fields of a listing. */
 const withVideo = (video: Record<string, unknown>): Record<string, unknown> => ({
@@ -94,16 +82,31 @@ const withVideo = (video: Record<string, unknown>): Record<string, unknown> => (
   playlists: [{ id: "s", title: "S", description: null, videos: [video] }],
 });
 
-/** What the data of the page says of the saved files. */
-const SAVED = { videos: {}, mixFolder: "https://example.org/site/aula-mix/" };
+/** The start of a page with the video `a`, whose browser speaks. */
+const START: PageStart = {
+  language: "en",
+  files: "https://example.org/site/aula-mix/",
+  videos: {
+    a: {
+      id: "a",
+      title: "A",
+      language: "en",
+      narrator: "phonon/zoey",
+      voices: [],
+      thumbnail: { scene: { name: "a0", bytes: 1 }, pictures: [] },
+      times: { "phonon/zoey": "a1" },
+    },
+  },
+  live: { path: "0123/aula-voice.avw", url: "https://a.example/a.avw", key: "a.avw", bytes: 3, sha256: "0123" },
+};
 
 /** A site that serves the list `list` and a clip, by URL: the files
  * and the URLs asked. */
-function site(list: SiteList | string, only: string | null | undefined) {
+function site(list: SiteList | string | null | undefined, start: PageStart) {
   const text = new TextEncoder();
   const served: Record<string, string> = {
     [LIST_URL]: typeof list === "string" ? list : JSON.stringify(list),
-    [`${SAVED.mixFolder}ab.mp4`]: "mp4-bytes",
+    [`${START.files}ab.mp4`]: "mp4-bytes",
   };
   const asked: string[] = [];
   const files = siteFiles(
@@ -112,16 +115,14 @@ function site(list: SiteList | string, only: string | null | undefined) {
       const body = served[url];
       return body == null ? Promise.reject(new Error(`404 ${url}`)) : Promise.resolve(text.encode(body));
     },
-    LIST_URL,
-    ROOT,
-    () => Promise.resolve(SAVED),
-    only,
+    start,
+    list == null ? null : LIST_URL,
   );
   return { files, asked };
 }
 
 test("a clip is a file of the folder of the saved files, downloaded one time", async () => {
-  const { files, asked } = site(SITE, null);
+  const { files, asked } = site(SITE, START);
   const [one, two] = await Promise.all([files.clip("ab.mp4"), files.clip("ab.mp4")]);
   expect(one).toEqual({ _tag: "Right", right: new TextEncoder().encode("mp4-bytes") });
   expect(two).toEqual(one);
@@ -132,27 +133,31 @@ test("a clip is a file of the folder of the saved files, downloaded one time", a
 });
 
 test("the listing is the site's root, title, description and playlists, with no code and no other request", async () => {
-  const { files, asked } = site(SITE, null);
+  const { files, asked } = site(SITE, START);
   expect(await files.listing()).toEqual(LISTING);
   expect(asked).toEqual([LIST_URL]);
 });
 
-test("a page of one video has the site of that video: its root is the video, and it has no other", async () => {
-  const { files, asked } = site(SITE, "a");
-  expect(await files.listing()).toEqual({
+test("the page of a host lists its one video from its start, with no request", async () => {
+  const { files, asked } = site(null, { ...START, live: null });
+  expect(await files.listing()).toMatchObject({
     root: "video",
     title: "A",
-    description: "The text of a.",
-    playlists: [{ ...LISTING.playlists[0], videos: [VIDEOS[0]] }],
+    playlists: [{ videos: [{ id: "a", title: "A" }] }],
   });
-  expect(asked).toEqual([LIST_URL]);
-  const missing = site(SITE, "z");
-  await expect(missing.files.listing()).rejects.toThrow("the site has no video z");
+  expect(files.music).toBeNull();
+  expect(asked).toEqual([]);
 });
 
-test("the hosted files are in a map by their SHA-256, each URL absolute from the site root", async () => {
-  const { files, asked } = site(SITE, null);
-  expect([...(await files.hosted())]).toEqual([
+test("a page whose browser does not speak has no music", () => {
+  expect(site(SITE, { ...START, live: null }).files.music).toBeNull();
+});
+
+test("the music has its mix, and the absolute URL of each file by its SHA-256", async () => {
+  const { files, asked } = site(SITE, START);
+  const music = await files.music?.();
+  expect(music?.mix).toEqual(MIX);
+  expect([...(music?.stems ?? [])]).toEqual([
     ["aaa", "https://example.org/site/aula-assets/aaa/voice.bin"],
     ["bbb", "https://stems.example/bbb/stem.wav"],
   ]);
@@ -160,7 +165,7 @@ test("the hosted files are in a map by their SHA-256, each URL absolute from the
 });
 
 test("closing the files closes their downloads", async () => {
-  const { files } = site(SITE, null);
+  const { files } = site(SITE, START);
   expect(await files.listing()).toEqual(LISTING);
   await files[Symbol.asyncDispose]();
   await expect(files.listing()).rejects.toThrow("Lazy value used after its scope closed");
@@ -168,7 +173,7 @@ test("closing the files closes their downloads", async () => {
 
 test("a list that is not JSON, or not the shape of a site list, did not load", async () => {
   for (const body of ["not json", '{"name":"x"}', "[]"]) {
-    const { files } = site(body, null);
+    const { files } = site(body, START);
     await expect(files.listing()).rejects.toBeInstanceOf(FileError);
   }
 });
@@ -191,7 +196,7 @@ test("a malformed list did not load, naming the parser's failure path", async ()
     [shaped({ ...LISTING, files: [3] }), "(files[0]) expected string, received: 3"],
   ] as const;
   for (const [body, place] of bodies) {
-    const { files } = site(body, null);
+    const { files } = site(body, START);
     await expect(files.listing()).rejects.toMatchObject({
       cause: new Error(`the site list does not match this page (${place})`),
     });

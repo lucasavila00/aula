@@ -5,8 +5,7 @@
 // src/main-lite.ts) are two entries of the one app (`PlayerPage`). Every
 // other value of the page is a function of the bag: the workers (src/workers/page-workers.ts),
 // the videos (src/saved/page-videos.ts), the stills and the slides (app.ts).
-// What the page's data and the browser say of the site (`Site`) is data: the app takes it as a
-// parameter. `createApp` is the whole app.
+// The start of the page (page-start.ts) comes with its files. `createApp` is the whole app.
 
 import { Capabilities } from "@beff/diy";
 import { fault, memoryStorage, settled } from "aula-engine";
@@ -15,7 +14,6 @@ import { crashOf, ForeignError, placeStack, placeText } from "aula-ui/crash";
 import { type App, pageApp } from "./app.ts";
 import type { FilesModule, PageCapabilities, PageIo } from "./capabilities.ts";
 import { RELOAD_MARK } from "./reload-mark.ts";
-import { pageData, readSite } from "./page-data.ts";
 import type { Card, WebApp } from "./frame-host.ts";
 import type { PageModeSource } from "./page-mode.ts";
 import type { PlayerEventHandler } from "./player-events.ts";
@@ -119,13 +117,9 @@ interface EntryParts {
 
 /** Makes the app on `platform`, with what the entry gives (`entry`). It reads no URL: `start` of
  * the app takes the router. */
-export async function createApp(platform: Platform, entry: PageEntry): Promise<App> {
+export function createApp(platform: Platform, entry: PageEntry): App {
   const { AudioContext, AudioWorkletNode } = platform;
-  // The page's data resolves now, against the site root: a relative URL of the weights (`aula
-  // build --copy-cdn`) is from the root of the site. A click on a video puts the URL
-  // of the video in the history, and a page with no `<base>` (the list) then has the video's URL
-  // as its base.
-  const { live } = pageData(platform.document);
+  const { start } = entry.files.files() ?? fault("the page has no files of a site", "report it");
   // The values of the page: they live as long as the page.
   const runStorage = memoryStorage();
   const cache = { caches: entry.caches, subtle: platform.crypto.subtle };
@@ -134,7 +128,7 @@ export async function createApp(platform: Platform, entry: PageEntry): Promise<A
     http: (url, init) => platform.fetch(url, init),
     assets: {
       wasm: (url) => compileWasm(url.href, (at) => platform.fetch(at)),
-      voice: live == null ? null : platform.aulaVoice,
+      voice: start.live == null ? null : platform.aulaVoice,
       cache,
     },
     document: platform.document,
@@ -205,6 +199,5 @@ export async function createApp(platform: Platform, entry: PageEntry): Promise<A
       player: entry.page,
     },
   });
-  const files = entry.files.files() ?? fault("the page has no files of a site", "report it");
-  return pageApp(capabilities, readSite(capabilities, await files.saved()), entry.react);
+  return pageApp(capabilities, start, entry.react);
 }

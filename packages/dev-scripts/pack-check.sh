@@ -111,8 +111,8 @@ cp -r examples/package.json examples/example-kit "$install/kit/"
       .filter((e) => e.isFile())
       .map((e) => `${e.parentPath}/${e.name}`.replaceAll("//", "/").slice(site.length));
     const page = /<script id="aula-page" type="application\/json">(.*?)<\/script>/s.exec(readFileSync(`${site}index.html`, "utf8"));
-    const { videos, mixFolder } = JSON.parse(page[1]).host.saved;
-    const read = (name) => readFileSync(`${site}${mixFolder}${name}`);
+    const { videos, files: folder } = JSON.parse(page[1]);
+    const read = (name) => readFileSync(`${site}${folder}${name}`);
     const named = new Set();
     // Each saved file in the data has its name and its number of bytes.
     const take = (data) => {
@@ -134,7 +134,7 @@ cp -r examples/package.json examples/example-kit "$install/kit/"
       }
     }
     assert(named.size > 3, "the page names the times and the scenes");
-    const saved = files.filter((file) => file.startsWith(mixFolder)).map((file) => file.slice(mixFolder.length));
+    const saved = files.filter((file) => file.startsWith(folder)).map((file) => file.slice(folder.length));
     assert.deepStrictEqual(saved.toSorted(), [...named].toSorted(), "the saved files are those that the page names");
     const code = files.filter((file) => !file.startsWith("aula-npm/") && /\.([cm]?[jt]sx?|map|wasm)$/.test(file));
     assert.deepStrictEqual(code, [], "the site has no code of the video");

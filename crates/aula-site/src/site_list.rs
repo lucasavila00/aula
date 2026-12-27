@@ -3,12 +3,12 @@
 //! the player come from them (`src/bin/typescript.rs`). The engine gives the same catalog as JSON
 //! (`catalog` of the WIT interface `site`).
 
-use aula_contract::{BuildRoot, PinnedFile};
+use aula_contract::{BuildRoot, Gender, PinnedFile};
 use aula_stage::music::{Ducks, Mix};
 use serde::Serialize;
 use ts_rs::TS;
 
-use crate::catalog::{self, Gender, NarrationLanguage, pinned_file};
+use crate::catalog::{self, NarrationLanguage, pinned_file};
 use crate::{HostedFile, stems, text_models};
 
 /// A video in the site list.
@@ -40,7 +40,7 @@ pub struct SiteListPlaylist {
 }
 
 /// The site list (`site-<hash>.json`): what the site lists, the hosted files that its page can
-/// load, the catalog and the path of each other file of the site.
+/// load, the mix of the music and the path of each other file of the site.
 #[derive(Clone, Debug, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct SiteList {
@@ -54,8 +54,8 @@ pub struct SiteList {
     pub playlists: Vec<SiteListPlaylist>,
     /// Each hosted file that the page can load, where it loads it from.
     pub hosted: Vec<HostedFile>,
-    /// The narration languages, the voices and the music.
-    pub catalog: NarrationCatalog,
+    /// The mix of the music, for a page whose browser speaks.
+    pub mix: BedMix,
     /// The path of each other file of the site, from its root.
     pub files: Vec<String>,
 }
@@ -195,7 +195,7 @@ pub struct NarrationCatalog {
 }
 
 /// The mix of aula.
-fn bed_mix() -> BedMix {
+pub(crate) fn bed_mix() -> BedMix {
     let Mix { under_voice, hold, duck_lead, release_delay, duck_release, card_duck } = Mix::DEFAULT;
     let Ducks { pulse, piano, pad, bass } = Ducks::DEFAULT;
     BedMix {

@@ -32,10 +32,10 @@ import {
   type Has,
   mediaServer,
   NO_SOUND,
-  pageDataPath,
   playerPagePath,
   PREBUILT,
   VIDEO,
+  videoStart,
 } from "../hosted-media.ts";
 import { HOSTED_SITE } from "../sites.ts";
 import { FULL_PLAYER, playerChunk, PREBUILT_PLAYER, withNoHash } from "../site-names.ts";
@@ -1128,7 +1128,7 @@ async function openChat(
 const watched = (media: string): Watched => ({
   state: "ready",
   player: `${media}${playerPagePath("lite", HOSTED_SITE)}`,
-  start: { site: media, video: VIDEO, page: pageDataPath(), comment: false, fills: false },
+  start: videoStart(media),
   paragraphs: [],
 });
 
@@ -1256,10 +1256,8 @@ test("the card: a video plays its saved scenes and sounds, and its player asks f
   await expect(main.locator(".caption-text")).toHaveText(/\S/u, { timeout: 60_000 });
   expect(sounds).toBeGreaterThan(0);
   const files = ["aula-npm/assets/controls.js", "aula-npm/assets/lite.js", "aula-npm/lite.html"];
-  // React comes after the first picture. The card reads the data of the page of the video, and not the page.
-  await expect
-    .poll(() => withNoHash(asked))
-    .toEqual([...PREBUILT_PLAYER, ...files, `${VIDEO}/page.json`, `${VIDEO}/site.json`].toSorted());
+  // React comes after the first picture. The card has the start of the player: it reads no data and no list.
+  await expect.poll(() => withNoHash(asked)).toEqual([...PREBUILT_PLAYER, ...files].toSorted());
 });
 
 test("the full player plays the saved scenes and sounds, and asks for no other file", async ({ page }) => {
@@ -1287,9 +1285,7 @@ test("the full player plays the saved scenes and sounds, and asks for no other f
   await expect(main).toHaveAttribute("data-playback", "playing", { timeout: 60_000 });
   await expect(player.getByRole("alert")).toBeHidden();
   // React comes after the first picture.
-  await expect
-    .poll(() => withNoHash(asked))
-    .toEqual([...PREBUILT_PLAYER, ...FULL_PLAYER, `${VIDEO}/`, `${VIDEO}/page.json`, `${VIDEO}/site.json`].toSorted());
+  await expect.poll(() => withNoHash(asked)).toEqual([...PREBUILT_PLAYER, ...FULL_PLAYER, `${VIDEO}/`].toSorted());
 });
 
 test("the card: another window cannot ask for the player, and a player cannot speak for the host", async ({ page }) => {

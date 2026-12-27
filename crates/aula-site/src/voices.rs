@@ -4,7 +4,9 @@
 
 use aula_cdn::hosted;
 
-use crate::catalog::{Gender, Language, NarrationLanguage, Voice};
+use aula_contract::Gender;
+
+use crate::catalog::{Language, NarrationLanguage, Voice};
 
 /// The narration languages, in the order of [`NarrationLanguage`].
 pub(crate) const LANGUAGES: [Language; 3] = [

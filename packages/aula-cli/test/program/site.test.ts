@@ -230,9 +230,8 @@ export default AulaThumbnail(() => {
     const plain = await draws("build", written.at("site"));
     expect(plain).toMatchObject({ move: 3, thumbnail: 1 });
     expect(plain.text).toBeGreaterThan(0);
-    const metadata = written.at("aula-build.json");
     // The server makes the speech, so its build draws only on the predicted clock.
-    expect(await draws("build", written.at("host"), "--for-server", metadata)).toEqual({
+    expect(await draws("build", written.at("host"), "--for-server")).toEqual({
       move: 2,
       thumbnail: 1,
       // The drawing on the clock of the speech reads the text again.
@@ -240,7 +239,7 @@ export default AulaThumbnail(() => {
     });
     expect(await draws("build", written.at("prebuilt"), "--prebuilt")).toEqual(plain);
     // A process of its own, on checked code: only the clock of the voice.
-    const built: BuildBuilt = JSON.parse(await fs.readFile(metadata, "utf8"));
+    const built: BuildBuilt = JSON.parse(await fs.readFile(written.at("host/aula-build.json"), "utf8"));
     await fs.writeFile(written.at("missing.json"), JSON.stringify(await siteSpeech(built)));
     const narrate = ["narrate", written.at("missing.json"), written.at("speech"), "--narrator-url", "http://127.0.0.1"];
     expect((await written.run(narrate)).code).toBe(0);

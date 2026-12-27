@@ -308,13 +308,14 @@ pub struct StillPath {
     pub name: String,
 }
 
-/// The path of a file of a site, for anyone with the link id of one of its videos.
+/// The path of the page or of a file of a video, for anyone with its link id.
 #[derive(Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct LinkFilePath {
     pub link_id: String,
     /// The id of the site.
     pub site: String,
+    /// `<video>/<view>` for the page of the video, or the name of a file.
     pub path: String,
 }
 
@@ -325,17 +326,19 @@ pub struct PlayerPath {
     pub path: String,
 }
 
-/// The path of a file of a site.
+/// The path of the page or of a file of a video.
 #[derive(Deserialize, Serialize)]
 pub struct SiteFilePath {
     pub site: String,
+    /// `<video>/<view>` for the page of the video, or `<video>/<name of a file>`.
     pub path: String,
 }
 
-/// The path of a file of a site, in the card of a chat.
+/// The path of a file of a video, in the card of a chat.
 #[derive(Deserialize, Serialize)]
 pub struct CardFilePath {
     pub token: String,
     pub site: String,
+    /// `<video>/<name of the file>`.
     pub path: String,
 }

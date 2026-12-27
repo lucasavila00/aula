@@ -8,7 +8,7 @@
 //! the player open a link in a new window, with no sandbox there: its link to the website of aula.
 
 use aula_cloud_contract::{EMBED, LinkFilePath, WATCH_FILE, WatchPath};
-use aula_contract::LiteStart;
+use aula_contract::Start;
 use aula_site::escape_html;
 use axum::http::{HeaderName, HeaderValue, header};
 use axum::response::{IntoResponse as _, Response};
@@ -17,6 +17,7 @@ use crate::answer::Failure;
 use crate::media::put;
 use crate::players;
 use crate::server::Server;
+use crate::sites::Played;
 use crate::strangers::Opened;
 
 const HEADERS: [(HeaderName, HeaderValue); 3] = [
@@ -40,16 +41,20 @@ pub async fn page(server: &Server, link_id: &str) -> Result<Option<Response>, Fa
     let Some(Opened { site, video, .. }) = server.opens(link_id).await? else {
         return Ok(None);
     };
-    let folder = LinkFilePath { link_id: link_id.to_owned(), site, path: String::new() };
-    let start = LiteStart {
-        site: format!("{}{}", server.settings.app_url.url, WATCH_FILE.href(&folder)),
-        video: video.id,
-        page: video.page,
-        comment: false,
-        fills: true,
+    let Some(Played { aula, player }) = server.played(&site, &video.id).await? else {
+        return Ok(None);
     };
-    let lite = players::player(&server.store.bucket, &video.aula).await?.lite;
-    let html = players::page(server, &video.aula, &lite, "aula-lite", &start).await?;
+    let folder = LinkFilePath { link_id: link_id.to_owned(), site, path: String::new() };
+    let app = server.settings.app_url.url.clone();
+    let start = Start {
+        files: format!("{app}{}", WATCH_FILE.href(&folder)),
+        app,
+        player,
+        comment: None,
+        fills: Some(true),
+    };
+    let lite = players::player(&server.store.bucket, &aula).await?.lite;
+    let html = players::page(server, &aula, &lite, &start).await?;
     let mut answer = html.into_response();
     put(&mut answer, HEADERS);
     Ok(Some(answer))

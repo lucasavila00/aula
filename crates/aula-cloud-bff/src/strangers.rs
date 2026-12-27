@@ -27,14 +27,12 @@ use aula_cloud_store::projects::{
 };
 use aula_cloud_store::records::published;
 use aula_cloud_store::sites::StoredFile;
-use aula_contract::HOST_FILE;
 use sqlx::Result;
 use sqlx::types::Json;
 
 use crate::media::page_of;
 use crate::server::Server;
-use crate::sites::VideoPage;
-use crate::sites::{Site, SiteVideo};
+use crate::sites::{Played, Site, SiteVideo};
 
 /// The published video of a link id, for a stranger.
 pub struct Opened {
@@ -50,10 +48,8 @@ pub struct Opened {
 
 /// A file of a site that a link id opens.
 pub enum OpenedFile {
-    /// `aula-host.json`, with only this video.
-    Host { video: String },
     /// The page of the video.
-    Page(VideoPage),
+    Page(Played),
     /// A file of the video.
     Stored(StoredFile),
 }
@@ -92,7 +88,7 @@ impl Server {
         let Some(site) = build.and_then(|build| build.site) else { return Ok(None) };
         let video = sqlx::query_as!(
             SiteVideo,
-            "SELECT video AS id, link_id, title, description, chapters, seconds, page, picture, narrator, voices, aula
+            "SELECT video AS id, link_id, title, description, chapters, seconds, picture, narrator, voices, aula
              FROM site_videos WHERE site = $1 AND link_id = $2",
             site,
             link_id,
@@ -129,7 +125,7 @@ impl Server {
         Ok(listed)
     }
 
-    /// The file `path` of the site `site`, when `link_id` opens it: a file that the player of the video loads. `path` has no
+    /// What `link_id` opens at `path` of the site `site`: the page of its video, or a file of the video by its name. `path` has no
     /// `%`.
     ///
     /// The site can be that of each build of each published version that has the video, so a person who watches during a
@@ -144,7 +140,7 @@ impl Server {
             return Ok(None);
         };
         let row = sqlx::query!(
-            r#"SELECT v.aula, v.page, v.files -> $4 AS "file: Json<StoredFile>"
+            r#"SELECT v.aula, v.player, v.files -> $4 AS "file: Json<StoredFile>"
                FROM builds b
                JOIN versions n ON n.project = b.project AND n."commit" = b."commit"
                JOIN site_videos v ON v.site = b.site
@@ -155,10 +151,8 @@ impl Server {
             path,
         );
         let Some(row) = row.fetch_optional(&self.store.database).await? else { return Ok(None) };
-        Ok(if path == HOST_FILE {
-            Some(OpenedFile::Host { video: video.id })
-        } else if page_of(path) == Some(&video.id) {
-            Some(OpenedFile::Page(VideoPage { aula: row.aula, page: row.page }))
+        Ok(if page_of(path) == Some(&video.id) {
+            Some(OpenedFile::Page(Played { aula: row.aula, player: row.player }))
         } else {
             row.file.map(|Json(file)| OpenedFile::Stored(file))
         })

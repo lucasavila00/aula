@@ -11,7 +11,7 @@
 // ignored: the setting is the video's value, and the key stays, so a video that has the voice still
 // finds its value. An error of the storage goes up: nothing here catches it.
 
-import type { NarrationCatalog, NarrationLanguage, Theme } from "@beff/aula";
+import type { NarrationLanguage, Theme } from "@beff/aula";
 import type { UiStrings } from "./ui-catalog/index.ts";
 
 import { type BedMix, type CaptionColors, type CaptionSize, parseJson } from "aula-engine";
@@ -124,7 +124,7 @@ const times =
  * only when the viewer changes that setting.
  *
  * - `aula.narrator`: `{ "narrator": "phonon/hugh" }` (#1040): a voice of the video. The id of a voice
- *   that is not a voice of the video (`offeredNarrators`), for
+ *   that is not a voice of the video (`PlayerVideo.voices`), for
  *   example a voice of the site of another language, is not valid here: the video uses its
  *   initial voice.
  * - `aula.captions`: `{ "on": false, "size": "large" }`.
@@ -132,7 +132,7 @@ const times =
  * - `aula.captionWords`: `{ "on": true }` (#1198).
  * - `aula.speed`: `{ "speed": 1.5 }` (#1151).
  * - `aula.volume`: `{ "level": 0.5, "muted": false }`. A level under 0 or over 1 is not valid here.
- * - `aula.mix`: `BedMix`, as the catalog's mix: `{ "underVoiceLu": 28,
+ * - `aula.mix`: `BedMix`, as the mix of the site: `{ "underVoiceLu": 28,
  *   "ducksDb": { "pulse": -14, "piano": -12, "pad": -11, "bass": -6 }, "cardDuckDb": -6,
  *   "holdSeconds": 4, "duckLeadSeconds": 1, "releaseDelaySeconds": 0.5, "duckReleaseSeconds": 5 }`
  *   (#1115). A distance or a time under 0 is not valid here.
@@ -215,7 +215,7 @@ export const SETTINGS: { [K in SettingName]: Setting<SettingValues[K]> } = {
   },
 };
 
-/** The default of each setting that does not come from the catalog. */
+/** The default of each setting that does not come from the site. */
 export const SETTINGS_DEFAULTS = {
   captions: { on: true, size: "medium" },
   captionColors: "white-on-dark",
@@ -316,9 +316,8 @@ export const MENU_OPTIONS = {
   mode: readonly [readonly MenuOption<PageMode>[]];
 };
 
-/** The place of the mix before the page reads the catalog: no setting reads it, and the catalog's
- * event gives the video its mix. */
-const NO_MIX: BedMix = {
+/** The mix before the page has that of the site, and on a page whose browser does not speak: nothing reads it. */
+export const NO_MIX: BedMix = {
   underVoiceLu: 0,
   ducksDb: { pulse: 0, piano: 0, pad: 0, bass: 0 },
   cardDuckDb: 0,
@@ -328,7 +327,7 @@ const NO_MIX: BedMix = {
   duckReleaseSeconds: 0,
 };
 
-/** The video's value of each setting: the field of `theme` and the catalog's `mix`, or the default of the
+/** The video's value of each setting: the field of `theme`, the `mix` of the site, or the default of the
  * setting (the captions, and each setting before the build loads the video). The narrator is `initial`, the
  * initial voice of this video ("" before its voices are known). The mode's is `scheme`, the browser's mode
  * (Auto), and the resolution's is `resolution`, the size that the player chose. */
@@ -336,7 +335,7 @@ export const videoValues = (
   theme: VideoTheme | null | undefined,
   scheme: PageMode,
   resolution: Resolution,
-  catalog: NarrationCatalog | null | undefined,
+  mix: BedMix,
   initial: string | null | undefined,
 ): SettingValues => ({
   narrator: initial ?? "",
@@ -345,7 +344,7 @@ export const videoValues = (
   captionWords: SETTINGS_DEFAULTS.captionWords,
   speed: SETTINGS_DEFAULTS.speed,
   volume: SETTINGS_DEFAULTS.volume,
-  mix: catalog?.mix ?? NO_MIX,
+  mix,
   resolution,
   mode: scheme,
 });

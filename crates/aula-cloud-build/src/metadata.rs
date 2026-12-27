@@ -75,18 +75,12 @@ impl Read {
         if metadata.videos.is_empty() {
             return Err(Self::none("the site has no video"));
         }
-        for BuildVideo { id, page, .. } in &metadata.videos {
+        for BuildVideo { id, .. } in &metadata.videos {
             let mut parts = Path::new(id).components();
             let one = matches!((parts.next(), parts.next()), (Some(Component::Normal(name)), None) if name == &**id);
             if !one {
                 return Err(Self::none(format!(
                     "the id {id} of a video is not the name of a folder"
-                )));
-            }
-            let file = page.strip_prefix(id).and_then(|file| file.strip_prefix('/'));
-            if file.is_none_or(|file| file.is_empty() || file.contains('/')) {
-                return Err(Self::none(format!(
-                    "the page {page} of {id} is not a file of its folder"
                 )));
             }
         }

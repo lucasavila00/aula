@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 
 import { getStillsMemoized } from "../src/stills.ts";
-import { dataDocument, fakePageBag, unused } from "./fixtures/page-bag.ts";
+import { emptyDocument, fakePageBag, unused } from "./fixtures/page-bag.ts";
 
 /** The size of the box of a thumbnail. */
 const SIZE = { width: 320, height: 180 };
@@ -21,7 +21,7 @@ function stillsOf() {
   const drawn: { name: string; answer: () => void }[] = [];
   const closed: number[] = [];
   const capabilities = fakePageBag({
-    document: dataDocument("en"),
+    document: emptyDocument(),
     videos: {
       still: unused,
       thumbnail: (name) => {

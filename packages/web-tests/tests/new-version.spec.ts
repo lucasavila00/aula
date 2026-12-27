@@ -94,7 +94,7 @@ const versionOf = (page: Page): Promise<string> =>
   page
     .locator("#aula-page")
     .textContent()
-    .then((text) => String(JSON.parse(text ?? "{}").host?.version));
+    .then((text) => String(JSON.parse(text ?? "{}").version));
 
 const main = (page: Page) => page.locator("main");
 const seconds = (page: Page) => page.getByRole("slider", { name: "Seek" }).inputValue().then(Number);

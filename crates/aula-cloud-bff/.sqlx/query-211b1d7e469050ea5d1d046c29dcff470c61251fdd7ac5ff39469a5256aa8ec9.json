@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT video AS id, link_id, title, description, chapters, seconds, page, picture, narrator, voices, aula\n             FROM site_videos WHERE site = $1 ORDER BY place",
+  "query": "SELECT video AS id, link_id, title, description, chapters, seconds, picture, narrator, voices, aula\n             FROM site_videos WHERE site = $1 ORDER BY place",
   "describe": {
     "columns": [
       {
@@ -71,17 +71,6 @@
       },
       {
         "ordinal": 6,
-        "name": "page",
-        "type_info": "Text",
-        "origin": {
-          "Table": {
-            "table": "site_videos",
-            "name": "page"
-          }
-        }
-      },
-      {
-        "ordinal": 7,
         "name": "picture",
         "type_info": "Text",
         "origin": {
@@ -92,7 +81,7 @@
         }
       },
       {
-        "ordinal": 8,
+        "ordinal": 7,
         "name": "narrator",
         "type_info": "Text",
         "origin": {
@@ -103,7 +92,7 @@
         }
       },
       {
-        "ordinal": 9,
+        "ordinal": 8,
         "name": "voices",
         "type_info": "TextArray",
         "origin": {
@@ -114,7 +103,7 @@
         }
       },
       {
-        "ordinal": 10,
+        "ordinal": 9,
         "name": "aula",
         "type_info": "Text",
         "origin": {
@@ -140,9 +129,8 @@
       false,
       false,
       false,
-      false,
       false
     ]
   },
-  "hash": "3c7774ba1b71d7edc45fa5038fa71e23ccd7d5059874eaea3c43a0e6f85e22b7"
+  "hash": "211b1d7e469050ea5d1d046c29dcff470c61251fdd7ac5ff39469a5256aa8ec9"
 }

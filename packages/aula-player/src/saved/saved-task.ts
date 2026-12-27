@@ -2,8 +2,8 @@
 // and talk with the page on the port that `open` gets.
 
 import type { Capabilities } from "@beff/diy";
-import type { SavedSite } from "aula-engine/contract";
 
+import type { PageStart } from "../page-start.ts";
 import { voiceAt } from "../voice/protocol.ts";
 import { type PaintIo, videosHost } from "./host.ts";
 import type { ToVideos } from "./protocol.ts";
@@ -12,21 +12,21 @@ import type { ToVideos } from "./protocol.ts";
 export interface VideosStart {
   /** The port to the page: the messages of protocol.ts. */
   port: MessagePort;
-  /** The voices and the files of each video, with the URL of their folder absolute. */
-  site: SavedSite;
+  /** The start of the page. */
+  start: PageStart;
   /** The port to the voice worker. Null: each sound is a file. */
   voice: MessagePort | null | undefined;
-  /** The absolute URL of each hosted file of the site, by its SHA-256. */
-  hosted: ReadonlyMap<string, string>;
+  /** The absolute URL of each stem of the music, by its SHA-256. */
+  stems: ReadonlyMap<string, string>;
 }
 
-/** Opens the videos in this worker, on the ports of `start`. */
-export function open(capabilities: Capabilities<PaintIo>, start: VideosStart): Promise<void> {
-  const { port, site, voice, hosted } = start;
+/** Opens the videos in this worker, on the ports of `given`. */
+export function open(capabilities: Capabilities<PaintIo>, given: VideosStart): Promise<void> {
+  const { port, start, voice, stems } = given;
   const host = videosHost(capabilities, {
-    site,
+    start,
     voice: voice == null ? null : voiceAt(voice),
-    hosted,
+    stems,
     post: (message, transfer) => {
       port.postMessage(message, transfer);
     },

@@ -1,6 +1,6 @@
 // The paragraphs of the video of the happy path (`fixtures/bank-funding-and-solvency`), as the page of the video
 // gets them from the server: the text and the time of each paragraph in the snapshot of its build
-// (`player-site/metadata.json` of build-player-site.ts).
+// (`player-site/site/aula-build.json` of build-player-site.ts).
 import type { VideoParagraph } from "../../../aula-cloud-client/src/generated/contract.ts";
 
 /** The voice of the player of the stories. */

@@ -1,5 +1,5 @@
 // The app of a site: the player and its page. `pageApp` takes the bag of the
-// page (src/services.ts) and what the page's data says of the site (`Site`).
+// page (src/services.ts) and the start of the page (page-start.ts).
 //
 // The list of videos, the chosen video and the video and the view of the URL are one state
 // (src/project-state.ts): each event goes through its function `next`, and `send` here runs the effects
@@ -20,8 +20,8 @@ import type { Capabilities } from "@beff/diy";
 import { fault, once } from "aula-engine";
 import type { HttpCapability } from "aula-engine/capability";
 
-import { offeredNarrators } from "./host-data.ts";
-import type { PageIo, Site } from "./capabilities.ts";
+import { type PageStart, videoOf } from "./page-start.ts";
+import type { PageIo } from "./capabilities.ts";
 import { getClipUrlMemoized } from "./clip-url.ts";
 import type { Listing } from "aula-engine";
 import type { Crash } from "aula-ui/crash";
@@ -80,11 +80,11 @@ export interface App {
 /** The list of a page with no files. */
 const NO_VIDEOS: Listing = { root: "playlist", title: "", description: null, playlists: [] };
 
-/** Makes the app in `capabilities.document`, for `site`, with the React part of `loadReact`. At its start, the page opens
+/** Makes the app in `capabilities.document`, for the page with the start `site`, with the React part of `loadReact`. At its start, the page opens
  * the video and the view of its URL, a click on a video puts the URL of its player in the history,
  * and a link, back and forward choose the video of the URL (the first video for the list) and show
  * its view. */
-export function pageApp(capabilities: PageCapabilities, site: Site, loadReact: LoadReact): App {
+export function pageApp(capabilities: PageCapabilities, site: PageStart, loadReact: LoadReact): App {
   const strings: UiStrings = uiStrings(site.language);
   const splash = getSplashMemoized(capabilities);
   // The app's markup goes beside the loading screen, which covers it until the page shows its content.
@@ -100,7 +100,6 @@ export function pageApp(capabilities: PageCapabilities, site: Site, loadReact: L
   let state: ProjectState = startProject(null, "video");
   let firstPlays = false;
   let firstAt: Start | null | undefined = null;
-  const current = () => (state.kind === "open" ? capabilities.files.files() : null);
   // The UI (src/ui/) does the effects of the settings through the app: for a pick of a voice, the player's
   // wait for the new voice, and the video with it.
   const page = new Page(
@@ -126,7 +125,7 @@ export function pageApp(capabilities: PageCapabilities, site: Site, loadReact: L
     site.language,
     capabilities.page.player,
     capabilities.page.mode,
-    site.weights != null,
+    site.live != null,
   );
   page.showView("video");
   // The kept settings (#1024), read once before the first video.
@@ -184,7 +183,7 @@ export function pageApp(capabilities: PageCapabilities, site: Site, loadReact: L
             commit,
             url: capabilities.document.URL,
             voice: page.voiceInUse.state ?? "none yet",
-            browser: site.browser,
+            browser: capabilities.page.userAgent,
             crash: first,
             later,
           }),
@@ -201,12 +200,13 @@ export function pageApp(capabilities: PageCapabilities, site: Site, loadReact: L
         return;
       case "choose":
         {
-          const offered = offeredNarrators(site.saved, effect.name);
-          const { narrator } = readSettings(capabilities.settings, offered.voices);
-          page.send({ type: "offer narrators", offered, narrator });
+          const { narrator: initial, voices } = videoOf(site, effect.name);
+          const ids = voices.map(({ id }) => id);
+          const { narrator } = readSettings(capabilities.settings, ids);
+          page.send({ type: "offer narrators", offered: { initial, voices }, narrator });
         }
         videos.voice(setting(page.ui.state, "narrator"), player.place());
-        if (site.weights != null) void getVoiceStartedMemoized(capabilities, site.weights);
+        if (site.live != null) void getVoiceStartedMemoized(capabilities, site.live);
         page.pick(effect.name);
         player.choose(effect.name, effect.play || firstPlays, firstAt);
         firstPlays = false;
@@ -257,12 +257,14 @@ export function pageApp(capabilities: PageCapabilities, site: Site, loadReact: L
   capabilities.page.onError((crash) => {
     events.crashed(crash);
   });
-  /** A clip that does not load is an error in the player, and the browser does not say why. A new version of the site
-   * has a site list with another name: when the list is not on the server, its files are not. */
+  /** A clip that does not load is an error in the player, and the browser does not say why. The file of the times of the
+   * video names each of its files: when it is not on the server, they are not. */
   const checkVideo = async (): Promise<void> => {
-    const listUrl = current()?.listUrl;
-    if (capabilities.page.events == null || openVideo() == null || listUrl == null) return;
-    if (!(await capabilities.page.onServer(listUrl))) events.missing(listUrl);
+    const name = openVideo();
+    if (capabilities.page.events == null || name == null) return;
+    const { times, narrator } = videoOf(site, name);
+    const url = `${site.files}${times[narrator] ?? fault(`no times of ${name} by ${narrator}`, "build the site again")}`;
+    if (!(await capabilities.page.onServer(url))) events.missing(url);
   };
   page.onFail = () => {
     void checkVideo();
@@ -314,17 +316,17 @@ export function pageApp(capabilities: PageCapabilities, site: Site, loadReact: L
     if (moment) page.render(moment);
   };
   capabilities.page.frame(tick);
-  /** Lists the videos, from the site list: so the list shows at once. With no
+  /** Lists the videos: so the list shows at once. With no
    * files, the list is empty. A list that does not decode (#1314) goes up to the page's one
    * handler. */
   async function list(): Promise<void> {
     const bundle = capabilities.files.files();
     const listing = (await bundle?.listing()) ?? NO_VIDEOS;
-    // The catalog of the voices comes with the list, from the same site list: the settings name
-    // the voices from it.
-    if (bundle != null) page.catalog(await bundle.catalog());
-    // The mix of the music (#1115): the kept one, or the catalog's.
-    if (site.weights != null) videos.mix(setting(page.ui.state, "mix"));
+    // The mix of the music (#1115): the kept one, or that of the site.
+    if (bundle?.music != null) {
+      page.send({ type: "mix", mix: (await bundle.music()).mix });
+      videos.mix(setting(page.ui.state, "mix"));
+    }
     send({ type: "listed", listing, site: listing.title });
     // Only the video that the page opens with starts there: each other one starts at 0:00.
     firstAt = null;

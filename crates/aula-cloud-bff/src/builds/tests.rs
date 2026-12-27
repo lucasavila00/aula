@@ -487,8 +487,7 @@ async fn a_push_gives_a_video_that_a_signed_in_person_watches() {
 
     // Only a person who signed in to the app opens the page of the video and its files.
     let app = install.server.settings.app_url.url.clone();
-    let root = format!("{app}/s/{site}/");
-    let page = format!("{root}one/");
+    let page = format!("{app}/s/{site}/one/");
     let (status, _, body) = install.get(&page, &[]).await;
     assert_eq!((status, &*body), (StatusCode::FORBIDDEN, &b"sign in to watch this video\n"[..]));
     let cookie = [SESSION];
@@ -514,45 +513,38 @@ async fn a_push_gives_a_video_that_a_signed_in_person_watches() {
     let start =
         body.split_once("application/json\">").unwrap().1.split_once("</script>").unwrap().0;
     let start: Value = serde_json::from_str(start).unwrap();
-    assert_eq!(start["site"], root);
-    let data = format!("{root}{}", start["page"].as_str().unwrap());
+    let video = &start["player"];
+    let name = video["times"][VOICE].as_str().unwrap().to_owned();
+    let voice = json!({ "id": VOICE, "name": video["voices"][0]["name"], "locale": "en-US",
+        "gender": video["voices"][0]["gender"], "description": video["voices"][0]["description"] });
+    let player = json!({
+        "id": "one", "title": "The first video", "language": "en", "narrator": VOICE, "voices": [voice],
+        "times": video["times"], "thumbnail": video["thumbnail"],
+    });
+    assert_eq!(start, json!({ "app": app, "files": page, "player": player }));
+    let data = format!("{page}{name}");
     assert_eq!(install.get(&data, &[]).await.0, StatusCode::FORBIDDEN);
     let (status, headers, body) = install.get(&data, &cookie).await;
     assert_eq!(
         (status, headers[header::CONTENT_TYPE].to_str().unwrap()),
-        (StatusCode::OK, "application/json")
+        (StatusCode::OK, "application/octet-stream")
     );
-    let about: Value = serde_json::from_slice(&body).unwrap();
-    assert_eq!(about["host"]["video"], "one", "{about}");
     let part = install.get(&data, &[SESSION, ("range", "bytes=1-4")]).await;
     assert_eq!((part.0, &*part.2), (StatusCode::PARTIAL_CONTENT, &body[1..5]));
     let tag = headers[header::ETAG].to_str().unwrap();
     let known = install.get(&data, &[SESSION, ("if-none-match", tag)]).await;
     assert_eq!(known.0, StatusCode::NOT_MODIFIED);
-    let (_, headers, host) = install.get(&format!("{root}aula-host.json"), &cookie).await;
-    assert_eq!(headers[header::CACHE_CONTROL], "no-store");
-    let host: Value = serde_json::from_slice(&host).unwrap();
-    let video = &host["saved"]["videos"]["one"];
-    let times = video["times"][VOICE].as_str().unwrap();
-    let saved = json!({
-        "videos": {
-            "one": { "narrator": VOICE, "voices": [VOICE], "times": video["times"], "thumbnail": video["thumbnail"] },
-        },
-        "mixFolder": "aula-mix/",
-    });
-    assert_eq!(host["saved"], saved);
     // The times name the scene and the final sound of each chapter, and the site has no speech of a sentence.
-    let (_, _, times) = install.get(&format!("{root}aula-mix/{times}"), &cookie).await;
-    let times: Value = serde_json::from_slice(&times).unwrap();
+    let times: Value = serde_json::from_slice(&body).unwrap();
     let chapters = times["chapters"].as_array().unwrap();
     assert_eq!(chapters.len(), 2);
     for chapter in chapters {
         let scene = chapter["scene"]["scene"]["name"].as_str().unwrap();
-        let (status, _, scene) = install.get(&format!("{root}aula-mix/{scene}"), &cookie).await;
+        let (status, _, scene) = install.get(&format!("{page}{scene}"), &cookie).await;
         assert_eq!((status, &scene[..2]), (StatusCode::OK, &b"\x1f\x8b"[..]));
         assert_eq!(chapter["sound"]["kind"], "saved");
         let sound = chapter["sound"]["file"].as_str().unwrap();
-        let url = format!("{root}aula-mix/{sound}");
+        let url = format!("{page}{sound}");
         let (status, _, sound) = install.get(&url, &cookie).await;
         assert_eq!(status, StatusCode::OK);
         // Opus packets of 480 samples and 240 bytes, after a pre-skip of 156 samples.
@@ -580,7 +572,7 @@ async fn a_push_gives_a_video_that_a_signed_in_person_watches() {
         let name = name.as_str().unwrap();
         let object = install.server.store.bucket.get(&format!("files/{name}"), None).await.unwrap();
         assert_eq!(object.unwrap().body.collect().await.unwrap().to_vec(), *bytes);
-        let url = format!("{root}aula-mix/{name}");
+        let url = format!("{page}{name}");
         let (status, headers, given) = install.get(&url, &cookie).await;
         assert_eq!(
             (status, headers[header::CONTENT_TYPE].to_str().unwrap()),
@@ -593,11 +585,11 @@ async fn a_push_gives_a_video_that_a_signed_in_person_watches() {
         fs::read_dir(install.git_build.settings.builds_folder.join("files/aula-speech")).unwrap()
     {
         let speech = speech.unwrap().file_name().into_string().unwrap();
-        let (status, ..) = install.get(&format!("{root}aula-speech/{speech}"), &cookie).await;
+        let (status, ..) = install.get(&format!("{page}{speech}"), &cookie).await;
         assert_eq!(status, StatusCode::NOT_FOUND);
     }
     // The card of a chat has no cookie.
-    let card = card_url(&install.server, CHAT, site, start["page"].as_str().unwrap()).unwrap();
+    let card = card_url(&install.server, CHAT, site, &format!("one/{name}")).unwrap();
     let (status, headers, _) = install.get(&card, &[]).await;
     assert_eq!(
         (status, &headers[header::ACCESS_CONTROL_ALLOW_ORIGIN] == "*"),
@@ -759,30 +751,27 @@ async fn a_project_that_names_no_voice_needs_no_speech_server() {
         .fetch_one(&install.server.store.database)
         .await
         .unwrap();
-    assert_eq!((&*narrator, &player["voices"]), (GEORGE, &json!([GEORGE])));
+    assert_eq!((&*narrator, &player["voices"][0]["id"]), (GEORGE, &json!(GEORGE)));
     let items = video["chapters"][0]["items"].as_array().unwrap();
     let says = |item: &Value| item["text"].as_str().unwrap().contains("a square. It is new.");
     assert!(video["id"] == "one" && items.iter().any(says), "{video}");
     // Each file is an object with the hash of its bytes as its name.
     let files = files.as_object().unwrap();
-    assert!(files.keys().any(|path| path.starts_with("one/page-")), "{files:?}");
-    for (path, file) in files {
-        let name = file["name"].as_str().unwrap();
+    for (name, file) in files {
         let object = install.server.store.bucket.get(&format!("files/{name}"), None).await.unwrap();
         let bytes = object.unwrap().body.collect().await.unwrap().to_vec();
-        assert_eq!(file["size"], json!(bytes.len()), "{path}");
+        assert_eq!(file["size"], json!(bytes.len()), "{name}");
         let (hash, extension) = name.split_once('.').unwrap_or((name, ""));
-        assert_eq!(hash, format!("{:x}", Sha256::digest(&bytes)), "{path}");
-        assert!(path.strip_prefix("aula-mix/").is_none_or(|file| file == name), "{path}");
+        assert_eq!(hash, format!("{:x}", Sha256::digest(&bytes)), "{name}");
         // Only the PNG file of the thumbnail has an extension: the video plays no clip.
         assert_eq!(
             (extension, bytes.starts_with(b"\x89PNG")),
-            if name == picture { ("png", true) } else { ("", false) }
+            if *name == picture { ("png", true) } else { ("", false) }
         );
     }
-    assert_eq!(files[&format!("aula-mix/{picture}")]["type"], "image/png");
+    assert_eq!(files[&picture]["type"], "image/png");
     let times = player["times"][GEORGE].as_str().unwrap();
-    assert!(files.contains_key(&format!("aula-mix/{times}")));
+    assert!(files.contains_key(times));
     let times = install.server.store.bucket.text(&format!("files/{times}")).await.unwrap();
     let times: Value = serde_json::from_str(&times).unwrap();
     // The times are those of the drawn chapters. The times of the check are predicted: each sentence of the audio is
@@ -1068,7 +1057,7 @@ while (Date.now() < end) count++;"#;
     assert_eq!(steps, aula_cloud_store::log::ORDER);
     let texts: Vec<_> =
         all.as_array().unwrap().iter().filter_map(|line| line["text"].as_str()).collect();
-    for start in [format!("commit {commit} "), "the player".to_owned(), "the site: ".to_owned()] {
+    for start in [format!("commit {commit} "), "the player: ".to_owned(), "aula mix: ".to_owned()] {
         assert!(texts.iter().any(|text| text.starts_with(&start)), "{start}: {texts:?}");
     }
     let (_, headers, text) = install.get(&format!("{app}{page}/log.txt"), &ana).await;
@@ -1217,7 +1206,8 @@ async fn a_person_publishes_a_draft_and_watches_it_in_a_chat() {
     let part = |path: &str| {
         watched["structuredContent"].pointer(path).unwrap().as_str().unwrap().to_owned()
     };
-    let page = part("/start/site") + &part("/start/page");
+    let page =
+        part("/start/files") + &part(&format!("/start/player/times/{}", VOICE.replace('/', "~1")));
     assert_eq!(install.get(&page, &[]).await.0, StatusCode::OK, "{page}");
     // A browser can ask if the card may send a range. The answer does not check the token: the request for the file does.
     let (_, rest) = page.split_once("/card/").unwrap().1.split_once('/').unwrap();

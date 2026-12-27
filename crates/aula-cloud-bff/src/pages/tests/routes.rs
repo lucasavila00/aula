@@ -68,7 +68,7 @@ impl Examples<'_> {
         let branch = "ana/more-bonds".to_owned();
         let (video, playlist) = ("bonds".to_owned(), "money".to_owned());
         let (link_id, site) = (self.link_id.to_owned(), self.finance.main[..8].to_owned());
-        let (path, token) = ("bonds/site-01234567.json".to_owned(), "none".to_owned());
+        let (path, token) = ("bonds/a1".to_owned(), "none".to_owned());
         let file = |path: &str| FilePath { path: path.to_owned() };
         match name {
             Name::VIDEOS => page!(VIDEOS, ()),
@@ -157,7 +157,9 @@ impl Examples<'_> {
                 (link, reads)
             }
             Name::EMBED => endpoint!(EMBED, WatchPath { link_id }),
-            Name::WATCH_FILE => endpoint!(WATCH_FILE, LinkFilePath { link_id, site, path }),
+            Name::WATCH_FILE => {
+                endpoint!(WATCH_FILE, LinkFilePath { link_id, site, path: "a1".to_owned() })
+            }
             Name::PLAYER_FILE => {
                 let version = "1.9.0".to_owned();
                 let path = "index-01234567.js".to_owned();

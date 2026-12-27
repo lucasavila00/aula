@@ -8,7 +8,6 @@ import { flushSync } from "react-dom";
 import type { Root } from "react-dom/client";
 
 import type { NarrationLanguage } from "@beff/aula";
-import { PAGE_DATA_ID } from "aula-engine";
 import { uiStrings } from "../../src/ui-catalog/index.ts";
 
 import { markup } from "../../src/markup.ts";
@@ -26,7 +25,7 @@ import { getSlidesMemoized, type Slides } from "../../src/slides.ts";
 import { getStillsMemoized } from "../../src/stills.ts";
 import { Page } from "../../src/view.ts";
 import { CATALOG } from "./catalog.ts";
-import { fakePageBag, pageDataJson, paragraphTimes } from "./page-bag.ts";
+import { fakePageBag, paragraphTimes } from "./page-bag.ts";
 
 /** A store that keeps nothing. */
 const store: SettingStore = { getItem: () => null, setItem: () => undefined, removeItem: () => undefined };
@@ -116,11 +115,6 @@ export function pageShell(
   language: NarrationLanguage,
 ): Omit<TestPage, "router" | "root"> & { slides: Slides } {
   document.body.innerHTML = markup(uiStrings(language));
-  const data = document.createElement("script");
-  data.id = PAGE_DATA_ID;
-  data.type = "application/json";
-  data.textContent = pageDataJson(language);
-  document.body.append(data);
   const settled = { count: 0 };
   const stilled: string[] = [];
   const painted = { count: 0 };
@@ -194,7 +188,7 @@ export function pageShell(
     browserMode(view),
     true,
   );
-  page.catalog(CATALOG);
+  page.send({ type: "mix", mix: CATALOG.mix });
   page.wire(fakePlayer, () => undefined);
   const stills = getStillsMemoized(capabilities);
   const slides = getSlidesMemoized(capabilities);
